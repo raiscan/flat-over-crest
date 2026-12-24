@@ -147,13 +147,13 @@ def holes(x):
     e = level(x); return [(a / 100, b / 100) for a, b, v in runs(e > np.percentile(e, 95) * 0.12) if not v and a > 4 and b < len(e) - 4 and b - a >= 4]
 
 
-def incar(calls, strength, bed):
-    """six messages, each with the line opening and shutting, over engine and gravel"""
-    a, z, line = opening(strength), squelch(strength), openline(2.0, strength); n = int(sum(len(x) for x in calls.values()) + 6 * (len(a) + len(z)) + RATE * (0.7 + 5 * 0.62 + 0.7)); y, duck = np.zeros(n), np.ones(n); at = int(0.7 * RATE)
+def incar(calls, strength, bed, urgent=URGENT, gap=0.62, after=lambda k, v: v):
+    """one message for every call, each with the line opening and shutting, over engine and gravel"""
+    a, z, line = opening(strength), squelch(strength), openline(2.0, strength); n = int(sum(len(x) for x in calls.values()) + len(calls) * (len(a) + len(z)) + RATE * (0.7 + (len(calls) - 1) * gap + 0.7)); y, duck = np.zeros(n), np.ones(n); at = int(0.7 * RATE)
     for i, (k, x) in enumerate(calls.items()):
-        v = crappy(x, strength, -16.5 + URGENT[i], holes(x)); start = at
+        v = after(k, crappy(x, strength, -16.5 + urgent[i], holes(x))); start = at
         for q, over in ((a, 0.012), (v, 0.004), (z, 0)): y[at:at + len(q)] += q; at += len(q) - int(over * RATE)
-        m = at - start; y[start:at] += np.resize(line, m) * 0.5; duck[max(0, start - 600):at - len(z) // 2] = 0.63; at += int(0.62 * RATE)
+        m = at - start; y[start:at] += np.resize(line, m) * 0.5; duck[max(0, start - 600):at - len(z) // 2] = 0.63; at += int(gap * RATE)
     return y + bed[:n] * np.convolve(duck, np.ones(1200) / 1200, 'same')
 
 

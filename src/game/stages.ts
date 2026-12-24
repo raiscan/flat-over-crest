@@ -9,13 +9,13 @@ import { makePreview, medalTimes } from './rules.ts';
 
 export interface LoadedStage { stage: StageData; ground: Ground; preview: StagePreview }
 type Progress = (done: number, label: string) => void;
-const sameStage = (a: StageSpec, b: StageSpec) => a.id === b.id && a.length === b.length && a.difficulty === b.difficulty && a.seed === b.seed && a.look === b.look;
+export const sameStage = (a: StageSpec, b: StageSpec) => a.id === b.id && a.length === b.length && a.difficulty === b.difficulty && a.seed === b.seed && a.look === b.look;
 const task = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
 export class Stages {
   current: LoadedStage | null = null;
   private glen: LoadedStage | null = null;
-  private pending: { spec: StageSpec; promise: Promise<LoadedStage>; done: number; label: string } | null = null;
+  private pending: { spec: StageSpec; promise: Promise<LoadedStage>; done: number; label: string; stop: AbortController } | null = null;
   private readonly previews = new Map<string, Promise<StagePreview>>();
   report: Progress = () => {};
 
@@ -30,12 +30,15 @@ export class Stages {
       }
       try { await current.promise; } catch { /* The requested stage can still be generated. */ }
     }
-    const pending = { spec, promise: this.generate(spec), done: 0, label: 'Surveying the route' };
+    const stop = new AbortController(), pending = { spec, promise: this.generate(spec, stop.signal), done: 0, label: 'Surveying the route', stop };
     this.pending = pending;
     try { return await pending.promise; } finally { if (this.pending === pending) this.pending = null; }
   }
 
-  private async generate(spec: StageSpec): Promise<LoadedStage> {
+  /** the one being made is no longer wanted */
+  drop(): void { this.pending?.stop.abort(); }
+
+  private async generate(spec: StageSpec, stop: AbortSignal): Promise<LoadedStage> {
     await task();
     const report: Progress = (done, label) => {
       if (this.pending) {
@@ -44,7 +47,8 @@ export class Stages {
         this.report(this.pending.done, label);
       }
     };
-    const stage = await generateStage(spec, (done, label) => report(done * 0.63, label));
+    const stage = await generateStage(spec, (done, label) => report(done * 0.63, label), stop);
+    if (stop.aborted) throw new Error('stopped');
     const ground = createGround(stage);
     report(0.64, 'Checking the road');
     await task();

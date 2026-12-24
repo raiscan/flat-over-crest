@@ -1,0 +1,52 @@
+/**
+ * Photographs the cars for the page with the cups, in the garage, from the front at an angle: writes assets/ui/cars/<id>.webp, 640 pixels wide.
+ *   bun tools/carphotos.ts [--cars fubuki,oni] [--port 5199] [--sheet shots/cars.jpg]        needs tools/dev.ts running and ImageMagick; without --cars it takes the prizes whose models exist
+ */
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { CAR_SPEC, CARS, type CarId } from '../src/contracts.ts';
+import { CUPS, PRIZE } from '../src/shared/prizes.ts';
+import { launch, openPage } from './browser.ts';
+
+const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]!; };
+const cars = opt('cars', CUPS.flatMap(c => PRIZE[c] ?? []).filter(id => !CAR_SPEC[id].soon).join()).split(',').filter(Boolean) as CarId[], strange = cars.filter(id => !CARS.includes(id)); if (strange.length || !cars.length) throw new Error(strange.length ? `no such car: ${strange}` : 'no car to photograph');
+const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, SIDE = Math.PI + 0.74, out = new URL('../assets/ui/cars/', import.meta.url).pathname;
+
+/** So far away that the car just fits from side to side, and tilted so that it stands above the strip where the page writes its name. The car is at the origin, nose towards -Z. */
+function stand(id: CarId) {
+  const { size } = CAR_SPEC[id], zoom = 1 / Math.tan(FOV / 2), aspect = W / H; let far = 7, turn = SIDE, tilt = 0.1;
+  for (let round = 0; ; round++) {
+    const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), pos = [Math.sin(SIDE) * far, HEIGHT, Math.cos(SIDE) * far], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
+    if (round === 60) return { pos, back, right, up, fov: FOV, near: 0.075, mode: 'menu', cut: false };
+    let left = 1, most = 0, low = 0;
+    for (let i = 0; i < 8; i++) {
+      const v = [(i & 1 ? 0.5 : -0.5) * size[0] - pos[0]!, (i & 2 ? size[1] : 0) - HEIGHT, (i & 4 ? 0.5 : -0.5) * size[2] - pos[2]!], on = (a: number[]) => v[0]! * a[0]! + v[1]! * a[1]! + v[2]! * a[2]!, w = -on(back), x = 0.5 + 0.5 * on(right) * zoom / aspect / w;
+      left = Math.min(left, x); most = Math.max(most, x); low = Math.max(low, 0.5 - 0.5 * on(up) * zoom / w);
+    }
+    far *= 1 + 0.7 * ((most - left) / 0.97 - 1); turn -= ((left + most) / 2 - 0.5) * aspect / zoom; tilt += (low - 0.8) / zoom;
+  }
+}
+
+mkdirSync(out, { recursive: true }); const browser = await launch(); let failed = false;
+try {
+  const page = await openPage(browser, 'about:blank', W, H, false), port = opt('port', '5199');
+  await page.route(/assets\/(ground|flora|plants|rocks|sky|props|animals|cover)\//, () => { /* never answered: the garage needs none of it */ });
+  await page.addInitScript(() => { if (!location.host) return; localStorage.clear(); localStorage.setItem('foc.v1.settings', JSON.stringify({ renderScale: 1, asked: true, volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 } })); Document.prototype.hasFocus = () => true; });
+  await page.addInitScript(() => { const Now = Date; window.Date = class extends Now { constructor(...when: []) { super(...(when.length ? when : ['2026-07-01T12:00'] as unknown as [])); } } as DateConstructor; }); // an ordinary day: these pictures stay all year, the fairy lights don't
+  await page.goto(`http://127.0.0.1:${port}/`); await page.waitForFunction(() => window.game?.state.screen === 'title', null, { timeout: 60000 }); await page.waitForTimeout(400);
+  for (let i = 0; i < 3 && await page.evaluate(() => window.game!.state.screen !== 'menu'); i++) { await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(700); }
+  await page.waitForFunction(() => !!window.game?.world?.standing || !!window.game?.state.error, null, { timeout: 60000 });
+  for (const id of cars) {
+    const shot = await page.evaluate(async ({ id, camera }) => {
+      const game = window.game!, world = game.world! as NonNullable<typeof game.world> & { garage(s: object): boolean }; if (game.state.error) throw new Error(game.state.error);
+      delete (world as { garage?: unknown }).garage; const real = world.garage.bind(world); let drawn = 0, there = false;
+      world.garage = scene => { const cut = there && !drawn; if (there) drawn++; return real({ ...scene, camera: { ...camera, cut } }); }; // the page keeps drawing, but from where we stand
+      game.settings({ car: id }); const end = performance.now() + 60000; while (world.standing !== id) { if (performance.now() > end) throw new Error(`${id} never came`); await new Promise(r => setTimeout(r, 50)); }
+      await world.carReady(true); there = true; while (drawn < 90) await new Promise(r => setTimeout(r, 30)); // time enough for the picture to settle and for doors to come down
+      const blob = await world.snapshot(); if (!blob) throw new Error('no picture'); const bytes = new Uint8Array(await blob.arrayBuffer()); let raw = ''; for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(raw);
+    }, { id, camera: stand(id) });
+    const png = `${out}${id}.png`; writeFileSync(png, Buffer.from(shot, 'base64')); const made = Bun.spawnSync(['magick', png, '-resize', '640x', '-unsharp', '0x0.6+0.5+0', '-quality', '82', '-define', 'webp:method=6', `${out}${id}.webp`], { stderr: 'inherit' }); unlinkSync(png); if (made.exitCode) throw new Error('magick');
+    console.log(id, Bun.file(`${out}${id}.webp`).size, 'bytes');
+  }
+} catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 2500)); } finally { await browser.close(); }
+const sheet = opt('sheet', ''); if (sheet && !failed) Bun.spawnSync(['magick', 'montage', '-label', '%t', ...cars.map(id => `${out}${id}.webp`), '-tile', '3x', '-geometry', '640x+6+6', '-background', '#222', '-fill', 'white', sheet]);
+process.exit(failed ? 1 : 0);

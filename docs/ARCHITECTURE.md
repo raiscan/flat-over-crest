@@ -12,12 +12,14 @@ post-processing are our own deferred renderer in `src/gfx/`. `src/contracts.ts` 
 | `src/sim/` | car physics, collisions, reference driver ("bot") |
 | `src/stage/` | stage generator (runs in web workers), ground sampler, pace notes |
 | `src/audio/`, `assets/audio/` | engine, tyres, surroundings, co-driver, music |
+| `src/net/`, `src/game/duel.ts`, `tools/lan.ts` | two players in one house; `src/gfx/guest.ts` and `src/audio/other.ts` are the other one's car |
 | `src/ui/`, `assets/ui/` | menus, HUD, results, options, touch controls |
 | `tools/`, `test/` | build, dev server, screenshot tools, tests (`test/<part>/`) |
 
 What each part exports:
 
-- `src/sim/index.ts`: `createVehicle(stage: StageData, ground: Ground): Vehicle`, `createBot(stage, skill): { control(car: VehicleState, dt): Controls }`, `referenceTime(stage, ground, skill): number`
+- `src/sim/index.ts`: `createVehicle(stage: StageData, ground: Ground, car?: CarId, fit?: Fit): Vehicle`, `createBot(stage, skill, car?, fit?): { control(car: VehicleState, dt): Controls }`, `referenceTime(stage, ground, skill, car?, fit?): number`.
+  A `Fit` is what the player bolts on: tyres, springs, gears, an engine from the shop (`tuningFor` in `tuning.ts`). Without one the car is as the team sends it out; the medals are driven like that, so that car must not change. `src/shared/fit.ts` says what a stage likes: the thumbs in the garage, kept honest by `test/sim/setup.test.ts`
 - `src/stage/index.ts`: `generateStage(spec: StageSpec, onProgress?: (done: number, label: string) => void): Promise<StageData>` (uses workers when there is a `Worker`, plain calls otherwise, same result),
   `createGround(stage: StageData): Ground`, `STAGES: StageSpec[]` (the fixed stages), `randomStage(seedText: string, place?, length?, difficulty?): StageSpec`
 - `src/audio/index.ts`: `createAudio(baseUrl: string): GameAudio`
@@ -25,6 +27,8 @@ What each part exports:
 
 - `src/gfx/index.ts`: `createWorld(canvas): WorldView` (see `SceneFrame` and `WorldView` in the contracts)
 - `src/game/index.ts`: `startGame()` puts it all together
+- `src/shared/prizes.ts`: what a finish pays, which car comes with which cup, what the shop asks for. `src/game/purse.ts` keeps the coins, the cups and what has been bought (`localStorage`, `foc.v1.purse`).
+  A cup follows from the medals in the records, so medals from before count, and a car that is finished later reaches everybody who has its cup. The host only takes settings that `Purse.allowed` leaves alone; pages may put a car or a colour on show that is not the player's yet, but nobody drives off with it
 
 Rules for code: no dependencies; nothing touches the DOM or WebGL in `src/sim` or `src/stage`; no allocation in per-frame paths; same input gives the same output everywhere
 (no `Math.random`, no clock in the simulation or the generator); clear names, short comments that explain why. `bunx tsc --noEmit -p .` must be clean. Tests run with `bun test test/<part>`.

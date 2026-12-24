@@ -55,7 +55,7 @@ export const BASE_CSS = css`
   opacity: 0; transition: opacity .32s ease;
 }
 .foc-screen.is-in { opacity: 1; }
-.foc-screen.is-out { pointer-events: none; transition-duration: .2s; }
+.foc-screen.is-out { transition-duration: .2s; } .foc-screen.is-out, .foc-screen.is-out * { pointer-events: none !important; } /* a second, impatient tap belongs to the next page */
 .foc-screen.pass { pointer-events: none; }
 .foc-safe { position: absolute; inset: var(--pad-y) var(--pad-x); }
 
@@ -88,6 +88,7 @@ export const BASE_CSS = css`
 .foc-key.pad { border-radius: 50%; padding: 0; width: 38u; }
 .foc-key.pad.wide { border-radius: 10u; width: auto; padding: 0 9u; }
 .foc-key .foc-ico { width: 17u; height: 17u; }
+.foc-key.drawn .foc-ico { width: 20u; height: 20u; }
 .foc-key .foc-ico + .foc-ico { margin-left: 5u; }
 .foc.dev-mouse .foc-key, .foc.dev-touch .foc-key { display: none; }
 .foc.dev-mouse .foc-prompt, .foc.dev-touch .foc-prompt { border-bottom: var(--hairline) solid var(--hair); padding: 12u 2u; }
@@ -104,17 +105,16 @@ export const BASE_CSS = css`
 .foc-toast.is-in { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- the big list (main menu, pause): a roadbook column with the route line down its left edge */
-.foc-list { position: relative; padding-left: 40u; }
+.foc-list { --row: 96u; --mark: 58u; --name: 74u; position: relative; padding-left: 40u; }
+.foc-list.small { --row: 78u; --mark: 46u; --name: 58u; }
+.foc-list.many { --row: 83u; --mark: 50u; --name: 65u; }
 .foc-list::before { content: ''; position: absolute; left: 3u; top: 6u; bottom: 6u; width: var(--hairline); background: var(--hair); }
-.foc-list .mark { position: absolute; left: 0; top: 0; width: 7u; height: 58u; background: var(--sig); transition: transform .28s var(--ease); will-change: transform; }
-.foc-item { display: flex; align-items: baseline; gap: 26u; height: 96u; width: 100%; pointer-events: auto; }
+.foc-list .mark { position: absolute; left: 0; top: 0; width: 7u; height: var(--mark); background: var(--sig); transition: transform .28s var(--ease); will-change: transform; }
+.foc-item { display: flex; align-items: baseline; gap: 26u; height: var(--row); width: 100%; pointer-events: auto; }
 .foc-item .idx { font: 500 21u/1 'FOC Cond', sans-serif; letter-spacing: .12em; color: var(--dim); width: 34u; transition: color .2s; }
-.foc-item .name { font: 600 74u/96u 'FOC Cond', sans-serif; letter-spacing: .018em; text-transform: uppercase; color: var(--ink); opacity: .5; transition: opacity .2s, transform .28s var(--ease); transform-origin: left center; white-space: nowrap; }
+.foc-item .name { font: 600 var(--name)/var(--row) 'FOC Cond', sans-serif; letter-spacing: .018em; text-transform: uppercase; color: var(--ink); opacity: .5; transition: opacity .2s, transform .28s var(--ease); transform-origin: left center; white-space: nowrap; }
 .foc-item.is-focus .name { opacity: 1; transform: translateX(10u); }
 .foc-item.is-focus .idx { color: var(--sig); }
-.foc-list.small .foc-item { height: 78u; }
-.foc-list.small .foc-item .name { font-size: 58u; line-height: 78u; }
-.foc-list.small .mark { height: 46u; }
 .foc-blurb { margin-top: 30u; margin-left: 40u; max-width: 600u; color: var(--dim); min-height: 72u; font-size: 27u; }
 
 /* ---------- form rows (options, random stage, garage) */
@@ -164,6 +164,11 @@ export const BASE_CSS = css`
 
 /* ---------- small screens: tighter margins, the same pieces */
 .foc.compact { --pad-x: max(60u, env(safe-area-inset-left), env(safe-area-inset-right)); --pad-y: max(34u, env(safe-area-inset-top), env(safe-area-inset-bottom)); }
+.foc.compact .foc-list { --row: 80u; --mark: 50u; --name: 62u; }
+.foc.compact .foc-list.small { --row: 64u; --mark: 40u; --name: 48u; }
+.foc.compact .foc-list.many { --row: 57u; --mark: 36u; --name: 45u; }
+.foc.compact .foc-list.most { --row: 51u; --mark: 33u; --name: 42u; }
+.foc.compact .foc-marks { gap: 13u; }
 .foc.compact .foc-head { padding-bottom: 12u; }
 .foc.compact .foc-head .foc-emblem { width: 28u; height: 28u; }
 .foc.compact .foc-tabs { margin-bottom: 12u; gap: 36u; }

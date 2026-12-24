@@ -1,0 +1,49 @@
+/** What menus, sound and garage have to know about the places that came after the first five. One block each. */
+import { Surface, type FIRST, type LookId, type PlaceId, type SurfaceId, type TyreId } from '../contracts.ts';
+
+export type LaterPlace = Exclude<PlaceId, (typeof FIRST)[number]>;
+/** which weather symbol a look gets */
+export type WeatherIcon = 'mist' | 'rain' | 'sun' | 'lowsun' | 'cloudsun' | 'snow' | 'night';
+export interface PlaceFacts {
+  /** short words, for somebody who is just learning to read */ name: string; country: string; line: string; cup: string;
+  looks: Partial<Record<LookId, [name: string, icon: WeatherIcon]>>;
+  surface: SurfaceId; /** the maps start at zero; the place lies this many metres above the sea */ above: number;
+  /** what the team fits, stiff (1) or soft (-1) springs, long (1) or short (-1) gears; checked against the clock by test/sim/setup.test.ts */ tyres: TyreId; springs: -1 | 1; gears: -1 | 1;
+  /** what the hills send back of a horn: seconds, strength, and how dull it has become on the way */ echo: [delay: number, strength: number, tone: number];
+  /** how much wood there is to swallow the sound, 0..1 */ woods: number;
+  /** how wide (to each side) the crowns of trees below 16 m are, as a share of their height: cameras keep out of them */ crowns?: number;
+  /** the background of another place, as long as there is no assets/audio/<id>.mp3 */ bed?: string;
+  /** a second sound, as loud as the place's Extra says from moment to moment (`loud`): assets/audio/<clip>.mp3 or one of the common ones ('rain' slowed down is steam); how fast it runs when faint and when loudest; how dull, as a low-pass in Hz */
+  heard?: { clip: string; rate?: [number, number]; tone?: number };
+}
+export const FACTS: Record<LaterPlace, PlaceFacts> = {
+  noel: {
+    name: "Santa's Wood", country: 'Christmas night', line: 'Fairy lights in the trees, deep snow, and somebody with a red nose.', cup: 'Santa Cup',
+    looks: { noel_eve: ['Christmas Eve', 'snow'], noel_night: ['Northern lights', 'night'] },
+    surface: Surface.Snow, above: 240, tyres: 'snow', springs: -1, gears: -1, echo: [0.42, 0.14, 1100], woods: 0.6, heard: { clip: 'noel-bells', rate: [0.96, 1] },
+  },
+  sakura: {
+    name: 'Hanamori', country: 'Japanese spring', line: 'A narrow mountain road under cherry trees. Hairpins and petals in the air.', cup: 'Cherry Cup',
+    looks: { sakura_morning: ['Spring morning', 'cloudsun'], sakura_lantern: ['Lantern light', 'night'] },
+    surface: Surface.Tarmac, above: 620, tyres: 'road', springs: 1, gears: -1, echo: [0.5, 0.2, 1700], woods: 0.6, crowns: 0.6, heard: { clip: 'sakura-bell' },
+  },
+  savanna: {
+    name: 'Tembo Plains', country: 'African safari', line: 'Golden grass, big animals and bigger dust. Flat out over the plain.', cup: 'Lion Cup',
+    looks: { savanna_gold: ['Golden morning', 'lowsun'], savanna_storm: ['Storm coming', 'cloudsun'] },
+    surface: Surface.Dirt, above: 1520, tyres: 'gravel', springs: -1, gears: 1, echo: [0.9, 0.04, 1000], woods: 0.1,
+  },
+  coast: {
+    name: 'Carrick Head', country: 'Atlantic coast', line: 'A bumpy lane high above the sea. Cliffs, sheep and a lighthouse.', cup: 'Sea Cup',
+    looks: { coast_sun: ['Sun and wind', 'sun'], coast_gale: ['Gale', 'rain'] },
+    surface: Surface.Tarmac, above: 40, tyres: 'road', springs: 1, gears: 1, echo: [0.6, 0.12, 1500], woods: 0.15, heard: { clip: 'coast-surf' },
+  },
+  lava: {
+    name: 'Eldvik', country: 'Land of fire', line: 'Black sand, steam, and glowing lava beside the road.', cup: 'Lava Cup',
+    looks: { lava_dusk: ['Fire at dusk', 'lowsun'], lava_ash: ['Ash and steam', 'mist'] },
+    surface: Surface.Dirt, above: 90, tyres: 'gravel', springs: -1, gears: 1, echo: [0.7, 0.16, 1600], woods: 0.1, heard: { clip: 'rain', rate: [0.62, 0.92], tone: 5200 },
+  },
+};
+export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
+/** one entry for every place: the first five as given, the others from their facts */
+export const everywhere = <T>(first: Record<(typeof FIRST)[number], T>, later: (f: PlaceFacts) => T): Record<PlaceId, T> =>
+  ({ ...first, ...Object.fromEntries(Object.entries(FACTS).map(([id, f]) => [id, later(f)])) }) as Record<PlaceId, T>;

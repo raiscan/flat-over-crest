@@ -1,15 +1,31 @@
 import { dcos, dsin, datan2 } from './dmath.ts';
-import { Hit, type Ground, type GroundHit, type PropPlacement, type StageData } from '../contracts.ts';
+import { Hit, type Ground, type GroundHit, type PropPlacement, type StageData, type StageSpec } from '../contracts.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, saturate } from '../shared/mathx.ts';
 import type { Carver } from './carve.ts';
 import { findBends, type Bend } from './notes.ts';
-import { widest } from './profile.ts';
+import type { Land } from './land.ts';
+import { widest, type Track } from './profile.ts';
+import { LATER, PLACE, type Later } from './places.ts';
 import { RUN_UP } from './route.ts';
 import { CLIFFS, SPECIES, WALL_KINDS } from './species.ts';
 import type { Collector, Zone } from './scatter.ts';
 
 export interface Dressing { props: PropPlacement[]; zones: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[] }
+
+/** the tools a place gets to put its own things beside the road; `d` and `side` positive = right */
+export interface Kit {
+  spec: StageSpec; track: Track; land: Land; ground: Ground; carver: Carver; /** length of the road */ L: number; /** a die of the place's own: throwing it changes nothing else */ rng: Rng;
+  props: PropPlacement[]; /** circles that stay free of trees, bushes and stones */ zones: Zone[]; /** trees and stones, and everything that is solid: out.circle(x, z, radius, top, Hit.X), out.segment(x0, z0, x1, z1, half thickness, top, Hit.X) */ out: Collector; bends: Bend[];
+  /** half the width of the road there, at its widest within a few metres */ half(s: number, side: number): number;
+  /** the ground d metres to the right of the centre line, and the road's heading */ at(s: number, d: number): { x: number; y: number; z: number; psi: number };
+  /** index into the arrays of the road */ ix(s: number): number;
+  /** puts a thing down and keeps `clear` metres round it free */ add(type: string, s: number, d: number, yaw: number, extra?: Partial<PropPlacement>, clear?: number): PropPlacement;
+  /** a line beside the road, x y z triples */ run(s0: number, s1: number, d: (s: number) => number, step?: number): number[]; clearRun(path: number[], r: number): void; solidRun(path: number[], thick: number, tall: number, kind: number): void;
+  /** stretches of roadside that nobody has taken yet */ free(s0: number, s1: number, side: number): boolean; take(s0: number, s1: number, side: number): void;
+  /** metres from the edge of the nearest piece of road, whichever that is */ clearOf(x: number, z: number): number; /** 0 dry .. 1 deep */ wetAt(x: number, z: number): number; onBranch(x: number, z: number, r: number): boolean;
+  /** level enough for four wheels? */ level(x: number, z: number, psi: number, lean?: number): boolean;
+}
 
 /**
  * Everything people brought to the stage. `yaw` is a heading like the car's: the front of the thing looks along it.
@@ -17,7 +33,7 @@ export interface Dressing { props: PropPlacement[]; zones: Zone[]; cameras: Stag
  */
 export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const { plan } = c, { spec, track, land } = plan, road = track.road, L = road.length, rng = new Rng(spec.seed, 3131), props: PropPlacement[] = [], zones: Zone[] = [], cameras: StageData['cameras'] = [];
-  const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, bends = findBends(road), place = spec.place;
+  const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, bends = findBends(road), P = PLACE[spec.place], place = P.like, later = LATER[spec.place as keyof typeof LATER] as Later | undefined;
   const ix = (s: number) => clamp(Math.round(s) + RUN_UP, 0, road.count - 1), wideL = widest(road.halfL), wideR = widest(road.halfR), half = (s: number, side: number) => { const i = ix(s); return side < 0 ? wideL[i] : wideR[i]; };
   const at = (s: number, d: number) => { const q = clamp(s + RUN_UP, 0, road.count - 1.001), i = q | 0, f = q - i, psi = road.psi[i] + (road.psi[i + 1] - road.psi[i]) * f, x = road.x[i] + (road.x[i + 1] - road.x[i]) * f + dcos(psi) * d, z = road.z[i] + (road.z[i + 1] - road.z[i]) * f - dsin(psi) * d; return { x, y: ground.height(x, z), z, psi }; };
   const wetAt = (x: number, z: number) => { ground.sample(x, z, hit); return hit.wet; };
@@ -34,7 +50,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
    */
   const parapet = (path: number[], s0: number, side: number, off: number, seed: number) => {
     const damp = (s: number) => [1, 2.5, 4].some(o => { const p = at(s, side * (half(s, side) + off + o)); ground.sample(p.x, p.z, hit); return hit.wet > 0.3 && p.y > road.y[ix(s)] + 0.1; }); // where a stream comes down the bank the end keeps its height and hides it
-    const pick = new Rng(seed, 6), last = path.length / 3 - 2, small = SPECIES[place].rock.reduce((a, b) => b.radius < a.radius ? b : a);
+    const pick = new Rng(seed, 6), last = path.length / 3 - 2, small = SPECIES[spec.place].rock.reduce((a, b) => b.radius < a.radius ? b : a);
     for (let i = 0; i <= last;) {
       const end = i === 0 || i === last, n = end ? 1 : Math.min(last - i, pick.int(1, 3)), points: number[][] = []; for (let q = i; q <= i + n; q++) points.push([path[q * 3], path[q * 3 + 1] - (end && !damp(s0 + q * 2) ? 0.34 : 0), path[q * 3 + 2]]);
       if (pick.chance(0.5)) points.reverse();
@@ -49,6 +65,8 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   /** is the ground level enough for four wheels? */
   const level = (x: number, z: number, psi: number, lean = 0.14) => { const fx = -dsin(psi), fz = -dcos(psi), rx = dcos(psi), rz = -dsin(psi), g = (a: number, b: number) => ground.height(x + fx * a + rx * b, z + fz * a + rz * b), a = g(1.5, -0.85), b = g(1.5, 0.85), e = g(-1.5, -0.85), f = g(-1.5, 0.85); return Math.abs(a - b) < 1.7 * lean && Math.abs(e - f) < 1.7 * lean && Math.abs((a + b - e - f) / 2) < 3 * 0.17 && Math.abs(a - b - e + f) < 0.22; };
   const park = (s: number, side: number, d: number, yaw: number, n: number) => { for (const more of [0, -0.5, 0.6, 1.2]) { const p = at(s, side * (d + more)); if (!level(p.x, p.z, yaw)) continue; const v = add('parked', s, side * (d + more), yaw, { n }, 4); out.circle(v.x, v.z, 1.3, v.y + 2, Hit.Building); return true; } return false; };
+
+  const kit: Kit = { spec, track, land, ground, carver: c, L, rng: new Rng(spec.seed, 7373), props, zones, out, bends, half, at, ix, add, run, clearRun, solidRun, free, take, clearOf, wetAt, onBranch, level };
 
   // ---------------------------------------------------------------- start, finish, splits
   for (const [type, s] of [['start', 0], ['finish', L]] as const) {
@@ -66,6 +84,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
 
   // ---------------------------------------------------------------- bridges over the streams
   for (const b of plan.burns) {
+    if (b.ford !== undefined) { for (const side of [-1, 1]) take(b.s - 9, b.s + 9, side); continue; }
     const p = at(b.s, 0), wL = half(b.s, -1), wR = half(b.s, 1), mid = (wR - wL) / 2, q = at(b.s, mid);
     if (Math.abs(road.grade[ix(b.s)]) > 0.028) { // a level slab cannot carry a road that climbs: an arch under it, and a low wall on each side that climbs along
       for (const side of [-1, 1]) {
@@ -80,6 +99,8 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     for (const side of [-1, 1]) { const a = at(b.s - 4.05, side * ((wL + wR) / 2 + 0.65) + mid), e = at(b.s + 4.05, side * ((wL + wR) / 2 + 0.65) + mid); out.segment(a.x, a.z, e.x, e.z, 0.24, road.y[ix(b.s)] + 0.8, Hit.Wall); take(b.s - 7, b.s + 7, side); }
   }
 
+  later?.dress?.(kit, 'first');
+
   // ---------------------------------------------------------------- side tracks: tape across, a marshal, sometimes a van or a timber stack
   for (const b of plan.branches) {
     const q = 7, nx = dcos(b.psi[q]), nz = -dsin(b.psi[q]), path: number[] = []; for (const o of [-2.6, -0.9, 0.9, 2.6]) { const x = b.x[q] + nx * o, z = b.z[q] + nz * o; path.push(x, ground.height(x, z), z); }
@@ -88,7 +109,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     if (rng.chance(0.6)) { const k = 24, X = b.x[k], Z = b.z[k]; if (level(X, Z, b.psi[k], 0.2)) props.push({ type: 'parked', x: X, y: ground.height(X, Z), z: Z, yaw: b.psi[k] + (rng.chance(0.5) ? Math.PI : 0), s: b.s, d: b.side * 28, n: rng.int(0, 3), seed: rng.int(0, 65535) }); }
     const sg = b.s - 9; add('sign', sg, b.side * (half(sg, b.side) + 1.6), at(sg, 0).psi + Math.PI, { n: rng.int(0, 3) }, 1);
   }
-  const wood = place === 'glen' || place === 'jarvi' || place === 'fjell';
+  const wood = (place === 'glen' || place === 'jarvi' || place === 'fjell') && P.forest > 0.25; // timber lies only where there are trees
   for (const l of plan.laybys) {
     const w = half(l.s, l.side); let put = false;
     if (wood && rng.chance(0.75)) { const p = at(l.s, l.side * (w + 3.4)); if (clearOf(p.x, p.z) > 2.6) { const len = rng.range(5, 9), q = add('timber', l.s, l.side * (w + 3.4), p.psi, { n: Math.round(len * 10) / 10 }, len * 0.6); const hx = -dsin(p.psi) * len / 2, hz = -dcos(p.psi) * len / 2; out.segment(q.x - hx, q.z - hz, q.x + hx, q.z + hz, 1.25, q.y + 2.2, Hit.Wall); put = true; } }
@@ -172,7 +193,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     }
   }
   if (place === 'fjell') {
-    for (let s = -70; s < L + 160; s += 25) for (const side of [-1, 1]) add('snowpole', s, side * (half(s, side) + 1.5), at(s, 0).psi, {}, 0);
+    if (spec.place === 'fjell') for (let s = -70; s < L + 160; s += 25) for (const side of [-1, 1]) add('snowpole', s, side * (half(s, side) + 1.5), at(s, 0).psi, {}, 0);
     for (const side of [-1, 1]) { const path: number[] = []; let ok = false; const flush = () => { if (ok && path.length >= 6) solidRun(path, 0.5, 0.75, Hit.SnowBank); path.length = 0; ok = false; };
       for (let s = -84; s < L + 190; s += 4) { const p = at(s, side * (half(s, side) + 1.55)); if ((side < 0 ? c.bankL : c.bankR)[ix(s)] < 0.35 || clearOf(p.x, p.z) < 1) { flush(); continue; } path.push(p.x, p.y - 0.4, p.z); ok = true; } flush(); }
   }
@@ -191,12 +212,14 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   }
 
   // ---------------------------------------------------------------- houses in open land
-  const homes = { glen: 2, jarvi: 4, fjell: 2, col: 1, terra: 3 }[place]; let built = 0;
-  for (let t = 0; t < 500 && built < homes; t++) {
+  let built = 0;
+  for (let t = 0; t < 500 && built < P.homes; t++) {
     const s = rng.range(60, L - 40), side = rng.chance(0.5) ? -1 : 1, off = rng.range(15, 38), p = at(s, side * (half(s, side) + off)); if (clearOf(p.x, p.z) < 13 || hit.wet > 0.72 || hit.ny < 0.965 || onBranch(p.x, p.z, 7)) continue;
     c.forest.at(p.x, p.z, p.y); if (c.forest.density > 0.5 && t < 330) continue; if (land.lakes.some(l => p.y < l.y + 1.2 && Math.hypot(p.x - l.x, p.z - l.z) < l.radius)) continue; if (props.some(q => (q.type === 'barn' || q.type === 'cabin') && Math.hypot(q.x - p.x, q.z - p.z) < 160)) continue;
     const type = place === 'jarvi' ? (built % 2 ? 'cabin' : 'barn') : rng.chance(0.5) ? 'barn' : 'cabin'; add(type, s, side * (half(s, side) + off), p.psi + side * Math.PI / 2 + rng.range(-0.3, 0.3), {}, type === 'barn' ? 9 : 6.5); out.circle(p.x, p.z, type === 'barn' ? 5 : 3.6, p.y + 5, Hit.Building); built++;
   }
+
+  later?.dress?.(kit, 'last');
 
   // ---------------------------------------------------------------- trackside cameras
   // `look` is where the car first comes into view. From there to the camera the road has to be in sight, not just one spot of it
@@ -210,8 +233,9 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     }
     return false;
   };
+  for (const f of later?.film?.(kit) ?? []) if (cameras.length < 11) cam(f.s, f.d, f.up, 'tripod', f.look);
   for (const j of track.jumps) { let done = false; for (const back of [13, 20, 8]) for (const side of [1, -1]) done ||= cam(j.s + back, side * (half(j.s + back, side) + 2.6), 0.55, 'low', j.s - 14); }
-  for (const s of plan.burns.map(b => b.s)) { let done = false; for (const [ds, o] of [[11, 4], [-9, 6], [16, 5]]) for (const side of [1, -1]) done ||= cam(s + ds, side * (half(s + ds, side) + o), 1.2, 'tripod', s - 24); }
+  for (const s of [...plan.burns, ...plan.pools.filter(p => p.ford)].map(b => b.s)) { let done = false; for (const [ds, o] of [[11, 4], [-9, 6], [16, 5]]) for (const side of [1, -1]) done ||= cam(s + ds, side * (half(s + ds, side) + o), 1.2, 'tripod', s - 24); }
   for (const b of bends) if (b.s0 > 20 && b.s1 < L && cameras.length < 13) {
     if (b.grade <= 1) { if (!cam(b.apex, b.dir * (half(b.apex, b.dir) + 9), 5, 'high', b.s0 - 12)) cam(b.apex, b.dir * (half(b.apex, b.dir) + 6), 3, 'high', b.s0 - 8); }
     else if (b.angle > 0.6) { if (!cam(b.s1 - 4, b.dir * (half(b.s1 - 4, b.dir) + 4.5), 1.5, 'tripod', b.s0 - 10)) cam(b.s1 + 8, -b.dir * (half(b.s1 + 8, -b.dir) + 3.5), 1.6, 'tripod', b.s0); }
@@ -221,5 +245,5 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   // the helicopter flies beside the road, on whichever side the hill is not
   const hop = L / Math.max(5, Math.min(8, Math.round(L / 480))); for (let s = hop / 2; s < L; s += hop) { const side = c.sideL[ix(s)] < c.sideR[ix(s)] ? -1 : 1, p = at(s, side * 30); cameras.push({ x: p.x, y: Math.max(road.y[ix(s)] + 28, p.y + 26), z: p.z, s, kind: 'heli' }); }
   cameras.sort((a, b) => a.s - b.s); void saturate; void ({} as Bend);
-  return { props, zones, cameras, splits, bridges: plan.burns.map(b => b.s) };
+  return { props, zones, cameras, splits, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
 }

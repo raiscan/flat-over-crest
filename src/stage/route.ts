@@ -5,6 +5,7 @@ import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { datan2, dcos, dlog, dsin, wrap } from './dmath.ts';
 import { landHeight, type Land } from './land.ts';
 import { PLACE, type PlaceParams } from './places.ts';
+import { CoastRoad } from './coastroad.ts';
 
 /** a piece of road whose curvature changes evenly from k0 to k1 (straight, arc or clothoid) */
 export interface Seg { len: number; k0: number; k1: number }
@@ -32,17 +33,10 @@ function planSections(spec: StageSpec, rng: Rng): { kind: SectionKind; until: nu
   const D = spec.difficulty, pick = (w: Partial<Record<SectionKind, number>>, not?: SectionKind) => {
     const list = (Object.keys(w) as SectionKind[]).filter(k => k !== not && w[k]! > 0); return rng.weighted(list, k => w[k]!);
   };
-  const base: Partial<Record<SectionKind, number>> = {
-    glen: { flow: 3, fast: 1.6 - D * 0.6, tech: 1 + D * 1.6, crest: 0.8, hairpin: 0.35 + D * 0.3 },
-    jarvi: { flow: 1.5, fast: 3, tech: 0.2 + D * 0.7, crest: 2.4, lake: 0.8 },
-    fjell: { flow: 3, fast: 2, tech: 0.8 + D * 1.4, crest: 0.8, hairpin: 0.1 + D * 0.35 },
-    col: { flow: 2.2, tech: 1.2 + D, fast: 0.7, stack: 1.4 },
-    terra: { flow: 2.6, fast: 1.6, tech: 1 + D * 1.4, crest: 1, hairpin: 0.3 + D * 0.4 },
-  }[spec.place];
-  const set: SectionKind[] = { glen: ['crest', 'lake', 'hairpin'], jarvi: ['crest', 'lake', 'crest'], fjell: ['crest', 'hairpin', 'lake'], col: ['stack', 'stack'], terra: ['crest', 'hairpin'] }[spec.place] as SectionKind[];
+  const P = PLACE[spec.place], base = P.sections(D), set = P.setPieces;
   const out: { kind: SectionKind; until: number }[] = []; let s = 0, last: SectionKind | undefined, done = 0;
   const marks = [rng.range(0.24, 0.36), rng.range(0.6, 0.72)].map(f => f * spec.length), order = [rng.pick(set), rng.pick(set)];
-  if (order[0] === order[1] && spec.place !== 'col') order[1] = set[(set.indexOf(order[0]) + 1) % set.length];
+  if (order[0] === order[1] && P.like !== 'col') order[1] = set[(set.indexOf(order[0]) + 1) % set.length];
   while (s < spec.length) {
     let kind: SectionKind;
     if (done < marks.length && s >= marks[done] - 120) kind = order[done++]; else kind = s === 0 ? pick({ flow: 2, fast: 2 }) : pick(base, last);
@@ -79,10 +73,10 @@ function lakePenalty(land: Land, x: number, z: number, h: number, cs: number, sn
 
 /** try many next pieces from the best roads so far, keep the best, repeat until the finish */
 export function searchRoute(spec: StageSpec, land: Land, run: number, width = 34, tries = 7): Route | null {
-  const P = PLACE[spec.place], rng = new Rng(spec.seed, 1000 + run * 77), wander = new Noise2(spec.seed + run * 911), col = spec.place === 'col';
+  const P = PLACE[spec.place], rng = new Rng(spec.seed, 1000 + run * 77), wander = new Noise2(spec.seed + run * 911), col = P.like === 'col';
   const sections = planSections(spec, rng), near = land.near, L = spec.length, D = spec.difficulty;
   const psi0 = datan2(-land.dirX, -land.dirZ), up = rng.chance(0.65) ? 1 : -1;
-  const scaleR = lerp(1.18, 0.85, D), lively = { glen: 0.34, jarvi: 0.12, fjell: 0.4, col: 0.9, terra: 0.46 }[spec.place], steepWant = spec.place === 'col' ? 0.26 : 0;
+  const scaleR = lerp(1.18, 0.85, D), { lively, steepWant } = P, shore = land.coast && new CoastRoad(spec, land.coast);
   const step = (node: Node, segs: Seg[], feat: Feature | null, dir: number): Node | null => {
     let { x, z, psi, s, y } = node, cost = node.cost, len = 0; for (const g of segs) len += g.len;
     const pts = new Float64Array(3 * (Math.floor(len / 16) + 1)); let np = 0, along = 0, nextPt = 8;
@@ -101,7 +95,7 @@ export function searchRoute(spec: StageSpec, land: Land, run: number, width = 34
         const gLim = col ? 0.085 : 0.075; if (gr > gLim) c += (gr - gLim) * (gr - gLim) * 700;
         const sLim = col ? 0.6 : 0.2; if (side > sLim) c += (side - sLim) * (side - sLim) * (tight ? 14 : 7);
         if (steepWant && side < steepWant) c += (steepWant - side) * (tight ? 9 : 3.5); // hairpins need a hillside to climb
-        c += lakePenalty(land, x, z, h, cs, sn);
+        c += lakePenalty(land, x, z, h, cs, sn); if (shore) c += shore.cost(x, z, psi, s);
         // flat land is dull: a road should climb, dip and lean on a hillside
         c += lively * Math.max(0, 1 - gr / 0.035) * Math.max(0, 1 - side / 0.09); c -= lively * 0.5 * Math.min(1, gr / 0.06);
         if (!col) { const side = -x * land.dirZ + z * land.dirX, target = psi0 + 0.95 * wander.at(s / 850, 0.5) + clamp(side / 900, -0.7, 0.7); c += 0.16 * (1 - dcos(psi - target)) + 0.5 * Math.max(0, -dcos(psi - psi0)); }
@@ -133,8 +127,8 @@ export function searchRoute(spec: StageSpec, land: Land, run: number, width = 34
   // ---- places to begin
   let beam: Node[] = [];
   for (let t = 0; t < 90; t++) {
-    const u = col ? rng.range(-0.2, 0.2) * L : -L * rng.range(0.27, 0.33), spread = col ? 0 : 420, v = col ? (up > 0 ? rng.range(-900, -420) : rng.range(-350, 350)) : rng.range(-spread, spread);
-    const x = u * land.dirX - v * land.dirZ, z = u * land.dirZ + v * land.dirX, psi = psi0 + (col ? (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.3, 0.3) : rng.range(-0.7, 0.7));
+    const u = col ? rng.range(-0.2, 0.2) * L : -L * rng.range(0.27, 0.33) * (P.onward ? P.onward / 0.36 : 1), spread = col ? 0 : 420, v = col ? (up > 0 ? rng.range(-900, -420) : rng.range(-350, 350)) : rng.range(-spread, spread);
+    let x = u * land.dirX - v * land.dirZ, z = u * land.dirZ + v * land.dirX, psi = psi0 + (col ? (rng.chance(0.5) ? 0 : Math.PI) + rng.range(-0.3, 0.3) : rng.range(-0.7, 0.7)); if (shore) ({ x, z, psi } = shore.begin(rng));
     const n: Node = { parent: null, x, z, psi, s: -RUN_UP, y: near.bilinear(x, z), cost: 0, dir: rng.chance(0.5) ? 1 : -1, segs: [], feat: null, pts: new Float64Array(0), quiet: 0, climb: 0, done: false, finishAt: 0 };
     const m = step(n, [{ len: RUN_UP + rng.range(55, 85), k0: 0, k1: 0 }], { section: 'start', s0: -RUN_UP, s1: 0, dir: 0, radius: 0, angle: 0 }, n.dir); if (m) beam.push(m);
   }
@@ -151,7 +145,7 @@ export function searchRoute(spec: StageSpec, land: Land, run: number, width = 34
           for (let t = 0; t < 5; t++) {
             const line = 125 + rng.range(0, 20), turn = corner(rng.range(150, 320), rng.range(0.15, 0.6), t & 1 ? 1 : -1); let tl = 0; for (const g of turn) tl += g.len;
             const f = step(node, [{ len: line + 40, k0: 0, k1: 0 }, ...turn, { len: Math.max(1, RUN_OUT + 10 - 40 - tl), k0: 0, k1: 0 }], { section: 'finish', s0: node.s, s1: node.s + line, dir: 0, radius: 0, angle: 0 }, node.dir);
-            if (f && clear(f)) { f.done = true; f.finishAt = node.s + line; f.cost += Math.abs(f.finishAt - L) * 0.05; finished.push(f); }
+            if (f && clear(f)) { f.done = true; f.finishAt = node.s + line; f.cost += Math.abs(f.finishAt - L) * 0.05; if (shore) f.cost += shore.finish(node.x - dsin(node.psi) * line, node.z - dcos(node.psi) * line, node.psi) + 0.25 * Math.max(0, Math.abs(f.finishAt - L) - 90); finished.push(f); }
           }
           continue;
         }
@@ -166,10 +160,10 @@ export function searchRoute(spec: StageSpec, land: Land, run: number, width = 34
           const sway = col && gap > 64 ? (rng.chance(0.5) ? 1 : -1) / rng.range(95, 210) : 0, part = (gap - 24) / 4;
           const lead: Seg[] = sway ? [{ len: 12, k0: 0, k1: 0 }, { len: part, k0: 0, k1: sway }, { len: part, k0: sway, k1: 0 }, { len: part, k0: 0, k1: -sway }, { len: part, k0: -sway, k1: 0 }, { len: 12, k0: 0, k1: 0 }] : [{ len: gap, k0: 0, k1: 0 }];
           const turn = corner(R, ang, dir, ratio), segs = [...lead, ...turn];
-          const child = step(node, segs, { section: sec.kind, s0: node.s + gap, s1: 0, dir, radius: ratio < 1 ? R * ratio : R, angle: ang }, dir); if (!child) continue;
+          const child = step(node, segs, { section: sec.kind, s0: node.s + gap, s1: 0, dir, radius: ratio < 1 ? R * ratio : R, angle: ang }, dir); if (!child || P.onward && child.s > L + 5) continue; // the straight over the line comes after it
           child.feat!.s1 = child.s;
           // rhythm: no long stretch without something to do, and no three corners of the same kind in a row
-          const cls = Math.round(dlog(R) * 2.308), easy = R * ratio > 190; child.quiet = easy ? node.quiet + child.s - node.s : gap * 0.6; if (child.quiet > 175) child.cost += (child.quiet - 175) * (spec.place === 'jarvi' ? 0.02 : 0.05);
+          const cls = Math.round(dlog(R) * 2.308), easy = R * ratio > 190; child.quiet = easy ? node.quiet + child.s - node.s : gap * 0.6; if (child.quiet > 175) child.cost += (child.quiet - 175) * (P.like === 'jarvi' ? 0.02 : 0.05);
           const was = node.climb; child.climb = (was % 1000) * 1000 + cls; if (was % 1000 === cls) child.cost += Math.floor(was / 1000) === cls ? 2.6 : 0.7;
           if (gap > 118 && sec.kind !== 'crest' && sec.kind !== 'stack') child.cost += 4;
           if (sec.kind === 'crest') { // straight over the top of something

@@ -1,19 +1,22 @@
-import { CARS, CAR_SPEC, TYRES, type AssistLevel, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HORN_KINDS, TYRES, WRAPS, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
+import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp } from '../shared/mathx.ts';
 import type { StageRecord } from '../ui/types.ts';
 import { blendRotation, carPose, type RunTape, vehicleState } from './pose.ts';
 
 export const DEFAULTS: Settings = {
   quality: 'high', renderScale: 0, rayTracing: true, motionBlur: 0.25, cameraShake: 0.45, grain: true,
-  assist: 2, asked: false, autoGears: true, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
-  coDriver: true, units: 'mph', camera: 'chase',
-  car: 'vesper', metal: 0, number: 21, rumble: true,
-  cars: Object.fromEntries(CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, fit: { tyres: 'team', springs: 0, gears: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
+  help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
+  coDriver: 'rory', aloud: true, units: 'mph', camera: 'chase',
+  car: 'vesper', metal: 0, number: 21, horn: 'own', rumble: true,
+  cars: Object.fromEntries(CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
 };
 
 const PREFIX = 'foc.v1.';
-const LEVELS: readonly AssistLevel[] = [0, 1, 2, 3];
+/** the help used to have four levels, by number */
+const OLD_LEVELS = ['off', 'light', 'strong', 'full'] as const;
 const RECORDS = PREFIX + 'records';
 const SETTINGS = PREFIX + 'settings';
 /** when the graphics card last gave up */
@@ -37,25 +40,37 @@ function sane<T extends object>(saved: unknown, normal: T): T {
 export class Records {
   private entries: Record<string, StageRecord> = Object.create(null);
 
-  constructor(private readonly storage: () => Storage = () => localStorage) {
+  constructor(private readonly storage: () => Storage = () => localStorage) { this.look(); }
+
+  /** takes in what lies in the store: at the start, and before every write, for the game may be open twice. The faster run stays */
+  private look(): void {
     try {
       const data: unknown = JSON.parse(this.storage().getItem(RECORDS) ?? '{}');
       if (!data || typeof data !== 'object') return;
       for (const [id, value] of Object.entries(data)) {
-        const r = value as StageRecord | null;
-        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0)) this.entries[id] = r;
+        const r = value as StageRecord | null, mine = this.entries[id];
+        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0) && (!mine || r.best < mine.best)) this.entries[id] = r;
       }
     } catch { /* Storage may be blocked or contain older data. */ }
   }
 
+  /** the store for others who keep something there: they get room made for them as well */
+  readonly store: Pick<Storage, 'getItem' | 'setItem'> = { getItem: key => this.storage().getItem(key), setItem: (key, text) => this.write(key, text) };
+
   settings(): Settings {
     let saved: unknown;
     try { saved = JSON.parse(this.storage().getItem(SETTINGS) ?? '{}'); } catch { /* Defaults still work. */ }
-    const s = sane(saved, DEFAULTS), old = saved as { cars?: unknown; livery?: object } | null;
+    const s = sane(saved, DEFAULTS), old = saved as { cars?: unknown; livery?: object; coDriver?: unknown; help?: unknown; assist?: number } | null;
+    // there used to be one co-driver, who was there or not
+    if (old?.coDriver === false) s.coDriver = 'off';
+    if (!old?.help) s.help = OLD_LEVELS[old?.assist ?? -1] ?? s.help;
+    if (!HELP_LEVELS.includes(s.help)) s.help = DEFAULTS.help;
+    for (const id in s.aids) s.aids[id as AidId] = clamp(Math.round(s.aids[id as AidId]), 0, 4) as Aids[AidId];
+    if (s.coDriver !== 'off' && (!CO_DRIVERS.includes(s.coDriver) || CO_DRIVER[s.coDriver].soon)) s.coDriver = DEFAULTS.coDriver;
     // at first there was one livery for both painted cars
     if (old?.livery && !old.cars) { const { number, ...paint } = sane(old.livery, { ...CAR_SPEC.vesper.works, number: s.number }); s.number = number; s.cars.vesper.paint = paint; s.cars.tarn.paint = { ...paint }; }
-    for (const { fit } of Object.values(s.cars)) { if (fit.tyres !== 'team' && !TYRES.includes(fit.tyres)) fit.tyres = 'team'; fit.springs = clamp(Math.round(fit.springs), -1, 1) as OwnCar['fit']['springs']; fit.gears = clamp(Math.round(fit.gears), -1, 1) as OwnCar['fit']['gears']; }
-    return { ...s, car: CARS.includes(s.car) ? s.car : DEFAULTS.car, assist: LEVELS.includes(s.assist) ? s.assist : DEFAULTS.assist };
+    for (const own of Object.values(s.cars)) { const { fit } = own; if (!WRAPS.includes(own.wrap)) own.wrap = 'none'; if (fit.tyres !== 'team' && !TYRES.includes(fit.tyres)) fit.tyres = 'team'; fit.springs = clamp(Math.round(fit.springs), -1, 1) as OwnCar['fit']['springs']; fit.gears = clamp(Math.round(fit.gears), -1, 1) as OwnCar['fit']['gears']; fit.engine = clamp(Math.round(fit.engine), 0, 3) as OwnCar['fit']['engine']; }
+    return { ...s, car: CARS.includes(s.car) ? s.car : DEFAULTS.car, horn: HORN_KINDS.includes(s.horn) ? s.horn : 'own' };
   }
 
   /** the graphics card gave up just now: notes it, and says whether that is the second time within a quarter of an hour */
@@ -97,6 +112,8 @@ export class Records {
   get(id: string): StageRecord | null { return this.entries[id] ?? null; }
 
   save(id: string, record: StageRecord, ghost: string | null): void {
+    const before = this.entries[id]; this.look(); const now = this.entries[id];
+    if (now && now !== before && now.best <= record.best) return; // a faster run from another tab, with its own ghost
     this.entries[id] = record;
     try {
       const storage = this.storage(), key = ghostKey(id);

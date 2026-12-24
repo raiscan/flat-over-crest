@@ -195,4 +195,4 @@ def main():
         C *= GAIN[name]; z = np.sqrt(np.maximum(0.05, 1 - np.clip((M ** 2).sum(-1), 0, 0.95))); n = np.dstack([M, z]); n /= np.linalg.norm(n, axis=-1, keepdims=True); b8 = lambda x: np.clip(x * 255 + 0.5, 0, 255).astype(np.uint8); base = f'assets/plants/tex/{name}'
         rgba = np.dstack([b8(np.clip(C, 0, 1) ** (1 / 2.2))[..., ::-1], b8(A)]); png = f'{look or "cache/plants"}/{name}.png'; cv2.imwrite(png, rgba); subprocess.run(['magick', png, '-quality', '84', '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=90', '-define', 'webp:method=6', base + '_col.webp'], check=True)
         cv2.imwrite(base + '_nrm.jpg', b8(n * 0.5 + 0.5)[..., ::-1], FULL); cv2.imwrite(base + '_mat.jpg', cv2.resize(b8(T), (CELL, CELL), interpolation=cv2.INTER_AREA)[..., ::-1], FULL); mean = (C * A[..., None]).sum((0, 1)) / A.sum(); print(f'{name:14s} {leaves:5d} leaves, cover {A.mean():.2f}, mean colour {np.round(mean, 3).tolist()}', flush=True)
-main()
+if __name__ == "__main__": main()

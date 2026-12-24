@@ -1,4 +1,5 @@
 import type { Animal } from './mind.ts';
+import { resting, restPose } from './rest.ts';
 import type { RigFile, Species } from './species.ts';
 
 export const BONES = 24;
@@ -51,6 +52,7 @@ export function writePose(d: Float32Array, id: number, a: Animal, rig: Rig, time
   const own = (a.seed % 997) / 997, t = time + own * 60, move = Math.min(1, a.speed / (k.walk * 0.6)), fast = Math.min(1, Math.max(0, (a.speed / k.walk - 1.3) / 1.6)), look = a.look * (1 - 0.3 * fast), still = 1 - move;
   const s2 = a.stride * 6.2832, gallop = k.hurry === 'gallop' ? fast : 0, shift = sin(t * 0.31 + own * 9) * still;
   d[base] = a.x; d[base + 1] = a.y; d[base + 2] = a.z; d[base + 3] = a.yaw; d[base + 4] = a.scale; d[base + 5] = a.sx; d[base + 6] = a.sz; d[base + 7] = own;
+  if (resting(k)) { d[base + 1] += restPose((n, pitch, yaw, roll) => bone(d, base, j, n, pitch, yaw, roll), a, t, own); if (fresh) d.copyWithin(base + HALF, base, base + HALF); return; }
   bone(d, base, j, 0, gallop * 0.07 * sin(s2 + 0.6), 0, 0.012 * shift + 0.018 * move * sin(s2));
   // ---- neck and head
   const feed = a.feed * (1 - look), chew = sin(t * 5.2 + own * 5) * feed, breath = sin(t * 1.3), nod = move * (0.045 * sin(s2 * 2 + 1) * (1 - fast) + 0.09 * fast * sin(s2 + 1.6)), aim = a.aim * look, idle = (1 - look) * (1 - feed) * still;

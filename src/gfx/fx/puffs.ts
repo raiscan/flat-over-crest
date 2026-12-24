@@ -19,7 +19,7 @@ const CAPACITY = 4096;
 
 const VERTEX = `${HEAD}${FROM_VERTEX}${VEIL_GLSL}${POOL_GLSL(CAPACITY)}
 out vec2 vUV; out vec3 vSun; flat out vec3 vFloor; flat out vec3 vL; flat out vec3 vTop; flat out vec3 vSide; flat out vec3 vLow; out vec3 vLamp; flat out vec4 vCol; flat out vec2 vSoft; flat out vec3 vWisp; flat out vec3 vFogT; flat out vec3 vFogS;
-uniform vec3 uNear; uniform float uShade;
+uniform vec3 uNear; uniform float uShade, uThin;
 void main() {
   int id = particle(); vec4 a = rec(id, 0), b = rec(id, 1), c = rec(id, 2), d = rec(id, 3);
   float age = uTime.x - a.w, life = b.w, t = age / max(life, 1e-3);
@@ -32,7 +32,7 @@ void main() {
   p += (vec3(vnoise3(q), vnoise3(q + 17.0), vnoise3(q + 41.0)) - 0.5) * vec3(1.0, 0.55, 1.0) * grow;
   float s = mix(c.x, c.y, pow(t, 0.55));
   p.y = max(p.y, d.x + s * (kind > 1.5 ? 0.12 : 0.34));
-  float od = d.y * pow(c.x / s, 0.8) * smoothstep(0.02, 0.24, age) * pow(1.0 - t, 1.3);
+  float od = d.y * pow(c.x / s, 0.8) * smoothstep(0.02, 0.24, age) * pow(1.0 - t, 1.3) * uThin;
   vec3 rel = p - uCam.xyz; float dist = length(rel);
   od *= saturate((dist - uNear.x - s * 0.2) / (uNear.y + s * 0.9)); // never a wall of colour right in front of the lens
   if (od < 0.004) { gl_Position = GONE; return; }
@@ -60,7 +60,7 @@ void main() {
   vTop = shIrradiance(vec3(0.0, 1.0, 0.0)) * open.x * mix(0.6, 1.0, high);
   vSide = (shIrradiance(normalize(vec3(-dir.x, 0.25, -dir.z))) * 0.6 + shIrradiance(normalize(vec3(dir.x, 0.25, dir.z))) * 0.4) * mix(0.6, 1.0, open.x) + uBounce.rgb * (1.0 - open.x);
   vLow = uBounce.rgb * 2.2 + vTop * 0.22 + vSun * 0.06;
-  vLamp = lampSpeck(pos, 0.45) + carGlow(pos);
+  vLamp = lampSpeck(pos, 0.45) + carGlow(pos) + lavaGlow(pos);
   vCol = vec4(unpack(d.z), od); vSoft = vec2(max(0.12, s * 0.45), dot(dir, uSun.xyz));
   vFogT = fogThrough(fogDepth(rel)); vec3 haze = fogAmbient(dir); vFogS = (haze + fogSun(dir)) * (1.0 - vFogT); vFloor = haze * 0.55; // a cloud is never darker than half the mist behind it: the same sky lights both
   if (uLampCol.w > 0.0) { // looking into the lamps, the lit air between the camera and the puff lies over it like over everything else
@@ -182,7 +182,7 @@ export class Puffs implements Veil {
       g.setTarget(this.low); g.clearColor(0, 0, 0, 0, 0);
     }
     g.blend('premultiplied'); g.depth(false, false); g.cull('none');
-    const p = this.p.use(); c.bind(p); this.pool.bind(p, this.reverse); p.t('uPuffA', this.a).t('uPuffB', this.b).f('uScale', div, 0).f('uNear', this.near[0], this.near[1], this.shutter);
+    const p = this.p.use(); c.bind(p); this.pool.bind(p, this.reverse); p.t('uPuffA', this.a).t('uPuffB', this.b).f('uScale', div, 0).f('uNear', this.near[0], this.near[1], this.shutter).f('uThin', 1);
     if (this.r.air.sunGain > 0 && this.shadows) { p.f('uShade', 1); g.drawEmpty(6, CAPACITY); }
     p.f('uShade', 0); g.drawEmpty(6, CAPACITY);
     if (half) { g.setTarget(hdr); const j = this.join.use(); j.t('uLow', this.low!.color[0], g.linearSampler).t('uDepth', c.depth).i('uDiv', div); g.blend('premultiplied'); g.full(j); this.drawn = true;
@@ -193,7 +193,7 @@ export class Puffs implements Veil {
   behind(rear: Rear) {
     const r = this.r, g = r.g; if (!this.a || !this.b || r.time > this.pool.aliveUntil) return;
     g.blend('premultiplied'); g.depth(false, false); g.cull('none'); const p = this.p.use(); p.t('uDepth', rear.target.depth!); bindShadow(g, p, r.shadows.target.depth, r.lamps.target.depth); r.maps?.bind(p);
-    this.pool.bind(p, false); p.t('uPuffA', this.a).t('uPuffB', this.b).f('uScale', 1, 0).f('uNear', 3.6, 9, this.shutter).f('uShade', 0); g.drawEmpty(6, CAPACITY); g.blend('none'); // begins well behind the car, or nothing but dust would be left
+    this.pool.bind(p, false); p.t('uPuffA', this.a).t('uPuffB', this.b).f('uScale', 1, 0).f('uNear', 8, 30, this.shutter).f('uThin', 0.4).f('uShade', 0); g.drawEmpty(6, CAPACITY); g.blend('none'); // the mirror looks right along the plume: thin and well behind the car, or there would be nothing but dust in it
   }
   dispose() { this.r.g.freeTarget(this.low); this.low = null; this.drawn = false; }
 }

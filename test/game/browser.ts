@@ -117,9 +117,10 @@ async function run(): Promise<Record<string, unknown>> {
   await until(() => g.state.screen === 'who', 'The first start did not ask who is driving');
   tap('ArrowDown'); tap('Enter');
   await until(() => g.state.screen === 'menu', 'Keyboard did not answer the first question');
-  check(JSON.parse(localStorage.getItem('foc.v1.settings')!).assist === 1, 'The answer about the driver was not kept');
+  check(JSON.parse(localStorage.getItem('foc.v1.settings')!).help === 'light', 'The answer about the driver was not kept');
   tap('Enter'); check(g.state.screen === 'stages', 'Rally did not open the stages');
-  tap('Enter'); await until(() => g.state.screen === 'drive', 'The stage page did not start a stage');
+  tap('Enter'); check(g.state.screen === 'ready', 'The page before the road did not come up');
+  tap('Enter'); await until(() => g.state.screen === 'drive', 'Go! did not start the stage');
   check(g.state.phase === 'intro' && g.state.stage?.id === 'glen-1', 'Expected fly-by');
   render = false;
   await manualFrames(() => {

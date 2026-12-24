@@ -1,0 +1,14 @@
+15:35 written, nothing run yet (the machine is taken): lava rivers and their beds, crust, light on ground and steam, eruption, ash, vents, geyser, bath in the lava; fords, cliff and waterfall, farm; painters for basalt, moss and clinker, builder of the column walls
+15:50  sights (cliff and fall, fords, geyser, vents, farm, hummocks), place files, ground shader, sound script written; nothing compiled yet, the machine is taken
+15:50  common hooks merged twice; posts, rope, houses of the hidden people, gate of fire, sources; everything still unrun, waiting for the machine
+18:20  types and shaders are clean; textures, models, seeds, tests and pictures still to come
+24 Dec 18:19 UTC  own skins, crust, stones, farm, posts and background sound are made (9.4 MB); black gravel and the two skies follow when more memory is free; no stage test and no picture yet
+24 Dec 18:26 UTC  roads chosen from forty seeds each (lava-1: 1, lava-2: 5); the land reaches further so that they drive towards the volcano, which is now a true cone of 620 m; seen only as a plain drawing, stage tests still to run
+24 Dec 18:30 UTC  first road is seed 43 now (ranked again with the final volcano): lava and volcano from the start line, hairpin, geyser at 1850, fall and ford at 2425, lava beside the finish; still only seen as a plain drawing
+24 Dec 19:41 UTC  newest common ground merged; types, shaders and the island's own three tests pass; next: the ten old roads must be unchanged, then gravel, skies, stage tests
+24 Dec 19:44 UTC  the ten old roads and ten old seeds are the same to the last bit (20 of 20); mossy lava repainted in larger cushions
+24 Dec 20:10 UTC  black gravel and both skies are made (11.6 MB in all); forty random roads and both fixed roads are without fault, the old roads still the same; not seen in the game yet
+24 Dec 20:14 UTC  all ten cars drive both roads, alone and with full help, without a knock and without leaving the road; medal times (gold, silver, bronze): lava-1 119.83, 148.27, 449.28; lava-2 166.56, 205.67, 572.57; next: pictures
+24 Dec 20:36 UTC  seven rounds of pictures of lava-1: clearer and darker air, a gravel road with swept tracks, steam right after the start, basalt walls in the cuts, streams with banks, no light through the car's roof; old roads still the same
+24 Dec 20:46 UTC  Second sky: a dark evening under the ash cloud, falling ash with a few glowing flakes, red light in the smoke of the volcano; dust the colour of dust; menu photographs of both roads and the small picture of the place.
+24 Dec 21:16 UTC  Eight rounds of lava-1 and five of lava-2: fords run over the edge of the road into the stream, less dust, a brighter foreground under the ash cloud, readable without lamps as well; frame time below col-2 on High and Low; gravel normal map smaller (11.8 MB new in all); the place is open, with medal times and menu photographs

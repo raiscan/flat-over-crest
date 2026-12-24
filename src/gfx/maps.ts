@@ -35,7 +35,7 @@ void main() { float r = length(vQ); if (r > 1.0) discard; o = vec4(vH * (1.0 - r
     const t = g.target([into], null); g.setTarget(t); g.clearColor(0); g.blend('max'); g.depth(false, false); g.cull('none'); const p = P.disc.use();
     for (const { kind, data, count } of list) {
       const e = kind.entry; if (!count || (e.kind !== 'tree' && !(e.kind === 'sapling' && e.height > 1.5))) continue; const inst = new Float32Array(count * 4); for (let i = 0; i < count; i++) { inst[i * 4] = data[i * 8]; inst[i * 4 + 1] = data[i * 8 + 1]; inst[i * 4 + 2] = data[i * 8 + 2]; inst[i * 4 + 3] = data[i * 8 + 4]; }
-      const airy = /birch|larch|olive|dead/.test(kind.name) ? 0.45 : 1;
+      const airy = /birch|larch|olive|acacia|dead/.test(kind.name) ? 0.45 : 1;
       const m: Mesh = g.mesh({ data: [{ bytes: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), stride: 8, attributes: [{ name: 'position', loc: 0, size: 2, type: 'f32', offset: 0 }] }, { bytes: inst, stride: 16, attributes: [{ name: 'instance', loc: 7, size: 4, type: 'f32', offset: 0, divisor: 1 }] }], index: new Uint16Array([0, 1, 2, 0, 2, 3]) });
       p.f('uMapB', ...bounds).f('uTree', kind.height, Math.max(e.crownRadius, least / this.size / bounds[2]) * 0.95, e.kind === 'tree' ? 0.3 : 0.05, airy); g.draw(m, count); g.freeMesh(m);
     }

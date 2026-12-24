@@ -1,5 +1,5 @@
 import type { StageData } from '../../src/contracts.ts';
-import { STAGES, createGround, generateStage } from '../../src/stage/index.ts';
+import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
 
 /**
  * Runs in a browser: how long a stage takes with workers, whether the workers give exactly what
@@ -11,7 +11,7 @@ function print(st: StageData): number {
   return h >>> 0;
 }
 async function main() {
-  const q = new URLSearchParams(location.hash.slice(1)), id = q.get('stage') ?? 'glen-2', spec = STAGES.find(s => s.id === id)!, plain = q.get('plain') === '1', crew = globalThis.__WORKERS__;
+  const q = new URLSearchParams(location.hash.slice(1)), id = q.get('stage') ?? 'glen-2', spec = stageById(id)!, plain = q.get('plain') === '1', crew = globalThis.__WORKERS__;
   const marks: string[] = []; let last = performance.now(), label = ''; const say = (_: number, l: string) => { const t = performance.now(); if (l !== label) { if (label) marks.push(`${label} ${(t - last).toFixed(0)}`); label = l; last = t; } };
   const t0 = performance.now(), st = await generateStage(spec, say), took = performance.now() - t0, a = print(st);
   let same: boolean | null = null, alone = 0; if (plain) { globalThis.__WORKERS__ = undefined; const t = performance.now(); same = print(await generateStage(spec)) === a; alone = performance.now() - t; globalThis.__WORKERS__ = crew; }

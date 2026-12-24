@@ -148,14 +148,17 @@ export const LAMP_GLSL = `
 #ifndef SHADOW_AT
 #define SHADOW_AT(map, at) textureLod(map, at, 0.0)
 #endif
+/** how much of one lamp goes in a direction, seen from the car */
+float beam(vec3 q) {
+  if (q.z > -0.02) return 0.0; float side = q.x / -q.z, up = q.y / -q.z;
+  /* the lower the ray the weaker, so that the road is lit evenly from the bumper on; the main beam reaches into the distance */
+  float wide = 1.15 * exp(-side * side * 1.5) * (up < 0.0 ? 1.0 / (1.0 + sq(up / 0.05)) : exp(-up * up * 260.0)), far = 2.4 * exp(-side * side * 11.0 - sq(up + 0.002) * (up < 0.0 ? 300.0 : 120.0)); return wide + far;
+}
 /** light of the lamps arriving at a point facing them; L = direction towards them */
 vec3 lampAt(vec3 rel, out vec3 L) {
   L = vec3(0.0, 1.0, 0.0); if (uLampCol.w <= 0.0) return vec3(0.0); vec3 sum = vec3(0.0), way = vec3(0.0);
   for (int i = 0; i < 2; i++) { vec4 at = i == 0 ? uLamp0 : uLamp1; vec3 v = rel - at.xyz; float d2 = dot(v, v); vec3 l = v * inversesqrt(d2); vec3 q = qinv(uCarQuat, l); q.x -= (i == 0 ? -0.035 : 0.035); // beams spread a little
-    float side = q.x / max(-q.z, 0.02), up = q.y / max(-q.z, 0.02); if (q.z > -0.02) continue;
-    /* the lower the ray the weaker, so that the road is lit evenly from the bumper on; the main beam reaches into the distance */
-    float wide = 1.15 * exp(-side * side * 1.5) * (up < 0.0 ? 1.0 / (1.0 + sq(up / 0.05)) : exp(-up * up * 260.0)), far = 2.4 * exp(-side * side * 11.0 - sq(up + 0.002) * (up < 0.0 ? 300.0 : 120.0));
-    float k = (wide + far) / (1.7 + d2 * 0.0085); sum += uLampCol.rgb * k; way -= l * k; }
+    float k = beam(q) / (1.7 + d2 * 0.0085); if (k <= 0.0) continue; sum += uLampCol.rgb * k; way -= l * k; }
   L = normalize(way + vec3(0.0, 1e-4, 0.0)); return sum * uLampCol.w;
 }
 uniform highp sampler2DShadow uLampShadow;
@@ -171,6 +174,8 @@ float lampShadowSoft(vec3 rel, float turn) {
   sum += SHADOW_AT(uLampShadow, vec3(uv + k, z)) + SHADOW_AT(uLampShadow, vec3(uv - k, z)); k = vec2(-k.y, k.x) * 0.5;
   return (sum + SHADOW_AT(uLampShadow, vec3(uv + k, z)) + SHADOW_AT(uLampShadow, vec3(uv - k, z))) * 0.25;
 }
+/** light of the lava near the camera on a speck or a puff: uLava0 = where a stretch of it begins, seen from the camera, and how strong; uLava1 = along it, and how blunt its edge is */
+vec3 lavaGlow(vec3 rel) { if (uLava0.w <= 0.0) return vec3(0.0); vec3 u = uLava1.xyz, a = uLava0.xyz - rel, v = a + u * clamp(-dot(a, u) / max(dot(u, u), 1e-3), 0.0, 1.0); return vec3(1.0, 0.335, 0.055) * uLava0.w / (uLava1.w + dot(v, v)); }
 /** the light round the car itself: what its lamps light up throws a little back on everything near, and the tail lamps colour the cloud behind it */
 vec3 carGlow(vec3 rel) {
   vec3 c = vec3(0.0); if (uLampCol.w > 0.0) { vec3 v = rel - (uLamp0.xyz + uLamp1.xyz) * 0.5; c = uLampCol.rgb * (uLampCol.w * 0.0016 / (1.0 + dot(v, v) * 0.03)); }

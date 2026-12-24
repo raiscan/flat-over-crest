@@ -1,20 +1,24 @@
-import type { Ground, LookId, StageData, VehicleState } from '../../contracts.ts';
+import type { Ground, LookId, RivalFrame, StageData, VehicleState } from '../../contracts.ts';
 import { fetchImage } from '../../shared/files.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Device, Mesh, Tex } from '../gl.ts';
 import { loadGLB, mergeParts, uploadPart, type Node, type Part } from '../glb.ts';
 import type { IdList } from '../ids.ts';
 import { LAMP_VIEW } from '../lamps.ts';
+import { nearer } from '../nearer.ts';
 import type { Drawable, Renderer } from '../renderer.ts';
 import { bindShadow, compileSurface } from '../surface.ts';
 import { updateSpectator, type Spectator } from './crowd.ts';
 import { crowdWardrobe, layOut, Motion, type PropInstance } from './layout.ts';
+import { PLACE } from '../../stage/places.ts';
+import { lateLook } from '../place/index.ts';
+import { AIRS } from '../places.ts';
 import { propSurface } from './material.ts';
 import { POSE_STRIDE, POSE_WIDTH, writePose, inHand } from './pose.ts';
 
 export interface Props extends Drawable {
   load(stage: StageData, ground: Ground, progress: (done: number) => void): Promise<void>;
-  update(dt: number, time: number, car: VehicleState | null, horn?: boolean): void;
+  update(dt: number, time: number, car: VehicleState | null, horn?: boolean, other?: RivalFrame | null): void;
 }
 
 interface Instance extends PropInstance {
@@ -34,6 +38,7 @@ interface Batch {
   range: number;
   big: boolean;
   crowdBatch: 'regular' | 'far' | 'shadow';
+  /** painted from the place's own picture */ own: boolean;
 }
 
 interface StageProps {
@@ -47,11 +52,13 @@ interface StageProps {
   poseTex: Tex;
   placementTex: Tex;
   atlas: Tex;
+  /** the picture of the place's own things */ own: Tex | undefined;
   folk: Tex | undefined;
   uploadBounds: { height: number };
 }
 
-const VIEWS = 12;
+/** the picture, four shadow maps and the lamps, six sides of the light probe, the rear mirrors */
+const VIEWS = 13;
 const LEVELS = 3;
 const PEOPLE_RANGE = 160;
 const PEOPLE_FAR = 39;
@@ -67,6 +74,7 @@ function resources(g: Device, state: StageProps) {
   g.freeTexture(state.poseTex);
   g.freeTexture(state.placementTex);
   g.freeTexture(state.atlas);
+  g.freeTexture(state.own);
   g.freeTexture(state.folk);
 }
 
@@ -88,7 +96,7 @@ function person(part: Part, men = 0): [Part, Uint8Array] {
 /** At a distance one man, one woman (for the children too) and one marshal stand for everybody, in two draws. */
 const SLIGHT = new Set([1, 4, 5, 7, 9, 10, 12, 14, 19]);
 /** Whose waterproof has a hood to put up, and when they do. */
-const HOODED = new Set([3, 5, 10, 12, 13, 16]), RAINY = new Set<string>(['glen_rain', 'col_storm']);
+const HOODED = new Set([3, 5, 10, 12, 13, 16]);
 
 function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch: Batch['crowdBatch'] = 'regular', men = 0) {
   const near = models[0];
@@ -118,7 +126,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
   const name = instances[0].model;
   const range = human ? PEOPLE_RANGE : big ? 870 : name === 'snowpole' ? 220 : 285;
   const batch: Batch = {
-    mode, lods: [], instances, range, big, crowdBatch,
+    mode, lods: [], instances, range, big, crowdBatch, own: false,
     scratch: Array.from({ length: LEVELS }, () => new Uint32Array(instances.length)),
     selected: new Uint32Array(LEVELS), bases: new Uint32Array(VIEWS * LEVELS), counts: new Uint32Array(VIEWS * LEVELS),
   };
@@ -137,7 +145,7 @@ function buildBatch(g: Device, instances: Instance[], models: Node[], crowdBatch
 }
 
 function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnType<typeof layOut>,
-  models: Node[], bitmap: ImageBitmap, faces: ImageBitmap | null): StageProps {
+  models: Node[], bitmap: ImageBitmap, faces: ImageBitmap | null, things: Node[], picture: ImageBitmap | null): StageProps {
   const { people, props } = layout, groups = new Map<string, Instance[]>();
   const rows = Math.max(1, Math.ceil(props.length / PROP_RECORDS_PER_ROW));
   const placements = new Float32Array(PROP_WIDTH * rows * 4);
@@ -149,7 +157,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     const p = props[id], offset = id * PROP_RECORD_WIDTH * 4;
     placements.set([p.x, p.y, p.z, p.yaw, p.sx, p.sy, p.sz, p.rise, p.seed, p.person, p.leftFoot, p.rightFoot], offset);
     if (p.mode === Motion.Person) {
-      placements[offset + 10] = inHand(people[p.person]) + (RAINY.has(stage.spec.look) && HOODED.has(people[p.person].style) ? 8 : 0);
+      placements[offset + 10] = inHand(people[p.person]) + (AIRS[stage.spec.look].rain > 0 && HOODED.has(people[p.person].style) ? 8 : 0);
       placements[offset + 11] = SLIGHT.has(people[p.person].style) ? 2 : 1;
     }
     const instance = { ...p, id, boundsY: 0, radius: 0 };
@@ -158,8 +166,8 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     else groups.set(p.model, [instance]);
   }
   for (let i = 0; i < people.length; i++) writePose(poses, i, people[i], 0, true);
-  const catalog = new Map(models.map(node => [node.name, node]));
-  let atlas: Tex | undefined, folk: Tex | undefined, placementTex: Tex | undefined, poseTex: Tex | undefined;
+  const catalog = new Map([...models, ...things].map(node => [node.name, node])), theirs = new Set(picture ? things.map(node => node.name) : []);
+  let atlas: Tex | undefined, own: Tex | undefined, folk: Tex | undefined, placementTex: Tex | undefined, poseTex: Tex | undefined;
   try {
     const spectators: Instance[] = [];
     for (const [name, instances] of groups) {
@@ -168,7 +176,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
         const model = catalog.get(name + '/' + i);
         if (model) lods.push(model);
       }
-      batches.push(buildBatch(g, instances, lods));
+      const batch = buildBatch(g, instances, lods); batch.own = theirs.has(name + '/0'); batch.range = lateLook(stage.spec.place)?.things?.reach?.[name] ?? batch.range; batches.push(batch);
       if (instances[0].mode === Motion.Person) spectators.push(...instances);
     }
     // A distant spectator silhouette is enough for soft sun and headlight shadows.
@@ -195,6 +203,11 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     atlas = g.texture({ width: bitmap.width, height: bitmap.height, format: 'srgb8a', levels: 6, filter: 'mip', aniso: 4, name: 'props atlas' });
     g.upload(atlas, bitmap);
     g.mips(atlas);
+    if (picture) {
+      own = g.texture({ width: picture.width, height: picture.height, format: 'srgb8a', levels: 6, filter: 'mip', aniso: 4, name: 'own things' });
+      g.upload(own, picture);
+      g.mips(own);
+    }
     if (faces) {
       folk = g.texture({ width: faces.width, height: faces.height, format: 'srgb8a', levels: 7, filter: 'mip', aniso: 4, name: 'people' });
       g.upload(folk, faces);
@@ -204,10 +217,10 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     g.upload(placementTex, placements);
     poseTex = g.texture({ width: POSE_WIDTH, height: Math.max(1, people.length), format: 'rgba32f', filter: 'nearest', name: 'spectator poses' });
     g.upload(poseTex, poses);
-    return { ground, snowy: stage.spec.place === 'fjell', look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, folk, uploadBounds: { height: people.length } };
+    return { ground, snowy: PLACE[stage.spec.place].snow, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
-    g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(folk);
+    g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
     throw error;
   }
 }
@@ -222,42 +235,35 @@ export function createProps(r: Renderer): Props {
   return {
     async load(stage, ground, progress) {
       const id = ++loadId, layout = layOut(stage, ground);
-      const stageFiles: Promise<Node[]>[] = [];
+      const stageFiles: Promise<Node[]>[] = [], look = lateLook(stage.spec.place), { things } = look ?? {};
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
-      if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + stage.spec.place + '.glb'));
+      if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
       if (layout.people.length) stageFiles.push(loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb'));
-      const img = fetchImage('props/surfaces.webp');
+      const img = fetchImage('props/surfaces.webp'), ownModels = things ? loadGLB(`props/${things.models}.glb`) : Promise.resolve([]), ownPicture = things?.picture ? fetchImage(`props/${things.picture}.webp`) : Promise.resolve(null);
       let done = 0;
       const people = layout.people.length ? fetchImage('props/people.webp') : Promise.resolve(null);
-      const pending = await Promise.allSettled([img, people, ...stageFiles.map(async file => {
+      const pending = await Promise.allSettled([img, people, ownPicture, ownModels, ...stageFiles.map(async file => {
         const result = await file;
         if (id === loadId) progress(++done / (stageFiles.length + 1));
         return result;
       })]);
-      const bitmapResult = pending[0];
-      if (bitmapResult.status === 'rejected') throw bitmapResult.reason;
-      const bitmap = bitmapResult.value as ImageBitmap, facesResult = pending[1];
-      const faces = facesResult.status === 'fulfilled' ? facesResult.value as ImageBitmap | null : null;
+      const [bitmap, faces, picture] = pending.slice(0, 3).map(p => p.status === 'fulfilled' ? p.value as ImageBitmap | null : null), bad = pending.find(p => p.status === 'rejected');
       try {
-        if (facesResult.status === 'rejected') throw facesResult.reason;
+        if (bad) throw bad.reason;
         if (id !== loadId) return;
-        const models: Node[] = [];
-        for (let i = 2; i < pending.length; i++) {
-          const result = pending[i];
-          if (result.status === 'rejected') throw result.reason;
-          models.push(...result.value as Node[]);
-        }
-        const next = makeStage(g, stage, ground, layout, models, bitmap, faces);
+        const [own, ...models] = pending.slice(3).map(p => (p as PromiseFulfilledResult<unknown>).value as Node[]);
+        const next = makeStage(g, stage, ground, layout, models.flat(), bitmap!, faces, own, picture);
         if (state) resources(g, state);
         state = next;
         progress(1);
       } finally {
-        bitmap.close();
+        bitmap?.close();
         faces?.close();
+        picture?.close();
       }
     },
 
-    update(dt, time, car, horn) {
+    update(dt, time, own, ownHorn, other) {
       if (!state || !state.people.length) return;
       const s = state, eye = r.view.pos;
       const poseRange = PEOPLE_RANGE * Math.min(2, r.view.zoom) + 19;
@@ -265,6 +271,7 @@ export function createProps(r: Renderer): Props {
       for (let i = 0; i < s.people.length; i++) {
         const p = s.people[i], x = p.x - eye[0], z = p.z - eye[2];
         const nearView = x * x + z * z < poseRange * poseRange;
+        const car = own && other ? nearer(p.x, p.z, own, other.car) : own, horn = car === own ? ownHorn : other?.horn;
         const nearCar = car && Math.abs(p.x - car.pos[0]) < Math.abs(car.vel[0]) * 1.2 + 63
           && Math.abs(p.z - car.pos[2]) < Math.abs(car.vel[2]) * 1.2 + 63;
         if (nearView || nearCar || p.x !== p.homeX || p.z !== p.homeZ || p.look > .001) {
@@ -322,13 +329,15 @@ export function createProps(r: Renderer): Props {
       if (!state) return;
       const slot = viewSlot(pass === 'g' ? 'main' : pass, index);
       const p = programs[pass].use().t('uProps', state.placementTex).t('uPoses', state.poseTex)
-        .t('uPropAtlas', state.atlas).t('uPeople', state.folk ?? state.atlas).f('uSnowProps', state.snowy ? 1 : 0).f('uHomely', (HOMELY[state.look] ?? 0) * 0.18 / r.air.exposure);
+        .t('uPropAtlas', state.atlas).t('uPeople', state.folk ?? state.atlas).f('uSnowProps', state.snowy ? 1 : 0).f('uHomely', (HOMELY[state.look] ?? AIRS[state.look].windows ?? 0) * 0.18 / r.air.exposure);
       if (pass === 'probe') bindShadow(g, p, r.shadows.target.depth);
       g.cull('back');
+      let own = false;
       for (const b of state.batches) {
         for (let lod = 0; lod < b.lods.length; lod++) {
           const count = b.counts[slot + lod];
           if (!count) continue;
+          if (b.own !== own) p.t('uPropAtlas', (own = b.own) ? state.own! : state.atlas);
           p.i('uMode', b.mode);
           ids.bind(p, b.bases[slot + lod]);
           g.draw(b.lods[lod], count);

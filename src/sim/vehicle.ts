@@ -1,11 +1,11 @@
-import { Surface, type AssistLevel, type CarId, type Controls, type Ground, type GroundHit,
+import { Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Contacts } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Powertrain } from './powertrain';
-import { tuningFor, surfaces } from './tuning';
+import { feelOf, tuningFor } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
 const wheel = (): WheelState => ({
@@ -13,10 +13,10 @@ const wheel = (): WheelState => ({
   wet:0, load:0, slipLong:0, slipLat:0, px:0, py:0, pz:0,
 });
 
-export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper'): Vehicle {
-  const tuning = tuningFor(id);
-  const { chassis: b, drive, steering, tyres } = tuning;
-  const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4;
+export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper', fit?: Fit): Vehicle {
+  const tuning = tuningFor(id,fit);
+  const { chassis: b, drive, steering, tyres, surfaces } = tuning;
+  const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
   const leftRight = [-track,track,-track,track], foreAft = [half,half,-half,-half];
   const car: VehicleState = {
     pos:[0,0,0], quat:[0,0,0,1], vel:[0,0,0], angVel:[0,0,0], wheels:[wheel(),wheel(),wheel(),wheel()],
@@ -26,12 +26,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const {pos, vel, angVel, wheels, quat} = car;
   const contacts = new Contacts(stage.colliders,tuning);
   const engine = new Powertrain(tuning);
-  const coach = createBot(stage,steering.easySkill,id);
-  const ace = createBot(stage,1,id);
+  const coach = createBot(stage,steering.easySkill,id,fit);
+  const ace = createBot(stage,1,id,fit);
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
   const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
   const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);
-  let assist: AssistLevel = 1, held = false;
+  let feel = feelOf(tuning,null), held = false;
   let accumulator = 0, shift = 0, splash = 0, scrape = 0, throttleCut = 0;
   let sunk = 0; // how far below the surface of a lake the wheels have gone
   let cx = 0, cy = 0, cz = 0; // centre of mass
@@ -102,7 +102,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       w.surface = h.surface; w.wet = h.wet;
       if (h.surface === Surface.DeepWater) { h.y -= sunk; afloat++; }
       w.py = h.y + surfaces[h.surface][6]*dsin(w.px*tyres.chatterX+w.pz*tyres.chatterZ);
-      const gap = w.py - (pos[1]+ry*x+fy*f);
+      const gap = w.py - (pos[1]+ry*x+fy*f) + b.lift;
       const travel = uy > b.minUpright ? Math.max(-b.droop,gap) : -b.droop;
       const blend = initialize ? 1 : b.slopeFilter*dt;
       slopeX[i] += blend*(clamp(h.nx/Math.max(.1,h.ny),-b.maxSlope,b.maxSlope)-slopeX[i]);
@@ -115,9 +115,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       fastBump[i] = initialize ? 0 : b.fastCompression*Math.max(0,Math.min(shaft,approach)-b.highSpeed);
       damping[i] = initialize ? 0 : damping[i]+b.damperFilter*dt*(rate-damping[i]);
       compression[i] = travel;
-      w.travel = Math.min(b.bump,travel);
+      w.travel = Math.min(b.bump,travel) - b.lift;
       w.contact = gap > -b.droop && uy > b.minUpright;
-      if (!w.contact) { damping[i] = 0; w.py = pos[1]+ry*x+fy*f-b.droop*uy; }
+      if (!w.contact) { damping[i] = 0; w.py = pos[1]+ry*x+fy*f-(b.droop+b.lift)*uy; }
     }
     sunk = initialize ? 0 : clamp(sunk+(afloat>1 ? tyres.sinking : -2*tyres.sinking)*dt,0,tyres.depth);
     for (let i=0; i<4; i++) {
@@ -138,7 +138,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     pitch = datan(lerp(r.grade[i],r.grade[i+1],t));
     roll = datan(lerp(r.bank[i],r.bank[i+1],t));
     axes();
-    cx = x+b.cg*ux; cy = ground.height(x,z)+b.cg*uy; cz = z+b.cg*uz;
+    cx = x+b.cg*ux; cy = ground.height(x,z)+(b.cg+b.lift)*uy; cz = z+b.cg*uz;
     yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
     engine.reset(); contacts.reset();
@@ -183,33 +183,34 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
-    const help = assist && car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0;
-    if (assist === 3 && car.gear > 0 && !input.handbrake && !held) {
+    const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0;
+    if ((feel.lane || feel.pedals) && car.gear > 0 && !input.handbrake && !held) {
       const guide = coach.control(car,dt);
-      const bias = 1 - steering.easyOverride*Math.abs(stick);
+      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick));
       stick = lerp(stick,guide.steer,bias);
-      if (speed > steering.helpSpeed) {
+      if (feel.pedals && speed > steering.helpSpeed) {
         pedal = Math.min(pedal,guide.throttle);
         brake = Math.max(brake,guide.brake);
       }
     }
-    if (assist === 2 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
+    const { ease } = feel;
+    if (ease && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
       const best = ace.pace(car);
-      pedal = Math.min(pedal,saturate(1-(car.speed-best*steering.easeFrom)/steering.easeOver));
-      brake = Math.max(brake,steering.brakeMost*saturate((car.speed-best*steering.brakeFrom)/steering.brakeOver));
+      pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
+      brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
-    if ((assist === 1 || assist === 2) && car.speed > steering.liftStart && !input.handbrake) {
+    if (feel.lift && car.speed > steering.liftStart && !input.handbrake) {
       const corner = saturate(Math.abs(stick)/steering.liftStick);
       const lift = saturate((car.speed-steering.liftStart)/(steering.liftFull-steering.liftStart));
-      pedal = Math.min(pedal,1-lift*corner);
+      pedal = Math.min(pedal,1-feel.lift*lift*corner);
     }
-    const counter = clamp(slip*steering.counter[assist]*help,-steering.maxCorrection,steering.maxCorrection);
+    const counter = clamp(slip*feel.counter*help,-steering.maxCorrection,steering.maxCorrection);
     const target = clamp(-stick*steerLock(speed,steering)-counter,-steering.lock,steering.lock);
     const rate = steering.rate*dt/(1+steering.rateSpeed*speed)*(steer*(target-steer)<0 ? steering.returnRate : 1);
     steer += clamp(target-steer,-rate,rate);
     wheels[0].steer = wheels[1].steer = steer;
     car.handbrake = input.handbrake;
-    engine.update(car,held,pedal,brake,shift,assist ? throttleCut : 0,events);
+    engine.update(car,held,pedal,brake,shift,throttleCut,events);
     shift = 0;
     if (held) { car.handwheel = steer*steering.ratio; return; }
     splash -= dt; scrape -= dt;
@@ -251,17 +252,17 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         }
       }
       let torque = engine.torque(i,car.handbrake);
-      if (assist && w.contact && torque*longSlip>0 && car.throttle>0) {
+      if (feel.tc < Infinity && w.contact && torque*longSlip>0 && car.throttle>0) {
         const spin = Math.abs(longSlip)/(denom*lng);
-        cut = Math.max(cut, saturate((spin-drive.tc[assist])/drive.tcCut));
-        const limit = drive.tc[assist]*peak*tyres.traction*b.radius;
+        cut = Math.max(cut, saturate((spin-feel.tc)/drive.tcCut));
+        const limit = feel.tc*peak*tyres.traction*b.radius;
         torque = clamp(torque,-limit,limit);
       }
       const brakes = car.brake*drive.brake*(i<2 ? drive.frontBias : 1-drive.frontBias)*.5;
       const spin = w.spinRate+(torque-push*b.radius)*dt/drive.inertia;
       // ABS can release the brakes but cannot add wheel speed.
-      const lockMargin = Math.max(0,spin*Math.sign(along)-(Math.abs(along)-drive.abs*lng*denom)/b.radius);
-      const abs = assist && w.contact ? Math.min(brakes,lockMargin*drive.inertia/(dt*b.radius)) : brakes;
+      const lockMargin = Math.max(0,spin*Math.sign(along)-(Math.abs(along)-feel.abs*lng*denom)/b.radius);
+      const abs = feel.abs && w.contact ? Math.min(brakes,lockMargin*drive.inertia/(dt*b.radius)) : brakes;
       const stop = (abs+(i<2 ? 0 : car.handbrake*drive.handbrake*.5))*b.radius*dt/drive.inertia;
       w.spinRate = clamp(spin-clamp(spin,-stop,stop),-tyres.maxSpin,tyres.maxSpin);
       w.spin += w.spinRate*dt;
@@ -271,24 +272,24 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const forceR = grip*cos-push*sin + load*(dy*slopeX[i]-sy*slopeZ[i]) - resistance*vx/Math.max(tyres.rollingSpeed,magnitude);
       longitudinal += forceF; lateral += forceR; vertical += load;
       turn += x*forceF-f*forceR;
-      nose += (f*cp+b.cg*fy)*load+b.cg*forceF;
-      lean += (x*cr+b.cg*sr)*load+b.cg*forceR;
+      nose += (f*cp+b.cg*fy)*load+high*forceF;
+      lean += (x*cr+b.cg*sr)*load+high*forceR;
     }
 
     throttleCut += (cut-throttleCut)*dt*drive.dump;
     if (grounded) {
-      const excess = slip-clamp(slip,-steering.slipLimit[assist],steering.slipLimit[assist]);
-      turn -= b.yawInertia*help*steering.yawHelp[assist]*(excess*steering.spinGain+yawRate*steering.yawDamping);
-      if (assist === 2) {
+      const excess = slip-clamp(slip,-feel.slip,feel.slip);
+      turn -= b.yawInertia*help*feel.yaw*(excess*steering.spinGain+yawRate*steering.yawDamping);
+      if (feel.hold) {
         // The stick asks for a turn, from none to all that the tyres can hold.
         const grip = surfaces[wheels[0].surface][0]*b.gravity;
         const most = Math.min(steering.holdGrip*grip/Math.max(steering.helpSpeed,speed),speed*steering.lock/b.wheelbase);
-        turn -= b.yawInertia*help*steering.hold*(yawRate+stick*most);
+        turn -= b.yawInertia*help*feel.hold*(yawRate+stick*most);
       }
     } else {
       if (uy > 0) {
-        nose -= b.pitchInertia*(pitch*b.airAlign[assist]+pitchRate*b.airDamping);
-        lean -= b.rollInertia*(roll*b.airAlign[assist]+rollRate*b.airDamping);
+        nose -= b.pitchInertia*(pitch*feel.air+pitchRate*b.airDamping);
+        lean -= b.rollInertia*(roll*feel.air+rollRate*b.airDamping);
       } else {
         rollRate *= 1-dt*b.airDamping;
         pitchRate *= 1-dt*b.airDamping;
@@ -329,8 +330,14 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place,
-    setAssist(level) { assist = level; },
+    setAids(aids) { feel = feelOf(tuning,aids); },
     setAutoGears(on) { engine.automatic = on; },
+    meet(other, kind = id, lag = 0) {
+      if (!other) { contacts.other = null; return; }
+      const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
+      const { end, radius } = kind === id ? tuning.crash : tuningFor(kind).crash;
+      contacts.other = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag };
+    },
     setHeld(on) {
       held = on;
       if (on) {

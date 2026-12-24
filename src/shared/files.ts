@@ -9,9 +9,15 @@ declare global {
   /** offline build only: folder with one small script per file, each of which puts its file into __FILES__ */
   // eslint-disable-next-line no-var
   var __DATA__: string | undefined;
-  /** finished builds: model file -> the pack it is in */
+  /** finished builds: model, picture, table or sound -> the pack it is in */
   // eslint-disable-next-line no-var
   var __PACKS__: Record<string, string> | undefined;
+  /** finished builds: file -> another one with the same content; only that one is there */
+  // eslint-disable-next-line no-var
+  var __TWINS__: Record<string, string> | undefined;
+  /** finished builds: file -> fingerprint of what is in it (first 16 hex digits of SHA-256) */
+  // eslint-disable-next-line no-var
+  var __PRINTS__: Record<string, string> | undefined;
   /** worker name -> bundled code, put in by the build */
   // eslint-disable-next-line no-var
   var __WORKERS__: Record<string, string> | undefined;
@@ -48,13 +54,13 @@ const unwrap = (t: string): ArrayBuffer => t[0] === '=' ? new TextEncoder().enco
 
 /** a line that goes quiet for this long is hung up and dialled again; a slow one that still brings something is left alone */
 const QUIET = 20000;
-async function bring(url: string): Promise<ArrayBuffer> {
-  const line = new AbortController(); let timer: ReturnType<typeof setTimeout>;
+async function bring(url: string, rank: number, stop: AbortSignal): Promise<ArrayBuffer> {
+  const line = new AbortController(); stop.addEventListener('abort', () => line.abort(stop.reason)); let timer: ReturnType<typeof setTimeout>;
   // the second, short wait is for a page that was itself busy for so long: what came in meanwhile is handed over first
   const listen = () => { clearTimeout(timer); timer = setTimeout(() => { timer = setTimeout(() => line.abort(new Error(`${url} went quiet`)), 1500); }, QUIET); };
   listen();
   try {
-    const reply = await fetch(url, { signal: line.signal }); if (!reply.ok) throw new Error(`${url}: ${reply.status}`); if (!reply.body) return await reply.arrayBuffer();
+    const reply = await fetch(url, { signal: line.signal, priority: rank === RANK.now ? 'high' : 'low' }); if (!reply.ok) throw new Error(`${url}: ${reply.status}`); if (!reply.body) return await reply.arrayBuffer();
     const parts: Uint8Array[] = []; let size = 0; listen();
     for (const from = reply.body.getReader(); ;) { const { done, value } = await from.read(); if (done) break; parts.push(value); size += value.length; listen(); }
     if (parts.length === 1 && parts[0].byteLength === parts[0].buffer.byteLength) return parts[0].buffer as ArrayBuffer;
@@ -62,18 +68,126 @@ async function bring(url: string): Promise<ArrayBuffer> {
   } finally { clearTimeout(timer!); }
 }
 
-export async function fetchBytes(path: string): Promise<ArrayBuffer> {
-  const packed = globalThis.__FILES__?.[path];
-  if (packed !== undefined) return unwrap(packed);
-  if (globalThis.__DATA__) return unwrap(await runScript(path));
-  for (let attempt = 0; ; attempt++) {
-    try { return await bring(base + path); }
-    catch (problem) {
-      if (attempt >= 2) throw problem;
-      await new Promise(done => setTimeout(done, 400 * (attempt + 1)));
-    }
+// ---------------------------------------------------------------------------------------------- who goes first
+/** What the screen is waiting for; sounds and the finer parts of the car; what the stage needs; things that may be wanted later. The lowest number goes first. */
+export const RANK = { now: 0, soon: 1, stage: 2, later: 3 } as const;
+/** So many files of a rank may be under way: enough to fill the line, few enough to be overtaken soon. While something of `now` is under way nothing else sets off: it would only take a share of the line. */
+const MOST = [12, 6, 8, 2];
+const rankOf = (path: string): number => /^(car|ui)\//.test(path) ? RANK.now : path.startsWith('audio/') ? RANK.soon : RANK.stage;
+/** the reason why a file never came: another stage was chosen */
+export class Overtaken extends Error { constructor(path: string) { super(`${path} is no longer needed`); } }
+/** how often another stage was chosen */ let turns = 0;
+/**
+ * For something several stages use and that is still on its way (`job`): it may have been asked for by a stage given up since, and then it fails with that one, perhaps a good while later.
+ * Whoever asked after the change of mind has not been overtaken and gets a new one (`again`).
+ */
+export async function sharing<T>(job: Promise<T>, again: () => Promise<T>): Promise<T> { const mine = turns; try { return await job; } catch (e) { if (e instanceof Overtaken && mine === turns) return again(); throw e; } }
+interface Job { path: string; rank: number; bytes: Promise<ArrayBuffer>; done(b: ArrayBuffer): void; fail(e: unknown): void; line: AbortController | null }
+const jobs = new Map<string, Job>(); let busy = 0;
+
+const ask = (j: Job): void => { j.bytes = new Promise<ArrayBuffer>((done, fail) => { j.done = done; j.fail = fail; }); };
+function order(path: string, rank: number): Promise<ArrayBuffer> {
+  const same = jobs.get(path); if (same) { same.rank = Math.min(same.rank, rank); return same.bytes; }
+  const job = { path, rank, line: null } as unknown as Job; ask(job); jobs.set(path, job);
+  if (rank < RANK.later) for (const j of jobs.values()) if (j.rank === RANK.later) j.line?.abort(); // it starts again when there is room
+  queueMicrotask(next); return job.bytes;
+}
+function next(): void {
+  for (;;) {
+    let best: Job | null = null, urgent = false; for (const j of jobs.values()) if (j.line) urgent ||= j.rank === RANK.now; else if (!best || j.rank < best.rank) best = j;
+    if (!best || busy >= MOST[best.rank] || urgent && best.rank !== RANK.now) return; void carry(best, best.line = new AbortController());
   }
 }
+async function carry(j: Job, line: AbortController): Promise<void> {
+  busy++;
+  try { const b = await insist(base + j.path, j.rank, line.signal); if (jobs.get(j.path) === j) jobs.delete(j.path); j.done(b); keep(j.path, b); }
+  catch (problem) { if (jobs.get(j.path) === j) { if (line.signal.aborted) j.line = null; else { jobs.delete(j.path); j.fail(problem); } } }
+  finally { busy--; next(); }
+}
+async function insist(url: string, rank: number, stop: AbortSignal): Promise<ArrayBuffer> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await bring(url, rank, stop); }
+    catch (problem) { if (attempt >= 2 || stop.aborted) throw problem; await new Promise(done => setTimeout(done, 400 * (attempt + 1))); if (stop.aborted) throw problem; }
+  }
+}
+/** Another stage has been chosen: whatever the one before still waits for is given up, except what the new one needs as well (`wanted`), which it now asks for. */
+export function overtake(wanted: string[]): void {
+  turns++; const still = new Set(carriers(wanted)); for (const p of [...ahead.keys()]) if (rankOf(p) === RANK.stage && !still.has(p)) ahead.delete(p);
+  for (const j of [...jobs.values()]) {
+    if (j.rank !== RANK.stage) continue; const gone = new Overtaken(j.path); j.fail(gone);
+    if (still.has(j.path)) { ask(j); hold(j.path, j.bytes); } else { jobs.delete(j.path); j.line?.abort(); }
+  }
+  expect(wanted);
+}
+
+/** what has to be brought to have every file whose path begins like this; only a finished build knows */
+export const listing = (start: string): string[] => carriers([globalThis.__PRINTS__, globalThis.__PACKS__, globalThis.__TWINS__].flatMap(t => Object.keys(t ?? {})).filter(p => p.startsWith(start)));
+/** files asked for before anybody needs them: whoever wants one first gets it, and it is not kept twice */
+const ahead = new Map<string, Promise<ArrayBuffer>>();
+const hold = (path: string, bytes: Promise<ArrayBuffer>): void => { ahead.set(path, bytes); bytes.catch(() => { if (ahead.get(path) === bytes) ahead.delete(path); }); };
+export function expect(paths: string[], rank?: number): void { if (!globalThis.__DATA__) for (const p of carriers(paths)) if (!ahead.has(p) && !packs.has(p)) hold(p, near(p, rank ?? rankOf(p))); }
+/** everything is loaded: of these files nobody will ask for what is still waiting here */
+export function forget(paths: string[]): void { for (const p of carriers(paths)) ahead.delete(p); }
+
+// ---------------------------------------------------------------------------------------------- what travels together
+/**
+ * Finished builds keep what is always wanted together in packs: a car, the pictures of one surface, one co-driver's calls for one place. One text each, `{path: content}`, written like the offline files (see `unwrap`).
+ * Every file of its own would cost a round trip, and a hosted page may only have 512. A pack is let go when nobody has taken anything out of it for `OPEN` ms: its text is larger than what comes out of it.
+ * Large pictures travel alone, as they are: as text they would weigh a third more. What several cars have in common is there once, under the name of the first (`real`).
+ */
+const real = (path: string): string => globalThis.__TWINS__?.[path] ?? path;
+const OPEN = 10000, packs = new Map<string, { all: Promise<Record<string, string>>; timer?: ReturnType<typeof setTimeout> }>(), packOf = (path: string): string | undefined => globalThis.__PACKS__?.[path];
+/** what has to be brought to have these files */
+function carriers(paths: string[]): string[] { return globalThis.__PACKS__ ? [...new Set(paths.map(real).map(p => packOf(p) ?? p))] : paths; }
+/** a file out of its pack, still as text; null if it travels alone */
+export async function fromPack(path: string): Promise<string | null> {
+  const name = packOf(path); if (!name) return null; let p = packs.get(name); const drop = () => { if (packs.get(name) === p) packs.delete(name); };
+  if (!p) { packs.set(name, p = { all: fetchJSON<Record<string, string>>(name) }); p.all.catch(drop); }
+  const text = (await p.all)[path]; clearTimeout(p.timer); p.timer = setTimeout(drop, OPEN); if (text === undefined) throw new Error(`${path} is not in its pack`); return text;
+}
+/** which of a car's files are only seen from close by: they come after the others */
+export const isFine = (f: string): boolean => f.endsWith('/full.json') || f.endsWith('_nrm.jpg') && !f.endsWith('/paint_nrm.jpg');
+
+// ---------------------------------------------------------------------------------------------- what came on an earlier visit
+/** Our own shelf, by path and fingerprint: a new version of the game only fetches what has changed, and nothing old is ever taken for new. Null where the page may not keep anything. */
+const SHELF = 'flat-over-crest', label = (path: string) => `${base}${path}?${globalThis.__PRINTS__![path]}`;
+let shelf: Promise<{ box: Cache; has: Set<string> } | null> | null = null;
+const openShelf = () => shelf ??= (async () => {
+  if (!globalThis.__PRINTS__) return null;
+  try { if (!crypto.subtle) return null; const box = await caches.open(SHELF); return { box, has: new Set((await box.keys()).map(q => q.url)) }; } catch { return null; /* in some frames the very word `caches` is forbidden */ }
+})();
+const full = (path: string) => new URL(label(path), document.baseURI).href;
+async function near(path: string, rank: number): Promise<ArrayBuffer> {
+  const s = await openShelf();
+  if (s && globalThis.__PRINTS__![path] && s.has.has(full(path))) try { const b = await (await s.box.match(label(path)))?.arrayBuffer(); if (b?.byteLength) return b; } catch { /* then over the line */ }
+  return order(path, rank);
+}
+/** is it here already? then there is no need to bring it ahead of time */
+async function here(path: string): Promise<boolean> { const s = await openShelf(); return !!s && !!globalThis.__PRINTS__![path] && s.has.has(full(path)); }
+function keep(path: string, bytes: ArrayBuffer): void {
+  const print = globalThis.__PRINTS__?.[path]; if (!print) return;
+  void openShelf().then(async s => {
+    if (!s) return; const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)); // the server may already have a newer version than this page
+    if ([...hash.subarray(0, 8)].map(v => v.toString(16).padStart(2, '0')).join('') !== print) return; await s.box.put(label(path), new Response(bytes)); s.has.add(full(path));
+  }).catch(() => { /* no room: then not */ });
+}
+/** throws away what belongs to an older version */
+export async function tidy(): Promise<void> { const s = await openShelf(); if (!s) return; const good = new Set(Object.keys(globalThis.__PRINTS__!).map(full)); for (const url of s.has) if (!good.has(url)) { s.has.delete(url); await s.box.delete(url).catch(() => false); } }
+
+export async function fetchBytes(path: string, rank: number = rankOf(path)): Promise<ArrayBuffer> {
+  path = real(path);
+  const packed = globalThis.__FILES__?.[path];
+  if (packed !== undefined) return unwrap(packed);
+  if (packOf(path)) return unwrap((await fromPack(path))!);
+  if (globalThis.__DATA__) return unwrap(await runScript(path));
+  const early = ahead.get(path); if (early) { ahead.delete(path); return early; }
+  return near(path, rank);
+}
+/** only brings a file nearer, for later; once is enough */
+export async function fetchAhead(path: string): Promise<void> { const [p] = carriers([path]); if (!globalThis.__DATA__ && !brought.has(p) && !packs.has(p) && !await here(p)) { await order(p, RANK.later); brought.add(p); } }
+const brought = new Set<string>();
+/** may things be brought that perhaps nobody will ask for? Only where they can be kept, and not on a line that is paid by the megabyte */
+export const plenty = async (): Promise<boolean> => !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData && !!await openShelf();
 export async function fetchText(path: string): Promise<string> { return new TextDecoder().decode(await fetchBytes(path)); }
 export async function fetchJSON<T = unknown>(path: string): Promise<T> { return JSON.parse(await fetchText(path)) as T; }
 
@@ -88,11 +202,19 @@ export async function fetchImage(path: string, flipY = false): Promise<ImageBitm
 async function decode(path: string, flipY: boolean): Promise<ImageBitmap> {
   const type = MIME[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream', plain: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flipY ? 'flipY' : 'none' };
   try { return await createImageBitmap(new Blob([await fetchBytes(path)], { type }), plain); }
-  catch (problem) { // a page that may show its pictures but not read them
-    if (globalThis.__DATA__ || typeof Image === 'undefined') throw problem;
-    const img = new Image(); img.src = base + path; await img.decode().catch(() => { throw problem; }); return createImageBitmap(img, plain);
+  catch (problem) { // a page that may show its pictures but not read them; what is in a pack has no address of its own, and what nobody needs any more is not fetched another way
+    if (problem instanceof Overtaken || packOf(real(path)) || globalThis.__DATA__ || typeof Image === 'undefined') throw problem;
+    const img = new Image(); img.src = base + real(path); await img.decode().catch(() => { throw problem; }); return createImageBitmap(img, plain);
   }
 }
+
+/** All of them or none: if one fails, `undo` gets those that did come, so that nothing is left lying about. */
+export async function together<T extends unknown[]>(jobs: [...{ [K in keyof T]: Promise<T[K]> }], undo: (x: T[number]) => void): Promise<T> {
+  const all = await Promise.allSettled(jobs as Promise<T[number]>[]), bad = all.find(j => j.status === 'rejected'), came = all.flatMap(j => j.status === 'fulfilled' ? [j.value] : []);
+  if (bad) { came.forEach(undo); throw bad.reason; } return came as T;
+}
+/** a decoded picture holds megabytes until it is closed */
+export const shut = (x: unknown): void => { if (x instanceof ImageBitmap) x.close(); };
 
 /** Starts a bundled worker (`src/<name>/worker.ts`). Returns null where there are no workers, so callers do the work themselves. */
 export function spawnWorker(name: string): Worker | null {

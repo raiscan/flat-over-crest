@@ -2,8 +2,10 @@
 
 import type { StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
-import { Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
+import { pointed } from './aloud.ts';
+import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
+import { Payout, PurseTag } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, delta, distance, medalWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { emblem, icon, medalDisc } from './glyphs.ts';
@@ -23,6 +25,7 @@ export const RACE_CSS = css`
 .foc-loading .bar .track { height: var(--hairline); background: var(--hair); position: relative; margin-top: 14u; }
 .foc-loading .bar .track i { position: absolute; left: 0; top: -2u; height: 5u; width: 100%; background: var(--sig); transform-origin: left; transform: scaleX(0); transition: transform .35s ease; }
 .foc-loading .bar .row { display: flex; justify-content: space-between; }
+.foc-loading .foc-prompts { left: auto; right: 0; top: 0; bottom: auto; }
 .foc-loading .foc-emblem { position: absolute; left: 0; top: 0; width: 44u; height: 44u; }
 
 /* ---------- results */
@@ -33,6 +36,7 @@ export const RACE_CSS = css`
 .foc-results .medalword { font: 600 44u/1 'FOC Cond', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .foc-results .medalword small { display: block; font: 500 22u/1 'FOC Cond', sans-serif; letter-spacing: .16em; color: var(--dim); margin-top: 10u; }
 .foc-results .record { display: inline-block; background: var(--sig); color: #111; font: 600 26u/1 'FOC Cond', sans-serif; letter-spacing: .2em; text-transform: uppercase; padding: 11u 18u 10u; margin-top: 22u; }
+.foc-results .foc-earned { position: absolute; right: 0; top: 104u; align-items: flex-end; } .foc.compact .foc-results .foc-earned { top: 58u; }
 .foc-results .tables { position: absolute; left: 0; right: 0; top: 472u; display: grid; grid-template-columns: 760u 1fr 520u; }
 .foc-results .foc-trow .d { width: 150u; text-align: right; font: 600 34u/1 'FOC Cond', sans-serif; }
 .foc-results .foc-trow .d.good { color: var(--good); } .foc-results .foc-trow .d.bad { color: var(--bad); }
@@ -123,15 +127,20 @@ export class LoadingScreen implements Screen {
   private hasMap = false;
   private done = 0;
   private serial = 0;
+  private prompts: Prompts;
+  /** all is ready here and only somebody else is not: who does not want to wait may go */
+  private free = false;
   constructor(private ctx: Ctx) {
+    this.prompts = new Prompts(ctx);
     try { this.tipIdx = Number(localStorage.getItem('foc.ui.tip')) || 0; } catch { /* fine */ }
     this.el = h('div', 'foc-screen foc-loading', ...this.shots.els, h('div', 'foc-shade wide'),
       h('div', 'foc-safe', emblem(),
         h('div', 'what', this.placeEl, this.name, this.facts),
         h('div', 'tip', h('div', 'foc-label', 'Co-driver says'), this.tip),
         this.map.el,
-        h('div', 'bar', h('div', 'row', this.label, this.pct), h('div', 'track', this.fill))));
+        h('div', 'bar', h('div', 'row', this.label, this.pct), h('div', 'track', this.fill)), this.prompts.el));
   }
+  refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
   begin(spec: StageSpec): void {
     this.placeEl.textContent = whereabouts(spec);
     this.name.textContent = spec.name;
@@ -153,14 +162,16 @@ export class LoadingScreen implements Screen {
     // one frame later, so that the line starts from nothing and draws up to where the work has got to
     requestAnimationFrame(() => this.map.setProgress(Math.max(0.04, this.done)));
   }
-  progress(done: number, label: string): void {
+  progress(done: number, label: string, free = false): void {
+    if (free !== this.free) { this.free = free; this.refresh(); }
     this.done = done < 0 ? 0 : done > 1 ? 1 : done;
     this.fill.style.transform = `scaleX(${this.done.toFixed(3)})`;
     this.label.textContent = label;
     this.pct.textContent = Math.round(this.done * 100) + '%';
     if (this.hasMap) this.map.setProgress(this.done);
   }
-  nav(): void { /* nothing to do while loading */ }
+  says(): string[] { return [this.tip.textContent!]; }
+  nav(input: NavInput): void { if (this.free && input === 'back') { this.ctx.host.sound('back'); this.ctx.host.quit(); } }
 }
 
 // ------------------------------------------------------------------------------------------------ results
@@ -169,12 +180,15 @@ export class ResultsScreen implements Screen {
   readonly el: HTMLElement;
   private safe = h('div', 'foc-safe');
   private prompts: Prompts;
-  private actions: { label: string; act: () => void; el: HTMLElement }[] = [];
-  private focusIdx = 0;
+  private bar: ActionBar;
+  private purse: PurseTag;
+  private earned: Payout;
+  private paid = false;
   private since = 0;
   data: ResultsData | null = null;
   constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; replay: () => void; retry: () => void; quit: () => void }) {
-    this.prompts = new Prompts(ctx);
+    this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
+    this.bar.el.style.setProperty('--i', '10');
     this.el = h('div', 'foc-screen foc-results', h('div', 'foc-shade full'), this.safe);
   }
   show(d: ResultsData): void {
@@ -219,37 +233,14 @@ export class ResultsScreen implements Screen {
     if (d.longestJump > 0) small.push(`Longest jump ${units === 'mph' ? Math.round(d.longestJump * 3.28084) + ' ft' : d.longestJump.toFixed(0) + ' m'}`);
     if (small.length) targets.appendChild(h('div', 'foc-label small', small.join('  \u00b7  '))).setAttribute('style', 'margin-top: calc(var(--u)*22)');
 
-    const bar = h('div', 'foc-actions rise'); bar.style.setProperty('--i', '10');
-    this.actions = [];
-    const action = (label: string, act: () => void) => {
-      const i = this.actions.length;
-      const el = h('button', 'foc-action', label); el.type = 'button';
-      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i); });
-      el.addEventListener('click', () => { this.focus(i); this.ctx.host.sound('select'); act(); });
-      this.actions.push({ label, act, el }); bar.appendChild(el);
-    };
-    const next = d.next;
-    if (next) action('Next stage', () => this.on.next(next));
-    action('Try again', this.on.retry);
-    action('Watch the replay', this.on.replay);
-    action('Menu', this.on.quit);
-    this.focusIdx = -1;
+    const prize = d.reward?.cups.some(c => c.car), next = d.next, actions = [{ label: 'Try again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: this.on.quit }];
+    if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });
+    if (prize) actions.unshift({ label: 'Your prize!', act: this.on.quit }); // it waits at the menu's door
     // after a medal the natural next step is the next stage; without one it is another go
-    this.focus(next && d.medal ? 0 : next ? 1 : 0);
+    this.bar.set(actions, prize || !next || d.medal ? 0 : 1);
 
-    this.safe.appendChild(pageHead('Stage complete'));
-    this.safe.appendChild(top);
-    this.safe.appendChild(h('div', 'tables', splits, h('div', ''), targets));
-    this.safe.appendChild(bar);
-    this.safe.appendChild(this.prompts.el);
-    this.refresh();
-  }
-  private focus(i: number): void {
-    const n = this.actions.length;
-    i = (i + n) % n;
-    if (this.focusIdx >= 0 && i !== this.focusIdx) this.ctx.host.sound('move');
-    this.focusIdx = i;
-    this.actions.forEach((a, k) => toggle(a.el, 'is-focus', k === i));
+    this.safe.append(pageHead('Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
+    this.refresh(); this.earned.clear(); this.paid = false;
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
   enter(): void {
@@ -257,13 +248,11 @@ export class ResultsScreen implements Screen {
     this.since = performance.now();
     if (!d) return;
     this.ctx.host.sound(d.record ? 'record' : d.medal ? 'medal' : 'finish');
+    if (d.reward && !this.paid) { this.paid = true; this.earned.pay(d.reward); }
   }
-  nav(input: NavInput): void {
-    if (performance.now() - this.since < 1100) return; // the fingers are still driving
-    if (input === 'left' || input === 'up') this.focus(this.focusIdx - 1);
-    else if (input === 'right' || input === 'down') this.focus(this.focusIdx + 1);
-    else if (input === 'ok') { this.ctx.host.sound('select'); this.actions[this.focusIdx]?.act(); }
-  }
+  leave(): void { this.earned.clear(); }
+  says(): string[] { return [this.data?.medal ? medalWord(this.data.medal) : 'Well done!', ...pointed(this.el)]; }
+  nav(input: NavInput): void { if (performance.now() - this.since >= 1100) this.bar.nav(input); } // before that the fingers are still driving
 }
 
 // ------------------------------------------------------------------------------------------------ replay bar

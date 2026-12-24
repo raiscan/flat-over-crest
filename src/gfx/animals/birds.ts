@@ -1,10 +1,13 @@
-import type { Ground, PlaceId, StageData, VehicleState } from '../../contracts.ts';
+import type { Ground, StageData, VehicleState } from '../../contracts.ts';
+import type { OldPlace } from '../../stage/places.ts';
+import { lateLook } from '../place/index.ts';
 import { Rng } from '../../shared/rng.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Mesh, Tex } from '../gl.ts';
 import { uploadPart, type Part } from '../glb.ts';
 import { IDS_GLSL, type IdList } from '../ids.ts';
 import type { Drawable, Renderer } from '../renderer.ts';
+import { flySea, seaFlocks, type SeaLife, type SeaWay } from '../sea/birds.ts';
 import { compileSurface, type SurfaceDef } from '../surface.ts';
 import type { Hides, Roost } from './place.ts';
 
@@ -12,7 +15,7 @@ import type { Hides, Roost } from './place.ts';
 interface Plumage {
   half: number; wing: [number, number, number][]; fingers: number; length: number; girth: number;
   /** z, y, radius from the tip of the bill to the root of the tail, in body lengths */ body: [number, number, number, string][]; tail: [number, number]; legs: number; /** how far a standing bird lifts its head, in body lengths */ stand: number; neck: boolean;
-  back: string; tips: string; lining: string | null; beat: number; speed: number; lift: number;
+  back: string; tips: string; /** hind edge of the arm, where it is not that of the tips */ trail?: string; lining: string | null; beat: number; speed: number; lift: number;
 }
 const SHORT = (bill: string, head: string, body: string): Plumage['body'] => [[-.60, .02, .004, bill], [-.53, .025, .020, bill], [-.47, .03, .045, head], [-.40, .03, .066, head], [-.30, .015, .070, body], [-.12, 0, .105, body], [.10, 0, .098, body], [.30, .01, .052, body], [.42, .015, .020, body]];
 const LONG = (bill: string, head: string, neck: string, body: string): Plumage['body'] => [[-1.02, .02, .003, bill], [-.90, .024, .012, bill], [-.86, .026, .026, head], [-.80, .024, .030, head], [-.70, .01, .024, neck], [-.42, 0, .032, neck], [-.28, 0, .070, body], [-.08, 0, .110, body], [.12, 0, .095, body], [.32, .01, .045, body], [.42, .012, .018, body]];
@@ -22,6 +25,8 @@ export const BIRDS: Record<string, Plumage> = {
   egret: { half: .46, wing: [[0, -.22, .24], [.25, -.28, .23], [.5, -.31, .17], [.74, -.24, .12]], fingers: 5, length: .46, girth: .82, body: SHORT('d9a63a', 'ece4d2', 'efeee8'), tail: [.10, .06], legs: .20, stand: .30, neck: false, back: 'efeee9', tips: 'eceae4', lining: null, beat: 3.1, speed: 9, lift: .10 },
   vulture: { half: 1.18, wing: [[0, -.13, .21], [.25, -.17, .22], [.5, -.20, .19], [.75, -.17, .14]], fingers: 7, length: .95, girth: 1.05, body: SHORT('3a3634', 'b8a698', '4a3a2c'), tail: [.13, .10], legs: 0, stand: 0, neck: false, back: '4b3a2b', tips: '1d1815', lining: 'b9a78e', beat: 1.5, speed: 11, lift: .13 },
   eagle: { half: 1.05, wing: [[0, -.13, .20], [.25, -.17, .22], [.5, -.20, .19], [.75, -.17, .13]], fingers: 7, length: .85, girth: 1, body: SHORT('3d3a36', '8a6236', '3b2a1d'), tail: [.24, .13], legs: 0, stand: 0, neck: false, back: '3a2a1e', tips: '1c1612', lining: '5a4532', beat: 1.6, speed: 12, lift: .16 },
+  gull: { half: .68, wing: [[0, -.16, .16], [.25, -.21, .15], [.5, -.23, .10], [.74, -.16, .06]], fingers: 4, length: .56, girth: 1, body: SHORT('d9a93a', 'f2f2ee', 'f0f0ec'), tail: [.15, .08], legs: .07, stand: .14, neck: false, back: '9ba4ac', tips: '26272a', trail: 'eeeeea', lining: 'ecece8', beat: 2.6, speed: 10, lift: .10 },
+  gannet: { half: .90, wing: [[0, -.10, .13], [.25, -.14, .12], [.5, -.15, .08], [.76, -.11, .05]], fingers: 4, length: .92, girth: .9, body: SHORT('aebac2', 'e6cd8c', 'f3f3ef'), tail: [.20, .05], legs: 0, stand: 0, neck: false, back: 'f2f2ee', tips: '1b1b1d', trail: 'f2f2ee', lining: 'f0f0ec', beat: 2.4, speed: 15, lift: .07 },
   crane: { half: 1.10, wing: [[0, -.12, .15], [.25, -.17, .15], [.5, -.19, .11], [.75, -.14, .09]], fingers: 7, length: 1.0, girth: .92, body: LONG('6f6a58', '2a2a2c', '55585c', '9a9da0'), tail: [.10, .06], legs: .62, stand: .5, neck: true, back: '9b9ea1', tips: '1b1c1f', lining: 'a9acae', beat: 2.3, speed: 19, lift: .06 },
 };
 
@@ -39,7 +44,7 @@ export function birdPart(b: Plumage): Part {
     const row: number[][] = [], face = (...t: number[]) => { if (s > 0) I.push(t[0], t[1], t[2]); else I.push(t[0], t[2], t[1]); };
     for (let k = 0; k < 7; k++) { // the arm: a cambered sheet
       const t = k / 6 * b.wing[3][0], j = Math.min(2, b.wing.findIndex((w, i) => i < 3 && t <= b.wing[i + 1][0])), A = b.wing[j], B = b.wing[j + 1], q = (t - A[0]) / (B[0] - A[0]), e = q * q * (3 - 2 * q), le = A[1] + (B[1] - A[1]) * e, te = A[2] + (B[2] - A[2]) * e;
-      row.push([0, .33, 1].map((c, i) => add(s * (r0 + t * h), y0 + (i === 1 ? .022 * h : 0), (le + (te - le) * c) * h, s * -.05, 1, i === 0 ? -.5 : i === 2 ? .25 : 0, t * h, 1, i === 2 && b.tips !== b.back ? b.tips : b.back, i < 2 ? 255 : 40)));
+      row.push([0, .33, 1].map((c, i) => add(s * (r0 + t * h), y0 + (i === 1 ? .022 * h : 0), (le + (te - le) * c) * h, s * -.05, 1, i === 0 ? -.5 : i === 2 ? .25 : 0, t * h, 1, i !== 2 ? b.back : b.trail ?? b.tips, i < 2 ? 255 : 40)));
     }
     for (let k = 0; k < 6; k++) for (let c = 0; c < 2; c++) { const a = row[k][c], d = row[k][c + 1], e = row[k + 1][c], f = row[k + 1][c + 1]; face(a, d, e); face(e, d, f); }
     const T = b.wing[3], x0 = T[0]; // the hand: long feathers, spread like fingers
@@ -79,19 +84,20 @@ const surface: SurfaceDef = {
   surface: `s.albedo = vHue; if (vFolded > 0.5) { s.geo = normalize(vNormal); s.normal = s.geo; } /* a folded wing shows its back, whichever way it was turned over */ else if (!s.front) s.albedo = mix(s.albedo, uLining.rgb, uLining.w * vLining); s.rough = 0.72;`,
 };
 
-type Way = 'soar' | 'loop' | 'pass' | 'rest';
-interface Bird { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; bank: number; beat: number; power: number; fold: number; size: number; seed: number; hx: number; hy: number; hz: number; late: number }
+type Way = 'soar' | 'loop' | 'pass' | 'rest' | SeaWay;
+export interface Bird { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; pitch: number; bank: number; beat: number; power: number; fold: number; size: number; seed: number; hx: number; hy: number; hz: number; late: number }
 export interface Flock { kind: string; way: Way; x: number; y: number; z: number; s: number; first: number; count: number; /** seconds since it took off or set out; negative = not yet */ t: number; dx: number; dz: number; /** a passing flock comes from the right (1) or the left (-1) */ side: number }
 /** a passing flock sets out this far ahead of the car and to its side, and drifts across */
 const OUT = 122, BESIDE = 22, DRIFT = 0.22, ALONG = Math.sqrt(1 - DRIFT * DRIFT);
 /** which birds live where; none in the snow and at night */
-const LIFE: Record<PlaceId, { soar?: [string, number, number]; loop?: [string, number, number]; pass?: [string, number, number]; rest?: [string, number, number] }> = { // kind, flocks on 3.5 km, birds in each
+export interface Life { soar?: [string, number, number]; loop?: [string, number, number]; pass?: [string, number, number]; rest?: [string, number, number]; /** only by the sea */ sea?: SeaLife } // kind, flocks on 3.5 km, birds in each
+const LIFE: Record<OldPlace, Life> = {
   terra: { soar: ['vulture', 2.4, 6], rest: ['egret', 3.4, 13] }, glen: { loop: ['crow', 1.6, 9], rest: ['crow', 3, 10] }, jarvi: { pass: ['crane', 2.6, 11], rest: ['crow', 2, 9] }, col: { soar: ['eagle', 1.6, 1], loop: ['chough', 1.8, 9], rest: ['chough', 2.4, 9] }, fjell: {},
 };
 
 /** Where the flocks are, from the stage alone. `roosts` = open spots beside the road, chosen with the animals. */
 export function flocksOf(stage: StageData, ground: Ground, roosts: Roost[], hides: Hides = () => 0): { flocks: Flock[]; birds: Bird[] } {
-  const R = stage.road, rng = new Rng(stage.spec.seed, 8221), life = LIFE[stage.spec.place], flocks: Flock[] = [], birds: Bird[] = [], foul = /rain|storm/.test(stage.spec.look), share = Math.max(0.7, R.length / 3500), at = (s: number) => Math.max(0, Math.min(R.count - 1, Math.round(s - R.s0)));
+  const R = stage.road, rng = new Rng(stage.spec.seed, 8221), life = lateLook(stage.spec.place)?.birds ?? LIFE[stage.spec.place as OldPlace], flocks: Flock[] = [], birds: Bird[] = [], foul = /rain|storm/.test(stage.spec.look), share = Math.max(0.7, R.length / 3500), at = (s: number) => Math.max(0, Math.min(R.count - 1, Math.round(s - R.s0)));
   const put = (kind: string, way: Way, x: number, y: number, z: number, s: number, count: number) => { const f: Flock = { kind, way, x, y, z, s, first: birds.length, count, t: way === 'rest' || way === 'pass' ? -1 : 0, dx: 0, dz: 0, side: 1 }; for (let i = 0; i < count; i++) birds.push({ x, y, z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, bank: 0, beat: rng.next() * 6.28, power: 0, fold: 0, size: 0.9 + 0.2 * rng.next(), seed: rng.int(1, 1e6), hx: x, hy: y, hz: z, late: rng.next() }); flocks.push(f); return f; };
   /** 0..1: how well a driver at sample e sees a point in the sky */
   const plain = (e: number, x: number, y: number, z: number) => {
@@ -112,14 +118,16 @@ export function flocksOf(stage: StageData, ground: Ground, roosts: Roost[], hide
   if (life.rest) { const [kind, many, count] = life.rest; for (const r of roosts.slice(0, Math.max(1, Math.round(many * share)))) { const f = put(kind, 'rest', r.x, ground.height(r.x, r.z), r.z, r.s, count); let kept = 0;
     for (let i = 0; i < count; i++) for (let tries = 0; tries < 12; tries++) { const a = rng.next() * 6.283, d = 0.6 + 4.6 * Math.sqrt(rng.next()), x = r.x + Math.cos(a) * d, z = r.z + Math.sin(a) * d; if (!r.ok(x, z) || birds.slice(f.first, f.first + kept).some(b => Math.hypot(b.hx - x, b.hz - z) < 0.55)) continue; const b = birds[f.first + kept++]; b.hx = b.x = x; b.hz = b.z = z; b.hy = b.y = ground.height(x, z); b.fold = 1; b.yaw = rng.range(-3.14, 3.14); break; }
     f.count = kept; birds.length = f.first + kept; if (!kept) flocks.pop(); } }
+  if (life.sea) seaFlocks(stage, ground, life.sea, put);
   return { flocks, birds };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const skyOver = (ground: Ground, x: number, z: number, dx: number, dz: number, y: number) => Math.max(ground.height(x, z), ground.height(x + dx * 150, z + dz * 150), y) + 19;
 /** One flock, one step. Reads the car, never touches it. */
-export function fly(f: Flock, birds: Bird[], ground: Ground, dt: number, time: number, car: VehicleState | null, horn: boolean) {
-  const k = BIRDS[f.kind], cx = car ? car.pos[0] : 1e9, cz = car ? car.pos[2] : 1e9, cvx = car ? car.vel[0] : 0, cvz = car ? car.vel[2] : 0, far = Math.hypot(f.x - cx, f.z - cz);
+export function fly(f: Flock, birds: Bird[], ground: Ground, dt: number, time: number, car: VehicleState | null, horn: boolean, wind: readonly [number, number] = [0.8, 0.6]) {
+  const k = BIRDS[f.kind]; if (f.way === 'hang' || f.way === 'dive' || f.way === 'follow') { for (let i = 0; i < f.count; i++) flySea(f, birds[f.first + i], i, time, dt, k.beat, wind); return; }
+  const cx = car ? car.pos[0] : 1e9, cz = car ? car.pos[2] : 1e9, cvx = car ? car.vel[0] : 0, cvz = car ? car.vel[2] : 0, far = Math.hypot(f.x - cx, f.z - cz);
   if (f.way === 'rest') {
     if (f.t < 0) { const reach = 24 + Math.min(34, Math.hypot(cvx, cvz) * 1.15); if (far < reach || (horn && far < 90)) { f.t = 0; const l = Math.max(1, far); f.dx = (f.x - cx) / l; f.dz = (f.z - cz) / l; } }
     else { f.t += dt; if (far > 420) { f.t = -1; for (let i = f.first; i < f.first + f.count; i++) { const b = birds[i]; b.x = b.hx; b.y = b.hy; b.z = b.hz; b.vx = b.vy = b.vz = 0; b.fold = 1; b.pitch = b.bank = b.power = 0; } } }
@@ -168,7 +176,7 @@ export function createBirds(r: Renderer): Birds {
       if (birds.length) { data = new Float32Array(birds.length * STRIDE); tex = g.texture({ width: WIDTH, height: birds.length, format: 'rgba32f', filter: 'nearest', name: 'birds' }); }
     },
     update(dt, time, car, horn) {
-      if (!tex || !ground) return; for (const f of flocks) fly(f, birds, ground, Math.min(dt, 0.1), time, car, horn);
+      if (!tex || !ground) return; for (const f of flocks) fly(f, birds, ground, Math.min(dt, 0.1), time, car, horn, r.wind);
       for (let i = 0; i < birds.length; i++) { const b = birds[i], o = i * STRIDE; const jump = Math.abs(data[o] - b.x) + Math.abs(data[o + 1] - b.y) + Math.abs(data[o + 2] - b.z) > 12 || r.reset; if (!jump) data.copyWithin(o + TEXELS * 4, o, o + TEXELS * 4); data[o] = b.x; data[o + 1] = b.y + legsOf(b, i); data[o + 2] = b.z; data[o + 3] = b.yaw; data[o + 4] = b.pitch; data[o + 5] = b.bank; data[o + 6] = b.beat; data[o + 7] = b.fold; data[o + 8] = b.power; data[o + 9] = b.size; if (jump) data.copyWithin(o + TEXELS * 4, o, o + TEXELS * 4); }
       g.upload(tex, data);
     },

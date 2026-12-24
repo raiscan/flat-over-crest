@@ -1,11 +1,12 @@
 import type { LookId, PlaceId, StageSpec } from '../contracts.ts';
-import { PLACES } from '../contracts.ts';
+import { OPEN } from '../contracts.ts';
 import { Rng, seedFromText } from '../shared/rng.ts';
+import { LATER, type OldPlace } from './places.ts';
 
 const stage = (id: string, name: string, place: PlaceId, look: LookId, seed: number, length: number, difficulty: number): StageSpec => ({ id, name, place, look, seed, length, difficulty });
 
-/** the fixed stages; seeds chosen by looking at many */
-export const STAGES: StageSpec[] = [
+/** every fixed stage, also those of a place that is still being built; seeds chosen by looking at many */
+export const EVERY: StageSpec[] = [
   stage('glen-1', 'Glen Corrie', 'glen', 'glen_break', 8, 2600, 0.3),
   stage('glen-2', 'Black Water', 'glen', 'glen_rain', 23, 3600, 0.65),
   stage('jarvi-1', 'Järvilinna', 'jarvi', 'jarvi_evening', 13, 2700, 0.25),
@@ -16,10 +17,14 @@ export const STAGES: StageSpec[] = [
   stage('col-2', "Pas de l'Orage", 'col', 'col_storm', 23, 3800, 0.65),
   stage('terra-1', 'Terra Rossa', 'terra', 'terra_low', 23, 2600, 0.3),
   stage('terra-2', 'Serra do Pó', 'terra', 'terra_noon', 26, 3700, 0.65),
+  ...(Object.keys(LATER) as (keyof typeof LATER)[]).flatMap(p => LATER[p].roads.map(r => stage(r.id, r.name, p, r.look, r.seed, r.length, r.difficulty))),
 ];
+/** the ones a player can choose */
+export const STAGES: StageSpec[] = EVERY.filter(s => OPEN.includes(s.place));
+export const stageById = (id: string | undefined): StageSpec | undefined => EVERY.find(s => s.id === id);
 
-const LOOKS_OF: Record<PlaceId, LookId[]> = { glen: ['glen_mist', 'glen_rain', 'glen_break'], jarvi: ['jarvi_evening', 'jarvi_day'], fjell: ['fjell_dusk', 'fjell_night'], col: ['col_storm', 'col_clear'], terra: ['terra_low', 'terra_noon'] };
-const NAMES: Record<PlaceId, [string[], string[]]> = {
+const LOOKS_OF: Record<OldPlace, LookId[]> = { glen: ['glen_mist', 'glen_rain', 'glen_break'], jarvi: ['jarvi_evening', 'jarvi_day'], fjell: ['fjell_dusk', 'fjell_night'], col: ['col_storm', 'col_clear'], terra: ['terra_low', 'terra_noon'] };
+const NAMES: Record<OldPlace, [string[], string[]]> = {
   glen: [['Corrie', 'Birken', 'Heather', 'Raven', 'Stag', 'Whin', 'Peat', 'Mossy', 'Larch', 'Misty'], ['Glen', 'Brae', 'Burn', 'Moor', 'Knowe', 'Forest', 'Hill', 'Water']],
   jarvi: [['Koivu', 'Hopea', 'Kulta', 'Hauki', 'Mänty', 'Karhu', 'Joutsen', 'Ranta'], ['järvi', 'harju', 'niemi', 'mäki', 'lampi', 'ranta', 'kangas']],
   fjell: [['Vinter', 'Björk', 'Ren', 'Ström', 'Frost', 'Gran', 'Räv', 'Storm'], ['myra', 'fjäll', 'dalen', 'sjön', 'berget', 'skogen']],
@@ -29,7 +34,7 @@ const NAMES: Record<PlaceId, [string[], string[]]> = {
 
 /** any text gives a stage; the same text always gives the same one */
 export function randomStage(seedText: string, place?: PlaceId, length?: number, difficulty?: number): StageSpec {
-  const seed = seedFromText(seedText.trim().toLowerCase()), rng = new Rng(seed, 9), p = place ?? rng.pick(PLACES), [a, b] = NAMES[p], first = rng.pick(a), second = rng.pick(b), gap = p === 'glen' ? ' ' : '';
-  const name = first.toLowerCase() === second.trim().toLowerCase() ? first : first + gap + second, look = rng.pick(LOOKS_OF[p]), len = Math.round(rng.range(22, 42)) * 100, diff = Math.round(rng.range(0.15, 0.85) * 20) / 20;
+  const seed = seedFromText(seedText.trim().toLowerCase()), rng = new Rng(seed, 9), p = place ?? rng.pick(OPEN), later = p in LATER ? LATER[p as keyof typeof LATER] : null, [a, b] = later?.names ?? NAMES[p as OldPlace], first = rng.pick(a), second = rng.pick(b), gap = later ? later.gap ?? '' : p === 'glen' ? ' ' : '';
+  const name = first.toLowerCase() === second.trim().toLowerCase() ? first : first + gap + second, look = rng.pick(later?.looks ?? LOOKS_OF[p as OldPlace]), len = Math.round(rng.range(22, 42)) * 100, diff = Math.round(rng.range(0.15, 0.85) * 20) / 20;
   return { id: `random-${p}-${seed}`, name, place: p, look, seed, length: length ?? len, difficulty: difficulty ?? diff };
 }

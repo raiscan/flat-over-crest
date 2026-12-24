@@ -1,16 +1,22 @@
-import type { Ground, Quality, SceneFrame, Settings, StageData, WorldView } from '../contracts.ts';
+import type { Ground, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, WorldView } from '../contracts.ts';
 import { CAR_SPEC, GARAGE, liveryOf } from '../contracts.ts';
 import { createAnimals, type Animals } from './animals/index.ts';
 import { Car } from './car.ts';
-import { CarModel } from './carmodel.ts';
+import { CarModel, paintPrograms } from './carmodel.ts';
 import { CarRays } from './carrays.ts';
 import { createCover, type Cover } from './cover/index.ts';
 import { createEffects, type Effects } from './fx/index.ts';
+import { Guest } from './guest.ts';
 import { Hall } from './hall.ts';
 import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { createProps, type Props } from './props/index.ts';
-import { room } from '../shared/files.ts';
-import { Renderer } from './renderer.ts';
+import { crowdWardrobe } from './props/layout.ts';
+import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
+import { kindsOf } from '../stage/species.ts';
+import { groundFiles } from './ground.ts';
+import { lateLook, type Extra, type LaterLook } from './place/index.ts';
+import { AIRS, GROUNDS } from './places.ts';
+import { Renderer, type Drawable } from './renderer.ts';
 
 /** The graphics side as the game sees it. */
 export function createWorld(canvas: HTMLCanvasElement, small = false): World { room.small = small; return new World(canvas); }
@@ -33,18 +39,46 @@ const RICHNESS: Record<Quality, { cover: number; flora: number; mirror: number; 
   low: { cover: 0.45, flora: 0.6, mirror: 0.5, trace: false }, medium: { cover: 0.75, flora: 0.8, mirror: 0.66, trace: true }, high: { cover: 1, flora: 1, mirror: 1, trace: true }, ultra: { cover: 1.4, flora: 1.35, mirror: 1, trace: true },
 };
 
+const ownThings = (t: LaterLook['things']) => (t ? [`props/${t.models}.json`, `props/${t.picture}.webp`] : []);
+/** what a stage is made of, as far as its place and its weather say so: all but a few hundred kilobytes */
+const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', 'plants/models.json', 'rocks/models.json', ...new Set(GROUNDS[s.place].layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.json', `props/crowd-${crowdWardrobe(s.place)}.json`, ...ownThings(lateLook(s.place)?.things)].filter(f => listing(f).length);
+
 export class World implements WorldView {
   readonly r: Renderer; readonly car: Car; readonly cover: Cover; readonly fx: Effects; readonly props: Props; readonly animals: Animals; private hall: Hall; private joined: ReturnType<typeof addCar>; readonly stats = { fps: 0, scale: 1 }; private width = 0; private height = 0; private scale = 1;
   constructor(readonly canvas: HTMLCanvasElement) { this.r = new Renderer(canvas); this.joined = addCar(this.r); this.car = this.joined.car; this.hall = new Hall(this.r, this.car); this.cover = createCover(this.r); this.fx = createEffects(this.r); this.props = createProps(this.r); this.animals = createAnimals(this.r);
+    this.guest = new Guest(this.r, this.car); const own = this.r.onFrame!; this.r.onFrame = b => { own(b); this.guest.write(b); };
     const cars = this.r.onReflect!; this.r.onReflect = p => { cars(p); this.fx.dust.bind(p); p.f('uDustOn', 1); };
     this.r.dustBehind = rear => this.fx.dust.behind(rear); this.r.glass = this.fx.lens; this.r.marks = this.fx.tracks; this.fx.tracks.asDecal = false;
   }
 
-  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); await this.car.choose(this.wanted); await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
+  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted); while (this.car.model?.id !== this.wanted); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
+  /** counts changes of mind */ private turn = 0;
+  expect(spec: StageSpec | null, instead: boolean) {
+    if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; const turn = this.turn;
+    // plants unpack and decode while the road is being made; a moment later, so that whatever was given up has let go of them
+    setTimeout(() => {
+      if (turn !== this.turn) return; if (!room.small || !this.road || this.road === spec.place) { this.plant(spec.place); return; }
+      this.r.library.files(kindsOf(spec.place)).then(f => { if (turn === this.turn) expect(f); }).catch(() => {}); // on a small card those of the stage on the screen have to go first
+    }, 0);
+  }
+  /** the places of the stage loaded last and of the one before it */ private road: PlaceId | null = null; private before: PlaceId | null = null;
+  /**
+   * Brings the plants of a place. They weigh up to 530 MB, those of all five places 1000, so beside them only one more place keeps its own:
+   * the one on the road, or the one before it. On a small card none does. Called behind the loading page, never while driving.
+   */
+  private plant(place: PlaceId) {
+    const other = place === this.road ? this.before : this.road, names = kindsOf(place), lib = this.r.library;
+    lib.keep(other && !room.small ? [...names, ...kindsOf(other)] : names); for (const k of names) lib.get(k).catch(() => {});
+  }
+  private nearing = '';
+  fetchNext(specs: StageSpec[]) {
+    const id = specs.map(s => s.id).join(); if (id === this.nearing) return; this.nearing = id;
+    void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(s.place))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
+  }
   /** the car in the garage, with or without a stage outside; false while there is no car yet */
   garage(scene: SceneFrame): boolean {
     if (!this.car.model || !this.hall.ready) return false; const r = this.r, c = scene.camera;
-    this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0; this.car.update(scene); r.render(scene.dt); })); this.last = scene; this.inside = true;
+    this.guest.hide(); this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0; this.car.update(scene); r.render(scene.dt); })); this.last = scene; this.inside = true;
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05; return true;
   }
   get standing() { return this.car.model?.id ?? null; }
@@ -54,8 +88,18 @@ export class World implements WorldView {
   private driven: Settings['car'] | null = null;
   private wanted: Settings['car'] = 'vesper';
   async load(stage: StageData, ground: Ground, progress: (done: number, label: string) => void) {
-    await this.r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')); this.r.flora!.reach = this.rich.flora; progress(0.72, 'Growing the grass'); await this.cover.load(stage); this.r.things.push(this.cover); await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); this.r.things.push(this.props); await this.animals.load(stage, ground).then(() => this.r.things.push(this.animals), e => console.warn('No animals today', e)); await this.fx.load(stage, ground); this.joined.attach(); this.car.stage(stage.spec.place); this.car.reset(); await this.r.g.finishPrograms(d => progress(0.9 + d * 0.1, 'Lighting the scene'));
+    const turn = this.turn, r = this.r, wanted = () => { if (turn !== this.turn) throw new Overtaken(stage.spec.id); };
+    for (const x of this.extras) { for (const v of x.veils ?? []) r.veils.splice(r.veils.indexOf(v) >>> 0, 1); x.unload(); } this.extras.length = 0;
+    const place = stage.spec.place; this.plant(place); if (place !== this.road) { this.before = this.road; this.road = place; } // nothing of the stage before is drawn any more; and even if this one is given up, it may still be at work with its plants
+    await r.load(stage, room.small ? 1024 : 2048, d => progress(d * 0.7, 'Painting the hills')); wanted(); r.flora!.reach = this.rich.flora;
+    progress(0.72, 'Growing the grass'); await this.cover.load(stage); wanted(); r.things.push(this.cover);
+    await this.props.load(stage, ground, d => progress(0.74 + d * 0.14, 'Setting out the stage')); wanted(); r.things.push(this.props);
+    await this.animals.load(stage, ground).then(() => r.things.push(this.animals), e => { wanted(); console.warn('No animals today', e); }); wanted();
+    if (!this.made.has(place)) this.made.set(place, lateLook(place)?.extras?.(r) ?? []); this.extras.push(...this.made.get(place)!);
+    for (const x of [...this.extras]) { await x.load(stage, ground); wanted(); if (x.draw) r.things.push(x as Drawable); r.veils.push(...x.veils ?? []); } r.veils.sort((a, b) => a.order - b.order);
+    this.fx.own = this.extras.find(x => x.air)?.air ?? null; await this.fx.load(stage, ground); this.joined.attach(); this.guest.attach(); for (const c of [this.car, this.guest.car]) { c.stage(stage.spec.place); c.reset(); } forget(stageFiles(stage.spec)); await r.g.finishPrograms(d => progress(0.9 + d * 0.1, 'Lighting the scene')); wanted();
   }
+  /** what only this place has, and what every place seen so far keeps for the next time */ private readonly extras: Extra[] = []; private readonly made = new Map<PlaceId, Extra[]>();
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
@@ -68,17 +112,21 @@ export class World implements WorldView {
   }
   /** the page is running but nothing is drawn: a good moment to see how fast the screen itself is */
   idle() { this.pace?.watch(performance.now()); }
-  carReady() { return this.car.ready(); }
+  carReady(whole = false) { return this.car.ready(whole); }
+  /** the other player's car */ private guest: Guest;
+  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) { return this.guest.load(look); }
+  get company() { return this.guest.here; }
   private fetching: Promise<void> | null = null;
-  fetchCars() { this.fetching ??= (async () => { for (const id of GARAGE) await CarModel.fetch(id); })().catch(() => { this.fetching = null; }); /* no line: they come when they are chosen */ }
+  fetchCars() { paintPrograms(this.r.g); this.fetching ??= (async () => { for (const id of GARAGE) await CarModel.fetch(id); })().catch(() => { this.fetching = null; }); /* no line: they come when they are chosen */ }
   resetCar() { this.car.reset(); this.fx.reset(); }
+  get heard() { let loud = 0; for (const x of this.extras) loud = Math.max(loud, x.loud ?? 0); return loud; }
   resize(width: number, height: number) { if (!width || !height) return; this.width = width; this.height = height; this.choose(); if (this.canvas.width !== width || this.canvas.height !== height) { this.canvas.width = width; this.canvas.height = height; } this.r.resize(width, height, this.scale); this.stats.scale = this.scale; }
   frame(scene: SceneFrame) {
     const r = this.r, c = scene.camera; if (!r.terrain) return; this.last = scene; this.inside = false;
     if (this.pace) { this.backlog ??= new Backlog(r.g.gl); if (this.pace.frame(performance.now(), this.backlog.waiting(), c.mode === 'menu' || scene.dt === 0)) { this.scale = this.pace.scale; r.resize(this.width, this.height, this.scale); this.stats.scale = this.scale; remember(this.paceId, this.scale); } }
     r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true;
     r.lens = scene.lens; r.stops = scene.exposure; r.film = scene.filter as typeof r.film;
-    r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); this.props.update(scene.dt, r.time, scene.car, scene.horn); this.animals.update(scene.dt, r.time, scene.car, scene.horn); if (this.car.model) this.fx.pipes = CAR_SPEC[this.car.model.id].pipes; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
+    r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); this.guest.update(scene); this.props.update(scene.dt, r.time, scene.car, scene.horn, scene.rival); this.animals.update(scene.dt, r.time, scene.car, scene.horn, scene.rival); for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.pipes = CAR_SPEC[this.car.model.id].pipes; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
   /** the browser empties the canvas after showing it, so the picture is drawn once more before it is kept */

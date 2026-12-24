@@ -25,7 +25,7 @@ void main() {
   // snow wanders as it falls
   float quick = mix(1.0, 0.35 + 5.0 * bug, mote); vec3 wander = vec3(sin(t * quick * (0.7 + h.x) + h.y * 40.0), mote * sin(t * quick * (0.5 + h.y) + h.z * 17.0), cos(t * quick * (0.6 + h.z) + h.x * 31.0)) * mix(0.16, 0.35 + 0.5 * bug, mote) * snow; world += wander;
   vec3 rel = mod(world - uCam.xyz, B) - 0.5 * B; float dist = length(rel), edge = max(abs(rel.x), max(abs(rel.y), abs(rel.z))) / (0.5 * B);
-  float alpha = smoothstep(1.0, 0.8, edge) * saturate((dist - mix(0.7, 0.15, snow)) / mix(2.4, 0.5, snow));
+  float alpha = smoothstep(1.0, 0.8, edge) * saturate((dist - mix(2.5, 0.15, snow)) / mix(4.0, 0.5, snow)); // rain begins a little way off: between the camera and the car it would be needles against the dark
   vec3 camV = uTime.y > 1e-4 ? uCamDelta.xyz / uTime.y : vec3(0.0), smear = (v - camV) * uFall.z * mix(1.0, 0.45, snow);
   // the biggest flakes only close by, as clumps
   float size = mix(mix(mix(0.0009, 0.0016, h2.y), layer == 0 ? mix(0.002, 0.0045, sq(h2.y)) : mix(0.002, 0.004, h2.y), snow), 0.0008 + 0.0014 * h.x + 0.003 * bug, mote);

@@ -3,8 +3,10 @@ import { Rng } from '../shared/rng.ts';
 import { clamp } from '../shared/mathx.ts';
 import type { Branch, Plan } from './carve.ts';
 import { dcos, dsin } from './dmath.ts';
+import { panorama } from './coastroad.ts';
+import { findSights, wade } from './eldvik.ts';
 import { buildLand, landHeight, type Land } from './land.ts';
-import { PLACE } from './places.ts';
+import { LATER, PLACE, type Later } from './places.ts';
 import { buildTrack, judge, type Track } from './profile.ts';
 import { RUN_UP, searchRoute } from './route.ts';
 import { findBurns } from './water.ts';
@@ -13,13 +15,14 @@ export interface Candidate { track: Track; score: number; notes: string; run: nu
 
 /** try one family of routes */
 export function tryRoute(spec: StageSpec, land: Land, run: number): Candidate | null {
-  const r = searchRoute(spec, land, run, 40); if (!r) return null; const track = buildTrack(spec, land, r), j = judge(spec, track); return { track, score: j.score, notes: j.notes, run };
+  const r = searchRoute(spec, land, run, 40); if (!r) return null; const track = buildTrack(spec, land, r), j = judge(spec, track); if (land.coast) j.score += panorama(land, track.road, spec.length); return { track, score: j.score, notes: j.notes, run };
 }
 
 /** forest tracks that leave the road at a junction, and wide places where people can park and timber can lie */
 function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
-  const rng = new Rng(spec.seed, 4242), r = track.road, branches: Branch[] = [], laybys: Plan['laybys'] = [], P = PLACE[spec.place], used: number[] = [], burns = findBurns(spec, land, track);
-  const free = (s: number, gap: number) => used.every(u => Math.abs(u - s) > gap) && burns.every(b => Math.abs(b.s - s) > 45), want = spec.place === 'col' ? 2 : Math.round(r.length / 650);
+  const pools = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.water?.(spec, land, track) ?? [];
+  const rng = new Rng(spec.seed, 4242), r = track.road, branches: Branch[] = [], laybys: Plan['laybys'] = [], P = PLACE[spec.place], used: number[] = pools.map(p => p.s), burns = findBurns(spec, land, track); if (P.fire) wade(land, track, burns);
+  const free = (s: number, gap: number) => used.every(u => Math.abs(u - s) > gap) && burns.every(b => Math.abs(b.s - s) > 45), want = P.like === 'col' ? 2 : Math.round(r.length / 650);
   const calm = (s: number, w: number) => { for (let i = -w; i <= w; i += 3) if (Math.abs(r.k[clamp(s + RUN_UP + i, 0, r.count - 1)]) > 0.02) return false; return !track.jumps.some(j => Math.abs(j.s - s) < 70); };
   for (let t = 0; t < 220 && branches.length < want; t++) {
     const s = Math.round(rng.range(90, r.length - 120)), side = rng.chance(0.5) ? -1 : 1, i = s + RUN_UP; if (!free(s, 260) || !calm(s, 14)) continue;
@@ -42,12 +45,12 @@ function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
   for (const b of laybys) { // the running surface itself widens
     const H = b.side < 0 ? r.halfL : r.halfR, at = b.s + RUN_UP; for (let i = -27; i <= 27; i++) { const w = clamp((b.len + 13 - Math.abs(i)) / 13, 0, 1); H[at + i] += b.wide * 0.55 * w * w * (3 - 2 * w); }
   }
-  return { spec, land, track, branches, laybys, burns };
+  return { spec, land, track, branches, laybys, burns, pools, ...P.fire && { sights: findSights(spec, land, track, burns, branches, laybys) } };
 }
 
 export function choosePlan(spec: StageSpec, land: Land, list: (Candidate | null)[]): Plan {
   const good = list.filter(c => c) as Candidate[]; if (!good.length) throw new Error('no road fits this land');
-  good.sort((a, b) => b.score - a.score || a.run - b.run); return addBranches(spec, land, good[0].track);
+  good.sort((a, b) => b.score - a.score || a.run - b.run); land.coast?.follow(good[0].track.road); return addBranches(spec, land, good[0].track);
 }
 
 export const RUNS = 24;

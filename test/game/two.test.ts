@@ -1,0 +1,96 @@
+/** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
+import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
+import { close, El, open, page, put } from '../ui/page.ts';
+import type { RivalFrame, SceneFrame, Settings, StageSpec } from '../../src/contracts.ts';
+import * as audio from '../../src/audio/index.ts';
+import * as gfx from '../../src/gfx/index.ts';
+import { Duel } from '../../src/game/duel.ts';
+import { startGame } from '../../src/game/index.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { makePreview } from '../../src/game/rules.ts';
+import { Stages, type LoadedStage } from '../../src/game/stages.ts';
+import * as files from '../../src/shared/files.ts';
+import { STAGES } from '../../src/stage/index.ts';
+import * as ui from '../../src/ui/index.ts';
+import type { GameUI, UIHost } from '../../src/ui/types.ts';
+import { serve } from '../../tools/lan.ts';
+import { fixture } from '../sim/fixture.ts';
+
+const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), quiet: any = new Proxy({}, { get: () => async () => {} });
+/** the pictures: none on a page nobody looks at, as in a browser */
+let running = true; const frames: ((at: number) => void)[] = []; const nap = (ms: number) => Bun.sleep(ms);
+beforeAll(() => { open(); put(later); void (async () => { while (running) { await nap(12); if (!page.hidden) for (const f of frames.splice(0)) f(performance.now()); } })(); });
+/** how high the road of this stage lies: every stage has its own height */
+const height = (id: string) => 10 * (1 + STAGES.findIndex(s => s.id === id));
+const roads = new Map<string, LoadedStage>(), road = (spec: StageSpec) => { let r = roads.get(spec.id); if (!r) { const f = fixture(0, () => height(spec.id), undefined, 400); f.stage.spec = spec; roads.set(spec.id, r = { stage: f.stage, ground: f.ground, preview: makePreview(f.stage.road, [], f.stage.medals) }); } return r; };
+const pages: GameUI[] = [], hosts: UIHost[] = [], build = ui.createUI;
+const spies = [spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files, 'tidy').mockImplementation(async () => {}), spyOn(files, 'fetchBytes').mockImplementation(async p => { throw new Error(`no ${p} here`); }),
+  spyOn(ui, 'createUI').mockImplementation((...a) => { const p = build(...a); pages.push(p); hosts.push(a[1]); return p; }), spyOn(Stages.prototype, 'load').mockImplementation(async spec => { await nap(20); return road(spec); }), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview), spyOn(audio, 'createAudio').mockImplementation(() => quiet), spyOn(console, 'warn').mockImplementation(() => {}),
+  spyOn(gfx, 'createWorld').mockImplementation((() => new Proxy(world, { get: (t: any, k) => k in t ? t[k] : async () => {} })) as any)];
+/** the picture only takes notes */
+const world = { standing: null, scene: null as SceneFrame | null, looks: [] as (string | null)[], applied: null as Settings | null, broken: false, stage: '', hold: null as Promise<void> | null,
+  garage: () => false, idle() {}, resize() {}, resetCar() {}, drive(car: string | null) { world.driven = car; }, driven: null as string | null, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s }; }, apply(s: Settings) { world.applied = s; },
+  get company() { return world.there; }, there: false, async load(s: { spec: StageSpec }) { world.stage = s.spec.id; }, async rival(look: Pick<RivalFrame, 'id'> | null) { world.looks.push(look && look.id); world.there = false; if (!look) return; await world.hold; if (world.broken) throw new Error('no line'); world.there = true; } };
+
+const until = async (what: () => unknown, seconds = 4) => { const end = performance.now() + seconds * 1000; while (!what() && performance.now() < end) await nap(5); expect(!!what()).toBe(true); };
+const entry = { car: 'tarn', livery: { primary: '#ffffff', secondary: '#101010', accent: '#ff0000', number: 7, wrap: 'none' }, metal: 0, tyres: 'gravel', horn: 'own' } as const;
+const text = () => root.querySelectorAll('.is-in').map(e => e.textContent).join(' '), press = (label: string) => { const b = [...root.querySelectorAll('button'), ...root.querySelectorAll('.foc-item'), ...root.querySelectorAll('.foc-row')].filter(e => { let up: El | null = e; while (up && up !== root) up = up.parentNode; return !!up && !e.parentNode!.classList.contains('is-out'); }).find(e => (e.querySelector('.name') ?? e.children.at(-1) ?? e).textContent === label || e.textContent === label); if (!b) throw new Error(`nothing here says ${label}: ${root.textContent}`); b.click(); };
+/** as the keyboard or the controller would */
+const key = (what: 'back' | 'start' | 'right') => pages.at(-1)!.nav(what);
+let game: NonNullable<Window['game']>, table: ReturnType<typeof serve>, other: Duel, off = 0;
+/** our page and somebody else, both at the table */
+async function meet(lead = 300) {
+  table = serve({ port: 0, dir: 'test', hostname: '127.0.0.1', lead }); off = 0; const host = `127.0.0.1:${table.server.port}`; put({ location: { host, protocol: 'http:' } }); (meta as any).content = `http://${host}`;
+  root.textContent = ''; Object.assign(world, { scene: null, looks: [], broken: false, hold: null }); startGame(); game = window.game!; await until(() => game.state.ready && root.kids.length > 3);
+  other = new Duel([], `ws://${host}/table`, { start() {}, off() { off++; }, changed() {} }); game.duel!.join({ ...entry, car: 'vesper' }); await until(() => game.duel!.view().line === 'on'); other.join(entry); await until(() => game.duel!.view().other && other.view().other);
+}
+/** both want to drive this one */
+async function off_we_go(stage = STAGES[1]) { other.pick(stage); await until(() => game.duel!.view().stage?.id === stage.id); game.duel!.ready(true); other.ready(true); await until(() => game.state.screen === 'loading' && other.racing); }
+afterEach(() => { page.hidden = false; pages.at(-1)!.go('menu'); /* coins that are still being counted */ game.duel!.leave(); other?.leave(); frames.length = 0; table.stop(); });
+afterAll(() => { running = false; for (const s of spies) s.mockRestore(); close(); });
+page.querySelector = (q: string) => q === '#view' ? canvas : q === '#ui' ? root : q.startsWith('meta') ? meta : null; page.getElementById = () => null; page.createElement = ((make) => (t: string) => Object.assign(make(t), t === 'canvas' ? { width: 1, height: 1 } : {}))(page.createElement);
+const later = { requestAnimationFrame: (f: (at: number) => void) => frames.push(f), Image: class { decode() { return Promise.resolve(); } } }; put(later);
+
+test('whoever waits for the other one can go back, and the page says how', async () => {
+  await meet(); await off_we_go(); await until(() => text().includes('Waiting for the other player')); expect(game.state.screen).toBe('loading');
+  press('Back'); expect(game.state.screen).toBe('two'); await until(() => off === 1); expect(game.duel!.racing).toBe(0);
+}, 15_000);
+
+test('a page nobody looks at loads on', async () => {
+  await meet(); await off_we_go(); page.hidden = true; other.loaded(400); await until(() => other.called, 3);
+  page.hidden = false; await until(() => game.state.phase === 'running');
+}, 15_000);
+
+test('the other one leaves while our stage is loading: our car stands on the road that is there now', async () => {
+  await meet(); let go = () => {}; world.hold = new Promise(done => { go = done; }); await off_we_go(STAGES[2]); await until(() => world.looks.includes('tarn')); other.out(); await until(() => game.state.screen === 'two');
+  go(); await nap(150); expect(game.state.stage!.id).toBe(world.stage); await until(() => world.scene?.car); expect(Math.abs(world.scene!.car!.pos[1] - height(world.stage))).toBeLessThan(2);
+}, 15_000);
+
+test('the car of the other one comes late: until then it is neither seen nor solid', async () => {
+  await meet(); world.broken = true; await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  // it drives right through us
+  const ghost = vehicleState(), at = performance.now(), here = [...game.state.car!.pos]; let seen = 0;
+  for (let t = 0; t < 0.9; t = (performance.now() - at) / 1000) { ghost.pos[0] = here[0]; ghost.pos[1] = here[1]; ghost.pos[2] = here[2] + 9 - 20 * t; ghost.vel[2] = -20; other.send(ghost, performance.now(), 0); if (world.scene?.rival) seen++; await nap(8); }
+  expect(game.duel!.shown).toBe(true); expect(seen).toBe(0); expect(Math.hypot(...game.state.car!.vel)).toBeLessThan(0.5);
+  world.there = true; await until(() => { ghost.pos[0] += 0.001; other.send(ghost, performance.now(), 0); return world.scene?.rival; });
+}, 20_000);
+
+test('nobody changes cars in the middle of a race, whatever is wiped', async () => {
+  await meet(); await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  key('start'); expect(game.state.screen).toBe('pause'); press('Options'); expect(game.state.screen).toBe('options'); press('Game'); expect(text()).toContain('Wipe everything'); expect(text()).not.toContain('Car and paint');
+  // what wiping does when the car of this race was won or bought
+  game.settings({ car: 'dorata' }); await nap(100); expect(other.table!.seats[0]!.entry.car).toBe('dorata'); expect(other.theirs!.car).toBe('vesper'); expect(game.duel!.theirCar).toBe('tarn');
+  game.settings({ car: 'tarn' }); await nap(50); expect(game.duel!.theirs!.livery.primary).toBe('#ffffff'); // and nobody is painted over
+  hosts.at(-1)!.resetProgress(); expect(world.driven).toBe('vesper');
+  game.settings({ car: 'tarn' }); other.out(); await until(() => other.theirs!.car === 'tarn'); key('back'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(world.driven).toBeNull();
+}, 15_000);
+
+test('home after the table was started again: nobody is said to have stopped who did not', async () => {
+  await meet(); await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); const port = table.server.port!; table.stop(); await nap(100); table = serve({ port, dir: 'test', hostname: '127.0.0.1', lead: 300 });
+  await until(() => game.duel!.view().line === 'on' && other.view().line === 'on' && game.duel!.view().other); game.finish(); await until(() => text().includes('You are home!')); expect(text()).not.toContain('stopped');
+}, 15_000);
+
+test('both choose a stage in the same moment: both pages end up with the one the table took', async () => {
+  await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].textContent, ours = game.duel!.view().stage!;
+  key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
+}, 15_000);

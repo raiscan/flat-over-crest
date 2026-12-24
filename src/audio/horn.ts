@@ -1,4 +1,5 @@
-import type { CarId, PlaceId } from '../contracts';
+import type { CarId, HornKind, PlaceId } from '../contracts';
+import { everywhere } from '../shared/places';
 
 /**
  * The horns. A real horn is a small, very loud, buzzing thing: a steel plate or an air trumpet whose overtones are loudest where its
@@ -18,6 +19,10 @@ interface HornSpec {
   /** the shortest it can be, seconds */
   least: number;
   level: number;
+  /** animals and other jokes: how the note moves while it lasts (0..1 of its length, times its Hz), and the mouth it comes out of, which opens and shuts */
+  bend?: [at: number, factor: number][]; mouth?: { hz: [at: number, hz: number][]; q: number };
+  /** while the button is held the tune comes again after so many seconds */
+  again?: number;
 }
 
 export const HORNS: Record<CarId, HornSpec> = {
@@ -44,10 +49,32 @@ export const HORNS: Record<CarId, HornSpec> = {
   baram: { tune: [], chord: [493.9, 622.3, 740], flare: 2700, ring: 2, soft: 1.45, attack: 0.004, scoop: 1, least: 0.12, level: 0.094 },
 };
 
-/** what the hills send back: seconds, strength, and how dull it has become on the way */
-const ECHO: Record<PlaceId, [delay: number, strength: number, tone: number]> = {
-  glen: [0.46, 0.13, 1300], jarvi: [0.31, 0.12, 950], fjell: [0.66, 0.22, 1700], col: [0.53, 0.27, 2100], terra: [0.74, 0.08, 1200],
+/** from the shop: they fit every car */
+const TOYS: Record<Exclude<HornKind, 'own'> | 'fanfare', HornSpec> = {
+  /** quack, quack, quack */
+  duck: { tune: [[0, 268, 0.15], [0.21, 262, 0.14], [0.41, 250, 0.19]], chord: [], flare: 1500, ring: 5, soft: 0.5, attack: 0.007, scoop: 1, least: 0.05, level: 0.21,
+    bend: [[0, 1.05], [0.18, 1.22], [1, 0.78]], mouth: { hz: [[0, 750], [0.3, 1650], [1, 900]], q: 2.4 }, again: 0.86 },
+  /** moo */
+  cow: { tune: [[0, 122, 1.55]], chord: [], flare: 520, ring: 3, soft: 0.85, attack: 0.09, scoop: 1, least: 0.05, level: 0.22,
+    bend: [[0, 0.82], [0.22, 1.1], [0.6, 1.16], [1, 0.74]], mouth: { hz: [[0, 260], [0.28, 720], [0.7, 640], [1, 300]], q: 1.7 }, again: 2.2 },
+  /** five long trumpets on the roof of a locomotive */
+  train: { tune: [], chord: [311.1, 370, 415.3, 493.9, 622.3], flare: 1250, ring: 2.9, soft: 1.06, attack: 0.045, scoop: 0.93, least: 0.95, level: 0.082 },
+  /** the season's song, for seven little trumpets */
+  bells: { tune: [[0, 659.3, 0.17], [0.2, 659.3, 0.17], [0.4, 659.3, 0.34], [0.8, 659.3, 0.17], [1, 659.3, 0.17], [1.2, 659.3, 0.34], [1.6, 659.3, 0.17], [1.8, 784, 0.17], [2, 523.3, 0.26], [2.3, 587.3, 0.08], [2.4, 659.3, 0.5]],
+    chord: [], flare: 2500, ring: 2.6, soft: 1.2, attack: 0.009, scoop: 0.96, least: 0.05, level: 0.13, again: 3.3 },
+  /** somebody has put a cushion under the co-driver */
+  whoopee: { tune: [[0, 82, 0.78], [0.86, 118, 0.12]], chord: [], flare: 420, ring: 2.2, soft: 0.62, attack: 0.012, scoop: 1, least: 0.05, level: 0.23,
+    bend: [[0, 1.5], [0.07, 0.98], [0.15, 1.16], [0.24, 0.92], [0.31, 1.1], [0.42, 0.86], [0.5, 1.02], [0.61, 0.78], [0.7, 0.95], [0.8, 0.66], [0.9, 0.82], [1, 0.5]], mouth: { hz: [[0, 900], [0.2, 480], [0.6, 700], [1, 330]], q: 0.9 }, again: 1.5 },
+  /** a prize is unwrapped */
+  fanfare: { tune: [[0, 523.3, 0.11], [0.13, 523.3, 0.09], [0.24, 523.3, 0.09], [0.35, 784, 0.3], [0.68, 659.3, 0.13]], chord: [523.3, 659.3, 784, 1046.5], flare: 2100, ring: 2.4, soft: 1.22, attack: 0.012, scoop: 0.97, least: 0.95, level: 0.085 },
 };
+type HornId = CarId | keyof typeof TOYS;
+const specOf = (id: HornId): HornSpec => (id in TOYS ? TOYS[id as keyof typeof TOYS] : HORNS[id as CarId]);
+
+/** what the hills send back: seconds, strength, and how dull it has become on the way */
+const ECHO = everywhere<[delay: number, strength: number, tone: number]>({
+  glen: [0.46, 0.13, 1300], jarvi: [0.31, 0.12, 950], fjell: [0.66, 0.22, 1700], col: [0.53, 0.27, 2100], terra: [0.74, 0.08, 1200],
+}, f => f.echo);
 
 /** strength of each overtone of a note; [0] is unused */
 export function overtones(spec: HornSpec, hz: number): Float32Array {
@@ -65,14 +92,15 @@ export function overtones(spec: HornSpec, hz: number): Float32Array {
   return out;
 }
 
-interface Voice { gain: GainNode; held: OscillatorNode[]; /** the button may be let go from here on */ free: number }
+interface Voice { gain: GainNode; sources: OscillatorNode[]; /** when each round of the tune is over: the button may be let go at any of these */ free: number[] }
 
 export class Horn {
   private readonly waves = new Map<string, PeriodicWave>();
   private readonly tone: BiquadFilterNode;
   private readonly near: GainNode;
   private readonly echo: { delay: DelayNode; tone: BiquadFilterNode; gain: GainNode }[] = [];
-  private voice?: Voice;
+  private voice?: Voice; /** the one let go last: it may still be sounding */ private last?: Voice;
+  /** a song is still being played, though the button is up */ private busy = 0;
   private place?: PlaceId;
   private inside?: boolean;
 
@@ -95,11 +123,11 @@ export class Horn {
     this.echo[0].tone.connect(this.echo[1].delay);
   }
 
-  private wave(car: CarId, hz: number): PeriodicWave {
+  private wave(car: HornId, hz: number): PeriodicWave {
     const key = `${car}:${hz}`;
     let wave = this.waves.get(key);
     if (!wave) {
-      const strength = overtones(HORNS[car], hz), n = strength.length;
+      const strength = overtones(specOf(car), hz), n = strength.length;
       const real = new Float32Array(n), imag = new Float32Array(n);
       // Phases that chase each other keep the wave from piling up into one tall spike.
       for (let i = 1; i < n; i++) {
@@ -112,48 +140,66 @@ export class Horn {
     return wave;
   }
 
-  private sound(car: CarId, hz: number, at: number, target: AudioNode): OscillatorNode {
-    const spec = HORNS[car], source = this.ctx.createOscillator();
+  private sound(car: HornId, hz: number, at: number, target: AudioNode, length = 1): OscillatorNode {
+    const spec = specOf(car), source = this.ctx.createOscillator();
     source.setPeriodicWave(this.wave(car, hz));
-    source.frequency.setValueAtTime(hz * spec.scoop, at);
-    source.frequency.setTargetAtTime(hz, at, 0.012 + spec.attack);
+    if (spec.bend) spec.bend.forEach(([t, k], i) => { if (i) source.frequency.linearRampToValueAtTime(hz * k, at + t * length); else source.frequency.setValueAtTime(hz * k, at); });
+    else { source.frequency.setValueAtTime(hz * spec.scoop, at); source.frequency.setTargetAtTime(hz, at, 0.012 + spec.attack); }
+    if (spec.mouth) {
+      const mouth = this.ctx.createBiquadFilter(); mouth.type = 'bandpass'; mouth.Q.value = spec.mouth.q; mouth.connect(target); target = mouth;
+      spec.mouth.hz.forEach(([t, f], i) => { if (i) mouth.frequency.linearRampToValueAtTime(f, at + t * length); else mouth.frequency.setValueAtTime(f, at); });
+    }
     source.connect(target);
     source.start(at);
     return source;
   }
 
   /** `to`: straight to this output instead of out into the landscape (the garage) */
-  press(car: CarId, time: number, to?: AudioNode): void {
-    if (this.voice) return;
-    const spec = HORNS[car], gain = this.ctx.createGain();
+  press(id: HornId, time: number, to?: AudioNode): void {
+    if (this.voice || time < this.busy) return;
+    const spec = specOf(id), gain = this.ctx.createGain(), voice: Voice = { gain, sources: [], free: [] };
     gain.gain.value = spec.level;
     if (to) gain.connect(to);
     else { gain.connect(this.tone); gain.connect(this.echo[0].delay); }
     let begin = time;
-    for (const [at, hz, length] of spec.tune) {
-      const start = time + at, g = this.ctx.createGain();
-      g.gain.setValueAtTime(0, start);
-      g.gain.setTargetAtTime(1.5, start, spec.attack);
-      g.gain.setTargetAtTime(0, start + length * 0.86, 0.012);
-      g.connect(gain);
-      this.sound(car, hz, start, g).stop(start + length + 0.09);
-      begin = start + length + 0.015;
+    for (let round = 0; round < (spec.again ? 8 : 1); round++) {
+      for (const [at, hz, length] of spec.tune) {
+        const start = time + round * (spec.again ?? 0) + at, g = this.ctx.createGain(), source = this.sound(id, hz, start, g, length);
+        g.gain.setValueAtTime(0, start);
+        g.gain.setTargetAtTime(1.5, start, spec.attack);
+        g.gain.setTargetAtTime(0, start + length * 0.86, 0.012);
+        g.connect(gain); source.stop(start + length + 0.09); voice.sources.push(source);
+        begin = start + length + 0.015;
+      }
+      voice.free.push(begin + spec.least);
     }
-    const held = this.ctx.createGain();
-    held.gain.setValueAtTime(0, begin);
-    held.gain.setTargetAtTime(1, begin, spec.attack);
-    held.connect(gain);
-    this.voice = { gain, held: spec.chord.map(hz => this.sound(car, hz, begin, held)), free: begin + spec.least };
+    if (spec.chord.length) {
+      const held = this.ctx.createGain();
+      held.gain.setValueAtTime(0, begin);
+      held.gain.setTargetAtTime(1, begin, spec.attack);
+      held.connect(gain);
+      for (const hz of spec.chord) voice.sources.push(this.sound(id, hz, begin, held));
+    }
+    this.voice = voice;
+  }
+
+  /** whatever still sounds stops: somebody wants to hear the next one */
+  hush(time: number): void {
+    this.busy = 0; const { voice } = this; this.voice = undefined;
+    for (const v of [voice, this.last]) if (v) { v.gain.gain.cancelScheduledValues(time); v.gain.gain.setTargetAtTime(0, time, 0.008); for (const s of v.sources) s.stop(time + 0.06); }
+    this.last = undefined;
   }
 
   release(time: number): void {
-    const voice = this.voice;
+    const { voice } = this;
     if (!voice) return;
-    this.voice = undefined;
-    const end = Math.max(time, voice.free);
+    this.voice = undefined; this.last = voice;
+    // a tune is played to its end, a chord stops as soon as it may
+    const end = voice.free.length > 1 ? voice.free.find(t => t >= time - 0.02) ?? time : Math.max(time, voice.free[0]);
     voice.gain.gain.setTargetAtTime(0, end, 0.022);
-    voice.held[0].onended = () => voice.gain.disconnect();
-    for (const source of voice.held) source.stop(end + 0.25);
+    if (voice.free.length > 1) this.busy = end;
+    voice.sources.at(-1)!.onended = () => voice.gain.disconnect();
+    for (const source of voice.sources) source.stop(end + 0.25);
   }
 
   /** where it is heard: the cabin swallows the top, every place has its own hills */

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { PLACES, type StageData, type StageSpec } from '../../src/contracts.ts';
+import { OPEN, PLACES, type StageData, type StageSpec } from '../../src/contracts.ts';
 import { STAGES, createGround, generateStage, randomStage } from '../../src/stage/index.ts';
 import { buildLand } from '../../src/stage/land.ts';
 import { Carver } from '../../src/stage/carve.ts';
@@ -47,8 +47,8 @@ async function together(jobs: string[][]): Promise<{ made: number; bad: string[]
   return all;
 }
 test('40 seeds of every place give a good road', async () => {
-  const r = await together([0, 10, 20, 30].flatMap(a => PLACES.map(p => ['test/stage/seeds.ts', p, String(a), String(a + 10)]))); expect(r.bad).toEqual([]); expect(r.made).toBe(200);
+  const r = await together([0, 10, 20, 30].flatMap(a => OPEN.map(p => ['test/stage/seeds.ts', p, String(a), String(a + 10)]))); expect(r.bad).toEqual([]); expect(r.made).toBe(OPEN.length * 40);
 }, 240000);
-test('the ten fixed stages pass every check in time', async () => {
-  const r = await together(STAGES.map(s => ['test/stage/fixed.ts', s.id])); expect(r.bad).toEqual([]); expect(r.made).toBe(10);
+test('the fixed stages pass every check in time', async () => {
+  const r = await together(STAGES.map(s => ['test/stage/fixed.ts', s.id])); expect(r.bad).toEqual([]); expect(r.made).toBe(STAGES.length);
 }, 120000);

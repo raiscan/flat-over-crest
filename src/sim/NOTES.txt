@@ -2,9 +2,16 @@ Ready for integration. The final argument to createVehicle, createBot and
 referenceTime is an optional CarId. Omit it to keep the Vesper medal times.
 Pass the same id to the vehicle and bot when driving a different car.
 Call setHeld(true) during countdown, then setHeld(false). Defaults are first
-gear, automatic and assist 1. Step bot and car together at 60 Hz for reference
-times. Copy bot controls when retaining a frame. Reuse and clear the event
-array after dispatch. Emitted events own their snapshots.
+gear, automatic and the driving help that the computer has, setAids(null). The
+medal times come from there: whatever changes it changes them. Step bot and
+car together at 60 Hz for reference times. Copy bot controls when retaining a
+frame. Reuse and clear the event array after dispatch. Emitted events own
+their snapshots.
+
+There are eight kinds of driving help, each in four strengths (AIDS in
+contracts.ts). src/shared/help.ts sets them for every level, feelOf() in
+tuning.ts says what they come to in a car. tools/clumsy.ts --levels counts how
+often drivers of four kinds need rescuing with each.
 
 The changes table in tuning.ts holds differences from the Vesper. Wheel and
 body dimensions and rev limits come from CAR_SPEC. Skid plate clearance is

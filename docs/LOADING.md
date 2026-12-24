@@ -1,0 +1,35 @@
+# How long until one can drive
+
+Measured with `tools/load.ts` (read its head first): the finished web build behind a small server that behaves like the hosted page, lets through only so much over all requests together and answers each after a delay. Seconds from opening the page.
+
+Before a version goes to people, `bun tools/gate.ts` runs this and everything else that has to pass, one step after the other, and writes `shots/gate/summary.md`.
+
+- **title**: it can be clicked. The stopwatch clicks it at once, as a six-year-old does.
+- **car**: the player's own car stands in the garage.
+- **scenery**: the landscape behind the menu is ready.
+- **drive**: from choosing `jarvi-1` (another place than the one behind the menu) to its start line.
+
+## Before any change (24 December 2026, commit e9902d9)
+
+Chromium on this computer (Radeon RX 9070 XT, 1600x900, High), other work running beside it. The server forbade the browser to keep anything (`no-store`), which is the worst a host can do: we do not know what the real one does.
+
+| line | visit | runs | title | car | scenery | drive | MB until car | MB until scenery | MB for drive | longest time blocked |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 100 Mbit/s, 20 ms | 1 | 2 | 0.2 | 3.0 | 11.2 | 7.1 | 8.6 | 54.0 | 27.7 | 0.7 |
+| 100 Mbit/s, 20 ms | 2 | 2 | 0.3 | 3.0 | 11.9 | 7.3 | 8.6 | 54.0 | 27.7 | 0.8 |
+| 30 Mbit/s, 40 ms | 1 | 1 | 0.5 | 5.1 | 22.2 | 13.6 | 8.6 | 54.0 | 27.7 | 1.1 |
+| 30 Mbit/s, 40 ms | 2 | 1 | 0.4 | 4.1 | 19.6 | 13.2 | 8.6 | 54.0 | 27.7 | 0.8 |
+| 10 Mbit/s, 60 ms | 1 | 1 | 1.0 | 8.4 | 46.6 | 28.8 | 8.6 | 54.0 | 27.7 | 0.92 |
+
+Not measured yet: the second visit at 10 Mbit/s (the run was cut off), Windows Chrome, and a stage chosen while the first is still on its way (`--hurry`).
+
+What the numbers say:
+
+- At 100 Mbit/s the line is busy for 0.6 of the 3.0 seconds before the car and for 4.2 of the 11 before the scenery. The rest is files asked for one group after another, making the road, decoding, unpacking and uploading.
+- At 10 Mbit/s it is the megabytes. Of the 8.6 MB before the car, 5.5 are the car (2.8 of them its shape, about 1.5 the bumps of its materials), 2 are sounds and music that start on the first click and share the line with it, 1 is the program.
+- A second visit fetches everything again when the host lets the browser keep nothing.
+- Making a stage (`src/stage`) takes 5 to 11 seconds of one processor core for its 900 squares of ground, spread over up to 8 helpers. Kept ready-made it would weigh about 50 MB a stage, so that is not the way.
+
+## What stays on the graphics card
+
+The plants and rocks of a place weigh 220 to 530 MB there. The card keeps those of the place on the road and of the one before it, so that going back and forth is quick, and never more: a tour of all five places peaks at 730 MB instead of 1000. On Low only those of the place on the road stay (290 MB instead of 570). They go while the next stage is being loaded, never while somebody drives. Reading a place's plants again from the browser's own store and unpacking them takes 0.1 to 0.4 seconds on two cores (without the way to the graphics card), and that happens while the road is being made. `test/gfx/plants.test.ts` watches over it.

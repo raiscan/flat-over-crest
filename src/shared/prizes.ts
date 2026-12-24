@@ -1,0 +1,46 @@
+/** What driving brings: coins for every run, a cup for every place, a car with every cup, and what the coins buy. Who has what is kept by src/game/purse.ts. */
+import { CARS, FIRST, HORN_KINDS, METAL_PAINT, OPEN, WRAPS, type CarId, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
+import type { Medal } from '../ui/types.ts';
+
+/** 0 nothing, 1 bronze, 2 silver, 3 gold */
+export type Grade = 0 | 1 | 2 | 3;
+export const gradeOf = (medal: Medal | null | undefined): Grade => (medal === 'gold' ? 3 : medal === 'silver' ? 2 : medal ? 1 : 0);
+
+/** One cup for each place: a medal on every one of its stages, and the weakest medal gives the cup its colour. The big one stands for the first five. */
+export type CupId = PlaceId | 'all';
+export const CUPS: readonly CupId[] = [...OPEN, 'all'];
+/** the car that comes with a cup, whatever its colour; the later places have only coins to give */
+export const PRIZE: Partial<Record<CupId, CarId>> = { glen: 'fubuki', jarvi: 'oni', fjell: 'bock', col: 'lama', terra: 'dado', all: 'baram' };
+export const cupOf = (car: CarId): CupId | null => CUPS.find(id => PRIZE[id] === car) ?? null;
+
+/** coins for a finish, by medal, and for a new best time on top */
+export const PAY = [1, 2, 3, 5] as const, BEST = 1;
+/** coins that come with a cup, by colour; a better one later brings the difference */
+export const CUP_PAY = [0, 5, 10, 20] as const;
+/** what everybody starts with: enough for a horn */
+export const START = 5;
+/** what lies in the box under the tree, once a year */
+export const GIFT = 25;
+/** from Christmas Eve to Twelfth Night: the year that Christmas belongs to; 0 on every other day */
+export const christmas = (d: Date): number => (d.getMonth() === 11 && d.getDate() >= 24 ? d.getFullYear() : d.getMonth() === 0 && d.getDate() <= 6 ? d.getFullYear() - 1 : 0);
+
+/** a car that has to be won or bought, a horn, a metal to paint with (0 gold, 1 silver, 2 bronze), a stronger engine for one car, a set of stickers for all of them */
+export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` | `engine:${CarId}:${1 | 2 | 3}` | `wrap:${WrapId}`;
+const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
+/** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
+const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, poo: 10, shark: 10, rainbow: 10 };
+/** everything there is to have, and what it costs. Whatever is not in here belongs to everybody */
+export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
+  ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])),
+  ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
+  ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
+  ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
+  ...CARS.flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
+]);
+
+/** what one run has brought, for the page after it */
+export interface Reward {
+  /** for the finish and the medal; for a new best time */ run: number; best: number;
+  /** cups won or improved just now, and the coins and the car that came with each; no car: it was there already, or is still being built */
+  cups: { id: CupId; grade: Grade; coins: number; car: CarId | null }[];
+}

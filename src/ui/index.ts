@@ -3,21 +3,33 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
-import type { PlaceId, Settings, StageSpec } from '../contracts.ts';
+import { metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
+import { suits } from '../shared/fit.ts';
+import type { Reward } from '../shared/prizes.ts';
 import type { GameUI, HudFrame, InputDevice, NavInput, RaceInfo, ReplayFrame, ResultsData, SplitEvent, UIHost, UIScreen } from './types.ts';
-import type { Ctx, Screen } from './core.ts';
+import type { Ctx, Plan, Screen } from './core.ts';
+import { Reader } from './aloud.ts';
 import { BACKDROP_CSS, Backdrop } from './backdrop.ts';
 import { BASE_CSS } from './css.ts';
+import { CUPS_CSS, CupsScreen, PrizeScreen } from './cups.ts';
 import { h, toggle } from './dom.ts';
 import { stageTime } from './format.ts';
+import { HELP_CSS, HelpScreen } from './help.ts';
 import { HUD_CSS, Hud } from './hud.ts';
 import { GarageScreen, HowToScreen, MENUS_CSS, MainMenu, OptionsScreen, PauseScreen, RandomScreen, TitleScreen, WhoScreen } from './menus.ts';
+import { PAD_CSS, PadScreen } from './pad.ts';
+import { PRESENT_CSS, PresentScreen } from './present.ts';
 import { lookOf, Portrait } from './portrait.ts';
+import { READY_CSS, ReadyScreen } from './ready.ts';
 import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } from './race.ts';
 import { ROUTE_CSS } from './route.ts';
+import { SETUP_CSS, SetupScreen } from './setup.ts';
+import { SHOP_CSS, ShopScreen } from './shop.ts';
+import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn } from './stages.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
+import { TWO_CSS, TwoScreen } from './two.ts';
 
 export type * from './types.ts';
 
@@ -47,7 +59,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + STAGES_CSS + BACKDROP_CSS + RACE_CSS + HUD_CSS + TOUCH_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + BACKDROP_CSS + RACE_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -66,14 +78,23 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const toastEl = h('div', 'foc-toast');
   let toastTimer = 0;
 
+  let plan: Plan | null = null, considered: StageSpec | null = null, insisted: TyreId | null = null;
   const ctx: Ctx = {
-    host, root, device: 'keyboard',
+    host, root, device: 'keyboard', signs: 'letters',
+    mind: () => considered ?? host.stages.find(st => !host.record(st.id)?.medal) ?? host.stages[0]!,
+    consider(spec) { considered = spec; host.ahead?.(spec); },
+    insist(road) { insisted = road; },
+    suit(spec) {
+      const { car, cars } = host.getSettings(), { tyres } = cars[car].fit, right = suits(spec).tyres; if (tyres === 'team' || tyres === right || insisted === right) return;
+      ctx.change(x => { x.cars[car].fit.tyres = 'team'; }); ctx.toast('The team has put the right tyres on');
+    },
     open(next, remember = false) { if (remember) stack.push(screen); show(next); },
     back() { show(stack.pop() ?? 'menu'); },
     settings: () => host.getSettings(),
     change(edit) {
       const cur = host.getSettings();
       const next: Settings = structuredClone(cur);
+      for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
       host.setSettings(next);
       hud.setUnits(next.units); hud.setCar(next.car);
@@ -84,11 +105,17 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => toggle(toastEl, 'is-in', false), 2600);
     },
+    look: () => look(),
     racing: () => stack.includes('pause'),
+    ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
+    arriving: true,
   };
 
+  const reader = new Reader(texts => host.read?.(texts));
+  /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
+  const look = (fresh = false) => { if (!ctx.arriving) reader.look(current, fresh); };
   const hud = new Hud(ctx);
   const pad = new TouchPad(ctx, { pause: () => { if (screen === 'drive') { host.sound('select'); show('pause'); } } });
   const backdrop = new Backdrop();
@@ -96,13 +123,20 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car);
 
   // wanted is enough: the host lets a ghost drive as soon as there is a run to show
-  const startStage = (spec: StageSpec) => host.startStage(spec, { ghost: ghostOn() });
+  const startStage = (spec: StageSpec) => {
+    ctx.consider(spec); ctx.suit(spec);
+    host.startStage(spec, { ghost: ghostOn() });
+  };
+
+  /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
+  const prepare = (next: Plan) => { plan = next; ctx.consider(next.spec); ctx.suit(next.spec); };
+  const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec) });
 
   // screens are built the first time they are needed
   const made: Partial<Record<UIScreen, Screen>> = {};
   const loading = new LoadingScreen(ctx);
   const results = new ResultsScreen(ctx, {
-    next: startStage,
+    next: spec => { prepare(drive(spec)); host.quit('ready'); },
     replay: () => host.watchReplay(),
     retry: () => host.retry(),
     quit: () => host.quit(),
@@ -113,15 +147,25 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'title': return new TitleScreen(ctx);
       case 'who': return new WhoScreen(ctx);
       case 'menu': return new MainMenu(ctx);
-      case 'stages': return new StagesScreen(ctx, startStage);
-      case 'random': return new RandomScreen(ctx, startStage);
+      case 'stages': return new StagesScreen(ctx, spec => ctx.ready(drive(spec)));
+      case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
+      case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
       case 'garage': return new GarageScreen(ctx);
+      case 'setup': return new SetupScreen(ctx);
+      case 'stickers': return new StickersScreen(ctx);
+      case 'shop': return new ShopScreen(ctx);
+      case 'cups': return new CupsScreen(ctx);
+      case 'prize': return new PrizeScreen(ctx);
+      case 'present': return new PresentScreen(ctx);
+      case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx);
       case 'howto': return new HowToScreen(ctx);
+      case 'help': return new HelpScreen(ctx);
+      case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
       case 'pause': return new PauseScreen(ctx, {
         resume: () => show('drive'),
-        retry: () => host.retry(),
-        photo: () => ctx.open('photo', true),
+        retry: race?.rival ? undefined : () => host.retry(),
+        photo: race?.rival ? undefined : () => ctx.open('photo', true),
         quit: () => host.quit(),
       });
       case 'photo': return new PhotoScreen(ctx);
@@ -137,6 +181,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   }
 
   function show(next: UIScreen): void {
+    if (next === 'menu' && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
+    if (next === 'menu' && !navigator.webdriver && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus
     const old = current;
     if (old) {
       old.leave?.();
@@ -156,6 +202,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       current.refresh?.();
       current.enter?.();
     }
+    look(true);
     const driving = next === 'drive';
     toggle(hud.el, 'is-in', driving);
     toggle(root, 'touching', driving && ctx.device === 'touch');
@@ -181,10 +228,10 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   resize();
 
   // ---- which device is in the player's hands
-  function setDevice(device: InputDevice): void {
-    if (device === ctx.device) return;
+  function setDevice(device: InputDevice, signs = ctx.signs): void {
+    if (device === ctx.device && signs === ctx.signs) return;
     root.classList.remove('dev-' + ctx.device);
-    ctx.device = device;
+    ctx.device = device; ctx.signs = signs;
     root.classList.add('dev-' + device);
     if (device !== 'touch') pad.state.active = false;
     toggle(root, 'touching', screen === 'drive' && device === 'touch');
@@ -195,15 +242,33 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   root.classList.add('dev-' + ctx.device);
   function gesture(): void { if (!gestured) { gestured = true; host.firstGesture(); } }
   let moved = 0;
-  const onPointerDown = (e: PointerEvent) => { gesture(); setDevice(e.pointerType === 'touch' || e.pointerType === 'pen' ? 'touch' : 'mouse'); };
+  const onPointerDown = (e: PointerEvent) => {
+    gesture();
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') setDevice('touch');
+    else if (screen !== 'drive') setDevice('mouse'); // nobody drives with the mouse: the hints go on naming keys
+  };
   const onPointerMove = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' || screen === 'drive' || ctx.device === 'mouse') return;
     // a nudge of the desk should not change the prompts: wait for a real movement
     moved += Math.abs(e.movementX) + Math.abs(e.movementY);
     if (moved > 40) { moved = 0; setDevice('mouse'); }
   };
+  // A page that opens under a resting mouse has not been pointed at: whatever slides beneath the pointer waits for the mouse to move
+  let spot = '', asleep: EventTarget[] = [];
+  const onEnter = (e: PointerEvent) => { if (e.isTrusted && e.pointerType === 'mouse' && (!spot || spot === `${e.clientX} ${e.clientY}`)) { e.stopPropagation(); asleep.push(e.target!); } };
+  const onSpot = (e: PointerEvent) => {
+    const now = `${e.clientX} ${e.clientY}`, woken = asleep; if (e.pointerType !== 'mouse' || now === spot && e.type === 'pointermove') return; spot = now; asleep = [];
+    for (const el of woken) if (e.type === 'pointermove' && (el as Element).matches(':hover')) el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', clientX: e.clientX, clientY: e.clientY }));
+  };
+  root.addEventListener('pointerenter', onEnter, true);
+  window.addEventListener('pointerdown', onSpot, true);
+  window.addEventListener('pointermove', onSpot, true);
   window.addEventListener('pointerdown', onPointerDown, true);
   window.addEventListener('pointermove', onPointerMove, true);
+  // the mouse chooses by pointing: once the page has done what it does about that
+  const onChoice = (e: Event) => { if (current && (e.type === 'click' || (e as PointerEvent).pointerType === 'mouse')) setTimeout(look); };
+  root.addEventListener('click', onChoice, true);
+  root.addEventListener('pointerover', onChoice, true);
 
   // the host may already have asked for another screen while the fonts were on their way
   const ready = Promise.race([loadFonts(), new Promise<void>(done => setTimeout(done, 5000))]).then(() => /* a letter that comes late is no reason to wait at the door */ { if (!disposed) { if (!current) show('title'); resize(); } });
@@ -218,25 +283,29 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       gesture();
       if (device) setDevice(device);
       if (screen === 'drive') { if (input === 'start') { host.sound('select'); show('pause'); } return; }
-      current?.nav(input);
+      current?.nav(input); look();
     },
     setDevice,
 
-    go(next: UIScreen, data?: { spec: StageSpec } | ResultsData) {
-      stack.length = 0;
+    go(next: UIScreen, data?: { spec: StageSpec } | ResultsData | Reward) {
+      stack.length = 0; if (next === 'ready') stack.push(plan?.from ?? 'stages');
       if (next === 'loading' && data) loading.begin((data as { spec: StageSpec }).spec);
       if (next === 'results' && data) results.show(data as ResultsData);
+      if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);
     },
 
     photo() { if (screen === 'drive') { host.sound('select'); ctx.open('photo', true); } },
 
-    loadingProgress(done, label) { loading.progress(done, label); },
-    scenery(stage, done) { backdrop.show(stage, done); },
+    loadingProgress(done, label, leave) { loading.progress(done, label, leave); },
+    scenery(stage, done) {
+      backdrop.show(stage, done);
+      if (!stage && ctx.arriving) { ctx.arriving = false; if (screen === 'title') current?.refresh?.(); else look(true); }
+    },
     indoors(on) { backdrop.indoors(on); },
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
-    stageReady(info: RaceInfo) { race = info; lastTime = 0; loading.setPreview(info.preview); hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car); hud.begin(info); },
+    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival) delete made.pause; race = info; lastTime = 0; loading.setPreview(info.preview); hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car); hud.begin(info); },
 
     hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') hud.frame(frame); },
     split(event: SplitEvent) { hud.showSplit(event); },
@@ -245,14 +314,19 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
 
     settingsChanged() { hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car); current?.enter?.(); },
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
+    twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
     toast: ctx.toast,
 
     dispose() {
       disposed = true;
       observer?.disconnect();
       window.removeEventListener('resize', resize);
+      root.removeEventListener('pointerenter', onEnter, true);
+      window.removeEventListener('pointerdown', onSpot, true);
+      window.removeEventListener('pointermove', onSpot, true);
       window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('pointermove', onPointerMove, true);
+      root.removeEventListener('click', onChoice, true); root.removeEventListener('pointerover', onChoice, true);
       clearTimeout(toastTimer);
       while (root.firstChild) root.removeChild(root.firstChild);
       root.classList.remove('foc', 'compact', 'touching', 'dev-' + ctx.device);

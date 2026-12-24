@@ -1,20 +1,18 @@
 import { CAR_SPEC, Hit, PLACES, Surface } from '../contracts';
-import type { AudioFrame, CarId, PlaceId, SimEvent, UiSound, Vec3, Volumes } from '../contracts';
+import type { AudioFrame, CarId, CoDriverId, HornKind, PlaceId, SimEvent, UiSound, Volumes } from '../contracts';
+import { factsOf } from '../shared/places';
 import { createEngine, fallbackBank, type Engine } from './engine';
 import { Horn } from './horn';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
+import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
+import { OtherCar } from './other';
 import type { VoicePiece } from './voice';
 
-const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
-const meshRatio = [8.6, 0, 13.4, 10.4, 8.6, 7.2, 6.25, 5.55];
-const surfaceBed = [
-  0, 0, 1, 0, 1, 2, 3, 4, 4, 4, 5, 5, 0, 3, 2, 3,
-] as const;
 const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'bale', 'tree', 'land'];
-interface CarSound {
+export interface CarSound {
   cabinHz: number; cabinTail: number; tail: number; body: number; outsideHz: number;
   /** when the foot comes off: the valve of the turbocharger (level, pitch), or a long sigh ... */ valve?: [number, number]; sigh?: true;
   /** ... and bangs in the exhaust: level, pitch, seconds later */ pops?: [number, number, number][];
@@ -37,34 +35,6 @@ const carSound: Record<CarId, CarSound> = {
 };
 
 
-interface Loop {
-  rate: AudioParam;
-  level: AudioParam;
-}
-
-function gain(ctx: BaseAudioContext, destination: AudioNode, level = 0): GainNode {
-  const node = ctx.createGain();
-  node.gain.value = level;
-  node.connect(destination);
-  return node;
-}
-
-function filter(
-  ctx: BaseAudioContext, destination: AudioNode, type: BiquadFilterType, hz: number, db = 0,
-): BiquadFilterNode {
-  const node = ctx.createBiquadFilter();
-  node.type = type;
-  node.frequency.value = hz;
-  node.Q.value = 0.55;
-  node.gain.value = db;
-  node.connect(destination);
-  return node;
-}
-
-function level(param: AudioParam, value: number, time: number, ease = 0.045): void {
-  param.setTargetAtTime(value, time, ease);
-}
-
 export class RallyAudio {
   private readonly buses: Record<keyof Volumes, GainNode>;
   private readonly world: GainNode;
@@ -82,18 +52,24 @@ export class RallyAudio {
   private readonly horn: Horn;
   private readonly voiceGroups = new Set<GainNode>();
   private readonly common = new Map<string, Loop>();
-  private readonly targets = new WeakMap<AudioParam, number>();
   private readonly placeBeds = new Map<PlaceId, Loop>();
+  /** the second sound of a place: bells, steam, surf */
+  private readonly second = new Map<PlaceId, Loop>();
   private readonly wheelBed = new Float32Array(roadBeds.length);
-  private readonly engineInput = { rpm: 1020, throttle: 0, boost: 0, gearHz: 0, limiter: 0, doppler: 1 };
+  private readonly engineInput = engineInput();
   private readonly engineReady: Promise<void>;
   private engine?: Engine;
-  private carId: CarId = 'vesper';
+  private other?: OtherCar;
+  private carId: CarId = 'vesper'; private hornKind: HornKind = 'own';
   private revLimit = CAR_SPEC.vesper.limit;
   private acoustics = carSound.vesper;
   private release?: Slice;
   private deckReady = false;
   private voiceUntil = 0;
+  private greeting = 0;
+  private page = 0;
+  /** words beside the road: somebody says who they are, or a page is read out. The next ones cut them short, and so does every message */
+  private aside?: { group: GainNode; page: boolean; since: number };
   private musicTrack: 'menu' | 'results' | 'none' = 'none';
   private score?: { source: AudioBufferSourceNode; gain: GainNode };
   private musicRequest = 0;
@@ -192,6 +168,10 @@ export class RallyAudio {
     if (!this.placeBeds.has(place)) {
       this.placeBeds.set(place, this.startLoop(this.library.get(place)!, this.buses.effects));
     }
+    const heard = factsOf(place)?.heard;
+    if (heard && !this.second.has(place)) {
+      this.second.set(place, this.startLoop(this.library.get(heard.clip)!, heard.tone ? filter(this.ctx, this.buses.effects, 'lowpass', heard.tone) : this.buses.effects));
+    }
     await this.engineReady;
     this.engine!.setCar(this.carId, this.now());
     await this.engine!.ready();
@@ -210,12 +190,7 @@ export class RallyAudio {
     this.engine?.setCar(car, this.now());
   }
 
-  private automate(param: AudioParam, value: number, time: number, ease = 0.045, step = 0.003): void {
-    const previous = this.targets.get(param);
-    if (previous === value || (previous !== undefined && value !== 0 && Math.abs(previous - value) < step)) return;
-    this.targets.set(param, value);
-    level(param, value, time, ease);
-  }
+  private readonly automate = steer;
 
   startLoop(buffer: AudioBuffer, target: AudioNode, begin = 0, end = buffer.duration): Loop {
     const source = this.ctx.createBufferSource();
@@ -227,15 +202,6 @@ export class RallyAudio {
     source.connect(output);
     source.start(this.now(), begin);
     return { rate: source.playbackRate, level: output.gain };
-  }
-
-  private panAt(pos: Vec3, camera: AudioFrame['camera'], distance: number): number {
-    const { forward: f, up: u, pos: p } = camera;
-    const rightX = f[1] * u[2] - f[2] * u[1];
-    const rightY = f[2] * u[0] - f[0] * u[2];
-    const rightZ = f[0] * u[1] - f[1] * u[0];
-    return clamp(((pos[0] - p[0]) * rightX + (pos[1] - p[1]) * rightY +
-      (pos[2] - p[2]) * rightZ) / Math.max(distance, 2), -1, 1);
   }
 
   setHidden(hidden: boolean): void {
@@ -260,11 +226,12 @@ export class RallyAudio {
     this.automate(this.world.gain, menu || frame.paused ? 0 : 1, time, 0.066);
     if (menu || frame.paused) {
       this.horn.release(time);
+      this.other?.hush(time);
       this.previousMode = mode;
       return;
     }
     this.horn.hear(frame.place, cockpit, time);
-    if (frame.horn && !this.hidden) this.horn.press(this.carId, time);
+    if (frame.horn && !this.hidden) this.horn.press(this.hornKind === 'own' ? this.carId : this.hornKind, time);
     else this.horn.release(time);
 
     const dx = car.pos[0] - camera.pos[0];
@@ -272,7 +239,7 @@ export class RallyAudio {
     const dz = car.pos[2] - camera.pos[2];
     const distance = Math.hypot(dx, dy, dz);
     this.carDistance = distance;
-    this.carPanValue = cockpit ? 0 : this.panAt(car.pos, camera, distance);
+    this.carPanValue = cockpit ? 0 : panAt(car.pos, camera, distance);
     const trackside = mode === 'replay' || mode === 'far';
     const relativeSpeed = ((car.vel[0] - camera.vel[0]) * dx + (car.vel[1] - camera.vel[1]) * dy +
       (car.vel[2] - camera.vel[2]) * dz) / Math.max(1, distance);
@@ -280,12 +247,7 @@ export class RallyAudio {
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
     const speed = Math.abs(car.speed);
     const open = clamp(car.throttle);
-    this.engineInput.rpm = clamp(car.rpm, 650, this.revLimit * 1.055);
-    this.engineInput.throttle = car.shifting ? open * 0.13 : open;
-    this.engineInput.boost = this.acoustics.free ? 0 : clamp(car.boost);
-    this.engineInput.gearHz = (car.shifting ? 0.31 : 1) * speed * (meshRatio[car.gear + 1] ?? 0);
-    this.engineInput.limiter = car.limiter || car.rpm >= this.revLimit ? 1 : 0;
-    this.engineInput.doppler = doppler;
+    readEngine(car, this.revLimit, !!this.acoustics.free, doppler, this.engineInput);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);
@@ -295,25 +257,8 @@ export class RallyAudio {
     this.automate(this.gearFilter.frequency,
       cockpit ? 4900 : Math.max(600, 6400 / (1 + distance * 0.067)), time, 0.045, 24);
     this.automate(this.carPan.pan, this.carPanValue * (trackside ? 0.93 : 0.31), time);
-    const wetSpeed = clamp(speed / 35, 0, 1.5);
     const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
-    let loose = 0;
-    this.wheelBed.fill(0);
-    for (let i = 0; i < car.wheels.length; i++) {
-      const wheel = car.wheels[i];
-      if (!wheel.contact || wheel.load <= 40) continue;
-      const bed = surfaceBed[wheel.surface];
-      const slip = clamp((Math.abs(wheel.slipLat) + Math.abs(wheel.slipLong) * 0.63) / 10);
-      const weight = clamp(wheel.load / 3100, 0.15, 1.36) * 0.25;
-      const rolling = speedWeight + slip * 0.65;
-      this.wheelBed[bed] += weight * rolling;
-      if (bed === 0 || bed === 1) loose += weight * (wheel.surface === Surface.LooseGravel ? 1 : 0.66) * (0.6 + slip);
-      if (bed !== 3) this.wheelBed[3] += wetSpeed * weight * wheel.wet * 0.55;
-      if (bed === 2 || bed === 3 || bed === 4) {
-        const brakeChirp = car.brake * car.brake * clamp(speed / 24) * (bed === 4 ? 0.12 : 0.24);
-        this.wheelBed[6] += weight * (slip * slip + brakeChirp) * speedWeight;
-      }
-    }
+    const loose = tyreNoise(car, this.wheelBed);
     const groundNear = trackside ? near : 1;
     this.automate(this.tyreFilter.frequency, cockpit ? 1850 : Math.max(950, 8000 / (1 + distance * 0.045)),
       time, 0.045, 24);
@@ -349,7 +294,14 @@ export class RallyAudio {
       const place = PLACES[i];
       const bed = this.placeBeds.get(place);
       if (bed) this.automate(bed.level, place === frame.place ? (cockpit ? 0.1 : 0.24) : 0, time, 0.16);
+      const second = this.second.get(place);
+      if (!second) continue;
+      const loud = place === frame.place ? clamp(frame.heard ?? 0) : 0, [faint, full] = factsOf(place)!.heard!.rate ?? [1, 1];
+      this.automate(second.level, loud * (cockpit ? 0.4 : 0.6), time, 0.1);
+      this.automate(second.rate, faint + (full - faint) * loud, time, 0.1);
     }
+    if (frame.rival && this.deckReady) this.others().update(frame.rival, frame, time);
+    else this.other?.hush(time);
     if (this.previousMode === 'menu' && speed < 2 && car.rpm < 1500) this.cueFlags |= 1;
     const justLifted = open < 0.29 && this.previousThrottle > 0.61 && time >= this.nextFlutter;
     const charged = this.previousBoost > 0.43;
@@ -363,6 +315,13 @@ export class RallyAudio {
     this.previousBoost = car.boost;
     this.previousBrakeLever = car.handbrake;
     if (this.cueFlags) queueMicrotask(this.flushCues);
+  }
+
+  /** the other player's car makes its sounds only once there is one */
+  private others(): OtherCar {
+    return this.other ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
+      (buffer, target) => this.startLoop(buffer, target),
+      (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate));
   }
 
   drainCues(): void {
@@ -425,7 +384,7 @@ export class RallyAudio {
     let dist = this.carDistance;
     if ('pos' in event && camera) {
       dist = Math.hypot(event.pos[0] - camera.pos[0], event.pos[1] - camera.pos[1], event.pos[2] - camera.pos[2]);
-      pan = this.panAt(event.pos, camera, dist);
+      pan = panAt(event.pos, camera, dist);
     }
     const near = camera?.mode === 'replay' || camera?.mode === 'far' ? 1 / (1 + (dist / 11) ** 1.35) : 1;
     switch (event.type) {
@@ -473,10 +432,17 @@ export class RallyAudio {
       group.gain.cancelScheduledValues(time);
       level(group.gain, 0, time, 0.013);
     }
-    this.voiceGroups.clear();
+    this.voiceGroups.clear(); this.aside = undefined;
     this.voiceUntil = time;
     this.duck.gain.cancelScheduledValues(time);
     level(this.duck.gain, 1, time, 0.12);
+  }
+
+  private hush(): void {
+    const time = this.now(), group = this.aside?.group; if (!group) return;
+    this.aside = undefined; this.voiceGroups.delete(group);
+    group.gain.cancelScheduledValues(time); level(group.gain, 0, time, 0.013);
+    this.duck.gain.cancelScheduledValues(time); level(this.duck.gain, 1, Math.max(time, this.voiceUntil), 0.12);
   }
 
   /** a piece of the co-driver's recordings; with `seconds` it is looped for so long */
@@ -497,53 +463,95 @@ export class RallyAudio {
     return source;
   }
 
-  private voicePiece(key: string, target: AudioNode, time: number, seconds?: number): AudioBufferSourceNode | undefined {
-    const [piece] = this.library.voice.plan([key]);
-    return piece && this.playVoice(piece, target, time, seconds);
-  }
-
-  speak(clips: string[], urgent = false): void {
-    if (!clips.length || this.hidden || this.paused || this.voiceLevel === 0) return;
+  /** `beat`: every piece begins so many seconds after the one before */
+  speak(clips: string[], urgent = false, beat = 0): void {
     const time = this.now();
-    if (urgent) this.cancelVoice(time);
+    if (urgent) { this.greeting++; this.cancelVoice(time); }
+    if (!clips.length || this.hidden || this.paused || this.voiceLevel === 0) return;
     const pieces = this.library.voice.plan(clips);
     if (!pieces.length) return;
+    this.hush();
     const group = gain(this.ctx, this.buses.voice, 1);
     const start = Math.max(time + (urgent ? 0.045 : 0.018), this.voiceUntil);
     // the switch clicks once before and once after a whole message, never between its pieces
-    this.voicePiece('switchon', group, start);
-    let next = start + 0.02;
+    const [on, off] = this.library.voice.plan(['switchon', 'switchoff']);
+    if (on) this.playVoice(on, group, start);
+    let next = start + Math.max(0.02, (on?.seconds ?? 0) - 0.012);
     for (let i = 0; i < pieces.length; i++) {
-      if (i) next += /^\d/.test(pieces[i].key) ? 0.04 : 0.02;
+      if (i) next += beat ? Math.max(0.02, beat - pieces[i - 1].seconds) : /^\d/.test(pieces[i].key) ? 0.04 : 0.02;
       this.playVoice(pieces[i], group, next);
       next += pieces[i].seconds;
     }
-    const off = this.voicePiece('switchoff', group, next + 0.01);
-    this.voicePiece('line', group, start + 0.01, next + 0.02 - start);
+    const [line] = this.library.voice.plan(['line']);
+    if (line) this.playVoice(line, group, start + 0.01, next + 0.02 - start);
+    this.voiceUntil = next + Math.max(0.06, off?.seconds ?? 0);
+    this.voiceGroup(group, off && this.playVoice(off, group, next + 0.01), time, this.voiceUntil, 0.63);
+  }
+
+  /** what has just been put in line for `group` is said until `end`; everything else steps back meanwhile */
+  private voiceGroup(group: GainNode, last: AudioBufferSourceNode | undefined, time: number, end: number, others: number): void {
     this.voiceGroups.add(group);
     const done = () => {
       group.disconnect();
-      this.voiceGroups.delete(group);
+      this.voiceGroups.delete(group); if (this.aside?.group === group) this.aside = undefined;
     };
-    if (off) off.onended = done;
-    else setTimeout(done, (next - time + 0.5) * 1000);
-    next += 0.06;
-    this.voiceUntil = next;
+    if (last) last.onended = done;
+    else setTimeout(done, (end - time + 0.5) * 1000);
     this.duck.gain.cancelScheduledValues(time);
-    level(this.duck.gain, 0.63, time, 0.024);
-    level(this.duck.gain, 1, next, 0.071);
+    level(this.duck.gain, others, time, 0.024);
+    level(this.duck.gain, 1, end, 0.071);
   }
 
+  /** a co-driver says who they are, close by, outside any landscape: for the options */
+  hello(who: CoDriverId): void {
+    const turn = ++this.greeting;
+    this.cancelVoice(this.now());
+    void this.library.voice.hello(this.ctx, who).then(buffer => {
+      if (turn !== this.greeting || this.hidden || !this.voiceLevel) return;
+      const time = this.now(), group = gain(this.ctx, this.buses.voice, 1), source = this.ctx.createBufferSource();
+      this.cancelVoice(time);
+      source.buffer = buffer; source.connect(group); source.start(time);
+      this.voiceGroup(group, source, time, time + buffer.duration, 0.45); this.aside = { group, page: false, since: time };
+    }).catch((error: unknown) => console.warn(`${who} says nothing`, error));
+  }
+
+  /** What stands on a page, for whoever is still learning to read: of these texts the recorded ones, one after the other, once the co-driver has finished. No texts: silence. */
+  read(texts: readonly string[]): void {
+    const turn = ++this.page; if (this.aside?.page) this.hush();
+    if (texts.length) void this.library.words.open(this.ctx).then(() => {
+      const found = texts.flatMap(text => this.library.words.find(text) ?? []); if (turn !== this.page || !found.length || this.hidden || !this.voiceLevel) return;
+      const time = this.now(); if (this.aside && time - this.aside.since < 0.6) return; // a co-driver who has just been picked says the name themselves
+      this.hush(); const group = gain(this.ctx, this.buses.voice, 1); let next = Math.max(time + 0.02, this.voiceUntil), last: AudioBufferSourceNode | undefined;
+      for (const { buffer, from, seconds } of found) { last = this.ctx.createBufferSource(); last.buffer = buffer; last.connect(group); last.start(next, from, seconds); next += seconds + 0.16; }
+      this.voiceGroup(group, last, time, next, 0.5); this.aside = { group, page: true, since: time };
+    });
+  }
+
+  setHorn(kind: HornKind): void { this.hornKind = kind; }
+
   ui(sound: UiSound): void {
+    if (sound === 'coin') return this.coin();
+    if (sound === 'prize') { const time = this.now(); this.horn.hush(time); this.horn.press('fanfare', time, this.interfaceBus); this.horn.release(time + 0.8); return; }
     this.play(this.library.effects[sound], this.interfaceBus, this.now(), 0.46);
   }
 
+  /** a coin falls on the pile: two rings, the second one higher and longer */
+  private coin(): void {
+    const time = this.now();
+    if (this.hidden) return;
+    for (const [at, hz, last] of [[0, 1720, 0.05], [0.055, 2290, 0.34]]) for (const [k, strength] of [[1, 0.05], [2.41, 0.022], [3.93, 0.011]]) {
+      const ring = this.ctx.createOscillator(), out = this.ctx.createGain();
+      ring.frequency.value = hz * k; out.gain.setValueAtTime(strength, time + at); out.gain.exponentialRampToValueAtTime(0.0001, time + at + last / Math.sqrt(k) * 1.6);
+      ring.connect(out).connect(this.interfaceBus); ring.start(time + at); ring.stop(time + at + 0.6); ring.onended = () => out.disconnect();
+    }
+  }
+
   /** the horn once, close by, outside any landscape: for the garage */
-  honk(): void {
+  honk(kind = this.hornKind): void {
     const time = this.now();
     if (this.hidden || time < this.nextHonk) return;
-    this.nextHonk = time + 0.3;
-    this.horn.press(this.carId, time, this.interfaceBus);
+    this.nextHonk = time + 0.12; this.horn.hush(time);
+    this.horn.press(kind === 'own' ? this.carId : kind, time, this.interfaceBus);
     this.horn.release(time + 0.3);
   }
 

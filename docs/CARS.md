@@ -45,9 +45,16 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 
 - `livery_mask.png`, 4096²: red, green and blue say where the three colours go that the player can choose. It has to look good in many combinations.
 - `livery_decals.webp`, 4096² with alpha: badges, sponsors, stripes that keep their colour. Door plates and roof stay blank.
+- **Stickers** (`src/gfx/wrap.ts`) find their own places on any car: they go wherever the material `paint` is, by where it lies on the car, so every painted panel needs its own part of the picture. The funny sets put one giant each on the bonnet, the roof, both rear sides and the tail, as large as its outline finds smooth paint for: no vent, lamp, handle or step within it. A sponsor's sign on the bonnet, the roof or the tail comes off for it, start numbers and everything on the sides stay. Flat paint in front of and behind the front wheel gives the shark its eye and its gills.
 - `digits.png` and `number.json`: the game prints the start number on the plates.
 - `materials.json`: base colour (linear), roughness, metalness, lacquer and textures of every material, and under `"needles"` the angles of the instruments.
 - tyre, interior, dash, fabric and suit as colour, normal and roughness.
+
+**One photograph** beside the car's own folder: `assets/ui/cars/<id>.webp`, 640 pixels wide, from the front at an angle, in the garage. The page with the cups shows it. `bun tools/carphotos.ts --cars <id>` takes it.
+
+**Tyres.** Model the gravel tyre only: blocks, grooves no deeper than 2 cm, the mesh `tyre` in each wheel node. The game makes the other two from it. For the road
+it fills the grooves (`outline` in `src/gfx/carmodel.ts`), for snow it cuts the blocks into slices and sets steel studs. The coloured ring sits 4.7 cm in from
+the tread, so the side wall should be clear there.
 
 ## 3. How to go about it
 
@@ -64,4 +71,4 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
    ```
 5. Leave 6 cm of air between tyre and arch, also when the wheel is steered by 33 degrees: the car stands higher or lower with other springs, and it jumps.
 6. Lettering is never cut by an arch, a gap or an edge, never mirrored, and always spelled right. The car's own name should be readable from behind for somebody who is just learning to read.
-7. Leave out `soon`, and it stands in the garage.
+7. Leave out `soon`, and it stands in the garage. A car belongs to everybody unless `PRIZE` in `src/shared/prizes.ts` makes it the prize of a cup; then it has to be won, or bought with coins.

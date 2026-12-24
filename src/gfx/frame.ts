@@ -7,6 +7,7 @@ const FIELDS = {
   Ray0: 4, Ray1: 4, Ray2: 4, Cam: 4, CamDelta: 4, Res: 4, Time: 4, Jitter: 4,
   Sun: 4, SunCol: 4, SH: 36, Bounce: 4, Fog0: 4, Fog1: 4, Fog2: 4, Fog3: 4, Wind: 4, Weather: 4, Cascade: 4, CascadeTexel: 4,
   CarPos: 4, CarQuat: 4, Lamp0: 4, Lamp1: 4, LampCol: 4, Map: 4, Track: 4, Misc0: 4, Misc1: 4, Misc2: 4, Misc3: 4,
+  RivPos: 4, RivQuat: 4, RivSize: 4, RivLamp: 4, Lava0: 4, Lava1: 4,
 } as const;
 export type FrameField = keyof typeof FIELDS;
 const OFFSET = {} as Record<FrameField, number>;

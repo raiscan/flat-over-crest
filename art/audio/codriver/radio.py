@@ -78,6 +78,7 @@ def radio(x, drive=0.9, dirt=0.3, level=-16.5, cabin=0.02):
 # ------------------------------------------------------------------------------------------------ the bad one
 STRENGTHS = {   # band in Hz, honk: dB of the resonance, drive of the amplifier, its share, sample rate and bits of the line, noise between the words (share of the voice), crackles a second, drop-outs a second, how much the signal comes and goes
     'mild': dict(band=(380, 3100), honk=6, drive=2.4, dirt=0.6, rate=8000, bits=8, noise=0.10, crackle=1.5, drop=0.0, wobble=0.10),
+    'clear': dict(band=(340, 3500), honk=4, drive=1.8, dirt=0.35, rate=8000, bits=9, noise=0.06, crackle=1.0, drop=0.0, wobble=0.06),     # like 'mild', for the few calls that get lost there
     'bad': dict(band=(430, 2900), honk=7, drive=3.2, dirt=0.65, rate=6400, bits=6, noise=0.16, crackle=4.0, drop=0.35, wobble=0.18),
     'awful': dict(band=(520, 2450), honk=11, drive=8.0, dirt=0.95, rate=5400, bits=5, noise=0.32, crackle=9.0, drop=0.6, wobble=0.28),
 }

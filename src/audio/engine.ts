@@ -54,6 +54,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.fadeFrames = Math.round(sampleRate * 0.008);
   }
   process(_inputs, out, p) {
+    if (p.rpm[0] < 1) return true; // switched off: silence, and no work
     const outside = out[0][0];
     const inside = out[1][0];
     const selected = p.car[0] | 0;
@@ -189,14 +190,24 @@ function sampledEngine(
   };
 }
 
+/** Chrome refuses the same module twice, and the second engine, the other player's, is only a second node of it. */
+const modules = new WeakMap<BaseAudioContext, Promise<void>>();
+function loadWorklet(ctx: BaseAudioContext): Promise<void> {
+  const known = modules.get(ctx);
+  if (known) return known;
+  const url = URL.createObjectURL(new Blob([workletModule()], { type: 'text/javascript' }));
+  const loading = ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url));
+  modules.set(ctx, loading);
+  return loading;
+}
+
 export async function createEngine(
   ctx: BaseAudioContext, exterior: AudioNode, mechanical: AudioNode,
   loadFallback: (car: CarId) => Promise<AudioBuffer>,
 ): Promise<Engine> {
   if (ctx.audioWorklet && typeof AudioWorkletNode === 'function') {
-    const url = URL.createObjectURL(new Blob([workletModule()], { type: 'text/javascript' }));
     try {
-      await ctx.audioWorklet.addModule(url);
+      await loadWorklet(ctx);
       const engine = new AudioWorkletNode(ctx, 'rally-engine', {
         numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [1, 1],
       });
@@ -225,8 +236,6 @@ export async function createEngine(
       };
     } catch {
       // Hosts that disallow Blob worklets use the same pressure model in the loop bank.
-    } finally {
-      URL.revokeObjectURL(url);
     }
   }
   return sampledEngine(ctx, exterior, mechanical, loadFallback);

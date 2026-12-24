@@ -1,13 +1,16 @@
-/** Stage choice: five places, two stages each, and everything worth knowing about the chosen one. */
+/** Stage choice: the places, two stages each, and everything worth knowing about the chosen one. */
 
-import { CAR_SPEC, PLACES, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import { CAR_SPEC, FIRST, OPEN, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import type { NavInput, StagePreview, StartOptions } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, toggle } from './dom.ts';
 import { lookOf } from './portrait.ts';
 import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
-import { medalDisc, surfaceIcon, weatherIcon } from './glyphs.ts';
+import { medalDisc, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
+import { suits } from '../shared/fit.ts';
+import { everywhere } from '../shared/places.ts';
+import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
 import { fetchBytes } from '../shared/files.ts';
 
@@ -15,15 +18,25 @@ export const STAGES_CSS = css`
 .foc-shot { position: absolute; inset: 0; background: #0a0d0e center / cover no-repeat; opacity: 0; transition: opacity .45s ease; pointer-events: none; }
 .foc-shot.on { opacity: 1; }
 .foc-stages .foc-shade.wide { background: linear-gradient(90deg, rgba(5,7,8,.84) 0%, rgba(5,7,8,.58) 28%, rgba(5,7,8,.26) 56%, rgba(5,7,8,.34) 78%, rgba(5,7,8,.56) 100%), linear-gradient(0deg, rgba(5,7,8,.70) 0%, rgba(5,7,8,.12) 34%, rgba(5,7,8,0) 60%, rgba(5,7,8,.42) 100%); }
-.foc-stages .places { position: absolute; left: 0; top: 150u; width: 520u; }
+.foc-stages .places { position: absolute; left: 0; top: 150u; width: 588u; }
 .foc-place { display: block; width: 100%; height: 118u; padding-left: 40u; position: relative; pointer-events: auto; }
 .foc-place .idx { position: absolute; left: 40u; top: 14u; font: 500 20u/1 'FOC Cond', sans-serif; letter-spacing: .17em; text-transform: uppercase; color: var(--dim); transition: color .2s; }
 .foc-place .name { position: absolute; left: 40u; top: 40u; font: 600 58u/1 'FOC Cond', sans-serif; letter-spacing: .018em; text-transform: uppercase; opacity: .5; transition: opacity .2s, transform .28s var(--ease); white-space: nowrap; }
 .foc-place.is-focus .name { opacity: 1; transform: translateX(10u); }
 .foc-place.is-focus .idx { color: var(--sig); }
-.foc-place .got { position: absolute; right: 0; top: 54u; display: flex; gap: 8u; }
-.foc-place .got .foc-medal { width: 22u; height: 22u; }
+.foc-place .got { position: absolute; right: 0; top: 44u; display: flex; align-items: center; gap: 8u; }
+.foc-place .got .foc-medal { width: 28u; height: 28u; }
+.foc-place .got .foc-cup { width: 52u; height: 52u; margin-left: 6u; }
 .foc-stages .places .mark { height: 50u; }
+.foc-place .got .new { font: 700 26u/1 'FOC Cond', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: #14110a; background: var(--sig); padding: 6u 11u 7u; border-radius: 5u; }
+/* more than five places: a small photograph for each, for those who cannot read yet; --tall is the height of a row, set below */
+.foc-stages .places.pics { top: 126u; } .foc-stages .pics .foc-place { height: var(--tall); }
+.foc-place .pic { position: absolute; left: 8u; top: 5u; bottom: 5u; width: calc(var(--tall)*1.2); border-radius: 6u; background: #15191c center / cover no-repeat; opacity: .55; transition: opacity .2s; }
+.foc-place.is-focus .pic { opacity: 1; }
+.foc-stages .pics .name { left: calc(var(--tall)*1.2 + 26u); top: calc(var(--tall)*.5 - 35u); font-size: 42u; transform: none; opacity: .62; } .foc-stages .pics .is-focus .name { opacity: 1; }
+.foc-stages .pics .idx { left: calc(var(--tall)*1.2 + 27u); top: calc(var(--tall)*.5 + 15u); font-size: 18u; }
+.foc-stages .pics .got { top: 0; height: 100%; } .foc-stages .pics .got .foc-cup { width: 46u; height: 46u; }
+.foc-stages .pics.close .idx { display: none; } .foc-stages .pics.close .name { top: calc(var(--tall)*.5 - 21u); font-size: 42u; }
 .foc-stages .panel { position: absolute; left: 640u; right: 0; top: 112u; bottom: 84u; }
 .foc-stages .panel .foc-tabs { margin-bottom: 18u; gap: 40u; }
 .foc-stages .panel .foc-tab { font-size: 30u; letter-spacing: .1em; display: flex; gap: 14u; align-items: baseline; }
@@ -41,7 +54,7 @@ export const STAGES_CSS = css`
 .foc-stages .mine.gold b { color: var(--gold); }
 .foc-stages .mine.plain { height: 96u; }
 .foc-stages .mapbox { position: absolute; left: 0; top: 286u; width: 600u; bottom: 150u; }
-.foc-stages .times { position: absolute; left: 670u; right: 0; top: 286u; }
+.foc-stages .times { position: absolute; left: 648u; right: 0; top: 262u; padding: 0 22u 2u; background: rgba(8,10,11,.66); } .foc-stages .times .foc-trow:last-child { border-bottom: 0; } .foc-stages .times .foc-trow { height: 45u; } .foc-stages .times .foc-trow.best { height: 72u; }
 .foc-trow { display: flex; align-items: center; gap: 16u; height: 49u; border-bottom: var(--hairline) solid var(--faint); font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
 .foc-trow .foc-medal { width: 26u; height: 26u; }
 .foc-trow .k { flex: 1; color: var(--dim); white-space: nowrap; }
@@ -52,30 +65,35 @@ export const STAGES_CSS = css`
 .foc-trow.pick { pointer-events: auto; cursor: pointer; }
 .foc-trow.pick .t { font-size: 28u; letter-spacing: .12em; }
 .foc-trow.pick:hover .k { color: var(--ink); }
+.foc-trow .t:has(.foc-got) { display: flex; align-items: center; gap: 6u; }
+.foc-trow .foc-got { margin: 0; }
+.foc-trow .foc-thumb { width: 36u; height: 36u; }
 .foc-stages .prof { position: absolute; left: 0; right: 0; bottom: 0; height: 128u; }
 .foc-stages .prof .foc-profile { position: absolute; left: 0; right: 0; top: 36u; bottom: 0; }
 .foc-stages .prof .cap { display: flex; justify-content: space-between; }
-.foc.compact .foc-stages .places { top: 64u; width: 380u; }
+.foc.compact .foc-stages .places, .foc.compact .foc-stages .places.pics { top: 64u; width: 440u; }
 .foc.compact .foc-place { height: 78u; }
 .foc.compact .foc-place .name { font-size: 42u; top: 30u; }
 .foc.compact .foc-place .idx { top: 8u; font-size: 17u; }
-.foc.compact .foc-place .got { top: 40u; }
+.foc.compact .foc-place .got { top: 30u; } .foc.compact .foc-place .got .foc-medal { width: 20u; height: 20u; } .foc.compact .foc-place .got .foc-cup { width: 38u; height: 38u; }
 .foc.compact .foc-stages .places .mark { height: 40u; }
-.foc.compact .foc-stages .panel { left: 450u; top: 62u; bottom: 62u; }
+.foc.compact .foc-place .got .new { font-size: 19u; padding: 4u 8u 5u; }
+.foc.compact .foc-stages .pics .foc-place { height: var(--tall); } .foc.compact .foc-stages .pics .name { font-size: 30u; left: calc(var(--tall)*1.2 + 22u); top: calc(var(--tall)*.5 - 25u); } .foc.compact .foc-stages .pics .idx { font-size: 15u; left: calc(var(--tall)*1.2 + 23u); top: calc(var(--tall)*.5 + 10u); }
+.foc.compact .foc-stages .pics .got { top: 0; } .foc.compact .foc-stages .pics .got .foc-cup { width: 34u; height: 34u; } .foc.compact .foc-stages .pics.close .name { font-size: 30u; top: calc(var(--tall)*.5 - 15u); }
+.foc.compact .foc-stages .panel { left: 464u; top: 62u; bottom: 62u; }
 .foc.compact .foc-stages .panel > .name { display: none; }
 .foc.compact .foc-stages .line { display: none; }
 .foc.compact .foc-facts { margin-top: 6u; gap: 34u; }
 .foc.compact .foc-fact { font-size: 24u; }
 .foc.compact .foc-fact .foc-ico { width: 30u; height: 30u; }
 .foc.compact .foc-stages .mapbox { top: 128u; bottom: 0; width: 340u; }
-.foc.compact .foc-stages .times { top: 118u; left: 380u; }
+.foc.compact .foc-stages .times { top: 118u; left: 364u; padding: 0 16u; } .foc.compact .foc-stages .times .foc-trow { height: 41u; } .foc.compact .foc-stages .times .foc-trow.best { height: 58u; }
 .foc.compact .foc-stages .mine { width: auto; height: 60u; border: 0; overflow: visible; }
 .foc.compact .foc-stages .mine canvas { display: none; }
 .foc.compact .foc-stages .mine .foc-label, .foc.compact .foc-stages .mine b { position: static; display: inline-block; margin-left: 14u; }
-.foc.compact .foc-stages .mine b { font-size: 30u; }
-.foc.compact .foc-trow { height: 41u; font-size: 24u; }
+.foc.compact .foc-stages .mine b { font-size: 30u; } .foc.compact .foc-stages .mine .foc-label { display: none; }
+.foc.compact .foc-trow { font-size: 24u; }
 .foc.compact .foc-trow .t { font-size: 29u; }
-.foc.compact .foc-trow.best { height: 58u; }
 .foc.compact .foc-trow.best .t { font-size: 46u; }
 .foc.compact .foc-stages .prof { display: none; }
 `;
@@ -87,14 +105,25 @@ function surfaceKind(id: SurfaceId): 'gravel' | 'tarmac' | 'snow' | 'dirt' {
   return 'gravel';
 }
 
+/** how far, on what, in which weather */
+export function roadFacts(spec: StageSpec, p: StagePreview | null, units: 'mph' | 'kmh'): HTMLElement[] {
+  const surf = p?.surfaces[0] ?? PLACE_SURFACE[spec.place], fact = (ico: SVGSVGElement, text: string) => h('div', 'foc-fact', ico as unknown as Node, text);
+  return [h('div', 'foc-fact', h('span', 'foc-num', distance(p?.length ?? spec.length, units))), fact(surfaceIcon(surfaceKind(surf)), surfaceName(surf)), fact(weatherIcon(LOOK_ICON[spec.look]), LOOK_NAME[spec.look])];
+}
+
 /** the maps start at zero; on the page each place lies where it would on Earth, metres above the sea */
-const ABOVE_SEA: Record<PlaceId, number> = { glen: 160, jarvi: 96, fjell: 610, col: 1840, terra: 420 };
+const ABOVE_SEA = everywhere({ glen: 160, jarvi: 96, fjell: 610, col: 1840, terra: 420 }, f => f.above);
 const GHOST_KEY = 'foc.ui.ghost';
 let wish: boolean | null = null;
 /** does the player want their best run to drive along? */
 export function ghostOn(): boolean {
   if (wish === null) try { wish = localStorage.getItem(GHOST_KEY) !== '0'; } catch { wish = true; /* private window */ }
   return wish;
+}
+
+export function wantGhost(on: boolean): void {
+  wish = on;
+  try { localStorage.setItem(GHOST_KEY, on ? '1' : '0'); } catch { /* not kept, no harm */ }
 }
 
 /** a photograph of the chosen stage behind the page; two layers, so one melts into the next */
@@ -129,6 +158,7 @@ export class Shots {
 export class StagesScreen implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts;
+  private list: HTMLElement;
   private placeEls: HTMLElement[] = [];
   private gotEls: HTMLElement[] = [];
   private mark = h('div', 'mark');
@@ -148,10 +178,11 @@ export class StagesScreen implements Screen {
   private serial = 0;
   private shots = new Shots();
   constructor(private ctx: Ctx, private start: (spec: StageSpec) => void) {
-    const places = h('div', 'places foc-list', this.mark);
-    PLACES.forEach((p, i) => {
-      const got = h('div', 'got');
-      const row = h('button', 'foc-place rise', h('span', 'idx', PLACE_COUNTRY[p]), h('span', 'name foc-shadow', PLACE_NAME[p]), got);
+    const pics = OPEN.length > 5, places = this.list = h('div', 'places foc-list' + (pics ? ' pics' : ''), this.mark);
+    OPEN.forEach((p, i) => {
+      const got = h('div', 'got'), pic = pics ? h('div', 'pic') : null;
+      if (pic) fetchBytes(`ui/places/${p}.webp`).then(b => { pic.style.backgroundImage = `url(${URL.createObjectURL(new Blob([b], { type: 'image/webp' }))})`; }, () => { /* the name says it too */ });
+      const row = h('button', 'foc-place rise', pic, h('span', 'idx', PLACE_COUNTRY[p]), h('span', 'name foc-shadow', PLACE_NAME[p]), got);
       row.type = 'button';
       row.style.setProperty('--i', String(i + 1));
       row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.setPlace(i, false); });
@@ -172,50 +203,50 @@ export class StagesScreen implements Screen {
   }
   private stagesOf(place: PlaceId): StageSpec[] { return this.ctx.host.stages.filter(st => st.place === place); }
   private current(): StageSpec | null {
-    const list = this.stagesOf(PLACES[this.placeIdx]);
+    const list = this.stagesOf(OPEN[this.placeIdx]);
     return list[Math.min(this.stageIdx, list.length - 1)] ?? null;
   }
-  place(): PlaceId | null { return PLACES[this.placeIdx]; }
+  place(): PlaceId | null { return OPEN[this.placeIdx]; }
   refresh(): void {
-    this.prompts.set([{ nav: 'ok', label: 'Drive' }, { nav: 'left', label: 'Stage' }, { nav: 'tabL', label: 'Driving help' }, { nav: 'tabR', label: ghostOn() ? 'Ghost off' : 'Ghost on' }, { nav: 'back', label: 'Back' }]);
+    this.prompts.set([{ nav: 'ok', label: 'Drive' }, { nav: 'left', label: 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
-    PLACES.forEach((p, i) => {
+    const goal = this.ctx.mind(); this.placeIdx = Math.max(0, OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(goal.place).findIndex(q => q.id === goal.id));
+    OPEN.forEach((p, i) => {
       clear(this.gotEls[i]);
+      if (!(FIRST as readonly PlaceId[]).includes(p) && !this.stagesOf(p).some(st => this.ctx.host.record(st.id))) { this.gotEls[i].appendChild(h('span', 'new', 'New!')); return; }
       for (const st of this.stagesOf(p)) this.gotEls[i].appendChild(medalDisc(this.ctx.host.record(st.id)?.medal ?? null));
+      this.gotEls[i].appendChild(trophy(this.ctx.host.purse.cups[p]));
     });
     const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
     add(this.mine, [portrait.look === lookOf(s) && portrait.el, h('span', 'foc-label foc-shadow', 'Your car'), h('b', 'foc-shadow', own.name)]);
     this.setPlace(this.placeIdx, false, true);
   }
   private setPlace(i: number, sound = true, force = false): void {
-    const n = PLACES.length;
+    const n = OPEN.length;
     i = (i + n) % n;
     if (i === this.placeIdx && !force) return;
     if (sound) this.ctx.host.sound('move');
     this.placeIdx = i;
     this.placeEls.forEach((r, k) => toggle(r, 'is-focus', k === i));
-    const rowH = this.ctx.root.classList.contains('compact') ? 78 : 118, markH = rowH === 78 ? 40 : 50, top = rowH === 78 ? 30 : 44;
-    this.mark.style.transform = `translateY(calc(var(--u)*${i * rowH + top + (rowH === 78 ? 0 : 4)}))`;
+    const small = this.ctx.root.classList.contains('compact'), pics = n > 5, rowH = pics ? Math.min(small ? 72 : 104, Math.floor((small ? 424 : 740) / n)) : small ? 78 : 118, markH = pics ? rowH - 10 : small ? 40 : 50, top = pics ? 5 : small ? 30 : 48;
+    this.list.style.setProperty('--tall', `calc(var(--u)*${rowH})`); toggle(this.list, 'close', rowH < (small ? 60 : 88));
+    this.mark.style.transform = `translateY(calc(var(--u)*${i * rowH + top}))`;
     this.mark.style.height = `calc(var(--u)*${markH})`;
-    this.stageIdx = Math.min(this.stageIdx, Math.max(0, this.stagesOf(PLACES[i]).length - 1));
-    this.ctx.host.screenChanged('stages', PLACES[i]);
+    this.stageIdx = Math.min(this.stageIdx, Math.max(0, this.stagesOf(OPEN[i]).length - 1));
+    this.ctx.host.screenChanged('stages', OPEN[i]);
     this.show();
   }
-  private setGhost(on: boolean): void {
-    wish = on;
-    try { localStorage.setItem(GHOST_KEY, on ? '1' : '0'); } catch { /* not kept, no harm */ }
-    this.refresh(); this.show();
-  }
+  private setUp(): void { this.ctx.host.sound('select'); this.ctx.open('setup', true); }
   /** round from a lot of help to none; the words say what the car will do */
   private setHelp(): void {
-    this.ctx.change(x => { x.assist = helpStep(x.assist, -1); });
+    this.ctx.change(x => { x.help = helpStep(x.help, -1); });
     this.show();
-    this.ctx.toast(HELP_LINE[this.ctx.settings().assist]);
+    this.ctx.toast(HELP_LINE[this.ctx.settings().help]);
   }
   private show(): void {
     const spec = this.current();
-    const place = PLACES[this.placeIdx];
+    const place = OPEN[this.placeIdx];
     clear(this.tabs); clear(this.facts); clear(this.times); clear(this.cap);
     this.stagesOf(place).forEach((st, k) => {
       const b = h('button', 'foc-tab' + (k === this.stageIdx ? ' on' : ''), h('i', '', 'Stage ' + (k + 1)), st.name);
@@ -223,7 +254,7 @@ export class StagesScreen implements Screen {
       b.addEventListener('click', () => { this.stageIdx = k; this.show(); });
       this.tabs.appendChild(b);
     });
-    this.shots.show(spec?.id ?? null);
+    this.shots.show(spec?.id ?? null); if (spec) this.ctx.consider(spec);
     if (!spec) { this.name.textContent = 'Coming soon'; this.map.clear(); this.profile.clear(); return; }
     const units = this.ctx.settings().units;
     this.name.textContent = spec.name;
@@ -252,12 +283,7 @@ export class StagesScreen implements Screen {
     this.cap.appendChild(h('div', 'foc-label sig', 'Finish'));
   }
   private fill(spec: StageSpec, p: StagePreview | null): void {
-    const units = this.ctx.settings().units;
-    const fact = (ico: SVGSVGElement, text: string) => this.facts.appendChild(h('div', 'foc-fact', ico as unknown as Node, text));
-    const surf = p?.surfaces[0] ?? PLACE_SURFACE[spec.place];
-    this.facts.appendChild(h('div', 'foc-fact', h('span', 'foc-num', distance(p?.length ?? spec.length, units))));
-    fact(surfaceIcon(surfaceKind(surf)), surfaceName(surf));
-    fact(weatherIcon(LOOK_ICON[spec.look]), LOOK_NAME[spec.look]);
+    this.facts.append(...roadFacts(spec, p, this.ctx.settings().units));
     const rec = this.ctx.host.record(spec.id);
     const row = (cls: string, ico: Node | null, k: string, t: string) => {
       const r = h('div', 'foc-trow ' + cls, ico, h('span', 'k', k), h('span', 't', t));
@@ -271,19 +297,22 @@ export class StagesScreen implements Screen {
     row('', medalDisc('gold') as unknown as Node, 'Gold', tm(m?.gold));
     row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
     row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
-    row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().assist]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
-    row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); this.setGhost(!ghostOn()); });
+    const { fit } = this.ctx.settings().cars[this.ctx.settings().car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
+    const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec))); set.addEventListener('click', () => this.setUp());
+    row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
+    row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); wantGhost(!ghostOn()); this.show(); });
   }
+  says(): string[] { return [...new Set([PLACE_NAME[OPEN[this.placeIdx]], this.current()?.name ?? 'Coming soon'])]; }
   nav(input: NavInput): void {
-    const n = this.stagesOf(PLACES[this.placeIdx]).length;
+    const n = this.stagesOf(OPEN[this.placeIdx]).length;
     switch (input) {
       case 'up': this.setPlace(this.placeIdx - 1); break;
       case 'down': this.setPlace(this.placeIdx + 1); break;
       case 'left': case 'right':
         if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
         break;
-      case 'tabL': this.ctx.host.sound('move'); this.setHelp(); break;
-      case 'tabR': this.ctx.host.sound('move'); this.setGhost(!ghostOn()); break;
+      case 'tabL': this.setUp(); break;
+      case 'tabR': this.ctx.host.sound('move'); this.setHelp(); break;
       case 'ok': case 'start': {
         const spec = this.current();
         if (spec) { this.ctx.host.sound('select'); this.start(spec); }

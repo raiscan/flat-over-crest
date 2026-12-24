@@ -1,4 +1,4 @@
-import { base64ToBytes, fetchBytes, fetchJSON } from '../shared/files.ts';
+import { base64ToBytes, fetchBytes, fromPack } from '../shared/files.ts';
 import { unpackNodes } from './geo.ts';
 import { ATTR, type Device, type Mesh } from './gl.ts';
 
@@ -41,17 +41,10 @@ export function parseGLB(buffer: ArrayBuffer): Node[] {
   }));
 }
 
-const packs = new Map<string, Promise<Record<string, string>>>();
-function openPack(pack: string): Promise<Record<string, string>> {
-  let all = packs.get(pack); if (!all) { packs.set(pack, all = fetchJSON<Record<string, string>>(pack)); all.catch(() => packs.delete(pack)); }
-  return all;
-}
-/** ahead of time: the pack it is in stays in memory */
-export async function fetchGLB(path: string): Promise<void> { const pack = globalThis.__PACKS__?.[path]; if (pack) await openPack(pack); }
-/** `.glb` while developing; finished builds keep whole groups of models in one text file (see geo.ts), listed in __PACKS__ */
+/** `.glb` while developing; finished builds keep whole groups of models in one text file (see geo.ts and `fromPack`) */
 export async function loadGLB(path: string): Promise<Node[]> {
-  const pack = globalThis.__PACKS__?.[path]; if (!pack) return parseGLB(await fetchBytes(path));
-  const squeezed = base64ToBytes((await openPack(pack))[path]); return unpackNodes(new Uint8Array(await new Response(new Blob([squeezed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+  const text = await fromPack(path); if (text === null) return parseGLB(await fetchBytes(path));
+  const squeezed = base64ToBytes(text); return unpackNodes(new Uint8Array(await new Response(new Blob([squeezed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
 }
 
 /** position f32x3, normal s8x4, uv f32x2, colour u8x4 [, part u8x4] */

@@ -1,14 +1,14 @@
-import type { CarId, Controls, StageData, VehicleState } from '../contracts';
+import type { CarId, Controls, Fit, StageData, VehicleState } from '../contracts';
 import { datan, datan2, dlog } from '../stage/dmath';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
-import { tuningFor, surfaces, type Tuning } from './tuning';
+import { tuningFor, type Tuning } from './tuning';
 
 export function steerLock(speed: number, steering: Tuning["steering"]) {
   return steering.lock / (1 + steering.speedScale*speed*speed);
 }
 
-export function createBot(stage: StageData, skill: number, id: CarId = 'vesper') {
-  const { chassis, driver: cfg, steering, tyres } = tuningFor(id);
+export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit) {
+  const { chassis, driver: cfg, steering, tyres, surfaces } = tuningFor(id,fit);
   skill = saturate(skill);
   const road = stage.road;
   const plan = new Float64Array(road.count);

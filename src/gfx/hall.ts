@@ -1,5 +1,6 @@
 import type { AirLook } from './places.ts';
 import type { Car } from './car.ts';
+import { christmas } from '../shared/prizes.ts';
 import { ATTR, type Mesh, type Program, type Tex } from './gl.ts';
 import type { WorldMaps } from './maps.ts';
 import type { Drawable, Guest, Renderer } from './renderer.ts';
@@ -11,6 +12,8 @@ import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
  * car is, whatever the scenery outside is doing.
  */
 const X = 11.5, Z = 12.5, H = 6.6;
+/** somebody has put up the fairy lights */
+const FESTIVE = christmas(new Date()) > 0;
 
 /** What the walls and the ceiling send out. The room that is drawn and the room that the car mirrors are the same lines. */
 const ROOM_GLSL = `
@@ -26,6 +29,17 @@ vec3 wallAt(float u, float v, float w) {
   float h = u - (w == 2.0 ? 5.6 : -5.6), hill = w < 2.0 ? 0.0 : exp(-h * h / 5.2), d = abs(v - 1.75 - 1.5 * hill) / sqrt(1.0 + sq2(0.577 * h * hill)); // a line all the way round, with a crest in front and one behind
   return c + AMBER * (2.6 * smoothstep(0.040, 0.022, d) + 0.055 * exp(-d * 5.0));
 }
+/** the same wall with strings of coloured bulbs, hung from panel to panel; each of them breathes in its own time */
+vec3 dressedWall(float u, float v, float w, float now) {
+  const float APART = 0.27; vec3 c = wallAt(u, v, w); if (!${FESTIVE} || abs(v - 4.4) > 1.4) return c;
+  float n = floor(u / APART + 0.5), a = fract(u / 2.5 + 0.5) * 2.0 - 1.0; c *= 1.0 - 0.75 * smoothstep(0.015, 0.007, abs(v - 4.10 - 0.62 * a * a) / sqrt(1.0 + a * a)); // the wire
+  for (int i = -2; i <= 2; i++) {
+    float k = n + float(i), at = k * APART, t = fract(at / 2.5 + 0.5) * 2.0 - 1.0, id = k + w * 101.0, own = roomHash(id), kind = mod(k + w, 5.0); vec2 q = vec2(u - at, v - 4.05 - 0.62 * t * t);
+    vec3 tint = kind < 0.5 ? vec3(1.0, 0.045, 0.02) : kind < 1.5 ? vec3(1.0, 0.50, 0.05) : kind < 2.5 ? vec3(0.03, 0.72, 0.09) : kind < 3.5 ? vec3(0.05, 0.20, 1.0) : vec3(1.0, 0.09, 0.42);
+    float d = length(q * vec2(1.0, 0.8)), lit = 0.74 + 0.26 * sin(now * (1.0 + 1.3 * own) + 43.0 * own); c += tint * lit * (7.0 * smoothstep(0.052, 0.034, d) + 0.24 * exp(-d * 8.0));
+  }
+  return c;
+}
 vec3 ceilingAt(vec2 p) {
   float beam = smoothstep(0.17, 0.13, abs(fract(p.y / 2.5 + 0.5) - 0.5) * 2.5); vec3 c = mix(vec3(0.0055, 0.006, 0.0068), vec3(0.013, 0.0135, 0.014), beam);
   float k = clamp(floor(p.x / 0.95 + 0.5), -3.0, 3.0); vec2 q = vec2(p.x - k * 0.95, p.y); return c + vec3(1.0, 0.975, 0.93) * 24.0 * slab(q, vec2(0.10, 2.7), 0.02);
@@ -37,7 +51,7 @@ const SEEN_GLSL = `${ROOM_GLSL}
 vec3 seen(vec3 d) {
   vec3 eye = vec3(0.0, 0.9, 0.0), far = (step(0.0, d) * 2.0 - 1.0) * vec3(ROOM.x, 0.0, ROOM.z); vec3 t = vec3(abs(d.x) > 1e-5 ? (far.x - eye.x) / d.x : 1e9, abs(d.y) > 1e-5 ? ((d.y > 0.0 ? ROOM.y : 0.0) - eye.y) / d.y : 1e9, abs(d.z) > 1e-5 ? (far.z - eye.z) / d.z : 1e9);
   float s = min(t.x, min(t.y, t.z)); vec3 p = eye + d * s; if (s == t.y) return d.y > 0.0 ? ceilingAt(p.xz) : vec3(0.21, 0.205, 0.195) * exp(-dot(p.xz, p.xz) / 46.0);
-  vec3 c = s == t.x ? wallAt(p.z, p.y, d.x > 0.0 ? 0.0 : 1.0) : wallAt(p.x, p.y, d.z > 0.0 ? 2.0 : 3.0);
+  vec3 at = s == t.x ? vec3(p.z, p.y, d.x > 0.0 ? 0.0 : 1.0) : vec3(p.x, p.y, d.z > 0.0 ? 2.0 : 3.0), c = dressedWall(at.x, at.y, at.z, 0.0);
   if (s == t.x) c += vec3(0.93, 0.97, 1.0) * 8.0 * slab(vec2(p.z, p.y - 3.5), vec2(7.0, 0.62), 0.22); else c += vec3(1.0, 0.96, 0.9) * 5.0 * slab(vec2(p.x, p.y - 3.3), vec2(4.2, 0.5), 0.22);
   return c + vec3(0.30, 0.295, 0.285) * smoothstep(3.4, 1.2, p.y); // upright metal mirrors what is behind the camera: not only darkness
 }
@@ -61,7 +75,7 @@ const surface = {
   surface: `
   if (vSide == 0) {${FLOOR}
   } else {
-    vec3 c = vSide == 1 ? ceilingAt(vWorld.xz) : vSide < 4 ? wallAt(vWorld.z, vWorld.y, float(vSide - 2)) : wallAt(vWorld.x, vWorld.y, float(vSide - 2)); float top = max3(c); s.model = MODEL_GLOW;
+    float along = vSide < 4 ? vWorld.z : vWorld.x, wall = float(vSide - 2); vec3 c = vSide == 1 ? ceilingAt(vWorld.xz) : dressedWall(along, vWorld.y, wall, uTime.x); float top = max3(c); s.model = MODEL_GLOW;
 #ifdef PASS_PROBE
     s.param = 1.0; s.albedo = c / 64.0;
 #else

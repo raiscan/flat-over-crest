@@ -64,6 +64,7 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
   }
   for (const j of jumps) notes.push({ s: j.s - 4, apex: j.s, end: j.s + 18, kind: 'jump', mods: [], grade: j.size > 1 ? 1 : 0, gap: 0, into: false, text: '', voice: [] });
   for (const s of bridges) notes.push({ s: s - 6, apex: s, end: s + 6, kind: 'bridge', mods: [], gap: 0, into: false, text: '', voice: [] });
+  for (const b of c.plan.burns) if (b.ford !== undefined) notes.push({ s: b.s - 5, apex: b.s, end: b.s + 5, kind: 'water', mods: [], gap: 0, into: false, text: '', voice: [] });
   // crests and dips that stand alone
   for (let s = 30; s < L - 40; ) {
     const q = lift(s); let e = s; if (q > 0.4 || q < -0.62) { const sign = q > 0 ? 1 : -1; while (e < L && lift(e) * sign > 0.24) e += 2; const top = peak(s, e, sign);

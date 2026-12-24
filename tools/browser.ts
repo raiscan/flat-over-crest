@@ -4,6 +4,24 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 export async function launch(extra: string[] = []): Promise<Browser> {
   return chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu-watchdog', ...extra] });
 }
+/** The same without any graphics card: the game runs, loads and counts, only the picture stays black. For machines that have none, or none to spare. */
+export async function launchBlind(extra: string[] = []): Promise<Browser> {
+  return chromium.launch({ executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium', headless: true, args: ['--disable-gpu', '--disable-software-rasterizer', '--renderer-process-limit=1', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required', ...extra] });
+}
+/** goes into the page before the game does (`page.addInitScript(noCard)`): a WebGL2 that says yes to everything, and pictures that are not worth decoding */
+export function noCard(): void {
+  const real = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, kind: string, o?: unknown) => unknown, decode = createImageBitmap, nothing = () => null, thing = () => ({}), numbers = new Map<string, number>(); let next = 1 << 20;
+  const number = (name: string) => numbers.get(name) ?? (numbers.set(name, ++next), next);
+  const known: Record<string, unknown> = {
+    getExtension: (n: string) => (n === 'EXT_color_buffer_float' ? {} : null), getParameter: () => 16, isContextLost: () => false, checkFramebufferStatus: () => number('FRAMEBUFFER_COMPLETE'), getError: () => 0,
+    getProgramParameter: (_: unknown, k: number) => (k === number('ACTIVE_UNIFORMS') ? 0 : true), getShaderParameter: () => true, getUniformBlockIndex: () => 0, clientWaitSync: () => number('ALREADY_SIGNALED'), getSyncParameter: () => number('SIGNALED'), fenceSync: thing,
+  };
+  HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, o?: unknown) {
+    if (kind !== 'webgl2') return real.call(this, kind, o);
+    return new Proxy({ canvas: this, ...known } as Record<string, unknown>, { get: (all, k: string) => (k in all ? all[k] : (all[k] = /^[A-Z][A-Z0-9_]+$/.test(k) ? number(k) : k.startsWith('create') ? thing : nothing)) });
+  } as typeof HTMLCanvasElement.prototype.getContext;
+  window.createImageBitmap = (() => decode(new ImageData(64, 64))) as typeof createImageBitmap;
+}
 export async function openPage(browser: Browser, url: string, width = 1920, height = 1080, waitReady = true): Promise<Page> {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.addInitScript(() => { navigator.getGamepads = () => []; });

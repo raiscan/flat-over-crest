@@ -48,7 +48,33 @@ export function copyCar(out: VehicleState, from: VehicleState): void {
   }
 }
 
-const stride = 13 + values.length + 2 + (wheelValues.length + 2) * 4;
+/** a car's state as plain numbers */
+export const CAR_FLOATS = 13 + values.length + 2 + (wheelValues.length + 2) * 4;
+export function packCar(out: Float32Array, at: number, car: VehicleState): void {
+  for (const v of vectors) for (let i = 0; i < 3; i++) out[at++] = car[v][i];
+  for (let i = 0; i < 4; i++) out[at++] = car.quat[i];
+  for (const key of values) out[at++] = car[key];
+  out[at++] = car.gear; out[at++] = Number(car.limiter) | (Number(car.shifting) << 1) | (Number(car.upsideDown) << 2);
+  for (let i = 0; i < 4; i++) {
+    const w = car.wheels[i];
+    for (const key of wheelValues) out[at++] = w[key];
+    out[at++] = w.surface; out[at++] = Number(w.contact);
+  }
+}
+export function unpackCar(data: Float32Array, at: number, out: VehicleState): void {
+  for (const v of vectors) for (let i = 0; i < 3; i++) out[v][i] = data[at++];
+  for (let i = 0; i < 4; i++) out.quat[i] = data[at++];
+  for (const key of values) out[key] = data[at++];
+  out.gear = data[at++];
+  const flags = data[at++];
+  out.limiter = !!(flags & 1); out.shifting = !!(flags & 2); out.upsideDown = !!(flags & 4);
+  for (let i = 0; i < 4; i++) {
+    const w = out.wheels[i];
+    for (const key of wheelValues) w[key] = data[at++];
+    w.surface = data[at++] as SurfaceId; w.contact = data[at++] !== 0;
+  }
+}
+const stride = CAR_FLOATS;
 export const REPLAY_HZ = 60;
 const CHUNK_FRAMES = REPLAY_HZ * 60;
 
@@ -86,16 +112,7 @@ export class RunTape {
     const out = this.frames[chunk];
     this.times[chunk][slot] = this.duration = time;
     this.cuts[chunk][slot] = Number(cut);
-    let at = slot * stride;
-    for (const v of vectors) for (let i = 0; i < 3; i++) out[at++] = car[v][i];
-    for (let i = 0; i < 4; i++) out[at++] = car.quat[i];
-    for (const key of values) out[at++] = car[key];
-    out[at++] = car.gear; out[at++] = Number(car.limiter) | (Number(car.shifting) << 1) | (Number(car.upsideDown) << 2);
-    for (let i = 0; i < 4; i++) {
-      const w = car.wheels[i];
-      for (const key of wheelValues) out[at++] = w[key];
-      out[at++] = w.surface; out[at++] = Number(w.contact);
-    }
+    packCar(out, slot * stride, car);
     this.count++;
   }
 
@@ -104,19 +121,7 @@ export class RunTape {
   }
 
   read(index: number, out: VehicleState): void {
-    const data = this.frames[Math.floor(index / CHUNK_FRAMES)];
-    let at = (index % CHUNK_FRAMES) * stride;
-    for (const v of vectors) for (let i = 0; i < 3; i++) out[v][i] = data[at++];
-    for (let i = 0; i < 4; i++) out.quat[i] = data[at++];
-    for (const key of values) out[key] = data[at++];
-    out.gear = data[at++];
-    const flags = data[at++];
-    out.limiter = !!(flags & 1); out.shifting = !!(flags & 2); out.upsideDown = !!(flags & 4);
-    for (let i = 0; i < 4; i++) {
-      const w = out.wheels[i];
-      for (const key of wheelValues) w[key] = data[at++];
-      w.surface = data[at++] as SurfaceId; w.contact = data[at++] !== 0;
-    }
+    unpackCar(this.frames[Math.floor(index / CHUNK_FRAMES)], (index % CHUNK_FRAMES) * stride, out);
   }
 
   sample(time: number, out: VehicleState): number {

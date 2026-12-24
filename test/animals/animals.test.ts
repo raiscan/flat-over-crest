@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, statSync, readdirSync } from 'node:fs';
-import type { Ground, StageData, VehicleState } from '../../src/contracts.ts';
+import { PLACES, type Ground, type StageData, type VehicleState } from '../../src/contracts.ts';
 import { BIRDS, birdPart, flocksOf, fly, type Flock } from '../../src/gfx/animals/birds.ts';
 import { live, makeAnimal } from '../../src/gfx/animals/mind.ts';
 import { settle } from '../../src/gfx/animals/place.ts';
 import { makeRig, POSE_STRIDE, strideRate, writePose } from '../../src/gfx/animals/pose.ts';
-import { HERDS, SPECIES, type RigFile } from '../../src/gfx/animals/species.ts';
+import { SPECIES, herdsOf, type RigFile } from '../../src/gfx/animals/species.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { unpackTree } from '../../src/shared/pack.ts';
 import { STAGES, createGround } from '../../src/stage/index.ts';
@@ -82,7 +82,7 @@ describe('files', () => {
       expect(size[0]).toBeLessThan(6500); expect(size[1]).toBeLessThan(2200); expect(size[2]).toBeLessThan(600); expect(rigs[name].joints.length).toBe(72); for (const e of ['_col.webp', '_nrm.jpg']) expect(existsSync(`assets/animals/${name}${e}`)).toBe(true);
       for (const n of nodes) for (let i = 0; i < n.parts[0].color!.length; i += 4) { expect(n.parts[0].color![i]).toBeLessThan(24); expect(n.parts[0].color![i + 1]).toBeLessThan(24); }
     }
-    for (const list of Object.values(HERDS)) for (const h of list) for (const [n] of h.who) expect(SPECIES[n]).toBeDefined();
+    for (const p of PLACES) for (const h of herdsOf(p)) for (const [n] of h.who) expect(SPECIES[n]).toBeDefined();
   });
 });
 

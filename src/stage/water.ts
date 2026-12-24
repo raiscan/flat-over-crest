@@ -4,19 +4,18 @@ import { clamp, smoothstep } from '../shared/mathx.ts';
 import { dcos, dlog, dsin } from './dmath.ts';
 import { Flow } from './erosion.ts';
 import { landHeight, type Land } from './land.ts';
+import { PLACE } from './places.ts';
 import type { Track } from './profile.ts';
 import { RUN_UP } from './route.ts';
 
 /** a stream that passes under the road: points two metres apart from the hill down, with the height of its water */
-export interface Burn { s: number; count: number; x: Float32Array; z: Float32Array; y: Float32Array; /** 0 at the ends where it is only a wet line in the grass .. 1 */ fade: Float32Array; half: number; box: [number, number, number, number] }
-
-const WANT = { glen: 3, jarvi: 1, fjell: 0, col: 2, terra: 0 };
+export interface Burn { s: number; count: number; x: Float32Array; z: Float32Array; y: Float32Array; /** 0 at the ends where it is only a wet line in the grass .. 1 */ fade: Float32Array; half: number; box: [number, number, number, number]; /** the road goes through it: height of the water there */ ford?: number }
 
 /** Finds where the road crosses the lines that water really follows on this land, and lays a stream along each. */
 export function findBurns(spec: StageSpec, land: Land, track: Track): Burn[] {
-  const want = Math.round(WANT[spec.place] * clamp(spec.length / 3000, 0.7, 1.35)); if (!want) return [];
+  const want = Math.round(PLACE[spec.place].burns * clamp(spec.length / 3000, 0.7, 1.35)); if (!want) return [];
   const g = land.near, r = track.road, flow = new Flow(g.n), N = new Noise2(spec.seed ^ 0x2b7e), out: Burn[] = []; flow.route(g.h, g.cell);
-  const cellAt = (x: number, z: number) => clamp(Math.round((z - g.z0) / g.cell), 1, g.n - 2) * g.n + clamp(Math.round((x - g.x0) / g.cell), 1, g.n - 2), least = spec.place === 'col' ? 1.2e5 : 9e4;
+  const cellAt = (x: number, z: number) => clamp(Math.round((z - g.z0) / g.cell), 1, g.n - 2) * g.n + clamp(Math.round((x - g.x0) / g.cell), 1, g.n - 2), least = PLACE[spec.place].like === 'col' ? 1.2e5 : 9e4;
   const list: { i: number; cell: number; area: number }[] = [];
   for (let i = RUN_UP + 80; i < RUN_UP + r.length - 70; i++) {
     let bend = 0; for (let q = -14; q <= 14; q += 4) bend = Math.max(bend, Math.abs(r.k[i + q])); if (bend > 0.02 || track.jumps.some(j => Math.abs(j.s + RUN_UP - i) < 75)) continue;

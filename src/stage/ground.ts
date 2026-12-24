@@ -1,12 +1,14 @@
 import { Surface, TILE_CELLS, TILE_N, type Ground, type GroundHit, type StageData, type SurfaceId, type TerrainLevel } from '../contracts.ts';
 import { SHORE } from './carve.ts';
+import { afloat, seaside } from './coast.ts';
+import { PLACE } from './places.ts';
 import { TileIndex } from './tiles.ts';
 
 /** Height and surface queries on the finished tiles: a flat table finds the tile, the finest level wins. */
 export function createGround(stage: StageData): Ground {
-  const L = stage.terrain.levels, dex = L.map(l => new TileIndex(l)), N = TILE_N, c = N * N, road = stage.road, place = stage.spec.place;
+  const L = stage.terrain.levels, dex = L.map(l => new TileIndex(l)), N = TILE_N, c = N * N, road = stage.road, place = PLACE[stage.spec.place].like;
   const offRoad: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Grass, inForest: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Forest;
-  const edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = place === 'col';
+  const edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac;
   // last place found: queries come in clusters round the car
   let lev: TerrainLevel = L[0], base = 0, fx = 0, fz = 0, li = 0;
   const table0 = dex[0].table, ax = dex[0].ix0, az = dex[0].iz0, nx = dex[0].nx, nz = dex[0].nz, h0 = L[0].height;
@@ -52,5 +54,5 @@ export function createGround(stage: StageData): Ground {
     else surface = byte(1) > 0.45 ? inForest : offRoad;
     out.surface = surface; return out;
   };
-  return { height, sample };
+  const sea = seaside(stage.spec); return sea ? afloat({ height, sample }, sea) : { height, sample };
 }

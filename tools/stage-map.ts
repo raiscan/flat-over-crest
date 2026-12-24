@@ -1,18 +1,26 @@
 /**
  * Draws stages so that they can be judged by eye, without the game.
  *   bun tools/stage-map.ts <stage> [--only map,profile,sections,eye,detail] [--at s1,s2,...] [--out dir] [--name text]
- * <stage> is an id from STAGES (glen-1) or place:seed[:length[:difficulty]] (glen:123:3000:0.5).
+ * <stage> is an id from EVERY (glen-1) or place:seed[:length[:difficulty]] (glen:123:3000:0.5).
  */
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLACES, type Ground, type GroundHit, type PlaceId, type ScatterGroup, type StageData, type StageSpec } from '../src/contracts.ts';
-import { STAGES, createGround, generateStage } from '../src/stage/index.ts';
+import { EVERY, createGround, generateStage, stageById } from '../src/stage/index.ts';
+import { PLACE, type OldPlace } from '../src/stage/places.ts';
+import { SPECIES, treesOf } from '../src/stage/species.ts';
 import { TileIndex } from '../src/stage/tiles.ts';
 import { Noise2 } from '../src/shared/noise.ts';
 import { hash01 } from '../src/shared/rng.ts';
 
 type RGB = [number, number, number];
+/** a later place's own tree or bush, which none of the names below knows: what its table says about it */
+const newcomer = (p: PlaceId, kind: string) => {
+  if (/spruce|pine|birch|larch|olive|dead_tree/.test(kind)) return null;
+  const all = SPECIES[p], own = Object.entries(all).flatMap(([list, of]) => (of as readonly { kind: string; height: number }[]).filter(s => s.kind === kind).map(s => ({ list, height: s.height })))[0];
+  return own ? { ...own, tree: treesOf(p).has(kind) } : null;
+};
 const clamp = (x: number, a: number, b: number) => (x < a ? a : x > b ? b : x), lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -43,7 +51,7 @@ const GRADE_COLOR: RGB[] = [[255, 40, 180], [235, 40, 40], [245, 110, 30], [250,
 function drawMap(st: StageData, g: Ground, size = 1500): Img {
   const r = st.road; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < r.count; i++) { x0 = Math.min(x0, r.x[i]); x1 = Math.max(x1, r.x[i]); z0 = Math.min(z0, r.z[i]); z1 = Math.max(z1, r.z[i]); }
   const pad = 160, m = Math.max(x1 - x0, z1 - z0) / 2 + pad, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; x0 = cx - m; z0 = cz - m; const k = size / (2 * m), img = new Img(size, size), out: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
-  const mask = maskReader(st), snow = st.spec.place === 'fjell', dry = st.spec.place === 'terra';
+  const mask = maskReader(st), snow = PLACE[st.spec.place].snow, dry = PLACE[st.spec.place].like === 'terra';
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const X = x0 + (x + 0.5) / k, Z = z0 + (y + 0.5) / k, e = 1.5 / k, h = g.height(X, Z), gx = (g.height(X + e, Z) - h) / e, gz = (g.height(X, Z + e) - h) / e;
     const l = (0.75 + 0.55 * (gx * 0.7 + gz * 0.7)) / Math.sqrt(1 + gx * gx + gz * gz), q = mask(X, Z), can = q[1] / 255, rock = q[2] / 255, grow = q[3] / 255;
@@ -53,11 +61,12 @@ function drawMap(st: StageData, g: Ground, size = 1500): Img {
     const con = Math.abs(((h % 20) + 20) % 20); if (con < Math.hypot(gx, gz) / k * 0.8) light *= 0.86; img.set(x, y, [c[0] * light, c[1] * light, c[2] * light]);
   }
   void out; const P = (x: number, z: number): [number, number] => [(x - x0) * k, (z - z0) * k];
-  for (const s of st.scatter) { const tree = /spruce_0|scots_pine|birch|larch|olive|dead_tree/.test(s.kind) && !/young/.test(s.kind), rock = /boulder/.test(s.kind), broad = /birch|olive/.test(s.kind); if (!tree && !rock) continue; for (let i = 0; i < s.count; i++) { const [x, y] = P(s.data[i * 8], s.data[i * 8 + 2]); img.dot(x, y, tree ? Math.max(0.6, 1.5 * k) : 0.5, tree ? (broad ? [150, 128, 50] : [26, 48, 34]) : [190, 190, 185], tree ? 0.75 : 0.9); } }
+  const woods = treesOf(st.spec.place);
+  for (const s of st.scatter) { const tree = woods.has(s.kind), rock = /boulder|kopje|termite/.test(s.kind), own = newcomer(st.spec.place, s.kind), broad = /birch|olive|acacia/.test(s.kind) || !!own && !/spruce|pine/.test(own.list); if (!tree && !rock) continue; for (let i = 0; i < s.count; i++) { const [x, y] = P(s.data[i * 8], s.data[i * 8 + 2]); img.dot(x, y, tree ? Math.max(0.6, 1.5 * k) : 0.5, tree ? (broad ? [150, 128, 50] : [26, 48, 34]) : [190, 190, 185], tree ? 0.75 : 0.9); } }
   // road coloured by the note that governs it
   const paint = new Uint8Array(r.count).fill(9); for (const n of st.notes) if (n.kind === 'corner') { const half = Math.max(6, n.apex - n.s); for (let s = n.s; s < n.apex + half; s++) { const i = Math.round(s - r.s0); if (i >= 0 && i < r.count) paint[i] = n.grade!; } }
   for (let i = 1; i < r.count; i++) { const [a, b] = P(r.x[i - 1], r.z[i - 1]), [c, d] = P(r.x[i], r.z[i]), s = i + r.s0, live = s >= 0 && s <= r.length; img.line(a, b, c, d, !live ? [150, 150, 150] : paint[i] < 9 ? GRADE_COLOR[paint[i]] : [250, 250, 245], Math.max(2.4, 7 * k)); }
-  const PC: Record<string, RGB> = { crowd: [255, 90, 200], wall: [40, 40, 40], tape: [255, 230, 0], arrow_L: [255, 0, 0], arrow_R: [255, 0, 0], marshal: [255, 150, 0], barn: [170, 30, 20], cabin: [170, 80, 40], timber: [160, 100, 40], parked: [60, 120, 255], parapet: [30, 30, 30], barrier: [220, 220, 255], fence: [90, 60, 30], bale: [230, 210, 110], bridge: [0, 0, 0] };
+  const PC: Record<string, RGB> = { crowd: [255, 90, 200], wall: [40, 40, 40], tape: [255, 230, 0], arrow_L: [255, 0, 0], arrow_R: [255, 0, 0], marshal: [255, 150, 0], barn: [170, 30, 20], cabin: [170, 80, 40], timber: [160, 100, 40], parked: [60, 120, 255], parapet: [30, 30, 30], barrier: [220, 220, 255], fence: [90, 60, 30], bale: [230, 210, 110], bridge: [0, 0, 0], lit: [255, 170, 30], house: [170, 30, 20], church: [120, 20, 160], star: [255, 60, 0], sleigh: [220, 0, 0], reindeer: [120, 70, 30], snowman: [0, 120, 255], lantern: [255, 220, 90] };
   for (const p of st.props) { const c = PC[p.type]; if (p.path) for (let i = 3; i < p.path.length; i += 3) { const [a, b] = P(p.path[i - 3], p.path[i - 1]), [d, e] = P(p.path[i], p.path[i + 2]); img.line(a, b, d, e, c ?? [200, 200, 200], 2); } else if (c) { const [a, b] = P(p.x, p.z); img.dot(a, b, 2.5, c); } }
   for (const c of st.cameras) { const [a, b] = P(c.x, c.z); img.dot(a, b, 3, c.kind === 'heli' ? [170, 120, 255] : [0, 230, 255]); }
   const spot = (s: number, d: number) => { const i = clamp(Math.round(s - r.s0), 0, r.count - 1); return P(r.x[i] + Math.cos(r.psi[i]) * d, r.z[i] - Math.sin(r.psi[i]) * d); };
@@ -93,7 +102,7 @@ function drawSections(st: StageData, g: Ground): Img {
 
 // ------------------------------------------------------------------------------------------------ what the driver sees
 interface Look { sky: RGB; low: RGB; fog: number; sun: [number, number, number]; sunColor: RGB; amb: RGB; ground: RGB; grass: RGB; road: RGB; rock: RGB; floor: RGB; fuzz: number }
-const LOOK: Record<PlaceId, Look> = {
+const LOOK: Record<OldPlace, Look> = {
   glen: { sky: [172, 178, 182], low: [196, 199, 198], fog: 1 / 520, sun: [0.3, 0.75, -0.5], sunColor: [60, 60, 58], amb: [150, 154, 158], ground: [92, 78, 52], grass: [112, 102, 58], road: [128, 122, 112], rock: [112, 112, 108], floor: [66, 54, 40], fuzz: 0.4 },
   jarvi: { sky: [150, 178, 208], low: [240, 214, 168], fog: 1 / 2600, sun: [-0.75, 0.28, -0.5], sunColor: [190, 140, 74], amb: [92, 104, 124], ground: [120, 104, 62], grass: [150, 132, 66], road: [196, 176, 142], rock: [140, 136, 130], floor: [96, 88, 52], fuzz: 0.35 },
   fjell: { sky: [84, 106, 150], low: [150, 160, 186], fog: 1 / 1500, sun: [0.4, 0.7, 0.4], sunColor: [36, 44, 66], amb: [138, 156, 190], ground: [225, 230, 238], grass: [222, 228, 236], road: [206, 212, 222], rock: [110, 112, 120], floor: [220, 225, 234], fuzz: 0.05 },
@@ -117,7 +126,7 @@ export class Eye {
   private mask; private n = new Noise2(5); private trees: { kind: string; d: Float32Array; i: number }[] = [];
   constructor(private st: StageData, private g: Ground) { this.mask = maskReader(st); }
   view(x: number, y: number, z: number, psi: number, pitch: number, W = 960, H = 540, fov = 62): Img {
-    const st = this.st, g = this.g, L = LOOK[st.spec.place], img = new Img(W, H), depth = new Float32Array(W * H).fill(1e9), f = W / 2 / Math.tan((fov * Math.PI) / 360), hz = H / 2 + f * Math.tan(pitch), fx = -Math.sin(psi), fz = -Math.cos(psi), rx = Math.cos(psi), rz = -Math.sin(psi), r = st.road, n = this.n, snow = st.spec.place === 'fjell';
+    const st = this.st, g = this.g, L = LOOK[PLACE[st.spec.place].like], img = new Img(W, H), depth = new Float32Array(W * H).fill(1e9), f = W / 2 / Math.tan((fov * Math.PI) / 360), hz = H / 2 + f * Math.tan(pitch), fx = -Math.sin(psi), fz = -Math.cos(psi), rx = Math.cos(psi), rz = -Math.sin(psi), r = st.road, n = this.n, snow = st.spec.place === 'fjell';
     const sl = Math.hypot(...L.sun), sun = L.sun.map(v => v / sl), fogged = (c: RGB, t: number): RGB => { const k = 1 - Math.exp(-t * L.fog); return [lerp(c[0], L.low[0], k), lerp(c[1], L.low[1], k), lerp(c[2], L.low[2], k)]; };
     for (let v = 0; v < H; v++) { const t = clamp((hz - v) / (H * 0.7), 0, 1); for (let u = 0; u < W; u++) img.set(u, v, [lerp(L.low[0], L.sky[0], t), lerp(L.low[1], L.sky[1], t), lerp(L.low[2], L.sky[2], t)]); }
     const shadeAt = (X: number, Z: number, t: number): { c: RGB; lift: number } => {
@@ -147,9 +156,9 @@ export class Eye {
     // ---- plants as shaded cut-outs, stones and walls as the coarse meshes the game has
     const meshes: ScatterGroup[] = [];
     for (const s of st.scatter) {
-      const K = s.kind, conifer = /^spruce|snow_spruce|larch/.test(K), pine = /scots_pine/.test(K), broad = /birch|olive|dead_tree/.test(K), rock = /boulder|cliff/.test(K), wall = /^wall/.test(K), young = /young|sapling|dwarf/.test(K), low = !conifer && !pine && !broad && !rock && !wall && !young;
-      const H0 = conifer ? (K.endsWith('2') ? 21 : K.endsWith('3') ? 14 : 18) : pine ? 19 : broad ? (/dead/.test(K) ? 6.5 : /olive/.test(K) ? 7 : 13) : young ? 2 : wall ? 1.1 : rock ? (K.endsWith('a') || K.endsWith('3') ? 0.45 : K.endsWith('c') || K.endsWith('4') ? 1.3 : 0.75) : /log|branch|root/.test(K) ? 0.3 : /stump/.test(K) ? 0.5 : 0.62;
-      const R0 = conifer ? H0 * 0.16 : pine ? 3.4 : broad ? H0 * (/olive/.test(K) ? 0.55 : 0.27) : young ? 0.8 : wall ? 1 : rock ? H0 * 1.15 : /log/.test(K) ? 1.7 : 0.62;
+      const K = s.kind, own = newcomer(st.spec.place, K), mine = own?.tree && !/acacia/.test(K) ? own.list : '', conifer = /^spruce|snow_spruce|larch/.test(K) || mine === 'spruce', pine = /scots_pine/.test(K) || mine === 'pine', broad = /birch|olive|acacia|dead_tree/.test(K) || !!mine && !conifer && !pine, rock = /boulder|cliff|kopje|termite/.test(K), wall = /^wall/.test(K), young = /young|sapling|dwarf/.test(K), low = !conifer && !pine && !broad && !rock && !wall && !young;
+      const H0 = own && !/boulder|cliff|^wall/.test(K) ? own.height : conifer ? (K.endsWith('2') ? 21 : K.endsWith('3') ? 14 : 18) : pine ? 19 : broad ? (/dead/.test(K) ? 6.5 : /olive/.test(K) ? 7 : 13) : young ? 2 : wall ? 1.1 : rock ? (K.endsWith('a') || K.endsWith('3') ? 0.45 : K.endsWith('c') || K.endsWith('4') ? 1.3 : 0.75) : /log|branch|root/.test(K) ? 0.3 : /stump/.test(K) ? 0.5 : 0.62;
+      const R0 = conifer ? H0 * 0.16 : pine ? 3.4 : broad ? H0 * (/olive|acacia/.test(K) ? 0.55 : 0.27) : young ? 0.8 : wall ? 1 : rock ? H0 * 1.15 : /log/.test(K) ? 1.7 : 0.62;
       if (rock || wall) { meshes.push(s); continue; }
       for (let i = 0; i < s.count; i++) {
         const o = i * 8, X = s.data[o], Y = s.data[o + 1], Z = s.data[o + 2], sc = s.data[o + 4], rnd = s.data[o + 7], lx = s.data[o + 5], lz = s.data[o + 6], a = X - x, b = Z - z, w = a * fx + b * fz; if (w < 1.2 || w > 2600 || (low && w > 110) || (young && w > 260)) continue; const side = a * rx + b * rz; if (Math.abs(side) > w * (W / 2 / f) + 6) continue;
@@ -158,6 +167,7 @@ export class Eye {
           const q = clamp((v1 - v) / (h * px), 0, 1); let half = 0, c: RGB = [60, 60, 60], dens = 1; const mid = u + sway * q * h * px;
           if (conifer) { const bare = K.endsWith('1') ? 0.12 : 0.18; if (q < bare) { half = 0.18; c = [70, 58, 48]; } else { const e = (q - bare) / (1 - bare), saw = 0.72 + 0.4 * (((e * h * 0.95 + rnd * 9) % 1)); half = rad * Math.pow(1 - e, 0.85) * saw + 0.05; c = /snow_/.test(K) ? [168, 178, 190] : snow ? [92, 108, 116] : /larch/.test(K) ? [176, 140, 62] : [40, 56, 38]; dens = 0.93; } }
           else if (pine) { if (q < 0.52) { half = 0.2; c = q > 0.3 ? [150, 96, 60] : [96, 78, 64]; } else { const e = (q - 0.52) / 0.48; half = rad * Math.sqrt(Math.max(0, 1 - (e * 2 - 0.8) ** 2 / 1.5)) * (0.7 + 0.3 * n.at(e * 5, rnd * 40)); c = [62, 78, 54]; dens = 0.72; } }
+          else if (/acacia/.test(K)) { if (q < 0.62) { half = 0.18 + 0.9 * Math.max(0, q - 0.4); c = [112, 92, 74]; dens = q > 0.4 ? 0.4 : 1; } else { const e = (q - 0.62) / 0.38; half = rad * (e < 0.35 ? 0.55 + e * 1.3 : Math.sqrt(Math.max(0, 1 - ((e - 0.35) / 0.65) ** 2))) * (0.85 + 0.25 * n.at(e * 6, rnd * 40)); c = [104, 108, 62]; dens = 0.8; } }
           else if (broad) { if (q < 0.25) { half = 0.12; c = [200, 196, 186]; } else { const e = (q - 0.25) / 0.75; half = rad * Math.sqrt(Math.max(0, 1 - (e * 2 - 0.85) ** 2 / 1.35)) * (0.75 + 0.4 * n.at(e * 6, rnd * 40)); c = st.spec.place === 'jarvi' ? [206, 160, 52] : st.spec.place === 'terra' ? [118, 122, 84] : [142, 112, 66]; dens = /bare|dead/.test(K) ? 0.16 : st.spec.place === 'glen' ? 0.42 : 0.7; } }
           else if (young) { half = rad * (1 - q); c = [58, 78, 48]; dens = 0.85; }
           else if (wall) { half = rad; c = [112, 110, 104]; }
@@ -180,7 +190,7 @@ export class Eye {
     for (const m of meshes) {
       const M = rockMesh(m.kind), base: RGB = /^wall/.test(m.kind) ? [112, 110, 104] : st.spec.place === 'terra' ? [168, 108, 74] : /cliff/.test(m.kind) ? [134, 132, 126] : [122, 124, 114];
       for (let i = 0; i < m.count; i++) {
-        const o = i * 8, X = m.data[o], Y = m.data[o + 1], Z = m.data[o + 2], sc = m.data[o + 4], a = X - x, b = Z - z, w = a * fx + b * fz; if (w < -8 || w > (/cliff/.test(m.kind) ? 1500 : 160) || Math.abs(a * rx + b * rz) > Math.max(w, 0) * (W / 2 / f) + 12) continue;
+        const o = i * 8, X = m.data[o], Y = m.data[o + 1], Z = m.data[o + 2], sc = m.data[o + 4], a = X - x, b = Z - z, w = a * fx + b * fz; if (w < -8 || w > (/cliff|kopje/.test(m.kind) ? 1500 : 160) || Math.abs(a * rx + b * rz) > Math.max(w, 0) * (W / 2 / f) + 12) continue;
         const cy = Math.cos(m.data[o + 3]), sy = Math.sin(m.data[o + 3]), lx = m.data[o + 5], lz = m.data[o + 6], at = (q: number): V => { const px = M[q] * sc, py = M[q + 1] * sc, pz = M[q + 2] * sc, wx = px * cy + pz * sy, wz = -px * sy + pz * cy; return [X + wx + lz * -py, Y + py + (lz * wx - lx * wz), Z + wz + lx * py]; };
         for (let q = 0; q < M.length; q += 9) { const A = at(q), B = at(q + 3), C = at(q + 6), ux = B[0] - A[0], uy = B[1] - A[1], uz = B[2] - A[2], vx = C[0] - A[0], vy = C[1] - A[1], vz = C[2] - A[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, len = Math.hypot(nx, ny, nz) || 1; if ((A[0] - x) * nx + (A[1] - y) * ny + (A[2] - z) * nz > 0) continue; tri(A, B, C, lit(base, 0.55 + 0.25 * (ny / len) + 0.6 * Math.max(0, (nx * sun[0] + ny * sun[1] + nz * sun[2]) / len))); }
       }
@@ -209,7 +219,7 @@ function sheet(pics: Img[], cols: number): Img { const w = pics[0].w, h = pics[0
 
 if (import.meta.main) {
   const args = process.argv.slice(2), flag = (n: string) => { const i = args.indexOf(`--${n}`); return i < 0 ? undefined : args[i + 1]; }, what = args[0] ?? 'glen-1', only = (flag('only') ?? 'map,profile,sections,eye').split(',');
-  let spec: StageSpec | undefined = STAGES.find(s => s.id === what); if (!spec) { const [place, seed, length, difficulty] = what.split(':'); if (!PLACES.includes(place as PlaceId)) throw new Error(`no stage ${what}`); spec = { id: `${place}-s${seed}`, name: place, place: place as PlaceId, look: STAGES.find(s => s.place === place)!.look, seed: Number(seed) || 1, length: Number(length) || 3000, difficulty: difficulty === undefined ? 0.5 : Number(difficulty) }; }
+  let spec: StageSpec | undefined = stageById(what); if (!spec) { const [place, seed, length, difficulty] = what.split(':'); if (!PLACES.includes(place as PlaceId)) throw new Error(`no stage ${what}`); spec = { id: `${place}-s${seed}`, name: place, place: place as PlaceId, look: EVERY.find(s => s.place === place)!.look, seed: Number(seed) || 1, length: Number(length) || 3000, difficulty: difficulty === undefined ? 0.5 : Number(difficulty) }; }
   const t0 = performance.now(), st = await generateStage(spec), g = createGround(st), dir = flag('out') ?? join(import.meta.dir, '..', 'art', 'stage'), name = flag('name') ?? spec.id; mkdirSync(dir, { recursive: true }); console.log(`${spec.id} generated in ${Math.round(performance.now() - t0)} ms`);
   if (only.includes('map')) { const m = drawMap(st, g), p = drawProfile(st, g), out = new Img(m.w, m.h + p.h); out.blit(m, 0, 0); out.blit(p, 0, m.h); out.save(join(dir, `${name}-map.png`)); }
   if (only.includes('sections')) drawSections(st, g).save(join(dir, `${name}-sections.png`));

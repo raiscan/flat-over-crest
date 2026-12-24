@@ -1,0 +1,45 @@
+"""One more stage for a co-driver who is already in the game: asks only for the calls nobody has said yet, takes the others from the recordings there are, and makes one bank. No other file changes.
+
+    cache/audio/codriver-venv/bin/python art/audio/codriver/stage.py rory noel-1 [--takes 4] [--again right2+overcrest+40]
+
+The stage has to stand in calls.json (tools/calls.ts). Works in cache/audio/codriver/out; then check.py and place.py as always.
+"""
+import argparse, json, re, subprocess
+
+import numpy as np
+
+import make, words
+from ears import RATE
+from make import CACHE, OUT, Studio, pack
+from radio import loudness
+from speak import allowed, used
+from voices import LOUD, VOICES, kind
+
+EXTRA = {'noel': ' It is Christmas Eve, it snows, and fairy lights hang in the trees: a little more warmth and a smile in the voice, but every call is as quick and as clear as ever.'}
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split('\n')[0]); p.add_argument('voice', choices=VOICES); p.add_argument('stage'); p.add_argument('--takes', type=int, default=4); p.add_argument('--rounds', type=int, default=2); p.add_argument('--again', nargs='*', default=[], help='calls of this stage whose takes are all no good: they are thrown away, and he says them anew'); a = p.parse_args(); money = used()
+    studio = Studio(a.voice); studio.voice.extra = EXTRA.get(a.stage.split('-')[0], ''); sheet = json.loads((OUT / a.voice / 'codriver.json').read_text()); studio.keys = keys = [k for k in dict.fromkeys(words.fixed()[a.stage]) if k not in sheet['voice-common']]
+    for k in a.again: assert k in keys, k; print('  thrown away:', k, len(studio.takes.all.pop(k, [])), 'takes')
+    need = {k: a.takes for k in keys if not studio.takes.all.get(k)}; say = studio.voice.phrase; print(f'{a.voice} {a.stage}: {len(keys)} pieces beside the common ones, new: {[say(k) for k in need]}; {allowed():.2f} dollars allowed', flush=True)
+    if allowed() < 0.005 * len(need): raise SystemExit('not enough money for this stage')
+    for turn in range(a.rounds):
+        if need:
+            if allowed() < 0.02: print('  that is enough money'); break
+            studio.takes.ask(need, (150 if a.again else 100) + turn)
+        studio.takes.measure(); got, without = studio.best(); need = {k: 3 for k in without}
+        if not without: break
+    for k in without: print(f'  right {studio.votes[k]:.0%}:', say(k), '|', studio.wrong.get(k, [])[:3])
+    if (gone := [k for k in keys if k not in got]): raise SystemExit(f'nobody says {gone}')
+    bank = f'voice-{a.stage}'; print(f'  packed: %.0f s, %d bytes' % pack(bank, {k: studio.sound(k, t) for k, t in got.items()}, sheet, OUT / a.voice)); (OUT / a.voice / 'codriver.json').write_text(json.dumps(sheet, separators=(',', ':'), ensure_ascii=False) + '\n')
+
+    # as loud as the other stages? the plan says how much louder a hairpin is than an easy call
+    def level_(name):
+        x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-threads', '1', '-i', str(OUT / a.voice / f'{name}.mp3'), '-ac', '1', '-ar', str(RATE), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, np.float32); x = np.roll(x, int(0.1 * RATE) - int(np.abs(x[:RATE // 4]).argmax()))
+        return [loudness(x[int(at * RATE):int((at + s) * RATE)].astype(float)) - LOUD.get(kind(k), 0) for k, (at, s) in sheet[name].items()]
+    here = level_(bank); others = [q for b in sheet if re.search('-[12]$', b) and b != bank for q in level_(b)]; print(f'  an easy call in this bank: {np.median(here):.1f} dB ({min(here):.1f} to {max(here):.1f}); in the other stages {np.median(others):.1f} dB ({min(others):.1f} to {max(others):.1f})')
+    print('  longest:', ', '.join(f'{s:.2f} s {say(k)}' for k, (_, s) in sorted(sheet[bank].items(), key=lambda q: -q[1][1])[:3]), f'; spent {used() - money:.3f}')
+
+
+if __name__ == '__main__': main()

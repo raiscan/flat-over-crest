@@ -13,8 +13,9 @@ Delivered
 - Each engine has a live worklet model and a stereo MP3 bank rendered from the
   same model. Views mix different amounts of exhaust and mechanical sound.
 - Road and place beds, driving and interface effects, menu and results music.
-- The co-driver: a Scottish voice over a rally intercom. Praise and incident
-  IDs are praise1–praise6 and crash1–crash6.
+- The co-drivers: a voice each over a rally intercom. What they say besides the
+  calls is chosen in src/game/rules.ts: Calls.remark() for a run (a jump, a
+  split, a crash, the last corner), Welcome for the start line.
 
 The co-driver
 - voice.ts decides which recordings make a message: the fewest pieces, so a

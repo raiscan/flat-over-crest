@@ -1,62 +1,20 @@
 import type { Controls } from '../contracts.ts';
 import { clamp, damp, saturate } from '../shared/mathx.ts';
-import type { GameUI, InputDevice, NavInput } from '../ui/types.ts';
+import type { GameUI, InputDevice, NavInput, PadHost, PadSigns, PadView } from '../ui/types.ts';
+import { BACK, CAMERA, GEAR_DOWN, GEAR_UP, HAND, HORN, LEFT, LOOK, MENU, OK, type OwnPad, PAGE_L, PAGE_R, PadBook, type PadState, RIGHT, ROAD, TILT, Teacher, UP, WAYS, making, nameOf, padState, readPad, signsOf } from './pads.ts';
 
 export const neutral: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
-const A = 1, B = 2, X = 4, Y = 8, LB = 16, RB = 32, VIEW = 64, MENU = 128;
-const UP = 256, DOWN = 512, LEFT = 1024, RIGHT = 2048, RS = 4096;
-const directions: NavInput[] = ['up', 'down', 'left', 'right'];
-const directionBits = [UP, DOWN, LEFT, RIGHT];
+const directions: NavInput[] = ['up', 'down', 'left', 'right'], ANY_WAY = WAYS.reduce((a, b) => a | b);
+/** the way that its cross or its stick points to */
+const wayOf = (state: PadState): number => (state.buttons & ANY_WAY) || state.way;
 const driveKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyR', 'KeyH', 'KeyP', 'KeyB']);
 const menuKeys: Record<string, NavInput> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Tab: 'down', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR', Escape: 'back', KeyP: 'start',
 };
-function held(pad: Gamepad, index: number): boolean {
-  const button = pad.buttons[index];
-  return !!button && (button.pressed || button.value > 0.25);
-}
-const rawTrigger = (a: number) => a > 0.1 ? clamp((a + 1) / 2, 0, 1) : 0;
 export function stickCurve(x: number): number {
   const magnitude = saturate((Math.abs(x) - 0.16) / 0.72);
   return magnitude === 0 ? 0 : Math.sign(x) * magnitude ** 1.35;
-}
-
-export interface PadState {
-  buttons: number; x: number; y: number; rx: number; ry: number; lt: number; rt: number;
-  rested: boolean; way: number;
-}
-export const padState = (): PadState => ({ buttons: 0, x: 0, y: 0, rx: 0, ry: 0, lt: 0, rt: 0, rested: false, way: 0 });
-
-/** Older Linux Firefox exposes Xbox triggers and the D-pad as axes. */
-export function readPad(pad: Gamepad, state: PadState): boolean {
-  const standard = pad.mapping === 'standard', axes = pad.axes;
-  if (!standard && (axes.length < 8 || pad.buttons.length < 8)) return false;
-  let bits = 0;
-  for (let i = 0; i < 6; i++) if (held(pad, i)) bits |= 1 << i;
-  if (held(pad, standard ? 8 : 6)) bits |= VIEW;
-  if (held(pad, standard ? 9 : 7)) bits |= MENU;
-  if (held(pad, standard ? 11 : 10)) bits |= RS;
-  if (standard) {
-    for (let i = 0; i < 4; i++) if (held(pad, 12 + i)) bits |= directionBits[i];
-  } else {
-    if (axes[6] < -0.5) bits |= LEFT;
-    if (axes[6] > 0.5) bits |= RIGHT;
-    if (axes[7] < -0.5) bits |= UP;
-    if (axes[7] > 0.5) bits |= DOWN;
-  }
-  const x = axes[0] ?? 0, y = axes[1] ?? 0, push = Math.hypot(x, y);
-  state.buttons = bits;
-  state.x = x; state.y = y;
-  state.rx = axes[standard ? 2 : 3] ?? 0;
-  state.ry = axes[standard ? 3 : 4] ?? 0;
-  state.lt = standard ? pad.buttons[6]?.value || Number(!!pad.buttons[6]?.pressed) : rawTrigger(axes[2]);
-  state.rt = standard ? pad.buttons[7]?.value || Number(!!pad.buttons[7]?.pressed) : rawTrigger(axes[5]);
-  state.rested ||= push < 0.3;
-  state.way = state.rested && push >= (state.way ? 0.4 : 0.6)
-    ? Math.abs(x) > Math.abs(y) ? (x < 0 ? LEFT : RIGHT) : y < 0 ? UP : DOWN
-    : 0;
-  return true;
 }
 
 export function smoothSteering(current: number, target: number, speed: number, dt: number): number {
@@ -73,26 +31,38 @@ interface InputActions {
   disconnected(): void;
   /** a button of the controller is pressed while the keys go somewhere else */
   wake(): void;
+  /** somebody presses a button on a controller that the game cannot read */
+  stranger(): void;
   skipIntro(): boolean;
   photoOrbit(yaw: number, pitch: number, zoom: number, height: number, tilt: number): void;
 }
+
+/** a controller that is plugged in */
+interface Hand { id: string; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns }
 
 export class GameInput {
   readonly controls = { ...neutral };
   /** the keys held down, and the page each was pressed on */
   private readonly keys = new Map<string, string>();
-  private readonly pads = new Map<number, PadState>();
+  private readonly pads = new Map<number, Hand>();
   private active: Gamepad | null = null;
+  /** the one that was touched last, even if the game cannot read it: the page about the controller shows this one */
+  private latest: Gamepad | null = null;
+  /** the browser keeps controllers from this page */
+  private barred = false;
+  private teacher: Teacher | null = null;
+  private readonly met = new Set<string>();
   private device: InputDevice = 'keyboard';
   private steer = 0;
   private shiftUp = false;
   private shiftDown = false;
   private repeatWay = 0;
-  private repeatAt = 0;
+  /** so long, in seconds, the direction has yet to be SEEN held before it counts again. The picture stands still while a car is unpacked, and what the thumb did meanwhile nobody knows */
+  private repeatIn = 0; private keyAt = 0;
   private repeatScreen = '';
   private drag = -1;
 
-  constructor(private readonly ui: GameUI, private readonly actions: InputActions) {
+  constructor(private readonly ui: GameUI, private readonly actions: InputActions, private readonly book: PadBook) {
     window.addEventListener('keydown', this.keydown);
     window.addEventListener('keyup', this.keyup);
     window.addEventListener('blur', () => this.clear());
@@ -104,10 +74,10 @@ export class GameInput {
   }
 
   private use(device: InputDevice): void {
+    this.ui.setDevice(device, device === 'gamepad' && this.active ? this.pads.get(this.active.index)?.signs : undefined); // always: the pages may have been listening to the mouse meanwhile
     if (device === this.device) return;
     this.device = device;
     this.shiftUp = this.shiftDown = false;
-    this.ui.setDevice(device);
   }
 
   clear(): void {
@@ -137,6 +107,8 @@ export class GameInput {
     e.preventDefault();
     // a pedal still held when the results appear is no wish to move through them
     if (e.repeat && (driving || this.keys.get(key) !== this.ui.screen || nav === 'ok' || nav === 'back' || nav === 'start')) return;
+    // keys that were counted while the picture stood still come all at once afterwards: they are not meant any more. And no key runs faster than the stick
+    const at = performance.now(); if (e.repeat && (at - e.timeStamp > 100 || at - this.keyAt < 105)) return; this.keyAt = at;
     this.use('keyboard');
     this.keys.set(key, this.ui.screen);
     if (driving && this.actions.skipIntro()) return;
@@ -172,12 +144,15 @@ export class GameInput {
 
   poll(now: number, dt: number, canInteract: boolean): void {
     if (this.ui.touch.active && this.device !== 'touch') this.use('touch');
-    let list: readonly (Gamepad | null)[];
-    try { list = navigator.getGamepads?.() ?? []; } catch { list = []; }
-    const activeIndex = this.active?.index;
-    this.active = null;
-    for (const index of this.pads.keys()) {
-      if (!list[index] || list[index]?.connected === false) this.pads.delete(index);
+    let list: readonly (Gamepad | null)[] = [];
+    // a page inside another page may be forbidden to ask, and some browsers know no controllers on a page that comes without https
+    this.barred = typeof navigator.getGamepads !== 'function';
+    try { if (!this.barred) list = navigator.getGamepads(); } catch { this.barred = true; }
+    const activeIndex = this.active?.index, latestIndex = this.latest?.index;
+    this.active = this.latest = null;
+    for (const [index, { id }] of this.pads) {
+      const pad = list[index]; if (pad && pad.connected !== false && pad.id === id) continue;
+      this.pads.delete(index); if (index === latestIndex) this.teacher = null;
     }
     if (activeIndex !== undefined && !this.pads.has(activeIndex)) {
       this.repeatWay = 0;
@@ -187,10 +162,23 @@ export class GameInput {
     for (let i = 0; i < list.length; i++) {
       const pad = list[i];
       if (!pad || pad.connected === false) continue;
-      let state = this.pads.get(pad.index);
-      if (!state) { state = padState(); this.pads.set(pad.index, state); }
-      const oldBits = state.buttons, oldX = state.x, oldWay = state.way, oldLT = state.lt, oldRT = state.rt;
-      if (!readPad(pad, state)) continue;
+      let hand = this.pads.get(pad.index); const fresh = !hand;
+      if (!hand) { hand = { id: pad.id, state: padState(), known: false, signs: 'letters' }; this.pads.set(pad.index, hand); this.recall(hand); }
+      const { state } = hand, oldBits = state.buttons, oldX = state.x, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
+      if (!this.latest || pad.index === latestIndex) this.latest = pad;
+      if (this.teacher && pad.index === latestIndex) { // whatever it does now is a lesson
+        this.latest = pad; if (canInteract) this.learn(hand, pad, now); continue;
+      }
+      hand.known = readPad(pad, state, hand.own);
+      if (state.any && !wasDown && !this.teacher) this.latest = pad;
+      if (!hand.known) {
+        if (!state.any || wasDown) continue;
+        if (!this.met.has(pad.id)) { this.met.add(pad.id); this.actions.stranger(); }
+        if (fresh) continue; // some things report a button that is always down: only one that has been up counts
+        if (!canInteract) this.actions.wake();
+        else if (this.ui.screen === 'title') this.ui.nav('ok');
+        continue;
+      }
       if (pad.index === activeIndex) this.active = pad;
       const pressed = state.buttons & ~oldBits;
       const engaged = pressed || (state.way && state.way !== oldWay)
@@ -198,62 +186,110 @@ export class GameInput {
         || (state.lt > 0.06 && Math.abs(state.lt - oldLT) > 0.04)
         || (state.rt > 0.06 && Math.abs(state.rt - oldRT) > 0.04);
       if (!canInteract && pressed) this.actions.wake();
-      if (canInteract && engaged) { this.active = pad; this.use('gamepad'); }
+      if (canInteract && engaged) { this.active = pad; if (!this.teacher) this.latest = pad; this.use('gamepad'); }
       if (!canInteract || this.device !== 'gamepad' || this.active?.index !== pad.index) continue;
-      this.padActions(state, pressed, now, dt, !!engaged);
+      this.padActions(state, pressed, dt, !!engaged);
     }
   }
 
-  private padActions(state: PadState, pressed: number, now: number, dt: number, engaged: boolean): void {
-    const screen = this.ui.screen, way = (state.buttons & (UP | DOWN | LEFT | RIGHT)) || state.way;
+  // ---- what the game knows about a controller, and how it learns more
+
+  /** a button that somebody has given another job is no longer called by the job it had */
+  private recall(hand: Hand): void { const own = hand.own = this.book.of(hand.id); hand.signs = own?.signs ?? (own?.taught ? 'plain' : signsOf(hand.id)); }
+
+  private learn(hand: Hand, pad: Gamepad, now: number): void {
+    const { teacher } = this; if (!teacher) return;
+    teacher.look(pad, now); if (teacher.asks) return;
+    const { taught, wheel } = teacher; this.teacher = null;
+    if (!Object.keys(taught).length) return;
+    this.active = pad; this.note({ taught, wheel, signs: undefined }); this.use('gamepad');
+  }
+
+  /** something new about the controller of that page. Whatever is held down just now was meant for that page, and must not count as pressed again */
+  private note(edit: OwnPad | null): void {
+    const pad = this.latest, hand = pad && this.pads.get(pad.index); if (!pad || !hand) return;
+    this.book.change(hand.id, edit);
+    for (const other of this.pads.values()) if (other.id === hand.id) this.recall(other);
+    hand.known = readPad(pad, hand.state, hand.own); this.repeatWay = wayOf(hand.state);
+    if (this.device === 'gamepad' && this.active?.index === pad.index) this.use('gamepad');
+  }
+
+  /** for the page about the controller */
+  readonly host: PadHost = {
+    view: (): PadView => {
+      const pad = this.latest, hand = pad ? this.pads.get(pad.index) : undefined, { teacher } = this, own = hand?.own, state = hand?.state;
+      const lit = pad ? pad.buttons.flatMap((b, i) => b.pressed || b.value > 0.1 ? [b.value > 0 && b.value < 1 ? `${i} (${b.value.toFixed(2)})` : String(i)] : []) : [];
+      return {
+        state: pad ? hand?.known ? 'known' : 'new' : this.barred ? 'barred' : 'none',
+        name: pad ? nameOf(pad.id) : '',
+        detail: pad ? [pad.id, `${pad.mapping || 'not sorted'} \u00b7 ${pad.axes.length} axes \u00b7 ${pad.buttons.length} buttons`, pad.axes.map(v => v.toFixed(2)).join('  '), lit.length ? `Down: ${lit.join('  ')}` : 'Nothing is down'] : [],
+        signs: hand?.signs ?? 'letters', own: !!own, wheel: !!own?.wheel,
+        steer: state ? this.steering(hand!) : 0, go: state?.rt ?? 0, brake: state?.lt ?? 0,
+        making: move => !!state && !teacher && !!hand?.known && making(state, move), knows: move => teacher ? !!teacher.taught[move] : !own?.taught || !!own.taught[move],
+        asks: teacher?.asks ?? null, heard: !!teacher?.heard, taken: teacher?.taken ?? null,
+      };
+    },
+    teach: on => {
+      const pad = this.latest, hand = pad && this.pads.get(pad.index); if (!pad || !hand) return;
+      this.teacher = on ? new Teacher(pad.id) : null;
+      if (!on) { hand.known = readPad(pad, hand.state, hand.own); this.repeatWay = wayOf(hand.state); }
+    },
+    skip: () => { this.teacher?.skip(); },
+    forget: () => this.note(null),
+    signs: signs => this.note({ signs }),
+    wheel: wheel => this.note({ wheel }),
+  };
+
+  /** a stick has a middle that does nothing; a wheel goes straight only when it is held straight */
+  private steering({ state, own }: Hand): number {
+    return clamp(Number(!!(state.buttons & RIGHT)) - Number(!!(state.buttons & LEFT)) + (own?.wheel ? state.x : stickCurve(state.x)), -1, 1);
+  }
+
+  private padActions(state: PadState, pressed: number, dt: number, engaged: boolean): void {
+    const screen = this.ui.screen, way = wayOf(state);
     if (screen === 'drive') {
       this.repeatWay = way; this.repeatScreen = screen;
       if (engaged && this.actions.skipIntro()) return;
       if (pressed & MENU) { this.ui.nav('start', 'gamepad'); return; }
-      if (pressed & (A | B | LB | RB)) {
-        // These also have menu meanings; the driving screen ignores them.
-        if (pressed & A) this.ui.nav('ok', 'gamepad');
-        if (pressed & B) this.ui.nav('back', 'gamepad');
-        if (pressed & LB) this.ui.nav('tabL', 'gamepad');
-        if (pressed & RB) this.ui.nav('tabR', 'gamepad');
-      }
-      if (pressed & X) this.shiftDown = true;
-      if (pressed & B) this.shiftUp = true;
-      if (pressed & Y) this.actions.camera();
-      if (pressed & VIEW) this.actions.reset();
+      if (pressed & GEAR_DOWN) this.shiftDown = true;
+      if (pressed & GEAR_UP) this.shiftUp = true;
+      if (pressed & CAMERA) this.actions.camera();
+      if (pressed & ROAD) this.actions.reset();
       if (pressed & UP) this.actions.photo();
       return;
     }
     let nav: NavInput | undefined;
     if (screen === 'title') { if (pressed || engaged && Math.max(state.lt, state.rt) > 0.5) this.ui.nav('ok', 'gamepad'); return; }
-    if (pressed & A) nav = 'ok';
-    else if (pressed & B) nav = 'back';
+    if (pressed & OK) nav = 'ok';
+    else if (pressed & BACK) nav = 'back';
     else if (pressed & MENU) nav = 'start';
-    else if (pressed & LB) nav = 'tabL';
-    else if (pressed & RB) nav = 'tabR';
-    else if (way && (way !== this.repeatWay || this.repeatScreen === screen && now >= this.repeatAt)) {
-      for (let i = 0; i < 4; i++) if (way & directionBits[i]) { nav = directions[i]; break; }
-      this.repeatAt = now + (way === this.repeatWay ? 0.11 : 0.36);
+    else if (pressed & PAGE_L) nav = 'tabL';
+    else if (pressed & PAGE_R) nav = 'tabR';
+    else if (way && (way !== this.repeatWay || this.repeatScreen === screen && (this.repeatIn -= Math.min(dt, 0.05)) <= 0)) {
+      for (let i = 0; i < 4; i++) if (way & WAYS[i]!) { nav = directions[i]; break; }
+      this.repeatIn = way === this.repeatWay ? 0.11 : 0.36;
       this.repeatScreen = screen;
     }
     this.repeatWay = way;
     if (nav) this.ui.nav(nav, 'gamepad');
     if (screen === 'photo') {
       const x = stickCurve(state.rx), y = stickCurve(state.ry), zoom = state.lt - state.rt;
-      if (state.buttons & RS) this.actions.photoOrbit(0, 0, zoom * dt, -y * dt * 4, x * dt);
+      if (state.buttons & TILT) this.actions.photoOrbit(0, 0, zoom * dt, -y * dt * 4, x * dt);
       else this.actions.photoOrbit(-x * dt * 1.8, -y * dt, zoom * dt, 0, 0);
     }
   }
 
   get lookBack(): boolean {
     if (this.device === 'keyboard') return this.keys.has('KeyV');
-    return this.device === 'gamepad' && !!(this.active && (this.pads.get(this.active.index)!.buttons & LB));
+    return this.device === 'gamepad' && !!(this.hand && this.hand.state.buttons & LOOK);
   }
+
+  private get hand(): Hand | undefined { return this.active ? this.pads.get(this.active.index) : undefined; }
 
   get horn(): boolean {
     if (this.device === 'touch') return this.ui.touch.active && this.ui.touch.horn;
     if (this.device === 'keyboard') return this.keys.has('KeyB');
-    return !!(this.active && (this.pads.get(this.active.index)!.buttons & (RB | RS)));
+    return !!(this.hand && this.hand.state.buttons & HORN);
   }
 
   step(speed: number, dt: number): Controls {
@@ -263,9 +299,9 @@ export class GameInput {
       out.steer = touch.active ? touch.steer : 0; out.throttle = touch.active ? touch.throttle : 0;
       out.brake = touch.active ? touch.brake : 0; out.handbrake = touch.active ? touch.handbrake : 0;
     } else if (this.device === 'gamepad') {
-      const s = this.active && this.pads.get(this.active.index);
-      out.steer = s ? clamp(((s.buttons & RIGHT) ? 1 : 0) - ((s.buttons & LEFT) ? 1 : 0) + stickCurve(s.x), -1, 1) : 0;
-      out.throttle = s?.rt ?? 0; out.brake = s?.lt ?? 0; out.handbrake = Number(!!(s && (s.buttons & A)));
+      const { hand } = this, s = hand?.state;
+      out.steer = hand ? this.steering(hand) : 0;
+      out.throttle = s?.rt ?? 0; out.brake = s?.lt ?? 0; out.handbrake = Number(!!(s && s.buttons & HAND));
     } else {
       const target = Number(keys.has('ArrowRight') || keys.has('KeyD')) - Number(keys.has('ArrowLeft') || keys.has('KeyA'));
       this.steer = smoothSteering(this.steer, target, speed, dt);

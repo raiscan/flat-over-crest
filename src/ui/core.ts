@@ -1,10 +1,10 @@
 /** What every screen shares: the context, the prompt bar and the two kinds of list. */
 
 import type { Portrait } from './portrait.ts';
-import type { PlaceId, Settings } from '../contracts.ts';
-import type { InputDevice, NavInput, UIHost, UIScreen } from './types.ts';
+import type { PlaceId, Settings, StageSpec, TyreId } from '../contracts.ts';
+import type { InputDevice, NavInput, PadMove, PadSigns, UIHost, UIScreen } from './types.ts';
 import { add, clear, h, toggle, type Child } from './dom.ts';
-import { emblem, icon } from './glyphs.ts';
+import { emblem, icon, type IconName } from './glyphs.ts';
 
 export interface Screen {
   readonly el: HTMLElement;
@@ -16,12 +16,28 @@ export interface Screen {
   place?(): PlaceId | null;
   /** the device changed: redraw prompts */
   refresh?(): void;
+  /** what to read out here, if it is not simply the thing with the focus and the line about it (aloud.ts) */
+  says?(): string[];
+}
+
+/** an event that is about to begin */
+export interface Plan {
+  spec: StageSpec;
+  go(): void;
+  /** what it belongs to, instead of the name of the place: "Village Cup, road 1 of 3" */
+  over?: string;
+  /** who is raced against */
+  against?: string;
+  /** where Back leads after a run has ended here; otherwise it is wherever one came from */
+  from?: UIScreen;
 }
 
 export interface Ctx {
   readonly host: UIHost;
   readonly root: HTMLElement;
   device: InputDevice;
+  /** what stands on the buttons of the controller */
+  signs: PadSigns;
   /** go to a menu screen; `remember` keeps the current one to come back to */
   open(screen: UIScreen, remember?: boolean): void;
   /** back to the screen that opened this one */
@@ -30,12 +46,25 @@ export interface Ctx {
   /** change settings through a function on a copy */
   change(edit: (s: Settings) => void): void;
   toast(text: string): void;
+  /** a page has changed by itself: there may be something new to read out */
+  look(): void;
   /** the menus are open in the middle of a run */
   racing(): boolean;
+  /** the stage the player is about to drive, as far as anyone knows: the last one looked at, otherwise the first without a medal */
+  mind(): StageSpec;
+  consider(spec: StageSpec): void;
+  /** the player has just chosen tyres for a road that asks for these: the team leaves them on, right or wrong */
+  insist(road: TyreId): void;
+  /** just before the start: tyres left over from another kind of road come off. Nobody has to remember that */
+  suit(spec: StageSpec): void;
+  /** the last page before an event: car, set-up and help, and then Go! */
+  ready(plan: Plan): void;
   /** feed a navigation input as if a key had been pressed (prompts clicked with the mouse) */
   press(input: NavInput): void;
   /** the player's own car, as it stood in the garage a moment ago */
   readonly portrait: Portrait;
+  /** the game has just been opened, and its first scenery is still on its way */
+  arriving: boolean;
 }
 
 // ------------------------------------------------------------------------------------------------ prompts
@@ -50,14 +79,27 @@ export interface PromptDef {
 /** prompts that merely say how to move about: pointless when the player can click what they mean */
 const KEY_HINTS = new Set(['Choose', 'Change', 'Move', 'Stage', 'Page', 'Speed']);
 
-const PAD_GLYPH: Record<NavInput, string> = { ok: 'A', back: 'B', start: 'Menu', tabL: 'LB', tabR: 'RB', up: '', down: '', left: '', right: '' };
-const KEY_GLYPH: Record<NavInput, string> = { ok: 'Enter', back: 'Esc', start: 'Esc', tabL: 'Q', tabR: 'E', up: '', down: '', left: '', right: '' };
+/** what stands on each button, by what the button does. A colon: that sign is drawn */
+type Button = Exclude<PadMove, 'left' | 'right' | 'up' | 'down'>;
+const SHAPES: Record<Button, string> = { hand: ':cross', back: ':circle', gearUp: ':circle', gearDown: ':square', camera: ':triangle', look: 'L1', horn: 'R1', brake: 'L2', go: 'R2', road: 'Create', menu: 'Options' };
+const SIGN: Record<PadSigns, Record<Button, string>> = {
+  letters: { hand: 'A', back: 'B', gearUp: 'B', gearDown: 'X', camera: 'Y', look: 'LB', horn: 'RB', brake: 'LT', go: 'RT', road: 'View', menu: 'Menu' },
+  shapes: SHAPES, older: { ...SHAPES, road: 'Share' },
+  turned: { hand: 'B', back: 'A', gearUp: 'A', gearDown: 'Y', camera: 'X', look: 'L', horn: 'R', brake: 'ZL', go: 'ZR', road: '\u2212', menu: '+' },
+  plain: { hand: ':check', back: ':leave', gearUp: ':up', gearDown: ':down', camera: ':camera', look: ':eye', horn: ':horn', brake: 'Brake', go: 'Go', road: ':reset', menu: ':pause' },
+};
+export function padKey(signs: PadSigns, button: Button): HTMLElement {
+  const sign = SIGN[signs][button];
+  return sign[0] === ':' ? h('span', 'foc-key pad drawn', icon(sign.slice(1) as IconName)) : h('span', 'foc-key pad' + (sign.length > 1 ? ' wide' : ''), sign);
+}
+
+const NAV_BUTTON: Partial<Record<NavInput, Button>> = { ok: 'hand', back: 'back', start: 'menu', tabL: 'look', tabR: 'horn' };
+const KEY_GLYPH: Partial<Record<NavInput, string>> = { ok: 'Enter', back: 'Esc', start: 'Esc', tabL: 'Q', tabR: 'E' };
 
 /** the drawn key or button for an input on the current device */
 export function keyGlyph(ctx: Ctx, nav: NavInput, navB?: NavInput): HTMLElement {
-  const pad = ctx.device === 'gamepad';
-  const text = pad ? PAD_GLYPH[nav] : KEY_GLYPH[nav];
-  if (text) return h('span', 'foc-key' + (pad ? (text.length > 1 ? ' pad wide' : ' pad') : ''), text);
+  const pad = ctx.device === 'gamepad', button = NAV_BUTTON[nav];
+  if (button) return pad ? padKey(ctx.signs, button) : h('span', 'foc-key', KEY_GLYPH[nav]!);
   const key = h('span', 'foc-key' + (pad ? ' pad wide' : ''));
   key.appendChild(icon(nav as 'left' | 'right' | 'up' | 'down'));
   if (navB) key.appendChild(icon(navB as 'left' | 'right' | 'up' | 'down'));
@@ -105,8 +147,8 @@ export class BigList {
   private mark: HTMLElement;
   private rows: HTMLElement[] = [];
   index = 0;
-  constructor(private ctx: Ctx, private items: BigItem[], private small = false) {
-    this.el = h('div', 'foc-list' + (small ? ' small' : ''));
+  constructor(private ctx: Ctx, private items: BigItem[], small = false) {
+    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
     this.mark = h('div', 'mark');
     this.el.appendChild(this.mark);
     this.blurb = h('p', 'foc-blurb rise');
@@ -128,14 +170,45 @@ export class BigList {
     if (sound && i !== this.index) this.ctx.host.sound('move');
     this.index = i;
     this.rows.forEach((r, k) => toggle(r, 'is-focus', k === i));
-    const rowH = this.small ? 78 : 96, markH = this.small ? 46 : 58;
-    this.mark.style.transform = `translateY(calc(var(--u)*${i * rowH + (rowH - markH) / 2 + 3}))`;
+    this.mark.style.transform = `translateY(calc(var(--row)*${i} + (var(--row) - var(--mark))/2 + var(--u)*3))`;
     this.blurb.textContent = this.items[i].blurb;
   }
   nav(input: NavInput): boolean {
     if (input === 'up') this.focus(this.index - 1);
     else if (input === 'down') this.focus(this.index + 1);
     else if (input === 'ok') { this.ctx.host.sound('select'); this.items[this.index].act(); }
+    else return false;
+    return true;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ what next
+
+/** the things to do next, side by side at the foot of a page */
+export class ActionBar {
+  readonly el = h('div', 'foc-actions rise');
+  private items: { act: () => void; el: HTMLElement }[] = [];
+  private index = 0;
+  constructor(private ctx: Ctx) {}
+  set(actions: { label: string; act: () => void }[], focus = 0): void {
+    clear(this.el);
+    this.items = actions.map(({ label, act }, i) => {
+      const el = h('button', 'foc-action', label); el.type = 'button';
+      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i); });
+      el.addEventListener('click', () => { this.focus(i); this.ctx.host.sound('select'); act(); });
+      this.el.appendChild(el); return { act, el };
+    });
+    this.index = -1; this.focus(focus);
+  }
+  private focus(i: number): void {
+    const n = this.items.length; i = (i + n) % n;
+    if (this.index >= 0 && i !== this.index) this.ctx.host.sound('move');
+    this.index = i; this.items.forEach((a, k) => toggle(a.el, 'is-focus', k === i));
+  }
+  nav(input: NavInput): boolean {
+    if (input === 'left' || input === 'up') this.focus(this.index - 1);
+    else if (input === 'right' || input === 'down') this.focus(this.index + 1);
+    else if (input === 'ok') { this.ctx.host.sound('select'); this.items[this.index]?.act(); }
     else return false;
     return true;
   }
@@ -155,7 +228,7 @@ export interface FormRow {
   /** an action row: OK does this */
   act?: () => void;
   /** swatches to choose from: colours, the current one, and what a choice does */
-  swatches?: { colours: string[]; current: () => string; pick: (c: string) => void; /** the name of the chosen one, written beside them */ name?: () => string; cls?: string };
+  swatches?: { colours: string[]; /** how a colour is drawn, if it is more than a colour */ look?: (c: string) => string; current: () => string; pick: (c: string) => void; /** the name of the chosen one, written beside them */ name?: () => string; cls?: string };
   /** one mark per choice (the cars in the garage): which is lit, a class for each, and what a click does. Left and right use step */
   marks?: { cls: string[]; current: () => number; pick: (i: number) => void };
   /** true while the row should not be there at all */
@@ -189,7 +262,7 @@ export class Form {
     if (r.swatches) {
       const sw = r.swatches, box = h('div', 'foc-swatches' + (sw.cls ? ' ' + sw.cls : ''));
       const els = sw.colours.map(c => {
-        const b = h('button', 'foc-swatch'); b.type = 'button'; b.style.background = c;
+        const b = h('button', 'foc-swatch'); b.type = 'button'; b.style.background = sw.look?.(c) ?? c;
         b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); sw.pick(c); this.ctx.host.sound('move'); this.update(); });
         box.appendChild(b);
         return b;
@@ -207,7 +280,7 @@ export class Form {
       l.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(-1); });
       rr.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(1); });
       const els = mk.cls.map((c, k) => {
-        const b = h('button', 'foc-mark ' + c, icon(c.includes('star') ? 'star' : 'dot')); b.type = 'button';
+        const b = h('button', 'foc-mark ' + c, icon(c.includes('lock') ? 'lock' : c.includes('star') ? 'star' : 'dot')); b.type = 'button';
         b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); if (mk.current() !== k) { mk.pick(k); this.ctx.host.sound('move'); } this.update(); });
         box.appendChild(b);
         return b;

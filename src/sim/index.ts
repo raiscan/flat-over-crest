@@ -1,11 +1,11 @@
-import type { CarId, Ground, SimEvent, StageData } from '../contracts';
+import type { CarId, Fit, Ground, SimEvent, StageData } from '../contracts';
 import { createBot } from './driver';
 import { createVehicle } from './vehicle';
 
 export { createBot, createVehicle };
 
-export function referenceTime(stage: StageData, ground: Ground, skill: number, id: CarId = 'vesper'): number {
-  const car = createVehicle(stage,ground,id), bot = createBot(stage,skill,id);
+export function referenceTime(stage: StageData, ground: Ground, skill: number, id: CarId = 'vesper', fit?: Fit): number {
+  const car = createVehicle(stage,ground,id,fit), bot = createBot(stage,skill,id,fit);
   const events: SimEvent[] = [];
   const dt = 1/60;
   for (let frame=1; frame<=60*(30+stage.road.length/3); frame++) {

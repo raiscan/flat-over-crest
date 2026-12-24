@@ -8,13 +8,22 @@ co-driver calling the corners. It's a hobby project, made for fun.
 | ![Low sun, tall pines and a cloud of dust](assets/ui/stages/jarvi-1.webp) | ![Northern lights over a frozen forest](assets/ui/stages/fjell-2.webp) |
 | ![Sun through mist in a Scottish forest](assets/ui/stages/glen-1.webp) | ![Red dirt and thorn trees](assets/ui/stages/terra-2.webp) |
 | ![A hairpin in the rain](assets/ui/stages/col-2.webp) | ![Blue dusk on snow](assets/ui/stages/fjell-1.webp) |
+| ![Cherry blossom over a mountain road](assets/ui/stages/sakura-1.webp) | ![A river of lava beside a black road](assets/ui/stages/lava-1.webp) |
+| ![Evening light on the savanna](assets/ui/stages/savanna-1.webp) | ![Fairy lights in a snowy wood](assets/ui/stages/noel-1.webp) |
 
 Those pictures are the game itself, taken with its own photo mode.
 
-- **Five places, two stages each:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt.
+- **Ten places, two stages each:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
+  a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
-- **Four cars** with their own cabins, engines and ways of driving, and more on the way.
-- **Medals, ghosts, replays, photo mode**, five cameras, keyboard, controller or touch.
+- **Ten cars** with their own cabins, engines and ways of driving: four from the start, six to win. More on the way.
+- **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.
+- **Coins, cups and prizes:** every finish brings coins, a medal on both roads of a place wins its cup, and every cup comes with a new car. Coins buy stronger engines, gold paint and silly horns.
+- **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
+- **Co-drivers to choose from**, each with a temper and a bad radio. They call the corners, and they have opinions.
+- **Medals, ghosts, replays, photo mode**, five cameras.
+- **Keyboard, touch or any controller.** The game can be shown a controller or a steering wheel that it doesn't know.
+- **For people who can't read yet:** the menus can read themselves aloud.
 - **Its own WebGL2 renderer**, with no engine and no runtime dependencies.
 
 ## Run it
@@ -35,17 +44,23 @@ bun run dev          # http://127.0.0.1:5199, always the live source
 | `bun test` | the tests; some generate whole stages and need a few minutes and about 6 GB of memory. `bun test test/ui test/game` is quick |
 | `bun tools/shaders.ts` | every shader through the compiler, half a second (needs `glslangValidator`) |
 
+## Two players
+
+`./Two\ players.sh` serves the game to the computers in the house and says what to open on them. Both choose "Two players": one stage, both cars on the road, bumping allowed.
+One computer keeps the table they meet at (`tools/lan.ts`, port 5200); each computer drives its own car and tells the other where it is, sixty times a second.
+
 ## Where things are
 
 | | |
 |---|---|
 | `src/contracts.ts` | what the parts promise each other; read this first. Most folders below hold a `NOTES.txt` |
 | `src/stage` | seed → road, land, forest, water, pace notes, medal times (runs in a worker) |
-| `src/sim` | the car: tyres, suspension, engine, damage, driving help (off, a little, normal, a lot); `driver.ts` drives by itself |
+| `src/sim` | the car: tyres, suspension, engine, damage, eight kinds of driving help from ABS to steering along; `driver.ts` drives by itself |
 | `src/gfx` | the renderer: sky and air, ground, plants, car, water, reflections, lamps, dust, rain, snow, film look |
 | `src/audio` | engine, tyres, weather, co-driver, music; all mixed live |
 | `src/game` | rules, cameras, controls, records, ghost, replay |
 | `src/ui` | menus, display, photo mode |
+| `src/net` | two players: the table and its rules, the line, the common clock, the other car made smooth; `src/game/duel.ts` is the race |
 | `art` | how each asset is made (Python, Blender) and where the scans and recordings come from |
 | `assets` | the finished assets |
 
@@ -69,14 +84,18 @@ at `/usr/bin/chromium` or wherever `CHROMIUM` says:
 | `tools/scenes.ts` | a list of photographs, also the ones in the stage menu |
 | `tools/album.ts` | every camera, a crash, the finish, the replay |
 | `tools/states.ts` | a whole run in seconds, then its ghost; a car in the lake |
-| `tools/screens.ts` | every menu page |
+| `tools/screens.ts` | a walk through every page, the shop and a stage; with `--blind` it needs no graphics card |
+| `tools/monkey.ts` | a small child presses everything for some minutes: does anything break or get stuck? Also with `--blind` |
+| `tools/carphotos.ts` | the photograph of every car for the page with the cups |
 | `tools/speed.ts` | how long the graphics card needs, part by part |
 | `tools/endurance.ts` | stage after stage in one sitting: does memory stay level, is a file missing |
 | `tools/foxshot.ts` | the same game photographed inside Zen or Firefox |
 | `tools/publish-check.ts` | the finished build, hosted and offline |
+| `tools/two.ts` | a whole meeting of two players, both sides photographed at the same moment, also over a bad line (`tools/slow.ts`) |
 
-Two tools look at the driving instead of the picture: `tools/medals.ts --check` (is every medal within reach) and
-`tools/clumsy.ts` (four clumsy drivers, a child among them, on all ten stages).
+Three tools look at the driving instead of the picture: `tools/medals.ts --check` (is every medal within reach),
+`tools/clumsy.ts` (four clumsy drivers, a child among them, on every stage) and `tools/setups.ts` (what each kind of
+tyres, springs, gears and engine gains or loses).
 
 In the browser console, `game` offers the same handles: `game.drive('bot')`, `game.teleport(0.5 * game.state.length)`, `game.photo([2.5, 0.1, 7])`.
 Settings and records live in `localStorage` under `foc.v1.*`.

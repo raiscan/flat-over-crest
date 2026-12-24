@@ -48,3 +48,6 @@ The delivered maps and geometry adapt CC0 assets. [Poly Haven licence](https://p
 | terra_noon | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | CC0 |
 | fjell_dusk | [Qwantani Dusk 1 (Pure Sky)](https://polyhaven.com/a/qwantani_dusk_1_puresky) | Greg Zaal, Jarod Guest | CC0 |
 | fjell_night | [Qwantani Night (Pure Sky)](https://polyhaven.com/a/qwantani_night_puresky) | Greg Zaal, Jarod Guest | CC0 |
+| gravel_black | [Gravelly Sand](https://polyhaven.com/a/gravelly_sand) | Dario Barresi | CC0 |
+| lava_dusk | [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Dimitrios Savva, Greg Zaal, Jarod Guest | CC0 |
+| lava_ash | [Snow Field 2 (Pure Sky)](https://polyhaven.com/a/snow_field_2_puresky) | Jarod Guest, Sergej Majboroda | CC0 |

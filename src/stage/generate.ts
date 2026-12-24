@@ -24,20 +24,21 @@ function helpers(count: number): Helper[] {
   const out: Helper[] = [];
   for (let i = 0; i < count; i++) {
     const w = spawnWorker('stage'); if (!w) break;
-    let next = 1; const waiting = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
+    let next = 1, over = false; const waiting = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
     w.onmessage = e => { const { id, error, result } = e.data, p = waiting.get(id); waiting.delete(id); if (!p) return; if (error) p.bad(new Error(error)); else p.ok(result); };
     w.onerror = e => { for (const p of waiting.values()) p.bad(new Error(e.message || 'stage worker failed')); waiting.clear(); };
-    out.push({ send: (job, transfer = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, { ok, bad }); w.postMessage({ ...job, id }, transfer); }), stop: () => w.terminate() });
+    out.push({ send: (job, transfer = []) => new Promise((ok, bad) => { if (over) { bad(new Error('stopped')); return; } const id = next++; waiting.set(id, { ok, bad }); w.postMessage({ ...job, id }, transfer); }), stop: () => { over = true; w.terminate(); for (const p of waiting.values()) p.bad(new Error('stopped')); waiting.clear(); } });
   }
   return out;
 }
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
-/** same seed, same stage: with workers or without them */
-export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}): Promise<StageData> {
+/** same seed, same stage: with workers or without them. `stop`: nobody wants it any more */
+export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}, stop?: AbortSignal): Promise<StageData> {
   const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1)));
-  try { return crew.length >= 2 ? await withCrew(spec, crew, onProgress) : await alone(spec, onProgress); }
-  catch (problem) { if (!crew.length) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, onProgress); }
+  stop?.addEventListener('abort', () => { for (const h of crew) h.stop(); }); const say: Progress = (done, label) => { if (stop?.aborted) throw new Error('stopped'); onProgress(done, label); };
+  try { return crew.length >= 2 ? await withCrew(spec, crew, say) : await alone(spec, say); }
+  catch (problem) { if (!crew.length || stop?.aborted) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, say); }
   finally { for (const h of crew) h.stop(); }
 }
 

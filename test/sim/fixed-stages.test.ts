@@ -4,6 +4,7 @@ import { knownMedals } from '../../src/game/medals';
 import { medalTimes } from '../../src/game/rules';
 import { referenceTime } from '../../src/sim';
 import { createGround, generateStage, STAGES } from '../../src/stage';
+import { PLACE } from '../../src/stage/places';
 import { lap } from './measure';
 
 // Generate the actual roads so a stale development cache cannot mask changes
@@ -28,7 +29,7 @@ for (const spec of STAGES) {
     // The alpine hairpins should erase most of the straight-line advantage.
     for (const id of ['trophee','dorata'] as const) {
       const ratio = times[id]/times.vesper;
-      expect(ratio,id+' pace').toBeWithin(spec.place==='col' ? .97 : .92,1.03);
+      expect(ratio,id+' pace').toBeWithin(PLACE[spec.place].like==='col' ? .97 : .92,1.03);
       if (spec.place==='jarvi') expect(ratio).toBeLessThan(1);
     }
   }, 60000);

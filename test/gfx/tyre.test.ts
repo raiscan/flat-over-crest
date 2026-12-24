@@ -1,0 +1,27 @@
+import { expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { CARS } from '../../src/contracts.ts';
+import { outline } from '../../src/gfx/carmodel.ts';
+import { parseGLB } from '../../src/gfx/glb.ts';
+
+/** a tyre 20 cm wide: `rings` = how far across and how far out, all the way round */
+const tyre = (rings: [number, number][]) => Float32Array.from(rings.flatMap(([x, r]) => Array.from({ length: 24 }, (_, i) => i * Math.PI / 12).flatMap(a => [x, r * Math.sin(a), r * Math.cos(a)])));
+
+test('the road tyre is the gravel tyre with its grooves filled', () => {
+  // blocks out to 32 cm, grooves 8 mm deep between them, a shoulder that falls away, the side wall
+  const rings: [number, number][] = [[0, .32], [.02, .312], [.04, .32], [.06, .311], [.08, .318], [.1, .306], [.1, .25]], o = outline(tyre(rings)), at = (ring: number) => [o.under[ring * 24], o.lean[ring * 24]];
+  expect(o.radius).toBeCloseTo(.32, 5); expect(o.half).toBeCloseTo(.1, 5);
+  expect(at(0)).toEqual([0, 1]); expect(at(1)).toEqual([80, 1]); expect(at(2)[0]).toBe(0);
+  expect(at(3)[0]).toBeWithin(79, 82); expect(at(4)[0]).toBe(0); expect(at(5)[1]).toBeGreaterThan(at(3)[1]); // leans more towards the edge
+  expect(at(6)).toEqual([0, 0]); // the side wall is not tread
+});
+
+for (const id of CARS) for (const file of ['car', 'car_lod1', 'car_lod2']) {
+  const path = `assets/car/${id}/${file}.glb`;
+  if (existsSync(path)) test(`${id} ${file}: a string round the tyre lies close to it`, () => {
+    const raw = readFileSync(path), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), part = nodes.find(n => n.name.startsWith('wheel_FL'))!.parts.find(p => p.material === 'tyre')!, o = outline(part.position);
+    expect(o.radius).toBeWithin(.28, .37); expect(o.half).toBeWithin(.08, .17);
+    let tread = 0; for (let i = 0; i < o.lean.length; i++) if (o.lean[i]) { tread++; expect(o.under[i]).toBeLessThan(230); expect(Math.hypot(part.position[i * 3 + 1], part.position[i * 3 + 2]) + o.under[i] / 1e4).toBeLessThan(o.radius + 1e-3); }
+    expect(tread / o.lean.length).toBeWithin(.15, .98);
+  });
+}

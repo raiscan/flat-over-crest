@@ -3,6 +3,8 @@ import { fetchJSON } from '../../shared/files.ts';
 import { boxVisible } from '../frame.ts';
 import type { Device, Mesh, Tex } from '../gl.ts';
 import type { IdList } from '../ids.ts';
+import { PLACE } from '../../stage/places.ts';
+import { lateLook } from '../place/index.ts';
 import { GROUNDS } from '../places.ts';
 import type { Drawable, Renderer } from '../renderer.ts';
 import { compileSurface, type SurfacePrograms } from '../surface.ts';
@@ -102,7 +104,7 @@ class Verge implements Cover {
   private readonly foliage: Tex;
   private exclusions: Tex | null = null;
   private palette = new Float32Array(8 * 3);
-  private place = 0;
+  private place = 0; private verge: [number, number, number, number] = [0, 0, 0, 0]; private lane = 0; private fresh = 0;
   private fraction = new Float32Array(3);
   // Bounds per 2, 4 and 8 m square near the road, coarsest alone in the
   // distance. Include both ends of the terrain morph when testing visibility.
@@ -124,7 +126,7 @@ class Verge implements Cover {
     ];
   }
   async load(stage: StageData) {
-    this.place = PLACES.indexOf(stage.spec.place);
+    const late = lateLook(stage.spec.place), own = late?.cover; this.place = PLACES.indexOf(own?.as ?? PLACE[stage.spec.place].like); this.lane = own?.lane ? 1 : 0; this.verge = late?.verge ?? [0, 0, 0, 0]; this.fresh = late?.fresh ?? 0;
     const materials = await fetchJSON<Record<string, { averageAlbedoRgb: number[] }>>('ground/ground.json');
     GROUNDS[stage.spec.place].layers.forEach((l, i) => {
       const a = materials[l.name].averageAlbedoRgb;
@@ -210,7 +212,7 @@ class Verge implements Cover {
       if (p !== last) {
         p.use().t('uTileH', t.heights).t('uTileS', t.shape).t('uTileM', t.mask).t('uTileInfo', t.info)
           .t('uBlocked', this.exclusions).t('uTufts', this.foliage).v('uGround', this.palette)
-          .i('uPlace', this.place).f('uEye', eye[0], eye[1], eye[2], 1 / (Math.min(1.5, this.reach) * (slot ? 1 : Math.min(2.2, this.r.view.zoom))));
+          .i('uPlace', this.place).f('uLane', this.lane).f('uFresh', this.fresh).f('uVerge', ...this.verge).f('uEye', eye[0], eye[1], eye[2], 1 / (Math.min(1.5, this.reach) * (slot ? 1 : Math.min(2.2, this.r.view.zoom))));
         last = p;
       }
       ids.bind(p, b.base[slot]);

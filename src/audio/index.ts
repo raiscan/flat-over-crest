@@ -1,4 +1,4 @@
-import type { CarId, GameAudio, PlaceId, Volumes } from '../contracts';
+import type { CarId, CoDriverId, GameAudio, HornKind, PlaceId, Volumes } from '../contracts';
 import { setFileBase } from '../shared/files';
 import { AudioLibrary } from './library';
 import { RallyAudio } from './mixer';
@@ -11,8 +11,9 @@ export function createAudio(baseUrl: string): GameAudio {
   let ctx: AudioContext | undefined;
   let mixer: RallyAudio | undefined;
   let volumes: Volumes | undefined;
-  let car: CarId = 'vesper';
+  let car: CarId = 'vesper', horn: HornKind = 'own';
   let track: 'menu' | 'results' | 'none' = 'none';
+  let settling: ReturnType<typeof setTimeout> | undefined;
 
   return {
     async unlock() {
@@ -20,7 +21,7 @@ export function createAudio(baseUrl: string): GameAudio {
         ctx = new AudioContext({ latencyHint: 'interactive' });
         const resume = ctx.resume();
         mixer = new RallyAudio(ctx, library);
-        mixer.setCar(car);
+        mixer.setCar(car); mixer.setHorn(horn);
         if (volumes) mixer.setVolumes(volumes);
         const visibility = () => mixer?.setHidden(document.hidden);
         if (typeof document !== 'undefined') {
@@ -49,11 +50,21 @@ export function createAudio(baseUrl: string): GameAudio {
       mixer?.setCar(next);
     },
 
+    setHorn(kind) { horn = kind; mixer?.setHorn(kind); },
+
     update(dt, frame) { mixer?.update(dt, frame); },
     event(event) { mixer?.event(event); },
-    speak(clips, urgent) { mixer?.speak(clips, urgent); },
+    speak(clips, urgent, beat) { mixer?.speak(clips, urgent, beat); },
+    setCoDriver(id: CoDriverId) {
+      if (!library.voice.use(id) || !pendingPlaces.size) return; // the first prepare() brings the voice along
+      // whoever flicks through the voices only gets the one they stay with
+      clearTimeout(settling);
+      settling = setTimeout(() => { void (ctx ? library.voice.prepare(ctx, stage) : library.voice.prefetch(stage)); }, 700);
+    },
+    hello(id) { mixer?.hello(id); },
+    read(texts) { mixer?.read(texts); },
     ui(sound) { mixer?.ui(sound); },
-    honk() { mixer?.honk(); },
+    honk(kind) { mixer?.honk(kind); },
     music(next) {
       track = next;
       mixer?.music(next);

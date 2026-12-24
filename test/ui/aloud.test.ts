@@ -1,0 +1,48 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { close, open, type El } from './page.ts';
+import { DEFAULTS } from '../../src/game/records.ts';
+import { wordId } from '../../src/shared/words.ts';
+import { STAGES } from '../../src/stage/stages.ts';
+import { Reader } from '../../src/ui/aloud.ts';
+import type { Ctx, Screen } from '../../src/ui/core.ts';
+import { GarageScreen, MainMenu, PauseScreen } from '../../src/ui/menus.ts';
+import { SetupScreen } from '../../src/ui/setup.ts';
+import { ShopScreen } from '../../src/ui/shop.ts';
+import type { NavInput } from '../../src/ui/types.ts';
+
+beforeAll(open); afterAll(close);
+
+test('a recording is found by its text', () => {
+  expect(['Pas de l\u2019Orage', "Pas de l'Orage", 'Norrfjäll', 'Snow!', 'You won it! And with it comes \u2026', '  A bit of both. '].map(wordId)).toEqual(['pas-de-lorage', 'pas-de-lorage', 'norrfjall', 'snow', 'you-won-it-and-with-it-comes', 'a-bit-of-both']);
+});
+
+/** what is read out on a page: once it has been opened, and after each of these keys */
+async function heard(make: (ctx: Ctx) => Screen, ...keys: NavInput[]): Promise<string[]> {
+  const s = structuredClone(DEFAULTS), said: string[][] = [], owns = new Set(['car:vesper', 'car:tarn', 'horn:own']); s.car = 'vesper';
+  const host = { sound() {}, honk() {}, stages: STAGES, record: () => null, purse: { coins: 3, cups: {}, fresh: [], has: (t: string) => owns.has(t), buy: () => false }, pad: undefined };
+  const ctx = { device: 'keyboard', signs: 'letters', host, settings: () => s, change: (edit: (x: typeof s) => void) => edit(s), mind: () => STAGES[0], consider() {}, insist() {}, toast() {}, open() {}, back() {}, look() {}, racing: () => false } as unknown as Ctx;
+  const page = make(ctx), reader = new Reader(texts => { if (texts.length) said.push(texts); }), out: string[] = [], rest = async () => { await Bun.sleep(450); out.push(said.splice(0).map(t => t.join(' ')).join(' | ')); };
+  page.enter?.(); reader.look(page, true); await rest(); for (const key of keys) { page.nav(key); reader.look(page); await rest(); } return out;
+}
+
+test('the menus read out what is new under the finger, and nothing twice', async () => {
+  const [menu, setup, shop, garage, pause] = await Promise.all([
+    heard(ctx => new MainMenu(ctx), 'down'),
+    heard(ctx => new SetupScreen(ctx), 'right', 'down', 'back'),
+    heard(ctx => new ShopScreen(ctx), 'right', 'ok', 'down'),
+    heard(ctx => new GarageScreen(ctx), 'right', 'down'),
+    heard(ctx => new PauseScreen(ctx, { resume() {}, retry() {}, quit() {} }), 'down'),
+  ]);
+  expect(menu).toEqual(['Rally Pick a road and beat the clock.', 'Cups Win cups, and get new cars.']);
+  expect(setup).toEqual(['Tyres Team The team picks the tyres for you.', 'Gravel Big blocks. They bite into stones and dirt.', 'Springs Normal A bit of both.', '']);
+  expect(shop).toEqual(['Engine Normal The engine the car was born with.', 'Strong More push.', 'You need more coins!', 'Horn']);
+  expect(garage[0]).toBe('Car Vesper'); expect(garage[1]).toBe('Tarn'); expect(garage[2]).toStartWith('Set up the car');
+  expect(pause).toEqual(['Carry on', 'Start again Back to the start line. The clock starts from nought.']);
+});
+
+test('whoever runs down the list only hears where they stop, and silence comes at once', async () => {
+  const said: string[][] = [], page = { el: {} as unknown as El, nav() {}, says: () => [word] } as unknown as Screen, reader = new Reader(texts => { said.push(texts); }); let word = 'Rally';
+  reader.look(page, true); for (word of ['Cups', 'Garage', 'Shop']) reader.look(page); expect(said).toEqual([[], [], [], []]); await Bun.sleep(300); expect(said.splice(0).at(-1)).toEqual(['Shop']);
+  reader.look(page); expect(said).toEqual([]); // the same as before: nobody is interrupted
+  reader.look(null, true); expect(said.splice(0)).toEqual([[]]); reader.look(null); expect(said).toEqual([]);
+});

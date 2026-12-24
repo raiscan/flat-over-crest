@@ -1,12 +1,14 @@
-import { Surface, type Controls, type Ground, type GroundHit, type RoadData, type VehicleState } from '../contracts.ts';
+import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type VehicleState } from '../contracts.ts';
 
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;
+/** by the sea: so many metres under the road and over the water, and somebody is caught in the air; so many seconds later he stands on the road again */
+const UNDER = 2.5, CATCH = 0.4;
 /** a car that is pushed and still within this many metres after WAIT is wedged */
 const NOWHERE = 3;
 
 /**
- * Decides when somebody needs help: car on its roof, far off the road, in a lake, or pushed without getting anywhere.
+ * Decides when somebody needs help: car on its roof, far off the road, in a lake, over the edge of a sea cliff, or pushed without getting anywhere.
  * The last one goes by distance: a wedged car rocks to and fro and is never quite still. Spinning on the spot is fun and is left alone.
  */
 export class Rescue {
@@ -14,16 +16,17 @@ export class Rescue {
   private wedged = 0;
   private lost = 0;
   private lake = 0;
+  private fall = 0;
   private x = 0;
   private z = 0;
   private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: Surface.Gravel, wet: 0, s: 0, d: 0 };
 
-  clear(): void { this.roof = this.wedged = this.lost = this.lake = 0; }
+  clear(): void { this.roof = this.wedged = this.lost = this.lake = this.fall = 0; }
 
   /** time to show how to get back */
   get hint(): boolean { return Math.max(this.roof, this.wedged, this.lost) >= 1.15; }
 
-  step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number): 'no' | 'road' | 'water' {
+  step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number): 'no' | 'road' | 'water' | 'edge' {
     const at = Math.min(road.count - 1, Math.max(0, Math.round(car.s - road.s0)));
     const near = car.d >= -road.halfL[at] && car.d <= road.halfR[at], far = Math.abs(car.d) > 20 || car.s < -95;
     this.roof = car.upsideDown ? this.roof + dt : 0;
@@ -35,6 +38,10 @@ export class Rescue {
     }
     this.wedged = push && speed < 2 ? this.wedged + dt : Math.max(0, this.wedged - dt * (push ? 2 : 0.5));
 
+    // nobody has to watch himself fall all the way down to the sea; a splash on the beach may last a little longer
+    this.fall = !near && ground.over && car.pos[1] < road.y[at] - UNDER && ground.over(car.pos[0], car.pos[2]) ? this.fall + (car.airTime > 0 ? dt : dt * 0.35) : 0;
+    if (this.fall >= CATCH) return 'edge';
+
     if (!near && !far && ground.sample(car.pos[0], car.pos[2], this.hit).surface === Surface.DeepWater) {
       this.lake += dt;
       if (this.lake >= SINK) return 'water';
@@ -42,3 +49,7 @@ export class Rescue {
     return Math.max(this.roof, this.wedged, this.lost) >= WAIT ? 'road' : 'no';
   }
 }
+
+/** what it was that the car drove into: a river of lava counts as water, but nobody is fished out of it */
+export const tooHot = (props: readonly PropPlacement[], x: number, z: number): boolean =>
+  props.some(p => p.type === 'lava' && p.path && p.path.some((v, i) => i % 3 === 0 && (v - x) ** 2 + (p.path![i + 2] - z) ** 2 < (p.wide![(i / 3) * 2] + 2) ** 2));

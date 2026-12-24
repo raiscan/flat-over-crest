@@ -107,8 +107,8 @@ def ground(name):
     small = cv2.resize(bright, (64, 64), interpolation=cv2.INTER_AREA)
     low = cv2.resize(wrapped_blur(small, 20, 5), (width, width), interpolation=cv2.INTER_CUBIC)
     col *= (np.maximum(low.mean(), 1e-4) / np.maximum(low, 1e-4))[..., None] ** 0.47
-    if name in ('gravel_wet_grey', 'rock_grey', 'grass_dry', 'ice'):
-        retained = {'gravel_wet_grey':.30, 'rock_grey':.64, 'grass_dry':.64, 'ice':.40}[name]
+    if name in ('gravel_wet_grey', 'rock_grey', 'grass_dry', 'ice', 'gravel_black', 'sakura_drain'):
+        retained = {'gravel_wet_grey':.30, 'rock_grey':.64, 'grass_dry':.64, 'ice':.40, 'gravel_black':.16, 'sakura_drain':.30}[name]
         col = col * retained + (col @ LUMA)[..., None] * (1-retained)
     if name == 'grass_dry':
         col *= np.array([1.13, 1.02, .83], dtype=np.float32)
@@ -127,7 +127,7 @@ def ground(name):
     if height is None:
         # Use a conservative low-frequency shape estimate only for scans without height.
         height = wrapped_blur(bright, 12, 2.5)
-    smoothing = {'forest_floor_needles':.92, 'gravel_loose':.56}.get(name)
+    smoothing = {'forest_floor_needles':.92, 'gravel_loose':.56, 'gravel_black':.80, 'sakura_grass':.8, 'sakura_tar':.5}.get(name)
     if smoothing:
         normal = cv2.GaussianBlur(normal, (0,0), smoothing)
         height = cv2.GaussianBlur(height, (0,0), smoothing)
@@ -147,7 +147,7 @@ def ground(name):
     staged = {
         'col': save(GROUND / paths['col'], bytes8(encode_srgb(col)), publish=False, quality=82, method=4),
         'nrh': save(GROUND / paths['nrh'], bytes8(np.dstack([normal, height])),
-                    publish=False, quality=90, subsampling=0),
+                    publish=False, quality=76 if name == 'gravel_black' else 90, subsampling=0),
         'ra': save(GROUND / paths['ra'], bytes8(np.dstack([rough, ao, np.zeros_like(ao)])),
                    publish=False, quality=76, subsampling=0, keep_rgb=True, optimize=True),
     }

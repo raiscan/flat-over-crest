@@ -1,4 +1,4 @@
-import { fetchImage, fetchJSON } from '../shared/files.ts';
+import { fetchImage, fetchJSON, shut, together } from '../shared/files.ts';
 import type { Device, Program, Tex } from './gl.ts';
 import { AURORA_GLSL } from './fx/aurora.ts';
 import { FULL_VERTEX, HEAD } from './glsl.ts';
@@ -10,7 +10,7 @@ interface SkyEntry { base: string; gain: string; gainMin: number; gainRange: num
 export class Sky {
   tex!: Tex; /** added to the picture's horizontal coordinate */ turn = 0;
   readonly sh = new Float32Array(36); sunDir: [number, number, number] = [0, 1, 0]; sunColor: [number, number, number] = [0, 0, 0]; ambient: [number, number, number] = [1, 1, 1];
-  private decode: Program; private copyProgram: Program;
+  private asked = 0; private decode: Program; private copyProgram: Program;
   constructor(private g: Device) {
     this.copyProgram = g.program('sky:copy', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uT; uniform float uL; void main() { o = textureLod(uT, vUV, uL); }`);
     this.decode = g.program('sky:decode', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uBase, uGain; uniform vec3 uK, uTint;
@@ -18,8 +18,8 @@ void main() { vec2 uv = vec2(vUV.x, vUV.y); o = vec4(pow(texture(uBase, uv).rgb,
   }
   /** `ahead` = the compass direction the road mostly takes */
   async load(look: AirLook, ahead = 0) {
-    const g = this.g, table = await fetchJSON<Record<string, SkyEntry>>('sky/sky.json'), e = table[look.sky] ?? table[Object.keys(table)[0]];
-    const [base, gain] = await Promise.all([fetchImage('sky/' + e.base), fetchImage('sky/' + e.gain)]);
+    const mine = ++this.asked, g = this.g, table = await fetchJSON<Record<string, SkyEntry>>('sky/sky.json'), e = table[look.sky] ?? table[Object.keys(table)[0]];
+    const [base, gain] = await together([fetchImage('sky/' + e.base), fetchImage('sky/' + e.gain)], shut); if (mine !== this.asked) { base.close(); gain.close(); return; } // another stage has been chosen meanwhile
     const tb = g.texture({ width: base.width, height: base.height, format: 'rgba8', wrap: 'repeat', wrapT: 'clamp' }), tg = g.texture({ width: gain.width, height: gain.height, format: 'rgba8', wrap: 'repeat', wrapT: 'clamp' });
     g.upload(tb, base); g.upload(tg, gain); base.close(); gain.close();
     g.freeTexture(this.tex);
@@ -69,5 +69,5 @@ vec3 stars(vec3 d, float k) {
     float twinkle = 0.75 + 0.25 * sin(uTime.x * (3.0 + 5.0 * r.y) + r.y * 60.0); sum += mix(vec3(0.72, 0.84, 1.25), vec3(1.25, 1.0, 0.74), s.x * s.x) * glint * twinkle * b; }
   return sum * smoothstep(0.02, 0.30, d.y); }
 /** the photographed sky, and the northern lights and the stars where there are any (uWeather.w) */
-vec3 skyAt(vec3 d, float lod) { vec2 uv = equirect(d); uv.x -= uSkyTurn; if (uWeather.w > 0.5) lod = max(lod, 3.0); /* its own stars are too coarse */ vec3 c = textureLod(uSky, uv, lod).rgb; if (uWeather.w > 0.0) c += aurora(d, uTime.x) * uWeather.w; return c; }
+vec3 skyAt(vec3 d, float lod) { vec2 uv = equirect(d); uv.x -= uSkyTurn; if (uWeather.w > 0.5) lod = max(lod, 3.0); /* its own stars are too coarse */ vec3 c = textureLod(uSky, uv, lod).rgb; if (uWeather.w > 0.0) { float k = cos(uMisc3.z), s = sin(uMisc3.z); c += aurora(vec3(k * d.x - s * d.z, d.y, s * d.x + k * d.z), uTime.x) * uWeather.w; } return c; }
 `;

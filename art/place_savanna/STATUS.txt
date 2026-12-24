@@ -1,0 +1,14 @@
+24 Dec 15:07 UTC  read the brief and the code; choosing skies and ground
+24 Dec 15:11 UTC  two skies built (sunrise; black storm wall), from CC0 captures
+24 Dec 15:17 UTC  six ground layers and two leaf sheets made; machine lent out until about 18:00, only writing until then
+24 Dec 15:22 UTC  written, not yet run: acacias, thorn bush, oat grass, lions, hippo, outcrops, termite mounds, huts, weavers' tree, hide, open car, balloons, canoe
+24 Dec 15:30 UTC  drafts of the land, the water (waterhole and ford), groves and everything that stands on the plain
+15:36 UTC  the plain's own land, groves, water, herds, lights and tall straw are wired into the game; nothing of it has run yet
+15:38 UTC  sources listed, checks and maps know acacias, outcrops, lions on rocks; tests for ford, waterhole, lions and hippos are written, not run
+24 Dec 19:45 UTC  newest common ground merged; the ten old roads are the same to the last bit; all models built (3 acacias, thorn bush, 2 grasses, 3 outcrops, boulders, termite mounds, huts, weavers' tree, hide, open car, canoe, balloons, lion, lioness, hippo) and looked at outside the game
+24 Dec 20:00 UTC  own background sound; the road runs into the ford without an edge; tests for ford, waterhole, lions and hippos pass; no picture out of the game yet
+24 Dec 20:05 UTC  faster roads (fewer tight corners); seeds chosen from forty: savanna-1 = 28 (other choice 10), savanna-2 = 24. All ten cars drive both without leaving the road or touching anything; 40 random roads without a mistake; whole place 11.6 MB. Medals by tools/medals.ts: 108.4 133.8 507.0 and 144.3 178.5 643.4. Next: pictures
+24 Dec 20:35 UTC  savanna-1 looked at in six rounds of pictures: painted sunrise with clouds of the capture, snow mountain over the first herd, balloons over the finish, yellower straw, softer loose earth, new weavers' tree, lions with a mane, trodden shore. Next: savanna-2 in the storm light
+24 Dec 20:45 UTC  savanna-2 looked at in four rounds: blacker storm wall, brighter straw, pale spray in the ford (cars go through at 100 km/h), trodden banks. Next: medals, photographs, speed, all checks
+24 Dec 20:56 UTC  newest common ground merged (00869dd), the 20 old roads are the same to the last bit; medals, menu photographs and small picture are in; whole place 11.8 MB. Next: frame time, all tests
+24 Dec 21:10 UTC  done: both roads looked at, driven by all ten cars, 40 random roads without a fault, 151 shader programs without a mistake, faster than col-2, old roads the same; still in UNFINISHED

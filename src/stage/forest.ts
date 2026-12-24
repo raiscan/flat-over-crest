@@ -3,7 +3,7 @@ import { Noise2 } from '../shared/noise.ts';
 import { hash01 } from '../shared/rng.ts';
 import { clamp, saturate, smoothstep } from '../shared/mathx.ts';
 import type { Land } from './land.ts';
-import { PLACE } from './places.ts';
+import { LATER, PLACE, type Later } from './places.ts';
 
 /** what one block of a plantation is */
 export const Stand = { Open: 0, Spruce: 1, Pine: 2, Young: 3, Felled: 4, Mixed: 5, Birch: 6 } as const;
@@ -17,15 +17,15 @@ export class Forest {
   private n: Noise2; private seed: number; private size: number; private c: number; private s: number; private treeline: number; private openShare: number; private bend: number; private climb: number;
   constructor(private spec: StageSpec, private land: Land) {
     this.n = new Noise2(spec.seed ^ 0x6b1d); this.seed = spec.seed & 0xffffff;
-    this.size = { glen: 235, jarvi: 210, fjell: 260, col: 170, terra: 120 }[spec.place];
+    const P = PLACE[spec.place]; this.size = P.block;
     // blocks lie roughly along the valley
     const t = 0.24, a = Math.sqrt(1 - t * t); this.c = land.dirX * a - land.dirZ * t; this.s = land.dirZ * a + land.dirX * t;
     const h = land.near.h; let sum = 0; for (let i = 0; i < h.length; i += 97) sum += h[i]; const mean = sum / Math.ceil(h.length / 97);
     const low = land.floor;
-    this.low = low; this.treeline = { glen: low + 190, jarvi: 1e6, fjell: low + 190, col: mean + 260, terra: 1e6 }[spec.place];
-    this.openShare = 1 - PLACE[spec.place].forest;
+    this.low = low; this.treeline = P.treeline(low, mean);
+    this.openShare = 1 - P.forest;
     // planted edges were set out by people walking the ground: they swing with the valley and run along the slopes
-    this.bend = { glen: 120, jarvi: 95, fjell: 120, col: 50, terra: 30 }[spec.place]; this.climb = { glen: 1.3, jarvi: 1.6, fjell: 1.1, col: 0.25, terra: 0.3 }[spec.place];
+    [this.bend, this.climb] = P.edge; this.wood = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.wood;
   }
   /** what is planted in compartment (i, j) of the forestry grid; neighbours tend to be alike */
   private look(i: number, j: number): void {
@@ -39,7 +39,7 @@ export class Forest {
     this.openBlock = this.kind === Stand.Open;
   }
   private pickStand(q: number): number {
-    switch (this.spec.place) {
+    switch (PLACE[this.spec.place].like) {
       case 'glen': return q < 0.6 ? Stand.Spruce : q < 0.74 ? Stand.Pine : q < 0.84 ? Stand.Young : q < 0.92 ? Stand.Felled : Stand.Mixed;
       case 'jarvi': return q < 0.42 ? Stand.Pine : q < 0.7 ? Stand.Birch : Stand.Mixed;
       case 'fjell': return q < 0.78 ? Stand.Spruce : q < 0.9 ? Stand.Young : Stand.Birch;
@@ -49,8 +49,10 @@ export class Forest {
   }
   private kinds = new Uint8Array(256 * 256).fill(255); private kind = 0; private openBlock = false;
 
+  /** a place that says itself where its trees stand */ private wood: Later['wood'];
   at(x: number, z: number, h: number): number {
-    const place = this.spec.place, n = this.n, H = this.size * 0.78, W = this.size * 1.35, seed = this.seed;
+    if (this.wood) { this.stand = Stand.Mixed; return this.density = clamp(this.wood(this.n, x, z), 0, 1); }
+    const place = PLACE[this.spec.place].like, n = this.n, H = this.size * 0.78, W = this.size * 1.35, seed = this.seed;
     const B = this.bend, wx = x + 7 * n.at(x / 190, z / 190) + B * n.at(x / 820 + 31, z / 820), wz = z + 7 * n.at(z / 190 + 9, x / 190) + B * n.at(x / 820, z / 820 + 57);
     const U = wx * this.c + wz * this.s, V = -wx * this.s + wz * this.c + this.climb * clamp(h - this.low, -40, 160);
     // strips of unequal width, each divided at its own places, like bricks
@@ -85,6 +87,7 @@ export class Forest {
       else { stand = Stand.Mixed; dens = 0.1 + 0.55 * smoothstep(0.55, 0.9, clump); }
     }
     for (const l of this.land.lakes) if (h < l.y + 1.1 && (x - l.x) ** 2 + (z - l.z) ** 2 < l.radius * l.radius * 1.1) dens = 0;
+    if (this.land.coast && this.land.coast.rough(x, z) < 16) dens = 0; // no tree stands on the very edge
     this.stand = stand; return this.density = clamp(dens, 0, 1);
   }
 }

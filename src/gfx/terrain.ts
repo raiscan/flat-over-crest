@@ -159,6 +159,9 @@ function groundHead(look: GroundLook) {
   return `
 uniform sampler2DArray uLayC, uLayN; uniform vec2 uTile[LAYERS]; // 1 / metres per repeat, normal strength
 ${TRACK_GLSL}
+#ifndef SILT
+#define SILT vec3(0.009, 0.013, 0.013) // what one sees in deep water
+#endif
 #ifndef GROOVE
 #define GROOVE 0.018 // metres a tyre sinks in
 #endif
@@ -199,6 +202,9 @@ const groundSurface = (layers: number) => { const each = (f: (i: number) => stri
   float w[LAYERS]; for (int i = 0; i < LAYERS; i++) w[i] = 0.0;
   float puddle = 0.0;
   groundWeights(w, puddle, d, e, wetMask, canopy, rocky, growth, N, xz, n1, n2, n3);
+  #ifdef FROZEN
+  wetMask = 0.0;
+  #endif
   float f8 = pick * 8.0, pickA = floor(f8); vec4 shift = sin(vec4(3.0, 7.0, 3.0, 7.0) * vec4(pickA, pickA, pickA + 1.0, pickA + 1.0)) * 7.3; f8 -= pickA;
   float top = 0.0, dull = 0.0, all = 1e-4; const Lay NONE = Lay(vec3(0.0), 0.0, vec3(0.0), 0.0, 0.0);
 ${each(i => `Lay L${i} = NONE; if (w[${i}] > 0.015) { L${i} = layer(${i}, P, Px, Py, shift, f8); dull += L${i}.r * w[${i}]; all += w[${i}]; w[${i}] += L${i}.h * 0.55 * min(1.0, w[${i}] * 6.0); top = max(top, w[${i}]); }`)}
@@ -246,12 +252,18 @@ ${each(i => `if (w[${i}] > 0.015) { float k = max(0.0, w[${i}] - top + 0.22); k 
   float level = puddle - (height - 0.45) * 0.22 * (1.0 - smoothstep(0.1, 0.5, puddle)); float water = smoothstep(-0.02, 0.04, level), film = smoothstep(-0.9, 0.02, level) * (1.0 - 0.7 * mark.g);
   c = mix(c, c * 0.62, film * (1.0 - water)); r = mix(r, 0.16, film * 0.8);
   if (water > 0.0) {
-    float depth = saturate(level * 1.6), lake = smoothstep(0.55, 0.90, level); c = mix(c, c * mix(0.55, 0.22, depth) + vec3(0.012, 0.010, 0.007) * depth, water); c = mix(c, vec3(0.009, 0.013, 0.013), lake);
+    float depth = saturate(level * 1.6), lake = smoothstep(0.55, 0.90, level); c = mix(c, c * mix(0.55, 0.22, depth) + vec3(0.012, 0.010, 0.007) * depth, water); c = mix(c, SILT, lake);
     vec2 rip = vec2(0.0); groundRipples(rip, xz, dist);
     // open water: where the breeze touches it the small waves turn their faces to the eye and mirror the darker sky higher up; between lie calm, bright streaks
-    float breeze = lake > 0.0 ? smoothstep(0.34, 0.62, vnoise(xz * vec2(0.011, 0.034) + uTime.x * 0.012) * 0.62 + vnoise(xz * vec2(0.052, 0.13) - uTime.x * 0.03) * 0.38) : 0.0; rip *= 1.0 + 1.6 * breeze * lake; rip -= s.rel.xz / max(length(s.rel.xz), 1e-3) * lake * mix(0.006, 0.085, breeze) * smoothstep(2.0, 25.0, dist);
+    float breeze = 0.0, t = uTime.x;
+    if (lake > 0.0) { // ragged at the edges, or the gusts look like dunes. What is finer than the piece of water behind a pixel is left out: it would only glitter
+      float deep = dist * dist * 0.0009 / max(-s.rel.y, 0.6);
+      float gust = vnoise(xz * vec2(0.011, 0.034) + t * 0.012) * 0.50 + vnoise(xz * vec2(0.052, 0.13) - t * 0.03) * 0.26 + mix(0.5, vnoise(xz * vec2(0.23, 0.61) + t * 0.07), 1.0 / (1.0 + deep * deep * 0.6)) * 0.15 + mix(0.5, vnoise(xz * vec2(0.9, 2.3) - t * 0.16), 1.0 / (1.0 + deep * deep * 8.0)) * 0.09;
+      breeze = smoothstep(0.43, 0.57, gust + (uWind.z - 0.35) * 0.25) * lake;
+    }
+    rip *= 1.0 + 1.6 * breeze; rip -= s.rel.xz / max(length(s.rel.xz), 1e-3) * lake * mix(0.006, 0.05 + 0.07 * uWind.z, breeze) * smoothstep(2.0, 25.0, dist);
     vec3 flatN = normalize(vec3(rip.x, 1.0, rip.y));
-    bumpy = normalize(mix(bumpy, flatN, water)); r = mix(r, 0.035, water); ao = mix(ao, 1.0, water);
+    bumpy = normalize(mix(bumpy, flatN, water)); r = mix(r, 0.035 + 0.07 * breeze, water); ao = mix(ao, 1.0, water);
     // where a stream tumbles down a slope it is no mirror: it breaks white over the stones (the generator marks such water as rock)
     float fall = smoothstep(0.55, 0.92, rocky) * smoothstep(0.996, 0.965, N.y) * water;
     if (fall > 0.0) {

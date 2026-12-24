@@ -1,0 +1,14 @@
+15:30 skies made; spruces made; models, lights, stage dressing, ground, sound written, not yet run (computer lent out until about 18:00)
+15:40 Father Christmas in his sleigh at the finish written, not yet run
+15:41 big flakes that catch the light of the lamps, glass balls on the big tree: written, not yet run
+15:45 common ground merged again; bells for the sleigh in the sky written, not yet run
+18:05 types, shaders (139, 0 mistakes) and own tests pass; models, ground, sounds made
+18:12 snow drawn anew (broken lumps, no boot prints), seeds chosen (3 and 30); not checked yet, no picture of the game before 20:00
+19:37 merged f4011d2; types, shaders (139, 0 mistakes), own tests and the road check of noel-1 pass
+19:41 medal times of noel-1; game, menu, props, animals and small picture tests pass (letgo left to the lead); simulated child: help strong 1 rescue, extra and full none
+19:42 the glade with sleigh and reindeer now 190 m after the start, garlands and snowmen at the gate, a house alone in the wood; road check, own tests pass; child needs 1.3 rescues a minute over all levels (fjell-1 1.34), none with the two strongest helps
+20:05 first pictures looked at (three rounds): finish with Father Christmas, church and people; sleigh crosses the sky in profile; no blown snow on a still night
+20:16 sky without the grey plate round the moon; menu photograph; 40 random roads without a fault, the 20 old ones unchanged; picture time 10-13 ms (col-2 11-15), picture memory 2251 MB (col-2 2434)
+20:25 the place is open: noel-1 looked at from start to finish, noel-2 drivable and without a fault but not yet tuned; still missing: the co-driver's recordings for both roads
+20:50 Silent Night has a road of its own (seed 18) along a frozen lake: a tree and lanterns on the ice, a stag with his hinds, a chapel, lanterns round the bends; moon, snow and northern lights brighter; a level shoulder under the snow bank on falling sides (both roads); types, shaders, own tests and road checks pass, the 20 old roads unchanged; medal times still those of the old roads
+21:15 Silent Night looked at from start to finish in chase and cockpit (eight sheets); medal times, ten cars, 40 random roads, menu photograph with the sleigh before the northern lights; child needs 0.87 rescues a minute (Santa's Wood 1.07, fjell-1 1.45), none with the two strongest helps; picture time 9-13 ms at High (col-2 8-13), at Low 9-11 (col-2 7-8)

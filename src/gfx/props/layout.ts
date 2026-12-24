@@ -1,5 +1,6 @@
 import type { Ground, StageData, PropPlacement } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
+import { lateLook } from '../place/index.ts';
 import type { Spectator } from './crowd.ts';
 
 export interface PropInstance {
@@ -10,12 +11,14 @@ export interface PropInstance {
   person: number;
 }
 
-export const Motion = { Still: 0, Person: 1, Tape: 2, Flag: 3, Arch: 4 } as const;
-export const crowdWardrobe = (place: StageData['spec']['place']) =>
-  place === 'fjell' ? 'snow' : place === 'jarvi' || place === 'terra' ? 'warm' : 'wet';
+export const Motion = { Still: 0, Person: 1, Tape: 2, Flag: 3, Arch: 4, /** a boat on the water */ Afloat: 5 } as const;
+export const crowdWardrobe = (place: StageData['spec']['place']) => lateLook(place)?.crowd ??
+  (place === 'fjell' ? 'snow' : place === 'jarvi' || place === 'terra' ? 'warm' : 'wet');
+/** model, place, heading, seed, size, how much it rises along its length, how it moves */
+export type AddProp = (model: string, x: number, y: number, z: number, yaw: number, seed: number, sx?: number, sy?: number, sz?: number, rise?: number, mode?: PropInstance['mode']) => PropInstance;
 
 export function layOut(stage: StageData, ground: Ground) {
-  const props: PropInstance[] = [], people: Spectator[] = [];
+  const props: PropInstance[] = [], people: Spectator[] = [], own = lateLook(stage.spec.place);
   const add = (model: string, x: number, y: number, z: number, yaw: number, seed: number,
     sx = 1, sy = 1, sz = 1, rise = 0, mode: PropInstance['mode'] = Motion.Still) => {
     const instance = { model, x, y, z, yaw, sx, sy, sz, rise, seed, mode, person: -1, leftFoot: 0, rightFoot: 0 };
@@ -133,6 +136,7 @@ export function layOut(stage: StageData, ground: Ground) {
       case 'bridge': add(p.type, x, y - .01, z, yaw, rng.next(), (n ?? 6.6) / 6.6); break;
       case 'arrow_L': case 'arrow_R': case 'split': case 'sign': case 'snowpole': case 'tent':
         add(p.type, x, y - .044, z, yaw, rng.next()); break;
+      default: if (own?.lay) own.lay(p, add, ground, rng); else if (own) add(p.type, x, y, z, yaw, rng.next());
     }
   }
   return { props, people };

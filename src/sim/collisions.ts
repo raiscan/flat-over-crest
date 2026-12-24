@@ -7,6 +7,9 @@ interface Obstacle {
   r: number; top: number; kind: HitKind; gone: boolean;
 }
 
+/** another car on the road: a long shape with round ends, like our own, that moves by itself */
+export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number }
+
 function key(x: number, z: number) { return x * 1048576 + z; }
 
 // Index expanded bounds once. A single cell lookup covers the entire car.
@@ -16,6 +19,11 @@ export class Contacts {
   private cooldown = 0;
   yawImpulse = 0;
   rollImpulse = 0;
+  /** the other player's car; null when nobody else is out there */
+  other: Moving | null = null;
+  /** what our knocks of the last moments have done to it over there: changes of speed and place we shall see only later */
+  private given: { at: number; vx: number; vz: number; x: number; z: number }[] = [];
+  private time = 0;
 
   constructor({ circles, segments }: ColliderData, private readonly tuning: Tuning) {
     for (let i = 0; i < circles.length; i += 5)
@@ -40,13 +48,73 @@ export class Contacts {
 
   reset() {
     for (const item of this.breakable) item.gone = false;
-    this.cooldown = 0;
+    this.cooldown = 0; this.given.length = 0;
   }
 
   solve(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
-    const { chassis: b, crash: c } = this.tuning;
     this.yawImpulse = this.rollImpulse = 0;
-    this.cooldown -= 1 / b.hz;
+    this.cooldown -= 1 / this.tuning.chassis.hz; this.time += 1 / this.tuning.chassis.hz;
+    if (this.other) this.meet(this.other, p, v, sin, cos, yaw, events);
+    this.walls(p, v, sin, cos, yaw, events);
+  }
+
+  // Every computer moves only its own car and does its own half of a knock:
+  // half the push apart, half the change of speed. Both halves see the same
+  // two cars a few centimetres apart, so together they make one honest bump.
+  // The speed we see is that of a moment ago, from before the bump. Our half
+  // would be paid again at every step until that news comes, and the two cars
+  // would swap their speeds: so what the other one has done over there by now
+  // is reckoned in here, for as long as the news is older than the bump.
+  private meet(o: Moving, p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
+    const { chassis: b, crash: c } = this.tuning;
+    o.x += o.vx / b.hz; o.z += o.vz / b.hz; o.lag += 1 / b.hz;
+    let ox = o.x, oz = o.z, ovx = o.vx, ovz = o.vz;
+    while (this.given.length && this.time - this.given[0].at > c.carNews + o.lag) this.given.shift();
+    for (const g of this.given) { ovx += g.vx; ovz += g.vz; ox += g.x + g.vx*(this.time-g.at); oz += g.z + g.vz*(this.time-g.at); }
+    const reach = c.end + c.radius + o.end + o.radius, apartX = p[0]-ox, apartZ = p[2]-oz;
+    if (apartX*apartX + apartZ*apartZ > reach*reach || Math.abs(p[1]-o.y) > c.carHeight) return;
+    // Its spine from tail to nose; the closest pair has an end of one of the two in it.
+    const x0 = ox+o.end*o.sin, z0 = oz+o.end*o.cos, dx = -2*o.end*o.sin, dz = -2*o.end*o.cos, inv = 1/(4*o.end*o.end);
+    let dist2 = Infinity, nx = 0, nz = 0, arm = 0;
+    for (let j = 0; j < 4; j++) {
+      let f: number, t: number;
+      if (j < 2) {
+        f = j === 0 ? -c.end : c.end;
+        t = clamp(((p[0]-sin*f-x0)*dx + (p[2]-cos*f-z0)*dz)*inv, 0, 1);
+      } else {
+        t = j - 2;
+        f = clamp((p[0]-x0-t*dx)*sin + (p[2]-z0-t*dz)*cos, -c.end, c.end);
+      }
+      const x = p[0]-f*sin-x0-t*dx, z = p[2]-f*cos-z0-t*dz;
+      if (x*x+z*z < dist2) { dist2 = x*x+z*z; nx = x; nz = z; arm = f; }
+    }
+    const radius = c.radius + o.radius;
+    if (dist2 >= radius*radius) return;
+    const r = Math.sqrt(dist2);
+    if (r > 1e-6) { nx /= r; nz /= r; }
+    else { nx = cos; nz = -sin; }
+    const side = nx*cos - nz*sin, relX = v[0]-ovx, relZ = v[2]-ovz;
+    const closing = -(nx*relX+nz*relZ), speed = Math.max(0, closing + yaw*arm*side);
+    if (speed > c.eventSpeed && this.cooldown <= 0) {
+      events.push({ type: 'impact', kind: Hit.Barrier, speed: speed*c.carShare, normal: [nx,0,nz],
+        pos: [p[0]-sin*arm-nx*c.radius, p[1]+b.cg, p[2]-cos*arm-nz*c.radius] });
+      this.cooldown = c.eventDelay;
+    }
+    // Two cars put down in the same place slide apart instead of being thrown.
+    const push = Math.min((radius-r)*c.carShare, c.carPush/b.hz);
+    p[0] += nx*push; p[2] += nz*push;
+    const given = { at: this.time, vx: 0, vz: 0, x: -nx*push, z: -nz*push }; this.given.push(given);
+    const impulse = c.carShare*(1+c.carBounce)*closing;
+    if (impulse <= 0) return;
+    const drag = c.carFriction*impulse, resist = clamp((relX*nz-relZ*nx)*c.carShare,-drag,drag);
+    v[0] += nx*impulse - nz*resist; v[2] += nz*impulse + nx*resist;
+    given.vx = nz*resist - nx*impulse; given.vz = -nz*impulse - nx*resist;
+    this.yawImpulse -= arm*side*impulse*c.spin;
+    this.rollImpulse += side*impulse*c.trip*c.carShare;
+  }
+
+  private walls(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
+    const { chassis: b, crash: c } = this.tuning;
     const cell = this.cells.get(key(Math.floor(p[0]/c.cell), Math.floor(p[2]/c.cell)));
     if (!cell) return;
     for (let i = 0; i < cell.length; i++) {

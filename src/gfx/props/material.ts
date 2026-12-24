@@ -54,6 +54,10 @@ export const propSurface: SurfaceDef = {
         float fold = sin(t * 5.3 - u * 7.6 + seed * 7.0);
         return vec3(-p.x * (.10 + .17 * fold), u * .033 * sin(t * 3.3 - u * 6.0), u * wind * (.23 * fold + .22));
       }
+      if (uMode == 5) { // a boat: up and down, and leaning a little to every side
+        float a = t * .9 + seed * 6.28, k = .5 + uWind.z, roll = .050 * sin(a * 1.1) * k, pitch = .030 * sin(a * .83 + 1.7) * k;
+        return vec3(-p.y * roll, (.14 * sin(a * .71 + .6) + .05 * sin(a * 1.63)) * k + p.x * roll + p.z * pitch, -p.y * pitch);
+      }
       return vec3(0.0);
     }
   `,

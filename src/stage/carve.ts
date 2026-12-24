@@ -3,8 +3,10 @@ import { Noise2 } from '../shared/noise.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { dcos, dexp, dsin } from './dmath.ts';
+import { calmBanks, fords, lavaGround, sightGround, type Sights } from './eldvik.ts';
 import { Forest, Stand } from './forest.ts';
-import { landHeight, type Land } from './land.ts';
+import { hillHeight, landHeight, type Land } from './land.ts';
+import { nearPool, shore, type Pool, type PoolHit } from './place/plain.ts';
 import { PLACE, type PlaceParams } from './places.ts';
 import { blur, type Track } from './profile.ts';
 import { RUN_UP } from './route.ts';
@@ -13,7 +15,7 @@ import { nearBurn, type Burn, type BurnHit } from './water.ts';
 /** a piece of track joining the road, or anything else that is cut into the land like a road */
 export interface Branch { count: number; x: Float32Array; y: Float32Array; z: Float32Array; psi: Float32Array; half: number; /** road position of the junction, and on which side: -1 left, +1 right */ s: number; side: number }
 export interface Puddle { s: number; d: number; a: number; b: number; depth: number; level: number; x: number; z: number; seed: number }
-export interface Plan { spec: StageSpec; land: Land; track: Track; branches: Branch[]; /** wide places beside the road: s, side, length, extra width */ laybys: { s: number; side: number; len: number; wide: number }[]; burns: Burn[] }
+export interface Plan { spec: StageSpec; land: Land; track: Track; branches: Branch[]; /** wide places beside the road: s, side, length, extra width */ laybys: { s: number; side: number; len: number; wide: number }[]; burns: Burn[]; /** still water beside the road, and rivers it runs through */ pools: Pool[]; /** what only the volcanic island has */ sights?: Sights }
 
 export interface RawTile { level: number; ix: number; iz: number; height: Float32Array; d: Float32Array; s: Float32Array; mask: Uint8Array }
 
@@ -21,7 +23,7 @@ export interface RawTile { level: number; ix: number; iz: number; height: Float3
 export const SHORE = 0.75;
 
 /** what the weather adds: wetness of everything, and how many times more puddles */
-const RAIN: Partial<Record<StageSpec['look'], [number, number]>> = { glen_rain: [0.12, 1.35], glen_break: [0.05, 1.1], col_storm: [0.14, 3], col_clear: [-0.12, 0.6] };
+const RAIN: Partial<Record<StageSpec['look'], [number, number]>> = { glen_rain: [0.12, 1.35], glen_break: [0.05, 1.1], col_storm: [0.14, 3], col_clear: [-0.12, 0.6], coast_gale: [0.26, 2.4] };
 
 const smin = (a: number, b: number, k: number) => { const h = saturate(0.5 + (b - a) / (2 * k)); return b + (a - b) * h - k * h * (1 - h); };
 const smax = (a: number, b: number, k: number) => -smin(-a, -b, k);
@@ -41,12 +43,13 @@ export class Carver {
   sideL: Float32Array; sideR: Float32Array; ditchL: Float32Array; ditchR: Float32Array; setL: Float32Array; setR: Float32Array; bankL: Float32Array; bankR: Float32Array; cutL: Float32Array; cutR: Float32Array;
   /** how much higher the hillside stands above the road where it was blasted or dug through a shoulder of rock */
   bluffL: Float32Array; bluffR: Float32Array;
-  puddles: Puddle[] = []; private puddleAt: Puddle[][];
+  puddles: Puddle[] = []; private puddleAt: Puddle[][]; /** the water's level where a stream crosses the road */ private fordAt: Map<number, number> = new Map();
 
   constructor(public plan: Plan) {
     const { spec, land, track } = plan, r = track.road, n = r.count, base = PLACE[spec.place], rain = RAIN[spec.look] ?? [0, 1], P = this.P = { ...base, wet: clamp(base.wet + rain[0], 0, 0.68), puddles: base.puddles * rain[1] }, seed = spec.seed;
     this.n1 = new Noise2(seed ^ 0x111); this.n2 = new Noise2(seed ^ 0x222); this.n3 = new Noise2(seed ^ 0x333);
     this.forest = new Forest(spec, land);
+    land.coast?.follow(r);
     const F = () => new Float32Array(n), N = this.n1, M = this.n2;
     this.line = F(); this.rut = F(); this.ridge = F(); this.braid = F(); this.wash = F(); this.damp = F(); this.berm = F();
     this.shelfL = F(); this.shelfR = F(); this.sideL = F(); this.sideR = F(); this.ditchL = F(); this.ditchR = F(); this.setL = F(); this.setR = F(); this.bankL = F(); this.bankR = F(); this.cutL = F(); this.cutR = F(); this.bluffL = F(); this.bluffR = F();
@@ -71,13 +74,14 @@ export class Carver {
     for (let i = 0; i < n; i++) {
       const jump = track.jumps.some(j => Math.abs(j.s + RUN_UP - i) < 30) ? 0.4 : 1;
       this.ditchL[i] = P.ditch * jump * smoothstep(-0.55, 0.25, this.sideL[i]) * (0.72 + 0.4 * N.at(i / 23, 40.4)); this.ditchR[i] = P.ditch * jump * smoothstep(-0.55, 0.25, this.sideR[i]) * (0.72 + 0.4 * N.at(i / 23, 51.4));
+      if (P.shoulder) { this.shelfL[i] = P.shoulder * smoothstep(-0.1, -0.7, this.sideL[i]); this.shelfR[i] = P.shoulder * smoothstep(-0.1, -0.7, this.sideR[i]); }
       // how far the trees stand back from the road's edge
       this.setL[i] = 3.4 + 5.5 * saturate(0.35 + M.at(i / 85, 60.3)) + 1.2 * M.at(i / 11, 61.9); this.setR[i] = 3.4 + 5.5 * saturate(0.35 + M.at(i / 85, 70.3)) + 1.2 * M.at(i / 11, 71.9);
       const kk = r.k[i]; if (kk > 0.004) { this.setL[i] += 2.5 * saturate(kk * 25); this.setR[i] = Math.max(this.setR[i], 3.4); } else if (kk < -0.004) this.setR[i] += 2.5 * saturate(-kk * 25);
       this.cutL[i] = P.cutSlope * (0.95 + 0.55 * N.at(i / 19, 80.8)); this.cutR[i] = P.cutSlope * (0.95 + 0.55 * N.at(i / 19, 90.8));
       if (P.snow) { this.bankL[i] = 0.72 + 0.32 * N.at(i / 14, 101.1) + 0.12 * M.at(i / 3.3, 1.1); this.bankR[i] = 0.72 + 0.32 * N.at(i / 14, 111.1) + 0.12 * M.at(i / 3.3, 5.1); }
     }
-    const tall = { glen: 1.9, jarvi: 0, fjell: 0, col: 7.5, terra: 3.2 }[spec.place];
+    const tall = P.bluff;
     if (tall) {
       for (let i = 0; i < n; i++) for (const side of [-1, 1]) {
         const up = side < 0 ? this.sideL[i] : this.sideR[i], inside = r.k[i] * -side, calm = 1 - smoothstep(0.012, 0.03, inside); // never on the inside of a tight bend: it has no room and hides the road
@@ -85,7 +89,9 @@ export class Carver {
       }
       for (const b of plan.branches) for (let i = Math.max(0, b.s + RUN_UP - 34); i <= Math.min(n - 1, b.s + RUN_UP + 34); i++) (b.side < 0 ? this.bluffL : this.bluffR)[i] = 0;
       for (const b of plan.laybys) for (let i = Math.max(0, Math.round(b.s + RUN_UP - b.len - 14)); i <= Math.min(n - 1, b.s + RUN_UP + b.len + 14); i++) (b.side < 0 ? this.bluffL : this.bluffR)[i] = 0;
-      for (const [a, cut] of [[this.bluffL, this.cutL], [this.bluffR, this.cutR]] as const) { blur(a, 5); blur(a, 4); for (let i = 0; i < n; i++) cut[i] *= 1 - (spec.place === 'col' ? 0.2 : -0.3) * (a[i] / tall); }
+      if (plan.sights) calmBanks(plan, this.bluffL, this.bluffR);
+      for (const [a, cut] of [[this.bluffL, this.cutL], [this.bluffR, this.cutR]] as const) { blur(a, 5); blur(a, 4); for (let i = 0; i < n; i++) cut[i] *= 1 - (P.like === 'col' ? 0.2 : -0.3) * (a[i] / tall); }
+      if (plan.sights) for (const [a, shelf] of [[this.bluffL, this.shelfL], [this.bluffR, this.shelfR]] as const) for (let i = 0; i < n; i++) shelf[i] += 2.4 * saturate(a[i] / 1.4); // the bank stands back: columns stand in front of it
     }
     for (const b of plan.branches) { // open the ditch, the snow bank and the trees where a track joins
       const at = b.s + RUN_UP, D = b.side < 0 ? this.ditchL : this.ditchR, S = b.side < 0 ? this.setL : this.setR, B = b.side < 0 ? this.bankL : this.bankR;
@@ -97,21 +103,26 @@ export class Carver {
       for (let i = Math.max(0, s0 + RUN_UP - 8); i <= Math.min(n - 1, s1 + RUN_UP + 8); i++) { const w = smoothstep(-8, 0, i - s0 - RUN_UP) * smoothstep(8, 0, i - s1 - RUN_UP); E[i] = Math.max(E[i], wide * w); D[i] *= 1 - w; B[i] *= 1 - w; U[i] *= 1 - w; S[i] = Math.max(S[i], (wide + 1.5) * w); }
     };
     this.calm = Math.abs(this.sideL[RUN_UP - 34]) < Math.abs(this.sideR[RUN_UP - 34]) ? -1 : 1; shelf(this.calm, -60, -14, 8.5);
+    for (const [side, from, to, wide] of P.terraces?.(spec, r.length) ?? []) shelf(side, Math.round(from), Math.round(to), wide);
     for (const q of plan.laybys) shelf(q.side, Math.round(q.s - 5), Math.round(q.s + 5), 4.6);
     for (const q of plan.laybys) {
       const at = q.s + RUN_UP, H = q.side < 0 ? this.setL : this.setR;
       for (let i = Math.max(0, Math.round(at - q.len)); i <= Math.min(n - 1, at + q.len); i++) H[i] = Math.max(H[i], q.wide + 3);
     }
-    this.puddleAt = Array.from({ length: n }, () => []); this.layPuddles(); this.findCuts();
+    this.puddleAt = Array.from({ length: n }, () => []); this.layPuddles(); if (plan.sights) for (const q of fords(plan)) { this.puddles.push(q); for (let k = Math.floor(q.s + RUN_UP - 12); k <= q.s + RUN_UP + 12; k++) { this.puddleAt[k] = [q]; this.fordAt.set(k, q.level); } }
+    this.findCuts();
   }
 
   flowAt(x: number, z: number): number {
     const g = this.plan.land.near, i = clamp(Math.round((x - g.x0) / g.cell), 0, g.n - 1), j = clamp(Math.round((z - g.z0) / g.cell), 0, g.n - 1); return this.plan.land.wetness[j * g.n + i];
   }
 
+  /** metres from the edge of a waterhole or river, negative in it */
+  toPool(x: number, z: number): number { return this.plan.pools.length ? nearPool(this.plan.pools, x, z, 60, this.pond).e : 60; }
+  private pond: PoolHit = { e: 60, pool: null };
   private brook: BurnHit = { e: 99, y: 0, fade: 0, half: 0, drop: 0 };
   /** metres from the water's edge of the nearest stream (99 = none near) */
-  toStream(x: number, z: number): number { return this.plan.burns.length && nearBurn(this.plan.burns, x, z, 10, this.brook) && this.brook.fade > 0.1 ? this.brook.e : 99; }
+  toStream(x: number, z: number): number { if (this.plan.pools.length) return this.toPool(x, z); return this.plan.burns.length && nearBurn(this.plan.burns, x, z, 10, this.brook) && this.brook.fade > 0.1 ? this.brook.e : 99; }
 
   /** hollows fill where the road is flat and the ground sheds water; most lie in the ruts, a few reach right across */
   private layPuddles(): void {
@@ -192,6 +203,11 @@ export class Carver {
     if (from >= 0) close(); cuts.push(count - 1);
   }
 
+  /** grass that grows down the middle of a lane few people use, 0..1 */
+  private middle(d: number, i: number, x: number, z: number): number {
+    const at = clamp(Math.round(i), 0, this.line.length - 1); return bell(clamp((d - this.line[at]) / 0.56, -1, 1)) * saturate(0.80 + 1.1 * this.n1.at(i / 41, 44.4)) * saturate(0.88 + 0.6 * this.n2.at(x / 0.7, z / 0.7));
+  }
+
   tile(level: number, ix: number, iz: number): RawTile {
     const cell = LEVEL_CELL[level], span = cell * TILE_CELLS, N = TILE_N, c = N * N, height = new Float32Array(c), D = new Float32Array(c).fill(100), S = new Float32Array(c), mask = new Uint8Array(c * 4);
     const x0 = ix * span - cell, z0 = iz * span - cell, { land, track, spec } = this.plan, P = this.P, road = track.road, n1 = this.n1, n2 = this.n2, n3 = this.n3;
@@ -220,8 +236,9 @@ export class Carver {
     }
     const m = passes.length, bi = new Int32Array(Math.max(1, m)), bf = new Float64Array(Math.max(1, m)), bd = new Float64Array(Math.max(1, m)), ord = new Int32Array(Math.max(1, m)), end = new Int8Array(Math.max(1, m));
     const fine = level === 0 ? 1 : level === 1 ? 0.3 : 0, soft = 1 + (level >= 2 ? cell * 0.35 : 0);
-    const lakes = land.lakes.filter(l => (l.x - cx) ** 2 + (l.z - cz) ** 2 < (l.radius + span) ** 2);
-    const burns = level > 2 ? [] : this.plan.burns.filter(b => b.box[0] - 16 < x0 + N * cell && b.box[2] + 16 > x0 && b.box[1] - 16 < z0 + N * cell && b.box[3] + 16 > z0), stream: BurnHit = { e: 99, y: 0, fade: 0, half: 0, drop: 0 };
+    const coast = land.coast, lakes = coast ? [] : land.lakes.filter(l => (l.x - cx) ** 2 + (l.z - cz) ** 2 < (l.radius + span) ** 2);
+    const burns = level > 2 ? [] : this.plan.burns.filter(b => b.box[0] - 16 < x0 + N * cell && b.box[2] + 16 > x0 && b.box[1] - 16 < z0 + N * cell && b.box[3] + 16 > z0), stream: BurnHit = { e: 99, y: 0, fade: 0, half: 0, drop: 0 }, sights = level <= 3 ? this.plan.sights : undefined;
+    const pools = this.plan.pools.filter(p => p.box[0] - 62 < x0 + N * cell && p.box[2] + 62 > x0 && p.box[1] - 62 < z0 + N * cell && p.box[3] + 62 > z0), pond: PoolHit = { e: 60, pool: null };
     for (let j = 0; j < N; j++) {
       const z = z0 + j * cell;
       for (let i = 0; i < N; i++) {
@@ -265,9 +282,14 @@ export class Carver {
           h += v * smoothstep(40, 17, ad) * room * (0.8 + 0.35 * n3.at(x / 17, z / 17));
         }
         // ---- a stream has cut its own little valley
-        let brook = 99; if (burns.length && nearBurn(burns, x, z, 14, stream)) {
+        let brook = 99, rim = 99, ford = NaN; if (burns.length && nearBurn(burns, x, z, 14, stream)) {
           brook = stream.e + (level <= 1 ? 0.35 * n1.at(x / 2.3, z / 2.3) + 0.2 * n2.at(x / 0.9, z / 0.9) : 0); const b = Math.max(0, brook), bank = stream.y + (brook < 0 ? -0.4 : 0.05 + 0.8 * b + 0.05 * b * b + (level === 0 ? 0.12 * n2.at(x / 1.4, z / 1.4) * Math.min(1, b) : 0)); h = lerp(h, smin(h, bank, 0.35 * soft), stream.fade);
+          if (this.P.banks && brook >= 0) h = lerp(h, Math.max(h, stream.y + 0.3 - 0.55 * Math.max(0, brook - 0.9)), stream.fade);
         }
+        // ---- water that stands: a shelving shore all round it, trodden by whoever comes to drink
+        if (pools.length) { nearPool(pools, x, z, 60, pond); if (pond.pool) { if (pond.e < 40) pond.e += (0.9 * n1.at(x / 7.5, z / 7.5) + (level <= 1 ? 0.35 * n2.at(x / 2.1, z / 2.1) : 0)) * smoothstep(40, 20, pond.e); h = lerp(h, shore(pond.pool, pond.e, h), smoothstep(60, 38, pond.e)); } }
+        // ---- a cliff, a hot pool, the bed of a lava river
+        let hot = 99, pool = -1, melt = 0; if (sights) { const w = level <= 1 ? n1.at(x / 2.9, z / 2.9) : 0, q = sightGround(sights, x, z, h, w); h = q.h; rock = Math.max(rock, q.rock); pool = q.wet; const v = lavaGround(sights, x, z, h, w, level === 0 ? n2.at(x / 1.1, z / 1.1) : 0, cell); h = v.h; hot = v.e; melt = v.y; }
         // ---- shape the land to each stretch, the nearest last. Halfway between two legs neither may win suddenly, so there both orders are mixed
         let turns = 1, share = 1; const w1 = count - 1, w2 = count - 2;
         if (count > 1 && passes[ord[w1]].main && passes[ord[w2]].main) { const near = Math.abs(bd[ord[w1]]), gap = Math.abs(bd[ord[w2]]) - near; if (gap < 5 && near > 4.5 && near < 60) { turns = 2; share = 0.5 + 0.5 * smoothstep(0, 5, gap) * 1; share = lerp(1, share, smoothstep(4.5, 6.5, near)); } }
@@ -298,7 +320,7 @@ export class Carver {
             const face = saturate(cut * 0.8) * smoothstep(apron - 0.2, apron + 0.6, e);
             if (face > 0) { // a dug bank: raw, stony, slumped
               if (level <= 1) t += face * (0.16 * n1.at(x / 1.9, z / 1.9) + (level === 0 ? 0.09 * n2.at(x / 0.75, z / 0.75) : 0)) * P.wild;
-              const stone = P.tarmac ? 0.95 : spec.place === 'glen' ? 0.75 * saturate(0.35 + 1.3 * n3.at(x / 13, z / 13)) : spec.place === 'terra' ? 0.7 : 0.35;
+              const stone = P.tarmac ? 0.95 : P.like === 'glen' ? 0.75 * saturate(0.35 + 1.3 * n3.at(x / 13, z / 13)) : P.like === 'terra' ? 0.7 : 0.35;
               rock = Math.max(rock, face * stone * saturate(0.75 + 0.6 * n2.at(x / 2.2, z / 2.2))); growth *= 1 - 0.75 * face * saturate(0.6 + 0.6 * n1.at(x / 1.5, z / 1.5));
             }
             if (ditch > 0.02 && level <= 2) { const v = bell((e - 1.35) / 1.15); t -= ditch * v * (level === 2 ? 0.4 : 1); wet = Math.max(wet, v * saturate(ditch * 2.4) * (P.wet > 0.2 ? 0.74 : P.wet * 1.2 + 0.05)); }
@@ -306,7 +328,7 @@ export class Carver {
           const snow = P.snow ? lerpAt(left ? this.bankL : this.bankR) : 0;
           const m2 = smoothstep(half - 0.05, half + 0.85, ad); let r = plane;
           if (ad < half + 0.95) { r += this.surface(a, f, d, x, z, plane, fine); wet = lerp(this.sWet, wet, m2); }
-          h = lerp(r, t, m2); onRoad = Math.max(onRoad, 1 - smoothstep(half - 0.15, half + 0.5, ad + (fine === 1 ? 0.22 * n2.at(x / 0.9, z / 0.9) : 0)));
+          h = lerp(r, t, m2); if (sights && brook < 0.3) { rim = ad - half; ford = this.fordAt.get(a) ?? NaN; } onRoad = Math.max(onRoad, 1 - smoothstep(half - 0.15, half + 0.5, ad + (fine === 1 ? 0.22 * n2.at(x / 0.9, z / 0.9) : 0)));
           if (snow > 0 && level <= 2) { const v = smoothstep(half - 0.1, half + 0.75, ad) * smoothstep(half + 3.4, half + 1.1, ad); h += snow * v * (level === 2 ? 0.7 : 1) * (0.92 + (level === 0 ? 0.13 * n2.at(x / 0.7, z / 0.7) : 0)); }
           // verge: open strip with strong growth, then the trees
           const set = lerpAt(left ? this.setL : this.setR); canopy *= smoothstep(half + set - 2.5, half + set + 3.5, ad);
@@ -321,14 +343,31 @@ export class Carver {
           if (k > 0) { let t = 0; if (level <= 1) t += 0.13 * n1.at(x / 5.3, z / 5.3); if (level === 0) t += 0.055 * n2.at(x / 2.1, z / 2.1) + 0.028 * n1.at(x / 0.9, z / 0.9); if (level === 2) t += 0.1 * n1.at(x / 21, z / 21); h += t * k; }
         }
         // steep natural ground shows rock (but not the side of a ditch: a single steep sample there makes a row of diamonds)
-        if (i > 0 && j > 0) { const sx = (raw - height[o - 1]) / cell, sz = (raw - height[o - N]) / cell, st = Math.sqrt(sx * sx + sz * sz), lim = P.tarmac ? 0.62 : spec.place === 'terra' ? 0.42 : 0.55; if (st < 5) rock = Math.max(rock, smoothstep(lim, lim + 0.3, st + 0.12 * n3.at(x / 11, z / 11)) * (1 - onRoad) * (P.tarmac ? 1 : smoothstep(6.5, 9.5, ad))); }
+        if (i > 0 && j > 0) { const sx = (raw - height[o - 1]) / cell, sz = (raw - height[o - N]) / cell, st = Math.sqrt(sx * sx + sz * sz), lim = P.tarmac ? 0.62 : P.like === 'terra' ? 0.42 : 0.55; if (st < 5) rock = Math.max(rock, smoothstep(lim, lim + 0.3, st + 0.12 * n3.at(x / 11, z / 11)) * (1 - onRoad) * (P.tarmac ? 1 : smoothstep(6.5, 9.5, ad))); }
         if (brook < 8 && stream.fade > 0.05) {
           const out = Math.min(1, Math.max(0, 1 - onRoad)); canopy *= lerp(1, smoothstep(0.8, 5, brook), stream.fade); growth *= lerp(1, smoothstep(-0.1, 0.7, brook), stream.fade); rock = Math.max(rock, 0.8 * smoothstep(1.1, 0.2, brook) * stream.fade * out);
-          const below = stream.y - h; if (out > 0.5) { if (below > 0) { h = stream.y; wet = Math.max(wet, SHORE + Math.min(0.06, below) * 4.1); rock = smoothstep(0.07, 0.20, stream.drop); /* where it tumbles it is white: the picture reads that from the stones under the water */ } else wet = Math.max(wet, 0.7 * smoothstep(0.7, 0.05, -below)); }
+          const below = stream.y - h; if (out > 0.5) { if (sights && below > 0 && brook > 0.3) { h = Math.max(h, stream.y + 0.1 - 0.42 * brook); wet = Math.max(wet, 0.7 * smoothstep(0.9, 0.35, brook)); /* above lower ground it runs between banks of its own */ } else if (below > 0 && (!P.banks || brook < 0.3)) { h = stream.y; wet = Math.max(wet, SHORE + Math.min(0.06, below) * 4.1); rock = smoothstep(0.07, 0.20, stream.drop) * (sights ? 0.8 : 1); /* where it tumbles it is white: the picture reads that from the stones under the water */ } else wet = Math.max(wet, 0.7 * smoothstep(0.7, 0.05, -below)); }
         }
-        for (const l of lakes) { const up = h - l.y; if (up < 1.2 && (x - l.x) ** 2 + (z - l.z) ** 2 < l.radius * l.radius) { if (up <= 0) rock = 0; wet = up <= 0 ? 1 : Math.max(wet, lerp(0.9, 0.5, saturate(up / 0.7))); growth *= smoothstep(-0.1, 0.8, up); canopy *= smoothstep(0.4, 1.1, up); } }
+        if (rim > -0.7 && rim < 3 && ford === ford) { const t = smoothstep(0.25, -0.15, brook) * smoothstep(-0.7, -0.3, rim), fall = ford - stream.y; h = lerp(h, lerp(ford, stream.y, smoothstep(-0.1, 2.8, rim)), t); if (t > 0.4) { wet = Math.max(wet, SHORE + 0.2); rock = Math.max(rock, 0.8 * smoothstep(0.15, 0.5, fall) * smoothstep(0, 0.6, rim)); } } // over the edge of the road it runs down into the stream
+        if (sights && onRoad < 0.5) {
+          if (hot < 14) { rock = Math.max(rock, smoothstep(6, 1.5, hot)); growth *= smoothstep(0.5, 9, hot); canopy *= smoothstep(3, 14, hot); if (hot < 6) { h = Math.min(h, melt + 0.1 + 1.3 * Math.max(0, hot)); if (hot <= 0) { h = melt - (level < 2 ? 0 : cell * 0.3); wet = 1; rock = 1; } else wet *= smoothstep(0, 5, hot); } }
+          if (pool >= 1) { wet = 1; rock = growth = canopy = 0; } else if (pool > 0) { wet = Math.max(wet, pool); growth *= 1 - pool; canopy = 0; }
+        }
+        if (pond.pool && pools.length && pond.e < 36) growth *= lerp(0.10, 1, smoothstep(17, 36, pond.e)); // everything that comes to drink treads the grass down: the water lies open
+        if (pond.pool && pools.length && pond.e < 14) {
+          const y = pond.pool.y, below = y - h, paved = onRoad > 0.5; rock = 0; growth *= smoothstep(0.8, 5.5, pond.e); canopy *= smoothstep(2, 7, pond.e);
+          if (below > 0 && (pond.e < 0.8 || paved)) { h = y; wet = Math.max(wet, paved || below < 0.3 ? SHORE + Math.min(0.057, below) * 4.1 : 1); }
+          else wet = Math.max(wet, 0.73 * smoothstep(paved ? 2.5 : 5, 0, pond.e + Math.max(0, -below) * 3));
+        }
+        for (const l of lakes) { const up = h - l.y; if (up < 1.2 && (x - l.x) ** 2 + (z - l.z) ** 2 < l.radius * l.radius) { if (up <= 0) { rock = 0; if (P.snow) h = l.y; /* ice bears */ } wet = up <= 0 ? 1 : Math.max(wet, lerp(0.9, 0.5, saturate(up / 0.7))); growth *= smoothstep(-0.1, 0.8, up); canopy *= smoothstep(0.4, 1.1, up); } }
+        if (coast) { // here the land ends, with everything that was heaped up for the road; bare rock and sand, wet as far up as the sea reaches; below that its bed
+          const at = clamp(Math.round(S[o] - road.s0), 0, road.count - 1); h = coast.cut(x, z, h, ad - (D[o] < 0 ? road.halfL[at] : road.halfR[at]));
+          const up = h - coast.level, off = 1 - onRoad, crag = coast.rock, sand = coast.sand * off; rock = Math.max(rock, crag * off * (1 - 0.6 * smoothstep(0.25, 0.6, growth) * smoothstep(8, 20, up))) * (1 - sand); growth *= 1 - sand; canopy *= (1 - sand) * smoothstep(0.6, 3, up);
+          wet = up <= 0 ? 1 : Math.max(wet * (1 - sand), sand > 0.5 ? lerp(0.72, 0.12, saturate((up - 0.15) / 0.9)) : 0.7 * crag * smoothstep(4.5, 0.6, up));
+        }
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
+        if (coast && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.middle(D[o], S[o] - road.s0, x, z);
       }
     }
     height.set(this.out); return { level, ix, iz, height, d: D, s: S, mask };
@@ -340,9 +379,9 @@ export class Carver {
     const inside = (g: Land['near'], m: number) => g.covers(x0, z0, m) && g.covers(x1, z1, m);
     if (inside(land.near, 8)) land.near.smoothBlock(x0, z0, cell, N, N, out);
     else if (inside(land.mid, 16) && !(x1 > land.near.x0 && x0 < land.near.x1 && z1 > land.near.z0 && z0 < land.near.z1)) land.mid.smoothBlock(x0, z0, cell, N, N, out);
-    else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = landHeight(land, x0 + i * cell, z0 + j * cell);
+    else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = hillHeight(land, x0 + i * cell, z0 + j * cell);
     if (cell < 8) { // shapes smaller than the grid can hold: knolls, folds, hollows
-      const P = this.P, amp = { glen: 0.5, jarvi: 0.28, fjell: 0.35, col: 0.9, terra: 0.7 }[this.plan.spec.place] * P.wild;
+      const P = this.P, amp = P.bumpy * P.wild;
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = x0 + i * cell, z = z0 + j * cell; out[j * N + i] += amp * (n(this.n2, x / 23, z / 23) + 0.45 * n(this.n3, x / 10.5, z / 10.5)); }
     }
   }

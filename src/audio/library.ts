@@ -1,6 +1,7 @@
 import type { PlaceId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
-import { VoiceBanks } from './voice';
+import { factsOf } from '../shared/places';
+import { VoiceBanks, WordBook } from './voice';
 
 export type Slice = [file: string, offset: number, duration: number];
 type Sprite = Partial<Record<string, Slice>>;
@@ -16,12 +17,13 @@ export class AudioLibrary {
   private readonly buffers = new Map<string, AudioBuffer>();
   private manifest?: Promise<void>;
   readonly voice = new VoiceBanks();
+  readonly words = new WordBook();
   effects: Sprite = {};
 
   private read(name: string): Promise<ArrayBuffer> {
     const cached = this.encoded.get(name);
     if (cached) return cached;
-    const request = fetchBytes(`audio/${name}.mp3`).catch((error: unknown) => {
+    const request = fetchBytes(`audio/${factsOf(name as PlaceId)?.bed ?? name}.mp3`).catch((error: unknown) => {
       this.encoded.delete(name);
       throw error;
     });
@@ -39,7 +41,8 @@ export class AudioLibrary {
   }
 
   async prefetch(place: PlaceId, stage?: string): Promise<void> {
-    await Promise.all([this.readManifest(), ...commonBanks.map(name => this.read(name)), this.read(place), this.voice.prefetch(stage)]);
+    const second = factsOf(place)?.heard?.clip;
+    await Promise.all([this.readManifest(), ...commonBanks.map(name => this.read(name)), this.read(place), second && this.read(second), this.voice.prefetch(stage)]);
   }
 
   decode(ctx: BaseAudioContext, name: string): Promise<AudioBuffer> {
@@ -62,8 +65,9 @@ export class AudioLibrary {
   }
 
   async prepare(ctx: BaseAudioContext, place: PlaceId, stage?: string): Promise<void> {
+    const second = factsOf(place)?.heard?.clip;
     await Promise.all([
-      this.readManifest(), ...commonBanks.map(name => this.decode(ctx, name)), this.decode(ctx, place), this.voice.prepare(ctx, stage),
+      this.readManifest(), ...commonBanks.map(name => this.decode(ctx, name)), this.decode(ctx, place), second && this.decode(ctx, second), this.voice.prepare(ctx, stage),
     ]);
   }
 }

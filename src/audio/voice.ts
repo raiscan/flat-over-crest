@@ -1,4 +1,6 @@
+import type { CoDriverId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
+import { wordId } from '../shared/words';
 
 /** bank -> what is in it, joined clip ids -> where, in seconds. Made by art/audio/codriver/make.py */
 export type VoiceSheet = Record<string, Record<string, [at: number, seconds: number]>>;
@@ -8,6 +10,8 @@ export interface VoicePiece { bank: string; key: string; at: number; seconds: nu
 export const VOICE_COMMON = 'voice-common';
 /** whole notes and the likeliest calls of random stages */
 export const VOICE_RANDOM = 'voice-random';
+/** what stands in the menus, by its text (shared/words.ts) */
+export const VOICE_WORDS = 'voice-words';
 /** in every bank a short tick sits at this second: decoders disagree about the silence an encoder puts in front */
 const TICK = 0.1;
 /** half the memory of the usual 48 kHz; there is nothing above 4 kHz on this radio */
@@ -46,16 +50,28 @@ export function planVoice(clips: readonly string[], sheet: VoiceSheet, banks: re
   return out;
 }
 
-/** The co-driver's recordings. Only the bank of the stage being driven is kept decoded beside the common one. Nothing in here ever throws:
+/** The recordings of the co-driver who has been chosen. Only the bank of the stage being driven is kept decoded beside the common one. Nothing in here ever throws:
  *  what cannot be loaded is said with what is there. */
 export class VoiceBanks {
+  private who: CoDriverId = 'rory';
   private sheet: VoiceSheet = {};
   private sheetJob?: Promise<void>;
-  private readonly bytes = new Map<string, Promise<ArrayBuffer>>();
-  private readonly jobs = new Map<string, Promise<void>>();
-  private readonly sound = new Map<string, { buffer: AudioBuffer; shift: number }>();
+  private bytes = new Map<string, Promise<ArrayBuffer>>();
+  private jobs = new Map<string, Promise<void>>();
+  private sound = new Map<string, { buffer: AudioBuffer; shift: number }>();
   /** the stage bank in use */
   private stage = '';
+
+  /** Somebody else gets in: nothing of the last one stays, and what is still on its way comes too late. False if they sat there already. */
+  use(who: CoDriverId): boolean {
+    if (who === this.who) return false;
+    this.who = who; this.sheet = {}; this.sheetJob = undefined; this.stage = '';
+    this.bytes = new Map(); this.jobs = new Map(); this.sound = new Map();
+    return true;
+  }
+
+  /** somebody says who they are, whether they have been chosen or not */
+  async hello(ctx: BaseAudioContext, who: CoDriverId): Promise<AudioBuffer> { return decode(ctx, await fetchBytes(`audio/voices/${who}/hello.mp3`)); }
 
   /** fetch only, before there may be any sound */
   async prefetch(stage?: string): Promise<void> {
@@ -77,13 +93,15 @@ export class VoiceBanks {
   }
 
   private async each(stage: string | undefined, job: (name: string) => Promise<unknown>): Promise<void> {
+    const { who } = this;
     try {
-      await (this.sheetJob ??= fetchJSON<VoiceSheet>('audio/codriver.json').then(sheet => { this.sheet = sheet; }));
+      await (this.sheetJob ??= fetchJSON<VoiceSheet>(`audio/voices/${who}/codriver.json`).then(sheet => { if (who === this.who) this.sheet = sheet; }));
     } catch (error) {
-      this.sheetJob = undefined;
-      console.warn('The co-driver has lost his notes', error);
+      if (who === this.who) this.sheetJob = undefined;
+      console.warn('The co-driver has lost the notes', error);
       return;
     }
+    if (who !== this.who) return;
     if (stage !== undefined) this.change(stageBank(this.sheet, stage));
     const names = this.stage ? [VOICE_COMMON, this.stage] : [VOICE_COMMON];
     await Promise.all(names.map(name => job(name).catch(error => console.warn(`${name} is missing`, error))));
@@ -97,26 +115,45 @@ export class VoiceBanks {
   }
 
   private read(name: string): Promise<ArrayBuffer> {
-    let job = this.bytes.get(name);
+    const { bytes } = this;
+    let job = bytes.get(name);
     if (!job) {
-      job = fetchBytes(`audio/${name}.mp3`);
-      this.bytes.set(name, job);
-      job.catch(() => this.bytes.delete(name));
+      job = fetchBytes(`audio/voices/${this.who}/${name}.mp3`);
+      bytes.set(name, job);
+      job.catch(() => bytes.delete(name));
     }
     return job;
   }
 
   private load(ctx: BaseAudioContext, name: string): Promise<void> {
-    if (this.sound.has(name)) return Promise.resolve();
-    let job = this.jobs.get(name);
+    const { sound, jobs, bytes } = this;
+    if (sound.has(name)) return Promise.resolve();
+    let job = jobs.get(name);
     if (!job) {
-      job = this.read(name).then(bytes => decode(ctx, bytes)).then(buffer => {
-        this.bytes.delete(name);
-        if (name === VOICE_COMMON || name === this.stage) this.sound.set(name, { buffer, shift: shiftOf(buffer) });
-      }).finally(() => this.jobs.delete(name));
-      this.jobs.set(name, job);
+      job = this.read(name).then(data => decode(ctx, data)).then(buffer => {
+        bytes.delete(name);
+        if (name === VOICE_COMMON || name === this.stage) sound.set(name, { buffer, shift: shiftOf(buffer) });
+      }).finally(() => jobs.delete(name));
+      jobs.set(name, job);
     }
     return job;
+  }
+}
+
+/** The words that stand in the menus, read by one voice for everybody. They are fetched when the first one is wanted; whatever has not been recorded is not said. */
+export class WordBook {
+  private words: VoiceSheet[string] = {};
+  private sound?: { buffer: AudioBuffer; shift: number };
+  private job?: Promise<void>;
+  open(ctx: BaseAudioContext): Promise<void> {
+    return this.job ??= (async () => {
+      const words = (await fetchJSON<VoiceSheet>('audio/voices/rory/codriver.json'))[VOICE_WORDS]; if (!words) return;
+      const buffer = await decode(ctx, await fetchBytes(`audio/voices/rory/${VOICE_WORDS}.mp3`)); this.words = words; this.sound = { buffer, shift: shiftOf(buffer) };
+    })().catch(error => { console.warn('Nobody reads the menus out', error); });
+  }
+  find(text: string): { buffer: AudioBuffer; from: number; seconds: number } | undefined {
+    const at = this.words[wordId(text)];
+    return at && this.sound && { buffer: this.sound.buffer, from: Math.max(0, at[0] + this.sound.shift), seconds: at[1] };
   }
 }
 

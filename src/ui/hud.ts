@@ -6,7 +6,7 @@
 
 import { CAR_SPEC, type CarId, type PaceNote } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
-import { keyGlyph, type Ctx } from './core.ts';
+import { keyGlyph, padKey, type Ctx } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { delta as fmtDelta, stageTime } from './format.ts';
@@ -50,6 +50,7 @@ export const HUD_CSS = css`
 .foc-prog .done { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: rgba(255,184,0,.2); transform-origin: left; transform: scaleX(0); border-right: 0; }
 .foc-prog .me { position: absolute; left: -7u; top: -7u; width: 14u; height: 14u; border-radius: 50%; background: var(--sig); box-shadow: 0 0 0 3u var(--night); will-change: transform; }
 .foc-prog .ghost { position: absolute; left: -6u; top: -6u; width: 12u; height: 12u; border-radius: 50%; border: 2.5u solid var(--ink); background: var(--night); will-change: transform; display: none; }
+.foc-prog .ghost.rival { left: -8u; top: -8u; width: 16u; height: 16u; border-color: #111; background: #6cc4ff; }
 
 /* ---- pace notes: the road ahead as three signs, the nearest one biggest */
 .foc-notes { position: absolute; left: calc(50% - 96u); top: 0; width: 0; height: 0; }
@@ -93,10 +94,12 @@ export const HUD_CSS = css`
 .foc-msg.wrong { border-left: 7u solid var(--bad); }
 .foc-msg.wrong .foc-ico { width: 44u; height: 44u; color: var(--bad); }
 .foc-msg.reset { top: 70%; font-size: 30u; border-left: 7u solid var(--sig); }
+.foc-msg.reset.is-in { pointer-events: auto; cursor: pointer; } .foc-msg.reset > .foc-ico { width: 34u; height: 34u; color: var(--sig); }
+.foc.dev-mouse .foc-hud .foc-key { display: inline-flex; } /* whoever clicked on "Drive" still steers with the keys */
 .foc-hint { position: absolute; left: 0; bottom: 0; height: 58u; display: flex; align-items: center; gap: 14u; padding: 0 22u 0 16u; opacity: 0; transition: opacity .4s ease;
   font: 500 23u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; }
 .foc-hint.is-in { opacity: 1; }
-.foc-hint .foc-ico { width: 28u; height: 28u; color: var(--sig); }
+.foc-hint > .foc-ico { width: 28u; height: 28u; color: var(--sig); }
 
 /* ---- start lights */
 .foc-lights { position: absolute; left: 50%; top: 250u; transform: translate(-50%, 0); opacity: 0; transition: opacity .5s ease; padding: 16u 24u 14u; text-align: center; } /* right under the pace notes: the road stays free */
@@ -165,6 +168,7 @@ export class Hud {
   private tTenth = document.createTextNode('.0');
   private gap = h('div', 'gap');
   private gapText = document.createTextNode('');
+  private gapWho = document.createTextNode('Ghost');
   private lGap = 99999;
   private split = h('div', 'foc-split foc-plate-d');
   private splitK = document.createTextNode('');
@@ -212,7 +216,7 @@ export class Hud {
     const clock = h('div', 'foc-clock foc-plate-d', h('div', 'foc-label', 'Stage time'),
       h('div', 't', h('span', '', this.tMain), h('span', 'tenth', this.tTenth)), this.gap);
     const gapB = h('b', ''); gapB.appendChild(this.gapText);
-    this.gap.appendChild(h('span', 'foc-label', 'Ghost')); this.gap.appendChild(gapB);
+    this.gap.appendChild(h('span', 'foc-label', this.gapWho)); this.gap.appendChild(gapB);
     this.split.appendChild(h('span', 'foc-label', this.splitK)); this.split.appendChild(h('span', 'd', this.splitD));
     this.pen.appendChild(h('span', 'foc-label', this.penK)); this.pen.appendChild(h('span', 'd', this.penD));
     this.strip.appendChild(this.profile.el); this.strip.appendChild(this.done); this.strip.appendChild(this.ghost); this.strip.appendChild(this.me);
@@ -229,6 +233,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     this.el = h('div', 'foc-hud',
       h('div', 'safe', clock, this.split, this.pen, prog, this.notesEl, dash, this.hint, this.wrong, this.reset, this.lights));
+    this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.drawPrompts();
   }
 
@@ -236,11 +241,10 @@ export class Hud {
   drawPrompts(): void {
     clear(this.reset); clear(this.hint);
     const pad = this.ctx.device === 'gamepad', touch = this.ctx.device === 'touch';
-    const key = (t: string) => h('span', 'foc-key' + (pad ? ' pad wide' : ''), t);
-    if (touch) this.reset.appendChild(document.createTextNode('Stuck? Tap the reset button'));
-    else { this.reset.appendChild(document.createTextNode('Stuck? Press')); this.reset.appendChild(key(pad ? 'View' : 'R')); this.reset.appendChild(document.createTextNode('to go back on the road')); }
+    const word = (t: string) => h('span', '', t);
+    for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road')]) this.reset.appendChild(part);
     this.hint.appendChild(icon('camera'));
-    if (!touch) this.hint.appendChild(pad ? keyGlyph(this.ctx, 'up') : key('P'));
+    if (!touch) this.hint.appendChild(pad ? keyGlyph(this.ctx, 'up') : h('span', 'foc-key', 'P'));
     this.hint.appendChild(document.createTextNode('Photo'));
   }
 
@@ -266,8 +270,8 @@ export class Hud {
     this.noteIdx = -1;
     this.lSec = this.lTenth = this.lSpeed = this.lRev = this.lProg = this.lDist = this.lLight = this.lRed = -1;
     this.lGear = -99; this.lGhost = -2;
-    this.ghost.style.display = info.ghost ? 'block' : 'none';
-    this.gap.style.display = info.ghost ? 'block' : 'none';
+    this.ghost.style.display = this.gap.style.display = info.ghost || info.rival ? 'block' : 'none';
+    this.gapWho.data = info.rival ? 'Player 2' : 'Ghost'; toggle(this.ghost, 'rival', !!info.rival);
     this.lGap = 99999; this.gapText.data = '';
     toggle(this.split, 'is-in', false); toggle(this.pen, 'is-in', false);
     this.measure();

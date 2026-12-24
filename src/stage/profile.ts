@@ -3,7 +3,7 @@ import type { RoadData, StageSpec } from '../contracts.ts';
 import { Noise2 } from '../shared/noise.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
-import { landHeight, type Land } from './land.ts';
+import { hillHeight, type Land } from './land.ts';
 import { PLACE } from './places.ts';
 import { RUN_UP, naturalSpeed, selfDistance, traceRoute, type Line, type Route } from './route.ts';
 
@@ -50,19 +50,18 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   const ground = new Float32Array(n), w = new Float32Array(n), L = route.length;
   for (let i = 0; i < n; i++) {
     // average over the width of the road, otherwise a single hump under the middle decides
-    const cs = dcos(line.psi[i]), sn = dsin(line.psi[i]); let h = 0; for (const o of [-5, 0, 5]) h += landHeight(land, line.x[i] + cs * o, line.z[i] - sn * o); h /= 3;
+    const cs = dcos(line.psi[i]), sn = dsin(line.psi[i]); let h = 0; for (const o of [-5, 0, 5]) h += hillHeight(land, line.x[i] + cs * o, line.z[i] - sn * o); h /= 3;
     for (const l of land.lakes) { const dx = line.x[i] - l.x, dz = line.z[i] - l.z; if (dx * dx + dz * dz < l.radius * l.radius * 1.4) h = Math.max(h, l.y + 1.5); }
     ground[i] = h; w[i] = 1;
   }
   let speed = naturalSpeed(line.k, null, P, RUN_UP);
   const y = new Float64Array(n), stiff = new Float64Array(n), sw = new Float64Array(n), st = new Float64Array(n), G = 9.81;
-  for (let i = 0; i < n; i++) stiff[i] = 9000 + 60 * speed[i] * speed[i] * (spec.place === 'jarvi' ? 0.5 : 1);
-  const lively = spec.place === 'jarvi' ? 0.8 : 0.55; // share of g a natural crest may take off the wheels
+  for (let i = 0; i < n; i++) stiff[i] = 9000 + 60 * speed[i] * speed[i] * (P.like === 'jarvi' ? 0.5 : 1);
   for (let round = 0; round < 26; round++) {
     smoothProfile(ground, w, stiff, sw, st, y);
     let bad = 0;
     for (let i = 1; i < n - 1; i++) {
-      const c = y[i - 1] - 2 * y[i] + y[i + 1], v2 = Math.max(100, speed[i] * speed[i]), lim = c < 0 ? (lively * G) / v2 : (0.75 * G) / v2;
+      const c = y[i - 1] - 2 * y[i] + y[i + 1], v2 = Math.max(100, speed[i] * speed[i]), lim = c < 0 ? (P.crests * G) / v2 : (0.75 * G) / v2;
       if (Math.abs(c) > lim) { bad++; for (let q = Math.max(0, i - 9); q <= Math.min(n - 1, i + 9); q++) stiff[q] *= 1 + 0.045 * Math.min(3, Math.abs(c) / lim); }
       const g = y[i + 1] - y[i]; if (Math.abs(g) > P.maxGrade * 0.985) { bad++; sw[i] = Math.min(6e4, (sw[i] || 40) * 2.2); st[i] = clamp(g, -P.maxGrade * 0.95, P.maxGrade * 0.95); }
     }
@@ -130,11 +129,11 @@ export function judge(spec: StageSpec, t: Track): { score: number; notes: string
   }
   worstDull = Math.max(worstDull, dull); earth /= b - a;
   let lo = 1e9, hi = -1e9, roll = 0; for (let i = a; i < b; i += 5) { lo = Math.min(lo, road.y[i]); hi = Math.max(hi, road.y[i]); roll += Math.abs(road.grade[i]); } roll /= (b - a) / 5;
-  const relief = Math.min(1, (hi - lo) / { glen: 48, jarvi: 17, fjell: 45, col: 175, terra: 42 }[spec.place]), rolling = Math.min(1, roll / { glen: 0.045, jarvi: 0.035, fjell: 0.04, col: 0.065, terra: 0.04 }[spec.place]);
+  const relief = Math.min(1, (hi - lo) / P.relief), rolling = Math.min(1, roll / P.rolling);
   const big = t.route.features.filter(f => f.radius > 0), easy = big.filter(f => f.radius > 170).length / Math.max(1, big.length);
-  const kmh = (road.length / time) * 3.6, wantKmh = { glen: lerp(102, 80, spec.difficulty), jarvi: lerp(122, 104, spec.difficulty), fjell: lerp(92, 74, spec.difficulty), col: lerp(84, 66, spec.difficulty), terra: lerp(102, 82, spec.difficulty) }[spec.place];
+  const kmh = (road.length / time) * 3.6, wantKmh = lerp(P.kmh[0], P.kmh[1], spec.difficulty);
   const variety = new Set(t.route.features.map(f => f.section)).size;
-  const near = selfDistance(road.x, road.z).d, wantNear = spec.place === 'col' ? 14 : 28;
+  const near = selfDistance(road.x, road.z).d, wantNear = P.apart;
   const score = -Math.max(0, wantNear - near) * 30 - Math.max(0, worstDull - 5) * 6 - Math.abs(kmh - wantKmh) * 0.35 - earth * 6 - Math.max(0, worstEarth - 3) * 2.5 + seen.size * 1.4 + variety * 2.2 - Math.abs(left / Math.max(1, turns) - 0.5) * 12 + (turns / road.length) * 1000 * 0.8 + t.jumps.length * 1.5 + relief * 9 + rolling * 9 - Math.max(0, easy - 0.3) * 22 - t.route.cost * 0.05 - Math.max(0, steep - P.maxGrade * 1.1) * 200;
   return { score, notes: `${kmh.toFixed(0)} km/h, relief ${(hi - lo).toFixed(0)} m, roll ${(roll * 100).toFixed(1)}%, ${turns} turns, dull ${worstDull.toFixed(1)} s, earth ${earth.toFixed(2)}/${worstEarth.toFixed(1)} m, steep ${(steep * 100).toFixed(1)}%, jumps ${t.jumps.length}, cost ${t.route.cost.toFixed(0)}, near ${near.toFixed(0)}` };
 }

@@ -1,5 +1,5 @@
 import type { ScatterGroup } from '../contracts.ts';
-import { fetchJSON } from '../shared/files.ts';
+import { fetchJSON, Overtaken, sharing, together } from '../shared/files.ts';
 import { boxVisible } from './frame.ts';
 import type { Device, Mesh, Program, Target, Tex } from './gl.ts';
 import { loadGLB, uploadPart } from './glb.ts';
@@ -9,15 +9,17 @@ import type { Pictures } from './pictures.ts';
 import type { Drawable } from './renderer.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 
-export interface PlantEntry { name: string; file: string; kind: string; places: string[]; materials: Record<string, { color: string; normal: string; material: string }>; height: number; crownRadius: number; trunkRadiusAt1m: number; scaleRange?: [number, number]; colorVariation?: { hueDegrees: number[]; brightness: number[] } }
+export interface PlantEntry { name: string; file: string; kind: string; places: string[]; materials: Record<string, { color: string; normal: string; material: string }>; height: number; crownRadius: number; trunkRadiusAt1m: number; scaleRange?: [number, number]; colorVariation?: { hueDegrees: number[]; brightness: number[] }; /** a tree in blossom: petals fall from it */ bloom?: number }
 interface Lod { bark: Mesh | null; leaf: Mesh | null }
 export interface Kind {
   name: string; entry: PlantEntry; lods: Lod[]; tex: Record<string, { col: Tex; nrm: Tex; mat: Tex }>; height: number; radius: number;
   /** distances (for scale 1) where each detail level ends; the last is where the far picture takes over, or where it vanishes */
-  ends: number[]; layer: number; vary: [number, number, number, number]; rock: boolean; /** the bark pictures are darker than bark is */ bark: number; /** colour of the earth a stone lies in, and how much of it clings to the stone */ earth: [number, number, number, number];
+  ends: number[]; /** the same for slow computers where trees blossom */ brief: number[]; layer: number; vary: [number, number, number, number]; rock: boolean; /** the bark pictures are darker than bark is */ bark: number; /** colour of the earth a stone lies in, and how much of it clings to the stone */ earth: [number, number, number, number];
 }
 const CELL = 32;
-const SIDE = new Float64Array(16), SORTED = 700;
+/** uCrown for trees in blossom: petals hand the light on to each other, so neither the single flower nor the crown gets dark */
+const BLOSSOM: [number, number, number, number] = [0.24, 0.10, 1.8, 1];
+const SIDE = new Float64Array(16), SORTED = 700, BLOOMS = (k: Kind) => !!k.entry.bloom;
 /** an upright cylinder against the planes: trees are tall and narrow, and a ball round one would reach far into places where the tree is not */
 function upright(p: Float64Array, count: number, x: number, y: number, z: number, r: number, half: number): boolean {
   for (let i = 0, o = 0; i < count; i++, o += 4) if (p[o] * x + p[o + 1] * y + p[o + 2] * z + p[o + 3] < -(r * SIDE[i] + half * Math.abs(p[o + 1]))) return false;
@@ -26,28 +28,45 @@ function upright(p: Float64Array, count: number, x: number, y: number, z: number
 
 /** plants.json or rocks.json → meshes and pictures */
 export class Library {
-  private kinds = new Map<string, Promise<Kind | null>>(); private plants: Promise<Map<string, PlantEntry>>; private rocks: Promise<Map<string, PlantEntry>>;
-  constructor(private g: Device, private pictures: Pictures) {
-    this.plants = fetchJSON<{ variants: PlantEntry[] }>('plants/plants.json').then(d => new Map(d.variants.map(v => [v.name, v])));
+  private kinds = new Map<string, Promise<Kind | null>>(); private plants!: Promise<Map<string, PlantEntry>>; private rocks!: Promise<Map<string, PlantEntry>>; private listed = false;
+  constructor(private g: Device, private pictures: Pictures) {}
+  private lists() {
+    if (this.listed) return; this.listed = true; this.plants = fetchJSON<{ variants: PlantEntry[] }>('plants/plants.json').then(d => new Map(d.variants.map(v => [v.name, v])));
     type R = { file: string; places: string[]; sizeMeters: number[]; textures: { col: string; nrm: string; mat: string } };
-    this.rocks = fetchJSON<Record<string, R>>('rocks/rocks.json').then(d => new Map(Object.entries(d).filter(([, r]) => r.file).map(([name, r]) => [name, { name, file: r.file, kind: 'rock', places: r.places, materials: { bark: { color: r.textures.col, normal: r.textures.nrm, material: r.textures.mat } }, height: r.sizeMeters[1], crownRadius: Math.max(r.sizeMeters[0], r.sizeMeters[2]) / 2, trunkRadiusAt1m: 0 }])), () => new Map());
+    this.rocks = fetchJSON<Record<string, R>>('rocks/rocks.json').then(d => new Map(Object.entries(d).filter(([, r]) => r.file).map(([name, r]) => [name, { name, file: r.file, kind: 'rock', places: r.places, materials: { bark: { color: r.textures.col, normal: r.textures.nrm, material: r.textures.mat } }, height: r.sizeMeters[1], crownRadius: Math.max(r.sizeMeters[0], r.sizeMeters[2]) / 2, trunkRadiusAt1m: 0 }])), e => { if (e instanceof Overtaken) throw e; return new Map(); });
+    for (const l of [this.plants, this.rocks]) l.catch(() => { this.listed = false; });
   }
-  get(name: string): Promise<Kind | null> { let k = this.kinds.get(name); if (!k) { k = this.load(name).catch(e => { console.error(name, e); return null; }); this.kinds.set(name, k); } return k; }
+  get(name: string): Promise<Kind | null> {
+    const known = this.kinds.get(name); if (known) return sharing(known, () => this.get(name));
+    const k: Promise<Kind | null> = this.load(name).catch(e => { if (e instanceof Overtaken) { if (this.kinds.get(name) === k) this.kinds.delete(name); throw e; } console.error(name, e); return null; }); this.kinds.set(name, k); return k;
+  }
+  /** lets go of all plants and rocks but these; what is still on its way goes as soon as it has come */
+  keep(names: string[]) {
+    const stay = new Set(names); for (const [name, job] of this.kinds) if (!stay.has(name)) { this.kinds.delete(name); job.then(k => {
+      if (!k) return; for (const l of k.lods) { this.g.freeMesh(l.bark); this.g.freeMesh(l.leaf); } for (const t of Object.values(k.tex)) for (const x of [t.col, t.nrm, t.mat]) this.pictures.drop(x);
+    }, () => {}); }
+  }
+  /** the pictures of these plants and rocks */
+  async files(names: string[]): Promise<string[]> {
+    this.lists(); const plants = await this.plants, rocks = await this.rocks, out = new Set<string>();
+    for (const n of names) { const e = plants.get(n) ?? rocks.get(n), folder = plants.has(n) ? 'plants/' : 'rocks/'; if (e) for (const t of Object.values(e.materials)) for (const f of [t.color, t.normal, t.material]) out.add(folder + f); } return [...out];
+  }
   private async load(name: string): Promise<Kind | null> {
-    const plants = await this.plants, rocks = await this.rocks, e = plants.get(name) ?? rocks.get(name); if (!e) { console.warn(`no model called ${name}`); return null; }
-    const rock = !plants.has(name), folder = rock ? 'rocks/' : 'plants/', nodes = await loadGLB(folder + e.file), lods: Lod[] = [];
+    this.lists(); const plants = await this.plants, rocks = await this.rocks, e = plants.get(name) ?? rocks.get(name); if (!e) { console.warn(`no model called ${name}`); return null; }
+    const rock = !plants.has(name), folder = rock ? 'rocks/' : 'plants/', lods: Lod[] = [], tex: Kind['tex'] = {};
+    const sorts = Object.entries(e.materials), drop = (x: unknown) => { if (!Array.isArray(x)) this.pictures.drop(x as Tex); };
+    const [nodes, ...pictures] = await together([loadGLB(folder + e.file), ...sorts.flatMap(([, t]) => [this.pictures.get(folder + t.color, 'color', 'repeat', 4), this.pictures.get(folder + t.normal, 'data', 'repeat', 4), this.pictures.get(folder + t.material, 'data', 'repeat', 2)])], drop);
+    sorts.forEach(([m], i) => { tex[m] = { col: pictures[i * 3], nrm: pictures[i * 3 + 1], mat: pictures[i * 3 + 2] }; });
     for (let i = 0; i < 3; i++) {
       const node = nodes.find(n => n.name === 'lod' + i); if (!node) continue; const l: Lod = { bark: null, leaf: null };
       for (const p of node.parts) l[p.material === 'leaf' ? 'leaf' : 'bark'] = uploadPart(this.g, p); lods.push(l);
     }
-    const tex: Kind['tex'] = {};
-    await Promise.all(Object.entries(e.materials).map(async ([m, t]) => { const [col, nrm, mat] = await Promise.all([this.pictures.get(folder + t.color, 'color', 'repeat', 4), this.pictures.get(folder + t.normal, 'data', 'repeat', 4), this.pictures.get(folder + t.material, 'data', 'repeat', 2)]); tex[m] = { col, nrm, mat }; }));
     const h = e.height, big = e.kind === 'tree', k = Math.max(0.35, Math.min(1.6, h / 15));
-    const ends = big ? [24 * k, 58 * k, 125 * k] : e.kind === 'sapling' ? [12, 30, 70] : rock ? [14 + h * 10, 45 + h * 30, 220 + h * 120] : e.kind === 'grass' || e.kind === 'cover' ? [7, 18, 55] : [11, 28, 95];
+    const airy = /birch/.test(name) ? 1.7 : e.bloom ? 1.18 : 1, /* one sees the sky through a birch: its coarser shape is all rags, so the fine one stays longer */ ends = big ? [24 * k * airy, 58 * k * Math.sqrt(airy), 125 * k] : e.kind === 'sapling' ? [12, 30, 70] : rock ? [14 + h * 10, 45 + h * 30, 220 + h * 120] : e.kind === 'grass' || e.kind === 'cover' ? [7, 18, 55] : [11, 28, 95];
     const v = e.colorVariation, vary: Kind['vary'] = v ? [v.hueDegrees[0], v.hueDegrees[1], v.brightness[0], v.brightness[1]] : [0, 0, 0.88, 1.12];
-    const skin = e.materials.bark?.color ?? '', bark = /birch_bark/.test(skin) ? 1.4 : /(pine|scots|spruce)_bark/.test(skin) ? 2.9 : /boulder_05/.test(skin) ? 0.72 /* bleached stone: under a low sun it looked like a white plastic bag */ : 1.5;
-    const earth: Kind['earth'] = !rock || !/^(boulder|cliff)/.test(name) ? [0, 0, 0, 0] : /alpine|cliff/.test(name) ? [0.200, 0.168, 0.120, 0.62] : /ochre/.test(name) ? [0.400, 0.205, 0.100, 0.55] : [0.098, 0.090, 0.042, 0.55];
-    return { name, entry: e, lods, tex, height: h, radius: e.crownRadius, ends, layer: -1, vary, rock, bark, earth };
+    const skin = e.materials.bark?.color ?? '', bark = /birch_bark/.test(skin) ? 1.4 : /(pine|scots|spruce)_bark/.test(skin) ? 2.9 : /granite|termite/.test(skin) ? 1 : /sakura_bark/.test(skin) ? 0.95 : /boulder_05/.test(skin) ? 0.72 /* bleached stone: under a low sun it looked like a white plastic bag */ : 1.5;
+    const earth: Kind['earth'] = !rock || !/^(boulder|cliff|kopje)/.test(name) ? [0, 0, 0, 0] : /granite|kopje/.test(name) ? [0.300, 0.190, 0.095, 0.30] : /alpine|cliff/.test(name) ? [0.200, 0.168, 0.120, 0.62] : /ochre/.test(name) ? [0.400, 0.205, 0.100, 0.55] : [0.098, 0.090, 0.042, 0.55];
+    return { name, entry: e, lods, tex, height: h, radius: e.crownRadius, ends, brief: [ends[0] * 0.4, ends[1] * 0.55, ends[2] * 0.62], layer: -1, vary, rock, bark, earth };
   }
 }
 
@@ -56,7 +75,7 @@ const SNOW_ON = `
 float snowOn(vec3 face, vec3 outward, vec2 uv, float phase, float ao) { return smoothstep(-0.02, 0.44, mix(face.y, outward.y, 0.3) + (vnoise(uv * 16.0 + phase * 91.0) - 0.5) * 0.74 + (ao - 0.62) * 0.5) * smoothstep(-0.22, 0.04, face.y); }
 `;
 const PLACE_GLSL = `${IDS_GLSL}${SNOW_ON}
-uniform sampler2D uPlaces; uniform vec4 uKind; // height, sway, distance at which the far picture takes over, unused
+uniform sampler2D uPlaces; uniform vec4 uKind; // height, sway, distance at which the far picture takes over, 1 = it blooms: flowers are neither green nor waxy, and keep their own colour
 uniform vec4 uCrown; // how strongly leaves differ from their neighbours, how much darker a crown is than its leaves, by how many steps the leaf pictures are sharpened
 struct Spot { vec3 at; float yaw; float scale; vec2 lean; float rnd; float layer; float fade; };
 Spot spot(int instance) {
@@ -111,14 +130,14 @@ bool hole(float alpha, vec2 uv, vec2 px) { vec2 d = vec2(textureSize(uCol, 0)); 
     ${leaf ? `float reach = length(s.rel), fl = fleck(vUV * 40.0 + floor(vCol.a * 255.0 + 0.5) + floor(vPick.y * 97.0), max(length(ux), length(uy)) * 40.0); c.rgb *= mix(1.0, mix(0.46, 1.20, fl), uCrown.x * smoothstep(4.0, 20.0, reach)) * mix(1.0, 0.72, uCrown.y * smoothstep(0.2, 1.0, reach / uKind.z));` : ''}
     s.albedo = vary(c.rgb, vPick.y); s.rough = m.r; s.ao = vCol.r * mix(1.0, ${leaf ? 'm.b' : 'm.g'}, 0.8);
     float wet = uWeather.x; ${leaf
-      ? 's.model = MODEL_LEAF; s.param = m.g * 0.8; s.albedo *= mix(1.0, 0.80, wet) * vec3(0.80, 0.74, 0.86); s.rough = mix(mix(max(s.rough, 0.45), 0.34, wet * 0.7), 0.85, uCrown.w * smoothstep(5.0, 30.0, reach));' /* far away a twig is many small mirrors that point every which way */
+      ? 's.model = MODEL_LEAF; s.param = m.g * 0.8; s.albedo *= mix(1.0, 0.80, wet) * mix(vec3(0.80, 0.74, 0.86), vec3(0.97, 1.14, 1.08), uKind.w); s.albedo = min(s.albedo, vec3(0.93)); s.rough = mix(mix(max(s.rough, 0.45), 0.34, wet * 0.7), 0.85, uCrown.w * smoothstep(5.0, 30.0, reach));' /* far away a twig is many small mirrors that point every which way */
       : 's.albedo = min(mix(s.albedo * uKindBark, uEarth.rgb * (0.7 + 0.6 * m.g), uEarth.a * mix(0.40, 1.0, smoothstep(0.75, 0.15, vHigh / uKind.x + (vnoise(vUV * 23.0) - 0.5) * 0.5))) * mix(1.0, 0.70, wet), vec3(0.62)); /* a stone is stained by the bank it lies in, most of all at its foot */ s.rough = mix(max(s.rough, 0.5), 0.42, wet * 0.8);'}
     #ifdef SNOWY
     ${leaf ? `float deep = smoothstep(0.42, 0.80, c.a) * 0.07, side = dot(dx, a); vec3 bulge = normalize(abs(side) * n - sign(side) * (dFdx(deep) * a + dFdy(deep) * b)); /* the load is thick in the middle and falls off towards its edge */
       s.normal = normalize(mix(s.normal, bulge, up)); s.ao = mix(s.ao, mix(0.55, 1.0, saturate(bulge.y * 0.7 + 0.45)), up * 0.7); up = smoothstep(0.18, 0.66, up); /* white or needles, seldom the grey between */`
       : 'float up = smoothstep(0.15, 0.65, n.y + (vnoise((s.rel + uCam.xyz).xz * 9.0 + vHigh * 3.0) - 0.5) * 0.7);'} s.albedo = mix(s.albedo, vec3(0.82, 0.85, 0.90), up); s.rough = mix(s.rough, 0.75, up); if (up > 0.5) { s.model = MODEL_SNOW; s.param = 0.3; }
     #endif`,
-  shadow: leaf ? `if (texture(uCol, vUV, -uCrown.z).a < 0.35 + 0.3 * ignStill(gl_FragCoord.xy)) discard;` : undefined,
+  shadow: leaf ? `if (texture(uCol, vUV, -uCrown.z * (1.0 - uKind.w)).a < 0.35 + 0.3 * ignStill(gl_FragCoord.xy)) discard;` : undefined,
 });
 
 /** All large plants and rocks: near ones as models, far ones as pictures baked from the models when the place loads. */
@@ -130,6 +149,7 @@ export class Flora implements Drawable {
   /** multiplies all distances where detail drops */
   reach = 1; /** metres outside a near shadow square from which a flat picture of a tree is enough */ flat = 10; crown: [number, number, number, number] = [1, 1, 1.8, 1];
 
+  /** the colour of the stone field walls are made of here, and how much it covers the common one */ walls: readonly [number, number, number, number] | null = null;
   private snowy: boolean;
   constructor(private g: Device, defines: Record<string, string | number>, private shadow: () => Tex | null) {
     this.snowy = 'SNOWY' in defines;
@@ -171,7 +191,7 @@ export class Flora implements Drawable {
       const R = Math.hypot(k.radius, k.height / 2) * 1.02; this.info.set([R, k.height / 2, k.radius / R, k.height * 0.42 / R], k.layer * 4);
       for (let j = 0; j < F; j++) for (let i = 0; i < F; i++) {
         g.viewport(i * f, j * f, f, f); p.f('uDir', (i + 0.5) / F * 2 - 1, (j + 0.5) / F * 2 - 1).f('uSize', R, k.height / 2);
-        for (const m of ['bark', 'leaf'] as const) { const mesh = k.lods[0][m]; if (!mesh) continue; const t = k.tex[m] ?? Object.values(k.tex)[0]; p.t('uCol', t.col).t('uNrm', t.nrm).t('uMat', t.mat).f('uLeaf', m === 'leaf' ? 1 : 0).f('uSnowy', this.snowy ? 1 : 0).f('uGain', ...(m === 'leaf' ? [0.80, 0.74, 0.86] : [k.bark, k.bark, k.bark]) as [number, number, number]); g.draw(mesh); }
+        for (const m of ['bark', 'leaf'] as const) { const mesh = k.lods[0][m]; if (!mesh) continue; const t = k.tex[m] ?? Object.values(k.tex)[0]; p.t('uCol', t.col).t('uNrm', t.nrm).t('uMat', t.mat).f('uLeaf', m === 'leaf' ? 1 : 0).f('uSnowy', this.snowy ? 1 : 0).f('uMost', k.entry.bloom ? 0.93 : 0.62).f('uGain', ...(m === 'leaf' ? k.entry.bloom ? [0.97, 1.14, 1.08] : [0.80, 0.74, 0.86] : [k.bark, k.bark, k.bark]) as [number, number, number]); g.draw(mesh); }
       }
       const out = g.target([this.atlasA, this.atlasB], null, { layer: k.layer }); g.setTarget(out); BAKE.shrink!.use().t('uA', a).t('uB', b).f('uFrame', size / F); g.full(BAKE.shrink!); g.freeTarget(out, false);
     }
@@ -185,13 +205,14 @@ export class Flora implements Drawable {
     const [cx, cy, cz] = [v.pos[0], v.pos[1], v.pos[2]], H = CELL / 2, d = this.data, main = kind === 'main', [ex, ez] = main ? [cx, cz] : [this.eye[0], this.eye[1]]; if (main) { this.eye[0] = cx; this.eye[1] = cz; } const reach = this.reach * (main ? v.zoom ?? 1 : 1); if (main) this.seen = reach;
     // in the two near squares a tree far off towards the sun throws a soft shadow: one flat picture of it does, instead of layer upon layer of leaves
     const close = kind === 'shadow' && index < 2, [sx, sy, sz, away] = close ? [v.planes[16], v.planes[17], v.planes[18], v.planes[19] + this.flat] : [0, 0, 0, 0];
+    const flat = this.reach < 0.7 && this.kinds.some(BLOOMS); // where trees blossom there are so many layers of leaves that slow computers get simpler trees, and flat pictures for their shadows
     const extra = kind === 'shadow' ? 1 : kind === 'probe' ? 2 : 0, limit = kind === 'shadow' ? [16, 48, 150, 520, 95][index] + 30 : kind === 'probe' ? 420 : 1e9;
     for (let i = 0; i < v.planeCount; i++) SIDE[i] = Math.hypot(v.planes[i * 4], v.planes[i * 4 + 2]);
     for (const c of this.cells) {
       const x = c.x - cx, z = c.z - cz; if (!boxVisible(v.planes, v.planeCount, x - H - 4, c.lo - cy, z - H - 4, x + H + 4, c.hi - cy, z + H + 4)) continue;
       const qx = Math.max(0, Math.abs(c.x - ex) - H), qz = Math.max(0, Math.abs(c.z - ez) - H), near = Math.hypot(qx, qz); if (near > limit) continue; const farD = near + CELL * 1.5;
       for (const r of c.runs) {
-        const k = this.kinds[r.kind], e = k.ends, slot = r.kind * 4, last = e[2] * reach, impostor = k.layer >= 0;
+        const k = this.kinds[r.kind], impostor = k.layer >= 0, e = flat && impostor ? k.brief : k.ends, slot = r.kind * 4, last = e[2] * reach;
         if (near > last * 1.3) { if (impostor && !(kind === 'shadow' && index < 2)) for (let i = r.first, end = r.first + r.count; i < end; i++) this.put(slot + 3, i << 8); continue; }
         if (!impostor && near > last) continue;
         for (let i = r.first, end = r.first + r.count; i < end; i++) {
@@ -200,7 +221,7 @@ export class Flora implements Drawable {
           if (q < (impostor || kind === 'shadow' ? e[2] : e[1]) && !upright(v.planes, v.planeCount, d[o] - cx, d[o + 1] - cy + k.height * s * 0.5, d[o + 2] - cz, (k.radius + k.height * (Math.abs(d[o + 5]) + Math.abs(d[o + 6]))) * s + 0.6, k.height * s * 0.5 + 0.4)) continue;
           if (extra) {
             let l = q < e[0] ? extra - 1 : q < e[1] ? extra : q < e[2] ? 2 : 3; if (l > 3) l = 3;
-            if (kind === 'shadow') { if (impostor && l < 3) l = q < e[0] * 0.8 ? 1 : 2; if ((index === 2 || index === 3) && l < 2) l = 2; if (close && impostor && (d[o] - cx) * sx + (d[o + 1] - cy + k.height * s * 0.5) * sy + (d[o + 2] - cz) * sz > away) l = 3; } else if (impostor && l < 2) l = 2; // a shadow blurs with distance and a mirrored tree is small: neither needs the detail of the tree itself
+            if (kind === 'shadow') { if (impostor && l < 3) l = q < e[0] * 0.8 ? 1 : 2; if ((index === 2 || index === 3) && l < 2) l = 2; if (close && impostor && (flat || (d[o] - cx) * sx + (d[o + 1] - cy + k.height * s * 0.5) * sy + (d[o + 2] - cz) * sz > away)) l = 3; } else if (impostor && l < 2) l = 2; // a shadow blurs with distance and a mirrored tree is small: neither needs the detail of the tree itself
             if (l < 3) this.put(slot + l, i << 8); else if (impostor) this.put(slot + 3, i << 8); continue;
           }
           let l = q < e[0] ? 0 : q < e[1] ? 1 : q < e[2] ? 2 : 3; if (l === 3 && !impostor) continue;
@@ -222,15 +243,15 @@ export class Flora implements Drawable {
     for (const m of ['bark', 'leaf'] as const) {
       const p = this[m][pass].use(); p.t('uPlaces', this.places); if (pass === 'probe') bindShadow(g, p, this.shadow()); g.cull(m === 'leaf' ? 'none' : 'back');
       for (const l of list) { if (l.lod > 2) continue; const k = this.kinds[l.kind], mesh = k.lods[Math.min(l.lod, k.lods.length - 1)][m]; if (!mesh) continue; const t = k.tex[m] ?? Object.values(k.tex)[0];
-        ids.bind(p, l.base); p.f('uKind', k.height, k.rock ? 0 : Math.min(0.12, k.height * 0.05), k.layer < 0 ? 1e6 : k.ends[2] * (pass === 'g' ? this.seen : this.reach), 0).f('uCrown', ...this.crown).t('uCol', t.col).t('uNrm', t.nrm).t('uMat', t.mat).v('uVary', k.vary).f('uKindBark', k.bark).f('uEarth', k.earth[0], k.earth[1], k.earth[2], this.snowy ? 0 : k.earth[3]); g.draw(mesh, l.count); }
+        ids.bind(p, l.base); p.f('uKind', k.height, k.rock ? 0 : Math.min(0.12, k.height * 0.05), k.layer < 0 ? 1e6 : k.ends[2] * (pass === 'g' ? this.seen : this.reach), k.entry.bloom ? 1 : 0).f('uCrown', ...(k.entry.bloom ? BLOSSOM : this.crown)).t('uCol', t.col).t('uNrm', t.nrm).t('uMat', t.mat).v('uVary', k.vary).f('uKindBark', k.bark); const e = this.walls && k.name.startsWith('wall_') ? this.walls : k.earth; p.f('uEarth', e[0], e[1], e[2], this.snowy ? 0 : e[3]); g.draw(mesh, l.count); }
     }
     if (pass !== 'shadow') this.drawFar(pass, list, ids);
   }
   private drawFar(pass: 'g' | 'shadow' | 'probe', list: { kind: number; lod: number; base: number; count: number }[], ids: IdList) {
     const g = this.g; if (this.places && this.atlasA && this.atlasB && list.some(l => l.lod === 3)) { const p = this.far[pass].use(); p.t('uPlaces', this.places).t('uFarA', this.atlasA).t('uFarB', this.atlasB).v('uFar', this.info); if (pass === 'probe') bindShadow(g, p, this.shadow()); g.cull('none');
-      for (const l of list) if (l.lod === 3) { ids.bind(p, l.base); p.v('uVary', this.kinds[l.kind].vary).f('uCrown', ...this.crown); g.draw(this.quad, l.count); } }
+      for (const l of list) if (l.lod === 3) { ids.bind(p, l.base); p.v('uVary', this.kinds[l.kind].vary).f('uCrown', ...(this.kinds[l.kind].entry.bloom ? BLOSSOM : this.crown)).f('uBloom', this.kinds[l.kind].entry.bloom ? 1 : 0); g.draw(this.quad, l.count); } }
   }
-  dispose() { this.g.freeTexture(this.places); this.g.freeTexture(this.atlasA); this.g.freeTexture(this.atlasB); }
+  dispose() { this.g.freeTexture(this.places); this.g.freeTexture(this.atlasA); this.g.freeTexture(this.atlasB); this.g.freeMesh(this.quad); }
 }
 const BAKE: { program: Program | null; shrink: Program | null } = { program: null, shrink: null };
 export function bakePrograms(g: Device) { BAKE.program ??= g.program('far:bake', BAKE_VERTEX, BAKE_FRAGMENT); BAKE.shrink ??= g.program('far:shrink', FULL_VERTEX, SHRINK_FRAGMENT); }
@@ -245,11 +266,11 @@ const BAKE_VERTEX = `${HEAD}${HEMI}
 layout(location = 0) in vec3 aPosition; layout(location = 1) in vec3 aNormal; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aColor; uniform vec2 uDir, uSize; out vec2 vUV; out vec3 vN, vP; out vec4 vC; flat out vec3 vD;
 void main() { vec3 d = hemiDir(uDir), r, u; frameAxes(d, r, u); vec3 p = aPosition - vec3(0.0, uSize.y, 0.0); vUV = aUv; vN = aNormal; vC = aColor; vP = p; vD = d; gl_Position = vec4(dot(p, r) / uSize.x, dot(p, u) / uSize.x, 0.5 + 0.5 * dot(p, d) / uSize.x, 1.0); }`;
 const BAKE_FRAGMENT = `${HEAD}
-in vec2 vUV; in vec3 vN, vP; in vec4 vC; flat in vec3 vD; uniform sampler2D uCol, uNrm, uMat; uniform float uLeaf, uSnowy; uniform vec3 uGain;
+in vec2 vUV; in vec3 vN, vP; in vec4 vC; flat in vec3 vD; uniform sampler2D uCol, uNrm, uMat; uniform float uLeaf, uSnowy, uMost; uniform vec3 uGain;
 float hash21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y); }
 ${SNOW_ON} layout(location = 0) out vec4 a; layout(location = 1) out vec4 b;
-void main() { vec4 c = textureLod(uCol, vUV, max(0.0, textureQueryLodLike())); if (uLeaf > 0.5 && c.a < 0.5) discard; vec3 m = texture(uMat, vUV).rgb; float ao = vC.r * mix(1.0, uLeaf > 0.5 ? m.b : m.g, 0.8); vec3 n = normalize(vN); a = vec4(min(c.rgb * uGain, vec3(0.62)), 1.0); /* as the near model colours them, or trees would change colour on the way */ if (uSnowy > 0.5 && uLeaf > 0.5) { vec3 face = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(face, vD) < 0.0) face = -face; a.rgb = mix(a.rgb, vec3(0.80, 0.83, 0.88), snowOn(face, n, vUV, vC.a, vC.r) * smoothstep(0.08, 0.38, abs(dot(face, vD)))); } b = vec4(n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, ao, uLeaf > 0.5 ? 0.25 + m.g * 0.75 : 0.0); }`.replace('textureLod(uCol, vUV, max(0.0, textureQueryLodLike()))', 'texture(uCol, vUV, -0.5)');
+void main() { vec4 c = textureLod(uCol, vUV, max(0.0, textureQueryLodLike())); if (uLeaf > 0.5 && c.a < 0.5) discard; vec3 m = texture(uMat, vUV).rgb; float ao = vC.r * mix(1.0, uLeaf > 0.5 ? m.b : m.g, 0.8); vec3 n = normalize(vN); a = vec4(min(c.rgb * uGain, vec3(uMost)), 1.0); /* as the near model colours them, or trees would change colour on the way */ if (uSnowy > 0.5 && uLeaf > 0.5) { vec3 face = normalize(cross(dFdx(vP), dFdy(vP))); if (dot(face, vD) < 0.0) face = -face; a.rgb = mix(a.rgb, vec3(0.80, 0.83, 0.88), snowOn(face, n, vUV, vC.a, vC.r) * smoothstep(0.08, 0.38, abs(dot(face, vD)))); } b = vec4(n.x * 0.5 + 0.5, n.z * 0.5 + 0.5, ao, uLeaf > 0.5 ? 0.25 + m.g * 0.75 : 0.0); }`.replace('textureLod(uCol, vUV, max(0.0, textureQueryLodLike()))', 'texture(uCol, vUV, -0.5)');
 /** half size, colour spread outwards into the empty part so edges stay clean */
 const SHRINK_FRAGMENT = `${HEAD}in vec2 vUV; uniform sampler2D uA, uB; uniform float uFrame; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2, lo = (p / int(uFrame * 2.0)) * int(uFrame * 2.0), hi = lo + int(uFrame * 2.0) - 1; vec4 ca = vec4(0.0), cb = vec4(0.0); float cover = 0.0, ws = 0.0;
@@ -258,7 +279,7 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2, lo = (p / int(uFrame * 2.0))
   a = ws > 0.0 ? vec4(ca.rgb / ws, cover) : vec4(texelFetch(uA, p, 0).rgb, 0.0); b = ws > 0.0 ? cb / ws : vec4(0.5, 0.5, 0.6, 0.5); }`;
 
 const FAR_SURFACE = {
-  name: 'far', varyings: ['vec3 vRay', 'vec3 vEye', 'flat vec4 vSpot', 'flat vec4 vCrown', 'flat vec3 vSunny'], common: `${PLACE_GLSL}${HEMI}uniform vec4 uFar[32];
+  name: 'far', varyings: ['vec3 vRay', 'vec3 vEye', 'flat vec4 vSpot', 'flat vec4 vCrown', 'flat vec3 vSunny'], common: `${PLACE_GLSL}${HEMI}uniform vec4 uFar[32]; uniform float uBloom;
 #ifdef SNOWY
 #define FLECKS 0.45 // the snow, baked into the pictures, already brings light and dark
 #else
@@ -273,10 +294,15 @@ const FAR_SURFACE = {
     #ifdef SINK
     mid.y -= SINK * 2.0 * q.y * s.scale * smoothstep(420.0, 1000.0, length(mid));
     #endif
+    float away = uBloom * smoothstep(150.0, 340.0, length(mid)), grove = away > 0.0 ? smoothstep(0.40, 0.52, vnoise(s.at.xz * 0.014 + 3.0) * 0.8 + s.rnd * 0.2) : 1.0; mid.y -= away * 0.55 * q.y * s.scale; /* its trunk is thinner than a dot and the crown would hover; wild cherries stand in groups */
     vec3 d = normalize(-mid);
     #endif
     vec3 r, u; frameAxes(d, r, u); float tall = q.y / q.x, wide = sqrt(max(0.0, 0.961 - tall * tall)); /* only as big as the tree looks from here: most of a square round a spruce would be empty */
-    vec3 p = (r * aPosition.x * min(1.0, wide * 1.22) + u * aPosition.y * min(1.0, abs(u.y) * tall + wide * (0.22 + sqrt(max(0.0, 1.0 - u.y * u.y))))) * R; rel = mid + p; prevRel = rel + uCamDelta.xyz; normal = d;
+    vec3 p = (r * aPosition.x * min(1.0, wide * 1.22) + u * aPosition.y * min(1.0, abs(u.y) * tall + wide * (0.22 + sqrt(max(0.0, 1.0 - u.y * u.y))))) * R;
+    #ifndef PASS_SHADOW
+    p *= mix(1.0, grove, away);
+    #endif
+    rel = mid + p; prevRel = rel + uCamDelta.xyz; normal = d;
     float c = cos(s.yaw), k = sin(s.yaw); mat3 back = mat3(c, 0.0, k, 0.0, 1.0, 0.0, -k, 0.0, c); // world to plant
     vRay = back * p / R; vEye = back * d; vSpot = vec4(s.yaw, s.layer, s.fade, s.rnd); vCrown = vec4(q.z, q.w, q.y / q.x - q.w, R); vSunny = back * uSun.xyz;`,
   surfaceHead: `uniform sampler2DArray uFarA, uFarB; uniform vec4 uVary;
@@ -299,7 +325,7 @@ vec3 farUV(float noise) {
     vec4 c = textureLod(uFarA, uv, lod); if (c.a * (1.0 + lod * 0.18) < 0.30 + 0.35 * fract(noise * 3.3)) discard; vec4 b = textureLod(uFarB, uv, lod);
     vec2 xz = b.rg * 2.0 - 1.0; vec3 n = vec3(xz.x, sqrt(max(0.0, 1.0 - dot(xz, xz))), xz.y); float cy = cos(vSpot.x), sy = sin(vSpot.x); s.normal = normalize(vec3(cy * n.x + sy * n.z, n.y, -sy * n.x + cy * n.z)); s.geo = s.normal;
     float crown = smoothstep(0.04, 0.22, b.a); c.rgb *= mix(1.0, mix(0.46, 1.20, fleck(fract(uv.xy * 8.0) * 70.0 + floor(vSpot.w * 97.0), length(fwidth(vRay)) * 35.0)), uCrown.x * crown * FLECKS) * mix(1.0, 0.72, uCrown.y * crown);
-    s.albedo = vary(c.rgb, vSpot.w) * mix(1.0, 0.80, uWeather.x); s.ao = b.b; s.rough = 0.85; s.model = MODEL_LEAF; s.param = b.a * 0.55;
+    s.albedo = vary(c.rgb, vSpot.w) * mix(1.0, 0.80, uWeather.x); if (uBloom > 0.0) s.albedo *= mix(vec3(1.0), vec3(0.72, 0.58, 0.63) * smoothstep(-1.1, 0.5, vRay.y / vCrown.y), smoothstep(1.0, 2.8, lod)); /* across a valley a cherry is a pale smudge in the wood, with its foot in the dark */ s.ao = b.b; s.rough = 0.85; s.model = MODEL_LEAF; s.param = b.a * 0.55;
     if (uSun.w > 0.0) { float nl = dot(s.normal, uSun.xyz), want = (saturate(nl * 0.8 + 0.2) * mix(1.0, sunThrough(), crown) - 0.2) * 1.25; s.normal = uSun.xyz * want + normalize(s.normal - uSun.xyz * nl + 1e-4) * sqrt(max(0.0, 1.0 - want * want)); } // the light pass knows only the normal: turn it until the sun gives as much as gets through
 `,
   shadow: `vec3 uv = farUV(0.5); float fine = clamp(log2(max(length(fwidth(vRay)) * 0.0625 * float(textureSize(uFarA, 0).x), 1e-3)), 0.0, 2.0); if (uv.x < 0.0 || textureLod(uFarA, uv, fine).a < 0.65 + 0.35 * ignStill(gl_FragCoord.xy)) discard; /* lets through as much sun as real layers of leaves (tools/sunlight.ts) */`,

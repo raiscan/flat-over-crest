@@ -1,7 +1,9 @@
 import { TILE_CELLS, TILE_N, type Ground, type StageData } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
+import { PLACE } from '../../stage/places.ts';
 import { makeAnimal, type Animal } from './mind.ts';
-import { HERDS, SPECIES, type Herd, type Species } from './species.ts';
+import { restingOn } from './rest.ts';
+import { SPECIES, herdsOf, type Herd, type Species } from './species.ts';
 
 /** a family: where it stands and from which part of the road a driver sees it */
 export interface Group { x: number; z: number; s: number; names: string; first: number; count: number; /** metres along the road from which it is in clear view, and its distance then */ seen: [number, number][] }
@@ -43,19 +45,21 @@ function masks(stage: StageData) {
 /** width of a trunk or a stone, height and width of a crown, for scale 1; [0] = stands in nobody's way */
 function bulk(kind: string): [number, number, number, number] {
   if (/^olive/.test(kind)) return [0.7, 5.6, 2.6, 1.9]; if (/^(spruce|snow_spruce)/.test(kind)) return [0.8, 18, 2.5, 0.8]; if (/^(scots_pine|larch)/.test(kind)) return [0.7, 16, 2.6, 5]; if (/birch/.test(kind)) return [0.6, 12, 2.0, 2.5]; if (/^dead_tree/.test(kind)) return [0.6, 6, 0.4, 0];
+  if (/^acacia/.test(kind)) return kind === 'acacia_03' ? [0.6, 6.3, 2.6, 3.8] : kind === 'acacia_02' ? [0.9, 11.2, 6, 7.4] : [0.75, 8.6, 5.2, 5.4]; if (/^kopje/.test(kind)) return [8, 4, 6, -1]; if (/^termite/.test(kind)) return [0.9, 1.6, 0.7, 0];
   if (/^cliff/.test(kind)) return [6, 7, 5, -3]; if (/^wall/.test(kind)) return [1.4, 1.1, 1, -1]; if (/^boulder/.test(kind)) return [1.5, 1.1, 1.1, -1]; if (/young_spruce|juniper|dwarf_pine|snow_bush/.test(kind)) return [0.9, 1.8, 0.8, 0]; if (/thorn_scrub|agave|fallen_log|exposed|stump/.test(kind)) return [0.7, 1.1, 0.5, 0];
   return [0, 0, 0, 0];
 }
 /** where the driver is, in metres before a herd, and the metres of road each stands for */
 const APPROACH = [[18, 8], [26, 8], [34, 9], [44, 11], [56, 13], [70, 16], [88, 20], [110, 23], [135, 25]] as const;
 /** people and what they brought keep the wild away */
-const SHY: Record<string, number> = { crowd: 13, marshal: 10, photographer: 11, tent: 16, parked: 9, barn: 15, cabin: 15, flags: 8, start: 12, finish: 12, timber: 7, bale: 4, fence: 3.2, gate: 5, wall: 2, tape: 3, parapet: 2, barrier: 2, sign: 4, arrow_L: 4, arrow_R: 4, split: 5, snowpole: 1.5, bridge: 6 };
+const SHY: Record<string, number> = { crowd: 13, marshal: 10, photographer: 11, tent: 16, parked: 9, barn: 15, cabin: 15, flags: 8, start: 12, finish: 12, timber: 7, bale: 4, fence: 3.2, gate: 5, wall: 2, tape: 3, parapet: 2, barrier: 2, sign: 4, arrow_L: 4, arrow_R: 4, split: 5, snowpole: 1.5, bridge: 6, truck: 14, lookout: 12, canoe: 5, 'beast:lion': 15, 'beast:lioness': 15, 'beast:hippo': 8, weavers: 2, balloon0: 0, balloon1: 0, kopje: 0 };
 
 /** The animals of a stage: decided by the stage alone, so that it always has the same ones. */
 export function settle(stage: StageData, ground: Ground, known: (name: string) => boolean = () => true): Placed {
-  const { road, spec } = stage, rng = new Rng(spec.seed, 5150), animals: Animal[] = [], groups: Group[] = [], herds = HERDS[spec.place].map(h => ({ ...h, who: h.who.filter(w => known(w[0])) })).filter(h => h.who.length), things = new Things(), mask = masks(stage), m = [0, 0, 0, 0];
+  const { road, spec } = stage, rng = new Rng(spec.seed, 5150), animals: Animal[] = [], groups: Group[] = [], herds = herdsOf(spec.place).map(h => ({ ...h, who: h.who.filter(w => known(w[0])) })).filter(h => h.who.length), things = new Things(), mask = masks(stage), m = [0, 0, 0, 0];
   for (const g of stage.scatter) { const [r, top, crown, foot] = bulk(g.kind); if (r) for (let i = 0; i < g.count; i++) { const o = i * 8, k = g.data[o + 4], y = g.data[o + 1]; things.add(g.data[o], g.data[o + 2], r * k, y + top * k, crown * k, y + foot * k); } }
-  for (const p of stage.props) { const r = SHY[p.type] ?? 4, tall = p.type === 'barn' || p.type === 'cabin' ? 4 : 0; const low = /^(parapet|barrier|wall)$/.test(p.type) ? 1 : 0; if (p.path) for (let i = 0; i < p.path.length; i += 3) things.add(p.path[i], p.path[i + 2], r, p.path[i + 1] + 0.95, low * 2.5, p.path[i + 1] - 1); things.add(p.x, p.z, r, p.y + tall, tall, p.y); }
+  const tame = stage.props.filter(p => p.type in SPECIES && known(p.type)); // a thing called like an animal is one: it stands where the stage has put it
+  for (const p of stage.props) if (!(p.type in SPECIES)) { const r = SHY[p.type] ?? 4, tall = p.type === 'barn' || p.type === 'cabin' ? 4 : 0; const low = /^(parapet|barrier|wall)$/.test(p.type) ? 1 : 0; if (p.path) for (let i = 0; i < p.path.length; i += 3) things.add(p.path[i], p.path[i + 2], r, p.path[i + 1] + 0.95, low * 2.5, p.path[i + 1] - 1); things.add(p.x, p.z, r, p.y + tall, tall, p.y); }
   for (const c of stage.cameras) things.add(c.x, c.z, 4);
   // the road in squares, so that a stretch that doubles back is seen as well
   const net = new Map<number, number[]>(), key = (x: number, z: number) => (Math.floor(x / 64) + 2048) * 4096 + Math.floor(z / 64) + 2048; for (let i = 0; i < road.count; i += 4) { const k = key(road.x[i], road.z[i]), c = net.get(k); if (c) c.push(i); else net.set(k, [i]); }
@@ -69,7 +73,7 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
   const good = (k: Species, x: number, z: number, scale = 1) => {
     if (!inside(x, z) || fromRoad(x, z) < k.clear) return false; const w = k.body * scale;
     if (k.feed === 'swim') { for (let i = 0; i < 6; i++) if (wet(x + Math.cos(i * 1.047) * 2.2, z + Math.sin(i * 1.047) * 2.2) < 255) return false; return true; }
-    if (things.gap(x, z) < (k.name === 'elephant' ? w * 0.6 : w * 0.8)) return false; mask(x, z, m); if (m[0] > 150 || m[1] > (k.name === 'moose' ? 130 : k.name === 'reindeer' ? 190 : 175) || (m[2] > 150 && k.name !== 'ibex')) return false; if (m[3] < 4 && m[2] < 4 && spec.place !== 'fjell' && fromRoad(x, z) < 40) return false; // bare worn ground: a side track
+    if (things.gap(x, z) < (k.name === 'elephant' ? w * 0.6 : w * 0.8)) return false; mask(x, z, m); if (m[0] > 150 || m[1] > (k.name === 'moose' ? 130 : k.name === 'reindeer' ? 190 : 175) || (m[2] > 150 && k.name !== 'ibex')) return false; if (m[3] < 4 && m[2] < 4 && !PLACE[spec.place].snow && fromRoad(x, z) < 40) return false; // bare worn ground: a side track
     return slopeAt(x, z, w * 0.7) < k.slope;
   };
   /** 0..1: how much of something this tall can be seen from the driver's seat at sample i */
@@ -96,13 +100,18 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
   // ---------------------------------------------------------------- which herd where: the stage in equal parts, herds dealt out so that neighbours differ
   const length = road.length, deal: Herd[] = [], left = herds.map(h => h.want * Math.max(0.75, length / 3500)); while (left.some(v => v > 0.5)) { let best = -1; for (let i = 0; i < left.length; i++) if (left[i] > 0.5 && (herds[i] !== deal[deal.length - 1] || left.filter(v => v > 0.5).length === 1) && (best < 0 || left[i] + rng.next() * 0.8 > left[best])) best = i; if (best < 0) break; left[best]--; deal.push(herds[best]); }
   const taken: [number, number, number][] = [];
+  if (tame.length) {
+    const [{ x, z, s, type }] = tame, seen: [number, number][] = []; for (const p of tame) { const k = SPECIES[p.type], seed = Math.floor(rng.next() * 1e6), spots = [p.x, p.z]; for (let t = 0; t < 14 && spots.length < 6; t++) { const a = rng.range(0, 6.283), r = rng.range(1, 3), px = p.x + Math.cos(a) * r, pz = p.z + Math.sin(a) * r; if (good(k, px, pz) && tame.every(o => o === p || Math.hypot(o.x - px, o.z - pz) > k.body * 1.8 + 0.4)) spots.push(px, pz); } animals.push(makeAnimal(k, seed, p.x, p.z, p.yaw, spots)); }
+    view(s + 4, x, z, 1.6, seen); taken.push([x, z, 75]); groups.push({ x, z, s, names: type, first: 0, count: tame.length, seen });
+  }
   const candidate = (h: Herd, s: number): [number, number] => {
     const i = at(s), side = rng.chance(0.5) ? 1 : -1, d = side * ((side > 0 ? road.halfR[i] : road.halfL[i]) + h.off[0] + (h.off[1] - h.off[0]) * rng.next() ** 1.7 + 0.6); return [road.x[i] + Math.cos(road.psi[i]) * d, road.z[i] - Math.sin(road.psi[i]) * d];
   };
   // birds on a lake come first and may be anywhere along the stage: there are few lakes in view
   const floating = herds.filter(h => h.kind === 'lake'), dry = deal.filter(h => h.kind !== 'lake'), birds = Math.min(3, deal.length - dry.length), n = Math.max(dry.length, deal.length - 1);
+  const opener = herds.find(h => h.opens);
   for (let g = floating.length ? -birds : 0; g < n; g++) {
-    const span = g < 0 ? length - 90 : (length - 40) / n, s0 = g < 0 ? 45 : 45 + g * span, first = g < 0 ? floating[0] : dry[g % dry.length], tries = g < 0 ? 420 : 260; let best: { h: Herd; x: number; z: number; s: number; v: number } | null = null;
+    const here = g === 0 ? opener : undefined, span = here ? here.opens![1] - here.opens![0] : g < 0 ? length - 90 : (length - 40) / n, s0 = here ? here.opens![0] : g < 0 ? 45 : 45 + g * ((length - 40) / n), first = here ?? (g < 0 ? floating[0] : dry[g % dry.length]), tries = g < 0 ? 420 : 260; let best: { h: Herd; x: number; z: number; s: number; v: number } | null = null;
     for (const h of g < 0 ? [first] : [first, ...herds.filter(q => q !== first && q.kind !== 'lake')]) { // when the herd whose turn it is finds nothing here, another one may
       const k = SPECIES[h.who[0][0]], tall = { giraffe: 4.6, elephant: 2.8, moose: 2.1, stag: 1.9, reindeer: 1.5, cow: 1.5, zebra: 1.6 }[k.name] ?? 1, least = 0.035 * tall ** 1.6;
       for (let i = 0; i < tries; i++) {
@@ -130,6 +139,7 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
     const seen: [number, number][] = []; view(s + 4, x, z, h.who[0][0] === 'giraffe' ? 4.6 : h.who[0][0] === 'elephant' ? 2.8 : 1.6, seen); taken.push([x, z, 75]);
     groups.push({ x, z, s, names: h.who[0][0], first: firstAnimal, count: animals.length - firstAnimal, seen });
   }
+  animals.push(...restingOn(stage, SPECIES, known));
   // ---------------------------------------------------------------- where birds sit: nearer to the road, between the herds
   const roosts: Roost[] = [], many = Math.round(length / 700), ok = (x: number, z: number) => { if (!inside(x, z) || fromRoad(x, z) < 7.5 || things.gap(x, z) < 0.6) return false; mask(x, z, m); return m[0] < 150 && m[1] < 90 && m[2] < 120 && slopeAt(x, z, 1) < 0.35; };
   for (let g = 0; g < many; g++) { let best: Roost | null = null, most = 0.03; for (let i = 0; i < 60; i++) {

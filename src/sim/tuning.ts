@@ -1,4 +1,5 @@
-import { CAR_SPEC, type CarId } from '../contracts';
+import { CAR_SPEC, type Aids, type CarId, type Fit, type TyreId } from '../contracts';
+import { lerp } from '../shared/mathx';
 
 const standard = CAR_SPEC.vesper;
 
@@ -10,6 +11,7 @@ export const chassis = {
   cg: .49, yawInertia: 1750, pitchInertia: 1580, rollInertia: 585,
   spring: 34500, compression: 2900, rebound: 4100, antiRollFront: 8200, antiRollRear: 6800,
   droop: .115, bump: .11, bumpRate: 185000, damperSpeed: 4.5, damperFilter: 45,
+  lift: 0, // the body stands this much higher than it was drawn
   // Extra compression damping above shaft speed, before the bump stops.
   highSpeed: 2.6, fastCompression: 12000, peakLoad: 49000, slopeFilter: 18, maxSlope: .8,
   drag: .54, downforce: .48, // N / (m/s)^2
@@ -30,6 +32,7 @@ export const drive = {
   revRise: 15500, revFall: 10400, engineBrake: 48, blip: 5700, blipThrottle: .55,
   rearShare: .56, axleLock: 9, centreLock: 11, // Nm / (rad/s) viscous LSDs
   inertia: 3.6, brake: 18400, frontBias: .61, handbrake: 12000, // total equivalent N at tyres
+  pull: [1, 1, 0, 1], // a set of gears scales the torque: when slow, when fast, from which speed on it changes, over how many m/s
   abs: .965, tc: [Infinity, 1.04, .97, .88], tcCut: 2.1,
 };
 
@@ -62,15 +65,14 @@ export const tyres = {
   maxSpin: 225, rearHandGrip: .35, frontGrip: 1, rearGrip: 1, traction: 1,
 };
 
-// Entries in counter, yawHelp and slipLimit correspond to assists 0, 1, 2, 3.
+// The driving help. counter, yawHelp and slipLimit, and tc and airAlign above, have four marks: nothing, what the
+// computer drives with, strong, full. feelOf() finds the places between them.
 // Larger speedScale gives less lock at speed. Larger rate gives faster turn-in.
 export const steering = {
   lock: .565, speedScale: .0037, rate: 3.6, rateSpeed: .085, returnRate: 1.5, ratio: 11.5,
   counter: [0, .46, .5, .66], yawHelp: [0, 3.8, 4.4, 6], slipLimit: [0, .18, .16, .115],
-  // Assist 2: how fast the car takes up the turn asked for (1/s), and the most it asks of the grip.
+  // How fast the car takes up the turn asked for (1/s), and the most it asks of the grip.
   hold: 6, holdGrip: 1.3,
-  // It eases off from this share of the best driver's speed, over so many m/s, then brakes.
-  easeFrom: .9, easeOver: 4, brakeFrom: 1.05, brakeOver: 6, brakeMost: .6,
   // Ease power on a large stick deflection at speed to leave grip for turning.
   liftStart: 27, liftFull: 40, liftStick: .44, spinGain: 3, yawDamping: .12, easySkill: .55, maxCorrection: .32, helpSpeed: 6, easyOverride: .38,
 };
@@ -81,6 +83,9 @@ export const crash = {
   cell: 10, restitution: .08, wallFriction: .17,
   spin: .21, trip: .19, snowCrush: .38, snowSpring: 330, snowDamping: 34, snowFriction: .27,
   postLoss: .055, bushLoss: .022, baleLoss: .19, eventDelay: .12, eventSpeed: .65,
+  // Two players' cars. Each takes its share of a knock; carPush (m/s) is how
+  // fast they slide apart when they stand inside one another.
+  carShare: .5, carBounce: .2, carFriction: .22, carPush: 2.5, carHeight: 1.1, carNews: .02,
 };
 
 // Pace is the usable fraction of lateral grip, interpolated by skill.
@@ -231,24 +236,109 @@ const changes: Record<CarId, Changes> = {
   },
 };
 
-export function tuningFor(id: CarId) {
+// What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.
+export const TEAM: Fit = { tyres: 'team', springs: 0, gears: 0, engine: 0 };
+
+// The grip a tyre leaves of the table above, surface by surface. One picked by hand is a little better on
+// its own ground than the team's, and worse everywhere else. Road tyres forgive the grass beside the road: with
+// .70 there, beginners who follow the thumbs-up need more than twice as many rescues.
+const tread: Record<TyreId, readonly number[]> = {
+  //        gravel loose  mud  dirt  sand tarmac wet  snow  deep   ice grass forest rock water wood lake
+  gravel: [1.03, 1.03, 1.03, 1.03, 1.03, .86, .88, .80, .90, .62, 1.03, 1.00, 1.02, 1.00, .95, 1],
+  road:   [ .80,  .76,  .60,  .84,  .74, 1.03, 1.03, .58, .55, .50,  .95,  .95,  .95,  .95, 1.00, 1],
+  snow:   [ .90,  .92,  .95,  .90,  .95, .80, .82, 1.03, 1.03, 1.03,  .98,  .98,  .90, 1.00, .90, 1],
+};
+
+// Soft springs keep the wheels on rough ground, stand higher and let the car lean; stiff ones the other way round.
+const soft = { rate: .72, damping: .86, bar: .8, lift: .028, steer: .92, rough: 1.015, smooth: .985 };
+const stiff = { rate: 1.38, damping: 1.17, bar: 1.25, lift: -.026, steer: 1.1, rough: .985, smooth: 1.015 };
+
+// Short gears drive the car out of every bend and run out of breath at 130 km/h. Long ones are lazy at first and then go on pulling.
+// With power alone nobody would notice: below 80 km/h it is the tyres that give up, so the short set comes with a tighter differential.
+const short = { top: 131, pull: [1, 1.28, 14, 6], traction: 1.08 };
+const long = { stretch: 1.15, pull: [.88, 1.25, 24, 8] };
+
+// Engines from the shop: more pull, a higher top speed, and a differential that brings it to the road.
+const tuned = [null, { pull: 1.16, top: 1.05, traction: 1.07 }, { pull: 1.34, top: 1.10, traction: 1.14 }, { pull: 1.65, top: 1.18, traction: 1.24 }] as const;
+
+export const liftOf = (fit: Fit) => fit.springs < 0 ? soft.lift : fit.springs ? stiff.lift : 0;
+
+export function tuningFor(id: CarId, fit: Fit = TEAM) {
   const spec = CAR_SPEC[id], delta = changes[id];
   // CAR_SPEC stores size in game-axis order (width, height, length).
   const [width, roof, length] = spec.size;
   const { wheelbase, track, radius, limit } = spec;
+  const body = { ...chassis, ...delta.chassis }, gears = { ...drive, ...delta.drive }, wheel = { ...steering, ...delta.steering };
+  let ground: readonly (readonly number[])[] = surfaces;
+  if (fit.springs) {
+    const k = fit.springs < 0 ? soft : stiff;
+    body.spring *= k.rate; body.compression *= k.damping; body.rebound *= k.damping;
+    body.antiRollFront *= k.bar; body.antiRollRear *= k.bar; wheel.rate *= k.steer;
+    body.lift = k.lift; body.bump += Math.min(0, k.lift); // a lowered body leaves the wheels less room
+  }
+  const rubber = { ...tyres, ...delta.tyres }, v = gears.speeds;
+  if (fit.gears < 0) {
+    // First gear stays, the others move up close behind it. A faster car keeps a little of its lead.
+    const top = short.top+.09*(v[6]-drive.speeds[6]);
+    gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[6]-v[1]));
+    gears.pull = short.pull; rubber.traction *= short.traction;
+  } else if (fit.gears) {
+    gears.speeds = v.map((x, i) => i ? x*long.stretch : x);
+    gears.pull = long.pull;
+  }
+  const engine = tuned[fit.engine];
+  if (engine) {
+    gears.speeds = gears.speeds.map((x, i) => i > 1 ? x*(1+(engine.top-1)*(i-1)/5) : x); // first gear stays, the last one gains most
+    gears.pull = [gears.pull[0]*engine.pull, gears.pull[1]*engine.pull, gears.pull[2], gears.pull[3]]; rubber.traction *= engine.traction;
+  }
+  if (fit.springs || fit.tyres !== 'team') {
+    const grip = fit.tyres === 'team' ? null : tread[fit.tyres], k = !fit.springs ? null : fit.springs < 0 ? soft : stiff;
+    ground = surfaces.map((row, i) => [row[0]*(grip?.[i] ?? 1)*(k ? row[6] >= .003 ? k.rough : row[6] < .001 ? k.smooth : 1 : 1), ...row.slice(1)]);
+  }
   return {
     chassis: {
-      ...chassis, ...delta.chassis, wheelbase, track, radius, roof,
+      ...body, wheelbase, track, radius, roof,
       roofWidth: chassis.roofWidth*(width/standard.size[0]),
       roofLength: chassis.roofLength*(length/standard.size[2]),
     },
-    drive: { ...drive, ...delta.drive, limit },
+    drive: { ...gears, limit },
+    surfaces: ground,
     // Keep the Vesper capsule exactly 1.29 m to either side of centre.
     crash: { ...crash, radius: width/2, end: Math.round((length-width)*500)/1000 },
-    tyres: { ...tyres, ...delta.tyres },
-    steering: { ...steering, ...delta.steering },
+    tyres: rubber,
+    steering: wheel,
     driver: { ...driver, ...delta.driver },
   };
 }
 
 export type Tuning = ReturnType<typeof tuningFor>;
+
+// Where the strengths none, light, medium, strong and full lie between the marks. The last two hit theirs.
+const marks = [0, .6, 1.3, 2, 3];
+// Bends. The car eases off from this share of the best driver's speed, over so many m/s, and brakes from that share on, over so many, at most so hard.
+// Light and medium are for emergencies only. With full help somebody careful works the pedals, so there is nothing here.
+const eases = [null, { from: 1.3, over: 6, brakeFrom: 1.5, brakeOver: 8, most: .35 }, { from: 1.02, over: 5, brakeFrom: 1.18, brakeOver: 7, most: .55 }, { from: .9, over: 4, brakeFrom: 1.05, brakeOver: 6, most: .6 }, null];
+
+/** What the helps come to in this car. Without any said, what the computer drives with */
+export function feelOf({ chassis: b, drive: d, steering: s }: Tuning, aids: Aids | null) {
+  const at = (list: readonly number[], step: number | undefined) => {
+    const x = step === undefined ? 1 : marks[step], i = Math.floor(x);
+    return x === i ? list[i] : lerp(list[i],list[i+1],x-i);
+  };
+  const lane = [0,.2,.45,.7,1][aids?.lane ?? 0];
+  return {
+    /** the brakes let go at this share of the slip where the tyre holds best; 0: never */
+    abs: d.abs*(aids ? [0,1.6,1.25,1,1][aids.brakes] : 1),
+    tc: aids?.spin === 1 ? d.tc[1]+.4 : at(d.tc,aids?.spin), // from nothing to the first mark there is no line: nothing is endless wheelspin
+    yaw: at(s.yawHelp,aids?.slides), slip: aids?.slides === 1 ? s.slipLimit[1]+.1 : at(s.slipLimit,aids?.slides),
+    counter: at(s.counter,aids?.counter),
+    /** a car that steers by itself does its own turning in */
+    hold: s.hold*(aids ? [0,.25,.6,1,1.5][aids.turning] : 0)*(1-lane),
+    ease: aids ? eases[aids.bends] : null,
+    /** less power while the wheels are turned far at speed */
+    lift: aids ? [0,0,.6,1,0][aids.bends] : 1,
+    /** the careful driver has the pedals */
+    pedals: aids?.bends === 4, lane,
+    air: at(b.airAlign,aids?.jumps),
+  };
+}

@@ -269,7 +269,7 @@ async function stageCalls() {
 }
 
 async function verifyBanks(stages: string[]) {
-  const sheet = await (await fetch('/assets/audio/codriver.json')).json() as Record<string, Record<string, [number, number]>>;
+  const sheet = await (await fetch('/assets/audio/voices/rory/codriver.json')).json() as Record<string, Record<string, [number, number]>>;
   const report: Record<string, object> = {};
   for (const stage of stages) {
     const { voice } = new AudioLibrary();

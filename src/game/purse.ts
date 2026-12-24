@@ -1,0 +1,98 @@
+/** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
+import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
+import { BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
+import type { Medal } from '../ui/types.ts';
+
+const KEY = 'foc.v1.purse';
+const whole = (x: unknown, most = 1e6): number => (typeof x === 'number' && x > 0 ? Math.min(most, Math.floor(x)) : 0);
+
+export class Purse {
+  coins = START;
+  readonly cups = Object.fromEntries(CUPS.map(id => [id, 0])) as Record<CupId, Grade>;
+  /** prize cars nobody has unwrapped yet, oldest first */
+  fresh: CarId[] = [];
+  private things = new Set<string>();
+  /** the last Christmas whose present has been unwrapped */ private given = 0;
+  /** what lay in the store when we last looked: as long as it still does, we know better */
+  private known: string | null = null;
+
+  constructor(private readonly stages: readonly StageSpec[], private readonly medal: (stage: string) => Medal | null | undefined, private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage) {
+    if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
+    this.settle();
+  }
+
+  /** what lies in the store. Looked at again before every change, for the game may be open twice; false: nothing there */
+  private open(): boolean {
+    let kept: { coins?: unknown; cups?: Record<string, unknown>; things?: unknown; fresh?: unknown; given?: unknown } | null = null;
+    try { const text = this.storage().getItem(KEY); if (text === this.known) return text !== null; this.known = text; kept = JSON.parse(text ?? 'null'); } catch { /* A new purse, then. */ }
+    if (!kept || typeof kept !== 'object') return false;
+    this.coins = whole(kept.coins); this.given = whole(kept.given);
+    for (const id of CUPS) this.cups[id] = whole(kept.cups?.[id], 3) as Grade;
+    this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t)) : []);
+    this.fresh = Array.isArray(kept.fresh) ? CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.has(`car:${id}`)) : [];
+    return true;
+  }
+
+  has(thing: Thing): boolean { return !PRICE.has(thing) || this.things.has(thing); }
+
+  buy(thing: Thing): boolean {
+    const price = PRICE.get(thing) ?? 0; this.open();
+    if (this.has(thing) || price > this.coins) return this.has(thing);
+    this.coins -= price; this.things.add(thing); this.save();
+    return true;
+  }
+
+  /** somebody is over the line, and the medal is in the records already */
+  finish(medal: Medal | null, best: boolean): Reward {
+    const run = PAY[gradeOf(medal)], extra = best ? BEST : 0; this.open();
+    this.coins += run + extra;
+    return { run, best: extra, cups: this.settle() };
+  }
+
+  /** hands out what the medals are worth by now: also a car that was still being built when its cup was won */
+  private settle(): Reward['cups'] {
+    const places = Object.fromEntries(OPEN.map(p => [p, Math.min(...this.stages.filter(s => s.place === p).map(s => gradeOf(this.medal(s.id))))])) as Record<PlaceId, Grade>, won: Reward['cups'] = [];
+    for (const id of CUPS) {
+      const grade = Math.max(this.cups[id], id === 'all' ? Math.min(...FIRST.map(p => this.cups[p])) : places[id]) as Grade, car = PRIZE[id];
+      if (!grade) continue;
+      const better = grade > this.cups[id], thing = car && `car:${car}` as const, mine = !!thing && this.has(thing), comes = car && !mine && !CAR_SPEC[car].soon ? car : null;
+      // whoever has bought the car before gets the money back
+      const coins = CUP_PAY[grade] - CUP_PAY[this.cups[id]] + (mine && !this.cups[id] ? PRICE.get(thing!)! : 0);
+      this.cups[id] = grade; this.coins += coins;
+      if (comes) { this.things.add(thing!); this.fresh.push(comes); }
+      if (better || comes) won.push({ id, grade, coins, car: comes });
+    }
+    this.save();
+    return won;
+  }
+
+  unwrapped(car: CarId): void { this.open(); this.fresh = this.fresh.filter(id => id !== car); this.save(); }
+
+  /** coins in a box under the tree; 0: no Christmas, or it has been opened */
+  gift(today = new Date()): number { return christmas(today) > this.given ? GIFT : 0; }
+  unwrapGift(today = new Date()): number { this.open(); const n = this.gift(today); if (n) { this.coins += n; this.given = christmas(today); this.save(); } return n; }
+
+  /** settings without anything that is not the player's: a car from the shop window, an engine, a horn, stickers */
+  allowed(s: Settings): Settings {
+    const out = structuredClone(s);
+    if (!this.has(`car:${out.car}`)) out.car = 'vesper';
+    if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
+    for (const id of CARS) {
+      const own = out.cars[id], { fit, paint, plain } = own;
+      if (!this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
+      while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
+      for (const zone of ['primary', 'secondary', 'accent'] as const) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
+    }
+    return out;
+  }
+
+  reset(): void {
+    this.coins = START; this.fresh = []; this.things.clear(); this.given = 0;
+    for (const id of CUPS) this.cups[id] = 0;
+    this.save();
+  }
+
+  private save(): void {
+    try { const text = JSON.stringify({ coins: this.coins, cups: this.cups, things: [...this.things], fresh: this.fresh, given: this.given }); this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
+  }
+}

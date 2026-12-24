@@ -1,4 +1,6 @@
 import type { PlaceId } from '../../contracts.ts';
+import type { OldPlace } from '../../stage/places.ts';
+import { lateLook } from '../place/index.ts';
 
 /** what assets/animals/animals.json holds for each animal: measurements in the game's axes (nose towards -Z), written by art/animals */
 export interface RigFile { height: number; legs: [number, number]; eye: [number, number, number]; /** feet: in front, behind, to the side */ base: [number, number, number]; mouth: [number, number, number]; joints: number[] }
@@ -9,7 +11,7 @@ export interface Species {
   /** metres an animal keeps clear of the road's edge */ clear: number;
   /** half its length: space it needs */ body: number;
   walk: number; run: number;
-  /** what it does with its head when nothing happens */ feed: 'graze' | 'browse' | 'trunk' | 'swim';
+  /** what it does with its head when nothing happens */ feed: 'graze' | 'browse' | 'trunk' | 'swim' | /** these two stay where the generator put them (rest.ts) */ 'doze' | 'wallow';
   /** order in which the legs move when it walks, and when it hurries */ gait: 'walk' | 'pace'; hurry: 'gallop' | 'trot' | 'amble';
   /** steepest ground it stands on, rise per metre */ slope: number;
   /** how far to the side the head turns, radians */ turn: number;
@@ -30,12 +32,15 @@ export const SPECIES: Record<string, Species> = Object.fromEntries([
   kind('moose', { hungry: 0.4, body: 1.5, walk: 1.2, run: 7.5, hurry: 'trot', slope: 0.3, fuzz: 0.08, scale: [0.95, 1.06] }),
   kind('swan', { clear: 11, body: 0.9, walk: 0.35, run: 4.2, feed: 'swim', slope: 0.05, fuzz: 0.1, scale: [0.95, 1.05] }),
   kind('cow', { hungry: 0.65, body: 1.35, walk: 0.85, run: 6.2, slope: 0.36, turn: 1.45, fuzz: 0.04, scale: [0.95, 1.05] }),
+  kind('lioness', { feed: 'doze', clear: 5, turn: 1.1, fuzz: 0.05, hungry: 0.6, scale: [0.96, 1.06] }),
+  kind('lion', { feed: 'doze', clear: 5, turn: 1.0, fuzz: 0.09, hungry: 0.5, scale: [0.98, 1.08] }),
+  kind('hippo', { feed: 'wallow', clear: 5, body: 1.7, turn: 0.7, fuzz: 0, hungry: 0.5, scale: [0.9, 1.1] }),
   kind('ibex', { hungry: 0.25, clear: 12, body: 0.85, walk: 0.8, run: 6.5, slope: 0.75, fuzz: 0.08 }),
 ].map(s => [s.name, s]));
 
 /** who lives where: group = first name leads; n = how many of each; far = metres beyond the road's edge they like; share = how often this group comes up */
-export interface Herd { who: [string, number, number][]; /** nearest and farthest from the road's edge */ off: [number, number]; /** metres between neighbours */ room: number; kind: 'open' | 'tree' | 'wood' | 'shore' | 'lake' | 'rock'; /** wanted number on a stage of 3.5 km */ want: number }
-export const HERDS: Record<PlaceId, Herd[]> = {
+export interface Herd { who: [string, number, number][]; /** nearest and farthest from the road's edge */ off: [number, number]; /** metres between neighbours */ room: number; kind: 'open' | 'tree' | 'wood' | 'shore' | 'lake' | 'rock'; /** wanted number on a stage of 3.5 km */ want: number; /** the first herd of the stage is one of these and stands between these metres: what one sees from the start line */ opens?: [number, number] }
+const EARLY: Record<OldPlace, Herd[]> = {
   terra: [
     { who: [['giraffe', 2, 4]], off: [16.5, 42], room: 5.5, kind: 'tree', want: 3.6 },
     { who: [['elephant', 2, 4], ['calf', 1, 1]], off: [17.5, 42], room: 6, kind: 'open', want: 3.2 },
@@ -55,3 +60,4 @@ export const HERDS: Record<PlaceId, Herd[]> = {
     { who: [['ibex', 1, 3]], off: [12.5, 45], room: 3, kind: 'rock', want: 2.2 },
   ],
 };
+export const herdsOf = (place: PlaceId): Herd[] => lateLook(place)?.herds ?? EARLY[place as OldPlace];

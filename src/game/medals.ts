@@ -1,5 +1,5 @@
 import type { StageData, StageSpec } from '../contracts.ts';
-import { STAGES } from '../stage/stages.ts';
+import { stageById } from '../stage/stages.ts';
 
 /** seconds for gold, silver and bronze on the fixed stages; written by tools/medals.ts */
 export const MEDALS: Record<string, readonly [number, number, number]> = {
@@ -13,10 +13,20 @@ export const MEDALS: Record<string, readonly [number, number, number]> = {
   'col-2': [229.34, 279.41, 590.66],
   'terra-1': [113.77, 140.96, 419.82],
   'terra-2': [170.56, 211.29, 575.25],
+  'coast-1': [94.8, 117.23, 414.72],
+  'coast-2': [135.78, 167.61, 563.14],
+  'noel-1': [97.79, 121.65, 400.95],
+  'noel-2': [156.33, 194.14, 552.22],
+  'savanna-1': [108.39, 133.81, 506.96],
+  'savanna-2': [144.3, 178.5, 643.41],
+  'lava-1': [119.83, 148.27, 449.28],
+  'lava-2': [166.56, 205.67, 572.57],
+  'sakura-1': [131.72, 162.35, 421.03],
+  'sakura-2': [184.74, 225.9, 601.31],
 };
 
 /** known without driving; null for random stages */
 export function knownMedals(spec: StageSpec): StageData['medals'] | null {
-  const m = MEDALS[spec.id], s = STAGES.find(q => q.id === spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look) return null;
+  const m = MEDALS[spec.id], s = stageById(spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look) return null;
   return { gold: m[0], silver: m[1], bronze: m[2] };
 }

@@ -1,4 +1,5 @@
 import { Hit, Surface, type CarId, type SimEvent, type SurfaceId, type VehicleState, type Ground, type StageData } from '../../src/contracts';
+import { LEVELS } from '../../src/shared/help';
 import { createBot, createVehicle } from '../../src/sim';
 import { dt, fixture, gas, run, winding } from './fixture';
 
@@ -35,7 +36,7 @@ export function sprint(surface: SurfaceId, trace?: Trace, id?: CarId) {
 export function slide(trace?: Trace) {
   const v = fixture().vehicle(), c = v.state;
   const events: SimEvent[] = [];
-  v.setAssist(0);
+  v.setAids(LEVELS.off);
   run(v,195,gas());
   let held = 0, best = 0, peak = 0;
   for (let i=0; i<300; i++) {
@@ -88,7 +89,7 @@ export function tree(offset: number) {
 export function lap(stage: StageData, ground: Ground, skill: number, easy = false, id?: CarId) {
   const v = createVehicle(stage,ground,id), c = v.state, bot = createBot(stage,skill,id);
   const events: SimEvent[] = [], full = gas();
-  if (easy) v.setAssist(3);
+  if (easy) v.setAids(LEVELS.full);
   let maxD = 0, off = 0, impacts = 0, maxAir = 0, maxSpeed = 0, worstAt = 0;
   const r = stage.road;
   for (let i=0; i<60*(30+r.length/3); i++) {

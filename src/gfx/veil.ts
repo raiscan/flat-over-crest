@@ -17,7 +17,7 @@ import type { Program } from './gl.ts';
 export interface VeilContext {
   g: Device; main: FrameBlock; w: number; h: number; dt: number; time: number;
   /** scene depth (reversed: 1 at the near plane, 0 = sky) and the sun's shadow pictures */
-  depth: Tex; shadow: Tex; /** …and the car lamps' */ lamps: Tex;
+  depth: Tex; shadow: Tex; /** …and the car lamps' */ lamps: Tex; /** what the solid things are made of (GBUFFER_READ), for whoever throws light on them */ solid: [Tex, Tex];
   maps: WorldMaps | null;
   /** hands a program everything VEIL_GLSL needs */
   bind(p: Program): void;
@@ -37,7 +37,7 @@ vec3 speckLight(vec3 rel, float noise, float g) {
   vec3 world = rel + uCam.xyz, d = normalize(rel); vec4 open = openness(world);
   vec3 c = (shIrradiance(vec3(0.0, 1.0, 0.0)) * 0.7 + shIrradiance(-d) * 0.3) * open.r + uBounce.rgb * (0.35 + 0.65 * (1.0 - open.r));
   if (uSun.w > 0.0) c += uSunCol.rgb * sunShadow(rel, vec3(0.0, 1.0, 0.0), noise) * (phaseHG(dot(d, uSun.xyz), g) * 0.7 + 0.3 / (4.0 * PI));
-  return c + lampSpeck(rel, g) + carGlow(rel) * 2.0; // as bright as the cloud it flies in, or it would be a dark fleck in front of it
+  return c + lampSpeck(rel, g) + carGlow(rel) * 2.0 + lavaGlow(rel); // as bright as the cloud it flies in, or it would be a dark fleck in front of it
 }
 /** finished premultiplied colour: the haze between the speck and the camera dims it */
 vec4 inAir(vec3 color, float alpha, vec3 rel) { vec3 T = fogThrough(fogDepth(rel)), d = normalize(rel); return vec4((color * T + (fogAmbient(d) + fogSun(d)) * (1.0 - T)) * alpha, alpha); }

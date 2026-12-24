@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { CAR_SPEC, CARS, liveryOf, type PaceNote, type StageData } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
-import { padState, readPad, smoothSteering, stickCurve } from '../../src/game/input.ts';
+import { smoothSteering, stickCurve } from '../../src/game/input.ts';
 import { interpolateCar, RunTape, vehicleState } from '../../src/game/pose.ts';
-import { Ghost, packGhost, Records } from '../../src/game/records.ts';
+import { DEFAULTS, Ghost, packGhost, Records } from '../../src/game/records.ts';
 import { Rescue } from '../../src/game/rescue.ts';
-import { awardMedal, Calls, lineTime, medalTimes } from '../../src/game/rules.ts';
+import { awardMedal, Calls, lineTime, medalTimes, STEP, Welcome } from '../../src/game/rules.ts';
 import { STAGES } from '../../src/stage/index.ts';
 
 function flatStage(): StageData {
@@ -20,36 +20,6 @@ function flatStage(): StageData {
     medals: { gold: 0, silver: 0, bronze: 0 },
   };
 }
-
-const pad = (axes: number[], down: number[], standard = false) => ({
-  mapping: standard ? 'standard' : '', axes, buttons: Array.from({ length: standard ? 16 : 11 }, (_, i) => ({
-    pressed: down.includes(i), value: Number(down.includes(i)),
-  })),
-}) as unknown as Gamepad;
-
-test('reads raw Linux Xbox axes, buttons and menu stick hysteresis', () => {
-  const state = padState();
-  expect(readPad(pad([0, 0], []), state)).toBe(false);
-  expect(readPad(pad([0, 0, -1, 0, 0, -1, 0, 0], []), state)).toBe(true);
-  expect(state).toMatchObject({ buttons: 0, lt: 0, rt: 0, rested: true, way: 0 });
-  readPad(pad([0.65, 0, -1, 0, 0, 0.65, -1, 0], [7]), state);
-  expect(state.rt).toBeCloseTo(0.825);
-  expect(state.lt).toBe(0);
-  expect(state.buttons).not.toBe(0);
-  const way = state.way;
-  readPad(pad([0.47, 0, -1, 0, 0, -1, 0, 0], []), state);
-  expect(state.way).toBe(way);
-  readPad(pad([0.38, 0, -1, 0, 0, -1, 0, 0], []), state);
-  expect(state.way).toBe(0);
-});
-
-test('reads standard Xbox triggers as analog pedals', () => {
-  const state = padState(), input = pad([0, 0, 0.31, 0.25], [], true);
-  Object.assign(input.buttons[6], { value: 0.39 });
-  Object.assign(input.buttons[7], { value: 0.76 });
-  readPad(input, state);
-  expect(state).toMatchObject({ lt: 0.39, rt: 0.76, rx: 0.31, ry: 0.25 });
-});
 
 test('keyboard steering builds more slowly at speed and returns quickly', () => {
   const slow = smoothSteering(0, 1, 2, 0.1), fast = smoothSteering(0, 1, 44, 0.1);
@@ -84,6 +54,26 @@ test('co-driver joins close notes, warns early with speed, and skips old calls',
   expect(heard).toEqual([[['left3', 'into', 'right2'], false]]);
   calls.update(412, 20, 13, say);
   expect(heard.at(-1)).toEqual([['left1'], true]);
+});
+
+test('what the co-driver says besides the calls never comes on top of one, and not twice in a row', () => {
+  const corner = (s: number, ...voice: string[]) => ({ s, apex: s, end: s, kind: voice.length ? 'corner' : 'finish', mods: [], gap: 0, into: false, text: '', voice }) as PaceNote;
+  const calls = new Calls([corner(300, 'left3'), corner(900, 'right2'), corner(1500, 'left5'), corner(1800)]), heard: string[] = [];
+  let time = 0, s = 0; const say = (clips: string[]) => heard.push(clips.join('+')), drive = (seconds: number, speed = 30) => { for (let n = Math.round(seconds / STEP); n--;) { time += STEP; s += speed * STEP; calls.update(s, speed, time, say); } };
+  calls.reset(); drive(1); calls.remark('praise', time); drive(1); expect(heard).toEqual([]); // so early nobody needs praise
+  calls.remark('air', time); drive(0.1); expect(heard).toEqual(['air1']); // 240 m to the next corner: time enough
+  drive(3.5); expect(heard).toEqual(['air1', 'left3']); calls.remark('splitup', time); drive(0.5); expect(heard).toHaveLength(2); drive(2); expect(heard.at(-1)).toBe('splitup'); // waits until the corner has been said
+  calls.remark('air', time); drive(1); expect(heard).toHaveLength(3); drive(7); s = 640; calls.remark('crash', time); drive(0.5); expect(heard).toHaveLength(3); // nothing twice within 20 s, and no crash within 9 s of anything else
+  drive(5); expect(heard.at(-1)).toBe('right2'); drive(5); calls.remark('air', time); drive(0.1); expect(heard.at(-1)).toBe('air2');
+  calls.remark('splitdown', time); calls.remark('praise', time); drive(3); expect(heard.at(-1)).toBe('splitdown'); // praise pushes nothing aside
+  drive(14); expect(heard.slice(-2)).toEqual(['left5', 'lastcorner']);
+  calls.remark('wrongway', time); drive(3); calls.remark('wrongway', time); drive(3); expect(heard.filter(w => w === 'wrongway')).toHaveLength(1);
+});
+
+test('a welcome to every new place; whoever tries again is not greeted each time', () => {
+  const w = new Welcome();
+  expect(w.words('glen-1', 'glen')).toEqual(['welcome_glen', 'goodluck']); expect([1, 2, 3, 4].map(() => w.words('glen-1', 'glen')[0])).toEqual(['reset', undefined, 'goodluck', 'reset'] as string[]);
+  expect(w.words('glen-2', 'glen')).toEqual(['goodluck']); expect(w.words('col-1', 'col')).toEqual(['welcome_col', 'goodluck']);
 });
 
 test('interpolation uses the shortest quaternion arc and preserves wheel pose', () => {
@@ -151,7 +141,7 @@ test('records survive malformed data, missing storage and a full store', () => {
   const unavailable = new Records(() => { throw new Error('blocked'); });
   unavailable.save('glen-1', best, 'ghost');
   expect(unavailable.get('glen-1')).toEqual(best);
-  expect(unavailable.settings().assist).toBe(2);
+  expect(unavailable.settings().help).toBe('strong');
 });
 
 test('a full store gives up the ghosts of random stages before times, options and the ghosts of real ones', () => {
@@ -173,20 +163,33 @@ test('a full store gives up the ghosts of random stages before times, options an
 });
 
 test('stored options of the wrong kind are ignored one by one', () => {
-  const saved = JSON.stringify({ renderScale: 'big', motionBlur: null, assist: 9, car: 'tank', units: 'kmh', volumes: { master: 'loud', voice: 0.2 }, livery: 7 });
+  const saved = JSON.stringify({ renderScale: 'big', motionBlur: null, help: 'lots', aids: { brakes: 9, spin: 'x', slides: 1.4, jumps: -3 }, car: 'tank', units: 'kmh', volumes: { master: 'loud', voice: 0.2 }, livery: 7 });
   const s = new Records(() => ({ getItem: (k: string) => k === 'foc.v1.settings' ? saved : null }) as unknown as Storage).settings();
-  expect(s.renderScale).toBe(0); expect(s.motionBlur).toBe(0.25); expect(s.assist).toBe(2); expect(s.car).toBe('vesper'); expect(s.units).toBe('kmh');
+  expect(s.renderScale).toBe(0); expect(s.motionBlur).toBe(0.25); expect(s.help).toBe('strong'); expect(s.aids).toEqual({ ...DEFAULTS.aids, brakes: 4, slides: 1, jumps: 0 }); expect(s.car).toBe('vesper'); expect(s.units).toBe('kmh');
   expect(s.volumes.master).toBe(0.7); expect(s.volumes.voice).toBe(0.2); expect(s.number).toBe(21); expect(s.cars.oni.paint).toEqual(CAR_SPEC.oni.works);
+});
+
+test('stickers: settings from before there were any have none, what nobody knows comes off, and every car keeps its own', () => {
+  const store = new Map([['foc.v1.settings', JSON.stringify({ car: 'tarn', cars: { tarn: { paint: CAR_SPEC.tarn.works }, vesper: { wrap: 'cheese' }, dorata: { wrap: 7 }, dado: { wrap: 'poo' } } })]]);
+  const records = new Records(() => ({ getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }) as unknown as Storage), s = records.settings();
+  expect([s.cars.tarn.wrap, s.cars.vesper.wrap, s.cars.dorata.wrap, s.cars.dado.wrap]).toEqual(['none', 'none', 'none', 'poo']); expect(liveryOf(s).wrap).toBe('none');
+  s.cars.tarn.wrap = 'bananas'; records.saveSettings(s); expect(records.settings().cars.tarn.wrap).toBe('bananas'); expect(liveryOf(records.settings()).wrap).toBe('bananas'); expect(records.settings().cars.dorata.wrap).toBe('none'); // gold stays gold
+});
+
+test('the driving help used to have four levels: whoever chose one drives on with the same help', () => {
+  const now = (saved: object) => new Records(() => ({ getItem: (k: string) => k === 'foc.v1.settings' ? JSON.stringify(saved) : null }) as unknown as Storage).settings().help;
+  expect([0, 1, 2, 3, 9].map(assist => now({ assist }))).toEqual(['off', 'light', 'strong', 'full', 'strong']);
+  expect(now({ assist: 3, help: 'custom' })).toBe('custom'); expect(now({})).toBe('strong');
 });
 
 test('the one livery of the first version goes onto both cars it was painted on, and every car keeps its own from then on', () => {
   const store = new Map([['foc.v1.settings', JSON.stringify({ car: 'tarn', metal: 1, livery: { primary: '#f0641e', secondary: '#f4f2ec', accent: '#14245c', number: 6 } })]]);
   const records = new Records(() => ({ getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }) as unknown as Storage), s = records.settings(), mine = { primary: '#f0641e', secondary: '#f4f2ec', accent: '#14245c' };
   expect(s.car).toBe('tarn'); expect(s.metal).toBe(1); expect(s.number).toBe(6);
-  expect(s.cars.vesper.paint).toEqual(mine); expect(s.cars.tarn.paint).toEqual(mine); expect(s.cars.fubuki.paint).toEqual(CAR_SPEC.fubuki.works); expect(liveryOf(s)).toEqual({ ...mine, number: 6 });
-  s.cars.vesper.paint.primary = '#000000'; s.cars.vesper.fit = { tyres: 'snow', springs: 1, gears: -1 }; (s.cars.oni.fit as { tyres: string; springs: number }).tyres = 'square'; (s.cars.oni.fit as { springs: number }).springs = 7; records.saveSettings(s);
+  expect(s.cars.vesper.paint).toEqual(mine); expect(s.cars.tarn.paint).toEqual(mine); expect(s.cars.fubuki.paint).toEqual(CAR_SPEC.fubuki.works); expect(liveryOf(s)).toEqual({ ...mine, number: 6, wrap: 'none' });
+  s.cars.vesper.paint.primary = '#000000'; s.cars.vesper.fit = { tyres: 'snow', springs: 1, gears: -1, engine: 0 }; (s.cars.oni.fit as { tyres: string; springs: number }).tyres = 'square'; (s.cars.oni.fit as { springs: number }).springs = 7; records.saveSettings(s);
   const again = records.settings();
-  expect(again.cars.vesper).toEqual({ paint: { ...mine, primary: '#000000' }, fit: { tyres: 'snow', springs: 1, gears: -1 } }); expect(again.cars.tarn.paint).toEqual(mine); expect(again.cars.oni.fit).toEqual({ tyres: 'team', springs: 1, gears: 0 });
+  expect(again.cars.vesper).toEqual({ paint: { ...mine, primary: '#000000' }, plain: CAR_SPEC.vesper.works.primary, wrap: 'none', fit: { tyres: 'snow', springs: 1, gears: -1, engine: 0 } }); expect(again.cars.tarn.paint).toEqual(mine); expect(again.cars.oni.fit).toEqual({ tyres: 'team', springs: 1, gears: 0, engine: 0 });
   expect(records.settings().cars.dado.paint).not.toBe(records.settings().cars.dado.paint); // nobody can paint the defaults
 });
 

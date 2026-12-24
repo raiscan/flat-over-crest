@@ -91,6 +91,7 @@ export class Powertrain {
     const boostFactor = 1 - d.turboShare*(1-car.boost);
     const drag = d.engineBrake*(1-car.throttle)*saturate((coupled-d.idle)/d.idle);
     this.driveTorque = free || this.shift ? 0 : ratio*d.efficiency*(torque*boostFactor*car.throttle-drag);
+    this.driveTorque *= lerp(d.pull[0], d.pull[1], saturate((speed-d.pull[2])/d.pull[3]));
   }
 
   torque(i: number, hand: number) {

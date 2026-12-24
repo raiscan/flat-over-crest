@@ -1,4 +1,5 @@
 import { IDS_GLSL } from '../ids.ts';
+import { STRAW_TONE } from '../place/plain.ts';
 import type { SurfaceDef } from '../surface.ts';
 import { TERRAIN_GLSL } from '../terrain.ts';
 
@@ -7,7 +8,8 @@ layout(location = 0) in vec4 aPosition;
 uniform sampler2DArray uBlocked;
 uniform vec4 uEye, uBatch; // main eye + inverse reach; metres, range, seed, view
 uniform vec3 uGround[8];
-uniform int uPlace;
+uniform int uPlace; uniform float uFresh; /* how far spring has come */ uniform float uLane; // 1 = grass grows in the middle of the road too
+uniform vec4 uVerge; // grass of a place's own (LaterLook.verge), x = 0: none
 const int GLEN=0, JARVI=1, FJELL=2, COL=3, TERRA=4;
 struct Site {
   vec2 xz; float y; vec4 mask; vec4 shape; float dist; vec4 r; vec4 q;
@@ -57,17 +59,19 @@ vec3 soil(Site s,float swath) {
 }
 `;
 
-const plant = placement + `
+const plant = placement + STRAW_TONE + `
 struct Plant { float high; float dry; float swath; float rush; vec3 root; vec3 leaf; };
 bool grow(Site s,out Plant p) {
   float edge=s.shape.w, canopy=s.mask.g, mass=s.mask.a;
+  bool middle=uLane>0.5 && edge<-0.6; if (middle) edge=0.9;
   if (edge<0.0 || mass<0.055) return false;
   float swath=vnoise(s.xz*0.51), tuft=vnoise(s.xz*3.15 + 5.0);
   float cluster=smoothstep(0.31,0.75,tuft*0.59+swath*0.41);
   float verge=smoothstep(0.03,0.9,edge + (tuft-0.5)*0.64);
   float density=saturate(mass*1.7)*(0.72+0.44*cluster)*verge*(1.0-s.mask.b);
-  if (uPlace==TERRA) density*=0.087+0.49*cluster;
+  if (uVerge.x>0.0) density*=uVerge.z*(0.62+0.38*cluster); else if (uPlace==TERRA) density*=0.087+0.49*cluster;
   if (uPlace==FJELL) density*=0.006+0.085*cluster*cluster;
+  density*=1.0+0.7*uFresh;
   if (s.r.w>density) return false;
   p.rush=uPlace==GLEN ? smoothstep(0.43,0.69,s.mask.r+0.14*(swath-0.5)) : uPlace==JARVI ? smoothstep(0.42,0.60,s.mask.r+0.16*(swath-0.5)) : 0.0;
   float tall=smoothstep(0.33,0.8,swath*0.52+0.48*tuft)*(1.0-canopy*0.64);
@@ -79,6 +83,8 @@ bool grow(Site s,out Plant p) {
   if (uPlace==COL) { height=0.105+0.26*tall; live*=vec3(0.98,1.20,0.96); straw*=0.62; }
   if (uPlace==TERRA) { height=0.11+0.29*tall; dry=vec3(0.5,0.358,0.159); straw=0.64+0.36*straw; }
   if (uPlace==FJELL) { height=0.13+0.21*tall; dry=vec3(0.34,0.27,0.16); straw=1.0; }
+  straw*=1.0-0.80*uFresh; live*=mix(vec3(1.0),vec3(1.05,1.34,1.05),uFresh); height*=1.0+0.25*uFresh;
+  if (uVerge.x>0.0) { height=uVerge.x+uVerge.y*tall; dry=vec3(0.62,0.445,0.160)*strawTone(s.xz,0.5); straw=0.90+0.10*straw; }
   p.high=height*(0.39+0.96*s.r.x)*(0.35+0.65*verge)*(0.68+0.32*mass);
   p.dry=straw*(1.0-0.72*p.rush);
   // Low foliage beneath the taller clumps stays green.
@@ -87,6 +93,7 @@ bool grow(Site s,out Plant p) {
     p.high*=mix(0.57,1.0,stubble);
     p.dry*=mix(0.32,1.0,stubble);
   }
+  if (middle) p.high*=0.42;
   p.swath=swath;
   p.root=soil(s,swath);
   p.leaf=mix(live,dry,p.dry)*(0.55+0.65*s.q.x)*(1.0-0.21*damp(s));
@@ -125,7 +132,7 @@ export const grass: SurfaceDef = {
     vec2 bend=axis*arch+vec2(p.swath-0.52,0.33-p.swath)*0.98+shove+gust(s.xz,uTime.x);
     float droop=min(0.86,0.46*arch*arch+0.85*length(shove));
     float high=p.high*(0.62+0.38*fade);
-    float width=(0.0012+0.0021*s.r.z)*(1.0+smoothstep(2.0,10.0,s.dist)*2.15);
+    float width=(0.0012+0.0021*s.r.z)*(1.0+smoothstep(2.0,10.0,s.dist)*2.15)*(1.0+uVerge.x*1.3); // tall grass is coarser
     #ifdef PASS_SHADOW
       width*=1.9;
     #endif
@@ -140,7 +147,7 @@ export const grass: SurfaceDef = {
     vec2 face=axis*(1.0-2.7*droop*t*t);
     normal=normalize(vec3(-face.x,0.34+1.55*t*arch,-face.y));
     float tip=smoothstep(0.61,1.0,t);
-    vec3 pigment=mix(p.leaf,vec3(0.29,0.205,0.082),tip*(0.12+0.56*p.dry));
+    vec3 pigment=mix(p.leaf,vec3(0.29,0.205,0.082),tip*(0.12+0.56*p.dry)*(1.0-0.75*uFresh));
     if (uPlace==FJELL) pigment=mix(pigment,uGround[3],smoothstep(0.50,0.9,s.q.x)*smoothstep(0.1,0.65,t));
     vPigment=vec4(mix(p.root,pigment,smoothstep(0.0,0.54,t)),s.q.x);
     vFold=vec4(side,t,along);
@@ -171,7 +178,7 @@ export const tufts: SurfaceDef = {
     float fade=1.0-smoothstep(31.0+24.0*s.r.z,50.0+24.0*s.r.z,s.dist);
     float kind=floor(s.q.x*4.0);
     float high=p.high*1.11;
-    if (s.q.y<(uPlace==JARVI ? 0.21 : 0.065) && uPlace!=FJELL) {
+    if (s.q.y<(uVerge.x>0.0 ? uVerge.w : uPlace==JARVI ? 0.21 : 0.065) && uPlace!=FJELL) {
       kind=(uPlace==COL || (uPlace==JARVI && s.r.z<0.15)) ? 5.0 : 4.0;
       high*=1.55;
     } else if (s.q.y>0.75 && s.mask.g>0.24 && uPlace!=FJELL) {
@@ -274,7 +281,7 @@ export const debris: SurfaceDef = {
     float chance=0.042+0.86*shoulder+0.77*(1.0-smoothstep(0.04,0.42,d))+0.34*s.mask.b;
     if (uPlace==COL && edge<0.0) chance*=smoothstep(-0.59,0.0,edge);
     if (litter) chance=(0.062+0.93*wood+0.088*shoulder)*smoothstep(-0.42,0.33,edge);
-    if (uPlace==FJELL) chance*=0.065*smoothstep(0.0,1.7,edge);
+    if (uPlace==FJELL) chance*=(litter ? 0.018 : 0.040)*smoothstep(0.3,3.0,edge); // most of it lies under the snow: more than a few dark twigs look as if somebody had tried out a pen
     if (abs(d-0.82)<0.38 || s.r.w>chance) { rel=vec3(0.0); return; }
     float fade=1.0-smoothstep(1.8+5.0*s.r.x,4.0+(uBatch.y-4.0)*s.r.x,s.dist);
     if (fade<=0.0) { rel=vec3(0.0); return; }

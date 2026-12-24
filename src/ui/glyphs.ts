@@ -400,10 +400,16 @@ export function surfaceIcon(kind: 'gravel' | 'tarmac' | 'snow' | 'dirt', cls = '
   }
 }
 
-export type IconName = 'play' | 'pause' | 'camera' | 'reset' | 'ghost' | 'left' | 'right' | 'up' | 'down' | 'check' | 'dice' | 'clock' | 'flag' | 'hand' | 'eye' | 'star' | 'dot' | 'horn';
+export type IconName = 'play' | 'pause' | 'camera' | 'reset' | 'ghost' | 'left' | 'right' | 'up' | 'down' | 'check' | 'dice' | 'clock' | 'flag' | 'hand' | 'eye' | 'star' | 'dot' | 'horn' | 'lock' | 'cross' | 'circle' | 'square' | 'triangle' | 'leave';
 
 export function icon(name: IconName, cls = 'foc-ico'): SVGSVGElement {
   switch (name) {
+    case 'cross': return svg('0 0 100 100', cls, line('M16 16L84 84M84 16L16 84', 12));
+    case 'circle': return svg('0 0 100 100', cls, line('M50 12A38 38 0 1 0 50 88A38 38 0 1 0 50 12Z', 12));
+    case 'square': return svg('0 0 100 100', cls, line('M17 17H83V83H17Z', 12));
+    case 'triangle': return svg('0 0 100 100', cls, line('M50 13L90 82H10Z', 12));
+    case 'leave': return svg('0 0 100 100', cls, line('M44 20L16 44L44 68M18 44H64A20 20 0 0 1 64 84H48', 10));
+    case 'lock': return svg('0 0 100 100', cls, line('M32 46V32A18 18 0 0 1 68 32V46', 10), solid('M20 44H80V90H20Z'));
     case 'horn': return svg('0 0 100 100', cls, line('M14 40V60H34L58 78V22L34 40Z'), line('M70 36A20 20 0 0 1 70 64M80 22A38 38 0 0 1 80 78', 7));
     case 'play': return svg('0 0 100 100', cls, solid('M30 16L84 50L30 84Z'));
     case 'pause': return svg('0 0 100 100', cls, solid('M24 16H42V84H24ZM58 16H76V84H58Z'));
@@ -425,6 +431,14 @@ export function icon(name: IconName, cls = 'foc-ico'): SVGSVGElement {
   }
 }
 
+/** a thumb up in a green disc: this one suits. Down in a red one: this one does not */
+export function thumb(up: boolean, cls = 'foc-thumb'): SVGSVGElement {
+  return svg('0 0 100 100', cls, s('circle', { cx: 50, cy: 50, r: 48, fill: up ? '#35b65a' : '#d8392c' }),
+    s('g', { transform: up ? 'translate(50 49) scale(.72) translate(-50 -51)' : 'translate(50 51) rotate(180) scale(-.72 .72) translate(-50 -51)' },
+      s('path', { d: 'M9 46H26V92H9Z', fill: '#fff' }),
+      s('path', { d: 'M33 48C42 42 47 30 48 17C49 7 65 8 65 23C65 30 63 36 61 41H84C95 41 95 54 87 56C94 59 93 70 84 71C89 75 87 84 79 85C82 90 79 95 72 95H50C42 95 38 92 33 89Z', fill: '#fff' })));
+}
+
 /** a medal on its ribbon: gold, silver, bronze, or an empty ring when none */
 export function medalDisc(medal: 'gold' | 'silver' | 'bronze' | null, cls = 'foc-medal'): SVGSVGElement {
   const tone = medal === 'gold' ? '#ffc93c' : medal === 'silver' ? '#d9dde0' : medal === 'bronze' ? '#d98b52' : 'none';
@@ -435,4 +449,24 @@ export function medalDisc(medal: 'gold' | 'silver' | 'bronze' | null, cls = 'foc
     s('circle', { cx: 50, cy: 62, r: 34, fill: tone }),
     s('circle', { cx: 50, cy: 62, r: 24, fill: 'none', stroke: 'rgba(0,0,0,.26)', 'stroke-width': 4 }),
   );
+}
+
+/** three tones each for bronze, silver and gold: lit, plain, in the shade */
+const SHINE = [['#ffd2ab', '#d98b52', '#8f5226'], ['#ffffff', '#d3d8dc', '#878f96'], ['#fff3b8', '#ffc93c', '#b97a1b']] as const;
+const STAR = 'M0 -50L14.7 -15L52 -14L22 8L33 45L0 24L-33 45L-22 8L-52 -14L-14.7 -15Z';
+
+/** a cup in bronze (1), silver (2) or gold (3); 0: only its outline, for one still to be won */
+export function trophy(grade: 0 | 1 | 2 | 3, cls = 'foc-cup'): SVGSVGElement {
+  const bowl = 'M24 7H76V30C76 50 65 61 50 61S24 50 24 30Z', ears = 'M24 15H10C9 33 17 42 30 44M76 15H90C91 33 83 42 70 44', stem = 'M45 59H55L58 76H42Z', foot = 'M27 76H73V94H27Z';
+  const round = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } as const;
+  if (!grade) return svg('0 0 100 100', cls, s('g', { stroke: 'currentColor', 'stroke-opacity': 0.45, 'stroke-width': 4.5, ...round }, ...[bowl, ears, stem, foot].map(d => s('path', { d }))));
+  const [lit, plain, shade] = SHINE[grade - 1]!;
+  return svg('0 0 100 100', cls, s('path', { d: ears, stroke: shade, 'stroke-width': 9, ...round }), s('path', { d: ears, stroke: plain, 'stroke-width': 5, ...round }), s('path', { d: stem, fill: shade }), s('path', { d: bowl, fill: plain }),
+    s('path', { d: 'M62 7H76V30C76 50 65 61 50 61C60 54 64 40 62 7Z', fill: shade, 'fill-opacity': 0.55 }), s('path', { d: 'M31 12H38C37 30 39 42 45 51C35 46 31 38 31 26Z', fill: lit, 'fill-opacity': 0.9 }), s('path', { d: 'M22 5H78V11H22Z', fill: lit }),
+    s('g', { transform: 'translate(52 32) scale(.19)' }, s('path', { d: STAR, fill: shade })), s('path', { d: foot, fill: '#2b2018' }), s('path', { d: 'M36 81H64V89H36Z', fill: plain }));
+}
+
+export function coin(cls = 'foc-coin'): SVGSVGElement {
+  return svg('0 0 100 100', cls, s('circle', { cx: 50, cy: 52, r: 47, fill: '#a86c12' }), s('circle', { cx: 50, cy: 48, r: 47, fill: '#ffc93c' }), s('circle', { cx: 50, cy: 48, r: 36, fill: '#f2b021', stroke: '#c98a1a', 'stroke-width': 4 }),
+    s('g', { transform: 'translate(50 50) scale(.42)' }, s('path', { d: STAR, fill: '#fff0ae' })), s('path', { d: 'M17 33A37 37 0 0 1 45 7', fill: 'none', stroke: '#fff7d1', 'stroke-width': 6, 'stroke-linecap': 'round' }));
 }

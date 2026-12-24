@@ -1,0 +1,47 @@
+/**
+ * Anybody in the house can send anything to the table, by mistake or for fun. Only what a page of this game would say is let through: the other
+ * player's page believes what it is told.
+ */
+import { CARS, HORN_KINDS, LOOKS, PLACES, SURFACE_COUNT, TYRES, WRAPS, type SimEvent, type StageSpec } from '../contracts.ts';
+import type { Entry, FromGuest } from './table.ts';
+
+type Loose = Record<string, unknown>;
+const thing = (x: unknown): x is Loose => typeof x === 'object' && x !== null && !Array.isArray(x);
+const number = (x: unknown, from = -1e7, to = 1e7): x is number => typeof x === 'number' && x >= from && x <= to;
+const whole = (x: unknown, from: number, to: number) => number(x, from, to) && Number.isInteger(x);
+const text = (x: unknown, longest = 120): x is string => typeof x === 'string' && x.length > 0 && x.length <= longest;
+const colour = (x: unknown) => typeof x === 'string' && /^#([0-9a-f]{3}){1,2}$/i.test(x);
+const one = (list: readonly unknown[], x: unknown) => list.includes(x);
+const point = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(v => number(v));
+
+const entry = (x: unknown): x is Entry => thing(x) && one(CARS, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2)
+  && thing(x.livery) && colour(x.livery.primary) && colour(x.livery.secondary) && colour(x.livery.accent) && whole(x.livery.number, 0, 9999) && one(WRAPS, x.livery.wrap);
+const stage = (x: unknown): x is StageSpec => thing(x) && text(x.id) && text(x.name) && one(PLACES, x.place) && one(LOOKS, x.look) && whole(x.seed, 0, 2 ** 32 - 1) && number(x.length, 200, 40000) && number(x.difficulty, 0, 1);
+function event(x: unknown): x is SimEvent {
+  if (!thing(x)) return false;
+  switch (x.type) {
+    case 'impact': return whole(x.kind, -1, 8) && number(x.speed) && point(x.pos) && point(x.normal);
+    case 'land': return number(x.speed);
+    case 'splash': return number(x.size) && point(x.pos);
+    case 'shift': return whole(x.from, -1, 9) && whole(x.to, -1, 9);
+    case 'backfire': return true;
+    case 'scrape': return number(x.speed) && point(x.pos) && whole(x.surface, 0, SURFACE_COUNT - 1);
+    default: return false;
+  }
+}
+
+export function proper(m: unknown): m is FromGuest | { t: 'bye' } {
+  if (!thing(m)) return false;
+  switch (m.t) {
+    case 'hello': return text(m.key) && entry(m.entry);
+    case 'entry': return entry(m.entry);
+    case 'stage': return stage(m.spec);
+    case 'ready': return typeof m.on === 'boolean';
+    case 'loaded': case 'out': return number(m.race);
+    case 'done': return number(m.race) && number(m.time, 0);
+    case 'event': return number(m.race) && event(m.event);
+    case 'ping': return number(m.at, 0, Infinity);
+    case 'bye': return true;
+    default: return false;
+  }
+}

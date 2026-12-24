@@ -531,5 +531,442 @@
       160
     ],
     "source": "namaqualand_boulder_06"
+  },
+  "kopje_01": {
+    "file": "kopje_01.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      14.6969,
+      5.3626,
+      8.1866
+    ],
+    "collisionRadius": 8.4116,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      11842,
+      2868,
+      916
+    ],
+    "source": "formula"
+  },
+  "kopje_02": {
+    "file": "kopje_02.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      9.2854,
+      5.6562,
+      6.7908
+    ],
+    "collisionRadius": 5.7518,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      11534,
+      3024,
+      942
+    ],
+    "source": "formula"
+  },
+  "kopje_03": {
+    "file": "kopje_03.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      9.3084,
+      1.9917,
+      5.5943
+    ],
+    "collisionRadius": 5.4301,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      5996,
+      1508,
+      470
+    ],
+    "source": "formula"
+  },
+  "boulder_granite_01": {
+    "file": "boulder_granite_01.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      2.2627,
+      1.2049,
+      1.8181
+    ],
+    "collisionRadius": 1.4513,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      1200,
+      300,
+      108
+    ],
+    "source": "formula"
+  },
+  "boulder_granite_02": {
+    "file": "boulder_granite_02.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      1.752,
+      0.8336,
+      1.2603
+    ],
+    "collisionRadius": 1.0791,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      1176,
+      216,
+      96
+    ],
+    "source": "formula"
+  },
+  "termite_01": {
+    "file": "termite_01.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      2.2666,
+      2.55,
+      2.0299
+    ],
+    "collisionRadius": 1.5213,
+    "textures": {
+      "col": "tex/termite_col.webp",
+      "nrm": "tex/termite_nrm.jpg",
+      "mat": "tex/termite_mat.jpg"
+    },
+    "triangles": [
+      1800,
+      576,
+      160
+    ],
+    "source": "formula"
+  },
+  "termite_02": {
+    "file": "termite_02.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      2.0789,
+      1.45,
+      2.0174
+    ],
+    "collisionRadius": 1.4484,
+    "textures": {
+      "col": "tex/termite_col.webp",
+      "nrm": "tex/termite_nrm.jpg",
+      "mat": "tex/termite_mat.jpg"
+    },
+    "triangles": [
+      900,
+      288,
+      80
+    ],
+    "source": "formula"
+  },
+  "termite_03": {
+    "file": "termite_03.glb",
+    "places": [
+      "savanna"
+    ],
+    "sizeMeters": [
+      2.2938,
+      3.45,
+      2.1476
+    ],
+    "collisionRadius": 1.5711,
+    "textures": {
+      "col": "tex/termite_col.webp",
+      "nrm": "tex/termite_nrm.jpg",
+      "mat": "tex/termite_mat.jpg"
+    },
+    "triangles": [
+      1350,
+      432,
+      120
+    ],
+    "source": "formula"
+  },
+  "basalt_wall_01": {
+    "file": "basalt_wall_01.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      10.1956,
+      8.6678,
+      4.363
+    ],
+    "collisionRadius": 5.545,
+    "textures": {
+      "col": "tex/basalt_col.webp",
+      "nrm": "tex/basalt_nrm.jpg",
+      "mat": "tex/basalt_mat.jpg"
+    },
+    "triangles": [
+      3502,
+      1195,
+      537
+    ],
+    "source": "art/lava/models.py"
+  },
+  "basalt_wall_02": {
+    "file": "basalt_wall_02.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      9.7338,
+      9.1679,
+      4.4886
+    ],
+    "collisionRadius": 5.3594,
+    "textures": {
+      "col": "tex/basalt_col.webp",
+      "nrm": "tex/basalt_nrm.jpg",
+      "mat": "tex/basalt_mat.jpg"
+    },
+    "triangles": [
+      3268,
+      1130,
+      473
+    ],
+    "source": "art/lava/models.py"
+  },
+  "basalt_wall_03": {
+    "file": "basalt_wall_03.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      8.117,
+      6.9261,
+      4.5125
+    ],
+    "collisionRadius": 4.6435,
+    "textures": {
+      "col": "tex/basalt_col.webp",
+      "nrm": "tex/basalt_nrm.jpg",
+      "mat": "tex/basalt_mat.jpg"
+    },
+    "triangles": [
+      2376,
+      792,
+      394
+    ],
+    "source": "art/lava/models.py"
+  },
+  "basalt_steps_01": {
+    "file": "basalt_steps_01.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      6.2653,
+      1.9348,
+      5.6742
+    ],
+    "collisionRadius": 4.2264,
+    "textures": {
+      "col": "tex/basalt_col.webp",
+      "nrm": "tex/basalt_nrm.jpg",
+      "mat": "tex/basalt_mat.jpg"
+    },
+    "triangles": [
+      5939,
+      2296,
+      961
+    ],
+    "source": "art/lava/models.py"
+  },
+  "basalt_steps_02": {
+    "file": "basalt_steps_02.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      4.4717,
+      1.1665,
+      4.0468
+    ],
+    "collisionRadius": 3.0155,
+    "textures": {
+      "col": "tex/basalt_col.webp",
+      "nrm": "tex/basalt_nrm.jpg",
+      "mat": "tex/basalt_mat.jpg"
+    },
+    "triangles": [
+      2931,
+      1147,
+      508
+    ],
+    "source": "art/lava/models.py"
+  },
+  "lava_moss_01": {
+    "file": "lava_moss_01.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      4.6038,
+      1.3737,
+      4.2334
+    ],
+    "collisionRadius": 3.1272,
+    "textures": {
+      "col": "tex/lava_moss_col.webp",
+      "nrm": "tex/lava_moss_nrm.jpg",
+      "mat": "tex/lava_moss_mat.jpg"
+    },
+    "triangles": [
+      2652,
+      598,
+      132
+    ],
+    "source": "art/lava/models.py"
+  },
+  "lava_moss_02": {
+    "file": "lava_moss_02.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      3.2125,
+      1.2702,
+      3.52
+    ],
+    "collisionRadius": 2.3828,
+    "textures": {
+      "col": "tex/lava_moss_col.webp",
+      "nrm": "tex/lava_moss_nrm.jpg",
+      "mat": "tex/lava_moss_mat.jpg"
+    },
+    "triangles": [
+      2652,
+      598,
+      132
+    ],
+    "source": "art/lava/models.py"
+  },
+  "lava_moss_03": {
+    "file": "lava_moss_03.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      6.4026,
+      1.6791,
+      5.3903
+    ],
+    "collisionRadius": 4.1848,
+    "textures": {
+      "col": "tex/lava_moss_col.webp",
+      "nrm": "tex/lava_moss_nrm.jpg",
+      "mat": "tex/lava_moss_mat.jpg"
+    },
+    "triangles": [
+      2652,
+      598,
+      132
+    ],
+    "source": "art/lava/models.py"
+  },
+  "lava_block_01": {
+    "file": "lava_block_01.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      1.994,
+      0.8889,
+      1.9608
+    ],
+    "collisionRadius": 1.3983,
+    "textures": {
+      "col": "tex/lava_raw_col.webp",
+      "nrm": "tex/lava_raw_nrm.jpg",
+      "mat": "tex/lava_raw_mat.jpg"
+    },
+    "triangles": [
+      2652,
+      598,
+      132
+    ],
+    "source": "art/lava/models.py"
+  },
+  "lava_block_02": {
+    "file": "lava_block_02.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      1.5031,
+      0.5068,
+      1.6422
+    ],
+    "collisionRadius": 1.1131,
+    "textures": {
+      "col": "tex/lava_raw_col.webp",
+      "nrm": "tex/lava_raw_nrm.jpg",
+      "mat": "tex/lava_raw_mat.jpg"
+    },
+    "triangles": [
+      2652,
+      598,
+      132
+    ],
+    "source": "art/lava/models.py"
+  },
+  "lava_farm": {
+    "file": "lava_farm.glb",
+    "places": [
+      "lava"
+    ],
+    "sizeMeters": [
+      23.7,
+      4.86,
+      9.51
+    ],
+    "collisionRadius": 12.7684,
+    "textures": {
+      "col": "tex/farm_col.webp",
+      "nrm": "tex/farm_nrm.jpg",
+      "mat": "tex/farm_mat.jpg"
+    },
+    "triangles": [
+      234,
+      186,
+      128
+    ],
+    "source": "art/lava/models.py"
   }
 }

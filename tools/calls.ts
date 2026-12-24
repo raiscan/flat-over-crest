@@ -8,7 +8,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { Calls } from '../src/game/rules.ts';
-import { generateStage, randomStage, STAGES } from '../src/stage/index.ts';
+import { generateStage, randomStage, stageById, STAGES } from '../src/stage/index.ts';
 
 interface Said { id: string; place: string; any: string[]; heard: string[] }
 type Count = Record<string, number>;
@@ -26,7 +26,7 @@ export async function callsOf(stages: string[][], jobs = 5): Promise<Said[]> {
 
 if (!import.meta.main) { /* only callsOf is wanted */ }
 else if (print) {
-  const spec = STAGES.find(s => s.id === print) ?? randomStage(print, undefined, length, road), stage = await generateStage(spec);
+  const spec = stageById(print) ?? randomStage(print, undefined, length, road), stage = await generateStage(spec);
   const calls = (new Calls(stage.notes) as unknown as { calls: { clips: string[]; end: number }[] }).calls, any = calls.map(c => c.clips.join('+')), heard: string[] = [];
   for (let i = 0; i < calls.length; i = calls[i].end + 1) heard.push(any[i]);
   console.log(JSON.stringify({ id: spec.id, place: spec.place, any, heard } satisfies Said));

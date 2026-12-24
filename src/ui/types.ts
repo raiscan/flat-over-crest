@@ -33,8 +33,9 @@
  */
 
 import type {
-  AssistLevel, CameraMode, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound,
+  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound,
 } from '../contracts.ts';
+import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
 
 // ---------------------------------------------------------------------------------------------- input
 
@@ -44,8 +45,40 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'stages' | 'random' | 'garage' | 'options' | 'howto'
-  | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'title' | 'who' | 'menu' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+
+/** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
+export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
+/** what a controller can do, in the order in which the game asks for it when it is shown a new one. `hand` is the handbrake, and OK in the menus */
+export const PAD_MOVES = ['left', 'right', 'go', 'brake', 'hand', 'back', 'up', 'down', 'gearUp', 'gearDown', 'horn', 'look', 'camera', 'road', 'menu'] as const;
+export type PadMove = (typeof PAD_MOVES)[number];
+
+/** the controller that was touched last, for the page that shows it */
+export interface PadView {
+  /** 'none': the browser has shown us none; 'barred': it does not let this page see any; 'new': the game cannot read this one yet */
+  state: 'none' | 'barred' | 'new' | 'known';
+  /** as its maker calls it */ name: string;
+  /** what the browser says about it, line by line, for whoever has to find a fault */ detail: string[];
+  signs: PadSigns;
+  /** the players have shown it to the game, or changed something about it */ own: boolean;
+  /** a steering wheel: no dead middle */ wheel: boolean;
+  /** -1 left .. +1 right */ steer: number; go: number; brake: number;
+  making(move: PadMove): boolean;
+  /** false: nothing on it does this. During a lesson: it has been shown this already */ knows(move: PadMove): boolean;
+  /** what it is to be shown now; null: nobody is showing it anything */ asks: PadMove | null;
+  /** it has seen something: now let go */ heard: boolean;
+  /** what was just shown does this already */ taken: PadMove | null;
+}
+export interface PadHost {
+  view(): PadView;
+  /** begin to show it everything, or stop: then nothing changes */
+  teach(on: boolean): void;
+  skip(): void;
+  forget(): void;
+  signs(kind: PadSigns): void;
+  wheel(on: boolean): void;
+}
 
 // ---------------------------------------------------------------------------------------------- stage data for the interface
 
@@ -87,6 +120,35 @@ export interface RaceInfo {
   notes: PaceNote[];
   record: StageRecord | null;
   ghost: boolean;
+  /** against the other player in the house: the gap is to them, nothing can be stopped or started again */
+  rival?: boolean;
+}
+
+/** one of the two players, for the page they meet on */
+export interface TwoSide {
+  car: CarId;
+  /** false while the line to them is broken */ here: boolean;
+  ready: boolean;
+  /** seconds, in the race before */ time: number | null;
+  /** gave up, or was not in it */ out: boolean;
+  wins: number;
+}
+export interface TwoView {
+  /** the line to the table; 'full': two others are sitting there */ line: 'off' | 'calling' | 'on' | 'full';
+  /** what to type on the other computer */ addresses: string[];
+  me: TwoSide | null; other: TwoSide | null;
+  stage: StageSpec | null;
+  phase: 'lobby' | 'loading' | 'race';
+  /** who won the race before; null: open, a dead heat, or there was none */ won: 'me' | 'other' | null;
+}
+export interface TwoHost {
+  view(): TwoView;
+  join(): void;
+  leave(): void;
+  ready(on: boolean): void;
+  pick(spec: StageSpec): void;
+  /** the race behind the page has been looked at long enough: back into the hall */
+  rest(): void;
 }
 
 export interface StartOptions {
@@ -181,6 +243,8 @@ export interface ResultsData {
   longestJump: number;
   /** the stage "Next stage" leads to, or null when there is none */
   next: StageSpec | null;
+  /** the coins this run has brought, and what came with them */
+  reward: Reward | null;
 }
 
 /** One frame of the replay, for the replay bar. Same rule as HudFrame: one object, no allocation. */
@@ -219,6 +283,21 @@ export interface PhotoParams {
 
 // ---------------------------------------------------------------------------------------------- the host
 
+/** What the player has: coins, cups, and what was won or bought. The numbers follow by themselves. */
+export interface PurseView {
+  readonly coins: number;
+  readonly cups: Readonly<Record<CupId, Grade>>;
+  /** true for everything that belongs to everybody, too */
+  has(thing: Thing): boolean;
+  /** pays for it; false: there are not enough coins */
+  buy(thing: Thing): boolean;
+  /** cars that were won and that nobody has unwrapped yet */
+  readonly fresh: readonly CarId[];
+  unwrapped(car: CarId): void;
+  /** coins in a box, once at Christmas; 0: there is none */ gift?(): number;
+  /** opens it and answers with what was in it */ unwrapGift?(): number;
+}
+
 export interface UIHost {
   /** the fixed stages, two per place, in playing order */
   readonly stages: StageSpec[];
@@ -235,6 +314,7 @@ export interface UIHost {
   /** Route and profile of a stage, for the stage choice and the loading screen. May take a moment; may reject. */
   preview(spec: StageSpec): Promise<StagePreview>;
   record(stageId: string): StageRecord | null;
+  readonly purse: PurseView;
   resetProgress(): void;
 
   /** The player chose to drive. The host answers with ui.go('loading', { spec }). */
@@ -242,7 +322,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  quit(): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;
@@ -265,10 +345,25 @@ export interface UIHost {
   /** garage: doors up or down, on cars that have such doors */
   doors?(open: boolean): void;
 
-  /** garage: sound the horn of the chosen car */
-  honk?(): void;
+  /** set-up page: what the player is choosing just now, for the camera to look at; null: nothing any more */
+  fitting?(part: 'tyres' | 'springs' | 'gears' | null): void;
+  /** the stage the player will probably drive next: the team fits its tyres */
+  ahead?(spec: StageSpec): void;
+
+  /** the car that really stands in the garage: another than the chosen one for the moment it takes to bring that in */
+  standing?(): CarId | null;
+  /** garage and shop: sound the horn once, the chosen one or this one */
+  honk?(kind?: HornKind): void;
+  /** options: a co-driver says who they are */
+  hello?(who: CoDriverId): void;
+  /** read these texts out to somebody who is still learning to read, as far as there are recordings; none: be quiet */
+  read?(texts: string[]): void;
   /** interface sounds; the host passes them to the audio part */
   sound(sound: UiSound): void;
+  /** two players in one house; null or missing: this page does not come from a computer that lets two play */
+  two?: TwoHost | null;
+  /** the controllers */
+  pad?: PadHost;
   /** the first click or key press has happened (unlock the audio) */
   firstGesture(): void;
 }
@@ -286,16 +381,17 @@ export interface GameUI {
 
   /** navigation from keyboard or controller. `device` says which, so the prompts can follow. */
   nav(input: NavInput, device?: 'keyboard' | 'gamepad'): void;
-  /** the player used this device for something other than navigation (for example drove with the controller) */
-  setDevice(device: InputDevice): void;
+  /** the player used this device for something other than navigation (for example drove with the controller); `signs`: what its buttons are called */
+  setDevice(device: InputDevice, signs?: PadSigns): void;
 
-  /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData; the others need nothing. */
+  /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'two' takes what a race has just brought; the others need nothing. */
   go(screen: 'loading', data: { spec: StageSpec }): void;
   go(screen: 'results', data: ResultsData): void;
+  go(screen: 'two', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;
 
-  /** `done` 0..1, `label` from the generator ("Laying the road", "Planting the forest" ...) */
-  loadingProgress(done: number, label: string): void;
+  /** `done` 0..1, `label` from the generator ("Laying the road", "Planting the forest" ...); `leave`: the player may go back from here (host.quit) */
+  loadingProgress(done: number, label: string, leave?: boolean): void;
   /** the stage exists: the HUD takes its notes, profile and record. Call before go('drive'). */
   stageReady(info: RaceInfo): void;
 
@@ -320,6 +416,8 @@ export interface GameUI {
   settingsChanged(): void;
   /** hide or show the whole HUD (a player's choice, or for the host's own screenshots) */
   setHudVisible(visible: boolean): void;
+  /** something has changed at the table of two (UIHost.two.view()) */
+  twoChanged(): void;
   /** straight from the wheel to photo mode; does nothing on any other screen */
   photo(): void;
   /** a small passing message at the bottom, for example 'Picture saved' */
@@ -328,4 +426,4 @@ export interface GameUI {
   dispose(): void;
 }
 
-export type { AssistLevel, CameraMode };
+export type { CameraMode };

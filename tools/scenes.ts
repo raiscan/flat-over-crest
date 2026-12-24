@@ -8,6 +8,7 @@
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { CARS } from '../src/contracts.ts';
 import { launch, openPage, until } from './browser.ts';
 interface Scene { stage: string; car?: string; metal?: number; livery?: object; at: number | string; view: number[]; focal?: number; aperture?: number; exposure?: number; place?: [number, number]; warm?: number; /** seconds on the horn, just before the picture */ horn?: number; /** metres before the thing named by `at` */ ahead?: number; /** run before the picture; w is the world */ js?: string; out: string; webp?: string }
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, only = opt('only', '').split(',').filter(Boolean), small = args.includes('--small');
@@ -15,12 +16,12 @@ const [w, h] = opt('size', small ? '1440x810' : '2880x1620').split('x').map(Numb
 const browser = await launch(['--disable-background-timer-throttling']), done: string[] = []; let failed = false;
 try {
   const page = await openPage(browser, 'about:blank', w, h, false); page.on('pageerror', e => { failed = true; console.error(String(e)); });
-  await page.addInitScript(() => {
+  await page.addInitScript((cars: readonly string[]) => {
     if (!location.host) return; navigator.getGamepads = () => []; const real = window.requestAnimationFrame.bind(window), queue: FrameRequestCallback[] = [], hold = { on: false, now: 0 };
     window.requestAnimationFrame = cb => hold.on ? queue.push(cb) : real(t => { hold.now = t; if (hold.on) queue.push(cb); else cb(t); });
     (window as any).film = { hold(on: boolean) { hold.on = on; if (!on) for (const cb of queue.splice(0)) real(cb); }, waiting: () => queue.length, step(ms: number) { hold.now += ms; for (const cb of queue.splice(0)) cb(hold.now); } };
-    localStorage.setItem('foc.v1.settings', JSON.stringify({ rayTracing: true, renderScale: 1 })); Document.prototype.hasFocus = () => true;
-  });
+    localStorage.setItem('foc.v1.settings', JSON.stringify({ rayTracing: true, renderScale: 1 })); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 0, things: cars.map(id => 'car:' + id) })); /* or the Vesper would stand in for every car that has to be won first */ Document.prototype.hasFocus = () => true;
+  }, CARS);
   await page.goto(`http://127.0.0.1:${opt('port', '5199')}/`); await until(page, () => (window as any).game?.state.ready); let loaded = '', here = '';
   for (const s of plan) {
     const key = JSON.stringify([s.stage, s.car, s.metal, s.livery]);

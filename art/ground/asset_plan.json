@@ -253,6 +253,46 @@
       [
         "fjell"
       ]
+    ],
+    "gravel_black": [
+      "gravelly_sand",
+      1536,
+      0.045,
+      0.7,
+      0.022,
+      [
+        "lava"
+      ]
+    ],
+    "sakura_tar": [
+      "asphalt_04",
+      1024,
+      0.095,
+      0.7,
+      0.012,
+      [
+        "sakura"
+      ]
+    ],
+    "sakura_drain": [
+      "concrete_moss",
+      1024,
+      0.2,
+      0.78,
+      0.02,
+      [
+        "sakura"
+      ]
+    ],
+    "sakura_grass": [
+      "leafy_grass",
+      1024,
+      0.115,
+      0.72,
+      0.045,
+      [
+        "sakura"
+      ]
     ]
   },
   "sky": {
@@ -315,6 +355,30 @@
       "fjell",
       "none",
       0.004
+    ],
+    "lava_dusk": [
+      "belfast_sunset_puresky",
+      "lava",
+      "diffuse",
+      0.12
+    ],
+    "lava_ash": [
+      "snow_field_2_puresky",
+      "lava",
+      "diffuse",
+      0.4
+    ],
+    "sakura_morning": [
+      "autumn_field_puresky",
+      "sakura",
+      "sun",
+      1.0
+    ],
+    "sakura_lantern": [
+      "belfast_sunset_puresky",
+      "sakura",
+      "diffuse",
+      1.0
     ]
   },
   "models": {

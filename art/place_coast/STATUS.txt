@@ -1,0 +1,17 @@
+2026-12-24 15:10 UTC  read everything; coast line with capes, bays, stacks and islands (src/stage/coast.ts), looked at as maps
+2026-12-24 15:16 UTC  sea: waves, swell that bends into the bays, foam, mesh to the horizon (src/gfx/sea); shaders compile, not yet seen in the game
+2026-12-24 15:22 UTC  machine lent to a release until about 18:00: writing only; spray, cloud shadows and the beam written, not compiled yet
+15:30 UTC  plants, leaf sheets, ground, sound, houses, boats, lighthouse, harbour, road rules and placement written; nothing of it run yet (machine lent out)
+2026-12-24 15:41 UTC  merged the common ground; the coast hooked into generator and picture, its look file (ground, two lights, sea, spray, beam, birds) written and read once; nothing of it compiled yet (machine lent out)
+2026-12-24 15:42 UTC  smoke from the right chimneys; everything written is read once; waiting for the machine to compile, build and look
+2026-12-24 15:45 UTC  merged 71fb860 (chimneys, second sound); surf as a sound of its own written, not made yet: `heard` goes into the facts when coast-surf.mp3 exists
+2026-12-24 19:41 UTC  merged 3700a60; the ten old roads are the same to the last bit (20 of 20); types, 128 shaders and the shore's own tests are clean; bed and surf made and in the facts
+2026-12-24 19:48 UTC  first stages built and looked at as maps: the cliff now cuts the road's banks too, the road keeps to the edge (sea in view on half the way instead of an eighth); seed 14 for the first road
+2026-12-24 19:52 UTC  scans fetched; tarmac, cliff rock, wet sand and both skies built; seeds for the second road measured (5, 28, 22, 1, 27 are the best)
+2026-12-24 20:00 UTC  twelve plants, houses, harbour, boats, lighthouse and stones built and looked at one by one; 12 MB in all; next: old roads again, 40 seeds, a drive, the medal time
+2026-12-24 20:23 UTC  first road chosen anew (seed 48): it lies on the hillside instead of on a dam, harbour before the last climb, lighthouse 206 m ahead at the finish; 40 seeds clean, old roads unchanged, ten cars drive it whole, medal time in; next: pictures
+2026-12-24 20:50 UTC  first pictures seen: sea, cliffs, harbour right at once; a leaping whale, a fishing boat with gulls; thorns rebuilt (they looked like Africa), lighthouse moved so that one sees it for the whole second half; whoever comes over the edge is caught in the air
+2026-12-24 21:20 UTC  four rounds of pictures, chase and cockpit: whales leap at three places (nearest at the harbour curve), lime-washed houses and lighthouse without blotches, no repeating stripes on the far sea; next: menu photo, frame time, all checks
+2026-12-24 21:02 UTC  Carrick Head is ready: menu photo, frame time like col-2, 40 random roads, the 20 old roads unchanged, all test files, shaders; stiff springs and long gears are right for this coast. Storm Bay has its road (seed 5, driven clean by ten cars) and medal times; its weather comes next
+2026-12-24 21:12 UTC  Storm Bay has its weather: a new sky (torn clouds, one bright break), clearer air, waves over the harbour wall, the beam in the rain, less spray in front of the road; menu photo; no slower than col-2 on High; one who drives over the edge stands on the road again after 0.4 s (tried in the game)
+2026-12-24 21:17 UTC  both roads are ready and open: newest courses merged, types, 25 test files, shaders, 40 random roads, both fixed roads, menu pages looked at, frame time on High and Low not worse than col-2, 11.9 MB of new files

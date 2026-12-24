@@ -588,5 +588,485 @@
       "fjell"
     ],
     "source": "ambientCG:Ice003"
+  },
+  "moss_deep": {
+    "textures": {
+      "col": "moss_deep_col.webp",
+      "nrh": "moss_deep_nrh.jpg",
+      "ra": "moss_deep_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      2.6,
+      2.6
+    ],
+    "heightMeters": 0.1,
+    "averageAlbedo": 0.16205,
+    "averageAlbedoRgb": [
+      0.1259399950504303,
+      0.18685999512672424,
+      0.022590000182390213
+    ],
+    "averageRoughness": 0.89057,
+    "places": [
+      "lava"
+    ],
+    "source": "art/lava/skins.py"
+  },
+  "moss_lava": {
+    "textures": {
+      "col": "moss_lava_col.webp",
+      "nrh": "moss_lava_nrh.jpg",
+      "ra": "moss_lava_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      3.6,
+      3.6
+    ],
+    "heightMeters": 0.16,
+    "averageAlbedo": 0.11192,
+    "averageAlbedoRgb": [
+      0.09512999653816223,
+      0.12450999766588211,
+      0.036639999598264694
+    ],
+    "averageRoughness": 0.84387,
+    "places": [
+      "lava"
+    ],
+    "source": "art/lava/skins.py"
+  },
+  "rock_basalt": {
+    "textures": {
+      "col": "rock_basalt_col.webp",
+      "nrh": "rock_basalt_nrh.jpg",
+      "ra": "rock_basalt_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      4.0,
+      4.0
+    ],
+    "heightMeters": 0.22,
+    "averageAlbedo": 0.06141,
+    "averageAlbedoRgb": [
+      0.0641700029373169,
+      0.06095999851822853,
+      0.057739999145269394
+    ],
+    "averageRoughness": 0.64602,
+    "places": [
+      "lava"
+    ],
+    "source": "art/lava/skins.py"
+  },
+  "gravel_black": {
+    "textures": {
+      "col": "gravel_black_col.webp",
+      "nrh": "gravel_black_nrh.jpg",
+      "ra": "gravel_black_ra.jpg"
+    },
+    "resolution": 1536,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.022,
+    "averageAlbedo": 0.04518,
+    "averageAlbedoRgb": [
+      0.049550000578165054,
+      0.04442000016570091,
+      0.03982999920845032
+    ],
+    "averageRoughness": 0.70008,
+    "places": [
+      "lava"
+    ],
+    "source": "gravelly_sand"
+  },
+  "noel_road": {
+    "textures": {
+      "col": "noel_road_col.webp",
+      "nrh": "noel_road_nrh.jpg",
+      "ra": "noel_road_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      2.4,
+      2.4
+    ],
+    "heightMeters": 0.0098,
+    "averageAlbedo": 0.69976,
+    "averageAlbedoRgb": [
+      0.6736500263214111,
+      0.7033399939537048,
+      0.7412599921226501
+    ],
+    "averageRoughness": 0.44622,
+    "places": [
+      "noel"
+    ],
+    "source": "synthetic"
+  },
+  "noel_rubble": {
+    "textures": {
+      "col": "noel_rubble_col.webp",
+      "nrh": "noel_rubble_nrh.jpg",
+      "ra": "noel_rubble_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      2.0,
+      2.0
+    ],
+    "heightMeters": 0.0784,
+    "averageAlbedo": 0.8004,
+    "averageAlbedoRgb": [
+      0.7796199917793274,
+      0.8031299710273743,
+      0.8345999717712402
+    ],
+    "averageRoughness": 0.8,
+    "places": [
+      "noel"
+    ],
+    "source": "synthetic"
+  },
+  "noel_litter": {
+    "textures": {
+      "col": "noel_litter_col.webp",
+      "nrh": "noel_litter_nrh.jpg",
+      "ra": "noel_litter_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      2.2,
+      2.2
+    ],
+    "heightMeters": 0.0336,
+    "averageAlbedo": 0.6604,
+    "averageAlbedoRgb": [
+      0.6413300037384033,
+      0.6629800200462341,
+      0.6910099983215332
+    ],
+    "averageRoughness": 0.84,
+    "places": [
+      "noel"
+    ],
+    "source": "synthetic"
+  },
+  "noel_fresh": {
+    "textures": {
+      "col": "noel_fresh_col.webp",
+      "nrh": "noel_fresh_nrh.jpg",
+      "ra": "noel_fresh_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      2.0,
+      2.0
+    ],
+    "heightMeters": 0.0544,
+    "averageAlbedo": 0.86154,
+    "averageAlbedoRgb": [
+      0.845229983329773,
+      0.8642100095748901,
+      0.8830400109291077
+    ],
+    "averageRoughness": 0.86,
+    "places": [
+      "noel"
+    ],
+    "source": "synthetic"
+  },
+  "track_ochre": {
+    "textures": {
+      "col": "track_ochre_col.webp",
+      "nrh": "track_ochre_nrh.jpg",
+      "ra": "track_ochre_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      2.48,
+      2.48
+    ],
+    "heightMeters": 0.02,
+    "averageAlbedo": 0.20034,
+    "averageAlbedoRgb": [
+      0.3430599868297577,
+      0.17046000063419342,
+      0.07597000151872635
+    ],
+    "averageRoughness": 0.82,
+    "places": [
+      "savanna"
+    ],
+    "source": "gravelly_sand"
+  },
+  "track_ochre_loose": {
+    "textures": {
+      "col": "track_ochre_loose_col.webp",
+      "nrh": "track_ochre_loose_nrh.jpg",
+      "ra": "track_ochre_loose_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      4.0,
+      4.0
+    ],
+    "heightMeters": 0.035,
+    "averageAlbedo": 0.20531,
+    "averageAlbedoRgb": [
+      0.32916998863220215,
+      0.1810699999332428,
+      0.08073999732732773
+    ],
+    "averageRoughness": 0.86,
+    "places": [
+      "savanna"
+    ],
+    "source": "dry_ground_rocks"
+  },
+  "clay_cracked": {
+    "textures": {
+      "col": "clay_cracked_col.webp",
+      "nrh": "clay_cracked_nrh.jpg",
+      "ra": "clay_cracked_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.5,
+      1.5
+    ],
+    "heightMeters": 0.04,
+    "averageAlbedo": 0.24574,
+    "averageAlbedoRgb": [
+      0.3482699990272522,
+      0.22707000374794006,
+      0.12883000075817108
+    ],
+    "averageRoughness": 0.88,
+    "places": [
+      "savanna"
+    ],
+    "source": "mud_cracked_dry_03"
+  },
+  "granite_plain": {
+    "textures": {
+      "col": "granite_plain_col.webp",
+      "nrh": "granite_plain_nrh.jpg",
+      "ra": "granite_plain_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.5,
+      1.5
+    ],
+    "heightMeters": 0.08,
+    "averageAlbedo": 0.21556,
+    "averageAlbedoRgb": [
+      0.2560400068759918,
+      0.2087000012397766,
+      0.16430999338626862
+    ],
+    "averageRoughness": 0.8,
+    "places": [
+      "savanna"
+    ],
+    "source": "rock_2"
+  },
+  "straw_lying": {
+    "textures": {
+      "col": "straw_lying_col.webp",
+      "nrh": "straw_lying_nrh.jpg",
+      "ra": "straw_lying_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      2.4,
+      2.4
+    ],
+    "heightMeters": 0.035,
+    "averageAlbedo": 0.23499,
+    "averageAlbedoRgb": [
+      0.32363998889923096,
+      0.2231599986553192,
+      0.09119000285863876
+    ],
+    "averageRoughness": 0.78196,
+    "places": [
+      "savanna"
+    ],
+    "source": "painted"
+  },
+  "straw_tussock": {
+    "textures": {
+      "col": "straw_tussock_col.webp",
+      "nrh": "straw_tussock_nrh.jpg",
+      "ra": "straw_tussock_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      3.6,
+      3.6
+    ],
+    "heightMeters": 0.11,
+    "averageAlbedo": 0.21507,
+    "averageAlbedoRgb": [
+      0.3222000002861023,
+      0.19697000086307526,
+      0.07880999892950058
+    ],
+    "averageRoughness": 0.80204,
+    "places": [
+      "savanna"
+    ],
+    "source": "painted"
+  },
+  "coast_tarmac": {
+    "textures": {
+      "col": "coast_tarmac_col.webp",
+      "nrh": "coast_tarmac_nrh.jpg",
+      "ra": "coast_tarmac_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.012,
+    "averageAlbedo": 0.11856,
+    "averageAlbedoRgb": [
+      0.12233000248670578,
+      0.11794000118970871,
+      0.11361999809741974
+    ],
+    "averageRoughness": 0.66004,
+    "places": [
+      "coast"
+    ],
+    "source": "asphalt_04"
+  },
+  "coast_rock": {
+    "textures": {
+      "col": "coast_rock_col.webp",
+      "nrh": "coast_rock_nrh.jpg",
+      "ra": "coast_rock_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.14,
+    "averageAlbedo": 0.15038,
+    "averageAlbedoRgb": [
+      0.16350999474525452,
+      0.14806999266147614,
+      0.1345299929380417
+    ],
+    "averageRoughness": 0.80002,
+    "places": [
+      "coast"
+    ],
+    "source": "cliff_side"
+  },
+  "strand": {
+    "textures": {
+      "col": "strand_col.webp",
+      "nrh": "strand_nrh.jpg",
+      "ra": "strand_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.014,
+    "averageAlbedo": 0.27089,
+    "averageAlbedoRgb": [
+      0.33577999472618103,
+      0.2622399926185608,
+      0.16549000144004822
+    ],
+    "averageRoughness": 0.58003,
+    "places": [
+      "coast"
+    ],
+    "source": "damp_beach_sand"
+  },
+  "sakura_tar": {
+    "textures": {
+      "col": "sakura_tar_col.webp",
+      "nrh": "sakura_tar_nrh.jpg",
+      "ra": "sakura_tar_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.012,
+    "averageAlbedo": 0.09538,
+    "averageAlbedoRgb": [
+      0.09949000179767609,
+      0.09481000155210495,
+      0.08889999985694885
+    ],
+    "averageRoughness": 0.70006,
+    "places": [
+      "sakura"
+    ],
+    "source": "asphalt_04"
+  },
+  "sakura_drain": {
+    "textures": {
+      "col": "sakura_drain_col.webp",
+      "nrh": "sakura_drain_nrh.jpg",
+      "ra": "sakura_drain_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.02,
+    "averageAlbedo": 0.20084,
+    "averageAlbedoRgb": [
+      0.2045300006866455,
+      0.2050199955701828,
+      0.14856000244617462
+    ],
+    "averageRoughness": 0.78004,
+    "places": [
+      "sakura"
+    ],
+    "source": "concrete_moss"
+  },
+  "sakura_grass": {
+    "textures": {
+      "col": "sakura_grass_col.webp",
+      "nrh": "sakura_grass_nrh.jpg",
+      "ra": "sakura_grass_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.045,
+    "averageAlbedo": 0.115,
+    "averageAlbedoRgb": [
+      0.15025000274181366,
+      0.11108999699354172,
+      0.049959998577833176
+    ],
+    "averageRoughness": 0.72005,
+    "places": [
+      "sakura"
+    ],
+    "source": "leafy_grass"
   }
 }

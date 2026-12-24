@@ -1,14 +1,21 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CAR_SPEC, GARAGE, PLACES, liveryOf, type AssistLevel, type CameraMode, type CarId, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
-import type { NavInput } from './types.ts';
-import { BigList, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
+import { CAR_SPEC, GARAGE, METAL_PAINT, OPEN, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { pointed } from './aloud.ts';
+import type { NavInput, PadSigns } from './types.ts';
+import { BigList, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
-import { add, clear, h, s, svg, toggle } from './dom.ts';
-import { HELP_LINE, HELP_NAME, PLACE_NAME, difficultyWord, distance, helpStep } from './format.ts';
+import { PurseTag } from './cups.ts';
+import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
+import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep } from './format.ts';
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
-import { TONE, icon, logotype, noteSign, noteWords } from './glyphs.ts';
+import { TONE, coin, icon, logotype, noteSign, noteWords, trophy } from './glyphs.ts';
 import { RouteMap } from './route.ts';
+import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
+import { PRICE, cupOf } from '../shared/prizes.ts';
+import { fitWords } from './setup.ts';
+import { ghostOn, wantGhost } from './stages.ts';
+import { wrapWord } from './stickers.ts';
 
 export const MENUS_CSS = css`
 /* ---------- title */
@@ -20,6 +27,7 @@ export const MENUS_CSS = css`
 .foc-title .strap .foc-label { color: var(--ink); letter-spacing: .34em; font-size: 22u; }
 .foc-title .press { position: absolute; left: 0; right: 0; bottom: 70u; text-align: center; font: 500 27u/1 'FOC Cond', sans-serif; letter-spacing: .36em; text-transform: uppercase; }
 .foc-title .press span { animation: foc-breathe 2.6s ease-in-out infinite; display: inline-block; }
+.foc-title.arriving .press span { animation: none; opacity: .6; }
 .foc-title .foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; }
 @keyframes foc-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes foc-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
@@ -33,6 +41,7 @@ export const MENUS_CSS = css`
 .foc-menu .mini { position: absolute; left: 0; top: 0; width: 420u; }
 .foc-menu .mini .foc-logo { width: 100%; height: auto; margin-left: -12u; }
 .foc-menu .body { position: absolute; left: 0; top: 50%; transform: translateY(-46%); }
+.foc-menu .foc-blurb { max-width: 1180u; min-height: 40u; }
 .foc-menu .mine { position: absolute; right: 0; bottom: 0; text-align: right; pointer-events: auto; padding: 14u 0 0 40u; }
 .foc-menu .mine .name { font: 600 84u/1 'FOC Cond', sans-serif; letter-spacing: .012em; text-transform: uppercase; margin-top: 8u; transition: color .2s; }
 .foc-menu .mine:hover .name { color: var(--sig); }
@@ -54,8 +63,11 @@ export const MENUS_CSS = css`
 .foc-garage .show .who { display: flex; align-items: center; gap: 26u; height: 46u; }
 .foc-garage .show .maker { color: var(--ink); font-size: 28u; text-shadow: 0 0 10u rgba(0,0,0,.8), 0 1u 3u rgba(0,0,0,.7); }
 .foc-garage .show .name { font: 700 156u/.92 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .01em; margin: 8u 0 0 -5u; text-shadow: 0 3u 26u rgba(0,0,0,.5); white-space: nowrap; }
-.foc-garage .show .rule { width: 130u; height: 7u; background: var(--sig); margin: 18u 0 18u; transform-origin: 0 50%; animation: foc-draw .55s var(--ease) both .2s; }
+.foc-garage .show .rule { width: 130u; height: 7u; background: var(--sig); margin: 18u 0 18u; transform-origin: 0 50%; animation: foc-widen .55s var(--ease) both .2s; }
 .foc-garage .show .line { font: 400 31u/1.3 'FOC Text', sans-serif; max-width: 720u; margin: 0; text-wrap: balance; text-shadow: 0 1u 12u rgba(0,0,0,.7); }
+.foc-garage .show .get { display: inline-flex; align-items: center; gap: 16u; margin-top: 26u; padding: 12u 24u 12u 16u; background: rgba(8,10,11,.78); border-radius: 8u; font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.foc-garage .show .get .foc-cup { width: 60u; height: 60u; color: var(--ink); } .foc-garage .show .get .foc-coin { width: 44u; height: 44u; } .foc-garage .show .get i { font-style: normal; color: var(--dim); }
+.foc-garage .foc-swatches.many { gap: 6u; } .foc-garage .foc-swatches.many .foc-swatch { width: 37u; height: 37u; } .foc-garage .foc-swatches.many .foc-swatch.on::after { inset: -7u; }
 .foc-garage .show .tag { display: inline-flex; align-items: center; gap: 12u; padding: 10u 18u 10u 14u; background: rgba(8,10,11,.72); font: 600 25u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
 .foc-garage .show .tag .foc-ico { width: 26u; height: 26u; }
 .foc-garage .show.gold .name {
@@ -65,14 +77,14 @@ export const MENUS_CSS = css`
 }
 .foc-garage .show.gold .rule { width: 230u; background: linear-gradient(90deg, #f3c64f, #fff8d2 45%, #b97a1b); }
 @keyframes foc-gleam { from { background-position: 100% 0; } to { background-position: 0% 0; } }
-@keyframes foc-draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-.foc.compact .foc-garage .col { width: 640u; }
+@keyframes foc-widen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.foc.compact .foc-garage .col { width: 640u; } .foc.compact .foc-garage .foc-row { height: 47u; } .foc.compact .foc-garage .foc-note { display: none; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) { gap: 6u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch { width: 30u; height: 30u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
 .foc.compact .foc-garage .show .name { font-size: 104u; }
 .foc.compact .foc-garage .show .line { font-size: 27u; max-width: 560u; }
-.foc.compact .foc-garage .show .rule { margin: 14u 0; }
+.foc.compact .foc-garage .show .rule { margin: 14u 0; } .foc.compact .foc-garage .show .get { font-size: 27u; margin-top: 12u; padding: 7u 14u 7u 10u; gap: 10u; } .foc.compact .foc-garage .show .get .foc-cup { width: 40u; height: 40u; } .foc.compact .foc-garage .show .get .foc-coin { width: 30u; height: 30u; }
 .foc-random .side .name { font: 600 64u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .02em; margin: 12u 0 8u; }
 .foc-random .side .foc-map { position: absolute; left: 0; right: 0; top: 150u; bottom: 0; }
 .foc-plate { display: inline-flex; align-items: center; justify-content: center; min-width: 74u; height: 52u; padding: 0 12u; background: var(--ink); color: #111; font: 700 40u/1 'FOC Cond', sans-serif; letter-spacing: .02em; }
@@ -80,9 +92,10 @@ export const MENUS_CSS = css`
 /* ---------- how to drive */
 .foc-howto .cols { display: grid; grid-template-columns: 1.1fr 1fr 1fr 1fr; column-gap: 34u; }
 .foc-howto .cols > div { height: 60u; display: flex; align-items: center; border-bottom: var(--hairline) solid var(--faint); font-size: 27u; }
+.foc-howto .cols > .pad { gap: 13u; } .foc .foc-howto .cols .foc-key { display: inline-flex; }
 .foc-howto .cols > .hd { height: 46u; border-bottom-color: var(--hair); }
 .foc-howto .cols > .what { font: 500 29u/1 'FOC Cond', sans-serif; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); }
-.foc-howto .wide { position: absolute; left: 0; right: 0; top: 112u; }
+.foc-howto .sheet { position: absolute; left: 0; right: 0; top: 112u; }
 .foc-howto .signs { display: grid; grid-template-columns: repeat(7, 1fr); column-gap: 18u; row-gap: 30u; margin-top: 8u; }
 .foc-howto .sign { display: flex; flex-direction: column; align-items: center; gap: 8u; text-align: center; }
 .foc-howto .sign .foc-sign { width: 132u; height: 132u; }
@@ -96,10 +109,10 @@ export const MENUS_CSS = css`
 .foc.compact .foc-howto .sign span { font-size: 21u; }
 .foc.compact .foc-howto .lede { display: none; }
 .foc.compact .foc-howto .cols > div { height: 40u; font-size: 23u; }
-.foc.compact .foc-howto .cols > .hd { height: 30u; }
+.foc.compact .foc-howto .cols > .hd { height: 30u; } .foc.compact .foc-howto .cols .foc-key { height: 30u; min-width: 30u; font-size: 17u; } .foc.compact .foc-howto .cols .foc-key.pad:not(.wide) { width: 30u; }
 .foc.compact .foc-howto .cols > .what { font-size: 24u; }
 .foc.compact .foc-page .col { top: 62u; }
-.foc.compact .foc-howto .wide { top: 62u; }
+.foc.compact .foc-howto .sheet { top: 62u; }
 .foc.compact .foc-page .side { left: 700u; top: 70u; bottom: 70u; }
 .foc.compact .foc-page .col.narrow { width: 640u; }
 .foc.compact .foc-random .side .name { font-size: 46u; }
@@ -108,15 +121,12 @@ export const MENUS_CSS = css`
 .foc.compact .foc-page .title { display: none; }
 .foc.compact .foc-row { height: 54u; }
 .foc.compact .foc-note { margin-top: 12u; min-height: 0; }
+.foc.compact .foc-options .foc-row { height: 45u; } .foc.compact :is(.foc-options, .foc-help) > .foc-shade { background: linear-gradient(90deg, rgba(5,7,8,.9) 0%, rgba(5,7,8,.82) 46%, rgba(5,7,8,.62) 72%, rgba(5,7,8,.2) 100%); } .foc.compact .foc-options .col { position: relative; } .foc.compact .foc-options .foc-note { position: absolute; left: 540u; top: 0; width: 660u; max-width: none; margin: 0; font-size: 24u; line-height: 1.2; color: var(--ink); }
 .foc.compact .foc-menu .mini { width: 300u; }
-.foc.compact .foc-list:not(.small) .foc-item { height: 80u; }
-.foc.compact .foc-list:not(.small) .foc-item .name { font-size: 62u; line-height: 80u; }
-.foc.compact .foc-list.small .foc-item { height: 64u; }
-.foc.compact .foc-list.small .foc-item .name { font-size: 48u; line-height: 64u; }
 .foc.compact .foc-blurb { margin-top: 12u; min-height: 0; }
 .foc.compact .foc-menu:not(.foc-who) .foc-blurb { display: none; }
 .foc.compact .foc-who .ask { margin-bottom: 10u; font-size: 32u; }
-.foc.compact .foc-menu .body { top: 74u; transform: none; }
+.foc.compact .foc-menu .body { top: 74u; transform: none; } .foc.compact .foc-menu:not(.foc-who) .foc-prompts { left: 460u; } /* nine rows and more reach down to where they were */
 .foc.compact .foc-menu .mine { bottom: 30u; }
 .foc.compact .foc-menu .mine .name { font-size: 70u; margin-top: 4u; }
 .foc.compact .foc-pause .body { top: 62u; }
@@ -142,9 +152,13 @@ export class TitleScreen implements Screen {
     this.el.addEventListener('click', () => this.go());
     window.addEventListener('focus', this.ask); window.addEventListener('blur', this.ask);
   }
-  /** inside somebody else's page the keys go to that page until ours has been clicked */
-  private ask = (): void => { this.call.textContent = document.hasFocus() ? 'Press any button' : 'Click here to start'; };
+  /** Nobody is asked in before the scenery is there, though whoever cannot wait may knock. Inside somebody else's page the keys go to that page until ours has been clicked. */
+  private ask = (): void => {
+    toggle(this.el, 'arriving', this.ctx.arriving);
+    this.call.textContent = this.ctx.arriving ? 'Loading' : document.hasFocus() ? 'Press any button' : 'Click here to start';
+  };
   enter(): void { this.ask(); }
+  refresh(): void { this.ask(); }
   private go(): void { this.ctx.host.sound('select'); this.ctx.open(this.ctx.settings().asked ? 'menu' : 'who'); }
   nav(input: NavInput): void { if (input !== 'back') this.go(); }
 }
@@ -156,11 +170,11 @@ export class WhoScreen implements Screen {
   private list: BigList;
   private prompts: Prompts;
   constructor(private ctx: Ctx) {
-    const pick = (assist: AssistLevel) => () => { ctx.change(x => { x.assist = assist; x.asked = true; }); ctx.open('menu'); };
+    const pick = (help: HelpLevel) => () => { ctx.change(x => { x.help = help; x.aloud = help === 'full'; x.asked = true; }); ctx.open('menu'); };
     this.list = new BigList(ctx, [
-      { name: 'A young driver', blurb: 'The car slows for the corners and steers along. Just keep the power on.', act: pick(3) },
-      { name: 'An everyday driver', blurb: 'The car catches most slides, and brakes if you come in far too fast.', act: pick(2) },
-      { name: 'A rally driver', blurb: 'The car is steadied a little. The rest is up to you.', act: pick(1) },
+      { name: 'A young driver', blurb: 'The car slows for the corners and steers along. Just keep the power on.', act: pick('full') },
+      { name: 'An everyday driver', blurb: 'The car catches most slides, and slows down if you are too fast for a bend.', act: pick('strong') },
+      { name: 'A rally driver', blurb: 'The wheels do not lock or spin so easily. The rest is up to you.', act: pick('light') },
     ]);
     this.list.focus(1, false);
     this.prompts = new Prompts(ctx);
@@ -172,6 +186,7 @@ export class WhoScreen implements Screen {
     this.refresh();
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'back', label: 'Title' }]); }
+  says(): string[] { return ['Who is driving?', ...pointed(this.el)]; }
   nav(input: NavInput): void {
     if (this.list.nav(input)) return;
     if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('title'); }
@@ -186,22 +201,27 @@ export class MainMenu implements Screen {
   private prompts: Prompts;
   /** the car that stands there, by name */
   private mine = h('button', 'mine rise');
+  private purse: PurseTag;
   constructor(private ctx: Ctx) {
     this.list = new BigList(ctx, [
-      { name: 'Rally', blurb: 'Ten stages in five places. Pick one and beat the clock.', act: () => ctx.open('stages', true) },
+      { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
+      { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
+      ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
+      { name: 'Garage', blurb: 'Choose your car, its paint and its tyres.', act: () => ctx.open('garage', true) },
+      { name: 'Shop', blurb: 'Strong engines, funny horns and gold paint for your coins.', act: () => ctx.open('shop', true) },
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
-      { name: 'Garage', blurb: 'Choose your car, its paint and your number.', act: () => ctx.open('garage', true) },
       { name: 'Options', blurb: 'Picture, driving help, sound.', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: 'The controls, and what the co-driver\u2019s signs mean.', act: () => ctx.open('howto', true) },
     ]);
-    this.prompts = new Prompts(ctx);
+    this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     const share = document.createElement('claude-share'); share.className = 'share'; // only shows itself on a page hosted by Claude
     this.el = h('div', 'foc-screen foc-menu', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', h('div', 'mini rise', logotype()), h('div', 'body', this.list.el, this.list.blurb), share, this.mine, this.prompts.el));
+      h('div', 'foc-safe', h('div', 'mini rise', logotype()), h('div', 'body', this.list.el, this.list.blurb), share, this.purse.el, this.mine, this.prompts.el));
     this.mine.type = 'button'; this.mine.style.setProperty('--i', '6'); this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
     this.refresh();
   }
   enter(): void {
+    this.purse.update();
     const { car, number } = this.ctx.settings(), spec = CAR_SPEC[car] ?? CAR_SPEC.vesper; toggle(this.mine, 'gold', spec.paint !== 'colours');
     clear(this.mine); add(this.mine, [h('div', 'foc-label foc-shadow', `Your car  \u00b7  number ${number}`), h('div', 'name foc-shadow', spec.name)]);
   }
@@ -220,18 +240,18 @@ export class PauseScreen implements Screen {
   private prompts: Prompts;
   private where = h('div', 'foc-label where');
   private time = h('div', 't');
-  constructor(private ctx: Ctx, actions: { resume: () => void; retry: () => void; photo: () => void; quit: () => void }) {
+  constructor(private ctx: Ctx, actions: { resume: () => void; /** missing in a race of two: it cannot be stopped */ retry?: () => void; photo?: () => void; quit: () => void }) {
     this.list = new BigList(ctx, [
       { name: 'Carry on', blurb: '', act: actions.resume },
-      { name: 'Start again', blurb: 'Back to the start line. The clock starts from nought.', act: actions.retry },
-      { name: 'Photo mode', blurb: 'Stop time and take a picture.', act: actions.photo },
+      ...(actions.retry ? [{ name: 'Start again', blurb: 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
+      ...(actions.photo ? [{ name: 'Photo mode', blurb: 'Stop time and take a picture.', act: actions.photo }] : []),
       { name: 'Options', blurb: '', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: '', act: () => ctx.open('howto', true) },
-      { name: 'Leave the stage', blurb: 'Back to the menu. This run will not count.', act: actions.quit },
+      { name: 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit },
     ], true);
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-pause', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Paused'),
+      h('div', 'foc-safe', pageHead(actions.retry ? 'Paused' : 'The race goes on'),
         h('div', 'body', this.list.el, this.list.blurb),
         h('div', 'clock rise', this.where, this.time),
         this.prompts.el));
@@ -281,37 +301,43 @@ export class OptionsScreen implements Screen {
       { label: 'Film grain', help: 'A fine grain over the picture, like 1990s television film.', value: () => onOff(S().grain), step: () => set(x => { x.grain = !x.grain; }) },
     ];
     const drivingHelp: FormRow = {
-      label: 'Driving help', value: () => HELP_NAME[S().assist], get help() { return HELP_LINE[S().assist]; },
-      step: d => { set(x => { x.assist = helpStep(x.assist, d); }); this.tabs[1].form.focus(0, false); },
+      label: 'Driving help', value: () => HELP_NAME[S().help], get help() { return HELP_LINE[S().help]; },
+      step: d => { set(x => { x.help = helpStep(x.help, d); }); this.tabs[1].form.focus(0, false); },
+    };
+    const kinds: FormRow = { label: 'Every kind of help', help: 'Brakes, wheelspin, slides, bends: see what each level does, and set them one by one.', act: () => ctx.open('help', true) };
+    const partner: FormRow = {
+      label: 'Co-driver', value: () => { const who = S().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name; },
+      get help() { const who = S().coDriver; return who === 'off' ? 'Nobody calls the corners. The signs stay on the screen.' : CO_DRIVER[who].line; },
+      step: d => { set(x => { x.coDriver = cycle([...coDrivers(), 'off'] as const, x.coDriver, d); }); const who = S().coDriver; if (who !== 'off') ctx.host.hello?.(who); this.tabs[1].form.focus(3, false); },
     };
     const driving: FormRow[] = [
-      drivingHelp,
+      drivingHelp, kinds,
       { label: 'Gears', help: 'Automatic changes gear for you.', value: () => (S().autoGears ? 'Automatic' : 'By hand'), step: () => set(x => { x.autoGears = !x.autoGears; }) },
-      { label: 'Co-driver', help: 'The voice that calls the corners. The signs stay on screen either way.', value: () => onOff(S().coDriver), step: () => set(x => { x.coDriver = !x.coDriver; }) },
+      partner,
       { label: 'Speed in', value: () => (S().units === 'mph' ? 'Miles an hour' : 'Kilometres an hour'), step: () => set(x => { x.units = x.units === 'mph' ? 'kmh' : 'mph'; }) },
       { label: 'Camera', help: 'Where you watch from while driving.', value: () => CAMERA_NAME[S().camera], step: d => set(x => { x.camera = cycle(CAMERAS, CAMERAS.includes(x.camera) ? x.camera : 'chase', d); }) },
+      { label: 'Ghost car', help: 'Your best run drives along, see-through.', value: () => onOff(ghostOn()), step: () => wantGhost(!ghostOn()) },
       { label: 'Rumble', help: 'The controller shakes with the road.', value: () => onOff(S().rumble), step: () => set(x => { x.rumble = !x.rumble; }) },
     ];
     const sound: FormRow[] = [
       vol('master', 'Everything'), vol('engine', 'Engine'), vol('effects', 'Gravel, wind and rain'), vol('voice', 'Co-driver'), vol('music', 'Music'),
+      { label: 'Read aloud', gap: true, help: 'A voice reads out what you point at in the menus, for drivers who are still learning to read.', value: () => onOff(S().aloud), step: () => set(x => { x.aloud = !x.aloud; }) },
     ];
-    const reset: FormRow = {
-      label: 'Wipe all times and medals', help: 'Clears every best time, medal and ghost. Your options and paint stay.',
-      act: () => {
-        if (!this.armed) { this.armed = true; reset.label = 'Press again to wipe everything'; this.rebuildGame(); return; }
-        this.armed = false; reset.label = 'Wipe all times and medals'; ctx.host.resetProgress(); ctx.toast('All times wiped'); this.rebuildGame();
-      },
-    };
-    const game: FormRow[] = [
-      { label: 'Car and paint', help: 'Four cars, their colours and your start number, in the garage.', act: () => ctx.open('garage', true) },
-      reset,
-    ];
-    this.gameRows = game;
+    const garage: FormRow = { label: 'Car and paint', help: 'Your cars, their colours and your start number, in the garage.', act: () => ctx.open('garage', true) };
+    // children press everything twice: the second question is one for grown-ups
+    let sum = [0, 0], guess = 0; const digit = (from: number, n: number) => from + Math.floor(Math.random() * n);
+    const reset = (): FormRow => !this.armed
+      ? { label: 'Wipe everything', help: 'Clears every time, medal, coin and cup, and the cars that came with them. Your options stay.', act: () => { this.armed = true; sum = [digit(6, 4), digit(7, 3)]; guess = 10; this.rebuildGame(); } }
+      : { label: `${sum[0]} + ${sum[1]} =`, help: 'Ask a grown-up! The right number wipes everything.', value: () => String(guess), step: d => { guess = Math.min(20, Math.max(0, guess + d)); },
+        act: () => { this.armed = false; const right = guess === sum[0]! + sum[1]!; if (right) ctx.host.resetProgress(); ctx.toast(right ? 'Everything wiped' : 'Nothing has been wiped'); this.rebuildGame(); } };
+    const controller: FormRow = { label: 'Controller', help: 'See what the game makes of yours, or show it a new one: a steering wheel, for example.', act: () => ctx.open('pad', true) };
+    // nobody changes cars in the middle of a run
+    this.gameRows = () => [...ctx.racing() ? [] : [garage], ...ctx.host.pad ? [controller] : [], reset()];
     this.tabs = [
       { name: 'Picture', form: new Form(ctx, picture) },
       { name: 'Driving', form: new Form(ctx, driving) },
       { name: 'Sound', form: new Form(ctx, sound) },
-      { name: 'Game', form: new Form(ctx, game) },
+      { name: 'Game', form: new Form(ctx, this.gameRows()) },
     ];
     const bar = h('div', 'foc-tabs rise');
     this.tabs.forEach((t, i) => {
@@ -325,15 +351,14 @@ export class OptionsScreen implements Screen {
     this.show(0);
     this.refresh();
   }
-  private gameRows: FormRow[];
+  private gameRows: () => FormRow[];
   private rebuildGame(): void {
     const idx = this.tabs[3].form.index;
     this.newGame();
     this.tabs[3].form.focus(idx, false);
     this.show(3);
   }
-  /** nobody changes cars in the middle of a run */
-  private newGame(): void { this.tabs[3].form = new Form(this.ctx, this.ctx.racing() ? this.gameRows.slice(1) : this.gameRows); }
+  private newGame(): void { this.tabs[3].form = new Form(this.ctx, this.gameRows()); }
   private show(i: number): void {
     const n = this.tabs.length;
     this.tab = (i + n) % n;
@@ -387,8 +412,8 @@ export class RandomScreen implements Screen {
       { label: 'Code', help: 'Any words will do. The same words always make the same road, on any machine.',
         input: { get: () => this.code, set: v => { this.code = v; this.changed(); }, max: 24 } },
       { label: 'Roll a new one', help: 'Let the dice choose the words.', act: () => { this.code = rollCode(); this.changed(); } },
-      { label: 'Place', gap: true, value: () => (this.placeIdx < 0 ? 'Surprise me' : PLACE_NAME[PLACES[this.placeIdx]]),
-        step: d => { this.placeIdx = ((this.placeIdx + 1 + d + PLACES.length + 1) % (PLACES.length + 1)) - 1; this.changed(); } },
+      { label: 'Place', gap: true, value: () => (this.placeIdx < 0 ? 'Surprise me' : PLACE_NAME[OPEN[this.placeIdx]]),
+        step: d => { this.placeIdx = ((this.placeIdx + 1 + d + OPEN.length + 1) % (OPEN.length + 1)) - 1; this.changed(); } },
       { label: 'Length', value: () => `${LENGTH_NAME[this.len]} \u00b7 ${distance(LENGTHS[this.len], ctx.settings().units)}`,
         step: d => { this.len = (this.len + d + LENGTHS.length) % LENGTHS.length; this.changed(); } },
       { label: 'Road', help: 'From wide and flowing to narrow, twisty and bumpy.', value: () => difficultyWord(DIFFS[this.diff]),
@@ -411,7 +436,7 @@ export class RandomScreen implements Screen {
   enter(): void { this.form.focus(1, false); this.changed(); }
   private changed(): void {
     this.form.update();
-    const place = this.placeIdx < 0 ? undefined : PLACES[this.placeIdx];
+    const place = this.placeIdx < 0 ? undefined : OPEN[this.placeIdx];
     let spec: StageSpec;
     try { spec = this.ctx.host.randomStage(this.code.trim().toLowerCase() || 'flat over crest', place, LENGTHS[this.len], DIFFS[this.diff]); }
     catch { return; }
@@ -423,7 +448,7 @@ export class RandomScreen implements Screen {
     clearTimeout(this.timer);
     // wait until the player stops changing things before asking for a road
     this.timer = window.setTimeout(() => {
-      this.ctx.host.preview(spec).then(p => { if (mine === this.serial) this.map.draw(p, true); }, () => { /* no map is fine */ });
+      this.ctx.consider(spec); this.ctx.host.preview(spec).then(p => { if (mine === this.serial) this.map.draw(p, true); }, () => { /* no map is fine */ });
     }, 220);
   }
   nav(input: NavInput): void {
@@ -457,37 +482,54 @@ const METAL_NAME = ['Gold', 'Silver', 'Bronze'];
 
 export class GarageScreen implements Screen {
   readonly el: HTMLElement;
-  private form: Form;
+  private form!: Form;
   private prompts: Prompts;
+  private purse: PurseTag;
+  private col = h('div', 'col');
   private side = h('div', 'side');
-  private shown: CarId | null = null;
+  private shown = '';
   private open = false;
+  /** the last car that is really the player's: whoever leaves while looking at another one drives this one */
+  private last: CarId = 'vesper';
   constructor(private ctx: Ctx) {
-    const L = () => liveryOf(ctx.settings()), own = (x: Settings) => x.cars[x.car];
-    const spec = () => CAR_SPEC[ctx.settings().car] ?? CAR_SPEC.vesper;
-    const not = (kind: 'colours' | 'metals' | 'gold') => () => spec().paint !== kind;
-    const setCar = (id: CarId) => {
-      if (id === ctx.settings().car) return;
-      ctx.change(x => { x.car = id; });
-      if (CAR_SPEC[id].paint !== 'colours') ctx.host.sound('medal'); // the golden ones arrive with a little fanfare
-      this.doors(!!CAR_SPEC[id].doors);
-      this.showCar();
-    };
+    this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
+    this.el = h('div', 'foc-screen foc-page foc-garage', h('div', 'foc-shade left'),
+      h('div', 'foc-safe', pageHead('Main menu / Garage', this.purse.el), this.col, this.side, this.prompts.el));
+    this.refresh();
+  }
+  private mine(id = this.ctx.settings().car): boolean { return this.ctx.host.purse.has(`car:${id}`); }
+  private take(id: CarId): void {
+    const { ctx } = this; if (id === ctx.settings().car) return;
+    ctx.change(x => { x.car = id; });
+    if (CAR_SPEC[id].paint !== 'colours') ctx.host.sound('medal'); // the golden ones arrive with a little fanfare
+    if (this.mine()) this.last = id;
+    this.doors(!!CAR_SPEC[id].doors); this.showCar();
+  }
+  private pay(): void {
+    const { ctx } = this, { car } = ctx.settings(), { host } = ctx;
+    if (!host.purse.buy(`car:${car}`)) { host.sound('penalty'); ctx.toast(`${PRICE.get(`car:${car}`)! - host.purse.coins} more coins`); return; }
+    this.last = car; this.purse.update(); host.sound('prize'); this.fill(0); this.showCar();
+  }
+  /** the rows, for what the player has just now */
+  private fill(at = this.form?.index ?? 0): void {
+    const { ctx } = this, L = () => liveryOf(ctx.settings()), own = (x: Settings) => x.cars[x.car], spec = () => CAR_SPEC[ctx.settings().car] ?? CAR_SPEC.vesper;
+    const not = (kind: 'colours' | 'metals' | 'gold') => () => spec().paint !== kind || !this.mine(), locked = () => !this.mine();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-    const schemeIndex = () => SCHEMES.findIndex(p => same(p.primary, L().primary) && same(p.secondary, L().secondary) && same(p.accent, L().accent));
+    const schemes = () => [{ name: 'Team', ...spec().works }, ...SCHEMES], schemeIndex = () => schemes().findIndex(p => same(p.primary, L().primary) && same(p.secondary, L().secondary) && same(p.accent, L().accent));
+    const metals: readonly string[] = METAL_PAINT.filter((_, i) => ctx.host.purse.has(`paint:${i as 0 | 1 | 2}`)), all: readonly string[] = METAL_PAINT;
     const paint = (label: string, key: 'primary' | 'secondary' | 'accent', help: string): FormRow => ({
-      label, help, hidden: not('colours'), swatches: { colours: PAINTS, current: () => L()[key], pick: c => ctx.change(x => { own(x).paint[key] = c; }) },
+      label, help, hidden: not('colours'), swatches: { colours: [...PAINTS, ...metals], look: c => METALS[all.indexOf(c)] ?? c, cls: metals.length ? 'many' : '', current: () => L()[key], pick: c => ctx.change(x => { own(x).paint[key] = c; }) },
     });
-    const car: FormRow = {
-      label: 'Car', help: 'Four cars are waiting. Take the one you like best.',
-      marks: { cls: GARAGE.map(id => (CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold')), current: () => GARAGE.indexOf(ctx.settings().car), pick: i => setCar(GARAGE[i]) },
-      step: d => setCar(cycle(GARAGE, ctx.settings().car, d)),
-    };
-    const rows: FormRow[] = [
-      car,
-      { label: 'Scheme', gap: true, hidden: not('colours'), help: 'Ready-made paint jobs. Change any colour below to make your own.',
-        value: () => { const i = schemeIndex(); return i < 0 ? 'Your own' : SCHEMES[i].name; },
-        step: d => { const i = schemeIndex(); const p = SCHEMES[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + SCHEMES.length) % SCHEMES.length]; ctx.change(x => { own(x).paint = { primary: p.primary, secondary: p.secondary, accent: p.accent }; }); } },
+    this.form = new Form(ctx, [
+      { label: 'Car', help: 'Take the one you like best.',
+        marks: { cls: GARAGE.map(id => (!this.mine(id) ? 'lock' : CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold')), current: () => GARAGE.indexOf(ctx.settings().car), pick: i => this.take(GARAGE[i]) },
+        step: d => this.take(cycle(GARAGE, ctx.settings().car, d)) },
+      { label: 'Buy this car', hidden: () => !locked(), help: 'Or win it. Every cup brings a new car.', value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
+      { label: 'Set up the car', hidden: locked, help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
+      { label: 'Stickers', hidden: locked, help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },
+      { label: 'Paint', gap: true, hidden: not('colours'), help: 'Ready-made paint jobs. Change any colour below to make your own.',
+        value: () => schemes()[schemeIndex()]?.name ?? 'Your own',
+        step: d => { const all = schemes(), i = schemeIndex(), { primary, secondary, accent } = all[((i < 0 ? Math.min(d, 0) : i + d) + all.length) % all.length]!; ctx.change(x => { own(x).paint = { primary, secondary, accent }; }); } },
       paint('Body', 'primary', 'The main colour of the car.'),
       paint('Stripes', 'secondary', 'Stripes, roof and door panels.'),
       paint('Details', 'accent', 'Mud flaps, mirrors and the small flashes of colour.'),
@@ -496,31 +538,29 @@ export class GarageScreen implements Screen {
           pick: c => ctx.change(x => { x.metal = Math.max(0, METALS.indexOf(c)) as 0 | 1 | 2; }) } },
       { label: 'Paint', gap: true, hidden: not('gold'), help: 'Gold all over. There is nothing to paint on this one.', value: () => 'Solid gold' },
       { label: 'Doors', hidden: () => !spec().doors, help: 'Up, of course. They close before you drive.', value: () => (this.open ? 'Up' : 'Down'), step: () => this.doors(!this.open) },
-      { label: 'Start number', gap: true, help: 'Painted on the doors and the roof.', value: () => String(L().number),
+      { label: 'Start number', gap: true, hidden: locked, help: 'Painted on the doors and the roof.', value: () => String(L().number),
         step: d => ctx.change(x => { x.number = ((x.number - 1 + d + 99) % 99) + 1; }) },
-    ];
-    this.form = new Form(ctx, rows);
-    this.prompts = new Prompts(ctx);
-    this.el = h('div', 'foc-screen foc-page foc-garage', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Main menu / Garage'),
-        h('div', 'col', h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note),
-        this.side, this.prompts.el));
-    this.refresh();
+    ]);
+    clear(this.col); add(this.col, [h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note]); this.form.focus(at, false);
   }
-  /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star */
+  /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car;
-    if (id === this.shown) return;
-    this.shown = id;
-    const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours';
+    const id = this.ctx.settings().car, mine = this.mine(), key = id + mine;
+    if (key === this.shown) return;
+    this.shown = key;
+    const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', cup = cupOf(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : ''),
-      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line));
+      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
+      !mine && cup && h('div', 'get', trophy(0), `Win the ${CUP_NAME[cup]}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
     clear(this.side);
     this.side.appendChild(el);
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
-  enter(): void { this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.showCar(); this.form.focus(this.form.index, false); }
+  enter(): void { if (this.mine()) this.last = this.ctx.settings().car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
+  leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
+  /** in the row of dots nothing is written: the car is what it is about */
+  says(): string[] { const { car } = this.ctx.settings(), cup = cupOf(car); return this.form.index ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && cup ? [`Win the ${CUP_NAME[cup]}!`] : []]; }
   nav(input: NavInput): void {
     if (input === 'tabR') { this.ctx.host.honk?.(); return; }
     if (this.form.nav(input)) return;
@@ -530,17 +570,18 @@ export class GarageScreen implements Screen {
 
 // ------------------------------------------------------------------------------------------------ how to drive
 
-const CONTROLS: [string, string, string, string][] = [
-  ['Steer', 'Left stick', 'Arrow keys or A D', 'Slide your left thumb'],
-  ['Go', 'Right trigger', 'Up arrow or W', 'Right pedal'],
-  ['Brake', 'Left trigger', 'Down arrow or S', 'Left pedal'],
-  ['Handbrake', 'A', 'Space', 'Handbrake button'],
-  ['Gears', 'X down \u00b7 B up', 'Z down \u00b7 X up', 'Automatic'],
-  ['Camera \u00b7 Look back', 'Y \u00b7 LB', 'C \u00b7 V', 'Camera button'],
-  ['Horn', 'RB', 'B', 'Horn button'],
-  ['Back on the road', 'View button', 'R', 'Reset button'],
-  ['Pause \u00b7 Photo', 'Menu \u00b7 D-pad up', 'Esc \u00b7 P', 'Pause button'],
-  ['Hide display \u00b7 Full screen', '\u2013', 'H \u00b7 F', '\u2013'],
+/** what it is, on a controller with these signs, on the keyboard, on the screen. 'plain': somebody has shown the game a controller of their own */
+const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
+  ['Steer', k => [k === 'plain' ? 'As you showed it' : 'Left stick'], 'Arrow keys or A D', 'Slide your left thumb'],
+  ['Go', k => [k === 'plain' ? 'As you showed it' : 'Right trigger'], 'Up arrow or W', 'Right pedal'],
+  ['Brake', k => [k === 'plain' ? 'As you showed it' : 'Left trigger'], 'Down arrow or S', 'Left pedal'],
+  ['Handbrake', k => [padKey(k, 'hand')], 'Space', 'Handbrake button'],
+  ['Gears', k => [padKey(k, 'gearDown'), 'down', padKey(k, 'gearUp'), 'up'], 'Z down \u00b7 X up', 'Automatic'],
+  ['Camera \u00b7 Look back', k => [padKey(k, 'camera'), '\u00b7', padKey(k, 'look')], 'C \u00b7 V', 'Camera button'],
+  ['Horn', k => [padKey(k, 'horn')], 'B', 'Horn button'],
+  ['Back on the road', k => [padKey(k, 'road')], 'R', 'Reset button'],
+  ['Pause \u00b7 Photo', k => [padKey(k, 'menu'), k !== 'plain' && '\u00b7 D-pad up'], 'Esc \u00b7 P', 'Pause button'],
+  ['Hide display \u00b7 Full screen', () => ['\u2013'], 'H \u00b7 F', '\u2013'],
 ];
 
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
@@ -553,10 +594,11 @@ export class HowToScreen implements Screen {
   private tab = 0;
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
+  private pads: HTMLElement[] = [];
   constructor(private ctx: Ctx) {
     const cols = h('div', 'cols rise');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
-    for (const row of CONTROLS) row.forEach((cell, i) => cols.appendChild(h('div', i === 0 ? 'what' : '', cell)));
+    for (const [what, , keys, touch] of CONTROLS) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -576,7 +618,7 @@ export class HowToScreen implements Screen {
     const legend = h('p', 'lede rise', 'The signs at the top of the screen show the road ahead. The more the arrow bends, the slower the corner. ');
     const tone = (c: string, t: string) => { const b = h('b', '', t); b.style.color = c; return b; };
     add(legend, [tone(TONE.go, 'Green'), ' keep going, ', tone(TONE.easy, 'yellow'), ' lift off, ', tone(TONE.slow, 'orange'), ' brake, ', tone(TONE.stop, 'red'), ' brake hard.']);
-    this.pages = [h('div', 'wide', h('div', 'foc-tabs-slot'), legend, signs), h('div', 'wide', h('div', 'foc-tabs-slot'), cols)];
+    this.pages = [h('div', 'sheet', h('div', 'foc-tabs-slot'), legend, signs), h('div', 'sheet', h('div', 'foc-tabs-slot'), cols)];
     const bar = h('div', 'foc-tabs rise');
     ['The signs', 'The controls'].forEach((t, i) => {
       const b = h('button', 'foc-tab', t); b.type = 'button';
@@ -601,7 +643,10 @@ export class HowToScreen implements Screen {
     page.firstElementChild!.appendChild(this.bar);
     this.holder.appendChild(page);
   }
-  refresh(): void { this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]); }
+  refresh(): void {
+    this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
+    this.pads.forEach((cell, i) => { clear(cell); add(cell, CONTROLS[i]![1](this.ctx.signs)); });
+  }
   nav(input: NavInput): void {
     if (input === 'tabL' || input === 'tabR' || input === 'left' || input === 'right' || input === 'ok') { this.ctx.host.sound('move'); this.show(this.tab + 1); }
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

@@ -1,6 +1,8 @@
 /** Numbers into words the way a timing screen writes them. Pure functions, tested in test/ui. */
 
-import { Surface, type AssistLevel, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import { HELP_LEVELS, Surface, type AidId, type HelpLevel, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import type { CupId } from '../shared/prizes.ts';
+import { FACTS, everywhere, type WeatherIcon } from '../shared/places.ts';
 
 function two(n: number): string { return n < 10 ? '0' + n : '' + n; }
 
@@ -41,52 +43,73 @@ export function speedValue(ms: number, units: 'mph' | 'kmh'): number {
 }
 
 /** how much the car helps, by level */
-export const HELP_NAME: Record<AssistLevel, string> = { 0: 'Off', 1: 'A little', 2: 'Normal', 3: 'A lot' };
-export const HELP_LINE: Record<AssistLevel, string> = {
-  0: 'No help at all. The car does exactly what you ask.',
-  1: 'The car is steadied a little under braking and power. The rest is up to you.',
-  2: 'The car catches most slides, and brakes if you come in far too fast. Best for most drivers.',
-  3: 'The car slows for the corners and steers along. Just keep the power on. Best for young drivers.',
+export const HELP_NAME: Record<HelpLevel, string> = { off: 'Off', light: 'Light', medium: 'Medium', strong: 'Strong', extra: 'Extra', full: 'Full', custom: 'Custom' };
+export const HELP_LINE: Record<HelpLevel, string> = {
+  off: 'No help at all. The car does exactly what you ask.',
+  light: 'Like a modern car on the road: the wheels do not lock or spin so easily. The rest is up to you.',
+  medium: 'The car helps you to turn and to catch a slide. It brakes only if you come in far too fast.',
+  strong: 'The car catches most slides, and slows down if you are too fast for a bend. Best for most drivers.',
+  extra: 'The car steers along a little, and slows down if you are too fast for a bend. Best for learning to drive.',
+  full: 'The car slows for the corners and steers along. Just keep the power on. Best for young drivers.',
+  custom: 'Every kind of help just as strong as you like it.',
 };
 /** one step more or less help; goes round */
-export const helpStep = (now: AssistLevel, dir: number): AssistLevel => ((now + dir + 4) % 4) as AssistLevel;
+export const helpStep = (now: HelpLevel, dir: number): HelpLevel => HELP_LEVELS[(HELP_LEVELS.indexOf(now) + dir + HELP_LEVELS.length) % HELP_LEVELS.length]!;
+/** the kinds of help: a plain name, what the thing is called in a real car, and what it does */
+export const AID: Record<AidId, { name: string; real: string; line: string }> = {
+  brakes: { name: 'Brakes', real: 'ABS', line: 'The wheels keep turning when you brake hard, so you can still steer.' },
+  spin: { name: 'Wheelspin', real: 'Traction control', line: 'When the wheels spin, the engine gives a little less until they grip.' },
+  slides: { name: 'Slides', real: 'Stability control', line: 'It holds the tail when the car wants to turn round.' },
+  counter: { name: 'Catching', real: 'Active steering', line: 'The front wheels turn into a slide by themselves.' },
+  turning: { name: 'Turning', real: 'Torque vectoring', line: 'The car turns as much as you ask it to, and does not push straight on.' },
+  bends: { name: 'Bends', real: 'Automatic braking', line: 'Too fast for the next bend? It slows down. Light is for emergencies, Full is for every bend.' },
+  lane: { name: 'Road', real: 'Lane assistant', line: 'It steers along the road with you.' },
+  jumps: { name: 'Jumps', real: 'No real car can do this', line: 'It stays level in the air and lands on its wheels.' },
+};
+export const STEP_NAME = ['Off', 'Light', 'Medium', 'Strong', 'Full'] as const;
 
-export const PLACE_NAME: Record<PlaceId, string> = {
+export const PLACE_NAME = everywhere<string>({
   glen: 'Glen Corrie', jarvi: 'Järvilinna', fjell: 'Norrfjäll', col: 'Col des Aigles', terra: 'Terra Rossa',
-};
+}, f => f.name);
 
-export const PLACE_COUNTRY: Record<PlaceId, string> = {
+export const PLACE_COUNTRY = everywhere<string>({
   glen: 'Scottish forest', jarvi: 'Finnish lakeland', fjell: 'Northern snow', col: 'Alpine pass', terra: 'Red earth',
-};
+}, f => f.country);
 
 /** the place a stage lies in, to go with its name: the first stage of a place is called like the place itself */
 export const whereabouts = (spec: StageSpec): string => (spec.name === PLACE_NAME[spec.place] ? PLACE_COUNTRY : PLACE_NAME)[spec.place];
 
-export const PLACE_LINE: Record<PlaceId, string> = {
+/** short words, for somebody who is just learning to read */
+export const CUP_NAME: Record<CupId, string> = { ...everywhere({ glen: 'Forest Cup', jarvi: 'Lake Cup', fjell: 'Snow Cup', col: 'Mountain Cup', terra: 'Sun Cup' }, f => f.cup), all: 'Big Cup' };
+export const coins = (n: number): string => (n === 1 ? '1 coin' : n + ' coins');
+
+export const PLACE_LINE = everywhere<string>({
   glen: 'Wet forestry gravel, and the morning sun just breaking through the mist.',
   jarvi: 'Very fast gravel, crests and jumps in evening sun.',
   fjell: 'Snow and ice between the banks, at dusk and at night.',
   col: 'Mountain tarmac in the rain. Hairpins and stone walls.',
   terra: 'Dry red dirt under a low, hard sun. Big dust.',
-};
+}, f => f.line);
 
-export const LOOK_NAME: Record<LookId, string> = {
+const LOOKS = Object.entries(FACTS).flatMap(([, f]) => Object.entries(f.looks));
+export const LOOK_NAME = {
   glen_mist: 'Mist', glen_rain: 'Rain', glen_break: 'Sun through cloud',
   jarvi_evening: 'Evening sun', jarvi_day: 'Clear day',
   fjell_dusk: 'Blue dusk', fjell_night: 'Night, snowing',
   col_storm: 'Heavy rain', col_clear: 'Clearing',
   terra_low: 'Low sun', terra_noon: 'Midday heat',
-};
+  ...Object.fromEntries(LOOKS.map(([id, [name]]) => [id, name])),
+} as Record<LookId, string>;
 
-/** which weather symbol a look gets */
-export type WeatherIcon = 'mist' | 'rain' | 'sun' | 'lowsun' | 'cloudsun' | 'snow' | 'night';
-export const LOOK_ICON: Record<LookId, WeatherIcon> = {
+export type { WeatherIcon } from '../shared/places.ts';
+export const LOOK_ICON = {
   glen_mist: 'mist', glen_rain: 'rain', glen_break: 'cloudsun',
   jarvi_evening: 'lowsun', jarvi_day: 'sun',
   fjell_dusk: 'snow', fjell_night: 'night',
   col_storm: 'rain', col_clear: 'cloudsun',
   terra_low: 'lowsun', terra_noon: 'sun',
-};
+  ...Object.fromEntries(LOOKS.map(([id, [, icon]]) => [id, icon])),
+} as Record<LookId, WeatherIcon>;
 
 const SURFACE_NAME: Record<number, string> = {
   [Surface.Gravel]: 'Gravel', [Surface.LooseGravel]: 'Loose gravel', [Surface.Mud]: 'Mud', [Surface.Dirt]: 'Dirt',
@@ -97,9 +120,9 @@ const SURFACE_NAME: Record<number, string> = {
 export function surfaceName(id: SurfaceId): string { return SURFACE_NAME[id] ?? 'Gravel'; }
 
 /** the surface a place is mostly made of, for when no preview has arrived yet */
-export const PLACE_SURFACE: Record<PlaceId, SurfaceId> = {
+export const PLACE_SURFACE = everywhere<SurfaceId>({
   glen: Surface.Gravel, jarvi: Surface.Gravel, fjell: Surface.Snow, col: Surface.WetTarmac, terra: Surface.Dirt,
-};
+}, f => f.surface);
 
 export function difficultyWord(d: number): string {
   return d < 0.2 ? 'Flowing' : d < 0.4 ? 'Quick' : d < 0.6 ? 'Mixed' : d < 0.8 ? 'Twisty' : 'Narrow and twisty';

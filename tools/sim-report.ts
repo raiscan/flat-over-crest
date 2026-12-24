@@ -97,7 +97,7 @@ function draw() {
     chart(1,'Body slip (degrees)',-10,40,[t.slip]);
     chart(2,'Travel (mm)',-120,120,[t.front,t.rear]);
   }
-  label(36,697,'Slip is positive when the car slides right. Positive travel means compression. The slide uses assist 0. The other runs use assist 1.',13,muted);
+  label(36,697,'Slip is positive when the car slides right. Positive travel means compression. The slide has no driving help, the other runs have what the computer drives with.',13,muted);
   return svg+'</svg>';
 }
 await Bun.write(file,draw());

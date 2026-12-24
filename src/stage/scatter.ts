@@ -47,10 +47,12 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   /** metres beyond the road's edge that must stay free of anything solid */
   const margin = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); let k = 0; for (let q = -12; q <= 12; q += 6) { const v = road.k[clamp(i + q, 0, road.count - 1)]; if (Math.abs(v) > Math.abs(k)) k = v; } const outside = k * d > 0; return Math.abs(k) > 0.004 && outside ? 2.6 : 1.7; };
   const wideL = widest(road.halfL), wideR = widest(road.halfR), edgeAt = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); return Math.abs(d) - (d < 0 ? wideL[i] : wideR[i]); };
+  /** what the wind has shaped looks where the wind goes */
+  const turned = (s: Species, yaw: number) => (s.bent && land.coast ? land.coast.lee + (yaw - Math.PI) * 0.11 : yaw);
   const setAt = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); return d < 0 ? c.setL[i] : c.setR[i]; };
 
   // ---------------------------------------------------------------- trees, in planted rows or natural spacing
-  const skirts = { glen: 0.62, jarvi: 0.55, fjell: 1.15, col: 0.6, terra: 0 }[spec.place], mostTrees = MAX_TREES - 400 - Math.ceil(road.count * 1.1 * Math.min(1, skirts)); // the small ones at the edge of the wood come later
+  const { skirts, lush, stones } = P, mostTrees = MAX_TREES - 400 - Math.ceil(road.count * 1.1 * Math.min(1, skirts)); // the small ones at the edge of the wood come later
   const budget = { trees: 0 }, cellSize = 64, reachCells = Math.ceil((half + 1200) / cellSize);
   // how many trees to keep at a distance from the road: full near it, thinning outwards but never to nothing
   const keepAt = (d: number) => d < 45 ? 1 : d < 110 ? 1 - 0.62 * smoothstep(45, 110, d) : d < 420 ? 0.38 - 0.3 * smoothstep(110, 420, d) : 0.08 - 0.055 * smoothstep(420, FAR, d);
@@ -80,7 +82,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
     // trees at the edge reach for the light over the road
     let lx = (hash01(u, v, seed + 76) - 0.5) * 2 * s.lean, lz = (hash01(u, v, seed + 77) - 0.5) * 2 * s.lean;
     if (edgeTree && near < 60) { const i = clamp(Math.round(hit.s - road.s0), 0, road.count - 1), side = hit.d < 0 ? 1 : -1, tilt = s.lean * 0.9 + 0.012, tx = dcos(road.psi[i]) * side * tilt, tz = -dsin(road.psi[i]) * side * tilt; lx += tz; lz -= tx; }
-    const y = h0 - 0.06 - (s.sink ?? 0) * scale; out.add(s, x, y, z, hash01(u, v, seed + 78) * 6.2832, scale, lx, lz, hash01(u, v, seed + 79)); budget.trees++;
+    const y = h0 - 0.06 - (s.sink ?? 0) * scale; out.add(s, x, y, z, turned(s, hash01(u, v, seed + 78) * 6.2832), scale, lx, lz, hash01(u, v, seed + 79)); budget.trees++;
     if (near < 60 && s.radius > 0 && Math.abs(hit.d) < 27) out.circle(x, z, s.radius * scale, y + s.height * scale, Hit.Tree);
   };
   const cells: { i: number; j: number; d: number }[] = [];
@@ -118,13 +120,12 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
       for (const [a, b] of RING) gap = Math.max(gap, y + lz * a * R - lx * b * R - ground.height(x + a * R, z + b * R));
       deep = Math.max(deep, s.height * scale * 0.2) + s.height * scale * 0.45 * saturate((0.96 - hit.ny) / 0.14) + Math.min(gap, 0.5 * s.height * scale);
     } else if (solid === -1) deep += 0.3 * (1 / hit.ny - 1); // on a slope the lower side of a bush would hang in the air
-    out.add(s, x, hit.y - deep, z, rng.next() * 6.2832, scale, lx + (rng.next() - 0.5) * 2 * s.lean, lz + (rng.next() - 0.5) * 2 * s.lean, rng.next()); small++;
+    out.add(s, x, hit.y - deep, z, turned(s, rng.next() * 6.2832), scale, lx + (rng.next() - 0.5) * 2 * s.lean, lz + (rng.next() - 0.5) * 2 * s.lean, rng.next()); small++;
     if (solid !== -1 && rad > 0.12 && Math.abs(hit.d) < 25) out.circle(x, z, rad * 0.85, hit.y + (list === S.rock ? Math.max(0.12, s.height * scale - deep) : (s.height - (s.sink ?? 0)) * scale) * 0.9, solid);
     return true;
   };
   const N = c.n1, M = c.n2, at = (s: number, d: number) => { const i = clamp(Math.floor(s - road.s0), 0, road.count - 2), f = clamp(s - road.s0 - i, 0, 1), psi = road.psi[i] + (road.psi[i + 1] - road.psi[i]) * f; return [road.x[i] + (road.x[i + 1] - road.x[i]) * f + dcos(psi) * d, road.z[i] + (road.z[i + 1] - road.z[i]) * f - dsin(psi) * d] as const; };
   const s1 = road.s0 + road.count - 4;
-  const lush = { glen: 1, jarvi: 0.8, fjell: 0.35, col: 0.5, terra: 0.9 }[spec.place], stones = { glen: 0.75, jarvi: 0.5, fjell: 0.35, col: 1.5, terra: 1.7 }[spec.place];
   for (let s = road.s0 + 4; s < s1; s += 1) for (const side of [-1, 1]) {
     const i = Math.round(s - road.s0), edge = side < 0 ? road.halfL[i] : road.halfR[i], set = side < 0 ? c.setL[i] : c.setR[i], ditch = side < 0 ? c.ditchL[i] : c.ditchR[i];
     // ferns and brambles in drifts along the ditch and the edge of the trees

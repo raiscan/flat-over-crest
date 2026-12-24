@@ -1,0 +1,126 @@
+import { describe, expect, test } from 'bun:test';
+import { CARS, CAR_SPEC, FIRST, METAL_PAINT, OPEN, type CarId, type PlaceId } from '../../src/contracts';
+import { Purse } from '../../src/game/purse';
+import { Records } from '../../src/game/records';
+import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, cupOf, type Thing } from '../../src/shared/prizes';
+import { STAGES } from '../../src/stage/stages';
+import type { Medal } from '../../src/ui/types';
+
+const shelf = () => { const kept = new Map<string, string>(); return { kept, storage: () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }) as unknown as Storage }; };
+/** a whole store with so much room */
+const store = (room = Infinity) => {
+  const map = new Map<string, string>(), size = () => [...map].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { const old = map.get(k); map.delete(k); if (size() + k.length + v.length > room) { if (old !== undefined) map.set(k, old); throw new Error('full'); } map.set(k, v); }, removeItem: (k: string) => { map.delete(k); }, key: (i: number) => [...map.keys()][i] ?? null, get length() { return map.size; }, clear() { map.clear(); } } as Storage;
+  return { storage, size };
+};
+/** a player with these medals, and what is in the browser of theirs */
+const player = (medals: Record<string, Medal> = {}, at = shelf()) => ({ medals, at, purse: new Purse(STAGES, id => medals[id], at.storage) });
+const all = (place: PlaceId, medal: Medal) => Object.fromEntries(STAGES.filter(s => s.place === place).map(s => [s.id, medal]));
+/** as if every car were built already, or one of them were not */
+const soon = async (cars: readonly CarId[], fn: () => void | Promise<void>) => {
+  const before = CARS.map(id => CAR_SPEC[id].soon); CARS.forEach(id => { CAR_SPEC[id].soon = cars.includes(id) || undefined; });
+  try { await fn(); } finally { CARS.forEach((id, i) => { CAR_SPEC[id].soon = before[i]; }); }
+};
+
+describe('coins and cups', () => {
+  test('there is one present a Christmas, and it waits until Twelfth Night', () => {
+    const p = player(), eve = new Date(2026, 11, 24), later = new Date(2027, 0, 6, 23), had = p.purse.coins;
+    for (const none of [new Date(2026, 11, 23, 23), new Date(2027, 0, 7), new Date(2027, 6, 1)]) { expect(p.purse.gift(none)).toBe(0); expect(p.purse.unwrapGift(none)).toBe(0); }
+    expect(p.purse.gift(eve)).toBe(GIFT); expect(p.purse.gift(later)).toBe(GIFT); expect(p.purse.coins).toBe(had);
+    expect(p.purse.unwrapGift(later)).toBe(GIFT); expect(p.purse.coins).toBe(had + GIFT); expect(p.purse.gift(eve)).toBe(0); expect(p.purse.unwrapGift(eve)).toBe(0);
+    const again = player({}, p.at); expect(again.purse.coins).toBe(had + GIFT); expect(again.purse.gift(later)).toBe(0); expect(again.purse.gift(new Date(2027, 11, 25))).toBe(GIFT);
+  });
+  test('four cars belong to everybody, every other one comes with a cup', () => {
+    const { purse } = player();
+    expect(purse.coins).toBe(START);
+    for (const id of ['vesper', 'tarn', 'trophee', 'dorata'] as const) { expect(purse.has(`car:${id}`)).toBe(true); expect(cupOf(id)).toBeNull(); }
+    const cars = Object.entries(PRIZE); for (const [cup, car] of cars) { expect(purse.has(`car:${car}`)).toBe(false); expect(cupOf(car) as string).toBe(cup); }
+    expect(cars.map(([cup]) => cup)).toEqual([...FIRST, 'all']); expect(new Set(cars.map(([, car]) => car)).size).toBe(cars.length); expect(CUPS).toEqual([...OPEN, 'all']);
+  });
+  test('every finish pays, a medal more, a new best time one on top', () => {
+    const { purse, medals } = player();
+    expect(purse.finish(null, true)).toEqual({ run: PAY[0], best: 1, cups: [] }); expect(purse.coins).toBe(START + 2);
+    medals['glen-1'] = 'gold'; expect(purse.finish('gold', false)).toEqual({ run: 5, best: 0, cups: [] }); expect(purse.coins).toBe(START + 7);
+  });
+  test('a medal on both stages wins the cup and its car; the weakest medal is its colour, a better one brings the difference', () => soon([], () => {
+    const { purse, medals } = player(all('glen', 'gold')); // these two are from before there were coins
+    expect(purse.cups.glen).toBe(3); expect(purse.has('car:fubuki')).toBe(true); expect(purse.fresh).toEqual(['fubuki']);
+    expect(purse.coins).toBe(START + 2 * PAY[3] + CUP_PAY[3]);
+    medals['col-1'] = 'gold'; expect(purse.finish('gold', false).cups).toEqual([]);
+    medals['col-2'] = 'bronze'; expect(purse.finish('bronze', false).cups).toEqual([{ id: 'col', grade: 1, coins: 5, car: 'lama' }]);
+    medals['col-2'] = 'silver'; expect(purse.finish('silver', true).cups).toEqual([{ id: 'col', grade: 2, coins: 5, car: null }]);
+    expect(purse.finish('silver', true).cups).toEqual([]);
+    expect(purse.fresh).toEqual(['fubuki', 'lama']); purse.unwrapped('fubuki'); expect(purse.fresh).toEqual(['lama']);
+  }));
+  test('all five cups make the big one', () => soon([], () => {
+    const { purse, medals } = player();
+    FIRST.forEach((place, i) => { Object.assign(medals, all(place, i ? 'gold' : 'silver')); const { cups } = purse.finish('gold', false); expect(cups.map(c => c.id)).toEqual(i < 4 ? [place] : [place, 'all']); });
+    expect(purse.cups.all).toBe(2); expect(purse.has('car:baram')).toBe(true);
+    Object.assign(medals, all('glen', 'gold')); expect(purse.finish('gold', true).cups).toEqual([{ id: 'glen', grade: 3, coins: 10, car: null }, { id: 'all', grade: 3, coins: 10, car: null }]);
+  }));
+  test('a car that is still being built is handed over once it is finished', async () => {
+    const p = player(); Object.assign(p.medals, all('terra', 'bronze'));
+    await soon(['dado'], () => { expect(p.purse.finish('bronze', true).cups).toEqual([{ id: 'terra', grade: 1, coins: 5, car: null }]); expect(p.purse.fresh).toEqual([]); });
+    const coins = p.purse.coins;
+    await soon(['dado'], () => { const later = player(p.medals, p.at).purse; expect(later.has('car:dado')).toBe(false); expect(later.coins).toBe(coins); });
+    await soon([], () => { const later = player(p.medals, p.at).purse; expect(later.fresh).toEqual(['dado']); expect(later.has('car:dado')).toBe(true); expect(later.coins).toBe(coins); });
+  });
+  test('whoever has bought the car already gets the money back with the cup', () => soon([], () => {
+    const { purse, medals } = player(); purse.coins = 20;
+    expect(purse.buy('car:bock')).toBe(true); expect(purse.coins).toBe(0); expect(purse.fresh).toEqual([]);
+    Object.assign(medals, all('fjell', 'bronze')); expect(purse.finish('bronze', false).cups).toEqual([{ id: 'fjell', grade: 1, coins: 25, car: null }]);
+    Object.assign(medals, all('fjell', 'silver')); expect(purse.finish('silver', false).cups).toEqual([{ id: 'fjell', grade: 2, coins: 5, car: null }]);
+  }));
+});
+
+describe('the shop', () => {
+  test('nothing goes out without the money, and nothing is paid for twice', () => {
+    const { purse } = player(); purse.coins = 9;
+    expect(purse.buy('horn:bells')).toBe(false); expect(purse.coins).toBe(9);
+    expect(purse.buy('horn:duck')).toBe(true); expect(purse.buy('horn:duck')).toBe(true); expect(purse.coins).toBe(4); expect(purse.has('horn:duck')).toBe(true);
+  });
+  test('what is bought is still there tomorrow; medals are paid out only once', () => {
+    const one = player(all('glen', 'gold')); one.purse.coins = 30; one.purse.buy('paint:0'); one.purse.buy('engine:vesper:1');
+    const two = player(one.medals, one.at).purse;
+    expect(two.coins).toBe(5); expect(two.cups.glen).toBe(3); for (const t of ['paint:0', 'engine:vesper:1'] as Thing[]) expect(two.has(t)).toBe(true); expect(two.has('engine:tarn:1')).toBe(false);
+  });
+  test('settings keep only what belongs to the player', () => {
+    const { purse } = player(), x = new Records(shelf().storage).settings(); purse.coins = 100;
+    x.car = 'lama'; x.horn = 'cow'; x.cars.vesper.fit.engine = 3; x.cars.vesper.paint.primary = METAL_PAINT[0]; x.cars.tarn.paint.accent = METAL_PAINT[1]; x.cars.vesper.wrap = 'poo'; x.cars.tarn.wrap = 'bananas'; x.cars.dorata.wrap = 'flames'; purse.buy('wrap:flames');
+    purse.buy('engine:vesper:1'); purse.buy('paint:1');
+    const y = purse.allowed(x);
+    expect([y.car, y.horn, y.cars.vesper.fit.engine]).toEqual(['vesper', 'own', 1]); expect(y.cars.vesper.paint.primary).toBe(CAR_SPEC.vesper.works.primary); expect(y.cars.tarn.paint.accent).toBe(METAL_PAINT[1]); expect([y.cars.vesper.wrap, y.cars.tarn.wrap, y.cars.dorata.wrap]).toEqual(['none', 'bananas', 'flames']);
+    expect(x.car).toBe('lama'); // the original is left alone
+    for (const t of PRICE.keys()) purse.buy(t as Thing);
+  });
+  test('wiped means from the beginning, and a browser that keeps nothing still lets them play', () => {
+    const p = player(all('glen', 'gold')); p.purse.buy('horn:cow'); for (const k of Object.keys(p.medals)) delete p.medals[k]; p.purse.reset();
+    expect(p.purse.coins).toBe(START); expect(p.purse.has('horn:cow')).toBe(false); expect(p.purse.cups.glen).toBe(0); expect(player({}, p.at).purse.coins).toBe(START);
+    const none = new Purse(STAGES, () => null, () => { throw new Error('blocked'); }); expect(none.finish('gold', true).run).toBe(5); expect(none.coins).toBe(START + 6);
+    const odd = shelf(); for (const junk of ['{', '7', '[]', '{"coins":-4,"cups":{"glen":9},"things":["car:lama","car:moon",3],"fresh":["lama","moon"]}']) { odd.kept.set('foc.v1.purse', junk); const q = player({}, odd).purse; expect(q.coins).toBeGreaterThanOrEqual(0); expect(q.cups.glen).toBeLessThanOrEqual(3); expect(q.has('car:moon' as Thing)).toBe(true); }
+  });
+});
+
+test('open twice: nothing bought or won in one is lost by the other', () => {
+  const { storage } = store(), one = { r: new Records(() => storage), p: null as unknown as Purse }, two = { r: new Records(() => storage), p: null as unknown as Purse };
+  for (const t of [one, two]) t.p = new Purse(STAGES, id => t.r.get(id)?.medal, () => t.r.store);
+  one.r.save('glen-1', { best: 100, medal: 'gold', splits: [] }, 'ghost of one'); one.p.finish('gold', true); expect(one.p.buy('engine:vesper:1')).toBe(true); const left = one.p.coins;
+  two.r.save('jarvi-1', { best: 150, medal: 'silver', splits: [] }, null); two.p.finish('silver', false);
+  expect(two.p.coins).toBe(left + PAY[2]); expect(two.p.has('engine:vesper:1')).toBe(true); expect(two.p.buy('engine:vesper:1')).toBe(true); expect(two.p.coins).toBe(left + PAY[2]);
+  // the slower run of the second one does not push out the faster one it has not heard of, nor its ghost
+  const late = new Records(() => storage); one.r.save('col-1', { best: 90, medal: 'gold', splits: [] }, 'fast'); late.save('col-1', { best: 95, medal: 'silver', splits: [] }, 'slow');
+  const again = new Records(() => storage); expect(again.get('col-1')).toEqual({ best: 90, medal: 'gold', splits: [] }); expect(again.ghost('col-1')).toBe('fast'); expect(again.get('glen-1')?.medal).toBe('gold'); expect(again.get('jarvi-1')?.medal).toBe('silver');
+});
+
+test('a full store: ghosts of random roads make room, and what is bought stays bought', () => {
+  const room = 4000, { storage, size } = store(room), r = new Records(() => storage), p = new Purse(STAGES, id => r.get(id)?.medal, () => r.store);
+  for (let i = 0; i < 5; i++) r.save(`random-x-${i}.8000.0.5.glen_mist`, { best: 100, medal: 'gold', splits: [] }, 'g'.repeat(700)); p.coins = 50;
+  for (const what of ['horn:duck', 'horn:cow', 'engine:vesper:1', 'engine:vesper:2', 'paint:1'] as const) expect(p.buy(what)).toBe(true);
+  expect(new Purse(STAGES, () => null, () => storage).has('paint:1')).toBe(true); expect(size()).toBeLessThanOrEqual(room);
+});
+
+test('under a metal nobody has paid for lies the owner\u2019s own colour', () => {
+  const { storage } = store(), r = new Records(() => storage), p = new Purse(STAGES, () => null, () => r.store), s = r.settings();
+  s.cars.vesper.paint.primary = '#c8231d'; s.cars.vesper.plain = '#c8231d'; const kept = structuredClone(s); kept.cars.vesper.paint.primary = METAL_PAINT[0];
+  expect(p.allowed(kept).cars.vesper.paint.primary).toBe('#c8231d');
+});

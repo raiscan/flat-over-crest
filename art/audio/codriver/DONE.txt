@@ -1,0 +1,10 @@
+gravel: 24 December 18:01 UTC, early 0.25, 402 of 452 clips understood at one hearing, calls 3.37 MB, hello 29 kB
+rory: 24 December 18:17 UTC, early 0.35, 401 of 452 clips understood at one hearing, calls 3.54 MB, hello 31 kB, 326 menu words 1.96 MB
+arthur: 24 December 20:29 UTC, early 0.40, 427 of 457 clips understood at one hearing, calls 3.70 MB, hello 31 kB
+gravel: 24 December 20:29 UTC, early 0.24, 407 of 457 clips understood at one hearing, calls 3.43 MB, hello 29 kB
+rory: 24 December 20:31 UTC, early 0.34, 405 of 457 clips understood at one hearing, calls 3.60 MB, hello 31 kB, 330 menu words 1.96 MB
+rory: 24 December 21:39 UTC, early 0.33, 416 of 468 clips understood at one hearing, calls 3.77 MB, hello 31 kB, 330 menu words 1.96 MB
+arthur: 24 December 21:39 UTC, early 0.39, 438 of 468 clips understood at one hearing, calls 3.87 MB, hello 31 kB
+gravel: 24 December 21:39 UTC, early 0.23, 418 of 468 clips understood at one hearing, calls 3.59 MB, hello 29 kB
+rory: 24 December 21:50 UTC, early 0.31, 477 of 530 clips understood at one hearing, calls 4.73 MB, hello 31 kB, 330 menu words 1.96 MB
+arthur: 24 December 22:03 UTC, early 0.36, 498 of 530 clips understood at one hearing, calls 4.85 MB, hello 31 kB

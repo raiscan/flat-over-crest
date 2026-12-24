@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { CARS, CAR_SPEC, Hit, Surface, type SimEvent } from '../../src/contracts';
+import { AIDS, CARS, CAR_SPEC, Hit, Surface, type Aids, type SimEvent } from '../../src/contracts';
 import { Rng } from '../../src/shared/rng';
 import { createBot, referenceTime } from '../../src/sim';
+import { tuningFor } from '../../src/sim/tuning';
 import { dt, fixture, gas, run, winding } from './fixture';
 import { frameCost, jump, slide, slipAngle, sprint, tree, windingLap } from './measure';
 
@@ -177,10 +178,10 @@ for (const id of CARS) test(`${id} 10,000 seeded random-input seconds stay finit
   const rng = new Rng(78211), events: SimEvent[] = [];
   const f = fixture(Surface.Gravel,(s,d)=>1.3*Math.sin(s*.09)+.5*Math.cos(.21*d)+.018*Math.sin(1.5*s));
   const v = f.vehicle(id), c = v.state;
-  const speedLimit = id==='trophee' ? 80 : 70;
+  const speedLimit = id==='trophee' ? 80 : 70, { droop, bump } = tuningFor(id).chassis;
   let u = gas();
   for (let i=0; i<100000; i++) {
-    if (i%500===0) { v.setAssist(rng.pick([0,1,2,3] as const)); v.place(rng.range(0,100)); }
+    if (i%500===0) { v.setAids(rng.chance(.2) ? null : Object.fromEntries(AIDS.map(a=>[a,rng.pick([0,1,2,3,4])])) as Aids); v.place(rng.range(0,100)); }
     if (rng.chance(.16)) u = gas(rng.next(),rng.range(-1,1),rng.chance(.22)?rng.next():0,rng.chance(.09)?1:0);
     events.length = 0; v.step(.1,u,events);
     const y = f.ground.height(c.pos[0],c.pos[2]);
@@ -188,7 +189,7 @@ for (const id of CARS) test(`${id} 10,000 seeded random-input seconds stay finit
     if (!(Math.abs(norm-1)<1e-6 && Math.hypot(...c.vel)<speedLimit && Math.hypot(...c.angVel)<10 &&
       Math.abs(c.speed)<speedLimit && c.pos[1]-y>-.24 && c.pos[1]-y<5 && c.rpm>0 && c.rpm<=CAR_SPEC[id].limit))
       throw Error('Invalid motion at frame '+i+' '+JSON.stringify(c));
-    for (const w of c.wheels) if (!(w.load>=0 && Math.abs(w.travel)<.12 && Number.isFinite(w.spin+w.slipLong+w.slipLat)))
+    for (const w of c.wheels) if (!(w.load>=0 && w.travel>-droop-1e-9 && w.travel<bump+1e-9 && Number.isFinite(w.spin+w.slipLong+w.slipLat)))
       throw Error('Invalid wheel at frame '+i);
   }
 }, 60000);

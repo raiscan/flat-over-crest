@@ -26,7 +26,12 @@ LINES = {
     'praise1': 'Nice and tidy.', 'praise2': 'Good line, that.', 'praise3': "That's good. Keep it going.", 'praise4': 'Lovely through there.', 'praise5': 'Good rhythm now.', 'praise6': 'Aye, nicely done.',
     'crash1': "You're all right. Keep going.", 'crash2': 'No harm done. Take your time.', 'crash3': "That's all right. Easy back on.",
     'crash4': 'Steady now. Follow the road.', 'crash5': "We're okay. Car's okay. On we go.", 'crash6': 'Well, that woke me up. On we go.',
+    'air1': "We're flying!", 'air2': 'Now that was a jump!',       # while the car is in the air for long, or just after
 }
+
+# a welcome to a place that came later lies in the banks of its own stages: nobody else needs it, and the bank that is always there stays as it is
+LOCAL = {'welcome_noel': "Welcome to Santa's Wood. Merry Christmas!", 'welcome_savanna': 'Welcome to Tembo Plains. Elephants go first.', 'welcome_coast': 'Welcome to Carrick Head. Mind the sheep.', 'welcome_lava': "Welcome to Eldvik. Don't touch the lava!"}
+LINES |= LOCAL; COMMON = [k for k in (*SINGLES, *LINES) if k not in LOCAL]
 
 
 def phrase(key):
@@ -50,7 +55,8 @@ def syllables(text):
 def guess(key): return 0.18 + 0.185 * syllables(phrase(key))   # seconds, near enough to plan with
 
 
-def fixed(): return json.loads((HERE / 'calls.json').read_text())['stages']
+def fixed():
+    stages = json.loads((HERE / 'calls.json').read_text())['stages']; return {s: [*keys, *(k for k in (f"welcome_{s.split('-')[0]}",) if k in LOCAL)] for s, keys in stages.items()}
 
 
 def blocks(seconds):

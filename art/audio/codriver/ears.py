@@ -49,12 +49,12 @@ def cut(x, lengths):
     return out
 
 
-def tighten(x, longest=0.075):
-    """pauses inside a call shrink to `longest` seconds"""
+def tighten(x, longest=0.075, over=0.0):
+    """pauses inside a call shrink to `longest` seconds; those shorter than `over` stay as they are"""
     hop = HOP // 2; e = level(x, hop); parts, at = [], 0; keep = int(longest * RATE); fade = int(0.006 * RATE); ramp = np.linspace(0, 1, fade)
     for a, b, v in runs(e > e.max() * 0.045):
         a, b = a * hop, min(len(x), b * hop)
-        if v or a == 0 or b >= len(x) or b - a <= keep + hop * 4: continue
+        if v or a == 0 or b >= len(x) or b - a <= max(keep + hop * 4, over * RATE): continue
         head = x[at:a + keep // 2 + fade].copy(); tail = b - keep // 2
         head[-fade:] = head[-fade:] * ramp[::-1] + x[tail - fade:tail] * ramp; parts.append(head); at = tail
     return np.concatenate([*parts, x[at:]])
@@ -96,7 +96,7 @@ def tone(x):
 def measure(x):
     p = pitch(x); sung = np.flatnonzero(~np.isnan(p)); mid = float(np.median(p[sung])) if len(sung) else 0.0; end = p[sung[-14:]] if len(sung) else np.zeros(1)
     fit = float(np.polyfit(np.arange(len(end)), end, 1)[0] * 14) if len(end) > 5 else 0.0
-    return {'seconds': len(x) / RATE, 'pitch': mid, 'end': float(np.median(end[-5:])) - mid, 'rise': fit, 'last': float(np.median(p[sung[sung > sung[-1] - 32]])) - mid if len(sung) else 0.0, 'tone': tone(x)}
+    return {'seconds': len(x) / RATE, 'melody': float(np.subtract(*np.percentile(p[sung], [92, 8]))) if len(sung) > 5 else 0.0, 'pitch': mid, 'end': float(np.median(end[-5:])) - mid, 'rise': fit, 'last': float(np.median(p[sung[sung > sung[-1] - 32]])) - mid if len(sung) else 0.0, 'tone': tone(x)}
 
 
 # ---------------------------------------------------------------------------------------------- the recogniser
@@ -106,7 +106,8 @@ WORDS = {   # figures, and words that sound the same
 
 
 NAMES = {   # as the recogniser spells places it has never heard of
-    'glencorrie': 'glen ?cor+(y|ey|ie)', 'järvilinna': '[yj][aä]r+v[a-z]{1,3}l+[a-z]{1,2}n+a', 'norrfjäll': 'nor[dthr]*(f?j|fy|f?i|y)[aäe]+l+', 'coldesaigles': '[ck]ol+d[a-z]{0,4}?(eg|aig|eag|ag)l(es|e|a|s)?',
+    'temboplains': 'temb(o|a|er|ow|u)pl(ai|a|ay)[iy]?ne?s?', 'carrickhead': '[ck]ar+[iy](c|k|ck)head', 'eldvik': '[ae]l+[dt]?[a-z]?[vwf][ie]+(ck|c|k|g)',
+    'glencorrie': 'glen ?cor+(y|ey|ie)', 'järvilinna': '[yj][aä]r+v[a-z]{1,3}l+[a-z]{1,2}n+a', 'norrfjäll': 'nor[dthr]*(f?j|fy|f?i|y)[aäe]+l+', 'coldesaigles': '[ck]ol+d[a-z]{0,4}?(eg+|aig+|eag+|ag+)l(er|es|e|a|s)?',
 }
 
 
@@ -123,18 +124,18 @@ class Ears:
     """whisper-large-v3 at OpenRouter (a cent for all there is). Every clip is heard alone, without a hint, and never twice"""
     MODEL = 'openai/whisper-large-v3'
 
-    def __init__(self, memory): self.path = Path(memory); self.known = json.loads(self.path.read_text()) if self.path.exists() else {}
+    def __init__(self, memory, language='en'): self.language = language; self.path = Path(memory); self.known = json.loads(self.path.read_text()) if self.path.exists() else {}
 
     def _ask(self, x):
-        file = io.BytesIO(); sf.write(file, np.pad(x, int(0.4 * RATE)), RATE, format='WAV', subtype='PCM_16')
-        return post('/audio/transcriptions', {'model': self.MODEL, 'input_audio': {'data': base64.b64encode(file.getvalue()).decode(), 'format': 'wav'}, 'language': 'en', 'temperature': 0})['text'].strip()
+        file = io.BytesIO(); sf.write(file, resample_poly(np.pad(x, int(0.4 * RATE)), 2, 3), RATE * 2 // 3, format='WAV', subtype='PCM_16')   # it hears at 16 kHz anyway
+        return post('/audio/transcriptions', {'model': self.MODEL, 'input_audio': {'data': base64.b64encode(file.getvalue()).decode(), 'format': 'wav'}, 'language': self.language, 'temperature': 0})['text'].strip()
 
     def hear(self, clips):
         """what is said in each clip"""
-        keys = [hashlib.sha1((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes()).hexdigest()[:16] for x in clips]; todo = {k: x for k, x in zip(keys, clips) if k not in self.known}
+        keys = [hashlib.sha1((np.clip(np.asarray(x, float), -1, 1) * 32767).astype(np.int16).tobytes()).hexdigest()[:16] for x in clips]; todo = {k: x for k, x in zip(keys, clips) if k not in self.known}
         def one(k): self.known[k] = self._ask(todo[k])
         try:
-            with ThreadPoolExecutor(12) as pool: list(pool.map(one, todo))
+            with ThreadPoolExecutor(24) as pool: list(pool.map(one, todo))
         finally:
             if todo: self.path.write_text(json.dumps(self.known, indent=0))   # what is paid for is kept, whatever happens
         return [self.known[k] for k in keys]

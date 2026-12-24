@@ -1,0 +1,31 @@
+# A place of its own
+
+The first five places (`FIRST`) are written into the tables of the files that need them. Every later one has files of its own, so that it can be built without touching the others.
+
+| File | What is in it |
+|---|---|
+| `src/contracts.ts` | its id in `PLACES`, its two lights in `LOOKS`, and `UNFINISHED` as long as it is being built |
+| `src/stage/place/<id>.ts` | `Later`: the numbers of its road and land, its plants and stones, its two roads, names for random roads, `dress` |
+| `src/gfx/place/<id>.ts` | `LaterLook`: ground, lights, colours of dust and dirt, animals, birds, clothes, houses, `things`, `lay`, `extras` |
+| `src/shared/places.ts` | `FACTS`: its words in the menus, what the team fits to the car, echo, background sound |
+
+`like: 'fjell'` says whose rules hold wherever the code asks "is this the snow place, the pass, the lake land?".
+
+## What only this place has
+- **Things beside the road.** `dress(kit, when)` in the stage file puts them down: `'first'` before walls, people and houses look for room, `'last'` when all that is there. `Kit` in `src/stage/props.ts` has the tools: `free`/`take` for stretches of roadside, `add` (its last number keeps trees away), `zones`, `run` for lines, `out.circle` and `out.segment` for what is solid. Its die `kit.rng` is its own: throwing it changes nothing else. Species of plants and stones go into `species`, their models into `assets/plants` and `assets/rocks` like all others.
+- **Their models.** `things: { models: 'noel', picture: 'noel' }` loads `assets/props/noel.glb` (nodes `<name>/0` near, `/1`, `/2` far) and `assets/props/noel.webp`. A thing is drawn with the model called like its type; `lay(p, add, ground, rng)` can make several models out of one thing. Without `picture` they are painted from the common sheet.
+- **What moves, glows or flows** (a sea, lava, fairy lights, petals): `extras: r => [new Sea(r)]`. An `Extra` is made once, when its place is loaded for the first time, and asks for its programs then, for that is where `tools/shaders.ts` looks. `load` and `unload` run once per stage, `update` once per picture. With `draw` it is drawn with everything solid, into the mirrors and shadows too; `veils` are see-through layers over the lit picture (`src/gfx/veil.ts`).
+- **Light on solid things** from a veil (fairy lights, lava): `c.solid` holds what they are made of.
+- **Smoke**: `chimneys(props, usual)` names the tops of the chimneys. **Seen from afar**: `things.reach` in metres, by name.
+- **Sound.** `assets/audio/<id>.mp3`; as long as there is none, `bed` in its facts borrows that of another place. A second sound (`heard` in its facts: a file of its own or a common one, its speed and tone) is as loud as the `loud` of its `Extra` says, 0 to 1, frame by frame: sleigh bells overhead, steam beside the road, surf.
+
+## Driving it before it is finished
+An unfinished place is not in the menus, not among the random roads and has no cup. Everything else knows it: `game.start('noel-1')` in the console of the browser, `tools/tour.ts --stages noel-1`, `tools/stage-map.ts noel-1` or `noel:17`, `test/stage/seeds.ts noel 0 10`, `test/stage/fixed.ts noel-1`, `tools/medals.ts --one noel-1`.
+
+## Opening it
+1. Two roads that are good, their times from `tools/medals.ts` in `src/game/medals.ts`.
+2. A photograph of each, `assets/ui/stages/<road>.webp`, then `bun tools/thumbs.ts <id>` for the small one in the list.
+3. Its id out of `UNFINISHED`. Menus, random roads and cups count for themselves; the cup of a later place brings coins and no car.
+4. `tsc --noEmit`, `bun tools/shaders.ts`, `bun test test/stage test/gfx test/props test/animals test/game test/ui`, `bun test/stage/seeds.ts <id> 0 40`.
+
+The roads of the other places must stay what they are to the last bit: people have their best times on them.

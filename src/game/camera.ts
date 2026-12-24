@@ -1,5 +1,6 @@
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
 import { clamp, damp, lerp, saturate, wrapPi } from '../shared/mathx.ts';
+import { factsOf } from '../shared/places.ts';
 
 export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
 export type ViewMode = CameraMode | 'intro' | 'photo' | 'helicopter';
@@ -18,7 +19,7 @@ const WAYS: readonly (readonly [number, number])[] = [[0, 1.4], [0, 2.8], [0.5, 
 /** where the free camera would like to be, best first: metres beside the middle of the road and above it */
 const FLIGHTS: readonly (readonly [number, number])[] = [[7, 12], [-7, 12], [5, 9], [-5, 9], [0, 9.5], [2.5, 6.5], [-2.5, 6.5], [0, 4.6], [0, 2.5]];
 /** a crown is about a quarter as wide (to each side) as the tree is tall, that of a low tree half */
-const crownOf = (high: number) => high * (high > 9 ? 0.27 : 0.52);
+const crownOf = (high: number, wide?: number) => high * (wide && high < 16 ? wide : high > 9 ? 0.27 : 0.52);
 
 export class CameraRig {
   private readonly treeGrid = new Map<number, number[]>();
@@ -56,14 +57,14 @@ export class CameraRig {
   private turn = 0;
   private raise = 0;
   private introHeading = 0;
-  private car = CAR_SPEC.vesper;
+  private car = CAR_SPEC.vesper; private readonly wide?: number;
 
   constructor(private readonly stage: StageData, private readonly ground: Ground, readonly view: SceneFrame['camera']) {
-    const data = stage.colliders.circles;
+    const data = stage.colliders.circles; this.wide = factsOf(stage.spec.place)?.crowns;
     for (let i = 0; i < data.length; i += 5) {
       if (data[i + 4] !== Hit.Tree && data[i + 4] !== Hit.Rock && data[i + 4] !== Hit.Building) continue;
       if (data[i + 4] === Hit.Tree) {
-        const foot = ground.height(data[i], data[i + 1]), R = crownOf(data[i + 3] - foot) + 0.7; this.feet.set(i, foot);
+        const foot = ground.height(data[i], data[i + 1]), R = crownOf(data[i + 3] - foot, this.wide) + 0.7; this.feet.set(i, foot);
         for (let x = Math.floor((data[i] - R) / BYTE_GRID); x <= Math.floor((data[i] + R) / BYTE_GRID); x++) for (let z = Math.floor((data[i + 1] - R) / BYTE_GRID); z <= Math.floor((data[i + 1] + R) / BYTE_GRID); z++) { const key = gridKey(x, z), cell = this.crowns.get(key); if (cell) cell.push(i); else this.crowns.set(key, [i]); }
       }
       const r = data[i + 2] + 0.24;
@@ -114,7 +115,7 @@ export class CameraRig {
   /** is this point among the leaves or branches of a tree? */
   leafy(x: number, y: number, z: number): boolean {
     const cell = this.crowns.get(gridKey(Math.floor(x / BYTE_GRID), Math.floor(z / BYTE_GRID))), data = this.stage.colliders.circles; if (!cell) return false;
-    for (const i of cell) { const foot = this.feet.get(i)!, high = data[i + 3] - foot, r = crownOf(high) + 0.6, dx = x - data[i], dz = z - data[i + 1]; if (y < data[i + 3] + 0.6 && y > foot + high * 0.16 && dx * dx + dz * dz < r * r) return true; }
+    for (const i of cell) { const foot = this.feet.get(i)!, high = data[i + 3] - foot, r = crownOf(high, this.wide) + 0.6, dx = x - data[i], dz = z - data[i + 1]; if (y < data[i + 3] + 0.6 && y > foot + high * 0.16 && dx * dx + dz * dz < r * r) return true; }
     return false;
   }
 
@@ -194,7 +195,7 @@ export class CameraRig {
         let chosen = -1, score = Infinity;
         for (let i = 0; i < list.length; i++) {
           const q = list[i], ahead = q.s - car.s;
-          if (q.kind === 'heli' || ahead < -22 || ahead > 115) continue;
+          if (q.kind === 'heli' || ahead < -22 || ahead > 115 || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
           const rank = Math.abs(ahead - 25) + (ahead < 0 ? 25 : 0);
           if (rank < score && this.lineClear(q.x, q.y, q.z)) { chosen = i; score = rank; }
         }
