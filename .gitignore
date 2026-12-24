@@ -1,0 +1,26 @@
+node_modules/
+cache/
+dist/
+shots/
+*.blend1
+*.log
+.DS_Store
+art/**/cache/
+art/**/work/
+*.blend
+__pycache__/
+# the workshops: only what is needed to make things again, not what comes out of it
+art/**/out/
+art/**/work/
+art/**/renders/
+art/**/__pycache__/
+art/**/*.blend*
+art/**/*.png
+art/**/*.jpg
+art/**/*.webp
+art/**/*.exr
+art/**/*.wav
+art/**/*.npy
+art/**/*.npz
+art/**/*.glb
+art/**/*.mp3

@@ -1,0 +1,82 @@
+import type { StageData, StageSpec } from '../contracts.ts';
+import { spawnWorker } from '../shared/files.ts';
+import { Carver, type Plan, type RawTile } from './carve.ts';
+import { createGround } from './ground.ts';
+import { buildLand } from './land.ts';
+import { writeNotes } from './notes.ts';
+import { RUNS, choosePlan, tryRoute, type Candidate } from './plan.ts';
+import { dress } from './props.ts';
+import { Collector, scatter } from './scatter.ts';
+import { assemble, listTiles, type TileId } from './tiles.ts';
+
+export type Progress = (done: number, label: string) => void;
+export const LABELS = { land: 'Raising the hills', route: 'Finding a good road', tiles: 'Digging ditches and filling puddles', join: 'Laying the road', trees: 'Planting the forest', people: 'Putting up the tape' };
+
+/** messages to and from src/stage/worker.ts */
+export type Job =
+  | { id: number; type: 'land'; spec: StageSpec }
+  | { id: number; type: 'route'; spec: StageSpec; run: number }
+  | { id: number; type: 'plan'; plan: Plan }
+  | { id: number; type: 'tiles'; list: TileId[] };
+
+interface Helper { send(job: Record<string, unknown>, transfer?: Transferable[]): Promise<any>; stop(): void }
+function helpers(count: number): Helper[] {
+  const out: Helper[] = [];
+  for (let i = 0; i < count; i++) {
+    const w = spawnWorker('stage'); if (!w) break;
+    let next = 1; const waiting = new Map<number, { ok: (v: any) => void; bad: (e: Error) => void }>();
+    w.onmessage = e => { const { id, error, result } = e.data, p = waiting.get(id); waiting.delete(id); if (!p) return; if (error) p.bad(new Error(error)); else p.ok(result); };
+    w.onerror = e => { for (const p of waiting.values()) p.bad(new Error(e.message || 'stage worker failed')); waiting.clear(); };
+    out.push({ send: (job, transfer = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, { ok, bad }); w.postMessage({ ...job, id }, transfer); }), stop: () => w.terminate() });
+  }
+  return out;
+}
+const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+
+/** same seed, same stage: with workers or without them */
+export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}): Promise<StageData> {
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1)));
+  try { return crew.length >= 2 ? await withCrew(spec, crew, onProgress) : await alone(spec, onProgress); }
+  catch (problem) { if (!crew.length) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, onProgress); }
+  finally { for (const h of crew) h.stop(); }
+}
+
+/** hand jobs to whoever is free */
+async function share<T, R>(crew: Helper[], jobs: T[], run: (h: Helper, job: T) => Promise<R>, done: (n: number) => void): Promise<R[]> {
+  const out = new Array<R>(jobs.length); let next = 0, count = 0;
+  await Promise.all(crew.map(async h => { while (next < jobs.length) { const i = next++; out[i] = await run(h, jobs[i]); done(++count); } })); return out;
+}
+
+async function withCrew(spec: StageSpec, crew: Helper[], say: Progress): Promise<StageData> {
+  say(0.02, LABELS.land);
+  // every helper raises the same hills itself: quicker than one doing it and copying megabytes about
+  const lands = Promise.all(crew.map(h => h.send({ type: 'land', spec }))); const land = buildLand(spec); await lands;
+  say(0.2, LABELS.route);
+  const runs = Array.from({ length: RUNS }, (_, i) => i); let list = await share<number, Candidate | null>(crew, runs, (h, run) => h.send({ type: 'route', spec, run }), n => say(0.2 + (0.18 * n) / RUNS, LABELS.route));
+  if (!list.some(c => c)) list = await share<number, Candidate | null>(crew, Array.from({ length: 60 - RUNS }, (_, i) => i + RUNS), (h, run) => h.send({ type: 'route', spec, run }), () => {});
+  const plan = choosePlan(spec, land, list), slim = { ...plan, land: null };
+  await Promise.all(crew.map(h => h.send({ type: 'plan', plan: slim })));
+  const ids = listTiles(plan).flat(), jobs: TileId[][] = []; for (let i = 0; i < ids.length; i += 12) jobs.push(ids.slice(i, i + 12));
+  const raw = (await share<TileId[], RawTile[]>(crew, jobs, (h, list) => h.send({ type: 'tiles', list }), n => say(0.4 + (0.38 * n) / jobs.length, LABELS.tiles))).flat();
+  return finish(spec, plan, raw, say);
+}
+
+async function alone(spec: StageSpec, say: Progress): Promise<StageData> {
+  say(0.02, LABELS.land); await breathe(); const land = buildLand(spec); say(0.12, LABELS.route); await breathe();
+  const list: (Candidate | null)[] = []; for (let r = 0; r < RUNS; r++) { list.push(tryRoute(spec, land, r)); if (r % 3 === 2) { say(0.12 + (0.2 * r) / RUNS, LABELS.route); await breathe(); } }
+  if (!list.some(c => c)) for (let r = RUNS; r < 60; r++) list.push(tryRoute(spec, land, r));
+  const plan = choosePlan(spec, land, list), carver = new Carver(plan), ids = listTiles(plan).flat(), raw: RawTile[] = [];
+  for (let i = 0; i < ids.length; i++) { raw.push(carver.tile(ids[i].level, ids[i].ix, ids[i].iz)); if (i % 40 === 39) { say(0.32 + (0.48 * i) / ids.length, LABELS.tiles); await breathe(); } }
+  return finish(spec, plan, raw, say);
+}
+
+async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress): Promise<StageData> {
+  say(0.8, LABELS.join); await breathe();
+  const terrain = assemble(raw); terrain.lakes = plan.land.lakes.map(l => ({ x: l.x, z: l.z, radius: l.radius, y: l.y }));
+  const stage: StageData = { spec, road: plan.track.road, terrain, scatter: [], props: [], colliders: { circles: new Float32Array(0), segments: new Float32Array(0) }, notes: [], splits: [], medals: { gold: 0, silver: 0, bronze: 0 }, cameras: [] };
+  say(0.86, LABELS.people); await breathe();
+  const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out);
+  say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out);
+  stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
+  stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready'); return stage;
+}

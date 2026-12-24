@@ -1,0 +1,21 @@
+Ready for integration. The final argument to createVehicle, createBot and
+referenceTime is an optional CarId. Omit it to keep the Vesper medal times.
+Pass the same id to the vehicle and bot when driving a different car.
+Call setHeld(true) during countdown, then setHeld(false). Defaults are first
+gear, automatic and assist 1. Step bot and car together at 60 Hz for reference
+times. Copy bot controls when retaining a frame. Reuse and clear the event
+array after dispatch. Emitted events own their snapshots.
+
+The changes table in tuning.ts holds differences from the Vesper. Wheel and
+body dimensions and rev limits come from CAR_SPEC. Skid plate clearance is
+estimated at 160 mm for the Trophée and 150 mm for the Dorata.
+
+bun test test/sim runs all four cars, including 10,000 random-input seconds
+per car. The fixed-stages.test.ts tests regenerate each road, print skill 0.8
+times in seconds and check both the bot and throttle-only easy mode on it.
+Use bun tools/sim-report.ts for Vesper traces in test/sim/traces.svg.
+
+Machine queue estimates
+  complete simulation suite   --cores 2 --mem 896M --est 2m
+  vehicle.test.ts             --cores 2 --mem 128M --est 26s
+  Chromium replay             --cores 2 --mem 1G --est 2s

@@ -1,0 +1,31 @@
+/**
+ * The animals as a player sees them: the real game, driven by the computer, through the camera behind the car. Usage:
+ *   bun tools/animals-drive.ts terra-2 dorata all            every herd, from where it is about 46 m away (all:36 = 36 m)
+ *   bun tools/animals-drive.ts jarvi-1 dorata 806:3:0:4      set down at 806 m, a picture after 3 s and four more, one each second (third number: seconds on the horn)
+ * Pictures go to shots/animals/drive (or CHASE_OUT). With "all" a .jpg beside each picture marks where the animals stand, and the text says where they are.
+ */
+import { launch, openPage, until } from './browser.ts';
+const [stage, car, ...spots] = process.argv.slice(2), browser = await launch(['--disable-background-timer-throttling']);
+try {
+  const page = await openPage(browser, 'about:blank', 1920, 1080, false); page.on('pageerror', e => console.error('PAGE ERROR', String(e))); page.on('response', r => { if (r.status() >= 400) console.error('HTTP', r.status(), r.url()); });
+  await page.addInitScript(() => {
+    if (!location.host) return; navigator.getGamepads = () => []; const real = window.requestAnimationFrame.bind(window), queue: FrameRequestCallback[] = [], hold = { on: false, now: 0 };
+    window.requestAnimationFrame = cb => hold.on ? queue.push(cb) : real(t => { hold.now = t; if (hold.on) queue.push(cb); else cb(t); });
+    (window as any).film = { hold(on: boolean) { hold.on = on; if (!on) for (const cb of queue.splice(0)) real(cb); }, step(ms: number) { hold.now += ms; for (const cb of queue.splice(0)) cb(hold.now); } };
+    localStorage.setItem('foc.v1.settings', JSON.stringify({ rayTracing: true, renderScale: 1 })); Document.prototype.hasFocus = () => true;
+  });
+  await page.goto('http://127.0.0.1:5199/'); await until(page, () => (window as any).game?.state.ready);
+  await page.evaluate(([id, car]) => { const g = (window as any).game; g.settings({ car, metal: 0 }); void g.start(id); }, [stage, car]); await page.waitForTimeout(300); await until(page, () => (window as any).game.state.ready && (window as any).game.state.screen === 'drive'); await page.evaluate(() => (window as any).film.hold(true)); await page.waitForTimeout(60);
+  // "all" or "all:46": every herd of the running game, from where it is seen at about that many metres
+  const list = spots.flatMap(q => [q]); if (spots[0]?.startsWith('all')) list.splice(0, 1, ...await page.evaluate(near => { const A = (window as any).game.world.animals; return A.herds.filter((g: any) => g.seen.length).map((g: any) => { const q = g.seen.reduce((a: number[], c: number[]) => Math.abs(c[1] - near) < Math.abs(a[1] - near) ? c : a); return `${Math.round(q[0])}:0:0:0:${A.all.slice(g.first, g.first + g.count).map((a: any) => [a.spots[0], a.y, a.spots[1]].map(v => v.toFixed(1)).join(',')).join('/')}`; }); }, Number(spots[0].split(':')[1] ?? 46)));
+  for (const q of list) { const [at, first, horn, more] = q.split(':').slice(0, 4).map(Number), marks = (q.split(':')[4] ?? '').split('/').filter(Boolean).map(t => t.split(',').map(Number));
+  for (let n = 0; n <= (more || 0); n++) { const seconds = n ? 1 : first;
+    const png = await page.evaluate(async ([at, seconds, horn, n]) => {
+      const g = (window as any).game, f = (window as any).film, breathe = () => new Promise<void>(r => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); }), steps = async (n: number) => { for (let i = 0; i < n; i++) { f.step(1000 / 60); if (i % 8 === 7) await breathe(); } };
+      if (!n) { g.drive('bot'); g.skipCountdown(); g.skipCountdown(); g.teleport(seconds ? at : Math.max(3, at - 45)); g.setCamera('chase'); } const key = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyB', key: 'b' })); if (seconds) await steps((seconds - (horn || 0)) * 60); else { const R = g.state.data.road, here = () => { const c = g.state.car.pos; let b = 0, d = 1e9; for (let i = 0; i < R.count; i++) { const q = Math.hypot(R.x[i] - c[0], R.z[i] - c[2]); if (q < d) { d = q; b = i; } } return R.s0 + b; }; for (let k = 0; k < 90 && here() < at; k++) await steps(6); } if (horn) { key('keydown'); await steps(horn * 60); key('keyup'); }
+      const blob = await new Promise<Blob>(r => { f.step(1000 / 60); document.querySelector<HTMLCanvasElement>('#view')!.toBlob(b => r(b!), 'image/png'); }), bytes = new Uint8Array(await blob.arrayBuffer()); let t = ''; for (let i = 0; i < bytes.length; i += 32768) t += String.fromCharCode(...bytes.subarray(i, i + 32768)); return btoa(t);
+    }, [at, seconds, horn, n] as number[]);
+    const out = `${process.env.CHASE_OUT ?? "shots/animals/drive"}/${stage}-${at}-${first + n}.png`; await Bun.write(out, Buffer.from(png, 'base64')); const where = await page.evaluate(marks => { const c = (window as any).game.state.scene.camera, dot = (a: number[], b: number[]) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], f = 540 / Math.tan(c.fov / 2); return marks.map(m => { const d = [m[0] - c.pos[0], m[1] - c.pos[1], m[2] - c.pos[2]], z = -dot(d, c.back); return z > 1 ? [960 + dot(d, c.right) / z * f, 540 - dot(d, c.up) / z * f, z] : [-1, -1, z]; }); }, marks);
+    if (marks.length) { console.log(await page.evaluate(marks => { const A = (window as any).game.world.animals.all, c = (window as any).game.state.car; return `car ${c.pos.map((v: number) => v.toFixed(0))} going ${Math.hypot(c.vel[0], c.vel[2]).toFixed(0)} m/s, d ${c.d?.toFixed(1)}: ` + marks.map(m => { const a = A.reduce((p: any, q: any) => Math.hypot(q.spots[0] - m[0], q.spots[1] - m[2]) < Math.hypot(p.spots[0] - m[0], p.spots[1] - m[2]) ? q : p); return `${a.kind.name} home off ${Math.hypot(a.spots[0] - m[0], a.spots[1] - m[2]).toFixed(1)} moved ${Math.hypot(a.x - m[0], a.z - m[2]).toFixed(0)} act ${a.act} hold ${a.hold.toFixed(1)}`; }).join(' | '); }, marks)); }
+    if (where.length) { const draw = where.flatMap(([x, y]) => x > 0 && x < 1920 ? ['-draw', `line ${x},${y + 6} ${x},${y + 40}`] : []); Bun.spawnSync(['magick', out, '-fill', 'none', '-stroke', '#ff00ff', '-strokewidth', '3', ...draw, out.replace('.png', '.jpg')]); console.log(out, where.map(w => `${w[0].toFixed(0)},${w[1].toFixed(0)} at ${w[2].toFixed(0)} m`).join(' | ')); } else console.log(out); } }
+} finally { await browser.close(); }

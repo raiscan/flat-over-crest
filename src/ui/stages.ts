@@ -1,0 +1,295 @@
+/** Stage choice: five places, two stages each, and everything worth knowing about the chosen one. */
+
+import { CAR_SPEC, PLACES, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import type { NavInput, StagePreview, StartOptions } from './types.ts';
+import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
+import { css } from './css.ts';
+import { add, clear, h, toggle } from './dom.ts';
+import { lookOf } from './portrait.ts';
+import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
+import { medalDisc, surfaceIcon, weatherIcon } from './glyphs.ts';
+import { Profile, RouteMap } from './route.ts';
+import { fetchBytes } from '../shared/files.ts';
+
+export const STAGES_CSS = css`
+.foc-shot { position: absolute; inset: 0; background: #0a0d0e center / cover no-repeat; opacity: 0; transition: opacity .45s ease; pointer-events: none; }
+.foc-shot.on { opacity: 1; }
+.foc-stages .foc-shade.wide { background: linear-gradient(90deg, rgba(5,7,8,.84) 0%, rgba(5,7,8,.58) 28%, rgba(5,7,8,.26) 56%, rgba(5,7,8,.34) 78%, rgba(5,7,8,.56) 100%), linear-gradient(0deg, rgba(5,7,8,.70) 0%, rgba(5,7,8,.12) 34%, rgba(5,7,8,0) 60%, rgba(5,7,8,.42) 100%); }
+.foc-stages .places { position: absolute; left: 0; top: 150u; width: 520u; }
+.foc-place { display: block; width: 100%; height: 118u; padding-left: 40u; position: relative; pointer-events: auto; }
+.foc-place .idx { position: absolute; left: 40u; top: 14u; font: 500 20u/1 'FOC Cond', sans-serif; letter-spacing: .17em; text-transform: uppercase; color: var(--dim); transition: color .2s; }
+.foc-place .name { position: absolute; left: 40u; top: 40u; font: 600 58u/1 'FOC Cond', sans-serif; letter-spacing: .018em; text-transform: uppercase; opacity: .5; transition: opacity .2s, transform .28s var(--ease); white-space: nowrap; }
+.foc-place.is-focus .name { opacity: 1; transform: translateX(10u); }
+.foc-place.is-focus .idx { color: var(--sig); }
+.foc-place .got { position: absolute; right: 0; top: 54u; display: flex; gap: 8u; }
+.foc-place .got .foc-medal { width: 22u; height: 22u; }
+.foc-stages .places .mark { height: 50u; }
+.foc-stages .panel { position: absolute; left: 640u; right: 0; top: 112u; bottom: 84u; }
+.foc-stages .panel .foc-tabs { margin-bottom: 18u; gap: 40u; }
+.foc-stages .panel .foc-tab { font-size: 30u; letter-spacing: .1em; display: flex; gap: 14u; align-items: baseline; }
+.foc-stages .panel .foc-tab i { font-style: normal; font-size: 21u; color: var(--sig); letter-spacing: .14em; }
+.foc-stages .panel > .name { font: 600 92u/.95 'FOC Cond', sans-serif; letter-spacing: .012em; text-transform: uppercase; white-space: nowrap; }
+.foc-stages .line { color: var(--dim); font-size: 27u; margin-top: 10u; max-width: 760u; }
+.foc-facts { display: flex; gap: 44u; margin-top: 26u; align-items: center; }
+.foc-fact { display: flex; align-items: center; gap: 13u; font: 500 27u/1 'FOC Cond', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.foc-fact .foc-ico { width: 38u; height: 38u; color: var(--sig); }
+.foc-stages .mine { position: absolute; right: 0; top: 0; width: 346u; height: 217u; pointer-events: auto; overflow: hidden; text-align: left; border: var(--hairline) solid var(--hair); transition: border-color .2s; z-index: 1; }
+.foc-stages .mine:hover { border-color: var(--sig); }
+.foc-stages .mine canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.foc-stages .mine .foc-label { position: absolute; left: 16u; top: 14u; }
+.foc-stages .mine b { position: absolute; left: 16u; top: 36u; font: 600 44u/1 'FOC Cond', sans-serif; letter-spacing: .03em; text-transform: uppercase; }
+.foc-stages .mine.gold b { color: var(--gold); }
+.foc-stages .mine.plain { height: 96u; }
+.foc-stages .mapbox { position: absolute; left: 0; top: 286u; width: 600u; bottom: 150u; }
+.foc-stages .times { position: absolute; left: 670u; right: 0; top: 286u; }
+.foc-trow { display: flex; align-items: center; gap: 16u; height: 49u; border-bottom: var(--hairline) solid var(--faint); font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.foc-trow .foc-medal { width: 26u; height: 26u; }
+.foc-trow .k { flex: 1; color: var(--dim); white-space: nowrap; }
+.foc-trow .t { font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .03em; }
+.foc-trow.best { height: 82u; border-bottom-color: var(--hair); }
+.foc-trow.best .k { color: var(--sig); }
+.foc-trow.best .t { font-size: 60u; }
+.foc-trow.pick { pointer-events: auto; cursor: pointer; }
+.foc-trow.pick .t { font-size: 28u; letter-spacing: .12em; }
+.foc-trow.pick:hover .k { color: var(--ink); }
+.foc-stages .prof { position: absolute; left: 0; right: 0; bottom: 0; height: 128u; }
+.foc-stages .prof .foc-profile { position: absolute; left: 0; right: 0; top: 36u; bottom: 0; }
+.foc-stages .prof .cap { display: flex; justify-content: space-between; }
+.foc.compact .foc-stages .places { top: 64u; width: 380u; }
+.foc.compact .foc-place { height: 78u; }
+.foc.compact .foc-place .name { font-size: 42u; top: 30u; }
+.foc.compact .foc-place .idx { top: 8u; font-size: 17u; }
+.foc.compact .foc-place .got { top: 40u; }
+.foc.compact .foc-stages .places .mark { height: 40u; }
+.foc.compact .foc-stages .panel { left: 450u; top: 62u; bottom: 62u; }
+.foc.compact .foc-stages .panel > .name { display: none; }
+.foc.compact .foc-stages .line { display: none; }
+.foc.compact .foc-facts { margin-top: 6u; gap: 34u; }
+.foc.compact .foc-fact { font-size: 24u; }
+.foc.compact .foc-fact .foc-ico { width: 30u; height: 30u; }
+.foc.compact .foc-stages .mapbox { top: 128u; bottom: 0; width: 340u; }
+.foc.compact .foc-stages .times { top: 118u; left: 380u; }
+.foc.compact .foc-stages .mine { width: auto; height: 60u; border: 0; overflow: visible; }
+.foc.compact .foc-stages .mine canvas { display: none; }
+.foc.compact .foc-stages .mine .foc-label, .foc.compact .foc-stages .mine b { position: static; display: inline-block; margin-left: 14u; }
+.foc.compact .foc-stages .mine b { font-size: 30u; }
+.foc.compact .foc-trow { height: 41u; font-size: 24u; }
+.foc.compact .foc-trow .t { font-size: 29u; }
+.foc.compact .foc-trow.best { height: 58u; }
+.foc.compact .foc-trow.best .t { font-size: 46u; }
+.foc.compact .foc-stages .prof { display: none; }
+`;
+
+function surfaceKind(id: SurfaceId): 'gravel' | 'tarmac' | 'snow' | 'dirt' {
+  if (id === Surface.Tarmac || id === Surface.WetTarmac) return 'tarmac';
+  if (id === Surface.Snow || id === Surface.DeepSnow || id === Surface.Ice) return 'snow';
+  if (id === Surface.Dirt || id === Surface.Sand || id === Surface.Mud) return 'dirt';
+  return 'gravel';
+}
+
+/** the maps start at zero; on the page each place lies where it would on Earth, metres above the sea */
+const ABOVE_SEA: Record<PlaceId, number> = { glen: 160, jarvi: 96, fjell: 610, col: 1840, terra: 420 };
+const GHOST_KEY = 'foc.ui.ghost';
+let wish: boolean | null = null;
+/** does the player want their best run to drive along? */
+export function ghostOn(): boolean {
+  if (wish === null) try { wish = localStorage.getItem(GHOST_KEY) !== '0'; } catch { wish = true; /* private window */ }
+  return wish;
+}
+
+/** a photograph of the chosen stage behind the page; two layers, so one melts into the next */
+export class Shots {
+  readonly els = [h('div', 'foc-shot'), h('div', 'foc-shot')];
+  private static urls = new Map<string, Promise<string>>();
+  private front = 0;
+  private wanted: string | null = null;
+  static url(id: string): Promise<string> {
+    let u = Shots.urls.get(id);
+    if (!u) Shots.urls.set(id, u = fetchBytes(`ui/stages/${id}.webp`).then(b => {
+      const link = URL.createObjectURL(new Blob([b], { type: 'image/webp' })), img = new Image();
+      img.src = link;
+      return img.decode().then(() => link, () => link);
+    }));
+    return u;
+  }
+  show(id: string | null): void {
+    if (id === this.wanted) return;
+    this.wanted = id;
+    if (!id) { this.els.forEach(e => toggle(e, 'on', false)); return; }
+    Shots.url(id).then(link => {
+      if (this.wanted !== id) return;
+      const back = this.els[1 - this.front];
+      back.style.backgroundImage = `url(${link})`;
+      toggle(back, 'on', true); toggle(this.els[this.front], 'on', false);
+      this.front = 1 - this.front;
+    }, () => { this.els.forEach(e => toggle(e, 'on', false)); });
+  }
+}
+
+export class StagesScreen implements Screen {
+  readonly el: HTMLElement;
+  private prompts: Prompts;
+  private placeEls: HTMLElement[] = [];
+  private gotEls: HTMLElement[] = [];
+  private mark = h('div', 'mark');
+  private tabs = h('div', 'foc-tabs');
+  private name = h('div', 'name foc-shadow');
+  private line = h('div', 'line');
+  private facts = h('div', 'foc-facts');
+  private times = h('div', 'times');
+  /** the player's car: the photograph behind the page shows another one */
+  private mine = h('button', 'mine');
+  private map = new RouteMap(720);
+  private profile = new Profile();
+  private cap = h('div', 'cap');
+  private placeIdx = 0;
+  private stageIdx = 0;
+  private cache = new Map<string, StagePreview>();
+  private serial = 0;
+  private shots = new Shots();
+  constructor(private ctx: Ctx, private start: (spec: StageSpec) => void) {
+    const places = h('div', 'places foc-list', this.mark);
+    PLACES.forEach((p, i) => {
+      const got = h('div', 'got');
+      const row = h('button', 'foc-place rise', h('span', 'idx', PLACE_COUNTRY[p]), h('span', 'name foc-shadow', PLACE_NAME[p]), got);
+      row.type = 'button';
+      row.style.setProperty('--i', String(i + 1));
+      row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.setPlace(i, false); });
+      row.addEventListener('click', () => this.setPlace(i, false));
+      this.placeEls.push(row); this.gotEls.push(got);
+      places.appendChild(row);
+    });
+    this.prompts = new Prompts(ctx);
+    this.mine.type = 'button'; this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
+    const panel = h('div', 'panel rise', this.mine, this.tabs, this.name, this.line, this.facts,
+      h('div', 'mapbox', this.map.el), this.times,
+      h('div', 'prof', this.cap, this.profile.el));
+    panel.style.setProperty('--i', '4');
+    this.map.el.style.position = 'absolute'; this.map.el.style.inset = '0';
+    this.el = h('div', 'foc-screen foc-stages', ...this.shots.els, h('div', 'foc-shade wide'),
+      h('div', 'foc-safe', pageHead('Main menu / Rally'), places, panel, this.prompts.el));
+    this.refresh();
+  }
+  private stagesOf(place: PlaceId): StageSpec[] { return this.ctx.host.stages.filter(st => st.place === place); }
+  private current(): StageSpec | null {
+    const list = this.stagesOf(PLACES[this.placeIdx]);
+    return list[Math.min(this.stageIdx, list.length - 1)] ?? null;
+  }
+  place(): PlaceId | null { return PLACES[this.placeIdx]; }
+  refresh(): void {
+    this.prompts.set([{ nav: 'ok', label: 'Drive' }, { nav: 'left', label: 'Stage' }, { nav: 'tabL', label: 'Driving help' }, { nav: 'tabR', label: ghostOn() ? 'Ghost off' : 'Ghost on' }, { nav: 'back', label: 'Back' }]);
+  }
+  enter(): void {
+    PLACES.forEach((p, i) => {
+      clear(this.gotEls[i]);
+      for (const st of this.stagesOf(p)) this.gotEls[i].appendChild(medalDisc(this.ctx.host.record(st.id)?.medal ?? null));
+    });
+    const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
+    add(this.mine, [portrait.look === lookOf(s) && portrait.el, h('span', 'foc-label foc-shadow', 'Your car'), h('b', 'foc-shadow', own.name)]);
+    this.setPlace(this.placeIdx, false, true);
+  }
+  private setPlace(i: number, sound = true, force = false): void {
+    const n = PLACES.length;
+    i = (i + n) % n;
+    if (i === this.placeIdx && !force) return;
+    if (sound) this.ctx.host.sound('move');
+    this.placeIdx = i;
+    this.placeEls.forEach((r, k) => toggle(r, 'is-focus', k === i));
+    const rowH = this.ctx.root.classList.contains('compact') ? 78 : 118, markH = rowH === 78 ? 40 : 50, top = rowH === 78 ? 30 : 44;
+    this.mark.style.transform = `translateY(calc(var(--u)*${i * rowH + top + (rowH === 78 ? 0 : 4)}))`;
+    this.mark.style.height = `calc(var(--u)*${markH})`;
+    this.stageIdx = Math.min(this.stageIdx, Math.max(0, this.stagesOf(PLACES[i]).length - 1));
+    this.ctx.host.screenChanged('stages', PLACES[i]);
+    this.show();
+  }
+  private setGhost(on: boolean): void {
+    wish = on;
+    try { localStorage.setItem(GHOST_KEY, on ? '1' : '0'); } catch { /* not kept, no harm */ }
+    this.refresh(); this.show();
+  }
+  /** round from a lot of help to none; the words say what the car will do */
+  private setHelp(): void {
+    this.ctx.change(x => { x.assist = helpStep(x.assist, -1); });
+    this.show();
+    this.ctx.toast(HELP_LINE[this.ctx.settings().assist]);
+  }
+  private show(): void {
+    const spec = this.current();
+    const place = PLACES[this.placeIdx];
+    clear(this.tabs); clear(this.facts); clear(this.times); clear(this.cap);
+    this.stagesOf(place).forEach((st, k) => {
+      const b = h('button', 'foc-tab' + (k === this.stageIdx ? ' on' : ''), h('i', '', 'Stage ' + (k + 1)), st.name);
+      b.type = 'button';
+      b.addEventListener('click', () => { this.stageIdx = k; this.show(); });
+      this.tabs.appendChild(b);
+    });
+    this.shots.show(spec?.id ?? null);
+    if (!spec) { this.name.textContent = 'Coming soon'; this.map.clear(); this.profile.clear(); return; }
+    const units = this.ctx.settings().units;
+    this.name.textContent = spec.name;
+    this.line.textContent = PLACE_LINE[place];
+    const cached = this.cache.get(spec.id);
+    this.fill(spec, cached ?? null);
+    if (cached) { this.map.draw(cached, false); this.profile.draw(cached); this.caption(cached, units, place); }
+    else {
+      this.map.clear(); this.profile.clear();
+      const mine = ++this.serial;
+      this.ctx.host.preview(spec).then(p => {
+        this.cache.set(spec.id, p);
+        if (mine !== this.serial) return;
+        clear(this.facts); clear(this.times); clear(this.cap);
+        this.fill(spec, p); this.map.draw(p, true); this.profile.draw(p); this.caption(p, units, place);
+      }, () => { /* the page works without a map */ });
+    }
+  }
+  private caption(p: StagePreview, units: 'mph' | 'kmh', place: PlaceId): void {
+    const feet = units === 'mph';
+    const tall = (m: number) => (feet ? Math.round(m * 3.28084) + ' ft' : Math.round(m) + ' m');
+    let climb = 0;
+    for (let i = 1; i < p.y.length; i++) if (p.y[i] > p.y[i - 1]) climb += p.y[i] - p.y[i - 1];
+    this.cap.appendChild(h('div', 'foc-label', 'Start'));
+    this.cap.appendChild(h('div', 'foc-label', `Climbs ${tall(climb)}  \u00b7  highest ${tall(this.profile.hi + ABOVE_SEA[place])}  \u00b7  lowest ${tall(this.profile.lo + ABOVE_SEA[place])}`));
+    this.cap.appendChild(h('div', 'foc-label sig', 'Finish'));
+  }
+  private fill(spec: StageSpec, p: StagePreview | null): void {
+    const units = this.ctx.settings().units;
+    const fact = (ico: SVGSVGElement, text: string) => this.facts.appendChild(h('div', 'foc-fact', ico as unknown as Node, text));
+    const surf = p?.surfaces[0] ?? PLACE_SURFACE[spec.place];
+    this.facts.appendChild(h('div', 'foc-fact', h('span', 'foc-num', distance(p?.length ?? spec.length, units))));
+    fact(surfaceIcon(surfaceKind(surf)), surfaceName(surf));
+    fact(weatherIcon(LOOK_ICON[spec.look]), LOOK_NAME[spec.look]);
+    const rec = this.ctx.host.record(spec.id);
+    const row = (cls: string, ico: Node | null, k: string, t: string) => {
+      const r = h('div', 'foc-trow ' + cls, ico, h('span', 'k', k), h('span', 't', t));
+      this.times.appendChild(r);
+      return r;
+    };
+    row('best', null, 'Your best', rec ? stageTime(rec.best) : 'Not driven yet').classList.toggle('none', !rec);
+    if (!rec) (this.times.lastElementChild!.lastElementChild as HTMLElement).style.cssText = 'font-size: calc(var(--u)*30); letter-spacing: .1em; color: var(--dim)';
+    const m = p?.medals;
+    const tm = (v: number | undefined) => (v && v > 0 ? stageTime(v) : '\u2013:\u2013\u2013');
+    row('', medalDisc('gold') as unknown as Node, 'Gold', tm(m?.gold));
+    row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
+    row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
+    row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().assist]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
+    row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); this.setGhost(!ghostOn()); });
+  }
+  nav(input: NavInput): void {
+    const n = this.stagesOf(PLACES[this.placeIdx]).length;
+    switch (input) {
+      case 'up': this.setPlace(this.placeIdx - 1); break;
+      case 'down': this.setPlace(this.placeIdx + 1); break;
+      case 'left': case 'right':
+        if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
+        break;
+      case 'tabL': this.ctx.host.sound('move'); this.setHelp(); break;
+      case 'tabR': this.ctx.host.sound('move'); this.setGhost(!ghostOn()); break;
+      case 'ok': case 'start': {
+        const spec = this.current();
+        if (spec) { this.ctx.host.sound('select'); this.start(spec); }
+        break;
+      }
+      case 'back': this.ctx.host.sound('back'); this.ctx.back(); break;
+    }
+  }
+}

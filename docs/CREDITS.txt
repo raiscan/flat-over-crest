@@ -1,0 +1,26 @@
+FLAT OVER CREST: credits
+
+Everything that is not listed here was made for this game: the cars and their names, the roads and landscapes (grown from
+a number by the game itself), roadside things, people, engine sounds, the display, and all the code. Any likeness of the
+made-up names, teams and sponsors to real ones is accidental.
+
+GROUND, ROCKS, PLANTS AND SKIES are adapted from works their makers gave to everybody (CC0):
+  Poly Haven (polyhaven.com): Amal Kumar, Andreas Mischok, Charlotte Baglioni, Dario Barresi, Dimitrios Savva,
+  eye-candy.xyz, Greg Zaal, Jarod Guest, Jenelle van Heerden, Kless Gyzen, Rico Cilliers, Rob Tuytel, Rohit Seervi,
+  Sergej Majboroda
+  ambientCG (ambientcg.com): Lennart Demes (the ice)
+Many thanks to them all.
+
+THE PEOPLE BESIDE THE ROAD stand on works from MakeHuman and its community (makehumancommunity.org), all CC0:
+  Bodies, faces, skins, eyes, eyebrows, hair: the MakeHuman team (Data Collection AB, Joel Palmius, Jonas Hauquier)
+  and MPFB 2
+  Jerseys, trousers, boots and a cap: MargaretToigo, namuhekam, Cortu, jujube
+Their jackets, hats, scarves, cameras, poses and everything they shout at were made for the game.
+
+LETTERS: Barlow Condensed and Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors
+(https://github.com/jpt/barlow), SIL Open Font License 1.1 (https://openfontlicense.org), shortened to the letters the
+game needs. Lettering on the cars is drawn with Fira Sans Condensed (SIL Open Font License 1.1) and DejaVu Sans (DejaVu
+Fonts licence).
+
+CO-DRIVER'S VOICE: generated speech, not a real person: Google Gemini 3.8 Flash TTS, voice "Orus", through OpenRouter, with the
+game's own radio sound. Music, road and weather sounds were made for the game with OpenAI Sound.

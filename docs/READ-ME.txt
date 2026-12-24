@@ -1,0 +1,11 @@
+FLAT OVER CREST
+
+Double-click "Flat Over Crest.html". It opens in your web browser and needs no internet. Keep the "files" folder beside it.
+
+Best in a recent Firefox, Zen, Chrome or Edge on a computer with a proper graphics card. Press F for full screen.
+
+  Controller   right trigger go, left trigger brake, left stick steer, A handbrake, RB horn, Y camera, View back on the road
+  Keyboard     arrow keys or W A S D, Space handbrake, B horn, C camera, R back on the road, Esc pause, P photo mode
+
+If it feels jerky: Options, Picture, Quality.
+Times, medals and paint are kept by the browser, so they stay on this computer.

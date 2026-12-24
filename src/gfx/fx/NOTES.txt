@@ -1,0 +1,60 @@
+fx (dust, spray, weather and tyre marks) -- status
+
+01:54  FIRST USABLE VERSION IS IN: createEffects(r) from src/gfx/fx/index.ts works in the workbench (?with=fx).
+02:30  Second round, tested with the real car (?car=tarn): dust with ground shadow, wet haze and muddy fan, snow powder lit by
+       the lamps, solid stones, events (splash, land, impact by kind, scrape, backfire), rain, snow, leaves, motes, far dust and
+       rain veils, exhaust steam, tyre-mark map, lens drops, northern lights. Cost at 3840x2160, scale 1: heavy dust 0.3 ms in
+       chase and helicopter views, 0.8-1.3 ms with the camera inside the cloud; rain + spray 0.3 ms.
+
+02:58  Third round, after two points from the real game (glen-1, glen_break):
+       1. HARD EDGES IN THE DUST UNDER THE REAR BUMPER: not the dust. It is the car's mirror image in the puddle, seen through
+          the dust. It is still there with every fx veil taken out: shots/fx/c1-crop.png (no fx) against shots/fx/c0-crop.png.
+          fx has no box round the car and hides things by the depth picture only. What is wrong in the picture is that the
+          mirror shows a clean car and a clear sky, with none of the cloud that hangs between the puddle and the car. That can
+          only be put right where the mirror image is made, so fx now hands over the cloud as a picture (see "dust in mirrors"
+          below, two lines in the lighting). To see what it does before wiring it: fx.dust.mirror = 2 (shots/fx/c7-crop.png;
+          the box fills with the cloud's reflection). That switch treats all level ground as water, so it is off by default.
+       2. DROPS AS RODS: done. A drop is now 1-3 mm wide, as long as its speed over 1/120 s, brightest in the middle, nothing at
+          the ends; it sparkles towards the sun (a few much more than the rest) and is darker than a bright sky. About six times
+          as many (pool 32768, still one draw call). Mud and grit are crooked lumps that stretch by at most 1.5 times their
+          size, fewer and smaller than before. Sparks and flames keep their old length. Seen in the real game:
+          shots/fx/c2-crop.png (against the sun), shots/fx/c4-crop.png (side); in motion shots/fx/m1-sheet.jpg, m2, m3 (wet
+          tarmac, rain), m4 (puddle). Cost at 3840x2160 in rain with spray: veils 0.30 ms (as before).
+       Wet gravel: at wet 0.7 (glen_break) fx throws no dry dust at all (dry share = max(0, 1 - 1.55 wet) squared); the glowing
+       cloud there is water mist (pal.mist), left as it was.
+
+What the rest of the renderer can use (all optional; everything already shows without them):
+  - Tyre marks on the ground itself. Now they are painted over the ground as a dark veil (fx.tracks.asDecal = true). Better:
+    the terrain shader includes TRACK_GLSL (exported from fx/index.ts), calls fx.tracks.bind(program) and reads
+    vec4 m = trackAt(world.xz): r = groove / pressed (on tarmac: rubber laid down), g = wiped clean or wet line, b = loose
+    stones cleared, a = material thrown aside. Then set fx.tracks.asDecal = false. uTrack in the Frame block is set by fx
+    (x, z of the map's corner, 1/48, 1); the map is 2048 x 2048 over 48 m and wraps.
+  - Lens. The last pass includes LENS_GLSL, and when fx.lens.active it calls fx.lens.bind(program) and reads the picture with
+    lensApply(uPicture, uv) instead of texture(). fx.lens.preview = true lays it over the HDR picture instead (for looking only).
+  - Northern lights. fx draws them over sky pixels itself (veil, order 1). If the sky shader would rather have them in the
+    sky (so that snow and wet roads reflect them): include AURORA_GLSL, add aurora(dir, time) * strength, set fx.aurora.strength = 0.
+  - Dust in mirrors (puddles, wet tarmac). Where the lighting puts a mirror image `refl` on the ground for the mirrored
+    direction R at the camera-relative place rel: include DUST_GLSL (exported from fx/index.ts), call fx.dust.bind(program)
+    (one more texture, uDustSeen), then   vec4 d = dustMirror(rel, R, uDepth); refl = refl * (1.0 - d.a) + d.rgb;
+    It reads last frame's small dust picture at four places along R and leaves out places hidden behind the car.
+  - Exhaust. fx.exhaust = [x, y, z] in the car's axes (x right, y up, z back), default [-0.45, 0.27, 2.03] (tarn, left pipe):
+    where backfire flames and idle steam come from. Set it per car.
+  - Thanks for making Renderer.hdr public; fx uses it for the small dust picture.
+
+Worth knowing:
+  - "GL_INVALID_OPERATION: Mismatch between texture format and sampler type" once per frame since about 02:12 is not from
+    fx: it stays with every fx veil and the stones taken out (uLampShadow in a program that is not given the lamp picture?).
+  - Veils are drawn after the 'air' pass, so a dust cloud hides lamp-lit air that lies in front of it. Hardly seen.
+  - bench.pose() snaps to whole metres of road; a car moved with it every frame jumps 0 or 1 m (test/fx/shoot.ts corrects it).
+  - Stones are a Drawable ('g' pass only, no shadow) that fx puts back into r.things on every load.
+  - How much dust hangs between a chase camera and its car depends on scene.camera.mode (replay and menu: nothing is thinned).
+
+Weak or untested: spray on sunny wet tarmac (col-1) still reads a little like smoke; lens drops only seen in the preview, snow
+  on the lens hardly shows; drifting leaves and motes are barely seen in stills; tyre marks only as the laid-over veil until the
+  terrain reads trackAt; with the camera inside a dust cloud (replay) the veils cost 0.8-1.3 ms at 4K; dustMirror is tried only
+  through fx.dust.mirror, not yet inside the lighting.
+
+Real game, one photograph with a hook: bun test/fx/card.ts --stage glen-1 --at 900 --view 0.7,0.1,8 --out shots/fx/name
+  --crop 700x460+250+380 --js "w.fx.dust.mirror = 2"   (w = the world, g = the game)
+Test driver: bun test/fx/shoot.ts --stage jarvi-1 --car tarn --cam side|chase|front|rear|heli|top --s 520 --speed 20 --slide 0.4
+  --spin 6 --shots 12 --every 12 --out shots/fx/name   (see the head of the file; --event "impact:6", --lamps, --perf, --still)

@@ -1,0 +1,592 @@
+{
+  "gravel_wet_grey": {
+    "textures": {
+      "col": "gravel_wet_grey_col.webp",
+      "nrh": "gravel_wet_grey_nrh.jpg",
+      "ra": "gravel_wet_grey_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.028,
+    "averageAlbedo": 0.14521,
+    "averageAlbedoRgb": [
+      0.17542999982833862,
+      0.13871000707149506,
+      0.12065000087022781
+    ],
+    "averageRoughness": 0.53007,
+    "places": [
+      "glen"
+    ],
+    "source": "gravel_road"
+  },
+  "gravel_loose": {
+    "textures": {
+      "col": "gravel_loose_col.webp",
+      "nrh": "gravel_loose_nrh.jpg",
+      "ra": "gravel_loose_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.06,
+    "averageAlbedo": 0.15967,
+    "averageAlbedoRgb": [
+      0.16123999655246735,
+      0.1601099967956543,
+      0.15071000158786774
+    ],
+    "averageRoughness": 0.79003,
+    "places": [
+      "glen",
+      "jarvi"
+    ],
+    "source": "gravel_stones"
+  },
+  "mud_track": {
+    "textures": {
+      "col": "mud_track_col.webp",
+      "nrh": "mud_track_nrh.jpg",
+      "ra": "mud_track_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.011,
+    "averageAlbedo": 0.05517,
+    "averageAlbedoRgb": [
+      0.06757000088691711,
+      0.05352000147104263,
+      0.034960001707077026
+    ],
+    "averageRoughness": 0.33003,
+    "places": [
+      "glen",
+      "jarvi"
+    ],
+    "source": "brown_mud_03"
+  },
+  "forest_floor_needles": {
+    "textures": {
+      "col": "forest_floor_needles_col.webp",
+      "nrh": "forest_floor_needles_nrh.jpg",
+      "ra": "forest_floor_needles_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.037,
+    "averageAlbedo": 0.07524,
+    "averageAlbedoRgb": [
+      0.10530000180006027,
+      0.06956999748945236,
+      0.0429299995303154
+    ],
+    "averageRoughness": 0.77003,
+    "places": [
+      "glen",
+      "jarvi",
+      "fjell"
+    ],
+    "source": "forrest_ground_03"
+  },
+  "forest_floor_leaves": {
+    "textures": {
+      "col": "forest_floor_leaves_col.webp",
+      "nrh": "forest_floor_leaves_nrh.jpg",
+      "ra": "forest_floor_leaves_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.046,
+    "averageAlbedo": 0.09723,
+    "averageAlbedoRgb": [
+      0.158160001039505,
+      0.0852700024843216,
+      0.03627999871969223
+    ],
+    "averageRoughness": 0.78002,
+    "places": [
+      "glen",
+      "jarvi",
+      "col"
+    ],
+    "source": "forest_leaves_04"
+  },
+  "moss": {
+    "textures": {
+      "col": "moss_col.webp",
+      "nrh": "moss_nrh.jpg",
+      "ra": "moss_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.05,
+    "averageAlbedo": 0.08611,
+    "averageAlbedoRgb": [
+      0.1087300032377243,
+      0.08604999631643295,
+      0.020109999924898148
+    ],
+    "averageRoughness": 0.83003,
+    "places": [
+      "glen",
+      "jarvi"
+    ],
+    "source": "forest_leaves_02"
+  },
+  "grass_short_wet": {
+    "textures": {
+      "col": "grass_short_wet_col.webp",
+      "nrh": "grass_short_wet_nrh.jpg",
+      "ra": "grass_short_wet_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.039,
+    "averageAlbedo": 0.09935,
+    "averageAlbedoRgb": [
+      0.12716999650001526,
+      0.09714999794960022,
+      0.0392800010740757
+    ],
+    "averageRoughness": 0.59004,
+    "places": [
+      "glen",
+      "jarvi",
+      "col"
+    ],
+    "source": "grass_ground"
+  },
+  "heath": {
+    "textures": {
+      "col": "heath_col.webp",
+      "nrh": "heath_nrh.jpg",
+      "ra": "heath_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.056,
+    "averageAlbedo": 0.1033,
+    "averageAlbedoRgb": [
+      0.13574999570846558,
+      0.09759999811649323,
+      0.06423000246286392
+    ],
+    "averageRoughness": 0.83002,
+    "places": [
+      "glen",
+      "fjell"
+    ],
+    "source": "withered_grass"
+  },
+  "rock_moss": {
+    "textures": {
+      "col": "rock_moss_col.webp",
+      "nrh": "rock_moss_nrh.jpg",
+      "ra": "rock_moss_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.12,
+    "averageAlbedo": 0.11928,
+    "averageAlbedoRgb": [
+      0.12546999752521515,
+      0.12148000299930573,
+      0.07927999645471573
+    ],
+    "averageRoughness": 0.72004,
+    "places": [
+      "glen"
+    ],
+    "source": "mossy_rock"
+  },
+  "soil_dark": {
+    "textures": {
+      "col": "soil_dark_col.webp",
+      "nrh": "soil_dark_nrh.jpg",
+      "ra": "soil_dark_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.028,
+    "averageAlbedo": 0.05114,
+    "averageAlbedoRgb": [
+      0.07808999717235565,
+      0.04608000069856644,
+      0.02191999927163124
+    ],
+    "averageRoughness": 0.66002,
+    "places": [
+      "glen",
+      "jarvi",
+      "col"
+    ],
+    "source": "forest_ground_05"
+  },
+  "gravel_pale": {
+    "textures": {
+      "col": "gravel_pale_col.webp",
+      "nrh": "gravel_pale_nrh.jpg",
+      "ra": "gravel_pale_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.022,
+    "averageAlbedo": 0.21241,
+    "averageAlbedoRgb": [
+      0.25593000650405884,
+      0.20627999305725098,
+      0.145019993185997
+    ],
+    "averageRoughness": 0.76006,
+    "places": [
+      "jarvi"
+    ],
+    "source": "stadium_limestone_gravel_floor"
+  },
+  "lake_bed": {
+    "textures": {
+      "col": "lake_bed_col.webp",
+      "nrh": "lake_bed_nrh.jpg",
+      "ra": "lake_bed_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.082,
+    "averageAlbedo": 0.15442,
+    "averageAlbedoRgb": [
+      0.2049800008535385,
+      0.1460999995470047,
+      0.08799999952316284
+    ],
+    "averageRoughness": 0.69002,
+    "places": [
+      "jarvi"
+    ],
+    "source": "dry_river_pebbles"
+  },
+  "asphalt_worn": {
+    "textures": {
+      "col": "asphalt_worn_col.webp",
+      "nrh": "asphalt_worn_nrh.jpg",
+      "ra": "asphalt_worn_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.013,
+    "averageAlbedo": 0.08538,
+    "averageAlbedoRgb": [
+      0.11962000280618668,
+      0.07836999744176865,
+      0.05400000140070915
+    ],
+    "averageRoughness": 0.33997,
+    "places": [
+      "col"
+    ],
+    "source": "worn_asphalt"
+  },
+  "asphalt_edge": {
+    "textures": {
+      "col": "asphalt_edge_col.webp",
+      "nrh": "asphalt_edge_nrh.jpg",
+      "ra": "asphalt_edge_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.03,
+    "averageAlbedo": 0.10029,
+    "averageAlbedoRgb": [
+      0.11059000343084335,
+      0.09916999936103821,
+      0.08110000193119049
+    ],
+    "averageRoughness": 0.56003,
+    "places": [
+      "col"
+    ],
+    "source": "tarred_gravel"
+  },
+  "rock_grey": {
+    "textures": {
+      "col": "rock_grey_col.webp",
+      "nrh": "rock_grey_nrh.jpg",
+      "ra": "rock_grey_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.115,
+    "averageAlbedo": 0.1652,
+    "averageAlbedoRgb": [
+      0.19945000112056732,
+      0.15900999307632446,
+      0.12564000487327576
+    ],
+    "averageRoughness": 0.69003,
+    "places": [
+      "col",
+      "fjell"
+    ],
+    "source": "rock_3"
+  },
+  "scree": {
+    "textures": {
+      "col": "scree_col.webp",
+      "nrh": "scree_nrh.jpg",
+      "ra": "scree_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.091,
+    "averageAlbedo": 0.16743,
+    "averageAlbedoRgb": [
+      0.19140000641345978,
+      0.16434000432491302,
+      0.12751999497413635
+    ],
+    "averageRoughness": 0.78003,
+    "places": [
+      "col",
+      "fjell"
+    ],
+    "source": "rocks_ground_01"
+  },
+  "dirt_red": {
+    "textures": {
+      "col": "dirt_red_col.webp",
+      "nrh": "dirt_red_nrh.jpg",
+      "ra": "dirt_red_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.027,
+    "averageAlbedo": 0.15436,
+    "averageAlbedoRgb": [
+      0.3102700114250183,
+      0.11907999962568283,
+      0.04464000090956688
+    ],
+    "averageRoughness": 0.74974,
+    "places": [
+      "terra"
+    ],
+    "source": "red_dirt_mud_01"
+  },
+  "dirt_red_loose": {
+    "textures": {
+      "col": "dirt_red_loose_col.webp",
+      "nrh": "dirt_red_loose_nrh.jpg",
+      "ra": "dirt_red_loose_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.049,
+    "averageAlbedo": 0.16422,
+    "averageAlbedoRgb": [
+      0.32870998978614807,
+      0.124719999730587,
+      0.0711899995803833
+    ],
+    "averageRoughness": 0.84004,
+    "places": [
+      "terra"
+    ],
+    "source": "red_laterite_soil_stones"
+  },
+  "grass_dry": {
+    "textures": {
+      "col": "grass_dry_col.webp",
+      "nrh": "grass_dry_nrh.jpg",
+      "ra": "grass_dry_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.049,
+    "averageAlbedo": 0.14833,
+    "averageAlbedoRgb": [
+      0.1935800015926361,
+      0.1407099962234497,
+      0.09055999666452408
+    ],
+    "averageRoughness": 0.89003,
+    "places": [
+      "terra"
+    ],
+    "source": "withered_grass"
+  },
+  "rock_red": {
+    "textures": {
+      "col": "rock_red_col.webp",
+      "nrh": "rock_red_nrh.jpg",
+      "ra": "rock_red_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.12,
+    "averageAlbedo": 0.19541,
+    "averageAlbedoRgb": [
+      0.32818999886512756,
+      0.16693000495433807,
+      0.08660999685525894
+    ],
+    "averageRoughness": 0.78003,
+    "places": [
+      "terra"
+    ],
+    "source": "rock_face"
+  },
+  "sand_red": {
+    "textures": {
+      "col": "sand_red_col.webp",
+      "nrh": "sand_red_nrh.jpg",
+      "ra": "sand_red_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.023,
+    "averageAlbedo": 0.17335,
+    "averageAlbedoRgb": [
+      0.30845001339912415,
+      0.14204999804496765,
+      0.08553999662399292
+    ],
+    "averageRoughness": 0.81001,
+    "places": [
+      "terra"
+    ],
+    "source": "red_sand"
+  },
+  "snow_packed": {
+    "textures": {
+      "col": "snow_packed_col.webp",
+      "nrh": "snow_packed_nrh.jpg",
+      "ra": "snow_packed_ra.jpg"
+    },
+    "resolution": 2048,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.018,
+    "averageAlbedo": 0.79862,
+    "averageAlbedoRgb": [
+      0.8012599945068359,
+      0.8005399703979492,
+      0.7718700170516968
+    ],
+    "averageRoughness": 0.38996,
+    "places": [
+      "fjell"
+    ],
+    "source": "snow_floor"
+  },
+  "snow_fresh": {
+    "textures": {
+      "col": "snow_fresh_col.webp",
+      "nrh": "snow_fresh_nrh.jpg",
+      "ra": "snow_fresh_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.065,
+    "averageAlbedo": 0.8579,
+    "averageAlbedoRgb": [
+      0.8598799705505371,
+      0.8555499911308289,
+      0.8754100203514099
+    ],
+    "averageRoughness": 0.88,
+    "places": [
+      "fjell"
+    ],
+    "source": "snow_02"
+  },
+  "ice": {
+    "textures": {
+      "col": "ice_col.webp",
+      "nrh": "ice_nrh.jpg",
+      "ra": "ice_ra.jpg"
+    },
+    "resolution": 1024,
+    "sizeMeters": [
+      1.0,
+      1.0
+    ],
+    "heightMeters": 0.003,
+    "averageAlbedo": 0.39027,
+    "averageAlbedoRgb": [
+      0.3521899878978729,
+      0.4005100131034851,
+      0.40101999044418335
+    ],
+    "averageRoughness": 0.13997,
+    "places": [
+      "fjell"
+    ],
+    "source": "ambientCG:Ice003"
+  }
+}

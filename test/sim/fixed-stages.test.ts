@@ -1,0 +1,35 @@
+import { expect, test } from 'bun:test';
+import { CARS, type CarId } from '../../src/contracts';
+import { knownMedals } from '../../src/game/medals';
+import { medalTimes } from '../../src/game/rules';
+import { referenceTime } from '../../src/sim';
+import { createGround, generateStage, STAGES } from '../../src/stage';
+import { lap } from './measure';
+
+// Generate the actual roads so a stale development cache cannot mask changes
+// to braking zones, obstacles or surfaces. Only one stage is held at a time.
+for (const spec of STAGES) {
+  test(`${spec.id} all cars share medal pace and finish cleanly`, async () => {
+    const stage = await generateStage(spec), ground = createGround(stage);
+    const [careful, good, great] = [0.35, 0.75, 1].map(skill => referenceTime(stage, ground, skill)), medals = medalTimes(stage.road.length, careful, good, great), known = knownMedals(spec)!;
+    for (const k of ['gold', 'silver', 'bronze'] as const) expect(known[k], `${k}: the table is out of date, run bun tools/medals.ts`).toBeCloseTo(medals[k], 1);
+    const times = {} as Record<CarId, number>;
+    for (const id of CARS) {
+      const bot = lap(stage,ground,.8,false,id);
+      const easy = lap(stage,ground,.8,true,id);
+      for (const r of [bot,easy]) {
+        expect(r.impacts, id+' impacts').toBe(0);
+        expect(r.off, id+' road departure near '+Math.round(r.worstAt)+' m').toBe(0);
+      }
+      times[id] = bot.time;
+    }
+    console.log(spec.id, CARS.map(id=>id+' '+times[id].toFixed(2)).join('   '));
+    expect(times.tarn/times.vesper).toBeWithin(.98,1.02);
+    // The alpine hairpins should erase most of the straight-line advantage.
+    for (const id of ['trophee','dorata'] as const) {
+      const ratio = times[id]/times.vesper;
+      expect(ratio,id+' pace').toBeWithin(spec.place==='col' ? .97 : .92,1.03);
+      if (spec.place==='jarvi') expect(ratio).toBeLessThan(1);
+    }
+  }, 60000);
+}

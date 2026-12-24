@@ -1,0 +1,535 @@
+{
+  "pebbles": {
+    "file": "pebbles.glb",
+    "places": [
+      "glen",
+      "jarvi",
+      "col",
+      "terra",
+      "fjell"
+    ],
+    "sizeMeters": [
+      0.12,
+      0.08,
+      0.12
+    ],
+    "collisionRadius": 0.0849,
+    "textures": {
+      "col": "tex/pebbles_col.webp",
+      "nrm": "tex/pebbles_nrm.jpg",
+      "mat": "tex/pebbles_mat.jpg"
+    },
+    "triangles": [
+      80,
+      90,
+      100,
+      110,
+      120,
+      130,
+      140,
+      150
+    ],
+    "source": "namaqualand_stones_01",
+    "stones": [
+      {
+        "node": "stone_0",
+        "sizeMeters": [
+          0.03,
+          0.0138,
+          0.0245
+        ],
+        "collisionRadius": 0.015
+      },
+      {
+        "node": "stone_1",
+        "sizeMeters": [
+          0.1178,
+          0.0789,
+          0.12
+        ],
+        "collisionRadius": 0.06
+      },
+      {
+        "node": "stone_2",
+        "sizeMeters": [
+          0.0563,
+          0.0358,
+          0.068
+        ],
+        "collisionRadius": 0.034
+      },
+      {
+        "node": "stone_3",
+        "sizeMeters": [
+          0.0831,
+          0.0311,
+          0.088
+        ],
+        "collisionRadius": 0.044
+      },
+      {
+        "node": "stone_4",
+        "sizeMeters": [
+          0.101,
+          0.0661,
+          0.0939
+        ],
+        "collisionRadius": 0.0505
+      },
+      {
+        "node": "stone_5",
+        "sizeMeters": [
+          0.048,
+          0.0148,
+          0.0372
+        ],
+        "collisionRadius": 0.024
+      },
+      {
+        "node": "stone_6",
+        "sizeMeters": [
+          0.0572,
+          0.0344,
+          0.058
+        ],
+        "collisionRadius": 0.029
+      },
+      {
+        "node": "stone_7",
+        "sizeMeters": [
+          0.0625,
+          0.041,
+          0.077
+        ],
+        "collisionRadius": 0.0385
+      }
+    ]
+  },
+  "boulder_a": {
+    "file": "boulder_a.glb",
+    "places": [
+      "glen"
+    ],
+    "sizeMeters": [
+      0.55,
+      0.4577,
+      0.5082
+    ],
+    "collisionRadius": 0.3744,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      2999,
+      799,
+      159
+    ],
+    "source": "rock_moss_set_01"
+  },
+  "boulder_b": {
+    "file": "boulder_b.glb",
+    "places": [
+      "glen",
+      "jarvi"
+    ],
+    "sizeMeters": [
+      1.0538,
+      0.7001,
+      1.74
+    ],
+    "collisionRadius": 1.0171,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "rock_moss_set_01"
+  },
+  "boulder_c": {
+    "file": "boulder_c.glb",
+    "places": [
+      "glen",
+      "jarvi"
+    ],
+    "sizeMeters": [
+      1.9817,
+      1.3011,
+      2.98
+    ],
+    "collisionRadius": 1.7894,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "rock_moss_set_01"
+  },
+  "boulder_d": {
+    "file": "boulder_d.glb",
+    "places": [
+      "glen"
+    ],
+    "sizeMeters": [
+      1.6591,
+      0.9789,
+      2.15
+    ],
+    "collisionRadius": 1.3578,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "rock_moss_set_01"
+  },
+  "boulder_e": {
+    "file": "boulder_e.glb",
+    "places": [
+      "glen",
+      "jarvi"
+    ],
+    "sizeMeters": [
+      1.18,
+      0.6155,
+      1.1616
+    ],
+    "collisionRadius": 0.8279,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "rock_moss_set_01"
+  },
+  "wall_a": {
+    "file": "wall_a.glb",
+    "places": [
+      "glen"
+    ],
+    "sizeMeters": [
+      2.0,
+      1.1,
+      0.61
+    ],
+    "collisionRadius": 1.0455,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      5000,
+      1200,
+      182
+    ],
+    "source": "rock_moss_set_01",
+    "segmentLengthMeters": 2.0,
+    "brokenEnd": false
+  },
+  "wall_b": {
+    "file": "wall_b.glb",
+    "places": [
+      "glen"
+    ],
+    "sizeMeters": [
+      2.0,
+      1.1,
+      0.5727
+    ],
+    "collisionRadius": 1.0402,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      5000,
+      1200,
+      182
+    ],
+    "source": "rock_moss_set_01",
+    "segmentLengthMeters": 2.0,
+    "brokenEnd": false
+  },
+  "wall_c": {
+    "file": "wall_c.glb",
+    "places": [
+      "glen"
+    ],
+    "sizeMeters": [
+      2.0,
+      1.1,
+      0.6174
+    ],
+    "collisionRadius": 1.0466,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      5000,
+      1200,
+      182
+    ],
+    "source": "rock_moss_set_01",
+    "segmentLengthMeters": 2.0,
+    "brokenEnd": false
+  },
+  "wall_end": {
+    "file": "wall_end.glb",
+    "places": [
+      "glen"
+    ],
+    "sizeMeters": [
+      2.0,
+      1.1,
+      0.5811
+    ],
+    "collisionRadius": 1.0414,
+    "textures": {
+      "col": "tex/mossy_grey_col.webp",
+      "nrm": "tex/mossy_grey_nrm.jpg",
+      "mat": "tex/mossy_grey_mat.jpg"
+    },
+    "triangles": [
+      4984,
+      1200,
+      126
+    ],
+    "source": "rock_moss_set_01",
+    "segmentLengthMeters": 2.0,
+    "brokenEnd": true
+  },
+  "boulder_alpine_01": {
+    "file": "boulder_alpine_01.glb",
+    "places": [
+      "col",
+      "fjell"
+    ],
+    "sizeMeters": [
+      1.854,
+      1.4416,
+      2.65
+    ],
+    "collisionRadius": 1.6171,
+    "textures": {
+      "col": "tex/boulder_01_col.webp",
+      "nrm": "tex/boulder_01_nrm.jpg",
+      "mat": "tex/boulder_01_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "boulder_01"
+  },
+  "boulder_alpine_02": {
+    "file": "boulder_alpine_02.glb",
+    "places": [
+      "col"
+    ],
+    "sizeMeters": [
+      0.6744,
+      0.5743,
+      1.28
+    ],
+    "collisionRadius": 0.7234,
+    "textures": {
+      "col": "tex/rock_07_col.webp",
+      "nrm": "tex/rock_07_nrm.jpg",
+      "mat": "tex/rock_07_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "rock_07"
+  },
+  "boulder_alpine_03": {
+    "file": "boulder_alpine_03.glb",
+    "places": [
+      "col",
+      "fjell"
+    ],
+    "sizeMeters": [
+      0.9336,
+      0.4147,
+      1.83
+    ],
+    "collisionRadius": 1.0272,
+    "textures": {
+      "col": "tex/rock_09_col.webp",
+      "nrm": "tex/rock_09_nrm.jpg",
+      "mat": "tex/rock_09_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      798,
+      160
+    ],
+    "source": "rock_09"
+  },
+  "cliff_grey_01": {
+    "file": "cliff_grey_01.glb",
+    "places": [
+      "col"
+    ],
+    "sizeMeters": [
+      10.8,
+      7.7729,
+      8.3414
+    ],
+    "collisionRadius": 6.8231,
+    "textures": {
+      "col": "tex/rock_face_01_col.webp",
+      "nrm": "tex/rock_face_01_nrm.jpg",
+      "mat": "tex/rock_face_01_mat.jpg"
+    },
+    "triangles": [
+      8000,
+      1999,
+      398
+    ],
+    "source": "rock_face_01"
+  },
+  "cliff_grey_02": {
+    "file": "cliff_grey_02.glb",
+    "places": [
+      "col"
+    ],
+    "sizeMeters": [
+      8.6,
+      7.8488,
+      6.7479
+    ],
+    "collisionRadius": 5.4657,
+    "textures": {
+      "col": "tex/rock_face_02_col.webp",
+      "nrm": "tex/rock_face_02_nrm.jpg",
+      "mat": "tex/rock_face_02_mat.jpg"
+    },
+    "triangles": [
+      8000,
+      1999,
+      400
+    ],
+    "source": "rock_face_02"
+  },
+  "boulder_ochre_01": {
+    "file": "boulder_ochre_01.glb",
+    "places": [
+      "terra"
+    ],
+    "sizeMeters": [
+      1.53,
+      0.5313,
+      0.749
+    ],
+    "collisionRadius": 0.8518,
+    "textures": {
+      "col": "tex/namaqualand_boulder_02_col.webp",
+      "nrm": "tex/namaqualand_boulder_02_nrm.jpg",
+      "mat": "tex/namaqualand_boulder_02_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      799,
+      159
+    ],
+    "source": "namaqualand_boulder_02"
+  },
+  "boulder_ochre_02": {
+    "file": "boulder_ochre_02.glb",
+    "places": [
+      "terra"
+    ],
+    "sizeMeters": [
+      1.8694,
+      1.1426,
+      2.38
+    ],
+    "collisionRadius": 1.5132,
+    "textures": {
+      "col": "tex/namaqualand_boulder_03_col.webp",
+      "nrm": "tex/namaqualand_boulder_03_nrm.jpg",
+      "mat": "tex/namaqualand_boulder_03_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "namaqualand_boulder_03"
+  },
+  "boulder_ochre_03": {
+    "file": "boulder_ochre_03.glb",
+    "places": [
+      "terra"
+    ],
+    "sizeMeters": [
+      0.76,
+      0.298,
+      0.4148
+    ],
+    "collisionRadius": 0.4329,
+    "textures": {
+      "col": "tex/namaqualand_boulder_05_col.webp",
+      "nrm": "tex/namaqualand_boulder_05_nrm.jpg",
+      "mat": "tex/namaqualand_boulder_05_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "namaqualand_boulder_05"
+  },
+  "boulder_ochre_04": {
+    "file": "boulder_ochre_04.glb",
+    "places": [
+      "terra"
+    ],
+    "sizeMeters": [
+      1.561,
+      1.5039,
+      2.81
+    ],
+    "collisionRadius": 1.6072,
+    "textures": {
+      "col": "tex/namaqualand_boulder_06_col.webp",
+      "nrm": "tex/namaqualand_boulder_06_nrm.jpg",
+      "mat": "tex/namaqualand_boulder_06_mat.jpg"
+    },
+    "triangles": [
+      3000,
+      800,
+      160
+    ],
+    "source": "namaqualand_boulder_06"
+  }
+}

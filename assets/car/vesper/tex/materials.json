@@ -1,0 +1,397 @@
+{
+ "paint": {
+  "base": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "roughness": 0.3,
+  "metallic": 0.0,
+  "clearcoat": 1.0,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp",
+   "normal": "paint_nrm.jpg"
+  },
+  "note": "base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha"
+ },
+ "trim": {
+  "base": [
+   0.012,
+   0.012,
+   0.013
+  ],
+  "roughness": 0.5,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "metal_bright": {
+  "base": [
+   0.8,
+   0.8,
+   0.82
+  ],
+  "roughness": 0.25,
+  "metallic": 1.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "metal_col.webp",
+   "normal": "metal_nrm.jpg",
+   "roughness": "metal_rgh.webp"
+  },
+  "note": "sheet metal, brushed metal and plain metals for the cabin; the four corners of the picture hold the old plain colour, all outside parts look there"
+ },
+ "metal_dark": {
+  "base": [
+   0.09,
+   0.09,
+   0.1
+  ],
+  "roughness": 0.45,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "rim": {
+  "base": [
+   0.82,
+   0.82,
+   0.8
+  ],
+  "roughness": 0.35,
+  "metallic": 0.0,
+  "clearcoat": 0.5
+ },
+ "tyre": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.85,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "tyre_col.webp",
+   "normal": "tyre_nrm.jpg",
+   "roughness": "tyre_rgh.webp"
+  }
+ },
+ "disc": {
+  "base": [
+   0.4,
+   0.38,
+   0.36
+  ],
+  "roughness": 0.32,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "caliper": {
+  "base": [
+   0.55,
+   0.015,
+   0.015
+  ],
+  "roughness": 0.35,
+  "metallic": 0.0,
+  "clearcoat": 0.5
+ },
+ "glass": {
+  "base": [
+   0.7,
+   0.8,
+   0.76
+  ],
+  "roughness": 0.0,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "opacity": 0.25,
+  "note": "thin tinted glass, double sided"
+ },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.02,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "opacity": 0.15,
+  "textures": {
+   "normal": "lamp_flute_nrm.jpg"
+  },
+  "note": "uv = metres x 6 across the car; fine vertical prism ribs, about 5 mm pitch, keep the strength low (0.3)"
+ },
+ "mirror": {
+  "base": [
+   0.9,
+   0.9,
+   0.9
+  ],
+  "roughness": 0.02,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "lamp_reflector": {
+  "base": [
+   0.93,
+   0.93,
+   0.93
+  ],
+  "roughness": 0.06,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "lamp_head": {
+  "base": [
+   1.0,
+   0.95,
+   0.85
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "emissive": [
+   1.0,
+   0.93,
+   0.8
+  ]
+ },
+ "lamp_drive": {
+  "base": [
+   1.0,
+   0.97,
+   0.9
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "emissive": [
+   1.0,
+   0.96,
+   0.88
+  ]
+ },
+ "lamp_tail": {
+  "base": [
+   0.3,
+   0.008,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.03,
+   0.02
+  ]
+ },
+ "lamp_brake": {
+  "base": [
+   0.36,
+   0.01,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.04,
+   0.02
+  ]
+ },
+ "lamp_reverse": {
+  "base": [
+   0.46,
+   0.46,
+   0.47
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   1.0,
+   0.95
+  ]
+ },
+ "lamp_indicator": {
+  "base": [
+   0.72,
+   0.26,
+   0.01
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.45,
+   0.02
+  ]
+ },
+ "interior": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.55,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "interior_col.webp",
+   "normal": "interior_nrm.jpg",
+   "roughness": "interior_rgh.webp"
+  }
+ },
+ "dash": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.7,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "dash_col.webp",
+   "roughness": "dash_rgh.webp"
+  }
+ },
+ "suede": {
+  "base": [
+   0.02,
+   0.02,
+   0.022
+  ],
+  "roughness": 0.97,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "harness": {
+  "base": [
+   0.78,
+   0.045,
+   0.035
+  ],
+  "roughness": 0.8,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "cage": {
+  "base": [
+   0.5,
+   0.505,
+   0.49
+  ],
+  "roughness": 0.42,
+  "metallic": 0.0,
+  "clearcoat": 0.3
+ },
+ "suit": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.85,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "suit_col.webp",
+   "normal": "suit_nrm.jpg",
+   "roughness": "suit_rgh.webp"
+  }
+ },
+ "helmet": {
+  "base": [
+   0.85,
+   0.85,
+   0.83
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.8
+ },
+ "visor": {
+  "base": [
+   0.01,
+   0.01,
+   0.012
+  ],
+  "roughness": 0.03,
+  "metallic": 0.0,
+  "clearcoat": 1.0,
+  "opacity": 0.8
+ },
+ "mesh": {
+  "base": [
+   0.015,
+   0.015,
+   0.016
+  ],
+  "roughness": 0.45,
+  "metallic": 0.6,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "mesh_col.png"
+  },
+  "note": "alpha tested, repeats"
+ },
+ "plate": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.4,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "plate_col.webp"
+  }
+ },
+ "flap": {
+  "base": [
+   0.035,
+   0.035,
+   0.038
+  ],
+  "roughness": 0.62,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "note": "plain dark rubber; the printed panel on each flap is a paint face using the decal sheet"
+ },
+ "underbody": {
+  "base": [
+   0.03,
+   0.03,
+   0.032
+  ],
+  "roughness": 0.75,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "needles": {
+  "needle_rpm": {
+   "zero_angle": 0.0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "full_value": 9000,
+   "unit": "rpm",
+   "axis": "local Z"
+  },
+  "needle_speed": {
+   "zero_angle": 0.0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "full_value": 240,
+   "unit": "km/h",
+   "axis": "local Z"
+  }
+ }
+}

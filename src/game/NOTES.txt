@@ -1,0 +1,38 @@
+Integrated game is playable from the title. The title runs Glen Corrie as a
+live film, with a separate garage camera. The race has a fixed 120 Hz loop,
+120/144 Hz interpolation, keyboard, touch, standard and raw Linux Xbox
+input, five driving cameras, a held countdown, split timing, friendly
+recovery, results, local records and ghosts, and replay and photo modes.
+The game applies the four-car specification to physics, audio, the HUD,
+cameras and saved ghost poses. The workbench still starts with ?bench.
+
+Verified with bun run check and bun test test/game (11 passed). Muted
+headless Chromium and Firefox drove Glen Corrie in 108.697873 seconds
+through the actual game loop. Both covered keyboard and fake raw Xbox
+input, controller removal, pause and focus loss, all five driving cameras,
+results, replay seek/speed/camera, ghost reload, ten restarts, next stage
+and random stage. The game-side frame time was 0.10 ms at the 95th
+percentile in Chromium and 0.06 ms in Firefox, with the renderer excluded.
+Chromium's collected JS heap was 189.9 MB before the ten restarts and
+190.2 MB after. The normal game route showed its UI title in 859 ms in
+the initial Chromium smoke. The workbench and missing-WebGL message
+also passed in Chromium.
+
+I inspected shots/game/camera-strip.jpg and shots/game/photo.png. The
+first car-rendered pass showed the bonnet and bumper mounted inside the
+bodywork. The corrected captures show the hood in the bonnet view and
+clear road in the bumper view, alongside both chase views and cockpit.
+The current Vesper texture folder is empty, so Chromium logged missing
+material and livery files and the car uses fallback paint. The game sends
+lens, exposure and filter settings to WorldView, which still needs to
+render them. Replay seeks restore pose and sound with a fresh visual
+effects state.
+
+A physical Xbox controller, rumble feel, touch hardware, audible output,
+and Zen on the sofa's 4K/120 Hz display remain unverified.
+
+To repeat the browser play-through, set RALLY_GAME_TMP to an empty
+scratch directory and run bun test/game/run-browser.ts chromium
+--pictures or bun test/game/run-browser.ts firefox.
+The dev server at 127.0.0.1:5199 must be running. The test uses
+the two cached Glen stages and live generation for the random stage.

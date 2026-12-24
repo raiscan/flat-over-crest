@@ -1,0 +1,40 @@
+Interface
+
+Finished and delivered: title, main menu, stage choice, random stage, garage (four cars), options, how to drive,
+loading, start lights, HUD (clock with live ghost gap, splits, penalties, pace-note strip, progress with height
+profile, speed/gear/revs, wrong way, reset prompt, photo hint), pause, results, replay bar, photo mode, touch controls.
+Navigation by nav() input, mouse and touch; prompts follow the last device used.
+
+Entry:   createUI(root, host)  in src/ui/index.ts     Types: src/ui/types.ts (the header explains who does what)
+Mock:    bun tools/dev.ts --port 5311   then  http://127.0.0.1:5311/art/ui/mock.html?scene=hud
+         scenes and query options are listed at the top of art/ui/mock.ts (bg=, device=, t=, units=, tab=, car=, metal=)
+Shots:   bun art/ui/shoot.ts --port 5311                      ->  art/ui/shots/   (Chromium; --only a,b  --sizes WxH,...)
+         bun art/ui/shoot-firefox.ts --profile <empty folder outside the project> --port 5311 [--only a,b]
+         bun art/ui/film.ts --out <folder>                    film strips of the moving parts
+Checks:  bun test test/ui                                     formatting, the unit preprocessor, sign colours and bends
+         bun art/ui/check-garage.ts --port 5311               drives the garage like a controller and checks rows and host calls
+The dev server only watches src/ for changes: touch a file in src/ui after editing art/ui/mock.ts.
+
+Checked by eye: every scene at 1920x1080, 2560x1440 and 844x390 in Chromium; HUD, title and garage at 3840x2160;
+HUD at 1280x720; thirteen scenes in Firefox 160. All against the mock page with a painted still, never the real game.
+
+Garage: car names, makers and lines come from CAR_SPEC. CAR_SPEC[car].paint decides the rows: 'colours' = scheme and
+three colour rows, 'metals' = one row choosing Settings.metal, 'gold' = nothing but the start number. Choosing a golden
+car calls host.sound('medal'). The name plate sits on the right half of the screen (from 1010u of 1920u across, 150u
+down), so the 3D car wants to stand right of centre and below it.
+
+Rev counter: the host may pass rpmMax and rpmRedline in HudFrame; if either is 0 the scale ends at
+CAR_SPEC[settings.car].limit and the last tenth is red.
+
+Worth knowing:
+- The "How to drive" controls table and the HUD prompts use bindings I assumed (CONTROLS in src/ui/menus.ts; reset and
+  photo prompts in src/ui/hud.ts drawPrompts). Controller: left stick, RT/LT, A handbrake, X/B gears, Y camera,
+  View reset, Menu pause, D-pad up photo. Keyboard: arrows or WASD, Space, Z/X gears, C camera, R reset, Esc pause, P photo.
+  Menu prompts assume Enter / Esc / Q / E for ok / back / tabL / tabR.
+- The interface plays its own sounds through host.sound (move, select, back, count, go, split, penalty, finish, medal,
+  record, shutter): the host must not play them a second time.
+- HudFrame.penalty (the running total) is not drawn; penalties appear through ui.penalty(seconds, reason) and on the results page.
+- Random stages start with { ghost: false }.
+- Note modifiers other than tightens, opens, long, short and don't cut are shown as words under the sign, not drawn.
+
+Not tested: a real controller, a real phone or tablet, the real host, and frame time of the HUD on a slow machine.

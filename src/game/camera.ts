@@ -1,0 +1,307 @@
+import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
+import { clamp, damp, lerp, saturate, wrapPi } from '../shared/mathx.ts';
+
+export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
+export type ViewMode = CameraMode | 'intro' | 'photo' | 'helicopter';
+const RAD = Math.PI / 180;
+const BYTE_GRID = 16;
+const gridKey = (x: number, z: number) => x * 65536 + z;
+
+export function newCamera(): SceneFrame['camera'] {
+  return { pos: [0, 0, 0], right: [1, 0, 0], up: [0, 1, 0], back: [0, 0, 1], fov: 64 * RAD, near: 0.08, mode: 'chase', cut: true };
+}
+
+/** a turn round the car (radians) and metres higher */
+const STRAIGHT: readonly [number, number] = [0, 0];
+const WAYS: readonly (readonly [number, number])[] = [[0, 1.4], [0, 2.8], [0.5, 0.2], [-0.5, 0.2], [0.95, 0.4], [-0.95, 0.4], [1.5, 0.6], [-1.5, 0.6], [0, 4.5]];
+
+/** where the free camera would like to be, best first: metres beside the middle of the road and above it */
+const FLIGHTS: readonly (readonly [number, number])[] = [[7, 12], [-7, 12], [5, 9], [-5, 9], [0, 9.5], [2.5, 6.5], [-2.5, 6.5], [0, 4.6], [0, 2.5]];
+/** a crown is about a quarter as wide (to each side) as the tree is tall, that of a low tree half */
+const crownOf = (high: number) => high * (high > 9 ? 0.27 : 0.52);
+
+export class CameraRig {
+  private readonly treeGrid = new Map<number, number[]>();
+  private readonly crowns = new Map<number, number[]>(); private readonly feet = new Map<number, number>();
+  private flight = FLIGHTS[0]; private flightTime = 0; private beside = 7; private above = 12;
+  private readonly head: Vec3 = [0, 0, 0];
+  private readonly arm: Vec3 = [0, 0, 0];
+  private readonly aim: Vec3 = [0, 0, 0];
+  private readonly xAxis: Vec3 = [1, 0, 0];
+  private readonly yAxis: Vec3 = [0, 1, 0];
+  private readonly zAxis: Vec3 = [0, 0, 1];
+  private mode: ViewMode | '' = '';
+  private reverse = false;
+  private mustCut = true;
+  private shot = -1;
+  private shotTime = 0;
+  private recheck = 0;
+  private time = 0;
+  private heading = 0;
+  private aimHeading = 0;
+  private aimPitch = 0;
+  private speed = 0;
+  private hit = 0;
+  private bob = 0;
+  private swing = 0;
+  private rideY = 0;
+  private pan = 0;
+  private tilt = 0;
+  private radius = 7.4;
+  private lift = 0;
+  private roll = 0;
+  private distance = 6;
+  /** how the camera looks past something that stands right behind the car: turned round it, raised over it */
+  private way = STRAIGHT;
+  private turn = 0;
+  private raise = 0;
+  private introHeading = 0;
+  private car = CAR_SPEC.vesper;
+
+  constructor(private readonly stage: StageData, private readonly ground: Ground, readonly view: SceneFrame['camera']) {
+    const data = stage.colliders.circles;
+    for (let i = 0; i < data.length; i += 5) {
+      if (data[i + 4] !== Hit.Tree && data[i + 4] !== Hit.Rock && data[i + 4] !== Hit.Building) continue;
+      if (data[i + 4] === Hit.Tree) {
+        const foot = ground.height(data[i], data[i + 1]), R = crownOf(data[i + 3] - foot) + 0.7; this.feet.set(i, foot);
+        for (let x = Math.floor((data[i] - R) / BYTE_GRID); x <= Math.floor((data[i] + R) / BYTE_GRID); x++) for (let z = Math.floor((data[i + 1] - R) / BYTE_GRID); z <= Math.floor((data[i + 1] + R) / BYTE_GRID); z++) { const key = gridKey(x, z), cell = this.crowns.get(key); if (cell) cell.push(i); else this.crowns.set(key, [i]); }
+      }
+      const r = data[i + 2] + 0.24;
+      const x0 = Math.floor((data[i] - r) / BYTE_GRID), x1 = Math.floor((data[i] + r) / BYTE_GRID);
+      const z0 = Math.floor((data[i + 1] - r) / BYTE_GRID), z1 = Math.floor((data[i + 1] + r) / BYTE_GRID);
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+        const key = gridKey(x, z), cell = this.treeGrid.get(key);
+        if (cell) cell.push(i); else this.treeGrid.set(key, [i]);
+      }
+    }
+  }
+
+  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.cut(); }
+
+  cut(): void { this.mustCut = true; this.shot = -1; this.recheck = this.shotTime = 0; }
+  bump(magnitude: number): void { this.hit = Math.max(this.hit, saturate(magnitude)); }
+
+  photo(yaw: number, pitch: number, zoom: number, height: number, tilt: number): void {
+    this.pan = wrapPi(this.pan + yaw);
+    this.tilt = clamp(this.tilt + pitch, -0.12, 1.42);
+    this.radius = clamp(this.radius * Math.exp(zoom), 2, 45);
+    this.lift = clamp(this.lift + height, -1.4, 15);
+    this.roll = clamp(this.roll + tilt, -0.9, 0.9);
+  }
+
+  /** put the photo camera somewhere exactly: angle round the car, angle up, metres away, metres higher, tilt */
+  compose(pan: number, tilt: number, radius: number, lift = 0, roll = 0): void {
+    this.mode = 'photo'; this.pan = pan; this.tilt = tilt; this.radius = radius; this.lift = lift; this.roll = roll; this.cut();
+  }
+
+  focusDistance(car: VehicleState): number {
+    const p = this.view.pos, back = this.view.back, c = car.pos;
+    return Math.max(0.4, (p[0] - c[0]) * back[0] + (p[1] - c[1] - 0.85) * back[1] + (p[2] - c[2]) * back[2]);
+  }
+
+  private blocked(x: number, y: number, z: number, clearance: number): boolean {
+    if (y < this.ground.height(x, z) + clearance) return true;
+    const cell = this.treeGrid.get(gridKey(Math.floor(x / BYTE_GRID), Math.floor(z / BYTE_GRID)));
+    if (!cell) return false;
+    const data = this.stage.colliders.circles;
+    for (let n = 0; n < cell.length; n++) {
+      const i = cell[n], dx = x - data[i], dz = z - data[i + 1], r = data[i + 2] + 0.21;
+      if (y <= data[i + 3] + 0.15 && dx * dx + dz * dz < r * r) return true;
+    }
+    return false;
+  }
+
+  /** is this point among the leaves or branches of a tree? */
+  leafy(x: number, y: number, z: number): boolean {
+    const cell = this.crowns.get(gridKey(Math.floor(x / BYTE_GRID), Math.floor(z / BYTE_GRID))), data = this.stage.colliders.circles; if (!cell) return false;
+    for (const i of cell) { const foot = this.feet.get(i)!, high = data[i + 3] - foot, r = crownOf(high) + 0.6, dx = x - data[i], dz = z - data[i + 1]; if (y < data[i + 3] + 0.6 && y > foot + high * 0.16 && dx * dx + dz * dz < r * r) return true; }
+    return false;
+  }
+
+  /** The free camera flies along the road behind the car, as high as the trees leave room, and never through a crown. */
+  private fly(car: VehicleState, dt: number, cut: boolean): void {
+    const road = this.stage.road, arm = this.arm, head = this.head, speed = Math.max(0, car.speed);
+    const place = (s: number, beside: number, above: number) => {
+      const at = clamp(s - road.s0, 0, road.count - 1.001), i = Math.floor(at), f = at - i, psi = lerp(road.psi[i], road.psi[i + 1], f);
+      arm[0] = lerp(road.x[i], road.x[i + 1], f) + Math.cos(psi) * beside; arm[2] = lerp(road.z[i], road.z[i + 1], f) - Math.sin(psi) * beside;
+      arm[1] = Math.max(lerp(road.y[i], road.y[i + 1], f) + above, this.ground.height(arm[0], arm[2]) + 1.6);
+    };
+    const clear = ([beside, above]: readonly [number, number]) => {
+      for (const on of [0, speed * 0.55, speed * 1.1, speed * 1.65]) { place(car.s - 12 + on, beside, above); if (this.leafy(arm[0], arm[1], arm[2]) || this.blocked(arm[0], arm[1], arm[2], 0.8)) return false; }
+      place(car.s - 12, beside, above); for (let t = 0.15; t < 0.95; t += 0.1) if (this.leafy(lerp(arm[0], head[0], t), lerp(arm[1], head[1], t), lerp(arm[2], head[2], t))) return false;
+      return true;
+    };
+    this.flightTime -= dt;
+    if (cut || this.flightTime <= 0) { this.flightTime = 0.25; const best = FLIGHTS.findIndex(clear), now = FLIGHTS.indexOf(this.flight); if (cut || best < 0 || best > now || !clear(this.flight)) this.flight = FLIGHTS[best < 0 ? FLIGHTS.length - 1 : best]; else if (best < now) { this.flight = FLIGHTS[Math.max(best, now - 1)]; this.flightTime = 1.2; } }
+    const k = cut ? 1 : damp(this.flight[1] < this.above ? 4 : 1.1, dt); this.beside = lerp(this.beside, this.flight[0], k); this.above = lerp(this.above, this.flight[1], k);
+    place(car.s - 12, this.beside, this.above); while (this.above > 2.3 && this.leafy(arm[0], arm[1], arm[2])) { this.beside *= 0.8; place(car.s - 12, this.beside, this.above -= 0.3); }
+  }
+
+  /** how far one gets from the car (starting at height `from`) towards a point before something is in the way */
+  private sweep(from: number, x: number, y: number, z: number): number {
+    const head = this.head, dx = x - head[0], dy = y - from, dz = z - head[2], dist = Math.hypot(dx, dy, dz);
+    const steps = Math.min(112, Math.max(2, Math.ceil(dist * 3)));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (this.blocked(head[0] + dx * t, from + dy * t, head[2] + dz * t, 0.31)) return dist * (i - 1) / steps;
+    }
+    return dist;
+  }
+
+  /**
+   * Sweep back from the car along the camera arm, pulling in before an obstacle. When something stands right behind the car, look over it,
+   * or past it on the side that is free. Squeezed in all the same, the camera rises above the roof: it is never inside the car.
+   */
+  private placeArm(x: number, y: number, z: number, dt: number, cut: boolean, recover = true): void {
+    const head = this.head, arm = this.arm, from = Math.max(head[1], this.ground.height(head[0], head[2]) + 0.6); // a car that sinks in a lake pulls no camera under
+    const ox = x - head[0], oz = z - head[2], near = Math.min(this.car.size[2] * 0.5 + 1.2, Math.hypot(ox, oz));
+    if (recover) {
+      const free = (way: readonly [number, number]) => {
+        const c = Math.cos(way[0]), s = Math.sin(way[0]), px = head[0] + ox * c + oz * s, pz = head[2] + oz * c - ox * s;
+        return this.sweep(from, px, Math.max(y + way[1], this.ground.height(px, pz) + 0.48), pz) >= near;
+      };
+      if (free(STRAIGHT)) this.way = STRAIGHT; else if (this.way === STRAIGHT || !free(this.way)) this.way = WAYS.find(free) ?? WAYS[WAYS.length - 1];
+      const k = cut ? 1 : damp(this.way === STRAIGHT ? 1.5 : 7, dt);
+      this.turn = lerp(this.turn, this.way[0], k); this.raise = lerp(this.raise, this.way[1], k);
+      const c = Math.cos(this.turn), s = Math.sin(this.turn); x = head[0] + ox * c + oz * s; z = head[2] + oz * c - ox * s; y += this.raise;
+    }
+    y = Math.max(y, this.ground.height(x, z) + 0.48);
+    const dx = x - head[0], dy = y - from, dz = z - head[2], dist = Math.hypot(dx, dy, dz), visible = this.sweep(from, x, y, z);
+    this.distance = cut || !recover ? visible : Math.min(visible, lerp(this.distance, visible, damp(5, dt)));
+    const t = dist > 0 ? this.distance / dist : 0;
+    arm[0] = head[0] + dx * t; arm[1] = from + dy * t; arm[2] = head[2] + dz * t;
+    if (recover) arm[1] = Math.max(arm[1] + Math.max(0, near - Math.hypot(dx, dz) * t) * 0.9, this.ground.height(arm[0], arm[2]) + 0.35);
+  }
+
+  private lineClear(x: number, y: number, z: number): boolean {
+    const head = this.head, dx = x - head[0], dy = y - head[1], dz = z - head[2];
+    const steps = Math.min(120, Math.max(2, Math.ceil(Math.hypot(dx, dy, dz) * 1.35)));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      if (this.blocked(head[0] + dx * t, head[1] + dy * t, head[2] + dz * t, 0.12)) return false;
+    }
+    return true;
+  }
+
+  private trackside(car: VehicleState, dt: number): boolean {
+    const list = this.stage.cameras;
+    this.shotTime += dt;
+    this.recheck -= dt;
+    if (this.recheck <= 0) {
+      this.recheck = 0.18;
+      const current = list[this.shot];
+      if (!current || (this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - 135)) || !this.lineClear(current.x, current.y, current.z)) {
+        let chosen = -1, score = Infinity;
+        for (let i = 0; i < list.length; i++) {
+          const q = list[i], ahead = q.s - car.s;
+          if (q.kind === 'heli' || ahead < -22 || ahead > 115) continue;
+          const rank = Math.abs(ahead - 25) + (ahead < 0 ? 25 : 0);
+          if (rank < score && this.lineClear(q.x, q.y, q.z)) { chosen = i; score = rank; }
+        }
+        if (chosen !== this.shot) {
+          this.shot = chosen;
+          this.shotTime = 0;
+          this.mustCut = true;
+        }
+      }
+    }
+    const shot = list[this.shot];
+    if (!shot) return false;
+    this.arm[0] = shot.x; this.arm[1] = shot.y; this.arm[2] = shot.z;
+    return true;
+  }
+
+  update(car: VehicleState, mode: ViewMode, lookBack: boolean, shake: number, dt: number, intro = 0, focal = 50): void {
+    const { pos: p, vel: v, quat: q, angVel } = car;
+    const speed = Math.hypot(v[0], v[2]), view = this.view, arm = this.arm, head = this.head, aim = this.aim;
+    const xAxis = this.xAxis, yAxis = this.yAxis, zAxis = this.zAxis;
+    const x = q[0], y = q[1], z = q[2], w = q[3];
+    xAxis[0] = 1 - 2 * (y * y + z * z); xAxis[1] = 2 * (x * y + z * w); xAxis[2] = 2 * (x * z - y * w);
+    yAxis[0] = 2 * (x * y - z * w); yAxis[1] = 1 - 2 * (x * x + z * z); yAxis[2] = 2 * (y * z + x * w);
+    zAxis[0] = 2 * (x * z + y * w); zAxis[1] = 2 * (y * z - x * w); zAxis[2] = 1 - 2 * (x * x + y * y);
+    const nose = Math.atan2(zAxis[0], zAxis[2]);
+    const drift = car.speed > 1 ? clamp(wrapPi(Math.atan2(-v[0], -v[2]) - nose), -0.95, 0.95) * 0.78 * saturate((speed - 2) / 9) : 0;
+    const travel = nose + drift;
+    const isOnboard = mode === 'bonnet' || mode === 'cockpit' || mode === 'bumper';
+    const changed = this.mode !== mode;
+    if (changed) {
+      this.cut(); this.time = 0; this.introHeading = nose;
+      if (mode === 'photo') { this.pan = 0.58; this.tilt = 0.21; this.radius = 7.4; this.lift = this.roll = 0; }
+    }
+    if (lookBack !== this.reverse) this.mustCut = true;
+    this.mode = mode; this.reverse = lookBack; this.time += dt;
+    let cut = this.mustCut;
+    this.heading = cut ? travel : this.heading + wrapPi(travel - this.heading) * damp(11, dt);
+    const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
+    this.speed = cut ? speed : lerp(this.speed, speed, damp(3, dt));
+    this.rideY = cut ? p[1] : lerp(this.rideY, p[1], damp(car.airTime > 0 ? 10 : 14, dt));
+    const road = this.stage.road, si = clamp(Math.round(car.s + 8 + speed * 0.22 - road.s0), 0, road.count - 1);
+    const corner = clamp(wrapPi(road.psi[si] - nose), -0.65, 0.65);
+    this.hit *= Math.exp(-dt * 6);
+    this.bob = cut ? 0 : lerp(this.bob, clamp(v[1] * -0.018, -0.09, 0.09), damp(8, dt));
+    this.swing = cut ? 0 : lerp(this.swing, clamp(angVel[1] * 0.025, -0.05, 0.05), damp(6, dt));
+    const speedMix = saturate(this.speed / 46), phase = this.time * (35 + speedMix * 20);
+    const grains = car.wheels[0].contact || car.wheels[1].contact ? 0.006 + Math.min(0.026, Math.abs(car.wheels[0].travel - car.wheels[1].travel) * 0.5) : 0.002;
+    const jitter = shake * (speedMix * grains + this.hit * 0.12);
+    const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye;
+    head[0] = p[0]; head[1] = p[1] + bodyHeight * 0.63; head[2] = p[2];
+    let fov = 50, bank = 0, near = 0.075;
+    view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
+
+    if (isOnboard) {
+      const side = mode === 'cockpit' ? eye[0] + this.swing : 0;
+      const up = mode === 'cockpit' ? eye[1] + 0.05 + this.bob : mode === 'bonnet' ? bodyHeight * 0.84 : bodyHeight * 0.29;
+      const rear = mode === 'cockpit' ? eye[2]
+        : lookBack ? bodyLength / 2 + 0.24 : mode === 'bonnet' ? -bodyLength * 0.23 : -bodyLength / 2 - 0.24;
+      arm[0] = p[0] + side * xAxis[0] + up * yAxis[0] + rear * zAxis[0];
+      arm[2] = p[2] + side * xAxis[2] + up * yAxis[2] + rear * zAxis[2];
+      arm[1] = Math.max(p[1] + side * xAxis[1] + up * yAxis[1] + rear * zAxis[1] + jitter * Math.sin(phase), this.ground.height(arm[0], arm[2]) + 0.21);
+      const facing = nose + corner * (mode === 'cockpit' ? 0.18 : 0.08) + (lookBack ? Math.PI : 0);
+      aim[0] = arm[0] - Math.sin(facing) * 20; aim[1] = arm[1] - 20 * zAxis[1] * (lookBack ? -0.45 : 0.75) - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : mode === 'bonnet' ? 0.75 : 0.1);
+      aim[2] = arm[2] - Math.cos(facing) * 20;
+      fov = mode === 'cockpit' ? 60 + speedMix * 4 : (mode === 'bonnet' ? 54 : 58) + speedMix * 8; bank = clamp(xAxis[1] * 0.55, -0.34, 0.34);
+      near = 0.07;
+    } else if (mode === 'photo' || mode === 'intro') {
+      const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
+      const distance = mode === 'photo' ? this.radius * Math.cos(this.tilt) : lerp(6.3, 5.4, intro);
+      const height = mode === 'photo' ? this.radius * Math.sin(this.tilt) + this.lift : lerp(1.9, 1.3, intro);
+      this.placeArm(p[0] + Math.sin(angle) * distance, head[1] + height, p[2] + Math.cos(angle) * distance, dt, cut, mode !== 'photo');
+      aim[0] = p[0]; aim[1] = p[1] + 0.78; aim[2] = p[2];
+      fov = mode === 'photo' ? 2 * Math.atan(12 / focal) / RAD : 56;
+      bank = mode === 'photo' ? this.roll : 0;
+    } else if (mode === 'menu' || mode === 'replay' || mode === 'helicopter') {
+      const fixed = mode !== 'helicopter' && this.trackside(car, dt);
+      cut ||= this.mustCut;
+      if (!fixed) this.fly(car, dt, cut);
+      aim[0] = head[0] + v[0] * 0.09; aim[1] = head[1]; aim[2] = head[2] + v[2] * 0.09;
+      const d = Math.hypot(arm[0] - aim[0], arm[1] - aim[1], arm[2] - aim[2]);
+      fov = fixed ? clamp(2 * Math.atan(4.4 / Math.max(3, d)) / RAD, 15, 58) : 45;
+    } else {
+      const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * 0.10, -0.7, 0.9);
+      const distance = (far ? bodyLength + 4.9 : bodyLength + 1.35) + speedMix * (far ? 1.9 : 0.75) + lag;
+      const height = bodyHeight + (far ? 2.2 : 0.74) + speedMix * 0.15;
+      this.placeArm(p[0] + side * sin * distance + jitter * Math.sin(phase) * cos,
+        this.rideY + height + jitter * Math.sin(phase * 1.17), p[2] + side * cos * distance - jitter * Math.sin(phase) * sin, dt, cut);
+      const heading = this.heading + corner * 0.33;
+      const ahead = side * (3 + speedMix * 3.3) * Math.min(1, this.distance / 2);
+      aim[0] = p[0] - Math.sin(heading) * ahead; aim[1] = p[1] + 0.8; aim[2] = p[2] - Math.cos(heading) * ahead;
+      fov = (far ? 47 : 50) + speedMix * 9;
+    }
+
+    const dx = arm[0] - aim[0], dy = arm[1] - aim[1], dz = arm[2] - aim[2];
+    const a = Math.atan2(dx, dz), b = Math.atan2(dy, Math.hypot(dx, dz));
+    const panDamp = cut ? 1 : damp(mode === 'menu' || mode === 'replay' ? 10 : 24, dt);
+    this.aimHeading += wrapPi(a - this.aimHeading) * panDamp;
+    this.aimPitch = lerp(this.aimPitch, b, panDamp);
+    if (mode === 'photo' && dt === 0) { this.aimHeading = a; this.aimPitch = b; }
+    const sh = Math.sin(this.aimHeading), ch = Math.cos(this.aimHeading);
+    const sp = Math.sin(this.aimPitch), cp = Math.cos(this.aimPitch), sr = Math.sin(bank), cr = Math.cos(bank);
+    view.back[0] = sh * cp; view.back[1] = sp; view.back[2] = ch * cp;
+    view.right[0] = ch * cr - sh * sp * sr; view.right[1] = cp * sr; view.right[2] = -sh * cr - ch * sp * sr;
+    view.up[0] = -sh * sp * cr - ch * sr; view.up[1] = cp * cr; view.up[2] = -ch * sp * cr + sh * sr;
+    view.pos[0] = arm[0]; view.pos[1] = arm[1]; view.pos[2] = arm[2];
+    view.fov = cut || mode === 'photo' ? fov * RAD : lerp(view.fov, fov * RAD, damp(5, dt)); view.near = near;
+    view.cut = cut;
+    this.mustCut = false;
+  }
+}

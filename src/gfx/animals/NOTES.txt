@@ -1,0 +1,36 @@
+Animals beside the stage. Only in the picture: never in the simulation, never in StageData.
+
+STATUS (24 Dec, 06:12): finished, birds included, herds placed anew for the camera behind the car. SAFE TO COMMIT.
+  terra  giraffes, elephants with calves, zebras      glen  blackface sheep, red deer (stag and hinds)
+  fjell  reindeer, eyes shine back in the lamps       jarvi moose, whooper swans on the lake
+  col    brown cows with bells, ibex
+  birds  terra: circling vultures, white egrets on the ground   glen: crows in the air and on the ground   jarvi: cranes in a V that
+         set out ahead of the car, crows on the ground   col: an eagle, choughs   fjell: none   (in rain and storm only those on the ground)
+Kinds without files in assets/animals/animals.json are left out, so a missing one never stops a stage from loading.
+Files that belong together: src/gfx/animals, art/animals, assets/animals, test/animals, tools/animals.ts, tools/animals-where.ts, tools/animals-drive.ts,
+the four lines in src/gfx/world.ts (import, field, constructor, load, frame) and packOf in tools/build.ts.
+
+How it works
+  species.ts  what each kind is like and who lives in which place
+  place.ts    settle(stage, ground): where the groups stand, from the stage's seed, chosen by what the driver can see
+  birds.ts    flocks: soar, loop, pass (cranes) and rest (up when the car is near or the horn sounds within 90 m, down again when it is quiet);
+              the mesh is built in code, the wings beat in the vertex shader
+  mind.ts     live(): grazing, a few steps, looking at the car (70 m), looking up at the horn (90 m), running out of a car's way
+  pose.ts     24 bones -> two sets of texels per animal (now and one picture ago)
+  surface.ts  the shader; eyes shine back in the lamps
+  index.ts    createAnimals(renderer): load, update, collect, draw
+
+Make the files:  cache/ground/venv/bin/python art/animals/build.py [names]
+Look at them:    bun tools/animals.ts --stage terra-2 g0:60 a0:70,6,11   (its header explains the views)
+Where they are:  bun tools/animals-where.ts terra-2      (reads cache/stages: make those anew with tools/stage-cache.ts when src/stage has changed)
+As in play:      bun tools/animals-drive.ts terra-2 dorata all      (marks where the animals stand)
+Test:            bun test test/animals
+
+What the placement rests on: the picture behind the car is about 85 degrees wide, so a giraffe fills 5 % of its height at 100 m, 14 % at 33 m.
+view() in place.ts therefore counts size in the picture times metres of road, inside the picture only. Its top edge is 12 degrees above the
+horizon: birds that should be seen fly lower than that as seen from the road.
+
+Measured (3840x2160 output, scale 0.703, terra-2): nine sets of animals and birds together 0.03 ms on the graphics card, update 0.03 ms.
+
+Known and left: animals that run from a car go straight through trees and rocks; the horns of an ibex lie along its neck while it grazes;
+a dark line beside the neck fringe of the reindeer in the lamps; two of the moose places on jarvi-1 are deep in the wood and hard to see.

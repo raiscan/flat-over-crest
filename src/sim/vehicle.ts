@@ -1,0 +1,357 @@
+import { Surface, type AssistLevel, type CarId, type Controls, type Ground, type GroundHit,
+  type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
+import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
+import { Contacts } from './collisions';
+import { createBot, steerLock } from './driver';
+import { Powertrain } from './powertrain';
+import { tuningFor, surfaces } from './tuning';
+
+const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
+const wheel = (): WheelState => ({
+  steer:0, spin:0, spinRate:0, travel:0, contact:true, surface:Surface.Gravel,
+  wet:0, load:0, slipLong:0, slipLat:0, px:0, py:0, pz:0,
+});
+
+export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'vesper'): Vehicle {
+  const tuning = tuningFor(id);
+  const { chassis: b, drive, steering, tyres } = tuning;
+  const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4;
+  const leftRight = [-track,track,-track,track], foreAft = [half,half,-half,-half];
+  const car: VehicleState = {
+    pos:[0,0,0], quat:[0,0,0,1], vel:[0,0,0], angVel:[0,0,0], wheels:[wheel(),wheel(),wheel(),wheel()],
+    speed:0, rpm:drive.idle, throttle:0, brake:0, handbrake:0, boost:0, limiter:false, gear:1, shifting:false,
+    airTime:0, upsideDown:false, handwheel:0, s:0, d:0,
+  };
+  const {pos, vel, angVel, wheels, quat} = car;
+  const contacts = new Contacts(stage.colliders,tuning);
+  const engine = new Powertrain(tuning);
+  const coach = createBot(stage,steering.easySkill,id);
+  const ace = createBot(stage,1,id);
+  const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
+  const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
+  const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);
+  let assist: AssistLevel = 1, held = false;
+  let accumulator = 0, shift = 0, splash = 0, scrape = 0, throttleCut = 0;
+  let sunk = 0; // how far below the surface of a lake the wheels have gone
+  let cx = 0, cy = 0, cz = 0; // centre of mass
+  let yaw = 0, pitch = 0, roll = 0, yawRate = 0, pitchRate = 0, rollRate = 0;
+  let sy = 0, dy = 1, rx = 1, ry = 0, rz = 0, fx = 0, fy = 0, fz = -1, ux = 0, uy = 1, uz = 0;
+  let steer = 0;
+  let along = 0, reach = 0; // the point of the road that the car is level with, and how far that may move on
+
+  // Body axes from yaw, nose-up pitch, right-side-up roll, in that order.
+  function axes() {
+    sy = dsin(yaw); dy = dcos(yaw);
+    const sp = dsin(pitch), cp = dcos(pitch), sr = dsin(roll), cr = dcos(roll);
+    fx = -sy*cp; fy = sp; fz = -dy*cp;
+    rx = dy*cr+sy*sp*sr; ry = cp*sr; rz = -sy*cr+dy*sp*sr;
+    ux = -dy*sr+sy*sp*cr; uy = cp*cr; uz = sy*sr+dy*sp*cr;
+    pos[0] = cx-b.cg*ux; pos[1] = cy-b.cg*uy; pos[2] = cz-b.cg*uz;
+  }
+
+  function publish() {
+    const a = dcos(yaw/2), h = dsin(yaw/2), c = dcos(pitch/2), s = dsin(pitch/2);
+    const u = dcos(roll/2), v = dsin(roll/2);
+    quat[0] = a*s*u+h*c*v; quat[1] = h*c*u-a*s*v;
+    quat[2] = a*c*v-h*s*u; quat[3] = a*c*u+h*s*v;
+    angVel[0] = dy*pitchRate-fx*rollRate; angVel[1] = yawRate-fy*rollRate; angVel[2] = -sy*pitchRate-fz*rollRate;
+    car.upsideDown = uy < 0;
+    car.speed = vel[0]*fx+vel[1]*fy+vel[2]*fz;
+    car.handwheel = steer*steering.ratio;
+    follow();
+  }
+
+  const road = stage.road, sameRoad = 6, shortCut = 60;
+  const away = (i: number) => (pos[0]-road.x[i])*(pos[0]-road.x[i])+(pos[2]-road.z[i])*(pos[2]-road.z[i]);
+
+  // The ground knows the nearest road. Beyond a hairpin or beside a loop
+  // that is another leg, perhaps the last one before the finish. The car
+  // belongs to the stretch it was driving, and changes to another only when
+  // it stands on it and has cut no more than a corner.
+  function follow() {
+    ground.sample(pos[0],pos[2],centre);
+    // Across the inside of a bend the road goes by faster than the car, but not any faster than this.
+    reach = Math.min(8,reach+3*dt*Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]));
+    let best = away(along), step = 1;
+    while (reach >= 1) {
+      const i = along+step, d = i >= 0 && i < road.count ? away(i) : Infinity;
+      if (d < best) { along = i; best = d; reach--; }
+      else if (step > 0) step = -1;
+      else break;
+    }
+    const s = road.s0+along, leap = Math.abs(centre.s-s);
+    if (leap > sameRoad) {
+      const width = centre.d < 0 ? road.halfL : road.halfR, there = clamp(Math.round(centre.s-road.s0),0,road.count-1);
+      if (leap > shortCut || Math.abs(centre.d) > width[there] || car.airTime > 0 || uy < b.probeRoof) {
+        const x = pos[0]-road.x[along], z = pos[2]-road.z[along], psi = road.psi[along];
+        car.s = s; car.d = Math.sqrt(best)*(x*dcos(psi)-z*dsin(psi) < 0 ? -1 : 1);
+        return;
+      }
+      along = there;
+    }
+    car.s = centre.s; car.d = centre.d;
+  }
+
+  function suspension(initialize: boolean) {
+    let afloat = 0;
+    for (let i=0; i<4; i++) {
+      const w = wheels[i], h = groundHits[i], x = leftRight[i], f = foreAft[i];
+      w.px = pos[0]+rx*x+fx*f; w.pz = pos[2]+rz*x+fz*f;
+      ground.sample(w.px,w.pz,h);
+      w.surface = h.surface; w.wet = h.wet;
+      if (h.surface === Surface.DeepWater) { h.y -= sunk; afloat++; }
+      w.py = h.y + surfaces[h.surface][6]*dsin(w.px*tyres.chatterX+w.pz*tyres.chatterZ);
+      const gap = w.py - (pos[1]+ry*x+fy*f);
+      const travel = uy > b.minUpright ? Math.max(-b.droop,gap) : -b.droop;
+      const blend = initialize ? 1 : b.slopeFilter*dt;
+      slopeX[i] += blend*(clamp(h.nx/Math.max(.1,h.ny),-b.maxSlope,b.maxSlope)-slopeX[i]);
+      slopeZ[i] += blend*(clamp(h.nz/Math.max(.1,h.ny),-b.maxSlope,b.maxSlope)-slopeZ[i]);
+      const shaft = (travel-compression[i])/dt;
+      const rate = clamp(shaft,-b.damperSpeed,b.damperSpeed);
+      // Limit the high-speed valve to motion into the filtered road
+      // plane. A single sharp rut should not kick the body like a jump.
+      const approach = -vel[1]-vel[0]*slopeX[i]-vel[2]*slopeZ[i]-pitchRate*f-rollRate*x;
+      fastBump[i] = initialize ? 0 : b.fastCompression*Math.max(0,Math.min(shaft,approach)-b.highSpeed);
+      damping[i] = initialize ? 0 : damping[i]+b.damperFilter*dt*(rate-damping[i]);
+      compression[i] = travel;
+      w.travel = Math.min(b.bump,travel);
+      w.contact = gap > -b.droop && uy > b.minUpright;
+      if (!w.contact) { damping[i] = 0; w.py = pos[1]+ry*x+fy*f-b.droop*uy; }
+    }
+    sunk = initialize ? 0 : clamp(sunk+(afloat>1 ? tyres.sinking : -2*tyres.sinking)*dt,0,tyres.depth);
+    for (let i=0; i<4; i++) {
+      const w = wheels[i], rate = damping[i];
+      const spring = weight + b.spring*compression[i] + b.bumpRate*Math.max(0,compression[i]-b.bump);
+      const bar = (i<2 ? b.antiRollFront : b.antiRollRear)*(w.travel-wheels[i^1].travel);
+      w.load = w.contact ? clamp(spring + bar + fastBump[i] + rate*(rate>0 ? b.compression : b.rebound),0,b.peakLoad) : 0;
+    }
+  }
+
+  function place(s: number, d = 0) {
+    const r = stage.road, idx = clamp(s-r.s0,0,r.count-1.000001);
+    const i = Math.floor(idx), t = idx-i;
+    along = Math.round(idx);
+    yaw = lerp(r.psi[i],r.psi[i+1],t);
+    const x = lerp(r.x[i],r.x[i+1],t) + d*dcos(yaw);
+    const z = lerp(r.z[i],r.z[i+1],t) - d*dsin(yaw);
+    pitch = datan(lerp(r.grade[i],r.grade[i+1],t));
+    roll = datan(lerp(r.bank[i],r.bank[i+1],t));
+    axes();
+    cx = x+b.cg*ux; cy = ground.height(x,z)+b.cg*uy; cz = z+b.cg*uz;
+    yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = 0;
+    vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
+    engine.reset(); contacts.reset();
+    car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
+    car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
+    for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
+    axes(); suspension(true); publish();
+  }
+
+  // Floor, sill and roof probes catch a bottomed suspension or a rollover.
+  function body(events: SimEvent[]) {
+    // Catch a narrow ridge between the tyres as well as individual corners.
+    const under = groundHits[0].surface === Surface.DeepWater || groundHits[1].surface === Surface.DeepWater ? sunk : 0;
+    let depth = Math.max(0,ground.height(pos[0],pos[2])-under-pos[1]-b.belly), side = 0, arm = 0;
+    for (let i=0; i<(uy < b.probeRoof ? 8 : 4); i++) {
+      const x = (i&1 ? 1 : -1)*(i<4 ? track : b.roofWidth);
+      const f = (i&2 ? -1 : 1)*(i<4 ? half : b.roofLength);
+      const y = i<4 ? b.belly : b.roof;
+      const floor = i<4 && uy > b.probeRoof ? groundHits[i].y :
+        ground.height(pos[0]+x*rx+f*fx+y*ux,pos[2]+x*rz+f*fz+y*uz)-under;
+      const through = floor-(pos[1]+x*ry+f*fy+y*uy);
+      if (through > depth) { depth = through; side = x*dcos(roll)-(y-b.cg)*dsin(roll); arm = f; }
+    }
+    if (!depth) return;
+    cy += depth; pos[1] += depth;
+    const impact = Math.max(0,-vel[1]-side*rollRate-arm*pitchRate);
+    const impulse = impact/(1/b.mass+side*side/b.rollInertia+arm*arm/b.pitchInertia);
+    vel[1] += impulse/b.mass; rollRate += impulse*side/b.rollInertia; pitchRate += impulse*arm/b.pitchInertia;
+    const speed = Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]);
+    const friction = uy > b.probeRoof ? b.skidPlateFriction : b.bodyFriction;
+    const slow = Math.max(0, 1-(b.gravity*dt+impulse/b.mass)*friction/Math.max(1,speed));
+    vel[0] *= slow; vel[2] *= slow;
+    if (uy < b.probeRoof) yawRate *= slow;
+    if (scrape<=0 && (impact > b.scrapeSpeed || speed > b.scrapeSpeed)) {
+      if (impact > b.impactSpeed) events.push({ type:'impact', kind:-1, pos:[...pos], normal:[0,1,0], speed:impact });
+      else events.push({type:'scrape', speed, pos:[...pos], surface:centre.surface});
+      scrape = b.scrapeDelay;
+    }
+  }
+
+  function tick(input: Controls, events: SimEvent[]) {
+    let pedal = input.throttle, brake = input.brake, stick = input.steer;
+    const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
+    const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
+    const help = assist && car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0;
+    if (assist === 3 && car.gear > 0 && !input.handbrake && !held) {
+      const guide = coach.control(car,dt);
+      const bias = 1 - steering.easyOverride*Math.abs(stick);
+      stick = lerp(stick,guide.steer,bias);
+      if (speed > steering.helpSpeed) {
+        pedal = Math.min(pedal,guide.throttle);
+        brake = Math.max(brake,guide.brake);
+      }
+    }
+    if (assist === 2 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
+      const best = ace.pace(car);
+      pedal = Math.min(pedal,saturate(1-(car.speed-best*steering.easeFrom)/steering.easeOver));
+      brake = Math.max(brake,steering.brakeMost*saturate((car.speed-best*steering.brakeFrom)/steering.brakeOver));
+    }
+    if ((assist === 1 || assist === 2) && car.speed > steering.liftStart && !input.handbrake) {
+      const corner = saturate(Math.abs(stick)/steering.liftStick);
+      const lift = saturate((car.speed-steering.liftStart)/(steering.liftFull-steering.liftStart));
+      pedal = Math.min(pedal,1-lift*corner);
+    }
+    const counter = clamp(slip*steering.counter[assist]*help,-steering.maxCorrection,steering.maxCorrection);
+    const target = clamp(-stick*steerLock(speed,steering)-counter,-steering.lock,steering.lock);
+    const rate = steering.rate*dt/(1+steering.rateSpeed*speed)*(steer*(target-steer)<0 ? steering.returnRate : 1);
+    steer += clamp(target-steer,-rate,rate);
+    wheels[0].steer = wheels[1].steer = steer;
+    car.handbrake = input.handbrake;
+    engine.update(car,held,pedal,brake,shift,assist ? throttleCut : 0,events);
+    shift = 0;
+    if (held) { car.handwheel = steer*steering.ratio; return; }
+    splash -= dt; scrape -= dt;
+    const forward = -vel[0]*sy-vel[2]*dy;
+    const magnitude = Math.sqrt(forward*forward+side*side);
+    let longitudinal = -b.drag*forward*magnitude, lateral = -b.drag*side*magnitude;
+    let vertical = -b.mass*b.gravity-b.downforce*magnitude*magnitude;
+    let turn = 0, nose = 0, lean = 0, grounded = false, cut = 0;
+    const sn = dsin(steer), cs = dcos(steer);
+    const cp = dcos(pitch), cr = dcos(roll), sr = dsin(roll);
+
+    for (let i=0; i<4; i++) {
+      const w = wheels[i], x = leftRight[i], f = foreAft[i], load = w.load;
+      const sin = i<2 ? sn : 0, cos = i<2 ? cs : 1;
+      const vx = side-yawRate*f, vf = forward+yawRate*x;
+      const along = vf*cos-vx*sin, across = vx*cos+vf*sin;
+      const surface = surfaces[w.surface], mu = surface[0], lat = surface[1], lng = surface[2];
+      const falloff = surface[3], rollLoss = surface[4], drag = surface[5], roughness = surface[6];
+      const peak = load*mu*(i<2 ? tyres.frontGrip : tyres.rearGrip)*(1-tyres.wetLoss*w.wet)*Math.max(tyres.gripFloor,1-tyres.loadSensitivity*(load/weight-1));
+      const denom = Math.max(tyres.lowSpeed,Math.abs(along));
+      const longSlip = w.spinRate*b.radius-along;
+      let push = 0, grip = 0;
+      if (w.contact) {
+        grounded = true;
+        const u = longSlip/(lng*denom), v = across/(lat*denom);
+        const slipRatio = Math.sqrt(u*u+v*v);
+        // Shared friction budget. Cap numerical stiffness at parking speed
+        // so wheel inertia can't reverse the slip in a single tick.
+        const loss = falloff*(1-1/(1+tyres.slideRate*Math.max(0,slipRatio-1)));
+        // tanh(bite*slip) using the same deterministic maths as the road.
+        const decay = dexp(-2*slipRatio*tyres.bite);
+        const scale = peak*(1-loss)*(1-decay)/((1+decay)*Math.max(.00001,slipRatio));
+        const traction = along*longSlip>0 ? tyres.traction : 1;
+        push = u*Math.min(scale*traction, drive.inertia*lng*denom/(dt*b.radius*b.radius));
+        grip = -v*scale*(i<2 ? 1 : 1-car.handbrake*(1-tyres.rearHandGrip));
+        if ((w.surface === Surface.Water || w.surface === Surface.DeepWater) && splash<=0 && magnitude>tyres.splashSpeed) {
+          events.push({type:'splash', pos:[w.px,w.py,w.pz],size:saturate(magnitude/tyres.splashFull)});
+          splash = tyres.splashDelay;
+        }
+      }
+      let torque = engine.torque(i,car.handbrake);
+      if (assist && w.contact && torque*longSlip>0 && car.throttle>0) {
+        const spin = Math.abs(longSlip)/(denom*lng);
+        cut = Math.max(cut, saturate((spin-drive.tc[assist])/drive.tcCut));
+        const limit = drive.tc[assist]*peak*tyres.traction*b.radius;
+        torque = clamp(torque,-limit,limit);
+      }
+      const brakes = car.brake*drive.brake*(i<2 ? drive.frontBias : 1-drive.frontBias)*.5;
+      const spin = w.spinRate+(torque-push*b.radius)*dt/drive.inertia;
+      // ABS can release the brakes but cannot add wheel speed.
+      const lockMargin = Math.max(0,spin*Math.sign(along)-(Math.abs(along)-drive.abs*lng*denom)/b.radius);
+      const abs = assist && w.contact ? Math.min(brakes,lockMargin*drive.inertia/(dt*b.radius)) : brakes;
+      const stop = (abs+(i<2 ? 0 : car.handbrake*drive.handbrake*.5))*b.radius*dt/drive.inertia;
+      w.spinRate = clamp(spin-clamp(spin,-stop,stop),-tyres.maxSpin,tyres.maxSpin);
+      w.spin += w.spinRate*dt;
+      const digging = roughness*tyres.digging*Math.abs(across);
+      const resistance = load*(rollLoss + drag*magnitude + digging);
+      const forceF = push*cos+grip*sin - load*(sy*slopeX[i]+dy*slopeZ[i]) - resistance*vf/Math.max(tyres.rollingSpeed,magnitude);
+      const forceR = grip*cos-push*sin + load*(dy*slopeX[i]-sy*slopeZ[i]) - resistance*vx/Math.max(tyres.rollingSpeed,magnitude);
+      longitudinal += forceF; lateral += forceR; vertical += load;
+      turn += x*forceF-f*forceR;
+      nose += (f*cp+b.cg*fy)*load+b.cg*forceF;
+      lean += (x*cr+b.cg*sr)*load+b.cg*forceR;
+    }
+
+    throttleCut += (cut-throttleCut)*dt*drive.dump;
+    if (grounded) {
+      const excess = slip-clamp(slip,-steering.slipLimit[assist],steering.slipLimit[assist]);
+      turn -= b.yawInertia*help*steering.yawHelp[assist]*(excess*steering.spinGain+yawRate*steering.yawDamping);
+      if (assist === 2) {
+        // The stick asks for a turn, from none to all that the tyres can hold.
+        const grip = surfaces[wheels[0].surface][0]*b.gravity;
+        const most = Math.min(steering.holdGrip*grip/Math.max(steering.helpSpeed,speed),speed*steering.lock/b.wheelbase);
+        turn -= b.yawInertia*help*steering.hold*(yawRate+stick*most);
+      }
+    } else {
+      if (uy > 0) {
+        nose -= b.pitchInertia*(pitch*b.airAlign[assist]+pitchRate*b.airDamping);
+        lean -= b.rollInertia*(roll*b.airAlign[assist]+rollRate*b.airDamping);
+      } else {
+        rollRate *= 1-dt*b.airDamping;
+        pitchRate *= 1-dt*b.airDamping;
+      }
+    }
+    yawRate = clamp(yawRate+turn*dt/b.yawInertia,-b.maxYawRate,b.maxYawRate);
+    pitchRate = clamp(pitchRate+nose*dt/b.pitchInertia,-b.maxTiltRate,b.maxTiltRate);
+    rollRate = clamp(rollRate+lean*dt/b.rollInertia,-b.maxTiltRate,b.maxTiltRate);
+    vel[0] += (lateral*dy-longitudinal*sy)*dt/b.mass;
+    vel[1] += vertical*dt/b.mass;
+    vel[2] -= (lateral*sy+longitudinal*dy)*dt/b.mass;
+    const cap = b.maxSpeed / Math.sqrt(vel[0]*vel[0]+vel[1]*vel[1]+vel[2]*vel[2]);
+    if (cap < 1) { vel[0] *= cap; vel[1] *= cap; vel[2] *= cap; }
+    cx += vel[0]*dt; cy += vel[1]*dt; cz += vel[2]*dt;
+    yaw += yawRate*dt; pitch = clamp(pitch+pitchRate*dt,-b.maxPitch,b.maxPitch); roll = wrapPi(roll+rollRate*dt);
+    axes();
+    contacts.solve(pos,vel,sy,dy,yawRate,events);
+    cx = pos[0]+b.cg*ux; cz = pos[2]+b.cg*uz;
+    yawRate = clamp(yawRate+contacts.yawImpulse,-b.maxYawRate,b.maxYawRate);
+    rollRate = clamp(rollRate+contacts.rollImpulse,-b.maxTiltRate,b.maxTiltRate);
+    // Sample at the new pose for the renderer and the next force solve.
+    suspension(false);
+    if (wheels[0].contact || wheels[1].contact || wheels[2].contact || wheels[3].contact) {
+      if (car.airTime>0) {
+        let closing = 0;
+        for (let i=0; i<4; i++) if (wheels[i].contact) {
+          const h = groundHits[i];
+          closing = Math.max(closing,-vel[0]*h.nx-vel[1]*h.ny-vel[2]*h.nz);
+        }
+        if (closing>b.landingSpeed) events.push({type:'land',speed:closing});
+      }
+      car.airTime = 0;
+    } else car.airTime += dt;
+    body(events);
+    publish();
+  }
+
+  place(0);
+  return {
+    state:car, place,
+    setAssist(level) { assist = level; },
+    setAutoGears(on) { engine.automatic = on; },
+    setHeld(on) {
+      held = on;
+      if (on) {
+        yawRate = pitchRate = rollRate = 0;
+        vel.fill(0);
+        for (let i=0; i<4; i++) wheels[i].spinRate = wheels[i].slipLat = wheels[i].slipLong = 0;
+        publish();
+      }
+    },
+    step(seconds, controls, events) {
+      if (controls.shiftUp || controls.shiftDown) shift = Number(controls.shiftUp)-Number(controls.shiftDown);
+      accumulator += seconds*b.hz;
+      while (accumulator >= 1-1e-10) { tick(controls,events); accumulator--; }
+      // Report patch velocities after wheel integration and impacts.
+      const vf = -vel[0]*sy-vel[2]*dy, vx = vel[0]*dy-vel[2]*sy;
+      for (let i=0; i<4; i++) {
+        const w = wheels[i], sn = dsin(w.steer), cs = dcos(w.steer);
+        const forward = vf+yawRate*leftRight[i], side = vx-yawRate*foreAft[i];
+        w.slipLong = w.contact ? w.spinRate*b.radius-forward*cs+side*sn : 0;
+        w.slipLat = w.contact ? side*cs+forward*sn : 0;
+      }
+    },
+  };
+}

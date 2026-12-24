@@ -1,0 +1,313 @@
+/** What every screen shares: the context, the prompt bar and the two kinds of list. */
+
+import type { Portrait } from './portrait.ts';
+import type { PlaceId, Settings } from '../contracts.ts';
+import type { InputDevice, NavInput, UIHost, UIScreen } from './types.ts';
+import { add, clear, h, toggle, type Child } from './dom.ts';
+import { emblem, icon } from './glyphs.ts';
+
+export interface Screen {
+  readonly el: HTMLElement;
+  nav(input: NavInput): void;
+  /** called each time the screen is shown */
+  enter?(): void;
+  leave?(): void;
+  /** the place this screen is looking at, for the host's camera */
+  place?(): PlaceId | null;
+  /** the device changed: redraw prompts */
+  refresh?(): void;
+}
+
+export interface Ctx {
+  readonly host: UIHost;
+  readonly root: HTMLElement;
+  device: InputDevice;
+  /** go to a menu screen; `remember` keeps the current one to come back to */
+  open(screen: UIScreen, remember?: boolean): void;
+  /** back to the screen that opened this one */
+  back(): void;
+  settings(): Settings;
+  /** change settings through a function on a copy */
+  change(edit: (s: Settings) => void): void;
+  toast(text: string): void;
+  /** the menus are open in the middle of a run */
+  racing(): boolean;
+  /** feed a navigation input as if a key had been pressed (prompts clicked with the mouse) */
+  press(input: NavInput): void;
+  /** the player's own car, as it stood in the garage a moment ago */
+  readonly portrait: Portrait;
+}
+
+// ------------------------------------------------------------------------------------------------ prompts
+
+export interface PromptDef {
+  nav: NavInput;
+  label: string;
+  /** 'keys': only a hint for keyboard and controller (the thing itself can be clicked); 'pointer': only for mouse and touch */
+  only?: 'keys' | 'pointer';
+}
+
+/** prompts that merely say how to move about: pointless when the player can click what they mean */
+const KEY_HINTS = new Set(['Choose', 'Change', 'Move', 'Stage', 'Page', 'Speed']);
+
+const PAD_GLYPH: Record<NavInput, string> = { ok: 'A', back: 'B', start: 'Menu', tabL: 'LB', tabR: 'RB', up: '', down: '', left: '', right: '' };
+const KEY_GLYPH: Record<NavInput, string> = { ok: 'Enter', back: 'Esc', start: 'Esc', tabL: 'Q', tabR: 'E', up: '', down: '', left: '', right: '' };
+
+/** the drawn key or button for an input on the current device */
+export function keyGlyph(ctx: Ctx, nav: NavInput, navB?: NavInput): HTMLElement {
+  const pad = ctx.device === 'gamepad';
+  const text = pad ? PAD_GLYPH[nav] : KEY_GLYPH[nav];
+  if (text) return h('span', 'foc-key' + (pad ? (text.length > 1 ? ' pad wide' : ' pad') : ''), text);
+  const key = h('span', 'foc-key' + (pad ? ' pad wide' : ''));
+  key.appendChild(icon(nav as 'left' | 'right' | 'up' | 'down'));
+  if (navB) key.appendChild(icon(navB as 'left' | 'right' | 'up' | 'down'));
+  return key;
+}
+
+/** The row of prompts at the foot of a screen. Each one can be clicked or tapped. */
+export class Prompts {
+  readonly el: HTMLElement;
+  private defs: PromptDef[] = [];
+  constructor(private ctx: Ctx, cls = '') { this.el = h('div', 'foc-prompts ' + cls); }
+  set(defs: PromptDef[]): void { this.defs = defs; this.draw(); }
+  draw(): void {
+    clear(this.el);
+    for (const d of this.defs) {
+      // left and right (or up and down) are one action: show both arrows on one key
+      const pair = d.nav === 'left' ? 'right' : d.nav === 'up' ? 'down' : undefined;
+      const only = d.only ?? (KEY_HINTS.has(d.label) ? 'keys' : '');
+      const b = h('button', 'foc-prompt' + (only ? ' ' + only : ''), keyGlyph(this.ctx, d.nav, pair), h('span', '', d.label));
+      b.type = 'button';
+      b.addEventListener('click', e => { e.stopPropagation(); this.ctx.press(d.nav); });
+      this.el.appendChild(b);
+    }
+  }
+}
+
+/** top line of a page: emblem, where we are */
+export function pageHead(where: string, right?: Child): HTMLElement {
+  const label = h('div', 'foc-label where');
+  const parts = where.split(' / ');
+  parts.forEach((p, i) => {
+    if (i === parts.length - 1) label.appendChild(h('b', '', p));
+    else add(label, [p + '  /  ']);
+  });
+  return h('div', 'foc-head rise', emblem(), label, right ?? null);
+}
+
+// ------------------------------------------------------------------------------------------------ the big list
+
+export interface BigItem { name: string; blurb: string; act: () => void }
+
+export class BigList {
+  readonly el: HTMLElement;
+  readonly blurb: HTMLElement;
+  private mark: HTMLElement;
+  private rows: HTMLElement[] = [];
+  index = 0;
+  constructor(private ctx: Ctx, private items: BigItem[], private small = false) {
+    this.el = h('div', 'foc-list' + (small ? ' small' : ''));
+    this.mark = h('div', 'mark');
+    this.el.appendChild(this.mark);
+    this.blurb = h('p', 'foc-blurb rise');
+    items.forEach((it, i) => {
+      const row = h('button', 'foc-item rise', h('span', 'idx', String(i + 1).padStart(2, '0')), h('span', 'name foc-shadow', it.name));
+      row.type = 'button';
+      row.style.setProperty('--i', String(i + 1));
+      row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
+      row.addEventListener('click', () => { this.focus(i, false); ctx.host.sound('select'); it.act(); });
+      this.rows.push(row);
+      this.el.appendChild(row);
+    });
+    this.blurb.style.setProperty('--i', String(items.length + 1));
+    this.focus(0, false);
+  }
+  focus(i: number, sound = true): void {
+    const n = this.items.length;
+    i = (i + n) % n;
+    if (sound && i !== this.index) this.ctx.host.sound('move');
+    this.index = i;
+    this.rows.forEach((r, k) => toggle(r, 'is-focus', k === i));
+    const rowH = this.small ? 78 : 96, markH = this.small ? 46 : 58;
+    this.mark.style.transform = `translateY(calc(var(--u)*${i * rowH + (rowH - markH) / 2 + 3}))`;
+    this.blurb.textContent = this.items[i].blurb;
+  }
+  nav(input: NavInput): boolean {
+    if (input === 'up') this.focus(this.index - 1);
+    else if (input === 'down') this.focus(this.index + 1);
+    else if (input === 'ok') { this.ctx.host.sound('select'); this.items[this.index].act(); }
+    else return false;
+    return true;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ form rows
+
+export interface FormRow {
+  label: string;
+  /** one line of help shown under the form while the row has the focus */
+  help?: string;
+  /** a value that left and right change */
+  value?: () => string;
+  step?: (dir: -1 | 1) => void;
+  /** 0..1, drawn as a bar beside the value */
+  meter?: () => number;
+  /** an action row: OK does this */
+  act?: () => void;
+  /** swatches to choose from: colours, the current one, and what a choice does */
+  swatches?: { colours: string[]; current: () => string; pick: (c: string) => void; /** the name of the chosen one, written beside them */ name?: () => string; cls?: string };
+  /** one mark per choice (the cars in the garage): which is lit, a class for each, and what a click does. Left and right use step */
+  marks?: { cls: string[]; current: () => number; pick: (i: number) => void };
+  /** true while the row should not be there at all */
+  hidden?: () => boolean;
+  /** a typed value */
+  input?: { get: () => string; set: (v: string) => void; max: number };
+  /** extra space above (start of a new group) */
+  gap?: boolean;
+}
+
+export class Form {
+  readonly el: HTMLElement;
+  readonly note: HTMLElement;
+  private rowEls: HTMLElement[] = [];
+  private updaters: (() => void)[] = [];
+  private inputs: (HTMLInputElement | null)[] = [];
+  index = 0;
+  typing = false;
+  constructor(private ctx: Ctx, private rows: FormRow[]) {
+    this.el = h('div', 'foc-form');
+    this.note = h('p', 'foc-note rise');
+    rows.forEach((r, i) => this.build(r, i));
+    this.note.style.setProperty('--i', String(rows.length + 2));
+    this.focus(0, false);
+  }
+  private build(r: FormRow, i: number): void {
+    const row = h('div', 'foc-row rise' + (r.act && !r.value ? ' act' : '') + (r.gap ? ' gap' : ''));
+    row.style.setProperty('--i', String(i + 2));
+    row.appendChild(h('span', 'k', r.label));
+    let input: HTMLInputElement | null = null;
+    if (r.swatches) {
+      const sw = r.swatches, box = h('div', 'foc-swatches' + (sw.cls ? ' ' + sw.cls : ''));
+      const els = sw.colours.map(c => {
+        const b = h('button', 'foc-swatch'); b.type = 'button'; b.style.background = c;
+        b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); sw.pick(c); this.ctx.host.sound('move'); this.update(); });
+        box.appendChild(b);
+        return b;
+      });
+      const name = sw.name ? h('span', 'txt name', '') : null;
+      this.updaters.push(() => {
+        const cur = sw.current().toLowerCase(); els.forEach((b, k) => toggle(b, 'on', sw.colours[k].toLowerCase() === cur));
+        if (name) { const t = sw.name!(); if (name.textContent !== t) name.textContent = t; }
+      });
+      if (name) row.appendChild(h('div', 'v', box, name)); else row.appendChild(box);
+    } else if (r.marks) {
+      const mk = r.marks, box = h('div', 'foc-marks');
+      const l = h('button', 'chev', icon('left')), rr = h('button', 'chev', icon('right'));
+      l.type = rr.type = 'button';
+      l.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(-1); });
+      rr.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(1); });
+      const els = mk.cls.map((c, k) => {
+        const b = h('button', 'foc-mark ' + c, icon(c.includes('star') ? 'star' : 'dot')); b.type = 'button';
+        b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); if (mk.current() !== k) { mk.pick(k); this.ctx.host.sound('move'); } this.update(); });
+        box.appendChild(b);
+        return b;
+      });
+      this.updaters.push(() => { const cur = mk.current(); els.forEach((b, k) => toggle(b, 'on', k === cur)); });
+      row.appendChild(h('div', 'v', l, box, rr));
+    } else if (r.input) {
+      const def = r.input;
+      input = h('input', 'foc-input');
+      input.type = 'text'; input.maxLength = def.max; input.spellcheck = false; input.autocomplete = 'off';
+      input.setAttribute('aria-label', r.label);
+      input.addEventListener('input', () => { def.set(input!.value); });
+      input.addEventListener('focus', () => { this.typing = true; this.focus(i, false); });
+      input.addEventListener('blur', () => { this.typing = false; this.update(); });
+      input.addEventListener('keydown', e => {
+        if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'ArrowDown' || e.key === 'ArrowUp') { input!.blur(); e.preventDefault(); }
+        e.stopPropagation();
+      });
+      const el = input;
+      this.updaters.push(() => { if (document.activeElement !== el) el.value = def.get(); });
+      row.appendChild(h('div', 'v', el));
+    } else if (r.value) {
+      const txt = h('span', 'txt', '');
+      const v = h('div', 'v');
+      if (r.step) {
+        const l = h('button', 'chev', icon('left')), rr = h('button', 'chev', icon('right'));
+        l.type = rr.type = 'button';
+        l.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(-1); });
+        rr.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(1); });
+        if (r.meter) {
+          const bar = h('i'), m = h('div', 'foc-meter', bar), meter = r.meter;
+          txt.className = 'pct';
+          add(v, [l, m, rr, txt]);
+          this.updaters.push(() => { bar.style.transform = `scaleX(${meter().toFixed(3)})`; });
+        } else add(v, [l, txt, rr]);
+      } else add(v, [txt]);
+      const value = r.value;
+      this.updaters.push(() => { const t = value(); if (txt.textContent !== t) txt.textContent = t; });
+      row.appendChild(v);
+    }
+    this.inputs.push(input);
+    row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
+    row.addEventListener('click', () => {
+      this.focus(i, false);
+      if (r.act) { this.ctx.host.sound('select'); r.act(); this.update(); }
+      else if (input) input.focus();
+      else if (r.step && this.ctx.device === 'touch') this.step(1);
+    });
+    if (r.hidden) { const hidden = r.hidden; this.updaters.push(() => { const off = hidden(); if ((row.style.display === 'none') !== off) row.style.display = off ? 'none' : ''; }); }
+    this.rowEls.push(row);
+    this.el.appendChild(row);
+  }
+  update(): void { for (const u of this.updaters) u(); }
+  private shown(i: number): boolean { const r = this.rows[i]; return !(r.hidden && r.hidden()); }
+  /** the next row that is there, going up or down from the focus and round the ends */
+  private move(dir: -1 | 1): void {
+    const n = this.rows.length;
+    let i = this.index;
+    for (let k = 0; k < n; k++) { i = (i + dir + n) % n; if (this.shown(i)) break; }
+    this.focus(i);
+  }
+  focus(i: number, sound = true): void {
+    const n = this.rows.length;
+    i = (i + n) % n;
+    for (let k = 0; k < n && !this.shown(i); k++) i = (i + 1) % n;
+    if (sound && i !== this.index) this.ctx.host.sound('move');
+    this.index = i;
+    this.rowEls.forEach((r, k) => toggle(r, 'is-focus', k === i));
+    this.note.textContent = this.rows[i].help ?? '';
+    this.update();
+  }
+  private step(dir: -1 | 1): void {
+    const r = this.rows[this.index];
+    if (r.swatches) {
+      const cs = r.swatches.colours, cur = r.swatches.current().toLowerCase();
+      let k = cs.findIndex(c => c.toLowerCase() === cur);
+      k = k < 0 ? 0 : (k + dir + cs.length) % cs.length;
+      r.swatches.pick(cs[k]);
+    } else if (r.step) r.step(dir);
+    else return;
+    this.ctx.host.sound('move');
+    this.update();
+  }
+  nav(input: NavInput): boolean {
+    const r = this.rows[this.index];
+    if (input === 'up') this.move(-1);
+    else if (input === 'down') this.move(1);
+    else if (input === 'left') this.step(-1);
+    else if (input === 'right') this.step(1);
+    else if (input === 'ok') {
+      if (r.act) { this.ctx.host.sound('select'); r.act(); this.update(); }
+      else if (this.inputs[this.index]) { const el = this.inputs[this.index]!; el.focus(); el.select(); }
+      else this.step(1);
+    } else return false;
+    return true;
+  }
+}
+
+/** next value in a list, wrapping round */
+export function cycle<T>(list: readonly T[], current: T, dir: -1 | 1): T {
+  const i = list.indexOf(current);
+  return list[((i < 0 ? 0 : i) + dir + list.length) % list.length];
+}

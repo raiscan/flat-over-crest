@@ -1,0 +1,239 @@
+import { CARS, CAR_SPEC, TYRES, type AssistLevel, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { base64ToBytes } from '../shared/files.ts';
+import { clamp, lerp } from '../shared/mathx.ts';
+import type { StageRecord } from '../ui/types.ts';
+import { blendRotation, carPose, type RunTape, vehicleState } from './pose.ts';
+
+export const DEFAULTS: Settings = {
+  quality: 'high', renderScale: 0, rayTracing: true, motionBlur: 0.25, cameraShake: 0.45, grain: true,
+  assist: 2, asked: false, autoGears: true, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
+  coDriver: true, units: 'mph', camera: 'chase',
+  car: 'vesper', metal: 0, number: 21, rumble: true,
+  cars: Object.fromEntries(CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, fit: { tyres: 'team', springs: 0, gears: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
+};
+
+const PREFIX = 'foc.v1.';
+const LEVELS: readonly AssistLevel[] = [0, 1, 2, 3];
+const RECORDS = PREFIX + 'records';
+const SETTINGS = PREFIX + 'settings';
+/** when the graphics card last gave up */
+const SHAKY = PREFIX + 'graphics-lost';
+const ghostKey = (id: string) => PREFIX + 'ghost.' + id;
+/** the random stages whose ghosts are kept, newest last */
+const RECENT = PREFIX + 'random', MOST_RANDOM = 5, RANDOM = 'random-';
+
+/** what was stored, as far as it is of the right kind; the normal value everywhere else */
+function sane<T extends object>(saved: unknown, normal: T): T {
+  const out = structuredClone(normal);
+  if (!saved || typeof saved !== 'object') return out;
+  for (const key of Object.keys(normal) as (keyof T)[]) {
+    const value = (saved as T)[key], usual = normal[key];
+    if (typeof value !== typeof usual || (typeof value === 'number' && !Number.isFinite(value))) continue;
+    out[key] = usual && typeof usual === 'object' ? sane(value, usual) : value;
+  }
+  return out;
+}
+
+export class Records {
+  private entries: Record<string, StageRecord> = Object.create(null);
+
+  constructor(private readonly storage: () => Storage = () => localStorage) {
+    try {
+      const data: unknown = JSON.parse(this.storage().getItem(RECORDS) ?? '{}');
+      if (!data || typeof data !== 'object') return;
+      for (const [id, value] of Object.entries(data)) {
+        const r = value as StageRecord | null;
+        if (r && Number.isFinite(r.best) && r.best >= 0 && Array.isArray(r.splits) && r.splits.every(t => Number.isFinite(t) && t >= 0)) this.entries[id] = r;
+      }
+    } catch { /* Storage may be blocked or contain older data. */ }
+  }
+
+  settings(): Settings {
+    let saved: unknown;
+    try { saved = JSON.parse(this.storage().getItem(SETTINGS) ?? '{}'); } catch { /* Defaults still work. */ }
+    const s = sane(saved, DEFAULTS), old = saved as { cars?: unknown; livery?: object } | null;
+    // at first there was one livery for both painted cars
+    if (old?.livery && !old.cars) { const { number, ...paint } = sane(old.livery, { ...CAR_SPEC.vesper.works, number: s.number }); s.number = number; s.cars.vesper.paint = paint; s.cars.tarn.paint = { ...paint }; }
+    for (const { fit } of Object.values(s.cars)) { if (fit.tyres !== 'team' && !TYRES.includes(fit.tyres)) fit.tyres = 'team'; fit.springs = clamp(Math.round(fit.springs), -1, 1) as OwnCar['fit']['springs']; fit.gears = clamp(Math.round(fit.gears), -1, 1) as OwnCar['fit']['gears']; }
+    return { ...s, car: CARS.includes(s.car) ? s.car : DEFAULTS.car, assist: LEVELS.includes(s.assist) ? s.assist : DEFAULTS.assist };
+  }
+
+  /** the graphics card gave up just now: notes it, and says whether that is the second time within a quarter of an hour */
+  graphicsLost(now = Date.now()): boolean {
+    const again = this.graphicsShaky(now);
+    try { this.storage().setItem(SHAKY, String(now)); } catch { /* Then nobody remembers. */ }
+    return again;
+  }
+  graphicsShaky(now = Date.now()): boolean {
+    try { const last = Number(this.storage().getItem(SHAKY) ?? 0); return last > 0 && now - last < 15 * 60e3; } catch { return false; }
+  }
+
+  saveSettings(settings: Settings): void {
+    try { this.write(SETTINGS, JSON.stringify(settings)); } catch { /* Keep the live settings. */ }
+  }
+
+  /** times and options matter more than the ghosts of random stages: when the store is full, those make room */
+  private write(key: string, text: string): void {
+    const storage = this.storage();
+    try { storage.setItem(key, text); } catch { this.forget([]); storage.setItem(key, text); }
+  }
+
+  /** drops the ghosts of all random stages but these */
+  private forget(keep: string[]): void {
+    const storage = this.storage(), kept = new Set(keep.map(ghostKey));
+    for (let i = storage.length - 1; i >= 0; i--) {
+      const key = storage.key(i);
+      if (key?.startsWith(ghostKey(RANDOM)) && !kept.has(key)) storage.removeItem(key);
+    }
+    storage.setItem(RECENT, JSON.stringify(keep));
+  }
+
+  private recent(id: string): string[] {
+    let list: unknown;
+    try { list = JSON.parse(this.storage().getItem(RECENT) ?? '[]'); } catch { /* Start a new list. */ }
+    return [...(Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string' && x !== id) : []), id].slice(-MOST_RANDOM);
+  }
+
+  get(id: string): StageRecord | null { return this.entries[id] ?? null; }
+
+  save(id: string, record: StageRecord, ghost: string | null): void {
+    this.entries[id] = record;
+    try {
+      const storage = this.storage(), key = ghostKey(id);
+      storage.removeItem(key);
+      this.write(RECORDS, JSON.stringify(this.entries));
+      if (!ghost) return;
+      if (id.startsWith(RANDOM)) this.forget(this.recent(id));
+      this.write(key, ghost);
+    } catch { /* A full store should never interrupt results. */ }
+  }
+
+  ghost(id: string): string | null {
+    try { return this.storage().getItem(ghostKey(id)); } catch { return null; }
+  }
+
+  reset(): void {
+    this.entries = Object.create(null);
+    try {
+      const storage = this.storage();
+      storage.removeItem(RECORDS);
+      for (let i = storage.length - 1; i >= 0; i--) {
+        const key = storage.key(i);
+        if (key?.startsWith(ghostKey(''))) storage.removeItem(key);
+      }
+    } catch { /* Reset the session even without storage. */ }
+  }
+}
+
+const STRIDE = 26;
+const HZ = 30;
+const HEADER = 20;
+const SPIN_WRAP = Math.PI * 32;
+const SPIN_SCALE = 65536 / SPIN_WRAP;
+const roadIndex = (road: RoadData, s: number) => clamp(Math.round(s - road.s0), 0, road.count - 1);
+const signed = (n: number) => clamp(Math.round(n), -32768, 32767);
+function bytesToBase64(bytes: Uint8Array): string {
+  const fast = (bytes as Uint8Array & { toBase64?: () => string }).toBase64;
+  if (fast) return fast.call(bytes);
+  let raw = '';
+  for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(raw);
+}
+
+export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
+  const count = Math.ceil(tape.duration * HZ) + 1;
+  if (count < 2 || count > 60_000) return null;
+  const bytes = new Uint8Array(HEADER + count * STRIDE), data = new DataView(bytes.buffer), car = vehicleState();
+  data.setUint32(0, spec.seed, true); data.setFloat64(4, tape.duration, true);
+  data.setUint32(12, road.count, true);
+  data.setUint32(16, CARS.indexOf(id), true);
+  for (let i = 0; i < count; i++) {
+    tape.sample(Math.min(i / HZ, tape.duration), car);
+    const at = HEADER + i * STRIDE;
+    const s = clamp(Math.round((car.s - road.s0) * 5), 0, 65535), ir = roadIndex(road, s / 5 + road.s0);
+    data.setUint16(at, s, true);
+    data.setInt16(at + 2, signed((car.pos[0] - road.x[ir]) * 100), true);
+    data.setInt16(at + 4, signed((car.pos[1] - road.y[ir]) * 100), true);
+    data.setInt16(at + 6, signed((car.pos[2] - road.z[ir]) * 100), true);
+    for (let q = 0; q < 4; q++) data.setInt8(at + 8 + q, Math.round(clamp(car.quat[q], -1, 1) * 127));
+    for (let w = 0; w < 4; w++) {
+      const p = at + 12 + w * 3, wheel = car.wheels[w];
+      data.setUint16(p, Math.round(wheel.spin * SPIN_SCALE), true);
+      data.setInt8(p + 2, clamp(Math.round(wheel.travel * 500), -128, 127));
+    }
+    data.setInt8(at + 24, Math.round(clamp(car.wheels[0].steer * 150, -127, 127)));
+    data.setInt8(at + 25, Math.round(clamp(car.wheels[1].steer * 150, -127, 127)));
+  }
+  return bytesToBase64(bytes);
+}
+
+export class Ghost {
+  readonly pose = carPose();
+  private readonly a = carPose();
+  private readonly b = carPose();
+  private readonly progress: Float32Array;
+  s = NaN;
+
+  private constructor(private readonly data: DataView, private readonly road: RoadData, readonly duration: number, private readonly count: number) {
+    this.pose.car = CARS[data.getUint32(16, true)] ?? 'vesper';
+    this.progress = new Float32Array(count);
+    let furthest = 0;
+    for (let i = 0; i < count; i++) this.progress[i] = furthest = Math.max(furthest, this.distance(i));
+  }
+
+  static open(text: string | null, road: RoadData, spec: StageSpec): Ghost | null {
+    if (!text || text.length > 2_100_000) return null;
+    try {
+      const data = new DataView(base64ToBytes(text).buffer);
+      if (data.getUint32(0, true) !== spec.seed || data.getUint32(12, true) !== road.count) return null;
+      const duration = data.getFloat64(4, true), count = (data.byteLength - HEADER) / STRIDE;
+      return duration > 0 && count === Math.ceil(duration * HZ) + 1 ? new Ghost(data, road, duration, count) : null;
+    } catch { return null; }
+  }
+
+  private distance(i: number): number { return this.road.s0 + this.data.getUint16(HEADER + i * STRIDE, true) / 5; }
+  private read(i: number, out: CarPose): void {
+    const { road, data } = this, at = HEADER + i * STRIDE, ir = roadIndex(road, this.distance(i));
+    out.pos[0] = road.x[ir] + data.getInt16(at + 2, true) / 100;
+    out.pos[1] = road.y[ir] + data.getInt16(at + 4, true) / 100;
+    out.pos[2] = road.z[ir] + data.getInt16(at + 6, true) / 100;
+    for (let q = 0; q < 4; q++) out.quat[q] = data.getInt8(at + 8 + q) / 127;
+    for (let w = 0; w < 4; w++) {
+      const p = at + 12 + w * 3, wheel = out.wheels[w];
+      wheel.spin = data.getUint16(p, true) / SPIN_SCALE;
+      wheel.travel = data.getInt8(p + 2) / 500;
+      wheel.steer = w < 2 ? data.getInt8(at + 24 + w) / 150 : 0;
+    }
+  }
+
+  sample(time: number): CarPose {
+    const at = clamp(time, 0, this.duration) * HZ, a = Math.floor(at);
+    const b = Math.min(a + 1, this.count - 1), span = Math.min(1, this.duration * HZ - a);
+    const t = span > 0 ? (at - a) / span : 0;
+    this.read(a, this.a); this.read(b, this.b);
+    this.s = lerp(this.distance(a), this.distance(b), t);
+    const jumped = Math.hypot(this.a.pos[0] - this.b.pos[0], this.a.pos[2] - this.b.pos[2]) > 5;
+    const mix = jumped && t < 1 ? 0 : t;
+    for (let i = 0; i < 3; i++) this.pose.pos[i] = lerp(this.a.pos[i], this.b.pos[i], mix);
+    blendRotation(this.pose.quat, this.a.quat, this.b.quat, mix);
+    for (let w = 0; w < 4; w++) {
+      const x = this.a.wheels[w], y = this.b.wheels[w], out = this.pose.wheels[w];
+      const spinDelta = y.spin - x.spin;
+      out.spin = x.spin + (spinDelta > SPIN_WRAP / 2 ? spinDelta - SPIN_WRAP : spinDelta < -SPIN_WRAP / 2 ? spinDelta + SPIN_WRAP : spinDelta) * mix;
+      out.travel = lerp(x.travel, y.travel, mix); out.steer = lerp(x.steer, y.steer, mix);
+    }
+    return this.pose;
+  }
+
+  atDistance(s: number): number {
+    if (s <= 0) return 0;
+    if (s >= this.progress[this.count - 1]) return this.duration;
+    let low = 0, high = this.count - 1;
+    while (low + 1 < high) {
+      const mid = (low + high) >>> 1;
+      if (this.progress[mid] < s) low = mid; else high = mid;
+    }
+    const t = (s - this.progress[low]) / (this.progress[high] - this.progress[low]);
+    return lerp(low / HZ, Math.min(high / HZ, this.duration), t);
+  }
+}

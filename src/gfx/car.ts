@@ -1,0 +1,313 @@
+import { CAR_SPEC, type Livery, type CarId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
+import type { Program, Tex } from './gl.ts';
+import { HEAD } from './glsl.ts';
+import { PROBE_GLSL } from './reflect.ts';
+import type { Drawable, Renderer } from './renderer.ts';
+import { SKY_GLSL } from './sky.ts';
+import { sphereVisible } from './frame.ts';
+import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
+import { FROM_VERTEX, VEIL_GLSL, type Veil, type VeilContext } from './veil.ts';
+
+type V = [number, number, number];
+const qmul = (a: ArrayLike<number>, b: ArrayLike<number>): Quat => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+const qaxis = (x: number, y: number, z: number, a: number): Quat => { const s = Math.sin(a / 2); return [x * s, y * s, z * s, Math.cos(a / 2)]; };
+export const qturn = (q: ArrayLike<number>, v: ArrayLike<number>): V => { const [x, y, z, w] = [q[0], q[1], q[2], q[3]], tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
+
+const ROWS = 48, WHEEL_COPIES = 6;
+/** parts of the car that can come loose, and how they hang: hinge point (car space), axis, how far they swing */
+const LOOSE: Record<string, { axis: V; swing: number; drop: number }> = {
+  bonnet: { axis: [1, 0, 0], swing: 0.10, drop: 0 }, bootlid: { axis: [1, 0, 0], swing: 0.12, drop: 0 }, bumper_F: { axis: [0, 0, 1], swing: 0.09, drop: 0.05 }, bumper_R: { axis: [0, 0, 1], swing: 0.10, drop: 0.06 },
+  door_FL: { axis: [0, 1, 0], swing: 0.05, drop: 0.01 }, door_FR: { axis: [0, 1, 0], swing: -0.05, drop: 0.01 }, door_RL: { axis: [0, 1, 0], swing: 0.05, drop: 0.01 }, door_RR: { axis: [0, 1, 0], swing: -0.05, drop: 0.01 }, wing: { axis: [0, 0, 1], swing: 0.12, drop: 0.02 }, mirror_L: { axis: [0, 0, 1], swing: 0.5, drop: 0.02 }, mirror_R: { axis: [0, 0, 1], swing: -0.5, drop: 0.02 },
+};
+
+/** the moving state of one car on screen: a table of where every part is now and was in the last picture */
+class Rig {
+  readonly table: Tex; private data = new Float32Array(5 * ROWS * 4); pos: V = [0, 0, 0]; was: V = [0, 0, 0]; quat: Quat = [0, 0, 0, 1]; private fresh = true; blur = [0, 0, 0, 0];
+  constructor(private r: Renderer) { this.table = r.g.texture({ width: 5, height: ROWS, format: 'rgba32f', filter: 'nearest', name: 'car parts' }); }
+  restart() { this.fresh = true; }
+  /** `local` gives each part its own turn and shift in the car's frame, or null to hide it */
+  set(parts: Part[], pos: V, quat: Quat, local: (p: Part, i: number) => { q: Quat; at: V } | null, prevExtra?: (i: number) => { q: Quat; at: V } | null) {
+    const d = this.data; void prevExtra; this.was = this.fresh ? [...pos] : this.pos; this.pos = [...pos]; this.quat = quat;
+    parts.forEach((p, i) => {
+      if (i >= ROWS) return; const o = i * 20, l = local(p, i); for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k];
+      if (!l) d[o + 7] = 0; else { const q = qmul(quat, l.q), a = qturn(quat, l.at); d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = q[3]; d[o + 4] = a[0]; d[o + 5] = a[1]; d[o + 6] = a[2]; d[o + 7] = 1; }
+      if (this.fresh || !d[o + 15]) for (let k = 0; k < 8; k++) d[o + 8 + k] = d[o + k]; d[o + 16] = p.at[0]; d[o + 17] = p.at[1]; d[o + 18] = p.at[2];
+    });
+    this.fresh = false;
+  }
+  /** last picture's turn of a part, overwritten: for wheels, whose own spinning is blurred separately */
+  before(i: number, q: Quat) { const o = i * 20 + 8; this.data.set(q, o); }
+  send() { this.r.g.upload(this.table, this.data); }
+}
+
+const COMMON_CAR = `
+uniform sampler2D uParts; uniform vec4 uAt, uWas, uBlur; uniform vec4 uMat[${MAX_MATERIALS * 2}]; uniform vec4 uDirt, uDirtCol, uDent[12]; uniform vec4 uGlow[3];
+#define KIND_PAINT ${KIND.paint}
+#define KIND_TYRE ${KIND.tyre}
+#define KIND_INSIDE ${KIND.inside}
+#define KIND_RIM ${KIND.rim}
+#define KIND_MESH ${KIND.mesh}
+#define KIND_DISC ${KIND.disc}
+#define KIND_CLOTH ${KIND.cloth}
+#define KIND_DIAL ${KIND.dial}
+#define KIND_MIRROR ${KIND.mirror}
+vec4 part(int p, int k) { return texelFetch(uParts, ivec2(k, p), 0); }
+vec4 qmul(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); }
+`;
+const VERTEX_HEAD = `layout(location = 0) in vec3 aPosition; layout(location = 1) in vec3 aNormal; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aColor; layout(location = 5) in uvec4 aExtra;
+/** knocks: each pushes the metal along a direction inside a ball around the point that was hit */
+vec4 dented(vec3 p, inout vec3 n) {
+  vec3 sum = vec3(0.0); float hurt = 0.0;
+  for (int i = 0; i < 6; i++) { vec4 a = uDent[i * 2], b = uDent[i * 2 + 1]; if (b.w <= 0.0) break; vec3 v = p - a.xyz; float r = length(v) / a.w; if (r >= 1.0) continue;
+    float f = sq(1.0 - r * r), wrinkle = 0.7 + 0.6 * vnoise3(p * 13.0 + float(i) * 7.0); vec3 grad = -4.0 * (1.0 - r * r) * v / (a.w * a.w); sum += b.xyz * b.w * f * wrinkle; n -= grad * dot(b.xyz, n) * b.w * wrinkle; n += (vec3(vnoise3(p * 21.0 + 3.0), vnoise3(p * 21.0 + 9.0), vnoise3(p * 21.0 + 17.0)) - 0.5) * f * min(1.0, b.w * 9.0); hurt += f * min(1.0, b.w * 8.0); }
+  n = normalize(n); return vec4(sum, hurt);
+}`;
+const DROPS = `
+uniform vec4 uWiper[6], uWipeT; // per blade: pivot + reach; axis + sweep; direction at rest + inner end. Seconds since they set off, for one stroke there and back, between two starts; how many
+/** drops of water on glass (car space, n = which way the pane faces): how thick, 0..1, and which way the surface leans there. creep = how far the big ones have been blown up the pane, metres */
+float dropAt(vec3 P, vec3 n, float wetness, float creep, out vec2 lean) {
+  lean = vec2(0.0); if (wetness < 0.01) return 0.0; float bead = 0.0;
+  // one fixed frame for each pane: measured along a normal that turns with the curve of the glass the pattern would be smeared into streaks
+  vec3 a = abs(n.x) > 0.74 ? vec3(sign(n.x), 0.0, 0.0) : n.z < 0.0 && uWipeT.w > 0.5 ? normalize(vec3(0.0, uWiper[1].yz)) : normalize(vec3(0.0, 0.75, n.z < 0.0 ? -0.66 : 0.66)), side = normalize(cross(vec3(0.0, 1.0, 0.0), a)); vec2 st = vec2(dot(P, side), dot(P, cross(a, side)));
+  for (int k = 0; k < 3; k++) { float cell = k == 0 ? 0.0165 : k == 1 ? 0.0088 : 0.0047, col = floor(st.x / cell); vec2 c = st / cell; if (k == 0) c.y -= creep / cell * (0.35 + 0.9 * hash21(vec2(col, 3.0)));
+    vec2 id = floor(c), r = hash22(id + float(k) * 37.0); if (r.x > wetness * (k == 0 ? 0.22 : k == 1 ? 0.36 : 0.5)) continue; float s = fract(r.x * 91.7 + r.y * 13.1);
+    vec2 v = (fract(c) - 0.5 - (r.yx - 0.5) * 0.4) / (0.13 + 0.17 * s * s); v.x += v.y * v.y * 0.12 * (r.y - 0.5); if (k == 0) v.y *= 0.72; float d = dot(v, v); if (d < 1.0 && 1.0 - d > bead) { bead = 1.0 - d; lean = v; } }
+  return bead; }
+/** seconds since a blade last passed over this place; 99 where none reaches */
+float wiped(vec3 P) {
+  float age = 99.0; for (int i = 0; i < int(uWipeT.w); i++) { vec4 a = uWiper[i * 3], b = uWiper[i * 3 + 1], c = uWiper[i * 3 + 2]; vec3 v = P - a.xyz; v -= b.xyz * dot(v, b.xyz); float r = length(v); if (r < c.w || r > a.w) continue;
+    float turn = atan(dot(cross(c.xyz, v), b.xyz), dot(c.xyz, v)) / b.w; if (turn < 0.0 || turn > 1.0) continue;
+    float up = acos(1.0 - 2.0 * turn) / 6.2831853 * uWipeT.y, down = uWipeT.y - up, t = uWipeT.x; age = min(age, t >= down ? t - down : t >= up ? t - up : t + uWipeT.z - down); }
+  return age; }
+/** how wet the pane is here: swept clear by the blades, then filling again */
+float paneWet(vec3 P, bool window, float wet) { if (!window) return wet * 0.6; float age = wiped(P); return age > 90.0 ? wet : wet * 0.85 * smoothstep(0.0, 2.6, age); }
+`;
+/** creases of a racing suit, metres high: folds that run round arms and body, small ones between them, and places where it is pulled tight */
+const CLOTH = `
+float creases(vec3 p) { vec3 q = p + (vec3(vnoise3(p * 9.0), vnoise3(p * 9.0 + 7.0), vnoise3(p * 9.0 + 13.0)) - 0.5) * 0.07; float a = 1.0 - abs(2.0 * vnoise3(q * vec3(10.0, 27.0, 27.0)) - 1.0), b = 1.0 - abs(2.0 * vnoise3(q * vec3(25.0, 63.0, 63.0) + 3.0) - 1.0); return (a * a * 0.0085 + b * b * 0.0026) * (0.3 + 0.7 * smoothstep(0.30, 0.62, vnoise3(p * 6.0 + 21.0))); }
+/** tilts a normal by a height known only as a number per pixel, whichever way the part it belongs to is turned */
+vec3 dent(vec3 n, vec3 rel, float h) { vec3 dx = dFdx(rel), dy = dFdy(rel), a = cross(dy, n), b = cross(n, dx); float d = dot(dx, a); return normalize(abs(d) * n - sign(d) * (dFdx(h) * a + dFdy(h) * b) + n * 1e-12); }`;
+const PLACE_VERTEX = `
+    int pt = int(aExtra.x); vec4 q = part(pt, 0), at = part(pt, 1), q0 = part(pt, 2), at0 = part(pt, 3); vec3 rest = part(pt, 4).xyz, v = aPosition, n = aNormal; float hurt = 0.0;
+    if (uDent[1].w > 0.0 && uBlur.w < 0.5) { vec4 d = dented(v + rest, n); v += d.xyz; hurt = d.w; }
+    if (uBlur.w > 0.5) { // a turning wheel: several copies along the way it turns while the shutter is open, each keeping its share of the pixels
+      float a = (float(gl_InstanceID) + 0.5) / uBlur.y - 0.5; int w = pt - int(uBlur.z); q = qmul(q, vec4(sin(0.5 * a * part(uGlow[2], w)), 0.0, 0.0, cos(0.5 * a * part(uGlow[2], w)))); }
+    if (at.w < 0.5) { rel = vec3(0.0, 0.0, 0.0); prevRel = rel; normal = vec3(0.0, 1.0, 0.0); }
+    else { rel = uAt.xyz + at.xyz + qrot(q, v); prevRel = uWas.xyz + at0.xyz + qrot(q0, v); normal = qrot(q, n); }`;
+
+const SOLID = {
+  name: 'car', varyings: ['vec2 vUV', 'vec4 vCol', 'vec3 vRest', 'float vHurt', 'flat uvec2 vWhat', 'flat float vCopy'], twoSided: true, common: COMMON_CAR, vertexHead: VERTEX_HEAD,
+  vertex: `${PLACE_VERTEX}
+    vUV = aUv; vCol = aColor; vRest = aPosition + rest; vHurt = hurt; vWhat = aExtra.xy; vCopy = float(gl_InstanceID);`,
+  surfaceHead: `${CLOTH}
+uniform sampler2D uLivery, uFine; uniform highp sampler2DArray uCols, uBumps; uniform vec4 uLook; // ghost opacity (0 = solid), has fine bumps, metal paint, snow
+vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(rel), dy = dFdy(rel); vec2 ux = dFdx(uv), uy = dFdy(uv); vec3 a = cross(dy, n), b = cross(n, dx), T = a * ux.x + b * uy.x, B = a * ux.y + b * uy.y; float k = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-14)); return normalize(T * k * t.x * strength - B * k * t.y * strength + n * sqrt(max(0.05, 1.0 - dot(t, t)))); }`,
+  surface: `
+    if (uBlur.w > 0.5 && uBlur.y > 1.5 && int(floor(ign(gl_FragCoord.xy + 3.0) * uBlur.y)) != int(vCopy)) discard;
+    if (uLook.x > 0.0) { /* the ghost: a pale shape with a bright outline, always a little brighter than the place it drives through (uDirtCol.w = middle grey there) */
+      float edge = pow(1.0 - abs(dot(normalize(s.rel), s.geo)), 1.8); if (ign(gl_FragCoord.xy + 19.0) > uLook.x * mix(0.42, 1.0, edge)) discard;
+      float want = uDirtCol.w * mix(0.9, 5.0, edge) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.95, 1.0), edge) * want / whole; s.normal = s.geo; s.rough = 0.9; return; }
+    int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; if (kind == KIND_DIAL) { kind = KIND_INSIDE; dial = uGlow[1].w; }
+    s.albedo = a.rgb; s.rough = a.a; s.ao = vCol.r;
+    if (kind == KIND_PAINT && !s.front) { kind = KIND_INSIDE; layer = -1; metal = 0.0; coat = 0.0; s.albedo = vec3(0.040, 0.042, 0.045) * (0.8 + 0.4 * vnoise3(vRest * 60.0)); s.rough = 0.8; } /* the sheet metal seen from the seats */
+    if (layer >= 0) { vec4 c = texture(uCols, vec3(vUV, float(layer))), t = texture(uBumps, vec3(vUV, float(layer))); if (kind == KIND_MESH && c.a < 0.35 + 0.3 * ign(gl_FragCoord.xy + 7.0)) discard; s.albedo *= c.rgb; s.rough = clamp(s.rough * t.b, 0.12, 1.0); n = bumpBy(n, s.rel, vUV, t.rg * 2.0 - 1.0, kind == KIND_INSIDE ? 0.45 : 1.0); if (kind == KIND_INSIDE) s.rough = max(s.rough, 0.5); }
+    if (kind == KIND_CLOTH) { float h = creases(vRest), px = length(fwidth(vRest)), weave = (vnoise3(vRest * 1300.0) - 0.5) * (1.0 - smoothstep(0.0003, 0.0009, px)); n = dent(n, s.rel, h + weave * 0.00012); float f = saturate(h * 125.0); s.albedo = (mix(s.albedo, vec3(luma(s.albedo)), 0.30) * 0.85 + 0.005) * (0.74 + 0.34 * f) * (1.0 + weave * 0.35); s.ao *= 0.80 + 0.20 * f; s.rough = 0.92; }
+    float chip = 0.0;
+    if (kind == KIND_PAINT) { vec4 l = texture(uLivery, vUV); s.albedo = l.rgb * mix(0.80, 1.0, l.a); metal = l.a * uLook.z; s.rough = mix(0.42, 0.20, metal); if (uLook.y > 0.5) { vec2 t = texture(uFine, vUV).rg * 2.0 - 1.0; if (dot(t, t) > 0.0004) n = bumpBy(n, s.rel, vUV, t, 0.8); }
+      // stone chips on edges and in crumpled places
+      float w = vCol.b * 0.55 + vHurt * 0.8; if (w > 0.25) { float g = vnoise3(vRest * 95.0) * 0.6 + vnoise3(vRest * 230.0) * 0.4; chip = smoothstep(1.02 - w * 0.62, 1.06 - w * 0.62, g); if (metal < 0.5) { s.albedo = mix(s.albedo, vec3(0.20, 0.19, 0.18), chip * 0.85); coat *= 1.0 - chip; } } }
+    // ---- dirt: thrown up low down and behind the wheels first, then everywhere
+    vec3 P = vRest; float g = vCol.g, inside = kind == KIND_INSIDE || kind == KIND_CLOTH || kind == KIND_MIRROR /* somebody wipes them */ ? 1.0 : 0.0, mud = 0.0, dust = 0.0;
+    vec2 dirt = uDirt.xy * (kind == KIND_PAINT && uLook.z > 0.5 ? 0.42 : 1.0); /* little sticks to polished metal: a golden car stays golden */
+    if (inside < 0.5 && (dirt.x > 0.001 || dirt.y > 0.001)) {
+      float big = vnoise3(P * 2.7) * 0.6 + vnoise3(P * 6.9 + 5.0) * 0.4, mid = vnoise3(vec3(P.x * 26.0, P.y * 34.0, P.z * 13.0)), fine = vnoise3(P * 120.0), low = saturate(1.15 - P.y * 1.05);
+      float reach = max(g, low * low * 0.55) + (big - 0.5) * 0.5;
+      mud = smoothstep(0.0, 0.16, reach - (1.28 - dirt.x * 1.05) + (mid - 0.5) * 0.36 + (fine - 0.5) * 0.24);
+      if (dirt.x > 0.03) { vec3 h = abs(qinv(uCarQuat, s.geo)); vec2 st = h.y > 0.7 ? P.xz : h.x > 0.6 ? P.zy : P.xy; float speck = 0.0, much = saturate(0.10 + reach * 0.55 + dirt.x * 0.35);
+        for (int k = 0; k < 3; k++) { float cell = k == 0 ? 0.061 : k == 1 ? 0.027 : 0.0125; vec2 q = st / cell + float(k) * 7.7, id = floor(q), r = hash22(id + float(k) * 53.0); if (r.x > much * (k == 0 ? 0.5 : 0.8)) continue; vec2 v = (fract(q) - 0.5 - (hash22(id * 1.7 + 5.0) - 0.5) * 0.55) / (0.10 + 0.22 * r.y * r.y); v.y *= h.y > 0.7 ? 1.0 : 0.72; float o = length(v) + (fine - 0.5) * 0.7 + (mid - 0.5) * 0.4; speck = max(speck, smoothstep(1.0, 0.72, o)); }
+        mud = max(mud, speck * smoothstep(0.05, 0.35, reach + dirt.x * 0.4)); }
+      dust = saturate(dirt.y * (0.35 + 0.9 * reach + 0.25 * n.y)); if (kind == KIND_TYRE) { dust = max(dust, dirt.y * 0.55); mud = max(mud * 0.9, dirt.x * 0.65 * smoothstep(0.35, 0.65, big + (fine - 0.5) * 0.4)); }
+      vec3 dry = uDirtCol.rgb * (0.75 + 0.5 * fine) * (0.85 + 0.3 * mid); float wet = saturate(uDirt.z);
+      s.albedo = mix(s.albedo, dry * 1.25, dust * 0.62); s.rough = mix(s.rough, 0.85, dust * 0.7); clean *= 1.0 - dust * 0.80; metal *= 1.0 - dust * 0.45;
+      s.albedo = mix(s.albedo, dry * mix(1.0, 0.55, wet), mud); s.rough = mix(s.rough, mix(0.92, 0.38, wet), mud); coat *= 1.0 - smoothstep(0.25, 0.5, mud); metal *= 1.0 - mud;
+      if (mud > 0.02) { float e = 0.004; vec3 gr = vec3(vnoise3((P + vec3(e, 0.0, 0.0)) * 120.0), vnoise3((P + vec3(0.0, e, 0.0)) * 120.0), vnoise3((P + vec3(0.0, 0.0, e)) * 120.0)) - fine; n = normalize(n - gr * 0.5 * mud); }
+    }
+    if (uLook.w > 0.0 && inside < 0.5) { float up = smoothstep(0.55, 0.95, (qinv(uCarQuat, n)).y + (vnoise3(P * 9.0) - 0.5) * 0.7 + vCol.g * 0.3); float lie = saturate(uLook.w * (kind == KIND_PAINT && uLook.z > 0.5 ? 0.45 : 1.0) * (up * 0.7 + vCol.g * 0.9 + vnoise3(P * 23.0) * 0.5) - 0.35) * (kind == KIND_TYRE ? 0.5 : 1.0); s.albedo = mix(s.albedo, vec3(0.84, 0.87, 0.92), lie); s.rough = mix(s.rough, 0.8, lie); coat *= 1.0 - lie; metal *= 1.0 - lie; }
+    // ---- drops standing on the paint
+    if (uDirt.w > 0.01 && kind == KIND_PAINT && coat > 0.4) { float px = length(fwidth(P)); if (px < 0.004) { vec3 h = qinv(uCarQuat, n); vec2 st = abs(h.y) > 0.6 ? P.xz : abs(h.x) > 0.6 ? P.zy : P.xy; vec2 push = vec2(0.0); for (int k = 0; k < 2; k++) { float cell = k == 0 ? 0.0085 : 0.0046; vec2 c = st / cell, id = floor(c); vec2 r = hash22(id + float(k) * 71.0); float on = step(1.0 - uDirt.w * 0.75, r.x); vec2 v = (fract(c) - 0.5 - (r - 0.5) * 0.5) / (0.20 + 0.18 * r.y); float d = dot(v, v); if (on > 0.5 && d < 1.0) push += v * sqrt(1.0 - d) * 0.9; } float keep = 1.0 - smoothstep(0.0015, 0.004, px); if (abs(h.y) > 0.6) n = normalize(n + qrot(uCarQuat, vec3(push.x, 0.0, push.y)) * keep * 0.8); else if (abs(h.x) > 0.6) n = normalize(n + qrot(uCarQuat, vec3(0.0, push.y, push.x)) * keep * 0.8); else n = normalize(n + qrot(uCarQuat, vec3(push, 0.0)) * keep * 0.8); } }
+    s.normal = n;
+    float light = kind >= 2 && kind <= 5 ? part(uGlow[0], kind - 2) * (kind <= 3 ? smoothstep(-0.05, 0.45, qinv(uCarQuat, normalize(s.rel)).z) : 1.0) /* a head lamp seen from behind is dark plastic */ : kind == 6 || kind == 7 ? part(uGlow[1], kind - 6) : 0.0;
+    if (kind == KIND_DISC && uGlow[1].z > 0.02) { s.model = MODEL_GLOW; s.albedo = vec3(1.0, 0.16, 0.02); s.param = uGlow[1].z * 0.05; return; }
+    float ink = max(s.albedo.r, max(s.albedo.g, s.albedo.b)); if (dial > 0.0 && ink > 0.10) { /* instruments lit from behind when the lamps are on in the dark: figures and needles, not the black between them */ float want = dial * smoothstep(0.10, 0.17, ink) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = min(vec3(1.0), s.albedo * vec3(1.0, 0.78, 0.52) * want / whole); return; }
+    if (light > 0.0) { s.model = MODEL_GLOW; s.param = min(0.99, light / 64.0) * (1.0 - mud * 0.8); if (kind != 2 && kind != 3) { /* moulded glass: small prisms, and the bulb shining through them */ vec2 q = vec2(vRest.x, vRest.y) / 0.0125, f = abs(fract(q) - 0.5) * 2.0; float w = saturate(1.5 - length(fwidth(q)) * 1.6), rib = 0.62 + 0.62 * (1.0 - f.x * f.x) * (1.0 - f.y * f.y); float bulb = 0.55 + 0.75 * sq(sin(vRest.x * 26.0 + 0.6)); s.param *= mix(1.0, rib, w) * bulb; }
+      s.albedo = kind == 4 || kind == 5 ? vec3(1.0, 0.016, 0.006) : kind == 7 ? vec3(1.0, 0.36, 0.02) : vec3(1.0, 0.90, 0.72); return; }
+    // the lacquer: param holds how clean it is, in the upper half when the base underneath is metal
+    if (coat > 0.3) { s.model = MODEL_COAT; clean = clamp(clean * min(coat, 1.0), 0.02, 0.97); s.param = (metal > 0.5 ? 0.5 : 0.0) + clean * 0.49; } else if (kind == KIND_CLOTH) { s.model = MODEL_CLOTH; s.param = 0.3; } else { s.model = MODEL_PLAIN; s.param = metal; }`,
+  shadow: `if (uBlur.w > 0.5 && uBlur.y > 1.5 && int(floor(ignStill(gl_FragCoord.xy) * uBlur.y)) != int(vCopy)) discard;`,
+};
+
+const GLASS_VERTEX = `${HEAD}#define PASS_G
+${FROM_VERTEX}${VEIL_GLSL}${COMMON_CAR}${VERTEX_HEAD}
+out vec3 vRel, vNormal, vRest, vPane; out vec2 vUV; out vec4 vCol; flat out uvec2 vWhat;
+void main() { vec3 rel, prevRel, normal; ${PLACE_VERTEX} vPane = aNormal.xyz; vRel = rel; vNormal = normal; vRest = aPosition + rest; vUV = aUv; vCol = aColor; vWhat = aExtra.xy; gl_Position = uVP * vec4(rel, 1.0); }`;
+const GLASS_FRAGMENT = `${HEAD}${VEIL_GLSL}${COMMON_CAR}${SKY_GLSL}${PROBE_GLSL}${DROPS}
+in vec3 vRel, vNormal, vRest, vPane; in vec2 vUV; in vec4 vCol; flat in uvec2 vWhat; layout(location = 0) out vec4 o0; uniform vec4 uPane; // which material is window glass, how far the wind has pushed the drops, seen from inside, rain on the glass
+void main() {
+  float w = 1.0 / gl_FragCoord.w, front = inFront(gl_FragCoord.xy, w, 0.012); if (front <= 0.0) discard;
+  bool window = int(vWhat.y) == int(uPane.x); vec3 V = -normalize(vRel), N = normalize(vNormal); bool back = !gl_FrontFacing; if (back) N = -N; if (window && back && uPane.z < 0.5) discard;
+  // drops: small lenses; the light they gather comes from the side they lean to
+  vec2 lean; vec3 bent = N; float bead = dropAt(vRest, normalize(vPane), paneWet(vRest, window, uPane.w), uPane.y, lean); if (bead > 0.0) { vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), N)); bent = normalize(N + (side * lean.x + cross(N, side) * lean.y) * 1.1); }
+  vec3 S = bead > 0.0 ? bent : N, R = reflect(-V, S); float nv = saturate(dot(S, V)), F = 0.04 + 0.96 * pow(1.0 - nv, 5.0); F = window ? min(1.0, F * 1.9) : F; // two faces of the pane
+  vec3 hit = vRel + R * 24.0, c = uProbeOn > 0.5 ? probeAt(hit, R, 24.0, 0.6) : skyAt(R, 1.5); if (uPane.z > 0.5) c *= 0.35;
+  vec3 color = c * F; float alpha = window ? 0.24 + 0.10 * (1.0 - vCol.r) : 0.05; alpha = max(alpha, F * 0.8);
+  if (uSun.w > 0.0) { vec3 H = normalize(uSun.xyz + V); float nl = dot(S, uSun.xyz); if (nl > 0.0) color += uSunCol.rgb * sunShadow(vRel, N, ign(gl_FragCoord.xy)) * nl * F * ggxD(saturate(dot(S, H)), 0.0003) * 2.0; }
+  if (bead > 0.0) { vec3 T = refract(-V, S, 0.75); vec3 lit = uProbeOn > 0.5 ? probeAt(vRel + T * 20.0, T, 20.0, 1.0) : skyAt(T, 2.0); /* the world stands on its head in a drop: ground above, sky below */ color += lit * mix(0.10, 0.46, smoothstep(0.75, -0.75, lean.y)) * smoothstep(0.0, 0.45, bead); alpha = max(alpha, 0.55 * smoothstep(0.0, 0.4, bead)); }
+  // a film of dust and dried splashes
+  float big = vnoise3(vRest * 3.0), fine = vnoise3(vRest * 60.0), film = saturate(uDirt.y * (0.25 + 0.5 * big) * 0.55 + (window ? 0.0 : uDirt.x * 0.25) + uDirt.x * smoothstep(0.62, 0.9, fine * 0.6 + big * 0.4 + vCol.g * 0.25) * 0.8); if (uPane.z > 0.5) film *= 0.5; if (window && wiped(vRest) < 90.0) film *= 0.3;
+  if (film > 0.004) { vec3 E = shIrradiance(N) * openness(vRel + uCam.xyz).r; if (uSun.w > 0.0) E += uSunCol.rgb * sunShadow(vRel, N, 0.5) * saturate(abs(dot(N, uSun.xyz))) / PI; color = mix(color, uDirtCol.rgb * 1.3 * E, film); alpha = mix(alpha, 1.0, film * 0.92); }
+  float glow = !window ? uGlow[0].x * smoothstep(0.2, 0.0, vRest.z + 1.5) * smoothstep(-0.05, 0.45, qinv(uCarQuat, -V).z) * 0.02 : 0.0; /* the lamp's cover shines for those in front of the car, not for its driver */ color += vec3(1.0, 0.92, 0.78) * glow;
+  vec3 T2 = fogThrough(fogDepth(vRel)), d = -V; color = color * T2 + (fogAmbient(d) + fogSun(d)) * (1.0 - T2) * alpha; o0 = vec4(color, alpha) * front;
+}`;
+
+/** drops on the panes one looks through from the seats move with the car, not with the land behind them */
+const DROPS_VERTEX = GLASS_VERTEX.replace('out vec3 vRel,', 'out vec4 vNow, vBefore; out vec3 vRel,').replace('gl_Position = uVP * vec4(rel, 1.0); }', 'gl_Position = uVP * vec4(rel, 1.0); vNow = uVPn * vec4(rel, 1.0); vBefore = uPrevVPn * vec4(prevRel, 1.0); }');
+const DROPS_FRAGMENT = `${HEAD}${VEIL_GLSL}${COMMON_CAR}${DROPS}
+in vec4 vNow, vBefore; in vec3 vRel, vNormal, vRest, vPane; in vec2 vUV; in vec4 vCol; flat in uvec2 vWhat; layout(location = 0) out vec2 o0; uniform vec4 uPane;
+void main() { if (int(vWhat.y) != int(uPane.x) || inFront(gl_FragCoord.xy, 1.0 / gl_FragCoord.w, 0.012) < 0.5) discard; vec2 lean; if (dropAt(vRest, normalize(vPane), paneWet(vRest, true, uPane.w), uPane.y, lean) < 0.04) discard; o0 = (vNow.xy / vNow.w - vBefore.xy / vBefore.w) * 0.5; }`;
+
+/** colour of what the wheels throw up, linear */
+const DIRT: Record<PlaceId, V> = { glen: [0.105, 0.078, 0.052], jarvi: [0.17, 0.135, 0.095], fjell: [0.80, 0.84, 0.90], col: [0.12, 0.112, 0.10], terra: [0.33, 0.135, 0.058] };
+
+/** The player's car (and the ghost): poses, paint, dirt, damage, lamps. */
+export class Car implements Drawable {
+  model: CarModel | null = null; private ghostModel: CarModel | null = null; private rig: Rig; private ghostRig: Rig; private ghostOn = false; private shown = false; private inside = false; private prog: SurfacePrograms; private glassP: Program; private dropsP: Program; readonly glass: Veil;
+  private want: CarId = 'vesper'; private painted = ''; private loading: Promise<void> | null = null; private livery = (id: CarId): Livery => ({ ...CAR_SPEC[id].works, number: 21 }); private metal = 0;
+  /** mud, dust, how wet the dirt is, drops of rain on the car */ dirt = [0, 0, 0, 0]; private snow = 0; private dirtColor: V = DIRT.glen; private place: PlaceId = 'glen';
+  private dents = new Float32Array(48); private dentCount = 0; private loose = new Map<string, number>(); private lampGlow = new Float32Array(12); private heat = 0; /** seconds since the blades set off, for one stroke, between two starts */ private wiping = [99, 1, 1]; private flapSwing = 0; /** doors, 0 shut .. 1 up */ private open = 0; private bodyLean: V = [0, 0, 0]; private lastVel: V = [0, 0, 0];
+  private lodMain = 0; private time = 0; rain = 0;
+
+  constructor(private r: Renderer) {
+    this.rig = new Rig(r); this.ghostRig = new Rig(r); this.prog = compileSurface(r.g, SOLID); this.glassP = r.g.program('car:glass', GLASS_VERTEX, GLASS_FRAGMENT); this.dropsP = r.g.program('car:drops', DROPS_VERTEX, DROPS_FRAGMENT); this.glass = { order: 50, draw: c => this.drawGlass(c), motion: c => this.moveDrops(c) };
+  }
+  /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
+  async choose(id: CarId) {
+    this.want = id; if (this.model?.id === id) return; if (this.loading) await this.loading.catch(() => {}); if (this.model?.id === this.want || this.loading) return;
+    this.loading = (async () => { const m = await CarModel.load(this.r.g, this.want), old = this.model; this.model = m; this.painted = ''; this.repaint(); this.rig.restart(); if (old && old !== this.ghostModel) old.dispose(); })();
+    try { await this.loading; } finally { this.loading = null; }
+    if (this.model?.id !== this.want) await this.choose(this.want); // somebody chose again in the meantime
+  }
+  /** resolves once the car that is wanted stands there, however often somebody changed their mind */
+  async ready() { for (let i = 0; i < 9 && this.model?.id !== this.want; i++) await (this.loading ?? this.choose(this.want)); }
+  /** every car has its own colours: the one that is still standing there keeps them until the next has arrived */
+  look(livery: (id: CarId) => Livery, metal: number) { this.livery = livery; this.metal = metal; this.repaint(); }
+  private repaint() { const m = this.model; if (!m) return; const livery = this.livery(m.id), key = JSON.stringify([m.id, livery, this.metal]); if (key === this.painted) return; this.painted = key; m.paint(livery, this.metal); }
+  stage(place: PlaceId) { this.place = place; this.dirtColor = DIRT[place]; }
+  /** clean, whole and with nobody in it for the length of `work`, whatever the run that is still going on has done to it */
+  asNew(work: () => void) {
+    const { dirt, snow, dents, loose, heat, lastVel, bodyLean } = this; this.dirt = [0, 0, 0, 0]; this.snow = 0; this.dents = NONE; this.loose = new Map(); this.heat = 0; this.lastVel = [0, 0, 0]; this.bodyLean = [0, 0, 0]; this.parked = true;
+    try { work(); } finally { Object.assign(this, { dirt, snow, dents, loose, heat, lastVel, bodyLean, parked: false }); }
+  }
+  /** clean and whole */
+  reset() { this.dirt = [0, 0, 0, 0]; this.snow = 0; this.dents.fill(0); this.dentCount = 0; this.loose.clear(); this.heat = 0; this.rig.restart(); this.ghostRig.restart(); }
+
+  private knock(e: SimEvent, car: VehicleState) {
+    if (e.type !== 'impact' || e.kind === 5 || e.speed < 2.5) return; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], p = qturn(inv, [e.pos[0] - car.pos[0], e.pos[1] - car.pos[1], e.pos[2] - car.pos[2]]), n = qturn(inv, e.normal);
+    const hard = Math.min(1, (e.speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(0.95, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++;
+    this.dents.set([...at, 0.45 + 0.45 * hard, n[0], n[1] * 0.3, n[2], 0.03 + 0.11 * hard], i * 8);
+    for (const name of Object.keys(LOOSE)) { const k = this.model?.index.get(name); if (k === undefined) continue; const side = /_(F|R)L$|_L$/.test(name) ? -1 : /_(F|R)R$|_R$/.test(name) ? 1 : 0, z = /bonnet|bumper_F/.test(name) ? -1.7 : /bootlid|bumper_R|wing/.test(name) ? 1.8 : /door_F|mirror/.test(name) ? -0.3 : 0.7, d = Math.hypot((side ? side * 0.85 : at[0] * 0.3) - at[0], z - at[2]); if (d < 0.95) this.loose.set(name, Math.min(1, (this.loose.get(name) ?? 0) + hard * (1.1 - d) * 0.9)); }
+  }
+
+  /** once per picture, before anything is drawn */
+  update(f: SceneFrame) {
+    const m = this.model, car = f.car; this.shown = !!car && !!m; this.time += f.dt; if (f.camera.cut) { this.rig.restart(); this.ghostRig.restart(); } this.inside = f.camera.mode === 'cockpit';
+    if (f.camera.cut && !f.doors) this.open = 0; else this.open = Math.max(0, Math.min(1, this.open + (f.doors ? 1 : -1) * f.dt / 1.5));
+    if (car && m) {
+      for (const e of f.events) this.knock(e, car); this.soil(car, f.dt); this.lamps(f);
+      const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease;
+      const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed);
+      this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      const b = this.r.main; void b;
+    }
+    this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
+  }
+  private ghostFor(g: CarPose): CarModel | null { const id = g.car ?? this.model?.id; if (!id || id === this.model?.id) return this.model; if (this.ghostModel?.id === id) return this.ghostModel; if (!this.ghostLoading) { this.ghostLoading = true; void CarModel.load(this.r.g, id).then(m => { m.paint(this.livery(id), this.metal); if (this.ghostModel && this.ghostModel !== this.model) this.ghostModel.dispose(); this.ghostModel = m; }).finally(() => { this.ghostLoading = false; }); } return this.model; }
+  private ghostLoading = false; private parked = false;
+
+  private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
+    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'];
+    rig.set(m.parts, pos, quat, p => {
+      const n = p.name; let q: Quat = p.turn, at: V = p.at; if (ghost && /interior|crew|hands|needle/.test(n)) return n === 'interior' || n.startsWith('crew') ? { q, at } : null;
+      if (n.startsWith('wheel_') || n.startsWith('caliper_')) { const k = order.indexOf(n.slice(-2)), w = wheels[k]; at = [at[0], at[1] + w.travel, at[2]]; q = qaxis(0, 1, 0, w.steer); if (n[0] === 'w') q = qmul(q, qaxis(1, 0, 0, -(w.spin % (Math.PI * 2)))); return { q, at }; }
+      if (n === 'steering_wheel' || n === 'hands') { if (n === 'hands' && !this.inside) return null; return { q: qmul(q, qaxis(...p.axis, car?.handwheel ?? 0)), at }; }
+      if (this.parked && n.startsWith('crew')) return null; if (n === 'crew_driver') return this.inside ? null : { q: qaxis(0, 0, 1, this.bodyLean[0] * 0.004), at }; if (n === 'crew_codriver') return { q: qaxis(0, 0, 1, this.bodyLean[0] * 0.004), at };
+      if (n.startsWith('needle_') && car) { const s = m.needles[n === 'needle_rpm' ? 'rpm' : 'speed'], v = n === 'needle_rpm' ? car.rpm : Math.abs(car.speed) * 3.6; return { q: qmul(q, qaxis(...p.axis, s[0] + (s[1] - s[0]) * Math.min(1.05, v / s[2]))), at }; }
+      if (n.startsWith('flap_') && car) return { q: qaxis(1, 0, 0, -this.flapSwing * (n[5] === 'F' ? 0.7 : 1)), at };
+      if (n.startsWith('wiper_')) { const w = m.wipers.find(x => m.parts[x.part].name === n); if (w && this.wiping[0] < this.wiping[1] && car) return { q: qmul(qaxis(...w.axis, w.sweep * (0.5 - 0.5 * Math.cos(this.wiping[0] / this.wiping[1] * Math.PI * 2))), q), at }; }
+      const hinge = car && this.open > 0 ? m.hinges.get(n) : undefined; if (hinge) { const k = this.open, a = hinge.angle * k * k * k * (k * (k * 6 - 15) + 10), R = qaxis(...hinge.axis, a), d = qturn(R, [at[0] - hinge.pivot[0], at[1] - hinge.pivot[1], at[2] - hinge.pivot[2]]); return { q: qmul(R, q), at: [d[0] + hinge.pivot[0], d[1] + hinge.pivot[1], d[2] + hinge.pivot[2]] }; }
+      const loose = car ? this.loose.get(n) : undefined; if (loose) { const L = LOOSE[n], rattle = 1 + 0.35 * Math.sin(t * 23 + p.at[0] * 9) * Math.min(1, Math.abs(car!.speed) / 12), a = L.swing * loose * rattle; return { q: qmul(qaxis(...L.axis, a), q), at: [at[0], at[1] - L.drop * loose, at[2]] }; }
+      return { q, at };
+    });
+    // spinning is blurred by drawing the wheel several times, so for the motion of the picture the wheel only moves with the car
+    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = w.spinRate ?? 0, turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) > 0.06) rig.before(i, qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin % (Math.PI * 2)))))); });
+    (rig as Rig & { copies: number }).copies = fast > 0.06 ? WHEEL_COPIES : 1; rig.send();
+  }
+
+  /** how far the wind has pushed the big drops up the screen, metres; below about 50 km/h they run down again */ private creep = 0;
+  /** the wipers run through heavy rain, and now and then in drizzle and mist */
+  private sweep(dt: number, speed: number) {
+    this.creep += dt * 0.10 * Math.max(-0.3, Math.min(1, (speed * speed - 200) / 700));
+    const w = this.wiping; w[0] = Math.min(98, w[0] + dt); if (w[0] < w[2] || (this.rain < 0.05 && this.dirt[3] < 0.15)) return;
+    w[0] = 0; w[1] = (this.model?.wipers.length === 1 ? 1.25 : 1) / (0.9 + this.rain * 0.7); w[2] = w[1] + (this.rain > 0.3 ? 0 : 3.2);
+  }
+
+  private soil(car: VehicleState, dt: number) {
+    if (dt <= 0) return; const d = this.dirt, v = Math.abs(car.speed), cap = (i: number, x: number, top = 1) => { if (d[i] < top) d[i] = Math.min(top, d[i] + x * dt); };
+    for (const w of car.wheels) { if (!w.contact) continue; const s = w.surface, throwing = v * 0.0011 + Math.abs(w.slipLong) * 0.0007 + Math.abs(w.slipLat) * 0.0009;
+      if (s === 7 || s === 8) this.snow = Math.min(1, this.snow + throwing * dt * 0.9); else if (s === 2) cap(0, throwing * 2.4); else if (s === 13) { cap(0, throwing * 1.2, 0.6); d[1] = Math.max(0, d[1] - dt * 0.02); d[2] = Math.min(1, d[2] + dt * 0.3); } else if (s === 0 || s === 1 || s === 3 || s === 10 || s === 11) { if (w.wet > 0.3) { cap(0, throwing * 0.75, 0.85); cap(1, throwing * 0.5, 0.5); } else { cap(1, throwing * 1.1); cap(0, throwing * 0.12, 0.35); } } else if (s === 4) cap(1, throwing * 1.6); else if (s === 6) cap(1, throwing * 0.25, 0.4); }
+    const wetAir = this.r.air.wet; d[2] += (Math.max(wetAir * 0.8, this.rain) - d[2]) * (1 - Math.exp(-dt * 0.15)); d[3] += (Math.max(this.rain, wetAir > 0.6 ? 0.35 : 0) - d[3]) * (1 - Math.exp(-dt * 0.4));
+    this.heat += (Math.max(0, car.brake * Math.min(1, v / 22)) - this.heat) * (1 - Math.exp(-dt * (car.brake > 0.1 ? 0.55 : 0.35)));
+  }
+  /** red turns salmon on film as soon as it is overexposed: under a dark sky the tail lamps are dimmed more than the head lamps */
+  private lamps(f: SceneFrame) { const g = this.lampGlow, L = f.lights, k = Math.min(1, (this.r.air.lampPower ?? 14) / 14); g[0] = L.head ? 34 * k : 0; g[1] = L.head ? 40 * k : 0; const red = Math.pow(k, 2.4); g[2] = L.head ? 1.6 * red : 0; g[3] = L.brake ? 6.5 * red : L.head ? 0.25 * red : 0; g[4] = L.reverse ? 9 * k : 0; g[5] = 0; g[6] = Math.max(0, this.heat - 0.35) * 1.3; g[7] = L.head && this.r.air.lampPower ? 0.18 / this.r.air.exposure * this.dials : 0; }
+  /** how bright the lit instruments are, next to the middle grey of the scene */ dials = 1.6;
+
+  // ---------------------------------------------------------------------------------------------- drawing
+  private eye(pass: 'g' | 'shadow' | 'probe', i: number): ArrayLike<number> { return pass === 'g' ? this.r.view.pos : pass === 'shadow' ? this.r.shadows.cascades[i].pos : this.r.probe.views[i].pos; }
+  private seen: boolean[] = [];
+  collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }) {
+    const p = this.rig.pos; if (kind === 'probe' || (kind === 'shadow' && index > 3)) return; const x = p[0] - v.pos[0], y = p[1] + 0.6 - v.pos[1], z = p[2] - v.pos[2]; this.seen[kind === 'main' ? 0 : 1 + index] = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, 2.9);
+    if (kind === 'main') { const d = Math.hypot(x, y, z) * (this.r.view.fov / 1.0); this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
+  }
+  private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
+    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos, sp = CAR_SPEC[m.id].paint; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents);
+    if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
+    p.t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, sp === 'colours' ? 0 : 1, ghost ? 0 : this.snow);
+  }
+  /** how much of the ghost one sees: less and less when it is right beside or inside one's own car */
+  private ghostLook() { const a = this.rig.pos, b = this.ghostRig.pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
+  private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number) {
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (l.wheels[4] > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); g.draw(l.solid, copies, l.wheels[0], l.wheels[4] - l.wheels[0]); }
+  }
+  draw(pass: 'g' | 'shadow' | 'probe', index: number) {
+    if (pass === 'probe' || (pass === 'shadow' && index > 3)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');
+    if (m && this.shown && this.seen[pass === 'g' ? 0 : 1 + index]) { this.bindBody(p.use(), m, this.rig, this.eye(pass, index), false); this.drawSolid(p, m, this.rig, pass === 'g' ? this.lodMain : index === 0 ? Math.min(1, this.lodMain) : index === 1 ? 1 : 2); }
+    if (pass === 'g' && this.ghostOn) { const gm = this.ghostModel ?? this.model; if (gm) { this.bindBody(p.use(), gm, this.ghostRig, this.eye(pass, 0), true); this.drawSolid(p, gm, this.ghostRig, 1); } }
+  }
+  private pane(p: Program, m: CarModel) {
+    const w = WIPERS, n = Math.min(2, m.wipers.length); for (let i = 0; i < n; i++) { const q = m.wipers[i]; w.set([...q.at, q.reach * (n === 1 ? 1.25 : 1.08) /* the stream of air keeps a little more clear than the blade itself */, ...q.axis, q.sweep, ...q.rest, q.reach * 0.26], i * 12); }
+    p.f('uBlur', 0, 1, 0, 0).f('uPane', m.names.indexOf('glass'), this.creep, this.inside ? 1 : 0, this.dirt[3]).v('uWiper', w).f('uWipeT', this.wiping[0], this.wiping[1], this.wiping[2], n);
+  }
+  private drawGlass(c: VeilContext) {
+    const m = this.model; if (!m || !this.shown || !this.seen[0]) return; const p = this.glassP.use(), g = c.g; c.bind(p); this.r.probe.bind(p, this.r.view.pos); p.t('uSky', this.r.sky.tex).f('uSkyTurn', this.r.sky.turn);
+    this.bindBody(p, m, this.rig, this.r.view.pos, false); this.pane(p, m); g.draw(m.lods[Math.min(1, this.lodMain)].glass);
+  }
+  private moveDrops(c: VeilContext) {
+    const m = this.model; if (!m || !this.shown || !this.inside || this.dirt[3] < 0.02) return; const p = this.dropsP.use(); c.bind(p); this.bindBody(p, m, this.rig, this.r.view.pos, false); this.pane(p, m); c.g.draw(m.lods[Math.min(1, this.lodMain)].glass);
+  }
+  /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
+  get glow(): ArrayLike<number> { return this.lampGlow; }
+  get soilColor(): V { return this.dirtColor; }
+  get where(): { pos: V; quat: Quat; on: boolean } { return { pos: this.rig.pos, quat: this.rig.quat, on: this.shown }; }
+}
+const NONE = new Float32Array(48), GHOST_GLOW = new Float32Array(12), WIPERS = new Float32Array(24); void bindShadow;

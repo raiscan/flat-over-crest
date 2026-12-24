@@ -1,0 +1,402 @@
+/** Loading, results, the replay bar and photo mode. */
+
+import type { StageSpec } from '../contracts.ts';
+import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
+import { Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
+import { css } from './css.ts';
+import { clear, h, toggle } from './dom.ts';
+import { LOOK_NAME, delta, distance, medalWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
+import { emblem, icon, medalDisc } from './glyphs.ts';
+import { RouteMap } from './route.ts';
+import { Shots } from './stages.ts';
+
+export const RACE_CSS = css`
+/* ---------- loading */
+.foc-loading { background: #060809; }
+.foc-loading .what { position: absolute; left: 0; top: 34%; width: 760u; }
+.foc-loading .what .foc-h1 { margin-top: 18u; }
+.foc-loading .what .facts { margin-top: 22u; }
+.foc-loading .tip { position: absolute; left: 0; bottom: 92u; width: 700u; }
+.foc-loading .tip p { font-size: 31u; line-height: 1.3; margin-top: 12u; }
+.foc-loading .foc-map { position: absolute; left: 820u; right: 0; top: 40u; bottom: 96u; }
+.foc-loading .bar { position: absolute; left: 0; right: 0; bottom: 0; }
+.foc-loading .bar .track { height: var(--hairline); background: var(--hair); position: relative; margin-top: 14u; }
+.foc-loading .bar .track i { position: absolute; left: 0; top: -2u; height: 5u; width: 100%; background: var(--sig); transform-origin: left; transform: scaleX(0); transition: transform .35s ease; }
+.foc-loading .bar .row { display: flex; justify-content: space-between; }
+.foc-loading .foc-emblem { position: absolute; left: 0; top: 0; width: 44u; height: 44u; }
+
+/* ---------- results */
+.foc-results .top { position: absolute; left: 0; top: 96u; }
+.foc-results .bigtime { display: flex; align-items: center; gap: 34u; margin-top: 10u; }
+.foc-results .bigtime .t { font: 600 216u/.9 'FOC Cond', sans-serif; letter-spacing: -.005em; }
+.foc-results .bigtime .foc-medal { width: 104u; height: 104u; }
+.foc-results .medalword { font: 600 44u/1 'FOC Cond', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.foc-results .medalword small { display: block; font: 500 22u/1 'FOC Cond', sans-serif; letter-spacing: .16em; color: var(--dim); margin-top: 10u; }
+.foc-results .record { display: inline-block; background: var(--sig); color: #111; font: 600 26u/1 'FOC Cond', sans-serif; letter-spacing: .2em; text-transform: uppercase; padding: 11u 18u 10u; margin-top: 22u; }
+.foc-results .tables { position: absolute; left: 0; right: 0; top: 472u; display: grid; grid-template-columns: 760u 1fr 520u; }
+.foc-results .foc-trow .d { width: 150u; text-align: right; font: 600 34u/1 'FOC Cond', sans-serif; }
+.foc-results .foc-trow .d.good { color: var(--good); } .foc-results .foc-trow .d.bad { color: var(--bad); }
+.foc-results .foc-trow .t { width: 170u; text-align: right; }
+.foc-results .foc-trow.me .k, .foc-results .foc-trow.me .t { color: var(--sig); }
+.foc-results .hd { height: 40u; display: flex; align-items: flex-start; border-bottom: var(--hairline) solid var(--hair); }
+.foc-actions { position: absolute; left: 0; bottom: 78u; display: flex; gap: 56u; }
+.foc-action { font: 600 50u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; opacity: .5; padding: 10u 0 14u; border-bottom: 6u solid transparent; pointer-events: auto; transition: opacity .2s, border-color .2s; white-space: nowrap; }
+.foc-action.is-focus { opacity: 1; border-bottom-color: var(--sig); }
+.foc.compact .foc-results .top { top: 56u; }
+.foc.compact .foc-results .bigtime { margin-top: 4u; gap: 26u; }
+.foc.compact .foc-results .bigtime .t { font-size: 112u; }
+.foc.compact .foc-results .bigtime .foc-medal { width: 64u; height: 64u; }
+.foc.compact .foc-results .medalword { font-size: 36u; }
+.foc.compact .foc-results .record { margin-top: 8u; font-size: 22u; padding: 9u 14u 8u; }
+.foc.compact .foc-results .tables { top: 250u; grid-template-columns: 560u 1fr 420u; }
+.foc.compact .foc-results .hd { height: 30u; }
+.foc.compact .foc-results .tables .foc-trow { height: 36u; font-size: 22u; }
+.foc.compact .foc-results .tables .foc-trow .t, .foc.compact .foc-results .tables .foc-trow .d { font-size: 26u; }
+.foc.compact .foc-results .tables .foc-trow .foc-medal { width: 20u; height: 20u; }
+.foc.compact .foc-results .small { display: none; }
+.foc.compact .foc-results .foc-prompts { display: none; }
+.foc.compact .foc-actions { bottom: 0; gap: 44u; }
+.foc.compact .foc-action { font-size: 36u; padding: 8u 0 10u; border-bottom-width: 5u; }
+.foc.compact .foc-loading .what { top: 22%; width: 620u; }
+.foc.compact .foc-loading .what .foc-h1 { font-size: 78u; }
+.foc.compact .foc-loading .tip { bottom: 76u; width: 600u; }
+.foc.compact .foc-loading .tip p { font-size: 26u; }
+.foc.compact .foc-loading .foc-map { left: 660u; top: 10u; bottom: 80u; }
+
+/* ---------- replay bar */
+.foc-replay .barbox { position: absolute; left: 0; right: 0; bottom: 0; height: 150u; }
+.foc-replay .line { position: absolute; left: 0; right: 0; top: 0; height: 30u; pointer-events: auto; cursor: pointer; }
+.foc-replay .line::before { content: ''; position: absolute; left: 0; right: 0; top: 14u; height: var(--hairline); background: var(--hair); }
+.foc-replay .line i { position: absolute; left: 0; top: 12u; height: 5u; width: 100%; background: var(--sig); transform-origin: left; transform: scaleX(0); }
+.foc-replay .line b { position: absolute; left: -7u; top: 7u; width: 14u; height: 14u; background: var(--ink); border-radius: 50%; }
+.foc-replay .info { position: absolute; left: 0; top: 46u; display: flex; align-items: baseline; gap: 34u; }
+.foc-replay .info .t { font: 600 60u/1 'FOC Cond', sans-serif; }
+.foc-replay .info .t small { font-size: 32u; color: var(--dim); font-weight: 500; }
+.foc-replay .tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 14u; }
+.foc-replay .tag i { width: 16u; height: 16u; border-radius: 50%; background: var(--bad); }
+.foc-replay .foc-prompts { bottom: 4u; }
+
+/* ---------- photo mode */
+.foc-photo .col { position: absolute; right: 0; top: 96u; width: 620u; }
+.foc-photo .frame { position: absolute; inset: 0; pointer-events: none; }
+.foc-photo .frame i { position: absolute; background: rgba(243,240,232,.3); }
+.foc-photo .frame i:nth-child(1), .foc-photo .frame i:nth-child(2) { top: 0; bottom: 0; width: 1px; }
+.foc-photo .frame i:nth-child(1) { left: 33.333%; } .foc-photo .frame i:nth-child(2) { left: 66.666%; }
+.foc-photo .frame i:nth-child(3), .foc-photo .frame i:nth-child(4) { left: 0; right: 0; height: 1px; }
+.foc-photo .frame i:nth-child(3) { top: 33.333%; } .foc-photo .frame i:nth-child(4) { top: 66.666%; }
+.foc-photo.clean > * { opacity: 0; }
+.foc-photo > * { transition: opacity .25s ease; }
+.foc-photo .foc-row .v .txt { min-width: 220u; }
+.foc.compact .foc-photo .col { top: 58u; width: 500u; }
+.foc.compact .foc-replay .barbox { height: 124u; }
+.foc.compact .foc-replay .info { top: 36u; gap: 24u; }
+.foc.compact .foc-replay .info .t { font-size: 46u; }
+`;
+
+// ------------------------------------------------------------------------------------------------ loading
+
+const TIPS = [
+  'The more the arrow bends, the slower the corner.',
+  'Green signs: keep your foot down. Red signs: brake hard.',
+  'Slow in, fast out. Do your braking in a straight line, before the corner.',
+  'Six is a fast corner. One is a slow one. A hairpin is slower still.',
+  'Over a crest the car goes light. Keep the steering straight until it lands.',
+  'Stuck in the trees? Reset, and the car is put back on the road.',
+  'Puddles tug at the steering. Hold the wheel firmly through them.',
+  'Lift off the throttle to tuck the nose into a corner.',
+  'A quick pull on the handbrake swings the tail round a hairpin.',
+  'Every stage has three medal times. A clean run is nearly always a quick one.',
+];
+
+export class LoadingScreen implements Screen {
+  readonly el: HTMLElement;
+  private placeEl = h('div', 'foc-label sig');
+  private name = h('div', 'foc-h1');
+  private facts = h('div', 'foc-label facts');
+  private tip = h('p', '');
+  private label = h('span', 'foc-label');
+  private pct = h('span', 'foc-label foc-num');
+  private fill = h('i');
+  private map = new RouteMap(900);
+  private shots = new Shots();
+  private tipIdx = 0;
+  private hasMap = false;
+  private done = 0;
+  private serial = 0;
+  constructor(private ctx: Ctx) {
+    try { this.tipIdx = Number(localStorage.getItem('foc.ui.tip')) || 0; } catch { /* fine */ }
+    this.el = h('div', 'foc-screen foc-loading', ...this.shots.els, h('div', 'foc-shade wide'),
+      h('div', 'foc-safe', emblem(),
+        h('div', 'what', this.placeEl, this.name, this.facts),
+        h('div', 'tip', h('div', 'foc-label', 'Co-driver says'), this.tip),
+        this.map.el,
+        h('div', 'bar', h('div', 'row', this.label, this.pct), h('div', 'track', this.fill))));
+  }
+  begin(spec: StageSpec): void {
+    this.placeEl.textContent = whereabouts(spec);
+    this.name.textContent = spec.name;
+    this.facts.textContent = `${distance(spec.length, this.ctx.settings().units)}  \u00b7  ${LOOK_NAME[spec.look]}`;
+    this.tip.textContent = TIPS[this.tipIdx % TIPS.length];
+    this.tipIdx++;
+    try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ }
+    this.map.clear(); this.hasMap = false;
+    const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
+    this.shots.show((own.find(q => q.id === spec.id) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null);
+    this.progress(0, 'Unfolding the map');
+    const mine = ++this.serial;
+    this.ctx.host.preview(spec).then(p => { if (mine === this.serial) this.setPreview(p); }, () => { /* no map */ });
+  }
+  setPreview(p: StagePreview): void {
+    if (this.hasMap) return;
+    this.hasMap = true;
+    this.map.draw(p, false, true);
+    // one frame later, so that the line starts from nothing and draws up to where the work has got to
+    requestAnimationFrame(() => this.map.setProgress(Math.max(0.04, this.done)));
+  }
+  progress(done: number, label: string): void {
+    this.done = done < 0 ? 0 : done > 1 ? 1 : done;
+    this.fill.style.transform = `scaleX(${this.done.toFixed(3)})`;
+    this.label.textContent = label;
+    this.pct.textContent = Math.round(this.done * 100) + '%';
+    if (this.hasMap) this.map.setProgress(this.done);
+  }
+  nav(): void { /* nothing to do while loading */ }
+}
+
+// ------------------------------------------------------------------------------------------------ results
+
+export class ResultsScreen implements Screen {
+  readonly el: HTMLElement;
+  private safe = h('div', 'foc-safe');
+  private prompts: Prompts;
+  private actions: { label: string; act: () => void; el: HTMLElement }[] = [];
+  private focusIdx = 0;
+  private since = 0;
+  data: ResultsData | null = null;
+  constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; replay: () => void; retry: () => void; quit: () => void }) {
+    this.prompts = new Prompts(ctx);
+    this.el = h('div', 'foc-screen foc-results', h('div', 'foc-shade full'), this.safe);
+  }
+  show(d: ResultsData): void {
+    this.data = d;
+    const units = this.ctx.settings().units;
+    clear(this.safe);
+    const medalText = h('div', 'medalword', medalWord(d.medal));
+    const nextMedal = d.medal === 'gold' ? null : d.medal === 'silver' ? 'gold' : d.medal === 'bronze' ? 'silver' : 'bronze';
+    if (nextMedal && d.medals[nextMedal] > 0) medalText.appendChild(h('small', '', `${delta(d.time - d.medals[nextMedal]).replace('+', '')} s from ${nextMedal}`));
+    const top = h('div', 'top',
+      h('div', 'foc-label sig rise', `${whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
+      h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), medalText),
+      d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
+    top.children[1]?.setAttribute('style', '--i:2'); top.children[2]?.setAttribute('style', '--i:5');
+
+    const splits = h('div', 'rise'); splits.style.setProperty('--i', '6');
+    const against = d.against === 'none' ? '' : d.against === 'best' ? 'Against your best' : 'Against ' + d.against;
+    splits.appendChild(h('div', 'hd', h('span', 'foc-label', 'Splits'), h('span', 'foc-label', against)));
+    splits.firstElementChild!.setAttribute('style', 'justify-content: space-between');
+    d.splits.forEach((sp, i) => {
+      const last = i === d.splits.length - 1;
+      const has = sp.delta === sp.delta && d.against !== 'none';
+      splits.appendChild(h('div', 'foc-trow', h('span', 'k', last ? 'Finish' : 'Split ' + (i + 1)), h('span', 't', stageTime(sp.time)),
+        h('span', 'd ' + (has ? (sp.delta < 0 ? 'good' : 'bad') : ''), has ? delta(sp.delta) : '')));
+    });
+    if (d.penalty > 0) splits.appendChild(h('div', 'foc-trow', h('span', 'k', 'Penalties'), h('span', 't', ''), h('span', 'd bad', '+' + d.penalty.toFixed(0) + ' s')));
+
+    const targets = h('div', 'rise'); targets.style.setProperty('--i', '8');
+    targets.appendChild(h('div', 'hd', h('span', 'foc-label', 'Times to beat')));
+    const rows: { k: string; t: number; medal: 'gold' | 'silver' | 'bronze' | null; me?: boolean }[] = [
+      { k: 'Gold', t: d.medals.gold, medal: 'gold' }, { k: 'Silver', t: d.medals.silver, medal: 'silver' }, { k: 'Bronze', t: d.medals.bronze, medal: 'bronze' },
+    ];
+    rows.push({ k: 'This run', t: d.time, medal: null, me: true });
+    if (d.previousBest !== null) rows.push({ k: 'Your best before', t: d.previousBest, medal: null });
+    rows.sort((a, b) => a.t - b.t);
+    for (const r of rows) {
+      if (!(r.t > 0)) continue;
+      targets.appendChild(h('div', 'foc-trow' + (r.me ? ' me' : ''), r.medal ? medalDisc(r.medal) as unknown as Node : null, h('span', 'k', r.k), h('span', 't', stageTime(r.t))));
+    }
+    const small: string[] = [];
+    if (d.topSpeed > 0) small.push(`Top speed ${speedValue(d.topSpeed, units)} ${units === 'mph' ? 'mph' : 'km/h'}`);
+    if (d.longestJump > 0) small.push(`Longest jump ${units === 'mph' ? Math.round(d.longestJump * 3.28084) + ' ft' : d.longestJump.toFixed(0) + ' m'}`);
+    if (small.length) targets.appendChild(h('div', 'foc-label small', small.join('  \u00b7  '))).setAttribute('style', 'margin-top: calc(var(--u)*22)');
+
+    const bar = h('div', 'foc-actions rise'); bar.style.setProperty('--i', '10');
+    this.actions = [];
+    const action = (label: string, act: () => void) => {
+      const i = this.actions.length;
+      const el = h('button', 'foc-action', label); el.type = 'button';
+      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i); });
+      el.addEventListener('click', () => { this.focus(i); this.ctx.host.sound('select'); act(); });
+      this.actions.push({ label, act, el }); bar.appendChild(el);
+    };
+    const next = d.next;
+    if (next) action('Next stage', () => this.on.next(next));
+    action('Try again', this.on.retry);
+    action('Watch the replay', this.on.replay);
+    action('Menu', this.on.quit);
+    this.focusIdx = -1;
+    // after a medal the natural next step is the next stage; without one it is another go
+    this.focus(next && d.medal ? 0 : next ? 1 : 0);
+
+    this.safe.appendChild(pageHead('Stage complete'));
+    this.safe.appendChild(top);
+    this.safe.appendChild(h('div', 'tables', splits, h('div', ''), targets));
+    this.safe.appendChild(bar);
+    this.safe.appendChild(this.prompts.el);
+    this.refresh();
+  }
+  private focus(i: number): void {
+    const n = this.actions.length;
+    i = (i + n) % n;
+    if (this.focusIdx >= 0 && i !== this.focusIdx) this.ctx.host.sound('move');
+    this.focusIdx = i;
+    this.actions.forEach((a, k) => toggle(a.el, 'is-focus', k === i));
+  }
+  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
+  enter(): void {
+    const d = this.data;
+    this.since = performance.now();
+    if (!d) return;
+    this.ctx.host.sound(d.record ? 'record' : d.medal ? 'medal' : 'finish');
+  }
+  nav(input: NavInput): void {
+    if (performance.now() - this.since < 1100) return; // the fingers are still driving
+    if (input === 'left' || input === 'up') this.focus(this.focusIdx - 1);
+    else if (input === 'right' || input === 'down') this.focus(this.focusIdx + 1);
+    else if (input === 'ok') { this.ctx.host.sound('select'); this.actions[this.focusIdx]?.act(); }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ replay bar
+
+const SPEEDS = [0.25, 0.5, 1, 2, 4];
+
+export class ReplayScreen implements Screen {
+  readonly el: HTMLElement;
+  private prompts: Prompts;
+  private fill = h('i');
+  private knob = h('b');
+  private line = h('div', 'line');
+  private tNow = document.createTextNode('0:00');
+  private tAll = document.createTextNode(' / 0:00');
+  private speed = document.createTextNode('');
+  private cam = document.createTextNode('');
+  private state = document.createTextNode('Replay');
+  private lSec = -1; private lDur = -1; private lFrac = -1; private lSpeed = -1; private lCam = ''; private lPlay: boolean | null = null;
+  private lineW = 1; private curSpeed = 1; private duration = 1;
+  constructor(private ctx: Ctx, private exit: () => void) {
+    this.prompts = new Prompts(ctx, 'right');
+    this.line.appendChild(this.fill); this.line.appendChild(this.knob);
+    const t = h('div', 't foc-num'); t.appendChild(this.tNow);
+    const small = h('small', ''); small.appendChild(this.tAll); t.appendChild(small);
+    const sp = h('div', 'foc-label'); sp.appendChild(this.speed);
+    const cam = h('div', 'foc-label'); cam.appendChild(this.cam);
+    const tag = h('div', 'tag foc-label', h('i')); tag.appendChild(this.state);
+    this.el = h('div', 'foc-screen foc-replay pass', h('div', 'foc-shade foot'),
+      h('div', 'foc-safe', tag, h('div', 'barbox', this.line, h('div', 'info', t, sp, cam), this.prompts.el)));
+    this.line.addEventListener('pointerdown', e => {
+      const r = this.line.getBoundingClientRect();
+      ctx.host.replay({ type: 'seek', time: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * this.duration });
+    });
+    this.refresh();
+  }
+  refresh(): void {
+    this.prompts.set([{ nav: 'ok', label: 'Play / pause' }, { nav: 'left', label: 'Speed' }, { nav: 'left', label: 'Slower', only: 'pointer' }, { nav: 'right', label: 'Faster', only: 'pointer' },
+      { nav: 'tabR', label: 'Camera' }, { nav: 'back', label: 'Done' }]);
+  }
+  enter(): void { this.lineW = this.line.getBoundingClientRect().width || 1; this.lFrac = -1; }
+  frame(f: ReplayFrame): void {
+    this.curSpeed = f.speed; this.duration = f.duration;
+    const sec = Math.floor(f.time);
+    if (sec !== this.lSec) { this.lSec = sec; this.tNow.data = stageTimeWhole(sec); }
+    const dur = Math.floor(f.duration);
+    if (dur !== this.lDur) { this.lDur = dur; this.tAll.data = ' / ' + stageTimeWhole(dur); }
+    const fq = f.duration > 0 ? Math.round(Math.min(1, Math.max(0, f.time / f.duration)) * 1000) : 0;
+    if (fq !== this.lFrac) {
+      this.lFrac = fq;
+      this.fill.style.transform = 'scaleX(' + fq / 1000 + ')';
+      this.knob.style.transform = 'translateX(' + (fq / 1000 * this.lineW).toFixed(1) + 'px)';
+    }
+    if (f.speed !== this.lSpeed) { this.lSpeed = f.speed; this.speed.data = f.speed === 1 ? 'Full speed' : f.speed < 1 ? 'Slow motion \u00d7' + f.speed : 'Fast \u00d7' + f.speed; }
+    if (f.cameraName !== this.lCam) { this.lCam = f.cameraName; this.cam.data = 'Camera \u00b7 ' + f.cameraName; }
+    if (f.playing !== this.lPlay) { this.lPlay = f.playing; this.state.data = f.playing ? 'Replay' : 'Replay \u00b7 paused'; }
+  }
+  nav(input: NavInput): void {
+    const host = this.ctx.host;
+    switch (input) {
+      case 'ok': case 'start': host.replay({ type: 'toggle' }); break;
+      case 'left': case 'right': {
+        const i = SPEEDS.indexOf(this.curSpeed), k = Math.min(SPEEDS.length - 1, Math.max(0, (i < 0 ? 2 : i) + (input === 'left' ? -1 : 1)));
+        host.replay({ type: 'speed', value: SPEEDS[k] }); break;
+      }
+      case 'up': host.replay({ type: 'step', seconds: 10 }); break;
+      case 'down': host.replay({ type: 'step', seconds: -10 }); break;
+      case 'tabL': host.replay({ type: 'camera', step: -1 }); break;
+      case 'tabR': host.replay({ type: 'camera', step: 1 }); break;
+      case 'back': host.sound('back'); host.replay({ type: 'exit' }); this.exit(); break;
+    }
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ photo mode
+
+const FOCALS = [14, 18, 24, 28, 35, 50, 70, 85, 105, 135, 200];
+const APERTURES = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16];
+const FILTER_NAME: Record<PhotoFilter, string> = { none: 'Natural', slide: 'Slide film', evening: 'Warm evening', cold: 'Cold morning', mono: 'Black and white', faded: 'Faded print' };
+
+export class PhotoScreen implements Screen {
+  readonly el: HTMLElement;
+  private form: Form;
+  private prompts: Prompts;
+  readonly params: PhotoParams = { focal: 50, aperture: 4, exposure: 0, filter: 'none', clean: false };
+  constructor(private ctx: Ctx) {
+    const p = this.params, push = () => ctx.host.photo({ ...p });
+    const rows: FormRow[] = [
+      { label: 'Lens', help: 'Short lenses see wide. Long lenses bring the car close and squash the distance.', value: () => p.focal + ' mm', step: d => { p.focal = stepIn(FOCALS, p.focal, d); push(); } },
+      { label: 'Aperture', help: 'A small number blurs the background.', value: () => 'f/' + p.aperture, step: d => { p.aperture = stepIn(APERTURES, p.aperture, d); push(); } },
+      { label: 'Brightness', value: () => (p.exposure > 0 ? '+' : p.exposure < 0 ? '\u2212' : '') + Math.abs(p.exposure).toFixed(1), meter: () => (p.exposure + 2) / 4,
+        step: d => { p.exposure = Math.min(2, Math.max(-2, Math.round((p.exposure + d * 0.25) * 4) / 4)); push(); } },
+      { label: 'Film', value: () => FILTER_NAME[p.filter], step: d => { p.filter = cycle(PHOTO_FILTERS, p.filter, d); push(); } },
+    ];
+    this.form = new Form(ctx, rows);
+    this.prompts = new Prompts(ctx);
+    this.el = h('div', 'foc-screen foc-photo',
+      h('div', 'frame', h('i'), h('i'), h('i'), h('i')),
+      h('div', 'foc-safe', pageHead('Photo mode'), h('div', 'col foc-plate-d', this.form.el), this.prompts.el));
+    this.el.addEventListener('click', e => { if (p.clean && e.target === this.el) this.setClean(false); });
+    this.refresh();
+  }
+  private shoot(): void {
+    // the picture must not have the interface in it: hide, shoot on the next frame, come back
+    const was = this.params.clean;
+    this.setClean(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      this.ctx.host.sound('shutter');
+      this.ctx.host.photoShoot();
+      this.setClean(was);
+    }));
+  }
+  private setClean(on: boolean): void {
+    this.params.clean = on;
+    toggle(this.el, 'clean', on);
+    this.ctx.host.photo({ ...this.params });
+  }
+  refresh(): void {
+    this.prompts.set([{ nav: 'ok', label: 'Take the picture' }, { nav: 'left', label: 'Change' }, { nav: 'tabR', label: 'Hide all this' }, { nav: 'back', label: 'Back' }]);
+  }
+  enter(): void { this.params.clean = false; toggle(this.el, 'clean', false); this.form.focus(0, false); this.ctx.host.photo({ ...this.params }); }
+  nav(input: NavInput): void {
+    if (this.params.clean) { this.setClean(false); return; }
+    if (input === 'start' || input === 'ok') { this.shoot(); return; }
+    if (input === 'tabL' || input === 'tabR') { this.setClean(true); return; }
+    if (this.form.nav(input)) return;
+    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }
+  }
+}
+
+function stepIn(list: number[], current: number, dir: -1 | 1): number {
+  let i = 0;
+  for (let k = 0; k < list.length; k++) if (Math.abs(list[k] - current) < Math.abs(list[i] - current)) i = k;
+  return list[Math.min(list.length - 1, Math.max(0, i + dir))];
+}
+
+export { icon };

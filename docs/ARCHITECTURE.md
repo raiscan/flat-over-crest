@@ -1,0 +1,58 @@
+# How the game is put together
+
+TypeScript, bundled with bun. WebGL2 through our own thin layer; no three.js in the game. Lighting, reflections, shadows, fog and
+post-processing are our own deferred renderer in `src/gfx/`. `src/contracts.ts` is the agreement between parts; if a part and the contract disagree, the contract wins.
+
+| Folder | What |
+|---|---|
+| `src/contracts.ts`, `src/shared/` | types, random numbers, noise, small maths |
+| `src/gfx/` | renderer, terrain, plants, car shaders, weather, post-processing |
+| `src/gfx/animals/`, `art/animals/`, `assets/animals/` | animals beside the stage, only in the picture (see its NOTES.txt) |
+| `src/game/` | main loop, cameras, race logic, input, replay, ghost, assets loading |
+| `src/sim/` | car physics, collisions, reference driver ("bot") |
+| `src/stage/` | stage generator (runs in web workers), ground sampler, pace notes |
+| `src/audio/`, `assets/audio/` | engine, tyres, surroundings, co-driver, music |
+| `src/ui/`, `assets/ui/` | menus, HUD, results, options, touch controls |
+| `tools/`, `test/` | build, dev server, screenshot tools, tests (`test/<part>/`) |
+
+What each part exports:
+
+- `src/sim/index.ts`: `createVehicle(stage: StageData, ground: Ground): Vehicle`, `createBot(stage, skill): { control(car: VehicleState, dt): Controls }`, `referenceTime(stage, ground, skill): number`
+- `src/stage/index.ts`: `generateStage(spec: StageSpec, onProgress?: (done: number, label: string) => void): Promise<StageData>` (uses workers when there is a `Worker`, plain calls otherwise, same result),
+  `createGround(stage: StageData): Ground`, `STAGES: StageSpec[]` (the fixed stages), `randomStage(seedText: string, place?, length?, difficulty?): StageSpec`
+- `src/audio/index.ts`: `createAudio(baseUrl: string): GameAudio`
+- `src/ui/index.ts`: `createUI(root: HTMLElement, host: UIHost): GameUI` (types in `src/ui/types.ts`)
+
+- `src/gfx/index.ts`: `createWorld(canvas): WorldView` (see `SceneFrame` and `WorldView` in the contracts)
+- `src/game/index.ts`: `startGame()` puts it all together
+
+Rules for code: no dependencies; nothing touches the DOM or WebGL in `src/sim` or `src/stage`; no allocation in per-frame paths; same input gives the same output everywhere
+(no `Math.random`, no clock in the simulation or the generator); clear names, short comments that explain why. `bunx tsc --noEmit -p .` must be clean. Tests run with `bun test test/<part>`.
+
+Hosting limits: the page and its files are loaded by relative URL with `fetch()`. Pictures `.jpg/.png/.webp`, sound `.mp3`, data `.json` or base64 text. No other binary files. Audio needs a click first. `localStorage` in try/catch. Workers are
+bundled into the page and started from a blob: URL, so write each worker as a module `src/<part>/worker.ts` with a `self.onmessage`, plus a function that does the same without a worker.
+
+## Files and workers
+
+Read every delivered file through `src/shared/files.ts` (`fetchBytes`, `fetchText`, `fetchJSON`, `fetchImage`, with paths relative to `assets/`, such as `audio/engine.mp3`), never with a bare `fetch`. The same calls work on the website and in the single offline file.
+Start workers with `spawnWorker('stage')`: the build bundles `src/stage/worker.ts` (any `src/<part>/worker.ts`) and hands its code to the page. In bun tests it returns null, so always have the plain path too.
+`bun tools/dev.ts` serves the game at http://127.0.0.1:5199 with everything bundled on request; `/part/<path>.ts` bundles and serves any single module as a page script for test pages.
+
+## Adding something to the picture
+
+Read these files in `src/gfx/` first; they are short: `gl.ts` (device, textures, targets, meshes), `frame.ts` (the `Frame` uniform block), `glsl.ts` (shared GLSL), `surface.ts` (`compileSurface`), `ids.ts`,
+`flora.ts` (a full example of a `Drawable`), `veil.ts` (see-through things), `renderer.ts` (order of the frame).
+
+- **Reversed depth**: 1 at the near plane, 0 at infinity, compare `GEQUAL`. The device already sets this up; never assume the usual way round.
+- **Camera-relative positions**: `rel = world - uCam.xyz`; matrices hold no translation. Last frame's place of a still thing is `rel + uCamDelta.xyz` (needed for motion vectors: `prevRel`). Never put world positions through 32-bit matrix maths.
+- **Solid things** are a `Drawable`: `collect(kind, index, view, ids)` pushes visible instance numbers for the main view, the four sun-shadow squares and the six sides of the live surroundings picture (`probe`); `draw(pass, index, ids)` draws them.
+  Write one vertex and one surface snippet; `compileSurface` makes the three programs. Skip what is too small or too far for `shadow` squares 2 and 3 and for `probe`.
+- **See-through things** are a `Veil`, drawn after lighting into the HDR picture with premultiplied alpha. `VEIL_GLSL` has scene depth, soft edges, light on specks and haze.
+- Colours in shaders are linear. Surface models (`MODEL_LEAF`, `MODEL_COAT`, `MODEL_GLOW`, `MODEL_SNOW`, `MODEL_CLOTH`) are explained in `glsl.ts`.
+- No `gl.*` calls that change bindings behind the device's back; use `Device`. No allocation per frame. No readbacks. Upload small buffers once per frame at most.
+- No `texture()` with implicit derivatives inside non-uniform branches, no more than 16 textures per program, declare all precisions (HEAD does). See also "Shaders" in CONVENTIONS.md.
+- Budget at 3840x2160 output (about 2700x1520 rendered) on a Radeon RX 9070 XT: the whole frame 7 ms. `bun tools/shot.ts --perf` prints the time of every pass.
+
+Looking at it: `bun tools/shot.ts --out shots/<topic>/name --query "stage=glen-1" --scale 0.8 "s,d,height,yaw,pitch,fov" ...` renders views from the road without a window (the dev server has to run on port 5199; it rebuilds by itself).
+Options: `--perf`, `--debug N` (1 albedo, 2 normals, 3 roughness, 4 shade, 5 openness, 6 diffuse light, 7 mirror, 8 sun shadow), `--js "code"` (runs in the page first; `bench.r` is the `Renderer`, `bench.stage` the stage), `--frames N`.
+Pictures go under `shots/` (not in git).

@@ -1,0 +1,51 @@
+GameAudio is ready in src/audio/index.ts. createAudio(assetBaseUrl) takes the
+same asset directory as src/shared/files.ts. prepare(place) can prefetch
+before a gesture. unlock() starts the context. setCar(car) can run before
+unlock or during play, and a repeated ID keeps the existing engine.
+
+Delivered
+- Vesper keeps the original unequal-runner turbo flat-four. Tarn increases
+  runner imbalance and exhaust level and adds a three-pop lift-off sequence.
+- Trophée uses sixteen cylinders, four turbo collector groups, a resonant
+  bass chamber and a pressure-release sigh. Its limit is 6900 rpm.
+- Dorata uses ten naturally aspirated cylinders, short pulse fronts, a fast
+  load response, sharp lift-off pops and an upshift bark. Its limit is 8700 rpm.
+- Each engine has a live worklet model and a stereo MP3 bank rendered from the
+  same model. Views mix different amounts of exhaust and mechanical sound.
+- Road and place beds, driving and interface effects, menu and results music.
+- The co-driver: a Scottish voice over a rally intercom. Praise and incident
+  IDs are praise1–praise6 and crash1–crash6.
+
+The co-driver
+- voice.ts decides which recordings make a message: the fewest pieces, so a
+  whole call if there is one, then whole notes, then single words. mixer.ts
+  speak() lays the switch around a message and the open line's hiss under it.
+- prepare(place, stageId) decodes voice-<stageId>.mp3 (every call that stage
+  can make, whole) and lets go of the one before. A stage without a bank gets
+  voice-random.mp3. voice-common.mp3 (every single clip, remarks, switch,
+  hiss) is always there, so a late or missing bank costs style, not words.
+- Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
+- Decoders differ in how much encoder silence they leave at the start: none in
+  Chromium 157, 36 ms in Firefox 160 for these files. A tick at 0.1 s in every
+  bank tells voice.ts, which then looks everything up in the right place.
+- art/audio/codriver/README.md: how the voice is made, and made anew.
+
+Source credits are in assets/audio/SOURCES.md. bun test/audio/run-browser.ts
+checks the sound in a silent browser; engine-demo.ts beside it drives every car
+through the same pull, shift and lift, from the bonnet view and then the cockpit.
+
+Verification
+- bun run check and all five bun test test/audio tests passed.
+- Silent Chromium 157 and Firefox 160 rendered all four engines in both
+  perspectives, on the worklet and forced fallback paths. The switch from
+  Vesper to Dorata changed the measured firing orders in both paths.
+- Chromium click-to-unlock and the original 60-second scenario passed.
+- All 64 decoded fallback loop seams passed. Chromium and Firefox update
+  p99s were at most 0.065 and 0.060 ms in the comparison. Rare comparison peaks
+  reached 0.350 ms, and the longer Chromium regression peaked at 0.770 ms.
+- During the first exterior pull, Tarn had 4.1 dB more 65–260 Hz energy than
+  Vesper. Trophée's post-lift 1.2–6.5 kHz band was 11.9 dB louder than Vesper's.
+  Dorata's early-pull spectral centroid was 1046 Hz versus Vesper's 530 Hz.
+- Sound and voice were checked silently: words by a speech recogniser, manner by
+  a model that hears. Nobody's ears have been asked.
+  The fallback ties spool to the sampled load layers and simplifies gear whine.

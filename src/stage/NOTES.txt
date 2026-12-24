@@ -1,0 +1,41 @@
+Stage generator: complete for all five places. generateStage / createGround / STAGES / randomStage work with workers and without,
+and both ways give exactly the same stage; Chromium and bun also give the same stage from the same seed.
+Time in Chromium for stages of 3.6 to 3.9 km: 2.7 to 4.7 s with workers, 5.8 to 7.4 s without (measured on a busy machine).
+
+What the renderer and the simulation should know
+- mask.R: 0.75 (191) is the shoreline of standing water: above it the height is the flat water surface itself and R rises with
+  depth (1.0 = 6 cm or more); below it is wet ground. Exported as SHORE. A dry gravel road in the glen is now about 0.15 to 0.35,
+  soaked stretches 0.4 to 0.6. The weather (`look`) changes it: glen_rain, glen_break and col_storm are wetter, col_clear is drier.
+  In the storm, water runs down the two wheel tracks of the tarmac as long ribbons that cross 0.75 here and there.
+- mask.A = 0 and mask.B = 0 away from the road means bare worn ground (side tracks): draw it as mud / gravel.
+- mask.G (canopy) is set on every level, also far beyond the last tree that fits the budget: far ground with G > 0.4 is forest.
+- Side tracks do NOT show in d and s; they are only heights and masks.
+- Lakes: water where height < y inside the circle; the lake bed goes down to about 7 m below.
+- road.halfL / halfR change along the road (up to 0.35 m per metre at a lay-by): read them between samples, not from the nearest one,
+  or a painted edge line becomes a staircase.
+- Streams (glen, jarvi, col) end in the first lake they reach. They are in the heights and in mask.R, not in `lakes`: flat water with R >= 0.75 in a small bed.
+  Where the road is nearly level there is a `bridge` prop (8 m long, n = width). Where it climbs there is a short `parapet` on each
+  side instead, because a level slab cannot follow the road. The pace notes call a bridge in both cases.
+- Dry-stone walls: the pieces are already in `scatter` (kinds wall_a..c, 2 m along their own x axis). The 'wall' entry in `props`
+  gives the same line as a path for anyone who needs it; do not draw it again.
+- Cliffs on the pass are scatter too, leaning 0.22 to 0.34 rad towards the road. Everything else leans less than 0.2 or lies on the slope.
+- Trees in the snow stand up to 3 m x scale below the ground on purpose: snow hides the bare foot of the trunk.
+- props.yaw is a heading like the car's (0 = -Z, positive left): the front of the thing looks along it. Arrow boards, split and sign
+  boards face the oncoming driver; crowds and marshals face the road. start / finish: n = width of the road there in metres.
+  timber: n = length in metres. parked: n = which vehicle (0..3). crowd: path = line they stand along, n = how many.
+- crowd / tape / parapet / barrier / fence: path = x y z triples on the ground (a parapet over a stream: at the height of the road).
+- scatter lean: leanX about the world x axis, leanZ about the world z axis, applied after yaw.
+- medals are 0; the reference driver has to fill them in.
+
+Tests and tools
+- bun test test/stage          everything, about a minute and a half: 40 seeds for each place and the ten fixed stages, in parallel processes
+- quicker, side by side: bun test test/stage -t "40 seeds"  |  -t "stage generator"  |  fixed.ts for each stage (one minute in all)
+- bun test/stage/fixed.ts glen-1        one fixed stage: prints what is wrong with it (nothing, if all is well)
+- bun test/stage/seeds.ts glen 0 10     seeds 0 to 9 of one place
+- bun tools/stage-map.ts glen-1 --only map,profile,sections,eye,low,big,cams,notes [--at s] [--out dir] [--stand "s,d,up,look;..."]
+- `live=1` in the query of tools/shot.ts makes the stage afresh; without it an old one from cache/stages may be shown.
+
+Seeds of the ten fixed stages, chosen by eye from the best of 30 to 36 each: glen 8, 23; jarvi 13, 3; fjell 13, 3; col 16, 23; terra 23, 26.
+
+Pictures in art/stage, for each fixed stage: -map (from above, with the height profile), -eye (the tool's own drawing), -sections, and
+-game.jpg (twelve views along the road in the real renderer).

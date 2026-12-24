@@ -1,0 +1,397 @@
+{
+ "paint": {
+  "base_color": [
+   0.2,
+   0.026,
+   0.053
+  ],
+  "roughness": 0.23,
+  "metallic": 0.26,
+  "clearcoat": 0.64,
+  "textures": {
+   "livery_mask": "livery_mask.png",
+   "decals": "livery_decals.webp"
+  }
+ },
+ "trim": {
+  "base_color": [
+   0.023,
+   0.023,
+   0.026
+  ],
+  "roughness": 0.46,
+  "metallic": 0.04,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "metal_bright": {
+  "base_color": [
+   0.56,
+   0.59,
+   0.62
+  ],
+  "roughness": 0.23,
+  "metallic": 0.87,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "metal_dark": {
+  "base_color": [
+   0.081,
+   0.091,
+   0.103
+  ],
+  "roughness": 0.36,
+  "metallic": 0.74,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "rim": {
+  "base_color": [
+   0.68,
+   0.63,
+   0.5
+  ],
+  "roughness": 0.28,
+  "metallic": 0.55,
+  "clearcoat": 0.15,
+  "textures": {}
+ },
+ "tyre": {
+  "base_color": [
+   0.026,
+   0.024,
+   0.022
+  ],
+  "roughness": 0.72,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "base_color": "tyre_col.jpg",
+   "normal": "tyre_nrm.jpg",
+   "roughness": "tyre_rough.jpg"
+  }
+ },
+ "disc": {
+  "base_color": [
+   0.27,
+   0.23,
+   0.19
+  ],
+  "roughness": 0.39,
+  "metallic": 0.85,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "caliper": {
+  "base_color": [
+   0.36,
+   0.16,
+   0.052
+  ],
+  "roughness": 0.42,
+  "metallic": 0.58,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "glass": {
+  "base_color": [
+   0.49,
+   0.61,
+   0.62
+  ],
+  "roughness": 0.1,
+  "metallic": 0.02,
+  "clearcoat": 0.25,
+  "textures": {}
+ },
+ "lamp_glass": {
+  "base_color": [
+   0.86,
+   0.88,
+   0.86
+  ],
+  "roughness": 0.065,
+  "metallic": 0.01,
+  "clearcoat": 0.32,
+  "textures": {}
+ },
+ "mirror": {
+  "base_color": [
+   0.61,
+   0.65,
+   0.66
+  ],
+  "roughness": 0.065,
+  "metallic": 0.98,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "lamp_reflector": {
+  "base_color": [
+   0.76,
+   0.73,
+   0.67
+  ],
+  "roughness": 0.17,
+  "metallic": 0.95,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "lamp_head": {
+  "base_color": [
+   0.86,
+   0.8,
+   0.64
+  ],
+  "roughness": 0.23,
+  "metallic": 0.17,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "lamp_drive": {
+  "base_color": [
+   0.88,
+   0.85,
+   0.72
+  ],
+  "roughness": 0.2,
+  "metallic": 0.12,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "lamp_tail": {
+  "base_color": [
+   0.36,
+   0.021,
+   0.017
+  ],
+  "roughness": 0.27,
+  "metallic": 0.12,
+  "clearcoat": 0.3,
+  "textures": {}
+ },
+ "lamp_brake": {
+  "base_color": [
+   0.53,
+   0.013,
+   0.019
+  ],
+  "roughness": 0.2,
+  "metallic": 0.14,
+  "clearcoat": 0.38,
+  "textures": {}
+ },
+ "lamp_reverse": {
+  "base_color": [
+   0.68,
+   0.56,
+   0.39
+  ],
+  "roughness": 0.28,
+  "metallic": 0.25,
+  "clearcoat": 0.35,
+  "textures": {}
+ },
+ "lamp_indicator": {
+  "base_color": [
+   0.77,
+   0.235,
+   0.012
+  ],
+  "roughness": 0.27,
+  "metallic": 0.16,
+  "clearcoat": 0.32,
+  "textures": {}
+ },
+ "interior": {
+  "base_color": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.7,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "base_color": "interior_col.jpg",
+   "normal": "interior_nrm.jpg",
+   "roughness": "interior_rough.jpg"
+  }
+ },
+ "dash": {
+  "base_color": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.7,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "base_color": "dash_col.jpg",
+   "normal": "dash_nrm.jpg",
+   "roughness": "dash_rough.jpg"
+  }
+ },
+ "fabric": {
+  "base_color": [
+   0.082,
+   0.078,
+   0.069
+  ],
+  "roughness": 0.85,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "base_color": "fabric_col.jpg",
+   "normal": "fabric_nrm.jpg",
+   "roughness": "fabric_rough.jpg"
+  }
+ },
+ "suede": {
+  "base_color": [
+   0.034,
+   0.031,
+   0.029
+  ],
+  "roughness": 0.88,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "harness": {
+  "base_color": [
+   0.37,
+   0.05,
+   0.029
+  ],
+  "roughness": 0.74,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "cage": {
+  "base_color": [
+   0.6,
+   0.61,
+   0.58
+  ],
+  "roughness": 0.45,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "suit": {
+  "base_color": [
+   0.186,
+   0.031,
+   0.058
+  ],
+  "roughness": 0.79,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "base_color": "suit_col.jpg",
+   "normal": "suit_nrm.jpg",
+   "roughness": "suit_rough.jpg"
+  }
+ },
+ "helmet": {
+  "base_color": [
+   0.6,
+   0.5,
+   0.34
+  ],
+  "roughness": 0.29,
+  "metallic": 0.2,
+  "clearcoat": 0.26,
+  "textures": {}
+ },
+ "visor": {
+  "base_color": [
+   0.062,
+   0.077,
+   0.083
+  ],
+  "roughness": 0.2,
+  "metallic": 0.34,
+  "clearcoat": 0.35,
+  "textures": {}
+ },
+ "mesh": {
+  "base_color": [
+   0.046,
+   0.05,
+   0.054
+  ],
+  "roughness": 0.4,
+  "metallic": 0.62,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "plate": {
+  "base_color": [
+   0.72,
+   0.67,
+   0.5
+  ],
+  "roughness": 0.34,
+  "metallic": 0.15,
+  "clearcoat": 0.24,
+  "textures": {
+   "base_color": "plate_col.jpg"
+  }
+ },
+ "flap": {
+  "base_color": [
+   0.055,
+   0.047,
+   0.042
+  ],
+  "roughness": 0.72,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "underbody": {
+  "base_color": [
+   0.085,
+   0.082,
+   0.074
+  ],
+  "roughness": 0.7,
+  "metallic": 0.17,
+  "clearcoat": 0,
+  "textures": {}
+ },
+ "metal_sheet": {
+  "base_color": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.4,
+  "metallic": 1,
+  "clearcoat": 0,
+  "textures": {
+   "base_color": "metal_sheet_col.jpg",
+   "normal": "metal_sheet_nrm.jpg",
+   "roughness": "metal_sheet_rough.jpg"
+  }
+ },
+ "needles": {
+  "needle_rpm": {
+   "zero": 0.0,
+   "full_scale": -4.71238898038469,
+   "maximum": 9000,
+   "unit": "rpm"
+  },
+  "needle_speed": {
+   "zero": 0.0,
+   "full_scale": -4.71238898038469,
+   "maximum": 240,
+   "unit": "km/h"
+  }
+ }
+}

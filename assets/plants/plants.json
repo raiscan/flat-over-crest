@@ -1,0 +1,2418 @@
+{
+  "version": 1,
+  "variants": [
+    {
+      "name": "spruce_01",
+      "file": "spruce_01.glb",
+      "kind": "tree",
+      "places": [
+        "glen",
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/spruce_col.webp",
+          "normal": "tex/spruce_nrm.jpg",
+          "material": "tex/spruce_mat.jpg"
+        }
+      },
+      "height": 18.017,
+      "crownRadius": 2.82,
+      "trunkRadiusAt1m": 0.207,
+      "triangles": {
+        "lod0": 9282,
+        "lod1": 4013,
+        "lod2": 1323
+      },
+      "spacing": 3.7,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "spruce_02",
+      "file": "spruce_02.glb",
+      "kind": "tree",
+      "places": [
+        "glen",
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/spruce_col.webp",
+          "normal": "tex/spruce_nrm.jpg",
+          "material": "tex/spruce_mat.jpg"
+        }
+      },
+      "height": 21.762,
+      "crownRadius": 3.864,
+      "trunkRadiusAt1m": 0.243,
+      "triangles": {
+        "lod0": 9281,
+        "lod1": 4012,
+        "lod2": 1287
+      },
+      "spacing": 4.3,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "scots_pine_01",
+      "file": "scots_pine_01.glb",
+      "kind": "tree",
+      "places": [
+        "glen",
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/scots_bark_col.webp",
+          "normal": "tex/scots_bark_nrm.jpg",
+          "material": "tex/scots_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/pine_col.webp",
+          "normal": "tex/pine_nrm.jpg",
+          "material": "tex/pine_mat.jpg"
+        }
+      },
+      "height": 19.248,
+      "crownRadius": 5.168,
+      "trunkRadiusAt1m": 0.226,
+      "triangles": {
+        "lod0": 10872,
+        "lod1": 4847,
+        "lod2": 1231
+      },
+      "spacing": 5.2,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "glen_birch_01",
+      "file": "glen_birch_01.glb",
+      "kind": "tree",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_autumn_col.webp",
+          "normal": "tex/birch_autumn_nrm.jpg",
+          "material": "tex/birch_autumn_mat.jpg"
+        }
+      },
+      "height": 13.759,
+      "crownRadius": 3.586,
+      "trunkRadiusAt1m": 0.131,
+      "triangles": {
+        "lod0": 7520,
+        "lod1": 2928,
+        "lod2": 748
+      },
+      "spacing": 5.2,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "bracken_rust",
+      "file": "bracken_rust.glb",
+      "kind": "fern",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/fern_rust_col.webp",
+          "normal": "tex/fern_rust_nrm.jpg",
+          "material": "tex/fern_rust_mat.jpg"
+        }
+      },
+      "height": 0.603,
+      "crownRadius": 1.267,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 432,
+        "lod1": 204,
+        "lod2": 44
+      },
+      "spacing": 1.2,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "wet_tussock_01",
+      "file": "wet_tussock_01.glb",
+      "kind": "grass",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_col.webp",
+          "normal": "tex/grass_nrm.jpg",
+          "material": "tex/grass_mat.jpg"
+        }
+      },
+      "height": 0.29,
+      "crownRadius": 0.329,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.65,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "wet_tussock_02",
+      "file": "wet_tussock_02.glb",
+      "kind": "grass",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_col.webp",
+          "normal": "tex/grass_nrm.jpg",
+          "material": "tex/grass_mat.jpg"
+        }
+      },
+      "height": 0.358,
+      "crownRadius": 0.377,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.66,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "moss_cover_01",
+      "file": "moss_cover_01.glb",
+      "kind": "cover",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/roots_scan_col.webp",
+          "normal": "tex/roots_scan_nrm.jpg",
+          "material": "tex/roots_scan_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/moss_col.webp",
+          "normal": "tex/moss_nrm.jpg",
+          "material": "tex/moss_mat.jpg"
+        }
+      },
+      "height": 0.135,
+      "crownRadius": 0.362,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 282,
+        "lod1": 124,
+        "lod2": 42
+      },
+      "spacing": 0.45,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "stump_01",
+      "file": "stump_01.glb",
+      "kind": "stump",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/stump_a_col.webp",
+          "normal": "tex/stump_a_nrm.jpg",
+          "material": "tex/stump_a_mat.jpg"
+        }
+      },
+      "height": 0.555,
+      "crownRadius": 0.918,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3986,
+        "lod1": 988,
+        "lod2": 238
+      },
+      "spacing": 4.5,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "fallen_log_01",
+      "file": "fallen_log_01.glb",
+      "kind": "log",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/log_scan_col.webp",
+          "normal": "tex/log_scan_nrm.jpg",
+          "material": "tex/log_scan_mat.jpg"
+        }
+      },
+      "height": 0.406,
+      "crownRadius": 1.906,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3987,
+        "lod1": 987,
+        "lod2": 238
+      },
+      "spacing": 6.0,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "spruce_03",
+      "file": "spruce_03.glb",
+      "kind": "tree",
+      "places": [
+        "glen",
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/spruce_col.webp",
+          "normal": "tex/spruce_nrm.jpg",
+          "material": "tex/spruce_mat.jpg"
+        }
+      },
+      "height": 13.97,
+      "crownRadius": 2.935,
+      "trunkRadiusAt1m": 0.166,
+      "triangles": {
+        "lod0": 9281,
+        "lod1": 4012,
+        "lod2": 1300
+      },
+      "spacing": 3.3,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "scots_pine_02",
+      "file": "scots_pine_02.glb",
+      "kind": "tree",
+      "places": [
+        "glen",
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/scots_bark_col.webp",
+          "normal": "tex/scots_bark_nrm.jpg",
+          "material": "tex/scots_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/pine_col.webp",
+          "normal": "tex/pine_nrm.jpg",
+          "material": "tex/pine_mat.jpg"
+        }
+      },
+      "height": 21.333,
+      "crownRadius": 4.485,
+      "trunkRadiusAt1m": 0.247,
+      "triangles": {
+        "lod0": 10871,
+        "lod1": 4846,
+        "lod2": 1195
+      },
+      "spacing": 5.7,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "glen_birch_02",
+      "file": "glen_birch_02.glb",
+      "kind": "tree",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_autumn_col.webp",
+          "normal": "tex/birch_autumn_nrm.jpg",
+          "material": "tex/birch_autumn_mat.jpg"
+        }
+      },
+      "height": 10.494,
+      "crownRadius": 3.405,
+      "trunkRadiusAt1m": 0.094,
+      "triangles": {
+        "lod0": 7520,
+        "lod1": 2928,
+        "lod2": 748
+      },
+      "spacing": 4.3,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "young_spruce_01",
+      "file": "young_spruce_01.glb",
+      "kind": "sapling",
+      "places": [
+        "glen",
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/spruce_col.webp",
+          "normal": "tex/spruce_nrm.jpg",
+          "material": "tex/spruce_mat.jpg"
+        }
+      },
+      "height": 1.64,
+      "crownRadius": 0.775,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 5128,
+        "lod1": 2044,
+        "lod2": 666
+      },
+      "spacing": 2.1,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "young_spruce_02",
+      "file": "young_spruce_02.glb",
+      "kind": "sapling",
+      "places": [
+        "glen",
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/spruce_col.webp",
+          "normal": "tex/spruce_nrm.jpg",
+          "material": "tex/spruce_mat.jpg"
+        }
+      },
+      "height": 2.63,
+      "crownRadius": 1.251,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 5312,
+        "lod1": 2116,
+        "lod2": 678
+      },
+      "spacing": 2.5,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "fern_green",
+      "file": "fern_green.glb",
+      "kind": "fern",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/fern_green_col.webp",
+          "normal": "tex/fern_green_nrm.jpg",
+          "material": "tex/fern_green_mat.jpg"
+        }
+      },
+      "height": 0.376,
+      "crownRadius": 0.571,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 418,
+        "lod1": 216,
+        "lod2": 80
+      },
+      "spacing": 0.88,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "wet_tussock_03",
+      "file": "wet_tussock_03.glb",
+      "kind": "grass",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_col.webp",
+          "normal": "tex/grass_nrm.jpg",
+          "material": "tex/grass_mat.jpg"
+        }
+      },
+      "height": 0.232,
+      "crownRadius": 0.314,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.53,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "moss_cover_02",
+      "file": "moss_cover_02.glb",
+      "kind": "cover",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/roots_scan_col.webp",
+          "normal": "tex/roots_scan_nrm.jpg",
+          "material": "tex/roots_scan_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/moss_col.webp",
+          "normal": "tex/moss_nrm.jpg",
+          "material": "tex/moss_mat.jpg"
+        }
+      },
+      "height": 0.172,
+      "crownRadius": 0.441,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 282,
+        "lod1": 124,
+        "lod2": 42
+      },
+      "spacing": 0.64,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "heather",
+      "file": "heather.glb",
+      "kind": "bush",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/heather_col.webp",
+          "normal": "tex/heather_nrm.jpg",
+          "material": "tex/heather_mat.jpg"
+        }
+      },
+      "height": 0.533,
+      "crownRadius": 0.637,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 1.0,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "bilberry",
+      "file": "bilberry.glb",
+      "kind": "bush",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/bilberry_col.webp",
+          "normal": "tex/bilberry_nrm.jpg",
+          "material": "tex/bilberry_mat.jpg"
+        }
+      },
+      "height": 0.423,
+      "crownRadius": 0.552,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 0.8,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "bramble",
+      "file": "bramble.glb",
+      "kind": "bush",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/bramble_col.webp",
+          "normal": "tex/bramble_nrm.jpg",
+          "material": "tex/bramble_mat.jpg"
+        }
+      },
+      "height": 0.655,
+      "crownRadius": 0.759,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 1.25,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "stump_02",
+      "file": "stump_02.glb",
+      "kind": "stump",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/stump_b_col.webp",
+          "normal": "tex/stump_b_nrm.jpg",
+          "material": "tex/stump_b_mat.jpg"
+        }
+      },
+      "height": 0.505,
+      "crownRadius": 0.806,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3987,
+        "lod1": 988,
+        "lod2": 237
+      },
+      "spacing": 4.0,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "fallen_log_02",
+      "file": "fallen_log_02.glb",
+      "kind": "log",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/log_scan_col.webp",
+          "normal": "tex/log_scan_nrm.jpg",
+          "material": "tex/log_scan_mat.jpg"
+        }
+      },
+      "height": 0.316,
+      "crownRadius": 1.51,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3987,
+        "lod1": 987,
+        "lod2": 238
+      },
+      "spacing": 5.8,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "dead_branch_01",
+      "file": "dead_branch_01.glb",
+      "kind": "debris",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/branch_scan_col.webp",
+          "normal": "tex/branch_scan_nrm.jpg",
+          "material": "tex/branch_scan_mat.jpg"
+        }
+      },
+      "height": 0.323,
+      "crownRadius": 0.668,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3987,
+        "lod1": 988,
+        "lod2": 250
+      },
+      "spacing": 2.4,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "dead_branch_02",
+      "file": "dead_branch_02.glb",
+      "kind": "debris",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/branch_scan_col.webp",
+          "normal": "tex/branch_scan_nrm.jpg",
+          "material": "tex/branch_scan_mat.jpg"
+        }
+      },
+      "height": 0.098,
+      "crownRadius": 0.467,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3988,
+        "lod1": 988,
+        "lod2": 237
+      },
+      "spacing": 2.0,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "exposed_roots",
+      "file": "exposed_roots.glb",
+      "kind": "debris",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/roots_scan_col.webp",
+          "normal": "tex/roots_scan_nrm.jpg",
+          "material": "tex/roots_scan_mat.jpg"
+        }
+      },
+      "height": 0.126,
+      "crownRadius": 0.911,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 3988,
+        "lod1": 988,
+        "lod2": 237
+      },
+      "spacing": 3.9,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "jarvi_birch_01",
+      "file": "jarvi_birch_01.glb",
+      "kind": "tree",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_gold_col.webp",
+          "normal": "tex/birch_gold_nrm.jpg",
+          "material": "tex/birch_gold_mat.jpg"
+        }
+      },
+      "height": 14.637,
+      "crownRadius": 4.188,
+      "trunkRadiusAt1m": 0.121,
+      "triangles": {
+        "lod0": 8624,
+        "lod1": 3296,
+        "lod2": 840
+      },
+      "spacing": 4.8,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "jarvi_birch_02",
+      "file": "jarvi_birch_02.glb",
+      "kind": "tree",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_gold_col.webp",
+          "normal": "tex/birch_gold_nrm.jpg",
+          "material": "tex/birch_gold_mat.jpg"
+        }
+      },
+      "height": 17.494,
+      "crownRadius": 4.977,
+      "trunkRadiusAt1m": 0.139,
+      "triangles": {
+        "lod0": 8624,
+        "lod1": 3296,
+        "lod2": 852
+      },
+      "spacing": 5.7,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "jarvi_birch_03",
+      "file": "jarvi_birch_03.glb",
+      "kind": "tree",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_gold_col.webp",
+          "normal": "tex/birch_gold_nrm.jpg",
+          "material": "tex/birch_gold_mat.jpg"
+        }
+      },
+      "height": 12.993,
+      "crownRadius": 3.835,
+      "trunkRadiusAt1m": 0.101,
+      "triangles": {
+        "lod0": 8624,
+        "lod1": 3296,
+        "lod2": 840
+      },
+      "spacing": 4.4,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "juniper",
+      "file": "juniper.glb",
+      "kind": "bush",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/pine_col.webp",
+          "normal": "tex/pine_nrm.jpg",
+          "material": "tex/pine_mat.jpg"
+        }
+      },
+      "height": 0.913,
+      "crownRadius": 1.036,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 1.9,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "jarvi_grass_01",
+      "file": "jarvi_grass_01.glb",
+      "kind": "grass",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_dry_col.webp",
+          "normal": "tex/grass_dry_nrm.jpg",
+          "material": "tex/grass_dry_mat.jpg"
+        }
+      },
+      "height": 0.305,
+      "crownRadius": 0.296,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.59,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "jarvi_grass_02",
+      "file": "jarvi_grass_02.glb",
+      "kind": "grass",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_dry_col.webp",
+          "normal": "tex/grass_dry_nrm.jpg",
+          "material": "tex/grass_dry_mat.jpg"
+        }
+      },
+      "height": 0.452,
+      "crownRadius": 0.38,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.69,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "roadside_seedheads_01",
+      "file": "roadside_seedheads_01.glb",
+      "kind": "cover",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/flowers_col.webp",
+          "normal": "tex/flowers_nrm.jpg",
+          "material": "tex/flowers_mat.jpg"
+        }
+      },
+      "height": 0.425,
+      "crownRadius": 0.319,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 616,
+        "lod1": 116,
+        "lod2": 52
+      },
+      "spacing": 0.64,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "roadside_seedheads_02",
+      "file": "roadside_seedheads_02.glb",
+      "kind": "cover",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/flowers_col.webp",
+          "normal": "tex/flowers_nrm.jpg",
+          "material": "tex/flowers_mat.jpg"
+        }
+      },
+      "height": 0.557,
+      "crownRadius": 0.398,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 616,
+        "lod1": 116,
+        "lod2": 52
+      },
+      "spacing": 0.73,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "blueberry",
+      "file": "blueberry.glb",
+      "kind": "bush",
+      "places": [
+        "jarvi"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/bilberry_col.webp",
+          "normal": "tex/bilberry_nrm.jpg",
+          "material": "tex/bilberry_mat.jpg"
+        }
+      },
+      "height": 0.352,
+      "crownRadius": 0.61,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 0.78,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "snow_spruce_01",
+      "file": "snow_spruce_01.glb",
+      "kind": "tree",
+      "places": [
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/snow_spruce_col.webp",
+          "normal": "tex/snow_spruce_nrm.jpg",
+          "material": "tex/snow_spruce_mat.jpg"
+        }
+      },
+      "height": 13.363,
+      "crownRadius": 3.421,
+      "trunkRadiusAt1m": 0.155,
+      "triangles": {
+        "lod0": 9240,
+        "lod1": 4174,
+        "lod2": 1322
+      },
+      "spacing": 3.6,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "snow_spruce_02",
+      "file": "snow_spruce_02.glb",
+      "kind": "tree",
+      "places": [
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/snow_spruce_col.webp",
+          "normal": "tex/snow_spruce_nrm.jpg",
+          "material": "tex/snow_spruce_mat.jpg"
+        }
+      },
+      "height": 19.637,
+      "crownRadius": 4.082,
+      "trunkRadiusAt1m": 0.225,
+      "triangles": {
+        "lod0": 9336,
+        "lod1": 4206,
+        "lod2": 1402
+      },
+      "spacing": 4.8,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "bare_birch",
+      "file": "bare_birch.glb",
+      "kind": "tree",
+      "places": [
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/snow_spruce_col.webp",
+          "normal": "tex/snow_spruce_nrm.jpg",
+          "material": "tex/snow_spruce_mat.jpg"
+        }
+      },
+      "height": 12.036,
+      "crownRadius": 3.048,
+      "trunkRadiusAt1m": 0.112,
+      "triangles": {
+        "lod0": 6429,
+        "lod1": 1994,
+        "lod2": 654
+      },
+      "spacing": 5.3,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "snow_bush",
+      "file": "snow_bush.glb",
+      "kind": "bush",
+      "places": [
+        "fjell"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/snow_spruce_col.webp",
+          "normal": "tex/snow_spruce_nrm.jpg",
+          "material": "tex/snow_spruce_mat.jpg"
+        }
+      },
+      "height": 0.633,
+      "crownRadius": 0.778,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1412,
+        "lod1": 234,
+        "lod2": 92
+      },
+      "spacing": 1.4,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "larch_01",
+      "file": "larch_01.glb",
+      "kind": "tree",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/larch_col.webp",
+          "normal": "tex/larch_nrm.jpg",
+          "material": "tex/larch_mat.jpg"
+        }
+      },
+      "height": 16.604,
+      "crownRadius": 3.574,
+      "trunkRadiusAt1m": 0.188,
+      "triangles": {
+        "lod0": 7176,
+        "lod1": 3438,
+        "lod2": 1250
+      },
+      "spacing": 4.6,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "larch_02",
+      "file": "larch_02.glb",
+      "kind": "tree",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/larch_col.webp",
+          "normal": "tex/larch_nrm.jpg",
+          "material": "tex/larch_mat.jpg"
+        }
+      },
+      "height": 20.345,
+      "crownRadius": 3.926,
+      "trunkRadiusAt1m": 0.229,
+      "triangles": {
+        "lod0": 7176,
+        "lod1": 3438,
+        "lod2": 1214
+      },
+      "spacing": 5.3,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "dwarf_pine",
+      "file": "dwarf_pine.glb",
+      "kind": "sapling",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/pine_col.webp",
+          "normal": "tex/pine_nrm.jpg",
+          "material": "tex/pine_mat.jpg"
+        }
+      },
+      "height": 1.44,
+      "crownRadius": 1.409,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 5220,
+        "lod1": 2080,
+        "lod2": 624
+      },
+      "spacing": 2.3,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "alpine_grass_01",
+      "file": "alpine_grass_01.glb",
+      "kind": "grass",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_col.webp",
+          "normal": "tex/grass_nrm.jpg",
+          "material": "tex/grass_mat.jpg"
+        }
+      },
+      "height": 0.241,
+      "crownRadius": 0.286,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.56,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "alpine_grass_02",
+      "file": "alpine_grass_02.glb",
+      "kind": "grass",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_col.webp",
+          "normal": "tex/grass_nrm.jpg",
+          "material": "tex/grass_mat.jpg"
+        }
+      },
+      "height": 0.294,
+      "crownRadius": 0.354,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.66,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "alpine_flowers_01",
+      "file": "alpine_flowers_01.glb",
+      "kind": "cover",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/flowers_col.webp",
+          "normal": "tex/flowers_nrm.jpg",
+          "material": "tex/flowers_mat.jpg"
+        }
+      },
+      "height": 0.269,
+      "crownRadius": 0.383,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 616,
+        "lod1": 116,
+        "lod2": 52
+      },
+      "spacing": 0.65,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "alpine_flowers_02",
+      "file": "alpine_flowers_02.glb",
+      "kind": "cover",
+      "places": [
+        "col"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/flowers_col.webp",
+          "normal": "tex/flowers_nrm.jpg",
+          "material": "tex/flowers_mat.jpg"
+        }
+      },
+      "height": 0.438,
+      "crownRadius": 0.483,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 616,
+        "lod1": 116,
+        "lod2": 52
+      },
+      "spacing": 0.77,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "olive_01",
+      "file": "olive_01.glb",
+      "kind": "tree",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/olive_col.webp",
+          "normal": "tex/olive_nrm.jpg",
+          "material": "tex/olive_mat.jpg"
+        }
+      },
+      "height": 6.232,
+      "crownRadius": 3.771,
+      "trunkRadiusAt1m": 0.244,
+      "triangles": {
+        "lod0": 6924,
+        "lod1": 2656,
+        "lod2": 696
+      },
+      "spacing": 5.5,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "olive_02",
+      "file": "olive_02.glb",
+      "kind": "tree",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/olive_col.webp",
+          "normal": "tex/olive_nrm.jpg",
+          "material": "tex/olive_mat.jpg"
+        }
+      },
+      "height": 7.77,
+      "crownRadius": 4.031,
+      "trunkRadiusAt1m": 0.276,
+      "triangles": {
+        "lod0": 6924,
+        "lod1": 2656,
+        "lod2": 684
+      },
+      "spacing": 6.5,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "thorn_scrub_01",
+      "file": "thorn_scrub_01.glb",
+      "kind": "bush",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/scrub_col.webp",
+          "normal": "tex/scrub_nrm.jpg",
+          "material": "tex/scrub_mat.jpg"
+        }
+      },
+      "height": 0.695,
+      "crownRadius": 0.789,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 1.7,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "thorn_scrub_02",
+      "file": "thorn_scrub_02.glb",
+      "kind": "bush",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/scrub_col.webp",
+          "normal": "tex/scrub_nrm.jpg",
+          "material": "tex/scrub_mat.jpg"
+        }
+      },
+      "height": 1.009,
+      "crownRadius": 1.032,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 2.1,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "thorn_scrub_03",
+      "file": "thorn_scrub_03.glb",
+      "kind": "bush",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/scrub_col.webp",
+          "normal": "tex/scrub_nrm.jpg",
+          "material": "tex/scrub_mat.jpg"
+        }
+      },
+      "height": 1.297,
+      "crownRadius": 1.271,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 1052,
+        "lod1": 192,
+        "lod2": 76
+      },
+      "spacing": 2.7,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "terra_grass_01",
+      "file": "terra_grass_01.glb",
+      "kind": "grass",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_dry_col.webp",
+          "normal": "tex/grass_dry_nrm.jpg",
+          "material": "tex/grass_dry_mat.jpg"
+        }
+      },
+      "height": 0.269,
+      "crownRadius": 0.341,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.67,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "terra_grass_02",
+      "file": "terra_grass_02.glb",
+      "kind": "grass",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/grass_dry_col.webp",
+          "normal": "tex/grass_dry_nrm.jpg",
+          "material": "tex/grass_dry_mat.jpg"
+        }
+      },
+      "height": 0.396,
+      "crownRadius": 0.386,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 344,
+        "lod1": 132,
+        "lod2": 26
+      },
+      "spacing": 0.81,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "agave",
+      "file": "agave.glb",
+      "kind": "bush",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "leaf": {
+          "color": "tex/succulent_col.webp",
+          "normal": "tex/succulent_nrm.jpg",
+          "material": "tex/succulent_mat.jpg"
+        }
+      },
+      "height": 0.699,
+      "crownRadius": 0.675,
+      "trunkRadiusAt1m": 0,
+      "triangles": {
+        "lod0": 248,
+        "lod1": 108,
+        "lod2": 20
+      },
+      "spacing": 1.75,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "dead_tree",
+      "file": "dead_tree.glb",
+      "kind": "tree",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        }
+      },
+      "height": 6.767,
+      "crownRadius": 2.512,
+      "trunkRadiusAt1m": 0.21,
+      "triangles": {
+        "lod0": 6177,
+        "lod1": 1904,
+        "lod2": 600
+      },
+      "spacing": 7.2,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "scots_pine_open_01",
+      "file": "scots_pine_open_01.glb",
+      "kind": "tree",
+      "places": [
+        "glen",
+        "jarvi",
+        "col"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/scots_bark_col.webp",
+          "normal": "tex/scots_bark_nrm.jpg",
+          "material": "tex/scots_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/pine_col.webp",
+          "normal": "tex/pine_nrm.jpg",
+          "material": "tex/pine_mat.jpg"
+        }
+      },
+      "height": 13.23,
+      "crownRadius": 5.36,
+      "trunkRadiusAt1m": 0.27,
+      "triangles": {
+        "lod0": 8172,
+        "lod1": 2775,
+        "lod2": 1063
+      },
+      "spacing": 9.0,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "bracken_rust_02",
+      "file": "bracken_rust_02.glb",
+      "kind": "fern",
+      "places": [
+        "glen"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/spruce_bark_col.webp",
+          "normal": "tex/spruce_bark_nrm.jpg",
+          "material": "tex/spruce_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/fern_rust_col.webp",
+          "normal": "tex/fern_rust_nrm.jpg",
+          "material": "tex/fern_rust_mat.jpg"
+        }
+      },
+      "height": 0.378,
+      "crownRadius": 1.477,
+      "trunkRadiusAt1m": 0.0,
+      "triangles": {
+        "lod0": 432,
+        "lod1": 204,
+        "lod2": 44
+      },
+      "spacing": 1.4,
+      "scaleRange": [
+        0.72,
+        1.3
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "olive_umbrella_01",
+      "file": "olive_umbrella_01.glb",
+      "kind": "tree",
+      "places": [
+        "terra"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/olive_col.webp",
+          "normal": "tex/olive_nrm.jpg",
+          "material": "tex/olive_mat.jpg"
+        }
+      },
+      "height": 5.409,
+      "crownRadius": 4.735,
+      "trunkRadiusAt1m": 0.19,
+      "triangles": {
+        "lod0": 4976,
+        "lod1": 1714,
+        "lod2": 708
+      },
+      "spacing": 7.0,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    }
+  ]
+}

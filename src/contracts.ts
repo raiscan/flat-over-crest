@@ -1,0 +1,503 @@
+/**
+ * The agreements between the parts of the game. Everything here is plain data or a small interface, so that a
+ * part can be built and tested without the others. Units: metres, seconds, radians, kilograms. Y is up, right-handed.
+ *
+ * Heading psi: 0 faces -Z, positive turns LEFT.  forward = (-sin psi, 0, -cos psi)   right = (cos psi, 0, -sin psi)
+ * Road coordinates: s = metres along the centre line from the start line (negative before it), d = metres to the RIGHT.
+ * Curvature k: positive for a LEFT turn (psi increases with s).  Bank: rise per metre towards the right.
+ */
+
+export type Vec3 = [number, number, number];
+export type Quat = [number, number, number, number]; // x y z w
+
+// ------------------------------------------------------------------------------------------------ places and stages
+
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
+export type PlaceId = (typeof PLACES)[number];
+
+/** Light and weather. The graphics side has one definition per look; the generator only passes it through. */
+export const LOOKS = [
+  'glen_mist', 'glen_rain', 'glen_break',
+  'jarvi_evening', 'jarvi_day',
+  'fjell_dusk', 'fjell_night',
+  'col_storm', 'col_clear',
+  'terra_low', 'terra_noon',
+] as const;
+export type LookId = (typeof LOOKS)[number];
+
+export interface StageSpec {
+  /** 'glen-1', or 'random-<place>-<seed>' */
+  id: string;
+  name: string;
+  place: PlaceId;
+  look: LookId;
+  /** 32-bit unsigned */
+  seed: number;
+  /** wanted metres from start line to finish line */
+  length: number;
+  /** 0 = wide and flowing, 1 = narrow, twisty and bumpy */
+  difficulty: number;
+}
+
+/** What a tyre (or a boot) is touching. */
+export const Surface = {
+  Gravel: 0, LooseGravel: 1, Mud: 2, Dirt: 3, Sand: 4, Tarmac: 5, WetTarmac: 6, Snow: 7, DeepSnow: 8, Ice: 9,
+  Grass: 10, Forest: 11, Rock: 12, Water: 13, Wood: 14,
+  /** a lake: the car goes under, slowly */ DeepWater: 15,
+} as const;
+export type SurfaceId = (typeof Surface)[keyof typeof Surface];
+export const SURFACE_COUNT = 16;
+
+/** The road, sampled every metre. Sample i is at s = s0 + i. All arrays have `count` entries. */
+export interface RoadData {
+  count: number;
+  /** s of the first sample: negative, because the road begins well before the start line */
+  s0: number;
+  /** metres from start line (s = 0) to finish line */
+  length: number;
+  x: Float32Array;
+  y: Float32Array;
+  z: Float32Array;
+  /** heading, unwrapped (continuous) */
+  psi: Float32Array;
+  /** curvature, 1/m, positive = left */
+  k: Float32Array;
+  /** dy/ds */
+  grade: Float32Array;
+  /** rise per metre to the right */
+  bank: Float32Array;
+  /** half the drivable width, left and right of the centre line */
+  halfL: Float32Array;
+  halfR: Float32Array;
+  /** Surface id of the running surface */
+  surface: Uint8Array;
+}
+
+/**
+ * Terrain is a sparse pyramid of square tiles. Level 0 has 0.25 m cells and exists only close to the road; each further
+ * level has cells four times larger and reaches further: 0.25, 1, 4, 16, 64 m. A tile is 64 cells wide (16, 64, 256, 1024, 4096 m).
+ * Tile (ix, iz) of a level covers world x in [ix*span, (ix+1)*span) and z likewise.
+ *
+ * Every tile stores TILE_N x TILE_N samples: the 65 grid points it needs plus one extra on each side.
+ * Sample (i, j), i along x and j along z, both 0..66, is at world x = (ix*64 + i - 1)*cell, z = (iz*64 + j - 1)*cell,
+ * array index tile*TILE_N*TILE_N + j*TILE_N + i.
+ *
+ * Wherever a tile exists, its parent tile (the coarser one covering the same ground) must exist too.
+ */
+export const TILE_CELLS = 64;
+export const TILE_N = 67;
+export const LEVEL_CELL = [0.25, 1, 4, 16, 64] as const;
+
+export interface TerrainLevel {
+  level: number;
+  cell: number;
+  count: number;
+  ix: Int32Array;
+  iz: Int32Array;
+  /** height in metres */
+  height: Float32Array;
+  /**
+   * The height the next coarser level gives at the same point, following that level's triangles (each cell is split by the
+   * diagonal from its (0,0) corner to its (1,1) corner). Used to blend levels without cracks. Along any tile edge that has no
+   * neighbour at the same level, `height` must equal `coarse`. For the coarsest level, coarse = height.
+   */
+  coarse: Float32Array;
+  /** signed metres to the right of the road centre line, clamped to +-100 (100 = far away) */
+  d: Float32Array;
+  /** s of the nearest road point (any value when |d| = 100) */
+  s: Float32Array;
+  /**
+   * four bytes per sample, 0..255:
+   *  R wetness: 0 dry .. 255 standing water (puddles on the road, bogs, lake shore)
+   *  G canopy: how much forest stands over this point (0 open .. 255 deep forest)
+   *  B rock: how rocky the ground is (cut banks, outcrops, scree)
+   *  A growth: how much low plant cover grows here (0 bare .. 255 thick); always 0 on the road
+   */
+  mask: Uint8Array;
+}
+
+export interface TerrainData {
+  levels: TerrainLevel[];
+  /** lowest and highest height anywhere */
+  minY: number;
+  maxY: number;
+  /** still water: lakes and tarns, flat polygons are found by the renderer from height < y inside the circle */
+  lakes: { x: number; z: number; radius: number; y: number }[];
+  /** the square, in world metres, that the medium levels cover */
+  bounds: { x0: number; z0: number; x1: number; z1: number };
+}
+
+/** Large plants and rocks. `kind` is the file name from assets/plants/plants.json or assets/rocks/rocks.json. */
+export interface ScatterGroup {
+  kind: string;
+  count: number;
+  /** eight numbers each: x, y, z, yaw, scale, leanX, leanZ, random 0..1. lean = small tilt in radians about x and z */
+  data: Float32Array;
+}
+
+export interface PropPlacement {
+  /**
+   * 'start', 'finish', 'split' (flying board), 'arrow_L', 'arrow_R' (corner boards), 'tape' (run of tape between posts), 'crowd', 'marshal', 'photographer',
+   * 'wall' (dry-stone), 'parapet', 'barrier' (steel), 'fence', 'gate', 'bale', 'timber', 'barn', 'cabin', 'bridge', 'parked', 'tent', 'flags', 'snowpole', 'sign'
+   */
+  type: string;
+  x: number; y: number; z: number;
+  yaw: number;
+  /** road position it belongs to */
+  s: number; d: number;
+  /** for runs (tape, wall, parapet, barrier, fence, crowd): the line it follows, x y z triples */
+  path?: number[];
+  /** crowd size, random seed, height ... */
+  n?: number;
+  seed?: number;
+}
+
+export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8 } as const;
+export type HitKind = (typeof Hit)[keyof typeof Hit];
+
+/** Things the car can touch. People are never in here: they always get out of the way. */
+export interface ColliderData {
+  /** five numbers each: x, z, radius, top height (world y), Hit kind */
+  circles: Float32Array;
+  /** seven numbers each: x0, z0, x1, z1, half thickness, top height (world y), Hit kind */
+  segments: Float32Array;
+}
+
+export type NoteMod =
+  | 'long' | 'short' | 'tightens' | 'opens' | 'dontcut' | 'cut' | 'overcrest' | 'intodip' | 'late' | 'narrows' | 'maybe';
+
+export interface PaceNote {
+  /** road position where the feature begins */
+  s: number;
+  /** road position of its middle or apex */
+  apex: number;
+  kind: 'corner' | 'crest' | 'jump' | 'dip' | 'straight' | 'bridge' | 'water' | 'caution' | 'finish';
+  dir?: 'L' | 'R';
+  /** 1 = very slow ... 6 = nearly flat out; 0 = hairpin */
+  grade?: number;
+  mods: NoteMod[];
+  /** metres from the end of this feature to the start of the next, rounded the way a co-driver would */
+  gap: number;
+  /** joined to the next one without a straight: "into" */
+  into: boolean;
+  /** what the co-driver says, for example "Left four tightens, fifty" */
+  text: string;
+  /** voice clip ids in order, for example ['left4', 'tightens', '50'] */
+  voice: string[];
+}
+
+export interface StageData {
+  spec: StageSpec;
+  road: RoadData;
+  terrain: TerrainData;
+  scatter: ScatterGroup[];
+  props: PropPlacement[];
+  colliders: ColliderData;
+  notes: PaceNote[];
+  /** s of the split timing points, not including the finish */
+  splits: number[];
+  /** seconds; filled in by whoever ran the reference driver (0 = not known yet) */
+  medals: { gold: number; silver: number; bronze: number };
+  /** good places for trackside television cameras */
+  cameras: { x: number; y: number; z: number; s: number; kind: 'low' | 'tripod' | 'high' | 'heli' }[];
+}
+
+// ------------------------------------------------------------------------------------------------ ground queries
+
+export interface GroundHit {
+  y: number;
+  /** unit normal */
+  nx: number; ny: number; nz: number;
+  surface: SurfaceId;
+  /** 0..1: standing water or wet */
+  wet: number;
+  /** road coordinates (d = 100 when far from the road) */
+  s: number; d: number;
+}
+
+/** Fast height queries on a StageData. `out` is filled and returned so nothing is allocated. */
+export interface Ground {
+  height(x: number, z: number): number;
+  sample(x: number, z: number, out: GroundHit): GroundHit;
+}
+
+// ------------------------------------------------------------------------------------------------ driving
+
+export interface Controls {
+  /** -1 full left .. +1 full right */
+  steer: number;
+  throttle: number;
+  brake: number;
+  handbrake: number;
+  /** true only on the step the button goes down */
+  shiftUp: boolean;
+  shiftDown: boolean;
+}
+
+/**
+ * 0 = nothing. 1 = a little: wheels that do not spin or lock, some opposite lock. 2 = normal, the default: the car also holds the turn
+ * you ask for and eases off before a bend that nobody could take that fast. 3 = a lot: it slows for every corner and steers along.
+ */
+export type AssistLevel = 0 | 1 | 2 | 3;
+
+export interface WheelState {
+  /** road-wheel steering angle, radians, positive = left */
+  steer: number;
+  /** accumulated rotation, radians, increasing when rolling forwards */
+  spin: number;
+  /** radians per second */
+  spinRate: number;
+  /** metres of suspension compression relative to standing still on flat ground; positive = compressed */
+  travel: number;
+  contact: boolean;
+  surface: SurfaceId;
+  wet: number;
+  /** newtons */
+  load: number;
+  /** (wheel surface speed - ground speed) in m/s, positive = spinning up */
+  slipLong: number;
+  /** sideways sliding speed of the contact patch, m/s, positive = sliding to the car's right */
+  slipLat: number;
+  /** contact point, world */
+  px: number; py: number; pz: number;
+}
+
+export interface VehicleState {
+  /** world position of the car's origin: middle of the wheelbase, at ground level when standing still */
+  pos: Vec3;
+  /** car frame to world: forward is -Z, right is +X, up is +Y */
+  quat: Quat;
+  vel: Vec3;
+  /** world space, rad/s */
+  angVel: Vec3;
+  /** order: front left, front right, rear left, rear right */
+  wheels: [WheelState, WheelState, WheelState, WheelState];
+  /** m/s along the car's nose */
+  speed: number;
+  rpm: number;
+  /** what the engine is really being asked for, after traction control and gear changes, 0..1 */
+  throttle: number;
+  brake: number;
+  handbrake: number;
+  /** 0..1 */
+  boost: number;
+  limiter: boolean;
+  /** -1 reverse, 0 neutral, 1..6 */
+  gear: number;
+  shifting: boolean;
+  /** seconds since all four wheels last left the ground together; 0 when any wheel is down */
+  airTime: number;
+  upsideDown: boolean;
+  /** steering wheel angle for the cockpit, radians, positive = left */
+  handwheel: number;
+  /** nearest road point */
+  s: number; d: number;
+}
+
+export type SimEvent =
+  | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3 }
+  | { type: 'land'; speed: number }
+  | { type: 'splash'; size: number; pos: Vec3 }
+  | { type: 'shift'; from: number; to: number }
+  | { type: 'backfire' }
+  | { type: 'scrape'; speed: number; pos: Vec3; surface: SurfaceId };
+
+export interface Vehicle {
+  readonly state: VehicleState;
+  /** put the car on the road at s, standing still and facing along it */
+  place(s: number, d?: number): void;
+  setAssist(level: AssistLevel): void;
+  setAutoGears(on: boolean): void;
+  /** held on the start line: engine can rev but the car does not move */
+  setHeld(on: boolean): void;
+  /** advance by dt seconds (any size up to 0.1; it uses fixed inner steps). Events are appended to `events`. */
+  step(dt: number, controls: Controls, events: SimEvent[]): void;
+}
+
+// ------------------------------------------------------------------------------------------------ sound
+
+export type CameraMode = 'chase' | 'far' | 'bonnet' | 'bumper' | 'cockpit' | 'replay' | 'menu';
+
+export interface AudioFrame {
+  car: VehicleState;
+  camera: { pos: Vec3; forward: Vec3; up: Vec3; vel: Vec3; mode: CameraMode };
+  place: PlaceId;
+  /** 0..1 */
+  rain: number;
+  wind: number;
+  forest: number;
+  /** nearest group of spectators, metres, and how excited they are 0..1 */
+  crowdDistance: number;
+  crowd: number;
+  /** the player leans on the horn */
+  horn: boolean;
+  paused: boolean;
+}
+
+export type UiSound = 'move' | 'select' | 'back' | 'count' | 'go' | 'split' | 'medal' | 'finish' | 'penalty' | 'record' | 'shutter';
+
+export interface Volumes { master: number; engine: number; effects: number; voice: number; music: number }
+
+export interface GameAudio {
+  /** must be called from a click or key press */
+  unlock(): Promise<void>;
+  /** load what one place needs, and the co-driver's calls for one stage (its spec's id); safe to call twice */
+  prepare(place: PlaceId, stage?: string): Promise<void>;
+  /** which car's engine is running; cheap, may be called again at any time */
+  setCar(car: CarId): void;
+  update(dt: number, frame: AudioFrame): void;
+  event(e: SimEvent): void;
+  /** co-driver: say these clips one after the other. `urgent` cuts off whatever is being said. */
+  speak(clips: string[], urgent?: boolean): void;
+  ui(sound: UiSound): void;
+  /** one short blast on the horn of the chosen car (garage) */
+  honk(): void;
+  music(track: 'menu' | 'results' | 'none'): void;
+  setVolumes(v: Volumes): void;
+}
+
+// ------------------------------------------------------------------------------------------------ settings
+
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+
+/** Every car the game knows: two rally saloons, two golden supercars prepared for gravel, six rally legends that never existed.
+ *  Ghosts remember a car by its place in this list, so new ones go to the end. */
+export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram'] as const;
+export type CarId = (typeof CARS)[number];
+
+/** the three colours of a painted car, as #rrggbb */
+export interface Paint { primary: string; secondary: string; accent: string }
+export interface Livery extends Paint { /** the start number on the doors */ number: number }
+
+export const TYRES = ['gravel', 'road', 'snow'] as const;
+export type TyreId = (typeof TYRES)[number];
+/** What is bolted on, chosen by picture in the garage. */
+export interface Fit {
+  /** 'team': the team fits what suits the stage */
+  tyres: TyreId | 'team';
+  /** -1 soft, 0 as it left the works, 1 stiff */ springs: -1 | 0 | 1;
+  /** -1 short: quick away. 1 long: faster flat out */ gears: -1 | 0 | 1;
+}
+/** one car the way its owner likes it */
+export interface OwnCar { paint: Paint; fit: Fit }
+
+export interface CarSpec {
+  maker: string; name: string; /** one line for the garage */ line: string;
+  /** metres: distance between the axles, between the middles of the tyres of one axle, and the tyre's outer radius. Wheel centres are at
+   *  x = +-track / 2, z = -+wheelbase / 2, y = radius when standing still */
+  wheelbase: number; track: number; radius: number; /** half the width of the tyre */ tyre: number;
+  /** length, width, height of the body */ size: Vec3;
+  /** the driver's eyes, car space */ eye: Vec3; /** how far below the horizon the driver looks, metres at 20 m (1.15 when not given) */ gaze?: number;
+  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[];
+  /** 'colours': painted in the player's three colours. 'metals': real gold, silver and bronze (Settings.metal says which leads). 'gold': always gold */
+  paint: 'colours' | 'metals' | 'gold';
+  /** rpm where the limiter cuts in: the end of the red sector */ limit: number;
+  /** doors that swing up (hinges in the model's car.json); shown off in the garage */ doors?: true;
+  /** the colours it left the works in */ works: Paint;
+  /** still being built: the game can load it, players do not see it */ soon?: true;
+}
+export const CAR_SPEC: Record<CarId, CarSpec> = {
+  vesper: { maker: 'Corran', name: 'Vesper', line: 'Balanced, honest and quick everywhere.', wheelbase: 2.55, track: 1.53, radius: 0.325, tyre: 0.1, size: [1.77, 1.39, 4.35], eye: [0.355, 1.12, 0.205], pipes: [[0.49, 0.22, 2.22]], paint: 'colours', limit: 7600, works: { primary: '#eae6d7', secondary: '#153c45', accent: '#e64e32' } },
+  tarn: { maker: 'Corran', name: 'Tarn', line: 'The works car. Wide arches, big wing, loud lamps.', wheelbase: 2.55, track: 1.53, radius: 0.325, tyre: 0.1, size: [1.77, 1.39, 4.35], eye: [0.36, 1.12, 0.205], pipes: [[-0.45, 0.27, 2.03]], paint: 'colours', limit: 7600, works: { primary: '#eae6d7', secondary: '#153c45', accent: '#e64e32' } },
+  trophee: { maker: 'Aurelle', name: 'Trophée', line: 'Gold, silver and bronze, all at once.', wheelbase: 2.7, track: 1.69, radius: 0.345, tyre: 0.135, size: [2.03, 1.31, 4.58], eye: [0.355, 0.985, 0.0], pipes: [[-0.118, 0.465, 2.255], [-0.039, 0.465, 2.255], [0.039, 0.465, 2.255], [0.118, 0.465, 2.255]], paint: 'metals', limit: 6900, works: { primary: '#c9983a', secondary: '#c9ccd0', accent: '#a8683a' } },
+  dorata: { maker: 'Saetta', name: 'Dorata', line: 'A golden wedge that was never meant for gravel. It loves it.', wheelbase: 2.62, track: 1.67, radius: 0.345, tyre: 0.135, size: [1.98, 1.22, 4.55], eye: [0.36, 0.918, -0.045], gaze: 2.1, pipes: [[-0.128, 0.545, 2.28], [0.128, 0.545, 2.28]], paint: 'gold', limit: 8700, doors: true, works: { primary: '#c9983a', secondary: '#1b1b1d', accent: '#c9983a' } },
+  lama: { maker: 'Brenta', name: 'Lama', line: 'Tiny, loud and wide awake. Only the back wheels push.', wheelbase: 2.18, track: 1.46, radius: 0.31, tyre: 0.105, size: [1.78, 1.15, 3.72], eye: [0.32, 0.9, 0.02], pipes: [[-0.3, 0.3, 1.8], [0.3, 0.3, 1.8]], paint: 'colours', limit: 8800, works: { primary: '#ece9df', secondary: '#1d6b43', accent: '#d8352b' }, soon: true },
+  dado: { maker: 'Brenta', name: 'Dado', line: 'A family car that went to the gym. It can do everything.', wheelbase: 2.48, track: 1.51, radius: 0.315, tyre: 0.1, size: [1.77, 1.41, 3.9], eye: [0.35, 1.13, 0.18], pipes: [[-0.45, 0.25, 1.95]], paint: 'colours', limit: 7400, works: { primary: '#ece9df', secondary: '#1c2f66', accent: '#d8352b' }, soon: true },
+  bock: { maker: 'Hollbach', name: 'Bock', line: 'Short, winged and far too strong. Hold on tight.', wheelbase: 2.22, track: 1.57, radius: 0.325, tyre: 0.115, size: [1.86, 1.37, 4.24], eye: [0.36, 1.1, 0.28], pipes: [[0.5, 0.25, 2.05]], paint: 'colours', limit: 8200, works: { primary: '#ece9df', secondary: '#f2b51d', accent: '#23242a' }, soon: true },
+  fubuki: { maker: 'Kitami', name: 'Fubuki', line: 'Blue like the evening, gold wheels, a deep rumble.', wheelbase: 2.52, track: 1.54, radius: 0.325, tyre: 0.105, size: [1.77, 1.4, 4.34], eye: [0.36, 1.1, 0.2], pipes: [[0.47, 0.222, 2.24]], paint: 'colours', limit: 7800, works: { primary: '#1c46b0', secondary: '#f3c71f', accent: '#f1efe6' }, soon: true },
+  oni: { maker: 'Tanigawa', name: 'Oni', line: 'An angry face and a big wing. It bangs like fireworks.', wheelbase: 2.51, track: 1.53, radius: 0.325, tyre: 0.105, size: [1.77, 1.42, 4.35], eye: [0.36, 1.12, 0.2], pipes: [[0.5, 0.272, 2.236]], paint: 'colours', limit: 7600, works: { primary: '#d32a26', secondary: '#f1efe6', accent: '#23242a' }, soon: true },
+  baram: { maker: 'Sorak', name: 'Baram', line: 'The newest of them all. Wings everywhere, and an electric push.', wheelbase: 2.63, track: 1.62, radius: 0.325, tyre: 0.115, size: [1.87, 1.41, 4.07], eye: [0.37, 1.13, 0.22], pipes: [[0.3, 0.32, 2.02]], paint: 'colours', limit: 8500, works: { primary: '#9ccbe6', secondary: '#17203a', accent: '#f04e23' }, soon: true },
+};
+/** the cars players can see */
+export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
+
+export interface Settings {
+  quality: Quality;
+  car: CarId;
+  /** 0.4 .. 1; 0 = automatic */
+  renderScale: number;
+  rayTracing: boolean;
+  motionBlur: number;
+  cameraShake: number;
+  grain: boolean;
+  assist: AssistLevel;
+  /** the first question of all, who is driving, has been answered */
+  asked: boolean;
+  autoGears: boolean;
+  volumes: Volumes;
+  coDriver: boolean;
+  units: 'mph' | 'kmh';
+  camera: CameraMode;
+  /** the player's start number, whichever car they take */
+  number: number;
+  /** colours and set-up of every car */
+  cars: Record<CarId, OwnCar>;
+  /** which metal leads on a car with paint 'metals': 0 gold, 1 silver, 2 bronze */
+  metal: 0 | 1 | 2;
+  rumble: boolean;
+}
+export const liveryOf = (s: Settings, car: CarId = s.car): Livery => ({ ...s.cars[car].paint, number: s.number });
+
+// ------------------------------------------------------------------------------------------------ the picture
+
+/** Just enough to draw a car: used for the ghost. */
+export interface CarPose { /** which car set the run; the player's own when left out */ car?: CarId; pos: Vec3; quat: Quat; wheels: { steer: number; spin: number; travel: number }[] }
+
+/** What the game tells the picture for every frame. One object, reused; the picture side copies what it keeps. */
+export interface SceneFrame {
+  /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
+  dt: number;
+  camera: {
+    pos: Vec3; right: Vec3; up: Vec3; /** unit vector pointing backwards, away from what is looked at */ back: Vec3;
+    /** vertical field of view, radians */ fov: number; near: number; mode: CameraMode;
+    /** the view has jumped (other camera, car reset): earlier pictures must not be blended in */ cut: boolean;
+  };
+  /** the car as it should be seen now, already smoothed between two physics steps; null = no car */
+  car: VehicleState | null;
+  /** best run so far, drawn as a see-through car; null = none */
+  ghost: CarPose | null;
+  lights: { head: boolean; brake: boolean; reverse: boolean };
+  /** the horn is sounding: spectators wave and jump */
+  horn: boolean;
+  /** what happened since the last picture: dust, splashes, sparks, loosened panels */
+  events: readonly SimEvent[];
+  /** photo mode and replays: focus distance in metres and f-number; null = everything sharp */
+  lens: { focus: number; fstop: number } | null;
+  /** stops brighter (+) or darker (-) */
+  exposure: number;
+  /** a PhotoFilter of the interface: 'none', 'slide', ... */
+  filter: string;
+  /** the car should stand there with its doors up */
+  doors: boolean;
+}
+
+/** The graphics side as the game sees it: `createWorld(canvas)` in src/gfx/index.ts. */
+export interface WorldView {
+  /** things every stage needs: the car, shared pictures, shaders. Once, at start-up. */
+  prepare(progress: (done: number, label: string) => void): Promise<void>;
+  /** swap to another stage; the old one stays on screen until the new one is ready */
+  load(stage: StageData, ground: Ground, progress: (done: number, label: string) => void): Promise<void>;
+  /** quality, resolution, livery ...; cheap to call at any time */
+  apply(settings: Settings): void;
+  /** resolves once the car chosen in the settings stands there; until then the one before is shown */
+  carReady(): Promise<void>;
+  /** brings the other cars over the line ahead of time, for whoever opens the garage */
+  fetchCars(): void;
+  /** clean, undamaged car, no tyre marks, no dust in the air */
+  resetCar(): void;
+  /** the car alone in the garage, clean and whole, whether a stage is loaded, loading or being driven; false while there is no car to show yet */
+  garage(scene: SceneFrame): boolean;
+  /** the car that is really there: another than the chosen one for the moment it takes to bring that in */
+  readonly standing: CarId | null;
+  /** the car on the road when it is another than the one chosen in the settings (that one waits for the next start); null = the chosen one */
+  drive(car: CarId | null): void;
+  /** size of the canvas in real pixels */
+  resize(width: number, height: number): void;
+  /** instead of `frame` while the page runs but nothing is drawn: shows how fast the screen itself is */
+  idle(): void;
+  frame(scene: SceneFrame): void;
+  /** the picture as it stands, as a PNG */
+  snapshot(): Promise<Blob | null>;
+  /** smoothed picture rate the card manages, and the resolution scale in use (for a small display in the options) */
+  readonly stats: { fps: number; scale: number };
+}

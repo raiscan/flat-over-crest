@@ -1,0 +1,355 @@
+{
+  "ground": {
+    "gravel_wet_grey": [
+      "gravel_road",
+      2048,
+      0.145,
+      0.53,
+      0.028,
+      [
+        "glen"
+      ]
+    ],
+    "gravel_loose": [
+      "gravel_stones",
+      2048,
+      0.159,
+      0.79,
+      0.06,
+      [
+        "glen",
+        "jarvi"
+      ]
+    ],
+    "mud_track": [
+      "brown_mud_03",
+      1024,
+      0.055,
+      0.33,
+      0.011,
+      [
+        "glen",
+        "jarvi"
+      ]
+    ],
+    "forest_floor_needles": [
+      "forrest_ground_03",
+      2048,
+      0.075,
+      0.77,
+      0.037,
+      [
+        "glen",
+        "jarvi",
+        "fjell"
+      ]
+    ],
+    "forest_floor_leaves": [
+      "forest_leaves_04",
+      1024,
+      0.097,
+      0.78,
+      0.046,
+      [
+        "glen",
+        "jarvi",
+        "col"
+      ]
+    ],
+    "moss": [
+      "forest_leaves_02",
+      1024,
+      0.086,
+      0.83,
+      0.05,
+      [
+        "glen",
+        "jarvi"
+      ]
+    ],
+    "grass_short_wet": [
+      "grass_ground",
+      1024,
+      0.099,
+      0.59,
+      0.039,
+      [
+        "glen",
+        "jarvi",
+        "col"
+      ]
+    ],
+    "heath": [
+      "withered_grass",
+      1024,
+      0.103,
+      0.83,
+      0.056,
+      [
+        "glen",
+        "fjell"
+      ]
+    ],
+    "rock_moss": [
+      "mossy_rock",
+      1024,
+      0.119,
+      0.72,
+      0.12,
+      [
+        "glen"
+      ]
+    ],
+    "soil_dark": [
+      "forest_ground_05",
+      1024,
+      0.051,
+      0.66,
+      0.028,
+      [
+        "glen",
+        "jarvi",
+        "col"
+      ]
+    ],
+    "gravel_pale": [
+      "stadium_limestone_gravel_floor",
+      2048,
+      0.212,
+      0.76,
+      0.022,
+      [
+        "jarvi"
+      ]
+    ],
+    "lake_bed": [
+      "dry_river_pebbles",
+      1024,
+      0.154,
+      0.69,
+      0.082,
+      [
+        "jarvi"
+      ]
+    ],
+    "asphalt_worn": [
+      "worn_asphalt",
+      2048,
+      0.085,
+      0.34,
+      0.013,
+      [
+        "col"
+      ]
+    ],
+    "asphalt_edge": [
+      "tarred_gravel",
+      1024,
+      0.1,
+      0.56,
+      0.03,
+      [
+        "col"
+      ]
+    ],
+    "rock_grey": [
+      "rock_3",
+      1024,
+      0.165,
+      0.69,
+      0.115,
+      [
+        "col",
+        "fjell"
+      ]
+    ],
+    "scree": [
+      "rocks_ground_01",
+      1024,
+      0.167,
+      0.78,
+      0.091,
+      [
+        "col",
+        "fjell"
+      ]
+    ],
+    "dirt_red": [
+      "red_dirt_mud_01",
+      2048,
+      0.154,
+      0.75,
+      0.027,
+      [
+        "terra"
+      ]
+    ],
+    "dirt_red_loose": [
+      "red_laterite_soil_stones",
+      1024,
+      0.164,
+      0.84,
+      0.049,
+      [
+        "terra"
+      ]
+    ],
+    "grass_dry": [
+      "withered_grass",
+      1024,
+      0.148,
+      0.89,
+      0.049,
+      [
+        "terra"
+      ]
+    ],
+    "rock_red": [
+      "rock_face",
+      1024,
+      0.195,
+      0.78,
+      0.12,
+      [
+        "terra"
+      ]
+    ],
+    "sand_red": [
+      "red_sand",
+      1024,
+      0.173,
+      0.81,
+      0.023,
+      [
+        "terra"
+      ]
+    ],
+    "snow_packed": [
+      "snow_floor",
+      2048,
+      0.815,
+      0.39,
+      0.018,
+      [
+        "fjell"
+      ]
+    ],
+    "snow_fresh": [
+      "snow_02",
+      1024,
+      0.857,
+      0.88,
+      0.065,
+      [
+        "fjell"
+      ]
+    ],
+    "ice": [
+      "ambientCG:Ice003",
+      1024,
+      0.39,
+      0.14,
+      0.003,
+      [
+        "fjell"
+      ]
+    ]
+  },
+  "sky": {
+    "glen_mist": [
+      "kloofendal_overcast_puresky",
+      "glen",
+      "diffuse",
+      1.0
+    ],
+    "glen_break": [
+      "kloppenheim_06_puresky",
+      "glen",
+      "diffuse",
+      1.0
+    ],
+    "jarvi_evening": [
+      "table_mountain_2_puresky",
+      "jarvi",
+      "sun",
+      1.0
+    ],
+    "jarvi_day": [
+      "sunflowers_puresky",
+      "jarvi",
+      "sun",
+      1.0
+    ],
+    "col_storm": [
+      "overcast_soil_puresky",
+      "col",
+      "diffuse",
+      1.0
+    ],
+    "col_clear": [
+      "table_mountain_1_puresky",
+      "col",
+      "sun",
+      1.0
+    ],
+    "terra_low": [
+      "hilly_terrain_01_puresky",
+      "terra",
+      "sun",
+      1.0
+    ],
+    "terra_noon": [
+      "kloofendal_48d_partly_cloudy_puresky",
+      "terra",
+      "sun",
+      1.0
+    ],
+    "fjell_dusk": [
+      "qwantani_dusk_1_puresky",
+      "fjell",
+      "none",
+      0.085
+    ],
+    "fjell_night": [
+      "qwantani_night_puresky",
+      "fjell",
+      "none",
+      0.004
+    ]
+  },
+  "models": {
+    "rock_moss_set_01": [
+      "glen"
+    ],
+    "namaqualand_stones_01": [
+      "glen"
+    ],
+    "boulder_01": [
+      "col"
+    ],
+    "rock_07": [
+      "col"
+    ],
+    "rock_09": [
+      "col"
+    ],
+    "rock_face_01": [
+      "col"
+    ],
+    "rock_face_02": [
+      "col"
+    ],
+    "namaqualand_boulder_02": [
+      "terra"
+    ],
+    "namaqualand_boulder_03": [
+      "terra"
+    ],
+    "namaqualand_boulder_05": [
+      "terra"
+    ],
+    "namaqualand_boulder_06": [
+      "terra"
+    ]
+  }
+}

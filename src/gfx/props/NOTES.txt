@@ -1,0 +1,33 @@
+Ready in the game renderer and the workbench.
+Workbench query: ?bench=1&stage=glen-1&with=props&car=vesper.
+
+Entry: createProps(renderer). World retains the drawable across stages. After
+renderer.load, call props.load(stage, ground, progress) and add it to
+renderer.things. Call props.update(dt, renderer.time, scene.car) before
+renderer.render(dt). A successful stage swap releases the previous props meshes,
+atlas and pose storage.
+
+Assets: indexed GLB meshes and a shared WebP atlas. Build with
+PYTHONDONTWRITEBYTECODE=1 python art/props/build.py. The common file loader selects
+the buildings and wardrobe for the current place. Props total 18.0 MB across
+all places, with 7.2 MB loaded for Glen. Source and CC0 face mesh credits are in
+art/props/SOURCES.md.
+
+Crowd: sixteen civilian styles and four officials in wet, warm and winter
+wardrobes, with three detail levels. People cheer, wave, film, track the car,
+leap away and walk home. Crowd positions exist only in rendering. The guard
+checks 1.2 seconds of projected vehicle motion and keeps an additional margin
+beyond 4 metres, including after a vehicle teleport.
+
+Verification: bun test test/props passed all six tests. bunx tsc --noEmit -p .
+passed. Five places rendered in muted headless Chromium with zero WebGL errors.
+Headless Firefox also exercised Glen and Fjell with the headlight shadow pass.
+One dense Glen crowd view at 3840x2160 output and 2700x1519 internal resolution
+peaked at 49 props draws and 163,602 triangles across all passes. Props GPU pass
+queries summed to about 0.063 ms on the Radeon in that view.
+
+Close crowds and parked cars still read as game art. The bridge is available
+when a stage supplies a bridge placement.
+
+Pictures: shots/props/glen-1-arch.png, shots/props/glen-1-portrait.png,
+shots/props/glen-1-reaction.png, shots/props/glen-1-croft.png.

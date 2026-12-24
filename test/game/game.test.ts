@@ -1,0 +1,288 @@
+import { expect, test } from 'bun:test';
+import { CAR_SPEC, CARS, liveryOf, type PaceNote, type StageData } from '../../src/contracts.ts';
+import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { padState, readPad, smoothSteering, stickCurve } from '../../src/game/input.ts';
+import { interpolateCar, RunTape, vehicleState } from '../../src/game/pose.ts';
+import { Ghost, packGhost, Records } from '../../src/game/records.ts';
+import { Rescue } from '../../src/game/rescue.ts';
+import { awardMedal, Calls, lineTime, medalTimes } from '../../src/game/rules.ts';
+import { STAGES } from '../../src/stage/index.ts';
+
+function flatStage(): StageData {
+  const count = 122, s0 = -10, f = () => new Float32Array(count);
+  return {
+    spec: STAGES[0],
+    road: { count, s0, length: 100, x: f(), y: f(), z: Float32Array.from(f(), (_, i) => -i - s0),
+      psi: f(), k: f(), grade: f(), bank: f(), halfL: f().fill(3.5), halfR: f().fill(3.5), surface: new Uint8Array(count) },
+    terrain: { levels: [], minY: 0, maxY: 0, lakes: [], bounds: { x0: -10, z0: -112, x1: 10, z1: 10 } },
+    scatter: [], props: [], notes: [], splits: [], cameras: [],
+    colliders: { circles: new Float32Array(0), segments: new Float32Array(0) },
+    medals: { gold: 0, silver: 0, bronze: 0 },
+  };
+}
+
+const pad = (axes: number[], down: number[], standard = false) => ({
+  mapping: standard ? 'standard' : '', axes, buttons: Array.from({ length: standard ? 16 : 11 }, (_, i) => ({
+    pressed: down.includes(i), value: Number(down.includes(i)),
+  })),
+}) as unknown as Gamepad;
+
+test('reads raw Linux Xbox axes, buttons and menu stick hysteresis', () => {
+  const state = padState();
+  expect(readPad(pad([0, 0], []), state)).toBe(false);
+  expect(readPad(pad([0, 0, -1, 0, 0, -1, 0, 0], []), state)).toBe(true);
+  expect(state).toMatchObject({ buttons: 0, lt: 0, rt: 0, rested: true, way: 0 });
+  readPad(pad([0.65, 0, -1, 0, 0, 0.65, -1, 0], [7]), state);
+  expect(state.rt).toBeCloseTo(0.825);
+  expect(state.lt).toBe(0);
+  expect(state.buttons).not.toBe(0);
+  const way = state.way;
+  readPad(pad([0.47, 0, -1, 0, 0, -1, 0, 0], []), state);
+  expect(state.way).toBe(way);
+  readPad(pad([0.38, 0, -1, 0, 0, -1, 0, 0], []), state);
+  expect(state.way).toBe(0);
+});
+
+test('reads standard Xbox triggers as analog pedals', () => {
+  const state = padState(), input = pad([0, 0, 0.31, 0.25], [], true);
+  Object.assign(input.buttons[6], { value: 0.39 });
+  Object.assign(input.buttons[7], { value: 0.76 });
+  readPad(input, state);
+  expect(state).toMatchObject({ lt: 0.39, rt: 0.76, rx: 0.31, ry: 0.25 });
+});
+
+test('keyboard steering builds more slowly at speed and returns quickly', () => {
+  const slow = smoothSteering(0, 1, 2, 0.1), fast = smoothSteering(0, 1, 44, 0.1);
+  expect(slow).toBeGreaterThan(fast);
+  expect(fast).toBeGreaterThan(0.3);
+  expect(smoothSteering(slow, 0, 2, 0.1)).toBeLessThan(0.2);
+  expect(stickCurve(-0.15)).toBe(0);
+  expect(stickCurve(0.43)).toBeCloseTo(0.266, 2);
+  expect(stickCurve(-0.95)).toBe(-1);
+});
+
+test('line crossing interpolates between steps and thresholds are forgiving', () => {
+  expect(lineTime(10, 12, 10.5, 7, 0.01)).toBeCloseTo(7.0025, 7);
+  const medals = medalTimes(2600, 162, 120, 107);
+  expect(medals.gold).toBeLessThan(medals.silver);
+  expect(awardMedal(320, medals)).toBe('bronze');
+  expect(awardMedal(140, medals)).toBe('silver');
+  expect(awardMedal(110, medals)).toBe('gold');
+  expect(awardMedal(Infinity, medals)).toBeNull();
+});
+
+const note = (s: number, clip: string, into = false): PaceNote => ({
+  s, apex: s + 10, kind: 'corner', dir: 'L', grade: 3, mods: [], gap: 0, into, text: clip, voice: into ? [clip, 'into'] : [clip],
+});
+test('co-driver joins close notes, warns early with speed, and skips old calls', () => {
+  const calls = new Calls([note(40, 'old'), note(120, 'left3', true), note(155, 'right2'), note(420, 'left1')]);
+  const heard: [string[], boolean][] = [];
+  const say = (clips: string[], urgent: boolean) => heard.push([clips, urgent]);
+  calls.update(45, 12, 2, say);
+  expect(heard).toHaveLength(0);
+  calls.update(45, 25, 2.5, say);
+  expect(heard).toEqual([[['left3', 'into', 'right2'], false]]);
+  calls.update(412, 20, 13, say);
+  expect(heard.at(-1)).toEqual([['left1'], true]);
+});
+
+test('interpolation uses the shortest quaternion arc and preserves wheel pose', () => {
+  const a = vehicleState(), b = vehicleState(), out = vehicleState();
+  b.pos[2] = 6; b.quat[3] = -1; b.handwheel = 1;
+  b.wheels[0].spin = 2; b.wheels[0].travel = 0.1; b.wheels[0].steer = 0.2;
+  interpolateCar(out, a, b, 0.25);
+  expect(out.pos[2]).toBe(1.5);
+  expect(out.quat[3]).toBe(1);
+  expect(out.handwheel).toBe(0.25);
+  expect(out.wheels[0]).toMatchObject({ spin: 0.5, travel: 0.025, steer: 0.05 });
+});
+
+test('replay preserves its final fractional timestamp and cuts across resets', () => {
+  const tape = new RunTape(), car = vehicleState(), out = vehicleState();
+  tape.push(car, 0);
+  car.pos[0] = 10; car.wheels[2].load = 3300; car.gear = 3;
+  tape.push(car, 1 / 60, true);
+  car.pos[0] = 11; tape.push(car, 0.026);
+  tape.sample(0.015, out);
+  expect(out.pos[0]).toBe(0);
+  tape.sample(0.02, out);
+  expect(out.pos[0]).toBeGreaterThan(10);
+  expect(out.wheels[2].load).toBe(3300);
+  expect(out.gear).toBe(3);
+  expect(tape.duration).toBe(0.026);
+});
+
+test('ghost packs pose tightly, interpolates finite values through counter wrap and finds time by distance', () => {
+  const { road, spec } = flatStage(), tape = new RunTape(), car = vehicleState();
+  for (let i = 0; i <= 60; i++) {
+    const s = i * 0.25, r = Math.round(s - road.s0);
+    car.pos[0] = road.x[r] + 0.2; car.pos[1] = road.y[r] + 0.3; car.pos[2] = road.z[r] - 0.4;
+    car.s = s; car.wheels[0].spin = 99 + 0.3 * i;
+    tape.push(car, i / 60);
+  }
+  const packed = packGhost(tape, road, spec, 'dorata')!;
+  expect(packed.length).toBeLessThan(1150);
+  expect(Ghost.open(packed, road, { ...spec, seed: spec.seed + 1 })).toBeNull();
+  const ghost = Ghost.open(packed, road, spec)!;
+  const pose = ghost.sample(0.05);
+  expect(pose.car).toBe('dorata');
+  expect(Math.cos(pose.wheels[0].spin)).toBeCloseTo(Math.cos(99.9), 2);
+  expect(Math.abs(ghost.atDistance(7.5) - 0.5)).toBeLessThan(0.01);
+  expect(ghost.sample(1).pos[0]).toBeCloseTo(car.pos[0], 2);
+});
+
+test('records survive malformed data, missing storage and a full store', () => {
+  const contents = new Map<string, string>([['foc.v1.records', '{broken']]);
+  const storage = {
+    get length() { return contents.size; }, key: (i: number) => [...contents.keys()][i],
+    getItem: (k: string) => contents.get(k) ?? null, removeItem: (k: string) => contents.delete(k),
+    setItem(k: string, v: string) { if (k.startsWith('foc.v1.ghost.')) throw new Error('QuotaExceeded'); contents.set(k, v); },
+    clear: () => contents.clear(),
+  } as Storage;
+  const records = new Records(() => storage);
+  const best = { best: 127, splits: [48, 91, 127], medal: 'silver' as const };
+  expect(records.get('glen-1')).toBeNull();
+  records.save('glen-1', best, 'ghost');
+  expect(new Records(() => storage).get('glen-1')).toEqual(best);
+  records.saveSettings(records.settings());
+  records.reset();
+  expect(records.get('glen-1')).toBeNull();
+  expect(contents.has('foc.v1.settings')).toBe(true);
+  const unavailable = new Records(() => { throw new Error('blocked'); });
+  unavailable.save('glen-1', best, 'ghost');
+  expect(unavailable.get('glen-1')).toEqual(best);
+  expect(unavailable.settings().assist).toBe(2);
+});
+
+test('a full store gives up the ghosts of random stages before times, options and the ghosts of real ones', () => {
+  const contents = new Map<string, string>(), size = () => [...contents].reduce((n, [k, v]) => n + k.length + v.length, 0);
+  const storage = {
+    get length() { return contents.size; }, key: (i: number) => [...contents.keys()][i], getItem: (k: string) => contents.get(k) ?? null, removeItem: (k: string) => { contents.delete(k); },
+    setItem(k: string, v: string) { const old = contents.get(k); contents.delete(k); if (size() + k.length + v.length > 10_000) { if (old !== undefined) contents.set(k, old); throw new Error('QuotaExceeded'); } contents.set(k, v); },
+    clear: () => contents.clear(),
+  } as Storage;
+  const records = new Records(() => storage), run = { best: 100, splits: [100], medal: null }, ghosts = () => [...contents.keys()].filter(k => k.includes('.ghost.random-')).length;
+  for (let i = 0; i < 9; i++) records.save(`random-glen-${i}.8000.0.5.glen_mist`, run, 'x'.repeat(1200));
+  expect(ghosts()).toBe(5); // the newest ones
+  expect(records.ghost('random-glen-8.8000.0.5.glen_mist')).not.toBeNull(); expect(records.ghost('random-glen-2.8000.0.5.glen_mist')).toBeNull();
+  records.save('glen-1', run, 'y'.repeat(6000));
+  expect(records.ghost('glen-1')).toHaveLength(6000); expect(ghosts()).toBe(0);
+  expect(new Records(() => storage).get('random-glen-3.8000.0.5.glen_mist')).toEqual(run);
+  contents.set('filler', 'z'.repeat(10_000 - size() - 6)); contents.set('foc.v1.ghost.random-old', 'left over'); // one byte short of everything
+  records.saveSettings({ ...records.settings(), units: 'kmh' }); // no room at all: must not throw
+});
+
+test('stored options of the wrong kind are ignored one by one', () => {
+  const saved = JSON.stringify({ renderScale: 'big', motionBlur: null, assist: 9, car: 'tank', units: 'kmh', volumes: { master: 'loud', voice: 0.2 }, livery: 7 });
+  const s = new Records(() => ({ getItem: (k: string) => k === 'foc.v1.settings' ? saved : null }) as unknown as Storage).settings();
+  expect(s.renderScale).toBe(0); expect(s.motionBlur).toBe(0.25); expect(s.assist).toBe(2); expect(s.car).toBe('vesper'); expect(s.units).toBe('kmh');
+  expect(s.volumes.master).toBe(0.7); expect(s.volumes.voice).toBe(0.2); expect(s.number).toBe(21); expect(s.cars.oni.paint).toEqual(CAR_SPEC.oni.works);
+});
+
+test('the one livery of the first version goes onto both cars it was painted on, and every car keeps its own from then on', () => {
+  const store = new Map([['foc.v1.settings', JSON.stringify({ car: 'tarn', metal: 1, livery: { primary: '#f0641e', secondary: '#f4f2ec', accent: '#14245c', number: 6 } })]]);
+  const records = new Records(() => ({ getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } }) as unknown as Storage), s = records.settings(), mine = { primary: '#f0641e', secondary: '#f4f2ec', accent: '#14245c' };
+  expect(s.car).toBe('tarn'); expect(s.metal).toBe(1); expect(s.number).toBe(6);
+  expect(s.cars.vesper.paint).toEqual(mine); expect(s.cars.tarn.paint).toEqual(mine); expect(s.cars.fubuki.paint).toEqual(CAR_SPEC.fubuki.works); expect(liveryOf(s)).toEqual({ ...mine, number: 6 });
+  s.cars.vesper.paint.primary = '#000000'; s.cars.vesper.fit = { tyres: 'snow', springs: 1, gears: -1 }; (s.cars.oni.fit as { tyres: string; springs: number }).tyres = 'square'; (s.cars.oni.fit as { springs: number }).springs = 7; records.saveSettings(s);
+  const again = records.settings();
+  expect(again.cars.vesper).toEqual({ paint: { ...mine, primary: '#000000' }, fit: { tyres: 'snow', springs: 1, gears: -1 } }); expect(again.cars.tarn.paint).toEqual(mine); expect(again.cars.oni.fit).toEqual({ tyres: 'team', springs: 1, gears: 0 });
+  expect(records.settings().cars.dado.paint).not.toBe(records.settings().cars.dado.paint); // nobody can paint the defaults
+});
+
+test('chase camera pulls clear of a tree and switches with a cut', () => {
+  const stage = flatStage();
+  stage.colliders.circles = new Float32Array([0, 3, 0.6, 8, 0]);
+  const rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera());
+  const car = vehicleState();
+  rig.update(car, 'chase', false, 0, 1 / 120);
+  expect(rig.view.cut).toBe(true);
+  const [x, y, z] = rig.view.pos, away = Math.hypot(x, z), across = Math.abs(x * 3) / away; // how far the line of sight passes the trunk
+  expect(Math.hypot(x, z - 3)).toBeGreaterThan(0.8);
+  expect(across).toBeGreaterThan(0.8);
+  expect(away).toBeGreaterThan(3.3);
+  expect(y).toBeGreaterThan(0.3);
+  rig.update(car, 'chase', false, 0, 1 / 120);
+  expect(rig.view.cut).toBe(false);
+  rig.update(car, 'cockpit', false, 0, 1 / 120);
+  const eye = CAR_SPEC.vesper.eye; rig.view.pos.forEach((v, i) => expect(v).toBeCloseTo([eye[0], eye[1] + 0.05, eye[2]][i], 6));
+  expect(rig.view.cut).toBe(true);
+});
+
+test('chase camera is never inside the car: in a lake, between four trees', () => {
+  const lake = new CameraRig(flatStage(), { height: () => 0, sample: (_x, _z, out) => out }, newCamera()), sunk = vehicleState(); sunk.pos[1] = -1.3;
+  for (let i = 0; i < 240; i++) lake.update(sunk, 'chase', false, 0, 1 / 120);
+  expect(Math.hypot(lake.view.pos[0], lake.view.pos[2])).toBeGreaterThan(3.3);
+  expect(lake.view.pos[1]).toBeGreaterThan(0.3);
+
+  const stage = flatStage(), trunks: number[] = []; for (let i = 0; i < 24; i++) trunks.push(Math.sin(i * Math.PI / 12) * 2.6, Math.cos(i * Math.PI / 12) * 2.6, 0.4, 9, 0);
+  stage.colliders.circles = new Float32Array(trunks);
+  const caged = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera()), car = vehicleState();
+  for (let i = 0; i < 240; i++) caged.update(car, 'chase', false, 0, 1 / 120);
+  expect(caged.view.pos[1]).toBeGreaterThan(CAR_SPEC.vesper.size[1] + 0.4);
+});
+
+test('the free camera follows through a wood without ever flying through a crown', () => {
+  const stage = flatStage(), count = 400, road = stage.road, f = (at: (i: number) => number) => Float32Array.from({ length: count }, (_, i) => at(i)); // a gentle bend, 380 metres
+  Object.assign(road, { count, length: 380, psi: f(i => 0.35 * Math.sin(i / 60)), y: f(() => 0), k: f(() => 0) }); road.x = f(() => 0); road.z = f(() => 0);
+  for (let i = 1; i < count; i++) { road.x[i] = road.x[i - 1] - Math.sin(road.psi[i]); road.z[i] = road.z[i - 1] - Math.cos(road.psi[i]); }
+  const trees: number[] = []; for (let i = 90; i < 300; i += 6) for (const side of [-1, 1]) trees.push(road.x[i] + Math.cos(road.psi[i]) * side * 5.3, road.z[i] - Math.sin(road.psi[i]) * side * 5.3, 0.25, 18, 0);
+  stage.colliders.circles = new Float32Array(trees);
+  const rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera()), car = vehicleState(); let highest = 0, lowest = 99;
+  for (let t = 0; t < 12; t += 1 / 60) {
+    const at = 20 + t * 28, i = Math.floor(at), h = road.psi[i]; car.s = at + road.s0; car.pos[0] = road.x[i]; car.pos[2] = road.z[i]; car.quat[1] = Math.sin(h / 2); car.quat[3] = Math.cos(h / 2); car.speed = 28; car.vel[0] = -Math.sin(h) * 28; car.vel[2] = -Math.cos(h) * 28;
+    rig.update(car, 'helicopter', false, 0, 1 / 60); const [x, y, z] = rig.view.pos;
+    expect(rig.leafy(x, y, z)).toBe(false); expect(Math.hypot(x - car.pos[0], z - car.pos[2])).toBeLessThan(18); highest = Math.max(highest, y); lowest = Math.min(lowest, y);
+  }
+  expect(highest).toBeGreaterThan(11); expect(lowest).toBeLessThan(3.2); // high over open land, below the branches in the wood
+});
+
+test('bumper view clears the body and the bonnet view is above the hood on each car', () => {
+  const stage = flatStage(), car = vehicleState();
+  const rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera());
+  for (const id of CARS) {
+    rig.setCar(id);
+    rig.update(car, 'bonnet', false, 0, 1 / 120);
+    expect(rig.view.pos[1]).toBeGreaterThan(CAR_SPEC[id].size[1] * 0.8);
+    rig.update(car, 'bumper', false, 0, 1 / 120);
+    expect(rig.view.pos[2]).toBeLessThan(-CAR_SPEC[id].size[2] / 2);
+    rig.update(car, 'bumper', true, 0, 1 / 120);
+    expect(rig.view.pos[2]).toBeGreaterThan(CAR_SPEC[id].size[2] / 2);
+  }
+});
+
+test('a wedged car is put back even when it rocks; standing still, starting and spinning on the spot are left alone', () => {
+  const road = flatStage().road, dt = 1 / 120, ground = { height: () => 0, sample: (_x: number, _z: number, out: any) => out };
+  const wait = (move: (t: number, car: ReturnType<typeof vehicleState>) => { throttle?: number; brake?: number }, limit = 30) => {
+    const rescue = new Rescue(), car = vehicleState(); let x = 0, z = 0; car.gear = 1;
+    for (let t = 0; t < limit; t += dt) {
+      const pedals = move(t, car); car.vel[0] = (car.pos[0] - x) / dt; car.vel[2] = (car.pos[2] - z) / dt; x = car.pos[0]; z = car.pos[2];
+      if (rescue.step(car, { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false, ...pedals }, road, ground, dt) !== 'no') return t;
+    }
+    return Infinity;
+  };
+  expect(wait(() => ({ throttle: 1 }))).toBeCloseTo(3, 1);
+  expect(wait((t, car) => { car.pos[0] = 0.25 * Math.sin(t * 5); return { throttle: 1 }; })).toBeCloseTo(3, 1); // 1.25 m/s at its fastest
+  expect(wait((t, car) => { car.pos[2] = -0.2 * t; return { throttle: 1 }; })).toBeLessThan(4);
+  expect(wait(t => ({ throttle: t % 0.6 < 0.3 ? 1 : 0 }))).toBeLessThan(14); // tapping the pedal
+  expect(wait((_, car) => { car.gear = -1; return { brake: 1 }; })).toBeCloseTo(3, 1);
+  expect(wait(() => ({}))).toBe(Infinity);
+  expect(wait(() => ({ brake: 1 }))).toBe(Infinity);
+  expect(wait((t, car) => { car.pos[2] = -0.6 * t * t; return { throttle: 0.4 }; }, 10)).toBe(Infinity); // a gentle start: 1.2 m/s²
+  expect(wait((t, car) => { car.pos[0] = 1.2 * Math.cos(t * 3); car.pos[2] = 1.2 * Math.sin(t * 3); return { throttle: 1 }; })).toBe(Infinity);
+  const roof = vehicleState(), rescue = new Rescue(); roof.upsideDown = true; let n = 0;
+  while (rescue.step(roof, { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, road, ground, dt) === 'no') { n++; if (n === 200) expect(rescue.hint).toBe(true); }
+  expect(n * dt).toBeCloseTo(3, 1); rescue.clear(); expect(rescue.hint).toBe(false);
+});
+
+test('a graphics card that gives up twice in a short time is remembered, once is not held against it', () => {
+  const kept = new Map<string, string>(), storage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } } as unknown as Storage;
+  const records = new Records(() => storage), minute = 60e3, t = 1e12;
+  expect(records.graphicsShaky(t)).toBe(false);
+  expect(records.graphicsLost(t)).toBe(false);
+  expect(records.graphicsShaky(t + 5 * minute)).toBe(true);
+  expect(records.graphicsLost(t + 5 * minute)).toBe(true);
+  expect(records.graphicsLost(t + 60 * minute)).toBe(false);
+  const blocked = new Records(() => { throw new Error('blocked'); });
+  expect(blocked.graphicsLost(t)).toBe(false); expect(blocked.graphicsShaky(t)).toBe(false);
+});

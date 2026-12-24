@@ -1,0 +1,139 @@
+import type { Ground, StageData, PropPlacement } from '../../contracts.ts';
+import { Rng } from '../../shared/rng.ts';
+import type { Spectator } from './crowd.ts';
+
+export interface PropInstance {
+  model: string;
+  x: number; y: number; z: number; yaw: number;
+  sx: number; sy: number; sz: number; rise: number;
+  seed: number; mode: number; leftFoot: number; rightFoot: number;
+  person: number;
+}
+
+export const Motion = { Still: 0, Person: 1, Tape: 2, Flag: 3, Arch: 4 } as const;
+export const crowdWardrobe = (place: StageData['spec']['place']) =>
+  place === 'fjell' ? 'snow' : place === 'jarvi' || place === 'terra' ? 'warm' : 'wet';
+
+export function layOut(stage: StageData, ground: Ground) {
+  const props: PropInstance[] = [], people: Spectator[] = [];
+  const add = (model: string, x: number, y: number, z: number, yaw: number, seed: number,
+    sx = 1, sy = 1, sz = 1, rise = 0, mode: PropInstance['mode'] = Motion.Still) => {
+    const instance = { model, x, y, z, yaw, sx, sy, sz, rise, seed, mode, person: -1, leftFoot: 0, rightFoot: 0 };
+    props.push(instance);
+    return instance;
+  };
+  const person = (style: number, x: number, z: number, yaw: number, rng: Rng) => {
+    const small = style === 4 || style === 10 || style === 14;
+    const y = ground.height(x, z), scale = small ? rng.range(.67, .80) : rng.range(.89, 1.075);
+    const instance = add('person' + style, x, y, z, yaw, rng.next(), scale, scale, scale, 0, Motion.Person);
+    instance.person = people.length;
+    people.push({
+      style, scale, phase: rng.next(), act: rng.int(0, 5), homeX: x, homeZ: z, homeYaw: yaw,
+      x, y, z, yaw, head: 0, look: 0, stride: 0, speed: 0, jump: 0, hold: 0, escaping: false,
+    });
+  };
+  const run = (p: PropPlacement, rng: Rng) => {
+    const path = p.path;
+    if (!path || path.length < 6) return;
+    if (p.type === 'crowd') {
+      let length = 0;
+      const distance = [0];
+      for (let j = 3; j < path.length; j += 3) {
+        length += Math.hypot(path[j] - path[j - 3], path[j + 2] - path[j - 1]);
+        distance.push(length);
+      }
+      const count = Math.floor(Math.max(0, p.n ?? 8));
+      const perRow = Math.min(Math.ceil(count * .62), Math.max(1, Math.floor(length / .99)));
+      for (let i = 0; i < count; i++) {
+        const row = Math.floor(i / perRow), inRow = Math.min(count - row * perRow, perRow);
+        const along = (i % perRow + rng.range(.16, .84)) * length / inRow;
+        let j = 1;
+        while (j < distance.length - 1 && distance[j] < along) j++;
+        const t = (along - distance[j - 1]) / Math.max(.001, distance[j] - distance[j - 1]);
+        const a = (j - 1) * 3, b = j * 3, yaw = p.yaw + rng.range(-.46, .46);
+        const back = rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
+        const x = path[a] + (path[b] - path[a]) * t + Math.sin(p.yaw) * back;
+        const z = path[a + 2] + (path[b + 2] - path[a + 2]) * t + Math.cos(p.yaw) * back;
+        person(rng.int(0, 15), x, z, yaw, rng);
+      }
+      return;
+    }
+    const posts = p.type === 'tape' ? 'stake' : p.type === 'fence' ? 'fence_post' : p.type === 'barrier' ? 'steel_post' : null;
+    for (let j = 0; j < path.length; j += 3) {
+      const x = path[j], y = path[j + 1], z = path[j + 2];
+      const hasNext = j + 5 < path.length;
+      const next = hasNext ? j + 3 : j - 3;
+      const bx = path[next], by = path[next + 1], bz = path[next + 2];
+      const yaw = hasNext ? Math.atan2(z - bz, bx - x) : Math.atan2(bz - z, x - bx);
+      if (posts) add(posts, x, y - .04, z, yaw, rng.next());
+      if (!hasNext) continue;
+      const length = Math.hypot(bx - x, bz - z);
+      if (length < .02) continue;
+      add(p.type, (x + bx) / 2, (y + by) / 2 - .04, (z + bz) / 2, yaw, rng.next(),
+        length, 1, 1, by - y, p.type === 'tape' ? Motion.Tape : Motion.Still);
+    }
+  };
+
+  for (const p of stage.props) {
+    const rng = new Rng(p.seed ?? stage.spec.seed, 982);
+    const { x, y, z, yaw, n } = p;
+    switch (p.type) {
+      case 'wall': break; // Stage scatter is already responsible for the dry-stone walls.
+      case 'tape': case 'crowd': case 'parapet': case 'barrier': case 'fence':
+        run(p, rng); break;
+      case 'start': case 'finish': {
+        const i = Math.max(0, Math.min(stage.road.count - 1, Math.round(p.s - stage.road.s0)));
+        const left = stage.road.halfL[i], right = stage.road.halfR[i];
+        const c = Math.cos(yaw), s = Math.sin(yaw), middle = (right - left) / 2;
+        const width = (n ?? left + right) + 2.2;
+        const arch = add(p.type, x + c * middle, y, z - s * middle, yaw, rng.next(), width, 1, 1, 0, Motion.Arch);
+        arch.leftFoot = ground.height(arch.x - c * width / 2, arch.z + s * width / 2) - y;
+        arch.rightFoot = ground.height(arch.x + c * width / 2, arch.z - s * width / 2) - y;
+        break;
+      }
+      case 'timber': add(p.type, x, y - .08, z, yaw, rng.next(), 1, 1, n ?? 6); break;
+      case 'bale': {
+        const scale = rng.range(.9, 1.10);
+        add('bale' + rng.int(0, 1), x, y - .04, z, yaw + rng.range(-.37, .37), rng.next(), scale, scale, scale);
+        break;
+      }
+      case 'parked': {
+        const variant = Math.min(3, Math.max(0, Math.trunc(n ?? 0)));
+        const c = Math.cos(yaw), s = Math.sin(yaw), halfTrack = variant === 2 ? .86 : .77;
+        const halfBase = variant === 2 ? 1.45 : variant === 1 ? 1.35 : 1.22;
+        const wheelHeight = (a: number, b: number) => ground.height(x + a * c + b * s, z - a * s + b * c);
+        const lf = wheelHeight(-halfTrack, -halfBase), rf = wheelHeight(halfTrack, -halfBase);
+        const lr = wheelHeight(-halfTrack, halfBase), rr = wheelHeight(halfTrack, halfBase);
+        const roll = (rf + rr - lf - lr) / (4 * halfTrack);
+        const pitch = (lr + rr - lf - rf) / (4 * halfBase);
+        const center = (lf + rf + lr + rr) / 4;
+        const parked = add('parked' + variant, x, center - .028, z, yaw, rng.next(), 1, 1, 1, roll);
+        parked.leftFoot = pitch;
+        break;
+      }
+      case 'flags': {
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const count = Math.max(1, Math.trunc(n ?? 1));
+        for (let j = 0; j < count; j++) {
+          const offset = (j - (count - 1) / 2) * 1.05;
+          const fx = x + offset * c, fz = z - offset * s;
+          add('flags', fx, ground.height(fx, fz) - .09, fz, yaw + .20 * j, rng.next(), 1, 1, 1, 0, Motion.Flag);
+        }
+        break;
+      }
+      case 'marshal': person(rng.int(16, 17), x, z, yaw, rng); break;
+      case 'photographer': person(rng.int(18, 19), x, z, yaw, rng); break;
+      case 'gate': add(p.type, x, y - .06, z, yaw + Math.PI / 2, rng.next()); break;
+      case 'barn': case 'cabin': {
+        const depth = p.type === 'barn' ? 3.25 : 2.42, c = Math.cos(yaw), s = Math.sin(yaw);
+        const doorstep = ground.height(x - s * depth, z - c * depth);
+        add(p.type, x, Math.max(y - .12, doorstep + .055), z, yaw, rng.next());
+        break;
+      }
+      case 'bridge': add(p.type, x, y - .01, z, yaw, rng.next(), (n ?? 6.6) / 6.6); break;
+      case 'arrow_L': case 'arrow_R': case 'split': case 'sign': case 'snowpole': case 'tent':
+        add(p.type, x, y - .044, z, yaw, rng.next()); break;
+    }
+  }
+  return { props, people };
+}
