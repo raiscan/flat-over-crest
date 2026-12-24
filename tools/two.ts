@@ -7,8 +7,8 @@
  * --sound writes what each side hears to <out>-1.wav and -2.wav. --chrome uses a Chrome that is running already, in pages of its own.
  * Writes <out>.jpg (all pairs, one per line) and prints one line for everything it has checked; ends with 1 when something is wrong.
  */
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { launch, launchBlind, noCard, until } from './browser.ts';
 import { serve } from './lan.ts';
@@ -32,6 +32,7 @@ const prepare = ({ settings, sound }: { settings: unknown; sound: boolean }) => 
   };
 };
 
+if (!has('from') && !existsSync(join(opt('dir', 'dist/web'), 'index.html'))) { console.log(`There is no finished game in ${opt('dir', 'dist/web')}: bun tools/build.ts --web, or --from a running dev server.`); process.exit(2); }
 const table = serve({ port: 0, hostname: '127.0.0.1', from: opt('from', ''), dir: opt('dir', 'dist/web') }), lines = [await slowLine({ to: table.server.port!, delay, jitter }), await slowLine({ to: table.server.port!, delay, jitter })];
 const flags = ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--host-resolver-rules=MAP two.test 127.0.0.1'], theirs = opt('chrome', ''), blind = has('blind');
 const browsers: Browser[] = theirs ? [await chromium.connectOverCDP(theirs)] : blind ? [await launchBlind(flags)] : [await launch(flags), await launch(flags)], pages: Page[] = [], files_: string[][] = [[], []], fetched: Set<string>[] = [new Set(), new Set()];
