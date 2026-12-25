@@ -217,6 +217,7 @@ export class MainMenu implements Screen {
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
       { name: 'Options', blurb: 'Picture, driving help, sound.', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: 'The controls, and what the co-driver\u2019s signs mean.', act: () => ctx.open('howto', true) },
+      ...(document.querySelector('meta[name="foc-window"]') ? [{ name: 'Quit', blurb: 'Close the game.', act: () => window.close() }] : []), // only in a window of its own: tools/window.ts
     ]);
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     const share = document.createElement('claude-share'); share.className = 'share'; // only shows itself on a page hosted by Claude

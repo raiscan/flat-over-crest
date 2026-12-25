@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { vehicleState } from '../../src/game/pose.ts';
@@ -9,6 +9,7 @@ import { LEAD, PATIENCE, TableHost, winner, type Entry, type Side, type Table, t
 import { readPose, Signal, writePose } from '../../src/net/wire.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { near, serve } from '../../tools/lan.ts';
+import { keep } from '../../tools/window.ts';
 
 const entry: Entry = { car: 'vesper', livery: { primary: '#fff', secondary: '#000', accent: '#f00', number: 7, wrap: 'none' }, metal: 0, tyres: 'gravel', horn: 'own' };
 function table() {
@@ -109,6 +110,10 @@ describe('over a real line', () => {
     const first = await fetch(`http://${base}/a.json`); expect(first.headers.get('content-type')).toContain('json'); expect((await fetch(`http://${base}/a.json`, { headers: { 'if-none-match': first.headers.get('etag')! } })).status).toBe(304);
     for (const bad of ['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/nothing.js']) expect((await fetch(`http://${base}${bad}`)).status).toBe(404);
     expect((await fetch(`http://${base}/table`, { headers: { origin: 'http://elsewhere.example' } })).status).toBe(403);
+  });
+  test('a window of its own has no table, and its page can quit', async () => {
+    const alone = serve({ port: 0, dir, hostname: '127.0.0.1', own: true }), at = `http://127.0.0.1:${alone.server.port}`, page = await (await fetch(at)).text(); expect(page).toContain('name="foc-window"'); expect(page).not.toContain('foc-table'); expect((await fetch(at + '/table')).status).toBe(404); alone.stop();
+    const home = mkdtempSync(join(tmpdir(), 'foc-home-')); expect(keep(home, true)).toBe(join(home, 'Saved Games', 'Flat Over Crest')); expect(keep(home, false)).not.toContain('snap'); mkdirSync(join(home, 'snap/firefox/common'), { recursive: true }); expect(keep(home, false)).toBe(join(home, 'snap/firefox/common/flat-over-crest')); rmSync(home, { recursive: true });
   });
   test('what no player would say is not heard, and stops nothing', async () => {
     const call = async () => { const got: any[] = [], socket = new WebSocket(`ws://${base}/table`); let closed = false; socket.onmessage = e => { if (typeof e.data === 'string') got.push(JSON.parse(e.data)); }; socket.onclose = () => { closed = true; }; await new Promise(r => { socket.onopen = r; }); return { got, say: (m: unknown) => socket.send(typeof m === 'string' ? m : JSON.stringify(m)), end: () => socket.close(), get closed() { return closed; } }; };

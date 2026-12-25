@@ -6,6 +6,7 @@
   "description": "Realistic point-to-point rally game with procedurally generated stages.",
   "scripts": {
     "dev": "bun tools/dev.ts",
+    "play": "bun tools/window.ts",
     "build": "bun tools/build.ts",
     "check": "tsc --noEmit -p .",
     "test": "bun test"
