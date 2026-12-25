@@ -1,12 +1,12 @@
-/** One view, several settings, one sheet. bun tools/variants.ts --out shots/v --query stage=glen-1 --view "100,0,1.4,0,-0.05,60" "name=js code" ... (code sees r = Renderer, a = its AirLook, b = the bench; may be async; `look('glen_break', {changes})` swaps the whole sky). Views may also be c:s,d,yaw (chase camera behind a car) or o:s,d,yaw,angle,up,distance,fov,height (round a car standing there) */
+/** One view, several settings, one sheet. bun tools/variants.ts --out shots/v --query stage=glen-1 --view "100,0,1.4,0,-0.05,60" "name=js code" ... [--port 5199] (code sees r = Renderer, a = its AirLook, b = the bench; may be async; `look('glen_break', {changes})` swaps the whole sky). Views may also be c:s,d,yaw (chase camera behind a car) or o:s,d,yaw,angle,up,distance,fov,height (round a car standing there) */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { launch, openPage } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
-const out = opt('out', 'shots/v'), query = opt('query', 'stage=glen-1'), views = opt('view', '100,0,1.4,0,-0.05,60').split(';'), size = opt('size', '1280x720').split('x').map(Number), scale = opt('scale', '1'), cols = opt('cols', '3'), frames = Number(opt('frames', '30'));
+const out = opt('out', 'shots/v'), query = opt('query', 'stage=glen-1'), views = opt('view', '100,0,1.4,0,-0.05,60').split(';'), size = opt('size', '1280x720').split('x').map(Number), scale = opt('scale', '1'), cols = opt('cols', '3'), frames = Number(opt('frames', '30')), port = opt('port', '5199');
 mkdirSync(out.includes('/') ? out.slice(0, out.lastIndexOf('/')) : '.', { recursive: true });
 const browser = await launch(), files: string[] = [];
 try {
-  const page = await openPage(browser, `http://127.0.0.1:5199/?bench=1&w=${size[0]}&h=${size[1]}&scale=${scale}&${query}`, size[0], size[1]);
+  const page = await openPage(browser, `http://127.0.0.1:${port}/?bench=1&w=${size[0]}&h=${size[1]}&scale=${scale}&${query}`, size[0], size[1]);
   await page.evaluate(() => { (window as any).keep = JSON.stringify((window as any).bench.r.air); });
   for (const v of views) for (const [i, a] of args.entries()) {
     const at = a.indexOf('='), name = a.slice(0, at), code = a.slice(at + 1);

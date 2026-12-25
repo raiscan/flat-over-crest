@@ -55,6 +55,7 @@ void main() {
   bool coat = s.model == MODEL_COAT; float metal = s.model == MODEL_PLAIN ? s.param : 0.0, clean = 1.0;
   if (coat) { metal = s.param >= 0.5 ? 1.0 : 0.0; clean = saturate((s.param - 0.5 * metal) / 0.49); }
   vec3 base = s.albedo * (1.0 - metal), f0 = mix(vec3(0.04), s.albedo, metal); float rough = max(s.rough, 0.03), a = rough * rough;
+  float dull = s.model == MODEL_PLAIN && metal < 0.5 ? smoothstep(0.62, 0.88, rough) : 0.0; // turf, dust and gravel are full of holes: towards a low sun they glow, they do not shine like a lake
   // ---- the sky's light, cut down by trees, banks and nearby things
   float occ = mix(min(ao, s.ao), 1.0, bloom * 0.45); vec3 bounced = 1.0 / (1.0 - s.albedo * 0.7 * (1.0 - occ)); // light between close surfaces keeps their colour
   float seen = open.r; vec3 lean = open.gba; float side = 0.75 + 0.5 * dot(N, lean);
@@ -72,7 +73,7 @@ void main() {
       sh = sunShadow(rel, N, noise); if (sh > 0.0 && zw < 90.0 && nl > 0.0) sh *= mix(contact(rel, s.geo, zw, noise), 1.0, smoothstep(50.0, 90.0, zw)); if (zw > 380.0) sh = min(sh, mix(1.0, farSun(world, leaf), smoothstep(380.0, 460.0, zw))); if (uFog3.x > 0.0) sh *= cloudShade(world); sh = mix(sh, 1.0, 0.24 * bloom);
       float l = saturate(nl); vec3 S = uSunCol.rgb * sh;
       if (leaf) l = saturate(nl * 0.8 + 0.2);
-      float nh = saturate(dot(N, H)), vh = saturate(dot(V, H)); vec3 F = schlick(f0, vh);
+      float nh = saturate(dot(N, H)), vh = saturate(dot(V, H)); vec3 F = schlick(f0, vh); F = mix(F, f0, 0.8 * dull);
       c += S * l * (base * (1.0 - F) / PI + F * ggxD(nh, a * a) * ggxV(nv, max(l, 1e-3), a) * gloss);
       if (coat) { float Fc = (0.04 + 0.96 * pow(1.0 - vh, 5.0)) * clean; c = c * (1.0 - Fc) + S * l * Fc * ggxD(nh, 0.0004) * ggxV(nv, max(l, 1e-3), 0.02); }
       if (leaf) { float through = saturate(-nl) * 0.7 + 0.3 * pow(saturate(dot(-uSun.xyz, V)), 4.0); c += S * base * s.param * through / PI * mix(vec3(1.05, 1.1, 0.75), uPetal.rgb, bloom); }
@@ -93,7 +94,7 @@ void main() {
   vec3 mirror = probe(rel, dom, rough, seen) * mix(1.0, mix(0.35, 1.0, seen), smoothstep(0.3, 0.7, rough));
   vec4 near = texture(uRefl, vUV); float traced = near.a > 0.0 ? 1.0 - smoothstep(0.50, 0.60, rough) : 0.0; if (coat && near.a > 0.0) traced = 1.0; mirror = mix(mirror, near.rgb, traced);
   float follow = coat ? uWeather.w * 0.05 / (1.0 + zw * zw / 70.0) : 0.0; c += base * follow * nv; /* at night a faint light goes with the camera, for the paint alone */
-  if (!coat) c += mirror * envBrdf(f0, rough, nv) * specOcc;
+  if (!coat) c += mirror * envBrdf(f0, rough, nv) * specOcc * (1.0 - 0.6 * dull);
   else { float Fc = (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * clean * (metal > 0.5 ? 0.5 : 1.0); vec3 soft = probe(rel, dom, max(rough, metal > 0.5 ? 0.18 : 0.35), seen); if (metal > 0.5) { soft = mix(soft, mirror, 0.65 * clean); soft = mix(soft, luma(soft) * vec3(1.10, 1.0, 0.86), mix(0.45, 0.85, uWeather.w)) + vec3(1.08, 1.0, 0.88) * follow * mix(0.18, 1.0, nv * nv); } /* under green northern lights, and a little under blue sky, a golden car would turn green; the eye knows better */ c += soft * (metal > 0.5 ? mix(envBrdf(f0, rough, nv), f0 * envBrdf(vec3(1.0), rough, nv), 0.75) : envBrdf(f0, rough, nv)) * specOcc; /* real gold keeps its colour even where one looks along it */ c = c * (1.0 - Fc) + mirror * Fc * specOcc; }
   if (uMisc3.x > 0.5) { int m = int(uMisc3.x + 0.5); vec3 q = m == 1 ? s.albedo : m == 2 ? N * 0.5 + 0.5 : m == 3 ? vec3(rough) : m == 4 ? vec3(ao) : m == 5 ? vec3(seen) : m == 6 ? E : m == 7 ? mirror : m == 8 ? vec3(sh) : lean * 0.5 + 0.5; o0 = vec4(q, 0.0); return; }
   // ---- air
