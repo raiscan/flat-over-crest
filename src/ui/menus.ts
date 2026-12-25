@@ -53,7 +53,7 @@ export const MENUS_CSS = css`
 .foc-who .foc-blurb { margin-bottom: 0; min-height: 0; max-width: 1100u; color: var(--ink); }
 .foc-who .later { margin: 12u 0 0 40u; color: var(--dim); font-size: 25u; }
 .foc-pause .body { position: absolute; left: 0; top: 150u; }
-.foc-pause .clock { position: absolute; right: 0; top: 150u; text-align: right; }
+.foc-pause .clock { position: absolute; right: 0; top: 150u; text-align: right; padding: 22u 26u 14u 34u; background: rgba(8,10,11,.74); border-right: 7u solid var(--sig); } /* a pale sky may stand behind it */
 .foc-pause .clock .t { font: 600 120u/1 'FOC Cond', sans-serif; margin-top: 12u; }
 
 /* ---------- options, random, garage */

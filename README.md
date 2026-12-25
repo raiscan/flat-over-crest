@@ -50,6 +50,7 @@ bun run dev          # http://127.0.0.1:5199, always the live source
 
 `./Two\ players.sh` serves the game to the computers in the house and says what to open on them. Both choose "Two players": one stage, both cars on the road, bumping allowed.
 One computer keeps the table they meet at (`tools/lan.ts`, port 5200); each computer drives its own car and tells the other where it is, sixty times a second.
+That page has an address of its own, and so a saved game of its own: whatever somebody has won elsewhere is not there. At the table every car, sticker and metal is therefore lent.
 
 ## Where things are
 

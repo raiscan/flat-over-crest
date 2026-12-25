@@ -149,7 +149,7 @@ try {
   if (wants('loading', 'intro', 'countdown', 'hud', 'pause', 'results')) {
     const game = (work: string) => page.evaluate(`(g => { ${work} })(window.game)`); await game(`void g.start('${opt('stage', 'glen-1')}')`); await shot('loading', 500); await on('drive', 120); await shot('intro', 1200);
     await game("g.drive('bot'); g.skipCountdown()"); await shot('countdown', 1500); await game('g.skipCountdown()'); await shot('hud', 9000); await press('start'); await on('pause'); await shot('pause'); await choose('Carry on'); await on('drive'); await game('g.teleport(1500)'); await shot('hud-2', 6000);
-    const had = (await state()).coins ?? 0; await game('g.finish()'); await on('results'); await shot('results', 5200); const has = (await state()).coins ?? 0, falling = await page.evaluate(() => document.querySelectorAll('.foc-screen.is-in .pay .foc-coin').length); console.log(`       coins: ${had} before, ${has} after, ${falling} seen falling`); if (has <= had || !falling) say('the run has brought nothing');
+    const had = (await state()).coins ?? 0; await game('g.finish()'); await on('results'); await shot('results', 5200); const fall = () => page.evaluate(() => document.querySelectorAll('.foc-screen.is-in .pay .foc-coin').length); for (let i = 0; i < 30 && !await fall(); i++) await wait(200); const has = (await state()).coins ?? 0, falling = await fall(); console.log(`       coins: ${had} before, ${has} after, ${falling} seen falling`); if (has <= had || !falling) say('the run has brought nothing');
     await next((await text('.foc-actions')).includes('Your prize!') ? 'Your prize!' : 'Menu'); await prizes(); await shot('menu-after', 1200);
   }
   await press('back'); await on('title'); await press('ok'); await on('menu');

@@ -9,6 +9,7 @@ import { h } from './dom.ts';
 import { AID, HELP_LINE, HELP_NAME, STEP_NAME, helpStep } from './format.ts';
 
 export const HELP_CSS = css`
+.foc:not(.compact) .foc-help > .foc-shade { background: linear-gradient(90deg, rgba(5,7,8,.88) 0%, rgba(5,7,8,.76) 44%, rgba(5,7,8,.56) 74%, rgba(5,7,8,.36) 100%); }
 .foc-help .foc-row .pct { min-width: 124u; } .foc-help .foc-meter { width: 220u; }
 .foc-help .foc-meter::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 5u), rgba(13,15,16,1) calc(25% - 5u) 25%); }
 .foc-help .foc-meter i { top: 4u; height: 14u; transition-duration: .3s; }
