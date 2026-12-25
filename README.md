@@ -41,6 +41,9 @@ bun run dev          # http://127.0.0.1:5199, always the live source
 
 The same commands work on Windows, in PowerShell as well as in Git Bash.
 
+`bun run play` opens the finished game in a window of its own: Firefox over the whole screen, without tabs and address bar (`--framed`: with a title bar). `Play.sh`, or `Play.cmd` on Windows, does the same with a double click.
+It has saved games of its own, apart from those in your browser, and "Quit" in the menu ends it.
+
 | | |
 |---|---|
 | `bun run build` | `dist/web` for hosting, `dist/offline` and `dist/Flat-Over-Crest.zip` to double-click (the zip needs python3, on Windows nothing) |
