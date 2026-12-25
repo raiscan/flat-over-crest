@@ -1,6 +1,7 @@
 """Small one-thread ray caster to judge shape, paint and cabin without the graphics card. It mixes the paint exactly as the game's shader does.
-blender -b -t 1 --python look.py -- [--glb out/car.glb | --body | --parts] [--zebra | --clay] [--up] [--w 800] [--pre name] [--paint a,b,c] [--number 7] [--hide lplate,wing,pods,vent,flap,cage,crew] view ...
-views: names below, or eye/look/left/right/dash for the seat; --atlas writes the painted atlas instead"""
+blender -b -t 1 --python look.py -- [--glb out/car.glb | --body | --parts] [--zebra | --clay | --fine] [--up] [--w 800] [--pre name] [--paint a,b,c] [--number 7] [--hide lplate,wing,pods,vent,flap,cage,crew] view ...
+views: names below, or eye/look/left/right/dash for the seat; --atlas writes the painted atlas instead
+--fine: clay by Blender's own path tracer (-t 3), every view through the same lens from the same distance, the light moves with the camera"""
 import bpy, sys, os, math, time, zlib, struct, json
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -16,7 +17,7 @@ def flag(n):
     if n in A: A.remove(n); return True
     return False
 W = int(opt('--w', 800)); PRE = opt('--pre', 'l'); GLB = opt('--glb'); PAINT = opt('--paint', '#f1efe8,#c8201e,#2a2c31').split(','); NUMBER = int(opt('--number', 7)); HIDE = opt('--hide', ''); HT = opt('--h')
-TEXD = opt('--tex', HERE + '/out/tex/'); UP, BO, PA, ZEB, CLAY, ATLAS, NOTEX = flag('--up'), flag('--body'), flag('--parts'), flag('--zebra'), flag('--clay'), flag('--atlas'), flag('--notex')
+TEXD = opt('--tex', HERE + '/out/tex/'); UP, BO, PA, ZEB, CLAY, ATLAS, NOTEX, FINE = flag('--up'), flag('--body'), flag('--parts'), flag('--zebra'), flag('--clay'), flag('--atlas'), flag('--notex'), flag('--fine')
 H = int(HT) if HT else W * 9 // 16
 f32 = np.float32
 
@@ -81,7 +82,7 @@ if ATLAS:
 
 t0 = time.time(); SEAT = any(v in ('eye', 'left', 'right', 'dash', 'down', 'up', 'cat') for v in A)
 import hashlib
-KEY = hashlib.md5(b''.join(open(HERE + '/' + n, 'rb').read() for n in ('design.py', 'body.py', 'parts.py', 'parts_wheel.py', 'interior.py', 'builder.py', 'layout.py', 'build_uv.py')) + repr((GLB, UP, BO, PA, SEAT, HIDE, os.path.getmtime(os.path.join(HERE, GLB)) if GLB else 0)).encode()).hexdigest()[:12]
+KEY = hashlib.md5(b''.join(open(HERE + '/' + n, 'rb').read() for n in ('common.py', 'design.py', 'body.py', 'parts.py', 'parts_wheel.py', 'interior.py', 'builder.py', 'layout.py', 'build_uv.py')) + repr((GLB, UP, BO, PA, SEAT, HIDE, os.path.getmtime(os.path.join(HERE, GLB)) if GLB else 0)).encode()).hexdigest()[:12]
 CACHE = HERE + '/work/cache/'; os.makedirs(CACHE, exist_ok=True); CF = CACHE + KEY + '.npz'
 if os.path.exists(CF): Z = np.load(CF); V, NR, UV, CO, MI = (Z[k] for k in ('V', 'NR', 'UV', 'CO', 'MI')); names = [str(n) for n in Z['names']]
 else:
@@ -92,6 +93,7 @@ else:
         body.build_body(); import parts_wheel as pw; org = pw.NODE_ORIGIN
         if BO:
             for t in pw.WHEELS: pw.wheel(t)
+            import parts; parts.spoiler(); parts.recess()
         else:
             import parts; parts.build_all(); org = dict(parts.NODE_ORIGIN)
             if not PA: import interior; interior.build_all(); org.update(interior.NODE_MATRIX)
@@ -135,7 +137,7 @@ if os.path.exists(HERE + '/out/car.json'): e = json.load(open(HERE + '/out/car.j
 def ahead(yaw, pitch): return tuple(np.array(SEATEYE) + np.array([math.sin(math.radians(yaw)), math.cos(math.radians(yaw)), math.tan(math.radians(pitch))]))
 VIEWS = {'seam': ((-0.80, 2.75, 0.98), (-0.47, 1.95, 0.650), 110), 'side': ((16, 0, .95), (0, 0, .66), 126), 'sidel': ((-16, 0, .95), (0, 0, .66), 126), 'front': ((0, 16, .95), (0, 0, .68), 170), 'rear': ((0, -16, 1.0), (0, 0, .68), 170), 'top': ((.0001, 0, 16), (0, 0, 0), 126),
          'front34': ((-4.5, 7.6, 1.45), (0, .04, .60), 74), 'front34r': ((4.5, 7.6, 1.45), (0, .04, .60), 74), 'rear34': ((4.7, -7.4, 1.6), (0, -.02, .60), 74), 'rear34l': ((-4.7, -7.4, 1.6), (0, -.02, .60), 74), 'garage': ((-3.9, 4.35, 1.22), (.05, 0, .58), 40), 'low34': ((-3.1, 5.2, .5), (0, .1, .60), 56), 'chase': ((0, -5.9, 2.0), (0, 0, .70), 35),
-         'nose': ((-1.0, 4.1, 1.0), (-.10, 2.00, .50), 62), 'face': ((0, 5.0, .80), (0, 2.05, .50), 74), 'corner': ((-1.6, 3.6, 1.5), (-.45, 1.78, .72), 110), 'tail': ((.9, -4.2, 1.15), (.05, -2.00, .66), 62), 'foot': ((-1.6, -3.3, 1.45), (-.62, -1.86, .955), 190), 'lid': ((1.1, -3.6, 1.15), (.53, -2.00, .76), 100), 'lamp_r': ((-1.5, -3.6, 1.05), (-.70, -1.95, .76), 110), 'tailc': ((0, -4.8, 1.0), (0, -2.0, .66), 66), 'wheel': ((-2.3, 1.75, .5), (-.70, 1.31, .31), 75), 'wheelr': ((-2.4, -1.75, .5), (-.70, -1.31, .31), 75), 'wheelrr': ((2.4, -1.75, .5), (.70, -1.31, .31), 75),
+         'nose': ((-1.0, 4.1, 1.0), (-.10, 2.00, .50), 62), 'face': ((0, 5.0, .80), (0, 2.05, .50), 74), 'corner': ((-1.6, 3.6, 1.5), (-.45, 1.78, .72), 110), 'tail': ((.9, -4.2, 1.15), (.05, -2.00, .66), 62), 'blade': ((2.6, -6.2, 2.0), (0, -1.70, .78), 170), 'foot': ((-1.6, -3.3, 1.45), (-.62, -1.86, .955), 190), 'lid': ((1.1, -3.6, 1.15), (.53, -2.00, .76), 100), 'lamp_r': ((-1.5, -3.6, 1.05), (-.70, -1.95, .76), 110), 'tailc': ((0, -4.8, 1.0), (0, -2.0, .66), 66), 'wheel': ((-2.3, 1.75, .5), (-.70, 1.31, .31), 75), 'wheelr': ((-2.4, -1.75, .5), (-.70, -1.31, .31), 75), 'wheelrr': ((2.4, -1.75, .5), (.70, -1.31, .31), 75),
          'flank': ((3.2, .10, 1.0), (.7, -.05, .62), 38), 'flankl': ((-3.2, .20, 1.0), (-.7, .05, .62), 38), 'quarter': ((2.8, -2.8, 1.15), (.74, -1.5, .74), 56), 'quarterl': ((-2.8, -2.8, 1.15), (-.74, -1.5, .74), 56), 'bonnet': ((-.8, 4.1, 2.3), (0, 1.55, .72), 60), 'roof': ((1.5, 2.8, 2.6), (0, -.3, 1.33), 48), 'wing': ((1.6, -3.4, 2.1), (0, -1.6, 1.25), 62), 'under': ((-2.6, 4.0, .10), (0, .4, .28), 45), 'mirror': ((1.6, 1.9, 1.15), (.86, .72, .93), 90), 'plates': ((.5, 3.6, .6), (.18, 2.05, .46), 76), 'platesr': ((.55, -3.6, .85), (.15, -2.02, .66), 76), 'glass': ((-2.8, .6, 1.35), (-.6, -.5, 1.10), 55),
          'eye': (SEATEYE, ahead(0, -3), None), 'left': (SEATEYE, ahead(-42, -14), None), 'right': (SEATEYE, ahead(38, -14), None), 'dash': (SEATEYE, ahead(-6, -24), 38), 'down': (SEATEYE, ahead(-28, -40), None), 'up': (SEATEYE, ahead(-15, 12), None), 'cat': (SEATEYE, ahead(-40, -17), 70), 'cabin': ((-.55, .70, 1.15), (.18, -.35, .80), 20), 'cabinr': ((.55, .70, 1.15), (-.2, -.4, .80), 20)}
 Lk = np.array([-.42, .46, .80]) if not SEAT else np.array([.55, .30, .72]); Lk = Lk / np.linalg.norm(Lk)
@@ -199,6 +201,31 @@ def shade(O, D_, first=True):
         j = np.where((np.isin(m, [i for i, x in enumerate(names) if x in ('mirror', 'lamp_reflector')])))[0]
         if len(j): c2, _ = shade(p[j] + n[j] * .002, r[j], False); col[j] = c2 * .85
     out[k] = col; return out, t
+
+
+def fine(views):
+    import bmesh; S = bpy.context.scene; N = bpy.data.materials.new; TINT = dict(glass=(.012, .014, .017), lamp_glass=(.035, .042, .05), trim=(.02, .02, .02), tyre=(.03, .03, .03), underbody=(.01, .01, .01), rim=(.42, .42, .42), metal_dark=(.03, .03, .03), ping=(.75, .52, .05), lamp_brake=(.30, .02, .02), disc=(.1, .1, .1), caliper=(.05, .05, .05)); clay = (.36, .356, .348)
+    def mat(col, rough, dark=False):
+        m = N('m'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough
+        if dark: g = t.nodes.new('ShaderNodeNewGeometry'); x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.inputs[6].default_value = (*col, 1); x.inputs[7].default_value = (.008, .008, .008, 1); t.links.new(g.outputs['Backfacing'], x.inputs[0]); t.links.new(x.outputs[2], b.inputs['Base Color'])
+        return m
+    me = bpy.data.meshes.new('clay'); me.from_pydata(V.reshape(-1, 3).tolist(), [], np.arange(len(V) * 3).reshape(-1, 3).tolist()); me.polygons.foreach_set('material_index', MI); me.polygons.foreach_set('use_smooth', np.ones(len(V), bool)); me.normals_split_custom_set(NR.reshape(-1, 3).tolist())
+    for n in names: me.materials.append(mat(TINT.get(n, clay), .08 if n in ('glass', 'lamp_glass') else .34 if n not in ('tyre', 'underbody', 'trim') else .8, n == 'paint'))
+    S.collection.objects.link(bpy.data.objects.new('clay', me))
+    for size, at, col in (((400, 400, .002), (0, 0, -.001), (.30, .30, .305)), ((1.20, 3.6, .42), (0, 0, .43), (.006, .006, .006)), ((1.40, .16, .36), (0, 1.73, .42), (.006, .006, .006)), ((1.28, .10, .30), (0, 1.84, .40), (.006, .006, .006))):      # the ground, and something dark behind the openings
+        bpy.ops.mesh.primitive_cube_add(size=1, location=at, scale=size); bpy.context.object.data.materials.append(mat(col, .9))
+    S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.60, .66, .74, 1); S.world.node_tree.nodes['Background'].inputs[1].default_value = .72
+    lamps = []
+    for size, power in ((3.0, 420), (2.4, 120)): l = bpy.data.lights.new('l', 'AREA'); l.shape = 'RECTANGLE'; l.size = size; l.size_y = 1.0; l.energy = power; o = bpy.data.objects.new('l', l); S.collection.objects.link(o); lamps.append(o)
+    cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam; cam.data.lens = 85; cam.data.clip_end = 300
+    S.render.engine = 'CYCLES'; S.cycles.device = 'CPU'; S.cycles.samples = 24; S.cycles.use_denoising = True; S.cycles.max_bounces = 3; S.render.threads_mode = 'FIXED'; S.render.threads = 3; S.render.resolution_x, S.render.resolution_y, S.render.resolution_percentage = W, H, 100; S.view_settings.view_transform = 'Standard'; S.render.image_settings.file_format = 'PNG'
+    for vn in views:
+        t0 = time.time(); loc, tgt, _ = VIEWS[vn]; tgt = Vector(tgt); back = (Vector(loc) - tgt).normalized(); q = back.to_track_quat('Z', 'Y') if abs(back.z) < .99 else Vector((0, 0, 1)).to_track_quat('Z', 'Y') @ __import__('mathutils').Quaternion((0, 0, 1), -math.pi / 2); cam.location = tgt + back * 12.5; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = q; cam.data.lens = 170 if vn == 'blade' else 85; right, up = q @ Vector((1, 0, 0)), Vector((0, 0, 1)) if abs(back.z) < .99 else q @ Vector((0, 1, 0))
+        for o, d in zip(lamps, (back * .55 - right * .75 + up * 1.05, back * .35 + right * 1.0 + up * .45)): d = d.normalized(); o.location = tgt + d * 6; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = d.to_track_quat('Z', 'Y')
+        S.render.filepath = HERE + '/work/%s_%s.png' % (PRE, vn); bpy.ops.render.render(write_still=True); print(vn, round(time.time() - t0, 1), flush=True)
+
+
+if FINE: fine(A or ['side', 'front', 'rear', 'top', 'front34', 'rear34']); sys.exit()
 
 
 for vn in (A or ['side', 'front34', 'rear34', 'front', 'rear', 'top']):
