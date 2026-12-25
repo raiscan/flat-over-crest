@@ -391,7 +391,7 @@ LOW_TABLE = {
     'body': ('body', 'paint', TUN), 'bonnet': ('bonnet', 'paint', TUN), 'bootlid': ('bootlid', 'paint', PANEL),
     'bumper_F': ('bumper_F', 'paint', TUN), 'bumper_R': ('bumper_R', 'paint', TUN), 'flap': ('body', 'paint', dict(gap=0.0014)),
     'door_FL': ('door_FL', 'paint', PANEL), 'door_FR': ('door_FR', 'paint', PANEL),
-    'blade': ('spoiler', 'paint', dict(gap=0.0026, depth=0.010)),
+    'blade': ('spoiler', 'paint', dict(gap=0.0022, depth=0.0065)),
     'cowl': ('body', 'trim', dict(gap=0.0, flange=False, offset=-0.003)),
     'headglass': ('lamps_glass', 'lamp_glass', dict(LENS, altnode='lamps')), 'tailglass': ('lamps_glass', 'lamp_glass', dict(LENS, altnode='lamps')),
 }

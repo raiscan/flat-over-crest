@@ -374,17 +374,6 @@ def tail():
     bt = MB('bootlid'); place = lambda x, z: on(rear_pt, x, z, 0.0)
     h, gap = 0.0780, 0.0260; word(bt, 'TEATIME', place, -width('TEATIME', h, gap) / 2, 0.6740, h, gap, 0.0150, 'paint', C1, depth=0.0036, rim=0.0042)          # the name, big and plain, between the lamps
     M = on(rear_pt, 0.0, 0.6240, 0.0004); plaque(bt, M, 0.0400, 0.0300, depth=0.0040); goat(bt, M @ T(0.003, 0.001, 0.0040), 0.0270)
-    # high brake lamp behind the glass, along its upper edge
-    P = []
-    for x in np.linspace(-0.130, 0.130, 9):
-        yb = fl(D.gr_rear(x)); zt = fl(D.T_roof(x, yb)) - 0.092; q, n = ray('gh', (x, -5, zt), (0, 1, 0)); P.append([q + Vector((0, 0.012, d)) for d in (-0.008, 0.008)])
-    bt.grid(P, 'lamp_brake').orient_last(BW)
-    # the well the blade lies in: dark, open at the top; the struts stand in it
-    X = np.linspace(-1, 1, 25) * (D.BLADE_X - 0.004); S = lambda x, y: fl(D.T_low(x, y)); f = lambda x: fl(D.blade_y(x, 0)) - 0.003; r_ = lambda x: fl(D.blade_y(x, 1)) + 0.003
-    for a, c, way in ((f, f, Vector((0, -1, 0))), (r_, r_, Vector((0, 1, 0)))): bt.grid([[(x, a(x), S(x, a(x)) - d) for x in X] for d in (0.010, 0.060, 0.130)], 'trim').orient_last(lambda q, way=way: way)
-    bt.grid([[(x, f(x) + (r_(x) - f(x)) * t, S(x, f(x) + (r_(x) - f(x)) * t) - 0.130) for x in X] for t in (0.0, 0.33, 0.67, 1.0)], 'trim').orient_last(UP)
-    for x in (X[0], X[-1]): bt.grid([[(x, f(x) + (r_(x) - f(x)) * t, S(x, f(x) + (r_(x) - f(x)) * t) - d) for t in (0.0, 0.33, 0.67, 1.0)] for d in (0.010, 0.130)], 'trim').orient_last(lambda q, x=x: Vector((-x, 0, 0)))
-    for x in (-STRUT_X, STRUT_X): bt.cyl(0.0150, 0.0150, 0.075, T((x, STRUT_Y(x), S(x, STRUT_Y(x)) - 0.095)), 'metal_dark', segs=16)
     bt.done(sharp=40)
     # rear bumper: number plate, lower edge an insert in the third colour with four fins, reflectors; two pipes
     br = MB('bumper_R'); w, h = 0.520, 0.1050; p, n = rear_pt(0.0, 0.4850); M = on(rear_pt, 0.0, 0.4850, 0.0060); br.box((w + 0.008, h + 0.008, 0.012), M @ T(0, 0, -0.0066), 'trim', bevel=0.002); plate_quad(br, M, w, h, PL_R, 0.0004)
@@ -396,26 +385,34 @@ def tail():
     br.done(sharp=40); INFO['exhaust'] += [Vector((-D.PIPE[0], *D.PIPE[1:])), Vector(D.PIPE)]
 
 
-# ------------------------------------------------------------------ the blade that pops up: node `spoiler`. Its painted skin comes from body.py; here its underside, the struts and the face that says PING!
-STRUT_X = 0.330
-STRUT_Y = lambda x: 0.5 * (fl(D.blade_y(x, 0)) + fl(D.blade_y(x, 1))) + 0.004
-FACE_IN, FACE_LEAN = 0.034, 0.24                                                               # so far ahead of the rear edge hangs the face
+# ------------------------------------------------------------------ the blade that pops up: node `spoiler`. Its painted skin comes from body.py; here its underside, the two struts, and the recess in the tail that it fills when it is down
+STRUT_X, WELL = 0.415, 0.040                                                  # struts well in from the ends; depth of the recess
+STRUT_Y = lambda x: 0.55 * fl(D.blade_y(x, 0)) + 0.45 * fl(D.blade_y(x, 1))
 RISE, TILT = 0.104, 0.11                                                      # metres, radians: how far the game lifts and turns it (car.json)
 
 
 def spoiler():
+    """a thin blade that stands free: one sees through between it and the tail"""
     b = MB('spoiler'); S = lambda x, y: fl(D.T_low(x, y)); y0, y1 = lambda x: fl(D.blade_y(x, 0)), lambda x: fl(D.blade_y(x, 1)); NODE_ORIGIN['spoiler'] = Vector((0, y0(0), S(0, y0(0)) - 0.010))
-    X = np.linspace(-1, 1, 25) * (D.BLADE_X - 0.006); b.grid([[(x, y0(x) + (y1(x) - y0(x)) * t, S(x, y0(x) + (y1(x) - y0(x)) * t) - 0.0135 - 0.006 * math.sin(math.pi * t)) for x in X] for t in (0.02, 0.25, 0.5, 0.75, 0.98)], 'trim').orient_last(lambda c: Vector((0, 0, -1)))
-    for x in (-STRUT_X, STRUT_X):
-        y = STRUT_Y(x); z = S(x, y); b.cyl(0.0105, 0.0105, 0.125, T((x, y, z - 0.0750)), 'metal_bright', segs=18); b.box((0.060, 0.090, 0.010), T((x, y, z - 0.0200)), 'metal_dark', bevel=0.003)
-    # the face: sunny yellow, seen only when the blade is up; it stands a little inside, so that it clears the edge of the well on its way
-    HF, W = 0.104, 0.440; Xf = np.linspace(-W, W, 23); yf = lambda x, d=0.0: y1(x) + FACE_IN - FACE_LEAN * d; top = lambda x: S(x, yf(x)) - 0.0125
-    for off, way in ((0.0, BW), (0.008, FW)): b.grid([[(x, yf(x, d) + off, top(x) - d) for x in Xf] for d in (0.0, 0.5 * HF, HF)], 'ping').orient_last(way)
-    b.grid([[(x, yf(x, HF) + off, top(x) - HF) for x in Xf] for off in (0.0, 0.008)], 'ping').orient_last(lambda c: Vector((0, 0, -1)))
-    for x in (Xf[0], Xf[-1]): b.grid([[(x, yf(x, d) + off, top(x) - d) for d in (0.0, HF)] for off in (0.0, 0.008)], 'ping').orient_last(lambda c: Vector((c.x, 0, 0)))
-    def place(x, dz):                                                         # local z to the rear, x to the viewer's right, y up
-        t = Vector((0.02, yf(x + 0.01) - yf(x - 0.01), top(x + 0.01) - top(x - 0.01))).normalized(); Y = Vector((0, FACE_LEAN, 1)); Y = (Y - t * Y.dot(t)).normalized(); Z = t.cross(Y); M = Matrix((t, Y, Z)).transposed().to_4x4(); d = 0.0620 - dz; M.translation = Vector((x, yf(x, d), top(x) - d)); return M
-    h, gap, wide = 0.0680, 0.0440, 1.75; word(b, 'PING!', place, -width('PING!', h, gap, wide) / 2, -h / 2, h, gap, 0.0165, 'ping_ink', depth=0.0030, wide=wide); b.done(sharp=40)
+    X = np.linspace(-1, 1, 33) * (D.BLADE_X - 0.005); U = (0.015, 0.08, 0.20, 0.36, 0.55, 0.75, 0.92, 0.985); deep = lambda x, t: 0.0088 + 0.0110 * (1 - (abs(x) / D.BLADE_X) ** 4) * math.sin(math.pi * t ** 0.72)      # the section: thickest ahead of its middle, thin at the rear edge and at the tips
+    b.grid([[(x, y0(x) + (y1(x) - y0(x)) * t, S(x, y0(x) + (y1(x) - y0(x)) * t) - deep(x, t)) for x in X] for t in U], 'paint').orient_last(lambda c: Vector((0, 0, -1)))
+    for x in (-STRUT_X, STRUT_X):                                             # slim, flat, leaning back a little; long enough to stay in the tail at full height
+        y = STRUT_Y(x); z = S(x, y); b.box((0.009, 0.026, 0.165), T((x, y - 0.004, z - 0.0960)) @ RX(0.10), 'metal_dark', bevel=0.003); b.box((0.030, 0.070, 0.007), T((x, y, z - 0.0205)) @ RX(0.16), 'metal_dark', bevel=0.0025)
+    b.done(sharp=40)
+
+
+def recess():
+    """the shallow closed bed of the blade in the tail, with the high brake lamp behind it and a word that shows only when the blade is up"""
+    bt = MB('bootlid'); X = np.linspace(-1, 1, 33) * (D.BLADE_X - 0.002); S = lambda x, y: fl(D.T_low(x, y)); f = lambda x: fl(D.blade_y(x, 0)) - 0.001; r_ = lambda x: fl(D.blade_y(x, 1)) + 0.001; U = (0.0, 0.33, 0.67, 1.0)
+    for a, way in ((f, BW), (r_, FW)): bt.grid([[(x, a(x), S(x, a(x)) - d) for x in X] for d in (0.006, 0.5 * WELL, WELL)], 'trim').orient_last(way)
+    bt.grid([[(x, f(x) + (r_(x) - f(x)) * t, S(x, f(x) + (r_(x) - f(x)) * t) - WELL) for x in X] for t in U], 'trim').orient_last(UP)
+    for x in (X[0], X[-1]): bt.grid([[(x, f(x) + (r_(x) - f(x)) * t, S(x, f(x) + (r_(x) - f(x)) * t) - d) for t in U] for d in (0.006, WELL)], 'trim').orient_last(lambda q, x=x: Vector((-x, 0, 0)))
+    for x in (-STRUT_X, STRUT_X): bt.box((0.046, 0.086, 0.006), T((x, STRUT_Y(x), S(x, STRUT_Y(x)) - WELL + 0.003)) @ RX(0.16), 'metal_dark', bevel=0.002)      # where the struts go through
+    # the high brake lamp: a slim strip on the tail right behind the blade
+    P = [[(x, r_(x) - 0.0045 - 0.0150 * t, S(x, r_(x) - 0.0045 - 0.0150 * t) + 0.0012) for x in np.linspace(-0.200, 0.200, 25)] for t in (0.0, 0.5, 1.0)]; bt.grid(P, 'lamp_brake').orient_last(UP)
+    def place(x, dy):                                                         # x to the right as one stands behind the car, y ahead, z out of the bed
+        y = 0.5 * (f(x) + r_(x)) + dy; q = Vector((x, y, S(x, y) - WELL)); t = Vector((0.02, 0, S(x + 0.01, y) - S(x - 0.01, y))).normalized(); Y = Vector((0, 0.02, S(x, y + 0.01) - S(x, y - 0.01))).normalized(); M = Matrix((t, Y, t.cross(Y))).transposed().to_4x4(); M.translation = q; return M
+    h, gap, wide = 0.0900, 0.0400, 1.60; word(bt, 'PING!', place, -width('PING!', h, gap, wide) / 2, -h / 2, h, gap, 0.0165, 'ping', depth=0.0030, wide=wide); bt.done(sharp=40)
 
 
 # ------------------------------------------------------------------ mirrors, wipers, flaps
@@ -509,5 +506,5 @@ def underneath():
 
 def build_all():
     for tag in WHEELS: wheel(tag)
-    underneath(); bb = MB('body'); nose(bb); roof(bb); side_bits(bb); bb.done(sharp=40); pods(); lplates(); bonnet(); vent(); tail(); spoiler(); mirrors(); wiper('R', 0.400, -0.05, 0.500); wiper('L', -0.150, -0.560, 0.470); flaps()
+    underneath(); bb = MB('body'); nose(bb); roof(bb); side_bits(bb); bb.done(sharp=40); pods(); lplates(); bonnet(); vent(); tail(); recess(); spoiler(); mirrors(); wiper('R', 0.400, -0.05, 0.500); wiper('L', -0.150, -0.560, 0.470); flaps()
 
