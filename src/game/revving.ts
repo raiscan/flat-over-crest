@@ -21,11 +21,11 @@ export class Revving {
   get running() { return this.since >= 0; }
   stop() { this.since = -1; this.loud = this.twist = 0; }
 
-  /** `foot`: 0..1. `id`: the car that stands there, null if none may be heard. True at the moment when the starter has to be heard */
-  update(dt: number, foot: number, id: CarId | null, car: VehicleState): boolean {
+  /** `foot`: 0..1. `id`: the car that stands there, null if none may be heard. `real`: with "Real cars" on. True at the moment when the starter has to be heard */
+  update(dt: number, foot: number, id: CarId | null, car: VehicleState, real = false): boolean {
     if (id !== this.id) {
       this.id = id; this.stop(); this.wait = true; // whoever still holds the pedal lets go first: another car, another start
-      if (id) this.drive = tuningFor(id).drive;
+      if (id) this.drive = tuningFor(id, undefined, real).drive;
       car.power = id && CAR_SPEC[id].electric ? 0 : undefined;
     }
     const down = foot > TOUCH, d = this.drive; let starts = false;

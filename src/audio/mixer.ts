@@ -1,4 +1,4 @@
-import { CAR_SPEC, Hit, PLACES, Surface } from '../contracts';
+import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
 import type { AudioFrame, CarId, CoDriverId, HornKind, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
 import { createEngine, fallbackBank, type Engine } from './engine';
@@ -72,7 +72,7 @@ export class RallyAudio {
   private engine?: Engine;
   private other?: OtherCar;
   private carId: CarId = 'vesper'; private hornKind: HornKind = 'own';
-  private revLimit = CAR_SPEC.vesper.limit;
+  private real = false;
   private acoustics = carSound.vesper;
   private deckReady = false;
   private voiceUntil = 0;
@@ -184,11 +184,11 @@ export class RallyAudio {
     await this.engine!.ready();
   }
 
-  setCar(car: CarId): void {
+  setCar(car: CarId, real = false): void {
+    this.real = real;
     if (car === this.carId) return;
     this.carId = car;
     this.acoustics = carSound[car];
-    this.revLimit = CAR_SPEC[car].limit;
     this.cueFlags = 0;
     this.engine?.setCar(car, this.now());
   }
@@ -250,7 +250,7 @@ export class RallyAudio {
     const doppler = trackside ? clamp(343 / (343 + relativeSpeed), 0.76, 1.29) : 1;
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
     const speed = Math.abs(car.speed);
-    readEngine(car, this.revLimit, !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
+    readEngine(car, limitOf(this.carId, this.real), !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);
@@ -305,7 +305,7 @@ export class RallyAudio {
       this.automate(second.level, loud * (cockpit ? 0.4 : 0.6), time, 0.1);
       this.automate(second.rate, faint + (full - faint) * loud, time, 0.1);
     }
-    if (frame.rival && this.deckReady) this.others().update(frame.rival, frame, time);
+    if (frame.rival && this.deckReady) this.others().update(frame.rival, frame, time, this.real);
     else this.other?.hush(time);
     if (this.previousMode === 'menu' && speed < 2 && car.rpm < 1500 && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
@@ -560,7 +560,7 @@ export class RallyAudio {
     }
     this.stoodAt = time;
     const { tail, body, outsideHz, free } = carSound[id];
-    readEngine(car, CAR_SPEC[id].limit, !!free, 1, input, CAR_SPEC[id].electric);
+    readEngine(car, limitOf(id, this.real), !!free, 1, input, CAR_SPEC[id].electric);
     engine?.update(input, time);
     this.automate(this.tail.gain, tail * 0.72, time); this.automate(this.body.gain, body * 0.5, time);
     this.automate(this.exhaustFilter.frequency, outsideHz * 0.8, time, 0.045, 24); this.automate(this.gearFilter.frequency, 5200, time, 0.045, 24);

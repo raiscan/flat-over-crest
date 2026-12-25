@@ -150,7 +150,7 @@ export class TwoScreen implements Screen {
     if (v.stage && performance.now() > this.asked + 600) { const i = this.ctx.host.stages.findIndex(s => s.id === v.stage!.id); if (i >= 0) this.stageAt = i; }
     this.showStage();
   }
-  private showStage(): void { const s = this.ctx.host.stages[this.stageAt]; this.ctx.consider(s); this.shots.show(s.id); this.roadName.data = s.name; setText(this.roadPlace, PLACE_NAME[s.place]); }
+  private showStage(): void { const s = this.ctx.host.stages[this.stageAt]; this.ctx.consider(s); this.shots.show(s.id); this.roadName.data = s.name; setText(this.roadPlace, PLACE_NAME[s.place] + (this.was?.real ? '  \u00b7  Real cars' : '')); }
 
   private lobby(): boolean { const v = this.host.view(); if (v.line !== 'on') return false; if (v.phase === 'lobby') return true; this.ctx.toast('Player 2 is still driving'); return false; }
   private ready(): void { const v = this.host.view(); if (!v.other) { this.ctx.toast('First the other computer has to come'); return; } if (!this.lobby()) return; if (!v.me?.ready) this.ctx.suit(this.ctx.host.stages[this.stageAt]); this.host.ready(!v.me?.ready); }

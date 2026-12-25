@@ -13,12 +13,12 @@ graphics, grille, badge, vents, wheel design).
 | Where | What |
 |---|---|
 | `src/contracts.ts` | the id at the **end** of `CARS`, and its entry in `CAR_SPEC`: maker, name, one short line, sizes, the driver's eye, exhaust pipes, rev limit, works colours. `soon: true` keeps it out of the garage until it is finished |
-| `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it |
+| `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it. `real` holds the engine and the gears for "Real cars" (Options, Game): what a car of its kind really had, with `real` in `CAR_SPEC` for the rev limit when that is another. `test/sim/real.test.ts` drives those |
 | `src/audio/engine-model.ts`, `horn.ts`, `mixer.ts` | the engine is a model of cylinders and pipes, the horn a tune or a chord, the mixer says how it sounds from inside |
 | `src/gfx/trip.ts` | only if the dashboard has a display with seven-segment figures or a counter with drums: where they stand on the picture of the dials and in which colours, so that they count along (`test/gfx/trip.test.ts` compares both) |
 | `assets/audio/engine-<id>.mp3` | the same engine as a recording, for browsers without a live one: `bun test/audio/render-fallback.ts` |
 
-All cars should be about equally quick, so that everybody can win with the one they like.
+All cars should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be.
 
 ## 2. The files in `assets/car/<id>/`
 

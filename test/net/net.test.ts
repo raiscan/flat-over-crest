@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Clock, Link } from '../../src/net/link.ts';
 import { Rival } from '../../src/net/rival.ts';
-import { LEAD, PATIENCE, TableHost, winner, type Entry, type Side, type Table, type ToGuest } from '../../src/net/table.ts';
+import { LEAD, PATIENCE, realAt, TableHost, winner, type Entry, type Side, type Table, type ToGuest } from '../../src/net/table.ts';
+import { proper } from '../../src/net/proper.ts';
 import { readPose, Signal, writePose } from '../../src/net/wire.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { near, serve } from '../../tools/lan.ts';
@@ -33,6 +34,15 @@ describe('the table', () => {
     host.hear(1, { t: 'done', race: 1, time: 101.5 }); expect(winner(host.table)).toBeNull(); expect(host.table.phase).toBe('race');
     host.hear(0, { t: 'done', race: 1, time: 100.25 }); expect(host.table.phase).toBe('lobby'); expect(winner(host.table)).toBe(0); expect(host.table.wins).toEqual([1, 0]);
     host.hear(0, { t: 'ready', on: true }); host.hear(1, { t: 'ready', on: true }); expect(host.table.race).toBe(2); expect(host.table.seats[0]!.time).toBeNull(); // the same stage again
+  });
+  test('real cars for both or for nobody: whoever picks the stage decides, unless the other page is older than that', () => {
+    const { host } = table(), like = (real?: boolean): Entry => ({ ...entry, real }), pick = (side: Side) => { host.hear(side, { t: 'stage', spec: STAGES[side]! }); return realAt(host.table); };
+    host.enter('a', like(true)); expect(pick(0)).toBe(true); host.enter('b', like(false)); expect(realAt(host.table)).toBe(true); expect(pick(1)).toBe(false); expect(pick(0)).toBe(true);
+    host.hear(0, { t: 'entry', entry: like(false) }); expect(realAt(host.table)).toBe(false); host.hear(0, { t: 'entry', entry: like(true) }); // changed their mind before the start
+    host.hear(1, { t: 'entry', entry }); expect(realAt(host.table)).toBe(false); host.hear(1, { t: 'entry', entry: like(false) }); // a page that has never heard of it
+    host.leave(0); expect(realAt(host.table)).toBe(false); host.hear(1, { t: 'entry', entry: like(true) }); expect(realAt(host.table)).toBe(true); // they have gone, and the stage is the other one's
+    expect(realAt({ ...host.table, by: undefined } as unknown as Table)).toBe(false); // a table that was started before
+    for (const [real, fine] of [[undefined, true], [true, true], [false, true], ['yes', false], [1, false]] as const) expect(proper({ t: 'entry', entry: { ...entry, real } })).toBe(fine);
   });
   test('giving up and lost lines never leave anybody waiting', () => {
     const t = table(), { host } = t, both = () => { host.enter('a', entry); host.enter('b', entry); host.hear(0, { t: 'stage', spec: STAGES[1] }); host.hear(0, { t: 'ready', on: true }); host.hear(1, { t: 'ready', on: true }); };

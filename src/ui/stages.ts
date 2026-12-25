@@ -312,13 +312,13 @@ export class StagesScreen implements Screen {
   }
   private fill(spec: StageSpec, p: StagePreview | null): void {
     this.facts.append(...roadFacts(spec, p, this.ctx.settings().units));
-    const rec = this.ctx.host.record(spec.id);
+    const best = this.ctx.host.record(spec.id)?.best ?? NaN, rec = best === best;
     const row = (cls: string, ico: Node | null, k: string, t: string) => {
       const r = h('div', 'foc-trow ' + cls, ico, h('span', 'k', k), h('span', 't', t));
       this.times.appendChild(r);
       return r;
     };
-    row('best', null, 'Your best', rec ? stageTime(rec.best) : 'Not driven yet').classList.toggle('none', !rec);
+    row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
     if (!rec) (this.times.lastElementChild!.lastElementChild as HTMLElement).style.cssText = 'font-size: calc(var(--u)*30); letter-spacing: .1em; color: var(--dim)';
     const m = p?.medals;
     const tm = (v: number | undefined) => (v && v > 0 ? stageTime(v) : '\u2013:\u2013\u2013');

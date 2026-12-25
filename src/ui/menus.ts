@@ -337,6 +337,7 @@ export class OptionsScreen implements Screen {
       { label: 'Read aloud', gap: true, help: 'A voice reads out what you point at in the menus, for drivers who are still learning to read.', value: () => onOff(S().aloud), step: () => set(x => { x.aloud = !x.aloud; }) },
     ];
     const garage: FormRow = { label: 'Car and paint', help: 'Your cars, their colours and your start number, in the garage.', act: () => ctx.open('garage', true) };
+    const real: FormRow = { label: 'Real cars', help: 'Every car drives like a real one. Some are slow!', value: () => onOff(S().real), step: () => set(x => { x.real = !x.real; }) };
     // children press everything twice: the second question is one for grown-ups
     let sum = [0, 0], guess = 0; const digit = (from: number, n: number) => from + Math.floor(Math.random() * n);
     const ask = (help: string, right: () => void, wrong: string): FormRow => ({ label: `${sum[0]} + ${sum[1]} =`, help, value: () => String(guess), step: d => { guess = Math.min(20, Math.max(0, guess + d)); }, act: () => { if (guess === sum[0]! + sum[1]!) right(); else ctx.toast(wrong); this.grown = false; this.rebuildGame(); } });
@@ -354,7 +355,7 @@ export class OptionsScreen implements Screen {
       : { label: 'Another 100 coins', help: 'Only on this test page: for driving every car today. Press again for more.', value: () => `${purse.coins} now`, act: () => { purse.lend?.(); got(); } }; };
     const controller: FormRow = { label: 'Controller', help: 'See what the game makes of yours, or show it a new one: a steering wheel, for example.', act: () => ctx.open('pad', true) };
     // nobody changes cars in the middle of a run
-    this.gameRows = () => [...ctx.racing() ? [] : [garage], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], reset()];
+    this.gameRows = () => [...ctx.racing() ? [] : [garage, real], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], reset()];
     this.tabs = [
       { name: 'Picture', form: new Form(ctx, picture) },
       { name: 'Driving', form: new Form(ctx, driving) },

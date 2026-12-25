@@ -110,7 +110,7 @@ export interface StagePreview {
 
 /** What the player has done on a stage so far. Kept by the host. */
 export interface StageRecord {
-  /** best time in seconds, penalties included */
+  /** best time in seconds, penalties included. In the menus NaN: driven, but not yet with the cars as they are set (Settings.real) */
   best: number;
   medal: Medal | null;
   /** times at the split points on the best run, then the finish time */
@@ -144,6 +144,7 @@ export interface TwoView {
   /** what to type on the other computer */ addresses: string[];
   me: TwoSide | null; other: TwoSide | null;
   stage: StageSpec | null;
+  /** with real cars: whoever has picked the stage has them on */ real: boolean;
   phase: 'lobby' | 'loading' | 'race';
   /** who won the race before; null: open, a dead heat, or there was none */ won: 'me' | 'other' | null;
 }
