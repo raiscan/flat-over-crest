@@ -18,7 +18,7 @@ import { lighter, lightModel, several } from './lighter.ts';
 
 const args = process.argv.slice(2), both = !args.includes('--web') && !args.includes('--offline'), web = both || args.includes('--web'), offline = both || args.includes('--offline');
 const A = join(ROOT, 'assets'), D = join(ROOT, 'dist'), mb = (n: number) => (n / 1e6).toFixed(1) + ' MB', b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
-const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(dir, e.name)) : [relative(A, join(dir, e.name))]).sort();
+const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(dir, e.name)) : [relative(A, join(dir, e.name)).replaceAll('\\', '/')]).sort();
 const put = (file: string, data: string | Uint8Array) => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, data); return typeof data === 'string' ? Buffer.byteLength(data) : data.length; };
 const t0 = performance.now(), notes = /(\.(md|txt)|materials-src\.json)$/i, trodden = new Set(Object.values(GROUNDS).flatMap(g => g.layers.map(l => l.name)));
 let all = walk(A); const idle = all.filter(f => /^ground\/.*_(col|nrh|ra)\./.test(f) && !trodden.has(f.slice(7).replace(/_[a-z]+\.\w+$/, ''))); all = all.filter(f => !idle.includes(f)); if (idle.length) console.log(`left out, no road has them: ${idle.map(f => f.slice(7)).join(', ')}`);
@@ -92,6 +92,6 @@ if (offline) {
   for (const [f, t] of Object.entries(texts)) script(f, '=' + t); for (const [f, b] of Object.entries(books)) script(f, b64(b));
   for (const f of files) script(f, f.endsWith('.json') ? '=' + readFileSync(join(A, f), 'utf8') : b64(read(f)));
   console.log(`dist/offline: ${count} files, ${mb(size)}`);
-  const zip = join(D, 'Flat-Over-Crest.zip'); if (existsSync(zip)) rmSync(zip); const z = Bun.spawnSync(['python3', '-m', 'zipfile', '-c', zip, 'Flat Over Crest'], { cwd: join(D, 'offline') }); if (z.exitCode) throw new Error('zip failed: ' + z.stderr); console.log(`dist/Flat-Over-Crest.zip: ${mb(statSync(zip).size)}`);
+  const zip = join(D, 'Flat-Over-Crest.zip'); if (existsSync(zip)) rmSync(zip); const z = Bun.spawnSync(process.platform === 'win32' ? [`${process.env.SystemRoot}/System32/tar.exe`, '-a', '-cf', zip, 'Flat Over Crest'] : ['python3', '-m', 'zipfile', '-c', zip, 'Flat Over Crest'], { cwd: join(D, 'offline') }); if (z.exitCode) throw new Error('zip failed: ' + z.stderr); console.log(`dist/Flat-Over-Crest.zip: ${mb(statSync(zip).size)}`);
 }
 console.log(`built in ${((performance.now() - t0) / 1000).toFixed(1)} s`);
