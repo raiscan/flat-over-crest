@@ -7,7 +7,7 @@
  */
 import { dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { launch, openPage, until } from './browser.ts';
+import { launch, MONTAGE, openPage, until } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, has = (n: string) => args.includes('--' + n), num = (n: string, d: number) => Number(opt(n, String(d)));
 const out = opt('out', 'shots/loose/crash'), [w, h] = opt('size', '960x540').split('x').map(Number), cams = opt('cams', 'chase,side').split(','), n = num('n', 10), from = num('from', -0.1), every = num('every', 0.12); mkdirSync(dirname(out), { recursive: true });
 const settings = { car: opt('car', 'vesper'), rayTracing: true, renderScale: num('scale', 1), volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 }, ...JSON.parse(opt('set', '{}')) };
@@ -40,7 +40,7 @@ try {
   if (has('list')) for (const line of await page.evaluate(() => { const all = (window as any).tool.things, seen: Record<string, number> = {}; return all.map((x: any) => { const n = seen[x.t.model] = (seen[x.t.model] ?? -1) + 1; return `${x.t.model} ${n}: ${x.s} m, ${x.off.toFixed(1)} m off the road ${x.d < 0 ? 'left' : 'right'}`; }) as string[]; })) console.log(line);
   else {
     // the crash itself
-    const save = async (cam: string, shots: string[], label: (i: number) => string) => { const files: string[] = []; for (let i = 0; i < shots.length; i++) { const name = `${out}-${cam}-${i}.jpg`; await Bun.write(name, Buffer.from(shots[i], 'base64')); files.push('-label', label(i), name); } Bun.spawnSync(['magick', 'montage', ...files, '-tile', '4x', '-geometry', `${Math.min(w, 800)}x+3+3`, '-background', '#222', '-fill', '#ddd', '-pointsize', '18', `${out}-${cam}.jpg`]); if (!has('keep')) for (const f of files.filter(f => f.endsWith('.jpg'))) await Bun.file(f).unlink(); console.log(`${out}-${cam}.jpg`); };
+    const save = async (cam: string, shots: string[], label: (i: number) => string) => { const files: string[] = []; for (let i = 0; i < shots.length; i++) { const name = `${out}-${cam}-${i}.jpg`; await Bun.write(name, Buffer.from(shots[i], 'base64')); files.push('-label', label(i), name); } Bun.spawnSync([...MONTAGE, ...files, '-tile', '4x', '-geometry', `${Math.min(w, 800)}x+3+3`, '-background', '#222', '-fill', '#ddd', '-pointsize', '18', `${out}-${cam}.jpg`]); if (!has('keep')) for (const f of files.filter(f => f.endsWith('.jpg'))) await Bun.file(f).unlink(); console.log(`${out}-${cam}.jpg`); };
     const live = await page.evaluate(async ([what, nth, kmh, off, along, cam, from, every, n, start]) => {
       const g = (window as any).game, tool = (window as any).tool, x = tool.things.filter((x: any) => x.t.model === what)[nth as number]; if (!x) throw new Error(`no ${what} ${nth} here`); const t = x.t, v = kmh as number / 3.6, car = g.state.car, road = g.state.data.road; g.drive({ throttle: 0, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false }); g.skipCountdown(); g.skipCountdown(); g.setCamera(cam);
       const psi = road.psi[Math.round(x.s - road.s0)]; let ax = t.x + Math.cos(psi) * (off as number), az = t.z - Math.sin(psi) * (off as number), ex = -Math.sin(psi), ez = -Math.cos(psi);

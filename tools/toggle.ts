@@ -6,7 +6,7 @@
  * Options: --car, --cam, --warm seconds, --gap seconds driven between two variants, --still (same place for all: goes back to --at every time), --crop WxH+X+Y, --set json (settings)
  */
 import { mkdirSync } from 'node:fs';
-import { launch, openPage, until } from './browser.ts';
+import { launch, MONTAGE, openPage, until } from './browser.ts';
 const args = process.argv.slice(2), take = (n: string, d: string) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; }, flag = (n: string) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
 const out = take('out', 'shots/tog/t'), stages = take('stage', 'glen-1').split(','), ats = take('at', '0.3').split(',').map(Number), car = take('car', 'tarn'), cam = take('cam', 'chase'), warm = Number(take('warm', '2.5')), gap = Number(take('gap', '0.5')), undo = take('undo', ''), crop = take('crop', ''), port = take('port', '5199'), scale = Number(take('scale', '1')), set = take('set', '{}'), [w, h] = take('size', '1600x900').split('x').map(Number), many = stages.length > 1, still = flag('still') || many, cols = Number(take('cols', many ? String(Math.max(1, args.filter(a => a.includes('=')).length)) : '2'));
 mkdirSync(out.slice(0, out.lastIndexOf('/')), { recursive: true });
@@ -39,6 +39,6 @@ try {
     const file = `${out}-${many ? `${stage}-` : ''}${n}.png`; await Bun.write(file, Buffer.from(jpg, 'base64')); if (crop) Bun.spawnSync(['magick', file, '-crop', crop, '+repage', file]); Bun.spawnSync(['magick', file, '-gravity', 'northwest', '-fill', '#fd0', '-undercolor', '#000a', '-pointsize', String(Math.round((crop ? Number(crop.split('x')[0]) : w) / 45)), '-annotate', '+8+8', ` ${name} `, file]); files.push(file);
   }
   }
-  Bun.spawnSync(['magick', 'montage', ...files, '-tile', `${cols}x`, '-geometry', `${Math.round(2400 / cols)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
+  Bun.spawnSync([...MONTAGE, ...files, '-tile', `${cols}x`, '-geometry', `${Math.round(2400 / cols)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

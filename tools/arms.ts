@@ -7,7 +7,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { CAR_SPEC, GARAGE, type CarId } from '../src/contracts.ts';
-import { launch, openPage } from './browser.ts';
+import { launch, MONTAGE, openPage } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const cars = opt('cars', GARAGE.join(',')).split(',') as CarId[], out = opt('out', 'shots/arms/sheet'), turns = opt('turns', '0,90,180,370').split(',').map(Number), views = opt('views', 'seat,front,side').split(','), [w, h] = opt('size', '960x600').split('x').map(Number), stage = opt('stage', 'glen-1'), level = Number(opt('level', '0')); mkdirSync(dirname(out), { recursive: true });
 const browser = await launch(); let failed = false;
@@ -26,7 +26,7 @@ try {
       }, [spec, view, turn, level] as const);
       const file = `${out}-${id}-${view}-${turn}.png`; await Bun.write(file, Buffer.from(png, 'base64')); shots.push(file);
     }
-    Bun.spawnSync(['magick', 'montage', ...shots, '-tile', `${turns.length}x`, '-geometry', `${Math.min(w, Math.round(3200 / turns.length))}x+3+3`, '-background', '#222', '-quality', '92', `${out}-${id}.jpg`]); console.log(`${out}-${id}.jpg`);
+    Bun.spawnSync([...MONTAGE, ...shots, '-tile', `${turns.length}x`, '-geometry', `${Math.min(w, Math.round(3200 / turns.length))}x+3+3`, '-background', '#222', '-quality', '92', `${out}-${id}.jpg`]); console.log(`${out}-${id}.jpg`);
   }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

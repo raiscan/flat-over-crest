@@ -6,7 +6,7 @@
  *          --drive '{"throttle":1,"steer":0.2}' instead of the bot, --js "code" before filming, --sheet N pictures in a row, --port 5199
  */
 import { mkdirSync } from 'node:fs';
-import { launch, openPage, until } from './browser.ts';
+import { launch, MONTAGE, openPage, until } from './browser.ts';
 
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
 const flag = (n: string) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
@@ -55,7 +55,7 @@ try {
     if (info) console.log(`${cam} from ${at} m: now at ${info.s.toFixed(0)} m, ${info.speed.toFixed(0)} km/h`); n++;
   }
   if (film) { await (film.stdin as import('bun').FileSink).end(); await film.exited; console.log(`${out}.mp4`); }
-  if (stills.length > 1) { const row = columns || Math.min(4, Math.ceil(total(stills.length))); Bun.spawnSync(['magick', 'montage', ...stills, '-tile', `${row}x`, '-geometry', `${Math.round(2400 / row)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); } else console.log(stills[0] ?? '');
+  if (stills.length > 1) { const row = columns || Math.min(4, Math.ceil(total(stills.length))); Bun.spawnSync([...MONTAGE, ...stills, '-tile', `${row}x`, '-geometry', `${Math.round(2400 / row)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); } else console.log(stills[0] ?? '');
   const err = await page.evaluate(() => (window as any).game.state.error); if (err) { failed = true; console.error('game error:', err); }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 4000)); } finally { await browser.close(); server.stop(true); if (film && film.exitCode === null) film.kill(); }
 process.exit(failed ? 1 : 0);

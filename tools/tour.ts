@@ -5,7 +5,7 @@
  */
 import { dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { launch, openPage, until } from './browser.ts';
+import { launch, MONTAGE, openPage, until } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, has = (n: string) => args.includes('--' + n);
 const out = opt('out', 'shots/tour'), list = opt('stages', 'glen-1,glen-2,jarvi-1,jarvi-2,fjell-1,fjell-2,col-1,col-2,terra-1,terra-2').split(','), ats = opt('at', '0.12,0.45,0.8').split(',').map(Number), [w, h] = opt('size', '1600x900').split('x').map(Number), warm = Number(opt('warm', '2.5')), cams = opt('cam', 'chase').split(',');
 const settings = { car: opt('car', 'vesper'), rayTracing: true, renderScale: Number(opt('scale', '0.9')), volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 }, ...JSON.parse(opt('set', '{}')) }; mkdirSync(dirname(out), { recursive: true });
@@ -36,6 +36,6 @@ try {
     }
     console.log(`${id}: ready in ${(load / 1000).toFixed(1)} s; ${said.join(', ')}`);
   }
-  if (!has('single')) { const row = ats.length * cams.length; Bun.spawnSync(['magick', 'montage', ...stills, '-tile', `${row > 4 ? 4 : row}x`, '-geometry', `${Math.round(2400 / Math.min(row, 4))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+  if (!has('single')) { const row = ats.length * cams.length; Bun.spawnSync([...MONTAGE, ...stills, '-tile', `${row > 4 ? 4 : row}x`, '-geometry', `${Math.round(2400 / Math.min(row, 4))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 2500)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

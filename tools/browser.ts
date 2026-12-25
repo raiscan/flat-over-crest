@@ -8,6 +8,8 @@ export const FIREFOX = env.FIREFOX ?? (windows ? there(`${env.ProgramFiles}/Mozi
 export const ZEN = env.ZEN ?? (windows ? `${env.ProgramFiles}/Zen Browser/zen.exe` : '/opt/zen-browser-bin/zen-bin');
 /** how Chromium talks to the graphics card: on Windows as it does for everybody there, with Direct3D */
 export const CARD = windows ? [] : ['--use-angle=vulkan', '--enable-features=Vulkan'];
+/** What puts pictures on one sheet. ImageMagick 6, which many a Linux still has, knows no `magick`; on Windows there is no `montage` unless one asks for it */
+export const MONTAGE = windows ? ['magick', 'montage'] : ['montage'];
 
 /** Headless Chromium on the real graphics card, silent, and blind to the controllers plugged into this machine. */
 export async function launch(extra: string[] = []): Promise<Browser> {
