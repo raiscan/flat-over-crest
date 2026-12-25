@@ -204,7 +204,8 @@ def shade(O, D_, first=True):
 
 
 def fine(views):
-    import bmesh; S = bpy.context.scene; N = bpy.data.materials.new; TINT = dict(glass=(.012, .014, .017), lamp_glass=(.035, .042, .05), trim=(.02, .02, .02), tyre=(.03, .03, .03), underbody=(.01, .01, .01), rim=(.42, .42, .42), metal_dark=(.03, .03, .03), ping=(.75, .52, .05), lamp_brake=(.30, .02, .02), disc=(.1, .1, .1), caliper=(.05, .05, .05)); clay = (.36, .356, .348)
+    [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]             # a fresh build leaves its parts in the scene, the blade at rest among them
+    S = bpy.context.scene; N = bpy.data.materials.new; TINT = dict(glass=(.012, .014, .017), lamp_glass=(.035, .042, .05), trim=(.02, .02, .02), tyre=(.03, .03, .03), underbody=(.01, .01, .01), rim=(.42, .42, .42), metal_dark=(.03, .03, .03), ping=(.75, .52, .05), lamp_brake=(.30, .02, .02), disc=(.1, .1, .1), caliper=(.05, .05, .05)); clay = (.36, .356, .348)
     def mat(col, rough, dark=False):
         m = N('m'); m.use_nodes = True; t = m.node_tree; b = t.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Roughness'].default_value = rough
         if dark: g = t.nodes.new('ShaderNodeNewGeometry'); x = t.nodes.new('ShaderNodeMix'); x.data_type = 'RGBA'; x.inputs[6].default_value = (*col, 1); x.inputs[7].default_value = (.008, .008, .008, 1); t.links.new(g.outputs['Backfacing'], x.inputs[0]); t.links.new(x.outputs[2], b.inputs['Base Color'])
