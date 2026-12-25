@@ -55,7 +55,7 @@ try {
     if (info) console.log(`${cam} from ${at} m: now at ${info.s.toFixed(0)} m, ${info.speed.toFixed(0)} km/h`); n++;
   }
   if (film) { await (film.stdin as import('bun').FileSink).end(); await film.exited; console.log(`${out}.mp4`); }
-  if (stills.length > 1) { const row = columns || Math.min(4, Math.ceil(total(stills.length))); Bun.spawnSync(['montage', ...stills, '-tile', `${row}x`, '-geometry', `${Math.round(2400 / row)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); } else console.log(stills[0] ?? '');
+  if (stills.length > 1) { const row = columns || Math.min(4, Math.ceil(total(stills.length))); Bun.spawnSync(['magick', 'montage', ...stills, '-tile', `${row}x`, '-geometry', `${Math.round(2400 / row)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); } else console.log(stills[0] ?? '');
   const err = await page.evaluate(() => (window as any).game.state.error); if (err) { failed = true; console.error('game error:', err); }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 4000)); } finally { await browser.close(); server.stop(true); if (film && film.exitCode === null) film.kill(); }
 process.exit(failed ? 1 : 0);

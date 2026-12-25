@@ -6,6 +6,7 @@
 import { connect, type Socket } from 'node:net';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FIREFOX } from '../../tools/browser.ts';
 
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const port = arg('port', '5311');
@@ -19,7 +20,7 @@ writeFileSync(join(profile, 'user.js'), [
   'user_pref("app.update.enabled", false);', 'user_pref("browser.aboutwelcome.enabled", false);',
 ].join('\n'));
 const out = join(import.meta.dir, 'shots');
-const fx = Bun.spawn(['/usr/bin/firefox', '--headless', '--no-remote', '--marionette', '--profile', profile, '--width', '1920', '--height', '1080', 'about:blank'], { stdout: 'ignore', stderr: 'ignore' });
+const fx = Bun.spawn([FIREFOX, '--headless', '--no-remote', '--marionette', '--profile', profile, '--width', '1920', '--height', '1080', 'about:blank'], { stdout: 'ignore', stderr: 'ignore' });
 
 let sock!: Socket, buffer = Buffer.alloc(0), nextId = 1;
 const waiting = new Map<number, (v: unknown) => void>();

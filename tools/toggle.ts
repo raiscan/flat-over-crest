@@ -39,6 +39,6 @@ try {
     const file = `${out}-${many ? `${stage}-` : ''}${n}.png`; await Bun.write(file, Buffer.from(jpg, 'base64')); if (crop) Bun.spawnSync(['magick', file, '-crop', crop, '+repage', file]); Bun.spawnSync(['magick', file, '-gravity', 'northwest', '-fill', '#fd0', '-undercolor', '#000a', '-pointsize', String(Math.round((crop ? Number(crop.split('x')[0]) : w) / 45)), '-annotate', '+8+8', ` ${name} `, file]); files.push(file);
   }
   }
-  Bun.spawnSync(['montage', ...files, '-tile', `${cols}x`, '-geometry', `${Math.round(2400 / cols)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
+  Bun.spawnSync(['magick', 'montage', ...files, '-tile', `${cols}x`, '-geometry', `${Math.round(2400 / cols)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

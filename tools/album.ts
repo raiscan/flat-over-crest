@@ -41,5 +41,5 @@ try {
     Bun.spawnSync(['magick', file, '-gravity', 'northwest', '-fill', '#fd0', '-undercolor', '#000a', '-pointsize', String(Math.round(w / 48)), '-annotate', '+8+8', ` ${name} `, file]); console.log(name, JSON.stringify(info));
   }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
-if (files.length) { Bun.spawnSync(['montage', ...files, '-tile', `${cols}x`, '-geometry', `${Math.round(2400 / cols)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+if (files.length) { Bun.spawnSync(['magick', 'montage', ...files, '-tile', `${cols}x`, '-geometry', `${Math.round(2400 / cols)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 process.exit(failed ? 1 : 0);

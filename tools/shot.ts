@@ -26,6 +26,6 @@ try {
     const file = `${out}${views.length > 1 ? '-' + (i + 1) : ''}.png`; writeFileSync(file, Buffer.from(info.png, 'base64'));
     console.log(file, `${info.ms.toFixed(1)} ms/frame, ${info.draws} draws, ${(info.tris / 1e6).toFixed(2)} M triangles, ${(info.mem / 1048576).toFixed(0)} MB pictures${info.err ? ', GL error ' + info.err : ''}`, perf ? Object.entries(info.times).map(([k, v]) => `${k} ${(v as number).toFixed(2)}`).join(', ') : '');
   }
-  if (sheet) { const files = views.map((_, i) => `${out}${views.length > 1 ? '-' + (i + 1) : ''}.png`); Bun.spawnSync(['montage', ...files, '-tile', `${sheet}x`, '-geometry', `${Math.round(2400 / sheet)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+  if (sheet) { const files = views.map((_, i) => `${out}${views.length > 1 ? '-' + (i + 1) : ''}.png`); Bun.spawnSync(['magick', 'montage', ...files, '-tile', `${sheet}x`, '-geometry', `${Math.round(2400 / sheet)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 } catch (e) { failed = true; console.error(String((e as Error).message).slice(0, 4000)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

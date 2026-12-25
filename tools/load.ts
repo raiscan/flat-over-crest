@@ -7,13 +7,15 @@
  * `--hurry`: the stage is chosen one second after the car appeared, whatever is still on its way.
  * The shader cache is empty on a first visit and filled on a second. Every run has a browser of its own; with --windows it is one that listens on that port, started with an empty profile.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createHash, X509Certificate } from 'node:crypto';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import http2 from 'node:http2';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { chromium, type Page } from 'playwright-core';
+import { CARD, CHROMIUM, discard } from './browser.ts';
 import { ROOT } from './bundle.ts';
 
 const args = process.argv.slice(2), has = (n: string) => args.includes('--' + n), opt = (n: string, d: string) => has(n) ? args[args.indexOf('--' + n) + 1] : d;
@@ -33,9 +35,9 @@ const pump = setInterval(() => {
 }, 2);
 const csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:";
 const kinds: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript', json: 'application/json', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', webp: 'image/webp', mp3: 'audio/mpeg' }, files = new Map<string, { data: Uint8Array; packed: boolean }>();
-await Promise.all([...new Bun.Glob('**/*').scanSync(dir)].map(async f => { const raw = readFileSync(join(dir, f)), packed = /\.(json|js|html|txt)$/.test(f); files.set('/' + f, { data: packed ? await promisify(gzip)(raw, { level: 6 }) : raw, packed }); })); // before the clock starts
-Bun.spawnSync(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', '-keyout', `${folder}/key.pem`, '-out', `${folder}/cert.pem`]);
-const spki = Bun.spawnSync(['sh', '-c', `openssl x509 -in ${folder}/cert.pem -pubkey -noout | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`]).stdout.toString().trim();
+await Promise.all([...new Bun.Glob('**/*').scanSync(dir)].map(async f => { const raw = readFileSync(join(dir, f)), packed = /\.(json|js|html|txt)$/.test(f); files.set('/' + f.replaceAll('\\', '/'), { data: packed ? await promisify(gzip)(raw, { level: 6 }) : raw, packed }); })); // before the clock starts
+Bun.spawnSync([process.platform === 'win32' && !Bun.which('openssl') ? `${process.env.ProgramFiles}/Git/usr/bin/openssl.exe` : 'openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost', '-keyout', `${folder}/key.pem`, '-out', `${folder}/cert.pem`]);
+const spki = createHash('sha256').update(new X509Certificate(readFileSync(`${folder}/cert.pem`)).publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
 const host = http2.createSecureServer({ key: await Bun.file(`${folder}/key.pem`).text(), cert: await Bun.file(`${folder}/cert.pem`).text() });
 host.on('stream', async (stream: http2.ServerHttp2Stream, headers) => {
   const path = decodeURIComponent(String(headers[':path']).split('?')[0]).replace(/^\/$/, '/index.html'), item: Load = { path: path.slice(1), asked: Date.now(), from: 0, to: 0, size: 0, status: 200 }; stream.on('error', () => {}); log.push(item);
@@ -99,7 +101,7 @@ try {
     for (let v = 1; v <= visits; v++) {
       // the second visit: a new browser over the same folder, as on the next day
       const context = windows ? (await chromium.connectOverCDP('http://127.0.0.1:' + windows)).contexts()[0] // its own one: what a page keeps is still there on the second visit
-        : await chromium.launchPersistentContext(join(cache, 'profile'), { executablePath: '/usr/bin/chromium', headless: true, viewport: { width: 1600, height: 900 }, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu-watchdog', ...flags] });
+        : await chromium.launchPersistentContext(join(cache, 'profile'), { executablePath: CHROMIUM, headless: true, viewport: { width: 1600, height: 900 }, args: [...CARD, '--ignore-gpu-blocklist', '--no-sandbox', '--mute-audio', '--autoplay-policy=no-user-gesture-required', '--disable-gpu-watchdog', ...flags] });
       const page = await context.newPage(); if (windows) { await page.setViewportSize({ width: 1600, height: 900 }); await (await context.newCDPSession(page)).send('Security.setIgnoreCertificateErrors', { ignore: true }); }
       try { const { r, notes } = await visit(page, v); found.push({ line: `${mbit}/${ms}`, visit: v, r, notes }); if (has('json')) await Bun.write(opt('json', ''), JSON.stringify(found, null, 1)); console.log(`${mbit} Mbit/s ${ms} ms, visit ${v}: ` + ['title', 'car', 'full', 'scenery', 'drive'].map(k => `${k} ${r[k]?.toFixed(1)}`).join('  ') + `  | MB ${['car', 'scenery', 'drive', 'all'].map(k => `${k} ${r['MB ' + k]?.toFixed(1)}`).join(', ')}`); for (const n of notes) console.log('    ' + n); await page.waitForTimeout(400); }
       finally { await (windows ? page : context).close(); waiting.length = 0; }
@@ -107,5 +109,5 @@ try {
   }
   console.log('\n| line | visit | title | car | scenery | drive | MB to car | MB to scenery | MB drive | worst block |\n|---|---|---|---|---|---|---|---|---|---|');
   for (const [mbit, ms] of lines) for (let v = 1; v <= visits; v++) { const all = found.filter(f => f.line === `${mbit}/${ms}` && f.visit === v).map(f => f.r), m = (k: string, d = 1) => { const x = median(all.map(r => r[k])); return Number.isFinite(x) ? x.toFixed(d) : '-'; }; console.log(`| ${mbit}/${ms} | ${v} | ${m('title')} | ${m('car')} | ${m('scenery')} | ${m('drive')} | ${m('MB car')} | ${m('MB scenery')} | ${m('MB drive')} | ${m('worst block scenery', 2)} |`); }
-} finally { clearInterval(pump); outer.stop(true); host.close(); rmSync(folder, { recursive: true, force: true }); }
+} finally { clearInterval(pump); outer.stop(true); host.close(); await discard(folder); }
 process.exit(0);

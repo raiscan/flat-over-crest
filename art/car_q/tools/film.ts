@@ -60,6 +60,6 @@ try {
       if (r.error) throw new Error(r.error); await keep(shot.page ? (await page.screenshot({ type: 'jpeg', quality: 94 })).toString('base64') : r.data, n); console.log(`${n++}: ${r.said}`);
     }
   }
-  Bun.spawnSync(['montage', ...stills, '-tile', `${opt('wide', stills.length > 4 ? '4' : String(stills.length))}x`, '-geometry', `${Math.round(2400 / Math.min(stills.length, Number(opt('wide', '4'))))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
+  Bun.spawnSync(['magick', 'montage', ...stills, '-tile', `${opt('wide', stills.length > 4 ? '4' : String(stills.length))}x`, '-geometry', `${Math.round(2400 / Math.min(stills.length, Number(opt('wide', '4'))))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 2500)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

@@ -4,7 +4,7 @@
  *   bun tools/changes.ts [--quality high|low] [--web <built folder>] [--out shots/changes] [--json file] [--chrome http://127.0.0.1:9334]        --chrome uses a running (Windows) Chrome, in a page of its own
  */
 import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { chromium } from 'playwright-core';
 import { OPEN } from '../src/contracts.ts';
 import { launch } from './browser.ts';
@@ -13,7 +13,7 @@ const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = 
 const web = opt('web', join(ROOT, 'dist/web')), out = opt('out', 'shots/changes'), chrome = opt('chrome', ''), wrong: string[] = [], rows: { what: string; seconds: number; game: number; card: number }[] = []; mkdirSync(dirname(join(ROOT, out)), { recursive: true });
 /** what everybody together has on the card, in MB, where Linux tells */
 const inAll = () => { let most = 0; try { for (const c of readdirSync('/sys/class/drm')) if (/^card\d+$/.test(c)) try { most = Math.max(most, Number(readFileSync(`/sys/class/drm/${c}/device/mem_info_vram_used`, 'utf8')) / 1e6); } catch { /* another kind of card */ } } catch { /* not Linux */ } return Math.round(most); };
-const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(q) { const p = normalize(decodeURIComponent(new URL(q.url).pathname)), f = Bun.file(join(web, p === '/' ? 'index.html' : p)); return await f.exists() ? new Response(f) : new Response(null, { status: 404 }); } });
+const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(q) { const p = posix.normalize(decodeURIComponent(new URL(q.url).pathname)), f = Bun.file(join(web, p === '/' ? 'index.html' : p)); return await f.exists() ? new Response(f) : new Response(null, { status: 404 }); } });
 const browser = chrome ? await chromium.connectOverCDP(chrome) : await launch(), page = await (chrome ? browser.contexts()[0]!.newPage() : browser.newPage({ viewport: { width: 1600, height: 900 } }));
 try {
   if (chrome) await page.setViewportSize({ width: 1600, height: 900 });

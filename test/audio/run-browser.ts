@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 import { chromium } from 'playwright-core';
+import { CHROMIUM, FIREFOX } from '../../tools/browser.ts';
 import { callsOf } from '../../tools/calls';
 import type { CarId } from '../../src/contracts';
 import { minute } from './audition';
@@ -66,7 +67,7 @@ try {
   if (chrome) {
     const browser = await chromium.launch({
       headless: true,
-      executablePath: '/usr/bin/chromium',
+      executablePath: CHROMIUM,
       args: ['--mute-audio', '--disable-dev-shm-usage'],
       env: { ...process.env, TMPDIR: profileRoot, PULSE_SERVER: `unix:${profileRoot}/no-audio.sock` },
     });
@@ -87,7 +88,7 @@ try {
       'user_pref("datareporting.policy.dataSubmissionEnabled", false);',
     ].join('\n'));
     firefox = Bun.spawn([
-      '/usr/bin/firefox', '-headless', '-no-remote', '-profile', profile, '--mute-audio', '-url', `${server.url}${query}`,
+      FIREFOX, '-headless', '-no-remote', '-profile', profile, '--mute-audio', '-url', `${server.url}${query}`,
     ], {
       stdout: 'ignore', stderr: 'inherit',
       env: { ...process.env, MOZ_HEADLESS: '1', PULSE_SERVER: `unix:${profileRoot}/no-audio.sock` },

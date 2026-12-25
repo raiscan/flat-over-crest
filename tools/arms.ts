@@ -26,7 +26,7 @@ try {
       }, [spec, view, turn, level] as const);
       const file = `${out}-${id}-${view}-${turn}.png`; await Bun.write(file, Buffer.from(png, 'base64')); shots.push(file);
     }
-    Bun.spawnSync(['montage', ...shots, '-tile', `${turns.length}x`, '-geometry', `${Math.min(w, Math.round(3200 / turns.length))}x+3+3`, '-background', '#222', '-quality', '92', `${out}-${id}.jpg`]); console.log(`${out}-${id}.jpg`);
+    Bun.spawnSync(['magick', 'montage', ...shots, '-tile', `${turns.length}x`, '-geometry', `${Math.min(w, Math.round(3200 / turns.length))}x+3+3`, '-background', '#222', '-quality', '92', `${out}-${id}.jpg`]); console.log(`${out}-${id}.jpg`);
   }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

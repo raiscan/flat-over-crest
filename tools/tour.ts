@@ -36,6 +36,6 @@ try {
     }
     console.log(`${id}: ready in ${(load / 1000).toFixed(1)} s; ${said.join(', ')}`);
   }
-  if (!has('single')) { const row = ats.length * cams.length; Bun.spawnSync(['montage', ...stills, '-tile', `${row > 4 ? 4 : row}x`, '-geometry', `${Math.round(2400 / Math.min(row, 4))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+  if (!has('single')) { const row = ats.length * cams.length; Bun.spawnSync(['magick', 'montage', ...stills, '-tile', `${row > 4 ? 4 : row}x`, '-geometry', `${Math.round(2400 / Math.min(row, 4))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 2500)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);

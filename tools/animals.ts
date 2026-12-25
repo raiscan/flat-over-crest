@@ -39,5 +39,5 @@ try {
     const file = `${out}-${v.replace(/[^a-z0-9]+/gi, '_')}.png`; writeFileSync(file, Buffer.from(info.png, 'base64')); files.push(file); console.log(file, info.err ? `GL error ${info.err}` : '', perf ? `${info.ms.toFixed(1)} ms, ${info.draws} draws, ${info.tris} triangles: ${Object.entries(info.times).map(([k, x]) => `${k} ${(x as number).toFixed(2)}`).join(', ')}` : '');
   }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
-if (sheet && files.length) { Bun.spawnSync(['montage', ...files, '-tile', `${sheet}x`, '-geometry', `${Math.round(2700 / sheet)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+if (sheet && files.length) { Bun.spawnSync(['magick', 'montage', ...files, '-tile', `${sheet}x`, '-geometry', `${Math.round(2700 / sheet)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 process.exit(failed ? 1 : 0);

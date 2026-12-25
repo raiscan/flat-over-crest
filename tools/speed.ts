@@ -3,10 +3,10 @@
  *   bun tools/speed.ts --browser zen|firefox|chromium --stage glen-1 --size 3840x2160 --scales 0.6,0.75 --at 100,900 [--set '{"rayTracing":false}'] [--frames 150] [--cam cockpit] [--parts]
  * Prints per picture: our own code, and everything until the graphics card has finished (one after the other, so the game itself does better).
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { launch } from './browser.ts';
+import { discard, FIREFOX, launch, ZEN } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const which = opt('browser', 'zen'), [w, h] = opt('size', '3840x2160').split('x').map(Number), plan = { cam: opt('cam', 'chase'), stage: opt('stage', 'glen-1'), scales: opt('scales', '0.6,0.75').split(',').map(Number), ats: opt('at', '100,900').split(',').map(Number), frames: Number(opt('frames', '150')), settings: { car: opt('car', 'vesper'), rayTracing: true, ...JSON.parse(opt('set', '{}')) }, js: opt('js', ''), parts: args.includes('--parts'), w, h, live: Number(opt('live', '0')) };
 const probe = (plan: any) => {
@@ -49,9 +49,9 @@ try {
   if (which === 'chromium') { const b = await launch(['--disable-background-timer-throttling']); stop = () => b.close(); const p = await b.newPage({ viewport: { width: w, height: h } }); p.on('pageerror', e => console.error(e)); await p.goto(String(server.url)); }
   else {
     folder = mkdtempSync(join(tmpdir(), 'speed-')); mkdirSync(`${folder}/profile`); writeFileSync(`${folder}/profile/user.js`, ['media.volume_scale", "0.0"', 'webgl.force-enabled", true', 'privacy.reduceTimerPrecision", false', 'browser.shell.checkDefaultBrowser", false', 'datareporting.policy.dataSubmissionEnabled", false', 'browser.tabs.unloadOnLowMemory", false', 'dom.min_background_timeout_value", 4'].map(x => `user_pref("${x});`).join('\n'));
-    const b = Bun.spawn([which === 'zen' ? '/opt/zen-browser-bin/zen-bin' : '/usr/bin/firefox', '-headless', '-no-remote', '-profile', `${folder}/profile`, '-url', String(server.url)], { env: { ...process.env, TMPDIR: folder, PULSE_SERVER: `unix:${folder}/no-audio.sock`, MOZ_HEADLESS: '1', MOZ_HEADLESS_WIDTH: String(w), MOZ_HEADLESS_HEIGHT: String(h) }, stdout: 'ignore', stderr: 'ignore' });
+    const b = Bun.spawn([which === 'zen' ? ZEN : FIREFOX, '-headless', '-no-remote', '-profile', `${folder}/profile`, '-url', String(server.url)], { env: { ...process.env, TMPDIR: folder, PULSE_SERVER: `unix:${folder}/no-audio.sock`, MOZ_HEADLESS: '1', MOZ_HEADLESS_WIDTH: String(w), MOZ_HEADLESS_HEIGHT: String(h) }, stdout: 'ignore', stderr: 'ignore' });
     stop = async () => { if (b.exitCode === null) b.kill(); await b.exited; };
   }
   const r = await result.promise; if (r.error) throw new Error(r.error);
   if (r.live) console.log(r.live); console.log(`${r.browser} on ${r.card}, ${r.size}, ${r.textures} MB of pictures; menu after ${r.menu} ms, stage after ${r.load} ms`); for (const o of r.out) console.log(`  scale ${o.scale} at ${o.at} m: code ${o.code} (95 %: ${o.code95}) ms, with the card ${o.all} (95 %: ${o.all95}, worst ${o.worst}) ms, ${o.draws} draws, ${o.tris} M triangles${o.parts.length ? `\n    ${o.parts.reduce((a: number, x: any) => a + x[1], 0).toFixed(1)} ms on the card: ${o.parts.map((x: any) => `${x[0]} ${x[1].toFixed(2)}`).join(', ')}` : ''}`);
-} catch (e) { console.error(String((e as Error).stack ?? e).slice(0, 2500)); process.exitCode = 1; } finally { clearTimeout(timer); await stop(); server.stop(true); if (folder) rmSync(folder, { recursive: true, force: true }); }
+} catch (e) { console.error(String((e as Error).stack ?? e).slice(0, 2500)); process.exitCode = 1; } finally { clearTimeout(timer); await stop(); server.stop(true); if (folder) await discard(folder); }

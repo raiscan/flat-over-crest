@@ -5,11 +5,12 @@
 import { chromium } from 'playwright-core';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { CARS, HORN_KINDS } from '../../src/contracts.ts';
+import { CHROMIUM } from '../../tools/browser.ts';
 
 const toys = Bun.argv.includes('--toys'), out = Bun.argv.slice(2).find(a => !a.startsWith('--')), ids: string[] = toys ? [...HORN_KINDS.slice(1), 'fanfare'] : [...CARS], each = toys ? 8 : 5, rate = 48000;
 const taps = toys ? [[0, 0.1], [4, 1.6]] : [[0, 0.1], [0.9, 0.1], [1.35, 0.1], [2, 1.3]];
 const page = `
-import { Horn } from '${import.meta.dir}/../../src/audio/horn.ts';
+import { Horn } from '${import.meta.dir.replaceAll('\\', '/')}/../../src/audio/horn.ts';
 window.run = async (inside, garage) => {
   const ids = ${JSON.stringify(ids)}, ctx = new OfflineAudioContext(2, ids.length * ${each * rate}, ${rate});
   const bus = ctx.createGain(); bus.gain.value = 0.8; bus.connect(ctx.destination);
@@ -25,7 +26,7 @@ window.run = async (inside, garage) => {
 document.title = 'ready';`;
 const dir = mkdtempSync(import.meta.dir + '/../../cache/horns-'); let js: string;
 try { await Bun.write(dir + '/entry.ts', page); const built = await Bun.build({ entrypoints: [dir + '/entry.ts'], target: 'browser' }); if (!built.success) throw new Error(String(built.logs)); js = await built.outputs[0].text(); } finally { rmSync(dir, { recursive: true }); }
-const browser = await chromium.launch({ headless: true, executablePath: '/usr/bin/chromium', args: ['--mute-audio', '--disable-dev-shm-usage', '--disable-gpu'] });
+const browser = await chromium.launch({ headless: true, executablePath: CHROMIUM, args: ['--mute-audio', '--disable-dev-shm-usage', '--disable-gpu'] });
 try {
   const tab = await browser.newPage();
   await tab.setContent('<title>x</title>');
