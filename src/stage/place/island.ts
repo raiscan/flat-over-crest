@@ -34,6 +34,6 @@ export const island: Later = {
   names: [['Tarrick'], ['Island']], gap: ' ',
   land: spec => (u, v) => isle(spec).hills(u, v),
   wood: glade,
-  drawn: { route: () => lap().route, half: s => stretchAt(s).half, bridge: () => lap().bridge, crests: () => lap().crests, splits: () => lap().stretches.filter(p => ['Fern Glen', 'Kirk Sands', 'Northport', 'The Tops'].includes(p.name)).map(p => Math.round(p.s1)) },
+  drawn: { route: () => lap().route, half: s => stretchAt(s).half, bridge: () => lap().bridge, crests: () => lap().crests, splits: () => lap().stretches.filter(p => ['Fern Glen', 'Kirk Sands', 'Northport', 'The Tops'].includes(p.name)).map(p => Math.round(p.s1)), names: () => lap().stretches.map(p => [p.s0, p.name]) },
   dress: dressIsland,
 };

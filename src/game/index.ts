@@ -24,6 +24,7 @@ import { createBot, createVehicle, homeward } from '../sim/index.ts';
 import { bench, createOwned, type Owned } from '../sim/workshop.ts';
 import { drive, liftOf } from '../sim/tuning.ts';
 import { randomStage, stageById, STAGES } from '../stage/index.ts';
+import { LATER, type Later } from '../stage/places.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
 import type {
@@ -177,7 +178,7 @@ class Rally {
   private skipped = 0;
   private clock = 0;
   private ticks = 0;
-  private resetAt = 0; /** seconds left until one is put back after a big crash on a lap */ private dazed = 0;
+  private resetAt = 0; /** seconds left until one is put back after a big crash on a lap */ private dazed = 0; /** the parts of a lap that are still to come: each says its name when one gets there */ private parts: [s: number, name: string][] = [];
   /** times put back on the road in this run */
   private rescues = 0;
   private timeWrong = 0;
@@ -623,7 +624,7 @@ class Rally {
     const { stage, preview } = loaded, id = recordKey(stage.spec);
     this.phase = 'intro'; this.intro = this.clock = this.ticks = 0;
     this.countdown = COUNTDOWN;
-    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0;
+    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; this.parts = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
     this.rescue.clear();
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
     this.splitTimes.length = 0;
@@ -841,6 +842,7 @@ class Rally {
         this.finish(crossing, this.finishPose);
         return;
       }
+      if (this.parts.length && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
       this.recovery(controls, beforeS);
       if (this.ticks % 2 === 0 || this.replayCut) {
         this.tape.push(car, this.clock, this.replayCut);
