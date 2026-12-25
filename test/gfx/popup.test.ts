@@ -6,8 +6,8 @@ function drive(p: Popup, seconds: number, hz: number, speed: (t: number) => numb
   const seen: number[] = []; for (let t = 0; t < seconds; t += 1 / hz) { const v = speed(t); z.at -= v / hz; p.update(1 / hz, [0, 0, z.at], known ? v : null); seen.push(p.out); } return seen;
 }
 
-test('it comes up at 75 miles an hour, stays until 50, takes about a second each way and goes a hair too far', () => {
-  expect(UP * 2.236936).toBeCloseTo(75, 0); expect(DOWN * 2.236936).toBeCloseTo(50, 0);
+test('it comes up at 75 miles an hour, stays until 30, takes about a second each way and goes a hair too far', () => {
+  expect(UP * 2.236936).toBeCloseTo(75, 0); expect(DOWN * 2.236936).toBeCloseTo(30, 0);
   for (const hz of [20, 30, 60, 144]) {
     const p = new Popup(), z = { at: 0 }; expect(Math.max(...drive(p, 2, hz, () => UP - 0.5, true, z))).toBe(0); const up = drive(p, 2, hz, () => UP + 0.5, true, z);
     const there = up.findIndex(v => v > 0.95) / hz; expect(there).toBeGreaterThan(0.4); expect(there).toBeLessThan(1.1); expect(Math.max(...up)).toBeGreaterThan(1.005); expect(Math.max(...up)).toBeLessThan(1.09); expect(up.at(-1)!).toBeCloseTo(1, 2);

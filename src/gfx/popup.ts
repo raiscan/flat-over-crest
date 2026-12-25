@@ -1,4 +1,4 @@
-/** up from here on, m/s (75 mph), and down again below (50 mph) */ export const UP = 33.5, DOWN = 22.2;
+/** up from here on, m/s (75 mph), and down again below (30 mph) */ export const UP = 33.5, DOWN = 13.4;
 /** how quickly it answers and how soon it comes to rest: three quarters of a second, a touch too far, then still */ const PULL = 5.6, REST = 0.72;
 
 /**
