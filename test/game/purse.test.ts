@@ -36,7 +36,7 @@ describe('coins and cups', () => {
   test('coins for the asking are to be had only where new things are tried first', async () => {
     expect(player().purse.lend).toBeUndefined();
     // what the upload does to that page: another name for everything it keeps
-    const dir = mkdtempSync(join(tmpdir(), 'purse-')), text = (await Bun.file('src/game/purse.ts').text()).replaceAll('foc.v1', 'foc.preview1').replaceAll("'../", `'${resolve('src')}/`);
+    const dir = mkdtempSync(join(tmpdir(), 'purse-')), text = (await Bun.file('src/game/purse.ts').text()).replaceAll('foc.v1', 'foc.preview1').replaceAll("'../", `'${resolve('src').replaceAll('\\', '/')}/`);
     try { await Bun.write(join(dir, 'purse.ts'), text); const { Purse: Trying } = await import(join(dir, 'purse.ts')) as { Purse: typeof Purse }, at = shelf(), p = new Trying(STAGES, () => null, at.storage), had = p.coins; p.lend!(); p.lend!(); expect(p.coins).toBe(had + 200); expect([...at.kept.keys()]).toEqual(['foc.preview1.purse']); expect(new Trying(STAGES, () => null, at.storage).coins).toBe(had + 200); } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   test('four cars belong to everybody, every other one comes with a cup', () => {
