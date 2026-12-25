@@ -75,12 +75,12 @@ def draw(S, view, width):
     def put(mask, c, s=1.0): col[mask & hit] = np.array(c) * (.55 + .45 * shade[mask & hit][:, None]) * s
     low, gh = sh == 0, sh == 1; fr, rr = y > 1.3, y < -1.5
     if not ZEBRA:
-        yw = np.where(y > 0, D.YW, -D.YW); dw = np.hypot(y - yw, zc - D.ZA); side = low & (np.abs(nor[:, 0]) > .30)
+        dw = D.arch(y, zc) + D.RA; side = low & (np.abs(nor[:, 0]) > .30)
         arch = low & (ax > .45) & (dw < D.RA) & (zc < .75)
         line = lambda s, t=.0022: np.abs(s) < max(t, .55 / k)
         # shut lines
-        f = np.maximum(ax - D.x_bonnet(y), np.maximum(D.gb_front(ax) + .05 - y, np.where(y > 1.7, D.z_nose(ax) - zc, -1))); put(low & (y > .8) & line(f) & (nor[:, 2] > .2), (.12, .12, .12))
-        put(low & fr & line(zc - D.ZF_CUT) , (.12, .12, .12)); put(low & (y < -1.3) & line(zc - D.ZR_CUT), (.12, .12, .12))
+        f = np.maximum(np.where(ax > .6, D.z_bonnet(y) - zc, -1), np.maximum(D.gb_front(ax) + .05 - y, np.where(y > 1.7, D.z_nose(ax) - zc, -1))); put(low & (y > .75) & line(f), (.12, .12, .12))
+        put(low & fr & line(zc - D.zf_cut(D.s_front(ax, y))), (.12, .12, .12)); put(low & (y < -1.3) & line(zc - D.ZR_CUT), (.12, .12, .12))
         put(side & line(sdp(y, zc, D.DOOR, .03)), (.12, .12, .12))
         xt = D.XT - 0.45 * np.maximum(0.735 - zc, 0) + (D.XH[0] + .02 - D.XT) * sstep(.72, .80, zc); put(low & rr & (line(ax - xt) & (zc > D.ZTG) | line(zc - D.ZTG) & (ax < xt)) & (nor[:, 1] < -.2), (.12, .12, .12))
         hl = sdp(D.s_front(ax, y), zc, D.HL, D.HL_R); put(low & fr & (hl < 0), (.55, .62, .68)); put(low & fr & line(hl), (.05, .05, .05))

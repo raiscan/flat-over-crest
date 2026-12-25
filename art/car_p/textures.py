@@ -79,13 +79,13 @@ R_, L_, T_, F_, B_ = (Chart(k) for k in 'RLTFB')
 LEAN = 0.62                                                                  # how far an edge runs forward for every metre it climbs
 RED_, DARK, GREY = (0, 255, 0), (0, 0, 255), (26, 0, 229)                   # shares of the three colours of the car
 SLABS = [(0.755, 0.700, RED_), (0.655, 0.560, GREY), (-0.130, -0.235, GREY), (-0.285, -0.485, RED_), (-0.535, -0.665, GREY), (-0.715, -0.985, RED_), (-1.030, -9.0, DARK)]      # front and rear edge at the height of the door handles' feet, z 0.60
-PLATE_AT, PLATE_WH = (0.205, 0.545), (0.480, 0.348)                          # boards on both doors
-ROOF_AT, ROOF_WH = (0.0, -0.545), (0.600, 0.460)
+PLATE_AT, PLATE_WH = (0.205, 0.574), (0.480, 0.340)                          # boards on both doors
+ROOF_AT, ROOF_WH = (0.0, -0.500), (0.580, 0.410)
 
 
 def shift(x):
     """on the top of the car: how far forward an edge has come where it crosses this distance from the middle. Shoulder, window sill and edge of the roof join on"""
-    x = abs(x); return LEAN * (0.33 + max(0.0, 0.874 - x) if x > 0.700 else 0.69 + (0.540 - x) if x < 0.540 else 0.504 + (0.690 - 0.504) * (0.700 - x) / 0.160)
+    x = abs(x); return LEAN * (0.355 + max(0.0, 0.790 - x) if x > 0.740 else 0.684 + (0.545 - x) if x < 0.545 else 0.405 + (0.684 - 0.405) * (0.740 - x) / 0.195)
 
 
 def livery_mask():
@@ -96,7 +96,7 @@ def livery_mask():
     xs = [k / 40 * 0.97 for k in range(-40, 41)]                             # the two thin strokes in front end at the shoulder, the others run over the roof
     top = [([(x, a + shift(x)) for x in xs] + [(x, b + shift(x)) for x in xs[::-1]], c) for a, b, c in SLABS[2:]]
     T_.zone(im, ((-0.97, -2.12), (0.97, 1.60)), top, A)
-    X, R = 0.560, 0.030; q = [k / 60 * X for k in range(-60, 61)]; cut = lambda x: R - math.sqrt(max(0.0, R * R - max(0.0, abs(x) - X + R) ** 2)); T_.zone(im, ((-0.60, -1.96), (0.60, -1.50)), [([(x, -1.690 + 0.145 * abs(x / 0.6) ** 2.3 - cut(x)) for x in q] + [(x, -1.905 + 0.120 * abs(x / 0.6) ** 2.3 + cut(x)) for x in q[::-1]], RED_)], B)          # the blade that pops up is red
+    X, R = 0.560, 0.030; q = [k / 60 * X for k in range(-60, 61)]; cut = lambda x: R - math.sqrt(max(0.0, R * R - max(0.0, abs(x) - X + R) ** 2)); T_.zone(im, ((-0.60, -1.96), (0.60, -1.50)), [([(x, -1.738 + 0.130 * abs(x / 0.6) ** 2.3 - cut(x)) for x in q] + [(x, -1.928 + 0.140 * abs(x / 0.6) ** 2.3 + cut(x)) for x in q[::-1]], RED_)], B)          # the blade that pops up is red
     d = ImageDraw.Draw(im)
     for k, c in ((1, A), (2, RED_), (3, B)): x, y = LY.SW[k][0] * N, (1 - LY.SW[k][1]) * N; d.rectangle([x - 70, y - 70, x + 70, y + 70], fill=c)
     ramp = [tuple(round(p + (q - p) * k / 12) for p, q in zip(a, b)) for i, a in enumerate((A, RED_, GREY, B)) for b in (A, RED_, GREY, B)[i + 1:] for k in range(13)]; pal = Image.new('P', (1, 1)); ramp = list(dict.fromkeys(ramp)); pal.putpalette(sum(ramp, ()) + ramp[0] * (256 - len(ramp)))
@@ -148,10 +148,10 @@ def door_board():
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); board = door_board(); pot = kettle(400)
     for ch in (R_, L_):
-        ch.paste(im, board, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, text_img('MILK FIRST? NEVER.', 90, W, CBI), -1.330, 0.8180, h=0.0420); ch.paste(im, pot, -0.700, 0.560, w=0.168, rot=(-5 if ch is R_ else 5))
+        ch.paste(im, board, *PLATE_AT, w=PLATE_WH[0]); ch.paste(im, text_img('MILK FIRST? NEVER.', 90, K, CBI), 0.205, 0.7990, h=0.0340); ch.paste(im, pot, -0.590, 0.600, w=0.168, rot=(-5 if ch is R_ else 5))
     # roof: board for the number
     w, h = int(ROOF_WH[0] * PPM), int(ROOF_WH[1] * PPM); b = Image.new('RGBA', (w, h), (0, 0, 0, 0)); ImageDraw.Draw(b).rounded_rectangle([0, 0, w - 1, h - 1], radius=16, fill=(248, 248, 245, 255), outline=K, width=5); T_.paste(im, b, *ROOF_AT)
-    F_.paste(im, sign('TWO SUGARS', 60, W, (24, 24, 27, 255), XBI), 0.375, 0.5270, h=0.0370); F_.paste(im, sign('KESTREL LAMPS', 60, K, (250, 205, 40, 255), CBI), -0.375, 0.5270, h=0.0370)
+    F_.paste(im, sign('TWO SUGARS', 60, W, (24, 24, 27, 255), XBI), 0.480, 0.5200, h=0.0350); F_.paste(im, sign('KESTREL LAMPS', 60, K, (250, 205, 40, 255), CBI), -0.480, 0.5200, h=0.0350)
     x, y = LY.INK[0] * N, (1 - LY.INK[1]) * N
     for k in range(-1, 2): d.rectangle([x + k * 44 - 5, y - 34, x + k * 44 + 5, y + 34], fill=(20, 18, 17, 255))
     im.save(OUT + 'livery_decals.webp', quality=88, alpha_quality=82, method=4)
@@ -160,7 +160,7 @@ def livery_decals():
 def number():
     """where the game prints the number of the car"""
     S = LY.S; ink = [0.012, 0.012, 0.014]; places = [dict(name=n, u=round(uv[0], 5), v=round(uv[1], 5), width=round(0.330 * S, 5), height=round(0.206 * S, 5), angle=0.0, color=ink) for n, uv in (('door_right', LY.uv_right(*PLATE_AT)), ('door_left', LY.uv_left(*PLATE_AT)))]
-    uv = LY.uv_top(*ROOF_AT); places.append(dict(name='roof', u=round(uv[0], 5), v=round(uv[1], 5), width=round(0.540 * S, 5), height=round(0.380 * S, 5), angle=round(-math.pi / 2, 6), color=ink)); json.dump(places, open(OUT + 'number.json', 'w'), indent=1)
+    uv = LY.uv_top(*ROOF_AT); places.append(dict(name='roof', u=round(uv[0], 5), v=round(uv[1], 5), width=round(0.540 * S, 5), height=round(0.380 * S, 5), angle=round(-math.pi / 2, 6), color=ink)); json.dump(places, open(OUT + 'number.json', 'w', newline='\n'), indent=1)
 
 
 # ------------------------------------------------------------------ height -> normal
@@ -290,7 +290,7 @@ def materials_json():
         'suit': plain((1, 1, 1), 0.88, textures=t(color='suit_col.webp', normal='suit_nrm.jpg', roughness='suit_rgh.webp')), 'helmet': plain((0.82, 0.81, 0.77), 0.25, 0.0, 0.8), 'visor': plain((0.01, 0.01, 0.012), 0.03, 0.0, 1.0, opacity=0.8), 'plate': plain((1, 1, 1), 0.42, textures=t(color='plate_col.webp')), 'lplate': plain((1, 1, 1), 0.55, textures=t(color='lplate_col.webp'), note='learner plates and their tape: no lacquer'),
         'ping': plain((1.0, 0.68, 0.035), 0.45, note='the word under the blade'),
         'flap': plain((0.022, 0.022, 0.023), 0.75), 'underbody': plain((0.026, 0.026, 0.027), 0.80)}
-    turn = round(-1.5 * math.pi, 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=9000, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=240, unit='km/h', axis='local Z')}; json.dump(M, open(OUT + 'materials.json', 'w'), indent=1)
+    turn = round(-1.5 * math.pi, 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=9000, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn, zero_value=0, full_value=240, unit='km/h', axis='local Z')}; json.dump(M, open(OUT + 'materials.json', 'w', newline='\n'), indent=1)
 
 
 def preview(colours=('#f1efe6', '#c3221f', '#23242a'), number='86'):

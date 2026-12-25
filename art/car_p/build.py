@@ -139,6 +139,16 @@ def repair_normals(me, M):
     me.normals_split_custom_set(out)
 
 
+def tuck(me, M):
+    """collapsing edges pushes thin tubes out through the roof: whatever stands above the cabin's skin goes back below it"""
+    import body; bvh = body.MASTER['gh'][0]; Mi = M.inverted()
+    for v in me.vertices:
+        p = M @ v.co
+        if p.z < 1.0: continue
+        loc, n, i, dist = bvh.find_nearest(p); n = n if n.dot(loc - Vector((0, -.25, .95))) > 0 else -n
+        if (loc - p).dot(n) < .012: v.co = Mi @ (loc - n * .012)
+
+
 WALL = tuple(0.2210 + (r - 0.200) * 0.9410 for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860))
 
 
@@ -175,6 +185,7 @@ def make_lod(objs, target, suffix):
         if r < .999 and wall: md.vertex_group = 'rest'
         me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp); me.name = n + suffix; me.validate(clean_customdata=False)
         if n in SKIN: repair_normals(me, ob.matrix_world)
+        if n in ('cage', 'interior'): tuck(me, ob.matrix_world)
         o2 = bpy.data.objects.new(n, me); o2.matrix_world = ob.matrix_world; bpy.context.scene.collection.objects.link(o2); out[n] = o2
     return out
 
@@ -196,8 +207,8 @@ def make_proxy(path):
     c = np.cumsum(D.GH_COUNTS); pick = [0, c[0], c[1], c[1] + 20, c[1] + 42, c[2], c[3], len(D.GB) - 1]; walls = [D.gh_wall(np.full(len(D.GB), t))[pick] for t in (0.0, .55, 1.0)]
     for w in walls: w[0, 0] = w[-1, 0] = 0.0
     hull(walls, lambda y: float(D.zc_roof(y)), float(D.GBZ.min()) - .02)
-    for s in (-1, 1):                                                         # the boxes end ahead of the mirrors' glass (y .644-.663): behind it they would be seen in the mirrors as white squares
-        x = s * .860; y = .712; z = .960; q = [add((x + sx * .086, y + sy * .031, z + sz * .048)) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]; F.extend([(q[0], q[2], q[3], q[1]), (q[4], q[5], q[7], q[6]), (q[0], q[1], q[5], q[4]), (q[2], q[6], q[7], q[3]), (q[0], q[4], q[6], q[2]), (q[1], q[3], q[7], q[5])])
+    for s in (-1, 1):                                                         # the boxes end ahead of the mirrors' glass (y .60-.64): behind it they would be seen in the mirrors as white squares
+        x = s * .860; y = .690; z = 1.016; q = [add((x + sx * .086, y + sy * .031, z + sz * .048)) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]; F.extend([(q[0], q[2], q[3], q[1]), (q[4], q[5], q[7], q[6]), (q[0], q[1], q[5], q[4]), (q[2], q[6], q[7], q[3]), (q[0], q[4], q[6], q[2]), (q[1], q[3], q[7], q[5])])
     bm = bmesh.new(); vs = [bm.verts.new(v) for v in V]; [bm.faces.new([vs[i] for i in f]) for f in F]; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.triangulate(bm, faces=bm.faces)
     torn = sum(len(e.link_faces) != 2 for e in bm.edges); tc = len(bm.faces); me = bpy.data.meshes.new('proxy'); bm.to_mesh(me); bm.free(); assert not me.validate() and not torn and tc <= 600, (torn, tc)
     me.materials.append(mats.basic('paint')); px = bpy.data.objects.new('proxy', me); bpy.context.scene.collection.objects.link(px); export({'proxy': px}, path); return tc
@@ -205,7 +216,7 @@ def make_proxy(path):
 
 def info():
     """out/car.json for the game (x right, y up, z back)"""
-    import parts, interior; g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]; I = parts.INFO; json.dump({'eye': g(interior.EYE), 'lamps': {'head': [g(p) for p in I['head']], 'drive': [g(p) for p in I['drive']]}, 'exhaust': [g(p) for p in I['exhaust']], 'popup': {'node': 'spoiler', 'rise': parts.RISE, 'tilt': parts.TILT}, 'brake': [g(p) for p in I['brake_lamp']]}, open(OUT + 'car.json', 'w'), indent=1)
+    import parts, interior; g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]; I = parts.INFO; json.dump({'eye': g(interior.EYE), 'lamps': {'head': [g(p) for p in I['head']], 'drive': [g(p) for p in I['drive']]}, 'exhaust': [g(p) for p in I['exhaust']], 'popup': {'node': 'spoiler', 'rise': parts.RISE, 'tilt': parts.TILT}, 'brake': [g(p) for p in I['brake_lamp']]}, open(OUT + 'car.json', 'w', newline='\n'), indent=1)
 
 
 if __name__ == '__main__':

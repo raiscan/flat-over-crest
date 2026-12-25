@@ -1,6 +1,6 @@
 """Everything on the outside of the Teatime that is not sheet metal: lamps, mouths, lip and skirts, plates, letters, mirrors, underside, and what hangs under the
 blade that pops up (node `spoiler`). What makes a rally car of it hangs on nodes of its own, so that the game can sell the plain road car first: `pods` (lamps before
-the mouths), `vent` (scoop on the roof), `flap_*`; the cage, the crew and the learner plates too."""
+the mouth), `vent` (scoop on the roof), `flap_*`; the cage, the crew and the learner plates too."""
 import bpy, bmesh, math, os, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -145,12 +145,23 @@ def housing(b, me, split, near, far, mats, holes):
         bm.free()
 
 
-def lamp_axis(x, z, pt, lean=0.55):
+def skin_at(s, z, pt):
+    """the skin at the way s from the middle round the nose (or the tail), as lamps are drawn (D.s_front, D.s_rear); s < 0: the car's left"""
+    front = pt is front_pt; way = D.s_front if front else D.s_rear; f = 1 if front else -1; sx = 1 if s > 0 else -1; c = Vector((sx * 0.30, (D.YC_F if front else D.YC_R) - f * 0.45, z)); lo, hi = -0.8, math.pi / 2
+    for _ in range(22):
+        a = (lo + hi) / 2; d = Vector((sx * math.sin(a), f * math.cos(a), 0)); p, n = ray('low', c + d * 3, -d)
+        if fl(way(p.x, p.y)) < abs(s): lo = a
+        else: hi = a
+    return p, n
+
+
+def lamp_axis(s, z, pt, lean=0.55):
     """middle of a round lamp behind the glass, and the way it looks: half with the glass, half straight ahead"""
-    p, n = pt(x, z); n = n if n.y * (1 if pt is front_pt else -1) > 0 else -n; ahead = Vector((0, 1 if pt is front_pt else -1, 0)); return p, (n * lean + ahead * (1 - lean)).normalized()
+    p, n = skin_at(s, z, pt); ahead = Vector((0, 1 if pt is front_pt else -1, 0)); return p, (n * lean + ahead * (1 - lean)).normalized()
 
 
-EYES = ((0.622, 0.6560, 0.0470), (0.512, 0.6430, 0.0270))         # a cup and its little brother; under them lies a saucer of light
+EYES = ((0.638, 0.6570, 0.0480), (0.518, 0.6500, 0.0330))         # a cup and its little brother (way round the nose, height, radius); under them lies a saucer of light
+SAUCER = ((0.468, 0.622), (0.530, 0.610), (0.610, 0.5985), (0.690, 0.6045), (0.750, 0.6170), (0.800, 0.6360))
 
 
 def head_lamps(b):
@@ -165,13 +176,13 @@ def head_lamps(b):
                 b.lathe([(0.0062, -0.0370), (0.0060, -0.0220), (0.0045, -0.0195), (0.0004, -0.0188)], M, 'lamp_head', segs=12)
             if i == 0: INFO['head'].append(C + Z * 0.012)
         S = []
-        for t in np.linspace(-1, 1, 15): S.append(lamp_axis(sx * (0.580 + 0.150 * t), 0.6040 + 0.0090 * t + 0.0150 * t * t, front_pt, 0.8)[0] + Vector((0, -0.0150, 0)))
+        for s, z in curve(SAUCER, 15): p, n = skin_at(sx * s, z, front_pt); S.append(p - n * 0.0140)
         b.tube(S, 1.0, 'lamp_head', segs=6, squash=(0.0034, 0.0060), scale=[0.35 + 0.65 * math.sin(math.pi * (0.06 + 0.88 * i / 14)) ** 0.6 for i in range(15)])
     me = body.KEEP.get('headglass')
-    if me is not None: housing(b, me, lambda c: body.sF(c) - 0.735, 0.0110, 0.0300, ('trim', 'lamp_indicator'), holes)
+    if me is not None: housing(b, me, lambda c: body.sF(c) - 0.900, 0.0110, 0.0300, ('trim', 'lamp_indicator'), holes)
 
 
-ROUND = ((0.6750, 0.6690, 0.0500, 'lamp_brake'), (0.5850, 0.6700, 0.0230, 'lamp_reverse'))
+ROUND = ((0.6500, 0.7690, 0.0490, 'lamp_brake'), (0.5220, 0.7680, 0.0290, 'lamp_reverse'))      # (way round the tail, height, radius)
 
 
 def tail_lamps(b):
@@ -183,7 +194,7 @@ def tail_lamps(b):
             k = r - 0.0038; prof = [(k * (1 - i / 6), -0.0052 + 0.0050 * math.sin(math.pi / 2 * i / 6) + (0.0011 if i % 2 else 0.0)) for i in range(6)] + [(0.0004, -0.0002)]; b.lathe(prof, M, mat, segs=32).orient_last(lambda c, Z=Z: Z)
             if mat == 'lamp_brake': INFO['brake_lamp'].append(C + Z * 0.012)
     me = body.KEEP.get('tailglass')
-    if me is not None: housing(b, me, lambda c: body.sR(c) - 0.775, 0.0100, 0.0220, ('lamp_tail', 'lamp_indicator'), holes)
+    if me is not None: housing(b, me, lambda c: body.sR(c) - 0.975, 0.0100, 0.0220, ('lamp_tail', 'lamp_indicator'), holes)
 
 
 # ------------------------------------------------------------------ nose
@@ -195,17 +206,17 @@ def plaque(b, M, a, c, mat='trim', depth=0.0050, n=30):
 
 def nose(bb):
     b = MB('lamps'); bf = MB('bumper_F'); head_lamps(b); tail_lamps(b); b.done(sharp=40); turn_lens_rims()
-    # the bridge between the mouths carries the goat
-    p, n = front_pt(0.0, 0.4850); M = T(p + n * 0.0005) @ align_goat(n); plaque(bf, M, 0.0640, 0.0560); goat(bf, M @ T(0.004, 0.002, 0.0050), 0.0480)
-    # two mouths: mesh, behind it the coolers, all dark
-    for sx in (-1, 1):
-        xs = np.linspace(0.085, 0.635, 14) * sx; bf.grid(skin_grid(xs, np.linspace(0.296, 0.502, 5), 0.036, zc=0.400), 'mesh', uvfn=MESHUV).orient_last(FW)
-        bf.grid(skin_grid(xs, (0.290, 0.400, 0.510), 0.110, zc=0.400), 'underbody').orient_last(FW)
-        for k in range(12): strake(bf, xs[1:-1:2], 0.308 + k * 0.0166, [(0.072, -0.0028), (0.072, 0.0028), (0.100, 0.0028), (0.100, -0.0028)], 'metal_dark')
+    # the wide mouth: mesh, slats before it, and a tray across it that carries the goat; the two small ones have mesh only. Behind them the coolers, all dark
+    half = lambda z: fl(np.interp(z, (0.326, 0.590, 0.640), (0.268, 0.345, 0.338)))
+    for xs, z0, z1, deep in ((np.linspace(-0.352, 0.352, 17), 0.316, 0.650, 0.050), (np.linspace(0.444, 0.694, 7), 0.308, 0.472, 0.036), (np.linspace(-0.694, -0.444, 7), 0.308, 0.472, 0.036)):
+        bf.grid(skin_grid(xs, np.linspace(z0, z1, 5), deep, zc=0.400), 'mesh', uvfn=MESHUV).orient_last(FW); bf.grid(skin_grid(xs, (z0 - 0.006, 0.5 * (z0 + z1), z1 + 0.006), deep + 0.070, zc=0.400), 'underbody').orient_last(FW)
+    for z in (0.352, 0.386, 0.420, 0.454, 0.488, 0.590, 0.622): strake(bf, np.linspace(-1, 1, 13) * (half(z) + 0.006), z, [(0.026, -0.0036), (0.022, 0.0), (0.026, 0.0036), (0.046, 0.0036), (0.046, -0.0036)], 'metal_dark'); solid(bf)
+    zt = 0.5400; strake(bf, np.linspace(-1, 1, 17) * (half(zt) + 0.004), zt, [(0.014, -0.0100), (0.007, -0.0060), (0.007, 0.0060), (0.014, 0.0100), (0.044, 0.0100), (0.044, -0.0100)], 'paint'); solid(bf).pal(C2)
+    p, n = front_pt(0.0, zt); M = T(p - n * 0.0050) @ align_goat(n); plaque(bf, M, 0.0600, 0.0530); goat(bf, M @ T(0.004, 0.002, 0.0050), 0.0450)
     # number plate low in the middle, lip along the lower edge, a red towing eye
     w, h = 0.420, 0.0850; p, _ = front_pt(0.0, 0.2720); M = FACE_F((0.0, p.y + 0.0110, 0.2720)); bf.box((w + 0.006, h + 0.006, 0.006), M @ T(0, 0, -0.0032), 'trim', bevel=0.0015); plate_quad(bf, M, w, h, PL_F, 0.0004)
     for x in (-0.17, 0.17): q, _ = front_pt(x, 0.272); bf.box((0.030, max(0.004, p.y + 0.008 - q.y), 0.050), T((x, (p.y + 0.008 + q.y) / 2 - 0.001, 0.272)), 'trim')
-    hem(bf, lambda y: y > 1.660, [(-0.030, 0.0140), (0.0060, 0.0130), (0.0210, 0.0040), (0.0350, -0.0110), (0.0348, -0.0165), (0.0300, -0.0185), (-0.035, -0.0170)], lambda y: (0.35 + 0.65 * fl(sstep(1.660, 1.82, y))) * (1 - 0.72 * fl(sstep(1.90, 2.04, y))))
+    hem(bf, lambda y: y > 1.660, [(-0.030, 0.0140), (0.0060, 0.0130), (0.0190, 0.0040), (0.0300, -0.0110), (0.0298, -0.0165), (0.0255, -0.0185), (-0.035, -0.0170)], lambda y: (0.35 + 0.65 * fl(sstep(1.660, 1.82, y))) * (1 - 0.72 * fl(sstep(1.90, 2.04, y))))
     q, _ = front_pt(-0.520, 0.250); bf.box((0.022, 0.090, 0.012), T((-0.520, q.y - 0.030, 0.236)), 'caliper', bevel=0.003); bf.tube([(-0.520, q.y + 0.022 + 0.026 * math.cos(t), 0.232 + 0.026 * math.sin(t)) for t in np.linspace(0, 2 * math.pi, 18)], 0.0062, 'caliper', segs=8, caps=False)
     bf.done(sharp=40)
 
@@ -220,9 +231,9 @@ def hem(b, where, prof, grow=lambda y: 1.0):
         for sx in (-1, 1): loop_strip(b, [R(i, sx) for i in run], 'paint'); solid(b).pal(C3)
 
 
-# ------------------------------------------------------------------ two pairs of driving lamps low before the mouths, the goat looks out between them: a node of their own
+# ------------------------------------------------------------------ two pairs of driving lamps low before the mouth, the goat looks out above them: a node of their own
 def pods():
-    b = MB('pods'); X0, Z0 = 0.315, 0.404; p0, _ = front_pt(X0, Z0); NODE_ORIGIN['pods'] = Vector((0, p0.y, Z0)); HW, HH = 0.1240, 0.0590; N = 48; K = 1.42
+    b = MB('pods'); X0, Z0 = 0.222, 0.404; p0, _ = front_pt(X0, Z0); NODE_ORIGIN['pods'] = Vector((0, p0.y, Z0)); HW, HH = 0.1240, 0.0590; N = 48; K = 1.42
     for sx in (-1, 1):
         x = sx * X0; p, n = front_pt(x, Z0); Z = (Vector(n) * 0.30 + Vector((0, 1, 0)) * 0.70).normalized(); X = Vector((-1, 0, 0)); X = (X - Z * X.dot(Z)).normalized(); M = Matrix((X, Z.cross(X), Z)).transposed().to_4x4(); M.translation = p + Z * 0.0420; C = M.translation.copy()
         at = lambda k, dw=0.0, z=0.0, f=1.0: M @ Vector((*[q * f for q in rr_at(2 * math.pi * k / N, HW + dw, HH + dw, HH + dw - 0.0005)], z)); ring = lambda dw, z, f=1.0: [at(k, dw, z, f) for k in range(N)]
@@ -277,7 +288,7 @@ def lplates():
         nz = M.to_3x3() @ Vector((0, 0, 1))
         for u in (-0.72, 0.72):
             q = [(M @ Vector((u * LS / 2, (LS / 2) * k, 0.0008 if k < 1.0 else -0.0014)), nz) for k in (0.82, 0.93, 1.0, 1.05, 1.16)]; tape(b, q, M.to_3x3() @ Vector((1, 0, 0)), 0.026, 'lplate', LP_TAPE, lift=0.0006, jag=0.002)
-    M = on(front_pt, 0.600, 0.4300, 0.0040, -1.0) @ RZ(rad(1.5)); lplate('lplate_F', M, lambda u, v: -0.0022 * u * u, lambda b, at: strings(b, at, M))
+    M = on(front_pt, 0.582, 0.4000, 0.0040, -1.0) @ RZ(rad(1.5)); lplate('lplate_F', M, lambda u, v: -0.0022 * u * u, lambda b, at: strings(b, at, M))
     N = on(rear_pt, -0.400, 0.4600, 0.0026) @ RZ(rad(-1.5)); lplate('lplate_R', N, lambda u, v: 0.022 * max(0.0, (u - v - 0.95) / 1.05) ** 1.7, lambda b, at: strings(b, at, N))
 
 
@@ -293,7 +304,7 @@ def bonnet():
             loop_strip(bn, [[(X(f, ya + dy), ya + dy, S(X(f, ya + dy), ya + dy) + h * (0.25 if f in (0.0, 1.0) else 1.0)) for dy, h in sec] for f in (0.0, 0.05, 0.25, 0.5, 0.75, 0.95, 1.0)], 'paint'); solid(bn).pal(C3)
         rim = [(X(0, y), y) for y in np.linspace(y0, y1, 6)] + [(X(f, y1), y1) for f in np.linspace(0, 1, 6)[1:]] + [(X(1, y), y) for y in np.linspace(y1, y0, 6)[1:]] + [(X(f, y0), y0) for f in np.linspace(1, 0, 6)[1:]]
         bn.tube([(x, y, S(x, y) + 0.0010) for x, y in rim], 1.0, 'trim', segs=5, squash=(0.0026, 0.0034), caps=False)
-        x, y = sx * 0.400, 1.760; bn.lathe([(0.0210, -0.002), (0.0205, 0.0018), (0.0150, 0.0030), (0.0060, 0.0032), (0.0058, 0.0080), (0.0004, 0.0085)], T((x, y, S(x, y))) @ align_z((0, 0.30, 1)), 'metal_bright', segs=22)               # quick pins
+        x, y = sx * 0.400, 1.620; bn.lathe([(0.0210, -0.002), (0.0205, 0.0018), (0.0150, 0.0030), (0.0060, 0.0032), (0.0058, 0.0080), (0.0004, 0.0085)], T((x, y, S(x, y))) @ align_z((0, 0.30, 1)), 'metal_bright', segs=22)               # quick pins
         bn.box((0.016, 0.0030, 0.0070), T((x, y + 0.002, S(x, y) + 0.0075)) @ RZ(0.6 * sx), 'metal_bright', bevel=0.001)
         x = sx * 0.230; y = fl(D.gb_front(x)) + 0.085; bn.box((0.022, 0.014, 0.007), T((x, y, S(x, y) + 0.003)), 'trim', bevel=0.003)
     bn.done(sharp=40)
@@ -314,25 +325,25 @@ def vent():
 
 def roof(bb):
     S = lambda x, y: fl(D.T_roof(x, y))
-    y = -0.930; z = S(0, y); bb.lathe([(0.0190, -0.001), (0.0185, 0.0050), (0.0120, 0.0130), (0.0060, 0.0190)], T((0, y, z)) @ RX(0.10), 'trim', segs=18)
+    y = -0.752; z = S(0, y); bb.lathe([(0.0190, -0.001), (0.0185, 0.0050), (0.0120, 0.0130), (0.0060, 0.0190)], T((0, y, z)) @ RX(0.10), 'trim', segs=18)
     bb.tube([(0, y, z + 0.014), (0, y - 0.075, z + 0.130), (0, y - 0.150, z + 0.235)], 0.0024, 'trim', segs=6); bb.sphere(0.0040, T((0, y - 0.150, z + 0.236)), 'trim', u=8, v=6)
 
 
 def side_bits(bb):
     hem(bb, lambda y: -0.800 < y < 0.800, [(0.0, 0.0620), (0.0250, 0.0600), (0.0330, 0.0520), (0.0380, 0.0220), (0.0350, -0.0040), (0.0240, -0.0100), (-0.020, -0.0080)], lambda y: 0.72 + 0.28 * fl(sstep(0.800, 0.68, abs(y))))
     for sx in (-1, 1):
-        p, n = side_pt(sx, 0.885, 0.742); M = T(p) @ align_z(n); bb.sphere(1.0, T(p + n * 0.0008), 'lamp_indicator', u=16, v=8, scale=(0.0060, 0.0210, 0.0110))               # repeater
+        p, n = side_pt(sx, 0.836, 0.800); M = T(p) @ align_z(n); bb.sphere(1.0, T(p + n * 0.0008), 'lamp_indicator', u=16, v=8, scale=(0.0060, 0.0210, 0.0110))               # repeater
     # fuel flap: a small cup to pull it open by
     y, z, h = D.FLAP; p, n = side_pt(1, y - h * 0.62, z); bb.sphere(1.0, T(p + n * 0.0002), 'trim', u=14, v=8, scale=(0.0022, 0.0100, 0.0150))
     for tag, sx in (('FL', -1), ('FR', 1)):
-        b = MB('door_' + tag); yh, zh = -0.300, 0.742; p, n = side_pt(sx, yh, zh)
+        b = MB('door_' + tag); yh, zh = -0.300, 0.794; p, n = side_pt(sx, yh, zh)
         zx = Vector(n).normalized(); yx = Vector((0, 1, 0)); yx = (yx - zx * yx.dot(zx)).normalized(); xx = yx.cross(zx); M = T(p) @ Matrix((xx, yx, zx)).transposed().to_4x4()
         b.sphere(1.0, M @ T(0, 0.004, -0.0016), 'trim', u=22, v=10, scale=(0.0235, 0.0640, 0.0034))
         pts = [M @ Vector((0.0, yy, zz)) for yy, zz in ((-0.058, 0.0010), (-0.050, 0.0085), (-0.020, 0.0125), (0.024, 0.0125), (0.056, 0.0085), (0.064, 0.0010))]; anchor = (p, Vector(n)); b.tube(pts, 1.0, 'paint', segs=10, squash=(0.0115, 0.0050)); b.anchor_last(lambda c, a=anchor: a)
         b.cyl(0.0075, 0.0075, 0.0030, M @ T(0, -0.082, 0.0008), 'metal_bright', segs=14); b.box((0.0020, 0.0080, 0.0006), M @ T(0, -0.082, 0.0025), 'trim')
         belt = lambda y: (sx * (fl(D.gb_side(y)) + 0.005), y, fl(D.T_low(fl(D.gb_side(y)) + 0.004, y)) + 0.0030)
         b.tube([belt(y) for y in np.linspace(0.760, YD1_ + 0.006, 18)], 1.0, 'trim', segs=6, squash=(0.0050, 0.0075)); b.done(sharp=45)
-        bb.tube([belt(y) for y in np.linspace(YD1_ - 0.006, -1.115, 12)], 1.0, 'trim', segs=6, squash=(0.0050, 0.0070))
+        bb.tube([belt(y) for y in np.linspace(YD1_ - 0.006, -1.120, 12)], 1.0, 'trim', segs=6, squash=(0.0050, 0.0070))
 
 
 YD1_ = D.YD1
@@ -372,8 +383,8 @@ def width(text, h, gap, wide=1.0): return sum(LETTERS[c][0] * h * wide + gap for
 
 def tail():
     bt = MB('bootlid'); place = lambda x, z: on(rear_pt, x, z, 0.0)
-    h, gap = 0.0780, 0.0260; word(bt, 'TEATIME', place, -width('TEATIME', h, gap) / 2, 0.6740, h, gap, 0.0150, 'paint', C1, depth=0.0036, rim=0.0042)          # the name, big and plain, between the lamps
-    M = on(rear_pt, 0.0, 0.6240, 0.0004); plaque(bt, M, 0.0400, 0.0300, depth=0.0040); goat(bt, M @ T(0.003, 0.001, 0.0040), 0.0270)
+    h, gap = 0.0780, 0.0260; word(bt, 'TEATIME', place, -width('TEATIME', h, gap) / 2, 0.6760, h, gap, 0.0150, 'paint', C1, depth=0.0036, rim=0.0042)          # the name, big and plain, between the lamps
+    M = on(rear_pt, 0.0, 0.8080, 0.0004); plaque(bt, M, 0.0420, 0.0310, depth=0.0040); goat(bt, M @ T(0.003, 0.001, 0.0040), 0.0280)
     bt.done(sharp=40)
     # rear bumper: number plate, lower edge an insert in the third colour with four fins, reflectors; two pipes
     br = MB('bumper_R'); w, h = 0.520, 0.1050; p, n = rear_pt(0.0, 0.4850); M = on(rear_pt, 0.0, 0.4850, 0.0060); br.box((w + 0.008, h + 0.008, 0.012), M @ T(0, 0, -0.0066), 'trim', bevel=0.002); plate_quad(br, M, w, h, PL_R, 0.0004)
@@ -386,7 +397,7 @@ def tail():
 
 
 # ------------------------------------------------------------------ the blade that pops up: node `spoiler`. Its painted skin comes from body.py; here its underside, the two struts, and the recess in the tail that it fills when it is down
-STRUT_X, WELL = 0.415, 0.034                                                  # struts well in from the ends; depth of the recess
+STRUT_X, WELL, HEEL = 0.415, 0.034, 0.015                                      # struts well in from the ends; depth of the recess in front and at its rear edge, so that one sees more of its floor from behind
 STRUT_Y = lambda x: 0.55 * fl(D.blade_y(x, 0)) + 0.45 * fl(D.blade_y(x, 1))
 RISE, TILT = 0.104, 0.11                                                      # metres, radians: how far the game lifts and turns it (car.json)
 
@@ -397,28 +408,28 @@ def spoiler():
     X = np.linspace(-1, 1, 33) * (D.BLADE_X - 0.005); U = (0.015, 0.08, 0.20, 0.36, 0.55, 0.75, 0.92, 0.985); deep = lambda x, t: 0.0088 + 0.0110 * (1 - (abs(x) / D.BLADE_X) ** 4) * math.sin(math.pi * t ** 0.72)      # the section: thickest ahead of its middle, thin at the rear edge and at the tips
     b.grid([[(x, y0(x) + (y1(x) - y0(x)) * t, S(x, y0(x) + (y1(x) - y0(x)) * t) - deep(x, t)) for x in X] for t in U], 'paint').orient_last(lambda c: Vector((0, 0, -1)))
     for x in (-STRUT_X, STRUT_X):                                             # slim, flat, leaning back a little; long enough to stay in the tail at full height
-        y = STRUT_Y(x); z = S(x, y); b.box((0.009, 0.026, 0.165), T((x, y - 0.004, z - 0.0960)) @ RX(0.10), 'metal_dark', bevel=0.003); b.box((0.030, 0.070, 0.007), T((x, y, z - 0.0205)) @ RX(0.16), 'metal_dark', bevel=0.0025)
+        y = STRUT_Y(x); z = S(x, y); b.box((0.009, 0.026, 0.165), T((x, y - 0.004, z - 0.0960)) @ RX(0.10), 'metal_dark', bevel=0.003); b.box((0.026, 0.050, 0.004), T((x, y, z - 0.0190)) @ RX(0.16), 'metal_dark', bevel=0.0015)
     b.done(sharp=40)
 
 
 def recess():
     """the shallow closed bed of the blade in the tail, with the high brake lamp behind it and a word that shows only when the blade is up"""
-    bt = MB('bootlid'); X = np.linspace(-1, 1, 33) * (D.BLADE_X - 0.002); S = lambda x, y: fl(D.T_low(x, y)); f = lambda x: fl(D.blade_y(x, 0)) - 0.001; r_ = lambda x: fl(D.blade_y(x, 1)) + 0.001; U = (0.0, 0.33, 0.67, 1.0)
-    for a, way in ((f, BW), (r_, FW)): bt.grid([[(x, a(x), S(x, a(x)) - d) for x in X] for d in (0.006, 0.5 * WELL, WELL)], 'trim').orient_last(way)
-    bt.grid([[(x, f(x) + (r_(x) - f(x)) * t, S(x, f(x) + (r_(x) - f(x)) * t) - WELL) for x in X] for t in U], 'trim').orient_last(UP)
-    for x in (X[0], X[-1]): bt.grid([[(x, f(x) + (r_(x) - f(x)) * t, S(x, f(x) + (r_(x) - f(x)) * t) - d) for t in U] for d in (0.006, WELL)], 'trim').orient_last(lambda q, x=x: Vector((-x, 0, 0)))
-    for x in (-STRUT_X, STRUT_X): bt.box((0.046, 0.086, 0.006), T((x, STRUT_Y(x), S(x, STRUT_Y(x)) - WELL + 0.003)) @ RX(0.16), 'metal_dark', bevel=0.002)      # where the struts go through
+    bt = MB('bootlid'); X = np.linspace(-1, 1, 33) * (D.BLADE_X - 0.002); S = lambda x, y: fl(D.T_low(x, y)); f = lambda x: fl(D.blade_y(x, 0)) - 0.001; r_ = lambda x: fl(D.blade_y(x, 1)) + 0.001; U = (0.0, 0.33, 0.67, 1.0); low = lambda x, y: S(x, y) - WELL + (WELL - HEEL) * (f(x) - y) / (f(x) - r_(x))
+    for a, way in ((f, BW), (r_, FW)): bt.grid([[(x, a(x), z) for x in X for z in (S(x, a(x)) - 0.006 if k == 0 else low(x, a(x)),)] for k in (0, 1)], 'trim').orient_last(way)
+    bt.grid([[(x, y, low(x, y)) for x in X for y in (f(x) + (r_(x) - f(x)) * t,)] for t in U], 'trim').orient_last(UP)
+    for x in (X[0], X[-1]): bt.grid([[(x, y, S(x, y) - 0.006 if k == 0 else low(x, y)) for t in U for y in (f(x) + (r_(x) - f(x)) * t,)] for k in (0, 1)], 'trim').orient_last(lambda q, x=x: Vector((-x, 0, 0)))
+    for x in (-STRUT_X, STRUT_X): bt.box((0.040, 0.050, 0.005), T((x, STRUT_Y(x), low(x, STRUT_Y(x)) + 0.0015)) @ RX(0.10), 'metal_dark', bevel=0.0015)      # where the struts go through
     # the high brake lamp: a slim strip on the tail right behind the blade
     P = [[(x, r_(x) - 0.0045 - 0.0150 * t, S(x, r_(x) - 0.0045 - 0.0150 * t) + 0.0012) for x in np.linspace(-0.200, 0.200, 25)] for t in (0.0, 0.5, 1.0)]; bt.grid(P, 'lamp_brake').orient_last(UP)
     def place(x, dy):                                                         # x to the right as one stands behind the car, y ahead, z out of the bed
-        y = 0.5 * (f(x) + r_(x)) + dy; q = Vector((x, y, S(x, y) - WELL)); t = Vector((0.02, 0, S(x + 0.01, y) - S(x - 0.01, y))).normalized(); Y = Vector((0, 0.02, S(x, y + 0.01) - S(x, y - 0.01))).normalized(); M = Matrix((t, Y, t.cross(Y))).transposed().to_4x4(); M.translation = q; return M
-    h, gap, wide = 0.0780, 0.0440, 1.90; word(bt, 'PING!', place, -width('PING!', h, gap, wide) / 2, 0.036 - h / 2, h, gap, 0.0165, 'ping', depth=0.0030, wide=wide); bt.done(sharp=40)
+        y = 0.5 * (f(x) + r_(x)) + dy; q = Vector((x, y, low(x, y))); t = Vector((0.02, 0, low(x + 0.01, y) - low(x - 0.01, y))).normalized(); Y = Vector((0, 0.02, low(x, y + 0.01) - low(x, y - 0.01))).normalized(); M = Matrix((t, Y, t.cross(Y))).transposed().to_4x4(); M.translation = q; return M
+    h, gap, wide = 0.0780, 0.0440, 1.90; word(bt, 'PING!', place, -width('PING!', h, gap, wide) / 2, 0.030 - h / 2, h, gap, 0.0165, 'ping', depth=0.0030, wide=wide); bt.done(sharp=40)
 
 
 # ------------------------------------------------------------------ mirrors, wipers, flaps
 def mirrors():
     for tag, sx in (('L', -1), ('R', 1)):
-        b = MB('mirror_' + tag); y0 = 0.650; p, n = side_pt(sx, y0, fl(D.z_sh(y0)) + 0.048, 'gh'); root = p.copy(); NODE_ORIGIN['mirror_' + tag] = root
+        b = MB('mirror_' + tag); y0 = 0.590; p, n = side_pt(sx, y0, fl(D.z_sh(y0)) + 0.060, 'gh'); root = p.copy(); NODE_ORIGIN['mirror_' + tag] = root
         o = [(0.074, -0.034), (0.010, 0.052), (-0.030, 0.056), (-0.066, 0.040), (-0.072, -0.034)]; q = [side_pt(sx, y0 + dy, root.z + dz, 'gh') for dy, dz in o]                      # triangular foot in the corner of the window
         loop_strip(b, [[a + m * h for a, m in q] for h in (-0.004, 0.0060)], 'trim'); solid(b)
         W, Hh, r = 0.190, 0.112, 0.046; H = Vector((root.x + sx * 0.150, y0 + 0.030, root.z + 0.020)); M = T(H) @ RZ(-sx * 0.10) @ RY(sx * 0.05)
@@ -483,10 +494,10 @@ def underneath():
         b.cyl(0.062, 0.062, 0.010, T(bot + ax * 0.165) @ align_z(ax), 'metal_dark', segs=18); hub = c + Vector((-sx * 0.085, 0, -0.100))
         for dy in (-0.15, 0.13): b.tube([hub, Vector((sx * 0.28, sy * YW + dy, 0.226))], 0.014, 'metal_dark', segs=8)
         if sy > 0: b.tube([c + Vector((-sx * 0.06, 0, 0)), Vector((sx * 0.17, sy * YW, ZW + 0.01))], 0.015, 'metal_dark', segs=10); b.tube([c + Vector((-sx * 0.085, -0.11, 0.0)), Vector((sx * 0.22, YW - 0.13, ZW))], 0.009, 'metal_bright', segs=6)
-        R = D.RA + 0.016; P = []; xo = 0.80; xi = 0.415 if sy > 0 else 0.500                                     # inner arch: over the tyre and a wall behind it
+        R = D.RA + 0.018; P = []; xo = 0.80; xi = 0.415 if sy > 0 else 0.500                                     # inner arch: over the tyre and a wall behind it
         for a in np.linspace(rad(-13), rad(193), 38):
-            yy = sy * YW + R * math.cos(a); zz = D.ZA + R * math.sin(a); sp, _ = side_pt(sx, yy, max(zz, 0.245))
-            if sp is not None: xo = abs(sp.x) - 0.028          # behind the rim of the opening, which is 34 mm deep
+            yy = sy * YW + R * math.cos(a); zz = D.ZA + R * math.sin(a); near = [p for p in (side_pt(sx, yy + dy, max(zz, 0.245) + dz)[0] for dy in (0.0, 0.03, -0.03) for dz in (0.0, 0.03)) if p is not None and abs(p.x) > 0.6]
+            if near: xo = min(abs(p.x) for p in near) - 0.030          # behind the rim of the opening, which is 34 mm deep
             P.append([(sx * xx, yy, zz) for xx in (xi, 0.62, min(0.78, xo - 0.03), xo)])
         b.grid(P, 'underbody').orient_last(lambda q, c=c: Vector((0, c.y - q.y, c.z - q.z)))
         b.grid([[(sx * xi, sy * YW + yy, zz) for yy in (-R, 0, R)] for zz in (0.20, 0.47, D.ZA + R)], 'underbody').orient_last(lambda q, sx=sx: Vector((sx, 0, 0)))

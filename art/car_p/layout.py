@@ -45,7 +45,7 @@ def paint_uv(node, co, n, mid=None, zmax=None):
         return uv_front(x, z) if my > 0 else uv_rear(x, z)
     if nz > 0 and az >= ax and az >= ay * 1.15:
         return uv_top(x, y)
-    if ay > ax and abs(my) < 1.72 and abs(mx) > 0.60:  # the rings round the wheels look ahead and back, but belong to the flank
+    if ay > ax and abs(my) < 1.80 and abs(mx) > 0.60:  # the rings round the wheels look ahead and back, but belong to the flank
         return uv_right(y, z) if mx > 0 else uv_left(y, z)
     if ay > ax:
         return uv_front(x, z) if (my > 0 if abs(my) > 1.2 else ny > 0) else uv_rear(x, z)

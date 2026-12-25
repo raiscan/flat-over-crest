@@ -239,7 +239,7 @@ def window_frames(b):
 # ------------------------------------------------------------------ cage: a node of its own; the plain road car is sold without it
 def pillar_edges(t, sx=1):
     """windscreen edge and side window edge at height share t (0 = foot)"""
-    q = D.gh_wall(np.full(len(D.GB3), t)); s, e = q[D.GA0], q[D.GA1]; return Vector((sx * (s[0] - 0.014), s[1], s[2])), Vector((sx * e[0], e[1] - 0.030, e[2]))
+    q = D.gh_wall(np.full(len(D.GB3), t)); s, e = q[D.GA0 + 2], q[D.GA1]; return Vector((sx * (s[0] - 0.008), s[1], s[2])), Vector((sx * e[0], e[1] - 0.004, e[2]))
 
 
 def cage():
@@ -247,19 +247,25 @@ def cage():
     b = MB('cage'); R = 0.0190; bvh = body.MASTER['gh'][0]; YH = -0.700; NODE_MATRIX['cage'] = T((0, YH, SCUT))
     def skin(p, d):
         loc, n, i, dist = bvh.find_nearest(p); n = n if n.dot(loc - Vector((0, -0.25, 0.95))) > 0 else -n; return loc - n * d
-    rz = lambda x, y: fl(D.T_roof(x, y)) - 0.043
+    def under(P, r):
+        """a smoothed way swings out at its corners: every point back below the skin, r and a finger's breadth deep"""
+        out = []
+        for p in P:
+            p = Vector(p); loc, n, i, dist = bvh.find_nearest(p); n = n if n.dot(loc - Vector((0, -0.25, 0.95))) > 0 else -n; d = (loc - p).dot(n) - r - 0.009; out.append(p + n * min(d, 0.0) if p.z > 0.98 else p)
+        return out
+    rz = lambda x, y: min(fl(D.T_roof(x, y)), bvh.ray_cast(Vector((x, y, 3)), Vector((0, 0, -1)))[0].z) - 0.043      # below the real skin: at the corners it is rounder than the roof
     wx = lambda y, z: abs(bvh.ray_cast(Vector((3, y, z)), Vector((-1, 0, 0)))[0].x)
     for sx in (-1, 1):
         leg = []
         for t in np.linspace(0.05, 0.90, 9): s, e = pillar_edges(t, sx); leg.append(skin(s.lerp(e, 0.56), 0.011 + 0.0165 + 0.003))
-        ht = Vector((sx * 0.440, YH, rz(0.440, YH))); at = Vector((sx * 0.425, -0.015, rz(0.425, -0.015))); p = smooth([(sx * 0.700, 0.640, 0.245), (sx * 0.700, 0.690, 0.720), leg[0] + Vector((0, -0.012, -0.050))] + leg + [at], 28); b.tube(p, 0.0165, 'cage', segs=10)
-        b.tube(smooth([at, (sx * 0.450, -0.32, rz(0.450, -0.32)), ht], 10), R, 'cage', segs=10); tubeuv(b, p[19:], 0.0195, rect=VINYL, ulen=0.26, segs=12); b.sphere(0.0222, T(at), 'interior', u=12, v=8).pal(IP['black'])
+        ht = Vector((sx * 0.440, YH, rz(0.440, YH))); at = Vector((sx * 0.425, -0.015, rz(0.425, -0.015))); p = smooth([(sx * 0.700, 0.640, 0.245), (sx * 0.700, 0.690, 0.720), leg[0] + Vector((0, -0.012, -0.050))] + leg + [at], 28); p = under(p, 0.0195); b.tube(p, 0.0165, 'cage', segs=10)
+        b.tube(under(smooth([at, (sx * 0.450, -0.32, rz(0.450, -0.32)), ht], 10), R), R, 'cage', segs=10); tubeuv(b, p[19:], 0.0195, rect=VINYL, ulen=0.26, segs=12); b.sphere(0.0222, T(at), 'interior', u=12, v=8).pal(IP['black'])
         hoop = [(sx * (wx(YH, z) - 0.050), YH, z) for z in (0.975, 1.060, 1.140, 1.205)]
-        b.tube(smooth([(sx * 0.690, YH, 0.24), (sx * 0.680, YH, 0.80)] + hoop + [ht, (sx * 0.24, YH, rz(0.24, YH)), (0, YH, rz(0, YH))], 24), R, 'cage', segs=10); tubeuv(b, smooth([at, (sx * 0.24, -0.005, rz(0.24, -0.005)), (0, 0.000, rz(0, 0.000))], 9), 0.0205, rect=VINYL, ulen=0.26, segs=12)
+        b.tube(under(smooth([(sx * 0.690, YH, 0.24), (sx * 0.680, YH, 0.80)] + hoop + [ht, (sx * 0.24, YH, rz(0.24, YH)), (0, YH, rz(0, YH))], 24), 0.0262), R, 'cage', segs=10); tubeuv(b, under(smooth([at, (sx * 0.24, -0.005, rz(0.24, -0.005)), (0, 0.000, rz(0, 0.000))], 9), 0.0205), 0.0205, rect=VINYL, ulen=0.26, segs=12)
         b.tube([ht, (sx * 0.450, -1.400, 0.760)], R, 'cage', segs=10); b.box((0.090, 0.110, 0.008), T((sx * 0.450, -1.405, 0.753)), 'metal_dark')
         b.tube(smooth([(sx * 0.706, 0.660, 0.700), (sx * 0.706, 0.28, 0.585), (sx * 0.706, -0.20, 0.520), (sx * 0.688, YH, 0.500)], 12), R * 0.95, 'cage', segs=10); b.tube(smooth([(sx * 0.702, 0.640, 0.32), (sx * 0.706, 0.10, 0.45), (sx * 0.706, -0.20, 0.520)], 8), R * 0.9, 'cage', segs=10)
         b.box((0.090, 0.110, 0.008), T((sx * 0.690, YH, SCUT + 0.006)), 'metal_dark'); b.box((0.090, 0.110, 0.008), T((sx * 0.690, 0.640, SCUT + 0.006)), 'metal_dark')
-        tubeuv(b, smooth([(sx * 0.180, YH, rz(0.18, YH)), (sx * 0.34, YH, rz(0.34, YH)), ht, hoop[3], hoop[2]], 12), 0.0262, rect=VINYL, ulen=0.30, segs=12)
+        tubeuv(b, under(smooth([(sx * 0.180, YH, rz(0.18, YH)), (sx * 0.34, YH, rz(0.34, YH)), ht, hoop[3], hoop[2]], 12), 0.0262), 0.0262, rect=VINYL, ulen=0.30, segs=12)
     b.tube([(-0.688, YH - 0.02, 0.860), (0.688, YH - 0.02, 0.860)], R, 'cage', segs=10); b.tube([(-0.690, YH, 0.30), (0.440, YH, rz(0.440, YH))], R * 0.9, 'cage', segs=10); tin(b); b.done(sharp=40)
 
 
