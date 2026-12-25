@@ -29,8 +29,9 @@ if (import.meta.main) {
   // on Windows the Firefox one starts hands over to another one and ends at once, unless it is told to wait: the game would lose its server
   const url = `http://127.0.0.1:${port}/`, extra = [...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...(args.includes('--headless') ? ['-headless'] : [])];
   try {
-    const fox = Bun.spawn([FIREFOX, ...extra, '-no-remote', '-profile', profile, ...(args.includes('--framed') ? ['-url'] : ['-kiosk']), url], { stdout: 'ignore', stderr: 'ignore' }); process.on('SIGINT', () => fox.kill());
-    console.log('The game is open. Leave this window open while you play. "Quit" in the menu ends it.'); await fox.exited;
+    const fox = Bun.spawn([FIREFOX, ...extra, '-no-remote', '-profile', profile, ...(args.includes('--framed') ? ['-url'] : ['-kiosk']), url], { stdout: 'ignore', stderr: 'ignore' }); let stopped = false; process.on('SIGINT', () => { stopped = true; fox.kill(); });
+    console.log('The game is open. Leave this window open while you play. "Quit" in the menu ends it.');
+    const code = await fox.exited; if (code && !stopped) { console.log(`Firefox ended with an error (${code}). If no game came up, close every window of the game and try again. Its saved games are in ${profile}`); process.exitCode = 1; }
   } catch { console.log(`Firefox was not found at ${FIREFOX}. It can be had at https://www.mozilla.org/firefox, or FIREFOX says where it is.`); process.exitCode = 1; }
   host.stop(); process.exit();
 }
