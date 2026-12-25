@@ -1,19 +1,19 @@
-"""Design curves of the Hollbach Teatime: a round coupe, three arcs drawn with a compass (nose, tail, roof). Pure numpy.
+"""Design curves of the Hollbach Teatime: a low coupe with a long flat bonnet, one taut arc from the screen to a short upright tail, and creases that run through. Pure numpy.
 Blender axes: X right, Y nose, Z up, metres. Low shell (below the glass) + greenhouse shell. The bumpers and the pop-up blade are cut out of the
-skin (painted, flush); the folds of the bonnet and the rings round the wheel arches are made in body.sculpt().
+skin (painted, flush); the folds of the bonnet and the bands round the wheel arches are made in body.sculpt().
 Every outline that is cut into the skin (lamps, mouths, windows, doors, blade) stands here too, so that tools/shape_np.py can draw the car without Blender."""
 import numpy as np
 from common import Spline, softramp, sstep, outline, unit
 
-YF, YR = 2.080, -2.080          # foremost and rearmost point of the skin; lip and pipes reach to 2.09
+YF, YR = 2.125, -2.050          # foremost and rearmost point of the skin; the nose reaches out farther than the tail
 YW = 1.235                      # wheel centres +-
 ZW, RT = 0.325, 0.325
 TW = 0.22                       # tyre width
 XW = 0.79
 RA, ZA = 0.388, 0.338           # arch opening: radius and height of its centre (rally springs: a finger more air than on the road)
 
-# --- the three circles, all in the side view: (y, z of the highest point, radius) ---
-NOSE, TAIL, ROOF = (1.19, 0.884, 1.42), (-1.17, 0.935, 1.42), (-0.36, 1.335, 2.30)
+# --- the roof in the side view: (y, z of the highest point, radius); the peak is over the front seats, ahead of it the arc bends sooner into the screen ---
+ROOF, ROOF_F = (-0.08, 1.340, 2.60), (-0.08, 1.340, 1.45)
 
 
 def arc(c, y): return c[1] - c[2] + np.sqrt(np.maximum(c[2] ** 2 - (np.asarray(y, float) - c[0]) ** 2, 1e-6))
@@ -21,63 +21,66 @@ def arc(c, y): return c[1] - c[2] + np.sqrt(np.maximum(c[2] ** 2 - (np.asarray(y
 
 # --- lower body plan ---
 side_x = Spline([-2.4, -2.05, -1.8, -1.5, -1.1, -0.6, 0.0, 0.6, 1.0, 1.4, 1.75, 2.0, 2.4],
-                [0.620, 0.735, 0.812, 0.862, 0.884, 0.880, 0.874, 0.876, 0.878, 0.858, 0.800, 0.722, 0.560])
+                [0.640, 0.758, 0.822, 0.860, 0.872, 0.868, 0.862, 0.860, 0.860, 0.850, 0.806, 0.738, 0.560])
 
 
 def front_y(x):
-    return YF - 0.245 * np.abs(np.asarray(x, float) / 0.8) ** 2.15
+    return YF - 0.265 * np.abs(np.asarray(x, float) / 0.8) ** 2.6
 
 
 def rear_y(x):
-    return YR + 0.185 * np.abs(np.asarray(x, float) / 0.8) ** 2.25
+    return YR + 0.170 * np.abs(np.asarray(x, float) / 0.8) ** 2.8
 
 
 LOW_COUNTS = (22, 20, 98, 18, 23)
-C0, N0, (LI1, LI2) = outline(front_y, side_x, rear_y, 0.330, 0.330, LOW_COUNTS)
+C0, N0, (LI1, LI2) = outline(front_y, side_x, rear_y, 0.300, 0.250, LOW_COUNTS)
 WF = sstep(0.16, 0.94, N0[:, 1])       # front weight
 WR = sstep(0.16, 0.94, -N0[:, 1])      # rear weight
 WS = 1 - WF - WR
 
-# height of the body's top edge along the side: the first circle over the front wheel, a level belt, the second circle over the rear wheel
-_yy = [-2.4, -2.2, -2.0, -1.8, -1.6, -1.4, -1.2, -0.7, -0.2, 0.3, 0.7, 1.1, 1.3, 1.5, 1.7, 1.9, 2.1, 2.4]
-z_sh = Spline(_yy, [float(arc(TAIL, y)) if y < TAIL[0] else float(arc(NOSE, y)) if y > NOSE[0] else float(np.interp(y, [TAIL[0], 0.0, NOSE[0]], [TAIL[1], 0.908, NOSE[1]])) for y in _yy])
-crown = Spline([-2.4, -2.05, -1.9, -1.66, -1.3, -0.8, 0.0, 0.8, 1.1, 1.6, 1.9, 2.1, 2.4],
-               [0.205, 0.205, 0.182, 0.128, 0.058, 0.030, 0.026, 0.034, 0.040, 0.052, 0.060, 0.062, 0.050])
-# the one crisp line, low along the flank from arch to arch
-z_c = Spline([-2.4, -1.6, -0.8, 0.0, 0.8, 1.6, 2.4], [0.420, 0.420, 0.412, 0.405, 0.408, 0.418, 0.420])
+# height of the body's top edge along the side: a long bonnet that stays high over the wheel, a high level waistline, and a tail that falls on in the line of the roof
+z_sh = Spline([-2.4, -2.0, -1.85, -1.65, -1.4, -1.1, -0.7, 0.0, 0.5, 0.9, 1.2, 1.5, 1.75, 1.95, 2.1, 2.4], [0.800, 0.856, 0.876, 0.904, 0.932, 0.950, 0.956, 0.953, 0.946, 0.928, 0.892, 0.840, 0.786, 0.732, 0.684, 0.560])
+crown = Spline([-2.4, -2.0, -1.6, -1.2, -0.8, 0.0, 0.8, 1.1, 1.6, 1.9, 2.1, 2.4], [0.020, 0.024, 0.030, 0.032, 0.026, 0.022, 0.034, 0.042, 0.050, 0.050, 0.046, 0.040])
+# the crisp line low on the door, climbing a little to the back
+z_c = Spline([-2.4, -1.6, -0.8, 0.0, 0.8, 1.6, 2.4], [0.425, 0.418, 0.402, 0.378, 0.354, 0.344, 0.340])
 
-# two soft folds in the bonnet that run from the screen pillars to the bridge between the two mouths; the middle stands higher
-SW_X = Spline([0.6, 0.95, 1.3, 1.65, 1.95, 2.2], [0.520, 0.480, 0.400, 0.300, 0.205, 0.14])
-SW_H, SW_W = 0.0085, 0.024
+# the edge of the waist: above it the flank turns to the sky. It carries on the shut line of the bonnet and ends at the tip of the tail lamp
+z_l = Spline([-2.4, -2.0, -1.6, -1.2, -0.7, 0.0, 0.7, 1.2, 1.6, 1.9, 2.4], [0.770, 0.808, 0.838, 0.858, 0.868, 0.870, 0.864, 0.832, 0.772, 0.690, 0.500])
+
+# two folds in the bonnet that run from the screen pillars to the upper corners of the mouth; the middle stands higher
+SW_X = Spline([0.6, 0.95, 1.3, 1.65, 1.95, 2.2], [0.585, 0.560, 0.522, 0.478, 0.432, 0.40])
+SW_H, SW_W = 0.0110, 0.020
 
 
 def swage(x, y):
     x = np.abs(np.asarray(x, float)); y = np.asarray(y, float)
-    return SW_H * sstep(1.965, 1.80, y) * sstep(0.88, 1.04, y) * sstep(SW_X(y) + SW_W, SW_X(y) - SW_W, x)
+    return SW_H * sstep(0.36, 0.84, front_y(np.minimum(x, 0.8)) - y) * sstep(0.88, 1.10, y) * sstep(SW_X(y) + SW_W, SW_X(y) - SW_W, x)
 
 
 def T_low(x, y):
     x = np.asarray(x, float); y = np.asarray(y, float)
-    q = np.clip(np.abs(x) / (side_x(y) - 0.04), 0, 1.25); k = sstep(0.9, 1.5, y); p = 2.5 + 0.8 * sstep(-0.9, -1.6, y)      # on the nose the fall ends softly; the tail falls just so that its edge stays level
-    return z_sh(y) + crown(y) * ((1 - k) * (1 - q ** p) + k * (1 - sstep(0.35, 1.22, q))) + swage(x, y)
+    q = np.clip(np.abs(x) / (side_x(y) - 0.04), 0, 1.25); k = sstep(0.9, 1.5, y); p = 2.5 + 0.8 * sstep(-0.9, -1.6, y)      # on the nose the fall ends softly
+    return z_sh(y) + crown(y) * ((1 - k) * (1 - q ** p) + k * (1 - sstep(0.35, 1.22, q))) + swage(x, y) + 0.010 * sstep(-1.87, -1.96, y - 0.170 * (np.abs(x) / 0.8) ** 2.8)      # the last two fingers of the tail turn up: a lip
 
 
 # heights where something happens; mesh rows are laid exactly on these
-ZF_CUT, ZR_CUT = 0.572, 0.560   # upper edges of the bumpers
-F_LEV = [0.0, 0.232, 0.250, 0.272, 0.300, 0.325, 0.350, 0.380, 0.412, 0.444, 0.470, 0.494, 0.518, 0.540, 0.560, 0.572, 0.584, 0.606, 0.630, 0.650]
-R_LEV = [0.0, 0.285, 0.315, 0.345, 0.380, 0.420, 0.455, 0.490, 0.522, 0.546, 0.560, 0.574, 0.598, 0.630, 0.662, 0.694, 0.726, 0.755, 0.780, 0.800]
+ZF_CUT, ZR_CUT = 0.600, 0.600   # upper edges of the bumpers
+F_LEV = [0.0, 0.232, 0.250, 0.272, 0.300, 0.325, 0.350, 0.380, 0.412, 0.444, 0.474, 0.504, 0.532, 0.556, 0.578, 0.600, 0.618, 0.638, 0.660, 0.682, 0.704, 0.726]
+R_LEV = [0.0, 0.285, 0.315, 0.345, 0.380, 0.420, 0.455, 0.490, 0.520, 0.545, 0.566, 0.584, 0.600, 0.620, 0.650, 0.682, 0.714, 0.746, 0.776, 0.804, 0.828, 0.850]
 
 
-def side_levels(zc, zs):
-    lo = [0.0 * zc, 0.225 + 0 * zc, 0.246 + 0 * zc, 0.275 + 0 * zc, 0.310 + 0 * zc, 0.345 + 0 * zc]
-    mid = [zc - 0.020, zc - 0.006, zc - 0.001, zc + 0.005, zc + 0.018]
-    return lo + mid + [zc + 0.018 + (zs - 0.010 - zc - 0.018) * t for t in (0.12, 0.25, 0.38, 0.51, 0.63, 0.74, 0.84, 0.92, 0.975)]
+def side_levels(zc, zl, zs):
+    lo = [0.0 * zc, 0.225 + 0 * zc, 0.246 + 0 * zc, 0.270 + 0 * zc, 0.296 + 0 * zc, 0.316 + 0 * zc]
+    mid = [zc - 0.018, zc - 0.006, zc - 0.001, zc + 0.005, zc + 0.018]
+    return lo + mid + [zc + 0.018 + (zl - 0.014 - zc - 0.018) * t for t in (0.10, 0.24, 0.42, 0.61, 0.81)] + [zl - 0.012, zl - 0.003, zl + 0.003, zl + 0.012] + [zl + (zs - zl) * t for t in (0.42, 0.75)]
 
 
-def off_side(z, zc):
-    t = np.clip((z - zc) / 0.49, 0, 1.1)
-    o = 0.014 * t + 0.056 * t ** 3                  # above the line the flank is full and leans in more and more, up to a high round shoulder
-    o = o + 0.40 * softramp(zc - z, 0.0035)         # below it the sill is folded under
+def off_side(z, zc, zl):
+    t = np.clip((z - zc) / (zl - zc), 0, 1)
+    o = 0.017 * sstep(-0.04, 0.17, t) * (1 - sstep(0.10, 0.62, t))      # a hollow right above the line, so that the line stands out
+    o = o + 0.022 * np.maximum((t - 0.30) / 0.70, 0) ** 2      # the flank is nearly upright up to the edge of the waist
+    o = o + 0.72 * softramp(z - zl, 0.007)          # above it, it turns to the sky
+    o = o + 0.40 * softramp(zc - z, 0.0035)         # below the line the sill is folded under
     o = o + 0.45 * softramp(0.236 - z, 0.012)
     return o
 
@@ -88,25 +91,25 @@ def _roll(z, z0, R, k=0.6):
 
 
 def off_front(z):
-    o = _roll(z, 0.505, 0.235)                      # the nose rolls back into the bonnet
-    o = o + 0.06 * softramp(0.390 - z, 0.05)
-    o = o + 0.30 * softramp(0.262 - z, 0.03)
+    o = 0.07 * np.maximum(z - 0.33, 0) + _roll(z, 0.596, 0.165, 0.81)      # an upright face, then one turn that runs out into the bonnet
+    o = o + 0.10 * softramp(0.345 - z, 0.02)
+    o = o + 0.45 * softramp(0.250 - z, 0.02)
     return o
 
 
 def off_rear(z):
-    o = _roll(z, 0.560, 0.420)
-    o = o + 0.10 * softramp(0.450 - z, 0.06)
-    o = o + 0.40 * softramp(0.330 - z, 0.03)
+    o = 0.36 * softramp(z - 0.600, 0.030)           # the bumper stands out, above it the tail leans forward up to the lip
+    o = o + 0.10 * softramp(0.450 - z, 0.03)
+    o = o + 0.45 * softramp(0.330 - z, 0.02)
     return o
 
 
-ZCO = z_c(C0[:, 1])
+ZCO, ZLO = z_c(C0[:, 1]), z_l(C0[:, 1])
 
 
 def low_off(z, zs):
     """Inward offset for each outline sample at heights z (Nu,)."""
-    return WF * off_front(z) + WR * off_rear(z) + WS * off_side(z, ZCO)
+    return WF * off_front(z) + WR * off_rear(z) + WS * off_side(z, ZCO, ZLO)
 
 
 Z_BOT = WS * 0.208 + WF * 0.208 + WR * 0.262
@@ -114,7 +117,7 @@ Z_BOT = WS * 0.208 + WF * 0.208 + WR * 0.262
 
 def low_shoulder():
     zs = z_sh(C0[:, 1])
-    for _ in range(12):
+    for _ in range(200):
         xy = C0 - N0 * low_off(zs, zs)[:, None]
         zs = 0.5 * zs + 0.5 * T_low(xy[:, 0], xy[:, 1])
     return zs
@@ -132,18 +135,18 @@ def low_wall(tau):
 def low_rows(tauA):
     """Row positions (as fractions of tauA) so that mesh rows lie on the design heights."""
     rows = []; prev = None
-    for f, r, s in zip(F_LEV, R_LEV, side_levels(ZCO, ZS)):
+    for f, r, s in zip(F_LEV, R_LEV, side_levels(ZCO, ZLO, ZS)):
         z = WF * f + WR * r + WS * s if f > 0 else Z_BOT
         t = np.clip((z - Z_BOT) / (ZS - Z_BOT) / tauA, 0, 0.985)
         t = t if prev is None else np.maximum(t, np.minimum(prev + 0.002, 0.992)); prev = t; rows.append(t)
     return rows
 
 
-D_IN = WF * 0.120 + WR * 0.120 + WS * 0.085                 # how far in the band runs that carries the rounding
+D_IN = (WF * 0.090 + WF ** 2 * 0.050 + WR * 0.120 + WS * 0.085) * (1 - 0.6 * WF * WS)                 # how far in the band runs that carries the rounding; less at the corner of the nose, where it would cross itself
 
 
 def low_fillet_r():
-    return WF * 0.085 + WR * 0.090 + WS * 0.062
+    return WF * 0.060 + WF ** 4 * 0.500 + WR * 0.024 + WS * 0.045
 
 
 # --- greenhouse ---
@@ -151,34 +154,34 @@ GH_COUNTS = (18, 8, 58, 14, 15)
 
 
 def gb_front(x):   # windscreen base in plan
-    return 1.010 - 0.205 * np.abs(np.asarray(x, float) / 0.72) ** 2.2
+    return 0.960 - 0.190 * np.abs(np.asarray(x, float) / 0.72) ** 2.2
 
 
 def gb_rear(x):    # foot of the tailgate glass
-    return -1.655 + 0.150 * np.abs(np.asarray(x, float) / 0.6) ** 2.3
+    return -1.720 + 0.170 * np.abs(np.asarray(x, float) / 0.6) ** 2.3
 
 
-gb_side = Spline([-2.0, -1.6, -1.25, -0.9, -0.5, 0.0, 0.4, 0.8, 1.1], [0.430, 0.575, 0.672, 0.722, 0.742, 0.748, 0.742, 0.722, 0.695])
+gb_side = Spline([-2.0, -1.68, -1.30, -0.9, -0.5, 0.0, 0.4, 0.8, 1.1], [0.400, 0.536, 0.644, 0.716, 0.756, 0.768, 0.764, 0.742, 0.712])
 GB, GBN, (GI1, GI2) = outline(gb_front, gb_side, gb_rear, 0.075, 0.300, GH_COUNTS)
-roof_side = Spline([-1.6, -1.2, -0.9, -0.5, -0.1, 0.25, 0.5], [0.360, 0.460, 0.512, 0.545, 0.545, 0.515, 0.480])
+roof_side = Spline([-1.6, -1.2, -0.9, -0.5, -0.1, 0.25, 0.5], [0.340, 0.436, 0.486, 0.532, 0.548, 0.532, 0.498])
 
 
 def gr_front(x):
-    return 0.260 - 0.110 * np.abs(np.asarray(x, float) / 0.55) ** 2.2
+    return 0.170 - 0.110 * np.abs(np.asarray(x, float) / 0.55) ** 2.2
 
 
 def gr_rear(x):
-    return -1.030 + 0.105 * np.abs(np.asarray(x, float) / 0.55) ** 2.3
+    return -0.800 + 0.100 * np.abs(np.asarray(x, float) / 0.55) ** 2.3
 
 
 GR, GRN, _ = outline(gr_front, roof_side, gr_rear, 0.075, 0.240, GH_COUNTS)
 
 
-def zc_roof(y): return arc(ROOF, y)
+def zc_roof(y): return np.where(np.asarray(y, float) > ROOF[0], arc(ROOF_F, y), arc(ROOF, y))
 
 
 def T_roof(x, y):
-    return zc_roof(y) - 0.042 * np.abs(np.asarray(x, float) / 0.55) ** 2.2
+    return zc_roof(y) - 0.056 * np.abs(np.asarray(x, float) / 0.55) ** 2.2
 
 
 GBZ = T_low(GB[:, 0], GB[:, 1]) - 0.010
@@ -186,24 +189,27 @@ GRZ = T_roof(GR[:, 0], GR[:, 1])
 GB3 = np.concatenate([GB, GBZ[:, None]], 1)
 GR3 = np.concatenate([GR, GRZ[:, None]], 1)
 GWF = sstep(0.3, 0.9, GRN[:, 1]); GWR = sstep(0.3, 0.9, -GRN[:, 1]); GWS = 1 - GWF - GWR
-GBULGE = GWF * 0.066 + GWR * 0.066 + GWS * 0.034
+GBULGE = GWF * 0.062 + GWR * 0.026 + GWS * 0.030
 GN3 = np.concatenate([(GBN + GRN) * 0.5, np.zeros((len(GB), 1))], 1)
+
+
+GFOOT = 0.050 * sstep(-0.80, -1.30, GB[:, 1]) * sstep(0.95, 0.60, -GRN[:, 1])      # behind the windows the pillar runs out into the haunch in a hollow
 
 
 def gh_wall(tau):
     t = tau[:, None]
-    return (1 - t) * GB3 + t * GR3 + (GBULGE[:, None] * 4 * t * (1 - t)) * GN3
+    return (1 - t) * GB3 + t * GR3 + (GBULGE[:, None] * 4 * t * (1 - t) + GFOOT[:, None] * np.maximum(1 - t / 0.42, 0) ** 2) * GN3
 
 
-GH_R = GWF * 0.060 + GWR * 0.080 + GWS * 0.085
+GH_R = GWF * 0.250 + GWR * 0.200 + GWS * 0.070
 
 GA0, GA1 = GH_COUNTS[0], GH_COUNTS[0] + GH_COUNTS[1]                 # A corner start/end index
 GC0, GC1 = GA1 + GH_COUNTS[2], GA1 + GH_COUNTS[2] + GH_COUNTS[3]     # C corner start/end index
 
-# --- wheel arches: the wing swells, and a flat ring drawn with the compass stands round the opening ---
+# --- wheel arches: half round, a wide flat band drawn with the compass, and behind its crisp edge a short hollow step down to the wing ---
 X_LIP = 0.930
-RING = 0.056                    # width of the ring
-FLARE_CUTS = (0.004, 0.020, 0.040, 0.050, 0.055, 0.060, 0.066, 0.090, 0.120, 0.155, 0.200, 0.245)
+BAND, FALL = 0.092, 0.062       # width of the band; how far the hollow reaches
+FLARE_CUTS = (0.004, 0.030, 0.062, 0.084, 0.0905, 0.0935, 0.100, 0.109, 0.121, 0.136, 0.154)
 
 
 def flare(x, y, z):
@@ -212,26 +218,26 @@ def flare(x, y, z):
     yw = np.where(y > 0, YW, -YW)
     d = np.hypot(y - yw, z - ZA) - RA
     g = sstep(0.52, 0.72, x) * sstep(0.215, 0.290, z)
-    lip = X_LIP - 0.060 * sstep(1.40, 1.72, np.abs(y))                             # towards the bumpers it runs out
-    base = 0.036 * sstep(0.260, 0.0, d) * g
-    return base + g * sstep(0.0645, 0.0515, d) * np.maximum(lip - x - base, 0.004)
+    lip = X_LIP - 0.070 * sstep(1.36, 1.76, np.abs(y)) - 0.10 * np.clip(d / BAND, 0, 1) * BAND - 0.9 * np.maximum(z - 0.60, 0) ** 2      # it runs out towards the bumpers and leans in with the flank
+    t = np.clip((d - BAND) / FALL, 0, 1)
+    return g * np.maximum(lip - x, 0.004) * (1 - t) ** 2
 
 
 # ------------------------------------------------------------------ outlines cut into the skin
-Z_NOSE = Spline([0.0, 0.12, 0.24, 0.36, 0.46, 0.56, 0.66, 0.76, 0.80], [0.6100, 0.6105, 0.6125, 0.6185, 0.6360, 0.6660, 0.6950, 0.7150, 0.7200])
+Z_NOSE = Spline([0.0, 0.12, 0.24, 0.36, 0.46, 0.56, 0.66, 0.76, 0.80], [0.6260, 0.6262, 0.6272, 0.6310, 0.6420, 0.6640, 0.6900, 0.7160, 0.7260])
 
 
 def z_nose(x):
-    """front edge of the bonnet: a calm line above the bridge, then over the lamps"""
+    """front edge of the bonnet: a calm line above the mouth, then over the lamps"""
     return Z_NOSE(np.minimum(np.abs(np.asarray(x, float)), 0.80))
 
 
 def x_bonnet(y):
     """side edge of the bonnet"""
-    return side_x(y) - 0.176 - 0.030 * sstep(1.45, 1.95, y)
+    return side_x(y) - 0.092 - 0.050 * sstep(1.45, 1.95, y)
 
 
-YC_F, YC_R = 1.900, -1.930                                  # here the unrolled outline of a lamp turns the corner
+YC_F, YC_R = 1.910, -1.900                                  # here the unrolled outline of a lamp turns the corner
 
 
 def s_front(x, y):
@@ -248,20 +254,21 @@ def pebble(cx, cz, a, b, tilt, n=26, p=2.5, flat=0.0):
     C, S = np.cos(tilt), np.sin(tilt); return [(float(cx + C * i - S * j), float(cz + S * i + C * j)) for i, j in zip(u, v)]
 
 
-HL = pebble(0.632, 0.650, 0.190, 0.071, 0.10)               # head lamp, (s, z)
-HL_R = 0.004
-INT = [(0.112, 0.318), (0.112, 0.470), (0.300, 0.482), (0.520, 0.476), (0.606, 0.420), (0.560, 0.318)]      # one of the two mouths; between them stands the bridge with the goat
-INT_R = 0.040
-TL = pebble(0.690, 0.668, 0.150, 0.066, -0.06)              # tail lamp, (s, z)
-TL_R = 0.004
-XT, ZTG = 0.505, 0.585                                     # half width of the tailgate between the lamps, its lower edge
+HL = [(0.470, 0.604), (0.452, 0.654), (0.640, 0.688), (0.800, 0.722), (0.985, 0.762), (0.935, 0.706), (0.850, 0.652), (0.740, 0.614), (0.600, 0.594)]      # head lamp, (s, z): a blade swept back into the wing
+HL_R = 0.008
+MOUTHS = [[(-0.10, 0.330), (-0.10, 0.572), (0.395, 0.572), (0.300, 0.330)], [(0.520, 0.318), (0.470, 0.452), (0.690, 0.470), (0.690, 0.318)]]      # half of the wide mouth, and the small one at the corner
+INT_R = 0.026
+TL = [(0.430, 0.716), (0.462, 0.822), (0.700, 0.838), (0.900, 0.842), (1.110, 0.830), (0.980, 0.768), (0.840, 0.722), (0.640, 0.702)]      # tail lamp, (s, z)
+TL_R = 0.010
+XT, ZTG = 0.505, 0.622                                     # half width of the tailgate between the lamps, its lower edge
 YD0, YD1 = 0.785, -0.430                                   # shut lines of the door
 ZD0 = 0.262
-PIPE = (0.460, -2.085, 0.270); PIPE_R, PIPE_HOLE = 0.056, 0.072     # two fat round pipes, one on each side
-FLAP = (-1.640, 0.800, 0.052)                              # round fuel flap, right side: y, z, radius
+DOOR = [(YD0, ZD0), (YD0, 1.2), (YD1, 1.2), (YD1, 0.800), (YD1 + 0.045, 0.560), (YD1 + 0.165, ZD0)]      # its rear edge leans forward at the foot
+PIPE = (0.460, -2.055, 0.270); PIPE_R, PIPE_HOLE = 0.056, 0.072     # two fat round pipes, one on each side
+FLAP = (-1.340, 0.900, 0.046)                              # round fuel flap, right side: y, z, radius
 
 # --- the blade that pops up: a slice of the tailgate below the glass, as wide as the tail ---
-BLADE_Y = (-1.690, -1.905)                                 # front and rear edge in the middle
+BLADE_Y = (-1.738, -1.928)                                 # front and rear edge in the middle
 BLADE_X = 0.560                                            # half width
 BLADE_R = 0.030
 
@@ -269,7 +276,7 @@ BLADE_R = 0.030
 def blade_y(x, k):
     """front (k 0) and rear (k 1) edge: they bend with the foot of the glass and with the tail"""
     q = np.abs(np.asarray(x, float) / 0.6)
-    return BLADE_Y[0] + 0.145 * q ** 2.3 if k == 0 else BLADE_Y[1] + 0.120 * q ** 2.3
+    return BLADE_Y[0] + 0.130 * q ** 2.3 if k == 0 else BLADE_Y[1] + 0.135 * q ** 2.3
 
 
 RAILZ = lambda y: float(T_roof(roof_side(y), y))
@@ -285,14 +292,17 @@ def a_line(z):
 
 
 HB = 0.024                                                 # half the visible width of the pillar behind the door
-Z_T = lambda y: RAILZ(y) - 0.062
-DLO = (-0.17, 1.238, 1.78)                                 # the side windows end under an arc of their own
+Z_T = lambda y: RAILZ(y) - 0.050
+DLO = (-0.12, 1.243, 2.10)                                 # the side windows end under an arc of their own
 Z_W = lambda y: min(Z_T(y), float(arc(DLO, y)))
-FG = [(a_line(ZB(_yAb)), ZB(_yAb)), (a_line(Z_W(_yAt)), Z_W(_yAt)), (0.06, Z_W(0.06)), (-0.17, Z_W(-0.17)), (YD1 + HB, Z_W(YD1 + HB)), (YD1 + HB, ZB(YD1)), (0.15, ZB(0.15))]
-RG = [(YD1 - HB, ZB(YD1)), (YD1 - HB, Z_W(YD1 - HB)), (-0.62, Z_W(-0.62)), (-0.80, Z_W(-0.80)), (-0.97, Z_W(-0.97)), (-1.120, Z_W(-1.120)), (-1.125, ZB(-1.125) + 0.004), (-0.95, ZB(-0.95)), (-0.70, ZB(-0.70))]
-FG_R, RG_R = 0.024, 0.016
+_c = np.array([a_line(Z_W(_yAt)), Z_W(_yAt)]); _a = np.array([a_line(1.060), 1.060]); _e = np.array([-0.24, Z_W(-0.24)])      # pillar and roof meet in one sweep, not in a corner
+SWEEP = [tuple(float(v) for v in (1 - t) ** 2 * _a + 2 * t * (1 - t) * _c + t * t * _e) for t in np.linspace(0, 1, 9)]
+_y0 = a_line(ZB(_yAb) + 0.030)
+FG = [(_y0 - 0.004, ZB(_y0)), (_y0, ZB(_y0) + 0.030), *SWEEP, (YD1 + HB, Z_W(YD1 + HB)), (YD1 + HB, ZB(YD1)), (0.15, ZB(0.15))]
+RG = [(YD1 - HB, ZB(YD1)), (YD1 - HB, Z_W(YD1 - HB)), (-0.60, Z_W(-0.60)), (-0.76, Z_W(-0.76)), (-0.90, Z_W(-0.90)), (-1.085, ZB(-1.085) + 0.028), (-1.070, ZB(-1.070) + 0.002), (-0.90, ZB(-0.90)), (-0.70, ZB(-0.70))]
+FG_R, RG_R = 0.024, 0.011
 # half widths of the screens at the two heights ZSC: windscreen, tailgate glass, the frame of the tailgate round it
 ZSC = (0.930, 1.220)
 XS = (float(np.interp(ZSC[0], [GB3[GA0][2], GR3[GA0][2]], [GB3[GA0][0], GR3[GA0][0]])) - 0.012, float(np.interp(ZSC[1], [GB3[GA0][2], GR3[GA0][2]], [GB3[GA0][0], GR3[GA0][0]])) - 0.012)
-XB = (0.500, 0.400)
-XH = (0.560, 0.452)
+XB = (0.540, 0.440)
+XH = (0.590, 0.484)

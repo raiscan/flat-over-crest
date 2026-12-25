@@ -105,11 +105,11 @@ def build_shell(P_wall, Tfun, Q, n, r, i1, i2, Nw=28, Nfil=6, Nband=3, d_in=0.12
     d1 = unit(d1)
     d2 = unit(top(one * e) - Q)
     ang = np.arccos(np.clip(np.sum(d1 * d2, 1), -1, 1))
-    tl = r / np.tan(ang / 2)
+    hc = np.sqrt(d2[:, 0] ** 2 + d2[:, 1] ** 2)
+    tl = np.minimum(r / np.tan(ang / 2), 0.85 * d_in / np.maximum(hc, 1e-3))      # the rounding never reaches past the band that carries it
     tauA = np.clip(1 - tl / L1, 0.3, 1)
     A = P_wall(tauA)
     TA = unit(P_wall(tauA + e) - P_wall(tauA - e))
-    hc = np.sqrt(d2[:, 0] ** 2 + d2[:, 1] ** 2)
     dB = tl * hc
     B = top(dB)
     TB = unit(top(dB - e) - top(dB + e))

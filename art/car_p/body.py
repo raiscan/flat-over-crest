@@ -21,14 +21,14 @@ def make_masters():
     low = mesh_from('M_low', v, q, mirror=True)
     ensure_outward(low)
     sculpt(low)
-    v, q = build_shell(D.gh_wall, D.T_roof, D.GR3, D.GRN, D.GH_R, D.GI1, D.GI2, Nw=12, Nfil=5, Nband=2, d_in=0.060)
+    v, q = build_shell(D.gh_wall, D.T_roof, D.GR3, D.GRN, D.GH_R, D.GI1, D.GI2, Nw=12, Nfil=5, Nband=2, d_in=0.085)
     gh = mesh_from('M_gh', v, q, mirror=True)
     ensure_outward(gh)
     return low, gh
 
 
 def sculpt(ob):
-    """Folds of the bonnet and the swell of the arches: cut the mesh along every change first, then move it."""
+    """Folds of the bonnet and the band and hollow of the arches: cut the mesh along every change first, then move it."""
     bm = bmesh.new(); bm.from_mesh(ob.data)
     top = lambda c: 0.86 < c.y < 1.985 and abs(c.x) < 0.66 and c.z > 0.60
     for k in (1.0, 0.6, 0.3, 0.0, -0.3, -0.6, -1.0):
@@ -36,11 +36,11 @@ def sculpt(ob):
     bm.normal_update()
     for v in bm.verts:
         c = v.co
-        if top(c) and c.y < 1.945 and v.normal.z > 0.6 and abs(abs(c.x) - fl(D.SW_X(c.y))) < 2.2 * D.SW_W:
+        if top(c) and c.y < fl(D.front_y(min(abs(c.x), 0.8))) - 0.37 and v.normal.z > 0.6 and abs(abs(c.x) - fl(D.SW_X(c.y))) < 2.2 * D.SW_W:
             t = fl(D.T_low(c.x, c.y))
             if abs(c.z - t) < 0.013: c.z = t
     for yw in (D.YW, -D.YW):
-        zone = lambda c: abs(c.x) > 0.52 and abs(c.y - yw) < 0.68 and c.z < 0.97
+        zone = lambda c: abs(c.x) > 0.52 and abs(c.y - yw) < 0.68 and c.z < 0.99
         for r in D.FLARE_CUTS:
             cut_iso(bm, lambda c, r=r: math.hypot(c.y - yw, c.z - D.ZA) - D.RA - r, [fa for fa in bm.faces if zone(fa.calc_center_median())])
     vs = [v for v in bm.verts if abs(v.co.x) > 0.5 and v.co.z < 0.99]
@@ -94,7 +94,7 @@ def f_cowl(co):
 
 def f_boot(co):
     x = abs(co.x)
-    return rmax(x - (D.XT + (D.XH[0] + 0.020 - D.XT) * fl(sstep(0.715, 0.800, co.z))), D.ZTG - co.z, 0.020)
+    return rmax(x - (D.XT - 0.45 * max(0.735 - co.z, 0.0) + (D.XH[0] + 0.020 - D.XT) * fl(sstep(0.715, 0.800, co.z))), D.ZTG - co.z, 0.020)
 
 
 def f_blade(co):
@@ -102,22 +102,21 @@ def f_blade(co):
     x = abs(co.x); return rmax(x - D.BLADE_X, max(co.y - fl(D.blade_y(x, 0)), fl(D.blade_y(x, 1)) - co.y), D.BLADE_R)
 
 
-FD = [(D.YD0, D.ZD0), (D.YD0, 1.2), (D.YD1, 1.2), (D.YD1, D.ZD0)]
-_ffd = rpoly_final(FD, 0.030)
+_ffd = rpoly_final(D.DOOR, 0.030)
 _fhl = rpoly_final(D.HL, D.HL_R); _ftl = rpoly_final(D.TL, D.TL_R)
-_fint = rpoly_final(D.INT, D.INT_R)
+_fmo = [rpoly_final(m, D.INT_R) for m in D.MOUTHS]
 _y, _z, _h = D.FLAP
 _ffl = lambda y, z: math.hypot(y - _y, z - _z) - _h
 
 f_head = lambda c: _fhl(sF(c), c.z)
 f_tail = lambda c: _ftl(sR(c), c.z)
-f_mouth = lambda c: _fint(abs(c.x), c.z)
+f_mouth = lambda c: min(f(abs(c.x), c.z) for f in _fmo)
 f_pipe = lambda c: math.hypot(abs(c.x) - D.PIPE[0], c.z - D.PIPE[2]) - D.PIPE_HOLE
 
 
 # greenhouse windows
 YBP, HB, ZB, FG, RG = D.YD1, D.HB, D.ZB, D.FG, D.RG
-FGX = [(D.a_line(0.5), 0.5), FG[1], FG[2], FG[3], (YBP, D.Z_W(YBP)), (-0.8, D.Z_W(YBP)), (-0.8, 0.5)]
+FGX = [(D.a_line(0.5), 0.5), *D.SWEEP, (YBP, D.Z_W(YBP)), (-0.8, D.Z_W(YBP)), (-0.8, 0.5)]
 _ffg = rpoly_final(FG, D.FG_R); _frg = rpoly_final(RG, D.RG_R)
 _ffgx = rpoly_final(FGX, D.FG_R)
 FRAME = 0.024
@@ -174,9 +173,9 @@ def label_low(bm, lab):
     bmesh.ops.delete(bm, geom=dele, context='FACES')
     # finer mesh where small outlines are cut: lamps, corners of the mouths, of the tailgate and of the blade
     A = np.arange; ax, cz = (lambda c: abs(c.x)), (lambda c: c.z)
-    prep(bm, sF, cz, A(0.436, 0.830, 0.012), A(0.570, 0.732, 0.008), lambda c: c.y > 1.45 and abs(f_head(c)) < 0.020)
-    prep(bm, sR, cz, A(0.532, 0.850, 0.012), A(0.592, 0.744, 0.008), lambda c: c.y < -1.45 and abs(f_tail(c)) < 0.020)
-    prep(bm, ax, cz, list(A(0.104, 0.160, 0.008)) + list(A(0.500, 0.620, 0.012)), list(A(0.310, 0.372, 0.009)) + list(A(0.412, 0.492, 0.009)), lambda c: c.y > 1.7 and 0.09 < abs(c.x) < 0.64 and 0.30 < c.z < 0.50 and abs(f_mouth(c)) < 0.026)
+    prep(bm, sF, cz, A(0.440, 0.996, 0.012), A(0.586, 0.770, 0.008), lambda c: c.y > 1.45 and abs(f_head(c)) < 0.020)
+    prep(bm, sR, cz, A(0.420, 1.124, 0.012), A(0.692, 0.856, 0.008), lambda c: c.y < -1.45 and abs(f_tail(c)) < 0.020)
+    prep(bm, ax, cz, list(A(0.290, 0.400, 0.009)) + list(A(0.464, 0.700, 0.012)), list(A(0.310, 0.366, 0.009)) + list(A(0.430, 0.582, 0.009)), lambda c: c.y > 1.7 and 0.27 < abs(c.x) < 0.72 and 0.30 < c.z < 0.60 and abs(f_mouth(c)) < 0.026)
     prep(bm, ax, cz, A(D.XT - 0.026, D.XT + 0.008, 0.0050), A(D.ZTG - 0.006, D.ZTG + 0.028, 0.0050), lambda c: c.y < -1.75 and abs(abs(c.x) - D.XT + 0.012) < 0.026 and abs(c.z - D.ZTG - 0.011) < 0.026)
     prep(bm, ax, cz, (), A(0.708, 0.808, 0.0090), lambda c: c.y < -1.60 and 0.70 < c.z < 0.815 and abs(f_boot(c)) < 0.030)
     for k in (0, 1):                                          # corners of the blade
@@ -184,19 +183,19 @@ def label_low(bm, lab):
         prep(bm, ax, lambda c: c.y, A(D.BLADE_X - 0.036, D.BLADE_X + 0.008, 0.0055), A(yc - 0.034, yc + 0.034, 0.0055), lambda c: c.z > 0.70 and abs(abs(c.x) - D.BLADE_X + 0.014) < 0.030 and abs(c.y - yc) < 0.036)
     prep(bm, lambda c: c.y, cz, A(_y - _h, _y + _h + 0.001, _h / 4), A(_z - _h, _z + _h + 0.001, _h / 4), lambda c: c.x > 0.6 and abs(math.hypot(c.y - _y, c.z - _z) - _h) < 0.016)
     # panels
-    cut_label(bm, lab, lambda c: c.z - D.ZF_CUT, lambda c, n: c.y > D.YW and c.z < 0.62, L['bumper_F'])
-    cut_label(bm, lab, lambda c: c.z - D.ZR_CUT, lambda c, n: c.y < -D.YW and c.z < 0.62, L['bumper_R'])
+    cut_label(bm, lab, lambda c: c.z - D.ZF_CUT, lambda c, n: c.y > D.YW and c.z < 0.65, L['bumper_F'])
+    cut_label(bm, lab, lambda c: c.z - D.ZR_CUT, lambda c, n: c.y < -D.YW and c.z < 0.65, L['bumper_R'])
     cut_label(bm, lab, f_bonnet, lambda c, n: c.y > 0.70 and c.z > 0.57 and (n.z > 0.25 or c.y > 1.75), L['bonnet'], over={L['body']})
     cut_label(bm, lab, f_cowl, lambda c, n: 0.66 < c.y < 1.20 and n.z > 0.5, L['cowl'], over={L['body']})
     cut_label(bm, lab, lambda c: _ffd(c.y, c.z), lambda c, n: abs(c.x) > 0.55 and c.z > 0.22 and -0.58 < c.y < 0.92,
               lambda c: L['door_FR'] if c.x > 0 else L['door_FL'], over={L['body']})
-    cut_label(bm, lab, f_boot, lambda c, n: c.y < -1.42 and c.z > 0.565 and abs(c.x) < 0.70, L['bootlid'], over={L['body']})
+    cut_label(bm, lab, f_boot, lambda c, n: c.y < -1.42 and c.z > 0.605 and abs(c.x) < 0.70, L['bootlid'], over={L['body']})
     cut_label(bm, lab, f_blade, lambda c, n: c.y < -1.42 and c.z > 0.74 and n.z > 0.2 and abs(c.x) < 0.66, L['blade'], over={L['body'], L['bootlid']})
-    cut_label(bm, lab, f_head, lambda c, n: c.y > 1.45 and 0.55 < c.z < 0.76, L['headglass'], over={L['body'], L['bonnet'], L['bumper_F']})
-    cut_label(bm, lab, f_tail, lambda c, n: c.y < -1.45 and 0.58 < c.z < 0.77 and abs(c.x) > 0.45, L['tailglass'], over={L['body'], L['bootlid'], L['bumper_R']})
-    cut_label(bm, lab, f_mouth, lambda c, n: c.y > 1.6 and 0.27 < c.z < 0.53 and abs(c.x) < 0.68, L['hole'], over={L['bumper_F']})
+    cut_label(bm, lab, f_head, lambda c, n: c.y > 1.45 and 0.55 < c.z < 0.80, L['headglass'], over={L['body'], L['bonnet'], L['bumper_F']})
+    cut_label(bm, lab, f_tail, lambda c, n: c.y < -1.45 and 0.66 < c.z < 0.87 and abs(c.x) > 0.40, L['tailglass'], over={L['body'], L['bootlid'], L['bumper_R']})
+    cut_label(bm, lab, f_mouth, lambda c, n: c.y > 1.6 and 0.27 < c.z < 0.60 and abs(c.x) < 0.72, L['hole'], over={L['bumper_F']})
     cut_label(bm, lab, f_pipe, lambda c, n: c.y < -1.75 and 0.34 < abs(c.x) < 0.60 and c.z < 0.38, L['hole'], over={L['bumper_R']})
-    cut_label(bm, lab, lambda c: _ffl(c.y, c.z), lambda c, n: c.x > 0.6 and -1.72 < c.y < -1.56 and c.z > 0.72 and n.x > 0.4, L['flap'], over={L['body']})
+    cut_label(bm, lab, lambda c: _ffl(c.y, c.z), lambda c, n: c.x > 0.6 and -1.42 < c.y < -1.26 and c.z > 0.80 and n.x > 0.2, L['flap'], over={L['body']})
     bmesh.ops.delete(bm, geom=[fa for fa in bm.faces if fa[lab] == L['hole']], context='FACES')
 
 
@@ -214,13 +213,13 @@ def fine_screen(bm, xs, gb, gr, mb, mt, front, step=0.011, n=4):
     for low in (True, False):
         xc = xs[0 if low else 1]
         for _ in range(4): zc = fl(D.T_low(xc, gb(xc))) - 0.012 + mb if low else fl(D.T_roof(xc, gr(xc))) - mt; xc = X(zc)
-        F = lambda: [fa for fa in bm.faces for c in (fa.calc_center_median(),) if (c.y > 0.02 if front else c.y < -0.95) and abs(abs(c.x) - xc) < 0.060 and abs(c.z - zc) < 0.048]
+        F = lambda: [fa for fa in bm.faces for c in (fa.calc_center_median(),) if (c.y > 0.02 if front else c.y < -0.70) and abs(abs(c.x) - xc) < 0.060 and abs(c.z - zc) < 0.048]
         for k in range(-n, n + 1):
             cut_iso(bm, lambda c, v=xc + k * step: abs(c.x) - v, F()); cut_iso(bm, lambda c, v=zc + k * step * .8: c.z - v, F())
 
 
 def fine_glass(bm):
-    fine_corners(bm, [FG[0], FG[1], FG[4], FG[5]] + [RG[0], RG[1], RG[5], RG[6]])
+    fine_corners(bm, [FG[0], FG[1], FG[-3], FG[-2]] + [RG[0], RG[1], RG[5], RG[6]])
     fine_screen(bm, D.XS, D.gb_front, D.gr_front, 0.018, 0.024, True); fine_screen(bm, D.XB, D.gb_rear, D.gr_rear, 0.034, 0.046, False)
 
 
@@ -238,7 +237,7 @@ def label_gh(bm, lab):
     front = lambda c, n: c.y > -0.1 and c.z > 0.78 and n.y > 0.25
     cut_label(bm, lab, shift(f_windscreen, 0.014), front, L['seal_body'], over={L['body']})
     cut_label(bm, lab, f_windscreen, front, L['glass'], over={L['seal_body']})
-    rear = lambda c, n: c.y < -0.98 and c.z > 0.8 and n.y < -0.20
+    rear = lambda c, n: c.y < -0.68 and c.z > 0.8 and n.y < -0.08
     cut_label(bm, lab, f_hatch, rear, L['up_boot'], over={L['body']})
     cut_label(bm, lab, shift(f_backlight, 0.014), rear, L['seal_boot'], over={L['up_boot']})
     cut_label(bm, lab, f_backlight, rear, L['glass'], over={L['seal_boot']})
@@ -316,12 +315,12 @@ def finish(bm, mb, mat, name, gap=0.0021, flange=True, depth=0.012, offset=0.0, 
     return me
 
 
-THIN = dict(body=0.29, bonnet=0.40, bootlid=0.36, bumper_F=0.45, bumper_R=0.55, door_FL=0.36, door_FR=0.36, glass=0.36, headglass=0.36, tailglass=0.36, up_boot=0.50, up_FL=0.60, up_FR=0.60, blade=0.70)
+THIN = dict(body=0.42, bonnet=0.50, bootlid=0.40, bumper_F=0.50, bumper_R=0.55, door_FL=0.70, door_FR=0.70, glass=0.36, headglass=0.36, tailglass=0.36, up_boot=0.50, up_FL=0.60, up_FR=0.60, blade=0.70)
 
 
 def thin(bm, ratio):
-    """fewer triangles where the skin hardly bends; the edge of the panel, the row next to it and the places of the lettering on haunch and tail and the wings right above the front wheels stay as they were cut. The normals come from the master surface afterwards"""
-    edge = {v for e in bm.edges if e.is_boundary for v in e.verts}; keep = edge | {e.other_vert(v) for v in edge for e in v.link_edges}; keep |= {v for v in bm.verts if abs(v.co.x) > 0.62 and -1.56 < v.co.y < -1.10 and 0.755 < v.co.z < 0.875 or abs(v.co.x) < 0.36 and v.co.y < -1.80 and 0.655 < v.co.z < 0.775 or v.co.y > 0 and abs(v.co.x) > 0.74 and v.co.z > 0.56 and 0 < arch_f(v.co) < 0.070}; bm.verts.index_update(); free = [v.index for v in bm.verts if v not in keep]
+    """fewer triangles where the skin hardly bends; the edge of the panel, the row next to it and the places of the lettering on haunch and tail and the edges that run along the flank and round the arches stay as they were cut. The normals come from the master surface afterwards"""
+    edge = {v for e in bm.edges if e.is_boundary for v in e.verts}; keep = edge | {e.other_vert(v) for v in edge for e in v.link_edges}; keep |= {v for v in bm.verts if abs(v.co.x) > 0.62 and -1.56 < v.co.y < -1.10 and 0.755 < v.co.z < 0.875 or abs(v.co.x) < 0.36 and v.co.y < -1.80 and 0.655 < v.co.z < 0.775 or abs(v.co.x) > 0.70 and (0.060 < arch_f(v.co) < 0.165 or min(abs(v.co.z - fl(D.z_c(v.co.y))), abs(v.co.z - fl(D.z_l(v.co.y)))) < 0.0125) or v.co.y > 0.85 and v.co.z > 0.70 and abs(abs(v.co.x) - fl(D.SW_X(v.co.y))) < 0.030}; bm.verts.index_update(); free = [v.index for v in bm.verts if v not in keep]
     if len(free) < 30: return
     skin = BVHTree.FromBMesh(bm); me = bpy.data.meshes.new('thin'); bm.to_mesh(me); ob = bpy.data.objects.new('thin', me); bpy.context.scene.collection.objects.link(ob); ob.vertex_groups.new(name='free').add(free, 1.0, 'REPLACE'); md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = ratio; md.use_collapse_triangulate = True; md.vertex_group = 'free'
     m2 = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(ob); bm.clear(); bm.from_mesh(m2)
@@ -366,7 +365,7 @@ def split_and_finish(ob, lab_fn, mb, table, style=None):
 
 def nose_style(co):
     """edges that need a deep return: the mouth, the slot, the wheel arches"""
-    if co.y > 1.6 and co.z < 0.53 and f_mouth(co) < 0.008:
+    if co.y > 1.6 and co.z < 0.60 and f_mouth(co) < 0.008:
         return (0.055, Vector((0, -1, 0)))
     if co.y < -1.75 and abs(co.x) > 0.3 and f_pipe(co) < 0.006:
         return (0.045, Vector((0, 1, 0)))

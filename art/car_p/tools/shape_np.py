@@ -26,7 +26,7 @@ def shells():
     v = v.copy(); q = np.array(q); m = v[q]; c = m.mean(1); near = (np.abs(c[:, 0]) > .5) & (np.abs(np.abs(c[:, 1]) - D.YW) < .72) & (c[:, 2] < .95); K = 6; t = np.linspace(0, 1, K + 1); s, w = np.meshgrid(t, t, indexing='ij'); W4 = np.stack([(1 - s) * (1 - w), s * (1 - w), s * w, (1 - s) * w], -1).reshape(-1, 4)      # finer where the rings are
     P = np.einsum('ka,nac->nkc', W4, m[near]).reshape(-1, 3); i = np.arange(near.sum())[:, None] * (K + 1) ** 2 + len(v); a, b = np.meshgrid(np.arange(K), np.arange(K), indexing='ij'); a = (a * (K + 1) + b).ravel()[None]; q = np.concatenate([q[~near], np.stack([i + a, i + a + K + 1, i + a + K + 2, i + a + 1], -1).reshape(-1, 4)]); v = np.concatenate([v, P])
     v[:, 0] += D.flare(v[:, 0], v[:, 1], v[:, 2]) * (np.abs(v[:, 0]) > .5)
-    g, p = build_shell(D.gh_wall, D.T_roof, D.GR3, D.GRN, D.GH_R, D.GI1, D.GI2, Nw=12, Nfil=5, Nband=2, d_in=0.060)
+    g, p = build_shell(D.gh_wall, D.T_roof, D.GR3, D.GRN, D.GH_R, D.GI1, D.GI2, Nw=12, Nfil=5, Nband=2, d_in=0.085)
     out = []
     for V, Q in ((v, q), (g, p)):
         Q = np.array(Q); n = len(V); W = np.concatenate([V, V * (-1, 1, 1)]); QQ = np.concatenate([Q, Q[:, ::-1] + n]); T = np.concatenate([QQ[:, [0, 1, 2]], QQ[:, [0, 2, 3]]])
@@ -81,10 +81,10 @@ def draw(S, view, width):
         # shut lines
         f = np.maximum(ax - D.x_bonnet(y), np.maximum(D.gb_front(ax) + .05 - y, np.where(y > 1.7, D.z_nose(ax) - zc, -1))); put(low & (y > .8) & line(f) & (nor[:, 2] > .2), (.12, .12, .12))
         put(low & fr & line(zc - D.ZF_CUT) , (.12, .12, .12)); put(low & (y < -1.3) & line(zc - D.ZR_CUT), (.12, .12, .12))
-        put(side & (line(y - D.YD0) | line(y - D.YD1)) & (zc > D.ZD0), (.12, .12, .12)); put(side & line(zc - D.ZD0) & (y < D.YD0) & (y > D.YD1), (.12, .12, .12))
-        xt = D.XT + (D.XH[0] + .02 - D.XT) * sstep(.72, .80, zc); put(low & rr & (line(ax - xt) & (zc > D.ZTG) | line(zc - D.ZTG) & (ax < xt)) & (nor[:, 1] < -.2), (.12, .12, .12))
+        put(side & line(sdp(y, zc, D.DOOR, .03)), (.12, .12, .12))
+        xt = D.XT - 0.45 * np.maximum(0.735 - zc, 0) + (D.XH[0] + .02 - D.XT) * sstep(.72, .80, zc); put(low & rr & (line(ax - xt) & (zc > D.ZTG) | line(zc - D.ZTG) & (ax < xt)) & (nor[:, 1] < -.2), (.12, .12, .12))
         hl = sdp(D.s_front(ax, y), zc, D.HL, D.HL_R); put(low & fr & (hl < 0), (.55, .62, .68)); put(low & fr & line(hl), (.05, .05, .05))
-        put(low & fr & (sdp(ax, zc, D.INT, D.INT_R) < 0) & (nor[:, 1] > .1), (.06, .06, .07)); put(low & rr & (np.hypot(ax - D.PIPE[0], zc - D.PIPE[2]) < D.PIPE_HOLE) & (nor[:, 1] < 0), (.05, .05, .05))
+        [put(low & fr & (sdp(ax, zc, m, D.INT_R) < 0) & (nor[:, 1] > .1), (.06, .06, .07)) for m in D.MOUTHS]; put(low & rr & (np.hypot(ax - D.PIPE[0], zc - D.PIPE[2]) < D.PIPE_HOLE) & (nor[:, 1] < 0), (.05, .05, .05))
         bl = np.maximum(ax - D.BLADE_X, np.maximum(y - D.blade_y(ax, 0), D.blade_y(ax, 1) - y)); put(low & (y < -1.4) & (zc > .7) & line(bl), (.1, .1, .1)); put(low & (y < -1.4) & (zc > .7) & (bl < 0), (.86, .84, .72))
         tl = sdp(D.s_rear(ax, y), zc, D.TL, D.TL_R); put(low & rr & (tl < 0), (.62, .05, .06))
         sg = np.minimum(sdp(y, zc, D.FG, D.FG_R), sdp(y, zc, D.RG, D.RG_R)); s2 = gh & (np.abs(nor[:, 0]) > .35); put(s2 & (sg < .010), (.05, .05, .05)); put(s2 & (sg < 0), (.16, .20, .22))
