@@ -1,3 +1,4 @@
+import { hopPose, hopRate, hops } from './hop.ts';
 import type { Animal } from './mind.ts';
 import { resting, restPose } from './rest.ts';
 import type { RigFile, Species } from './species.ts';
@@ -13,7 +14,7 @@ export interface Rig { file: RigFile; joint: Float32Array; /** how far neck and 
 
 const sin = Math.sin, cos = Math.cos;
 /** yaw, then pitch (positive lifts the nose, swings a leg forwards), then roll, about the bone's own joint */
-function bone(d: Float32Array, base: number, j: Float32Array, n: number, pitch: number, yaw: number, roll: number) {
+export function bone(d: Float32Array, base: number, j: Float32Array, n: number, pitch: number, yaw: number, roll: number) {
   const cx = cos(pitch / 2), sx = sin(pitch / 2), cy = cos(yaw / 2), sy = sin(yaw / 2), cz = cos(roll / 2), sz = sin(roll / 2);
   const w0 = cy * cx, x0 = cy * sx, y0 = sy * cx, z0 = -sy * sx; let x = x0 * cz + y0 * sz, y = y0 * cz - x0 * sz, z = z0 * cz + w0 * sz, w = w0 * cz - z0 * sz;
   const jx = j[n * 3], jy = j[n * 3 + 1], jz = j[n * 3 + 2], p = PARENT[n]; let wx = jx, wy = jy, wz = jz;
@@ -26,7 +27,7 @@ function bone(d: Float32Array, base: number, j: Float32Array, n: number, pitch: 
   d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = w; d[i + 4] = wx - jx - w * tx - y * tz + z * ty; d[i + 5] = wy - jy - w * ty - z * tx + x * tz; d[i + 6] = wz - jz - w * tz - x * ty + y * tx;
 }
 /** height of a point of the body at rest after bone n has moved it */
-function heightOf(d: Float32Array, base: number, n: number, px: number, py: number, pz: number) {
+export function heightOf(d: Float32Array, base: number, n: number, px: number, py: number, pz: number) {
   const o = base + 8 + n * 8, x = d[o], y = d[o + 1], z = d[o + 2], w = d[o + 3], ux = 2 * (y * pz - z * py), uy = 2 * (z * px - x * pz), uz = 2 * (x * py - y * px); return py + d[o + 5] + w * uy + z * ux - x * uz;
 }
 
@@ -45,7 +46,7 @@ export function makeRig(file: RigFile, k: Species): Rig {
 const ORDER = { walk: [0.25, 0.75, 0, 0.5], pace: [0.14, 0.64, 0, 0.5], trot: [0.5, 0, 0, 0.5], amble: [0.2, 0.7, 0, 0.5], gallop: [0.52, 0.66, 0, 0.13] } as const;
 
 /** strides per metre at this speed */
-export function strideRate(k: Species, rig: Rig, scale: number, speed: number) { const fast = Math.min(1, Math.max(0, (speed / k.walk - 1.3) / 1.6)), swing = 0.30 + 0.20 * fast, duty = 0.64 - 0.24 * fast; return duty / (2 * rig.leg * scale * sin(swing)); }
+export function strideRate(k: Species, rig: Rig, scale: number, speed: number) { if (hops(k)) return hopRate(speed); const fast = Math.min(1, Math.max(0, (speed / k.walk - 1.3) / 1.6)), swing = 0.30 + 0.20 * fast, duty = 0.64 - 0.24 * fast; return duty / (2 * rig.leg * scale * sin(swing)); }
 
 export function writePose(d: Float32Array, id: number, a: Animal, rig: Rig, time: number, fresh: boolean) {
   const base = id * POSE_STRIDE, k = a.kind, j = rig.joint, f = rig.file; if (!fresh) d.copyWithin(base + HALF, base, base + HALF);
@@ -53,6 +54,7 @@ export function writePose(d: Float32Array, id: number, a: Animal, rig: Rig, time
   const s2 = a.stride * 6.2832, gallop = k.hurry === 'gallop' ? fast : 0, shift = sin(t * 0.31 + own * 9) * still;
   d[base] = a.x; d[base + 1] = a.y; d[base + 2] = a.z; d[base + 3] = a.yaw; d[base + 4] = a.scale; d[base + 5] = a.sx; d[base + 6] = a.sz; d[base + 7] = own;
   if (resting(k)) { d[base + 1] += restPose((n, pitch, yaw, roll) => bone(d, base, j, n, pitch, yaw, roll), a, t, own); if (fresh) d.copyWithin(base + HALF, base, base + HALF); return; }
+  if (hops(k)) { hopPose(d, base, a, rig, t, own); if (fresh) d.copyWithin(base + HALF, base, base + HALF); return; }
   bone(d, base, j, 0, gallop * 0.07 * sin(s2 + 0.6), 0, 0.012 * shift + 0.018 * move * sin(s2));
   // ---- neck and head
   const feed = a.feed * (1 - look), chew = sin(t * 5.2 + own * 5) * feed, breath = sin(t * 1.3), nod = move * (0.045 * sin(s2 * 2 + 1) * (1 - fast) + 0.09 * fast * sin(s2 + 1.6)), aim = a.aim * look, idle = (1 - look) * (1 - feed) * still;

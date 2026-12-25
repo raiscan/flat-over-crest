@@ -11,8 +11,8 @@ export interface Species {
   /** metres an animal keeps clear of the road's edge */ clear: number;
   /** half its length: space it needs */ body: number;
   walk: number; run: number;
-  /** what it does with its head when nothing happens */ feed: 'graze' | 'browse' | 'trunk' | 'swim' | /** these two stay where the generator put them (rest.ts) */ 'doze' | 'wallow';
-  /** order in which the legs move when it walks, and when it hurries */ gait: 'walk' | 'pace'; hurry: 'gallop' | 'trot' | 'amble';
+  /** what it does with its head when nothing happens */ feed: 'graze' | 'browse' | 'trunk' | 'swim' | /** these two stay where the generator put them (rest.ts) */ 'doze' | 'wallow' | 'bask';
+  /** order in which the legs move when it walks, and when it hurries; whoever hops does it at any speed (hop.ts) */ gait: 'walk' | 'pace'; hurry: 'gallop' | 'trot' | 'amble' | 'hop';
   /** steepest ground it stands on, rise per metre */ slope: number;
   /** how far to the side the head turns, radians */ turn: number;
   /** fuzz of the coat, 0..1 */ fuzz: number;
@@ -35,6 +35,9 @@ export const SPECIES: Record<string, Species> = Object.fromEntries([
   kind('lioness', { feed: 'doze', clear: 5, turn: 1.1, fuzz: 0.05, hungry: 0.6, scale: [0.96, 1.06] }),
   kind('lion', { feed: 'doze', clear: 5, turn: 1.0, fuzz: 0.09, hungry: 0.5, scale: [0.98, 1.08] }),
   kind('hippo', { feed: 'wallow', clear: 5, body: 1.7, turn: 0.7, fuzz: 0, hungry: 0.5, scale: [0.9, 1.1] }),
+  kind('kangaroo', { clear: 8.5, body: 0.85, walk: 1.5, run: 12.5, hurry: 'hop', slope: 0.34, turn: 1.3, fuzz: 0.1, hungry: 0.45, scale: [0.94, 1.12] }),
+  kind('roo_mum', { clear: 8.5, body: 0.75, walk: 1.4, run: 12, hurry: 'hop', slope: 0.34, turn: 1.3, fuzz: 0.12, hungry: 0.55, scale: [0.9, 1.06] }),
+  kind('croc', { feed: 'bask', clear: 9, body: 2, turn: 0.3, fuzz: 0, hungry: 0.5, scale: [0.82, 1.2] }),
   kind('ibex', { hungry: 0.25, clear: 12, body: 0.85, walk: 0.8, run: 6.5, slope: 0.75, fuzz: 0.08 }),
 ].map(s => [s.name, s]));
 
