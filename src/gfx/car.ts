@@ -177,7 +177,7 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
     if (light > 0.0) { s.model = MODEL_GLOW; s.param = min(0.99, light / 64.0) * (1.0 - mud * 0.8); if (kind != 2 && kind != 3) { /* moulded glass: small prisms, and the bulb shining through them */ vec2 q = vec2(vRest.x, vRest.y) / 0.0125, f = abs(fract(q) - 0.5) * 2.0; float w = saturate(1.5 - length(fwidth(q)) * 1.6), rib = 0.62 + 0.62 * (1.0 - f.x * f.x) * (1.0 - f.y * f.y); float bulb = 0.55 + 0.75 * sq(sin(vRest.x * 26.0 + 0.6)); s.param *= mix(1.0, rib, w) * bulb; }
       s.albedo = kind == 4 || kind == 5 ? vec3(1.0, 0.016, 0.006) : kind == 7 ? vec3(1.0, 0.36, 0.02) : vec3(1.0, 0.90, 0.72); return; }
     // the lacquer: param holds how clean it is, in the upper half when the base underneath is metal
-    if (coat > 0.3) { s.model = MODEL_COAT; clean = clamp(clean * min(coat, 1.0), 0.02, 0.97); s.param = (metal > 0.5 ? 0.5 : 0.0) + clean * 0.49; } else if (kind == KIND_CLOTH) { s.model = MODEL_CLOTH; s.param = 0.3; } else { s.model = MODEL_PLAIN; s.param = metal; }`,
+    if (coat > 0.3) { s.model = MODEL_COAT; clean = clamp(clean * min(coat, 1.0), 0.02, 0.97); s.param = (metal > 0.5 ? 0.5 : 0.0) + clean * 0.49; } else if (kind == KIND_CLOTH) { s.model = MODEL_CLOTH; s.param = 0.3; } else { s.model = MODEL_PLAIN; s.param = max(metal, 0.004); /* never quite 0: that is the ground, and suede is no turf (light.ts) */ }`,
   shadow: `if (uBlur.w > 0.5 && uBlur.y > 1.5 && int(floor(ignStill(gl_FragCoord.xy) * uBlur.y)) != int(vCopy)) discard;`,
 };
 

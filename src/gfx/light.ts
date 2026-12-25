@@ -55,7 +55,7 @@ void main() {
   bool coat = s.model == MODEL_COAT; float metal = s.model == MODEL_PLAIN ? s.param : 0.0, clean = 1.0;
   if (coat) { metal = s.param >= 0.5 ? 1.0 : 0.0; clean = saturate((s.param - 0.5 * metal) / 0.49); }
   vec3 base = s.albedo * (1.0 - metal), f0 = mix(vec3(0.04), s.albedo, metal); float rough = max(s.rough, 0.03), a = rough * rough;
-  float dull = s.model == MODEL_PLAIN && metal < 0.5 ? smoothstep(0.62, 0.88, rough) : 0.0; // turf, dust and gravel are full of holes: towards a low sun they glow, they do not shine like a lake
+  float dull = s.model == MODEL_PLAIN && s.param < 0.002 ? smoothstep(0.62, 0.88, rough) : 0.0; // turf, dust and gravel are full of holes: towards a low sun they glow, they do not shine like a lake. Cars write a little more than 0
   // ---- the sky's light, cut down by trees, banks and nearby things
   float occ = mix(min(ao, s.ao), 1.0, bloom * 0.45); vec3 bounced = 1.0 / (1.0 - s.albedo * 0.7 * (1.0 - occ)); // light between close surfaces keeps their colour
   float seen = open.r; vec3 lean = open.gba; float side = 0.75 + 0.5 * dot(N, lean);
