@@ -18,7 +18,7 @@ async function run(which: 'old' | 'new', port: string): Promise<void> {
       if (!location.host) return; navigator.getGamepads = () => []; const real = window.requestAnimationFrame.bind(window), queue: FrameRequestCallback[] = [], hold = { on: false, now: 0 };
       window.requestAnimationFrame = cb => hold.on ? queue.push(cb) : real(t => { hold.now = Math.max(hold.now, t); if (hold.on) queue.push(cb); else cb(hold.now); });
       (window as any).film = { hold(on: boolean) { hold.on = on; if (!on) for (const cb of queue.splice(0)) window.requestAnimationFrame(cb); }, waiting: () => queue.length, step(ms: number) { hold.now += ms; for (const cb of queue.splice(0)) cb(hold.now); } };
-      localStorage.setItem('foc.v1.settings', JSON.stringify(settings)); Document.prototype.hasFocus = () => true;
+      localStorage.setItem('foc.v1.settings', JSON.stringify(settings)); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 5, cups: [], things: ['fubuki', 'bock', 'oni', 'lama', 'dado', 'baram'].map(c => 'car:' + c), fresh: [], given: 2026 })); Document.prototype.hasFocus = () => true;
     }, { car: jobs[0].car, rayTracing: true, asked: true, renderScale: Number(opt('scale', '1')), volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 } });
     await page.goto(`http://127.0.0.1:${port}/`); await until(page, () => (window as any).game?.state.ready); let last = '';
     for (const q of jobs) {

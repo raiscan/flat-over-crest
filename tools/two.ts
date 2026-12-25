@@ -16,12 +16,13 @@ import { slowLine } from './slow.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, has = (n: string) => args.includes('--' + n);
 const out = opt('out', 'shots/two/x'), [w, h] = opt('size', '960x540').split('x').map(Number), cars = opt('cars', 'vesper,tarn').split(','), cams = opt('cams', 'chase,cockpit').split(','), delay = Number(opt('delay', '0')), jitter = Number(opt('jitter', '0')), stage = opt('stage', 'glen-2');
 mkdirSync(dirname(out), { recursive: true }); let wrong = 0; const files: string[] = [];
+/** the line is cut on purpose at the moment: a browser that complains about that is right */ let dark = false;
 const check = (what: string, right: boolean, more: unknown = '') => { if (!right) wrong++; console.log(`${right ? 'ok   ' : 'WRONG'} ${what}${more === '' ? '' : '  ' + more}`); };
 
 /** runs in the page before the game: no controllers, a camera that fires right after a picture has been drawn, an ear in front of the loudspeaker */
 const prepare = ({ settings, sound }: { settings: unknown; sound: boolean }) => {
   if (!location.host) return; navigator.getGamepads = () => []; Document.prototype.hasFocus = () => true; const w = window as any;
-  if (!localStorage.getItem('foc.v1.settings')) localStorage.setItem('foc.v1.settings', JSON.stringify(settings));
+  if (!localStorage.getItem('foc.v1.settings')) { localStorage.setItem('foc.v1.settings', JSON.stringify(settings)); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 5, cups: [], things: [`car:${(settings as { car: string }).car}`], fresh: [], given: 2026 })); }
   const real = window.requestAnimationFrame.bind(window), film: { at: number; done: (jpg: { at: number; url: string }) => void }[] = []; w.film = film; w.frames = [];
   window.requestAnimationFrame = cb => real(t => { cb(t); w.frames.push(t); if (w.frames.length > 4000) w.frames.splice(0, 2000); while (film.length && film[0].at <= t) film.shift()!.done({ at: t, url: document.querySelector<HTMLCanvasElement>('#view')!.toDataURL('image/jpeg', 0.93) }); });
   w.snap = (at: number) => new Promise(done => film.push({ at, done })); // `at` on this page's own clock
@@ -57,7 +58,7 @@ try {
   const before = vram();
   for (let i = 0; i < 2; i++) {
     const context = await browsers[i % browsers.length].newContext({ viewport: { width: w, height: h } }), page = await context.newPage(); pages.push(page);
-    page.on('console', m => { const t = m.text(); if (m.type() === 'error' || m.type() === 'warning') if (!/GPU stall|GroupMarkerNotSet|404/.test(t)) { if (m.type() === 'error') wrong++; console.log(`[page ${i + 1} ${m.type()}] ${t.slice(0, 1500)}`); } }); page.on('pageerror', e => { wrong++; console.log(`[page ${i + 1}]`, String(e.stack ?? e).slice(0, 1500)); });
+    page.on('console', m => { const t = m.text(); if (m.type() === 'error' || m.type() === 'warning') if (!/GPU stall|GroupMarkerNotSet|404/.test(t) && !(dark && /WebSocket connection/.test(t))) { if (m.type() === 'error') wrong++; console.log(`[page ${i + 1} ${m.type()}] ${t.slice(0, 1500)}`); } }); page.on('pageerror', e => { wrong++; console.log(`[page ${i + 1}]`, String(e.stack ?? e).slice(0, 1500)); });
     page.on('request', r => { const m = /audio\/([\w-]+)\.mp3/.exec(r.url()); if (m) fetched[i].add(m[1]); });
     if (blind) await page.addInitScript(noCard);
     await page.addInitScript(prepare, { settings: { car: cars[i], camera: cams[i], quality: opt('quality', 'low'), asked: true, volumes: { master: 0.85, engine: 0.84, effects: 0.8, voice: 0, music: 0 }, ...JSON.parse(opt('set', '{}')) }, sound: has('sound') });
@@ -88,8 +89,8 @@ try {
 
   if (!has('short')) {
     // the second one's line breaks, and comes back
-    lines[1].cut(); await wait('drives on alone', 0, '!g.state.scene.rival', 8); const was = await game<number>(1, 'g.state.car.s'); await look('broken'); check('the race goes on without the line', await game<number>(1, 'g.state.car.s') > was && await game(1, 'g.state.phase') === 'running'); lines[1].mend();
-    for (const i of [0, 1]) await wait('sees the other one again', i, 'g.state.scene.rival', 15); check('the line came back into the same race', true); await pages[0].waitForTimeout(600); await look('back');
+    dark = true; lines[1].cut(); await wait('drives on alone', 0, '!g.state.scene.rival', 8); const was = await game<number>(1, 'g.state.car.s'); await look('broken'); check('the race goes on without the line', await game<number>(1, 'g.state.car.s') > was && await game(1, 'g.state.phase') === 'running'); lines[1].mend();
+    for (const i of [0, 1]) await wait('sees the other one again', i, 'g.state.scene.rival', 15); check('the line came back into the same race', true); dark = false; await pages[0].waitForTimeout(600); await look('back');
     // the last metres
     await both((_, i) => game(i, `g.teleport(g.state.length - ${i ? 260 : 170}), 0`)); await wait('is home', 0, "g.state.screen === 'two'", 40); await pages[0].waitForTimeout(500); await look('first-home'); await wait('is home', 1, "g.state.screen === 'two'", 40); await wait('knows who has won', 0, 'g.duel.view().won'); await pages[0].waitForTimeout(900); await look('result');
     const views = await both((_, i) => game<any>(i, 'g.duel.view()')); check('both name the same winner', (views[0].won === 'me') === (views[1].won === 'other') && !!views[0].won, `${views[0].me.time.toFixed(2)} and ${views[1].me.time.toFixed(2)} s`);

@@ -136,7 +136,7 @@ class Fx implements Effects {
     if (scene.camera.cut) this.lens.cut(); this.lens.hide = !!scene.lens && dt === 0; // a photographer wipes the glass first
     this.lens.update(dt, open, this.air.rain, this.air.snow, car ? Math.abs(car.speed) : 0, this.hitWater, this.hitMud); this.hitWater = this.hitMud = 0;
     // a camera that rides with the car must see the car: what hangs between them is thinned. Replay cameras take it as it is
-    if (mode === 'replay' || mode === 'menu') { near[0] = 0.2; near[1] = 0.8; } else if (mode === 'chase' || mode === 'far') { near[0] = 3.2; near[1] = 8.5; } else { near[0] = 1.2; near[1] = 4; }
+    if (mode === 'replay' || mode === 'menu') { near[0] = 0.2; near[1] = 0.8; } else if (mode === 'chase' || mode === 'far') { near[0] = 2.5; near[1] = 7; } else { near[0] = 1.2; near[1] = 4; }
     if (car) {
       const c = scene.camera.pos, t = this.trail, k = Math.min(1, dt * 1.5); t[0] += (car.pos[0] - t[0]) * k; t[1] += (car.pos[1] - t[1]) * k; t[2] += (car.pos[2] - t[2]) * k;
       this.puffs.reverse = Math.hypot(car.pos[0] - c[0], car.pos[2] - c[2]) > Math.hypot(t[0] - c[0], t[2] - c[2]);
