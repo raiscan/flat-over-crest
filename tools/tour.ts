@@ -17,6 +17,7 @@ try {
     window.requestAnimationFrame = cb => hold.on ? queue.push(cb) : real(t => { hold.now = Math.max(hold.now, t); if (hold.on) queue.push(cb); else cb(hold.now); });
     (window as any).film = { hold(on: boolean) { hold.on = on; if (!on) for (const cb of queue.splice(0)) window.requestAnimationFrame(cb); }, waiting: () => queue.length, step(ms: number) { hold.now += ms; for (const cb of queue.splice(0)) cb(hold.now); } };
     localStorage.setItem('foc.v1.settings', JSON.stringify(settings)); Document.prototype.hasFocus = () => true;
+    localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 0, cups: {}, things: ['car:' + settings.car], fresh: [], given: 9999 })); // a car that is not the player's own would be swapped for another
   }, settings);
   await page.goto(`http://127.0.0.1:${opt('port', '5199')}/`); await until(page, () => (window as any).game?.state.ready);
   for (const id of list) {

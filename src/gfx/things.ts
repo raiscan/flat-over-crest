@@ -19,6 +19,7 @@ export const OWN = 'own:';
 /** pieces that are drawn out along a path, and what stands at its joints */
 const POSTS: Record<string, [name: string, every: number]> = { rail: ['rail_post', 1], fence: ['fence_post', 1], bridge_rail: ['bridge_post', 2], stair: ['step', 1] };
 const MOVES: Record<string, number> = { carp: 1, lamp_line: 2, cable: 3 };
+/** how high the model of a wall is, and how far it leans back for every metre of height */ const WALL_TOP = 1.1, WALL_LEAN = 0.22;
 /** where a thing gives off light: x y z in its own axes, reach, colour, how much, size of the flame's shade */
 const WARM = [1, 0.50, 0.20], ROSE = [1, 0.33, 0.17], COOL = [0.80, 0.92, 1];
 const LIGHTS: Record<string, { at: number[]; reach: number; color: number[]; much: number; size: number }[]> = {
@@ -101,7 +102,12 @@ export function pieces(stage: StageData): Map<string, One[]> {
     for (let i = 0; i <= last; i++) {
       const o = i * 3, k = i < last ? o : o - 3, dx = path[k + 3] - path[k], dy = path[k + 4] - path[k + 1], dz = path[k + 5] - path[k + 2], yaw = Math.atan2(-dz, dx), long = Math.hypot(dx, dz);
       if (post && (i % post[1] === 0 || i === last)) add(post[0], { x: path[o], y: path[o + 1], z: path[o + 2], yaw, seed });
-      if (i < last && long > 0.05 && name !== 'stair') add(name, { x: path[o] + dx / 2, y: path[o + 1] + dy / 2, z: path[o + 2] + dz / 2, yaw, sx: long * (name === 'cable' || name === 'lamp_line' ? 1 : 1.004), sy: name === 'cable' ? long / 14 : name === 'bank_wall' ? n : 1, sz: name === 'bank_wall' ? n : 1, rise: dy, seed: (seed + i * 0.382) % 1 });
+      if (i < last && long > 0.05 && name !== 'stair') {
+        // a wall leans back: where it grows, it slopes and turns a little, so that top and stones meet those of the next piece
+        const wall = name === 'bank_wall', h0 = p.tall?.[i] ?? n, h1 = p.tall?.[i + 1] ?? n, h = wall ? (h0 + h1) / 2 : 1, grows = wall ? (h1 - h0) * WALL_TOP : 0;
+        let open = 0; if (wall) for (const j of [i - 1, i + 1]) if (j >= 0 && j < last) { const ex = path[j * 3 + 3] - path[j * 3], ez = path[j * 3 + 5] - path[j * 3 + 2]; open = Math.max(open, (j > i ? 1 : -1) * (ex * dz - ez * dx) / (Math.hypot(ex, ez) * long) * WALL_LEAN * 0.6 * h); } // outside a bend the tops would part like the staves of a barrel
+        add(name, { x: path[o] + dx / 2, y: path[o + 1] + dy / 2, z: path[o + 2] + dz / 2, yaw: yaw - Math.atan2(grows * WALL_LEAN, long), sx: long * (name === 'cable' || name === 'lamp_line' ? 1 : 1.004) + 2 * open, sy: name === 'cable' ? long / 14 : h, sz: h, rise: dy + grows, seed: (seed + i * 0.382) % 1 });
+      }
     }
   }
   return all;

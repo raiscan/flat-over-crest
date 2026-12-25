@@ -194,11 +194,13 @@ export function dress(k: Kit, when: 'first' | 'last'): void {
   };
   /** fitted stones along the foot of everything the road was cut into */
   const walls = () => {
-    for (const side of [-1, 1]) { const shelf = side < 0 ? c.shelfL : c.shelfR, set = (s: number) => shelf[ix(s)] + 0.42, tall = (s: number) => rise(s, side, shelf[ix(s)] + 1.5); let a = NaN;
+    for (const side of [-1, 1]) { const shelf = side < 0 ? c.shelfL : c.shelfR, set = (s: number) => shelf[ix(s)] + 0.42, known = new Map<number, number>(), tall = (s: number) => { let t = known.get(s); if (t === undefined) known.set(s, t = rise(s, side, shelf[ix(s)] + 1.5)); return t; }; let a = NaN;
+      /** the stones follow the hillside: what it needs within two metres, evened out over eight, so that the top never climbs in a step */
+      const needs = (s: number) => clamp(Math.min(tall(s - 2), tall(s), tall(s + 2)) * 0.92 + 0.22, 0.6, 2.35), top = (s: number) => Math.round((needs(s - 4) + 2 * needs(s - 2) + 3 * needs(s) + 2 * needs(s + 2) + needs(s + 4)) / 9 * 1000) / 1000;
       for (let s = -84; s <= L + 170; s += 2) {
         const p = by(s, side, set(s) + 0.4), high = tall(s) > 0.62 && clearOf(p.x, p.z) > 0.35 && !onBranch(p.x, p.z, 2.4) && wetAt(p.x, p.z) < 0.6 && (free(s, s, side) || shelf[ix(s)] > 3); if (high && Number.isNaN(a)) a = s; if (high && s < L + 169 || Number.isNaN(a)) continue;
         const b = s - 2; for (let q = a; b - q > 5;) { const n = b - q < 18 ? b - q : 2 * rng.int(4, 7), S0 = q, S1 = q + n; let least = 1e9; for (let o = S0; o <= S1; o += 2) least = Math.min(least, tall(o)); const h = clamp(least * 0.92 + 0.22, 0.6, 2.35), path = run(S0, S1, o => side * (half(o, side) + set(o)));
-          line('bank_wall', path, (S0 + S1) / 2, side, { n: Math.round(h * 100) / 100 }); const solid = run(S0, S1, o => side * (half(o, side) + set(o) + 0.32)); solidRun(solid, 0.26, h, Hit.Wall); clearRun(solid, 0.8); take(S0, S1, side); q = S1; }
+          const tops: number[] = []; for (let o = S0; o <= S1; o += 2) tops.push(top(o)); if (side < 0) tops.reverse(); line('bank_wall', path, (S0 + S1) / 2, side, { n: Math.round(h * 100) / 100, tall: tops }); const solid = run(S0, S1, o => side * (half(o, side) + set(o) + 0.32)); solidRun(solid, 0.26, h, Hit.Wall); clearRun(solid, 0.8); take(S0, S1, side); q = S1; }
         a = NaN;
       } }
   };

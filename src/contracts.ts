@@ -160,6 +160,7 @@ export interface PropPlacement {
   /** for rivers of lava: half width and heat (0..1) at every point of the path */ wide?: number[];
   /** crowd size, random seed, height ... */
   n?: number;
+  /** walls that hold a hillside: how tall at every point of the path, where `n` is what stops a car */ tall?: number[];
   seed?: number;
 }
 
