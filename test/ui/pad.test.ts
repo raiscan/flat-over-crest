@@ -3,6 +3,7 @@ import { close, El, open, put } from './page.ts';
 import type { PadHost, PadMove, PadSigns } from '../../src/ui/types.ts';
 import { PAD_MOVES } from '../../src/ui/types.ts';
 import { keyGlyph, padKey, type Ctx } from '../../src/ui/core.ts';
+import { HowToScreen } from '../../src/ui/menus.ts';
 import { PadScreen } from '../../src/ui/pad.ts';
 
 let again: (() => void) | null = null;
@@ -17,6 +18,11 @@ test('every kind of controller is called by what is written on it', () => {
   expect(new Set((['hand', 'back', 'gearDown', 'camera'] as const).map(b => drawn(padKey('shapes', b)))).size).toBe(4); // cross, circle, square, triangle
   const ctx = { device: 'gamepad', signs: 'shapes' } as Ctx; expect(drawn(keyGlyph(ctx, 'ok'))).toBe(drawn(padKey('shapes', 'hand'))); expect((keyGlyph(ctx, 'tabR') as unknown as El).textContent).toBe('R1');
   ctx.device = 'keyboard'; expect((keyGlyph(ctx, 'ok') as unknown as El).textContent).toBe('Enter');
+});
+
+test('the spoiler stands among the controls only for whoever drives a car that has one', () => {
+  const rows = (car: string, signs: PadSigns = 'letters') => { const page = new HowToScreen({ device: 'gamepad', signs, host: { sound() {} }, settings: () => ({ car }), press() {}, back() {} } as unknown as Ctx); page.nav('right'); return (page.el as unknown as El).querySelector('.cols')!.textContent; };
+  expect(rows('teatime')).toContain('Horn \u00b7 SpoilerRB\u00b7 Press left stickB \u00b7 LHorn button'); expect(rows('teatime', 'plain')).toContain('Horn \u00b7 SpoilerB \u00b7 L'); for (const car of ['vesper', 'bock', 'twostep']) expect(rows(car)).not.toContain('Spoiler');
 });
 
 test('the page about the controller: nothing there, a new one, a lesson, and one it knows', () => {

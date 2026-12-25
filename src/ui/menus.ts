@@ -607,6 +607,8 @@ const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
   ['Pause \u00b7 Photo', k => [padKey(k, 'menu'), k !== 'plain' && '\u00b7 D-pad up'], 'Esc \u00b7 P', 'Pause button'],
   ['Hide display \u00b7 Full screen', () => ['\u2013'], 'H \u00b7 F', '\u2013'],
 ];
+/** instead of the horn alone, for whoever has chosen a car with a spoiler that moves: another row would not fit on a telephone */
+const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(k, 'horn'), k !== 'plain' && '\u00b7 Press left stick'], 'B \u00b7 L', 'Horn button'];
 
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
   return { s: 0, apex: 0, kind, dir, grade, mods, gap: 0, into: false, text: '', voice: [] };
@@ -619,10 +621,12 @@ export class HowToScreen implements Screen {
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
   private pads: HTMLElement[] = [];
+  private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
+    this.controls = CAR_SPEC[ctx.settings().car].pops ? CONTROLS.map(row => row[0] === 'Horn' ? SPOILER : row) : CONTROLS;
     const cols = h('div', 'cols rise');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
-    for (const [what, , keys, touch] of CONTROLS) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
+    for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -669,7 +673,7 @@ export class HowToScreen implements Screen {
   }
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
-    this.pads.forEach((cell, i) => { clear(cell); add(cell, CONTROLS[i]![1](this.ctx.signs)); });
+    this.pads.forEach((cell, i) => { clear(cell); add(cell, this.controls[i]![1](this.ctx.signs)); });
   }
   nav(input: NavInput): void {
     if (input === 'tabL' || input === 'tabR' || input === 'left' || input === 'right' || input === 'ok') { this.ctx.host.sound('move'); this.show(this.tab + 1); }
