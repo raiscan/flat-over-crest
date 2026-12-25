@@ -7,6 +7,12 @@ export function steerLock(speed: number, steering: Tuning["steering"]) {
   return steering.lock / (1 + steering.speedScale*speed*speed);
 }
 
+/** Behind the finish the robot holds the wheel: past the people and to a stop on the road, whatever bend comes next.
+ *  With nobody at the wheel two cars in three left the road there, some down the mountain. */
+export function homeward({ steer, brake }: Controls): Controls {
+  return { steer, throttle: 0, brake: Math.max(.5, brake), handbrake: 0, shiftUp: false, shiftDown: false };
+}
+
 export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit) {
   const { chassis, driver: cfg, steering, tyres, surfaces } = tuningFor(id,fit);
   skill = saturate(skill);

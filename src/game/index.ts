@@ -12,7 +12,7 @@ import { expect, Overtaken, tidy } from '../shared/files.ts';
 import { fitted } from '../shared/fit.ts';
 import { aidsOf } from '../shared/help.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
-import { createBot, createVehicle } from '../sim/index.ts';
+import { createBot, createVehicle, homeward } from '../sim/index.ts';
 import { drive, liftOf } from '../sim/tuning.ts';
 import { randomStage, stageById, STAGES } from '../stage/index.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
@@ -688,7 +688,7 @@ class Rally {
     if (state === 'running' || state === 'countdown' || state === 'intro') {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP));
     }
-    if (state === 'finished') controls = car.speed > 0.8 ? rolling : neutral;
+    if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     vehicle.step(STEP, controls, this.events);
 
     if (live && (state === 'intro' || state === 'countdown')) { /* see raceTime */ }

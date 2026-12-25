@@ -1,8 +1,8 @@
 import type { CarId, Fit, Ground, SimEvent, StageData } from '../contracts';
-import { createBot } from './driver';
+import { createBot, homeward } from './driver';
 import { createVehicle } from './vehicle';
 
-export { createBot, createVehicle };
+export { createBot, createVehicle, homeward };
 
 export function referenceTime(stage: StageData, ground: Ground, skill: number, id: CarId = 'vesper', fit?: Fit): number {
   const car = createVehicle(stage,ground,id,fit), bot = createBot(stage,skill,id,fit);

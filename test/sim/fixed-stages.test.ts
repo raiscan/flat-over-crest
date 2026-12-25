@@ -21,6 +21,8 @@ for (const spec of STAGES) {
       for (const r of [bot,easy]) {
         expect(r.impacts, id+' impacts').toBe(0);
         expect(r.off, id+' road departure near '+Math.round(r.worstAt)+' m').toBe(0);
+        expect(r.astray, id+' leaves the road behind the finish').toBe(0);
+        expect(r.upright && r.stop<195, id+' stops '+Math.round(r.stop)+' m behind the finish').toBeTrue();
       }
       times[id] = bot.time;
     }

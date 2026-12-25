@@ -1,6 +1,6 @@
 import { Hit, Surface, type CarId, type SimEvent, type SurfaceId, type VehicleState, type Ground, type StageData } from '../../src/contracts';
 import { LEVELS } from '../../src/shared/help';
-import { createBot, createVehicle } from '../../src/sim';
+import { createBot, createVehicle, homeward } from '../../src/sim';
 import { dt, fixture, gas, run, winding } from './fixture';
 
 export function slipAngle(c: VehicleState) {
@@ -102,7 +102,15 @@ export function lap(stage: StageData, ground: Ground, skill: number, easy = fals
     maxAir = Math.max(maxAir,c.airTime);
     maxSpeed = Math.max(maxSpeed,c.speed);
     for (const e of events) if (e.type==='impact') impacts++;
-    if (c.s >= r.length) return {time:(i+(r.length-previous)/(c.s-previous))*dt,maxD,off,worstAt,impacts,maxAir,maxSpeed};
+    if (c.s < r.length) continue;
+    const time = (i+(r.length-previous)/(c.s-previous))*dt;
+    let astray = 0; // and home: the robot brings the car to a stop, on the road
+    for (let n=0; n<60*30 && c.speed>.8; n++) {
+      v.step(dt,homeward(bot.control(c,dt)),events);
+      const k = Math.min(r.count-1,Math.max(0,Math.round(c.s-r.s0)));
+      astray = Math.max(astray,c.d-r.halfR[k],-c.d-r.halfL[k]);
+    }
+    return {time,maxD,off,worstAt,impacts,maxAir,maxSpeed,astray,stop:c.s-r.length,upright:!c.upsideDown};
   }
   throw Error(`Did not finish ${stage.spec.id} at skill ${skill}, s=${c.s} d=${c.d} peak=${maxD} at ${worstAt}`);
 }
