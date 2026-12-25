@@ -289,7 +289,7 @@ class Fx implements Effects {
       this.burst(now, SPECK.Drop, Math.round(260 * k), x, gy + 0.05, z, cv[0] * 0.35, 0, cv[2] * 0.35, 3.5 + 2 * k, 1.5, 4.5 + 2 * k, pal.water, 0.0016, 1.1, 1, 1, 0.8);
       this.burst(now, SPECK.Drop, Math.round(160 * k), x, gy + 0.05, z, cv[0] * 0.6, 0, cv[2] * 0.6, 6 + 2 * k, 0.3, 2.2, pal.water, 0.002, 0.8, 1, 1, 0.5);
       for (let i = 0; i < 10 * k; i++) { const a = this.rnd() * 6.2832, s = 1.5 + 3 * this.rnd(); this.puff(now, x, gy + 0.2, z, cv[0] * 0.45 + Math.cos(a) * s, 1.2 + 2.8 * this.rnd(), cv[2] * 0.45 + Math.sin(a) * s, gy, pal.water, 0.3 + 0.2 * this.rnd(), 1.4 + k * 0.8, 1.2 + 1.3 * this.rnd(), 1.3, 1, 2.2, -0.3); }
-      this.specks.add(now, SPECK.Ring, x, gy, z, 0, 0, 0, gy, 1.2 + k, 0.9, 1, 0, 0, 0.5, pal.water[0], pal.water[1], pal.water[2], this.rnd());
+      this.specks.add(now, SPECK.Ring, x, gy, z, 0, 0, 0, gy, 1.2 + k, 0.9, 1, 0, 0, 0.09, pal.water[0], pal.water[1], pal.water[2], this.rnd());
     } else if (e.type === 'land' && car) {
       const k = Math.max(0.3, Math.min(2.5, e.speed / 4));
       for (const w of car.wheels) {
