@@ -1,7 +1,7 @@
 import { Surface, type StageSpec } from '../../contracts.ts';
 import { coastOf } from '../coast.ts';
 import { boulder, log, sp, spruce, stick, stump } from '../kinds.ts';
-import { Isle, LAP, glade, lap, stretchAt } from '../lap.ts';
+import { Isle, glade, lap, stretchAt } from '../lap.ts';
 import type { Later } from '../places.ts';
 import { dressIsland } from './island-dress.ts';
 
@@ -29,7 +29,7 @@ export const island: Later = {
     spruce: [ELM, ASH, { ...spruce[0], weight: 0.35 }], pine: [ASH, ASH2, ELM], broad: [ASH, ASH2, ELM], young: [HEDGE], open: [], skirt: [HEDGE, sp('ash_02', 1, 0.25, 0.5, 0.1, 13, 0.08)],
     bush: gorse, fern, heath: [gorse[0], sp('heather', 1.6, 0.8, 1.5, 0, 0.53, 0.05), sp('sea_grass_01', 1, 0.8, 1.5, 0, 0.24)], stump, log, stick, rock: boulder,
   },
-  roads: [{ id: 'island-1', name: 'Tarrick Island', look: 'island_day', seed: 25, length: LAP, difficulty: 0.5 }],
+  roads: [{ id: 'island-1', name: 'Tarrick Island', look: 'island_day', seed: 25, length: 25000 /* LAP; said here because the files need each other */, difficulty: 0.5 }],
   looks: ['island_day'],
   names: [['Tarrick'], ['Island']], gap: ' ',
   land: spec => (u, v) => isle(spec).hills(u, v),

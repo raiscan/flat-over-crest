@@ -3,7 +3,7 @@ import { ground } from '../roads.ts';
 import { BIG, LANE, coast } from './coast.ts';
 import type { LaterLook } from './index.ts';
 
-const far = Object.fromEntries(Object.entries(BIG).map(([k, v]) => [k, Math.max(v, k === 'whitewall' ? 900 : 3200)]));
+const far = { ...Object.fromEntries(Object.keys(BIG).map(k => [k, 3200])), lighthouse: 9000, people: 420, rest: 700 };
 const old = coast.ground, sun = coast.airs.coast_sun!;
 
 /** One lap of a green island: how it looks. Stones, houses and water are those of the coast (./coast.ts); the road is mended, the grass is June's, and one sees farther */
@@ -14,7 +14,7 @@ export const island: LaterLook = {
   herds: [{ ...coast.herds[0], want: 9 }, { ...coast.herds[1], want: 4 }],
   cover: { as: 'col' }, fresh: 0.7,
   // at 200 km/h a wall that appears at 220 m is there in four seconds
-  sight: { wall: 4, sea_thorn: 3, gorse: 2.6, bracken: 2.2, fern: 1.6, heather: 2, boulder: 2, rock: 2 },
+  sight: { wall: 4, sea_thorn: 3, ash: 1.5, elm: 1.5, gorse: 2.6, bracken: 2.2, fern: 1.6, heather: 2, boulder: 2, rock: 2 },
   things: { models: 'coast', reach: far },
   extras: r => [new Seaside(r, { island_day: { sea: { swell: 0.7, length: 95, steep: [0.006, 0.014, 0.012, 0.004], caps: 0.012, streaks: 0, deep: [0.012, 0.045, 0.060], shallow: [0.04, 0.16, 0.15], clear: [1.1, 0.35, 0.3] }, spray: { high: 5, over: 0 }, beacon: { arms: 2, turn: 14, power: 0 } } })],
 };
