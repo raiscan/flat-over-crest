@@ -14,6 +14,7 @@ import type { Drawable, Renderer } from '../renderer.ts';
 import type { AirLook, GroundLook } from '../roads.ts';
 import type { Veil } from '../veil.ts';
 import { coast } from './coast.ts';
+import { island } from './island.ts';
 import { lava } from './lava.ts';
 import { noel } from './noel.ts';
 import { outback } from './outback.ts';
@@ -46,7 +47,8 @@ export interface LaterLook {
   /** where smoke rises: tops of the chimneys, at most 16. `usual` = those of the common cabins and barns */ chimneys?(props: readonly PropPlacement[], usual: Vec3[]): Vec3[];
   /** how thick the veils of dust are that the wind lifts far off, where the place is `like` the red hills; 1 = as thick as there */ veils?: number;
   extras?(r: Renderer): Extra[];
+  /** where one drives so fast that things must be seen earlier: how many times as far as usual, by the beginning of the name of a bush or a stone (src/gfx/flora.ts) */ sight?: Record<string, number>;
   /** the grass at the roadside is that of another place; lane = it also grows down the middle of the road */ cover?: { as: OldPlace; lane?: boolean };
 }
-export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback };
+export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback, island };
 export const lateLook = (place: string): LaterLook | undefined => LATE[place as LaterPlace];

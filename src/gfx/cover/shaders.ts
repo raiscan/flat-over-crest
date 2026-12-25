@@ -39,7 +39,7 @@ bool site(out Site s) {
   s.mask = textureLod(uTileM,uv,0.0);
   s.shape = textureLod(uTileS,uv,0.0);
   if (s.mask.r >= 0.748 || dot(s.shape.xy,s.shape.xy)>1.1 || s.mask.b>0.72 ||
-      texelFetch(uBlocked,ivec3(cell.x+(layer&1)*64,cell.y,layer>>1),0).r>0.0) return false;
+      texelFetch(uBlocked,ivec3(cell.x+(layer&1)*64,cell.y+((layer>>1)&1)*64,layer>>2),0).r>0.0) return false;
   // Follow the two actual terrain triangles, including the blend to the parent.
   vec2 f = fract(grid);
   ivec3 a = tileCell(cell+1,layer);
@@ -68,9 +68,9 @@ bool grow(Site s,out Plant p) {
   bool middle=uLane>0.5 && edge<-0.6; if (middle) edge=0.9;
   if (edge<0.0 || mass<0.055) return false;
   if (uClumps>0.5) {
-    vec3 c=cushion(s.xz); if (c.x<0.03 || s.r.w>saturate(mass*2.4)*(0.45+0.55*c.x) || edge<0.4 || s.mask.b>0.5) return false;
-    p.rush=0.0; p.swath=0.52; p.dry=saturate(0.42+0.5*c.z+0.2*s.q.y); p.high=(0.13+0.46*c.y)*sqrt(c.x)*(0.62+0.5*s.r.x);
-    p.root=soil(s,0.5)*0.5; p.leaf=mix(vec3(0.150,0.150,0.050),vec3(0.560,0.415,0.150),p.dry)*(0.5+0.65*s.q.x); return true;
+    vec3 c=cushion(s.xz); if (c.x<0.03 || s.r.w>saturate(mass*3.0)*(0.7+0.3*c.x) || edge<0.4 || s.mask.b>0.5) return false;
+    p.rush=0.0; p.swath=0.52; p.dry=saturate(0.42+0.5*c.z+0.2*s.q.y); p.high=(0.10+0.62*c.y)*sqrt(c.x)*(0.78+0.3*s.r.x);
+    p.root=soil(s,0.5)*0.5; p.leaf=mix(vec3(0.200,0.190,0.070),vec3(0.680,0.520,0.210),p.dry)*(0.62+0.55*s.q.x); return true;
   }
   float swath=vnoise(s.xz*0.51), tuft=vnoise(s.xz*3.15 + 5.0);
   float cluster=smoothstep(0.31,0.75,tuft*0.59+swath*0.41);

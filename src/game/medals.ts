@@ -4,6 +4,7 @@ import { stageById } from '../stage/stages.ts';
 
 /** seconds for gold, silver and bronze on the fixed stages; written by tools/medals.ts */
 export const MEDALS: Record<string, readonly [number, number, number]> = {
+  'island-1': [560, 640, 1500],
   'glen-1': [114.01, 141.26, 420.7],
   'glen-2': [152.26, 187.77, 562.86],
   'jarvi-1': [105.08, 130.41, 440.16],

@@ -4,7 +4,7 @@ import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
 import { buildLand } from './land.ts';
 import { writeNotes } from './notes.ts';
-import { RUNS, choosePlan, tryRoute, type Candidate } from './plan.ts';
+import { RUNS, choosePlan, drawnRoad, tryRoute, type Candidate } from './plan.ts';
 import { dress } from './props.ts';
 import { Collector, scatter } from './scatter.ts';
 import { assemble, listTiles, type TileId } from './tiles.ts';
@@ -53,7 +53,7 @@ async function withCrew(spec: StageSpec, crew: Helper[], say: Progress): Promise
   // every helper raises the same hills itself: quicker than one doing it and copying megabytes about
   const lands = Promise.all(crew.map(h => h.send({ type: 'land', spec }))); const land = buildLand(spec); await lands;
   say(0.2, LABELS.route);
-  const runs = Array.from({ length: RUNS }, (_, i) => i); let list = await share<number, Candidate | null>(crew, runs, (h, run) => h.send({ type: 'route', spec, run }), n => say(0.2 + (0.18 * n) / RUNS, LABELS.route));
+  const only = drawnRoad(spec, land), runs = Array.from({ length: RUNS }, (_, i) => i); let list = only ? [only] : await share<number, Candidate | null>(crew, runs, (h, run) => h.send({ type: 'route', spec, run }), n => say(0.2 + (0.18 * n) / RUNS, LABELS.route));
   if (!list.some(c => c)) list = await share<number, Candidate | null>(crew, Array.from({ length: 60 - RUNS }, (_, i) => i + RUNS), (h, run) => h.send({ type: 'route', spec, run }), () => {});
   const plan = choosePlan(spec, land, list), slim = { ...plan, land: null };
   await Promise.all(crew.map(h => h.send({ type: 'plan', plan: slim })));
@@ -64,7 +64,7 @@ async function withCrew(spec: StageSpec, crew: Helper[], say: Progress): Promise
 
 async function alone(spec: StageSpec, say: Progress): Promise<StageData> {
   say(0.02, LABELS.land); await breathe(); const land = buildLand(spec); say(0.12, LABELS.route); await breathe();
-  const list: (Candidate | null)[] = []; for (let r = 0; r < RUNS; r++) { list.push(tryRoute(spec, land, r)); if (r % 3 === 2) { say(0.12 + (0.2 * r) / RUNS, LABELS.route); await breathe(); } }
+  const only = drawnRoad(spec, land), list: (Candidate | null)[] = only ? [only] : []; for (let r = 0; r < RUNS && !only; r++) { list.push(tryRoute(spec, land, r)); if (r % 3 === 2) { say(0.12 + (0.2 * r) / RUNS, LABELS.route); await breathe(); } }
   if (!list.some(c => c)) for (let r = RUNS; r < 60; r++) list.push(tryRoute(spec, land, r));
   const plan = choosePlan(spec, land, list), carver = new Carver(plan), ids = listTiles(plan).flat(), raw: RawTile[] = [];
   for (let i = 0; i < ids.length; i++) { raw.push(carver.tile(ids[i].level, ids[i].ix, ids[i].iz)); if (i % 40 === 39) { say(0.32 + (0.48 * i) / ids.length, LABELS.tiles); await breathe(); } }

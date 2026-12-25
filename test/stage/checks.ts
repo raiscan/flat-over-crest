@@ -23,7 +23,7 @@ export function checkRoad(plan: Pick<Plan, 'spec' | 'track'>): string[] {
     if (r.halfL[i] < 2.6 || r.halfR[i] < 2.6 || r.halfL[i] + r.halfR[i] > 15) bad.push(`width at ${i}`);
   }
   if (minR < 8.4) bad.push(`radius ${minR.toFixed(1)}`); if (grade > P.maxGrade + 0.065) bad.push(`grade ${grade.toFixed(3)}`); if (bend > 0.95) bad.push(`leaves the ground at a crest that is not a jump: ${bend.toFixed(2)}`);
-  const near = selfDistance(r.x, r.z); if (near.d < Math.max(13, P.apart - 3)) bad.push(`road ${near.d.toFixed(1)} m from itself at ${near.i + r.s0} and ${near.j + r.s0}`);
+  const near = selfDistance(r.x, r.z); if (spec.place !== 'island' /* a lap ends where it began */ && near.d < Math.max(13, P.apart - 3)) bad.push(`road ${near.d.toFixed(1)} m from itself at ${near.i + r.s0} and ${near.j + r.s0}`);
   return bad;
 }
 
@@ -68,7 +68,7 @@ export function checkThings(st: StageData): string[] {
     if (woods.has(s.kind)) trees += s.count; else other += s.count; if (s.data.length !== s.count * 8 || s.data.some(v => !Number.isFinite(v))) bad.push(`${s.kind} data`);
     for (let i = 0; i < s.count; i++) { const x = s.data[i * 8], z = s.data[i * 8 + 2]; g.sample(x, z, hit); if (Math.abs(hit.d) < 12 && beyond(x, z) < 0.55) { bad.push(`${s.kind} on the road at ${hit.s.toFixed(0)}, ${hit.d.toFixed(1)}`); break; } }
   }
-  if (trees > 45000) bad.push(`${trees} trees`); if (other > 26500) bad.push(`${other} other things`);
+  if (trees > 45000) bad.push(`${trees} trees`); if (other > 26500 * Math.max(1, r.length / 9000)) bad.push(`${other} other things`);
   const C = st.colliders; for (let i = 0; i < C.circles.length; i += 5) { const free = beyond(C.circles[i], C.circles[i + 1]) - C.circles[i + 2]; if (free < 0.35) bad.push(`solid thing kind ${C.circles[i + 4]} only ${free.toFixed(2)} m from the road, s ${g.sample(C.circles[i], C.circles[i + 1], hit).s.toFixed(0)}`); }
   for (let i = 0; i < C.segments.length; i += 7) for (const e of [0, 2]) { const free = beyond(C.segments[i + e], C.segments[i + e + 1]) - C.segments[i + 4]; if (free < (C.segments[i + 6] === 8 ? 0.2 : 0.3)) { bad.push(`run kind ${C.segments[i + 6]} only ${free.toFixed(2)} m from the road, s ${g.sample(C.segments[i + e], C.segments[i + e + 1], hit).s.toFixed(0)}`); } }
   for (const p of st.props) { if (p.type === 'crowd') for (let i = 0; i < p.path!.length; i += 3) if (beyond(p.path![i], p.path![i + 2]) < 4.2) { bad.push(`spectators ${beyond(p.path![i], p.path![i + 2]).toFixed(1)} m from the road at ${p.s.toFixed(0)}`); break; } if (Math.abs(p.y - g.height(p.x, p.z)) > 0.5 && !/^(beast:lion|balloon|kopje)/.test(p.type) /* these lie on a rock, fly, or are the rock */ && !(p.type === 'parapet' && st.notes.some(n => n.kind === 'bridge' && Math.abs(n.apex - p.s) < 20))) bad.push(`${p.type} floats at ${p.s.toFixed(0)}`); }

@@ -69,11 +69,11 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const kit: Kit = { spec, track, land, ground, carver: c, L, rng: new Rng(spec.seed, 7373), props, zones, out, bends, half, at, ix, add, run, clearRun, solidRun, free, take, clearOf, wetAt, onBranch, level };
 
   // ---------------------------------------------------------------- start, finish, splits
-  for (const [type, s] of [['start', 0], ['finish', L]] as const) {
+  for (const [type, s] of (later?.drawn ? [['finish', L]] : [['start', 0], ['finish', L]]) as [string, number][]) { // one lap begins and ends under the same arch
     const p = at(s, 0); props.push({ type, x: p.x, y: road.y[ix(s)], z: p.z, yaw: p.psi, s, d: 0, n: Math.round((half(s, -1) + half(s, 1)) * 10) / 10 });
     for (const side of [-1, 1]) { const q = at(s, side * (half(s, side) + 1.1)); out.circle(q.x, q.z, 0.22, q.y + 4, Hit.Post); zones.push({ x: q.x, z: q.z, r: 2.5 }); take(s - 6, s + 6, side); }
   }
-  const splits = L > 2900 ? [Math.round(L / 3), Math.round((2 * L) / 3)] : [Math.round(L / 2)];
+  const splits = later?.drawn ? later.drawn.splits() : L > 2900 ? [Math.round(L / 3), Math.round((2 * L) / 3)] : [Math.round(L / 2)];
   for (const s of splits) { const side = free(s - 3, s + 3, 1) ? 1 : -1; add('split', s, side * (half(s, side) + 1.9), at(s, 0).psi + Math.PI, {}, 2.2); take(s - 4, s + 4, side); }
   // start control: tent, vans, flags
   const s0 = -34; for (const side of [-1, 1]) { add('flags', -8, side * (half(-8, side) + 2.4), at(-8, 0).psi, { n: 3 }); add('flags', L - 12, side * (half(L - 12, side) + 2.4), at(L - 12, 0).psi, { n: 3 }); }

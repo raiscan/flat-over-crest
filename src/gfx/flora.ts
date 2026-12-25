@@ -157,9 +157,11 @@ export class Flora implements Drawable {
     this.quad = g.mesh({ data: [{ bytes: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), stride: 8, attributes: [{ name: 'position', loc: 0, size: 2, type: 'f32', offset: 0 }] }], index: new Uint16Array([0, 1, 2, 0, 2, 3]) });
   }
 
-  async load(groups: ScatterGroup[], library: Library, atlasSize: number, step?: (d: number) => void) {
+  /** `sight`: how much farther than usual bushes, grass and stones are seen here, by the beginning of their name; trees never vanish, they turn into pictures */
+  async load(groups: ScatterGroup[], library: Library, atlasSize: number, step?: (d: number) => void, sight?: Record<string, number>) {
     const g = this.g; let done = 0;
     const got = await Promise.all(groups.map(async q => { const k = await library.get(q.kind); step?.(++done / groups.length); return { q, k }; })), good = got.filter((x): x is { q: ScatterGroup; k: Kind } => !!x.k && x.q.count > 0);
+    if (sight) for (const x of good) { const far = Object.keys(sight).find(n => x.k.name.startsWith(n)); if (far) x.k = { ...x.k, ends: [x.k.ends[0], x.k.ends[1] * Math.sqrt(sight[far]), x.k.ends[2] * sight[far]] }; }
     this.kinds = good.map(x => x.k); this.groups = good.map(x => ({ kind: x.k, data: x.q.data, count: x.q.count })); const total = good.reduce((a, x) => a + x.q.count, 0), rows = Math.max(1, Math.ceil(total * 2 / 4096)), data = this.data = new Float32Array(4096 * rows * 4);
     // sort by square of ground, so that whole squares can be skipped at once
     const cells = new Map<number, { kind: number; i: number }[]>();

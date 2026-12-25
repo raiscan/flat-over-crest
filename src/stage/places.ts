@@ -1,5 +1,6 @@
 import { Surface, type FIRST, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import { coast } from './place/coast.ts';
+import { island } from './place/island.ts';
 import { lava } from './place/lava.ts';
 import { noel } from './place/noel.ts';
 import { outback } from './place/outback.ts';
@@ -11,7 +12,7 @@ import type { Pool } from './place/plain.ts';
 import type { Land } from './land.ts';
 import type { Track } from './profile.ts';
 import type { Kit } from './props.ts';
-import type { SectionKind } from './route.ts';
+import type { Route, SectionKind } from './route.ts';
 
 export type OldPlace = (typeof FIRST)[number];
 
@@ -113,10 +114,12 @@ export interface Later {
    * Take the room you need with kit.free and kit.take, keep trees away with kit.add's last number or kit.zones, make it solid with kit.out
    */
   dress?(kit: Kit, when: 'first' | 'last'): void;
+  /** a road drawn by hand, that comes back to where it began: its line; half its width; where a humpback bridge throws the car up; crests on which it goes light (middle, half length, height); where the clock is read on the way */
+  drawn?: { route(): Route; half(s: number): number; bridge(): number; crests(): [number, number, number][]; splits(): number[] };
   /** Where a roadside camera should stand for the replay, best first: d metres right of the centre line, `up` above the ground, `look` = where the car comes into view. Only one every 70 m is used */
   film?(kit: Kit): { s: number; d: number; up: number; look: number }[];
 }
-export const LATER: Record<Exclude<PlaceId, OldPlace>, Later> = { noel, sakura, savanna, coast, lava, outback };
+export const LATER: Record<Exclude<PlaceId, OldPlace>, Later> = { noel, sakura, savanna, coast, lava, outback, island };
 
 
 export const PLACE: Record<PlaceId, PlaceParams> = {
@@ -175,5 +178,5 @@ export const PLACE: Record<PlaceId, PlaceParams> = {
     bend: [300, 1100, 120, 470], aside: 0, wide: 30, fall: 0.009, knolls: [23, 190], pull: 0.5, smooth: 1, fine: [2.6, 90], gullies: 1.5, bumpy: 0.7, bluff: 3.2, burns: 0,
     block: 120, edge: [30, 0.3], treeline: () => 1e6, skirts: 0, lush: 0.9, stones: 1.7, homes: 3,
   },
-  noel: noel.params, sakura: sakura.params, savanna: savanna.params, coast: coast.params, lava: lava.params, outback: outback.params,
+  noel: noel.params, sakura: sakura.params, savanna: savanna.params, coast: coast.params, lava: lava.params, outback: outback.params, island: island.params,
 };

@@ -9,6 +9,7 @@ import { IdList } from './ids.ts';
 import { LAMP_VIEW, LampShadow } from './lamps.ts';
 import { AO_BLUR_FRAGMENT, AO_FRAGMENT, LIGHT_FRAGMENT } from './light.ts';
 import { AIRS, GROUNDS, type AirLook } from './places.ts';
+import { lateLook } from './place/index.ts';
 import { ADAPT_FRAGMENT, DOWN_FRAGMENT, GRID_BLUR_FRAGMENT, GRID_FILL_FRAGMENT, finalFragment, METER_FRAGMENT, MOTION_FRAGMENT, NEIGHBOUR_FRAGMENT, TAA_FRAGMENT, TILE_FRAGMENT, DEFOCUS_FRAGMENT, UP_FRAGMENT } from './post.ts';
 import { MIRROR_FRAGMENT, Rear, REAR_VIEW } from './rear.ts';
 import { Probe, REFLECT_BLEND_FRAGMENT, REFLECT_FRAGMENT } from './reflect.ts';
@@ -116,7 +117,7 @@ export class Renderer {
       collect: (kind, i, v, ids) => { const base = ids.mark, count = t.list(ids, v.planes, v.planeCount, v.pos, kind === 'main' ? 1e9 : kind === 'shadow' ? (i === LAMP_VIEW ? 160 : 1200) : 900); slots[slot(kind, i)] = { base, count }; },
       draw: (pass, i, ids) => { const s = slots[slot(pass === 'g' ? 'main' : pass, i)]; t.draw(pass, ids, s.base, s.count, p => { this.underfoot?.(p); if (pass === 'probe') bindShadow(this.g, p, this.shadows.target.depth); else if (pass === 'g') { if (this.marks) this.marks.bind(p); else p.t('uTrackMap', this.black); } }); },
     });
-    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4)); this.things.push(this.flora);
+    this.flora?.dispose(); this.flora = new Flora(this.g, look.defines, () => this.shadows.target.depth); this.flora.walls = look.walls ?? null; await this.flora.load(stage.scatter, this.library, layerSize, d => step(0.6 + d * 0.4), lateLook(stage.spec.place)?.sight); this.things.push(this.flora);
     this.maps?.dispose(); this.maps = new WorldMaps(this.g, stage, (l, b) => t.drawFlat(l, b), this.flora.groups, this.air.sunGain > 0 ? this.sky.sunDir : null);
     this.shadows.fresh = true; this.reset = true; this.probe.restart();
   }

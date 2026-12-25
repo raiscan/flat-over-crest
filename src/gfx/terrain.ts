@@ -9,17 +9,17 @@ import { compileSurface, type SurfaceDef, type SurfacePrograms } from './surface
 import type { GroundLook } from './places.ts';
 
 const N2 = TILE_N * TILE_N;
-/** room in the table of tiles; the longest random stage (12 km) has about 3450 */
-const MOST = 4096;
+/** room in the table of tiles; the longest random stage (12 km) has about 3450, a lap of the island 6800 */
+const MOST = 8192;
 /** how far from the camera each level of detail reaches, metres */
 const REACH = [34, 150, 720, 3200, 1e9];
 
 /** shaders that need the ground's height at any place can use this: finest tile through a coarse lookup */
 export const TERRAIN_GLSL = `
 uniform highp sampler2DArray uTileH; uniform sampler2DArray uTileS; uniform sampler2DArray uTileM; uniform sampler2D uTileInfo;
-/* two tiles lie side by side in every layer: long stages have more than the 2048 layers most cards allow */
-ivec3 tileCell(ivec2 c, int tile) { return ivec3(c.x + (tile & 1) * ${TILE_N}, c.y, tile >> 1); }
-vec3 tileUV(vec2 grid, int tile) { return vec3((grid.x + 1.5 + float((tile & 1) * ${TILE_N})) / ${2 * TILE_N}.0, (grid.y + 1.5) / ${TILE_N}.0, float(tile >> 1)); }
+/* four tiles lie in every layer: long stages have more than the 2048 layers most cards allow */
+ivec3 tileCell(ivec2 c, int tile) { return ivec3(c.x + (tile & 1) * ${TILE_N}, c.y + ((tile >> 1) & 1) * ${TILE_N}, tile >> 2); }
+vec3 tileUV(vec2 grid, int tile) { return vec3((grid.x + 1.5 + float((tile & 1) * ${TILE_N})) / ${2 * TILE_N}.0, (grid.y + 1.5 + float(((tile >> 1) & 1) * ${TILE_N})) / ${2 * TILE_N}.0, float(tile >> 2)); }
 `;
 
 export const terrainSurface = (look: GroundLook): SurfaceDef => ({
@@ -43,12 +43,12 @@ export class Terrain {
 
   constructor(private g: Device, stage: StageData, private look: GroundLook, layers: { color: Tex; normal: Tex }) {
     this.layers = layers;
-    const t = stage.terrain, n = this.tiles = t.levels.reduce((a, l) => a + l.count, 0), layersOf2 = Math.ceil(n / 2); if (n > MOST) throw new Error(`Too much ground: ${n} tiles`);
+    const t = stage.terrain, n = this.tiles = t.levels.reduce((a, l) => a + l.count, 0), sheets = Math.ceil(n / 4); if (n > MOST) throw new Error(`Too much ground: ${n} tiles`);
     this.level = new Uint8Array(n); this.x0 = new Float32Array(n); this.z0 = new Float32Array(n); this.cell = new Float32Array(n);
     this.child = new Int32Array(n * 16).fill(-1); this.lo = new Float32Array(n * 16); this.hi = new Float32Array(n * 16);
-    this.heights = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N, depth: layersOf2, format: 'rg32f', filter: 'nearest', name: 'tile heights' });
-    this.shape = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N, depth: layersOf2, format: 'rgba16f', name: 'tile shape' });
-    this.mask = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N, depth: layersOf2, format: 'rgba8', name: 'tile mask' });
+    this.heights = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N * 2, depth: sheets, format: 'rg32f', filter: 'nearest', name: 'tile heights' });
+    this.shape = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N * 2, depth: sheets, format: 'rgba16f', name: 'tile shape' });
+    this.mask = g.texture({ kind: 'array', width: TILE_N * 2, height: TILE_N * 2, depth: sheets, format: 'rgba8', name: 'tile mask' });
     this.info = g.texture({ width: MOST, height: 2, format: 'rgba32f', filter: 'nearest', name: 'tile info' });
     this.load(t, stage.road);
     this.block = this.makeBlock();
@@ -77,7 +77,7 @@ export class Terrain {
           const dd = L.d[at + o]; shape[o * 4 + 2] = dd;
           const q = clamp(L.s[at + o] - road.s0, 0, road.count - 1.001), q0 = Math.floor(q), side = dd > 0 ? road.halfR : road.halfL; shape[o * 4 + 3] = Math.abs(dd) - (side[q0] + (side[q0 + 1] - side[q0]) * (q - q0)); // between two metres, or a painted edge turns into stairs
         }
-        const to = { x: (tile & 1) * TILE_N, z: tile >> 1, width: TILE_N }; g.upload(this.heights, h2, to); g.upload(this.shape, bytes, to); g.upload(this.mask, L.mask.subarray(at * 4, (at + N2) * 4), to);
+        const to = { x: (tile & 1) * TILE_N, y: ((tile >> 1) & 1) * TILE_N, z: tile >> 2, width: TILE_N, height: TILE_N }; g.upload(this.heights, h2, to); g.upload(this.shape, bytes, to); g.upload(this.mask, L.mask.subarray(at * 4, (at + N2) * 4), to);
         const p = parents?.get(this.key(Math.floor(ix / 4), Math.floor(iz / 4))) ?? -1, px = ((ix % 4) + 4) % 4, pz = ((iz % 4) + 4) % 4;
         info.set([ix * span, iz * span, L.cell, L.level], tile * 4); info.set([p, px * 16, pz * 16, 0], (MOST + tile) * 4);
         if (p >= 0) this.child[p * 16 + pz * 4 + px] = tile; else this.roots.push(tile);

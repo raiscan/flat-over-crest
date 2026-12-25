@@ -12,12 +12,12 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = ['outback'];
+export const UNFINISHED: readonly PlaceId[] = ['outback', 'island'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p));
 
 /** Light and weather. The graphics side has one definition per look; the generator only passes it through. */
@@ -33,6 +33,7 @@ export const LOOKS = [
   'coast_sun', 'coast_gale',
   'lava_dusk', 'lava_ash',
   'outback_low', 'outback_dust',
+  'island_day',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -331,8 +332,8 @@ export type SimEvent =
 
 export interface Vehicle {
   readonly state: VehicleState;
-  /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down */
-  place(s: number, d?: number, again?: boolean): void;
+  /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down. `fast`: already rolling at so many m/s */
+  place(s: number, d?: number, again?: boolean, fast?: number): void;
   /** null, as at the beginning: what the computer drives with. The medal times come from there */
   setAids(aids: Aids | null): void;
   setAutoGears(on: boolean): void;

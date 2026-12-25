@@ -4,7 +4,7 @@ import { Rng, hash01 } from '../shared/rng.ts';
 import { clamp, saturate, smoothstep } from '../shared/mathx.ts';
 import { type Carver } from './carve.ts';
 import { Stand } from './forest.ts';
-import { PLACE } from './places.ts';
+import { LATER, PLACE, type Later } from './places.ts';
 import { widest } from './profile.ts';
 import { SPECIES, type Species } from './species.ts';
 
@@ -50,10 +50,12 @@ class RoadDistance {
 }
 
 export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Collector): void {
-  const { plan } = c, { spec, land, track } = plan, P = PLACE[spec.place], S = SPECIES[spec.place], road = track.road, seed = spec.seed, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+  const { plan } = c, { spec, land, track } = plan, later = LATER[spec.place as keyof typeof LATER] as Later | undefined, P = PLACE[spec.place], S = SPECIES[spec.place], road = track.road, seed = spec.seed, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   const FAR = 1900, half = Math.ceil((land.reach + 700) / 64) * 64, dist = new RoadDistance(c, half + 1300), rng = new Rng(seed, 77);
   const pick = (list: Species[], r: number): Species => { let sum = 0; for (const s of list) sum += s.weight; r *= sum; for (const s of list) { r -= s.weight; if (r <= 0) return s; } return list[list.length - 1]; };
-  const blocked = (x: number, z: number, r: number) => { for (const q of keepClear) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + r) ** 2) return true; return false; };
+  // thousands of circles beside a long road: only those near by are asked, square by square
+  const squares = new Map<number, Zone[]>(), SQ = 24, sq = (i: number, j: number) => i * 65536 + j; if (keepClear.length > 4000) for (const q of keepClear) { const R = q.r + 8; for (let i = Math.floor((q.x - R) / SQ); i <= Math.floor((q.x + R) / SQ); i++) for (let j = Math.floor((q.z - R) / SQ); j <= Math.floor((q.z + R) / SQ); j++) { const k = sq(i, j), l = squares.get(k); if (l) l.push(q); else squares.set(k, [q]); } }
+  const blocked = (x: number, z: number, r: number) => { for (const q of squares.size && r <= 8 ? squares.get(sq(Math.floor(x / SQ), Math.floor(z / SQ))) ?? [] : keepClear) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + r) ** 2) return true; return false; };
   const onBranch = (x: number, z: number, r: number) => { for (const b of plan.branches) { if ((b.x[0] - x) ** 2 + (b.z[0] - z) ** 2 > 90 * 90) continue; for (let i = 0; i < b.count; i += 2) if ((b.x[i] - x) ** 2 + (b.z[i] - z) ** 2 < (b.half + r) ** 2) return true; } return false; };
   /** metres beyond the road's edge that must stay free of anything solid */
   const margin = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); let k = 0; for (let q = -12; q <= 12; q += 6) { const v = road.k[clamp(i + q, 0, road.count - 1)]; if (Math.abs(v) > Math.abs(k)) k = v; } const outside = k * d > 0; return Math.abs(k) > 0.004 && outside ? 2.6 : 1.7; };
@@ -63,7 +65,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   const setAt = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); return d < 0 ? c.setL[i] : c.setR[i]; };
 
   // ---------------------------------------------------------------- trees, in planted rows or natural spacing
-  const { skirts, lush, stones } = P, mostTrees = MAX_TREES - 400 - Math.ceil(road.count * 1.1 * Math.min(1, skirts)); // the small ones at the edge of the wood come later
+  const most = Math.round(MAX_OTHER * Math.max(1, later?.drawn ? road.length / 9000 : 1)), { skirts, lush, stones } = P, mostTrees = MAX_TREES - 400 - Math.ceil(road.count * 1.1 * Math.min(1, skirts)); // the small ones at the edge of the wood come later
   const budget = { trees: 0 }, cellSize = 64, reachCells = Math.ceil((half + 1200) / cellSize);
   // how many trees to keep at a distance from the road: full near it, thinning outwards but never to nothing
   const keepAt = (d: number) => d < 45 ? 1 : d < 110 ? 1 - 0.62 * smoothstep(45, 110, d) : d < 420 ? 0.38 - 0.3 * smoothstep(110, 420, d) : 0.08 - 0.055 * smoothstep(420, FAR, d);
@@ -117,7 +119,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   // ---------------------------------------------------------------- smaller things, in a band along the road
   let small = 0;
   const put = (list: Species[], x: number, z: number, solid: HitKind | -1, scaleMul = 1, sink = 0.04, wetToo = false): boolean => {
-    if (!list.length || small >= MAX_OTHER) return false;
+    if (!list.length || small >= most) return false;
     ground.sample(x, z, hit); const e = edgeAt(hit.s, hit.d); if (hit.wet > 0.82 && !wetToo) return false;
     if (hit.ny < (list === S.rock ? 0.8 : list === S.stick || list === S.log || list === S.stump ? 0.86 : 0)) return false; // neither loose blocks nor dead wood rest on a cut face
     const s = pick(list, rng.next()), scale = (s.scale[0] + (s.scale[1] - s.scale[0]) * dpow(rng.next(), 1.4)) * scaleMul, rad = s.radius * scale;
@@ -166,7 +168,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   }
   // farther out: heather, boulders and young trees over the open ground
   const wide = land.reach + 80;
-  for (let t = 0; t < 26000 * lush && small < MAX_OTHER * 0.96; t++) {
+  for (let t = 0; t < 26000 * lush * (most / MAX_OTHER) && small < most * 0.96; t++) {
     const x = rng.range(-wide, wide), z = rng.range(-wide, wide), near = dist.at(x, z); if (near < 16 || near > 170 || rng.next() > 1.25 - near / 170) continue;
     const h = ground.height(x, z), f = c.forest.at(x, z, h), q = N.fbm(x / 34, z / 34, 2), w = rng.next();
     if (w < 0.2 * stones && q > -0.1) put(S.rock, x, z, -1, 1.25, 0.16); else if (f < 0.25 && q > 0) put(w < 0.7 ? S.heath : S.fern, x, z, -1, 1.1); else if (f > 0.5 && q > 0.1) put(w < 0.8 ? S.fern : S.log, x, z, -1); else if (w > 0.93 && f < 0.3) put(S.young, x, z, -1);

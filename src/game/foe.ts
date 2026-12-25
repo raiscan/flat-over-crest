@@ -6,6 +6,7 @@
 import type { CarId, Controls, Ground, HelpLevel, RivalFrame, SimEvent, StageData, Vehicle, VehicleState } from '../contracts.ts';
 import type { Foe } from '../shared/foes.ts';
 import { fitted } from '../shared/fit.ts';
+import { factsOf } from '../shared/places.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { createBot, createVehicle } from '../sim/index.ts';
 import { tuningFor } from '../sim/tuning.ts';
@@ -50,6 +51,7 @@ export class FoeDriver {
   /** how long it has been stuck behind somebody */ private blocked = 0;
   /** nose to tail behind a parked car on a narrow road: seconds left of going backwards with the nose to the free side (above 3), and of creeping past */ private around = 0;
   /** until when it sounds the horn, and before when not again */ private horn = 0; private hush = 6;
+  /** metres of head start on a lap: it is out in front and is hunted down */ readonly ahead: number;
   private moved = true; private cut = false; private sample = -1; private told = 0;
 
   /** `mercy`: see mercyFor; with any at all it does not snatch the race away at the very end */
@@ -58,7 +60,7 @@ export class FoeDriver {
     const vehicle = this.vehicle = createVehicle(stage, ground, who.car); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     vehicle.setAutoGears(true); this.bot = createBot(stage, 0.92, who.car); this.look = tuningFor(who.car).driver;
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
-    vehicle.place(0, this.at = this.fit(0, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
+    this.ahead = factsOf(stage.spec.place)?.lap?.ahead ?? 0; vehicle.place(this.ahead, this.at = this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: fitted('team', stage.spec), ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };
   }
 
@@ -100,7 +102,9 @@ export class FoeDriver {
     const car = this.vehicle.state, { road } = this.stage, { cheek } = this.who, gap = car.s - me.s, v = Math.max(0, car.speed), closing = v - Math.max(0, me.speed), d = car.d;
     // in front it takes its time, far in front it nearly waits; behind it tries harder, far behind as hard as it can
     const { pace } = this, last = this.mercy > 0 && road.length - me.s < 450;
-    let haste = gap > 0 ? pace * (1 - 0.6 * smoothstep(5, 160, gap)) * (last ? 0.9 : 1) : last ? pace : lerp(Math.min(1, pace * 1.06), this.spurt, smoothstep(12, 170, -gap));
+    // with a head start it means to stay ten seconds in front, and a little less with every kilometre
+    const lead = gap - (this.ahead && 10 * Math.max(this.ahead / 10, v) * saturate(1 - me.s / (0.75 * road.length)));
+    let haste = lead > 0 ? pace * (1 - 0.6 * smoothstep(5, 160, lead)) * (last ? 0.9 : 1) : last ? pace : lerp(Math.min(1, pace * 1.06), this.spurt, smoothstep(12, 170, -lead));
 
     // whoever is in the way is passed on the side with more room, and it does not change its mind close behind them or in the middle of a bend; who is quicker is let through
     const bend = Math.abs(road.k[clamp(Math.round(car.s + v * 0.5 - road.s0), 0, road.count - 1)]!), calm = bend * v * v < 2.5, near = Math.abs(d - me.d) < 1.9, behind = gap < -LONG * 0.8;

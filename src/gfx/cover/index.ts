@@ -66,29 +66,29 @@ function mesh(g: Device, v: number[], idx: number[], count: number): Pattern {
 function obstacles(g: Device, stage: StageData) {
   const s = stage.colliders.segments, levels = stage.terrain.levels.slice(0, 2);
   const depth = levels.reduce((n, l) => n + l.count, 0);
-  const pairs = Math.ceil(depth / 2), data = new Uint8Array(pairs * 8192); // two tiles side by side, like the ground's own pictures
-  let layer = 0;
+  const sheets = Math.ceil(depth / 4), data = new Uint8Array(sheets * 16384); // four tiles in a sheet, like the ground's own pictures
+  let first = 0;
   for (const l of levels) {
-    const step = l.cell, span = step * 64;
-    for (let i = 0; i < l.count; i++, layer++) {
-      const x = l.ix[i] * span, z = l.iz[i] * span;
-      for (let j = 0; j < s.length; j += 7) {
-        const ax = s[j] - x, az = s[j + 1] - z, bx = s[j + 2] - x, bz = s[j + 3] - z;
-        const r = s[j + 4] + step * 0.71 + 0.07;
-        if (Math.max(ax, bx) < -r || Math.min(ax, bx) > span + r || Math.max(az, bz) < -r || Math.min(az, bz) > span + r) continue;
-        const dx = bx - ax, dz = bz - az, inv = 1 / Math.max(0.0001, dx * dx + dz * dz);
-        const left = Math.max(0, Math.floor((Math.min(ax, bx) - r) / step)), right = Math.min(63, (Math.max(ax, bx) + r) / step);
-        for (let b = Math.max(0, Math.floor((Math.min(az, bz) - r) / step)); b <= Math.min(63, (Math.max(az, bz) + r) / step); b++) {
-          for (let a = left; a <= right; a++) {
+    const step = l.cell, span = step * 64, key = (x: number, z: number) => (x + 4096) * 8192 + z + 4096, tiles = new Map<number, number>();
+    for (let i = 0; i < l.count; i++) tiles.set(key(l.ix[i], l.iz[i]), first + i);
+    for (let j = 0; j < s.length; j += 7) {
+      const r = s[j + 4] + step * 0.71 + 0.07, dx = s[j + 2] - s[j], dz = s[j + 3] - s[j + 1], inv = 1 / Math.max(0.0001, dx * dx + dz * dz);
+      const x0 = Math.min(s[j], s[j + 2]) - r, x1 = Math.max(s[j], s[j + 2]) + r, z0 = Math.min(s[j + 1], s[j + 3]) - r, z1 = Math.max(s[j + 1], s[j + 3]) + r;
+      for (let tz = Math.floor(z0 / span); tz <= Math.floor(z1 / span); tz++) for (let tx = Math.floor(x0 / span); tx <= Math.floor(x1 / span); tx++) {
+        const tile = tiles.get(key(tx, tz)); if (tile === undefined) continue;
+        const x = tx * span, z = tz * span, ax = s[j] - x, az = s[j + 1] - z, right = Math.min(63, (x1 - x) / step), base = (tile >> 2) * 16384 + ((tile >> 1) & 1) * 8192 + (tile & 1) * 64;
+        for (let b = Math.max(0, Math.floor((z0 - z) / step)); b <= Math.min(63, (z1 - z) / step); b++) {
+          for (let a = Math.max(0, Math.floor((x0 - x) / step)); a <= right; a++) {
             const u = (a + 0.5) * step - ax, v = (b + 0.5) * step - az, t = Math.max(0, Math.min(1, (u * dx + v * dz) * inv));
-            if ((u - t * dx) ** 2 + (v - t * dz) ** 2 < r * r) data[(layer >> 1) * 8192 + b * 128 + (layer & 1) * 64 + a] = 255;
+            if ((u - t * dx) ** 2 + (v - t * dz) ** 2 < r * r) data[base + b * 128 + a] = 255;
           }
         }
       }
     }
+    first += l.count;
   }
-  const tex = g.texture({ kind: 'array', width: 128, height: 64, depth: pairs, format: 'r8', filter: 'nearest', name: 'cover exclusions' });
-  g.upload(tex, data, { depth: pairs });
+  const tex = g.texture({ kind: 'array', width: 128, height: 128, depth: sheets, format: 'r8', filter: 'nearest', name: 'cover exclusions' });
+  g.upload(tex, data, { depth: sheets });
   return tex;
 }
 

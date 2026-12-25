@@ -131,7 +131,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
   }
 
-  function place(s: number, d = 0, again = true) {
+  function place(s: number, d = 0, again = true, fast = 0) {
     const r = stage.road, idx = clamp(s-r.s0,0,r.count-1.000001);
     const i = Math.floor(idx), t = idx-i;
     along = Math.round(idx);
@@ -149,7 +149,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
-    axes(); suspension(true); publish();
+    axes();
+    if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = 3; }
+    suspension(true); publish();
   }
 
   // Floor, sill and roof probes catch a bottomed suspension or a rollover.

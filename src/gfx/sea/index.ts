@@ -43,7 +43,7 @@ export class Sea implements Drawable {
   constructor(private r: Renderer, stage: StageData, readonly coast: Coast, readonly look: SeaLook) {
     const g = r.g; this.p = seaPrograms(g); this.k = 2 * Math.PI / look.length; const w = Math.sqrt(G * this.k); this.pace = [w, w * Math.sqrt(1.31), w * Math.sqrt(0.79)];
     const t = { kind: 'array', width: SIZE, height: SIZE, depth: TILES, format: 'rgba16f', levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4 } as const; this.a = g.texture({ ...t, name: 'waves' }); this.b = g.texture({ ...t, name: 'waves, moved' }); for (let i = 0; i < TILES; i++) this.targets.push(g.target([this.a, this.b], null, { layer: i }));
-    const s = this.shore = traceSwell(coast, Math.ceil((stage.spec.length * 0.36 + 1500) / 256) * 256, 512, this.k); this.swell = g.texture({ width: s.n, height: s.n, format: 'rgba32f', name: 'swell' }); g.upload(this.swell, s.data);
+    const s = this.shore = traceSwell(coast, coast.half || Math.ceil((stage.spec.length * 0.36 + 1500) / 256) * 256, coast.half > 4000 ? 1024 : 512, this.k); this.swell = g.texture({ width: s.n, height: s.n, format: 'rgba32f', name: 'swell' }); g.upload(this.swell, s.data);
     this.lace = lace(g); this.waters = new Waters(coast); this.raise(new Rng(stage.spec.seed, 7117));
     const n = CELLS + 1, v = new Float32Array(n * n * 2), idx = new Uint16Array(CELLS * CELLS * 6); for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++) { v[o++] = i; v[o++] = j; }
     for (let j = 0, o = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) { const a = j * n + i, b = a + 1, c = a + n, d = c + 1; idx[o++] = a; idx[o++] = c; idx[o++] = d; idx[o++] = a; idx[o++] = d; idx[o++] = b; }

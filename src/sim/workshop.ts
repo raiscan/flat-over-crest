@@ -164,7 +164,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
 
   return Object.assign(Object.create(car) as Vehicle, {
     strain, tuning: live,
-    place(s: number, d?: number) { car.place(s,d); lastX = c.vel[0]; lastZ = c.vel[2]; calm = .3; },
+    place(s: number, d?: number, _again?: boolean, fast?: number) { car.place(s,d,true,fast); lastX = c.vel[0]; lastZ = c.vel[2]; calm = .3; },
     step(dt: number, controls: Controls, events: SimEvent[]) {
       const s = (f: FaultId) => ills[f] ?? 0, v = Math.abs(c.speed); time += dt;
       // hot engine, hot brakes, damp wires: the driver asks, the car gives what it can

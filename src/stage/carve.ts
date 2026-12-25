@@ -372,7 +372,7 @@ export class Carver {
         }
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
-        if (coast && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.middle(D[o], S[o] - road.s0, x, z);
+        if (coast?.lane && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.middle(D[o], S[o] - road.s0, x, z);
         else if (this.powder && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.powder[clamp(Math.round(S[o] - road.s0), 0, road.count - 1)]; // the picture shows from this where the dust lies
       }
     }

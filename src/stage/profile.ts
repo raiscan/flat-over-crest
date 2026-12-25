@@ -4,8 +4,8 @@ import { Noise2 } from '../shared/noise.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { hillHeight, type Land } from './land.ts';
-import { PLACE } from './places.ts';
-import { RUN_UP, naturalSpeed, selfDistance, traceRoute, type Line, type Route } from './route.ts';
+import { LATER, PLACE, type Later } from './places.ts';
+import { RUN_OUT, RUN_UP, naturalSpeed, selfDistance, traceRoute, type Line, type Route } from './route.ts';
 
 export interface Jump { s: number; size: number }
 export interface Track { road: RoadData; speed: Float32Array; ground: Float32Array; jumps: Jump[]; route: Route; /** how far the land beside the road is lifted or lowered to meet it */ raise: Float32Array }
@@ -46,8 +46,9 @@ function jumpShape(t: number, size: number): number {
 }
 
 export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
-  const P = PLACE[spec.place], line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
+  const P = PLACE[spec.place], drawn = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
   const ground = new Float32Array(n), w = new Float32Array(n), L = route.length;
+  if (drawn) for (const [a, whole] of [[line.x, 0], [line.z, 0], [line.psi, 2 * Math.PI]] as const) { let off = a[RUN_UP + L] - a[RUN_UP]; if (whole) off -= whole * Math.round(off / whole); for (let i = 0; i < n; i++) a[i] -= off * (i - RUN_UP) / L; } // what is left over after a whole lap, a hand's breadth, is shared out along the way
   for (let i = 0; i < n; i++) {
     // average over the width of the road, otherwise a single hump under the middle decides
     const cs = dcos(line.psi[i]), sn = dsin(line.psi[i]); let h = 0; for (const o of [-5, 0, 5]) h += hillHeight(land, line.x[i] + cs * o, line.z[i] - sn * o); h /= 3;
@@ -81,6 +82,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   }
   list.sort((a, b) => b.score - a.score);
   for (const q of list) { if (jumps.length >= want) break; if (jumps.some(j => Math.abs(j.s + RUN_UP - q.i) < 380)) continue; jumps.push({ s: q.i - RUN_UP, size: jumps.length === 0 ? spec.leap ?? 1.12 : rng.range(0.62, 0.95) }); }
+  if (drawn) { jumps.push({ s: Math.round(drawn.bridge()), size: 1.15 }); for (const [s, half, high] of drawn.crests()) for (let i = Math.max(0, Math.ceil(s - half) + RUN_UP); i <= Math.min(n - 1, s + half + RUN_UP); i++) { const t = (i - RUN_UP - s) / half, q = 1 - t * t; y[i] += high * q * q; } }
   const raise = new Float32Array(n); for (let i = 0; i < n; i++) raise[i] = 0.45 * (y[i] - ground[i]);
   blur(raise, 12);
   for (const j of jumps) {
@@ -88,19 +90,21 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
     for (let q = i - 53; q <= i + 84; q++) if (q >= 0 && q < n) { const b = jumpShape(q - i, j.size); y[q] += b; raise[q] += b; }
   }
   jumps.sort((a, b) => a.s - b.s);
+  /** start and finish lie on the same piece of road: there both have to be the same */
+  const close = (a: Float32Array | Float64Array) => { const m = RUN_UP + RUN_OUT; if (drawn) for (let i = 0; i <= m; i++) { const j = i + L, v = lerp(a[j], a[i], smoothstep(0, m, i)); a[i] = a[j] = v; } }; close(y); close(raise);
   for (let i = 0; i < n; i++) { yy[i] = y[i]; grade[i] = (y[Math.min(n - 1, i + 1)] - y[Math.max(0, i - 1)]) / (Math.min(n - 1, i + 1) - Math.max(0, i - 1)); }
   speed = naturalSpeed(line.k, grade, P, RUN_UP);
 
   // ---- width and banking
-  const halfL = new Float32Array(n), halfR = new Float32Array(n), bank = new Float32Array(n), surface = new Uint8Array(n).fill(P.surface), base = lerp(P.half[0], P.half[1], spec.difficulty);
+  const halfL = new Float32Array(n), halfR = new Float32Array(n), bank = new Float32Array(n), surface = new Uint8Array(n).fill(P.surface), usual = lerp(P.half[0], P.half[1], spec.difficulty);
   for (let i = 0; i < n; i++) {
-    const s = i - RUN_UP, wide = 0.45 * Math.max(smoothstep(60, 0, s), smoothstep(L - 40, L + 20, s)), slow = noise.at(s / 95, 7.7) * 0.28;
-    // the inside of a corner gets cut wider by everyone who drives there
+    const s = i - RUN_UP, wide = drawn ? 0 : 0.45 * Math.max(smoothstep(60, 0, s), smoothstep(L - 40, L + 20, s)), slow = noise.at(s / 95, 7.7) * 0.28;
+    const base = drawn ? drawn.half(s) : usual; // the inside of a corner gets cut wider by everyone who drives there
     const kk = line.k[i], inside = 0.9 * saturate(Math.abs(kk) * 14) + 0.7 * saturate((Math.abs(kk) - 0.05) * 22);
     halfL[i] = base + wide + slow + (kk > 0 ? inside : inside * 0.35); halfR[i] = base + wide - slow * 0.6 + (kk < 0 ? inside : inside * 0.35);
     bank[i] = clamp(kk * 2.6, -0.055, 0.055);
   }
-  for (const a of [halfL, halfR, bank]) for (let r = 0; r < 3; r++) blur(a, 5);
+  for (const a of [halfL, halfR, bank]) for (let r = 0; r < 3; r++) blur(a, drawn ? 11 : 5); for (const a of [halfL, halfR, bank]) close(a);
   return { road: { count: n, s0: line.s0, length: L, x: line.x, y: yy, z: line.z, psi: line.psi, k: line.k, grade, bank, halfL, halfR, surface }, speed, ground, jumps, route, raise };
 }
 

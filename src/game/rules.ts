@@ -4,6 +4,8 @@ import type { Medal, StagePreview } from '../ui/types.ts';
 
 export const STEP = 1 / 120;
 export const COUNTDOWN = 5;
+/** on a lap: seconds between a big crash and being back on the road */
+export const DAZED = 1.4;
 export const INTRO = 2.5;
 
 export function lineTime(before: number, after: number, line: number, time: number, dt: number): number {

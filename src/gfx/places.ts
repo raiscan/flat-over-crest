@@ -19,7 +19,7 @@ export const GROUNDS: Record<PlaceId, GroundLook> = {
   terra: ground([0.30, 0.17, 0.085], 0.85, [ // film turns bright red into salmon, so the earth is mixed a little towards orange
     { name: 'dirt_red', size: 2.4, bump: 1, tint: [0.80, 1.04, 0.72] }, { name: 'dirt_red_loose', size: 2.2, bump: 1, tint: [0.84, 1.06, 0.66] }, { name: 'dirt_red', size: 2.4, bump: 0.7, tint: [0.74, 0.96, 0.66] }, { name: 'grass_dry', size: 2.4, bump: 1, tint: [1.0, 0.92, 0.72] },
     { name: 'sand_red', size: 2.6, bump: 1, tint: [0.70, 0.90, 0.68] }, { name: 'dirt_red_loose', size: 2.0, bump: 1, tint: [0.68, 0.92, 0.64] }, { name: 'rock_red', size: 4, bump: 1, tint: [0.78, 0.95, 0.84] }, { name: 'grass_dry', size: 3.1, bump: 1, tint: [0.92, 0.82, 0.58] }], LOOSE_ROAD, { DRY: 1, TRACK: '0.20', SINK: '0.34' /* far trees sit lower: their thin stems cannot be seen from there, and the crowns would float like balloons */ }),
-  noel: LATE.noel.ground, sakura: LATE.sakura.ground, savanna: LATE.savanna.ground, coast: LATE.coast.ground, lava: LATE.lava.ground, outback: LATE.outback.ground,
+  noel: LATE.noel.ground, sakura: LATE.sakura.ground, savanna: LATE.savanna.ground, coast: LATE.coast.ground, lava: LATE.lava.ground, outback: LATE.outback.ground, island: LATE.island.ground,
 };
 
 export const AIRS = {
@@ -34,5 +34,5 @@ export const AIRS = {
   col_clear: { sky: 'col_clear', sunSide: -0.9, skyGain: 1, sunGain: 2.6, sun: [1.1, 1, 0.85], sunSize: 0.8, fog: { density: 0.0009, falloff: 0.01, haze: 0.00013, tint: [0.92, 1, 1.1], extinction: [0.86, 1, 1.18], g: 0.75, sun: 0.7, banks: 0.4 }, wet: 0.85, rain: 0, snow: 0, wind: 0.3, exposure: 1.3, adapt: 0.4, grade: grade(1.48, 1.06, 0.01), lamps: 0 },
   terra_low: { sky: 'terra_low', sunSide: -0.95, skyGain: 1, sunGain: 3.4, sun: [1.36, 0.96, 0.58], sunSize: 0.7, tint: [1.24, 0.97, 0.93], fog: { density: 0.0011, falloff: 0.015, haze: 0.0004, tint: [1, 0.97, 0.92], extinction: [0.9, 1, 1.12], g: 0.76, sun: 1.1, banks: 0 }, wet: 0, rain: 0, snow: 0, wind: 0.35, exposure: 1.25, adapt: 0.4, grade: grade(1.45, 1.06, 0.04), lamps: 0 },
   terra_noon: { sky: 'terra_noon', sunSide: 1.3, skyGain: 1.35, sunGain: 3.6, sun: [1.08, 1, 0.86], sunSize: 0.55, fog: { density: 0.0004, falloff: 0.012, haze: 0.00018, tint: [0.94, 0.98, 1.02], extinction: [0.9, 1, 1.12], g: 0.7, sun: 0.75, banks: 0 }, wet: 0, rain: 0, snow: 0, wind: 0.3, exposure: 1.3, adapt: 0.4, grade: grade(1.42, 1.04, 0.02), lamps: 0 },
-  ...LATE.noel.airs, ...LATE.sakura.airs, ...LATE.savanna.airs, ...LATE.coast.airs, ...LATE.lava.airs, ...LATE.outback.airs,
+  ...LATE.noel.airs, ...LATE.sakura.airs, ...LATE.savanna.airs, ...LATE.coast.airs, ...LATE.lava.airs, ...LATE.outback.airs, ...LATE.island.airs,
 } as Record<LookId, AirLook>;

@@ -3902,12 +3902,12 @@
       ],
       "colorVariation": {
         "hueDegrees": [
-          30,
-          48
+          46,
+          64
         ],
         "brightness": [
-          0.55,
-          0.78
+          0.46,
+          0.66
         ]
       }
     },
@@ -3945,12 +3945,12 @@
       ],
       "colorVariation": {
         "hueDegrees": [
-          28,
-          50
+          46,
+          64
         ],
         "brightness": [
-          0.55,
-          0.8
+          0.46,
+          0.66
         ]
       }
     },
@@ -3988,12 +3988,12 @@
       ],
       "colorVariation": {
         "hueDegrees": [
-          4,
-          22
+          10,
+          26
         ],
         "brightness": [
-          0.62,
-          0.85
+          0.7,
+          0.95
         ]
       }
     }
