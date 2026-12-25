@@ -4,6 +4,7 @@
  * A view is  g<group>:<metres before>            the driver's eye on the road, looking along it (the metres nearest to one from which the group is seen)
  *            g<group>:look:<metres before>:<fov> from the road, but looking at the group
  *            a<animal>:<angle>,<up>,<metres>[,<fov>]  round one animal: 0 = from the front, 90 = its right side
+ *            acroc2:<...>                     the same for the third crocodile
  *            b<flock>:<angle>,<up>,<metres>[,<fov>[,<bird>]]  a bird of a flock (the list of flocks is printed first)
  *            f<flock>:<metres before>            the driver's eye before a flock
  *            all                                 every group once, as the driver first sees it well
@@ -18,14 +19,14 @@ mkdirSync(dirname(out), { recursive: true }); const browser = await launch(), fi
 try {
   const page = await openPage(browser, `http://127.0.0.1:${opt('port', '5199')}/?bench=1&w=${w}&h=${h}&scale=${scale}&stage=${stage}&with=cover,props&car=vesper${live ? '&live=1' : ''}&${query}`, w, h);
   const groups = await page.evaluate(async ([car, horn, lamps]) => {
-    const b = (window as any).bench, m = await import(/* @vite-ignore */ `${location.origin}/part/src/gfx/animals/index.ts`), a = m.createAnimals(b.r); await a.load(b.stage, b.ground); await b.r.g.finishPrograms(); b.r.things.push(a); b.parts.animals = a; b.horn = horn; b.before.push((dt: number) => a.update(dt, b.r.time, b.scene.car, b.horn));
+    (window as any).species = (await import(/* @vite-ignore */ `${location.origin}/part/src/gfx/animals/species.ts`)).SPECIES; const b = (window as any).bench, m = await import(/* @vite-ignore */ `${location.origin}/part/src/gfx/animals/index.ts`), a = m.createAnimals(b.r); await a.load(b.stage, b.ground); await b.r.g.finishPrograms(); b.r.things.push(a); b.parts.animals = a; b.horn = horn; b.before.push((dt: number) => a.update(dt, b.r.time, b.scene.car, b.horn));
     if (car) { const [s, d] = (car as string).split(',').map(Number); b.scene.car = b.pose(s, d ?? 0); } if (lamps) b.scene.lights.head = true; (window as any).flocks = a.birds.flocks.map((f: any, i: number) => `f${i} s ${f.s.toFixed(0)} ${f.kind} x${f.count} ${f.way}`); return a.herds;
   }, [car, horn, lamps] as const);
   for (const [i, g] of groups.entries()) console.log(`g${i} s ${g.s.toFixed(0)} ${g.names} a${g.first}-${g.first + g.count - 1} seen ${g.seen.map((q: number[]) => q.map(v => v.toFixed(0)).join('/')).join(' ')}`);
   console.log((await page.evaluate(() => (window as any).flocks)).join('\n')); if (js) await page.evaluate(js); const views = args.flatMap(a => a === 'all' ? groups.map((_: unknown, i: number) => `g${i}:60`) : [a]);
   for (const v of views) {
     const info = await page.evaluate(async ([v, run, perf]) => {
-      const b = (window as any).bench, r = b.r, A = b.parts.animals, [who, ...rest] = (v as string).split(':'), n = Number(who.slice(1)); r.g.timing = perf; let aim: (() => void) | null = null;
+      const b = (window as any).bench, r = b.r, A = b.parts.animals, [who, ...rest] = (v as string).split(':'), kind = (window as any).species[who.slice(1).replace(/\d+$/, '')], n = kind ? A.all.map((a: any, i: number) => a.kind === kind ? i : -1).filter((i: number) => i >= 0)[Number(who.match(/\d+$/)?.[0] ?? 0)] : Number(who.slice(1)); r.g.timing = perf; let aim: (() => void) | null = null;
       const look = (from: number[], to: number[], fov: number) => { r.view.fov = fov * Math.PI / 180; r.view.look(from, to); r.view.near = 0.1; const c = b.scene.camera; c.pos = [...r.view.pos]; c.right = [...r.view.right]; c.up = [...r.view.up]; c.back = [...r.view.back]; c.fov = r.view.fov; };
       if (who[0] === 'g') {
         const g = A.herds[n], first = rest[0] === 'look' ? 1 : 0, back = Number(rest[first] ?? 60), spot = g.seen.length ? g.seen.reduce((p: number[], q: number[]) => Math.abs(q[1] - back) < Math.abs(p[1] - back) ? q : p) : [g.s - back, back];

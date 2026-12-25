@@ -75,7 +75,8 @@ export function trailOf(stage: StageData, ground: Ground, x: number, z: number, 
 export function bound(a: Animal, way: number[], dt: number, car: VehicleState | null, far: number): number {
   const p = a.trail!, n = p.length / 2, k = a.kind;
   if (!a.leg) {
-    a.calm = Math.max(0, a.calm - dt); if (!car || far > 330 || a.calm > 0) return 0; // it has just come: the same car does not send it back const v = Math.hypot(car.vel[0], car.vel[2]), coming = (a.x - car.pos[0]) * car.vel[0] + (a.z - car.pos[2]) * car.vel[2] > 0.5 * far * v; if (v < 5 || !coming || far > (a.cross >= 0 ? Math.max(60, 4.8 * v) : 38 + 1.7 * v)) return 0;
+    a.calm = Math.max(0, a.calm - dt); if (!car || far > 330 || a.calm > 0) return 0; // it has just come: the same car does not send it back
+    const v = Math.hypot(car.vel[0], car.vel[2]), coming = (a.x - car.pos[0]) * car.vel[0] + (a.z - car.pos[2]) * car.vel[2] > 0.5 * far * v; if (v < 5 || !coming || far > (a.cross >= 0 ? Math.max(60, 4.8 * v) : 38 + 1.7 * v)) return 0;
     a.leg = 1; a.wait = 0.06 + (a.seed % 11) * 0.10; // the first one goes, and then all of them
   }
   if (a.wait > 0) { a.wait -= dt; return 0; }

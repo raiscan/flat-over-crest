@@ -57,7 +57,7 @@ ${SPINIFEX}void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 
     float beyond = smoothstep(900.0, 2100.0, dist); if (beyond > 0.0) { float grove = smoothstep(0.50, 0.66, vnoise(xz * 0.0031 + 13.0) * 0.6 + vnoise(xz * 0.0088) * 0.4), crown = smoothstep(0.60, 0.74, vnoise(xz * 0.047 + 7.0) * 0.55 + vnoise(xz * 0.019) * 0.45 + 0.10 * grove); c = mix(c, vec3(0.052, 0.056, 0.026), beyond * crown * mix(0.14, 0.70, grove) * smoothstep(0.75, 0.93, N.y)); }
     c *= 1.0 - 0.45 * hot; r = mix(r, 0.05, hot); return;
   }
-  float wander = (n3 - 0.5) * 1.2, grain = vnoise(xz * 4.1) - 0.5, a = abs(d - wander), track = exp(-pow((a - 0.84 + grain * 0.10) / 0.32, 2.0)); c *= 1.0 - 0.16 * track * smoothstep(0.30, 0.52, n2 * 0.4 + n3 * 0.6 + 0.12); r *= 1.0 - 0.18 * track;
+  float wander = (n3 - 0.5) * 1.2, grain = vnoise(xz * 4.1) - 0.5, a = abs(d - wander), track = exp(-pow((a - 0.84 + grain * 0.10) / 0.32, 2.0)); c *= 1.0 - 0.16 * track * smoothstep(0.30, 0.52, n2 * 0.4 + n3 * 0.6 + 0.12); r = mix(r, 1.0, 0.75 * track); // no shine: a blue sky in red earth looks violet
   // dust as fine as flour: smooth, pale, and nobody knows how deep the hole under it is
   c = mix(c, vec3(0.450, 0.215, 0.110) * (0.92 + 0.16 * n1), powder * 0.88); r = mix(r, 1.0, powder);
   c *= 1.0 - 0.5 * hot; r = mix(r, 0.05, hot);
