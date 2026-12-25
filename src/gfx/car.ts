@@ -141,8 +141,8 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
     if (uLook.x > 0.0) { /* the ghost: a pale shape with a bright outline, always a little brighter than the place it drives through (uDirtCol.w = middle grey there) */
       float edge = pow(1.0 - abs(dot(normalize(s.rel), s.geo)), 1.8); if (ign(gl_FragCoord.xy + 19.0) > uLook.x * mix(0.42, 1.0, edge)) discard;
       float want = uDirtCol.w * mix(0.9, 5.0, edge) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = mix(vec3(0.42, 0.72, 1.0), vec3(0.80, 0.95, 1.0), edge) * want / whole; s.normal = s.geo; s.rough = 0.9; return; }
-    int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; if (kind == KIND_DIAL) { kind = KIND_INSIDE; dial = uGlow[1].w; }
-    s.albedo = a.rgb; s.rough = a.a; s.ao = vCol.r;
+    int m = int(vWhat.y) * 2; vec4 a = uMat[m], b = uMat[m + 1]; int kind = int(b.z + 0.5), layer = int(b.w); vec3 n = s.geo; float metal = b.x, coat = b.y, clean = 1.0, dial = 0.0; bool print = kind == KIND_DIAL; if (print) { kind = KIND_INSIDE; dial = uGlow[1].w; }
+    s.albedo = a.rgb; s.rough = a.a; s.ao = print ? max(vCol.r, 0.55) : vCol.r; // under the hub of a needle it is pitch dark, and from there dark wedges would run across the figures
     if (kind == KIND_PAINT && !s.front) { kind = KIND_INSIDE; layer = -1; metal = 0.0; coat = 0.0; s.albedo = vec3(0.040, 0.042, 0.045) * (0.8 + 0.4 * vnoise3(vRest * 60.0)); s.rough = 0.8; } /* the sheet metal seen from the seats */
     if (layer >= 0) { vec4 c = texture(uCols, vec3(vUV, float(layer))), t = texture(uBumps, vec3(vUV, float(layer))); if (kind == KIND_MESH && c.a < 0.35 + 0.3 * ign(gl_FragCoord.xy + 7.0)) discard; s.albedo *= c.rgb; s.rough = clamp(s.rough * t.b, 0.12, 1.0); n = bumpBy(n, s.rel, vUV, t.rg * 2.0 - 1.0, kind == KIND_INSIDE ? 0.45 : 1.0); if (kind == KIND_INSIDE) s.rough = max(s.rough, 0.5); }
     if (kind == KIND_TYRE && uTyre.x + uTyre.w > 0.0) ${TREAD}
