@@ -2,6 +2,7 @@
 The kangaroos stand upright, tail on the ground, both long feet flat (src/gfx/animals/hop.ts turns their bones from there). The crocodile lies on its belly with its mouth
 a finger open, so that the jaws are two things and can go apart; y = 0 is the ground it lies on, and 0.24 m above it the water when it floats (src/stage/place/bush.ts).
 Run from the root of the checkout (needs Blender): python art/place_outback/beasts.py [kangaroo roo_mum croc] [--bake]"""
+import shutil
 import subprocess
 import sys
 import types
@@ -18,8 +19,8 @@ from common import *
 
 
 class OneCore:
-    """the shared builder asks Blender for six threads; one is enough for a mesh this small"""
-    run = staticmethod(lambda command, **more: subprocess.run(['1' if a == '6' else a for a in command], **more))
+    """the shared builder asks Blender for six threads; one is enough for a mesh this small. On Windows `blender` may be a .cmd, which has to be called by its whole name"""
+    run = staticmethod(lambda command, **more: subprocess.run([shutil.which(command[0]) or command[0], *('1' if a == '6' else a for a in command[1:])], **more))
 
 
 make.subprocess = OneCore
@@ -29,7 +30,7 @@ class Kangaroo(Beast):
     name, h, tris, tex, quality, nq = 'kangaroo', .0085, (3600, 1150, 280), 512, 82, 80
     factor, halfnormals = (1.2, .8, .4), False
     big, strong = 1.0, 1.0      # a mother is smaller, with thinner arms and a narrow chest
-    back, side, belly = lin('8d4a2a'), lin('a8633c'), lin('d9c3a2')
+    dark, tan, pale = lin('8d4a2a'), lin('a8633c'), lin('d9c3a2')
 
     def __init__(self):
         super().__init__()
@@ -49,7 +50,7 @@ class Kangaroo(Beast):
         self.chains['tail'] = [(7, p(0, .540, -.270), 0), (8, p(0, .135, -.765), .13 * s), (None, p(0, .034, -1.385), 0)]; self.soft['tail'] = .07 * s
         self.bones = {5: p(-.040, 1.398, .300), 6: p(.040, 1.398, .300)}
         self.info = dict(middle=p(0, .66, -.10), height=1.6 * s, legs=[.35 * s, .66 * s], eye=[.05 * s, 1.378 * s, -.385 * s], base=[.42 * s, .30 * s, .13 * s])
-        self.stuff = {HOOF: ((.030, .022, .018), .55, 0), TUFT: (tuple(self.side * .9), .8, .003, .4)}
+        self.stuff = {HOOF: ((.030, .022, .018), .55, 0), TUFT: (tuple(self.tan * .9), .8, .003, .4)}
 
     def fine(self, V): return np.clip(step(1.22, 1.30, V[:, 1] / self.big) * .9 + .4 * step(.12, .05, V[:, 1] / self.big), 0, 1)
 
@@ -66,10 +67,10 @@ class Kangaroo(Beast):
         fur, big = self.fur(P, self.flow(P), 5, 380., 40.), fbm(P * 5, 31)
         # pale in front, dark behind: the front is where the body looks forwards or down
         front = step(-.05, .75, n[:, 2] * .8 - n[:, 1] * .55) * step(.30, .42, y) * (f < .30) * (self.part('hind', P) > -.01) * step(.17, .08, x)
-        c = mixc(self.side, self.back, np.clip(step(.1, -.7, n[:, 2]) * .8 + (big - .5) * .8, 0, 1)); c = mixc(c, self.belly, front * .92)
-        limbs = step(.50, .16, y) * (f > -.30); c = mixc(c, self.belly * .82, limbs * .45); toes = step(.10, .24, f) * step(.09, .05, y); c = mixc(c, lin('3a2a22'), toes * .75)
+        c = mixc(self.tan, self.dark, np.clip(step(.1, -.7, n[:, 2]) * .8 + (big - .5) * .8, 0, 1)); c = mixc(c, self.pale, front * .92)
+        limbs = step(.50, .16, y) * (f > -.30); c = mixc(c, self.pale * .82, limbs * .45); toes = step(.10, .24, f) * step(.09, .05, y); c = mixc(c, lin('3a2a22'), toes * .75)
         hands = step(.375, .42, f) * step(.84, .80, y) * (x > .06); c = mixc(c, lin('2a1f1a'), hands * .85)
-        tail = step(-.45, -1.2, f); c = mixc(c, self.belly * .72, tail * .45)
+        tail = step(-.45, -1.2, f); c = mixc(c, self.pale * .72, tail * .45)
         # the face: a white line from the lip back under the eye, dark sides to the muzzle, black nose
         head = (y > 1.24) * (f > .28); line = np.exp(-((y - (1.322 - (f - .45) * .33)) / .012) ** 2) * step(.36, .42, f) * step(.55, .52, f); c = mixc(c, lin('eadfc8'), line * head * .85)
         dark = np.exp(-((y - (1.350 - (f - .45) * .42)) / .014) ** 2) * step(.43, .47, f); c = mixc(c, lin('3f2c22'), dark * head * .6); nose = step(.548, .560, f) * (y > 1.272); c = mixc(c, lin('15100e'), nose)
@@ -77,13 +78,13 @@ class Kangaroo(Beast):
         c = mixc(c, lin('a4532e'), step(.35, .02, y) * .28); c *= (.82 + .36 * fur)[:, None]; return c, fur * .0020 * (1 - nose), .78 - .12 * fur - .35 * nose
 
     def ear_coat(self, q, P, n, c, h, r):
-        inner = step(.05, .5, n[q, 2]); rim = step(1.56, 1.585, P[q, 1] / self.big); c[q] = mixc(mixc(np.tile(self.side * .85, (q.sum(), 1)), lin('d8b9a0'), inner * .8), lin('33241d'), rim) * (.75 + .5 * noise(P[q] * 70, 3))[:, None]; h[q] = 0; r[q] = .8
+        inner = step(.05, .5, n[q, 2]); rim = step(1.56, 1.585, P[q, 1] / self.big); c[q] = mixc(mixc(np.tile(self.tan * .85, (q.sum(), 1)), lin('d8b9a0'), inner * .8), lin('33241d'), rim) * (.75 + .5 * noise(P[q] * 70, 3))[:, None]; h[q] = 0; r[q] = .8
 
 
 class RooMum(Kangaroo):
     """blue-grey, as the mothers are; somebody looks out of her pouch"""
     name, big, strong = 'roo_mum', .84, .84
-    back, side, belly = lin('6f6a66'), lin('8d857c'), lin('ded5c4')
+    dark, tan, pale = lin('6f6a66'), lin('8d857c'), lin('ded5c4')
 
     def extras(self, lod):
         X, s = super().extras(lod), self.big; n = ((10, 8), (6, 5), (4, 3))[lod]

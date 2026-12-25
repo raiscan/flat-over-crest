@@ -3,17 +3,17 @@ import type { GroundLayer } from '../roads.ts';
 /** 0 the track, pressed hard; 1 loose red earth beside it; 2 the pale sand of a dry creek; 3 red sand; 4 bark and leaves under the gums; 5 a clay pan, cracked; 6 red rock; 7 hard ground with small stones on it.
  *  All of it is there already for other places: only the colours are this one's own */
 export const RED_LAYERS: GroundLayer[] = [
-  { name: 'dirt_red', size: 2.9, bump: 1, tint: [0.92, 0.80, 0.74] }, { name: 'dirt_red_loose', size: 2.4, bump: 1, tint: [0.92, 0.76, 0.50] }, { name: 'sand_red', size: 2.2, bump: 0.9, tint: [1.42, 1.72, 1.66] }, { name: 'sand_red', size: 3.3, bump: 1.3, tint: [0.96, 0.69, 0.43] },
-  { name: 'forest_floor_leaves', size: 2.2, bump: 1, tint: [1.55, 1.35, 1.40] }, { name: 'clay_cracked', size: 2.8, bump: 1, tint: [0.92, 0.62, 0.46] }, { name: 'rock_red', size: 4.5, bump: 1, tint: [0.95, 0.62, 0.42] }, { name: 'dirt_red', size: 3.7, bump: 0.9, tint: [0.84, 0.70, 0.60] }];
+  { name: 'dirt_red', size: 2.9, bump: 1, tint: [0.80, 0.62, 0.66] }, { name: 'dirt_red_loose', size: 2.4, bump: 1, tint: [0.80, 0.60, 0.44] }, { name: 'sand_red', size: 2.2, bump: 0.9, tint: [1.38, 1.62, 1.55] }, { name: 'sand_red', size: 3.3, bump: 1.3, tint: [0.86, 0.54, 0.38] },
+  { name: 'forest_floor_leaves', size: 2.2, bump: 1, tint: [1.55, 1.35, 1.40] }, { name: 'clay_cracked', size: 2.8, bump: 1, tint: [0.92, 0.62, 0.46] }, { name: 'rock_red', size: 4.5, bump: 1, tint: [0.84, 0.52, 0.40] }, { name: 'dirt_red', size: 3.7, bump: 0.9, tint: [0.72, 0.56, 0.54] }];
 
 /** needs vnoise, hash21 and hash22 */
 export const SPINIFEX = `/* Spinifex grows in round cushions of needles with bare sand between them; old ones die in the middle. The same pattern for the ground and for the blades on it.
    x: 1 on top of a cushion .. 0 at its edge and outside; y: its radius in metres; z: a number of its own */
 vec3 cushion(vec2 xz) {
-  vec2 p = xz / 1.7, c = floor(p); vec3 best = vec3(0.0); float town = smoothstep(0.34, 0.60, vnoise(xz * 0.021 + 7.0) * 0.65 + vnoise(xz * 0.09) * 0.35);
+  vec2 p = xz / 1.5, c = floor(p); vec3 best = vec3(0.0); float town = smoothstep(0.34, 0.60, vnoise(xz * 0.021 + 7.0) * 0.65 + vnoise(xz * 0.09) * 0.35);
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec2 id = c + vec2(i, j); float own = hash21(id + 19.0); if (fract(own * 17.0) > 0.16 + 0.72 * town) continue;
-    vec2 d = (p - id - 0.2 - 0.6 * hash22(id + 3.0)) * 1.7; float r = mix(0.22, 0.82, own * own), up = 1.0 - dot(d, d) / (r * r); if (up > best.x) best = vec3(up, r, own);
+    vec2 id = c + vec2(i, j); float own = hash21(id + 19.0); if (fract(own * 17.0) > 0.30 + 0.66 * town) continue;
+    vec2 d = (p - id - 0.2 - 0.6 * hash22(id + 3.0)) * 1.5; float r = mix(0.26, 0.86, own), up = 1.0 - dot(d, d) / (r * r); if (up > best.x) best = vec3(up, r, own);
   }
   return best;
 }
@@ -50,7 +50,7 @@ ${SPINIFEX}void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 
     // hills with flat tops: beds of dark red, orange and nearly white lie one on the other, and scrub keeps to the ledges
     float y = world.y + (vnoise(xz * 0.013) - 0.5) * 7.0 + (n1 - 0.5) * 1.4, bedding = vnoise(vec2(y * 0.34, 3.0)) * 0.6 + vnoise(vec2(y * 1.3, 8.0)) * 0.4; c = mix(c, c * mix(vec3(0.58, 0.46, 0.42), vec3(1.34, 1.42, 1.50), smoothstep(0.32, 0.72, bedding)), slope * mix(0.35, 0.9, far));
     vec3 k = cushion(xz); float on = smoothstep(0.0, 0.32, k.x), seen = 1.0 - smoothstep(0.22, 0.85, px), town = smoothstep(0.34, 0.60, vnoise(xz * 0.021 + 7.0) * 0.65 + vnoise(xz * 0.09) * 0.35);
-    vec3 needles = mix(vec3(0.205, 0.190, 0.070), vec3(0.400, 0.300, 0.110), k.z) * (0.50 + 0.65 * k.x);
+    vec3 needles = mix(vec3(0.270, 0.235, 0.085), vec3(0.500, 0.385, 0.150), k.z) * (0.55 + 0.65 * k.x);
     c = mix(c, vec3(0.105, 0.068, 0.030), on * alive * (1.0 - far) * 0.75); c = mix(c, needles, on * alive * seen * far);
     c = mix(c, vec3(0.290, 0.215, 0.082), alive * (1.0 - seen) * mix(0.10, 0.62, flatly) * (0.25 + 0.75 * town)); // too small to be seen one by one: seen along the ground they close up, seen from above there is red sand between them
     // beyond the last trees that are really there, scrub goes on as dark grains, thickest in the hollows between the dunes

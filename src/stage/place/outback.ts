@@ -4,11 +4,8 @@ import type { Later } from '../places.ts';
 import { GUM, YOUNG_GUM, dressBush } from './bush.ts';
 import { creekWood, redLand, thirstyWater } from './dust.ts';
 
-/**
- * The generator deals trees out by the names of the northern woods: `broad` along the creeks, `pine` and `spruce` in the open.
- * STAND-INS until art/place_outback/plants.py has been run (test/stage wants a model for every name): gum_01, gum_02 (in bush.ts), mulga_01 → olive_umbrella_01, spinifex_01 / _02 → terra_grass_02 / thorn_scrub_01
- */
-const mulga = sp('olive_umbrella_01', 2, 0.5, 0.95, 0.14, 5.2, 0.07), dead = sp('dead_tree', 0.5, 0.6, 1.05, 0.21, 6.8, 0.06), scrub = sp('thorn_scrub_02', 1, 0.7, 1.3, 0, 0.98, 0.06);
+/** The generator deals trees out by the names of the northern woods: `broad` is a gum, `pine` and `spruce` are low grey scrub. The spinifex itself is drawn by the grass (SPINIFEX in src/gfx/place/red.ts); these are only the tufts that stand higher */
+const mulga = sp('olive_01', 2, 0.35, 0.72, 0.16, 6.2, 0.07), dead = sp('dead_tree', 0.5, 0.6, 1.05, 0.21, 6.8, 0.06), scrub = sp('thorn_scrub_02', 1, 0.7, 1.3, 0, 0.98, 0.06);
 const spinifex = [sp('thorn_scrub_01', 2, 0.6, 1.2, 0, 0.69, 0.04), sp('terra_grass_02', 1.4, 0.8, 1.5, 0, 0.42, 0.04)];
 
 /** Red sand and spinifex in the middle of nowhere: dead straight, a washboard from end to end, over one dune after the other. */
@@ -25,7 +22,7 @@ export const outback: Later = {
     block: 400, edge: [60, 0.2], treeline: () => 1e6, skirts: 0, lush: 1, stones: 0.45, homes: 0,
   },
   species: {
-    spruce: [mulga, scrub], pine: [mulga, dead], broad: [GUM, YOUNG_GUM], young: [scrub], open: [], skirt: [],
+    spruce: [mulga, scrub, YOUNG_GUM], pine: [mulga, dead, YOUNG_GUM], broad: [GUM, YOUNG_GUM], young: [scrub], open: [], skirt: [],
     bush: [...spinifex, scrub], fern: spinifex, heath: spinifex, stump: [], log: [], stick,
     rock: [sp('boulder_ochre_01', 1.2, 0.4, 1.2, 0.55, 0.53, 0.25), sp('boulder_ochre_03', 2, 0.5, 1.5, 0.28, 0.3, 0.3), sp('boulder_ochre_04', 0.5, 0.4, 1.1, 1.1, 1.5, 0.12)],
   },

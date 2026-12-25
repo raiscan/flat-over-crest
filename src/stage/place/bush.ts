@@ -7,8 +7,8 @@ import { parched } from './dust.ts';
 import type { Pool } from './plain.ts';
 import { BEAST, KOPJES } from './safari.ts';
 
-/** white trunks, the tallest things for miles. STAND-INS: gum_01 → acacia_02, gum_02 → acacia_01 (see outback.ts) */
-export const GUM = sp('acacia_02', 2, 0.84, 1.18, 0.42, 11.2, 0.05), YOUNG_GUM = sp('acacia_01', 1, 0.7, 1.05, 0.26, 8.6, 0.07);
+/** white trunks, the tallest things for miles */
+export const GUM = sp('gum_01', 2, 0.8, 1.2, 0.40, 11.4, 0.05), YOUNG_GUM = sp('gum_02', 1, 0.75, 1.15, 0.18, 8, 0.07);
 /** the outcrops of the plains again, in red (assets/rocks/rocks.json), and larger */
 const RED = ['redrock_01', 'redrock_02', 'redrock_03'], MOUNDS: [string, number, number][] = [['termite_01', 2.55, 0.62], ['termite_02', 1.45, 0.45], ['termite_03', 3.45, 0.85]]; // height, radius of the foot
 /** faces without a back: they stand in the banks where the road was cut through a red hill */
