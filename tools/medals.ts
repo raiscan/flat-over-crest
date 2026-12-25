@@ -15,6 +15,7 @@ if (one > 0) {
   await Promise.all(Array.from({ length: 5 }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', import.meta.path, '--one', id], { stdout: 'pipe', stderr: 'inherit' }), text = await new Response(p.stdout).text(); if (await p.exited) throw new Error(id); out.set(id, JSON.parse(text.trim().split('\n').pop()!)); } }));
   for (const s of STAGES) rows.push(`  '${s.id}': [${out.get(s.id)!.join(', ')}],`); console.log(rows.join('\n'));
   if (!process.argv.includes('--check')) writeFileSync(new URL('../src/game/medals.ts', import.meta.url), `import type { StageData, StageSpec } from '../contracts.ts';
+import { factsOf } from '../shared/places.ts';
 import { stageById } from '../stage/stages.ts';
 
 /** seconds for gold, silver and bronze on the fixed stages; written by tools/medals.ts */
@@ -24,7 +25,7 @@ ${rows.join('\n')}
 
 /** known without driving; null for random stages */
 export function knownMedals(spec: StageSpec): StageData['medals'] | null {
-  const m = MEDALS[spec.id], s = stageById(spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look) return null;
+  const m = factsOf(spec.place)?.lap?.medals ?? MEDALS[spec.id], s = stageById(spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look) return null;
   return { gold: m[0], silver: m[1], bronze: m[2] };
 }
 `);

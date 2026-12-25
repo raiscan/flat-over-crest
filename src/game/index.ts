@@ -12,7 +12,7 @@ import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted } from '../shared/fit.ts';
-import { foeOf, type Foe } from '../shared/foes.ts';
+import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { aidsOf, atMost } from '../shared/help.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { bodyOf } from '../shared/privateer/cars.ts';
@@ -85,7 +85,8 @@ interface GameState {
 interface GameTest {
   readonly state: GameState;
   drive(controls: Controls | 'bot' | null): void;
-  start(stageId: string): Promise<void>;
+  /** `rival`: the first letters of somebody to race against (src/shared/foes.ts) */
+  start(stageId: string, rival?: string): Promise<void>;
   teleport(s: number): void;
   skipCountdown(): void;
   finish(): void;
@@ -319,10 +320,10 @@ class Rally {
         get scene() { return rally.scene; }, get garage() { return rally.showroom.scene; }, get replay() { return rally.playback; }, get error() { return rally.error; },
       },
       drive(controls) { rally.gameControls = controls; },
-      start(id) {
+      start(id, rival) {
         const spec = typeof id !== 'string' ? id : stageById(id) ?? ROADS.find(stage => stage.id === id)
           ?? (rally.requested?.spec.id === id ? rally.requested.spec : randomStage(id));
-        return rally.start(spec, { ghost: true });
+        const foe = rival && FOES.find(f => f.name.startsWith(rival)); return rally.start(spec, foe ? { ghost: false, against: foe.name } : { ghost: true });
       },
       teleport(s) { if (rally.vehicle) rally.place(s, true); },
       skipCountdown() { if (rally.phase === 'intro' || rally.phase === 'countdown') rally.go(); },
