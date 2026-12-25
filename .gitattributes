@@ -1,0 +1,2 @@
+# Text files keep Linux line endings on every system: the .sh files do not run with any other
+* text=auto eol=lf
