@@ -27,13 +27,13 @@ export class Powertrain {
   update(car: VehicleState, held: boolean, pedal: number, brake: number,
          request: number, throttleCut: number, events: SimEvent[]) {
     const { chassis: b, drive: d } = this.tuning;
-    const dt = 1/b.hz, ratios = this.ratios;
+    const dt = 1/b.hz, ratios = this.ratios, last = ratios.length-1;
     const speed = Math.abs(car.speed);
     const gear = car.gear;
     this.shift = Math.max(0, this.shift-dt);
     let next = gear;
     if (!this.automatic) {
-      if (!this.shift) next = clamp(gear+request, -1, 6);
+      if (!this.shift) next = clamp(gear+request, -1, last);
       if ((next < 0 && car.speed > d.reverseThreshold) || (next > 0 && car.speed < -d.reverseThreshold)) next = gear;
     } else if (!this.shift && !held) {
       if (gear < 0) {
@@ -45,7 +45,7 @@ export class Powertrain {
         this.reverse = 0;
         const roadRPM = speed*ratios[gear]*rpmPerRad/b.radius;
         if (!gear) next = 1;
-        else if (gear < 6 && roadRPM > d.shiftUp) next++;
+        else if (gear < last && roadRPM > d.shiftUp) next++;
         else if (gear > 1 && roadRPM < d.shiftDown) next--;
       }
     }
