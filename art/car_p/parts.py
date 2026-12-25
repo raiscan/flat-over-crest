@@ -386,7 +386,7 @@ def tail():
 
 
 # ------------------------------------------------------------------ the blade that pops up: node `spoiler`. Its painted skin comes from body.py; here its underside, the two struts, and the recess in the tail that it fills when it is down
-STRUT_X, WELL = 0.415, 0.040                                                  # struts well in from the ends; depth of the recess
+STRUT_X, WELL = 0.415, 0.034                                                  # struts well in from the ends; depth of the recess
 STRUT_Y = lambda x: 0.55 * fl(D.blade_y(x, 0)) + 0.45 * fl(D.blade_y(x, 1))
 RISE, TILT = 0.104, 0.11                                                      # metres, radians: how far the game lifts and turns it (car.json)
 
@@ -412,7 +412,7 @@ def recess():
     P = [[(x, r_(x) - 0.0045 - 0.0150 * t, S(x, r_(x) - 0.0045 - 0.0150 * t) + 0.0012) for x in np.linspace(-0.200, 0.200, 25)] for t in (0.0, 0.5, 1.0)]; bt.grid(P, 'lamp_brake').orient_last(UP)
     def place(x, dy):                                                         # x to the right as one stands behind the car, y ahead, z out of the bed
         y = 0.5 * (f(x) + r_(x)) + dy; q = Vector((x, y, S(x, y) - WELL)); t = Vector((0.02, 0, S(x + 0.01, y) - S(x - 0.01, y))).normalized(); Y = Vector((0, 0.02, S(x, y + 0.01) - S(x, y - 0.01))).normalized(); M = Matrix((t, Y, t.cross(Y))).transposed().to_4x4(); M.translation = q; return M
-    h, gap, wide = 0.0900, 0.0400, 1.60; word(bt, 'PING!', place, -width('PING!', h, gap, wide) / 2, -h / 2, h, gap, 0.0165, 'ping', depth=0.0030, wide=wide); bt.done(sharp=40)
+    h, gap, wide = 0.0780, 0.0440, 1.90; word(bt, 'PING!', place, -width('PING!', h, gap, wide) / 2, 0.036 - h / 2, h, gap, 0.0165, 'ping', depth=0.0030, wide=wide); bt.done(sharp=40)
 
 
 # ------------------------------------------------------------------ mirrors, wipers, flaps
