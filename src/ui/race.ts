@@ -1,7 +1,7 @@
 /** Loading, results, the replay bar and photo mode. */
 
 import type { StageSpec } from '../contracts.ts';
-import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
+import { PHOTO_FILTERS, type Medal, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -36,6 +36,8 @@ export const RACE_CSS = css`
 .foc-results .bigtime .foc-medal { width: 104u; height: 104u; }
 .foc-results .medalword { font: 600 44u/1 'FOC Cond', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .foc-results .medalword small { display: block; font: 500 22u/1 'FOC Cond', sans-serif; letter-spacing: .16em; color: var(--dim); margin-top: 10u; }
+/* two medals: the road's and the car's */
+.foc-results .medalword .what { margin: 0 0 8u; color: var(--sig); } .foc-results .bigtime.both .foc-medal { width: 124u; height: 124u; } .foc-results .bigtime.both { gap: 24u; } .foc-results .bigtime.both .medalword { min-width: 210u; }
 .foc-results .record { display: inline-block; background: var(--sig); color: #111; font: 600 26u/1 'FOC Cond', sans-serif; letter-spacing: .2em; text-transform: uppercase; padding: 11u 18u 10u; margin-top: 22u; }
 .foc-results .record.lost { background: rgba(243,240,232,.16); color: var(--ink); } .foc-results .record + .record { margin-left: 16u; }
 .foc-results .foc-earned { position: absolute; right: 0; top: 104u; align-items: flex-end; } .foc.compact .foc-results .foc-earned { top: 58u; }
@@ -52,7 +54,7 @@ export const RACE_CSS = css`
 .foc.compact .foc-results .bigtime { margin-top: 4u; gap: 26u; }
 .foc.compact .foc-results .bigtime .t { font-size: 112u; }
 .foc.compact .foc-results .bigtime .foc-medal { width: 64u; height: 64u; }
-.foc.compact .foc-results .medalword { font-size: 36u; }
+.foc.compact .foc-results .medalword { font-size: 36u; } .foc.compact .foc-results .bigtime.both { gap: 14u; } .foc.compact .foc-results .bigtime.both .foc-medal { width: 78u; height: 78u; } .foc.compact .foc-results .bigtime.both .medalword { min-width: 130u; } .foc.compact .foc-results .bigtime.both .medalword small:not(.what) { display: none; }
 .foc.compact .foc-results .record { margin-top: 8u; font-size: 22u; padding: 9u 14u 8u; }
 .foc.compact .foc-results .tables { top: 250u; grid-template-columns: 560u 1fr 420u; }
 .foc.compact .foc-results .hd { height: 30u; }
@@ -196,14 +198,18 @@ export class ResultsScreen implements Screen {
     this.data = d;
     const units = this.ctx.settings().units;
     clear(this.safe);
-    const medalText = h('div', 'medalword', medalWord(d.medal));
-    const nextMedal = d.medal === 'gold' ? null : d.medal === 'silver' ? 'gold' : d.medal === 'bronze' ? 'silver' : 'bronze';
-    if (nextMedal && d.medals[nextMedal] > 0) medalText.appendChild(h('small', '', `${delta(d.time - d.medals[nextMedal]).replace('+', '')} s from ${nextMedal}`));
+    /** the medal in words, and how far it is to the next one; `what`: what it is for, when there are two */
+    const inWords = (medal: Medal | null, times: ResultsData['medals'], what?: string) => {
+      const el = h('div', 'medalword', what ? h('small', 'what', what) : null, medalWord(medal)), next = medal === 'gold' ? null : medal === 'silver' ? 'gold' : medal === 'bronze' ? 'silver' : 'bronze';
+      if (next && times[next] > 0) el.appendChild(h('small', '', `${delta(d.time - times[next]).replace('+', '')} s from ${next}`)); return el;
+    }, { car } = d;
     const top = h('div', 'top',
       h('div', 'foc-label sig rise', `${whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
-      h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), medalText),
+      car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal, undefined, 'road'), inWords(d.medal, d.medals, 'Road'), medalDisc(car.medal, undefined, 'car'), inWords(car.medal, car.medals, 'Car'))
+        : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), inWords(d.medal, d.medals)),
       d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
     if (d.rival) { const { name, won, by } = d.rival; top.appendChild(h('div', 'record rise' + (won ? '' : ' lost'), won ? `You beat ${name}!  \u00b7  ${by.toFixed(1)} s` : `${name} was ${by.toFixed(1)} s quicker`)); if (won && name === rivalry.who.name) rivalry.next(); }
+    if (car?.golden) top.appendChild(h('div', 'record rise', 'Gold on every road! A golden sticker'));
     top.children[1]?.setAttribute('style', '--i:2'); top.children[2]?.setAttribute('style', '--i:5'); top.children[3]?.setAttribute('style', '--i:6');
 
     const splits = h('div', 'rise'); splits.style.setProperty('--i', '6');
@@ -249,7 +255,7 @@ export class ResultsScreen implements Screen {
     const d = this.data;
     this.since = performance.now();
     if (!d) return;
-    this.ctx.host.sound(d.record ? 'record' : d.medal ? 'medal' : 'finish');
+    this.ctx.host.sound(d.record || d.car?.golden ? 'record' : d.medal || d.car?.medal ? 'medal' : 'finish');
     if (d.reward && !this.paid) { this.paid = true; this.earned.pay(d.reward); }
   }
   leave(): void { this.earned.clear(); }

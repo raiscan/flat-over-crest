@@ -15,7 +15,7 @@ beforeEach(() => {
 const el = () => page.el as any, tiles = () => el().querySelectorAll('.foc-tile'), on = () => x.cars[x.car].wrap, go = (id: WrapId) => { for (let i = 0; on() !== id && i < WRAPS.length; i++) page.nav('right'); expect(on()).toBe(id); }, note = () => el().querySelector('.foc-note').textContent as string;
 
 test('fifteen tiles, one word each, and a price where it costs something', () => {
-  expect(tiles().map((t: any) => t.querySelector('b').textContent)).toEqual(WRAPS.map(wrapWord)); expect(WRAPS.length).toBe(15);
+  expect(tiles().map((t: any) => t.querySelector('b').textContent)).toEqual(WRAPS.map(wrapWord)); expect(tiles().filter((t: any) => t.style.display !== 'none').length).toBe(15); expect(tiles().at(-1).style.display).toBe('none');
   for (const [i, id] of WRAPS.entries()) { expect(wrapWord(id)).toMatch(/^[A-Z][a-z]+$/); expect(tiles()[i].querySelector('.price')?.textContent ?? '0').toBe(String(PRICE.get(`wrap:${id}`) ?? 0)); }
   for (const id of ['none', 'stripes', 'stars', 'bananas'] as const) expect(purse.has(`wrap:${id}`)).toBe(true);
 });
@@ -37,4 +37,9 @@ test('with a mouse or a finger: the first touch shows it, the second one buys it
 });
 test('up and down go from row to row, and round the edges', () => {
   page.nav('down'); expect(on()).toBe('flames'); page.nav('down'); expect(on()).toBe('shark'); page.nav('down'); expect(on()).toBe('none'); page.nav('up'); expect(on()).toBe('shark'); page.nav('left'); expect(on()).toBe('dinos'); page.leave(); expect(on()).toBe('none');
+});
+test('the golden one is there for the car that has earned it, and for no other', () => {
+  const earned = new StickersScreen({ device: 'keyboard', host: { purse, medals: { count: () => [20, 0, 0], golden: (id: string) => id === 'errand' }, sound() {} }, settings: () => x, change: (edit: (s: Settings) => void) => { x = structuredClone(x); edit(x); }, press() {}, open() {}, back() {} } as any), shown = () => (earned.el as any).querySelectorAll('.foc-tile').filter((t: any) => t.style.display !== 'none').length;
+  earned.enter(); expect(shown()).toBe(15); earned.nav('left'); expect(on()).toBe('eyes'); earned.leave(); x.car = 'errand'; earned.enter(); expect(shown()).toBe(16); earned.nav('left'); expect(on()).toBe('gold'); earned.nav('ok'); earned.leave(); expect(x.cars.errand.wrap).toBe('gold'); expect(purse.coins).toBe(7);
+  earned.enter(); expect(on()).toBe('gold'); earned.nav('up'); expect(on()).toBe('dinos'); earned.leave(); x.car = 'pip'; earned.enter(); expect(shown()).toBe(15); expect(on()).toBe('none'); earned.leave();
 });

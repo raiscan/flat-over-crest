@@ -418,7 +418,7 @@ export type CarId = (typeof CARS)[number];
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
 /** What is stuck on over the paint, in the order of the page they are chosen on. */
-export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes'] as const;
+export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold'] as const;
 export type WrapId = (typeof WRAPS)[number];
 export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
 

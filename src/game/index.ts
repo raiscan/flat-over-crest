@@ -32,6 +32,7 @@ import type {
 import type { Entry } from '../net/table.ts';
 import { Signal } from '../net/wire.ts';
 import { CameraRig, DRIVE_CAMERAS, newCamera, type ViewMode } from './camera.ts';
+import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
@@ -106,7 +107,8 @@ declare global { interface Window { game?: GameTest } }
 
 class Rally {
   private readonly records = new Records();
-  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store);
+  private readonly carMedals = new CarMedals(() => this.records.store, this.records);
+  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car));
   private readonly career = new Career(this.purse, () => this.records.store);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
   private readonly privateer = new Privateer(() => this.records.store);
@@ -236,10 +238,10 @@ class Rally {
       randomStage,
       preview: spec => this.stages.preview(spec),
       record: id => this.records.shown(this.requested?.spec.id === id ? recordKey(this.requested.spec) : id, this.settings.real),
-      purse: this.purse,
+      purse: this.purse, medals: this.carMedals,
       career: this.careerView(),
       privateer: this.privateerView(),
-      resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.career.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
+      resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.carMedals.reset(); this.career.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => { if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options); },
       quit: to => this.quit(undefined, to),
@@ -907,7 +909,8 @@ class Rally {
       this.records.save(id, { best: time, medal, splits: this.splitTimes.slice() }, ghost);
     }
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
-    const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won);
+    const mine = this.results.car = job ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
+    const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, mine?.coins);
     this.audio.music('results');
     if (isRecord && (medal || record)) this.tell(['newrecord'], true); else if (medal || won) this.tell(['praise' + (Math.floor(time * 10) % 6 + 1)], true);
     if (this.duel?.racing) { this.duel.done(time); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }

@@ -9,7 +9,7 @@ import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep } from './format.ts';
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
-import { TONE, coin, icon, logotype, noteSign, noteWords, trophy } from './glyphs.ts';
+import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } from './glyphs.ts';
 import { RouteMap } from './route.ts';
 import { wonIn } from '../shared/career.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
@@ -71,6 +71,7 @@ export const MENUS_CSS = css`
 .foc-garage .show .get .foc-cup { width: 60u; height: 60u; color: var(--ink); } .foc-garage .show .get .foc-coin { width: 44u; height: 44u; } .foc-garage .show .get i { font-style: normal; color: var(--dim); }
 .foc-garage .foc-swatches.many { gap: 6u; } .foc-garage .foc-swatches.many .foc-swatch { width: 37u; height: 37u; } .foc-garage .foc-swatches.many .foc-swatch.on::after { inset: -7u; }
 .foc-garage .show .tag { display: inline-flex; align-items: center; gap: 12u; padding: 10u 18u 10u 14u; background: rgba(8,10,11,.72); font: 600 25u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.foc-garage .show .won { display: flex; align-items: center; gap: 8u; margin-top: 22u; font: 600 38u/1 'FOC Cond', sans-serif; text-shadow: 0 1u 12u rgba(0,0,0,.7); } .foc-garage .show .won .foc-medal { width: 62u; height: 62u; } .foc-garage .show .won span { margin-right: 20u; } .foc.compact .foc-garage .show .won { margin-top: 10u; font-size: 28u; } .foc.compact .foc-garage .show .won .foc-medal { width: 44u; height: 44u; }
 .foc-garage .show .tag .foc-ico { width: 26u; height: 26u; }
 .foc-garage .show.gold .name {
   background: linear-gradient(100deg, #dba233 0%, #f6cf5e 11%, #fff8d2 21%, #f1bf45 33%, #b87a1c 47%, #f3c64f 60%, #fff8d2 74%, #f3c64f 86%, #dba233 100%); background-size: 300% 100%;
@@ -569,12 +570,13 @@ export class GarageScreen implements Screen {
   }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(), key = id + mine;
+    const id = this.ctx.settings().car, mine = this.mine(), won = mine ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : ''),
       h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
+      won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
     clear(this.side);
     this.side.appendChild(el);

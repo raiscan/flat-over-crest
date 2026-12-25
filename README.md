@@ -24,7 +24,8 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Coins, cups and prizes:** every finish brings coins, a medal on both roads of a place wins its cup, and every cup comes with a new car. Coins buy stronger engines, gold paint and silly horns.
 - **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
 - **Co-drivers to choose from**, each with a temper and a bad radio. They call the corners, and they have opinions.
-- **Medals, ghosts, replays, photo mode**, five cameras.
+- **Two medals for every finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
+- **Ghosts, replays, photo mode**, five cameras.
 - **Keyboard, touch or any controller.** The game can be shown a controller or a steering wheel that it doesn't know.
 - **For people who can't read yet:** the menus can read themselves aloud.
 - **Its own WebGL2 renderer**, with no engine and no runtime dependencies.

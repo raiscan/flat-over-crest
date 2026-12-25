@@ -30,6 +30,9 @@ What each part exports:
 - `src/shared/prizes.ts`: what a finish pays, which car comes with which cup, what the shop asks for. `src/game/purse.ts` keeps the coins, the cups and what has been bought (`localStorage`, `foc.v1.purse`).
   A cup follows from the medals in the records, so medals from before count, and a car that is finished later reaches everybody who has its cup. The host only takes settings that `Purse.allowed` leaves alone; pages may put a car or a colour on show that is not the player's yet, but nobody drives off with it
 
+- `src/game/carmedals.ts`: medals for every car on every fixed stage (`foc.v1.carmedals`), beside those of the stages: how well somebody drove this car, against times of its own (`src/shared/carpace.ts`, written by `tools/medals.ts` together with the stages' times).
+  One collection for both settings of "Real cars". Each pays a few coins once, no cup and no car depends on them, and gold on every stage lets that car wear the golden sticker
+
 - `src/shared/career.ts`: the career's licences, tests, rallies and rivals, nothing but data and rules. `src/game/career.ts` keeps who has done what (`foc.v1.career`), `src/game/lesson.ts` watches a test while it is driven,
   `src/ui/career.ts` has the pages. What is possible on its roads was measured (`src/shared/pace.ts`, written by `tools/career.ts --times`): run that again whenever a road or the driving changes, because the rivals' times and the medals come from it
 - `src/game/foe.ts`: the computer driver of a race. It is the bot of `src/sim/driver.ts` in a car of its own, with a side of the road to keep to, a pace that suits the player and manners (`src/shared/foes.ts` says who they are).

@@ -236,6 +236,15 @@ export interface TouchControls {
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
 
+/** how well this car was driven, against times of its own (src/game/carmedals.ts) */
+export interface CarMedal {
+  car: CarId;
+  /** for this run, and the best this car has here now */ medal: Medal | null; best: Medal | null;
+  medals: { gold: number; silver: number; bronze: number };
+  /** what the better medal has brought */ coins: number;
+  /** the last of its gold medals: it may wear the golden sticker now */ golden: boolean;
+}
+
 export interface ResultsData {
   spec: StageSpec;
   /** final time in seconds, penalties included */
@@ -245,6 +254,7 @@ export interface ResultsData {
   medals: { gold: number; silver: number; bronze: number };
   /** one row per split point and a last one for the finish */
   splits: { time: number; delta: number }[];
+  /** the car's own medal; null where there are none */ car?: CarMedal | null;
   /** what the deltas were measured against */
   against: 'best' | Medal | 'none';
   /** the best time BEFORE this run, or null on a first run */
@@ -362,6 +372,8 @@ export interface UIHost {
   /** Route and profile of a stage, for the stage choice and the loading screen. May take a moment; may reject. */
   preview(spec: StageSpec): Promise<StagePreview>;
   record(stageId: string): StageRecord | null;
+  /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
+  medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
   readonly career: CareerView;
   readonly privateer: PrivateerView;

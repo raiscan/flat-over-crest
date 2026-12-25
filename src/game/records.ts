@@ -206,6 +206,10 @@ export class Ghost {
     for (let i = 0; i < count; i++) this.progress[i] = furthest = Math.max(furthest, this.distance(i));
   }
 
+  /** which car drove it, from its first bytes alone */
+  static carOf(text: string | null): CarId | null {
+    if (!text) return null; try { const bytes = base64ToBytes(text.slice(0, 28)); return CARS[new DataView(bytes.buffer, bytes.byteOffset).getUint32(16, true)] ?? null; } catch { return null; }
+  }
   static open(text: string | null, road: RoadData, spec: StageSpec): Ghost | null {
     if (!text || text.length > 2_100_000) return null;
     try {

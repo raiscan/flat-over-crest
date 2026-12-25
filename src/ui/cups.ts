@@ -105,7 +105,7 @@ export class Payout {
   constructor(private ctx: Ctx, private purse: PurseTag) {}
   pay(reward: Reward): void {
     this.clear(); this.el.classList.toggle('pair', reward.cups.length > 1);
-    const { host } = this.ctx, row = this.el.appendChild(h('div', 'pay')), total = reward.run + reward.best + (reward.beaten ?? 0);
+    const { host } = this.ctx, row = this.el.appendChild(h('div', 'pay')), total = reward.run + reward.best + (reward.beaten ?? 0) + (reward.car ?? 0);
     let have = host.purse.coins - total - reward.cups.reduce((n, c) => n + c.coins, 0); this.purse.update(have);
     for (let i = 0; i < total; i++) this.steps.push([i ? 210 : 900, () => { row.appendChild(coin()); this.purse.update(++have); host.sound('coin'); }]);
     for (const c of reward.cups) this.steps.push([700, () => {
