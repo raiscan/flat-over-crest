@@ -26,7 +26,8 @@ if (import.meta.main) {
   if (!upToDate(home, dir)) process.exit(1);
   let host: ReturnType<typeof serve>; try { host = serve({ port, dir, hostname: '127.0.0.1', own: true }); } catch (error) { console.log((error as { code?: string }).code === 'EADDRINUSE' ? 'The game is open already.' : String(error)); process.exit(1); }
   mkdirSync(join(profile, 'chrome'), { recursive: true }); writeFileSync(join(profile, 'user.js'), Object.entries(PREFS).map(([k, v]) => `user_pref(${JSON.stringify(k)}, ${JSON.stringify(v)});\n`).join('')); writeFileSync(join(profile, 'chrome/userChrome.css'), BARE);
-  const url = `http://127.0.0.1:${port}/`, extra = args.includes('--headless') ? ['-headless'] : [];
+  // on Windows the Firefox one starts hands over to another one and ends at once, unless it is told to wait: the game would lose its server
+  const url = `http://127.0.0.1:${port}/`, extra = [...(process.platform === 'win32' ? ['-wait-for-browser'] : []), ...(args.includes('--headless') ? ['-headless'] : [])];
   try {
     const fox = Bun.spawn([FIREFOX, ...extra, '-no-remote', '-profile', profile, ...(args.includes('--framed') ? ['-url'] : ['-kiosk']), url], { stdout: 'ignore', stderr: 'ignore' }); process.on('SIGINT', () => fox.kill());
     console.log('The game is open. Leave this window open while you play. "Quit" in the menu ends it.'); await fox.exited;
