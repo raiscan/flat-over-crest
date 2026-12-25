@@ -82,7 +82,8 @@ export class Powertrain {
     const free = held || !next;
     const target = this.shift ? Math.max(d.idle, this.blip) :
       free ? lerp(d.idle, d.limit, car.throttle) : Math.max(coupled, lerp(d.idle,d.launch,car.throttle))*(1+this.slipping);
-    car.rpm += clamp(Math.min(target, d.limit)-car.rpm,-d.revFall*dt,d.revRise*dt);
+    const spun = clamp(Math.min(target, d.limit)-car.rpm,-d.revFall*dt,d.revRise*dt);
+    car.rpm += spun;
     // A fuel cut with the throttle plate open retains some turbine speed.
     const demand = car.limiter ? d.limiterSpool*pedal : car.throttle;
     const boost = d.turboShare ? demand*saturate((car.rpm-d.boostStart)/(d.boostFull-d.boostStart)) : 0;
@@ -91,7 +92,8 @@ export class Powertrain {
     const torque = lerp(d.torque[index], d.torque[index+1], car.rpm/1000-index);
     const boostFactor = 1 - d.turboShare*(1-car.boost);
     const drag = d.engineBrake*(1-car.throttle)*saturate((coupled-d.idle)/d.idle);
-    const push = torque*boostFactor*car.throttle;
+    // Revs held before the start are worth something: while the clutch bites, the flywheel gives back what it has.
+    const push = torque*boostFactor*car.throttle + (free || this.shift || coupled > d.launch ? 0 : Math.max(0,-spun)*car.throttle*d.flywheel/(rpmPerRad*dt));
     this.slipping = push > d.clutch ? Math.min(.5,(push/d.clutch-1)*1.5) : 0;
     this.driveTorque = free || this.shift ? 0 : ratio*d.efficiency*(Math.min(push,d.clutch)-drag);
     this.driveTorque *= lerp(d.pull[0], d.pull[1], saturate((speed-d.pull[2])/d.pull[3]));

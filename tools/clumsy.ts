@@ -1,7 +1,7 @@
 /**
  * How does somebody get on who is six, holds "go" all the time, presses left or right a bit late and reads only the red signs?
  * The same steering keys, driving help and rescue as in the game; no picture. One process per stage.
- *   bun tools/clumsy.ts [--car vesper] [--stages glen-1,col-2|career|lr,c1] [--levels off,light,strong+turning2] [--engine 3] [--fit thumbs|road|snow|gravel] [--jobs 5]
+ *   bun tools/clumsy.ts [--car vesper] [--stages glen-1,col-2|career|lr,c1] [--levels off,light,strong+turning2] [--engine 3] [--fit thumbs|road|snow|gravel] [--real] [--jobs 5]
  * At the end the sums over all stages: a level is worth having if everybody gets on clearly better with it than with the one below.
  * Roads of the career by their short names; for a rally (lr) also which place they come in there, at the first four tries, against the seven others.
  * Drivers: child = never lets go of "go", steers only once the nose points the wrong way; learner = brakes for the orange and red signs and half foresees where the nose will be;
@@ -16,7 +16,7 @@ import { LEVELS as LICENCES, letUp, ROADS, standings, type Run } from '../src/sh
 import { suits } from '../src/shared/fit.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { createVehicle } from '../src/sim/index.ts';
-import { TEAM } from '../src/sim/tuning.ts';
+import { TEAM, tuningFor } from '../src/sim/tuning.ts';
 import { createGround, EVERY, generateStage, STAGES } from '../src/stage/index.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, car = opt('car', 'vesper') as CarId, engine = Number(opt('engine', '0')) as Fit['engine'], tyres = opt('fit', 'team'), levels = opt('levels', 'strong').split(','), one = opt('one', '');
 /** a level of the driving help, with single kinds of it at another strength */
@@ -41,7 +41,7 @@ if (!one) {
   const spec = [...EVERY, ...ROADS].find(s => short(s) === one)!, fit = { ...TEAM, engine, ...(tyres === 'thumbs' ? suits(spec) : { tyres }) } as Fit, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, medals = knownMedals(spec), DT = 1 / 120;
   const slow = (grade: number) => [9, 11, 14, 17.5, 22, 28, 60][grade] ?? 60; // m/s that a sign asks for
   for (const level of levels) for (const [driver, foresight, reads, late, least] of [['child', 0, -1, 0.35, 0.10], ['learner', 0.4, 3, 0.3, 0.08], ['grown-up', 1, 4, 0.25, 0.06], ['gamer', 1, 4, 0.18, 0.05]] as const) {
-    const v = createVehicle(stage, ground, car, fit), c = v.state, events: SimEvent[] = [], rescue = new Rescue(); v.setAids(aidsOf(level)); let steer = 0, time = 0, resets = 0, hits = 0, off = 0, resetAt = 0, calm = 0; const seen: { key: number; go: boolean; brake: boolean }[] = [], where: number[] = [];
+    const v = createVehicle(stage, ground, car, tuningFor(car, fit, args.includes('--real'))), c = v.state, events: SimEvent[] = [], rescue = new Rescue(); v.setAids(aidsOf(level)); let steer = 0, time = 0, resets = 0, hits = 0, off = 0, resetAt = 0, calm = 0; const seen: { key: number; go: boolean; brake: boolean }[] = [], where: number[] = [];
     v.place(0); const n = Math.round(late / DT);
     while (c.s < road.length && time < 900) {
       const at = Math.min(road.count - 1, Math.max(0, Math.round(c.s - road.s0))), speed = Math.hypot(c.vel[0], c.vel[2]), [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));

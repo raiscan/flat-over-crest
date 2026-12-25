@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
 import { CARS, CAR_SPEC, GARAGE, limitOf, Surface, type CarId, type SimEvent } from '../../src/contracts';
 import { createBot, createVehicle } from '../../src/sim';
-import { TEAM, tuningFor } from '../../src/sim/tuning';
+import { TEAM, tuningFor, type Tuning } from '../../src/sim/tuning';
 import { kilowatts, sound } from '../../src/sim/workshop';
 import { dt, fixture, gas, winding } from './fixture';
 
 const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h^t.charCodeAt(i),0x01000193); return (h>>>0).toString(36); };
+/** what only the real ones have. With everybody else it is worth nothing, and was not there when the prints below were taken */
+const none = { front: .5, flywheel: 0, wide: 1 };
+const text = (t: Tuning) => JSON.stringify(t,(k,v) => k in none && v === none[k as keyof typeof none] ? undefined : v);
 const shop = { tyres: 'road', springs: 1, gears: -1, engine: 2 } as const, all = [TEAM, shop, { ...TEAM, gears: 1, engine: 3 }, { ...TEAM, gears: -1 }] as const;
 
 // Fingerprints of every car as the team sends it out and with parts from the shop, and where the computer is after fifteen
@@ -34,7 +37,7 @@ const today: Record<CarId, [string, string, number, number]> = {
 test('with real cars off, all of them are what they always were', () => {
   for (const id of CARS) {
     const [team,parts,s,rpm] = today[id];
-    expect([id,print(JSON.stringify(tuningFor(id))),print(JSON.stringify(tuningFor(id,shop)))]).toEqual([id,team,parts]);
+    expect([id,print(text(tuningFor(id))),print(text(tuningFor(id,shop)))]).toEqual([id,team,parts]);
     const f = fixture(undefined,undefined,winding), v = createVehicle(f.stage,f.ground,id), bot = createBot(f.stage,.9,id), c = v.state;
     for (let i=0; i<900; i++) v.step(dt,bot.control(c,dt),[]);
     // Other systems' maths libraries round the last digits of a sine differently.
@@ -47,14 +50,57 @@ test('the tractor is the same tractor whatever is chosen', () => {
   for (const fit of all) expect(tuningFor('bull',fit,true)).toEqual(tuningFor('bull',fit));
 });
 
-test('real cars: only engine, gears and limit are others, and the career for grown-ups knows nothing of them yet', () => {
-  for (const id of CARS) {
-    const { drive, ...rest } = tuningFor(id), { drive: other, ...same } = tuningFor(id,TEAM,true);
-    expect(same).toEqual(rest);
-    expect([other.brake,other.rearShare,other.axleLock,other.centreLock,other.pull]).toEqual([drive.brake,drive.rearShare,drive.axleLock,drive.centreLock,drive.pull]);
-    expect(other.limit).toBe(limitOf(id,true)); expect(limitOf(id)).toBe(CAR_SPEC[id].limit); expect(drive.limit).toBe(CAR_SPEC[id].limit);
+test('real cars: engine, gears, weight and balance are others; the size, the steering and the driver are not, and the career for grown-ups knows nothing of them yet', () => {
+  for (const id of GARAGE) {
+    if (id === 'bull') continue;
+    const now = tuningFor(id), t = tuningFor(id,TEAM,true), more = t.chassis.mass/now.chassis.mass;
+    for (const k of ['wheelbase','track','radius','roof','cg','drag','downforce'] as const) expect(t.chassis[k]).toBe(now.chassis[k]);
+    expect([t.steering,t.driver,t.crash]).toEqual([now.steering,now.driver,now.crash]);
+    expect([t.drive.axleLock,t.drive.centreLock,t.drive.pull]).toEqual([now.drive.axleLock,now.drive.centreLock,now.drive.pull]);
+    // springs and brakes suit the weight, so that a heavy one neither sags nor stops late
+    expect(t.chassis.spring/now.chassis.spring).toBeCloseTo(more,9); expect(t.drive.brake/now.drive.brake).toBeCloseTo(more,9);
+    expect([t.drive.rearShare === 0,t.drive.rearShare === 1]).toEqual([now.drive.rearShare === 0,now.drive.rearShare === 1]); // driven by the same wheels
+    expect(t.drive.limit).toBe(limitOf(id,true)); expect(limitOf(id)).toBe(CAR_SPEC[id].limit); expect(now.drive.limit).toBe(CAR_SPEC[id].limit);
     expect(sound({ id, parts: {}, fit: TEAM }).drive.limit).toBe(CAR_SPEC[id].limit);
   }
+});
+
+test('real cars stand level, with their weight where the engine is', () => {
+  for (const id of GARAGE) {
+    if (id === 'bull') continue;
+    const t = tuningFor(id,TEAM,true), f = fixture(), v = createVehicle(f.stage,f.ground,id,t), c = v.state, { front, mass } = t.chassis;
+    for (let i=0; i<180; i++) v.step(dt,gas(0),[]);
+    expect(Math.abs(c.pos[1]),id).toBeLessThan(.004); expect(Math.abs(c.s),id).toBeLessThan(.05);
+    for (const [i,w] of c.wheels.entries()) { expect(w.load/(mass*9.81/2),id).toBeCloseTo(i<2 ? front : 1-front,2); expect(Math.abs(w.travel),id).toBeLessThan(.004); }
+    if (!t.drive.rearShare) expect(front).toBeGreaterThan(.57); // pulled by the front wheels: that is where it needs the weight
+  }
+  expect(tuningFor('lama',TEAM,true).chassis.front).toBeLessThan(.45); // the engine hangs out behind the back axle
+});
+
+test('real cars: revs held before the start are worth something where the tyres have grip to spare, and the front wheels pull with weight on them', () => {
+  const away = (id: CarId, t: Tuning, revs = 1) => {
+    const f = fixture(Surface.Tarmac), v = createVehicle(f.stage,f.ground,id,t), c = v.state; v.setHeld(true);
+    for (let i=0; i<120; i++) v.step(dt,gas(revs),[]);
+    v.setHeld(false); let i = 0; while (c.speed < 60/3.6 && ++i < 900) v.step(dt,gas(),[]);
+    return i*dt;
+  };
+  for (const id of ['vesper','bock','pip'] as const) {
+    const t = tuningFor(id,TEAM,true); expect(away(id,t),id).toBeLessThan(away(id,t,0)-.05);
+  }
+  const pip = tuningFor('pip',TEAM,true); expect(away('pip',pip)).toBeLessThan(away('pip',{ ...pip, drive: { ...pip.drive, flywheel: 0 } })-.05); // no turbo there: it is all the flywheel's
+  for (const id of ['bogey','citizen'] as const) expect(away(id,tuningFor(id,TEAM,true)),id).toBeLessThan(away(id,tuningFor(id))*.86);
+});
+
+test('real cars come over crests and through a spin like any other', () => {
+  let air = 0;
+  for (const id of GARAGE) {
+    const f = fixture(undefined,s => 1.2*Math.sin(s*.09)), v = createVehicle(f.stage,f.ground,id,tuningFor(id,TEAM,true)), c = v.state;
+    for (let i=0; i<600; i++) { v.step(dt,gas(1,-.15*c.d),[]); air = Math.max(air,c.airTime); }
+    expect(c.upsideDown,id).toBe(false); expect(Math.abs(c.d),id).toBeLessThan(4);
+    for (let i=0; i<150; i++) v.step(dt,gas(0,1,0,1),[]);
+    expect([...c.pos,...c.vel,...c.quat,...c.angVel,c.rpm].every(Number.isFinite),id).toBe(true); expect(c.speed,id).toBeLessThan(30);
+  }
+  expect(air).toBeGreaterThan(.3);
 });
 
 /** kilowatts, gears, and km/h flat out on tarmac */

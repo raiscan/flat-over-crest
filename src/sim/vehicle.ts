@@ -19,6 +19,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
   const leftRight = [-track,track,-track,track], foreAft = [half,half,-half,-half];
+  // The centre of mass lies so far ahead of the middle between the axles. Each wheel carries its share of the weight on a spring
+  // that suits it, so that the car stands level, and its tyre is made for a load of its own.
+  const ahead = b.wheelbase*(b.front-.5), lever = foreAft.map(f => f-ahead);
+  const bears = [b.front,b.front,1-b.front,1-b.front].map(x => 2*x*weight), firm = bears.map(x => x/weight), made = [2-tyres.wide,2-tyres.wide,tyres.wide,tyres.wide].map(x => x*weight);
   const car: VehicleState = {
     pos:[0,0,0], quat:[0,0,0,1], vel:[0,0,0], angVel:[0,0,0], wheels:[wheel(),wheel(),wheel(),wheel()],
     speed:0, rpm:drive.idle, throttle:0, brake:0, handbrake:0, boost:0, limiter:false, gear:1, shifting:false,
@@ -50,7 +54,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     fx = -sy*cp; fy = sp; fz = -dy*cp;
     rx = dy*cr+sy*sp*sr; ry = cp*sr; rz = -sy*cr+dy*sp*sr;
     ux = -dy*sr+sy*sp*cr; uy = cp*cr; uz = sy*sr+dy*sp*cr;
-    pos[0] = cx-b.cg*ux; pos[1] = cy-b.cg*uy; pos[2] = cz-b.cg*uz;
+    pos[0] = cx-b.cg*ux-ahead*fx; pos[1] = cy-b.cg*uy-ahead*fy; pos[2] = cz-b.cg*uz-ahead*fz;
   }
 
   function publish() {
@@ -114,7 +118,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const rate = clamp(shaft,-b.damperSpeed,b.damperSpeed);
       // Limit the high-speed valve to motion into the filtered road
       // plane. A single sharp rut should not kick the body like a jump.
-      const approach = -vel[1]-vel[0]*slopeX[i]-vel[2]*slopeZ[i]-pitchRate*f-rollRate*x;
+      const approach = -vel[1]-vel[0]*slopeX[i]-vel[2]*slopeZ[i]-pitchRate*lever[i]-rollRate*x;
       fastBump[i] = initialize ? 0 : b.fastCompression*Math.max(0,Math.min(shaft,approach)-b.highSpeed);
       damping[i] = initialize ? 0 : damping[i]+b.damperFilter*dt*(rate-damping[i]);
       compression[i] = travel;
@@ -125,9 +129,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     sunk = initialize ? 0 : clamp(sunk+(afloat>1 ? tyres.sinking : -2*tyres.sinking)*dt,0,tyres.depth);
     for (let i=0; i<4; i++) {
       const w = wheels[i], rate = damping[i];
-      const spring = weight + b.spring*compression[i] + b.bumpRate*Math.max(0,compression[i]-b.bump);
+      const spring = bears[i] + firm[i]*b.spring*compression[i] + b.bumpRate*Math.max(0,compression[i]-b.bump);
       const bar = (i<2 ? b.antiRollFront : b.antiRollRear)*(w.travel-wheels[i^1].travel);
-      w.load = w.contact ? clamp(spring + bar + fastBump[i] + rate*(rate>0 ? b.compression : b.rebound),0,b.peakLoad) : 0;
+      w.load = w.contact ? clamp(spring + bar + fastBump[i] + firm[i]*rate*(rate>0 ? b.compression : b.rebound),0,b.peakLoad) : 0;
     }
   }
 
@@ -141,7 +145,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     pitch = datan(lerp(r.grade[i],r.grade[i+1],t));
     roll = datan(lerp(r.bank[i],r.bank[i+1],t));
     axes();
-    cx = x+b.cg*ux; cy = ground.height(x,z)+(b.cg+b.lift)*uy; cz = z+b.cg*uz;
+    cx = x+b.cg*ux+ahead*fx; cy = ground.height(x,z)+(b.cg+b.lift)*uy+ahead*fy; cz = z+b.cg*uz+ahead*fz;
     yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
     engine.reset(); contacts.reset(again);
@@ -164,7 +168,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const floor = i<4 && uy > b.probeRoof ? groundHits[i].y :
         ground.height(pos[0]+x*rx+f*fx+y*ux,pos[2]+x*rz+f*fz+y*uz)-under;
       const through = floor-(pos[1]+x*ry+f*fy+y*uy);
-      if (through > depth) { depth = through; side = x*dcos(roll)-(y-b.cg)*dsin(roll); arm = f; }
+      if (through > depth) { depth = through; side = x*dcos(roll)-(y-b.cg)*dsin(roll); arm = f-ahead; }
     }
     if (!depth) return;
     cy += depth; pos[1] += depth;
@@ -242,13 +246,13 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const cp = dcos(pitch), cr = dcos(roll), sr = dsin(roll);
 
     for (let i=0; i<4; i++) {
-      const w = wheels[i], x = leftRight[i], f = foreAft[i], load = w.load;
+      const w = wheels[i], x = leftRight[i], f = lever[i], load = w.load;
       const sin = i<2 ? sn : 0, cos = i<2 ? cs : 1;
       const vx = side-yawRate*f, vf = forward+yawRate*x;
       const along = vf*cos-vx*sin, across = vx*cos+vf*sin;
       const surface = surfaces[w.surface], mu = surface[0], lat = surface[1], lng = surface[2];
       const falloff = surface[3], rollLoss = surface[4], drag = surface[5], roughness = surface[6];
-      const peak = load*mu*(i<2 ? tyres.frontGrip : tyres.rearGrip)*(1-tyres.wetLoss*w.wet)*Math.max(tyres.gripFloor,1-tyres.loadSensitivity*(load/weight-1));
+      const peak = load*mu*(i<2 ? tyres.frontGrip : tyres.rearGrip)*(1-tyres.wetLoss*w.wet)*Math.max(tyres.gripFloor,1-tyres.loadSensitivity*(load/made[i]-1));
       const denom = Math.max(tyres.lowSpeed,Math.abs(along));
       const longSlip = w.spinRate*b.radius-along;
       let push = 0, grip = 0;
@@ -327,7 +331,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     yaw += yawRate*dt; pitch = clamp(pitch+pitchRate*dt,-b.maxPitch,b.maxPitch); roll = wrapPi(roll+rollRate*dt);
     axes();
     contacts.solve(pos,vel,sy,dy,yawRate,events);
-    cx = pos[0]+b.cg*ux; cz = pos[2]+b.cg*uz;
+    cx = pos[0]+b.cg*ux+ahead*fx; cz = pos[2]+b.cg*uz+ahead*fz;
     yawRate = clamp(yawRate+contacts.yawImpulse,-b.maxYawRate,b.maxYawRate);
     rollRate = clamp(rollRate+contacts.rollImpulse,-b.maxTiltRate,b.maxTiltRate);
     // Sample at the new pose for the renderer and the next force solve.
@@ -375,7 +379,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const vf = -vel[0]*sy-vel[2]*dy, vx = vel[0]*dy-vel[2]*sy;
       for (let i=0; i<4; i++) {
         const w = wheels[i], sn = dsin(w.steer), cs = dcos(w.steer);
-        const forward = vf+yawRate*leftRight[i], side = vx-yawRate*foreAft[i];
+        const forward = vf+yawRate*leftRight[i], side = vx-yawRate*lever[i];
         w.slipLong = w.contact ? w.spinRate*b.radius-forward*cs+side*sn : 0;
         w.slipLat = w.contact ? side*cs+forward*sn : 0;
       }
