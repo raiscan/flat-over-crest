@@ -12,12 +12,12 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = [];
+export const UNFINISHED: readonly PlaceId[] = ['outback'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p));
 
 /** Light and weather. The graphics side has one definition per look; the generator only passes it through. */
@@ -32,6 +32,7 @@ export const LOOKS = [
   'savanna_gold', 'savanna_storm',
   'coast_sun', 'coast_gale',
   'lava_dusk', 'lava_ash',
+  'outback_low', 'outback_dust',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 

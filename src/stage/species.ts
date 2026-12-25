@@ -3,7 +3,7 @@ import { EARLY, WALL_KINDS, sp, type PlaceSpecies, type Species } from './kinds.
 import { LATER, PLACE, type Later } from './places.ts';
 export type { PlaceSpecies, Species } from './kinds.ts';
 
-export const SPECIES: Record<PlaceId, PlaceSpecies> = { ...EARLY, noel: LATER.noel.species, sakura: LATER.sakura.species, savanna: LATER.savanna.species, coast: LATER.coast.species, lava: LATER.lava.species };
+export const SPECIES: Record<PlaceId, PlaceSpecies> = { ...EARLY, noel: LATER.noel.species, sakura: LATER.sakura.species, savanna: LATER.savanna.species, coast: LATER.coast.species, lava: LATER.lava.species, outback: LATER.outback.species };
 /** the names of everything in this place's woods that is a tree and no bush: taller than two people */
 export const treesOf = (p: PlaceId): Set<string> => { const w = SPECIES[p]; return new Set([...w.spruce, ...w.pine, ...w.broad, ...w.open, ...w.skirt].filter(s => s.height > 4).map(s => s.kind)); };
 /** faces of rock without a back, for banks at least as tall: the face looks along +z. Width, height and depth in metres */

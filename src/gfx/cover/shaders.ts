@@ -1,5 +1,6 @@
 import { IDS_GLSL } from '../ids.ts';
 import { STRAW_TONE } from '../place/plain.ts';
+import { SPINIFEX } from '../place/red.ts';
 import type { SurfaceDef } from '../surface.ts';
 import { TERRAIN_GLSL } from '../terrain.ts';
 
@@ -10,6 +11,7 @@ uniform vec4 uEye, uBatch; // main eye + inverse reach; metres, range, seed, vie
 uniform vec3 uGround[8];
 uniform int uPlace; uniform float uFresh; /* how far spring has come */ uniform float uLane; // 1 = grass grows in the middle of the road too
 uniform vec4 uVerge; // grass of a place's own (LaterLook.verge), x = 0: none
+uniform float uClumps; // 1 = it grows in round cushions (LaterLook.clumps)
 const int GLEN=0, JARVI=1, FJELL=2, COL=3, TERRA=4;
 struct Site {
   vec2 xz; float y; vec4 mask; vec4 shape; float dist; vec4 r; vec4 q;
@@ -59,12 +61,17 @@ vec3 soil(Site s,float swath) {
 }
 `;
 
-const plant = placement + STRAW_TONE + `
+const plant = placement + STRAW_TONE + SPINIFEX + `
 struct Plant { float high; float dry; float swath; float rush; vec3 root; vec3 leaf; };
 bool grow(Site s,out Plant p) {
   float edge=s.shape.w, canopy=s.mask.g, mass=s.mask.a;
   bool middle=uLane>0.5 && edge<-0.6; if (middle) edge=0.9;
   if (edge<0.0 || mass<0.055) return false;
+  if (uClumps>0.5) {
+    vec3 c=cushion(s.xz); if (c.x<0.03 || s.r.w>saturate(mass*2.4)*(0.45+0.55*c.x) || edge<0.4 || s.mask.b>0.5) return false;
+    p.rush=0.0; p.swath=0.52; p.dry=saturate(0.42+0.5*c.z+0.2*s.q.y); p.high=(0.13+0.46*c.y)*sqrt(c.x)*(0.62+0.5*s.r.x);
+    p.root=soil(s,0.5)*0.5; p.leaf=mix(vec3(0.150,0.150,0.050),vec3(0.560,0.415,0.150),p.dry)*(0.5+0.65*s.q.x); return true;
+  }
   float swath=vnoise(s.xz*0.51), tuft=vnoise(s.xz*3.15 + 5.0);
   float cluster=smoothstep(0.31,0.75,tuft*0.59+swath*0.41);
   float verge=smoothstep(0.03,0.9,edge + (tuft-0.5)*0.64);

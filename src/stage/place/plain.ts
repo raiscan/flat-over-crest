@@ -34,7 +34,7 @@ export function grove(n: Noise2, x: number, z: number): number {
 }
 
 /** Water with a level of its own: a waterhole beside the road, or a river the road runs through (`ford`). Points four metres apart along its middle */
-export interface Pool { s: number; side: number; ford: boolean; y: number; count: number; x: Float32Array; z: Float32Array; half: Float32Array; box: [number, number, number, number] }
+export interface Pool { s: number; side: number; ford: boolean; /** only sand is left of it */ dry?: true; y: number; count: number; x: Float32Array; z: Float32Array; half: Float32Array; box: [number, number, number, number] }
 export const WET = 8; // metres of river on either side of the ford's middle, along the road
 
 /** metres beyond the water's edge of the nearest pool (negative = in it), and that pool; `far` when there is none */
@@ -108,6 +108,6 @@ export function findWater(spec: StageSpec, track: Track, wantFord: boolean, heig
 
 /** What water does to the ground round it: a shelving, trodden shore, never a hole with walls. `e` = metres beyond the edge */
 export function shore(p: Pool, e: number, h: number): number {
-  const out = Math.max(0, e), slope = p.ford ? 0.115 : 0.055, high = p.y + (e < 0 ? Math.max(-1.6, 0.16 * e) : slope * out + 0.0032 * out * out), low = p.y + 0.05 + 0.045 * Math.min(out, 7) - 0.10 * Math.max(0, out - 9);
+  const out = Math.max(0, e), slope = p.ford ? 0.115 : 0.055, high = p.y + (e < 0 ? Math.max(p.dry ? -0.3 : -1.6, 0.16 * e) : slope * out + 0.0032 * out * out), low = p.y + 0.05 + 0.045 * Math.min(out, 7) - 0.10 * Math.max(0, out - 9);
   return e < 0 ? Math.min(h, high) : Math.max(Math.min(h, high), Math.min(low, h + 3));
 }

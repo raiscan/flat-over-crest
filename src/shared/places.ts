@@ -42,6 +42,11 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { lava_dusk: ['Fire at dusk', 'lowsun'], lava_ash: ['Ash and steam', 'mist'] },
     surface: Surface.Dirt, above: 90, tyres: 'gravel', springs: -1, gears: 1, echo: [0.7, 0.16, 1600], woods: 0.1, heard: { clip: 'rain', rate: [0.62, 0.92], tone: 5200 },
   },
+  outback: {
+    name: 'Thirsty Downs', country: 'Australian outback', line: 'Red dust, bouncing kangaroos, and crocodiles that yawn.', cup: 'Kangaroo Cup',
+    looks: { outback_low: ['Last sun', 'lowsun'], outback_dust: ['Dust storm', 'mist'] },
+    surface: Surface.Dirt, above: 310, tyres: 'gravel', springs: -1, gears: 1, echo: [1.1, 0.03, 900], woods: 0.05, bed: 'terra',
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

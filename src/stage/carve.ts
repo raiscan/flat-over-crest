@@ -1,4 +1,4 @@
-import { LEVEL_CELL, TILE_CELLS, TILE_N, type StageSpec } from '../contracts.ts';
+import { LEVEL_CELL, Surface, TILE_CELLS, TILE_N, type StageSpec } from '../contracts.ts';
 import { Noise2 } from '../shared/noise.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
@@ -43,6 +43,7 @@ export class Carver {
   sideL: Float32Array; sideR: Float32Array; ditchL: Float32Array; ditchR: Float32Array; setL: Float32Array; setR: Float32Array; bankL: Float32Array; bankR: Float32Array; cutL: Float32Array; cutR: Float32Array;
   /** how much higher the hillside stands above the road where it was blasted or dug through a shoulder of rock */
   bluffL: Float32Array; bluffR: Float32Array;
+  /** holes full of dust as fine as flour, 0..1 along the road; null where nobody has put any */ private powder: Float32Array | null = null;
   puddles: Puddle[] = []; private puddleAt: Puddle[][]; /** the water's level where a stream crosses the road */ private fordAt: Map<number, number> = new Map();
 
   constructor(public plan: Plan) {
@@ -71,6 +72,8 @@ export class Carver {
     }
     for (const a of [this.sideL, this.sideR]) blur(a, 6);
     blur(this.wash, 6);
+    if (P.washboard) for (let i = 0; i < n; i++) this.wash[i] = Math.max(this.wash[i], P.washboard * smoothstep(-0.15, 0.4, N.at(i / 57, 14.2)) * smoothstep(12, 24, track.speed[i]));
+    if (P.surface !== Surface.Sand && r.surface.includes(Surface.Sand)) { this.powder = F(); for (let i = 0; i < n; i++) this.powder[i] = r.surface[i] === Surface.Sand ? 1 : 0; blur(this.powder, 3); blur(this.powder, 2); }
     for (let i = 0; i < n; i++) {
       const jump = track.jumps.some(j => Math.abs(j.s + RUN_UP - i) < 30) ? 0.4 : 1;
       this.ditchL[i] = P.ditch * jump * smoothstep(-0.55, 0.25, this.sideL[i]) * (0.72 + 0.4 * N.at(i / 23, 40.4)); this.ditchR[i] = P.ditch * jump * smoothstep(-0.55, 0.25, this.sideR[i]) * (0.72 + 0.4 * N.at(i / 23, 51.4));
@@ -170,6 +173,7 @@ export class Carver {
     h += P.rough * 0.045 * bell((Math.abs(d) - half + 0.55) / 0.6) * (0.75 + 0.6 * M.at(x / 1.7, z / 1.7));
     h += P.rough * (0.016 * N.at(x / 3.1, z / 3.1) + 0.0105 * M.at(x / 1.25, z / 1.25) + 0.006 * N.at(x / 0.62, z / 0.62));
     const wash = L(this.wash); if (wash > 0.02) h += wash * 0.017 * dsin(((i + f) * 6.2832) / 0.98 + 1.4 * M.at(x / 2.6, z / 2.6)) * bell(q * 0.95) * saturate(0.6 + N.at(x / 6, z / 6));
+    if (this.powder) h -= 0.055 * L(this.powder) * bell(q * 0.92) * saturate(0.75 + 0.6 * M.at(x / 2.2, z / 2.2));
     wet += inRut * (0.04 + 0.16 * soak) * saturate(rut * 22) + 0.04 * soak * inBraid;
     if (P.tarmac && inRut > 0) { // water runs down the two tracks that wheels have pressed into the tar: long ribbons that fray and break
       const run = saturate(0.42 + 1.05 * N.at((i + f) / 13, bell(a1) > bell(a2) ? 71.3 : 88.9)); wet += inRut * run * (P.wet * 0.42 + 0.2 * N.at(x / 0.85, z / 0.85) + 0.12 * M.at(x / 0.34, z / 0.34));
@@ -353,8 +357,9 @@ export class Carver {
           if (hot < 14) { rock = Math.max(rock, smoothstep(6, 1.5, hot)); growth *= smoothstep(0.5, 9, hot); canopy *= smoothstep(3, 14, hot); if (hot < 6) { h = Math.min(h, melt + 0.1 + 1.3 * Math.max(0, hot)); if (hot <= 0) { h = melt - (level < 2 ? 0 : cell * 0.3); wet = 1; rock = 1; } else wet *= smoothstep(0, 5, hot); } }
           if (pool >= 1) { wet = 1; rock = growth = canopy = 0; } else if (pool > 0) { wet = Math.max(wet, pool); growth *= 1 - pool; canopy = 0; }
         }
-        if (pond.pool && pools.length && pond.e < 36) growth *= lerp(0.10, 1, smoothstep(17, 36, pond.e)); // everything that comes to drink treads the grass down: the water lies open
-        if (pond.pool && pools.length && pond.e < 14) {
+        const dry = !!pond.pool?.dry; if (dry && pools.length && pond.e < 14) { const bed = smoothstep(4.5, -0.5, pond.e); growth *= 1 - bed; canopy *= smoothstep(-0.5, 5, pond.e); rock *= 1 - bed; }
+        if (!dry && pond.pool && pools.length && pond.e < 36) growth *= lerp(0.10, 1, smoothstep(17, 36, pond.e)); // everything that comes to drink treads the grass down: the water lies open
+        if (!dry && pond.pool && pools.length && pond.e < 14) {
           const y = pond.pool.y, below = y - h, paved = onRoad > 0.5; rock = 0; growth *= smoothstep(0.8, 5.5, pond.e); canopy *= smoothstep(2, 7, pond.e);
           if (below > 0 && (pond.e < 0.8 || paved)) { h = y; wet = Math.max(wet, paved || below < 0.3 ? SHORE + Math.min(0.057, below) * 4.1 : 1); }
           else wet = Math.max(wet, 0.73 * smoothstep(paved ? 2.5 : 5, 0, pond.e + Math.max(0, -below) * 3));
@@ -368,6 +373,7 @@ export class Carver {
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
         if (coast && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.middle(D[o], S[o] - road.s0, x, z);
+        else if (this.powder && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.powder[clamp(Math.round(S[o] - road.s0), 0, road.count - 1)]; // the picture shows from this where the dust lies
       }
     }
     height.set(this.out); return { level, ix, iz, height, d: D, s: S, mask };
