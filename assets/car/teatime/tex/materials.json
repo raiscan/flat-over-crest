@@ -367,17 +367,7 @@
   "roughness": 0.45,
   "metallic": 0.0,
   "clearcoat": 0.0,
-  "note": "the face under the blade"
- },
- "ping_ink": {
-  "base": [
-   0.012,
-   0.012,
-   0.016
-  ],
-  "roughness": 0.5,
-  "metallic": 0.0,
-  "clearcoat": 0.0
+  "note": "the word under the blade"
  },
  "flap": {
   "base": [
