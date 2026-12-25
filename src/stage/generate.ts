@@ -76,8 +76,8 @@ async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress
   const terrain = assemble(raw); terrain.lakes = plan.land.lakes.map(l => ({ x: l.x, z: l.z, radius: l.radius, y: l.y }));
   const stage: StageData = { spec, road: plan.track.road, terrain, scatter: [], props: [], colliders: { circles: new Float32Array(0), segments: new Float32Array(0) }, notes: [], splits: [], medals: { gold: 0, silver: 0, bronze: 0 }, cameras: [] };
   say(0.86, LABELS.people); await breathe();
-  const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out);
-  say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out);
+  const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out), sown = out.mark();
+  say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out); out.thin(set.late, sown);
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready'); return stage;
 }

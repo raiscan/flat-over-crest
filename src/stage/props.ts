@@ -11,7 +11,7 @@ import { RUN_UP } from './route.ts';
 import { CLIFFS, SPECIES, WALL_KINDS } from './species.ts';
 import type { Collector, Zone } from './scatter.ts';
 
-export interface Dressing { props: PropPlacement[]; zones: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[] }
+export interface Dressing { props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[] }
 
 /** the tools a place gets to put its own things beside the road; `d` and `side` positive = right */
 export interface Kit {
@@ -130,25 +130,35 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   }
 
   // ---------------------------------------------------------------- spectators
+  /** something stands here, or too near for a person */
+  const occupied = (x: number, z: number) => {
+    if (props.some(p => !p.path && (p.x - x) ** 2 + (p.z - z) ** 2 < 4)) return true; const { circles: o, segments: w } = out;
+    for (let i = 0; i < o.length; i += 5) if ((o[i] - x) ** 2 + (o[i + 1] - z) ** 2 < (o[i + 2] + 0.8) ** 2) return true;
+    for (let i = 0; i < w.length; i += 7) { const ex = w[i + 2] - w[i], ez = w[i + 3] - w[i + 1], t = saturate(((x - w[i]) * ex + (z - w[i + 1]) * ez) / Math.max(1e-6, ex * ex + ez * ez)); if ((w[i] + ex * t - x) ** 2 + (w[i + 1] + ez * t - z) ** 2 < (w[i + 4] + 0.8) ** 2) return true; }
+    return false;
+  };
+  /** people behind a tape, if there is room for them. `last`: everything else is already there */
+  const gather = (q: { s: number; side: number; len: number; n: number; back: number; last?: true }): boolean => {
+    let { side, back, len } = q, ok = false;
+    // tight inside: a long line would run into the road again, so shorten it until it fits
+    for (let t = 0; t < 7 && !ok; t++) {
+      ok = true; for (let s = q.s - len; s <= q.s + len; s += 3) { const e = half(s, side) + back, p = at(s, side * e), p2 = at(s, side * (e + 1.8)); if (clearOf(p.x, p.z) < Math.min(4.6, back - 0.6) || clearOf(p2.x, p2.z) < 4.6 || hit.wet > 0.8 || Math.abs(p.y - road.y[ix(s)]) > (q.last ? 2.5 : 5) || onBranch(p.x, p.z, 1) || q.last && (occupied(p.x, p.z) || occupied(p2.x, p2.z))) { ok = false; break; } }
+      if (!ok) len *= 0.72;
+    }
+    if (!ok || len < 2.5 || !free(q.s - len - 2, q.s + len + 2, side)) return false;
+    const e = (s: number) => side * (half(s, side) + back + 0.4 * c.n1.at(s / 6, 3)), path = run(q.s - len, q.s + len, s => e(s) + side * 1.7), tape = run(q.s - len - 2, q.s + len + 2, s => e(s) + side * 0.2, 4), mid = at(q.s, e(q.s) + side * 1.7);
+    props.push({ type: 'crowd', x: mid.x, y: mid.y, z: mid.z, yaw: mid.psi + side * Math.PI / 2, s: q.s, d: e(q.s) + side * 1.7, path, n: Math.max(4, Math.round(q.n * Math.min(1, len / q.len))), seed: rng.int(0, 65535) });
+    props.push({ type: 'tape', x: tape[0], y: tape[1], z: tape[2], yaw: mid.psi, s: q.s, d: e(q.s), path: tape, seed: rng.int(0, 65535) }); clearRun(path, 1.6); clearRun(tape, 1.2); take(q.s - len - 3, q.s + len + 3, side);
+    add('marshal', q.s - len - 3.5, side * (half(q.s - len - 3.5, side) + back - 0.4), mid.psi + side * Math.PI / 2, {}, 1);
+    if (rng.chance(0.65)) add('photographer', q.s + len + 3, side * (half(q.s + len + 3, side) + Math.max(4.6, back - 1)), mid.psi + side * 0.6, {}, 2);
+    return true;
+  };
   const spots: { s: number; side: number; len: number; n: number; back: number; score: number }[] = [];
   for (const b of bends) if (b.s0 > 40 && b.s1 < L - 10 && b.angle > 0.8 && b.radius < 75) spots.push({ s: b.apex, side: -b.dir, len: clamp((b.s1 - b.s0) * 0.32, 7, 20), n: b.grade === 0 ? 46 : b.grade <= 2 ? 30 : 16, back: b.grade === 0 ? 5 : 6.5, score: (b.grade === 0 ? 5 : 3.2 - b.grade * 0.5) + rng.next() });
   for (const j of track.jumps) { const side = c.sideL[ix(j.s)] > c.sideR[ix(j.s)] ? -1 : 1; spots.push({ s: j.s + 7, side, len: 14, n: 34, back: 8, score: 4.5 + rng.next() }); }
-  spots.push({ s: L + 14, side: -calm as number, len: 22, n: 50, back: 5.5, score: 9 }, { s: 12, side: -calm, len: 10, n: 16, back: 5.5, score: 8 });
+  spots.push({ s: L + 14, side: -calm as number, len: 22, n: 50, back: 5.5, score: 9 }, { s: 12, side: -calm, len: 10, n: 16, back: 5.5, score: 8 }); // the arch takes nearly all of their room: this fits only now and then, and who really waits there comes at the end of this function
   spots.sort((a, b) => b.score - a.score); let crowds = 0; const most = Math.round(5 + L / 420);
-  for (const q of spots) {
-    if (crowds >= most) break; let { side } = q, ok = false, back = q.back, len = q.len;
-    // tight inside: a long line would run into the road again, so shorten it until it fits
-    for (let t = 0; t < 7 && !ok; t++) {
-      ok = true; for (let s = q.s - len; s <= q.s + len; s += 3) { const e = half(s, side) + back, p = at(s, side * e), p2 = at(s, side * (e + 1.8)); if (clearOf(p.x, p.z) < Math.min(4.6, back - 0.6) || clearOf(p2.x, p2.z) < 4.6 || hit.wet > 0.8 || Math.abs(p.y - road.y[ix(s)]) > 5 || onBranch(p.x, p.z, 1)) { ok = false; break; } }
-      if (!ok) len *= 0.72;
-    }
-    if (!ok || len < 2.5 || !free(q.s - len - 2, q.s + len + 2, side)) continue;
-    const e = (s: number) => side * (half(s, side) + back + 0.4 * c.n1.at(s / 6, 3)), path = run(q.s - len, q.s + len, s => e(s) + side * 1.7), tape = run(q.s - len - 2, q.s + len + 2, s => e(s) + side * 0.2, 4), mid = at(q.s, e(q.s) + side * 1.7);
-    props.push({ type: 'crowd', x: mid.x, y: mid.y, z: mid.z, yaw: mid.psi + side * Math.PI / 2, s: q.s, d: e(q.s) + side * 1.7, path, n: Math.max(4, Math.round(q.n * Math.min(1, len / q.len))), seed: rng.int(0, 65535) });
-    props.push({ type: 'tape', x: tape[0], y: tape[1], z: tape[2], yaw: mid.psi, s: q.s, d: e(q.s), path: tape, seed: rng.int(0, 65535) }); clearRun(path, 1.6); clearRun(tape, 1.2); take(q.s - len - 3, q.s + len + 3, side); crowds++;
-    add('marshal', q.s - len - 3.5, side * (half(q.s - len - 3.5, side) + back - 0.4), mid.psi + side * Math.PI / 2, {}, 1);
-    if (rng.chance(0.65)) add('photographer', q.s + len + 3, side * (half(q.s + len + 3, side) + Math.max(4.6, back - 1)), mid.psi + side * 0.6, {}, 2);
-  }
+  for (const q of spots) { if (crowds >= most) break; if (gather(q)) crowds++; }
 
   // ---------------------------------------------------------------- walls, fences, barriers, parapets
   const line = (type: string, s0: number, s1: number, side: number, off: number, step: number) => {
@@ -245,5 +255,9 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   // the helicopter flies beside the road, on whichever side the hill is not
   const hop = L / Math.max(5, Math.min(8, Math.round(L / 480))); for (let s = hop / 2; s < L; s += hop) { const side = c.sideL[ix(s)] < c.sideR[ix(s)] ? -1 : 1, p = at(s, side * 30); cameras.push({ x: p.x, y: Math.max(road.y[ix(s)] + 28, p.y + 26), z: p.z, s, kind: 'heli' }); }
   cameras.sort((a, b) => a.s - b.s); void saturate; void ({} as Bend);
-  return { props, zones, cameras, splits, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
+  // the last to come: people on both sides behind the finish, and a few who see the cars off. What has to make room for them grows first and is taken away then; on the road nothing moves because of them
+  const before = zones.length;
+  for (const [side, len, n] of [[-calm, 14, 42], [calm, 11, 26]] as const) [L + 23, L + 37, L + 51].some(s => gather({ s, side, len, n, back: 5.5, last: true }));
+  [-calm, calm].some(side => [17, 27].some(s => gather({ s, side, len: 8, n: 14, back: 5.5, last: true }))); const late = zones.splice(before);
+  return { props, zones, late, cameras, splits, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
 }

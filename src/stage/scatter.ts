@@ -22,6 +22,17 @@ export class Collector {
   }
   circle(x: number, z: number, r: number, top: number, kind: HitKind) { this.circles.push(x, z, r, top, kind); }
   segment(x0: number, z0: number, x1: number, z1: number, half: number, top: number, kind: HitKind) { this.segments.push(x0, z0, x1, z1, half, top, kind); }
+  /** how far each kind has come, for `thin` */
+  mark() { return new Map([...this.map].map(([kind, a]) => [kind, a.length])); }
+  /** takes away what has grown inside these circles since `mark`, and what was solid about it */
+  thin(circles: readonly Zone[], since: ReadonlyMap<string, number>) {
+    const gone = new Set<string>(); if (!circles.length) return;
+    for (const [kind, a] of this.map) {
+      let n = since.get(kind) ?? 0; for (let i = n; i < a.length; i += 8) { if (circles.some(q => (q.x - a[i]) ** 2 + (q.z - a[i + 2]) ** 2 < (q.r + 0.5) ** 2)) { gone.add(a[i] + ' ' + a[i + 2]); continue; } if (n !== i) for (let k = 0; k < 8; k++) a[n + k] = a[i + k]; n += 8; }
+      a.length = n;
+    }
+    const c = this.circles; let n = 0; for (let i = 0; i < c.length; i += 5) { if (gone.has(c[i] + ' ' + c[i + 1])) continue; if (n !== i) for (let k = 0; k < 5; k++) c[n + k] = c[i + k]; n += 5; } c.length = n;
+  }
   groups(): ScatterGroup[] { return [...this.map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([kind, a]) => ({ kind, count: a.length / 8, data: new Float32Array(a) })); }
 }
 
