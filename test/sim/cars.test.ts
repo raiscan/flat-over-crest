@@ -11,7 +11,10 @@ test('default Vesper keeps the pre-garage medal and comparison times', () => {
   const f = fixture(Surface.Gravel,undefined,winding);
   const skills = [.35,.75,.8,1];
   const expected = [112.26651873768252,100.74067452416799,99.65831308794505,95.84729526213015];
-  expect(skills.map(skill=>referenceTime(f.stage,f.ground,skill))).toEqual(expected);
+  const times = skills.map(skill=>referenceTime(f.stage,f.ground,skill));
+  // Other systems' maths libraries round the last digits of a sine or a power differently.
+  if (process.platform === 'linux') expect(times).toEqual(expected);
+  else times.forEach((time,i)=>expect(time).toBeCloseTo(expected[i],9));
   for (const id of CARS) {
     expect(referenceTime(f.stage,f.ground,.8,id)).toBeCloseTo(lap(f.stage,f.ground,.8,false,id).time,10);
   }

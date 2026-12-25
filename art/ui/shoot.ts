@@ -5,6 +5,7 @@
 import { chromium, firefox } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHROMIUM } from '../../tools/browser.ts';
 
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const port = arg('port', '5311');
@@ -24,7 +25,7 @@ const SHOTS: [string, string, string][] = [
 
 const browser = useFirefox
   ? await firefox.launch({ headless: true })
-  : await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--mute-audio', '--no-sandbox', '--hide-scrollbars'] });
+  : await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--mute-audio', '--no-sandbox', '--hide-scrollbars'] });
 for (const [w, h] of sizes) {
   const phone = h < 500;
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, hasTouch: phone, reducedMotion: 'no-preference' });

@@ -11,7 +11,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { launch, openPage } from './browser.ts';
+import { launch, MONTAGE, openPage } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; }, flag = (n: string) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
 const stage = opt('stage', 'terra-2'), out = opt('out', 'shots/animals/' + stage), [w, h] = opt('size', '1920x1080').split('x').map(Number), sheet = Number(opt('sheet', '0')), run = Number(opt('run', '0.7')), car = opt('car', ''), query = opt('query', ''), scale = opt('scale', '1'), js = opt('js', ''), horn = flag('horn'), lamps = flag('lamps'), perf = flag('perf'), live = flag('live');
 mkdirSync(dirname(out), { recursive: true }); const browser = await launch(), files: string[] = []; let failed = false;
@@ -39,5 +39,5 @@ try {
     const file = `${out}-${v.replace(/[^a-z0-9]+/gi, '_')}.png`; writeFileSync(file, Buffer.from(info.png, 'base64')); files.push(file); console.log(file, info.err ? `GL error ${info.err}` : '', perf ? `${info.ms.toFixed(1)} ms, ${info.draws} draws, ${info.tris} triangles: ${Object.entries(info.times).map(([k, x]) => `${k} ${(x as number).toFixed(2)}`).join(', ')}` : '');
   }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
-if (sheet && files.length) { Bun.spawnSync(['montage', ...files, '-tile', `${sheet}x`, '-geometry', `${Math.round(2700 / sheet)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+if (sheet && files.length) { Bun.spawnSync([...MONTAGE, ...files, '-tile', `${sheet}x`, '-geometry', `${Math.round(2700 / sheet)}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 process.exit(failed ? 1 : 0);

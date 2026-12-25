@@ -2,9 +2,10 @@
  * The real game photographed inside Zen or Firefox (no window, no sound): what people see there, not what Chromium makes of it.
  *   bun tools/foxshot.ts --browser zen|firefox --out shots/zen --stages glen-1,fjell-2 --at 0.3,0.6 [--cam chase,cockpit] [--car vesper] [--size 2560x1440] [--scale 0.8] [--port 5199] [--limit 120]
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { discard, FIREFOX, ZEN } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const which = opt('browser', 'zen'), out = opt('out', 'shots/zen'), [w, h] = opt('size', '2560x1440').split('x').map(Number), port = opt('port', '5199');
 const plan = { stages: opt('stages', 'glen-1,jarvi-1,fjell-2,col-2,terra-2').split(','), ats: opt('at', '0.35').split(',').map(Number), cams: opt('cam', 'chase').split(','), warm: Number(opt('warm', '3')), settings: { car: opt('car', 'vesper'), rayTracing: true, asked: true, renderScale: Number(opt('scale', '0.8')), volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 }, ...JSON.parse(opt('set', '{}')) }, w, h };
@@ -38,7 +39,7 @@ const server = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 120, asy
 const timer = setTimeout(() => result.reject(new Error('no answer from the browser')), Number(opt('limit', '120')) * 1000), folder = mkdtempSync(join(tmpdir(), 'foxshot-')); let b: ReturnType<typeof Bun.spawn> | null = null;
 try {
   mkdirSync(`${folder}/profile`); writeFileSync(`${folder}/profile/user.js`, ['media.volume_scale", "0.0"', 'webgl.force-enabled", true', 'browser.shell.checkDefaultBrowser", false', 'datareporting.policy.dataSubmissionEnabled", false', 'browser.tabs.unloadOnLowMemory", false', 'dom.min_background_timeout_value", 4'].map(x => `user_pref("${x});`).join('\n'));
-  b = Bun.spawn([which === 'zen' ? '/opt/zen-browser-bin/zen-bin' : '/usr/bin/firefox', '-headless', '-no-remote', '-profile', `${folder}/profile`, '-url', String(server.url)], { env: { ...process.env, TMPDIR: folder, PULSE_SERVER: `unix:${folder}/no-audio.sock`, MOZ_HEADLESS: '1', MOZ_HEADLESS_WIDTH: String(w), MOZ_HEADLESS_HEIGHT: String(h) }, stdout: 'ignore', stderr: 'ignore' });
+  b = Bun.spawn([which === 'zen' ? ZEN : FIREFOX, '-headless', '-no-remote', '-profile', `${folder}/profile`, '-url', String(server.url)], { env: { ...process.env, TMPDIR: folder, PULSE_SERVER: `unix:${folder}/no-audio.sock`, MOZ_HEADLESS: '1', MOZ_HEADLESS_WIDTH: String(w), MOZ_HEADLESS_HEIGHT: String(h) }, stdout: 'ignore', stderr: 'ignore' });
   const r = await result.promise; if (r.error) throw new Error(r.error); console.log(r.agent, r.said.length ? r.said.slice(0, 12) : 'no warnings');
   if (files.length > 1) { Bun.spawnSync(['magick', 'montage', ...files, '-tile', '2x', '-geometry', '1200x+4+4', '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
-} catch (e) { console.error(String((e as Error).stack ?? e).slice(0, 2500)); process.exitCode = 1; } finally { clearTimeout(timer); if (b && b.exitCode === null) { b.kill(); await b.exited; } server.stop(true); rmSync(folder, { recursive: true, force: true }); }
+} catch (e) { console.error(String((e as Error).stack ?? e).slice(0, 2500)); process.exitCode = 1; } finally { clearTimeout(timer); if (b && b.exitCode === null) { b.kill(); await b.exited; } server.stop(true); await discard(folder); }

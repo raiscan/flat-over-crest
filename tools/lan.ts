@@ -18,7 +18,7 @@ const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 't
 /** this computer's addresses at home: the ones a router gives out, not those of virtual machines and private networks across the world */
 export function addresses(): string[] {
   const list = Object.entries(networkInterfaces()).flatMap(([name, all]) => (all ?? []).filter(a => a.family === 'IPv4' && !a.internal).map(a => ({ name, address: a.address })));
-  const home = list.filter(({ name, address }) => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(address) && !/^(docker|br-|veth|virbr|vmnet|vbox|tailscale|wg|tun|tap|zt|lxc|podman)/.test(name));
+  const home = list.filter(({ name, address }) => /^(192\.168|10|172\.(1[6-9]|2\d|3[01]))\./.test(address) && !/^(docker|br-|veth|virbr|vmnet|vbox|virtualbox|vmware|tailscale|wg|tun|tap|zt|zerotier|lxc|podman)/i.test(name));
   return (home.length ? home : list).map(a => a.address);
 }
 

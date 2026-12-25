@@ -10,7 +10,7 @@ import { launch, openPage } from './browser.ts';
 
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]!; };
 const cars = opt('cars', CUPS.flatMap(c => PRIZE[c] ?? []).filter(id => !CAR_SPEC[id].soon).join()).split(',').filter(Boolean) as CarId[], strange = cars.filter(id => !CARS.includes(id)); if (strange.length || !cars.length) throw new Error(strange.length ? `no such car: ${strange}` : 'no car to photograph');
-const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, SIDE = Math.PI + 0.74, out = new URL('../assets/ui/cars/', import.meta.url).pathname;
+const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, SIDE = Math.PI + 0.74, out = `${import.meta.dir}/../assets/ui/cars/`;
 
 /** So far away that the car just fits, from side to side and up to whatever sits on its roof, and tilted so that it stands above the strip where the page writes its name. The car is at the origin, nose towards -Z. */
 function stand(id: CarId) {

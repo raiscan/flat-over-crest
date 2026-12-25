@@ -45,7 +45,7 @@ export const screen = () => game.state.screen, others = () => JSON.stringify([..
 
 beforeAll(() => {
   open(); put(later); page.querySelector = (q: string) => (q === '#view' ? canvas : q === '#ui' ? root : null); page.getElementById = () => null; page.createElement = ((make) => (t: string) => Object.assign(make(t), t === 'canvas' ? { width: 1, height: 1 } : {}))(page.createElement);
-  void (async () => { while (running) { await nap(play.fast ? 0 : 3); for (let i = 0; i < (play.fast ? 90 : 1); i++) { if (play.fast) ahead = (at += 1000 / 30) - performance.now(); else at = performance.now() + ahead; for (const f of frames.splice(0)) f(at); } } })();
+  void (async () => { while (running) { await nap(play.fast ? 0 : 3); if (!running) break; for (let i = 0; i < (play.fast ? 90 : 1); i++) { if (play.fast) ahead = (at += 1000 / 30) - performance.now(); else at = performance.now() + ahead; for (const f of frames.splice(0)) f(at); } } })();
 });
 beforeEach(async () => { play.real = play.fast = false; kept.clear(); frames.length = 0; read.length = errors.length = results.length = 0; chance = new Rng(5); root.textContent = ''; startGame(); game = window.game!; host = hosts.at(-1)!; await until(() => game.state.ready && root.kids.length > 3); host.setSettings({ ...host.getSettings(), help: 'full', asked: true }); pages.at(-1)!.go('menu'); });
 afterAll(() => { running = false; for (const s of spies) s.mockRestore(); close(); });

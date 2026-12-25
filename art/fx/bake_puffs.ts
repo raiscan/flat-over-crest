@@ -10,7 +10,7 @@ import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { launch } from '../../tools/browser.ts';
 
-const ROOT = new URL('../..', import.meta.url).pathname, TILE = 256, GRID = 4, VOL = 160;
+const ROOT = `${import.meta.dir}/../../`, TILE = 256, GRID = 4, VOL = 160;
 
 const inPage = async ({ TILE, GRID, VOL }: { TILE: number; GRID: number; VOL: number }) => {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 16;

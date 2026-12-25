@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { CARD, CHROMIUM, FIREFOX } from '../../tools/browser.ts';
 import { bundle } from '../../tools/bundle.ts';
 
 const browserName = Bun.argv[2] ?? 'chromium';
@@ -37,8 +38,8 @@ try {
   const url = String(server.url) + (pictures ? '?pictures' : '');
   if (browserName === 'chromium') {
     const browser = await chromium.launch({
-      headless: true, executablePath: '/usr/bin/chromium', env,
-      args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--disable-gpu-watchdog',
+      headless: true, executablePath: CHROMIUM, env,
+      args: [...CARD, '--ignore-gpu-blocklist', '--disable-gpu-watchdog',
         '--no-sandbox', '--mute-audio', '--disable-dev-shm-usage', '--enable-precise-memory-info'],
     });
     stop = () => browser.close();
@@ -67,7 +68,7 @@ try {
       'user_pref("privacy.reduceTimerPrecision", false);',
       'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("datareporting.policy.dataSubmissionEnabled", false);',
     ].join('\n'));
-    const browser = Bun.spawn(['/usr/bin/firefox', '-headless', '-no-remote', '-profile', profile, '--mute-audio', '-url', url],
+    const browser = Bun.spawn([FIREFOX, '-headless', '-no-remote', '-profile', profile, '--mute-audio', '-url', url],
       { env: { ...env, MOZ_HEADLESS: '1', MOZ_HEADLESS_WIDTH: '1280', MOZ_HEADLESS_HEIGHT: '720' }, stdout: 'ignore', stderr: 'inherit' });
     stop = async () => { if (browser.exitCode === null) browser.kill(); await browser.exited; };
   }

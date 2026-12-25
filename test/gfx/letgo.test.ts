@@ -20,7 +20,7 @@ const warn = console.warn; let said: string[] = [];
 
 beforeAll(async () => {
   console.warn = (...a: unknown[]) => { said.push(a.map(String).join(' ')); };
-  g.__PRINTS__ = Object.fromEntries([...new Glob('**/*.{webp,jpg,png,json}').scanSync(new URL('../../assets', import.meta.url).pathname)].map(f => [f, 'x']));
+  g.__PRINTS__ = Object.fromEntries([...new Glob('**/*.{webp,jpg,png,json}').scanSync(`${import.meta.dir}/../../assets`)].map(f => [f.replaceAll('\\', '/'), 'x']));
   glen = testStage(); jarvi = await generateStage({ id: 'other', name: 'Other', place: 'jarvi', look: 'jarvi_day', seed: 77, length: 1500, difficulty: 0.4 }); // small, but with people, swans and moose
   world = new World(plugIn());
 }, 60000);

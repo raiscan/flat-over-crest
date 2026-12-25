@@ -5,10 +5,11 @@
 import { chromium } from 'playwright-core';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { CHROMIUM } from '../../tools/browser.ts';
 const arg = (name: string, fallback: string) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : fallback; };
 const port = arg('port', '5311'), out = arg('out', join(import.meta.dir, 'shots', 'film'));
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--mute-audio', '--no-sandbox', '--hide-scrollbars'] });
+const browser = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--mute-audio', '--no-sandbox', '--hide-scrollbars'] });
 const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
 await context.addInitScript(() => { Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true }); });
 const base = `http://127.0.0.1:${port}/art/ui/mock.html`;

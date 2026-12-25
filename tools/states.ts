@@ -4,7 +4,7 @@
  *   bun tools/states.ts --stage col-1 --car trophee --out shots/states/a [--lake jarvi-1 --at 0.3 --steer 0.6]
  */
 import { mkdirSync } from 'node:fs';
-import { launch, openPage, until } from './browser.ts';
+import { launch, MONTAGE, openPage, until } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; };
 const out = opt('out', 'shots/states/a'), stage = opt('stage', 'col-1'), car = opt('car', 'trophee'), lake = opt('lake', ''), at = Number(opt('at', '0.3')), steer = Number(opt('steer', '0.6')), [w, h] = opt('size', '1600x900').split('x').map(Number), port = opt('port', '5199');
 mkdirSync(out.slice(0, out.lastIndexOf('/')), { recursive: true });
@@ -33,5 +33,5 @@ try {
   }
   if (lake) { await start(lake); let r = await go(2, `g.setCamera('chase'); g.drive('bot'); g.skipCountdown(); g.skipCountdown(); g.teleport(${at} * g.state.length);`); for (const [name, s] of [['off the road', 1.6], ['into the lake', 1.2], ['in the lake', 0.9], ['later', 1.2], ['back on the road', 1.4]] as const) { r = await go(s, name === 'off the road' ? `g.drive({ throttle: 1, brake: 0, steer: ${steer}, handbrake: 0 });` : ''); await shot(name, r); } }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 3000)); } finally { await browser.close(); }
-if (files.length) { Bun.spawnSync(['montage', ...files, '-tile', '2x', '-geometry', '1000x+4+4', '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
+if (files.length) { Bun.spawnSync([...MONTAGE, ...files, '-tile', '2x', '-geometry', '1000x+4+4', '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`); }
 process.exit(failed ? 1 : 0);

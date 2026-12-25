@@ -4,7 +4,7 @@ import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { cross, deal, measure, onPlate, type Body, type Spot } from '../../src/gfx/wrap.ts';
 import { HERO, OUTLINE, SCATTERED, apart, isScattered, tones, type RGB, type Tone } from '../../src/shared/stickers.ts';
 
-const DIR = new URL('../../assets/car/', import.meta.url).pathname, HERE: CarId[] = ['vesper', 'tarn', 'trophee', 'dorata', 'fubuki', 'oni', 'bock'];
+const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'trophee', 'dorata', 'fubuki', 'oni', 'bock'];
 type Plate = { name: string; u: number; v: number; width: number; height: number; angle: number };
 /** the panel is a good deal wider than the digits, less so round the large ones on the roof. On the car the print shows how far it goes; here nobody reads it */
 const onPanel = (plates: Plate[], u: number, v: number, rim = 0) => plates.some(q => onPlate([q], u, v, (q.width > 0.07 ? 1.35 : 1.9) - rim));

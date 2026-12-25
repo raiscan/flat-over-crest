@@ -5,10 +5,11 @@
  * Starts a stage, lets the bot drive a few seconds, and fails on any error, missing file or blocked request.
  */
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ROOT } from './bundle.ts';
 import { launch } from './browser.ts';
 const what = process.argv[2] ?? 'web', shot = process.argv[process.argv.indexOf('--shot') + 1], stage = process.argv.includes('--stage') ? process.argv[process.argv.indexOf('--stage') + 1] : 'glen-1', trouble: string[] = [];
-let url = `file://${encodeURI(join(ROOT, 'dist/offline/Flat Over Crest/Flat Over Crest.html'))}`, servers: { stop(now: boolean): unknown }[] = [], sent = 0, count = 0;
+let url = String(pathToFileURL(join(ROOT, 'dist/offline/Flat Over Crest/Flat Over Crest.html'))), servers: { stop(now: boolean): unknown }[] = [], sent = 0, count = 0;
 if (what === 'web') {
   const csp = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; child-src blob:";
   const files = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(q) { const p = decodeURIComponent(new URL(q.url).pathname), f = Bun.file(join(ROOT, 'dist/web', p === '/' ? 'index.html' : p)); if (!await f.exists()) { trouble.push('missing: ' + p); return new Response('', { status: 404 }); } sent += f.size; count++; return new Response(f, { headers: { 'content-security-policy': csp } }); } });

@@ -4,10 +4,11 @@
  * (the dev server must be running: bun tools/dev.ts --port 5311). Exits with 1 when something is not as expected.
  */
 import { chromium } from 'playwright-core';
+import { CHROMIUM } from '../../tools/browser.ts';
 
 const at = process.argv.indexOf('--port');
 const port = at > 0 ? process.argv[at + 1] : '5311';
-const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--mute-audio', '--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: CHROMIUM, headless: true, args: ['--mute-audio', '--no-sandbox'] });
 const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
 await context.addInitScript(() => { Object.defineProperty(navigator, 'getGamepads', { value: () => [], configurable: true }); });
 const page = await context.newPage();

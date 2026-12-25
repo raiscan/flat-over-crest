@@ -29,7 +29,7 @@ async function open() {
   world = new World(plugIn()); world.apply(DEFAULTS); world.resize(640, 360); tex = []; most = 0; for (const p of PLACES) files[p] = new Set(await world.r.library.files(kindsOf(p)));
   const make = world.r.g.texture.bind(world.r.g); world.r.g.texture = o => { const t = make(o); if (/^(plants|rocks)\//.test(o.name ?? '')) { tex.push(t as any); most = Math.max(most, count()); } return t; };
 }
-beforeAll(async () => { g.__PRINTS__ = Object.fromEntries([...new Glob('**/*.{webp,jpg,png,json}').scanSync(new URL('../../assets', import.meta.url).pathname)].map(f => [f, 'x'])); await open(); });
+beforeAll(async () => { g.__PRINTS__ = Object.fromEntries([...new Glob('**/*.{webp,jpg,png,json}').scanSync(`${import.meta.dir}/../../assets`)].map(f => [f.replaceAll('\\', '/'), 'x'])); await open(); });
 afterAll(() => { room.small = false; delete g.__PRINTS__; unplug(); });
 const all = (...p: PlaceId[]) => [...new Set(p.flatMap(q => [...files[q]]))].sort();
 

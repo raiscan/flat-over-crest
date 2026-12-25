@@ -8,7 +8,7 @@
  */
 import { dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
-import { launch, openPage, until } from '../../../tools/browser.ts';
+import { launch, MONTAGE, openPage, until } from '../../../tools/browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]!; }, has = (n: string) => args.includes('--' + n);
 interface Shot { s?: number; warm?: number; until?: 'hop' | 'bend'; most?: number; still?: boolean; cam?: string | number[]; input?: Record<string, number>; page?: boolean; wear?: { paint?: object; wrap?: string }; set?: object }
 const out = opt('out', 'shots/film'), id = opt('car', 'bull'), [w, h] = opt('size', '1600x900').split('x').map(Number) as [number, number], plan = JSON.parse(opt('plan', '[{"s":0.3,"warm":2}]')) as Shot[], port = opt('port', '5199'), swap = JSON.parse(opt('swap', '[]')) as [string, string][]; /* try a number of the game's in this page only */ mkdirSync(dirname(out), { recursive: true });
@@ -60,6 +60,6 @@ try {
       if (r.error) throw new Error(r.error); await keep(shot.page ? (await page.screenshot({ type: 'jpeg', quality: 94 })).toString('base64') : r.data, n); console.log(`${n++}: ${r.said}`);
     }
   }
-  Bun.spawnSync(['montage', ...stills, '-tile', `${opt('wide', stills.length > 4 ? '4' : String(stills.length))}x`, '-geometry', `${Math.round(2400 / Math.min(stills.length, Number(opt('wide', '4'))))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
+  Bun.spawnSync([...MONTAGE, ...stills, '-tile', `${opt('wide', stills.length > 4 ? '4' : String(stills.length))}x`, '-geometry', `${Math.round(2400 / Math.min(stills.length, Number(opt('wide', '4'))))}x+4+4`, '-background', '#222', `${out}.jpg`]); console.log(`${out}.jpg`);
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 2500)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);
