@@ -25,11 +25,11 @@ export function addresses(): string[] {
 /** at home: this computer, and the addresses a router gives out. Private networks across the world (100.64 and up) are not, and some of them pass by the firewall */
 export const near = (ip = ''): boolean => /^(::ffff:)?(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|^::1$/i.test(ip);
 
-/** the page learns that there is a table here, and what to type on the other computer */
-const seated = (html: string, port: number | undefined) => new Response(html.replace(/<head>/i, `<head><meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
+/** the page learns that there is a table here, and what to type on the other computer; or that it has a window of its own (window.ts) */
+const seated = (html: string, port: number | undefined, own = false) => new Response(html.replace(/<head>/i, own ? '<head><meta name="foc-window" content="">' : `<head><meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
 
 interface Guest { side: Side | -1 }
-export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.0.0.0', lead = LEAD } = {}) {
+export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.0.0.0', lead = LEAD, own = false } = {}) {
   const root = resolve(dir), sockets: [ServerWebSocket<Guest> | null, ServerWebSocket<Guest> | null] = [null, null], now = () => performance.now();
   const host = new TableHost(now, (side, m) => { sockets[side]?.send(JSON.stringify(m)); }, lead);
   const clock = setInterval(() => host.tick(), 1000);
@@ -39,7 +39,7 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
     async fetch(request, server) {
       if (!near(server.requestIP(request)?.address)) return new Response('only at home', { status: 403 });
       const url = new URL(request.url);
-      if (url.pathname === '/table') {
+      if (url.pathname === '/table' && !own) {
         // only a page of this very server may sit down
         const from = request.headers.get('origin'); if (from && URL.parse(from)?.host !== request.headers.get('host')) return new Response('no', { status: 403 });
         return server.upgrade(request, { data: { side: -1 } }) ? undefined : new Response('this is where the players meet', { status: 426 });
@@ -52,7 +52,7 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
       }
       const file = join(root, path === '/' || path === sep ? 'index.html' : path); if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) return new Response('not found', { status: 404 });
       const info = statSync(file), tag = `"${info.size.toString(36)}-${Math.round(info.mtimeMs).toString(36)}"`, headers: Record<string, string> = { 'content-type': TYPES[file.slice(file.lastIndexOf('.') + 1)] ?? 'application/octet-stream', 'cache-control': 'no-cache', etag: tag };
-      if (file.endsWith(sep + 'index.html')) return seated(await Bun.file(file).text(), server.port);
+      if (file.endsWith(sep + 'index.html')) return seated(await Bun.file(file).text(), server.port, own);
       if (request.headers.get('if-none-match') === tag) return new Response(null, { status: 304, headers });
       return new Response(Bun.file(file), { headers });
     },
@@ -82,12 +82,16 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
 /** when anything the game is made of was changed last */
 const newest = (path: string): number => { const info = statSync(path); return info.isDirectory() ? Math.max(0, ...readdirSync(path).map(f => newest(join(path, f)))) : info.mtimeMs; };
 
+/** puts the game together when anything it is made of is newer than what lies in `dir` */
+export function upToDate(home: string, dir: string, always = false): boolean {
+  const page = join(dir, 'index.html'); if (!always && existsSync(page) && (dir !== join(home, 'dist/web') || ['src', 'assets', 'tools/build.ts'].every(p => newest(join(home, p)) <= statSync(page).mtimeMs))) return true;
+  console.log('One moment, the game is being put together ...');
+  if (!Bun.spawnSync(['bun', join(home, 'tools/build.ts'), '--web'], { cwd: home, stdout: 'ignore', stderr: 'inherit' }).exitCode) return true; console.log('That did not work. The lines above say why.'); return false;
+}
+
 if (import.meta.main) {
-  const word = (name: string, or: string) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : or; }, home = resolve(import.meta.dir, '..'), dir = resolve(home, word('dir', 'dist/web')), page = join(dir, 'index.html'), from = word('from', '').replace(/\/$/, ''), port = Number(word('port', '5200'));
-  if (!from && (process.argv.includes('--build') || !existsSync(page) || dir === join(home, 'dist/web') && ['src', 'assets', 'tools/build.ts'].some(p => newest(join(home, p)) > statSync(page).mtimeMs))) {
-    console.log('One moment, the game is being put together ...');
-    if (Bun.spawnSync(['bun', join(home, 'tools/build.ts'), '--web'], { cwd: home, stdout: 'ignore', stderr: 'inherit' }).exitCode) { console.log('That did not work. The lines above say why.'); process.exit(1); }
-  }
+  const word = (name: string, or: string) => { const i = process.argv.indexOf('--' + name); return i > 0 ? process.argv[i + 1] : or; }, home = resolve(import.meta.dir, '..'), dir = resolve(home, word('dir', 'dist/web')), from = word('from', '').replace(/\/$/, ''), port = Number(word('port', '5200'));
+  if (!from && !upToDate(home, dir, process.argv.includes('--build'))) process.exit(1);
   try { serve({ port, dir, from }); } catch (error) {
     console.log((error as { code?: string }).code === 'EADDRINUSE' ? `Port ${port} is taken. Most likely "Two players" is running already, in another window.` : String(error)); process.exit(1);
   }
