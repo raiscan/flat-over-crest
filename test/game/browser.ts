@@ -221,7 +221,10 @@ async function run(): Promise<Record<string, unknown>> {
   check(!!g.state.scene.ghost, 'The first run did not come back as a ghost');
   g.finish(); check(g.state.screen === 'results', 'The run did not end');
   press('.foc-results', /next/i);
-  await until(() => g.state.stage?.id === 'glen-2' && g.state.screen === 'drive', 'Next stage button failed', 1500);
+  await until(() => g.state.screen === 'ready', 'Next stage did not lead to the page before the road');
+  check(document.querySelector('.foc-ready .name')?.textContent === 'Black Water', 'The page before the road does not name the next one');
+  tap('Enter');
+  await until(() => g.state.stage?.id === 'glen-2' && g.state.screen === 'drive', 'Go! did not start the next stage', 1500);
   await g.start('glen-1');
   const mem = () => (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize;
   const collect = (window as Window & { testCollect?: () => Promise<void> }).testCollect;
