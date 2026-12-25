@@ -102,6 +102,13 @@ test('replay preserves its final fractional timestamp and cuts across resets', (
   expect(tape.duration).toBe(0.026);
 });
 
+test('the film and the line keep what the spoiler was told, beside the flags and the power of an electric car', () => {
+  const tape = new RunTape(), car = vehicleState(), out = vehicleState(), all = [undefined, false, true, undefined, true, false];
+  all.forEach((blade, i) => { Object.assign(car, { blade, power: i % 2 ? undefined : i / 2 - 1, limiter: i > 2, shifting: i < 2 }); tape.push(car, i); });
+  all.forEach((blade, i) => { tape.read(i, out); expect(out.blade).toBe(blade); expect(out.power).toBe(i % 2 ? undefined : i / 2 - 1); expect([out.limiter, out.shifting, out.upsideDown]).toEqual([i > 2, i < 2, false]); });
+  tape.sample(1.8, out); expect(out.blade).toBe(true); tape.sample(1.2, out); expect(out.blade).toBe(false);
+});
+
 test('ghost packs pose tightly, interpolates finite values through counter wrap and finds time by distance', () => {
   const { road, spec } = flatStage(), tape = new RunTape(), car = vehicleState();
   for (let i = 0; i <= 60; i++) {

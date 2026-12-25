@@ -34,7 +34,7 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
   `mirror_R`: separate because a crash can loosen them
 - `glass`, `lamps`, `lamps_glass`, `underbody`, `flap_FL` … `flap_RR`
 - `wobble_<anything>`: stands on a spring and swings against every push, up to 23 degrees either way (a cone on the roof, a frog on the dashboard); its origin is its foot
-- a blade that comes up with speed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
+- a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
 - `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer but do not spin)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64

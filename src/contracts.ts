@@ -307,6 +307,8 @@ export interface VehicleState {
   /** an electric car: what its motors do, 1 all the push they have .. -1 all they can put back into the battery. `rpm` is how fast they turn */
   power?: number;
   limiter: boolean;
+  /** the blade on the tail belongs up (src/gfx/popup.ts). The game says so for the player's own car, and only for the picture and the sound; nobody else does, and then it goes by the speed */
+  blade?: boolean;
   /** -1 reverse, 0 neutral, 1..6 */
   gear: number;
   shifting: boolean;
@@ -460,7 +462,7 @@ export interface CarSpec {
   /** rpm where the limiter cuts in: the end of the red sector */ limit: number;
   /** no engine, no gears, no pipes: motors that also charge the battery. The picture shows a power bar and "D" */ electric?: true;
   /** doors that swing up (hinges in the model's car.json); shown off in the garage */ doors?: true;
-  /** a blade on the tail that comes up with speed (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
+  /** a blade on the tail that comes up with speed or with a button (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
   /** the colours it left the works in */ works: Paint;
   /** still being built: the game can load it, players do not see it */ soon?: true;
 }
