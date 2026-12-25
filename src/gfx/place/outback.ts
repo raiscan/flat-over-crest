@@ -3,9 +3,6 @@ import { Outback } from '../outback/index.ts';
 import type { LaterLook } from './index.ts';
 import { RED_GROUND, RED_LAYERS } from './red.ts';
 
-/** assets/props/outback.glb is made by art/place_outback/props.py. As long as it is not there its things are left out, and everything else can be driven */
-const BUILT: boolean = false;
-
 /** Red sand, golden cushions of spinifex, white gums: how it looks */
 export const outback: LaterLook = {
   ground: ground([0.30, 0.105, 0.042], 0.95, RED_LAYERS, COMMON_HEAD + RED_GROUND, { SINK: '0.12', SILT: 'vec3(0.060, 0.030, 0.014)' }),
@@ -23,7 +20,7 @@ export const outback: LaterLook = {
   ],
   birds: { soar: ['eagle', 1.4, 1], rest: ['cockatoo', 3.6, 15] },
   crowd: 'warm', homes: 'terra', veils: 0.7, clumps: true,
-  ...BUILT && { things: { models: 'outback', reach: { windmill: 1800, roadhouse: 1600, tank: 1300 } } },
-  lay(p, add, _, rng) { if (BUILT && p.type !== 'kopje' && p.type !== 'boomerang' && !p.type.startsWith('beast:')) add(p.type === 'mailbox' ? 'mailbox' + (p.n ?? 0) % 4 : p.type, p.x, p.y - (p.type.startsWith('sign_') ? 0.05 : 0), p.z, p.yaw, rng.next()); }, // stones are drawn by src/gfx/flora.ts, animals by src/gfx/animals, what turns and flies by src/gfx/outback
-  extras: r => [new Outback(r, BUILT)],
+  things: { models: 'outback', reach: { windmill: 1800, roadhouse: 1600, tank: 1300, sign_roo: 420, sign_croc: 420, sign_boomerang: 420, sign_nothing: 520 } },
+  lay(p, add, _, rng) { if (p.type !== 'kopje' && p.type !== 'boomerang' && !p.type.startsWith('beast:')) add(p.type === 'mailbox' ? 'mailbox' + (p.n ?? 0) % 4 : p.type, p.x, p.y - (p.type.startsWith('sign_') ? 0.05 : 0), p.z, p.yaw, rng.next()); }, // stones are drawn by src/gfx/flora.ts, animals by src/gfx/animals, what turns and flies by src/gfx/outback
+  extras: r => [new Outback(r)],
 };

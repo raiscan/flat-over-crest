@@ -45,7 +45,7 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
   outback: {
     name: 'Thirsty Downs', country: 'Australian outback', line: 'Red dust, bouncing kangaroos, and crocodiles that yawn.', cup: 'Kangaroo Cup',
     looks: { outback_low: ['Last sun', 'lowsun'], outback_dust: ['Dust storm', 'mist'] },
-    surface: Surface.Dirt, above: 310, tyres: 'gravel', springs: -1, gears: 1, echo: [1.1, 0.03, 900], woods: 0.05, bed: 'terra',
+    surface: Surface.Dirt, above: 310, tyres: 'gravel', springs: -1, gears: 1, echo: [1.1, 0.03, 900], woods: 0.05, heard: { clip: 'outback-boomerang', rate: [0.9, 1.12] },
   },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];

@@ -3781,6 +3781,92 @@
           1.12
         ]
       }
+    },
+    {
+      "name": "gum_01",
+      "file": "gum_01.glb",
+      "kind": "tree",
+      "places": [
+        "outback"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/gum_bark_col.webp",
+          "normal": "tex/gum_bark_nrm.jpg",
+          "material": "tex/gum_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/gum_col.webp",
+          "normal": "tex/gum_nrm.jpg",
+          "material": "tex/gum_mat.jpg"
+        }
+      },
+      "height": 11.405,
+      "crownRadius": 7.352,
+      "trunkRadiusAt1m": 0.36,
+      "triangles": {
+        "lod0": 7560,
+        "lod1": 3622,
+        "lod2": 886
+      },
+      "spacing": 11.0,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "gum_02",
+      "file": "gum_02.glb",
+      "kind": "tree",
+      "places": [
+        "outback"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/gum_bark_col.webp",
+          "normal": "tex/gum_bark_nrm.jpg",
+          "material": "tex/gum_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/gum_col.webp",
+          "normal": "tex/gum_nrm.jpg",
+          "material": "tex/gum_mat.jpg"
+        }
+      },
+      "height": 8.044,
+      "crownRadius": 4.166,
+      "trunkRadiusAt1m": 0.15,
+      "triangles": {
+        "lod0": 6918,
+        "lod1": 3162,
+        "lod2": 732
+      },
+      "spacing": 7.0,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
     }
   ]
 }

@@ -22,11 +22,11 @@ export interface Animal {
   speed: number; /** strides made */ stride: number;
   /** 0..1 */ feed: number; look: number; fright: number; horn: number; /** towards the car, seen from its own body */ aim: number; lift: number;
   act: 0 | 1 | 2; wait: number; turn: number; /** how long it has been noticing something */ notice: number; hold: number; escaping: boolean; settled: boolean;
-  /** the way it goes when a car comes (hop.ts), x z pairs: to which point it is on its way (0 = it rests at one end), whether it is going back, which piece leads over the road (-1: none), and whether it is on that now */ trail: number[] | null; leg: number; back: boolean; cross: number; crossing: boolean;
+  /** the way it goes when a car comes (hop.ts), x z pairs: to which point it is on its way (0 = it rests at one end), whether it is going back, which piece leads over the road (-1: none), and whether it is on that now */ trail: number[] | null; leg: number; back: boolean; cross: number; crossing: boolean; /** seconds until it would set off again */ calm: number; /** a crocodile's jaws have just come together: whoever makes the sound sets it back */ shut: boolean;
 }
 export function makeAnimal(kind: Species, seed: number, x: number, z: number, yaw: number, spots: number[], water = NaN): Animal {
   const r = (i: number) => hash01(seed, i, 77);
-  return { kind, seed, solid: null, round: 0, scale: kind.scale[0] + (kind.scale[1] - kind.scale[0]) * r(1), spots, spot: 0, water, x, y: 0, z, yaw, sx: 0, sz: 0, speed: 0, stride: r(2), feed: r(3) < kind.hungry ? 1 : 0, look: 0, fright: 0, horn: 0, aim: 0, lift: 0, act: r(3) < kind.hungry ? 1 : 0, wait: 2 + r(4) * 9, turn: 0, notice: 0, hold: 0, escaping: false, settled: false, trail: null, leg: 0, back: false, cross: -1, crossing: false };
+  return { kind, seed, solid: null, round: 0, scale: kind.scale[0] + (kind.scale[1] - kind.scale[0]) * r(1), spots, spot: 0, water, x, y: 0, z, yaw, sx: 0, sz: 0, speed: 0, stride: r(2), feed: r(3) < kind.hungry ? 1 : 0, look: 0, fright: 0, horn: 0, aim: 0, lift: 0, act: r(3) < kind.hungry ? 1 : 0, wait: 2 + r(4) * 9, turn: 0, notice: 0, hold: 0, escaping: false, settled: false, trail: null, leg: 0, back: false, cross: -1, crossing: false, calm: 0, shut: false };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

@@ -75,7 +75,7 @@ export function trailOf(stage: StageData, ground: Ground, x: number, z: number, 
 export function bound(a: Animal, way: number[], dt: number, car: VehicleState | null, far: number): number {
   const p = a.trail!, n = p.length / 2, k = a.kind;
   if (!a.leg) {
-    if (!car || far > 330) return 0; const v = Math.hypot(car.vel[0], car.vel[2]), coming = (a.x - car.pos[0]) * car.vel[0] + (a.z - car.pos[2]) * car.vel[2] > 0.5 * far * v; if (v < 5 || !coming || far > (a.cross >= 0 ? Math.max(60, 4.8 * v) : 38 + 1.7 * v)) return 0;
+    a.calm = Math.max(0, a.calm - dt); if (!car || far > 330 || a.calm > 0) return 0; // it has just come: the same car does not send it back const v = Math.hypot(car.vel[0], car.vel[2]), coming = (a.x - car.pos[0]) * car.vel[0] + (a.z - car.pos[2]) * car.vel[2] > 0.5 * far * v; if (v < 5 || !coming || far > (a.cross >= 0 ? Math.max(60, 4.8 * v) : 38 + 1.7 * v)) return 0;
     a.leg = 1; a.wait = 0.06 + (a.seed % 11) * 0.10; // the first one goes, and then all of them
   }
   if (a.wait > 0) { a.wait -= dt; return 0; }
@@ -83,6 +83,6 @@ export function bound(a: Animal, way: number[], dt: number, car: VehicleState | 
   if (over && !a.crossing) { // at the edge of the road: is there time, and as much again?
     const v = car ? Math.hypot(car.vel[0], car.vel[2]) : 0, coming = car && (a.x - car.pos[0]) * car.vel[0] + (a.z - car.pos[2]) * car.vel[2] > 0; if (car && far < 330 && (coming ? far < Math.max(30, v * (2 * l / k.run + 0.6)) : far < 22)) return 0; a.crossing = true;
   }
-  if (l < 1.1 + a.speed * 0.07) { a.crossing = false; if (++a.leg >= n) { a.leg = 0; a.back = !a.back; a.act = 0; a.wait = 3 + a.seed % 5; a.spots.length = 2; a.spots[0] = a.x; a.spots[1] = a.z; a.spot = 0; } return a.speed > 1 ? a.speed : 0; }
+  if (l < 1.1 + a.speed * 0.07) { a.crossing = false; if (++a.leg >= n) { a.leg = 0; a.back = !a.back; a.calm = 14; a.act = 0; a.wait = 3 + a.seed % 5; a.spots.length = 2; a.spots[0] = a.x; a.spots[1] = a.z; a.spot = 0; } return a.speed > 1 ? a.speed : 0; }
   way[0] = dx / l; way[1] = dz / l; return k.run * (0.9 + (a.seed & 7) * 0.02) * Math.min(1, 0.35 + l / 6 + (a.leg < n - 1 ? 1 : 0));
 }

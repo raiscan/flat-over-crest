@@ -35,15 +35,15 @@ export class Outback implements Extra {
   private p: SurfacePrograms; private pieces: Piece[] = []; private seen = new Uint8Array(VIEWS * 16); private wheels: Piece[] = [];
   /** the boomerang, and the place of the road over which it flies: origin, heading, side it comes from */ private stick: Piece | null = null; private o: Vec3 = [0, 0, 0]; private dir: [number, number] = [0, 0]; private side = 1; private s0 = 0;
   /** how far it is on its way: -1 not yet, 0..1 out over the road, 1..2 back again, 3 gone */ private flown = -1; private flights = 0; private last = 0; private aim = 0;
-  /** hiss, hiss, hiss: how near it is, up and down with every turn (a sound for it: `heard` in src/shared/places.ts) */ loud = 0;
+  /** how near it is; the strokes of its arms are in the recording (art/place_outback/sound.py) */ loud = 0;
   private devils: { x: number; z: number; y: number; seed: number }[] = []; private animals: Animals | null = null; private steps = new Float32Array(0); private ground: Ground | null = null; private readonly half: Turn = [0, 0, 0, 1]; private readonly whole: Turn = [0, 0, 0, 1];
-  constructor(private r: Renderer, private mills: boolean) { this.p = compileSurface(r.g, surface); }
+  constructor(private r: Renderer) { this.p = compileSurface(r.g, surface); }
   readonly air: OwnAir = { update: (o, scene, dt, now) => this.dust(o, scene, dt, now) };
 
   async load(stage: StageData, ground: Ground) {
     const g = this.r.g, rng = new Rng(stage.spec.seed, 6161), road = stage.road, add = (mesh: Mesh, r: number, x: number, y: number, z: number, s: number, far: number): Piece => { const p: Piece = { mesh, r, x, y, z, q: [0, 0, 0, 1], s, far, was: { x, y, z, q: [0, 0, 0, 1] }, fresh: true }; this.pieces.push(p); return p; };
     this.unload(); this.ground = ground; const [wx, wz] = this.r.wind, face = Math.atan2(wx, wz), q: Turn = [0, Math.sin(face / 2), 0, Math.cos(face / 2)]; // every windmill looks into the wind
-    if (this.mills) { const all = stage.props.filter(p => p.type === 'windmill').slice(0, 6); if (all.length) { const head = uploadPart(g, millHeadPart()), wheel = uploadPart(g, millWheelPart()); for (const m of all) { const h = add(head, 2.6, m.x, m.y + HUB, m.z, 1, 1400); h.q = [...q]; h.was.q = [...q]; const w = add(wheel, 1.8, m.x - Math.sin(face) * 0.55, m.y + HUB, m.z - Math.cos(face) * 0.55, 1, 1400); w.q = [...q]; this.wheels.push(w); } } }
+    const all = stage.props.filter(p => p.type === 'windmill').slice(0, 6); if (all.length) { const head = uploadPart(g, millHeadPart()), wheel = uploadPart(g, millWheelPart()); for (const m of all) { const h = add(head, 2.6, m.x, m.y + HUB, m.z, 1, 1400); h.q = [...q]; h.was.q = [...q]; const w = add(wheel, 1.8, m.x - Math.sin(face) * 0.55, m.y + HUB, m.z - Math.cos(face) * 0.55, 1, 1400); w.q = [...q]; this.wheels.push(w); } }
     const b = stage.props.find(p => p.type === 'boomerang'); if (b) {
       const i = Math.max(0, Math.min(road.count - 1, Math.round(b.s - road.s0))), psi = road.psi[i]; this.o = [road.x[i], road.y[i], road.z[i]]; this.dir = [-Math.sin(psi), -Math.cos(psi)]; this.side = Math.sign(b.d) || 1; this.s0 = b.s; this.stick = add(uploadPart(g, boomerangPart()), 0.8, b.x, -500, b.z, 0, 260);
     }
@@ -74,7 +74,7 @@ export class Outback implements Extra {
     stick.x = this.o[0] + ux * along - uz * across; stick.z = this.o[2] + uz * along + ux * across; stick.y = Math.max(this.o[1] + 1.7 + 3.6 * up, (this.ground?.height(stick.x, stick.z) ?? 0) + 1.2);
     // it leans into its bend and turns about itself
     const lean = 0.75 - 0.45 * up, spin = -time * SPIN * 6.2832 * this.side, c = Math.cos(lean / 2), n = Math.sin(lean / 2); this.half[0] = ux * n; this.half[1] = 0; this.half[2] = uz * n; this.half[3] = c; this.whole[0] = this.whole[2] = 0; this.whole[1] = Math.sin(spin / 2); this.whole[3] = Math.cos(spin / 2); times(this.half, this.whole, stick.q);
-    const e = scene.camera.pos, d2 = (stick.x - e[0]) ** 2 + (stick.y - e[1]) ** 2 + (stick.z - e[2]) ** 2; this.loud = Math.min(1, 1.2 / (1 + d2 / 260)) * (0.55 + 0.45 * Math.sin(spin * 2));
+    const e = scene.camera.pos, d2 = (stick.x - e[0]) ** 2 + (stick.y - e[1]) ** 2 + (stick.z - e[2]) ** 2; this.loud = Math.min(1, 1.2 / (1 + d2 / 260));
   }
   private dust(o: Tools, scene: SceneFrame, dt: number, now: number) {
     const eye = scene.camera.pos, red: Vec3 = PUFF; let slot = 0;

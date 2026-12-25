@@ -43,7 +43,7 @@ export function makeRig(file: RigFile, k: Species): Rig {
 }
 
 /** share of a stride at which each leg is set down: front left, front right, hind left, hind right */
-const ORDER = { walk: [0.25, 0.75, 0, 0.5], pace: [0.14, 0.64, 0, 0.5], trot: [0.5, 0, 0, 0.5], amble: [0.2, 0.7, 0, 0.5], gallop: [0.52, 0.66, 0, 0.13] } as const;
+const ORDER = { walk: [0.25, 0.75, 0, 0.5], pace: [0.14, 0.64, 0, 0.5], trot: [0.5, 0, 0, 0.5], amble: [0.2, 0.7, 0, 0.5], gallop: [0.52, 0.66, 0, 0.13], hop: [0, 0, 0, 0] /* see hop.ts */ } as const;
 
 /** strides per metre at this speed */
 export function strideRate(k: Species, rig: Rig, scale: number, speed: number) { if (hops(k)) return hopRate(speed); const fast = Math.min(1, Math.max(0, (speed / k.walk - 1.3) / 1.6)), swing = 0.30 + 0.20 * fast, duty = 0.64 - 0.24 * fast; return duty / (2 * rig.leg * scale * sin(swing)); }

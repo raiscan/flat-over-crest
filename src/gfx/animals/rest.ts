@@ -21,6 +21,7 @@ export function restingOn(stage: StageData, species: Record<string, Species>, kn
   return out;
 }
 
+/** seconds of what a crocodile does when somebody honks: open, clap, open, clap */ const CLAPS = 1.5;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** in place of live(): it looks up when the car is near or somebody honks, and lays its head down again long after that */
 export function rest(a: Animal, dt: number, car: VehicleState | null, horn: boolean) {
@@ -30,7 +31,11 @@ export function rest(a: Animal, dt: number, car: VehicleState | null, horn: bool
   a.wait -= dt; if (a.wait <= 0) { a.turn++; a.act = (a.seed + a.turn * 7) % 10 < k.hungry * 10 ? 1 : 0; a.wait = 7 + (a.seed + a.turn * 13) % 12; }
   const down = a.act === 1 && a.look < 0.3 ? 1 : 0; a.feed += Math.max(-0.45 * dt, Math.min(0.28 * dt, down - a.feed)); a.speed = 0; a.escaping = false;
   // a crocodile opens its mouth when it hears somebody coming, and shuts it with a clap when they are level with it; all of them together when somebody honks
-  if (k.feed === 'bask') { const wide = a.hold > 0 && horn || far < 74 + a.seed % 20 && far > 17 + a.seed % 9 ? 1 : 0; a.fright += Math.max(-9 * dt, Math.min((0.7 + (a.seed % 5) * 0.12) * dt, wide - a.fright)); }
+  if (k.feed === 'bask') {
+    if (horn && far < 130 && a.horn <= 0) a.horn = CLAPS + (a.seed % 6) * 0.03; const was = a.horn; a.horn = Math.max(0, a.horn - dt);
+    const beat = CLAPS - a.horn, wide = a.horn > 0 ? beat < 0.55 || beat > 0.75 && beat < 1.25 ? 1 : 0 : far < 74 + a.seed % 20 && far > 17 + a.seed % 9 ? 1 : 0, before = a.fright;
+    a.fright += Math.max(-11 * dt, Math.min((was > 0 ? 3.4 : 0.7 + (a.seed % 5) * 0.12) * dt, wide - a.fright)); if (before > 0 && a.fright <= 0) a.shut = true;
+  }
   // a hippo is gone under water long before anything can come near it
   if (k.feed === 'wallow') a.fright += ((far < 24 ? 1 : 0) - a.fright) * Math.min(1, dt * (far < 24 ? 4 : 0.35));
 }

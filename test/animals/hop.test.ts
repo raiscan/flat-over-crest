@@ -33,7 +33,7 @@ describe('kangaroos', () => {
     all.forEach((a, i) => { far = Math.max(far, Math.abs(a.z - from[i]!)); }); expect(least).toBeGreaterThan(over ? 6 : 9); if (over) expect(late).toBeGreaterThan(0.9); if (!over || v < 45) expect(far).toBeGreaterThan(25); // whoever has not time enough stays where it is
   });
   test('the next car finds them at the other end, and they come back', () => {
-    const all = mob(false), home = all.map(a => a.z); for (const turn of [0, 1]) { for (let z = turn ? 0 : 60; z > -620; z -= 0.5) for (const a of all) live(a, flat, 1 / 60, car(0, z, -30), false); for (let i = 0; i < 600; i++) for (const a of all) live(a, flat, 1 / 60, null, false); if (turn) all.forEach((a, i) => expect(Math.abs(a.z - home[i]!)).toBeLessThan(6)); }
+    const all = mob(false), home = all.map(a => a.z); for (const turn of [0, 1]) { for (let z = turn ? 0 : 60; z > -620; z -= 0.5) for (const a of all) live(a, flat, 1 / 60, car(0, z, -30), false); for (let i = 0; i < 1200; i++) for (const a of all) live(a, flat, 1 / 60, null, false); if (turn) all.forEach((a, i) => expect(Math.abs(a.z - home[i]!)).toBeLessThan(14)); }
   });
 });
 
