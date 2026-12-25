@@ -1,3 +1,4 @@
+import type { VehicleState } from '../../contracts.ts';
 import type { Program } from '../gl.ts';
 import type { Renderer } from '../renderer.ts';
 import { FROM_VERTEX, HEAD, VEIL_GLSL, type Veil, type VeilContext } from '../veil.ts';
@@ -9,15 +10,21 @@ import { POOL_GLSL, Pool, pack } from './pool.ts';
  * in the middle, nothing at the ends, sparkling towards the sun and darker than a bright sky. A clod is a crooked lump that
  * hardly smears. Sparks and flames are drawn out further.
  *
+ * A stalk is a piece of straw or a splinter: thin and straight, radius = half its length, and instead of the smear half its width in metres.
+ *
  * Record: 2 = radius (m), how much of the shutter time it smears over (0..1+), drag (1/s), weight (1 = falls freely)
  *         3 = ground height, strength, colour, kind + random
  */
 const CAPACITY = 32768;
-export const SPECK = { Drop: 0, Clod: 1, Spark: 2, Flake: 3, Ring: 4, Flame: 5 } as const;
+export const SPECK = { Drop: 0, Clod: 1, Spark: 2, Flake: 3, Ring: 4, Flame: 5, Stalk: 6 } as const;
 
 const VERTEX = `${HEAD}${FROM_VERTEX}${VEIL_GLSL}${POOL_GLSL(CAPACITY)}
 out vec2 vUV; out vec3 vRel; flat out vec4 vCol; flat out vec3 vLight; flat out vec3 vInfo; flat out float vLong; // kind, age 0..1, random
-uniform float uShutter;
+uniform float uShutter; uniform vec4 uCabinTurn; uniform vec3 uCabinAt; // whoever sits in the car: nothing that flies outside comes in through the glass
+bool indoors(vec3 rel) {
+  if (dot(uCabinTurn, uCabinTurn) < 0.5) return false; vec3 v = rel + uCam.xyz - uCabinAt, q = -uCabinTurn.xyz, t = 2.0 * cross(q, v), p = v + uCabinTurn.w * t + cross(q, t);
+  return abs(p.x) < 0.88 && p.y > 0.2 && p.y < 1.5 && p.z < 1.7 && p.z > -1.15 + max(0.0, p.y - 0.9) * 1.5;
+}
 vec3 placeAt(vec4 a, vec4 b, vec4 c, float age, vec3 wind) {
   float k = max(c.z, 0.02), e = (1.0 - exp(-k * age)) / k; vec3 vt = wind * min(1.0, k) + vec3(0.0, -9.81 * c.w / k, 0.0);
   return a.xyz + vt * age + (b.xyz - vt) * e;
@@ -26,21 +33,23 @@ void main() {
   int id = particle(); vec4 a = rec(id, 0), b = rec(id, 1), c = rec(id, 2), d = rec(id, 3);
   float age = uTime.x - a.w, life = b.w, t = age / max(life, 1e-3);
   if (life <= 0.0 || age < 0.0 || t >= 1.0) { gl_Position = GONE; return; }
-  float seed = fract(d.w), kind = floor(d.w); vec3 wind = vec3(uWind.x, 0.0, uWind.y) * (uWind.z * 5.0);
+  float seed = fract(d.w), kind = floor(d.w); bool lies = kind == 3.0 || kind == 6.0; vec3 wind = vec3(uWind.x, 0.0, uWind.y) * (uWind.z * 5.0);
   vec2 k = CORNER[gl_VertexID]; vec3 R = camRight(), U = camUp(); float alpha = d.y, size = c.x; vec3 pos, mid; vLong = 0.0;
   if (kind == 4.0) { // a ring lying on the ground, growing
     float r = size * (0.25 + 0.75 * sqrt(t)); mid = a.xyz - uCam.xyz; pos = mid + vec3(k.x, 0.0, k.y) * r + vec3(0.0, 0.015, 0.0); alpha *= (1.0 - t);
   } else {
     vec3 p1 = placeAt(a, b, c, age, wind);
-    if (p1.y < d.x - 0.02 && kind != 3.0) { gl_Position = GONE; return; }
-    if (kind == 3.0) p1.y = max(p1.y, d.x + 0.01);
-    mid = p1 - uCam.xyz; float dist = length(mid), pix = dist * length(uRay2.xyz) * 2.0 * uRes.w;
+    if (p1.y < d.x - 0.02 && !lies) { gl_Position = GONE; return; }
+    if (lies) p1.y = max(p1.y, d.x + 0.01);
+    mid = p1 - uCam.xyz; if (indoors(mid)) { gl_Position = GONE; return; } float dist = length(mid), pix = dist * length(uRay2.xyz) * 2.0 * uRes.w;
     float fadeIn = smoothstep(0.0, 0.03, age), fadeOut = kind == 2.0 ? sq(1.0 - t) : smoothstep(1.0, 0.8, t);
     alpha *= fadeIn * fadeOut * saturate((dist - 0.5) / 1.5);
-    if (kind == 3.0) { // a leaf or a tuft: it tumbles instead of smearing
+    if (lies) { // a leaf, a tuft, a stalk: it tumbles instead of smearing
       float w = age * (5.0 + seed * 9.0) + seed * 40.0; vec3 ax = normalize(vec3(sin(seed * 31.0), cos(seed * 17.0), sin(seed * 53.0) + 0.2)), t1 = normalize(cross(ax, vec3(0.3, 1.0, 0.2))), t2 = cross(ax, t1);
-      float resting = step(p1.y, d.x + 0.012); w *= 1.0 - resting; vec3 n1 = t1 * cos(w) + t2 * sin(w); if (resting > 0.5) { ax = vec3(1.0, 0.0, 0.0); n1 = vec3(0.0, 0.0, 1.0); }
-      float hw = max(size, pix * 0.7); alpha *= sq(size / hw); pos = mid + (ax * k.x * 1.5 + n1 * k.y) * hw;
+      float resting = step(p1.y, d.x + 0.012); w *= 1.0 - resting; vec3 n1 = t1 * cos(w) + t2 * sin(w); if (resting > 0.5) { ax = vec3(cos(seed * 91.0), 0.0, sin(seed * 91.0)); n1 = vec3(-ax.z, 0.0, ax.x); }
+      if (kind == 6.0) { vec3 side = normalize(cross(ax, mid) + R * 1e-5); float hw = max(c.y, pix * 0.55); alpha *= c.y / hw; pos = mid + ax * k.y * size + side * k.x * hw; }
+      else {
+      float hw = max(size, pix * 0.7); alpha *= sq(size / hw); pos = mid + (ax * k.x * 1.5 + n1 * k.y) * hw; }
     } else {
       float open = uShutter * c.y * (kind == 2.0 || kind == 5.0 ? 1.7 : 1.0);
       vec3 p0 = placeAt(a, b, c, max(age - open, 0.0), wind) - uCam.xyz + (uCamDelta.xyz / max(uTime.y, 1e-3)) * min(open, age) * step(1e-4, uTime.y);
@@ -83,15 +92,16 @@ void main() {
   else if (kind == 3.0) { a *= step(abs(vUV.y) + 0.12 * sin(vUV.x * 7.0 + vInfo.z * 20.0), (1.0 - vUV.x * vUV.x) * 0.9); } // pointed at both ends, a little crooked
   else if (kind == 0.0) a *= saturate(1.0 - vUV.x * vUV.x) * pow(saturate(1.0 - vUV.y * vUV.y), 1.5); // a line of light: full in the middle, nothing at either end
   else if (kind == 1.0) { float ang = atan(q.y, q.x + 1e-5), s = vInfo.z * 60.0; a *= saturate((0.74 + 0.16 * sin(ang * 3.0 + s) + 0.10 * sin(ang * 5.0 - s * 1.7) - sqrt(r2)) * 4.0); } // a crooked lump
+  else if (kind == 6.0) a *= smoothstep(1.0, 0.96, abs(vUV.y));
   else a *= saturate((1.0 - r2) * 2.2);
   if (a < 0.003) discard;
   vec3 c = vCol.rgb * vLight;
-  if (kind == 3.0) c *= 0.75 + 0.5 * vUV.y;
+  if (kind == 3.0) c *= 0.75 + 0.5 * vUV.y; else if (kind == 6.0) c *= 0.8 + 0.35 * vUV.x;
   o = inAir(c, saturate(a), vRel);
 }`;
 
 export class Specks implements Veil {
-  order = 30; readonly pool: Pool; private p: Program; shutter = 1 / 120;
+  order = 30; readonly pool: Pool; private p: Program; shutter = 1 / 120; /** the car whose driver we are */ cabin: VehicleState | null = null;
   constructor(r: Renderer) { this.pool = new Pool(r.g, CAPACITY, 'fx specks'); this.p = r.g.program('fx:speck', VERTEX, FRAGMENT); }
   add(now: number, kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, ground: number, size: number, life: number, drag: number, weight: number, smear: number, alpha: number, r: number, g: number, b: number, rnd: number) {
     const d = this.pool.data, o = this.pool.next(now + life);
@@ -100,7 +110,7 @@ export class Specks implements Veil {
   }
   draw(c: VeilContext) {
     if (c.time > this.pool.aliveUntil) return;
-    const g = c.g, p = this.p.use(); c.bind(p); this.pool.bind(p, false); p.f('uShutter', this.shutter);
+    const g = c.g, p = this.p.use(); c.bind(p); this.pool.bind(p, false); p.f('uShutter', this.shutter); const q = this.cabin?.quat, at = this.cabin?.pos; p.f('uCabinTurn', q?.[0] ?? 0, q?.[1] ?? 0, q?.[2] ?? 0, q?.[3] ?? 0); if (at) p.f('uCabinAt', at[0], at[1], at[2]);
     g.blend('premultiplied'); g.drawEmpty(6, CAPACITY);
   }
 }

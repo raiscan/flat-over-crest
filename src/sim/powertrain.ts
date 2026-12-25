@@ -9,8 +9,9 @@ export class Powertrain {
   private shift = 0;
   private reverse = 0;
   private blip = 0;
-  private driveTorque = 0;
-  private transfer = new Float64Array(4);
+  protected driveTorque = 0;
+  private slipping = 0; // the clutch: how much more the engine gives than it holds
+  protected transfer = new Float64Array(4);
 
   private readonly ratios: number[];
   constructor(private readonly tuning: Tuning) {
@@ -19,7 +20,7 @@ export class Powertrain {
   }
 
   reset() {
-    this.shift = this.reverse = this.blip = this.driveTorque = 0;
+    this.shift = this.reverse = this.blip = this.driveTorque = this.slipping = 0;
     this.transfer.fill(0);
   }
 
@@ -50,7 +51,7 @@ export class Powertrain {
     }
     if (next !== gear) {
       events.push({type:'shift', from:gear, to:next});
-      if (car.boost > .6 && next > gear) events.push({type:'backfire'});
+      if ((car.boost > .6 || d.bangs && pedal > .5) && next > gear) events.push({type:'backfire'});
       car.gear = next;
       this.shift = d.shiftTime;
       this.blip = gear > next && next > 0 ? d.blip : 0;
@@ -80,7 +81,7 @@ export class Powertrain {
     car.throttle = cut ? (this.shift && this.blip ? d.blipThrottle : 0) : pedal;
     const free = held || !next;
     const target = this.shift ? Math.max(d.idle, this.blip) :
-      free ? lerp(d.idle, d.limit, car.throttle) : Math.max(coupled, lerp(d.idle,d.launch,car.throttle));
+      free ? lerp(d.idle, d.limit, car.throttle) : Math.max(coupled, lerp(d.idle,d.launch,car.throttle))*(1+this.slipping);
     car.rpm += clamp(Math.min(target, d.limit)-car.rpm,-d.revFall*dt,d.revRise*dt);
     // A fuel cut with the throttle plate open retains some turbine speed.
     const demand = car.limiter ? d.limiterSpool*pedal : car.throttle;
@@ -90,7 +91,9 @@ export class Powertrain {
     const torque = lerp(d.torque[index], d.torque[index+1], car.rpm/1000-index);
     const boostFactor = 1 - d.turboShare*(1-car.boost);
     const drag = d.engineBrake*(1-car.throttle)*saturate((coupled-d.idle)/d.idle);
-    this.driveTorque = free || this.shift ? 0 : ratio*d.efficiency*(torque*boostFactor*car.throttle-drag);
+    const push = torque*boostFactor*car.throttle;
+    this.slipping = push > d.clutch ? Math.min(.5,(push/d.clutch-1)*1.5) : 0;
+    this.driveTorque = free || this.shift ? 0 : ratio*d.efficiency*(Math.min(push,d.clutch)-drag);
     this.driveTorque *= lerp(d.pull[0], d.pull[1], saturate((speed-d.pull[2])/d.pull[3]));
   }
 

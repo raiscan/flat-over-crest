@@ -244,16 +244,16 @@ export class CameraRig {
     const speedMix = saturate(this.speed / 46), phase = this.time * (35 + speedMix * 20);
     const grains = car.wheels[0].contact || car.wheels[1].contact ? 0.006 + Math.min(0.026, Math.abs(car.wheels[0].travel - car.wheels[1].travel) * 0.5) : 0.002;
     const jitter = shake * (speedMix * grains + this.hit * 0.12);
-    const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye;
+    const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye, lid = this.car.lid, rope = this.car.hook ? 3.6 : 0; // something bounces along behind it
     head[0] = p[0]; head[1] = p[1] + bodyHeight * 0.63; head[2] = p[2];
     let fov = 50, bank = 0, near = 0.075;
     view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
 
     if (isOnboard) {
       const side = mode === 'cockpit' ? eye[0] + this.swing : 0;
-      const up = mode === 'cockpit' ? eye[1] + 0.05 + this.bob : mode === 'bonnet' ? bodyHeight * 0.84 : bodyHeight * 0.29;
+      const up = mode === 'cockpit' ? eye[1] + 0.05 + this.bob : mode === 'bonnet' ? lid?.[0] ?? bodyHeight * 0.84 : bodyHeight * 0.29;
       const rear = mode === 'cockpit' ? eye[2]
-        : lookBack ? bodyLength / 2 + 0.24 : mode === 'bonnet' ? -bodyLength * 0.23 : -bodyLength / 2 - 0.24;
+        : lookBack ? bodyLength / 2 + 0.24 : mode === 'bonnet' ? -(lid?.[1] ?? bodyLength * 0.23) : -bodyLength / 2 - 0.24;
       arm[0] = p[0] + side * xAxis[0] + up * yAxis[0] + rear * zAxis[0];
       arm[2] = p[2] + side * xAxis[2] + up * yAxis[2] + rear * zAxis[2];
       arm[1] = Math.max(p[1] + side * xAxis[1] + up * yAxis[1] + rear * zAxis[1] + jitter * Math.sin(phase), this.ground.height(arm[0], arm[2]) + 0.21);
@@ -264,8 +264,8 @@ export class CameraRig {
       near = 0.07;
     } else if (mode === 'photo' || mode === 'intro') {
       const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
-      const distance = mode === 'photo' ? this.radius * Math.cos(this.tilt) : lerp(6.3, 5.4, intro);
-      const height = mode === 'photo' ? this.radius * Math.sin(this.tilt) + this.lift : lerp(1.9, 1.3, intro);
+      const distance = mode === 'photo' ? this.radius * Math.cos(this.tilt) : lerp(6.3, 5.4, intro) + rope * intro;
+      const height = mode === 'photo' ? this.radius * Math.sin(this.tilt) + this.lift : lerp(1.9, 1.3, intro) + rope * 0.14 * intro;
       this.placeArm(p[0] + Math.sin(angle) * distance, head[1] + height, p[2] + Math.cos(angle) * distance, dt, cut, mode !== 'photo');
       aim[0] = p[0]; aim[1] = p[1] + 0.78; aim[2] = p[2];
       fov = mode === 'photo' ? 2 * Math.atan(12 / focal) / RAD : 56;
@@ -279,8 +279,8 @@ export class CameraRig {
       fov = fixed ? clamp(2 * Math.atan(4.4 / Math.max(3, d)) / RAD, 15, 58) : 45;
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * 0.10, -0.7, 0.9);
-      const distance = (far ? bodyLength + 4.9 : bodyLength + 1.35) + speedMix * (far ? 1.9 : 0.75) + lag;
-      const height = bodyHeight + (far ? 2.2 : 0.74) + speedMix * 0.15;
+      const distance = (far ? bodyLength + 4.9 + rope * 0.55 : bodyLength + 1.35 + rope) + speedMix * (far ? 1.9 : 0.75) + lag;
+      const height = bodyHeight + (far ? 2.2 : 0.74) + (rope ? far ? 0.3 : 0.5 : 0) + speedMix * 0.15;
       this.placeArm(p[0] + side * sin * distance + jitter * Math.sin(phase) * cos,
         this.rideY + height + jitter * Math.sin(phase * 1.17), p[2] + side * cos * distance - jitter * Math.sin(phase) * sin, dt, cut);
       const heading = this.heading + corner * 0.33;

@@ -32,5 +32,9 @@ horizon: birds that should be seen fly lower than that as seen from the road.
 
 Measured (3840x2160 output, scale 0.703, terra-2): nine sets of animals and birds together 0.03 ms on the graphics card, update 0.03 ms.
 
-Known and left: animals that run from a car go straight through trees and rocks; the horns of an ibex lie along its neck while it grazes;
+An animal that runs, or walks home, goes round trunks, stones and walls (`past` in mind.ts; the same circles the car hits, place.ts `solids`):
+it turns as little as it must to run past the next one and keeps to that side until its way is free. Staying off the car's path comes last
+and counts more. Bushes, bales and wooden fences do not stop it.
+
+Known and left: the horns of an ibex lie along its neck while it grazes;
 a dark line beside the neck fringe of the reindeer in the lamps; two of the moose places on jarvi-1 are deep in the wood and hard to see.

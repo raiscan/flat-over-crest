@@ -1,0 +1,286 @@
+{
+ "paint": {
+  "base": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "roughness": 0.4,
+  "metallic": 0,
+  "clearcoat": 0.75,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp",
+   "normal": "paint_nrm.jpg"
+  },
+  "note": "old brushed enamel; base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over it"
+ },
+ "metal_bright": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.3,
+  "metallic": 1.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "metal_bright_col.webp",
+   "normal": "metal_bright_nrm.jpg",
+   "roughness": "metal_bright_rgh.webp"
+  }
+ },
+ "metal_dark": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.6,
+  "metallic": 1.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "metal_dark_col.webp",
+   "normal": "metal_dark_nrm.jpg",
+   "roughness": "metal_dark_rgh.webp"
+  },
+  "note": "cast iron, uv repeats every 0.62 m"
+ },
+ "tyre": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.88,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "tyre_col.webp",
+   "normal": "tyre_nrm.jpg",
+   "roughness": "tyre_rgh.webp"
+  }
+ },
+ "interior": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.7,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "interior_col.webp",
+   "normal": "interior_nrm.jpg",
+   "roughness": "interior_rgh.webp"
+  },
+  "note": "leather, tartan, neckerchief, hemp, heat tape, planks, horn"
+ },
+ "dash": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.45,
+  "metallic": 0.0,
+  "clearcoat": 0.3,
+  "textures": {
+   "color": "dash_col.webp"
+  }
+ },
+ "suit": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.88,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "suit_col.webp",
+   "normal": "suit_nrm.jpg"
+  }
+ },
+ "plate": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.42,
+  "metallic": 0.0,
+  "clearcoat": 0.3,
+  "textures": {
+   "color": "plate_col.webp"
+  }
+ },
+ "horse": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.55,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "horse_col.webp",
+   "normal": "horse_nrm.jpg",
+   "roughness": "horse_rgh.webp"
+  },
+  "note": "painted wood, leather, wool, rosette"
+ },
+ "trim": {
+  "base": [
+   0.022,
+   0.021,
+   0.02
+  ],
+  "roughness": 0.66,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "underbody": {
+  "base": [
+   0.03,
+   0.028,
+   0.026
+  ],
+  "roughness": 0.85,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "helmet": {
+  "base": [
+   0.78,
+   0.74,
+   0.62
+  ],
+  "roughness": 0.32,
+  "metallic": 0.0,
+  "clearcoat": 0.6
+ },
+ "visor": {
+  "base": [
+   0.012,
+   0.012,
+   0.014
+  ],
+  "roughness": 0.04,
+  "metallic": 0.0,
+  "clearcoat": 1.0,
+  "opacity": 0.8
+ },
+ "mirror": {
+  "base": [
+   0.9,
+   0.9,
+   0.9
+  ],
+  "roughness": 0.02,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.03,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "opacity": 0.14
+ },
+ "lamp_reflector": {
+  "base": [
+   0.93,
+   0.92,
+   0.9
+  ],
+  "roughness": 0.08,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "lamp_head": {
+  "base": [
+   1,
+   0.9,
+   0.72
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "emissive": [
+   1.0,
+   0.86,
+   0.62
+  ]
+ },
+ "lamp_drive": {
+  "base": [
+   1,
+   0.94,
+   0.82
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "emissive": [
+   1.0,
+   0.92,
+   0.76
+  ]
+ },
+ "lamp_tail": {
+  "base": [
+   0.3,
+   0.008,
+   0.008
+  ],
+  "roughness": 0.22,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.03,
+   0.02
+  ]
+ },
+ "lamp_brake": {
+  "base": [
+   0.36,
+   0.01,
+   0.008
+  ],
+  "roughness": 0.22,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.04,
+   0.02
+  ]
+ },
+ "needles": {
+  "needle_rpm": {
+   "zero_angle": 0.0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "axis": "local Z",
+   "full_value": 7000,
+   "unit": "rpm"
+  },
+  "needle_speed": {
+   "zero_angle": 0.0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "axis": "local Z",
+   "full_value": 200,
+   "unit": "km/h"
+  }
+ }
+}

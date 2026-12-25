@@ -1,0 +1,101 @@
+/** The garage: the cars and the job card. The parts: from the dealer's car to the works machine. The set-up: tyres, springs, gears, and everything that helps by wire. */
+import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../contracts.ts';
+import { suits } from '../../shared/fit.ts';
+import { ROOM } from '../../shared/privateer/cars.ts';
+import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
+import { GROUNDS, called, card, feelOf, fitOf, gain, ill, nameOf, troubles, withPart, withoutPart, type Motor } from '../../shared/privateer/motor.ts';
+import { COLOURS, DECALS, TRIMS, colourOf } from '../../shared/privateer/paint.ts';
+import { ASKED, dealer } from '../../shared/privateer/paper.ts';
+import { GROUPS, cures, groupOf, partWorth, steps, type GroupId } from '../../shared/privateer/parts.ts';
+import { RACK } from '../../shared/privateer/service.ts';
+import { STRENGTH, SYSTEM, SYSTEMS, has, missing, purist, range, setting, type SystemId } from '../../shared/privateer/tech.ts';
+import { RAMP } from '../../game/privateer.ts';
+import { h, type Child } from '../dom.ts';
+import { Split, capital, facts, groundOf, listed, many, pips, pounds, say, title, type Fact, type Line, type Press, type Row, type Shell } from './kit.ts';
+
+const metres = (x: number) => (Number.isFinite(x) ? `${x.toFixed(0)} m` : 'never'), secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never');
+/** measured on the bench of src/sim/workshop.ts: this car, and the same car with something else on it */
+function figures(sh: Shell, now: Motor, then?: Motor): HTMLElement {
+  const a = sh.ctx.host.privateer.bench(now), b = then && sh.ctx.host.privateer.bench(then), miles = sh.ctx.settings().units === 'mph', row = (k: string, get: (x: typeof a) => number, show: (x: number) => string, up: boolean): Fact => ({ k, v: show(get(a)), ...(b ? { then: show(get(b)), better: get(b) === get(a) || get(b) > get(a) === up } : {}) });
+  return facts([row('Power', x => x.power, x => (miles ? `${Math.round(x * 1.341)} bhp` : `${Math.round(x)} kW`), true), row('Weight', x => x.weight, x => `${Math.round(x).toLocaleString('en-GB')} kg`, false), ...(CAR_SPEC[now.id].electric ? [] : [row('Gear change', x => x.shift, x => `${x.toFixed(2)} s`, false)]), ...(miles ? [row('0 to 60 mph, gravel', x => x.sixty.sprint, secs, false), row('60 to 0, gravel', x => x.sixty.stop, metres, false)] : [row('0 to 100 km/h, gravel', x => x.sprint, secs, false), row('100 to 0, gravel', x => x.stop, metres, false)]), row('Such stops until they fade', x => x.stops, x => String(x), true)]);
+}
+/** and on the clock, measured by tools/privateer.ts: a mile of each kind of road */
+function clock(m: Motor, g: GroupId): Child {
+  const x = gain(m.id, m.parts, g); if (!x) return null;
+  return h('div', 'pv-gain', ...GROUNDS.map((name, i) => { const s = Math.round(x[i]! * 10) / 10; return h('span', s > 0 ? 'better' : s < 0 ? 'worse' : '', i ? `of ${name}` : `a mile of ${name}`, h('b', '', s ? `${s > 0 ? '\u2212' : '+'}${Math.abs(s).toFixed(1)} s` : 'the same')); }));
+}
+const none = (sh: Shell): Row[] => [{ head: 'The garage' }, { id: 'none', k: 'No car', note: 'The paper has some', ok: () => sh.go('paper'), card: () => ({ body: [title('An empty garage'), say(sh.book.broke ? `Nothing left to sell, and nothing in the paper for ${pounds(sh.book.money)}. Mr Frost still needs somebody for his van.` : 'It smells of oil and hope. The bicycle is not for sale.')], buttons: sh.book.broke ? [{ label: 'Drive for Mr Frost', act: () => sh.go('events', 'round') }, { label: 'Start over', act: () => sh.go('over') }] : [{ label: 'Read the paper', act: () => sh.go('paper') }] }) }];
+/** nobody works on a car that is in the middle of a rally */
+const away = (sh: Shell, m: Motor): Child => (sh.book.free(m) ? null : say('It is out on an event. The spanners have to wait.', 'dim'));
+
+export class GaragePage extends Split {
+  protected lines(): Row[] {
+    const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh);
+    const free = book.free(m), jobs = card(m), known = troubles(m).filter(f => m.known.includes(f)), all = known.reduce((n, f) => n + book.price(m, f), 0), call = book.callerFor(m), done = (word: string) => { ctx.toast(word); sh.show(null); this.redraw(); };
+    const row = (x: Motor, i: number): Row => ({ id: 'car' + i, k: `${x.year} ${nameOf(x.id)}`, note: `${capital(colourOf(x.paint))}, ${x.miles.toLocaleString('en-GB')} miles${x === m ? '' : '. Bring it to the front?'}`, v: x === m ? 'In front' : pounds(book.worth(x)), cls: x === m ? 'on' : '',
+      card: () => ({ body: [title(`${x.year} ${nameOf(x.id)}`, `Paid ${pounds(x.paid)}. Worth about ${pounds(book.worth(x))}.`), figures(sh, x), x.door ? say('One door is from another car. They have got used to each other.', 'dim') : null, away(sh, x)], buttons: x === m ? [] : [{ label: 'Bring it to the front', act: () => { book.choose(i); sh.show(null); this.redraw(); } }] }) });
+    return [{ head: 'Your cars', right: `${book.motors.length} of ${ROOM}` }, ...book.motors.map(row), { head: 'Job card', right: jobs.length ? '' : 'Nothing on it' },
+      ...(known.length > 1 ? [{ id: 'all', k: 'Put all of it right', v: pounds(all), card: () => ({ body: [title('All of it', capital(many(known.length, 'fault'))), say('The mechanic reads the card, breathes in slowly, and reaches for a pencil.'), away(sh, m)], buttons: free ? [{ label: `Go ahead, ${pounds(all)}`, sure: `Really? ${pounds(all)}`, off: book.money < all, act: () => { book.repairAll(m); done('Put right'); } }] : [] }) } satisfies Row] : []),
+      ...jobs.map((f): Row => { const sev = ill(m, f), price = book.price(m, f), bad = sev >= TROUBLE; return { id: f, k: called(m, f), note: bad ? feelOf(m, f) : 'Only wear', v: h('span', '', h('i', bad ? 'bad' : '', WEAR_WORD(sev)), ` ${pounds(price)}`), cls: bad ? '' : 'mild',
+        card: () => ({ body: [title(called(m, f), capital(WEAR_WORD(sev))), ...(bad ? [say(feelOf(m, f)), say(FAULT[f].why)] : [say('Not a fault yet. It will be.')]), away(sh, m)], buttons: free ? [{ label: `${bad ? 'Put it right' : 'Make it new'}, ${pounds(price)}`, off: book.money < price, act: () => { if (book.repair(m, f)) done('Put right'); } }] : [] }) }; }),
+      { id: 'ramp', k: 'Look underneath', note: 'Finds what cannot be felt', v: pounds(RAMP), card: () => ({ body: [title('An hour on the ramp'), say('Some things say nothing until a scrutineer puts a thumb through them. Rust, for one.'), away(sh, m)], buttons: free ? [{ label: `Up with it, ${pounds(RAMP)}`, off: book.money < RAMP, act: () => { const news = book.ramp(m); if (news) done(news.length ? `${capital(many(news.length, 'thing'))} nobody knew of` : 'Nothing new. A coin, though'); } }] : [] }) },
+      ...this.paint(m, free), { head: 'Saying goodbye' },
+      { id: 'sell', k: 'Sell it', note: call ? `${call.who} has rung up` : call === null ? 'In the paper. Nobody has rung yet' : 'To the dealer now, or through the paper', v: pounds(call ? call.sum : dealer(m)), card: () => ({ body: [title('Sell it', `Worth about ${pounds(book.worth(m))}`), call ? say(`${call.who} offers ${pounds(call.sum)}, in cash, and will give it a good home.`) : say(call === null ? 'It is in the paper. Somebody may ring next week.' : 'The dealer pays now, and too little. An ad costs a week, and usually brings more.'), book.week - (m.since ?? -99) < ASKED ? say(`You have had it for ${m.since === book.week ? 'less than a week' : many(book.week - m.since!, 'week')}. People will ask why it is for sale again, and offer less.`, 'dim') : null, away(sh, m)], buttons: free ? [
+        ...(call ? [{ label: `Accept ${pounds(call.sum)}`, sure: 'Sure? It is looking at you', act: () => { book.accept(m); sh.show(null); done('Sold'); } }] : []), { label: `Dealer, ${pounds(dealer(m))}`, sure: `Sure? Gone for ${pounds(dealer(m))}`, act: () => { book.sell(m); sh.show(null); done('Sold'); } }, call === undefined ? { label: 'Put it in the paper', act: () => { book.advertise(m); done('The ad is in'); } } : { label: call ? 'Wait for a better one' : 'Take the ad out', act: () => { book.advertise(m, !!call); done(call ? 'The ad stays in' : 'The ad is out'); } }] : [] }) }];
+  }
+  /** colours, trim and stickers: of no use at all, and the first thing anybody asks about */
+  private paint(m: Motor, free: boolean): Row[] {
+    const { sh, sh: { book } } = this, { paint } = m, next = <T,>(all: readonly T[], is: number, d: number): T => all[(is + d + all.length) % all.length]!, word = capital(colourOf(paint));
+    if ((m.parts.body ?? 0) < 2) return [{ head: 'Paint' }, { id: 'paint', k: word, note: 'As it was bought', cls: 'mild', card: () => ({ body: [title('Paint', word), say('A car straight from the paper has one colour, if one does not count the rust. Stripes, a number and another colour come with the paint job, on the parts page.')], buttons: [{ label: 'To the parts', act: () => sh.go('parts', 'body') }] }) }];
+    const line = (id: string, k: string, v: string, about: string, turn: (d: -1 | 1) => void): Row => ({ id, k, v, card: () => ({ body: [title(k, v), say(about), away(sh, m)] }), ...(free ? { turn: d => { turn(d); sh.show(null); this.redraw(); } } : {}) });
+    const trim = TRIMS.findIndex(t => t[0] === paint.secondary && t[1] === paint.accent), decal = DECALS.findIndex(d => d[0] === (m.wrap ?? 'none'));
+    return [{ head: 'Paint', right: 'The tin is still open' },
+      CAR_SPEC[m.id].paint === 'colours' ? line('paint', 'Colour', word, 'The painter mixes any of them, and has an opinion about each.', d => book.respray(m, { primary: next(COLOURS, COLOURS.findIndex(c => c[0] === paint.primary), d)[0] })) : { id: 'paint', k: 'Colour', v: word, cls: 'mild', card: () => ({ body: [title('Colour', word), say('Nobody will paint over that. The painter has asked to be left alone with it for a minute.')] }) },
+      line('trim', 'Trim', TRIMS[trim]?.[2] ?? 'As it was', 'Two more colours, for the stripes and the lettering.', d => { const [secondary, accent] = next(TRIMS, trim, d); book.respray(m, { secondary, accent }); }),
+      line('stickers', 'Stickers', DECALS[decal]?.[1] ?? 'None', 'Each of them is worth ten horsepower to anybody standing by the road.', d => book.respray(m, {}, next(DECALS, decal, d)[0]))];
+  }
+}
+
+export class PartsPage extends Split {
+  protected lines(): Row[] {
+    const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh); const free = book.free(m), full = GROUPS.reduce((n, g) => n + (m.parts[g] ?? 0), 0), all = GROUPS.reduce((n, g) => n + steps(g), 0);
+    const row = (g: GroupId): Row => {
+      const n = m.parts[g] ?? 0, own = groupOf(m.id, g), next = own.steps[n], now = own.steps[n - 1], price = book.priceOf(m, g), used = !!next && book.shelf.includes(g);
+      return { id: g, k: own.name, note: now?.name ?? (own.steps.length > 1 ? 'As it left the dealer' : 'Not fitted'), v: h('span', '', pips(n, steps(g)), next ? h('b', used ? 'used' : '', pounds(price)) : h('b', 'dim', 'done')), cls: next ? '' : 'mild', card: () => {
+        const then = next && withPart(m, g), mends = cures(g, n + 1).filter(f => m.known.includes(f) && ill(m, f) >= TROUBLE).map(f => FAULT[f].name.toLowerCase()), back = n ? Math.round(partWorth(m.id, g, n) * 0.8) : 0, less = n ? withoutPart(m, g) : m, again = troubles(less).filter(f => ill(m, f) < TROUBLE).map(f => FAULT[f].name.toLowerCase());
+        const press: Press[] = !free ? [] : [...(next ? [book.money >= price ? { label: `Fit it, ${pounds(price)}`, ...(price > 100 && price > book.money * 0.3 ? { sure: `Really? ${pounds(price)}` } : {}), act: () => { if (book.fit(m, g)) { ctx.toast(used ? 'Second-hand, and fits' : 'Fitted'); sh.show(null); this.redraw(); } } } : { label: `${pounds(price - book.money)} short`, off: true, act: () => {} }] : []), ...(n ? [{ label: `Take off, +${pounds(back)}`, sure: `Really? ${again.length ? `Back on: ${listed(again)}` : now!.name}`, act: () => { const rang = book.callerFor(m); book.strip(m, g); if (rang) ctx.toast(`${rang.who} has seen that, and rang off`); sh.show(null); this.redraw(); } }] : [])];
+        return { body: [title(next?.name ?? now!.name, next ? `${own.name}, step ${n + 1} of ${steps(g)}` : 'There is nothing beyond this'), say((next ?? now)!.line), used ? say('Somebody sells one second-hand this week: half price.', 'sig') : null, next && mends.length ? say(`Also puts right: ${listed(mends)}.`, 'sig') : null, figures(sh, m, then || undefined), next ? clock(m, g) : null, own.safety ? say('The scrutineer asks for it.', 'dim') : null, again.length ? say(`Take off the ${now!.name.toLowerCase()}, and what was there before goes back on: ${listed(again)}.`, 'dim') : null, away(sh, m)], buttons: press };
+      } };
+    };
+    return [{ head: `${m.year} ${nameOf(m.id)}`, right: full === all ? 'Nothing left to buy' : `${full} of ${all} parts` }, ...GROUPS.map(row)];
+  }
+}
+
+const SPRINGS = ['Soft', 'In between', 'Stiff'] as const, GEARS = ['Short', 'In between', 'Long'] as const, SETS = [...TYRES, 'team'] as const;
+/** Tyres, springs and gears, as far as this car has any to choose from. `road`: what waits outside, so that a wrong set can be seen before it is driven on */
+export function fittings(sh: Shell, m: Motor, changed: () => void, road?: StageSpec): Line[] {
+  const { book } = sh, free = book.free(m), fit = fitOf(m), set = (x: Partial<Fit>) => { book.setup(m, x); sh.show(null); changed(); }, need = (what: string): Child => say(what, 'dim'), third = (v: number, d: number) => Math.max(-1, Math.min(1, v + d)) as -1 | 0 | 1;
+  const { tyres = 0, suspension = 0, gearbox = 0 } = m.parts, rack = tyres > 1, knobs = suspension > 1, box = gearbox > 0, want = road && suits(road), on = tyres ? RACK[fit.tyres] : 'Road tyres';
+  const springs = knobs ? SPRINGS[fit.springs + 1]! : suspension ? 'Fast road' : 'As they came', gears = box ? GEARS[fit.gears + 1]! : CAR_SPEC[m.id].electric ? 'As it came' : 'As they came';
+  const grip = !want ? undefined : fit.tyres === want.tyres && tyres ? 'Right for this road' : fit.tyres === 'team' && tyres ? 'Never wrong, never quite right' : !tyres && want.tyres === 'road' ? 'For once, the right place for them' : rack ? 'Wrong for this road' : `They will do their best on ${groundOf(road!)}`;
+  const knob = (is: number, wish: number): string | undefined => (want ? (is === wish ? 'Right for this road' : is ? 'The other way would be quicker here' : 'As the works set them') : undefined);
+  return [
+    { id: 'tyres', k: 'Tyres', note: grip, v: h('span', grip === 'Wrong for this road' ? 'sig' : '', on), cls: rack ? '' : 'mild', ...(rack && free ? { turn: (d: -1 | 1) => set({ tyres: SETS[(SETS.indexOf(fit.tyres) + d + SETS.length) % SETS.length]! }) } : {}), card: () => ({ body: [title('Tyres', on), say('Each set is better than the all-rounder on its own ground, and worse on every other. They can be changed in a service park, in four minutes.'), rack ? null : need(tyres ? 'A set for every road is on the parts page.' : 'What it came with. Gravel tyres are on the parts page.')] }) },
+    { id: 'springs', k: 'Springs', note: knobs ? knob(fit.springs, want?.springs ?? 0) : undefined, v: springs, cls: knobs ? '' : 'mild', ...(knobs && free ? { turn: (d: -1 | 1) => set({ springs: third(fit.springs, d) }) } : {}), card: () => ({ body: [title('Springs', springs), say('Soft ones lie down on rough roads and find grip there. Stiff ones answer at once, on tarmac.'), knobs ? null : need('These have no knobs. Coil-overs are on the parts page.')] }) },
+    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(CAR_SPEC[m.id].electric ? 'It has one gear, and that one is welded in. A shorter one is on the parts page.' : 'This box has one final drive. A closer one is on the parts page.')] }) },
+  ];
+}
+export class SetupPage extends Split {
+  protected lines(): Row[] {
+    const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh); const free = book.free(m), need = (what: string): Child => say(what, 'dim');
+    const system = (s: SystemId): Row => {
+      const x = SYSTEM[s], there = has(m, s), all = range(m, s), now = setting(m, s), lacks = missing(m, s), word = all.length === 2 ? (now ? 'On' : 'Off') : STRENGTH[Math.min(now, 3)]!; const step = (d: -1 | 1) => { book.tune(m, s, all[(all.indexOf(now) + d + all.length) % all.length] as AidStep); this.redraw(); };
+      return { id: s, k: x.name, note: there ? (m.fitted.includes(s) ? 'Fitted by you' : `Came with the car, ${m.year}`) : m.year < x.born ? `Not invented in ${m.year}` : 'Not on this car', v: there ? word : pounds(x.price), cls: there ? '' : 'mild', ...(there ? { turn: step } : {}),
+        card: () => ({ body: [title(x.name, `${x.short}, first seen in ${x.born}`), say(x.line), there ? need(all.length === 2 ? 'This one is of the first kind: on or off.' : 'This one has a knob.') : lacks.length ? need(`It needs ${lacks.map(l => SYSTEM[l].short).join(' and ')} first.`) : need('Can be fitted for rallying, with a knob.')],
+          buttons: there || !free ? [] : [{ label: lacks.length ? `Needs ${lacks.map(l => SYSTEM[l].short).join(' and ')}` : book.money < x.price ? `${pounds(x.price - book.money)} short` : `Have it fitted, ${pounds(x.price)}`, off: !!lacks.length || book.money < x.price, sure: `Really? ${pounds(x.price)}`, act: () => { if (book.wire(m, s)) ctx.toast('Fitted, and it blinks'); this.redraw(); } }] }) };
+    };
+    return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, () => this.redraw()),
+      { head: 'What helps the driver', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
+      { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];
+  }
+}

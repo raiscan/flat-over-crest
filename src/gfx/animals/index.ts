@@ -2,6 +2,7 @@ import type { Ground, RivalFrame, StageData, Vec3, VehicleState } from '../../co
 import { fetchImage, fetchJSON, shut, together } from '../../shared/files.ts';
 import { PLACE } from '../../stage/places.ts';
 import { sphereVisible } from '../frame.ts';
+import { bring } from '../folded.ts';
 import type { Mesh, Tex } from '../gl.ts';
 import { loadGLB, uploadPart } from '../glb.ts';
 import type { IdList } from '../ids.ts';
@@ -35,8 +36,8 @@ const slotOf = (kind: 'main' | 'shadow' | 'probe', i: number) => (kind === 'main
 export function createAnimals(r: Renderer): Animals {
   const g = r.g, programs = compileSurface(g, animalSurface), birds = createBirds(r), none: never[] = []; let state: State | null = null, turn = 0;
   const letGo = (k: Kind) => { k.lods.forEach(m => g.freeMesh(m)); g.freeTexture(k.coat); g.freeTexture(k.bumps); }, free = (s: State) => { s.kinds.forEach(letGo); g.freeTexture(s.tex); };
-  function picture(b: ImageBitmap, path: string, colour: boolean): Tex {
-    const t = g.texture({ width: b.width, height: b.height, format: colour ? 'srgb8a' : 'rgba8', levels: 7, filter: 'mip', aniso: 4, name: path }); g.upload(t, b); g.mips(t); b.close(); return t;
+  function picture(b: ImageBitmap, path: string): Tex {
+    const t = g.texture({ width: b.width, height: b.height, format: 'srgb8a', levels: 7, filter: 'mip', aniso: 4, name: path }); g.upload(t, b); g.mips(t); b.close(); return t;
   }
   return {
     get herds() { return state?.groups ?? none; }, get all() { return state?.animals ?? none; }, birds,
@@ -50,7 +51,7 @@ export function createAnimals(r: Renderer): Animals {
     async load(stage, ground, progress) {
       const mine = ++turn, rigs = await fetchJSON<Record<string, RigFile>>('animals/animals.json'), { animals, groups, roosts, hides } = settle(stage, ground, name => name in rigs), names = [...new Set(animals.map(a => a.kind.name))]; let done = 0;
       const kinds = await together(names.map(async (name): Promise<Kind> => {
-        const [nodes, a, b] = await together([loadGLB(`animals/${name}.glb`), fetchImage(`animals/${name}_col.webp`), fetchImage(`animals/${name}_nrm.jpg`)], shut), coat = picture(a, name + ' coat', true), bumps = picture(b, name + ' bumps', false);
+        const [nodes, a, b] = await together([loadGLB(`animals/${name}.glb`), fetchImage(`animals/${name}_col.webp`), bring([`animals/${name}_nrm.jpg`])], shut), coat = picture(a, name + ' coat'), [bumps] = b.make(g, { levels: 7, filter: 'mip', aniso: 4 }); b.close();
         const species = animals.find(a => a.kind.name === name)!.kind, ids = animals.flatMap((a, i) => a.kind.name === name ? [i] : []), high = rigs[name].height, lods = [0, 1, 2].map(i => uploadPart(g, nodes.find(n => n.name === `${name}/${i}`)!.parts[0])); progress?.(++done / names.length);
         return { species, rig: makeRig(rigs[name], species), lods, coat, bumps, ids, high, near: 9 + high * 7, mid: 22 + high * 19, range: 190 + high * 130, pick: lods.map(() => new Uint32Array(ids.length)), base: new Uint32Array(VIEWS * LODS), count: new Uint32Array(VIEWS * LODS) };
       }), letGo);

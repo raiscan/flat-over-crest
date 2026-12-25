@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { CARS } from '../../src/contracts.ts';
+import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
@@ -20,6 +21,8 @@ test('a door hangs by its front edge, the back doors of a van by their outer one
 test('a bonnet turns at the windscreen, a boot lid at its lock, a tailgate under the roof', () => {
   const lids = lidsOf([node('bonnet', slab([-.7, .7], [.7, .95], [-2, -.8])), node('bootlid', slab([-.6, .6], [.7, 1], [1.5, 2.1]))]), gate = lidsOf([node('bootlid', slab([-.6, .6], [.5, 1.3], [1.5, 1.7]))]).get('bootlid')!, round = (v: number[]) => v.map(x => Math.round(x * 1000) / 1000);
   expect(round(lids.get('bonnet')!.pivot)).toEqual([0, .825, -.8]); expect(round(lids.get('bootlid')!.pivot)).toEqual([0, .85, 2.1]); expect(lids.get('bootlid')!.gate).toBe(false); expect(gate.gate).toBe(true); expect(round(gate.pivot)).toEqual([0, 1.3, 1.5]);
+  const slope = lidsOf([node('bootlid', slab([-.6, .6], [.58, 1.21], [1, 2.1]))]).get('bootlid')!; expect(slope.gate).toBe(true); expect(round(slope.pivot)).toEqual([0, 1.21, 1]); // a sloping one hangs under the roof too
+  const long = lidsOf([node('bootlid', slab([-.6, .6], [.7, 1.35], [1.2, 2.2]))]).get('bootlid')!; expect(long.gate).toBe(true); expect(round(long.pivot)).toEqual([0, 1.35, 1.2]);      // the whole back of a fastback
 });
 
 test('lamps on the roof and lamps in the bumper are two rows, a pair side by side is one', () => {
@@ -34,7 +37,7 @@ test('every part and every window of every car stands where its finest model has
   try {
     for (const id of CARS) {
       if (!existsSync(`assets/car/${id}/car.glb`)) continue; const m = await CarModel.load(g, id); await m.whole; expect(m.fine).toBe(true);
-      const raw = readFileSync(`assets/car/${id}/car.glb`), want = new Set<string>(), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
+      const raw = readFileSync(`assets/car/${id}/car.glb`), want = new Set<string>(), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer); giveArms(nodes, id);
       for (const n of nodes) if (n.parts.length) { const p = m.parts[m.index.get(n.name)!]; expect([id, n.name, ...p.at, ...p.turn]).toEqual([id, n.name, ...n.translation, ...n.rotation]); } // the simpler model comes first, and in two cars its steering wheel sits elsewhere
       for (const n of nodes) if (n.name.startsWith('glass')) for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) want.add(mm(p.position[i], p.position[i + 1], p.position[i + 2]));
       const { bytes } = m.lods[0].glass as unknown as { bytes: Uint8Array }, v = new DataView(bytes.buffer, bytes.byteOffset), got = new Set<string>(), doors = new Set<string>();

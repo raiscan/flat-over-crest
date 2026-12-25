@@ -8,7 +8,7 @@ import { Rival } from '../../src/net/rival.ts';
 import { LEAD, PATIENCE, TableHost, winner, type Entry, type Side, type Table, type ToGuest } from '../../src/net/table.ts';
 import { readPose, Signal, writePose } from '../../src/net/wire.ts';
 import { STAGES } from '../../src/stage/stages.ts';
-import { serve } from '../../tools/lan.ts';
+import { near, serve } from '../../tools/lan.ts';
 
 const entry: Entry = { car: 'vesper', livery: { primary: '#fff', secondary: '#000', accent: '#f00', number: 7, wrap: 'none' }, metal: 0, tyres: 'gravel', horn: 'own' };
 function table() {
@@ -121,6 +121,11 @@ describe('over a real line', () => {
   });
   test('a strange address is turned away without a word about this computer', async () => {
     for (const origin of ['null', 'xx', 'http://', 'http://elsewhere.example']) { const r = await fetch(`http://${base}/table`, { headers: { origin } }), text = await r.text(); expect([origin, r.status]).toEqual([origin, 403]); expect(text.length).toBeLessThan(60); }
+  });
+  test('only computers at home are let in', () => {
+    for (const ip of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '192.168.0.12', '::ffff:192.168.178.3', '10.0.0.7', '172.16.4.1', '172.31.255.9']) expect([ip, near(ip)]).toEqual([ip, true]);
+    for (const ip of ['', '100.64.0.1', '100.101.102.103', '::ffff:100.127.1.1', '8.8.8.8', '172.15.0.1', '172.32.0.1', '192.169.0.1', '1.192.168.4', '110.0.0.1', 'fd7a:115c:a1e0::1', '2001:db8::1']) expect([ip, near(ip)]).toEqual([ip, false]);
+    expect(near(undefined)).toBe(false);
   });
   test('the same page again gets its old seat back, a copy of it beside it gets the other one', async () => {
     const kept = new Map<string, string>(), before = (globalThis as any).sessionStorage; (globalThis as any).sessionStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) };

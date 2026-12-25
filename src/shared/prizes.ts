@@ -15,6 +15,8 @@ export const cupOf = (car: CarId): CupId | null => CUPS.find(id => PRIZE[id] ===
 
 /** coins for a finish, by medal, and for a new best time on top */
 export const PAY = [1, 2, 3, 5] as const, BEST = 1;
+/** and for being quicker than the other car in a race */
+export const BEATEN = 2;
 /** coins that come with a cup, by colour; a better one later brings the difference */
 export const CUP_PAY = [0, 5, 10, 20] as const;
 /** what everybody starts with: enough for a horn */
@@ -31,7 +33,8 @@ const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, poo: 10, shark: 10, rainbow: 10 };
 /** everything there is to have, and what it costs. Whatever is not in here belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
-  ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])),
+  ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
+  ['car:bogey', 20], ['car:citizen', 20], ['car:errand', 20], ['car:dripper', 20], ['car:teatime', 20], ['car:twostep', 20],
   ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
   ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
@@ -40,7 +43,7 @@ export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
 
 /** what one run has brought, for the page after it */
 export interface Reward {
-  /** for the finish and the medal; for a new best time */ run: number; best: number;
-  /** cups won or improved just now, and the coins and the car that came with each; no car: it was there already, or is still being built */
-  cups: { id: CupId; grade: Grade; coins: number; car: CarId | null }[];
+  /** for the finish and the medal; for a new best time; for the rival beaten */ run: number; best: number; beaten?: number;
+  /** cups won or improved just now (those of the career by name), and the coins and the car that came with each; no car: it was there already, or is still being built */
+  cups: { id: CupId | string; grade: Grade; coins: number; car: CarId | null }[];
 }

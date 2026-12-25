@@ -29,7 +29,7 @@ const spies = [spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files,
   spyOn(gfx, 'createWorld').mockImplementation((() => new Proxy(world, { get: (t: any, k) => k in t ? t[k] : async () => {} })) as any)];
 /** the picture only takes notes */
 const world = { standing: null, scene: null as SceneFrame | null, looks: [] as (string | null)[], applied: null as Settings | null, broken: false, stage: '', hold: null as Promise<void> | null,
-  garage: () => false, idle() {}, resize() {}, resetCar() {}, drive(car: string | null) { world.driven = car; }, driven: null as string | null, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s }; }, apply(s: Settings) { world.applied = s; },
+  garage: () => false, idle() {}, resize() {}, resetCar() {}, thuds: [], drive(car: string | null) { world.driven = car; }, driven: null as string | null, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s }; }, apply(s: Settings) { world.applied = s; },
   get company() { return world.there; }, there: false, async load(s: { spec: StageSpec }) { world.stage = s.spec.id; }, async rival(look: Pick<RivalFrame, 'id'> | null) { world.looks.push(look && look.id); world.there = false; if (!look) return; await world.hold; if (world.broken) throw new Error('no line'); world.there = true; } };
 
 const until = async (what: () => unknown, seconds = 4) => { const end = performance.now() + seconds * 1000; while (!what() && performance.now() < end) await nap(5); expect(!!what()).toBe(true); };

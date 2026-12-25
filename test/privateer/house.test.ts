@@ -1,0 +1,157 @@
+/** The career for grown-ups is played with the keys, and nothing of the normal game or the child's career may notice. */
+import { expect, spyOn, test } from 'bun:test';
+import { El, page } from '../ui/page.ts';
+import { Privateer } from '../../src/game/privateer.ts';
+import { LEVELS } from '../../src/shared/career.ts';
+import { CLASSES } from '../../src/shared/privateer/events.ts';
+import { FULL, GROUPS } from '../../src/shared/privateer/parts.ts';
+import { Rng } from '../../src/shared/rng.ts';
+import { STAGES } from '../../src/stage/index.ts';
+import { rivalry } from '../../src/ui/stages.ts';
+import type { NavInput } from '../../src/ui/types.ts';
+import { kept, root, nap, errors, read, results, world, until, key, text, press, game, host, screen, others, switchOn, goHome, buy, toTheStart, elsewhere, pages, later } from './play.ts';
+
+test('the door opens after the right sum only, and the way out needs none', () => {
+  switchOn(false); expect(host.privateer.on).toBe(false); switchOn(); expect(host.privateer.on).toBe(true); press('Career'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('menu');
+  press('Options'); press('Game'); press('Grown-up career'); expect(host.privateer.on).toBe(false); key('back'); press('Career'); expect(['prize', 'career']).toContain(screen()); // the child's banger is still to be unwrapped
+});
+
+test('a test for grown-ups: no medal, no coin, no record, no second start, and the normal car stands there again afterwards', async () => {
+  const mine = JSON.stringify(host.getSettings()), coins = host.purse.coins; switchOn(); press('Career'); const before = others(); await toTheStart();
+  expect(host.getSettings().car).not.toBe(undefined); await until(() => world.scene?.bare?.length); expect(world.scene!.lights.power).toBeLessThan(1); expect(world.applied!.cars[host.getSettings().car].paint).toHaveProperty('plain', true);
+  key('start'); expect(screen()).toBe('pause'); expect(text()).not.toContain('Start again'); press('Options'); press('Game'); expect(text()).not.toContain('Grown-up career'); key('back', 'back'); host.retry(); await nap(20); expect(screen()).toBe('drive');
+  game.finish(); expect(screen()).toBe('results'); const r = results.at(-1)!; expect([r.medal, r.record, r.reward, r.next]).toEqual([null, false, null, null]); expect(r.privateer).toBeDefined(); expect(r.career).toBeUndefined(); expect(text()).toContain('Crest Motor Club');
+  press('Home'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('menu'); expect(JSON.stringify(host.getSettings())).toBe(mine); expect(host.purse.coins).toBe(coins); expect(others()).toBe(before); expect(host.career.begun).toBe(false); expect(errors).toEqual([]);
+});
+
+test('after that the child\u2019s career and the normal game are what they always were', async () => {
+  switchOn(); press('Career'); await toTheStart(); key('start'); goHome(); expect(screen()).toBe('privateer'); expect(host.privateer.book.event).toBeNull(); key('back'); host.privateer.turn(false);
+  press('Career'); host.career.start('l1'); await until(() => screen() === 'drive'); await until(() => world.scene && !world.scene.bare); expect([world.scene!.fumes, world.scene!.lights.power]).toEqual([undefined, undefined]); expect(host.getSettings().car).toBe('pip' as never);
+  game.skipCountdown(); game.finish(); expect(results.at(-1)!.career).toBeDefined(); expect(results.at(-1)!.privateer).toBeUndefined(); expect(host.privateer.book.week).toBe(1); /* nothing has been driven to its end there */ host.retry(); await until(() => screen() === 'drive'); host.quit(); expect(['prize', 'career']).toContain(screen());
+  host.startStage(STAGES[0]!, { ghost: false }); await until(() => screen() === 'drive'); key('start'); expect(text()).toContain('Start again'); key('back'); game.skipCountdown(); await nap(40); game.finish(); expect(results.at(-1)!.medal).toBe('gold'); expect(results.at(-1)!.record).toBe(true); expect(results.at(-1)!.reward).not.toBeNull(); expect(errors).toEqual([]);
+});
+
+test('whoever starts anything else out of the garage of the grown-ups drives the normal car', async () => {
+  const mine = JSON.stringify(host.getSettings()); switchOn(); press('Career'); buy(); host.privateer.enter(); expect(JSON.stringify(host.getSettings())).not.toBe(mine);
+  host.startStage(STAGES[1]!, { ghost: false }); await until(() => screen() === 'drive'); expect(JSON.stringify(host.getSettings())).toBe(mine); expect(host.privateer.driving).toBe(false); expect(errors).toEqual([]);
+});
+
+test('a race against the computer has its own door, which is shut while the career for grown-ups is on, and nobody comes along to an event of it', async () => {
+  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), nine = ['Rally', 'Race', 'Career', 'Cups', 'Garage', 'Shop', 'Random stage', 'Options', 'How to drive'];
+  expect(doors()).toEqual(nine); press('Race'); expect(text()).toContain('Race!'); const { name } = rivalry.who; key('ok'); expect(screen()).toBe('ready'); key('ok'); await until(() => screen() === 'drive'); expect(game.foe!.who.name).toBe(name); expect(world.beside).not.toBeNull(); await until(() => world.scene?.rival);
+  game.skipCountdown(); await nap(40); game.finish(); expect(results.at(-1)!.rival!.name).toBe(name); host.quit(); while (screen() === 'prize') key('ok'); expect(screen()).toBe('menu');
+  switchOn(); expect(doors()).toEqual(nine.filter(d => d !== 'Race')); press('Rally'); expect(text()).not.toContain('Race!'); key('back');
+  press('Career'); await toTheStart(); expect(game.foe).toBeNull(); expect(world.beside).toBeNull(); await until(() => world.scene?.bare?.length); expect(world.scene!.rival).toBeNull(); await nap(20); game.finish(); expect(results.at(-1)!.rival).toBeUndefined(); expect(results.at(-1)!.privateer).toBeDefined(); press('Home'); key('back');
+  press('Options'); press('Game'); press('Grown-up career'); key('back'); expect(doors()).toEqual(nine); expect(errors).toEqual([]);
+});
+
+test('whoever looks into the race and goes back finds the clock behind every other door', () => {
+  press('Race'); expect(text()).toContain('Race!'); key('back'); press('Cups'); key('ok'); if (screen() === 'stages') expect(text()).not.toContain('Race!'); expect(screen()).toBe('stages');
+});
+
+test('the box at Christmas belongs to the normal game: grown-ups pass it by, and it is still there afterwards', () => {
+  const box = spyOn(host.purse as { gift: () => number }, 'gift').mockImplementation(() => 25); switchOn(); (navigator as { webdriver: boolean }).webdriver = false;
+  try { press('Career'); key('back'); expect(screen()).toBe('menu'); host.privateer.turn(false); pages.at(-1)!.go('menu'); expect(screen()).toBe('present'); } finally { (navigator as { webdriver: boolean }).webdriver = true; box.mockRestore(); }
+});
+
+test('nothing is read out here, and what the main menu was saying stops at once', async () => {
+  await nap(450); /* the pages of the tests before have finished their sentences */ host.setSettings({ ...host.getSettings(), aloud: true }); switchOn(); await until(() => read.some(t => t.length)); read.length = 0; press('Career'); expect(read.at(-1)).toEqual([]); read.length = 0;
+  const all: NavInput[] = ['down', 'tabR', 'down', 'ok', 'back', 'tabR', 'tabR', 'down', 'right', 'tabR', 'tabR', 'ok', 'back', 'tabR', 'down']; for (const k of all) { key(k); expect(screen()).toBe('privateer'); await nap(5); } await nap(500); expect(read.flat()).toEqual([]);
+});
+
+test('from the first advertisement to the end of the Village Cup, twice, with the keys alone', async () => {
+  const { book } = host.privateer, before = others(), tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, row = (label: string) => root.querySelectorAll('.pv-row').findIndex(e => e.textContent.startsWith(label)), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus'));
+  const to = (label: string) => { const want = row(label); if (want < 0) throw new Error(`no row says ${label}: ${text()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); }, drive = async () => { await until(() => screen() === 'drive'); game.skipCountdown(); await nap(6); game.finish(); expect(screen()).toBe('results'); };
+  switchOn(); press('Career'); expect(text()).toContain('\u00a3500'); key('ok'); buy(); key('back'); expect(book.motors).toHaveLength(1);
+  for (let round = 0; round < 2; round++) {
+    // whatever the examiner thinks of standing still at the finish: the licence is not what is tried out here
+    for (const id of ['l1', 'l2', 'l3', 'l4']) if (!book.has(id)) { book.money += 12; book.enter('test', id); host.privateer.drive(); await drive(); (book as any).done.add(id); key('ok'); expect(screen()).toBe('privateer'); }
+    key('tabR', 'tabR', 'tabR', 'tabR', 'tabR'); to('Village Cup'); book.money = Math.max(book.money, 25); const money = book.money; key('ok'); expect(tab()).toBe('line'); expect(book.money).toBe(money); expect(text()).toContain('Pay \u00a325'); key('ok'); await drive(); expect(book.money).toBe(money - 25); expect(text()).toContain('To the service park'); expect(book.event!.service).not.toBeNull();
+    while (book.event) { book.motor!.ills.discs = 0.6; key('ok'); expect(screen()).toBe('privateer'); expect(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab).toBe('service'); expect(at()).toBe(0); /* never on the way out: a second press would drive off with everything broken */ to('A cup of tea'); key('ok'); expect(book.event.service!.spent).toBe(2); to('Out to'); key('ok'); await drive(); }
+    expect(text()).toContain('Prize'); expect(book.money).toBeGreaterThan(money - 25); key('back'); expect(screen()).toBe('privateer');
+  }
+  expect(book.open).toBe(2); expect(others()).toBe(before); expect(errors).toEqual([]);
+}, 20_000);
+
+test('a job that makes one late asks first, and says what it costs', () => {
+  const { book } = host.privateer; switchOn(); press('Career'); buy(); for (const { id } of LEVELS[0]!.tests) (book as any).done.add(id); book.money = 1e4; expect(book.enter('rally', 'lr')).toHaveProperty('id'); book.drive(); book.finish({ time: 80, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: { radiator: 0.9 }, side: 1, metres: 900, spilt: 0, blame: {} }); key('back'); press('Career');
+  const at = () => root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent, { service } = book.event!, was = book.money, mend = () => press('Put it right'); expect(text()).toContain('Leaking radiator'); expect(at()).toContain('Leaking radiator'); service!.spent = CLASSES[0]!.minutes - 1; key('down', 'up'); mend(); expect([service!.spent, book.money]).toEqual([CLASSES[0]!.minutes - 1, was]); expect(text()).toMatch(/\+\d+ s on the road\. Still\?/); press('+'); expect(service!.spent).toBeGreaterThan(CLASSES[0]!.minutes); expect(book.money).toBeLessThan(was);
+  book.drive(); book.motor!.ills = {}; book.finish({ time: 80, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: {}, side: 1, metres: 900, spilt: 0, blame: {} }); key('back', 'ok'); expect(at()).toStartWith('Out to'); expect(errors).toEqual([]);
+});
+
+test('the start line: nothing is paid yet, the garage and the set-up are a step away, and Back leads here again', () => {
+  const { book } = host.privateer, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, all = () => root.querySelectorAll('.pv-row').map(e => e.textContent), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = all().findIndex(t => t.startsWith(label)); if (want < 0) throw new Error(`no row says ${label}: ${text()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); };
+  switchOn(); press('Career'); buy(); const m = book.motor!; m.ills = { dampers: 0.6 }; m.known = ['dampers']; book.money = 100; for (const { id } of LEVELS[0]!.tests) (book as any).done.add(id); key('back'); press('Career'); key('tabL', 'tabL'); expect(tab()).toBe('events'); to('Village Cup'); key('ok'); expect(tab()).toBe('line');
+  expect(all()[0]).toStartWith('Out to'); expect(at()).toBe(0); expect(text()).toContain('That leaves \u00a375 in the tin'); expect(text()).toContain('dampers will not get better'); expect(text()).toContain('Road tyres'); expect(text()).toContain('What helps youNothing. That pays 10% more'); expect(book.money).toBe(100); expect(book.event).toBeNull();
+  for (const [row, page] of [['198', 'garage'], ['Tyres', 'setup'], ['What helps you', 'setup']] as const) { to(row === '198' ? String(m.year) : row); key('ok'); expect(tab()).toBe(page); if (page === 'setup') key('tabL'); key('back'); expect(tab()).toBe('line'); } key('back'); expect(tab()).toBe('events'); expect(all()[at()]).toStartWith('Village Cup'); key('back'); expect(tab()).toBe('desk');
+  key('tabL', 'tabL'); to('Village Cup'); key('ok'); to('Not today'); key('ok'); expect(tab()).toBe('events'); key('ok'); to(String(m.year)); key('ok', 'tabR', 'tabR', 'tabR', 'tabR'); expect(tab()).toBe('bank'); key('back'); expect(tab()).toBe('desk'); // whoever has wandered off is no longer waiting
+  book.money = 10; key('tabL', 'tabL'); to('Village Cup'); expect(text()).toContain('\u00a315 short'); key('ok'); expect(tab()).toBe('events'); expect(book.event).toBeNull(); expect(errors).toEqual([]);
+});
+
+test('the car behind the pages looks like what it is: bare at first, and in colours of its own after the paint job', async () => {
+  const { book } = host.privateer, car = () => { const s = world.applied!; return s.cars[s.car]!; }, all = () => root.querySelectorAll('.pv-row').map(e => e.textContent), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = all().findIndex(t => t.startsWith(label)); if (want < 0) throw new Error(`no row says ${label}: ${all()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); };
+  switchOn(); press('Career'); buy(); const m = book.motor!; key('tabR', 'tabR'); to(all().find(t => t.includes('As it was bought'))!); expect(car()).toMatchObject({ wrap: 'none', paint: { plain: true } }); m.parts.body = 1; book.money = 1e5; expect(book.fit(m, 'body')).toBe(true); key('ok'); expect(text()).toContain('Body');
+  key('back'); key('tabR', 'tabR'); for (const [row, turns] of [['Trim', 1], ['Stickers', 2]] as const) { to(row); for (let i = 0; i < turns; i++) key('right'); } m.ills = { body: 0.5 }; m.known = ['body']; m.side = -1; key('tabR', 'tabL'); await until(() => game.state.garage.battered === -0.5); to('Bent bodywork'); key('ok'); expect(m.ills.body).toBeUndefined(); await until(() => !game.state.garage.battered);
+  expect(m.wrap).toBe('flag'); expect(car()).toMatchObject({ wrap: 'flag', paint: { plain: false, secondary: m.paint.secondary } }); expect(errors).toEqual([]);
+});
+test('the electric car: no page, no bill and no scrutineer speaks of an engine, of oil or of an exhaust', async () => {
+  const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|revs?|idles?|synchros)\b/i, { book } = host.privateer; switchOn(); press('Career'); buy(); const m = book.motor!; Object.assign(m, { id: 'twostep', year: 2022, parts: {}, fitted: [], ills: { dampers: 0.6, discs: 0.5, wiring: 0.6, tyres: 0.4, body: 0.5, lamp: 1, sills: 0.6, handbrake: 0.4, steering: 0.5 } }); m.known = Object.keys(m.ills) as typeof m.known; for (const l of LEVELS) for (const { id } of l.tests) (book as any).done.add(id); (book as any).signed = { l: 2, c: 2, n: 2, i: 2 }; book.money = 120; key('back'); press('Career');
+  const tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, read = () => { const n = root.querySelectorAll('.pv-row').length; for (let i = 0; i <= n; i++) { expect([tab(), text().match(PETROL)?.[0], text().match(PETROL) && text().slice(Math.max(0, text().search(PETROL) - 80)).slice(0, 160)]).toEqual([tab(), undefined, null]); key('down'); } };
+  read(); key('tabR', 'tabR'); const bill = () => { for (const t of ['garage', 'parts', 'setup', 'events', 'bank']) { expect(tab()).toBe(t); read(); key('tabR'); } expect(tab()).toBe('desk'); }; bill(); book.money = 1e6; for (const g of GROUPS) while (book.fit(m, g)); expect(m.parts).toEqual(FULL); book.strip(m, 'engine'); key('tabR', 'tabR'); bill();
+  book.money = 1e6; delete m.ills.sills; expect(book.enter('rally', 'wr')).toHaveProperty('id'); book.drive(); book.finish({ time: 150, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: { ...m.ills, dampers: 0.9 }, side: 1, metres: 900, spilt: 0, blame: {} }); key('back'); press('Career'); expect(tab()).toBe('service'); read(); expect(errors).toEqual([]);
+});
+test('the pause page says what going home costs and asks once more; before the clock has started it costs nothing', async () => {
+  const { book } = host.privateer; switchOn(); press('Career'); buy(); book.enter('test', 'l1'); host.privateer.drive(); await until(() => screen() === 'drive'); key('start'); expect(text()).toContain('Paused'); expect(text()).not.toContain('other player'); key('up'); expect(text()).toContain('The starter waits for you'); key('ok');
+  expect(screen()).toBe('privateer'); expect(book.event).not.toBeNull(); expect(text()).toContain('The starter is waiting'); host.privateer.drive(); await until(() => screen() === 'drive'); game.skipCountdown(); key('start', 'up'); expect(text()).toContain('The examiner keeps his fee'); key('ok'); expect(screen()).toBe('pause'); expect(text()).toContain('Really go home?');
+  key('up'); expect(text()).not.toContain('Really go home?'); key('down', 'ok', 'back'); expect(screen()).toBe('drive'); key('start', 'up'); expect(text()).not.toContain('Really go home?'); key('ok', 'ok'); expect(screen()).toBe('privateer'); expect(book.event).toBeNull(); expect(book.week).toBe(1); expect(errors).toEqual([]);
+});
+test('two windows: what is done in the other one is here at once, but never in the middle of a drive', async () => {
+  const { book } = host.privateer, there = () => new Privateer(() => later.localStorage), cheap = (b: Privateer) => b.ads.findIndex(a => a.ask === Math.min(...b.ads.filter(x => !x.gone).map(x => x.ask))), tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab;
+  switchOn(); press('Career'); key('tabR'); expect(tab()).toBe('paper'); there().buy(cheap(book)); expect(book.motors).toHaveLength(0); elsewhere(); expect([screen(), tab()]).toEqual(['privateer', 'desk']); expect(book.motors).toHaveLength(1); expect(text()).toContain('Nothing on the job card'); key('tabR'); elsewhere(); expect(tab()).toBe('paper'); // nothing new: nobody is sent back to the desk
+  await toTheStart(); const { event } = book, other = there(); other.advertise(other.motors[0]!); other.sell(other.motors[0]!); elsewhere(); expect(book.event).toBe(event); game.finish(); expect(screen()).toBe('results'); expect(book.week).toBe(2); expect(there().week).toBe(2); expect(errors).toEqual([]);
+});
+test('with a car and too little money the desk knows something that can be paid: a smaller rally, or Mr Frost', () => {
+  const { book } = host.privateer, first = () => root.querySelectorAll('.pv-row')[0]!.textContent, again = () => { key('back'); press('Career'); }; switchOn(); press('Career'); buy(); book.money = 6; again(); expect(first()).toContain('Drive for Mr Frost\u00a36 short for the next test'); key('ok'); expect(root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent).toContain('Ice-cream round');
+  for (const l of LEVELS.slice(0, 2)) for (const { id } of l.tests) (book as any).done.add(id); (book as any).signed = { l: 2, c: 2 }; book.money = 60; key('back'); again(); expect(first()).toContain('Village Cup\u00a315 short for the next test. First prize here \u00a3500'); book.money = 1000; again(); expect(first()).toContain('National licence'); expect(errors).toEqual([]);
+});
+test('what stands on a card is true: what a new part puts right, what the scrutineer misses before what there is to win, and no key for a grey button', async () => {
+  const { book } = host.privateer, card = () => root.querySelectorAll('.pv-card').filter(e => { let up: El | null = e; while (up && up !== root) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return !!up; }).at(-1)!.textContent, rows = () => root.querySelectorAll('.pv-row').map(e => e.textContent), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = rows().findIndex(t => t.startsWith(label)); if (want < 0) throw new Error(`no row says ${label}: ${rows()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); };
+  switchOn(); press('Career'); buy(); const m = book.motor!; m.ills = { engine: 0.7, exhaust: 0.6, clutch: 0.2 }; m.known = ['engine', 'exhaust']; m.parts = {}; book.money = 1e5; for (const l of LEVELS.slice(0, 3)) for (const { id } of l.tests) (book as any).done.add(id); (book as any).signed = { l: 2, c: 2 }; key('back'); press('Career'); key('tabR', 'tabR');
+  to('Clutch'); expect(card()).toContain('Not a fault yet'); expect(card()).not.toContain('rivets'); to('Tired engine'); expect(card()).toContain('piston rings'); key('tabR'); to('Engine'); expect(card()).toContain('Also puts right: blowing exhaust.'); const [, bhp] = /Power.*?\u2192\s*(\d+ bhp)/.exec(card())!; key('ok', 'ok'); if (!m.parts.engine) key('ok'); expect(m.parts.engine).toBe(1); expect(Object.keys(m.ills)).toEqual(['engine', 'clutch']); expect(card()).toContain(`Power${bhp}`); expect(card()).toContain('Also puts right: tired engine.');
+  key('back', 'tabR', 'tabR'); const { rally } = LEVELS[2]!; to(rally.name); expect(card()).toContain('0 to 60 mph'); expect(card().indexOf('Roll cage')).toBeGreaterThan(0); expect(card().indexOf('Roll cage')).toBeLessThan(card().indexOf('1st')); for (const g of ['guard', 'cage', 'harness', 'extinguisher'] as const) m.parts[g] = 1; key('tabR', 'tabL'); to(rally.name); expect(card().indexOf('Roll cage')).toBeGreaterThan(card().indexOf('1st')); expect(text()).toContain('Do it'); book.money = 20; key('tabR', 'tabL'); to(rally.name); expect(card()).toContain('short'); expect(text()).not.toContain('Do it'); book.money = 1e5;
+  host.setSettings({ ...host.getSettings(), units: 'kmh' }); key('tabR', 'tabL'); to(rally.name); expect(card()).toContain('0 to 100 km/h'); expect(errors).toEqual([]);
+});
+test('the scrutineer says what he has found, before the start and at the start, and the button leads to where it can be put right', async () => {
+  const { book } = host.privateer, page = () => root.querySelectorAll('.foc-priv').at(-1)!, tab = () => page().dataset.tab, rows = () => page().querySelectorAll('.pv-row'), at = () => rows().findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = rows().findIndex(e => e.textContent.startsWith(label)); expect(want).toBeGreaterThan(-1); while (at() !== want) key(at() < want ? 'down' : 'up'); }, on = (done: () => boolean) => { for (let i = 0; i < 3 && !done(); i++) key('ok'); expect(done()).toBe(true); };
+  switchOn(); press('Career'); buy(); const m = book.motor!, { rally } = LEVELS[1]!; Object.assign(m, { ills: { sills: 0.6 }, known: [], parts: {} }); book.money = 5000; for (const l of LEVELS.slice(0, 2)) for (const { id } of l.tests) (book as any).done.add(id); (book as any).signed = { l: 2 }; key('back'); press('Career'); key('tabR', 'tabR', 'tabR', 'tabR', 'tabR');
+  expect(tab()).toBe('events'); to(rally.name); expect(text()).toContain('There are stones here'); expect(text()).toContain('as far as you know'); expect(text()).toContain('To the parts'); on(() => tab() === 'parts'); expect(rows()[at()]!.textContent).toStartWith('Sump guard'); on(() => m.parts.guard === 1);
+  key('back'); key('tabR', 'tabR', 'tabR', 'tabR', 'tabR'); to(rally.name); on(() => text().includes('Out to')); expect(text()).toContain('Pay \u00a380, and go'); on(() => text().includes('To the job card')); expect(book.money).toBeGreaterThan(4000); expect(book.event).toBeNull(); expect(text()).toContain('I have put my thumb through it'); expect(text()).toContain('No rust in the sills'); expect(text()).not.toContain('as far as you know');
+  on(() => tab() === 'garage'); expect(rows()[at()]!.textContent).toStartWith('Rusty sills'); on(() => !m.ills.sills); expect(book.bar('rally', rally.id)).toBeNull(); expect(errors).toEqual([]);
+});
+test('starting over: a quiet row at the end of the desk, and the same key pressed again and again changes nothing', async () => {
+  const { book } = host.privateer, kept1 = () => kept.get('foc.v1.privateer'), tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab; switchOn(); press('Career'); buy(); (book as any).done.add('l1'); (book as any).signed.l = 1; book.week = 7; book.save(); key('back'); press('Career');
+  const before = others(), was = kept1(), seed = book.seed, last = root.querySelectorAll('.pv-row').at(-1)!; expect(last.textContent).toBe('Start over'); expect(last.classList.contains('mild')).toBe(true);
+  key('up'); for (let i = 0; i < 7; i++) key('ok'); expect(tab()).toBe('over'); expect(text()).toContain(book.motor!.year + ' '); expect(text()).toContain('Finished rallies1'); expect(text()).toContain('One test'); expect(text()).toContain('Seven weeks'); expect(kept1()).toBe(was);
+  key('back'); expect(tab()).toBe('desk'); key('ok', 'tabR', 'tabL', 'up', 'down'); expect(tab()).toBe('over'); expect(kept1()).toBe(was); const buttons = root.querySelectorAll('.pv-overpage .pv-press'); expect(buttons.map(b => b.textContent)).toEqual(['Leave it as it is', 'Start over']); expect(buttons[0]!.classList.contains('is-focus')).toBe(true);
+  key('right', 'ok'); expect(tab()).toBe('desk'); expect([book.on, book.week, book.money, book.motors.length, book.event, book.has('l1'), book.open, book.diary.length, book.signatures(CLASSES[0]!)]).toEqual([true, 1, 500, 0, null, false, 1, 1, 0]); expect(book.seed).not.toBe(seed); expect(text()).toContain('\u00a3500'); expect(kept1()).not.toBe(was);
+  expect(new Privateer(() => ({ getItem: () => kept1()!, setItem() {} })).money).toBe(500); expect(others()).toBe(before); expect(errors).toEqual([]); buy(); key('back'); press('Career'); expect(book.motors).toHaveLength(1);
+});
+
+test('without a penny and without a car: Mr Frost first, or another tin, on the desk and in the empty garage; and wiping the normal game leaves all of it alone', () => {
+  const { book } = host.privateer; switchOn(); book.money = 4; book.save(); expect(book.broke).toBe(true); press('Career'); expect(text()).toContain('Drive for Mr Frost'); expect(root.querySelectorAll('.pv-row').at(-1)!.textContent).toContain('another tin');
+  key('tabR', 'tabR'); expect(text()).toContain('Nothing left to sell'); expect(root.querySelectorAll('.pv-press').map(b => b.textContent)).toEqual(['Drive for Mr Frost', 'Start over']); key('ok', 'ok'); expect(root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent).toContain('Ice-cream round');
+  const was = kept.get('foc.v1.privateer'); host.resetProgress(); expect(kept.get('foc.v1.privateer')).toBe(was!); expect(book.money).toBe(4);
+  key('back'); key('tabR', 'tabR'); key('ok', 'right', 'ok'); expect(text()).toContain('House clearance'); expect(book.money).toBe(4); key('right', 'ok'); expect(book.money).toBe(500); expect(book.broke).toBe(false); expect(text()).toContain('Buy a car'); expect(errors).toEqual([]);
+});
+
+test('five thousand keys in any order: no page stumbles, and the rest of the store does not move', async () => {
+  switchOn(); press('Career'); host.privateer.book.money = 30000; const before = others(), dice = new Rng(77), keys: NavInput[] = ['up', 'down', 'down', 'down', 'left', 'right', 'right', 'ok', 'ok', 'ok', 'tabL', 'tabR', 'back'], seen = new Set<string>(), kinds = new Set<string>(); let runs = 0;
+  for (let i = 0; i < 5000; i++) {
+    if (i % 250 === 249 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } i % 500 === 249 ? book.enter('sprint', 'l') : book.enter('rally', 'lr'); } // so that everything has its turn; "Start over" takes the licence away again
+    if (screen() === 'menu') press('Career'); if (screen() === 'loading') await until(() => screen() !== 'loading');
+    if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
+    if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
+  }
+  if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
+  expect([...seen].sort()).toEqual(['bank', 'desk', 'events', 'garage', 'line', 'over', 'paper', 'parts', 'service', 'setup', 'shelf']); expect([...kinds].sort()).toEqual(['rally', 'round', 'sprint', 'test']); expect(runs).toBeGreaterThan(20); expect(others()).toBe(before); expect(errors).toEqual([]);
+}, 60_000);

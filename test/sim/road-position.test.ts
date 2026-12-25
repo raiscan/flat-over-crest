@@ -15,6 +15,9 @@ for (const id of ['terra-1', 'col-2', 'glen-2']) test(`${id}: a car keeps its pl
     for (let i = 0; i < 60 * 14; i++) {
       const s = c.s, at = Math.round(s - road.s0), on = c.d > -road.halfL[at] && c.d < road.halfR[at]; v.step(dt, gas(1, i * dt < straight ? 0 : stick * 0.6), []); driven += Math.hypot(c.vel[0], c.vel[2]) * dt; if (!on) off++;
       const now = Math.round(c.s - road.s0), away = Math.hypot(c.pos[0] - road.x[now], c.pos[2] - road.z[now]);
+      if (c.s === 0 && c.d === 100) { // out here the ground no longer knows the road; the game puts the car back where it last had its wheels on it
+        let near = Infinity; for (let k = 0; k < road.count; k++) near = Math.min(near, Math.hypot(c.pos[0] - road.x[k], c.pos[2] - road.z[k])); expect(near).toBeGreaterThan(80); break;
+      }
       if (Math.abs(c.s - s) > 61 || c.s - from > 3 * driven + 61 || (now > 0 && now < road.count - 1 && Math.abs(Math.abs(c.d) - away) > 3) || !Number.isFinite(c.s + c.d)) throw new Error(`drive ${n} from ${from.toFixed(0)}: ${s.toFixed(1)} -> ${c.s.toFixed(1)} m, ${c.d.toFixed(1)} m beside the road (really ${away.toFixed(1)}) after ${driven.toFixed(0)} m`);
     }
   }

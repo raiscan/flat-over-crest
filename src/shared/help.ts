@@ -1,5 +1,5 @@
 /** The driving help: eight kinds of it, each in four strengths, and the levels that set them all at once. */
-import type { AidStep, Aids, HelpLevel, Settings } from '../contracts.ts';
+import { AIDS, type AidStep, type Aids, type HelpLevel, type Settings } from '../contracts.ts';
 
 const all = (n: AidStep, but: Partial<Aids> = {}): Aids => ({ brakes: n, spin: n, slides: n, counter: n, turning: n, bends: n, lane: n, jumps: n, ...but });
 
@@ -15,5 +15,8 @@ export const LEVELS: Readonly<Record<Exclude<HelpLevel, 'custom'>, Aids>> = {
   extra: all(3, { lane: 2 }),
   full: all(4),
 };
+
+/** no more help than this level has: whoever is to throw the car about does not need somebody who steers along */
+export const atMost = (aids: Aids, level: keyof typeof LEVELS) => Object.fromEntries(AIDS.map(id => [id, Math.min(aids[id], LEVELS[level][id])])) as Aids;
 
 export const aidsOf = (s: Pick<Settings, 'help' | 'aids'>): Aids => (s.help === 'custom' ? s.aids : LEVELS[s.help]);

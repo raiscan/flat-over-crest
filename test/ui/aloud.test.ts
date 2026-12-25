@@ -5,6 +5,7 @@ import { wordId } from '../../src/shared/words.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { Reader } from '../../src/ui/aloud.ts';
 import type { Ctx, Screen } from '../../src/ui/core.ts';
+import { CareerScreen } from '../../src/ui/career.ts';
 import { GarageScreen, MainMenu, PauseScreen } from '../../src/ui/menus.ts';
 import { SetupScreen } from '../../src/ui/setup.ts';
 import { ShopScreen } from '../../src/ui/shop.ts';
@@ -19,21 +20,23 @@ test('a recording is found by its text', () => {
 /** what is read out on a page: once it has been opened, and after each of these keys */
 async function heard(make: (ctx: Ctx) => Screen, ...keys: NavInput[]): Promise<string[]> {
   const s = structuredClone(DEFAULTS), said: string[][] = [], owns = new Set(['car:vesper', 'car:tarn', 'horn:own']); s.car = 'vesper';
-  const host = { sound() {}, honk() {}, stages: STAGES, record: () => null, purse: { coins: 3, cups: {}, fresh: [], has: (t: string) => owns.has(t), buy: () => false }, pad: undefined };
-  const ctx = { device: 'keyboard', signs: 'letters', host, settings: () => s, change: (edit: (x: typeof s) => void) => edit(s), mind: () => STAGES[0], consider() {}, insist() {}, toast() {}, open() {}, back() {}, look() {}, racing: () => false } as unknown as Ctx;
+  const host = { sound() {}, honk() {}, stages: STAGES, record: () => null, purse: { coins: 3, cups: {}, fresh: [], has: (t: string) => owns.has(t), buy: () => false }, pad: undefined, career: { leave() {}, cars: () => ['pip'], away: null, on: null, next: 'l1', grade: () => 0, open: (id: string) => id[0] === 'l' && id !== 'lr', licensed: () => false }, privateer: { on: false } };
+  const ctx = { device: 'keyboard', signs: 'letters', host, settings: () => s, change: (edit: (x: typeof s) => void) => edit(s), mind: () => STAGES[0], consider() {}, insist() {}, toast() {}, open() {}, back() {}, look() {}, racing: () => false, cars: () => ['vesper', 'tarn'] } as unknown as Ctx;
   const page = make(ctx), reader = new Reader(texts => { if (texts.length) said.push(texts); }), out: string[] = [], rest = async () => { await Bun.sleep(450); out.push(said.splice(0).map(t => t.join(' ')).join(' | ')); };
   page.enter?.(); reader.look(page, true); await rest(); for (const key of keys) { page.nav(key); reader.look(page); await rest(); } return out;
 }
 
 test('the menus read out what is new under the finger, and nothing twice', async () => {
-  const [menu, setup, shop, garage, pause] = await Promise.all([
+  const [menu, setup, shop, garage, pause, career] = await Promise.all([
     heard(ctx => new MainMenu(ctx), 'down'),
     heard(ctx => new SetupScreen(ctx), 'right', 'down', 'back'),
     heard(ctx => new ShopScreen(ctx), 'right', 'ok', 'down'),
     heard(ctx => new GarageScreen(ctx), 'right', 'down'),
     heard(ctx => new PauseScreen(ctx, { resume() {}, retry() {}, quit() {} }), 'down'),
+    heard(ctx => new CareerScreen(ctx), 'right', 'left', 'left', 'down'),
   ]);
-  expect(menu).toEqual(['Rally Pick a road and beat the clock.', 'Cups Win cups, and get new cars.']);
+  expect(menu).toEqual(['Rally Pick a road and beat the clock.', 'Race You against another car. Bumping is allowed!']);
+  expect(career).toEqual(['L-plates Go! Drive to the end. Keep the power on!', 'Stop! Stop between the flags and the arch.', 'Go! Drive to the end. Keep the power on!', 'Village Cup Pass all four tests first.', 'Club Club Rally Win a cup in the Village Cup first.']);
   expect(setup).toEqual(['Tyres Team The team picks the tyres for you.', 'Gravel Big blocks. They bite into stones and dirt.', 'Springs Normal A bit of both.', '']);
   expect(shop).toEqual(['Engine Normal The engine the car was born with.', 'Strong More push.', 'You need more coins!', 'Horn']);
   expect(garage[0]).toBe('Car Vesper'); expect(garage[1]).toBe('Tarn'); expect(garage[2]).toStartWith('Set up the car');

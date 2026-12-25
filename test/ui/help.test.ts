@@ -9,7 +9,7 @@ beforeAll(open); afterAll(close);
 
 test('every kind of driving help: the bars follow the level, and whoever moves one has a level of their own', () => {
   const s = { help: 'strong', aids: LEVELS.medium } as Settings, said: string[] = [];
-  const ctx = { device: 'keyboard', signs: 'letters', settings: () => s, change: (edit: (s: Settings) => void) => edit(s), host: { sound: (x: string) => said.push(x) }, back: () => said.push('left') } as unknown as Ctx;
+  const ctx = { device: 'keyboard', signs: 'letters', settings: () => s, change: (edit: (s: Settings) => void) => edit(s), host: { sound: (x: string) => said.push(x), privateer: { on: false } }, back: () => said.push('left') } as unknown as Ctx;
   const page = new HelpScreen(ctx), el = page.el as unknown as El, rows = () => el.querySelectorAll('.foc-row').map(r => r.textContent), note = () => el.querySelector('.foc-note')!.textContent;
   page.enter(); expect(rows()).toEqual(['Driving helpStrong', 'BrakesStrong', 'WheelspinStrong', 'SlidesStrong', 'CatchingStrong', 'TurningStrong', 'BendsStrong', 'RoadOff', 'JumpsStrong']);
   const seen: HelpLevel[] = []; for (let i = 0; i < HELP_LEVELS.length; i++) { page.nav('right'); seen.push(s.help); } expect(seen).toEqual(['extra', 'full', 'custom', 'off', 'light', 'medium', 'strong']);

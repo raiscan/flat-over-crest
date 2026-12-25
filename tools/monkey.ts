@@ -1,7 +1,8 @@
 /**
  * Somebody small has got hold of the keyboard: presses anything at any moment, clicks anywhere, never reads. The game may not break, get stuck or lose a coin.
- *   bun tools/monkey.ts [--port 5199] [--blind] [--minutes 4] [--seed 1] [--hands keyboard|gamepad|touch] [--size 1280x720] [--medals glen-1=gold,…] [--coins 60] [--set '{"quality":"low"}'] [--keep]
+ *   bun tools/monkey.ts [--port 5199] [--blind] [--minutes 4] [--seed 1] [--hands keyboard|gamepad|touch] [--size 1280x720] [--medals glen-1=gold,…] [--coins 60] [--set '{"quality":"low"}'] [--keep] [--privateer '{"on":true}']
  * --blind needs no graphics card. Whatever goes wrong is told with the last presses before it; the same seed presses the same things. Ends with 1 if something did.
+ * --privateer: the career for grown-ups is on, with this save (docs/PRIVATEER.md).
  */
 import { launch, launchBlind, noCard } from './browser.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]!; }, blind = args.includes('--blind'), hands = opt('hands', 'keyboard'), [w, h] = opt('size', '1280x720').split('x').map(Number) as [number, number];
@@ -11,10 +12,10 @@ const browser = await (blind ? launchBlind() : launch()), context = await browse
 const say = (what: string) => { const n = wrong.get(what) ?? 0; wrong.set(what, n + 1); if (!n) console.log(`WRONG ${what}\n      after ${did.slice(-14).join(' ')}`); };
 page.on('pageerror', e => say(String(e.stack ?? e).slice(0, 900))); page.on('console', m => { const t = m.text(); if (m.type() === 'error' && !/GPU stall|GroupMarkerNotSet|favicon|404/.test(t)) say(t.slice(0, 900)); }); page.on('crash', () => say('the page is gone')); page.on('dialog', d => { say('a dialog: ' + d.message()); void d.dismiss(); });
 if (blind) await page.addInitScript(noCard);
-await page.addInitScript(({ medals, coins, settings, hands, other }) => {
+await page.addInitScript(({ medals, coins, settings, hands, other, privateer }) => {
   if (!location.host) return; Document.prototype.hasFocus = () => true; const g = window as any; g.pad = { index: 0, id: other ? 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)' : 'pad', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], timestamp: 0, buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; navigator.getGamepads = () => hands === 'gamepad' ? [g.pad] : [];
-  if (localStorage.getItem('foc.v1.settings')) return; localStorage.setItem('foc.v1.settings', JSON.stringify({ renderScale: 0.6, volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 }, ...settings })); localStorage.setItem('foc.v1.records', JSON.stringify(medals)); if (coins) localStorage.setItem('foc.v1.purse', JSON.stringify({ coins, cups: {}, things: [], fresh: [] }));
-}, { medals, coins: Number(opt('coins', '0')), settings: JSON.parse(opt('set', '{}')), hands, other: Number(opt('seed', '1')) % 2 === 0 });
+  if (localStorage.getItem('foc.v1.settings')) return; if (privateer) localStorage.setItem('foc.v1.privateer', privateer); localStorage.setItem('foc.v1.settings', JSON.stringify({ renderScale: 0.6, volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 }, ...settings })); localStorage.setItem('foc.v1.records', JSON.stringify(medals)); if (coins) localStorage.setItem('foc.v1.purse', JSON.stringify({ coins, cups: {}, things: [], fresh: [] }));
+}, { medals, coins: Number(opt('coins', '0')), settings: JSON.parse(opt('set', '{}')), hands, other: Number(opt('seed', '1')) % 2 === 0, privateer: opt('privateer', '') });
 
 interface Now { screen: string; curtain: boolean; ready: boolean; error: string | null; coins: number | null; pages: string[]; length: number }
 const now = () => page.evaluate((): Now => { const g = window.game, s = g?.state; let coins: number | null = null; try { coins = JSON.parse(localStorage.getItem('foc.v1.purse')!).coins; } catch { /* none yet */ } return { screen: s?.screen ?? '', curtain: !!document.querySelector('.foc-prize.is-in:not(.open)'), ready: !!s?.ready, error: s?.error ?? null, coins, pages: [...document.querySelectorAll('.foc-screen.is-in')].map(e => e.className.replace(/foc-screen|is-in|foc-/g, '').trim()), length: s?.length ?? 0 }; });
@@ -39,6 +40,7 @@ try {
     if (s.screen === 'loading' && Date.now() - since > 60000) { say('loading for a minute'); break; }
     if (!s.curtain) curtain = Date.now(); else if (Date.now() - curtain > 20000) { say('a prize stays behind its curtain'); break; }
     if (s.screen === 'drive' && Date.now() - driving > 9000) { driving = Date.now(); if (rnd(3)) { did.push('[to the end]'); await page.evaluate(() => { const g = window.game!; g.drive('bot'); g.skipCountdown(); g.skipCountdown(); g.teleport(g.state.length - 90); }); await wait(3000); } }
+    if (opt('privateer', '') && s.screen === 'menu' && rnd(3)) { did.push('[Career]'); await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.foc-screen.is-in .foc-item')].find(e => /Career/.test(e.textContent ?? ''))?.click(); }); }
     if (!rnd(260)) { const [a, b] = one([[w, h], [844, 390], [1024, 768], [w, h]]); did.push(`[window ${a}x${b}]`); await page.setViewportSize({ width: a!, height: b! }); }
     if (Date.now() - last > 30000) { last = Date.now(); console.log(`${((Date.now() - start) / 1000).toFixed(0).padStart(4)} s  ${steps} presses, on ${s.screen}, ${s.coins} coins`); }
   }
@@ -46,8 +48,8 @@ try {
   const out: string[] = [], tap = async (key: string, ms = 700) => { await page.keyboard.press(key); await wait(ms); }, focus = (css: string) => page.evaluate(css => document.querySelector(`.foc-screen.is-in ${css}.is-focus`)?.textContent ?? '', css);
   for (let i = 0; i < 24; i++) {
     const { screen } = await now(); out.push(screen); if (screen === 'menu' || screen === 'title') break;
-    if (screen === 'pause') { for (let k = 0; k < 9 && !/Leave/.test(await focus('.foc-item')); k++) await tap('ArrowDown', 120); await tap('Enter'); }
-    else if (screen === 'results' || screen === 'prize') { for (let k = 0; k < 9 && !/Menu/.test(await focus('.foc-action')); k++) await tap('ArrowRight', 120); await tap('Enter'); } else await tap('Escape');
+    if (screen === 'pause') { for (let k = 0; k < 9 && !/Leave|go home/i.test(await focus('.foc-item')); k++) await tap('ArrowDown', 120); await tap('Enter'); }
+    else if (screen === 'results' || screen === 'prize') { for (let k = 0; k < 9 && !/Menu|Home|service park/.test(await focus('.foc-action')); k++) await tap('ArrowRight', 120); await tap('Enter'); } else await tap('Escape');
   }
   if (!['menu', 'title'].includes(out.at(-1)!)) say(`no way out: ${out.join(' > ')}`);
   console.log(`${steps} presses, pages seen: ${Object.entries(seen).map(([k, n]) => `${k} ${n}`).join(', ')}`);

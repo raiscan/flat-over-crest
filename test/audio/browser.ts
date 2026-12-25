@@ -1,4 +1,4 @@
-import { CARS } from '../../src/contracts';
+import { CAR_SPEC, CARS } from '../../src/contracts';
 import type { CarId, PlaceId } from '../../src/contracts';
 import { createAudio } from '../../src/audio';
 import { AudioLibrary } from '../../src/audio/library';
@@ -6,6 +6,9 @@ import { RallyAudio } from '../../src/audio/mixer';
 import { VOICE_COMMON } from '../../src/audio/voice';
 import { setFileBase } from '../../src/shared/files';
 import { calls, drive, moveCar, timedEvents } from './demo';
+import { CAR_FLOATS, unpackCar } from '../../src/game/pose';
+import { Popup } from '../../src/gfx/popup';
+import { audition, FULL, garage, SHORT, type minute } from './audition';
 import { enginePull, engineSeconds, pullSeconds } from './engine-demo';
 
 const firefox = /Firefox/.test(navigator.userAgent);
@@ -22,7 +25,7 @@ const fallbackRequests: string[] = [];
 const request = globalThis.fetch;
 Object.defineProperty(globalThis, 'fetch', {
   value(input: RequestInfo | URL, init?: RequestInit) {
-    const fallback = /\/engine-(vesper|tarn|trophee|dorata)\.mp3$/.exec(String(input));
+    const fallback = /\/engine-([a-z]+)\.mp3$/.exec(String(input));
     if (fallback) fallbackRequests.push(fallback[1]);
     return request(input, init);
   },
@@ -293,8 +296,84 @@ async function verifyBanks(stages: string[]) {
   return report;
 }
 
+/** ?audition=car,car  every car's engine as the mixer lets it out; &short for the few seconds that go into one file with the others, &sampled without a worklet */
+async function auditions(cars: CarId[], short: boolean, sampled: boolean) {
+  const heard: Record<string, object> = {};
+  for (const id of cars) {
+    const act = audition(id, short ? SHORT : FULL), lead = short ? 0 : 0.9;
+    const ctx = new OfflineAudioContext(2, Math.round((act.seconds + lead + 0.4) * sampleRate), sampleRate);
+    if (sampled) Object.defineProperty(ctx, 'audioWorklet', { value: undefined });
+    const mixer = new RallyAudio(ctx, new AudioLibrary(), () => ctx.currentTime);
+    mixer.setCar(id);
+    await mixer.prepare('glen');
+    mixer.setVolumes({ master: 0.85, engine: 0.84, effects: short ? 0 : 0.35, voice: 0, music: 0 });
+    // in front of it all the starter, as when a stage begins: silence, and the engine catches
+    act.frame.camera.mode = 'menu'; mixer.update(1 / 60, act.frame);
+    const updates: Promise<void>[] = []; let flames = 0;
+    for (let i = 1; i / 60 < act.seconds + lead; i++) {
+      const t = i / 60;
+      updates.push(ctx.suspend(t).then(() => {
+        const events = act.step(Math.max(0, t - lead));
+        mixer.update(1 / 60, act.frame); for (const event of events) mixer.event(event);
+        mixer.drainCues(); if (mixer.bang() > 0.25) flames++; return ctx.resume();
+      }));
+    }
+    const [buffer] = await Promise.all([ctx.startRendering(), ...updates]);
+    heard[id] = { ...stats(buffer), flames };
+    await upload(`audition-${id}${short ? '-short' : ''}${sampled ? '-sampled' : ''}`, buffer);
+  }
+  return { heard };
+}
+
+/** ?garage=car,car  the engines of the cars on show, revved on the spot; afterwards there has to be silence */
+async function garages(cars: CarId[], sampled: boolean) {
+  const heard: Record<string, object> = {};
+  for (const id of cars) {
+    const act = garage(id), ctx = new OfflineAudioContext(2, Math.round((act.seconds + 0.2) * sampleRate), sampleRate);
+    if (sampled) Object.defineProperty(ctx, 'audioWorklet', { value: undefined });
+    const mixer = new RallyAudio(ctx, new AudioLibrary(), () => ctx.currentTime);
+    mixer.setCar(id); await mixer.prepare('glen'); mixer.setVolumes({ master: 0.85, engine: 0.84, effects: 0.35, voice: 0, music: 0 });
+    const { frame } = audition(id, SHORT), updates: Promise<void>[] = []; frame.paused = true; const blade = new Popup();
+    for (let i = 1; i / 60 < act.seconds; i++) updates.push(ctx.suspend(i / 60).then(() => {
+      if (act.step(i / 60)) mixer.crank();
+      if (CAR_SPEC[id].pops) blade.update(1 / 60, act.car.pos, 0, act.car.throttle > 0.04 || act.car.rpm > CAR_SPEC[id].limit * 0.5);
+      mixer.rev(act.engine.loud ? id : null, act.car, act.engine.loud, blade.way); mixer.update(1 / 60, frame); mixer.drainCues(); return ctx.resume();
+    }));
+    const [buffer] = await Promise.all([ctx.startRendering(), ...updates]), signal = buffer.getChannelData(0);
+    const loudest = (a: number, b: number) => { let top = 0; for (let i = Math.round(a * sampleRate); i < b * sampleRate; i++) top = Math.max(top, Math.abs(signal[i])); return top; };
+    const before = loudest(0, 0.29), after = loudest(14.4, 15); heard[id] = { ...stats(buffer), before, after };
+    if (before > 1e-4 || after > 2e-3) throw new Error(`${id} is heard in the garage while it is off: ${before} ${after}`);
+    await upload(`garage-${id}${sampled ? '-sampled' : ''}`, buffer);
+  }
+  return { heard };
+}
+
+/** ?drive=car,car  a minute on a stage: from behind, from 30 to 42 seconds from the driver's seat; a touch of the horn on the line and a long one near the end */
+async function drives(cars: CarId[], sampled: boolean) {
+  const heard: Record<string, object> = {};
+  for (const id of cars) {
+    const { place, states, events } = await (await fetch(`/drive/${id}`)).json() as Awaited<ReturnType<typeof minute>>, data = Float32Array.from(states), frames = data.length / CAR_FLOATS;
+    const ctx = new OfflineAudioContext(2, frames / 60 * sampleRate, sampleRate); if (sampled) Object.defineProperty(ctx, 'audioWorklet', { value: undefined });
+    const mixer = new RallyAudio(ctx, new AudioLibrary(), () => ctx.currentTime); mixer.setCar(id); await mixer.prepare(place);
+    const { frame } = audition(id, SHORT), { car, camera } = frame, updates: Promise<void>[] = []; Object.assign(frame, { place, wind: 0.25, forest: 0.4 }); camera.mode = 'menu'; mixer.update(1 / 60, frame);
+    let next = 0; const blade = new Popup();
+    for (let i = 1; i < frames; i++) updates.push(ctx.suspend(i / 60).then(() => {
+      const t = i / 60; unpackCar(data, i * CAR_FLOATS, car); camera.mode = t > 30 && t < 42 ? 'cockpit' : 'chase';
+      const [x, y, z, w] = car.quat, f = camera.forward; f[0] = -2 * (x * z + w * y); f[1] = -2 * (y * z - w * x); f[2] = -(1 - 2 * (x * x + y * y));
+      for (let k = 0; k < 3; k++) { camera.pos[k] = car.pos[k] - (camera.mode === 'cockpit' ? 0 : f[k] * 5.2) + (k === 1 ? 1.3 : 0); camera.vel[k] = car.vel[k]; }
+      frame.horn = t > 1.2 && t < 1.35 || t > 53 && t < 55.5; if (CAR_SPEC[id].pops) { blade.update(1 / 60, car.pos, car.speed); frame.servo = blade.way; }
+      mixer.update(1 / 60, frame); for (; next < events.length && events[next][0] <= i; next++) mixer.event(events[next][1]); mixer.drainCues(); return ctx.resume();
+    }));
+    const [buffer] = await Promise.all([ctx.startRendering(), ...updates]); heard[id] = stats(buffer); await upload(`drive-${id}${sampled ? '-sampled' : ''}`, buffer);
+  }
+  return { heard };
+}
+
 async function verify() {
   const query = new URLSearchParams(location.search);
+  if (query.has('audition')) return auditions((query.get('audition') || CARS.join()).split(',') as CarId[], query.has('short'), query.has('sampled'));
+  if (query.has('garage')) return garages((query.get('garage') || CARS.join()).split(',') as CarId[], query.has('sampled'));
+  if (query.has('drive')) return drives((query.get('drive') || CARS.join()).split(',') as CarId[], query.has('sampled'));
   if (query.has('calls')) return stageCalls();
   if (query.has('voices')) return voices();
   if (query.has('engines')) return verifyEngines(query.has('export'));

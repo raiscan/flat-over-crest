@@ -8,6 +8,7 @@ import { makeRig, POSE_STRIDE, strideRate, writePose } from '../../src/gfx/anima
 import { SPECIES, herdsOf, type RigFile } from '../../src/gfx/animals/species.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { unpackTree } from '../../src/shared/pack.ts';
+import { Rng } from '../../src/shared/rng.ts';
 import { STAGES, createGround } from '../../src/stage/index.ts';
 
 const flat: Ground = { height: (x, z) => 0.05 * x + 0.02 * z, sample: (_x, _z, hit) => hit }, rigs = JSON.parse(readFileSync('assets/animals/animals.json', 'utf8')) as Record<string, RigFile>, made = Object.keys(rigs);
@@ -27,6 +28,19 @@ describe('nothing is ever touched', () => {
     for (const c of [car(0, 0, 0, 0, 20), car(1, 0.5, 14, 0, 20), car(-3, 0, 25, 3, 20)]) { const a = makeAnimal(SPECIES[made[0]], 7, 0, 0, 0, [0, 0]); live(a, flat, 0, c, false); expect(Math.hypot(a.x - c.pos[0], a.z - c.pos[2])).toBeGreaterThan(2.4 + SPECIES[made[0]].body * a.scale); }
   });
   test('it walks home afterwards, and settles', () => { const a = makeAnimal(SPECIES[made[0]], 40, 0, 0, 0, [0, 0]); for (let i = 0; i < 90; i++) live(a, flat, 1 / 60, car(0, 40 - i * 0.6, 0, -36, 20), false); expect(Math.hypot(a.x, a.z)).toBeGreaterThan(2); for (let i = 0; i < 60 * 60; i++) live(a, flat, 1 / 60, null, false); expect(Math.hypot(a.x, a.z)).toBeLessThan(1); });
+});
+
+describe('a wood', () => {
+  // trunks and a few stones five metres apart, none of them nearer to the animal than its own room
+  const wood = (seed: number, room: number) => { const rng = new Rng(seed, 9), list: [number, number, number][] = []; for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const x = (i + rng.range(0, 0.7)) * 5, z = (j + rng.range(0, 0.7)) * 5, r = rng.chance(0.08) ? 1.3 : rng.range(0.2, 0.45); if (Math.hypot(x, z) > r + room) list.push([x, z, r]); } return list; };
+  for (const name of made.filter(n => !['swim', 'doze', 'wallow'].includes(SPECIES[n].feed))) test(`${name}: runs round what stands there, keeps off the car's path, and comes home`, () => {
+    let met = 0; for (const speed of [8, 22, 38]) for (let seed = 1; seed < 7; seed++) {
+      const k = SPECIES[name], trees = wood(seed, k.body * 0.8 + 0.2), a = makeAnimal(k, seed * 131, 0, 0, seed, [0, 0]), dt = 1 / 60; let deep = -1e9, least = 1e9; a.solid = (x, z, out) => { for (const t of trees) if (Math.abs(t[0] - x) < 24 && Math.abs(t[1] - z) < 24) out.push(...t); };
+      const step = (c: VehicleState | null) => { live(a, flat, dt, c, false); if (a.round) met++; for (const [x, z, r] of trees) deep = Math.max(deep, r - Math.hypot(a.x - x, a.z - z)); };
+      for (let z = 26 + speed * 1.2; z > -30; z -= speed * dt) { step(car(0, z, 0, -speed, z < 26 ? 12 : 3)); least = Math.min(least, Math.hypot(a.x, a.z - z)); } expect(least).toBeGreaterThan(2.4 + k.body * a.scale);
+      for (let i = 0; i < 60 * 40; i++) step(null); expect(deep).toBeLessThan(0); expect(Math.hypot(a.x, a.z)).toBeLessThan(1);
+    } expect(met).toBeGreaterThan(30); // there was something in the way
+  });
 });
 
 describe('what they notice', () => {

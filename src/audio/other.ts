@@ -31,8 +31,8 @@ export class OtherCar {
   private engine?: Engine;
   private car?: CarId;
   private nextScrape = 0;
-  private lifted = true;
   private heard = 0;
+  private fire = 0;
 
   /** `engines` is the way out for the engine, `effects` for all else; `loop` and `cue` play from the library */
   constructor(
@@ -55,10 +55,13 @@ export class OtherCar {
     this.horn = new Horn(ctx, this.knocks);
     this.beds = roadBeds.map(name => loop(library.get(name)!, this.road));
     void createEngine(ctx, this.tail, this.body, car => library.decode(ctx, fallbackBank(car))).then(engine => {
-      this.engine = engine;
+      this.engine = engine; engine.onBang = strength => { this.fire = Math.max(this.fire, strength); };
       if (this.car) engine.setCar(this.car, ctx.currentTime);
     }).catch(error => console.warn('The other engine stays silent', error));
   }
+
+  /** how hard it has banged in its exhaust since the last call */
+  bang(): number { const { fire } = this; this.fire = 0; return fire; }
 
   hush(time: number): void {
     this.horn.release(time);
@@ -78,7 +81,7 @@ export class OtherCar {
     const apart = ((car.vel[0] - ear[0]) * dx + (car.vel[1] - ear[1]) * dy + (car.vel[2] - ear[2]) * dz) / Math.max(1, distance);
     const doppler = other.jumped ? 1 : clamp(343 / (343 + apart), 0.76, 1.29);
     const near = clamp((FAR - distance) / 120) / (1 + (distance / 13) ** 1.33);
-    readEngine(car, CAR_SPEC[id].limit, !!sound.free, doppler, this.input);
+    readEngine(car, CAR_SPEC[id].limit, !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
     this.engine?.update(this.input, time);
     steer(this.tail.gain, near * sound.tail * (cockpit ? 0.45 : 0.68), time);
     steer(this.body.gain, near * sound.body * (cockpit ? 0.1 : 0.24), time);
@@ -96,23 +99,19 @@ export class OtherCar {
     }
     this.horn.hear(frame.place, cockpit, time);
     if (other.horn) this.horn.press(other.hornKind === 'own' ? id : other.hornKind, time); else this.horn.release(time);
-    const open = car.throttle;
-    if (open > 0.6) this.lifted = false;
-    else if (open < 0.29 && !this.lifted) { this.lifted = true; if (sound.valve && car.boost > 0.3) this.cue('flutter', this.knocks, sound.valve[0], sound.valve[1]); }
-    for (const event of other.events) this.event(event, sound, distanceTo(event, frame.car.pos), time);
+    for (const event of other.events) this.event(event, distanceTo(event, frame.car.pos), time);
   }
 
-  private event(event: SimEvent, sound: CarSound, ours: number, time: number): void {
+  private event(event: SimEvent, ours: number, time: number): void {
     const play = (name: string, amount: number, rate = 1) => this.cue(name, this.knocks, amount, rate);
     switch (event.type) {
       case 'impact': {
         if (event.kind === Hit.Barrier && ours < 4.5) break; // it bumped into us: we have heard that already
-        const name = event.kind === Hit.Barrier || event.kind === -1 ? 'barrier' : event.kind === Hit.Bush || event.kind === Hit.Bale || event.kind === Hit.SnowBank ? 'bush' : 'tree';
+        const name = event.kind === Hit.Barrier || event.kind === -1 ? 'barrier' : event.kind === Hit.Bush || event.kind === Hit.SnowBank ? 'bush' : event.kind === Hit.Bale ? 'straw' : event.kind === Hit.Fence ? 'fence' : event.kind === Hit.Pole ? 'pole' : 'tree';
         play(name, clamp(event.speed / 13, 0.09, 1)); break;
       }
       case 'land': play('land', clamp(event.speed / 9, 0.12, 0.9)); break;
       case 'splash': play('splash', clamp(event.size, 0.14, 1)); break;
-      case 'backfire': if (sound.bang) play('backfire', sound.bang[0], sound.bang[1]); break;
       case 'scrape': if (time >= this.nextScrape) { this.nextScrape = time + 0.21; play('scrape', clamp(event.speed / 20, 0.07, 0.5)); } break;
     }
   }

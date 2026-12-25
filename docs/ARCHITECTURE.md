@@ -30,10 +30,16 @@ What each part exports:
 - `src/shared/prizes.ts`: what a finish pays, which car comes with which cup, what the shop asks for. `src/game/purse.ts` keeps the coins, the cups and what has been bought (`localStorage`, `foc.v1.purse`).
   A cup follows from the medals in the records, so medals from before count, and a car that is finished later reaches everybody who has its cup. The host only takes settings that `Purse.allowed` leaves alone; pages may put a car or a colour on show that is not the player's yet, but nobody drives off with it
 
+- `src/shared/career.ts`: the career's licences, tests, rallies and rivals, nothing but data and rules. `src/game/career.ts` keeps who has done what (`foc.v1.career`), `src/game/lesson.ts` watches a test while it is driven,
+  `src/ui/career.ts` has the pages. What is possible on its roads was measured (`src/shared/pace.ts`, written by `tools/career.ts --times`): run that again whenever a road or the driving changes, because the rivals' times and the medals come from it
+- `src/game/foe.ts`: the computer driver of a race. It is the bot of `src/sim/driver.ts` in a car of its own, with a side of the road to keep to, a pace that suits the player and manners (`src/shared/foes.ts` says who they are).
+  Everything runs in the player's own simulation: both cars push each other through `Vehicle.meet`, and the picture and the sound come from the same places as the other player's car
+
 Rules for code: no dependencies; nothing touches the DOM or WebGL in `src/sim` or `src/stage`; no allocation in per-frame paths; same input gives the same output everywhere
 (no `Math.random`, no clock in the simulation or the generator); clear names, short comments that explain why. `bunx tsc --noEmit -p .` must be clean. Tests run with `bun test test/<part>`.
 
-Hosting limits: the page and its files are loaded by relative URL with `fetch()`. Pictures `.jpg/.png/.webp`, sound `.mp3`, data `.json` or base64 text. No other binary files. Audio needs a click first. `localStorage` in try/catch. Workers are
+Hosting limits: the page and its files are loaded by relative URL with `fetch()`. Pictures `.jpg/.png/.webp`, sound `.mp3`, data `.json`, and `.txt` for what travels as text: packs of models and small files, 13 bits in two printable letters (`src/shared/letters.ts`), unpacked by a worker. No other binary files. Pictures that are always wanted together are the pages of one animated WebP, recordings stand one after the other in one MP3 (`src/shared/book.ts`): that costs neither the quarter that text adds nor a file for each.
+While building, `tools/lighter.ts` makes everything lighter that can be without showing: maps of numbers become grey WebPs that the graphics card unfolds (`src/gfx/folded.ts`: use `dataTex` or `bring` for every picture that is not a colour), PNG masks become WebP. How well a picture is kept is found by trying: `enough` and `alike` say how much of its relief or its grain may be lost, so soft surfaces come out better than rough ones. It needs ImageMagick; without it the originals travel. Results lie in `cache/build/`, so that the next build takes a second (the first some minutes, four pictures at once, or as many as `JOBS` says); the folder may be deleted at any time. Audio needs a click first. `localStorage` in try/catch. Workers are
 bundled into the page and started from a blob: URL, so write each worker as a module `src/<part>/worker.ts` with a `self.onmessage`, plus a function that does the same without a worker.
 
 ## Files and workers

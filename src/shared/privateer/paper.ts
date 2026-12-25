@@ -1,0 +1,98 @@
+/** The Saturday paper: cars for sale with two lines from their owners, somebody to haggle with, and a box of second-hand parts. A week's paper is always the same, however often it is opened. */
+import type { CarId } from '../../contracts.ts';
+import { Rng, hash32 } from '../rng.ts';
+import { forSale, lineOf } from './cars.ts';
+import { COLOURS, asSold, colourOf } from './paint.ts';
+import { canHave, FAULT, FAULTS, TROUBLE, type FaultId } from './faults.ts';
+import { newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
+import { GROUPS, type GroupId } from './parts.ts';
+
+export interface Ad {
+  motor: Motor; ask: number;
+  /** below this the owner keeps it. Nobody is told */ floor: number;
+  owner: string; lines: [string, string];
+  /** the car has been on the ramp */ seen?: true;
+  /** they have met half-way, and that was it */ firm?: true;
+  /** sold, or its owner has hung up */ gone?: 'sold' | 'insulted';
+}
+
+const OWNERS = ['Mr Pottle', 'Mrs Whiting', 'Norman', 'Doreen', 'The vicar', 'A farmer', 'Mr Ogilvy', 'Beryl', 'Clive from the garage', 'Auntie Jean', 'Mr Fernsby', 'Young Kevin', 'Mrs Birtwhistle', 'The postman', 'Captain Moss', 'Geoff', 'Mr and Mrs Lamb', 'The dentist'] as const;
+/** first lines: for a car that has been looked after, for one that has not, and for one that costs as much as a house */
+const TIDY = ['One careful owner. Several others.', 'Only driven to church, and we are not religious.', 'Kept in a dry barn with a deaf dog.', 'Washed every Sunday, also when it rained.', 'The family says it has to go. It does go, too.', 'Bought new by my father, who never found third gear.', 'Always started, apart from Tuesdays.', 'Full service history, some of it legible.', 'Garaged. The rest of us live outside.', 'Selling because of twins.'] as const;
+const TIRED = ['Runs well downhill.', 'Barn find. We are keeping the barn.', 'Ideal for somebody with a shed and patience.', 'Belonged to the vicar, who had faith.', 'Was fine when I parked it, in spring.', 'Some hens to be moved before collection.', 'Drove it here myself. Took the bus home.', 'Easy project. I have been saying so for six years.', 'More car than you would think at this price. Less than you would hope.', 'Starts first time on the third day.'] as const;
+const GRAND = ['Number four of not many.', 'Has been sideways in eleven countries.', 'My accountant would like to meet its next owner.', 'No time-wasters. I waste my own.', 'It was this or the house. It is now the car.', 'Used as intended. Sorry.', 'Comes with a box of cups and one glove.'] as const;
+/** and the second one, when there is nothing to confess */
+const HONEST = ['Nothing wrong with it. I have looked.', 'Drives as it should. No jokes, sorry.', 'You will find nothing. The last three did not.', 'All it needs is somebody to drive it.', 'Four good tyres and a clear conscience.'] as const;
+
+/** Its owner keeps it in this state: 0 in cotton wool, 1 in a hedge */
+export function find(id: CarId, rng: Rng, neglect: number, side: -1 | 1 = rng.chance(0.5) ? 1 : -1): Motor {
+  const { years, humble } = lineOf(id), year = rng.int(years[0], years[1]), paint = asSold(id, rng.pick(COLOURS)[0]);
+  const m: Motor = { id, year, miles: Math.round(usual(year) * rng.range(0.45, 0.8 + 0.75 * neglect) / 100) * 100, paint, paid: 0, ills: {}, known: [], side, parts: {}, fitted: [], set: {}, fit: newFit() };
+  const many = Math.round(neglect * (humble ? 5 : 4) + rng.range(-0.6, 0.9)), left = FAULTS.filter(f => canHave(id, f));
+  for (let i = 0; i < many; i++) { const f = left.splice(rng.int(0, left.length - 1), 1)[0]!; m.ills[f] = f === 'lamp' ? 1 : Math.min(1, Math.round((rng.range(TROUBLE + 0.03, 0.5) + neglect * rng.range(0, 0.48)) * 100) / 100); }
+  for (const f of ['tyres', 'dampers', 'discs', 'clutch', 'engine'] as const) if (!m.ills[f] && canHave(id, f)) m.ills[f] = Math.round(rng.range(0.02, 0.2) * 100) / 100;
+  if (rng.chance(neglect * 0.3)) m.door = true;
+  return m;
+}
+
+const round = (x: number) => (x < 400 ? Math.round(x / 5) * 5 : x < 3000 ? Math.round(x / 25) * 25 : x < 20000 ? Math.round(x / 100) * 100 : Math.round(x / 500) * 500);
+
+/** what may be offered for it, and a guess at what it fetches */
+function advert(m: Motor, rng: Rng, mood: number, taken: Set<string>): Ad {
+  const fresh = <T extends string>(all: readonly T[]): T => { const left = all.filter(x => !taken.has(x)), x = rng.pick(left.length ? left : all); taken.add(x); return x; };
+  const bad = troubles(m), told = bad.length ? rng.pick(bad.slice(0, 3)) : null, dear = lineOf(m.id).price > 12000, value = worth(m), ask = Math.max(scrap(m.id) + 10, round(value * mood));
+  const { said } = lineOf(m.id), second = told ? fresh(FAULT[told].hints).replace('{side}', m.side < 0 ? 'left' : 'right') : m.door ? 'One door is from another car. It gets on well with the others.' : fresh(HONEST);
+  return { motor: m, ask, floor: Math.min(ask, round(Math.max(dealer(m), ask * rng.range(0.72, 0.94)))), owner: fresh(OWNERS), lines: [said && rng.chance(0.6) ? said : fresh(dear && rng.chance(0.7) ? GRAND : bad.length > 1 ? TIRED : TIDY), second] };
+}
+
+/** nobody has to begin with more than this */
+export const CHEAP = 230;
+/** `reach`: about as much as the reader could pay. Far dearer cars are rare, but there is always something to dream of */
+export function printPaper(seed: number, week: number, reach: number): Ad[] {
+  const rng = new Rng(hash32(seed, week), 7), all = forSale(), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
+  const count = rng.int(4, 6), plenty = Math.max(1200, reach) * 1.6, dream = rng.pick([...rest].sort((a, b) => lineOf(b).price - lineOf(a).price).slice(0, 4));
+  // always a banger that anybody can pay
+  let first = advert(find(rng.pick(humble), rng, rng.range(0.45, 1)), rng, rng.range(0.85, 1.2), taken); if (first.ask > CHEAP) { first.ask = CHEAP - rng.int(0, 6) * 5; first.floor = Math.min(first.floor, first.ask); }
+  while (dealer(first.motor) > first.floor && first.motor.miles < 4e5) first.motor.miles = Math.round(first.motor.miles * 1.1 / 100) * 100; /* so cheap for a reason, or the dealer would have been there first */ ads.push(first);
+  if (week < 3 || rng.chance(0.45)) ads.push(advert(find(rng.pick(humble), rng, rng.range(0, 0.6)), rng, rng.range(0.85, 1.35), taken));
+  // a proper car that has stood in a barn for too long: the cheapest way to one, for whoever has more patience than pounds
+  if (week > 1 && rng.chance(0.65)) { const id = rng.weighted(rest.filter(q => lineOf(q).price < 9000), q => (lineOf(q).often ?? 1) * Math.min(1, plenty / lineOf(q).price)); ads.push(advert(find(id, rng, rng.range(1, 1.35)), rng, rng.range(0.7, 0.95), taken)); }
+  while (ads.length < count) {
+    const used = ads.map(a => a.motor.id), id = ads.length === count - 1 && !used.includes(dream) && rng.chance(0.5) ? dream : rng.weighted(rest, id => (lineOf(id).often ?? 1) * Math.min(1, plenty / lineOf(id).price) ** 1.3 * (used.includes(id) ? lineOf(id).price > 12000 ? 0 : 0.15 : 1));
+    ads.push(advert(find(id, rng, rng.range(0, 1) ** 1.3), rng, rng.range(0.82, 1.4), taken));
+  }
+  for (let i = ads.length - 1; i > 0; i--) { const j = rng.int(0, i); [ads[i], ads[j]] = [ads[j]!, ads[i]!]; }
+  return ads;
+}
+
+/** What somebody who knows cars takes to look under this one: a flask of tea, a torch, and this */
+export const lookFee = (ask: number): number => Math.min(350, Math.max(12, round(ask * 0.03 + 8)));
+/** It has been on the ramp: every fault has a name now, and its owner knows that we know */
+export function look(ad: Ad): FaultId[] { const all = troubles(ad.motor), news = all.filter(f => !ad.motor.known.includes(f)); ad.motor.known.push(...news); ad.seen = true; if (news.length) ad.floor = Math.min(ad.floor, round(Math.max(scrap(ad.motor.id), worth(ad.motor)))); return news; }
+
+export type Answer = 'taken' | 'halfway' | 'insulted';
+/** One offer, one answer. Afterwards the price is what it is */
+export function haggle(ad: Ad, offer: number): Answer {
+  if (offer >= ad.floor) { ad.ask = Math.min(ad.ask, offer); ad.firm = true; return 'taken'; }
+  if (offer >= ad.floor * 0.8) { ad.ask = Math.max(ad.floor, round((offer + ad.ask) / 2)); ad.firm = true; return 'halfway'; }
+  ad.gone = 'insulted'; return 'insulted';
+}
+export const REPLY: Record<Answer, readonly string[]> = {
+  taken: ['Go on, then. Cash.', 'Done. Mind the hens on your way out.', 'You drive a hard bargain. Let us hope you drive better than that.', 'Yes. Quickly, before I look at it again.'],
+  halfway: ['Let us meet in the middle, like civilised people.', 'I will come down a bit. You come up a bit.', 'Half-way, and I throw in the air freshener.', 'My last word. I have used up all the others.'],
+  insulted: ['I shall pretend this conversation never took place.', 'For that money you can have the ashtray.', 'Good evening.', 'I would sooner give it to the hens.'],
+};
+
+/** Two kinds of parts, second-hand: whoever fits one of them this week pays half */
+export function printShelf(seed: number, week: number): GroupId[] { const rng = new Rng(hash32(seed, week), 11), left = GROUPS.filter(g => g !== 'extinguisher'), out: GroupId[] = []; for (let i = 0; i < 3; i++) out.push(left.splice(rng.int(0, left.length - 1), 1)[0]!); return out; }
+
+/** Somebody has read our own advertisement. Now and then nobody does */
+export interface Caller { who: string; sum: number }
+/** for so many weeks after it was bought people ask why it is for sale again, and offer less. Without that one could live on the paper alone, better than by driving */
+export const ASKED = 8;
+const trust = ({ since }: Motor, week: number): number => (since === undefined ? 1 : 1 - 0.2 * Math.max(0, 1 - (week - since) / ASKED));
+export function caller(m: Motor, seed: number, week: number): Caller | null { const rng = new Rng(hash32(seed, week * 97 + m.miles), 13); return rng.chance(0.8) ? { who: rng.pick(OWNERS), sum: Math.max(scrap(m.id), round(worth(m) * rng.range(0.8, 1.06) * trust(m, week))) } : null; }
+/** what the dealer in the village gives for it, now, without looking up */
+export function dealer(m: Motor): number { return Math.max(scrap(m.id), round(worth(m) * 0.7)); }
+/** "1984 Wade Pip, brown, 78,000 miles" */
+export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`;

@@ -1,0 +1,41 @@
+import { expect, test } from 'bun:test';
+import type { Cell } from '../../src/shared/files.ts';
+import { alike, enough, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+
+const picture = (kind: string, w: number, h: number, of: (x: number, y: number) => [number, number, number]) => { const rgb = new Uint8Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb.set(of(x, y), (y * w + x) * 3); return { kind, w, h, rgb }; };
+/** what the shader in gfx/folded.ts does, for whole points */
+const cell = (c: Cell, grey: Uint8Array, W: number, u: number, v: number): number => c === null ? -1 : typeof c === 'number' ? c * 255 : grey[(c[1] + Math.floor(v * c[3])) * W + c[0] + Math.floor(u * c[2])];
+
+test('channels laid side by side come back as they were; what follows or never changes is left out', () => {
+  const bump = (x: number, y: number): [number, number, number] => { const a = (x % 9 - 4) / 9, b = (y % 7 - 3) / 9; return [a, b, Math.sqrt(1 - a * a - b * b)].map(q => Math.round(q * 127.5 + 127.5)) as [number, number, number]; };
+  const { folds: [n], w, h, grey } = fold('x', [picture('nrm', 32, 16, bump)]); expect([w, h]).toEqual([64, 16]); expect(n[5]).toBeNull();
+  for (let y = 0; y < 16; y += 3) for (let x = 0; x < 32; x++) expect([n[3], n[4]].map(c => cell(c, grey, w, (x + 0.5) / 32, (y + 0.5) / 16))).toEqual(bump(x, y).slice(0, 2));
+  const m = fold('x', [picture('mat', 16, 16, (x, y) => [x * 9, y * 9, 0])]); expect(m.folds[0][5]).toBe(0); expect([m.w, m.h]).toEqual([32, 16]); expect(cell(m.folds[0][4], m.grey, m.w, 0.5, 0.97)).toBe(135);
+  const odd = fold('x', [picture('nrm', 16, 16, (x, y) => [x * 15, y * 15, x * y])]); expect(odd.folds[0][5]).not.toBeNull(); // not a bump map at all: then nothing follows
+  const flat = fold('x', [picture('nrm', 16, 16, () => [128, 128, 255])]); expect(flat.w * flat.h).toBeGreaterThan(0); // a sheet is never empty
+});
+
+test('height, roughness and shade of a large ground come at half the size, its bumps at the full one, and nothing overlaps', () => {
+  const { folds, w, h } = fold('x', [picture('nrh', 1024, 1024, (x, y) => [x & 255, y & 255, x + y & 255]), picture('ra', 1024, 1024, (x, y) => [y & 127, x & 127, 9])]), cells = folds.flatMap(f => f.slice(3)).filter(Array.isArray) as [number, number, number, number][];
+  expect(cells.map(c => c[2])).toEqual([1024, 1024, 512, 512, 512]); expect([w, h]).toEqual([2048, 1536]); expect(folds[0].slice(1, 3)).toEqual([1024, 1024]); expect(folds[1].slice(1, 3)).toEqual([512, 512]);
+  for (const [i, a] of cells.entries()) { expect(a[0] + a[2] <= w && a[1] + a[3] <= h).toBe(true); for (const b of cells.slice(i + 1)) expect(a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]).toBe(false); }
+});
+
+test('a soft relief has to be kept better than a rough one, and its grain may not be smoothed away', () => {
+  const W = 64, noise = (seed: number) => { let s = seed; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; }, map = (strong: number) => { const r = noise(1); return Uint8Array.from({ length: W * W }, () => 128 + r() * strong); }, worse = (p: Uint8Array, by: number) => { const r = noise(2); return p.map(x => x + r() * by); }, all: [number, number, number, number][] = [[0, 0, W, W]];
+  const rough = map(200), soft = map(30); expect(enough(rough, worse(rough, 30), W, all, 0.36)).toBe(true); expect(enough(soft, worse(soft, 30), W, all, 0.36)).toBe(false); expect(enough(soft, worse(soft, 6), W, all, 0.36)).toBe(true);
+  // a soft corner between rough stones counts too: one tile of four
+  const mixed = rough.map((x, i) => i % W < 32 && i < W * 32 ? 128 + (x - 128) / 12 : x); expect(enough(mixed, worse(mixed, 24), W, all, 0.36)).toBe(false); expect(enough(mixed, worse(mixed, 24), W, all, 9)).toBe(true); // which only counts on the ground
+  const smooth = soft.map((x, i) => Math.round(128 + (x - 128) * 0.85)); expect(enough(soft, smooth, W, all, 0.36)).toBe(false); expect(enough(map(2), new Uint8Array(W * W).fill(128), W, all, 0.36)).toBe(true); // a flat one has nothing to lose
+});
+
+test('colours may lose a little beside their grain, and what is transparent does not count', () => {
+  const W = 32, r = (() => { let s = 5; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; })(), was = Uint8Array.from({ length: W * W * 4 }, (_, i) => i % 4 === 3 ? 255 : 128 + r() * 120), off = (by: number) => was.map((x, i) => i % 4 === 3 ? x : x + (r() > 0 ? by : -by));
+  expect(alike(was, was, W)).toBe(true); expect(alike(was, off(6), W)).toBe(true); expect(alike(was, off(40), W)).toBe(false); const clear = was.map((x, i) => i % 4 === 3 ? 0 : x); expect(alike(clear, off(40), W)).toBe(true);
+});
+
+test('only pictures of numbers are laid out, and a ground takes its second one along; a WebP stays as it is, it may have more in it than bumps', () => {
+  const s = sheets(['ground/mud_col.webp', 'ground/mud_nrh.jpg', 'ground/mud_ra.jpg', 'plants/tex/oak_nrm.jpg', 'plants/tex/oak_mat.jpg', 'car/x/tex/dash_col.webp', 'car/x/tex/paint_nrm.webp', 'sky/noon_base.jpg']);
+  expect(s.map(q => q.files)).toEqual([['ground/mud_nrh.jpg', 'ground/mud_ra.jpg'], ['plants/tex/oak_nrm.jpg'], ['plants/tex/oak_mat.jpg']]);
+  expect(sizeOf(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc0, 0, 17, 8, 1, 0, 2, 0, 3))).toEqual([512, 256]);
+});

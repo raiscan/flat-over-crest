@@ -14,6 +14,7 @@ export const HELP_CSS = css`
 .foc-help .foc-meter i { top: 4u; height: 14u; transition-duration: .3s; }
 .foc-help .foc-row:first-child .txt { min-width: 250u; } .foc-help .foc-row:nth-child(2) { margin-top: 22u; }
 .foc-help .foc-note { position: absolute; left: 990u; top: 96u; width: 690u; max-width: none; margin: 0; font-size: 34u; line-height: 1.36; color: var(--ink); text-shadow: 0 1u 14u rgba(0,0,0,.9); }
+.foc-help .foc-note.aside { top: auto; bottom: 90u; font-size: 28u; color: var(--sig); } .foc.compact .foc-help .foc-note.aside { top: auto; bottom: 50u; font-size: 23u; }
 .foc.compact .foc-help .foc-row { height: 43u; } .foc.compact .foc-help .foc-row:nth-child(2) { margin-top: 8u; } .foc.compact .foc-help .col { width: 640u; } .foc.compact .foc-help .foc-note { position: absolute; left: 690u; top: 0; width: 520u; margin: 0; font-size: 26u; }
 `;
 
@@ -21,6 +22,7 @@ export class HelpScreen implements Screen {
   readonly el: HTMLElement;
   private form: Form;
   private prompts: Prompts;
+  /** the levels are for the normal game only */ private aside = h('p', 'foc-note aside');
   constructor(private ctx: Ctx) {
     const S = () => ctx.settings();
     const kind = (id: AidId): FormRow => ({
@@ -34,11 +36,11 @@ export class HelpScreen implements Screen {
     ]);
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-page foc-help', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Options / Driving help'), h('div', 'col', h('div', 'foc-h2 title rise', 'Driving help'), this.form.el, this.form.note), this.prompts.el));
+      h('div', 'foc-safe', pageHead('Options / Driving help'), h('div', 'col', h('div', 'foc-h2 title rise', 'Driving help'), this.form.el, this.form.note), this.aside, this.prompts.el));
     this.refresh();
   }
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'back', label: 'Back' }]); }
-  enter(): void { this.form.update(); }
+  enter(): void { this.form.update(); this.aside.textContent = this.ctx.host.privateer.on ? 'None of this counts in the grown-up career. There a car helps with what it really has; see Career, Set-up.' : ''; }
   nav(input: NavInput): void {
     if (this.form.nav(input)) return;
     if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

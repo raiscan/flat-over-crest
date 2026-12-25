@@ -1,0 +1,132 @@
+/**
+ * Pictures as light as they get without anybody seeing it, made while building; what is in assets/ stays as it is.
+ * Maps of numbers (bumps, height, roughness, shade) are three pictures in one, and JPEG keeps all three at full size although one of them follows from the others and some change slowly.
+ * So their channels are laid out side by side in one grey WebP, the slow ones at half the size, and the graphics card puts them together again (src/gfx/folded.ts). Masks in PNG become WebP without loss, other JPEGs only get better code tables.
+ * Needs ImageMagick with WebP (and jpegtran); without them, or where nothing is gained, the original travels. What has been made once lies in cache/build/, by what it was made of.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { constants as Z, deflateRawSync } from 'node:zlib';
+import { MeshoptEncoder } from 'meshoptimizer';
+import { packNodes } from '../src/gfx/geo.ts';
+import { parseGLB } from '../src/gfx/glb.ts';
+import { sizeOfWebP } from '../src/shared/book.ts';
+import type { Cell, Fold } from '../src/shared/files.ts';
+import { ROOT } from './bundle.ts';
+
+const STORE = join(ROOT, 'cache/build'), recipe = createHash('sha256'); for (const f of ['tools/lighter.ts', 'src/gfx/geo.ts']) recipe.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); const RECIPE = recipe.digest('hex');
+/** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
+export async function once(words: unknown, from: Uint8Array[], make: () => Promise<Uint8Array> | Uint8Array): Promise<Uint8Array> {
+  const h = createHash('sha256').update(JSON.stringify([RECIPE, words])); for (const b of from) h.update(b); const file = join(STORE, h.digest('hex').slice(0, 32)); if (existsSync(file)) return readFileSync(file);
+  const out = await make(); mkdirSync(STORE, { recursive: true }); writeFileSync(`${file}.${process.pid}`, out); renameSync(`${file}.${process.pid}`, file); return out;
+}
+/** four at a time, for others work on this computer too; or JOBS=2 */
+const AT_ONCE = Number(process.env.JOBS) || 4;
+export async function several(jobs: (() => Promise<void>)[]): Promise<void> { const left = jobs.splice(0); await Promise.all(Array.from({ length: AT_ONCE }, async () => { for (let j; j = left.shift();) await j(); })); }
+async function run(command: string[], input: Uint8Array): Promise<Uint8Array> {
+  const p = Bun.spawn(command, { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' }), out = new Response(p.stdout).arrayBuffer(), said = new Response(p.stderr).text(); p.stdin.write(input); await p.stdin.end();
+  if (await p.exited) throw new Error(`${command[0]}: ${(await said).slice(0, 300)}`); return new Uint8Array(await out);
+}
+const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...args], plain = ['-define', 'webp:method=6', '-define', 'webp:sns-strength=50', '-define', 'webp:filter-strength=0'], exact = ['-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', '-quality', '100', 'webp:-'];
+/** width and height from the head of a JPEG */
+export function sizeOf(b: Uint8Array): [number, number] { for (let i = 2; i < b.length;) { const m = b[i + 1], n = b[i + 2] << 8 | b[i + 3]; if (m >= 0xc0 && m <= 0xc3) return [b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6]]; i += 2 + n; } throw new Error('not a JPEG'); }
+
+/** which pictures go into one, and how well they are kept (WebP's quality). With `tiles` that is only the least, and they are kept as well as their relief needs it, see `enough` */
+interface Sheet { files: string[]; quality: number; tiles?: number }
+export function sheets(all: string[]): Sheet[] {
+  return all.flatMap((f): Sheet[] => {
+    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], quality: 54, tiles: 0.36 }]; }
+    if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [f.endsWith('_mat.jpg') ? { files: [f], quality: 60 } : { files: [f], quality: 54, tiles: 9 }];
+    return /^car\/.*_nrm\.jpg$/.test(f) ? [f.endsWith('/paint_nrm.jpg') ? { files: [f], quality: 92 } : { files: [f], quality: 60, tiles: 9 }] : []; // the paint mirrors: every dent in its shape would show. One that comes as WebP is not touched: its blue and its opacity may say something else
+  });
+}
+/**
+ * Is a relief kept well enough? What is lost of it (as a part of how strong it is) may be a good quarter over all, in 19 of 20 tiles the part `tiles`, and its finest grain has to be there still: a soft road shows a loss that
+ * nobody finds in rough gravel, and soft spots between stones turn into little squares first. That only counts for the ground, which lies large under the wheels in low light. So asphalt and packed snow come out at 80 and more,
+ * loose stones at 54. Every second point in every second line is enough to tell.
+ */
+export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [number, number, number, number][], tiles: number): boolean {
+  const T = 32; return cells.every(([x0, y0, w, h]) => { let N = 0, M = 0, MM = 0, off = 0, was = 0, is = 0; const lost: number[] = [];
+    for (let ty = y0; ty + 2 < y0 + h; ty += T) for (let tx = x0; tx + 2 < x0 + w; tx += T) { let n = 0, m = 0, mm = 0, d = 0;
+      for (let y = ty, bottom = Math.min(ty + T, y0 + h) - 1; y < bottom; y += 2) for (let i = y * W + tx, end = y * W + Math.min(tx + T, x0 + w) - 1; i < end; i += 2) { const a = grey[i], b = got[i]; n++; m += a; mm += a * a; d += (a - b) ** 2; was += (a - grey[i + 1]) ** 2 + (a - grey[i + W]) ** 2; is += (b - got[i + 1]) ** 2 + (b - got[i + W]) ** 2; }
+      N += n; M += m; MM += mm; off += d; lost.push(Math.sqrt(d / n) / Math.max(3, Math.sqrt(Math.max(0, mm / n - (m / n) ** 2)))); }
+    const strong = Math.sqrt(Math.max(0, MM / N - (M / N) ** 2)); return Math.sqrt(off / N) <= 0.28 * Math.max(3, strong) && (strong < 3 || is >= was * 0.94 ** 2) && lost.sort((a, b) => a - b)[Math.floor(lost.length * 0.95)] <= tiles; });
+}
+const LADDER = [54, 60, 66, 72, 80, 88];
+/** The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go. */
+export function alike(was: Uint8Array, is: Uint8Array, W: number): boolean {
+  const light = (p: Uint8Array, i: number) => p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11, row = W * 4; let off = 0, grain = 0, n = 0;
+  for (let y = row; y < was.length - row; y += row * 2) for (let i = y, end = y + row - 8; i < end; i += 8) { if (was[i + 3] < 8) continue; const a = light(was, i); n++; off += (a - light(is, i)) ** 2; grain += ((a - light(was, i + 4)) ** 2 + (a - light(was, i + row)) ** 2) / 2; }
+  return !n || Math.sqrt(off / n) <= 0.3 * Math.max(3, Math.sqrt(grain / n));
+}
+/** the lowest of these qualities that is good enough; the best where none is */
+async function lowest(least: number, good: (quality: number) => Promise<boolean>): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
+/** a channel at half the size */
+function half(p: Uint8Array, w: number, h: number): Uint8Array { const W = w >> 1, H = h >> 1, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * 2 * w + x * 2; out[y * W + x] = p[i] + p[i + 1] + p[i + w] + p[i + w + 1] + 2 >> 2; } return out; }
+
+/** channels as they are laid out: which are worth keeping, how large, and where */
+export function fold(name: string, pictures: { kind: string; w: number; h: number; rgb: Uint8Array }[]): { folds: Fold[]; w: number; h: number; grey: Uint8Array } {
+  const cells: { p: Uint8Array; w: number; h: number; at: [number, number, number, number] }[] = [], folds = pictures.map(({ kind, w, h, rgb }): Fold => {
+    const n = w * h, ch = [0, 1, 2].map(k => { const p = new Uint8Array(n); for (let i = 0; i < n; i++) p[i] = rgb[i * 3 + k]; return p; }), bumps = kind === 'nrm'; let far = 0;
+    if (bumps) for (let i = 0; i < n; i += 7) { const x = ch[0][i] / 127.5 - 1, y = ch[1][i] / 127.5 - 1; far += (Math.sqrt(Math.max(0, 1 - x * x - y * y)) * 127.5 + 127.5 - ch[2][i]) ** 2; } const follows = bumps && Math.sqrt(far / (n / 7)) < 8;
+    const slow = (k: number) => w >= 1024 && (kind === 'ra' || kind === 'nrh' && k === 2), small = kind === 'ra' && slow(0);
+    return [name, small ? w >> 1 : w, small ? h >> 1 : h, ...ch.map((p, k): Cell => {
+      if (k === 2 && follows) return null; let lo = 255, hi = 0; for (let i = 0; i < n; i++) { if (p[i] < lo) lo = p[i]; if (p[i] > hi) hi = p[i]; } if (hi - lo < 4 && cells.length) return Math.round((lo + hi) / 2) / 255;
+      const at: [number, number, number, number] = [0, 0, slow(k) ? w >> 1 : w, slow(k) ? h >> 1 : h]; cells.push({ p: slow(k) ? half(p, w, h) : p, w: at[2], h: at[3], at }); return at;
+    }) as [Cell, Cell, Cell]];
+  });
+  // two large ones in a row, small ones below: never wider than two pictures, so that every card can take it
+  const W = Math.max(...cells.map(c => c.w)) * Math.min(2, cells.length); let x = 0, y = 0, row = 0; for (const c of [...cells].sort((a, b) => b.w - a.w)) { if (x + c.w > W) { x = 0; y += row; row = 0; } c.at[0] = x; c.at[1] = y; x += c.w; row = Math.max(row, c.h); }
+  const H = y + row, grey = new Uint8Array(W * H); for (const c of cells) for (let r = 0; r < c.h; r++) grey.set(c.p.subarray(r * c.w, (r + 1) * c.w), (c.at[1] + r) * W + c.at[0]); return { folds, w: W, h: H, grey };
+}
+
+export interface Lighter { /** new content, by name */ files: Map<string, Uint8Array>; /** no longer needed */ gone: Set<string>; folds: Record<string, Fold>; /** old name -> new one */ renamed: Record<string, string> }
+export async function lighter(all: string[], read: (f: string) => Uint8Array): Promise<Lighter> {
+  const out: Lighter = { files: new Map(), gone: new Set(), folds: {}, renamed: {} }, jobs: (() => Promise<void>)[] = [], tidy = Bun.which('jpegtran');
+  const works = Bun.which('magick') && await run(magick('-size', '16x16', '-depth', '8', 'gray:-', 'webp:-'), new Uint8Array(256)).then(b => b.length > 20, () => false); if (!works) console.log('no ImageMagick that can write WebP: bump maps and masks travel as they are, which makes the page some 60 MB heavier');
+  const put = (name: string, b: Uint8Array) => { if (all.includes(name) || out.files.has(name)) throw new Error(`${name} is there already`); out.files.set(name, b); }, taken = new Set<string>();
+  if (works) for (const s of sheets(all)) {
+    const name = s.files[0].replace(/\.jpg$/, '.webp'); s.files.forEach(f => taken.add(f)); jobs.push(async () => {
+      const raw = s.files.map(read), whole = await once(['sheet', s.quality, s.tiles, s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
+        const pictures = await Promise.all(raw.map(async (b, i) => { const [w, h] = sizeOf(b); return { kind: /_([a-z]+)\.jpg$/.exec(s.files[i])![1], w, h, rgb: await run(magick('jpg:-', '-depth', '8', 'rgb:-'), b) }; })), f = fold('', pictures);
+        const at = (q: number, ...how: string[]) => run(magick('-size', `${f.w}x${f.h}`, '-depth', '8', 'gray:-', '-quality', String(q), ...plain, ...how, 'webp:-'), f.grey);
+        let quality = s.quality; if (s.tiles) { const relief = f.folds.flatMap((d, i) => pictures[i].kind === 'ra' ? [] : d.slice(3, 5).filter(Array.isArray)) as [number, number, number, number][]; quality = await lowest(quality, async q => enough(f.grey, await run(magick('webp:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'), await at(q, '-define', 'webp:method=4')), f.w, relief, s.tiles!)); }
+        const webp = await at(quality);
+        if (webp.length > raw.reduce((a, b) => a + b.length, 0)) return new Uint8Array(0); const head = new TextEncoder().encode(JSON.stringify(f.folds) + '\n'), both = new Uint8Array(head.length + webp.length); both.set(head); both.set(webp, head.length); return both;
+      }); if (!whole.length) { s.files.forEach(f => taken.delete(f)); return; }
+      const line = whole.indexOf(10) + 1, folds = JSON.parse(new TextDecoder().decode(whole.subarray(0, line))) as Fold[]; put(name, whole.subarray(line)); s.files.forEach((f, i) => { out.gone.add(f); out.folds[f] = [name, ...folds[i].slice(1)] as Fold; });
+    });
+  }
+  if (works) for (const f of all) if (/^car\/.*\.png$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('mask', [b], async () => { const w = await run(magick('png:-', ...exact), b); return w.length < b.length ? w : new Uint8Array(0); }); if (small.length) { const name = f.replace(/\.png$/, '.webp'); put(name, small); out.gone.add(f); out.renamed[f] = name; } });
+  // colours inside a car were kept much better than those of the landscape
+  if (works) for (const f of all) if (/^car\/.*\.(webp|jpg)$/.test(f) && !/\/(livery_|digits|[^/]*_nrm\.)/.test(f)) jobs.push(async () => {
+    const b = read(f), small = await once('colours', [b], async () => { const w = await run(magick(f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', '-quality', '86', ...plain, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b); return w.length < b.length * 0.9 ? w : new Uint8Array(0); });
+    if (!small.length) return; const name = f.replace(/\.jpg$/, '.webp'); taken.add(f); if (name === f) out.files.set(f, small); else { put(name, small); out.gone.add(f); out.renamed[f] = name; }
+  });
+  // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little
+  if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$/.test(f)) jobs.push(async () => {
+    const b = read(f); if (b.length < 100e3) return; const small = await once('grain', [b], async () => {
+      const raw = (p: Uint8Array) => run(magick('webp:-', '-depth', '8', 'rgba:-'), p), was = await raw(b), at = (q: number, ...how: string[]) => run(magick('webp:-', '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b), [W] = sizeOfWebP(b);
+      const w = await at(await lowest(60, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
+    }); if (small.length) out.files.set(f, small);
+  });
+  // skies are so smooth that WebP shows steps in them; the same JPEG with its colours at half the size does not
+  if (works) for (const f of all) if (/^sky\/.*_base\.jpg$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('sky', [b], async () => { const j = await run(magick('jpg:-', '-sampling-factor', '4:2:0', '-define', 'jpeg:optimize-coding=true', 'jpg:-'), b); return j.length < b.length * 0.95 ? j : new Uint8Array(0); }); if (small.length) { taken.add(f); out.files.set(f, small); } });
+  await several(jobs);
+  if (tidy) { for (const f of all) if (f.endsWith('.jpg') && !taken.has(f)) jobs.push(async () => { const b = read(f), small = await once('tables', [b], async () => { const t = await run(['jpegtran', '-copy', 'none', '-optimize'], b); return t.length < b.length ? t : new Uint8Array(0); }); if (small.length) out.files.set(f, small); }); await several(jobs); }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------- models
+await MeshoptEncoder.ready;
+/** how finely the corners stand (m) and point (bits a direction), and how many shades their colours have: a tenth of a millimetre for the car one walks round, whose shut lines lie so close to the paint that they break up otherwise, half a one for leaves, stones and people; the last shape of a car is seen from 50 m. Colours of other models are often numbers with a meaning and stay as they are */
+const fineness = (f: string): [number, number, number] => f.endsWith('/car.glb') ? [1e-4, 11, 95] : f.endsWith('/car_lod2.glb') ? [1e-3, 9, 95] : f.endsWith('/car_lod1.glb') ? [3e-4, 10, 95] : f.startsWith('car/') ? [2e-4, 10, 255] : /^(plants|rocks|props\/crowd)/.test(f) ? [5e-4, 9, 255] : [2.5e-4, 9, 255];
+/** two ways of squeezing, sometimes one is better, sometimes the other; and 7-Zip, where it is there, saves another twentieth in the same format */
+const squeeze = async (b: Uint8Array) => {
+  const all = [Z.Z_DEFAULT_STRATEGY, Z.Z_FILTERED].map(strategy => deflateRawSync(b, { level: 9, memLevel: 9, strategy })); if (Bun.which('7z')) { const zip = await run(['7z', 'a', '-tgzip', '-mx=9', '-mfb=258', '-mpass=10', '-si', '-so', '-an', 'x'], b).then(gunzipHead, () => null); if (zip) all.push(zip as Buffer<ArrayBuffer>); }
+  return all.reduce((a, b) => b.length < a.length ? b : a);
+};
+/** what is between head and tail of a .gz file */
+const gunzipHead = (z: Uint8Array): Uint8Array => { let at = 10; if (z[3] & 4) at += 2 + z[at] + z[at + 1] * 256; for (const bit of [8, 16]) if (z[3] & bit) at = z.indexOf(0, at) + 1; if (z[3] & 2) at += 2; return z.subarray(at, z.length - 8); };
+export const lightModel = (f: string, raw: Buffer): Promise<Uint8Array> => once(['model', fineness(f), !!Bun.which('7z')], [raw], () => squeeze(packNodes(parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f))));

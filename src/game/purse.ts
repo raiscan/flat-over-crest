@@ -1,9 +1,11 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
-import { BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
+import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
 
 const KEY = 'foc.v1.purse';
+/** the page where new things are tried first keeps its saves under another name than foc-dot-v1 (whoever uploads it changes the name). There, and only there, coins are to be had for the asking */
+const TRYING = !/^foc\.v\d/.test(KEY);
 const whole = (x: unknown, most = 1e6): number => (typeof x === 'number' && x > 0 ? Math.min(most, Math.floor(x)) : 0);
 
 export class Purse {
@@ -43,11 +45,18 @@ export class Purse {
   }
 
   /** somebody is over the line, and the medal is in the records already */
-  finish(medal: Medal | null, best: boolean): Reward {
-    const run = PAY[gradeOf(medal)], extra = best ? BEST : 0; this.open();
-    this.coins += run + extra;
-    return { run, best: extra, cups: this.settle() };
+  finish(medal: Medal | null, best: boolean, won = false): Reward {
+    const run = PAY[gradeOf(medal)], extra = best ? BEST : 0, beaten = won ? BEATEN : 0; this.open();
+    this.coins += run + extra + beaten;
+    return { run, best: extra, ...(won && { beaten }), cups: this.settle() };
   }
+
+  /** coins for whoever tries things out and wants to drive every car today */
+  readonly lend = TRYING ? (): void => this.earn(100) : undefined;
+  /** coins from the career */
+  earn(coins: number): void { this.open(); this.coins += coins; this.save(); }
+  /** a car that comes with the career: it waits behind the curtain like the others */
+  give(car: CarId): void { const thing: Thing = `car:${car}`; this.open(); if (PRICE.has(thing)) this.things.add(thing); if (!this.fresh.includes(car)) this.fresh.push(car); this.save(); }
 
   /** hands out what the medals are worth by now: also a car that was still being built when its cup was won */
   private settle(): Reward['cups'] {

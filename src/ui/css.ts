@@ -80,7 +80,7 @@ export const BASE_CSS = css`
 .foc-prompts { position: absolute; left: 0; bottom: 0; display: flex; gap: 44u; align-items: center; }
 .foc-prompts.right { left: auto; right: 0; }
 .foc-prompt { display: flex; align-items: center; gap: 13u; font: 500 23u/1 'FOC Cond', sans-serif; letter-spacing: .15em; text-transform: uppercase; color: var(--ink); padding: 10u 0; pointer-events: auto; }
-.foc-prompt:hover { color: var(--sig); }
+.foc-prompt:hover { color: var(--sig); } .foc-prompt.hold { touch-action: none; user-select: none; -webkit-user-select: none; } .foc-prompt.hold:active { color: var(--sig); transform: scale(1.06); }
 .foc-key {
   display: inline-flex; align-items: center; justify-content: center; min-width: 38u; height: 38u; padding: 0 9u;
   border: max(1.5px, 2u) solid var(--ink); border-radius: 7u; font: 600 20u/1 'FOC Cond', sans-serif; letter-spacing: .06em; color: var(--ink);
@@ -107,7 +107,7 @@ export const BASE_CSS = css`
 /* ---------- the big list (main menu, pause): a roadbook column with the route line down its left edge */
 .foc-list { --row: 96u; --mark: 58u; --name: 74u; position: relative; padding-left: 40u; }
 .foc-list.small { --row: 78u; --mark: 46u; --name: 58u; }
-.foc-list.many { --row: 83u; --mark: 50u; --name: 65u; }
+.foc-list.many { --row: 83u; --mark: 50u; --name: 65u; } .foc-list.nine { --row: 78u; --mark: 47u; --name: 61u; } .foc-list.ten { --row: 70u; --mark: 42u; --name: 55u; }
 .foc-list::before { content: ''; position: absolute; left: 3u; top: 6u; bottom: 6u; width: var(--hairline); background: var(--hair); }
 .foc-list .mark { position: absolute; left: 0; top: 0; width: 7u; height: var(--mark); background: var(--sig); transition: transform .28s var(--ease); will-change: transform; }
 .foc-item { display: flex; align-items: baseline; gap: 26u; height: var(--row); width: 100%; pointer-events: auto; }
@@ -115,6 +115,7 @@ export const BASE_CSS = css`
 .foc-item .name { font: 600 var(--name)/var(--row) 'FOC Cond', sans-serif; letter-spacing: .018em; text-transform: uppercase; color: var(--ink); opacity: .5; transition: opacity .2s, transform .28s var(--ease); transform-origin: left center; white-space: nowrap; }
 .foc-item.is-focus .name { opacity: 1; transform: translateX(10u); }
 .foc-item.is-focus .idx { color: var(--sig); }
+.foc-item.asked .name { color: var(--bad); }
 .foc-blurb { margin-top: 30u; margin-left: 40u; max-width: 600u; color: var(--dim); min-height: 72u; font-size: 27u; }
 
 /* ---------- form rows (options, random stage, garage) */
@@ -148,10 +149,12 @@ export const BASE_CSS = css`
 .foc-swatches.metal .foc-swatch { width: 48u; height: 48u; border-color: rgba(0,0,0,.4); }
 .foc-row .v .txt.name { min-width: 130u; text-align: right; }
 .foc-marks { display: flex; align-items: center; justify-content: center; gap: 20u; min-width: 200u; }
+.foc-marks.full { gap: 12u; }
 .foc-mark { width: 30u; height: 30u; padding: 0; pointer-events: auto; color: var(--ink); opacity: .4; transition: transform .2s var(--ease), opacity .2s; }
 .foc-mark .foc-ico { display: block; width: 100%; height: 100%; }
 .foc-mark.gold { color: var(--gold); opacity: .6; }
 .foc-mark.on { opacity: 1; transform: scale(1.55); }
+.foc-marks.full .foc-mark { width: 25u; height: 25u; }
 .foc-input {
   background: none; border: 0; border-bottom: max(2px, 2u) solid var(--sig); outline: none; width: 300u; text-align: center;
   font: 600 33u/1.3 'FOC Cond', sans-serif; letter-spacing: .14em; text-transform: uppercase; pointer-events: auto; user-select: text; -webkit-user-select: text;
@@ -167,8 +170,10 @@ export const BASE_CSS = css`
 .foc.compact .foc-list { --row: 80u; --mark: 50u; --name: 62u; }
 .foc.compact .foc-list.small { --row: 64u; --mark: 40u; --name: 48u; }
 .foc.compact .foc-list.many { --row: 57u; --mark: 36u; --name: 45u; }
-.foc.compact .foc-list.most { --row: 51u; --mark: 33u; --name: 42u; }
+.foc.compact .foc-list.most { --row: 51u; --mark: 33u; --name: 42u; } .foc.compact .foc-list.ten { --row: 46u; --mark: 30u; --name: 38u; }
 .foc.compact .foc-marks { gap: 13u; }
+.foc.compact .foc-marks.many { flex-wrap: wrap; justify-content: flex-start; width: 352u; gap: 9u 14u; } /* two short lines: one long one would run out of the page */
+.foc.compact .foc-marks.many .foc-mark { width: 26u; height: 26u; }
 .foc.compact .foc-head { padding-bottom: 12u; }
 .foc.compact .foc-head .foc-emblem { width: 28u; height: 28u; }
 .foc.compact .foc-tabs { margin-bottom: 12u; gap: 36u; }

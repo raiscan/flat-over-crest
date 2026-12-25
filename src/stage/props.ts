@@ -177,7 +177,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
         for (let i = 0; i + 5 < path.length; i += 3) { const dx = path[i + 3] - path[i], dy = path[i + 4] - path[i + 1], dz = path[i + 5] - path[i + 2], yaw = datan2(-dz, dx), flat = Math.sqrt(dx * dx + dz * dz); // piece lies along its own x axis; lean follows the slope
           const tilt = datan2(dy, flat), kind = pick.pick(WALL_KINDS); out.add({ kind, weight: 1, scale: [1, 1], radius: 0, height: 1.1, lean: 0 }, (path[i] + path[i + 3]) / 2, (path[i + 1] + path[i + 4]) / 2 - 0.07, (path[i + 2] + path[i + 5]) / 2, yaw, flat / 2, -dsin(yaw) * -tilt * -1, dcos(yaw) * tilt, pick.next()); }
         solidRun(path, 0.32, 1.05, Hit.Wall); if (free(b + 1, b + 6, side)) { const g = add('gate', b + 2.6, side * (half(b + 2.6, side) + off), at(b + 2.6, 0).psi, {}, 2); void g; take(b, b + 6, side); }
-      } else { line('fence', a, b, side, off, 3); }
+      } else solidRun(line('fence', a, b, side, off, 3), 0.06, 0.8, Hit.Fence);
       made++;
     }
   }
@@ -203,7 +203,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     }
   }
   if (place === 'fjell') {
-    if (spec.place === 'fjell') for (let s = -70; s < L + 160; s += 25) for (const side of [-1, 1]) add('snowpole', s, side * (half(s, side) + 1.5), at(s, 0).psi, {}, 0);
+    if (spec.place === 'fjell') for (let s = -70; s < L + 160; s += 25) for (const side of [-1, 1]) { /* in the face of the bank: a car that slides into it takes about every other one along, at 1.3 m hardly any */ const p = add('snowpole', s, side * (half(s, side) + 1.1), at(s, 0).psi, {}, 0); out.circle(p.x, p.z, 0.03, p.y + 1.7, Hit.Pole); }
     for (const side of [-1, 1]) { const path: number[] = []; let ok = false; const flush = () => { if (ok && path.length >= 6) solidRun(path, 0.5, 0.75, Hit.SnowBank); path.length = 0; ok = false; };
       for (let s = -84; s < L + 190; s += 4) { const p = at(s, side * (half(s, side) + 1.55)); if ((side < 0 ? c.bankL : c.bankR)[ix(s)] < 0.35 || clearOf(p.x, p.z) < 1) { flush(); continue; } path.push(p.x, p.y - 0.4, p.z); ok = true; } flush(); }
   }

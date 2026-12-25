@@ -9,7 +9,7 @@ import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
 import { keyGlyph, padKey, type Ctx } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
-import { delta as fmtDelta, stageTime } from './format.ts';
+import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { noteSign, noteTone, noteWords, icon } from './glyphs.ts';
 import { Profile } from './route.ts';
 
@@ -81,6 +81,10 @@ export const HUD_CSS = css`
 .foc-rev .red { background: rgba(255,90,74,.55); }
 .foc-rev .fill i { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(0); will-change: transform; }
 .foc-rev.hot .fill i { background: var(--bad); }
+/* an electric car: to the right what it spends, to the left what it wins back */
+.foc-rev.power .red { display: none; }
+.foc-rev.power::after { content: ''; position: absolute; left: 32.5%; top: -5u; bottom: -5u; width: 3u; margin-left: -4u; background: var(--ink); }
+.foc-rev.power.wins .fill i { background: var(--good); }
 .foc-dash .gear { position: absolute; left: 20u; top: 58u; width: 96u; height: 100u; border: 3u solid var(--ink); font: 700 84u/94u 'FOC Cond', sans-serif; text-align: center; }
 .foc-dash .gear.shift { background: var(--sig); border-color: var(--sig); color: #111; }
 .foc-dash .speed { position: absolute; right: 108u; top: 44u; font: 700 124u/1 'FOC Cond', sans-serif; text-align: right; letter-spacing: -.005em; }
@@ -126,6 +130,8 @@ export const HUD_CSS = css`
 
 const DIGIT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const GEAR = ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8'];
+/** where on the bar an electric car stands when it neither spends nor wins: a third of the way along, between two strokes */
+const REST = 0.325;
 
 class NoteCell {
   readonly el: HTMLElement;
@@ -206,7 +212,7 @@ export class Hud {
   private lightWord = document.createTextNode('');
   // last values shown
   private lSec = -1; private lTenth = -1; private lSpeed = -1; private lGear = -99; private lRev = -1; private lHot = false;
-  private lShift = false; private lProg = -1; private lDist = -1; private lGhost = -2; private lWrong = false; private lReset = false;
+  private lShift = false; private electric = false; private lWins = false; private lPower = -99; private lProg = -1; private lDist = -1; private lGhost = -2; private lWrong = false; private lReset = false;
   private lHint = false; private lLight = -1; private lRed = -1;
   private length = 1;
   private stripW = 360; private stripH = 60;
@@ -250,8 +256,28 @@ export class Hud {
 
   /** the rev scale ends at this car's limiter */
   setCar(car: CarId): void {
-    this.limit = (CAR_SPEC[car] ?? CAR_SPEC.vesper).limit;
-    this.lRev = this.lRed = -1;
+    const spec = CAR_SPEC[car] ?? CAR_SPEC.vesper; this.limit = spec.limit; this.electric = !!spec.electric;
+    this.lRev = this.lRed = -1; this.lGear = this.lPower = -99; this.lHot = this.lShift = this.lWins = false;
+    toggle(this.rev, 'power', this.electric); toggle(this.rev, 'hot', false); toggle(this.rev, 'wins', false); toggle(this.gear, 'shift', false);
+  }
+
+  private drawRevs(f: HudFrame): void {
+    const max = f.rpmMax > 0 ? f.rpmMax : this.limit;
+    const redline = f.rpmRedline > 0 ? f.rpmRedline : max * 0.9;
+    let rv = Math.round(f.rpm / max * 80); if (rv > 80) rv = 80; if (rv < 0) rv = 0;
+    if (rv !== this.lRev) { this.lRev = rv; this.revFill.style.transform = 'scaleX(' + rv / 80 + ')'; }
+    const hot = f.rpm >= redline;
+    if (hot !== this.lHot) { this.lHot = hot; toggle(this.rev, 'hot', hot); }
+    if (f.shiftLight !== this.lShift) { this.lShift = f.shiftLight; toggle(this.gear, 'shift', f.shiftLight); }
+    const red = Math.round(redline / max * 100);
+    if (red !== this.lRed) { this.lRed = red; this.revRed.style.clipPath = 'inset(0 0 0 ' + red + '%)'; }
+  }
+
+  /** the bar of an electric car: -1 (all it can win back) .. 1 (all it has) */
+  private drawPower(power: number): void {
+    const v = Math.round(Math.max(-1, Math.min(1, power)) * (power < 0 ? REST : 1 - REST) * 80), wins = v < 0;
+    if (v !== this.lPower) { this.lPower = v; this.revFill.style.transform = 'translateX(' + (REST + Math.min(0, v / 80)) * 100 + '%) scaleX(' + Math.abs(v) / 80 + ')'; }
+    if (wins !== this.lWins) { this.lWins = wins; toggle(this.rev, 'wins', wins); }
   }
 
   setUnits(units: 'mph' | 'kmh'): void {
@@ -270,8 +296,8 @@ export class Hud {
     this.noteIdx = -1;
     this.lSec = this.lTenth = this.lSpeed = this.lRev = this.lProg = this.lDist = this.lLight = this.lRed = -1;
     this.lGear = -99; this.lGhost = -2;
-    this.ghost.style.display = this.gap.style.display = info.ghost || info.rival ? 'block' : 'none';
-    this.gapWho.data = info.rival ? 'Player 2' : 'Ghost'; toggle(this.ghost, 'rival', !!info.rival);
+    this.ghost.style.display = this.gap.style.display = info.ghost || info.rival || info.against ? 'block' : 'none';
+    this.gapWho.data = info.rival ? 'Player 2' : info.against ?? 'Ghost'; toggle(this.ghost, 'rival', !!(info.rival || info.against));
     this.lGap = 99999; this.gapText.data = '';
     toggle(this.split, 'is-in', false); toggle(this.pen, 'is-in', false);
     this.measure();
@@ -333,16 +359,8 @@ export class Hud {
     // ---- speed, gear, revs
     const sp = Math.round((f.speed < 0 ? -f.speed : f.speed) * (this.units === 'mph' ? 2.236936 : 3.6));
     if (sp !== this.lSpeed) { this.lSpeed = sp; this.speedText.data = String(sp); }
-    if (f.gear !== this.lGear) { this.lGear = f.gear; this.gearText.data = GEAR[f.gear + 1] ?? '-'; }
-    const max = f.rpmMax > 0 ? f.rpmMax : this.limit;
-    const redline = f.rpmRedline > 0 ? f.rpmRedline : max * 0.9;
-    let rv = Math.round(f.rpm / max * 80); if (rv > 80) rv = 80; if (rv < 0) rv = 0;
-    if (rv !== this.lRev) { this.lRev = rv; this.revFill.style.transform = 'scaleX(' + rv / 80 + ')'; }
-    const hot = f.rpm >= redline;
-    if (hot !== this.lHot) { this.lHot = hot; toggle(this.rev, 'hot', hot); }
-    if (f.shiftLight !== this.lShift) { this.lShift = f.shiftLight; toggle(this.gear, 'shift', f.shiftLight); }
-    const red = Math.round(redline / max * 100);
-    if (red !== this.lRed) { this.lRed = red; this.revRed.style.clipPath = 'inset(0 0 0 ' + red + '%)'; }
+    if (f.gear !== this.lGear) { this.lGear = f.gear; this.gearText.data = this.electric ? f.gear < 0 ? 'R' : 'D' : GEAR[f.gear + 1] ?? '-'; }
+    if (this.electric) this.drawPower(f.power ?? 0); else this.drawRevs(f);
 
     // ---- progress
     let fr = f.s / this.length; if (fr < 0) fr = 0; if (fr > 1) fr = 1;
@@ -406,7 +424,7 @@ export class Hud {
   showSplit(e: SplitEvent): void {
     const has = e.delta === e.delta && e.against !== 'none';
     this.splitK.data = (e.finish ? 'Finish' : 'Split ' + (e.index + 1)) + (has ? (e.against === 'best' ? ' \u00b7 best' : ' \u00b7 ' + e.against) : '');
-    this.splitD.data = has ? fmtDelta(e.delta) : stageTime(e.time);
+    this.splitD.data = e.place ? placeWord(e.place) : has ? fmtDelta(e.delta) : stageTime(e.time);
     toggle(this.split, 'good', has && e.delta < 0);
     toggle(this.split, 'bad', has && e.delta >= 0);
     toggle(this.split, 'is-in', true);
@@ -417,7 +435,7 @@ export class Hud {
 
   showPenalty(seconds: number, reason: string): void {
     this.penK.data = reason;
-    this.penD.data = '+' + (Number.isInteger(seconds) ? seconds : seconds.toFixed(1)) + ' s';
+    this.penD.data = seconds ? '+' + (Number.isInteger(seconds) ? seconds : seconds.toFixed(1)) + ' s' : '';
     toggle(this.pen, 'is-in', true);
     clearTimeout(this.penTimer);
     this.penTimer = window.setTimeout(() => toggle(this.pen, 'is-in', false), 4000);

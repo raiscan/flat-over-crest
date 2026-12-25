@@ -1,0 +1,399 @@
+{
+ "paint": {
+  "base": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "roughness": 0.32,
+  "metallic": 0.0,
+  "clearcoat": 1.0,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp",
+   "normal": "paint_nrm.jpg"
+  },
+  "note": "base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha"
+ },
+ "trim": {
+  "base": [
+   0.02,
+   0.02,
+   0.021
+  ],
+  "roughness": 0.6,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "note": "black plastic and rubber"
+ },
+ "metal_bright": {
+  "base": [
+   0.8,
+   0.8,
+   0.82
+  ],
+  "roughness": 0.25,
+  "metallic": 1.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "metal_col.webp",
+   "normal": "metal_nrm.jpg",
+   "roughness": "metal_rgh.webp"
+  }
+ },
+ "metal_dark": {
+  "base": [
+   0.085,
+   0.085,
+   0.088
+  ],
+  "roughness": 0.52,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "rim": {
+  "base": [
+   0.78,
+   0.77,
+   0.74
+  ],
+  "roughness": 0.34,
+  "metallic": 0.0,
+  "clearcoat": 0.25,
+  "note": "wheels in warm white, painted: no metal"
+ },
+ "caliper": {
+  "base": [
+   0.52,
+   0.018,
+   0.014
+  ],
+  "roughness": 0.4,
+  "metallic": 0.0,
+  "clearcoat": 0.2,
+  "note": "red calipers and hub caps"
+ },
+ "tyre": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.85,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "tyre_col.webp",
+   "normal": "tyre_nrm.jpg",
+   "roughness": "tyre_rgh.webp"
+  }
+ },
+ "disc": {
+  "base": [
+   0.42,
+   0.4,
+   0.38
+  ],
+  "roughness": 0.35,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "glass": {
+  "base": [
+   0.74,
+   0.82,
+   0.8
+  ],
+  "roughness": 0.0,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "opacity": 0.22,
+  "note": "thin tinted glass, double sided"
+ },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.02,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "opacity": 0.13,
+  "note": "lamp lenses and the clear plastic of the mud flaps"
+ },
+ "mirror": {
+  "base": [
+   0.9,
+   0.9,
+   0.9
+  ],
+  "roughness": 0.02,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "lamp_reflector": {
+  "base": [
+   0.93,
+   0.93,
+   0.93
+  ],
+  "roughness": 0.06,
+  "metallic": 1.0,
+  "clearcoat": 0.0
+ },
+ "mesh": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.6,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "mesh_col.png"
+  },
+  "note": "alpha tested, uv = metres x 40"
+ },
+ "lamp_head": {
+  "base": [
+   1.0,
+   0.95,
+   0.86
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "emissive": [
+   1.0,
+   0.92,
+   0.78
+  ]
+ },
+ "lamp_drive": {
+  "base": [
+   1.0,
+   0.95,
+   0.84
+  ],
+  "roughness": 0.2,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "emissive": [
+   1.0,
+   0.92,
+   0.76
+  ]
+ },
+ "lamp_tail": {
+  "base": [
+   0.3,
+   0.008,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.03,
+   0.02
+  ]
+ },
+ "lamp_brake": {
+  "base": [
+   0.36,
+   0.01,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.04,
+   0.02
+  ]
+ },
+ "lamp_reverse": {
+  "base": [
+   0.6,
+   0.6,
+   0.59
+  ],
+  "roughness": 0.3,
+  "metallic": 0.0,
+  "clearcoat": 0.4,
+  "emissive": [
+   1.0,
+   1.0,
+   0.95
+  ]
+ },
+ "lamp_indicator": {
+  "base": [
+   0.72,
+   0.26,
+   0.01
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1.0,
+   0.45,
+   0.02
+  ]
+ },
+ "interior": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.6,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "interior_col.webp",
+   "normal": "interior_nrm.jpg",
+   "roughness": "interior_rgh.webp"
+  }
+ },
+ "dash": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.7,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "dash_col.webp",
+   "roughness": "dash_rgh.webp"
+  }
+ },
+ "harness": {
+  "base": [
+   0.02,
+   0.02,
+   0.024
+  ],
+  "roughness": 0.85,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "cage": {
+  "base": [
+   0.74,
+   0.73,
+   0.7
+  ],
+  "roughness": 0.4,
+  "metallic": 0.0,
+  "clearcoat": 0.2
+ },
+ "suit": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.88,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "suit_col.webp",
+   "normal": "suit_nrm.jpg",
+   "roughness": "suit_rgh.webp"
+  }
+ },
+ "helmet": {
+  "base": [
+   0.82,
+   0.81,
+   0.77
+  ],
+  "roughness": 0.25,
+  "metallic": 0.0,
+  "clearcoat": 0.8
+ },
+ "visor": {
+  "base": [
+   0.01,
+   0.01,
+   0.012
+  ],
+  "roughness": 0.03,
+  "metallic": 0.0,
+  "clearcoat": 1.0,
+  "opacity": 0.8
+ },
+ "plate": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.42,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "plate_col.webp"
+  }
+ },
+ "lplate": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.55,
+  "metallic": 0.0,
+  "clearcoat": 0.0,
+  "textures": {
+   "color": "lplate_col.webp"
+  },
+  "note": "learner plates and their tape: no lacquer"
+ },
+ "flap": {
+  "base": [
+   0.022,
+   0.022,
+   0.023
+  ],
+  "roughness": 0.75,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "underbody": {
+  "base": [
+   0.026,
+   0.026,
+   0.027
+  ],
+  "roughness": 0.8,
+  "metallic": 0.0,
+  "clearcoat": 0.0
+ },
+ "needles": {
+  "needle_rpm": {
+   "zero_angle": 0.0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "full_value": 9000,
+   "unit": "rpm",
+   "axis": "local Z"
+  },
+  "needle_speed": {
+   "zero_angle": 0.0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "full_value": 240,
+   "unit": "km/h",
+   "axis": "local Z"
+  }
+ }
+}

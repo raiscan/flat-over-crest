@@ -1,7 +1,7 @@
 import type { CarId, Controls, Fit, StageData, VehicleState } from '../contracts';
 import { datan, datan2, dlog } from '../stage/dmath';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
-import { tuningFor, type Tuning } from './tuning';
+import { tuningOf, type Tuning } from './tuning';
 
 export function steerLock(speed: number, steering: Tuning["steering"]) {
   return steering.lock / (1 + steering.speedScale*speed*speed);
@@ -13,8 +13,8 @@ export function homeward({ steer, brake }: Controls): Controls {
   return { steer, throttle: 0, brake: Math.max(.5, brake), handbrake: 0, shiftUp: false, shiftDown: false };
 }
 
-export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit) {
-  const { chassis, driver: cfg, steering, tyres, surfaces } = tuningFor(id,fit);
+export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit | Tuning) {
+  const { chassis, driver: cfg, steering, tyres, surfaces } = tuningOf(id,fit);
   skill = saturate(skill);
   const road = stage.road;
   const plan = new Float64Array(road.count);
@@ -40,7 +40,8 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
     pace(car: VehicleState): number {
       return plan[clamp(Math.round(car.s-road.s0+Math.max(0,car.speed)*cfg.brakePreview),0,road.count-1)];
     },
-    control(car: VehicleState, _dt: number): Controls {
+    /** `haste`: the share of that speed it drives today */
+    control(car: VehicleState, _dt: number, haste = 1): Controls {
       const q = car.quat, x = q[0], y = q[1], z = q[2], w = q[3];
       const heading = datan2(2*(w*y+x*z), 1-2*(x*x+y*y));
       const v = Math.max(0,car.speed);
@@ -59,7 +60,7 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
       const feed = Math.sign(k)*Math.max(0,Math.abs(slip)-Math.abs(k)*chassis.wheelbase*.5);
       const error = wrapPi(psi-heading) + datan2(car.d,l) + feed;
       const steer = datan(chassis.wheelbase*k) + steering.counter[1]*feed + cfg.response*error + cfg.yawDamping*(v*k-car.angVel[1]);
-      const target = plan[Math.min(road.count-1, Math.round(s+v*cfg.brakePreview))] /
+      const target = haste * plan[Math.min(road.count-1, Math.round(s+v*cfg.brakePreview))] /
         (1 + cfg.lineLoss*Math.max(0,Math.abs(car.d)-cfg.lineTolerance) + cfg.angleLoss*Math.abs(error));
       controls.steer = clamp(-steer/steerLock(v,steering), -1, 1);
       controls.throttle = saturate(cfg.maintenance + cfg.throttleGain*(target-v));

@@ -1,0 +1,49 @@
+/** The start line, before anything is paid: the road, the car as it stands there, and what it has on its wheels. The normal game's "Ready?" page offers a garage full of cars and levels of help; here there is one car, and it helps with what it has. */
+import type { Kind } from '../../game/privateer.ts';
+import { suits } from '../../shared/fit.ts';
+import { NEED, PURIST, classOf } from '../../shared/privateer/events.ts';
+import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
+import { ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
+import { SYSTEM, SYSTEMS, purist, setting } from '../../shared/privateer/tech.ts';
+import { h } from '../dom.ts';
+import { LOOK_ICON, type WeatherIcon } from '../format.ts';
+import { stateOf } from './desk.ts';
+import { WHY, remedy, scrutineer } from './events.ts';
+import { Split, capital, listed, many, pounds, roadLine, say, title, type Line, type Row } from './kit.ts';
+import { fittings } from './workshop.ts';
+
+/** a word about the sky, for whoever has not looked up */
+const SKY: Record<WeatherIcon, string> = {
+  rain: 'It has rained cats here since Tuesday. Mind the cats.', mist: 'There is a road in there. People have seen it.', cloudsun: 'It has stopped raining. Nobody knows what to talk about now.',
+  sun: 'Lovely morning for it.', lowsun: 'The sun is very low. Look underneath it.', snow: 'The snowplough was here. It is still here, in the ditch.', night: 'Somebody has turned the light off. Probably the council.',
+};
+
+export class LinePage extends Split {
+  /** what somebody wants to enter */ on: { kind: Kind; id: string } = { kind: 'sprint', id: 'l' };
+  protected lines(): Row[] {
+    const { sh, sh: { book, ctx }, on: { kind, id } } = this, m = book.motor, units = ctx.settings().units, roads = book.roads({ kind, id }), road = roads[0]!, fee = book.fee(kind, id), why = book.bar(kind, id), name = book.nameOf({ kind, id }), cls = kind === 'sprint' ? book.sprint.cls : classOf(id);
+    const rows: Row[] = [{ head: name, right: roads.length > 1 ? `Road 1 of ${roads.length}` : '' },
+      { id: 'go', cls: 'big', k: `Out to ${road.name}`, note: why && why !== 'money' ? WHY[why] : roadLine(road, units), v: pounds(fee),
+        card: () => ({ body: [title(road.name, roadLine(road, units)), say(m && !why ? this.word(m) : why === 'money' ? 'The club takes cash. The club takes only cash.' : 'Not like this.', 'quote'), ...(why === 'scrutineer' ? scrutineer(cls, m) : []), m && !why ? say(`That leaves ${pounds(book.money - fee)} in the tin, for whatever falls off.`) : null, roads.length > 1 ? say(`Then ${listed(roads.slice(1).map(r => r.name))}, with ${cls.minutes} minutes in the service park before each.`, 'dim') : null],
+          buttons: [why === 'scrutineer' ? remedy(sh, cls) : why ? { label: why === 'money' ? `${pounds(fee - book.money)} short` : WHY[why], off: true, act: () => {} } : { label: `Pay ${pounds(fee)}, and go`, act: () => this.go() }] }) }];
+    if (m) {
+      const known = troubles(m).filter(f => m.known.includes(f)), helps = SYSTEMS.filter(s => setting(m, s)), turn = (d: -1 | 1) => { const n = book.motors.length; book.choose((book.chosen + d + n) % n); sh.show(null); this.redraw(); };
+      rows.push({ head: 'As it stands here' },
+        { id: 'car', k: `${m.year} ${nameOf(m.id)}`, note: `${stateOf(m)}. To the garage?`, v: known.length ? h('span', 'sig', WEAR_WORD(Math.max(...known.map(f => ill(m, f))))) : book.motors.length > 1 ? `${book.chosen + 1} of ${book.motors.length}` : '', ...(book.motors.length > 1 ? { turn } : {}), ok: () => sh.go('garage'),
+          card: () => ({ body: [title(`${m.year} ${nameOf(m.id)}`, stateOf(m)), known.length ? h('ul', 'pv-checks one', ...known.slice(0, 5).map(f => h('li', '', `${FAULT[f].name}: ${WEAR_WORD(ill(m, f))}`))) : say('It ticks over, and looks at the road.')] }) },
+        ...fittings(sh, m, () => this.redraw(), road).map((l): Line => ({ ...l, ok: () => sh.go('setup', l.id) })),
+        { id: 'helps', k: 'What helps you', note: helps.length ? helps.map(s => SYSTEM[s].short).join(', ') : `Nothing. That pays ${Math.round(PURIST * 100)}% more`, v: helps.length ? '' : 'Unaided', ok: () => sh.go('setup', 'abs'), card: () => ({ body: [title(helps.length ? capital(many(helps.length, 'helper')) : 'Nobody but you'), say(purist(m) ? 'Whatever could help is switched off, or was never there. The old hands add a tenth to the prize for that.' : 'What this car has and what is switched on. Everything can be switched off, and then the prize is a tenth higher.')] }) });
+    }
+    return [...rows, { id: 'home', k: 'Not today', cls: 'mild', note: 'Nothing is paid yet', ok: () => sh.go('events', kind === 'sprint' ? 'sprint' : id) }];
+  }
+  /** what one ought to hear before it is too late */
+  private word(m: NonNullable<Split['sh']['book']['motor']>): string {
+    const { kind, id } = this.on, road = this.sh.book.roads({ kind, id })[0]!, want = suits(road).tyres, bad = troubles(m).filter(f => m.known.includes(f) && ill(m, f) >= 0.55), tyres = m.parts.tyres ?? 0;
+    if (tyres > 1 && m.fit.tyres !== 'team' && m.fit.tyres !== want) return 'Those tyres are for another road.'; if (bad.length) return `The ${FAULT[bad[0]!].name.toLowerCase()} will not get better on the way.`;
+    if (ill(m, 'tyres') >= TROUBLE) return 'There is not much left on those tyres.'; if (!tyres && want === 'snow') return 'Road tyres, on that? You are braver than you look.'; return ['Straps tight. Windows up.', SKY[LOOK_ICON[road.look]], 'The one before you has not come back yet. He will.', SKY[LOOK_ICON[road.look]]][this.sh.book.week % 4]!;
+  }
+  /** pays, and off it goes; or hears what the scrutineer has found */
+  private go(): void {
+    const { book, ctx } = this.sh, got = book.enter(this.on.kind, this.on.id); if (!got) return; if ('found' in got) { ctx.host.sound('penalty'); ctx.toast(NEED[got.found[0] === 'sills' ? 'sills' : 'exhaust'].no); this.redraw(); return; } this.sh.changed(); ctx.host.privateer.drive();
+  }
+}

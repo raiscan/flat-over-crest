@@ -18,7 +18,7 @@ function paper() {
   return { ctx: ctx as unknown as BaseAudioContext, nodes };
 }
 
-const sounds = Object.fromEntries(CARS.map(car => [car, { cabinHz: 1200, cabinTail: 0.7, tail: 1, body: 1, outsideHz: 9000, bang: [0.6, 1] } satisfies CarSound])) as unknown as Record<CarId, CarSound>;
+const sounds = Object.fromEntries(CARS.map(car => [car, { cabinHz: 1200, cabinTail: 0.7, tail: 1, body: 1, outsideHz: 9000 } satisfies CarSound])) as unknown as Record<CarId, CarSound>;
 async function scene() {
   const { ctx, nodes } = paper(), cues: string[] = [], bank = {} as AudioBuffer;
   const library = { get: () => bank, decode: async () => bank } as unknown as AudioLibrary;
@@ -48,7 +48,7 @@ test('the other car is heard where it is: side, distance, and higher while it co
 test('its horn and knocks are heard, a bump between the two only once, and nothing when it is gone', async () => {
   const { other, rival, frame, events, cues, nodes, hear } = await scene(); hear(3);
   events.push({ type: 'impact', kind: 3, speed: 6, pos: [0, 0, 1.5], normal: [0, 0, 1] }); hear(3); expect(cues).toEqual([]);
-  events[0] = { type: 'impact', kind: 3, speed: 6, pos: [0, 0, 40], normal: [0, 0, 1] }; events.push({ type: 'backfire' }); hear(41); expect(cues).toEqual(['barrier', 'backfire']);
+  events[0] = { type: 'impact', kind: 3, speed: 6, pos: [0, 0, 40], normal: [0, 0, 1] }; hear(41); expect(cues).toEqual(['barrier']);
   rival.horn = true; expect(nodes.Oscillator).toBeUndefined(); hear(3); expect(nodes.Oscillator.length).toBeGreaterThan(0);
   const count = nodes.Oscillator.length; other.hush(2); for (const gain of nodes.Gain.slice(0, 4)) expect(gain.gain.value).toBe(0);
   rival.horn = false; other.update(rival, frame, 3); expect(nodes.Oscillator.length).toBe(count);
@@ -56,13 +56,13 @@ test('its horn and knocks are heard, a bump between the two only once, and nothi
 
 test('two engines need the worklet only once, and one that is switched off is silent', async () => {
   let text = '', loads = 0, made = 0; const before = (globalThis as any).AudioWorkletNode;
-  (globalThis as any).AudioWorkletNode = class { parameters = { get: () => new Param() }; constructor() { made++; } connect() {} };
+  (globalThis as any).AudioWorkletNode = class { port = {}; parameters = { get: () => new Param() }; constructor() { made++; } connect() {} };
   try {
     const ctx = { audioWorklet: { addModule: async (url: string) => { loads++; text = await (await fetch(url)).text(); } } } as unknown as BaseAudioContext, none = async () => { throw new Error('no recordings wanted'); };
     await createEngine(ctx, {} as AudioNode, {} as AudioNode, none); await createEngine(ctx, {} as AudioNode, {} as AudioNode, none);
   } finally { (globalThis as any).AudioWorkletNode = before; }
   expect(loads).toBe(1); expect(made).toBe(2);
-  let Engine: any; new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', text)(class {}, (_: string, c: any) => { Engine = c; }, 48000);
-  const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
+  let Engine: any; new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', text)(class { port = { postMessage() {} }; }, (_: string, c: any) => { Engine = c; }, 48000);
+  const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], shift: [0], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
   expect(run(5000)).toBeGreaterThan(1); expect(run(0)).toBe(0);
 });

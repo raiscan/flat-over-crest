@@ -47,6 +47,8 @@ export interface StageSpec {
   length: number;
   /** 0 = wide and flowing, 1 = narrow, twisty and bumpy */
   difficulty: number;
+  /** how high the biggest ramp is; 1.12 is the usual one */
+  leap?: number;
 }
 
 /** What a tyre (or a boot) is touching. */
@@ -164,7 +166,7 @@ export interface PropPlacement {
   seed?: number;
 }
 
-export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8 } as const;
+export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10 } as const;
 export type HitKind = (typeof Hit)[keyof typeof Hit];
 
 /** Things the car can touch. People are never in here: they always get out of the way. */
@@ -302,6 +304,8 @@ export interface VehicleState {
   handbrake: number;
   /** 0..1 */
   boost: number;
+  /** an electric car: what its motors do, 1 all the push they have .. -1 all they can put back into the battery. `rpm` is how fast they turn */
+  power?: number;
   limiter: boolean;
   /** -1 reverse, 0 neutral, 1..6 */
   gear: number;
@@ -321,12 +325,13 @@ export type SimEvent =
   | { type: 'splash'; size: number; pos: Vec3 }
   | { type: 'shift'; from: number; to: number }
   | { type: 'backfire' }
+  /** a Scandinavian flick, and the tail has come round */ | { type: 'flick' }
   | { type: 'scrape'; speed: number; pos: Vec3; surface: SurfaceId };
 
 export interface Vehicle {
   readonly state: VehicleState;
-  /** put the car on the road at s, standing still and facing along it */
-  place(s: number, d?: number): void;
+  /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down */
+  place(s: number, d?: number, again?: boolean): void;
   /** null, as at the beginning: what the computer drives with. The medal times come from there */
   setAids(aids: Aids | null): void;
   setAutoGears(on: boolean): void;
@@ -360,6 +365,7 @@ export interface AudioFrame {
   paused: boolean;
   /** the other player's car */
   rival?: RivalFrame | null;
+  /** something small on the car is being moved by a motor of its own (the spoiler, `Popup.way`): 1 up, -1 down, 0 or nothing when it rests */ servo?: number;
 }
 
 export type UiSound = 'move' | 'select' | 'back' | 'count' | 'go' | 'split' | 'medal' | 'finish' | 'penalty' | 'record' | 'shutter' | 'coin' | 'prize';
@@ -376,6 +382,7 @@ export interface GameAudio {
   setHorn(kind: HornKind): void;
   update(dt: number, frame: AudioFrame): void;
   event(e: SimEvent): void;
+  thud(t: Thud): void;
   /** co-driver: say these clips one after the other. `urgent` cuts off whatever is being said, also if there are no clips. */
   speak(clips: string[], urgent?: boolean, beat?: number): void;
   /** whose voice that is; may be called again at any time, also in the middle of a stage */
@@ -387,6 +394,12 @@ export interface GameAudio {
   ui(sound: UiSound): void;
   /** one short blast on the horn of the chosen car (garage) */
   honk(kind?: HornKind): void;
+  /** garage: the engine of the car on show runs on the spot; every frame, `loud` 0..1, `servo` as in AudioFrame. null: it is off. Call that every frame too: it takes a moment to die away */
+  rev(id: CarId | null, car?: VehicleState, loud?: number, servo?: number): void;
+  /** ... and its starter turns, once */
+  crank(): void;
+  /** how hard it has banged in the exhaust since the last call, 0..1: our engine, or the other player's. Whoever draws the flames asks */
+  bang(other?: boolean): number;
   music(track: 'menu' | 'results' | 'none'): void;
   setVolumes(v: Volumes): void;
 }
@@ -395,9 +408,9 @@ export interface GameAudio {
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
-/** Every car the game knows: two rally saloons, two golden supercars prepared for gravel, six rally legends that never existed.
- *  Ghosts remember a car by its place in this list, so new ones go to the end. */
-export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram'] as const;
+/** Every car the game knows: two rally saloons, two golden supercars prepared for gravel, six rally legends that never existed, the old
+ *  banger every career begins with, a farm tractor, two quick little hatchbacks pulled by their front wheels, a white van and an ice-cream van, a round coupé whose spoiler pops up, and one that runs on electricity. Ghosts remember a car by its place in this list, so new ones go to the end. */
+export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep'] as const;
 export type CarId = (typeof CARS)[number];
 
 /** the three colours of a painted car, as #rrggbb */
@@ -405,7 +418,7 @@ export interface Paint { primary: string; secondary: string; accent: string }
 /** What is stuck on over the paint, in the order of the page they are chosen on. */
 export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes'] as const;
 export type WrapId = (typeof WRAPS)[number];
-export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId }
+export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
 
 export const TYRES = ['gravel', 'road', 'snow'] as const;
 export type TyreId = (typeof TYRES)[number];
@@ -436,13 +449,18 @@ export interface CarSpec {
   /** metres: distance between the axles, between the middles of the tyres of one axle, and the tyre's outer radius. Wheel centres are at
    *  x = +-track / 2, z = -+wheelbase / 2, y = radius when standing still */
   wheelbase: number; track: number; radius: number; /** half the width of the tyre */ tyre: number;
-  /** length, width, height of the body */ size: Vec3;
+  /** a tractor: radius of the tyres at the back and half their width. They have bars like garden steps; smooth ones for the road and chains for the snow are made in src/gfx/farmtyres.ts */ rear?: [radius: number, tyre: number];
+  /** width, height, length of the body */ size: Vec3; /** metres above the ground: something sits on the roof, and this is how high it reaches */ top?: number;
   /** the driver's eyes, car space */ eye: Vec3; /** how far below the horizon the driver looks, metres at 20 m (1.15 when not given) */ gaze?: number;
-  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[];
+  /** a van: where the camera on the bonnet stands, metres up and metres ahead of the middle. For all others it follows from their size */ lid?: [up: number, ahead: number];
+  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[]; /** they point at the sky */ up?: true;
+  /** where a rope is tied on, car space: something bounces along behind (src/gfx/tow.ts), and the cameras stand back to see it */ hook?: Vec3;
   /** 'colours': painted in the player's three colours. 'metals': real gold, silver and bronze (Settings.metal says which leads). 'gold': always gold */
   paint: 'colours' | 'metals' | 'gold';
   /** rpm where the limiter cuts in: the end of the red sector */ limit: number;
+  /** no engine, no gears, no pipes: motors that also charge the battery. The picture shows a power bar and "D" */ electric?: true;
   /** doors that swing up (hinges in the model's car.json); shown off in the garage */ doors?: true;
+  /** a blade on the tail that comes up with speed (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
   /** the colours it left the works in */ works: Paint;
   /** still being built: the game can load it, players do not see it */ soon?: true;
 }
@@ -457,6 +475,14 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   fubuki: { maker: 'Kitami', name: 'Fubuki', line: 'Blue like the evening, gold wheels, a deep rumble.', wheelbase: 2.52, track: 1.54, radius: 0.325, tyre: 0.105, size: [1.77, 1.4, 4.34], eye: [0.36, 1.1, 0.2], pipes: [[0.47, 0.222, 2.24]], paint: 'colours', limit: 7800, works: { primary: '#0b2c8c', secondary: '#ffc814', accent: '#f4f6fa' } },
   oni: { maker: 'Tanigawa', name: 'Oni', line: 'An angry face and a big wing. It bangs like fireworks.', wheelbase: 2.51, track: 1.53, radius: 0.325, tyre: 0.105, size: [1.77, 1.42, 4.35], eye: [0.36, 1.12, 0.2], pipes: [[0.5, 0.272, 2.236]], paint: 'colours', limit: 7600, works: { primary: '#d32a26', secondary: '#f1efe6', accent: '#23242a' } },
   baram: { maker: 'Sorak', name: 'Baram', line: 'The newest of them all: big wings and an electric push.', wheelbase: 2.63, track: 1.62, radius: 0.325, tyre: 0.115, size: [1.87, 1.41, 4.07], eye: [0.36, 1.1, 0.12], pipes: [[0.3, 0.322, 2.03]], paint: 'colours', limit: 8500, works: { primary: '#9ccbe6', secondary: '#17203a', accent: '#f04e23' } },
+  pip: { maker: 'Wade', name: 'Pip', line: 'Old, small and brave. One of its doors comes from another car.', wheelbase: 2.25, track: 1.31, radius: 0.285, tyre: 0.08, size: [1.56, 1.38, 3.5], eye: [0.33, 1.11, 0.16], pipes: [[-0.42, 0.24, 1.72]], paint: 'colours', limit: 6400, works: { primary: '#c9b27c', secondary: '#3d6f9e', accent: '#7d4a3a' } },
+  bull: { maker: 'Lambkin', name: 'The Bull', line: 'A farm tractor with a V8. The horse comes along for the ride.', wheelbase: 2.1, track: 1.5, radius: 0.42, tyre: 0.085, rear: [0.68, 0.19], size: [1.92, 2.1, 3.38], eye: [0, 1.72, 0.62], gaze: 1.5, pipes: [[-0.31, 1.98, -0.42], [0.31, 1.98, -0.42]], up: true, hook: [0, 0.46, 1.8], paint: 'colours', limit: 5800, works: { primary: '#1d1b1e', secondary: '#b8321f', accent: '#f0a21e' } },
+  bogey: { maker: 'Folk', name: 'Bogey', line: 'Green, square and cheeky. The front wheels do all the work.', wheelbase: 2.47, track: 1.42, radius: 0.3, tyre: 0.0925, size: [1.69, 1.4, 3.98], eye: [0.345, 1.12, 0.17], pipes: [[-0.46, 0.24, 1.98]], paint: 'colours', limit: 7400, works: { primary: '#2c7a3f', secondary: '#1f2123', accent: '#d8352b' } },
+  citizen: { maker: 'Honcho', name: 'Citizen', line: 'Light as a feather, and it sings all the way to the top.', wheelbase: 2.62, track: 1.47, radius: 0.31, tyre: 0.0975, size: [1.72, 1.37, 4.18], eye: [0.355, 1.09, 0.19], pipes: [[0.47, 0.24, 2.09]], paint: 'colours', limit: 8600, works: { primary: '#f1efe6', secondary: '#c3221f', accent: '#23242a' } },
+  errand: { maker: 'Wade', name: 'Errand', line: 'An empty white van, always late. Its tail likes to overtake.', wheelbase: 2.69, track: 1.6, radius: 0.33, tyre: 0.0975, size: [1.93, 2.0, 4.55], eye: [0.42, 1.6, -0.5], lid: [1.4, 1.42], pipes: [[-0.6, 0.3, 2.36]], paint: 'colours', limit: 6200, works: { primary: '#eceeea', secondary: '#2a2d31', accent: '#d9482b' } },
+  dripper: { maker: 'Wade', name: 'Big Dripper', line: 'Ice cream in a hurry. The horn sings and the cone wobbles.', wheelbase: 2.69, track: 1.6, radius: 0.33, tyre: 0.0975, size: [1.98, 2.42, 4.75], top: 3.23, eye: [0.42, 1.6, -0.5], lid: [1.36, 1.42], pipes: [[-0.6, 0.3, 2.56]], paint: 'colours', limit: 6400, works: { primary: '#fff0d8', secondary: '#ee8fab', accent: '#78cbbb' } },
+  teatime: { maker: 'Hollbach', name: 'Teatime', line: 'Round and neat. Go fast, and a spoiler pops up at the back!', wheelbase: 2.47, track: 1.58, radius: 0.325, tyre: 0.11, size: [1.86, 1.34, 4.18], eye: [0.345, 1.06, 0.065], gaze: 1.5, pipes: [[-0.46, 0.27, 2.09], [0.46, 0.27, 2.09]], paint: 'colours', limit: 7800, pops: true, works: { primary: '#f1efe8', secondary: '#c8201e', accent: '#2a2c31' } },
+  twostep: { maker: 'Maypole', name: 'Twostep', line: 'No engine, two motors. It whispers, and then it is gone.', wheelbase: 2.735, track: 1.6, radius: 0.335, tyre: 0.115, size: [1.87, 1.46, 4.6], eye: [0.37, 1.13, 0.12], pipes: [], electric: true, paint: 'colours', limit: 14000, works: { primary: '#1b1e27', secondary: '#29c7b8', accent: '#ff8a3c' } },
 };
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
@@ -521,7 +547,10 @@ export interface SceneFrame {
   ghost: CarPose | null;
   /** the other player's car, solid and real */
   rival?: RivalFrame | null;
-  lights: { head: boolean; brake: boolean; reverse: boolean };
+  lights: { head: boolean; brake: boolean; reverse: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
+  /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
+  /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;
+  /** blue smoke from the exhaust and steam from the bonnet, 0..1 */ fumes?: readonly [number, number];
   /** the horn is sounding: spectators wave and jump */
   horn: boolean;
   /** what happened since the last picture: dust, splashes, sparks, loosened panels */
@@ -536,7 +565,15 @@ export interface SceneFrame {
   doors: boolean;
   /** the tyres on the car, and whether the player picked them: those wear a ring in the colour of their kind */
   tyres: TyreId; ringed: boolean;
+  /** L-plates on: nobody has a licence yet */ learner?: boolean;
+  /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
+  /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
+  reel?: Reel | null;
 }
+export interface Reel { time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown }
+
+/** a sound of something light that was knocked over or has just come down; the names are those in assets/audio/effects.json */
+export interface Thud { what: 'fence' | 'straw' | 'board' | 'pole' | 'tape' | 'dropwood' | 'dropboard' | 'dropstraw'; /** m/s */ speed: number; pos: Vec3 }
 
 /** The graphics side as the game sees it: `createWorld(canvas)` in src/gfx/index.ts. */
 export interface WorldView {
@@ -554,8 +591,10 @@ export interface WorldView {
   carReady(whole?: boolean): Promise<void>;
   /** brings the other cars over the line ahead of time, for whoever opens the garage */
   fetchCars(): void;
-  /** clean, undamaged car, no tyre marks, no dust in the air */
-  resetCar(): void;
+  /** clean, undamaged car, no tyre marks, no dust in the air. `again`: a new run, so whatever was knocked over stands again */
+  resetCar(again?: boolean): void;
+  /** what was knocked over or came down beside the road in the last picture */
+  readonly thuds: readonly Thud[];
   /** the car alone in the garage, clean and whole, whether a stage is loaded, loading or being driven; false while there is no car to show yet */
   garage(scene: SceneFrame): boolean;
   /** the car that is really there: another than the chosen one for the moment it takes to bring that in */

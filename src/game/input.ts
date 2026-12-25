@@ -286,6 +286,11 @@ export class GameInput {
 
   private get hand(): Hand | undefined { return this.active ? this.pads.get(this.active.index) : undefined; }
 
+  /** garage: how far the pedal is down, 0..1. The key counts only if it was pressed there */
+  get foot(): number {
+    return this.device === 'gamepad' ? this.hand?.state.rt ?? 0 : Number(this.keys.get('KeyR') === 'garage');
+  }
+
   get horn(): boolean {
     if (this.device === 'touch') return this.ui.touch.active && this.ui.touch.horn;
     if (this.device === 'keyboard') return this.keys.has('KeyB');

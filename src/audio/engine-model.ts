@@ -1,7 +1,9 @@
 import type { CarId } from '../contracts';
+import { makeMotorModel, type MotorVoice } from './motor-model';
 
-interface EngineVoice {
+export interface EngineVoice {
   cylinders: number;
+  /** in the order of firing: milliseconds through each cylinder's own pipe to where the pipes meet, and how much arrives there */
   runners: number[];
   transmission: number[];
   pulseMs: number;
@@ -21,13 +23,33 @@ interface EngineVoice {
   turbos: number;
   mesh: number;
   bass: number;
+  /** how loud the exhaust is as a whole */ level?: number;
+  /** how much steeper the front of a pulse gets under load, 0 to 1 */ edge?: number;
+  /** pulses get shorter as the revs climb (exponent) */ shrink?: number;
+  /** a resonance that climbs with the revs: Hz when standing, Hz more every 1000 rpm, damping, strength; and the rpm where it wakes up */ howl?: [number, number, number, number, number?];
+  /** takes the rumble out: 0 to 1 */ lean?: number;
+  /** torn gas under load */ rasp?: number;
+  /** the note of the turbine: Hz when idle, Hz at full boost, level; and how long it takes to speed up and to run down, ms */ whistle?: [number, number, number, number, number];
+  /** no dump valve: the compressor surges when the foot comes off. Level, beats a second at first and at last, seconds */ surge?: [number, number, number, number];
+  /** a dump valve: level, Hz, seconds */ valve?: [number, number, number];
+  /** petrol burnt in the exhaust while the foot is off, to keep the turbine awake: level, bangs a second, seconds */ antilag?: [number, number, number];
+  /** bangs when the foot comes off: level, seconds later */ pops?: [number, number][];
+  /** a bang at an upshift under boost */ bang?: number;
+  /** a crack at every upshift */ crack?: number;
+  /** a gearbox so quick that half of the cylinders go off late at every upshift: how hard, seconds */ brap?: [number, number];
+  /** an electric motor on the gearbox: how loud it whines */ motor?: number;
+  /** no turbocharger in the way: from so many rpm on, under load, the pulses tear. rpm, how much */ tear?: [number, number];
+  /** how loud valves, chain and everything loose clatter */ rattle?: number;
+  /** a second, wilder camshaft: rpm where it takes over, rpm where it lets go again, how much more air it lets through */ cam?: [number, number, number];
+  /** no engine at all: motor-model.ts makes the sound, out of these numbers and none of the others */ electric?: MotorVoice;
 }
 
 const vesper: EngineVoice = {
-  cylinders: 4, runners: [0.92, 2.53, 1.13, 2.21], transmission: [1.13, 0.79, 1.08, 0.85],
+  cylinders: 4, runners: [0.92, 2.53, 1.13, 2.21], transmission: [1.11, 0.84, 1.06, 0.83],
   pulseMs: 4.8, pressureScale: 1, riseMs: 0.13, decayMs: 0.66, reboundMs: 1.65,
   pipeMs: 4.9, shellMs: 2.55, pipeReflect: 0.61, collectorDamping: 0.56, intake: 0.67,
   jitter: 108, roughness: 0.14, loadMs: 11, spoolMs: 65, turbos: 1, mesh: 1, bass: 0,
+  valve: [1, 1500, 0.34], bang: 0.55,
 };
 
 export const engineVoices: Record<CarId, EngineVoice> = {
@@ -36,97 +58,202 @@ export const engineVoices: Record<CarId, EngineVoice> = {
     ...vesper, runners: [0.68, 3.53, 0.94, 2.94], transmission: [1.26, 0.72, 1.12, 0.77],
     pressureScale: 1.11, pipeMs: 5.8, pipeReflect: 0.72, jitter: 165, roughness: 0.21,
     mesh: 0.94, bass: 0.13,
+    valve: [0.75, 1350, 0.34], pops: [[0.8, 0.035], [0.55, 0.151], [0.36, 0.265]], bang: 0.7, edge: 0.35, rasp: 1,
   },
+  // Sixteen on four turbos: perfectly even, all of it low, and a long sigh.
   trophee: {
-    cylinders: 16, runners: [1.1, 1.81, 2.22, 1.72], transmission: [1.59, 0.86, 0.51, 0.9],
-    pulseMs: 1.42, pressureScale: 1.16, riseMs: 0.25, decayMs: 0.62, reboundMs: 1.35,
-    pipeMs: 7.6, shellMs: 4.35, pipeReflect: 0.53, collectorDamping: 0.94, intake: 0.21,
-    jitter: 37, roughness: 0.046, loadMs: 21, spoolMs: 128, turbos: 4, mesh: 0.48, bass: 1.62,
+    cylinders: 16, runners: [0.814, 1.6, 2.03, 1.6], transmission: [0.976, 0.502, 0.5, 1.54],
+    pulseMs: 1.21, pressureScale: 1.16, riseMs: 0.25, decayMs: 0.46, reboundMs: 0.71,
+    pipeMs: 8.24, shellMs: 4.35, pipeReflect: 0.648, collectorDamping: 0.561, intake: 0.21,
+    jitter: 37, roughness: 0.046, loadMs: 21, spoolMs: 128, turbos: 4, mesh: 0.48, bass: 1.5,
+    valve: [2.6, 620, 1.05], bang: 0, edge: 0.25, whistle: [240, 1150, 0.036, 240, 700], level: 0.66,
   },
+  // Two banks of five that breathe a little differently: the scream is five beats a turn, and under it two and a half.
   dorata: {
     cylinders: 10,
-    runners: [0.82, 0.86, 0.93, 0.85, 0.87, 0.9, 0.82, 0.96, 0.89, 0.85],
-    transmission: [1.02, 0.96, 1.04, 1, 0.99, 1.02, 0.98, 1.04, 0.96, 0.99],
-    pulseMs: 1.65, pressureScale: 1.17, riseMs: 0.054, decayMs: 0.41, reboundMs: 0.78,
-    pipeMs: 2.75, shellMs: 1.41, pipeReflect: 0.56, collectorDamping: 0.39, intake: 0.63,
+    runners: [0.717, 0.854, 0.747, 0.834, 0.697, 0.884, 0.737, 0.824, 0.687, 0.874],
+    transmission: [1.3, 0.7, 1.33, 0.686, 1.26, 0.721, 1.33, 0.693, 1.29, 0.7],
+    pulseMs: 2.4, pressureScale: 1.17, riseMs: 0.054, decayMs: 0.8, reboundMs: 0.5,
+    pipeMs: 3.75, shellMs: 1.41, pipeReflect: 0.414, collectorDamping: 0.39, intake: 0.63,
     jitter: 51, roughness: 0.06, loadMs: 4.5, spoolMs: 65, turbos: 0, mesh: 0.59, bass: 0.02,
+    pops: [[0.75, 0.016], [0.45, 0.107]], crack: 0.95, edge: 0.8, shrink: 0.279, howl: [500, 160, 0.911, 0.293], level: 0.58,
   },
   // Six cylinders across the car, open trumpets behind the seats: hoarse below, a howl above.
   lama: {
-    cylinders: 6, runners: [0.8, 1.42, 0.88, 1.36, 0.84, 1.48], transmission: [1.12, 0.84, 1.06, 0.88, 1.09, 0.82],
-    pulseMs: 2.55, pressureScale: 1.2, riseMs: 0.062, decayMs: 0.46, reboundMs: 0.92,
-    pipeMs: 3.3, shellMs: 1.62, pipeReflect: 0.63, collectorDamping: 0.42, intake: 0.86,
+    cylinders: 6, runners: [0.949, 0.738, 0.999, 0.698, 0.919, 0.788], transmission: [1.3, 0.65, 1.26, 0.67, 1.34, 0.63],
+    pulseMs: 3.58, pressureScale: 1.2, riseMs: 0.062, decayMs: 0.25, reboundMs: 1.8,
+    pipeMs: 3.33, shellMs: 1.62, pipeReflect: 0.165, collectorDamping: 0.75, intake: 0.86,
     jitter: 86, roughness: 0.1, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.72, bass: 0.06,
+    pops: [[0.6, 0.014], [0.42, 0.1], [0.28, 0.17]], crack: 0.5, edge: 0.85, shrink: 0.466, howl: [600, 40, 0.45, 0.192], rasp: 1.2, level: 0.66,
   },
-  // Four equal pipes: a tight, even growl.
+  // Four pipes of nearly one length, and slow, round pulses: a tight, warm growl.
   dado: {
-    ...vesper, runners: [1.32, 1.46, 1.4, 1.37], transmission: [1.03, 0.96, 1.02, 0.97],
-    pulseMs: 4.3, pressureScale: 1.05, riseMs: 0.11, decayMs: 0.61, pipeMs: 4.15, shellMs: 2.2, pipeReflect: 0.66,
-    collectorDamping: 0.48, intake: 0.74, jitter: 72, roughness: 0.1, mesh: 0.9, bass: 0.04,
+    ...vesper, runners: [1.1, 1, 1.37, 1], transmission: [0.977, 0.85, 1.2, 0.85],
+    pulseMs: 8, pressureScale: 1.05, riseMs: 0.9, decayMs: 2.2, pipeMs: 4.7, shellMs: 2.2, pipeReflect: 0.348,
+    collectorDamping: 0.716, intake: 0.74, jitter: 72, roughness: 0.1, mesh: 0.9, bass: 0.104,
+    valve: [0.95, 1750, 0.26], pops: [[0.4, 0.12], [0.3, 0.2], [0.22, 0.33], [0.16, 0.42]], bang: 0.55, reboundMs: 1.21,
+    edge: 0.3, shrink: 0.3, whistle: [320, 1650, 0.042, 240, 520], level: 0.78,
   },
-  // Five cylinders never come out even: the warble everybody knows.
+  // Five in a row on one huge turbo: they never come out even, and the pipe howls higher the faster they turn.
   bock: {
-    cylinders: 5, runners: [0.86, 2.18, 1.22, 1.94, 1.04], transmission: [1.24, 0.74, 1.1, 0.8, 1.02],
-    pulseMs: 3.7, pressureScale: 1.2, riseMs: 0.085, decayMs: 0.57, reboundMs: 1.3,
-    pipeMs: 4.5, shellMs: 2.05, pipeReflect: 0.74, collectorDamping: 0.44, intake: 0.7,
-    jitter: 128, roughness: 0.17, loadMs: 9, spoolMs: 90, turbos: 1, mesh: 0.86, bass: 0.1,
+    // Fires 1-2-4-5-3 into one collector at the third pipe: the outer pipes are long, the middle one short.
+    cylinders: 5, runners: [1.59, 1.09, 1.17, 1.69, 1.45], transmission: [0.6, 0.6, 0.763, 0.6, 1.35],
+    pulseMs: 4.2, pressureScale: 1.02, riseMs: 0.14, decayMs: 1, reboundMs: 1.1,
+    pipeMs: 2.83, shellMs: 2.05, pipeReflect: 0.412, collectorDamping: 0.345, intake: 0.7,
+    jitter: 110, roughness: 0.12, loadMs: 9, spoolMs: 90, turbos: 1, mesh: 0.86, bass: 0,
+    edge: 0.75, shrink: 0.45, howl: [150, 52, 0.8, 0.45], rasp: 1.5,
+    whistle: [260, 1750, 0.05, 420, 1100], surge: [1.5, 21, 7.5, 1.15], antilag: [0.62, 7, 0.8], bang: 0.85, level: 1.02,
   },
-  // A flat four breathing through pipes of very different length: a slow, deep rumble.
+  // A flat four breathing through pipes of very different length.
   fubuki: {
-    ...vesper, runners: [0.62, 4.1, 0.96, 3.62], transmission: [1.34, 0.7, 1.2, 0.74],
-    pressureScale: 1.13, pipeMs: 6.6, shellMs: 2.95, pipeReflect: 0.7, collectorDamping: 0.63, intake: 0.52,
-    jitter: 140, roughness: 0.17, mesh: 0.8, bass: 0.27,
+    // Fires 1-3-2-4: two through short pipes on the right, then two through long ones from the left. That is the burble.
+    ...vesper, runners: [1.1, 1.2, 3.42, 3.28], transmission: [0.968, 1.07, 0.982, 0.822],
+    pulseMs: 6.2, pressureScale: 1.05, riseMs: 0.4, decayMs: 1.6, reboundMs: 3,
+    pipeMs: 6.32, shellMs: 2.95, pipeReflect: 0.534, collectorDamping: 0.81, intake: 0.52,
+    jitter: 150, roughness: 0.17, mesh: 0.8, bass: 0.4, edge: 0.35, shrink: 0.3,
+    whistle: [420, 2050, 0.028, 190, 420], valve: [1.5, 1150, 0.42], bang: 0.62,
   },
-  // Four in a row with fuel burning in the manifold: hard edges, nervous.
+  // Four in a row with fuel burning in the manifold: even, hard and angry.
   oni: {
-    ...vesper, runners: [1.02, 1.3, 1.12, 1.24], transmission: [1.12, 0.92, 1.06, 0.94],
-    pulseMs: 4, pressureScale: 1.17, riseMs: 0.078, decayMs: 0.53, reboundMs: 1.4, pipeMs: 5.3, shellMs: 2.4, pipeReflect: 0.77,
-    collectorDamping: 0.4, intake: 0.6, jitter: 188, roughness: 0.25, spoolMs: 40, mesh: 1.05, bass: 0.08,
+    // Fires 1-3-4-2 through four pipes of one length: nothing between the beats, and nothing to soften them.
+    ...vesper, runners: [1.05, 0.973, 1.08, 1.01], transmission: [1.15, 0.953, 1.11, 0.85],
+    pulseMs: 3.6, pressureScale: 1.1, riseMs: 0.09, decayMs: 0.25, reboundMs: 1.8, pipeMs: 1.4, shellMs: 1.75, pipeReflect: 0.0668,
+    collectorDamping: 0.68, intake: 0.6, jitter: 120, roughness: 0.16, spoolMs: 40, mesh: 1.05, bass: 0,
+    edge: 0.8, shrink: 0.3, lean: 0, rasp: 1, howl: [600, 31.9, 0.903, 0.368],
+    whistle: [520, 2500, 0.03, 130, 600], valve: [1.25, 2500, 0.17], antilag: [0.8, 13, 1.25], bang: 0.85, level: 0.88,
   },
-  // Small, highly strung, half of the song is gears and an electric motor.
+  // Small, highly strung and not quite even; the rest of the song is gears and an electric motor.
   baram: {
-    ...vesper, runners: [0.94, 1.12, 1.02, 1.08], transmission: [1.06, 0.95, 1.03, 0.97],
-    pulseMs: 3.3, pressureScale: 1.1, riseMs: 0.07, decayMs: 0.5, reboundMs: 1.1, pipeMs: 3.7, shellMs: 1.85, pipeReflect: 0.69,
-    collectorDamping: 0.42, intake: 0.5, jitter: 66, roughness: 0.12, loadMs: 7, spoolMs: 45, mesh: 1.75, bass: 0.03,
+    ...vesper, runners: [2.08, 1.94, 1.97, 1.89], transmission: [1.36, 0.68, 1.34, 0.7],
+    pulseMs: 3.4, pressureScale: 1.1, riseMs: 0.07, decayMs: 0.2, reboundMs: 2, pipeMs: 2.44, shellMs: 1.85, pipeReflect: 0.05,
+    collectorDamping: 0.53, intake: 0.5, jitter: 66, roughness: 0.12, loadMs: 7, spoolMs: 45, mesh: 1.75, bass: 0.03,
+    valve: [0.9, 2200, 0.14], pops: [[0.55, 0.02], [0.4, 0.09], [0.3, 0.15]], crack: 0.8, edge: 0.45, shrink: 0.499, lean: 0.801, rasp: 1.2, motor: 0.03, howl: [350, 20, 0.641, 0.3], level: 1,
+  },
+  // Four small cylinders, none like its neighbour, and a thin pipe with a hole in it: it rattles, never runs quite round, and coughs when the foot comes off.
+  pip: {
+    ...vesper, runners: [1.08, 1.51, 0.921, 0.613], transmission: [1.35, 0.65, 0.65, 0.65],
+    pulseMs: 6.5, pressureScale: 0.92, riseMs: 0.273, decayMs: 1.2, reboundMs: 0.808, pipeMs: 5.29, shellMs: 1.35, pipeReflect: 0.542,
+    collectorDamping: 0.588, intake: 0.9, jitter: 260, roughness: 0.28, loadMs: 16, spoolMs: 65, turbos: 0, mesh: 1.35, bass: 0,
+    pops: [[0.2, 0.06], [0.32, 0.2]], shrink: 0.381, lean: 0.62, howl: [755, 0, 0.465, 0.335], edge: 0.25, rattle: 1.9, rasp: 0.8, level: 1.12,
+  },
+  // Eight big ones on a cross-shaped crank, left right right left right left left right, and each side has a stack of its own: that is the burble.
+  // The bangs come at the moments when src/gfx/fx draws the flames.
+  bull: {
+    cylinders: 8, runners: [0.746, 3.28, 3.4, 0.646, 3.14, 0.906, 0.826, 3.38], transmission: [1.5, 0.5, 0.47, 1.58, 0.535, 1.42, 1.53, 0.485],
+    pulseMs: 7.98, pressureScale: 1.24, riseMs: 0.5, decayMs: 0.5, reboundMs: 3.4, pipeMs: 4.89, shellMs: 2.9, pipeReflect: 0.1,
+    collectorDamping: 0.487, intake: 0.8, jitter: 220, roughness: 0.36, loadMs: 9, spoolMs: 65, turbos: 0, mesh: 0.5, bass: 0.14,
+    pops: [[1.3, 0.02], [1.05, 0.1], [1.2, 0.21], [0.85, 0.34], [0.95, 0.47], [0.55, 0.63]], crack: 1, shrink: 0.341, howl: [110, 15.2, 0.5, 0.7], edge: 0.6, rattle: 1.5, rasp: 1.3, level: 0.5,
+  },
+  // Four pipes of four lengths: warm and rorty, and a rasp from four thousand on.
+  bogey: {
+    ...vesper, runners: [1.22, 3.11, 1.21, 1.06], transmission: [1.3, 0.767, 0.857, 0.7],
+    pulseMs: 5.38, pressureScale: 1.02, riseMs: 0.361, decayMs: 1.4, reboundMs: 0.8, pipeMs: 2.5, shellMs: 1.95, pipeReflect: 0.111,
+    collectorDamping: 0.4, intake: 0.98, jitter: 94, roughness: 0.14, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 0.82, bass: 0.302,
+    howl: [240, 0, 0.781, 0.119], pops: [[0.36, 0.03], [0.28, 0.16]], shrink: 0.4, edge: 0.45, rasp: 1.4, level: 0.69, tear: [3900, 1.2],
+  },
+  // Smooth and polite, until the second camshaft takes over just below six thousand: then it screams.
+  citizen: {
+    // Four pipes that become two and then one: every other beat takes the longer way.
+    ...vesper, runners: [1.63, 1.6, 1.65, 1.62], transmission: [0.7, 1.22, 0.7, 1.22],
+    pulseMs: 4.99, pressureScale: 1.04, riseMs: 0.4, decayMs: 1.2, reboundMs: 0.654, pipeMs: 4.75, shellMs: 1.55, pipeReflect: 0.65,
+    collectorDamping: 0.85, intake: 1.08, jitter: 30, roughness: 0.03, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
+    edge: 0.15, shrink: 0.432, pops: [[0.38, 0.02], [0.27, 0.12]], crack: 0.34, howl: [900, 130, 0.8, 0.8], cam: [5800, 5450, 0.55], level: 0.75,
+  },
+  // Six cylinders out of an old ambulance and one long pipe under an empty tin box: they clatter, pull dully, and it drones.
+  errand: {
+    cylinders: 6, runners: [0.926, 1.21, 1.15, 1.03, 0.766, 1.41], transmission: [1.3, 0.6, 1.14, 0.66, 1.4, 0.54],
+    pulseMs: 8, pressureScale: 1.04, riseMs: 0.8, decayMs: 2, reboundMs: 1.43, pipeMs: 7.87, shellMs: 2.6, pipeReflect: 0.314,
+    collectorDamping: 0.896, intake: 0.72, jitter: 190, roughness: 0.26, loadMs: 12, spoolMs: 65, turbos: 0, mesh: 1.1, bass: 0,
+    pops: [[0.18, 0.05]], shrink: 0.3, howl: [125, 0, 0.6, 0.4], edge: 0.2, rattle: 2.2, level: 0.75,
+  },
+  // The same six, but each bank blows through a pipe of its own: rounder and louder, one and a half beats a turn from either side.
+  dripper: {
+    cylinders: 6, runners: [1.17, 2.02, 1.27, 1.94, 1.1, 2.11], transmission: [0.4, 1.6, 0.38, 1.68, 0.416, 1.52],
+    pulseMs: 8, pressureScale: 1.1, riseMs: 0.8, decayMs: 2, reboundMs: 1.29, pipeMs: 8.44, shellMs: 2.75, pipeReflect: 0.388,
+    collectorDamping: 0.638, intake: 0.7, jitter: 150, roughness: 0.18, loadMs: 11, spoolMs: 65, turbos: 0, mesh: 0.9, bass: 0,
+    pops: [[0.4, 0.04], [0.3, 0.2]], shrink: 0.3, howl: [324, 24.2, 0.5, 0.317], edge: 0.3, rattle: 1.4, level: 0.78,
+  },
+  // Six in one narrow block under one head: three beats from the near row, then three from the far one, whose pipes are longer. That is
+  // the hollow growl, half and one and a half beats a turn under the three. From four thousand on it opens its throat.
+  teatime: {
+    cylinders: 6, runners: [1.6, 1.77, 1.54, 1.83, 1.65, 1.87], transmission: [1.33, 0.87, 1.39, 0.5, 0.765, 0.5],
+    pulseMs: 10, pressureScale: 1.06, riseMs: 1.2, decayMs: 2.57, reboundMs: 2.58, pipeMs: 3, shellMs: 2.35, pipeReflect: 0.192,
+    collectorDamping: 0.78, intake: 0.95, jitter: 150, roughness: 0.17, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 0.8, bass: 0,
+    pops: [[0.3, 0.03]], shrink: 0.5, howl: [476, 103, 0.8, 0.839, 4000], edge: 0.3, tear: [4000, 0.5], brap: [1.2, 0.13], level: 0.85,
+  },
+  // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
+  twostep: {
+    ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
+      growl: [3, 6, 9, 0.3], mesh: [11, 0.16], whine: [29, 0.03], sing: [8, 12, 0.17], rush: 0.22, shove: 0.5,
+      hum: [213 / 0.972, 320 / 0.972, 0.026], front: 0.72, level: 0.8,
+    },
   },
 };
 
-// Kept self-contained so the worklet and the sampled fallback use exactly the same pressure model.
-export function makeEngineModel(rate: number, voice: EngineVoice) {
+/**
+ * Kept self-contained: the worklet and the recordings for browsers without one run exactly this.
+ * `extras` leaves the engine out and gives only what comes on top of it: surge, dump valve and bangs.
+ */
+export function makeEngineModel(rate: number, voice: EngineVoice, extras = false) {
   const length = 4096;
   const mask = length - 1;
   const exhaustLine = new Float32Array(length);
   const intakeLine = new Float32Array(length);
   const tailpipe = new Float32Array(length);
   const shell = new Float32Array(length);
-  const pulse = new Float32Array(Math.round(rate * voice.pulseMs * 0.001));
+  // Pulses are kept four times as fine as the sound, so that they can be read faster or slower. Soft ones, and hard ones for load.
+  const fine = 4;
+  const pulseLength = Math.round(rate * voice.pulseMs * 0.001);
+  const soft = new Float32Array(pulseLength * fine + 2);
+  const hard = new Float32Array(soft.length);
+  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, surge, valve, antilag, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam } = voice;
+  const [whistleLow, whistleHigh, whistleLevel, whistleUp, whistleDown] = voice.whistle ?? [440, 2550, 0.031, voice.spoolMs, voice.spoolMs];
   const pipeDelay = Math.round(rate * voice.pipeMs * 0.001);
   const shellDelay = Math.round(rate * voice.shellMs * 0.001);
-  const mechanicsDecay = Math.exp(-1 / (rate * 0.0013));
-  const exhaustDC = 1 - Math.exp(-2 * Math.PI * 28 / rate);
-  const rpmRate = 1 - Math.exp(-1 / (rate * 0.014));
-  const loadRate = 1 - Math.exp(-1 / (rate * voice.loadMs * 0.001));
-  const spoolRate = 1 - Math.exp(-1 / (rate * voice.spoolMs * 0.001));
+  const fall = (ms: number) => Math.exp(-1000 / (rate * ms));
+  const below = (hz: number) => 1 - Math.exp(-2 * Math.PI * hz / rate);
+  const mechanicsDecay = fall(1.3);
+  const exhaustDC = below(28);
+  const rpmRate = 1 - fall(14);
+  const loadRate = 1 - fall(voice.loadMs);
+  const spoolRate = 1 - fall(voice.spoolMs);
+  const shaftUp = 1 - fall(whistleUp);
+  const shaftDown = 1 - fall(whistleDown);
   const runnerBlend = 1 - voice.collectorDamping ** (48000 / rate);
   const casingBlend = 1 - 0.74 ** (48000 / rate);
-  const bassBlend = 1 - Math.exp(-2 * Math.PI * 245 / rate);
-  const chamberBlend = 1 - Math.exp(-2 * Math.PI * 610 / rate);
+  const bassBlend = below(245);
+  const chamberBlend = below(610);
   const chamberResonance = 2 * Math.sin(Math.PI * 154 / rate);
-  const airBlend = 1 - Math.exp(-2 * Math.PI * 980 / rate);
-  const twoPi = 2 * Math.PI;
-  for (let n = 0; n < pulse.length; n++) {
-    const ms = n * 1000 / rate;
-    pulse[n] = (1 - Math.exp(-ms / voice.riseMs)) * (
+  const airBlend = below(980);
+  const rumbleBlend = below(170);
+  const blastDecay = fall(8);
+  const thumpDecay = fall(26);
+  const gulpDecay = fall(17);
+  const gulpAttack = 1 - fall(1.6);
+  const surgeDecay = surge ? fall(surge[3] * 420) : 0;
+  const valveDecay = valve ? fall(valve[2] * 340) : 0;
+  const tick = 64;
+  const tickSeconds = tick / rate;
+  for (let n = 0; n < soft.length; n++) {
+    const ms = n * 1000 / (rate * fine);
+    const end = Math.max(0, 1 - n / (pulseLength * fine));
+    soft[n] = (1 - Math.exp(-ms / voice.riseMs)) * (
       1.31 * Math.exp(-ms / voice.decayMs) - 0.48 * Math.exp(-ms / voice.reboundMs)
-    ) * (1 - n / pulse.length);
+    ) * end;
+    // a wave that has run steep: the same push, let go of sooner, and a sharp pull behind it
+    hard[n] = (1 - Math.exp(-ms / (voice.riseMs * 0.3))) * (
+      2.05 * Math.exp(-ms / (voice.decayMs * 0.56)) - 0.95 * Math.exp(-ms / (voice.reboundMs * 0.62))
+    ) * end;
   }
 
   let head = 0;
+  let clock = 0;
   let rev = 1020;
   let load = 0;
   let combustionJitter = 0;
   let crankRipple = 0;
   let spool = 0;
+  let shaft = 0;
   let teethHz = 0;
   let distanceRate = 1;
   let firing = 0;
@@ -143,10 +270,40 @@ export function makeEngineModel(rate: number, voice: EngineVoice) {
   let chamberVelocity = 0;
   let chargeAir = 0;
   let sharpPulse = 0;
+  let rumble = 0;
+  let howlLow = 0;
+  let howlBand = 0;
+  let howlTune = 0;
+  let howlGain = 0;
+  let wild = 0;
+  let onWild = false;
+  let torn = 0;
   let dash = 0;
   let meshPhase = 0;
+  let motorPhase = 0;
   let turboPhase = 0;
   let turboWobble = 0;
+  // what comes on top: the foot, the air and the fire
+  let armed = false;
+  let shifted = 0;
+  let surging = 0;
+  let beat = 0;
+  let gulp = 0;
+  let puff = 0;
+  let chirp = 0;
+  let venting = 0;
+  let airLow = 0;
+  let airBand = 0;
+  let airTune = 0;
+  let burning = 0;
+  let nextBang = 0;
+  let sinceLift = 0;
+  let late = 0;
+  let nextPop = pops ? pops.length : 0;
+  let blast = 0;
+  let thump = 0;
+  let thumpPhase = 0;
+  const bangs = { strength: 0 };
   let bits = 0x5eedc123;
   const quadTurbo = voice.turbos === 4;
   const cycleRate = voice.cylinders / (120 * rate);
@@ -158,34 +315,125 @@ export function makeEngineModel(rate: number, voice: EngineVoice) {
     return bits / 2147483648;
   }
 
+  /** a sine near enough, for a phase from 0 to 1 */
+  function wave(phase: number): number {
+    const p = phase * 2 - 1;
+    const y = -4 * p * (1 - Math.abs(p));
+    return y * (0.775 + 0.225 * Math.abs(y));
+  }
+
+  /** fuel goes off in the exhaust */
+  function explode(strength: number) {
+    blast = Math.min(1.3, blast + strength);
+    thump = Math.min(1.1, thump + strength * 0.8);
+    thumpPhase = 0;
+    if (!shifted || !voice.turbos) bangs.strength = Math.max(bangs.strength, strength);
+  }
+
   function fire(limit: boolean) {
     const local = cylinder % voice.runners.length;
     if (++cylinder === voice.cylinders) cylinder = 0;
     const variation = noise();
     combustionJitter = variation * Math.max(0, 1 - rev / 2600) * (1 - 0.7 * load) * voice.jitter;
-    const amount = limit && (skipped++ & 7) < 4 ? 0.09 : 1;
+    // a gear goes in: one row of cylinders is cut, the other goes off when its valves are open already
+    const row = local * 2 >= voice.runners.length;
+    if (brap && late > 0 && local * 2 === voice.runners.length) {
+      blast = Math.max(blast, brap[0] * 0.32);
+      thump = Math.max(thump, brap[0] * 0.24);
+      thumpPhase = 0;
+    }
+    if (extras && !(late > 0)) return;
+    const amount = brap && late > 0 ? (row ? 1 + brap[0] : 0.1) : limit && (skipped++ & 7) < 4 ? 0.09 : 1;
     // Longer runners disperse more of the pressure front before it reaches the collector.
     const boostPressure = voice.turbos ? 0.13 * spool : 0;
-    const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46) +
-      (voice.cylinders === 4 ? local === 1 ? 0.065 : -0.02 : 0);
-    const pressure = (0.18 + 0.61 * load + boostPressure) * voice.transmission[local] *
-      lostHeat * amount * voice.pressureScale;
+    const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46);
+    const pressure = (0.18 + 0.61 * (brap && late > 0 ? 0.9 : load) + boostPressure) * voice.transmission[local] *
+      lostHeat * amount * voice.pressureScale * (cam ? 1 + cam[2] * wild : 1);
     const travel = Math.round(rate * voice.runners[local] * (1 - 0.13 * load) * 0.001);
     const echo = Math.round(rate * voice.runners[local] * 0.00125);
     const start = head + travel;
-    for (let n = 0; n < pulse.length; n++) {
-      exhaustLine[(start + n) & mask] += pressure * pulse[n];
-      exhaustLine[(start + n + echo) & mask] -= pressure * 0.21 * pulse[n];
-      intakeLine[(head + n) & mask] += (0.15 + load * 0.58) * pulse[n];
+    const speed = shrink ? Math.max(0.6, Math.min(1.9, (rev / 3600) ** shrink)) : 1;
+    const steep = Math.min(1, edge + wild * 0.7 + torn * 0.5) * load * (0.6 + 0.4 * Math.max(spool, 1 - voice.turbos));
+    const last = Math.min(length - 1 - travel - echo, Math.floor(pulseLength / speed));
+    const step = speed * fine;
+    const breath = (0.15 + load * 0.58) * (1 + wild);
+    for (let n = 0; n < last; n++) {
+      const at = (n * step) | 0;
+      const push = soft[at];
+      const p = pressure * (push + (hard[at] - push) * steep);
+      exhaustLine[(start + n) & mask] += p;
+      exhaustLine[(start + n + echo) & mask] -= p * 0.21;
+      intakeLine[(head + n) & mask] += breath * push;
     }
-    dash += (0.08 + load * 0.14) * (1 + variation * 0.4) * 4 / voice.cylinders;
+    dash += (0.08 + load * 0.14) * (1 + variation * 0.4) * 4 / voice.cylinders * rattle;
+  }
+
+  /** seven hundred times a second: the foot on the pedal, the gear lever, and what follows from them */
+  function look(throttle: number, limit: boolean, shift: number) {
+    if (shift !== shifted) {
+      shifted = shift;
+      if (shift > 0) {
+        if (brap) late = brap[1];
+        if (crack) explode(crack);
+        else if (spool > 0.55) explode(bang);
+        if (surge) surging = Math.max(surging, spool * 0.55);
+        if (valve) venting = Math.max(venting, spool * 0.6);
+      }
+    }
+    if (late > 0) late -= tickSeconds;
+    if (throttle > 0.6) armed = true;
+    else if (armed && throttle < 0.3 && !shift && !limit) {
+      armed = false;
+      sinceLift = 0;
+      if (spool > 0.3 || !voice.turbos) {
+        if (surge) { surging = spool; beat = 0.99; }
+        if (valve) venting = spool;
+        if (antilag && rev > 2300) { burning = antilag[2] * (0.55 + 0.45 * spool); nextBang = 0.02; }
+        nextPop = 0;
+      }
+    }
+    if (throttle > 0.45 && !shift) {
+      surging *= 0.86;
+      burning = 0;
+      if (pops) nextPop = pops.length;
+    }
+    if (pops && nextPop < pops.length) {
+      sinceLift += tickSeconds;
+      if (sinceLift >= pops[nextPop][1]) explode(pops[nextPop++][0]);
+    }
+    if (antilag && burning > 0) {
+      burning -= tickSeconds;
+      nextBang -= tickSeconds;
+      if (nextBang <= 0) {
+        const chance = Math.abs(noise());
+        nextBang = (0.45 + 1.1 * chance) / antilag[1];
+        explode(antilag[0] * (0.5 + 0.5 * Math.abs(noise())) * Math.min(1, 0.35 + burning / antilag[2]));
+      }
+      if (rev < 1900) burning = 0;
+    } else if (limit && antilag && blast < 0.05) explode(antilag[0] * 0.5 * Math.abs(noise()));
+    if (cam) {
+      if (rev > cam[0]) onWild = true;
+      else if (rev < cam[1]) onWild = false;
+      wild += ((onWild ? 1 : 0) - wild) * 0.09;
+    }
+    if (tear) torn = Math.max(0, Math.min(1, (rev - tear[0]) / 700)) * load * tear[1];
+    if (howl) {
+      howlTune = 2 * Math.sin(Math.PI * Math.min(rate / 7, howl[0] + howl[1] * rev * 0.001) * distanceRate / rate);
+      howlGain = howl[3] * (0.3 + 0.7 * load) * (cam ? 0.1 + 0.9 * wild : 1) *
+        (howl[4] ? 0.25 + 0.75 * Math.max(0, Math.min(1, (rev - howl[4]) / 1100)) : 1);
+    }
+    // air rushes out high at first and lower as the pressure goes
+    const airHz = surging > venting ? 640 + 820 * puff + 260 * surging : (valve ? valve[1] : 900) * (0.42 + 0.58 * venting);
+    airTune = 2 * Math.sin(Math.PI * airHz / rate);
   }
 
   return {
+    /** how hard it has banged since somebody last looked, for the flames. A gear change under boost has a flame of its own already */
+    bangs,
     render(
       exterior: Float32Array, mechanical: Float32Array,
       rpm: number, throttle: number, boost: number, gearHz: number,
-      limit: boolean, doppler: number,
+      limit: boolean, doppler: number, shift = 0,
     ) {
       const boostTarget = voice.turbos ? boost : 0;
       for (let n = 0; n < exterior.length; n++) {
@@ -195,13 +443,26 @@ export function makeEngineModel(rate: number, voice: EngineVoice) {
         teethHz += (gearHz - teethHz) * rpmRate;
         distanceRate += (doppler - distanceRate) * rpmRate;
         crankRipple += (combustionJitter - crankRipple) * rpmRate;
+        if (!(clock++ & 63)) look(throttle, limit, shift);
         firing += (rev + crankRipple) * distanceRate * cycleRate;
         if (firing >= 1) {
           firing -= 1;
           fire(limit);
         }
 
-        const runner = exhaustLine[head];
+        const hiss = noise();
+        turbulenceLow += (hiss - turbulenceLow) * 0.08;
+        turbulenceHigh += (hiss - turbulenceHigh) * 0.48;
+        const flow = turbulenceHigh - turbulenceLow;
+        let burst = 0;
+        if (blast > 0.004 || thump > 0.004) {
+          thumpPhase = (thumpPhase + (62 + 95 * thump) / rate) % 1;
+          burst = blast * (1.05 * turbulenceHigh + 1.1 * turbulenceLow) + thump * wave(thumpPhase) * 0.5;
+          blast *= blastDecay;
+          thump *= thumpDecay;
+        }
+
+        const runner = exhaustLine[head] + burst;
         const intake = intakeLine[head];
         exhaustLine[head] = 0;
         intakeLine[head] = 0;
@@ -213,11 +474,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice) {
         tailpipe[head] = pressure;
         shell[head] = intake + runner * 0.17 - casingState * 0.48;
 
-        const hiss = noise();
-        turbulenceLow += (hiss - turbulenceLow) * 0.08;
-        turbulenceHigh += (hiss - turbulenceHigh) * 0.48;
-        const flow = turbulenceHigh - turbulenceLow;
-        const gas = flow * (0.021 + 0.075 * load) * (0.28 + 1.8 * Math.abs(pressure));
+        const gas = extras ? 0 : flow * (0.021 + 0.075 * load * rasp * (1 + 1.5 * torn)) * (0.28 + 1.8 * Math.abs(pressure));
         let pipe = pressure * 2.0 + pipeEcho * 0.47;
         let rush = 0;
         if (quadTurbo) {
@@ -226,7 +483,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice) {
           chamberVelocity += chamberResonance * (pressure * 2 - chamberPressure - 0.91 * chamberVelocity);
           pipe = pipe * 0.16 + chamber * 0.76 + chamberVelocity * voice.bass;
           chargeAir += (flow - chargeAir) * airBlend;
-          rush = spool * spool * (1.03 * chargeAir + 0.32 * flow + 0.074 * (hiss - turbulenceHigh));
+          rush = extras ? 0 : spool * spool * (1.03 * chargeAir + 0.32 * flow + 0.074 * (hiss - turbulenceHigh));
         } else if (voice.bass) {
           bass += (pressure * 3 + pipeEcho - bass) * bassBlend;
           pipe += (bass - exhaustMean * 1.4) * voice.bass;
@@ -234,55 +491,73 @@ export function makeEngineModel(rate: number, voice: EngineVoice) {
         if (!voice.turbos) {
           sharpPulse += (runner - sharpPulse) * 0.23;
           const openExhaust = Math.max(0, (rev - 3650) / 5000) * load;
-          pipe += (runner - sharpPulse) * openExhaust * 2.1;
+          pipe += (runner - sharpPulse) * (openExhaust * 2.1 + torn * 3);
         }
-        const openPipe = pipe + gas + rush * 0.64;
+        if (howl) {
+          howlLow += howlTune * howlBand;
+          howlBand += howlTune * (pipe - howlLow - howl[2] * howlBand);
+          pipe += howlBand * howlGain;
+        }
+        if (lean) {
+          rumble += (pipe - rumble) * rumbleBlend;
+          pipe -= rumble * lean;
+        }
+
+        // the compressor: air that slaps back in beats, or leaves through a valve
+        let air = 0;
+        if (surging > 0.03 || venting > 0.01) {
+          if (surge && surging > 0.03) {
+            beat += (surge[2] + (surge[1] - surge[2]) * surging) / rate;
+            if (beat >= 1) { beat -= 1; gulp = 1; }
+            surging *= surgeDecay;
+          }
+          gulp *= gulpDecay;
+          puff += (gulp - puff) * gulpAttack;
+          venting *= valveDecay;
+          airLow += airTune * airBand;
+          airBand += airTune * (hiss - airLow - 0.62 * airBand);
+          air = airBand * (surge ? surge[0] * puff * Math.min(1, surging * 2.4) : 0) + airBand * (valve ? valve[0] * venting : 0);
+          if (surge) {
+            chirp = (chirp + (520 + 760 * puff) / rate) % 1;
+            air += wave(chirp) * puff * surge[0] * Math.min(1, surging * 2) * 0.3;
+          }
+        } else puff = gulp = 0;
+
+        const openPipe = (pipe + gas + rush * 0.64) * level + air * 0.55;
         exhaustMean += (openPipe - exhaustMean) * exhaustDC;
         const saturated = (openPipe - exhaustMean) * 1.5;
         exterior[n] = saturated / (1 + Math.abs(saturated) * 0.85);
 
         dash *= mechanicsDecay;
         let turbo = 0;
-        if (voice.turbos) {
+        if (voice.turbos && !extras) {
+          shaft += (spool - shaft) * (spool > shaft ? shaftUp : shaftDown);
           turboWobble += (hiss - turboWobble) * 0.0015;
-          turboPhase = (turboPhase + (440 + (2030 + 155 * load) * spool + 390 * turboWobble) / rate) % 1;
-          const blade = Math.sin(twoPi * turboPhase);
-          turbo = (blade + 0.27 * Math.sin(twoPi * 2 * turboPhase)) *
-            (0.031 * spool * spool) + (hiss - turbulenceHigh) * 0.023 * spool;
+          turboPhase = (turboPhase + (whistleLow + (whistleHigh - whistleLow) * shaft + 390 * turboWobble) / rate) % 1;
+          const blade = wave(turboPhase);
+          turbo = (blade + 0.27 * wave(2 * turboPhase % 1)) *
+            (whistleLevel * shaft * shaft * (1 - 0.8 * puff)) + (hiss - turbulenceHigh) * 0.023 * spool;
           if (quadTurbo) turbo = turbo * (0.43 + 3 * Math.abs(turboWobble)) + rush * 0.93;
         }
-        meshPhase = (meshPhase + Math.max(0, teethHz) * distanceRate / rate) % 1;
-        const mesh = (Math.sin(twoPi * meshPhase) +
-          0.29 * Math.sin(twoPi * (2 * meshPhase + 0.075 * Math.sin(twoPi * firing)))) *
-          Math.min(1, teethHz / 360) * (0.021 + load * 0.043) * voice.mesh;
+        let mesh = 0;
+        if (teethHz > 1) {
+          meshPhase = (meshPhase + teethHz * distanceRate / rate) % 1;
+          mesh = (wave(meshPhase) + 0.29 * wave((2 * meshPhase + 0.075 * wave(firing) + 1) % 1)) *
+            Math.min(1, teethHz / 360) * (0.021 + load * 0.043) * voice.mesh;
+          if (motor) {
+            // it pushes with the foot down and brakes with the foot off: silent only in between
+            motorPhase = (motorPhase + teethHz * 5.7 * distanceRate / rate) % 1;
+            mesh += wave(motorPhase) * motor * Math.min(1, teethHz / 120) * (0.45 + 0.55 * load);
+          }
+        }
         mechanical[n] = (intake - casingState * 0.32) * voice.intake +
-          dash * (hiss - turbulenceLow) * 0.34 + turbo + mesh + gas * 0.2;
+          dash * (hiss - turbulenceLow) * 0.34 + turbo + mesh + gas * 0.2 + air;
         head = (head + 1) & mask;
       }
     },
   };
 }
 
-// The relief valve vents a finite charge. Falling pressure darkens the escaping air.
-export function renderPressureRelease(rate: number): Float32Array<ArrayBuffer> {
-  const samples = new Float32Array(Math.round(rate * 0.73));
-  let state = 41873;
-  let low = 0;
-  let high = 0;
-  let dc = 0;
-  for (let i = 0; i < samples.length; i++) {
-    const t = i / rate;
-    const pressure = (1 - Math.exp(-t / 0.019)) * Math.exp(-t / 0.16);
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    const turbulence = state / 2147483648;
-    low += (turbulence - low) * 0.042;
-    high += (turbulence - high) * (0.19 + pressure * 0.69);
-    const output = (high - low) * 0.96 * pressure;
-    dc += (output - dc) * 0.004;
-    const tail = Math.min(1, (samples.length - i - 1) / (rate * 0.08));
-    samples[i] = (output - dc) * tail;
-  }
-  return samples;
-}
+/** the engine or the motors of a car. (The worklet has the same choice in engine.ts.) */
+export const makeModel = (rate: number, voice: EngineVoice, extras = false) =>
+  voice.electric ? makeMotorModel(rate, voice.electric, extras) : makeEngineModel(rate, voice, extras);

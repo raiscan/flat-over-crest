@@ -1,6 +1,7 @@
 import { CARS, CAR_SPEC } from '../contracts';
 import type { CarId } from '../contracts';
 import { engineVoices, makeEngineModel } from './engine-model';
+import { makeMotorModel } from './motor-model';
 
 interface EngineInput {
   rpm: number;
@@ -9,16 +10,23 @@ interface EngineInput {
   gearHz: number;
   limiter: number;
   doppler: number;
+  /** 1 while a higher gear goes in, -1 for a lower one */
+  shift: number;
 }
 
 export interface Engine {
   setCar(car: CarId, time: number): void;
+  /** called when fuel goes off in the exhaust with the foot off, with how hard */
+  onBang?: (strength: number) => void;
   ready(): Promise<void>;
   update(input: EngineInput, time: number): void;
 }
 
 export function fallbackRpms(car: CarId): number[] {
-  const limit = CAR_SPEC[car].limit;
+  const limit = CAR_SPEC[car].limit, { cam } = engineVoices[car];
+  if (CAR_SPEC[car].electric) return motorTurns.map(turns => turns * 60 / fallbackDuration);
+  // where the camshaft changes, one recording just below and one just above: the step stays a step
+  if (cam) return [920, 1600, 2700, 4200, cam[1] + 40, cam[0] + 60, limit * 0.85, limit * 1.035];
   return [920, 1510, 2250, 3080, limit * 0.53, limit * 0.69, limit * 0.85, limit * 1.035];
 }
 
@@ -26,25 +34,32 @@ export const fallbackStride = 1.08;
 // 27 MP3 frames at the bank's 32 kHz sample rate.
 export const fallbackDuration = 0.972;
 export const fallbackLead = 0.048;
+/** After the loops, idle and loaded, comes one more slot: what is heard when the foot comes off, without the engine. */
+export const fallbackLift = 16;
+/** and so many seconds into that slot, for a gearbox that says brap, the change to a higher gear */
+export const fallbackBrap = 0.6;
+/** Electric: the loops hold whole turns, or a pure note would trip at the seam; the first eight are for power -1, the next for 1, and the last slot is the hum. */
+const motorTurns = [4, 10, 19, 31, 47, 68, 96, 130];
 export const fallbackBank = (car: CarId) => `engine-${car}`;
 
-const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler'] as const;
-const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001];
+const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler', 'shift'] as const;
+const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001, 0.5];
 
 function workletModule(): string {
   return `
 const makeEngineModel = (${makeEngineModel.toString()});
+const makeMotorModel = (${makeMotorModel.toString()});
 const profiles = ${JSON.stringify(CARS.map(car => engineVoices[car]))};
 class EngineProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return ${JSON.stringify([...parameters, 'car'].map(name => ({
-      name, defaultValue: name === 'rpm' ? 1020 : name === 'doppler' ? 1 : 0,
+      name, defaultValue: name === 'rpm' ? 1020 : name === 'doppler' ? 1 : 0, minValue: name === 'shift' || name === 'throttle' ? -1 : 0,
       automationRate: 'k-rate',
     })))};
   }
   constructor() {
     super();
-    this.models = profiles.map(profile => makeEngineModel(sampleRate, profile));
+    this.models = profiles.map(voice => voice.electric ? makeMotorModel(sampleRate, voice.electric) : makeEngineModel(sampleRate, voice));
     this.selected = 0;
     this.tail = 0;
     this.body = 0;
@@ -64,8 +79,10 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.previousBody = this.body;
       this.fade = this.fadeFrames;
     }
-    this.models[selected].render(outside, inside, p.rpm[0], p.throttle[0],
-      p.boost[0], p.gearHz[0], p.limiter[0] > 0.5, p.doppler[0]);
+    const model = this.models[selected];
+    model.render(outside, inside, p.rpm[0], p.throttle[0],
+      p.boost[0], p.gearHz[0], p.limiter[0] > 0.5, p.doppler[0], p.shift[0]);
+    if (model.bangs.strength) { this.port.postMessage(model.bangs.strength); model.bangs.strength = 0; }
     for (let i = 0; this.fade && i < outside.length; i++) {
       const mix = this.fade-- / this.fadeFrames;
       outside[i] += (this.previousTail - outside[i]) * mix;
@@ -90,6 +107,7 @@ interface FallbackVoice {
 
 interface FallbackRack {
   car: CarId;
+  bank: AudioBuffer;
   rpms: number[];
   voices: FallbackVoice[];
   output: GainNode;
@@ -123,7 +141,7 @@ function sampledEngine(
     output.connect(splitter);
     splitter.connect(exterior, 0);
     splitter.connect(mechanical, 1);
-    const voices = Array.from({ length: rpms.length * 2 }, (_, slot) => {
+    const voices = Array.from({ length: rpms.length * 2 + (CAR_SPEC[car].electric ? 1 : 0) }, (_, slot) => {
       const source = ctx.createBufferSource();
       const gain = ctx.createGain();
       const offset = slot * fallbackStride + fallbackLead;
@@ -136,16 +154,50 @@ function sampledEngine(
       source.start(time, offset);
       return { rpm: rpms[slot % rpms.length], source, output: gain, weight: 0, rate: 1 };
     });
-    output.gain.setTargetAtTime(1, time, 0.018);
-    return { car, rpms, voices, output, splitter };
+    output.gain.setTargetAtTime(CAR_SPEC[car].electric ? 0.98 : 1.09, time, 0.018); // two recordings that overlap add up to a little less than the engine itself
+    return { car, bank, rpms, voices, output, splitter };
   }
 
-  return {
+  // The foot comes off, or a higher gear goes in: the turbine and the bangs, from the last slot of the bank.
+  let armed = false;
+  let shifted = 0;
+  let extra: { source: AudioBufferSourceNode; output: GainNode } | undefined;
+  function letGo(time: number, ease: number) {
+    extra?.output.gain.setTargetAtTime(0, time, ease);
+    extra?.source.stop(time + ease * 6);
+    extra = undefined;
+  }
+  function extras({ car, bank, output }: FallbackRack, { throttle, boost, shift, limiter }: EngineInput, time: number) {
+    const lifted = armed && throttle < 0.3 && !shift && !limiter;
+    const changed = shift > 0 && shift !== shifted;
+    if (throttle > 0.6) armed = true;
+    else if (lifted) armed = false;
+    if (throttle > 0.45 && !shift && extra) letGo(time, 0.03);
+    shifted = shift;
+    const voice = engineVoices[car];
+    const brap = changed && voice.brap ? fallbackBrap : 0;
+    if (!lifted && !(changed && (voice.crack || brap || boost > 0.55)) || voice.turbos && boost < 0.3) return;
+    letGo(time, 0.01);
+    const source = ctx.createBufferSource();
+    const level = ctx.createGain();
+    source.buffer = bank;
+    level.gain.value = voice.turbos ? Math.min(1, 0.25 + boost) : 1;
+    source.connect(level).connect(output);
+    source.onended = () => level.disconnect();
+    source.start(time, fallbackLift * fallbackStride + fallbackLead + brap, fallbackDuration - brap);
+    extra = { source, output: level };
+    if (changed) letGo(time + (brap ? 0.17 : 0.09), 0.03);
+    if (changed ? voice.crack && !voice.turbos : voice.pops || voice.antilag) engine.onBang?.(0.6);
+  }
+
+  const engine: Engine = {
     setCar(car, time) {
       if (requested === car) return;
       requested = car;
       const id = ++request;
+      armed = false;
       if (rack) {
+        letGo(Math.max(time, ctx.currentTime), 0.016);
         retire(rack, Math.max(time, ctx.currentTime));
         rack = undefined;
       }
@@ -159,7 +211,8 @@ function sampledEngine(
 
     update(input, time) {
       if (!rack) return;
-      const { rpms, voices } = rack;
+      const { rpms, voices } = rack, { electric } = CAR_SPEC[rack.car];
+      if (!electric) extras(rack, input, time);
       let hi = 1;
       while (hi < rpms.length - 1 && input.rpm > rpms[hi]) hi++;
       const lo = hi - 1;
@@ -170,13 +223,17 @@ function sampledEngine(
       const cut = input.limiter && (time * 28) % 1 < 0.37 ? 0.27 : 1;
       const ease = engineVoices[rack.car].turbos ? 0.023 : 0.011;
       const pitch = input.rpm * input.doppler;
+      // motors: rolling free they are heard a little, and as good as standing still not at all
+      const power = input.throttle, awake = electric ? Math.min(1, input.rpm / rpms[0]) : 1;
+      const pushing = electric ? awake * (0.25 + (power > 0 ? 0.75 : 0.25) * power) : pedal, coasting = electric ? awake * Math.max(0, -power) : 1 - pedal;
       for (let i = 0; i < voices.length; i++) {
         const voice = voices[i];
         const loaded = i >= rpms.length;
         const slot = loaded ? i - rpms.length : i;
+        const hum = slot === rpms.length;
         const weight = slot === lo ? low : slot === hi ? high : 0;
-        const next = weight * (loaded ? pedal : 1 - pedal) * cut;
-        const rate = pitch / voice.rpm;
+        const next = hum ? Math.max(0, 1 - input.rpm / 1100) * (1 + 5 * Math.max(0, power)) : weight * (loaded ? pushing : coasting) * cut;
+        const rate = hum ? 1 : pitch / voice.rpm;
         if (next > 0 && Math.abs(rate - voice.rate) >= 0.002) {
           voice.source.playbackRate.setTargetAtTime(rate, time, 0.017);
           voice.rate = rate;
@@ -188,6 +245,7 @@ function sampledEngine(
       }
     },
   };
+  return engine;
 }
 
 /** Chrome refuses the same module twice, and the second engine, the other player's, is only a second node of it. */
@@ -218,7 +276,7 @@ export async function createEngine(
       const previous = new Float64Array(params.length).fill(Infinity);
       const ready = Promise.resolve();
       let current = CARS[0] as CarId;
-      return {
+      const live: Engine = {
         setCar(car, time) {
           if (current === car) return;
           current = car;
@@ -234,6 +292,8 @@ export async function createEngine(
           }
         },
       };
+      engine.port.onmessage = (event: MessageEvent<number>) => live.onBang?.(event.data);
+      return live;
     } catch {
       // Hosts that disallow Blob worklets use the same pressure model in the loop bank.
     }

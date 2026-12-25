@@ -20,11 +20,11 @@ const stage = (x: unknown): x is StageSpec => thing(x) && text(x.id) && text(x.n
 function event(x: unknown): x is SimEvent {
   if (!thing(x)) return false;
   switch (x.type) {
-    case 'impact': return whole(x.kind, -1, 8) && number(x.speed) && point(x.pos) && point(x.normal);
+    case 'impact': return whole(x.kind, -1, 10) && number(x.speed) && point(x.pos) && point(x.normal);
     case 'land': return number(x.speed);
     case 'splash': return number(x.size) && point(x.pos);
     case 'shift': return whole(x.from, -1, 9) && whole(x.to, -1, 9);
-    case 'backfire': return true;
+    case 'backfire': case 'flick': return true;
     case 'scrape': return number(x.speed) && point(x.pos) && whole(x.surface, 0, SURFACE_COUNT - 1);
     default: return false;
   }

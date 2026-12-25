@@ -1,0 +1,58 @@
+import { expect, test } from 'bun:test';
+import { existsSync, readFileSync } from 'node:fs';
+import { CAR_SPEC, CARS, type CarId } from '../../src/contracts.ts';
+import { ARM_PARTS, type Arms, follow, giveArms, hold } from '../../src/gfx/arms.ts';
+import { type Node, parseGLB } from '../../src/gfx/glb.ts';
+import { steering } from '../../src/sim/tuning.ts';
+
+type V = [number, number, number];
+const read = (id: CarId, level: string): Node[] | null => { const file = `assets/car/${id}/${level}.glb`; if (!existsSync(file)) return null; const b = readFileSync(file), nodes = parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer); for (const n of nodes) n.name = n.name.replace(/\.\d+$/, ''); return nodes; };
+const turned = (q: ArrayLike<number>, [x, y, z]: V): V => { const [a, b, c, w] = [q[0], q[1], q[2], q[3]], t: V = [2 * (b * z - c * y), 2 * (c * x - a * z), 2 * (a * y - b * x)]; return [x + w * t[0] + b * t[2] - c * t[1], y + w * t[1] + c * t[0] - a * t[2], z + w * t[2] + a * t[1] - b * t[0]]; };
+const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], far = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** shoulder, elbow, wrist and grip of one side for a turn of the wheel in degrees */
+const arm = (a: Arms, side: 0 | 1, degrees: number) => { const p = hold(a, degrees * Math.PI / 180, [0, 0, 0, 1]), u = p[side * 3], l = p[side * 3 + 1], g = p[side * 3 + 2]; return { shoulder: u.at, elbow: plus(u.at, turned(u.q, [a.upper, 0, 0])), other: plus(l.at, turned(l.q, [a.lower, 0, 0])), wrist: l.at, grip: g.at, all: p }; };
+const TURNS = Array.from({ length: 187 }, (_, i) => i * 4 - 372), cars = CARS.filter(id => existsSync(`assets/car/${id}/car.glb`));
+
+test('there are cars to look at', () => { expect(cars.length).toBeGreaterThan(10); });
+
+for (const id of cars) test(`${id}: arms from the shoulder to the rim, however far the wheel turns`, () => {
+  const nodes = read(id, 'car')!, a = giveArms(nodes, id)!; expect(a).not.toBeNull(); expect(a.sides.length).toBe(2);
+  const hub = a.hub, out = a.frame[2], was: (V | null)[] = [null, null];
+  for (const turn of TURNS) {
+    const both = ([0, 1] as const).map(s => arm(a, s, turn));
+    both.forEach((p, s) => {
+      const side = s ? -1 : 1, home = a.sides[s].shoulder, d: V = [p.grip[0] - hub[0], p.grip[1] - hub[1], p.grip[2] - hub[2]], up = d[0] * out[0] + d[1] * out[1] + d[2] * out[2], r = Math.hypot(...d);
+      expect(far(p.elbow, p.other)).toBeLessThan(1e-4); // upper arm and forearm meet
+      expect(Math.abs(up)).toBeLessThan(1e-4); expect(r).toBeGreaterThan(Math.min(...a.rim) - 1e-3); expect(r).toBeLessThan(Math.max(...a.rim) + 1e-3); // the glove is on the rim
+      expect(far(p.shoulder, home)).toBeLessThan(0.115); // the shoulder stays with the body
+      expect((p.elbow[0] - a.hip[0]) * side).toBeLessThan(a.door + 0.012); // not through the door
+      expect(Math.max((p.elbow[0] - a.hip[0]) * side - 0.18, a.hip[2] - p.elbow[2] - 0.18)).toBeGreaterThan(0); // beside the belly or in front of it: half a belly and half an arm
+      expect(far(p.elbow, CAR_SPEC[id].eye)).toBeGreaterThan(0.2);
+      if (was[s]) expect(far(p.wrist, was[s]!)).toBeLessThan(0.03); was[s] = p.wrist; // never a jump
+      for (const x of p.all) { expect(Math.abs(Math.hypot(...x.q) - 1)).toBeLessThan(1e-4); expect(x.at.every(Number.isFinite)).toBe(true); }
+    });
+    const [r, l] = both; for (const [p, q] of [[r.wrist, l.wrist], [r.elbow, l.elbow], [r.grip, l.grip]] as const) expect(far(p, q)).toBeGreaterThan(0.15); // no crossing
+  }
+});
+
+for (const id of cars) test(`${id}: every level of detail has the same six pieces, and the painted arms are gone`, () => {
+  let first: Arms | null = null;
+  for (const level of ['car', 'car_lod1', 'car_lod2']) {
+    const nodes = read(id, level); if (!nodes) continue; const area = (n?: Node) => { let sum = 0; for (const p of n?.parts ?? []) for (let i = 0; i < p.index.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [0, 1, 2].map(x => p.position[p.index[i + k] * 3 + x])), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]); sum += Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2; } return sum; };
+    const crew = () => nodes.find(n => n.name === 'crew_driver'), before = area(crew()), a = giveArms(nodes, id)!; expect(a).not.toBeNull(); const names = nodes.map(n => n.name);
+    expect(names).not.toContain('hands'); for (const part of ARM_PARTS) { expect(names.filter(n => n === part).length).toBe(1); const n = nodes.find(n => n.name === part)!; expect(n.parts.length).toBeGreaterThan(0); for (const p of n.parts) for (const list of [p.position, p.normal]) expect(list.every(Number.isFinite)).toBe(true); }
+    const gone = 1 - area(crew()) / before; expect(gone).toBeGreaterThan(0.03); expect(gone).toBeLessThan(0.55); // arms, not the whole driver
+    expect(nodes.filter(n => n.parts.length).length).toBeLessThanOrEqual(62); // the table of the parts has 64 rows
+    if (!first) first = a; else for (let s = 0; s < 2; s++) { expect(far(a.sides[s].shoulder, first.sides[s].shoulder)).toBeLessThan(0.16); expect(Math.abs(a.sides[s].angle - first.sides[s].angle)).toBeLessThan(0.35); }
+  }
+});
+
+test('a hand goes along with the wheel for a quarter turn or so and then lets the rim slide', () => {
+  const deg = (x: number, side = 1) => follow(x * Math.PI / 180, side) * 180 / Math.PI;
+  expect(deg(45)).toBeCloseTo(45, 5); expect(deg(-60)).toBeCloseTo(-60, 5); expect(deg(372)).toBeLessThan(103); expect(deg(-372, -1)).toBeGreaterThan(-103);
+  for (let x = -372; x < 372; x += 2) { const step = deg(x + 2) - deg(x); expect(step).toBeGreaterThanOrEqual(0); expect(step).toBeLessThan(2.001); }
+});
+
+test('a car without hands or without a driver is left as it is', () => { const nodes = read('vesper', 'car')!.filter(n => n.name !== 'hands'), n = nodes.length; expect(giveArms(nodes, 'vesper')).toBeNull(); expect(nodes.length).toBe(n); });
+
+test('the wheel of a ghost turns as far as that of the car did', () => { expect(readFileSync('src/gfx/car.ts', 'utf8')).toContain(`wheels[0].steer * ${steering.ratio}`); });

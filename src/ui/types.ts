@@ -35,7 +35,11 @@
 import type {
   CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound,
 } from '../contracts.ts';
+import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
+import type { CareerResults, Level, Run } from '../shared/career.ts';
+import type { Motor } from '../shared/privateer/motor.ts';
 import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
+import type { Bench } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
 
@@ -46,7 +50,7 @@ export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
   | 'title' | 'who' | 'menu' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'career' | 'privateer' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -122,6 +126,8 @@ export interface RaceInfo {
   ghost: boolean;
   /** against the other player in the house: the gap is to them, nothing can be stopped or started again */
   rival?: boolean;
+  /** against a car that the computer drives: the gap is to this one */
+  against?: string;
 }
 
 /** one of the two players, for the page they meet on */
@@ -153,6 +159,9 @@ export interface TwoHost {
 
 export interface StartOptions {
   ghost: boolean;
+  /** the test or rally of the career this is driven for */ career?: string;
+  /** the event of the career for grown-ups that is under way */ privateer?: boolean;
+  /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
 }
 
 // ---------------------------------------------------------------------------------------------- driving
@@ -173,6 +182,8 @@ export interface HudFrame {
   rpmMax: number;
   /** true while the shift light should be lit (change up now) */
   shiftLight: boolean;
+  /** an electric car: what its motors do, 1 all they have .. -1 all they can put back into the battery; the bar shows this instead of the revs */
+  power?: number;
   /** stage time in seconds, penalties included; 0 before the start */
   time: number;
   /**
@@ -205,6 +216,7 @@ export interface SplitEvent {
   /** seconds against `against`: negative is faster (green), positive slower (red); NaN = nothing to compare with */
   delta: number;
   against: 'best' | Medal | 'none';
+  /** in a rally of the career: one's place among the eight here */ place?: number;
 }
 
 /**
@@ -245,6 +257,12 @@ export interface ResultsData {
   next: StageSpec | null;
   /** the coins this run has brought, and what came with them */
   reward: Reward | null;
+  /** it was a race: against whom, whether they were beaten, and the seconds between the two */
+  rival?: { name: string; won: boolean; by: number } | null;
+  /** it was driven for the career, which has a page of its own for it */
+  career?: CareerResults;
+  /** the same for the career for grown-ups */
+  privateer?: PrivateerResults;
 }
 
 /** One frame of the replay, for the replay bar. Same rule as HudFrame: one object, no allocation. */
@@ -296,6 +314,35 @@ export interface PurseView {
   unwrapped(car: CarId): void;
   /** coins in a box, once at Christmas; 0: there is none */ gift?(): number;
   /** opens it and answers with what was in it */ unwrapGift?(): number;
+  /** a hundred coins for the asking: only on the page where new things are tried first */ readonly lend?: (() => void) | undefined;
+}
+
+/** The career, as its pages see it. Ids are those of src/shared/career.ts. */
+export interface CareerView {
+  /** medal of a test, colour of a cup */ grade(id: string): Grade;
+  /** may be driven now */ open(id: string): boolean;
+  /** all four tests passed */ licensed(level: Level): boolean;
+  /** what comes next */ readonly next: string;
+  /** the rally that is under way, with the roads driven so far */ readonly on: { id: string; runs: readonly Run[] } | null;
+  /** somebody has been here before, and has the banger */ readonly begun: boolean;
+  /** the car of the normal rally while its owner is in the career; null: they are not */ readonly away: CarId | null;
+  /** the cars that may be driven here */ cars(): CarId[];
+  /** through its door and out again: puts the right car in the garage */ enter(): void; leave(): void;
+  /** drives a test, or the road a rally is on; the host answers as to startStage */ start(id: string): void;
+}
+
+/** the career for grown-ups (src/game/privateer.ts). It has the Career door of the main menu while it is on */
+export interface PrivateerView {
+  readonly on: boolean;
+  /** the run on the road is one of its events: it is driven once, there is no second start */ readonly driving: boolean;
+  /** what is given up by leaving the road now; null: the clock has not started, and the starter waits */ readonly lost: Kind | null;
+  /** money, cars, events: all of it, and everything one can do with it */ readonly book: Privateer;
+  /** switched under Options, Game */ turn(on: boolean): void;
+  /** its car stands in the garage; the normal game's waits outside until somebody is back in the main menu */ enter(): void;
+  /** back in the main menu */ leave(): void;
+  /** this one stands there instead, for example from the paper; null: the privateer's own */ show(m: Motor | null): void;
+  /** drives the road the event is on; the host answers as to startStage */ drive(): void;
+  /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }
 
 export interface UIHost {
@@ -315,6 +362,8 @@ export interface UIHost {
   preview(spec: StageSpec): Promise<StagePreview>;
   record(stageId: string): StageRecord | null;
   readonly purse: PurseView;
+  readonly career: CareerView;
+  readonly privateer: PrivateerView;
   resetProgress(): void;
 
   /** The player chose to drive. The host answers with ui.go('loading', { spec }). */
@@ -354,6 +403,8 @@ export interface UIHost {
   standing?(): CarId | null;
   /** garage and shop: sound the horn once, the chosen one or this one */
   honk?(kind?: HornKind): void;
+  /** garage: somebody holds the button on the screen that revs the engine. The host itself listens to the right trigger and the key R */
+  rev?(on: boolean): void;
   /** options: a co-driver says who they are */
   hello?(who: CoDriverId): void;
   /** read these texts out to somebody who is still learning to read, as far as there are recordings; none: be quiet */
@@ -385,7 +436,7 @@ export interface GameUI {
   setDevice(device: InputDevice, signs?: PadSigns): void;
 
   /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'two' takes what a race has just brought; the others need nothing. */
-  go(screen: 'loading', data: { spec: StageSpec }): void;
+  go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string }): void;
   go(screen: 'results', data: ResultsData): void;
   go(screen: 'two', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;

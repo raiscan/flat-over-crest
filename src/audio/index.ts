@@ -54,6 +54,7 @@ export function createAudio(baseUrl: string): GameAudio {
 
     update(dt, frame) { mixer?.update(dt, frame); },
     event(event) { mixer?.event(event); },
+    thud(thud) { mixer?.thud(thud); },
     speak(clips, urgent, beat) { mixer?.speak(clips, urgent, beat); },
     setCoDriver(id: CoDriverId) {
       if (!library.voice.use(id) || !pendingPlaces.size) return; // the first prepare() brings the voice along
@@ -65,6 +66,9 @@ export function createAudio(baseUrl: string): GameAudio {
     read(texts) { mixer?.read(texts); },
     ui(sound) { mixer?.ui(sound); },
     honk(kind) { mixer?.honk(kind); },
+    rev(id, car, loud, servo) { mixer?.rev(id, car, loud, servo); },
+    crank() { mixer?.crank(); },
+    bang(other) { return mixer?.bang(other) ?? 0; },
     music(next) {
       track = next;
       mixer?.music(next);

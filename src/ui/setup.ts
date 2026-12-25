@@ -1,6 +1,6 @@
 /** Tyres, springs and gears: three rows of pictures with one word each. A thumbs-up shows what the next road likes. */
 
-import { TYRES, type Fit, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, TYRES, type Fit, type StageSpec, type TyreId } from '../contracts.ts';
 import { suits, type Want } from '../shared/fit.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
@@ -111,7 +111,7 @@ function gearPic(k: -1 | 0 | 1): SVGSVGElement {
 
 // ------------------------------------------------------------------------------------------------ the page
 
-interface Choice { word: string; note: string; pic: () => SVGSVGElement }
+interface Choice { word: string; note: string; /** the same for a tractor */ farm?: string; pic: () => SVGSVGElement }
 /** what is chosen here: the engine comes from the shop */
 type Chosen = Omit<Fit, 'engine'>;
 interface Kit { part: 'tyres' | 'springs' | 'gears'; what: string; all: Choice[]; get: (f: Chosen) => number; set: (f: Fit, i: number) => void; best: (want: Want) => number }
@@ -121,7 +121,7 @@ const KITS: Kit[] = [
     { word: 'Team', note: 'The team picks the tyres for you.', pic: teamPic },
     { word: 'Gravel', note: 'Big blocks. They bite into stones and dirt.', pic: () => tyrePic('gravel') },
     { word: 'Road', note: 'Smooth. They stick to a hard road, even in the rain.', pic: () => tyrePic('road') },
-    { word: 'Snow', note: 'Little steel spikes. They hold on to snow and ice.', pic: () => tyrePic('snow') },
+    { word: 'Snow', note: 'Little steel spikes. They hold on to snow and ice.', farm: 'Steel chains. They hold on to snow and ice.', pic: () => tyrePic('snow') },
   ], get: f => (f.tyres === 'team' ? 0 : TYRES.indexOf(f.tyres) + 1), set: (f, i) => { f.tyres = i ? TYRES[i - 1]! : 'team'; }, best: w => TYRES.indexOf(w.tyres) + 1 },
   three('springs', 'Springs', [
     { word: 'Soft', note: 'The car can bounce. Good on a bumpy road.', pic: () => springPic(-1) },
@@ -202,9 +202,10 @@ export class SetupScreen implements Screen {
         if ((t.dataset.sign ?? '') !== sign) { t.dataset.sign = sign; t.querySelector('.foc-thumb')?.remove(); if (sign) t.appendChild(thumb(sign === 'up')); }
       });
     });
-    const kit = KITS[this.index]!; this.note.textContent = kit.all[kit.get(f)]!.note;
+    const kit = KITS[this.index]!; this.note.textContent = this.word(kit.all[kit.get(f)]!);
   }
-  says(): string[] { const kit = KITS[this.index]!, { word, note } = kit.all[kit.get(this.fit())]!; return [kit.what, word, note]; }
+  private word({ note, farm }: Choice): string { return farm && CAR_SPEC[this.ctx.settings().car].rear ? farm : note; }
+  says(): string[] { const kit = KITS[this.index]!, now = kit.all[kit.get(this.fit())]!; return [kit.what, now.word, this.word(now)]; }
   nav(input: NavInput): void {
     const now = KITS[this.index]!.get(this.fit());
     if (input === 'up') this.focus(this.index - 1);

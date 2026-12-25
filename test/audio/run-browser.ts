@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import type { Subprocess } from 'bun';
 import { chromium } from 'playwright-core';
 import { callsOf } from '../../tools/calls';
+import type { CarId } from '../../src/contracts';
+import { minute } from './audition';
 
 const browser = Bun.argv[2] ?? 'chromium';
 if (browser !== 'chromium' && browser !== 'firefox') throw new Error('Expected chromium or firefox');
@@ -11,7 +13,9 @@ const engines = Bun.argv.includes('--engines');
 /** --calls glen-1:vesper,some words:tarn   the first half minute of calls of these stages, fixed or random, in these cars */
 const wanted = Bun.argv.includes('--calls') ? Bun.argv[Bun.argv.indexOf('--calls') + 1].split(',').map(one => one.split(':')) : [];
 const scripts = (await callsOf(wanted.map(([stage]) => [stage]))).map((said, i) => ({ ...said, car: wanted[i][1] ?? 'vesper' }));
-const query = scripts.length ? '?calls' : Bun.argv.includes('--voices') ? '?voices' : engines ? (chrome ? '?engines&export' : '?engines') : chrome ? '?demo' : '';
+/** --audition bock,oni [--short] [--sampled]: see audition.ts. --garage bock,oni [--sampled]: revved on the spot. --drive bock,oni [--sampled]: a minute on a stage */
+const solo = Math.max(...['--audition', '--garage', '--drive'].map(flag => Bun.argv.indexOf(flag)));
+const query = solo > 0 ? `?${Bun.argv[solo].slice(2)}=${Bun.argv[solo + 1] ?? ''}${Bun.argv.includes('--short') ? '&short' : ''}${Bun.argv.includes('--sampled') ? '&sampled' : ''}` : scripts.length ? '?calls' : Bun.argv.includes('--voices') ? '?voices' : engines ? (chrome ? '?engines&export' : '?engines') : chrome ? '?demo' : '';
 const profileRoot = process.env.RALLY_AUDIO_PROFILE;
 if (!profileRoot) throw new Error('Set RALLY_AUDIO_PROFILE to this task’s runtime directory');
 const captureDir = process.env.RALLY_AUDIO_CAPTURES ?? "cache/audio";
@@ -28,7 +32,7 @@ const isolated = {
   'Cross-Origin-Embedder-Policy': 'require-corp',
 };
 const server = Bun.serve({
-  hostname: '127.0.0.1', port: 0, maxRequestBodySize: 40_000_000,
+  hostname: '127.0.0.1', port: 0, maxRequestBodySize: 40_000_000, idleTimeout: 120, // a minute on a stage takes a while to drive
   async fetch(req) {
     const { pathname } = new URL(req.url);
     if (!chrome && (pathname === '/' || pathname === '/test.js' || pathname === '/result')) console.log('Firefox HTTP', pathname);
@@ -39,11 +43,12 @@ const server = Bun.serve({
     if (pathname === '/') return new Response(index, { headers: { ...isolated, 'Content-Type': 'text/html' } });
     if (pathname === '/test.js') return new Response(script, { headers: { ...isolated, 'Content-Type': 'text/javascript' } });
     if (pathname === '/calls') return Response.json(scripts);
+    if (/^\/drive\/[a-z]+$/.test(pathname)) return Response.json(await minute(pathname.split('/')[2] as CarId));
     if (pathname === '/result' && req.method === 'POST') {
       resolve(await req.json());
       return new Response();
     }
-    if (/^\/capture\/(demo|world|voice-[a-z]+-[a-z]+|calls-[a-z0-9-]+|engine-(vesper|tarn|trophee|dorata)-(sampled|live))$/.test(pathname)) {
+    if (/^\/capture\/(demo|world|(audition|garage|drive)-[a-z-]+|voice-[a-z]+-[a-z]+|calls-[a-z0-9-]+|engine-[a-z]+-(sampled|live))$/.test(pathname)) {
       if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       await Bun.write(`${captureDir}/${pathname.split('/').at(-1)}.f32`, await req.arrayBuffer());
       return new Response();

@@ -16,7 +16,9 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Ten places, two stages each:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
   a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
-- **Ten cars** with their own cabins, engines and ways of driving: four from the start, six to win. More on the way.
+- **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
+- **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
+- **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.
 - **Coins, cups and prizes:** every finish brings coins, a medal on both roads of a place wins its cup, and every cup comes with a new car. Coins buy stronger engines, gold paint and silly horns.
 - **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
@@ -93,9 +95,9 @@ at `/usr/bin/chromium` or wherever `CHROMIUM` says:
 | `tools/publish-check.ts` | the finished build, hosted and offline |
 | `tools/two.ts` | a whole meeting of two players, both sides photographed at the same moment, also over a bad line (`tools/slow.ts`) |
 
-Three tools look at the driving instead of the picture: `tools/medals.ts --check` (is every medal within reach),
-`tools/clumsy.ts` (four clumsy drivers, a child among them, on every stage) and `tools/setups.ts` (what each kind of
-tyres, springs, gears and engine gains or loses).
+Four tools look at the driving instead of the picture: `tools/medals.ts --check` (is every medal within reach),
+`tools/clumsy.ts` (four clumsy drivers, a child among them, on every stage), `tools/setups.ts` (what each kind of
+tyres, springs, gears and engine gains or loses) and `tools/career.ts` (finds roads that suit a lesson, measures what is possible on them).
 
 In the browser console, `game` offers the same handles: `game.drive('bot')`, `game.teleport(0.5 * game.state.length)`, `game.photo([2.5, 0.1, 7])`.
 Settings and records live in `localStorage` under `foc.v1.*`.

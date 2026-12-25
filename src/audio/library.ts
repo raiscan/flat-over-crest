@@ -8,7 +8,7 @@ type Sprite = Partial<Record<string, Slice>>;
 
 export const roadBeds = ['gravel', 'mud', 'tarmac', 'spray', 'snow', 'grass', 'squeal'] as const;
 export const commonBanks = [
-  ...roadBeds, 'crowd', 'rain', 'terra', 'events', 'ui', 'trophee-release',
+  ...roadBeds, 'crowd', 'rain', 'terra', 'events', 'loose', 'ui',
 ] as const;
 
 export class AudioLibrary {

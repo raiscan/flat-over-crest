@@ -1,7 +1,7 @@
 /** What every screen shares: the context, the prompt bar and the two kinds of list. */
 
 import type { Portrait } from './portrait.ts';
-import type { PlaceId, Settings, StageSpec, TyreId } from '../contracts.ts';
+import type { CarId, PlaceId, Settings, StageSpec, TyreId } from '../contracts.ts';
 import type { InputDevice, NavInput, PadMove, PadSigns, UIHost, UIScreen } from './types.ts';
 import { add, clear, h, toggle, type Child } from './dom.ts';
 import { emblem, icon, type IconName } from './glyphs.ts';
@@ -57,6 +57,8 @@ export interface Ctx {
   insist(road: TyreId): void;
   /** just before the start: tyres left over from another kind of road come off. Nobody has to remember that */
   suit(spec: StageSpec): void;
+  /** the cars that can be chosen now: in the career those of the licence */
+  cars(): readonly CarId[];
   /** the last page before an event: car, set-up and help, and then Go! */
   ready(plan: Plan): void;
   /** feed a navigation input as if a key had been pressed (prompts clicked with the mouse) */
@@ -74,6 +76,8 @@ export interface PromptDef {
   label: string;
   /** 'keys': only a hint for keyboard and controller (the thing itself can be clicked); 'pointer': only for mouse and touch */
   only?: 'keys' | 'pointer';
+  /** held down instead of pressed: this key, this button of a controller (the host listens to those), and what holding it on the screen does */
+  hold?: { key: string; button: Button; press: (on: boolean) => void };
 }
 
 /** prompts that merely say how to move about: pointless when the player can click what they mean */
@@ -112,15 +116,27 @@ export class Prompts {
   private defs: PromptDef[] = [];
   constructor(private ctx: Ctx, cls = '') { this.el = h('div', 'foc-prompts ' + cls); }
   set(defs: PromptDef[]): void { this.defs = defs; this.draw(); }
+  /** The finger may slide off, and the row may be drawn anew meanwhile (another device): the page says when it is lifted. */
+  private holds(el: HTMLElement, press: (on: boolean) => void): void {
+    const deaf = (e: Event) => e.stopPropagation(); // another button may have moved under the finger: lifting it is no click there
+    el.classList.add('hold');
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('click', e => e.stopPropagation());
+    el.addEventListener('pointerdown', e => {
+      const id = e.pointerId, ends = ['pointerup', 'pointercancel'] as const, up = (l: PointerEvent) => { if (l.pointerId !== id) return; for (const end of ends) window.removeEventListener(end, up, true); press(false); window.addEventListener('click', deaf, true); setTimeout(() => window.removeEventListener('click', deaf, true), 60); };
+      for (const end of ends) window.addEventListener(end, up, true);
+      press(true);
+    });
+  }
   draw(): void {
     clear(this.el);
     for (const d of this.defs) {
       // left and right (or up and down) are one action: show both arrows on one key
       const pair = d.nav === 'left' ? 'right' : d.nav === 'up' ? 'down' : undefined;
       const only = d.only ?? (KEY_HINTS.has(d.label) ? 'keys' : '');
-      const b = h('button', 'foc-prompt' + (only ? ' ' + only : ''), keyGlyph(this.ctx, d.nav, pair), h('span', '', d.label));
+      const b = h('button', 'foc-prompt' + (only ? ' ' + only : ''), d.hold ? this.ctx.device === 'gamepad' ? padKey(this.ctx.signs, d.hold.button) : h('span', 'foc-key', d.hold.key) : keyGlyph(this.ctx, d.nav, pair), h('span', '', d.label));
       b.type = 'button';
-      b.addEventListener('click', e => { e.stopPropagation(); this.ctx.press(d.nav); });
+      if (d.hold) this.holds(b, d.hold.press); else b.addEventListener('click', e => { e.stopPropagation(); this.ctx.press(d.nav); });
       this.el.appendChild(b);
     }
   }
@@ -139,16 +155,17 @@ export function pageHead(where: string, right?: Child): HTMLElement {
 
 // ------------------------------------------------------------------------------------------------ the big list
 
-export interface BigItem { name: string; blurb: string; act: () => void }
+export interface BigItem { name: string; blurb: string; act: () => void; /** asked before it is done */ sure?: string }
 
 export class BigList {
   readonly el: HTMLElement;
   readonly blurb: HTMLElement;
   private mark: HTMLElement;
   private rows: HTMLElement[] = [];
+  /** this one has been asked */ private asked = -1;
   index = 0;
   constructor(private ctx: Ctx, private items: BigItem[], small = false) {
-    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
+    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 9 ? ' many most ten' : items.length > 8 ? ' many most nine' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
     this.mark = h('div', 'mark');
     this.el.appendChild(this.mark);
     this.blurb = h('p', 'foc-blurb rise');
@@ -157,7 +174,7 @@ export class BigList {
       row.type = 'button';
       row.style.setProperty('--i', String(i + 1));
       row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
-      row.addEventListener('click', () => { this.focus(i, false); ctx.host.sound('select'); it.act(); });
+      row.addEventListener('click', () => { this.focus(i, false); this.press(); });
       this.rows.push(row);
       this.el.appendChild(row);
     });
@@ -168,15 +185,24 @@ export class BigList {
     const n = this.items.length;
     i = (i + n) % n;
     if (sound && i !== this.index) this.ctx.host.sound('move');
+    if (i !== this.asked) this.ask(-1);
     this.index = i;
     this.rows.forEach((r, k) => toggle(r, 'is-focus', k === i));
     this.mark.style.transform = `translateY(calc(var(--row)*${i} + (var(--row) - var(--mark))/2 + var(--u)*3))`;
     this.blurb.textContent = this.items[i].blurb;
   }
+  private ask(i: number): void {
+    for (const k of [this.asked, i]) if (k >= 0) { this.rows[k].lastChild!.textContent = k === i ? this.items[k].sure! : this.items[k].name; toggle(this.rows[k], 'asked', k === i); }
+    this.asked = i;
+  }
+  private press(): void {
+    const it = this.items[this.index]; if (it.sure && this.asked !== this.index) { this.ctx.host.sound('move'); this.ask(this.index); return; }
+    this.ask(-1); this.ctx.host.sound('select'); it.act();
+  }
   nav(input: NavInput): boolean {
     if (input === 'up') this.focus(this.index - 1);
     else if (input === 'down') this.focus(this.index + 1);
-    else if (input === 'ok') { this.ctx.host.sound('select'); this.items[this.index].act(); }
+    else if (input === 'ok') this.press();
     else return false;
     return true;
   }
@@ -255,7 +281,7 @@ export class Form {
     this.focus(0, false);
   }
   private build(r: FormRow, i: number): void {
-    const row = h('div', 'foc-row rise' + (r.act && !r.value ? ' act' : '') + (r.gap ? ' gap' : ''));
+    const row = h('div', 'foc-row rise' + (r.act && !r.value ? ' act' : '') + (r.gap ? ' gap' : '') + (r.marks && r.marks.cls.length > 11 ? ' two-lines' : ''));
     row.style.setProperty('--i', String(i + 2));
     row.appendChild(h('span', 'k', r.label));
     let input: HTMLInputElement | null = null;
@@ -274,7 +300,7 @@ export class Form {
       });
       if (name) row.appendChild(h('div', 'v', box, name)); else row.appendChild(box);
     } else if (r.marks) {
-      const mk = r.marks, box = h('div', 'foc-marks');
+      const mk = r.marks, n = mk.cls.length, box = h('div', 'foc-marks' + (n > 11 ? ' many' : '') + (n > 16 ? ' full' : ''));
       const l = h('button', 'chev', icon('left')), rr = h('button', 'chev', icon('right'));
       l.type = rr.type = 'button';
       l.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(-1); });

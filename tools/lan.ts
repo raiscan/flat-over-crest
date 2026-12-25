@@ -3,7 +3,7 @@
  *   bun tools/lan.ts [--port 5200] [--dir dist/web] [--build] [--from http://127.0.0.1:5199]
  * It builds the game first when something has changed since the last time. --from takes the files from a running dev server instead.
  * Both players open the address it prints (on this computer http://127.0.0.1:5200 works as well), then "Two players".
- * Only the files of the game are served, and only two players fit.
+ * Only the files of the game are served, only to computers at home, and only two players fit.
  */
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
@@ -22,6 +22,9 @@ export function addresses(): string[] {
   return (home.length ? home : list).map(a => a.address);
 }
 
+/** at home: this computer, and the addresses a router gives out. Private networks across the world (100.64 and up) are not, and some of them pass by the firewall */
+export const near = (ip = ''): boolean => /^(::ffff:)?(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|^::1$/i.test(ip);
+
 /** the page learns that there is a table here, and what to type on the other computer */
 const seated = (html: string, port: number | undefined) => new Response(html.replace(/<head>/i, `<head><meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
 
@@ -34,6 +37,7 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
     port, hostname, development: false, // or a mistake would be answered with a page full of our own source
     error() { return new Response('something went wrong', { status: 500 }); },
     async fetch(request, server) {
+      if (!near(server.requestIP(request)?.address)) return new Response('only at home', { status: 403 });
       const url = new URL(request.url);
       if (url.pathname === '/table') {
         // only a page of this very server may sit down

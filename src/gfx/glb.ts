@@ -1,5 +1,4 @@
-import { base64ToBytes, fetchBytes, fromPack } from '../shared/files.ts';
-import { unpackNodes } from './geo.ts';
+import { fetchBytes, fetchModel } from '../shared/files.ts';
 import { ATTR, type Device, type Mesh } from './gl.ts';
 
 export interface Part { material: string; position: Float32Array; normal: Float32Array; uv: Float32Array | null; color: Uint8Array | null; index: Uint32Array }
@@ -41,10 +40,9 @@ export function parseGLB(buffer: ArrayBuffer): Node[] {
   }));
 }
 
-/** `.glb` while developing; finished builds keep whole groups of models in one text file (see geo.ts and `fromPack`) */
+/** `.glb` while developing; finished builds keep whole groups of models in one text file (see geo.ts and `fetchModel`) */
 export async function loadGLB(path: string): Promise<Node[]> {
-  const text = await fromPack(path); if (text === null) return parseGLB(await fetchBytes(path));
-  const squeezed = base64ToBytes(text); return unpackNodes(new Uint8Array(await new Response(new Blob([squeezed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()));
+  return await fetchModel(path) ?? parseGLB(await fetchBytes(path));
 }
 
 /** position f32x3, normal s8x4, uv f32x2, colour u8x4 [, part u8x4] */

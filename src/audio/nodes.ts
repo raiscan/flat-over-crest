@@ -1,6 +1,7 @@
 /** The small parts every sound path is built from. */
 import { Surface } from '../contracts';
 import type { AudioFrame, Vec3, VehicleState } from '../contracts';
+import { MOTORS_APART } from './motor-model';
 
 export const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x));
 
@@ -80,14 +81,33 @@ export function tyreNoise(car: VehicleState, out: Float32Array): number {
 }
 
 const meshRatio = [8.6, 0, 13.4, 10.4, 8.6, 7.2, 6.25, 5.55];
-export const engineInput = () => ({ rpm: 1020, throttle: 0, boost: 0, gearHz: 0, limiter: 0, doppler: 1 });
+export const engineInput = () => ({ rpm: 1020, throttle: 0, boost: 0, gearHz: 0, limiter: 0, doppler: 1, shift: 0, gear: 1 });
 /** what an engine is doing, as the engine sound wants it */
-export function readEngine(car: VehicleState, revLimit: number, free: boolean, doppler: number, out: ReturnType<typeof engineInput>): void {
+export function readEngine(car: VehicleState, revLimit: number, free: boolean, doppler: number, out: ReturnType<typeof engineInput>, electric = false): void {
+  if (electric) return readMotors(car, revLimit, doppler, out);
   const open = clamp(car.throttle);
   out.rpm = clamp(car.rpm, 650, revLimit * 1.055);
   out.throttle = car.shifting ? open * 0.13 : open;
   out.boost = free ? 0 : clamp(car.boost);
   out.gearHz = (car.shifting ? 0.31 : 1) * Math.abs(car.speed) * (meshRatio[car.gear + 1] ?? 0);
   out.limiter = car.limiter || car.rpm >= revLimit ? 1 : 0;
+  out.doppler = doppler;
+  if (!car.shifting) out.shift = 0;
+  else if (car.gear !== out.gear) out.shift = car.gear > out.gear ? 1 : -1;
+  out.gear = car.gear;
+}
+
+/** what the model calls 8000 is 200 km/h, whatever the dial says; so much for every radian a second of the wheels */
+const FULL = 8000, GEARING = 48;
+/** The same for an electric car. Each axle has a motor of its own, so when the back wheels spin one hears the two drift apart. */
+function readMotors(car: VehicleState, revLimit: number, doppler: number, out: ReturnType<typeof engineInput>): void {
+  const { wheels: w, throttle, brake } = car, speed = Math.abs(car.speed);
+  // in the garage it stands on its wheels and the motors turn by themselves
+  const free = !car.gear, spun = car.rpm * FULL / revLimit, rear = free ? spun : Math.abs(w[2].spinRate + w[3].spinRate) * 0.5 * GEARING, front = free ? spun : Math.abs(w[0].spinRate + w[1].spinRate) * 0.5 * GEARING;
+  out.rpm = clamp(rear, 2, 9000); // below one it is switched off
+  out.gearHz = clamp(front * MOTORS_APART, 2, 9000);
+  // a film or another player may not say what the battery gets: then it follows from the feet
+  out.throttle = clamp(car.power ?? (throttle > 0.02 ? throttle : -clamp((speed - 0.5) / 4) * (0.5 + 0.5 * clamp(brake))), -1, 1);
+  out.boost = out.limiter = out.shift = 0;
   out.doppler = doppler;
 }

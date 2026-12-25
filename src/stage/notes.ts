@@ -42,8 +42,8 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     const p = colliders.circles, g = colliders.segments;
     for (let s = Math.max(Math.round(b.s0) + 4, b.apex - 14); s < Math.min(b.s1 - 2, b.apex + 14); s += 3) { // only near the apex, where one would
       const i = ix(s), side = -b.dir, half = side < 0 ? road.halfL[i] : road.halfR[i], x = road.x[i] + dcos(road.psi[i]) * side * (half + 1.2), z = road.z[i] - dsin(road.psi[i]) * side * (half + 1.2);
-      for (let q = 0; q < p.length; q += 5) if ((p[q] - x) ** 2 + (p[q + 1] - z) ** 2 < (p[q + 2] + 1.1) ** 2 && p[q + 4] !== Hit.Bush) return true;
-      for (let q = 0; q < g.length; q += 7) { const dx = g[q + 2] - g[q], dz = g[q + 3] - g[q + 1], t = Math.max(0, Math.min(1, ((x - g[q]) * dx + (z - g[q + 1]) * dz) / (dx * dx + dz * dz || 1))); if ((g[q] + dx * t - x) ** 2 + (g[q + 1] + dz * t - z) ** 2 < (g[q + 4] + 0.8) ** 2) return true; }
+      for (let q = 0; q < p.length; q += 5) if ((p[q] - x) ** 2 + (p[q + 1] - z) ** 2 < (p[q + 2] + 1.1) ** 2 && p[q + 4] !== Hit.Bush && p[q + 4] !== Hit.Pole) return true;
+      for (let q = 0; q < g.length; q += 7) { if (g[q + 6] === Hit.Fence) continue; const dx = g[q + 2] - g[q], dz = g[q + 3] - g[q + 1], t = Math.max(0, Math.min(1, ((x - g[q]) * dx + (z - g[q + 1]) * dz) / (dx * dx + dz * dz || 1))); if ((g[q] + dx * t - x) ** 2 + (g[q + 1] + dz * t - z) ** 2 < (g[q + 4] + 0.8) ** 2) return true; }
     }
     return false;
   };

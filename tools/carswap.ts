@@ -14,7 +14,7 @@ const browser = await launch(), files: string[] = [], rows: { car: string; diffe
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } }); let waiting: Route[] = [], roads: Route[] = [], open = false; page.on('pageerror', e => wrong.push('error: ' + String(e.stack ?? e).slice(0, 300)));
   await page.route(/assets\/(ground|plants|rocks|sky|props|animals|cover)\//, r => { if (open) void r.abort(); /* the garage needs none of it: not answered, and given up when the finer parts want the line */ else roads.push(r); });
-  await page.route(/assets\/car\/.*(full\.json|(?<!paint)_nrm\.jpg)/, r => { if (open) void r.continue(); else waiting.push(r); });
+  await page.route(/assets\/car\/.*(full\.(txt|book\.webp)|(?<!paint)_nrm\.(jpg|webp))/, r => { if (open) void r.continue(); else waiting.push(r); });
   await page.addInitScript(car => { navigator.getGamepads = () => []; if (!location.host) return; localStorage.setItem('foc.v1.settings', JSON.stringify({ car, quality: 'high', renderScale: 1, asked: true, volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 } })); Document.prototype.hasFocus = () => true; }, cars[0]);
   await page.goto(String(server.url)); await page.waitForFunction(() => (window as any).game?.state.screen === 'title', null, { timeout: 60000 }); await page.waitForTimeout(400);
   for (let i = 0; i < 3 && await page.evaluate(() => (window as any).game.state.screen !== 'menu'); i++) { await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(700); }

@@ -21,7 +21,7 @@ interface Making { spec: StageSpec; say(done: number, label: string): void; done
 let drawing: Making[] = [], making: Making[] = []; const log: string[] = [];
 const job = (list: Making[], spec: StageSpec, say: Making['say'], result: unknown) => new Promise<any>((ok, bad) => { const m: Making = { spec, say, over: false, done: () => { m.over = true; ok(result); }, fail: e => { m.over = true; bad(e); } }; list.push(m); });
 mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({
-  prepare: async () => {}, carReady: async () => {}, rival: async () => {}, standing: 'vesper',
+  prepare: async () => {}, carReady: async () => {}, rival: async () => {}, standing: 'vesper', thuds: [],
   expect: (spec: StageSpec | null, instead: boolean) => { log.push(`expect ${spec?.id ?? 'nothing'}${instead ? ' instead' : ''}`); if (instead) drawing.at(-1)?.over === false && drawing.at(-1)!.fail(new Error('Overtaken')); },
   load: (stage: StageData, _: unknown, say: Making['say']) => { log.push('draw ' + stage.spec.id); return job(drawing, stage.spec, say, undefined); },
 } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));

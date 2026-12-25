@@ -48,3 +48,11 @@ test('a steering wheel nobody has shown to the game does not drive off by itself
   const { input, hold } = hands('drive'); hold(pad('T300RS Racing wheel', '', [0, 0, 1, 0, 0, 1, 0, 0]), 30);
   expect(input.host.view().state).toBe('new'); expect(input.host.view().go).toBe(0); expect(input.controls.throttle).toBe(0);
 });
+
+test('the pedal in the garage: the right trigger little by little, or R, and only an R that was pressed there', () => {
+  const { input, done, hold, ui } = hands('garage'), at = (rt: number) => { const p = pad('Xbox', 'standard', [0, 0, 0, 0]); p.buttons[7] = { pressed: rt > 0.5, value: rt }; return p; };
+  hold(at(0), 3); expect(input.foot).toBe(0); hold(at(0.4), 2); expect(input.foot).toBeCloseTo(0.4, 1); hold(at(1), 30); expect(input.foot).toBe(1); expect(done).toEqual([]); hold(at(0)); expect(input.foot).toBe(0);
+  const key = (name: string, code: string) => (input as unknown as Record<string, (e: unknown) => void>)[name]!({ code, repeat: false, target: null, preventDefault() {} });
+  key('keydown', 'KeyR'); expect(input.foot).toBe(1); key('keyup', 'KeyR'); expect(input.foot).toBe(0);
+  ui.screen = 'drive'; key('keydown', 'KeyR'); ui.screen = 'garage'; expect(input.foot).toBe(0);
+});

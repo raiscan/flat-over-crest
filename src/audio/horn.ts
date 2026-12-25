@@ -23,6 +23,8 @@ interface HornSpec {
   bend?: [at: number, factor: number][]; mouth?: { hz: [at: number, hz: number][]; q: number };
   /** while the button is held the tune comes again after so many seconds */
   again?: number;
+  /** water that boils: first only breath, then two whistles side by side climb up to these notes, waver and stay there. Afterwards they sink */
+  kettle?: [number, number];
 }
 
 export const HORNS: Record<CarId, HornSpec> = {
@@ -47,6 +49,24 @@ export const HORNS: Record<CarId, HornSpec> = {
   oni: { tune: [], chord: [196, 277.2, 293.7], flare: 1350, ring: 3.6, soft: 1.05, attack: 0.016, scoop: 0.95, least: 0.22, level: 0.095 },
   /** a small electric one: three clean notes at once, like a lift arriving */
   baram: { tune: [], chord: [493.9, 622.3, 740], flare: 2700, ring: 2, soft: 1.45, attack: 0.004, scoop: 1, least: 0.12, level: 0.094 },
+  /** one small disc with a loose screw: it says meep, a little out of tune */
+  pip: { tune: [], chord: [523.3, 541], flare: 3100, ring: 4.4, soft: 1.02, attack: 0.004, scoop: 0.93, least: 0.11, level: 0.104 },
+  /** a very large animal that does not want to be disturbed */
+  bull: { tune: [[0, 86, 1.25]], chord: [], flare: 430, ring: 3.4, soft: 0.72, attack: 0.06, scoop: 1, least: 0.05, level: 0.23,
+    bend: [[0, 0.74], [0.16, 1.12], [0.45, 1.2], [0.8, 1.02], [1, 0.66]], mouth: { hz: [[0, 240], [0.22, 820], [0.6, 700], [1, 260]], q: 1.5 }, again: 1.9 },
+  /** two discs a third apart, and no manners: parp */
+  bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },
+  /** quick, high and neat, twice when it is pressed */
+  citizen: { tune: [[0, 554.4, 0.06], [0.085, 554.4, 0.06]], chord: [554.4, 659.3], flare: 2850, ring: 2.8, soft: 1.24, attack: 0.004, scoop: 0.995, least: 0.17, level: 0.106 },
+  /** two tones, and somebody leans on them */
+  errand: { tune: [], chord: [349.2, 415.3], flare: 1850, ring: 3.2, soft: 1.12, attack: 0.012, scoop: 0.94, least: 0.34, level: 0.112 },
+  /** the tune every child in Britain can hear three streets away; it is four hundred years old */
+  dripper: { tune: [[0, 880, 0.12], [0.15, 1046.5, 0.26], [0.45, 1174.7, 0.12], [0.6, 1318.5, 0.2], [0.825, 1480, 0.07], [0.9, 1318.5, 0.12], [1.05, 1174.7, 0.26], [1.35, 987.8, 0.12], [1.5, 784, 0.2], [1.725, 880, 0.07], [1.8, 987.8, 0.12],
+    [1.95, 1046.5, 0.26], [2.25, 880, 0.12], [2.4, 880, 0.2], [2.625, 830.6, 0.07], [2.7, 880, 0.12], [2.85, 987.8, 0.26], [3.15, 830.6, 0.12], [3.3, 659.3, 0.42]], chord: [], flare: 4200, ring: 5.5, soft: 0.8, attack: 0.003, scoop: 0.995, least: 0.05, level: 0.1, again: 4.3 },
+  /** the kettle is ready: a breath, a whistle that climbs and wobbles, and it does not want to stop. An octave below a real one, which is no fun on headphones */
+  teatime: { tune: [], chord: [], kettle: [1390, 1431], flare: 1700, ring: 1.2, soft: 2.6, attack: 0.05, scoop: 1, least: 0.45, level: 0.16 },
+  /** two notes one after the other, a motor each: both spin up a little, and then they hum together */
+  twostep: { tune: [[0, 438.3, 0.15], [0.16, 658.4, 0.17]], chord: [438.3, 440.6, 658.4], flare: 1500, ring: 1.6, soft: 1.55, attack: 0.012, scoop: 0.8, least: 0.2, level: 0.094 },
 };
 
 /** from the shop: they fit every car */
@@ -92,7 +112,7 @@ export function overtones(spec: HornSpec, hz: number): Float32Array {
   return out;
 }
 
-interface Voice { gain: GainNode; sources: OscillatorNode[]; /** when each round of the tune is over: the button may be let go at any of these */ free: number[] }
+interface Voice { gain: GainNode; sources: (OscillatorNode | AudioBufferSourceNode)[]; /** the whistles of a kettle, which sink when it is taken off the stove */ sink?: OscillatorNode[]; /** when each round of the tune is over: the button may be let go at any of these */ free: number[] }
 
 export class Horn {
   private readonly waves = new Map<string, PeriodicWave>();
@@ -103,6 +123,7 @@ export class Horn {
   /** a song is still being played, though the button is up */ private busy = 0;
   private place?: PlaceId;
   private inside?: boolean;
+  private steam?: AudioBuffer;
 
   constructor(private readonly ctx: BaseAudioContext, target: AudioNode) {
     this.tone = ctx.createBiquadFilter();
@@ -154,6 +175,28 @@ export class Horn {
     return source;
   }
 
+  /** Two whistles a little apart, so that they flutter; under them the steam, loudest before they speak. */
+  private boil(id: HornId, notes: readonly number[], begin: number, voice: Voice): void {
+    const { ctx } = this, wobble = ctx.createOscillator(), sway = ctx.createGain(), tone = ctx.createGain();
+    // it needs a second to get there, and the wobble grows with it
+    wobble.frequency.value = 5.6; sway.gain.setValueAtTime(0, begin); sway.gain.linearRampToValueAtTime(26, begin + 1.3); wobble.connect(sway); wobble.start(begin);
+    tone.gain.setValueAtTime(0, begin); tone.gain.linearRampToValueAtTime(0.12, begin + 0.12); tone.gain.linearRampToValueAtTime(0.5, begin + 0.55); tone.gain.linearRampToValueAtTime(0.8, begin + 1.5); tone.connect(voice.gain);
+    voice.sources.push(wobble);
+    const climb = (param: AudioParam, hz: number) => { param.setValueAtTime(hz * 0.42, begin); param.linearRampToValueAtTime(hz * 0.55, begin + 0.12); param.exponentialRampToValueAtTime(hz * 0.93, begin + 0.75); param.linearRampToValueAtTime(hz, begin + 1.6); };
+    voice.sink = notes.map(hz => {
+      const whistle = ctx.createOscillator(); whistle.setPeriodicWave(this.wave(id, hz)); climb(whistle.frequency, hz);
+      sway.connect(whistle.detune); whistle.connect(tone); whistle.start(begin); voice.sources.push(whistle); return whistle;
+    });
+    if (!this.steam) {
+      this.steam = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const data = this.steam.getChannelData(0); let bits = 0x51ab3d7;
+      for (let i = 0; i < data.length; i++) { bits ^= bits << 13; bits ^= bits >>> 17; bits ^= bits << 5; data[i] = bits / 2147483648; }
+    }
+    const steam = ctx.createBufferSource(), spout = ctx.createBiquadFilter(), breath = ctx.createGain();
+    steam.buffer = this.steam; steam.loop = true; spout.type = 'bandpass'; spout.Q.value = 2.2; climb(spout.frequency, notes[0] * 1.25);
+    breath.gain.setValueAtTime(0, begin); breath.gain.linearRampToValueAtTime(1.5, begin + 0.09); breath.gain.linearRampToValueAtTime(0.4, begin + 1);
+    steam.connect(spout).connect(breath).connect(voice.gain); steam.start(begin); voice.sources.push(steam);
+  }
+
   /** `to`: straight to this output instead of out into the landscape (the garage) */
   press(id: HornId, time: number, to?: AudioNode): void {
     if (this.voice || time < this.busy) return;
@@ -180,6 +223,7 @@ export class Horn {
       held.connect(gain);
       for (const hz of spec.chord) voice.sources.push(this.sound(id, hz, begin, held));
     }
+    if (spec.kettle) this.boil(id, spec.kettle, begin, voice);
     this.voice = voice;
   }
 
@@ -196,10 +240,11 @@ export class Horn {
     this.voice = undefined; this.last = voice;
     // a tune is played to its end, a chord stops as soon as it may
     const end = voice.free.length > 1 ? voice.free.find(t => t >= time - 0.02) ?? time : Math.max(time, voice.free[0]);
-    voice.gain.gain.setTargetAtTime(0, end, 0.022);
+    voice.gain.gain.setTargetAtTime(0, end, voice.sink ? 0.13 : 0.022);
+    for (const { detune } of voice.sink ?? []) detune.setTargetAtTime(-1500, end, 0.3);
     if (voice.free.length > 1) this.busy = end;
     voice.sources.at(-1)!.onended = () => voice.gain.disconnect();
-    for (const source of voice.sources) source.stop(end + 0.25);
+    for (const source of voice.sources) source.stop(end + (voice.sink ? 0.8 : 0.25));
   }
 
   /** where it is heard: the cabin swallows the top, every place has its own hills */

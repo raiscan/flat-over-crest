@@ -1,6 +1,7 @@
 import type { StageData } from '../contracts.ts';
 import { AIR_BLUR_FRAGMENT, AIR_FRAGMENT, AIR_REACH, noise3D } from './air.ts';
 import { FrameBlock, View } from './frame.ts';
+import { prepare } from './folded.ts';
 import { Device, type Program, type Target, type Tex } from './gl.ts';
 import { FULL_VERTEX } from './glsl.ts';
 import { loadLayers } from './ground.ts';
@@ -67,7 +68,7 @@ export class Renderer {
   onFrame: ((b: FrameBlock) => void) | null = null; /** …and the reflections the car */ onReflect: ((p: Program) => void) | null = null; /** …and the ground: what has come down on it in this place */ underfoot: ((p: Program) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
-    const g = this.g = new Device(canvas); this.clip = !!g.clip; this.ids = new IdList(g); this.view = new View(this.clip); this.main = new FrameBlock(g); this.sky = new Sky(g); this.shadows = new Shadows(g, this.clip); this.pictures = new Pictures(g); this.library = new Library(g, this.pictures); this.probe = new Probe(g, this.clip); this.rear = new Rear(g, this.clip); this.lamps = new LampShadow(g, this.clip); this.mist = noise3D(g);
+    const g = this.g = new Device(canvas); this.clip = !!g.clip; this.ids = new IdList(g); this.view = new View(this.clip); this.main = new FrameBlock(g); this.sky = new Sky(g); this.shadows = new Shadows(g, this.clip); this.pictures = new Pictures(g); prepare(g); this.library = new Library(g, this.pictures); this.probe = new Probe(g, this.clip); this.rear = new Rear(g, this.clip); this.lamps = new LampShadow(g, this.clip); this.mist = noise3D(g);
     const add = (n: string, f: string) => { this.p[n] = g.program(n, FULL_VERTEX, f); };
     add('light', LIGHT_FRAGMENT); add('ao', AO_FRAGMENT); add('aoBlur', AO_BLUR_FRAGMENT); add('air', AIR_FRAGMENT); add('airBlur', AIR_BLUR_FRAGMENT); add('taa', TAA_FRAGMENT); add('meter', METER_FRAGMENT); add('adapt', ADAPT_FRAGMENT); add('gridFill', GRID_FILL_FRAGMENT); add('gridBlur', GRID_BLUR_FRAGMENT); add('down', DOWN_FRAGMENT); add('up', UP_FRAGMENT); add('final', finalFragment(false)); add('finalGlass', finalFragment(true)); add('tile', TILE_FRAGMENT); add('neighbour', NEIGHBOUR_FRAGMENT); add('motion', MOTION_FRAGMENT); add('defocus', DEFOCUS_FRAGMENT); add('reflect', REFLECT_FRAGMENT); add('mirror', MIRROR_FRAGMENT); add('reflectBlend', REFLECT_BLEND_FRAGMENT);
     this.black = g.texture({ width: 1, height: 1, format: 'rgba8' }); g.upload(this.black, new Uint8Array([0, 0, 0, 0])); this.white = g.texture({ width: 1, height: 1, format: 'rgba8' }); g.upload(this.white, new Uint8Array([255, 128, 255, 128]));

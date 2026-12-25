@@ -8,21 +8,23 @@ export class El {
     return { contains: (c: string) => names().includes(c), add: (...c: string[]) => put([...new Set([...names(), ...c])]), remove: (...c: string[]) => put(names().filter(n => !c.includes(n))), toggle: (c: string, on = !names().includes(c)) => { put(names().filter(n => n !== c).concat(on ? [c] : [])); return on; } };
   }
   appendChild(k: El) { k.remove(); this.kids.push(k); k.parentNode = this; return k; }
-  append(...k: El[]) { for (const x of k) this.appendChild(x); }
+  append(...k: El[]) { for (const x of k) this.appendChild(x); } prepend(k: El) { this.appendChild(k); this.kids.unshift(this.kids.pop()!); }
+  scrollBy() {} scrollTo() {} get lastChild(): El | null { return this.kids.at(-1) ?? null; } replaceChildren(...k: El[]) { this.kids = []; this.append(...k); } replaceWith(k: El) { const p = this.parentNode!; k.remove(); p.kids[p.kids.indexOf(this)] = k; k.parentNode = p; this.parentNode = null; }
   removeChild(k: El) { this.kids = this.kids.filter(x => x !== k); k.parentNode = null; return k; }
   remove() { this.parentNode?.removeChild(this); }
-  get firstChild() { return this.kids[0] ?? null; } get children() { return this.kids.filter(k => k.tag !== '#text'); } get firstElementChild(): El | null { return this.children[0] ?? null; } get lastElementChild(): El | null { return this.children.at(-1) ?? null; }
+  get firstChild() { return this.kids[0] ?? null; } get children(): El[] { return this.kids.filter(k => k.tag !== '#text'); } get firstElementChild(): El | null { return this.children[0] ?? null; } get lastElementChild(): El | null { return this.children.at(-1) ?? null; }
   get textContent(): string { return this.tag === '#text' ? this.data : this.kids.map(k => k.textContent).join(''); }
   set textContent(t: string) { if (this.tag === '#text') { this.data = t; return; } this.kids = []; if (t) this.appendChild(text(t)); }
   setAttribute(k: string, v: string) { this.attrs.set(k, String(v)); if (k === 'class') this.className = String(v); } getAttribute(k: string) { return this.attrs.get(k) ?? null; } removeAttribute(k: string) { this.attrs.delete(k); }
   addEventListener(name: string, f: (e: any) => void) { this.heard.set(name, [...this.heard.get(name) ?? [], f]); } removeEventListener() {}
   click() { for (const f of this.heard.get('click') ?? []) f({ stopPropagation() {}, preventDefault() {}, target: this }); }
-  /** only `.class` and `tag` */
-  querySelectorAll(q: string): El[] { return this.kids.flatMap(k => [...(q[0] === '.' ? k.classList.contains(q.slice(1)) : k.tag === q) ? [k] : [], ...k.querySelectorAll(q)]); }
+  fire(name: string, more: object = {}) { for (const f of this.heard.get(name) ?? []) f({ stopPropagation() {}, preventDefault() {}, target: this, ...more }); }
+  /** only `.class` and `tag`, one inside another, or several of these with commas */
+  querySelectorAll(q: string): El[] { const one = (k: El, p: string) => (p[0] === '.' ? k.classList.contains(p.slice(1)) : k.tag === p), is = (k: El) => q.split(', ').some(p => { const way = p.split(' '); if (!one(k, way.pop()!)) return false; let up = k.parentNode; for (const w of way.reverse()) { while (up && !one(up, w)) up = up.parentNode; if (!up) return false; up = up.parentNode; } return true; }); return this.kids.flatMap(k => [...is(k) ? [k] : [], ...k.querySelectorAll(q)]); }
   querySelector(q: string) { return this.querySelectorAll(q)[0] ?? null; }
   getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 100 }; } getTotalLength() { return 100; } focus() {} blur() {} scrollIntoView() {}
   getContext() { return new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true }); }
-  offsetWidth = 100; offsetHeight = 100; clientWidth = 1920; clientHeight = 1080;
+  scrollTop = 0; offsetTop = 0; offsetWidth = 100; offsetHeight = 100; clientWidth = 1920; clientHeight = 1080;
 }
 const text = (t: string) => { const e = new El('#text'); e.data = t; return e; };
 const listening = { addEventListener() {}, removeEventListener() {} }, kept = new Map<string, string>();

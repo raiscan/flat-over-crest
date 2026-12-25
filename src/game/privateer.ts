@@ -1,0 +1,312 @@
+/**
+ * The privateer: the career for grown-ups. Money, weeks, the cars somebody owns, the event that is under way, and a bank statement that reads like a diary.
+ * The rules are in src/shared/privateer/. Kept under a key of its own: the child's career, its purse and its times never hear of any of this.
+ */
+import { CARS, TYRES, type AidStep, type CarId, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
+import { LEVELS, ROADS, type LevelId } from '../shared/career.ts';
+import { hash32 } from '../shared/rng.ts';
+import { LINES, PINK, ROOM, lineOf } from '../shared/privateer/cars.ts';
+import { CLASSES, CONES, EXAM, PURIST, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
+import { FAULTS, TROUBLE, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
+import { called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart, withoutPart, worth, type Motor } from '../shared/privateer/motor.ts';
+import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts';
+import { REPLY, caller, dealer, haggle, look, lookFee, printPaper, printShelf, type Ad, type Answer, type Caller } from '../shared/privateer/paper.ts';
+import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../shared/privateer/parts.ts';
+import { MOST_LATE, penalty, tasks, work, type Job, type Task } from '../shared/privateer/service.ts';
+import { SYSTEM, SYSTEMS, has, missing, purist, range, type SystemId } from '../shared/privateer/tech.ts';
+import type { Goal } from '../shared/career.ts';
+
+const KEY = 'foc.v1.privateer';
+export const START = 500;
+/** an hour on the ramp for one's own car */
+export const RAMP = 15;
+const PAGE = 220;
+
+export type Kind = 'test' | 'rally' | 'sprint' | 'round';
+export interface Event {
+  kind: Kind; /** 'l1', 'cr'; for sprint and round the class it is in */ id: string; seed: number; week: number;
+  /** what is driven; the ice-cream van belongs to somebody else */ motor: Motor;
+  /** seconds, road by road, with everything the officials have added */ times: number[];
+  /** nothing has helped so far */ pure: boolean;
+  /** between two roads: minutes gone, and what for */ service: { spent: number; done: string[] } | null;
+}
+/** where the money came from and where it went, from the first week on: the bank statement forgets, this does not */
+export const PURPOSE = ['prizes', 'wages', 'cars', 'parts', 'mending', 'fees'] as const;
+export type Purpose = (typeof PURPOSE)[number];
+export interface Entry { week: number; text: string; sum: number; left: number }
+/** one thing a drive has done to the car */
+export interface Damage { fault: FaultId; was: number; is: number; blame?: Blame; /** pounds, to put it right */ price: number }
+export interface PrivateerResults {
+  kind: Kind; id: string; name: string; cls: Class; motor: Motor;
+  test: { goal: Goal; value: number; mark: number; passed: boolean; /** all four are done, just now */ licence: boolean; /** and it was a very good one: the mark for that, and whether it was reached */ best: number; fine: boolean; /** pounds from the club, for the fourth of these */ honours: number } | null;
+  rally: { road: number; roads: number; rows: Row[]; place: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
+  round: { arrived: number; dropped: number; melted: number; wage: number } | null;
+  bill: Damage[];
+  /** seconds added for being late out of the service park */ late: number;
+  /** a class has just opened */ opened: Class | null;
+  /** what this has cost to enter, and what it has brought */ paid: number; earned: number;
+  /** the quickest time so far on this road, before this one; null: never been here */ before: number | null;
+}
+/** what the drive has done, as src/sim/workshop.ts tells it */
+export interface Toll { ills: Ills; side: -1 | 1; metres: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
+
+/** what the paper says about winning, about trees, and about coming last; never the same two weeks running */
+const CHEERS = ['The marquee was too small for all of the relatives.', 'The cup is in the window of the bakery, behind the buns.', 'The brass band has learned a second song.', 'Hats were thrown. Two are still in the oak.'];
+const SPLINTERS = ['Found by the road: one wing mirror, some glass, and a great many apologies.', 'Farmer seeks owner of a bumper. The gate sends its regards.', 'The tree is doing well, thank you for asking.'];
+const PATIENCE = ['and got the longest applause.', 'and found the cake finished.', 'and turned the lights off.'];
+/** Mr Frost lends it, and says a short prayer */
+export const van = (): Motor => ({ id: 'dripper', year: 1979, miles: 121300, paint: { primary: '#fff0d8', secondary: PINK, accent: '#78cbbb' }, paid: 0, ills: { dampers: 0.2, engine: 0.15 }, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() });
+
+const num = (x: unknown, lo: number, hi: number, or: number): number => (typeof x === 'number' && x >= lo && x <= hi ? x : or);
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? x as Record<string, unknown> : {});
+const text = (x: unknown, most = 160): string => (typeof x === 'string' ? x.slice(0, most) : '');
+const hex = (x: unknown, or: string): string => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x : or);
+/** a car from the store, or nothing */
+export function readMotor(x: unknown): Motor | null {
+  const k = obj(x), id = k.id as CarId; if (!CARS.includes(id) || !LINES[id]) return null; const { years } = lineOf(id), p = obj(k.paint), parts = obj(k.parts), ills = obj(k.ills), set = obj(k.set), f = obj(k.fit), year = Math.round(num(k.year, years[0], years[1], years[0]));
+  const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e6, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s)), set: {},
+    paint: { primary: hex(p.primary, '#8a6a45'), secondary: hex(p.secondary, '#8a6a45'), accent: hex(p.accent, '#8a6a45') },
+    fit: { tyres: TYRES.includes(f.tyres as never) ? f.tyres as Fit['tyres'] : 'team', springs: num(f.springs, -1, 1, 0) | 0 as Fit['springs'], gears: num(f.gears, -1, 1, 0) | 0 as Fit['gears'], engine: 0 } as Fit };
+  if (m.paint.secondary === m.paint.primary && m.paint.accent === m.paint.primary) m.paint = asSold(id, m.paint.primary); /* bought before golden cars were called golden */ if (k.door === true) m.door = true; const wrap = DECALS.find(d => d[0] === k.wrap)?.[0]; if (wrap) m.wrap = wrap;
+  for (const q of FAULTS) { const v = Math.min(1, num(ills[q], 0, 1.2, 0)); /* the paper once sold cars with faults of 1.1 */ if (v) m.ills[q] = v; }
+  for (const g of GROUPS) { const n = Math.floor(num(parts[g], 0, steps(g), 0)); if (n) m.parts[g] = n; }
+  const old = list(k.old).flatMap(o => { const [q, s, worn] = list(o) as [FaultId | 'door', number, number], g = GROUPS.find(e => (q === 'door' ? e === 'body' && s === 2 : cures(e, s).includes(q))); return g && (m.parts[g] ?? 0) >= s && num(worn, 0, 1, 0) ? [[q, s, worn] as [FaultId | 'door', number, number]] : []; }); if (old.length) m.old = old.slice(0, 60);
+  for (const s of SYSTEMS) { const n = set[s]; if (n === 0 || n === 1 || n === 2 || n === 3) m.set[s] = n; }
+  return m;
+}
+/** 'an orange car' */ const an = (word: string): string => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
+const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
+
+export class Privateer {
+  /** this is the career behind the door in the main menu */
+  on = false;
+  seed = 1; week = 1; money = START;
+  motors: Motor[] = [];
+  /** the one that stands in front */ chosen = 0;
+  ads: Ad[] = []; shelf: GroupId[] = [];
+  /** tests passed, those passed with distinction, and rallies finished in each class */ private done = new Set<string>(); private fine = new Set<string>(); private signed: Partial<Record<LevelId, number>> = {};
+  /** best place in each rally */ best: Partial<Record<LevelId, number>> = {};
+  /** the quickest time on every road, and with which car */ marks: Record<string, { time: number; id: CarId }> = {};
+  /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<CarId, number>> = {};
+  /** what the village talks about: at the top of the next paper */ news = '';
+  event: Event | null = null;
+  diary: Entry[] = [];
+  /** an advertisement of our own: no answer yet, or a caller */ private sale = new Map<Motor, Caller | null>();
+  begun = false;
+  /** what did it, on the last road. Not kept: a page that is opened again has forgotten the rock */ blame: Partial<Record<FaultId, Blame>> | null = null;
+
+  constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly chance: () => number = Math.random) {
+    this.look();
+  }
+  /** what lay in the store when we last wrote or read it */ private known: string | null = null;
+  /** The game may be open twice. What has been bought, sold or driven in the other window counts here as well, or the older one of the two would write over it. True: there was something new */
+  look(): boolean {
+    let text: string | null = null; try { text = this.storage().getItem(KEY); } catch { /* No store: a new one, then. */ } if (text === null || text === this.known) return false;
+    this.known = text; this.blank(); try { this.read(JSON.parse(text)); } catch { /* The same. */ } return true;
+  }
+  private blank(): void { this.on = this.begun = false; this.blame = this.event = null; this.week = 1; this.money = START; this.motors = []; this.chosen = 0; this.done.clear(); this.fine.clear(); this.marks = {}; this.signed = {}; this.best = {}; this.won = {}; this.sums = {}; this.album = {}; this.news = ''; this.diary = []; this.sale.clear(); }
+
+  private read(x: unknown): void {
+    const k = obj(x); this.on = k.on === true; if (k.begun !== true) return; this.begun = true;
+    this.seed = Math.floor(num(k.seed, 1, 2 ** 31, 1)); this.week = Math.floor(num(k.week, 1, 1e5, 1)); this.money = Math.floor(num(k.money, 0, 1e8, 0));
+    const kept = list(k.motors).slice(0, ROOM).map(readMotor); this.motors = kept.filter(m => m !== null); this.chosen = Math.floor(num(k.chosen, 0, this.motors.length - 1, 0));
+    const tests = LEVELS.flatMap(l => l.tests.map(t => t.id)); this.done = new Set(list(k.done).filter((t): t is string => tests.includes(t as string))); this.fine = new Set(list(k.fine).filter((t): t is string => this.done.has(t as string)));
+    for (const { id } of ROADS) { const x = obj(obj(k.marks)[id]), time = num(x.time, 1, 9999, 0); if (time && CARS.includes(x.id as CarId)) this.marks[id] = { time, id: x.id as CarId }; }
+    for (const { id } of CLASSES) { const n = Math.floor(num(obj(k.signed)[id], 1, 9999, 0)), b = Math.floor(num(obj(k.best)[id], 1, 8, 0)); if (n) this.signed[id] = n; if (b) this.best[id] = b; const w = Math.floor(num(obj(k.won)[id], 1, 9999, 0)); if (w) this.won[id] = w; }
+    for (const p of PURPOSE) { const n = num(obj(k.sums)[p], -1e9, 1e9, 0); if (n) this.sums[p] = Math.round(n); } for (const id of CARS) { const n = num(obj(k.album)[id], 0, 1e7, -1); if (n >= 0 && LINES[id]) this.album[id] = n; } for (const m of this.motors) this.album[m.id] ??= 0; this.news = text(k.news, 200);
+    this.diary = list(k.diary).slice(-PAGE).map(obj).map(e => ({ week: Math.floor(num(e.week, 1, 1e5, 1)), text: text(e.text), sum: Math.round(num(e.sum, -1e7, 1e7, 0)), left: Math.round(num(e.left, 0, 1e8, 0)) }));
+    list(k.sale).forEach((s, i) => { const m = kept[i]; if (!m || !s) return; const c = obj(s), sum = Math.round(num(c.sum, 1, 1e6, 0)); this.sale.set(m, sum ? { who: text(c.who, 40), sum } : null); });
+    this.print(num(k.reach, 0, 1e8, START)); // the week's paper is always the same; only what was said in it has to be remembered
+    list(k.ads).slice(0, this.ads.length).forEach((s, i) => { const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad); if (c.firm === true) { ad.firm = true; ad.ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)); } if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone; });
+    const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
+    const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
+    if (motor) this.event = { kind, id, seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
+    if (this.event && times.length >= this.roads(this.event).length) this.event = null;
+  }
+  save(): void {
+    const { on, begun, seed, week, money, motors, chosen, signed, best, diary, event } = this;
+    const data = !begun ? { on } : { on, begun, seed, week, money, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
+      ads: this.ads.map(({ ask, seen, firm, gone }) => ({ ask, seen, firm, gone })), event: event && { ...event, motor: motors.indexOf(event.motor) } };
+    const text = JSON.stringify(data); try { this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
+  }
+
+  /** what the paper thinks its reader can pay: fixed when the week begins, or a sale would shuffle the ads */
+  private reach = START;
+  private print(reach: number): void {
+    this.reach = reach; this.ads = printPaper(this.seed, this.week, this.reach); this.shelf = printShelf(this.seed, this.week);
+  }
+  /** all of it: money and metal */
+  get wealth(): number { return this.money + this.motors.reduce((n, m) => n + dealer(m), 0); }
+
+  /** no car, and none in the paper for what is left: only Mr Frost can help */
+  get broke(): boolean { return !this.motors.length && !this.event && !this.ads.some(a => !a.gone && a.ask <= this.money); }
+
+  toggle(on: boolean): void { this.on = on; if (on && !this.begun) this.begin(); this.save(); }
+  /** the first week, for the first time or once more */
+  begin(): void {
+    const { on } = this; this.blank(); this.on = on; this.begun = true; this.money = 0; this.seed = 1 + Math.floor(this.chance() * 2e9);
+    this.book('Five hundred pounds, found in a biscuit tin. Told nobody.', START); this.print(START); this.save();
+  }
+
+  /** only for the page where new things are tried first (`lend` in purse.ts): one can look at dear cars and parts without weeks of work */
+  tin(sum = 5000): void { this.book('Another biscuit tin, a bigger one. Somebody is testing.', sum); this.save(); }
+  /** every penny comes through here */
+  private book(what: string, sum: number, to?: Purpose): void { this.money += sum; if (to) this.sums[to] = (this.sums[to] ?? 0) + sum; this.diary.push({ week: this.week, text: what, sum, left: this.money }); if (this.diary.length > PAGE) this.diary.shift(); }
+  /** Only what has been driven to its end takes a week. If giving up did, somebody would turn the weeks like pages until the right car is in the paper */
+  private turn(): void {
+    this.week++; this.blame = null; this.event = null; this.print(this.wealth);
+    for (const m of this.sale.keys()) this.sale.set(m, caller(m, this.seed, this.week));
+  }
+
+  // ---------------------------------------------------------------------------------------------- what is open
+
+  get motor(): Motor | null { return this.motors[this.chosen] ?? null; }
+  choose(i: number): void { if (this.motors[i]) { this.chosen = i; this.save(); } }
+  has(test: string): boolean { return this.done.has(test); }
+  /** passed with distinction */ shines(test: string): boolean { return this.fine.has(test); }
+  honoured(cls: Class): boolean { return levelFor(cls).tests.every(t => this.fine.has(t.id)); }
+  signatures(cls: Class): number { return this.signed[cls.id] ?? 0; }
+  /** how many classes let one in */
+  get open(): number { let n = 1; while (n < CLASSES.length && this.signatures(CLASSES[n - 1]!) >= SIGNATURES) n++; return n; }
+  licensed(cls: Class): boolean { return levelFor(cls).tests.every(t => this.done.has(t.id)); }
+  get sprint(): Sprint { return sprintOf(this.seed, this.week, this.open); }
+  get round(): StageSpec { return roundOf(this.week); }
+
+  /** what it costs to start there */
+  fee(kind: Kind, id: string): number { return kind === 'test' ? classOf(id).test : kind === 'rally' ? classOf(id).entry : kind === 'sprint' ? this.sprint.entry : 0; }
+  /** why not, in a word for the page; null: go */
+  bar(kind: Kind, id: string): 'busy' | 'closed' | 'licence' | 'car' | 'only' | 'scrutineer' | 'money' | null {
+    if (this.event) return 'busy'; if (kind === 'round') return null; const cls = kind === 'sprint' ? this.sprint.cls : classOf(id);
+    if (CLASSES.indexOf(cls) >= this.open) return 'closed'; if (kind === 'rally' && !this.licensed(cls)) return 'licence'; if (!this.motor) return 'car'; if (kind === 'sprint' && this.sprint.only && !this.sprint.only.ok(this.motor)) return 'only';
+    if (kind !== 'test' && checks(cls, this.motor).some(c => !c.ok && !c.unsure)) return 'scrutineer'; return this.money < this.fee(kind, id) ? 'money' : null;
+  }
+  roads(e: Pick<Event, 'kind' | 'id'>): readonly StageSpec[] {
+    if (e.kind === 'round') return [this.round]; if (e.kind === 'sprint') return [this.sprint.road]; const level = levelFor(classOf(e.id));
+    return e.kind === 'rally' ? level.rally.roads : level.tests.filter(t => t.id === e.id).map(t => t.road);
+  }
+  nameOf(e: Pick<Event, 'kind' | 'id'>): string { return e.kind === 'round' ? 'Ice-cream round' : e.kind === 'sprint' ? `${this.sprint.road.name} sprint` : e.kind === 'test' ? EXAM[e.id]![0] : levelFor(classOf(e.id)).rally.name; }
+
+  /** Pays and goes. When the scrutineer finds something its owner did not know, nobody pays and the faults are named */
+  enter(kind: Kind, id: string): StageSpec | { found: FaultId[] } | null {
+    if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : kind === 'sprint' ? this.sprint.cls : classOf(id), m = kind === 'round' ? van() : this.motor!;
+    if (kind === 'rally' || kind === 'sprint') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
+    const e: Event = { kind, id: kind === 'sprint' || kind === 'round' ? cls.id : id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
+    this.event = e; if (fee) this.book(`${this.nameOf(e)}: ${kind === 'test' ? 'the examiner\'s fee' : 'the entry'}.`, -fee, 'fees'); this.save(); return this.roads(e)[0]!;
+  }
+  /** the road that comes now */
+  get road(): StageSpec | null { const e = this.event; return e ? this.roads(e)[e.times.length] ?? null : null; }
+  /** out of the service park: what it has cost in seconds is on the clock of the next road */
+  drive(): StageSpec | null { const e = this.event; if (!e) return null; e.pure &&= purist(e.motor); this.save(); return this.road; }
+  get late(): number { const e = this.event; return e?.service ? penalty(e.service.spent, classOf(e.id).minutes) : 0; }
+
+  /** place among the eight at this point of the road, `share` 0..1 along it */
+  placeAt(time: number, share: number): number {
+    const e = this.event, spec = this.road; if (!e || !spec || e.kind === 'test' || e.kind === 'round') return 0; const cls = classOf(e.id), roads = this.roads(e), all = table(cls, e.seed, [...roads], [...e.times, 0]), before = table(cls, e.seed, roads, e.times);
+    const mine = e.times.reduce((a, b) => a + b, 0) + this.late + time; return 1 + all.filter(r => r.who >= 0).filter(r => { const was = before.find(b => b.who === r.who)!.time; return was + (r.time - was) * share < mine; }).length;
+  }
+
+  // ---------------------------------------------------------------------------------------------- after a road
+
+  finish(d: Leaving, toll: Toll): PrivateerResults | null {
+    const e = this.event; if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, late = this.late, name = this.nameOf(e), opened = this.open;
+    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, test: null, rally: null, round: null, bill: e.kind === 'round' ? [] : this.toll(m, toll), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
+    if (e.kind !== 'round' && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };
+    if (e.kind === 'round') {
+      const r = delivered(toll.spilt, d.bumps, d.time, spec), pay = wage(r.arrived); out.round = { ...r, wage: pay }; out.earned = pay;
+      this.book(r.arrived === CONES ? 'Ice-cream round: all 24 arrived. Mr Frost shook my hand.' : `Ice-cream round: ${r.arrived} of ${CONES} cones arrived.`, pay, 'wages'); this.talk(out); this.turn();
+    } else if (e.kind === 'test') {
+      const t = level.tests.find(q => q.id === e.id)!, value = valueOf(t.goal, d), mark = passMark(cls, t), best = passMark(cls, t, true), ok = passed(t.goal, value, mark), fine = passed(t.goal, value, best), had = this.licensed(cls), shone = this.honoured(cls); if (ok) this.done.add(t.id); if (fine) this.fine.add(t.id);
+      out.test = { goal: t.goal, value, mark, passed: ok, licence: !had && this.licensed(cls), best, fine, honours: !shone && this.honoured(cls) ? cls.honours : 0 }; this.note(ok ? `Passed${fine ? ' with distinction' : ''}: ${name}.${out.test.licence ? ` That makes ${an(cls.name)} licence.` : ''}` : `Failed: ${name}. The examiner was kind about it.`);
+      if (out.test.honours) { out.earned = cls.honours; this.book(`My name on the ${cls.name} board of honour, in gold paint. Spelt right.`, cls.honours, 'prizes'); } this.talk(out); this.turn();
+    } else {
+      e.times.push(d.time + late); e.service = null; const rows = table(cls, e.seed, roads, e.times), place = 1 + rows.findIndex(r => r.who < 0), over = e.times.length === roads.length, r = out.rally = { road: e.times.length - 1, roads: roads.length, rows, place, over, prize: 0, purist: 0, signatures: this.signatures(cls), patron: 0 };
+      if (!over) { e.service = { spent: 0, done: [] }; this.save(); return out; }
+      r.prize = (e.kind === 'sprint' ? this.sprint.prizes : cls.prizes)[place - 1] ?? 0; if (e.pure) r.purist = Math.max(1, Math.round(r.prize * PURIST)); out.earned = r.prize + r.purist;
+      if (e.kind === 'rally') { if (place <= 3 && (this.best[cls.id] ?? 8) > 3) r.patron = cls.patron.sum; this.signed[cls.id] = r.signatures += 1; this.best[cls.id] = Math.min(place, this.best[cls.id] ?? 8); if (place === 1) this.won[cls.id] = (this.won[cls.id] ?? 0) + 1; }
+      this.book(`${name}: ${ordinal(place)} of eight.${r.purist ? ' And a tenth more for driving it myself.' : ''}`, out.earned, 'prizes'); if (r.patron) { out.earned += r.patron; this.book(`${cls.patron.who} shook my hand. There was something in it.`, r.patron, 'prizes'); } this.talk(out); this.turn();
+    }
+    if (this.open > opened) out.opened = CLASSES[this.open - 1]!; this.save(); return out;
+  }
+  /** what the village makes of it, for the top of the next paper. Quiet weeks have news of their own */
+  private talk(r: PrivateerResults): void {
+    const m = r.motor, it = `${colourOf(m.paint)} ${nameOf(m.id)}`, dear = r.bill.reduce((n, b) => n + b.price, 0) > worth(m) * 0.35, pick = (all: readonly string[]) => all[this.week % all.length]!;
+    this.news = r.rally?.over && r.rally.place === 1 ? (r.cls.id === 'w' && r.kind === 'rally' ? 'Local driver wins World Cup. Cat back up tree.' : `${r.name} won by ${an(it)} from this village. ${pick(CHEERS)}`)
+      : dear ? pick(SPLINTERS) : r.rally?.over && r.rally.place === 8 ? `${r.name}: the last one home was from here, ${pick(PATIENCE)}` : r.opened ? `Seen leaving the village early, with sandwiches: ${an(it)}.`
+        : r.test?.fine ? 'Examiner seen smiling. He says that it was the wind.' : r.test?.licence ? `Hedges, gateposts and hens, take note: ${an(r.cls.name)} licence has been handed out.` : r.test && !r.test.passed ? 'The examiner is resting, and sees no visitors.' : r.round && r.round.arrived === CONES ? 'Every cone arrived. The dogs of the village are asking questions.' : r.round && r.round.arrived < 10 ? 'The dogs of the village report an excellent week.' : '';
+  }
+  private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.diary.push({ week: this.week, text: what, sum: 0, left: this.money }); }
+  /** the car gets back what the road has done to it */
+  private toll(m: Motor, t: Toll): Damage[] {
+    const bill: Damage[] = [];
+    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, t.ills[f] ?? 0); if (is <= was) continue; m.ills[f] = Math.round(is * 1000) / 1000; const blame = t.blame[f]; if (blame || (is >= TROUBLE && was < TROUBLE)) bill.push({ fault: f, was, is, ...(blame ? { blame } : {}), price: repairPrice(m.id, f, is) }); }
+    this.blame = { ...t.blame }; /* as it is now: the car rolls on behind the finish, and finds another tree */ m.side = t.side; m.miles += Math.round(t.metres / 1609); this.album[m.id] = Math.round(((this.album[m.id] ?? 0) + t.metres / 1609) * 100) / 100; learn(m, ...felt(m)); return bill.sort((a, b) => b.price - a.price);
+  }
+  /** goes home in the middle. The entry is gone and the car keeps what it has, but it is still the same week */
+  retire(toll?: Toll): void { const e = this.event; if (!e) return; if (toll && e.kind !== 'round') { this.toll(e.motor, toll); this.changed(e.motor); } this.note(e.kind === 'round' ? 'Ice-cream round: turned back. The children were brave.' : `${this.nameOf(e)}: went home early.`); this.blame = this.event = null; this.save(); }
+
+  // ---------------------------------------------------------------------------------------------- the service park
+
+  get tasks(): Task[] { const e = this.event; return e?.service ? tasks(e.motor) : []; }
+  /** can this still be done? Late is allowed, very late is not */
+  can(t: Task): boolean { const e = this.event; return !!e?.service && t.price <= this.money && e.service.spent + t.minutes <= classOf(e.id).minutes + MOST_LATE; }
+  service(job: Job): boolean {
+    const e = this.event, t = this.tasks.find(q => JSON.stringify(q.job) === JSON.stringify(job)); if (!e?.service || !t || !this.can(t)) return false;
+    work(e.motor, job); e.service.spent += t.minutes; e.service.done.push(t.name); if (t.price) this.book(`${job.kind === 'mend' ? `${t.name}, put right in a field` : t.name}.`, -t.price, 'mending'); this.save(); return true;
+  }
+
+  // ---------------------------------------------------------------------------------------------- the paper
+
+  inspect(i: number): FaultId[] | null { const ad = this.ads[i]; if (!ad || ad.gone || ad.seen || this.money < lookFee(ad.ask)) return null; this.book(`An hour under ${ad.owner === 'The vicar' ? 'the vicar\'s' : `a ${ad.motor.year}`} ${nameOf(ad.motor.id)}, with a torch.`, -lookFee(ad.ask), 'cars'); const news = look(ad); this.save(); return news; }
+  offer(i: number, sum: number): { answer: Answer; said: string } | null { const ad = this.ads[i]; if (!ad || ad.gone || ad.firm) return null; const answer = haggle(ad, sum), all = REPLY[answer]; this.save(); return { answer, said: all[(this.week + i * 3) % all.length]! }; }
+  /** why not */
+  shut(i: number): 'gone' | 'money' | 'room' | null { const ad = this.ads[i]; return !ad || ad.gone ? 'gone' : this.motors.length >= ROOM ? 'room' : ad.ask > this.money ? 'money' : null; }
+  buy(i: number): boolean {
+    if (this.shut(i)) return false; const ad = this.ads[i]!, m = ad.motor; ad.gone = 'sold'; m.paid = ad.ask; m.since = this.week; this.motors.push(m); this.chosen = this.motors.length - 1;
+    this.book(`Bought ${an(colourOf(m.paint))} ${nameOf(m.id)}, ${m.year}, from ${ad.owner.replace(/^(The|A) /, w => w.toLowerCase())}.`, -ad.ask, 'cars'); this.album[m.id] ??= 0; this.save(); return true;
+  }
+
+  /** the car somebody rallies just now stays */
+  free(m: Motor): boolean { return this.motors.includes(m) && this.event?.motor !== m; }
+  private part(m: Motor): void { const was = this.motor; this.sale.delete(m); this.motors = this.motors.filter(x => x !== m); this.chosen = Math.max(0, was && was !== m ? this.motors.indexOf(was) : Math.min(this.chosen, this.motors.length - 1)); }
+  /** to the dealer, now */
+  sell(m: Motor): number { if (!this.free(m)) return 0; const sum = dealer(m); this.part(m); this.book(`Sold the ${nameOf(m.id)} to the dealer. He did not look up.`, sum, 'cars'); this.save(); return sum; }
+  /** into the paper: somebody may ring next week */
+  advertise(m: Motor, on = true): void { if (!this.free(m)) return; if (on) this.sale.set(m, null); else this.sale.delete(m); this.save(); }
+  /** whoever has rung wants the car that was in the paper, and not what is left of it */
+  private changed(m: Motor): void { if (this.sale.get(m)) this.sale.set(m, null); }
+  /** undefined: not for sale; null: nobody has rung */
+  callerFor(m: Motor): Caller | null | undefined { return this.sale.get(m); }
+  accept(m: Motor): number { const c = this.sale.get(m); if (!c || !this.free(m)) return 0; this.part(m); this.book(`Sold the ${nameOf(m.id)} to ${c.who.replace(/^(The|A) /, w => w.toLowerCase())}. ${m.miles > 100000 ? 'It waved, I think.' : 'Waved.'}`, c.sum, 'cars'); this.save(); return c.sum; }
+
+  // ---------------------------------------------------------------------------------------------- the workshop
+
+  private pays(what: string, sum: number, to: Purpose): boolean { if (sum > this.money) return false; this.book(what, -sum, to); return true; }
+  repair(m: Motor, f: FaultId): boolean { if (!this.free(m) || !ill(m, f) || !this.pays(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} ${ill(m, f) >= TROUBLE ? 'put right' : 'made new'}.`, cost(m, f), 'mending')) return false; mend(m, f); this.save(); return true; }
+  /** every fault that is known, as far as the money goes; the cheap ones first, so that most of them get done */
+  repairAll(m: Motor): number { let n = 0; for (const f of FAULTS.filter(q => ill(m, q) >= TROUBLE && m.known.includes(q)).sort((a, b) => cost(m, a) - cost(m, b))) if (this.repair(m, f)) n++; return n; }
+  /** looks for what cannot be felt */
+  ramp(m: Motor): FaultId[] | null { if (!this.free(m) || !this.pays(`An hour under my own ${nameOf(m.id)}.`, RAMP, 'mending')) return null; const news = secret(m); learn(m, ...news); this.save(); return news; }
+  /** the price of the next step: half when somebody has one second-hand this week */
+  priceOf(m: Motor, g: GroupId): number { const n = (m.parts[g] ?? 0) + 1; return n > steps(g) ? 0 : this.shelf.includes(g) ? partWorth(m.id, g, n) : partPrice(m.id, g, n); }
+  fit(m: Motor, g: GroupId): boolean {
+    const n = (m.parts[g] ?? 0) + 1; if (n > steps(g) || !this.free(m) || !this.pays(`${groupOf(m.id, g).steps[n - 1]!.name}${this.shelf.includes(g) ? ', second-hand,' : ''} for the ${nameOf(m.id)}.`, this.priceOf(m, g), 'parts')) return false;
+    this.become(m, withPart(m, g));
+    if (g === 'body' && n === 2 && !m.wrap && !lineOf(m.id).trim) { const [secondary, accent] = suggest(m.paint.primary); m.paint = { ...m.paint, secondary, accent }; m.wrap = 'stripes'; } this.save(); return true;
+  }
+  /** once it has been to the paint shop, they go on trying until one likes it */
+  respray(m: Motor, paint: Partial<Paint>, wrap?: WrapId): void { if (!this.free(m) || (m.parts.body ?? 0) < 2) return; m.paint = { ...m.paint, ...paint }; if (wrap) m.wrap = wrap; this.save(); }
+  /** the same car, only changed: the lists know it by itself */
+  private become(m: Motor, then: Motor): void { for (const k of Object.keys(m) as (keyof Motor)[]) if (!(k in then)) delete (m as Partial<Motor>)[k]; Object.assign(m, then); }
+  /** off again, and sold for a little less than half. What was there before goes back on */
+  strip(m: Motor, g: GroupId): number { const n = m.parts[g] ?? 0; if (!n || !this.free(m)) return 0; const sum = Math.round(partWorth(m.id, g, n) * 0.8); this.become(m, withoutPart(m, g)); this.changed(m); this.book(`Took off and sold: ${groupOf(m.id, g).steps[n - 1]!.name.toLowerCase()}.`, sum, 'parts'); this.save(); return sum; }
+  /** has a system fitted */
+  wire(m: Motor, s: SystemId): boolean { if (!this.free(m) || has(m, s) || missing(m, s).length || !this.pays(`${SYSTEM[s].name} for the ${nameOf(m.id)}.`, SYSTEM[s].price, 'parts')) return false; m.fitted.push(s); this.save(); return true; }
+  /** turns the knob; that may be done anywhere, also in the service park */
+  tune(m: Motor, s: SystemId, step: AidStep): void { if (range(m, s).includes(step)) { m.set[s] = step; this.save(); } }
+  setup(m: Motor, change: Partial<Fit>): void { if (!this.free(m)) return; Object.assign(m.fit, change); this.save(); }
+
+  worth(m: Motor): number { return worth(m); }
+  /** what it costs to put this right */
+  price(m: Motor, f: FaultId): number { return cost(m, f); }
+}

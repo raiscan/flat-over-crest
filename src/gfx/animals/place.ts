@@ -1,4 +1,4 @@
-import { TILE_CELLS, TILE_N, type Ground, type StageData } from '../../contracts.ts';
+import { Hit, TILE_CELLS, TILE_N, type Ground, type StageData } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
 import { PLACE } from '../../stage/places.ts';
 import { makeAnimal, type Animal } from './mind.ts';
@@ -17,6 +17,8 @@ export interface Placed { animals: Animal[]; groups: Group[]; roosts: Roost[]; h
 class Things {
   private cells = new Map<number, number[]>(); private static key = (i: number, j: number) => (i + 4096) * 8192 + j + 4096;
   add(x: number, z: number, r: number, top = 0, crown = 0, foot = 0) { const k = Things.key(Math.floor(x / 16), Math.floor(z / 16)), c = this.cells.get(k); if (c) c.push(x, z, r, top, crown, foot); else this.cells.set(k, [x, z, r, top, crown, foot]); }
+  /** x, z and radius of everything in the squares round a place */
+  round(x: number, z: number, out: number[]) { const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = this.cells.get(Things.key(i + a, j + b)); if (c) for (let n = 0; n < c.length; n += 6) out.push(c[n], c[n + 1], c[n + 2]); } }
   /** nearest edge of anything solid */
   gap(x: number, z: number, most = 16): number { let g = most; const i = Math.floor(x / 16), j = Math.floor(z / 16); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const c = this.cells.get(Things.key(i + a, j + b)); if (c) for (let n = 0; n < c.length; n += 6) g = Math.min(g, Math.hypot(c[n] - x, c[n + 1] - z) - c[n + 2]); } return g; }
   /** is there a crown or a wall between two points? heights are absolute */
@@ -53,6 +55,13 @@ function bulk(kind: string): [number, number, number, number] {
 const APPROACH = [[18, 8], [26, 8], [34, 9], [44, 11], [56, 13], [70, 16], [88, 20], [110, 23], [135, 25]] as const;
 /** people and what they brought keep the wild away */
 const SHY: Record<string, number> = { crowd: 13, marshal: 10, photographer: 11, tent: 16, parked: 9, barn: 15, cabin: 15, flags: 8, start: 12, finish: 12, timber: 7, bale: 4, fence: 3.2, gate: 5, wall: 2, tape: 3, parapet: 2, barrier: 2, sign: 4, arrow_L: 4, arrow_R: 4, split: 5, snowpole: 1.5, bridge: 6, truck: 14, lookout: 12, canoe: 5, 'beast:lion': 15, 'beast:lioness': 15, 'beast:hippo': 8, weavers: 2, balloon0: 0, balloon1: 0, kopje: 0 };
+
+/** What an animal has to go round when it runs: the trunks, stones and walls the car would hit, as wide as they are. It steps over low stones and through bushes. */
+function solids({ colliders: { circles: c } }: StageData, ground: Ground): Things {
+  const out = new Things(), stops: number[] = [Hit.Tree, Hit.Rock, Hit.Wall, Hit.Post, Hit.Building];
+  for (let i = 0; i < c.length; i += 5) if (stops.includes(c[i + 4]) && (c[i + 4] !== Hit.Rock || c[i + 3] - ground.height(c[i], c[i + 1]) > 0.35)) out.add(c[i], c[i + 1], c[i + 2]);
+  return out;
+}
 
 /** The animals of a stage: decided by the stage alone, so that it always has the same ones. */
 export function settle(stage: StageData, ground: Ground, known: (name: string) => boolean = () => true): Placed {
@@ -139,6 +148,7 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
     const seen: [number, number][] = []; view(s + 4, x, z, h.who[0][0] === 'giraffe' ? 4.6 : h.who[0][0] === 'elephant' ? 2.8 : 1.6, seen); taken.push([x, z, 75]);
     groups.push({ x, z, s, names: h.who[0][0], first: firstAnimal, count: animals.length - firstAnimal, seen });
   }
+  const solid = solids(stage, ground), round = solid.round.bind(solid); for (const a of animals) if (a.kind.feed !== 'swim') a.solid = round;
   animals.push(...restingOn(stage, SPECIES, known));
   // ---------------------------------------------------------------- where birds sit: nearer to the road, between the herds
   const roosts: Roost[] = [], many = Math.round(length / 700), ok = (x: number, z: number) => { if (!inside(x, z) || fromRoad(x, z) < 7.5 || things.gap(x, z) < 0.6) return false; mask(x, z, m); return m[0] < 150 && m[1] < 90 && m[2] < 120 && slopeAt(x, z, 1) < 0.35; };

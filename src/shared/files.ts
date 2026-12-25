@@ -2,6 +2,11 @@
  * One way to get at the game's own files, whether they sit beside the page on a web server or are packed inside a single
  * offline HTML file. Paths are relative to the project's asset folder, for example `audio/engine.mp3`.
  */
+import type { Node } from '../gfx/glb.ts';
+import { page } from './book.ts';
+import { openPack, type Pack } from './letters.ts';
+import { unpack, type Task } from './unpack.ts';
+
 declare global {
   /** offline build only: path -> base64 text */
   // eslint-disable-next-line no-var
@@ -12,9 +17,15 @@ declare global {
   /** finished builds: model, picture, table or sound -> the pack it is in */
   // eslint-disable-next-line no-var
   var __PACKS__: Record<string, string> | undefined;
+  /** finished builds: picture or recording -> from where to where it goes in its pack, where that is a book of pictures or one long recording (book.ts) */
+  // eslint-disable-next-line no-var
+  var __PARTS__: Record<string, [number, number]> | undefined;
   /** finished builds: file -> another one with the same content; only that one is there */
   // eslint-disable-next-line no-var
   var __TWINS__: Record<string, string> | undefined;
+  /** finished builds: picture of numbers -> where its channels lie in a grey one (gfx/folded.ts); only that one is there */
+  // eslint-disable-next-line no-var
+  var __FOLDS__: Record<string, Fold> | undefined;
   /** finished builds: file -> fingerprint of what is in it (first 16 hex digits of SHA-256) */
   // eslint-disable-next-line no-var
   var __PRINTS__: Record<string, string> | undefined;
@@ -22,6 +33,11 @@ declare global {
   // eslint-disable-next-line no-var
   var __WORKERS__: Record<string, string> | undefined;
 }
+
+/** x, y, width, height of a channel in the grey picture; or one number for the whole picture; or null: it follows from the other two, as in a bump map */
+export type Cell = [number, number, number, number] | number | null;
+/** the grey picture, width and height of what comes out of it, its channels */
+export type Fold = [string, number, number, Cell, Cell, Cell];
 
 let base = 'assets/';
 export function setFileBase(url: string) { base = url; }
@@ -121,7 +137,7 @@ export function overtake(wanted: string[]): void {
 }
 
 /** what has to be brought to have every file whose path begins like this; only a finished build knows */
-export const listing = (start: string): string[] => carriers([globalThis.__PRINTS__, globalThis.__PACKS__, globalThis.__TWINS__].flatMap(t => Object.keys(t ?? {})).filter(p => p.startsWith(start)));
+export const listing = (start: string): string[] => carriers([globalThis.__PRINTS__, globalThis.__PACKS__, globalThis.__TWINS__, globalThis.__FOLDS__].flatMap(t => Object.keys(t ?? {})).filter(p => p.startsWith(start)));
 /** files asked for before anybody needs them: whoever wants one first gets it, and it is not kept twice */
 const ahead = new Map<string, Promise<ArrayBuffer>>();
 const hold = (path: string, bytes: Promise<ArrayBuffer>): void => { ahead.set(path, bytes); bytes.catch(() => { if (ahead.get(path) === bytes) ahead.delete(path); }); };
@@ -131,22 +147,44 @@ export function forget(paths: string[]): void { for (const p of carriers(paths))
 
 // ---------------------------------------------------------------------------------------------- what travels together
 /**
- * Finished builds keep what is always wanted together in packs: a car, the pictures of one surface, one co-driver's calls for one place. One text each, `{path: content}`, written like the offline files (see `unwrap`).
- * Every file of its own would cost a round trip, and a hosted page may only have 512. A pack is let go when nobody has taken anything out of it for `OPEN` ms: its text is larger than what comes out of it.
- * Large pictures travel alone, as they are: as text they would weigh a third more. What several cars have in common is there once, under the name of the first (`real`).
+ * Finished builds keep what is always wanted together in packs: a car, the pictures of one surface, one co-driver's calls for one place. Pictures are pages of one WebP and recordings one MP3 (book.ts), everything else is a text (letters.ts).
+ * Every file of its own would cost a round trip, and a hosted page may only have 512. A pack is let go when nobody has taken anything out of it for `OPEN` ms: it is larger than what comes out of it.
+ * What several cars have in common is there once, under the name of the first (`real`).
  */
-const real = (path: string): string => globalThis.__TWINS__?.[path] ?? path;
-const OPEN = 10000, packs = new Map<string, { all: Promise<Record<string, string>>; timer?: ReturnType<typeof setTimeout> }>(), packOf = (path: string): string | undefined => globalThis.__PACKS__?.[path];
+const twin = (path: string): string => globalThis.__TWINS__?.[path] ?? path;
+export const foldOf = (path: string): Fold | undefined => globalThis.__FOLDS__?.[twin(path)];
+const real = (path: string): string => foldOf(path)?.[0] ?? twin(path);
+interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout> }
+const OPEN = 10000, packs = new Map<string, Open>(), packOf = (path: string): string | undefined => globalThis.__PACKS__?.[path];
 /** what has to be brought to have these files */
 function carriers(paths: string[]): string[] { return globalThis.__PACKS__ ? [...new Set(paths.map(real).map(p => packOf(p) ?? p))] : paths; }
-/** a file out of its pack, still as text; null if it travels alone */
-export async function fromPack(path: string): Promise<string | null> {
-  const name = packOf(path); if (!name) return null; let p = packs.get(name); const drop = () => { if (packs.get(name) === p) packs.delete(name); };
-  if (!p) { packs.set(name, p = { all: fetchJSON<Record<string, string>>(name) }); p.all.catch(drop); }
-  const text = (await p.all)[path]; clearTimeout(p.timer); p.timer = setTimeout(drop, OPEN); if (text === undefined) throw new Error(`${path} is not in its pack`); return text;
+/** a file out of its pack; null if it travels alone. A pack that is on its way may have been asked for by a stage given up since */
+async function fromPack(path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[] | null> {
+  const name = packOf(path); if (!name) return null; const known = packs.get(name); if (known) return sharing(takeOut(known, name, path, model), () => fromPack(path, model));
+  const p: Open = { all: fetchBytes(name).then(b => name.endsWith('.txt') ? openPack(b) : { bytes: new Uint8Array(b), list: globalThis.__PARTS__ ?? {} }) }; packs.set(name, p); p.all.catch(() => close(name, p)); return takeOut(p, name, path, model);
+}
+const close = (name: string, p: Open): void => { if (packs.get(name) === p) packs.delete(name); };
+async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
+  const { bytes, list } = await p.all, at = list[path]; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
+  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1])); const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
+}
+/** a packed model; null while developing, where models are files of their own */
+export const fetchModel = (path: string): Promise<Node[] | null> => fromPack(path, true) as Promise<Node[] | null>;
+
+/** two helpers unpack side by side; whatever a helper cannot do the page does itself */
+interface Helper { worker: Worker; jobs: Map<number, { done(x: Uint8Array<ArrayBuffer> | Node[]): void; fail(e: unknown): void }> }
+let helpers: Helper[] | null = null, count = 0;
+function help(t: Omit<Task, 'id'>): Promise<Uint8Array<ArrayBuffer> | Node[]> {
+  helpers ??= [0, 1].flatMap(() => {
+    const worker = spawnWorker('shared'); if (!worker) return []; const h: Helper = { worker, jobs: new Map() };
+    worker.onmessage = (e: MessageEvent<{ id: number; result?: Uint8Array<ArrayBuffer> | Node[]; error?: string }>) => { const j = h.jobs.get(e.data.id); h.jobs.delete(e.data.id); if (e.data.result) j?.done(e.data.result); else j?.fail(new Error(e.data.error)); };
+    worker.onerror = () => { helpers = helpers!.filter(x => x !== h); for (const j of h.jobs.values()) j.fail(new Error('a helper is gone')); h.jobs.clear(); }; return [h];
+  });
+  const h = helpers.reduce<Helper | null>((a, b) => a && a.jobs.size <= b.jobs.size ? a : b, null); if (!h) return unpack(t);
+  return new Promise<Uint8Array<ArrayBuffer> | Node[]>((done, fail) => { const id = ++count; h.jobs.set(id, { done, fail }); h.worker.postMessage({ id, ...t }); }).catch(() => unpack(t)); // the text was copied, not given away: it is still here
 }
 /** which of a car's files are only seen from close by: they come after the others */
-export const isFine = (f: string): boolean => f.endsWith('/full.json') || f.endsWith('_nrm.jpg') && !f.endsWith('/paint_nrm.jpg');
+export const isFine = (f: string): boolean => /\/full\.(txt|book\.webp)$/.test(f) || /_nrm\.(jpg|webp)$/.test(f) && !f.includes('/paint_nrm.');
 
 // ---------------------------------------------------------------------------------------------- what came on an earlier visit
 /** Our own shelf, by path and fingerprint: a new version of the game only fetches what has changed, and nothing old is ever taken for new. Null where the page may not keep anything. */
@@ -178,7 +216,7 @@ export async function fetchBytes(path: string, rank: number = rankOf(path)): Pro
   path = real(path);
   const packed = globalThis.__FILES__?.[path];
   if (packed !== undefined) return unwrap(packed);
-  if (packOf(path)) return unwrap((await fromPack(path))!);
+  if (packOf(path)) return (await fromPack(path, false) as Uint8Array<ArrayBuffer>).buffer;
   if (globalThis.__DATA__) return unwrap(await runScript(path));
   const early = ahead.get(path); if (early) { ahead.delete(path); return early; }
   return near(path, rank);
@@ -194,17 +232,22 @@ export async function fetchJSON<T = unknown>(path: string): Promise<T> { return 
 const MIME: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
 /** Low picture quality is also for cards with little memory: every picture then comes at half its size at most. Set before anything is loaded, stays until the page is left. */
 export const room = { small: false };
+/** by how much this picture is made smaller */
+export const shrink = (path: string, width: number, height: number): number => room.small ? Math.min(1, (/^(sky|props|car)\//.test(path) ? 2048 : 1024) / Math.max(width, height)) : 1;
+/** at its full size, whatever the quality */
+export const fetchWhole = (path: string): Promise<ImageBitmap> => decode(path, false);
 /** decoded picture, exactly as stored (no colour conversion, no premultiplied alpha), first row at the top */
 export async function fetchImage(path: string, flipY = false): Promise<ImageBitmap> {
-  const whole = await decode(path, flipY), k = (/^(sky|props|car)\//.test(path) ? 2048 : 1024) / Math.max(whole.width, whole.height); if (!room.small || k >= 1) return whole;
+  if (foldOf(path)) throw new Error(`${path} is folded: ask gfx/folded.ts for it`);
+  const whole = await decode(path, flipY), k = shrink(path, whole.width, whole.height); if (k === 1) return whole;
   const half = await createImageBitmap(whole, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: Math.round(whole.width * k), resizeHeight: Math.round(whole.height * k), resizeQuality: 'medium' }); whole.close(); return half;
 }
 async function decode(path: string, flipY: boolean): Promise<ImageBitmap> {
-  const type = MIME[path.slice(path.lastIndexOf('.') + 1)] ?? 'application/octet-stream', plain: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flipY ? 'flipY' : 'none' };
+  const file = real(path), type = MIME[file.slice(file.lastIndexOf('.') + 1)] ?? 'application/octet-stream', plain: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flipY ? 'flipY' : 'none' };
   try { return await createImageBitmap(new Blob([await fetchBytes(path)], { type }), plain); }
   catch (problem) { // a page that may show its pictures but not read them; what is in a pack has no address of its own, and what nobody needs any more is not fetched another way
-    if (problem instanceof Overtaken || packOf(real(path)) || globalThis.__DATA__ || typeof Image === 'undefined') throw problem;
-    const img = new Image(); img.src = base + real(path); await img.decode().catch(() => { throw problem; }); return createImageBitmap(img, plain);
+    if (problem instanceof Overtaken || packOf(file) || globalThis.__DATA__ || typeof Image === 'undefined') throw problem;
+    const img = new Image(); img.src = base + file; await img.decode().catch(() => { throw problem; }); return createImageBitmap(img, plain);
   }
 }
 
@@ -214,7 +257,7 @@ export async function together<T extends unknown[]>(jobs: [...{ [K in keyof T]: 
   if (bad) { came.forEach(undo); throw bad.reason; } return came as T;
 }
 /** a decoded picture holds megabytes until it is closed */
-export const shut = (x: unknown): void => { if (x instanceof ImageBitmap) x.close(); };
+export const shut = (x: unknown): void => { (x as { close?(): void } | null)?.close?.(); };
 
 /** Starts a bundled worker (`src/<name>/worker.ts`). Returns null where there are no workers, so callers do the work themselves. */
 export function spawnWorker(name: string): Worker | null {

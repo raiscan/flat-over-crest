@@ -1,9 +1,9 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CAR_SPEC, GARAGE, METAL_PAINT, OPEN, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, METAL_PAINT, OPEN, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns } from './types.ts';
-import { BigList, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
+import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
@@ -11,10 +11,12 @@ import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, dist
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
 import { TONE, coin, icon, logotype, noteSign, noteWords, trophy } from './glyphs.ts';
 import { RouteMap } from './route.ts';
+import { wonIn } from '../shared/career.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
 import { PRICE, cupOf } from '../shared/prizes.ts';
+import { pounds } from './privateer/kit.ts';
 import { fitWords } from './setup.ts';
-import { ghostOn, wantGhost } from './stages.ts';
+import { ghostOn, rivalry, wantGhost } from './stages.ts';
 import { wrapWord } from './stickers.ts';
 
 export const MENUS_CSS = css`
@@ -120,6 +122,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-row.gap { margin-top: 12u; }
 .foc.compact .foc-page .title { display: none; }
 .foc.compact .foc-row { height: 54u; }
+.foc.compact .foc-row.two-lines { height: 78u; }
 .foc.compact .foc-note { margin-top: 12u; min-height: 0; }
 .foc.compact .foc-options .foc-row { height: 45u; } .foc.compact :is(.foc-options, .foc-help) > .foc-shade { background: linear-gradient(90deg, rgba(5,7,8,.9) 0%, rgba(5,7,8,.82) 46%, rgba(5,7,8,.62) 72%, rgba(5,7,8,.2) 100%); } .foc.compact .foc-options .col { position: relative; } .foc.compact .foc-options .foc-note { position: absolute; left: 540u; top: 0; width: 660u; max-width: none; margin: 0; font-size: 24u; line-height: 1.2; color: var(--ink); }
 .foc.compact .foc-menu .mini { width: 300u; }
@@ -205,6 +208,8 @@ export class MainMenu implements Screen {
   constructor(private ctx: Ctx) {
     this.list = new BigList(ctx, [
       { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
+      ...(ctx.host.privateer.on ? [] : [{ name: 'Race', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
+      ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
       { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Garage', blurb: 'Choose your car, its paint and its tyres.', act: () => ctx.open('garage', true) },
@@ -221,7 +226,7 @@ export class MainMenu implements Screen {
     this.refresh();
   }
   enter(): void {
-    this.purse.update();
+    rivalry.on = false; this.ctx.host.career.leave(); this.purse.update(); // whoever only looked at the race wants a medal the next time
     const { car, number } = this.ctx.settings(), spec = CAR_SPEC[car] ?? CAR_SPEC.vesper; toggle(this.mine, 'gold', spec.paint !== 'colours');
     clear(this.mine); add(this.mine, [h('div', 'foc-label foc-shadow', `Your car  \u00b7  number ${number}`), h('div', 'name foc-shadow', spec.name)]);
   }
@@ -234,24 +239,30 @@ export class MainMenu implements Screen {
 
 // ------------------------------------------------------------------------------------------------ pause
 
+/** what it costs to go home in the middle, by the kind of event */
+const LOST = {
+  test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
+} as const;
 export class PauseScreen implements Screen {
   readonly el: HTMLElement;
   private list: BigList;
   private prompts: Prompts;
   private where = h('div', 'foc-label where');
   private time = h('div', 't');
-  constructor(private ctx: Ctx, actions: { resume: () => void; /** missing in a race of two: it cannot be stopped */ retry?: () => void; photo?: () => void; quit: () => void }) {
+  private home: BigItem;
+  constructor(private ctx: Ctx, private actions: { resume: () => void; /** missing in a race of two, which cannot be stopped, and in the career for grown-ups, where a road is driven once */ retry?: () => void; photo?: () => void; quit: () => void; /** the career for grown-ups: what is lost when somebody leaves now; null: nothing yet */ lost?: () => keyof typeof LOST | null }) {
+    this.home = { name: actions.lost ? 'Go home' : 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit };
     this.list = new BigList(ctx, [
       { name: 'Carry on', blurb: '', act: actions.resume },
       ...(actions.retry ? [{ name: 'Start again', blurb: 'Back to the start line. The clock starts from nought.', act: actions.retry }] : []),
       ...(actions.photo ? [{ name: 'Photo mode', blurb: 'Stop time and take a picture.', act: actions.photo }] : []),
       { name: 'Options', blurb: '', act: () => ctx.open('options', true) },
       { name: 'How to drive', blurb: '', act: () => ctx.open('howto', true) },
-      { name: 'Leave the stage', blurb: actions.retry ? 'Back to the menu. This run will not count.' : 'Give up. The other player drives on.', act: actions.quit },
+      this.home,
     ], true);
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-pause', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead(actions.retry ? 'Paused' : 'The race goes on'),
+      h('div', 'foc-safe', pageHead(actions.retry || actions.lost ? 'Paused' : 'The race goes on'),
         h('div', 'body', this.list.el, this.list.blurb),
         h('div', 'clock rise', this.where, this.time),
         this.prompts.el));
@@ -259,7 +270,7 @@ export class PauseScreen implements Screen {
   }
   setInfo(stageName: string, time: string): void { this.where.textContent = stageName; this.time.textContent = time; }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'back', label: 'Carry on' }]); }
-  enter(): void { this.list.focus(0, false); }
+  enter(): void { if (this.actions.lost) { const what = this.actions.lost(); this.home.blurb = what ? LOST[what] : 'Back to the desk. The starter waits for you.'; this.home.sure = what ? 'Really go home?' : undefined; } this.list.focus(0, false); }
   nav(input: NavInput): void {
     if (this.list.nav(input)) return;
     if (input === 'back' || input === 'start') { this.ctx.host.sound('back'); this.list.focus(0, false); this.list.nav('ok'); }
@@ -283,6 +294,7 @@ export class OptionsScreen implements Screen {
   private prompts: Prompts;
   private tab = 0;
   private armed = false;
+  /** asked for the grown-up career, and shown a sum */ private grown = false;
   constructor(private ctx: Ctx) {
     const S = () => ctx.settings();
     const set = ctx.change;
@@ -301,7 +313,7 @@ export class OptionsScreen implements Screen {
       { label: 'Film grain', help: 'A fine grain over the picture, like 1990s television film.', value: () => onOff(S().grain), step: () => set(x => { x.grain = !x.grain; }) },
     ];
     const drivingHelp: FormRow = {
-      label: 'Driving help', value: () => HELP_NAME[S().help], get help() { return HELP_LINE[S().help]; },
+      label: 'Driving help', value: () => HELP_NAME[S().help], get help() { return HELP_LINE[S().help] + (ctx.host.privateer.on ? ' Not in the grown-up career: there a car helps with what it really has.' : ''); },
       step: d => { set(x => { x.help = helpStep(x.help, d); }); this.tabs[1].form.focus(0, false); },
     };
     const kinds: FormRow = { label: 'Every kind of help', help: 'Brakes, wheelspin, slides, bends: see what each level does, and set them one by one.', act: () => ctx.open('help', true) };
@@ -326,13 +338,22 @@ export class OptionsScreen implements Screen {
     const garage: FormRow = { label: 'Car and paint', help: 'Your cars, their colours and your start number, in the garage.', act: () => ctx.open('garage', true) };
     // children press everything twice: the second question is one for grown-ups
     let sum = [0, 0], guess = 0; const digit = (from: number, n: number) => from + Math.floor(Math.random() * n);
+    const ask = (help: string, right: () => void, wrong: string): FormRow => ({ label: `${sum[0]} + ${sum[1]} =`, help, value: () => String(guess), step: d => { guess = Math.min(20, Math.max(0, guess + d)); }, act: () => { if (guess === sum[0]! + sum[1]!) right(); else ctx.toast(wrong); this.grown = false; this.rebuildGame(); } });
+    // the way in asks for a sum, the way out does not
+    const grown = (): FormRow => this.grown ? ask('A sum first. Then the Career door leads to small ads, bills and rust.', () => { ctx.host.privateer.turn(true); ctx.toast('The Career door leads somewhere else now'); }, 'Not today')
+      : { label: 'Grown-up career', help: 'For people who pay for their own petrol: buy an old car, mend it, and keep the receipts. The normal career stays exactly as it is.', value: () => onOff(ctx.host.privateer.on), step: () => flip(), act: () => flip() };
+    const flip = () => { if (ctx.host.privateer.on) ctx.host.privateer.turn(false); else { this.grown = true; this.armed = false; sum = [digit(6, 4), digit(7, 3)]; guess = 10; } this.rebuildGame(); };
     const reset = (): FormRow => !this.armed
-      ? { label: 'Wipe everything', help: 'Clears every time, medal, coin and cup, and the cars that came with them. Your options stay.', act: () => { this.armed = true; sum = [digit(6, 4), digit(7, 3)]; guess = 10; this.rebuildGame(); } }
+      ? { label: 'Wipe everything', help: `Clears every time, medal, coin and cup, and the cars that came with them. Your options stay.${ctx.host.privateer.on ? ' So does the grown-up career: it starts over at its own desk.' : ''}`, act: () => { this.armed = true; this.grown = false; sum = [digit(6, 4), digit(7, 3)]; guess = 10; this.rebuildGame(); } }
       : { label: `${sum[0]} + ${sum[1]} =`, help: 'Ask a grown-up! The right number wipes everything.', value: () => String(guess), step: d => { guess = Math.min(20, Math.max(0, guess + d)); },
         act: () => { this.armed = false; const right = guess === sum[0]! + sum[1]!; if (right) ctx.host.resetProgress(); ctx.toast(right ? 'Everything wiped' : 'Nothing has been wiped'); this.rebuildGame(); } };
+    // only on the page where new things are tried first
+    const lend = (): FormRow => { const { purse, privateer } = ctx.host, got = () => { ctx.host.sound('coin'); this.tabs[3].form.update(); }; return privateer.on
+      ? { label: 'Another £5,000', help: 'Only on this test page: for looking at dear cars and parts today. Press again for more.', value: () => `${pounds(privateer.book.money)} now`, act: () => { privateer.book.tin(); got(); } }
+      : { label: 'Another 100 coins', help: 'Only on this test page: for driving every car today. Press again for more.', value: () => `${purse.coins} now`, act: () => { purse.lend?.(); got(); } }; };
     const controller: FormRow = { label: 'Controller', help: 'See what the game makes of yours, or show it a new one: a steering wheel, for example.', act: () => ctx.open('pad', true) };
     // nobody changes cars in the middle of a run
-    this.gameRows = () => [...ctx.racing() ? [] : [garage], ...ctx.host.pad ? [controller] : [], reset()];
+    this.gameRows = () => [...ctx.racing() ? [] : [garage], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], reset()];
     this.tabs = [
       { name: 'Picture', form: new Form(ctx, picture) },
       { name: 'Driving', form: new Form(ctx, driving) },
@@ -371,7 +392,7 @@ export class OptionsScreen implements Screen {
   refresh(): void {
     this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
   }
-  enter(): void { this.armed = false; this.newGame(); this.show(this.tab); this.tabs.forEach(t => t.form.update()); }
+  enter(): void { this.armed = this.grown = false; this.newGame(); this.show(this.tab); this.tabs.forEach(t => t.form.update()); }
   nav(input: NavInput): void {
     if (input === 'tabL' || input === 'tabR') { this.ctx.host.sound('move'); this.show(this.tab + (input === 'tabL' ? -1 : 1)); return; }
     if (this.tabs[this.tab].form.nav(input)) return;
@@ -515,6 +536,7 @@ export class GarageScreen implements Screen {
     const { ctx } = this, L = () => liveryOf(ctx.settings()), own = (x: Settings) => x.cars[x.car], spec = () => CAR_SPEC[ctx.settings().car] ?? CAR_SPEC.vesper;
     const not = (kind: 'colours' | 'metals' | 'gold') => () => spec().paint !== kind || !this.mine(), locked = () => !this.mine();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    const cars = ctx.cars();
     const schemes = () => [{ name: 'Team', ...spec().works }, ...SCHEMES], schemeIndex = () => schemes().findIndex(p => same(p.primary, L().primary) && same(p.secondary, L().secondary) && same(p.accent, L().accent));
     const metals: readonly string[] = METAL_PAINT.filter((_, i) => ctx.host.purse.has(`paint:${i as 0 | 1 | 2}`)), all: readonly string[] = METAL_PAINT;
     const paint = (label: string, key: 'primary' | 'secondary' | 'accent', help: string): FormRow => ({
@@ -522,8 +544,8 @@ export class GarageScreen implements Screen {
     });
     this.form = new Form(ctx, [
       { label: 'Car', help: 'Take the one you like best.',
-        marks: { cls: GARAGE.map(id => (!this.mine(id) ? 'lock' : CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold')), current: () => GARAGE.indexOf(ctx.settings().car), pick: i => this.take(GARAGE[i]) },
-        step: d => this.take(cycle(GARAGE, ctx.settings().car, d)) },
+        marks: { cls: cars.map(id => (!this.mine(id) ? 'lock' : CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold')), current: () => cars.indexOf(ctx.settings().car), pick: i => this.take(cars[i]!) },
+        step: d => this.take(cycle(cars, ctx.settings().car, d)) },
       { label: 'Buy this car', hidden: () => !locked(), help: 'Or win it. Every cup brings a new car.', value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { label: 'Set up the car', hidden: locked, help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
       { label: 'Stickers', hidden: locked, help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },
@@ -548,19 +570,21 @@ export class GarageScreen implements Screen {
     const id = this.ctx.settings().car, mine = this.mine(), key = id + mine;
     if (key === this.shown) return;
     this.shown = key;
-    const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', cup = cupOf(id);
+    const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : ''),
       h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
-      !mine && cup && h('div', 'get', trophy(0), `Win the ${CUP_NAME[cup]}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
+      !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
     clear(this.side);
     this.side.appendChild(el);
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
-  refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
+  refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
   enter(): void { if (this.mine()) this.last = this.ctx.settings().car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
-  says(): string[] { const { car } = this.ctx.settings(), cup = cupOf(car); return this.form.index ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && cup ? [`Win the ${CUP_NAME[cup]}!`] : []]; }
+  says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }
+  /** which cup it comes with */
+  private where(id: CarId): string | undefined { const cup = cupOf(id); return cup ? CUP_NAME[cup] : wonIn(id)?.rally.name; }
   nav(input: NavInput): void {
     if (input === 'tabR') { this.ctx.host.honk?.(); return; }
     if (this.form.nav(input)) return;

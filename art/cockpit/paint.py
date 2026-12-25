@@ -128,7 +128,7 @@ SEG = {'0': 'abcdef', '1': 'bc', '2': 'abged', '3': 'abgcd', '4': 'fgbc', '5': '
 
 
 def segments(d, x, y, w, h, text, on, off):
-    """seven-segment figures; a point sits behind its figure"""
+    """seven-segment figures; a point sits behind its figure. In the game src/gfx/trip.ts draws the running ones over them: whoever moves or recolours these changes its table too"""
     n = sum(c != '.' for c in text); g = w / n; k = 0; t = h * .115; sl = h * .10
     for i, ch in enumerate(text):
         if ch == '.': q = (x + g * k - g * .08, y + h - t); d.ellipse([q[0] - t * .62, q[1] - t * .2, q[0] + t * .62, q[1] + t * 1.04], fill=on); continue

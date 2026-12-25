@@ -107,7 +107,10 @@ export const propSurface: SurfaceDef = {
       vec3 base = origin.xyz - uCam.xyz;
       float pitch = uMode == 0 ? extra.z : 0.0;
       vec3 local = p * scale.xyz + vec3(0.0, p.x * scale.w + p.z * pitch, 0.0);
-      if (uMode == 4) local.y += (p.x < 0.0 ? extra.z : extra.w) * (1.0 - smoothstep(.01, 1.8, p.y));
+      if (uMode == 4) { // an arch full of air: each foot stands on its own ground, and gives when somebody drives into it
+        vec4 sway = texelFetch(uProps, texel + ivec2(3, 0), 0); float low = 1.0 - smoothstep(0.0, 3.5, p.y);
+        local += vec3(p.x < 0.0 ? sway.xy : sway.zw, 0.0).xzy * low; local.y += (p.x < 0.0 ? extra.z : extra.w) * (1.0 - smoothstep(.01, 1.8, p.y));
+      }
       rel = base + yawTurn(local + windOffset(p, uTime.x, extra.x, scale.x), origin.w);
       #ifdef PASS_G
       prevRel = base + uCamDelta.xyz + yawTurn(local + windOffset(p, uTime.w, extra.x, scale.x), origin.w);
@@ -124,6 +127,8 @@ export const propSurface: SurfaceDef = {
   surfaceHead: `
     uniform sampler2D uPropAtlas, uPeople;
     uniform float uSnowProps;
+    #define SNOWED (uSnowProps > .5)
+    #define SNOW_UP s.geo.y /* a thing that has fallen over still has its snow where its top was: loosedraw.ts */
     uniform float uHomely; // how bright the rooms behind the windows are
     ${LAMP_GLSL}
 
@@ -242,11 +247,11 @@ export const propSurface: SurfaceDef = {
     float wet = uWeather.x * (cloth || person ? .37 : 1.0);
     s.albedo *= 1.0 - wet * (organic ? .20 : .09);
     s.rough = mix(s.rough, max(.14, .62 * s.rough), wet);
-    if (uSnowProps > .5 && !person && tile != 21 && tile != 20 && tile != 18) {
+    if (SNOWED && !person && tile != 21 && tile != 20 && tile != 18) {
       bool sheet = tile >= 58 && tile <= 62; // a car: thick on roof and bonnet, none on doors and panes
       float low = tile >= 61 && tile <= 62 ? 2.0 : sheet ? .70 : tile == 3 || tile == 5 || tile == 56 ? .02 : .28; // bark and straw hold the snow well down their sides
       if (tile == 4 || tile == 56) s.albedo = mix(s.albedo * .8, vec3(.40,.43,.46), .30 + .35 * texLuma); // rime on cut ends
-      float dust = smoothstep(low, low + (sheet ? .16 : .55), s.geo.y + (sheet ? 0.0 : (texLuma - .55) * .34)) * (.65 + .35 * uWeather.z);
+      float dust = smoothstep(low, low + (sheet ? .16 : .55), SNOW_UP + (sheet ? 0.0 : (texLuma - .55) * .34)) * (.65 + .35 * uWeather.z);
       s.albedo = mix(s.albedo, vec3(.73,.79,.82), dust * (1.0 - dirt * .42));
       if (dust > .65) { s.rough = .88; s.model = MODEL_SNOW; s.param = .28; }
     }

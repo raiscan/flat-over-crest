@@ -1,0 +1,62 @@
+import { afterAll, expect, mock, test } from 'bun:test';
+import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contracts.ts';
+import { makePreview } from '../../src/game/rules.ts';
+import { Stages } from '../../src/game/stages.ts';
+import { FOES } from '../../src/shared/foes.ts';
+import { testStage } from '../../src/game/teststage.ts';
+import { createGround, STAGES } from '../../src/stage/index.ts';
+
+// A race against the computer in the real game class, without a picture or a sound. race.test.ts runs this in a process of its own.
+const g = globalThis as any, anything: any = new Proxy(() => {}, { get: (_, k) => k === 'then' || k === Symbol.toPrimitive ? undefined : anything, apply: () => anything, set: () => true });
+const rest = (ms = 8) => new Promise(r => setTimeout(r, ms)), listeners = () => {}, kept = new Map<string, string>();
+Object.assign(g, { window: g, document: { hidden: false, hasFocus: () => true, addEventListener: listeners, querySelector: (q: string) => q.startsWith('meta') ? null : anything }, addEventListener: listeners, innerWidth: 800, innerHeight: 600, devicePixelRatio: 1,
+  localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } } });
+let frame: (t: number) => void = () => {}, now = 0;
+g.requestAnimationFrame = (f: (t: number) => void) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); return 0; };
+g.fetch = () => new Promise(() => {}); console.warn = () => {}; const said: string[] = []; console.error = (...a: unknown[]) => { said.push(a.map(String).join(' ')); };
+
+let page: any, results: any = null, info: any = null, hud: any = null; const rivals: (string | null)[] = [], shown: string[] = [], toasts: string[] = [], heard: string[] = []; /** what the sound gets with every picture */ let ear: ((f: AudioFrame) => void) | null = null;
+mock.module('../../src/ui/index.ts', () => ({ createUI: (_: unknown, on: any) => { page = on; return new Proxy({ ready: Promise.resolve(), go: (s: string, d: any) => { shown.push(s); if (s === 'results') results = d; on.screenChanged(s); }, stageReady: (i: any) => { info = i; }, hud: (h: any) => { hud = { ...h }; }, toast: (t: string) => { toasts.push(t); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }); } }));
+mock.module('../../src/audio/index.ts', () => ({ createAudio: () => new Proxy({ prepare: async () => {}, unlock: async () => {}, speak: (clips: string[]) => { heard.push(clips.join(' ')); }, update: (_: number, f: any) => { ear?.(f); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
+/** the last pictures: where the two cars were */
+let other: RivalFrame | null = null, here = true, close = Infinity;
+mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, garage: () => false,
+  frame: (scene: any) => { other = scene.rival; if (other && scene.car) close = Math.min(close, Math.hypot(other.car.pos[0] - scene.car.pos[0], other.car.pos[2] - scene.car.pos[2])); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
+const base = testStage(); base.notes = []; base.splits = [300];
+(Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
+
+const glen = STAGES[0]!, pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 1000 / 60); }, until = (phase: string, most = 60 * 200) => { for (let i = 0; i < most && g.game.state.phase !== phase; i++) pictures(1); expect(g.game.state.phase).toBe(phase); };
+const start = async (against?: string) => { page.startStage(glen, { ghost: false, against }); await rest(60); expect(shown.at(-1)).toBe('drive'); };
+(await import('../../src/game/index.ts')).startGame(); await rest(60);
+afterAll(() => { expect(said).toEqual([]); });
+
+test('a whole race: side by side at the start, a gap on the way, a result, coins and a film', async () => {
+  const coins = page.purse.coins; await start('Dusty Road'); expect(rivals.at(-1)).toBe('vesper'); expect(info.against).toBe('Dusty Road'); expect(info.ghost).toBe(false);
+  pictures(30); expect(other).not.toBeNull(); expect(close).toBeGreaterThan(2.2); expect(close).toBeLessThan(3.6); expect(hud.ghostGap).toBeNaN();
+  g.game.drive('bot'); until('running'); pictures(600); expect(hud.ghostGap).not.toBeNaN(); expect(Math.abs(hud.ghostGap)).toBeLessThan(20); expect(hud.ghostS).toBeGreaterThan(20);
+  until('finished'); expect(shown.at(-1)).toBe('results'); expect(results.rival.name).toBe('Dusty Road'); expect(results.rival.won).toBe(true); expect(results.reward.beaten).toBe(2); expect(page.purse.coins).toBeGreaterThanOrEqual(coins + 3);
+  pictures(1200); expect(other!.car.s).toBeGreaterThan(base.road.length); expect(other!.car.speed).toBeLessThan(1); // it comes home too, and stops
+  page.watchReplay(); pictures(5); expect(g.game.state.phase).toBe('replay'); expect(other!.car.s).toBeLessThan(20); pictures(900); expect(other!.car.s).toBeGreaterThan(60); page.replay({ type: 'exit' });
+});
+
+test('once more: the same one again, from the start; and whoever stands still loses', async () => {
+  page.retry(); await rest(60); expect(info.against).toBe('Dusty Road'); g.game.drive({ steer: 0, throttle: 0, brake: 0, handbrake: 1, shiftUp: false, shiftDown: false }); until('running'); pictures(1500); expect(other!.car.s).toBeGreaterThan(80); expect(hud.ghostGap).toBeGreaterThan(5);
+  g.game.teleport(base.road.length - 20); g.game.drive('bot'); until('finished', 60 * 60); expect(typeof results.rival.won).toBe('boolean');
+});
+
+test('without anybody to see there is no race, and in the menu nobody stands beside the car', async () => {
+  page.quit(); await rest(); expect(rivals.at(-1)).toBeNull(); pictures(20); expect(other).toBeNull(); expect(Math.abs(g.game.state.car.d)).toBeLessThan(0.3);
+  here = false; await start('Sid Ways'); expect(info.against).toBeUndefined(); g.game.drive('bot'); until('running'); pictures(30); expect(other).toBeNull(); page.quit(); await rest(); here = true;
+  await start(); expect(info.against).toBeUndefined(); expect(rivals.at(-1)).toBeNull(); pictures(20); expect(other).toBeNull(); page.quit(); await rest();
+});
+
+test('what electric motors do and where the spoiler goes is heard on the road, in the film and from the other car', async () => {
+  const drive = async (id: CarId, against?: string) => { page.purse.things.add(`car:${id}`); g.game.settings({ car: id }); await start(against); g.game.drive('bot'); until('running'); };
+  const listen = (n: number) => { const got = { power: [] as number[], other: [] as number[], servo: [] as number[] }; ear = f => { got.power.push(f.car.power ?? NaN); got.other.push(f.rival?.car.power ?? NaN); if (f.servo !== got.servo.at(-1)) got.servo.push(f.servo!); }; pictures(n); ear = null; return got; };
+  const film = (n: number) => { until('finished'); page.watchReplay(); const got = listen(n); page.replay({ type: 'exit' }); page.quit(); return got; };
+  const dusty = FOES.find(f => f.name === 'Dusty Road')!, was = dusty.car; dusty.car = 'twostep'; await drive('twostep', 'Dusty Road');
+  const same = (got: ReturnType<typeof listen>) => { for (const list of [got.power, got.other]) { expect(list.every(Number.isFinite)).toBe(true); expect(Math.max(...list)).toBeWithin(0.9, 1.001); expect(Math.min(...list)).toBeWithin(-1.001, -0.3); } expect(got.servo).toEqual([0]); };
+  same(listen(900)); same(film(900)); dusty.car = was; await rest();
+  await drive('teatime'); const road = listen(400); expect(road.servo).toEqual([0, 1, 0]); expect(road.power.every(Number.isNaN)).toBe(true); g.game.drive({ steer: 0, throttle: 0, brake: 1, handbrake: 0, shiftUp: false, shiftDown: false });
+  expect(listen(200).servo).toEqual([0, -1, 0]); g.game.drive('bot'); expect(film(700).servo).toEqual([0, 1, 0, -1, 0]);
+});

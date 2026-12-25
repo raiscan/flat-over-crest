@@ -80,7 +80,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
     list.push({ i, score: -c * 900 - after * 9 + speed[i] * 0.05 + 0.5 * noise.at(i / 60, 2) });
   }
   list.sort((a, b) => b.score - a.score);
-  for (const q of list) { if (jumps.length >= want) break; if (jumps.some(j => Math.abs(j.s + RUN_UP - q.i) < 380)) continue; jumps.push({ s: q.i - RUN_UP, size: jumps.length === 0 ? 1.12 : rng.range(0.62, 0.95) }); }
+  for (const q of list) { if (jumps.length >= want) break; if (jumps.some(j => Math.abs(j.s + RUN_UP - q.i) < 380)) continue; jumps.push({ s: q.i - RUN_UP, size: jumps.length === 0 ? spec.leap ?? 1.12 : rng.range(0.62, 0.95) }); }
   const raise = new Float32Array(n); for (let i = 0; i < n; i++) raise[i] = 0.45 * (y[i] - ground[i]);
   blur(raise, 12);
   for (const j of jumps) {

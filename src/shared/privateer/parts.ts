@@ -1,0 +1,100 @@
+/** From the dealer's car to the works machine: what can be bolted on, in groups, each step on top of the one before. What a step does to the car is reckoned by src/sim/workshop.ts from `share`. */
+import { CAR_SPEC, type CarId } from '../../contracts.ts';
+import { lineOf } from './cars.ts';
+import type { FaultId } from './faults.ts';
+
+export const GROUPS = ['engine', 'gearbox', 'diffs', 'suspension', 'brakes', 'body', 'tyres', 'lamps', 'guard', 'cage', 'harness', 'extinguisher'] as const;
+export type GroupId = (typeof GROUPS)[number];
+export type Parts = Partial<Record<GroupId, number>>;
+
+export interface Step {
+  name: string;
+  /** what it is, for somebody who has never seen one */ line: string;
+  /** pounds, for a car whose parts cost 1 */ price: number;
+  /** how far this group is now from the dealer's car (0) to the works machine (1) */ share: number;
+  /** hundredths of the way from the dealer's weight to that of the machine; what is heavy takes some back. All of them together make 100 */ light?: number;
+}
+export interface Group { name: string; steps: readonly Step[]; /** costs the same for every car */ flat?: true; /** the scrutineers may ask for it */ safety?: true }
+
+export const GROUP: Record<GroupId, Group> = {
+  engine: { name: 'Engine', steps: [
+    { name: 'Filter, exhaust and a chip', line: 'It breathes in and out more easily. So will you.', price: 850, share: 0.25 },
+    { name: 'Hot cams and bigger injectors', line: 'More of everything, a little later. Idles like a cement mixer.', price: 3100, share: 0.6 },
+    { name: 'Works engine', line: 'Built by a man with clean hands. Every nut has been weighed.', price: 7200, share: 1 },
+  ] },
+  gearbox: { name: 'Gearbox', steps: [
+    { name: 'Close gears, short lever', line: 'The gears lie nearer together, and you may choose the final drive.', price: 1300, share: 0.5 },
+    { name: 'Sequential dog box', line: 'Pull for up, push for down. The clutch gets the day off.', price: 4200, share: 1 },
+  ] },
+  diffs: { name: 'Differentials', steps: [
+    { name: 'One plated differential', line: 'Both driven wheels push, not just the one that is in the air.', price: 850, share: 0.45 },
+    { name: 'Works differentials', line: 'Tighter plates, wherever the car has any. It pulls out of a bend as if on a rope. Clonks in car parks.', price: 2100, share: 1 },
+  ] },
+  suspension: { name: 'Suspension', steps: [
+    { name: 'Fast-road springs and dampers', line: 'Stiffer, and it stops nodding.', price: 580, share: 0.35 },
+    { name: 'Coil-overs with knobs', line: 'Now springs can be chosen soft or hard for every road.', price: 1500, share: 0.7 },
+    { name: 'Works dampers', line: 'They land for you. Each costs more than your first car.', price: 3300, share: 1, light: 8 },
+  ] },
+  brakes: { name: 'Brakes', steps: [
+    { name: 'Grooved discs, hard pads', line: 'They go on working when they are hot.', price: 340, share: 0.5 },
+    { name: 'Big discs, hydraulic handbrake', line: 'Four pots in front, and a lever that means it.', price: 1450, share: 1 },
+  ] },
+  body: { name: 'Body', steps: [
+    { name: 'Take the seats out', line: 'And the carpet, the radio, the ashtray. Costs one afternoon.', price: 40, share: 0, light: 40 },
+    { name: 'Light panels and a paint job', line: 'Bonnet, doors and windows that weigh nothing. It comes back with stripes and a number, in colours of your own.', price: 1350, share: 0, light: 45 },
+    { name: 'Wing', line: 'Presses it on the road from about sixty. Useful for coats before that.', price: 1500, share: 1, light: 12 },
+  ] },
+  tyres: { name: 'Tyres', steps: [
+    { name: 'Gravel tyres on light wheels', line: 'Big blocks that bite. On snow and tarmac they do their best.', price: 560, share: 1, light: 10 },
+    { name: 'A set for every road', line: 'Gravel, tarmac, studs for snow, and an all-rounder. Yours to choose.', price: 1100, share: 1 },
+  ] },
+  lamps: { name: 'Lamps', flat: true, steps: [{ name: 'Lamp pod', line: 'Four big ones in front. The owls have complained.', price: 320, share: 1, light: -1 }] },
+  guard: { name: 'Sump guard', flat: true, safety: true, steps: [{ name: 'Sump guard and mud flaps', line: 'A thick plate under the engine. Stones hit that instead.', price: 145, share: 1, light: -4 }] },
+  cage: { name: 'Roll cage', flat: true, safety: true, steps: [{ name: 'Roll cage', line: 'Steel tubes all round you. Heavy, and worth every gram.', price: 620, share: 1, light: -10 }] },
+  harness: { name: 'Harness', flat: true, safety: true, steps: [{ name: 'Seats and harnesses', line: 'Two shells and five straps each. You sit in it, not on it.', price: 180, share: 1 }] },
+  extinguisher: { name: 'Extinguisher', flat: true, safety: true, steps: [{ name: 'Extinguisher', line: 'Red. You will never need it. Buy it anyway.', price: 65, share: 1 }] },
+};
+
+/** What comes off when a step goes on, group by group and step by step: whoever fits it has put that right as well, for as long as it stays on. A chip mends no piston rings, but there is a new exhaust in the same box */
+const CURES: Partial<Record<GroupId, readonly (readonly FaultId[])[]>> = {
+  engine: [['exhaust'], ['engine'], ['engine', 'exhaust']], gearbox: [['synchros', 'clutch'], ['synchros', 'clutch']], suspension: [['dampers'], ['dampers'], ['dampers']], brakes: [['discs'], ['discs', 'handbrake']], body: [[], ['body'], []], tyres: [['tyres'], ['tyres']],
+};
+export const cures = (g: GroupId, step: number): readonly FaultId[] => CURES[g]?.[step - 1] ?? [];
+
+/** The same groups for a car without an engine: other words, the same prices, shares and weights */
+const MAINS: Partial<Record<GroupId, { name: string; steps: readonly Pick<Step, 'name' | 'line'>[] }>> = {
+  engine: { name: 'Motors', steps: [
+    { name: 'New software and a cooler battery', line: 'It could always do this. Somebody only had to allow it.' },
+    { name: 'Bigger inverters', line: 'They let more through at once. When it leaves, the village lights go dim.' },
+    { name: 'Works motors', line: 'Wound by hand, by somebody who hums while doing it. You hear nothing, and then you are somewhere else.' },
+  ] },
+  gearbox: { name: 'Reduction gear', steps: [
+    { name: 'Shorter reduction', line: 'Two cog wheels, and the smaller one is smaller now. You may choose the final drive.' },
+    { name: 'Straight-cut reduction', line: 'It loses nothing on the way, and it sings. At last there is something to hear.' },
+  ] },
+  guard: { name: 'Battery guard', steps: [{ name: 'Battery guard and mud flaps', line: 'A thick plate under the battery. Stones hit that instead of the dearest thing on the car.' }] },
+};
+/** a group of parts, in the words that fit this car */
+export function groupOf(id: CarId, g: GroupId): Group {
+  const all = GROUP[g], own = CAR_SPEC[id].electric ? MAINS[g] : undefined, last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
+  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
+}
+
+export const steps = (g: GroupId): number => GROUP[g].steps.length;
+const tidy = (x: number) => (x < 200 ? Math.round(x / 5) * 5 : x < 2000 ? Math.round(x / 10) * 10 : Math.round(x / 50) * 50);
+export const partPrice = (id: CarId, g: GroupId, step: number): number => { const { flat, steps } = GROUP[g]; return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
+/** what somebody gives for it, second-hand */
+export const partWorth = (id: CarId, g: GroupId, step: number): number => tidy(partPrice(id, g, step) * 0.5);
+export const allParts = (id: CarId, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
+/** everything there is */
+export const FULL: Parts = Object.fromEntries(GROUPS.map(g => [g, steps(g)]));
+export const share = (parts: Parts, g: GroupId): number => { const n = parts[g] ?? 0; return n ? GROUP[g].steps[n - 1]!.share : 0; };
+/** how far the car is on its way from the dealer's weight (0) to that of the machine (1) */
+export const lightness = (parts: Parts): number => GROUPS.reduce((sum, g) => sum + GROUP[g].steps.slice(0, parts[g] ?? 0).reduce((n, s) => n + (s.light ?? 0), 0), 0) / 100;
+
+/** what can be seen of it from outside */
+export interface Look { /** what it has not got, by the beginning of its name in the model */ bare: string[]; /** no number, no sponsors, one colour: a car like any other */ plain: boolean }
+export function lookOf(id: CarId, { body = 0, lamps, guard, cage }: Parts): Look {
+  const { pod, lettered } = lineOf(id); // 'drive': its big lamps are dark. Every car has head lamps and tail lamps
+  return { plain: body < 2 && !lettered, bare: [...(body > 2 || pod === 'wing' ? [] : ['wing']), ...(body > 1 ? [] : ['pins', 'roof_vent', 'vent']), ...(lamps ? [] : ['drive', ...(pod ? [pod] : [])]), ...(guard ? [] : ['flap', 'guard']), ...(cage ? [] : ['cage'])] };
+}

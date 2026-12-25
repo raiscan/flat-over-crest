@@ -2,6 +2,7 @@
 
 import type { StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
+import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
@@ -10,7 +11,7 @@ import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, delta, distance, medalWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { emblem, icon, medalDisc } from './glyphs.ts';
 import { RouteMap } from './route.ts';
-import { Shots } from './stages.ts';
+import { Shots, rivalry } from './stages.ts';
 
 export const RACE_CSS = css`
 /* ---------- loading */
@@ -36,6 +37,7 @@ export const RACE_CSS = css`
 .foc-results .medalword { font: 600 44u/1 'FOC Cond', sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .foc-results .medalword small { display: block; font: 500 22u/1 'FOC Cond', sans-serif; letter-spacing: .16em; color: var(--dim); margin-top: 10u; }
 .foc-results .record { display: inline-block; background: var(--sig); color: #111; font: 600 26u/1 'FOC Cond', sans-serif; letter-spacing: .2em; text-transform: uppercase; padding: 11u 18u 10u; margin-top: 22u; }
+.foc-results .record.lost { background: rgba(243,240,232,.16); color: var(--ink); } .foc-results .record + .record { margin-left: 16u; }
 .foc-results .foc-earned { position: absolute; right: 0; top: 104u; align-items: flex-end; } .foc.compact .foc-results .foc-earned { top: 58u; }
 .foc-results .tables { position: absolute; left: 0; right: 0; top: 472u; display: grid; grid-template-columns: 760u 1fr 520u; }
 .foc-results .foc-trow .d { width: 150u; text-align: right; font: 600 34u/1 'FOC Cond', sans-serif; }
@@ -141,13 +143,12 @@ export class LoadingScreen implements Screen {
         h('div', 'bar', h('div', 'row', this.label, this.pct), h('div', 'track', this.fill)), this.prompts.el));
   }
   refresh(): void { this.prompts.set(this.free ? [{ nav: 'back', label: 'Back' }] : []); }
-  begin(spec: StageSpec): void {
+  begin(spec: StageSpec, against?: string): void {
     this.placeEl.textContent = whereabouts(spec);
     this.name.textContent = spec.name;
-    this.facts.textContent = `${distance(spec.length, this.ctx.settings().units)}  \u00b7  ${LOOK_NAME[spec.look]}`;
-    this.tip.textContent = TIPS[this.tipIdx % TIPS.length];
-    this.tipIdx++;
-    try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ }
+    this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
+    const lesson = lessonOf(spec); this.tip.textContent = lesson ?? TIPS[this.tipIdx % TIPS.length];
+    if (!lesson) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
     const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
     this.shots.show((own.find(q => q.id === spec.id) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null);
@@ -202,7 +203,8 @@ export class ResultsScreen implements Screen {
       h('div', 'foc-label sig rise', `${whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
       h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), medalText),
       d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
-    top.children[1]?.setAttribute('style', '--i:2'); top.children[2]?.setAttribute('style', '--i:5');
+    if (d.rival) { const { name, won, by } = d.rival; top.appendChild(h('div', 'record rise' + (won ? '' : ' lost'), won ? `You beat ${name}!  \u00b7  ${by.toFixed(1)} s` : `${name} was ${by.toFixed(1)} s quicker`)); if (won && name === rivalry.who.name) rivalry.next(); }
+    top.children[1]?.setAttribute('style', '--i:2'); top.children[2]?.setAttribute('style', '--i:5'); top.children[3]?.setAttribute('style', '--i:6');
 
     const splits = h('div', 'rise'); splits.style.setProperty('--i', '6');
     const against = d.against === 'none' ? '' : d.against === 'best' ? 'Against your best' : 'Against ' + d.against;
@@ -237,9 +239,9 @@ export class ResultsScreen implements Screen {
     if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });
     if (prize) actions.unshift({ label: 'Your prize!', act: this.on.quit }); // it waits at the menu's door
     // after a medal the natural next step is the next stage; without one it is another go
-    this.bar.set(actions, prize || !next || d.medal ? 0 : 1);
+    this.bar.set(actions, prize || !next || (d.rival ? d.rival.won : d.medal) ? 0 : 1);
 
-    this.safe.append(pageHead('Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
+    this.safe.append(pageHead(d.rival?.won ? 'You won the race!' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
     this.refresh(); this.earned.clear(); this.paid = false;
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
@@ -251,7 +253,7 @@ export class ResultsScreen implements Screen {
     if (d.reward && !this.paid) { this.paid = true; this.earned.pay(d.reward); }
   }
   leave(): void { this.earned.clear(); }
-  says(): string[] { return [this.data?.medal ? medalWord(this.data.medal) : 'Well done!', ...pointed(this.el)]; }
+  says(): string[] { const medal = this.data?.medal, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
   nav(input: NavInput): void { if (performance.now() - this.since >= 1100) this.bar.nav(input); } // before that the fingers are still driving
 }
 

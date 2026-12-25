@@ -5,12 +5,23 @@ import type { Tuning } from './tuning';
 interface Obstacle {
   x: number; z: number; dx: number; dz: number; invLengthSq: number;
   r: number; top: number; kind: HitKind; gone: boolean;
+  /** share of the speed it costs to run it down; 0 = it stands like a rock */ loss: number;
 }
 
 /** another car on the road: a long shape with round ends, like our own, that moves by itself */
 export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number }
 
 function key(x: number, z: number) { return x * 1048576 + z; }
+function lossOf(c: Tuning['crash'], kind: number): number {
+  switch (kind) {
+    case Hit.Post: return c.postLoss;
+    case Hit.Bush: return c.bushLoss;
+    case Hit.Bale: return c.baleLoss;
+    case Hit.Fence: return c.fenceLoss;
+    case Hit.Pole: return c.poleLoss;
+    default: return 0;
+  }
+}
 
 // Index expanded bounds once. A single cell lookup covers the entire car.
 export class Contacts {
@@ -35,8 +46,8 @@ export class Contacts {
   private add(x: number, z: number, x1: number, z1: number, r: number, top: number, kind: number) {
     const c = this.tuning.crash;
     const dx = x1 - x, dz = z1 - z, pad = c.end + c.radius + r;
-    const item = { x, z, dx, dz, invLengthSq: 1 / (dx*dx + dz*dz || 1), r, top, kind: kind as HitKind, gone: false };
-    if (kind === Hit.Post || kind === Hit.Bush || kind === Hit.Bale) this.breakable.push(item);
+    const item = { x, z, dx, dz, invLengthSq: 1 / (dx*dx + dz*dz || 1), r, top, kind: kind as HitKind, gone: false, loss: lossOf(c, kind) };
+    if (item.loss) this.breakable.push(item);
     for (let i = Math.floor((Math.min(x,x1)-pad)/c.cell); i <= Math.floor((Math.max(x,x1)+pad)/c.cell); i++) {
       for (let j = Math.floor((Math.min(z,z1)-pad)/c.cell); j <= Math.floor((Math.max(z,z1)+pad)/c.cell); j++) {
         const k = key(i,j), cell = this.cells.get(k);
@@ -46,15 +57,15 @@ export class Contacts {
     }
   }
 
-  reset() {
-    for (const item of this.breakable) item.gone = false;
+  reset(again = true) {
+    if (again) for (const item of this.breakable) item.gone = false;
     this.cooldown = 0; this.given.length = 0;
   }
 
   solve(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     this.yawImpulse = this.rollImpulse = 0;
     this.cooldown -= 1 / this.tuning.chassis.hz; this.time += 1 / this.tuning.chassis.hz;
-    if (this.other) this.meet(this.other, p, v, sin, cos, yaw, events);
+    if (this.other) { this.meet(this.other, p, v, sin, cos, yaw, events); this.sweep(this.other); }
     this.walls(p, v, sin, cos, yaw, events);
   }
 
@@ -113,6 +124,21 @@ export class Contacts {
     this.rollImpulse += side*impulse*c.trip*c.carShare;
   }
 
+  // What the other car has run down is gone for us as well, as it is in the picture.
+  private sweep(o: Moving) {
+    const { chassis: b, crash: c } = this.tuning;
+    const cell = this.cells.get(key(Math.floor(o.x/c.cell), Math.floor(o.z/c.cell)));
+    if (!cell) return;
+    for (const item of cell) {
+      if (!item.loss || item.gone || o.y + b.belly > item.top) continue;
+      for (let i = -2; i <= 2 && !item.gone; i++) {
+        const x = o.x-o.sin*o.end*i/2-item.x, z = o.z-o.cos*o.end*i/2-item.z;
+        const t = clamp((x*item.dx+z*item.dz)*item.invLengthSq, 0, 1);
+        item.gone = Math.sqrt((x-t*item.dx)**2+(z-t*item.dz)**2) < o.radius+item.r;
+      }
+    }
+  }
+
   private walls(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     const { chassis: b, crash: c } = this.tuning;
     const cell = this.cells.get(key(Math.floor(p[0]/c.cell), Math.floor(p[2]/c.cell)));
@@ -144,15 +170,14 @@ export class Contacts {
       const closing = -(nx*v[0]+nz*v[2]);
       const speed = Math.max(0, closing + yaw*arm*side);
       const kind = o.kind;
-      const soft = kind === Hit.Post || kind === Hit.Bush || kind === Hit.Bale;
+      const soft = o.loss > 0;
       if (soft || (speed > c.eventSpeed && this.cooldown <= 0)) {
         events.push({ type: 'impact', kind, speed, normal: [nx,0,nz],
           pos: [p[0]-sin*arm-nx*c.radius, Math.min(o.top,p[1]+b.cg), p[2]-cos*arm-nz*c.radius] });
         if (!soft) this.cooldown = c.eventDelay;
       }
       if (soft) {
-        const loss = kind === Hit.Post ? c.postLoss : kind === Hit.Bush ? c.bushLoss : c.baleLoss;
-        v[0] *= 1-loss; v[2] *= 1-loss;
+        v[0] *= 1-o.loss; v[2] *= 1-o.loss;
         o.gone = true;
         continue;
       }

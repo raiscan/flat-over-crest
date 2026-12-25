@@ -32,6 +32,12 @@ export function delta(seconds: number): string {
   return sign + Math.floor(cs / 100) + '.' + two(cs % 100);
 }
 
+/** 4.2 -> "4.20 s", 75.2 -> "1:15.20": how far apart two are, for the middle of a sentence */
+export const apart = (seconds: number): string => delta(Math.abs(seconds)).slice(1) + (Math.abs(seconds) < 59.995 ? ' s' : '');
+
+/** 1 -> "1st"; nobody here is ever eleventh */
+export const placeWord = (n: number): string => n + (['st', 'nd', 'rd'][n - 1] ?? 'th');
+
 /** 4830 -> "4.8 km" or "3.0 miles" */
 export function distance(metres: number, units: 'mph' | 'kmh'): string {
   if (units === 'mph') return (metres / 1609.344).toFixed(1) + ' miles';

@@ -1,8 +1,9 @@
 /**
  * How does somebody get on who is six, holds "go" all the time, presses left or right a bit late and reads only the red signs?
  * The same steering keys, driving help and rescue as in the game; no picture. One process per stage.
- *   bun tools/clumsy.ts [--car vesper] [--stages glen-1,col-2] [--levels off,light,strong+turning2] [--engine 3] [--fit thumbs|road|snow|gravel] [--jobs 5]
+ *   bun tools/clumsy.ts [--car vesper] [--stages glen-1,col-2|career|lr,c1] [--levels off,light,strong+turning2] [--engine 3] [--fit thumbs|road|snow|gravel] [--jobs 5]
  * At the end the sums over all stages: a level is worth having if everybody gets on clearly better with it than with the one below.
+ * Roads of the career by their short names; for a rally (lr) also which place they come in there, at the first four tries, against the seven others.
  * Drivers: child = never lets go of "go", steers only once the nose points the wrong way; learner = brakes for the orange and red signs and half foresees where the nose will be;
  * grown-up = brakes for the yellow ones too and foresees the turn of the car.
  */
@@ -11,27 +12,33 @@ import { smoothSteering } from '../src/game/input.ts';
 import { knownMedals } from '../src/game/medals.ts';
 import { Rescue } from '../src/game/rescue.ts';
 import { awardMedal } from '../src/game/rules.ts';
+import { LEVELS as LICENCES, letUp, ROADS, standings, type Run } from '../src/shared/career.ts';
 import { suits } from '../src/shared/fit.ts';
 import { LEVELS } from '../src/shared/help.ts';
 import { createVehicle } from '../src/sim/index.ts';
 import { TEAM } from '../src/sim/tuning.ts';
-import { createGround, generateStage, stageById, STAGES } from '../src/stage/index.ts';
+import { createGround, EVERY, generateStage, STAGES } from '../src/stage/index.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, car = opt('car', 'vesper') as CarId, engine = Number(opt('engine', '0')) as Fit['engine'], tyres = opt('fit', 'team'), levels = opt('levels', 'strong').split(','), one = opt('one', '');
 /** a level of the driving help, with single kinds of it at another strength */
 const aidsOf = (text: string) => { const [level, ...but] = text.split('+'); return { ...LEVELS[level as keyof typeof LEVELS], ...Object.fromEntries(but.map(b => [b.slice(0, -1), Number(b.at(-1))])) } as Aids; };
+const short = (s: { id: string }) => s.id.replace('random-career-', ''), rallies = LICENCES.map(l => ({ level: l, ...l.rally }));
 if (!one) {
-  const todo = opt('stages', STAGES.map(s => s.id).join(',')).split(','), out: Record<string, string> = {}, order = [...todo];
+  const todo = opt('stages', STAGES.map(s => s.id).join(',')).split(',').flatMap(w => w === 'career' ? ROADS.map(short) : rallies.find(r => r.id === w)?.roads.map(short) ?? [w]), out: Record<string, string> = {}, order = [...todo];
   await Promise.all(Array.from({ length: Number(opt('jobs', '5')) }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', import.meta.path, ...args, '--one', id], { stdout: 'pipe', stderr: 'inherit' }); out[id] = await new Response(p.stdout).text(); await p.exited; } }));
   console.log('stage     help             driver   time     medal    rescues  hits  off the road'); for (const id of order) process.stdout.write(out[id]);
-  const sums = new Map<string, number[]>(); // rescues, hits, seconds off the road, seconds in all, points for medals, never arrived
+  const sums = new Map<string, number[]>(), took = new Map<string, number>(); // rescues, hits, seconds off the road, seconds in all, points for medals, never arrived
   for (const line of Object.values(out).join('').trim().split('\n')) {
-    const [, level, driver, time, medal, rescues, hits, off] = line.trim().split(/\s+/), sum = sums.get(`${level} ${driver}`) ?? [0, 0, 0, 0, 0, 0], [min, s] = time.split(':').map(Number);
-    [Number(rescues), Number(hits), Number(off), time === 'never' ? 900 : min * 60 + s, ({ gold: 3, silver: 2, bronze: 1 } as Record<string, number>)[medal] ?? 0, Number(time === 'never')].forEach((x, i) => { sum[i] += x; }); sums.set(`${level} ${driver}`, sum);
+    const [id, level, driver, time, medal, rescues, hits, off] = line.trim().split(/\s+/), sum = sums.get(`${level} ${driver}`) ?? [0, 0, 0, 0, 0, 0], [min, s] = time.split(':').map(Number);
+    [Number(rescues), Number(hits), Number(off), time === 'never' ? 900 : min * 60 + s, ({ gold: 3, silver: 2, bronze: 1 } as Record<string, number>)[medal] ?? 0, Number(time === 'never')].forEach((x, i) => { sum[i] += x; }); sums.set(`${level} ${driver}`, sum); took.set(`${id} ${level} ${driver}`, time === 'never' ? 900 : min * 60 + s);
   }
   console.log('\nhelp             driver    rescues  hits  off the road     time  medals (gold 3, silver 2, bronze 1)  never');
   for (const [k, [rescues, hits, off, time, points, never]] of [...sums].sort((a, b) => a[0].split(' ')[1].localeCompare(b[0].split(' ')[1]))) console.log(`${k.split(' ')[0].padEnd(16)} ${k.split(' ')[1].padEnd(9)} ${String(rescues).padStart(6)} ${String(hits).padStart(5)} ${off.toFixed(0).padStart(11)} s ${time.toFixed(0).padStart(6)} s ${String(points).padStart(7)} ${String(never).padStart(37)}`);
+  for (const r of rallies.filter(r => r.roads.every(q => out[short(q)]))) {
+    console.log(`\n${r.name}: place at the first four tries, always driving like this; behind the first`);
+    for (const k of sums.keys()) { const runs: Run[] = r.roads.map(q => ({ time: took.get(`${short(q)} ${k}`)!, car })), tries = [0, 1, 2, 3].reduce<{ n: number; out: string[] }>(a => { const rows = standings(r.level, a.n, runs), i = rows.findIndex(q => q.who < 0); a.out.push(`${i + 1}. (${(rows[i]!.time - rows[0]!.time).toFixed(0)} s)`); a.n = letUp(r.level, a.n, runs); return a; }, { n: 0, out: [] }).out; console.log(`${k.split(' ')[0]!.padEnd(16)} ${k.split(' ')[1]!.padEnd(9)} ${tries.join('  ')}`); }
+  }
 } else {
-  const spec = stageById(one)!, fit = { ...TEAM, engine, ...(tyres === 'thumbs' ? suits(spec) : { tyres }) } as Fit, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, medals = knownMedals(spec)!, DT = 1 / 120;
+  const spec = [...EVERY, ...ROADS].find(s => short(s) === one)!, fit = { ...TEAM, engine, ...(tyres === 'thumbs' ? suits(spec) : { tyres }) } as Fit, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, medals = knownMedals(spec), DT = 1 / 120;
   const slow = (grade: number) => [9, 11, 14, 17.5, 22, 28, 60][grade] ?? 60; // m/s that a sign asks for
   for (const level of levels) for (const [driver, foresight, reads, late, least] of [['child', 0, -1, 0.35, 0.10], ['learner', 0.4, 3, 0.3, 0.08], ['grown-up', 1, 4, 0.25, 0.06], ['gamer', 1, 4, 0.18, 0.05]] as const) {
     const v = createVehicle(stage, ground, car, fit), c = v.state, events: SimEvent[] = [], rescue = new Rescue(); v.setAids(aidsOf(level)); let steer = 0, time = 0, resets = 0, hits = 0, off = 0, resetAt = 0, calm = 0; const seen: { key: number; go: boolean; brake: boolean }[] = [], where: number[] = [];
@@ -46,6 +53,6 @@ if (!one) {
       const near = c.d >= -road.halfL[at] && c.d <= road.halfR[at]; if (near && !c.upsideDown && c.airTime === 0) resetAt = c.s; if (!near) off += DT;
       if (rescue.step(c, k, road, ground, DT) !== 'no') { resets++; where.push(Math.round(c.s)); v.place(resetAt); rescue.clear(); seen.length = 0; steer = 0; }
     }
-    time = Math.floor(time * 10) / 10; const done = c.s >= road.length; console.log(`${spec.id.padEnd(9)} ${level.padEnd(16)} ${driver.padEnd(8)} ${done ? `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0')}` : 'never  '}  ${String(done ? awardMedal(time, medals) ?? 'none' : '-').padEnd(8)} ${String(resets).padStart(4)}   ${String(hits).padStart(4)}   ${off.toFixed(0).padStart(4)} s   ${where.slice(0, 12).join(' ')}`);
+    time = Math.floor(time * 10) / 10; const done = c.s >= road.length; console.log(`${short(spec).padEnd(9)} ${level.padEnd(16)} ${driver.padEnd(8)} ${done ? `${Math.floor(time / 60)}:${(time % 60).toFixed(1).padStart(4, '0')}` : 'never  '}  ${String(done && medals ? awardMedal(time, medals) ?? 'none' : '-').padEnd(8)} ${String(resets).padStart(4)}   ${String(hits).padStart(4)}   ${off.toFixed(0).padStart(4)} s   ${where.slice(0, 12).join(' ')}`);
   }
 }

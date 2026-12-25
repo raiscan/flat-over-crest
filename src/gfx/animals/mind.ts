@@ -9,8 +9,12 @@ export const SOON = 0.9, LATE = 1.75;
 /** half the car's diagonal and some air: added to the animal's own half length */
 export const ROOM = 3.4;
 
+/** writes x, z and radius of every trunk, stone and wall round a place into a list */
+export type Solid = (x: number, z: number, out: number[]) => void;
+
 export interface Animal {
   kind: Species; scale: number; seed: number;
+  /** what stands round it, or null where nothing does (on a lake) */ solid: Solid | null; /** the side on which it is passing something: -1, 1, or 0 while its way is free */ round: number;
   /** places it wanders between, x z pairs; the first is where it began */ spots: number[]; spot: number;
   /** height of still water, or NaN on land */ water: number;
   x: number; y: number; z: number; yaw: number; /** slope of the ground under it */ sx: number; sz: number;
@@ -20,7 +24,7 @@ export interface Animal {
 }
 export function makeAnimal(kind: Species, seed: number, x: number, z: number, yaw: number, spots: number[], water = NaN): Animal {
   const r = (i: number) => hash01(seed, i, 77);
-  return { kind, seed, scale: kind.scale[0] + (kind.scale[1] - kind.scale[0]) * r(1), spots, spot: 0, water, x, y: 0, z, yaw, sx: 0, sz: 0, speed: 0, stride: r(2), feed: r(3) < kind.hungry ? 1 : 0, look: 0, fright: 0, horn: 0, aim: 0, lift: 0, act: r(3) < kind.hungry ? 1 : 0, wait: 2 + r(4) * 9, turn: 0, notice: 0, hold: 0, escaping: false, settled: false };
+  return { kind, seed, solid: null, round: 0, scale: kind.scale[0] + (kind.scale[1] - kind.scale[0]) * r(1), spots, spot: 0, water, x, y: 0, z, yaw, sx: 0, sz: 0, speed: 0, stride: r(2), feed: r(3) < kind.hungry ? 1 : 0, look: 0, fright: 0, horn: 0, aim: 0, lift: 0, act: r(3) < kind.hungry ? 1 : 0, wait: 2 + r(4) * 9, turn: 0, notice: 0, hold: 0, escaping: false, settled: false };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -33,6 +37,27 @@ function stand(a: Animal, ground: Ground) {
   const f = ground.height(x - s * l, z - c * l), b = ground.height(x + s * l, z + c * l), r = ground.height(x + c * w, z - s * w), q = ground.height(x - c * w, z + s * w);
   const along = Math.max(-0.6, Math.min(0.6, (f - b) / (2 * l))), across = Math.max(-0.5, Math.min(0.5, (r - q) / (2 * w)));
   a.y = (f + b) * 0.25 + (r + q) * 0.25; a.sx = -s * along + c * across; a.sz = -c * along - s * across;
+}
+
+const things: number[] = [], way = [0, 0];
+/** half an animal's width and a little air */
+export const half = (a: Animal) => 0.3 * a.kind.body * a.scale + 0.1;
+
+/** Turns a direction (`way`) as little as needed to run past what stands in it. It stays on the side it has chosen until its way is free. */
+function past(a: Animal, reach: number) {
+  const w = half(a); let met = false;
+  for (let turn = 0; turn < 4; turn++) {
+    let first = reach, ex = 0, ez = 0, r = 0;
+    for (let i = 0; i < things.length; i += 3) {
+      const x = things[i] - a.x, z = things[i + 1] - a.z, R = things[i + 2] + w, along = x * way[0] + z * way[1]; if (along <= 0 || along - R > first) continue;
+      const off = x * way[1] - z * way[0]; if (Math.abs(off) >= R) continue; const at = along - Math.sqrt(R * R - off * off); if (at < first) { first = at; ex = x; ez = z; r = R; }
+    }
+    if (!r) break; met = true;
+    // along the line that just touches it
+    const far = Math.hypot(ex, ez), s = Math.min(1, r * 1.03 / far), c = Math.sqrt(1 - s * s), ux = ex / far, uz = ez / far; if (!a.round) a.round = way[0] * uz - way[1] * ux >= 0 ? 1 : -1;
+    way[0] = ux * c + a.round * uz * s; way[1] = uz * c - a.round * ux * s;
+  }
+  if (!met) a.round = 0;
 }
 
 /** One animal, one step. It only reads the car; it is never part of the simulation. */
@@ -74,12 +99,18 @@ export function live(a: Animal, ground: Ground, dt: number, car: VehicleState | 
       if (l < 0.35) { a.act = (a.seed + a.turn) % 10 < k.hungry * 10 ? 1 : 0; a.wait = 6 + (a.seed & 7); } else { dx /= l; dz /= l; want = a.look > 0.4 && l < 14 ? 0 : k.walk * (l > 14 ? 1.7 : Math.min(1, 0.35 + l)); }
     }
   }
+  const moves = a.solid && (want > 0 || a.speed > 0.01); if (moves) { things.length = 0; a.solid!(a.x, a.z, things); }
+  if (moves && want > 0) { way[0] = dx; way[1] = dz; past(a, 1 + want * 0.7); dx = way[0]; dz = way[1]; }
   const go = danger ? 9 : 2.2; a.speed = toward(a.speed, want, dt * (danger ? 26 : want < a.speed ? 5 : 1.6));
   if (want > 0) {
     const heading = Math.atan2(-dx, -dz), off = wrap(heading - a.yaw); a.yaw += Math.max(-go * dt, Math.min(go * dt, off * Math.min(1, dt * go * 1.5)));
     // sideways at first when it is in a hurry, else it turns before it goes
     const s = danger ? 1 : Math.max(0, Math.cos(off)); if (danger) { a.x += dx * a.speed * dt; a.z += dz * a.speed * dt; } else { a.x -= Math.sin(a.yaw) * a.speed * s * dt; a.z -= Math.cos(a.yaw) * a.speed * s * dt; }
   } else if (a.speed > 0.01) { a.x -= Math.sin(a.yaw) * a.speed * dt; a.z -= Math.cos(a.yaw) * a.speed * dt; }
+  if (moves) { // the shoulder still catches it: along its edge, not through it
+    const w = half(a), most = dt * (a.speed + 2);
+    for (let i = 0; i < things.length; i += 3) { const x = a.x - things[i], z = a.z - things[i + 1], d = Math.hypot(x, z), deep = things[i + 2] + w - d; if (deep > 0 && d > 0.01) { const out = Math.min(deep, most) / d; a.x += x * out; a.z += z * out; } }
+  }
   if (far < 95) { // whatever happens (a car set down beside it, a wild slide): never on the car's path
     const t = Math.max(0, Math.min(1, ((a.x - cx) * vx + (a.z - cz) * vz) * inv)), qx = a.x - cx - t * vx, qz = a.z - cz - t * vz, gap = Math.hypot(qx, qz);
     if (gap < safe) { const nx = gap > 0.05 ? qx / gap : ax, nz = gap > 0.05 ? qz / gap : az; a.x = cx + t * vx + nx * (safe + 0.02); a.z = cz + t * vz + nz * (safe + 0.02); }

@@ -1,10 +1,12 @@
 /** Coins and cups: the purse in the corner, the page with all the cups, and the moment a prize is unwrapped. */
 
 import { CAR_SPEC, FIRST, OPEN, type CarId, type StageSpec } from '../contracts.ts';
+import { LEVELS, wonIn } from '../shared/career.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { CUPS, CUP_PAY, PRIZE, gradeOf, type CupId, type Reward } from '../shared/prizes.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput } from './types.ts';
+import { plate } from './career.ts';
 import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
@@ -69,6 +71,7 @@ export const CUPS_CSS = css`
 .foc-prize .won { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-54%); text-align: center; transition: opacity .3s ease; }
 .foc-prize.open .won { opacity: 0; }
 .foc-prize .won .foc-cup { width: 430u; height: 430u; margin: 0 auto 30u; animation: foc-pop .8s cubic-bezier(.3,2.2,.5,1); filter: drop-shadow(0 0 60u rgba(255,201,60,.35)); }
+.foc-prize .won .foc-plate { width: 300u; height: 344u; margin: 0 auto 44u; animation: foc-pop .8s cubic-bezier(.3,2.2,.5,1); } .foc-prize .won .foc-plate b { font-size: 296u; } .foc-prize .won .foc-plate small { font-size: 44u; }
 .foc-prize .won p { font: 500 46u/1.2 'FOC Cond', sans-serif; letter-spacing: .04em; margin-top: 12u; }
 .foc-prize .show { position: absolute; left: 0; top: 96u; opacity: 0; transform: translateX(-60u); transition: opacity .4s ease .35s, transform .7s var(--ease) .35s; }
 .foc-prize.open .show { opacity: 1; transform: none; }
@@ -79,7 +82,7 @@ export const CUPS_CSS = css`
 .foc-bits { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .foc-bits i { position: absolute; top: -40u; width: 15u; height: 26u; animation: foc-fall linear both; }
 @keyframes foc-fall { from { transform: translate3d(0, 0, 0) rotate3d(1, .4, .2, 0deg); } to { transform: translate3d(var(--dx), 1200u, 0) rotate3d(1, .4, .2, var(--turn)); } }
-.foc.compact .foc-prize .won .foc-cup { width: 230u; height: 230u; margin-bottom: 14u; } .foc.compact .foc-prize .won p { font-size: 34u; } .foc.compact .foc-prize .show { top: 56u; } .foc.compact .foc-prize .show b { font-size: 140u; } .foc.compact .foc-prize .show p { font-size: 26u; max-width: 480u; } .foc.compact .foc-prize .show .foc-label { font-size: 30u; }
+.foc.compact .foc-prize .won .foc-cup { width: 230u; height: 230u; margin-bottom: 14u; } .foc.compact .foc-prize .won .foc-plate { width: 172u; height: 200u; margin-bottom: 22u; } .foc.compact .foc-prize .won .foc-plate b { font-size: 170u; } .foc.compact .foc-prize .won .foc-plate small { font-size: 26u; } .foc.compact .foc-prize .won p { font-size: 34u; } .foc.compact .foc-prize .show { top: 56u; } .foc.compact .foc-prize .show b { font-size: 140u; } .foc.compact .foc-prize .show p { font-size: 26u; max-width: 480u; } .foc.compact .foc-prize .show .foc-label { font-size: 30u; }
 @media (prefers-reduced-motion: reduce) { .foc-bits { display: none; } }
 `;
 
@@ -102,11 +105,11 @@ export class Payout {
   constructor(private ctx: Ctx, private purse: PurseTag) {}
   pay(reward: Reward): void {
     this.clear(); this.el.classList.toggle('pair', reward.cups.length > 1);
-    const { host } = this.ctx, row = this.el.appendChild(h('div', 'pay')), total = reward.run + reward.best;
+    const { host } = this.ctx, row = this.el.appendChild(h('div', 'pay')), total = reward.run + reward.best + (reward.beaten ?? 0);
     let have = host.purse.coins - total - reward.cups.reduce((n, c) => n + c.coins, 0); this.purse.update(have);
     for (let i = 0; i < total; i++) this.steps.push([i ? 210 : 900, () => { row.appendChild(coin()); this.purse.update(++have); host.sound('coin'); }]);
     for (const c of reward.cups) this.steps.push([700, () => {
-      this.el.appendChild(h('div', 'cup', c.coins ? h('span', '', `+${c.coins}`, coin()) : null, CUP_NAME[c.id] + '!', trophy(c.grade))); this.purse.update(have += c.coins); host.sound('medal');
+      this.el.appendChild(h('div', 'cup', c.coins ? h('span', '', `+${c.coins}`, coin()) : null, (CUP_NAME[c.id as CupId] ?? c.id) + '!', trophy(c.grade))); this.purse.update(have += c.coins); host.sound('medal');
     }]);
     this.next();
   }
@@ -206,12 +209,14 @@ export class PrizeScreen implements Screen {
   enter(): void {
     if (this.open) return; // only the window has changed
     const { host } = this.ctx, car = host.purse.fresh[0]; clearTimeout(this.timer); this.bits?.remove(); this.bits = null; toggle(this.el, 'open', false);
-    this.car = car ?? null; if (!car) { this.ctx.open('menu'); return; }
-    const id = CUPS.find(c => PRIZE[c] === car)!, spec = CAR_SPEC[car];
-    clear(this.won); add(this.won, [trophy(host.purse.cups[id]), h('div', 'foc-h1', CUP_NAME[id]), h('p', '', 'You won it! And with it comes \u2026')]);
-    clear(this.show); add(this.show, [h('div', 'foc-label foc-shadow', 'Your new car!'), h('b', '', spec.name), h('p', '', spec.line)]);
+    this.car = car ?? null; if (!car) { this.ctx.open(host.career.away !== null ? 'career' : 'menu'); return; }
+    const id = CUPS.find(c => PRIZE[c] === car), level = wonIn(car), spec = CAR_SPEC[car], inside = host.career.away !== null;
+    const [pic, head, line, label] = id ? [trophy(host.purse.cups[id]), CUP_NAME[id], 'You won it! And with it comes \u2026', 'Your new car!']
+      : level ? [trophy(host.career.grade(level.rally.id)), level.rally.name, 'You won it! And the farmer has something for you \u2026', 'Your new car!'] : [plate(LEVELS[0]!), 'Your career', 'Every champion starts small \u2026', 'Your first car!'];
+    this.words = [line, label]; clear(this.won); add(this.won, [pic, h('div', 'foc-h1', head), h('p', '', line)]);
+    clear(this.show); add(this.show, [h('div', 'foc-label foc-shadow', label), h('b', '', spec.name), h('p', '', spec.line)]);
     const more = host.purse.fresh.length > 1;
-    this.bar.set([...(more ? [{ label: 'Next prize', act: () => { this.open = false; this.enter(); } }] : [{ label: 'Drive it!', act: () => this.ctx.open('stages') }, { label: 'Garage', act: () => this.ctx.open('garage') }]), { label: 'Menu', act: () => this.ctx.open('menu') }]);
+    this.bar.set([...(more ? [{ label: 'Next prize', act: () => { this.open = false; this.enter(); } }] : [{ label: 'Drive it!', act: () => this.ctx.open(inside ? 'career' : 'stages') }, { label: 'Garage', act: () => this.ctx.open('garage') }]), ...(inside ? [] : [{ label: 'Menu', act: () => this.ctx.open('menu') }])]);
     this.ctx.change(x => { x.car = car; }); host.sound('medal');
     const since = performance.now(), look = () => { const waited = performance.now() - since; if (waited > 2300 && (host.standing?.() ?? car) === car || waited > 8000) this.reveal(); else this.timer = window.setTimeout(look, 120); }; look();
   }
@@ -219,11 +224,13 @@ export class PrizeScreen implements Screen {
     this.open = true; toggle(this.el, 'open', true); this.ctx.host.purse.unwrapped(this.car!); this.ctx.host.sound('prize');
     this.el.appendChild(this.bits = confetti()); this.ctx.look();
   }
-  says(): string[] { return this.open ? ['Your new car!', CAR_SPEC[this.car!].name, ...pointed(this.el)] : ['You won it! And with it comes \u2026']; }
+  /** before and after the curtain */
+  private words: [string, string] = ['', ''];
+  says(): string[] { return this.open ? [this.words[1], CAR_SPEC[this.car!].name, ...pointed(this.el)] : [this.words[0]]; }
   leave(): void { clearTimeout(this.timer); this.open = false; }
   nav(input: NavInput): void {
     if (!this.open) return; // wait for it
     if (this.bar.nav(input)) return;
-    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('menu'); }
+    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open(this.ctx.host.career.away !== null ? 'career' : 'menu'); }
   }
 }

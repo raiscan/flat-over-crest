@@ -32,9 +32,16 @@ export const drive = {
   revRise: 15500, revFall: 10400, engineBrake: 48, blip: 5700, blipThrottle: .55,
   rearShare: .56, axleLock: 9, centreLock: 11, // Nm / (rad/s) viscous LSDs
   inertia: 3.6, brake: 18400, frontBias: .61, handbrake: 12000, // total equivalent N at tyres
+  clutch: Infinity, // the most it holds, Nm at the engine; a worn one lets the revs climb instead
+  bangs: false, // petrol burns in the exhaust at every upshift, turbocharger or not
   pull: [1, 1, 0, 1], // a set of gears scales the torque: when slow, when fast, from which speed on it changes, over how many m/s
   abs: .965, tc: [Infinity, 1.04, .97, .88], tcCut: 2.1,
 };
+
+// Motors instead of an engine (motors.ts); `speeds`, `torque` and `pull` above say how fast and how strong. Charging is in newtons at the tyres:
+// with both feet off, with a foot on the brake; watts the battery takes; gone at this speed (m/s); eased out over the first part of the pedal's way;
+// how much a wheel may drag before it lets go, with the feet off and on the brake; how quickly the motors answer (1/s); what they show of themselves at standstill.
+export const motors = { coast: 5000, charge: 7000, chargePower: 180000, fade: 1.2, ease: .22, slip: .06, grip: .13, quick: 30, eager: .55 };
 
 // Peak friction, lateral and longitudinal slip at the shoulder of the curve,
 // sliding loss, rolling resistance, speed-dependent drag, fine relief (metres).
@@ -69,12 +76,16 @@ export const tyres = {
 // computer drives with, strong, full. feelOf() finds the places between them.
 // Larger speedScale gives less lock at speed. Larger rate gives faster turn-in.
 export const steering = {
+  pull: 0, // a bent track rod: the wheels stand so far to the left (radians) when the driver holds them straight
   lock: .565, speedScale: .0037, rate: 3.6, rateSpeed: .085, returnRate: 1.5, ratio: 11.5,
   counter: [0, .46, .5, .66], yawHelp: [0, 3.8, 4.4, 6], slipLimit: [0, .18, .16, .115],
   // How fast the car takes up the turn asked for (1/s), and the most it asks of the grip.
   hold: 6, holdGrip: 1.3,
   // Ease power on a large stick deflection at speed to leave grip for turning.
-  liftStart: 27, liftFull: 40, liftStick: .44, spinGain: 3, yawDamping: .12, easySkill: .55, maxCorrection: .32, helpSpeed: 6, easyOverride: .38,
+  liftStart: 27, liftFull: 40, liftStick: .44, spinGain: 3, yawDamping: .12, easySkill: .55, maxCorrection: .32, helpSpeed: 6, easyOverride: .38, crawlEnd: 13, crawlFade: 6,
+  // A Scandinavian flick: the stick hard to one side for no longer than flickSwing seconds, then within flickGap hard to the other,
+  // with less than flickPedal of the throttle. The help lets go for flickTime and is back flickFade before that is over.
+  flickStick: .6, flickSwing: .9, flickGap: .45, flickPedal: .35, flickSpeed: 11, flickTime: 1.6, flickFade: .5, flickAngle: .38,
 };
 
 // A capsule extends "end" metres either side of centre, plus its radius.
@@ -82,7 +93,7 @@ export const steering = {
 export const crash = {
   cell: 10, restitution: .08, wallFriction: .17,
   spin: .21, trip: .19, snowCrush: .38, snowSpring: 330, snowDamping: 34, snowFriction: .27,
-  postLoss: .055, bushLoss: .022, baleLoss: .19, eventDelay: .12, eventSpeed: .65,
+  postLoss: .055, bushLoss: .022, baleLoss: .19, fenceLoss: .02, poleLoss: .005, eventDelay: .12, eventSpeed: .65,
   // Two players' cars. Each takes its share of a knock; carPush (m/s) is how
   // fast they slide apart when they stand inside one another.
   carShare: .5, carBounce: .2, carFriction: .22, carPush: 2.5, carHeight: 1.1, carNews: .02,
@@ -103,6 +114,7 @@ type Changes = {
   tyres?: Partial<typeof tyres>;
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;
+  electric?: Partial<typeof motors>;
 };
 
 // Only changes from the Vesper belong here. The larger tyres have more
@@ -234,6 +246,146 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 4.3 },
     driver: { throttleGain: .45 },
   },
+  // Eighty-five horses, all of them in front, no wings and tired springs: slow, light, and it forgives nearly everything.
+  pip: {
+    chassis: {
+      mass: 880, cg: .5, belly: .175, yawInertia: 1010, pitchInertia: 930, rollInertia: 340,
+      spring: 23000, compression: 1750, rebound: 2500, antiRollFront: 3600, antiRollRear: 5200,
+      bumpRate: 132000, highSpeed: 2.3, fastCompression: 8600, peakLoad: 36000, drag: .47, downforce: .04,
+    },
+    drive: {
+      idle: 850, launch: 3200, resume: 6150, shiftUp: 5800, shiftDown: 3250, shiftTime: .2, reverseDelay: .38,
+      speeds: [36, 42, 64, 88, 112, 134, 156],
+      torque: [58, 84, 106, 119, 124, 118, 102, 74],
+      efficiency: .89, turboShare: 0, revRise: 9800, revFall: 7200, engineBrake: 27, blip: 3900,
+      rearShare: 0, centreLock: 0, axleLock: 7, inertia: 2.1, brake: 12600, frontBias: .58, handbrake: 9400,
+      tc: [Infinity, 1.02, .95, .86], tcCut: 1.8,
+    },
+    tyres: { traction: 1.12, rearGrip: .94 }, // off the power the tail comes round: that is how a car pulled by its front wheels gets into a bend
+    steering: { rate: 3.4, lock: .6 },
+    driver: { throttleGain: .5, braking: .6 },
+  },
+  // Short, tall and far too strong. The tail swings out whenever one asks for it, and the driver sits on top of it all.
+  bull: {
+    chassis: {
+      mass: 1480, cg: .56, belly: .3, yawInertia: 1650, pitchInertia: 1500, rollInertia: 620,
+      spring: 37000, compression: 3000, rebound: 4200, antiRollFront: 6500, antiRollRear: 7500,
+      bumpRate: 210000, highSpeed: 2, fastCompression: 13500, peakLoad: 56000, drag: .95, downforce: .05,
+    },
+    drive: {
+      idle: 620, launch: 2200, resume: 5550, shiftUp: 5150, shiftDown: 2500, shiftTime: .16,
+      speeds: [34, 46, 72, 100, 128, 152, 172],
+      torque: [420, 610, 690, 720, 705, 650, 540],
+      turboShare: 0, bangs: true, revRise: 10500, revFall: 7800, engineBrake: 60, blip: 3400,
+      rearShare: 1, centreLock: 0, axleLock: 14, inertia: 6, brake: 19500, frontBias: .56, handbrake: 13000, tc: [Infinity, 1, .94, .86],
+    },
+    tyres: { traction: 1.15, rearGrip: 1.06 },
+    steering: { rate: 3.6, lock: .6 },
+  },
+  // Square, light and eager: a hundred and seventy horses in front, and a tail that comes round as soon as the foot comes off.
+  bogey: {
+    chassis: {
+      mass: 1010, cg: .47, belly: .185, yawInertia: 1290, pitchInertia: 1190, rollInertia: 400,
+      spring: 29000, compression: 2350, rebound: 3300, antiRollFront: 4600, antiRollRear: 9200,
+      bumpRate: 155000, highSpeed: 2.2, fastCompression: 10200, peakLoad: 42000, drag: .5, downforce: .16,
+    },
+    drive: {
+      idle: 1000, launch: 4200, resume: 7100, shiftUp: 6800, shiftDown: 4100, shiftTime: .11,
+      speeds: [46, 56, 84, 112, 138, 160, 181],
+      torque: [90, 136, 168, 192, 206, 210, 200, 176, 140],
+      turboShare: 0, revRise: 15500, revFall: 11000, engineBrake: 34, blip: 5400,
+      rearShare: 0, centreLock: 0, axleLock: 10, inertia: 2.4, brake: 14800, frontBias: .59, handbrake: 10600,
+      tc: [Infinity, 1.02, .95, .87], tcCut: 1.7,
+    },
+    tyres: { traction: 1.14, rearGrip: .95 },
+    steering: { rate: 4.1, lock: .59 },
+    driver: { throttleGain: .48, braking: .62 },
+  },
+  // There is little below six thousand, and then a second engine seems to wake up. Whoever lifts has lost it again.
+  citizen: {
+    chassis: {
+      mass: 1060, cg: .455, belly: .175, yawInertia: 1420, pitchInertia: 1290, rollInertia: 440,
+      spring: 31000, compression: 2550, rebound: 3600, antiRollFront: 5000, antiRollRear: 10200,
+      bumpRate: 165000, highSpeed: 2.1, fastCompression: 10900, peakLoad: 45000, drag: .46, downforce: .2,
+    },
+    drive: {
+      idle: 1050, launch: 5200, resume: 8300, shiftUp: 8000, shiftDown: 5300, shiftTime: .09,
+      speeds: [48, 62, 90, 118, 145, 170, 194],
+      torque: [74, 108, 130, 144, 152, 162, 188, 194, 182, 150],
+      turboShare: 0, revRise: 21000, revFall: 14500, engineBrake: 33, blip: 6700,
+      rearShare: 0, centreLock: 0, axleLock: 11, inertia: 2.3, brake: 15600, frontBias: .59, handbrake: 11000,
+      tc: [Infinity, 1.02, .95, .87], tcCut: 1.6,
+    },
+    tyres: { traction: 1.16, frontGrip: 1.02, rearGrip: .96 },
+    steering: { rate: 4.5, lock: .58 },
+    driver: { throttleGain: .45, braking: .62, brakePreview: .25 },
+  },
+  // Three litres in front, nothing but air behind, and the back wheels push: long, lazy slides, and it leans like a boat.
+  errand: {
+    chassis: {
+      mass: 1290, cg: .56, belly: .23, yawInertia: 2150, pitchInertia: 2050, rollInertia: 640,
+      spring: 26500, compression: 2150, rebound: 3100, antiRollFront: 2600, antiRollRear: 1200,
+      bumpRate: 178000, highSpeed: 2.2, fastCompression: 11200, peakLoad: 49000, drag: .8, downforce: .04,
+    },
+    drive: {
+      idle: 780, launch: 3100, resume: 5850, shiftUp: 5450, shiftDown: 2950, shiftTime: .15,
+      speeds: [36, 45, 69, 95, 121, 146, 168],
+      torque: [140, 198, 243, 268, 272, 254, 215, 158],
+      turboShare: 0, revRise: 11500, revFall: 8200, engineBrake: 42, blip: 3900,
+      rearShare: 1, centreLock: 0, axleLock: 11, inertia: 3.4, brake: 17600, frontBias: .6, handbrake: 11800, tc: [Infinity, 1, .94, .86],
+    },
+    tyres: { traction: 1.12, rearGrip: 1.03 },
+    steering: { rate: 3.4, lock: .61 },
+  },
+  // Freezers low down in the floor, a cone on the roof: it heels over, takes its time, and then goes surprisingly well.
+  dripper: {
+    chassis: {
+      mass: 1560, cg: .6, belly: .23, yawInertia: 2600, pitchInertia: 2450, rollInertia: 880,
+      spring: 29500, compression: 2300, rebound: 3300, antiRollFront: 1500, antiRollRear: 700,
+      bumpRate: 205000, highSpeed: 2.2, fastCompression: 12800, peakLoad: 56000, drag: .98, downforce: .02,
+    },
+    drive: {
+      idle: 780, launch: 3100, resume: 6050, shiftUp: 5650, shiftDown: 3050, shiftTime: .16,
+      speeds: [34, 43, 66, 90, 114, 138, 158],
+      torque: [164, 232, 286, 316, 321, 304, 263, 195],
+      turboShare: 0, revRise: 11500, revFall: 8200, engineBrake: 44, blip: 3900,
+      rearShare: 1, centreLock: 0, axleLock: 11, inertia: 3.6, brake: 20500, frontBias: .59, handbrake: 13400, tc: [Infinity, 1, .94, .86],
+    },
+    tyres: { traction: 1.12, rearGrip: 1.05 },
+    steering: { rate: 3.3, lock: .61 },
+  },
+  // Six cylinders squeezed into one narrow block across the nose, no turbocharger, all four wheels pull: it waits for nobody and bites into corners.
+  teatime: {
+    chassis: {
+      mass: 1290, cg: .455, yawInertia: 1690, pitchInertia: 1580, rollInertia: 570,
+      spring: 36000, compression: 3050, rebound: 4300, antiRollFront: 8000, antiRollRear: 8300, drag: .5, downforce: .5,
+    },
+    drive: {
+      idle: 900, launch: 4300, resume: 7500, shiftUp: 7250, shiftDown: 4500, shiftTime: .06,
+      speeds: [46, 60, 90, 121, 150, 177, 204],
+      torque: [185, 255, 304, 331, 347, 357, 355, 339, 290],
+      turboShare: 0, revRise: 17000, revFall: 12000, engineBrake: 52, rearShare: .5, centreLock: 14, tc: [Infinity, 1.03, .97, .88],
+    },
+    tyres: { frontGrip: 1.015 },
+    steering: { rate: 4.35, lock: .575 },
+  },
+  // Heavy, and all of the weight lies in the floor. All its push from the first metre, less and less of it above 110 km/h. The table is
+  // both motors together, at the motors; of the speeds only the first (backwards) and the last are used: there they stop turning any faster.
+  twostep: {
+    chassis: {
+      mass: 1750, cg: .4, yawInertia: 2650, pitchInertia: 2450, rollInertia: 760,
+      spring: 50500, compression: 4300, rebound: 6100, antiRollFront: 11500, antiRollRear: 11200,
+      bumpRate: 260000, highSpeed: 1.7, fastCompression: 17000, peakLoad: 69000, drag: .5, downforce: .5,
+    },
+    drive: {
+      idle: 0, launch: 0, resume: 14000, shiftUp: 14000, shiftDown: 0, shiftTime: 0,
+      speeds: [46, 60, 90, 121, 152, 183, 214],
+      torque: [860, 860, 860, 860, 780, 630, 525, 450, 366, 298, 240, 191, 150, 116, 88, 60],
+      turboShare: 0, engineBrake: 0, rearShare: .56, inertia: 5, brake: 24500, handbrake: 16200, tc: [Infinity, 1.03, .97, .89],
+    },
+    tyres: { maxSpin: 240, traction: 1.1, frontGrip: .97 },
+    steering: { rate: 3.6 },
+  },
 };
 
 // What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.
@@ -308,10 +460,13 @@ export function tuningFor(id: CarId, fit: Fit = TEAM) {
     tyres: rubber,
     steering: wheel,
     driver: { ...driver, ...delta.driver },
+    electric: spec.electric ? { ...motors, ...delta.electric } : null,
   };
 }
 
 export type Tuning = ReturnType<typeof tuningFor>;
+/** either what is bolted on, or a whole car from the workshop (workshop.ts) */
+export const tuningOf = (id: CarId, fit?: Fit | Tuning): Tuning => fit && 'chassis' in fit ? fit : tuningFor(id, fit);
 
 // Where the strengths none, light, medium, strong and full lie between the marks. The last two hit theirs.
 const marks = [0, .6, 1.3, 2, 3];
@@ -329,6 +484,8 @@ export function feelOf({ chassis: b, drive: d, steering: s }: Tuning, aids: Aids
   return {
     /** the brakes let go at this share of the slip where the tyre holds best; 0: never */
     abs: d.abs*(aids ? [0,1.6,1.25,1,1][aids.brakes] : 1),
+    /** Front wheels that pull and are turned far slide sideways when the car is slow. Taking the power away then keeps it slow for ever, uphill at least: so there they may spin. Not for the computer: the medal times are its own. */
+    crawl: !!aids && !d.rearShare,
     tc: aids?.spin === 1 ? d.tc[1]+.4 : at(d.tc,aids?.spin), // from nothing to the first mark there is no line: nothing is endless wheelspin
     yaw: at(s.yawHelp,aids?.slides), slip: aids?.slides === 1 ? s.slipLimit[1]+.1 : at(s.slipLimit,aids?.slides),
     counter: at(s.counter,aids?.counter),

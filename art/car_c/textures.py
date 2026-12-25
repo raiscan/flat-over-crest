@@ -472,6 +472,10 @@ def dash():
     for y, t, dg in ((26, 'TOTAL', '01248'), (142, 'STAGE', '00372')):
         d.text((24 * k, (y + 42) * k), t, fill=C, font=P.font(P.CS, 34 * k), anchor='lm'); d.rounded_rectangle([142 * k, (y - 6) * k, 440 * k, (y + 92) * k], radius=8 * k, fill=(5, 5, 6)); P.drums(d, 149 * k, y * k, 284 * k, 86 * k, dg); d.text((474 * k, (y + 42) * k), 'KM', fill=C, font=P.font(P.CS, 30 * k), anchor='mm')
     d.text((256 * k, 125 * k), 'M A I S O N   V E R R E Y', fill=(170, 142, 92), font=P.font(P.CM, 15 * k), anchor='mm'); col.paste(im.resize((512, 256), Image.LANCZOS), (512, 512))
+    # the figures of its drums once more, white on black, in a corner nothing on the car uses: the game lets the drums roll (src/gfx/trip.ts knows these places)
+    im = Image.new('RGB', (250 * k, 124 * k)); d = ImageDraw.Draw(im)
+    for i in range(10): d.text(((25 + 50 * (i % 5)) * k - .5, (31 + 62 * (i // 5)) * k), str(i), fill=(255, 255, 255), font=P.font('DejaVuSans-Bold', 86 * k * .66), anchor='mm')
+    col.paste(im.resize((250, 124), Image.LANCZOS), (515, 386))
     names = ('IGN', 'FUEL', 'FAN', 'LAMPS', 'WIPER', 'HORN'); col.paste(P.engraved((512, 64), [(t, (i + .5) / 6, .53, .43, P.CS) for i, t in enumerate(names)], border=False), (0, 640))
     im = P.engraved((384, 128), [('No 07  -  GRAVEL', .5, .77, .17, P.CM)], ground=(40, 28, 16), ink=gold); w = fit_w(wordmark(60, (*gold, 255)), 300); im.paste(w, ((384 - w.width) // 2, 34), w); col.paste(im, (0, 704))
     col.paste(P.engraved((384, 128), [('SPARE FUSES', .5, .28, .20, P.CS), ('5A   10A   20A', .5, .66, .24, P.CM)]), (0, 832))

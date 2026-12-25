@@ -8,9 +8,10 @@ const steps = [0,1,2,3,4] as const, all = (n: AidStep) => Object.fromEntries(AID
 for (const id of CARS) test(`${id}: what the computer drives with, strong and full are what they were, and more help is never less`, () => {
   const t = tuningFor(id), {chassis:b,drive:d,steering:s} = t;
   const marks = (i: number) => ({abs:d.abs,tc:d.tc[i],yaw:s.yawHelp[i],slip:s.slipLimit[i],counter:s.counter[i],air:b.airAlign[i]});
-  expect(feelOf(t,null)).toEqual({...marks(1),hold:0,ease:null,lift:1,pedals:false,lane:0});
-  expect(feelOf(t,LEVELS.strong)).toEqual({...marks(2),hold:s.hold,ease:{from:.9,over:4,brakeFrom:1.05,brakeOver:6,most:.6},lift:1,pedals:false,lane:0});
-  expect(feelOf(t,LEVELS.full)).toEqual({...marks(3),hold:0,ease:null,lift:0,pedals:true,lane:1});
+  expect(feelOf(t,null)).toEqual({...marks(1),crawl:false,hold:0,ease:null,lift:1,pedals:false,lane:0});
+  const crawl = d.rearShare===0; // only a car that is pulled by its front wheels may spin them at walking pace
+  expect(feelOf(t,LEVELS.strong)).toEqual({...marks(2),crawl,hold:s.hold,ease:{from:.9,over:4,brakeFrom:1.05,brakeOver:6,most:.6},lift:1,pedals:false,lane:0});
+  expect(feelOf(t,LEVELS.full)).toEqual({...marks(3),crawl,hold:0,ease:null,lift:0,pedals:true,lane:1});
   expect(feelOf(t,LEVELS.off)).toMatchObject({abs:0,tc:Infinity,yaw:0,counter:0,hold:0,ease:null,lift:0,pedals:false,lane:0});
   // every strength by itself
   const f = steps.map(n=>feelOf(t,all(n))), alone = steps.map(n=>feelOf(t,{...all(0),turning:n}).hold);

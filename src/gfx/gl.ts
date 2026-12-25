@@ -211,6 +211,7 @@ export class Device {
   }
 
   // ---------------------------------------------------------------------------------------------- targets
+  private fit = new Set<string>();
   /** layer: array layer or cube face for all colour pictures */
   target(color: Tex[], depth: Tex | null, options: { layer?: number; level?: number } = {}): Target {
     const gl = this.gl, fbo = gl.createFramebuffer()!, level = options.level ?? 0, main = color[0] ?? depth!;
@@ -224,8 +225,9 @@ export class Device {
     if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.handle, 0);
     gl.drawBuffers(color.length ? color.map((_, i) => gl.COLOR_ATTACHMENT0 + i) : [gl.NONE]);
     if (!color.length) gl.readBuffer(gl.NONE);
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`target ${main.name}: incomplete 0x${status.toString(16)}`);
+    // whether these formats go together is asked once: the page waits for the answer until the card has done all it was given before, a new road's pictures for example
+    const formats = [...color, depth].map(t => t && t.kind + t.format).join();
+    if (!this.fit.has(formats)) { const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER); if (status !== gl.FRAMEBUFFER_COMPLETE) throw new Error(`target ${main.name}: incomplete 0x${status.toString(16)}`); this.fit.add(formats); }
     return { fbo, color, depth, width: Math.max(1, main.width >> level), height: Math.max(1, main.height >> level) };
   }
   freeTarget(t: Target | null | undefined, textures = true) { if (!t) return; this.gl.deleteFramebuffer(t.fbo); if (textures) { t.color.forEach(c => this.freeTexture(c)); this.freeTexture(t.depth); } }

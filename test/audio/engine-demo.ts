@@ -45,6 +45,7 @@ export function enginePull(id: CarId): {
       else car.rpm = lerp(limit * 0.46, limit * 0.76, (t - 3.52) / 0.88);
       car.speed = 13 + 25 * Math.min(1, t / 2.58) - (t > 2.58 ? (t - 2.58) * 7.8 : 0);
       car.s += car.speed * dt;
+      for (const wheel of car.wheels) wheel.spinRate = car.speed / CAR_SPEC[id].radius;
       car.pos[2] = -car.s;
       car.vel[2] = -car.speed;
       camera.mode = inside ? 'cockpit' : 'bonnet';

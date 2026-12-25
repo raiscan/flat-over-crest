@@ -15,6 +15,7 @@ graphics, grille, badge, vents, wheel design).
 | `src/contracts.ts` | the id at the **end** of `CARS`, and its entry in `CAR_SPEC`: maker, name, one short line, sizes, the driver's eye, exhaust pipes, rev limit, works colours. `soon: true` keeps it out of the garage until it is finished |
 | `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it |
 | `src/audio/engine-model.ts`, `horn.ts`, `mixer.ts` | the engine is a model of cylinders and pipes, the horn a tune or a chord, the mixer says how it sounds from inside |
+| `src/gfx/trip.ts` | only if the dashboard has a display with seven-segment figures or a counter with drums: where they stand on the picture of the dials and in which colours, so that they count along (`test/gfx/trip.test.ts` compares both) |
 | `assets/audio/engine-<id>.mp3` | the same engine as a recording, for browsers without a live one: `bun test/audio/render-fallback.ts` |
 
 All cars should be about equally quick, so that everybody can win with the one they like.
@@ -32,8 +33,28 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 - `body`, `bonnet`, `bootlid`, `door_FL`, `door_FR`, `door_RL`, `door_RR` (none at the back in a two-door), `bumper_F`, `bumper_R`, `wing`, `mirror_L`,
   `mirror_R`: separate because a crash can loosen them
 - `glass`, `lamps`, `lamps_glass`, `underbody`, `flap_FL` … `flap_RR`
+- `wobble_<anything>`: stands on a spring and swings against every push, up to 23 degrees either way (a cone on the roof, a frog on the dashboard); its origin is its foot
+- a blade that comes up with speed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
 - `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer but do not spin)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
+- at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64
+
+**The driver's arms** are made by the game, the same way for every car (`src/gfx/arms.ts`): the gloves go along with the wheel for about a quarter turn and then let
+the rim slide, the elbows bend, the shoulders lean with the driver. When a car is loaded it takes `hands` apart into gloves and forearms, makes the upper arms, and
+removes the arms that `crew_driver` was modelled with. A car needs nothing for it but this:
+
+- `steering_wheel`: origin at the hub, thin along its column. A rim with a flat foot is fine.
+- `hands`: both gloves on the rim with the wheel straight ahead, the right one 10 to 30 degrees above the middle, with their sleeves: about 30 cm of tube in the material `suit`,
+  from the wrist towards the elbow. Bands on a sleeve are rings of their own, up to 5 cm wide. The gloves are any other material. Everything of the right hand lies at x > 0, of the left at x < 0.
+- `crew_driver`: origin at the hips. Arms are separate pieces, not welded to the body, and end at the shoulder; they give the shoulder its place and the upper arm its colour. Behind them
+  the body has to be closed, because the arms move away. Is the body one piece with its arms (The Bull, the Tarn), the car needs a line in `ODD` with shoulder, elbow and hand.
+- The wheel within reach: shoulder to wrist at most 58 cm, also with a hand at the top of the wheel. Farther away, the shoulder is pulled forward.
+
+The simpler levels need the three nodes too, however coarse; their arms are made new. Then look, and run the test, which goes through all cars by itself:
+```sh
+bun tools/arms.ts --cars <id>                 # every turn of the wheel from the seat, from the front and from the side; also --turns -90,-370 --views near,left --level 1
+bun test test/gfx/arms.test.ts
+```
 
 **Materials.** The game replaces them with its own shaders, so the names matter: `paint`, `trim`, `metal_bright`, `metal_dark`, `rim`, `tyre`, `disc`, `caliper`,
 `glass`, `lamp_glass`, `mirror`, `lamp_reflector`, `lamp_head`, `lamp_drive`, `lamp_tail`, `lamp_brake`, `lamp_reverse`, `lamp_indicator`, `interior`, `dash`, `fabric`,
@@ -55,6 +76,7 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 **Tyres.** Model the gravel tyre only: blocks, grooves no deeper than 2 cm, the mesh `tyre` in each wheel node. The game makes the other two from it. For the road
 it fills the grooves (`outline` in `src/gfx/carmodel.ts`), for snow it cuts the blocks into slices and sets steel studs. The coloured ring sits 4.7 cm in from
 the tread, so the side wall should be clear there.
+A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `src/gfx/farmtyres.ts`. Its sizes there belong to The Bull's wheels.
 
 ## 3. How to go about it
 

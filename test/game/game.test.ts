@@ -246,7 +246,7 @@ test('bumper view clears the body and the bonnet view is above the hood on each 
   for (const id of CARS) {
     rig.setCar(id);
     rig.update(car, 'bonnet', false, 0, 1 / 120);
-    expect(rig.view.pos[1]).toBeGreaterThan(CAR_SPEC[id].size[1] * 0.8);
+    expect(rig.view.pos[1]).toBeGreaterThan(CAR_SPEC[id].lid ? 1.3 : CAR_SPEC[id].size[1] * 0.8); // the bonnet of a van is far below its roof
     rig.update(car, 'bumper', false, 0, 1 / 120);
     expect(rig.view.pos[2]).toBeLessThan(-CAR_SPEC[id].size[2] / 2);
     rig.update(car, 'bumper', true, 0, 1 / 120);

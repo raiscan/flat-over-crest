@@ -2,7 +2,7 @@
  * Everything the car throws up and everything that falls from the sky: dust, grit, mud, water, snow, rain, sparks, tyre marks.
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
-import { CAR_SPEC, Hit, Surface, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
+import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
 import { AIRS, type AirLook } from '../places.ts';
@@ -15,6 +15,7 @@ import { Stones } from './stones.ts';
 import { AuroraLayer } from './aurora.ts';
 import { Lens } from './lens.ts';
 import { Tracks } from './tracks.ts';
+import type { Tow } from '../tow.ts';
 export { AURORA_GLSL } from './aurora.ts';
 export { LENS_GLSL } from './lens.ts';
 import { Weather } from './weather.ts';
@@ -28,6 +29,8 @@ export interface Effects {
   reset(): void;
   /** once per frame before r.render: emit from the car and events, move what lives on the CPU, send buffers */
   update(scene: SceneFrame): void;
+  /** n small bits from something light that has been knocked over (src/gfx/loose.ts), or the dust where it lands; now = the clock of the particles */
+  shed(now: number, what: 'straw' | 'litter' | 'wood' | 'snow' | 'dust', x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number): void;
   /** the tyre-mark map: tracks.bind(program) for a shader that includes TRACK_GLSL; set tracks.asDecal = false once the ground reads it */
   readonly tracks: Tracks;
   /** what only this place has in the air */ own: OwnAir | null;
@@ -37,11 +40,16 @@ export interface Effects {
   readonly dust: { bind(p: Program): void; behind(rear: Rear): void; mirror: number };
   /** northern lights drawn over the sky; set aurora.strength = 0 if the sky shader calls aurora() itself */
   readonly aurora: AuroraLayer;
-  /** where the tail pipes end, in the car's own axes (x right, y up, z back): flames and steam come out here. Set it per car */
-  pipes: Vec3[];
+  /** the player's car: flames and steam come out of its pipes, its tyres leave tracks as wide as they are */ car: CarSpec;
+  /** what it drags along on a rope, and what the other player's car does */ towed: Load | null; guestTowed: Load | null;
 }
 
 type RGB = [number, number, number];
+type Load = Tow['marks'];
+/** whatever stirs up the ground: a car on its wheels, a horse on its rockers */
+interface Roller { quat: ArrayLike<number>; vel: ArrayLike<number>; wheels: readonly Pick<VehicleState['wheels'][number], 'contact' | 'surface' | 'wet' | 'px' | 'py' | 'pz' | 'slipLong' | 'slipLat' | 'load'>[] }
+/** seconds after the foot has come off: flames in step with the bangs of the tractor (src/audio/mixer.ts) */
+const BANGS = [0.02, 0.1, 0.21, 0.34, 0.47, 0.63];
 /** what the ground of a place looks like once it is in the air */
 export interface Palette { clodMist: RGB; dust: RGB; mist: RGB; clod: RGB; water: RGB; tuft: RGB; leaf: RGB; stone: RGB }
 const PALETTES: Record<OldPlace, Palette> = {
@@ -88,16 +96,16 @@ class Fx implements Effects {
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
   private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null;
-  private seed = 0x2f6e2b1; private owe = new Float32Array(168); /** where in there the car being worked on keeps its fractions */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
-  private trail: [number, number, number] = [0, 0, 0]; private spec: PuffSpec = { size: 0.4, grow: 3, life: 7, drag: 1.6, lift: 0.2, thick: 1.5, r: 0.5, g: 0.5, b: 0.5, kind: 0 };
+  private seed = 0x2f6e2b1; private owe = new Float32Array(296); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+  private reel = -1; private trail: [number, number, number] = [0, 0, 0]; private spec: PuffSpec = { size: 0.4, grow: 3, life: 7, drag: 1.6, lift: 0.2, thick: 1.5, r: 0.5, g: 0.5, b: 0.5, kind: 0 };
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
   readonly show = { wheels: true, weather: true };
-  pipes: Vec3[] = [[-0.45, 0.27, 2.03]];
+  car: CarSpec = CAR_SPEC.vesper; towed: Load | null = null; guestTowed: Load | null = null; /** when the foot came off, and how many of the bangs are over */ private lift = { was: 0, at: -9, done: 9 };
   /** the wheel being worked on, for throwN */
   private k = { dt: 0, now: 0, px: 0, py: 0, pz: 0, vx: 0, vz: 0, tx: 0, tz: 0, slip: 0, speed: 0 }; private spot: [number, number] = [0, 0]; private view: SceneFrame['camera'] | null = null;
 
-  constructor(private r: Renderer) { this.puffs = new Puffs(r); this.specks = new Specks(r); this.weather = new Weather(r); this.stones = new Stones(r); this.tracks = new Tracks(r); this.lens = new Lens(r); this.aurora = new AuroraLayer(r); this.lent = { rnd: () => this.rnd(), due: (slot, ...a) => this.due(128 - this.desk + slot, ...a), puff: (...a) => this.puff(...a), specks: this.specks }; }
+  constructor(private r: Renderer) { this.puffs = new Puffs(r); this.specks = new Specks(r); this.weather = new Weather(r); this.stones = new Stones(r); this.tracks = new Tracks(r); this.lens = new Lens(r); this.aurora = new AuroraLayer(r); this.lent = { rnd: () => this.rnd(), due: (slot, ...a) => this.due(256 - this.desk + slot, ...a), puff: (...a) => this.puff(...a), specks: this.specks }; }
 
   async load(stage: StageData, ground: Ground) {
     this.place = PLACE[stage.spec.place].like; this.air = AIRS[stage.spec.look]; this.pal = lateLook(stage.spec.place)?.palette ?? PALETTES[this.place]; this.veils = lateLook(stage.spec.place)?.veils ?? 1; this.ground = ground;
@@ -122,15 +130,19 @@ class Fx implements Effects {
 
   update(scene: SceneFrame) {
     const dt = scene.dt, now = this.r.time + dt, car = scene.car, other = scene.rival ?? null;
+    // jumped about in the replay: what hung in the air there does not hang in the air here
+    const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
     if (dt > 0) {
-      if (car && this.show.wheels) { this.wheels(car, dt, now); this.marks(car, now, other?.car ?? null); }
+      if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
+      if (car && this.car.up) this.stacks(car, dt, now);
+      if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
       if (other) this.guest(other, scene.camera.pos, dt, now);
       if (this.show.weather) this.fall(scene, dt, now);
       this.own?.update(this.lent, scene, dt, now, this.air.wind * 5);
     }
     // which end of the plume is nearer the camera decides the order of drawing
-    const mode = scene.camera.mode, near = this.puffs.near;
+    const mode = scene.camera.mode, near = this.puffs.near; this.specks.cabin = mode === 'cockpit' ? car : null;
     // the lens: open to the weather on the bonnet and the bumper, dry behind the car
     const open = mode === 'bonnet' || mode === 'bumper' ? 0.8 : mode === 'replay' ? 0.4 : 0;
     if (scene.camera.cut) this.lens.cut(); this.lens.hide = !!scene.lens && dt === 0; // a photographer wipes the glass first
@@ -146,9 +158,9 @@ class Fx implements Effects {
 
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number) {
-    if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { pipes, hitWater, hitMud } = this;
-    this.desk = 64; this.pipes = CAR_SPEC[o.id].pipes; if (this.show.wheels) this.wheels(o.car, dt, now); for (const e of o.events) this.event(e, o.car, now);
-    this.desk = 0; this.pipes = pipes; this.hitWater = hitWater; this.hitMud = hitMud;
+    if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
+    this.desk = 64; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed) this.drag(this.guestTowed, 192, dt, now); } for (const e of o.events) this.event(e, o.car, now);
+    this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
 
   private puff(now: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, ground: number, c: RGB, size: number, grow: number, life: number, thick: number, kind = 0, drag = 1.6, lift = 0.2) {
@@ -157,13 +169,13 @@ class Fx implements Effects {
   }
 
   // ------------------------------------------------------------------------------------------------ from the wheels
-  private wheels(car: VehicleState, dt: number, now: number) {
+  private wheels(car: Roller, dt: number, now: number) {
     const q = car.quat, qx = q[0], qy = q[1], qz = q[2], qw = q[3], pal = this.pal;
     // the car's own axes in the world
     const fx = -2 * (qx * qz + qw * qy), fy = -2 * (qy * qz - qw * qx), fz = -(1 - 2 * (qx * qx + qy * qy));
     const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qw * qz), rz = 2 * (qx * qz - qw * qy);
     const vx = car.vel[0], vy = car.vel[1], vz = car.vel[2], speed = Math.hypot(vx, vy, vz), k = this.k; k.dt = dt; k.now = now; k.vx = vx; k.vz = vz; k.speed = speed;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < car.wheels.length; i++) {
       const w = car.wheels[i]; if (!w.contact) continue;
       const rear = i >= 2, slip = Math.hypot(w.slipLong, w.slipLat), load = Math.max(0, Math.min(2.5, w.load / 3300));
       if (speed < 0.5 && slip < 0.5) continue;
@@ -228,6 +240,40 @@ class Fx implements Effects {
     }
   }
 
+  /** something on a rope: it ploughs, strikes sparks from stone and tarmac, and lands in a cloud */
+  private drag(m: Load, desk: number, dt: number, now: number) {
+    const was = this.desk, v = m.vel, speed = Math.hypot(v[0], v[2]); this.desk = desk; this.wheels(m, dt, now);
+    m.wheels.forEach((w, i) => {
+      if (!w.contact) return; const what = material(w.surface, Math.max(w.wet, this.air.wet * 0.9)), stone = w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac || w.surface === Surface.Rock;
+      if (stone) for (let n = this.due(40 + i, speed * 2.4, dt, 8); n > 0; n--) this.specks.add(now - this.rnd() * dt, SPECK.Spark, w.px + this.sym() * 0.03, w.py + 0.02, w.pz + this.sym() * 0.03, v[0] * 0.7 + this.sym() * 1.4, 0.4 + 1.8 * this.rnd(), v[2] * 0.7 + this.sym() * 1.4, w.py, 0.005 * (0.5 + this.rnd()), 0.2 + 0.4 * this.rnd(), 1.5, 0.6, 1, 1, 1, 1, 1, this.rnd());
+      const k = Math.min(1.6, m.knock / 4); if (k > 0.4) for (let n = 0; n < 5 * k; n++) { const a = this.rnd() * 6.2832, s = (1 + 2 * this.rnd()) * k; this.puff(now, w.px, w.py + 0.12, w.pz, v[0] * 0.4 + Math.cos(a) * s, 0.4 + this.rnd(), v[2] * 0.4 + Math.sin(a) * s, w.py, what.mist > what.dust + what.snow ? this.pal.mist : this.pal.dust, 0.25, 1.5 + this.rnd(), 2 + 2 * this.rnd(), Math.min(2.4, (what.dust + what.snow + what.mist * 0.4) * 1.5 * k), 2, 1.8, 0.1); }
+    }); this.desk = was;
+  }
+
+  /** an engine that burns its oil, and one that boils */
+  private fumes(car: VehicleState, [smoke, steam]: readonly [number, number], dt: number, now: number) {
+    const [x, y, z, w] = car.quat, fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y)), [vx, vy, vz] = car.vel, half = this.car.size[2] / 2, at = car.pos;
+    for (let n = this.due(56, smoke * (5 + car.rpm / 500), dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] - fx * half - vx * a + this.sym() * 0.05, at[1] + 0.3, at[2] - fz * half - vz * a + this.sym() * 0.05, vx * 0.55 - fx * 1.4 + this.sym() * 0.3, vy * 0.2 + 0.25 + 0.3 * this.rnd(), vz * 0.55 - fz * 1.4 + this.sym() * 0.3, at[1], [0.36, 0.41, 0.5], 0.12, 1.5 + this.rnd(), 1.6 + 1.4 * this.rnd(), 0.35 + 1.1 * smoke, 0, 1.6, 0.35); }
+    for (let n = this.due(57, steam * 26, dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] + fx * (half - 0.25) - vx * a + this.sym() * 0.45, at[1] + 0.85, at[2] + fz * (half - 0.25) - vz * a + this.sym() * 0.45, vx * 0.85 + this.sym() * 0.4, vy * 0.3 + 1.2 + this.rnd(), vz * 0.85 + this.sym() * 0.4, at[1], [0.86, 0.88, 0.9], 0.2, 1.6 + this.rnd(), 1.1 + this.rnd(), 0.25 + 0.75 * steam, 0, 1.4, 0.8); }
+  }
+
+  /** two pipes that point at the sky: small flames as long as it bellows, and one with every bang when the foot comes off */
+  private stacks(car: VehicleState, dt: number, now: number) {
+    const l = this.lift, open = car.throttle, revs = car.rpm / this.car.limit; if (l.was > 0.61 && open < 0.29 && revs > 0.4) { l.at = now; l.done = 0; } if (open > 0.61 || open < 0.29) l.was = open; if (now < l.at) l.done = 9;
+    while (l.done < BANGS.length && now >= l.at + BANGS[l.done]!) { this.flare(car, now, 1.15 - l.done * 0.12, 9, l.done % this.car.pipes.length); l.done++; }
+    if (open > 0.7 && revs > 0.7) for (let n = this.due(47, 30 * (revs - 0.55), dt, 2); n > 0; n--) this.flare(car, now, 0.42 + 0.3 * this.rnd(), 4, Math.floor(this.rnd() * this.car.pipes.length));
+  }
+
+  /** flames out of the tail pipes. k: how fierce; only: just this pipe */
+  private flare(car: VehicleState, now: number, k = 1, tongues = 8, only = -1) {
+    const q = car.quat, cv = car.vel, up = this.car.up;
+    this.car.pipes.forEach((ex, n) => {
+      if (only >= 0 && only !== n) return; const at = turn(q, ex[0], ex[1], ex[2]), x = car.pos[0] + at[0], y = car.pos[1] + at[1], z = car.pos[2] + at[2], out = up ? turn(q, 0, 1, 0) : turn(q, 0, 0, 1), big = (up ? 2 : 1) * k, long = up ? 1.7 : 1;
+      // a few tongues of different length: short fat ones at the pipe, thin ones that reach further
+      for (let i = 0; i < tongues; i++) { const far = i / Math.max(1, tongues - 1), s = (1 + 6 * far * (0.6 + 0.4 * this.rnd())) * (up ? 1.3 * k : 1); this.specks.add(now, SPECK.Flame, x, y, z, cv[0] + out[0] * s + this.sym() * 0.5, cv[1] + out[1] * s + this.sym() * 0.4 + 0.2, cv[2] + out[2] * s + this.sym() * 0.5, y - 2, (0.055 - 0.03 * far) * (0.8 + 0.5 * this.rnd()) * big, (0.045 + 0.05 * this.rnd()) * long, 3, -0.1, 1.2, 1, 1, 1, 1, this.rnd()); }
+    });
+  }
+
   /** bits thrown by the wheel that `this.k` describes */
   private throwN(slot: number, rate: number, kind: number, c: RGB, size: number, spread: number, alpha: number, weight: number, drag: number, smear = 1, most = 32) {
     const k = this.k, dt = k.dt, now = k.now;
@@ -239,13 +285,17 @@ class Fx implements Effects {
   }
 
   /** what each tyre leaves on the ground */
-  private marks(car: VehicleState, now: number, other: VehicleState | null) {
-    this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0);
+  private marks(car: VehicleState, now: number, them: RivalFrame | null) {
+    const other = them?.car; this.tracks.begin(car.pos[0], car.pos[2], now); this.press(car, 0, this.car); this.furrow(this.towed, 8);
     // the picture of the ground reaches 24 m each way and then begins again: marks from further off would lie in the wrong place
-    if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) this.press(other, 4); else for (let i = 4; i < 8; i++) this.tracks.lift(i);
+    if (other && Math.max(Math.abs(other.pos[0] - car.pos[0]), Math.abs(other.pos[2] - car.pos[2])) < 21) { this.press(other, 4, CAR_SPEC[them!.id]); this.furrow(this.guestTowed, 10); } else for (const i of [4, 5, 6, 7, 10, 11]) this.tracks.lift(i);
     this.tracks.end();
   }
-  private press(car: VehicleState, first: number) {
+  /** two narrow furrows where something is dragged along */
+  private furrow(m: Load | null, first: number) {
+    for (const k of [0, 1]) { const w = m?.wheels[k]; if (!w?.contact || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k); else this.tracks.mark(first + k, w.px, w.pz, m!.way, 0.034, w.surface === Surface.Ice ? 0.15 : 0.75, 0.4, 0.6, 0.35); }
+  }
+  private press(car: VehicleState, first: number, spec: CarSpec) {
     const t = this.tracks;
     for (let i = 0; i < 4; i++) {
       const w = car.wheels[i]; if (!w.contact) { t.lift(first + i); continue; }
@@ -267,7 +317,7 @@ class Fx implements Effects {
         case Surface.Water: wiped = 1; break;
       }
       const puddle = Math.max(0, Math.min(1, (w.wet - 0.75) * 4)); wiped = Math.max(wiped, puddle);
-      t.mark(first + i, w.px, w.pz, w.spin * 0.32, 0.105 + Math.min(0.22, Math.abs(w.slipLat) * 0.025), groove * press, wiped, cleared, thrown);
+      t.mark(first + i, w.px, w.pz, w.spin * spec.radius, (i > 1 && spec.rear ? spec.rear[1] : spec.tyre) + Math.min(0.22, Math.abs(w.slipLat) * 0.025), groove * press, wiped, cleared, thrown);
     }
   }
 
@@ -277,6 +327,13 @@ class Fx implements Effects {
     for (let i = 0; i < n; i++) {
       const a = this.rnd() * 6.2832, s = spread * Math.sqrt(this.rnd());
       this.specks.add(now, kind, x + this.sym() * 0.1, y, z + this.sym() * 0.1, vx + Math.cos(a) * s, vy + upMin + (upMax - upMin) * this.rnd(), vz + Math.sin(a) * s, gy, size * (0.5 + this.rnd()), life * (0.5 + this.rnd()), drag, weight, 1, alpha, c[0], c[1], c[2], this.rnd());
+    }
+  }
+  /** straw (or splinters): a cloud of thin stalks that drift out of it and lie where they come down */
+  private stalks(now: number, n: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, spread: number, upMin: number, upMax: number, long: number, wide: number, life: number, weight: number, drag: number, c?: RGB) {
+    for (let i = 0; i < n; i++) {
+      const a = this.rnd() * 6.2832, s = spread * Math.sqrt(this.rnd()), pull = 0.45 + 0.75 * this.rnd(), k = drag * (0.6 + 0.9 * this.rnd()), u = (vx + Math.cos(a) * s) * pull, w = (vz + Math.sin(a) * s) * pull, x0 = x + this.sym() * 0.35, z0 = z + this.sym() * 0.35, m = c ?? (this.rnd() < 0.5 ? HAY : STRAW), l = 0.7 + 0.5 * this.rnd(), out = 0.75 / k;
+      this.specks.add(now, SPECK.Stalk, x0, y + this.sym() * 0.25, z0, u, vy * pull + upMin + (upMax - upMin) * this.rnd(), w, this.ground ? this.ground.height(x0 + u * out, z0 + w * out) : y - 0.3, long * (0.5 + this.rnd()), life * (0.5 + this.rnd()), k, weight, wide * (0.7 + 0.6 * this.rnd()), 1, m[0] * l, m[1] * l, m[2] * l, this.rnd());
     }
   }
   private event(e: SimEvent, car: VehicleState | null, now: number) {
@@ -304,15 +361,17 @@ class Fx implements Effects {
       }
     } else if (e.type === 'impact') {
       const [x, y, z] = e.pos, k = Math.max(0.3, Math.min(3, e.speed / 8)), nx = e.normal[0] * 2, nz = e.normal[2] * 2, vx = cv[0] * 0.3 + nx, vz = cv[2] * 0.3 + nz, gy = this.ground ? this.ground.height(x, z) : y - 0.4;
-      const grey = GREY, bark = BARK, hay = HAY, snow = SNOW;
+      const grey = GREY, bark = BARK, snow = SNOW;
       switch (e.kind) {
         case Hit.Tree: this.burst(now, SPECK.Flake, Math.round(50 * k), x, y, z, vx, 1, vz, 3.5, 0, 4.5, bark, 0.028, 1.4, 1, 0.8, 1.2); this.burst(now, SPECK.Flake, Math.round(30 * k), x, y + 3 + 3 * this.rnd(), z, 0, 0, 0, 1.6, -0.5, 0.5, pal.leaf, 0.03, 4, 1, 0.12, 2.5); break;
         case Hit.Rock: case Hit.Wall: case Hit.Building: this.burst(now, SPECK.Clod, Math.round(70 * k), x, y, z, vx, 1, vz, 4, 0, 5, grey, 0.02, 1.2, 1, 1, 0.5); this.burst(now, SPECK.Spark, Math.round(24 * k), x, y, z, vx, 1, vz, 4, 0, 3, WHITE, 0.006, 0.35, 1, 0.6, 1.5);
           for (let i = 0; i < 6 * k; i++) this.puff(now, x, y, z, vx + this.sym() * 2, 0.5 + this.rnd() * 1.5, vz + this.sym() * 2, gy, grey, 0.25, 1.5, 2.5 + 2 * this.rnd(), 1.2, 0, 2, 0.15); break;
         case Hit.Barrier: this.burst(now, SPECK.Spark, Math.round(110 * k), x, y, z, cv[0] * 0.6 + nx, 0.5, cv[2] * 0.6 + nz, 4, 0, 3.5, WHITE, 0.007, 0.6, 1, 0.7, 1.2); break;
         case Hit.Post: this.burst(now, SPECK.Flake, Math.round(16 * k), x, y, z, vx, 1, vz, 3, 0, 4, POST, 0.02, 1.4, 1, 0.8, 1.2); break;
+        case Hit.Fence: this.burst(now, SPECK.Flake, Math.round(26 * k), x, y, z, cv[0] * 0.45 + nx, 1, cv[2] * 0.45 + nz, 3.2, 0, 4, POST, 0.013, 1.5, 1, 0.9, 1); this.burst(now, SPECK.Flake, Math.round(12 * k), x, y, z, cv[0] * 0.45, 1, cv[2] * 0.45, 3, 0, 4, FRESH, 0.011, 1.5, 1, 0.9, 1); break;
+        case Hit.Pole: this.burst(now, SPECK.Flake, Math.round(8 * k), x, y, z, vx, 1, vz, 2.5, 0, 3, PAINT, 0.009, 1.2, 1, 0.9, 1); break;
         case Hit.Bush: this.burst(now, SPECK.Flake, Math.round(40 * k), x, y, z, cv[0] * 0.5, 1, cv[2] * 0.5, 3, 0, 3.5, pal.leaf, 0.022, 2.2, 1, 0.25, 2.2); this.burst(now, SPECK.Flake, Math.round(20 * k), x, y, z, cv[0] * 0.5, 1, cv[2] * 0.5, 3, 0, 3, pal.tuft, 0.02, 2, 1, 0.3, 2.2); break;
-        case Hit.Bale: this.burst(now, SPECK.Flake, Math.round(170 * k), x, y, z, cv[0] * 0.5, 1.5, cv[2] * 0.5, 4, 0, 5, hay, 0.036, 2.6, 1, 0.3, 2);
+        case Hit.Bale: this.stalks(now, Math.round(420 * k), x, y, z, cv[0] * 0.7, 1.2, cv[2] * 0.7, 3.6, 0, 4, 0.045, 0.0026, 6, 0.35, 2);
           for (let i = 0; i < 8 * k; i++) this.puff(now, x, y, z, vx + this.sym() * 2, 0.5 + this.rnd() * 1.5, vz + this.sym() * 2, gy, STRAW, 0.3, 1.6, 2.5 + 2 * this.rnd(), 0.8, 1, 2, 0.15); break;
         case Hit.SnowBank: this.burst(now, SPECK.Clod, Math.round(150 * k), x, y, z, vx, 1, vz, 4.5, 0, 6, snow, 0.045, 1.4, 0.95, 0.8, 1);
           for (let i = 0; i < 20 * k; i++) this.puff(now, x, y, z, cv[0] * 0.5 + nx + this.sym() * 3.5, 0.8 + this.rnd() * 3.2, cv[2] * 0.5 + nz + this.sym() * 3.5, gy, snow, 0.4, 3, 3 + 3 * this.rnd(), 3, 0, 1.8, -0.2); break;
@@ -323,10 +382,20 @@ class Fx implements Effects {
       if (hard) this.burst(now, SPECK.Spark, Math.round(22 * k), x, y + 0.03, z, cv[0] * 0.75, 0.3, cv[2] * 0.75, 1.6, 0, 1.8, WHITE, 0.005, 0.4, 1, 0.6, 1.5);
       else this.burst(now, SPECK.Clod, Math.round(10 * k), x, y + 0.03, z, cv[0] * 0.5, 0.3, cv[2] * 0.5, 2, 0, 2, pal.clod, 0.014, 0.9, 1, 1, 0.6);
     } else if (e.type === 'backfire' && car) {
-      // out of the tail pipe
-      for (const ex of this.pipes) { const q = car.quat, at = turn(q, ex[0], ex[1], ex[2]), x = car.pos[0] + at[0], y = car.pos[1] + at[1], z = car.pos[2] + at[2], back = turn(q, 0, 0, 1);
-      // a few tongues of different length: short fat ones at the pipe, thin ones that reach further
-      for (let i = 0; i < 8; i++) { const far = i / 7, s = 1 + 6 * far * (0.6 + 0.4 * this.rnd()); this.specks.add(now, SPECK.Flame, x, y, z, cv[0] + back[0] * s + this.sym() * 0.5, cv[1] + back[1] * s + this.sym() * 0.4 + 0.2, cv[2] + back[2] * s + this.sym() * 0.5, y - 2, (0.055 - 0.03 * far) * (0.8 + 0.5 * this.rnd()), 0.045 + 0.05 * this.rnd(), 3, -0.1, 1.2, 1, 1, 1, 1, this.rnd()); } }
+      this.flare(car, now, this.car.up ? 1.3 : 1, this.car.up ? 14 : 8);
+    }
+  }
+
+  shed(now: number, what: Parameters<Effects['shed']>[1], x: number, y: number, z: number, vx: number, vy: number, vz: number, n: number) {
+    const gy = this.ground ? this.ground.height(x, z) : y, m = Math.max(1, Math.round(n));
+    switch (what) {
+      case 'straw': this.stalks(now, m * 3, x, y, z, vx, vy, vz, 1.6, -0.5, 1.6, 0.03, 0.0022, 3, 0.4, 2.6); break;
+      case 'litter': // comes down over a stretch of road and stays there for a good while
+        this.stalks(now, m * 3, x, y, z, vx, vy, vz, 3.4, 0, 3.4, 0.045, 0.0024, 26, 0.45, 1.6); this.stalks(now, m * 4, x, y, z, vx * 0.5, vy, vz * 0.5, 2.6, 0, 2.6, 0.03, 0.002, 34, 0.5, 2.1);
+        for (let i = 0; i < m / 14; i++) this.puff(now, x + this.sym() * 0.4, y, z + this.sym() * 0.4, vx * 0.7 + this.sym() * 1.6, 0.5 + this.rnd() * 1.4, vz * 0.7 + this.sym() * 1.6, gy, STRAW, 0.35, 1.9, 2.4 + 2 * this.rnd(), 0.45, 1, 1.8, 0.12); break;
+      case 'wood': this.stalks(now, m, x, y, z, vx, vy, vz, 2.6, 0, 3, 0.035, 0.0045, 9, 0.95, 0.8, FRESH); break;
+      case 'snow': this.burst(now, SPECK.Clod, m * 2, x, y, z, vx, vy, vz, 2.2, 0, 2.4, SNOW, 0.02, 1.1, 0.95, 0.9, 1); for (let i = 0; i < m / 5; i++) this.puff(now, x, y, z, vx + this.sym() * 1.5, 0.4 + this.rnd(), vz + this.sym() * 1.5, gy, SNOW, 0.25, 1.5, 1.6 + this.rnd(), 0.8, 0, 1.8, 0); break;
+      case 'dust': { this.ground?.sample(x, z, this.hit); const k = material(this.hit.surface, Math.max(this.hit.wet, this.air.wet * 0.9)), dry = Math.min(1, k.dust + k.snow); if (dry > 0.08) for (let i = 0; i < Math.min(5, m); i++) this.puff(now, x + this.sym() * 0.3, gy + 0.08, z + this.sym() * 0.3, vx + this.sym() * 0.9, 0.3 + this.rnd() * 0.5, vz + this.sym() * 0.9, gy, this.pal.dust, 0.2, 1, 1.5 + this.rnd(), 0.9 * dry, 0, 2, 0.1); }
     }
   }
 
@@ -365,9 +434,9 @@ class Fx implements Effects {
       this.puff(now, q[0] + this.sym() * 0.08, q[1], q[2] + this.sym() * 0.08, wx * 0.3, 0.8 + 0.4 * this.rnd(), wz * 0.3, q[1] - 6, SMOKE, 0.17, 2.2 + 1.4 * this.rnd(), 9 + 5 * this.rnd(), 0.8, 1, 0.5, 0.5); });
     // standing in the cold, the exhaust steams
     const idle = scene.car, still = idle ? Math.min(1, Math.max(0, (5 - Math.abs(idle.speed)) / 4)) : 0; // gone by walking pace, or the last breath would be left standing alone
-    if (idle && (place === 'fjell' || place === 'glen') && still > 0) for (let n = this.due(46, (9 + idle.throttle * 14) * still, dt, 2); n > 0; n--) {
-      const q = idle.quat, ex = this.pipes[Math.floor(this.rnd() * this.pipes.length)], p = turn(q, ex[0], ex[1], ex[2] + 0.05), x = idle.pos[0] + p[0], y = idle.pos[1] + p[1], z = idle.pos[2] + p[2], b = turn(q, 0, 0, 1), s = 0.8 + idle.throttle * 3;
-      this.puff(now, x, y, z, b[0] * s + this.sym() * 0.15, 0.25 + 0.2 * this.rnd(), b[2] * s + this.sym() * 0.15, idle.pos[1], STEAM, 0.08, 0.6 + 0.3 * this.rnd(), 1.6 + 1.2 * this.rnd(), (place === 'fjell' ? 0.6 : 0.13) * still, 1, 1.6, 0.5);
+    if (idle && this.car.pipes.length && (place === 'fjell' || place === 'glen') && still > 0) for (let n = this.due(46, (9 + idle.throttle * 14) * still, dt, 2); n > 0; n--) {
+      const q = idle.quat, { pipes, up } = this.car, ex = pipes[Math.floor(this.rnd() * pipes.length)], p = turn(q, ex[0], ex[1], ex[2] + (up ? 0 : 0.05)), x = idle.pos[0] + p[0], y = idle.pos[1] + p[1], z = idle.pos[2] + p[2], b = up ? turn(q, 0, 1, 0) : turn(q, 0, 0, 1), s = 0.8 + idle.throttle * 3;
+      this.puff(now, x, y, z, b[0] * s + this.sym() * 0.15, b[1] * s + 0.25 + 0.2 * this.rnd(), b[2] * s + this.sym() * 0.15, idle.pos[1], STEAM, 0.08, 0.6 + 0.3 * this.rnd(), 1.6 + 1.2 * this.rnd(), (place === 'fjell' ? 0.6 : 0.13) * still, 1, 1.6, 0.5);
     }
     if (rain <= 0.01) return;
     // where drops meet the ground in front of the camera: a ring and a few drops that jump back up
@@ -379,7 +448,7 @@ class Fx implements Effects {
     }
     // and on the car: roof, bonnet, boot
     const car = scene.car;
-    if (car) for (let n = this.due(41, rain * 260, dt, 12); n > 0; n--) {
+    if (car && !this.car.rear) for (let n = this.due(41, rain * 260, dt, 12); n > 0; n--) {
       const u = this.rnd(), lz = -1.9 + 3.8 * u, ly = lz > -0.75 && lz < 1.15 ? 1.36 : lz <= -0.75 ? 0.93 : 1.0, p = turn(car.quat, this.sym() * 0.68, ly, lz);
       const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2];
       this.specks.add(now, SPECK.Drop, x, y, z, car.vel[0] + this.sym() * 0.7, car.vel[1] + 0.6 + this.rnd() * 0.8, car.vel[2] + this.sym() * 0.7, y - 2, 0.0012, 0.16, 2.5, 1, 1, 1, water[0], water[1], water[2], this.rnd());
@@ -387,7 +456,7 @@ class Fx implements Effects {
   }
 }
 
-const GREY: RGB = [0.42, 0.41, 0.39], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
+const GREY: RGB = [0.42, 0.41, 0.39], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
 const T: [number, number, number] = [0, 0, 0];
 /** a point or direction of the car in the world's axes (the result is reused) */
 function turn(q: readonly number[], x: number, y: number, z: number) {

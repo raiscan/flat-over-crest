@@ -1,4 +1,5 @@
 import { fetchImage, sharing } from '../shared/files.ts';
+import { dataTex } from './folded.ts';
 import type { Device, Tex } from './gl.ts';
 
 /** Pictures shared by name, so that ten trees using one bark load it once. Whoever no longer needs what `get` brought says `drop`; with the last one it goes. */
@@ -11,7 +12,8 @@ export class Pictures {
   }
   drop(x: Tex) { for (const [key, t] of this.made) if (t.tex === x && !--t.users) { this.made.delete(key); this.g.freeTexture(x); } }
   private async load(path: string, kind: 'color' | 'data', wrap: 'repeat' | 'clamp', aniso: number) {
-    const img = await fetchImage(path), t = this.g.texture({ width: img.width, height: img.height, format: kind === 'color' ? 'srgb8a' : 'rgba8', levels: 0, filter: 'mip', wrap, aniso, name: path });
+    if (kind === 'data') return dataTex(this.g, path, { levels: 0, filter: 'mip', wrap, aniso });
+    const img = await fetchImage(path), t = this.g.texture({ width: img.width, height: img.height, format: 'srgb8a', levels: 0, filter: 'mip', wrap, aniso, name: path });
     this.g.upload(t, img); this.g.mips(t); img.close(); return t;
   }
 }

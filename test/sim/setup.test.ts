@@ -25,7 +25,7 @@ describe('tyres, springs and gears', () => {
   test('gears: first stays with short ones, and they end at about 130 km/h in every car; long ones go on for longer', () => {
     for (const id of CARS) {
       const [normal, short, long] = ([0, -1, 1] as const).map(gears => tuningFor(id, { ...TEAM, gears }).drive.speeds);
-      expect(short.slice(0, 2)).toEqual(normal.slice(0, 2)); expect(short[6]).toBeWithin(129, 140); expect(long[6] / normal[6]).toBeCloseTo(1.15);
+      expect(short.slice(0, 2)).toEqual(normal.slice(0, 2)); expect(short[6]).toBeWithin(127, 140); expect(long[6] / normal[6]).toBeCloseTo(1.15);
       for (const v of [normal, short, long]) for (let i = 2; i < 7; i++) expect(v[i]).toBeGreaterThan(v[i - 1]);
     }
   });

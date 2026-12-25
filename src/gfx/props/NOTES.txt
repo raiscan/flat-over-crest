@@ -31,3 +31,26 @@ when a stage supplies a bridge placement.
 
 Pictures: shots/props/glen-1-arch.png, shots/props/glen-1-portrait.png,
 shots/props/glen-1-reaction.png, shots/props/glen-1-croft.png.
+
+What gives way (bales, fences, boards, signs, snow poles, flags, tape)
+- src/gfx/loose.ts works out how the pieces fly, from the poses of the cars and
+  nothing else; loosemesh.ts cuts the pieces out of the models named here while a
+  stage is loaded; loosedraw.ts draws them. The drive knows nothing of it.
+- A model that is renamed or changes its size here needs its box in SHAPES and
+  its line in KINDS there. test/gfx/loose.test.ts compares the boxes and the cuts.
+- A thing that has been hit is left out by `gone` (one byte for each placement)
+  and stands again when a run is started again. Whatever is not in KINDS is solid.
+- KINDS says how near a car must come. Where the drive feels the thing, too, that
+  must be the same number as in src/stage/props.ts.
+- Pictures of a crash, moment by moment: tools/loose.ts.
+- Cost of the simulation on one core, on a real stage: nothing while everything
+  stands (under 0.001 ms a picture), 0.05 ms with 40 to 100 pieces in the air, and 99
+  of 100 pictures under 0.12 ms (240 bales, 40 tapes, 40 boards and 40 poles on one
+  road at 150 km/h; a single picture took 1.7 ms). Never more than 90 pieces in the air and 512 lying about, 1.5 MB in all.
+  Jumping to the end of that run in the replay takes 50 ms.
+- Cost of the picture (2560 x 1440 at 0.75): nothing hit, the same draws and
+  triangles as without all this, High and Low. In a pile-up with 70 pieces in the
+  air 47 draws and 0.05 M triangles more, about 0.02 ms on the card; our own code
+  0.2 ms a picture there, single pictures 3 to 6 ms right after the first hit.
+- What it sounds like: art/audio/loose.ts makes it, GameAudio.thud plays it. A pile
+  is held to the loudness of one good hit, so that it stays under a pulling engine.

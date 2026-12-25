@@ -9,6 +9,7 @@ import { lookOf } from './portrait.ts';
 import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
 import { medalDisc, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
 import { suits } from '../shared/fit.ts';
+import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere } from '../shared/places.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
@@ -53,6 +54,8 @@ export const STAGES_CSS = css`
 .foc-stages .mine b { position: absolute; left: 16u; top: 36u; font: 600 44u/1 'FOC Cond', sans-serif; letter-spacing: .03em; text-transform: uppercase; }
 .foc-stages .mine.gold b { color: var(--gold); }
 .foc-stages .mine.plain { height: 96u; }
+.foc-stages .them { display: none; position: absolute; right: 0; top: 157u; width: 346u; height: 84u; padding: 0 14u; flex-direction: column; justify-content: center; align-items: flex-start; gap: 7u; text-align: left; pointer-events: auto; z-index: 2; border-left: 12u solid; box-sizing: border-box; }
+.foc-stages .them.on { display: flex; } .foc-stages .them b { font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; color: #fff; text-shadow: 0 1u 5u rgba(0,0,0,.75); } .foc-stages .them .foc-label { color: #fff; text-shadow: 0 1u 5u rgba(0,0,0,.75); }
 .foc-stages .mapbox { position: absolute; left: 0; top: 286u; width: 600u; bottom: 150u; }
 .foc-stages .times { position: absolute; left: 648u; right: 0; top: 262u; padding: 0 22u 2u; background: rgba(8,10,11,.66); } .foc-stages .times .foc-trow:last-child { border-bottom: 0; } .foc-stages .times .foc-trow { height: 45u; } .foc-stages .times .foc-trow.best { height: 72u; }
 .foc-trow { display: flex; align-items: center; gap: 16u; height: 49u; border-bottom: var(--hairline) solid var(--faint); font: 500 28u/1 'FOC Cond', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
@@ -91,6 +94,7 @@ export const STAGES_CSS = css`
 .foc.compact .foc-stages .mine { width: auto; height: 60u; border: 0; overflow: visible; }
 .foc.compact .foc-stages .mine canvas { display: none; }
 .foc.compact .foc-stages .mine .foc-label, .foc.compact .foc-stages .mine b { position: static; display: inline-block; margin-left: 14u; }
+.foc.compact .foc-stages .them { top: 4u; height: 44u; width: 200u; padding: 0 10u; border-left-width: 9u; } .foc.compact .foc-stages .them b { font-size: 26u; } .foc.compact .foc-stages .them .foc-label, .foc.compact .foc-stages .panel:has(.them.on) .mine, .foc.compact .foc-stages .panel:has(.them.on) .foc-tab i { display: none; } /* no room for all these names */
 .foc.compact .foc-stages .mine b { font-size: 30u; } .foc.compact .foc-stages .mine .foc-label { display: none; }
 .foc.compact .foc-trow { font-size: 24u; }
 .foc.compact .foc-trow .t { font-size: 29u; }
@@ -126,6 +130,22 @@ export function wantGhost(on: boolean): void {
   try { localStorage.setItem(GHOST_KEY, on ? '1' : '0'); } catch { /* not kept, no harm */ }
 }
 
+const FOE_KEY = 'foc.ui.foe';
+let foe: Foe | null = null;
+/** the page is about a race against somebody, not about the clock; and who it is */
+export const rivalry = {
+  on: false,
+  get who(): Foe {
+    if (!foe) try { foe = foeOf(localStorage.getItem(FOE_KEY)); } catch { /* private window */ }
+    return foe ??= FOES[0]!;
+  },
+  /** the next one, please */
+  next(): void {
+    foe = FOES[(FOES.indexOf(this.who) + 1) % FOES.length]!;
+    try { localStorage.setItem(FOE_KEY, foe.name); } catch { /* not kept, no harm */ }
+  },
+};
+
 /** a photograph of the chosen stage behind the page; two layers, so one melts into the next */
 export class Shots {
   readonly els = [h('div', 'foc-shot'), h('div', 'foc-shot')];
@@ -159,6 +179,7 @@ export class StagesScreen implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts;
   private list: HTMLElement;
+  private head = h('div', '');
   private placeEls: HTMLElement[] = [];
   private gotEls: HTMLElement[] = [];
   private mark = h('div', 'mark');
@@ -169,6 +190,8 @@ export class StagesScreen implements Screen {
   private times = h('div', 'times');
   /** the player's car: the photograph behind the page shows another one */
   private mine = h('button', 'mine');
+  /** and whoever is raced against, in their colours */
+  private them = h('button', 'them');
   private map = new RouteMap(720);
   private profile = new Profile();
   private cap = h('div', 'cap');
@@ -192,13 +215,14 @@ export class StagesScreen implements Screen {
     });
     this.prompts = new Prompts(ctx);
     this.mine.type = 'button'; this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
-    const panel = h('div', 'panel rise', this.mine, this.tabs, this.name, this.line, this.facts,
+    this.them.type = 'button'; this.them.addEventListener('click', () => this.another());
+    const panel = h('div', 'panel rise', this.mine, this.them, this.tabs, this.name, this.line, this.facts,
       h('div', 'mapbox', this.map.el), this.times,
       h('div', 'prof', this.cap, this.profile.el));
     panel.style.setProperty('--i', '4');
     this.map.el.style.position = 'absolute'; this.map.el.style.inset = '0';
     this.el = h('div', 'foc-screen foc-stages', ...this.shots.els, h('div', 'foc-shade wide'),
-      h('div', 'foc-safe', pageHead('Main menu / Rally'), places, panel, this.prompts.el));
+      h('div', 'foc-safe', this.head, places, panel, this.prompts.el));
     this.refresh();
   }
   private stagesOf(place: PlaceId): StageSpec[] { return this.ctx.host.stages.filter(st => st.place === place); }
@@ -208,9 +232,10 @@ export class StagesScreen implements Screen {
   }
   place(): PlaceId | null { return OPEN[this.placeIdx]; }
   refresh(): void {
-    this.prompts.set([{ nav: 'ok', label: 'Drive' }, { nav: 'left', label: 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: 'Driving help' }, { nav: 'back', label: 'Back' }]);
+    this.prompts.set([{ nav: 'ok', label: rivalry.on ? 'Race!' : 'Drive' }, { nav: 'left', label: 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: rivalry.on ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
+    clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Main menu / Race' : 'Main menu / Rally'));
     const goal = this.ctx.mind(); this.placeIdx = Math.max(0, OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(goal.place).findIndex(q => q.id === goal.id));
     OPEN.forEach((p, i) => {
       clear(this.gotEls[i]);
@@ -220,6 +245,7 @@ export class StagesScreen implements Screen {
     });
     const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
     add(this.mine, [portrait.look === lookOf(s) && portrait.el, h('span', 'foc-label foc-shadow', 'Your car'), h('b', 'foc-shadow', own.name)]);
+    toggle(this.them, 'on', rivalry.on);
     this.setPlace(this.placeIdx, false, true);
   }
   private setPlace(i: number, sound = true, force = false): void {
@@ -238,6 +264,7 @@ export class StagesScreen implements Screen {
     this.show();
   }
   private setUp(): void { this.ctx.host.sound('select'); this.ctx.open('setup', true); }
+  private another(): void { this.ctx.host.sound('move'); rivalry.next(); this.show(); this.ctx.look(); }
   /** round from a lot of help to none; the words say what the car will do */
   private setHelp(): void {
     this.ctx.change(x => { x.help = helpStep(x.help, -1); });
@@ -256,6 +283,7 @@ export class StagesScreen implements Screen {
     });
     this.shots.show(spec?.id ?? null); if (spec) this.ctx.consider(spec);
     if (!spec) { this.name.textContent = 'Coming soon'; this.map.clear(); this.profile.clear(); return; }
+    if (rivalry.on) { const { who } = rivalry; clear(this.them); add(this.them, [h('span', 'foc-label', 'You against'), h('b', '', who.name)]); this.them.style.background = who.livery.primary; this.them.style.borderColor = who.livery.accent; }
     const units = this.ctx.settings().units;
     this.name.textContent = spec.name;
     this.line.textContent = PLACE_LINE[place];
@@ -300,9 +328,10 @@ export class StagesScreen implements Screen {
     const { fit } = this.ctx.settings().cars[this.ctx.settings().car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
     const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec))); set.addEventListener('click', () => this.setUp());
     row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
+    if (rivalry.on) return; // the other car is there in the flesh
     row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); wantGhost(!ghostOn()); this.show(); });
   }
-  says(): string[] { return [...new Set([PLACE_NAME[OPEN[this.placeIdx]], this.current()?.name ?? 'Coming soon'])]; }
+  says(): string[] { return [...new Set([PLACE_NAME[OPEN[this.placeIdx]], this.current()?.name ?? 'Coming soon', ...(rivalry.on ? [rivalry.who.name] : [])])]; }
   nav(input: NavInput): void {
     const n = this.stagesOf(OPEN[this.placeIdx]).length;
     switch (input) {
@@ -312,7 +341,7 @@ export class StagesScreen implements Screen {
         if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
         break;
       case 'tabL': this.setUp(); break;
-      case 'tabR': this.ctx.host.sound('move'); this.setHelp(); break;
+      case 'tabR': if (rivalry.on) { this.another(); break; } this.ctx.host.sound('move'); this.setHelp(); break;
       case 'ok': case 'start': {
         const spec = this.current();
         if (spec) { this.ctx.host.sound('select'); this.start(spec); }

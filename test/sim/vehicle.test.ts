@@ -187,7 +187,7 @@ for (const id of CARS) test(`${id} 10,000 seeded random-input seconds stay finit
     const y = f.ground.height(c.pos[0],c.pos[2]);
     const norm = Math.hypot(...c.quat);
     if (!(Math.abs(norm-1)<1e-6 && Math.hypot(...c.vel)<speedLimit && Math.hypot(...c.angVel)<10 &&
-      Math.abs(c.speed)<speedLimit && c.pos[1]-y>-.24 && c.pos[1]-y<5 && c.rpm>0 && c.rpm<=CAR_SPEC[id].limit))
+      Math.abs(c.speed)<speedLimit && c.pos[1]-y>-.24 && c.pos[1]-y<5 && (c.rpm>0 || !!CAR_SPEC[id].electric && !c.rpm) && c.rpm<=CAR_SPEC[id].limit))
       throw Error('Invalid motion at frame '+i+' '+JSON.stringify(c));
     for (const w of c.wheels) if (!(w.load>=0 && w.travel>-droop-1e-9 && w.travel<bump+1e-9 && Number.isFinite(w.spin+w.slipLong+w.slipLat)))
       throw Error('Invalid wheel at frame '+i);

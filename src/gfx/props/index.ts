@@ -16,7 +16,14 @@ import { AIRS } from '../places.ts';
 import { propSurface } from './material.ts';
 import { POSE_STRIDE, POSE_WIDTH, writePose, inHand } from './pose.ts';
 
+/** the things on this stage, for whoever knocks them over (src/gfx/loose.ts) */
+export interface Site {
+  props: readonly PropInstance[]; people: readonly Spectator[]; /** the models as they came, until somebody has taken what they need */ catalog: ReadonlyMap<string, Node> | null; snowy: boolean; atlas: Tex;
+  /** 1 = not there any more */ gone: Uint8Array;
+  /** how far the two feet of an arch are pushed aside, in its own axes (x and z of the left one, x and z of the right one) */ sway(id: number, feet: ArrayLike<number>): void;
+}
 export interface Props extends Drawable {
+  readonly site: Site | null;
   load(stage: StageData, ground: Ground, progress: (done: number) => void): Promise<void>;
   update(dt: number, time: number, car: VehicleState | null, horn?: boolean, other?: RivalFrame | null): void;
 }
@@ -55,6 +62,7 @@ interface StageProps {
   /** the picture of the place's own things */ own: Tex | undefined;
   folk: Tex | undefined;
   uploadBounds: { height: number };
+  site: Site;
 }
 
 /** the picture, four shadow maps and the lamps, six sides of the light probe, the rear mirrors */
@@ -217,7 +225,11 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     g.upload(placementTex, placements);
     poseTex = g.texture({ width: POSE_WIDTH, height: Math.max(1, people.length), format: 'rgba32f', filter: 'nearest', name: 'spectator poses' });
     g.upload(poseTex, poses);
-    return { ground, snowy: PLACE[stage.spec.place].snow, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };
+    const gone = new Uint8Array(props.length), placed = placementTex, row = { y: 0, height: 1 };
+    const site: Site = { props, people, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
+      placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
+    } };
+    return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };
   } catch (error) {
     for (const batch of batches) for (const mesh of batch.lods) g.freeMesh(mesh);
     g.freeTexture(placementTex); g.freeTexture(poseTex); g.freeTexture(atlas); g.freeTexture(own); g.freeTexture(folk);
@@ -233,6 +245,7 @@ export function createProps(r: Renderer): Props {
   const g = r.g, programs = compileSurface(g, propSurface);
   let state: StageProps | null = null, loadId = 0;
   return {
+    get site() { return state?.site ?? null; },
     async load(stage, ground, progress) {
       const id = ++loadId, layout = layOut(stage, ground);
       const stageFiles: Promise<Node[]>[] = [], look = lateLook(stage.spec.place), { things } = look ?? {};
@@ -299,6 +312,7 @@ export function createProps(r: Renderer): Props {
         if (probe && !b.big || kind === 'shadow' && index > 1 && index < 4 && !b.big) continue;
         b.selected.fill(0);
         for (const p of b.instances) {
+          if (state.site.gone[p.id]) continue;
           const person = human ? state.people[p.person] : null;
           const x = person ? person.x : p.x, y = person ? person.y : p.y, z = person ? person.z : p.z;
           const ex = x - eye[0], ey = y - eye[1], ez = z - eye[2];

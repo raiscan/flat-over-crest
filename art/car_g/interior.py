@@ -399,8 +399,8 @@ GLOVES = dict(palm=('interior', HIDE), back=('interior', REDL), pad=('interior',
 def hands():
     """Works gloves, black palm and red back, at ten to two; same origin and axes as the steering wheel."""
     b = MB('hands')
-    for sx in (1, -1): glove(b, WHEEL, RIM, RT, sx, 25, Vector((DRV_X + sx * 0.285, -0.225, 0.740)), GLOVES)
-    warp(b); b.done(sharp=50)
+    for sx in (1, -1): glove(b, T(SHIFT) @ WHEEL, RIM, RT, sx, 25, Vector((DRV_X + sx * 0.285, -0.225, 0.740)) + SHIFT, GLOVES)      # built where it belongs: half of a glove is a part of its own that warp() does not reach
+    b.done(sharp=50)
 
 
 def build_all():

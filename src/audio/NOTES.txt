@@ -3,15 +3,33 @@ same asset directory as src/shared/files.ts. prepare(place) can prefetch
 before a gesture. unlock() starts the context. setCar(car) can run before
 unlock or during play, and a repeated ID keeps the existing engine.
 
+The engines (engine-model.ts)
+- One model, a set of numbers for each car. Every cylinder sends a pulse through a pipe of its own length to where the pipes meet; `runners`
+  and `transmission` stand in the order of firing. That order is the character: two short pipes and then two long ones make a flat
+  four burble (orders 1.5, 2.5, 3.5 of the crank), short and long in turn do not (orders 1, 3, 5). Equal pipes leave only the even
+  beats of a four in a row. Five never come out even: 2.5 and 5, and around them the neighbours that make it warble. Ten are two
+  banks of five: 5, and 2.5 under it because the banks breathe differently; six likewise 3 and 1.5. Sixteen on four turbos: 2 and 4.
+  Eight on a cross-shaped crank: 1.5, 2.5 and 4, because each side fires unevenly. Six in one narrow block fire three from one row and
+  then three from the other: 3, with 0.5 and 1.5 growling under it.
+- `howl` is a resonance that climbs with the revs, `edge` steepens the pulses under load, `shrink` shortens them with the revs.
+- What comes on top is made by the same model from the pedal, the boost and the gear lever, not played from clips: `surge` (no dump
+  valve: beats that get slower), `valve`, `antilag` (bangs as long as the foot is off), `pops`, `bang` and `crack` at an upshift.
+  So the worklet, the recordings and the other car in a race agree. `extras` gives only that, for the last slot of the recordings.
+- `cam` is a second camshaft that takes over at one speed and lets go at a lower one. `rattle` is everything loose,
+  `tear` the rasp of a thin pipe from one speed on, `brap` half of the cylinders going off late while a gear goes in.
+- Electric (motor-model.ts): no cylinders. A growl while the motors push, two notes that sing while they charge, a gear wheel and air on top,
+  a shove when the foot goes down, and a hum of two notes when it stands. readEngine() in nodes.ts takes the speed of each motor from the
+  wheels of its axle and the power from VehicleState.power (from the feet where nobody says it). As recordings: power -1 and 1 at eight speeds, and the hum in the last slot.
+- Every bang is reported (`bang()`), and the game draws a flame for it. Nobody has told the sim: it is heard and seen, nothing else.
+- A blade on the tail that comes up has a motor of its own: the game reckons with the Popup of the picture, AudioFrame.servo says which way it turns.
+- In the garage rev() lets the engine out by a door of its own, since the world is silent there. src/game/revving.ts is the foot,
+  the starter and the flywheel; --garage bock,oni instead of --audition plays it.
+- test/audio/render-fallback.ts makes the recordings again: after every change to a number.
+- To hear or measure one car: bun test/audio/run-browser.ts chromium --audition bock,oni [--short] [--sampled]
+  drives it with the real gearbox and turbocharger through the real mixer; --drive bock,oni is a minute on a stage with the computer at the wheel. test/audio/orders.ts says what an engine is made of.
+- Measured against open recordings of a real flat four and a real four in a row (not in the game). Nobody's ears have been asked.
+
 Delivered
-- Vesper keeps the original unequal-runner turbo flat-four. Tarn increases
-  runner imbalance and exhaust level and adds a three-pop lift-off sequence.
-- Trophée uses sixteen cylinders, four turbo collector groups, a resonant
-  bass chamber and a pressure-release sigh. Its limit is 6900 rpm.
-- Dorata uses ten naturally aspirated cylinders, short pulse fronts, a fast
-  load response, sharp lift-off pops and an upshift bark. Its limit is 8700 rpm.
-- Each engine has a live worklet model and a stereo MP3 bank rendered from the
-  same model. Views mix different amounts of exhaust and mechanical sound.
 - Road and place beds, driving and interface effects, menu and results music.
 - The co-drivers: a voice each over a rally intercom. What they say besides the
   calls is chosen in src/game/rules.ts: Calls.remark() for a run (a jump, a

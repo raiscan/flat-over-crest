@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CARS } from '../../src/contracts.ts';
+import { CAR_SPEC, CARS } from '../../src/contracts.ts';
 import { outline } from '../../src/gfx/carmodel.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 
@@ -20,7 +20,7 @@ for (const id of CARS) for (const file of ['car', 'car_lod1', 'car_lod2']) {
   const path = `assets/car/${id}/${file}.glb`;
   if (existsSync(path)) test(`${id} ${file}: a string round the tyre lies close to it`, () => {
     const raw = readFileSync(path), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), part = nodes.find(n => n.name.startsWith('wheel_FL'))!.parts.find(p => p.material === 'tyre')!, o = outline(part.position);
-    expect(o.radius).toBeWithin(.28, .37); expect(o.half).toBeWithin(.08, .17);
+    const { radius, tyre } = CAR_SPEC[id]; expect(Math.abs(o.radius - radius)).toBeLessThan(.03); expect(Math.abs(o.half - tyre)).toBeLessThan(.04); // a tractor's are half as big again
     let tread = 0; for (let i = 0; i < o.lean.length; i++) if (o.lean[i]) { tread++; expect(o.under[i]).toBeLessThan(230); expect(Math.hypot(part.position[i * 3 + 1], part.position[i * 3 + 2]) + o.under[i] / 1e4).toBeLessThan(o.radius + 1e-3); }
     expect(tread / o.lean.length).toBeWithin(.15, .98);
   });
