@@ -15,7 +15,7 @@ const RED = ['redrock_01', 'redrock_02', 'redrock_03'], MOUNDS: [string, number,
 const FACES: (Species & { wide: number })[] = [{ ...sp('redcliff_01', 1, 1, 1, 0, 7.8), wide: 10.8 }, { ...sp('redcliff_02', 1, 1, 1, 0, 7.85), wide: 8.6 }];
 const one = (kind: string, height: number): Species => ({ kind, weight: 1, scale: [1, 1], radius: 1, height, lean: 0 });
 /** metres above the ground at which a crocodile floats: only its back, eyes and nostrils are out of the water (art/place_outback/beasts.py) */
-const AFLOAT = 0.24;
+const AFLOAT = 0.33;
 
 /** What stands in the bush: red rock, gums along the creek, termite mounds, one roadhouse, and those who live at the water. */
 export function dressBush(k: Kit, when: 'first' | 'last'): void {

@@ -1,6 +1,6 @@
 """Those who live in the red land: a kangaroo, a mother with a joey in her pouch, and a crocodile.
 The kangaroos stand upright, tail on the ground, both long feet flat (src/gfx/animals/hop.ts turns their bones from there). The crocodile lies on its belly with its mouth
-a finger open, so that the jaws are two things and can go apart; y = 0 is the ground it lies on, and 0.24 m above it the water when it floats (src/stage/place/bush.ts).
+a finger open, so that the jaws are two things and can go apart; y = 0 is the ground it lies on, and 0.33 m above it the water when it floats (src/stage/place/bush.ts).
 Run from the root of the checkout (needs Blender): python art/place_outback/beasts.py [kangaroo roo_mum croc] [--bake]"""
 import shutil
 import subprocess
@@ -96,6 +96,18 @@ class RooMum(Kangaroo):
         return X
 
 
+class Round(Sweep):
+    """round whichever way it goes: a crocodile's legs stand out to the side, where depth and width of a Sweep mean nothing"""
+    def dist(self, x, y, f, want_arc=False):
+        best = arc = None; P = (x, y, f)
+        for i in range(len(self.n) - 1):
+            p, q = self.n[i], self.n[i + 1]; d = q[:3] - p[:3]; L = np.linalg.norm(d) or 1e-6; v = [P[k] - p[k] for k in range(3)]
+            t = np.clip((v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / L ** 2, 0, 1); e = np.sqrt(sum((v[k] - d[k] * t) ** 2 for k in range(3))) - (p[3] + (q[3] - p[3]) * t)
+            if best is None: best, arc = e, self.arc[i] + t * L
+            else: arc = np.where(e < best, self.arc[i] + t * L, arc) if want_arc else arc; best = np.minimum(best, e)
+        return (best, arc) if want_arc else best
+
+
 class Croc(Beast):
     name, h, tris, tex, quality, nq = 'croc', .0125, (4200, 1300, 320), 1024, 76, 72
     factor, halfnormals = (1.0, .7, .3), True
@@ -108,8 +120,9 @@ class Croc(Beast):
         self.limb('head', [(0, .262, .98, .100, .165), (0, .288, 1.12, .092, .172), (0, .272, 1.28, .062, .128), (0, .254, 1.48, .042, .092), (0, .250, 1.66, .038, .083), (0, .254, 1.79, .037, .080), (0, .246, 1.86, .022, .060)], .035)
         self.lump('head', (.078, .366, 1.130), (.034, .032, .062), 0, .03); self.lump('head', (.030, .292, 1.800), (.030, .018, .032), 0, .02)
         self.limb('jaw', [(0, .150, 1.00, .062, .140), (0, .122, 1.18, .044, .132), (0, .112, 1.45, .033, .088), (0, .106, 1.66, .029, .072), (0, .108, 1.80, .020, .054)], .012)
-        self.limb('front', [(.245, .235, .50, .088, .070), (.420, .195, .430, .062, .052), (.462, .065, .540, .044, .042), (.498, .026, .640, .030, .056), (.505, .018, .715, .014, .062)], .06)
-        self.limb('hind', [(.225, .225, -.74, .115, .090), (.440, .215, -.620, .078, .064), (.520, .072, -.800, .052, .046), (.555, .030, -.690, .032, .062), (.565, .020, -.575, .015, .070)], .07)
+        for part, rows, k in (('front', [(.200, .215, .50, .085), (.420, .180, .430, .056), (.462, .070, .540, .040), (.500, .030, .650, .030)], .05), ('hind', [(.180, .210, -.74, .112), (.440, .190, -.620, .070), (.520, .074, -.800, .046), (.555, .032, -.680, .032)], .06)):
+            self.prims.append(Round(part, [(*r, r[3]) for r in rows], k, 3)); x, _, f, _ = rows[-1]
+            for t in (-1, 0, 1): self.lump(part, (x + .034 * t, .014, f + .055 - .012 * abs(t)), (.014, .013, .055), 0, .012) # toes
         self.limb('tail', [(0, .215, -1.05, .180, .180), (0, .200, -1.50, .152, .125), (0, .172, -1.95, .130, .082), (0, .135, -2.40, .104, .046), (0, .095, -2.85, .066, .022), (0, .062, -3.18, .026, .012)], .10)
         self.chains['neck'] = [(1, (0, .225, .74), 0), (2, (0, .235, .91), .09), (3, (0, .235, 1.02), .06), (None, (0, .246, 1.86), 0)]; self.soft['neck'] = .10
         self.chains['jaw'] = [(4, (0, .175, 1.02), 0), (None, (0, .108, 1.80), 0)]; self.soft['jaw'] = .02

@@ -28,8 +28,8 @@ export const outback: Later = {
   },
   // seeds not chosen yet: to be picked by looking at forty (tools/stage-map.ts)
   roads: [
-    { id: 'outback-1', name: 'Thirsty Downs', look: 'outback_low', seed: 7, length: 3400, difficulty: 0.25 },
-    { id: 'outback-2', name: 'Snappy Crossing', look: 'outback_dust', seed: 11, length: 4200, difficulty: 0.6 },
+    { id: 'outback-1', name: 'Thirsty Downs', look: 'outback_low', seed: 10, length: 3400, difficulty: 0.25 },
+    { id: 'outback-2', name: 'Snappy Crossing', look: 'outback_dust', seed: 30, length: 4200, difficulty: 0.6 },
   ],
   looks: ['outback_low', 'outback_dust'],
   kinds: ['redrock_01', 'redrock_02', 'redrock_03', 'redcliff_01', 'redcliff_02', 'termite_01', 'termite_02', 'termite_03'],
