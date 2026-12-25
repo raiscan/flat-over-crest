@@ -6,6 +6,8 @@ import type { Medal } from '../ui/types.ts';
 const KEY = 'foc.v1.purse';
 /** the page where new things are tried first keeps its saves under another name than foc-dot-v1 (whoever uploads it changes the name). There, and only there, coins are to be had for the asking */
 const TRYING = !/^foc\.v\d/.test(KEY);
+/** what the table of two lends: all that a car looks like. Strong engines have to be earned */
+const LENT = /^(car|wrap|paint):/, ZONES = ['primary', 'secondary', 'accent'] as const;
 const whole = (x: unknown, most = 1e6): number => (typeof x === 'number' && x > 0 ? Math.min(most, Math.floor(x)) : 0);
 
 export class Purse {
@@ -31,15 +33,17 @@ export class Purse {
     this.coins = whole(kept.coins); this.given = whole(kept.given);
     for (const id of CUPS) this.cups[id] = whole(kept.cups?.[id], 3) as Grade;
     this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t)) : []);
-    this.fresh = Array.isArray(kept.fresh) ? CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.has(`car:${id}`)) : [];
+    this.fresh = Array.isArray(kept.fresh) ? CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.owns(`car:${id}`)) : [];
     return true;
   }
 
-  has(thing: Thing): boolean { return !PRICE.has(thing) || this.things.has(thing); }
+  owns(thing: Thing): boolean { return !PRICE.has(thing) || this.things.has(thing); }
+  /** the player may use it, as an owner or because it is lent just now */
+  has(thing: Thing): boolean { return this.owns(thing) || this.lent && LENT.test(thing); }
 
   buy(thing: Thing): boolean {
     const price = PRICE.get(thing) ?? 0; this.open();
-    if (this.has(thing) || price > this.coins) return this.has(thing);
+    if (this.owns(thing) || price > this.coins) return this.owns(thing);
     this.coins -= price; this.things.add(thing); this.save();
     return true;
   }
@@ -64,7 +68,7 @@ export class Purse {
     for (const id of CUPS) {
       const grade = Math.max(this.cups[id], id === 'all' ? Math.min(...FIRST.map(p => this.cups[p])) : places[id]) as Grade, car = PRIZE[id];
       if (!grade) continue;
-      const better = grade > this.cups[id], thing = car && `car:${car}` as const, mine = !!thing && this.has(thing), comes = car && !mine && !CAR_SPEC[car].soon ? car : null;
+      const better = grade > this.cups[id], thing = car && `car:${car}` as const, mine = !!thing && this.owns(thing), comes = car && !mine && !CAR_SPEC[car].soon ? car : null;
       // whoever has bought the car before gets the money back
       const coins = CUP_PAY[grade] - CUP_PAY[this.cups[id]] + (mine && !this.cups[id] ? PRICE.get(thing!)! : 0);
       this.cups[id] = grade; this.coins += coins;
@@ -90,9 +94,36 @@ export class Purse {
       const own = out.cars[id], { fit, paint, plain } = own;
       if (!this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
-      for (const zone of ['primary', 'secondary', 'accent'] as const) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
+      for (const zone of ZONES) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
     }
     return out;
+  }
+
+  /**
+   * Two players: at their table every car is lent, with all stickers and metals. The page they meet on has an address of its own, and what somebody has won at
+   * another one the browser keeps to itself. What is only lent stays at the table when they leave, and lies there for the next time.
+   */
+  private lent = false;
+  /** the player's settings as they came to the table */ private came: Settings | null = null;
+  /** what they left with, and what stayed there */ private left: { own: Settings; lent: Settings } | null = null;
+  borrow(now: Settings): Settings {
+    if (this.lent) return now; this.lent = true; this.came = now;
+    const x = structuredClone(now), { left } = this; if (!left) return x;
+    // not over something that was chosen since
+    if (x.car === left.own.car) x.car = left.lent.car;
+    for (const id of CARS) {
+      const car = x.cars[id], own = left.own.cars[id], lent = left.lent.cars[id];
+      if (car.wrap === own.wrap) car.wrap = lent.wrap;
+      for (const zone of ZONES) if (car.paint[zone] === own.paint[zone]) car.paint[zone] = lent.paint[zone];
+    }
+    return x;
+  }
+  /** also at the very beginning, for a page that was closed at the table. `banger`: the career has begun, and its old car is the player's */
+  handBack(now: Settings, banger: boolean): Settings {
+    if (this.left && !this.lent) return now; this.lent = false; const own = this.allowed(now), { came } = this; if (own.car === 'pip' && !banger) own.car = 'vesper';
+    if (came) { if (own.car !== now.car) own.car = came.car; for (const id of CARS) if (own.cars[id].wrap !== now.cars[id].wrap) own.cars[id].wrap = came.cars[id].wrap; }
+    this.came = null; this.left = { own, lent: now };
+    return structuredClone(own);
   }
 
   reset(): void {

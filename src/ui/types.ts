@@ -305,7 +305,7 @@ export interface PhotoParams {
 export interface PurseView {
   readonly coins: number;
   readonly cups: Readonly<Record<CupId, Grade>>;
-  /** true for everything that belongs to everybody, too */
+  /** true for everything that belongs to everybody, too, and for what two players are lent at their table */
   has(thing: Thing): boolean;
   /** pays for it; false: there are not enough coins */
   buy(thing: Thing): boolean;

@@ -102,6 +102,26 @@ describe('the shop', () => {
     expect(x.car).toBe('lama'); // the original is left alone
     for (const t of PRICE.keys()) purse.buy(t as Thing);
   });
+  test('at the table of two every car is lent, with stickers and metals, and stays there', () => {
+    const { purse, at, medals } = player(), alone = new Records(shelf().storage).settings(); alone.car = 'tarn'; alone.cars.tarn.wrap = 'bananas'; alone.cars.vesper.paint.primary = '#112233';
+    const there = structuredClone(purse.borrow(alone)); expect(there).toEqual(alone); expect(purse.borrow(there)).toBe(there); // a second time nothing happens
+    for (const t of PRICE.keys()) expect(purse.has(t as Thing)).toBe(/^(car|wrap|paint):/.test(t)); for (const t of PRICE.keys()) expect(purse.owns(t as Thing)).toBe(false);
+    there.car = 'baram'; there.cars.baram.wrap = 'poo'; there.cars.tarn.wrap = 'shark'; there.cars.vesper.wrap = 'stars'; there.cars.vesper.paint.primary = METAL_PAINT[0]; there.cars.vesper.plain = '#112233'; there.cars.tarn.paint.accent = '#445566'; there.cars.baram.fit.springs = 1;
+    expect(purse.allowed(there)).toEqual(there);
+    // a cup won there still brings its car, and nobody is paid for one that was only lent
+    for (const [id, m] of Object.entries(all('glen', 'gold'))) medals[id] = m; expect(purse.finish('gold', false).cups).toEqual([{ id: 'glen', grade: 3, coins: CUP_PAY[3], car: 'fubuki' }]); expect(purse.owns('car:fubuki')).toBe(true); expect(purse.owns('car:oni')).toBe(false);
+    // back in the normal game: what they came with, and whatever they chose that is theirs
+    const home = purse.handBack(there, false); expect(purse.has('car:baram')).toBe(false); expect(purse.allowed(home)).toEqual(home);
+    expect([home.car, home.cars.tarn.wrap, home.cars.baram.wrap, home.cars.vesper.wrap, home.cars.vesper.paint.primary, home.cars.tarn.paint.accent, home.cars.baram.fit.springs]).toEqual(['tarn', 'bananas', 'none', 'stars', '#112233', '#445566', 1]);
+    expect(purse.handBack(home, false)).toBe(home); // whoever was not there has nothing to give back
+    // the next time it all lies there again, but for what was chosen anew in between
+    home.cars.tarn.wrap = 'flames'; purse.buy('wrap:flames'); const again = purse.borrow(home);
+    expect([again.car, again.cars.baram.wrap, again.cars.vesper.paint.primary, again.cars.tarn.wrap]).toEqual(['baram', 'poo', METAL_PAINT[0], 'flames']);
+    // closed at the table: the next day begins with a car of their own, and at the table stands the other one
+    const next = player(medals, at).purse, morning = next.handBack(again, false); expect(morning.car).toBe('vesper'); expect(next.allowed(morning)).toEqual(morning); expect(next.borrow(morning).car).toBe('baram');
+    // the old banger belongs to whoever has begun the career
+    for (const begun of [true, false]) { const q = player().purse, x = structuredClone(q.borrow(alone)); x.car = 'pip'; expect(q.handBack(x, begun).car).toBe(begun ? 'pip' : 'tarn'); }
+  });
   test('wiped means from the beginning, and a browser that keeps nothing still lets them play', () => {
     const p = player(all('glen', 'gold')); p.purse.buy('horn:cow'); for (const k of Object.keys(p.medals)) delete p.medals[k]; p.purse.reset();
     expect(p.purse.coins).toBe(START); expect(p.purse.has('horn:cow')).toBe(false); expect(p.purse.cups.glen).toBe(0); expect(player({}, p.at).purse.coins).toBe(START);

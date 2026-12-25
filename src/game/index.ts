@@ -154,7 +154,7 @@ class Rally {
   private readonly say = (clips: string[], urgent: boolean) => this.audio.speak(clips, urgent);
   private partner: Settings['coDriver'] = 'off';
 
-  private settings = this.purse.allowed(this.records.settings());
+  private settings = this.purse.handBack(this.records.settings(), this.career.begun);
   private activeCar: CarId = this.settings.car;
   private mode = DRIVE_CAMERAS.includes(this.settings.camera) ? this.settings.camera : 'chase';
   private world: WorldView | null = null;
@@ -263,8 +263,8 @@ class Rally {
       get pad() { return rally.input.host; },
       two: this.duel && {
         view: () => this.duel!.view(),
-        join: () => this.duel!.join(this.entry()),
-        leave: () => this.duel!.leave(),
+        join: () => { const s = this.purse.borrow(this.settings); if (s !== this.settings) this.applySettings(s); this.duel!.join(this.entry()); },
+        leave: () => { this.duel!.leave(); this.applySettings(this.purse.handBack(this.settings, this.career.begun)); },
         ready: on => { if (on) this.applySettings(this.purse.allowed(this.settings)); this.duel!.ready(on); }, // the other computer has to know the car we shall really drive
         pick: spec => this.duel!.pick(spec),
         rest: () => { if (this.phase !== 'menu') this.quit(true); },

@@ -1,7 +1,7 @@
 /** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { close, El, open, page, put } from '../ui/page.ts';
-import type { RivalFrame, SceneFrame, Settings, StageSpec } from '../../src/contracts.ts';
+import { CARS, CAR_SPEC, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
 import * as audio from '../../src/audio/index.ts';
 import * as gfx from '../../src/gfx/index.ts';
 import { Duel } from '../../src/game/duel.ts';
@@ -94,3 +94,14 @@ test('both choose a stage in the same moment: both pages end up with the one the
   await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].textContent, ours = game.duel!.view().stage!;
   key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
 }, 15_000);
+
+test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
+  await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
+  press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 40 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
+  expect([...seen].sort()).toEqual(CARS.filter(id => !CAR_SPEC[id].soon).sort());
+  for (let i = 0; i < 40 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); expect(world.driven ?? world.applied!.car).toBe('lama'); expect(other.theirs!.car).toBe('lama');
+  other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(car()).toBe('lama');
+  press('Back'); expect(['menu', 'present']).toContain(game.state.screen); /* at Christmas something lies under the tree */ expect(car()).toBe('tarn'); ui.go('garage'); expect(root.querySelectorAll('.foc-mark').length).toBeGreaterThan(0); for (let i = 0; i < 40 && car() !== 'lama'; i++) key('right'); expect(car()).toBe('lama'); expect(forSale()).toBe(true); key('back'); expect(car()).not.toBe('lama'); game.settings({ car: 'tarn' });
+  ui.go('two'); expect(car()).toBe('lama'); press('Car'); for (let i = 0; i < 40 && car() !== 'pip'; i++) key('right'); expect(car()).toBe('pip'); key('back'); press('Back'); expect(car()).toBe('tarn');
+}, 20_000);
