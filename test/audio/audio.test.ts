@@ -15,8 +15,8 @@ import { calls } from './demo';
 
 const voices = await Promise.all(coDrivers().map(async who => ({ who, folder: `assets/audio/voices/${who}`, sheet: await Bun.file(`assets/audio/voices/${who}/codriver.json`).json() as VoiceSheet })));
 const voice = voices[0].sheet;
-/** Roads nobody has been recorded for yet: until then their calls are put together from the general ones (stageBank), and nobody says welcome. art/audio/codriver/README.md tells how they get their own; then they leave this list */
-const WAITING: readonly string[] = ['outback-1', 'outback-2', 'island-1'];
+/** Roads nobody has been recorded for yet, none at present: until then their calls are put together from the general ones (stageBank), and nobody says welcome. art/audio/codriver/README.md tells how they get their own; then they leave this list */
+const WAITING: readonly string[] = [];
 const effects = await Bun.file('assets/audio/effects.json').json() as Record<string, Slice>;
 
 describe('audio assets', () => {
@@ -63,7 +63,7 @@ describe('audio assets', () => {
         expect(file.size, `${who} ${bank}`).toBeGreaterThan(20_000);
         bytes += file.size;
       }
-      expect(bytes, who).toBeLessThanOrEqual(7_500_000);
+      expect(bytes, who).toBeLessThanOrEqual(8_200_000); // Rory reads the menu, too
       expect(Bun.file(`${folder}/hello.mp3`).size, who).toBeGreaterThan(8_000);
       expect(Bun.file(`${folder}/hello.mp3`).size, who).toBeLessThan(90_000);
     }

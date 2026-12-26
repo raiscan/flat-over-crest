@@ -195,22 +195,29 @@ def tick():
 
 
 def pack(name, clips, sheet, to):
+    """one bank. The file in between lies with the voice: another one may be packing the same stage at this very moment"""
     x = np.zeros(int(0.35 * RATE)); k = tick(); at = int(0.1 * RATE) - len(k) // 2; x[at:at + len(k)] = k; parts, n = [x], len(x); sheet[name] = {}
     for key, y in clips.items():
         sheet[name][key] = [round(n / RATE, 4), round(len(y) / RATE, 4)]; gap = np.zeros(int(0.05 * RATE) + -(n + len(y)) % 24); parts += [y, gap]; n += len(y) + len(gap)
-    parts.append(np.zeros(int(0.15 * RATE))); wav = CACHE / f'{name}.wav'; sf.write(wav, np.concatenate(parts).astype(np.float32), RATE, subtype='FLOAT')
+    parts.append(np.zeros(int(0.15 * RATE))); wav = to / f'{name}.part.wav'; sf.write(wav, np.concatenate(parts).astype(np.float32), RATE, subtype='FLOAT')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav), '-ar', str(BANK_RATE), '-ac', '1', '-codec:a', 'libmp3lame', '-b:a', BITRATE, '-compression_level', '0', '-map_metadata', '-1', '-fflags', '+bitexact', str(to / f'{name}.mp3')], check=True); wav.unlink()
     return n / RATE, (to / f'{name}.mp3').stat().st_size
 
 
-def deliver(studio, got):
-    """one bank for every fixed stage, one for random stages, one that is always there"""
+def sounds(studio, got):
+    """what the game gets for every phrase. A call that is seldom understood is put together from pieces that are"""
     good = {k: studio.sound(k, t) for k, t in got.items()}; sure = {tuple(k.split('+')) for k in got if studio.votes[k] >= 0.75 and k not in words.LINES}; built = []
-    for k in studio.keys:       # seldom understood: put together from pieces that are
+    for k in studio.keys:
         if kind(k) in ('word', 'line') or k in got and studio.votes[k] >= 0.5: continue
         pieces = words.split(tuple(k.split('+')), frozenset(sure - {tuple(k.split('+'))}))
         if all('+'.join(p) in good for p in pieces) and len(pieces) > 1: good[k] = np.concatenate([q for i, p in enumerate(pieces) for q in (np.zeros(int((0.03 if p[0].isdigit() else 0.012) * RATE)) if i else np.zeros(0), good['+'.join(p)])]); built.append(studio.voice.phrase(k))
     if built: print('  built from pieces:', ' / '.join(built))
+    return good
+
+
+def deliver(studio, got):
+    """one bank for every fixed stage, one for random stages, one that is always there"""
+    good = sounds(studio, got)
     to = OUT / studio.name; to.mkdir(parents=True, exist_ok=True); sheet, made = {}, []; common = {k: good[k] for k in words.COMMON if k in good}
     common |= {'switchon': opening(RADIO), 'switchoff': squelch(RADIO), 'line': openline(2.0, RADIO) * 0.5}; made.append(pack('voice-common', common, sheet, to))
     for stage, keys in studio.stages.items(): made.append(pack(f'voice-{stage}', {k: good[k] for k in dict.fromkeys(keys) if k in good and k not in common}, sheet, to))

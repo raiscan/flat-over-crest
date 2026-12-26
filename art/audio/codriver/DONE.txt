@@ -24,3 +24,17 @@ fabian: 26 December 15:30 UTC, early 0.47, 554 of 569 clips understood at one he
 penny: 26 December 16:00 UTC, early 0.57, 565 of 569 clips understood at one hearing, calls 5.94 MB, hello 29 kB
 ravi: 26 December 16:00 UTC, early 0.21, 557 of 569 clips understood at one hearing, calls 4.95 MB, hello 29 kB
 gran: 26 December 16:19 UTC, early 0.66, 493 of 569 clips understood at one hearing, calls 6.18 MB, hello 35 kB
+rory: 26 December 17:46 UTC, early 0.31, 556 of 612 clips understood at one hearing, calls 5.89 MB, hello 31 kB, 330 menu words 1.96 MB
+declan: 26 December 17:46 UTC, early 0.51, 574 of 612 clips understood at one hearing, calls 6.50 MB, hello 38 kB
+veikko: 26 December 17:46 UTC, early 0.54, 591 of 612 clips understood at one hearing, calls 6.62 MB, hello 32 kB
+gran: 26 December 17:46 UTC, early 0.61, 523 of 612 clips understood at one hearing, calls 6.88 MB, hello 35 kB
+arthur: 26 December 17:46 UTC, early 0.37, 579 of 612 clips understood at one hearing, calls 6.06 MB, hello 31 kB
+dai: 26 December 17:46 UTC, early 0.43, 486 of 612 clips understood at one hearing, calls 6.31 MB, hello 40 kB
+fabian: 26 December 17:46 UTC, early 0.43, 596 of 612 clips understood at one hearing, calls 6.34 MB, hello 29 kB
+ravi: 26 December 17:46 UTC, early 0.18, 600 of 612 clips understood at one hearing, calls 5.51 MB, hello 29 kB
+gravel: 26 December 17:46 UTC, early 0.24, 559 of 612 clips understood at one hearing, calls 5.67 MB, hello 29 kB
+monty: 26 December 17:46 UTC, early 0.32, 602 of 612 clips understood at one hearing, calls 5.95 MB, hello 27 kB
+hamish: 26 December 17:46 UTC, early 0.32, 589 of 612 clips understood at one hearing, calls 5.94 MB, hello 33 kB
+isla: 26 December 17:46 UTC, early 0.34, 584 of 612 clips understood at one hearing, calls 5.99 MB, hello 23 kB
+penny: 26 December 17:46 UTC, early 0.53, 606 of 612 clips understood at one hearing, calls 6.62 MB, hello 29 kB
+nigel: 26 December 17:47 UTC, early 0.53, 602 of 612 clips understood at one hearing, calls 6.62 MB, hello 34 kB

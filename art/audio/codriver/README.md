@@ -27,6 +27,8 @@ Listening makes up half of the bill and nearly all of the waiting, so let a grap
 `bun test test/audio` says when this is needed.
 
 **One more stage** for voices that are already in the game: its calls into `calls.json`, then `stage.py rory noel-1`, `check.py`, `place.py`. Only what nobody has said yet is asked for, and only one bank is new.
+`stage.py --ask` only records, which is waiting and not work: all voices side by side first, then the listening. A second run of `stage.py` gives whatever was not understood every time three more takes.
+Three stages for fourteen voices took 1.80 dollars and twenty minutes like that.
 Every voice in the game needs it, or the test finds them unequal. The welcome to a later place (`LOCAL` in `words.py`) lies in the bank of its stages, not in `voice-common`.
 
 **One hearing proves little.** The recogniser (whisper-large-v3) gets a middling take right four times out of five, so whoever picks by one hearing picks the
