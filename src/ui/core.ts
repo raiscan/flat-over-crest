@@ -158,7 +158,7 @@ export function pageHead(where: string, right?: Child): HTMLElement {
 
 // ------------------------------------------------------------------------------------------------ the big list
 
-export interface BigItem { name: string; blurb: string; act: () => void; /** asked before it is done */ sure?: string; /** the shield that is shown while it is chosen */ shield?: Series }
+export interface BigItem { name: string; blurb: string; act: () => void; /** asked before it is done */ sure?: string; /** the shields that are shown while it is chosen */ shields?: Series[] }
 
 export class BigList {
   readonly el: HTMLElement;
@@ -169,7 +169,7 @@ export class BigList {
   /** whoever wants to know what is chosen now */ chosen: ((item: BigItem) => void) | null = null;
   index = 0;
   constructor(private ctx: Ctx, private items: BigItem[], small = false) {
-    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 6 ? ' many' : ''));
+    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
     this.mark = h('div', 'mark');
     this.el.appendChild(this.mark);
     this.blurb = h('p', 'foc-blurb rise');

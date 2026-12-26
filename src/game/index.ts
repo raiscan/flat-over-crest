@@ -23,7 +23,7 @@ import { aidsFor } from '../shared/privateer/tech.ts';
 import { createBot, createVehicle, homeward } from '../sim/index.ts';
 import { bench, createOwned, type Owned } from '../sim/workshop.ts';
 import { drive, liftOf, tuningFor } from '../sim/tuning.ts';
-import { randomStage, stageById, STAGES } from '../stage/index.ts';
+import { MEASURED, randomStage, stageById, STAGES, TRACKS } from '../stage/index.ts';
 import { LATER, type Later } from '../stage/places.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
@@ -37,8 +37,9 @@ import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
-import { Field, GRID, temperFor } from './field.ts';
+import { Field, GRID, formOf, temperFor } from './field.ts';
 import { Laps } from './laps.ts';
+import { HEAT, shorter } from '../stage/circuit.ts';
 import { GameInput, neutral } from './input.ts';
 import { PadBook } from './pads.ts';
 import { keep, putAway } from './keep.ts';
@@ -51,13 +52,13 @@ import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
-import { PLATINUM_PAY, roadMedals, secrets } from '../shared/prizes.ts';
-import { platinumOf } from './medals.ts';
-import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
+import { PLATINUM_PAY, gradeOf, roadMedals, secrets } from '../shared/prizes.ts';
+import { knownMedals, platinumOf } from './medals.ts';
+import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, makePreview, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
 
 /** pages that show the chosen car in the garage; behind the others lies the landscape */
-const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'career', 'privateer', 'rwc', 'two', 'ready', 'garage', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
+const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'tracks', 'career', 'privateer', 'rwc', 'two', 'ready', 'garage', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'stickers', 'prize']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
@@ -111,6 +112,9 @@ interface GameTest {
   /** the car that the computer drives in a race */ readonly foe: FoeDriver | null;
 }
 declare global { interface Window { game?: GameTest } }
+
+/** a circuit for so many laps; its picture and its ground are the same however often it is driven */
+function forRace(loaded: LoadedStage, laps: number): LoadedStage { const stage = shorter(loaded.stage, laps); return stage === loaded.stage ? loaded : { ...loaded, stage, preview: makePreview(stage.road, stage.splits, stage.medals) }; }
 
 class Rally {
   private readonly records = new Records();
@@ -241,7 +245,7 @@ class Rally {
     expect([`ui/stages/${STAGES[0].id}.webp`]); CarModel.expect(this.settings.car); // on their way before anything else takes time
     const rally = this;
     this.ui = createUI(document.querySelector<HTMLElement>('#ui')!, {
-      stages: STAGES,
+      stages: STAGES, tracks: TRACKS,
       getSettings: () => this.settings,
       setSettings: value => this.applySettings(value),
       randomStage,
@@ -254,6 +258,7 @@ class Rally {
       resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.carMedals.reset(); this.career.reset(); this.season.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => { if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options); },
+      final: () => { const r = this.requested, at = this.results?.standing; if (r && at) void this.start(r.spec, { ...r.options, cross: { heat: false, grid: at.place } }); },
       quit: to => this.quit(undefined, to),
       watchReplay: () => this.watchReplay(),
       replay: command => this.replayCommand(command),
@@ -444,7 +449,7 @@ class Rally {
   /** the test or rally of the career that is being driven */
   private get job(): string | null { return this.requested?.options.career ?? null; }
   /** the page this run was started from */
-  private get door(): 'privateer' | 'career' | 'rwc' | 'menu' { return this.hired ? 'privateer' : this.job ? 'career' : this.requested?.options.rwc !== undefined ? 'rwc' : 'menu'; }
+  private get door(): 'privateer' | 'career' | 'rwc' | 'tracks' | 'menu' { return this.requested?.options.cross ? 'tracks' : this.hired ? 'privateer' : this.job ? 'career' : this.requested?.options.rwc !== undefined ? 'rwc' : 'menu'; }
   private rwcView(): RwcView {
     const s = this.season, take = () => { const car = s.on?.car; if (car && car !== this.settings.car) this.applySettings({ ...this.settings, car }); };
     return { roads: s.roads, get on() { return s.on; }, get next() { return s.next; }, get count() { return s.count; }, get won() { return s.won; }, get last() { return s.last; }, begin: car => s.begin(car), giveUp: () => s.giveUp(), enter: () => { s.look(); s.prize(); take(); } };
@@ -540,8 +545,8 @@ class Rally {
       const sounds = this.audio.prepare(spec.place, spec.id).catch(error => console.warn('Stage audio unavailable', error));
       const [loaded] = await Promise.all([this.stages.load(spec), this.prepare()]);
       if (request !== this.request || this.error) return;
-      const car = this.build(loaded), choice = this.choice();
-      if (loaded !== this.current) {
+      const { cross } = this.requested?.options ?? {}, run = race && loaded.stage.road.lap ? forRace(loaded, cross?.heat ? HEAT : 99) : loaded, car = this.build(run), choice = this.choice();
+      if (loaded.ground !== this.current?.ground) {
         this.worldBusy = true;
         this.stages.report(0.74, 'Preparing the picture');
         try {
@@ -569,14 +574,14 @@ class Rally {
       if (request !== this.request && !this.error && this.screen !== 'loading' && this.stale()) this.installCar(this.build(loaded)); // given up meanwhile: behind the menu it goes on here, in a car that knows this road
       if (request !== this.request || this.error) return;
       // Let the menu show the scenery while audio is prepared.
-      this.installCar(choice === this.choice() ? car : this.build(loaded));
+      this.current = run; this.installCar(choice === this.choice() ? car : this.build(run));
       this.phase = 'menu'; this.unveil = 12;
       this.stages.report(0.96, 'Checking the sound');
       await sounds;
       if (request !== this.request || this.error) return;
       this.stages.report(1, 'Ready');
       if (race && this.duel?.racing) { this.ui.loadingProgress(1, 'Waiting for the other player', true); this.waiting = loaded; this.duel.loaded(loaded.stage.road.length); }
-      else if (race) this.begin(loaded);
+      else if (race) this.begin(run);
       this.later(loaded.stage.spec);
     }).catch(error => {
       if (request !== this.request) return;
@@ -633,9 +638,18 @@ class Rally {
   /** who drives in the menus, and home from the finish */
   private chauffeur() { return createBot(this.current!.stage, 0.78, this.activeCar, this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal)); }
 
+  /** how quick the player is on a circuit: by the last race there, or their best time; on a new one by how they do on the roads of the rallies. null: nobody knows */
+  private formOn(stage: StageData): number | null {
+    const { spec } = stage, best = this.records.get(recordKey(spec, this.activeReal))?.best, last = this.lastForm.get(spec.id); if (last || best) return Math.max(last ?? 0, best ? formOf({ ...stage, road: { ...stage.road, length: stage.whole ?? stage.road.length } }, best) - 0.01 : 0);
+    if (this.lastForm.size) return [...this.lastForm.values()].at(-1)! - 0.03; const all = MEASURED.flatMap(s => { const r = this.records.get(recordKey(s, this.activeReal)), m = r && knownMedals(s); return r && m ? [m.gold / 1.055 / r.best] : []; }).sort((a, b) => a - b);
+    return all.length > 2 ? all[all.length >> 1]! - 0.04 : null; // the first race on a new circuit nobody drives as well as a road they know
+  }
+  private readonly lastForm = new Map<string, number>();
+  /** where the player stands on the grid of a circuit: at the back in a heat, and in the final where the heat has put them */
+  private get slot(): number { const { cross } = this.requested?.options ?? {}; return cross && !cross.heat ? clamp(cross.grid, 1, 5) - 1 : 4; }
   /** two cars stand side by side, one car in the middle, and nobody is put down on top of somebody else */
   private lane(s: number): number {
-    if (this.pack.length && s < 20) return GRID[4]![1];
+    if (this.pack.length && s < 20) return GRID[this.slot]![1];
     const { foe } = this, side = this.duel?.racing ? this.duel.lane : !this.against ? 0 : s < 20 ? -LANE : foe && Math.abs(foe.car.s - s) < 7 ? foe.car.d > 0 ? -1.8 : 1.8 : 0;
     if (!side) return 0;
     const { road } = this.current!.stage, i = clamp(Math.round(s - road.s0), 0, road.count - 1);
@@ -657,7 +671,7 @@ class Rally {
     this.record = this.job ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     this.foe = this.against && this.world!.company ? new FoeDriver(this.against, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal, this.record?.best) : null;
-    this.field = this.pack.length ? new Field(this.pack, stage, loaded.ground, temperFor(this.settings, this.beaten), this.activeReal) : null;
+    this.field = this.pack.length ? new Field(this.pack, stage, loaded.ground, temperFor(this.settings, this.beaten, this.formOn(stage)), this.activeReal, this.slot) : null; if (this.field) this.vehicle!.place(...(GRID[this.slot] as [number, number]));
     const packed = this.memoryGhost?.id === id ? this.memoryGhost.data : this.records.ghost(id);
     this.ghost = this.requested?.options.ghost && !this.foe ? Ghost.open(packed, stage.road, stage.spec) : null;
     this.calls = new Calls(stage.notes);
@@ -678,7 +692,7 @@ class Rally {
   /** Something has happened that is worth a word when there is time for it */
   private remark(kind: Remark): void { if (this.settings.coDriver !== 'off' && this.phase === 'running') this.calls?.remark(kind, this.clock); }
 
-  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'rwc' | 'menu' = two ? 'two' : this.door): void {
+  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'rwc' | 'tracks' | 'menu' = two ? 'two' : this.door): void {
     if (this.hired && this.phase === 'running') this.privateer.retire(this.toll);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
@@ -817,6 +831,7 @@ class Rally {
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.car, drivers[i]!.who.car, NEWS, i); this.field.step(STEP, car, this.activeCar); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS); this.foe.step(STEP, car, this.activeCar); }
+    if (this.laps) vehicle.turnOff(state === 'running' && this.aids.lane > 0 && this.laps.due(car));
     vehicle.step(STEP, controls, this.events);
 
     if (live && (state === 'intro' || state === 'countdown')) { /* see raceTime */ }
@@ -916,7 +931,7 @@ class Rally {
     this.splitTimes.push(time);
     this.split(stage.splits.length, time, true);
     if (this.tape.duration < time) this.tape.push(pose, time, this.replayCut);
-    const { job } = this, medals = roadMedals(stage.medals, this.activeReal), standing = this.field?.table('You', time) ?? null, medal = job ? null : standing ? ([null, 'gold', 'silver', 'bronze'] as const)[standing.place] ?? null : awardMedal(time, medals), isRecord = !job && (!record || time < record.best);
+    const { job } = this, medals = roadMedals(stage.medals, this.activeReal), heat = !!this.requested!.options.cross?.heat, standing = this.field?.table('You', time, heat) ?? null, medal = job || heat ? null : standing ? ([null, 'gold', 'silver', 'bronze'] as const)[standing.place] ?? null : awardMedal(time, medals), isRecord = !job && !heat && (!record || time < record.best);
     const fixed = STAGES.findIndex(s => s.id === spec.id);
     this.results = {
       spec, time, penalty: late, medal, medals, standing,
@@ -929,11 +944,15 @@ class Rally {
       const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0 }, this.toll) ?? undefined;
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
-    const wanted = job ? null : platinumOf(spec, this.activeReal), shone = !!wanted && time <= wanted, first = shone && !record?.platinum, platinum = first ? wanted : record?.platinum;
+    if (standing) this.lastForm.set(spec.id, formOf(stage, time));
+    if (heat) { this.audio.music('results'); this.ui.go('results', this.results); return; } // it only says where one stands in the final
+    // on a circuit the best place counts, whenever that was, and the best time beside it
+    if (standing && record && gradeOf(medal) !== gradeOf(record.medal)) { const best = Math.max(gradeOf(medal), gradeOf(record.medal)), id = recordKey(spec, this.activeReal); this.records.save(id, { best: Math.min(time, record.best), medal: ([null, 'bronze', 'silver', 'gold'] as const)[best]!, splits: isRecord ? this.splitTimes.slice() : record.splits }, this.records.ghost(id)); }
+    const wanted = job || standing ? null : platinumOf(spec, this.activeReal), shone = !!wanted && time <= wanted, first = shone && !record?.platinum, platinum = first ? wanted : record?.platinum;
     // a car with fans may win it too, but the island asks for one without
     const fair = record?.platinum && record.fair !== false || shone && !CAR_SPEC[this.activeCar].fan, honour = platinum && { platinum, fair }; if (platinum) this.results.platinum = { time: platinum, first };
-    if (isRecord) {
-      const ghost = packGhost(this.tape, stage.road, spec, this.activeCar);
+    if (isRecord && !(standing && record && gradeOf(medal) !== gradeOf(record.medal))) {
+      const ghost = standing ? null : packGhost(this.tape, stage.road, spec, this.activeCar);
       const id = recordKey(spec, this.activeReal);
       this.memoryGhost = ghost ? { id, data: ghost } : null;
       this.records.save(id, { best: time, medal, ...honour, splits: this.splitTimes.slice() }, ghost);

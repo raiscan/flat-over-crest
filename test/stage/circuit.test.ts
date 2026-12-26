@@ -1,6 +1,7 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
 import { FORGOTTEN, Laps } from '../../src/game/laps.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
 import { SOGGY } from '../../src/stage/place/soggy.ts';
@@ -43,3 +44,9 @@ test('nothing solid stands on the road or on the longer way, and a board says wh
   for (let i = 0; i < segments.length; i += 7) for (const q of [0, 0.5, 1]) for (const r of [stage.road, stage.joker!]) expect(clear(r, segments[i]! + (segments[i + 2]! - segments[i]!) * q, segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q)).toBeGreaterThan(0.2);
   const boards = stage.props.filter(p => p.type === 'joker_R'); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'duck').length).toBeGreaterThan(3);
 });
+
+test('whoever only holds "go" and has the car do the rest is taken the longer way, once, and is not punished', () => {
+  const v = createVehicle(stage, ground, 'vesper'), c = v.state, rules = new Laps(stage), in_: number[] = []; let t = 0; v.setAids(LEVELS.full); v.setAutoGears(true); v.place(1, 0);
+  while (c.s < stage.road.length && t < 400) { v.turnOff(rules.due(c)); v.step(1 / 240, { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); t += 1 / 240; if (rules.step(c) === 'joker') in_.push(rules.lap); }
+  expect(t).toBeLessThan(300); expect(in_).toEqual([2]); expect(rules.penalty).toBe(0);
+}, 60000);

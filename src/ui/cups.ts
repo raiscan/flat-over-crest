@@ -13,6 +13,7 @@ import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
 import { CUP_NAME, coins } from './format.ts';
 import { coin, darkCar, globe, icon, medalDisc, shownMedal, trophy } from './glyphs.ts';
+import { shield, type Series } from './shields.ts';
 import { Shots } from './stages.ts';
 
 export const CUPS_CSS = css`
@@ -62,6 +63,11 @@ export const CUPS_CSS = css`
 .foc-cups .two .foc-cupcard { height: 336u; } .foc-cups .two .place { height: 160u; } .foc-cups .two .car { height: 92u; } .foc-cups .two .coins .place { height: 100%; }
 .foc-cups .two .big .foc-cup { width: 136u; height: 136u; margin-left: -68u; top: 16u; } .foc-cups .two .name { top: 164u; font-size: 34u; } .foc-cups .two .got { top: 204u; } .foc-cups .two .got > * { width: 44u; height: 44u; } .foc-cups .two .got.five > * { width: 34u; height: 34u; margin-top: 5u; }
 .foc-cups .two .prize { font-size: 32u; bottom: 9u; }
+/* the two championships are the biggest: they come last, one in each row */
+.foc-cups .shelf.doors { grid-template-columns: repeat(var(--cols), 1fr) 1.55fr; } .foc-cups .doors .foc-cupcard { grid-column: auto; } .foc-cups .foc-cupcard.door { grid-column: calc(var(--cols) + 1); grid-row: calc(var(--i) - var(--n)); background: radial-gradient(circle at 50% 40%, #2a3238, #0c0f11 78%); display: grid; place-items: center; } .foc-cups .foc-cupcard.door.whole { grid-row: 1; } .foc-cups .two .foc-cupcard.door.whole { grid-row: 1 / span 2; height: auto; }
+.foc-cupcard.door .foc-shield { width: 84%; height: auto; filter: drop-shadow(0 8u 22u rgba(0,0,0,.6)); } .foc-cupcard.door .state { position: absolute; left: 0; right: 0; bottom: 14u; font: 600 30u/1 'FOC Cond', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); } .foc-cupcard.door.mine .state { color: var(--good); }
+.foc.compact .foc-cupcard.door .state { font-size: 20u; bottom: 8u; } .foc.compact .foc-cupcard.door .foc-shield { width: 74%; }
+.foc-cups .two.doors .name { font-size: 31u; white-space: nowrap; } .foc.compact .foc-cups .two.doors .name { font-size: 21u; }
 /* the short cards have no room for a car and its name: the car it is, with a lock or a tick; the line below says the name */
 .foc:not(.compact) .foc-cups .two .foc-cupcard:not(.coins) .prize { left: auto; right: 9u; width: 46u; height: 46u; border-radius: 50%; background: rgba(8,10,11,.84); font-size: 0; gap: 0; }
 .foc.compact .foc-cups .two .foc-cupcard { height: 186u; } .foc.compact .foc-cups .two .place { height: 96u; } .foc.compact .foc-cups .two .car { display: none; } .foc.compact .foc-cups .two .coins .place { height: 100%; }
@@ -145,21 +151,27 @@ export class CupsScreen implements Screen {
   private note = h('p', 'foc-note rise');
   /** three cars in the dark; what is won comes into the light */ private secrets = h('div', 'foc-secrets rise');
   private cards: { id: CupId; el: HTMLElement; cup: HTMLElement; got: HTMLElement; prize: HTMLElement }[];
-  private index = 0;
+  /** the championships, each behind its shield */ private doors: { series: Series; el: HTMLElement; state: HTMLElement }[];
+  /** counts the cups first, then the shields */ private index = 0;
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx); this.note.style.setProperty('--i', '8');
+    const series: Series[] = ['rwc'], press = (el: HTMLElement, i: number) => {
+      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
+      el.addEventListener('click', () => { if (ctx.device === 'touch' && this.index !== i) this.focus(i); else { this.focus(i, false); this.go(); } });
+    };
+    this.doors = series.map((q, i) => { const state = h('div', 'state'), el = h('button', 'foc-cupcard door rise' + (series.length < 2 ? ' whole' : ''), shield(q), state); el.type = 'button'; el.style.setProperty('--i', String(CUPS.length + i + 1)); el.style.setProperty('--n', String(CUPS.length)); press(el, CUPS.length + i); return { series: q, el, state }; });
     this.cards = CUPS.map((id, i) => {
       const place = h('div', 'place'), car = h('div', 'car'), cup = h('div', 'big'), got = h('div', 'got' + (id === 'all' ? ' five' : '')), prize = h('div', 'prize');
       const prizeCar = PRIZE[id], el = h('button', 'foc-cupcard rise' + (prizeCar ? '' : ' coins'), place, car, cup, h('div', 'name', CUP_NAME[id]), got, prize); el.type = 'button'; el.style.setProperty('--i', String(i + 1));
-      el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
-      el.addEventListener('click', () => { if (ctx.device === 'touch' && this.index !== i) this.focus(i); else { this.focus(i, false); this.go(); } });
+      press(el, i);
       Shots.url(ctx.host.stages.find(s => s.place === id)?.id ?? 'jarvi-2').then(url => { place.style.backgroundImage = `url(${url})`; }, () => { /* dark, then */ }); if (prizeCar) carPhoto(prizeCar, car);
       return { id, el, cup, got, prize };
     });
-    const n = CUPS.length, shelf = h('div', 'shelf' + (n > 7 ? ' two' : n > 6 ? ' many' : ''), ...this.cards.map(c => c.el)); shelf.style.setProperty('--cols', String(n > 7 ? Math.ceil(n / 2) : n));
+    const n = CUPS.length, cols = this.cols = n > 7 ? Math.ceil(n / 2) : n, shelf = h('div', 'shelf doors' + (n > 7 ? ' two' : n > 6 ? ' many' : ''), ...this.cards.map(c => c.el), ...this.doors.map(c => c.el)); shelf.style.setProperty('--cols', String(cols));
     this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Race / Cups', this.purse.el), shelf, this.note, this.secrets, this.prompts.el));
     this.refresh();
   }
+  private cols: number;
   private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => shownMedal(this.ctx.host.record(s.id))); }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Go there' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
@@ -169,11 +181,12 @@ export class CupsScreen implements Screen {
       add(got, id === 'all' ? FIRST.map(p => trophy(purse.cups[p])) : this.medals(id).map(m => medalDisc(m)));
       add(prize, car ? [icon(mine ? 'check' : 'lock'), CAR_SPEC[car].name] : mine ? [icon('check'), 'Golden'] : [coin(), String(CUP_PAY[3] - CUP_PAY[grade])]);
     }
+    for (const { el, state } of this.doors) { const { on, won, roads } = this.ctx.host.rwc, golds = Object.keys(on?.times ?? {}).length; toggle(el, 'mine', !!won); setText(state, on ? `${golds} of ${roads.length} gold` : won ? 'Won!' : ''); }
     this.focus(this.index, false);
   }
   private focus(i: number, sound = true): void {
-    i = (i + CUPS.length) % CUPS.length; if (sound && i !== this.index) this.ctx.host.sound('move'); this.index = i;
-    this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); setText(this.note, this.words(CUPS[i]!));
+    const d = CUPS.length, n = d + this.doors.length; i = (i + n) % n; if (sound && i !== this.index) this.ctx.host.sound('move'); this.index = i;
+    this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.doors.forEach((c, k) => toggle(c.el, 'is-focus', d + k === i)); setText(this.note, i < d ? this.words(CUPS[i]!) : 'The Rally World Cup: every road, one car, and gold on all of them.');
   }
   private words(id: CupId): string {
     const { purse } = this.ctx.host, grade = purse.cups[id], car = PRIZE[id], { name, soon } = car ? CAR_SPEC[car] : { name: '', soon: false }, left = id === 'all' ? FIRST.filter(p => !purse.cups[p]).length : this.medals(id).filter(m => !m).length;
@@ -184,13 +197,17 @@ export class CupsScreen implements Screen {
   }
   /** to the road that is still missing something */
   private go(): void {
-    const { host } = this.ctx, id = CUPS[this.index]!, place = id !== 'all' ? id : FIRST.reduce((a, b) => (host.purse.cups[b] < host.purse.cups[a] ? b : a));
+    const { host } = this.ctx, id = CUPS[this.index]; if (!id) { host.sound('select'); this.ctx.open('rwc'); return; }
+    const place = id !== 'all' ? id : FIRST.reduce((a, b) => (host.purse.cups[b] < host.purse.cups[a] ? b : a));
     const roads = host.stages.filter(s => s.place === place), grade = (s: StageSpec) => gradeOf(host.record(s.id)?.medal);
     host.sound('select'); this.ctx.consider(roads.reduce((a, b) => (grade(b) < grade(a) ? b : a))); this.ctx.open('stages', true);
   }
   nav(input: NavInput): void {
-    if (input === 'left' || input === 'up') this.focus(this.index - 1);
-    else if (input === 'right' || input === 'down') this.focus(this.index + 1);
+    const n = CUPS.length, k = this.index - n;
+    if (input === 'left') this.focus(this.index - 1); else if (input === 'right') this.focus(this.index + 1);
+    else if (input === 'up' || input === 'down') { // to the other row
+      const way = input === 'up' ? -1 : 1, to = this.index + way * (k < 0 ? this.cols : 1); if (k < 0 ? to >= 0 && to < n : to >= n && to < n + this.doors.length) this.focus(to);
+    }
     else if (input === 'ok') this.go();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }
   }

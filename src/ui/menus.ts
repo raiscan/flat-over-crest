@@ -222,8 +222,8 @@ abstract class Doors implements Screen {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     this.el = h('div', 'foc-screen foc-menu', h('div', 'foc-shade left'),
       h('div', 'foc-safe', ...head, h('div', 'body', this.list.el, this.list.blurb), this.purse.el, this.mine, this.prompts.el));
-    for (const { shield: q } of items) if (q) this.shields.set(q, this.el.appendChild(shield(q)));
-    this.list.chosen = item => { for (const [q, el] of this.shields) toggle(el, 'on', q === item.shield); }; this.list.focus(0, false);
+    for (const { shields } of items) for (const q of shields ?? []) this.shields.set(q, this.el.appendChild(shield(q)));
+    this.list.chosen = item => { for (const [q, el] of this.shields) toggle(el, 'on', !!item.shields?.includes(q)); }; this.list.focus(0, false);
     this.mine.type = 'button'; this.mine.style.setProperty('--i', '6'); this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
     this.refresh();
   }
@@ -258,10 +258,10 @@ export class RaceMenu extends Doors {
   constructor(ctx: Ctx) {
     super(ctx, [
       { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
+      ...(ctx.host.tracks.length ? [{ name: 'Rallycross', blurb: 'Five cars, four laps, and one long way round.', act: () => ctx.open('tracks') }] : []),
       ...(ctx.host.privateer.on ? [] : [{ name: 'Rival', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
-      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', shield: 'rwc', act: () => ctx.open('rwc') },
-      { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
+      { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ['rwc'], act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');

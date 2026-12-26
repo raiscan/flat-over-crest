@@ -1,8 +1,9 @@
 import { beforeAll, expect, test } from 'bun:test';
 import type { Controls, Ground, SimEvent, StageData } from '../../src/contracts.ts';
-import { Field, GRID, temperFor } from '../../src/game/field.ts';
+import { Field, GRID, formOf, temperFor } from '../../src/game/field.ts';
 import { NEWS } from '../../src/game/foe.ts';
 import { fork, Laps } from '../../src/game/laps.ts';
+import { shorter } from '../../src/stage/circuit.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
@@ -13,7 +14,7 @@ let stage: StageData, ground: Ground; beforeAll(async () => { stage = await gene
 
 /** a whole race of five; the player is driven at this share of the speed there is, and takes the longer way in the second lap */
 function race(skill: number) {
-  const field = new Field(FOUR, stage, ground, { pace: skill, wait: 0.6, spurt: 0.93, back: 0 }), me = createVehicle(stage, ground, 'vesper'), c = me.state, bot = createBot(stage, 0.92), side = createBot({ ...stage, road: stage.joker! }, 0.92), rules = new Laps(stage), { from, to } = fork(stage)!, L = stage.road.lap!, events: SimEvent[] = [];
+  const field = new Field(FOUR, stage, ground, { pace: skill, wait: 0.6, spurt: 0.93, back: 0, grip: 1 }), me = createVehicle(stage, ground, 'vesper'), c = me.state, bot = createBot(stage, 0.92), side = createBot({ ...stage, road: stage.joker! }, 0.92), rules = new Laps(stage), { from, to } = fork(stage)!, L = stage.road.lap!, events: SimEvent[] = [];
   const step = (controls: Controls) => { field.drivers.forEach((f, i) => me.meet(f.car, f.who.car, NEWS, i)); field.step(STEP, c, 'vesper'); me.step(STEP, controls, events); }; me.setAutoGears(true); me.place(...(GRID[4] as [number, number])); me.setHeld(true);
   for (let i = 0; i < 60; i++) step(still); me.setHeld(false); field.go(); let t = 0, home = 0, wide = 0, stuck = 0, far = 0;
   while (t < 450 && (!home || field.drivers.some(f => f.time === null))) {
@@ -39,4 +40,10 @@ test('how good the others are goes by the driving help, and a little by who won 
   const at = (help: 'full' | 'strong' | 'medium' | 'off', lost = 0) => temperFor({ help, aids: LEVELS.off }, lost); expect(at('off').wait).toBeLessThan(at('medium').wait); expect(at('off').spurt).toBeGreaterThan(at('strong').spurt); // without help nobody waits
   for (const help of ['full', 'strong', 'medium', 'off'] as const) { expect(at(help, 2).pace).toBeLessThan(at(help).pace); expect(at(help, -2).pace).toBeGreaterThan(at(help).pace); expect(at(help, 40).pace).toBe(at(help, 4).pace); }
   expect(temperFor({ help: 'custom', aids: LEVELS.medium }, 0)).toEqual(at('medium')); expect(temperFor({ help: 'custom', aids: LEVELS.off }, 0)).toEqual(at('off'));
+});
+
+test('once they know how quick somebody is they go by that: slower company for the slow, better tyres for whoever is quicker than the computer', () => {
+  const at = (form: number | null, help: 'strong' | 'full' = 'strong') => temperFor({ help, aids: LEVELS.off }, 0, form), quick = formOf({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 206.81), slow = formOf({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 300);
+  expect(quick).toBeGreaterThan(1.03); expect(slow).toBeLessThan(0.8); expect(at(quick).pace).toBeGreaterThan(at(null).pace); expect(at(quick).grip).toBeGreaterThan(1.1); expect(at(quick).grip).toBeLessThan(1.23); expect(at(slow).pace).toBeLessThan(at(0.9).pace); expect(at(slow).grip).toBe(1); expect(at(0.9, 'full').pace).toBeLessThan(at(0.9).pace);
+  const heat = shorter({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 3); expect(heat.road.length).toBe(3000); expect(Math.abs(formOf(heat, 206.81 * 0.75 + 1) - quick)).toBeLessThan(0.02); // three laps tell as much as four
 });

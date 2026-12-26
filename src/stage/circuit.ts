@@ -62,6 +62,12 @@ export function longer(once: RoadData, lane: Branch): RoadData {
   for (let q = 1; q < n; q++) { const i = from + RUN_UP + q, w = q * step; out.x[i] = at(lane.x, w); out.y[i] = at(lane.y, w); out.z[i] = at(lane.z, w); out.psi[i] = at(lane.psi, w) + whole; out.k[i] = (at(lane.psi, w + 3) - at(lane.psi, w - 3)) / 6; out.grade[i] = (at(lane.y, w + 1) - at(lane.y, w - 1)) / 2; out.bank[i] = 0; out.halfL[i] = out.halfR[i] = lane.half; out.surface[i] = Surface.Gravel; }
   return out;
 }
+/** laps of a heat; the final has as many as the circuit says */
+export const HEAT = 3;
+/** the same circuit for a shorter race: the road just ends sooner */
+export function shorter(stage: StageData, laps: number): StageData {
+  const { lap } = stage.road; if (!lap || laps * lap >= stage.road.length) return stage; const length = laps * lap; return { ...stage, whole: stage.road.length, road: { ...stage.road, length }, joker: stage.joker && { ...stage.joker, length }, splits: stage.splits.filter(s => s < length) };
+}
 /** what the generator has made of one lap, for a race over so many */
 export function overLaps(stage: StageData, lane: Branch, laps: number): StageData {
   const once = stage.road, L = once.length; return { ...stage, once, road: unroll(once, laps), joker: unroll(longer(once, lane), laps), splits: Array.from({ length: laps - 1 }, (_, i) => (i + 1) * L), notes: [] };

@@ -50,7 +50,7 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
   | 'career' | 'privateer' | 'rwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
@@ -166,6 +166,7 @@ export interface StartOptions {
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
   /** a road of the RWC: the number of the season it is driven for */ rwc?: number;
+  /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number };
 }
 
 // ---------------------------------------------------------------------------------------------- driving
@@ -214,7 +215,7 @@ export interface HudFrame {
   race?: { place: number; of: number; lap: number; laps: number; joker: boolean } | null;
 }
 /** how a race on a circuit ended: the player's place, and everybody in order */
-export interface Standing { place: number; table: { name: string; time: number; you: boolean }[] }
+export interface Standing { /** only the heat: no medal yet, but the place on the grid */ heat: boolean; place: number; table: { name: string; time: number; you: boolean }[] }
 
 /** A split point or the finish has been passed. */
 export interface SplitEvent {
@@ -384,6 +385,7 @@ export interface RwcView {
 export interface UIHost {
   /** the fixed stages, two per place, in playing order */
   readonly stages: StageSpec[];
+  /** the rallycross circuits */ readonly tracks: StageSpec[];
 
   getSettings(): Settings;
   /**
@@ -407,6 +409,7 @@ export interface UIHost {
 
   /** The player chose to drive. The host answers with ui.go('loading', { spec }). */
   startStage(spec: StageSpec, options: StartOptions): void;
+  /** after a heat: the final, from the place it has brought */ final(): void;
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */

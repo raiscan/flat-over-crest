@@ -31,6 +31,7 @@ import { SETUP_CSS, SetupScreen } from './setup.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
+import { TRACKS_CSS, TracksScreen } from './tracks.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
 import { TWO_CSS, TwoScreen } from './two.ts';
 
@@ -62,7 +63,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -143,6 +144,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const results = new ResultsScreen(ctx, {
     next: spec => { prepare(drive(spec)); host.quit('ready'); },
     season: () => { const next = rwcPlan(ctx); if (next) { prepare(next); host.quit('ready'); } else { unveil(); host.quit(); } },
+    final: () => host.final(),
     replay: () => host.watchReplay(),
     retry: () => host.retry(),
     quit: () => host.quit(),
@@ -156,6 +158,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'who': return new WhoScreen(ctx);
       case 'menu': return new MainMenu(ctx);
       case 'race': return new RaceMenu(ctx);
+      case 'tracks': return new TracksScreen(ctx);
       case 'stages': return new StagesScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));

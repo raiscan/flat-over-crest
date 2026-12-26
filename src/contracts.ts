@@ -17,8 +17,10 @@ export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = ['soggy'];
-export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p));
+export const UNFINISHED: readonly PlaceId[] = [];
+/** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
+export const CIRCUITS: readonly PlaceId[] = ['soggy'];
+export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
 /** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
 export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
 
@@ -212,7 +214,7 @@ export interface StageData {
   spec: StageSpec;
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre) */
-  once?: RoadData; joker?: RoadData;
+  once?: RoadData; joker?: RoadData; /** metres of the longest race there, when this is a shorter one */ whole?: number;
   terrain: TerrainData;
   scatter: ScatterGroup[];
   props: PropPlacement[];
@@ -349,6 +351,8 @@ export interface Vehicle {
   place(s: number, d?: number, again?: boolean, fast?: number): void;
   /** null, as at the beginning: what the computer drives with. The medal times come from there */
   setAids(aids: Aids | null): void;
+  /** on a circuit: the help with steering and braking goes the longer way at the next fork */
+  turnOff(on: boolean): void;
   setAutoGears(on: boolean): void;
   /** held on the start line: engine can rev but the car does not move */
   setHeld(on: boolean): void;

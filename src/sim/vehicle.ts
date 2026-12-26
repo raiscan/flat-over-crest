@@ -36,7 +36,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
+  /** the same helpers for the longer way of a circuit, and whether they mean to go there next */
+  const aside = stage.joker ? { ...stage, road: stage.joker } : null, coachAside = aside && createBot(aside,steering.easySkill,id,tuning); let turning = false;
   const ace = createBot(stage,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
+  const aceAside = aside && createBot(aside,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
   const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
   const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);
@@ -228,7 +231,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     if (!held) flick(input.steer,input.throttle,slip,events);
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
     if ((feel.lane || feel.pedals) && car.gear > 0 && !input.handbrake && !held) {
-      const guide = coach.control(car,dt);
+      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt);
       const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick));
       stick = lerp(stick,guide.steer,bias);
       if (feel.pedals && speed > steering.helpSpeed) {
@@ -238,7 +241,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
     const { ease } = feel;
     if (ease && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
-      const best = ace.pace(car);
+      const best = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car);
       pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
@@ -378,6 +381,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   return {
     state:car, place,
     setAids(aids) { feel = feelOf(tuning,aids); },
+    turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     meet(other, kind = id, lag = 0, seat = 0) {
       if (!other) { contacts.others[seat] = null; return; }

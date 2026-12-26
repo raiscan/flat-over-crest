@@ -14,8 +14,13 @@ export class Laps {
   readonly of: number;
   /** the lap somebody is in, from 1 */ lap = 1;
   /** how often the longer way was taken */ jokers = 0;
-  /** in which lap that was */ private last = 0; private readonly middle: number;
-  constructor(private readonly stage: StageData) { this.of = stage.road.lap ? Math.round(stage.road.length / stage.road.lap) : 1; const f = fork(stage); this.middle = f ? (f.from + f.to) / 2 : 0; }
+  /** in which lap that was */ private last = 0; private readonly middle: number; private readonly fork: ReturnType<typeof fork>;
+  constructor(private readonly stage: StageData) { this.of = stage.road.lap ? Math.round(stage.road.length / stage.road.lap) : 1; const f = this.fork = fork(stage); this.middle = f ? (f.from + f.to) / 2 : 0; }
+
+  /** Whoever has the car steer for them cannot turn off by themselves: from the second lap on the help has to do it, until the joker is taken */
+  due(car: VehicleState): boolean {
+    const { fork: f } = this, { lap } = this.stage.road; if (!f || !lap || this.jokers || this.lap < Math.min(2, this.of)) return false; const q = car.s - (this.lap - 1) * lap; return q > f.from - 60 && q < f.to + 8;
+  }
 
   /** after every step: what has just happened */
   step(car: VehicleState): 'joker' | 'lap' | null {
