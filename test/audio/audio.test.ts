@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARS, FIRST, PLACES } from '../../src/contracts';
+import { CARS, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
 import { engineVoices, makeEngineModel } from '../../src/audio/engine-model';
@@ -126,7 +126,7 @@ describe('horns', () => {
   test('every car has its own horn, and none is louder than the others', () => {
     const sounds = new Set(CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join()));
     expect(sounds.size).toBe(CARS.length);
-    for (const car of CARS) {
+    for (const car of GARAGE) {
       const spec = HORNS[car];
       if (!spec.chord.length) continue; // the tractor bellows, the ice-cream van plays a tune: how loud those are was measured by itself
       let power = 0;
@@ -187,13 +187,13 @@ describe('engine pressure model', () => {
     const same = new Float32Array(out.length);
     const sameInner = new Float32Array(out.length);
     const fingerprints = new Set<number>();
-    for (const car of CARS) {
+    for (const car of GARAGE) {
       makeEngineModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
       expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e4));
     }
-    expect(fingerprints.size).toBe(CARS.length);
+    expect(fingerprints.size).toBe(GARAGE.length);
     makeEngineModel(rate, engineVoices.dorata).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
     makeEngineModel(rate, engineVoices.dorata).render(same, sameInner, 5100, 0.91, 0, 220, false, 1);
     expect(same).toEqual(out);
