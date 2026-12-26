@@ -32,6 +32,7 @@ export const MEDALS: Record<string, readonly [number, number, number]> = {
   'croc-1': [235.63, 291.09, 627.86],
   'turnip-1': [239.18, 295.32, 593.57],
   'globe-1': [259.94, 321.95, 593.57],
+  'kettle-1': [223.97, 276.45, 622.14],
 };
 
 /** seconds for platinum, which is there with "Real cars" only: three quarters of the way from gold to a nearly perfect drive in the best of the rally cars. No page speaks of it before somebody has been that quick. Written by tools/medals.ts */

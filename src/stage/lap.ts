@@ -41,7 +41,7 @@ const straightest = (list: Point[], from: [number, number]) => { let best = 0, f
 export interface Lap { route: Route; stretches: Stretch[]; /** the scale of the map */ k: number; /** the middle of the road every 16 m, for whoever wants to know how far away it is */ x: Float64Array; z: Float64Array; /** where the bridge is */ bridge: number; /** crests on which the car goes light: middle, half length, height */ crests: [number, number, number][] }
 
 /** one bend between two straights: how much of them it takes, for the bend as `corner` makes it */
-function tangent(segs: Seg[], angle: number): number {
+export function tangent(segs: Seg[], angle: number): number {
   let x = 0, z = 0, a = 0; for (const g of segs) { const n = Math.max(1, Math.round(g.len / 0.5)), d = g.len / n; for (let i = 0; i < n; i++) { const k = g.k0 + (g.k1 - g.k0) * (i + 0.5) / n, m = a + k * d * 0.5; x += dsin(m) * d; z += dcos(m) * d; a += k * d; } }
   return z - Math.abs(x) * dcos(angle) / dsin(angle);
 }

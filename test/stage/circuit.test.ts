@@ -40,7 +40,7 @@ for (const spec of TRACKS) describe(spec.name, () => {
   test('part of it is hard and part is loose, for the wheels as for the eye; the longer way is loose and belongs to nobody else', () => {
     const at = (r: StageData['road'], s: number) => ground.sample(r.x[s + UP]!, r.z[s + UP]!, hit).surface, earth = plan.earth ?? Surface.Gravel, wet: number[] = [Surface.Water, Surface.Mud, Surface.Wood];
     expect(at(stage.road, 40)).toBe(stage.once!.surface[40 + UP] as 0); for (const [a, b, what] of plan.loose) expect([what, Surface.Mud] as number[]).toContain(at(stage.road, Math.round((a + b) / 2)));
-    for (let s = from + ease; s < to - ease; s += 5) { const i = s + UP, what = at(stage.joker!, s); if (what !== earth && !wet.includes(what)) throw new Error(`the longer way is made of ${what} at ${s}`); expect(Math.hypot(stage.joker!.x[i]! - stage.road.x[i]!, stage.joker!.z[i]! - stage.road.z[i]!)).toBeGreaterThan(plan.half + lane + 4); }
+    for (let s = from + ease; s < to - ease; s += 5) { if (stage.crossing && Math.abs(s - stage.crossing.lane) < 45) continue; /* test/game/crossing.test.ts */ const i = s + UP, what = at(stage.joker!, s); if (what !== earth && !wet.includes(what)) throw new Error(`the longer way is made of ${what} at ${s}`); expect(Math.hypot(stage.joker!.x[i]! - stage.road.x[i]!, stage.joker!.z[i]! - stage.road.z[i]!)).toBeGreaterThan(plan.half + lane + 4); }
     expect(1 / sharpest({ x: stage.joker!.x.slice(from + UP, to + UP), z: stage.joker!.z.slice(from + UP, to + UP), psi: stage.joker!.psi.slice(from + UP, to + UP), count: to - from })).toBeGreaterThan(11);
   });
 
@@ -76,6 +76,10 @@ for (const spec of TRACKS) describe(spec.name, () => {
     const shop = stage.props.find(p => p.type === 'workshop')!, c = Math.cos(shop.yaw), s = Math.sin(shop.yaw), walls: number[] = [], { segments: w } = stage.colliders; for (let i = 0; i < w.length; i += 7) { const x = (w[i]! + w[i + 2]!) / 2 - shop.x, z = (w[i + 1]! + w[i + 3]!) / 2 - shop.z; if (Math.hypot(x, z) < 6 && w[i + 6] === Hit.Building) walls.push(x * c - z * s); }
     expect(walls.sort((a, b) => a - b).map(Math.round)).toEqual([-5, 5]); for (const v of [-7, 0, 7]) for (const u of [-3.5, 0, 3.5]) { const on = ground.sample(shop.x + c * u + s * v, shop.z - s * u + c * v, hit); expect(on.surface).toBe(Surface.Wood); expect(Math.abs(on.y - shop.y)).toBeLessThan(0.08); }
     expect(stage.props.filter(p => p.type === 'star')).toHaveLength(1);
+  });
+  if (spec.place === 'kettle') test('the road runs round a crater with lava in it, and the longer way round a geyser, on the other side of the road', () => {
+    const lava = stage.props.find(p => p.type === 'lava')!, near = (r: StageData['road'], x: number, z: number, a = 0, b = L) => { let d = 1e9; for (let i = a + UP; i < b + UP; i++) d = Math.min(d, Math.hypot(r.x[i]! - x, r.z[i]! - z)); return d; }; let least = 1e9; for (let i = 0; i < lava.path!.length; i += 3) least = Math.min(least, near(stage.road, lava.path![i]!, lava.path![i + 2]!) - lava.wide![i / 3 * 2]!);
+    expect(least).toBeGreaterThan(40); expect(ground.sample(lava.path![0]!, lava.path![2]!, hit).surface).toBe(Surface.DeepWater); const g = stage.props.find(p => p.type === 'geyser')!; expect(near(stage.joker!, g.x, g.z, from, to)).toBeGreaterThan(lane + 3); expect(near(stage.joker!, g.x, g.z, from, to)).toBeLessThan(20); expect(stage.crossing!.road).toBeGreaterThan(from); expect(stage.crossing!.road).toBeLessThan(to);
   });
   if (spec.place === 'croc') test('the longer way leads over planks, water is on both sides of them, and nobody with teeth lies in the way', () => {
     const { joker, props } = stage, planks = props.filter(p => p.type === 'planks'), crocs = props.filter(p => p.type === 'beast:croc'); expect(planks.length).toBeGreaterThan(10); expect(crocs.length).toBeGreaterThan(4);

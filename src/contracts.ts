@@ -12,14 +12,14 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
 export const UNFINISHED: readonly PlaceId[] = [];
 /** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
-export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe'];
+export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
 /** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
 export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
@@ -38,7 +38,7 @@ export const LOOKS = [
   'lava_dusk', 'lava_ash',
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
-  'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night',
+  'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night', 'kettle_dusk',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -215,6 +215,7 @@ export interface StageData {
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre) */
   once?: RoadData; joker?: RoadData; /** metres of the longest race there, when this is a shorter one */ whole?: number;
+  /** the longer way of this circuit crosses the road on the level: metres along the lap to that place, for whoever is on the road and for whoever is on the longer way, and where it is */ crossing?: { road: number; lane: number; x: number; z: number };
   terrain: TerrainData;
   scatter: ScatterGroup[];
   props: PropPlacement[];
