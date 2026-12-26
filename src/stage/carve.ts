@@ -11,7 +11,7 @@ import { LATER, PLACE, type Later, type PlaceParams } from './places.ts';
 import { blur, type Track } from './profile.ts';
 import { RUN_UP } from './route.ts';
 import { nearBurn, type Burn, type BurnHit } from './water.ts';
-import { YARD } from './yard.ts';
+import { PLANKS, YARD } from './yard.ts';
 
 /** a piece of track joining the road, or anything else that is cut into the land like a road */
 export interface Branch { count: number; x: Float32Array; y: Float32Array; z: Float32Array; psi: Float32Array; half: number; /** road position of the junction, and on which side: -1 left, +1 right */ s: number; side: number; /** not a farm track but part of a circuit, where it comes back to the road: bare earth from edge to edge, and nobody closes it */ to?: number }
@@ -48,7 +48,7 @@ export class Carver {
   /** how much higher the hillside stands above the road where it was blasted or dug through a shoulder of rock */
   bluffL: Float32Array; bluffR: Float32Array;
   /** holes full of dust as fine as flour, 0..1 along the road; null where nobody has put any */ private powder: Float32Array | null = null;
-  /** a circuit is part tar, part earth */ private mixed: Later['circuit'];
+  /** a circuit is part tar, part earth, and this wet */ private mixed: Later['circuit']; private damper = SOFT; private planks: { at: number; long: number } | null = null;
   puddles: Puddle[] = []; private puddleAt: Puddle[][]; /** the water's level where a stream crosses the road */ private fordAt: Map<number, number> = new Map();
 
   constructor(public plan: Plan) {
@@ -60,9 +60,9 @@ export class Carver {
     this.line = F(); this.rut = F(); this.ridge = F(); this.braid = F(); this.wash = F(); this.damp = F(); this.berm = F();
     this.shelfL = F(); this.shelfR = F(); this.sideL = F(); this.sideR = F(); this.ditchL = F(); this.ditchR = F(); this.setL = F(); this.setR = F(); this.bankL = F(); this.bankR = F(); this.cutL = F(); this.cutR = F(); this.bluffL = F(); this.bluffR = F();
     const bend = r.k.slice(); blur(bend, 7); blur(bend, 9);
-    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit;
+    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; this.damper = mixed?.plan.damp ?? SOFT; this.planks = mixed?.plan.pond?.bridge ? mixed.plan.pond : null; const ruts = mixed?.plan.ruts ?? MUDDY;
     for (let i = 0; i < n; i++) {
-      const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), k = bend[i], rough = mixed && mixed.surface(i - RUN_UP) !== null ? MUDDY : P.rough;
+      const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), k = bend[i], rough = mixed && mixed.surface(i - RUN_UP) !== null ? ruts : P.rough;
       this.line[i] = -clamp(k * 34, -1.25, 1.25) + 0.28 * N.at(i / 47, 3.1);
       this.rut[i] = rough * (0.022 + 0.03 * saturate(0.5 + N.at(i / 31, 8.8)) + 0.02 * saturate(Math.abs(k) * 30));
       this.ridge[i] = rough * 0.045 * saturate(0.4 + 0.9 * N.at(i / 38, 12.4));
@@ -303,7 +303,7 @@ export class Carver {
         // ---- shape the land to each stretch, the nearest last. Halfway between two legs neither may win suddenly, so there both orders are mixed
         let turns = 1, share = 1; const w1 = count - 1, w2 = count - 2;
         if (count > 1 && passes[ord[w1]].main && passes[ord[w2]].main) { const near = Math.abs(bd[ord[w1]]), gap = Math.abs(bd[ord[w2]]) - near; if (gap < 5 && near > 4.5 && near < 60) { turns = 2; share = 0.5 + 0.5 * smoothstep(0, 5, gap) * 1; share = lerp(1, share, smoothstep(4.5, 6.5, near)); } }
-        let lane = 0, laneY = 0; const h1 = h, wet1 = wet, growth1 = growth, canopy1 = canopy, rock1 = rock; let hA = 0, wetA = 0, growthA = 0, canopyA = 0, rockA = 0;
+        let lane = 0, laneY = 0, laneAt = 0, wood = false; const h1 = h, wet1 = wet, growth1 = growth, canopy1 = canopy, rock1 = rock; let hA = 0, wetA = 0, growthA = 0, canopyA = 0, rockA = 0;
         for (let turn = 0; turn < turns; turn++) {
         if (turn) { hA = h; wetA = wet; growthA = growth; canopyA = canopy; rockA = rock; h = h1; wet = wet1; growth = growth1; canopy = canopy1; rock = rock1; const v = ord[w1]; ord[w1] = ord[w2]; ord[w2] = v; }
         for (let w = 0; w < count; w++) {
@@ -316,7 +316,7 @@ export class Carver {
             const hi = y + 0.12 + 0.75 * Math.max(0, e - 0.9), lw = y - 0.1 - 0.6 * Math.max(0, e - 0.5); let t = smax(smin(h, hi, 0.4 * soft), lw, 0.4 * soft);
             // two worn wheel tracks with grass between them
             let r = y - 0.04 * (d / b.half) ** 2; if (fine === 1) r += -0.05 * Math.max(bell((d - 0.8) / 0.4), bell((d + 0.8) / 0.4)) + 0.02 * n1.at(x / 1.6, z / 1.6);
-            const mixIn = smoothstep(b.half - 0.1, b.half + 1.1, ad); if (b.to !== undefined) { r = y - 0.05 * (d / b.half) ** 2; if (fine > 0) { const w = d + 0.9 * n1.at(a / 23, 4.4); r += fine * (-0.045 * Math.max(bell((w - 0.8) / 0.45), bell((w + 0.8) / 0.45)) + 0.02 * n1.at(x / 1.6, z / 1.6)); } if (1 - mixIn > lane) { lane = 1 - mixIn; laneY = r; } } h = lerp(r, t, mixIn);
+            const mixIn = smoothstep(b.half - 0.1, b.half + 1.1, ad); if (b.to !== undefined) { r = y - 0.05 * (d / b.half) ** 2; if (fine > 0) { const w = d + 0.9 * n1.at(a / 23, 4.4); r += fine * (-0.045 * Math.max(bell((w - 0.8) / 0.45), bell((w + 0.8) / 0.45)) + 0.02 * n1.at(x / 1.6, z / 1.6)); } if (this.planks && Math.abs(a - this.planks.at) <= this.planks.long + 1) r = y; if (1 - mixIn > lane) { lane = 1 - mixIn; laneY = r; laneAt = a; } } h = lerp(r, t, mixIn);
             const k = 1 - mixIn; growth = lerp(growth, 0.45 * bell(d / 0.5), k); canopy *= smoothstep(b.half + 0.5, b.half + 4, ad); wet = lerp(wet, P.wet * 0.9 + 0.1, k);
             continue;
           }
@@ -346,11 +346,12 @@ export class Carver {
         }
         }
         if (turns === 2) { h = lerp(h, hA, share); wet = lerp(wet, wetA, share); growth = lerp(growth, growthA, share); canopy = lerp(canopy, canopyA, share); rock = lerp(rock, rockA, share); }
-        if (lane > 0) { const k = lane * (1 - onRoad); h = lerp(h, laneY, k); growth *= 1 - lane; canopy *= 1 - lane; rock = lerp(rock, YARD, lane); wet = lerp(wet, SOFT + 0.25 * n1.at(x / 5.5, z / 5.5), k); }
+        if (this.planks && lane > 0.5 && Math.abs(laneAt - this.planks.at) <= this.planks.long + 1) wood = true;
+        if (lane > 0) { const k = lane * (1 - onRoad); h = lerp(h, laneY, k); growth *= 1 - lane; canopy *= 1 - lane; rock = lerp(rock, YARD, lane); wet = lerp(wet, Math.max(0, this.damper + 0.25 * n1.at(x / 5.5, z / 5.5)), k); }
         // ---- small shape of untouched ground, faded out towards the road
         const ad = Math.abs(D[o]);
         if (level <= 2) {
-          const k = P.wild * smoothstep(4.6, 9, ad) * (P.snow ? 0.5 : 1);
+          const k = wood ? 0 : P.wild * smoothstep(4.6, 9, ad) * (P.snow ? 0.5 : 1);
           if (k > 0) { let t = 0; if (level <= 1) t += 0.13 * n1.at(x / 5.3, z / 5.3); if (level === 0) t += 0.055 * n2.at(x / 2.1, z / 2.1) + 0.028 * n1.at(x / 0.9, z / 0.9); if (level === 2) t += 0.1 * n1.at(x / 21, z / 21); h += t * k; }
         }
         // steep natural ground shows rock (but not the side of a ditch: a single steep sample there makes a row of diamonds)
@@ -379,7 +380,8 @@ export class Carver {
         }
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
-        if (this.mixed && onRoad > 0.4) { const s = S[o] + 1.6 * n2.at(x / 2.6, z / 2.6); if (this.mixed.surface(s) !== null) { mask[q] = saturate(SOFT + 0.3 * n1.at(x / 5.5, z / 5.5)) * 255; mask[q + 2] = Math.max(mask[q + 2], YARD * 255); } }
+        if (this.mixed && onRoad > 0.4) { const s = S[o] + 1.6 * n2.at(x / 2.6, z / 2.6); if (this.mixed.surface(s) !== null) { mask[q] = saturate(this.damper + 0.3 * n1.at(x / 5.5, z / 5.5)) * 255; mask[q + 2] = Math.max(mask[q + 2], YARD * 255); } }
+        if (wood) mask[q + 1] = PLANKS * 255;
         if (coast?.lane && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.middle(D[o], S[o] - road.s0, x, z);
         else if (this.powder && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.powder[clamp(Math.round(S[o] - road.s0), 0, road.count - 1)]; // the picture shows from this where the dust lies
       }

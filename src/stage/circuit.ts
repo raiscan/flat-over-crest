@@ -16,8 +16,9 @@ export interface CircuitPlan {
   /** where the car is thrown up: metres along the lap, half as long as the hump, how high */ humps: [number, number, number][];
   /** the longer way: leaves the road at `from`, swings out over `ease` metres until it runs `out` metres to the right of it (negative: left), on the outside of the bends, and is back at `to`; half its width */
   joker: { from: number; to: number; out: number; ease: number; half: number };
-  /** still water that the longer way goes through: its middle in metres along that way, half its length and half its width, and how far to the outside it lies */ pond?: { at: number; long: number; wide: number; off: number };
+  /** still water that the longer way goes through: its middle in metres along that way, half its length and half its width, how far to the outside it lies, and whether a bridge of planks leads over it */ pond?: { at: number; long: number; wide: number; off: number; bridge?: true };
   splits: number[]; names: [number, string][];
+  /** what the longer way is made of, for the wheels: gravel unless it says so; how wet the loose parts are and how deep the ruts in them, 0..1 */ earth?: SurfaceId; damp?: number; ruts?: number;
 }
 export interface Lane { x: Float32Array; z: Float32Array; psi: Float32Array; count: number }
 export interface Circuit { plan: CircuitPlan; readonly route: Route; /** the scale of the map */ readonly k: number; half(s: number): number; surface(s: number): SurfaceId | null; joker(road: RoadData): Lane }
@@ -56,10 +57,10 @@ export function unroll(once: RoadData, laps: number): RoadData {
   return out;
 }
 /** the road with the longer way in place of the corner it goes round, on as many metres as that corner has: whoever is there is as far as the car beside them on the road */
-export function longer(once: RoadData, lane: Branch): RoadData {
+export function longer(once: RoadData, lane: Branch, earth: SurfaceId = Surface.Gravel): RoadData {
   const out = { ...once, surface: once.surface.slice() }; for (const a of LINES) out[a] = once[a].slice(); const from = lane.s, to = lane.to!, n = to - from, m = lane.count - 1, step = m / n;
   const at = (a: Float32Array, q: number) => { const f = clamp(q, 0, m), i = Math.min(m - 1, f | 0); return lerp(a[i]!, a[i + 1]!, f - i); }, whole = 2 * Math.PI * Math.round((once.psi[from + RUN_UP]! - lane.psi[0]!) / (2 * Math.PI));
-  for (let q = 1; q < n; q++) { const i = from + RUN_UP + q, w = q * step; out.x[i] = at(lane.x, w); out.y[i] = at(lane.y, w); out.z[i] = at(lane.z, w); out.psi[i] = at(lane.psi, w) + whole; out.k[i] = (at(lane.psi, w + 3) - at(lane.psi, w - 3)) / 6; out.grade[i] = (at(lane.y, w + 1) - at(lane.y, w - 1)) / 2; out.bank[i] = 0; out.halfL[i] = out.halfR[i] = lane.half; out.surface[i] = Surface.Gravel; }
+  for (let q = 1; q < n; q++) { const i = from + RUN_UP + q, w = q * step; out.x[i] = at(lane.x, w); out.y[i] = at(lane.y, w); out.z[i] = at(lane.z, w); out.psi[i] = at(lane.psi, w) + whole; out.k[i] = (at(lane.psi, w + 3) - at(lane.psi, w - 3)) / 6; out.grade[i] = (at(lane.y, w + 1) - at(lane.y, w - 1)) / 2; out.bank[i] = 0; out.halfL[i] = out.halfR[i] = lane.half; out.surface[i] = earth; }
   return out;
 }
 /** laps of a heat; the final has as many as the circuit says */
@@ -69,7 +70,7 @@ export function shorter(stage: StageData, laps: number): StageData {
   const { lap } = stage.road; if (!lap || laps * lap >= stage.road.length) return stage; const length = laps * lap; return { ...stage, whole: stage.road.length, road: { ...stage.road, length }, joker: stage.joker && { ...stage.joker, length }, splits: stage.splits.filter(s => s < length) };
 }
 /** what the generator has made of one lap, for a race over so many */
-export function overLaps(stage: StageData, lane: Branch, laps: number): StageData {
-  const once = stage.road, L = once.length; return { ...stage, once, road: unroll(once, laps), joker: unroll(longer(once, lane), laps), splits: Array.from({ length: laps - 1 }, (_, i) => (i + 1) * L), notes: [],
+export function overLaps(stage: StageData, lane: Branch, { laps, earth }: CircuitPlan): StageData {
+  const once = stage.road, L = once.length; return { ...stage, once, road: unroll(once, laps), joker: unroll(longer(once, lane, earth), laps), splits: Array.from({ length: laps - 1 }, (_, i) => (i + 1) * L), notes: [],
     cameras: Array.from({ length: laps }, (_, i) => stage.cameras.map(c => ({ ...c, s: c.s + i * L }))).flat() }; // the same men with the same tripods, once for every lap
 }
