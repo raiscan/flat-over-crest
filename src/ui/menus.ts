@@ -81,7 +81,10 @@ export const MENUS_CSS = css`
 .foc-garage .show.gold .rule { width: 230u; background: linear-gradient(90deg, #f3c64f, #fff8d2 45%, #b97a1b); }
 @keyframes foc-gleam { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @keyframes foc-widen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* a car with doors that open and three colours has a row more than there is room for */
+.foc-garage.full .foc-row { height: 61u; } .foc-garage.full .foc-row.gap { margin-top: 18u; }
 .foc.compact .foc-garage .col { width: 640u; } .foc.compact .foc-garage .foc-row { height: 47u; } .foc.compact .foc-garage .foc-note { display: none; }
+.foc.compact .foc-garage.full .foc-row { height: 42u; } .foc.compact .foc-garage.full .foc-row.gap { margin-top: 7u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) { gap: 6u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch { width: 30u; height: 30u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
@@ -571,7 +574,7 @@ export class GarageScreen implements Screen {
   }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(), won = mine ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
+    const id = this.ctx.settings().car, mine = this.mine(); toggle(this.el, 'full', mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);

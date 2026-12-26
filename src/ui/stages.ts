@@ -348,7 +348,7 @@ export class StagesScreen implements Screen {
     row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
     if (!platinum) row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
     const { fit } = this.ctx.settings().cars[this.ctx.settings().car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
-    const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec))); set.addEventListener('click', () => this.setUp());
+    const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec, this.ctx.settings()))); set.addEventListener('click', () => this.setUp());
     row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
     if (this.race) return; // the other car is there in the flesh
     row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); wantGhost(!ghostOn()); this.show(); });
