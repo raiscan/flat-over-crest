@@ -381,8 +381,9 @@ export interface GameAudio {
   unlock(): Promise<void>;
   /** load what one place needs, and the co-driver's calls for one stage (its spec's id); safe to call twice */
   prepare(place: PlaceId, stage?: string): Promise<void>;
-  /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time */
-  setCar(car: CarId, real?: boolean): void;
+  /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time.
+   *  `own`: a car of the career for grown-ups, whose engine is what its owner has made of it */
+  setCar(car: CarId, real?: boolean, own?: OwnEngine | null): void;
   setHorn(kind: HornKind): void;
   update(dt: number, frame: AudioFrame): void;
   event(e: SimEvent): void;
@@ -489,6 +490,8 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   twostep: { maker: 'Maypole', name: 'Twostep', line: 'No engine, two motors. It whispers, and then it is gone.', wheelbase: 2.735, track: 1.6, radius: 0.335, tyre: 0.115, size: [1.87, 1.46, 4.6], eye: [0.37, 1.13, 0.12], pipes: [], electric: true, paint: 'colours', limit: 14000, works: { primary: '#1b1e27', secondary: '#29c7b8', accent: '#ff8a3c' } },
 };
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
+/** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
+export interface OwnEngine { limit: number; diesel: boolean }
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);

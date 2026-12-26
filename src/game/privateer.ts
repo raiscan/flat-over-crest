@@ -7,7 +7,7 @@ import { LEVELS, ROADS, type LevelId } from '../shared/career.ts';
 import { hash32 } from '../shared/rng.ts';
 import { LINES, PINK, ROOM, lineOf } from '../shared/privateer/cars.ts';
 import { CLASSES, CONES, EXAM, PURIST, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
-import { FAULTS, TROUBLE, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
+import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
 import { called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart, withoutPart, worth, type Motor } from '../shared/privateer/motor.ts';
 import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts';
 import { REPLY, caller, dealer, haggle, look, lookFee, printPaper, printShelf, type Ad, type Answer, type Caller } from '../shared/privateer/paper.ts';
@@ -69,7 +69,7 @@ export function readMotor(x: unknown): Motor | null {
     paint: { primary: hex(p.primary, '#8a6a45'), secondary: hex(p.secondary, '#8a6a45'), accent: hex(p.accent, '#8a6a45') },
     fit: { tyres: TYRES.includes(f.tyres as never) ? f.tyres as Fit['tyres'] : 'team', springs: num(f.springs, -1, 1, 0) | 0 as Fit['springs'], gears: num(f.gears, -1, 1, 0) | 0 as Fit['gears'], engine: 0 } as Fit };
   if (m.paint.secondary === m.paint.primary && m.paint.accent === m.paint.primary) m.paint = asSold(id, m.paint.primary); /* bought before golden cars were called golden */ if (k.door === true) m.door = true; const wrap = DECALS.find(d => d[0] === k.wrap)?.[0]; if (wrap) m.wrap = wrap;
-  for (const q of FAULTS) { const v = Math.min(1, num(ills[q], 0, 1.2, 0)); /* the paper once sold cars with faults of 1.1 */ if (v) m.ills[q] = v; }
+  for (const q of FAULTS) { const v = Math.min(1, num(ills[q], 0, 1.2, 0)); /* the paper once sold cars with faults of 1.1, and vans with sparks */ if (v && canHave(id, q)) m.ills[q] = v; }
   for (const g of GROUPS) { const n = Math.floor(num(parts[g], 0, steps(g), 0)); if (n) m.parts[g] = n; }
   const old = list(k.old).flatMap(o => { const [q, s, worn] = list(o) as [FaultId | 'door', number, number], g = GROUPS.find(e => (q === 'door' ? e === 'body' && s === 2 : cures(e, s).includes(q))); return g && (m.parts[g] ?? 0) >= s && num(worn, 0, 1, 0) ? [[q, s, worn] as [FaultId | 'door', number, number]] : []; }); if (old.length) m.old = old.slice(0, 60);
   for (const s of SYSTEMS) { const n = set[s]; if (n === 0 || n === 1 || n === 2 || n === 3) m.set[s] = n; }

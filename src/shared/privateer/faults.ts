@@ -4,9 +4,9 @@ import { lineOf } from './cars.ts';
 
 export const FAULTS = ['engine', 'clutch', 'synchros', 'dampers', 'steering', 'discs', 'handbrake', 'radiator', 'sump', 'wiring', 'tyres', 'exhaust', 'lamp', 'sills', 'body'] as const;
 export type FaultId = (typeof FAULTS)[number];
-/** what an electric car has not got cannot break */
+/** What an electric car has not got cannot break, and damp wires stop no diesel */
 const PETROL: ReadonlySet<FaultId> = new Set(['engine', 'clutch', 'synchros', 'radiator', 'sump', 'exhaust']);
-export const canHave = (id: CarId, f: FaultId): boolean => !(CAR_SPEC[id].electric && PETROL.has(f));
+export const canHave = (id: CarId, f: FaultId): boolean => !(CAR_SPEC[id].electric ? PETROL.has(f) : lineOf(id).diesel && f === 'wiring');
 export type Ills = Partial<Record<FaultId, number>>;
 
 export interface Fault {

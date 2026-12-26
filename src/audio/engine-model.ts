@@ -52,7 +52,9 @@ const vesper: EngineVoice = {
   valve: [1, 1500, 0.34], bang: 0.55,
 };
 
-export const engineVoices: Record<CarId, EngineVoice> = {
+/** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
+export type EngineId = CarId | 'diesel';
+export const engineVoices: Record<EngineId, EngineVoice> = {
   vesper,
   tarn: {
     ...vesper, runners: [0.68, 3.53, 0.94, 2.94], transmission: [1.26, 0.72, 1.12, 0.77],
@@ -180,6 +182,14 @@ export const engineVoices: Record<CarId, EngineVoice> = {
     pulseMs: 10, pressureScale: 1.06, riseMs: 1.2, decayMs: 2.57, reboundMs: 2.58, pipeMs: 3, shellMs: 2.35, pipeReflect: 0.192,
     collectorDamping: 0.78, intake: 0.95, jitter: 150, roughness: 0.17, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 0.8, bass: 0,
     pops: [[0.3, 0.03]], shrink: 0.5, howl: [476, 103, 0.8, 0.839, 4000], edge: 0.3, tear: [4000, 0.5], brap: [1.2, 0.13], level: 0.85,
+  },
+  // Four big ones that light their fuel by squeezing it: every beat is a knock, with the foot off as well, and it is all over at four thousand.
+  // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
+  diesel: {
+    cylinders: 4, runners: [1.3, 1.52, 1.24, 1.46], transmission: [1.12, 0.92, 1.05, 0.9],
+    pulseMs: 9, pressureScale: 1.05, riseMs: 0.035, decayMs: 1.5, reboundMs: 2.7, pipeMs: 7.3, shellMs: 2.5, pipeReflect: 0.3,
+    collectorDamping: 0.6, intake: 0.62, jitter: 70, roughness: 0.22, loadMs: 16, spoolMs: 130, turbos: 1, mesh: 1.2, bass: 0.1,
+    whistle: [340, 1700, 0.036, 300, 900], shrink: 0.15, howl: [150, 0, 0.7, 0.25], edge: 0.5, rattle: 7, level: 0.8,
   },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {

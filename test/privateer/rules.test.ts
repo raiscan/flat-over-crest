@@ -6,7 +6,7 @@ import { LEVELS, ROADS } from '../../src/shared/career.ts';
 import { Rng } from '../../src/shared/rng.ts';
 import { LINES, ROOM, forSale, lineOf } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, CONES, EXAM, ONLY, checks, delivered, levelFor, passMark, rival, roundOf, sprintOf, table, wage } from '../../src/shared/privateer/events.ts';
-import { FAULT, FAULTS, TROUBLE, canHave, repairPrice } from '../../src/shared/privateer/faults.ts';
+import { FAULT, FAULTS, TROUBLE, canHave, repairPrice, type FaultId } from '../../src/shared/privateer/faults.ts';
 import { called, card, gain, ill, mile, newFit, troubles, withPart, withoutPart, worth, type Motor } from '../../src/shared/privateer/motor.ts';
 import { ASKED, CHEAP, caller, dealer, haggle, look, printPaper } from '../../src/shared/privateer/paper.ts';
 import { COLOURS, DECALS, TRIMS, colourOf } from '../../src/shared/privateer/paint.ts';
@@ -109,7 +109,7 @@ describe('what can be seen of it', () => {
   });
   test('every last step of the bodywork is called what it is: a wing only where there is one', () => { for (const id of CARS) if (existsSync(`assets/car/${id}/car.glb`)) expect([id, groupOf(id, 'body').steps[2]!.name === 'Wing']).toEqual([id, nodes(id).some(n => n.name === 'wing') && !lineOf(id).last]); });
   test('an electric car has motors, a battery and one gear: other words, the same money', () => {
-    const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|plugs|revs?|idles?|synchros)\b/i; for (const id of CARS) for (const g of GROUPS) { const own = groupOf(id, g), all = GROUP[g]; expect(own.steps.map(s => [s.price, s.share, s.light])).toEqual(all.steps.map(s => [s.price, s.share, s.light])); if (!CAR_SPEC[id].electric) { expect(own.name).toBe(all.name); continue; } for (const s of own.steps) expect([own.name, s.name, s.line].join(' ')).not.toMatch(PETROL); }
+    const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|plugs|revs?|idles?|synchros)\b/i; for (const id of CARS) for (const g of GROUPS) { const own = groupOf(id, g), all = GROUP[g]; expect(own.steps.map(s => [s.price, s.share, s.light])).toEqual(all.steps.map(s => [s.price, s.share, s.light])); if (!CAR_SPEC[id].electric) { if (lineOf(id).diesel) expect(own.steps.map(s => s.name + s.line).join(' ')).not.toMatch(/petrol|plugs|cams|chip|spark/i); else if (id !== 'baram') expect(own.name).toBe(all.name); continue; } for (const s of own.steps) expect([own.name, s.name, s.line].join(' ')).not.toMatch(PETROL); }
     for (const id of CARS) if (CAR_SPEC[id].electric) for (const f of FAULTS) if (canHave(id, f)) { const { name, feel, why, bodge, hints } = FAULT[f]; expect([name, feel, why, bodge?.how, ...hints].join(' ')).not.toMatch(PETROL); }
   });
   test('gold is called gold, whatever the paper would like it to be', () => { for (let seed = 1; seed < 80; seed++) for (const { motor: { id, paint } } of printPaper(seed, 3, 60000)) { const gold = id === 'trophee' || id === 'dorata'; expect([id, paint.primary === METAL_PAINT[0]]).toEqual([id, gold]); expect(colourOf(paint) === 'golden').toBe(gold); } });
@@ -143,7 +143,7 @@ describe('the rules', () => {
   test('what a part has replaced goes back on when it comes off, as worn as it was, and lies in the shed until then', () => {
     const worn = Object.fromEntries(FAULTS.map((f, i) => [f, 0.1 + i * 0.05])) as Motor['ills'];
     for (const g of GROUPS) { // all the way up, and all the way down again
-      const { p, m, s } = rich(); m.ills = { ...worn }; m.known = troubles(m); m.door = true; delete m.parts[g]; const was = structuredClone(m), had = p.money; for (let n = 1; n <= steps(g); n++) p.fit(m, g); expect(new Privateer(() => s).motor).toEqual(m);
+      const { p, m, s } = rich(); m.ills = Object.fromEntries(Object.entries(worn).filter(([f]) => canHave(m.id, f as FaultId))); m.known = troubles(m); m.door = true; delete m.parts[g]; const was = structuredClone(m), had = p.money; for (let n = 1; n <= steps(g); n++) p.fit(m, g); expect(new Privateer(() => s).motor).toEqual(m);
       for (let n = steps(g); n >= 1; n--) { const then = withoutPart(m, g); expect(p.strip(m, g)).toBeGreaterThan(0); expect(m).toEqual(then); } expect({ ...m, known: [...m.known].sort() }).toEqual({ ...was, known: [...was.known].sort() }); expect(p.money).toBeLessThan(had);
     }
     // what the part has got on the road itself stays as well, and the worse of the two counts

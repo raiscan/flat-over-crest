@@ -2,13 +2,13 @@ import { expect, test } from 'bun:test';
 import { CARS, CAR_SPEC, GARAGE, limitOf, Surface, type CarId, type SimEvent } from '../../src/contracts';
 import { createBot, createVehicle } from '../../src/sim';
 import { TEAM, tuningFor, type Tuning } from '../../src/sim/tuning';
-import { kilowatts, sound } from '../../src/sim/workshop';
+import { kilowatts } from '../../src/sim/workshop';
 import { dt, fixture, gas, winding } from './fixture';
 
 const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h^t.charCodeAt(i),0x01000193); return (h>>>0).toString(36); };
 /** what only the real ones have. With everybody else it is worth nothing, and was not there when the prints below were taken */
-const none = { front: .5, flywheel: 0, wide: 1 };
-const text = (t: Tuning) => JSON.stringify(t,(k,v) => k in none && v === none[k as keyof typeof none] ? undefined : v);
+const none = { front: .5, flywheel: 0, wide: 1, diesel: false };
+const text = (t: Tuning) => JSON.stringify(t,(k,v) => k in none && v === none[k as keyof typeof none] ? undefined : v as unknown);
 const shop = { tyres: 'road', springs: 1, gears: -1, engine: 2 } as const, all = [TEAM, shop, { ...TEAM, gears: 1, engine: 3 }, { ...TEAM, gears: -1 }] as const;
 
 // Fingerprints of every car as the team sends it out and with parts from the shop, and where the computer is after fifteen
@@ -50,7 +50,7 @@ test('the tractor is the same tractor whatever is chosen', () => {
   for (const fit of all) expect(tuningFor('bull',fit,true)).toEqual(tuningFor('bull',fit));
 });
 
-test('real cars: engine, gears, weight and balance are others; the size, the steering and the driver are not, and the career for grown-ups knows nothing of them yet', () => {
+test('real cars: engine, gears, weight and balance are others; the size, the steering and the driver are not', () => {
   for (const id of GARAGE) {
     if (id === 'bull') continue;
     const now = tuningFor(id), t = tuningFor(id,TEAM,true), more = t.chassis.mass/now.chassis.mass;
@@ -61,7 +61,6 @@ test('real cars: engine, gears, weight and balance are others; the size, the ste
     expect(t.chassis.spring/now.chassis.spring).toBeCloseTo(more,9); expect(t.drive.brake/now.drive.brake).toBeCloseTo(more,9);
     expect([t.drive.rearShare === 0,t.drive.rearShare === 1]).toEqual([now.drive.rearShare === 0,now.drive.rearShare === 1]); // driven by the same wheels
     expect(t.drive.limit).toBe(limitOf(id,true)); expect(limitOf(id)).toBe(CAR_SPEC[id].limit); expect(now.drive.limit).toBe(CAR_SPEC[id].limit);
-    expect(sound({ id, parts: {}, fit: TEAM }).drive.limit).toBe(CAR_SPEC[id].limit);
   }
 });
 
