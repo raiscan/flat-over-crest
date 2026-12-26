@@ -80,7 +80,7 @@ export class ReadyScreen implements Screen {
       card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? 'The car of your season. It drives on every road.' : 'Choose your car, its paint and its tyres.'), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
       card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => 'Set up the car', () => {
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
-        const thumbs = thumbsFor(f, spec); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
+        const thumbs = thumbsFor(f, spec, this.ctx.settings()); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
       }, page('setup')),
       card('', 'Help', [buoyPic(), this.help], () => HELP_NAME[ctx.settings().help], () => HELP_LINE[ctx.settings().help], page('help')),
     ];
@@ -103,7 +103,7 @@ export class ReadyScreen implements Screen {
     const look = lookOf(now); if (portrait.look === look) { clear(this.photo); this.photo.style.backgroundImage = ''; this.photo.appendChild(portrait.el); } else if (this.shown !== now.car) { clear(this.photo); carPhoto(now.car, this.photo); } this.shown = portrait.look === look ? '' : now.car;
     this.lock.remove(); if (this.plan().car) this.cards[1]!.el.appendChild(this.lock);
     this.carName.textContent = own.name; toggle(this.carName, 'gold', own.paint !== 'colours');
-    const wrong = fit.tyres !== 'team' && fit.tyres !== wants; clear(this.tyre); this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); thumbRow(thumbsFor(fit, spec), this.thumbs);
+    const wrong = fit.tyres !== 'team' && fit.tyres !== wants; clear(this.tyre); this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); thumbRow(thumbsFor(fit, spec, now), this.thumbs);
     if (wrong) this.cards[2]!.el.appendChild(this.wrong as unknown as Node); else this.wrong.remove();
     clear(this.help); add(this.help, [HELP_NAME[now.help], ...(now.help === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(now.help) ? 'on' : '')))]);
     this.focus(0, false);

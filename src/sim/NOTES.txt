@@ -37,3 +37,9 @@ Machine queue estimates
   complete simulation suite   --cores 2 --mem 896M --est 2m
   vehicle.test.ts             --cores 2 --mem 128M --est 26s
   Chromium replay             --cores 2 --mem 1G --est 2s
+
+Open
+- The computer driver keeps to the middle of the road. On the straightest line
+  between the edges the same driver is five to seven per cent quicker (tried
+  outside the repo). It would make better rivals and fairer medal times.
+- On a touch screen there is no button for the fans: they stay at 100.

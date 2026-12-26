@@ -18,7 +18,7 @@ graphics, grille, badge, vents, wheel design).
 | `src/gfx/trip.ts` | only if the dashboard has a display with seven-segment figures or a counter with drums: where they stand on the picture of the dials and in which colours, so that they count along (`test/gfx/trip.test.ts` compares both). It also paints the rev counter red from an earlier point where a real engine stops earlier, with a turned copy of the red on the picture: so draw that face with `face` in `art/cockpit/paint.py`, 384 x 384 in the upper left corner, and note under `PAINTED` where its red begins when that is not the limit |
 | `assets/audio/engine-<id>.mp3` | the same engine as a recording, for browsers without a live one: `bun test/audio/render-fallback.ts` |
 
-All cars should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be.
+All cars should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be. After a change to any of them run `bun tools/medals.ts`: every car has medals of its own, on every road.
 
 ## 2. The files in `assets/car/<id>/`
 
@@ -95,4 +95,4 @@ A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `sr
    ```
 5. Leave 6 cm of air between tyre and arch, also when the wheel is steered by 33 degrees: the car stands higher or lower with other springs, and it jumps.
 6. Lettering is never cut by an arch, a gap or an edge, never mirrored, and always spelled right. The car's own name should be readable from behind for somebody who is just learning to read.
-7. Leave out `soon`, and it stands in the garage. A car belongs to everybody unless `PRIZE` in `src/shared/prizes.ts` makes it the prize of a cup; then it has to be won, or bought with coins.
+7. Leave out `soon`, and it stands in the garage. A car belongs to everybody unless `PRIZE` in `src/shared/prizes.ts` makes it the prize of a cup; then it has to be won, or bought with coins. One with `fan: true` in `CAR_SPEC` is a secret prize instead (`secrets` there): never for sale, not in the careers, and its fans or its wing stand under `aero` in `src/sim/tuning.ts`.
