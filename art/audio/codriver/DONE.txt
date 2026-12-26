@@ -23,3 +23,4 @@ dai: 26 December 15:30 UTC, early 0.46, 452 of 569 clips understood at one heari
 fabian: 26 December 15:30 UTC, early 0.47, 554 of 569 clips understood at one hearing, calls 5.68 MB, hello 29 kB
 penny: 26 December 16:00 UTC, early 0.57, 565 of 569 clips understood at one hearing, calls 5.94 MB, hello 29 kB
 ravi: 26 December 16:00 UTC, early 0.21, 557 of 569 clips understood at one hearing, calls 4.95 MB, hello 29 kB
+gran: 26 December 16:19 UTC, early 0.66, 493 of 569 clips understood at one hearing, calls 6.18 MB, hello 35 kB

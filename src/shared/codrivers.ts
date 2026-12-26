@@ -11,7 +11,7 @@ export const CO_DRIVER: Record<CoDriverId, CoDriver> = {
   rory: { name: 'Rory', line: 'Shouts every corner from the bottom of his heart. From Ulster.', early: 0.34 },
   declan: { name: 'Declan', line: 'A cheeky Irishman. He finds everything great fun, even the ditch.', early: 0.55 },
   veikko: { name: 'Veikko', line: 'An old champion from Finland. Speaks only Finnish, so keep an eye on the signs!', early: 0.58 },
-  gran: { name: 'Gran', line: 'Ooh, isn’t this lovely? Do go a little faster, dear.', early: 0.8, soon: true },
+  gran: { name: 'Gran', line: 'Ooh, isn’t this lovely? Do go a little faster, dear.', early: 0.66 },
   arthur: { name: 'Arthur', line: 'A gentleman from Yorkshire with a nice cup of tea. Try not to spill it.', early: 0.41 },
   dai: { name: 'Dai', line: 'A mountain of a man from Wales, with a voice like a rugby crowd.', early: 0.46 },
   fabian: { name: 'Fabian', line: 'All sequins and gossip. Ooh, he does love a big jump, darling!', early: 0.47 },

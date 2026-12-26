@@ -35,7 +35,7 @@ for (const f of [...shapes.keys()].sort()) (packs[where[f] = woods.get(f) ?? pac
 // A hosted page may have MOST files and weigh WHOLE bytes and no more, and each file costs a round trip. A large JPEG travels as it is, because as text it would weigh a quarter more: how large it has to be depends on how many files there are, so that some room (ROOM) stays for what is still to come.
 // Things that are always wanted together travel together, pictures as the pages of one WebP, recordings as one MP3, the rest as text, which such pages send compressed: the two halves of a car; the pictures of one surface, plant, rock, animal or sky (the smallest plants all in one);
 // what one co-driver calls at TOUR places in a row; how all of them greet, and what each has recorded; the small photographs of a list. What is there twice is there once; small pictures that the same cars have in common travel together
-const MOST = 512, ROOM = 470, WHOLE = 256 * 2 ** 20, TOUR = 4, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
+const MOST = 512, ROOM = 480, WHOLE = 256 * 2 ** 20, TOUR = 4, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const first = new Map<string, string>(); for (const f of all) if (/\.(webp|jpg|png)$/.test(f)) {
   const b = readFileSync(join(A, f)); if (b.length < 12e3) continue; const id = print(b), one = first.get(id); if (one) twins[f] = one; else first.set(id, f);
 }
