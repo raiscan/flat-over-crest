@@ -26,6 +26,7 @@ import { PRIVATEER_CSS, PrivateerResultsScreen, PrivateerScreen } from './privat
 import { READY_CSS, ReadyScreen } from './ready.ts';
 import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } from './race.ts';
 import { ROUTE_CSS } from './route.ts';
+import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
@@ -61,7 +62,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -133,7 +134,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { plan = next; ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => { const { car } = plan = next; if (car && car !== host.getSettings().car) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
@@ -141,6 +142,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const loading = new LoadingScreen(ctx);
   const results = new ResultsScreen(ctx, {
     next: spec => { prepare(drive(spec)); host.quit('ready'); },
+    season: () => { const next = rwcPlan(ctx); if (next) { prepare(next); host.quit('ready'); } else { unveil(); host.quit(); } },
     replay: () => host.watchReplay(),
     retry: () => host.retry(),
     quit: () => host.quit(),
@@ -164,6 +166,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'prize': return new PrizeScreen(ctx);
       case 'career': return new CareerScreen(ctx);
       case 'privateer': return new PrivateerScreen(ctx);
+      case 'rwc': return new RwcScreen(ctx);
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx);

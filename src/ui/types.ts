@@ -39,6 +39,7 @@ import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
 import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
+import type { RwcResults } from '../shared/rwc.ts';
 import type { Bench } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
@@ -50,7 +51,7 @@ export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
   | 'title' | 'who' | 'menu' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'career' | 'privateer' | 'rwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -164,6 +165,7 @@ export interface StartOptions {
   /** the test or rally of the career this is driven for */ career?: string;
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
+  /** a road of the RWC: the number of the season it is driven for */ rwc?: number;
 }
 
 // ---------------------------------------------------------------------------------------------- driving
@@ -276,6 +278,7 @@ export interface ResultsData {
   career?: CareerResults;
   /** the same for the career for grown-ups */
   privateer?: PrivateerResults;
+  /** a road of the RWC, which counts like any other as well */ rwc?: RwcResults;
 }
 
 /** One frame of the replay, for the replay bar. Same rule as HudFrame: one object, no allocation. */
@@ -358,6 +361,17 @@ export interface PrivateerView {
   /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }
 
+/** the RWC (src/shared/rwc.ts): how far the season is, and everything one can do with it */
+export interface RwcView {
+  /** in the order in which they are driven */ readonly roads: readonly StageSpec[];
+  /** the season under way: its car, and the time for every road that is done; null: none */ readonly on: { car: CarId; times: Readonly<Record<string, number>> } | null;
+  /** the road that comes now */ readonly next: StageSpec | null;
+  /** the number of this season, for StartOptions */ readonly count: number;
+  /** seasons won, and the last of them */ readonly won: number; readonly last: { car: CarId; time: number } | null;
+  begin(car: CarId): boolean; giveUp(): void;
+  /** through its door: looks what another window has done, and puts the car of the season in the garage */ enter(): void;
+}
+
 export interface UIHost {
   /** the fixed stages, two per place, in playing order */
   readonly stages: StageSpec[];
@@ -379,6 +393,7 @@ export interface UIHost {
   readonly purse: PurseView;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
+  readonly rwc: RwcView;
   resetProgress(): void;
 
   /** The player chose to drive. The host answers with ui.go('loading', { spec }). */

@@ -37,6 +37,8 @@ What each part exports:
 
 - `src/shared/career.ts`: the career's licences, tests, rallies and rivals, nothing but data and rules. `src/game/career.ts` keeps who has done what (`foc.v1.career`), `src/game/lesson.ts` watches a test while it is driven,
   `src/ui/career.ts` has the pages. What is possible on its roads was measured (`src/shared/pace.ts`, written by `tools/career.ts --times`): run that again whenever a road or the driving changes, because the rivals' times and the medals come from it
+- `src/shared/rwc.ts`: the RWC, every road of the game in one season with one car, and gold on each. Only the rules: the order of the roads, who may enter, which cars are too slow. `src/game/rwc.ts` keeps the season (`foc.v1.rwc`, saved after every road; the store is looked at before every change, for the game may be open twice),
+  `src/ui/rwc.ts` has its page. A road of the season is an ordinary run with `StartOptions.rwc` set, so times, medals and coins count as always; the season has a number, and a run that belongs to one that is over counts for nothing there
 - `src/game/foe.ts`: the computer driver of a race. It is the bot of `src/sim/driver.ts` in a car of its own, with a side of the road to keep to, a pace that suits the player and manners (`src/shared/foes.ts` says who they are).
   Everything runs in the player's own simulation: both cars push each other through `Vehicle.meet`, and the picture and the sound come from the same places as the other player's car
 

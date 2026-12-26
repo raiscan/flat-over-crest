@@ -211,6 +211,7 @@ export class MainMenu implements Screen {
       { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
       ...(ctx.host.privateer.on ? [] : [{ name: 'Race', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
+      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', act: () => ctx.open('rwc') },
       { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Garage', blurb: 'Choose your car, its paint and its tyres.', act: () => ctx.open('garage', true) },

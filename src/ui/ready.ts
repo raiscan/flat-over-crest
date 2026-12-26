@@ -11,7 +11,7 @@ import { css } from './css.ts';
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { HELP_LINE, HELP_NAME, whereabouts } from './format.ts';
-import { thumb } from './glyphs.ts';
+import { icon, thumb } from './glyphs.ts';
 import { lookOf } from './portrait.ts';
 import { fitWords, n1, path, stroke, thumbRow, thumbsFor, tyrePic } from './setup.ts';
 import { roadFacts } from './stages.ts';
@@ -32,6 +32,7 @@ export const READY_CSS = css`
 .foc-card4 .v.gold { color: var(--gold); } .foc-card4 .v .foc-got { margin: 0; }
 .foc-card4 .v i { width: 9u; height: 22u; border-radius: 2u; margin-right: -2u; background: rgba(243,240,232,.22); } .foc-card4 .v i.on { background: var(--sig); } .foc-card4 .v i:first-of-type { margin-left: 5u; }
 .foc-card4 > .foc-thumb { position: absolute; right: -10u; top: -12u; width: 62u; height: 62u; z-index: 1; filter: drop-shadow(0 2u 6u rgba(0,0,0,.5)); }
+.foc-card4 .lock { position: absolute; right: -10u; top: -12u; width: 58u; height: 58u; padding: 13u; border-radius: 50%; z-index: 1; background: #14181a; color: var(--ink); box-shadow: 0 2u 8u rgba(0,0,0,.6); } .foc-card4 .lock .foc-ico { display: block; width: 100%; height: 100%; }
 .foc-card4.is-focus { background: rgba(20,23,25,.92); transform: translateY(-8u) scale(1.045); } .foc-card4.is-focus::after { border: max(3px, 6u) solid var(--sig); } .foc-card4.is-focus .pic { opacity: 1; }
 .foc-card4.go { background: var(--sig); } .foc-card4.go .pic { opacity: 1; } .foc-card4.go b { color: #14110a; top: 160u; font: 700 104u/1 'FOC Cond', sans-serif; letter-spacing: .01em; }
 .foc-card4.go.is-focus { background: #ffc832; } .foc-card4.go.is-focus::after { border-color: #fff; }
@@ -69,14 +70,14 @@ export class ReadyScreen implements Screen {
   readonly el: HTMLElement;
   private prompts: Prompts;
   private over = h('div', 'over rise'); private name = h('div', 'name foc-shadow rise'); private facts = h('div', 'foc-facts rise'); private note = h('p', 'foc-note rise');
-  private photo = h('div', 'pic'); private carName = h('div', 'v'); private tyre = h('div', ''); private thumbs = thumbRow(0); private wrong = thumb(false); private help = h('div', 'v');
+  private photo = h('div', 'pic'); private carName = h('div', 'v'); private tyre = h('div', ''); private thumbs = thumbRow(0); private wrong = thumb(false); private lock = h('div', 'lock', icon('lock')); private help = h('div', 'v');
   private cards: Card[]; private index = 0; private shown = '';
   constructor(private ctx: Ctx, private plan: () => Plan) {
     const page = (to: 'garage' | 'setup' | 'help') => () => ctx.open(to, true), fit = () => ctx.settings().cars[ctx.settings().car].fit;
     const card = (cls: string, word: string, kids: Node[], say: () => string, note: () => string, act: () => void): Card => { const el = h('button', 'foc-card4 ' + cls, ...kids, h('b', '', word)); el.type = 'button'; return { el, say, note, act }; };
     this.cards = [
       card('go', 'Go!', [flagPic()], () => 'Go!', () => 'Hold on tight!', () => this.plan().go()),
-      card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => 'Choose your car, its paint and its tyres.', page('garage')),
+      card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? 'The car of your season. It drives on every road.' : 'Choose your car, its paint and its tyres.'), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
       card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => 'Set up the car', () => {
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
         const thumbs = thumbsFor(f, spec); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
@@ -100,6 +101,7 @@ export class ReadyScreen implements Screen {
     ctx.host.preview(spec).then(p => { if (this.plan().spec === spec) this.road(p); }, () => { /* the page works without */ });
     // the car as it stood in the garage a moment ago, in its own colours; otherwise its photograph
     const look = lookOf(now); if (portrait.look === look) { clear(this.photo); this.photo.style.backgroundImage = ''; this.photo.appendChild(portrait.el); } else if (this.shown !== now.car) { clear(this.photo); carPhoto(now.car, this.photo); } this.shown = portrait.look === look ? '' : now.car;
+    this.lock.remove(); if (this.plan().car) this.cards[1]!.el.appendChild(this.lock);
     this.carName.textContent = own.name; toggle(this.carName, 'gold', own.paint !== 'colours');
     const wrong = fit.tyres !== 'team' && fit.tyres !== wants; clear(this.tyre); this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); thumbRow(thumbsFor(fit, spec), this.thumbs);
     if (wrong) this.cards[2]!.el.appendChild(this.wrong as unknown as Node); else this.wrong.remove();
@@ -111,7 +113,7 @@ export class ReadyScreen implements Screen {
     i = (i + this.cards.length) % this.cards.length; if (sound && i !== this.index) this.ctx.host.sound('move');
     this.index = i; this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.note.textContent = this.cards[i]!.note();
   }
-  private act(): void { this.ctx.host.sound('select'); this.cards[this.index]!.act(); }
+  private act(): void { if (this.index !== 1 || !this.plan().car) this.ctx.host.sound('select'); this.cards[this.index]!.act(); }
   says(): string[] { const c = this.cards[this.index]!; return [c.say(), c.note()]; }
   nav(input: NavInput): void {
     if (input === 'left') this.focus(this.index - 1); else if (input === 'right') this.focus(this.index + 1);

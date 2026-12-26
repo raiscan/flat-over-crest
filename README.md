@@ -21,6 +21,7 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
 - **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
+- **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 - **Real cars**, if you like: every engine and gearbox as the car it salutes had it, with the weight where it belongs, and then some are slow.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.

@@ -473,6 +473,14 @@ export function trophy(grade: 0 | 1 | 2 | 3, cls = 'foc-cup'): SVGSVGElement {
     s('g', { transform: 'translate(52 32) scale(.19)' }, s('path', { d: STAR, fill: shade })), s('path', { d: foot, fill: '#2b2018' }), s('path', { d: 'M36 81H64V89H36Z', fill: plain }));
 }
 
+/** the trophy of the RWC: the whole world, in gold, held up by two arms */
+export function globe(cls = 'foc-cup'): SVGSVGElement {
+  const [lit, plain, shade] = SHINE[2], line = { fill: 'none', stroke: shade, 'stroke-width': 1.6, 'stroke-opacity': 0.75 };
+  return svg('0 0 100 100', cls, ...[[shade, 9], [plain, 5]].map(([stroke, width]) => s('path', { d: 'M44 80C41 66 14 58 15 28M56 80C59 66 86 58 85 28', fill: 'none', stroke: stroke!, 'stroke-width': width!, 'stroke-linecap': 'round' })), s('circle', { cx: 50, cy: 35, r: 29, fill: plain }),
+    s('ellipse', { cx: 50, cy: 35, rx: 12, ry: 29, ...line }), s('path', { d: 'M50 6V64M21 35H79M25 20H75M25 50H75', ...line }), s('path', { d: 'M31 17C38 12 45 15 43 22C39 26 43 31 37 34C30 34 25 27 31 17ZM55 27C61 20 71 22 74 30C74 39 67 39 65 47C60 51 56 43 58 37C53 35 52 31 55 27ZM38 44C44 43 46 49 43 55C38 55 35 49 38 44Z', fill: shade, 'fill-opacity': 0.8 }),
+    s('path', { d: 'M61 8A29 29 0 0 1 61 62A33 33 0 0 0 61 8Z', fill: shade, 'fill-opacity': 0.5 }), s('path', { d: 'M28 26C31 17 37 12 44 10', fill: 'none', stroke: lit, 'stroke-width': 4.5, 'stroke-linecap': 'round' }), s('path', { d: 'M38 74H62L66 82H34Z', fill: plain }), s('path', { d: 'M27 82H73V97H27Z', fill: '#2b2018' }), s('path', { d: 'M37 86H63V93H37Z', fill: plain }));
+}
+
 export function coin(cls = 'foc-coin'): SVGSVGElement {
   return svg('0 0 100 100', cls, s('circle', { cx: 50, cy: 52, r: 47, fill: '#a86c12' }), s('circle', { cx: 50, cy: 48, r: 47, fill: '#ffc93c' }), s('circle', { cx: 50, cy: 48, r: 36, fill: '#f2b021', stroke: '#c98a1a', 'stroke-width': 4 }),
     s('g', { transform: 'translate(50 50) scale(.42)' }, s('path', { d: STAR, fill: '#fff0ae' })), s('path', { d: 'M17 33A37 37 0 0 1 45 7', fill: 'none', stroke: '#fff7d1', 'stroke-width': 6, 'stroke-linecap': 'round' }));
