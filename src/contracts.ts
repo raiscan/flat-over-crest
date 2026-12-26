@@ -573,6 +573,7 @@ export interface SceneFrame {
   doors: boolean;
   /** the tyres on the car, and whether the player picked them: those wear a ring in the colour of their kind */
   tyres: TyreId; ringed: boolean;
+  /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */

@@ -1,4 +1,4 @@
-import type { CarId } from '../contracts.ts';
+import { CAR_SPEC, type CarId } from '../contracts.ts';
 
 type Rgb = readonly [number, number, number];
 /** kilometres since the start, kilometres to the finish, minutes and seconds on the road, kilometres since breakfast, kilometres since the car was new */
@@ -40,7 +40,26 @@ export function tripPlaces(trip: Trip | undefined, layer: number): { at: Float32
   ink.set([...trip.off.map(linear), trip.figures], 8); ink.set([...trip.back.map(linear), layer], 12); if (trip.drums) ink.set([...trip.drums, 0, -trip.figures], 8); return { at, ink };
 }
 
+/** where the red of the rev counter begins on the picture, when that is not the car's limit */
+const PAINTED: Partial<Record<CarId, number>> = { trophee: 7000, dorata: 8500 };
+/**
+ * With real cars some engines stop earlier than their rev counter says. From `limit` on the shader paints it red as well: the band and its marks are the painted ones, turned back by whole thousands,
+ * and the figures change their colour. All faces are drawn alike (`face` in art/cockpit/paint.py): nought at the lower left, three quarters round. In thousands: from where, to where, end of the scale; nought: all is as it is painted.
+ */
+export function redPlaces(id: CarId, limit: number, top: number, layer: number): [from: number, to: number, top: number, layer: number] {
+  const to = PAINTED[id] ?? CAR_SPEC[id].limit; return layer < 0 || limit >= Math.min(to, CAR_SPEC[id].limit) || CAR_SPEC[id].electric ? [0, 0, 0, 0] : [limit / 1000, to / 1000, top / 1000, layer];
+}
+
 export const TRIP_GLSL = `
+uniform vec4 uRed; /* redPlaces */
+vec2 redAt(float v, float r) { float a = (v / uRed.z - 0.5) * 4.712389; return (192.0 + 192.0 * r * vec2(sin(a), -cos(a))) / 1024.0; }
+vec3 reddened(vec2 uv, vec3 was, vec2 gx, vec2 gy) {
+  vec2 p = (uv * 1024.0 - 192.0) / 192.0; float r = length(p); if (r < 0.5 || r > 0.99) return was;
+  float v = (atan(p.x, -p.y) / 4.712389 + 0.5) * uRed.z, from = uRed.x, L = uRed.w; if (abs(from - floor(from + 0.5)) < 0.01) from -= 0.03; /* the long mark there is red to both sides */
+  if (r > 0.79) { if (v < from || v >= uRed.y) return was; float on = uRed.y + 1.0 > uRed.z ? 0.25 : 1.0, a = ceil((uRed.y - v) / on) * on / uRed.z * 4.712389, c = cos(a), s = sin(a); mat2 turn = mat2(c, s, -s, c); return textureGrad(uCols, vec3((192.0 + 192.0 * (turn * p)) / 1024.0, L), turn * gx, turn * gy).rgb; }
+  float n = floor(v + 0.5); if (n < from || n >= uRed.y) return was;
+  vec3 ink = textureLod(uCols, vec3(redAt(0.0, 0.88), L), 0.0).rgb, red = textureLod(uCols, vec3(redAt((uRed.y + uRed.z) * 0.5, 0.92), L), 0.0).rgb, ground = textureLod(uCols, vec3(192.0 / 1024.0, (192.0 + 192.0 * 0.64) / 1024.0, L), 0.0).rgb;
+  float much = ground.r > 0.3 ? (ground.r - was.r) / (ground.r - ink.r) : (was.g - ground.g) / (ink.g - ground.g); return max(vec3(0.0), was + saturate(much) * (red - ink)); }
 uniform vec4 uTripAt[2], uTripInk[4]; /* trip.ts. Two rows: left, top, height of their figures, what they say. Then their ink, with the width of a place in heights; bars that are off, with the number of figures; the ground, with the layer of the picture */
 /** a bar with pointed ends from a to b at y; everything in heights of a figure */
 float tripBar(vec2 q, float a, float b, float y, float px) { float v = abs(q.y - y), e = (b - a) * 0.5 - abs(q.x - (a + b) * 0.5); return saturate(min(0.0644 - v, (e - 0.0115 - v * 0.93) * 0.73) / px + 0.5); }

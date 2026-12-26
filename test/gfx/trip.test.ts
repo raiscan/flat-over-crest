@@ -1,7 +1,8 @@
 // The small displays beside the steering wheel: what they say, and whether the shader draws it exactly where the picture of the dials has its painted figures.
 import { expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { TRIPS, TRIP_GLSL, tripPlaces, tripRolls, tripSays } from '../../src/gfx/trip.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { CARS, limitOf } from '../../src/contracts.ts';
+import { redPlaces, TRIPS, TRIP_GLSL, tripPlaces, tripRolls, tripSays } from '../../src/gfx/trip.ts';
 
 test('kilometres driven, kilometres to go, the clock, and the day', () => {
   expect(tripSays('way', 5, 3456.7, 5000, 0)).toBe(345); expect(tripSays('left', 5, 3456.7, 5000, 0)).toBe(154); expect(tripSays('day', 5, 3456.7, 5000, 0)).toBe(1273);
@@ -34,5 +35,19 @@ test.skipIf(!Bun.which('magick'))('the figures for the drums lie in their ten fi
   for (const [id, t] of Object.entries(TRIPS)) if (t.drums) for (let i = 0; i < 10; i++) {
     const [x, y] = [t.drums[0] + 50 * (i % 5), t.drums[1] + 62 * Math.floor(i / 5)], mean = (crop: string, more: string[] = []) => Number(Bun.spawnSync(['magick', `assets/car/${id}/tex/dash_col.webp`, '-crop', crop, '+repage', ...more, '-colorspace', 'gray', '-format', '%[fx:mean]', 'info:']).stdout.toString());
     expect(mean(`50x62+${x}+${y}`), `${id}: ${i}`).toBeGreaterThan(0.12); expect(mean(`50x62+${x}+${y}`), `${id}: ${i}`).toBeLessThan(0.5); expect(mean(`50x8+${x}+${y}`), `${id}: above ${i}`).toBeLessThan(0.01); expect(mean(`50x8+${x}+${y + 54}`), `${id}: below ${i}`).toBeLessThan(0.01); expect(mean(`3x62+${x}+${y}`), `${id}: left of ${i}`).toBeLessThan(0.01);
+  }
+});
+test('the red of the rev counter: as it is painted, or from where a real engine stops', () => {
+  for (const id of CARS) { expect(redPlaces(id, limitOf(id), 9000, 5), id).toEqual([0, 0, 0, 0]); expect(redPlaces(id, Infinity, 9000, 5), id).toEqual([0, 0, 0, 0]); }
+  expect(redPlaces('teatime', 6600, 9000, 5)).toEqual([6.6, 7.8, 9, 5]); expect(redPlaces('teatime', 6600, 9000, -1)).toEqual([0, 0, 0, 0]); expect(redPlaces('twostep', 100, 9000, 5)).toEqual([0, 0, 0, 0]);
+  expect(CARS.filter(id => redPlaces(id, limitOf(id, true), 9000, 5)[0])).toEqual(['vesper', 'tarn', 'trophee', 'lama', 'dado', 'fubuki', 'bogey', 'errand', 'dripper', 'teatime']);
+});
+test.skipIf(!Bun.which('magick'))('there is red paint on the picture wherever the shader takes it from, and marks a thousand further on are the same marks', () => {
+  for (const id of CARS) {
+    const scale = JSON.parse(readFileSync(`assets/car/${id}/tex/materials.json`, 'utf8')).needles.needle_rpm, top = scale.full_value ?? scale.maximum, [from, to, end] = redPlaces(id, limitOf(id, true), top, 1); if (!from) continue;
+    const file = ['png', 'jpg', 'webp'].map(e => `assets/car/${id}/tex/dash_col.${e}`).find(f => existsSync(f))!, on = to + 1 > end ? 0.25 : 1, spots: number[] = []; for (let v = from + 0.02; v < to - 0.02; v += 0.05) spots.push(v + Math.ceil((to - v) / on) * on);
+    const px = (v: number, r: number) => { const a = (v / end - 0.5) * 4.712389; return `%[fx:int(255*p{${Math.round(192 + 192 * r * Math.sin(a))},${Math.round(192 - 192 * r * Math.cos(a))}}.r)],%[fx:int(255*p{${Math.round(192 + 192 * r * Math.sin(a))},${Math.round(192 - 192 * r * Math.cos(a))}}.g)]`; };
+    const got = Bun.spawnSync(['magick', file, '-format', spots.map(v => px(v, 0.92)).join(' '), 'info:']).stdout.toString().trim().split(' ').map(s => s.split(',').map(Number));
+    expect(got.length, id).toBe(spots.length); got.forEach(([r, g], i) => { expect(spots[i]!, id).toBeLessThan(end + 0.001); expect(r! > 140 && g! < 90, `${id} at ${spots[i]!.toFixed(2)}: ${r},${g}`).toBe(true); });
   }
 });

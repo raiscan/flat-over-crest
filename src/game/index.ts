@@ -608,7 +608,7 @@ class Rally {
     this.audio.setCar(this.activeCar, this.activeReal); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
     this.lever.clear();
-    const limit = limitOf(this.activeCar, this.activeReal);
+    const limit = this.scene.limit = limitOf(this.activeCar, this.activeReal);
     this.hud.rpmRedline = limit - 600;
     this.hud.rpmMax = Math.ceil(limit / 1000) * 1000;
     car.setAids(this.aids);
