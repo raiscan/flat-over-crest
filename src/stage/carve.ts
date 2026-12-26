@@ -48,7 +48,7 @@ export class Carver {
   /** how much higher the hillside stands above the road where it was blasted or dug through a shoulder of rock */
   bluffL: Float32Array; bluffR: Float32Array;
   /** holes full of dust as fine as flour, 0..1 along the road; null where nobody has put any */ private powder: Float32Array | null = null;
-  /** a circuit is part tar, part earth */ private mixed: Later['circuit'];
+  /** a circuit is part tar, part earth, and this wet */ private mixed: Later['circuit']; private damper = SOFT;
   puddles: Puddle[] = []; private puddleAt: Puddle[][]; /** the water's level where a stream crosses the road */ private fordAt: Map<number, number> = new Map();
 
   constructor(public plan: Plan) {
@@ -60,9 +60,9 @@ export class Carver {
     this.line = F(); this.rut = F(); this.ridge = F(); this.braid = F(); this.wash = F(); this.damp = F(); this.berm = F();
     this.shelfL = F(); this.shelfR = F(); this.sideL = F(); this.sideR = F(); this.ditchL = F(); this.ditchR = F(); this.setL = F(); this.setR = F(); this.bankL = F(); this.bankR = F(); this.cutL = F(); this.cutR = F(); this.bluffL = F(); this.bluffR = F();
     const bend = r.k.slice(); blur(bend, 7); blur(bend, 9);
-    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit;
+    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; this.damper = mixed?.plan.damp ?? SOFT; const ruts = mixed?.plan.ruts ?? MUDDY;
     for (let i = 0; i < n; i++) {
-      const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), k = bend[i], rough = mixed && mixed.surface(i - RUN_UP) !== null ? MUDDY : P.rough;
+      const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), k = bend[i], rough = mixed && mixed.surface(i - RUN_UP) !== null ? ruts : P.rough;
       this.line[i] = -clamp(k * 34, -1.25, 1.25) + 0.28 * N.at(i / 47, 3.1);
       this.rut[i] = rough * (0.022 + 0.03 * saturate(0.5 + N.at(i / 31, 8.8)) + 0.02 * saturate(Math.abs(k) * 30));
       this.ridge[i] = rough * 0.045 * saturate(0.4 + 0.9 * N.at(i / 38, 12.4));
@@ -346,7 +346,7 @@ export class Carver {
         }
         }
         if (turns === 2) { h = lerp(h, hA, share); wet = lerp(wet, wetA, share); growth = lerp(growth, growthA, share); canopy = lerp(canopy, canopyA, share); rock = lerp(rock, rockA, share); }
-        if (lane > 0) { const k = lane * (1 - onRoad); h = lerp(h, laneY, k); growth *= 1 - lane; canopy *= 1 - lane; rock = lerp(rock, YARD, lane); wet = lerp(wet, SOFT + 0.25 * n1.at(x / 5.5, z / 5.5), k); }
+        if (lane > 0) { const k = lane * (1 - onRoad); h = lerp(h, laneY, k); growth *= 1 - lane; canopy *= 1 - lane; rock = lerp(rock, YARD, lane); wet = lerp(wet, Math.max(0, this.damper + 0.25 * n1.at(x / 5.5, z / 5.5)), k); }
         // ---- small shape of untouched ground, faded out towards the road
         const ad = Math.abs(D[o]);
         if (level <= 2) {
@@ -379,7 +379,7 @@ export class Carver {
         }
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
-        if (this.mixed && onRoad > 0.4) { const s = S[o] + 1.6 * n2.at(x / 2.6, z / 2.6); if (this.mixed.surface(s) !== null) { mask[q] = saturate(SOFT + 0.3 * n1.at(x / 5.5, z / 5.5)) * 255; mask[q + 2] = Math.max(mask[q + 2], YARD * 255); } }
+        if (this.mixed && onRoad > 0.4) { const s = S[o] + 1.6 * n2.at(x / 2.6, z / 2.6); if (this.mixed.surface(s) !== null) { mask[q] = saturate(this.damper + 0.3 * n1.at(x / 5.5, z / 5.5)) * 255; mask[q + 2] = Math.max(mask[q + 2], YARD * 255); } }
         if (coast?.lane && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.middle(D[o], S[o] - road.s0, x, z);
         else if (this.powder && onRoad > 0.6 && level <= 1) mask[q + 3] = 255 * this.powder[clamp(Math.round(S[o] - road.s0), 0, road.count - 1)]; // the picture shows from this where the dust lies
       }

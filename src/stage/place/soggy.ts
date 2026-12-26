@@ -28,5 +28,5 @@ export const soggy: Later = {
   wood: (n, x, z) => smoothstep(255, 330, out(x, z)) * smoothstep(0.02, 0.30, n.fbm(x / 210, z / 210, 2)),
   circuit: SOGGY,
   drawn: { route: () => SOGGY.route, half: SOGGY.half, crests: () => SOGGY.plan.humps, splits: () => SOGGY.plan.splits, names: () => SOGGY.plan.names, track: () => false, park: () => false },
-  dress: (k, when) => dressCircuit(k, when, SOGGY, [[32, 1], [584, 1]]),
+  dress: (k, when) => dressCircuit(k, when, SOGGY, [[32, 1], [584, 1]], 'inside'),
 };

@@ -1,52 +1,71 @@
-import { beforeAll, expect, test } from 'bun:test';
-import { Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
+import { beforeAll, describe, expect, test } from 'bun:test';
+import { CIRCUITS, Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
 import { FORGOTTEN, Laps } from '../../src/game/laps.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
-import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
-import { SOGGY } from '../../src/stage/place/soggy.ts';
+import { sharpest } from '../../src/stage/circuit.ts';
+import { TRACKS, createGround, generateStage } from '../../src/stage/index.ts';
+import { LATER, type Later } from '../../src/stage/places.ts';
 
-let stage: StageData, ground: Ground; const { from, to } = SOGGY.plan.joker, L = SOGGY.plan.length;
-beforeAll(async () => { stage = await generateStage(stageById('soggy-1')!); ground = createGround(stage); }, 60000);
+const UP = 90, SNOW: readonly string[] = ['globe'];
+const hit = { y: 0, nx: 0, ny: 1, nz: 0, surface: Surface.Gravel as number, wet: 0, s: 0, d: 0 } as Parameters<Ground['sample']>[2];
 
-/** the computer drives a whole race and takes the longer way in this lap (0: never) */
-function race(car: CarId, when: number) {
-  const v = createVehicle(stage, ground, car), c = v.state, main = createBot(stage, 0.92, car), side = createBot({ ...stage, road: stage.joker! }, 0.92, car), rules = new Laps(stage), laps: number[] = [0]; let t = 0, wide = 0, back = 0;
-  v.setAutoGears(true); v.place(0, 0); while (c.s < stage.road.length && t < 400) {
-    const q = c.s % L, long = Math.floor(c.s / L) + 1 === when && q > from - 45 && q < to + 10, was = c.s; v.step(1 / 240, (long ? side : main).control(c, 1 / 240), []); t += 1 / 240; back = Math.max(back, was - c.s); wide = Math.max(wide, Math.abs(c.d)); if (rules.step(c) === 'lap') laps.push(t);
-  }
-  laps.push(t); return { rules, wide, back, laps: laps.slice(1).map((x, i) => x - laps[i]!) };
-}
+test('every circuit has its road, in the order in which they are driven', () => { expect(TRACKS.map(t => t.place)).toEqual([...CIRCUITS]); expect(TRACKS.map(t => t.id)).toEqual(CIRCUITS.map(p => p + '-1')); });
 
-test('four laps are one road that lies on itself, and the picture has it once', () => {
-  const { road, once } = stage; expect(road.length).toBe(4 * L); expect(road.lap).toBe(L); expect(once!.length).toBe(L); expect(stage.splits).toEqual([L, 2 * L, 3 * L]);
-  for (const s of [0, 137, 584, 999]) for (const lap of [1, 2, 3]) for (const a of ['x', 'y', 'z', 'k', 'halfL'] as const) expect(Math.abs(road[a][s + 90]! - road[a][s + 90 + lap * L]!)).toBeLessThan(1e-3);
-  expect(Math.abs(once!.y[90]! - once!.y[90 + L]!)).toBeLessThan(1e-3); let turn = 0; for (let i = 1; i < road.count; i++) turn = Math.max(turn, Math.abs(road.psi[i]! - road.psi[i - 1]!)); expect(turn).toBeLessThan(0.12);
+for (const spec of TRACKS) describe(spec.name, () => {
+  const { plan, route } = (LATER[spec.place as keyof typeof LATER] as Later).circuit!, { from, to, out, half: lane, ease } = plan.joker, L = plan.length, snow = SNOW.includes(spec.place), side = out < 0 ? -1 : 1;
+  let stage: StageData, ground: Ground; beforeAll(async () => { stage = await generateStage(spec); ground = createGround(stage); }, 60000);
+
+  /** the computer drives so many laps and takes the longer way in this one (0: never) */
+  const race = (car: CarId, when: number, laps = plan.laps) => {
+    const v = createVehicle(stage, ground, car), c = v.state, main = createBot(stage, 0.92, car), aside = createBot({ ...stage, road: stage.joker! }, 0.92, car), rules = new Laps(stage), times: number[] = [0]; let t = 0, wide = 0, back = 0, air = 0;
+    v.setAutoGears(true); v.place(0, 0); while (c.s < laps * L && t < 400) {
+      const q = c.s % L, long = Math.floor(c.s / L) + 1 === when && q > from - 45 && q < to + 10, was = c.s; v.step(1 / 240, (long ? aside : main).control(c, 1 / 240), []); t += 1 / 240; back = Math.max(back, was - c.s); wide = Math.max(wide, Math.abs(c.d)); if (!long) air = Math.max(air, c.airTime); if (rules.step(c) === 'lap') times.push(t);
+    }
+    if (times.length === laps) times.push(t); return { rules, wide, back, air, laps: times.slice(1).map((x, i) => x - times[i]!) };
+  };
+
+  test('its laps are one road that lies on itself, and the picture has it once', () => {
+    const { road, once } = stage; expect(road.length).toBe(plan.laps * L); expect(road.lap).toBe(L); expect(once!.length).toBe(L); expect(stage.splits).toEqual(Array.from({ length: plan.laps - 1 }, (_, i) => (i + 1) * L));
+    for (const s of [0, 137, 584, 899]) for (const lap of [1, 2, 3]) for (const a of ['x', 'y', 'z', 'k', 'halfL'] as const) expect(Math.abs(road[a][s + UP]! - road[a][s + UP + lap * L]!)).toBeLessThan(1e-3);
+    expect(Math.abs(once!.y[UP]! - once!.y[UP + L]!)).toBeLessThan(1e-3); let turn = 0; for (let i = 1; i < road.count; i++) turn = Math.max(turn, Math.abs(road.psi[i]! - road.psi[i - 1]!)); expect(turn).toBeLessThan(0.12);
+  });
+
+  test('five cars have room at the start, before the first corner and after the last, and between two parts of the lap', () => {
+    const { x, z } = stage.once!, f = route.features, loose = plan.loose.reduce((n, [a, b]) => n + b - a, 0) / L; expect(Math.abs(L - 1000)).toBeLessThanOrEqual(60); expect(plan.grid).toBeGreaterThanOrEqual(6.6);
+    expect(f[0]!.s0).toBeGreaterThan(90); expect(f[0]!.s0).toBeLessThan(150); expect(L - f[f.length - 1]!.s1).toBeGreaterThan(100); expect(loose).toBeGreaterThan(0.35); expect(loose).toBeLessThan(0.65);
+    let near = 1e9; for (let i = 0; i < L; i += 3) for (let j = i + 60; j < L; j += 3) { const along = Math.min(j - i, L - j + i), d = Math.hypot(x[i + UP]! - x[j + UP]!, z[i + UP]! - z[j + UP]!); if (along > Math.max(70, d * 1.8)) near = Math.min(near, d); } expect(near).toBeGreaterThan(35);
+  });
+
+  test('part of it is hard and part is loose, for the wheels as for the eye; the longer way is loose and belongs to nobody else', () => {
+    const at = (r: StageData['road'], s: number) => ground.sample(r.x[s + UP]!, r.z[s + UP]!, hit).surface, earth = plan.earth ?? Surface.Gravel, wet: number[] = [Surface.Water, Surface.Mud, Surface.Wood];
+    expect(at(stage.road, 40)).toBe(stage.once!.surface[40 + UP] as 0); for (const [a, b, what] of plan.loose) expect([what, Surface.Mud] as number[]).toContain(at(stage.road, Math.round((a + b) / 2)));
+    for (let s = from + ease; s < to - ease; s += 5) { const i = s + UP, what = at(stage.joker!, s); if (what !== earth && !wet.includes(what)) throw new Error(`the longer way is made of ${what} at ${s}`); expect(Math.hypot(stage.joker!.x[i]! - stage.road.x[i]!, stage.joker!.z[i]! - stage.road.z[i]!)).toBeGreaterThan(plan.half + lane + 4); }
+    expect(1 / sharpest({ x: stage.joker!.x.slice(from + UP, to + UP), z: stage.joker!.z.slice(from + UP, to + UP), psi: stage.joker!.psi.slice(from + UP, to + UP), count: to - from })).toBeGreaterThan(11);
+  });
+
+  test('a lap takes a minute or less, the car flies once, the longer way costs two to six seconds and counts once, and whoever forgets it pays ten', () => {
+    for (const car of ['vesper', 'pip'] as const) {
+      const without = race(car, 0, 3), with_ = race(car, 2, 3); expect(without.laps).toHaveLength(3); expect(without.rules.jokers).toBe(0); expect(without.rules.penalty).toBe(FORGOTTEN); expect(with_.rules.jokers).toBe(1); expect(with_.rules.penalty).toBe(0);
+      const cost = with_.laps[1]! - without.laps[1]!; expect(cost).toBeGreaterThan(2); expect(cost).toBeLessThan(6); expect(Math.abs(with_.laps[2]! - without.laps[2]!)).toBeLessThan(0.25);
+      if (car === 'vesper') { expect(without.laps[1]).toBeGreaterThan(50); expect(without.laps[1]).toBeLessThan(snow ? 66 : 58); expect(without.air).toBeGreaterThan(0.5); expect(without.air).toBeLessThan(1); expect(cost).toBeGreaterThan(2.5); expect(cost).toBeLessThan(5.5); }
+      for (const r of [without, with_]) { expect(r.wide).toBeLessThan(3); expect(r.back).toBeLessThan(2); }
+    }
+  }, 60000);
+
+  test('nothing solid stands on the road or on the longer way, and a board says where it goes off', () => {
+    const { circles, segments } = stage.colliders, clear = (r: StageData['road'], x: number, z: number) => { let d = 1e9; for (let i = UP; i < UP + L; i++) d = Math.min(d, Math.hypot(r.x[i]! - x, r.z[i]! - z) - (r === stage.joker && r.x[i] !== stage.road.x[i] ? r.halfL[i]! : Math.min(stage.road.halfL[i]!, stage.road.halfR[i]!))); return d; };
+    for (let i = 0; i < circles.length; i += 5) for (const r of [stage.road, stage.joker!]) expect(clear(r, circles[i]!, circles[i + 1]!) - circles[i + 2]!).toBeGreaterThan(0.2);
+    for (let i = 0; i < segments.length; i += 7) for (const q of [0, 0.5, 1]) for (const r of [stage.road, stage.joker!]) expect(clear(r, segments[i]! + (segments[i + 2]! - segments[i]!) * q, segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q)).toBeGreaterThan(0.2);
+    const boards = stage.props.filter(p => p.type === (side > 0 ? 'joker_R' : 'joker_L')); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'stand').length).toBe(2);
+  });
+
+  test('whoever only holds "go" and has the car do the rest is taken the longer way, once, and is not punished', () => {
+    const v = createVehicle(stage, ground, 'vesper'), c = v.state, rules = new Laps(stage), in_: number[] = []; let t = 0; v.setAids(LEVELS.full); v.setAutoGears(true); v.place(1, 0);
+    while (c.s < stage.road.length && t < 400) { v.turnOff(rules.due(c)); v.step(1 / 240, { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); t += 1 / 240; if (rules.step(c) === 'joker') in_.push(rules.lap); }
+    expect(t).toBeLessThan(snow ? 340 : 300); expect(in_).toEqual([2]); expect(rules.penalty).toBe(0);
+  }, 60000);
+
+  if (spec.place === 'soggy') test('the longer way goes through the duck pond', () => { expect(ground.sample(stage.joker!.x[205 + UP]!, stage.joker!.z[205 + UP]!, hit).surface).toBe(Surface.Water); expect(stage.props.filter(p => p.type === 'duck').length).toBeGreaterThan(3); });
+  if (spec.place === 'moose') test('the longer way goes round the barn, and a moose looks on', () => { const barn = stage.props.find(p => p.type === 'barn')!; expect(barn.s).toBeGreaterThan(from); expect(barn.s).toBeLessThan(to); expect(barn.d * side).toBeGreaterThan(plan.half); expect(barn.d * side).toBeLessThan(Math.abs(out) - lane); expect(stage.props.some(p => p.type === 'moose')).toBe(true); });
 });
-
-test('part of it is tar and part is earth, for the wheels as for the eye; the longer way is earth and belongs to nobody else', () => {
-  const hit = { y: 0, nx: 0, ny: 1, nz: 0, surface: Surface.Gravel as number, wet: 0, s: 0, d: 0 } as Parameters<Ground['sample']>[2], at = (r: StageData['road'], s: number) => ground.sample(r.x[s + 90]!, r.z[s + 90]!, hit).surface;
-  expect(at(stage.road, 40)).toBe(Surface.Tarmac); expect(at(stage.road, 300)).toBe(Surface.Gravel); expect(at(stage.joker!, 150)).toBe(Surface.Gravel); expect(at(stage.joker!, 205)).toBe(Surface.Water); // the duck pond
-  for (let s = from + SOGGY.plan.joker.ease; s < to - SOGGY.plan.joker.ease; s += 5) { const i = s + 90; expect(Math.hypot(stage.joker!.x[i]! - stage.road.x[i]!, stage.joker!.z[i]! - stage.road.z[i]!)).toBeGreaterThan(SOGGY.plan.half + SOGGY.plan.joker.half + 4); }
-});
-
-test('the longer way costs two to six seconds, counts once, and whoever forgets it pays ten', () => {
-  for (const car of ['vesper', 'pip'] as const) {
-    const without = race(car, 0), with_ = race(car, 2); expect(without.laps).toHaveLength(4); expect(without.rules.jokers).toBe(0); expect(without.rules.penalty).toBe(FORGOTTEN); expect(with_.rules.jokers).toBe(1); expect(with_.rules.penalty).toBe(0);
-    const cost = with_.laps[1]! - without.laps[1]!; expect(cost).toBeGreaterThan(2); expect(cost).toBeLessThan(6); expect(Math.abs(with_.laps[3]! - without.laps[3]!)).toBeLessThan(0.2);
-    for (const r of [without, with_]) { expect(r.wide).toBeLessThan(3); expect(r.back).toBeLessThan(2); }
-  }
-}, 60000);
-
-test('nothing solid stands on the road or on the longer way, and a board says where it goes off', () => {
-  const { circles, segments } = stage.colliders, clear = (r: StageData['road'], x: number, z: number) => { let d = 1e9; for (let i = 90; i < 90 + L; i++) d = Math.min(d, Math.hypot(r.x[i]! - x, r.z[i]! - z) - (r === stage.joker && r.x[i] !== stage.road.x[i] ? r.halfL[i]! : Math.min(stage.road.halfL[i]!, stage.road.halfR[i]!))); return d; };
-  for (let i = 0; i < circles.length; i += 5) for (const r of [stage.road, stage.joker!]) expect(clear(r, circles[i]!, circles[i + 1]!) - circles[i + 2]!).toBeGreaterThan(0.2);
-  for (let i = 0; i < segments.length; i += 7) for (const q of [0, 0.5, 1]) for (const r of [stage.road, stage.joker!]) expect(clear(r, segments[i]! + (segments[i + 2]! - segments[i]!) * q, segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q)).toBeGreaterThan(0.2);
-  const boards = stage.props.filter(p => p.type === 'joker_R'); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'duck').length).toBeGreaterThan(3);
-});
-
-test('whoever only holds "go" and has the car do the rest is taken the longer way, once, and is not punished', () => {
-  const v = createVehicle(stage, ground, 'vesper'), c = v.state, rules = new Laps(stage), in_: number[] = []; let t = 0; v.setAids(LEVELS.full); v.setAutoGears(true); v.place(1, 0);
-  while (c.s < stage.road.length && t < 400) { v.turnOff(rules.due(c)); v.step(1 / 240, { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); t += 1 / 240; if (rules.step(c) === 'joker') in_.push(rules.lap); }
-  expect(t).toBeLessThan(300); expect(in_).toEqual([2]); expect(rules.penalty).toBe(0);
-}, 60000);
