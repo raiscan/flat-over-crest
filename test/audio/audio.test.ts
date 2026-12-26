@@ -63,7 +63,7 @@ describe('audio assets', () => {
         expect(file.size, `${who} ${bank}`).toBeGreaterThan(20_000);
         bytes += file.size;
       }
-      expect(bytes, who).toBeLessThanOrEqual(8_200_000); // Rory reads the menu, too
+      expect(bytes, who).toBeLessThanOrEqual(8_600_000); // Rory reads the menu, too
       expect(Bun.file(`${folder}/hello.mp3`).size, who).toBeGreaterThan(8_000);
       expect(Bun.file(`${folder}/hello.mp3`).size, who).toBeLessThan(90_000);
     }
@@ -86,7 +86,7 @@ function said(clips: readonly string[], banks: string[]): string {
 }
 
 describe('co-driver', () => {
-  // A few calls were recorded with "don't cut" in the middle, which nobody says any more where a wall runs along the inside of the bend. Those are put together from pieces, as on a random road
+  // Whoever changes a road makes calls that nobody has said yet. Those are put together from pieces, as on a random road, until the co-drivers have said them: art/audio/codriver/README.md
   test('no call loses a word, and on a road with recordings of its own nearly all are said in one go, and so is the welcome to a place', async () => {
     let whole = 0, all = 0;
     const stages = await callsOf(STAGES.map(spec => [spec.id]));
@@ -99,7 +99,7 @@ describe('co-driver', () => {
       for (const key of any) { const pieces = planVoice(key.split('+'), voice, [bank, VOICE_COMMON]); expect(pieces.map(piece => piece.key).join('+'), id).toBe(key); all++; if (pieces.length === 1) whole++; }
       expect(planVoice(['welcome_' + place], voice, [bank, VOICE_COMMON]).map(piece => piece.key), id).toEqual(['welcome_' + place]);
     }
-    expect(whole / all).toBeGreaterThan(0.93); // 35 of 587 come in pieces, on Col des Aigles, Pas de l'Orage, Hanamori, Kitsune Pass and Storm Bay
+    console.log(`${all - whole} of ${all} calls come in pieces`); expect(whole / all).toBeGreaterThan(0.93);
   }, 180_000);
 
   test('random stages lose no word, and mostly hear whole notes', async () => {

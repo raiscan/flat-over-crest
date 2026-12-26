@@ -21,7 +21,7 @@ from voices import VOICES, Voice
 
 SCENE = ('{who}, off duty now, kneels beside a six-year-old child who is just learning to read, and reads the words on a game\'s menu aloud with the child. Close by, quiet room, no shouting at all. Warm, friendly, a smile in the voice; '
          'every word clear, whole and unhurried, natural accent, falling at the end. A full second of silence between two lines, nothing added. Never a narrator, never an advertisement.')
-LEVEL = -18.0; MANY = {'word': 10, 'lesson': 4, 'name': 5}; BITRATE = '32k'; MOST = 7_500_000      # bytes for all banks of a voice together
+LEVEL = -18.0; MANY = {'word': 10, 'lesson': 4, 'name': 5}; BITRATE = '32k'; MOST = 8_500_000      # bytes for all banks of a voice together
 # said as in their own country, and where the recogniser knows the language, listened to in it
 ABROAD = {'Järvilinna': 'fi', 'Kultaharju': 'fi', 'Norrfjäll': 'sv', 'Vintermyra': 'sv', 'Col des Aigles': 'fr', "Pas de l'Orage": 'fr', 'Trophée': 'fr', 'Serra do Pó': 'pt', 'Terra Rossa': 'it', 'Dorata': 'it', 'Lama': 'it', 'Dado': 'it', 'Bock': 'de',
           'Fubuki': 'ja', 'Oni': 'ja', 'Hanamori': 'ja', 'Kitsune Pass': 'ja', 'Baram': 'ko', 'Eldvik': 'is', 'Svartidal': 'is', 'Tembo Plains': 'sw', 'Kiboko Ford': 'sw'}
@@ -118,7 +118,7 @@ def main():
         for turn in range(a.rounds):
             need = {k: 3 if k in again else a.takes - len(takes.get(name(k), [])) for k in texts} if turn == 0 else dict.fromkeys((k for k in texts if not any(t.get('ok') == 1 for t in takes.get(name(k), []))), 2); need = {k: n for k, n in need.items() if n > 0}
             if not need and turn: break
-            if need and allowed() < 0.25: print('  that is enough money'); break
+            if need and allowed() < 0.002 * sum(need.values()): print(f'  that is enough money: {len(need)} texts would like to be said (again)'); break      # twice what one costs, for the bill comes late
             for i in range(max(need.values(), default=0)): made = len({t['file'] for ts in takes.values() for t in ts}); ask(1 + made, [k for k, n in need.items() if n > i])      # a number no request had before
             for k in texts:
                 for t in takes.get(name(k), []):
