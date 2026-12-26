@@ -49,7 +49,7 @@ import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
-import { PLATINUM_PAY, roadMedals } from '../shared/prizes.ts';
+import { PLATINUM_PAY, roadMedals, secrets } from '../shared/prizes.ts';
 import { platinumOf } from './medals.ts';
 import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
@@ -113,7 +113,7 @@ declare global { interface Window { game?: GameTest } }
 class Rally {
   private readonly records = new Records();
   private readonly carMedals = new CarMedals(() => this.records.store, this.records);
-  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car));
+  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => secrets(STAGES, id => this.records.get(kept(id, true))));
   private readonly career = new Career(this.purse, () => this.records.store);
   private readonly season = new Season(STAGES, this.purse, () => this.records.store);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
@@ -921,13 +921,15 @@ class Rally {
       const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0 }, this.toll) ?? undefined;
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
-    const wanted = job ? null : platinumOf(spec, this.activeReal), first = !!wanted && !record?.platinum && time <= wanted, platinum = first ? wanted : record?.platinum; if (platinum) this.results.platinum = { time: platinum, first };
+    const wanted = job ? null : platinumOf(spec, this.activeReal), shone = !!wanted && time <= wanted, first = shone && !record?.platinum, platinum = first ? wanted : record?.platinum;
+    // a car with fans may win it too, but the island asks for one without
+    const fair = record?.platinum && record.fair !== false || shone && !CAR_SPEC[this.activeCar].fan, honour = platinum && { platinum, fair }; if (platinum) this.results.platinum = { time: platinum, first };
     if (isRecord) {
       const ghost = packGhost(this.tape, stage.road, spec, this.activeCar);
       const id = recordKey(spec, this.activeReal);
       this.memoryGhost = ghost ? { id, data: ghost } : null;
-      this.records.save(id, { best: time, medal, ...(platinum && { platinum }), splits: this.splitTimes.slice() }, ghost);
-    } else if (first) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, platinum: wanted }, this.records.ghost(id)); } // the best time is from before there was platinum
+      this.records.save(id, { best: time, medal, ...honour, splits: this.splitTimes.slice() }, ghost);
+    } else if (honour && (first || fair !== (record!.fair !== false))) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, ...honour }, this.records.ghost(id)); } // not the best time, and an honour all the same
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
     const mine = this.results.car = job ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
     const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, (mine?.coins ?? 0) + (first ? PLATINUM_PAY : 0));
