@@ -21,7 +21,8 @@ deck = Curve((2.15, .365), (1.95, .458), (1.65, .560), (1.35, .650), (1.05, .712
 NOSE_CUT = behind(lambda x, z: NOSE - .003 - .190 * (np.abs(x) / .80) ** 2.6 - .9 * np.maximum(0, z - .26) ** 2)      # the front is cut nearly flat and rounded over
 _hull = loft(-2.12, 2.420, 0, half, deck, Curve((2.1, .34), (1.5, .44), (0, .47), (-1.4, .52), (-2.1, .52)), Curve((2.1, .150), (1.85, .130), (1.5, FLOOR), (1, FLOOR), (0.5, FLOOR), (0, FLOOR), (-0.5, FLOOR), (-1, FLOOR), (-1.5, FLOOR), (-2.1, .20)), nt=Curve((2.1, 2.7), (1.4, 3.0), (0, 3.4), (-1.4, 3.2), (-2.1, 3.0)), nb=Curve((2.1, 3.2), (1.4, 4.5), (-2.1, 4.5)), cap=(.06, .10))
 def hull(x, y, z): return meet(_hull(x, y, z), NOSE_CUT(x, y, z), .085)
-front = loft(-.05, 2.070, lambda y: half(y) - .262 - .10 * step(1.0, .1, y), .244, Curve((2.07, .310), (1.93, .505), (1.70, .722), (1.45, .836), (1.20, .852), (.85, .806), (.45, .705), (-.05, .560)), Curve((2.07, .27), (1.3, .48), (.6, .46), (-.05, .42)), .25, nt=3.8, nb=3, cap=(.60, .22))      # the hull alone draws the outline seen from above; the swells only lift its shoulders
+_front = loft(-.05, 2.070, lambda y: half(y) - .262 - .10 * step(1.0, .1, y), .244, Curve((2.07, .310), (1.93, .505), (1.70, .722), (1.45, .836), (1.20, .852), (.85, .806), (.45, .705), (-.05, .560)), Curve((2.07, .27), (1.3, .48), (.6, .46), (-.05, .42)), .25, nt=3.8, nb=3, cap=(.60, .22))      # the hull alone draws the outline seen from above; the swells only lift its shoulders
+def front(x, y, z): return meet(_front(x, y, z), NOSE_CUT(x, y, z) + .022, .085)      # the same cut as the hull and a little behind it, or its edge would stick out of the nose beside the mouth
 rear = loft(-2.110, .10, lambda y: half(y) - .262 - .10 * step(-.9, 0, y), .232, Curve((.10, .560), (-.35, .705), (-.65, .800), (-1.0, .868), (-1.35, .894), (-1.68, .876), (-2.11, .792)), .52, .30, nt=3.2, nb=3, cap=(.08, .60))
 # ---- the dome: its highest point over the driver, and one arc down to the tail
 roof = Curve((1.18, .690), (.98, .806), (.70, .952), (.38, 1.072), (.05, 1.140), (-.25, 1.153), (-.60, 1.127), (-1.00, 1.056), (-1.45, .954), (-2.0, .825))
@@ -33,7 +34,7 @@ waist = ball(1.120, .100, .330, .300, .720, .235)                           # lo
 
 
 def whole(x, y, z):                                                           # the car before its wheels get their room; the swells run out below the skin
-    f = join(join(hull(x, y, z), front(x, y, z), 1e-4 + .110 * step(.05, .95, y) * step(2.04, 1.60, y)), rear(x, y, z), 1e-4 + .110 * step(0, -.95, y)); f = join(f, dome(x, y, z), .120); f = join(f, scoop(x, y, z), .055); f = carve(f, waist(x, y, z), .130); f = meet(f, TAIL_CUT(x, y, z), .030)
+    f = join(join(hull(x, y, z), front(x, y, z), 1e-4 + .110 * step(.05, .95, y) * step(2.10, 1.76, y)), rear(x, y, z), 1e-4 + .110 * step(0, -.95, y)); f = join(f, dome(x, y, z), .120); f = join(f, scoop(x, y, z), .055); f = carve(f, waist(x, y, z), .130); f = meet(f, TAIL_CUT(x, y, z), .030)
     for room, k in ((MOUTH, .035), (BREATH, .012), (GILL, .045), (DRUM, .020), (TUNNEL, .035)): f = carve(f, room(x, y, z), k)
     return f
 
