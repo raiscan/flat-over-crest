@@ -9,7 +9,7 @@ SKY, SEA, INKY, CHINA = (120, 190, 236), (31, 79, 163), (28, 32, 40), (240, 238,
 
 def gusts(f, n=60):
     """three lines of wind along the flank: each begins as nothing behind the front wheel, lifts over the back one and is widest at the tail. f(line, points)"""
-    ys = [1.02 - k * 3.14 / n for k in range(n + 1)]; mid = lambda y, o: .652 + o + .062 * math.sin((y + 2.1) * 1.35) - .055 * ss(-.2, .8, y)
+    ys = [1.02 - k * 3.14 / n for k in range(n + 1)]; mid = lambda y, o: .652 + o + .062 * math.sin((y + 2.1) * 1.35) - .105 * ss(-.9, .2, y)
     for k, (o, w, y0) in enumerate(((.062, .056, .95), (.000, .032, .70), (-.045, .016, .45))): t = lambda y: w * ss(y0, -1.7, y) ; Y = [y for y in ys if y <= y0]; f(k, [(y, mid(y, o) + t(y) / 2) for y in Y] + [(y, mid(y, o) - t(y) / 2) for y in Y[::-1]])
 
 
@@ -17,8 +17,8 @@ def livery_mask():
     """calm: one colour all over, three lines of wind along the flanks, and the wing in the second colour"""
     im = Image.new('RGB', (N, N), ONE); lines = []; gusts(lambda k, p: lines.append((p, (TWO, THREE, TWO)[k])))
     for ch in (R_, L_): ch.zone(im, ((-2.16, .16), (1.05, 1.26)), lines, ONE)
-    e = [(x / 40 * .98, -1.905 - .070 * abs(x / 40 * .98 / .86) ** 2 + .03) for x in range(-40, 41)]; T_.zone(im, ((-1.0, -2.32), (1.0, -1.86)), [(e + [(.98, -2.40), (-.98, -2.40)], TWO)], ONE)
-    B_.zone(im, ((-.99, .60), (.99, .86)), [([(s * .99, z0), (s * .90, z0), (s * .90, z1), (s * .99, z1)], c) for s in (-1, 1) for z0, z1, c in ((.675, .737, TWO),)], ONE); save_mask(im)
+    T_.zone(im, ((-1.0, -2.49), (1.0, -2.115)), [([(-1.0, -2.115), (1.0, -2.115), (1.0, -2.60), (-1.0, -2.60)], TWO)], ONE)      # the wing, which lies behind the car in this picture
+    save_mask(im)
 
 
 def barb(s):

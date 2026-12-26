@@ -78,9 +78,12 @@ def build_body():
 
 def solids(most=590):
     """the simple closed shape for shadows and reflections: the body without its hollows, from D.PROXY"""
-    P, T = K.net(D.PROXY, *D.BOX, .085); P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); _, first, inv = np.unique(np.round(P, 6) + 0.0, axis=0, return_index=True, return_inverse=True); P, T = P[first], inv.ravel()[T]
-    for k in range(12):                                                      # collapsing may tear a hole or fold two faces together: then a little less of it
-        me = bpy.data.meshes.new('px'); me.from_pydata(P.tolist(), [], T.tolist()); ob = bpy.data.objects.new('px', me); bpy.context.scene.collection.objects.link(ob); md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = (most - 14 * k) / len(T); md.use_collapse_triangulate = True; m = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m.calc_loop_triangles()
-        V = [tuple(v.co) for v in m.vertices]; F = [tuple(t.vertices) for t in m.loop_triangles]; bpy.data.objects.remove(ob); E = np.sort(np.concatenate([np.array(F)[:, q] for q in ([0, 1], [1, 2], [2, 0])]), 1)
-        if (np.unique(E, axis=0, return_counts=True)[1] == 2).all(): return V, F
+    whole = lambda F: (np.unique(np.sort(np.concatenate([F[:, q] for q in ([0, 1], [1, 2], [2, 0])]), 1), axis=0, return_counts=True)[1] == 2).all()
+    for h in (.085, .078, .092, .070, .100, .064):                           # where two surfaces come close the net may touch itself: then a slightly finer or coarser one
+        P, T = K.net(D.PROXY, *D.BOX, h); P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); _, first, inv = np.unique(np.round(P, 6) + 0.0, axis=0, return_index=True, return_inverse=True); P, T = P[first], inv.ravel()[T]
+        if whole(T): break
+    for k in range(24):                                                      # collapsing may tear a hole or fold two faces together: then a little less of it
+        me = bpy.data.meshes.new('px'); me.from_pydata(P.tolist(), [], T.tolist()); ob = bpy.data.objects.new('px', me); bpy.context.scene.collection.objects.link(ob); md = ob.modifiers.new('d', 'DECIMATE'); md.ratio = (most - 9 * k) / len(T); md.use_collapse_triangulate = True; m = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m.calc_loop_triangles()
+        V = [tuple(v.co) for v in m.vertices]; F = [tuple(t.vertices) for t in m.loop_triangles]; bpy.data.objects.remove(ob)
+        if whole(np.array(F)): return V, F
     raise SystemExit('no closed shape for the shadow')
