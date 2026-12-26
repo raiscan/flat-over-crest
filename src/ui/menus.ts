@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CAR_SPEC, METAL_PAINT, OPEN, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -228,7 +228,7 @@ export class MainMenu implements Screen {
     this.refresh();
   }
   enter(): void {
-    rivalry.on = false; this.ctx.host.career.leave(); this.purse.update(); // whoever only looked at the race wants a medal the next time
+    rivalry.on = rivalry.hunt = false; this.ctx.host.career.leave(); this.purse.update(); // whoever only looked at the race wants a medal the next time
     const { car, number } = this.ctx.settings(), spec = CAR_SPEC[car] ?? CAR_SPEC.vesper; toggle(this.mine, 'gold', spec.paint !== 'colours');
     clear(this.mine); add(this.mine, [h('div', 'foc-label foc-shadow', `Your car  \u00b7  number ${number}`), h('div', 'name foc-shadow', spec.name)]);
   }
@@ -436,8 +436,8 @@ export class RandomScreen implements Screen {
       { label: 'Code', help: 'Any words will do. The same words always make the same road, on any machine.',
         input: { get: () => this.code, set: v => { this.code = v; this.changed(); }, max: 24 } },
       { label: 'Roll a new one', help: 'Let the dice choose the words.', act: () => { this.code = rollCode(); this.changed(); } },
-      { label: 'Place', gap: true, value: () => (this.placeIdx < 0 ? 'Surprise me' : PLACE_NAME[OPEN[this.placeIdx]]),
-        step: d => { this.placeIdx = ((this.placeIdx + 1 + d + OPEN.length + 1) % (OPEN.length + 1)) - 1; this.changed(); } },
+      { label: 'Place', gap: true, value: () => (this.placeIdx < 0 ? 'Surprise me' : PLACE_NAME[RANDOM[this.placeIdx]]),
+        step: d => { this.placeIdx = ((this.placeIdx + 1 + d + RANDOM.length + 1) % (RANDOM.length + 1)) - 1; this.changed(); } },
       { label: 'Length', value: () => `${LENGTH_NAME[this.len]} \u00b7 ${distance(LENGTHS[this.len], ctx.settings().units)}`,
         step: d => { this.len = (this.len + d + LENGTHS.length) % LENGTHS.length; this.changed(); } },
       { label: 'Road', help: 'From wide and flowing to narrow, twisty and bumpy.', value: () => difficultyWord(DIFFS[this.diff]),
@@ -460,7 +460,7 @@ export class RandomScreen implements Screen {
   enter(): void { this.form.focus(1, false); this.changed(); }
   private changed(): void {
     this.form.update();
-    const place = this.placeIdx < 0 ? undefined : OPEN[this.placeIdx];
+    const place = this.placeIdx < 0 ? undefined : RANDOM[this.placeIdx];
     let spec: StageSpec;
     try { spec = this.ctx.host.randomStage(this.code.trim().toLowerCase() || 'flat over crest', place, LENGTHS[this.len], DIFFS[this.diff]); }
     catch { return; }

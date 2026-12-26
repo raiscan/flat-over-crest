@@ -1,5 +1,5 @@
 export { generateStage } from './generate.ts';
 export { createGround } from './ground.ts';
-export { EVERY, STAGES, randomStage, stageById } from './stages.ts';
+export { EVERY, MEASURED, STAGES, randomStage, stageById } from './stages.ts';
 export { VOICE_CLIPS } from './voice.ts';
 export { SHORE } from './carve.ts';

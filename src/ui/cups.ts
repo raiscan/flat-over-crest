@@ -175,7 +175,7 @@ export class CupsScreen implements Screen {
     const prize = !car ? `A golden cup brings ${coins(CUP_PAY[3])}!` : soon ? `The prize is the ${name}. It is still being built.` : `The prize is the ${name}!`;
     if (!grade) return (id === 'all' ? left === 5 ? OPEN.length > 5 ? 'Win the first five cups. ' : 'Win all five cups. ' : `${left === 1 ? 'One cup' : left + ' cups'} to go. ` : left === 1 ? 'One medal to go. ' : 'Win a medal on both roads. ') + prize;
     if (grade === 3) return 'A golden cup. Nobody can do it better.';
-    return (!car ? '' : soon ? prize + ' ' : `The ${name} is yours. `) + `${id === 'all' ? 'Five golden cups' : 'Two gold medals'} make this cup golden: ${coins(CUP_PAY[3] - CUP_PAY[grade])}.`;
+    return (!car ? '' : soon ? prize + ' ' : `The ${name} is yours. `) + `${id === 'all' ? 'Five golden cups make' : this.medals(id).length > 1 ? 'Two gold medals make' : 'A gold medal makes'} this cup golden: ${coins(CUP_PAY[3] - CUP_PAY[grade])}.`;
   }
   /** to the road that is still missing something */
   private go(): void {

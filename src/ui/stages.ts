@@ -11,7 +11,7 @@ import { medalDisc, shownMedal, surfaceIcon, thumb, trophy, weatherIcon } from '
 import { suits } from '../shared/fit.ts';
 import { roadMedals } from '../shared/prizes.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
-import { everywhere } from '../shared/places.ts';
+import { everywhere, factsOf } from '../shared/places.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
 import { fetchBytes } from '../shared/files.ts';
@@ -95,6 +95,7 @@ export const STAGES_CSS = css`
 .foc.compact .foc-stages .mine { width: auto; height: 60u; border: 0; overflow: visible; }
 .foc.compact .foc-stages .mine canvas { display: none; }
 .foc.compact .foc-stages .mine .foc-label, .foc.compact .foc-stages .mine b { position: static; display: inline-block; margin-left: 14u; }
+.foc.compact .foc-stages .panel .foc-tabs { gap: 28u; } .foc.compact .foc-stages .panel .foc-tab:not(.on) i { display: none; } /* two long names and the car's name share one line */
 .foc.compact .foc-stages .them { top: 4u; height: 44u; width: 200u; padding: 0 10u; border-left-width: 9u; } .foc.compact .foc-stages .them b { font-size: 26u; } .foc.compact .foc-stages .them .foc-label, .foc.compact .foc-stages .panel:has(.them.on) .mine, .foc.compact .foc-stages .panel:has(.them.on) .foc-tab i { display: none; } /* no room for all these names */
 .foc.compact .foc-stages .mine b { font-size: 30u; } .foc.compact .foc-stages .mine .foc-label { display: none; }
 .foc.compact .foc-trow { font-size: 24u; }
@@ -131,11 +132,14 @@ export function wantGhost(on: boolean): void {
   try { localStorage.setItem(GHOST_KEY, on ? '1' : '0'); } catch { /* not kept, no harm */ }
 }
 
-const FOE_KEY = 'foc.ui.foe';
+const FOE_KEY = 'foc.ui.foe', lapOf = (p: PlaceId) => !!factsOf(p)?.lap;
 let foe: Foe | null = null;
 /** the page is about a race against somebody, not about the clock; and who it is */
 export const rivalry = {
   on: false,
+  /** a lap asks by itself whether one wants to hunt somebody down */ hunt: false,
+  /** who drives against the player on this road, if anybody */
+  against(spec: StageSpec): string | undefined { return this.on || this.hunt && lapOf(spec.place) ? this.who.name : undefined; },
   get who(): Foe {
     if (!foe) try { foe = foeOf(localStorage.getItem(FOE_KEY)); } catch { /* private window */ }
     return foe ??= FOES[0]!;
@@ -232,8 +236,11 @@ export class StagesScreen implements Screen {
     return list[Math.min(this.stageIdx, list.length - 1)] ?? null;
   }
   place(): PlaceId | null { return OPEN[this.placeIdx]; }
+  /** somebody else will be on this road */
+  private get race(): boolean { const spec = this.current(); return spec ? !!rivalry.against(spec) : rivalry.on; }
   refresh(): void {
-    this.prompts.set([{ nav: 'ok', label: rivalry.on ? 'Race!' : 'Drive' }, { nav: 'left', label: 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: rivalry.on ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
+    const { race } = this;
+    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Rival' : 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
     clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Main menu / Race' : 'Main menu / Rally'));
@@ -246,7 +253,6 @@ export class StagesScreen implements Screen {
     });
     const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
     add(this.mine, [portrait.look === lookOf(s) && portrait.el, h('span', 'foc-label foc-shadow', 'Your car'), h('b', 'foc-shadow', own.name)]);
-    toggle(this.them, 'on', rivalry.on);
     this.setPlace(this.placeIdx, false, true);
   }
   private setPlace(i: number, sound = true, force = false): void {
@@ -273,10 +279,16 @@ export class StagesScreen implements Screen {
     this.ctx.toast(HELP_LINE[this.ctx.settings().help]);
   }
   private show(): void {
-    const spec = this.current();
+    const spec = this.current(), { race } = this;
     const place = OPEN[this.placeIdx];
+    toggle(this.them, 'on', race); this.refresh();
     clear(this.tabs); clear(this.facts); clear(this.times); clear(this.cap);
-    this.stagesOf(place).forEach((st, k) => {
+    // one long lap has no second stage beside it, but there may be somebody to catch
+    if (lapOf(place)) for (const hunt of rivalry.on ? [true] : [false, true]) {
+      const b = h('button', 'foc-tab' + (hunt === race ? ' on' : ''), hunt ? `Catch ${rivalry.who.name}` : 'On your own'); b.type = 'button';
+      b.addEventListener('click', () => { rivalry.hunt = hunt; this.show(); this.ctx.look(); }); this.tabs.appendChild(b);
+    }
+    else this.stagesOf(place).forEach((st, k) => {
       const b = h('button', 'foc-tab' + (k === this.stageIdx ? ' on' : ''), h('i', '', 'Stage ' + (k + 1)), st.name);
       b.type = 'button';
       b.addEventListener('click', () => { this.stageIdx = k; this.show(); });
@@ -284,7 +296,7 @@ export class StagesScreen implements Screen {
     });
     this.shots.show(spec?.id ?? null); if (spec) this.ctx.consider(spec);
     if (!spec) { this.name.textContent = 'Coming soon'; this.map.clear(); this.profile.clear(); return; }
-    if (rivalry.on) { const { who } = rivalry; clear(this.them); add(this.them, [h('span', 'foc-label', 'You against'), h('b', '', who.name)]); this.them.style.background = who.livery.primary; this.them.style.borderColor = who.livery.accent; }
+    if (race) { const { who } = rivalry; clear(this.them); add(this.them, [h('span', 'foc-label', 'You against'), h('b', '', who.name)]); this.them.style.background = who.livery.primary; this.them.style.borderColor = who.livery.accent; }
     const units = this.ctx.settings().units;
     this.name.textContent = spec.name;
     this.line.textContent = PLACE_LINE[place];
@@ -331,20 +343,21 @@ export class StagesScreen implements Screen {
     const { fit } = this.ctx.settings().cars[this.ctx.settings().car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
     const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec))); set.addEventListener('click', () => this.setUp());
     row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
-    if (rivalry.on) return; // the other car is there in the flesh
+    if (this.race) return; // the other car is there in the flesh
     row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); wantGhost(!ghostOn()); this.show(); });
   }
-  says(): string[] { return [...new Set([PLACE_NAME[OPEN[this.placeIdx]], this.current()?.name ?? 'Coming soon', ...(rivalry.on ? [rivalry.who.name] : [])])]; }
+  says(): string[] { return [...new Set([PLACE_NAME[OPEN[this.placeIdx]], this.current()?.name ?? 'Coming soon', ...(this.race ? [rivalry.who.name] : [])])]; }
   nav(input: NavInput): void {
     const n = this.stagesOf(OPEN[this.placeIdx]).length;
     switch (input) {
       case 'up': this.setPlace(this.placeIdx - 1); break;
       case 'down': this.setPlace(this.placeIdx + 1); break;
       case 'left': case 'right':
-        if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
+        if (lapOf(OPEN[this.placeIdx]) && !rivalry.on) { this.ctx.host.sound('move'); rivalry.hunt = !rivalry.hunt; this.show(); this.ctx.look(); }
+        else if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
         break;
       case 'tabL': this.setUp(); break;
-      case 'tabR': if (rivalry.on) { this.another(); break; } this.ctx.host.sound('move'); this.setHelp(); break;
+      case 'tabR': if (this.race) { this.another(); break; } this.ctx.host.sound('move'); this.setHelp(); break;
       case 'ok': case 'start': {
         const spec = this.current();
         if (spec) { this.ctx.host.sound('select'); this.start(spec); }
