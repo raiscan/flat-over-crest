@@ -11,6 +11,7 @@ FRONT = (2 * G + _L * S, 1 - G - _X * S)                                    # tu
 REAR = (FRONT[0], FRONT[1] - G - 2 * _X * S)                                # turned: u = u0 + (z-Z0)*S, v = vc - x*S
 SW = {1: (0.030, 0.022), 2: (0.070, 0.022), 3: (0.110, 0.022)}             # plain patches of the three colours, and a comb of thin dark bars that the game turns light by itself on a dark car
 INK = (0.160, 0.022)
+LEAN = getattr(D, 'LEAN', .80)                                              # how flat a place has to lie to be painted from above
 PLAN = getattr(D, 'PLAN', None)                                             # what else is painted from above, however steep it is: PLAN(x, y, z)
 
 
@@ -26,7 +27,7 @@ def paint_uv(node, co, n, mid=None, zmax=None):
     """co, n: place and normal in the car; mid: middle of the whole face, so that a face never lies on two charts. What looks up, or in towards the middle of the car, belongs to the plan"""
     x, y, z = co; nx, ny, nz = n; mx, my, mz = mid or co; ax, ay, az = abs(nx), abs(ny), abs(nz); side = uv_right(y, z) if mx > 0 else uv_left(y, z)
     if PLAN and PLAN(abs(mx), my, mz): return uv_top(x, y)
-    if nz > 0 and az >= ax * .80 and az >= ay * .80: return uv_top(x, y)
+    if nz > 0 and az >= ax * LEAN and az >= ay * .80: return uv_top(x, y)
     if ay > ax and ay > az * .8 and (my > D.NOSE * .72 and ny > 0 or my < D.TAIL * .72 and ny < 0): return uv_front(x, z) if my > 0 else uv_rear(x, z)
     if nx * mx < 0 and ax > .3 and abs(mx) > .05: return uv_top(x, y)
     return side

@@ -14,10 +14,10 @@ def pod(x, z): return facing((x, DY - (DZ - z) * math.tan(rad(20)), z), 20)
 
 
 def tub(b):
-    lining(b, lambda x, y, z: (x < .62) & (z > .76) & (y > -.98) & (y < 1.16), lambda x, y, z: np.minimum(D.SCREEN(x, y, z), np.where(x > .28, D.PANE(x, y, z), 9)), EP['pillar'], keep=.12)
+    lining(b, lambda x, y, z: (x < .62) & (z > .76) & (y > -.98) & (y < 1.16), lambda x, y, z: np.minimum(D.SCREEN(x, y, z), np.where(x > .28, D.PANE(x, y, z), 9)), EP['pillar'], keep=.12, F=lambda x, y, z: K.join(D.hull(x, y, z), D.dome(x, y, z), .120))
     half = K.Curve((1.45, .30), (1.0, .38), (.50, .47), (0, .510), (-.50, .490), (-.95, .400)); top = K.Curve((1.45, .60), (1.0, .70), (.50, .775), (0, .800), (-.50, .815), (-.95, .850)); R = []
     for y in np.linspace(1.45, -.95, 26): w, t = float(half(y)), float(top(y)); s = [(w + .10, t), (w + .02, t - .015), (w, t - .06), (w - .01, .32), (w - .03, .225), (w - .08, .176), (.12, .168), (0, .168)]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])
-    sheet(b, R, rect=CARPET, ulen=.5, want=lambda c: Vector((0, c.y, .60)) - c); b.grid([[(x, 1.445, z) for x in np.linspace(-.32, .32, 5)] for z in (.165, .38, .60)], 'interior').orient_last(lambda c: Vector((0, -1, 0))).pal(EP['ink'])
+    b.grid(R, 'interior').orient_last(lambda c: Vector((0, c.y, .60)) - c).pal(EP['pillar']); b.grid([[(x, 1.445, z) for x in np.linspace(-.32, .32, 5)] for z in (.165, .38, .60)], 'interior').orient_last(lambda c: Vector((0, -1, 0))).pal(EP['ink'])
     b.grid([[(x, -.945, z) for x in np.linspace(-.45, .45, 7)] for z in (.165, .50, .86)], 'interior').orient_last(lambda c: Vector((0, 1, 0))).pal(EP['pillar'])
     for x in (-.105, 0, .105): M = T((x, 1.090, .355)) @ RX(rad(64)); slab(b, M, rounded(.062, .110, .010), -.004, .004, 'metal_bright', MP['silver'], bevel=.002); b.tube([(x, 1.105, .33), (x, 1.15, .176)], .008, 'metal_dark', segs=8)
     for s in (-1, 1):                                                        # padded doors with a pull of leather
@@ -29,7 +29,7 @@ def seat(b): bucket(b, 0, MID, SIDE, EP['blue'], K=[(.300, .375, .180, .022), (.
 
 def dashboard(b):
     XS = np.linspace(-.520, .520, 27); yf = lambda x: .500 - .10 * (abs(x) / .52) ** 2.2; hood = lambda x: .050 * (1 - (abs(x) / .235) ** 4) if abs(x) < .235 else 0     # one calm shelf from door to door, that rises over the instruments like a wave
-    P = [[(x, yf(x) + dy, .795 + dz + hood(x) * k) for x in XS] for dy, dz, k in ((.52, -.060, 0), (.25, .010, .5), (.08, .032, 1), (.0, .034, 1.05), (-.018, .028, 1.05), (-.020, .016, 1.0), (.012, .004, .9), (.030, -.10, 0), (.035, -.20, 0))]; sheet(b, P, rect=VINYL, ulen=.42, want=lambda c: Vector((0, -.4, 1)) if c.z > .80 and c.y > .46 else Vector((0, -1, .1)))
+    P = [[(x, yf(x) + dy, .795 + dz + hood(x) * k) for x in XS] for dy, dz, k in ((.52, -.060, 0), (.25, .010, .5), (.08, .032, 1), (.0, .034, 1.05), (-.018, .028, 1.05), (-.020, .016, 1.0), (.012, .004, .9), (.030, -.10, 0), (.035, -.20, 0))]; b.grid(P, 'interior').orient_last(lambda c: Vector((0, -.4, 1)) if c.z > .80 and c.y > .46 else Vector((0, -1, .1))).pal(EP['ink'])
     M = pod(0, DZ); o = smooth([(-.176, -.030), (-.170, .022), (-.120, .040), (-.070, .058), (0, .0715), (.070, .058), (.120, .040), (.170, .022), (.176, -.030), (.120, -.060), (0, -.0740), (-.120, -.060), (-.176, -.030)], 56)[:-1]; slab(b, M, [tuple(p) for p in o], -.050, -.0005, 'interior', IP['black'], bevel=.003)
     for (x, z, r), face in ((DIALS['needle_rpm'], D_TACH), (DIALS['needle_speed'], D_SPEED), (BARO, D_SM[0])): dial(b, pod(x, z), r, face, ring='chrome', segs=44, depth=.009, k=1.08)
     needle(b, pod(BARO[0], BARO[1]), BARO[2], -28, DP['black'], hub='black', wide=.0034, lift=.0040)                              # it points at GALE and stays there
