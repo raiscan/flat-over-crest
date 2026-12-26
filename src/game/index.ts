@@ -39,7 +39,7 @@ import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
-import { Field, GRID, formOf, temperFor, type Rules } from './field.ts';
+import { Field, GRID, formFrom, formOf, temperFor, type Rules } from './field.ts';
 import { Laps } from './laps.ts';
 import { HEAT, shorter } from '../stage/circuit.ts';
 import { GameInput, neutral } from './input.ts';
@@ -649,8 +649,9 @@ class Rally {
 
   /** how quick the player is on a circuit: by the last race there, or their best time; on a new one by how they do on the roads of the rallies. null: nobody knows */
   private formOn(stage: StageData): number | null {
-    const { spec } = stage, best = this.records.get(recordKey(spec, this.activeReal))?.best, last = this.lastForm.get(spec.id); if (last || best) return Math.max(last ?? 0, best ? formOf({ ...stage, road: { ...stage.road, length: stage.whole ?? stage.road.length } }, best) - 0.01 : 0);
-    if (this.lastForm.size) return [...this.lastForm.values()].at(-1)! - 0.03; const all = MEASURED.flatMap(s => { const r = this.records.get(recordKey(s, this.activeReal)), m = r && knownMedals(s); return r && m ? [m.gold / 1.055 / r.best] : []; }).sort((a, b) => a - b);
+    const { spec } = stage, best = (on: StageSpec) => { const t = Math.min(...[false, true].map(real => this.records.get(recordKey(on, real))?.best ?? Infinity)), gold = on === spec ? stage.medals.gold : knownMedals(on)?.gold; return gold && t < Infinity ? formFrom(gold, t) : 0; }, here = Math.max(this.lastForm.get(spec.id) ?? 0, best(spec) - 0.01);
+    if (here > 0) return here; const elsewhere = [...this.lastForm.values()].at(-1) ?? Math.max(...TRACKS.map(best)); if (elsewhere > 0) return elsewhere - 0.03;
+    const all = MEASURED.flatMap(s => { const r = this.records.get(recordKey(s, this.activeReal)), m = r && knownMedals(s); return r && m ? [m.gold / 1.055 / r.best] : []; }).sort((a, b) => a - b);
     return all.length > 2 ? all[all.length >> 1]! - 0.04 : null; // the first race on a new circuit nobody drives as well as a road they know
   }
   private readonly lastForm = new Map<string, number>();
