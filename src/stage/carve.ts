@@ -26,6 +26,8 @@ export const SHORE = 0.75;
 /** what the weather adds: wetness of everything, and how many times more puddles */
 const RAIN: Partial<Record<StageSpec['look'], [number, number]>> = { glen_rain: [0.12, 1.35], glen_break: [0.05, 1.1], col_storm: [0.14, 3], col_clear: [-0.12, 0.6], coast_gale: [0.26, 2.4] };
 
+/** metres from one gap in the snow bank of a circuit to the next */
+const GAPS = 48;
 /** how rough the loose parts of a circuit are, and how wet: brown and soft, but not a bog */
 const MUDDY = 0.8, SOFT = 0.42;
 
@@ -109,6 +111,8 @@ export class Carver {
     if (P.snow) for (const b of plan.branches) if (b.to !== undefined) { // and no bank of snow lies where the longer way of a circuit comes and goes
       const B = b.side < 0 ? this.bankL : this.bankR, H = b.side < 0 ? r.halfL : r.halfR; for (let i = b.s + RUN_UP - 12; i <= b.to + RUN_UP + 12; i++) { const d = b.side * (H[i] + 1.6), x = r.x[i] + dcos(r.psi[i]) * d, z = r.z[i] - dsin(r.psi[i]) * d; let near = 1e9; for (let q = 0; q < b.count; q++) near = Math.min(near, (b.x[q] - x) ** 2 + (b.z[q] - z) ** 2); B[i] *= smoothstep(b.half + 1.2, b.half + 3.4, Math.sqrt(near)); }
     }
+    // round a circuit the plough has left gaps, or whoever lands behind the bank could never drive back; none where a bend throws people outwards
+    if (P.snow && mixed) for (let i = 0; i < n; i++) { const L = mixed.plan.length, q = (((i - RUN_UP) % L + L) % L) % GAPS, w = smoothstep(4, 7.5, Math.abs(q - GAPS / 2)); if (w < 1) { if (r.k[i] > -0.006) this.bankL[i] *= w; if (r.k[i] < 0.006) this.bankR[i] *= w; } }
     // level ground where vans, tents and timber stand; the snow plough has been there too
     const shelf = (side: number, s0: number, s1: number, wide: number) => {
       const E = side < 0 ? this.shelfL : this.shelfR, D = side < 0 ? this.ditchL : this.ditchR, B = side < 0 ? this.bankL : this.bankR, U = side < 0 ? this.bluffL : this.bluffR, S = side < 0 ? this.setL : this.setR;
