@@ -93,7 +93,8 @@ export class Calls {
     while (this.next < this.notes.length && this.notes[this.next].s < s - 0.2) this.next++;
     const pace = Math.max(6, speed), i = this.next, call = this.calls[i];
     const eta = call ? (this.notes[i].s - s) / pace : Infinity, urgent = eta < 1.45;
-    if (eta <= lerp(3.5, 5, saturate((pace - 12) / 29)) + early) {
+    // from more than 110 mph the brakes need longer than the words: at 200 he speaks eight seconds before
+    if (eta <= lerp(3.5, 5, saturate((pace - 12) / 29)) + Math.max(0, pace - 50) * 0.075 + early) {
       if (time < this.free && !urgent) return;
       this.next = call.end + 1;
       this.free = time + 0.5 + call.clips.length * 0.62 + early;
