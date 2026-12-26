@@ -5,7 +5,9 @@ import { CLASSES, checks } from '../../src/shared/privateer/events.ts';
 import { ill } from '../../src/shared/privateer/motor.ts';
 import { REF } from '../../src/shared/privateer/pace.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
-import { elsewhere, errors, game, host, kept, play, press, results, screen, text, until } from './play.ts';
+import { elsewhere, errors, game, host, kept, play, playHere, press, results, screen, text, until } from './play.ts';
+
+playHere();
 
 /** a car for each class, as somebody might bring it; the electric one abroad */
 const safe = { guard: 1, cage: 1, harness: 1, extinguisher: 1 }, BRING: Record<string, { id: string; year: number; parts: Record<string, number> }> = {

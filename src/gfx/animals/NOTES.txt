@@ -24,7 +24,7 @@ Make the files:  cache/ground/venv/bin/python art/animals/build.py [names]
 Look at them:    bun tools/animals.ts --stage terra-2 g0:60 a0:70,6,11   (its header explains the views)
 Where they are:  bun tools/animals-where.ts terra-2      (reads cache/stages: make those anew with tools/stage-cache.ts when src/stage has changed)
 As in play:      bun tools/animals-drive.ts terra-2 dorata all      (marks where the animals stand)
-Test:            bun test test/animals
+Test:            bun run test test/animals
 
 What the placement rests on: the picture behind the car is about 85 degrees wide, so a giraffe fills 5 % of its height at 100 m, 14 % at 33 m.
 view() in place.ts therefore counts size in the picture times metres of road, inside the picture only. Its top edge is 12 degrees above the

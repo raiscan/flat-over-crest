@@ -42,13 +42,13 @@ describe('stage generator', () => {
 
 /** run a script in several processes at once; each prints one line of JSON */
 async function together(jobs: string[][]): Promise<{ made: number; bad: string[] }> {
-  const all = { made: 0, bad: [] as string[] }; let next = 0; const width = Math.max(2, Math.min(10, availableParallelism() >> 1));
+  const all = { made: 0, bad: [] as string[] }; let next = 0; const width = Math.max(2, Math.min(6, availableParallelism() >> 1)); /* each needs up to 800 MB */
   await Promise.all(Array.from({ length: width }, async () => { while (next < jobs.length) { const job = jobs[next++], p = Bun.spawn([process.execPath, ...job], { cwd: join(import.meta.dir, '../..'), stdout: 'pipe', stderr: 'pipe' }), text = await new Response(p.stdout).text(); if ((await p.exited) !== 0) all.bad.push(`${job.join(' ')}: ${(await new Response(p.stderr).text()).slice(0, 400)}`); else { const r = JSON.parse(text.trim().split('\n').at(-1)!); all.made += r.made; all.bad.push(...r.bad); } } }));
   return all;
 }
 test('40 seeds of every place give a good road', async () => {
   const r = await together([0, 10, 20, 30].flatMap(a => RANDOM.map(p => ['test/stage/seeds.ts', p, String(a), String(a + 10)]))); expect(r.bad).toEqual([]); expect(r.made).toBe(RANDOM.length * 40);
-}, 240000);
+}, 900000);
 test('the fixed stages pass every check in time', async () => {
   const r = await together(STAGES.map(s => ['test/stage/fixed.ts', s.id])); expect(r.bad).toEqual([]); expect(r.made).toBe(STAGES.length);
-}, 120000);
+}, 600000);

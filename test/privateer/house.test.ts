@@ -9,7 +9,9 @@ import { Rng } from '../../src/shared/rng.ts';
 import { STAGES } from '../../src/stage/index.ts';
 import { rivalry } from '../../src/ui/stages.ts';
 import type { NavInput } from '../../src/ui/types.ts';
-import { kept, root, nap, errors, read, results, world, until, key, text, press, game, host, screen, others, switchOn, goHome, buy, toTheStart, elsewhere, pages, later } from './play.ts';
+import { kept, root, nap, errors, read, results, world, until, key, text, press, game, host, screen, others, switchOn, goHome, buy, toTheStart, elsewhere, pages, later, playHere } from './play.ts';
+
+playHere();
 
 test('the door opens after the right sum only, and the way out needs none', () => {
   switchOn(false); expect(host.privateer.on).toBe(false); switchOn(); expect(host.privateer.on).toBe(true); press('Career'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('menu');
