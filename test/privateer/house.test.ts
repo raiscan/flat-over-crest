@@ -14,7 +14,7 @@ import { kept, root, nap, errors, read, results, world, until, key, text, press,
 playHere();
 
 test('the door opens after the right sum only, and the way out needs none', () => {
-  switchOn(false); expect(host.privateer.on).toBe(false); switchOn(); expect(host.privateer.on).toBe(true); press('Career'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('menu');
+  switchOn(false); expect(host.privateer.on).toBe(false); switchOn(); expect(host.privateer.on).toBe(true); press('Career'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('race');
   press('Options'); press('Game'); press('Grown-up career'); expect(host.privateer.on).toBe(false); key('back'); press('Career'); expect(['prize', 'career']).toContain(screen()); // the child's banger is still to be unwrapped
 });
 
@@ -23,7 +23,7 @@ test('a test for grown-ups: no medal, no coin, no record, no second start, and t
   expect(host.getSettings().car).not.toBe(undefined); await until(() => world.scene?.bare?.length); expect(world.scene!.lights.power).toBeLessThan(1); expect(world.applied!.cars[host.getSettings().car].paint).toHaveProperty('plain', true);
   key('start'); expect(screen()).toBe('pause'); expect(text()).not.toContain('Start again'); press('Options'); press('Game'); expect(text()).not.toContain('Grown-up career'); key('back', 'back'); host.retry(); await nap(20); expect(screen()).toBe('drive');
   game.finish(); expect(screen()).toBe('results'); const r = results.at(-1)!; expect([r.medal, r.record, r.reward, r.next]).toEqual([null, false, null, null]); expect(r.privateer).toBeDefined(); expect(r.career).toBeUndefined(); expect(text()).toContain('Crest Motor Club');
-  press('Home'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('menu'); expect(JSON.stringify(host.getSettings())).toBe(mine); expect(host.purse.coins).toBe(coins); expect(others()).toBe(before); expect(host.career.begun).toBe(false); expect(errors).toEqual([]);
+  press('Home'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('race'); expect(JSON.stringify(host.getSettings())).toBe(mine); expect(host.purse.coins).toBe(coins); expect(others()).toBe(before); expect(host.career.begun).toBe(false); expect(errors).toEqual([]);
 });
 
 test('after that the child\u2019s career and the normal game are what they always were', async () => {
@@ -39,21 +39,21 @@ test('whoever starts anything else out of the garage of the grown-ups drives the
 });
 
 test('a race against the computer has its own door, which is shut while the career for grown-ups is on, and nobody comes along to an event of it', async () => {
-  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), all = ['Rally', 'Race', 'Career', 'RWC', 'Cups', 'Garage', 'Shop', 'Random stage', 'Options', 'How to drive'];
-  expect(doors()).toEqual(all); press('Race'); expect(text()).toContain('Race!'); const { name } = rivalry.who; key('ok'); expect(screen()).toBe('ready'); key('ok'); await until(() => screen() === 'drive'); expect(game.foe!.who.name).toBe(name); expect(world.beside).not.toBeNull(); await until(() => world.scene?.rival);
+  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), main = ['Race', 'Garage', 'Shop', 'Options', 'How to drive'], all = ['Rally', 'Rival', 'Career', 'RWC', 'Cups', 'Random stage'];
+  expect(doors()).toEqual(main); press('Race'); expect(doors()).toEqual(all); press('Rival'); expect(text()).toContain('Race!'); const { name } = rivalry.who; key('ok'); expect(screen()).toBe('ready'); key('ok'); await until(() => screen() === 'drive'); expect(game.foe!.who.name).toBe(name); expect(world.beside).not.toBeNull(); await until(() => world.scene?.rival);
   game.skipCountdown(); await nap(40); game.finish(); expect(results.at(-1)!.rival!.name).toBe(name); host.quit(); while (screen() === 'prize') key('ok'); expect(screen()).toBe('menu');
-  switchOn(); expect(doors()).toEqual(all.filter(d => d !== 'Race')); press('Rally'); expect(text()).not.toContain('Race!'); key('back');
+  switchOn(); press('Race'); expect(doors()).toEqual(all.filter(d => d !== 'Rival')); press('Rally'); expect(text()).not.toContain('Race!'); key('back');
   press('Career'); await toTheStart(); expect(game.foe).toBeNull(); expect(world.beside).toBeNull(); await until(() => world.scene?.bare?.length); expect(world.scene!.rival).toBeNull(); await nap(20); game.finish(); expect(results.at(-1)!.rival).toBeUndefined(); expect(results.at(-1)!.privateer).toBeDefined(); press('Home'); key('back');
-  press('Options'); press('Game'); press('Grown-up career'); key('back'); expect(doors()).toEqual(all); expect(errors).toEqual([]);
+  press('Options'); press('Game'); press('Grown-up career'); key('back'); expect(doors()).toEqual(main); press('Race'); expect(doors()).toEqual(all); expect(errors).toEqual([]);
 });
 
 test('whoever looks into the race and goes back finds the clock behind every other door', () => {
-  press('Race'); expect(text()).toContain('Race!'); key('back'); press('Cups'); key('ok'); if (screen() === 'stages') expect(text()).not.toContain('Race!'); expect(screen()).toBe('stages');
+  press('Rival'); expect(text()).toContain('Race!'); key('back'); press('Cups'); key('ok'); if (screen() === 'stages') expect(text()).not.toContain('Race!'); expect(screen()).toBe('stages');
 });
 
 test('the box at Christmas belongs to the normal game: grown-ups pass it by, and it is still there afterwards', () => {
   const box = spyOn(host.purse as { gift: () => number }, 'gift').mockImplementation(() => 25); switchOn(); (navigator as { webdriver: boolean }).webdriver = false;
-  try { press('Career'); key('back'); expect(screen()).toBe('menu'); host.privateer.turn(false); pages.at(-1)!.go('menu'); expect(screen()).toBe('present'); } finally { (navigator as { webdriver: boolean }).webdriver = true; box.mockRestore(); }
+  try { press('Career'); key('back'); expect(screen()).toBe('race'); host.privateer.turn(false); pages.at(-1)!.go('menu'); expect(screen()).toBe('present'); } finally { (navigator as { webdriver: boolean }).webdriver = true; box.mockRestore(); }
 });
 
 test('nothing is read out here, and what the main menu was saying stops at once', async () => {
@@ -150,9 +150,9 @@ test('five thousand keys in any order: no page stumbles, and the rest of the sto
   switchOn(); press('Career'); host.privateer.book.money = 30000; const before = others(), dice = new Rng(77), keys: NavInput[] = ['up', 'down', 'down', 'down', 'left', 'right', 'right', 'ok', 'ok', 'ok', 'tabL', 'tabR', 'back'], seen = new Set<string>(), kinds = new Set<string>(); let runs = 0;
   for (let i = 0; i < 5000; i++) {
     if (i % 250 === 249 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } i % 500 === 249 ? book.enter('sprint', 'l') : book.enter('rally', 'lr'); } // so that everything has its turn; "Start over" takes the licence away again
-    if (screen() === 'menu') press('Career'); if (screen() === 'loading') await until(() => screen() !== 'loading');
+    if (screen() === 'menu' || screen() === 'race') press('Career'); if (screen() === 'loading') await until(() => screen() !== 'loading');
     if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
-    if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
+    if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'race', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
   }
   if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
   expect([...seen].sort()).toEqual(['bank', 'desk', 'events', 'garage', 'line', 'over', 'paper', 'parts', 'service', 'setup', 'shelf']); expect([...kinds].sort()).toEqual(['rally', 'round', 'sprint', 'test']); expect(runs).toBeGreaterThan(20); expect(others()).toBe(before); expect(errors).toEqual([]);

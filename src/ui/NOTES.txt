@@ -1,6 +1,6 @@
 Interface
 
-Finished and delivered: title, main menu, stage choice, random stage, garage (four cars), options, how to drive,
+Finished and delivered: title, main menu (everything one can drive is behind Race), stage choice, random stage, garage (four cars), options, how to drive,
 loading, start lights, HUD (clock with live ghost gap, splits, penalties, pace-note strip, progress with height
 profile, speed/gear/revs, wrong way, reset prompt, photo hint), pause, results, replay bar, photo mode, touch controls.
 Navigation by nav() input, mouse and touch; prompts follow the last device used.

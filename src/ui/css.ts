@@ -107,7 +107,7 @@ export const BASE_CSS = css`
 /* ---------- the big list (main menu, pause): a roadbook column with the route line down its left edge */
 .foc-list { --row: 96u; --mark: 58u; --name: 74u; position: relative; padding-left: 40u; }
 .foc-list.small { --row: 78u; --mark: 46u; --name: 58u; }
-.foc-list.many { --row: 83u; --mark: 50u; --name: 65u; } .foc-list.nine { --row: 78u; --mark: 47u; --name: 61u; } .foc-list.ten { --row: 70u; --mark: 42u; --name: 55u; } .foc-list.eleven { --row: 63u; --mark: 38u; --name: 50u; }
+.foc-list.many { --row: 83u; --mark: 50u; --name: 65u; }
 .foc-list::before { content: ''; position: absolute; left: 3u; top: 6u; bottom: 6u; width: var(--hairline); background: var(--hair); }
 .foc-list .mark { position: absolute; left: 0; top: 0; width: 7u; height: var(--mark); background: var(--sig); transition: transform .28s var(--ease); will-change: transform; }
 .foc-item { display: flex; align-items: baseline; gap: 26u; height: var(--row); width: 100%; pointer-events: auto; }
@@ -170,7 +170,6 @@ export const BASE_CSS = css`
 .foc.compact .foc-list { --row: 80u; --mark: 50u; --name: 62u; }
 .foc.compact .foc-list.small { --row: 64u; --mark: 40u; --name: 48u; }
 .foc.compact .foc-list.many { --row: 57u; --mark: 36u; --name: 45u; }
-.foc.compact .foc-list.most { --row: 51u; --mark: 33u; --name: 42u; } .foc.compact .foc-list.ten { --row: 46u; --mark: 30u; --name: 38u; } .foc.compact .foc-list.eleven { --row: 42u; --mark: 28u; --name: 35u; }
 .foc.compact .foc-marks { gap: 13u; }
 .foc.compact .foc-marks.many { flex-wrap: wrap; justify-content: flex-start; width: 352u; gap: 9u 14u; } /* two short lines: one long one would run out of the page */
 .foc.compact .foc-marks.many .foc-mark { width: 26u; height: 26u; }

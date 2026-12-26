@@ -40,7 +40,7 @@ try {
     if (s.screen === 'loading' && Date.now() - since > 60000) { say('loading for a minute'); break; }
     if (!s.curtain) curtain = Date.now(); else if (Date.now() - curtain > 20000) { say('a prize stays behind its curtain'); break; }
     if (s.screen === 'drive' && Date.now() - driving > 9000) { driving = Date.now(); if (rnd(3)) { did.push('[to the end]'); await page.evaluate(() => { const g = window.game!; g.drive('bot'); g.skipCountdown(); g.skipCountdown(); g.teleport(g.state.length - 90); }); await wait(3000); } }
-    if (opt('privateer', '') && s.screen === 'menu' && rnd(3)) { did.push('[Career]'); await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.foc-screen.is-in .foc-item')].find(e => /Career/.test(e.textContent ?? ''))?.click(); }); }
+    if (opt('privateer', '') && (s.screen === 'menu' || s.screen === 'race') && rnd(3)) { did.push(s.screen === 'menu' ? '[Race]' : '[Career]'); await page.evaluate(() => { [...document.querySelectorAll<HTMLElement>('.foc-screen.is-in .foc-item')].find(e => /Career|Race/.test(e.textContent ?? ''))?.click(); }); }
     if (!rnd(260)) { const [a, b] = one([[w, h], [844, 390], [1024, 768], [w, h]]); did.push(`[window ${a}x${b}]`); await page.setViewportSize({ width: a!, height: b! }); }
     if (Date.now() - last > 30000) { last = Date.now(); console.log(`${((Date.now() - start) / 1000).toFixed(0).padStart(4)} s  ${steps} presses, on ${s.screen}, ${s.coins} coins`); }
   }

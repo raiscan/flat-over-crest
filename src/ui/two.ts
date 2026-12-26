@@ -110,7 +110,7 @@ export class TwoScreen implements Screen {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     add(this.head, [this.title, this.under]);
     this.el = h('div', 'foc-screen foc-two', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Main menu / Two players', this.purse.el), this.head, this.earned.el, h('div', 'body', this.list.el), h('div', 'seats rise', this.me.el, this.other.el), this.road, this.call, this.prompts.el));
+      h('div', 'foc-safe', pageHead('Race / Two players', this.purse.el), this.head, this.earned.el, h('div', 'body', this.list.el), h('div', 'seats rise', this.me.el, this.other.el), this.road, this.call, this.prompts.el));
     this.refresh();
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Stage' }, { nav: 'back', label: 'Back' }]); }
@@ -160,7 +160,7 @@ export class TwoScreen implements Screen {
     clearTimeout(this.answer); this.answer = window.setTimeout(() => this.update(true), 620); // the other one may have chosen in the same moment, and the table took theirs
   }
   private toGarage(): void { this.host.ready(false); this.host.rest(); this.ctx.open('garage', true); }
-  private back(): void { this.host.rest(); this.host.leave(); this.was = null; this.ctx.open('menu'); }
+  private back(): void { this.host.rest(); this.host.leave(); this.was = null; this.ctx.open('race'); }
   nav(input: NavInput): void {
     if (input === 'left' || input === 'right') { this.ctx.host.sound('move'); this.list.focus(1, false); this.turn(input === 'left' ? -1 : 1); }
     else if (!this.list.nav(input) && input === 'back') { this.ctx.host.sound('back'); this.back(); }

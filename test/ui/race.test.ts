@@ -6,7 +6,7 @@ import { STAGES } from '../../src/stage/stages.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { ResultsScreen } from '../../src/ui/race.ts';
 import { CupsScreen, PrizeScreen } from '../../src/ui/cups.ts';
-import { MainMenu } from '../../src/ui/menus.ts';
+import { RaceMenu } from '../../src/ui/menus.ts';
 import { ShopScreen } from '../../src/ui/shop.ts';
 import { StagesScreen, rivalry } from '../../src/ui/stages.ts';
 import type { ResultsData } from '../../src/ui/types.ts';
@@ -37,7 +37,12 @@ test('one long lap has no second stage but somebody to catch, whether or not a r
 });
 
 test('whoever has only looked at the race drives for medals the next time', () => {
-  const menu = new MainMenu({ ...ctx, host: { ...host, career: { away: null, leave() {} } } } as unknown as Ctx); rivalry.on = true; menu.enter(); expect(rivalry.on).toBe(false); menu.nav('down'); menu.nav('ok'); expect(rivalry.on).toBe(true); menu.enter(); expect(rivalry.on).toBe(false);
+  const menu = new RaceMenu({ ...ctx, host: { ...host, career: { away: null, leave() {} } } } as unknown as Ctx); rivalry.on = true; menu.enter(); expect(rivalry.on).toBe(false); menu.nav('down'); menu.nav('ok'); expect(rivalry.on).toBe(true); menu.enter(); expect(rivalry.on).toBe(false);
+});
+
+test('behind Race the list stays where it was left, and back leads to the main menu', () => {
+  const went: string[] = [], menu = new RaceMenu({ ...ctx, host: { ...host, career: { away: null, leave() {} } }, open: (to: string) => { went.push(to); } } as unknown as Ctx); menu.enter(); while (went.at(-1) !== 'cups') { menu.nav('down'); menu.nav('ok'); if (went.length > 9) break; }
+  menu.enter(); menu.nav('ok'); expect(went.slice(-2)).toEqual(['cups', 'cups']); menu.nav('back'); expect(went.at(-1)).toBe('menu'); rivalry.on = false;
 });
 
 test('whoever is beaten makes way for the next one, and whoever was quicker is there again', () => {

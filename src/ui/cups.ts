@@ -157,7 +157,7 @@ export class CupsScreen implements Screen {
       return { id, el, cup, got, prize };
     });
     const n = CUPS.length, shelf = h('div', 'shelf' + (n > 7 ? ' two' : n > 6 ? ' many' : ''), ...this.cards.map(c => c.el)); shelf.style.setProperty('--cols', String(n > 7 ? Math.ceil(n / 2) : n));
-    this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Main menu / Cups', this.purse.el), shelf, this.note, this.secrets, this.prompts.el));
+    this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Race / Cups', this.purse.el), shelf, this.note, this.secrets, this.prompts.el));
     this.refresh();
   }
   private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => shownMedal(this.ctx.host.record(s.id))); }

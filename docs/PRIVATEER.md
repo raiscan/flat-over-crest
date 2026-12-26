@@ -1,6 +1,6 @@
 # Privateer: the career for grown-ups
 
-Options, Game, "Grown-up career", then a sum. While it is on, the Career door of the main menu leads here. Off again without a sum. The child's career, its purse, cars, times and medals are never read or written; the save has a key of its own (`foc.v1.privateer`).
+Options, Game, "Grown-up career", then a sum. While it is on, the Career door behind Race in the main menu leads here. Off again without a sum. The child's career, its purse, cars, times and medals are never read or written; the save has a key of its own (`foc.v1.privateer`).
 
 ## Where things are
 
@@ -80,7 +80,7 @@ These are made-up drivers with a sensible head: they buy the first quick car the
 
 While the privateer's car is out, the settings of the normal game wait in `Rally.house`. `dress` puts a car in their place, `undress` puts them back: on the way to the main menu, and whenever something is started that is not an event of this career. What is changed under Options meanwhile goes to both; car, paint, horn and metal do not. `src/game/index.ts` has one place in each function a run goes through: `begin` calls `report`, `quit` tells the book that somebody went home, `finish` leaves before medals, records and coins. `test/privateer/house.test.ts` plays all of it with the keys, without a picture. `whole.test.ts` drives whole rallies on their real roads, from the entry to the receipt; `play.ts` is what both stand on.
 
-A race against the computer (`against`) and an event of this career never meet: `Privateer` starts its roads without a rival, and the main menu has no "Race" while this career is on (it is built anew when that changes). Every visit to the main menu ends the race mode of the stages page, so that Rally, Cups and the rest are about the clock.
+A race against the computer (`against`) and an event of this career never meet: `Privateer` starts its roads without a rival, and the page behind Race has no "Rival" while this career is on (it is built anew when that changes). Every visit to the main menu ends the race mode of the stages page, so that Rally, Cups and the rest are about the clock.
 
 The pages say nothing when the menus are read aloud (`says` is empty): there are no recordings, and half a row would be odd.
 
