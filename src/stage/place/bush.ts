@@ -15,7 +15,7 @@ const RED = ['redrock_01', 'redrock_02', 'redrock_03'], MOUNDS: [string, number,
 const FACES: (Species & { wide: number })[] = [{ ...sp('redcliff_01', 1, 1, 1, 0, 7.8), wide: 10.8 }, { ...sp('redcliff_02', 1, 1, 1, 0, 7.85), wide: 8.6 }];
 const one = (kind: string, height: number): Species => ({ kind, weight: 1, scale: [1, 1], radius: 1, height, lean: 0 });
 /** metres above the ground at which a crocodile floats: only its back, eyes and nostrils are out of the water (art/place_outback/beasts.py) */
-const AFLOAT = 0.33;
+const AFLOAT = 0.42;
 
 /** What stands in the bush: red rock, gums along the creek, termite mounds, one roadhouse, and those who live at the water. */
 export function dressBush(k: Kit, when: 'first' | 'last'): void {
@@ -83,14 +83,16 @@ export function dressBush(k: Kit, when: 'first' | 'last'): void {
     if (off < 9 && !k.free(s - 2, s + 2, side) || k.clearOf(p.x, p.z) < off - 1.5 || k.wetAt(p.x, p.z) > 0.5 || k.onBranch(p.x, p.z, r + 1.6) || !roomy(p.x, p.z, r + 0.6) || level(p.x, p.z, r) > 0.5) continue;
     out.add(one(kind[0], kind[1]), p.x, p.y - 0.18, p.z, rng.range(0, 6.283), size, (rng.next() - 0.5) * 0.12, (rng.next() - 0.5) * 0.12, rng.next()); zones.push({ x: p.x, z: p.z, r: r + 0.5 }); out.circle(p.x, p.z, r * 0.9, p.y + kind[1] * size * 0.85, Hit.Rock); made++;
   }
-  // crocodiles: some lie on the bank in the sun, some in the water; none within eleven metres of the road
+  // crocodiles: some lie on the bank in the sun, some in the water; none within eight metres of the road
   for (const p of pools) if (!p.dry) crocodiles(p);
 
   function crocodiles(p: Pool) {
     const there: [number, number][] = [], beast = (x: number, y: number, z: number, yaw: number, path: number[], n: number) => { there.push([x, z]); props.push({ type: BEAST + 'croc', x, y, z, yaw, s: p.s, d: 0, seed: rng.int(0, 999999), path, n }); };
-    for (let t = 0, want = p.ford ? 6 : 5; t < 500 && there.length < want; t++) {
+    // where the road goes through the water, the first four lie in full view of whoever comes: beyond the crossing or beside it, as near as they may
+    const j = k.ix(p.s), ahead = (x: number, z: number) => (road.x[j] - x) * dsin(road.psi[j]) + (road.z[j] - z) * dcos(road.psi[j]);
+    for (let t = 0, want = p.ford ? 8 : 5; t < 2600 && there.length < want; t++) {
       const i = rng.int(1, p.count - 2), side = rng.chance(0.5) ? 1 : -1, ax = p.x[i + 1] - p.x[i - 1], az = p.z[i + 1] - p.z[i - 1], l = Math.sqrt(ax * ax + az * az) || 1, nx = -az / l * side, nz = ax / l * side, swims = there.length % 3 === 2, o = swims ? p.half[i] * rng.range(0, 0.6) : p.half[i] + rng.range(1.6, 3.4), x = p.x[i] + nx * o, z = p.z[i] + nz * o;
-      const away = k.clearOf(x, z); if (away < 11 || away > 60 || there.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 20) || swims && k.wetAt(x, z) < 0.99 || !swims && (k.wetAt(x, z) > 0.9 || !roomy(x, z, 1.2))) continue;
+      const away = k.clearOf(x, z), show = p.ford && there.length < 4 && t < 2000; if (away < 8 || away > (show ? 13 : 60) || show && ahead(x, z) < -3 || there.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 20) || swims && k.wetAt(x, z) < 0.99 || !swims && (k.wetAt(x, z) > 0.9 || !roomy(x, z, 1.2))) continue;
       if (swims) { beast(x, p.y - AFLOAT, z, rng.range(0, 6.283), [0, 0], 1); continue; }
       const gx = (ground.height(x + 1, z) - ground.height(x - 1, z)) / 2, gz = (ground.height(x, z + 1) - ground.height(x, z - 1)) / 2; if (gx * gx + gz * gz > 0.09) continue;
       beast(x, ground.height(x, z), z, datan2(nx, nz) + rng.range(-0.9, 0.9), [gx, gz], 0); zones.push({ x, z, r: 2.4 }); // its nose points at the water

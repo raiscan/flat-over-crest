@@ -1,6 +1,6 @@
 """Those who live in the red land: a kangaroo, a mother with a joey in her pouch, and a crocodile.
 The kangaroos stand upright, tail on the ground, both long feet flat (src/gfx/animals/hop.ts turns their bones from there). The crocodile lies on its belly with its mouth
-a finger open, so that the jaws are two things and can go apart; y = 0 is the ground it lies on, and 0.33 m above it the water when it floats (src/stage/place/bush.ts).
+a finger open, so that the jaws are two things and can go apart; y = 0 is the ground it lies on, and 0.42 m above it the water when it floats (src/stage/place/bush.ts).
 Run from the root of the checkout (needs Blender): python art/place_outback/beasts.py [kangaroo roo_mum croc] [--bake]"""
 import shutil
 import subprocess
@@ -153,11 +153,11 @@ class Croc(Beast):
 
     def hide(self, P, n):
         x, y, f = np.abs(P[:, 0]), P[:, 1], P[:, 2]; big, mid = fbm(P * 2.2, 501), fbm(P * 9, 505)
-        c = mixc(lin('57523c'), lin('3d3a2b'), big) * (.8 + .4 * mid)[:, None]; bands = step(.55, .72, np.sin(f * 7.5 + 2 * noise(P * 3, 509)) * .5 + .5) * step(.10, .25, y); c *= (1 - .38 * bands)[:, None]
-        under = step(.20, -.55, n[:, 1]) * .9 + step(.13, .05, y) * .4; c = mixc(c, lin('b3a57e'), np.clip(under, 0, 1) * .8); a, b = cells(P / np.where(f > .95, .030, .042)[:, None], 511); net = 1 - step(0, .20, b - a); plate = self.plates(P, 1.); c *= (1 - .42 * net)[:, None]; c = mixc(c, c * 1.35, plate * .6)
-        head, jaw = self.part_all('neck', P), self.part('jaw', P); mouth = (f > 1.0) * np.where(head < jaw, step(-.35, -.75, n[:, 1]) * step(.075, .03, jaw), step(.35, .75, n[:, 1]) * step(.075, .03, head)); c = mixc(c, lin('d9a58a'), mouth * .85)
+        c = mixc(lin('465230'), lin('28331f'), big) * (.8 + .4 * mid)[:, None]; bands = step(.55, .72, np.sin(f * 7.5 + 2 * noise(P * 3, 509)) * .5 + .5) * step(.10, .25, y); c *= (1 - .38 * bands)[:, None]
+        under = step(.20, -.55, n[:, 1]) * .9 + step(.13, .05, y) * .4; c = mixc(c, lin('b8ad72'), np.clip(under, 0, 1) * .8); a, b = cells(P / np.where(f > .95, .030, .042)[:, None], 511); net = 1 - step(0, .20, b - a); plate = self.plates(P, 1.); c *= (1 - .42 * net)[:, None]; c = mixc(c, c * 1.35, plate * .6)
+        head, jaw = self.part_all('neck', P), self.part('jaw', P); mouth = (f > 1.0) * np.where(head < jaw, step(-.35, -.75, n[:, 1]) * step(.075, .03, jaw), step(.35, .75, n[:, 1]) * step(.075, .03, head)); c = mixc(c, lin('e08a7c'), mouth * .9)
         eye = np.exp(-(((f - 1.14) / .05) ** 2 + ((y - .38) / .025) ** 2)) * (x > .05); hole = np.exp(-(((f - 1.80) / .012) ** 2 + ((x - .030) / .009) ** 2)) * (y > .28); c *= (1 - np.clip(.35 * eye + .8 * hole, 0, .9))[:, None]
-        mud = step(.10, .02, y) * .5 + step(.6, .8, big) * .25; c = mixc(c, lin('8a5a3c'), np.clip(mud, 0, 1) * (1 - mouth) * .6); return c, -.0045 * net * (1 - mouth) + .004 * plate, .52 + .16 * mid - .18 * mouth
+        mud = step(.10, .02, y) * .5 + step(.6, .8, big) * .25; c = mixc(c, lin('8a5a3c'), np.clip(mud, 0, 1) * (1 - mouth) * .3); return c, -.0045 * net * (1 - mouth) + .004 * plate, .52 + .16 * mid - .18 * mouth
 
 
 ALL = [Kangaroo, RooMum, Croc]

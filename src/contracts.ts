@@ -17,7 +17,7 @@ export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = ['outback', 'island'];
+export const UNFINISHED: readonly PlaceId[] = ['island'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p));
 
 /** Light and weather. The graphics side has one definition per look; the generator only passes it through. */

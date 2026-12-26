@@ -19,10 +19,10 @@ class Build {
 
 /** A plain wooden stick with a bend in it, flat below and round above, lying in the plane y = 0; half a metre from tip to tip. A toy: nothing is painted on it. */
 export function boomerangPart(): Part {
-  const b = new Build(), N = 20, wood = [0.40, 0.205, 0.085], dark = [0.24, 0.115, 0.045], row: number[][] = [];
+  const b = new Build(), N = 20, wood = [0.62, 0.37, 0.155], dark = [0.42, 0.21, 0.08], row: number[][] = [];
   const line = (t: number): [number, number] => [0.255 * t, 0.17 * Math.sqrt(t * t + 0.035) - 0.09];
   for (let i = 0; i <= N; i++) {
-    const t = i / N * 2 - 1, [x, z] = line(t), [xa, za] = line(t - 0.01), [xb, zb] = line(t + 0.01), l = Math.hypot(xb - xa, zb - za), sx = -(zb - za) / l, sz = (xb - xa) / l, tip = Math.sqrt(Math.max(0, 1 - ((Math.abs(t) - 0.86) / 0.14) ** 2 * (Math.abs(t) > 0.86 ? 1 : 0))), w = (0.030 + 0.010 * (1 - Math.abs(t))) * tip + 0.0004, h = 0.007 * tip + 0.0004, col = Math.abs(t) > 0.9 ? dark : wood;
+    const t = i / N * 2 - 1, [x, z] = line(t), [xa, za] = line(t - 0.01), [xb, zb] = line(t + 0.01), l = Math.hypot(xb - xa, zb - za), sx = -(zb - za) / l, sz = (xb - xa) / l, tip = Math.sqrt(Math.max(0, 1 - ((Math.abs(t) - 0.86) / 0.14) ** 2 * (Math.abs(t) > 0.86 ? 1 : 0))), w = (0.042 + 0.010 * (1 - Math.abs(t))) * tip + 0.0004, h = 0.007 * tip + 0.0004, col = Math.abs(t) > 0.9 ? dark : wood;
     row.push([b.at(x - sx * w, 0, z - sz * w, -sx, 0.25, -sz, col), b.at(x, h, z, 0, 1, 0, col), b.at(x + sx * w, 0, z + sz * w, sx, 0.25, sz, col), b.at(x - sx * w, 0, z - sz * w, 0, -1, 0, col), b.at(x + sx * w, 0, z + sz * w, 0, -1, 0, col)]);
   }
   for (let i = 0; i < N; i++) { const p = row[i], q = row[i + 1]; for (const [a, c] of [[0, 1], [1, 2], [4, 3]]) { b.tri(p[a], q[a], p[c]); b.tri(p[c], q[a], q[c]); } } return b.done();

@@ -28,7 +28,7 @@ const VIEWS = 13, slotOf = (kind: 'main' | 'shadow' | 'probe', i: number) => kin
 const times = (a: Turn, b: Turn, o: Turn) => { const [x, y, z, w] = a, [i, j, k, r] = b; o[0] = w * i + x * r + y * k - z * j; o[1] = w * j - x * k + y * r + z * i; o[2] = w * k + x * j - y * i + z * r; o[3] = w * r - x * i - y * j - z * k; return o; };
 
 /** seconds of one half of its way; metres it goes out to each side; how much larger than life it is, or nobody would know from a car what that was; turns a second */
-const HALF = 1.35 * 2, WIDE = 24, LARGE = 2.3, SPIN = 6.5;
+const HALF = 1.35 * 2, WIDE = 24, LARGE = 3.4, SPIN = 6.5;
 
 /** What moves in the red land: the wheels of windmills, small whirls of dust, dust under the feet of kangaroos, and one boomerang that nobody has thrown. */
 export class Outback implements Extra {
@@ -86,7 +86,7 @@ export class Outback implements Extra {
     }
     const all = this.animals?.all; if (!all) return; for (let i = 0; i < this.steps.length; i++) { // where a kangaroo comes down a little red cloud goes up
       const a = all[i]; if (!hops(a.kind)) continue; const step = Math.floor(a.stride), was = this.steps[i]; this.steps[i] = step; if (step === was || a.speed < 5 || Math.hypot(a.x - eye[0], a.z - eye[2]) > 170) continue;
-      for (let n = 0; n < 3; n++) o.puff(now, a.x + (o.rnd() - 0.5) * 0.5, a.y + 0.08, a.z + (o.rnd() - 0.5) * 0.5, Math.sin(a.yaw) * 1.6 + (o.rnd() - 0.5) * 1.6, 0.7 + o.rnd(), Math.cos(a.yaw) * 1.6 + (o.rnd() - 0.5) * 1.6, a.y, red, 0.16 + 0.12 * o.rnd(), 0.9 + 0.7 * o.rnd(), 0.8 + 0.8 * o.rnd(), 0.7, 0, 2, 0.2);
+      for (let n = 0; n < 2; n++) o.puff(now, a.x + (o.rnd() - 0.5) * 0.5, a.y + 0.05, a.z + (o.rnd() - 0.5) * 0.5, Math.sin(a.yaw) * 1.6 + (o.rnd() - 0.5) * 1.6, 0.3 + 0.4 * o.rnd(), Math.cos(a.yaw) * 1.6 + (o.rnd() - 0.5) * 1.6, a.y, red, 0.10 + 0.08 * o.rnd(), 0.5 + 0.4 * o.rnd(), 0.6 + 0.5 * o.rnd(), 0.4, 0, 2, 0.2);
     }
   }
 
