@@ -11,3 +11,15 @@ arthur: 24 December 22:03 UTC, early 0.36, 498 of 530 clips understood at one he
 rory: 26 December 14:40 UTC, early 0.34, 514 of 569 clips understood at one hearing, calls 5.29 MB, hello 31 kB, 330 menu words 1.96 MB
 arthur: 26 December 14:40 UTC, early 0.41, 536 of 569 clips understood at one hearing, calls 5.45 MB, hello 31 kB
 gravel: 26 December 14:40 UTC, early 0.26, 516 of 569 clips understood at one hearing, calls 5.06 MB, hello 29 kB
+hamish: 26 December 14:47 UTC, early 0.36, 553 of 569 clips understood at one hearing, calls 5.33 MB, hello 33 kB
+isla: 26 December 14:47 UTC, early 0.37, 544 of 569 clips understood at one hearing, calls 5.37 MB, hello 23 kB
+monty: 26 December 14:47 UTC, early 0.36, 559 of 569 clips understood at one hearing, calls 5.35 MB, hello 27 kB
+declan: 26 December 14:53 UTC, early 0.55, 533 of 569 clips understood at one hearing, calls 5.84 MB, hello 31 kB
+veikko: 26 December 14:53 UTC, early 0.58, 534 of 569 clips understood at one hearing, calls 5.95 MB, hello 32 kB
+nigel: 26 December 15:09 UTC, early 0.56, 560 of 569 clips understood at one hearing, calls 5.93 MB, hello 34 kB
+declan: 26 December 15:09 UTC, early 0.55, 533 of 569 clips understood at one hearing, calls 5.84 MB, hello 38 kB
+veikko: 26 December 15:15 UTC, early 0.58, 551 of 569 clips understood at one hearing, calls 5.95 MB, hello 32 kB
+dai: 26 December 15:30 UTC, early 0.46, 452 of 569 clips understood at one hearing, calls 5.66 MB, hello 40 kB
+fabian: 26 December 15:30 UTC, early 0.47, 554 of 569 clips understood at one hearing, calls 5.68 MB, hello 29 kB
+penny: 26 December 16:00 UTC, early 0.57, 565 of 569 clips understood at one hearing, calls 5.94 MB, hello 29 kB
+ravi: 26 December 16:00 UTC, early 0.21, 557 of 569 clips understood at one hearing, calls 4.95 MB, hello 29 kB

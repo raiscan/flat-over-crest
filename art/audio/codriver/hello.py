@@ -4,6 +4,7 @@
 """
 import argparse, subprocess
 from concurrent.futures import ThreadPoolExecutor
+from difflib import SequenceMatcher
 
 import numpy as np
 import soundfile as sf
@@ -27,7 +28,7 @@ def overair(x):
 
 with ThreadPoolExecutor(8) as pool: takes = [bare(tighten(sf.read(q)[0], *((0.16, 0.26) if v.finnish else (0.14,)))) for q in pool.map(lambda n: speak(v.model, voice=v.voice, take=8000 + n, **v.alone(how, text)), range(a.takes))]
 made = [overair(x) for x in takes]; heard = ears.hear([np.pad(y, (n, 4800)) for y in made for n in (2400, 4800, 7200)]); want = v.plain(text); marks = []
-for i, x in enumerate(takes): h = heard[i * 3:i * 3 + 3]; m = measure(x); marks.append((sum(v.meaning(q) == v.meaning(text) for q in h), 0 if len(made[i]) < 5.4 * RATE else -1, m['melody'])); print(f"  take {i + 1}: right {marks[i][0]} of 3, {len(made[i]) / RATE:.1f} s, melody {m['melody']:.1f} |", h[0])
+for i, x in enumerate(takes): h = heard[i * 3:i * 3 + 3]; m = measure(x); marks.append((sum(v.meaning(q) == v.meaning(text) for q in h), round(sum(SequenceMatcher(None, v.meaning(q), v.meaning(text), False).ratio() for q in h) / 3, 2), 0 if len(made[i]) < 5.4 * RATE else -1, m['melody'])); print(f"  take {i + 1}: right {marks[i][0]} of 3, {len(made[i]) / RATE:.1f} s, melody {m['melody']:.1f} |", h[0])
 best = max(range(len(takes)), key=lambda i: marks[i]); to = OUT / a.voice; to.mkdir(parents=True, exist_ok=True); wav = CACHE / f'hello-{a.voice}.wav'; sf.write(wav, made[best].astype(np.float32), RATE, subtype='FLOAT')
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav), '-ac', '1', '-codec:a', 'libmp3lame', '-b:a', '64k', '-map_metadata', '-1', '-fflags', '+bitexact', str(to / 'hello.mp3')], check=True); wav.unlink()
 print(f'{a.voice}: take {best + 1}, {len(made[best]) / RATE:.1f} s, {loudness(made[best]):.1f} dB, {(to / "hello.mp3").stat().st_size / 1000:.0f} kB; spent {used() - money:.3f}, left {left():.2f}')

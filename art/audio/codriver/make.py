@@ -22,7 +22,7 @@ from radio import openline, opening, squelch
 from speak import CACHE, allowed, left, speak, used
 from voices import LOUD, VOICES, Voice, kind
 
-RUDE = re.compile(r'\b(shit\w*|fuck\w*|cunt\w*|dick\w*|bitch\w*|wank\w*|perse|paska\w*|vittu\w*)\b', re.I)
+RUDE = re.compile(r'\b(shit\w*|fuck\w*|cunt\w*|\w*cocks?|dick\w*|bitch\w*|wank\w*|perse|paska\w*|vittu\w*)\b', re.I)
 RADIO = 'mild'           # the user's choice, 24 December 2026
 LEVEL = -16.5            # dB of an easy call; voices.LOUD says what is louder
 RANDOM_SECONDS = 260     # how much of the random stages is said in whole notes; more costs memory

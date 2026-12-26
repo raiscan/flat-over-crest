@@ -22,5 +22,6 @@ LETTERS: Barlow Condensed and Barlow Semi Condensed, Copyright 2017 The Barlow P
 game needs. Lettering on the cars is drawn with Fira Sans Condensed (SIL Open Font License 1.1) and DejaVu Sans (DejaVu
 Fonts licence).
 
-CO-DRIVERS' VOICES: generated speech, nobody's real voice: Google Gemini 3.8 Flash TTS, stock voices, through OpenRouter, with the
-game's own radio sound. Music, road and weather sounds were made for the game with OpenAI Sound.
+CO-DRIVERS' VOICES: generated speech, nobody's real voice: the stock voices of Google Gemini 3.8 Flash TTS, for Penny and Nigel
+of ElevenLabs v4 Turbo, both through OpenRouter, with the game's own radio sound. Music, road and weather sounds were made for
+the game with OpenAI Sound.

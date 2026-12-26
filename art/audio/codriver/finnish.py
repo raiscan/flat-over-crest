@@ -52,20 +52,21 @@ def syllables(text): return sum(max(1, len(re.findall(r'aa|ee|ii|oo|uu|yy|ää|�
 
 
 SAME = {'yksi': '1', 'yks': '1', 'kaksi': '2', 'kaks': '2', 'kolme': '3', 'kol': '3', 'neljä': '4', 'nel': '4', 'viisi': '5', 'viis': '5', 'kuusi': '6', 'kuus': '6', 'sata': '100', 'sataa': '00', 'oikea': 'oikee', 'oikeaa': 'oikee', 'aukeaa': 'aukee',
-        **{f'{w}{e}': n for n, ws in {'30': ('kol', 'kolme'), '40': ('nel', 'neljä'), '50': ('viis',), '60': ('kuus',), '70': ('seit', 'seis', 'seitsemän'), '80': ('kasi', 'kaheksan', 'kahdeksan'), '20': ('kaks',)}.items() for w in ws for e in ('kyt', 'kymmentä', 'kymppiä')}, 'kahdeksankymmentä': '80'}
+        **{f'{w}{e}': n for n, ws in {'30': ('kol', 'kolme'), '40': ('nel', 'neljä'), '50': ('viis',), '60': ('kuus',), '70': ('seit', 'seis', 'seitsemän'), '80': ('kasi', 'kaheksan', 'kahdeksan'), '20': ('kaks',)}.items() for w in ws for e in ('kyt', 'kymmentä', 'kymppiä')}, 'kahdeksankymmentä': '80', 'kaksikymmentä': '20'}
 
 
 def loosely(t):
     """the same, but forgiving what Finns do themselves: "vasen neljä" runs into "vase neljä", and before an n "oikee" is taken for "oikein". The hard t at the end of "kolkyt" makes the recogniser write 32 or 33:
     every distance in the game is a round number, so nobody can take it for another one"""
-    t = t.lower().replace('oikein', 'oikee').replace('oikeen', 'oikee').replace('sota', 'sata').replace('sattakaks', 'sata kaks').replace('kaksosataa', 'kaks sataa').replace('kaksisataa', 'kaks sataa')
-    for ten, way in (('kolkyt', r'koo?l+[iu]?k[iy]\w*'), ('nelkyt', r'nelky\w*'), ('viiskyt', r'viisky\w*'), ('kuuskyt', r'kuusky\w*'), ('seitkyt', r'sei[ts]?k+[uy]\w*'), ('kasikyt', r'kasiky\w*')): t = re.sub(r'\b' + way, ten, t)
+    for word, way in (('nypyn', 'nypy+n'), ('neula', 'neul+aa?'), ('hyppy', 'hyppy?[yöist]?'), ('silta', 'sii?lt[aä]'), ('aukee', 'auke')): t = re.sub(rf'\b{way}\b', word, t.lower())      # long or short, no other word is near
+    t = re.sub(r'n ypy+n\b', ' nypyn', t.lower()).replace('oikein', 'oikee').replace('oikeen', 'oikee').replace('sota', 'sata').replace('sattakaks', 'sata kaks').replace('kaksosataa', 'kaks sataa').replace('kaksisataa', 'kaks sataa')
+    for ten, way in (('kolkyt', r'k[ou]o?l+[iu]?k[iye]\w*'), ('nelkyt', r'nelk[iy]\w*'), ('viiskyt', r'vii?sk[iy]\w*'), ('kuuskyt', r'kuusk[iy]\w*'), ('seitkyt', r'sei[ts]?k+[uiy]\w*'), ('kasikyt', r'kasik[iy]\w*')): t = re.sub(r'\b' + way, ten, t)
     t = plain(re.sub(r'\b(oike)(viis|kuus)', r'oikee \2', re.sub(r'\bvas[ei]e?n?(?=[a-zäö]{4})(?!\w*leikk)', 'vasen ', t))); return re.sub(r'(?<=\D)([3-8])[1-9]$', r'\g<1>0', re.sub(r'(?<=\d)([3-8])[1-9]$', r'\g<1>0', re.sub(r'vase(?=\d)', 'vasen', t)))
 
 
 def plain(text):
     """what was heard or written -> one string: figures for numbers, the written form and the spoken one alike"""
-    t = ' '.join(SAME.get(w, w) for w in re.findall(r'[a-zäöå]+|\d+', text.lower())); t = re.sub(r'\b100 (\d\d)\b', r'1\1', t); t = re.sub(r'\b([23]) 00\b', r'\g<1>00', t); return t.replace(' ', '')
+    t = ' '.join(SAME.get(w, w) for w in re.findall(r'[a-zäöå]+|\d+', re.sub(r'\bsata(?=(kaks|viis)i?k)', 'sata ', text.lower()))); t = re.sub(r'\b100 (\d\d)\b', r'1\1', t); t = re.sub(r'\b([23]) 00\b', r'\g<1>00', t); return t.replace(' ', '')
 
 
 # ------------------------------------------------------------------------------------------------ the scene

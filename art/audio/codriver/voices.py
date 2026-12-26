@@ -85,7 +85,7 @@ for who, said in {
 # what they say when somebody looks for a co-driver: who it is, and one call
 HELLO = {
     'rory': ('roaring with joy, grinning, then the call pressed out harder and higher', 'Rory here! Hold on tight! Left four, TIGHTENS!'),
-    'declan': ('cheeky, laughing, then the call fired off', 'Declan here! Ah, this\'ll be grand! Right six, over CREST!'),
+    'declan': ('cheeky, laughing, then the call fired off', "Hello there! It's Declan! This'll be grand! Right six, over CREST!"),
     'veikko': ('kuiva, karhea, hyvällä tuulella, sitten nuotti kovaa ja nopeasti', 'Veikko tässä. Ei hätää! Oikee KUUS, nypyn yli!'),
     'gran': ('wicked delight, quick, thin wobbly old voice, a little giggle at the end', "Hello, dear! It's Gran. Left four, TIGHTENS! Ooh!"),
     'arthur': ('dry, deadpan, brisk, the faintest approval at the end', 'Now then. Arthur here. Left four, tightens. Not bad.'),
