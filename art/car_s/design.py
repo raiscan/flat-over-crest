@@ -10,7 +10,8 @@ YW, RT, TW, XW = 1.350, 0.345, 0.260, 0.780                                 # wh
 RA = RT + 0.060                                                             # opening round them
 FLOOR = 0.125
 NOSE, TAIL = 2.110, -2.075
-ZW, WIDE, LOW, HIGH, BACK = RT, .980, .110, 1.260, -2.330                    # height of the axles; half the width, foot, top and hindmost end of what is painted
+APART = .260
+ZW, WIDE, LOW, HIGH, BACK = RT, .980, .110, 1.260, -2.500                    # height of the axles; half the width, foot, top and hindmost end of what is painted
 BOX = (-2.16, 2.14, .97, .11, 1.30); CELL = .0095
 RIMS = (split(5),)
 
