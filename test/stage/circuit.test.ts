@@ -61,6 +61,10 @@ for (const spec of TRACKS) describe(spec.name, () => {
     const boards = stage.props.filter(p => p.type === (side > 0 ? 'joker_R' : 'joker_L')); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'stand').length).toBe(2);
   });
 
+  test('whoever has the car do the rest is not taken round the longer way because somebody has pushed them towards it', () => {
+    const v = createVehicle(stage, ground, 'pip'), c = v.state; v.setAids(LEVELS.full); v.setAutoGears(true); v.place(from + 14, side * 2); let t = 0, aside = 0; for (; t < 40 && c.s < to + 20; t += 1 / 120) { v.step(1 / 120, { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); if (c.joker) aside++; } expect(c.s).toBeGreaterThan(to); expect(aside).toBe(0);
+  });
+
   test('nothing grows on the longer way, and nothing stands right before the boards that show it', () => {
     const { joker, road } = stage, grown: string[] = []; for (const g of stage.scatter) for (let i = 0; i < g.count; i++) for (let s = from + UP; s < to + UP; s++) if (joker!.x[s] !== road.x[s] && Math.hypot(joker!.x[s]! - g.data[i * 8]!, joker!.z[s]! - g.data[i * 8 + 2]!) < lane - 0.2) { grown.push(g.kind); break; } expect(grown).toEqual([]);
     for (const b of stage.props.filter(p => /^(joker|crossing)/.test(p.type))) for (const p of stage.props) { const x = p.x - b.x, z = p.z - b.z, before = -x * Math.sin(b.yaw) - z * Math.cos(b.yaw); if (p !== b && !/^(tyres|stripes|garland|glow)/.test(p.type) && before > 0.2 && before < 6) expect([p.type, Math.abs(x * Math.cos(b.yaw) - z * Math.sin(b.yaw)) > 0.8]).toEqual([p.type, true]); }
