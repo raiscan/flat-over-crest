@@ -156,10 +156,12 @@ def PANELS(label, mid, lo, hi):
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.09, fold=0))
     if lo[1] > .60: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
     if lo[2] > .66 and abs(mid[0]) < .1 and hi[1] < 1.2: return ('canopy', 'paint', dict(thin=.5))
-    return ('body', 'paint', dict(thin=.12))
+    return ('body', 'paint', dict(thin=.105))
 
 
-def PROXY(x, y, z): return np.minimum(join(join(join(needle(x, y, z), side(x, y, z), .10), nacelle(x, y, z), .10), deck(x, y, z), .10), front(x, y, z))
+def PROXY(x, y, z):
+    """for shadow and mirror image only: everything thin is thicker, nothing is hollow"""
+    slim = lambda f, by: f(x, y, z) - by; f = join(join(needle(x, y, z), side(x, y, z), .06), nacelle(x, y, z), .06); return np.minimum(np.minimum(f, np.maximum(slim(deck, .045), y + 1.50)), np.minimum(slim(shell, .012), slim(wing, .040)))
 W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'canopy', 'spoiler', 'fan', 'turbo_L', 'turbo_R', 'lamps', 'interior', 'wobble_chick', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
 EXTRAS, SKIN = ('none',), ('body', 'canopy', 'spoiler', 'bumper_F')
