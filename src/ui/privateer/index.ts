@@ -44,7 +44,7 @@ export class PrivateerScreen implements Screen {
   nav(input: NavInput): void {
     if (this.page.nav(input)) return; const { ctx } = this;
     if ((input === 'tabL' || input === 'tabR') && !this.alone) { const i = TABS.findIndex(t => t[0] === this.tab), n = TABS.length; ctx.host.sound('move'); this.show(TABS[(i + (input === 'tabL' ? n - 1 : 1)) % n]![0]); }
-    else if (input === 'back' || input === 'start') { ctx.host.sound('back'); if (this.tab === 'desk') ctx.open('menu'); else this.show(this.tab === 'line' ? 'events' : this.waits ? 'line' : 'desk'); }
+    else if (input === 'back' || input === 'start') { ctx.host.sound('back'); if (this.tab === 'desk') ctx.open('race'); else this.show(this.tab === 'line' ? 'events' : this.waits ? 'line' : 'desk'); }
   }
 }
 

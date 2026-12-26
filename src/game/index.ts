@@ -55,7 +55,7 @@ import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, ty
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
 
 /** pages that show the chosen car in the garage; behind the others lies the landscape */
-const HOME = new Set<UIScreen>(['who', 'menu', 'career', 'privateer', 'rwc', 'two', 'ready', 'garage', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
+const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'career', 'privateer', 'rwc', 'two', 'ready', 'garage', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'stickers', 'prize']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
@@ -429,7 +429,7 @@ class Rally {
   private screenChanged(screen: UIScreen): void {
     putAway();
     const old = this.screen;
-    this.screen = screen; if (screen === 'menu') this.stages.foresee(null);
+    this.screen = screen; if (screen === 'menu' || screen === 'race') this.stages.foresee(null);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
     if (screen === 'garage') { this.world?.drive(null); this.world?.fetchCars(); }
     else if (old === 'garage' && this.phase !== 'menu' && this.settings.car !== this.activeCar) { this.world?.drive(this.activeCar); this.ui.toast('Your new car is ready. Start again to drive it.'); }

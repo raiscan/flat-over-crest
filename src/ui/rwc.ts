@@ -57,7 +57,7 @@ export class RwcScreen implements Screen {
     this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); const { roads } = ctx.host.rwc, laps = roads.filter(r => factsOf(r.place)?.lap).length;
     this.tiles = roads.map((road, i) => { const el = h('div', 'road' + (i >= roads.length - laps ? ' lap' : ''), h('b', '', String(i + 1))); Shots.url(road.id).then(url => { el.style.backgroundImage = `url(${url})`; }, () => { /* dark, then */ }); return { road, el }; });
     const way = h('div', 'foc-way rise', ...this.tiles.map(t => t.el)); way.style.setProperty('--n', String(Math.ceil((roads.length - laps) / 2))); [way, this.main, this.cup, this.who, this.bar.el].forEach((el, i) => el.style.setProperty('--i', String(i + 1)));
-    this.el = h('div', 'foc-screen foc-page foc-rwc', h('div', 'foc-shade left'), h('div', 'top'), h('div', 'foc-safe', pageHead('Main menu / RWC', this.purse.el), way, this.main, this.cup, this.who, this.bar.el, this.prompts.el));
+    this.el = h('div', 'foc-screen foc-page foc-rwc', h('div', 'foc-shade left'), h('div', 'top'), h('div', 'foc-safe', pageHead('Race / RWC', this.purse.el), way, this.main, this.cup, this.who, this.bar.el, this.prompts.el));
   }
   /** the player's own cars, all but those that may not enter */
   private cars(): CarId[] { const { purse } = this.ctx.host; return this.ctx.cars().filter(id => mayEnter(id) && !CAR_SPEC[id].soon && purse.has(`car:${id}`)); }
@@ -96,6 +96,6 @@ export class RwcScreen implements Screen {
     const free = !this.ctx.host.rwc.on;
     if (free && (input === 'left' || input === 'tabL')) this.swap(-1); else if (free && (input === 'right' || input === 'tabR')) this.swap(1);
     else if (this.bar.nav(input)) return;
-    else if (input === 'back') { this.ctx.host.sound('back'); if (this.asked) { this.asked = false; this.draw(); } else this.ctx.open('menu'); }
+    else if (input === 'back') { this.ctx.host.sound('back'); if (this.asked) { this.asked = false; this.draw(); } else this.ctx.open('race'); }
   }
 }

@@ -248,7 +248,7 @@ export class StagesScreen implements Screen {
     this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Change' : 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
-    clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Main menu / Race' : 'Main menu / Rally'));
+    clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Race / Rival' : 'Race / Rally'));
     const goal = this.ctx.mind(); this.placeIdx = Math.max(0, OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(goal.place).findIndex(q => q.id === goal.id));
     OPEN.forEach((p, i) => {
       clear(this.gotEls[i]);

@@ -6,7 +6,7 @@ import { STAGES } from '../../src/stage/stages.ts';
 import { Reader } from '../../src/ui/aloud.ts';
 import type { Ctx, Screen } from '../../src/ui/core.ts';
 import { CareerScreen } from '../../src/ui/career.ts';
-import { GarageScreen, MainMenu, PauseScreen } from '../../src/ui/menus.ts';
+import { GarageScreen, RaceMenu, PauseScreen } from '../../src/ui/menus.ts';
 import { SetupScreen } from '../../src/ui/setup.ts';
 import { ShopScreen } from '../../src/ui/shop.ts';
 import type { NavInput } from '../../src/ui/types.ts';
@@ -28,14 +28,14 @@ async function heard(make: (ctx: Ctx) => Screen, ...keys: NavInput[]): Promise<s
 
 test('the menus read out what is new under the finger, and nothing twice', async () => {
   const [menu, setup, shop, garage, pause, career] = await Promise.all([
-    heard(ctx => new MainMenu(ctx), 'down'),
+    heard(ctx => new RaceMenu(ctx), 'down'),
     heard(ctx => new SetupScreen(ctx), 'right', 'down', 'back'),
     heard(ctx => new ShopScreen(ctx), 'right', 'ok', 'down'),
     heard(ctx => new GarageScreen(ctx), 'right', 'down'),
     heard(ctx => new PauseScreen(ctx, { resume() {}, retry() {}, quit() {} }), 'down'),
     heard(ctx => new CareerScreen(ctx), 'right', 'left', 'left', 'down'),
   ]);
-  expect(menu).toEqual(['Rally Pick a road and beat the clock.', 'Race You against another car. Bumping is allowed!']);
+  expect(menu).toEqual(['Rally Pick a road and beat the clock.', 'Rival You against another car. Bumping is allowed!']);
   expect(career).toEqual(['L-plates Go! Drive to the end. Keep the power on!', 'Stop! Stop between the flags and the arch.', 'Go! Drive to the end. Keep the power on!', 'Village Cup Pass all four tests first.', 'Club Club Rally Win a cup in the Village Cup first.']);
   expect(setup).toEqual(['Tyres Team The team picks the tyres for you.', 'Gravel Big blocks. They bite into stones and dirt.', 'Springs Normal A bit of both.', '']);
   expect(shop).toEqual(['Engine Normal The engine the car was born with.', 'Strong More push.', 'You need more coins!', 'Horn']);

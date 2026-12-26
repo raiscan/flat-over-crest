@@ -18,7 +18,7 @@ import { h, toggle } from './dom.ts';
 import { stageTime } from './format.ts';
 import { HELP_CSS, HelpScreen } from './help.ts';
 import { HUD_CSS, Hud } from './hud.ts';
-import { GarageScreen, HowToScreen, MENUS_CSS, MainMenu, OptionsScreen, PauseScreen, RandomScreen, TitleScreen, WhoScreen } from './menus.ts';
+import { GarageScreen, HowToScreen, MENUS_CSS, MainMenu, OptionsScreen, RaceMenu, PauseScreen, RandomScreen, TitleScreen, WhoScreen } from './menus.ts';
 import { PAD_CSS, PadScreen } from './pad.ts';
 import { PRESENT_CSS, PresentScreen } from './present.ts';
 import { lookOf, Portrait } from './portrait.ts';
@@ -72,7 +72,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const stack: UIScreen[] = [];
   let race: RaceInfo | null = null;
   let lastTime = 0;
-  /** the pause page has no second start */ let once = false; /** with or without a race: the main menu was built for this */ let grown = host.privateer.on;
+  /** the pause page has no second start */ let once = false; /** with or without a race: the page behind Race was built for this */ let grown = host.privateer.on;
   let hudWanted = true;
   let gestured = false;
   let disposed = false;
@@ -155,6 +155,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'title': return new TitleScreen(ctx);
       case 'who': return new WhoScreen(ctx);
       case 'menu': return new MainMenu(ctx);
+      case 'race': return new RaceMenu(ctx);
       case 'stages': return new StagesScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
@@ -193,9 +194,9 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   }
 
   function show(next: UIScreen): void {
-    if (next === 'privateer') host.privateer.enter(); else if (next === 'menu') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.menu; } }
+    if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
-    if ((next === 'menu' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
+    if ((next === 'menu' || next === 'race' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
     if (next === 'menu' && !navigator.webdriver && !host.privateer.on && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus, and not for grown-ups
     const old = current;
     if (old) {

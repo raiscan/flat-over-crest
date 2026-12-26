@@ -164,7 +164,7 @@ export class CareerScreen implements Screen {
       const el = h('div', 'foc-level rise', badge, ...tiles.map(t => t.el)); el.style.setProperty('--i', String(r + 1));
       return { level, el, badge, tiles };
     });
-    this.el = h('div', 'foc-screen foc-page foc-career', h('div', 'foc-shade left'), h('div', 'foc-safe', pageHead('Main menu / Career', this.purse.el), h('div', 'rows', ...this.rows.map(q => q.el)), this.who, this.note, this.prompts.el));
+    this.el = h('div', 'foc-screen foc-page foc-career', h('div', 'foc-shade left'), h('div', 'foc-safe', pageHead('Race / Career', this.purse.el), h('div', 'rows', ...this.rows.map(q => q.el)), this.who, this.note, this.prompts.el));
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Drive' }, ...(this.ctx.host.career.cars().length > 1 ? [{ nav: 'tabR' as const, label: 'Other car' }] : []), { nav: 'tabL', label: 'Garage' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
@@ -209,7 +209,7 @@ export class CareerScreen implements Screen {
     else if (input === 'left') this.focus(this.r, this.c - 1); else if (input === 'right') this.focus(this.r, this.c + 1);
     else if (input === 'ok') this.go(); else if (input === 'tabR') this.swap(1);
     else if (input === 'tabL') { this.ctx.host.sound('select'); this.ctx.open('garage', true); }
-    else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('menu'); }
+    else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('race'); }
   }
 }
 

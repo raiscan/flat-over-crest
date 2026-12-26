@@ -50,7 +50,7 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'title' | 'who' | 'menu' | 'race' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
   | 'career' | 'privateer' | 'rwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */

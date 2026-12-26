@@ -134,7 +134,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-blurb { margin-top: 12u; min-height: 0; }
 .foc.compact .foc-menu:not(.foc-who) .foc-blurb { display: none; }
 .foc.compact .foc-who .ask { margin-bottom: 10u; font-size: 32u; }
-.foc.compact .foc-menu .body { top: 74u; transform: none; } .foc.compact .foc-menu:not(.foc-who) .foc-prompts { left: 460u; } /* nine rows and more reach down to where they were */
+.foc.compact .foc-menu .body { top: 74u; transform: none; } .foc.compact .foc-menu:not(.foc-who) .foc-prompts { left: 460u; } /* six rows reach down to where they were */
 .foc.compact .foc-menu .mine { bottom: 30u; }
 .foc.compact .foc-menu .mine .name { font-size: 70u; margin-top: 4u; }
 .foc.compact .foc-pause .body { top: 62u; }
@@ -203,32 +203,19 @@ export class WhoScreen implements Screen {
 
 // ------------------------------------------------------------------------------------------------ main menu
 
-export class MainMenu implements Screen {
+/** what the main menu and the page behind Race have in common: a list, the car that stands there, and the coins */
+abstract class Doors implements Screen {
   readonly el: HTMLElement;
   private list: BigList;
   private prompts: Prompts;
   /** the car that stands there, by name */
   private mine = h('button', 'mine rise');
   private purse: PurseTag;
-  constructor(private ctx: Ctx) {
-    this.list = new BigList(ctx, [
-      { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
-      ...(ctx.host.privateer.on ? [] : [{ name: 'Race', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
-      ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
-      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', act: () => ctx.open('rwc') },
-      { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
-      ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
-      { name: 'Garage', blurb: 'Choose your car, its paint and its tyres.', act: () => ctx.open('garage', true) },
-      { name: 'Shop', blurb: 'Strong engines, funny horns and gold paint for your coins.', act: () => ctx.open('shop', true) },
-      { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
-      { name: 'Options', blurb: 'Picture, driving help, sound.', act: () => ctx.open('options', true) },
-      { name: 'How to drive', blurb: 'The controls, and what the co-driver\u2019s signs mean.', act: () => ctx.open('howto', true) },
-      ...(document.querySelector('meta[name="foc-window"]') ? [{ name: 'Quit', blurb: 'Close the game.', act: () => window.close() }] : []), // only in a window of its own: tools/window.ts
-    ]);
+  constructor(private ctx: Ctx, items: BigItem[], head: HTMLElement[], private up: 'title' | 'menu', private upName: string) {
+    this.list = new BigList(ctx, items);
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
-    const share = document.createElement('claude-share'); share.className = 'share'; // only shows itself on a page hosted by Claude
     this.el = h('div', 'foc-screen foc-menu', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', h('div', 'mini rise', logotype()), h('div', 'body', this.list.el, this.list.blurb), share, this.purse.el, this.mine, this.prompts.el));
+      h('div', 'foc-safe', ...head, h('div', 'body', this.list.el, this.list.blurb), this.purse.el, this.mine, this.prompts.el));
     this.mine.type = 'button'; this.mine.style.setProperty('--i', '6'); this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
     this.refresh();
   }
@@ -237,10 +224,39 @@ export class MainMenu implements Screen {
     const { car, number } = this.ctx.settings(), spec = CAR_SPEC[car] ?? CAR_SPEC.vesper; toggle(this.mine, 'gold', spec.paint !== 'colours');
     clear(this.mine); add(this.mine, [h('div', 'foc-label foc-shadow', `Your car  \u00b7  number ${number}`), h('div', 'name foc-shadow', spec.name)]);
   }
-  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'back', label: 'Title' }]); }
+  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'back', label: this.upName }]); }
   nav(input: NavInput): void {
     if (this.list.nav(input)) return;
-    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open('title'); }
+    if (input === 'back') { this.ctx.host.sound('back'); this.ctx.open(this.up); }
+  }
+}
+
+export class MainMenu extends Doors {
+  constructor(ctx: Ctx) {
+    const share = document.createElement('claude-share'); share.className = 'share'; // only shows itself on a page hosted by Claude
+    super(ctx, [
+      { name: 'Race', blurb: 'All the roads, and every way to race on them.', act: () => ctx.open('race') },
+      { name: 'Garage', blurb: 'Choose your car, its paint and its tyres.', act: () => ctx.open('garage', true) },
+      { name: 'Shop', blurb: 'Strong engines, funny horns and gold paint for your coins.', act: () => ctx.open('shop', true) },
+      { name: 'Options', blurb: 'Picture, driving help, sound.', act: () => ctx.open('options', true) },
+      { name: 'How to drive', blurb: 'The controls, and what the co-driver\u2019s signs mean.', act: () => ctx.open('howto', true) },
+      ...(document.querySelector('meta[name="foc-window"]') ? [{ name: 'Quit', blurb: 'Close the game.', act: () => window.close() }] : []), // only in a window of its own: tools/window.ts
+    ], [h('div', 'mini rise', logotype()), share], 'title', 'Title');
+  }
+}
+
+/** everything one can drive, behind Race in the main menu. The list stays where it was left, so that twice OK drives on */
+export class RaceMenu extends Doors {
+  constructor(ctx: Ctx) {
+    super(ctx, [
+      { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
+      ...(ctx.host.privateer.on ? [] : [{ name: 'Rival', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
+      ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
+      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', act: () => ctx.open('rwc') },
+      { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
+      ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
+      { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
+    ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
   }
 }
 
@@ -453,7 +469,7 @@ export class RandomScreen implements Screen {
     this.prompts = new Prompts(ctx);
     this.map = new RouteMap();
     this.el = h('div', 'foc-screen foc-page foc-random', h('div', 'foc-shade wide'),
-      h('div', 'foc-safe', pageHead('Main menu / Random stage'),
+      h('div', 'foc-safe', pageHead('Race / Random stage'),
         h('div', 'col narrow', h('div', 'foc-h2 title rise', 'Random stage'), this.form.el, this.form.note),
         h('div', 'side rise', this.facts, this.name, this.map.el),
         this.prompts.el));

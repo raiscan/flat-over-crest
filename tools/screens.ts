@@ -34,8 +34,8 @@ const wants = (...names: string[]) => !only.length || only.some(o => names.some(
 const shot = async (name: string, ms = 700) => { if (only.length && !only.includes(name)) return; await wait(ms); const f = `${out}-${String(files.length).padStart(2, '0')}-${name}.jpg`; await page.screenshot({ path: f, type: 'jpeg', quality: 93 }); files.push(f); console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(6), name.padEnd(16), JSON.stringify(await state())); };
 /** moves on until the thing in focus begins with these words */
 const find = async (css: string, name: string, way: NavInput) => { for (let i = 0; i < 18; i++) { if ((await text(css)).trim().startsWith(name)) return; await press(way); } throw new Error(`"${name}" is not on the page ${(await state()).screen}`); };
-const choose = async (name: string) => { await find('.foc-item.is-focus .name', name, 'down'); await press('ok'); await wait(500); }, next = async (name: string) => { await find('.foc-action.is-focus', name, 'right'); await press('ok'); await wait(500); }, row = (name: string) => find('.foc-row.is-focus', name, 'down');
-const home = async () => { await press('back'); await on('menu'); await wait(300); };
+const choose = async (name: string) => { if (['Rally', 'Rival', 'Career', 'RWC', 'Cups', 'Two players', 'Random stage'].includes(name) && (await state()).screen === 'menu') { await find('.foc-item.is-focus .name', 'Race', 'down'); await press('ok'); await on('race'); await wait(300); } await find('.foc-item.is-focus .name', name, 'down'); await press('ok'); await wait(500); }, next = async (name: string) => { await find('.foc-action.is-focus', name, 'right'); await press('ok'); await wait(500); }, row = (name: string) => find('.foc-row.is-focus', name, 'down');
+const home = async () => { await press('back'); await wait(400); if ((await state()).screen === 'race') await press('back'); await on('menu'); await wait(300); };
 /** a cup has been won: its car waits in front of the menu */
 const prizes = async () => { // cars that were won and the Christmas present come one after the other, in whatever order
   for (let n = 0, gifts = 0;;) {
