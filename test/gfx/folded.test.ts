@@ -15,8 +15,8 @@ beforeAll(() => {
 afterAll(() => { delete g.__FOLDS__; delete g.__TWINS__; delete g.__PRINTS__; delete g.__PACKS__; room.small = false; unplug(); });
 
 test('two pictures out of one: brought once, as large as they should be, and only they stay on the card', async () => {
-  const before = card.alive('Texture'); line.asked = []; const b = await bring([nrh, ra]); expect(line.asked).toEqual([sheet]); expect(pictures.size).toBe(1);
-  const [n, r] = b.make(gl, { levels: 0, filter: 'mip', wrap: 'repeat' }); b.close(); expect([n.width, n.height, r.width, r.height]).toEqual([2048, 2048, 1024, 1024]); expect(card.alive('Texture').length).toBe(before.length + 2); expect(card.alive('Framebuffer')).toEqual([]); expect(pictures.size).toBe(0);
+  const before = card.alive('Texture'), frames = card.alive('Framebuffer'); /* another test file may have left some */ line.asked = []; const b = await bring([nrh, ra]); expect(line.asked).toEqual([sheet]); expect(pictures.size).toBe(1);
+  const [n, r] = b.make(gl, { levels: 0, filter: 'mip', wrap: 'repeat' }); b.close(); expect([n.width, n.height, r.width, r.height]).toEqual([2048, 2048, 1024, 1024]); expect(card.alive('Texture').length).toBe(before.length + 2); expect(card.alive('Framebuffer')).toEqual(frames); expect(pictures.size).toBe(0);
   gl.freeTexture(n); gl.freeTexture(r); expect(card.alive('Texture')).toEqual(before); expect(card.wrong).toEqual([]);
 });
 
