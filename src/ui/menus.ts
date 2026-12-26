@@ -9,6 +9,7 @@ import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep } from './format.ts';
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
+import { shield, type Series } from './shields.ts';
 import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } from './glyphs.ts';
 import { RouteMap } from './route.ts';
 import { wonIn } from '../shared/career.ts';
@@ -49,6 +50,9 @@ export const MENUS_CSS = css`
 .foc-menu .mine:hover .name { color: var(--sig); }
 .foc-menu .mine.gold .name { background: linear-gradient(100deg, #b97a1b, #f3c64f 34%, #fff8d2 52%, #e2a53a 78%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; }
 .foc-menu .share { position: absolute; right: 0; top: 0; --claude-color: #f3f0e8; --claude-background: rgba(10,12,13,.72); --claude-radius: 4px; --claude-height: 40px; }
+/* the shield of a championship drops onto the wall of the garage while its line is chosen */
+.foc-menu > .foc-shield { position: absolute; right: 446u; top: 126u; height: 276u; opacity: 0; transform: translateY(-34u) scale(1.05); transition: opacity .16s, transform .16s; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
+.foc-menu > .foc-shield.on { opacity: 1; transform: none; transition: opacity .2s, transform .42s cubic-bezier(.3,1.7,.5,1); }
 .foc-who .ask { margin: 0 0 26u 40u; font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--sig); }
 .foc-who .foc-blurb { margin-bottom: 0; min-height: 0; max-width: 1100u; color: var(--ink); }
 .foc-who .later { margin: 12u 0 0 40u; color: var(--dim); font-size: 25u; }
@@ -136,6 +140,7 @@ export const MENUS_CSS = css`
 .foc.compact .foc-who .ask { margin-bottom: 10u; font-size: 32u; }
 .foc.compact .foc-menu .body { top: 74u; transform: none; } .foc.compact .foc-menu:not(.foc-who) .foc-prompts { left: 460u; } /* six rows reach down to where they were */
 .foc.compact .foc-menu .mine { bottom: 30u; }
+.foc.compact .foc-menu > .foc-shield { right: 322u; top: 92u; height: 186u; }
 .foc.compact .foc-menu .mine .name { font-size: 70u; margin-top: 4u; }
 .foc.compact .foc-pause .body { top: 62u; }
 .foc.compact .foc-pause .clock { top: 70u; }
@@ -211,11 +216,14 @@ abstract class Doors implements Screen {
   /** the car that stands there, by name */
   private mine = h('button', 'mine rise');
   private purse: PurseTag;
+  /** on the wall of the garage, above the car */ private shields = new Map<Series, SVGSVGElement>();
   constructor(private ctx: Ctx, items: BigItem[], head: HTMLElement[], private up: 'title' | 'menu', private upName: string) {
     this.list = new BigList(ctx, items);
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     this.el = h('div', 'foc-screen foc-menu', h('div', 'foc-shade left'),
       h('div', 'foc-safe', ...head, h('div', 'body', this.list.el, this.list.blurb), this.purse.el, this.mine, this.prompts.el));
+    for (const { shield: q } of items) if (q) this.shields.set(q, this.el.appendChild(shield(q)));
+    this.list.chosen = item => { for (const [q, el] of this.shields) toggle(el, 'on', q === item.shield); }; this.list.focus(0, false);
     this.mine.type = 'button'; this.mine.style.setProperty('--i', '6'); this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
     this.refresh();
   }
@@ -252,7 +260,7 @@ export class RaceMenu extends Doors {
       { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
       ...(ctx.host.privateer.on ? [] : [{ name: 'Rival', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
-      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', act: () => ctx.open('rwc') },
+      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', shield: 'rwc', act: () => ctx.open('rwc') },
       { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
