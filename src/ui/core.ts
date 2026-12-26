@@ -28,6 +28,8 @@ export interface Plan {
   over?: string;
   /** who is raced against */
   against?: string;
+  /** the only car that may be driven here */
+  car?: CarId;
   /** where Back leads after a run has ended here; otherwise it is wherever one came from */
   from?: UIScreen;
 }

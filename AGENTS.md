@@ -5,7 +5,8 @@ Start with `README.md`, `src/contracts.ts`, `docs/CONVENTIONS.md` (house rules, 
 `NOTES.txt` of the folder you are in. For a new car: `docs/CARS.md`.
 
 - `bun run dev` serves the live source at http://127.0.0.1:5199. `bun run check` must be clean.
-- `bun test test/ui test/game` is quick. `test/stage` and `test/sim` build whole stages: minutes, and up to 6 GB of memory.
+- `bun run test test/ui test/game` is quick. `bun run test` alone runs everything: minutes, and up to 5 GB of memory, because `test/stage` and `test/sim` build whole stages.
+  `bun test` is only for a single file: several of them in one process get in each other's way, and every stage stays in memory.
 - After changing a shader: `bun tools/shaders.ts`. After changing physics or stages: `bun tools/medals.ts --check`.
 - **Look at what you made.** `tools/tour.ts`, `tools/screens.ts` and `tools/toggle.ts` photograph the real game without a window. Compare before and after.
 - Never leave out-of-place names behind: no real makers, badges, sponsors or drivers. Outside material only if CC0, noted in the folder's `SOURCES.md`.

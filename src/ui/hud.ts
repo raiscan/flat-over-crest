@@ -10,7 +10,7 @@ import { keyGlyph, padKey, type Ctx } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
-import { noteSign, noteTone, noteWords, icon } from './glyphs.ts';
+import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
 import { Profile } from './route.ts';
 
 export const HUD_CSS = css`
@@ -114,6 +114,14 @@ export const HUD_CSS = css`
 .foc-lights.go .lamp { background: var(--good); border-color: var(--good); box-shadow: 0 0 24u rgba(95,220,124,.55); }
 .foc-lights .word { font: 600 32u/1 'FOC Cond', sans-serif; letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; margin-top: 13u; height: 32u; }
 
+/* ---- the dial of the fans, over the speed: how strong, in a number and in four steps */
+.foc-fan { position: absolute; right: 0; bottom: 188u; width: 236u; height: 96u; display: none; } .foc-fan.on { display: block; }
+.foc-fan .blades { position: absolute; left: 14u; top: 14u; width: 68u; height: 68u; color: var(--good); } .foc-fan .spin { transform-origin: 50% 50%; animation: foc-whirl var(--turn, .5s) linear infinite; }
+.foc-fan b { position: absolute; left: 96u; top: 12u; font: 700 52u/1 'FOC Cond', sans-serif; } .foc-fan .foc-key { position: absolute; right: 14u; top: 16u; }
+.foc-fan .steps { position: absolute; left: 98u; right: 16u; bottom: 14u; height: 12u; display: flex; gap: 6u; } .foc-fan .steps i { flex: 1; background: rgba(243,240,232,.2); } .foc-fan .steps i.lit { background: var(--good); }
+.foc-fan.off .blades { color: var(--dim); } .foc-fan.off .spin { animation: none; } .foc-fan.off b { color: var(--bad); }
+@keyframes foc-whirl { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .foc-fan .spin { animation: none; } }
+
 /* ---- phones: smaller blocks, same places */
 .foc.compact .foc-note-cell { transform-origin: 50% 0; }
 .foc.compact .foc-notes { transform: scale(.74); }
@@ -121,6 +129,7 @@ export const HUD_CSS = css`
 .foc.compact .foc-prog { width: 300u; }
 /* ---- touch: thumbs own the bottom corners, so speed and gear move up under the clock */
 .foc.touching .foc-dash { left: 0; right: auto; bottom: auto; top: 132u; transform: scale(.875); transform-origin: 0 0; }
+.foc.touching .foc-fan { left: 364u; right: auto; bottom: auto; top: 132u; transform: scale(.875); transform-origin: 0 0; }
 .foc.touching .foc-split { top: 294u; }
 .foc.touching .foc-pen { top: 364u; }
 .foc.touching .foc-hint { display: none; }
@@ -202,6 +211,8 @@ export class Hud {
   private gearText = document.createTextNode('N');
   private speedText = document.createTextNode('0');
   private unitText = document.createTextNode('MPH');
+  // the fans
+  private fan = h('div', 'foc-fan foc-plate-d'); private fanText = document.createTextNode(''); private fanSteps = [0, 1, 2, 3].map(() => h('i')); private fanKey = h('span', 'foc-key'); private lFan = -2;
   // messages
   private wrong = h('div', 'foc-msg wrong foc-plate-d', icon('reset'), 'Wrong way');
   private reset = h('div', 'foc-msg reset foc-plate-d');
@@ -233,12 +244,13 @@ export class Hud {
     const speed = h('div', 'speed'); speed.appendChild(this.speedText);
     const unit = h('div', 'unit'); unit.appendChild(this.unitText);
     const dash = h('div', 'foc-dash foc-plate-d', this.rev, this.gear, speed, unit);
+    const strength = h('b', ''); strength.appendChild(this.fanText); this.fan.append(fanBlades(), strength, this.fanKey, h('div', 'steps', ...this.fanSteps));
     const lamps = h('div', 'lamps');
     for (let i = 0; i < 5; i++) { const l = h('div', 'lamp'); this.lamps.push(l); lamps.appendChild(l); }
     const word = h('div', 'word'); word.appendChild(this.lightWord);
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', clock, this.split, this.pen, prog, this.notesEl, dash, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', clock, this.split, this.pen, prog, this.notesEl, dash, this.fan, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.drawPrompts();
   }
@@ -247,6 +259,7 @@ export class Hud {
   drawPrompts(): void {
     clear(this.reset); clear(this.hint);
     const pad = this.ctx.device === 'gamepad', touch = this.ctx.device === 'touch';
+    this.fanKey.textContent = pad ? 'L3' : 'L'; this.fanKey.style.display = touch || pad && this.ctx.signs === 'plain' ? 'none' : '';
     const word = (t: string) => h('span', '', t);
     for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road')]) this.reset.appendChild(part);
     this.hint.appendChild(icon('camera'));
@@ -361,6 +374,10 @@ export class Hud {
     if (sp !== this.lSpeed) { this.lSpeed = sp; this.speedText.data = String(sp); }
     if (f.gear !== this.lGear) { this.lGear = f.gear; this.gearText.data = this.electric ? f.gear < 0 ? 'R' : 'D' : GEAR[f.gear + 1] ?? '-'; }
     if (this.electric) this.drawPower(f.power ?? 0); else this.drawRevs(f);
+    const fan = f.fan === undefined ? -1 : Math.round(f.fan * 10);
+    if (fan !== this.lFan) { // -1 none, 0 off, 7 to 10
+      this.lFan = fan; toggle(this.fan, 'on', fan >= 0); toggle(this.fan, 'off', fan === 0); this.fanText.data = fan > 0 ? String(fan * 10) : 'Off'; this.fanSteps.forEach((e, i) => toggle(e, 'lit', fan >= 7 + i)); this.fan.style.setProperty('--turn', `${(4 / Math.max(fan, 1)).toFixed(2)}s`);
+    }
 
     // ---- progress
     let fr = f.s / this.length; if (fr < 0) fr = 0; if (fr > 1) fr = 1;

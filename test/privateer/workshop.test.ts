@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Hit, Surface, type CarId, type Controls, type SimEvent } from '../../src/contracts.ts';
+import { Hit, Surface, type RallyCar, type Controls, type SimEvent } from '../../src/contracts.ts';
 import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
 import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
@@ -15,16 +15,16 @@ import { fixture } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
-const all = Object.keys(LINES) as CarId[], works = all.filter(id => !lineOf(id).humble);
+const all = Object.keys(LINES) as RallyCar[], works = all.filter(id => !lineOf(id).humble);
 /** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
-const own: CarId[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
+const own: RallyCar[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
 
 describe('from the dealer to the works', () => {
   test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {
     for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else expect(full).toEqual(real); }
   });
   test('the tractor is what it was before there were real cars, part by part', () => {
-    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' ? undefined : v));
+    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || (k === 'balance' || k === 'air') && !v ? undefined : v));
     expect([{}, { engine: 1, gearbox: 1, body: 2 }, { engine: 2, diffs: 1, suspension: 2, tyres: 1 }, FULL].map(parts => print(text(sound({ id: 'bull', parts, fit: newFit() }))))).toEqual(['y04hhr', '1ff40n8', '1x5urd', '12br906']);
   });
   test('the dealer has the road car: its own limit, as many gears as it had, and a better box makes it no slower on the straight than its cogs do', () => {

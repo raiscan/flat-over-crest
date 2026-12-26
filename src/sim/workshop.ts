@@ -2,7 +2,7 @@
  * What becomes of a car in the privateer's garage. `tuned` goes from the car the dealer sold to the works machine of tuning.ts, part by part, and then
  * lets the faults loose on it; with every part and no fault it is that machine to the last digit. `createOwned` drives it: there it also gets hot, wears and breaks.
  */
-import { Surface, type CarId, type Controls, type Fit, type Ground, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts';
+import { Surface, type RallyCar, type Controls, type Fit, type Ground, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts';
 import { lineOf } from '../shared/privateer/cars';
 import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import { fitOf } from '../shared/privateer/motor';
@@ -15,7 +15,7 @@ import { tuningFor, type Tuning } from './tuning';
 import { createVehicle } from './vehicle';
 
 /** as much of a car as the physics wants to know */
-export interface Build { id: CarId; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
+export interface Build { id: RallyCar; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
 
 /** the most the engine gives, kilowatts */
 export function kilowatts({ drive: d }: Tuning): number {
@@ -44,14 +44,14 @@ const HOP = [.965, .955, .965, .965, .955, .985, .98, .97, .955, .98, .95, .955,
 const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Math.min(d.shiftDown,(d.diesel ? .66 : .88)*d.shiftUp*Math.min(...speeds.slice(1,-1).map((x,i) => x/speeds[i+2]!))) });
 
 /** the engine and gearbox its maker gave it */
-function maker(d: Tuning['drive'], id: CarId): Tuning['drive'] | null {
+function maker(d: Tuning['drive'], id: RallyCar): Tuning['drive'] | null {
   const r = ROAD[id]; if (!r) return null; const { limit, front, turbo = [0, d.boostStart, d.boostFull, d.spool/.8] } = r, up = limit*.875; // open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter
   return { ...d, limit, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
     ...gears({ ...d, shiftDown: Infinity, shiftUp: up },[...r.speeds]), ...(front && { rearShare: 0, centreLock: 0 }) };
 }
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
-function street(t: Tuning, id: CarId): Tuning {
+function street(t: Tuning, id: RallyCar): Tuning {
   const { kg, kw, shift } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
@@ -187,7 +187,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
       let gas = 1; if (strain.heat > 1) gas -= saturate((strain.heat-1)/.25)*lerp(1-walk,.6,saturate((v-4)/6));
       damp = Math.max(wet,damp-dt*.28); if (s('wiring') > .1 && damp*s('wiring') > hash01(Math.floor(time*7),stage.spec.seed)*1.6) gas = 0;
       const soft = saturate((strain.discs-1)/.6), shake = s('discs') > .1 && v > 4 ? .5*s('discs')*(.5+.5*(Math.abs(c.wheels[0].spinRate) > 1 ? dsin(c.wheels[0].spin) : 0)) : 0; // a wheel that stands still does not shake
-      hands.steer = controls.steer; hands.throttle = controls.throttle*gas; hands.brake = controls.brake*(1-.45*soft)*(1-shake); hands.handbrake = controls.handbrake; hands.shiftUp = controls.shiftUp; hands.shiftDown = controls.shiftDown;
+      hands.steer = controls.steer; hands.throttle = controls.throttle*gas; hands.brake = controls.brake*(1-.45*soft)*(1-shake); hands.handbrake = controls.handbrake; hands.shiftUp = controls.shiftUp; hands.shiftDown = controls.shiftDown; hands.aero = controls.aero;
       const before = events.length; car.step(dt,hands,events);
       for (let i = before; i < events.length; i++) hit(events[i]!); by = '';
       const km = v*dt/1000, slide = Math.min(8,Math.abs(c.wheels[2].slipLat)+Math.abs(c.wheels[2].slipLong)*.5), hard = c.wheels[0].surface === Surface.Tarmac || c.wheels[0].surface === Surface.WetTarmac ? 1.6 : 1;

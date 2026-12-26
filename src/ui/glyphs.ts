@@ -442,6 +442,10 @@ export function thumb(up: boolean, cls = 'foc-thumb'): SVGSVGElement {
 /** what a medal is for: a road that runs to the horizon, or a car from the side */
 const FOR = { road: 'M45.5 45H54.5L66 79H34Z', car: 'M30 71V63L37 60L43 50H58L65 60L71 63V71H67A6.5 6.5 0 0 0 54 71H47A6.5 6.5 0 0 0 34 71Z' } as const;
 const stamp = (what: keyof typeof FOR, tone: string, gap: string): SVGElement[] => [s('path', { d: FOR[what], fill: tone }), what === 'road' ? s('path', { d: 'M49 48.5H51V54H49ZM48.6 58H51.4V64.5H48.6ZM48 69H52V76.5H48Z', fill: gap }) : s('path', { d: 'M36 71A4.6 4.6 0 1 0 45.2 71A4.6 4.6 0 1 0 36 71ZM56 71A4.6 4.6 0 1 0 65.2 71A4.6 4.6 0 1 0 56 71Z', fill: tone })];
+/** five blades round a hub, for the dial of the fans; it turns by itself in the style sheet */
+export const fanBlades = (): SVGSVGElement => svg('0 0 100 100', 'blades', s('circle', { cx: 50, cy: 50, r: 45, fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-opacity': 0.45 }),
+  s('g', { class: 'spin' }, ...[0, 72, 144, 216, 288].map(a => s('path', { d: 'M50 50C46 36 50 20 64 14C72 24 66 40 50 50Z', fill: 'currentColor', transform: `rotate(${a} 50 50)` })), s('circle', { cx: 50, cy: 50, r: 8, fill: 'currentColor' })));
+
 /** the medals as they are shown: platinum is a gold one for everything but the eye */
 export type Shown = 'platinum' | 'gold' | 'silver' | 'bronze';
 export const shownMedal = (r: { medal: Exclude<Shown, 'platinum'> | null; platinum?: number } | null): Shown | null => (r?.platinum ? 'platinum' : r?.medal ?? null);
@@ -471,6 +475,14 @@ export function trophy(grade: 0 | 1 | 2 | 3, cls = 'foc-cup'): SVGSVGElement {
   return svg('0 0 100 100', cls, s('path', { d: ears, stroke: shade, 'stroke-width': 9, ...round }), s('path', { d: ears, stroke: plain, 'stroke-width': 5, ...round }), s('path', { d: stem, fill: shade }), s('path', { d: bowl, fill: plain }),
     s('path', { d: 'M62 7H76V30C76 50 65 61 50 61C60 54 64 40 62 7Z', fill: shade, 'fill-opacity': 0.55 }), s('path', { d: 'M31 12H38C37 30 39 42 45 51C35 46 31 38 31 26Z', fill: lit, 'fill-opacity': 0.9 }), s('path', { d: 'M22 5H78V11H22Z', fill: lit }),
     s('g', { transform: 'translate(52 32) scale(.19)' }, s('path', { d: STAR, fill: shade })), s('path', { d: foot, fill: '#2b2018' }), s('path', { d: 'M36 81H64V89H36Z', fill: plain }));
+}
+
+/** the trophy of the RWC: the whole world, in gold, held up by two arms */
+export function globe(cls = 'foc-cup'): SVGSVGElement {
+  const [lit, plain, shade] = SHINE[2], line = { fill: 'none', stroke: shade, 'stroke-width': 1.6, 'stroke-opacity': 0.75 };
+  return svg('0 0 100 100', cls, ...[[shade, 9], [plain, 5]].map(([stroke, width]) => s('path', { d: 'M44 80C41 66 14 58 15 28M56 80C59 66 86 58 85 28', fill: 'none', stroke: stroke!, 'stroke-width': width!, 'stroke-linecap': 'round' })), s('circle', { cx: 50, cy: 35, r: 29, fill: plain }),
+    s('ellipse', { cx: 50, cy: 35, rx: 12, ry: 29, ...line }), s('path', { d: 'M50 6V64M21 35H79M25 20H75M25 50H75', ...line }), s('path', { d: 'M31 17C38 12 45 15 43 22C39 26 43 31 37 34C30 34 25 27 31 17ZM55 27C61 20 71 22 74 30C74 39 67 39 65 47C60 51 56 43 58 37C53 35 52 31 55 27ZM38 44C44 43 46 49 43 55C38 55 35 49 38 44Z', fill: shade, 'fill-opacity': 0.8 }),
+    s('path', { d: 'M61 8A29 29 0 0 1 61 62A33 33 0 0 0 61 8Z', fill: shade, 'fill-opacity': 0.5 }), s('path', { d: 'M28 26C31 17 37 12 44 10', fill: 'none', stroke: lit, 'stroke-width': 4.5, 'stroke-linecap': 'round' }), s('path', { d: 'M38 74H62L66 82H34Z', fill: plain }), s('path', { d: 'M27 82H73V97H27Z', fill: '#2b2018' }), s('path', { d: 'M37 86H63V93H37Z', fill: plain }));
 }
 
 export function coin(cls = 'foc-coin'): SVGSVGElement {

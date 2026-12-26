@@ -1,0 +1,42 @@
+/**
+ * The RWC, the Rally World Cup: every road of the game in one season, with one car. A road is done once it was driven in the time for gold; whoever is slower
+ * tries that road again, as often as they like. Nothing but the rules here; how far somebody is, is kept by src/game/rwc.ts, its page is src/ui/rwc.ts.
+ */
+import { CARS, CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
+import { CAR_PACE } from './carpace.ts';
+import { factsOf } from './places.ts';
+
+/** First the gentle road of every place, then in the same order the hard one, so that tar, snow, gravel and sand take turns; the island comes last */
+const ORDER = ['glen', 'coast', 'jarvi', 'noel', 'terra', 'sakura', 'savanna', 'fjell', 'lava', 'col', 'outback'];
+/** the season's roads. A place that is not in the list yet comes in front of the laps, so that no road is ever forgotten */
+export function season(stages: readonly StageSpec[]): StageSpec[] {
+  const of = new Map<string, number>(), rank = (s: StageSpec) => { const at = ORDER.indexOf(s.place), n = of.get(s.id)!; return (factsOf(s.place)?.lap ? 1e4 : 0) + n * 100 + (at < 0 ? ORDER.length : at); };
+  for (const s of stages) of.set(s.id, stages.filter(q => q.place === s.place).indexOf(s)); return [...stages].sort((a, b) => rank(a) - rank(b));
+}
+
+/** the car that comes with the trophy. As long as there is none of that name it is a secret, and whoever has won gets it later */
+const PRIZE = 'gale';
+export const prizeCar = (): CarId | null => CARS.find(id => (id as string) === PRIZE) ?? null;
+
+/** cars that suck themselves to the road with a fan would make a joke of it */
+export const mayEnter = (car: CarId): boolean => { const spec: object = CAR_SPEC[car]; return !('fan' in spec && spec.fan); };
+
+/** how much longer than the gold time each car needs for the lap when it is driven as well as it can be, in thousandths, without and with "Real cars" */
+const LAP: Record<'off' | 'on', Partial<Record<CarId, number>>> = {
+  off: { vesper: -25, tarn: -26, trophee: -86, dorata: -93, lama: -54, dado: -22, bock: -70, fubuki: -33, oni: -26, baram: -57, pip: 162, bull: -13, bogey: 34, citizen: 9, errand: 87, dripper: 95, teatime: -41, twostep: -36 },
+  on: { vesper: -19, tarn: -23, trophee: -77, dorata: -81, lama: -47, dado: -23, bock: -63, fubuki: -19, oni: -14, baram: -57, pip: 218, bull: -13, bogey: 50, citizen: 32, errand: 211, dripper: 337, teatime: 12, twostep: -4 },
+};
+/** so many thousandths over the gold time and more, and not even a perfect drive is enough: gold is 1.055 times the best there is */
+const NEVER = 55;
+/** on how many of the season's roads this car is too slow for gold, as well as anybody may drive it. `roads`: in the order of MEASURED, laps apart */
+export function tooSlow(car: CarId, real: boolean): number {
+  const set = real ? 'on' : 'off'; return (CAR_PACE[set][car] ?? []).filter(n => n > NEVER).length + ((LAP[set][car] ?? 0) > 25 ? 1 : 0);
+}
+
+/** what a run was worth, for the page after it */
+export interface RwcResults {
+  /** the road's number, from 1, and how many there are */ road: number; of: number;
+  /** quick enough: the road is done */ gold: boolean;
+  /** seconds too slow; 0 with gold */ short: number;
+  /** the road that comes now; null: that was the last one, and the season is won */ next: StageSpec | null;
+}

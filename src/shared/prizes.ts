@@ -19,7 +19,7 @@ export const cupOf = (car: CarId): CupId | null => CUPS.find(id => PRIZE[id] ===
 
 /** coins for a finish, by medal, and for a new best time on top */
 export const PAY = [1, 2, 3, 5] as const, BEST = 1;
-/** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All 360 in gold come to about what everything in the shop costs */
+/** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All of them in gold come to about what everything in the shop costs. The cars with the fans pay nothing: they are prizes themselves */
 export const CAR_PAY = [0, 1, 2, 3] as const;
 /** and for platinum, once on every stage: a little something, for nobody is told that it exists */
 export const PLATINUM_PAY = 5;

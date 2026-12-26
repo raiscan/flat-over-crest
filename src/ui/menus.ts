@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CAR_SPEC, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, DIAL, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -211,6 +211,7 @@ export class MainMenu implements Screen {
       { name: 'Rally', blurb: 'Pick a road and beat the clock.', act: () => ctx.open('stages', true) },
       ...(ctx.host.privateer.on ? [] : [{ name: 'Race', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
+      { name: 'RWC', blurb: 'The Rally World Cup: every road, one car, and gold on all of them.', act: () => ctx.open('rwc') },
       { name: 'Cups', blurb: 'Win cups, and get new cars.', act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Garage', blurb: 'Choose your car, its paint and its tyres.', act: () => ctx.open('garage', true) },
@@ -613,6 +614,7 @@ const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
 ];
 /** instead of the horn alone, for whoever has chosen a car with a spoiler that moves: another row would not fit on a telephone */
 const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(k, 'horn'), k !== 'plain' && '\u00b7 Press left stick'], 'B \u00b7 L', 'Horn button'];
+const FAN: (typeof CONTROLS)[number] = ['Horn \u00b7 Fan (hold: off)', SPOILER[1], SPOILER[2], SPOILER[3]];
 
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
   return { s: 0, apex: 0, kind, dir, grade, mods, gap: 0, into: false, text: '', voice: [] };
@@ -627,7 +629,7 @@ export class HowToScreen implements Screen {
   private pads: HTMLElement[] = [];
   private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
-    this.controls = CAR_SPEC[ctx.settings().car].pops ? CONTROLS.map(row => row[0] === 'Horn' ? SPOILER : row) : CONTROLS;
+    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own = DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
     const cols = h('div', 'cols rise');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
