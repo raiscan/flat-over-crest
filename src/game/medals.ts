@@ -51,6 +51,8 @@ export const PLATINUM: Record<string, number> = {
   'coast-2': 127.41,
   'lava-1': 113.1,
   'lava-2': 157.52,
+  'outback-1': 120.7,
+  'outback-2': 159.99,
 };
 
 /** known without driving; null for random stages. The roads of the career have rules of their own (src/shared/career.ts): here they only say how long a run may take */

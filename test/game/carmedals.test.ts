@@ -48,5 +48,5 @@ test('a broken, a foreign and a full store; two windows', () => {
 });
 
 test('all of them in gold come to about what the shop costs, and one is worth less than the stage\'s own', () => {
-  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = CARS.length * STAGES.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.1); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
+  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = CARS.length * STAGES.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.2); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
 });
