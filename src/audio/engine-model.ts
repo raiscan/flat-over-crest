@@ -215,7 +215,7 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
   },
   // Ten in a row of fives on two turbochargers, up to eighteen thousand: it does not roar, it tears the sky.
   peregrine: {
-    cylinders: 10, runners: [0.52, 0.6, 0.54, 0.58, 0.5, 0.62, 0.53, 0.59, 0.51, 0.61], transmission: [1.02, 0.99, 1.03, 0.98, 1.01, 1, 1.02, 0.98, 1.01, 0.99],
+    cylinders: 10, runners: [0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56, 0.56], transmission: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], // every pipe as long as the next: one clean note
     pulseMs: 1.5, pressureScale: 1.15, riseMs: 0.04, decayMs: 0.5, reboundMs: 0.4, pipeMs: 2.6, shellMs: 1.05, pipeReflect: 0.38,
     collectorDamping: 0.34, intake: 0.7, jitter: 26, roughness: 0.04, loadMs: 3.5, spoolMs: 40, turbos: 1, mesh: 0.9, bass: 0,
     valve: [1.1, 2300, 0.2], pops: [[0.6, 0.015], [0.45, 0.08], [0.3, 0.14]], crack: 1, bang: 0.8, edge: 0.95, shrink: 0.28, howl: [420, 150, 0.8, 0.35], whistle: [600, 3200, 0.03, 140, 500], rasp: 1.1, level: 0.55,

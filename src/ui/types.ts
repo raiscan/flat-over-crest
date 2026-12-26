@@ -114,7 +114,7 @@ export interface StageRecord {
   /** best time in seconds, penalties included. In the menus NaN: driven, but not yet with the cars as they are set (Settings.real) */
   best: number;
   medal: Medal | null;
-  /** what it took to win platinum here; only there once it is won. It counts as gold everywhere */ platinum?: number;
+  /** what it took to win platinum here; only there once it is won. It counts as gold everywhere */ platinum?: number; /** and whether somebody has won it here without fans under the car. Not said: from before there were any */ fair?: boolean;
   /** times at the split points on the best run, then the finish time */
   splits: number[];
 }

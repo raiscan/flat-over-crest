@@ -41,6 +41,10 @@ const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, poo: 10, shark: 10, rainbow: 10 };
 /** Won, never bought, and lent to nobody: the cars with the fans. There are no stronger engines for them either */
 export const WON: ReadonlySet<string> = new Set<Thing>(CARS.filter(id => CAR_SPEC[id].fan).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
+/** Two of the three nobody speaks of: one for platinum once round the island in a car without fans, one for platinum on every road there is, in any car. The third is what the Rally World Cup gives */
+export const secrets = (stages: readonly { id: string }[], real: (stage: string) => { platinum?: number; fair?: boolean } | null): CarId[] => { const lap = real('island-1'); return [...(lap?.platinum && lap.fair !== false ? ['midge' as const] : []), ...(stages.every(s => real(s.id)?.platinum) ? ['peregrine' as const] : [])]; };
+/** what such a prize is called where it is handed out */
+export const SECRET = 'A secret prize';
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)

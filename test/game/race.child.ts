@@ -67,6 +67,14 @@ test('what electric motors do and where the spoiler goes is heard on the road, i
   await drive('vesper'); button(); expect(listen(60).servo).toEqual([0]); expect(g.game.state.scene.car.blade).toBeUndefined();
 });
 
+test('platinum remembers whether there were fans under the car that won it', async () => {
+  // on a road as short as this every time is good enough
+  const won = async (car: CarId) => { page.quit(); await rest(); page.purse.things.add(`car:${car}`); g.game.settings({ real: true, car }); page.startStage(STAGES[1]!, { ghost: false }); await rest(60); g.game.drive('bot'); until('finished'); const { platinum, fair, best } = JSON.parse(kept.get('foc.v1.records')!)['glen-2.real']; return { platinum: platinum > 0, fair, first: results.platinum.first, record: results.record, best: best === results.time }; };
+  expect(await won('midge')).toEqual({ platinum: true, fair: false, first: true, record: true, best: true });
+  expect(await won('pip')).toEqual({ platinum: true, fair: true, first: false, record: false, best: false }); // slower, and an honour all the same
+  expect(await won('midge')).toMatchObject({ platinum: true, fair: true, first: false }); page.quit(); await rest(); g.game.settings({ real: false, car: 'vesper' });
+});
+
 test('real cars: both drive one, the time is kept beside the old one, and nobody changes engines on the way', async () => {
   page.quit(); await rest(); const stored = () => JSON.parse(kept.get('foc.v1.records')!), before = stored()['glen-1'], drive = async () => { await start('Sid Ways'); g.game.drive('bot'); until('running'); }; let most = 0, theirs = 0; const listen = (n: number) => { ear = f => { most = Math.max(most, f.car.rpm); theirs = Math.max(theirs, f.rival?.car.rpm ?? 0); }; pictures(n); ear = null; };
   g.game.settings({ real: true, car: 'vesper' }); expect(page.record('glen-1')).toEqual({ best: NaN, medal: before.medal, splits: [] }); await drive(); expect(info.record).toBeNull(); expect(hud.rpmRedline).toBe(limitOf('vesper', true) - 600);
