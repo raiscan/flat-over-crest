@@ -354,7 +354,7 @@ export interface Vehicle {
   setHeld(on: boolean): void;
   /** another player's car, as it is at this moment: a thing one can bump into (it moves on by itself until the next call). null: nobody there.
    *  `lag`: its speed is that of so many seconds ago */
-  meet(other: VehicleState | null, id?: CarId, lag?: number): void;
+  meet(other: VehicleState | null, id?: CarId, lag?: number, /** which of the others it is, when there are several */ seat?: number): void;
   /** advance by dt seconds (any size up to 0.1; it uses fixed inner steps). Events are appended to `events`. */
   step(dt: number, controls: Controls, events: SimEvent[]): void;
 }
@@ -380,6 +380,7 @@ export interface AudioFrame {
   paused: boolean;
   /** the other player's car */
   rival?: RivalFrame | null;
+  /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
   /** something small on the car is being moved by a motor of its own (the spoiler, `Popup.way`): 1 up, -1 down, 0 or nothing when it rests */ servo?: number;
 }
 
@@ -578,6 +579,7 @@ export interface SceneFrame {
   ghost: CarPose | null;
   /** the other player's car, solid and real */
   rival?: RivalFrame | null;
+  /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
   lights: { head: boolean; brake: boolean; reverse: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;
@@ -633,6 +635,8 @@ export interface WorldView {
   readonly standing: CarId | null;
   /** the other player's car, for the race that is being loaded: resolves when it can be shown. null: there is none any more */
   rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null): Promise<void>;
+  /** a whole field; says for each of them whether it is there to be seen */
+  rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]): Promise<boolean[]>;
   /** that car can be drawn. When it could not be fetched it is asked for again now and then */
   readonly company: boolean;
   /** the car on the road when it is another than the one chosen in the settings (that one waits for the next start); null = the chosen one */

@@ -41,6 +41,8 @@ export const HUD_CSS = css`
 .foc-pen .d { font: 600 44u/1 'FOC Cond', sans-serif; color: var(--bad); }
 
 /* ---- progress */
+.foc-field { position: absolute; left: 50%; top: 0; transform: translateX(-50%); height: 122u; padding: 15u 26u 0; display: none; gap: 30u; text-align: center; } .foc-field.on { display: flex; } .foc-field .foc-label { display: block; font-size: 19u; } .foc-field b { display: block; font: 600 72u/1 'FOC Cond', sans-serif; margin-top: 7u; white-space: nowrap; } .foc-field b small { font-size: 40u; color: var(--dim); }
+.foc-field .card { width: 74u; height: 92u; border-radius: 8u; border: 4u solid #a15cff; color: #c9a2ff; display: grid; place-items: center; font: 700 58u/1 'FOC Cond', sans-serif; transition: transform .45s, background .2s; } .foc-field .card.done { background: #a15cff; color: #fff; transform: rotateY(180deg); } .foc-field .card span { display: block; } .foc-field .card.done span { transform: rotateY(180deg); }
 .foc-prog { position: absolute; right: 0; top: 0; width: 400u; height: 122u; padding: 15u 20u 0 20u; }
 .foc-prog .row { display: flex; justify-content: space-between; }
 .foc-prog .foc-label { font-size: 19u; }
@@ -193,6 +195,7 @@ export class Hud {
   private penD = document.createTextNode('');
   // progress
   private profile = new Profile();
+  /** on a circuit: place, lap, and a card that is turned over once the joker has been played */ private field = h('div', 'foc-field foc-plate-d'); private placeText = document.createTextNode(''); private lapText = document.createTextNode(''); private ofText = document.createTextNode(''); private lapsText = document.createTextNode(''); private cardText = document.createTextNode('J'); private card = h('div', 'card'); private lRace = -1;
   private done = h('div', 'done');
   private me = h('div', 'me');
   private ghost = h('div', 'ghost');
@@ -249,8 +252,9 @@ export class Hud {
     for (let i = 0; i < 5; i++) { const l = h('div', 'lamp'); this.lamps.push(l); lamps.appendChild(l); }
     const word = h('div', 'word'); word.appendChild(this.lightWord);
     this.lights.appendChild(lamps); this.lights.appendChild(word);
+    const big = (label: string, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', h('span', 'foc-label', label), b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big('Place', this.placeText, this.ofText), big('Lap', this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', clock, this.split, this.pen, prog, this.notesEl, dash, this.fan, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.field, clock, this.split, this.pen, prog, this.notesEl, dash, this.fan, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.drawPrompts();
   }
@@ -359,6 +363,8 @@ export class Hud {
     if (tenth !== this.lTenth) { this.lTenth = tenth; this.tTenth.data = '.' + DIGIT[tenth]; }
 
     // ---- gap to the ghost, in tenths: minus and green when ahead
+    const { race } = f, now = race ? race.place * 1000 + race.lap * 10 + Number(race.joker) : 0;
+    if (now !== this.lRace) { this.lRace = now; toggle(this.field, 'on', !!race); if (race) { this.placeText.data = placeWord(race.place); this.ofText.data = ` of ${race.of}`; this.lapText.data = String(race.lap); this.lapsText.data = ` of ${race.laps}`; this.cardText.data = race.joker ? '\u2713' : 'J'; toggle(this.card, 'done', race.joker); } }
     if (f.ghostGap === f.ghostGap) {
       let gq = Math.round(f.ghostGap * 10); if (gq > 999) gq = 999; if (gq < -999) gq = -999;
       if (gq !== this.lGap) {

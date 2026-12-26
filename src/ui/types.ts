@@ -210,7 +210,11 @@ export interface HudFrame {
   ghostGap: number;
   /** road position of the ghost in metres; NaN when there is none */
   ghostS: number;
+  /** on a circuit: the place one is in just now, the lap, and whether the longer way has been taken */
+  race?: { place: number; of: number; lap: number; laps: number; joker: boolean } | null;
 }
+/** how a race on a circuit ended: the player's place, and everybody in order */
+export interface Standing { place: number; table: { name: string; time: number; you: boolean }[] }
 
 /** A split point or the finish has been passed. */
 export interface SplitEvent {
@@ -260,6 +264,7 @@ export interface ResultsData {
   /** one row per split point and a last one for the finish */
   splits: { time: number; delta: number }[];
   /** the car's own medal; null where there are none */ car?: CarMedal | null;
+  /** a race on a circuit: the medal is for the place then, not for the time */ standing?: Standing | null;
   /** the time for platinum, once somebody has won it here; `first`: just now */ platinum?: { time: number; first: boolean };
   /** what the deltas were measured against */
   against: 'best' | Medal | 'none';

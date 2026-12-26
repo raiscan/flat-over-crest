@@ -75,7 +75,7 @@ export class RallyAudio {
   private readonly engineInput = engineInput();
   private readonly engineReady: Promise<void>;
   private engine?: Engine;
-  private other?: OtherCar;
+  private readonly rivals: OtherCar[] = [];
   private carId: CarId = 'vesper'; private hornKind: HornKind = 'own';
   private real = false; private own: OwnEngine | null = null;
   private acoustics = carSound.vesper;
@@ -236,7 +236,7 @@ export class RallyAudio {
     this.automate(this.world.gain, menu || frame.paused ? 0 : 1, time, 0.066);
     if (menu || frame.paused) {
       this.horn.release(time); if (!this.standing) this.servo(0, 0, time);
-      this.other?.hush(time);
+      for (const r of this.rivals) r.hush(time);
       this.previousMode = mode;
       return;
     }
@@ -313,8 +313,7 @@ export class RallyAudio {
       this.automate(second.level, loud * (cockpit ? 0.4 : 0.6), time, 0.1);
       this.automate(second.rate, faint + (full - faint) * loud, time, 0.1);
     }
-    if (frame.rival && this.deckReady) this.others().update(frame.rival, frame, time, this.real);
-    else this.other?.hush(time);
+    const field = (frame.rival ? 1 : 0) + (frame.others?.length ?? 0); for (let i = 0; i < Math.max(field, this.rivals.length); i++) if (i < field && this.deckReady) this.others(i).update(i ? frame.others![i - 1]! : frame.rival!, frame, time, this.real); else this.rivals[i]?.hush(time);
     if (this.previousMode === 'menu' && speed < 2 && car.rpm < 1500 && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
     this.previousMode = mode;
@@ -354,8 +353,8 @@ export class RallyAudio {
   }
 
   /** the other player's car makes its sounds only once there is one */
-  private others(): OtherCar {
-    return this.other ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
+  private others(i: number): OtherCar {
+    return this.rivals[i] ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
       (buffer, target) => this.startLoop(buffer, target),
       (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate));
   }
@@ -593,7 +592,7 @@ export class RallyAudio {
 
   /** how hard it has banged in the exhaust since the last call, 0 to about 1: ours, or the other player's */
   bang(other = false): number {
-    if (other) return this.other?.bang() ?? 0;
+    if (other) return this.rivals[0]?.bang() ?? 0;
     const { fire } = this; this.fire = 0; return fire;
   }
 

@@ -37,6 +37,7 @@ import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
+import { Field, GRID } from './field.ts';
 import { Laps } from './laps.ts';
 import { GameInput, neutral } from './input.ts';
 import { PadBook } from './pads.ts';
@@ -185,7 +186,7 @@ class Rally {
   private skipped = 0;
   private clock = 0;
   private ticks = 0;
-  /** on a circuit: laps and joker of the player */ private laps: Laps | null = null;
+  /** on a circuit: laps and joker of the player, and the others who race there */ private laps: Laps | null = null; private field: Field | null = null; private pack: Foe[] = []; private readonly race = { place: 1, of: 1, lap: 1, laps: 1, joker: false }; private readonly others: RivalFrame[] = [];
   private resetAt = 0; /** seconds left until one is put back after a big crash on a lap */ private dazed = 0; /** the parts of a lap that are still to come: each says its name when one gets there */ private parts: [s: number, name: string][] = [];
   /** times put back on the road in this run */
   private rescues = 0;
@@ -500,7 +501,7 @@ class Rally {
     if (other) this.stages.drop();
     if (other || !this.building) this.told = [0, 'Surveying the route']; // otherwise it is on its way already, and the bar begins where it is
     if (other || !this.building && !here) { this.world?.expect(here ? null : spec, other); this.building = spec; }
-    this.waiting = this.foe = null;
+    this.waiting = this.foe = this.field = null; this.pack = [];
     await this.ui.ready;
     if (request !== this.request || this.error) return;
     this.ui.go('loading', { spec, against: options.against });
@@ -564,6 +565,7 @@ class Rally {
       this.foe = null; this.against = race && !this.job && !this.duel?.racing ? foeOf(this.requested?.options.against) : null;
       const them = this.duel?.racing ? this.duel.theirs : this.against;
       await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal }).catch(error => console.warn('The other car could not be fetched', error));
+      if (race && !this.job && !this.duel?.racing && loaded.stage.road.lap) { const four = FOES.slice(1, 5), there = await this.world.rivals(four.map(f => ({ id: f.car, livery: f.livery, metal: f.metal }))); this.pack = four.filter((_, i) => there[i]); }
       if (request !== this.request && !this.error && this.screen !== 'loading' && this.stale()) this.installCar(this.build(loaded)); // given up meanwhile: behind the menu it goes on here, in a car that knows this road
       if (request !== this.request || this.error) return;
       // Let the menu show the scenery while audio is prepared.
@@ -633,6 +635,7 @@ class Rally {
 
   /** two cars stand side by side, one car in the middle, and nobody is put down on top of somebody else */
   private lane(s: number): number {
+    if (this.pack.length && s < 20) return GRID[4]![1];
     const { foe } = this, side = this.duel?.racing ? this.duel.lane : !this.against ? 0 : s < 20 ? -LANE : foe && Math.abs(foe.car.s - s) < 7 ? foe.car.d > 0 ? -1.8 : 1.8 : 0;
     if (!side) return 0;
     const { road } = this.current!.stage, i = clamp(Math.round(s - road.s0), 0, road.count - 1);
@@ -654,6 +657,7 @@ class Rally {
     this.record = this.job ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     this.foe = this.against && this.world!.company ? new FoeDriver(this.against, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal, this.record?.best) : null;
+    this.field = this.pack.length ? new Field(this.pack, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal) : null;
     const packed = this.memoryGhost?.id === id ? this.memoryGhost.data : this.records.ghost(id);
     this.ghost = this.requested?.options.ghost && !this.foe ? Ghost.open(packed, stage.road, stage.spec) : null;
     this.calls = new Calls(stage.notes);
@@ -677,8 +681,8 @@ class Rally {
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'rwc' | 'menu' = two ? 'two' : this.door): void {
     if (this.hired && this.phase === 'running') this.privateer.retire(this.toll);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
-    if (two || this.against) { void this.world?.rival(null); this.vehicle?.meet(null); }
-    this.against = this.foe = null;
+    if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
+    this.against = this.foe = this.field = null; this.pack = []; this.scene.others = undefined;
     this.waiting = null;
     this.request++;
     // the stage on its way is not wanted either, unless it is half on the screen already or the one that comes next anyway
@@ -712,7 +716,7 @@ class Rally {
 
   private go(): void {
     this.phase = 'running';
-    this.vehicle!.setHeld(false); this.foe?.go(); if (this.foe?.ahead) this.ui.toast(`Catch ${this.foe.who.name}!`);
+    this.vehicle!.setHeld(false); this.field?.go(); this.foe?.go(); if (this.foe?.ahead) this.ui.toast(`Catch ${this.foe.who.name}!`);
     this.clock = this.ticks = this.countdown = 0;
     this.tape.push(this.vehicle!.state, 0);
     this.rig?.cut();
@@ -811,6 +815,7 @@ class Rally {
       controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP));
     }
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
+    if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.car, drivers[i]!.who.car, NEWS, i); this.field.step(STEP, car, this.activeCar); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS); this.foe.step(STEP, car, this.activeCar); }
     vehicle.step(STEP, controls, this.events);
 
@@ -911,10 +916,10 @@ class Rally {
     this.splitTimes.push(time);
     this.split(stage.splits.length, time, true);
     if (this.tape.duration < time) this.tape.push(pose, time, this.replayCut);
-    const { job } = this, medals = roadMedals(stage.medals, this.activeReal), medal = job ? null : awardMedal(time, medals), isRecord = !job && (!record || time < record.best);
+    const { job } = this, medals = roadMedals(stage.medals, this.activeReal), standing = this.field?.table('You', time) ?? null, medal = job ? null : standing ? ([null, 'gold', 'silver', 'bronze'] as const)[standing.place] ?? null : awardMedal(time, medals), isRecord = !job && (!record || time < record.best);
     const fixed = STAGES.findIndex(s => s.id === spec.id);
     this.results = {
-      spec, time, penalty: late, medal, medals,
+      spec, time, penalty: late, medal, medals, standing,
       splits: this.splitTimes.map((split, i) => ({ time: split, delta: record?.splits[i] === undefined ? NaN : split - record.splits[i] })),
       against: record ? 'best' : 'none', previousBest: record?.best ?? null, record: isRecord,
       topSpeed: this.topSpeed, longestJump: this.longestJump, next: fixed < 0 ? null : STAGES[fixed + 1] ?? null, reward: null,
@@ -934,7 +939,7 @@ class Rally {
       this.records.save(id, { best: time, medal, ...honour, splits: this.splitTimes.slice() }, ghost);
     } else if (honour && (first || fair !== (record!.fair !== false))) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, ...honour }, this.records.ghost(id)); } // not the best time, and an honour all the same
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
-    const mine = this.results.car = job ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
+    const mine = this.results.car = job || this.laps ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
     const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, (mine?.coins ?? 0) + (first ? PLATINUM_PAY : 0));
     const { rwc } = this.requested!.options; if (rwc !== undefined) this.results.rwc = this.season.finish(rwc, spec, this.activeCar, time, stage.medals.gold) ?? undefined;
     this.audio.music('results');
@@ -1025,7 +1030,7 @@ class Rally {
     const car = this.pictured, h = this.hud;
     const displayTime = this.phase === 'running' ? Math.max(0, this.clock - STEP + this.accumulator) : 0;
     h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.fan = car.fan; h.shiftLight = car.power === undefined && car.rpm >= h.rpmRedline;
-    h.s = car.s; h.time = displayTime;
+    h.s = car.s; h.time = displayTime; h.race = this.field && this.laps ? this.race : null; if (h.race && this.field && this.laps) { const { race, laps } = this; race.place = this.field.place(car.s); race.of = this.field.drivers.length + 1; race.lap = laps.lap; race.laps = laps.of; race.joker = laps.jokers > 0; }
     h.countdown = this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;
     h.wrongWay = this.timeWrong >= 2;
     h.resetPrompt = this.rescue.hint;
@@ -1093,7 +1098,7 @@ class Rally {
     this.cheer = audio.horn ? 1 : Math.max(0, this.cheer - dt * 0.55); // they answer the horn, and calm down again
     audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
-    audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival;
+    audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.scene.others;
     audio.servo = this.blade(dt, this.activeCar, car, false);
     this.audio.update(dt, audio);
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
@@ -1189,6 +1194,7 @@ class Rally {
     }
     const { foe } = this, { head } = this.scene.lights;
     if (live) this.exchange(live, stamp); else this.scene.rival = !foe || !this.world!.company ? null : replay ? foe.film(this.playback.time, head) : foe.show(saturate(this.accumulator / STEP), head);
+    if (this.field) { this.others.length = 0; for (const f of this.field.drivers) { const o = replay ? f.film(this.playback.time, head) : f.show(saturate(this.accumulator / STEP), head); if (o) this.others.push(o); } this.scene.rival = this.others.shift() ?? null; this.scene.others = this.others; }
     if (document.hidden) return;
     try { this.draw(dt, frozen || replay && !this.playback.playing, foreground); }
     catch (error) {

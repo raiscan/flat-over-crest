@@ -34,10 +34,10 @@ export class Contacts {
   /** seconds for which the last touch of a wall still holds the car back */ private rubbing = 0;
   yawImpulse = 0;
   rollImpulse = 0;
-  /** the other player's car; null when nobody else is out there */
-  other: Moving | null = null;
+  /** the other cars, each in its own place in the list; null: nobody there */
+  readonly others: (Moving | null)[] = [];
   /** what our knocks of the last moments have done to it over there: changes of speed and place we shall see only later */
-  private given: { at: number; vx: number; vz: number; x: number; z: number }[] = [];
+  private readonly given: { at: number; vx: number; vz: number; x: number; z: number }[][] = [];
   private time = 0;
 
   /** `scrape`: share of its speed a car loses in every second along a wall, besides what the knock costs */
@@ -64,13 +64,13 @@ export class Contacts {
 
   reset(again = true) {
     if (again) for (const item of this.breakable) item.gone = false;
-    this.cooldown = this.rubbing = 0; this.given.length = 0;
+    this.cooldown = this.rubbing = 0; for (const g of this.given) g.length = 0;
   }
 
   solve(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     this.yawImpulse = this.rollImpulse = 0;
     this.cooldown -= 1 / this.tuning.chassis.hz; this.time += 1 / this.tuning.chassis.hz;
-    if (this.other) { this.meet(this.other, p, v, sin, cos, yaw, events); this.sweep(this.other); }
+    for (let i = 0; i < this.others.length; i++) { const o = this.others[i]; if (o) { this.meet(o, this.given[i] ??= [], p, v, sin, cos, yaw, events); this.sweep(o); } }
     this.walls(p, v, sin, cos, yaw, events);
     if (this.scrape && this.rubbing > 0) { const keep = 1 - this.scrape / this.tuning.chassis.hz; this.rubbing -= 1 / this.tuning.chassis.hz; v[0] *= keep; v[2] *= keep; }
   }
@@ -82,12 +82,12 @@ export class Contacts {
   // would be paid again at every step until that news comes, and the two cars
   // would swap their speeds: so what the other one has done over there by now
   // is reckoned in here, for as long as the news is older than the bump.
-  private meet(o: Moving, p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
+  private meet(o: Moving, news: Contacts['given'][number], p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     const { chassis: b, crash: c } = this.tuning;
     o.x += o.vx / b.hz; o.z += o.vz / b.hz; o.lag += 1 / b.hz;
     let ox = o.x, oz = o.z, ovx = o.vx, ovz = o.vz;
-    while (this.given.length && this.time - this.given[0].at > c.carNews + o.lag) this.given.shift();
-    for (const g of this.given) { ovx += g.vx; ovz += g.vz; ox += g.x + g.vx*(this.time-g.at); oz += g.z + g.vz*(this.time-g.at); }
+    while (news.length && this.time - news[0].at > c.carNews + o.lag) news.shift();
+    for (const g of news) { ovx += g.vx; ovz += g.vz; ox += g.x + g.vx*(this.time-g.at); oz += g.z + g.vz*(this.time-g.at); }
     const reach = c.end + c.radius + o.end + o.radius, apartX = p[0]-ox, apartZ = p[2]-oz;
     if (apartX*apartX + apartZ*apartZ > reach*reach || Math.abs(p[1]-o.y) > c.carHeight) return;
     // Its spine from tail to nose; the closest pair has an end of one of the two in it.
@@ -120,7 +120,7 @@ export class Contacts {
     // Two cars put down in the same place slide apart instead of being thrown.
     const push = Math.min((radius-r)*c.carShare, c.carPush/b.hz);
     p[0] += nx*push; p[2] += nz*push;
-    const given = { at: this.time, vx: 0, vz: 0, x: -nx*push, z: -nz*push }; this.given.push(given);
+    const given = { at: this.time, vx: 0, vz: 0, x: -nx*push, z: -nz*push }; news.push(given);
     const impulse = c.carShare*(1+c.carBounce)*closing;
     if (impulse <= 0) return;
     const drag = c.carFriction*impulse, resist = clamp((relX*nz-relZ*nx)*c.carShare,-drag,drag);
