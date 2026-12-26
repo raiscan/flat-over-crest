@@ -17,7 +17,9 @@ RIMS = (split(5),)
 # ---- one long body, and over the wheels two swells that hardly part from it
 half = Curve((2.15, .600), (1.95, .800), (1.65, .918), (1.35, .954), (.90, .933), (.35, .900), (-.25, .896), (-.85, .927), (-1.35, .956), (-1.75, .941), (-2.15, .870))
 deck = Curve((2.15, .365), (1.95, .458), (1.65, .560), (1.35, .650), (1.05, .712), (.60, .752), (0, .772), (-.60, .800), (-1.20, .826), (-1.70, .806), (-2.15, .735))
-hull = loft(-2.12, NOSE, 0, half, deck, Curve((2.1, .34), (1.5, .44), (0, .47), (-1.4, .52), (-2.1, .52)), Curve((2.1, .150), (1.85, .130), (1.5, FLOOR), (1, FLOOR), (0.5, FLOOR), (0, FLOOR), (-0.5, FLOOR), (-1, FLOOR), (-1.5, FLOOR), (-2.1, .20)), nt=Curve((2.1, 2.7), (1.4, 3.0), (0, 3.4), (-1.4, 3.2), (-2.1, 3.0)), nb=Curve((2.1, 3.2), (1.4, 4.5), (-2.1, 4.5)), cap=(.06, .15))
+NOSE_CUT = behind(lambda x, z: NOSE - .003 - .190 * (np.abs(x) / .80) ** 2.6 - .9 * np.maximum(0, z - .26) ** 2)      # the front is cut nearly flat and rounded over
+_hull = loft(-2.12, 2.420, 0, half, deck, Curve((2.1, .34), (1.5, .44), (0, .47), (-1.4, .52), (-2.1, .52)), Curve((2.1, .150), (1.85, .130), (1.5, FLOOR), (1, FLOOR), (0.5, FLOOR), (0, FLOOR), (-0.5, FLOOR), (-1, FLOOR), (-1.5, FLOOR), (-2.1, .20)), nt=Curve((2.1, 2.7), (1.4, 3.0), (0, 3.4), (-1.4, 3.2), (-2.1, 3.0)), nb=Curve((2.1, 3.2), (1.4, 4.5), (-2.1, 4.5)), cap=(.06, .10))
+def hull(x, y, z): return meet(_hull(x, y, z), NOSE_CUT(x, y, z), .085)
 front = loft(-.05, 2.070, lambda y: half(y) - .262 - .10 * step(1.0, .1, y), .244, Curve((2.07, .310), (1.93, .505), (1.70, .722), (1.45, .836), (1.20, .852), (.85, .806), (.45, .705), (-.05, .560)), Curve((2.07, .27), (1.3, .48), (.6, .46), (-.05, .42)), .25, nt=3.8, nb=3, cap=(.60, .22))      # the hull alone draws the outline seen from above; the swells only lift its shoulders
 rear = loft(-2.110, .10, lambda y: half(y) - .262 - .10 * step(-.9, 0, y), .232, Curve((.10, .560), (-.35, .705), (-.65, .800), (-1.0, .868), (-1.35, .894), (-1.68, .876), (-2.11, .792)), .52, .30, nt=3.2, nb=3, cap=(.08, .60))
 # ---- the dome: its highest point over the driver, and one arc down to the tail
@@ -49,7 +51,7 @@ WELL = wells(YW, RT, RA, .450, .610, .625)
 
 
 # ------------------------------------------------------------------ what is cut into the skin
-def SCREEN(x, y, z): return np.maximum(np.maximum(x - .800 * broad(y) - .012, .285 - y - .10 * (x / .6) ** 2), .052 - (z - deck(y)))
+def SCREEN(x, y, z): return np.maximum(np.maximum(x - .800 * broad(y) - .012, .040 - y - .10 * (x / .6) ** 2), .052 - (z - deck(y)))
 def PANE(x, y, z): return np.maximum(poly(y, z, [(.90, .836), (.35, .838), (-.30, .848), (-.92, .886), (-.62, 1.020), (-.20, 1.086), (.20, 1.076), (.50, .990), (.80, .876)], .035), .800 * broad(y) + .036 - x)
 _t = np.linspace(0, np.pi, 24); _a = (1 - np.cos(_t)) / 2; _w = .074 * np.sin(_t) ** .9; _x, _y = .580 + .205 * _a ** .8, 1.930 - .580 * _a      # an almond, from its tip in the nose up over the wing
 DROP = [(a + .94 * w, b + .34 * w) for a, b, w in zip(_x, _y, _w)] + [(a - .94 * w, b - .34 * w) for a, b, w in list(zip(_x, _y, _w))[-2:0:-1]]
@@ -58,7 +60,8 @@ GUST = (.640, .690, .098)                                                   # ta
 
 
 def body(h):
-    b = Body(F, BOX, h); b.mark('glass', SCREEN, lambda x, y, z: (z > .72) & (y > .10) & (y < 1.22) & (x < .62)); b.mark('glass', PANE, lambda x, y, z: (z > .75) & (y > -1.0) & (y < 1.05) & (x > .28))
+    # the windscreen reaches back over the driver; the scoop stands on it
+    b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: np.maximum(SCREEN(x, y, z), dome(x, y, z) - .010), lambda x, y, z: (z > .72) & (y > -.20) & (y < 1.22) & (x < .62)); b.mark('glass', PANE, lambda x, y, z: (z > .75) & (y > -1.0) & (y < 1.05) & (x > .28))
     b.mark('lamp', lamp, lambda x, y, z: (z > .28) & (y > 1.28) & (y < 1.98) & (x > .48)); b.mark('lamp', lambda x, y, z: np.hypot(x - GUST[0], z - GUST[1]) - GUST[2], lambda x, y, z: (y < -1.88) & (x > .50) & (z > .55))
     b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(MOUTH(x, y, z), BREATH(x, y, z)), np.minimum(GILL(x, y, z), DRUM(x, y, z))), np.minimum(TUNNEL(x, y, z), WELL(x, y, z, whole(x, y, z)))) - .0045)
     b.mark('dark', lambda x, y, z: z - .178 - .215 * step(-1.62, -2.02, y), lambda x, y, z: (z < .46) & (y < 1.75)); b.mark('dark', lambda x, y, z: poly(x, z, [(-.2, .585), (-.2, .765), (.505, .770), (.520, .640), (.440, .585)], .03), lambda x, y, z: (y < -1.90) & (x < .56) & (z > .54) & (z < .80))
@@ -100,10 +103,12 @@ def bits():
     return P
 
 
+LEAN = 1.7                                                                  # the lines of wind run up over the shoulders
 OPEN = 1.15                                                                 # how far the doors swing up in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     side = 'R' if mid[0] > 0 else 'L'
+    if label == 'glass' and abs(mid[0]) > .4 and hi[1] - lo[1] > .6: return ('door_F' + side, 'glass', dict(thin=.18, sink=.003, fold=0))      # a door that swings up takes its window along
     if label == 'glass': return ('glass', 'glass', dict(thin=.18, sink=.003, fold=0))
     if label == 'lamp': return ('lamps', 'trim', dict(thin=.2, sink=.004, fold=0))
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.085, fold=0))
