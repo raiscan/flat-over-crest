@@ -12,12 +12,12 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = [];
+export const UNFINISHED: readonly PlaceId[] = ['soggy'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p));
 /** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
 export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
@@ -36,6 +36,7 @@ export const LOOKS = [
   'lava_dusk', 'lava_ash',
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
+  'soggy_day',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 

@@ -53,6 +53,11 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { island_day: ['Clear day', 'sun'], island_gold: ['Golden evening', 'lowsun'] },
     surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: 1, echo: [0.8, 0.10, 1500], woods: 0.25, bed: 'coast', heard: { clip: 'coast-surf' }, lap: { roll: 25, ahead: 170, scrape: 0.14, medals: [610, 755, 1800], platinum: 540, dusk: 'island_gold' },
   },
+  soggy: {
+    name: 'Soggy Bottom', country: 'Rallycross', line: 'A muddy bowl with people all round. Mind the ducks.', cup: 'Soggy Cup',
+    looks: { soggy_day: ['Sun and mud', 'cloudsun'] },
+    surface: Surface.Tarmac, above: 40, tyres: 'gravel', springs: 1, gears: -1, echo: [0.3, 0.06, 1200], woods: 0.2, bed: 'glen',
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

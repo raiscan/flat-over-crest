@@ -24,7 +24,7 @@ export function listTiles(plan: Plan): TileId[][] {
     };
     for (let i = 0; i < r.count; i += step) near(r.x[i], r.z[i], R);
     near(r.x[r.count - 1], r.z[r.count - 1], R);
-    if (level === 0) for (const b of plan.branches) for (let i = 0; i < Math.min(b.count, 26); i++) near(b.x[i], b.z[i], 5);
+    if (level === 0) for (const b of plan.branches) for (let i = 0; i < (b.to !== undefined ? b.count : Math.min(b.count, 26)); i++) near(b.x[i], b.z[i], 5);
     const list = [...have.values()].sort((a, b) => a.iz - b.iz || a.ix - b.ix); out.push(list);
     if (level < 4) for (const t of list) { const ix = Math.floor(t.ix / 4), iz = Math.floor(t.iz / 4); need.set(key(ix, iz), { level: level + 1, ix, iz }); }
   }

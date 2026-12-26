@@ -62,7 +62,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   };
   const used: { s0: number; s1: number; side: number }[] = []; // stretches of roadside that are taken
   const free = (s0: number, s1: number, side: number) => used.every(u => u.side !== side || s1 < u.s0 || s0 > u.s1), take = (s0: number, s1: number, side: number) => used.push({ s0, s1, side });
-  for (const b of plan.branches) take(b.s - 10, b.s + 10, b.side); for (const l of plan.laybys) take(l.s - l.len - 6, l.s + l.len + 6, l.side);
+  for (const b of plan.branches) { take(b.s - 10, b.s + (b.to === undefined ? 10 : 34), b.side); if (b.to !== undefined) take(b.to - 34, b.to + 10, b.side); } for (const l of plan.laybys) take(l.s - l.len - 6, l.s + l.len + 6, l.side);
 
   /** is the ground level enough for four wheels? */
   const level = (x: number, z: number, psi: number, lean = 0.14) => { const fx = -dsin(psi), fz = -dcos(psi), rx = dcos(psi), rz = -dsin(psi), g = (a: number, b: number) => ground.height(x + fx * a + rx * b, z + fz * a + rz * b), a = g(1.5, -0.85), b = g(1.5, 0.85), e = g(-1.5, -0.85), f = g(-1.5, 0.85); return Math.abs(a - b) < 1.7 * lean && Math.abs(e - f) < 1.7 * lean && Math.abs((a + b - e - f) / 2) < 3 * 0.17 && Math.abs(a - b - e + f) < 0.22; };
@@ -104,7 +104,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   later?.dress?.(kit, 'first');
 
   // ---------------------------------------------------------------- side tracks: tape across, a marshal, sometimes a van or a timber stack
-  for (const b of plan.branches) {
+  for (const b of plan.branches) if (b.to === undefined) {
     const q = 7, nx = dcos(b.psi[q]), nz = -dsin(b.psi[q]), path: number[] = []; for (const o of [-2.6, -0.9, 0.9, 2.6]) { const x = b.x[q] + nx * o, z = b.z[q] + nz * o; path.push(x, ground.height(x, z), z); }
     props.push({ type: 'tape', x: b.x[q], y: b.y[q], z: b.z[q], yaw: b.psi[q], s: b.s, d: b.side * (half(b.s, b.side) + 6), path, seed: rng.int(0, 65535) });
     const m = 10, x = b.x[m] + nx * 0.6, z = b.z[m] + nz * 0.6; props.push({ type: 'marshal', x, y: ground.height(x, z), z, yaw: b.psi[m] + Math.PI, s: b.s, d: b.side * (half(b.s, b.side) + 9), seed: rng.int(0, 65535) });

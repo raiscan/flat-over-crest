@@ -22,7 +22,7 @@ export function findBurns(spec: StageSpec, land: Land, track: Track): Burn[] {
     const c = cellAt(r.x[i], r.z[i]), area = flow.area[c]; if (area > least) list.push({ i, cell: c, area });
   }
   list.sort((a, b) => b.area - a.area || a.i - b.i);
-  const hump = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.bridge(); if (hump) { const i = RUN_UP + Math.round(hump), burn = lay(i, cellAt(r.x[i], r.z[i]), 1.3, true); if (burn) out.push(burn); } // a humpback bridge that somebody has drawn has its water, wherever that comes from
+  const hump = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.bridge?.(); if (hump) { const i = RUN_UP + Math.round(hump), burn = lay(i, cellAt(r.x[i], r.z[i]), 1.3, true); if (burn) out.push(burn); } // a humpback bridge that somebody has drawn has its water, wherever that comes from
   for (const q of list) {
     if (out.length >= want) break; const s = q.i - RUN_UP; if (out.some(b => Math.abs(b.s - s) < 280)) continue;
     const burn = lay(q.i, q.cell, clamp(0.55 + 0.3 * dlog(q.area / 9e4), 0.6, 2.1)); if (burn) out.push(burn);
