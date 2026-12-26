@@ -37,7 +37,7 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 - a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts` moves it, `src/sim/aero.ts` decides): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. What it is worth to the driving stands under `aero` in `src/sim/tuning.ts`. On a crash it hangs on with the `bootlid`
 - `fan`, or `fan_L` and `fan_R`: turn about an axis along the car; `turbo_L`, `turbo_R` turn with the engine; `key` only trembles. Not faster than about 25 radians a second, or the blades seem to stand still
 - `canopy`, or doors that swing up: `scissor` in `car.json` names the part, its pivot, axis and angle and what it carries, and `doors` in `CAR_SPEC` says that the car has some; the garage shows them
-- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel belongs here)
+- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64
 

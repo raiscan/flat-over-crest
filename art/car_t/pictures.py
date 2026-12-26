@@ -8,7 +8,7 @@ NOSE_AT, NOSE_WH = (0, 1.270), (.300, .212)                                 # an
 AMBER, DARK, CREAM = (240, 150, 50), (17, 19, 22), (239, 229, 207)
 
 
-def breast(y): return .400 + .085 * ss(-.2, .7, y) - .055 * ss(-1.2, -2.2, y)      # up to this height the flanks are pale
+def breast(y): return .400 + .085 * ss(-.2, .7, y) - .112 * ss(-1.2, -2.2, y)      # up to this height the flanks are pale; at the back it stays below the lamps
 
 
 def livery_mask():
@@ -32,7 +32,7 @@ def livery_mask():
             y -= .092
     for ch in (R_, L_): ch.zone(im, ((-2.24, .115), (.62, .90)), body + bars + lines, ONE); ch.zone(im, ((.70, .115), (2.62, .86)), cowl + spots, ONE)
     xs = [k / 40 * 1.05 for k in range(41)]; H_.zone(im, ((0, 1.95), (1.05, 2.62)), [([(x, 2.205 - .055 * (x / .7) ** 2 + .16 * ss(.55, .80, x)) for x in xs] + [(1.05, 2.66), (0, 2.66)], TWO)], ONE)      # the blade of the wing is pale like the breast
-    B_.zone(im, ((-1.03, .115), (1.03, .60)), [([(-1.03, .08), (-1.03, .345), (1.03, .345), (1.03, .08)], TWO)], ONE)
+    B_.zone(im, ((-1.03, .115), (1.03, .60)), [([(-1.03, .08), (-1.03, breast(-2.2)), (1.03, breast(-2.2)), (1.03, .08)], TWO)], ONE)
     save_mask(im)
 
 
