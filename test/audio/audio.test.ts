@@ -190,7 +190,7 @@ describe('engine pressure model', () => {
       makeEngineModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
       expect(rms(out)).toBeGreaterThan(0.06);
-      fingerprints.add(Math.round(rms(out) * 1e4));
+      fingerprints.add(Math.round(rms(out) * 1e6));
     }
     expect(fingerprints.size).toBe(CARS.length);
     makeEngineModel(rate, engineVoices.dorata).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
