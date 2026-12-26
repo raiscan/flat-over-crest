@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { Hit, Surface, type GroundHit } from '../../src/contracts.ts';
+import { coastOf } from '../../src/stage/coast.ts';
 import { createGround, generateStage, stageById } from '../../src/stage/index.ts';
 import { lap, LAP } from '../../src/stage/lap.ts';
 import { makePlan } from '../../src/stage/plan.ts';
@@ -31,7 +32,7 @@ function reachBelow(file: string): (height: number) => number {
   all.sort((p, q) => p[0] - q[0]); let most = 0; for (const p of all) p[1] = most = Math.max(most, p[1]); return h => { let lo = 0, hi = all.length; while (lo < hi) { const m = (lo + hi) >> 1; if (all[m]![0] < h) lo = m + 1; else hi = m; } return lo ? all[lo - 1]![1] : 0; };
 }
 
-test('no leaf reaches into a wall, nothing grows on gravel, and houses stand on it', async () => {
+test('no leaf reaches into a wall, nothing grows on gravel or in the sea, houses stand on gravel, and no call makes no sense', async () => {
   const st = await generateStage(stageById('island-1')!), g = createGround(st), hit = {} as GroundHit, seg = st.colliders.segments, cells = new Map<string, number[]>(), plants = JSON.parse(readFileSync('assets/plants/plants.json', 'utf8')).variants as { name: string; file: string }[];
   for (let i = 0; i < seg.length; i += 7) if (seg[i + 6] === Hit.Wall) for (let a = Math.floor((Math.min(seg[i]!, seg[i + 2]!) - 5) / 8); a <= Math.floor((Math.max(seg[i]!, seg[i + 2]!) + 5) / 8); a++) for (let b = Math.floor((Math.min(seg[i + 1]!, seg[i + 3]!) - 5) / 8); b <= Math.floor((Math.max(seg[i + 1]!, seg[i + 3]!) + 5) / 8); b++) { const k = a + ',' + b; (cells.get(k) ?? cells.set(k, []).get(k)!).push(i); }
   const inWall: string[] = [], onGravel: string[] = []; let near = 0;
@@ -46,8 +47,15 @@ test('no leaf reaches into a wall, nothing grows on gravel, and houses stand on 
   }
   console.log(`${near} plants stand within six metres of a wall`); expect(inWall.slice(0, 12)).toEqual([]); expect(onGravel.slice(0, 12)).toEqual([]); expect(near).toBeGreaterThan(1500);
   // half way between the front of a house and the road, and behind its back
-  const houses = st.props.filter(p => /^(quayhouse|cottage|cabin)/.test(p.type)); let stony = 0; for (const h of houses) { const side = Math.sign(h.d), i = Math.round(h.s - st.road.s0), half = side < 0 ? st.road.halfL[i]! : st.road.halfR[i]!, d = side * (half + 0.9), x = st.road.x[i]! + Math.cos(st.road.psi[i]!) * d, z = st.road.z[i]! - Math.sin(st.road.psi[i]!) * d; const q = g.sample(x, z, hit).surface; if (q === Surface.Gravel || q === Surface.Tarmac) stony++; }
+  const houses = st.props.filter(p => /^(quayhouse|cottage|cabin|terrace|pub)/.test(p.type)); let stony = 0; for (const h of houses) { const side = Math.sign(h.d), i = Math.round(h.s - st.road.s0), half = side < 0 ? st.road.halfL[i]! : st.road.halfR[i]!, d = side * (half + 0.9), x = st.road.x[i]! + Math.cos(st.road.psi[i]!) * d, z = st.road.z[i]! - Math.sin(st.road.psi[i]!) * d; const q = g.sample(x, z, hit).surface; if (q === Surface.Gravel || q === Surface.Tarmac) stony++; }
   expect(houses.length).toBeGreaterThan(150); expect(stony / houses.length).toBeGreaterThan(0.95);
+  // nothing but boats and stones stands in the sea or where it washes over the sand
+  const coast = coastOf(st.spec), wet: string[] = [], look = (x: number, z: number, what: string) => { if (g.height(x, z) < coast.level + 1.1) wet.push(`${what} at ${g.sample(x, z, hit).s.toFixed(0)}, ${hit.d.toFixed(0)} m to the side`); };
+  for (const s of st.scatter) if (!/^(boulder|rock|stone)/.test(s.kind)) for (let i = 0; i < s.count; i++) look(s.data[i * 8]!, s.data[i * 8 + 2]!, s.kind);
+  for (const p of st.props) if (!/^(sailer|trawler|fisher|rowboat|upturned)/.test(p.type)) for (let i = 0; i < Math.max(3, p.path?.length ?? 0); i += 3) look(p.path?.[i] ?? p.x, p.path?.[i + 2] ?? p.z, p.type); expect(wet.slice(0, 12)).toEqual([]);
+  // the co-driver says "don't cut" only where somebody could: not where a wall runs along the inside of the bend
+  const r = st.road, idle: string[] = []; for (const n of st.notes) if (n.mods.includes('dontcut')) { const side = n.dir === 'L' ? -1 : 1; let walls = 0; for (let s = n.apex - 12; s <= n.apex + 12; s += 3) { const i = Math.round(s - r.s0), d = side * ((side < 0 ? r.halfL[i]! : r.halfR[i]!) + 1), x = r.x[i]! + Math.cos(r.psi[i]!) * d, z = r.z[i]! - Math.sin(r.psi[i]!) * d; for (let q = 0; q < seg.length; q += 7) if (seg[q + 6] === Hit.Wall && Math.hypot((seg[q]! + seg[q + 2]!) / 2 - x, (seg[q + 1]! + seg[q + 3]!) / 2 - z) < 2) { walls++; break; } } if (walls > 5) idle.push(`${n.text} at ${n.apex.toFixed(0)}`); }
+  expect(idle).toEqual([]);
 }, 180000);
 
 /** every opening in the walls with every other one up to half a kilometre on: straight across the grass at 110 km/h, 0.4 s lost getting out and in, against one of the quickest cars on the road */

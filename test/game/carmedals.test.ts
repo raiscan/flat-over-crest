@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { CARS, type CarId } from '../../src/contracts.ts';
+import { CARS, RALLY_CARS, type CarId } from '../../src/contracts.ts';
 import { CarMedals, carTimes } from '../../src/game/carmedals.ts';
 import { knownMedals } from '../../src/game/medals.ts';
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
@@ -48,5 +48,5 @@ test('a broken, a foreign and a full store; two windows', () => {
 });
 
 test('all of them in gold come to about what the shop costs, and one is worth less than the stage\'s own', () => {
-  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = CARS.length * MEASURED.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.2); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
+  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = RALLY_CARS.length * MEASURED.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.2); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
 });
