@@ -1225,7 +1225,10 @@ class Rally {
     }
     const { foe } = this, { head } = this.scene.lights;
     if (live) this.exchange(live, stamp); else this.scene.rival = !foe || !this.world!.company ? null : replay ? foe.film(this.playback.time, head) : foe.show(saturate(this.accumulator / STEP), head);
-    if (this.field) { this.others.length = 0; for (const f of this.field.drivers) { const o = replay ? f.film(this.playback.time, head) : f.show(saturate(this.accumulator / STEP), head); if (o) this.others.push(o); } this.scene.rival = this.others.shift() ?? null; this.scene.others = this.others; }
+    if (this.field) {
+      this.others.length = 0; let first: RivalFrame | null = null, s = this.scene.car?.s ?? 0; for (const f of this.field.drivers) { const o = replay ? f.film(this.playback.time, head) : f.show(saturate(this.accumulator / STEP), head); if (!o) continue; this.others.push(o); o.lights.lead = false; if (o.car.s > s) { s = o.car.s; first = o; } }
+      this.scene.lights.lead = !first && s > 15; if (first && s > 15) first.lights.lead = true; this.scene.rival = this.others.shift() ?? null; this.scene.others = this.others;
+    } else this.scene.lights.lead = false;
     if (document.hidden) return;
     try { this.draw(dt, frozen || replay && !this.playback.playing, foreground); }
     catch (error) {

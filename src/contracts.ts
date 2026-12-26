@@ -595,7 +595,7 @@ export interface SceneFrame {
   /** the other player's car, solid and real */
   rival?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
-  lights: { head: boolean; brake: boolean; reverse: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
+  lights: { head: boolean; brake: boolean; reverse: boolean; /** it is in front of all the others on a circuit: a taxi lights the lamp on its roof */ lead?: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;
   /** blue smoke from the exhaust and steam from the bonnet, 0..1 */ fumes?: readonly [number, number];
