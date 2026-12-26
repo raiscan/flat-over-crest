@@ -325,6 +325,8 @@ export interface PurseView {
   readonly cups: Readonly<Record<CupId, Grade>>;
   /** true for everything that belongs to everybody, too, and for what two players are lent at their table */
   has(thing: Thing): boolean;
+  /** the same without what is only lent at the table of two */
+  owns(thing: Thing): boolean;
   /** pays for it; false: there are not enough coins */
   buy(thing: Thing): boolean;
   /** cars that were won and that nobody has unwrapped yet */

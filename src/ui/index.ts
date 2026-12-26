@@ -3,7 +3,7 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
-import { GARAGE, metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, GARAGE, metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
