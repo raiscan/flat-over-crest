@@ -10,6 +10,7 @@ const spinifex = [sp('thorn_scrub_01', 2, 0.6, 1.2, 0, 0.69, 0.04), sp('terra_gr
 
 /** Red sand and spinifex in the middle of nowhere: dead straight, a washboard from end to end, over one dune after the other. */
 export const outback: Later = {
+  picky: true,
   params: {
     tarmac: false, snow: false, surface: Surface.Dirt, half: [4.9, 3.9], grip: 6.8, topSpeed: 54, maxGrade: 0.13, ditch: 0.12, cutSlope: 1.5, fillSlope: 0.4,
     rough: 0.6, washboard: 0.75, wild: 0.6, wet: 0, puddles: 0,

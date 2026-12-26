@@ -34,7 +34,7 @@ export function creekWood(n: Noise2, x: number, z: number): number {
 
 /** A billabong beside the road and a creek across it. In the dry season only its sand is left. And holes in the road that dust as fine as flour has filled to the brim */
 export function thirstyWater(spec: StageSpec, land: Land, track: Track): Pool[] {
-  const pools = findWater(spec, track, true, (x, z) => land.near.bilinear(x, z)); if (parched(spec)) for (const p of pools) if (p.ford) p.dry = true;
+  const pools = findWater(spec, track, true, (x, z) => land.near.bilinear(x, z), true); if (parched(spec)) for (const p of pools) if (p.ford) p.dry = true;
   const r = track.road, up = -r.s0, L = r.length, rng = new Rng(spec.seed, 8282), holes: number[] = [], want = Math.round(L / 700);
   for (let t = 0; t < 400 && holes.length < want; t++) {
     const s = Math.round(L * rng.range(0.07, 0.94)), long = rng.int(13, 26); let bend = 0; for (let q = -20; q <= long + 40; q += 4) bend = Math.max(bend, Math.abs(r.k[s + up + q]));

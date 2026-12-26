@@ -61,17 +61,20 @@ const boxed = (s: number, side: number, ford: boolean, y: number, xs: number[], 
  * Finds room for a waterhole beside the road, and on roads that want one for a river across it. The river lowers the road down to its water:
  * the profile is changed here, before anything else is laid out along it.
  */
-export function findWater(spec: StageSpec, track: Track, wantFord: boolean, height: (x: number, z: number) => number): Pool[] {
+/** `level`: the ford keeps away from slopes, where its rim would throw the car up */
+export function findWater(spec: StageSpec, track: Track, wantFord: boolean, height: (x: number, z: number) => number, level = false): Pool[] {
   const r = track.road, up = -r.s0, rng = new Rng(spec.seed, 8181), out: Pool[] = [], L = r.length;
   /** metres to the nearest road that is not the stretch from `from` to `to` */
   const other = (x: number, z: number, from: number, to: number) => { let d = 1e9; for (let i = 0; i < r.count; i += 4) if (i < from || i > to) { const dx = r.x[i] - x, dz = r.z[i] - z; d = Math.min(d, dx * dx + dz * dz); } return Math.sqrt(d); };
+  const steepest = (i: number) => { let m = 0; for (let q = -96; q <= 96; q += 3) m = Math.max(m, Math.abs(r.grade[i + q])); return m; };
   if (wantFord) {
     let best = -1, most = -1e9;
     for (let i = up + Math.round(L * 0.34); i < up + L * 0.72; i += 3) {
       let bend = 0; for (let q = -48; q <= 60; q += 4) bend = Math.max(bend, Math.abs(r.k[i + q])); if (bend > 0.0075 || track.jumps.some(j => Math.abs(j.s + up - i) < 150)) continue;
       let room = 1e9; const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]); for (const d of [-90, -60, 60, 90]) room = Math.min(room, other(r.x[i] + cs * d, r.z[i] - sn * d, i - 130, i + 130)); if (room < 45) continue;
-      const lie = (r.y[Math.max(0, i - 90)] + r.y[Math.min(r.count - 1, i + 90)]) / 2 - r.y[i], score = lie * 1.4 + 0.12 * track.speed[i] - Math.abs(i - up - L * 0.52) / L * 5 + rng.next() * 0.6; if (score > most) { most = score; best = i; }
+      const lie = (r.y[Math.max(0, i - 90)] + r.y[Math.min(r.count - 1, i + 90)]) / 2 - r.y[i], score = lie * 1.4 + 0.12 * track.speed[i] - Math.abs(i - up - L * 0.52) / L * 5 + rng.next() * 0.6 - (level ? 500 * Math.max(0, steepest(i) - 0.03) : 0); if (score > most) { most = score; best = i; }
     }
+    if (level && best >= 0 && steepest(best) > 0.075) best = -1; // a road that climbs everywhere has no creek
     if (best >= 0) {
       const i = best, cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), dip = 1.7, y = r.y[i] - dip, reach = 74; // the water stands this far below the road as it was
       for (let q = -reach; q <= reach; q++) { const w = smoothstep(reach, WET + 5, Math.abs(q)), k = i + q, t = Math.max(0, Math.abs(q) - WET - 3), a = r.y[k], b = y - 0.05 + 0.05 * t * t / (t + 11), low = (a + b - Math.sqrt((a - b) ** 2 + 0.16)) / 2; r.y[k] = lerp(a, low, w); } // the lower of the two, without an edge where they meet

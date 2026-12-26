@@ -114,6 +114,7 @@ export interface Later {
    * Take the room you need with kit.free and kit.take, keep trees away with kit.add's last number or kit.zones, make it solid with kit.out
    */
   dress?(kit: Kit, when: 'first' | 'last'): void;
+  /** the hills here have steep edges: of all the roads the dice have found the best one without a fault is taken */ picky?: true;
   /** a road drawn by hand, that comes back to where it began: its line; half its width; where a humpback bridge throws the car up; crests on which it goes light (middle, half length, height); where the clock is read on the way; what its parts are called and where they begin */
   drawn?: { route(): Route; half(s: number): number; bridge(): number; crests(): [number, number, number][]; splits(): number[]; names(): [s: number, name: string][] };
   /** Where a roadside camera should stand for the replay, best first: d metres right of the centre line, `up` above the ground, `look` = where the car comes into view. Only one every 70 m is used */

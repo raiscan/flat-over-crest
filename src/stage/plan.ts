@@ -51,9 +51,18 @@ function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
   return { spec, land, track, branches, laybys, burns, pools, ...P.fire && { sights: findSights(spec, land, track, burns, branches, laybys) } };
 }
 
+/** 0 = a good road; more, the more it is too steep, lifts the car where no jump is announced, or is not as long as it should be */
+function flaw(spec: StageSpec, { road: r, speed, jumps }: Track): number {
+  let worst = Math.max(0, Math.abs(r.length - spec.length) / Math.max(150, spec.length * 0.055) - 1);
+  for (let i = 1; i < r.count - 1; i++) {
+    worst = Math.max(worst, (Math.abs(r.grade[i]) - PLACE[spec.place].maxGrade - 0.055) * 10); const lift = -(r.y[i - 1] - 2 * r.y[i] + r.y[i + 1]) * speed[i] ** 2 / 9.81 - 0.9;
+    if (lift > worst && !jumps.some(j => Math.abs(i + r.s0 - j.s) < 90)) worst = lift;
+  }
+  return worst;
+}
 export function choosePlan(spec: StageSpec, land: Land, list: (Candidate | null)[]): Plan {
   const good = list.filter(c => c) as Candidate[]; if (!good.length) throw new Error('no road fits this land');
-  good.sort((a, b) => b.score - a.score || a.run - b.run); land.coast?.follow(good[0].track.road); return addBranches(spec, land, good[0].track);
+  good.sort((a, b) => b.score - a.score || a.run - b.run); if ((LATER[spec.place as keyof typeof LATER] as Later | undefined)?.picky) { const flaws = good.map(c => flaw(spec, c.track)); good.unshift(...good.splice(flaws.indexOf(Math.min(...flaws)), 1)); } /* the first without a fault, or the one with the smallest */ land.coast?.follow(good[0].track.road); return addBranches(spec, land, good[0].track);
 }
 
 export const RUNS = 24;
