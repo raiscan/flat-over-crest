@@ -126,3 +126,7 @@ for (const [id,[kw,gears,top]] of Object.entries(real) as [CarId, [number, numbe
     }
   });
 }
+
+test('the help in the bends holds nobody back on a straight: with real cars on its driver has no top speed', () => {
+  for (const id of RALLY_CARS) { const { guard, driver, chassis } = tuningFor(id, TEAM, true); expect(tuningFor(id).guard, id).toBeUndefined(); if (id === 'bull') continue; expect(guard!.cruise+guard!.sprint, id).toBeGreaterThan(chassis.maxSpeed); expect({ ...guard, sprint: driver.sprint }, id).toEqual(driver); }
+});
