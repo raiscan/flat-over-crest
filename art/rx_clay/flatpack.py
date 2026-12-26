@@ -1,4 +1,4 @@
-"""Norrbo Flatpack in clay: a big square estate of the 1980s with a wardrobe on its roof, still in its box, upside down. python3 flatpack.py [cell]"""
+"""Norrbo Flatpack in clay: a big square estate of the 1980s with flat parcels on its roof, which it loses one by one. python3 flatpack.py [cell]"""
 from kit import *
 
 YW, XW, R, W = 1.325, .742, .325, .220
@@ -11,6 +11,10 @@ gate = lambda x, z: -2.492 + .20 * UP(z) + .025 * (np.abs(x) / .7) ** 3
 cabin = solid(lambda x, y: Curve((.6, 1.425), (.2, 1.445), (-.6, 1.450), (-1.6, 1.440), (-2.5, 1.415))(y) - .028 * (x / .65) ** 2, lambda y, z: .772 - .020 * (y / 2.) ** 2 - .235 * UP(z), screen, gate, lambda x, y: .50 + 0 * y, .055, .060)
 arch = [flare(s * YW, R, .385, .050, .885, .024, .175, inner=.60, k=.018) for s in (1, -1)]
 WELL = wells(YW, R, .385, .440, .480, .610, skin=.03)
+
+RACK = 1.495
+# place of the middle of the foot, (wide, long, high), turned by; they come off in this order: the second lies on the fourth
+_z = RACK + .0125; PARCELS = [((.315, -1.420, _z), (.400, .420, .095), -.05), ((-.265, -.900, _z + .0815), (.400, .900, .052), .045), ((.310, -.560, _z), (.460, 1.120, .115), .012), ((-.290, -.790, _z), (.560, 1.560, .080), -.010)]
 
 def SCREEN(x, y, z): return np.maximum(poly(x, z, [(-.668, .985), (.668, .985), (.580, 1.372), (-.580, 1.372)], .045), .3 - y)
 def REAR(x, y, z): return np.maximum(poly(x, z, [(-.545, .995), (.545, .995), (.475, 1.345), (-.475, 1.345)], .045), y + 2.)
@@ -55,19 +59,18 @@ def bits(add):
     for yy in (-.075, -.970): add('body/trim', twin(edge(F, [(.85, yy + d, .845) for d in np.linspace(0, .13, 5)], .010, .012)))
     mirror(add, (.930, .640, 1.030), (.775, .690, .985), (.085, .036, .058)); tow(add, (.45, 2.150, .330), (0, 1, 0), .055); tow(add, (-.45, -2.50, .330), (0, -1, 0), .055); add('body/metal', lathe([(.030, .22), (.030, -.02), (.026, -.022), (.025, .1), (.001, .1)], (.50, -2.54, .285), 1, 24))
     for x in (.02, .62): add('body/trim', edge(F, [(x - .52 * k, 1.02 - .06 * k, .975 + .055 * k) for k in np.linspace(0, 1, 9)], .005, .010, 6))
-    # ---- the rack, and what is on it
-    Z = 1.545
-    for yy in (.02, -.70, -1.42): add('rack/metal', tube([(-.675, yy, Z), (.675, yy, Z)], .0135, 12)); add('rack/trim', twin(tube([(.640, yy, Z), (.668, yy, 1.47), (.690, yy, 1.398)], .015, 10)))
-    add('rack/metal', twin(tube([(.655, .16, Z + .012), (.655, -1.56, Z + .012)], .012, 12)))
-    a, b, c = .300, 1.080, .150; foot = np.array((.0, -.700, Z + .0145)); turn_ = lambda m: moved(turned(m, .045), foot); put = lambda k, *ms: add(k, *[turn_(m) for m in ms])
-    put('wobble_box/card', block((0, 0, c), (a, b, c), .006, r=.006)); put('wobble_box/wood', block((0, 0, 2 * c + .0008), (.030, b, .0012), .0005), block((a + .0008, 0, c * 1.0), (.0012, .001, .001), .0005))
-    put('wobble_box/dark', slab([(.24, -.075), (.20, .05), (.235, .085), (.05, .105), (-.09, .085), (-.225, .10), (-.21, -.02), (-.235, -.10), (.05, -.085)], .002, frame((0, -b - .001, .145), (-1, 0, 0), (0, 0, 1)), .0005))      # torn open at the back
-    arrow = np.array([(0, -.085), (.062, -.018), (.026, -.018), (.026, .080), (-.026, .080), (-.026, -.018), (-.062, -.018)])      # this side up, says the box; it lies upside down
-    for s in (1, -1): put('wobble_box/trim', *[slab(arrow, .002, frame((s * (a + .001), yy, c), (0, s, 0), (0, 0, 1)), .0005) for yy in (-.80, -.62, .62, .80)])
-    for yy in (-.36, .36): put('wobble_box/trim', sweep([(p, yy, q + c) for p, q in rrect(a + .004, c + .004, .012, 4)], rrect(.0028, .022, .002, 2), (0, 1, 0), True)); put('wobble_box/metal', block((a + .010, yy, c * 1.2), (.030, .035, .008), .003, (0, 1, 0), (0, 0, 1)))
-    for i, (x, z, w, y0, y1) in enumerate(((-.150, .085, .110, -.30, .390), (.110, .150, .100, -.30, .560), (-.080, .215, .120, -.30, .270), (.120, .060, .085, -.30, .200))): put('plank_%d/wood' % (i + 1), turned(block((x, -b - (y0 + y1) / 2, z), (w, (y1 - y0) / 2, .012), .002, r=.003), (.03, -.045, .05, -.02)[i], (0, 0, 1), (x, -b, z)))
-    put('plank_5/wood', turned(block((.02, b + .06, .10), (.095, .20, .012), .002, r=.003), .035, (0, 0, 1), (.02, b, .10)))
-    k = np.linspace(0, 1, 9); put('plank_2/red', rings([[(.12 + .055 * s + .02 * t, -b - .545 - .015 * np.sin(5 * t + s), .150 - .005 - .230 * t) for s in (-1, -.4, .4, 1)] + [(.12 + .055 * s + .02 * t, -b - .550 - .015 * np.sin(5 * t + s), .150 - .005 - .230 * t) for s in (1, .4, -.4, -1)] for t in k], caps=True))      # and a red rag on the longest plank, as the law wants it
+    # ---- a low rack that looks right when it is empty, too
+    for yy in (.080, -.350, -.780, -1.210, -1.640): add('rack/metal', tube([(-.640, yy, RACK), (.640, yy, RACK)], .0125, 12))
+    for yy in (.080, -.780, -1.640): add('rack/trim', twin(tube(bent([(.600, yy, RACK), (.655, yy, RACK - .010), (.690, yy, 1.392)], .03), .014, 10)))
+    loop = np.array([(.640, .110, RACK + .050), (.640, -1.670, RACK + .050), (-.640, -1.670, RACK + .050), (-.640, .110, RACK + .050)]); way = np.concatenate([bent([(p + q) / 2, q, (q + r) / 2], .09, 7)[1:] for p, q, r in zip(np.roll(loop, 1, 0), loop, np.roll(loop, -1, 0))]); add('rack/metal', ring_tube(way, .0125, 12)); add('rack/metal', *[tube([(x, yy, RACK), (x, yy + d, RACK + .050)], .008, 8) for yy, d in ((.080, .030), (-1.640, -.030)) for x in (-.38, 0, .38)], *[twin(tube([(.636, yy, RACK), (.640, yy, RACK + .050)], .009, 8)) for yy in (-.350, -.780, -1.210)])
+    # ---- flat parcels of plain board, each with a strap of its own
+    for i, (at, (a, b, c), yaw) in enumerate(PARCELS):
+        k = 'parcel_%d/' % (i + 1); put = lambda m, *ms: add(k + m, *[moved(turned(g, yaw), at) for g in ms]); put('card', block((0, 0, c / 2), (a / 2, b / 2, c / 2), .005, r=.005)); put('wood', block((0, 0, c + .0006), (.024, b / 2 - .001, .0009), .0004, r=.001), *[block((0, s * (b / 2 + .0006), c * .72), (.024, c * .27, .0009), .0004, (1, 0, 0), (0, 0, 1), r=.001) for s in (-1, 1)])
+        for yy in ((-.27 * b, .27 * b) if b > .8 else (.04,)): put('trim', sweep([(p, yy, q + c / 2) for p, q in rrect(a / 2 + .003, c / 2 + .003, .008, 4)], rrect(.0022, .017, .0018, 2), (0, 1, 0), True)); put('metal', block((a / 2 - .07, yy, c + .008), (.026, .021, .005), .002, r=.004))
+        if i == 2:                                                          # one small label, upside down
+            fr = frame((a / 2 + .001, -.05 * b, c / 2), (0, 1, 0), (0, 0, 1)); put('white', slab(rrect(.075, .036, .004, 3), .0014, fr, .0004)); arrow = [(0, -.024), (.017, -.004), (.007, -.004), (.007, .024), (-.007, .024), (-.007, -.004), (-.017, -.004)]; up_ = frame((a / 2 + .0024, -.05 * b, c / 2), (0, 1, 0), (0, 0, 1)); put('trim', *[slab([(p + x, q) for p, q in arrow], .0010, up_, .0003) for x in (-.050, -.012)], *[slab([(p + .038, q + z) for p, q in rrect(.026, .0035, .001, 2)], .0010, up_, .0003) for z in (-.018, 0, .018)])
 
 
-if __name__ == '__main__': build('flatpack', body, bits, F=F)
+def empty(node, p): return None if node.startswith('parcel') else p
+
+if __name__ == '__main__': build('flatpack', body, bits, dict(empty=empty), F=F)
