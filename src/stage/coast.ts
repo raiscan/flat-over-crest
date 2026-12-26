@@ -19,6 +19,7 @@ const SPAN = 14500, TOP = 56;
  */
 export class Coast {
   /** height of the sea without its waves */ readonly level = 0;
+  /** and from here up it never gets: what grows or is put up needs as much */ readonly dry = 1.2;
   readonly turns: Turn[] = []; readonly isles: Isle[] = [];
   /** direction of travel, and on which side of it (seen on the map) the land lies */ readonly dirX: number; readonly dirZ: number; readonly side: number;
   /** where the lighthouse stands */ light: { x: number; z: number };

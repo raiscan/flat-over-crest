@@ -1,6 +1,7 @@
 import { dcos, dsin } from './dmath.ts';
 import { Hit, type ColliderData, type NoteMod, type PaceNote, type RoadData } from '../contracts.ts';
 import type { Carver } from './carve.ts';
+import { factsOf } from '../shared/places.ts';
 import { RUN_UP } from './route.ts';
 import { DISTANCES, DISTANCE_WORDS } from './voice.ts';
 
@@ -47,6 +48,15 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     }
     return false;
   };
+  /** a wall or a house along the inside: nobody can cut there, and nobody has to be told */
+  const lined = (b: Bend) => {
+    const g = colliders.segments; let n = 0, all = 0;
+    for (let s = Math.max(b.s0, b.apex - 14); s <= Math.min(b.s1, b.apex + 14); s += 2, all++) {
+      const i = ix(s), side = -b.dir, half = (side < 0 ? road.halfL[i] : road.halfR[i]) + 1.2, x = road.x[i] + dcos(road.psi[i]) * side * half, z = road.z[i] - dsin(road.psi[i]) * side * half;
+      for (let q = 0; q < g.length; q += 7) { if (g[q + 6] !== Hit.Wall && g[q + 6] !== Hit.Building) continue; const dx = g[q + 2] - g[q], dz = g[q + 3] - g[q + 1], t = Math.max(0, Math.min(1, ((x - g[q]) * dx + (z - g[q + 1]) * dz) / (dx * dx + dz * dz || 1))); if ((g[q] + dx * t - x) ** 2 + (g[q + 1] + dz * t - z) ** 2 < (g[q + 4] + 1.3) ** 2) { n++; break; } }
+    }
+    return n > all * 0.5;
+  }, walls = !!factsOf(c.plan.spec.place)?.lap;
   let quiet = 2; // said at every corner it would mean nothing
   for (const b of bends) {
     const v = speed[ix(b.apex)];
@@ -58,7 +68,7 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     }
     const up = peak(b.s0 - 14, b.s0 + 14, 1); if (up.m > 0.32 && !jumps.some(j => Math.abs(j.s - up.at) < 35)) mods.push('overcrest');
     const inside = b.dir > 0 ? c.ditchL : c.ditchR; let deep = 0, m = 0; for (let s = b.s0 + 3; s < b.s1; s += 3) { deep += inside[ix(s)]; m++; }
-    if (b.grade <= 5 && (solidInside(b) || (deep / Math.max(1, m) > 0.5 && b.grade >= 2 && b.grade <= 4))) { if (quiet >= 2) { mods.push('dontcut'); quiet = -1; } }
+    if (b.grade <= 5 && (solidInside(b) || (deep / Math.max(1, m) > 0.5 && b.grade >= 2 && b.grade <= 4)) && !(walls && lined(b))) { if (quiet >= 2) { mods.push('dontcut'); quiet = -1; } }
     quiet++;
     notes.push({ s: b.s0, apex: b.apex, end: b.s1, kind: 'corner', dir: b.dir > 0 ? 'L' : 'R', grade: b.grade, mods, gap: 0, into: false, text: '', voice: [] }); void v;
   }
