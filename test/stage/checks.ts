@@ -1,4 +1,4 @@
-import { TILE_N, type GroundHit, type StageData } from '../../src/contracts.ts';
+import { Hit, TILE_N, type GroundHit, type StageData } from '../../src/contracts.ts';
 import type { Plan } from '../../src/stage/carve.ts';
 import { seaside } from '../../src/stage/coast.ts';
 import { PLACE } from '../../src/stage/places.ts';
@@ -71,15 +71,29 @@ export function checkThings(st: StageData): string[] {
   if (trees > 45000) bad.push(`${trees} trees`); if (other > 26500 * Math.max(1, r.length / 9000)) bad.push(`${other} other things`);
   const C = st.colliders; for (let i = 0; i < C.circles.length; i += 5) { const free = beyond(C.circles[i], C.circles[i + 1]) - C.circles[i + 2]; if (free < 0.35) bad.push(`solid thing kind ${C.circles[i + 4]} only ${free.toFixed(2)} m from the road, s ${g.sample(C.circles[i], C.circles[i + 1], hit).s.toFixed(0)}`); }
   for (let i = 0; i < C.segments.length; i += 7) for (const e of [0, 2]) { const free = beyond(C.segments[i + e], C.segments[i + e + 1]) - C.segments[i + 4]; if (free < (C.segments[i + 6] === 8 ? 0.2 : 0.3)) { bad.push(`run kind ${C.segments[i + 6]} only ${free.toFixed(2)} m from the road, s ${g.sample(C.segments[i + e], C.segments[i + e + 1], hit).s.toFixed(0)}`); } }
-  for (const p of st.props) { if (p.type === 'crowd') for (let i = 0; i < p.path!.length; i += 3) if (beyond(p.path![i], p.path![i + 2]) < 4.2) { bad.push(`spectators ${beyond(p.path![i], p.path![i + 2]).toFixed(1)} m from the road at ${p.s.toFixed(0)}`); break; } if (Math.abs(p.y - g.height(p.x, p.z)) > 0.5 && !/^(beast:lion|balloon|kopje)/.test(p.type) /* these lie on a rock, fly, or are the rock */ && !(p.type === 'parapet' && st.notes.some(n => n.kind === 'bridge' && Math.abs(n.apex - p.s) < 20))) bad.push(`${p.type} floats at ${p.s.toFixed(0)}`); }
+  for (const p of st.props) { if (p.type === 'crowd') for (let i = 0; i < p.path!.length; i += 3) if (beyond(p.path![i], p.path![i + 2]) < 4.2) { bad.push(`spectators ${beyond(p.path![i], p.path![i + 2]).toFixed(1)} m from the road at ${p.s.toFixed(0)}`); break; } if (p.floor === undefined && Math.abs(p.y - g.height(p.x, p.z)) > 0.5 && !/^(beast:lion|balloon|kopje)/.test(p.type) /* these lie on a rock, fly, or are the rock */ && !(p.type === 'parapet' && st.notes.some(n => n.kind === 'bridge' && Math.abs(n.apex - p.s) < 20))) bad.push(`${p.type} floats at ${p.s.toFixed(0)}`); }
   // the ground query must give what the tiles say, and the road must be where road.y says
   for (let i = 0; i < r.count; i += 7) { const h = g.height(r.x[i], r.z[i]), a = g.sample(r.x[i], r.z[i], hit); if (Math.abs(h - r.y[i]) > 0.22) bad.push(`road surface ${(h - r.y[i]).toFixed(2)} from its profile at ${i + r.s0}`); if (Math.abs(a.y - h) > 1e-4 || Math.abs(a.d) > 0.15 || (Math.abs(a.s - (i + r.s0)) + 0.35) % (st.spec.place === 'island' ? r.length : 1e9) /* a lap is there twice over at the line */ > 0.65) bad.push(`ground sample at ${i + r.s0}: d ${a.d} s ${a.s}`); }
   const l = st.terrain.levels[0], sea = seaside(st.spec)?.level ?? -1e9; /* over the sea the ground is the water, not its bed */ for (let q = 0; q < l.height.length; q += 9973) { const t = Math.floor(q / 4489), k = q % 4489, i = k % 67, j = Math.floor(k / 67); if (i < 1 || j < 1 || i > 64 || j > 64) continue; const h = g.height((l.ix[t] * 64 + i - 1) * 0.25, (l.iz[t] * 64 + j - 1) * 0.25); if (Math.abs(h - Math.max(sea, l.height[q])) > 1e-4) bad.push(`ground ${h} tile ${l.height[q]}`); }
   if (st.cameras.length < 12 || st.cameras.length > 25) bad.push(`${st.cameras.length} cameras`); return bad.slice(0, 25);
 }
 
+/** "don't cut" is no use where a wall, a barrier or a house runs along the inside of the bend: nobody could */
+export function idleCalls(st: StageData): string[] {
+  const r = st.road, g = st.colliders.segments, idle: string[] = [];
+  for (const n of st.notes) if (n.mods.includes('dontcut')) {
+    const side = n.dir === 'L' ? -1 : 1; let walls = 0;
+    for (let s = n.apex - 12; s <= n.apex + 12; s += 3) {
+      const i = Math.max(0, Math.min(r.count - 1, Math.round(s - r.s0))), d = side * ((side < 0 ? r.halfL[i]! : r.halfR[i]!) + 1.2), x = r.x[i]! + Math.cos(r.psi[i]!) * d, z = r.z[i]! - Math.sin(r.psi[i]!) * d;
+      for (let q = 0; q < g.length; q += 7) { if (g[q + 6] !== Hit.Wall && g[q + 6] !== Hit.Barrier && g[q + 6] !== Hit.Building) continue; const dx = g[q + 2]! - g[q]!, dz = g[q + 3]! - g[q + 1]!, t = Math.max(0, Math.min(1, ((x - g[q]!) * dx + (z - g[q + 1]!) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(g[q]! + dx * t - x, g[q + 1]! + dz * t - z) < g[q + 4]! + 1.2) { walls++; break; } }
+    }
+    if (walls >= 7) idle.push(`"${n.text}" at ${n.apex.toFixed(0)}, and a wall stands there`);
+  }
+  return idle;
+}
+
 export function checkNotes(st: StageData): string[] {
-  const bad: string[] = [], n = st.notes, r = st.road; if (n.at(-1)?.kind !== 'finish') bad.push('no finish call');
+  const bad: string[] = idleCalls(st), n = st.notes, r = st.road; if (n.at(-1)?.kind !== 'finish') bad.push('no finish call');
   for (let i = 0; i < n.length; i++) { if (i && n[i].s < n[i - 1].s) bad.push(`order at ${n[i].s}`); if (n[i].apex < n[i].s) bad.push('apex before start'); if (!n[i].text) bad.push('no text'); for (const v of n[i].voice) if (!VOICE_CLIPS.includes(v)) bad.push(`no clip ${v}`); }
   // nothing slow may go uncalled
   for (let i = RUN_UP + 10; i < RUN_UP + r.length - 10; i++) if (Math.abs(r.k[i]) > 1 / 75) { const s = i + r.s0; if (!n.some(q => q.kind === 'corner' && s >= q.s - 25 && s <= q.apex + (q.apex - q.s) * 1.6 + 45)) { bad.push(`corner at ${s} is not called`); i += 40; } } return bad;

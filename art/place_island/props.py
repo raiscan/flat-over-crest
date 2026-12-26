@@ -93,7 +93,7 @@ def flat(m, ps, z, col, size, at, way):
             out.append((a, b, c)); left.pop(i); break
         else: raise ValueError('this outline crosses itself')
     out.append(tuple(left)); pts = [(z, at[1] + y * size, at[0] + x * size * way) for x, y in ps]
-    m.poly(pts, PLAIN, col, normals=[(way, 0, 0)] * len(ps), faces=[f if way < 0 else f[::-1] for f in out])
+    m.poly(pts, PLAIN, col, normals=[(way, 0, 0)] * len(ps), faces=[f[::-1] for f in out])
 
 
 def pub(lod):
@@ -114,9 +114,9 @@ def pub(lod):
         window(b, s * 3, 1.6, .9, 1.1, 'efe9da', lod); window(b, s * 3, 4.0, .9, 1.1, 'efe9da', lod)
     f.box(0, 2.62, .16, 9.6, .34, .14, WOOD, '2f5d46') # the board over the windows
     # the sign hangs across the footpath, a duck on it that looks at whoever comes
-    z = -d / 2; m.beam((-5.1, 4.35, z), (-5.1, 4.35, z - 1.5), .035, .035, ZINC, '26282a', sides=5); m.box(-5.1, 3.62, z - .92, .07, 1.22, 1.04, WOOD, '2f5d46'); m.box(-5.1, 3.62, z - .92, .085, 1.06, .88, PLAIN, 'e9d9a8')
+    z = -d / 2; m.beam((-5.1, 4.35, z), (-5.1, 4.35, z - 1.5), .035, .035, ZINC, '26282a', sides=5); m.box(-5.1, 3.62, z - .92, .07, 1.22, 1.04, WOOD, '2f5d46'); m.box(-5.1, 3.62, z - .92, .085, 1.06, .88, PLAIN, '2b4a6b')
     if lod < 2:
-        for way in (-1, 1): flat(m, DUCK, -5.1 + way * .047, 'f6f4ec', .56, (z - .92, 3.56), way); flat(m, [(.46, .50), (.54, .54), (.80, .50), (.72, .42), (.54, .40)], -5.1 + way * .051, 'e88a1a', .56, (z - .92, 3.56), way)
+        for way in (-1, 1): flat(m, DUCK, -5.1 + way * .058, 'f3c330', .56, (z - .92, 3.56), way); flat(m, [(.46, .50), (.54, .54), (.80, .50), (.72, .42), (.54, .40)], -5.1 + way * .066, 'e2611c', .56, (z - .92, 3.56), way)
     if lod == 0:
         for x in (-1.75, 1.75): # barrels with flowers on them
             m.surface([(x, .02, z - .55, .24, .24), (x, .42, z - .55, .31, .31), (x, .80, z - .55, .25, .25)], 12, WOOD, '7a5230'); pots(m, x - .1, z - .55, ()); [m.ellipsoid(x + .15 * cos(q * 1.3), .92 + .05 * (q % 2), z - .55 + .15 * sin(q * 1.3), .11, .09, .11, KNIT, ('d6457a', '55703a', 'e4c33a')[q % 3], sides=6, rows=4) for q in range(5)]
@@ -196,7 +196,12 @@ def streetlamp(lod):
     m = Mesh(); n = (8, 6, 4)[lod]; m.beam((0, -.4, 0), (0, .9, 0), .10, .075, ZINC, '24382f', sides=n); m.beam((0, .9, 0), (0, 3.7, 0), .05, .04, ZINC, '24382f', sides=n, closed=False); m.box(0, 3.74, 0, .30, .06, .30, ZINC, '24382f'); m.box(0, 3.98, 0, .27, .42, .27, PANE, 'd9d2b0'); m.box(0, 4.22, 0, .38, .07, .38, ZINC, '24382f'); m.box(0, 4.31, 0, .2, .12, .2, ZINC, '24382f'); return m
 
 
-KINDS = {'telegraph': telegraph, 'wire': wire, 'pillar': pillar, 'fieldgate': fieldgate, 'terrace0': lambda q: terrace(0, q), 'terrace1': lambda q: terrace(1, q), 'pub': pub, 'church': church, 'stand': stand, 'bunting': bunting, 'phone': phone, 'letters': letters, 'streetlamp': streetlamp}
+def moved(m, x):
+    for p, *_ in m.groups.values(): p[0::3] = [v + x for v in p[0::3]]
+    return m
+
+
+KINDS = {'telegraph': telegraph, 'wire': wire, 'pillar': pillar, 'fieldgate': fieldgate, 'terrace0': lambda q: terrace(0, q), 'terrace1': lambda q: terrace(1, q), 'pub': pub, 'church': lambda q: moved(church(q), 2.35), 'stand': stand, 'bunting': bunting, 'phone': phone, 'letters': letters, 'streetlamp': streetlamp}
 
 if __name__ == '__main__':
     things = {f'{name}/{lod}': build(lod) for name, build in KINDS.items() for lod in range(3)}; out = ROOT / 'assets/props/island.glb'

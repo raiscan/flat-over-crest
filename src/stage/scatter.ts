@@ -7,7 +7,7 @@ import { Stand } from './forest.ts';
 import { LATER, PLACE, type Later } from './places.ts';
 import { widest } from './profile.ts';
 import { Built } from './built.ts';
-import { reachOf } from './kinds.ts';
+import { SOFT, reachOf } from './kinds.ts';
 import { SPECIES, type Species } from './species.ts';
 
 export const MAX_TREES = 45000, MAX_OTHER = 25000;
@@ -34,6 +34,10 @@ export class Collector {
       a.length = n;
     }
     const c = this.circles; let n = 0; for (let i = 0; i < c.length; i += 5) { if (gone.has(c[i] + ' ' + c[i + 1])) continue; if (n !== i) for (let k = 0; k < 5; k++) c[n + k] = c[i + k]; n += 5; } c.length = n;
+  }
+  /** takes away soft plants whose leaves reach into a wall; nothing else notices */
+  prune(built: Built) {
+    for (const [kind, a] of this.map) { const reach = SOFT[kind]; if (!reach) continue; let n = 0; for (let i = 0; i < a.length; i += 8) { if (built.touches(a[i], a[i + 2], reach * 0.85 * a[i + 4])) continue; if (n !== i) for (let k = 0; k < 8; k++) a[n + k] = a[i + k]; n += 8; } a.length = n; }
   }
   groups(): ScatterGroup[] { return [...this.map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([kind, a]) => ({ kind, count: a.length / 8, data: new Float32Array(a) })); }
 }
