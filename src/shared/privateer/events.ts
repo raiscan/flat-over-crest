@@ -115,7 +115,7 @@ export const ONLY: readonly Only[] = [
   { name: 'Nothing plugged in', line: 'Whatever helps the driver is switched off, or was never there.', ok: m => purist(m), top: 4 },
 ];
 export interface Sprint { cls: Class; road: StageSpec; entry: number; prizes: number[]; only?: Only }
-const small = (x: number) => (x < 100 ? Math.round(x / 5) * 5 : Math.round(x / 10) * 10);
+export const small = (x: number) => (x < 100 ? Math.round(x / 5) * 5 : Math.round(x / 10) * 10);
 /** One road, one morning, somewhere in the classes that are open: whoever wants to earn something between two rallies */
 export function sprintOf(seed: number, week: number, open: number): Sprint {
   const rng = new Rng(hash32(seed, week), 17), only = week > 3 && rng.chance(0.4) ? rng.pick(ONLY) : undefined, purse = Math.max(0, open - 1 - (rng.chance(0.35) ? 1 : 0)), i = Math.min(purse, only?.top ?? 9), cls = CLASSES[i]!, level = levelFor(cls), { entry, prizes } = CLASSES[purse]!, roads = [...level.tests.filter(t => t.goal === 'time' || t.goal === 'speed').map(t => t.road), ...level.rally.roads];

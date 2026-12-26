@@ -3,6 +3,7 @@ import type { Foe } from '../shared/foes.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp } from '../shared/mathx.ts';
 import type { Standing } from '../ui/types.ts';
+import type { Tuning } from '../sim/tuning.ts';
 import { FoeDriver, type Seat } from './foe.ts';
 
 /** the grid of a circuit: three in front, two behind them in the gaps; metres after the line, metres right of the middle */
@@ -38,18 +39,22 @@ export function temperFor({ help, aids }: Pick<Settings, 'help' | 'aids'>, lost:
   return { pace: Math.min(1, pace), wait: t.wait, spurt: Math.min(1, pace * 1.07), back: t.back, grip: clamp(1 + (form - 1) * 3 * k, 1, 1.22) };
 }
 
+/** in the career for grown-ups nobody waits, hurries or takes heart: each of the four has a pace, and all of them the car that is usual in their class */
+export interface Rules { pace: (i: number) => number; own: Tuning }
+
 /** Everybody on a circuit but the player: up to four drivers of the computer, who see one another and can be bumped like everybody else */
 export class Field {
   readonly drivers: FoeDriver[]; private nerve = 0; private readonly length: number;
   /** `slot`: where the player stands, 0 to 4 */
-  constructor(who: readonly Foe[], stage: StageData, ground: Ground, temper: Temper, real = false, readonly slot = 4) {
-    this.length = stage.road.length; const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias: bias - temper.back, wait: temper.wait, spurt: temper.spurt * share, grip: temper.grip, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 }; return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); });
+  constructor(who: readonly Foe[], stage: StageData, ground: Ground, temper: Temper, real = false, readonly slot = 4, private readonly rules: Rules | null = null) {
+    this.length = stage.road.length; const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias: bias - temper.back, wait: temper.wait, spurt: temper.spurt * share, grip: temper.grip, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 };
+      if (!rules) return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); const pace = rules.pace(i); return new FoeDriver(foe, stage, ground, pace, 0, real, 0, { ...seat, bias: 0, wait: 0, spurt: pace, grip: 1, own: rules.own }); });
   }
   go(): void { for (const f of this.drivers) f.go(); }
   /** nobody moves before all have seen where the others are */
   step(dt: number, me: VehicleState, their: CarId): void {
     // whoever drives away from all of them has been underrated: they take heart, a hundredth in a second. Once one of them is in front they calm down again
-    let first = -1e9; for (const f of this.drivers) first = Math.max(first, f.car.s); if (me.s < this.length) this.nerve = me.s - first > 45 ? Math.min(0.4, this.nerve + dt * 0.012) : first > me.s ? Math.max(0, this.nerve - dt * 0.03) : this.nerve;
+    let first = -1e9; for (const f of this.drivers) first = Math.max(first, f.car.s); if (me.s < this.length && !this.rules) this.nerve = me.s - first > 45 ? Math.min(0.4, this.nerve + dt * 0.012) : first > me.s ? Math.max(0, this.nerve - dt * 0.03) : this.nerve;
     for (const f of this.drivers) f.nerve = this.nerve; for (const f of this.drivers) f.see(me, their, this.drivers); for (const f of this.drivers) f.step(dt, me, their, this.drivers); }
   /** everybody in the order in which they come home, with the seconds for a joker that was not taken; whoever is still on the road gets a guess */
   table(you: string, time: number, heat = false): Standing {
