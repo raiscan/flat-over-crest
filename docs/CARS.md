@@ -35,7 +35,9 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 - `glass`, `lamps`, `lamps_glass`, `underbody`, `flap_FL` … `flap_RR`
 - `wobble_<anything>`: stands on a spring and swings against every push, up to 23 degrees either way (a cone on the roof, a frog on the dashboard); its origin is its foot
 - a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
-- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer but do not spin)
+- `fan`, or `fan_L` and `fan_R`: turn about an axis along the car; `turbo_L`, `turbo_R` turn with the engine; `key` only trembles. Not faster than about 25 radians a second, or the blades seem to stand still
+- `canopy`, or doors that swing up: `scissor` in `car.json` names the part, its pivot, axis and angle and what it carries, and `doors` in `CAR_SPEC` says that the car has some; the garage shows them
+- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel belongs here)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64
 
@@ -81,7 +83,7 @@ A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `sr
 ## 3. How to go about it
 
 1. **Copy the workshop of the car nearest to yours** and change it: `art/car_a` is a rounded saloon, `art/car_b` a square one, `art/car_c` a big soft coupé,
-   `art/car_d` a flat wedge with its engine in the middle. Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
+   `art/car_d` a flat wedge with its engine in the middle, `art/car_r` the first of three whose whole body is one smooth formula (`art/shell/README.md`). Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
 2. **The shape first, nothing else.** Side, front, rear, plan and three-quarter views in plain clay and with zebra stripes, compared with what you know of
    the real thing: roof height to length, glass to body, wheels to body, overhangs, how far the arches stand out. The usual failure is a toy: too tall, too soft,
    wheels too small, panels without tension.
