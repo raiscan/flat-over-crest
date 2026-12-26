@@ -968,6 +968,7 @@ class Rally {
       this.memoryGhost = ghost ? { id, data: ghost } : null;
       this.records.save(id, { best: time, medal, ...honour, splits: this.splitTimes.slice() }, ghost);
     } else if (honour && (first || fair !== (record!.fair !== false))) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, ...honour }, this.records.ghost(id)); } // not the best time, and an honour all the same
+    if (standing?.place === 1 && CAR_SPEC[this.activeCar].dots) this.purse.dot();
     if (standing) this.beaten = standing.place === 1 ? Math.min(0, this.beaten) - 1 : standing.place > 2 ? Math.max(0, this.beaten) + 1 : this.beaten;
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
     const mine = this.results.car = job || this.laps ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
@@ -1073,6 +1074,7 @@ class Rally {
   }
 
   private draw(dt: number, paused: boolean, foreground: boolean): void {
+    this.scene.dots = this.purse.dots;
     const scene = this.scene, car = this.pictured, rig = this.rig!, stage = this.current!.stage, state = this.phase;
     const isPhoto = this.screen === 'photo', replay = state === 'replay';
     const view = isPhoto ? 'photo' : replay ? REPLAY_VIEWS[this.replayView].mode

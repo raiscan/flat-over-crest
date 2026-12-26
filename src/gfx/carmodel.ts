@@ -3,6 +3,7 @@ import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RAN
 import { isScattered, tones, type Tone } from '../shared/stickers.ts';
 import { giveArms, type Arms } from './arms.ts';
 import { dataTex } from './folded.ts';
+import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
 import { tyreSets } from './farmtyres.ts';
 import { loadGLB, type Node } from './glb.ts';
@@ -10,6 +11,7 @@ import { FULL_VERTEX, HEAD } from './glsl.ts';
 import { measure, onPlate, sheetTex, wrap, wrapProgram, type Body } from './wrap.ts';
 
 /** what the shader does with a material */
+const NO_DOTS = new Float32Array(MOST_DOTS * 4);
 export const KIND = { plain: 0, paint: 1, head: 2, drive: 3, tail: 4, brake: 5, reverse: 6, indicator: 7, tyre: 8, inside: 9, rim: 10, mesh: 11, disc: 12, cloth: 13, dial: 14, mirror: 15 } as const;
 const GLASS = new Set(['glass', 'lamp_glass']);
 /** the same material on an instrument needle: it lights up with the instruments */ const NEEDLE = 'needle:';
@@ -124,7 +126,7 @@ export class CarModel {
   /** which way each wiper turns: axis and full sweep */ wipers: { part: number; axis: RGB; sweep: number; at: RGB; /** where the blade points at rest */ rest: RGB; reach: number }[] = [];
   /** where the doors are and hang */ doors = new Map<string, Door>(); /** and bonnet, boot lid or tailgate */ lids = new Map<string, Lid>(); private panes: Pane[] = []; /** parts that swing up with a door: hinge, axis, how far (radians) */ hinges = new Map<string, { pivot: RGB; axis: RGB; angle: number }>();
   /** a blade that comes up with speed: which part, how far (metres), how much it leans (radians) */ popup: { node: string; rise: number; tilt: number } | null = null;
-  /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
+  /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); /** where its spots go, when it has any (dots.ts) */ dots = NO_DOTS; private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
   /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
   /** the tyres: how far out their tread lies, half their width */ tread: [number, number] = [0.325, 0.1];
   /** counts repaints, so that the ray tracer knows when to fetch the colours again */ changed = 0;
@@ -283,6 +285,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
         for (let i = 0; i < p.index.length; i += 3) { const [a, b, c] = [p.index[i], p.index[i + 1], p.index[i + 2]], at = (k: number) => (p.position[a * 3 + k] + p.position[b * 3 + k] + p.position[c * 3 + k]) / 3 + q.translation[k], uv = (k: number) => p.uv ? (p.uv[a * 2 + k] + p.uv[b * 2 + k] + p.uv[c * 2 + k]) / 3 : 0; pts.push(at(0), at(1), at(2), uv(0), uv(1), mat); }
         if (kind) for (const side of [-1, 1]) for (const [x0, y0, z0, x1, y1, z1] of lampRows(p, q.translation, side)) { // one flat face per row of lamps and side of the car
           const z = kind === 'head' || kind === 'drive' ? z0 - 0.05 : z1 + 0.05; lamps.push({ t: [x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z], kind: KIND[kind], mat }); } } }
+    if (CAR_SPEC[this.id].dots) { const skin: number[] = []; for (const q of lod) for (const p of q.parts) if (p.material === 'paint') for (const i of p.index) for (let k = 0; k < 3; k++) skin.push(p.position[i * 3 + k] + q.translation[k]); this.dots = dotsOn(new Float32Array(skin)); }
     const n0 = tris.length / 9; for (const l of lamps) tris.push(...l.t); this.proxy = new Float32Array(tris); const n = tris.length / 9; this.proxyUv = new Float32Array(n * 3); this.proxyColor = new Float32Array(n * 4);
     for (let i = 0; i < n0; i++) { const c = [0, 1, 2].map(k => (tris[i * 9 + k] + tris[i * 9 + 3 + k] + tris[i * 9 + 6 + k]) / 3); let best = 1e9, at = 0; for (let j = 0; j < pts.length; j += 6) { const d = (pts[j] - c[0]) ** 2 + (pts[j + 1] - c[1]) ** 2 + (pts[j + 2] - c[2]) ** 2; if (d < best) { best = d; at = j; } } this.proxyUv.set([pts[at + 3], pts[at + 4], pts[at + 5]], i * 3); }
     lamps.forEach((l, i) => { for (const o of [n0 + i * 2, n0 + i * 2 + 1]) { this.proxyUv.set([0, 0, l.mat], o * 3); this.proxyColor[o * 4 + 3] = l.kind; } });
