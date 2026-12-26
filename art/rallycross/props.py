@@ -3,6 +3,8 @@ joker_R, joker_L  a violet board on two legs with JOKER on it and an arrow to th
 tyres  two metres of wall, three tyres high and two deep, held together by a band: violet and white by turns
 duck  swims on a pond
 planks  two metres of a low bridge, ten metres wide: the top of the planks lies at 0
+stall0, stall1  a market stall under a striped cloth, full of turnips; its front looks along -z
+turnip  the largest one ever, on a stone
 Letters and arrows are drawn here, corner by corner. Run from the root of the checkout: python art/rallycross/props.py"""
 import importlib.util
 import sys
@@ -72,7 +74,45 @@ def planks(lod):
     return m
 
 
+def root(m, x, y, z, r, lod, leaves=5, turn=0., lean=(0., 0.)):
+    """a turnip: cream below, violet above, a tuft of leaves; r = half as thick as it is"""
+    s, rows = ((22, 14), (12, 8), (7, 5))[lod]; rings, cols = [], []
+    for j in range(rows + 1):
+        t = j / rows; a = pi * (t - .5); w = max(.001, cos(a) ** .8) * (1 if t > .5 else 1 - .28 * (1 - 2 * t) ** 1.5); h = sin(a) * (.86 if t > .5 else 1.12); k = min(1, max(0, (t - .52) / .16)); c = mixed('f3ecd9', '8d3a86', k)
+        rings.append((x + lean[0] * h * r, y + h * r, z + lean[1] * h * r, r * w, r * w)); cols += [c] * (s + 1)
+    m.surface(rings, s, PLAIN, cols, caps=False)
+    n = (leaves, max(3, leaves - 1), 3)[lod]; top = (x + lean[0] * r * .8, y + r * .8, z + lean[1] * r * .8)
+    for i in range(n):
+        a = turn + tau * i / n; out = (cos(a), sin(a)); side = (-out[1], out[0]); path = [(0, 0), (.16, .5), (.42, .98), (.86, 1.22), (1.22, 1.08)]; wide = [.05, .09, .30, .27, .03]; q = 5 if lod < 2 else 3; pick = range(5) if lod < 2 else (0, 2, 4)
+        pts = [((top[0] + out[0] * path[p][0] * r + side[0] * wide[p] * r * e, top[1] + path[p][1] * r + (.05 * r if e else 0), top[2] + out[1] * path[p][0] * r + side[1] * wide[p] * r * e)) for p in pick for e in (-1, 1)]; k = len(pts) // 2
+        for j in range(k - 1):
+            f = [pts[2 * j], pts[2 * j + 1], pts[2 * j + 3], pts[2 * j + 2]]; c = ('5f8f34', '6fa33c', '4f7d2c')[(i + j) % 3]; m.poly(f, PLAIN, c); m.poly(f[::-1], PLAIN, c)
+
+
+def mixed(a, b, k): a, b = rgb(a), rgb(b); return tuple(p + (q - p) * k for p, q in zip(a, b))
+
+
+def stall(kind, lod):
+    m = Mesh(); rng = Random(11 + kind); w, d = 3.0, 1.5; cloth = (('f4efe2', '2f5f9e'), ('f4efe2', 'c23a2e'))[kind]
+    for x in (-1, 1):
+        for z, h in ((-d / 2, 2.15), (d / 2, 2.55)): m.beam((x * w / 2, -.4, z), (x * w / 2, h, z), .045, .04, WOOD, '8a6d4c', sides=(7, 5, 3)[lod], closed=False)
+    m.box(0, .78, -.35, w, .06, .95, WOOD, 'b08f66'); m.box(0, .40, -.79, w, .72, .04, WOOD, '9a7a54'); n = (10, 10, 4)[lod]
+    for i in range(n): # the cloth hangs down in front with a wavy hem
+        a, b = -w / 2 - .25 + (w + .5) * i / n, -w / 2 - .25 + (w + .5) * (i + 1) / n; c = cloth[i % 2]; ps = [(a, 2.66, d / 2 + .15), (b, 2.66, d / 2 + .15), (b, 2.18, -d / 2 - .55), (a, 2.18, -d / 2 - .55)]; m.poly(ps, CANVAS, c); m.poly(ps[::-1], CANVAS, tuple(v * .7 for v in rgb(c))); mid = (a + b) / 2; fr = [(a, 2.18, -d / 2 - .55), (b, 2.18, -d / 2 - .55), (b, 1.98, -d / 2 - .57), (mid, 1.90, -d / 2 - .57), (a, 1.98, -d / 2 - .57)]; m.poly(fr, CANVAS, c); m.poly(fr[::-1], CANVAS, c)
+    if lod == 2: m.box(0, .92, -.4, w - .3, .2, .7, PLAIN, 'b58bb0'); return m
+    for i in range(3): # crates that lean towards whoever comes to buy
+        x = (i - 1) * .97; m.box(x, .87, -.42, .88, .13, .74, WOOD, ('c9a878', 'b99665', 'd0b184')[i])
+        for a in range(3):
+            for b in range((2, 1)[lod]): r = rng.uniform(.12, .15); root(m, x - .29 + a * .29 + rng.uniform(-.02, .02), .97 + rng.uniform(0, .03), -.60 + b * .30, r, 2, 3, rng.uniform(0, 6), (rng.uniform(-.3, .3), rng.uniform(-.5, 0)))
+    for x, z in ((1.75, -.3), (1.86, .35)): r = .30; m.box(x, .20, z, .56, .40, .5, WOOD, 'a98660'); [root(m, x + a, .45, z + b, .15, 2, 4, a * 9) for a, b in ((-.13, -.1), (.13, .08), (.02, .16))]
+    return m
+
+
+def turnip(lod):
+    m = Mesh(); s = (28, 16, 8)[lod]; m.surface([(0, -.6, 0, 2.35, 2.35), (0, .30, 0, 2.3, 2.3), (0, .38, 0, 2.2, 2.2)], s, STONE, 'a39c8c'); m.surface([(0, .38, 0, 1.6, 1.6), (0, .95, 0, 1.5, 1.5)], s, STONE, 'b4ad9b'); root(m, 0, 3.15, 0, 2.05, lod, 9, .3); return m
+
+
 if __name__ == '__main__':
-    make = {'joker_R': lambda l: joker(1, l), 'joker_L': lambda l: joker(-1, l), 'tyres': tyres, 'duck': duck, 'planks': planks}
+    make = {'joker_R': lambda l: joker(1, l), 'joker_L': lambda l: joker(-1, l), 'tyres': tyres, 'duck': duck, 'planks': planks, 'stall0': lambda l: stall(0, l), 'stall1': lambda l: stall(1, l), 'turnip': turnip}
     things = {f'{name}/{i}': fn(i) for name, fn in make.items() for i in range(3)}; out = ROOT / 'assets/props/rallycross.glb'
     save_glb(out, things); print(out.name, out.stat().st_size // 1024, 'KB', {k: m.count() for k, m in things.items()})
