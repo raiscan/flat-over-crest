@@ -248,12 +248,14 @@ test('the free camera follows through a wood without ever flying through a crown
   for (let i = 1; i < count; i++) { road.x[i] = road.x[i - 1] - Math.sin(road.psi[i]); road.z[i] = road.z[i - 1] - Math.cos(road.psi[i]); }
   const trees: number[] = []; for (let i = 90; i < 300; i += 6) for (const side of [-1, 1]) trees.push(road.x[i] + Math.cos(road.psi[i]) * side * 5.3, road.z[i] - Math.sin(road.psi[i]) * side * 5.3, 0.25, 18, 0);
   stage.colliders.circles = new Float32Array(trees);
-  const rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera()), car = vehicleState(); let highest = 0, lowest = 99;
+  const rig = new CameraRig(stage, { height: () => 0, sample: (_x, _z, out) => out }, newCamera()), car = vehicleState(); let highest = 0, lowest = 99, hard = 0; const was = [0, 0, 0], went = [0, 0, 0];
   for (let t = 0; t < 12; t += 1 / 60) {
     const at = 20 + t * 28, i = Math.floor(at), h = road.psi[i]; car.s = at + road.s0; car.pos[0] = road.x[i]; car.pos[2] = road.z[i]; car.quat[1] = Math.sin(h / 2); car.quat[3] = Math.cos(h / 2); car.speed = 28; car.vel[0] = -Math.sin(h) * 28; car.vel[2] = -Math.cos(h) * 28;
     rig.update(car, 'helicopter', false, 0, 1 / 60); const [x, y, z] = rig.view.pos;
     expect(rig.leafy(x, y, z)).toBe(false); expect(Math.hypot(x - car.pos[0], z - car.pos[2])).toBeLessThan(18); highest = Math.max(highest, y); lowest = Math.min(lowest, y);
+    const goes = [x, y, z].map((v, n) => (v - was[n]!) * 60); if (t > 0.1) hard = Math.max(hard, Math.hypot(...goes.map((v, n) => v - went[n]!)) * 60); [x, y, z].forEach((v, n) => { was[n] = v; went[n] = goes[n]!; });
   }
+  expect(hard).toBeLessThan(60); // it sinks below the branches in good time and never drops
   expect(highest).toBeGreaterThan(11); expect(lowest).toBeLessThan(3.2); // high over open land, below the branches in the wood
 });
 

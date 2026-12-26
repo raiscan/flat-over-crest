@@ -75,7 +75,7 @@ export function checkThings(st: StageData): string[] {
   // the ground query must give what the tiles say, and the road must be where road.y says
   for (let i = 0; i < r.count; i += 7) { const h = g.height(r.x[i], r.z[i]), a = g.sample(r.x[i], r.z[i], hit); if (Math.abs(h - r.y[i]) > 0.22) bad.push(`road surface ${(h - r.y[i]).toFixed(2)} from its profile at ${i + r.s0}`); if (Math.abs(a.y - h) > 1e-4 || Math.abs(a.d) > 0.15 || (Math.abs(a.s - (i + r.s0)) + 0.35) % (st.spec.place === 'island' ? r.length : 1e9) /* a lap is there twice over at the line */ > 0.65) bad.push(`ground sample at ${i + r.s0}: d ${a.d} s ${a.s}`); }
   const l = st.terrain.levels[0], sea = seaside(st.spec)?.level ?? -1e9; /* over the sea the ground is the water, not its bed */ for (let q = 0; q < l.height.length; q += 9973) { const t = Math.floor(q / 4489), k = q % 4489, i = k % 67, j = Math.floor(k / 67); if (i < 1 || j < 1 || i > 64 || j > 64) continue; const h = g.height((l.ix[t] * 64 + i - 1) * 0.25, (l.iz[t] * 64 + j - 1) * 0.25); if (Math.abs(h - Math.max(sea, l.height[q])) > 1e-4) bad.push(`ground ${h} tile ${l.height[q]}`); }
-  if (st.cameras.length < 12 || st.cameras.length > 25) bad.push(`${st.cameras.length} cameras`); return bad.slice(0, 25);
+  if (st.cameras.length < 12 || st.cameras.length > Math.max(25, st.road.length / 100)) bad.push(`${st.cameras.length} cameras`); return bad.slice(0, 25);
 }
 
 /** "don't cut" is no use where a wall, a barrier or a house runs along the inside of the bend: nobody could */

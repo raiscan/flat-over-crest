@@ -24,7 +24,7 @@ const crownOf = (high: number, wide?: number) => high * (wide && high < 16 ? wid
 export class CameraRig {
   private readonly treeGrid = new Map<number, number[]>();
   private readonly crowns = new Map<number, number[]>(); private readonly feet = new Map<number, number>();
-  private flight = FLIGHTS[0]; private flightTime = 0; private beside = 7; private above = 12;
+  private flight = FLIGHTS[0]; private flightTime = 0; private beside = 7; private above = 12; private drift = 0; private climb = 0; private settled = 0; private pace = 0; private lastS = 0; private rail = 0; private blind = 0;
   private readonly head: Vec3 = [0, 0, 0];
   private readonly arm: Vec3 = [0, 0, 0];
   private readonly aim: Vec3 = [0, 0, 0];
@@ -119,23 +119,36 @@ export class CameraRig {
     return false;
   }
 
-  /** The free camera flies along the road behind the car, as high as the trees leave room, and never through a crown. */
+  /**
+   * The free camera flies along the road behind the car, as high as the trees leave room. It looks well ahead, sinks before a crown is there,
+   * and only climbs again where the way stays open for a while. Nothing about it jumps: it is on a spring, sideways and up and down.
+   */
   private fly(car: VehicleState, dt: number, cut: boolean): void {
-    const road = this.stage.road, arm = this.arm, head = this.head, speed = Math.max(0, car.speed);
+    const road = this.stage.road, arm = this.arm, head = this.head;
+    this.pace = cut ? Math.max(0, car.speed) : dt > 0 ? lerp(this.pace, clamp((car.s - this.lastS) / dt, 0, 400), damp(1.5, dt)) : this.pace; this.lastS = car.s; // a replay may run faster than the car did
+    this.rail = cut || Math.abs(car.s - this.rail) > 12 ? car.s : this.rail + this.pace * dt + (car.s - this.rail) * damp(3, dt); const from = this.rail - 12; // near the line of a lap car.s goes in steps of a metre
     const place = (s: number, beside: number, above: number) => {
       const at = clamp(s - road.s0, 0, road.count - 1.001), i = Math.floor(at), f = at - i, psi = lerp(road.psi[i], road.psi[i + 1], f);
       arm[0] = lerp(road.x[i], road.x[i + 1], f) + Math.cos(psi) * beside; arm[2] = lerp(road.z[i], road.z[i + 1], f) - Math.sin(psi) * beside;
       arm[1] = Math.max(lerp(road.y[i], road.y[i + 1], f) + above, this.ground.height(arm[0], arm[2]) + 1.6);
     };
-    const clear = ([beside, above]: readonly [number, number]) => {
-      for (const on of [0, speed * 0.55, speed * 1.1, speed * 1.65]) { place(car.s - 12 + on, beside, above); if (this.leafy(arm[0], arm[1], arm[2]) || this.blocked(arm[0], arm[1], arm[2], 0.8)) return false; }
-      place(car.s - 12, beside, above); for (let t = 0.15; t < 0.95; t += 0.1) if (this.leafy(lerp(arm[0], head[0], t), lerp(arm[1], head[1], t), lerp(arm[2], head[2], t))) return false;
+    const clear = ([beside, above]: readonly [number, number], seconds: number) => {
+      const far = this.pace * seconds, steps = Math.max(2, Math.ceil(far / 5)); for (let n = 0; n <= steps; n++) { place(from + far * n / steps, beside, above); if (this.leafy(arm[0], arm[1], arm[2]) || this.blocked(arm[0], arm[1], arm[2], 0.8)) return false; }
+      place(from, beside, above); for (let t = 0.15; t < 0.95; t += 0.1) if (this.leafy(lerp(arm[0], head[0], t), lerp(arm[1], head[1], t), lerp(arm[2], head[2], t))) return false;
       return true;
     };
-    this.flightTime -= dt;
-    if (cut || this.flightTime <= 0) { this.flightTime = 0.25; const best = FLIGHTS.findIndex(clear), now = FLIGHTS.indexOf(this.flight); if (cut || best < 0 || best > now || !clear(this.flight)) this.flight = FLIGHTS[best < 0 ? FLIGHTS.length - 1 : best]; else if (best < now) { this.flight = FLIGHTS[Math.max(best, now - 1)]; this.flightTime = 1.2; } }
-    const k = cut ? 1 : damp(this.flight[1] < this.above ? 4 : 1.1, dt); this.beside = lerp(this.beside, this.flight[0], k); this.above = lerp(this.above, this.flight[1], k);
-    place(car.s - 12, this.beside, this.above); while (this.above > 2.3 && this.leafy(arm[0], arm[1], arm[2])) { this.beside *= 0.8; place(car.s - 12, this.beside, this.above -= 0.3); }
+    this.flightTime -= dt; this.settled -= dt;
+    if (cut || this.flightTime <= 0) {
+      this.flightTime = 0.2; const now = this.flight;
+      if (cut || !clear(now, 2.6)) { // the nearest place that stays free; low over the middle of the road if there is none
+        let best = FLIGHTS[FLIGHTS.length - 1], least = Infinity; for (const f of FLIGHTS) { const way = cut ? FLIGHTS.indexOf(f) : Math.abs(f[0] - now[0]) + Math.abs(f[1] - now[1]) * 0.8; if (way < least && clear(f, 2.6)) { best = f; least = way; } }
+        if (best !== now) { this.flight = best; this.settled = 3; }
+      } else if (this.settled <= 0) { const up = FLIGHTS.find(f => f[1] > now[1] + 1.8 && clear(f, 5)); if (up) { this.flight = up; this.settled = 3; } }
+    }
+    const [beside, above] = this.flight;
+    if (cut) { this.beside = beside; this.above = above; this.drift = this.climb = 0; }
+    else for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) { const h = Math.min(left, 1 / 120), k = above < this.above ? 3 : 1.3; this.drift += (k * k * (beside - this.beside) - 2 * k * this.drift) * h; this.climb += (k * k * (above - this.above) - 2 * k * this.climb) * h; this.beside += this.drift * h; this.above += this.climb * h; }
+    place(from, this.beside, this.above);
   }
 
   /** how far one gets from the car (starting at height `from`) towards a point before something is in the way */
@@ -184,24 +197,34 @@ export class CameraRig {
     return true;
   }
 
+  /** leaves and branches between a camera and a place on the road: a twig is no harm, a crown is */
+  private veiled(x: number, y: number, z: number, tx: number, ty: number, tz: number): boolean {
+    const steps = Math.min(60, Math.ceil(Math.hypot(tx - x, ty - y, tz - z) / 1.5)); let leaves = 0;
+    for (let i = 0; i < steps; i++) { const t = i / steps; if (this.leafy(lerp(x, tx, t), lerp(y, ty, t), lerp(z, tz, t)) && ++leaves > 1) return true; }
+    return false;
+  }
+
   private trackside(car: VehicleState, dt: number): boolean {
-    const list = this.stage.cameras;
+    const list = this.stage.cameras, fast = Math.max(0, car.speed);
     this.shotTime += dt;
     this.recheck -= dt;
     if (this.recheck <= 0) {
       this.recheck = 0.18;
-      const current = list[this.shot];
-      if (!current || (this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - 135)) || !this.lineClear(current.x, current.y, current.z)) {
+      const current = list[this.shot], reach = Math.max(115, fast * 2.4); // a tree that hides the car for a moment ends no shot
+      this.blind = current && !this.lineClear(current.x, current.y, current.z) ? this.blind + 1 : 0;
+      if (!current ? this.shotTime > 2 || this.mustCut : this.shotTime > 0.75 && (car.s > current.s + 28 || car.s < current.s - reach - 20) || this.blind > 3) {
         let chosen = -1, score = Infinity;
         for (let i = 0; i < list.length; i++) {
           const q = list[i], ahead = q.s - car.s;
-          if (q.kind === 'heli' || ahead < -22 || ahead > 115 || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
+          if (q.kind === 'heli' || ahead < fast * 1.4 - 28 && !(this.mustCut && ahead > -22) || ahead > reach || this.wide && this.leafy(q.x, q.y, q.z) && q.kind === 'high') continue;
           const rank = Math.abs(ahead - 25) + (ahead < 0 ? 25 : 0);
-          if (rank < score && this.lineClear(q.x, q.y, q.z)) { chosen = i; score = rank; }
+          if (rank >= score || !this.lineClear(q.x, q.y, q.z) || this.veiled(q.x, q.y, q.z, this.head[0], this.head[1], this.head[2])) continue;
+          const road = this.stage.road, by = clamp(Math.round(q.s - 12 - road.s0), 0, road.count - 1); // and where the car will be when it is large in the picture
+          if (!this.veiled(q.x, q.y, q.z, road.x[by], road.y[by] + 0.8, road.z[by])) { chosen = i; score = rank; }
         }
         if (chosen !== this.shot) {
           this.shot = chosen;
-          this.shotTime = 0;
+          this.shotTime = this.blind = 0;
           this.mustCut = true;
         }
       }

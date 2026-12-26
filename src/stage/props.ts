@@ -1,3 +1,4 @@
+import { factsOf } from '../shared/places.ts';
 import { dcos, dsin, datan2 } from './dmath.ts';
 import { Hit, type Ground, type GroundHit, type PropPlacement, type StageData, type StageSpec } from '../contracts.ts';
 import { Rng } from '../shared/rng.ts';
@@ -234,8 +235,10 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
 
   // ---------------------------------------------------------------- trackside cameras
   // `look` is where the car first comes into view. From there to the camera the road has to be in sight, not just one spot of it
+  // On the long lap they stand further back and higher, for cars twice as quick, look over the walls, and keep clear of houses and shelters.
+  const long = !!factsOf(spec.place)?.lap, posts = long ? Math.round(L / 300) : 15, apart = long ? 49 : 4, gap = long ? 260 : 70;
   const cam = (s: number, d: number, up: number, kind: 'low' | 'tripod' | 'high' | 'heli', look: number): boolean => {
-    const p = at(s, d); if (cameras.some(q => q.kind !== 'heli' && Math.abs(q.s - s) < 70)) return false; if (clearOf(p.x, p.z) < 1.3 || hit.wet > 0.9 || props.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < 4)) return false;
+    const p = at(s, d); if (cameras.some(q => q.kind !== 'heli' && Math.abs(q.s - s) < gap)) return false; if (clearOf(p.x, p.z) < 1.3 || hit.wet > 0.9 || props.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < apart)) return false;
     for (const h of [up, up + 0.8, up + 1.8]) {
       if (kind === 'low' && h > up + 1) break; const y = p.y + h; let seen = 0;
       for (const f of [0, 0.35, 0.7]) { const m = look + (s - look) * f, t = at(m, 0), ty = road.y[ix(m)] + 0.6; let open = true; for (let q = 1; q < 24 && open; q++) { const e = q / 24, x = p.x + (t.x - p.x) * e, z = p.z + (t.z - p.z) * e; if (ground.height(x, z) > y + (ty - y) * e - (kind === 'low' ? 0.15 : 0.28)) open = false; } if (open) seen++; }
@@ -247,12 +250,13 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   for (const f of later?.film?.(kit) ?? []) if (cameras.length < 11) cam(f.s, f.d, f.up, 'tripod', f.look);
   for (const j of track.jumps) { let done = false; for (const back of [13, 20, 8]) for (const side of [1, -1]) done ||= cam(j.s + back, side * (half(j.s + back, side) + 2.6), 0.55, 'low', j.s - 14); }
   for (const s of [...plan.burns, ...plan.pools.filter(p => p.ford)].map(b => b.s)) { let done = false; for (const [ds, o] of [[11, 4], [-9, 6], [16, 5]]) for (const side of [1, -1]) done ||= cam(s + ds, side * (half(s + ds, side) + o), 1.2, 'tripod', s - 24); }
-  for (const b of bends) if (b.s0 > 20 && b.s1 < L && cameras.length < 13) {
+  for (const b of bends) if (b.s0 > 20 && b.s1 < L && cameras.length < posts - 2) {
     if (b.grade <= 1) { if (!cam(b.apex, b.dir * (half(b.apex, b.dir) + 9), 5, 'high', b.s0 - 12)) cam(b.apex, b.dir * (half(b.apex, b.dir) + 6), 3, 'high', b.s0 - 8); }
     else if (b.angle > 0.6) { if (!cam(b.s1 - 4, b.dir * (half(b.s1 - 4, b.dir) + 4.5), 1.5, 'tripod', b.s0 - 10)) cam(b.s1 + 8, -b.dir * (half(b.s1 + 8, -b.dir) + 3.5), 1.6, 'tripod', b.s0); }
   }
-  for (const u of c.puddles.filter(q => q.b > 1.2 && q.s > 40 && q.s < L - 20)) { if (cameras.length > 15) break; const side = u.d > 0 ? 1 : -1; cam(u.s + 9, side * (half(u.s + 9, side) + 1.9), 0.4, 'low', u.s - 14) || cam(u.s + 9, -side * (half(u.s + 9, -side) + 1.9), 0.4, 'low', u.s - 14); }
-  for (let s = 120; s < L - 40 && cameras.length < 15; s += 90) cam(s, (rng.chance(0.5) ? 1 : -1) * (half(s, 1) + 3.4), 1.6, 'tripod', s - 45);
+  for (const u of c.puddles.filter(q => q.b > 1.2 && q.s > 40 && q.s < L - 20)) { if (cameras.length > posts) break; const side = u.d > 0 ? 1 : -1; cam(u.s + 9, side * (half(u.s + 9, side) + 1.9), 0.4, 'low', u.s - 14) || cam(u.s + 9, -side * (half(u.s + 9, -side) + 1.9), 0.4, 'low', u.s - 14); }
+  if (long) for (let s = 150; s < L - 40; s += 40) { const side = rng.chance(0.5) ? 1 : -1; for (const [d, up] of [[15, 5], [10, 4]] as const) if (cam(s, side * (half(s, side) + d), up, 'tripod', s - 110) || cam(s, -side * (half(s, -side) + d), up, 'tripod', s - 110)) break; }
+  else for (let s = 120; s < L - 40 && cameras.length < 15; s += 90) cam(s, (rng.chance(0.5) ? 1 : -1) * (half(s, 1) + 3.4), 1.6, 'tripod', s - 45);
   // the helicopter flies beside the road, on whichever side the hill is not
   const hop = L / Math.max(5, Math.min(8, Math.round(L / 480))); for (let s = hop / 2; s < L; s += hop) { const side = c.sideL[ix(s)] < c.sideR[ix(s)] ? -1 : 1, p = at(s, side * 30); cameras.push({ x: p.x, y: Math.max(road.y[ix(s)] + 28, p.y + 26), z: p.z, s, kind: 'heli' }); }
   cameras.sort((a, b) => a.s - b.s); void saturate; void ({} as Bend);
