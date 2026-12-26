@@ -26,6 +26,16 @@ The first five places (`FIRST`) are written into the tables of the files that ne
 - **The same road under another sky**: `dusk` in the facts of a lap names a second look. It may differ only in the air (`airs`), never in rain or ground, for medals, records and ghosts are the same; `test/game/lap.test.ts` holds it to that.
 - **Gravel round houses, footpaths, kerbs**: `kit.yards` (`src/stage/yard.ts`) says where; it is painted into the ground when everything stands, and wheels, dust and sound go by it. What is planted on such a road keeps out of walls by the reach of its model (`Species.reach`, `src/stage/built.ts`).
 
+## A circuit for rallycross
+A circuit is a place like any other, listed in `CIRCUITS` instead of `OPEN`: no cup, no random roads, no part in the RWC. `src/stage/circuit.ts` makes it, `src/stage/place/soggy.ts` is the simplest example.
+
+- **The lap** is a list of straights and bends that ends where it began (`CircuitPlan`: length of a lap, laps of a final, the line, bends, jumps, what is under the wheels, and the `joker`, a longer way from one metre of the lap to another). It is driven as one long road that lies on itself: `road.lap` is the length of a lap, `stage.once` the lap by itself (for the picture and the map), `stage.joker` the same long road over the longer way. Bot, splits, films and "to go" know nothing about laps; only `follow` in `src/sim/vehicle.ts` adds the laps before to where the ground says the car is, and knows which of the two ways it is on.
+- **A heat** is the same road, cut after `HEAT` laps (`shorter`). `stage.whole` says how long it would have been.
+- **The joker** should cost 3.5 to 5.5 seconds, leave the road before a bend and come back behind it. `src/game/laps.ts` counts it when its middle is passed; whoever has not taken it gets `FORGOTTEN` seconds. Full help takes it in the second lap, or a child could never do without the penalty.
+- **Five cars** need room: at least ten metres at the line, eight elsewhere, and a first bend that is wide on the outside. `GRID` in `src/game/field.ts` has their places.
+- **Dressing** is shared (`src/stage/place/circuit-dress.ts`): walls of tyres, boards for the joker, stands. The models are `assets/props/rallycross.glb`, made by `art/rallycross/props.py`.
+- Afterwards: `bun tools/medals.ts --circuits` (the computer’s time for a whole race: from it the others learn how quick somebody is), `bun tools/privateer.ts --times <id>` (a lap in every class of the career), `bun tools/circuit.ts <id>` (pretended people race: is it good company?), `test/stage/circuit.test.ts`.
+
 ## Driving it before it is finished
 An unfinished place is not in the menus, not among the random roads and has no cup. Everything else knows it: `http://127.0.0.1:5199/?stage=noel-1` with `bun run dev`, `game.start('noel-1')` in the console of the browser, `tools/tour.ts --stages noel-1`, `tools/stage-map.ts noel-1` or `noel:17`, `test/stage/seeds.ts noel 0 10`, `test/stage/fixed.ts noel-1`, `tools/medals.ts --one noel-1`.
 
