@@ -28,7 +28,7 @@ import { LATER, type Later } from '../stage/places.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
 import type {
-  CareerView, HudFrame, PhotoParams, PrivateerView, ReplayCommand, ReplayFrame, ResultsData, SplitEvent, StartOptions, UIScreen,
+  CareerView, HudFrame, PhotoParams, PrivateerView, ReplayCommand, ReplayFrame, ResultsData, RwcView, SplitEvent, StartOptions, UIScreen,
 } from '../ui/types.ts';
 import type { Entry } from '../net/table.ts';
 import { Signal } from '../net/wire.ts';
@@ -43,6 +43,7 @@ import { keep, putAway } from './keep.ts';
 import { Lesson } from './lesson.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
 import { Privateer, type Toll } from './privateer.ts';
+import { Season } from './rwc.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
@@ -54,7 +55,7 @@ import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, ty
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
 
 /** pages that show the chosen car in the garage; behind the others lies the landscape */
-const HOME = new Set<UIScreen>(['who', 'menu', 'career', 'privateer', 'two', 'ready', 'garage', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
+const HOME = new Set<UIScreen>(['who', 'menu', 'career', 'privateer', 'rwc', 'two', 'ready', 'garage', 'setup', 'stickers', 'shop', 'cups', 'prize', 'present', 'options', 'howto', 'pad', 'help']);
 /** and those on which one walks round it */
 const ROUND = new Set<UIScreen>(['garage', 'stickers', 'prize']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
@@ -114,6 +115,7 @@ class Rally {
   private readonly carMedals = new CarMedals(() => this.records.store, this.records);
   private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car));
   private readonly career = new Career(this.purse, () => this.records.store);
+  private readonly season = new Season(STAGES, this.purse, () => this.records.store);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
   private readonly privateer = new Privateer(() => this.records.store);
   private house: Settings | null = null; private motor: Motor | null = null; private owned: Owned | null = null; private bare: string[] = []; private bruises = 0; private readonly fumes: [number, number] = [0, 0]; private newsAt = 0;
@@ -245,7 +247,8 @@ class Rally {
       purse: this.purse, medals: this.carMedals,
       career: this.careerView(),
       privateer: this.privateerView(),
-      resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.carMedals.reset(); this.career.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
+      rwc: this.rwcView(),
+      resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.carMedals.reset(); this.career.reset(); this.season.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => { if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options); },
       quit: to => this.quit(undefined, to),
@@ -258,7 +261,8 @@ class Rally {
       screenChanged: screen => this.screenChanged(screen),
       doors: open => { this.doors = open; },
       fitting: part => { this.fitting = part; },
-      ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); }, // its files set off while one still looks at the car
+      ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); // its files set off while one still looks at the car
+        if (this.current && !this.building && this.settings.quality !== 'low' && !((navigator as { deviceMemory?: number }).deviceMemory! < 8)) this.stages.foresee(factsOf(spec.place)?.lap ? spec : null); }, // and a long lap, which takes twice as long as the others, is begun already
       honk: kind => this.audio.honk(kind),
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
       hello: who => this.audio.hello(who),
@@ -425,7 +429,7 @@ class Rally {
   private screenChanged(screen: UIScreen): void {
     putAway();
     const old = this.screen;
-    this.screen = screen;
+    this.screen = screen; if (screen === 'menu') this.stages.foresee(null);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
     if (screen === 'garage') { this.world?.drive(null); this.world?.fetchCars(); }
     else if (old === 'garage' && this.phase !== 'menu' && this.settings.car !== this.activeCar) { this.world?.drive(this.activeCar); this.ui.toast('Your new car is ready. Start again to drive it.'); }
@@ -437,7 +441,11 @@ class Rally {
   /** the test or rally of the career that is being driven */
   private get job(): string | null { return this.requested?.options.career ?? null; }
   /** the page this run was started from */
-  private get door(): 'privateer' | 'career' | 'menu' { return this.hired ? 'privateer' : this.job ? 'career' : 'menu'; }
+  private get door(): 'privateer' | 'career' | 'rwc' | 'menu' { return this.hired ? 'privateer' : this.job ? 'career' : this.requested?.options.rwc !== undefined ? 'rwc' : 'menu'; }
+  private rwcView(): RwcView {
+    const s = this.season, take = () => { const car = s.on?.car; if (car && car !== this.settings.car) this.applySettings({ ...this.settings, car }); };
+    return { roads: s.roads, get on() { return s.on; }, get next() { return s.next; }, get count() { return s.count; }, get won() { return s.won; }, get last() { return s.last; }, begin: car => s.begin(car), giveUp: () => s.giveUp(), enter: () => { s.look(); s.prize(); take(); } };
+  }
   private careerView(): CareerView {
     const c = this.career, take = (car: CarId | null) => { if (car && car !== this.settings.car) this.applySettings({ ...this.settings, car }); };
     return {
@@ -484,7 +492,7 @@ class Rally {
 
   private async start(spec: StageSpec, options: StartOptions): Promise<void> {
     if (!options.privateer) this.undress();
-    this.allow();
+    this.allow(); const mine = options.rwc !== undefined && this.season.on?.car; if (mine && mine !== this.settings.car) this.applySettings({ ...this.settings, car: mine }); // also when somebody has looked at another one on the way
     this.requested = { spec, options };
     const request = ++this.request, other = !!this.building && !sameStage(this.building, spec), here = !!this.current && !this.worldBusy && sameStage(this.current.stage.spec, spec);
     if (other) this.stages.drop();
@@ -664,7 +672,7 @@ class Rally {
   /** Something has happened that is worth a word when there is time for it */
   private remark(kind: Remark): void { if (this.settings.coDriver !== 'off' && this.phase === 'running') this.calls?.remark(kind, this.clock); }
 
-  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'menu' = two ? 'two' : this.door): void {
+  private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'rwc' | 'menu' = two ? 'two' : this.door): void {
     if (this.hired && this.phase === 'running') this.privateer.retire(this.toll);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     if (two || this.against) { void this.world?.rival(null); this.vehicle?.meet(null); }
@@ -923,6 +931,7 @@ class Rally {
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
     const mine = this.results.car = job ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
     const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, (mine?.coins ?? 0) + (first ? PLATINUM_PAY : 0));
+    const { rwc } = this.requested!.options; if (rwc !== undefined) this.results.rwc = this.season.finish(rwc, spec, this.activeCar, time, stage.medals.gold) ?? undefined;
     this.audio.music('results');
     if (isRecord && (medal || record)) this.tell(['newrecord'], true); else if (medal || won) this.tell(['praise' + (Math.floor(time * 10) % 6 + 1)], true);
     if (this.duel?.racing) { this.duel.done(time); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
@@ -1157,7 +1166,7 @@ class Rally {
     if (!live && !foreground && !document.hidden && this.skipped++ % 4) { this.world?.idle(); return; } // somebody is using another window: fewer pictures are enough
     if (foreground) this.skipped = 0;
     this.rev(dt, stamp, foreground); if (this.showHome(dt)) return;
-    if (!this.vehicle || this.worldBusy || !this.current || !this.rig) { this.world?.idle(); return; }
+    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.screen === 'loading' && this.stages.busy) { this.world?.idle(); return; } // nobody sees through the loading page, and the road is made sooner
     this.events.length = 0;
     const replay = this.phase === 'replay';
     const activeScreen = this.phase === 'menu' ? this.screen !== 'loading'

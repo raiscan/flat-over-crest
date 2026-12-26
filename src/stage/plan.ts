@@ -19,16 +19,17 @@ export function tryRoute(spec: StageSpec, land: Land, run: number): Candidate | 
 }
 
 /** the road of a place that has only one, drawn by hand */
+export const isDrawn = (spec: StageSpec): boolean => !!(LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn;
 export function drawnRoad(spec: StageSpec, land: Land): Candidate | null { const d = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn; return d ? { track: buildTrack(spec, land, d.route()), score: 0, notes: 'drawn by hand', run: 0 } : null; }
 
 /** forest tracks that leave the road at a junction, and wide places where people can park and timber can lie */
 function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
   const pools = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.water?.(spec, land, track) ?? [];
   const rng = new Rng(spec.seed, 4242), r = track.road, branches: Branch[] = [], laybys: Plan['laybys'] = [], P = PLACE[spec.place], used: number[] = pools.map(p => p.s), burns = findBurns(spec, land, track); if (P.fire) wade(land, track, burns);
-  const free = (s: number, gap: number) => used.every(u => Math.abs(u - s) > gap) && burns.every(b => Math.abs(b.s - s) > 45), want = P.like === 'col' ? 2 : Math.min(16, Math.round(r.length / 650));
+  const drawn = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn, free = (s: number, gap: number) => used.every(u => Math.abs(u - s) > gap) && burns.every(b => Math.abs(b.s - s) > 45), want = P.like === 'col' ? 2 : Math.min(16, Math.round(r.length / 650));
   const calm = (s: number, w: number) => { for (let i = -w; i <= w; i += 3) if (Math.abs(r.k[clamp(s + RUN_UP + i, 0, r.count - 1)]) > 0.02) return false; return !track.jumps.some(j => Math.abs(j.s - s) < 70); };
   for (let t = 0; t < 220 && branches.length < want; t++) {
-    const s = Math.round(rng.range(90, r.length - 120)), side = rng.chance(0.5) ? -1 : 1, i = s + RUN_UP; if (!free(s, 260) || !calm(s, 14)) continue;
+    const s = Math.round(rng.range(90, r.length - 120)), side = rng.chance(0.5) ? -1 : 1, i = s + RUN_UP; if (!free(s, 260) || !calm(s, 14) || drawn && !drawn.track(s)) continue;
     // leaves at 50 to 80 degrees and bends away
     const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), half = side < 0 ? r.halfL[i] : r.halfR[i], n = 58, x = new Float32Array(n), y = new Float32Array(n), z = new Float32Array(n), psi = new Float32Array(n);
     let X = r.x[i] + cs * side * (half - 1.2), Z = r.z[i] - sn * side * (half - 1.2), A = r.psi[i] - side * rng.range(0.85, 1.35) * (rng.chance(0.75) ? 1 : 1) + 0, Y = r.y[i] + r.bank[i] * side * (half - 1.2) - 0.03, bend = rng.range(-0.018, 0.018), slope = 0, ok = true, worst = 0;
@@ -41,7 +42,7 @@ function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
     if (!ok || worst > (P.tarmac ? 4 : 2.6)) continue; branches.push({ count: n, x, y, z, psi, half: 1.75, s, side }); used.push(s);
   }
   for (let t = 0; t < 160 && laybys.length < Math.min(24, Math.round(r.length / 500)); t++) {
-    const s = Math.round(rng.range(120, r.length - 140)), side = rng.chance(0.5) ? -1 : 1; if (!free(s, 170) || !calm(s, 20)) continue;
+    const s = Math.round(rng.range(120, r.length - 140)), side = rng.chance(0.5) ? -1 : 1; if (!free(s, 170) || !calm(s, 20) || drawn && !drawn.park(s)) continue;
     const i = s + RUN_UP, cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), half = side < 0 ? r.halfL[i] : r.halfR[i], h = landHeight(land, r.x[i] + cs * side * (half + 5), r.z[i] - sn * side * (half + 5)); if (Math.abs(h - r.y[i]) > 0.8) continue;
     laybys.push({ s, side, len: rng.range(9, 14), wide: rng.range(3.5, 5.5) }); used.push(s);
   }

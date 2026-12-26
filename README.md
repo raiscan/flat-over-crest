@@ -21,6 +21,7 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
 - **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
+- **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 - **Real cars**, if you like: every engine and gearbox as the car it salutes had it, with the weight where it belongs, and then some are slow.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.
@@ -53,7 +54,7 @@ It has saved games of its own, apart from those in your browser, and "Quit" in t
 |---|---|
 | `bun run build` | `dist/web` for hosting, `dist/offline` and `dist/Flat-Over-Crest.zip` to double-click (the zip needs python3, on Windows nothing) |
 | `bun run check` | types |
-| `bun test` | the tests; some generate whole stages and need a few minutes and about 6 GB of memory. `bun test test/ui test/game` is quick |
+| `bun run test` | the tests: every file in a process of its own, several at once, and the types beside them. All of them need a few minutes and up to 5 GB of memory; `bun run test test/ui test/game` takes seconds |
 | `bun tools/shaders.ts` | every shader through the compiler, half a second (needs `glslangValidator`) |
 
 ## Two players

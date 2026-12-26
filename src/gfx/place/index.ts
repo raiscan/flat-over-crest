@@ -39,7 +39,7 @@ export interface LaterLook {
   herds: Herd[]; birds: Life;
   /** what the people wear: assets/props/crowd-<crowd>.glb; whose houses stand here: assets/props/homes-<homes>.glb */ crowd: 'wet' | 'warm' | 'snow'; homes: string; /** how far spring has come: 0 = last year's straw stands between the blades, 1 = young green everywhere */ fresh?: number;
   /** a set of models of its own, assets/props/<things>.glb with nodes "<name>/0" (near), "/1", "/2" (far), and its picture assets/props/<things>.webp; without a picture they use the common one */
-  things?: { models: string; picture?: string; /** metres from which one still sees a thing; without it 870 for large ones. `people` and `rest`: at least so far for people, and for everything that has no line of its own */ reach?: Record<string, number> };
+  things?: { models: string; /** and a second file of the same kind */ also?: string; picture?: string; /** metres from which one still sees a thing; without it 870 for large ones. `people` and `rest`: at least so far for people, and for everything that has no line of its own */ reach?: Record<string, number> };
   /** its own grass: metres the short blades are high, metres the tall ones have more, how densely they stand 0..1, share of seed heads. Without it that of the place it is `like`. The colours are those of a plain of straw */ verge?: [number, number, number, number];
   /** grass grows in round cushions with bare ground between them (SPINIFEX in place/red.ts) */ clumps?: true;
   /** turns a thing the generator put down (a type that src/gfx/props/layout.ts does not know) into models; without it the model is called like the type */

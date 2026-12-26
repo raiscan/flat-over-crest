@@ -11,6 +11,7 @@ import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, delta, distance, medalWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
 import { RouteMap } from './route.ts';
+import { rwcLine } from './rwc.ts';
 import { Shots, rivalry } from './stages.ts';
 
 export const RACE_CSS = css`
@@ -191,7 +192,7 @@ export class ResultsScreen implements Screen {
   data: ResultsData | null = null;
   /** the medal of the road, as it is shown */ private road: Shown | null = null;
   private bits: HTMLElement | null = null;
-  constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; replay: () => void; retry: () => void; quit: () => void }) {
+  constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; /** the next road of the RWC, or its trophy */ season: () => void; replay: () => void; retry: () => void; quit: () => void }) {
     this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     this.bar.el.style.setProperty('--i', '10');
     this.el = h('div', 'foc-screen foc-results', h('div', 'foc-shade full'), this.safe);
@@ -206,11 +207,12 @@ export class ResultsScreen implements Screen {
       if (next && times[next] > 0) el.appendChild(h('small', '', `${delta(d.time - times[next]).replace('+', '')} s from ${next}`)); return el;
     }, { car, platinum } = d, road = platinum && d.time <= platinum.time ? 'platinum' : d.medal; this.road = road;
     const top = h('div', 'top',
-      h('div', 'foc-label sig rise', `${whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
+      h('div', 'foc-label sig rise', `${d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
       car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, 'car'), inWords(car.medal, car.medals, 'Car'))
         : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), inWords(d.medal, d.medals)),
       d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
     if (d.rival) { const { name, won, by } = d.rival; top.appendChild(h('div', 'record rise' + (won ? '' : ' lost'), won ? `You beat ${name}!  \u00b7  ${by.toFixed(1)} s` : `${name} was ${by.toFixed(1)} s quicker`)); if (won && name === rivalry.who.name) rivalry.next(); }
+    if (d.rwc) top.appendChild(h('div', 'record rise' + (d.rwc.gold ? '' : ' lost'), rwcLine(d.rwc)));
     if (platinum?.first) top.appendChild(h('div', 'record rise', 'A secret medal: platinum!'));
     if (car?.golden) top.appendChild(h('div', 'record rise', 'Gold on every road! A golden sticker'));
     top.children[1]?.setAttribute('style', '--i:2'); top.children[2]?.setAttribute('style', '--i:5'); top.children[3]?.setAttribute('style', '--i:6');
@@ -246,10 +248,13 @@ export class ResultsScreen implements Screen {
     if (small.length) targets.appendChild(h('div', 'foc-label small', small.join('  \u00b7  '))).setAttribute('style', 'margin-top: calc(var(--u)*22)');
 
     const prize = d.reward?.cups.some(c => c.car), next = d.next, actions = [{ label: 'Try again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: this.on.quit }];
+    if (d.rwc) { actions[2] = { label: 'RWC', act: this.on.quit }; if (d.rwc.gold) actions.unshift({ label: d.rwc.next ? 'Next road' : 'Your trophy!', act: this.on.season }); this.bar.set(actions); }
+    else {
     if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });
     if (prize) actions.unshift({ label: 'Your prize!', act: this.on.quit }); // it waits at the menu's door
     // after a medal the natural next step is the next stage; without one it is another go
     this.bar.set(actions, prize || !next || (d.rival ? d.rival.won : d.medal) ? 0 : 1);
+    }
 
     this.bits?.remove(); this.bits = platinum?.first ? this.el.appendChild(confetti(70)) : null;
     this.safe.append(pageHead(d.rival?.won ? 'You won the race!' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);

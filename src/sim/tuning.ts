@@ -622,6 +622,8 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
     tyres: rubber,
     steering: wheel,
     driver: { ...driver, ...delta.driver },
+    // Whoever helps in the bends goes by the best driver. That one never plans for more than cruise+sprint, not on a straight either; a real car is quicker than that, and there the help has no business.
+    guard: (real && delta.real) || spec.fan ? { ...driver, ...delta.driver, sprint: 200 } : undefined,
     electric: spec.electric ? { ...motors, ...delta.electric } : null,
     aero: delta.aero ? { ...aero, ...delta.aero, ...(real && delta.real?.aero) } : null,
   };

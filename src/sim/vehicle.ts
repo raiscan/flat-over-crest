@@ -36,7 +36,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
-  const ace = createBot(stage,1,id,tuning);
+  const ace = createBot(stage,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
   const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
   const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);

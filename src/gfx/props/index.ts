@@ -252,7 +252,7 @@ export function createProps(r: Renderer): Props {
       if (layout.props.some(p => p.mode !== Motion.Person && p.model !== 'barn' && p.model !== 'cabin')) stageFiles.push(loadGLB('props/dressing.glb'));
       if (layout.props.some(p => p.model === 'barn' || p.model === 'cabin')) stageFiles.push(loadGLB('props/homes-' + (look?.homes ?? stage.spec.place) + '.glb'));
       if (layout.people.length) stageFiles.push(loadGLB('props/crowd-' + crowdWardrobe(stage.spec.place) + '.glb'));
-      const img = fetchImage('props/surfaces.webp'), ownModels = things ? loadGLB(`props/${things.models}.glb`) : Promise.resolve([]), ownPicture = things?.picture ? fetchImage(`props/${things.picture}.webp`) : Promise.resolve(null);
+      const img = fetchImage('props/surfaces.webp'), ownModels = things ? Promise.all([things.models, things.also].flatMap(f => (f ? [loadGLB(`props/${f}.glb`)] : []))).then(l => l.flat()) : Promise.resolve([]), ownPicture = things?.picture ? fetchImage(`props/${things.picture}.webp`) : Promise.resolve(null);
       let done = 0;
       const people = layout.people.length ? fetchImage('props/people.webp') : Promise.resolve(null);
       const pending = await Promise.allSettled([img, people, ownPicture, ownModels, ...stageFiles.map(async file => {
