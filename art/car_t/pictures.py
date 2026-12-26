@@ -23,15 +23,15 @@ def livery_mask():
     lines = []
     for k in range(4):                                                       # feathers: each a pale line that starts at the shoulder and runs out over the wheel
         a = [(-.30 - .16 * k - (1.72 - .13 * k) * u, .640 + .034 * k + (.085 - .012 * k) * math.sin(u * 2.5) - .135 * u ** 1.6) for u in (i / 24 for i in range(25))]; w = lambda i: .0052 * min(1, i / 5) * (1 - .55 * i / 24); lines.append(([(y, z + w(i)) for i, (y, z) in enumerate(a)] + [(y, z - w(i)) for i, (y, z) in reversed(list(enumerate(a)))], TWO))
-    crease = lambda y: float(D._crest(y)) - .050 - .030 * float(D.step(1.6, 2.2, y)); fy = [2.62 - .05 * k for k in range(38)]; cowl = [([(y, crease(min(y, 2.40)) + .004) for y in fy] + [(.77, .08), (2.62, .08)], TWO)]; spots = []      # in front the crease parts the two colours
-    for row in range(8):
-        y = 2.32 - .05 * (row % 2)
-        while y > 1.02:
-            z = crease(y) - .060 - .044 * row
-            if z > .175 and math.hypot(y - D.YW, z - D.RT) > D.RF + .035: spots.append(([(y + .024, z), (y + .008, z + .0075), (y - .010, z + .0075), (y - .024, z + .002), (y - .010, z - .0075), (y + .008, z - .0075)], ONE))
+    crease = lambda y: float(D._crest(y)) - .050 - .030 * float(D.step(1.6, 2.2, y)); fy = [2.62 - .02 * k for k in range(39)]; cowl = [([(y, max(.10, crease(min(y, 2.44)) - .030)) for y in fy] + [(fy[-1], .08), (2.62, .08)], TWO)]; spots = []      # ahead of the front wheel it is pale below the crease
+    for row in range(5):
+        y = 2.26 - .046 * (row % 2)
+        while y > 1.90:
+            z = crease(y) - .080 - .044 * row
+            if z > .175: spots.append(([(y + .024, z), (y + .008, z + .0075), (y - .010, z + .0075), (y - .024, z + .002), (y - .010, z - .0075), (y + .008, z - .0075)], ONE))
             y -= .092
     for ch in (R_, L_): ch.zone(im, ((-2.24, .115), (.62, .90)), body + bars + lines, ONE); ch.zone(im, ((.70, .115), (2.62, .86)), cowl + spots, ONE)
-    xs = [k / 30 * 1.03 for k in range(-30, 31)]; T_.zone(im, ((-1.03, 1.95), (1.03, 2.62)), [([(x, 2.215 - .055 * (x / .7) ** 2 + .16 * ss(.55, .80, abs(x))) for x in xs] + [(1.03, 2.66), (-1.03, 2.66)], TWO)], ONE)      # the blade of the wing is pale like the breast
+    xs = [k / 40 * 1.05 for k in range(41)]; H_.zone(im, ((0, 1.95), (1.05, 2.62)), [([(x, 2.205 - .055 * (x / .7) ** 2 + .16 * ss(.55, .80, x)) for x in xs] + [(1.05, 2.66), (0, 2.66)], TWO)], ONE)      # the blade of the wing is pale like the breast
     B_.zone(im, ((-1.03, .115), (1.03, .60)), [([(-1.03, .08), (-1.03, .345), (1.03, .345), (1.03, .08)], TWO)], ONE)
     save_mask(im)
 
@@ -45,7 +45,7 @@ def falcon(s, col=(*CREAM, 255)):
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); b = board(DOOR_WH, 'RALLY WORLD CUP', '242 MPH IN A DIVE', AMBER); f = board(NOSE_WH, 'UPDRAUGHT', 'NO SEEDS, THANKS', AMBER); bird = falcon(400)
     for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, sign('MOUSE & VOLE', 60, W, (24, 24, 27, 255), CBI), .130, .2500, h=.034)
-    T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); T_.paste(im, bird, 0, 1.830, h=.180, rot=180); T_.paste(im, text_img('PEREGRINE', 150, W, XBI, stroke=12, stroke_fill=K, track=70), 0, -2.1150, h=.150)      # the name lies on the ducktail and is read from behind
+    T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); T_.paste(im, bird, 0, 1.830, h=.180, rot=180); T_.paste(im, text_img('PEREGRINE', 150, W, XBI, stroke=12, stroke_fill=K, track=70), 0, -2.0850, h=.122)      # the name lies on the ducktail and is read from behind
     save_decals(im)
 
 

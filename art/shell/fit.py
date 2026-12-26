@@ -32,7 +32,12 @@ def bolted(sharp=38):
             side = P[Q].mean(1)[:, 0] > 0
             for tag, k in (('R', side), ('L', ~side)) if '?' in node else (('', side | True),):
                 if k.any(): N.setdefault(node.replace('?', tag), []).append(((P, Q[k]), mat, *colour))
-    for node, ms in N.items(): b = MB(node); [raw(b, *m) for m in ms]; b.done(sharp=sharp)
+    for node, ms in N.items():
+        b = MB(node)
+        for m in ms:
+            raw(b, *m)
+            if node == 'spoiler' and m[1] != 'paint': b.orient_last(lambda c: Vector((0, -.3, -1)))      # its underside is an open sheet: it looks down, and back when it stands up
+        b.done(sharp=sharp)
 
 
 def wheels():

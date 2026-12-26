@@ -8,7 +8,7 @@ NODE_MATRIX = {}
 SPAL = {'suit': (0.25, 0.75), 'black': (0.625, 0.125), 'white': (0.75, 0.375), 'red': (0.875, 0.125)}
 VINYL, MID, SIDE, LINING, HIDE, CARPET = LEATHER, px(0, 320, 1024, 416, 2), px(0, 416, 1024, 512, 2), SUEDE, TAN, px(0, 800, 1024, 896, 2)
 EP = {n: ((i + .5) / 16, 1 - 913 / 1024) for i, n in enumerate(('pillar', 'down', 'biscuit', 'tea', 'scarlet', 'ink', 'jam', 'tape', 'sugar', 'note', 'amber', 'rubber', 'chalk', 'grey', 'blue', 'gold'))}
-DY, DZ = .330, .7300                                                         # where the instruments stand
+DY, DZ = .330, .7080                                                         # where the instruments stand
 DIALS = {'needle_rpm': (0, DZ, .0560), 'needle_speed': (.1010, DZ - .012, .0370)}; BOOST = (-.1010, DZ - .012, .0370)
 def pod(x, z): return facing((x, DY - (DZ - z) * math.tan(rad(16)), z), 16)
 
@@ -25,7 +25,7 @@ def seat(b): bucket(b, 0, MID, SIDE, EP['amber'], K=[(.190, .330, .160, .020), (
 
 
 def dashboard(b):
-    xs = np.linspace(-1, 1, 21); w = lambda y: float(K.Curve((.80, .200), (.30, .258), (-.20, .272))(y)) + .012; bulge = lambda x: .060 * (1 - min(1, abs(x) / .165) ** 4)      # a low shelf that rises over the dials
+    xs = np.linspace(-1, 1, 21); w = lambda y: float(K.Curve((.80, .200), (.30, .258), (-.20, .272))(y)) + .012; bulge = lambda x: .050 * (1 - min(1, abs(x) / .165) ** 4)      # a low shelf that rises over the dials
     b.grid([[(u * w(y), y, z + bulge(u * w(y)) * k) for u in xs] for y, z, k in ((.86, .668, 0), (.60, .706, .55), (.40, .728, 1), (.335, .732, 1.05), (.318, .728, 1.05), (.316, .716, 1.0), (.345, .700, .9), (.36, .62, 0), (.37, .56, 0))], 'interior').orient_last(lambda c: Vector((0, -.4, 1)) if c.z > .725 else Vector((0, -1, .1))).pal(EP['ink'])
     M = pod(0, DZ); o = smooth([(-.146, -.026), (-.142, .018), (-.100, .034), (-.058, .050), (0, .0625), (.058, .050), (.100, .034), (.142, .018), (.146, -.026), (.100, -.052), (0, -.0650), (-.100, -.052), (-.146, -.026)], 52)[:-1]; slab(b, M, [tuple(p) for p in o], -.050, -.0005, 'interior', IP['black'], bevel=.003)
     for (x, z, r), face in ((DIALS['needle_rpm'], D_TACH), (DIALS['needle_speed'], D_SPEED), (BOOST, D_SM[0])): dial(b, pod(x, z), r, face, ring='gun', segs=40, depth=.008, k=1.08)

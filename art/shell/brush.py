@@ -1,6 +1,7 @@
 """Brushes for the pictures of the cars with a smooth skin (plain Python with Pillow), on top of those of ../car_p/textures.py. A car's own pictures.py sets FOC_CAR and the search path, and says `from brush import *`."""
 import textures as TX
 from textures import *
+H_ = Chart('H')                                                             # the half plan, if the car has one (layout.py)
 ONE, TWO, THREE = (255, 0, 0), (0, 255, 0), (0, 0, 255)                     # the three colours of the car
 
 
