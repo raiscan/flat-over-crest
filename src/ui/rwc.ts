@@ -2,7 +2,7 @@
 
 import { CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
 import { factsOf } from '../shared/places.ts';
-import { mayEnter, prizeCar, tooSlow, type RwcResults } from '../shared/rwc.ts';
+import { PRIZE_CAR, mayEnter, tooSlow, type RwcResults } from '../shared/rwc.ts';
 import { ActionBar, Prompts, cycle, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { PurseTag, confetti } from './cups.ts';
 import { css } from './css.ts';
@@ -81,10 +81,10 @@ export class RwcScreen implements Screen {
       host.preview(next).then(q => { if (rwc.next === next && !gold.firstChild) add(gold, [medalDisc('gold') as unknown as Node, stageTime(q.medals.gold), best === best ? h('small', '', `Your best: ${stageTime(best)}`) : null]); }, () => { /* the page works without */ });
       this.bar.set([{ label: 'Drive', act: () => { const plan = rwcPlan(ctx); if (plan) ctx.ready(plan); } }, { label: 'Give up', act: () => { this.asked = true; this.draw(); } }]);
     } else {
-      const car = ctx.settings().car, slow = tooSlow(car, ctx.settings().real), prize = prizeCar(), mine = !!prize && !CAR_SPEC[prize].soon && host.purse.has(`car:${prize}`);
+      const car = ctx.settings().car, slow = tooSlow(car, ctx.settings().real), { name: prize, soon } = CAR_SPEC[PRIZE_CAR];
       add(this.main, [h('div', 'foc-label sig', 'Rally World Cup'), h('div', 'name foc-shadow', won ? 'You won the RWC!' : 'RWC'),
-        p(won && last ? `All ${all} roads in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} roads, one after the other. One car for all of them. You need gold on every road!`),
-        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. A quicker car would be better.` : won ? prize && !mine ? `Your ${name(prize)} is still being built. You will get it!` : '' : `The prize: a big trophy and ${prize ? `the ${name(prize)}!` : 'a secret car!'}`, slow ? 'slow' : '')]);
+        p(won && last ? `All ${all} roads in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} roads with one car, and gold on every one!`),
+        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : '')]);
       this.bar.set([{ label: won ? 'A new season' : 'Start', act: () => { if (rwc.begin(ctx.settings().car)) this.enter(); } }]);
     }
     const several = !on && this.cars().length > 1, chev = (way: 'left' | 'right') => { const b = h('button', 'chev', icon(way)); b.type = 'button'; b.addEventListener('click', () => this.swap(way === 'left' ? -1 : 1)); return b; };

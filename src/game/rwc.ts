@@ -1,6 +1,6 @@
 /** How far somebody is in the RWC (rules: src/shared/rwc.ts). Kept in the browser beside the times and the purse, after every road. */
 import { CARS, CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
-import { mayEnter, prizeCar, season, type RwcResults } from '../shared/rwc.ts';
+import { PRIZE_CAR, mayEnter, season, type RwcResults } from '../shared/rwc.ts';
 import type { Purse } from './purse.ts';
 
 const KEY = 'foc.v1.rwc';
@@ -42,7 +42,7 @@ export class Season {
     return { road: at + 1, of: this.roads.length, gold: time <= gold, short: Math.max(0, time - gold), next: this.next };
   }
   /** hands out the car that comes with the trophy, once; also later, if it was still being built */
-  prize(): CarId | null { const car = prizeCar(); if (!this.won || !car || CAR_SPEC[car].soon || this.purse.has(`car:${car}`)) return null; this.purse.give(car); return car; }
+  prize(): void { if (this.won && !CAR_SPEC[PRIZE_CAR].soon && !this.purse.has(`car:${PRIZE_CAR}`)) this.purse.give(PRIZE_CAR); }
 
   reset(): void { this.on = this.last = null; this.won = 0; this.count++; this.save(); }
 }

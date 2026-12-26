@@ -60,7 +60,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
   const blocked = (x: number, z: number, r: number) => { for (const q of squares.size && r <= 8 ? squares.get(sq(Math.floor(x / SQ), Math.floor(z / SQ))) ?? [] : keepClear) if ((q.x - x) ** 2 + (q.z - z) ** 2 < (q.r + r) ** 2) return true; return false; };
   const onBranch = (x: number, z: number, r: number) => { for (const b of plan.branches) { if ((b.x[0] - x) ** 2 + (b.z[0] - z) ** 2 > 90 * 90) continue; for (let i = 0; i < b.count; i += 2) if ((b.x[i] - x) ** 2 + (b.z[i] - z) ** 2 < (b.half + r) ** 2) return true; } return false; };
   /** the lap has walls and houses all along: no leaf may reach into them, and nothing grows on gravel (`hit` is where it would stand) */
-  const built = later?.drawn ? new Built(out.segments) : null, barred = (s: Species, x: number, z: number, scale: number) => !!built && (hit.surface === Surface.Gravel || hit.surface === Surface.Tarmac || built.touches(x, z, reachOf(s, scale)));
+  const built = later?.drawn ? new Built(out.segments) : null, soaked = (x: number, z: number) => { if (!built || !land.coast) return false; ground.sample(x, z, hit); return hit.y < land.coast.level + land.coast.dry || hit.surface === Surface.Sand; }, barred = (s: Species, x: number, z: number, scale: number) => !!built && (soaked(x, z) || hit.surface === Surface.Gravel || hit.surface === Surface.Tarmac || built.touches(x, z, reachOf(s, scale)));
   /** metres beyond the road's edge that must stay free of anything solid */
   const margin = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); let k = 0; for (let q = -12; q <= 12; q += 6) { const v = road.k[clamp(i + q, 0, road.count - 1)]; if (Math.abs(v) > Math.abs(k)) k = v; } const outside = k * d > 0; return Math.abs(k) > 0.004 && outside ? 2.6 : 1.7; };
   const wideL = widest(road.halfL), wideR = widest(road.halfR), edgeAt = (s: number, d: number) => { const i = clamp(Math.round(s - road.s0), 0, road.count - 1); return Math.abs(d) - (d < 0 ? wideL[i] : wideR[i]); };
@@ -96,7 +96,7 @@ export function scatter(c: Carver, ground: Ground, keepClear: Zone[], out: Colle
     const lone = S.open.length > 0 && (stand === Stand.Felled || (list === S.pine && (front || dens < 0.52 || !closed(x, z, h0))) || (list === S.spruce && (front || dens < 0.3)));
     if (lone) list = S.open; if (!list.length) return; const s = pick(list, lone ? 0.68 * hash01(Math.floor(x / 27), Math.floor(z / 27), seed + 80) + 0.32 * r4 : r4);
     let scale = s.scale[0] + (s.scale[1] - s.scale[0]) * r5; if (edgeTree) scale *= 0.88; if (near > 500) scale *= 1.12;
-    if (near < 60 && barred(s, x, z, scale)) return;
+    if (near < 60 ? barred(s, x, z, scale) : soaked(x, z)) return; // also the trees of the fields end where the sea begins
     // trees at the edge reach for the light over the road
     let lx = (hash01(u, v, seed + 76) - 0.5) * 2 * s.lean, lz = (hash01(u, v, seed + 77) - 0.5) * 2 * s.lean;
     if (edgeTree && near < 60) { const i = clamp(Math.round(hit.s - road.s0), 0, road.count - 1), side = hit.d < 0 ? 1 : -1, tilt = s.lean * 0.9 + 0.012, tx = dcos(road.psi[i]) * side * tilt, tz = -dsin(road.psi[i]) * side * tilt; lx += tz; lz -= tx; }

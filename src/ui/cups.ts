@@ -4,7 +4,7 @@ import { CARS, CAR_SPEC, FIRST, OPEN, type CarId, type StageSpec } from '../cont
 import { LEVELS, wonIn } from '../shared/career.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { CUPS, CUP_PAY, PRIZE, SECRET, gradeOf, type CupId, type Reward } from '../shared/prizes.ts';
-import { prizeCar } from '../shared/rwc.ts';
+import { PRIZE_CAR } from '../shared/rwc.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput } from './types.ts';
 import { plate } from './career.ts';
@@ -217,7 +217,7 @@ export class PrizeScreen implements Screen {
     this.car = car ?? null; if (!car) { this.ctx.open(host.career.away !== null ? 'career' : 'menu'); return; }
     const id = CUPS.find(c => PRIZE[c] === car), level = wonIn(car), spec = CAR_SPEC[car], inside = host.career.away !== null;
     const [pic, head, line, label] = id ? [trophy(host.purse.cups[id]), CUP_NAME[id], 'You won it! And with it comes \u2026', 'Your new car!']
-      : spec.fan ? [...(car === prizeCar() ? [globe(), 'Rally World Cup'] as const : [darkCar(car), SECRET] as const), 'You won it! And with it comes \u2026', 'Your new car!'] as const
+      : spec.fan ? [...(car === PRIZE_CAR ? [globe(), 'Rally World Cup'] as const : [darkCar(car), SECRET] as const), 'You won it! And with it comes \u2026', 'Your new car!'] as const
       : level ? [trophy(host.career.grade(level.rally.id)), level.rally.name, 'You won it! And the farmer has something for you \u2026', 'Your new car!'] : [plate(LEVELS[0]!), 'Your career', 'Every champion starts small \u2026', 'Your first car!'];
     this.words = [line, label]; clear(this.won); add(this.won, [pic, h('div', 'foc-h1', head), h('p', '', line)]);
     clear(this.show); add(this.show, [h('div', 'foc-label foc-shadow', label), h('b', '', spec.name), h('p', '', spec.line)]);
