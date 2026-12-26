@@ -40,5 +40,7 @@ export const REF: Record<string, readonly number[]> = {
   'random-career-wr4': [174.43, 154.18, 151.37, 141.83, 140.03],
   'random-career-wr5': [170.48, 147.17, 144.77, 144.63, 143.03],
   'soggy-1': [65.65, 57.93, 57.13, 56.04, 55.35],
+  'moose-1': [62.81, 54.62, 53.71, 52.74, 51.97],
+  'croc-1': [67.72, 60.35, 59.86, 58.35, 57.51],
 };
 export const BEST: Record<string, number> = { c4: 21, i1: 41.7, i2: 50.1, w3: 42.3 };
