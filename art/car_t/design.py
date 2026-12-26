@@ -32,10 +32,16 @@ deck = loft(-2.05, -1.600, 0, .800, Curve((-1.6, .806), (-1.8, .816), (-2.05, .8
 FAN = (0, -2.060, .418, .225)                                               # x, y, z, radius of what turns
 pod = loft(-2.090, -1.25, 0, Curve((-1.25, .20), (-1.6, .262), (-2.09, .264)), Curve((-1.25, .62), (-1.6, .680), (-2.09, .682)), .418, .154, nt=2, nb=2, cap=(.012, .40))
 # ---- in front one line from the nose to the wheels: a low wing that sweeps up at its ends and becomes the cowl over each wheel. The cowls stand still and are open on both sides, so that the wheels can turn in them
-shell = loft(.885, 2.460, XW, Curve((2.46, .120), (2.3, .170), (2.0, .200), (1.42, .205), (1.05, .172), (.885, .09)), Curve((2.46, .178), (2.36, .228), (2.2, .345), (2.0, .520), (1.82, .686), (1.64, .796), (1.42, .840), (1.17, .776), (1.0, .632), (.885, .45)),
-             Curve((2.46, .172), (2.3, .185), (1.9, .320), (1.42, .420), (.885, .420)), Curve((2.46, .166), (2.3, .158), (2.0, .150), (1.42, .150), (.885, .30)), nt=Curve((2.46, 2.4), (2.0, 2.8), (1.75, 3.1), (1.42, 3.8), (1.1, 3.2), (.885, 2.4)), nb=4, cap=(.22, .10))      # its tip lies inside the wing
-def wing(x, y, z): yc, c, t = 2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x), .200, .022; return np.sqrt(np.maximum(np.abs(y - yc) - c + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .198 + .016 * (y - yc) / c) ** 2) - t      # round in front and behind, swept back towards its ends
-def front(x, y, z): return meet(meet(join(shell(x, y, z), wing(x, y, z), 1e-4 + .26 * step(2.47, 2.15, y)), .154 - z, .014), x - 1.022, .030)      # softly joined: the end plate is where one becomes the other
+_crest = Curve((2.46, .178), (2.34, .222), (2.18, .322), (2.0, .486), (1.82, .672), (1.64, .794), (1.42, .840), (1.17, .782), (1.0, .670), (.80, .492))
+shell = loft(.790, 2.460, XW, Curve((2.46, .110), (2.3, .155), (2.0, .188), (1.42, .205), (1.05, .150), (.79, .035)), _crest, Curve((2.46, .172), (2.3, .185), (1.9, .320), (1.42, .420), (1.05, .470), (.79, .474)), Curve((2.46, .166), (2.3, .158), (2.0, .150), (1.42, .150), (1.15, .230), (1.0, .360), (.79, .456)),
+             nt=Curve((2.46, 2.4), (2.0, 2.8), (1.75, 3.1), (1.42, 3.8), (1.1, 2.8), (.79, 2.2)), nb=Curve((2.4, 4), (1.42, 4), (1.0, 2.4)), cap=(.05, .10))      # its tip lies inside the wing; behind the wheel it ends in a point
+def FACE(x, y, z):
+    """the outer side of a cowl: slightly hollow below a crease that climbs from the tip of the wing, past the lamp and over the wheel"""
+    zc = _crest(y) - .050 - .030 * step(1.6, 2.2, y); d = zc - z; return x - (.985 - .045 * step(2.0, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34))
+def wing(x, y, z):
+    """a blade: round in front, thin behind, swept back towards its ends"""
+    u = (2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x) - y) / .200; t = .0205 - .0125 * step(-.35, 1.0, u); return np.sqrt(np.maximum(np.abs(u) * .200 - .200 + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .194 - .020 * u) ** 2) - t
+def front(x, y, z): return meet(meet(join(shell(x, y, z), wing(x, y, z), 1e-4 + .24 * step(2.47, 2.15, y)), FACE(x, y, z), .008), .154 - z, .010)      # softly joined: the end plate is where one becomes the other
 
 
 # ---- the ducktail: it closes the back of the car across its whole width. HINGE: y, z; it falls gently to its edge and curls up there
@@ -94,7 +100,7 @@ def ducktail(up):
     """the blade, lying in its recess or turned up about its front edge; its underside has a colour of its own"""
     T, U = [], []
     for k in np.concatenate([np.linspace(0, .80, 11), np.linspace(.84, 1, 7)]):
-        wide = .940 - .050 * k ** 2 - .070 * max(0, (k - .70) / .30) ** 2.6; t, u = [], []      # its outline runs in with that of the flanks and is round at the corners
+        wide = .964 - .062 * k ** 2 - .070 * max(0, (k - .70) / .30) ** 2.6; t, u = [], []      # its outline runs in with that of the flanks and is round at the corners
         for x in np.linspace(-1, 1, 65) * wide:
             d = k * edge(x); h = .055 * max(0, (k - .50) / .50) ** 2; thick = .029 * (1 - .70 * k); c, w = np.cos(up), np.sin(up); turn = lambda a, b: (x, HINGE[0] - .003 + a * c + b * w, HINGE[1] + crown(x) - a * w + b * c); t.append(turn(-d, h - FALL * d)); u.append(turn(-d, h - FALL * d - thick))
         T.append(t); U.append(u)
@@ -115,6 +121,8 @@ def bits():
     add('body/metal_dark', tube([(0, -.68, zt(-.70) - .030), (0, -.72, zt(-.72) - .022), (0, -1.40, zt(-1.40) - .022), (0, -1.44, zt(-1.42) - .030)], (.018, .034, .034, .018), 20)); add('body/cage/gold', *[twin(tube([(.010, y, zt(y) - .012), (.050, y, zt(y) + .004), (.082, y, zt(y) - .020)], .0135, 10)) for y in [-.735 - .163 * k for k in range(5)]])
     # pipes under the ducktail
     add('body/metal_bright/chrome', twin(lathe([(.046, -.16), (.060, -.16), (.062, -.150), (.062, .16)], (.375, -2.060, .628), 1, 40)))
+    # a second narrow blade above the first, with a slot between them: it bends up at its ends and runs out into the cowls
+    xs = np.concatenate([np.linspace(-.715, -.50, 14), np.linspace(-.48, .48, 17), np.linspace(.50, .715, 14)]); rise = lambda x: max(0, (abs(x) - .50) / .215); add('bumper_F/accent', foil(xs, lambda x: .150 - .030 * rise(x), lambda x: (2.262 - .055 * (x / .7) ** 2 - .030 * rise(x), .268 + .125 * rise(x) ** 2.0, .20), .10, -.05))
     # two pillars hold the wing under the nose; arms go to the wheels
     add('body/trim', twin(rings([[(.075 + .010 * k + a, 2.36 + b - .10 * k, .185 + .225 * k) for a, b in ((.009, 0), (.004, .10), (-.004, .10), (-.009, 0), (-.004, -.10), (.004, -.10))] for k in np.linspace(0, 1, 6)])))
     for ya, za, yb, zb in ((1.62, .50, 1.47, .47), (1.12, .54, 1.37, .47), (1.62, .39, 1.45, .28), (1.10, .33, 1.38, .28)): add('body/trim', twin(rings([[(x, y + a, z + b) for a, b in ((.026, 0), (0, .006), (-.026, 0), (0, -.006))] for x, y, z in ((.12, ya, za), (.38, (ya + yb) / 2, (za + zb) / 2), (.64, yb, zb))])))
@@ -143,7 +151,7 @@ def PANELS(label, mid, lo, hi):
     if label == 'brakelamp': return ('lamps', 'lamp_brake', dict(thin=.5, sink=.002, fold=0))
     if label == 'recess': return ('body', 'paint', dict(thin=.20, fold=0, plain=3))
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.09, fold=0))
-    if lo[1] > .80: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
+    if lo[1] > .60: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
     if lo[2] > .66 and abs(mid[0]) < .1 and hi[1] < 1.2: return ('canopy', 'paint', dict(thin=.5))
     return ('body', 'paint', dict(thin=.12))
 
