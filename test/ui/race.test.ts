@@ -27,6 +27,7 @@ test('the page of a race says against whom, and somebody else can be asked for',
 test('one long lap has no second stage but somebody to catch, whether or not a race was asked for', () => {
   const lap = STAGES.find(q => q.id === 'island-1')!, went: (string | undefined)[] = [], page = new StagesScreen({ ...ctx, mind: () => lap } as unknown as Ctx, spec => { went.push(rivalry.against(spec)); });
   rivalry.on = rivalry.hunt = false; page.enter(); expect(told(page)).toContain('On your own'); expect(told(page)).toContain('Catch Dusty Road'); expect(told(page)).not.toContain('Stage 1'); expect(told(page)).toContain('Ghost car'); page.nav('ok');
+  page.nav('right'); expect(told(page)).toContain('Golden evening'); expect(told(page)).toContain('Ghost car');
   page.nav('right'); expect(told(page)).toContain('Race!'); expect(told(page)).toContain('You againstDusty Road'); expect(told(page)).not.toContain('Ghost car'); page.nav('ok'); page.nav('tabR'); expect(told(page)).toContain('Catch Lotta Speed'); page.nav('ok');
   expect(rivalry.on).toBe(false); expect(rivalry.against(STAGES[0]!)).toBeUndefined(); page.nav('up'); expect(told(page)).toContain('Stage 1'); expect(told(page)).toContain('Ghost car'); // the other roads know nothing of it
   page.nav('down'); page.nav('left'); page.nav('ok'); expect(went).toEqual([undefined, 'Dusty Road', 'Lotta Speed', undefined]);

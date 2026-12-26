@@ -11,8 +11,10 @@ import { CAR_PACE } from '../../src/shared/carpace.ts';
 import { suits } from '../../src/shared/fit.ts';
 import { factsOf } from '../../src/shared/places.ts';
 import { createVehicle } from '../../src/sim/index.ts';
+import { Carver } from '../../src/stage/carve.ts';
 import { createGround } from '../../src/stage/ground.ts';
 import { MEASURED, randomStage, stageById, STAGES } from '../../src/stage/index.ts';
+import { makePlan } from '../../src/stage/plan.ts';
 
 /** What is different on one long lap: a flying start after a crash, a rival with a head start, a ghost for 25 kilometres */
 const STEP = 1 / 120, short = testStage(), stage: StageData = { ...short, spec: { ...short.spec, place: 'island' } }, ground = createGround(stage), rule = factsOf('island')!.lap!;
@@ -25,6 +27,11 @@ test('put back at 90 km/h the car rolls on straight and stays on the road', () =
     v.place(5); expect(v.state.speed).toBeCloseTo(0, 6);
   }
 });
+
+test('in the evening it is the same lap: the same road, the same medals, the same record', () => {
+  const day = stageById('island-1')!, dusk = { ...day, look: rule.dusk! }; expect(dusk.look).not.toBe(day.look); expect(knownMedals(dusk)).toEqual(knownMedals(day)); expect(platinumOf(dusk, true)).toBe(platinumOf(day, true)); expect(knownMedals({ ...stageById('glen-1')!, look: 'glen_rain' })).toBeNull();
+  const a = makePlan(day), b = makePlan(dusk); expect(b.track.road.y).toEqual(a.track.road.y); expect(new Carver(b).tile(1, 3, 9).height).toEqual(new Carver(a).tile(1, 3, 9).height); expect(new Carver(b).tile(1, 3, 9).mask).toEqual(new Carver(a).tile(1, 3, 9).mask);
+}, 30000);
 
 test('the thumbs in the garage point at what is quickest here: road tyres, stiff springs, long gears', () => { expect(suits(stageById('island-1')!)).toEqual({ tyres: 'road', springs: 1, gears: 1 }); });
 

@@ -47,7 +47,7 @@ test('no leaf reaches into a wall, nothing grows on gravel or in the sea, houses
   }
   console.log(`${near} plants stand within six metres of a wall`); expect(inWall.slice(0, 12)).toEqual([]); expect(onGravel.slice(0, 12)).toEqual([]); expect(near).toBeGreaterThan(1500);
   // half way between the front of a house and the road, and behind its back
-  const houses = st.props.filter(p => /^(quayhouse|cottage|cabin)/.test(p.type)); let stony = 0; for (const h of houses) { const side = Math.sign(h.d), i = Math.round(h.s - st.road.s0), half = side < 0 ? st.road.halfL[i]! : st.road.halfR[i]!, d = side * (half + 0.9), x = st.road.x[i]! + Math.cos(st.road.psi[i]!) * d, z = st.road.z[i]! - Math.sin(st.road.psi[i]!) * d; const q = g.sample(x, z, hit).surface; if (q === Surface.Gravel || q === Surface.Tarmac) stony++; }
+  const houses = st.props.filter(p => /^(quayhouse|cottage|cabin|terrace|pub)/.test(p.type)); let stony = 0; for (const h of houses) { const side = Math.sign(h.d), i = Math.round(h.s - st.road.s0), half = side < 0 ? st.road.halfL[i]! : st.road.halfR[i]!, d = side * (half + 0.9), x = st.road.x[i]! + Math.cos(st.road.psi[i]!) * d, z = st.road.z[i]! - Math.sin(st.road.psi[i]!) * d; const q = g.sample(x, z, hit).surface; if (q === Surface.Gravel || q === Surface.Tarmac) stony++; }
   expect(houses.length).toBeGreaterThan(150); expect(stony / houses.length).toBeGreaterThan(0.95);
   // nothing but boats and stones stands in the sea or where it washes over the sand
   const coast = coastOf(st.spec), wet: string[] = [], look = (x: number, z: number, what: string) => { if (g.height(x, z) < coast.level + 1.1) wet.push(`${what} at ${g.sample(x, z, hit).s.toFixed(0)}, ${hit.d.toFixed(0)} m to the side`); };
