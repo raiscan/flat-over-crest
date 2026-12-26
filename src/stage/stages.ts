@@ -1,5 +1,6 @@
 import type { LookId, PlaceId, StageSpec } from '../contracts.ts';
-import { OPEN } from '../contracts.ts';
+import { OPEN, RANDOM } from '../contracts.ts';
+import { factsOf } from '../shared/places.ts';
 import { Rng, seedFromText } from '../shared/rng.ts';
 import { LATER, type OldPlace } from './places.ts';
 
@@ -21,6 +22,8 @@ export const EVERY: StageSpec[] = [
 ];
 /** the ones a player can choose */
 export const STAGES: StageSpec[] = EVERY.filter(s => OPEN.includes(s.place));
+/** those whose times the computer works out, for the road and for every car (tools/medals.ts): all but a lap, whose times somebody has thought of */
+export const MEASURED: StageSpec[] = STAGES.filter(s => !factsOf(s.place)?.lap);
 export const stageById = (id: string | undefined): StageSpec | undefined => EVERY.find(s => s.id === id);
 
 const LOOKS_OF: Record<OldPlace, LookId[]> = { glen: ['glen_mist', 'glen_rain', 'glen_break'], jarvi: ['jarvi_evening', 'jarvi_day'], fjell: ['fjell_dusk', 'fjell_night'], col: ['col_storm', 'col_clear'], terra: ['terra_low', 'terra_noon'] };
@@ -34,7 +37,7 @@ const NAMES: Record<OldPlace, [string[], string[]]> = {
 
 /** any text gives a stage; the same text always gives the same one */
 export function randomStage(seedText: string, place?: PlaceId, length?: number, difficulty?: number): StageSpec {
-  const seed = seedFromText(seedText.trim().toLowerCase()), rng = new Rng(seed, 9), p = place ?? rng.pick(OPEN), later = p in LATER ? LATER[p as keyof typeof LATER] : null, [a, b] = later?.names ?? NAMES[p as OldPlace], first = rng.pick(a), second = rng.pick(b), gap = later ? later.gap ?? '' : p === 'glen' ? ' ' : '';
+  const seed = seedFromText(seedText.trim().toLowerCase()), rng = new Rng(seed, 9), p = place ?? rng.pick(RANDOM), later = p in LATER ? LATER[p as keyof typeof LATER] : null, [a, b] = later?.names ?? NAMES[p as OldPlace], first = rng.pick(a), second = rng.pick(b), gap = later ? later.gap ?? '' : p === 'glen' ? ' ' : '';
   const name = first.toLowerCase() === second.trim().toLowerCase() ? first : first + gap + second, look = rng.pick(later?.looks ?? LOOKS_OF[p as OldPlace]), len = Math.round(rng.range(22, 42)) * 100, diff = Math.round(rng.range(0.15, 0.85) * 20) / 20;
   return { id: `random-${p}-${seed}`, name, place: p, look, seed, length: length ?? len, difficulty: difficulty ?? diff };
 }

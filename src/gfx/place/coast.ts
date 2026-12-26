@@ -9,6 +9,9 @@ import type { LaterLook } from './index.ts';
  */
 export const LANE = `${COMMON_HEAD}
 float bareRock = 0.0, bareSand = 0.0;
+#ifdef SMOOTH
+float bareYard = 0.0, barePath = 0.0;
+#endif
 void coastWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wetMask, float canopy, float rocky, float growth, vec3 N, vec3 world, float n1, float n2, float n3) {
   vec2 xz = world.xz; float up = world.y, grain = vnoise(xz * 6.3) - 0.5, edge = e + (n2 - 0.5) * 0.60 + (n1 - 0.5) * 0.35 + grain * 0.22, road = d > 99.0 || d < -99.0 ? 0.0 : 1.0 - smoothstep(-0.12, 0.05, edge);
   // tar crumbles towards the sides; turf creeps in from there and stands between the wheel tracks
@@ -22,6 +25,12 @@ void coastWeights(inout float w[LAYERS], inout float puddle, float d, float e, f
   float rest = off * (1.0 - rk) * (1.0 - sand), shoulder = rest * (1.0 - smoothstep(0.0, 0.9, e + (n2 - 0.5) * 1.3)); w[1] += shoulder * 0.55; rest -= shoulder * 0.55;
   float near = 1.0 - smoothstep(5.0, 22.0, e + n3 * 10.0), bare = 1.0 - smoothstep(0.10, 0.45, growth + (n2 - 0.5) * 0.4), rough = smoothstep(0.50, 0.68, n3 * 0.6 + n1 * 0.4) * (1.0 - 0.7 * near), moor = smoothstep(0.52, 0.66, vnoise(xz * 0.0087 + 3.0) * 0.6 + n3 * 0.25 + n1 * 0.15) * (1.0 - near);
   w[5] = rest * moor * 0.9; rest *= 1.0 - moor * 0.8; w[4] = rest * max(rough * 0.85, bare * 0.5); rest *= 1.0 - rough * 0.7; w[3] += rest * mix(0.35, 1.0, near); w[7] = rest * (1.0 - near * 0.8);
+#ifdef SMOOTH
+  // gravel round the houses and a footpath of tar along the streets (src/stage/yard.ts). The pasture of the coast looks like its short turf from a car; the gravel has its layer
+  w[3] += w[7]; w[7] = 0.0;
+  bareYard = off * (1.0 - smoothstep(0.10, 0.36, growth + (n2 - 0.5) * 0.10)) * smoothstep(0.11, 0.25, rocky + (n2 - 0.5) * 0.10 + grain * 0.05) * (1.0 - smoothstep(0.44, 0.58, rocky)); barePath = bareYard * smoothstep(0.42, 0.58, canopy);
+  for (int i = 0; i < 7; i++) w[i] *= 1.0 - bareYard; w[7] = bareYard - barePath; w[0] += barePath; bareRock *= 1.0 - bareYard; bareSand *= 1.0 - bareYard;
+#endif
   puddle = (wetMask - 0.75) * 4.0 - 4.0 * smoothstep(1.2, 0.5, up); // what lies under the sea is its bed: the water has a surface of its own
 }
 #define groundWeights(a, b, c, f, g, h, i, j, k, l, m, n, o) coastWeights(a, b, c, f, g, h, i, j, k, world, m, n, o)
@@ -39,6 +48,13 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
     return;
   }
   float far = smoothstep(10.0, 70.0, dist), up = world.y, live = 1.0 - max(bareRock, bareSand);
+#ifdef SMOOTH
+  if (bareYard > 0.01) { // raked, driven on, with a little earth in it; and the path: worn slabs of pale stone behind a kerb
+    live *= 1.0 - bareYard; float patches = vnoise(xz * 0.45 + 9.0) * 0.6 + n2 * 0.4, stones = 1.0 - smoothstep(0.03, 0.12, abs(e - 0.13) - dist * 0.0006), joint = 1.0 - 0.35 * smoothstep(0.47, 0.5, abs(fract(dot(xz, vec2(0.71, 0.83)) * 1.05) - 0.5)) * (1.0 - far);
+    c *= mix(1.0, mix(0.80, 1.14, patches), bareYard - barePath); r = mix(r, 0.96, bareYard * 0.7);
+    vec3 slab = vec3(0.275, 0.262, 0.232) * (0.80 + 0.40 * n2) * mix(0.90, 1.08, hash21(floor(xz * 1.45 + 0.13 * n1))) * (1.0 - 0.30 * smoothstep(0.035, 0.0, abs(e - 0.78)) * (1.0 - far)), path = mix(c, slab, 0.86); path = mix(path, vec3(0.360, 0.352, 0.325) * joint * (0.88 + 0.24 * n1), stones); path *= 1.0 - 0.45 * smoothstep(0.05, 0.0, abs(e - 0.015)) * (1.0 - far); c = mix(c, path, barePath);
+  }
+#endif
   if (live > 0.02) { // grass: greener in the hollows, bleached on the ribs; and on the hills the old fields, each a little different, with a grey line of stones between them
     float swell = vnoise(xz * 0.017 + 4.0), fold = fbm2(xz * 0.11), tuft = fbm2(xz * 0.57 + 3.0); vec3 g = c * mix(vec3(0.74, 0.90, 0.62), vec3(1.20, 1.10, 0.84), smoothstep(0.28, 0.72, swell * 0.45 + fold * 0.55));
     vec2 q = vec2(xz.x * 0.86 + xz.y * 0.51, xz.y * 0.86 - xz.x * 0.51) + (vec2(vnoise(xz * 0.0041), vnoise(xz * 0.0041 + 20.0)) - 0.5) * 150.0; q.y /= 74.0; float row = floor(q.y); q.x = q.x / 104.0 + hash21(vec2(row, 5.0)); vec2 id = vec2(floor(q.x), row), f = q - id; float wide = max(0.45, dist * 0.0011);

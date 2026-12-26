@@ -82,8 +82,8 @@ export class RouteMap {
       el.style.top = ((z + (z < this.vh / 2 ? -42 : 44)) / this.vh * 100).toFixed(2) + '%';
       this.fit.appendChild(el);
     };
-    tag(0, 'Start', '');
-    tag(n - 1, 'Finish', 'sig');
+    if (Math.hypot(px(0) - px(n - 1), pz(0) - pz(n - 1)) < 60) tag(n - 1, 'Start', 'sig'); // a lap ends where it began
+    else { tag(0, 'Start', ''); tag(n - 1, 'Finish', 'sig'); }
     if (live) { this.el.classList.add('live'); road.style.strokeDashoffset = '1'; }
     else if (animate) {
       // restart the animation even when the class was there a moment ago

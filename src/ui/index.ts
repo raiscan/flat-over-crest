@@ -129,12 +129,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   // wanted is enough: the host lets a ghost drive as soon as there is a run to show
   const startStage = (spec: StageSpec) => {
     ctx.consider(spec); ctx.suit(spec);
-    host.startStage(spec, rivalry.on ? { ghost: false, against: rivalry.who.name } : { ghost: ghostOn() });
+    const against = rivalry.against(spec); host.startStage(spec, against ? { ghost: false, against } : { ghost: ghostOn() });
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
   const prepare = (next: Plan) => { plan = next; ctx.consider(next.spec); ctx.suit(next.spec); };
-  const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.on ? rivalry.who.name : undefined; } });
+  const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
   const made: Partial<Record<UIScreen, Screen>> = {};

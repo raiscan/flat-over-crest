@@ -1,7 +1,7 @@
 import type { CarId } from '../contracts.ts';
 
 /**
- * How long each car needs on the fixed stages (in the order of STAGES) in the hands of the best, against the gold time of the stage: thousandths more (or less).
+ * How long each car needs on the fixed stages (in the order of MEASURED) in the hands of the best, against the gold time of the stage: thousandths more (or less).
  * Its own gold, silver and bronze are that much later than those of the stage. `off`: the cars as they are; `on`: with "Real cars". Written by tools/medals.ts
  */
 export const CAR_PACE: Record<'off' | 'on', Partial<Record<CarId, readonly number[]>>> = {

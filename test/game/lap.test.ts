@@ -1,15 +1,17 @@
 import { expect, test } from 'bun:test';
 import { Hit, type GroundHit, type SimEvent, type StageData } from '../../src/contracts.ts';
 import { FoeDriver } from '../../src/game/foe.ts';
-import { knownMedals } from '../../src/game/medals.ts';
+import { carTimes } from '../../src/game/carmedals.ts';
+import { knownMedals, platinumOf } from '../../src/game/medals.ts';
 import { Ghost, packGhost } from '../../src/game/records.ts';
 import { RunTape } from '../../src/game/pose.ts';
 import { testStage } from '../../src/game/teststage.ts';
 import { FOES } from '../../src/shared/foes.ts';
+import { CAR_PACE } from '../../src/shared/carpace.ts';
 import { factsOf } from '../../src/shared/places.ts';
 import { createVehicle } from '../../src/sim/index.ts';
 import { createGround } from '../../src/stage/ground.ts';
-import { stageById } from '../../src/stage/index.ts';
+import { MEASURED, randomStage, stageById, STAGES } from '../../src/stage/index.ts';
 
 /** What is different on one long lap: a flying start after a crash, a rival with a head start, a ghost for 25 kilometres */
 const STEP = 1 / 120, short = testStage(), stage: StageData = { ...short, spec: { ...short.spec, place: 'island' } }, ground = createGround(stage), rule = factsOf('island')!.lap!;
@@ -39,4 +41,9 @@ test('a ghost knows where it was on 25 kilometres', () => {
   const ghost = Ghost.open(packGhost(tape, road, spec, 'vesper'), road, spec)!; expect(ghost).not.toBeNull(); for (const t of [0, 31, 59]) { const p = ghost.sample(t); expect(p.pos[2]).toBeCloseTo(-t * 415, 0); expect(ghost.s).toBeCloseTo(t * 415, -1); }
 });
 
-test('its medals are round figures that somebody has thought of', () => { expect(knownMedals(stageById('island-1')!)).toEqual({ gold: 560, silver: 640, bronze: 1500 }); });
+test('its medals are round figures that somebody has thought of, and a hundred miles an hour is the hidden one', () => {
+  const lap = stageById('island-1')!; expect(knownMedals(lap)).toEqual({ gold: 610, silver: 755, bronze: 1800 }); expect(platinumOf(lap, false)).toBeNull(); expect(platinumOf(lap, true)).toBe(560); expect(lap.length / 1609.344 / (560 / 3600)).toBeCloseTo(100, 0);
+  expect(carTimes(lap, 'vesper', false)).toBeNull(); expect(carTimes(STAGES[0]!, 'vesper', false)).not.toBeNull(); expect(MEASURED.length).toBe(STAGES.length - 1); expect(CAR_PACE.off.vesper!.length).toBe(MEASURED.length);
+});
+
+test('no dice ever make a road on the island', () => { for (let i = 0; i < 400; i++) expect(randomStage('any words ' + i).place).not.toBe('island'); });
