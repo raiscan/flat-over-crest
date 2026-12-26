@@ -1,16 +1,6 @@
-/** up from here on, m/s (75 mph), and down again below (30 mph) */ export const UP = 33.5, DOWN = 13.4;
-/** how quickly it answers and how soon it comes to rest: three quarters of a second, a touch too far, then still */ const PULL = 5.6, REST = 0.72;
+import { DOWN, UP } from '../sim/aero.ts';
 
-/**
- * Whether the blade of our own car belongs up. It minds itself, and a button does whatever it does not do just now: down goes up, up goes down.
- * What was raised by hand stays up until the next press, however fast or slowly one drives meanwhile. Above UP it is always up, and the button does nothing.
- */
-export class Lever {
-  private up = false; private hand = false;
-  clear() { this.up = this.hand = false; }
-  press(speed: number) { if (speed <= UP) this.up = this.hand = !this.up; }
-  at(speed: number): boolean { return this.up = this.hand || speed > UP || this.up && speed > DOWN; }
-}
+/** how quickly it answers and how soon it comes to rest: three quarters of a second, a touch too far, then still */ const PULL = 5.6, REST = 0.72;
 
 /** The blade on the tail that comes up and goes down again. One of these for every car on the screen that has one. */
 export class Popup {

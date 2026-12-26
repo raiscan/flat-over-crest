@@ -1,8 +1,9 @@
-import { Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
+import { CAR_SPEC, Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
+import { Aero } from './aero';
 import { Contacts } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
@@ -33,6 +34,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const {pos, vel, angVel, wheels, quat} = car;
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
+  const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
   const ace = createBot(stage,1,id,tuning);
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
@@ -147,6 +149,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     roll = datan(lerp(r.bank[i],r.bank[i+1],t));
     axes();
     cx = x+b.cg*ux+ahead*fx; cy = ground.height(x,z)+(b.cg+b.lift)*uy+ahead*fy; cz = z+b.cg*uz+ahead*fz;
+    aero?.settle();
     yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
     engine.reset(); contacts.reset(again);
@@ -175,7 +178,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
     if (!depth) return;
     cy += depth; pos[1] += depth;
-    const impact = Math.max(0,-vel[1]-side*rollRate-arm*pitchRate);
+    // at 200 mph a road that falls away beneath the car is not something it drops onto. The others have never been told, and are not quick enough to notice
+    const falls = swift ? -vel[0]*slopeX[0]-vel[2]*slopeZ[0] : 0, impact = Math.max(0,falls-vel[1]-side*rollRate-arm*pitchRate);
     const impulse = impact/(1/b.mass+side*side/b.rollInertia+arm*arm/b.pitchInertia);
     vel[1] += impulse/b.mass; rollRate += impulse*side/b.rollInertia; pitchRate += impulse*arm/b.pitchInertia;
     const speed = Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]);
@@ -236,15 +240,18 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     steer += clamp(target-steer,-rate,rate);
     wheels[0].steer = wheels[1].steer = steer;
     car.handbrake = input.handbrake;
+    if (aero) { aero.update(car,!!input.aero,dt,yawRate*speed); engine.drain = aero.watts; }
     engine.update(car,held,pedal,brake,shift,throttleCut,events);
     shift = 0;
     if (held) { car.handwheel = steer*steering.ratio; return; }
     splash -= dt; scrape -= dt;
     const forward = -vel[0]*sy-vel[2]*dy;
     const magnitude = Math.sqrt(forward*forward+side*side);
-    let longitudinal = -b.drag*forward*magnitude, lateral = -b.drag*side*magnitude;
-    let vertical = -b.mass*b.gravity-b.downforce*magnitude*magnitude;
-    let turn = 0, nose = 0, lean = 0, grounded = false, cut = 0;
+    const drag = aero ? b.drag+aero.drag : b.drag, press = b.downforce*magnitude*magnitude;
+    let longitudinal = -drag*forward*magnitude, lateral = -drag*side*magnitude;
+    let vertical = -b.mass*b.gravity-press;
+    let turn = 0, nose = -b.wheelbase*b.balance*press, lean = 0, grounded = false, cut = 0;
+    if (aero) { vertical -= aero.press; nose -= lift*aero.press; }
     const sn = dsin(steer), cs = dcos(steer);
     const cp = dcos(pitch), cr = dcos(roll), sr = dsin(roll);
 
@@ -309,7 +316,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       turn -= b.yawInertia*firm*feel.yaw*(excess*steering.spinGain+yawRate*steering.yawDamping);
       if (feel.hold) {
         // The stick asks for a turn, from none to all that the tyres can hold.
-        const grip = surfaces[wheels[0].surface][0]*b.gravity;
+        let grip = surfaces[wheels[0].surface][0]*b.gravity; if (aero) grip *= 1+(press+aero.press)/(b.mass*b.gravity);
         const most = Math.min(steering.holdGrip*grip/Math.max(steering.helpSpeed,speed),speed*steering.lock/b.wheelbase);
         turn -= b.yawInertia*firm*feel.hold*(yawRate+stick*most);
       }
@@ -368,6 +375,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     setHeld(on) {
       held = on;
       if (on) {
+        aero?.clear();
         yawRate = pitchRate = rollRate = 0;
         vel.fill(0);
         for (let i=0; i<4; i++) wheels[i].spinRate = wheels[i].slipLat = wheels[i].slipLong = 0;

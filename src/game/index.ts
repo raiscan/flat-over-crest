@@ -6,7 +6,7 @@ import { createAudio } from '../audio/index.ts';
 import { CarModel } from '../gfx/carmodel.ts';
 import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
-import { Lever, Popup } from '../gfx/popup.ts';
+import { Popup } from '../gfx/popup.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
@@ -280,7 +280,6 @@ class Rally {
       camera: () => this.nextCamera(),
       reset: () => this.resetCar(),
       hud: () => { this.ui.setHudVisible(this.hudVisible = !this.hudVisible); if (!this.hudVisible) this.ui.toast('Display off. Press H to bring it back.'); },
-      blade: () => { if (this.vehicle) this.lever.press(this.vehicle.state.speed); },
       photo: () => { if (this.screen === 'drive' && this.phase === 'running' && !this.duel?.racing) this.ui.photo(); },
       fullscreen: () => { void toggleFull(); },
       disconnected: () => { if (this.screen === 'drive') this.ui.go('pause'); },
@@ -607,7 +606,6 @@ class Rally {
     this.activeCar = this.settings.car; this.activeReal = this.real; this.scene.learner = this.learner; this.scene.tyres = fitted(this.fit.tyres, this.current!.stage.spec); this.scene.ringed = this.fit.tyres !== 'team';
     const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
-    this.lever.clear();
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     this.hud.rpmRedline = limit - 600;
     this.hud.rpmMax = Math.ceil(limit / 1000) * 1000;
@@ -805,7 +803,6 @@ class Rally {
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS); this.foe.step(STEP, car, this.activeCar); }
     vehicle.step(STEP, controls, this.events);
-    if (CAR_SPEC[this.activeCar].pops) car.blade = this.lever.at(car.speed);
 
     if (live && (state === 'intro' || state === 'countdown')) { /* see raceTime */ }
     else if (state === 'intro') {
@@ -1013,7 +1010,7 @@ class Rally {
   private updateHud(): void {
     const car = this.pictured, h = this.hud;
     const displayTime = this.phase === 'running' ? Math.max(0, this.clock - STEP + this.accumulator) : 0;
-    h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.shiftLight = car.power === undefined && car.rpm >= h.rpmRedline;
+    h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.fan = car.fan; h.shiftLight = car.power === undefined && car.rpm >= h.rpmRedline;
     h.s = car.s; h.time = displayTime;
     h.countdown = this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;
     h.wrongWay = this.timeWrong >= 2;
@@ -1121,7 +1118,7 @@ class Rally {
   }
 
   /** The engine of the car in the garage, for as long as it is really seen there. A tap on the screen is a short stab at the pedal, however short */
-  private readonly popup = new Popup(); private readonly lever = new Lever(); private readonly revving = new Revving(); private press = { on: false, until: 0 }; private buzzAt = 0;
+  private readonly popup = new Popup(); private readonly revving = new Revving(); private press = { on: false, until: 0 }; private buzzAt = 0;
   private rev(dt: number, stamp: number, foreground: boolean): void {
     const { revving, showroom } = this, id = this.home && this.screen === 'garage' && foreground && this.audioStarted ? this.world!.standing : null, car = showroom.scene.car!;
     if (this.screen !== 'garage') this.press.on = false;

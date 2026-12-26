@@ -186,6 +186,8 @@ export interface HudFrame {
   shiftLight: boolean;
   /** an electric car: what its motors do, 1 all they have .. -1 all they can put back into the battery; the bar shows this instead of the revs */
   power?: number;
+  /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
+  fan?: number;
   /** stage time in seconds, penalties included; 0 before the start */
   time: number;
   /**

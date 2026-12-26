@@ -14,7 +14,18 @@ tuning.ts says what they come to in a car. tools/clumsy.ts --levels counts how
 often drivers of four kinds need rescuing with each.
 
 The changes table in tuning.ts holds differences from the Vesper. Wheel and
-body dimensions and rev limits come from CAR_SPEC. Skid plate clearance is
+body dimensions and rev limits come from CAR_SPEC.
+
+aero.ts is everything that moves in the wind, for the few cars that have it:
+blade, fans and wing, with their button (Controls.aero). Taps and holds are
+counted in physics steps. A tap turns a fan up, 70, 80, 90, 100 and round
+again; half a second on the button turns it off. Suction is gone while a
+wheel is in the air or on loose ground, breaks within a tenth of a second and
+is back after half a second. chassis.balance and aero.at say where the wind
+presses; at 0 it is the centre of mass, as it always was.
+Bottoming out is measured against the slope of the road only for the three
+fast ones (swift in vehicle.ts): the others keep the old way to the digit.
+Skid plate clearance is
 estimated at 160 mm for the Trophée and 150 mm for the Dorata.
 
 bun test test/sim runs all four cars, including 10,000 random-input seconds

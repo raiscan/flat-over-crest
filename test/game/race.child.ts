@@ -10,7 +10,7 @@ import { createGround, STAGES } from '../../src/stage/index.ts';
 
 // A race against the computer in the real game class, without a picture or a sound. race.test.ts runs this in a process of its own.
 const g = globalThis as any, anything: any = new Proxy(() => {}, { get: (_, k) => k === 'then' || k === Symbol.toPrimitive ? undefined : anything, apply: () => anything, set: () => true });
-const rest = (ms = 8) => new Promise(r => setTimeout(r, ms)), keys: ((e: object) => void)[] = [], listeners = (name: string, f: (e: object) => void) => { if (name === 'keydown') keys.push(f); }, kept = new Map<string, string>();
+const rest = (ms = 8) => new Promise(r => setTimeout(r, ms)), listeners = () => {}, kept = new Map<string, string>();
 Object.assign(g, { window: g, document: { hidden: false, hasFocus: () => true, addEventListener: listeners, querySelector: (q: string) => q.startsWith('meta') ? null : anything }, addEventListener: listeners, innerWidth: 800, innerHeight: 600, devicePixelRatio: 1,
   localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } } });
 let frame: (t: number) => void = () => {}, now = 0;
@@ -59,7 +59,7 @@ test('what electric motors do and where the spoiler goes is heard on the road, i
   const dusty = FOES.find(f => f.name === 'Dusty Road')!, was = dusty.car; dusty.car = 'twostep'; await drive('twostep', 'Dusty Road');
   const same = (got: ReturnType<typeof listen>) => { for (const list of [got.power, got.other]) { expect(list.every(Number.isFinite)).toBe(true); expect(Math.max(...list)).toBeWithin(0.9, 1.001); expect(Math.min(...list)).toBeWithin(-1.001, -0.3); } expect(got.servo).toEqual([0]); };
   same(listen(900)); same(film(900)); dusty.car = was; await rest();
-  const button = () => { for (const f of keys) f({ code: 'KeyL', key: 'l', timeStamp: performance.now(), preventDefault() {} }); };
+  const button = () => { g.game.drive({ throttle: 0.3, brake: 0, steer: 0, handbrake: 0, shiftUp: false, shiftDown: false, aero: true }); pictures(3); g.game.drive('bot'); };
   await drive('teatime'); const road = listen(400); expect(road.servo).toEqual([0]); expect(road.power.every(Number.isNaN)).toBe(true); // it never gets as fast as that here
   button(); expect(listen(120).servo).toEqual([1, 0]); expect(g.game.state.scene.car.blade).toBe(true); button(); expect(listen(120).servo).toEqual([-1, 0]); expect(film(900).servo).toEqual([0, 1, 0, -1, 0]); await rest();
   await drive('teatime'); g.game.state.car.vel[2] = -36; g.game.drive({ steer: 0, throttle: 0, brake: 1, handbrake: 0, shiftUp: false, shiftDown: false }); expect(listen(300).servo).toEqual([1, 0, -1, 0]); // by itself, there and back

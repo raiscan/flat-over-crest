@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { DOWN, Lever, Popup, UP } from '../../src/gfx/popup.ts';
+import { Popup } from '../../src/gfx/popup.ts';
+import { DOWN, UP } from '../../src/sim/aero.ts';
 
 /** a drive along a straight road: `speed` at every moment, one picture after the other */
 function drive(p: Popup, seconds: number, hz: number, speed: (t: number) => number, known = true, z = { at: 0 }) {
@@ -32,15 +33,6 @@ test('in the garage it answers the pedal', () => {
   const p = new Popup(), at = [0, 0, 0]; const run = (s: number, foot: boolean) => { for (let t = 0; t < s; t += 1 / 60) p.update(1 / 60, at, 0, foot); return p.out; };
   expect(run(1, false)).toBe(0); expect(run(2, true)).toBeCloseTo(1, 2); expect(run(2, false)).toBeCloseTo(0, 2);
   const way = (s: number, foot: boolean) => { run(s, foot); return p.way; }; expect([way(0.1, false), way(0.1, true), way(1.5, true), way(0.1, false), way(1.5, false)]).toEqual([0, 1, 0, -1, 0]); // what its motor sounds like
-});
-
-test('the button: up by hand and up until the next press, down again what came up by itself, and nothing at all above 75', () => {
-  const l = new Lever(), at = (...speeds: number[]) => speeds.map(v => l.at(v)); expect(at(0, 10, UP - 1)).toEqual([false, false, false]);
-  l.press(5); expect(at(5, 0, 20, UP + 5, 20, 5, 0)).toEqual([true, true, true, true, true, true, true]); l.press(0); expect(at(0, 20)).toEqual([false, false]); // slow or fast, it stays until somebody presses again
-  expect(at(UP + 1, UP - 5, DOWN + 1, DOWN - 1, UP - 1)).toEqual([true, true, true, false, false]); // by itself
-  l.at(UP + 1); l.press(UP + 1); expect(at(UP + 1, DOWN + 1, DOWN - 1)).toEqual([true, true, false]); // up there the button does nothing, now or later
-  l.at(UP + 1); l.at(25); l.press(25); expect(at(25, UP - 1, UP + 1, DOWN - 1)).toEqual([false, false, true, false]); // on the way back it can be sent down early, and then it minds itself again
-  l.press(5); l.clear(); expect(at(5)).toEqual([false]);
 });
 
 test('it does as it is told, whatever the speed; a jump puts it there at once', () => {
