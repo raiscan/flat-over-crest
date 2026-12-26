@@ -5,6 +5,7 @@ import type { CarId, PlaceId, Settings, StageSpec, TyreId } from '../contracts.t
 import type { InputDevice, NavInput, PadMove, PadSigns, UIHost, UIScreen } from './types.ts';
 import { add, clear, h, toggle, type Child } from './dom.ts';
 import { emblem, icon, type IconName } from './glyphs.ts';
+import type { Series } from './shields.ts';
 
 export interface Screen {
   readonly el: HTMLElement;
@@ -157,7 +158,7 @@ export function pageHead(where: string, right?: Child): HTMLElement {
 
 // ------------------------------------------------------------------------------------------------ the big list
 
-export interface BigItem { name: string; blurb: string; act: () => void; /** asked before it is done */ sure?: string }
+export interface BigItem { name: string; blurb: string; act: () => void; /** asked before it is done */ sure?: string; /** the shield that is shown while it is chosen */ shield?: Series }
 
 export class BigList {
   readonly el: HTMLElement;
@@ -165,6 +166,7 @@ export class BigList {
   private mark: HTMLElement;
   private rows: HTMLElement[] = [];
   /** this one has been asked */ private asked = -1;
+  /** whoever wants to know what is chosen now */ chosen: ((item: BigItem) => void) | null = null;
   index = 0;
   constructor(private ctx: Ctx, private items: BigItem[], small = false) {
     this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 6 ? ' many' : ''));
@@ -191,7 +193,7 @@ export class BigList {
     this.index = i;
     this.rows.forEach((r, k) => toggle(r, 'is-focus', k === i));
     this.mark.style.transform = `translateY(calc(var(--row)*${i} + (var(--row) - var(--mark))/2 + var(--u)*3))`;
-    this.blurb.textContent = this.items[i].blurb;
+    this.blurb.textContent = this.items[i].blurb; this.chosen?.(this.items[i]);
   }
   private ask(i: number): void {
     for (const k of [this.asked, i]) if (k >= 0) { this.rows[k].lastChild!.textContent = k === i ? this.items[k].sure! : this.items[k].name; toggle(this.rows[k], 'asked', k === i); }

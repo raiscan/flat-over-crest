@@ -10,6 +10,7 @@ import { add, clear, h, setText, toggle } from './dom.ts';
 import { stageTime, whereabouts } from './format.ts';
 import { globe, icon, medalDisc } from './glyphs.ts';
 import { Shots, ghostOn } from './stages.ts';
+import { shield } from './shields.ts';
 import type { NavInput } from './types.ts';
 
 export const RWC_CSS = css`
@@ -26,6 +27,8 @@ export const RWC_CSS = css`
 .foc-way .road.lap { grid-column: calc(var(--n) + 1); grid-row: 1 / span 2; } .foc-way .road.lap b { font-size: 60u; } .foc-way .road.lap.next { transform: scale(1.05); }
 .foc-rwc .main { position: absolute; left: 0; top: 372u; width: 1060u; }
 .foc-rwc .name { font: 700 150u/.95 'FOC Cond', sans-serif; letter-spacing: .008em; text-transform: uppercase; white-space: nowrap; margin: 12u 0 0 -5u; }
+.foc-rwc .main .foc-shield { display: block; height: 267u; margin: -21u 0 -12u -6u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
+.foc-rwc.opening > .foc-shield { display: none; } .foc-rwc > .foc-shield { position: absolute; right: 446u; top: 362u; height: 204u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
 .foc-rwc .gold { display: flex; align-items: center; gap: 16u; margin-top: 20u; font: 600 58u/1 'FOC Cond', sans-serif; } .foc-rwc .gold .foc-medal { width: 62u; height: 62u; } .foc-rwc .gold small { font-size: 32u; color: var(--dim); margin-left: 20u; }
 .foc-rwc .main p { font: 400 36u/1.32 'FOC Text', sans-serif; margin: 22u 0 0; max-width: 800u; color: var(--ink); text-shadow: 0 1u 12u rgba(0,0,0,.8); } .foc-rwc .main p.slow { color: var(--sig); }
 .foc-rwc .who { position: absolute; right: 0; bottom: 84u; text-align: right; } .foc-rwc .who .foc-label { display: inline-block; padding: 9u 14u 8u; border-radius: 5u; background: rgba(8,10,11,.78); color: var(--ink); } .foc-rwc .who .car { display: flex; align-items: center; justify-content: flex-end; gap: 10u; font: 700 92u/1 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 8u; }
@@ -34,6 +37,7 @@ export const RWC_CSS = css`
 .foc.compact .foc-way { top: 46u; grid-auto-rows: 66u; gap: 7u; } .foc.compact .foc-way .road b { font-size: 24u; left: 6u; bottom: 4u; } .foc.compact .foc-way .road.next b { left: 0; bottom: 0; padding: 3u 8u; } .foc.compact .foc-way .road.lap b { font-size: 40u; } .foc.compact .foc-way .road .foc-medal { width: 32u; height: 32u; }
 .foc.compact .foc-rwc .main { top: 214u; width: 760u; } .foc.compact .foc-rwc .name { font-size: 84u; margin-top: 6u; } .foc.compact .foc-rwc .gold { font-size: 36u; margin-top: 10u; gap: 10u; } .foc.compact .foc-rwc .gold .foc-medal { width: 40u; height: 40u; } .foc.compact .foc-rwc .gold small { font-size: 24u; } .foc.compact .foc-rwc .main p { font-size: 25u; margin-top: 10u; max-width: 590u; } .foc.compact .foc-rwc .foc-actions { bottom: 58u; }
 .foc.compact .foc-rwc .who { bottom: 74u; } .foc.compact .foc-rwc .who .car { font-size: 54u; } .foc.compact .foc-rwc .cup { top: 196u; right: 20u; width: 170u; font-size: 28u; } .foc.compact .foc-rwc .cup .foc-cup { width: 170u; height: 170u; }
+.foc.compact .foc-rwc .main .foc-shield { height: 136u; margin: -16u 0 -8u -4u; } .foc.compact .foc-rwc > .foc-shield { display: none; }
 `;
 
 /** the next road of the season, ready to be driven; null: there is no season */
@@ -57,7 +61,7 @@ export class RwcScreen implements Screen {
     this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); const { roads } = ctx.host.rwc, laps = roads.filter(r => factsOf(r.place)?.lap).length;
     this.tiles = roads.map((road, i) => { const el = h('div', 'road' + (i >= roads.length - laps ? ' lap' : ''), h('b', '', String(i + 1))); Shots.url(road.id).then(url => { el.style.backgroundImage = `url(${url})`; }, () => { /* dark, then */ }); return { road, el }; });
     const way = h('div', 'foc-way rise', ...this.tiles.map(t => t.el)); way.style.setProperty('--n', String(Math.ceil((roads.length - laps) / 2))); [way, this.main, this.cup, this.who, this.bar.el].forEach((el, i) => el.style.setProperty('--i', String(i + 1)));
-    this.el = h('div', 'foc-screen foc-page foc-rwc', h('div', 'foc-shade left'), h('div', 'top'), h('div', 'foc-safe', pageHead('Race / RWC', this.purse.el), way, this.main, this.cup, this.who, this.bar.el, this.prompts.el));
+    this.el = h('div', 'foc-screen foc-page foc-rwc', h('div', 'foc-shade left'), h('div', 'top'), h('div', 'foc-safe', pageHead('Race / RWC', this.purse.el), way, this.main, this.cup, this.who, this.bar.el, this.prompts.el), shield('rwc'));
   }
   /** the player's own cars, all but those that may not enter */
   private cars(): CarId[] { const { purse } = this.ctx.host; return this.ctx.cars().filter(id => mayEnter(id) && !CAR_SPEC[id].soon && purse.has(`car:${id}`)); }
@@ -71,7 +75,7 @@ export class RwcScreen implements Screen {
   private draw(): void {
     const { ctx } = this, { host } = ctx, { rwc } = host, { on, next, won, last, roads } = rwc, all = roads.length, name = (id: CarId) => CAR_SPEC[id].name;
     for (const { road, el } of this.tiles) { const done = !!on?.times[road.id] || !on && !!won; toggle(el, 'done', done); toggle(el, 'next', road === next); el.querySelector('.foc-medal')?.remove(); if (done) el.appendChild(medalDisc('gold') as unknown as Node); }
-    clear(this.main); clear(this.who); clear(this.cup); if (won) add(this.cup, [globe(), won > 1 ? `\u00d7 ${won}` : null]);
+    toggle(this.el, 'opening', !on && !won); clear(this.main); clear(this.who); clear(this.cup); if (won) add(this.cup, [globe(), won > 1 ? `\u00d7 ${won}` : null]);
     const p = (text: string, cls = '') => { const el = h('p', cls); setText(el, text); return el; }, i = next ? roads.indexOf(next) : 0;
     if (next && on && this.asked) {
       const golds = Object.keys(on.times).length; add(this.main, [h('div', 'foc-label sig', 'RWC'), h('div', 'name foc-shadow', 'Give up?'), p(golds ? `Then this season is over, and its ${golds === 1 ? 'gold road counts' : golds + ' gold roads count'} no more. Your medals and best times stay.` : 'Then this season is over.')]);
@@ -82,7 +86,7 @@ export class RwcScreen implements Screen {
       this.bar.set([{ label: 'Drive', act: () => { const plan = rwcPlan(ctx); if (plan) ctx.ready(plan); } }, { label: 'Give up', act: () => { this.asked = true; this.draw(); } }]);
     } else {
       const car = ctx.settings().car, slow = tooSlow(car, ctx.settings().real), { name: prize, soon } = CAR_SPEC[PRIZE_CAR];
-      add(this.main, [h('div', 'foc-label sig', 'Rally World Cup'), h('div', 'name foc-shadow', won ? 'You won the RWC!' : 'RWC'),
+      add(this.main, [won ? null : shield('rwc'), won ? h('div', 'foc-label sig', 'Rally World Cup') : null, won ? h('div', 'name foc-shadow', 'You won the RWC!') : null,
         p(won && last ? `All ${all} roads in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} roads with one car, and gold on every one!`),
         p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : '')]);
       this.bar.set([{ label: won ? 'A new season' : 'Start', act: () => { if (rwc.begin(ctx.settings().car)) this.enter(); } }]);
