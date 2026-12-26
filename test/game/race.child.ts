@@ -3,6 +3,7 @@ import type { AudioFrame, CarId, RivalFrame, StageSpec } from '../../src/contrac
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { limitOf } from '../../src/contracts.ts';
+import { REAL_SILVER } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { testStage } from '../../src/game/teststage.ts';
 import { createGround, STAGES } from '../../src/stage/index.ts';
@@ -70,6 +71,6 @@ test('real cars: both drive one, the time is kept beside the old one, and nobody
   page.quit(); await rest(); const stored = () => JSON.parse(kept.get('foc.v1.records')!), before = stored()['glen-1'], drive = async () => { await start('Sid Ways'); g.game.drive('bot'); until('running'); }; let most = 0, theirs = 0; const listen = (n: number) => { ear = f => { most = Math.max(most, f.car.rpm); theirs = Math.max(theirs, f.rival?.car.rpm ?? 0); }; pictures(n); ear = null; };
   g.game.settings({ real: true, car: 'vesper' }); expect(page.record('glen-1')).toEqual({ best: NaN, medal: before.medal, splits: [] }); await drive(); expect(info.record).toBeNull(); expect(hud.rpmRedline).toBe(limitOf('vesper', true) - 600);
   listen(300); g.game.settings({ real: false }); listen(300); expect(hud.rpmRedline).toBe(limitOf('vesper', true) - 600); expect(most).toBeWithin(5000, limitOf('vesper', true) + 1); expect(theirs).toBeWithin(5000, limitOf('lama', true) + 1); // the option waits for the next start
-  until('finished'); expect(results.record).toBe(true); expect(results.previousBest).toBeNull(); expect(stored()['glen-1']).toEqual(before); expect(stored()['glen-1.real'].best).toBe(results.time); expect(page.record('glen-1').best).toBe(before.best); g.game.settings({ real: true }); expect(page.record('glen-1').best).toBe(results.time);
+  until('finished'); expect(results.record).toBe(true); { const { gold, silver, bronze } = info.preview.medals; expect(results.medals).toEqual({ gold, silver: Math.min(silver, gold * REAL_SILVER), bronze }); } expect(results.previousBest).toBeNull(); expect(stored()['glen-1']).toEqual(before); expect(stored()['glen-1.real'].best).toBe(results.time); expect(page.record('glen-1').best).toBe(before.best); g.game.settings({ real: true }); expect(page.record('glen-1').best).toBe(results.time);
   page.career.enter(); g.game.settings({ real: true }); page.career.start(page.career.next); await rest(60); g.game.drive('bot'); until('running'); expect(hud.rpmRedline).toBe(limitOf(g.game.settings({}).car) - 600); page.quit(); await rest(); page.career.leave(); g.game.settings({ real: false });
 });

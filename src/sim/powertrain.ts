@@ -51,7 +51,7 @@ export class Powertrain {
     }
     if (next !== gear) {
       events.push({type:'shift', from:gear, to:next});
-      if ((car.boost > .6 || d.bangs && pedal > .5) && next > gear) events.push({type:'backfire'});
+      if ((car.boost > .6 || d.bangs && pedal > .5) && next > gear && !d.diesel) events.push({type:'backfire'});
       car.gear = next;
       this.shift = d.shiftTime;
       this.blip = gear > next && next > 0 ? d.blip : 0;

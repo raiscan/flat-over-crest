@@ -1,7 +1,8 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
-import type { AudioFrame, CarId, CoDriverId, HornKind, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
+import type { AudioFrame, CarId, CoDriverId, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
 import { createEngine, fallbackBank, type Engine } from './engine';
+import type { EngineId } from './engine-model';
 import { Horn } from './horn';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
@@ -37,6 +38,9 @@ const carSound: Record<CarId, CarSound> = {
   dripper: { cabinHz: 2100, cabinTail: 0.84, tail: 1.08, body: 1.08, outsideHz: 8300, free: true, lever: 0.86 },
   teatime: { cabinHz: 1700, cabinTail: 0.74, tail: 1.02, body: 1, outsideHz: 6000, free: true, lever: 1.05 },
   twostep: { cabinHz: 1900, cabinTail: 0.6, tail: 0.9, body: 1, outsideHz: 7000, free: true, ground: 1.35 },
+  midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2 },
+  gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1 },
+  peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2 },
 };
 
 
@@ -72,7 +76,7 @@ export class RallyAudio {
   private engine?: Engine;
   private other?: OtherCar;
   private carId: CarId = 'vesper'; private hornKind: HornKind = 'own';
-  private real = false;
+  private real = false; private own: OwnEngine | null = null;
   private acoustics = carSound.vesper;
   private deckReady = false;
   private voiceUntil = 0;
@@ -151,7 +155,7 @@ export class RallyAudio {
       car => library.decode(ctx, fallbackBank(car))).then(engine => {
       this.engine = engine;
       engine.onBang = strength => { this.fire = Math.max(this.fire, strength); };
-      engine.setCar(this.carId, this.now());
+      engine.setCar(this.voice, this.now());
     });
     // A later prepare() reports the failure while the remaining mixer can still start.
     void this.engineReady.catch(() => {});
@@ -180,17 +184,19 @@ export class RallyAudio {
       this.second.set(place, this.startLoop(this.library.get(heard.clip)!, heard.tone ? filter(this.ctx, this.buses.effects, 'lowpass', heard.tone) : this.buses.effects));
     }
     await this.engineReady;
-    this.engine!.setCar(this.carId, this.now());
+    this.engine!.setCar(this.voice, this.now());
     await this.engine!.ready();
   }
 
-  setCar(car: CarId, real = false): void {
-    this.real = real;
-    if (car === this.carId) return;
+  /** the engine that is heard */
+  private get voice(): EngineId { return this.own?.diesel ? 'diesel' : this.carId; }
+  setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
+    const was = this.voice; this.real = real; this.own = own;
+    if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;
-    this.engine?.setCar(car, this.now());
+    this.engine?.setCar(this.voice, this.now());
   }
 
   private readonly automate = steer;
@@ -250,7 +256,7 @@ export class RallyAudio {
     const doppler = trackside ? clamp(343 / (343 + relativeSpeed), 0.76, 1.29) : 1;
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
     const speed = Math.abs(car.speed);
-    readEngine(car, limitOf(this.carId, this.real), !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
+    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);
@@ -550,7 +556,7 @@ export class RallyAudio {
       this.automate(this.stand.gain, 0, time, 0.05); this.servo(0, 0, time);
       if (this.score) level(this.score.gain.gain, 0.9, time, 0.5);
       if (time - this.stoodAt < 0.35) return; // it is called until it has died away
-      this.standing = null; this.fire = input.rpm = 0; engine?.update(input, time); engine?.setCar(this.carId, time);
+      this.standing = null; this.fire = input.rpm = 0; engine?.update(input, time); engine?.setCar(this.voice, time);
       return;
     }
     if (id !== this.standing) {

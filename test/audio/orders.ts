@@ -1,8 +1,8 @@
 import type { CarId } from '../../src/contracts';
-import { engineVoices, makeModel } from '../../src/audio/engine-model';
+import { engineVoices, makeModel, type EngineId } from '../../src/audio/engine-model';
 
 /** How strong the exhaust is at 0.5, 1, 1.5 ... times the speed of the crank, dB below the strongest. That is what an engine's layout sounds like. */
-export function orders(car: CarId, rpm: number, throttle: number, count = 16): number[] {
+export function orders(car: EngineId, rpm: number, throttle: number, count = 16): number[] {
   const rate = 24000, warm = rate / 2, turns = Math.floor(rpm / 120), length = Math.round(turns * 120 / rpm * rate);
   const out = new Float32Array(warm + length), inside = new Float32Array(out.length);
   makeModel(rate, engineVoices[car]).render(out, inside, rpm, throttle, throttle * 0.85, 0, false, 1);

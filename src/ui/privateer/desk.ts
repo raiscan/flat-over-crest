@@ -1,5 +1,6 @@
 /** The desk: what there is, what is on, and what happened last. */
 import { CAR_SPEC } from '../../contracts.ts';
+import { lineOf } from '../../shared/privateer/cars.ts';
 import { LEVELS } from '../../shared/career.ts';
 import { CLASSES, SIGNATURES, checks, levelFor, wage, CONES } from '../../shared/privateer/events.ts';
 import { TROUBLE } from '../../shared/privateer/faults.ts';
@@ -12,11 +13,11 @@ import type { NavInput } from '../types.ts';
 import { Rows, capital, many, pounds, signed, type Page, type Row, type Shell } from './kit.ts';
 
 /** how things stand, in one line */
-function mood(money: number, cars: number, week: number, electric = false): string {
+function mood(money: number, cars: number, week: number, fuel: 'petrol' | 'diesel' | null = 'petrol'): string {
   if (!cars && money < 60) return 'The tin is empty. Mr Frost still needs somebody for his van.';
   if (!cars) return 'No car. Lots of room in the garage.';
   if (money < 40) return 'Enough for lunch, if somebody else pays.';
-  if (money < 250) return week % 2 ? electric ? 'Enough for a week at the socket, if the kettle stays off.' : 'Enough for petrol and a new exhaust, but not for both.' : 'The bank writes letters. They are quite short.';
+  if (money < 250) return week % 2 ? fuel ? `Enough for ${fuel} and a new exhaust, but not for both.` : 'Enough for a week at the socket, if the kettle stays off.' : 'The bank writes letters. They are quite short.';
   if (money < 1500) return week % 2 ? 'Nobody in the village has asked what all this is for. Yet.' : 'The neighbours have begun to park further away.';
   if (money < 8000) return 'The bank has started saying good morning.';
   if (money < 40000) return 'The bank manager knows the name of the car.';
@@ -48,7 +49,7 @@ export class DeskPage implements Page {
   }
   enter(): void {
     const { sh, sh: { book } } = this, m = book.motor, cls = CLASSES[book.open - 1]!, free = book.ads.filter(a => !a.gone), calls = book.motors.filter(x => book.callerFor(x)).length, known = m ? troubles(m).filter(f => m.known.includes(f)) : [];
-    clear(this.left); add(this.left, [h('div', 'sum foc-shadow', pounds(book.money)), h('p', 'foc-shadow', mood(book.money, book.motors.length, book.week, !!book.motor && !!CAR_SPEC[book.motor.id].electric))]);
+    clear(this.left); add(this.left, [h('div', 'sum foc-shadow', pounds(book.money)), h('p', 'foc-shadow', mood(book.money, book.motors.length, book.week, !book.motor ? 'petrol' : CAR_SPEC[book.motor.id].electric ? null : lineOf(book.motor.id).diesel ? 'diesel' : 'petrol'))]);
     this.rows.set([this.next(),
       { id: 'paper', k: 'The paper', note: `${capital(many(free.length, 'car'))} for sale${calls ? `, and ${many(calls, 'caller')} about yours` : ''}`, v: free.length ? `from ${pounds(Math.min(...free.map(a => a.ask)))}` : '', ok: () => (calls ? sh.go('garage', 'sell') : sh.go('paper')) },
       { id: 'garage', k: 'The garage', note: m ? `${nameOf(m.id)}, ${colourOf(m.paint)}. ${stateOf(m)}.` : 'Empty, apart from a bicycle', v: known.length ? pounds(known.reduce((s, f) => s + (ill(m!, f) >= TROUBLE ? book.price(m!, f) : 0), 0)) : '', ok: () => sh.go('garage') },

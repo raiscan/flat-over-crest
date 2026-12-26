@@ -83,7 +83,8 @@ function soften(nodes: Node[]) {
 }
 /** some exporters numbered the parts of the simpler shapes: body.001 */
 const carNodes = async (file: string) => { const nodes = await loadGLB(file); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, ''); return nodes; };
-const carFiles = (id: CarId) => listing(`car/${id}/`), lightFiles = (id: CarId) => carFiles(id).filter(f => !isFine(f)), fineFiles = (id: CarId) => carFiles(id).filter(isFine);
+/** where its model lies */ const homeOf = (id: CarId) => `car/${CAR_SPEC[id].like ?? id}/`;
+const carFiles = (id: CarId) => listing(homeOf(id)), lightFiles = (id: CarId) => carFiles(id).filter(f => !isFine(f)), fineFiles = (id: CarId) => carFiles(id).filter(isFine);
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 const WHEELS = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
 export const MAX_MATERIALS = 40;
@@ -154,7 +155,7 @@ export class CarModel {
     this.expect(id); const m = new CarModel(g, id, guest); try { return await m.bring(); } catch (problem) { m.dispose(); throw problem; } // its pictures were already on the card
   }
   private async bring(): Promise<CarModel> {
-    const m = this, { id, guest } = this, dir = `car/${id}/`, table = await fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
+    const m = this, { id, guest } = this, dir = homeOf(id), table = await fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
     const [b, c, proxy] = await Promise.all([carNodes(dir + 'car_lod1.glb'), carNodes(dir + 'car_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
     m.arms = giveArms(b, id); giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
     m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b); for (const nodes of [b, c]) { aimMirrors(nodes, CAR_SPEC[id].eye); soften(nodes); m.lods.push(m.build(nodes, nodes === b ? 1 : 2)); } m.lods.unshift(m.lods[0]);

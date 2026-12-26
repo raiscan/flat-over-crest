@@ -1,6 +1,10 @@
 /** What driving brings: coins for every run, a cup for every place, a car with every cup, and what the coins buy. Who has what is kept by src/game/purse.ts. */
-import { CARS, FIRST, HORN_KINDS, METAL_PAINT, OPEN, WRAPS, type CarId, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
+import { CARS, CAR_SPEC, FIRST, HORN_KINDS, METAL_PAINT, OPEN, WRAPS, type CarId, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
 import type { Medal } from '../ui/types.ts';
+
+/** With "Real cars" on, silver on a road takes so many times the gold time at the most; otherwise the slow cars would all have it. Gold and bronze stay */
+export const REAL_SILVER = 1.12;
+export const roadMedals = <M extends { gold: number; silver: number }>(m: M, real: boolean): M => (real ? { ...m, silver: Math.min(m.silver, m.gold * REAL_SILVER) } : m);
 
 /** 0 nothing, 1 bronze, 2 silver, 3 gold */
 export type Grade = 0 | 1 | 2 | 3;
@@ -35,14 +39,16 @@ export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` |
 const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
 /** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, poo: 10, shark: 10, rainbow: 10 };
-/** everything there is to have, and what it costs. Whatever is not in here belongs to everybody */
+/** Won, never bought, and lent to nobody: the cars with the fans. There are no stronger engines for them either */
+export const WON: ReadonlySet<string> = new Set<Thing>(CARS.filter(id => CAR_SPEC[id].fan).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
+/** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
   ['car:bogey', 20], ['car:citizen', 20], ['car:errand', 20], ['car:dripper', 20], ['car:teatime', 20], ['car:twostep', 20],
   ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
   ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
-  ...CARS.flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
+  ...CARS.filter(car => !CAR_SPEC[car].fan).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
 ]);
 
 /** what one run has brought, for the page after it */

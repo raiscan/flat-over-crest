@@ -383,8 +383,9 @@ export interface GameAudio {
   unlock(): Promise<void>;
   /** load what one place needs, and the co-driver's calls for one stage (its spec's id); safe to call twice */
   prepare(place: PlaceId, stage?: string): Promise<void>;
-  /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time */
-  setCar(car: CarId, real?: boolean): void;
+  /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time.
+   *  `own`: a car of the career for grown-ups, whose engine is what its owner has made of it */
+  setCar(car: CarId, real?: boolean, own?: OwnEngine | null): void;
   setHorn(kind: HornKind): void;
   update(dt: number, frame: AudioFrame): void;
   event(e: SimEvent): void;
@@ -415,8 +416,8 @@ export interface GameAudio {
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 /** Every car the game knows: two rally saloons, two golden supercars prepared for gravel, six rally legends that never existed, the old
- *  banger every career begins with, a farm tractor, two quick little hatchbacks pulled by their front wheels, a white van and an ice-cream van, a round coupé whose spoiler pops up, and one that runs on electricity. Ghosts remember a car by its place in this list, so new ones go to the end. */
-export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep'] as const;
+ *  banger every career begins with, a farm tractor, two quick little hatchbacks pulled by their front wheels, a white van and an ice-cream van, a round coupé whose spoiler pops up, one that runs on electricity, and three very fast ones with fans that suck them onto the road. Ghosts remember a car by its place in this list, so new ones go to the end. */
+export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine'] as const;
 export type CarId = (typeof CARS)[number];
 
 /** the three colours of a painted car, as #rrggbb */
@@ -468,7 +469,9 @@ export interface CarSpec {
   /** doors that swing up (hinges in the model's car.json); shown off in the garage */ doors?: true;
   /** a blade on the tail that comes up with speed or with a button (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
   /** the colours it left the works in */ works: Paint;
+  /** fans under it, or a floor that sucks: far quicker than all the others. Such a car is won, never bought and never lent, is nobody's measure for a medal, and does not go into the careers */ fan?: true;
   /** still being built: the game can load it, players do not see it */ soon?: true;
+  /** until its own model is there it borrows the body of this one */ like?: CarId;
 }
 export const CAR_SPEC: Record<CarId, CarSpec> = {
   vesper: { maker: 'Corran', name: 'Vesper', line: 'Balanced, honest and quick everywhere.', wheelbase: 2.55, track: 1.53, radius: 0.325, tyre: 0.1, size: [1.77, 1.39, 4.35], eye: [0.355, 1.12, 0.205], pipes: [[0.49, 0.22, 2.22]], paint: 'colours', limit: 7600, real: 7000, works: { primary: '#eae6d7', secondary: '#153c45', accent: '#e64e32' } },
@@ -489,9 +492,17 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   dripper: { maker: 'Wade', name: 'Big Dripper', line: 'Ice cream in a hurry. The horn sings and the cone wobbles.', wheelbase: 2.69, track: 1.6, radius: 0.33, tyre: 0.0975, size: [1.98, 2.42, 4.75], top: 3.23, eye: [0.42, 1.6, -0.5], lid: [1.36, 1.42], pipes: [[-0.6, 0.3, 2.56]], paint: 'colours', limit: 6400, real: 5400, works: { primary: '#fff0d8', secondary: '#ee8fab', accent: '#78cbbb' } },
   teatime: { maker: 'Hollbach', name: 'Teatime', line: 'Low and neat. Go fast, and a spoiler pops up at the back!', wheelbase: 2.47, track: 1.58, radius: 0.325, tyre: 0.11, size: [1.86, 1.34, 4.18], eye: [0.345, 1.06, 0.065], gaze: 1.5, pipes: [[-0.46, 0.27, 2.06], [0.46, 0.27, 2.06]], paint: 'colours', limit: 7800, real: 6600, pops: true, works: { primary: '#f1efe8', secondary: '#c8201e', accent: '#2a2c31' } },
   twostep: { maker: 'Maypole', name: 'Twostep', line: 'No engine, two motors. It whispers, and then it is gone.', wheelbase: 2.735, track: 1.6, radius: 0.335, tyre: 0.115, size: [1.87, 1.46, 4.6], eye: [0.37, 1.13, 0.12], pipes: [], electric: true, paint: 'colours', limit: 14000, works: { primary: '#1b1e27', secondary: '#29c7b8', accent: '#ff8a3c' } },
+  midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.2, track: 1.32, radius: 0.32, tyre: 0.125, size: [1.6, 1.02, 3.45], eye: [0, 0.8, 0.02], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, soon: true, like: 'lama', works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
+  gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.34, tyre: 0.135, size: [1.85, 1.16, 4.35], eye: [0, 0.93, -0.12], pipes: [[-0.13, 0.62, 2.12], [0.13, 0.62, 2.12]], paint: 'colours', limit: 12100, fan: true, soon: true, like: 'dorata', works: { primary: '#e8ebee', secondary: '#1f4fa3', accent: '#e8452c' } },
+  peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.9, track: 1.7, radius: 0.35, tyre: 0.175, size: [2.1, 1, 4.75], eye: [0, 0.74, -0.35], pipes: [[0, 0.66, 1.95]], paint: 'colours', limit: 18000, fan: true, soon: true, like: 'dorata', works: { primary: '#1a2740', secondary: '#f2c230', accent: '#d8322a' } },
 };
+/** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
+export interface OwnEngine { limit: number; diesel: boolean }
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
+/** all but the three with the fans: the ones that medals, rivals and tests go by */
+export type RallyCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine'>;
+export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan);
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 
@@ -575,6 +586,7 @@ export interface SceneFrame {
   doors: boolean;
   /** the tyres on the car, and whether the player picked them: those wear a ring in the colour of their kind */
   tyres: TyreId; ringed: boolean;
+  /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */

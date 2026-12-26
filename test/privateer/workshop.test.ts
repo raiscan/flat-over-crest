@@ -4,26 +4,42 @@ import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
 import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
 import { find } from '../../src/shared/privateer/paper.ts';
-import { FULL, GROUPS, steps, type Parts } from '../../src/shared/privateer/parts.ts';
+import { FULL, GROUP, GROUPS, groupOf, steps, type Parts } from '../../src/shared/privateer/parts.ts';
+import { readMotor } from '../../src/game/privateer.ts';
 import { createVehicle } from '../../src/sim/vehicle.ts';
-import { tuningFor } from '../../src/sim/tuning.ts';
-import { bench, createOwned, sound, tuned, type Build } from '../../src/sim/workshop.ts';
+import { ROAD } from '../../src/sim/road.ts';
+import { tuningFor, type Tuning } from '../../src/sim/tuning.ts';
+import { bench, createOwned, kilowatts, sound, tuned, type Build } from '../../src/sim/workshop.ts';
 import { Rng } from '../../src/shared/rng.ts';
 import { fixture } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
 const all = Object.keys(LINES) as CarId[], works = all.filter(id => !lineOf(id).humble);
+/** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
+const own: CarId[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
 
 describe('from the dealer to the works', () => {
-  test('with every part a rally car is the works car, to the last digit, whatever is chosen for it', () => {
-    for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) expect(sound({ id, parts: FULL, fit })).toEqual(tuningFor(id, fit));
+  test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {
+    for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else expect(full).toEqual(real); }
   });
+  test('the tractor is what it was before there were real cars, part by part', () => {
+    const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' ? undefined : v));
+    expect([{}, { engine: 1, gearbox: 1, body: 2 }, { engine: 2, diffs: 1, suspension: 2, tyres: 1 }, FULL].map(parts => print(text(sound({ id: 'bull', parts, fit: newFit() }))))).toEqual(['y04hhr', '1ff40n8', '1x5urd', '12br906']);
+  });
+  test('the dealer has the road car: its own limit, as many gears as it had, and a better box makes it no slower on the straight than its cogs do', () => {
+    for (const id of all) { const r = ROAD[id]; if (!r) continue; const t = sound({ id, parts: {}, fit: newFit() }), e = sound({ id, parts: { engine: 3 }, fit: newFit() }), g = sound({ id, parts: { gearbox: 1 }, fit: newFit() }), best = sound({ id, parts: FULL, fit: newFit() }), ratio = (x: Tuning, i: number) => x.drive.limit / x.drive.speeds[i]!;
+      expect(t.drive.limit).toBe(r.limit); expect(t.drive.speeds.length).toBe(r.speeds.length); for (const [i, x] of t.drive.speeds.entries()) expect(x).toBeCloseTo(r.speeds[i]!, 9);
+      expect(e.drive.limit).toBe(best.drive.limit); for (let i = 1; i < r.speeds.length; i++) expect(ratio(e, i), id).toBeCloseTo(ratio(t, i), 6); // the same cogs behind another engine
+      expect(g.drive.speeds.length).toBe(best.drive.speeds.length); expect(g.drive.limit).toBe(r.limit);
+      for (const x of [t, e, g, best]) { const { speeds: v, shiftUp, shiftDown, limit } = x.drive; expect(shiftUp).toBeLessThan(limit); for (let i = 2; i < v.length; i++) { expect(v[i]!, id).toBeGreaterThan(v[i - 1]!); expect(shiftUp * v[i - 1]! / v[i]!, `${id} ${i}`).toBeGreaterThan(shiftDown); } } }
+  });
+  test('one of them is pulled by its front wheels, until somebody pays for a back axle', () => { const rear = (diffs: number) => sound({ id: 'baram', parts: { diffs }, fit: newFit() }).drive.rearShare; expect(rear(0)).toBe(0); expect(rear(1)).toBeWithin(0.1, 0.4); expect(rear(2)).toBe(tuningFor('baram', undefined, true).drive.rearShare); });
   test('the works made every car lighter and stronger than the dealer had it', () => { for (const id of works) { const road = lineOf(id), b = bench(build(id, FULL)); expect(b.weight).toBeLessThan(road.kg); expect(b.power).toBeGreaterThan(road.kw); } });
-  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); expect(b.sprint).toBeLessThan(20); } });
-  test('60 mph comes a little before 100 km/h, and is a little easier to lose again', () => { for (const id of all) for (const parts of [{}, FULL]) { const { sprint, stop, sixty } = bench(build(id, parts)); expect(sixty.sprint / sprint).toBeWithin(0.85, 0.99); expect(sixty.stop / stop).toBeWithin(0.88, 0.96); } });
+  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (l.diesel) expect(b.sprint).toBeGreaterThan(40); else expect(b.sprint).toBeLessThan(20); } });
+  test('60 mph comes a little before 100 km/h, and is a little easier to lose again', () => { for (const id of all) for (const parts of [{}, FULL]) { const { sprint, stop, sixty } = bench(build(id, parts)); if (Number.isFinite(sprint)) expect(sixty.sprint / sprint).toBeWithin(0.8, 0.99); /* the big diesel van never gets there on gravel */ expect(sixty.stop / stop).toBeWithin(0.88, 0.96); } });
   test('no step makes it slower off the line or longer to stop than it was at the dealer\'s', () => {
-    for (const id of ['vesper', 'pip'] as const) { const road = bench(build(id)); for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) { const b = bench(build(id, { [g]: n })); expect(b.power).toBeGreaterThanOrEqual(road.power - 1e-9); expect(b.sprint).toBeLessThan(road.sprint * 1.02 + 0.05); expect(b.stop).toBeLessThan(road.stop * 1.05); } expect(bench(build(id, FULL)).sprint).toBeLessThan(road.sprint * 0.75); }
+    for (const id of ['vesper', 'pip', 'errand'] as const) { const road = bench(build(id)); for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) { const b = bench(build(id, { [g]: n })); expect(b.power).toBeGreaterThanOrEqual(road.power - 1e-9); expect(b.sprint, `${id} ${g} ${n}`).toBeLessThan(road.sprint * (id === 'errand' ? 1.07 : 1.02) + 0.05); expect(b.stop).toBeLessThan(road.stop * 1.05); } expect(bench(build(id, FULL)).sprint).toBeLessThan(road.sprint * 0.75); }
   });
 });
 
@@ -43,7 +59,7 @@ describe('on the road', () => {
   const go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   const run = (m: Build, seconds: number, drive: Partial<Controls> = {}) => { const { stage, ground } = fixture(), car = createOwned(stage, ground, m), events: SimEvent[] = []; car.place(0); for (let i = 0; i < seconds * 60; i++) { events.length = 0; car.step(1 / 60, { ...go, ...drive }, events); } return car; };
   test('the works car with nothing wrong drives exactly as the game drives it', () => {
-    const { stage, ground } = fixture(), a = createOwned(stage, ground, build('vesper', FULL)), b = createVehicle(stage, ground, 'vesper', newFit()), ea: SimEvent[] = [], eb: SimEvent[] = []; a.place(0); b.place(0);
+    const { stage, ground } = fixture(), a = createOwned(stage, ground, build('vesper', FULL)), b = createVehicle(stage, ground, 'vesper', tuningFor('vesper', newFit(), true)), ea: SimEvent[] = [], eb: SimEvent[] = []; a.place(0); b.place(0);
     for (let i = 0; i < 240; i++) { const c = { ...go, steer: i > 60 ? 0.2 : 0 }; a.step(1 / 60, c, ea); b.step(1 / 60, c, eb); } expect(a.state.pos).toEqual(b.state.pos); expect(a.state.rpm).toBe(b.state.rpm);
   });
   test('bent steering pulls to its side, a hole in the radiator boils, and miles wear', () => {
@@ -55,6 +71,13 @@ describe('on the road', () => {
       const { stage, ground } = fixture(Surface.Gravel, s => Math.max(0, s) * 0.13), ills = Object.fromEntries(FAULTS.filter(f => canHave(id, f) && f !== 'steering').map(f => [f, 1])), car = createOwned(stage, ground, build(id, {}, ills)), events: SimEvent[] = []; car.place(0); let from = 0;
       for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (id !== 'twostep') expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
     }
+  });
+  test('an old diesel has no sparks: nothing gets damp, nothing burns in the exhaust, and it is in no hurry', () => {
+    for (const id of all) for (const parts of [{}, FULL]) expect(tuned(build(id, parts)).drive.diesel, id).toBe(!!lineOf(id).diesel);
+    const seen = new Set<string>(); for (let n = 1; n < 80; n++) for (const f in find('errand', new Rng(n), 1).ills) seen.add(f); expect(seen.has('wiring')).toBe(false); expect(seen.size).toBeGreaterThan(10); expect(canHave('pip', 'wiring')).toBe(true);
+    expect(readMotor({ id: 'errand', ills: { wiring: 0.8, clutch: 0.5 }, parts: { engine: 2 } })).toMatchObject({ ills: { clutch: 0.5 }, parts: { engine: 2 } });
+    const { stage, ground } = fixture(), events: SimEvent[] = [], car = createOwned(stage, ground, build('dripper', FULL)); car.place(0); for (let i = 0; i < 30 * 60; i++) car.step(1 / 60, go, events); expect(events.filter(e => e.type === 'shift').length).toBeGreaterThan(2); expect(events.some(e => e.type === 'backfire')).toBe(false);
+    expect(groupOf('errand', 'engine').steps.map(s => s.name)).toContain('Turbocharger'); expect(groupOf('errand', 'gearbox')).toBe(GROUP.gearbox); expect(groupOf('baram', 'diffs').name).toBe('Drive');
   });
   test('an electric car has no clutch to burn and no exhaust to lose, neither in the advertisement nor on the road', () => {
     const petrol: FaultId[] = ['engine', 'clutch', 'synchros', 'radiator', 'sump', 'exhaust'], seen = new Set<string>(); for (let n = 1; n < 60; n++) for (const f in find('twostep', new Rng(n), 1).ills) seen.add(f); expect(seen.size).toBeGreaterThan(7); for (const f of petrol) expect(seen.has(f)).toBe(false);

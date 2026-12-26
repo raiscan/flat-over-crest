@@ -9,6 +9,7 @@ import { lookOf } from './portrait.ts';
 import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
 import { medalDisc, shownMedal, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
 import { suits } from '../shared/fit.ts';
+import { roadMedals } from '../shared/prizes.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere, factsOf } from '../shared/places.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
@@ -332,7 +333,7 @@ export class StagesScreen implements Screen {
     };
     row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
     if (!rec) (this.times.lastElementChild!.lastElementChild as HTMLElement).style.cssText = 'font-size: calc(var(--u)*30); letter-spacing: .1em; color: var(--dim)';
-    const m = p?.medals;
+    const m = p && roadMedals(p.medals, this.ctx.settings().real);
     const tm = (v: number | undefined) => (v && v > 0 ? stageTime(v) : '\u2013:\u2013\u2013');
     const platinum = this.ctx.settings().real && mine?.platinum; // there is room for three
     if (platinum) row('', medalDisc('platinum') as unknown as Node, 'Platinum', tm(platinum));

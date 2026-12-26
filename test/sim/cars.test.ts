@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CARS, CAR_SPEC, Hit, Surface, type CarId, type SimEvent } from '../../src/contracts';
+import { RALLY_CARS, CAR_SPEC, Hit, Surface, type CarId, type SimEvent } from '../../src/contracts';
 import { referenceTime } from '../../src/sim';
 import { tuningFor } from '../../src/sim/tuning';
 import { dt, fixture, gas, run, winding } from './fixture';
@@ -15,7 +15,7 @@ test('default Vesper keeps the pre-garage medal and comparison times', () => {
   // Other systems' maths libraries round the last digits of a sine or a power differently.
   if (process.platform === 'linux') expect(times).toEqual(expected);
   else times.forEach((time,i)=>expect(time).toBeCloseTo(expected[i],9));
-  for (const id of CARS) {
+  for (const id of RALLY_CARS) {
     expect(referenceTime(f.stage,f.ground,.8,id)).toBeCloseTo(lap(f.stage,f.ground,.8,false,id).time,10);
   }
 });
@@ -23,7 +23,7 @@ test('default Vesper keeps the pre-garage medal and comparison times', () => {
 const mass = { vesper: 1230, tarn: 1230, trophee: 1650, dorata: 1400, lama: 960, dado: 1130, bock: 1100, fubuki: 1230, oni: 1230, baram: 1260, pip: 880, bull: 1480, bogey: 1010, citizen: 1060, errand: 1290, dripper: 1560, teatime: 1290, twostep: 1750 };
 const top = { vesper: 190, tarn: 190, trophee: 265, dorata: 240, lama: 187, dado: 185, bock: 209, fubuki: 195, oni: 191, baram: 206, pip: 154, bull: 168, bogey: 178, citizen: 192, errand: 166, dripper: 156, teatime: 200, twostep: 205 };
 
-for (const id of CARS) {
+for (const id of RALLY_CARS) {
   test(`${id} wheel centres, static weight, body, roof and bumper match the model`, () => {
     const spec = CAR_SPEC[id], [width,height,length] = spec.size;
     const { chassis, crash } = tuningFor(id);
@@ -94,7 +94,7 @@ test('distinct assisted turn-in, tail response and gravel launches', () => {
   expect(heavy.entry).toBeLessThan(v.entry*.88);
   expect(sharp.entry).toBeGreaterThan(v.entry*1.1);
   expect(sharp.peak).toBeGreaterThan(t.peak);
-  const [a,b,c,d] = CARS.map(id=>sprint(Surface.Gravel,undefined,id));
+  const [a,b,c,d] = RALLY_CARS.map(id=>sprint(Surface.Gravel,undefined,id));
   expect(Math.abs(a.time-b.time)).toBeLessThan(.1);
   expect(c.time).toBeLessThan(a.time*.9);
   expect(c.distance).toBeGreaterThan(a.distance+1);

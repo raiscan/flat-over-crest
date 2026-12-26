@@ -1,6 +1,6 @@
 import { CARS, CAR_SPEC } from '../contracts';
 import type { CarId } from '../contracts';
-import { engineVoices, makeEngineModel } from './engine-model';
+import { engineVoices, makeEngineModel, type EngineId } from './engine-model';
 import { makeMotorModel } from './motor-model';
 
 interface EngineInput {
@@ -15,7 +15,7 @@ interface EngineInput {
 }
 
 export interface Engine {
-  setCar(car: CarId, time: number): void;
+  setCar(car: EngineId, time: number): void;
   /** called when fuel goes off in the exhaust with the foot off, with how hard */
   onBang?: (strength: number) => void;
   ready(): Promise<void>;
@@ -40,8 +40,10 @@ export const fallbackLift = 16;
 export const fallbackBrap = 0.6;
 /** Electric: the loops hold whole turns, or a pure note would trip at the seam; the first eight are for power -1, the next for 1, and the last slot is the hum. */
 const motorTurns = [4, 10, 19, 31, 47, 68, 96, 130];
-export const fallbackBank = (car: CarId) => `engine-${car}`;
+export const fallbackBank = (car: CarId) => `engine-${CAR_SPEC[car].like ?? car}`;
 
+/** in the order in which the worklet has them */
+const ENGINES: readonly EngineId[] = [...CARS, 'diesel'];
 const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler', 'shift'] as const;
 const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001, 0.5];
 
@@ -49,7 +51,7 @@ function workletModule(): string {
   return `
 const makeEngineModel = (${makeEngineModel.toString()});
 const makeMotorModel = (${makeMotorModel.toString()});
-const profiles = ${JSON.stringify(CARS.map(car => engineVoices[car]))};
+const profiles = ${JSON.stringify(ENGINES.map(car => engineVoices[car]))};
 class EngineProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return ${JSON.stringify([...parameters, 'car'].map(name => ({
@@ -191,7 +193,8 @@ function sampledEngine(
   }
 
   const engine: Engine = {
-    setCar(car, time) {
+    setCar(id0, time) {
+      const car = id0 === 'diesel' ? 'errand' : id0; // there is no recording of it
       if (requested === car) return;
       requested = car;
       const id = ++request;
@@ -275,12 +278,12 @@ export async function createEngine(
       const params = parameters.map(name => engine.parameters.get(name)!);
       const previous = new Float64Array(params.length).fill(Infinity);
       const ready = Promise.resolve();
-      let current = CARS[0] as CarId;
+      let current = ENGINES[0]!;
       const live: Engine = {
         setCar(car, time) {
           if (current === car) return;
           current = car;
-          carParam.setValueAtTime(CARS.indexOf(car), time);
+          carParam.setValueAtTime(ENGINES.indexOf(car), time);
         },
         ready: () => ready,
         update(input, time) {

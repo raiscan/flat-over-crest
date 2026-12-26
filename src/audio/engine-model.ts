@@ -52,7 +52,9 @@ const vesper: EngineVoice = {
   valve: [1, 1500, 0.34], bang: 0.55,
 };
 
-export const engineVoices: Record<CarId, EngineVoice> = {
+/** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
+export type EngineId = CarId | 'diesel';
+export const engineVoices: Record<EngineId, EngineVoice> = {
   vesper,
   tarn: {
     ...vesper, runners: [0.68, 3.53, 0.94, 2.94], transmission: [1.26, 0.72, 1.12, 0.77],
@@ -181,12 +183,42 @@ export const engineVoices: Record<CarId, EngineVoice> = {
     collectorDamping: 0.78, intake: 0.95, jitter: 150, roughness: 0.17, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 0.8, bass: 0,
     pops: [[0.3, 0.03]], shrink: 0.5, howl: [476, 103, 0.8, 0.839, 4000], edge: 0.3, tear: [4000, 0.5], brap: [1.2, 0.13], level: 0.85,
   },
+  // Four big ones that light their fuel by squeezing it: every beat is a knock, with the foot off as well, and it is all over at four thousand.
+  // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
+  diesel: {
+    cylinders: 4, runners: [1.3, 1.52, 1.24, 1.46], transmission: [1.12, 0.92, 1.05, 0.9],
+    pulseMs: 9, pressureScale: 1.05, riseMs: 0.035, decayMs: 1.5, reboundMs: 2.7, pipeMs: 7.3, shellMs: 2.5, pipeReflect: 0.3,
+    collectorDamping: 0.6, intake: 0.62, jitter: 70, roughness: 0.22, loadMs: 16, spoolMs: 130, turbos: 1, mesh: 1.2, bass: 0.1,
+    whistle: [340, 1700, 0.036, 300, 900], shrink: 0.15, howl: [150, 0, 0.7, 0.25], edge: 0.5, rattle: 7, level: 0.8,
+  },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
       growl: [3, 6, 9, 0.3], mesh: [11, 0.16], whine: [29, 0.03], sing: [8, 12, 0.17], rush: 0.22, shove: 0.5,
       hum: [213 / 0.972, 320 / 0.972, 0.026], front: 0.72, level: 0.8,
     },
+  },
+  // Two large motors, and two fans that never quite agree on a note.
+  midge: {
+    ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
+      growl: [2, 5, 8, 0.26], mesh: [13, 0.2], whine: [37, 0.05], sing: [9, 14, 0.18], rush: 0.3, shove: 0.6,
+      hum: [262 / 0.972, 393 / 0.972, 0.02], front: 0.42, level: 0.85,
+    },
+  },
+  // Twelve small ones in two rows, no turbocharger, and trumpets right behind the seat: six beats a turn, a scream at eleven thousand.
+  gale: {
+    cylinders: 12, runners: [0.62, 0.74, 0.64, 0.72, 0.61, 0.75, 0.63, 0.73, 0.65, 0.71, 0.6, 0.76],
+    transmission: [1.22, 0.8, 1.24, 0.79, 1.2, 0.82, 1.23, 0.8, 1.21, 0.81, 1.25, 0.78],
+    pulseMs: 1.9, pressureScale: 1.12, riseMs: 0.05, decayMs: 0.6, reboundMs: 0.45, pipeMs: 3.1, shellMs: 1.2, pipeReflect: 0.36,
+    collectorDamping: 0.36, intake: 0.95, jitter: 34, roughness: 0.045, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
+    pops: [[0.5, 0.015], [0.32, 0.09]], crack: 0.7, edge: 0.85, shrink: 0.3, howl: [560, 175, 0.85, 0.32], rasp: 0.9, level: 0.6,
+  },
+  // Ten in a row of fives on two turbochargers, up to eighteen thousand: it does not roar, it tears the sky.
+  peregrine: {
+    cylinders: 10, runners: [0.52, 0.6, 0.54, 0.58, 0.5, 0.62, 0.53, 0.59, 0.51, 0.61], transmission: [1.25, 0.75, 1.28, 0.74, 1.22, 0.77, 1.27, 0.75, 1.24, 0.76],
+    pulseMs: 1.5, pressureScale: 1.15, riseMs: 0.04, decayMs: 0.5, reboundMs: 0.4, pipeMs: 2.6, shellMs: 1.05, pipeReflect: 0.38,
+    collectorDamping: 0.34, intake: 0.7, jitter: 26, roughness: 0.04, loadMs: 3.5, spoolMs: 40, turbos: 1, mesh: 0.9, bass: 0,
+    valve: [1.1, 2300, 0.2], pops: [[0.6, 0.015], [0.45, 0.08], [0.3, 0.14]], crack: 1, bang: 0.8, edge: 0.95, shrink: 0.28, howl: [420, 150, 0.8, 0.35], whistle: [600, 3200, 0.03, 140, 500], rasp: 1.1, level: 0.55,
   },
 };
 
