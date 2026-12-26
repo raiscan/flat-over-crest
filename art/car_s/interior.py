@@ -58,13 +58,13 @@ GLOVES = dict(palm=('interior', HIDE), back=('interior', SIDE), pad=('interior',
 
 def hands():
     b = MB('hands')
-    for sx in (1, -1): glove(b, WHEEL, RIM, RT, sx, 14, Vector((sx * .285, -.085, .655)), GLOVES)
+    for sx in (1, -1): glove(b, WHEEL, RIM, RT, sx, 14, Vector((sx * .305, -.075, .665)), GLOVES)
     b.done(sharp=50)
 
 
 def driver():
     b = MB('crew_driver'); hip = Vector((0, -.070, .400)); NODE_MATRIX['crew_driver'] = T(hip); q = WHEEL @ Vector((RIM * math.cos(rad(27)), RIM * math.sin(rad(27)), .02))
-    figure(b, 0, hip, Vector((0, -.305, .775)), Vector((0, -.225, .985)), (.285, -.055, .655), (q.x, q.y, q.z), (.110, .430, .510), (.090, .930, .330), (.065, -.46, .860), SPAL); b.done(sharp=50)
+    figure(b, 0, hip, Vector((0, -.305, .775)), Vector((0, -.225, .985)), (.305, -.050, .665), (q.x, q.y, q.z), (.110, .430, .510), (.090, .930, .330), (.065, -.46, .860), SPAL); b.done(sharp=50)
 
 
 def build_all(): b = MB('interior'); tub(b); seat(b); dashboard(b); b.done(sharp=40); steering_wheel(); needles(); hands(); driver()

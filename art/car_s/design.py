@@ -108,6 +108,7 @@ OPEN = 1.15                                                                 # ho
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     side = 'R' if mid[0] > 0 else 'L'
+    if label == 'glass' and abs(mid[0]) > .4 and hi[1] - lo[1] > .6: return ('door_F' + side, 'glass', dict(thin=.18, sink=.003, fold=0))      # a door that swings up takes its window along
     if label == 'glass': return ('glass', 'glass', dict(thin=.18, sink=.003, fold=0))
     if label == 'lamp': return ('lamps', 'trim', dict(thin=.2, sink=.004, fold=0))
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.085, fold=0))
