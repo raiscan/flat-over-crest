@@ -143,7 +143,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const loading = new LoadingScreen(ctx);
   const results = new ResultsScreen(ctx, {
     next: spec => { prepare(drive(spec)); host.quit('ready'); },
-    season: () => { const next = rwcPlan(ctx); if (next) { prepare(next); host.quit('ready'); } else { unveil(); host.quit(); } },
+    season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
     final: () => host.final(),
     replay: () => host.watchReplay(),
     retry: () => host.retry(),
@@ -171,6 +171,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'career': return new CareerScreen(ctx);
       case 'privateer': return new PrivateerScreen(ctx);
       case 'rwc': return new RwcScreen(ctx);
+      case 'rxwc': return new RwcScreen(ctx, 'rxwc');
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx);

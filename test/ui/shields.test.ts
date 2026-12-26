@@ -9,7 +9,7 @@ import { RaceMenu } from '../../src/ui/menus.ts';
 import { shield } from '../../src/ui/shields.ts';
 
 beforeAll(open); afterAll(close);
-const host = { sound() {}, privateer: { on: false }, purse: { coins: 0, cups: {}, has: () => true, owns: () => false }, career: { away: null, begun: false, leave() {} }, rwc: { on: null, won: 0, roads: STAGES }, stages: STAGES, tracks: [], record: () => null, two: null, getSettings: () => DEFAULTS };
+const host = { sound() {}, privateer: { on: false }, purse: { coins: 0, cups: {}, has: () => true, owns: () => false }, career: { away: null, begun: false, leave() {} }, rwc: { on: null, won: 0, roads: STAGES }, rxwc: { on: null, won: 0, roads: [] }, stages: STAGES, tracks: [], record: () => null, two: null, getSettings: () => DEFAULTS };
 const ctx = { device: 'keyboard', signs: 'letters', root: { classList: { contains: () => false } }, host, settings: () => DEFAULTS, change() {}, mind: () => null, consider() {}, toast() {}, open() {}, back() {}, look() {}, portrait: { look: '', el: null } } as unknown as Ctx;
 
 test('the shield of the RWC hangs on the wall while the cups are chosen, and at no other time', () => {

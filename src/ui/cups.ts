@@ -13,6 +13,7 @@ import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
 import { CUP_NAME, coins } from './format.ts';
 import { coin, darkCar, globe, icon, medalDisc, shownMedal, trophy } from './glyphs.ts';
+import { seriesLine } from './rwc.ts';
 import { shield, type Series } from './shields.ts';
 import { Shots } from './stages.ts';
 
@@ -155,7 +156,7 @@ export class CupsScreen implements Screen {
   /** counts the cups first, then the shields */ private index = 0;
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx); this.note.style.setProperty('--i', '8');
-    const series: Series[] = ['rwc'], press = (el: HTMLElement, i: number) => {
+    const series: Series[] = ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], press = (el: HTMLElement, i: number) => {
       el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
       el.addEventListener('click', () => { if (ctx.device === 'touch' && this.index !== i) this.focus(i); else { this.focus(i, false); this.go(); } });
     };
@@ -181,12 +182,12 @@ export class CupsScreen implements Screen {
       add(got, id === 'all' ? FIRST.map(p => trophy(purse.cups[p])) : this.medals(id).map(m => medalDisc(m)));
       add(prize, car ? [icon(mine ? 'check' : 'lock'), CAR_SPEC[car].name] : mine ? [icon('check'), 'Golden'] : [coin(), String(CUP_PAY[3] - CUP_PAY[grade])]);
     }
-    for (const { el, state } of this.doors) { const { on, won, roads } = this.ctx.host.rwc, golds = Object.keys(on?.times ?? {}).length; toggle(el, 'mine', !!won); setText(state, on ? `${golds} of ${roads.length} gold` : won ? 'Won!' : ''); }
+    for (const { series, el, state } of this.doors) { const { on, won, roads } = this.ctx.host[series], golds = Object.keys(on?.times ?? {}).length; toggle(el, 'mine', !!won); setText(state, on ? `${golds} of ${roads.length} ${series === 'rwc' ? 'gold' : 'won'}` : won ? 'Won!' : ''); }
     this.focus(this.index, false);
   }
   private focus(i: number, sound = true): void {
     const d = CUPS.length, n = d + this.doors.length; i = (i + n) % n; if (sound && i !== this.index) this.ctx.host.sound('move'); this.index = i;
-    this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.doors.forEach((c, k) => toggle(c.el, 'is-focus', d + k === i)); setText(this.note, i < d ? this.words(CUPS[i]!) : 'The Rally World Cup: every road, one car, and gold on all of them.');
+    this.cards.forEach((c, k) => toggle(c.el, 'is-focus', k === i)); this.doors.forEach((c, k) => toggle(c.el, 'is-focus', d + k === i)); setText(this.note, i < d ? this.words(CUPS[i]!) : seriesLine(this.doors[i - d]!.series));
   }
   private words(id: CupId): string {
     const { purse } = this.ctx.host, grade = purse.cups[id], car = PRIZE[id], { name, soon } = car ? CAR_SPEC[car] : { name: '', soon: false }, left = id === 'all' ? FIRST.filter(p => !purse.cups[p]).length : this.medals(id).filter(m => !m).length;
@@ -197,7 +198,7 @@ export class CupsScreen implements Screen {
   }
   /** to the road that is still missing something */
   private go(): void {
-    const { host } = this.ctx, id = CUPS[this.index]; if (!id) { host.sound('select'); this.ctx.open('rwc'); return; }
+    const { host } = this.ctx, id = CUPS[this.index]; if (!id) { host.sound('select'); this.ctx.open(this.doors[this.index - CUPS.length]!.series); return; }
     const place = id !== 'all' ? id : FIRST.reduce((a, b) => (host.purse.cups[b] < host.purse.cups[a] ? b : a));
     const roads = host.stages.filter(s => s.place === place), grade = (s: StageSpec) => gradeOf(host.record(s.id)?.medal);
     host.sound('select'); this.ctx.consider(roads.reduce((a, b) => (grade(b) < grade(a) ? b : a))); this.ctx.open('stages', true);

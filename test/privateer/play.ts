@@ -14,6 +14,7 @@ import { ROADS } from '../../src/shared/career.ts';
 import * as files from '../../src/shared/files.ts';
 import { Rng } from '../../src/shared/rng.ts';
 import { createGround, generateStage } from '../../src/stage/index.ts';
+import { TRACKS } from '../../src/stage/stages.ts';
 import * as ui from '../../src/ui/index.ts';
 import type { GameUI, NavInput, ResultsData, UIHost } from '../../src/ui/types.ts';
 import { fixture } from '../sim/fixture.ts';
@@ -31,10 +32,10 @@ async function whole(spec: StageSpec): Promise<LoadedStage> { if (last?.id !== s
 const roads = new Map<string, LoadedStage>(), road = (spec: StageSpec) => { let r = roads.get(spec.id); if (!r) { const f = fixture(0, undefined, undefined, 400); f.stage.spec = spec; f.stage.medals = { gold: 100, silver: 200, bronze: 300 }; roads.set(spec.id, r = { stage: f.stage, ground: f.ground, preview: makePreview(f.stage.road, [], f.stage.medals) }); } return r; };
 const sounds: any = new Proxy({ read: (t: string[]) => { read.push(t); } } as any, { get: (t, k) => (k in t ? t[k] : async () => {}) }), hosts: UIHost[] = [], build = ui.createUI; export const pages: GameUI[] = [];
 /** the picture only takes notes */
-export const world = { standing: null, thuds: [], beside: null as { id: string } | null, get company() { return !!world.beside; }, rival: async (x: { id: string } | null) => { world.beside = x; }, scene: null as SceneFrame | null, applied: null as Settings | null, garage: () => false, idle() {}, resize() {}, resetCar() {}, drive() {}, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s, lights: { ...s.lights } }; }, apply(s: Settings) { world.applied = s; } };
+export const world = { standing: null, thuds: [], beside: null as { id: string } | null, get company() { return !!world.beside; }, rival: async (x: { id: string } | null) => { world.beside = x; }, rivals: async (all: readonly unknown[]) => all.map(() => true), scene: null as SceneFrame | null, applied: null as Settings | null, garage: () => false, idle() {}, resize() {}, resetCar() {}, drive() {}, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s, lights: { ...s.lights } }; }, apply(s: Settings) { world.applied = s; } };
 const stand = () => [spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files, 'tidy').mockImplementation(async () => {}), spyOn(files, 'fetchBytes').mockImplementation(async p => { throw new Error(`no ${p} here`); }), spyOn(Math, 'random').mockImplementation(() => chance.next()),
   spyOn(ui, 'createUI').mockImplementation((...a) => { const p = build(...a), go = p.go as (s: string, d?: unknown) => void; p.go = ((s: string, d?: unknown) => { if (s === 'results') results.push(d as ResultsData); go(s, d); }) as GameUI['go']; pages.push(p); hosts.push(a[1]); return p; }),
-  spyOn(Stages.prototype, 'load').mockImplementation(async spec => { await nap(2); return play.real && ROADS.some(r => r.id === spec.id) ? whole(spec) : road(spec); }), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview), spyOn(audio, 'createAudio').mockImplementation(() => sounds),
+  spyOn(Stages.prototype, 'load').mockImplementation(async spec => { await nap(2); return play.real && [...ROADS, ...TRACKS].some(r => r.id === spec.id) ? whole(spec) : road(spec); }), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview), spyOn(audio, 'createAudio').mockImplementation(() => sounds),
   spyOn(console, 'warn').mockImplementation(() => {}), spyOn(console, 'error').mockImplementation((...a: unknown[]) => { errors.push(a.map(x => (x instanceof Error ? x.stack : String(x))).join(' ')); }), spyOn(gfx, 'createWorld').mockImplementation((() => new Proxy(world, { get: (t: any, k) => (k in t ? t[k] : async () => {}) })) as any)];
 
 export const until = async (what: () => unknown, seconds = 4) => { const end = performance.now() + seconds * 1000; while (!what() && performance.now() < end) await nap(2); expect(!!what()).toBe(true); };

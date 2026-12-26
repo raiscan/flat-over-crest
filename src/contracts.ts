@@ -337,7 +337,7 @@ export interface VehicleState {
 }
 
 export type SimEvent =
-  | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3 }
+  | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
   | { type: 'land'; speed: number }
   | { type: 'splash'; size: number; pos: Vec3 }
   | { type: 'shift'; from: number; to: number }

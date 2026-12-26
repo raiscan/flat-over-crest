@@ -52,6 +52,7 @@ export const MENUS_CSS = css`
 .foc-menu .share { position: absolute; right: 0; top: 0; --claude-color: #f3f0e8; --claude-background: rgba(10,12,13,.72); --claude-radius: 4px; --claude-height: 40px; }
 /* the shield of a championship drops onto the wall of the garage while its line is chosen */
 .foc-menu > .foc-shield { position: absolute; right: 446u; top: 126u; height: 276u; opacity: 0; transform: translateY(-34u) scale(1.05); transition: opacity .16s, transform .16s; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
+.foc-menu.pair > .foc-shield { height: 232u; right: 236u; top: 138u; } .foc-menu.pair > .foc-shield.rwc { right: 560u; } .foc.compact .foc-menu.pair > .foc-shield { height: 150u; right: 214u; top: 100u; } .foc.compact .foc-menu.pair > .foc-shield.rwc { right: 420u; }
 .foc-menu > .foc-shield.on { opacity: 1; transform: none; transition: opacity .2s, transform .42s cubic-bezier(.3,1.7,.5,1); }
 .foc-who .ask { margin: 0 0 26u 40u; font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--sig); }
 .foc-who .foc-blurb { margin-bottom: 0; min-height: 0; max-width: 1100u; color: var(--ink); }
@@ -222,7 +223,7 @@ abstract class Doors implements Screen {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     this.el = h('div', 'foc-screen foc-menu', h('div', 'foc-shade left'),
       h('div', 'foc-safe', ...head, h('div', 'body', this.list.el, this.list.blurb), this.purse.el, this.mine, this.prompts.el));
-    for (const { shields } of items) for (const q of shields ?? []) this.shields.set(q, this.el.appendChild(shield(q)));
+    for (const { shields } of items) for (const q of shields ?? []) this.shields.set(q, this.el.appendChild(shield(q, `foc-shield ${q}`))); toggle(this.el, 'pair', this.shields.size > 1);
     this.list.chosen = item => { for (const [q, el] of this.shields) toggle(el, 'on', !!item.shields?.includes(q)); }; this.list.focus(0, false);
     this.mine.type = 'button'; this.mine.style.setProperty('--i', '6'); this.mine.addEventListener('click', () => { ctx.host.sound('select'); ctx.open('garage', true); });
     this.refresh();
@@ -261,7 +262,7 @@ export class RaceMenu extends Doors {
       ...(ctx.host.tracks.length ? [{ name: 'Rallycross', blurb: 'Five cars, four laps, and one long way round.', act: () => ctx.open('tracks') }] : []),
       ...(ctx.host.privateer.on ? [] : [{ name: 'Rival', blurb: 'You against another car. Bumping is allowed!', act: () => { rivalry.on = true; ctx.open('stages', true); } }]),
       ...(CAR_SPEC.pip.soon ? [] : [{ name: 'Career', blurb: ctx.host.privateer.on ? 'Your own car, your own money, your own fault.' : 'Start with an old banger and work your way up to the World Cup.', act: () => ctx.open(ctx.host.privateer.on ? 'privateer' : 'career') }]), // it begins with that car
-      { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ['rwc'], act: () => ctx.open('cups', true) },
+      { name: 'Cups', blurb: 'Win cups, and get new cars.', shields: ctx.host.rxwc.roads.length ? ['rwc', 'rxwc'] : ['rwc'], act: () => ctx.open('cups', true) },
       ...(ctx.host.two ? [{ name: 'Two players', blurb: 'Two computers, one road. Race each other.', act: () => ctx.open('two') }] : []),
       { name: 'Random stage', blurb: 'A brand-new road from a few words. Give the code to a friend and race the same one.', act: () => ctx.open('random', true) },
     ], [pageHead('Main menu / Race')], 'menu', 'Main menu');
@@ -272,7 +273,7 @@ export class RaceMenu extends Doors {
 
 /** what it costs to go home in the middle, by the kind of event */
 const LOST = {
-  test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
+  test: 'The examiner keeps his fee, and has seen nothing.', rally: 'No prize. The entry stays with the club, and the dents stay with the car.', sprint: 'No prize. The entry stays with the club, and the dents stay with the car.', cross: 'No prize. The entry stays with the club, and the dents stay with the car.', round: 'The van goes back to Mr Frost. No wages, and some brave children.',
 } as const;
 export class PauseScreen implements Screen {
   readonly el: HTMLElement;

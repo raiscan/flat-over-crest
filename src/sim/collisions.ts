@@ -70,7 +70,7 @@ export class Contacts {
   solve(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     this.yawImpulse = this.rollImpulse = 0;
     this.cooldown -= 1 / this.tuning.chassis.hz; this.time += 1 / this.tuning.chassis.hz;
-    for (let i = 0; i < this.others.length; i++) { const o = this.others[i]; if (o) { this.meet(o, this.given[i] ??= [], p, v, sin, cos, yaw, events); this.sweep(o); } }
+    for (let i = 0; i < this.others.length; i++) { const o = this.others[i]; if (o) { this.meet(o, i, this.given[i] ??= [], p, v, sin, cos, yaw, events); this.sweep(o); } }
     this.walls(p, v, sin, cos, yaw, events);
     if (this.scrape && this.rubbing > 0) { const keep = 1 - this.scrape / this.tuning.chassis.hz; this.rubbing -= 1 / this.tuning.chassis.hz; v[0] *= keep; v[2] *= keep; }
   }
@@ -82,7 +82,7 @@ export class Contacts {
   // would be paid again at every step until that news comes, and the two cars
   // would swap their speeds: so what the other one has done over there by now
   // is reckoned in here, for as long as the news is older than the bump.
-  private meet(o: Moving, news: Contacts['given'][number], p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
+  private meet(o: Moving, seat: number, news: Contacts['given'][number], p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     const { chassis: b, crash: c } = this.tuning;
     o.x += o.vx / b.hz; o.z += o.vz / b.hz; o.lag += 1 / b.hz;
     let ox = o.x, oz = o.z, ovx = o.vx, ovz = o.vz;
@@ -113,7 +113,7 @@ export class Contacts {
     const side = nx*cos - nz*sin, relX = v[0]-ovx, relZ = v[2]-ovz;
     const closing = -(nx*relX+nz*relZ), speed = Math.max(0, closing + yaw*arm*side);
     if (speed > c.eventSpeed && this.cooldown <= 0) {
-      events.push({ type: 'impact', kind: Hit.Barrier, speed: speed*c.carShare, normal: [nx,0,nz],
+      events.push({ type: 'impact', kind: Hit.Barrier, car: seat, speed: speed*c.carShare, normal: [nx,0,nz],
         pos: [p[0]-sin*arm-nx*c.radius, p[1]+b.cg, p[2]-cos*arm-nz*c.radius] });
       this.cooldown = c.eventDelay;
     }

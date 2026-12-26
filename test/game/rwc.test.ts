@@ -3,7 +3,7 @@ import { CARS, CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Season } from '../../src/game/rwc.ts';
 import { knownMedals } from '../../src/game/medals.ts';
 import { PLACE_SURFACE } from '../../src/ui/format.ts';
-import { PRIZE_CAR, mayEnter, season, tooSlow } from '../../src/shared/rwc.ts';
+import { PRIZE_CAR, RXWC, mayEnter, season, tooSlow } from '../../src/shared/rwc.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 
 /** The RWC: every road once, one car, gold on all of them, and nothing is ever lost */
@@ -47,4 +47,12 @@ test('the prize is handed over once, as soon as there is one', () => {
 
 test('a car that is too slow is told before, and most are not', () => {
   for (const real of [false, true]) { const slow = CARS.filter(id => !CAR_SPEC[id].soon && tooSlow(id, real) > 1); expect(slow).toContain('pip'); expect(slow).not.toContain('vesper'); expect(tooSlow('pip', real)).toBe(roads.length); expect(slow.length).toBeLessThan(7); expect(tooSlow('vesper', real)).toBe(0); }
+});
+
+test('the RXWC goes the same way over the circuits: only the winner of a final goes on, and it does not get mixed up with the RWC', () => {
+  const kept = store(), bag = shop(), three = STAGES.slice(0, 3), cross = new Season(three, bag, () => kept, RXWC), rally = new Season(STAGES, bag, () => kept);
+  expect(cross.roads).toEqual(three); expect(cross.begin('gale')).toBe(false); expect(cross.begin('vesper')).toBe(true); expect(rally.on).toBeNull(); const go = (i: number, mine: number, winner: number) => cross.finish(cross.count, three[i]!, 'vesper', mine, winner);
+  expect(go(0, 231.2, 228)).toMatchObject({ road: 1, of: 3, gold: false, next: three[0] }); expect(go(0, 226.8, 226.8)).toMatchObject({ gold: true, next: three[1] }); // whoever wins has the time of the winner
+  expect(new Season(three, bag, () => kept, RXWC).next).toEqual(three[1]!); expect(new Season(STAGES, bag, () => kept).on).toBeNull(); expect(go(2, 200, 200)).toBeNull(); // not its turn yet
+  go(1, 220, 220); expect(go(2, 210, 210)).toMatchObject({ gold: true, next: null }); expect(cross.won).toBe(1); expect(cross.last!.time).toBeCloseTo(226.8 + 220 + 210, 5); expect(rally.won).toBe(0); expect(bag.given).toEqual([]);
 });

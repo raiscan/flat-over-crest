@@ -142,7 +142,7 @@ export interface Strain {
   /** smoke from the exhaust and steam from the bonnet, 0..1 */ smoke: number; steam: number;
   /** the hardest knock so far, m/s, and how often something was hit hard */ worst: number; knocks: number;
   /** how roughly the car was driven, for whoever carries something that spills: metres per second of shaking beyond the gentle */ spilt: number;
-  /** what did it, and how many metres in */ blame: Partial<Record<FaultId, Blame>>;
+  /** what did it, and how many metres in */ blame: Partial<Record<FaultId, Blame>>; /** who the other cars are, for the bill */ who?: readonly string[];
   /** what has just broken, or begins to boil: to be told and taken away by the game */ news: (FaultId | 'boiling' | 'fading')[];
 }
 export interface Owned extends Vehicle { readonly strain: Strain; readonly tuning: Tuning }
@@ -171,7 +171,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
     if (e.type === 'land') { by = 'a hard landing'; thump(e.speed,false,tough,hurt); return; }
     if (e.type === 'splash') { damp = Math.max(damp,.9*e.size); return; }
     if (e.type !== 'impact') return;
-    by = e.kind < 0 ? 'the ground' : MET[e.kind as Exclude<typeof e.kind,-1>];
+    by = e.car !== undefined ? strain.who?.[e.car] ?? 'another car' : e.kind < 0 ? 'the ground' : MET[e.kind as Exclude<typeof e.kind,-1>];
     if (e.kind < 0) { thump(e.speed,true,tough,hurt); return; }
     const [x,y,z,w] = c.quat, fx = -2*(x*z+w*y), fz = 2*(x*x+y*y)-1, front = -(e.normal[0]*fx+e.normal[2]*fz), right = clamp((-(e.pos[0]-c.pos[0])*fz+(e.pos[2]-c.pos[2])*fx),-1,1);
     if (e.speed > 4) { strain.knocks++; strain.worst = Math.max(strain.worst,e.speed); if ((ills.steering ?? 0) < TROUBLE && Math.abs(right) > .2) strain.side = now.side = right > 0 ? 1 : -1; }

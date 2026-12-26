@@ -10,7 +10,7 @@ import { factsOf } from '../shared/places.ts';
 import { lapTime, mayEnter } from '../shared/rwc.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { createBot, createVehicle } from '../sim/index.ts';
-import { TEAM, tuningFor } from '../sim/tuning.ts';
+import { TEAM, tuningFor, type Tuning } from '../sim/tuning.ts';
 import { Passes } from '../net/rival.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
 import { fork, Laps } from './laps.ts';
@@ -34,7 +34,7 @@ export const paceFor = (gold: number, best: number | null | undefined, help: Hel
 export const mercyFor = (help: HelpLevel, lost: number): number => clamp((lost < 0 ? Math.ceil(lost / 2) : lost) + Number(help !== 'off' && help !== 'light' && help !== 'medium'), -3, 5);
 
 /** Where somebody stands on the grid of a circuit, in which lap they mean to take the longer way, and how many metres in front of the player they feel at home: not all of them may want the same piece of road */
-export interface Seat { s: number; d: number; joker: number; bias: number; /** how much slower they get when they are far in front, 0..1, and the most they do to catch up */ wait: number; spurt: number; /** how much better than anybody else's their tyres hold, for company to somebody very quick */ grip: number }
+export interface Seat { s: number; d: number; joker: number; bias: number; /** how much slower they get when they are far in front, 0..1, and the most they do to catch up */ wait: number; spurt: number; /** how much better than anybody else's their tyres hold, for company to somebody very quick */ grip: number; /** a car that is not the one of the normal game */ own?: Tuning }
 /** nobody is near */
 const NOBODY = { ...vehicleState(), s: 1e6, speed: 99 };
 
@@ -76,7 +76,7 @@ export class FoeDriver {
     }
     this.pace = Math.min(1, pace * (1 - 0.05 * mercy)); this.spurt = clamp(1 - 0.07 * mercy, Math.min(1, this.pace * 1.06), 1);
     if (seat) { this.spurt = Math.max(this.pace, seat.spurt); grip = seat.grip; }
-    const own = tuningFor(who.car, fit, real), tuning = seat ? { ...own, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : lap ? { ...own, driver: own.guard ?? own.driver, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : own, vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
+    const own = seat?.own ?? tuningFor(who.car, fit, real), tuning = seat ? { ...own, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : lap ? { ...own, driver: own.guard ?? own.driver, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : own, vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     vehicle.setAutoGears(true); this.bot = createBot(stage, lap || seat ? 1 : 0.92, who.car, tuning); this.look = tuning.driver; this.laps = new Laps(stage); this.fork = seat && fork(stage); if (this.fork) this.long = createBot({ ...stage, road: stage.joker! }, 1, who.car, tuning);
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
     this.ahead = lap?.ahead ?? 0; vehicle.place(seat?.s ?? this.ahead, this.at = seat?.d ?? this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
