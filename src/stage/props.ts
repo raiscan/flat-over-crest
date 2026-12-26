@@ -237,8 +237,13 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   // `look` is where the car first comes into view. From there to the camera the road has to be in sight, not just one spot of it
   // On the long lap they stand further back and higher, for cars twice as quick, look over the walls, and keep clear of houses and shelters.
   const long = !!factsOf(spec.place)?.lap, posts = long ? Math.round(L / 300) : 15, apart = long ? 49 : 4, gap = long ? 260 : 70;
-  const cam = (s: number, d: number, up: number, kind: 'low' | 'tripod' | 'high' | 'heli', look: number): boolean => {
-    const p = at(s, d); if (cameras.some(q => q.kind !== 'heli' && Math.abs(q.s - s) < gap)) return false; if (clearOf(p.x, p.z) < 1.3 || hit.wet > 0.9 || props.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < apart)) return false;
+  // whole streets stand there: a house between camera and car, and the film shows its wall
+  const houses: number[][] = []; if (long) for (let q = 0; q < out.segments.length; q += 7) if (out.segments[q + 6] === Hit.Building) houses.push(out.segments.slice(q, q + 5));
+  const reach = (x: number, z: number, [a, b, c, d]: number[]) => { const u = c - a, v = d - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v || 1), 0, 1); return Math.sqrt((x - a - t * u) ** 2 + (z - b - t * v) ** 2); };
+  const hidden = (x: number, z: number, tx: number, tz: number) => houses.some(h => { if (Math.abs(h[0] - x) + Math.abs(h[1] - z) > 260) return false; const far = Math.sqrt((tx - x) ** 2 + (tz - z) ** 2), n = Math.ceil(far / 1.5); for (let q = 0; q < n; q++) if (reach(x + (tx - x) * q / n, z + (tz - z) * q / n, h) < h[4] + 0.4) return true; return false; });
+  const cam = (s: number, d: number, up: number, kind: 'low' | 'tripod' | 'high' | 'heli', look: number, room = apart): boolean => {
+    const p = at(s, d); if (cameras.some(q => q.kind !== 'heli' && Math.abs(q.s - s) < gap)) return false; if (clearOf(p.x, p.z) < 1.3 || hit.wet > 0.9 || props.some(q => (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < room)) return false;
+    if (long && [0, 0.35, 0.7, 1, 1.18 /* and when it drives away */].some(f => { const t = at(look + (s - look) * f, 0); return hidden(p.x, p.z, t.x, t.z); })) return false;
     for (const h of [up, up + 0.8, up + 1.8]) {
       if (kind === 'low' && h > up + 1) break; const y = p.y + h; let seen = 0;
       for (const f of [0, 0.35, 0.7]) { const m = look + (s - look) * f, t = at(m, 0), ty = road.y[ix(m)] + 0.6; let open = true; for (let q = 1; q < 24 && open; q++) { const e = q / 24, x = p.x + (t.x - p.x) * e, z = p.z + (t.z - p.z) * e; if (ground.height(x, z) > y + (ty - y) * e - (kind === 'low' ? 0.15 : 0.28)) open = false; } if (open) seen++; }
@@ -255,7 +260,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     else if (b.angle > 0.6) { if (!cam(b.s1 - 4, b.dir * (half(b.s1 - 4, b.dir) + 4.5), 1.5, 'tripod', b.s0 - 10)) cam(b.s1 + 8, -b.dir * (half(b.s1 + 8, -b.dir) + 3.5), 1.6, 'tripod', b.s0); }
   }
   for (const u of c.puddles.filter(q => q.b > 1.2 && q.s > 40 && q.s < L - 20)) { if (cameras.length > posts) break; const side = u.d > 0 ? 1 : -1; cam(u.s + 9, side * (half(u.s + 9, side) + 1.9), 0.4, 'low', u.s - 14) || cam(u.s + 9, -side * (half(u.s + 9, -side) + 1.9), 0.4, 'low', u.s - 14); }
-  if (long) for (let s = 150; s < L - 40; s += 40) { const side = rng.chance(0.5) ? 1 : -1; for (const [d, up] of [[15, 5], [10, 4]] as const) if (cam(s, side * (half(s, side) + d), up, 'tripod', s - 110) || cam(s, -side * (half(s, -side) + d), up, 'tripod', s - 110)) break; }
+  if (long) for (let s = 150; s < L - 40; s += 40) { const side = rng.chance(0.5) ? 1 : -1; for (const [d, up, back, room] of [[15, 5, 110, apart], [10, 4, 110, apart], [2.6, 3, 70, 3] /* in a street: behind the wall, before the doors */] as const) if (cam(s, side * (half(s, side) + d), up, 'tripod', s - back, room) || cam(s, -side * (half(s, -side) + d), up, 'tripod', s - back, room)) break; }
   else for (let s = 120; s < L - 40 && cameras.length < 15; s += 90) cam(s, (rng.chance(0.5) ? 1 : -1) * (half(s, 1) + 3.4), 1.6, 'tripod', s - 45);
   // the helicopter flies beside the road, on whichever side the hill is not
   const hop = L / Math.max(5, Math.min(8, Math.round(L / 480))); for (let s = hop / 2; s < L; s += hop) { const side = c.sideL[ix(s)] < c.sideR[ix(s)] ? -1 : 1, p = at(s, side * 30); cameras.push({ x: p.x, y: Math.max(road.y[ix(s)] + 28, p.y + 26), z: p.z, s, kind: 'heli' }); }

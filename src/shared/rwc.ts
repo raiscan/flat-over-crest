@@ -22,8 +22,10 @@ export const mayEnter = (car: CarId): car is RallyCar => (RALLY_CARS as readonly
 /** how much longer than the gold time each car needs for the lap when it is driven as well as it can be, in thousandths, without and with "Real cars" */
 const LAP: Record<'off' | 'on', Record<RallyCar, number>> = {
   off: { vesper: -25, tarn: -26, trophee: -86, dorata: -93, lama: -54, dado: -22, bock: -70, fubuki: -33, oni: -26, baram: -57, pip: 162, bull: -13, bogey: 34, citizen: 9, errand: 87, dripper: 95, teatime: -41, twostep: -36 },
-  on: { vesper: -19, tarn: -23, trophee: -77, dorata: -81, lama: -47, dado: -23, bock: -63, fubuki: -19, oni: -14, baram: -57, pip: 218, bull: -13, bogey: 50, citizen: 32, errand: 211, dripper: 337, teatime: 12, twostep: -4 },
+  on: { vesper: -29, tarn: -36, trophee: -86, dorata: -89, lama: -58, dado: -36, bock: -72, fubuki: -31, oni: -29, baram: -69, pip: 209, bull: -4, bogey: 41, citizen: 24, errand: 196, dripper: 273, teatime: 8, twostep: -12 },
 };
+/** seconds for the island at best */
+export const lapTime = (car: RallyCar, real: boolean, gold: number): number => gold * (1 + LAP[real ? 'on' : 'off'][car] / 1000);
 /** so many thousandths over the gold time and more, and not even a perfect drive is enough: gold is 1.055 times the best there is */
 const NEVER = 55;
 /** on how many of the season's roads this car is too slow for gold, as well as anybody may drive it. `roads`: in the order of MEASURED, laps apart */

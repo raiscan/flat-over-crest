@@ -27,6 +27,15 @@ What the renderer and the simulation should know
 - scatter lean: leanX about the world x axis, leanZ about the world z axis, applied after yaw.
 - medals are 0; the reference driver has to fill them in.
 
+The lap of the island (lap.ts, place/island.ts, place/island-dress.ts)
+- lap.ts draws the road by hand, stretch by stretch: walls (`near`, `tall`), width, kinks (`wind`), crests and dips. Nothing may grow tighter
+  or slower without a look at the lap times: gold (10:10) and platinum (9:00, with real cars) there are thought of, not measured.
+- yard.ts paints gravel, footpaths and kerbs into the mask when everything stands: R wet, B 0.30 = gravel, G above 0.5 on top of it = paved.
+- built.ts knows walls and houses. On the lap no plant reaches into one, stands on gravel or lower than 1.2 m above the sea; on the older roads
+  Collector.prune takes away soft plants that do, at the very end and without touching anything solid.
+- "Don't cut" is not said where a wall, a barrier or a house lines the inside (notes.ts, `lined`). A bank of snow is no wall.
+- generateStage(spec, progress, stop, wanted): with `wanted` a drawn road is only foreseen. The helpers do all they can, the page waits with its part.
+
 Tests and tools
 - bun run test test/stage      everything, a few minutes: 40 seeds for each place and the twenty fixed stages, in up to six processes at once
 - quicker, side by side: bun test test/stage -t "40 seeds"  |  -t "stage generator"  |  fixed.ts for each stage (one minute in all)

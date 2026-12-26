@@ -5,8 +5,9 @@
  */
 import type { CarId, Controls, Ground, HelpLevel, RivalFrame, SimEvent, StageData, Vehicle, VehicleState } from '../contracts.ts';
 import type { Foe } from '../shared/foes.ts';
-import { fitted } from '../shared/fit.ts';
+import { fitted, suits } from '../shared/fit.ts';
 import { factsOf } from '../shared/places.ts';
+import { lapTime, mayEnter } from '../shared/rwc.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { createBot, createVehicle } from '../sim/index.ts';
 import { TEAM, tuningFor } from '../sim/tuning.ts';
@@ -20,6 +21,8 @@ export const LANE = 1.55;
 export const NEWS = -tuningFor('vesper').crash.carNews - 1 / 480;
 /** metres between the middles of two cars that drive side by side; from the edge of the road to the middle of one; from nose to nose when one touches the other's bumper */
 const WIDE = 2.25, EDGE = 1.15, LONG = 4.7;
+/** what the engines from the shop make of the time for a lap */
+const ENGINE = [1, 0.985, 0.973, 0.96] as const;
 const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, stop: Controls = { ...idle, brake: 0.3 }, ready: Controls = { ...idle, throttle: 0.55 };
 
 /** nothing is known about somebody's speed yet but the help they have asked for */
@@ -54,13 +57,19 @@ export class FoeDriver {
   /** metres of head start on a lap: it is out in front and is hunted down */ readonly ahead: number;
   private moved = true; private cut = false; private sample = -1; private told = 0;
 
-  /** `mercy`: see mercyFor; with any at all it does not snatch the race away at the very end. `real`: it has a real car, like the player */
-  constructor(readonly who: Foe, private readonly stage: StageData, private readonly ground: Ground, pace: number, private readonly mercy: number, real = false) {
+  /** `mercy`: see mercyFor; with any at all it does not snatch the race away at the very end. `real`: it has a real car, like the player. `best`: the player's best time here, for a lap */
+  constructor(readonly who: Foe, private readonly stage: StageData, private readonly ground: Ground, pace: number, private readonly mercy: number, real = false, best = 0) {
+    const { spec, medals } = stage, lap = factsOf(spec.place)?.lap; let fit = TEAM, grip = 1;
+    if (lap && mayEnter(who.car)) { // whoever is hunted for a quarter of an hour has to be able to run away: it comes with the set-up for this road, and with as strong an engine as it takes to keep ahead of this player
+      const mine = best || 0.98 * medals.gold / pace, plain = lapTime(who.car, real, medals.gold), n = ENGINE.findIndex(k => plain * k < mine - 8), engine = (n < 0 ? 3 : n) as 0 | 1 | 2 | 3, { springs, gears } = suits(spec);
+      fit = { tyres: 'team', springs, gears, engine }; pace = Math.min(1, (plain * ENGINE[engine] / mine) ** 1.8 + 0.02); // on the straights it is the engine that decides: a tenth less pace makes the lap only a twentieth longer
+      grip = clamp((plain * ENGINE[3] / (mine - 4)) ** 2, 1, 1.08); // and when no engine is enough, tyres that hold a little better than anybody can see
+    }
     this.pace = Math.min(1, pace * (1 - 0.05 * mercy)); this.spurt = clamp(1 - 0.07 * mercy, Math.min(1, this.pace * 1.06), 1);
-    const tuning = tuningFor(who.car, TEAM, real), vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
-    vehicle.setAutoGears(true); this.bot = createBot(stage, 0.92, who.car, tuning); this.look = tuning.driver;
+    const own = tuningFor(who.car, fit, real), tuning = lap ? { ...own, driver: own.guard ?? own.driver, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : own, vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
+    vehicle.setAutoGears(true); this.bot = createBot(stage, lap ? 1 : 0.92, who.car, tuning); this.look = tuning.driver;
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
-    this.ahead = factsOf(stage.spec.place)?.lap?.ahead ?? 0; vehicle.place(this.ahead, this.at = this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
+    this.ahead = lap?.ahead ?? 0; vehicle.place(this.ahead, this.at = this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: fitted('team', stage.spec), ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };
   }
 

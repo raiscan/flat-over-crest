@@ -292,7 +292,7 @@ export class StagesScreen implements Screen {
     clear(this.tabs); clear(this.facts); clear(this.times); clear(this.cap);
     // one long lap has no second stage beside it, but there may be somebody to catch
     if (lapOf(place)) for (const way of rivalry.on ? [2] : WAYS) {
-      const b = h('button', 'foc-tab' + (way === (race ? 2 : rivalry.dusk ? 1 : 0) ? ' on' : ''), way === 2 ? `Catch ${rivalry.who.name}` : way ? 'In the evening' : 'On your own'); b.type = 'button';
+      const b = h('button', 'foc-tab' + (way === (race ? 2 : rivalry.dusk ? 1 : 0) ? ' on' : ''), way === 2 ? `Catch ${rivalry.who.name}` : way ? 'Evening' : 'By day'); b.type = 'button';
       b.addEventListener('click', () => this.take(way)); this.tabs.appendChild(b);
     }
     else this.stagesOf(place).forEach((st, k) => {
