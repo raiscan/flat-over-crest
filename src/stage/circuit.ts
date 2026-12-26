@@ -70,5 +70,6 @@ export function shorter(stage: StageData, laps: number): StageData {
 }
 /** what the generator has made of one lap, for a race over so many */
 export function overLaps(stage: StageData, lane: Branch, laps: number): StageData {
-  const once = stage.road, L = once.length; return { ...stage, once, road: unroll(once, laps), joker: unroll(longer(once, lane), laps), splits: Array.from({ length: laps - 1 }, (_, i) => (i + 1) * L), notes: [] };
+  const once = stage.road, L = once.length; return { ...stage, once, road: unroll(once, laps), joker: unroll(longer(once, lane), laps), splits: Array.from({ length: laps - 1 }, (_, i) => (i + 1) * L), notes: [],
+    cameras: Array.from({ length: laps }, (_, i) => stage.cameras.map(c => ({ ...c, s: c.s + i * L }))).flat() }; // the same men with the same tripods, once for every lap
 }
