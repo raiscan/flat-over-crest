@@ -6,6 +6,8 @@ import type { OldPlace } from './places.ts';
  */
 export interface Species { kind: string; weight: number; scale: [number, number]; radius: number; height: number; lean: number; /** metres of the unscaled model that leaves and branches go to the side, up to the height of a wall */ reach?: number; /** metres of the unscaled model that stand below the ground or in the snow */ sink?: number; /** the wind has combed it: by the sea all of them lean inland, along +x of the model */ bent?: boolean }
 /** metres to the side, up to the height of a wall */
+/** The same for the soft plants of the older roads, which are sown before anybody asks for walls: whatever reaches into one is taken away at the end (`Collector.prune`). None of them is solid */
+export const SOFT: Readonly<Record<string, number>> = { bracken_rust: 1.27, bracken_rust_02: 1.48, bracken_green_01: 1.42, foxglove_01: 0.50, gorse_01: 0.96, gorse_02: 1.39, sea_daisy_01: 0.43, sea_grass_01: 0.36, thrift_01: 0.28, thrift_02: 0.37, fern_green: 0.57, sasa: 0.75, azalea: 0.95, heather: 0.64, dwarf_pine: 1.41 };
 export const reachOf = (s: Species, scale: number) => (s.reach ?? s.radius * 1.3) * scale;
 export const sp = (kind: string, weight: number, lo: number, hi: number, radius: number, height: number, lean = 0.02): Species => ({ kind, weight, scale: [lo, hi], radius, height, lean });
 
