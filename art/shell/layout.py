@@ -12,6 +12,7 @@ REAR = (FRONT[0], FRONT[1] - G - 2 * _X * S)                                # tu
 SW = {1: (0.030, 0.022), 2: (0.070, 0.022), 3: (0.110, 0.022)}             # plain patches of the three colours, and a comb of thin dark bars that the game turns light by itself on a dark car
 INK = (0.160, 0.022)
 APART = getattr(D, 'APART', 0)                                              # so far behind its real place the wing lies in the plan, where it would else cover the tail
+PLAIN = getattr(D, 'PLAIN', None)                                           # what has the plain first colour, because something else lies over it: PLAIN(part, x, y, z)
 HALF = getattr(D, 'HALF', None)                                             # a part that is painted from above on a chart of its own, both halves of the car alike: it lies below the plan
 HALF_AT = (TOP[0], TOP[1] - _X * S - G)
 BARE = getattr(D, 'BARE', False)                                            # steep walls that look inwards have the plain first colour
@@ -32,6 +33,7 @@ def paint_uv(node, co, n, mid=None, zmax=None):
     """co, n: place and normal in the car; mid: middle of the whole face, so that a face never lies on two charts. What looks up, or in towards the middle of the car, belongs to the plan"""
     x, y, z = co; nx, ny, nz = n; mx, my, mz = mid or co; ax, ay, az = abs(nx), abs(ny), abs(nz); side = uv_right(y, z) if mx > 0 else uv_left(y, z)
     if node == 'wing' and APART and nz > 0 and az >= ax * .3: return uv_top(x, y - APART)
+    if PLAIN and PLAIN(node, abs(mx), my, mz): return SW[1]
     if PLAN and PLAN(node, abs(mx), my, mz, ax): return uv_half(x, y) if node == HALF else uv_top(x, y)
     if nz > 0 and az >= ax * LEAN and az >= ay * .80: return uv_top(x, y)
     if ay > ax and ay > az * .8 and (my > D.NOSE * .72 and ny > 0 or my < D.TAIL * .72 and ny < 0): return uv_front(x, z) if my > 0 else uv_rear(x, z)

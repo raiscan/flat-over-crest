@@ -148,6 +148,8 @@ def TOPLINE(x, y):
 
 PLAN = lambda part, x, y, z, n: n < .72 if part == 'bumper_F' else y > .62 and x < .42      # wing and cowls from above, but for their outer sides; the needle all round
 HALF, BARE = 'bumper_F', True
+PLAIN = lambda part, x, y, z: part == 'body' and y < -1.90 and x < .66      # below the ducktail
+LIFTS = ('spoiler',)                                                        # lies flat in the model and stands up in the game: no shade is baked into it
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
