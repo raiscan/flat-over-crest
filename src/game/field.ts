@@ -1,5 +1,7 @@
-import type { CarId, Ground, StageData, VehicleState } from '../contracts.ts';
+import { AIDS, type CarId, type Ground, type HelpLevel, type Settings, type StageData, type VehicleState } from '../contracts.ts';
 import type { Foe } from '../shared/foes.ts';
+import { LEVELS } from '../shared/help.ts';
+import { clamp } from '../shared/mathx.ts';
 import type { Standing } from '../ui/types.ts';
 import { FoeDriver, type Seat } from './foe.ts';
 
@@ -8,12 +10,32 @@ export const GRID: readonly (readonly [s: number, d: number])[] = [[9, -4.2], [9
 /** what sets the four apart: their share of the pace, how far in front of the player they like to be, the lap in which they go the longer way */
 const KIND: readonly (readonly [share: number, bias: number, joker: number])[] = [[1.03, 26, 2], [1.01, 10, 3], [0.98, -8, 1], [0.95, -24, 4]];
 
+/** what the drivers of the computer are like: their share of the speed there is, how much they wait for somebody behind them, the most they do to catch up with somebody in front, and how many metres further back all of them feel at home */
+export interface Temper { pace: number; wait: number; spurt: number; back: number }
+/**
+ * How good the others are goes by the driving help: whoever has the car do most of it gets company that waits; whoever has switched everything off gets a race.
+ * Set with tools/circuit.ts, which sends pretended people round.
+ */
+const TEMPERS: Record<Exclude<HelpLevel, 'custom'>, Temper> = {
+  full: { pace: 0.79, wait: 0.55, spurt: 0.85, back: 6 },
+  extra: { pace: 0.94, wait: 0.45, spurt: 0.98, back: 0 },
+  strong: { pace: 0.74, wait: 0.6, spurt: 0.81, back: 8 },
+  medium: { pace: 0.7, wait: 0.6, spurt: 0.78, back: 26 },
+  light: { pace: 0.75, wait: 0.45, spurt: 0.83, back: 26 },
+  off: { pace: 0.79, wait: 0.25, spurt: 0.93, back: 18 },
+};
+/** `lost`: races on circuits lost in a row, below zero: won in a row. Each makes them a little kinder, or less kind */
+export function temperFor({ help, aids }: Pick<Settings, 'help' | 'aids'>, lost: number): Temper {
+  const sum = (a: Settings['aids']) => AIDS.reduce((n, id) => n + a[id], 0), like = (Object.keys(LEVELS) as (keyof typeof LEVELS)[]).reduce((a, b) => (Math.abs(sum(LEVELS[b]) - sum(aids)) < Math.abs(sum(LEVELS[a]) - sum(aids)) ? b : a));
+  const t = TEMPERS[help === 'custom' ? like : help], k = 1 - 0.025 * clamp(lost, -4, 4); return { pace: Math.min(1, t.pace * k), wait: t.wait, spurt: Math.min(1, t.spurt * k), back: t.back };
+}
+
 /** Everybody on a circuit but the player: up to four drivers of the computer, who see one another and can be bumped like everybody else */
 export class Field {
   readonly drivers: FoeDriver[];
   /** `slot`: where the player stands, 0 to 4 */
-  constructor(who: readonly Foe[], stage: StageData, ground: Ground, pace: number, mercy: number, real = false, readonly slot = 4) {
-    const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 }; return new FoeDriver(foe, stage, ground, Math.min(1, pace * share), mercy, real, 0, seat); });
+  constructor(who: readonly Foe[], stage: StageData, ground: Ground, temper: Temper, real = false, readonly slot = 4) {
+    const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias: bias - temper.back, wait: temper.wait, spurt: temper.spurt * share, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 }; return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); });
   }
   go(): void { for (const f of this.drivers) f.go(); }
   /** nobody moves before all have seen where the others are */

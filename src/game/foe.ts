@@ -34,7 +34,7 @@ export const paceFor = (gold: number, best: number | null | undefined, help: Hel
 export const mercyFor = (help: HelpLevel, lost: number): number => clamp((lost < 0 ? Math.ceil(lost / 2) : lost) + Number(help !== 'off' && help !== 'light' && help !== 'medium'), -3, 5);
 
 /** Where somebody stands on the grid of a circuit, in which lap they mean to take the longer way, and how many metres in front of the player they feel at home: not all of them may want the same piece of road */
-export interface Seat { s: number; d: number; joker: number; bias: number }
+export interface Seat { s: number; d: number; joker: number; bias: number; /** how much slower they get when they are far in front, 0..1, and the most they do to catch up */ wait: number; spurt: number }
 /** nobody is near */
 const NOBODY = { ...vehicleState(), s: 1e6, speed: 99 };
 
@@ -74,6 +74,7 @@ export class FoeDriver {
       grip = clamp((plain * ENGINE[3] / (mine - 4)) ** 2, 1, 1.08); // and when no engine is enough, tyres that hold a little better than anybody can see
     }
     this.pace = Math.min(1, pace * (1 - 0.05 * mercy)); this.spurt = clamp(1 - 0.07 * mercy, Math.min(1, this.pace * 1.06), 1);
+    if (seat) this.spurt = Math.max(this.pace, seat.spurt);
     const own = tuningFor(who.car, fit, real), tuning = lap ? { ...own, driver: own.guard ?? own.driver, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : own, vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     vehicle.setAutoGears(true); this.bot = createBot(stage, lap ? 1 : 0.92, who.car, tuning); this.look = tuning.driver; this.laps = new Laps(stage); this.fork = seat && fork(stage); if (this.fork) this.long = createBot({ ...stage, road: stage.joker! }, 0.92, who.car, tuning);
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
@@ -136,7 +137,7 @@ export class FoeDriver {
     // with a head start it means to stay ten seconds in front, and a little less with every kilometre
     const lead = car.s - player.s - (this.seat?.bias ?? 0) - (this.ahead && 10 * Math.max(this.ahead / 10, v) * saturate(1 - player.s / (0.75 * road.length)));
     const loose = this.seat ? 0.45 : 1; // on a short lap they stay together
-    let haste = lead > 0 ? pace * (1 - 0.6 * smoothstep(5, 160 * loose, lead)) * (last ? 0.9 : 1) : last ? pace : lerp(Math.min(1, pace * 1.06), this.spurt, smoothstep(12 * loose, 170 * loose, -lead));
+    let haste = lead > 0 ? pace * (1 - (this.seat?.wait ?? 0.6) * smoothstep(5, 160 * loose, lead)) * (last ? 0.9 : 1) : last ? pace : lerp(Math.min(1, pace * 1.06, this.seat ? this.spurt : 1), this.spurt, smoothstep(12 * loose, 170 * loose, -lead));
 
     // whoever is in the way is passed on the side with more room, and it does not change its mind close behind them or in the middle of a bend; who is quicker is let through
     const bend = Math.abs(road.k[clamp(Math.round(car.s + v * 0.5 - road.s0), 0, road.count - 1)]!), calm = bend * v * v < 2.5, near = Math.abs(d - me.d) < 1.9, behind = gap < -LONG * 0.8;
