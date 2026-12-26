@@ -51,8 +51,8 @@ test('a ghost knows where it was on 25 kilometres', () => {
   const ghost = Ghost.open(packGhost(tape, road, spec, 'vesper'), road, spec)!; expect(ghost).not.toBeNull(); for (const t of [0, 31, 59]) { const p = ghost.sample(t); expect(p.pos[2]).toBeCloseTo(-t * 415, 0); expect(ghost.s).toBeCloseTo(t * 415, -1); }
 });
 
-test('its medals are round figures that somebody has thought of, and a hundred miles an hour is the hidden one', () => {
-  const lap = stageById('island-1')!; expect(knownMedals(lap)).toEqual({ gold: 610, silver: 755, bronze: 1800 }); expect(platinumOf(lap, false)).toBeNull(); expect(platinumOf(lap, true)).toBe(560); expect(lap.length / 1609.344 / (560 / 3600)).toBeCloseTo(100, 0);
+test('its medals are round figures that somebody has thought of, and nine minutes, more than a hundred miles an hour, is the hidden one', () => {
+  const lap = stageById('island-1')!; expect(knownMedals(lap)).toEqual({ gold: 610, silver: 755, bronze: 1800 }); expect(platinumOf(lap, false)).toBeNull(); expect(platinumOf(lap, true)).toBe(540); expect(lap.length / 1609.344 / (540 / 3600)).toBeGreaterThan(100);
   expect(carTimes(lap, 'vesper', false)).toBeNull(); expect(carTimes(STAGES[0]!, 'vesper', false)).not.toBeNull(); expect(MEASURED.length).toBe(STAGES.length - 1); expect(CAR_PACE.off.vesper!.length).toBe(MEASURED.length);
 });
 
