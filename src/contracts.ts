@@ -431,8 +431,8 @@ export interface GameAudio {
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 
 /** Every car the game knows: two rally saloons, two golden supercars prepared for gravel, six rally legends that never existed, the old
- *  banger every career begins with, a farm tractor, two quick little hatchbacks pulled by their front wheels, a white van and an ice-cream van, a round coupé whose spoiler pops up, one that runs on electricity, and three very fast ones with fans that suck them onto the road. Ghosts remember a car by its place in this list, so new ones go to the end. */
-export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine'] as const;
+ *  banger every career begins with, a farm tractor, two quick little hatchbacks pulled by their front wheels, a white van and an ice-cream van, a round coupé whose spoiler pops up, one that runs on electricity, three very fast ones with fans that suck them onto the road, and seven for rallycross: a tiny hatchback, an estate that loses its parcels, a buggy, a market truck, a round one with its engine at the back, a taxi and a monster truck. Ghosts remember a car by its place in this list, so new ones go to the end. */
+export const CARS = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine', 'biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'] as const;
 export type CarId = (typeof CARS)[number];
 
 /** the three colours of a painted car, as #rrggbb */
@@ -485,6 +485,7 @@ export interface CarSpec {
   /** a blade on the tail that comes up with speed or with a button (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
   /** the colours it left the works in */ works: Paint;
   /** fans under it, or a floor that sucks: far quicker than all the others. Such a car is won, never bought and never lent, is nobody's measure for a medal, and does not go into the careers */ fan?: true;
+  /** made for rallycross: it races on the circuits, and on the roads of the rallies only for whoever has finished the RWC (mayRace in src/shared/rwc.ts) */ cross?: true;
   /** still being built: the game can load it, players do not see it */ soon?: true;
   /** until its own model is there it borrows the body of this one */ like?: CarId;
 }
@@ -510,14 +511,24 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.0, track: 1.28, radius: 0.33, tyre: 0.125, size: [1.58, 1.08, 3.24], eye: [0, 0.845, 0.26], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, doors: true, works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
   gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.345, tyre: 0.13, size: [1.9, 1.15, 4.2], eye: [0, 0.985, 0.07], pipes: [[-0.055, 0.345, 2.13], [0.055, 0.345, 2.13]], paint: 'colours', limit: 12100, fan: true, doors: true, works: { primary: '#4a6b7c', secondary: '#eef2f0', accent: '#f0b414' } },
   peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.84, track: 1.64, radius: 0.35, tyre: 0.15, size: [2.04, 1.03, 4.8], eye: [0, 0.815, 0.22], pipes: [[-0.375, 0.628, 2.23], [0.375, 0.628, 2.23]], paint: 'colours', limit: 18000, fan: true, doors: true, works: { primary: '#434a52', secondary: '#efe5cf', accent: '#d9822b' } },
+  biscuit: { maker: 'Tuppence', name: 'Biscuit', line: 'Tiny car, tiny wheels. In a bend it lifts one leg, like a dog.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.34, 3.0], eye: [0.31, 1.06, 0.22], pipes: [[0, 0.22, 1.5]], paint: 'colours', limit: 7500, cross: true, soon: true, works: { primary: '#b5542a', secondary: '#fff6e6', accent: '#7a4a2c' } },
+  flatpack: { maker: 'Norrbo', name: 'Flatpack', line: 'Big, square and quick. Bump into things, and it loses its parcels.', wheelbase: 2.65, track: 1.484, radius: 0.325, tyre: 0.11, size: [1.77, 1.45, 4.82], top: 1.65, eye: [0.36, 1.13, 0.12], pipes: [[-0.5, 0.27, 2.42]], paint: 'colours', limit: 6500, cross: true, soon: true, works: { primary: '#20549a', secondary: '#ffcf24', accent: '#c99a5e' } },
+  cricket: { maker: 'Twigg', name: 'Cricket', line: 'Pipes, a seat and the engine of a motorbike. It hops, and it chirps.', wheelbase: 1.95, track: 1.36, radius: 0.262, tyre: 0.085, rear: [0.302, 0.13], size: [1.59, 1.45, 2.68], eye: [0, 1.08, 0.22], pipes: [[0, 0.62, 1.3]], paint: 'colours', limit: 13000, cross: true, soon: true, works: { primary: '#3a8a2c', secondary: '#ff7a1a', accent: '#c9c6d0' } },
+  turnip: { maker: 'Kitami', name: 'Turnip', line: 'The smallest truck there is, on its way to market. Mind the turnips!', wheelbase: 1.9, track: 1.224, radius: 0.285, tyre: 0.089, size: [1.45, 1.74, 3.28], top: 1.86, eye: [0.31, 1.36, -0.55], pipes: [[-0.35, 0.3, 1.72]], paint: 'colours', limit: 9000, cross: true, soon: true, works: { primary: '#fdfdfb', secondary: '#5aa0c8', accent: '#a64b8f' } },
+  ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.09, 0.26, 2.1], [0.09, 0.26, 2.1]], paint: 'colours', limit: 7000, cross: true, soon: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
+  cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[-0.5, 0.26, 2.35]], paint: 'colours', limit: 4200, cross: true, soon: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
+  moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.42, 2.18, -0.15], pipes: [[-0.34, 2.42, -1.05], [0.34, 2.42, -1.05]], up: true, paint: 'colours', limit: 6000, cross: true, soon: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
 export interface OwnEngine { limit: number; diesel: boolean }
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
-/** all but the three with the fans: the ones that medals, rivals and tests go by */
-export type RallyCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine'>;
-export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan);
+/** the ones made for the circuits; the last of them is the prize for the RXWC */
+export type CrossCar = 'biscuit' | 'flatpack' | 'cricket' | 'turnip' | 'ladybird' | 'cabbage' | 'moonster';
+export const CROSS_CARS: readonly CrossCar[] = CARS.filter((id): id is CrossCar => !!CAR_SPEC[id].cross);
+/** all but those and the three with the fans: the ones that medals, rivals and tests go by */
+export type RallyCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine' | CrossCar>;
+export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].cross);
 /** whose fans can be turned up, down and off with the aero button (src/sim/aero.ts) */ export const DIAL: readonly CarId[] = ['midge', 'gale'];
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);

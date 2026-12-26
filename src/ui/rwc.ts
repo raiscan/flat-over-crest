@@ -2,7 +2,7 @@
 
 import { CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
 import { factsOf } from '../shared/places.ts';
-import { RWC, RXWC, tooSlow, type Championship, type RwcResults } from '../shared/rwc.ts';
+import { RWC, RXWC, tooSlow, type Championship, type RwcResults, ready } from '../shared/rwc.ts';
 import { ActionBar, Prompts, cycle, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { PurseTag, confetti } from './cups.ts';
 import { css } from './css.ts';
@@ -43,9 +43,9 @@ export const RWC_CSS = css`
 `;
 
 /** what is said differently in the two */
-const WORDS: Record<Series, { cup: Championship; name: string; short: string; one: string; many: string; goal: string; hint: string }> = {
-  rwc: { cup: RWC, name: 'Rally World Cup', short: 'RWC', one: 'road', many: 'roads', goal: 'with one car, and gold on every one!', hint: 'Gold, and the next road is yours. If not, just try again!' },
-  rxwc: { cup: RXWC, name: 'Rallycross World Cup', short: 'RXWC', one: 'circuit', many: 'circuits', goal: 'with one car, and win every final!', hint: 'Win the final, and the next circuit is yours. If not, just try again!' },
+const WORDS: Record<Series, { cup: Championship; name: string; short: string; one: string; many: string; goal: string; hint: string; /** what else it opens */ door: string }> = {
+  rwc: { cup: RWC, name: 'Rally World Cup', short: 'RWC', one: 'road', many: 'roads', goal: 'with one car, and gold on every one!', hint: 'Gold, and the next road is yours. If not, just try again!', door: 'After that, your rallycross cars may drive the rallies too.' },
+  rxwc: { cup: RXWC, name: 'Rallycross World Cup', short: 'RXWC', one: 'circuit', many: 'circuits', goal: 'with one car, and win every final!', hint: 'Win the final, and the next circuit is yours. If not, just try again!', door: 'After that, your rally cars may race here too.' },
 };
 /** the line under a shield, among the cups */
 export const seriesLine = (q: Series): string => (q === 'rwc' ? 'The Rally World Cup: every road, one car, and gold on all of them.' : 'The Rallycross World Cup: every circuit, one car, and first place on all of them.');
@@ -75,7 +75,7 @@ export class RwcScreen implements Screen {
     this.el = h('div', 'foc-screen foc-page foc-rwc', h('div', 'foc-shade left'), h('div', 'top'), h('div', 'foc-safe', pageHead(`Cups / ${WORDS[series].short}`, this.purse.el), way, this.main, this.cup, this.who, this.bar.el, this.prompts.el), shield(series));
   }
   /** the player's own cars, all but those that may not enter */
-  private cars(): CarId[] { const { purse } = this.ctx.host; return this.ctx.cars().filter(id => WORDS[this.series].cup.may(id) && !CAR_SPEC[id].soon && purse.has(`car:${id}`)); }
+  private cars(): CarId[] { const { purse } = this.ctx.host; return this.ctx.cars().filter(id => WORDS[this.series].cup.may(id, !!this.ctx.host[this.series].won) && !CAR_SPEC[id].soon && purse.has(`car:${id}`)); }
   enter(): void {
     const rwc = this.ctx.host[this.series], isNew = fresh === this.series; rwc.enter(); this.asked = false; this.purse.update(); this.bits?.remove(); this.bits = null; toggle(this.el, 'fresh', isNew);
     if (isNew) { this.bits = this.el.appendChild(confetti(110)); this.ctx.host.sound('record'); fresh = null; }
@@ -99,7 +99,7 @@ export class RwcScreen implements Screen {
       const car = ctx.settings().car, slow = rally ? tooSlow(car, ctx.settings().real) : 0, { prize: won_ } = word.cup, { name: prize, soon } = won_ ? CAR_SPEC[won_] : { name: '', soon: true };
       add(this.main, [won ? null : shield(this.series), won ? h('div', 'foc-label sig', word.name) : null, won ? h('div', 'name foc-shadow long', `You won the ${word.short}!`) : null,
         p(won && last ? `All ${all} ${word.many} in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} ${word.many} ${word.goal}`),
-        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : '')]);
+        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : ''), !won && !slow && ready() ? p(word.door) : null]);
       this.bar.set([{ label: won ? 'A new season' : 'Start', act: () => { if (rwc.begin(ctx.settings().car)) this.enter(); } }]);
     }
     const several = !on && this.cars().length > 1, chev = (way: 'left' | 'right') => { const b = h('button', 'chev', icon(way)); b.type = 'button'; b.addEventListener('click', () => this.swap(way === 'left' ? -1 : 1)); return b; };

@@ -6,10 +6,10 @@ import { LEVELS } from '../../src/shared/career.ts';
 import { CLASSES } from '../../src/shared/privateer/events.ts';
 import { FULL, GROUPS } from '../../src/shared/privateer/parts.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { STAGES } from '../../src/stage/index.ts';
+import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { rivalry } from '../../src/ui/stages.ts';
 import type { NavInput } from '../../src/ui/types.ts';
-import { kept, root, nap, errors, play, read, results, world, until, key, text, press, game, host, screen, others, switchOn, goHome, buy, toTheStart, elsewhere, pages, later, playHere } from './play.ts';
+import { begin, kept, root, nap, errors, play, read, results, world, until, key, text, press, game, host, screen, others, switchOn, goHome, buy, toTheStart, elsewhere, pages, later, playHere } from './play.ts';
 
 playHere();
 
@@ -169,3 +169,9 @@ test('five thousand keys in any order: no page stumbles, and the rest of the sto
   if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
   expect([...seen].sort()).toEqual(['bank', 'calendar', 'desk', 'events', 'garage', 'line', 'over', 'paper', 'parts', 'service', 'setup', 'shelf']); expect([...kinds].sort()).toEqual(['cross', 'rally', 'round', 'sprint', 'test']); expect(runs).toBeGreaterThan(20); expect(others()).toBe(before); expect(errors).toEqual([]);
 }, 60_000);
+test('whoever has raced on one circuit is known on every other, also after the page was opened again: nobody there drives as if they were a stranger', async () => {
+  play.real = true; try {
+    const pace = async () => { host.startStage(TRACKS.at(-1)!, { ghost: false, cross: { heat: true, grid: 5 } }); await until(() => screen() === 'drive', 60); const { temper } = game.field!; host.quit(); return temper; }; expect(host.getSettings().help).toBe('full'); host.setSettings({ ...host.getSettings(), help: 'medium' });
+    const stranger = await pace(); kept.set('foc.v1.records', JSON.stringify({ [TRACKS[0]!.id]: { best: 206.81, medal: 'gold', splits: [51, 103, 155, 206.81] } })); await begin(); host.setSettings({ ...host.getSettings(), help: 'medium', asked: true }); const known = await pace(); expect(stranger.pace).toBeLessThan(0.75); expect(known.pace).toBeGreaterThan(0.95); expect(errors).toEqual([]);
+  } finally { play.real = false; }
+}, 90_000);

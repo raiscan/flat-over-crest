@@ -12,7 +12,7 @@ import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted } from '../shared/fit.ts';
-import { FOES, foeOf, type Foe } from '../shared/foes.ts';
+import { circuitFoes, FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { aidsOf, atMost } from '../shared/help.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { bodyOf } from '../shared/privateer/cars.ts';
@@ -39,7 +39,7 @@ import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
-import { Field, GRID, formOf, temperFor, type Rules } from './field.ts';
+import { Field, GRID, formFrom, formOf, temperFor, type Rules } from './field.ts';
 import { Laps } from './laps.ts';
 import { HEAT, shorter } from '../stage/circuit.ts';
 import { GameInput, neutral } from './input.ts';
@@ -55,7 +55,7 @@ import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
-import { PLATINUM_PAY, gradeOf, roadMedals, secrets } from '../shared/prizes.ts';
+import { PLATINUM_PAY, gradeOf, roadMedals, circuitPrizes, secrets } from '../shared/prizes.ts';
 import { knownMedals, platinumOf } from './medals.ts';
 import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, makePreview, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
@@ -122,7 +122,7 @@ function forRace(loaded: LoadedStage, laps: number): LoadedStage { const stage =
 class Rally {
   private readonly records = new Records();
   private readonly carMedals = new CarMedals(() => this.records.store, this.records);
-  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => secrets(STAGES, id => this.records.get(kept(id, true))));
+  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => [...secrets(STAGES, id => this.records.get(kept(id, true))), ...circuitPrizes(TRACKS, id => this.records.shown(id, false)?.medal)]);
   private readonly career = new Career(this.purse, () => this.records.store);
   private readonly season = new Season(STAGES, this.purse, () => this.records.store); private readonly crossSeason = new Season(TRACKS, this.purse, () => this.records.store, RXWC);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
@@ -579,7 +579,7 @@ class Rally {
       this.foe = null; this.against = race && !this.job && !this.duel?.racing ? foeOf(this.requested?.options.against) : null;
       const them = this.duel?.racing ? this.duel.theirs : this.against;
       await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal }).catch(error => console.warn('The other car could not be fetched', error));
-      if (race && !this.job && !this.duel?.racing && loaded.stage.road.lap) { const four = this.hired ? this.regulars() : FOES.slice(1, 5), there = await this.world.rivals(four.map(f => ({ id: f.car, livery: f.livery, metal: f.metal }))); this.pack = four.filter((_, i) => there[i]); }
+      if (race && !this.job && !this.duel?.racing && loaded.stage.road.lap) { const four = this.hired ? this.regulars() : circuitFoes(spec.place, this.settings.car), there = await this.world.rivals(four.map(f => ({ id: f.car, livery: f.livery, metal: f.metal }))); this.pack = four.filter((_, i) => there[i]); }
       if (request !== this.request && !this.error && this.screen !== 'loading' && this.stale()) this.installCar(this.build(loaded)); // given up meanwhile: behind the menu it goes on here, in a car that knows this road
       if (request !== this.request || this.error) return;
       // Let the menu show the scenery while audio is prepared.
@@ -649,8 +649,9 @@ class Rally {
 
   /** how quick the player is on a circuit: by the last race there, or their best time; on a new one by how they do on the roads of the rallies. null: nobody knows */
   private formOn(stage: StageData): number | null {
-    const { spec } = stage, best = this.records.get(recordKey(spec, this.activeReal))?.best, last = this.lastForm.get(spec.id); if (last || best) return Math.max(last ?? 0, best ? formOf({ ...stage, road: { ...stage.road, length: stage.whole ?? stage.road.length } }, best) - 0.01 : 0);
-    if (this.lastForm.size) return [...this.lastForm.values()].at(-1)! - 0.03; const all = MEASURED.flatMap(s => { const r = this.records.get(recordKey(s, this.activeReal)), m = r && knownMedals(s); return r && m ? [m.gold / 1.055 / r.best] : []; }).sort((a, b) => a - b);
+    const { spec } = stage, best = (on: StageSpec) => { const t = Math.min(...[false, true].map(real => this.records.get(recordKey(on, real))?.best ?? Infinity)), gold = on === spec ? stage.medals.gold : knownMedals(on)?.gold; return gold && t < Infinity ? formFrom(gold, t) : 0; }, here = Math.max(this.lastForm.get(spec.id) ?? 0, best(spec) - 0.01);
+    if (here > 0) return here; const elsewhere = [...this.lastForm.values()].at(-1) ?? Math.max(...TRACKS.map(best)); if (elsewhere > 0) return elsewhere - 0.03;
+    const all = MEASURED.flatMap(s => { const r = this.records.get(recordKey(s, this.activeReal)), m = r && knownMedals(s); return r && m ? [m.gold / 1.055 / r.best] : []; }).sort((a, b) => a - b);
     return all.length > 2 ? all[all.length >> 1]! - 0.04 : null; // the first race on a new circuit nobody drives as well as a road they know
   }
   private readonly lastForm = new Map<string, number>();

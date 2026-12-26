@@ -28,6 +28,8 @@ const TEMPERS: Record<Exclude<HelpLevel, 'custom'>, Omit<Temper, 'grip'>> = {
 };
 /** how quick somebody is: 1 = as quick as the computer can be without better tyres. `time`: of a race over so many laps, with everything that was added */
 export const formOf = (stage: StageData, time: number): number => (stage.medals.gold / GOLD * stage.road.length / WHOLE(stage) + JOKER) / time;
+/** the same from the best time on a circuit that is not loaded, over all its laps */
+export const formFrom = (gold: number, best: number): number => (gold / GOLD + JOKER) / best;
 /** the gold time of a circuit is that of the computer's best four laps and a little more (medalTimes in rules.ts); the longer way costs so many seconds */
 const GOLD = 1.055, JOKER = 4.4, WHOLE = (stage: StageData) => stage.whole ?? stage.road.length;
 /** `lost`: races on circuits lost in a row, below zero: won in a row. Each makes them a little kinder, or less kind */
@@ -48,7 +50,7 @@ export class Field {
   readonly drivers: FoeDriver[]; private nerve = 0; private readonly length: number;
   private readonly over: Crossing; private readonly cars: VehicleState[];
   /** `slot`: where the player stands, 0 to 4 */
-  constructor(who: readonly Foe[], stage: StageData, ground: Ground, temper: Temper, real = false, readonly slot = 4, private readonly rules: Rules | null = null) {
+  constructor(who: readonly Foe[], stage: StageData, ground: Ground, readonly temper: Temper, real = false, readonly slot = 4, private readonly rules: Rules | null = null) {
     this.length = stage.road.length; const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias: bias - temper.back, wait: temper.wait, spurt: temper.spurt * share, grip: temper.grip, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 };
       if (!rules) return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); const pace = rules.pace(i); return new FoeDriver(foe, stage, ground, pace, 0, real, 0, { ...seat, bias: 0, wait: 0, spurt: pace, grip: 1, own: rules.own }); }); this.over = new Crossing(stage); this.cars = this.drivers.map(f => f.car);
   }

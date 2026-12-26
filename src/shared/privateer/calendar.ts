@@ -5,6 +5,7 @@
 import type { StageSpec } from '../../contracts.ts';
 import { clamp } from '../mathx.ts';
 import { hash01, hash32 } from '../rng.ts';
+import { REF } from './pace.ts';
 import { CLASSES, RIVALS, paceFor, small, sprintOf, type Class, type Row, type Sprint } from './events.ts';
 
 /** weeks from one rally of a class to its next, the smallest class first */
@@ -16,6 +17,9 @@ const CLASH = 1.25;
 export const richer = (prizes: readonly number[]): number[] => prizes.map(p => small(p * CLASH));
 /** laps are short and there are five of them on the grid: what it costs to be one of them, and what the places bring, as a share of the rally of that class */
 const ENTRY = 0.2, PURSE = 0.5;
+
+/** seconds for a lap in the car that is usual in the class: where it takes longer (the banger of the novices on snow, on the tyres it was sold with) nobody holds a meeting for them */
+const SLOW = 90;
 
 export interface Meeting { cls: Class; road: StageSpec; entry: number; prizes: number[] }
 export interface Weekend { week: number; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean }
@@ -29,12 +33,12 @@ function meets(seed: number, week: number, open: number): boolean {
 
 /** the meeting there would be in this week; whether there is one, `weekendOf` knows */
 export function meetingOf(seed: number, week: number, open: number, tracks: readonly StageSpec[]): Meeting {
-  const cls = CLASSES[open - 1]!, n = tracks.length, turn = hash32(seed, 7) >>> 0, road = tracks[(turn + (week >> 1) + (week & 1) * (n >> 1)) % n]!; // round the country: never the same one twice running, and all of them also for somebody who has time in every other week only
+  const below = open > 1 && hash01(seed, week, 23) < 0.4, at = open - 1 - Number(below), cls = CLASSES[at]!, near = tracks.filter(t => (REF[t.id]?.[at] ?? 0) < SLOW), n = near.length, /* now and then one class lower: for whoever finds the best one hard going */ turn = hash32(seed, 7) >>> 0, road = near[(turn + (week >> 1) + (week & 1) * (n >> 1)) % n]!; // round the country: never the same one twice running, and all of them also for somebody who has time in every other week only
   return { cls, road, entry: small(cls.entry * ENTRY), prizes: cls.prizes.slice(0, 5).map(p => small(p * PURSE)) };
 }
-/** Two or three things each: the sprint, and what is big. Of three rallies on the same day the smallest are not worth the paper */
+/** Two or three things each: the sprint, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */
 export function weekendOf(seed: number, week: number, open: number, tracks: readonly StageSpec[]): Weekend {
-  const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = all.slice(cross ? -1 : -2);
+  const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = cross ? all.slice(-1) : all.length > 2 ? [all[0]!, all.at(-1)!] : all;
   return { week, rallies, cross, sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
 }
 /** weeks until this class has its next rally; 0: this weekend */

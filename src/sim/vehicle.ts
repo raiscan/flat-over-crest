@@ -8,7 +8,7 @@ import { Contacts } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
-import { feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
+import { bodyOf, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
 const wheel = (): WheelState => ({
@@ -387,8 +387,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     meet(other, kind = id, lag = 0, seat = 0) {
       if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
-      const { end, radius } = kind === id ? tuning.crash : tuningFor(kind).crash;
-      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag };
+      const { end, radius, mass } = bodyOf(kind);
+      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag, share: mass/(mass+bodyOf(id).mass) };
     },
     setHeld(on) {
       held = on;

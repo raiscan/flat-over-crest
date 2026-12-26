@@ -9,7 +9,7 @@ interface Obstacle {
 }
 
 /** another car on the road: a long shape with round ends, like our own, that moves by itself */
-export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number }
+export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number }
 
 function key(x: number, z: number) { return x * 1048576 + z; }
 function lossOf(c: Tuning['crash'], kind: number): number {
@@ -113,21 +113,21 @@ export class Contacts {
     const side = nx*cos - nz*sin, relX = v[0]-ovx, relZ = v[2]-ovz;
     const closing = -(nx*relX+nz*relZ), speed = Math.max(0, closing + yaw*arm*side);
     if (speed > c.eventSpeed && this.cooldown <= 0) {
-      events.push({ type: 'impact', kind: Hit.Barrier, car: seat, speed: speed*c.carShare, normal: [nx,0,nz],
+      events.push({ type: 'impact', kind: Hit.Barrier, car: seat, speed: speed*o.share, normal: [nx,0,nz],
         pos: [p[0]-sin*arm-nx*c.radius, p[1]+b.cg, p[2]-cos*arm-nz*c.radius] });
       this.cooldown = c.eventDelay;
     }
     // Two cars put down in the same place slide apart instead of being thrown.
-    const push = Math.min((radius-r)*c.carShare, c.carPush/b.hz);
+    const push = Math.min((radius-r)*o.share, c.carPush/b.hz);
     p[0] += nx*push; p[2] += nz*push;
     const given = { at: this.time, vx: 0, vz: 0, x: -nx*push, z: -nz*push }; news.push(given);
-    const impulse = c.carShare*(1+c.carBounce)*closing;
+    const impulse = o.share*(1+c.carBounce)*closing;
     if (impulse <= 0) return;
-    const drag = c.carFriction*impulse, resist = clamp((relX*nz-relZ*nx)*c.carShare,-drag,drag);
+    const drag = c.carFriction*impulse, resist = clamp((relX*nz-relZ*nx)*o.share,-drag,drag);
     v[0] += nx*impulse - nz*resist; v[2] += nz*impulse + nx*resist;
     given.vx = nz*resist - nx*impulse; given.vz = -nz*impulse - nx*resist;
     this.yawImpulse -= arm*side*impulse*c.spin;
-    this.rollImpulse += side*impulse*c.trip*c.carShare;
+    this.rollImpulse += side*impulse*c.trip*o.share;
   }
 
   // What the other car has run down is gone for us as well, as it is in the picture.

@@ -3,7 +3,8 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
-import { CAR_SPEC, GARAGE, metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { instead, isCircuit, mayRace } from '../shared/rwc.ts';
+import { CAR_SPEC, GARAGE, metalOf, type CarId, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -112,12 +113,15 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     },
     look: () => look(),
     racing: () => stack.includes('pause'),
-    cars: () => (host.career.away ? host.career.cars() : GARAGE.filter(id => CAR_SPEC[id].fan ? host.purse.owns(`car:${id}`) : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')), // the old banger comes with the career; at the table of two there is every car
+    // on the way to a road only those that may go there; in the garage all of them
+    cars: () => (host.career.away ? host.career.cars() : stack.includes('ready') && plan ? garage().filter(id => mayRace(id, plan!.spec, doors())) : garage()),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
     arriving: true,
   };
+  const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 }), driven: { cross?: CarId; rally?: CarId } = {};
+  const garage = () => GARAGE.filter(id => CAR_SPEC[id].fan ? host.purse.owns(`car:${id}`) : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off'); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
@@ -135,7 +139,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { const { car } = plan = next; if (car && car !== host.getSettings().car) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => { plan = next; const now = host.getSettings().car, kind = isCircuit(next.spec) ? 'cross' : 'rally', other = kind === 'cross' ? 'rally' : 'cross'; const fits = mayRace(now, next.spec, doors()), car = next.car ?? (fits ? now : instead(driven[kind], next.spec, doors())); if (!fits) driven[other] = now; else driven[kind] = car; if (car !== now) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
@@ -200,7 +204,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   function show(next: UIScreen): void {
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
-    if ((next === 'menu' || next === 'race' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
+    if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
     if (next === 'menu' && !navigator.webdriver && !host.privateer.on && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus, and not for grown-ups
     const old = current;
     if (old) {
