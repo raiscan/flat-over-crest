@@ -16,7 +16,7 @@ export interface CircuitPlan {
   /** where the car is thrown up: metres along the lap, half as long as the hump, how high */ humps: [number, number, number][];
   /** the longer way: leaves the road at `from`, swings out over `ease` metres until it runs `out` metres to the right of it (negative: left), on the outside of the bends, and is back at `to`; half its width */
   joker: { from: number; to: number; out: number; ease: number; half: number };
-  /** still water that the longer way goes through: its middle in metres along that way, half its length and half its width, and how far to the outside it lies */ pond?: { at: number; long: number; wide: number; off: number };
+  /** still water that the longer way goes through: its middle in metres along that way, half its length and half its width, how far to the outside it lies, and whether a bridge of planks leads over it */ pond?: { at: number; long: number; wide: number; off: number; bridge?: true };
   splits: number[]; names: [number, string][];
   /** what the longer way is made of, for the wheels: gravel unless it says so; how wet the loose parts are and how deep the ruts in them, 0..1 */ earth?: SurfaceId; damp?: number; ruts?: number;
 }

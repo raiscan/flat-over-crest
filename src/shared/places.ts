@@ -63,6 +63,11 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { moose_sun: ['Evening sun', 'lowsun'] },
     surface: Surface.Tarmac, above: 110, tyres: 'gravel', springs: 1, gears: 1, echo: [0.5, 0.08, 1100], woods: 0.6, bed: 'jarvi',
   },
+  croc: {
+    name: 'Croc Pit', country: 'Rallycross', line: 'Red dust and a wooden bridge. Who is yawning down there?', cup: 'Croc Cup',
+    looks: { croc_noon: ['Hot and dusty', 'sun'] },
+    surface: Surface.Tarmac, above: 290, tyres: 'gravel', springs: 1, gears: -1, echo: [0.35, 0.16, 1500], woods: 0.05, bed: 'outback',
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

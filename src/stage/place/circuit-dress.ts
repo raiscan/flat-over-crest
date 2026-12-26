@@ -14,6 +14,12 @@ export function bunting(k: Kit, s0: number, s1: number, side: -1 | 1, off: numbe
   for (let s = s0 + 6.6; s + 6.6 <= s1 + 0.1; s += 13.2) { const p = k.at(s, side * (k.half(s, side) + off)); k.props.push({ type: 'bunting', x: p.x, y: p.y, z: p.z, yaw: p.psi + Math.PI / 2, s, d: side * (k.half(s, side) + off), seed: k.rng.int(0, 65535) }); for (const e of [-6.5, 6.5]) k.zones.push({ x: p.x - dsin(p.psi) * e, z: p.z - dcos(p.psi) * e, r: 1.4 }); }
 }
 
+/** a wooden fence so far beyond the edge of the road, for somebody to look over */
+export function fence(k: Kit, s0: number, s1: number, side: -1 | 1, off: number): void {
+  const path = k.run(s0, s1, s => side * (k.half(s, side) + off), 3), s = (s0 + s1) / 2, d = side * (k.half(s, side) + off), m = k.at(s, d); k.take(s0, s1, side);
+  k.props.push({ type: 'fence', x: m.x, y: m.y, z: m.z, yaw: m.psi, s, d, path, seed: 7 }); k.clearRun(path, 1); k.solidRun(path, 0.06, 0.8, Hit.Fence);
+}
+
 /** What every circuit needs: boards that say where the joker goes off, walls of tyres where the road divides and on the outside of the tight bends, and stands full of people */
 export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, stands: readonly (readonly [s: number, side: -1 | 1])[], /** where the tyres of the tight bends stand: outside, for whoever slides off, or inside, for whoever cuts them */ tyres: 'outside' | 'inside' = 'outside'): void {
   if (when === 'last') return;
@@ -42,7 +48,7 @@ export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, s
   }
 
   // ---- and ducks, on the side of the pond where nobody drives
-  if (circuit.plan.pond) for (const p of k.carver.plan.pools) for (let i = 0; i < 6; i++) { const q = 2 + rng.int(0, p.count - 5), psi = Math.atan2(-(p.x[q + 1]! - p.x[q - 1]!), -(p.z[q + 1]! - p.z[q - 1]!)), d = p.side * p.half[q]! * rng.range(0.25, 0.72), x = p.x[q]! + dcos(psi) * d, z = p.z[q]! - dsin(psi) * d; props.push({ type: 'duck', x, y: p.y, z, yaw: rng.range(0, 6.28), s: p.s, d: 0, n: 1, seed: rng.int(0, 65535) }); }
+  if (circuit.plan.pond && !circuit.plan.pond.bridge) for (const p of k.carver.plan.pools) for (let i = 0; i < 6; i++) { const q = 2 + rng.int(0, p.count - 5), psi = Math.atan2(-(p.x[q + 1]! - p.x[q - 1]!), -(p.z[q + 1]! - p.z[q - 1]!)), d = p.side * p.half[q]! * rng.range(0.25, 0.72), x = p.x[q]! + dcos(psi) * d, z = p.z[q]! - dsin(psi) * d; props.push({ type: 'duck', x, y: p.y, z, yaw: rng.range(0, 6.28), s: p.s, d: 0, n: 1, seed: rng.int(0, 65535) }); }
 
   // ---- the stands; every row has its people
   for (const [mid, way] of stands) {

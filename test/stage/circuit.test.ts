@@ -68,4 +68,9 @@ for (const spec of TRACKS) describe(spec.name, () => {
 
   if (spec.place === 'soggy') test('the longer way goes through the duck pond', () => { expect(ground.sample(stage.joker!.x[205 + UP]!, stage.joker!.z[205 + UP]!, hit).surface).toBe(Surface.Water); expect(stage.props.filter(p => p.type === 'duck').length).toBeGreaterThan(3); });
   if (spec.place === 'moose') test('the longer way goes round the barn, and a moose looks on', () => { const barn = stage.props.find(p => p.type === 'barn')!; expect(barn.s).toBeGreaterThan(from); expect(barn.s).toBeLessThan(to); expect(barn.d * side).toBeGreaterThan(plan.half); expect(barn.d * side).toBeLessThan(Math.abs(out) - lane); expect(stage.props.some(p => p.type === 'moose')).toBe(true); });
+  if (spec.place === 'croc') test('the longer way leads over planks, water is on both sides of them, and nobody with teeth lies in the way', () => {
+    const { joker, props } = stage, planks = props.filter(p => p.type === 'planks'), crocs = props.filter(p => p.type === 'beast:croc'); expect(planks.length).toBeGreaterThan(10); expect(crocs.length).toBeGreaterThan(4);
+    for (const p of planks) { const on = ground.sample(p.x, p.z, hit); expect(on.surface).toBe(Surface.Wood); expect(Math.abs(on.y - p.y)).toBeLessThan(0.06); const c = Math.cos(p.yaw), s = Math.sin(p.yaw); for (const d of [-6.8, 6.8]) if (Math.abs(p.s - planks[6]!.s) < 4) expect(ground.height(p.x + c * d, p.z - s * d)).toBeLessThan(p.y - 0.3); }
+    for (const b of crocs) for (let i = from + UP; i < to + UP; i++) expect(Math.hypot(joker!.x[i]! - b.x, joker!.z[i]! - b.z)).toBeGreaterThan(lane + 2.5);
+  });
 });
