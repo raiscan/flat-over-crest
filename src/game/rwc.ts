@@ -31,7 +31,7 @@ export class Season {
   get next(): StageSpec | null { return this.on ? this.roads.find(r => !this.done(r)) ?? null : null; }
 
   /** a new season, from nought. Not while one is under way */
-  begin(car: CarId): boolean { this.look(); if (this.on || !this.cup.may(car) || CAR_SPEC[car].soon) return false; this.count++; this.on = { car, times: {} }; this.save(); return true; }
+  begin(car: CarId): boolean { this.look(); if (this.on || !this.cup.may(car, !!this.won) || CAR_SPEC[car].soon) return false; this.count++; this.on = { car, times: {} }; this.save(); return true; }
   giveUp(): void { this.look(); this.on = null; this.save(); }
 
   /** Somebody is over the line on a road of season number `count`. null: that season is over, or this is not its car or its road: another window has gone on */
@@ -41,7 +41,7 @@ export class Season {
     return { road: at + 1, of: this.roads.length, gold: time <= gold, short: Math.max(0, time - gold), next: this.next };
   }
   /** hands out the car that comes with the trophy, once; also later, if it was still being built */
-  prize(): void { const { prize } = this.cup; if (prize && this.won && !CAR_SPEC[prize].soon && !this.purse.has(`car:${prize}`)) this.purse.give(prize); }
+  prize(): void { const { prize } = this.cup; if (this.won && !CAR_SPEC[prize].soon && !this.purse.has(`car:${prize}`)) this.purse.give(prize); }
 
   reset(): void { this.on = this.last = null; this.won = 0; this.count++; this.save(); }
 }

@@ -73,6 +73,21 @@ export const HORNS: Record<CarId, HornSpec> = {
   gale: { tune: [], chord: [293.7, 370, 440], flare: 2000, ring: 3, soft: 1.18, attack: 0.012, scoop: 0.97, least: 0.2, level: 0.1 },
   /** a bird of prey calls: high, and falling */
   peregrine: { tune: [[0, 1318.5, 0.07], [0.08, 1174.7, 0.07], [0.16, 987.8, 0.14]], chord: [987.8, 1174.7, 1318.5], flare: 3000, ring: 2.8, soft: 1.1, attack: 0.005, scoop: 0.94, least: 0.32, level: 0.092 },
+  /** a tiny disc that is very pleased with itself: meep-meep */
+  biscuit: { tune: [[0, 698.5, 0.06], [0.09, 698.5, 0.08]], chord: [698.5, 740], flare: 3200, ring: 3.6, soft: 1.12, attack: 0.004, scoop: 0.96, least: 0.18, level: 0.104 },
+  /** two sensible notes from a sensible car */
+  flatpack: { tune: [], chord: [329.6, 415.3], flare: 1900, ring: 2.8, soft: 1.2, attack: 0.012, scoop: 0.985, least: 0.2, level: 0.115 },
+  /** three quick chirps, and a fourth a little higher */
+  cricket: { tune: [[0, 1661.2, 0.035], [0.06, 1661.2, 0.035], [0.12, 1661.2, 0.035], [0.2, 1864.7, 0.05]], chord: [1661.2, 1864.7], flare: 3800, ring: 2.2, soft: 1.35, attack: 0.003, scoop: 1, least: 0.26, level: 0.1 },
+  /** the bell of a market stall, twice */
+  turnip: { tune: [[0, 784, 0.07], [0.12, 1046.5, 0.12]], chord: [784, 1046.5], flare: 2700, ring: 4, soft: 1.3, attack: 0.003, scoop: 0.995, least: 0.24, level: 0.104 },
+  /** round and friendly, a third that smiles */
+  ladybird: { tune: [], chord: [440, 554.4], flare: 2300, ring: 3, soft: 1.24, attack: 0.008, scoop: 1.02, least: 0.16, level: 0.114 },
+  /** a bulb of rubber on a brass trumpet: a-ooga, nearly */
+  cabbage: { tune: [[0, 261.6, 0.1], [0.12, 370, 0.24]], chord: [261.6, 370], flare: 1500, ring: 4, soft: 1.06, attack: 0.014, scoop: 0.88, least: 0.36, level: 0.112 },
+  /** the same animal as in front of the tractor, only much larger */
+  moonster: { tune: [[0, 68, 1.45]], chord: [], flare: 380, ring: 3.4, soft: 0.7, attack: 0.07, scoop: 1, least: 0.05, level: 0.24,
+    bend: [[0, 0.72], [0.18, 1.1], [0.5, 1.2], [0.82, 1], [1, 0.62]], mouth: { hz: [[0, 200], [0.25, 700], [0.62, 600], [1, 220]], q: 1.5 }, again: 2.2 },
 };
 
 /** from the shop: they fit every car */

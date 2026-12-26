@@ -42,6 +42,13 @@ const carSound: Record<CarId, CarSound> = {
   midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2, fans: [690, 1.043, 0.05] },
   gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
   peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },
+  biscuit: { cabinHz: 2250, cabinTail: 0.6, tail: 0.96, body: 1.12, outsideHz: 8600, free: true, lever: 1.26 },
+  flatpack: { cabinHz: 1180, cabinTail: 0.72, tail: 1.06, body: 0.98, outsideHz: 6600, lever: 0.92 },
+  cricket: { cabinHz: 7000, cabinTail: 0.8, tail: 0.92, body: 1, outsideHz: 10500, free: true, ground: 1.15, lever: 1.35 },
+  turnip: { cabinHz: 2000, cabinTail: 0.68, tail: 0.96, body: 1.1, outsideHz: 8200, lever: 1.2 },
+  ladybird: { cabinHz: 1700, cabinTail: 0.7, tail: 1, body: 1.04, outsideHz: 7800, free: true, lever: 1.02 },
+  cabbage: { cabinHz: 1900, cabinTail: 0.8, tail: 1.05, body: 1.04, outsideHz: 7400, lever: 0.84 },
+  moonster: { cabinHz: 4800, cabinTail: 0.86, tail: 1.12, body: 1, outsideHz: 9000, free: true, lever: 0.66 },
 };
 
 

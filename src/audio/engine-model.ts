@@ -52,6 +52,14 @@ const vesper: EngineVoice = {
   valve: [1, 1500, 0.34], bang: 0.55,
 };
 
+/** the old vans of the career, and the taxi */
+const diesel: EngineVoice = {
+    cylinders: 4, runners: [1.3, 1.52, 1.24, 1.46], transmission: [1.12, 0.92, 1.05, 0.9],
+    pulseMs: 9, pressureScale: 1.05, riseMs: 0.035, decayMs: 1.5, reboundMs: 2.7, pipeMs: 7.3, shellMs: 2.5, pipeReflect: 0.3,
+    collectorDamping: 0.6, intake: 0.62, jitter: 70, roughness: 0.22, loadMs: 16, spoolMs: 130, turbos: 1, mesh: 1.2, bass: 0.1,
+    whistle: [340, 1700, 0.036, 300, 900], shrink: 0.15, howl: [150, 0, 0.7, 0.25], edge: 0.5, rattle: 7, level: 0.8,
+  };
+
 /** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
 export type EngineId = CarId | 'diesel';
 export const engineVoices: Record<EngineId, EngineVoice> = {
@@ -184,13 +192,52 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pops: [[0.3, 0.03]], shrink: 0.5, howl: [476, 103, 0.8, 0.839, 4000], edge: 0.3, tear: [4000, 0.5], brap: [1.2, 0.13], level: 0.85,
   },
   // Four big ones that light their fuel by squeezing it: every beat is a knock, with the foot off as well, and it is all over at four thousand.
-  // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
-  diesel: {
-    cylinders: 4, runners: [1.3, 1.52, 1.24, 1.46], transmission: [1.12, 0.92, 1.05, 0.9],
-    pulseMs: 9, pressureScale: 1.05, riseMs: 0.035, decayMs: 1.5, reboundMs: 2.7, pipeMs: 7.3, shellMs: 2.5, pipeReflect: 0.3,
-    collectorDamping: 0.6, intake: 0.62, jitter: 70, roughness: 0.22, loadMs: 16, spoolMs: 130, turbos: 1, mesh: 1.2, bass: 0.1,
-    whistle: [340, 1700, 0.036, 300, 900], shrink: 0.15, howl: [150, 0, 0.7, 0.25], edge: 0.5, rattle: 7, level: 0.8,
+  // Four little ones whose inlet valves share a breath in pairs, so they never sound quite even; gears cut straight, which sing louder than anything.
+  biscuit: {
+    ...vesper, runners: [1.05, 1.78, 1.7, 0.98], transmission: [1.28, 0.8, 0.74, 1.22],
+    pulseMs: 5.4, pressureScale: 1.02, riseMs: 0.28, decayMs: 1.05, reboundMs: 1.2, pipeMs: 3.4, shellMs: 1.6, pipeReflect: 0.3,
+    collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
+    pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
   },
+  // Four large ones that nothing can upset, and a turbocharger one can hear through a closed door.
+  flatpack: {
+    ...vesper, runners: [1.3, 1.52, 1.36, 1.6], transmission: [1.08, 0.9, 1.04, 0.92],
+    pulseMs: 6.4, pressureScale: 1.05, riseMs: 0.5, decayMs: 1.5, reboundMs: 1.7, pipeMs: 6.6, shellMs: 2.8, pipeReflect: 0.5,
+    collectorDamping: 0.66, intake: 0.6, jitter: 95, roughness: 0.13, loadMs: 12, mesh: 0.85, bass: 0.36,
+    edge: 0.3, shrink: 0.3, whistle: [300, 1480, 0.046, 280, 640], valve: [1.35, 1180, 0.42], pops: [[0.45, 0.06], [0.3, 0.2]], bang: 0.6, level: 0.92,
+  },
+  // Four thimbles behind the driver's ears: a buzz at first, and from eight thousand on it chirps like its name.
+  cricket: {
+    ...vesper, runners: [0.6, 0.64, 0.61, 0.66], transmission: [1.04, 0.96, 1.02, 0.98],
+    pulseMs: 2.6, pressureScale: 1.05, riseMs: 0.06, decayMs: 0.4, reboundMs: 0.6, pipeMs: 2.2, shellMs: 1.1, pipeReflect: 0.24,
+    collectorDamping: 0.5, intake: 1.1, jitter: 40, roughness: 0.05, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.2, bass: 0,
+    pops: [[0.5, 0.012], [0.34, 0.07], [0.24, 0.13]], crack: 0.7, edge: 0.6, shrink: 0.36, howl: [820, 95, 0.84, 0.42], tear: [8000, 0.8], level: 0.62,
+  },
+  // Three cylinders: every third beat is the odd one out, and a turbocharger no larger than an egg.
+  turnip: {
+    ...vesper, cylinders: 3, runners: [1, 1.42, 1.12], transmission: [1.14, 0.84, 1.02],
+    pulseMs: 4.6, pressureScale: 1.02, riseMs: 0.24, decayMs: 0.9, reboundMs: 1.1, pipeMs: 3.7, shellMs: 1.7, pipeReflect: 0.34,
+    collectorDamping: 0.56, intake: 0.8, jitter: 120, roughness: 0.16, loadMs: 7, spoolMs: 40, mesh: 1.15, bass: 0.05,
+    edge: 0.4, shrink: 0.4, rattle: 1.3, howl: [380, 26, 0.6, 0.22], whistle: [620, 2850, 0.038, 110, 400], valve: [1.05, 2600, 0.14], bang: 0.45, level: 0.95,
+  },
+  // Four lying down, cooled by nothing but air: a clatter, a putter, and a fan that hums along.
+  ladybird: {
+    ...vesper, runners: [1.1, 1.3, 2.5, 2.35], transmission: [1.02, 1.08, 0.94, 0.88],
+    pulseMs: 6, pressureScale: 1.04, riseMs: 0.36, decayMs: 1.3, reboundMs: 2, pipeMs: 3, shellMs: 1.9, pipeReflect: 0.3,
+    collectorDamping: 0.6, intake: 0.92, jitter: 150, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.1, bass: 0.16,
+    pops: [[0.55, 0.03], [0.42, 0.13], [0.3, 0.24]], shrink: 0.38, edge: 0.4, rasp: 1.2, howl: [300, 24, 0.6, 0.26], rattle: 1.7, level: 0.8,
+  },
+  // The diesel of the old vans with a larger turbocharger: it knocks at the door, politely, all day long.
+  cabbage: { ...diesel, whistle: [240, 1250, 0.034, 420, 900], valve: [0.5, 900, 0.3], bass: 0.4 },
+  // Eight as large as buckets, and four pipes a side that point at the sky. The bangs come when src/gfx/fx draws the flames.
+  moonster: {
+    cylinders: 8, runners: [0.9, 3.6, 3.75, 0.8, 3.45, 1.1, 1, 3.7], transmission: [1.45, 0.55, 0.5, 1.52, 0.58, 1.4, 1.48, 0.52],
+    pulseMs: 9.2, pressureScale: 1.3, riseMs: 0.55, decayMs: 0.7, reboundMs: 3.8, pipeMs: 3.9, shellMs: 3.4, pipeReflect: 0.12,
+    collectorDamping: 0.5, intake: 0.95, jitter: 200, roughness: 0.34, loadMs: 8, spoolMs: 65, turbos: 0, mesh: 0.6, bass: 0.36,
+    pops: [[1.4, 0.02], [1.2, 0.1], [1.3, 0.2], [1, 0.32], [1.05, 0.45], [0.7, 0.6]], crack: 1, shrink: 0.32, howl: [92, 13, 0.5, 0.7], edge: 0.6, rattle: 1.2, rasp: 1.3, level: 0.52,
+  },
+  // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
+  diesel,
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
