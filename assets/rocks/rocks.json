@@ -968,5 +968,145 @@
       128
     ],
     "source": "art/lava/models.py"
+  },
+  "redrock_01": {
+    "file": "kopje_01.glb",
+    "tint": [
+      1.62,
+      0.62,
+      0.34
+    ],
+    "places": [
+      "outback"
+    ],
+    "sizeMeters": [
+      14.6969,
+      5.3626,
+      8.1866
+    ],
+    "collisionRadius": 8.4116,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      11842,
+      2868,
+      916
+    ],
+    "source": "formula"
+  },
+  "redrock_02": {
+    "file": "kopje_02.glb",
+    "tint": [
+      1.62,
+      0.62,
+      0.34
+    ],
+    "places": [
+      "outback"
+    ],
+    "sizeMeters": [
+      9.2854,
+      5.6562,
+      6.7908
+    ],
+    "collisionRadius": 5.7518,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      11534,
+      3024,
+      942
+    ],
+    "source": "formula"
+  },
+  "redrock_03": {
+    "file": "kopje_03.glb",
+    "tint": [
+      1.62,
+      0.62,
+      0.34
+    ],
+    "places": [
+      "outback"
+    ],
+    "sizeMeters": [
+      9.3084,
+      1.9917,
+      5.5943
+    ],
+    "collisionRadius": 5.4301,
+    "textures": {
+      "col": "tex/granite_col.webp",
+      "nrm": "tex/granite_nrm.jpg",
+      "mat": "tex/granite_mat.jpg"
+    },
+    "triangles": [
+      5996,
+      1508,
+      470
+    ],
+    "source": "formula"
+  },
+  "redcliff_01": {
+    "file": "cliff_grey_01.glb",
+    "tint": [
+      1.9,
+      0.72,
+      0.36
+    ],
+    "places": [
+      "outback"
+    ],
+    "sizeMeters": [
+      10.8,
+      7.7729,
+      8.3414
+    ],
+    "collisionRadius": 6.8231,
+    "textures": {
+      "col": "tex/rock_face_01_col.webp",
+      "nrm": "tex/rock_face_01_nrm.jpg",
+      "mat": "tex/rock_face_01_mat.jpg"
+    },
+    "triangles": [
+      8000,
+      1999,
+      398
+    ],
+    "source": "rock_face_01"
+  },
+  "redcliff_02": {
+    "file": "cliff_grey_02.glb",
+    "tint": [
+      1.9,
+      0.72,
+      0.36
+    ],
+    "places": [
+      "outback"
+    ],
+    "sizeMeters": [
+      8.6,
+      7.8488,
+      6.7479
+    ],
+    "collisionRadius": 5.4657,
+    "textures": {
+      "col": "tex/rock_face_02_col.webp",
+      "nrm": "tex/rock_face_02_nrm.jpg",
+      "mat": "tex/rock_face_02_mat.jpg"
+    },
+    "triangles": [
+      8000,
+      1999,
+      400
+    ],
+    "source": "rock_face_02"
   }
 }

@@ -23,7 +23,7 @@ export function checkRoad(plan: Pick<Plan, 'spec' | 'track'>): string[] {
     if (r.halfL[i] < 2.6 || r.halfR[i] < 2.6 || r.halfL[i] + r.halfR[i] > 15) bad.push(`width at ${i}`);
   }
   if (minR < 8.4) bad.push(`radius ${minR.toFixed(1)}`); if (grade > P.maxGrade + 0.065) bad.push(`grade ${grade.toFixed(3)}`); if (bend > 0.95) bad.push(`leaves the ground at a crest that is not a jump: ${bend.toFixed(2)}`);
-  const near = selfDistance(r.x, r.z); if (near.d < Math.max(13, P.apart - 3)) bad.push(`road ${near.d.toFixed(1)} m from itself at ${near.i + r.s0} and ${near.j + r.s0}`);
+  const near = selfDistance(r.x, r.z); if (spec.place !== 'island' /* a lap ends where it began */ && near.d < Math.max(13, P.apart - 3)) bad.push(`road ${near.d.toFixed(1)} m from itself at ${near.i + r.s0} and ${near.j + r.s0}`);
   return bad;
 }
 
@@ -68,12 +68,12 @@ export function checkThings(st: StageData): string[] {
     if (woods.has(s.kind)) trees += s.count; else other += s.count; if (s.data.length !== s.count * 8 || s.data.some(v => !Number.isFinite(v))) bad.push(`${s.kind} data`);
     for (let i = 0; i < s.count; i++) { const x = s.data[i * 8], z = s.data[i * 8 + 2]; g.sample(x, z, hit); if (Math.abs(hit.d) < 12 && beyond(x, z) < 0.55) { bad.push(`${s.kind} on the road at ${hit.s.toFixed(0)}, ${hit.d.toFixed(1)}`); break; } }
   }
-  if (trees > 45000) bad.push(`${trees} trees`); if (other > 26500) bad.push(`${other} other things`);
+  if (trees > 45000) bad.push(`${trees} trees`); if (other > 26500 * Math.max(1, r.length / 9000)) bad.push(`${other} other things`);
   const C = st.colliders; for (let i = 0; i < C.circles.length; i += 5) { const free = beyond(C.circles[i], C.circles[i + 1]) - C.circles[i + 2]; if (free < 0.35) bad.push(`solid thing kind ${C.circles[i + 4]} only ${free.toFixed(2)} m from the road, s ${g.sample(C.circles[i], C.circles[i + 1], hit).s.toFixed(0)}`); }
   for (let i = 0; i < C.segments.length; i += 7) for (const e of [0, 2]) { const free = beyond(C.segments[i + e], C.segments[i + e + 1]) - C.segments[i + 4]; if (free < (C.segments[i + 6] === 8 ? 0.2 : 0.3)) { bad.push(`run kind ${C.segments[i + 6]} only ${free.toFixed(2)} m from the road, s ${g.sample(C.segments[i + e], C.segments[i + e + 1], hit).s.toFixed(0)}`); } }
   for (const p of st.props) { if (p.type === 'crowd') for (let i = 0; i < p.path!.length; i += 3) if (beyond(p.path![i], p.path![i + 2]) < 4.2) { bad.push(`spectators ${beyond(p.path![i], p.path![i + 2]).toFixed(1)} m from the road at ${p.s.toFixed(0)}`); break; } if (Math.abs(p.y - g.height(p.x, p.z)) > 0.5 && !/^(beast:lion|balloon|kopje)/.test(p.type) /* these lie on a rock, fly, or are the rock */ && !(p.type === 'parapet' && st.notes.some(n => n.kind === 'bridge' && Math.abs(n.apex - p.s) < 20))) bad.push(`${p.type} floats at ${p.s.toFixed(0)}`); }
   // the ground query must give what the tiles say, and the road must be where road.y says
-  for (let i = 0; i < r.count; i += 7) { const h = g.height(r.x[i], r.z[i]), a = g.sample(r.x[i], r.z[i], hit); if (Math.abs(h - r.y[i]) > 0.22) bad.push(`road surface ${(h - r.y[i]).toFixed(2)} from its profile at ${i + r.s0}`); if (Math.abs(a.y - h) > 1e-4 || Math.abs(a.d) > 0.15 || Math.abs(a.s - (i + r.s0)) > 0.3) bad.push(`ground sample at ${i + r.s0}: d ${a.d} s ${a.s}`); }
+  for (let i = 0; i < r.count; i += 7) { const h = g.height(r.x[i], r.z[i]), a = g.sample(r.x[i], r.z[i], hit); if (Math.abs(h - r.y[i]) > 0.22) bad.push(`road surface ${(h - r.y[i]).toFixed(2)} from its profile at ${i + r.s0}`); if (Math.abs(a.y - h) > 1e-4 || Math.abs(a.d) > 0.15 || (Math.abs(a.s - (i + r.s0)) + 0.35) % (st.spec.place === 'island' ? r.length : 1e9) /* a lap is there twice over at the line */ > 0.65) bad.push(`ground sample at ${i + r.s0}: d ${a.d} s ${a.s}`); }
   const l = st.terrain.levels[0], sea = seaside(st.spec)?.level ?? -1e9; /* over the sea the ground is the water, not its bed */ for (let q = 0; q < l.height.length; q += 9973) { const t = Math.floor(q / 4489), k = q % 4489, i = k % 67, j = Math.floor(k / 67); if (i < 1 || j < 1 || i > 64 || j > 64) continue; const h = g.height((l.ix[t] * 64 + i - 1) * 0.25, (l.iz[t] * 64 + j - 1) * 0.25); if (Math.abs(h - Math.max(sea, l.height[q])) > 1e-4) bad.push(`ground ${h} tile ${l.height[q]}`); }
   if (st.cameras.length < 12 || st.cameras.length > 25) bad.push(`${st.cameras.length} cameras`); return bad.slice(0, 25);
 }

@@ -11,7 +11,7 @@ const START = 1e9;
 export function traceSwell(coast: Coast, half: number, n: number, k: number): ShoreMap {
   const size = half * 2, cell = size / (n - 1), x0 = -half, z0 = -half, slow = new Float32Array(n * n), T = new Float64Array(n * n).fill(START), data = new Float32Array(n * n * 4), { swellX: dx, swellZ: dz } = coast;
   for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
-    const x = x0 + i * cell, z = z0 + j * cell, e = coast.edge(x, z), sand = coast.isle < 0 && e > -900 ? coast.shore(coast.along(x, z), [0, 0, 0])[2] : 0, off = -e - 8 * sand;
+    const x = x0 + i * cell, z = z0 + j * cell, e = coast.edge(x, z), sand = coast.isle < 0 && e > -900 ? coast.sandAt(x, z) : 0, off = -e - 8 * sand;
     const deep = coast.isle >= 0 && coast.isles[coast.isle].far ? 99 /* what far islands do to the waves nobody could tell from here */ : off <= 0 ? 0.55 : sand * Math.max(0.6, 0.034 * off + 0.00016 * off * off) + (1 - sand) * (2.5 + 0.12 * off); slow[o] = 1 / Math.sqrt(Math.tanh(Math.min(6, k * deep)));
     data[o * 4 + 2] = Math.min(400, off); data[o * 4 + 3] = sand; if (i === 0 || j === 0 || i === n - 1 || j === n - 1) T[o] = x * dx + z * dz;
   }

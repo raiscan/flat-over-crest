@@ -61,10 +61,10 @@ function shapeFor(spec: StageSpec, N: Noise2, M: Noise2, loch: { u: number; half
 }
 
 export function buildLand(spec: StageSpec): Land {
-  const own = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.land; // a place may bring land of its own: like that of the lakes it is made in one go, without rivers
-  const P = PLACE[spec.place], coast = seaside(spec), place = coast ? 'sea' : own ? 'jarvi' : P.like, rng = new Rng(spec.seed, 11), n1 = new Noise2(spec.seed ^ 0x51ab), n2 = new Noise2(spec.seed ^ 0x77e1), n3 = new Noise2(spec.seed ^ 0x1f0c3);
-  const theta = rng.range(0, 6.283), c = dcos(theta), s = dsin(theta), loch = place === 'glen' ? { u: rng.range(-0.12, 0.16) * spec.length, half: rng.range(330, 520) } : { u: 0, half: 0 };
-  const shape: Shape = coast ? coastHills(coast, n1, n2) : own ? { ...shapeFor(spec, n1, n2, loch), start: own(spec, n1, n2) } : shapeFor(spec, n1, n2, loch), rivers = place !== 'jarvi', U = (x: number, z: number) => x * c + z * s, V = (x: number, z: number) => -x * s + z * c;
+  const later = LATER[spec.place as keyof typeof LATER] as Later | undefined, own = later?.land; // a place may bring land of its own: like that of the lakes it is made in one go, without rivers
+  const P = PLACE[spec.place], coast = seaside(spec), place = coast && !own ? 'sea' : own ? 'jarvi' : P.like, rng = new Rng(spec.seed, 11), n1 = new Noise2(spec.seed ^ 0x51ab), n2 = new Noise2(spec.seed ^ 0x77e1), n3 = new Noise2(spec.seed ^ 0x1f0c3);
+  const turn = rng.range(0, 6.283), theta = later?.drawn ? 0 : turn /* a map that somebody has drawn lies as it was drawn */, c = dcos(theta), s = dsin(theta), loch = place === 'glen' ? { u: rng.range(-0.12, 0.16) * spec.length, half: rng.range(330, 520) } : { u: 0, half: 0 };
+  const shape: Shape = coast && !own ? coastHills(coast, n1, n2) : own ? { ...shapeFor(spec, n1, n2, loch), start: own(spec, n1, n2) } : shapeFor(spec, n1, n2, loch), rivers = place !== 'jarvi', U = (x: number, z: number) => x * c + z * s, V = (x: number, z: number) => -x * s + z * c;
   const hills = (g: Grid, start: (x: number, z: number) => number, iterations: number, pull: number, creep: number, jitter: number) => {
     const m = g.n * g.n, s1 = new Float32Array(m), ta = new Float32Array(m), ro = new Float32Array(m), fx = new Uint8Array(m);
     for (let j = 0; j < g.n; j++) for (let i = 0; i < g.n; i++) {

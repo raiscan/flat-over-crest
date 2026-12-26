@@ -1,6 +1,7 @@
 import { Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Contacts } from './collisions';
 import { createBot, steerLock } from './driver';
@@ -30,7 +31,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  const contacts = new Contacts(stage.colliders,tuning);
+  const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
   const coach = createBot(stage,steering.easySkill,id,tuning);
   const ace = createBot(stage,1,id,tuning);
@@ -135,7 +136,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
   }
 
-  function place(s: number, d = 0, again = true) {
+  function place(s: number, d = 0, again = true, fast = 0) {
     const r = stage.road, idx = clamp(s-r.s0,0,r.count-1.000001);
     const i = Math.floor(idx), t = idx-i;
     along = Math.round(idx);
@@ -153,7 +154,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
-    axes(); suspension(true); publish();
+    axes();
+    if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = 3; }
+    suspension(true); publish();
   }
 
   // Floor, sill and roof probes catch a bottomed suspension or a rollover.

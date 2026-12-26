@@ -4,6 +4,7 @@
  * A view is  g<group>:<metres before>            the driver's eye on the road, looking along it (the metres nearest to one from which the group is seen)
  *            g<group>:look:<metres before>:<fov> from the road, but looking at the group
  *            a<animal>:<angle>,<up>,<metres>[,<fov>]  round one animal: 0 = from the front, 90 = its right side
+ *            acroc2:<...>                     the same for the third crocodile
  *            b<flock>:<angle>,<up>,<metres>[,<fov>[,<bird>]]  a bird of a flock (the list of flocks is printed first)
  *            f<flock>:<metres before>            the driver's eye before a flock
  *            all                                 every group once, as the driver first sees it well
@@ -25,7 +26,7 @@ try {
   console.log((await page.evaluate(() => (window as any).flocks)).join('\n')); if (js) await page.evaluate(js); const views = args.flatMap(a => a === 'all' ? groups.map((_: unknown, i: number) => `g${i}:60`) : [a]);
   for (const v of views) {
     const info = await page.evaluate(async ([v, run, perf]) => {
-      const b = (window as any).bench, r = b.r, A = b.parts.animals, [who, ...rest] = (v as string).split(':'), n = Number(who.slice(1)); r.g.timing = perf; let aim: (() => void) | null = null;
+      const b = (window as any).bench, r = b.r, A = b.parts.animals, [who, ...rest] = (v as string).split(':'), kind = who.slice(1).replace(/\d+$/, ''), n = kind ? A.all.map((a: any, i: number) => a.kind.name === kind ? i : -1).filter((i: number) => i >= 0)[Number(who.match(/\d+$/)?.[0] ?? 0)] : Number(who.slice(1)); r.g.timing = perf; let aim: (() => void) | null = null;
       const look = (from: number[], to: number[], fov: number) => { r.view.fov = fov * Math.PI / 180; r.view.look(from, to); r.view.near = 0.1; const c = b.scene.camera; c.pos = [...r.view.pos]; c.right = [...r.view.right]; c.up = [...r.view.up]; c.back = [...r.view.back]; c.fov = r.view.fov; };
       if (who[0] === 'g') {
         const g = A.herds[n], first = rest[0] === 'look' ? 1 : 0, back = Number(rest[first] ?? 60), spot = g.seen.length ? g.seen.reduce((p: number[], q: number[]) => Math.abs(q[1] - back) < Math.abs(p[1] - back) ? q : p) : [g.s - back, back];

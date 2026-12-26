@@ -69,11 +69,11 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const kit: Kit = { spec, track, land, ground, carver: c, L, rng: new Rng(spec.seed, 7373), props, zones, out, bends, half, at, ix, add, run, clearRun, solidRun, free, take, clearOf, wetAt, onBranch, level };
 
   // ---------------------------------------------------------------- start, finish, splits
-  for (const [type, s] of [['start', 0], ['finish', L]] as const) {
+  for (const [type, s] of (later?.drawn ? [['finish', L]] : [['start', 0], ['finish', L]]) as [string, number][]) { // one lap begins and ends under the same arch
     const p = at(s, 0); props.push({ type, x: p.x, y: road.y[ix(s)], z: p.z, yaw: p.psi, s, d: 0, n: Math.round((half(s, -1) + half(s, 1)) * 10) / 10 });
     for (const side of [-1, 1]) { const q = at(s, side * (half(s, side) + 1.1)); out.circle(q.x, q.z, 0.22, q.y + 4, Hit.Post); zones.push({ x: q.x, z: q.z, r: 2.5 }); take(s - 6, s + 6, side); }
   }
-  const splits = L > 2900 ? [Math.round(L / 3), Math.round((2 * L) / 3)] : [Math.round(L / 2)];
+  const splits = later?.drawn ? later.drawn.splits() : L > 2900 ? [Math.round(L / 3), Math.round((2 * L) / 3)] : [Math.round(L / 2)];
   for (const s of splits) { const side = free(s - 3, s + 3, 1) ? 1 : -1; add('split', s, side * (half(s, side) + 1.9), at(s, 0).psi + Math.PI, {}, 2.2); take(s - 4, s + 4, side); }
   // start control: tent, vans, flags
   const s0 = -34; for (const side of [-1, 1]) { add('flags', -8, side * (half(-8, side) + 2.4), at(-8, 0).psi, { n: 3 }); add('flags', L - 12, side * (half(L - 12, side) + 2.4), at(L - 12, 0).psi, { n: 3 }); }
@@ -166,7 +166,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     const d = side * (half((s0 + s1) / 2, side) + off), seed = rng.int(0, 65535); if (type === 'parapet') parapet(path, s0, side, off, seed); else props.push({ type, x: a.x, y: a.y, z: a.z, yaw: a.psi, s: (s0 + s1) / 2, d, path, seed }); clearRun(path, type === 'wall' ? 1.1 : 0.8); take(s0 - 1, s1 + 1, side); return path;
   };
   const good = (s0: number, s1: number, side: number, off: number) => { for (let s = s0; s <= s1; s += 4) { const p = at(s, side * (half(s, side) + off)); if (clearOf(p.x, p.z) < off - 0.7 || onBranch(p.x, p.z, 1.2) || wetAt(p.x, p.z) > 0.8 || Math.abs(p.y - road.y[ix(s)]) > 1.5) return false; } return true; };
-  if (place === 'glen' || place === 'jarvi') {
+  if ((place === 'glen' || place === 'jarvi') && !later?.drawn) {
     const want = Math.round(L / (place === 'glen' ? 420 : 700)); let made = 0;
     for (let t = 0; t < 260 && made < want; t++) {
       const len = rng.range(34, 120), a = rng.range(20, L - 140), b = a + len, side = rng.chance(0.5) ? -1 : 1, off = place === 'glen' ? 3.6 : 5; if (!free(a, b, side) || !good(a, b, side, off)) continue;

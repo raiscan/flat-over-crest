@@ -1,4 +1,4 @@
-import { Surface, type Ground, type RoadData, type StageSpec } from '../contracts.ts';
+import { Surface, type Ground, type PlaceId, type RoadData, type StageSpec } from '../contracts.ts';
 import { Noise2 } from '../shared/noise.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
@@ -21,11 +21,12 @@ export class Coast {
   /** height of the sea without its waves */ readonly level = 0;
   readonly turns: Turn[] = []; readonly isles: Isle[] = [];
   /** direction of travel, and on which side of it (seen on the map) the land lies */ readonly dirX: number; readonly dirZ: number; readonly side: number;
-  /** where the lighthouse stands */ readonly light: { x: number; z: number };
+  /** where the lighthouse stands */ light: { x: number; z: number };
   /** the bay with the harbour */ readonly harbour: Turn;
-  /** where the swell comes from: the way it runs, straight at the coast and a little along it */ readonly swellX: number; readonly swellZ: number;
-  /** which way the wind blows: from the sea, a little aslant */ readonly windX: number; readonly windZ: number; /** turned by this, the +x of a model looks where the wind goes */ readonly lee: number;
-  private a: Noise2; private b: Noise2; private c: Noise2;
+  /** where the swell comes from: the way it runs, straight at the coast and a little along it */ swellX: number; swellZ: number;
+  /** which way the wind blows: from the sea, a little aslant */ windX: number; windZ: number; /** turned by this, the +x of a model looks where the wind goes */ lee: number;
+  /** half the side of the square in which the waves know the shore; 0 = as large as the road is long */ half = 0; /** grass grows down the middle of the road */ lane = true;
+  protected a: Noise2; protected b: Noise2; private c: Noise2;
 
   constructor(spec: StageSpec, dirX: number, dirZ: number) {
     const rng = new Rng(spec.seed, 4401), L = spec.length; this.a = new Noise2(spec.seed ^ 0x2c0a57); this.b = new Noise2(spec.seed ^ 0x5ea1); this.c = new Noise2(spec.seed ^ 0x90cc);
@@ -58,7 +59,7 @@ export class Coast {
     const p = t[i], q = t[i + 1], f = saturate((u - p.u) / (q.u - p.u)), g = saturate((p.w < q.w ? f : f - 0.24) / 0.76), k = g * g * (3 - 2 * g); // capes are blunt, bays wide and round
     out[0] = lerp(p.w, q.w, k); out[1] = lerp(p.high, q.high, f * f * (3 - 2 * f)); out[2] = Math.max(p.sand * smoothstep(0.52, 0.26, f), q.sand * smoothstep(0.48, 0.74, f)); return out;
   }
-  private s = [0, 0, 0];
+  protected s = [0, 0, 0];
   private shelf: Float32Array | null = null; private shelf0 = 0;
   /** Tell the coast where its road runs, before anything is cut: the road lies on a shelf, with the hill whole above it, and a beach begins only below. Kept as the metres between shore and road, for every 12 m along the coast. */
   follow(road: RoadData): void {
@@ -71,6 +72,8 @@ export class Coast {
   private above(x: number, z: number, e: number): number {
     const f = this.shelf, q = f ? clamp((this.along(x, z) - this.shelf0) / 12, 0, f.length - 1.001) : 0, i = Math.floor(q); return f ? e - lerp(f[i], f[i + 1], q - i) : -1e9;
   }
+  /** how much of the shore nearest to this place is sand, 0..1 */
+  sandAt(x: number, z: number) { return this.shore(this.along(x, z), [0, 0, 0])[2]; }
   /** metres to the edge of the land, without small shapes: good enough to plan a road with. Negative at sea */
   rough(x: number, z: number): number {
     const u = this.along(x, z), w = this.across(x, z), s = this.shore(u, this.s), soft = 1 - 0.6 * s[2]; return w - s[0] - 58 * this.a.at(u / 340, 4.5) - soft * (30 * this.b.at(x / 210, z / 210) + 15 * this.c.at(x / 118, z / 118));
@@ -127,14 +130,16 @@ export class Coast {
   }
 }
 
+/** places with the sea all round them; they enter themselves here (lap.ts) */
+export const ISLANDS: Partial<Record<PlaceId, (spec: StageSpec) => Coast>> = {};
 const KEPT = new WeakMap<StageSpec, Coast>();
 /** the coast of a stage; the direction of travel is the generator's first dice throw for every place */
 export function coastOf(spec: StageSpec): Coast {
-  let c = KEPT.get(spec); if (!c) { const theta = new Rng(spec.seed, 11).range(0, 6.283); KEPT.set(spec, c = new Coast(spec, dcos(theta), dsin(theta))); } return c;
+  let c = KEPT.get(spec); if (!c) { if (ISLANDS[spec.place]) { KEPT.set(spec, c = ISLANDS[spec.place]!(spec)); return c; } const theta = new Rng(spec.seed, 11).range(0, 6.283); KEPT.set(spec, c = new Coast(spec, dcos(theta), dsin(theta))); } return c;
 }
 
 /** the coast of this stage, if it lies by the sea: the one switch by which the shared parts of the generator ask */
-export const seaside = (spec: StageSpec): Coast | null => (spec.place === 'coast' ? coastOf(spec) : null);
+export const seaside = (spec: StageSpec): Coast | null => (spec.place === 'coast' || ISLANDS[spec.place] ? coastOf(spec) : null);
 
 /** The ground of a stage by the sea: over deep water it is the water, so that a car falls into the sea and not on to its bed, and no camera goes under */
 export function afloat(g: Ground, coast: Coast): Ground {

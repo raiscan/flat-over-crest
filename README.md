@@ -10,11 +10,13 @@ co-driver calling the corners. It's a hobby project, made for fun.
 | ![A hairpin in the rain](assets/ui/stages/col-2.webp) | ![Blue dusk on snow](assets/ui/stages/fjell-1.webp) |
 | ![Cherry blossom over a mountain road](assets/ui/stages/sakura-1.webp) | ![A river of lava beside a black road](assets/ui/stages/lava-1.webp) |
 | ![Evening light on the savanna](assets/ui/stages/savanna-1.webp) | ![Fairy lights in a snowy wood](assets/ui/stages/noel-1.webp) |
+| ![A red road and white gum trees](assets/ui/stages/outback-1.webp) | ![Through the ford in a dust storm](assets/ui/stages/outback-2.webp) |
 
 Those pictures are the game itself, taken with its own photo mode.
 
-- **Ten places, two stages each:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
-  a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom.
+- **Eleven places, two stages each:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
+  a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom,
+  red dust with kangaroos.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
 - **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.

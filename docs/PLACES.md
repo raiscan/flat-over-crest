@@ -19,8 +19,11 @@ The first five places (`FIRST`) are written into the tables of the files that ne
 - **Smoke**: `chimneys(props, usual)` names the tops of the chimneys. **Seen from afar**: `things.reach` in metres, by name.
 - **Sound.** `assets/audio/<id>.mp3`; as long as there is none, `bed` in its facts borrows that of another place. A second sound (`heard` in its facts: a file of its own or a common one, its speed and tone) is as loud as the `loud` of its `Extra` says, 0 to 1, frame by frame: sleigh bells overhead, steam beside the road, surf.
 
+- **A road drawn by hand** (`drawn` in the stage file): the lap of the island, `src/stage/lap.ts`. No dice look for it; it is a list of points and bends, and it may end where it began. Then start and finish are the same metres of road, under one arch. The island is a `Coast` with the sea all round, so water, surf, boats and birds are those of `src/gfx/sea`.
+- **For very fast roads**: `sight` in the look says how many times farther than usual walls, hedges and bushes are drawn; `lap` in the facts puts the car back at once and already rolling after a big crash, and gives a rival a head start.
+
 ## Driving it before it is finished
-An unfinished place is not in the menus, not among the random roads and has no cup. Everything else knows it: `game.start('noel-1')` in the console of the browser, `tools/tour.ts --stages noel-1`, `tools/stage-map.ts noel-1` or `noel:17`, `test/stage/seeds.ts noel 0 10`, `test/stage/fixed.ts noel-1`, `tools/medals.ts --one noel-1`.
+An unfinished place is not in the menus, not among the random roads and has no cup. Everything else knows it: `http://127.0.0.1:5199/?stage=noel-1` with `bun run dev`, `game.start('noel-1')` in the console of the browser, `tools/tour.ts --stages noel-1`, `tools/stage-map.ts noel-1` or `noel:17`, `test/stage/seeds.ts noel 0 10`, `test/stage/fixed.ts noel-1`, `tools/medals.ts --one noel-1`.
 
 ## Opening it
 1. Two roads that are good, their times from `tools/medals.ts` in `src/game/medals.ts`.

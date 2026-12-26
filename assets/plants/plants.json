@@ -3781,6 +3781,221 @@
           1.12
         ]
       }
+    },
+    {
+      "name": "gum_01",
+      "file": "gum_01.glb",
+      "kind": "tree",
+      "places": [
+        "outback"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/gum_bark_col.webp",
+          "normal": "tex/gum_bark_nrm.jpg",
+          "material": "tex/gum_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/gum_col.webp",
+          "normal": "tex/gum_nrm.jpg",
+          "material": "tex/gum_mat.jpg"
+        }
+      },
+      "height": 11.405,
+      "crownRadius": 7.352,
+      "trunkRadiusAt1m": 0.36,
+      "triangles": {
+        "lod0": 7560,
+        "lod1": 3622,
+        "lod2": 886
+      },
+      "spacing": 11.0,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "gum_02",
+      "file": "gum_02.glb",
+      "kind": "tree",
+      "places": [
+        "outback"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/gum_bark_col.webp",
+          "normal": "tex/gum_bark_nrm.jpg",
+          "material": "tex/gum_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/gum_col.webp",
+          "normal": "tex/gum_nrm.jpg",
+          "material": "tex/gum_mat.jpg"
+        }
+      },
+      "height": 8.044,
+      "crownRadius": 4.166,
+      "trunkRadiusAt1m": 0.15,
+      "triangles": {
+        "lod0": 6918,
+        "lod1": 3162,
+        "lod2": 732
+      },
+      "spacing": 7.0,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          -6,
+          6
+        ],
+        "brightness": [
+          0.79,
+          1.16
+        ]
+      }
+    },
+    {
+      "name": "ash_01",
+      "file": "jarvi_birch_02.glb",
+      "kind": "tree",
+      "places": [
+        "island"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_gold_col.webp",
+          "normal": "tex/birch_gold_nrm.jpg",
+          "material": "tex/birch_gold_mat.jpg"
+        }
+      },
+      "height": 17.494,
+      "crownRadius": 4.977,
+      "trunkRadiusAt1m": 0.139,
+      "triangles": {
+        "lod0": 8624,
+        "lod1": 3296,
+        "lod2": 852
+      },
+      "spacing": 5.7,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          46,
+          64
+        ],
+        "brightness": [
+          0.46,
+          0.66
+        ]
+      }
+    },
+    {
+      "name": "ash_02",
+      "file": "jarvi_birch_03.glb",
+      "kind": "tree",
+      "places": [
+        "island"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/birch_bark_col.webp",
+          "normal": "tex/birch_bark_nrm.jpg",
+          "material": "tex/birch_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/birch_gold_col.webp",
+          "normal": "tex/birch_gold_nrm.jpg",
+          "material": "tex/birch_gold_mat.jpg"
+        }
+      },
+      "height": 12.993,
+      "crownRadius": 3.835,
+      "trunkRadiusAt1m": 0.101,
+      "triangles": {
+        "lod0": 8624,
+        "lod1": 3296,
+        "lod2": 840
+      },
+      "spacing": 4.4,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          46,
+          64
+        ],
+        "brightness": [
+          0.46,
+          0.66
+        ]
+      }
+    },
+    {
+      "name": "elm_01",
+      "file": "olive_02.glb",
+      "kind": "tree",
+      "places": [
+        "island"
+      ],
+      "materials": {
+        "bark": {
+          "color": "tex/pine_bark_col.webp",
+          "normal": "tex/pine_bark_nrm.jpg",
+          "material": "tex/pine_bark_mat.jpg"
+        },
+        "leaf": {
+          "color": "tex/olive_col.webp",
+          "normal": "tex/olive_nrm.jpg",
+          "material": "tex/olive_mat.jpg"
+        }
+      },
+      "height": 7.77,
+      "crownRadius": 4.031,
+      "trunkRadiusAt1m": 0.276,
+      "triangles": {
+        "lod0": 6924,
+        "lod1": 2656,
+        "lod2": 684
+      },
+      "spacing": 6.5,
+      "scaleRange": [
+        0.84,
+        1.15
+      ],
+      "colorVariation": {
+        "hueDegrees": [
+          10,
+          26
+        ],
+        "brightness": [
+          0.7,
+          0.95
+        ]
+      }
     }
   ]
 }

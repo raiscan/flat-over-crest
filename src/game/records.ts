@@ -166,6 +166,9 @@ function bytesToBase64(bytes: Uint8Array): string {
   return btoa(raw);
 }
 
+/** steps to a metre in which a ghost keeps its place on the road; on a road longer than 13 km they have to be coarser */
+const fine = (road: RoadData) => (road.count > 13_000 ? 2 : 5);
+
 export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
   const count = Math.ceil(tape.duration * HZ) + 1;
   if (count < 2 || count > 60_000) return null;
@@ -176,7 +179,7 @@ export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: Ca
   for (let i = 0; i < count; i++) {
     tape.sample(Math.min(i / HZ, tape.duration), car);
     const at = HEADER + i * STRIDE;
-    const s = clamp(Math.round((car.s - road.s0) * 5), 0, 65535), ir = roadIndex(road, s / 5 + road.s0);
+    const s = clamp(Math.round((car.s - road.s0) * fine(road)), 0, 65535), ir = roadIndex(road, s / fine(road) + road.s0);
     data.setUint16(at, s, true);
     data.setInt16(at + 2, signed((car.pos[0] - road.x[ir]) * 100), true);
     data.setInt16(at + 4, signed((car.pos[1] - road.y[ir]) * 100), true);
@@ -221,7 +224,7 @@ export class Ghost {
     } catch { return null; }
   }
 
-  private distance(i: number): number { return this.road.s0 + this.data.getUint16(HEADER + i * STRIDE, true) / 5; }
+  private distance(i: number): number { return this.road.s0 + this.data.getUint16(HEADER + i * STRIDE, true) / fine(this.road); }
   private read(i: number, out: CarPose): void {
     const { road, data } = this, at = HEADER + i * STRIDE, ir = roadIndex(road, this.distance(i));
     out.pos[0] = road.x[ir] + data.getInt16(at + 2, true) / 100;

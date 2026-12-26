@@ -1,6 +1,7 @@
 import { Hit, TILE_CELLS, TILE_N, type Ground, type StageData } from '../../contracts.ts';
 import { Rng } from '../../shared/rng.ts';
 import { PLACE } from '../../stage/places.ts';
+import { hops, trailOf } from './hop.ts';
 import { makeAnimal, type Animal } from './mind.ts';
 import { restingOn } from './rest.ts';
 import { SPECIES, herdsOf, type Herd, type Species } from './species.ts';
@@ -47,14 +48,14 @@ function masks(stage: StageData) {
 /** width of a trunk or a stone, height and width of a crown, for scale 1; [0] = stands in nobody's way */
 function bulk(kind: string): [number, number, number, number] {
   if (/^olive/.test(kind)) return [0.7, 5.6, 2.6, 1.9]; if (/^(spruce|snow_spruce)/.test(kind)) return [0.8, 18, 2.5, 0.8]; if (/^(scots_pine|larch)/.test(kind)) return [0.7, 16, 2.6, 5]; if (/birch/.test(kind)) return [0.6, 12, 2.0, 2.5]; if (/^dead_tree/.test(kind)) return [0.6, 6, 0.4, 0];
-  if (/^acacia/.test(kind)) return kind === 'acacia_03' ? [0.6, 6.3, 2.6, 3.8] : kind === 'acacia_02' ? [0.9, 11.2, 6, 7.4] : [0.75, 8.6, 5.2, 5.4]; if (/^kopje/.test(kind)) return [8, 4, 6, -1]; if (/^termite/.test(kind)) return [0.9, 1.6, 0.7, 0];
-  if (/^cliff/.test(kind)) return [6, 7, 5, -3]; if (/^wall/.test(kind)) return [1.4, 1.1, 1, -1]; if (/^boulder/.test(kind)) return [1.5, 1.1, 1.1, -1]; if (/young_spruce|juniper|dwarf_pine|snow_bush/.test(kind)) return [0.9, 1.8, 0.8, 0]; if (/thorn_scrub|agave|fallen_log|exposed|stump/.test(kind)) return [0.7, 1.1, 0.5, 0];
+  if (/^acacia/.test(kind)) return kind === 'acacia_03' ? [0.6, 6.3, 2.6, 3.8] : kind === 'acacia_02' ? [0.9, 11.2, 6, 7.4] : [0.75, 8.6, 5.2, 5.4]; if (/^(kopje|redrock)/.test(kind)) return [8, 4, 6, -1]; if (/^gum/.test(kind)) return [0.9, 10, 4.2, 3.4]; if (/^mulga/.test(kind)) return [0.7, 4.6, 2.2, 1.6]; if (/^spinifex/.test(kind)) return [0.7, 0.6, 0.5, 0]; if (/^termite/.test(kind)) return [0.9, 1.6, 0.7, 0];
+  if (/^(red)?cliff/.test(kind)) return [6, 7, 5, -3]; if (/^wall/.test(kind)) return [1.4, 1.1, 1, -1]; if (/^boulder/.test(kind)) return [1.5, 1.1, 1.1, -1]; if (/young_spruce|juniper|dwarf_pine|snow_bush/.test(kind)) return [0.9, 1.8, 0.8, 0]; if (/thorn_scrub|agave|fallen_log|exposed|stump/.test(kind)) return [0.7, 1.1, 0.5, 0];
   return [0, 0, 0, 0];
 }
 /** where the driver is, in metres before a herd, and the metres of road each stands for */
 const APPROACH = [[18, 8], [26, 8], [34, 9], [44, 11], [56, 13], [70, 16], [88, 20], [110, 23], [135, 25]] as const;
 /** people and what they brought keep the wild away */
-const SHY: Record<string, number> = { crowd: 13, marshal: 10, photographer: 11, tent: 16, parked: 9, barn: 15, cabin: 15, flags: 8, start: 12, finish: 12, timber: 7, bale: 4, fence: 3.2, gate: 5, wall: 2, tape: 3, parapet: 2, barrier: 2, sign: 4, arrow_L: 4, arrow_R: 4, split: 5, snowpole: 1.5, bridge: 6, truck: 14, lookout: 12, canoe: 5, 'beast:lion': 15, 'beast:lioness': 15, 'beast:hippo': 8, weavers: 2, balloon0: 0, balloon1: 0, kopje: 0 };
+const SHY: Record<string, number> = { crowd: 13, marshal: 10, photographer: 11, tent: 16, parked: 9, barn: 15, cabin: 15, flags: 8, start: 12, finish: 12, timber: 7, bale: 4, fence: 3.2, gate: 5, wall: 2, tape: 3, parapet: 2, barrier: 2, sign: 4, arrow_L: 4, arrow_R: 4, split: 5, snowpole: 1.5, bridge: 6, truck: 14, lookout: 12, canoe: 5, 'beast:lion': 15, 'beast:lioness': 15, 'beast:hippo': 8, weavers: 2, balloon0: 0, balloon1: 0, kopje: 0, roadhouse: 20, bowser: 6, tank: 5, windmill: 5, mailbox: 3, 'beast:croc': 14, boomerang: 0 };
 
 /** What an animal has to go round when it runs: the trunks, stones and walls the car would hit, as wide as they are. It steps over low stones and through bushes. */
 function solids({ colliders: { circles: c } }: StageData, ground: Ground): Things {
@@ -148,6 +149,8 @@ export function settle(stage: StageData, ground: Ground, known: (name: string) =
     const seen: [number, number][] = []; view(s + 4, x, z, h.who[0][0] === 'giraffe' ? 4.6 : h.who[0][0] === 'elephant' ? 2.8 : 1.6, seen); taken.push([x, z, 75]);
     groups.push({ x, z, s, names: h.who[0][0], first: firstAnimal, count: animals.length - firstAnimal, seen });
   }
+  // whoever hops has a way beside the road for when a car comes; the second mob, and every third after it, goes over to the other side
+  groups.forEach((g, i) => { const mob = animals.slice(g.first, g.first + g.count); if (!mob.length || !hops(mob[0]!.kind)) return; const over = i % 3 === 1, clear = (x: number, z: number) => things.gap(x, z) > 0.7, ways = mob.map(a => trailOf(stage, ground, a.x, a.z, g.s, over, (x, z) => good(a.kind, x, z), clear)); mob.forEach((a, m) => { const w = ways[m] ?? (over ? trailOf(stage, ground, a.x, a.z, g.s, false, (x, z) => good(a.kind, x, z), clear) : null); if (w) { a.trail = w.points; a.cross = w.cross; } }); });
   const solid = solids(stage, ground), round = solid.round.bind(solid); for (const a of animals) if (a.kind.feed !== 'swim') a.solid = round;
   animals.push(...restingOn(stage, SPECIES, known));
   // ---------------------------------------------------------------- where birds sit: nearer to the road, between the herds

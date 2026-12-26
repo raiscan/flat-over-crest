@@ -12,7 +12,7 @@ import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted } from '../shared/fit.ts';
-import { foeOf, type Foe } from '../shared/foes.ts';
+import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { aidsOf, atMost } from '../shared/help.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { bodyOf } from '../shared/privateer/cars.ts';
@@ -24,6 +24,7 @@ import { createBot, createVehicle, homeward } from '../sim/index.ts';
 import { bench, createOwned, type Owned } from '../sim/workshop.ts';
 import { drive, liftOf, tuningFor } from '../sim/tuning.ts';
 import { randomStage, stageById, STAGES } from '../stage/index.ts';
+import { LATER, type Later } from '../stage/places.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
 import type {
@@ -49,7 +50,7 @@ import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
 import { PLATINUM_PAY } from '../shared/prizes.ts';
 import { platinumOf } from './medals.ts';
-import { awardMedal, Calls, COUNTDOWN, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
+import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
 
 /** pages that show the chosen car in the garage; behind the others lies the landscape */
@@ -88,7 +89,8 @@ interface GameState {
 interface GameTest {
   readonly state: GameState;
   drive(controls: Controls | 'bot' | null): void;
-  start(stageId: string): Promise<void>;
+  /** `rival`: the first letters of somebody to race against (src/shared/foes.ts) */
+  start(stageId: string, rival?: string): Promise<void>;
   teleport(s: number): void;
   skipCountdown(): void;
   finish(): void;
@@ -180,7 +182,7 @@ class Rally {
   private skipped = 0;
   private clock = 0;
   private ticks = 0;
-  private resetAt = 0;
+  private resetAt = 0; /** seconds left until one is put back after a big crash on a lap */ private dazed = 0; /** the parts of a lap that are still to come: each says its name when one gets there */ private parts: [s: number, name: string][] = [];
   /** times put back on the road in this run */
   private rescues = 0;
   private timeWrong = 0;
@@ -324,10 +326,10 @@ class Rally {
         get scene() { return rally.scene; }, get garage() { return rally.showroom.scene; }, get replay() { return rally.playback; }, get error() { return rally.error; },
       },
       drive(controls) { rally.gameControls = controls; },
-      start(id) {
+      start(id, rival) {
         const spec = typeof id !== 'string' ? id : stageById(id) ?? ROADS.find(stage => stage.id === id)
           ?? (rally.requested?.spec.id === id ? rally.requested.spec : randomStage(id));
-        return rally.start(spec, { ghost: true });
+        const foe = rival && FOES.find(f => f.name.startsWith(rival)); return rally.start(spec, foe ? { ghost: false, against: foe.name } : { ghost: true });
       },
       teleport(s) { if (rally.vehicle) rally.place(s, true); },
       skipCountdown() { if (rally.phase === 'intro' || rally.phase === 'countdown') rally.go(); },
@@ -633,7 +635,7 @@ class Rally {
     const { stage, preview } = loaded, id = recordKey(stage.spec, this.activeReal);
     this.phase = 'intro'; this.intro = this.clock = this.ticks = 0;
     this.countdown = COUNTDOWN;
-    this.resetAt = this.rescues = this.timeWrong = this.timeOff = 0;
+    this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; this.parts = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
     this.rescue.clear();
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
     this.splitTimes.length = 0;
@@ -702,7 +704,7 @@ class Rally {
 
   private go(): void {
     this.phase = 'running';
-    this.vehicle!.setHeld(false); this.foe?.go();
+    this.vehicle!.setHeld(false); this.foe?.go(); if (this.foe?.ahead) this.ui.toast(`Catch ${this.foe.who.name}!`);
     this.clock = this.ticks = this.countdown = 0;
     this.tape.push(this.vehicle!.state, 0);
     this.rig?.cut();
@@ -717,15 +719,22 @@ class Rally {
     copyCar(this.pictured, this.vehicle.state);
   }
 
-  private place(s: number, teleport = false): void {
+  /** how fast one may be let go here: no faster than the next bends allow */
+  private rolling(s: number): number {
+    const { stage: { road, spec } } = this.current!, i = Math.round(s - road.s0); let v = factsOf(spec.place)?.lap?.roll ?? 0;
+    if (v) for (let k = i; k < Math.min(road.count, i + 70); k++) v = Math.min(v, Math.sqrt(6 / Math.max(1e-6, Math.abs(road.k[k]!)) + 8 * (k - i)));
+    return v;
+  }
+
+  private place(s: number, teleport = false, fast = 0): void {
     const car = this.vehicle;
     if (!car || !this.current || !Number.isFinite(s)) return;
     const road = this.current.stage.road;
     const at = clamp(s, road.s0 + 1, road.s0 + road.count - 2);
     const again = this.phase !== 'running'; // what was knocked down in this run stays down
-    car.place(at, this.lane(at), again);
+    car.place(at, this.lane(at), again, fast);
     this.duel?.jump();
-    this.timeWrong = this.timeOff = this.airDistance = 0;
+    this.dazed = this.timeWrong = this.timeOff = this.airDistance = 0;
     this.rescue.clear();
     if (this.phase === 'running') {
       this.replayCut = true;
@@ -738,7 +747,7 @@ class Rally {
 
   private resetCar(why = 'Back on the road'): void {
     if (this.phase !== 'running') return;
-    this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt);
+    this.place(this.lesson?.goal === 'stop' ? Math.min(this.resetAt, this.current!.stage.road.length - 40) : this.resetAt, false, this.rolling(this.resetAt));
     this.remark('reset');
     if (this.lesson?.knock(99)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
     this.ui.toast(++this.rescues % 4 === 3 && this.settings.help !== 'full' && !this.hired ? 'There is more driving help under Pause, Options' : why);
@@ -828,6 +837,7 @@ class Rally {
         if (event.type !== 'impact') continue;
         if (event.kind !== Hit.Pole && this.lesson?.knock(event.speed)) this.ui.penalty(0, `Bump ${this.lesson.bumps}`);
         if (event.speed > 5 && event.kind !== Hit.Pole) this.remark('crash');
+        if (event.speed > 8 && event.kind !== Hit.Pole && !this.dazed && factsOf(stage.spec.place)?.lap) this.dazed = DAZED;
       }
       while (this.splitTimes.length < stage.splits.length && car.s >= stage.splits[this.splitTimes.length]) {
         const index = this.splitTimes.length, crossing = lineTime(beforeS, car.s, stage.splits[index], time, STEP);
@@ -844,6 +854,7 @@ class Rally {
         this.finish(crossing, this.finishPose);
         return;
       }
+      if (this.parts.length && car.s >= this.parts[0]![0]) { let name = ''; while (this.parts.length && car.s >= this.parts[0]![0]) name = this.parts.shift()![1]; this.ui.toast(name); }
       this.recovery(controls, beforeS);
       if (this.ticks % 2 === 0 || this.replayCut) {
         this.tape.push(car, this.clock, this.replayCut);
@@ -859,6 +870,7 @@ class Rally {
 
   private recovery(controls: Controls, beforeS: number): void {
     const car = this.vehicle!.state, { stage: { road }, ground } = this.current!;
+    if (this.dazed && (this.dazed = Math.max(0, this.dazed - STEP)) === 0 && (car.speed < 16 || car.upsideDown)) { this.resetCar('Off you go again!'); return; }
     const at = clamp(Math.round(car.s - road.s0), 0, road.count - 1);
     const on = car.d >= -road.halfL[at] && car.d <= road.halfR[at];
     if (on && !car.upsideDown && car.airTime === 0) this.resetAt = car.s;

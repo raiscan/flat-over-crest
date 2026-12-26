@@ -4,7 +4,7 @@ import { clamp, smoothstep } from '../shared/mathx.ts';
 import { dcos, dlog, dsin } from './dmath.ts';
 import { Flow } from './erosion.ts';
 import { landHeight, type Land } from './land.ts';
-import { PLACE } from './places.ts';
+import { LATER, PLACE, type Later } from './places.ts';
 import type { Track } from './profile.ts';
 import { RUN_UP } from './route.ts';
 
@@ -22,18 +22,20 @@ export function findBurns(spec: StageSpec, land: Land, track: Track): Burn[] {
     const c = cellAt(r.x[i], r.z[i]), area = flow.area[c]; if (area > least) list.push({ i, cell: c, area });
   }
   list.sort((a, b) => b.area - a.area || a.i - b.i);
+  const hump = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.bridge(); if (hump) { const i = RUN_UP + Math.round(hump), burn = lay(i, cellAt(r.x[i], r.z[i]), 1.3, true); if (burn) out.push(burn); } // a humpback bridge that somebody has drawn has its water, wherever that comes from
   for (const q of list) {
     if (out.length >= want) break; const s = q.i - RUN_UP; if (out.some(b => Math.abs(b.s - s) < 280)) continue;
     const burn = lay(q.i, q.cell, clamp(0.55 + 0.3 * dlog(q.area / 9e4), 0.6, 2.1)); if (burn) out.push(burn);
   }
   return out.sort((a, b) => a.s - b.s);
 
-  function lay(at: number, cell: number, half: number): Burn | null {
+  function lay(at: number, cell: number, half: number, straight = false): Burn | null {
     const n = g.n, down: number[] = [], up: number[] = [];
     for (let c = cell, k = 0; k < 34; k++) { const to = flow.recv[c]; if (to === c) break; down.push(to); c = to; }
     for (let c = cell, k = 0; k < 34; k++) { let best = 5000, to = -1; for (const d of [-n - 1, -n, -n + 1, -1, 1, n - 1, n, n + 1]) { const m = c + d; if (m >= 0 && m < flow.area.length && flow.recv[m] === c && flow.area[m] > best) { best = flow.area[m]; to = m; } } if (to < 0) break; up.push(to); c = to; }
-    if (down.length < 5 || up.length < 5) return null;
-    const cells = [...up.reverse(), cell, ...down], mid = up.length; let px = cells.map(c => g.x0 + (c % n) * g.cell), pz = cells.map(c => g.z0 + Math.floor(c / n) * g.cell);
+    if (!straight && (down.length < 5 || up.length < 5)) return null;
+    const cells = [...up.reverse(), cell, ...down], mid = straight ? 9 : up.length; let px = cells.map(c => g.x0 + (c % n) * g.cell), pz = cells.map(c => g.z0 + Math.floor(c / n) * g.cell);
+    if (straight) { const c = dcos(r.psi[at]), s = dsin(r.psi[at]), h = (q: number) => landHeight(land, r.x[at] + c * q, r.z[at] - s * q), to = h(50) < h(-50) ? 8 : -8; px = []; pz = []; for (let q = -9; q <= 9; q++) { px.push(r.x[at] + c * to * q); pz.push(r.z[at] - s * to * q); } }
     for (let round = 0; round < 9; round++) { const X = px.slice(), Z = pz.slice(); for (let i = 1; i < px.length - 1; i++) { X[i] = (px[i - 1] + 2 * px[i] + px[i + 1]) / 4; Z[i] = (pz[i - 1] + 2 * pz[i] + pz[i + 1]) / 4; } px = X; pz = Z; }
     // under the bridge it runs straight across the road
     const cx = r.x[at], cz = r.z[at], cs = dcos(r.psi[at]), sn = dsin(r.psi[at]), side = (i: number) => (px[i] - cx) * cs - (pz[i] - cz) * sn, dir = side(Math.min(px.length - 1, mid + 4)) - side(Math.max(0, mid - 4)) > 0 ? 1 : -1;

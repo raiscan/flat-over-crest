@@ -7,12 +7,15 @@ import type { LaterLook } from './index.ts';
  * An old lane that nobody has mended for long, turf cropped short by sheep, black rock at the tide line, wet sand. Layers: 0 tar, 1 its broken edge, 2 sand, 3 short turf,
  * 4 rough grass, 5 heath, 6 rock, 7 pasture. The height above the sea is wanted here, so the call that all grounds share is led to a function of this place's own.
  */
-const LANE = `${COMMON_HEAD}
+export const LANE = `${COMMON_HEAD}
 float bareRock = 0.0, bareSand = 0.0;
 void coastWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wetMask, float canopy, float rocky, float growth, vec3 N, vec3 world, float n1, float n2, float n3) {
   vec2 xz = world.xz; float up = world.y, grain = vnoise(xz * 6.3) - 0.5, edge = e + (n2 - 0.5) * 0.60 + (n1 - 0.5) * 0.35 + grain * 0.22, road = d > 99.0 || d < -99.0 ? 0.0 : 1.0 - smoothstep(-0.12, 0.05, edge);
   // tar crumbles towards the sides; turf creeps in from there and stands between the wheel tracks
   float turf = smoothstep(0.20, 0.58, growth + (n2 - 0.5) * 0.45 + grain * 0.5), side = smoothstep(-0.85, 0.0, e + (n1 - 0.5) * 1.4 + (n2 - 0.5) * 0.9 + grain * 0.4), worn = max(max(side * 0.95, smoothstep(0.62, 0.80, n2 * 0.7 + n1 * 0.3) * 0.35), 0.8 * smoothstep(0.02, 0.24, growth));
+#ifdef SMOOTH
+  turf = 0.0; worn = 0.5 * smoothstep(-0.30, 0.0, e + grain * 0.2); // a road that is looked after
+#endif
   w[3] = road * turf; w[1] = road * (1.0 - turf) * worn; w[0] = road * (1.0 - turf) * (1.0 - worn);
   float off = 1.0 - road, sand = (1.0 - smoothstep(0.02, 0.15, growth + (n2 - 0.5) * 0.07)) * (1.0 - smoothstep(0.10, 0.45, rocky)) * smoothstep(9.0, 6.0, up), steep = smoothstep(0.80, 0.52, N.y + (n2 - 0.5) * 0.2), bone = rocky * 1.15 + steep * 0.9;
   float ragged = (n2 - 0.5) * 0.85 + (vnoise(xz * 0.83 + 5.0) - 0.5) * 0.55, rk = smoothstep(0.34, 0.88, bone + ragged * smoothstep(0.02, 0.35, bone)) * (1.0 - sand); bareRock = off * rk; bareSand = off * sand; w[6] = off * rk; w[2] = off * sand;
@@ -29,7 +32,11 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
     // polished where the wheels run; mended here and there with darker tar; crazed where the ground has given way
     float off = (abs(d) - 0.85) / 0.40, track = exp(-off * off); c *= 1.0 - 0.14 * track; r *= 1.0 - 0.08 * track;
     float mend = vnoise(xz * 0.23 + 17.0) + (n2 - 0.5) * 0.10, patched = smoothstep(0.700, 0.712, mend) * smoothstep(-0.4, -0.7, e), seam = smoothstep(0.018, 0.004, abs(mend - 0.706)) * smoothstep(-0.4, -0.7, e); c *= 1.0 - 0.34 * patched - 0.30 * seam; r = mix(r, 0.62, 0.6 * patched);
-    float tired = smoothstep(0.52, 0.70, n1 * 0.55 + n2 * 0.45) * (1.0 - smoothstep(8.0, 26.0, dist)) * (1.0 - patched); if (tired > 0.01) tired *= 1.0 - smoothstep(0.010, 0.050 + dist * 0.003, crazed(xz * 2.7 + (vec2(n2, vnoise(xz * 11.0)) - 0.5) * 0.7)); c *= 1.0 - 0.40 * tired; return;
+    float tired = smoothstep(0.52, 0.70, n1 * 0.55 + n2 * 0.45) * (1.0 - smoothstep(8.0, 26.0, dist)) * (1.0 - patched); if (tired > 0.01) tired *= 1.0 - smoothstep(0.010, 0.050 + dist * 0.003, crazed(xz * 2.7 + (vec2(n2, vnoise(xz * 11.0)) - 0.5) * 0.7)); c *= 1.0 - 0.40 * tired;
+#ifdef SMOOTH
+    float px = max(0.02, dist * 0.0012), mid = (1.0 - smoothstep(0.05 - px * 0.5, 0.05 + px, abs(d))) * min(1.0, 0.10 / (px * 1.5)) * smoothstep(0.22, 0.42, n1 * 0.5 + n2 * 0.5); c = mix(c, vec3(0.62, 0.61, 0.57), mid * 0.85); r = mix(r, 0.45, mid);
+#endif
+    return;
   }
   float far = smoothstep(10.0, 70.0, dist), up = world.y, live = 1.0 - max(bareRock, bareSand);
   if (live > 0.02) { // grass: greener in the hollows, bleached on the ribs; and on the hills the old fields, each a little different, with a grey line of stones between them
@@ -38,6 +45,9 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
     float farmed = smoothstep(26.0, 60.0, e) * smoothstep(0.42, 0.52, vnoise(xz * 0.0023 + 8.0)) * smoothstep(0.90, 0.95, N.y), h = hash21(id + 11.0), gap = min(min(f.x, 1.0 - f.x) * 104.0, min(f.y, 1.0 - f.y) * 74.0), stones = (1.0 - smoothstep(wide * 0.6, wide * 1.4, gap)) * min(1.0, 0.45 / wide + 0.25);
     g *= mix(vec3(1.0), mix(vec3(0.72, 0.92, 0.58), vec3(1.26, 1.16, 0.78), h), farmed * 0.75); g = mix(g, vec3(0.20, 0.195, 0.18), farmed * stones * 0.8); g = mix(g, g * vec3(0.46, 0.54, 0.38), 0.6 * far * smoothstep(0.52, 0.66, tuft * 0.55 + fold * 0.45) * (1.0 - farmed));
     c = mix(c, g, live);
+#ifdef SMOOTH
+    r = mix(r, 1.0, 0.8 * live); // dry turf: against the sun it stays green
+#endif
   }
   if (bareRock > 0.02) { // the sea has painted the rock: green weed as far as the tide comes, a black band above it, then yellow and grey crusts, and white under the ledges where birds sit
     float line = up + (n1 - 0.5) * 2.4 + (vnoise(xz * 0.05) - 0.5) * 2.0, weed = smoothstep(1.5, 0.5, line), black = smoothstep(5.6, 2.6, line) * (1.0 - weed), gold = smoothstep(4.0, 6.5, line) * smoothstep(15.0, 7.5, line) * smoothstep(0.52, 0.68, n2 * 0.6 + n1 * 0.4), white = smoothstep(9.0, 14.0, up) * smoothstep(0.66, 0.80, n2 * 0.55 + vnoise(vec2(dot(xz, vec2(0.7)), up * 0.18)) * 0.45) * smoothstep(0.7, 0.4, N.y);
@@ -49,10 +59,10 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 }
 `;
 
-const BIG = { lighthouse: 6000, keeper: 2600, whitewall: 900, pier: 2000, wreck: 1800, barn: 1500, cabin: 1500, cottage1: 1700, cottage2: 1700, quayhouse0: 1700, quayhouse1: 1700, quayhouse2: 1700, fisher0: 1300, fisher1: 1300, fisher2: 1300 };
+export const BIG = { lighthouse: 6000, keeper: 2600, whitewall: 900, pier: 2000, wreck: 1800, barn: 1500, cabin: 1500, cottage1: 1700, cottage2: 1700, quayhouse0: 1700, quayhouse1: 1700, quayhouse2: 1700, fisher0: 1300, fisher1: 1300, fisher2: 1300 };
 
 /** top of a chimney in each kind of house, in metres of its model (art/place_coast/props.py) */
-const CHIMNEY: Record<string, [number, number, number]> = { cabin: [4.96, 6.2, 0.22], cottage1: [5.5, 6.5, 0.22], cottage2: [-4.46, 6.4, 0.22], quayhouse0: [3.36, 8.9, 0.22], quayhouse1: [-2.76, 9.2, 0.22], quayhouse2: [3.96, 8.8, 0.22], keeper: [4.1, 5.6, 0] };
+export const CHIMNEY: Record<string, [number, number, number]> = { cabin: [4.96, 6.2, 0.22], cottage1: [5.5, 6.5, 0.22], cottage2: [-4.46, 6.4, 0.22], quayhouse0: [3.36, 8.9, 0.22], quayhouse1: [-2.76, 9.2, 0.22], quayhouse2: [3.96, 8.8, 0.22], keeper: [4.1, 5.6, 0] };
 
 /** High cliffs over the Atlantic: how it looks */
 export const coast: LaterLook = {

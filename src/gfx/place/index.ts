@@ -14,8 +14,10 @@ import type { Drawable, Renderer } from '../renderer.ts';
 import type { AirLook, GroundLook } from '../roads.ts';
 import type { Veil } from '../veil.ts';
 import { coast } from './coast.ts';
+import { island } from './island.ts';
 import { lava } from './lava.ts';
 import { noel } from './noel.ts';
+import { outback } from './outback.ts';
 import { sakura } from './sakura.ts';
 import { savanna } from './savanna.ts';
 
@@ -37,14 +39,16 @@ export interface LaterLook {
   herds: Herd[]; birds: Life;
   /** what the people wear: assets/props/crowd-<crowd>.glb; whose houses stand here: assets/props/homes-<homes>.glb */ crowd: 'wet' | 'warm' | 'snow'; homes: string; /** how far spring has come: 0 = last year's straw stands between the blades, 1 = young green everywhere */ fresh?: number;
   /** a set of models of its own, assets/props/<things>.glb with nodes "<name>/0" (near), "/1", "/2" (far), and its picture assets/props/<things>.webp; without a picture they use the common one */
-  things?: { models: string; picture?: string; /** metres from which one still sees a thing; without it 870 for large ones */ reach?: Record<string, number> };
+  things?: { models: string; picture?: string; /** metres from which one still sees a thing; without it 870 for large ones. `people` and `rest`: at least so far for people, and for everything that has no line of its own */ reach?: Record<string, number> };
   /** its own grass: metres the short blades are high, metres the tall ones have more, how densely they stand 0..1, share of seed heads. Without it that of the place it is `like`. The colours are those of a plain of straw */ verge?: [number, number, number, number];
+  /** grass grows in round cushions with bare ground between them (SPINIFEX in place/red.ts) */ clumps?: true;
   /** turns a thing the generator put down (a type that src/gfx/props/layout.ts does not know) into models; without it the model is called like the type */
   lay?(p: PropPlacement, add: AddProp, ground: Ground, rng: Rng): void;
   /** where smoke rises: tops of the chimneys, at most 16. `usual` = those of the common cabins and barns */ chimneys?(props: readonly PropPlacement[], usual: Vec3[]): Vec3[];
   /** how thick the veils of dust are that the wind lifts far off, where the place is `like` the red hills; 1 = as thick as there */ veils?: number;
   extras?(r: Renderer): Extra[];
+  /** where one drives so fast that things must be seen earlier: how many times as far as usual, by the beginning of the name of a bush or a stone (src/gfx/flora.ts) */ sight?: Record<string, number>;
   /** the grass at the roadside is that of another place; lane = it also grows down the middle of the road */ cover?: { as: OldPlace; lane?: boolean };
 }
-export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava };
+export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback, island };
 export const lateLook = (place: string): LaterLook | undefined => LATE[place as LaterPlace];

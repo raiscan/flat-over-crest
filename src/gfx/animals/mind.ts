@@ -1,5 +1,6 @@
 import type { Ground, VehicleState } from '../../contracts.ts';
 import { hash01 } from '../../shared/rng.ts';
+import { bound } from './hop.ts';
 import type { Species } from './species.ts';
 
 /** seconds of the car's present movement that no animal may stand in, whatever happens; they start to run much earlier */
@@ -21,10 +22,11 @@ export interface Animal {
   speed: number; /** strides made */ stride: number;
   /** 0..1 */ feed: number; look: number; fright: number; horn: number; /** towards the car, seen from its own body */ aim: number; lift: number;
   act: 0 | 1 | 2; wait: number; turn: number; /** how long it has been noticing something */ notice: number; hold: number; escaping: boolean; settled: boolean;
+  /** the way it goes when a car comes (hop.ts), x z pairs: to which point it is on its way (0 = it rests at one end), whether it is going back, which piece leads over the road (-1: none), and whether it is on that now */ trail: number[] | null; leg: number; back: boolean; cross: number; crossing: boolean; /** seconds until it would set off again */ calm: number; /** a crocodile's jaws have just come together: whoever makes the sound sets it back */ shut: boolean;
 }
 export function makeAnimal(kind: Species, seed: number, x: number, z: number, yaw: number, spots: number[], water = NaN): Animal {
   const r = (i: number) => hash01(seed, i, 77);
-  return { kind, seed, solid: null, round: 0, scale: kind.scale[0] + (kind.scale[1] - kind.scale[0]) * r(1), spots, spot: 0, water, x, y: 0, z, yaw, sx: 0, sz: 0, speed: 0, stride: r(2), feed: r(3) < kind.hungry ? 1 : 0, look: 0, fright: 0, horn: 0, aim: 0, lift: 0, act: r(3) < kind.hungry ? 1 : 0, wait: 2 + r(4) * 9, turn: 0, notice: 0, hold: 0, escaping: false, settled: false };
+  return { kind, seed, solid: null, round: 0, scale: kind.scale[0] + (kind.scale[1] - kind.scale[0]) * r(1), spots, spot: 0, water, x, y: 0, z, yaw, sx: 0, sz: 0, speed: 0, stride: r(2), feed: r(3) < kind.hungry ? 1 : 0, look: 0, fright: 0, horn: 0, aim: 0, lift: 0, act: r(3) < kind.hungry ? 1 : 0, wait: 2 + r(4) * 9, turn: 0, notice: 0, hold: 0, escaping: false, settled: false, trail: null, leg: 0, back: false, cross: -1, crossing: false, calm: 0, shut: false };
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -88,8 +90,9 @@ export function live(a: Animal, ground: Ground, dt: number, car: VehicleState | 
   if (car && a.look > 0.02) { const to = wrap(Math.atan2(a.x - cx, a.z - cz) - a.yaw), aim = Math.max(-k.turn, Math.min(k.turn, to)); a.aim += (aim - a.aim) * Math.min(1, dt * 7); a.lift = Math.atan2(car.pos[1] - a.y - 1, far); } else a.aim *= 1 - Math.min(1, dt);
 
   // ---- what it does
-  let want = 0, dx = 0, dz = 0;
+  let want = 0, dx = 0, dz = 0; const leaps = a.trail && !danger && a.hold <= 0 ? bound(a, way, dt, car, far) : 0;
   if (danger) { want = k.run * (0.92 + (a.seed & 7) * 0.02); dx = ax; dz = az; a.act = 2; a.wait = 1; }
+  else if (a.leg > 0 && a.hold <= 0) { want = leaps; dx = way[0]; dz = way[1]; a.act = 0; }
   else {
     a.wait -= dt; const n = a.spots.length / 2;
     if (a.hold > 0) { a.hold -= dt; if (a.hold <= 0) { a.act = 2; a.wait = 60; a.spot = a.seed % n; } }
@@ -101,7 +104,7 @@ export function live(a: Animal, ground: Ground, dt: number, car: VehicleState | 
   }
   const moves = a.solid && (want > 0 || a.speed > 0.01); if (moves) { things.length = 0; a.solid!(a.x, a.z, things); }
   if (moves && want > 0) { way[0] = dx; way[1] = dz; past(a, 1 + want * 0.7); dx = way[0]; dz = way[1]; }
-  const go = danger ? 9 : 2.2; a.speed = toward(a.speed, want, dt * (danger ? 26 : want < a.speed ? 5 : 1.6));
+  const go = danger ? 9 : a.leg > 0 ? 5 : 2.2; a.speed = toward(a.speed, want, dt * (danger ? 26 : a.leg > 0 ? 15 : want < a.speed ? 5 : 1.6));
   if (want > 0) {
     const heading = Math.atan2(-dx, -dz), off = wrap(heading - a.yaw); a.yaw += Math.max(-go * dt, Math.min(go * dt, off * Math.min(1, dt * go * 1.5)));
     // sideways at first when it is in a hurry, else it turns before it goes

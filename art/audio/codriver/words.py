@@ -30,7 +30,7 @@ LINES = {
 }
 
 # a welcome to a place that came later lies in the banks of its own stages: nobody else needs it, and the bank that is always there stays as it is
-LOCAL = {'welcome_noel': "Welcome to Santa's Wood. Merry Christmas!", 'welcome_savanna': 'Welcome to Tembo Plains. Elephants go first.', 'welcome_coast': 'Welcome to Carrick Head. Mind the sheep.', 'welcome_lava': "Welcome to Eldvik. Don't touch the lava!"}
+LOCAL = {'welcome_noel': "Welcome to Santa's Wood. Merry Christmas!", 'welcome_savanna': 'Welcome to Tembo Plains. Elephants go first.', 'welcome_coast': 'Welcome to Carrick Head. Mind the sheep.', 'welcome_lava': "Welcome to Eldvik. Don't touch the lava!", 'welcome_outback': 'Welcome to Thirsty Downs. Mind the kangaroos!', 'welcome_island': 'The island lap. Mind the walls!'}
 LINES |= LOCAL; COMMON = [k for k in (*SINGLES, *LINES) if k not in LOCAL]
 
 

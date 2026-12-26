@@ -34,7 +34,7 @@ export function grove(n: Noise2, x: number, z: number): number {
 }
 
 /** Water with a level of its own: a waterhole beside the road, or a river the road runs through (`ford`). Points four metres apart along its middle */
-export interface Pool { s: number; side: number; ford: boolean; y: number; count: number; x: Float32Array; z: Float32Array; half: Float32Array; box: [number, number, number, number] }
+export interface Pool { s: number; side: number; ford: boolean; /** only sand is left of it */ dry?: true; y: number; count: number; x: Float32Array; z: Float32Array; half: Float32Array; box: [number, number, number, number] }
 export const WET = 8; // metres of river on either side of the ford's middle, along the road
 
 /** metres beyond the water's edge of the nearest pool (negative = in it), and that pool; `far` when there is none */
@@ -61,17 +61,20 @@ const boxed = (s: number, side: number, ford: boolean, y: number, xs: number[], 
  * Finds room for a waterhole beside the road, and on roads that want one for a river across it. The river lowers the road down to its water:
  * the profile is changed here, before anything else is laid out along it.
  */
-export function findWater(spec: StageSpec, track: Track, wantFord: boolean, height: (x: number, z: number) => number): Pool[] {
+/** `level`: the ford keeps away from slopes, where its rim would throw the car up */
+export function findWater(spec: StageSpec, track: Track, wantFord: boolean, height: (x: number, z: number) => number, level = false): Pool[] {
   const r = track.road, up = -r.s0, rng = new Rng(spec.seed, 8181), out: Pool[] = [], L = r.length;
   /** metres to the nearest road that is not the stretch from `from` to `to` */
   const other = (x: number, z: number, from: number, to: number) => { let d = 1e9; for (let i = 0; i < r.count; i += 4) if (i < from || i > to) { const dx = r.x[i] - x, dz = r.z[i] - z; d = Math.min(d, dx * dx + dz * dz); } return Math.sqrt(d); };
+  const steepest = (i: number) => { let m = 0; for (let q = -96; q <= 96; q += 3) m = Math.max(m, Math.abs(r.grade[i + q])); return m; };
   if (wantFord) {
     let best = -1, most = -1e9;
     for (let i = up + Math.round(L * 0.34); i < up + L * 0.72; i += 3) {
       let bend = 0; for (let q = -48; q <= 60; q += 4) bend = Math.max(bend, Math.abs(r.k[i + q])); if (bend > 0.0075 || track.jumps.some(j => Math.abs(j.s + up - i) < 150)) continue;
       let room = 1e9; const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]); for (const d of [-90, -60, 60, 90]) room = Math.min(room, other(r.x[i] + cs * d, r.z[i] - sn * d, i - 130, i + 130)); if (room < 45) continue;
-      const lie = (r.y[Math.max(0, i - 90)] + r.y[Math.min(r.count - 1, i + 90)]) / 2 - r.y[i], score = lie * 1.4 + 0.12 * track.speed[i] - Math.abs(i - up - L * 0.52) / L * 5 + rng.next() * 0.6; if (score > most) { most = score; best = i; }
+      const lie = (r.y[Math.max(0, i - 90)] + r.y[Math.min(r.count - 1, i + 90)]) / 2 - r.y[i], score = lie * 1.4 + 0.12 * track.speed[i] - Math.abs(i - up - L * 0.52) / L * 5 + rng.next() * 0.6 - (level ? 500 * Math.max(0, steepest(i) - 0.03) : 0); if (score > most) { most = score; best = i; }
     }
+    if (level && best >= 0 && steepest(best) > 0.075) best = -1; // a road that climbs everywhere has no creek
     if (best >= 0) {
       const i = best, cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), dip = 1.7, y = r.y[i] - dip, reach = 74; // the water stands this far below the road as it was
       for (let q = -reach; q <= reach; q++) { const w = smoothstep(reach, WET + 5, Math.abs(q)), k = i + q, t = Math.max(0, Math.abs(q) - WET - 3), a = r.y[k], b = y - 0.05 + 0.05 * t * t / (t + 11), low = (a + b - Math.sqrt((a - b) ** 2 + 0.16)) / 2; r.y[k] = lerp(a, low, w); } // the lower of the two, without an edge where they meet
@@ -108,6 +111,6 @@ export function findWater(spec: StageSpec, track: Track, wantFord: boolean, heig
 
 /** What water does to the ground round it: a shelving, trodden shore, never a hole with walls. `e` = metres beyond the edge */
 export function shore(p: Pool, e: number, h: number): number {
-  const out = Math.max(0, e), slope = p.ford ? 0.115 : 0.055, high = p.y + (e < 0 ? Math.max(-1.6, 0.16 * e) : slope * out + 0.0032 * out * out), low = p.y + 0.05 + 0.045 * Math.min(out, 7) - 0.10 * Math.max(0, out - 9);
+  const out = Math.max(0, e), slope = p.ford ? 0.115 : 0.055, high = p.y + (e < 0 ? Math.max(p.dry ? -0.3 : -1.6, 0.16 * e) : slope * out + 0.0032 * out * out), low = p.y + 0.05 + 0.045 * Math.min(out, 7) - 0.10 * Math.max(0, out - 9);
   return e < 0 ? Math.min(h, high) : Math.max(Math.min(h, high), Math.min(low, h + 3));
 }

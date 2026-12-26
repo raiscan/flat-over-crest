@@ -184,7 +184,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
         const model = catalog.get(name + '/' + i);
         if (model) lods.push(model);
       }
-      const batch = buildBatch(g, instances, lods); batch.own = theirs.has(name + '/0'); batch.range = lateLook(stage.spec.place)?.things?.reach?.[name] ?? batch.range; batches.push(batch);
+      const batch = buildBatch(g, instances, lods); batch.own = theirs.has(name + '/0'); const reach = lateLook(stage.spec.place)?.things?.reach; batch.range = reach?.[name] ?? Math.max(batch.range, (batch.range === PEOPLE_RANGE ? reach?.people : reach?.rest) ?? 0); batches.push(batch);
       if (instances[0].mode === Motion.Person) spectators.push(...instances);
     }
     // A distant spectator silhouette is enough for soft sun and headlight shadows.

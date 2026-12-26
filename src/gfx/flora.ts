@@ -9,7 +9,7 @@ import type { Pictures } from './pictures.ts';
 import type { Drawable } from './renderer.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 
-export interface PlantEntry { name: string; file: string; kind: string; places: string[]; materials: Record<string, { color: string; normal: string; material: string }>; height: number; crownRadius: number; trunkRadiusAt1m: number; scaleRange?: [number, number]; colorVariation?: { hueDegrees: number[]; brightness: number[] }; /** a tree in blossom: petals fall from it */ bloom?: number }
+export interface PlantEntry { name: string; file: string; kind: string; places: string[]; materials: Record<string, { color: string; normal: string; material: string }>; height: number; crownRadius: number; trunkRadiusAt1m: number; scaleRange?: [number, number]; colorVariation?: { hueDegrees: number[]; brightness: number[] }; /** a tree in blossom: petals fall from it */ bloom?: number; /** a stone in another colour than its picture has: grey granite becomes red sandstone, and nothing has to be downloaded for it */ tint?: [number, number, number] }
 interface Lod { bark: Mesh | null; leaf: Mesh | null }
 export interface Kind {
   name: string; entry: PlantEntry; lods: Lod[]; tex: Record<string, { col: Tex; nrm: Tex; mat: Tex }>; height: number; radius: number;
@@ -32,8 +32,8 @@ export class Library {
   constructor(private g: Device, private pictures: Pictures) {}
   private lists() {
     if (this.listed) return; this.listed = true; this.plants = fetchJSON<{ variants: PlantEntry[] }>('plants/plants.json').then(d => new Map(d.variants.map(v => [v.name, v])));
-    type R = { file: string; places: string[]; sizeMeters: number[]; textures: { col: string; nrm: string; mat: string } };
-    this.rocks = fetchJSON<Record<string, R>>('rocks/rocks.json').then(d => new Map(Object.entries(d).filter(([, r]) => r.file).map(([name, r]) => [name, { name, file: r.file, kind: 'rock', places: r.places, materials: { bark: { color: r.textures.col, normal: r.textures.nrm, material: r.textures.mat } }, height: r.sizeMeters[1], crownRadius: Math.max(r.sizeMeters[0], r.sizeMeters[2]) / 2, trunkRadiusAt1m: 0 }])), e => { if (e instanceof Overtaken) throw e; return new Map(); });
+    type R = { file: string; tint?: [number, number, number]; places: string[]; sizeMeters: number[]; textures: { col: string; nrm: string; mat: string } };
+    this.rocks = fetchJSON<Record<string, R>>('rocks/rocks.json').then(d => new Map(Object.entries(d).filter(([, r]) => r.file).map(([name, r]) => [name, { name, file: r.file, kind: 'rock', tint: r.tint, places: r.places, materials: { bark: { color: r.textures.col, normal: r.textures.nrm, material: r.textures.mat } }, height: r.sizeMeters[1], crownRadius: Math.max(r.sizeMeters[0], r.sizeMeters[2]) / 2, trunkRadiusAt1m: 0 }])), e => { if (e instanceof Overtaken) throw e; return new Map(); });
     for (const l of [this.plants, this.rocks]) l.catch(() => { this.listed = false; });
   }
   get(name: string): Promise<Kind | null> {
@@ -106,7 +106,7 @@ const plantSurface = (leaf: boolean) => ({
     Spot s = spot(gl_InstanceID); vec3 p = turnBy(s, aPosition * s.scale); float high = saturate(aPosition.y / uKind.x);
     vec3 base = s.at - uCam.xyz; rel = base + p + swayAt(s.at, high, aColor, uTime.x, s.rnd); prevRel = base + p + swayAt(s.at, high, aColor, uTime.w, s.rnd) + uCamDelta.xyz;
     normal = turnBy(s, aNormal); vUV = aUv; vCol = aColor; vPick = vec2(s.fade, s.rnd); vHigh = aPosition.y;`,
-  surfaceHead: `uniform sampler2D uCol, uNrm, uMat; uniform vec4 uVary, uEarth; uniform float uKindBark;
+  surfaceHead: `uniform sampler2D uCol, uNrm, uMat; uniform vec4 uVary, uEarth; uniform vec3 uKindBark;
 vec3 vary(vec3 c, float r) { float h = mix(uVary.x, uVary.y, r) * 0.01745, b = mix(uVary.z, uVary.w, fract(r * 7.31)); vec3 k = vec3(0.57735); c = c * cos(h) + cross(k, c) * sin(h) + k * dot(k, c) * (1.0 - cos(h)); return max(c, 0.0) * b; }
 /** A load of snow closes the gaps between the needles and has a round edge: under it the twig's picture is read as if from far away. How many steps to add to do that */
 float pillow(float size, vec2 uv, float now, float up) { vec2 a = dFdx(uv) * size, b = dFdy(uv) * size; return mix(now, max(now, 5.6 - 0.5 * log2(max(max(dot(a, a), dot(b, b)), 1e-6))), smoothstep(0.30, 0.72, up)); }
@@ -157,9 +157,11 @@ export class Flora implements Drawable {
     this.quad = g.mesh({ data: [{ bytes: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), stride: 8, attributes: [{ name: 'position', loc: 0, size: 2, type: 'f32', offset: 0 }] }], index: new Uint16Array([0, 1, 2, 0, 2, 3]) });
   }
 
-  async load(groups: ScatterGroup[], library: Library, atlasSize: number, step?: (d: number) => void) {
+  /** `sight`: how much farther than usual bushes, grass and stones are seen here, by the beginning of their name; trees never vanish, they turn into pictures */
+  async load(groups: ScatterGroup[], library: Library, atlasSize: number, step?: (d: number) => void, sight?: Record<string, number>) {
     const g = this.g; let done = 0;
     const got = await Promise.all(groups.map(async q => { const k = await library.get(q.kind); step?.(++done / groups.length); return { q, k }; })), good = got.filter((x): x is { q: ScatterGroup; k: Kind } => !!x.k && x.q.count > 0);
+    if (sight) for (const x of good) { const far = Object.keys(sight).find(n => x.k.name.startsWith(n)); if (far) x.k = { ...x.k, ends: [x.k.ends[0], x.k.ends[1] * Math.sqrt(sight[far]), x.k.ends[2] * sight[far]] }; }
     this.kinds = good.map(x => x.k); this.groups = good.map(x => ({ kind: x.k, data: x.q.data, count: x.q.count })); const total = good.reduce((a, x) => a + x.q.count, 0), rows = Math.max(1, Math.ceil(total * 2 / 4096)), data = this.data = new Float32Array(4096 * rows * 4);
     // sort by square of ground, so that whole squares can be skipped at once
     const cells = new Map<number, { kind: number; i: number }[]>();
@@ -243,7 +245,7 @@ export class Flora implements Drawable {
     for (const m of ['bark', 'leaf'] as const) {
       const p = this[m][pass].use(); p.t('uPlaces', this.places); if (pass === 'probe') bindShadow(g, p, this.shadow()); g.cull(m === 'leaf' ? 'none' : 'back');
       for (const l of list) { if (l.lod > 2) continue; const k = this.kinds[l.kind], mesh = k.lods[Math.min(l.lod, k.lods.length - 1)][m]; if (!mesh) continue; const t = k.tex[m] ?? Object.values(k.tex)[0];
-        ids.bind(p, l.base); p.f('uKind', k.height, k.rock ? 0 : Math.min(0.12, k.height * 0.05), k.layer < 0 ? 1e6 : k.ends[2] * (pass === 'g' ? this.seen : this.reach), k.entry.bloom ? 1 : 0).f('uCrown', ...(k.entry.bloom ? BLOSSOM : this.crown)).t('uCol', t.col).t('uNrm', t.nrm).t('uMat', t.mat).v('uVary', k.vary).f('uKindBark', k.bark); const e = this.walls && k.name.startsWith('wall_') ? this.walls : k.earth; p.f('uEarth', e[0], e[1], e[2], this.snowy ? 0 : e[3]); g.draw(mesh, l.count); }
+        ids.bind(p, l.base); p.f('uKind', k.height, k.rock ? 0 : Math.min(0.12, k.height * 0.05), k.layer < 0 ? 1e6 : k.ends[2] * (pass === 'g' ? this.seen : this.reach), k.entry.bloom ? 1 : 0).f('uCrown', ...(k.entry.bloom ? BLOSSOM : this.crown)).t('uCol', t.col).t('uNrm', t.nrm).t('uMat', t.mat).v('uVary', k.vary).f('uKindBark', k.bark * (k.entry.tint?.[0] ?? 1), k.bark * (k.entry.tint?.[1] ?? 1), k.bark * (k.entry.tint?.[2] ?? 1)); const e = this.walls && k.name.startsWith('wall_') ? this.walls : k.earth; p.f('uEarth', e[0], e[1], e[2], this.snowy ? 0 : e[3]); g.draw(mesh, l.count); }
     }
     if (pass !== 'shadow') this.drawFar(pass, list, ids);
   }
