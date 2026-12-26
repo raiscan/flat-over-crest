@@ -37,12 +37,24 @@ shell = loft(.885, 2.045, XW, Curve((2.045, .10), (1.85, .172), (1.42, .200), (1
 # ---- the ducktail: it closes the back of the car across its whole width. HINGE: y, z; it falls gently to its edge and curls up there
 HINGE, CHORD, FALL, OPEN = (-1.930, .8120), .400, .120, .80                 # how steeply it lies; how far it turns up (radians)
 def edge(x): return CHORD - .085 * np.abs(x / .97) ** 2.2                    # its length at x
-def crown(x): return -.012 * np.abs(x / .97) ** 2 - .050 * np.abs(x / .97) ** 9      # it bends down over the flanks
+_seat = {}
+def crown(x):
+    """how much higher or lower than HINGE the body is at x where the ducktail begins: so its front edge lies flush, and it carries on the line of the body"""
+    if not _seat:
+        xs, zs = np.linspace(0, 1, 101), np.linspace(.55, .90, 701); top = []
+        for a in xs: f = bare(np.full(701, a), np.full(701, HINGE[0]), zs); k = np.where(f < 0)[0]; top.append(zs[k[-1]] if len(k) else np.nan)
+        top = np.array(top); ok = np.isfinite(top); top = np.interp(xs, xs[ok], top[ok]); g = np.exp(-(np.arange(-6, 7) / 3.0) ** 2); _seat['z'] = np.convolve(np.pad(top, 6, mode='edge'), g / g.sum(), 'valid') - HINGE[1]; _seat['x'] = xs
+    return np.interp(np.abs(x), _seat['x'], _seat['z'])
 def RECESS(x, y, z): return true(lambda x, y, z: np.maximum(y - HINGE[0] - .004, HINGE[1] + FALL * (y - HINGE[0]) + crown(x) - .031 - z))(x, y, z)      # what makes room for it
 
 
-def whole(x, y, z):
+def bare(x, y, z):                                                            # the body before anything is taken out of it
     f = join(needle(x, y, z), slab(x, y, z), .10); f = join(f, join(meet(side(x, y, z), END(x, y, z), .030), nacelle(x, y, z), .16), .07); f = join(f, deck(x, y, z), .11); f = join(f, pod(x, y, z), .05)
+    return f
+
+
+def whole(x, y, z):
+    f = bare(x, y, z)
     for room, k in ((BORE, .016), (ENGINE, .018), (RECESS, .008), (DRUM, .012)): f = carve(f, room(x, y, z), k)
     return f
 
@@ -78,7 +90,7 @@ def ducktail(up):
     """the blade, lying in its recess or turned up about its front edge; its underside has a colour of its own"""
     T, U = [], []
     for k in np.concatenate([np.linspace(0, .80, 11), np.linspace(.84, 1, 7)]):
-        wide = .968 - .060 * k ** 2 - .075 * max(0, (k - .70) / .30) ** 2.6; t, u = [], []      # its outline runs in with that of the flanks and is round at the corners
+        wide = .940 - .050 * k ** 2 - .070 * max(0, (k - .70) / .30) ** 2.6; t, u = [], []      # its outline runs in with that of the flanks and is round at the corners
         for x in np.linspace(-1, 1, 65) * wide:
             d = k * edge(x); h = .055 * max(0, (k - .50) / .50) ** 2; thick = .029 * (1 - .70 * k); c, w = np.cos(up), np.sin(up); turn = lambda a, b: (x, HINGE[0] - .003 + a * c + b * w, HINGE[1] + crown(x) - a * w + b * c); t.append(turn(-d, h - FALL * d)); u.append(turn(-d, h - FALL * d - thick))
         T.append(t); U.append(u)
