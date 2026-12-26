@@ -43,8 +43,8 @@ def loft(y0, y1, x, w, top, mid, bot, nt=2.6, nb=2.6, cap=(0.12, 0.12)):
         q = np.clip(Y, y0 + 1e-4, y1 - 1e-4); m = mid(q); t0 = np.clip((q - y0) / cap[0], 0, 1); t1 = np.clip((y1 - q) / cap[1], 0, 1); e = np.sqrt(1 - (1 - t0) ** 2) * np.sqrt(1 - (1 - t1) ** 2)
         W = np.maximum(w(q) * e, 1e-3); A = np.maximum((top(q) - m) * e, 1e-3); B = np.maximum((m - bot(q)) * e, 1e-3); up = Z > m; H = np.where(up, A, B); n = np.where(up, nt(q), nb(q))
         u = np.abs(X - x(q)) / W; v = np.abs(Z - m) / H; r = (u ** n + v ** n + 1e-12) ** (1 / n); out = np.maximum(np.maximum(Y - y1, y0 - Y), 0); return (r - 1) * np.minimum(W, np.maximum(A, B)) + out
-    def g(X, Y, Z, e=2e-3):                                                 # at a round end the value changes so steeply along the car that a point far beside it would seem near: that share of the slope is limited
-        d = lambda a, b, c: (f(X + a, Y + b, Z + c) - f(X - a, Y - b, Z - c)) / (2 * e); q = np.hypot(d(e, 0, 0), d(0, 0, e)); return f(X, Y, Z) / np.maximum(np.hypot(q, np.minimum(np.abs(d(0, e, 0)), 3 * q)), .3)
+    def g(X, Y, Z, e=2e-3):                                                 # at a round end the value changes so steeply along the car that a point far beside it would seem near: that share of the slope counts no more than the others, as it does beyond the end
+        d = lambda a, b, c: (f(X + a, Y + b, Z + c) - f(X - a, Y - b, Z - c)) / (2 * e); q = np.hypot(d(e, 0, 0), d(0, 0, e)); return f(X, Y, Z) / np.maximum(np.hypot(q, np.minimum(np.abs(d(0, e, 0)), q)), .3)
     return g
 
 
@@ -59,9 +59,10 @@ def box(x, y, z, a, b, c, r):
     """a box round 0 with half sides a, b, c and rounded edges; x, y, z may be bent before"""
     p, q, s = np.abs(x) - a + r, np.abs(y) - b + r, np.abs(z) - c + r; return np.sqrt(np.maximum(p, 0) ** 2 + np.maximum(q, 0) ** 2 + np.maximum(s, 0) ** 2) + np.minimum(np.maximum(np.maximum(p, q), s), 0) - r
 
-def wells(y, r, room, front, rear, wing=.50, skin=.014):
-    """room for the wheels: rounds of radius room, r above the road, inwards to front and rear. f: the body without them; nearer to the middle than wing they stay below its skin, so that a wheel can steer under the bonnet"""
-    return lambda X, Y, Z, f: np.maximum(np.minimum(np.maximum(np.hypot(Y - y, Z - r) - room, front - X), np.maximum(np.hypot(Y + y, Z - r) - room, rear - X)), f + skin - 2 * step(wing, wing + .12, X) - 2 * step(.30, .22, Z))
+def wells(y, r, room, front, rear, wing=.50, skin=.020, deep=.055):
+    """room for the wheels: rounds of radius room, r above the road, inwards to front and rear. f: the body without them; nearer to the middle than wing they stay below its skin, so that a wheel can steer under the bonnet; there, out of sight, the room is higher by deep, for a wheel that comes up while it is turned"""
+    arch = lambda X, Y, Z, q: np.minimum(np.maximum(np.hypot(Y - y, Z - r) - q, front - X), np.maximum(np.hypot(Y + y, Z - r) - q, rear - X))
+    return lambda X, Y, Z, f: np.minimum(np.maximum(arch(X, Y, Z, room), f + skin - 2 * step(wing, wing + .12, X) - 2 * step(.30, .22, Z)), np.maximum(np.maximum(arch(X, Y, Z, room + deep), f + skin), r - Z))
 
 
 # ------------------------------------------------------------------ the net
@@ -161,6 +162,11 @@ def save(path, parts):
     for name, ms in parts.items():
         for i, (P, T, n) in enumerate(ms if isinstance(ms, list) else [ms]): k = '%s.%d' % (name, i); out[k + '.P'] = P.astype(np.float32); out[k + '.T'] = T.astype(np.int32); out[k + '.N'] = np.zeros((0, 3), np.float32) if n is None else n.astype(np.float32)
     np.savez_compressed(path, **out)
+
+
+def aim(m, z, at):
+    """turns a solid made round the z axis so that it looks along z, and puts it at its place"""
+    z = np.array(z, float) / np.linalg.norm(z); x = np.cross((0, 1, 0) if abs(z[1]) < .9 else (0, 0, 1), z); x /= np.linalg.norm(x); return m[0] @ np.stack([x, np.cross(z, x), z]) + np.array(at, float), m[1], None
 
 
 def tube(way, r, segs=12):

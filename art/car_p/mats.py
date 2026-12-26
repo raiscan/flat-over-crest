@@ -1,6 +1,6 @@
 """Plain material settings for the glTF files; the pictures and exact values come from out/tex/materials.json (textures.py)."""
 import bpy, json, os
-TAB = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out', 'tex', 'materials.json')))
+TAB = json.load(open(os.path.join(os.environ.get('FOC_CAR') or os.path.dirname(os.path.abspath(__file__)), 'out', 'tex', 'materials.json')))
 MATS = tuple(k for k in TAB if k != 'needles')
 
 
