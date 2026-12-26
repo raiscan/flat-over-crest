@@ -335,6 +335,7 @@ export interface PurseView {
   /** coins in a box, once at Christmas; 0: there is none */ gift?(): number;
   /** opens it and answers with what was in it */ unwrapGift?(): number;
   /** a hundred coins for the asking: only on the page where new things are tried first */ readonly lend?: (() => void) | undefined;
+  /** there, too: the secret cars, which are not to be had for coins */ readonly spoil?: (() => void) | undefined;
 }
 
 /** The career, as its pages see it. Ids are those of src/shared/career.ts. */
