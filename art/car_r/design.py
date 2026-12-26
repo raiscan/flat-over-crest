@@ -110,7 +110,7 @@ def lenses(E, y0):
 def bits():
     P = {}; add = lambda k, *m: P.setdefault(k, []).extend(m)
     wheels(add, XW, YW, RT, TW, *RIMS)
-    ring, turning = fan(*FAN); add('body/metal_dark', twin(ring)); add('fan_?/cage', *map(twin, turning)); add('body/trim', twin(plate([(-1.49, .27), (-1.49, .575), (-1.17, .575), (-1.17, .25)], .003, lambda p, q, t: (.509 + t, p, q))))      # brass blades, and a wall that hides the tyres beside them
+    ring, turning = fan(*FAN); add('body/metal_dark', twin(ring)); add('fan_?/cage', *map(twin, turning)); add('body/trim', twin(plate([(-1.49, .27), (-1.49, .575), (-1.17, .575), (-1.17, .25)], .003, lambda p, q, t: (.509 + t, p, q))), twin(plate([(.505, .215), (.505, .585), (.622, .585), (.622, .215)], .003, lambda p, q, t: (p, -1.462 + t, q))))      # brass blades, and two walls that hide the tyres beside them
     a = lenses(EYE, 1.62); add('lamps/lamp_head', *map(twin, a[::2])); add('lamps/lamp_drive', *map(twin, a[1::2])); a = lenses(REAR, -1.60); add('lamps/lamp_tail', *map(twin, a[::2])); add('lamps/lamp_brake', *map(twin, a[1::2]))
     # the spine between the fans, and the fin that carries the wing
     top = Curve((-.58, 1.058), (-.80, 1.078), (-1.05, 1.100), (-1.35, 1.128), (-1.62, 1.140)); foot = lambda y: float(roof(y)) - .05 if y > -1.50 else .72 + (y + 1.50) / -.16 * .30; R = []
@@ -119,7 +119,7 @@ def bits():
     # the wing: two necks bend over from the spine and hold it from above
     zw = lambda x: 1.085 - .030 * (abs(x) / .74) ** 3; add('wing/paint', foil(np.linspace(-.742, .742, 33), lambda x: .245 - .030 * (abs(x) / .74) ** 2, lambda x: (-1.475 - .030 * (abs(x) / .74) ** 2, zw(x), .17))); add('wing/paint', foil(np.linspace(-.742, .742, 33), lambda x: .112, lambda x: (-1.700 - .010 * (abs(x) / .74) ** 2, zw(x) + .046, .95), .09, -.03))      # the flap stands steeply and carries the name, to be read from behind
     # its end plates are the wings of an insect: round at the back, with veins
-    a = np.linspace(0, 2 * np.pi, 44, endpoint=False); w = [(-1.600 - .205 * np.cos(t) * (1 + .10 * np.cos(t)) + .03 * np.sin(t), 1.060 + .150 * np.sin(t) * (1 - .30 * np.cos(t)) - .010 * np.cos(t)) for t in a]; add('wing/metal_bright/silver', twin(plate(w, .0045, lambda p, q, t: (.748 + t + .05 * (q - 1.06), p, q))))
+    a = np.linspace(0, 2 * np.pi, 44, endpoint=False); w = [(-1.600 - .205 * np.cos(t) * (1 + .10 * np.cos(t)) + .03 * np.sin(t), 1.060 + .150 * np.sin(t) * (1 - .30 * np.cos(t)) - .010 * np.cos(t)) for t in a]; add('wing/membrane', twin(plate(w, .0045, lambda p, q, t: (.748 + t + .05 * (q - 1.06), p, q))))
     for q0, q1 in (((-1.415, 1.050), (-1.795, 1.150)), ((-1.415, 1.050), (-1.815, 1.060)), ((-1.415, 1.050), (-1.760, .965)), ((-1.52, 1.075), (-1.640, 1.205)), ((-1.53, 1.045), (-1.620, .925))): s = np.linspace(0, 1, 7)[:, None]; way = np.array(q0) + (np.array(q1) - np.array(q0)) * s; add('wing/trim', twin(tube([(.7545 + .05 * (z - 1.06), y, z) for y, z in way], np.linspace(.0042, .0022, 7), 6)))
     # tail: a frame round the opening, lamps like red eyes in a row, strakes under the diffuser
     for x in (.18, .44): add('bumper_R/trim', twin(plate([(-.98, .17), (-1.30, .235), (-1.560, .305), (-1.600, .200), (-1.56, .140), (-1.0, .122)], .004, lambda p, q, t, x=x: (x + t, p, q))))

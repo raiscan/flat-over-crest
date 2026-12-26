@@ -81,7 +81,7 @@ def interior(): TX.EXTRA['china'] = (168, 214, 44); TX.interior()              #
 
 
 def materials_json():
-    M = materials(); M['rim'].update(base=[.055, .058, .062], roughness=.34, note='dark blades'); M['caliper'].update(base=[.42, .72, .04], note='lime calipers'); M['cage'].update(base=[.86, .56, .14], roughness=.28, metallic=.30, clearcoat=.6, note='brass: the blades of the fans and the key'); M['paint']['textures']['normal'] = 'paint_nrm.webp'; M['lamp_glass'].update(base=[.72, .93, .86], opacity=.45, note='the wing of an insect at each end of the wing')
+    M = materials(); M['rim'].update(base=[.055, .058, .062], roughness=.34, note='dark blades'); M['caliper'].update(base=[.42, .72, .04], note='lime calipers'); M['cage'].update(base=[.86, .56, .14], roughness=.28, metallic=.30, clearcoat=.6, note='brass: the blades of the fans and the key'); M['paint']['textures']['normal'] = 'paint_nrm.webp'; M['membrane'] = dict(base=[.70, .86, .78], roughness=.16, metallic=.25, clearcoat=1.0, note='the wing of an insect at each end of the wing')
     turn = lambda deg: round(math.radians(deg), 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn(FULL - ZERO), zero_value=0, full_value=1, unit='power', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn(-270), zero_value=0, full_value=320, unit='km/h', axis='local Z')}; write_json(M, 'materials.json')
 
 
