@@ -44,7 +44,7 @@ def wing(x, y, z):
     """a blade: round in front, thin behind, swept back towards its ends"""
     u = (2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x) - y) / .200; t = .0205 - .0125 * step(-.35, 1.0, u); return np.sqrt(np.maximum(np.abs(u) * .200 - .200 + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .194 - .020 * u) ** 2) - t
 def blend(x, y, z): return join(shell(x, y, z), wing(x, y, z), 1e-4 + .24 * step(2.47, 2.15, y))      # softly joined: the end plate is where one becomes the other
-def front(x, y, z): return meet(meet(blend(x, y, z), FACE(x, y, z), .012), .154 - z, .010)
+def front(x, y, z): return meet(meet(blend(x, y, z), FACE(x, y, z), .012), .154 - z, .010 + .016 * step(2.24, 2.40, y))
 
 
 # ---- the ducktail: it closes the back of the car across its whole width. HINGE: y, z; it falls gently to its edge and curls up there
@@ -155,7 +155,7 @@ PLAN = lambda part, x, y, z, n: n < .72 if part == 'bumper_F' else y > .62 and x
 HALF, BARE, HIDE = 'bumper_F', True, ('body',)
 UNDER = lambda part, x, y, z: 2 if part == 'bumper_F' and y > 1.95 and z < .28 else 1      # the blade of the wing is pale below too
 PLAIN = lambda part, x, y, z: part == 'body' and y < -1.90 and x < .66      # below the ducktail
-LIFTS = ('spoiler',)                                                        # lies flat in the model and stands up in the game: no shade is baked into it
+SHADE = dict(spoiler=.92, bumper_F=.45)                                     # no darker than this is the shade baked into a part: the ducktail lies flat in the model and stands up in the game, and the thin tips of the wing got black points
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""

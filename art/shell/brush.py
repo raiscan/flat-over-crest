@@ -34,9 +34,9 @@ def board(wh, top, foot, ink):
 
 
 def put_numbers(side, sw, sh, top, tw, th):
-    """where the game prints the number of the car: on both flanks, and on the bonnet to be read from ahead"""
-    S = LY.S; put = lambda n, uv, w, h, a=0.0: dict(name=n, u=round(uv[0], 5), v=round(uv[1], 5), width=round(w * S, 5), height=round(h * S, 5), angle=round(a, 6), color=[0.012, 0.012, 0.014])
-    write_json([put('door_right', LY.uv_right(*side), sw, sh), put('door_left', LY.uv_left(*side), sw, sh), put('roof', LY.uv_top(*top), tw, th, math.pi / 2)], 'number.json')
+    """where the game prints the number of the car: on both flanks, and on the bonnet to be read from ahead. v counts from the top, as in the model: the game turns a number over that does not lie on its board, and near the middle of the picture it could not tell"""
+    S = LY.S; put = lambda n, uv, w, h, a=0.0: dict(name=n, u=round(uv[0], 5), v=round(1 - uv[1], 5), width=round(w * S, 5), height=round(h * S, 5), angle=round(a, 6), color=[0.012, 0.012, 0.014])
+    write_json([put('door_right', LY.uv_right(*side), sw, sh), put('door_left', LY.uv_left(*side), sw, sh), put('roof', LY.uv_top(*top), tw, th, -math.pi / 2)], 'number.json')
 
 
 def plate(text):
