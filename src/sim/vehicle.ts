@@ -99,8 +99,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     if (longer) {
       beside = clamp(beside,along-90,along+90); let far = away(beside,longer);
       for (let n = 0; n < 8; n++) { const up = beside+1 < road.count ? away(beside+1,longer) : Infinity, down = beside > 0 ? away(beside-1,longer) : Infinity; if (up < far && up <= down) { beside++; far = up; } else if (down < far) { beside--; far = down; } else break; }
-      // in the fork it belongs to the one it is nearer to, and does not change its mind for a hand's breadth
-      if (!cross || (pos[0]-cross.x)*(pos[0]-cross.x)+(pos[2]-cross.z)*(pos[2]-cross.z) > OVER) car.joker = road.x[beside] !== longer.x[beside] && far < best-(car.joker ? -.6 : .6);
+      // in the fork it belongs to the one it is nearer to, and does not change its mind for a hand's breadth.
+      // Whoever lets the car steer all by itself is not taken round again because somebody has pushed them: only when they are to turn off, or have left the road
+      const shoved = feel.lane === 1 && !car.joker && !turning && best < road.halfR[along]*road.halfR[along];
+      if (!cross || (pos[0]-cross.x)*(pos[0]-cross.x)+(pos[2]-cross.z)*(pos[2]-cross.z) > OVER) car.joker = !shoved && road.x[beside] !== longer.x[beside] && far < best-(car.joker ? -.6 : .6);
       if (car.joker) {
         const x = pos[0]-longer.x[beside], z = pos[2]-longer.z[beside], psi = longer.psi[beside]; along = beside;
         car.s = road.s0+beside-(x*dsin(psi)+z*dcos(psi)); car.d = x*dcos(psi)-z*dsin(psi); return;

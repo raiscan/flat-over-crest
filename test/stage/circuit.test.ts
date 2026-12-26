@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
 import { CIRCUITS, Hit, Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
+import { GRID } from '../../src/game/field.ts';
 import { FORGOTTEN, Laps } from '../../src/game/laps.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
@@ -56,8 +57,22 @@ for (const spec of TRACKS) describe(spec.name, () => {
   test('nothing solid stands on the road or on the longer way, and a board says where it goes off', () => {
     const { circles, segments } = stage.colliders, clear = (r: StageData['road'], x: number, z: number) => { let d = 1e9; for (let i = UP; i < UP + L; i++) d = Math.min(d, Math.hypot(r.x[i]! - x, r.z[i]! - z) - (r === stage.joker && r.x[i] !== stage.road.x[i] ? r.halfL[i]! : Math.min(stage.road.halfL[i]!, stage.road.halfR[i]!))); return d; };
     for (let i = 0; i < circles.length; i += 5) for (const r of [stage.road, stage.joker!]) expect(clear(r, circles[i]!, circles[i + 1]!) - circles[i + 2]!).toBeGreaterThan(0.2);
-    for (let i = 0; i < segments.length; i += 7) for (const q of [0, 0.5, 1]) for (const r of [stage.road, stage.joker!]) expect(clear(r, segments[i]! + (segments[i + 2]! - segments[i]!) * q, segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q)).toBeGreaterThan(0.2);
+    for (let i = 0; i < segments.length; i += 7) for (const q of [0, 0.5, 1]) for (const r of [stage.road, stage.joker!]) expect(clear(r, segments[i]! + (segments[i + 2]! - segments[i]!) * q, segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q) - segments[i + 4]!).toBeGreaterThan(0.2);
     const boards = stage.props.filter(p => p.type === (side > 0 ? 'joker_R' : 'joker_L')); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'stand').length).toBe(2);
+  });
+
+  test('whoever has the car do the rest is not taken round the longer way because somebody has pushed them towards it', () => {
+    const v = createVehicle(stage, ground, 'pip'), c = v.state; v.setAids(LEVELS.full); v.setAutoGears(true); v.place(from + 14, side * 2); let t = 0, aside = 0; for (; t < 40 && c.s < to + 20; t += 1 / 120) { v.step(1 / 120, { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); if (c.joker) aside++; } expect(c.s).toBeGreaterThan(to); expect(aside).toBe(0);
+  });
+
+  test('nothing grows on the longer way, and nothing stands right before the boards that show it', () => {
+    const { joker, road } = stage, grown: string[] = []; for (const g of stage.scatter) for (let i = 0; i < g.count; i++) for (let s = from + UP; s < to + UP; s++) if (joker!.x[s] !== road.x[s] && Math.hypot(joker!.x[s]! - g.data[i * 8]!, joker!.z[s]! - g.data[i * 8 + 2]!) < lane - 0.2) { grown.push(g.kind); break; } expect(grown).toEqual([]);
+    for (const b of stage.props.filter(p => /^(joker|crossing)/.test(p.type))) for (const p of stage.props) { const x = p.x - b.x, z = p.z - b.z, before = -x * Math.sin(b.yaw) - z * Math.cos(b.yaw); if (p !== b && !/^(tyres|stripes|garland|glow)/.test(p.type) && before > 0.2 && before < 6) expect([p.type, Math.abs(x * Math.cos(b.yaw) - z * Math.sin(b.yaw)) > 0.8]).toEqual([p.type, true]); }
+  });
+
+  test('the five cars at the line stand on the road, with nothing solid near them', () => {
+    const { road, colliders: { circles, segments } } = stage; for (const [s, d] of GRID) { const i = s + UP, x = road.x[i]! + Math.cos(road.psi[i]!) * d, z = road.z[i]! - Math.sin(road.psi[i]!) * d; expect(Math.min(road.halfR[i]! - d, road.halfL[i]! + d)).toBeGreaterThan(2);
+      let near = 1e9; for (let q = 0; q < circles.length; q += 5) near = Math.min(near, Math.hypot(circles[q]! - x, circles[q + 1]! - z) - circles[q + 2]!); for (let q = 0; q < segments.length; q += 7) { const [ax, az, bx, bz, r] = segments.slice(q, q + 5) as unknown as [number, number, number, number, number], u = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1))); near = Math.min(near, Math.hypot(ax + (bx - ax) * u - x, az + (bz - az) * u - z) - r); } expect(near).toBeGreaterThan(3); }
   });
 
   test('whoever only holds "go" and has the car do the rest is taken the longer way, once, and is not punished', () => {
@@ -76,6 +91,10 @@ for (const spec of TRACKS) describe(spec.name, () => {
     const shop = stage.props.find(p => p.type === 'workshop')!, c = Math.cos(shop.yaw), s = Math.sin(shop.yaw), walls: number[] = [], { segments: w } = stage.colliders; for (let i = 0; i < w.length; i += 7) { const x = (w[i]! + w[i + 2]!) / 2 - shop.x, z = (w[i + 1]! + w[i + 3]!) / 2 - shop.z; if (Math.hypot(x, z) < 6 && w[i + 6] === Hit.Building) walls.push(x * c - z * s); }
     expect(walls.sort((a, b) => a - b).map(Math.round)).toEqual([-5, 5]); for (const v of [-7, 0, 7]) for (const u of [-3.5, 0, 3.5]) { const on = ground.sample(shop.x + c * u + s * v, shop.z - s * u + c * v, hit); expect(on.surface).toBe(Surface.Wood); expect(Math.abs(on.y - shop.y)).toBeLessThan(0.08); }
     expect(stage.props.filter(p => p.type === 'star')).toHaveLength(1);
+  });
+  if (spec.place === 'globe') test('whoever lands behind the bank of snow finds a gap in it, but not outside a bend', () => {
+    const { once } = stage, { segments: w } = stage.colliders, shut = (s: number, e: number) => { const i = s + UP, d = e * ((e < 0 ? once!.halfL : once!.halfR)[i]! + 1.55), x = once!.x[i]! + Math.cos(once!.psi[i]!) * d, z = once!.z[i]! - Math.sin(once!.psi[i]!) * d; for (let q = 0; q < w.length; q += 7) if (w[q + 6] === Hit.SnowBank && Math.hypot((w[q]! + w[q + 2]!) / 2 - x, (w[q + 1]! + w[q + 3]!) / 2 - z) < 3.2) return true; return false; };
+    for (const e of [-1, 1]) { let gaps = 0, was = true; for (let s = 0; s < L; s += 2) { const now = shut(s, e); if (was && !now) gaps++; was = now; } expect(gaps).toBeGreaterThan(8); } for (const b of route.features) { const middle = Math.round((b.s0 + b.s1) / 2); if (middle > to || middle < from) expect(shut(middle, b.dir)).toBe(true); }
   });
   if (spec.place === 'kettle') test('the road runs round a crater with lava in it, and the longer way round a geyser, on the other side of the road', () => {
     const lava = stage.props.find(p => p.type === 'lava')!, near = (r: StageData['road'], x: number, z: number, a = 0, b = L) => { let d = 1e9; for (let i = a + UP; i < b + UP; i++) d = Math.min(d, Math.hypot(r.x[i]! - x, r.z[i]! - z)); return d; }; let least = 1e9; for (let i = 0; i < lava.path!.length; i += 3) least = Math.min(least, near(stage.road, lava.path![i]!, lava.path![i + 2]!) - lava.wide![i / 3 * 2]!);
