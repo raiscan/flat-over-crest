@@ -124,8 +124,9 @@ export class Lights implements Veil, Drawable {
           let x = s.bulbs[i], y = s.bulbs[i + 1], z = s.bulbs[i + 2]; wide = Math.max(wide, Math.hypot(x, z)); [x, z] = [cy * x + sy * z, -sy * x + cy * z]; [y, z] = [y - z * d[o + 5], z + y * d[o + 5]]; [x, y] = [x - y * d[o + 6], y + x * d[o + 6]]; pts.push([d[o] + x * S, d[o + 1] + y * S, d[o + 2] + z * S]);
         }
         const first = this.strand(pts, i => gay ? old[i % 6] : 0); if (!maps.includes(t.kind)) maps.push(t.kind);
-        of.set(p, this.lamps.push({ x: d[o], y: d[o + 1], z: d[o + 2], h: s.height * S, r: wide * S, reach: big ? 34 : 9 + s.height * S * 0.75, power: this.force[0] * pts.length * 0.62, color: gay ? MIXED : WARM, first, yaw: d[o + 3], map: maps.indexOf(t.kind), on: 1 }) - 1);
-      } else if (p.type === 'lantern') of.set(p, this.lamp(...at(0.34, 1.56, 0), 1.5, 9, CANDLE));
+        of.set(p, this.lamps.push({ x: d[o], y: d[o + 1], z: d[o + 2], h: s.height * S, r: wide * S, reach: big ? 34 * S : 9 + s.height * S * 0.75, power: this.force[0] * pts.length * 0.62, color: gay ? MIXED : WARM, first, yaw: d[o + 3], map: maps.indexOf(t.kind), on: 1 }) - 1);
+      } else if (p.type === 'glow') this.lamp(p.x, p.y, p.z, p.n ?? 1.5, 9, WARM, 0.4); // a lamp that belongs to something else
+      else if (p.type === 'lantern') of.set(p, this.lamp(...at(0.34, 1.56, 0), 1.5, 9, CANDLE));
       else if (p.type === 'sleigh') { for (const s of [-1, 1]) this.lamp(...at(s * 0.70, 1.22, -0.94), 0.5, 6, CANDLE); }
       else if (p.type === 'stall') of.set(p, this.lamp(...at(0, 1.92, -0.95), 2.4, 9, WARM, 0.3));
       else if (p.type === 'church') { for (const s of [-1, 1]) this.lamp(...at(s * 1.15, 2.5, -9.75), 1.6, 9, CANDLE); for (const s of [-1, 1]) this.lamp(...at(s * 4.6, 2.4, 0), 2.6, 12, WARM, 1.6); this.lamp(...at(0, 9, -10.6), 1.2, 9, WARM, 0.8); }

@@ -1,5 +1,5 @@
 /** Who drives against somebody who plays alone: the seven from the rallies of the career, each with a car, colours and a character. */
-import { CAR_SPEC, type CarId, type HornKind, type Livery, type WrapId } from '../contracts.ts';
+import { CAR_SPEC, type CarId, type CrossCar, type HornKind, type Livery, type WrapId } from '../contracts.ts';
 import { RIVALS } from './career.ts';
 
 export interface Foe { name: (typeof RIVALS)[number]; car: CarId; livery: Livery; metal: 0 | 1 | 2; horn: HornKind; /** 0 well-mannered .. 1 cheeky: how late they make room, how soon they lean on the horn */ cheek: number }
@@ -18,3 +18,13 @@ export const FOES: readonly Foe[] = [
   foe('Gran Torque', 'trophee', ['#c9983a', '#c9ccd0', '#a8683a'], 81, 'stars', 'cow', 1.0),
 ];
 export const foeOf = (name: string | null | undefined): Foe | null => FOES.find(f => f.name === name) ?? null;
+
+/** Six of them race on the circuits as well, each in a car of their own, and each has one where they are at home: there they set the pace */
+const CROSS: readonly (readonly [name: Foe['name'], car: CrossCar, home: string])[] = [
+  ['Dusty Road', 'biscuit', 'soggy'], ['Lotta Speed', 'flatpack', 'moose'], ['Axel Grease', 'cricket', 'croc'], ['Mudwina', 'turnip', 'turnip'], ['Sid Ways', 'ladybird', 'globe'], ['Hans Brake', 'cabbage', 'kettle'],
+];
+/** The four on this circuit, whoever is at home there first. Against a rally car they bring theirs; a car that is still being built stays in the shed */
+export function circuitFoes(place: string, against: CarId): Foe[] {
+  if (!CAR_SPEC[against].cross || CROSS.every(c => CAR_SPEC[c[1]].soon)) return FOES.slice(1, 5);
+  const from = Math.max(0, CROSS.findIndex(c => c[2] === place)); return [0, 1, 2, 3].map(i => { const [name, car] = CROSS[(from + i) % CROSS.length]!, who = foeOf(name)!; return CAR_SPEC[car].soon ? who : { ...who, car }; });
+}

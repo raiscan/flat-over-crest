@@ -8,7 +8,7 @@ import { Contacts } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
-import { feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
+import { bodyOf, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
 const wheel = (): WheelState => ({
@@ -36,7 +36,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
+  /** the same helpers for the longer way of a circuit, and whether they mean to go there next */
+  const aside = stage.joker ? { ...stage, road: stage.joker } : null, coachAside = aside && createBot(aside,steering.easySkill,id,tuning); let turning = false;
   const ace = createBot(stage,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
+  const aceAside = aside && createBot(aside,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
   const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
   const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);
@@ -72,8 +75,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     follow();
   }
 
-  const road = stage.road, sameRoad = 6, shortCut = 60;
-  const away = (i: number) => (pos[0]-road.x[i])*(pos[0]-road.x[i])+(pos[2]-road.z[i])*(pos[2]-road.z[i]);
+  const road = stage.road, sameRoad = 6, shortCut = 60, lap = road.lap ?? 0, longer = stage.joker;
+  const away = (i: number, r = road) => (pos[0]-r.x[i])*(pos[0]-r.x[i])+(pos[2]-r.z[i])*(pos[2]-r.z[i]);
+  /** where it would be on the longer way of a circuit: both roads are the same everywhere else */ let beside = 0;
 
   // The ground knows the nearest road. Beyond a hairpin or beside a loop
   // that is another leg, perhaps the last one before the finish. The car
@@ -81,6 +85,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   // it stands on it and has cut no more than a corner.
   function follow() {
     ground.sample(pos[0],pos[2],centre);
+    if (lap) centre.s += lap*Math.round((road.s0+along-centre.s)/lap); // the ground knows one lap, the car how many it has driven
     // Across the inside of a bend the road goes by faster than the car, but not any faster than this.
     reach = Math.min(8,reach+3*dt*Math.sqrt(vel[0]*vel[0]+vel[2]*vel[2]));
     let best = away(along), step = 1;
@@ -89,6 +94,17 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (d < best) { along = i; best = d; reach--; }
       else if (step > 0) step = -1;
       else break;
+    }
+    if (longer) {
+      beside = clamp(beside,along-90,along+90); let far = away(beside,longer);
+      for (let n = 0; n < 8; n++) { const up = beside+1 < road.count ? away(beside+1,longer) : Infinity, down = beside > 0 ? away(beside-1,longer) : Infinity; if (up < far && up <= down) { beside++; far = up; } else if (down < far) { beside--; far = down; } else break; }
+      // in the fork it belongs to the one it is nearer to, and does not change its mind for a hand's breadth
+      car.joker = road.x[beside] !== longer.x[beside] && far < best-(car.joker ? -.6 : .6);
+      if (car.joker) {
+        const x = pos[0]-longer.x[beside], z = pos[2]-longer.z[beside], psi = longer.psi[beside]; along = beside;
+        car.s = road.s0+beside-(x*dsin(psi)+z*dcos(psi)); car.d = x*dcos(psi)-z*dsin(psi); return;
+      }
+      if (Math.abs(beside-along) > 60) beside = along;
     }
     const s = road.s0+along, leap = Math.abs(centre.s-s);
     if (leap > sameRoad) {
@@ -139,9 +155,9 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   }
 
   function place(s: number, d = 0, again = true, fast = 0) {
-    const r = stage.road, idx = clamp(s-r.s0,0,r.count-1.000001);
+    const r = car.joker && longer || road, idx = clamp(s-r.s0,0,r.count-1.000001); // whoever is helped on the longer way goes on there
     const i = Math.floor(idx), t = idx-i;
-    along = Math.round(idx);
+    along = beside = Math.round(idx);
     yaw = lerp(r.psi[i],r.psi[i+1],t);
     const x = lerp(r.x[i],r.x[i+1],t) + d*dcos(yaw);
     const z = lerp(r.z[i],r.z[i+1],t) - d*dsin(yaw);
@@ -215,7 +231,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     if (!held) flick(input.steer,input.throttle,slip,events);
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
     if ((feel.lane || feel.pedals) && car.gear > 0 && !input.handbrake && !held) {
-      const guide = coach.control(car,dt);
+      const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt);
       const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick));
       stick = lerp(stick,guide.steer,bias);
       if (feel.pedals && speed > steering.helpSpeed) {
@@ -225,7 +241,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
     const { ease } = feel;
     if (ease && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
-      const best = ace.pace(car);
+      const best = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car);
       pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
@@ -365,12 +381,13 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   return {
     state:car, place,
     setAids(aids) { feel = feelOf(tuning,aids); },
+    turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
-    meet(other, kind = id, lag = 0) {
-      if (!other) { contacts.other = null; return; }
+    meet(other, kind = id, lag = 0, seat = 0) {
+      if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
-      const { end, radius } = kind === id ? tuning.crash : tuningFor(kind).crash;
-      contacts.other = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag };
+      const { end, radius, mass } = bodyOf(kind);
+      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag, share: mass/(mass+bodyOf(id).mass) };
     },
     setHeld(on) {
       held = on;

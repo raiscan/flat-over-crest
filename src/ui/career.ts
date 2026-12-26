@@ -1,6 +1,6 @@
 /** The career: the page with the five licences, and the page after a test or a road of a rally. */
 
-import { CAR_SPEC, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, CIRCUITS, type StageSpec } from '../contracts.ts';
 import { LEVELS, levelOf, more, testOf, type CareerResults, type Goal, type Level } from '../shared/career.ts';
 import type { Grade } from '../shared/prizes.ts';
 import { pointed } from './aloud.ts';
@@ -128,6 +128,7 @@ const ORDER = ['First!', 'Second!', 'Third!', 'Fourth', 'Fifth', 'Sixth', 'Seven
 
 /** what the co-driver says while a road of the career is being loaded; null: it is none */
 export function lessonOf(spec: StageSpec): string | null {
+  if (CIRCUITS.includes(spec.place as never)) return 'Once in every race you go the long way round. That is the joker!';
   for (const l of LEVELS) {
     const t = l.tests.find(q => q.road.id === spec.id), r = l.rally.roads.indexOf(l.rally.roads.find(q => q.id === spec.id)!); if (t) return t.line;
     if (r >= 0) return `${l.rally.name}, road ${r + 1} of ${l.rally.roads.length}. ` + (r ? 'All the times are added up.' : 'Seven others want to win it too.');

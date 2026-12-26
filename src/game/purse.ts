@@ -1,6 +1,6 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
-import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
+import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
 
 const KEY = 'foc.v1.purse';
@@ -22,7 +22,7 @@ export class Purse {
 
   /** `golden`: has this car earned the golden sticker (src/game/carmedals.ts)? It is not for sale, and not lent */
   constructor(private readonly stages: readonly StageSpec[], private readonly medal: (stage: string) => Medal | null | undefined, private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly golden: (car: CarId) => boolean = () => false,
-    /** the cars that somebody has earned with platinum by now (`secrets`) */ private readonly earned: () => CarId[] = () => []) {
+    /** the cars that somebody has earned by now with platinum (`secrets`) and on the circuits (`circuitPrizes`) */ private readonly earned: () => CarId[] = () => []) {
     if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
     this.settle();
   }
@@ -77,7 +77,7 @@ export class Purse {
       if (comes) { this.things.add(thing!); this.fresh.push(comes); }
       if (better || comes) won.push({ id, grade, coins, car: comes });
     }
-    for (const car of this.earned()) if (!this.things.has(`car:${car}`) && !CAR_SPEC[car].soon) { this.things.add(`car:${car}`); this.fresh.push(car); won.push({ id: SECRET, grade: 3, coins: 0, car }); }
+    for (const car of this.earned()) if (!this.things.has(`car:${car}`) && !CAR_SPEC[car].soon) { this.things.add(`car:${car}`); this.fresh.push(car); won.push({ id: CAR_SPEC[car].cross ? CROSS : SECRET, grade: 3, coins: 0, car }); }
     this.save();
     return won;
   }

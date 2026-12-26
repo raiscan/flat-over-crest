@@ -12,7 +12,7 @@ import { RUN_OUT, RUN_UP, corner, type Feature, type Route, type Seg } from './r
  * between them is. Everything else follows from it. x to the east, z to the south, metres before the whole map is brought to exactly 25 kilometres.
  */
 export const LAP = 25000;
-/** x, z, radius of the bend there; the rest is told by `wind` */ type Point = [x: number, z: number, radius: number];
+/** x, z, radius of the bend there; the rest is told by `wind` */ export type Point = [x: number, z: number, radius: number];
 /** what a stretch of the lap is like: walls and hedges, houses, wood; metres from the edge of the road to its wall, left and right (0 = none), and how high; half the width of the road */
 export interface Stretch { name: string; /** what stands beside the road */ sides: 'town' | 'walls' | 'village' | 'wood' | 'bank' | 'shore' | 'avenue' | 'mountain' | 'bare'; near: [left: number, right: number]; tall: number; half: number; /** how closely trees stand in the land round it, 0..1 */ trees: number; s0: number; s1: number }
 type Plan = Omit<Stretch, 's0' | 's1'> & { points: Point[]; /** a road that winds on its way from the point before to the first of these: metres between two bends, how far they swing, their radius */ wind?: [every: number, swing: number, low: number, high: number, seed: number] };
@@ -46,6 +46,24 @@ function tangent(segs: Seg[], angle: number): number {
   return z - Math.abs(x) * dcos(angle) / dsin(angle);
 }
 
+/** A road that comes back to where it began: every point is a bend, `start` lies on the straight from the last point to the first, at least 90 m after that bend. The map is made larger or smaller until the lap is as long as it should be (`k`); `ends` = the middle of every bend, before that */
+export function ring(all: readonly Point[], start: readonly [number, number], length: number): { n: number; k: number; round: Seg[]; psi: number; ends: number[]; route: Route } {
+  // every point is a bend; what is too wide for the straights beside it becomes narrower
+  const n = all.length, P = (i: number) => all[(i + n) % n], gap = (i: number) => { const a = P(i), b = P(i + 1); return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2); }, head = (i: number) => { const a = P(i), b = P(i + 1); return datan2(-(b[0] - a[0]), -(b[1] - a[1])); };
+  const bends = all.map((q, i) => { const turn = wrap(head(i) - head(i - 1)), angle = Math.abs(turn), room = 0.485 * Math.min(gap(i - 1), gap(i)); let R = q[2], segs = corner(R, angle, turn > 0 ? 1 : -1), t = tangent(segs, angle); for (let k = 0; k < 40 && t > room; k++) { R *= 0.93; segs = corner(R, angle, turn > 0 ? 1 : -1); t = tangent(segs, angle); } return { segs, t, R, turn }; });
+  // from the starting line, which lies on the straight from the last point to the first
+  const lead = Math.sqrt((all[0][0] - start[0]) ** 2 + (all[0][1] - start[1]) ** 2), segs: Seg[] = [], features: Feature[] = [], ends: number[] = []; let s = 0; const put = (g: Seg) => { if (g.len > 1e-6) { segs.push(g); s += g.len; } };
+  all.forEach((_, i) => { put({ len: (i ? gap(i - 1) - bends[i - 1].t : lead) - bends[i].t, k0: 0, k1: 0 }); const a = s; for (const g of bends[i].segs) put(g); features.push({ section: 'flow', s0: a, s1: s, dir: Math.sign(bends[i].turn), radius: bends[i].R, angle: Math.abs(bends[i].turn) }); ends.push((a + s) / 2); });
+  put({ len: gap(n - 1) - lead - bends[n - 1].t, k0: 0, k1: 0 });
+  // the whole map a little larger or smaller, so that the lap is as long as it says
+  const k = length / s, big = (g: Seg): Seg => ({ len: g.len * k, k0: g.k0 / k, k1: g.k1 / k }), round = segs.map(big), before: Seg[] = [], after: Seg[] = []; let need = RUN_UP;
+  for (let i = round.length - 1; need > 1e-6; i--) { const g = round[i], len = Math.min(need, g.len), from = (g.len - len) / g.len; before.unshift({ len, k0: g.k0 + (g.k1 - g.k0) * from, k1: g.k1 }); need -= len; } need = RUN_OUT + 20;
+  for (let i = 0; need > 1e-6; i++) { const g = round[i], len = Math.min(need, g.len); after.push({ len, k0: g.k0, k1: g.k0 + (g.k1 - g.k0) * len / g.len }); need -= len; }
+  // where the road is 90 m before the line: back along the last straight, which is longer than that
+  const psi = head(n - 1), x0 = start[0] * k + dsin(psi) * RUN_UP, z0 = start[1] * k + dcos(psi) * RUN_UP;
+  return { n, k, round, psi, ends, route: { x: x0, z: z0, psi, segs: [...before, ...round, ...after], features: features.map(f => ({ ...f, s0: f.s0 * k, s1: f.s1 * k, radius: f.radius * k })), cost: 0, length } };
+}
+
 let made: Lap | null = null;
 export function lap(): Lap {
   if (made) return made; const all: (Point & { stretch?: number })[] = [], owner: number[] = []; let last: [number, number] = START;
@@ -56,23 +74,11 @@ export function lap(): Lap {
       all.push(q); owner.push(i); last = [q[0], q[1]];
     });
   });
-  // every point is a bend; what is too wide for the straights beside it becomes narrower
-  const n = all.length, P = (i: number) => all[(i + n) % n], gap = (i: number) => { const a = P(i), b = P(i + 1); return Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2); }, head = (i: number) => { const a = P(i), b = P(i + 1); return datan2(-(b[0] - a[0]), -(b[1] - a[1])); };
-  const bends = all.map((q, i) => { const turn = wrap(head(i) - head(i - 1)), angle = Math.abs(turn), room = 0.485 * Math.min(gap(i - 1), gap(i)); let R = q[2], segs = corner(R, angle, turn > 0 ? 1 : -1), t = tangent(segs, angle); for (let k = 0; k < 40 && t > room; k++) { R *= 0.93; segs = corner(R, angle, turn > 0 ? 1 : -1); t = tangent(segs, angle); } return { segs, t, R, turn }; });
-  // from the starting line, which lies on the straight from the last point to the first
-  const lead = Math.sqrt((all[0][0] - START[0]) ** 2 + (all[0][1] - START[1]) ** 2), segs: Seg[] = [], features: Feature[] = [], ends: number[] = []; let s = 0; const put = (g: Seg) => { if (g.len > 1e-6) { segs.push(g); s += g.len; } };
-  all.forEach((_, i) => { put({ len: (i ? gap(i - 1) - bends[i - 1].t : lead) - bends[i].t, k0: 0, k1: 0 }); const a = s; for (const g of bends[i].segs) put(g); features.push({ section: 'flow', s0: a, s1: s, dir: Math.sign(bends[i].turn), radius: bends[i].R, angle: Math.abs(bends[i].turn) }); ends.push((a + s) / 2); });
-  put({ len: gap(n - 1) - lead - bends[n - 1].t, k0: 0, k1: 0 });
-  // the whole map a little larger or smaller, so that the lap is as long as it says
-  const k = LAP / s, big = (g: Seg): Seg => ({ len: g.len * k, k0: g.k0 / k, k1: g.k1 / k }), round = segs.map(big), before: Seg[] = [], after: Seg[] = []; let need = RUN_UP;
-  for (let i = round.length - 1; need > 1e-6; i--) { const g = round[i], len = Math.min(need, g.len), from = (g.len - len) / g.len; before.unshift({ len, k0: g.k0 + (g.k1 - g.k0) * from, k1: g.k1 }); need -= len; } need = RUN_OUT + 20;
-  for (let i = 0; need > 1e-6; i++) { const g = round[i], len = Math.min(need, g.len); after.push({ len, k0: g.k0, k1: g.k0 + (g.k1 - g.k0) * len / g.len }); need -= len; }
-  // where the road is 90 m before the line: back along the last straight, which is longer than that
-  const psi = head(n - 1), x0 = START[0] * k + dsin(psi) * RUN_UP, z0 = START[1] * k + dcos(psi) * RUN_UP;
+  const { n, k, round, psi, ends, route } = ring(all, START, LAP);
   const stretches: Stretch[] = PLAN.map(({ points: _, wind: __, ...p }, i) => { const a = owner.indexOf(i), b = owner.lastIndexOf(i); return { ...p, s0: a ? ends[a - 1] * k : 0, s1: b === n - 1 ? LAP : ends[b] * k }; });
   const count = Math.floor(LAP / 16), x = new Float64Array(count), z = new Float64Array(count); { let X = START[0] * k, Z = START[1] * k, A = psi, q = 0, at = 0; for (let i = 0; i < LAP; i++) { if (i % 16 === 0 && i / 16 < count) { x[i / 16] = X; z[i / 16] = Z; } while (q < round.length - 1 && at + 0.5 >= round[q].len) { at -= round[q].len; q++; } const g = round[q], c = g.k0 + (g.k1 - g.k0) * saturate((at + 0.5) / g.len), m = A + c * 0.5; X -= dsin(m); Z -= dcos(m); A += c; at += 1; } }
   const duck = PLAN.findIndex(p => p.name === 'Duck Bridge'), first = owner.indexOf(duck);
-  return made = { route: { x: x0, z: z0, psi, segs: [...before, ...round, ...after], features: features.map(f => ({ ...f, s0: f.s0 * k, s1: f.s1 * k, radius: f.radius * k })), cost: 0, length: LAP }, stretches, k, x, z, bridge: (ends[first] + ends[first + 1]) / 2 * k, crests: ([
+  return made = { route, stretches, k, x, z, bridge: (ends[first] + ends[first + 1]) / 2 * k, crests: ([
     // where in the stretch, half its length, how high; below zero a dip, which has to be longer: its far edge throws the car up twice as hard. On the Long Mile the car goes light three times, in the lanes the road only breathes
     ['The Long Mile', [[0.13, 80, -0.45], [0.26, 80, 2.3], [0.39, 78, -0.4], [0.52, 78, 2.4], [0.65, 78, -0.4], [0.78, 84, 2.6]]], ['Long Meadow', [[0.16, 46, 0.75], [0.30, 66, -0.5], [0.45, 48, 0.8], [0.62, 46, 0.75], [0.82, 66, -0.5]]],
     ['Elm Avenue', [[0.18, 56, 0.8], [0.36, 74, -0.5], [0.55, 56, 0.8], [0.78, 56, 0.75]]], ['The Tops', [[0.5, 95, 2.4]]],

@@ -50,8 +50,8 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'rwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -166,6 +166,8 @@ export interface StartOptions {
   /** the event of the career for grown-ups that is under way */ privateer?: boolean;
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
   /** a road of the RWC: the number of the season it is driven for */ rwc?: number;
+  /** a circuit of the RXWC, in the same way */ rxwc?: number;
+  /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number };
 }
 
 // ---------------------------------------------------------------------------------------------- driving
@@ -210,7 +212,11 @@ export interface HudFrame {
   ghostGap: number;
   /** road position of the ghost in metres; NaN when there is none */
   ghostS: number;
+  /** on a circuit: the place one is in just now, the lap, and whether the longer way has been taken */
+  race?: { place: number; of: number; lap: number; laps: number; joker: boolean } | null;
 }
+/** how a race on a circuit ended: the player's place, and everybody in order */
+export interface Standing { /** only the heat: no medal yet, but the place on the grid */ heat: boolean; place: number; table: { name: string; time: number; you: boolean }[] }
 
 /** A split point or the finish has been passed. */
 export interface SplitEvent {
@@ -260,6 +266,7 @@ export interface ResultsData {
   /** one row per split point and a last one for the finish */
   splits: { time: number; delta: number }[];
   /** the car's own medal; null where there are none */ car?: CarMedal | null;
+  /** a race on a circuit: the medal is for the place then, not for the time */ standing?: Standing | null;
   /** the time for platinum, once somebody has won it here; `first`: just now */ platinum?: { time: number; first: boolean };
   /** what the deltas were measured against */
   against: 'best' | Medal | 'none';
@@ -280,7 +287,7 @@ export interface ResultsData {
   career?: CareerResults;
   /** the same for the career for grown-ups */
   privateer?: PrivateerResults;
-  /** a road of the RWC, which counts like any other as well */ rwc?: RwcResults;
+  /** a road of the RWC, which counts like any other as well */ rwc?: RwcResults; /** and a final of the RXWC */ rxwc?: RwcResults; /** the championship it was driven for, also when it counts for nothing yet */ cup?: 'rxwc';
 }
 
 /** One frame of the replay, for the replay bar. Same rule as HudFrame: one object, no allocation. */
@@ -365,7 +372,7 @@ export interface PrivateerView {
   /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }
 
-/** the RWC (src/shared/rwc.ts): how far the season is, and everything one can do with it */
+/** the RWC or the RXWC (src/shared/rwc.ts): how far the season is, and everything one can do with it */
 export interface RwcView {
   /** in the order in which they are driven */ readonly roads: readonly StageSpec[];
   /** the season under way: its car, and the time for every road that is done; null: none */ readonly on: { car: CarId; times: Readonly<Record<string, number>> } | null;
@@ -379,6 +386,7 @@ export interface RwcView {
 export interface UIHost {
   /** the fixed stages, two per place, in playing order */
   readonly stages: StageSpec[];
+  /** the rallycross circuits */ readonly tracks: StageSpec[];
 
   getSettings(): Settings;
   /**
@@ -397,11 +405,12 @@ export interface UIHost {
   readonly purse: PurseView;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
-  readonly rwc: RwcView;
+  readonly rwc: RwcView; readonly rxwc: RwcView;
   resetProgress(): void;
 
   /** The player chose to drive. The host answers with ui.go('loading', { spec }). */
   startStage(spec: StageSpec, options: StartOptions): void;
+  /** after a heat: the final, from the place it has brought */ final(): void;
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
