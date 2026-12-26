@@ -2,7 +2,7 @@
  * The RWC, the Rally World Cup: every road of the game in one season, with one car. A road is done once it was driven in the time for gold; whoever is slower
  * tries that road again, as often as they like. Nothing but the rules here; how far somebody is, is kept by src/game/rwc.ts, its page is src/ui/rwc.ts.
  */
-import { CARS, CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
+import { RALLY_CARS, type CarId, type RallyCar, type StageSpec } from '../contracts.ts';
 import { CAR_PACE } from './carpace.ts';
 import { factsOf } from './places.ts';
 
@@ -14,15 +14,13 @@ export function season(stages: readonly StageSpec[]): StageSpec[] {
   for (const s of stages) of.set(s.id, stages.filter(q => q.place === s.place).indexOf(s)); return [...stages].sort((a, b) => rank(a) - rank(b));
 }
 
-/** the car that comes with the trophy. As long as there is none of that name it is a secret, and whoever has won gets it later */
-const PRIZE = 'gale';
-export const prizeCar = (): CarId | null => CARS.find(id => (id as string) === PRIZE) ?? null;
-
+/** The car that comes with the trophy. As long as it is still being built nobody says which one it is, and whoever has won gets it later */
+export const PRIZE_CAR: CarId = 'gale';
 /** cars that suck themselves to the road with a fan would make a joke of it */
-export const mayEnter = (car: CarId): boolean => { const spec: object = CAR_SPEC[car]; return !('fan' in spec && spec.fan); };
+export const mayEnter = (car: CarId): car is RallyCar => (RALLY_CARS as readonly CarId[]).includes(car);
 
 /** how much longer than the gold time each car needs for the lap when it is driven as well as it can be, in thousandths, without and with "Real cars" */
-const LAP: Record<'off' | 'on', Partial<Record<CarId, number>>> = {
+const LAP: Record<'off' | 'on', Record<RallyCar, number>> = {
   off: { vesper: -25, tarn: -26, trophee: -86, dorata: -93, lama: -54, dado: -22, bock: -70, fubuki: -33, oni: -26, baram: -57, pip: 162, bull: -13, bogey: 34, citizen: 9, errand: 87, dripper: 95, teatime: -41, twostep: -36 },
   on: { vesper: -19, tarn: -23, trophee: -77, dorata: -81, lama: -47, dado: -23, bock: -63, fubuki: -19, oni: -14, baram: -57, pip: 218, bull: -13, bogey: 50, citizen: 32, errand: 211, dripper: 337, teatime: 12, twostep: -4 },
 };
@@ -30,7 +28,7 @@ const LAP: Record<'off' | 'on', Partial<Record<CarId, number>>> = {
 const NEVER = 55;
 /** on how many of the season's roads this car is too slow for gold, as well as anybody may drive it. `roads`: in the order of MEASURED, laps apart */
 export function tooSlow(car: CarId, real: boolean): number {
-  const set = real ? 'on' : 'off'; return (CAR_PACE[set][car] ?? []).filter(n => n > NEVER).length + ((LAP[set][car] ?? 0) > 25 ? 1 : 0);
+  if (!mayEnter(car)) return 0; const set = real ? 'on' : 'off'; return (CAR_PACE[set][car] ?? []).filter(n => n > NEVER).length + (LAP[set][car] > 25 ? 1 : 0);
 }
 
 /** what a run was worth, for the page after it */
