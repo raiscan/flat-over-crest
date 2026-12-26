@@ -400,6 +400,7 @@ def tail():
 STRUT_X, WELL, HEEL = 0.415, 0.034, 0.015                                      # struts well in from the ends; depth of the recess in front and at its rear edge, so that one sees more of its floor from behind
 STRUT_Y = lambda x: 0.55 * fl(D.blade_y(x, 0)) + 0.45 * fl(D.blade_y(x, 1))
 RISE, TILT = 0.104, 0.11                                                      # metres, radians: how far the game lifts and turns it (car.json)
+MORE = {'popup': {'node': 'spoiler', 'rise': RISE, 'tilt': TILT}}
 
 
 def spoiler():
