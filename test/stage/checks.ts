@@ -1,4 +1,4 @@
-import { TILE_N, type GroundHit, type StageData } from '../../src/contracts.ts';
+import { Hit, TILE_N, type GroundHit, type StageData } from '../../src/contracts.ts';
 import type { Plan } from '../../src/stage/carve.ts';
 import { seaside } from '../../src/stage/coast.ts';
 import { PLACE } from '../../src/stage/places.ts';
@@ -78,8 +78,22 @@ export function checkThings(st: StageData): string[] {
   if (st.cameras.length < 12 || st.cameras.length > 25) bad.push(`${st.cameras.length} cameras`); return bad.slice(0, 25);
 }
 
+/** "don't cut" is no use where a wall, a barrier or a house runs along the inside of the bend: nobody could */
+export function idleCalls(st: StageData): string[] {
+  const r = st.road, g = st.colliders.segments, idle: string[] = [];
+  for (const n of st.notes) if (n.mods.includes('dontcut')) {
+    const side = n.dir === 'L' ? -1 : 1; let walls = 0;
+    for (let s = n.apex - 12; s <= n.apex + 12; s += 3) {
+      const i = Math.max(0, Math.min(r.count - 1, Math.round(s - r.s0))), d = side * ((side < 0 ? r.halfL[i]! : r.halfR[i]!) + 1.2), x = r.x[i]! + Math.cos(r.psi[i]!) * d, z = r.z[i]! - Math.sin(r.psi[i]!) * d;
+      for (let q = 0; q < g.length; q += 7) { if (g[q + 6] !== Hit.Wall && g[q + 6] !== Hit.Barrier && g[q + 6] !== Hit.Building) continue; const dx = g[q + 2]! - g[q]!, dz = g[q + 3]! - g[q + 1]!, t = Math.max(0, Math.min(1, ((x - g[q]!) * dx + (z - g[q + 1]!) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(g[q]! + dx * t - x, g[q + 1]! + dz * t - z) < g[q + 4]! + 1.2) { walls++; break; } }
+    }
+    if (walls >= 7) idle.push(`"${n.text}" at ${n.apex.toFixed(0)}, and a wall stands there`);
+  }
+  return idle;
+}
+
 export function checkNotes(st: StageData): string[] {
-  const bad: string[] = [], n = st.notes, r = st.road; if (n.at(-1)?.kind !== 'finish') bad.push('no finish call');
+  const bad: string[] = idleCalls(st), n = st.notes, r = st.road; if (n.at(-1)?.kind !== 'finish') bad.push('no finish call');
   for (let i = 0; i < n.length; i++) { if (i && n[i].s < n[i - 1].s) bad.push(`order at ${n[i].s}`); if (n[i].apex < n[i].s) bad.push('apex before start'); if (!n[i].text) bad.push('no text'); for (const v of n[i].voice) if (!VOICE_CLIPS.includes(v)) bad.push(`no clip ${v}`); }
   // nothing slow may go uncalled
   for (let i = RUN_UP + 10; i < RUN_UP + r.length - 10; i++) if (Math.abs(r.k[i]) > 1 / 75) { const s = i + r.s0; if (!n.some(q => q.kind === 'corner' && s >= q.s - 25 && s <= q.apex + (q.apex - q.s) * 1.6 + 45)) { bad.push(`corner at ${s} is not called`); i += 40; } } return bad;

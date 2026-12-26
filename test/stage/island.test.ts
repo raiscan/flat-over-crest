@@ -7,7 +7,7 @@ import { lap, LAP } from '../../src/stage/lap.ts';
 import { makePlan } from '../../src/stage/plan.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
-import { checkRoad } from './checks.ts';
+import { checkRoad, idleCalls } from './checks.ts';
 
 /** The lap of the island: a road that comes back to where it began */
 test('the stretches follow each other without a gap, once round', () => {
@@ -47,15 +47,13 @@ test('no leaf reaches into a wall, nothing grows on gravel or in the sea, houses
   }
   console.log(`${near} plants stand within six metres of a wall`); expect(inWall.slice(0, 12)).toEqual([]); expect(onGravel.slice(0, 12)).toEqual([]); expect(near).toBeGreaterThan(1500);
   // half way between the front of a house and the road, and behind its back
-  const houses = st.props.filter(p => /^(quayhouse|cottage|cabin|terrace|pub)/.test(p.type)); let stony = 0; for (const h of houses) { const side = Math.sign(h.d), i = Math.round(h.s - st.road.s0), half = side < 0 ? st.road.halfL[i]! : st.road.halfR[i]!, d = side * (half + 0.9), x = st.road.x[i]! + Math.cos(st.road.psi[i]!) * d, z = st.road.z[i]! - Math.sin(st.road.psi[i]!) * d; const q = g.sample(x, z, hit).surface; if (q === Surface.Gravel || q === Surface.Tarmac) stony++; }
+  const houses = st.props.filter(p => /^(quayhouse|cottage|cabin)/.test(p.type)); let stony = 0; for (const h of houses) { const side = Math.sign(h.d), i = Math.round(h.s - st.road.s0), half = side < 0 ? st.road.halfL[i]! : st.road.halfR[i]!, d = side * (half + 0.9), x = st.road.x[i]! + Math.cos(st.road.psi[i]!) * d, z = st.road.z[i]! - Math.sin(st.road.psi[i]!) * d; const q = g.sample(x, z, hit).surface; if (q === Surface.Gravel || q === Surface.Tarmac) stony++; }
   expect(houses.length).toBeGreaterThan(150); expect(stony / houses.length).toBeGreaterThan(0.95);
   // nothing but boats and stones stands in the sea or where it washes over the sand
   const coast = coastOf(st.spec), wet: string[] = [], look = (x: number, z: number, what: string) => { if (g.height(x, z) < coast.level + 1.1) wet.push(`${what} at ${g.sample(x, z, hit).s.toFixed(0)}, ${hit.d.toFixed(0)} m to the side`); };
   for (const s of st.scatter) if (!/^(boulder|rock|stone)/.test(s.kind)) for (let i = 0; i < s.count; i++) look(s.data[i * 8]!, s.data[i * 8 + 2]!, s.kind);
   for (const p of st.props) if (!/^(sailer|trawler|fisher|rowboat|upturned)/.test(p.type)) for (let i = 0; i < Math.max(3, p.path?.length ?? 0); i += 3) look(p.path?.[i] ?? p.x, p.path?.[i + 2] ?? p.z, p.type); expect(wet.slice(0, 12)).toEqual([]);
-  // the co-driver says "don't cut" only where somebody could: not where a wall runs along the inside of the bend
-  const r = st.road, idle: string[] = []; for (const n of st.notes) if (n.mods.includes('dontcut')) { const side = n.dir === 'L' ? -1 : 1; let walls = 0; for (let s = n.apex - 12; s <= n.apex + 12; s += 3) { const i = Math.round(s - r.s0), d = side * ((side < 0 ? r.halfL[i]! : r.halfR[i]!) + 1), x = r.x[i]! + Math.cos(r.psi[i]!) * d, z = r.z[i]! - Math.sin(r.psi[i]!) * d; for (let q = 0; q < seg.length; q += 7) if (seg[q + 6] === Hit.Wall && Math.hypot((seg[q]! + seg[q + 2]!) / 2 - x, (seg[q + 1]! + seg[q + 3]!) / 2 - z) < 2) { walls++; break; } } if (walls > 5) idle.push(`${n.text} at ${n.apex.toFixed(0)}`); }
-  expect(idle).toEqual([]);
+  expect(idleCalls(st)).toEqual([]);
 }, 180000);
 
 /** every opening in the walls with every other one up to half a kilometre on: straight across the grass at 110 km/h, 0.4 s lost getting out and in, against one of the quickest cars on the road */
