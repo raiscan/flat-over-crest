@@ -4,7 +4,7 @@ import bpy, sys
 import numpy as np
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
-import design as D, skin as K, common
+import design as D, skin as K, common, layout
 
 SAY = sys.argv
 PARTS, MASTER = {}, {}                                                        # node name -> meshes; the skin to stick things on: (tree, points, normals, triangles)
@@ -59,7 +59,7 @@ def master(P, T, N): MASTER['low'] = MASTER['gh'] = (BVHTree.FromPolygons(P.toli
 
 
 def build_body():
-    """options of a panel: thin (share of its triangles that stay), fold (depth of its rolled edge, 0: none), sink (how deep below the skin it lies)"""
+    """options of a panel: thin (share of its triangles that stay), fold (depth of its rolled edge, 0: none), sink (how deep below the skin it lies), plain (1, 2, 3: all of it in the first, second or third colour of the car)"""
     S = D.body(D.CELL); P, T = K.net(D.F, *D.BOX, .020); P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); master(P, T, normals(P)); count = {}
     key = lambda Q: [tuple(q) for q in np.round(Q, 5).tolist()]; p, t = S['dark'][:2]; soft = set(key(p[np.unique(rim(t))]))      # where paint goes over into a dark hollow the skin runs on: no edge to fold there
     for name, (P, T, _) in S.items():
@@ -70,7 +70,9 @@ def build_body():
             if not got: continue
             node, mat, o = got; p, t = thin(p, t, o.get('thin', .25)); n = normals(p); E = rim(t); k = np.array([q in soft for q in key(p)]); E = E[~(k[E[:, 0]] & k[E[:, 1]])]; p = p - n * o.get('sink', 0); a = [None, None]
             if len(E) and o.get('fold', .012): p, t, n, *a = fold(p, t, n, o.get('fold', .012), E)
-            add_part(node, mesh(name, p, t, n, mat, *a)); count[node + ' ' + mat] = count.get(node + ' ' + mat, 0) + len(t)
+            me = mesh(name, p, t, n, mat, *a)
+            if o.get('plain'): me.uv_layers.new(name='UVMap').data.foreach_set('uv', [*layout.explicit(layout.SW[o['plain']])] * len(me.loops))
+            add_part(node, me); count[node + ' ' + mat] = count.get(node + ' ' + mat, 0) + len(t)
     print('skin', sum(count.values()), count, flush=True)
 
 
