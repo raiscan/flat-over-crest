@@ -40,7 +40,7 @@ const RICHNESS: Record<Quality, { cover: number; flora: number; mirror: number; 
   low: { cover: 0.45, flora: 0.6, mirror: 0.5, trace: false }, medium: { cover: 0.75, flora: 0.8, mirror: 0.66, trace: true }, high: { cover: 1, flora: 1, mirror: 1, trace: true }, ultra: { cover: 1.4, flora: 1.35, mirror: 1, trace: true },
 };
 
-const ownThings = (t: LaterLook['things']) => (t ? [`props/${t.models}.glb`, `props/${t.picture}.webp`] : []);
+const ownThings = (t: LaterLook['things']) => (t ? [`props/${t.models}.glb`, `props/${t.also}.glb`, `props/${t.picture}.webp`] : []);
 /** what a stage is made of, as far as its place and its weather say so: all but a few hundred kilobytes */
 const stageFiles = (s: StageSpec): string[] => ['plants/plants.json', 'rocks/rocks.json', ...listing('plants/').filter(f => /^plants\/models\./.test(f) || /^plants\/[\w-]+\.txt$/.test(f) && f.slice(7, -4).split('-').includes(s.place)), ...new Set(GROUNDS[s.place].layers.flatMap(l => groundFiles(l.name))), 'ground/ground.json', 'sky/sky.json', ...listing(`sky/${AIRS[s.look].sky}_`), 'props/surfaces.webp', 'props/people.webp', 'props/dressing.glb', `props/crowd-${crowdWardrobe(s.place)}.glb`, ...ownThings(lateLook(s.place)?.things)].filter(f => listing(f).length);
 

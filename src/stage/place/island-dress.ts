@@ -4,7 +4,7 @@ import { Rng } from '../../shared/rng.ts';
 import type { Coast } from '../coast.ts';
 import { datan2, dcos, dsin } from '../dmath.ts';
 import { WALL_KINDS, reachOf, type Species } from '../kinds.ts';
-import { lap, type Stretch } from '../lap.ts';
+import { lap, stretchAt, type Stretch } from '../lap.ts';
 import type { Kit } from '../props.ts';
 import { Built } from '../built.ts';
 import { ASH, ASH2, ELM, HEDGE } from './island.ts';
@@ -19,12 +19,20 @@ const post = (kind: string, height: number): Species => ({ kind, weight: 1, scal
  * one sees the whole island. The walls come first and leave no room; people, tents and boards find theirs behind them.
  */
 export function dressIsland(k: Kit, when: 'first' | 'last'): void {
-  const { rng, L, props, zones, out, ground, track, at, half } = k, road = track.road, { stretches, bridge } = lap(), coast = k.land.coast!; if (when === 'last') { afloat(k, coast); return; }
+  const { rng, L, props, zones, out, ground, track, at, half } = k, road = track.road, { stretches, bridge, route } = lap(), coast = k.land.coast!; if (when === 'last') { afloat(k, coast); return; }
   /** stretches of roadside that need no wall: a house stands there, or a track goes off */
   const built: { s0: number; s1: number; side: number }[] = [], open = (s0: number, s1: number, side: number) => built.every(b => b.side !== side || s1 < b.s0 || s0 > b.s1);
-  for (const b of k.carver.plan.branches) built.push({ s0: b.s - 5, s1: b.s + 5, side: b.side }); for (const b of k.carver.plan.laybys) built.push({ s0: b.s - b.len - 3, s1: b.s + b.len + 3, side: b.side }); for (const side of [-1, 1]) for (const [a, b] of [[-3, 3], [L - 3, L + 3]]) built.push({ s0: a, s1: b, side });
+  for (const b of k.carver.plan.laybys) built.push({ s0: b.s - b.len - 3, s1: b.s + b.len + 3, side: b.side }); for (const side of [-1, 1]) for (const [a, b] of [[-3, 3], [L - 3, L + 3]]) built.push({ s0: a, s1: b, side });
   built.push({ s0: -72, s1: -10, side: k.carver.calm }, { s0: L - 72, s1: L - 10, side: k.carver.calm }); // the service area before the start
   for (const b of k.carver.plan.burns) for (const side of [-1, 1]) built.push({ s0: b.s - 8, s1: b.s + 8, side });
+  /** a field gate between two stones, shut today, where the wall would be: four metres, as long as two pieces of it. Nobody gets out through it, and nobody back in */
+  const gates: (() => void)[] = [], gate = (at0: number, side: number) => {
+    const s = 2 * Math.round(at0 / 2), near = stretchAt(s).near[side < 0 ? 0 : 1]; if (!near) { built.push({ s0: s - 4.9, s1: s + 4.9, side }); return; } if (!open(s - 1.9, s + 1.9, side)) return; built.push({ s0: s - 1.9, s1: s + 1.9, side });
+    gates.push(() => {
+      const put = (type: string, q: number) => { const d = side * (half(q, side) + near + 0.06), p = at(q, d); props.push({ type, x: p.x, y: p.y, z: p.z, yaw: p.psi + Math.PI / 2, s: q, d, seed: rng.int(0, 65535) }); return p; }; const a = put('pillar', s - 1.95), b = put('pillar', s + 1.95); put('fieldgate', s);
+      for (const p of [a, b]) { out.circle(p.x, p.z, 0.3, p.y + 1.6, Hit.Rock); zones.push({ x: p.x, z: p.z, r: 1.5 }); } out.segment(a.x, a.z, b.x, b.z, 0.12, Math.max(a.y, b.y) + 1.15, Hit.Wall);
+    });
+  };
   /** 0..1 along the lap, slow: here stone, there a hedge */
   const mood = (s: number, side: number) => k.carver.n1.at(s / 210, side * 9 + 0.5);
 
@@ -50,24 +58,42 @@ export function dressIsland(k: Kit, when: 'first' | 'last'): void {
   for (const p of stretches) if (p.sides === 'town') for (const side of [-1, 1]) street(p.s0, p.s1, side, p.name === 'Station Road' ? 15 : 11, true);
   street(-78, 2, k.carver.calm, 14, false); street(-78, 2, -k.carver.calm, 1.2, false);
 
+  // ---------------------------------------------------------------- what flies past at the edge of sight: gates, a line of poles with its wires, trees close to the wall, people behind it
+  for (const b of k.carver.plan.branches) gate(b.s, b.side);
+  for (const p of stretches) if (p.sides === 'walls' || p.sides === 'avenue') for (const side of [-1, 1]) for (let s = p.s0 + 40 + 30 * (side + 1); s < p.s1 - 30; s += rng.range(95, 170)) gate(s, side);
+  const poles = (name: string, side: number) => { const p = stretches.find(q => q.name === name)!; let last: { x: number; y: number; z: number } | null = null;
+    for (let s = p.s0 + 12; s < p.s1 - 8; s += 34) { const d = side * (half(s, side) + p.near[side < 0 ? 0 : 1] + 0.95), q = at(s, d); if (k.clearOf(q.x, q.z) < 1 || k.onBranch(q.x, q.z, 0.6)) { last = null; continue; }
+      const y = q.y - 0.1; props.push({ type: 'telegraph', x: q.x, y, z: q.z, yaw: q.psi, s, d, seed: rng.int(0, 65535) }); out.circle(q.x, q.z, 0.15, y + 7, Hit.Tree); zones.push({ x: q.x, z: q.z, r: 1.3 });
+      if (last) props.push({ type: 'wire', x: (last.x + q.x) / 2, y: ground.height((last.x + q.x) / 2, (last.z + q.z) / 2), z: (last.z + q.z) / 2, yaw: q.psi, s: s - 17, d, path: [last.x, last.y, last.z, q.x, y, q.z], seed: 1 }); last = { x: q.x, y, z: q.z }; } };
+  poles('The Long Mile', 1); poles('Long Meadow', -1); poles('Home Fields', 1);
+  const folk = (p: Stretch, every: [number, number]) => { for (let s = p.s0 + rng.range(60, 140); s < p.s1 - 60; s += rng.range(...every)) { const side = rng.chance(0.5) ? 1 : -1, long = rng.range(5, 10), d = (q: number) => side * (half(q, side) + 4.8), m = at(s, d(s)); if (k.clearOf(m.x, m.z) < 4.4 || k.onBranch(m.x, m.z, 6) || k.wetAt(m.x, m.z) > 0.5) continue;
+    const path = k.run(s - long / 2, s + long / 2, d, 1.5); if (path.some((_, i) => i % 3 === 0 && k.clearOf(path[i], path[i + 2]) < 4.3)) continue; props.push({ type: 'crowd', x: m.x, y: m.y, z: m.z, yaw: m.psi + side * Math.PI / 2, s, d: d(s), path, n: Math.round(long * 0.8), seed: rng.int(0, 65535) }); k.clearRun(path, 1.7); } };
+  for (const p of stretches) if (p.sides === 'walls' || p.sides === 'avenue' || p.sides === 'shore' || p.sides === 'bank') folk(p, p.sides === 'shore' ? [320, 520] : [170, 310]);
+
   // ---------------------------------------------------------------- walls and hedges
   const rail = new Rng(k.spec.seed, 6);
-  const wall = (s: number, side: number, off: number, tall: number) => { // two metres of dry stone, along the road and as steep as it
-    const a = at(s, side * (half(s, side) + off)), b = at(s + 2, side * (half(s + 2, side) + off)), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, flat = Math.sqrt(dx * dx + dz * dz), yaw = datan2(-dz, dx), tilt = datan2(dy, flat), size = Math.max(flat / 2, tall / 1.1) * 1.02; if (k.clearOf((a.x + b.x) / 2, (a.z + b.z) / 2) < 0.35) return;
+  const wall = (s: number, side: number, off: number, tall: number, long = 2) => { // two metres of dry stone, along the road and as steep as it
+    const a = at(s, side * (half(s, side) + off)), b = at(s + long, side * (half(s + long, side) + off)), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, flat = Math.sqrt(dx * dx + dz * dz), yaw = datan2(-dz, dx), tilt = datan2(dy, flat), size = Math.max(flat / 2, tall / 1.1) * 1.02; if (k.clearOf((a.x + b.x) / 2, (a.z + b.z) / 2) < 0.35) return;
     out.add(post(rail.pick(WALL_KINDS), 1.1), (a.x + b.x) / 2, (a.y + b.y) / 2 - 0.09, (a.z + b.z) / 2, yaw, size, dsin(yaw) * tilt, dcos(yaw) * tilt, rail.next()); out.segment(a.x, a.z, b.x, b.z, 0.3, Math.max(a.y, b.y) + tall - 0.05, Hit.Wall);
   };
   /** what is planted has to wait until every wall stands, so that none of it reaches into one */
   const wishes: (() => void)[] = []; let stone: Built;
   const plant = (q: Species, s: number, d: number, size: number, solid: boolean) => { const p = at(s, d); if (k.clearOf(p.x, p.z) < 0.7 || stone.touches(p.x, p.z, reachOf(q, size))) return; out.add(q, p.x, p.y - 0.08, p.z, rail.next() * 6.283, size, (rail.next() - 0.5) * 0.1, (rail.next() - 0.5) * 0.1, rail.next()); if (solid) { out.circle(p.x, p.z, q.radius * size, p.y + q.height * size, Hit.Tree); zones.push({ x: p.x, z: p.z, r: 1.6 }); } };
+  /** near a bend that nobody takes flat out the wall goes on: there it would pay to leave the road */
+  const turning = (s: number) => route.features.some(f => f.radius < 190 && s > f.s0 - 60 && s < f.s1 + 60);
   const row = (p: Stretch, side: number) => { const near = p.near[side < 0 ? 0 : 1]; if (!near) return; for (let s = Math.ceil(p.s0 / 2) * 2; s < p.s1; s += 2) {
-    if (!open(s, s + 2, side)) continue; const m = mood(s, side), hedge = (p.sides === 'walls' || p.sides === 'avenue') && m > 0.02;
-    if (p.sides === 'mountain' && side > 0 && m > 0.05) { if (s % 8 === 0) stake(s, side, 1.5); continue; } // above the last fields there is only wire on this side
+    if (!open(s, s + 2, side)) { if (p.sides !== 'mountain') for (const q of [s, s + 1]) if (open(q, q + 1, side) && !open(q - 1, q, side) !== !open(q + 1, q + 2, side)) wall(q, side, near, p.tall, 1); continue; } // beside a house the last metre is filled as well
+    const m = mood(s, side), hedge = (p.sides === 'walls' || p.sides === 'avenue') && m > 0.02;
+    if (p.sides === 'mountain' && side > 0 && m > 0.05 && !turning(s)) { if (s % 8 === 0) stake(s, side, 1.5); continue; } // above the last fields there is only wire on this side
     if (Math.abs(s - bridge) < 26) { wall(s, side, 0.66, 1); continue; } // the parapets of the bridge
     wall(s, side, near, p.tall); const q = at(s + 1, side * (half(s + 1, side) + near)); zones.push({ x: q.x, z: q.z, r: 1.05 }); if (hedge) wishes.push(() => { const size = rail.range(0.31, 0.42); plant(HEDGE, s + rail.range(0.5, 1.5), side * (half(s, side) + near + 0.5 + reachOf(HEDGE, size)), size, false); });
   } };
   function stake(s: number, side: number, off: number) { const p = at(s, side * (half(s, side) + off)); props.push({ type: 'snowpole', x: p.x, y: p.y, z: p.z, yaw: p.psi, s, d: side * (half(s, side) + off), seed: rng.int(0, 65535) }); out.circle(p.x, p.z, 0.03, p.y + 1.7, Hit.Pole); }
+  for (const g of gates) g();
   for (const p of stretches) for (const side of [-1, 1]) {
-    row(p, side); if (p.sides === 'bare') for (let s = Math.ceil(p.s0 / 25) * 25; s < p.s1; s += 25) stake(s, side, 1.3);
+    row(p, side);
+    if (p.sides === 'walls' && p.name !== 'The Long Mile') for (let s = p.s0 + 20 + 17 * (side + 1); s < p.s1 - 15; s += rng.range(36, 64)) if (open(s - 1, s + 1, side)) { const near = p.near[side < 0 ? 0 : 1], q = rng.chance(0.5) ? ELM : ASH, size = rng.range(0.9, 1.2), S = s; wishes.push(() => plant(q, S, side * (half(S, side) + near + 0.5 + Math.max(0.9, reachOf(q, size))), size, true)); }
+    if (p.sides === 'bare') for (let s = Math.ceil(p.s0 / 25) * 25; s < p.s1; s += 25) stake(s, side, 1.3);
     // trees that meet over the road, in rows somebody planted two hundred years ago
     if (p.sides === 'avenue' || p.sides === 'wood') for (let s = p.s0 + 6; s < p.s1 - 6; s += rng.range(p.sides === 'avenue' ? 8 : 11, p.sides === 'avenue' ? 11 : 22)) if (open(s - 1, s + 1, side)) { const near = p.near[side < 0 ? 0 : 1], q = p.sides === 'avenue' ? rng.chance(0.6) ? ELM : ASH : rng.chance(0.5) ? ASH2 : ASH, size = rng.range(0.9, 1.15), more = rng.range(0, 0.6), S = s; wishes.push(() => plant(q, S, side * (half(S, side) + near + 0.5 + Math.max(0.9, reachOf(q, size)) + more), size, true)); }
   }

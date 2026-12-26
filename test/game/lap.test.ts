@@ -8,6 +8,7 @@ import { RunTape } from '../../src/game/pose.ts';
 import { testStage } from '../../src/game/teststage.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { CAR_PACE } from '../../src/shared/carpace.ts';
+import { suits } from '../../src/shared/fit.ts';
 import { factsOf } from '../../src/shared/places.ts';
 import { createVehicle } from '../../src/sim/index.ts';
 import { createGround } from '../../src/stage/ground.ts';
@@ -24,6 +25,8 @@ test('put back at 90 km/h the car rolls on straight and stays on the road', () =
     v.place(5); expect(v.state.speed).toBeCloseTo(0, 6);
   }
 });
+
+test('the thumbs in the garage point at what is quickest here: road tyres, stiff springs, long gears', () => { expect(suits(stageById('island-1')!)).toEqual({ tyres: 'road', springs: 1, gears: 1 }); });
 
 test('the rival waits for the start out in front, on the road', () => {
   const foe = new FoeDriver(FOES[0]!, stage, ground, 0.74, 1); expect(foe.car.s).toBeCloseTo(rule.ahead, 0); expect(Math.abs(foe.car.d)).toBeLessThan(2.5); expect(foe.ahead).toBe(rule.ahead); expect(new FoeDriver(FOES[0]!, short, createGround(short), 0.74, 1).car.s).toBeCloseTo(0, 0);

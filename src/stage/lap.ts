@@ -21,14 +21,14 @@ const START: [number, number] = [1900, 3500];
 const PLAN: Plan[] = [
   { name: 'Station Road', sides: 'town', near: [0.9, 0.9], tall: 1.1, half: 4, trees: 0.12, points: [[1000, 3490, 260]] },
   { name: 'The Drop', sides: 'town', near: [1.1, 1.1], tall: 1.1, half: 3.6, trees: 0.05, points: [[420, 3330, 55], [330, 3080, 70]] },
-  { name: 'Long Meadow', sides: 'walls', near: [0.72, 0.72], tall: 1.4, half: 3, trees: 0.16, wind: [235, 27, 230, 460, 3], points: [[-100, 2990, 90], [-1950, 3080, 130]] },
+  { name: 'Long Meadow', sides: 'walls', near: [0.68, 0.68], tall: 1.4, half: 2.9, trees: 0.16, wind: [225, 26, 260, 500, 3], points: [[-100, 2990, 90], [-1950, 3080, 130]] },
   { name: 'Hollybank', sides: 'village', near: [0.72, 0.72], tall: 1.25, half: 3, trees: 0.14, points: [[-2250, 2930, 95], [-2480, 2960, 62], [-2620, 2700, 95]] },
   { name: 'Fern Glen', sides: 'wood', near: [0.68, 0.68], tall: 1.25, half: 2.85, trees: 0.95, wind: [142, 21, 85, 210, 8], points: [[-2480, 560, 170]] },
   { name: 'Lark Hill', sides: 'bank', near: [0.75, 0.75], tall: 0.95, half: 3.15, trees: 0.04, points: [[-2800, 300, 200], [-3180, -60, 260]] },
-  { name: 'The Long Mile', sides: 'walls', near: [0.85, 0.85], tall: 1.1, half: 3.15, trees: 0.02, wind: [560, 9, 1100, 1800, 5], points: [[-3420, -2420, 170]] },
+  { name: 'The Long Mile', sides: 'walls', near: [0.74, 0.74], tall: 1.25, half: 3.0, trees: 0.02, wind: [340, 10, 800, 1300, 5], points: [[-3420, -2420, 170]] },
   { name: 'Kirk Sands', sides: 'shore', near: [0.68, 0.75], tall: 0.8, half: 3.1, trees: 0.02, points: [[-3130, -3010, 420], [-2760, -3370, 700], [-2350, -3830, 260]] },
   { name: 'Duck Bridge', sides: 'village', near: [0.66, 0.66], tall: 1.1, half: 2.9, trees: 0.12, points: [[-2080, -3980, 62], [-1870, -3900, 52], [-1640, -4010, 95]] },
-  { name: 'Elm Avenue', sides: 'avenue', near: [0.72, 0.72], tall: 1.35, half: 2.95, trees: 0.35, wind: [315, 24, 300, 620, 12], points: [[330, -3930, 220]] },
+  { name: 'Elm Avenue', sides: 'avenue', near: [0.68, 0.68], tall: 1.35, half: 2.9, trees: 0.35, wind: [290, 18, 480, 860, 12], points: [[330, -3930, 220]] },
   { name: 'Northport', sides: 'town', near: [1, 1], tall: 1.1, half: 3.4, trees: 0.03, points: [[700, -4010, 40], [760, -3800, 22], [1010, -3760, 19], [1060, -3960, 24], [1380, -3870, 45], [1520, -3600, 80]] },
   { name: "Shepherd's Climb", sides: 'mountain', near: [0.8, 1.4], tall: 1.1, half: 3.1, trees: 0.05, wind: [205, 30, 75, 190, 21], points: [[1640, -3130, 14], [1290, -3330, 75], [980, -3120, 90], [900, -1300, 260]] },
   { name: 'The Tops', sides: 'bare', near: [0, 0], tall: 0, half: 3.6, trees: 0, wind: [390, 34, 330, 720, 30], points: [[420, 1350, 300]] },
@@ -71,8 +71,12 @@ export function lap(): Lap {
   const psi = head(n - 1), x0 = START[0] * k + dsin(psi) * RUN_UP, z0 = START[1] * k + dcos(psi) * RUN_UP;
   const stretches: Stretch[] = PLAN.map(({ points: _, wind: __, ...p }, i) => { const a = owner.indexOf(i), b = owner.lastIndexOf(i); return { ...p, s0: a ? ends[a - 1] * k : 0, s1: b === n - 1 ? LAP : ends[b] * k }; });
   const count = Math.floor(LAP / 16), x = new Float64Array(count), z = new Float64Array(count); { let X = START[0] * k, Z = START[1] * k, A = psi, q = 0, at = 0; for (let i = 0; i < LAP; i++) { if (i % 16 === 0 && i / 16 < count) { x[i / 16] = X; z[i / 16] = Z; } while (q < round.length - 1 && at + 0.5 >= round[q].len) { at -= round[q].len; q++; } const g = round[q], c = g.k0 + (g.k1 - g.k0) * saturate((at + 0.5) / g.len), m = A + c * 0.5; X -= dsin(m); Z -= dcos(m); A += c; at += 1; } }
-  const duck = PLAN.findIndex(p => p.name === 'Duck Bridge'), first = owner.indexOf(duck), mile = stretches.find(q => q.name === 'The Long Mile')!, tops = stretches.find(q => q.name === 'The Tops')!;
-  return made = { route: { x: x0, z: z0, psi, segs: [...before, ...round, ...after], features: features.map(f => ({ ...f, s0: f.s0 * k, s1: f.s1 * k, radius: f.radius * k })), cost: 0, length: LAP }, stretches, k, x, z, bridge: (ends[first] + ends[first + 1]) / 2 * k, crests: [[0.26, 80, 2.3], [0.52, 78, 2.4], [0.78, 84, 2.6]].map(([f, w, a]) => [lerp(mile.s0, mile.s1, f), w, a] as [number, number, number]).concat([[lerp(tops.s0, tops.s1, 0.5), 95, 2.4]]) };
+  const duck = PLAN.findIndex(p => p.name === 'Duck Bridge'), first = owner.indexOf(duck);
+  return made = { route: { x: x0, z: z0, psi, segs: [...before, ...round, ...after], features: features.map(f => ({ ...f, s0: f.s0 * k, s1: f.s1 * k, radius: f.radius * k })), cost: 0, length: LAP }, stretches, k, x, z, bridge: (ends[first] + ends[first + 1]) / 2 * k, crests: ([
+    // where in the stretch, half its length, how high; below zero a dip, which has to be longer: its far edge throws the car up twice as hard. On the Long Mile the car goes light three times, in the lanes the road only breathes
+    ['The Long Mile', [[0.13, 80, -0.45], [0.26, 80, 2.3], [0.39, 78, -0.4], [0.52, 78, 2.4], [0.65, 78, -0.4], [0.78, 84, 2.6]]], ['Long Meadow', [[0.16, 46, 0.75], [0.30, 66, -0.5], [0.45, 48, 0.8], [0.62, 46, 0.75], [0.82, 66, -0.5]]],
+    ['Elm Avenue', [[0.18, 56, 0.8], [0.36, 74, -0.5], [0.55, 56, 0.8], [0.78, 56, 0.75]]], ['The Tops', [[0.5, 95, 2.4]]],
+  ] as [string, [number, number, number][]][]).flatMap(([name, list]) => { const p = stretches.find(q => q.name === name)!; return list.map(([f, w, h]) => [lerp(p.s0, p.s1, f), w, h] as [number, number, number]); }) };
 }
 export const stretchAt = (s: number): Stretch => { const all = lap().stretches, q = ((s % LAP) + LAP) % LAP; return all.find(p => q >= p.s0 && q < p.s1) ?? all[all.length - 1]; };
 
