@@ -1,5 +1,7 @@
 """What stands beside the circuits, in the format of the game's other props: assets/props/rallycross.glb
 joker_R, joker_L  a violet board on two legs with JOKER on it and an arrow to the right or the left, for whoever comes along the road
+crossing  the same board without a word: two ways that go over each other, for whoever is about to come to that place
+stripes0, stripes1  a chequered band painted across the road before it, and across the longer way
 tyres  two metres of wall, three tyres high and two deep, held together by a band: violet and white by turns
 duck  swims on a pond
 planks  two metres of a low bridge, ten metres wide: the top of the planks lies at 0
@@ -43,6 +45,26 @@ def joker(way, lod):
     else: drawn(m, [(-1.3, low + 1.05), (1.3, low + 1.05), (1.3, low + 1.55), (-1.3, low + 1.55)], f - .006, WHITE)
     arrow = [(-1.25, -.13), (.45, -.13), (.45, -.34), (1.25, 0), (.45, .34), (.45, .13), (-1.25, .13)]
     drawn(m, [(x * way, y) for x, y in arrow][::way], f - .006, 'ffc21a', 1, (0, low + .52)); return m
+
+
+def crossing(lod):
+    m = Mesh(); low, high, half = 1.15, 3.15, 1.0; mid = (low + high) / 2
+    for x in (-.8, .8): m.beam((x, -.5, .07), (x, high + .05, .07), .05, .05, ALLOY, STEEL, sides=(8, 5, 3)[lod], closed=lod == 0); m.beam((x, .05, .95), (x, 2.2, .1), .035, .035, ALLOY, STEEL, sides=(6, 4, 3)[lod], closed=False)
+    m.box(0, mid, 0, 2 * half, 2 * half, .06, PLAIN, DEEP); f = -.032
+    drawn(m, [(-half + .05, low + .05), (half - .05, low + .05), (half - .05, high - .05), (-half + .05, high - .05)], f, WHITE); drawn(m, [(-half + .10, low + .10), (half - .10, low + .10), (half - .10, high - .10), (-half + .10, high - .10)], f - .003, VIOLET)
+    for turn, col, z, w in ((1, WHITE, .006, .15), (-1, VIOLET, .008, .24), (-1, 'ffc21a', .010, .15)): # an arrow from below on one side to above on the other, and one over it
+        c, s = cos(pi / 4) * turn, sin(pi / 4); at = lambda a, b: (a * c - b * s, a * s + b * c); long = .92 if w < .2 else .66
+        drawn(m, [at(-.92 if w < .2 else -.66, -w), at(.42 if w < .2 else long, -w), at(.42 if w < .2 else long, w), at(-.92 if w < .2 else -.66, w)][::turn], f - z, col, 1, (0, mid))
+        if w < .2: drawn(m, [at(.40, -.36), at(.95, 0), at(.40, .36)][::turn], f - z, col, 1, (0, mid))
+    return m
+
+
+def stripes(wide, crown, lod):
+    m = Mesh(); n = round(wide * 2 / .8); n += n % 2; y = lambda x: .022 - crown * (x / wide) ** 2
+    for i in range(n):
+        a, b = -wide + 2 * wide * i / n, -wide + 2 * wide * (i + 1) / n
+        for j in range(2): z0, z1 = -.7 + j * .7, j * .7; m.poly([(a, y(a), z1), (b, y(b), z1), (b, y(b), z0), (a, y(a), z0)], PLAIN, 'ffc21a' if (i + j) % 2 else VIOLET)
+    return m
 
 
 def tyres(lod):
@@ -170,6 +192,6 @@ def workshop(lod):
 
 
 if __name__ == '__main__':
-    make = {'joker_R': lambda l: joker(1, l), 'joker_L': lambda l: joker(-1, l), 'tyres': tyres, 'duck': duck, 'planks': planks, 'stall0': lambda l: stall(0, l), 'stall1': lambda l: stall(1, l), 'turnip': turnip, 'workshop': workshop}
+    make = {'joker_R': lambda l: joker(1, l), 'joker_L': lambda l: joker(-1, l), 'crossing': crossing, 'stripes0': lambda l: stripes(5.9, .055, l), 'stripes1': lambda l: stripes(4.3, .05, l), 'tyres': tyres, 'duck': duck, 'planks': planks, 'stall0': lambda l: stall(0, l), 'stall1': lambda l: stall(1, l), 'turnip': turnip, 'workshop': workshop}
     things = {f'{name}/{i}': fn(i) for name, fn in make.items() for i in range(3)}; out = ROOT / 'assets/props/rallycross.glb'
     save_glb(out, things); print(out.name, out.stat().st_size // 1024, 'KB', {k: m.count() for k, m in things.items()})

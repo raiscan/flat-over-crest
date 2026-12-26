@@ -4,9 +4,10 @@ import type { StageData, VehicleState } from '../contracts.ts';
 export const FORGOTTEN = 10;
 
 /** where the longer way leaves the road and where it comes back, metres along the lap */
-export function fork({ road, joker }: StageData): { from: number; to: number; /** on which side of the road it runs, 1 right, -1 left */ side: number } | null {
+export function fork({ road, joker, crossing }: StageData): { from: number; to: number; /** on which side of the road it runs, 1 right, -1 left */ side: number } | null {
   if (!joker || !road.lap) return null; let from = -1, to = -1; for (let s = 0; s < road.lap; s++) if (road.x[s - road.s0] !== joker.x[s - road.s0] || road.z[s - road.s0] !== joker.z[s - road.s0]) { if (from < 0) from = s; to = s; } if (from < 0) return null;
-  const m = ((from + to) >> 1) - road.s0, psi = road.psi[m]!; return { from, to: to + 1, side: (joker.x[m]! - road.x[m]!) * Math.cos(psi) - (joker.z[m]! - road.z[m]!) * Math.sin(psi) < 0 ? -1 : 1 };
+  let m = ((from + to) >> 1) - road.s0; if (crossing) for (m = from - road.s0; (joker.x[m]! - road.x[m]!) ** 2 + (joker.z[m]! - road.z[m]!) ** 2 < 36;) m++; // one that crosses the road runs on both sides of it: what counts is where it leaves
+  const psi = road.psi[m]!; return { from, to: to + 1, side: (joker.x[m]! - road.x[m]!) * Math.cos(psi) - (joker.z[m]! - road.z[m]!) * Math.sin(psi) < 0 ? -1 : 1 };
 }
 
 /** What a circuit asks of everybody who drives there: so many laps, and once in the race the longer way round (the joker). One of these for every car */

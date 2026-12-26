@@ -30,7 +30,12 @@ function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
   const ring = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; if (ring) { // the longer way: it lies on the ground, and at both ends as high as the road
     const { x, z, psi, count } = ring.joker(r), { from, to, half } = ring.plan.joker, y = new Float32Array(count), a = from + RUN_UP, b = to + RUN_UP, mid = a + (count >> 1) - RUN_UP;
     for (let q = 0; q < count; q++) y[q] = lerp(lerp(r.y[a], r.y[b], q / (count - 1)), landHeight(land, x[q], z[q]), smoothstep(12, 60, Math.min(q, count - 1 - q))); for (let t = 0; t < 4; t++) { const ya = y[0], yb = y[count - 1]; blur(y, 7); y[0] = ya; y[count - 1] = yb; }
-    const i = clamp(mid + RUN_UP, 0, r.count - 1), m = count >> 1, side = (x[m] - r.x[i]) * dcos(r.psi[i]) - (z[m] - r.z[i]) * dsin(r.psi[i]) < 0 ? -1 : 1; branches.push({ count, x, y, z, psi, half, s: from, side, to });
+    const i = clamp(mid + RUN_UP, 0, r.count - 1), m = count >> 1; let side = (x[m] - r.x[i]) * dcos(r.psi[i]) - (z[m] - r.z[i]) * dsin(r.psi[i]) < 0 ? -1 : 1, cross: Branch['cross'];
+    if (ring.plan.joker.through) { // it leaves on one side, crosses the road as high as that is, and comes back from the other
+      side = ring.plan.joker.out < 0 ? -1 : 1; let near = 1e9; cross = { s: 0, q: 0, back: -side }; for (let q = Math.round(count * 0.2); q < count * 0.8; q++) for (let s = from + 20; s < to - 20; s++) { const d = (r.x[s + RUN_UP] - x[q]) ** 2 + (r.z[s + RUN_UP] - z[q]) ** 2; if (d < near) { near = d; cross.s = s; cross.q = q; } }
+      for (let q = cross.q - 36; q <= cross.q + 36; q++) { let best = 1e9, n = 0; for (let k = cross.s + RUN_UP - 40; k <= cross.s + RUN_UP + 40; k++) { const d = (r.x[k] - x[q]) ** 2 + (r.z[k] - z[q]) ** 2; if (d < best) { best = d; n = k; } } const d = (x[q] - r.x[n]) * dcos(r.psi[n]) - (z[q] - r.z[n]) * dsin(r.psi[n]), e = d < 0 ? r.halfL[n] : r.halfR[n]; y[q] = lerp(y[q], r.y[n] + r.bank[n] * clamp(d, -e, e) - 0.055 * clamp(d / e, -1, 1) ** 2, smoothstep(e + 26, e + 2, Math.abs(d))); }
+    }
+    branches.push({ count, x, y, z, psi, half, s: from, side, to, ...cross && { cross } });
     const { pond, floor } = ring.plan; if (floor) { const level = y[floor.at]; for (let q = Math.max(1, floor.at - floor.long - 22); q <= Math.min(count - 2, floor.at + floor.long + 22); q++) y[q] = lerp(y[q], level, smoothstep(floor.long + 22, floor.long + 2, Math.abs(q - floor.at))); }
     if (pond) { // a hand deep on the lane, deeper beside it
       const { at, long, wide, off, bridge } = pond, deck = y[at], level = bridge ? deck - 0.5 : deck, n = 13, px = new Float32Array(n), pz = new Float32Array(n), ph = new Float32Array(n); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;

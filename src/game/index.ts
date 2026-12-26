@@ -840,6 +840,7 @@ class Rally {
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.car, drivers[i]!.who.car, NEWS, i); this.field.step(STEP, car, this.activeCar); }
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS); this.foe.step(STEP, car, this.activeCar); }
+    if (this.field && car.joker && state === 'running' && this.aids.lane > 0) controls = this.field.care(STEP, car, controls);
     if (this.laps) vehicle.turnOff(state === 'running' && this.aids.lane > 0 && this.laps.due(car));
     vehicle.step(STEP, controls, this.events);
 

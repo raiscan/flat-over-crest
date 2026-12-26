@@ -62,7 +62,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   };
   const used: { s0: number; s1: number; side: number }[] = []; // stretches of roadside that are taken
   const free = (s0: number, s1: number, side: number) => used.every(u => u.side !== side || s1 < u.s0 || s0 > u.s1), take = (s0: number, s1: number, side: number) => used.push({ s0, s1, side });
-  for (const b of plan.branches) { take(b.s - 10, b.s + (b.to === undefined ? 10 : 34), b.side); if (b.to !== undefined) take(b.to - 34, b.to + 10, b.side); } for (const l of plan.laybys) take(l.s - l.len - 6, l.s + l.len + 6, l.side);
+  for (const b of plan.branches) { take(b.s - 10, b.s + (b.to === undefined ? 10 : 34), b.side); if (b.to !== undefined) take(b.to - 34, b.to + 10, b.cross?.back ?? b.side); if (b.cross) for (const side of [-1, 1]) take(b.cross.s - 40, b.cross.s + 40, side); } for (const l of plan.laybys) take(l.s - l.len - 6, l.s + l.len + 6, l.side);
 
   /** is the ground level enough for four wheels? */
   const level = (x: number, z: number, psi: number, lean = 0.14) => { const fx = -dsin(psi), fz = -dcos(psi), rx = dcos(psi), rz = -dsin(psi), g = (a: number, b: number) => ground.height(x + fx * a + rx * b, z + fz * a + rz * b), a = g(1.5, -0.85), b = g(1.5, 0.85), e = g(-1.5, -0.85), f = g(-1.5, 0.85); return Math.abs(a - b) < 1.7 * lean && Math.abs(e - f) < 1.7 * lean && Math.abs((a + b - e - f) / 2) < 3 * 0.17 && Math.abs(a - b - e + f) < 0.22; };
@@ -120,11 +120,12 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
 
   // ---------------------------------------------------------------- slow corners: arrow boards on the outside
   const slow = bends.filter(b => b.s0 > 30 && b.s1 < L + 5 && b.grade <= 3 && b.angle > 0.7);
+  const across = plan.branches.find(b => b.cross)?.cross; // there everybody has to see everybody
   for (const b of slow) {
     const outside = b.dir, stood: number[] = [], n = b.grade <= 1 ? 3 : 2; // positive curvature turns left, so the outside is on the right
     for (let q = 0; q < n; q++) {
       // a board is there to be read: beside a cutting or a drop it looks a few metres up and down the bend for ground at the height of the road
-      const first = b.s0 + 2 + ((b.apex - b.s0) * (q + 0.35)) / n * 1.15, p0 = at(first, outside * (half(first, outside) + 2.7)); if (clearOf(p0.x, p0.z) < 2 || onBranch(p0.x, p0.z, 1.4)) continue; let s = first, worst = 1e9;
+      const first = b.s0 + 2 + ((b.apex - b.s0) * (q + 0.35)) / n * 1.15, p0 = at(first, outside * (half(first, outside) + 2.7)); if (clearOf(p0.x, p0.z) < 2 || onBranch(p0.x, p0.z, 1.4) || across && Math.abs(first - across.s) < 42) continue; let s = first, worst = 1e9;
       for (let k = 0; k <= 30; k++) { const S = first + (k % 2 ? 1 : -1) * Math.ceil(k / 2), p = at(S, outside * (half(S, outside) + 2.7)), score = Math.abs(p.y - road.y[ix(S)] - 0.1) + Math.abs(S - first) * 0.04; if (score < worst && clearOf(p.x, p.z) >= 2 && !onBranch(p.x, p.z, 1.4) && stood.every(o => Math.abs(o - S) > 4.5)) { worst = score; s = S; } }
       const d = outside * (half(s, outside) + 2.7), p = at(s, d), up = p.y - road.y[ix(s)]; if (worst === 1e9 || up < -1.1 || up > 1.3 && stood.length) { rng.int(0, 65535); continue; } // down there nobody would see it, and up on the rock it looks lost
       stood.push(s); const v = add(b.dir > 0 ? 'arrow_L' : 'arrow_R', s, d, at(s, 0).psi + Math.PI + b.dir * 0.12, {}, 1.4); v.y += clamp(-0.1 - up, up > 0.9 ? -0.15 : -0.42, 0.45); out.circle(p.x, p.z, 0.16, p.y + 1.2, Hit.Post);
