@@ -28,7 +28,7 @@ What the renderer and the simulation should know
 - medals are 0; the reference driver has to fill them in.
 
 Tests and tools
-- bun test test/stage          everything, about a minute and a half: 40 seeds for each place and the ten fixed stages, in parallel processes
+- bun run test test/stage      everything, a few minutes: 40 seeds for each place and the twenty fixed stages, in up to six processes at once
 - quicker, side by side: bun test test/stage -t "40 seeds"  |  -t "stage generator"  |  fixed.ts for each stage (one minute in all)
 - bun test/stage/fixed.ts glen-1        one fixed stage: prints what is wrong with it (nothing, if all is well)
 - bun test/stage/seeds.ts glen 0 10     seeds 0 to 9 of one place

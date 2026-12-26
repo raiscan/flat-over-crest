@@ -11,7 +11,7 @@ Mock:    bun tools/dev.ts --port 5311   then  http://127.0.0.1:5311/art/ui/mock.
 Shots:   bun art/ui/shoot.ts --port 5311                      ->  art/ui/shots/   (Chromium; --only a,b  --sizes WxH,...)
          bun art/ui/shoot-firefox.ts --profile <empty folder outside the project> --port 5311 [--only a,b]
          bun art/ui/film.ts --out <folder>                    film strips of the moving parts
-Checks:  bun test test/ui                                     formatting, the unit preprocessor, sign colours and bends
+Checks:  bun run test test/ui                                 formatting, the unit preprocessor, sign colours and bends
          bun art/ui/check-garage.ts --port 5311               drives the garage like a controller and checks rows and host calls
 The dev server only watches src/ for changes: touch a file in src/ui after editing art/ui/mock.ts.
 

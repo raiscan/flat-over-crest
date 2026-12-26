@@ -26,6 +26,6 @@ An unfinished place is not in the menus, not among the random roads and has no c
 1. Two roads that are good, their times from `tools/medals.ts` in `src/game/medals.ts`.
 2. A photograph of each, `assets/ui/stages/<road>.webp`, then `bun tools/thumbs.ts <id>` for the small one in the list.
 3. Its id out of `UNFINISHED`. Menus, random roads and cups count for themselves; the cup of a later place brings coins and no car.
-4. `tsc --noEmit`, `bun tools/shaders.ts`, `bun test test/stage test/gfx test/props test/animals test/game test/ui`, `bun test/stage/seeds.ts <id> 0 40`.
+4. `tsc --noEmit`, `bun tools/shaders.ts`, `bun run test test/stage test/gfx test/props test/animals test/game test/ui`, `bun test/stage/seeds.ts <id> 0 40`.
 
 The roads of the other places must stay what they are to the last bit: people have their best times on them.
