@@ -60,7 +60,7 @@ def crossing(lod):
 
 
 def stripes(wide, crown, lod):
-    m = Mesh(); n = round(wide * 2 / .8); n += n % 2; y = lambda x: .022 - crown * (x / wide) ** 2
+    m = Mesh(); n = round(wide * 2 / .8); n += n % 2; y = lambda x: .034 - crown * (x / wide) ** 2
     for i in range(n):
         a, b = -wide + 2 * wide * i / n, -wide + 2 * wide * (i + 1) / n
         for j in range(2): z0, z1 = -.7 + j * .7, j * .7; m.poly([(a, y(a), z1), (b, y(b), z1), (b, y(b), z0), (a, y(a), z0)], PLAIN, 'ffc21a' if (i + j) % 2 else VIOLET)

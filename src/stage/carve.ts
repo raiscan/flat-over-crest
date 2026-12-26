@@ -306,7 +306,7 @@ export class Carver {
         // ---- shape the land to each stretch, the nearest last. Halfway between two legs neither may win suddenly, so there both orders are mixed
         let turns = 1, share = 1; const w1 = count - 1, w2 = count - 2;
         if (count > 1 && passes[ord[w1]].main && passes[ord[w2]].main) { const near = Math.abs(bd[ord[w1]]), gap = Math.abs(bd[ord[w2]]) - near; if (gap < 5 && near > 4.5 && near < 60) { turns = 2; share = 0.5 + 0.5 * smoothstep(0, 5, gap) * 1; share = lerp(1, share, smoothstep(4.5, 6.5, near)); } }
-        let lane = 0, laneY = 0, laneAt = 0, wood = false; const h1 = h, wet1 = wet, growth1 = growth, canopy1 = canopy, rock1 = rock; let hA = 0, wetA = 0, growthA = 0, canopyA = 0, rockA = 0;
+        let lane = 0, laneY = 0, laneAt = 0, wood = false, even = false; const h1 = h, wet1 = wet, growth1 = growth, canopy1 = canopy, rock1 = rock; let hA = 0, wetA = 0, growthA = 0, canopyA = 0, rockA = 0;
         for (let turn = 0; turn < turns; turn++) {
         if (turn) { hA = h; wetA = wet; growthA = growth; canopyA = canopy; rockA = rock; h = h1; wet = wet1; growth = growth1; canopy = canopy1; rock = rock1; const v = ord[w1]; ord[w1] = ord[w2]; ord[w2] = v; }
         for (let w = 0; w < count; w++) {
@@ -319,7 +319,7 @@ export class Carver {
             const hi = y + 0.12 + 0.75 * Math.max(0, e - 0.9), lw = y - 0.1 - 0.6 * Math.max(0, e - 0.5); let t = smax(smin(h, hi, 0.4 * soft), lw, 0.4 * soft);
             // two worn wheel tracks with grass between them
             let r = y - 0.04 * (d / b.half) ** 2; if (fine === 1) r += -0.05 * Math.max(bell((d - 0.8) / 0.4), bell((d + 0.8) / 0.4)) + 0.02 * n1.at(x / 1.6, z / 1.6);
-            const mixIn = smoothstep(b.half - 0.1, b.half + 1.1, ad); if (b.to !== undefined) { r = y - 0.05 * (d / b.half) ** 2; if (fine > 0) { const w = d + 0.9 * n1.at(a / 23, 4.4); r += fine * (-0.045 * Math.max(bell((w - 0.8) / 0.45), bell((w + 0.8) / 0.45)) + 0.02 * n1.at(x / 1.6, z / 1.6)); } if (this.planks && Math.abs(a - this.planks.at) <= this.planks.long + 1) r = y; if (1 - mixIn > lane) { lane = 1 - mixIn; laneY = r; laneAt = a; } } h = lerp(r, t, mixIn);
+            const mixIn = smoothstep(b.half - 0.1, b.half + 1.1, ad); if (b.to !== undefined) { r = y - 0.05 * (d / b.half) ** 2; if (fine > 0) { const w = d + 0.9 * n1.at(a / 23, 4.4); r += fine * (-0.045 * Math.max(bell((w - 0.8) / 0.45), bell((w + 0.8) / 0.45)) + 0.02 * n1.at(x / 1.6, z / 1.6)); } if (this.planks && Math.abs(a - this.planks.at) <= this.planks.long + 1) r = y; if (b.cross && Math.abs(a - b.cross.q) < 18) r = y - 0.05 * (d / b.half) ** 2; if (1 - mixIn > lane) { lane = 1 - mixIn; laneY = r; laneAt = a; } } h = lerp(r, t, mixIn);
             const k = 1 - mixIn; growth = lerp(growth, 0.45 * bell(d / 0.5), k); canopy *= smoothstep(b.half + 0.5, b.half + 4, ad); wet = lerp(wet, P.wet * 0.9 + 0.1, k);
             continue;
           }
@@ -350,11 +350,12 @@ export class Carver {
         }
         if (turns === 2) { h = lerp(h, hA, share); wet = lerp(wet, wetA, share); growth = lerp(growth, growthA, share); canopy = lerp(canopy, canopyA, share); rock = lerp(rock, rockA, share); }
         if (this.planks && lane > 0.5 && Math.abs(laneAt - this.planks.at) <= this.planks.long + 1) wood = true;
+        if (lane > 0.5) for (const b of this.plan.branches) if (b.cross && Math.abs(laneAt - b.cross.q) < 18) even = true; // swept, for the paint and for whoever has to brake there
         if (lane > 0) { const k = lane * (1 - onRoad); h = lerp(h, laneY, k); growth *= 1 - lane; canopy *= 1 - lane; rock = lerp(rock, YARD, lane); wet = lerp(wet, Math.max(0, this.damper + 0.25 * n1.at(x / 5.5, z / 5.5)), k); }
         // ---- small shape of untouched ground, faded out towards the road
         const ad = Math.abs(D[o]);
         if (level <= 2) {
-          const k = wood ? 0 : P.wild * smoothstep(4.6, 9, ad) * (P.snow ? 0.5 : 1);
+          const k = wood || even ? 0 : P.wild * smoothstep(4.6, 9, ad) * (P.snow ? 0.5 : 1);
           if (k > 0) { let t = 0; if (level <= 1) t += 0.13 * n1.at(x / 5.3, z / 5.3); if (level === 0) t += 0.055 * n2.at(x / 2.1, z / 2.1) + 0.028 * n1.at(x / 0.9, z / 0.9); if (level === 2) t += 0.1 * n1.at(x / 21, z / 21); h += t * k; }
         }
         // steep natural ground shows rock (but not the side of a ditch: a single steep sample there makes a row of diamonds)
