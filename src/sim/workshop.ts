@@ -10,6 +10,7 @@ import { lightness, share, type Parts } from '../shared/privateer/parts';
 import { clamp, lerp, saturate } from '../shared/mathx';
 import { hash01 } from '../shared/rng';
 import { dsin } from '../stage/dmath';
+import { ROAD } from './road';
 import { tuningFor, type Tuning } from './tuning';
 import { createVehicle } from './vehicle';
 
@@ -39,18 +40,25 @@ const ROADWEAR = [.88, .84, .70, .89, .80, .95, .94, .72, .70, .64, .90, .95, .9
 /** and what soft springs and tired gas leave of it: on a rough road the wheel is in the air for part of the time. The wheels of vehicle.ts do not hop, so it stands here */
 const HOP = [.965, .955, .965, .965, .955, .985, .98, .97, .955, .98, .95, .955, .955, 1, .98, .98];
 
-/** other gears, and the point where it changes down far enough below, or the box would hunt up and down between two of them */
-const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Math.min(d.shiftDown,.88*d.shiftUp*Math.min(...speeds.slice(1,-1).map((x,i) => x/speeds[i+2]!))) });
+/** Other gears, and the point where it changes down far enough below, or the box would hunt up and down between two of them. A diesel pulls from low down, and loses much of its speed up a hill while a gear goes in */
+const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Math.min(d.shiftDown,(d.diesel ? .66 : .88)*d.shiftUp*Math.min(...speeds.slice(1,-1).map((x,i) => x/speeds[i+2]!))) });
+
+/** the engine and gearbox its maker gave it */
+function maker(d: Tuning['drive'], id: CarId): Tuning['drive'] | null {
+  const r = ROAD[id]; if (!r) return null; const { limit, front, turbo = [0, d.boostStart, d.boostFull, d.spool/.8] } = r, up = limit*.875; // open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter
+  return { ...d, limit, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
+    ...gears({ ...d, shiftDown: Infinity, shiftUp: up },[...r.speeds]), ...(front && { rearShare: 0, centreLock: 0 }) };
+}
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
 function street(t: Tuning, id: CarId): Tuning {
-  const { kg, kw, shift } = lineOf(id), { chassis: b, tyres, steering } = t, d = { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts(t);
+  const { kg, kw, shift } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
     chassis: { ...b, mass: kg, yawInertia: b.yawInertia*heavy, pitchInertia: b.pitchInertia*heavy, rollInertia: b.rollInertia*heavy, cg: b.cg+.02,
       spring: b.spring*.74, compression: b.compression*.68, rebound: b.rebound*.68, antiRollFront: b.antiRollFront*.64, antiRollRear: b.antiRollRear*.6, fastCompression: b.fastCompression*.8, bump: b.bump*.93,
-      downforce: b.downforce*.12, drag: b.drag*.88 },
-    drive: { ...d, torque: d.torque.map(x => x*weak), revRise: d.revRise*.78, spool: d.spool*.8, bangs: false, ...gears(d,d.speeds.map((x,i) => i ? x*1.07 : x)), shiftTime: shift,
+      downforce: b.downforce*.12, drag: ROAD[id]?.drag ?? b.drag*.88 },
+    drive: { ...d, torque: d.torque.map(x => x*weak), revRise: d.revRise*.78, spool: d.spool*.8, bangs: false, ...(made ? {} : gears(d,d.speeds.map((x,i) => i ? x*1.07 : x))), shiftTime: shift,
       axleLock: d.axleLock*.12, centreLock: d.centreLock*.5, brake: d.brake*.66, frontBias: d.frontBias+.05, handbrake: d.handbrake*.72 },
     tyres: { ...tyres, traction: (1+(tyres.traction-1)*.3)*.94 }, // open differentials: what one wheel cannot hold, the other does not get
     steering: { ...steering, rate: steering.rate*.86 },
@@ -73,16 +81,24 @@ function shed(t: Tuning): Tuning {
 }
 
 const CHASSIS = { weight: ['mass','yawInertia','pitchInertia','rollInertia'], springs: ['spring','compression','rebound','antiRollFront','antiRollRear','fastCompression','bump','cg'], wing: ['downforce','drag'] } as const;
-const DRIVE = { engine: ['torque','revRise','spool','bangs','engineBrake'], gearbox: ['speeds','shiftTime','shiftDown','shiftUp','efficiency'], diffs: ['axleLock','centreLock'], brakes: ['brake','frontBias','handbrake'] } as const;
+const DRIVE = { engine: ['torque','limit','resume','idle','launch','turboShare','boostStart','boostFull','revRise','spool','bangs','engineBrake'], gearbox: ['speeds','shiftTime','shiftDown','shiftUp','efficiency'], diffs: ['axleLock','centreLock','rearShare'], brakes: ['brake','frontBias','handbrake'] } as const;
+
+/** Gears are cogs: an engine that turns faster is quicker in every one of them. The first better box has as many as that of the works, spread like the old ones */
+function cogs(road: Tuning['drive'], best: Tuning['drive'], limit: number, p: number): Partial<Tuning['drive']> {
+  const { speeds: old } = road, n = best.speeds.length, shiftUp = limit*mix(road.shiftUp/road.limit,best.shiftUp/best.limit,p);
+  const box = p ? best.speeds.map((_,i) => { const x = i < 2 ? i : 1+(i-1)*(old.length-2)/(n-2), k = Math.min(old.length-2,Math.floor(x)); return old[k]!*(old[k+1]!/old[k]!)**(x-k); }) : old;
+  return { shiftUp, ...gears({ ...best, shiftUp, shiftDown: Infinity },box.map((x,i) => limit/mix(road.limit/x,best.limit/best.speeds[i]!,p))) };
+}
 
 /** the whole car, sound: its parts, no faults */
 export function sound({ id, parts, fit }: Pick<Build, 'id' | 'parts' | 'fit'>): Tuning {
-  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted), road = street(base,id), best = lineOf(id).humble ? shed(base) : base, at = (g: Parameters<typeof share>[1]) => share(parts,g);
+  const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : base, at = (g: Parameters<typeof share>[1]) => share(parts,g);
   if (lightness(parts) === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
+  const engine = from(road.drive,best.drive,DRIVE.engine,at('engine'));
   return {
     ...best,
     chassis: { ...best.chassis, ...from(road.chassis,best.chassis,CHASSIS.weight,lightness(parts)), ...from(road.chassis,best.chassis,CHASSIS.springs,at('suspension')), ...from(road.chassis,best.chassis,CHASSIS.wing,at('body')) },
-    drive: { ...best.drive, ...from(road.drive,best.drive,DRIVE.engine,at('engine')), ...from(road.drive,best.drive,DRIVE.gearbox,at('gearbox')), ...from(road.drive,best.drive,DRIVE.diffs,at('diffs')), ...from(road.drive,best.drive,DRIVE.brakes,at('brakes')) },
+    drive: { ...best.drive, ...engine, ...from(road.drive,best.drive,DRIVE.gearbox,at('gearbox')), ...(ROAD[id] && cogs(road.drive,best.drive,engine.limit!,at('gearbox'))), ...from(road.drive,best.drive,DRIVE.diffs,at('diffs')), ...from(road.drive,best.drive,DRIVE.brakes,at('brakes')) },
     tyres: { ...best.tyres, ...from(road.tyres,best.tyres,['traction'],at('diffs')) },
     steering: { ...best.steering, rate: mix(road.steering.rate,best.steering.rate,at('suspension')) },
     surfaces: at('suspension') === 1 ? (at('tyres') ? best : road).surfaces : (at('tyres') ? best : road).surfaces.map((row,i) => [row[0]*lerp(HOP[i],1,at('suspension')),...row.slice(1)]),
@@ -200,7 +216,7 @@ const flat = { height: () => 0, sample(x: number, z: number, out: { y: number; n
 let airfield: StageData | null = null;
 /** a dead flat gravel runway, as long as the slowest car needs */
 function runway(): StageData {
-  if (airfield) return airfield; const count = 1600, f = (v = 0) => new Float32Array(count).fill(v), z = f().map((_,i) => 60-i);
+  if (airfield) return airfield; const count = 3200, f = (v = 0) => new Float32Array(count).fill(v), z = f().map((_,i) => 60-i);
   return airfield = { spec: { id: 'bench', place: 'glen', name: '', look: 'jarvi_day', seed: 1, length: count-80, difficulty: 0 }, road: { count, s0: -60, length: count-80, x: f(), y: f(), z, psi: f(), k: f(), grade: f(), bank: f(), halfL: f(6), halfR: f(6), surface: new Uint8Array(count).fill(Surface.Gravel) },
     terrain: { levels: [], lakes: [], minY: 0, maxY: 0, bounds: { x0: 0, z0: 0, x1: 0, z1: 0 } }, scatter: [], props: [], notes: [], splits: [], cameras: [], medals: { gold: 0, silver: 0, bronze: 0 }, colliders: { circles: new Float32Array(0), segments: new Float32Array(0) } };
 }
@@ -212,7 +228,7 @@ export function bench(m: Build): Bench {
   const key = JSON.stringify([m.id,m.parts,fitOf(m),Object.entries(m.ills).map(([f,x]) => [f,Math.round(x!*20)])]), done = known.get(key); if (done) return done;
   const t = tuned(m), car = createVehicle(runway(),flat,m.id,t), c: VehicleState = car.state, events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, dt = 1/60, fast = 100/3.6, sixty = 60/2.236936;
   const out: Bench = { power: kilowatts(t), weight: t.chassis.mass, shift: t.drive.shiftTime, sprint: Infinity, stop: Infinity, sixty: { sprint: Infinity, stop: Infinity }, stops: 0 };
-  for (let i = 1; i < 60*45; i++) { const was = c.speed; events.length = 0; car.step(dt,go,events); if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt; if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; } }
+  for (let i = 1; i < 60*100; i++) { const was = c.speed; events.length = 0; car.step(dt,go,events); if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt; if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; } }
   go.throttle = 0; let heat = 1;
   for (const pedal of [1,.8,.65,.5,.4,.3]) {
     car.place(0); c.vel[0] = 0; c.vel[1] = 0; c.vel[2] = -fast; c.speed = fast; for (const w of c.wheels) w.spinRate = fast/t.chassis.radius; go.brake = pedal; let from = 0;

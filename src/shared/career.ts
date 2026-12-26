@@ -60,8 +60,8 @@ export const testOf = (id: string): Test | undefined => levelOf(id)?.tests.find(
 export const wonIn = (car: CarId): Level | undefined => LEVELS.find(l => l.rally.prize === car);
 export const ROADS: readonly StageSpec[] = LEVELS.flatMap(l => [...l.tests.map(t => t.road), ...l.rally.roads]);
 
-/** what a car is: the banger and the tractor go everywhere, for the others one needs the licence with this number (1: L-plates) */
-export const CLASS: Record<CarId, number> = { pip: 1, bull: 1, lama: 2, dado: 2, vesper: 3, tarn: 3, fubuki: 3, oni: 3, bock: 4, trophee: 4, dorata: 4, baram: 5, bogey: 2, citizen: 2, errand: 2, dripper: 2, teatime: 3, twostep: 4 };
+/** what a car is: the banger and the tractor go everywhere, for the others one needs the licence with this number (1: L-plates; 9: there is no such licence) */
+export const CLASS: Record<CarId, number> = { pip: 1, bull: 1, lama: 2, dado: 2, vesper: 3, tarn: 3, fubuki: 3, oni: 3, bock: 4, trophee: 4, dorata: 4, baram: 5, bogey: 2, citizen: 2, errand: 2, dripper: 2, teatime: 3, twostep: 4, midge: 9, gale: 9, peregrine: 9 };
 
 /** how long the car needs in the hands of the best: our old banger has times of its own, the others are all close to the Vesper */
 const SHARE: Partial<Record<CarId, number>> = { lama: 1.025, bock: 0.99, dorata: 0.983, baram: 0.985, bull: 1.033, bogey: 1.11, citizen: 1.1, errand: 1.12, dripper: 1.16 };

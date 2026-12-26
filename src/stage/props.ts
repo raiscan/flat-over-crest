@@ -10,13 +10,14 @@ import { LATER, PLACE, type Later } from './places.ts';
 import { RUN_UP } from './route.ts';
 import { CLIFFS, SPECIES, WALL_KINDS } from './species.ts';
 import type { Collector, Zone } from './scatter.ts';
+import type { Yards } from './yard.ts';
 
-export interface Dressing { props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[] }
+export interface Dressing { props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[]; /** where there is gravel instead of grass */ yards: Yards }
 
 /** the tools a place gets to put its own things beside the road; `d` and `side` positive = right */
 export interface Kit {
   spec: StageSpec; track: Track; land: Land; ground: Ground; carver: Carver; /** length of the road */ L: number; /** a die of the place's own: throwing it changes nothing else */ rng: Rng;
-  props: PropPlacement[]; /** circles that stay free of trees, bushes and stones */ zones: Zone[]; /** trees and stones, and everything that is solid: out.circle(x, z, radius, top, Hit.X), out.segment(x0, z0, x1, z1, half thickness, top, Hit.X) */ out: Collector; bends: Bend[];
+  props: PropPlacement[]; /** gravel round houses and along streets (yard.ts) */ yards: Yards; /** circles that stay free of trees, bushes and stones */ zones: Zone[]; /** trees and stones, and everything that is solid: out.circle(x, z, radius, top, Hit.X), out.segment(x0, z0, x1, z1, half thickness, top, Hit.X) */ out: Collector; bends: Bend[];
   /** half the width of the road there, at its widest within a few metres */ half(s: number, side: number): number;
   /** the ground d metres to the right of the centre line, and the road's heading */ at(s: number, d: number): { x: number; y: number; z: number; psi: number };
   /** index into the arrays of the road */ ix(s: number): number;
@@ -32,7 +33,7 @@ export interface Kit {
  * People only stand on the inside of corners or up on a bank, behind tape, well back from the road.
  */
 export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
-  const { plan } = c, { spec, track, land } = plan, road = track.road, L = road.length, rng = new Rng(spec.seed, 3131), props: PropPlacement[] = [], zones: Zone[] = [], cameras: StageData['cameras'] = [];
+  const { plan } = c, { spec, track, land } = plan, road = track.road, L = road.length, rng = new Rng(spec.seed, 3131), props: PropPlacement[] = [], yards: Yards = { round: [], along: [] }, zones: Zone[] = [], cameras: StageData['cameras'] = [];
   const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, bends = findBends(road), P = PLACE[spec.place], place = P.like, later = LATER[spec.place as keyof typeof LATER] as Later | undefined;
   const ix = (s: number) => clamp(Math.round(s) + RUN_UP, 0, road.count - 1), wideL = widest(road.halfL), wideR = widest(road.halfR), half = (s: number, side: number) => { const i = ix(s); return side < 0 ? wideL[i] : wideR[i]; };
   const at = (s: number, d: number) => { const q = clamp(s + RUN_UP, 0, road.count - 1.001), i = q | 0, f = q - i, psi = road.psi[i] + (road.psi[i + 1] - road.psi[i]) * f, x = road.x[i] + (road.x[i + 1] - road.x[i]) * f + dcos(psi) * d, z = road.z[i] + (road.z[i + 1] - road.z[i]) * f - dsin(psi) * d; return { x, y: ground.height(x, z), z, psi }; };
@@ -66,7 +67,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const level = (x: number, z: number, psi: number, lean = 0.14) => { const fx = -dsin(psi), fz = -dcos(psi), rx = dcos(psi), rz = -dsin(psi), g = (a: number, b: number) => ground.height(x + fx * a + rx * b, z + fz * a + rz * b), a = g(1.5, -0.85), b = g(1.5, 0.85), e = g(-1.5, -0.85), f = g(-1.5, 0.85); return Math.abs(a - b) < 1.7 * lean && Math.abs(e - f) < 1.7 * lean && Math.abs((a + b - e - f) / 2) < 3 * 0.17 && Math.abs(a - b - e + f) < 0.22; };
   const park = (s: number, side: number, d: number, yaw: number, n: number) => { for (const more of [0, -0.5, 0.6, 1.2]) { const p = at(s, side * (d + more)); if (!level(p.x, p.z, yaw)) continue; const v = add('parked', s, side * (d + more), yaw, { n }, 4); out.circle(v.x, v.z, 1.3, v.y + 2, Hit.Building); return true; } return false; };
 
-  const kit: Kit = { spec, track, land, ground, carver: c, L, rng: new Rng(spec.seed, 7373), props, zones, out, bends, half, at, ix, add, run, clearRun, solidRun, free, take, clearOf, wetAt, onBranch, level };
+  const kit: Kit = { spec, track, land, ground, carver: c, L, rng: new Rng(spec.seed, 7373), props, yards, zones, out, bends, half, at, ix, add, run, clearRun, solidRun, free, take, clearOf, wetAt, onBranch, level };
 
   // ---------------------------------------------------------------- start, finish, splits
   for (const [type, s] of (later?.drawn ? [['finish', L]] : [['start', 0], ['finish', L]]) as [string, number][]) { // one lap begins and ends under the same arch
@@ -259,5 +260,5 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const before = zones.length;
   for (const [side, len, n] of [[-calm, 14, 42], [calm, 11, 26]] as const) [L + 23, L + 37, L + 51].some(s => gather({ s, side, len, n, back: 5.5, last: true }));
   [-calm, calm].some(side => [17, 27].some(s => gather({ s, side, len: 8, n: 14, back: 5.5, last: true }))); const late = zones.splice(before);
-  return { props, zones, late, cameras, splits, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
+  return { props, zones, late, cameras, splits, yards, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
 }

@@ -598,17 +598,17 @@ class Rally {
   private stale(): boolean { return this.choice() !== this.built || this.current !== this.builtOn; }
   private built = ''; private builtOn: LoadedStage | null = null;
   private get fit(): Fit { return this.settings.cars[this.settings.car].fit; }
-  /** real cars: as the option says, and in a race of two as the table does. The careers were measured with the others, and stay with them */
+  /** real cars: as the option says, and in a race of two as the table does. The licences were measured with the others, and stay with them; the career for grown-ups has real ones out of its own workshop */
   private get real(): boolean { return this.duel?.racing ? this.duel.real : this.settings.real && !this.house && this.career.away === null; }
   private build({ stage, ground }: { stage: StageData; ground: Ground }): Vehicle { return this.motor ? createOwned(stage, ground, { ...this.motor, fit: this.fit }) : createVehicle(stage, ground, this.settings.car, tuningFor(this.settings.car, this.fit, this.real)); }
 
   private installCar(car: Vehicle, s = 0): void {
     this.vehicle = car; this.owned = 'strain' in car ? car as Owned : null; this.built = this.choice(); this.builtOn = this.current;
     this.activeCar = this.settings.car; this.activeReal = this.real; this.scene.learner = this.learner; this.scene.tyres = fitted(this.fit.tyres, this.current!.stage.spec); this.scene.ringed = this.fit.tyres !== 'team';
-    this.audio.setCar(this.activeCar, this.activeReal); if (this.motor) this.applyVolumes();
+    const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
     this.lever.clear();
-    const limit = this.scene.limit = limitOf(this.activeCar, this.activeReal);
+    const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     this.hud.rpmRedline = limit - 600;
     this.hud.rpmMax = Math.ceil(limit / 1000) * 1000;
     car.setAids(this.aids);
@@ -621,7 +621,7 @@ class Rally {
   }
 
   /** who drives in the menus, and home from the finish */
-  private chauffeur() { return createBot(this.current!.stage, 0.78, this.activeCar, tuningFor(this.activeCar, this.fit, this.activeReal)); }
+  private chauffeur() { return createBot(this.current!.stage, 0.78, this.activeCar, this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal)); }
 
   /** two cars stand side by side, one car in the middle, and nobody is put down on top of somebody else */
   private lane(s: number): number {

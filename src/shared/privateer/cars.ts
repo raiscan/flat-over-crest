@@ -13,6 +13,7 @@ export interface Line {
   /** 0 a small car, 1 a good one, 2 the best its maker had. New technology comes to the dear ones first */ grade: 0 | 1 | 2;
   /** it had this from the first day, long before the others */ also?: readonly SystemId[];
   /** the works never made a rally car of it. Its parts go on where the works stopped, further than is sensible; there is always one of these in the paper */ humble?: true;
+  /** an old diesel: slow, and water does not trouble it, for there are no sparks */ diesel?: true;
   /** how often it turns up in the paper: 1 is usual */ often?: number;
   /** what everybody writes who sells one */ said?: string;
   /** its maker's second and third colour; most have only the one */ trim?: readonly [string, string];
@@ -23,24 +24,24 @@ export interface Line {
 
 /** A car without a line is not for sale. test/privateer checks that every car of the garage has one. */
 export const LINES: Partial<Record<CarId, Line>> = {
-  pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 905, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
+  pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
   bull: { years: [1968, 1979], price: 2600, dear: 0.9, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
-  bogey: { years: [1984, 1991], price: 2100, dear: 0.55, kg: 1110, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
-  citizen: { years: [1997, 2001], price: 5400, dear: 0.8, kg: 1200, kw: 136, shift: 0.34, grade: 1, also: ['abs'], pod: 'pods' },
-  errand: { years: [1971, 1978], price: 1450, dear: 0.5, kg: 1460, kw: 88, shift: 0.5, grade: 0, often: 0.8, said: 'Never late. Only ever full.', last: ['Roof rack with a ladder', 'From about sixty the ladder works as a wing. Before that it works as a ladder.'] },
-  dripper: { years: [1974, 1985], price: 3100, dear: 0.6, kg: 1830, kw: 98, shift: 0.52, grade: 0, often: 0.35, said: 'The chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
-  teatime: { years: [2003, 2010], price: 6800, dear: 1.1, kg: 1430, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
-  twostep: { years: [2021, 2024], price: 17500, dear: 1.5, kg: 1990, kw: 260, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
-  dado: { years: [1987, 1993], price: 4200, dear: 0.85, kg: 1290, kw: 142, shift: 0.44, grade: 1 },
-  vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1365, kw: 152, shift: 0.42, grade: 1, often: 1.3 },
-  tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1350, kw: 163, shift: 0.4, grade: 1 },
-  fubuki: { years: [1994, 2000], price: 5900, dear: 1, kg: 1335, kw: 158, shift: 0.42, grade: 1 },
-  oni: { years: [1996, 2001], price: 7900, dear: 1.1, kg: 1385, kw: 176, shift: 0.4, grade: 1, also: ['vector'] },
-  bock: { years: [1984, 1986], price: 15500, dear: 1.4, kg: 1310, kw: 218, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
-  lama: { years: [1973, 1978], price: 18500, dear: 1.3, kg: 1030, kw: 138, shift: 0.42, grade: 2, often: 0.6 },
-  baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1310, kw: 150, shift: 0.3, grade: 1 },
-  dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1590, kw: 350, shift: 0.36, grade: 2, often: 0.4 },
-  trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 1790, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
+  bogey: { years: [1984, 1991], price: 2100, dear: 0.55, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
+  citizen: { years: [1997, 2001], price: 5400, dear: 0.8, kg: 1190, kw: 136, shift: 0.34, grade: 1, also: ['abs'], pod: 'pods' },
+  errand: { years: [1971, 1978], price: 1450, dear: 0.5, kg: 1500, kw: 45, shift: 0.5, grade: 0, diesel: true, often: 0.8, said: 'Old diesel. Never late. Only ever full.', last: ['Roof rack with a ladder', 'From about sixty the ladder works as a wing. Before that it works as a ladder.'] },
+  dripper: { years: [1974, 1985], price: 3100, dear: 0.6, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
+  teatime: { years: [2003, 2010], price: 6800, dear: 1.1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
+  twostep: { years: [2021, 2024], price: 17500, dear: 1.5, kg: 2260, kw: 300, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
+  dado: { years: [1987, 1993], price: 4200, dear: 0.85, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
+  vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
+  tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },
+  fubuki: { years: [1994, 2000], price: 5900, dear: 1, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
+  oni: { years: [1996, 2001], price: 7900, dear: 1.1, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
+  bock: { years: [1984, 1986], price: 15500, dear: 1.4, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
+  lama: { years: [1973, 1978], price: 18500, dear: 1.3, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
+  baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
+  dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
+  trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
 };
 export const lineOf = (id: CarId): Line => LINES[id]!;
 

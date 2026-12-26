@@ -42,7 +42,7 @@ test('a ghost knows where it was on 25 kilometres', () => {
 });
 
 test('its medals are round figures that somebody has thought of, and a hundred miles an hour is the hidden one', () => {
-  const lap = stageById('island-1')!; expect(knownMedals(lap)).toEqual({ gold: 630, silver: 780, bronze: 1800 }); expect(platinumOf(lap, false)).toBeNull(); expect(platinumOf(lap, true)).toBe(560); expect(lap.length / 1609.344 / (560 / 3600)).toBeCloseTo(100, 0);
+  const lap = stageById('island-1')!; expect(knownMedals(lap)).toEqual({ gold: 610, silver: 755, bronze: 1800 }); expect(platinumOf(lap, false)).toBeNull(); expect(platinumOf(lap, true)).toBe(560); expect(lap.length / 1609.344 / (560 / 3600)).toBeCloseTo(100, 0);
   expect(carTimes(lap, 'vesper', false)).toBeNull(); expect(carTimes(STAGES[0]!, 'vesper', false)).not.toBeNull(); expect(MEASURED.length).toBe(STAGES.length - 1); expect(CAR_PACE.off.vesper!.length).toBe(MEASURED.length);
 });
 

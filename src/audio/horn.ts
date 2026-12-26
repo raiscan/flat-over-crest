@@ -67,6 +67,12 @@ export const HORNS: Record<CarId, HornSpec> = {
   teatime: { tune: [], chord: [], kettle: [1390, 1431], flare: 1700, ring: 1.2, soft: 2.6, attack: 0.05, scoop: 1, least: 0.45, level: 0.16 },
   /** two notes one after the other, a motor each: both spin up a little, and then they hum together */
   twostep: { tune: [[0, 438.3, 0.15], [0.16, 658.4, 0.17]], chord: [438.3, 440.6, 658.4], flare: 1500, ring: 1.6, soft: 1.55, attack: 0.012, scoop: 0.8, least: 0.2, level: 0.094 },
+  /** two tiny discs, very high: an insect with manners */
+  midge: { tune: [[0, 1174.7, 0.05], [0.07, 1396.9, 0.08]], chord: [1174.7, 1396.9], flare: 3400, ring: 2.6, soft: 1.3, attack: 0.004, scoop: 1, least: 0.18, level: 0.07 },
+  /** three trumpets like a ship that is late */
+  gale: { tune: [], chord: [293.7, 370, 440], flare: 2000, ring: 3, soft: 1.18, attack: 0.012, scoop: 0.97, least: 0.2, level: 0.1 },
+  /** a bird of prey calls: high, and falling */
+  peregrine: { tune: [[0, 1318.5, 0.07], [0.08, 1174.7, 0.07], [0.16, 987.8, 0.14]], chord: [987.8, 1174.7, 1318.5], flare: 3000, ring: 2.8, soft: 1.1, attack: 0.005, scoop: 0.94, least: 0.32, level: 0.08 },
 };
 
 /** from the shop: they fit every car */

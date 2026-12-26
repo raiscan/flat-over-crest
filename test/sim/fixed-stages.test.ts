@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CARS, type CarId } from '../../src/contracts';
+import { RALLY_CARS, type CarId } from '../../src/contracts';
 import { knownMedals, PLATINUM } from '../../src/game/medals';
 import { medalTimes, platinumTime } from '../../src/game/rules';
 import { referenceTime } from '../../src/sim';
@@ -18,7 +18,7 @@ for (const spec of MEASURED) {
     for (const k of ['gold', 'silver', 'bronze'] as const) expect(known[k], `${k}: the table is out of date, run bun tools/medals.ts`).toBeCloseTo(medals[k], 1);
     // the cars' own medals: another two on every stage, in both settings
     const at = MEASURED.indexOf(spec);
-    for (const id of [CARS[at%CARS.length]!, CARS[(at+9)%CARS.length]!]) for (const set of ['off', 'on'] as const) {
+    for (const id of [RALLY_CARS[at%RALLY_CARS.length]!, RALLY_CARS[(at+9)%RALLY_CARS.length]!]) for (const set of ['off', 'on'] as const) {
       const gold = medalTimes(stage.road.length, careful, good, referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, set==='on'))).gold;
       expect(CAR_PACE[set][id]?.[at], `${id}, ${set}: the table is out of date, run bun tools/medals.ts`).toBeWithin((gold/known.gold-1)*1000-1.5, (gold/known.gold-1)*1000+1.5);
     }
@@ -26,7 +26,7 @@ for (const spec of MEASURED) {
     const quickest = Math.min(...(['dorata','baram','bock'] as const).map(id => referenceTime(stage,ground,1,id,tuningFor(id,TEAM,true))));
     expect(PLATINUM[spec.id], 'the table is out of date, run bun tools/medals.ts').toBeCloseTo(platinumTime(known.gold,quickest),0); expect(PLATINUM[spec.id]).toBeLessThan(known.gold*.97);
     const times = {} as Record<CarId, number>;
-    for (const id of CARS) {
+    for (const id of RALLY_CARS) {
       const bot = lap(stage,ground,.8,false,id);
       const easy = lap(stage,ground,.8,true,id);
       for (const r of [bot,easy]) {
@@ -37,7 +37,7 @@ for (const spec of MEASURED) {
       }
       times[id] = bot.time;
     }
-    console.log(spec.id, CARS.map(id=>id+' '+times[id].toFixed(2)).join('   '));
+    console.log(spec.id, RALLY_CARS.map(id=>id+' '+times[id].toFixed(2)).join('   '));
     expect(times.tarn/times.vesper).toBeWithin(.98,1.02);
     // The alpine hairpins should erase most of the straight-line advantage.
     for (const id of ['trophee','dorata'] as const) {

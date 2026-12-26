@@ -74,9 +74,24 @@ const MAINS: Partial<Record<GroupId, { name: string; steps: readonly Pick<Step, 
   ] },
   guard: { name: 'Battery guard', steps: [{ name: 'Battery guard and mud flaps', line: 'A thick plate under the battery. Stones hit that instead of the dearest thing on the car.' }] },
 };
+/** and for the old diesels */
+const OIL: typeof MAINS = {
+  engine: { name: 'Engine', steps: [
+    { name: 'Bigger injectors, free exhaust', line: 'More of the smell, and a little more of everything else.' },
+    { name: 'Turbocharger', line: 'Off a much larger lorry. It wakes up, has a think, and then it pushes.' },
+    { name: 'Works diesel', line: 'The works never made one. A man in the village has, and he will not say how.' },
+  ] },
+};
+/** the road car has drive in front only */
+const FRONT: typeof MAINS = {
+  diffs: { name: 'Drive', steps: [
+    { name: 'A driven back axle', line: 'The factory left it out. Now the wheels behind lend a hand.' },
+    { name: 'Works differentials', line: 'All four push alike, and the plates are tight. It pulls out of a bend as if on a rope.' },
+  ] },
+};
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: CarId, g: GroupId): Group {
-  const all = GROUP[g], own = CAR_SPEC[id].electric ? MAINS[g] : undefined, last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
+  const all = GROUP[g], own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
   return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
 }
 

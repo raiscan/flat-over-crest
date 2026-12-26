@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CARS, CAR_SPEC, FIRST, METAL_PAINT, OPEN, type CarId, type PlaceId } from '../../src/contracts';
 import { Purse } from '../../src/game/purse';
-import { Records } from '../../src/game/records';
+import { DEFAULTS, Records } from '../../src/game/records';
 import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, cupOf, type Thing } from '../../src/shared/prizes';
 import { STAGES } from '../../src/stage/stages';
 import type { Medal } from '../../src/ui/types';
@@ -152,4 +152,11 @@ test('under a metal nobody has paid for lies the owner\u2019s own colour', () =>
   const { storage } = store(), r = new Records(() => storage), p = new Purse(STAGES, () => null, () => r.store), s = r.settings();
   s.cars.vesper.paint.primary = '#c8231d'; s.cars.vesper.plain = '#c8231d'; const kept = structuredClone(s); kept.cars.vesper.paint.primary = METAL_PAINT[0];
   expect(p.allowed(kept).cars.vesper.paint.primary).toBe('#c8231d');
+});
+
+test('the cars with the fans are won: nobody has them at first, nobody can buy or borrow one, and once given they stay', () => {
+  const kept = new Map<string, string>(), store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }, p = new Purse(STAGES, () => null, () => store), fans = CARS.filter(id => CAR_SPEC[id].fan); expect(fans).toEqual(['midge', 'gale', 'peregrine']); p.earn(1000);
+  for (const id of fans) { for (const thing of [`car:${id}`, `engine:${id}:1`, `engine:${id}:3`] as const) { expect(PRICE.has(thing)).toBe(false); expect(p.owns(thing)).toBe(false); expect(p.buy(thing)).toBe(false); } } expect(p.coins).toBe(START + 1000);
+  const s = structuredClone(DEFAULTS); s.car = 'gale'; s.cars.gale.fit.engine = 3; expect(p.allowed(s).car).toBe('vesper'); expect(p.borrow(s).car).toBe('gale'); expect(p.has('car:dorata')).toBe(true); expect(p.has('car:gale')).toBe(false); p.handBack(s, true);
+  p.give('gale'); expect(p.fresh).toContain('gale'); for (const q of [p, new Purse(STAGES, () => null, () => store)]) { expect(q.owns('car:gale')).toBe(true); expect(q.allowed(s).car).toBe('gale'); expect(q.allowed(s).cars.gale.fit.engine).toBe(0); expect(q.owns('car:midge')).toBe(false); }
 });

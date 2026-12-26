@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { CAR_SPEC, CARS, type CarId } from '../../src/contracts';
-import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
+import { engineVoices, makeEngineModel, makeModel, type EngineId } from '../../src/audio/engine-model';
 import { MOTORS_APART } from '../../src/audio/motor-model';
 import { engineInput, readEngine } from '../../src/audio/nodes';
 import { vehicleState } from '../../src/game/pose';
@@ -55,6 +55,12 @@ describe('every engine sounds like its layout', () => {
       expect(Math.max(at(heard, 3), at(heard, 6)), `${rpm}`).toBeGreaterThan(-1);
       expect(at(heard, 1.5), `${rpm}`).toBeGreaterThan(-16); expect(between(heard, 1.5), `${rpm}`).toBeLessThan(-14);
     }
+  });
+
+  test('the diesel knocks on every beat, with the foot off as well, and has a hard edge that no petrol van has', () => {
+    for (const [rpm, throttle] of [[1500, 1], [2500, 1], [3800, 0]] as const) { const heard = orders('diesel', rpm, throttle); expect(Math.max(at(heard, 2), at(heard, 4)), `${rpm}`).toBeGreaterThan(-3); expect(between(heard, 2), `${rpm}`).toBeLessThan(-6); }
+    const clatter = (id: EngineId) => { const rate = 24000, out = new Float32Array(rate * 2), inside = new Float32Array(rate * 2); makeModel(rate, engineVoices[id]).render(out, inside, 850, 0, 0, 0, false, 1); let high = 0, all = 0; for (let n = rate; n < inside.length; n++) { high += (inside[n]! - inside[n - 1]!) ** 2; all += inside[n]! ** 2; } return high / all; };
+    for (const id of ['errand', 'dripper'] as const) expect(clatter('diesel')).toBeGreaterThan(clatter(id) * 2);
   });
 
   test('sixteen cylinders on four turbos: low and perfectly even', () => {

@@ -4,7 +4,7 @@
  *   bun tools/medals.ts [--check] [--jobs 5]        after any change to roads, ground or driving; test/sim/fixed-stages.test.ts notices when it was forgotten
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { CARS } from '../src/contracts.ts';
+import { CARS, RALLY_CARS } from '../src/contracts.ts';
 import { medalTimes, platinumTime } from '../src/game/rules.ts';
 import { referenceTime } from '../src/sim/index.ts';
 import { TEAM, tuningFor } from '../src/sim/tuning.ts';
@@ -15,7 +15,7 @@ if (one > 0) {
   const track = [m.gold, m.silver, m.bronze].map(t => Math.round(t * 100) / 100);
   // a car's gold, by the same rule, against that of the stage
   const best = (real: boolean) => CARS.map(id => referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, real))), own = (times: number[]) => times.map(t => Math.round((medalTimes(stage.road.length, careful, good, t).gold / track[0]! - 1) * 1000)), off = best(false), on = best(true);
-  console.log(JSON.stringify([track, own(off), own(on), [Math.round(platinumTime(m.gold, Math.min(...on)) * 100) / 100]]));
+  console.log(JSON.stringify([track, own(off), own(on), [Math.round(platinumTime(m.gold, Math.min(...RALLY_CARS.map(id => on[CARS.indexOf(id)]!))) /* nobody else could win it if the fans counted */ * 100) / 100]]));
 } else {
   const todo = MEASURED.map(s => s.id), out = new Map<string, number[][]>();
   await Promise.all(Array.from({ length: jobs > 0 ? Number(process.argv[jobs + 1]) : 5 }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', import.meta.path, '--one', id], { stdout: 'pipe', stderr: 'inherit' }), text = await new Response(p.stdout).text(); if (await p.exited) throw new Error(id); out.set(id, JSON.parse(text)); } }));

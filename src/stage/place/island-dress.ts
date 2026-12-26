@@ -3,9 +3,10 @@ import { clamp } from '../../shared/mathx.ts';
 import { Rng } from '../../shared/rng.ts';
 import type { Coast } from '../coast.ts';
 import { datan2, dcos, dsin } from '../dmath.ts';
-import { WALL_KINDS, type Species } from '../kinds.ts';
+import { WALL_KINDS, reachOf, type Species } from '../kinds.ts';
 import { lap, type Stretch } from '../lap.ts';
 import type { Kit } from '../props.ts';
+import { Built } from '../built.ts';
 import { ASH, ASH2, ELM, HEDGE } from './island.ts';
 
 /** half length and half depth of the houses (art/place_coast/props.py); their front looks along -z */
@@ -33,7 +34,7 @@ export function dressIsland(k: Kit, when: 'first' | 'last'): void {
     for (const u of [-a, 0, a]) for (const v of [-b, b]) { const x = p.x + cs * u + sn * v, z = p.z - sn * u + cs * v; if (k.clearOf(x, z) < Math.min(off - 0.45, 4) || k.onBranch(x, z, 1.5) || coast.edge(x, z) < 7) return false; const y = ground.height(x, z); low = Math.min(low, y); high = Math.max(high, y); }
     if (high - low > 3.2 || props.some(q => HOUSE[q.type] && (q.x - p.x) ** 2 + (q.z - p.z) ** 2 < (a + HOUSE[q.type][0]) ** 2 * 0.8 && Math.abs(q.s - s) > 40)) return false;
     const front = at(s, side * (half(s, side) + off)).y, y = Math.max(front - 0.05, p.y - 0.3); props.push({ type, x: p.x, y, z: p.z, yaw, s, d, seed: rng.int(0, 65535) }); out.segment(p.x - cs * (a - b * 0.5), p.z + sn * (a - b * 0.5), p.x + cs * (a - b * 0.5), p.z - sn * (a - b * 0.5), b, y + 5, Hit.Building);
-    for (const u of [-a * 0.6, 0, a * 0.6]) zones.push({ x: p.x + cs * u, z: p.z - sn * u, r: b + 1.6 }); return true;
+    for (const u of [-a * 0.6, 0, a * 0.6]) zones.push({ x: p.x + cs * u, z: p.z - sn * u, r: b + 1.6 }); k.yards.round.push({ x: p.x, z: p.z, yaw, long: a + 2.4, front: b + off + 1, back: b + 1.7 }); return true;
   };
   for (const p of stretches) if (p.sides === 'town' || p.sides === 'village' || p.sides === 'shore') for (const side of [-1, 1]) {
     if (p.sides === 'shore' && side < 0) continue; const town = p.sides === 'town', list = town ? TOWN : VILLAGE, first = p.name === 'Station Road';
@@ -44,25 +45,34 @@ export function dressIsland(k: Kit, when: 'first' | 'last'): void {
     }
   }
 
+  // streets are gravel from the houses to the road, with a footpath along it; so is the place before the start. The lap goes on where it began, so what lies there is named twice
+  const street = (s0: number, s1: number, side: number, wide: number, paved: boolean) => { for (const q of [0, L, -L]) if (s1 + q > road.s0 && s0 + q < road.s0 + road.count) k.yards.along.push({ s0: s0 + q, s1: s1 + q, side, wide, paved }); };
+  for (const p of stretches) if (p.sides === 'town') for (const side of [-1, 1]) street(p.s0, p.s1, side, p.name === 'Station Road' ? 15 : 11, true);
+  street(-78, 2, k.carver.calm, 14, false); street(-78, 2, -k.carver.calm, 1.2, false);
+
   // ---------------------------------------------------------------- walls and hedges
   const rail = new Rng(k.spec.seed, 6);
   const wall = (s: number, side: number, off: number, tall: number) => { // two metres of dry stone, along the road and as steep as it
     const a = at(s, side * (half(s, side) + off)), b = at(s + 2, side * (half(s + 2, side) + off)), dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, flat = Math.sqrt(dx * dx + dz * dz), yaw = datan2(-dz, dx), tilt = datan2(dy, flat), size = Math.max(flat / 2, tall / 1.1) * 1.02; if (k.clearOf((a.x + b.x) / 2, (a.z + b.z) / 2) < 0.35) return;
     out.add(post(rail.pick(WALL_KINDS), 1.1), (a.x + b.x) / 2, (a.y + b.y) / 2 - 0.09, (a.z + b.z) / 2, yaw, size, dsin(yaw) * tilt, dcos(yaw) * tilt, rail.next()); out.segment(a.x, a.z, b.x, b.z, 0.3, Math.max(a.y, b.y) + tall - 0.05, Hit.Wall);
   };
-  const plant = (q: Species, s: number, d: number, size: number, solid: boolean) => { const p = at(s, d); if (k.clearOf(p.x, p.z) < 0.7) return; out.add(q, p.x, p.y - 0.08, p.z, rail.next() * 6.283, size, (rail.next() - 0.5) * 0.1, (rail.next() - 0.5) * 0.1, rail.next()); if (solid) { out.circle(p.x, p.z, q.radius * size, p.y + q.height * size, Hit.Tree); zones.push({ x: p.x, z: p.z, r: 1.6 }); } };
+  /** what is planted has to wait until every wall stands, so that none of it reaches into one */
+  const wishes: (() => void)[] = []; let stone: Built;
+  const plant = (q: Species, s: number, d: number, size: number, solid: boolean) => { const p = at(s, d); if (k.clearOf(p.x, p.z) < 0.7 || stone.touches(p.x, p.z, reachOf(q, size))) return; out.add(q, p.x, p.y - 0.08, p.z, rail.next() * 6.283, size, (rail.next() - 0.5) * 0.1, (rail.next() - 0.5) * 0.1, rail.next()); if (solid) { out.circle(p.x, p.z, q.radius * size, p.y + q.height * size, Hit.Tree); zones.push({ x: p.x, z: p.z, r: 1.6 }); } };
   const row = (p: Stretch, side: number) => { const near = p.near[side < 0 ? 0 : 1]; if (!near) return; for (let s = Math.ceil(p.s0 / 2) * 2; s < p.s1; s += 2) {
     if (!open(s, s + 2, side)) continue; const m = mood(s, side), hedge = (p.sides === 'walls' || p.sides === 'avenue') && m > 0.02;
     if (p.sides === 'mountain' && side > 0 && m > 0.05) { if (s % 8 === 0) stake(s, side, 1.5); continue; } // above the last fields there is only wire on this side
     if (Math.abs(s - bridge) < 26) { wall(s, side, 0.66, 1); continue; } // the parapets of the bridge
-    wall(s, side, near, p.tall); const q = at(s + 1, side * (half(s + 1, side) + near)); zones.push({ x: q.x, z: q.z, r: 1.05 }); if (hedge) { plant(HEDGE, s + 0.6, side * (half(s, side) + near + 0.85), rail.range(0.72, 0.92), false); if (s % 4 === 0) plant(HEDGE, s + 1.6, side * (half(s, side) + near + 1.2), rail.range(0.8, 1.05), false); }
+    wall(s, side, near, p.tall); const q = at(s + 1, side * (half(s + 1, side) + near)); zones.push({ x: q.x, z: q.z, r: 1.05 }); if (hedge) wishes.push(() => { const size = rail.range(0.31, 0.42); plant(HEDGE, s + rail.range(0.5, 1.5), side * (half(s, side) + near + 0.5 + reachOf(HEDGE, size)), size, false); });
   } };
   function stake(s: number, side: number, off: number) { const p = at(s, side * (half(s, side) + off)); props.push({ type: 'snowpole', x: p.x, y: p.y, z: p.z, yaw: p.psi, s, d: side * (half(s, side) + off), seed: rng.int(0, 65535) }); out.circle(p.x, p.z, 0.03, p.y + 1.7, Hit.Pole); }
   for (const p of stretches) for (const side of [-1, 1]) {
     row(p, side); if (p.sides === 'bare') for (let s = Math.ceil(p.s0 / 25) * 25; s < p.s1; s += 25) stake(s, side, 1.3);
     // trees that meet over the road, in rows somebody planted two hundred years ago
-    if (p.sides === 'avenue' || p.sides === 'wood') for (let s = p.s0 + 6; s < p.s1 - 6; s += rng.range(p.sides === 'avenue' ? 8 : 11, p.sides === 'avenue' ? 11 : 22)) if (open(s - 1, s + 1, side)) { const near = p.near[side < 0 ? 0 : 1]; plant(p.sides === 'avenue' ? rng.chance(0.6) ? ELM : ASH : rng.chance(0.5) ? ASH2 : ASH, s, side * (half(s, side) + near + rng.range(1.5, 2.3)), rng.range(0.9, 1.15), true); }
+    if (p.sides === 'avenue' || p.sides === 'wood') for (let s = p.s0 + 6; s < p.s1 - 6; s += rng.range(p.sides === 'avenue' ? 8 : 11, p.sides === 'avenue' ? 11 : 22)) if (open(s - 1, s + 1, side)) { const near = p.near[side < 0 ? 0 : 1], q = p.sides === 'avenue' ? rng.chance(0.6) ? ELM : ASH : rng.chance(0.5) ? ASH2 : ASH, size = rng.range(0.9, 1.15), more = rng.range(0, 0.6), S = s; wishes.push(() => plant(q, S, side * (half(S, side) + near + 0.5 + Math.max(0.9, reachOf(q, size)) + more), size, true)); }
   }
+
+  stone = new Built(out.segments); for (const wish of wishes) wish();
 
   // ---------------------------------------------------------------- where one would hit a house at the end of a straight: straw
   for (const b of k.bends) { const p = stretches.find(q => b.apex >= q.s0 && b.apex < q.s1); if (!p || p.sides !== 'town' && p.sides !== 'village' || b.grade > 4 || b.angle < 0.6 || b.s0 < 40 || b.s1 > L - 40) continue;

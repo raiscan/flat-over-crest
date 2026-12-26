@@ -16,17 +16,21 @@ Options, Game, "Grown-up career", then a sum. While it is on, the Career door of
 | `events.ts`, `pace.ts` | classes, fees, prizes, rivals, scrutineer, sprint, ice-cream round; measured times |
 | `gains.ts` | what every part of every car is worth on gravel, tarmac and snow, driven by the bot |
 | `service.ts` | the service park |
+| `src/sim/road.ts` | the road car behind each of ours: limit, gears, how the power comes |
 | `src/sim/workshop.ts` | what all that does to the driving, wear and breakage on the road, and the test bench |
 | `src/game/privateer.ts` | the save, and everything one can do |
 | `src/ui/privateer/` | the pages; `shelf.ts` is the mantelpiece |
 | `tools/privateer.ts` | measures reference times (`--times`), cars (`--cars`), one car part by part (`--parts`), all parts on the clock (`--gains`), wear (`--wear`), and plays whole careers (`--careers`, with `--trace 60 --of 1` week by week) |
 | `tools/screens.ts --only privateer-week` and `privateer-rally` | walks through this career with the keys |
 
-A new car needs one line in `cars.ts`; it is for sale as soon as `CAR_SPEC` no longer says `soon`. The weight in that line is with two people in it, as in `tuning.ts`: a car from the dealer has to be heavier than the works made it. A car whose model does not exist yet borrows the body of a small one.
+A new car needs one line in `cars.ts` and one in `src/sim/road.ts`; it is for sale as soon as `CAR_SPEC` no longer says `soon`. The weight in that line is with two people in it, as in `tuning.ts`: a car from the dealer has to be heavier than the works made it. A car whose model does not exist yet borrows the body of a small one.
 
 ## Rules, and why
 
-- **To the digit.** With every part and no fault a rally car is the car of the normal game (`test/privateer/workshop.test.ts`). The car from the dealer is derived from it: weight, power and gear change come from its line, the rest is softer, taller, longer. Every group of parts has its own fields, so the order in which one buys does not matter.
+- **Real cars, always.** The dealer has the road car: engine, limit, gears and drag stand in `src/sim/road.ts`, weight, power and gear change in its line. With every part and no fault a rally car is, to the last digit, the car of the normal game with "Real cars" on (`test/privateer/workshop.test.ts`). Between the two each group of parts has its own fields, so the order in which one buys does not matter; gears are cogs, so a stronger engine that turns faster is quicker in every one of them, and the first better box has as many as that of the works. The option under Options has no say here.
+- **Five have another last step** (`career` in `src/sim/tuning.ts`), because the works never made a rally car of them or hardly made it stronger: Citizen, Teatime and Twostep, and the two vans. The tractor is the tractor, untouched: a test keeps it so.
+- **Two old diesels.** Errand and Big Dripper have some sixty horses and stop at four thousand. They have no sparks, so nothing gets damp (`canHave`), nothing burns in their exhaust, their parts have other words (`OIL` in `parts.ts`), and they share a sound of their own.
+- **One is driven in front.** The Baram's road car; the first step of its drive is a back axle (`FRONT`).
 - **Humble cars** never had a works version. Their parts go on where the works stopped: more than twice the power, a wing, a dog box. Sensible it is not.
 - **Figures are measured.** Power, weight, seconds and metres in the workshop come from driving the car on a flat gravel runway (`bench`), a few milliseconds each. Who counts in miles gets bhp and 60 mph, everybody else kW and 100 km/h; both are driven, not converted. "Better brakes" may well stop no shorter from one stop: they stay cool.
 - **Faults act through the physics**, not through a number: a slipping clutch holds less than the engine gives, bent steering turns the wheels, a hole in the radiator lets the temperature rise until the engine gives less, damp wires misfire after water. Whatever breaks, at walking pace enough is left to creep up the steepest road (`creep`): the worst car of all arrives, only late. What can be felt is on the job card after one drive. Rust cannot be felt; the scrutineer finds it, and then nobody pays. A part that is only worn is called by its own name ("Clutch"), and by that of the fault ("Slipping clutch") once it can be felt (`TROUBLE`, `called`).
@@ -57,17 +61,17 @@ Aims: the first rally within twenty minutes, a decent club car after about two h
 
 | | First rally | Money for a better banger | A proper club car | Rally-ready | World class open | Money for a modern car | Full works machine | World Cup won |
 |---|---|---|---|---|---|---|---|---|
-| Has a licence | 0.3 h, 1 | 1.3 h, 5 | 3.0 h, 15 | 4.8 h, 25 | not in 40 h | 14.6 h, 78 | 12.8 h, 68 | not in 40 h |
-| Plays now and then | 0.3 h, 1 | 0.7 h, 2 | 2.0 h, 10 | 3.2 h, 14 | 7.7 h, 35 | 10.5 h, 47 | 11.1 h, 50 | not in 40 h |
-| Plays a lot | 0.3 h, 1 | 0.5 h, 1 | 2.7 h, 11 | 3.1 h, 12 | 5.2 h, 21 | 5.8 h, 22 | 6.7 h, 24 | 19.1 h, 80 |
-| One of the best | 0.3 h, 1 | 0.6 h, 2 | 1.4 h, 4 | 2.0 h, 6 | 3.7 h, 12 | 3.8 h, 12 | 4.6 h, 14 | 6.3 h, 23 |
+| Has a licence | 0.3 h, 1 | 1.4 h, 5 | 3.2 h, 17 | 4.6 h, 24 | not in 40 h | 13.6 h, 71 | 12.2 h, 65 | not in 40 h |
+| Plays now and then | 0.3 h, 1 | 0.7 h, 2 | 2.2 h, 10 | 3.3 h, 15 | 7.1 h, 30 | 10.8 h, 47 | 10.9 h, 49 | not in 40 h |
+| Plays a lot | 0.3 h, 1 | 0.5 h, 1 | 2.4 h, 11 | 2.8 h, 11 | 4.8 h, 19 | 5.2 h, 19 | 6.7 h, 24 | 15.6 h, 62 |
+| One of the best | 0.3 h, 1 | 0.5 h, 1 | 1.4 h, 4 | 1.7 h, 5 | 3.5 h, 11 | 3.7 h, 12 | 4.4 h, 13 | 5.1 h, 17 |
 
 These are made-up drivers with a sensible head: they buy the first quick car they can pay, mend what costs time and save on the rest. Nobody of flesh and blood has been timed yet. The best open the higher classes in the little Pip before they buy anything better; that is meant.
 
-- **The way up** from the first banger was four hours for somebody who plays now and then, which felt like work. Novice prizes are a quarter higher now and Club prizes half as high again; from National up nothing has changed, so the top costs what it did. An Errand, the tired white van, is the usual step in between: slower than a proper club car and quicker than any Pip, for about the prize of the first rally.
+- **The way up** from the first banger was four hours for somebody who plays now and then, which felt like work. Novice prizes are a quarter higher now and Club prizes half as high again; from National up nothing has changed, so the top costs what it did. Most go from the first Pip straight to a proper club car, often one from a barn. The Errand used to be the step in between; since it is the old diesel it looks like it is slower than any Pip, and bought by whoever likes vans. Its ad always says so. When the cars became real ones the money stayed as it was: played again, no milestone had moved by more than an hour, but for the World Cup, which the quick ones win sooner.
 - **Barn finds.** From the second week on two papers in three have a proper car that has stood too long: four faults or more, for half to two thirds of its price. Mending all of it costs what was saved, but not on the first day.
 - **A patron for every class** gives something once, for the first time among the first three: the butcher £600, the biscuit factory £20,000. It shortens the time in each class for whoever is quick enough for the next.
-- **Ice-cream** is driven in the Big Dripper, which leans, and pays £46 at the most for three minutes. Driven like a rally it brings home ten to twenty cones of 24 (`--wear`). It is a way out, not a living.
+- **Ice-cream** is driven in the Big Dripper, which leans, and pays £46 at the most for three minutes. Driven like a rally it brings home about twenty cones of 24 (`--wear`): an old diesel cannot throw them about as it used to. It is a way out, not a living.
 - **What is seen** is decided in `lookOf`: nodes of the model that are not there yet, and one colour without a number until the paint job. In most models the big driving lamps and the head lamps are one piece, so they are always there and stay dark until somebody has paid for them; `pod` in `cars.ts` names the piece where they are one of their own. Bent bodywork shows too (`battered` in the picture's frame): in the garage, in the paper before anybody has paid for a look underneath, and on the start line, until somebody has it put right. A cage shows in two cars only, in the others it belongs to the inside.
 - **Paint.** The second step of the bodywork opens the paint shop on the garage page: colour, trim and stickers, free, as often as one likes. Gold cars stay gold, and the ice-cream vans keep what the works painted on them.
 - **Electric.** The same groups of parts, prices and effects, in other words (`groupOf`); what cannot break is in `faults.ts` (`canHave`). It has nothing to shift, so the two steps of its reduction gear win back a twentieth of the drive that the dealer's car loses. A test reads all its pages and looks for engines, oil and exhausts. Where a car has no place for a wing, `last` in `cars.ts` says what the last step of the bodywork is instead.

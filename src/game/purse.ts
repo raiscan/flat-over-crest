@@ -1,6 +1,6 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
-import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
+import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
 
 const KEY = 'foc.v1.purse';
@@ -33,18 +33,18 @@ export class Purse {
     if (!kept || typeof kept !== 'object') return false;
     this.coins = whole(kept.coins); this.given = whole(kept.given);
     for (const id of CUPS) this.cups[id] = whole(kept.cups?.[id], 3) as Grade;
-    this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t)) : []);
+    this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t) || WON.has(t) && t.startsWith('car:')) : []);
     this.fresh = Array.isArray(kept.fresh) ? CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.owns(`car:${id}`)) : [];
     return true;
   }
 
-  owns(thing: Thing): boolean { return !PRICE.has(thing) || this.things.has(thing); }
+  owns(thing: Thing): boolean { return this.things.has(thing) || !PRICE.has(thing) && !WON.has(thing); }
   /** the player may use it, as an owner or because it is lent just now */
-  has(thing: Thing): boolean { return this.owns(thing) || this.lent && LENT.test(thing); }
+  has(thing: Thing): boolean { return this.owns(thing) || this.lent && LENT.test(thing) && !WON.has(thing); }
 
   buy(thing: Thing): boolean {
     const price = PRICE.get(thing) ?? 0; this.open();
-    if (this.owns(thing) || price > this.coins) return this.owns(thing);
+    if (this.owns(thing) || WON.has(thing) || price > this.coins) return this.owns(thing);
     this.coins -= price; this.things.add(thing); this.save();
     return true;
   }
@@ -61,7 +61,7 @@ export class Purse {
   /** coins from the career */
   earn(coins: number): void { this.open(); this.coins += coins; this.save(); }
   /** a car that comes with the career: it waits behind the curtain like the others */
-  give(car: CarId): void { const thing: Thing = `car:${car}`; this.open(); if (PRICE.has(thing)) this.things.add(thing); if (!this.fresh.includes(car)) this.fresh.push(car); this.save(); }
+  give(car: CarId): void { const thing: Thing = `car:${car}`; this.open(); if (PRICE.has(thing) || WON.has(thing)) this.things.add(thing); if (!this.fresh.includes(car)) this.fresh.push(car); this.save(); }
 
   /** hands out what the medals are worth by now: also a car that was still being built when its cup was won */
   private settle(): Reward['cups'] {

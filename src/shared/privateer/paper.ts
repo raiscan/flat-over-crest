@@ -41,8 +41,8 @@ const round = (x: number) => (x < 400 ? Math.round(x / 5) * 5 : x < 3000 ? Math.
 function advert(m: Motor, rng: Rng, mood: number, taken: Set<string>): Ad {
   const fresh = <T extends string>(all: readonly T[]): T => { const left = all.filter(x => !taken.has(x)), x = rng.pick(left.length ? left : all); taken.add(x); return x; };
   const bad = troubles(m), told = bad.length ? rng.pick(bad.slice(0, 3)) : null, dear = lineOf(m.id).price > 12000, value = worth(m), ask = Math.max(scrap(m.id) + 10, round(value * mood));
-  const { said } = lineOf(m.id), second = told ? fresh(FAULT[told].hints).replace('{side}', m.side < 0 ? 'left' : 'right') : m.door ? 'One door is from another car. It gets on well with the others.' : fresh(HONEST);
-  return { motor: m, ask, floor: Math.min(ask, round(Math.max(dealer(m), ask * rng.range(0.72, 0.94)))), owner: fresh(OWNERS), lines: [said && rng.chance(0.6) ? said : fresh(dear && rng.chance(0.7) ? GRAND : bad.length > 1 ? TIRED : TIDY), second] };
+  const { said, diesel } = lineOf(m.id), second = told ? fresh(FAULT[told].hints).replace('{side}', m.side < 0 ? 'left' : 'right') : m.door ? 'One door is from another car. It gets on well with the others.' : fresh(HONEST);
+  return { motor: m, ask, floor: Math.min(ask, round(Math.max(dealer(m), ask * rng.range(0.72, 0.94)))), owner: fresh(OWNERS), lines: [said && (rng.chance(0.6) || diesel) ? said : fresh(dear && rng.chance(0.7) ? GRAND : bad.length > 1 ? TIRED : TIDY), second] };
 }
 
 /** nobody has to begin with more than this */

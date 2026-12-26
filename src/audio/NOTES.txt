@@ -17,6 +17,8 @@ The engines (engine-model.ts)
   So the worklet, the recordings and the other car in a race agree. `extras` gives only that, for the last slot of the recordings.
 - `cam` is a second camshaft that takes over at one speed and lets go at a lower one. `rattle` is everything loose,
   `tear` the rasp of a thin pipe from one speed on, `brap` half of the cylinders going off late while a gear goes in.
+- `diesel` is the one engine without a car of its own: the vans of the career for grown-ups have it (setCar's `own`). Hard, short pulses and a clatter on every beat,
+  with the foot off as well; no bangs, and a whistle only with a turbocharger. A browser without a live engine hears the Errand's recording instead.
 - Electric (motor-model.ts): no cylinders. A growl while the motors push, two notes that sing while they charge, a gear wheel and air on top,
   a shove when the foot goes down, and a hum of two notes when it stands. readEngine() in nodes.ts takes the speed of each motor from the
   wheels of its axle and the power from VehicleState.power (from the feet where nobody says it). As recordings: power -1 and 1 at eight speeds, and the hum in the last slot.
