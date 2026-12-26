@@ -66,8 +66,8 @@ def liner():
 
 
 def side_rail(y):
-    """profile of the padded sill under a side window: x, z from the glass inwards"""
-    xg = fl(D.gb_side(y)); z0 = D.ZB(y) + 0.006; return [(xg + dx, z0 + dz) for dx, dz in ((-0.002, -0.004), (-0.014, 0.003), (-0.030, 0.002), (-0.042, -0.006), (-0.047, -0.020), (-0.049, -0.060))]
+    """profile of the padded sill under a side window: x, z from the glass inwards; in front it stays behind the pillar, which turns inwards there"""
+    z0 = D.ZB(y) + 0.006; p, _ = side_pt(1, y, z0, 'gh'); xg = min(fl(D.gb_side(y)), p.x + (0.004 if y < 0.60 else -0.004)); return [(xg + dx, z0 + dz) for dx, dz in ((-0.002, -0.004), (-0.014, 0.003), (-0.030, 0.002), (-0.042, -0.006), (-0.047, -0.020), (-0.049, -0.060))]
 
 
 def cabin(b):
@@ -143,7 +143,8 @@ def dashboard(b):
         face_.append([(x, y0 - 0.0060, z0), (x, y0 - 0.0090, z0 - 0.050), (x, y0 - 0.0100, 0.765)]); belly.append([(x, y0 - 0.0100, 0.765), (x, y0 - 0.004, 0.748), (x, y0 + 0.030, 0.736), (x, y0 + 0.120, 0.710), (x, y0 + 0.180, 0.600)])
     for rows, want in ((far, lambda c: Vector((0, -0.4, 1))), (roll, lambda c: Vector((0, -0.7, 1))), (face_, BACK), (belly, BELOW)): sheet(b, tr(rows), rect=VINYL, ulen=0.42, want=want)
     # a black strip from the far edge of the dashboard up to the windscreen: behind it lies the painted edge of the body
-    edge = [(x, r[0][1] - 0.0300, CR - 0.0040) for x, r in zip(xs, far)]; b.grid([[(x, y, z - 0.004) for x, y, z in edge], [(x, y - 0.0015, under_glass(x, y - 0.0015, 0.990, 0.0050)) for x, y, z in edge]], 'interior').orient_last(BACK).pal(IP['black'])
+    def within(x, y, z): return x if abs(x) < 0.60 else math.copysign(min(abs(x), side_pt(1, y, max(z, D.ZB(y) - 0.012), 'gh')[0].x - 0.008), x)      # at its ends the cabin is narrower than the dashboard
+    edge = [(x, r[0][1] - 0.0300, CR - 0.0040) for x, r in zip(xs, far)]; b.grid([[(within(x, y, z), y, z - 0.004) for x, y, z in edge], [(q, y - 0.0015, under_glass(q, y - 0.0015, 0.990, 0.0050)) for x, y, z in edge for q in (within(x, y, 0.990),)]], 'interior').orient_last(BACK).pal(IP['black'])
     # ---- hood: one round arch over the three dials
     a, z0, h1 = 0.1800, 0.8660, 0.1450; n = 30; yq = BY - 0.002
     arch = lambda d: [(-(a + d), z0)] + [((a + d) * -math.copysign(abs(math.cos(t)) ** 0.90, math.cos(t)), z0 + 0.012 + (h1 - 0.012 + d) * math.sin(t) ** 0.90) for t in np.linspace(0, math.pi, n)] + [(a + d, z0)]

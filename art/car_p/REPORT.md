@@ -4,9 +4,9 @@ Written by `tools/report.py` after a build.
 
 | file | triangles | size |
 | --- | --- | --- |
-| `car.glb` | 194,796 | 5.51 MB |
-| `car_lod1.glb` | 36,458 | 1.36 MB |
-| `car_lod2.glb` | 12,112 | 0.61 MB |
+| `car.glb` | 194,814 | 5.51 MB |
+| `car_lod1.glb` | 36,456 | 1.36 MB |
+| `car_lod2.glb` | 12,113 | 0.61 MB |
 | `car_proxy.glb` | 380 | 0.02 MB |
 | `tex/` | | 1.33 MB |
 | all | | 8.83 MB |
@@ -25,5 +25,5 @@ Written by `tools/report.py` after a build.
 
 ## Triangles per part (full model)
 
-body 28,293, bonnet 8,456, bootlid 7,845, door_FL 5,917, door_FR 5,917, bumper_F 9,085, bumper_R 3,511, mirror_L 958, mirror_R 958, spoiler 2,950, glass 5,493, lamps 9,132, lamps_glass 3,972, interior 36,319, steering_wheel 3,832, hands 4,876, needle_rpm 116, needle_speed 116, wheel_FL 8,144, wheel_FR 8,144, wheel_RL 8,144, wheel_RR 8,144, caliper_FL 248, caliper_FR 248, caliper_RL 248, caliper_RR 248, wiper_L 444, wiper_R 444, underbody 4,876, crew_driver 2,468, crew_codriver 2,480, lplate_F 544, lplate_R 544, pods 4,496, vent 216, cage 6,106, flap_FL 216, flap_FR 216, flap_RL 216, flap_RR 216
+body 28,294, bonnet 8,456, bootlid 7,845, door_FL 5,914, door_FR 5,922, bumper_F 9,090, bumper_R 3,508, mirror_L 958, mirror_R 958, spoiler 2,950, glass 5,496, lamps 9,136, lamps_glass 3,976, interior 36,321, steering_wheel 3,832, hands 4,876, needle_rpm 116, needle_speed 116, wheel_FL 8,144, wheel_FR 8,144, wheel_RL 8,144, wheel_RR 8,144, caliper_FL 248, caliper_FR 248, caliper_RL 248, caliper_RR 248, wiper_L 444, wiper_R 444, underbody 4,876, crew_driver 2,468, crew_codriver 2,480, lplate_F 544, lplate_R 544, pods 4,496, vent 216, cage 6,106, flap_FL 216, flap_FR 216, flap_RL 216, flap_RR 216
 
