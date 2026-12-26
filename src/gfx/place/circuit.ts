@@ -36,7 +36,26 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 }
 `;
 
+/**
+ * The same the other way round: a road that is hard where it comes from, and here loose on some stretches and on the longer way. Two of its materials (they may be the same one)
+ * make up the loose part; `curb` metres of drain or bank beside its tar are left out, for a circuit has none; `after` is a line of the place's own for the colour of the loose part.
+ */
+export const loosened = (road: string, { layers: [a, b], curb = 0, after = '' }: { layers: readonly [number, number]; curb?: number; after?: string }): string => `${renamed(road)}
+float bareEarth = 0.0;
+void groundWeights${PARAMS} {
+  float grain = vnoise(xz * 6.3) - 0.5, near = rocky + (n2 - 0.5) * 0.10 + grain * 0.05, edge = e + (n2 - 0.5) * 0.45 + (n1 - 0.5) * 0.35 + grain * 0.25;
+  bareEarth = smoothstep(0.11, 0.25, near) * (1.0 - smoothstep(0.44, 0.58, near)) * (d > 99.0 || d < -99.0 || e > 2.0 ? 1.0 : 1.0 - smoothstep(-0.10, 0.30, edge) * step(rocky, 0.27) );
+  plainWeights(w, puddle, d, e > 0.0 ? e + ${curb.toFixed(2)} : e, wetMask, canopy, rocky * (1.0 - bareEarth), growth, N, xz, n1, n2, n3);
+  float loose = saturate(0.35 + 0.6 * smoothstep(0.36, 0.72, n1 * 0.55 + n2 * 0.45) + grain * 0.5); for (int i = 0; i < LAYERS; i++) w[i] *= 1.0 - bareEarth; w[${a}] += bareEarth * (1.0 - loose); w[${b}] += bareEarth * loose;
+}
+#define PAINT
+void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3 N, float n1, float n2, float n3, float dist) {
+  vec2 xz = world.xz; if (bareEarth < 0.5) { plainPaint(c, r, d, e > 0.0 ? e + ${curb.toFixed(2)} : e, world, N, n1, n2, n3, dist); return; }
+  float off = (abs(d) - 1.0) / 0.7, track = d > 99.0 || d < -99.0 ? 0.0 : exp(-off * off); c *= mix(0.84, 1.10, vnoise(xz * 0.45 + 9.0)) * (1.0 - 0.12 * track); ${after}
+}
+`;
+
 /** Everything that stands beside a circuit is a model called like itself; animals are drawn by src/gfx/animals */
-export const layCircuit: NonNullable<LaterLook['lay']> = (p, add, _, rng) => { if (!/^(moose|kangaroo|roo_mum|beast:.*)$/.test(p.type)) add(p.type, p.x, p.y, p.z, p.yaw, rng.next()); };
+export const layCircuit: NonNullable<LaterLook['lay']> = (p, add, _, rng) => { if (!/^(moose|kangaroo|roo_mum|beast:.*|own:.*)$/.test(p.type)) add(p.type, p.x, p.y, p.z, p.yaw, rng.next()); };
 /** from how far one sees what every circuit has */
 export const SEEN = { stand: 900, tyres: 320, joker: 700, people: 420, rest: 500 };

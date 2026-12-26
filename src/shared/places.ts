@@ -68,6 +68,16 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { croc_noon: ['Hot and dusty', 'sun'] },
     surface: Surface.Tarmac, above: 290, tyres: 'gravel', springs: 1, gears: -1, echo: [0.35, 0.16, 1500], woods: 0.05, bed: 'outback',
   },
+  turnip: {
+    name: 'Turnip Market', country: 'Rallycross', line: 'Round and round the market. Petals, lanterns and one big turnip.', cup: 'Turnip Cup',
+    looks: { turnip_spring: ['Cherry blossom', 'cloudsun'] },
+    surface: Surface.Tarmac, above: 540, tyres: 'gravel', springs: 1, gears: -1, echo: [0.4, 0.14, 1700], woods: 0.4, crowns: 0.6, bed: 'sakura', heard: { clip: 'sakura-bell' },
+  },
+  globe: {
+    name: 'Snow Globe', country: 'Rallycross', line: 'Round the biggest tree of all, and right through a workshop.', cup: 'Snow Cup',
+    looks: { globe_night: ['Snowy night', 'snow'] },
+    surface: Surface.Snow, above: 260, tyres: 'snow', springs: -1, gears: -1, echo: [0.4, 0.08, 1000], woods: 0.6, bed: 'noel', heard: { clip: 'noel-bells', rate: [0.96, 1] },
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

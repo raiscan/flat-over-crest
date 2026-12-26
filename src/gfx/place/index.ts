@@ -15,6 +15,7 @@ import type { AirLook, GroundLook } from '../roads.ts';
 import type { Veil } from '../veil.ts';
 import { coast } from './coast.ts';
 import { croc } from './croc.ts';
+import { globe } from './globe.ts';
 import { island } from './island.ts';
 import { lava } from './lava.ts';
 import { moose } from './moose.ts';
@@ -23,6 +24,7 @@ import { outback } from './outback.ts';
 import { sakura } from './sakura.ts';
 import { savanna } from './savanna.ts';
 import { soggy } from './soggy.ts';
+import { turnip } from './turnip.ts';
 
 /** Something only this place has: a sea, lava, fairy lights, petals. Made once, when its place is loaded for the first time; that is when it asks for its programs (tools/shaders.ts looks for them there), and it keeps them */
 export interface Extra extends Partial<Drawable> {
@@ -53,5 +55,5 @@ export interface LaterLook {
   /** where one drives so fast that things must be seen earlier: how many times as far as usual, by the beginning of the name of a bush or a stone (src/gfx/flora.ts) */ sight?: Record<string, number>;
   /** the grass at the roadside is that of another place; lane = it also grows down the middle of the road */ cover?: { as: OldPlace; lane?: boolean };
 }
-export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc };
+export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip, globe };
 export const lateLook = (place: string): LaterLook | undefined => LATE[place as LaterPlace];
