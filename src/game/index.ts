@@ -37,6 +37,7 @@ import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
+import { Laps } from './laps.ts';
 import { GameInput, neutral } from './input.ts';
 import { PadBook } from './pads.ts';
 import { keep, putAway } from './keep.ts';
@@ -184,6 +185,7 @@ class Rally {
   private skipped = 0;
   private clock = 0;
   private ticks = 0;
+  /** on a circuit: laps and joker of the player */ private laps: Laps | null = null;
   private resetAt = 0; /** seconds left until one is put back after a big crash on a lap */ private dazed = 0; /** the parts of a lap that are still to come: each says its name when one gets there */ private parts: [s: number, name: string][] = [];
   /** times put back on the road in this run */
   private rescues = 0;
@@ -644,7 +646,7 @@ class Rally {
     this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; this.parts = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
     this.rescue.clear();
     this.topSpeed = this.airDistance = this.longestJump = this.rumbleHit = this.rumbleLight = this.rumbleAt = 0;
-    this.splitTimes.length = 0;
+    this.splitTimes.length = 0; this.laps = stage.road.lap ? new Laps(stage) : null;
     const test = this.job ? testOf(this.job) : undefined; this.lesson = test ? new Lesson(test.goal) : null; this.vehicle!.setAids(this.aids);
     this.results = null;
     this.replayCut = false;
@@ -849,6 +851,7 @@ class Rally {
         this.splitTimes.push(crossing);
         this.split(index, crossing, false);
       }
+      const news = this.laps?.step(car); if (news === 'joker') this.ui.toast('Joker done!'); else if (news) this.ui.toast(this.laps!.lap < this.laps!.of ? `Lap ${this.laps!.lap} of ${this.laps!.of}` : this.laps!.jokers ? 'Last lap!' : 'Last lap! Take the joker!');
       if (this.hired && this.owned?.strain.news.length && this.clock >= this.newsAt) { const f = this.owned.strain.news.shift()!; this.ui.toast(BREAKS[f]); this.newsAt = this.clock + 1.8; if (f === 'exhaust') this.applyVolumes(); }
       const there = this.lesson?.step(STEP, car.s - stage.road.length, speed, text => this.ui.toast(text));
       if (there === 'there') { this.finish(this.clock); return; }
@@ -877,7 +880,7 @@ class Rally {
     const car = this.vehicle!.state, { stage: { road }, ground } = this.current!;
     if (this.dazed && (this.dazed = Math.max(0, this.dazed - STEP)) === 0 && (car.speed < 16 || car.upsideDown)) { this.resetCar('Off you go again!'); return; }
     const at = clamp(Math.round(car.s - road.s0), 0, road.count - 1);
-    const on = car.d >= -road.halfL[at] && car.d <= road.halfR[at];
+    const lane = car.joker && this.current!.stage.joker || road, on = car.d >= -lane.halfL[at] && car.d <= lane.halfR[at];
     if (on && !car.upsideDown && car.airTime === 0) this.resetAt = car.s;
     this.timeOff = on ? 0 : this.timeOff + STEP; if (this.timeOff > 2.5) this.remark('offroad');
     const parking = this.lesson?.goal === 'stop' && car.s > road.length - 60; // there one may well have to go back a little
@@ -901,7 +904,7 @@ class Rally {
   }
 
   private finish(time: number, pose = this.vehicle!.state): void {
-    const { stage } = this.current!, spec = stage.spec, record = this.record;
+    const { stage } = this.current!, spec = stage.spec, record = this.record, late = this.laps?.penalty ?? 0; if (late) { this.ui.penalty(late, 'No joker'); time += late; }
     this.clock = time;
     this.phase = 'finished';
     while (this.splitTimes.length < stage.splits.length) this.splitTimes.push(time);
@@ -911,7 +914,7 @@ class Rally {
     const { job } = this, medals = roadMedals(stage.medals, this.activeReal), medal = job ? null : awardMedal(time, medals), isRecord = !job && (!record || time < record.best);
     const fixed = STAGES.findIndex(s => s.id === spec.id);
     this.results = {
-      spec, time, penalty: 0, medal, medals,
+      spec, time, penalty: late, medal, medals,
       splits: this.splitTimes.map((split, i) => ({ time: split, delta: record?.splits[i] === undefined ? NaN : split - record.splits[i] })),
       against: record ? 'best' : 'none', previousBest: record?.best ?? null, record: isRecord,
       topSpeed: this.topSpeed, longestJump: this.longestJump, next: fixed < 0 ? null : STAGES[fixed + 1] ?? null, reward: null,

@@ -8,10 +8,10 @@ import { island } from './island.ts';
 const { Gravel } = Surface;
 /** Soggy Bottom: a bowl in the fields. A short straight into a corner that is too tight for five, a hump, and mud round the back; the longer way goes past the duck pond */
 export const SOGGY = circuit({
-  length: 1000, start: [-15, 97], half: 5.4, grid: 6.6,
-  bends: [[143, 97, 24], [143, 1, 26], [12, 9, 22], [63, -73, 20], [-5, -111, 38], [-125, -95, 34], [-132, -28, 24], [-74, 14, 22], [-153, 47, 18], [-146, 97, 18]],
-  loose: [[190, 480, Gravel], [670, 900, Gravel]], humps: [[560, 13, 1.15]],
-  joker: { from: 84, to: 312, by: [[142, 119], [166, 104], [174, 48], [166, -6], [140, -21], [100, -14]], half: 4.2 },
+  length: 1000, laps: 4, start: [-28, 100], half: 5.8, grid: 6.8,
+  bends: [[146, 100, 32], [146, -4, 38], [22, 6, 32], [72, -84, 34], [-10, -122, 64], [-128, -100, 46], [-134, -22, 46], [-94, 20, 30], [-160, 52, 30], [-152, 100, 30]],
+  loose: [[190, 470, Gravel], [670, 900, Gravel]], humps: [[584, 13, 1.05]],
+  joker: { from: 78, to: 330, out: 17, ease: 62, half: 4.4 },
   splits: [330, 660], names: [[0, 'The Bowl']],
 });
 /** metres from the middle of the bowl, longer than wide like the track */

@@ -5,6 +5,8 @@ import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
 import { buildLand } from './land.ts';
 import { writeNotes } from './notes.ts';
+import { overLaps } from './circuit.ts';
+import { LATER, type Later } from './places.ts';
 import { RUNS, choosePlan, drawnRoad, isDrawn, tryRoute, type Candidate } from './plan.ts';
 import { dress } from './props.ts';
 import { Collector, scatter } from './scatter.ts';
@@ -86,5 +88,6 @@ async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress
   const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out), sown = out.mark(); if (set.yards.round.length || set.yards.along.length) pave(terrain, stage.road, set.yards, carver.n1, carver.n2);
   say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
-  stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready'); return stage;
+  stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready');
+  const lane = plan.branches.find(b => b.to !== undefined); return lane ? overLaps(stage, lane, (LATER[spec.place as keyof typeof LATER] as Later).circuit!.plan.laps) : stage;
 }

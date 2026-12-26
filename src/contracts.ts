@@ -88,6 +88,8 @@ export interface RoadData {
   halfR: Float32Array;
   /** Surface id of the running surface */
   surface: Uint8Array;
+  /** a circuit: so many metres are one lap, and the road lies there as often as it is driven, one lap after the other in the same place */
+  lap?: number;
 }
 
 /**
@@ -209,6 +211,8 @@ export interface PaceNote {
 export interface StageData {
   spec: StageSpec;
   road: RoadData;
+  /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre) */
+  once?: RoadData; joker?: RoadData;
   terrain: TerrainData;
   scatter: ScatterGroup[];
   props: PropPlacement[];
@@ -304,6 +308,7 @@ export interface VehicleState {
   wheels: [WheelState, WheelState, WheelState, WheelState];
   /** m/s along the car's nose */
   speed: number;
+  /** on a circuit: it is on the longer way round (`s` and `d` are of that road then) */ joker?: boolean;
   rpm: number;
   /** what the engine is really being asked for, after traction control and gear changes, 0..1 */
   throttle: number;

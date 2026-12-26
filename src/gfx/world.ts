@@ -89,6 +89,7 @@ export class World implements WorldView {
   private driven: Settings['car'] | null = null;
   private wanted: Settings['car'] = 'vesper';
   async load(stage: StageData, ground: Ground, progress: (done: number, label: string) => void) {
+    if (stage.once) stage = { ...stage, road: stage.once }; // however often it is driven, a circuit is built once
     const turn = this.turn, r = this.r, wanted = () => { if (turn !== this.turn) throw new Overtaken(stage.spec.id); };
     for (const x of this.extras) { for (const v of x.veils ?? []) r.veils.splice(r.veils.indexOf(v) >>> 0, 1); x.unload(); } this.extras.length = 0;
     const place = stage.spec.place; this.plant(place); if (place !== this.road) { this.before = this.road; this.road = place; } // nothing of the stage before is drawn any more; and even if this one is given up, it may still be at work with its plants
