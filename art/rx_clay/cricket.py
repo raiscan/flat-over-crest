@@ -1,5 +1,5 @@
 """Twigg Cricket in clay: an open buggy of tubes for one. Only its stance is an insect's: long arms at the back whose knees stand up beside the driver. python3 cricket.py [cell]"""
-from kit import *
+from claykit import *
 
 YW, XW, R, W = .975, (.695, .665), (.262, .302), (.170, .260)
 # ---- the only smooth piece: a short nose

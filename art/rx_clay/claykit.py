@@ -2,7 +2,7 @@
 Metres; x right, y nose, z up, origin on the ground in the middle of the wheelbase."""
 import os, sys, time
 import numpy as np
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'shell'))
+_HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(_HERE, '..', 'shell'))
 from skin import *
 
 PI = np.pi
@@ -113,12 +113,12 @@ def farm(r, w, rim, n=17, deep=.055):
     return out
 
 
-def rim(R, w, dish, holes=None, nuts=4, cap=None, bead=.012):
+def rim(R, w, dish, holes=None, nuts=4, cap=None, bead=.012, fine=24):
     """a wheel for the right side. dish: (radius as a part of R, way outwards as a part of w/2) from the middle to the rim; holes: (how many, radius of their middles, half height, half width as an angle, how square, first angle), all as parts of R;
     cap: (radius, height) of the cap on the hub"""
     h = w / 2; q, o = np.array(dish, float).T; out = lambda x: np.interp(x, q, o) * h; M = []
     M.append(('rim', lathe([(R + .004, h * .86), (R - .002, h * .93), (R - bead, h * .90), (R - bead - .006, h * .70), (R - bead - .010, h * float(o[-1])), (R - bead - .010, -h * .75), (R + .004, -h * .86)], (0, 0, 0), 0, 72)))
-    hn, rc, hh, ha, sq, a0 = holes or (1, .7, 0, 0, 2, 0); N = hn * 24 if holes else 72; A = 2 * PI * np.arange(N) / N; far = 1 - (bead + .010) / R; IN, OUT = [], []
+    hn, rc, hh, ha, sq, a0 = holes or (1, .7, 0, 0, 2, 0); N = hn * fine if holes else 3 * fine; A = 2 * PI * np.arange(N) / N; far = 1 - (bead + .010) / R; IN, OUT = [], []
     for a in A:
         p = (a * hn / (2 * PI) + .5) % 1 - .5; p = p * 2 * PI / hn; s = hh * max(0, 1 - abs(p / ha) ** sq) ** (1 / sq) if holes and abs(p) < ha else 0; IN.append(rc - s); OUT.append(rc + s)
     def sheet(lo, hi, n=7):
@@ -140,28 +140,33 @@ def wheels4(add, xw, yw, r, w, R, style, n=30, make=tyre):
 
 
 # ------------------------------------------------------------------ what every car carries
-def lamp_round(add, at, look, r, both=True, bezel=.012, high=.35, ring='chrome', lens='eye', deep=.05, key='lamps'):
-    """a round lamp in a ring; look: where it looks"""
+def lamp_round(add, at, look, r, both=True, bezel=.012, high=.35, ring='chrome', lens='eye', deep=.05, key='lamps', real=False):
+    """a round lamp in a ring; look: where it looks; real: with a bowl, a bulb and clear glass, and tail lamps in two parts"""
     tw = twin if both else (lambda m: m); z = np.array(look, float); put = lambda k, m: add(key + '/' + k, tw(aim(m, z, at)))
-    put(ring, lathe([(r + bezel * .8, -deep), (r + bezel, -.002), (r + bezel * .8, .006), (r + bezel * .4, .009), (r, .006), (r - .002, -.004)], (0, 0, 0), 2, 48)); put('lampbed', lathe([(r, .000), (r * .84, -.003), (.001, -.003)], (0, 0, 0), 2, 40)); put(lens, dome(r * .86, r * high, -.004))
+    put(ring, lathe([(r + bezel * .8, -deep), (r + bezel, -.002), (r + bezel * .8, .006), (r + bezel * .4, .009), (r, .006), (r - .002, -.004)], (0, 0, 0), 2, 32 if real else 48))
+    if real and lens == 'eye':
+        put('lampbed', lathe([(r * .99, .002), (r * .93, -.014), (r * .78, -.028), (r * .5, -.040), (.012, -.046)], (0, 0, 0), 2, 32)); put('lamp_head', moved(egg((0, 0, 0), r * .34, r * .34, r * .26, 16, 9), (0, 0, -.022))); return put('eye', dome(r * .985, r * .26, .001, 32, 6))
+    if real and lens == 'taillamp': return put('taillamp', lathe([(r * .92 * np.sin(q), r * high * np.cos(q) - .004) for q in np.linspace(PI / 2, .72, 5)], (0, 0, 0), 2, 28)), put('lamp_brake', lathe([(max(1e-4, r * .92 * np.sin(q)), r * high * np.cos(q) - .004) for q in np.linspace(.72, 0, 5)], (0, 0, 0), 2, 28))
+    if real: return put(lens, dome(r * .90, r * high, -.004, 24, 6))
+    put('lampbed', lathe([(r, .000), (r * .84, -.003), (.001, -.003)], (0, 0, 0), 2, 40)); put(lens, dome(r * .86, r * high, -.004))
 
 
 def mirror(add, at, foot, size=(.078, .034, .050), round_=False):
     """both door mirrors on their arms"""
-    a, b, c = size; add('mirror/paint', twin(slab(rrect(a, c, min(a, c) * (.95 if round_ else .45), 6), b * 2, frame(at, (1, 0, 0), (0, 0, 1)), .010))); add('mirror/mirror', twin(slab(rrect(a * .86, c * .84, min(a, c) * .75 * (1 if round_ else .5), 6), .004, frame(np.array(at) - (0, b + .001, 0), (1, 0, 0), (0, 0, 1)), .001))); add('mirror/trim', twin(tube([foot, (np.array(foot) + at) / 2 + (0, 0, .012), np.array(at) + (-a * .6, .006, -c * .3)], .008, 8)))
+    a, b, c = size; add('mirror_?/paint', twin(slab(rrect(a, c, min(a, c) * (.95 if round_ else .45), 6), b * 2, frame(at, (1, 0, 0), (0, 0, 1)), .010))); add('mirror_?/mirror', twin(slab(rrect(a * .86, c * .84, min(a, c) * .75 * (1 if round_ else .5), 6), .004, frame(np.array(at) - (0, b + .001, 0), (1, 0, 0), (0, 0, 1)), .001))); add('mirror_?/trim', twin(tube([foot, (np.array(foot) + at) / 2 + (0, 0, .012), np.array(at) + (-a * .6, .006, -c * .3)], .008, 8)))
 
 
 def flaps(add, xw, yw, r, wide, high=.27, low=.055, back=None, y=None):
     """a rubber flap behind every wheel; y: its place along the car, front and rear"""
     tall = high
     for i, s in enumerate((1, -1)):
-        high = tall[i] if isinstance(tall, tuple) else tall; yy = y[i] if y else s * yw - r - .055; x = xw if not isinstance(xw, tuple) else xw[i]; w = wide if not isinstance(wide, tuple) else wide[i]; add('flap/trim', twin(turned(slab(rrect(w, high / 2, .014, 3), .008, frame((x, yy, low + high / 2), (1, 0, 0), (0, 0, 1)), .002), -.10, (1, 0, 0), (x, yy, low + high))))
+        high = tall[i] if isinstance(tall, tuple) else tall; yy = y[i] if y else s * yw - r - .055; x = xw if not isinstance(xw, tuple) else xw[i]; w = wide if not isinstance(wide, tuple) else wide[i]; add('flap_%s?/flap' % 'FR'[i], twin(turned(slab(rrect(w, high / 2, .014, 3), .008, frame((x, yy, low + high / 2), (1, 0, 0), (0, 0, 1)), .002), -.10, (1, 0, 0), (x, yy, low + high))))
 
 
-def tow(add, at, d, size=.045, side=(1, 0, 0)):
+def tow(add, at, d, size=.045, side=(1, 0, 0), key=None):
     """a strap to pull it out of the gravel; d: where it points"""
     at, d, u = np.array(at, float), unit(d), unit(side); t = np.linspace(-.35, PI + .35, 15); m = [at + d * (size * .5 + size * np.sin(a)) + u * size * .62 * np.cos(a) for a in t]; n = np.cross(d, u)
-    add('tow/red', rings([[p + n * .014 * s + unit(p - at - d * size * .5) * .004 * k for s, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for p in m], caps=True))
+    add((key or ('bumper_F' if d[1] > 0 else 'bumper_R')) + '/red', rings([[p + n * .014 * s + unit(p - at - d * size * .5) * .004 * k for s, k in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for p in m], caps=True))
 
 
 def figure(hip, chest, head, hand, knee, foot, h=.014, shoulder=.185, lean=0.0):
@@ -218,8 +223,8 @@ def outward(m):
 def build(name, body, bits, poses=None, cell=.010, F=None, turns=(0, 33)):
     """writes work/<name>.npz, and work/<name>_<pose>.npz for every pose"""
     t = time.time(); h = float(sys.argv[1]) if len(sys.argv) > 1 else cell; P = {('body/' + k): [v] for k, v in body(h).items()} if body else {}
-    bits(lambda k, *m: P.setdefault(k, []).extend(map(outward, m))); os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % name, P)
-    for k, mv in (poses or {}).items(): save(HERE + '/work/%s_%s.npz' % (name, k), posed(P, mv))
+    bits(lambda k, *m: P.setdefault(k, []).extend(map(outward, m))); os.makedirs(_HERE + '/work', exist_ok=True); save(_HERE + '/work/%s.npz' % name, P)
+    for k, mv in (poses or {}).items(): save(_HERE + '/work/%s_%s.npz' % (name, k), posed(P, mv))
     if F: print(name + ':', air(F, P, turns))
     A = np.concatenate([m[0] for v in P.values() for m in v]); S = P.get('body/paint', [(A,)])[0][0]; n = lambda f: sum(len(m[1]) for k, v in P.items() if f(k) for m in v)
     print('%s: body %.2f long %.2f wide %.2f high; with everything %.2f x %.2f x %.2f, y %.2f to %.2f, lowest %.3f; %d triangles (body %d, wheels %d); %.0f s' % (name, *np.ptp(S, 0)[[1, 0]], S[:, 2].max(), *np.ptp(A, 0)[[1, 0]], A[:, 2].max(), A[:, 1].min(), A[:, 1].max(), A[:, 2].min(), n(lambda k: 1), n(lambda k: k.startswith('body')), n(lambda k: k.startswith('wheel')), time.time() - t))

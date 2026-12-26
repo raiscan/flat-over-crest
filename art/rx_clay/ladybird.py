@@ -1,5 +1,5 @@
 """Folk Ladybird in clay: round, with its flat four in the tail; the engine lid is split like the wing cases of a ladybird about to fly. python3 ladybird.py [cell]"""
-from kit import *
+from claykit import *
 
 YW, XW, R, W = 1.200, (.650, .690), .322, (.195, .235)
 NOSE, TAIL, BELT = 1.930, -2.060, .965
@@ -45,11 +45,12 @@ def shut(x, y, z): f = join(middle(x, y, z), wings(x, y, z), .010); f = sunk(f, 
 def F(x, y, z): f = carve(shut(x, y, z), BAY(x, y, z), .014); return carve(f, WELL(x, y, z, f), .012)
 
 
-def body(h):
+def body(h, real=False):
     b = Body(F, (-2.12, 1.98, .90, .17, 1.45), h); up = lambda x, y, z: z > 1.0
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, up); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .014, up)
     b.mark('dark', lambda x, y, z: MOUTH(x, y, z) - .009, lambda x, y, z: (y > 1.55) & (x < .36) & (z < .56)); b.mark('dark', lambda x, y, z: BAY(x, y, z) - .006, lambda x, y, z: (y < -1.35) & (x < .42)); b.mark('dark', lambda x, y, z: WELL(x, y, z, shut(x, y, z)) - .004)
-    b.mark('white', lambda x, y, z: poly(y, z, rrect(.225, .165, .03) + np.array((.085, .590)), 0), lambda x, y, z: (x > .5) & near(y, -.35, .50) & near(z, .36, .80))
+    if real: b.mark('hole', lambda x, y, z: np.hypot(x - EYE[0], z - EYE[2]) - .098, lambda x, y, z: (y > 1.82) & (x > .45))
+    else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.225, .165, .03) + np.array((.085, .590)), 0), lambda x, y, z: (x > .5) & near(y, -.35, .50) & near(z, .36, .80))
     L = b.line; L(lambda x, y, z: middle(x, y, z) - wings(x, y, z), lambda x, y, z: (x > .25) & (z > .24) & (z < .90) & (np.abs(y) > .3), .0035)      # the seam between wing and body
     L(lambda x, y, z: DOOR(y, z), lambda x, y, z: (x > .28) & near(y, -.45, .62) & (SCREEN(x, y, z) > .02) & (middle(x, y, z) < wings(x, y, z) - .002)); L(lambda x, y, z: np.maximum(np.maximum(x - .150 - .245 * np.sqrt(np.clip((1.80 - y) / 1.05, 0, 1)), y - 1.735), .735 - y - .02 * (x / .4) ** 2), lambda x, y, z: (z > .5) & near(y, .60, 1.78) & (x < .46)); return b.done()
 
@@ -74,21 +75,24 @@ def engine(add):
     add('engine/metal', twin(tube([(.088, -1.95, .315), (.088, -2.06, .325), (.092, -2.250, .345)], (.030, .034, .043), 24))); add('engine/dark', twin(aim(lathe([(.036, 0), (.0002, .001)], (0, 0, 0), 2, 20), (.004, -.19, .020), (.092, -2.2515, .3452))))
 
 
-def bits(add):
-    wheels4(add, XW, YW, R, W, .200, dict(dish=[(0, .30), (.26, .30), (.36, .20), (.62, .36), (.88, .28), (1, .10)], holes=(7, .64, .130, .235, 2.0, 0), nuts=5, cap=(.040, .024))); flaps(add, (.655, .690), YW, R, (.10, .12), high=.27, low=.055)
-    c = case(); add('lid/paint', twin(c)); engine(add)
+WHEEL = dict(dish=[(0, .30), (.26, .30), (.36, .20), (.62, .36), (.88, .28), (1, .10)], holes=(7, .64, .130, .235, 2.0, 0), nuts=5, cap=(.040, .024))
+
+
+def bits(add, real=False):
+    wheels4(add, XW, YW, R, W, .200, WHEEL); flaps(add, (.655, .690), YW, R, (.10, .12), high=.27, low=.055)
+    c = case(); add('bootlid/paint', twin(c)); engine(add)
     s_ = outline(lambda a, b: np.maximum(np.abs(a) - lid_edge(b), np.abs(b - (LID_TOP + LID_FOOT) / 2) - (LID_TOP - LID_FOOT) / 2), (0, .67), 200); add('body/trim', seal(shut, s_, -1.5, -1, .0125))      # rubbers round the engine bay and the screens
     for f, y, look in ((REAR, -.8, -1), (SCREEN, .25, 1)): add('body/trim', seal(middle, outline(lambda a, b: f(a, y, b) - .005, (0, 1.12), 160), y, look, .0125))
     # eyes with lids, a cooler behind the smile
-    p, z = EYE + (0, .004, 0), unit(LOOK); lamp_round(add, p, z, .100, deep=.03, bezel=.014); a = np.linspace(.30, PI - .30, 25); X = unit(np.cross(z, (0, 0, 1))); Y = np.cross(X, z); w = .25 + .75 * np.maximum(0, np.sin((a - .30) / (PI - .60) * PI)) ** .6
+    p, z = EYE + (0, .004, 0), unit(LOOK); lamp_round(add, p, z, .100, deep=.03, bezel=.014, real=real); a = np.linspace(.30, PI - .30, 25); X = unit(np.cross(z, (0, 0, 1))); Y = np.cross(X, z); w = .25 + .75 * np.maximum(0, np.sin((a - .30) / (PI - .60) * PI)) ** .6
     add('lamps/paint', twin(rings([[p + X * r * np.cos(b) + Y * r * np.sin(b) + z * (d * k) for b, k in zip(a, w)] for r, d in ((.114, -.03), (.117, .034), (.121, .038), (.125, .032), (.125, -.03))], closed=False)))      # a brow over each eye
     # three spots of light on every back wing, one in the middle of the back
-    for x, zz, r, k in ((.590, .640, .036, 'taillamp'), (.650, .555, .030, 'amber'), (.545, .553, .028, 'taillamp')): f, n = seat(rear, (x, -1.95, zz)); lamp_round(add, f, n * (1, 1, .5), r, lens=k, bezel=.007)
-    p, n = seat(front, (.575, 1.93, .475)); lamp_round(add, p, n, .030, lens='amber', bezel=.007); p, n = seat(rear, (.570, -2.04, .400)); lamp_round(add, p, n, .020, lens='white', bezel=.006)
+    for x, zz, r, k in ((.590, .640, .036, 'taillamp'), (.650, .555, .030, 'amber'), (.545, .553, .028, 'taillamp')): f, n = seat(rear, (x, -1.95, zz)); lamp_round(add, f, n * (1, 1, .5), r, lens=k, bezel=.007, real=real)
+    p, n = seat(front, (.575, 1.93, .475)); lamp_round(add, p, n, .030, lens='amber', bezel=.007, real=real); p, n = seat(rear, (.570, -2.04, .400)); lamp_round(add, p, n, .020, lens='white', bezel=.006, real=real)
     # gutter over the door, handle, mirrors, wipers, tow loops, a bar before the engine
     add('body/chrome', twin(edge(middle, [(.6, float(GY(t)), float(GZ(t))) for t in np.linspace(0, 8, 60)], .0065, .004)))
-    add('body/chrome', twin(edge(F, [(.7, y, .890) for y in np.linspace(-.300, -.190, 6)], .008, .013))); mirror(add, (.800, .500, 1.075), (.622, .500, .985), (.066, .028, .054), True)
-    for x in (.02, .36): add('body/trim', edge(F, [(x - .34 * k + .02, .80 - .06 * k, 1.000 + .075 * k) for k in np.linspace(0, 1, 9)], .0045, .009, 6))
+    add('door_F?/chrome', twin(edge(F, [(.7, y, .890) for y in np.linspace(-.300, -.190, 6)], .008, .013))); mirror(add, (.800, .500, 1.075), (.622, .500, .985), (.066, .028, .054), True)
+    for x in () if real else (.02, .36): add('wiper/trim', edge(F, [(x - .34 * k + .02, .80 - .06 * k, 1.000 + .075 * k) for k in np.linspace(0, 1, 9)], .0045, .009, 6))
     tow(add, (0, 1.80, .295), (0, 1, 0), .055); tow(add, (.33, -1.93, .300), (0, -1, 0), .055); add('bumper_R/metal', tube([(-.50, -1.93, .43), (-.47, -2.05, .43), (-.40, -2.155, .43), (.40, -2.155, .43), (.47, -2.05, .43), (.50, -1.93, .43)], .019, 14), twin(tube([(.26, -2.150, .43), (.26, -1.98, .30)], .014, 10)))
 
 

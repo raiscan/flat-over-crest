@@ -1,5 +1,5 @@
 """Wade Cabbage in clay: a tall round cab with wings of their own, veins like a leaf's pressed lightly into its bonnet, and front wheels that turn almost sideways. python3 cabbage.py [cell]"""
-from kit import *
+from claykit import *
 
 YW, XW, R, W = 1.425, .725, .330, .205
 NOSE, TAIL, BELT = 2.100, -2.330, 1.060

@@ -1,5 +1,5 @@
 """Norrbo Flatpack in clay: a big square estate of the 1980s with flat parcels on its roof, which it loses one by one. python3 flatpack.py [cell]"""
-from kit import *
+from claykit import *
 
 YW, XW, R, W = 1.325, .742, .325, .220
 NOSE, TAIL, BELT = 2.150, -2.500, .930
@@ -34,31 +34,35 @@ def whole(x, y, z):
 def F(x, y, z): f = whole(x, y, z); return carve(f, WELL(x, y, z, f), .012)
 
 
-def body(h):
+def body(h, real=False):
     b = Body(F, (-2.56, 2.20, .91, .16, 1.48), h)
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, lambda x, y, z: z > .95); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .013, lambda x, y, z: z > .95); b.mark('dark', lambda x, y, z: BOX(x, y, z) - .004, lambda x, y, z: (y > 1.95) & near(z, .55, .80))
     b.mark('trim', lambda x, y, z: COLUMN(x, y, z) - .004, lambda x, y, z: (y < -2.25) & (x > .40) & near(z, .50, 1.38))
-    for i, k in enumerate(('taillamp', 'amber', 'white', 'taillamp', 'taillamp')): b.mark(k, lambda x, y, z, i=i: np.maximum(COLUMN(x, y, z) + .009, np.abs(z - .628 - .1575 * i) - .068), lambda x, y, z: (y < -2.25) & (x > .40) & near(z, .53, 1.36))      # a bookcase with five shelves
+    for i, k in enumerate(('taillamp', 'amber', 'white', 'brakelamp' if real else 'taillamp', 'taillamp')): b.mark(k, lambda x, y, z, i=i: np.maximum(COLUMN(x, y, z) + .009, np.abs(z - .628 - .1575 * i) - .068), lambda x, y, z: (y < -2.25) & (x > .40) & near(z, .53, 1.36))      # a bookcase with five shelves
     b.mark('dark', lambda x, y, z: WELL(x, y, z, whole(x, y, z)) - .004); b.mark('trim', lambda x, y, z: z - .235, lambda x, y, z: z < .30)
-    b.mark('white', lambda x, y, z: poly(y, z, rrect(.260, .190, .025) + np.array((.370, .600)), 0), lambda x, y, z: (x > .6) & near(y, 0, .75) & near(z, .36, .85))
-    L = b.line; side = lambda x, y, z: (x > .5) & near(y, -1.2, .95) & (x > .742 - .235 * UP(z) - .060 * step(1.30, 1.38, z)); L(lambda x, y, z: DOOR1(y, z), side); L(lambda x, y, z: DOOR2(y, z), side); L(lambda x, y, z: np.maximum(x - .690 - .02 * step(2.2, 1., y), 1.075 - y - .08 * (x / .7) ** 2), lambda x, y, z: (z > .78) & (y > .95) & (y < 2.3))
+    if real: [b.mark('hole', lambda x, y, z, x0=x0, r=r: np.hypot(x - x0, z - .678) - r, lambda x, y, z: (y > 1.90) & (z > .55) & (z < .80)) for x0, r in ((.445, .056), (.655, .074))]
+    else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.260, .190, .025) + np.array((.370, .600)), 0), lambda x, y, z: (x > .6) & near(y, 0, .75) & near(z, .36, .85))
+    L = b.line; side = lambda x, y, z: (x > .5) & near(y, -1.2, .95) & (x > .742 - .235 * UP(z) - .060 * step(1.30, 1.38, z)); L(lambda x, y, z: DOOR1(y, z), side); L(lambda x, y, z: DOOR2(y, z), side); L(lambda x, y, z: np.maximum(x - .690 - .02 * step(2.2, 1., y), 1.075 - y - .08 * (x / .7) ** 2), lambda x, y, z: (z > (.74 if real else .78)) & (y > .95) & (y < 2.3))
     L(lambda x, y, z: poly(LEAN(x, z), z, [(-.9, .500), (.596, .500), (.596, 1.392), (-.9, 1.392)], .02), lambda x, y, z: (y < -2.3) & (x < .7) & near(z, .45, 1.41)); return b.done()
 
 
-def bits(add):
-    wheels4(add, XW, YW, R, W, .200, dict(dish=[(0, .50), (.24, .50), (.34, .30), (.80, .46), (.90, .34), (1, .15)], holes=(12, .655, .170, .125, 3.2, 0), nuts=5, cap=(.034, .020))); flaps(add, XW + .01, YW, R, .118, high=.30, low=.055)
+WHEEL = dict(dish=[(0, .50), (.24, .50), (.34, .30), (.80, .46), (.90, .34), (1, .15)], holes=(12, .655, .170, .125, 3.2, 0), nuts=5, cap=(.034, .020))
+
+
+def bits(add, real=False):
+    wheels4(add, XW, YW, R, W, .200, WHEEL); flaps(add, XW + .01, YW, R, .118, high=.30, low=.055)
     # the shelf in the nose: upright slats like those of a fence, a thin upright indicator, a big and a small lamp in a box
     y = lambda x, z=.678: NOSE - .055 * (abs(x) / .8) ** 4 - .06 * (z - .5)
-    for i in range(9): x = -.248 + .062 * i; add('body/chrome', block((x, y(x) - .018, .678), (.0215, .078, .009), .004, (1, 0, 0), (0, 0, 1)))
+    for i in range(9): x = -.248 + .062 * i; add('bumper_F/chrome', block((x, y(x) - .018, .678), (.0215, .078, .009), .004, (1, 0, 0), (0, 0, 1)))
     add('lamps/amber', twin(block((.318, y(.318) - .016, .678), (.021, .078, .010), .004, (1, 0, 0), (0, 0, 1))))
-    for x, r in ((.445, .058), (.655, .076)): lamp_round(add, (x, y(x) - .022, .678), (0, 1, 0), r, bezel=.006)
+    for x, r in ((.445, .058), (.655, .076)): lamp_round(add, (x, y(x) - .022, .678), (0, 1, 0), r, bezel=.006, real=real)
     # bumpers of black rubber: honest square bars
     sec = [(a, b) for a, b in rrect(.036, .062, .014, 3)]
     for s, yy, k in ((1, NOSE + .040, 'F'), (-1, TAIL - .040, 'R')): way = bent([(-.868, yy - s * .33, .465), (-.862, yy - s * .02, .465), (0, yy + s * .010, .465), (.862, yy - s * .02, .465), (.868, yy - s * .33, .465)], .085, 7); add('bumper_%s/trim' % k, sweep(way, sec)); add('bumper_%s/metal' % k, sweep([p + (0, 0, .030) + unit(p * (1, 1, 0) - (0, yy - s * .33, 0)) * .034 for p in way[1:-1]], rrect(.004, .008, .003, 2)))
-    for x in (-.52, .52): add('body/metal', *[moved(aim(lathe([(.020, 0), (.020, .004), (.006, .006), (.006, .022), (.0002, .023)], (0, 0, 0), 2, 20), slope(F, (x, 1.98, .9)), (0, 0, 0)), seat(F, (x, 1.98, .9))[0])])      # bonnet pins
-    for yy in (-.075, -.970): add('body/trim', twin(edge(F, [(.85, yy + d, .845) for d in np.linspace(0, .13, 5)], .010, .012)))
-    mirror(add, (.930, .640, 1.030), (.775, .690, .985), (.085, .036, .058)); tow(add, (.45, 2.150, .330), (0, 1, 0), .055); tow(add, (-.45, -2.50, .330), (0, -1, 0), .055); add('body/metal', lathe([(.030, .22), (.030, -.02), (.026, -.022), (.025, .1), (.001, .1)], (.50, -2.54, .285), 1, 24))
-    for x in (.02, .62): add('body/trim', edge(F, [(x - .52 * k, 1.02 - .06 * k, .975 + .055 * k) for k in np.linspace(0, 1, 9)], .005, .010, 6))
+    for x in (-.52, .52): add('bonnet/metal', *[moved(aim(lathe([(.020, 0), (.020, .004), (.006, .006), (.006, .022), (.0002, .023)], (0, 0, 0), 2, 20), slope(F, (x, 1.98, .9)), (0, 0, 0)), seat(F, (x, 1.98, .9))[0])])      # bonnet pins
+    for yy, k in ((-.075, 'F'), (-.970, 'R')): add('door_%s?/trim' % k, twin(edge(F, [(.85, yy + d, .845) for d in np.linspace(0, .13, 5)], .010, .012)))
+    mirror(add, (.930, .640, 1.030), (.775, .690, .985), (.085, .036, .058)); tow(add, (.45, 2.150, .330), (0, 1, 0), .055); tow(add, (-.45, -2.50, .330), (0, -1, 0), .055); add('bumper_R/metal', lathe([(.030, .22), (.030, -.02), (.026, -.022), (.025, .1), (.001, .1)], (.50, -2.54, .285), 1, 24))
+    for x in () if real else (.02, .62): add('wiper/trim', edge(F, [(x - .52 * k, 1.02 - .06 * k, .975 + .055 * k) for k in np.linspace(0, 1, 9)], .005, .010, 6))
     # ---- a low rack that looks right when it is empty, too
     for yy in (.080, -.350, -.780, -1.210, -1.640): add('rack/metal', tube([(-.640, yy, RACK), (.640, yy, RACK)], .0125, 12))
     for yy in (.080, -.780, -1.640): add('rack/trim', twin(tube(bent([(.600, yy, RACK), (.655, yy, RACK - .010), (.690, yy, 1.392)], .03), .014, 10)))

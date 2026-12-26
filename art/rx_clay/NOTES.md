@@ -11,8 +11,9 @@ sh art/rx_clay/make.sh biscuit:lift 1400 rear34 keep    # the same shape in a po
 sh art/rx_clay/all.sh                                   # all of them side by side, one scale
 ```
 
-- `kit.py`: what they share, on top of `../shell/skin.py`: bodies of flat panels (`solid`), sunk panes (`sunk`), arches (`flare`), wheels with blocks on their tyres, round lamps, mirrors, flaps, tow loops, a seated driver, poses, and a check of the air round the tyres.
+- `claykit.py`: what they share, on top of `../shell/skin.py`: bodies of flat panels (`solid`), sunk panes (`sunk`), arches (`flare`), wheels with blocks on their tyres, round lamps, mirrors, flaps, tow loops, a seated driver, poses, and a check of the air round the tyres.
 - One file per car. `whole()` is the body before the wheels get their room, `body()` what is cut into it, `bits()` what is bolted on. A name like `parcel_1/card` means part `parcel_1`, material `card`: what will move or fall off by itself is a part of its own already.
+- The real cars (`../car_u` and after) take their shape from here: `body(h, real=True)` and `bits(add, real=True)` leave out what is only for the clay, and cut the holes and lids that a car needs.
 - Light, lens and distance are those of `../shell/clay.py`, the same as for the cars with a fan. Only the Moonster stands farther from the camera, or it would not fit.
 
 | Car | Long, wide, high | Wheelbase | Tyres | What is ours, not the legend's |
