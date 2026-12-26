@@ -17,7 +17,7 @@ SPOKES = (10, .20)                                                          # bl
 # ---- one long body, and over the wheels two swells that hardly part from it
 half = Curve((2.15, .600), (1.95, .800), (1.65, .918), (1.35, .954), (.90, .933), (.35, .900), (-.25, .896), (-.85, .927), (-1.35, .956), (-1.75, .941), (-2.15, .870))
 deck = Curve((2.15, .365), (1.95, .458), (1.65, .560), (1.35, .650), (1.05, .712), (.60, .752), (0, .772), (-.60, .800), (-1.20, .826), (-1.70, .806), (-2.15, .735))
-hull = loft(-2.12, NOSE, 0, half, deck, Curve((2.1, .34), (1.5, .44), (0, .47), (-1.4, .52), (-2.1, .52)), Curve((2.1, .150), (1.85, .130), (1.5, FLOOR), (-1.5, FLOOR), (-2.1, .20)), nt=Curve((2.1, 2.7), (1.4, 3.0), (0, 3.4), (-1.4, 3.2), (-2.1, 3.0)), nb=Curve((2.1, 3.2), (1.4, 4.5), (-2.1, 4.5)), cap=(.06, .15))
+hull = loft(-2.12, NOSE, 0, half, deck, Curve((2.1, .34), (1.5, .44), (0, .47), (-1.4, .52), (-2.1, .52)), Curve((2.1, .150), (1.85, .130), (1.5, FLOOR), (1, FLOOR), (0.5, FLOOR), (0, FLOOR), (-0.5, FLOOR), (-1, FLOOR), (-1.5, FLOOR), (-2.1, .20)), nt=Curve((2.1, 2.7), (1.4, 3.0), (0, 3.4), (-1.4, 3.2), (-2.1, 3.0)), nb=Curve((2.1, 3.2), (1.4, 4.5), (-2.1, 4.5)), cap=(.06, .15))
 front = loft(-.05, 2.070, lambda y: half(y) - .262 - .10 * step(1.0, .1, y), .244, Curve((2.07, .310), (1.93, .505), (1.70, .722), (1.45, .836), (1.20, .852), (.85, .806), (.45, .705), (-.05, .560)), Curve((2.07, .27), (1.3, .48), (.6, .46), (-.05, .42)), .25, nt=3.8, nb=3, cap=(.60, .22))      # the hull alone draws the outline seen from above; the swells only lift its shoulders
 rear = loft(-2.110, .10, lambda y: half(y) - .262 - .10 * step(-.9, 0, y), .232, Curve((.10, .560), (-.35, .705), (-.65, .800), (-1.0, .868), (-1.35, .894), (-1.68, .876), (-2.11, .792)), .52, .30, nt=3.2, nb=3, cap=(.08, .60))
 # ---- the dome: its highest point over the driver, and one arc down to the tail
@@ -63,7 +63,7 @@ def body(h):
     b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(MOUTH(x, y, z), BREATH(x, y, z)), np.minimum(GILL(x, y, z), DRUM(x, y, z))), np.minimum(TUNNEL(x, y, z), WELL(x, y, z, whole(x, y, z)))) - .0045)
     b.mark('dark', lambda x, y, z: z - .178 - .215 * step(-1.62, -2.02, y), lambda x, y, z: (z < .46) & (y < 1.75)); b.mark('dark', lambda x, y, z: poly(x, z, [(-.2, .585), (-.2, .765), (.505, .770), (.520, .640), (.440, .585)], .03), lambda x, y, z: (y < -1.90) & (x < .56) & (z > .54) & (z < .80))
     for k in range(4): b.mark('hole', lambda x, y, z, k=k: poly(x - .345 + .06 * k, y + 1.02 + .115 * k, [(-.115, -.022), (.105, -.050), (.115, -.022), (-.105, .014)], .012), lambda x, y, z: (z > .85) & (y < -.85) & (y > -1.6) & (x > .06))      # gills over the engine
-    L = b.line; L(lambda x, y, z: np.maximum(poly(y, z, [(.70, .150), (.86, .52), (.80, .790), (.30, 1.40), (-.35, 1.40), (-.50, .860), (-.47, .45), (-.30, .150)], .07), .16 - x), lambda x, y, z: (z > .19) & (y < .95) & (y > -.62) & (x > .13))      # the door, up into the roof
+    L = b.line; L(lambda x, y, z: np.maximum(poly(y, z, [(.70, .150), (.86, .52), (.80, .790), (.30, 1.40), (-.35, 1.40), (-.50, .860), (-.47, .45), (-.30, .150)], .07), .16 - x), lambda x, y, z: (z > .165) & (y < .95) & (y > -.62) & (x > .13) & (SCREEN(x, y, z) > -.006))      # the door, up into the roof
     L(lambda x, y, z: x - .515 * (1 + .05 * y) + .10 * step(1.6, 2.0, y), lambda x, y, z: (z > .36) & (y > 1.0) & (y < 2.06) & (x > .3) & (x < .62)); L(lambda x, y, z: y + .66 - .30 * (x / .9) ** 2, lambda x, y, z: (z > .55) & (y < -.30) & (y > -.85) & (x > .13))
     return b.done()
 
@@ -86,7 +86,7 @@ def bits():
     for a, r in ((.40, .037), (.665, .031)):                                 # and two plain round lenses behind one another
         c = on_skin([(np.interp(a, _a, _x) - .004, np.interp(a, _a, _y), .84)], 2, 1, 0); n = grad(F, np.abs(c))[0]; add('lamps/metal_dark', twin(aim(lathe([(r + .009, -.010), (r + .009, .004), (r + .004, .007), (r, .003), (r, -.010)], (0, 0, 0), 2, 40), n, c[0]))); add('lamps/' + ('lamp_head' if a < .5 else 'lamp_drive'), twin(aim(lathe([(max(1e-4, r * np.sin(q)), -.004 + .014 * np.cos(q)) for q in np.linspace(0, np.pi / 2, 9)], (0, 0, 0), 2, 40), n, c[0])))
     # the lip under the nose and the edge of the tunnels
-    add('bumper_F/trim', rings([[(x, 2.160 - .20 * (abs(x) / .90) ** 2.6 - d, .150 + h) for x in np.linspace(-.90, .90, 61)] for d, h in ((0, 0), (.005, .006), (.32, .010), (.32, -.008), (.005, -.006), (0, 0))], closed=False))
+    add('bumper_F/trim', rings([[(x, 2.160 - .20 * (abs(x) / .90) ** 2.6 - d, .150 + h) for x in np.linspace(-.90, .90, 61)] for d, h in ((0, 0), (.005, .006), (.24, .010), (.24, -.008), (.005, -.006), (0, 0))], closed=False))
     # fin: the spine carries on, level, and holds the wing with two more legs
     R = []
     for y in np.linspace(-.95, -2.060, 28): a, b, t = float(roof(y)) - .05 + .45 * max(0, -1.93 - y), 1.216 + .012 * (y + 1.5), .010 * min(1, (-.90 - y) / .25, (2.085 + y) / .06); R.append([(t, y, a), (t, y, b - .008), (0, y, b), (-t, y, b - .008), (-t, y, a)])
@@ -104,11 +104,11 @@ OPEN = 1.15                                                                 # ho
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     side = 'R' if mid[0] > 0 else 'L'
-    if label == 'glass': return ('glass', 'glass', dict(thin=.35, sink=.003, fold=0))
+    if label == 'glass': return ('glass', 'glass', dict(thin=.18, sink=.003, fold=0))
     if label == 'lamp': return ('lamps', 'trim', dict(thin=.2, sink=.004, fold=0))
-    if label == 'dark': return ('underbody', 'underbody', dict(thin=.12, fold=0))
-    if (lo[0] > .10 or hi[0] < -.10) and lo[1] > -.75 and hi[1] < 1.0 and hi[2] > .9 and lo[2] < .4: return ('door_F' + side, 'paint', dict(thin=.17))
-    return ('body', 'paint', dict(thin=.15))
+    if label == 'dark': return ('underbody', 'underbody', dict(thin=.085, fold=0))
+    if (lo[0] > .10 or hi[0] < -.10) and lo[1] > -.75 and hi[1] < 1.0 and hi[2] > .9 and lo[2] < .4: return ('door_F' + side, 'paint', dict(thin=.14))
+    return ('body', 'paint', dict(thin=.115))
 
 
 def PROXY(x, y, z): return join(join(join(hull(x, y, z), front(x, y, z), .10), rear(x, y, z), .10), dome(x, y, z), .12)

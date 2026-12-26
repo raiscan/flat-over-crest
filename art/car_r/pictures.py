@@ -46,7 +46,7 @@ def bottle(s):
 
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); b = board(DOOR_WH, 'THE ISLAND LAP', 'WIND IT UP AND LET GO', LIME); f = board(NOSE_WH, 'THIMBLE', 'MIND THE MIDGE', LIME); pot = bottle(400)
-    for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, pot, -.350, .585, w=.140, rot=-6 if ch is R_ else 6); ch.paste(im, sign('DECKCHAIR RADIO', 60, W, (24, 24, 27, 255), CBI), 1.440, .2300, h=.034)
+    for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, pot, -.350, .585, w=.140, rot=-6 if ch is R_ else 6); ch.paste(im, sign('DECKCHAIR RADIO', 60, W, (24, 24, 27, 255), CBI), -.010, .2480, h=.034)
     T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); B_.paste(im, text_img('MIDGE', 150, W, XBI, stroke=12, stroke_fill=K, track=90), 0, 1.1750, h=.074)      # the name stands on the flap of the wing, to be read from behind
     save_decals(im)
 

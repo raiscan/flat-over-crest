@@ -1,6 +1,6 @@
 """Cabin of the Midge: a tub of carbon just wide enough for one. The wheel is open at the top, so that one sees the two dials under the low roof; beside the seat hangs a bottle against its own kind."""
 from fit import *
-EYE = Vector((0, -.200, .915))                                               # the driver sits in the middle and lies back
+EYE = Vector((0, -.260, .845))                                               # the driver sits in the middle and lies back; the game looks from 5 cm above this
 HUB, TILT = Vector((0, .060, .690)), 24
 COL = Vector((0, -math.cos(rad(TILT)), math.sin(rad(TILT)))); WU = Vector((0, math.sin(rad(TILT)), math.cos(rad(TILT)))); WHEEL = frame(Vector((1, 0, 0)), WU, COL, HUB)
 RIM, RT, OPEN = .1450, .0150, 52                                            # radius, thickness; the rim ends this many degrees above the horizontal
@@ -9,7 +9,7 @@ SPAL = {'suit': (0.25, 0.75), 'black': (0.625, 0.125), 'white': (0.75, 0.375), '
 VINYL, MID, SIDE, LINING, HIDE, CARPET = LEATHER, px(0, 320, 1024, 416, 2), px(0, 416, 1024, 512, 2), SUEDE, TAN, px(0, 800, 1024, 896, 2)
 EP = {n: ((i + .5) / 16, 1 - 913 / 1024) for i, n in enumerate(('pillar', 'lime', 'biscuit', 'tea', 'scarlet', 'ink', 'jam', 'tape', 'sugar', 'note', 'amber', 'rubber', 'chalk', 'grey', 'blue', 'gold'))}
 DIALS = {'needle_rpm': (-.054, .7000, .0420), 'needle_speed': (.054, .7000, .0420)}      # power, speed: x, z, radius
-def pod(x, z): return facing((x, .2050 - (.70 - z) * math.tan(rad(28)), z), 28)
+def pod(x, z): return facing((x, .2150 - (.70 - z) * math.tan(rad(28)), z), 28)
 
 
 def tub(b):

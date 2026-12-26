@@ -17,11 +17,11 @@ ZW, WIDE, LOW, HIGH, BACK = RT, .800, .100, 1.235, -1.800                    # h
 out = Curve((1.75, .700), (1.55, .762), (1.25, .790), (1.0, .792), (.70, .782), (.35, .762), (0, .752), (-.35, .758), (-.70, .782), (-1.0, .795), (-1.3, .792), (-1.6, .770))
 wide = Curve((1.75, .100), (1.55, .160), (1.25, .188), (1.0, .192), (.70, .176), (.35, .146), (0, .132), (-.35, .142), (-.70, .182), (-1.0, .208), (-1.3, .208), (-1.6, .190))
 crest = Curve((1.75, .300), (1.62, .440), (1.45, .598), (1.25, .730), (1.05, .793), (.88, .797), (.65, .756), (.40, .714), (.10, .694), (-.20, .692), (-.45, .716), (-.70, .778), (-.95, .824), (-1.15, .826), (-1.40, .784), (-1.65, .715))
-pontoon = loft(-1.70, NOSE + .035, lambda y: out(y) - wide(y), wide, crest, Curve((1.7, .30), (1.4, .42), (1.0, .50), (0, .42), (-1, .52), (-1.6, .52)), Curve((1.7, .20), (1.45, .13), (1.2, FLOOR), (-1.2, FLOOR), (-1.6, .13)), nt=Curve((1.7, 2.3), (1.3, 2.9), (1, 3.3), (.4, 3.0), (0, 2.9), (-1, 3.3), (-1.6, 3.2)), nb=4.0, cap=(.05, .16))
+pontoon = loft(-1.70, NOSE + .035, lambda y: out(y) - wide(y), wide, crest, Curve((1.7, .30), (1.4, .42), (1.0, .50), (0, .42), (-1, .52), (-1.6, .52)), Curve((1.7, .20), (1.45, .13), (1.2, FLOOR + .012), (0.72, FLOOR + .012), (0.24, FLOOR + .012), (-0.24, FLOOR + .012), (-0.72, FLOOR + .012), (-1.2, FLOOR + .012), (-1.6, .13)), nt=Curve((1.7, 2.3), (1.3, 2.9), (1, 3.3), (.4, 3.0), (0, 2.9), (-1, 3.3), (-1.6, 3.2)), nb=4.0, cap=(.05, .16))
 # ---- the middle: a flat nose between the wings that turns into a slim keel
 deck = Curve((1.7, .325), (1.50, .425), (1.25, .560), (1.0, .634), (.75, .658), (.45, .670), (.20, .680), (-.5, .690), (-1.0, .715), (-1.6, .705))
 keel = loft(-1.62, NOSE, 0, Curve((1.7, .400), (1.5, .480), (1.3, .500), (1.1, .480), (.80, .450), (.50, .415), (.20, .375), (-.2, .345), (-.6, .320), (-1.0, .270), (-1.6, .180)), deck,
-            Curve((1.7, .24), (1.2, .30), (0, .34), (-1.6, .42)), Curve((1.7, .190), (1.45, .135), (1.2, FLOOR), (-1.6, FLOOR)), nt=Curve((1.7, 4.5), (1.0, 4.2), (.4, 3.4), (-1.6, 2.6)), nb=5, cap=(.05, .16))
+            Curve((1.7, .24), (1.2, .30), (0, .34), (-1.6, .42)), Curve((1.7, .190), (1.45, .135), (1.2, FLOOR), (0.73, FLOOR), (0.27, FLOOR), (-0.2, FLOOR), (-0.67, FLOOR), (-1.13, FLOOR), (-1.6, FLOOR)), nt=Curve((1.7, 4.5), (1.0, 4.2), (.4, 3.4), (-1.6, 2.6)), nb=5, cap=(.05, .16))
 slab = loft(-1.15, 1.20, 0, .735, Curve((1.2, .240), (.6, .245), (-.4, .250), (-1.15, .300)), .175, FLOOR, nt=9, nb=9, cap=(.10, .10))
 # ---- the cockpit: a small helmet, its highest point far back, running out in a spine
 roof = Curve((.40, .640), (.26, .735), (.10, .855), (-.08, .970), (-.26, 1.050), (-.45, 1.080), (-.66, 1.050), (-.90, .978), (-1.15, .902), (-1.60, .810))
@@ -67,7 +67,7 @@ def vent(yc, l, w): return lambda x, y, z: poly(x - (out(y) - wide(y)) + .10 * (
 LID = lambda x, y, z: np.maximum(np.maximum(.742 - z, y + .115 + .55 * (z - .96)), -.93 - y - .3 * (z - .85))      # the back of the helmet opens in one piece, over the head
 
 
-PLAN = lambda x, y, z: x < .37 and z > .66 and y < .5                      # helmet, spine and fin are painted from above
+PLAN = lambda x, y, z: x < .37 and z > .58 and -1.69 < y < .5                      # helmet, spine and fin are painted from above
 BOX = (-1.62, 1.76, .80, .10, 1.09); CELL = .0095
 
 
@@ -119,7 +119,7 @@ def bits():
     # the wing: two necks bend over from the spine and hold it from above
     zw = lambda x: 1.085 - .030 * (abs(x) / .74) ** 3; add('wing/paint', foil(np.linspace(-.742, .742, 33), lambda x: .245 - .030 * (abs(x) / .74) ** 2, lambda x: (-1.475 - .030 * (abs(x) / .74) ** 2, zw(x), .17))); add('wing/paint', foil(np.linspace(-.742, .742, 33), lambda x: .112, lambda x: (-1.700 - .010 * (abs(x) / .74) ** 2, zw(x) + .046, .95), .09, -.03))      # the flap stands steeply and carries the name, to be read from behind
     # its end plates are the wings of an insect: round at the back, with veins
-    a = np.linspace(0, 2 * np.pi, 44, endpoint=False); w = [(-1.600 - .205 * np.cos(t) * (1 + .10 * np.cos(t)) + .03 * np.sin(t), 1.060 + .150 * np.sin(t) * (1 - .30 * np.cos(t)) - .010 * np.cos(t)) for t in a]; add('wing/lamp_glass', twin(plate(w, .0045, lambda p, q, t: (.748 + t + .05 * (q - 1.06), p, q))))
+    a = np.linspace(0, 2 * np.pi, 44, endpoint=False); w = [(-1.600 - .205 * np.cos(t) * (1 + .10 * np.cos(t)) + .03 * np.sin(t), 1.060 + .150 * np.sin(t) * (1 - .30 * np.cos(t)) - .010 * np.cos(t)) for t in a]; add('wing/metal_bright/silver', twin(plate(w, .0045, lambda p, q, t: (.748 + t + .05 * (q - 1.06), p, q))))
     for q0, q1 in (((-1.415, 1.050), (-1.795, 1.150)), ((-1.415, 1.050), (-1.815, 1.060)), ((-1.415, 1.050), (-1.760, .965)), ((-1.52, 1.075), (-1.640, 1.205)), ((-1.53, 1.045), (-1.620, .925))): s = np.linspace(0, 1, 7)[:, None]; way = np.array(q0) + (np.array(q1) - np.array(q0)) * s; add('wing/trim', twin(tube([(.7545 + .05 * (z - 1.06), y, z) for y, z in way], np.linspace(.0042, .0022, 7), 6)))
     # tail: a frame round the opening, lamps like red eyes in a row, strakes under the diffuser
     for x in (.18, .44): add('bumper_R/trim', twin(plate([(-.98, .17), (-1.30, .235), (-1.560, .305), (-1.600, .200), (-1.56, .140), (-1.0, .122)], .004, lambda p, q, t, x=x: (x + t, p, q))))
