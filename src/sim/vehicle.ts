@@ -388,7 +388,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
       const { end, radius, mass } = bodyOf(kind);
-      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag, share: mass/(mass+bodyOf(id).mass) };
+      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag, share: 2*tuning.crash.carShare*mass/(mass+bodyOf(id).mass) };
     },
     setHeld(on) {
       held = on;

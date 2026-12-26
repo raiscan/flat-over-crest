@@ -22,7 +22,12 @@ export interface Engine {
   update(input: EngineInput, time: number): void;
 }
 
-export function fallbackRpms(car: CarId): number[] {
+/** The cars for the circuits have no recordings of their own: each takes those of its nearest relative, a fifth of a megabyte saved every time. Only browsers that cannot compute an engine ever hear them */
+const RECORDED: Partial<Record<CarId, CarId>> = { biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull' };
+export const recorded = (car: CarId): CarId => RECORDED[car] ?? CAR_SPEC[car].like ?? car;
+
+export function fallbackRpms(id: CarId): number[] {
+  const car = recorded(id);
   const limit = CAR_SPEC[car].limit, { cam } = engineVoices[car];
   if (CAR_SPEC[car].electric) return motorTurns.map(turns => turns * 60 / fallbackDuration);
   // where the camshaft changes, one recording just below and one just above: the step stays a step
@@ -40,7 +45,7 @@ export const fallbackLift = 16;
 export const fallbackBrap = 0.6;
 /** Electric: the loops hold whole turns, or a pure note would trip at the seam; the first eight are for power -1, the next for 1, and the last slot is the hum. */
 const motorTurns = [4, 10, 19, 31, 47, 68, 96, 130];
-export const fallbackBank = (car: CarId) => `engine-${CAR_SPEC[car].like ?? car}`;
+export const fallbackBank = (car: CarId) => `engine-${recorded(car)}`;
 
 /** in the order in which the worklet has them */
 const ENGINES: readonly EngineId[] = [...CARS, 'diesel'];
