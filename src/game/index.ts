@@ -47,6 +47,8 @@ import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
+import { PLATINUM_PAY } from '../shared/prizes.ts';
+import { platinumOf } from './medals.ts';
 import { awardMedal, Calls, COUNTDOWN, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
 
@@ -902,15 +904,16 @@ class Rally {
       const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0 }, this.toll) ?? undefined;
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
+    const wanted = job ? null : platinumOf(spec, this.activeReal), first = !!wanted && !record?.platinum && time <= wanted, platinum = first ? wanted : record?.platinum; if (platinum) this.results.platinum = { time: platinum, first };
     if (isRecord) {
       const ghost = packGhost(this.tape, stage.road, spec, this.activeCar);
       const id = recordKey(spec, this.activeReal);
       this.memoryGhost = ghost ? { id, data: ghost } : null;
-      this.records.save(id, { best: time, medal, splits: this.splitTimes.slice() }, ghost);
-    }
+      this.records.save(id, { best: time, medal, ...(platinum && { platinum }), splits: this.splitTimes.slice() }, ghost);
+    } else if (first) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, platinum: wanted }, this.records.ghost(id)); } // the best time is from before there was platinum
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
     const mine = this.results.car = job ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
-    const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, mine?.coins);
+    const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, (mine?.coins ?? 0) + (first ? PLATINUM_PAY : 0));
     this.audio.music('results');
     if (isRecord && (medal || record)) this.tell(['newrecord'], true); else if (medal || won) this.tell(['praise' + (Math.floor(time * 10) % 6 + 1)], true);
     if (this.duel?.racing) { this.duel.done(time); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }

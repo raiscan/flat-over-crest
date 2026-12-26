@@ -17,6 +17,8 @@ export const cupOf = (car: CarId): CupId | null => CUPS.find(id => PRIZE[id] ===
 export const PAY = [1, 2, 3, 5] as const, BEST = 1;
 /** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All 360 in gold come to about what everything in the shop costs */
 export const CAR_PAY = [0, 1, 2, 3] as const;
+/** and for platinum, once on every stage: a little something, for nobody is told that it exists */
+export const PLATINUM_PAY = 5;
 /** and for being quicker than the other car in a race */
 export const BEATEN = 2;
 /** coins that come with a cup, by colour; a better one later brings the difference */
@@ -45,7 +47,7 @@ export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
 
 /** what one run has brought, for the page after it */
 export interface Reward {
-  /** for the finish and the medal; for a new best time; for the rival beaten; for the car's own medal */ run: number; best: number; beaten?: number; car?: number;
+  /** for the finish and the medal; for a new best time; for the rival beaten; for the car's own medal and for platinum */ run: number; best: number; beaten?: number; car?: number;
   /** cups won or improved just now (those of the career by name), and the coins and the car that came with each; no car: it was there already, or is still being built */
   cups: { id: CupId | string; grade: Grade; coins: number; car: CarId | null }[];
 }

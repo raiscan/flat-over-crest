@@ -116,7 +116,8 @@ export class Records {
   /** for the menus: the time with the cars as they are set now, NaN when there is none, and the better medal of both kinds. null: nobody has driven here yet */
   shown(id: string, real: boolean): StageRecord | null {
     const mine = this.get(kept(id, real)), other = this.get(kept(id, !real)); if (!other) return mine;
-    return { best: NaN, splits: [], ...mine, medal: gradeOf(mine?.medal) > gradeOf(other.medal) ? mine!.medal : other.medal };
+    const platinum = mine?.platinum ?? other.platinum;
+    return { best: NaN, splits: [], ...mine, medal: gradeOf(mine?.medal) > gradeOf(other.medal) ? mine!.medal : other.medal, ...(platinum && { platinum }) };
   }
 
   save(id: string, record: StageRecord, ghost: string | null): void {

@@ -1,15 +1,15 @@
 /** Loading, results, the replay bar and photo mode. */
 
 import type { StageSpec } from '../contracts.ts';
-import { PHOTO_FILTERS, type Medal, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
+import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
 import { ActionBar, Form, Prompts, cycle, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
-import { Payout, PurseTag } from './cups.ts';
+import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, delta, distance, medalWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
-import { emblem, icon, medalDisc } from './glyphs.ts';
+import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
 import { RouteMap } from './route.ts';
 import { Shots, rivalry } from './stages.ts';
 
@@ -189,6 +189,8 @@ export class ResultsScreen implements Screen {
   private paid = false;
   private since = 0;
   data: ResultsData | null = null;
+  /** the medal of the road, as it is shown */ private road: Shown | null = null;
+  private bits: HTMLElement | null = null;
   constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; replay: () => void; retry: () => void; quit: () => void }) {
     this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     this.bar.el.style.setProperty('--i', '10');
@@ -199,16 +201,17 @@ export class ResultsScreen implements Screen {
     const units = this.ctx.settings().units;
     clear(this.safe);
     /** the medal in words, and how far it is to the next one; `what`: what it is for, when there are two */
-    const inWords = (medal: Medal | null, times: ResultsData['medals'], what?: string) => {
-      const el = h('div', 'medalword', what ? h('small', 'what', what) : null, medalWord(medal)), next = medal === 'gold' ? null : medal === 'silver' ? 'gold' : medal === 'bronze' ? 'silver' : 'bronze';
+    const inWords = (medal: Shown | null, times: ResultsData['medals'], what?: string) => {
+      const el = h('div', 'medalword', what ? h('small', 'what', what) : null, medalWord(medal)), next = medal === 'gold' || medal === 'platinum' ? null : medal === 'silver' ? 'gold' : medal === 'bronze' ? 'silver' : 'bronze';
       if (next && times[next] > 0) el.appendChild(h('small', '', `${delta(d.time - times[next]).replace('+', '')} s from ${next}`)); return el;
-    }, { car } = d;
+    }, { car, platinum } = d, road = platinum && d.time <= platinum.time ? 'platinum' : d.medal; this.road = road;
     const top = h('div', 'top',
       h('div', 'foc-label sig rise', `${whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
-      car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal, undefined, 'road'), inWords(d.medal, d.medals, 'Road'), medalDisc(car.medal, undefined, 'car'), inWords(car.medal, car.medals, 'Car'))
+      car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, 'car'), inWords(car.medal, car.medals, 'Car'))
         : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), inWords(d.medal, d.medals)),
       d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
     if (d.rival) { const { name, won, by } = d.rival; top.appendChild(h('div', 'record rise' + (won ? '' : ' lost'), won ? `You beat ${name}!  \u00b7  ${by.toFixed(1)} s` : `${name} was ${by.toFixed(1)} s quicker`)); if (won && name === rivalry.who.name) rivalry.next(); }
+    if (platinum?.first) top.appendChild(h('div', 'record rise', 'A secret medal: platinum!'));
     if (car?.golden) top.appendChild(h('div', 'record rise', 'Gold on every road! A golden sticker'));
     top.children[1]?.setAttribute('style', '--i:2'); top.children[2]?.setAttribute('style', '--i:5'); top.children[3]?.setAttribute('style', '--i:6');
 
@@ -226,7 +229,8 @@ export class ResultsScreen implements Screen {
 
     const targets = h('div', 'rise'); targets.style.setProperty('--i', '8');
     targets.appendChild(h('div', 'hd', h('span', 'foc-label', 'Times to beat')));
-    const rows: { k: string; t: number; medal: 'gold' | 'silver' | 'bronze' | null; me?: boolean }[] = [
+    const rows: { k: string; t: number; medal: Shown | null; me?: boolean }[] = [
+      { k: 'Platinum', t: platinum?.time ?? 0, medal: 'platinum' },
       { k: 'Gold', t: d.medals.gold, medal: 'gold' }, { k: 'Silver', t: d.medals.silver, medal: 'silver' }, { k: 'Bronze', t: d.medals.bronze, medal: 'bronze' },
     ];
     rows.push({ k: 'This run', t: d.time, medal: null, me: true });
@@ -247,6 +251,7 @@ export class ResultsScreen implements Screen {
     // after a medal the natural next step is the next stage; without one it is another go
     this.bar.set(actions, prize || !next || (d.rival ? d.rival.won : d.medal) ? 0 : 1);
 
+    this.bits?.remove(); this.bits = platinum?.first ? this.el.appendChild(confetti(70)) : null;
     this.safe.append(pageHead(d.rival?.won ? 'You won the race!' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
     this.refresh(); this.earned.clear(); this.paid = false;
   }
@@ -255,11 +260,11 @@ export class ResultsScreen implements Screen {
     const d = this.data;
     this.since = performance.now();
     if (!d) return;
-    this.ctx.host.sound(d.record || d.car?.golden ? 'record' : d.medal || d.car?.medal ? 'medal' : 'finish');
+    this.ctx.host.sound(d.record || d.car?.golden || d.platinum?.first ? 'record' : d.medal || d.car?.medal ? 'medal' : 'finish');
     if (d.reward && !this.paid) { this.paid = true; this.earned.pay(d.reward); }
   }
   leave(): void { this.earned.clear(); }
-  says(): string[] { const medal = this.data?.medal, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
+  says(): string[] { const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
   nav(input: NavInput): void { if (performance.now() - this.since >= 1100) this.bar.nav(input); } // before that the fingers are still driving
 }
 

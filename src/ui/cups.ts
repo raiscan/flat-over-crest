@@ -11,7 +11,7 @@ import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
 import { CUP_NAME, coins } from './format.ts';
-import { coin, icon, medalDisc, trophy } from './glyphs.ts';
+import { coin, icon, medalDisc, shownMedal, trophy } from './glyphs.ts';
 import { Shots } from './stages.ts';
 
 export const CUPS_CSS = css`
@@ -155,7 +155,7 @@ export class CupsScreen implements Screen {
     this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Main menu / Cups', this.purse.el), shelf, this.note, this.prompts.el));
     this.refresh();
   }
-  private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => this.ctx.host.record(s.id)?.medal ?? null); }
+  private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => shownMedal(this.ctx.host.record(s.id))); }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Go there' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
     const { purse } = this.ctx.host; this.purse.update();

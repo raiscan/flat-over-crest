@@ -442,16 +442,19 @@ export function thumb(up: boolean, cls = 'foc-thumb'): SVGSVGElement {
 /** what a medal is for: a road that runs to the horizon, or a car from the side */
 const FOR = { road: 'M45.5 45H54.5L66 79H34Z', car: 'M30 71V63L37 60L43 50H58L65 60L71 63V71H67A6.5 6.5 0 0 0 54 71H47A6.5 6.5 0 0 0 34 71Z' } as const;
 const stamp = (what: keyof typeof FOR, tone: string, gap: string): SVGElement[] => [s('path', { d: FOR[what], fill: tone }), what === 'road' ? s('path', { d: 'M49 48.5H51V54H49ZM48.6 58H51.4V64.5H48.6ZM48 69H52V76.5H48Z', fill: gap }) : s('path', { d: 'M36 71A4.6 4.6 0 1 0 45.2 71A4.6 4.6 0 1 0 36 71ZM56 71A4.6 4.6 0 1 0 65.2 71A4.6 4.6 0 1 0 56 71Z', fill: tone })];
-/** a medal on its ribbon: gold, silver, bronze, or an empty ring when none; `what`: with a road or a car on it */
-export function medalDisc(medal: 'gold' | 'silver' | 'bronze' | null, cls = 'foc-medal', what?: keyof typeof FOR): SVGSVGElement {
-  const tone = medal === 'gold' ? '#ffc93c' : medal === 'silver' ? '#d9dde0' : medal === 'bronze' ? '#d98b52' : 'none';
+/** the medals as they are shown: platinum is a gold one for everything but the eye */
+export type Shown = 'platinum' | 'gold' | 'silver' | 'bronze';
+export const shownMedal = (r: { medal: Exclude<Shown, 'platinum'> | null; platinum?: number } | null): Shown | null => (r?.platinum ? 'platinum' : r?.medal ?? null);
+/** a medal on its ribbon: platinum with a star, gold, silver, bronze, or an empty ring when none; `what`: with a road or a car on it */
+export function medalDisc(medal: Shown | null, cls = 'foc-medal', what?: keyof typeof FOR): SVGSVGElement {
+  const tone = medal === 'platinum' ? '#a5ecff' : medal === 'gold' ? '#ffc93c' : medal === 'silver' ? '#d9dde0' : medal === 'bronze' ? '#d98b52' : 'none';
   if (!medal) return svg('0 0 100 100', cls, s('circle', { cx: 50, cy: what ? 62 : 58, r: what ? 34 : 30, fill: 'none', stroke: 'currentColor', 'stroke-width': what ? 4 : 6, 'stroke-opacity': 0.4 }), ...what ? [s('g', { opacity: 0.4 }, s('path', { d: FOR[what], fill: 'currentColor' }))] : []);
   return svg('0 0 100 100', cls,
     s('path', { d: 'M24 0H44L58 34H38Z', fill: INK, 'fill-opacity': 0.55 }),
     s('path', { d: 'M76 0H56L42 34H62Z', fill: INK, 'fill-opacity': 0.85 }),
     s('circle', { cx: 50, cy: 62, r: 34, fill: tone }),
     s('circle', { cx: 50, cy: 62, r: what ? 30 : 24, fill: 'none', stroke: 'rgba(0,0,0,.26)', 'stroke-width': what ? 2.5 : 4 }),
-    ...what ? stamp(what, '#3b2a14', tone) : [],
+    ...what ? stamp(what, '#3b2a14', tone) : medal === 'platinum' ? [s('path', { d: STAR, transform: 'translate(50 63) scale(.38)', fill: '#fff' })] : [],
   );
 }
 

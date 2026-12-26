@@ -17,6 +17,9 @@ export function medalTimes(length: number, careful: number, good: number, great:
   return { gold, silver, bronze };
 }
 
+/** three quarters of the way from gold to the best drive there is with real cars */
+export const platinumTime = (gold: number, best: number): number => gold - 0.75 * (gold - best);
+
 export function awardMedal(time: number, medals: StageData['medals']): Medal | null {
   return time <= medals.gold ? 'gold' : time <= medals.silver ? 'silver' : time <= medals.bronze ? 'bronze' : null;
 }

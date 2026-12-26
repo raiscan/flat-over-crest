@@ -7,7 +7,7 @@ import { css } from './css.ts';
 import { add, clear, h, toggle } from './dom.ts';
 import { lookOf } from './portrait.ts';
 import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
-import { medalDisc, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
+import { medalDisc, shownMedal, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
 import { suits } from '../shared/fit.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere } from '../shared/places.ts';
@@ -240,7 +240,7 @@ export class StagesScreen implements Screen {
     OPEN.forEach((p, i) => {
       clear(this.gotEls[i]);
       if (!(FIRST as readonly PlaceId[]).includes(p) && !this.stagesOf(p).some(st => this.ctx.host.record(st.id))) { this.gotEls[i].appendChild(h('span', 'new', 'New!')); return; }
-      for (const st of this.stagesOf(p)) this.gotEls[i].appendChild(medalDisc(this.ctx.host.record(st.id)?.medal ?? null));
+      for (const st of this.stagesOf(p)) this.gotEls[i].appendChild(medalDisc(shownMedal(this.ctx.host.record(st.id))));
       this.gotEls[i].appendChild(trophy(this.ctx.host.purse.cups[p]));
     });
     const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
@@ -312,7 +312,7 @@ export class StagesScreen implements Screen {
   }
   private fill(spec: StageSpec, p: StagePreview | null): void {
     this.facts.append(...roadFacts(spec, p, this.ctx.settings().units));
-    const best = this.ctx.host.record(spec.id)?.best ?? NaN, rec = best === best;
+    const mine = this.ctx.host.record(spec.id), best = mine?.best ?? NaN, rec = best === best;
     const row = (cls: string, ico: Node | null, k: string, t: string) => {
       const r = h('div', 'foc-trow ' + cls, ico, h('span', 'k', k), h('span', 't', t));
       this.times.appendChild(r);
@@ -322,9 +322,11 @@ export class StagesScreen implements Screen {
     if (!rec) (this.times.lastElementChild!.lastElementChild as HTMLElement).style.cssText = 'font-size: calc(var(--u)*30); letter-spacing: .1em; color: var(--dim)';
     const m = p?.medals;
     const tm = (v: number | undefined) => (v && v > 0 ? stageTime(v) : '\u2013:\u2013\u2013');
+    const platinum = this.ctx.settings().real && mine?.platinum; // there is room for three
+    if (platinum) row('', medalDisc('platinum') as unknown as Node, 'Platinum', tm(platinum));
     row('', medalDisc('gold') as unknown as Node, 'Gold', tm(m?.gold));
     row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
-    row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
+    if (!platinum) row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
     const { fit } = this.ctx.settings().cars[this.ctx.settings().car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
     const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec))); set.addEventListener('click', () => this.setUp());
     row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });

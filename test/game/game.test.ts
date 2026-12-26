@@ -133,6 +133,7 @@ test('real cars have times of their own beside the old ones, and the menus show 
   expect(records.shown('glen-2', true)).toBeNull(); expect(records.shown('glen-1', false)!.best).toBe(120); expect(records.shown('glen-1', true)).toEqual({ best: NaN, medal: 'silver', splits: [] });
   records.save(kept('glen-1', true), { best: 110, medal: 'gold', splits: [110] }, 'real ghost'); records.save(kept('col-1', true), { best: 170, medal: null, splits: [170] }, null);
   expect([records.shown('glen-1', false)!.best, records.shown('glen-1', false)!.medal, records.shown('glen-1', true)!.best, records.shown('glen-1', true)!.medal]).toEqual([120, 'gold', 110, 'gold']); expect([records.shown('col-1', true)!.best, records.shown('col-1', true)!.medal]).toEqual([170, 'gold']);
+  records.save(kept('glen-2', true), { best: 140, medal: 'gold', platinum: 141, splits: [140] }, null); for (const real of [false, true]) expect([records.shown('glen-2', real)!.platinum, new Records(() => storage).shown('glen-2', real)!.medal, records.shown('glen-1', real)!.platinum]).toEqual([141, 'gold', undefined]); // platinum stays, whatever is set
   expect(records.ghost('glen-1')).toBeNull(); expect(records.ghost(kept('glen-1', true))).toBe('real ghost'); expect(JSON.parse(contents.get('foc.v1.records')!)['glen-1']).toEqual({ best: 120, medal: 'silver', splits: [120] }); // what was there is as it was
 });
 

@@ -113,6 +113,7 @@ export interface StageRecord {
   /** best time in seconds, penalties included. In the menus NaN: driven, but not yet with the cars as they are set (Settings.real) */
   best: number;
   medal: Medal | null;
+  /** what it took to win platinum here; only there once it is won. It counts as gold everywhere */ platinum?: number;
   /** times at the split points on the best run, then the finish time */
   splits: number[];
 }
@@ -255,6 +256,7 @@ export interface ResultsData {
   /** one row per split point and a last one for the finish */
   splits: { time: number; delta: number }[];
   /** the car's own medal; null where there are none */ car?: CarMedal | null;
+  /** the time for platinum, once somebody has won it here; `first`: just now */ platinum?: { time: number; first: boolean };
   /** what the deltas were measured against */
   against: 'best' | Medal | 'none';
   /** the best time BEFORE this run, or null on a first run */

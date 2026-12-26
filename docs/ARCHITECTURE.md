@@ -32,6 +32,8 @@ What each part exports:
 
 - `src/game/carmedals.ts`: medals for every car on every fixed stage (`foc.v1.carmedals`), beside those of the stages: how well somebody drove this car, against times of its own (`src/shared/carpace.ts`, written by `tools/medals.ts` together with the stages' times).
   One collection for both settings of "Real cars". Each pays a few coins once, no cup and no car depends on them, and gold on every stage lets that car wear the golden sticker
+- Platinum: a hidden medal of the road, on the fixed stages and with "Real cars" on only (`PLATINUM` in `src/game/medals.ts`, written by the same tool: three quarters of the way from gold to a nearly perfect drive in the quickest real car).
+  For cups, coins and careers it is gold; the record of the stage keeps the time it took (`StageRecord.platinum`), and only where that is there does any page speak of it
 
 - `src/shared/career.ts`: the career's licences, tests, rallies and rivals, nothing but data and rules. `src/game/career.ts` keeps who has done what (`foc.v1.career`), `src/game/lesson.ts` watches a test while it is driven,
   `src/ui/career.ts` has the pages. What is possible on its roads was measured (`src/shared/pace.ts`, written by `tools/career.ts --times`): run that again whenever a road or the driving changes, because the rivals' times and the medals come from it
