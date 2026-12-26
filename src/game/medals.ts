@@ -26,9 +26,35 @@ export const MEDALS: Record<string, readonly [number, number, number]> = {
   'sakura-2': [184.74, 225.9, 601.31],
 };
 
+/** seconds for platinum, which is there with "Real cars" only: three quarters of the way from gold to a nearly perfect drive in the best of the rally cars. No page speaks of it before somebody has been that quick. Written by tools/medals.ts */
+export const PLATINUM: Record<string, number> = {
+  'glen-1': 107.61,
+  'glen-2': 144.12,
+  'jarvi-1': 99.03,
+  'jarvi-2': 134.81,
+  'fjell-1': 101.02,
+  'fjell-2': 163.73,
+  'col-1': 135.52,
+  'col-2': 215.51,
+  'terra-1': 107.5,
+  'terra-2': 161.48,
+  'noel-1': 92.46,
+  'noel-2': 148.37,
+  'sakura-1': 124.42,
+  'sakura-2': 173.26,
+  'savanna-1': 102.03,
+  'savanna-2': 135.81,
+  'coast-1': 88.89,
+  'coast-2': 127.41,
+  'lava-1': 113.1,
+  'lava-2': 157.52,
+};
+
 /** known without driving; null for random stages. The roads of the career have rules of their own (src/shared/career.ts): here they only say how long a run may take */
 export function knownMedals(spec: StageSpec): StageData['medals'] | null {
   const p = PACE[spec.id]; if (p) return { gold: p[0], silver: p[0] * 2, bronze: 600 };
   const m = MEDALS[spec.id], s = stageById(spec.id); if (!m || !s || s.seed !== spec.seed || s.length !== spec.length || s.difficulty !== spec.difficulty || s.look !== spec.look) return null;
   return { gold: m[0], silver: m[1], bronze: m[2] };
 }
+/** null: none here, or the cars are not real ones */
+export const platinumOf = (spec: StageSpec, real: boolean): number | null => (real && knownMedals(spec) && PLATINUM[spec.id]) || null;

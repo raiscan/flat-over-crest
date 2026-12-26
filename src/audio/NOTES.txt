@@ -22,6 +22,7 @@ The engines (engine-model.ts)
   wheels of its axle and the power from VehicleState.power (from the feet where nobody says it). As recordings: power -1 and 1 at eight speeds, and the hum in the last slot.
 - Every bang is reported (`bang()`), and the game draws a flame for it. Nobody has told the sim: it is heard and seen, nothing else.
 - A blade on the tail that comes up has a motor of its own: the game reckons with the Popup of the picture, AudioFrame.servo says which way it turns.
+  Whether it belongs up is decided once, by the Lever in src/game/index.ts, and travels as VehicleState.blade: to both of them, onto the film and to the other player.
 - In the garage rev() lets the engine out by a door of its own, since the world is silent there. src/game/revving.ts is the foot,
   the starter and the flywheel; --garage bock,oni instead of --audition plays it.
 - test/audio/render-fallback.ts makes the recordings again: after every change to a number.

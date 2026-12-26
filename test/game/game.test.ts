@@ -3,7 +3,7 @@ import { CAR_SPEC, CARS, liveryOf, type PaceNote, type StageData } from '../../s
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { smoothSteering, stickCurve } from '../../src/game/input.ts';
 import { interpolateCar, RunTape, vehicleState } from '../../src/game/pose.ts';
-import { DEFAULTS, Ghost, packGhost, Records } from '../../src/game/records.ts';
+import { DEFAULTS, Ghost, kept, packGhost, Records } from '../../src/game/records.ts';
 import { Rescue } from '../../src/game/rescue.ts';
 import { awardMedal, Calls, lineTime, medalTimes, STEP, Welcome } from '../../src/game/rules.ts';
 import { STAGES } from '../../src/stage/index.ts';
@@ -102,6 +102,13 @@ test('replay preserves its final fractional timestamp and cuts across resets', (
   expect(tape.duration).toBe(0.026);
 });
 
+test('the film and the line keep what the spoiler was told, beside the flags and the power of an electric car', () => {
+  const tape = new RunTape(), car = vehicleState(), out = vehicleState(), all = [undefined, false, true, undefined, true, false];
+  all.forEach((blade, i) => { Object.assign(car, { blade, power: i % 2 ? undefined : i / 2 - 1, limiter: i > 2, shifting: i < 2 }); tape.push(car, i); });
+  all.forEach((blade, i) => { tape.read(i, out); expect(out.blade).toBe(blade); expect(out.power).toBe(i % 2 ? undefined : i / 2 - 1); expect([out.limiter, out.shifting, out.upsideDown]).toEqual([i > 2, i < 2, false]); });
+  tape.sample(1.8, out); expect(out.blade).toBe(true); tape.sample(1.2, out); expect(out.blade).toBe(false);
+});
+
 test('ghost packs pose tightly, interpolates finite values through counter wrap and finds time by distance', () => {
   const { road, spec } = flatStage(), tape = new RunTape(), car = vehicleState();
   for (let i = 0; i <= 60; i++) {
@@ -119,6 +126,15 @@ test('ghost packs pose tightly, interpolates finite values through counter wrap 
   expect(Math.cos(pose.wheels[0].spin)).toBeCloseTo(Math.cos(99.9), 2);
   expect(Math.abs(ghost.atDistance(7.5) - 0.5)).toBeLessThan(0.01);
   expect(ghost.sample(1).pos[0]).toBeCloseTo(car.pos[0], 2);
+});
+
+test('real cars have times of their own beside the old ones, and the menus show the better medal of both', () => {
+  const contents = new Map<string, string>([['foc.v1.records', '{"glen-1":{"best":120,"medal":"silver","splits":[120]},"col-1":{"best":130,"medal":"gold","splits":[130]}}']]), storage = { get length() { return contents.size; }, key: (i: number) => [...contents.keys()][i], getItem: (k: string) => contents.get(k) ?? null, removeItem: (k: string) => contents.delete(k), setItem: (k: string, v: string) => { contents.set(k, v); }, clear: () => contents.clear() } as Storage, records = new Records(() => storage);
+  expect(records.shown('glen-2', true)).toBeNull(); expect(records.shown('glen-1', false)!.best).toBe(120); expect(records.shown('glen-1', true)).toEqual({ best: NaN, medal: 'silver', splits: [] });
+  records.save(kept('glen-1', true), { best: 110, medal: 'gold', splits: [110] }, 'real ghost'); records.save(kept('col-1', true), { best: 170, medal: null, splits: [170] }, null);
+  expect([records.shown('glen-1', false)!.best, records.shown('glen-1', false)!.medal, records.shown('glen-1', true)!.best, records.shown('glen-1', true)!.medal]).toEqual([120, 'gold', 110, 'gold']); expect([records.shown('col-1', true)!.best, records.shown('col-1', true)!.medal]).toEqual([170, 'gold']);
+  records.save(kept('glen-2', true), { best: 140, medal: 'gold', platinum: 141, splits: [140] }, null); for (const real of [false, true]) expect([records.shown('glen-2', real)!.platinum, new Records(() => storage).shown('glen-2', real)!.medal, records.shown('glen-1', real)!.platinum]).toEqual([141, 'gold', undefined]); // platinum stays, whatever is set
+  expect(records.ghost('glen-1')).toBeNull(); expect(records.ghost(kept('glen-1', true))).toBe('real ghost'); expect(JSON.parse(contents.get('foc.v1.records')!)['glen-1']).toEqual({ best: 120, medal: 'silver', splits: [120] }); // what was there is as it was
 });
 
 test('records survive malformed data, missing storage and a full store', () => {

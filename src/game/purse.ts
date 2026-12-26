@@ -20,7 +20,8 @@ export class Purse {
   /** what lay in the store when we last looked: as long as it still does, we know better */
   private known: string | null = null;
 
-  constructor(private readonly stages: readonly StageSpec[], private readonly medal: (stage: string) => Medal | null | undefined, private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage) {
+  /** `golden`: has this car earned the golden sticker (src/game/carmedals.ts)? It is not for sale, and not lent */
+  constructor(private readonly stages: readonly StageSpec[], private readonly medal: (stage: string) => Medal | null | undefined, private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly golden: (car: CarId) => boolean = () => false) {
     if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
     this.settle();
   }
@@ -49,10 +50,10 @@ export class Purse {
   }
 
   /** somebody is over the line, and the medal is in the records already */
-  finish(medal: Medal | null, best: boolean, won = false): Reward {
+  finish(medal: Medal | null, best: boolean, won = false, car = 0): Reward {
     const run = PAY[gradeOf(medal)], extra = best ? BEST : 0, beaten = won ? BEATEN : 0; this.open();
-    this.coins += run + extra + beaten;
-    return { run, best: extra, ...(won && { beaten }), cups: this.settle() };
+    this.coins += run + extra + beaten + car;
+    return { run, best: extra, ...(won && { beaten }), ...(car && { car }), cups: this.settle() };
   }
 
   /** coins for whoever tries things out and wants to drive every car today */
@@ -92,7 +93,7 @@ export class Purse {
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
     for (const id of CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
-      if (!this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
+      if (own.wrap === 'gold' ? !this.golden(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
       for (const zone of ZONES) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
     }

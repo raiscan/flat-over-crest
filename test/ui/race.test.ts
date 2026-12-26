@@ -34,5 +34,21 @@ test('whoever is beaten makes way for the next one, and whoever was quicker is t
   page.show({ ...run, rival: { name: 'Dusty Road', won: false, by: 1.24 } }); expect(told(page)).toContain('Dusty Road was 1.2 s quicker'); expect(page.says()[0]).toBe('Dusty Road was quicker'); expect(rivalry.who.name).toBe('Dusty Road');
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(told(page)).toContain('You won the race!'); expect(told(page)).toContain('You beat Dusty Road!'); expect(page.says()[0]).toBe('You beat Dusty Road!'); expect(rivalry.who.name).toBe('Lotta Speed');
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(rivalry.who.name).toBe('Lotta Speed'); // beaten twice: the next one is still the next one
-  page.show(run); expect(told(page)).toContain('Stage complete');
+  page.show(run); expect(told(page)).toContain('Stage complete'); expect(told(page)).not.toContain('Road');
+});
+
+test('two medals at the finish: one for the road and one for the car, each with its own way to go', () => {
+  const page = new ResultsScreen(ctx, { next() {}, replay() {}, retry() {}, quit() {} }), run: ResultsData = { spec: STAGES[0]!, time: 200, penalty: 0, medal: 'bronze', medals: { gold: 150, silver: 170, bronze: 210 }, splits: [{ time: 200, delta: NaN }], against: 'none', previousBest: null, record: false, topSpeed: 30, longestJump: 0, next: STAGES[1]!, reward: { run: 2, best: 0, car: 2, cups: [] },
+    car: { car: 'errand', medal: 'silver', best: 'silver', medals: { gold: 190, silver: 220, bronze: 400 }, coins: 2, golden: false } };
+  page.show(run); const both = (page.el as unknown as El).querySelector('.both')!.textContent; expect(both).toContain('RoadBronze30.00 s from silver'); expect(both).toContain('CarSilver10.00 s from gold'); expect(told(page)).not.toContain('golden sticker');
+  page.show({ ...run, car: { ...run.car!, medal: 'gold', best: 'gold', golden: true } }); expect(told(page)).toContain('A golden sticker');
+});
+
+test('platinum: not a word of it before somebody has it, and then like the other medals', () => {
+  const page = new ResultsScreen(ctx, { next() {}, replay() {}, retry() {}, quit() {} }), run: ResultsData = { spec: STAGES[0]!, time: 140, penalty: 0, medal: 'gold', medals: { gold: 150, silver: 170, bronze: 210 }, splits: [{ time: 140, delta: NaN }], against: 'none', previousBest: null, record: true, topSpeed: 30, longestJump: 0, next: STAGES[1]!, reward: { run: 5, best: 1, cups: [] } };
+  page.show(run); expect(told(page)).not.toMatch(/platinum/i); expect(page.says()[0]).toBe('Gold');
+  page.show({ ...run, platinum: { time: 141, first: true } }); expect(told(page)).toContain('A secret medal: platinum!'); expect(told(page)).toContain('Platinum2:21.00'); expect(page.says()[0]).toBe('Platinum');
+  page.show({ ...run, time: 145, previousBest: 140, platinum: { time: 141, first: false } }); expect(told(page)).not.toContain('secret'); expect(told(page)).toContain('Platinum2:21.00'); expect(page.says()[0]).toBe('Gold'); // won before; this time it was gold
+  const list = (real: boolean, won: boolean) => { s.real = real; rivalry.on = false; const stages = new StagesScreen({ ...ctx, host: { ...host, record: (id: string) => id === 'glen-1' ? { best: 140, medal: 'gold', splits: [], ...(won && { platinum: 141 }) } : null } } as unknown as Ctx, () => {}); stages.refresh(); stages.enter(); s.real = false; return told(stages); };
+  expect(list(true, false)).not.toMatch(/platinum/i); expect(list(true, true)).toContain('Platinum2:21.00'); expect(list(true, true)).not.toContain('Bronze'); expect(list(true, false)).toContain('Bronze'); expect(list(false, true)).not.toContain('2:21.00'); // its time is one for real cars
 });

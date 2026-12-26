@@ -2,7 +2,7 @@
  * The other player's car as we hear it: engine, tyres, horn and knocks, each from where the car is. It gets quieter and duller with
  * distance, higher as it comes and lower as it goes, and duller still when we sit in our own car with the windows shut.
  */
-import { CAR_SPEC, Hit } from '../contracts';
+import { CAR_SPEC, Hit, limitOf } from '../contracts';
 import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts';
 import { createEngine, fallbackBank, type Engine } from './engine';
 import { Horn } from './horn';
@@ -70,7 +70,7 @@ export class OtherCar {
     if (this.input.rpm && time - this.heard > 0.6) { this.input.rpm = 0; this.engine?.update(this.input, time); }
   }
 
-  update(other: RivalFrame, frame: AudioFrame, time: number): void {
+  update(other: RivalFrame, frame: AudioFrame, time: number, real = false): void {
     this.heard = time;
     const { car, id } = other, { camera } = frame;
     if (id !== this.car) { this.car = id; this.engine?.setCar(id, time); }
@@ -81,7 +81,7 @@ export class OtherCar {
     const apart = ((car.vel[0] - ear[0]) * dx + (car.vel[1] - ear[1]) * dy + (car.vel[2] - ear[2]) * dz) / Math.max(1, distance);
     const doppler = other.jumped ? 1 : clamp(343 / (343 + apart), 0.76, 1.29);
     const near = clamp((FAR - distance) / 120) / (1 + (distance / 13) ** 1.33);
-    readEngine(car, CAR_SPEC[id].limit, !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
+    readEngine(car, limitOf(id, real), !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
     this.engine?.update(this.input, time);
     steer(this.tail.gain, near * sound.tail * (cockpit ? 0.45 : 0.68), time);
     steer(this.body.gain, near * sound.body * (cockpit ? 0.1 : 0.24), time);

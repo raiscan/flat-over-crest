@@ -171,13 +171,25 @@ const EYES: Draw[] = [
   c => { blob(c, -45, 8, 44, 0.6, 0.5); blob(c, 45, 8, 44, -0.6, 0.5); lid(c, -45, 8, 44, -0.36, '#5cb338', -0.24); lid(c, 45, 8, 44, -0.36, '#5cb338', 0.24); }, // up to something
 ];
 
+const GOLD = '#ffc93c', DEEP = '#b97a1b', PALE_GOLD = '#fff3b8';
+/** for a car with gold on every road there is. The medal is as round as the ball, so their outlines are the same */
+const GOLDS: Draw[] = [
+  star(90, GOLD, DEEP),
+  c => { shape(c, ring(0, 0, 87), GOLD, [['M-46 100C-70 34 -44 -50 46 -84L0 -112H-112V100Z', PALE_GOLD], ['M10 84C66 72 92 20 76 -40L110 -20V110H0Z', DEEP]], 8); line(c, ring(0, 0, 71), 5, DEEP); star(60, PALE_GOLD, GOLD, 0, 3)(c); eye(c, -13, -3, 11, 0.2, 0.1, 0.56, 5); eye(c, 14, -3, 11, 0.2, 0.1, 0.56, 5); laugh(c, 0, 14, 14, 13); },
+  c => { // a cup
+    line(c, 'M-44 -58H-78C-80 -18 -62 0 -34 4M44 -58H78C80 -18 62 0 34 4', 21); line(c, 'M-44 -58H-78C-80 -18 -62 0 -34 4M44 -58H78C80 -18 62 0 34 4', 9, DEEP);
+    shape(c, 'M-50 -82H50V-34C50 8 28 30 0 30S-50 8 -50 -34Z', GOLD, [['M22 -90H60V40H0C24 24 28 -10 22 -90Z', DEEP], ['M-40 -78H-26C-28 -40 -24 -10 -12 8C-34 -2 -42 -22 -40 -46Z', PALE_GOLD]]); shape(c, 'M-10 30H10L18 58H-18Z', DEEP); shape(c, 'M-46 58H46V86H-46Z', '#3a2a1c', [['M-24 66H24V78H-24Z', GOLD]]);
+  },
+  c => { at(c, -24, 18, -10, 1.1, star(56, GOLD, DEEP)); at(c, 46, -38, 12, 1.1, star(42, PALE_GOLD, GOLD)); at(c, 52, 48, -8, 1.1, star(28, GOLD, DEEP)); },
+];
+
 // ------------------------------------------------------------------------------------------------ sheets of stickers
 
-export const SCATTERED = { stars: STARS, bananas: BANANAS, poo: POOS, dinos: DINOS, football: FOOTBALLS, eyes: EYES } satisfies Partial<Record<WrapId, Draw[]>>;
+export const SCATTERED = { stars: STARS, bananas: BANANAS, poo: POOS, dinos: DINOS, football: FOOTBALLS, eyes: EYES, gold: GOLDS } satisfies Partial<Record<WrapId, Draw[]>>;
 export type Scattered = keyof typeof SCATTERED;
 export const isScattered = (id: WrapId): id is Scattered => id in SCATTERED;
-/** the one with the most fun in its face is the giant of its set: the laughing star, the banana with sunglasses, the king, the T-rex, the ball that laughs, the cross-eyed pair */
-export const HERO: Record<Scattered, number> = { stars: 2, bananas: 2, poo: 1, dinos: 0, football: 2, eyes: 0 };
+/** the one with the most fun in its face is the giant of its set: the laughing star, the banana with sunglasses, the king, the T-rex, the ball that laughs, the cross-eyed pair, the medal */
+export const HERO: Record<Scattered, number> = { stars: 2, bananas: 2, poo: 1, dinos: 0, football: 2, eyes: 0, gold: 1 };
 /** the outline of every giant with its white edge: how far it reaches to the left and to the right, from top to bottom in steps of 20 (a sticker is 218 wide). null: nothing there. A giant that is drawn anew needs a new one */
 export const OUTLINE: Record<Scattered, readonly (readonly [number, number] | null)[]> = {
   stars: [[-12, 12], [-21, 21], [-30, 30], [-97, 97], [-97, 97], [-81, 81], [-59, 59], [-59, 59], [-64, 64], [-64, 64], null],
@@ -186,6 +198,7 @@ export const OUTLINE: Record<Scattered, readonly (readonly [number, number] | nu
   dinos: [null, [-8, 79], [-40, 93], [-40, 97], [-39, 99], [-65, 98], [-102, 83], [-101, 68], [-95, 58], [-74, 50], [-42, 48]],
   football: [[-35, 35], [-67, 67], [-83, 83], [-92, 92], [-97, 97], [-97, 97], [-97, 97], [-92, 92], [-83, 83], [-67, 67], [-35, 35]],
   eyes: [null, null, [-63, 63], [-89, 89], [-97, 97], [-99, 99], [-97, 97], [-89, 89], [-63, 63], null, null],
+  gold: [[-35, 35], [-67, 67], [-83, 83], [-92, 92], [-97, 97], [-97, 97], [-97, 97], [-92, 92], [-83, 83], [-67, 67], [-35, 35]],
 };
 /** the same for the shark's eye, as it is on the right side of the car */
 export const EYE: readonly (readonly [number, number] | null)[] = [null, null, null, [-10, 45], [-68, 95], [-97, 103], [-103, 87], [-85, 74], [-65, 53], null, null];

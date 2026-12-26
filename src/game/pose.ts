@@ -31,7 +31,7 @@ export function interpolateCar(out: VehicleState, a: VehicleState, b: VehicleSta
   blendRotation(out.quat, a.quat, b.quat, t);
   for (const key of values) out[key] = lerp(a[key], b[key], t);
   out.gear = discrete.gear; out.limiter = discrete.limiter; out.shifting = discrete.shifting;
-  out.upsideDown = discrete.upsideDown; out.power = a.power === undefined || b.power === undefined ? discrete.power : lerp(a.power, b.power, t);
+  out.upsideDown = discrete.upsideDown; out.blade = discrete.blade; out.power = a.power === undefined || b.power === undefined ? discrete.power : lerp(a.power, b.power, t);
   for (let i = 0; i < 4; i++) {
     const o = out.wheels[i], wa = a.wheels[i], wb = b.wheels[i], wd = discrete.wheels[i];
     for (const key of wheelValues) o[key] = lerp(wa[key], wb[key], t);
@@ -43,7 +43,7 @@ export function copyCar(out: VehicleState, from: VehicleState): void {
   for (const v of vectors) for (let i = 0; i < 3; i++) out[v][i] = from[v][i];
   for (let i = 0; i < 4; i++) out.quat[i] = from.quat[i];
   for (const key of values) out[key] = from[key];
-  out.gear = from.gear; out.limiter = from.limiter; out.shifting = from.shifting; out.upsideDown = from.upsideDown; out.power = from.power;
+  out.gear = from.gear; out.limiter = from.limiter; out.shifting = from.shifting; out.upsideDown = from.upsideDown; out.blade = from.blade; out.power = from.power;
   for (let i = 0; i < 4; i++) {
     const o = out.wheels[i], w = from.wheels[i];
     for (const key of wheelValues) o[key] = w[key];
@@ -57,7 +57,7 @@ export function packCar(out: Float32Array, at: number, car: VehicleState): void 
   for (const v of vectors) for (let i = 0; i < 3; i++) out[at++] = car[v][i];
   for (let i = 0; i < 4; i++) out[at++] = car.quat[i];
   for (const key of values) out[at++] = car[key];
-  out[at++] = car.gear; out[at++] = Number(car.limiter) | (Number(car.shifting) << 1) | (Number(car.upsideDown) << 2) | (car.power === undefined ? 0 : 8 | Math.round((clamp(car.power, -1, 1) + 1) * 1000) << 4); // an electric car's power rides along with the flags
+  out[at++] = car.gear; out[at++] = Number(car.limiter) | (Number(car.shifting) << 1) | (Number(car.upsideDown) << 2) | (car.power === undefined ? 0 : 8 | Math.round((clamp(car.power, -1, 1) + 1) * 1000) << 4) | (car.blade === undefined ? 0 : car.blade ? 3 << 15 : 1 << 15); // an electric car's power rides along with the flags, and above it what the blade was told
   for (let i = 0; i < 4; i++) {
     const w = car.wheels[i];
     for (const key of wheelValues) out[at++] = w[key];
@@ -70,7 +70,7 @@ export function unpackCar(data: Float32Array, at: number, out: VehicleState): vo
   for (const key of values) out[key] = data[at++];
   out.gear = data[at++];
   const flags = data[at++];
-  out.limiter = !!(flags & 1); out.shifting = !!(flags & 2); out.upsideDown = !!(flags & 4); out.power = flags & 8 ? (flags >> 4) / 1000 - 1 : undefined;
+  out.limiter = !!(flags & 1); out.shifting = !!(flags & 2); out.upsideDown = !!(flags & 4); out.power = flags & 8 ? (flags >> 4 & 2047) / 1000 - 1 : undefined; out.blade = flags & 1 << 15 ? !!(flags & 1 << 16) : undefined;
   for (let i = 0; i < 4; i++) {
     const w = out.wheels[i];
     for (const key of wheelValues) w[key] = data[at++];

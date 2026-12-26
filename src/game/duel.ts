@@ -7,7 +7,7 @@
 import type { CarId, SimEvent, StageSpec, VehicleState } from '../contracts.ts';
 import { Link, type LinkState } from '../net/link.ts';
 import { Passes, Rival } from '../net/rival.ts';
-import { winner, type Entry, type Side, type Table } from '../net/table.ts';
+import { realAt, winner, type Entry, type Side, type Table } from '../net/table.ts';
 import { POSE_BYTES, writePose } from '../net/wire.ts';
 import { STAGES } from '../stage/stages.ts';
 import type { TwoSide, TwoView } from '../ui/types.ts';
@@ -31,7 +31,7 @@ export class Duel {
   readonly rival = new Rival();
   table: Table | null = null;
   side: Side = 0;
-  /** the race we drive, from loading it until we leave its result; 0 = none */ racing = 0;
+  /** the race we drive, from loading it until we leave its result; 0 = none */ racing = 0; /** and with real cars */ real = false;
   private link: Link;
   private entry: Entry | null = null;
   private line: LinkState = 'off';
@@ -100,7 +100,7 @@ export class Duel {
     if (!other || other.out) this.rival.clear();
     this.on.changed();
   }
-  private begin(race: number, spec: StageSpec): void { this.drop(); this.racing = race; this.cars = [this.entry, this.table?.seats[1 - this.side]?.entry ?? null]; this.on.start(spec); }
+  private begin(race: number, spec: StageSpec): void { this.drop(); this.racing = race; this.real = realAt(this.table!); this.cars = [this.entry, this.table?.seats[1 - this.side]?.entry ?? null]; this.on.start(spec); }
   private cancel(): void { this.drop(); this.on.off(); }
 
   // ---- in the race
@@ -168,6 +168,6 @@ export class Duel {
     const me = side(this.side), other = side(1 - this.side); if (me && this.home !== null) { me.time = this.home; me.out = false; } if (other && this.alone) other.out = false; // this table never saw our race, so it cannot say who gave up
     // nobody has won anything yet, or our line was away for so long that the table gave us up, though we are home now
     const open = !t || this.alone || t.phase !== 'lobby' || !(t.wins[0] + t.wins[1]) || this.home !== null && t.seats[this.side]!.time === null, won = open ? null : winner(t!);
-    return { line: this.line, addresses: this.addresses, me, other, stage: t?.stage ?? null, phase: t?.phase ?? 'lobby', won: won === null ? null : won === this.side ? 'me' : 'other' };
+    return { line: this.line, addresses: this.addresses, me, other, stage: t?.stage ?? null, real: !!t && realAt(t), phase: t?.phase ?? 'lobby', won: won === null ? null : won === this.side ? 'me' : 'other' };
   }
 }

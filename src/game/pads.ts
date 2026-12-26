@@ -6,20 +6,20 @@ import { PAD_MOVES, type PadMove, type PadSigns } from '../ui/types.ts';
 
 // what can be held down: one button may mean one thing on the road and another in the menus
 export const OK = 1, BACK = 2, HAND = 4, GEAR_UP = 8, GEAR_DOWN = 16, CAMERA = 32, LOOK = 64, HORN = 128, ROAD = 256, MENU = 512;
-export const PAGE_L = 1024, PAGE_R = 2048, TILT = 4096, UP = 8192, DOWN = 16384, LEFT = 32768, RIGHT = 65536;
+export const PAGE_L = 1024, PAGE_R = 2048, TILT = 4096, UP = 8192, DOWN = 16384, LEFT = 32768, RIGHT = 65536, BLADE = 131072;
 export const WAYS = [UP, DOWN, LEFT, RIGHT];
 
-/** the bits of A B X Y LB RB View Menu and the right stick's button */
-const PARTS = [OK | HAND, BACK | GEAR_UP, GEAR_DOWN, CAMERA, LOOK | PAGE_L, HORN | PAGE_R, ROAD, MENU, HORN | TILT];
+/** the bits of A B X Y LB RB View Menu and the buttons under the right and the left stick */
+const PARTS = [OK | HAND, BACK | GEAR_UP, GEAR_DOWN, CAMERA, LOOK | PAGE_L, HORN | PAGE_R, ROAD, MENU, HORN | TILT, BLADE];
 /** where a controller keeps them; the axes of the right stick; the triggers; and its cross: four buttons, two axes, or one axis that goes round */
 interface Layout { parts: readonly number[]; rx: number; ry: number; lt: number; rt: number; cross: 'buttons' | 'pair' | 'round' }
-const STANDARD: Layout = { parts: [0, 1, 2, 3, 4, 5, 8, 9, 11], rx: 2, ry: 3, lt: 6, rt: 7, cross: 'buttons' };
-// browsers that only count what they find. The letters first: by cable, and by radio, where the right stick comes before the triggers
-const CABLE: Layout = { parts: [0, 1, 2, 3, 4, 5, 6, 7, 10], rx: 3, ry: 4, lt: 2, rt: 5, cross: 'pair' };
-const RADIO: Layout = { parts: [0, 1, 3, 4, 6, 7, 10, 11, 14], rx: 2, ry: 3, lt: 5, rt: 4, cross: 'pair' };
+const STANDARD: Layout = { parts: [0, 1, 2, 3, 4, 5, 8, 9, 11, 10], rx: 2, ry: 3, lt: 6, rt: 7, cross: 'buttons' };
+// browsers that only count what they find. The left stick's button comes right before the right one's in every order. The letters first: by cable, and by radio, where the right stick comes before the triggers
+const CABLE: Layout = { parts: [0, 1, 2, 3, 4, 5, 6, 7, 10, 9], rx: 3, ry: 4, lt: 2, rt: 5, cross: 'pair' };
+const RADIO: Layout = { parts: [0, 1, 3, 4, 6, 7, 10, 11, 14, 13], rx: 2, ry: 3, lt: 5, rt: 4, cross: 'pair' };
 // then cross, circle, square and triangle: Firefox on Windows until the summer of 2026, and old browsers on Linux
-const ROUND: Layout = { parts: [1, 2, 0, 3, 4, 5, 8, 9, 11], rx: 2, ry: 5, lt: 3, rt: 4, cross: 'round' };
-const PAIR: Layout = { parts: [0, 1, 3, 2, 4, 5, 8, 9, 12], rx: 3, ry: 4, lt: 2, rt: 5, cross: 'pair' };
+const ROUND: Layout = { parts: [1, 2, 0, 3, 4, 5, 8, 9, 11, 10], rx: 2, ry: 5, lt: 3, rt: 4, cross: 'round' };
+const PAIR: Layout = { parts: [0, 1, 3, 2, 4, 5, 8, 9, 12, 11], rx: 3, ry: 4, lt: 2, rt: 5, cross: 'pair' };
 
 const SHAPES = /054c|dualsense|dualshock|playstation/i, OLDER = /05c4|09cc|0ba0|0268|dualshock/i, TURNED = /057e|joy-?con|nintendo/i;
 const WHEEL = /wheel|racing|\bg(25|27|29|920|923)\b|driving force|\bt(80|128|150|248|300|500|818)\b|fanatec|moza|simagic|simucube/i;
@@ -97,7 +97,7 @@ function misplaced(pad: Gamepad, state: PadState, button: number): number {
  */
 function readKnown(pad: Gamepad, state: PadState, layout: Layout): void {
   const axes = pad.axes, standard = layout === STANDARD; let bits = 0;
-  for (let i = 0; i < 9; i++) if (held(pad, layout.parts[i]!)) bits |= PARTS[i]!;
+  for (let i = 0; i < PARTS.length; i++) if (held(pad, layout.parts[i]!)) bits |= PARTS[i]!;
   if (layout.cross === 'buttons') { for (let i = 0; i < 4; i++) if (held(pad, 12 + i)) bits |= WAYS[i]!; }
   else if (layout.cross === 'pair') bits |= (axes[6]! < -0.5 ? LEFT : axes[6]! > 0.5 ? RIGHT : 0) | (axes[7]! < -0.5 ? UP : axes[7]! > 0.5 ? DOWN : 0);
   else if (axes[9]! >= -1.01 && axes[9]! <= 1.01 && axes[9]) { // eight ways from -1 (up) round to 1 (up and left); anything beyond is the middle

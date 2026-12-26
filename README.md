@@ -19,11 +19,13 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
+- **Real cars**, if you like: every engine and gearbox as the car it salutes had it, with the weight where it belongs, and then some are slow.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.
 - **Coins, cups and prizes:** every finish brings coins, a medal on both roads of a place wins its cup, and every cup comes with a new car. Coins buy stronger engines, gold paint and silly horns.
 - **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
 - **Co-drivers to choose from**, each with a temper and a bad radio. They call the corners, and they have opinions.
-- **Medals, ghosts, replays, photo mode**, five cameras.
+- **Two medals for every finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
+- **Ghosts, replays, photo mode**, five cameras.
 - **Keyboard, touch or any controller.** The game can be shown a controller or a steering wheel that it doesn't know.
 - **For people who can't read yet:** the menus can read themselves aloud.
 - **Its own WebGL2 renderer**, with no engine and no runtime dependencies.

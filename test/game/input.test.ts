@@ -10,7 +10,7 @@ const pad = (id: string, mapping: string, axes: number[], down: number[] = []) =
 function hands(screen: string) {
   const done: string[] = [], ui = { screen, typing: false, touch: { active: false }, nav: (way: string) => done.push(way), setDevice() {} }, kept = new Map<string, string>();
   const heard: Record<string, (e: unknown) => void> = {}; let held: unknown = null, now = 0; put({ navigator: { getGamepads: () => [held] }, addEventListener: (name: string, f: (e: unknown) => void) => { heard[name] ??= f; } });
-  const input = new GameInput(ui as unknown as GameUI, { camera() {}, reset() {}, hud() {}, photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit() {} }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
+  const input = new GameInput(ui as unknown as GameUI, { camera() {}, reset() {}, hud() {}, blade: () => done.push('blade'), photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit() {} }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
   return { input, done, kept, ui, hold(p: unknown, frames = 1) { held = p; for (let i = 0; i < frames; i++) input.poll(now += 1 / 60, 1 / 60, true); },
     /** the picture stands still for so long; at most a tenth of a second of it is counted as time */ stall(seconds: number) { input.poll(now += seconds, Math.min(seconds, 0.1), true); },
     key(code: string, repeat = false, late = 0) { heard.keydown!({ code, key: code, repeat, timeStamp: performance.now() - late, preventDefault() {} }); } };
@@ -47,6 +47,13 @@ test('something with a button that is always down does not open the title page, 
 test('a steering wheel nobody has shown to the game does not drive off by itself', () => {
   const { input, hold } = hands('drive'); hold(pad('T300RS Racing wheel', '', [0, 0, 1, 0, 0, 1, 0, 0]), 30);
   expect(input.host.view().state).toBe('new'); expect(input.host.view().go).toBe(0); expect(input.controls.throttle).toBe(0);
+});
+
+test('the spoiler: L or the left stick pressed, once for every press and only on the road', () => {
+  const { done, hold, key, ui } = hands('drive'), at = (...down: number[]) => pad('Xbox', 'standard', [0, 0, 0, 0], down);
+  hold(at(), 2); hold(at(10), 20); expect(done.splice(0)).toEqual(['blade']); hold(at(), 2); hold(at(10)); expect(done.splice(0)).toEqual(['blade']); hold(at(), 2);
+  key('KeyL'); key('KeyL', true); expect(done.splice(0)).toEqual(['blade']);
+  for (const page of ['garage', 'pause', 'photo', 'replay']) { ui.screen = page; hold(at(10), 3); hold(at(), 2); key('KeyL'); } expect(done).toEqual([]);
 });
 
 test('the pedal in the garage: the right trigger little by little, or R, and only an R that was pressed there', () => {

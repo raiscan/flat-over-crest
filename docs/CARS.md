@@ -13,12 +13,12 @@ graphics, grille, badge, vents, wheel design).
 | Where | What |
 |---|---|
 | `src/contracts.ts` | the id at the **end** of `CARS`, and its entry in `CAR_SPEC`: maker, name, one short line, sizes, the driver's eye, exhaust pipes, rev limit, works colours. `soon: true` keeps it out of the garage until it is finished |
-| `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it |
+| `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it. `real` holds what is different with "Real cars" on (Options, Game): the engine and the gears a car of its kind had, its weight where today's is far off, how much of that lies on the front wheels (`front`), and the tyres to go with it; `real` in `CAR_SPEC` is the rev limit when that is another. `test/sim/real.test.ts` drives those |
 | `src/audio/engine-model.ts`, `horn.ts`, `mixer.ts` | the engine is a model of cylinders and pipes, the horn a tune or a chord, the mixer says how it sounds from inside |
 | `src/gfx/trip.ts` | only if the dashboard has a display with seven-segment figures or a counter with drums: where they stand on the picture of the dials and in which colours, so that they count along (`test/gfx/trip.test.ts` compares both) |
 | `assets/audio/engine-<id>.mp3` | the same engine as a recording, for browsers without a live one: `bun test/audio/render-fallback.ts` |
 
-All cars should be about equally quick, so that everybody can win with the one they like.
+All cars should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be.
 
 ## 2. The files in `assets/car/<id>/`
 
@@ -34,7 +34,7 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
   `mirror_R`: separate because a crash can loosen them
 - `glass`, `lamps`, `lamps_glass`, `underbody`, `flap_FL` … `flap_RR`
 - `wobble_<anything>`: stands on a spring and swings against every push, up to 23 degrees either way (a cone on the roof, a frog on the dashboard); its origin is its foot
-- a blade that comes up with speed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
+- a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
 - `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer but do not spin)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64

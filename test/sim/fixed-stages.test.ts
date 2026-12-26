@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { CARS, type CarId } from '../../src/contracts';
-import { knownMedals } from '../../src/game/medals';
-import { medalTimes } from '../../src/game/rules';
+import { knownMedals, PLATINUM } from '../../src/game/medals';
+import { medalTimes, platinumTime } from '../../src/game/rules';
 import { referenceTime } from '../../src/sim';
+import { TEAM, tuningFor } from '../../src/sim/tuning';
+import { CAR_PACE } from '../../src/shared/carpace';
 import { createGround, generateStage, STAGES } from '../../src/stage';
 import { PLACE } from '../../src/stage/places';
 import { lap } from './measure';
@@ -14,6 +16,15 @@ for (const spec of STAGES) {
     const stage = await generateStage(spec), ground = createGround(stage);
     const [careful, good, great] = [0.35, 0.75, 1].map(skill => referenceTime(stage, ground, skill)), medals = medalTimes(stage.road.length, careful, good, great), known = knownMedals(spec)!;
     for (const k of ['gold', 'silver', 'bronze'] as const) expect(known[k], `${k}: the table is out of date, run bun tools/medals.ts`).toBeCloseTo(medals[k], 1);
+    // the cars' own medals: another two on every stage, in both settings
+    const at = STAGES.indexOf(spec);
+    for (const id of [CARS[at%CARS.length]!, CARS[(at+9)%CARS.length]!]) for (const set of ['off', 'on'] as const) {
+      const gold = medalTimes(stage.road.length, careful, good, referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, set==='on'))).gold;
+      expect(CAR_PACE[set][id]?.[at], `${id}, ${set}: the table is out of date, run bun tools/medals.ts`).toBeWithin((gold/known.gold-1)*1000-1.5, (gold/known.gold-1)*1000+1.5);
+    }
+    // platinum: for a nearly perfect drive in one of the quickest real cars, and out of reach of the slow ones
+    const quickest = Math.min(...(['dorata','baram','bock'] as const).map(id => referenceTime(stage,ground,1,id,tuningFor(id,TEAM,true))));
+    expect(PLATINUM[spec.id], 'the table is out of date, run bun tools/medals.ts').toBeCloseTo(platinumTime(known.gold,quickest),0); expect(PLATINUM[spec.id]).toBeLessThan(known.gold*.97);
     const times = {} as Record<CarId, number>;
     for (const id of CARS) {
       const bot = lap(stage,ground,.8,false,id);

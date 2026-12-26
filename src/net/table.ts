@@ -10,7 +10,7 @@
 import type { CarId, Fit, HornKind, Livery, Settings, SimEvent, StageSpec } from '../contracts.ts';
 
 /** what the other computer needs to show somebody's car */
-export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind }
+export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean }
 export interface Seat {
   entry: Entry;
   /** false while the line is broken; the seat is kept for a while */
@@ -26,6 +26,7 @@ export interface Seat {
 export interface Table {
   seats: [Seat | null, Seat | null];
   stage: StageSpec | null;
+  /** who has picked it: their option decides how real the cars are, for both (`realAt`) */ by: Side;
   phase: 'lobby' | 'loading' | 'race';
   /** counts the races; what belongs to an older one is ignored */
   race: number;
@@ -34,6 +35,8 @@ export interface Table {
   wins: [number, number];
 }
 export type Side = 0 | 1;
+/** both drive real cars: whoever picked the stage has them on, and the other one's page knows what that is */
+export const realAt = ({ seats, by }: Table): boolean => !!seats[by]?.entry.real && seats.every(s => !s || s.entry.real !== undefined);
 
 export type FromGuest =
   | { t: 'hello'; key: string; entry: Entry }
@@ -63,7 +66,7 @@ export const PATIENCE = 12000;
 export const SLOWEST = 90000;
 
 export class TableHost {
-  readonly table: Table = { seats: [null, null], stage: null, phase: 'lobby', race: 0, go: 0, wins: [0, 0] };
+  readonly table: Table = { seats: [null, null], stage: null, by: 0, phase: 'lobby', race: 0, go: 0, wins: [0, 0] };
   private keys = ['', ''];
   private gone = [0, 0];
   /** since when somebody has the stage and waits; 0 = nobody does */
@@ -94,7 +97,7 @@ export class TableHost {
       case 'ping': this.tell(side, { t: 'pong', at: m.at, now: this.now() }); return;
       case 'event': if (m.race === t.race && t.seats[1 - side]?.here) this.tell((1 - side) as Side, m); return;
       case 'entry': seat.entry = m.entry; break;
-      case 'stage': if (t.phase !== 'lobby') return; t.stage = m.spec; for (const s of t.seats) if (s && s !== seat) s.ready = false; break;
+      case 'stage': if (t.phase !== 'lobby') return; t.stage = m.spec; t.by = side; for (const s of t.seats) if (s && s !== seat) s.ready = false; break;
       case 'ready': if (t.phase !== 'lobby') return; seat.ready = m.on; break;
       case 'loaded': if (m.race !== t.race || t.phase !== 'loading') return; seat.loaded = true; this.waiting ||= this.now(); break;
       case 'done': if (m.race !== t.race || t.phase !== 'race' || seat.out || seat.time !== null || !Number.isFinite(m.time)) return; seat.time = m.time; break;
@@ -135,7 +138,7 @@ export class TableHost {
   }
 
   private clear(side: Side): void {
-    this.table.seats[side] = null; this.keys[side] = '';
+    this.table.seats[side] = null; this.keys[side] = ''; if (this.table.by === side) this.table.by = (1 - side) as Side;
     if (this.table.seats.every(s => !s)) { this.table.stage = null; this.table.phase = 'lobby'; this.table.go = 0; this.table.wins = [0, 0]; }
   }
 

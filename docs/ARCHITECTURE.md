@@ -19,7 +19,7 @@ post-processing are our own deferred renderer in `src/gfx/`. `src/contracts.ts` 
 What each part exports:
 
 - `src/sim/index.ts`: `createVehicle(stage: StageData, ground: Ground, car?: CarId, fit?: Fit): Vehicle`, `createBot(stage, skill, car?, fit?): { control(car: VehicleState, dt): Controls }`, `referenceTime(stage, ground, skill, car?, fit?): number`.
-  A `Fit` is what the player bolts on: tyres, springs, gears, an engine from the shop (`tuningFor` in `tuning.ts`). Without one the car is as the team sends it out; the medals are driven like that, so that car must not change. `src/shared/fit.ts` says what a stage likes: the thumbs in the garage, kept honest by `test/sim/setup.test.ts`
+  A `Fit` is what the player bolts on: tyres, springs, gears, an engine from the shop (`tuningFor` in `tuning.ts`). Without one the car is as the team sends it out; the medals are driven like that, so that car must not change. "Real cars" is the same car with the engine, gearbox, weight and balance of its kind, `tuningFor(id, fit, true)`, and may be given wherever a `Fit` is; its best times and ghosts have names of their own (`kept` in `src/game/records.ts`). `src/shared/fit.ts` says what a stage likes: the thumbs in the garage, kept honest by `test/sim/setup.test.ts`
 - `src/stage/index.ts`: `generateStage(spec: StageSpec, onProgress?: (done: number, label: string) => void): Promise<StageData>` (uses workers when there is a `Worker`, plain calls otherwise, same result),
   `createGround(stage: StageData): Ground`, `STAGES: StageSpec[]` (the fixed stages), `randomStage(seedText: string, place?, length?, difficulty?): StageSpec`
 - `src/audio/index.ts`: `createAudio(baseUrl: string): GameAudio`
@@ -29,6 +29,11 @@ What each part exports:
 - `src/game/index.ts`: `startGame()` puts it all together
 - `src/shared/prizes.ts`: what a finish pays, which car comes with which cup, what the shop asks for. `src/game/purse.ts` keeps the coins, the cups and what has been bought (`localStorage`, `foc.v1.purse`).
   A cup follows from the medals in the records, so medals from before count, and a car that is finished later reaches everybody who has its cup. The host only takes settings that `Purse.allowed` leaves alone; pages may put a car or a colour on show that is not the player's yet, but nobody drives off with it
+
+- `src/game/carmedals.ts`: medals for every car on every fixed stage (`foc.v1.carmedals`), beside those of the stages: how well somebody drove this car, against times of its own (`src/shared/carpace.ts`, written by `tools/medals.ts` together with the stages' times).
+  One collection for both settings of "Real cars". Each pays a few coins once, no cup and no car depends on them, and gold on every stage lets that car wear the golden sticker
+- Platinum: a hidden medal of the road, on the fixed stages and with "Real cars" on only (`PLATINUM` in `src/game/medals.ts`, written by the same tool: three quarters of the way from gold to a nearly perfect drive in the quickest real car).
+  For cups, coins and careers it is gold; the record of the stage keeps the time it took (`StageRecord.platinum`), and only where that is there does any page speak of it
 
 - `src/shared/career.ts`: the career's licences, tests, rallies and rivals, nothing but data and rules. `src/game/career.ts` keeps who has done what (`foc.v1.career`), `src/game/lesson.ts` watches a test while it is driven,
   `src/ui/career.ts` has the pages. What is possible on its roads was measured (`src/shared/pace.ts`, written by `tools/career.ts --times`): run that again whenever a road or the driving changes, because the rivals' times and the medals come from it

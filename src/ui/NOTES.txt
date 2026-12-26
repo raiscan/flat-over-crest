@@ -29,7 +29,7 @@ CAR_SPEC[settings.car].limit and the last tenth is red.
 Worth knowing:
 - The "How to drive" controls table and the HUD prompts use bindings I assumed (CONTROLS in src/ui/menus.ts; reset and
   photo prompts in src/ui/hud.ts drawPrompts). Controller: left stick, RT/LT, A handbrake, X/B gears, Y camera,
-  View reset, Menu pause, D-pad up photo. Keyboard: arrows or WASD, Space, Z/X gears, C camera, R reset, Esc pause, P photo.
+  View reset, Menu pause, D-pad up photo. Keyboard: arrows or WASD, Space, Z/X gears, C camera, R reset, Esc pause, P photo. The left stick pressed, or L: the spoiler of a car that has one.
   Menu prompts assume Enter / Esc / Q / E for ok / back / tabL / tabR.
 - The interface plays its own sounds through host.sound (move, select, back, count, go, split, penalty, finish, medal,
   record, shutter): the host must not play them a second time.

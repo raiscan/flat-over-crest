@@ -2,6 +2,7 @@
 
 import { HELP_LEVELS, Surface, type AidId, type HelpLevel, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import type { CupId } from '../shared/prizes.ts';
+import type { Shown } from './glyphs.ts';
 import { FACTS, everywhere, type WeatherIcon } from '../shared/places.ts';
 
 function two(n: number): string { return n < 10 ? '0' + n : '' + n; }
@@ -134,6 +135,6 @@ export function difficultyWord(d: number): string {
   return d < 0.2 ? 'Flowing' : d < 0.4 ? 'Quick' : d < 0.6 ? 'Mixed' : d < 0.8 ? 'Twisty' : 'Narrow and twisty';
 }
 
-export function medalWord(m: 'gold' | 'silver' | 'bronze' | null): string {
-  return m === 'gold' ? 'Gold' : m === 'silver' ? 'Silver' : m === 'bronze' ? 'Bronze' : 'No medal';
+export function medalWord(m: Shown | null): string {
+  return m === 'platinum' ? 'Platinum' : m === 'gold' ? 'Gold' : m === 'silver' ? 'Silver' : m === 'bronze' ? 'Bronze' : 'No medal';
 }

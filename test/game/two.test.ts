@@ -77,12 +77,18 @@ test('the car of the other one comes late: until then it is neither seen nor sol
 
 test('nobody changes cars in the middle of a race, whatever is wiped', async () => {
   await meet(); await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
-  key('start'); expect(game.state.screen).toBe('pause'); press('Options'); expect(game.state.screen).toBe('options'); press('Game'); expect(text()).toContain('Wipe everything'); expect(text()).not.toContain('Car and paint');
+  key('start'); expect(game.state.screen).toBe('pause'); press('Options'); expect(game.state.screen).toBe('options'); press('Game'); expect(text()).toContain('Wipe everything'); expect(text()).not.toContain('Car and paint'); expect(text()).not.toContain('Real cars');
   // what wiping does when the car of this race was won or bought
   game.settings({ car: 'dorata' }); await nap(100); expect(other.table!.seats[0]!.entry.car).toBe('dorata'); expect(other.theirs!.car).toBe('vesper'); expect(game.duel!.theirCar).toBe('tarn');
   game.settings({ car: 'tarn' }); await nap(50); expect(game.duel!.theirs!.livery.primary).toBe('#ffffff'); // and nobody is painted over
   hosts.at(-1)!.resetProgress(); expect(world.driven).toBe('vesper');
   game.settings({ car: 'tarn' }); other.out(); await until(() => other.theirs!.car === 'tarn'); key('back'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(world.driven).toBeNull();
+}, 15_000);
+
+test('real cars: the page says so when the other one has picked the stage with them, and we get one too', async () => {
+  await meet(); pages.at(-1)!.go('two'); await nap(50); const road = () => root.querySelectorAll('.road')[0].textContent; expect(game.settings({}).real).toBe(false);
+  other.look({ ...entry, real: true }); other.pick(STAGES[3]!); await until(() => game.duel!.view().real); await nap(700); expect(road()).toContain('Real cars'); await off_we_go(STAGES[3]); expect(game.duel!.real).toBe(true); expect(other.real).toBe(true); other.loaded(400); await until(() => game.state.phase === 'running');
+  other.out(); game.duel!.out(); other.look({ ...entry, real: undefined }); await until(() => !game.duel!.view().real);
 }, 15_000);
 
 test('home after the table was started again: nobody is said to have stopped who did not', async () => {

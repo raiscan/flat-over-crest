@@ -110,9 +110,10 @@ export interface StagePreview {
 
 /** What the player has done on a stage so far. Kept by the host. */
 export interface StageRecord {
-  /** best time in seconds, penalties included */
+  /** best time in seconds, penalties included. In the menus NaN: driven, but not yet with the cars as they are set (Settings.real) */
   best: number;
   medal: Medal | null;
+  /** what it took to win platinum here; only there once it is won. It counts as gold everywhere */ platinum?: number;
   /** times at the split points on the best run, then the finish time */
   splits: number[];
 }
@@ -144,6 +145,7 @@ export interface TwoView {
   /** what to type on the other computer */ addresses: string[];
   me: TwoSide | null; other: TwoSide | null;
   stage: StageSpec | null;
+  /** with real cars: whoever has picked the stage has them on */ real: boolean;
   phase: 'lobby' | 'loading' | 'race';
   /** who won the race before; null: open, a dead heat, or there was none */ won: 'me' | 'other' | null;
 }
@@ -235,6 +237,15 @@ export interface TouchControls {
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
 
+/** how well this car was driven, against times of its own (src/game/carmedals.ts) */
+export interface CarMedal {
+  car: CarId;
+  /** for this run, and the best this car has here now */ medal: Medal | null; best: Medal | null;
+  medals: { gold: number; silver: number; bronze: number };
+  /** what the better medal has brought */ coins: number;
+  /** the last of its gold medals: it may wear the golden sticker now */ golden: boolean;
+}
+
 export interface ResultsData {
   spec: StageSpec;
   /** final time in seconds, penalties included */
@@ -244,6 +255,8 @@ export interface ResultsData {
   medals: { gold: number; silver: number; bronze: number };
   /** one row per split point and a last one for the finish */
   splits: { time: number; delta: number }[];
+  /** the car's own medal; null where there are none */ car?: CarMedal | null;
+  /** the time for platinum, once somebody has won it here; `first`: just now */ platinum?: { time: number; first: boolean };
   /** what the deltas were measured against */
   against: 'best' | Medal | 'none';
   /** the best time BEFORE this run, or null on a first run */
@@ -361,6 +374,8 @@ export interface UIHost {
   /** Route and profile of a stage, for the stage choice and the loading screen. May take a moment; may reject. */
   preview(spec: StageSpec): Promise<StagePreview>;
   record(stageId: string): StageRecord | null;
+  /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
+  medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
   readonly career: CareerView;
   readonly privateer: PrivateerView;

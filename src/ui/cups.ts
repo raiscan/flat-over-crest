@@ -11,7 +11,7 @@ import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
 import { CUP_NAME, coins } from './format.ts';
-import { coin, icon, medalDisc, trophy } from './glyphs.ts';
+import { coin, icon, medalDisc, shownMedal, trophy } from './glyphs.ts';
 import { Shots } from './stages.ts';
 
 export const CUPS_CSS = css`
@@ -105,7 +105,7 @@ export class Payout {
   constructor(private ctx: Ctx, private purse: PurseTag) {}
   pay(reward: Reward): void {
     this.clear(); this.el.classList.toggle('pair', reward.cups.length > 1);
-    const { host } = this.ctx, row = this.el.appendChild(h('div', 'pay')), total = reward.run + reward.best + (reward.beaten ?? 0);
+    const { host } = this.ctx, row = this.el.appendChild(h('div', 'pay')), total = reward.run + reward.best + (reward.beaten ?? 0) + (reward.car ?? 0);
     let have = host.purse.coins - total - reward.cups.reduce((n, c) => n + c.coins, 0); this.purse.update(have);
     for (let i = 0; i < total; i++) this.steps.push([i ? 210 : 900, () => { row.appendChild(coin()); this.purse.update(++have); host.sound('coin'); }]);
     for (const c of reward.cups) this.steps.push([700, () => {
@@ -155,7 +155,7 @@ export class CupsScreen implements Screen {
     this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Main menu / Cups', this.purse.el), shelf, this.note, this.prompts.el));
     this.refresh();
   }
-  private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => this.ctx.host.record(s.id)?.medal ?? null); }
+  private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => shownMedal(this.ctx.host.record(s.id))); }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Go there' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
     const { purse } = this.ctx.host; this.purse.update();

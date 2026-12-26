@@ -8,7 +8,7 @@ import type { Foe } from '../shared/foes.ts';
 import { fitted } from '../shared/fit.ts';
 import { clamp, lerp, saturate, smoothstep } from '../shared/mathx.ts';
 import { createBot, createVehicle } from '../sim/index.ts';
-import { tuningFor } from '../sim/tuning.ts';
+import { TEAM, tuningFor } from '../sim/tuning.ts';
 import { Passes } from '../net/rival.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
 import { Rescue } from './rescue.ts';
@@ -52,11 +52,11 @@ export class FoeDriver {
   /** until when it sounds the horn, and before when not again */ private horn = 0; private hush = 6;
   private moved = true; private cut = false; private sample = -1; private told = 0;
 
-  /** `mercy`: see mercyFor; with any at all it does not snatch the race away at the very end */
-  constructor(readonly who: Foe, private readonly stage: StageData, private readonly ground: Ground, pace: number, private readonly mercy: number) {
+  /** `mercy`: see mercyFor; with any at all it does not snatch the race away at the very end. `real`: it has a real car, like the player */
+  constructor(readonly who: Foe, private readonly stage: StageData, private readonly ground: Ground, pace: number, private readonly mercy: number, real = false) {
     this.pace = Math.min(1, pace * (1 - 0.05 * mercy)); this.spurt = clamp(1 - 0.07 * mercy, Math.min(1, this.pace * 1.06), 1);
-    const vehicle = this.vehicle = createVehicle(stage, ground, who.car); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
-    vehicle.setAutoGears(true); this.bot = createBot(stage, 0.92, who.car); this.look = tuningFor(who.car).driver;
+    const tuning = tuningFor(who.car, TEAM, real), vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
+    vehicle.setAutoGears(true); this.bot = createBot(stage, 0.92, who.car, tuning); this.look = tuning.driver;
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
     vehicle.place(0, this.at = this.fit(0, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: fitted('team', stage.spec), ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };

@@ -14,7 +14,7 @@ const colour = (x: unknown) => typeof x === 'string' && /^#([0-9a-f]{3}){1,2}$/i
 const one = (list: readonly unknown[], x: unknown) => list.includes(x);
 const point = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(v => number(v));
 
-const entry = (x: unknown): x is Entry => thing(x) && one(CARS, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2)
+const entry = (x: unknown): x is Entry => thing(x) && one(CARS, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2) && (x.real === undefined || typeof x.real === 'boolean')
   && thing(x.livery) && colour(x.livery.primary) && colour(x.livery.secondary) && colour(x.livery.accent) && whole(x.livery.number, 0, 9999) && one(WRAPS, x.livery.wrap);
 const stage = (x: unknown): x is StageSpec => thing(x) && text(x.id) && text(x.name) && one(PLACES, x.place) && one(LOOKS, x.look) && whole(x.seed, 0, 2 ** 32 - 1) && number(x.length, 200, 40000) && number(x.difficulty, 0, 1);
 function event(x: unknown): x is SimEvent {

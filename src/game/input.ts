@@ -1,13 +1,13 @@
 import type { Controls } from '../contracts.ts';
 import { clamp, damp, saturate } from '../shared/mathx.ts';
 import type { GameUI, InputDevice, NavInput, PadHost, PadSigns, PadView } from '../ui/types.ts';
-import { BACK, CAMERA, GEAR_DOWN, GEAR_UP, HAND, HORN, LEFT, LOOK, MENU, OK, type OwnPad, PAGE_L, PAGE_R, PadBook, type PadState, RIGHT, ROAD, TILT, Teacher, UP, WAYS, making, nameOf, padState, readPad, signsOf } from './pads.ts';
+import { BACK, BLADE, CAMERA, GEAR_DOWN, GEAR_UP, HAND, HORN, LEFT, LOOK, MENU, OK, type OwnPad, PAGE_L, PAGE_R, PadBook, type PadState, RIGHT, ROAD, TILT, Teacher, UP, WAYS, making, nameOf, padState, readPad, signsOf } from './pads.ts';
 
 export const neutral: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
 const directions: NavInput[] = ['up', 'down', 'left', 'right'], ANY_WAY = WAYS.reduce((a, b) => a | b);
 /** the way that its cross or its stick points to */
 const wayOf = (state: PadState): number => (state.buttons & ANY_WAY) || state.way;
-const driveKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyR', 'KeyH', 'KeyP', 'KeyB']);
+const driveKeys = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyR', 'KeyH', 'KeyP', 'KeyB', 'KeyL']);
 const menuKeys: Record<string, NavInput> = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Tab: 'down', Enter: 'ok', NumpadEnter: 'ok', Space: 'ok', Backspace: 'back', KeyQ: 'tabL', KeyE: 'tabR', Escape: 'back', KeyP: 'start',
@@ -26,6 +26,7 @@ interface InputActions {
   camera(): void;
   reset(): void;
   hud(): void;
+  blade(): void;
   photo(): void;
   fullscreen(): void;
   disconnected(): void;
@@ -123,6 +124,7 @@ export class GameInput {
       case 'KeyC': this.actions.camera(); break;
       case 'KeyR': this.actions.reset(); break;
       case 'KeyH': this.actions.hud(); break;
+      case 'KeyL': this.actions.blade(); break;
     }
   };
   private keyup = (e: KeyboardEvent): void => { this.keys.delete(e.code); };
@@ -255,6 +257,7 @@ export class GameInput {
       if (pressed & GEAR_UP) this.shiftUp = true;
       if (pressed & CAMERA) this.actions.camera();
       if (pressed & ROAD) this.actions.reset();
+      if (pressed & BLADE) this.actions.blade();
       if (pressed & UP) this.actions.photo();
       return;
     }

@@ -1,4 +1,4 @@
-import { CAR_SPEC, type Aids, type CarId, type Fit, type TyreId } from '../contracts';
+import { CAR_SPEC, limitOf, type Aids, type CarId, type Fit, type TyreId } from '../contracts';
 import { lerp } from '../shared/mathx';
 
 const standard = CAR_SPEC.vesper;
@@ -8,6 +8,7 @@ const standard = CAR_SPEC.vesper;
 // are per wheel. Positive roll raises the right side of the body.
 export const chassis = {
   hz: 240, gravity: 9.81, mass: 1230, wheelbase: standard.wheelbase, track: standard.track, radius: standard.radius,
+  front: .5, // share of the weight on the front wheels
   cg: .49, yawInertia: 1750, pitchInertia: 1580, rollInertia: 585,
   spring: 34500, compression: 2900, rebound: 4100, antiRollFront: 8200, antiRollRear: 6800,
   droop: .115, bump: .11, bumpRate: 185000, damperSpeed: 4.5, damperFilter: 45,
@@ -31,6 +32,7 @@ export const drive = {
   efficiency: .9, turboShare: .37, spool: 4.3, dump: 8, limiterSpool: .65, boostStart: 1450, boostFull: 3400,
   revRise: 15500, revFall: 10400, engineBrake: 48, blip: 5700, blipThrottle: .55,
   rearShare: .56, axleLock: 9, centreLock: 11, // Nm / (rad/s) viscous LSDs
+  flywheel: 0, // kg m2: what the engine's own weight is worth when the clutch bites at the start
   inertia: 3.6, brake: 18400, frontBias: .61, handbrake: 12000, // total equivalent N at tyres
   clutch: Infinity, // the most it holds, Nm at the engine; a worn one lets the revs climb instead
   bangs: false, // petrol burns in the exhaust at every upshift, turbocharger or not
@@ -70,6 +72,7 @@ export const tyres = {
   /** a lake: metres per second down, and how deep at most */ sinking: .75, depth: .95,
   chatterX: 13.9, chatterZ: 18.3, splashFull: 30, splashSpeed: 4, splashDelay: .22,
   maxSpin: 225, rearHandGrip: .35, frontGrip: 1, rearGrip: 1, traction: 1,
+  wide: 1, // how much of the load the rear tyres are made for, against the front ones: wider tyres mind it less
 };
 
 // The driving help. counter, yawHelp and slipLimit, and tc and airAlign above, have four marks: nothing, what the
@@ -115,15 +118,33 @@ type Changes = {
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;
   electric?: Partial<typeof motors>;
+  /** what is different with "Real cars" on: engine, gearbox (as many gears as it had), weight and balance of the rally car of its kind, or of the road car where there was none */
+  real?: {
+    chassis?: Partial<Omit<typeof chassis, "wheelbase" | "track" | "radius" | "roof">>;
+    drive: Partial<Omit<typeof drive, "limit">>;
+    tyres?: Partial<typeof tyres>;
+  };
 };
 
 // Only changes from the Vesper belong here. The larger tyres have more
 // longitudinal bite under power. Axle grip changes also affect braking.
+// `real` comes on top of all that when the player wants real cars; a car without it drives the same either way.
 const changes: Record<CarId, Changes> = {
-  vesper: {},
+  vesper: {
+    // a turbo so big that nothing comes for a second, and then everything
+    real: {
+      chassis: { front: .56 }, tyres: { loadSensitivity: .18, frontGrip: 1.06, rearGrip: 1.035 },
+      drive: { launch: 3300, resume: 6700, shiftUp: 6450, shiftDown: 4300, speeds: [46, 62, 80, 102, 130, 165, 208], torque: [80, 130, 190, 330, 450, 420, 345, 240, 100], turboShare: .55, boostStart: 2600, boostFull: 3900, spool: 2.8, rearShare: .66, flywheel: .1 },
+    },
+  },
   tarn: {
     chassis: { yawInertia: 1690, antiRollRear: 8100 },
     drive: { rearShare: .61 },
+    // the same engine, wide awake
+    real: {
+      chassis: { front: .54 }, tyres: { loadSensitivity: .18, frontGrip: 1.055, rearGrip: 1.02 },
+      drive: { launch: 3300, resume: 6700, shiftUp: 6450, shiftDown: 4300, speeds: [46, 60, 77, 99, 126, 159, 200], torque: [100, 170, 280, 440, 490, 430, 330, 220, 100], turboShare: .4, boostStart: 1700, boostFull: 3000, spool: 6, rearShare: .6, flywheel: .1 },
+    },
     tyres: { rearGrip: .985 },
   },
   trophee: {
@@ -144,6 +165,11 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 3.2, speedScale: .0041, liftStart: 23, liftFull: 35, liftStick: .38,
       counter: [0, .5, .55, .72], yawHelp: [0, 5, 5.6, 7] },
     driver: { braking: .58, throttleGain: .28, maintenance: .095, brakePreview: .29 },
+    // all of it from two thousand on, flat as a table: it never has to hurry
+    real: {
+      chassis: { front: .45, mass: 2040 }, tyres: { loadSensitivity: .18, wide: 1.1, frontGrip: 1.01, rearGrip: 1.01 },
+      drive: { launch: 2700, resume: 6300, shiftUp: 6050, shiftDown: 4050, speeds: [48, 100, 128, 164, 208, 263, 330], torque: [420, 700, 1250, 1250, 1250, 1250, 1170, 700, 230], turboShare: .5, boostStart: 900, boostFull: 2200, spool: 3.6, rearShare: .57, flywheel: .2 },
+    },
   },
   dorata: {
     chassis: {
@@ -163,6 +189,10 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 4.7, lock: .59, speedScale: .00335, liftStart: 25, liftFull: 37, liftStick: .4,
       counter: [0, .56, .62, .76], yawHelp: [0, 5.4, 6, 7.4] },
     driver: { throttleGain: .4, maintenance: .115, brakePreview: .27 },
+    real: {
+      chassis: { front: .43, mass: 1600 }, tyres: { loadSensitivity: .18, wide: 1.09, frontGrip: 1.05, rearGrip: 1.045 },
+      drive: { launch: 4400, resume: 8200, shiftUp: 7950, shiftDown: 5250, speeds: [48, 74, 96, 125, 161, 206, 262], torque: [155, 260, 370, 430, 480, 520, 545, 555, 535, 420, 305], rearShare: .7, flywheel: .12 },
+    },
   },
   // Light, short, driven by the rear wheels alone: slow away from a corner, quick into it.
   lama: {
@@ -182,6 +212,11 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.12, frontGrip: 1.03, rearGrip: 1.05 },
     steering: { rate: 4.6, speedScale: .0035, counter: [0, .6, .68, .8], yawHelp: [0, 5.2, 6, 7.4] },
     driver: { throttleGain: .4, maintenance: .13 },
+    // little of anything below five thousand
+    real: {
+      chassis: { front: .43, yawInertia: 1040 }, tyres: { loadSensitivity: .18, wide: 1.06, frontGrip: 1.08, rearGrip: 1.09 }, // a big tank and a spare wheel in the nose
+      drive: { launch: 4800, resume: 8200, shiftUp: 7950, shiftDown: 5350, speeds: [44, 66, 84, 106, 134, 167, 208], torque: [55, 90, 140, 185, 225, 255, 275, 268, 244, 170, 100], flywheel: .1 },
+    },
   },
   // The all-rounder: short overhangs, even balance, pull from low down.
   dado: {
@@ -195,6 +230,10 @@ const changes: Record<CarId, Changes> = {
       rearShare: .53, spool: 4.6, brake: 17000, inertia: 3.3, handbrake: 11200,
     },
     steering: { rate: 3.9 },
+    real: {
+      chassis: { front: .6 }, tyres: { loadSensitivity: .18, frontGrip: 1.075, rearGrip: 1.04 },
+      drive: { launch: 3400, resume: 6700, shiftUp: 6450, shiftDown: 4350, speeds: [45, 60, 77, 98, 124, 156, 196], torque: [85, 140, 260, 400, 430, 412, 338, 230, 100], turboShare: .42, boostStart: 1800, boostFull: 3000, rearShare: .53, flywheel: .1 },
+    },
   },
   // The strongest of the rally cars. The boost comes late and all at once; the wings hold it down when it is fast.
   bock: {
@@ -211,6 +250,11 @@ const changes: Record<CarId, Changes> = {
     tyres: { frontGrip: .99, traction: 1.03 },
     steering: { rate: 3.9, yawHelp: [0, 4.6, 5.2, 6.8] },
     driver: { throttleGain: .45, brakePreview: .26 },
+    // asleep up to four thousand
+    real: {
+      chassis: { front: .55 }, tyres: { loadSensitivity: .18, frontGrip: 1.04, rearGrip: .995 },
+      drive: { shiftUp: 7650, shiftDown: 5100, speeds: [46, 64, 82, 105, 134, 169, 212], torque: [65, 110, 150, 230, 350, 460, 478, 462, 425, 270, 120], turboShare: .6, boostStart: 2600, boostFull: 4400, spool: 2.6, rearShare: .5, flywheel: .1 },
+    },
   },
   // A flat engine sits low: little roll, an easy slide.
   fubuki: {
@@ -220,6 +264,10 @@ const changes: Record<CarId, Changes> = {
       torque: [130, 205, 312, 416, 452, 436, 380, 310, 232], rearShare: .6, spool: 4.5,
     },
     steering: { rate: 3.75 },
+    real: {
+      chassis: { front: .55 }, tyres: { loadSensitivity: .18, frontGrip: 1.05, rearGrip: 1.01 },
+      drive: { launch: 3400, resume: 7100, shiftUp: 6850, shiftDown: 4600, speeds: [46, 62, 79, 101, 128, 161, 202], torque: [80, 130, 250, 420, 470, 425, 335, 250, 150], turboShare: .45, boostStart: 2000, boostFull: 3300, spool: 4, rearShare: .5, flywheel: .1 },
+    },
   },
   // Clever differentials turn it in; petrol burnt in the exhaust keeps the turbo awake.
   oni: {
@@ -230,6 +278,10 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { frontGrip: 1.015, rearGrip: .985 },
     steering: { rate: 4.4, lock: .58, counter: [0, .5, .55, .7] },
+    real: {
+      chassis: { front: .59 }, tyres: { loadSensitivity: .18, frontGrip: 1.09, rearGrip: 1 },
+      drive: { launch: 3600, shiftUp: 7050, shiftDown: 4700, speeds: [46, 58, 75, 96, 122, 154, 194], torque: [120, 200, 360, 510, 500, 425, 340, 230, 120], boostFull: 2500, spool: 7.5, rearShare: .5, flywheel: .1 },
+    },
   },
   // Thirty years younger than the others: long springs, big wings, an electric motor that fills every hole in the torque.
   baram: {
@@ -245,6 +297,10 @@ const changes: Record<CarId, Changes> = {
     tyres: { frontGrip: 1.012, rearGrip: 1.012, traction: 1.03 },
     steering: { rate: 4.3 },
     driver: { throttleGain: .45 },
+    real: {
+      chassis: { front: .56 }, tyres: { loadSensitivity: .18, frontGrip: 1.065, rearGrip: 1.035 },
+      drive: { shiftUp: 7950, shiftDown: 5400, speeds: [46, 66, 84, 106, 132, 165, 205], torque: [170, 280, 400, 450, 480, 480, 440, 388, 310, 220], boostFull: 3000, rearShare: .5, flywheel: .08 },
+    },
   },
   // Eighty-five horses, all of them in front, no wings and tired springs: slow, light, and it forgives nearly everything.
   pip: {
@@ -264,6 +320,11 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.12, rearGrip: .94 }, // off the power the tail comes round: that is how a car pulled by its front wheels gets into a bend
     steering: { rate: 3.4, lock: .6 },
     driver: { throttleGain: .5, braking: .6 },
+    // four gears, and a hole after each of them
+    real: {
+      chassis: { front: .62 }, tyres: { loadSensitivity: .18, frontGrip: 1.08, rearGrip: .965 },
+      drive: { resume: 6100, shiftUp: 5850, shiftDown: 3350, speeds: [36, 50, 76, 113, 165], torque: [35, 62, 85, 96, 100, 95, 86, 55], flywheel: .08 },
+    },
   },
   // Short, tall and far too strong. The tail swings out whenever one asks for it, and the driver sits on top of it all.
   bull: {
@@ -300,6 +361,10 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.14, rearGrip: .95 },
     steering: { rate: 4.1, lock: .59 },
     driver: { throttleGain: .48, braking: .62 },
+    real: {
+      chassis: { front: .63 }, tyres: { loadSensitivity: .18, frontGrip: 1.1, rearGrip: .97 },
+      drive: { launch: 4000, resume: 6900, shiftUp: 6650, shiftDown: 4150, speeds: [46, 56, 77, 105, 142, 190], torque: [55, 95, 130, 155, 172, 182, 178, 160, 110], flywheel: .1 },
+    },
   },
   // There is little below six thousand, and then a second engine seems to wake up. Whoever lifts has lost it again.
   citizen: {
@@ -319,6 +384,10 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.16, frontGrip: 1.02, rearGrip: .96 },
     steering: { rate: 4.5, lock: .58 },
     driver: { throttleGain: .45, braking: .62, brakePreview: .25 },
+    real: {
+      chassis: { front: .62 }, tyres: { loadSensitivity: .18, frontGrip: 1.095, rearGrip: .98 },
+      drive: { launch: 6300, shiftUp: 8050, shiftDown: 5100, speeds: [48, 62, 84, 113, 150, 198], torque: [40, 70, 105, 122, 130, 136, 152, 168, 167, 130], flywheel: .1 },
+    },
   },
   // Three litres in front, nothing but air behind, and the back wheels push: long, lazy slides, and it leans like a boat.
   errand: {
@@ -336,6 +405,10 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { traction: 1.12, rearGrip: 1.03 },
     steering: { rate: 3.4, lock: .61 },
+    real: {
+      chassis: { front: .58, mass: 1400 }, tyres: { loadSensitivity: .18, frontGrip: 1.065, rearGrip: 1.06 },
+      drive: { launch: 2800, resume: 5300, shiftUp: 5050, shiftDown: 2850, speeds: [36, 44, 67, 101, 150], torque: [95, 160, 195, 208, 196, 155, 80], flywheel: .18 },
+    },
   },
   // Freezers low down in the floor, a cone on the roof: it heels over, takes its time, and then goes surprisingly well.
   dripper: {
@@ -353,6 +426,10 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { traction: 1.12, rearGrip: 1.05 },
     steering: { rate: 3.3, lock: .61 },
+    real: {
+      chassis: { front: .48, mass: 1830 }, tyres: { loadSensitivity: .18, frontGrip: 1.03, rearGrip: 1.05 },
+      drive: { launch: 2600, resume: 5100, shiftUp: 4850, shiftDown: 2750, speeds: [34, 38, 58, 87, 128], torque: [100, 165, 200, 213, 200, 158, 80], flywheel: .18 },
+    },
   },
   // Six cylinders squeezed into one narrow block across the nose, no turbocharger, all four wheels pull: it waits for nobody and bites into corners.
   teatime: {
@@ -368,6 +445,10 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { frontGrip: 1.015 },
     steering: { rate: 4.35, lock: .575 },
+    real: {
+      chassis: { front: .59, mass: 1450 }, tyres: { loadSensitivity: .18, frontGrip: 1.085, rearGrip: 1 },
+      drive: { launch: 3600, resume: 6300, shiftUp: 6050, shiftDown: 3950, speeds: [46, 62, 82, 107, 139, 180, 232], torque: [125, 210, 295, 320, 312, 302, 288, 250], rearShare: .3, flywheel: .12 },
+    },
   },
   // Heavy, and all of the weight lies in the floor. All its push from the first metre, less and less of it above 110 km/h. The table is
   // both motors together, at the motors; of the speeds only the first (backwards) and the last are used: there they stop turning any faster.
@@ -385,6 +466,10 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { maxSpin: 240, traction: 1.1, frontGrip: .97 },
     steering: { rate: 3.6 },
+    real: {
+      chassis: { front: .5, mass: 2200 }, tyres: { loadSensitivity: .18, frontGrip: 1, rearGrip: 1.03 },
+      drive: { speeds: [46, 60, 90, 121, 152, 183, 209], torque: [775, 775, 775, 775, 703, 568, 473, 405, 330, 268, 216, 172, 135, 105, 79, 54], rearShare: .45 },
+    },
   },
 };
 
@@ -413,14 +498,22 @@ const long = { stretch: 1.15, pull: [.88, 1.25, 24, 8] };
 // Engines from the shop: more pull, a higher top speed, and a differential that brings it to the road.
 const tuned = [null, { pull: 1.16, top: 1.05, traction: 1.07 }, { pull: 1.34, top: 1.10, traction: 1.14 }, { pull: 1.65, top: 1.18, traction: 1.24 }] as const;
 
+const withWeight = ['yawInertia', 'pitchInertia', 'rollInertia', 'spring', 'compression', 'rebound', 'antiRollFront', 'antiRollRear', 'bumpRate', 'fastCompression', 'peakLoad'] as const;
+
 export const liftOf = (fit: Fit) => fit.springs < 0 ? soft.lift : fit.springs ? stiff.lift : 0;
 
-export function tuningFor(id: CarId, fit: Fit = TEAM) {
+/** `real`: with "Real cars" on */
+export function tuningFor(id: CarId, fit: Fit = TEAM, real = false) {
   const spec = CAR_SPEC[id], delta = changes[id];
   // CAR_SPEC stores size in game-axis order (width, height, length).
   const [width, roof, length] = spec.size;
-  const { wheelbase, track, radius, limit } = spec;
-  const body = { ...chassis, ...delta.chassis }, gears = { ...drive, ...delta.drive }, wheel = { ...steering, ...delta.steering };
+  const { wheelbase, track, radius } = spec, limit = limitOf(id,real);
+  const body = { ...chassis, ...delta.chassis }, gears = { ...drive, ...delta.drive }, wheel = { ...steering, ...delta.steering }, rubber = { ...tyres, ...delta.tyres };
+  if (real && delta.real) {
+    // A heavier car has springs, dampers and brakes to match, and is as hard to turn as its weight says.
+    const more = (delta.real.chassis?.mass ?? body.mass)/body.mass; for (const k of withWeight) body[k] *= more; gears.brake *= more;
+    Object.assign(body,delta.real.chassis); Object.assign(gears,delta.real.drive); Object.assign(rubber,delta.real.tyres);
+  }
   let ground: readonly (readonly number[])[] = surfaces;
   if (fit.springs) {
     const k = fit.springs < 0 ? soft : stiff;
@@ -428,11 +521,11 @@ export function tuningFor(id: CarId, fit: Fit = TEAM) {
     body.antiRollFront *= k.bar; body.antiRollRear *= k.bar; wheel.rate *= k.steer;
     body.lift = k.lift; body.bump += Math.min(0, k.lift); // a lowered body leaves the wheels less room
   }
-  const rubber = { ...tyres, ...delta.tyres }, v = gears.speeds;
+  const v = gears.speeds, last = v.length-1;
   if (fit.gears < 0) {
     // First gear stays, the others move up close behind it. A faster car keeps a little of its lead.
-    const top = short.top+.09*(v[6]-drive.speeds[6]);
-    gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[6]-v[1]));
+    const top = short.top+.09*(v[last]-drive.speeds[6]);
+    gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[last]-v[1]));
     gears.pull = short.pull; rubber.traction *= short.traction;
   } else if (fit.gears) {
     gears.speeds = v.map((x, i) => i ? x*long.stretch : x);
@@ -440,7 +533,7 @@ export function tuningFor(id: CarId, fit: Fit = TEAM) {
   }
   const engine = tuned[fit.engine];
   if (engine) {
-    gears.speeds = gears.speeds.map((x, i) => i > 1 ? x*(1+(engine.top-1)*(i-1)/5) : x); // first gear stays, the last one gains most
+    gears.speeds = gears.speeds.map((x, i) => i > 1 ? x*(1+(engine.top-1)*(i-1)/(last-1)) : x); // first gear stays, the last one gains most
     gears.pull = [gears.pull[0]*engine.pull, gears.pull[1]*engine.pull, gears.pull[2], gears.pull[3]]; rubber.traction *= engine.traction;
   }
   if (fit.springs || fit.tyres !== 'team') {

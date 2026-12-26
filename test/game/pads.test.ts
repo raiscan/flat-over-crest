@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { BACK, DOWN, GEAR_DOWN, HAND, HORN, LEFT, LOOK, making, MENU, nameOf, OK, type OwnPad, PadBook, type PadState, padState, readPad, RIGHT, ROAD, signsOf, Teacher, UP } from '../../src/game/pads.ts';
+import { BACK, BLADE, DOWN, GEAR_DOWN, HAND, HORN, LEFT, LOOK, making, MENU, nameOf, OK, type OwnPad, PadBook, type PadState, padState, readPad, RIGHT, ROAD, signsOf, Teacher, TILT, UP } from '../../src/game/pads.ts';
 import { PAD_MOVES, type PadMove } from '../../src/ui/types.ts';
 
 const pad = (axes: number[], down: number[] = [], over: { id?: string; standard?: boolean; keys?: number } = {}) => ({
@@ -47,6 +47,11 @@ test('a PlayStation controller, sorted or not, does the same with the same butto
   ways.forEach((way, i) => { readPad(pad([0, 0, 0, -1, -1, 0, 0, 0, 0, i / 3.5 - 1], [], { id, keys: 14 }), round); expect(round.buttons).toBe(way); });
   // before the first touch some browsers say 0 everywhere: that is neither a pedal half-way down nor a direction
   const fresh = padState(); readPad(pad(Array(10).fill(0), [], { id, keys: 14 }), fresh); expect(fresh).toMatchObject({ buttons: 0, lt: 0, rt: 0 });
+});
+
+test('the button under the left stick, wherever a browser keeps it, and the one under the right stick still hoots', () => {
+  const rest = { pair: [0, 0, -1, 0, 0, -1, 0, 0], round: [0, 0, 0, -1, -1, 0, 0, 0, 0, 1.28] }, id = 'DualSense Wireless Controller', of = (left: number, right: number, axes: number[], over: Parameters<typeof pad>[2]) => [left, right].map(b => { const state = padState(); readPad(pad(axes, [b], over), state); return state.buttons; });
+  for (const seen of [of(10, 11, [0, 0, 0, 0], { standard: true }), of(9, 10, rest.pair, {}), of(13, 14, rest.pair, { keys: 15 }), of(10, 11, rest.round, { id, keys: 14 }), of(11, 12, rest.pair, { id, keys: 13 })]) expect(seen).toEqual([BLADE, HORN | TILT]);
 });
 
 test('what stands on the buttons, and a name without its numbers', () => {

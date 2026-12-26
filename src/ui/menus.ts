@@ -9,7 +9,7 @@ import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep } from './format.ts';
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
-import { TONE, coin, icon, logotype, noteSign, noteWords, trophy } from './glyphs.ts';
+import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } from './glyphs.ts';
 import { RouteMap } from './route.ts';
 import { wonIn } from '../shared/career.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
@@ -71,6 +71,7 @@ export const MENUS_CSS = css`
 .foc-garage .show .get .foc-cup { width: 60u; height: 60u; color: var(--ink); } .foc-garage .show .get .foc-coin { width: 44u; height: 44u; } .foc-garage .show .get i { font-style: normal; color: var(--dim); }
 .foc-garage .foc-swatches.many { gap: 6u; } .foc-garage .foc-swatches.many .foc-swatch { width: 37u; height: 37u; } .foc-garage .foc-swatches.many .foc-swatch.on::after { inset: -7u; }
 .foc-garage .show .tag { display: inline-flex; align-items: center; gap: 12u; padding: 10u 18u 10u 14u; background: rgba(8,10,11,.72); font: 600 25u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.foc-garage .show .won { display: flex; align-items: center; gap: 8u; margin-top: 22u; font: 600 38u/1 'FOC Cond', sans-serif; text-shadow: 0 1u 12u rgba(0,0,0,.7); } .foc-garage .show .won .foc-medal { width: 62u; height: 62u; } .foc-garage .show .won span { margin-right: 20u; } .foc.compact .foc-garage .show .won { margin-top: 10u; font-size: 28u; } .foc.compact .foc-garage .show .won .foc-medal { width: 44u; height: 44u; }
 .foc-garage .show .tag .foc-ico { width: 26u; height: 26u; }
 .foc-garage .show.gold .name {
   background: linear-gradient(100deg, #dba233 0%, #f6cf5e 11%, #fff8d2 21%, #f1bf45 33%, #b87a1c 47%, #f3c64f 60%, #fff8d2 74%, #f3c64f 86%, #dba233 100%); background-size: 300% 100%;
@@ -337,6 +338,7 @@ export class OptionsScreen implements Screen {
       { label: 'Read aloud', gap: true, help: 'A voice reads out what you point at in the menus, for drivers who are still learning to read.', value: () => onOff(S().aloud), step: () => set(x => { x.aloud = !x.aloud; }) },
     ];
     const garage: FormRow = { label: 'Car and paint', help: 'Your cars, their colours and your start number, in the garage.', act: () => ctx.open('garage', true) };
+    const real: FormRow = { label: 'Real cars', help: 'Every car drives like a real one. Some are slow!', value: () => onOff(S().real), step: () => set(x => { x.real = !x.real; }) };
     // children press everything twice: the second question is one for grown-ups
     let sum = [0, 0], guess = 0; const digit = (from: number, n: number) => from + Math.floor(Math.random() * n);
     const ask = (help: string, right: () => void, wrong: string): FormRow => ({ label: `${sum[0]} + ${sum[1]} =`, help, value: () => String(guess), step: d => { guess = Math.min(20, Math.max(0, guess + d)); }, act: () => { if (guess === sum[0]! + sum[1]!) right(); else ctx.toast(wrong); this.grown = false; this.rebuildGame(); } });
@@ -354,7 +356,7 @@ export class OptionsScreen implements Screen {
       : { label: 'Another 100 coins', help: 'Only on this test page: for driving every car today. Press again for more.', value: () => `${purse.coins} now`, act: () => { purse.lend?.(); got(); } }; };
     const controller: FormRow = { label: 'Controller', help: 'See what the game makes of yours, or show it a new one: a steering wheel, for example.', act: () => ctx.open('pad', true) };
     // nobody changes cars in the middle of a run
-    this.gameRows = () => [...ctx.racing() ? [] : [garage], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], reset()];
+    this.gameRows = () => [...ctx.racing() ? [] : [garage, real], ...ctx.host.pad ? [controller] : [], ...ctx.racing() ? [] : [grown()], ...ctx.host.purse.lend ? [lend()] : [], reset()];
     this.tabs = [
       { name: 'Picture', form: new Form(ctx, picture) },
       { name: 'Driving', form: new Form(ctx, driving) },
@@ -568,12 +570,13 @@ export class GarageScreen implements Screen {
   }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(), key = id + mine;
+    const id = this.ctx.settings().car, mine = this.mine(), won = mine ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : ''),
       h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
+      won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
     clear(this.side);
     this.side.appendChild(el);
@@ -608,6 +611,8 @@ const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
   ['Pause \u00b7 Photo', k => [padKey(k, 'menu'), k !== 'plain' && '\u00b7 D-pad up'], 'Esc \u00b7 P', 'Pause button'],
   ['Hide display \u00b7 Full screen', () => ['\u2013'], 'H \u00b7 F', '\u2013'],
 ];
+/** instead of the horn alone, for whoever has chosen a car with a spoiler that moves: another row would not fit on a telephone */
+const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(k, 'horn'), k !== 'plain' && '\u00b7 Press left stick'], 'B \u00b7 L', 'Horn button'];
 
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
   return { s: 0, apex: 0, kind, dir, grade, mods, gap: 0, into: false, text: '', voice: [] };
@@ -620,10 +625,12 @@ export class HowToScreen implements Screen {
   private tabEls: HTMLElement[] = [];
   private pages: HTMLElement[];
   private pads: HTMLElement[] = [];
+  private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
+    this.controls = CAR_SPEC[ctx.settings().car].pops ? CONTROLS.map(row => row[0] === 'Horn' ? SPOILER : row) : CONTROLS;
     const cols = h('div', 'cols rise');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
-    for (const [what, , keys, touch] of CONTROLS) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
+    for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }
     const signs = h('div', 'signs');
     const one = (n: PaceNote, name: string, text: string) => signs.appendChild(h('div', 'sign', noteSign(n), h('b', '', name), h('span', '', text)));
     one(sample('corner', 'R', 6), '6', 'Flat out');
@@ -670,7 +677,7 @@ export class HowToScreen implements Screen {
   }
   refresh(): void {
     this.prompts.set([{ nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
-    this.pads.forEach((cell, i) => { clear(cell); add(cell, CONTROLS[i]![1](this.ctx.signs)); });
+    this.pads.forEach((cell, i) => { clear(cell); add(cell, this.controls[i]![1](this.ctx.signs)); });
   }
   nav(input: NavInput): void {
     if (input === 'tabL' || input === 'tabR' || input === 'left' || input === 'right' || input === 'ok') { this.ctx.host.sound('move'); this.show(this.tab + 1); }

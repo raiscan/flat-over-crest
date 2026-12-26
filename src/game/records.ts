@@ -3,12 +3,13 @@ import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp, lerp } from '../shared/mathx.ts';
+import { gradeOf } from '../shared/prizes.ts';
 import type { StageRecord } from '../ui/types.ts';
 import { blendRotation, carPose, type RunTape, vehicleState } from './pose.ts';
 
 export const DEFAULTS: Settings = {
   quality: 'high', renderScale: 0, rayTracing: true, motionBlur: 0.25, cameraShake: 0.45, grain: true,
-  help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
+  help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, real: false, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
   coDriver: 'rory', aloud: true, units: 'mph', camera: 'chase',
   car: 'vesper', metal: 0, number: 21, horn: 'own', rumble: true,
   cars: Object.fromEntries(CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
@@ -22,6 +23,8 @@ const SETTINGS = PREFIX + 'settings';
 /** when the graphics card last gave up */
 const SHAKY = PREFIX + 'graphics-lost';
 const ghostKey = (id: string) => PREFIX + 'ghost.' + id;
+/** under which name a stage's best time and its ghost are kept: real cars have their own */
+export const kept = (id: string, real: boolean) => (real ? id + '.real' : id);
 /** the random stages whose ghosts are kept, newest last */
 const RECENT = PREFIX + 'random', MOST_RANDOM = 5, RANDOM = 'random-';
 
@@ -110,6 +113,12 @@ export class Records {
   }
 
   get(id: string): StageRecord | null { return this.entries[id] ?? null; }
+  /** for the menus: the time with the cars as they are set now, NaN when there is none, and the better medal of both kinds. null: nobody has driven here yet */
+  shown(id: string, real: boolean): StageRecord | null {
+    const mine = this.get(kept(id, real)), other = this.get(kept(id, !real)); if (!other) return mine;
+    const platinum = mine?.platinum ?? other.platinum;
+    return { best: NaN, splits: [], ...mine, medal: gradeOf(mine?.medal) > gradeOf(other.medal) ? mine!.medal : other.medal, ...(platinum && { platinum }) };
+  }
 
   save(id: string, record: StageRecord, ghost: string | null): void {
     const before = this.entries[id]; this.look(); const now = this.entries[id];
@@ -198,6 +207,10 @@ export class Ghost {
     for (let i = 0; i < count; i++) this.progress[i] = furthest = Math.max(furthest, this.distance(i));
   }
 
+  /** which car drove it, from its first bytes alone */
+  static carOf(text: string | null): CarId | null {
+    if (!text) return null; try { const bytes = base64ToBytes(text.slice(0, 28)); return CARS[new DataView(bytes.buffer, bytes.byteOffset).getUint32(16, true)] ?? null; } catch { return null; }
+  }
   static open(text: string | null, road: RoadData, spec: StageSpec): Ghost | null {
     if (!text || text.length > 2_100_000) return null;
     try {
