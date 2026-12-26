@@ -23,7 +23,7 @@ def livery_mask():
     lines = []
     for k in range(4):                                                       # feathers: each a pale line that starts at the shoulder and runs out over the wheel
         a = [(-.30 - .16 * k - (1.72 - .13 * k) * u, .640 + .034 * k + (.085 - .012 * k) * math.sin(u * 2.5) - .135 * u ** 1.6) for u in (i / 24 for i in range(25))]; w = lambda i: .0052 * min(1, i / 5) * (1 - .55 * i / 24); lines.append(([(y, z + w(i)) for i, (y, z) in enumerate(a)] + [(y, z - w(i)) for i, (y, z) in reversed(list(enumerate(a)))], TWO))
-    crease = lambda y: float(D._crest(y)) - .050 - .030 * float(D.step(1.6, 2.2, y)); fy = [2.62 - .02 * k for k in range(39)]; cowl = [([(y, max(.10, crease(min(y, 2.44)) - .030)) for y in fy] + [(fy[-1], .08), (2.62, .08)], TWO)]; spots = []      # ahead of the front wheel it is pale below the crease
+    crease = lambda y: float(D.fold(y)); fy = [2.62 - .02 * k for k in range(39)]; cowl = [([(y, max(.10, crease(min(y, 2.44)) - .030)) for y in fy] + [(fy[-1], .08), (2.62, .08)], TWO)]; spots = []      # ahead of the front wheel it is pale below the crease
     for row in range(5):
         y = 2.26 - .046 * (row % 2)
         while y > 1.90:
@@ -31,7 +31,7 @@ def livery_mask():
             if z > .175: spots.append(([(y + .024, z), (y + .008, z + .0075), (y - .010, z + .0075), (y - .024, z + .002), (y - .010, z - .0075), (y + .008, z - .0075)], ONE))
             y -= .092
     for ch in (R_, L_): ch.zone(im, ((-2.24, .115), (.62, .90)), body + bars + lines, ONE); ch.zone(im, ((.70, .115), (2.62, .86)), cowl + spots, ONE)
-    xs = [k / 40 * 1.05 for k in range(41)]; H_.zone(im, ((0, 1.95), (1.05, 2.62)), [([(x, 2.205 - .055 * (x / .7) ** 2 + .16 * ss(.55, .80, x)) for x in xs] + [(1.05, 2.66), (0, 2.66)], TWO)], ONE)      # the blade of the wing is pale like the breast
+    xs = [max(1e-6, k / 40 * 1.05) for k in range(41)]; [H_.zone(im, ((s * 1e-6, 1.95), (s * 1.05, 2.62)), [([(s * x, 2.205 - .055 * (x / .7) ** 2 + .16 * ss(.55, .80, x)) for x in xs] + [(s * 1.05, 2.66), (s * 1e-6, 2.66)], TWO)], ONE) for s in (1, -1)]      # the blade of the wing is pale like the breast
     B_.zone(im, ((-1.03, .115), (1.03, .60)), [([(-1.03, .08), (-1.03, breast(-2.2)), (1.03, breast(-2.2)), (1.03, .08)], TWO)], ONE)
     save_mask(im)
 
