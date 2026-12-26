@@ -53,6 +53,7 @@ test('two medals at the finish: one for the road and one for the car, each with 
   const page = new ResultsScreen(ctx, { next() {}, season() {}, replay() {}, retry() {}, quit() {} }), run: ResultsData = { spec: STAGES[0]!, time: 200, penalty: 0, medal: 'bronze', medals: { gold: 150, silver: 170, bronze: 210 }, splits: [{ time: 200, delta: NaN }], against: 'none', previousBest: null, record: false, topSpeed: 30, longestJump: 0, next: STAGES[1]!, reward: { run: 2, best: 0, car: 2, cups: [] },
     car: { car: 'errand', medal: 'silver', best: 'silver', medals: { gold: 190, silver: 220, bronze: 400 }, coins: 2, golden: false } };
   page.show(run); const both = (page.el as unknown as El).querySelector('.both')!.textContent; expect(both).toContain('RoadBronze30.00 s from silver'); expect(both).toContain('CarSilver10.00 s from gold'); expect(told(page)).not.toContain('golden sticker');
+  expect((page.el as unknown as El).querySelector('.two')).not.toBeNull(); page.show({ ...run, car: null }); expect((page.el as unknown as El).querySelector('.two')).toBeNull(); // the coins make room for the second medal
   page.show({ ...run, car: { ...run.car!, medal: 'gold', best: 'gold', golden: true } }); expect(told(page)).toContain('A golden sticker');
 });
 

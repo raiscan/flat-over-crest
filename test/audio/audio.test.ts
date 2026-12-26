@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARS, FIRST, PLACES } from '../../src/contracts';
+import { CARS, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
 import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
@@ -15,6 +15,8 @@ import { calls } from './demo';
 
 const voices = await Promise.all(coDrivers().map(async who => ({ who, folder: `assets/audio/voices/${who}`, sheet: await Bun.file(`assets/audio/voices/${who}/codriver.json`).json() as VoiceSheet })));
 const voice = voices[0].sheet;
+/** Roads nobody has been recorded for yet: until then their calls are put together from the general ones (stageBank), and nobody says welcome. art/audio/codriver/README.md tells how they get their own; then they leave this list */
+const WAITING: readonly string[] = ['outback-1', 'outback-2', 'island-1'];
 const effects = await Bun.file('assets/audio/effects.json').json() as Record<string, Slice>;
 
 describe('audio assets', () => {
@@ -50,11 +52,10 @@ describe('audio assets', () => {
   });
 
   test('every co-driver has the same recordings, says hello and is not heavier than the others', () => {
-    // the calls of a later road may still be missing for somebody: then the general ones do (stageBank)
-    const first = (bank: string) => bank !== 'voice-words' && !/^voice-(savanna|coast|lava|sakura)-/.test(bank);
+    const calls = (bank: string) => bank !== 'voice-words'; // the menu is read by one for all of them
     for (const { who, folder, sheet } of voices) {
       let bytes = 0;
-      expect(Object.keys(sheet).filter(first).sort(), who).toEqual(Object.keys(voice).filter(first).sort());
+      expect(Object.keys(sheet).filter(calls).sort(), who).toEqual([VOICE_COMMON, VOICE_RANDOM, ...STAGES.filter(stage => !WAITING.includes(stage.id)).map(stage => `voice-${stage.id}`)].sort());
       for (const [bank, slices] of Object.entries(sheet)) {
         expect(Object.keys(slices).sort(), `${who} ${bank}`).toEqual(Object.keys(voice[bank] ?? slices).sort());
         for (const [key, [start, duration]] of Object.entries(slices)) { expect(start, `${who} ${key}`).toBeGreaterThanOrEqual(0); expect(duration, `${who} ${key}`).toBeGreaterThan(0.03); }
@@ -86,18 +87,19 @@ function said(clips: readonly string[], banks: string[]): string {
 
 describe('co-driver', () => {
   // A few calls were recorded with "don't cut" in the middle, which nobody says any more where a wall runs along the inside of the bend. Those are put together from pieces, as on a random road
-  test('no call loses a word, and on a road with recordings of its own nearly all are said in one go', async () => {
+  test('no call loses a word, and on a road with recordings of its own nearly all are said in one go, and so is the welcome to a place', async () => {
     let whole = 0, all = 0;
     const stages = await callsOf(STAGES.map(spec => [spec.id]));
     expect(stages.map(stage => stage.id)).toEqual(STAGES.map(spec => spec.id));
-    for (const { id, any } of stages) {
-      const bank = stageBank(voice, id), { place } = STAGES.find(spec => spec.id === id)!;
-      if (!(FIRST as readonly string[]).includes(place) && bank === VOICE_RANDOM) { for (const key of any) expect(said(key.split('+'), [VOICE_RANDOM, VOICE_COMMON])).toBe(key); continue; }
+    for (const { id, place, any } of stages) {
+      const bank = stageBank(voice, id);
+      if (WAITING.includes(id)) { expect(bank).toBe(VOICE_RANDOM); for (const key of any) expect(said(key.split('+'), [VOICE_RANDOM, VOICE_COMMON]), id).toBe(key); continue; }
       expect(bank).toBe(`voice-${id}`);
       expect(any.length).toBeGreaterThanOrEqual(15);
       for (const key of any) { const pieces = planVoice(key.split('+'), voice, [bank, VOICE_COMMON]); expect(pieces.map(piece => piece.key).join('+'), id).toBe(key); all++; if (pieces.length === 1) whole++; }
+      expect(planVoice(['welcome_' + place], voice, [bank, VOICE_COMMON]).map(piece => piece.key), id).toEqual(['welcome_' + place]);
     }
-    expect(whole / all).toBeGreaterThan(0.97);
+    expect(whole / all).toBeGreaterThan(0.93); // 35 of 587 come in pieces, on Col des Aigles, Pas de l'Orage, Hanamori, Kitsune Pass and Storm Bay
   }, 180_000);
 
   test('random stages lose no word, and mostly hear whole notes', async () => {

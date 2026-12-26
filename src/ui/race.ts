@@ -42,6 +42,9 @@ export const RACE_CSS = css`
 .foc-results .record { display: inline-block; background: var(--sig); color: #111; font: 600 26u/1 'FOC Cond', sans-serif; letter-spacing: .2em; text-transform: uppercase; padding: 11u 18u 10u; margin-top: 22u; }
 .foc-results .record.lost { background: rgba(243,240,232,.16); color: var(--ink); } .foc-results .record + .record { margin-left: 16u; }
 .foc-results .foc-earned { position: absolute; right: 0; top: 104u; align-items: flex-end; } .foc.compact .foc-results .foc-earned { top: 58u; }
+/* beside two medals there is less room: small coins above them, and the cups below */
+.foc-results .foc-earned.two { top: 92u; --cup: 112u; } .foc-results .foc-earned.two.pair { --cup: 84u; --word: 46u; } .foc-results .foc-earned.two .pay { --coin: 54u; } .foc-results .foc-earned.two .pay + .cup { margin-top: 112u; }
+.foc.compact .foc-results .foc-earned.two { top: 54u; --cup: 62u; --word: 34u; } .foc.compact .foc-results .foc-earned.two.pair { --cup: 46u; --word: 28u; } .foc.compact .foc-results .foc-earned.two.pair .pay + .cup { margin-top: 60u; } .foc.compact .foc-results .foc-earned.two .pay { --coin: 34u; } .foc.compact .foc-results .foc-earned.two:not(.pair) .pay + .cup { margin-top: 74u; }
 .foc-results .tables { position: absolute; left: 0; right: 0; top: 472u; display: grid; grid-template-columns: 760u 1fr 520u; }
 .foc-results .foc-trow .d { width: 150u; text-align: right; font: 600 34u/1 'FOC Cond', sans-serif; }
 .foc-results .foc-trow .d.good { color: var(--good); } .foc-results .foc-trow .d.bad { color: var(--bad); }
@@ -258,7 +261,7 @@ export class ResultsScreen implements Screen {
 
     this.bits?.remove(); this.bits = platinum?.first ? this.el.appendChild(confetti(70)) : null;
     this.safe.append(pageHead(d.rival?.won ? 'You won the race!' : 'Stage complete', this.purse.el), top, this.earned.el, h('div', 'tables', splits, h('div', ''), targets), this.bar.el, this.prompts.el);
-    this.refresh(); this.earned.clear(); this.paid = false;
+    this.refresh(); this.earned.clear(); this.earned.el.classList.toggle('two', !!car); this.paid = false;
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
   enter(): void {

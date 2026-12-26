@@ -66,10 +66,26 @@ LINES |= {
              'air1': 'The road is down THERE!', 'air2': 'Please. Cars do not fly.'},
 }
 
+# the welcomes to the places that came later; who has none here says the one of words.LOCAL
+for who, said in {
+    'arthur': {'sakura': 'They know their tea here.'},
+    'gravel': {'savanna': 'Big cats out here, you know.', 'coast': 'Sea breeze, yeah? Easy.', 'lava': 'This one is hot, you know!', 'sakura': 'Petals on the bonnet, yeah?'},
+    'declan': {'noel': 'Happy Christmas to you!', 'savanna': 'That is one big cow!', 'coast': 'Will you look at that sea!', 'lava': 'Who left the oven on?', 'sakura': "It's pink! It's all pink!"},
+    'hamish': {'noel': 'Merry Christmas to you all!', 'savanna': 'Watch out for the elephants!', 'coast': 'Smell that sea!', 'lava': 'Dinnae touch the lava!', 'sakura': "Och, it's bonny here!"},
+    'isla': {'noel': 'Oh, look at the lights!', 'savanna': 'Look, a giraffe!', 'coast': "It's blowing a gale!", 'lava': 'The ground is on FIRE!', 'sakura': "Oh, it's so pretty!"},
+    'monty': {'noel': 'Merry Christmas, old thing!', 'savanna': 'I say, a giraffe!', 'coast': 'Bracing, what?', 'lava': 'Rather warm underfoot.', 'sakura': 'Perfectly lovely blossom!'},
+    'gran': {'noel': "I've brought mince pies!", 'savanna': "Don't feed the lions, dear.", 'coast': 'Ooh, lovely sea air!', 'lava': "Ooh, that'll warm my feet!", 'sakura': 'Ooh, what pretty blossom!'},
+    'dai': {'noel': 'Merry Christmas, boyo!', 'savanna': 'Elephants, look! GLORIOUS!', 'coast': 'Sheep! Lovely sheep!', 'lava': 'Here be DRAGONS!', 'sakura': 'Blossom! There is lovely!'},
+    'fabian': {'noel': 'Fairy lights! Heaven!', 'savanna': 'Zebra print! Divine!', 'coast': 'Sheep! In wool, darling!', 'lava': 'Hot, hot, hot, darling!', 'sakura': 'Pink, darling! PINK!'},
+    'ravi': {'noel': 'Merry Christmas. Please brake.', 'savanna': 'That is an elephant. Please.', 'coast': 'The sea is not a road.', 'lava': 'That is lava. Please, no.', 'sakura': 'Please do not hit a tree.'},
+    'penny': {'noel': "Let's beat the sleigh!", 'savanna': 'Faster than a cheetah!', 'coast': 'Full speed along the sea!', 'lava': 'This place is on FIRE!', 'sakura': 'Lovely trees. Now, faster!'},
+    'nigel': {'noel': 'Merry Christmas! At EASE!', 'savanna': 'Elephants, stand ASIDE!', 'coast': 'Sheep, stand CLEAR!', 'lava': 'Nobody touches the LAVA!', 'sakura': 'Chin up! Eyes on the ROAD!'},
+}.items(): LINES[who].update({f'welcome_{place}': words.LOCAL[f'welcome_{place}'].split('.')[0] + ('! ' if who in ('dai', 'fabian') else '. ') + text for place, text in said.items()})
+
 # what they say when somebody looks for a co-driver: who it is, and one call
 HELLO = {
     'rory': ('roaring with joy, grinning, then the call pressed out harder and higher', 'Rory here! Hold on tight! Left four, TIGHTENS!'),
-    'declan': ('cheeky, laughing, then the call fired off', 'Declan here! Ah, this\'ll be grand! Right six, over CREST!'),
+    'declan': ('cheeky, laughing, then the call fired off', "Hello there! It's Declan! This'll be grand! Right six, over CREST!"),
     'veikko': ('kuiva, karhea, hyvällä tuulella, sitten nuotti kovaa ja nopeasti', 'Veikko tässä. Ei hätää! Oikee KUUS, nypyn yli!'),
     'gran': ('wicked delight, quick, thin wobbly old voice, a little giggle at the end', "Hello, dear! It's Gran. Left four, TIGHTENS! Ooh!"),
     'arthur': ('dry, deadpan, brisk, the faintest approval at the end', 'Now then. Arthur here. Left four, tightens. Not bad.'),

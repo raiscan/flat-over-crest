@@ -147,7 +147,7 @@ export function forget(paths: string[]): void { for (const p of carriers(paths))
 
 // ---------------------------------------------------------------------------------------------- what travels together
 /**
- * Finished builds keep what is always wanted together in packs: a car, the pictures of one surface, one co-driver's calls for one place. Pictures are pages of one WebP and recordings one MP3 (book.ts), everything else is a text (letters.ts).
+ * Finished builds keep what is always wanted together in packs: a car, the pictures of one surface, one co-driver's calls for some places. Pictures are pages of one WebP and recordings one MP3 (book.ts), everything else is a text (letters.ts).
  * Every file of its own would cost a round trip, and a hosted page may only have 512. A pack is let go when nobody has taken anything out of it for `OPEN` ms: it is larger than what comes out of it.
  * What several cars have in common is there once, under the name of the first (`real`).
  */

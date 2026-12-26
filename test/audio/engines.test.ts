@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CAR_SPEC, CARS, type CarId } from '../../src/contracts';
+import { CAR_SPEC, CARS, GARAGE, type CarId } from '../../src/contracts';
 import { engineVoices, makeEngineModel, makeModel, type EngineId } from '../../src/audio/engine-model';
 import { MOTORS_APART } from '../../src/audio/motor-model';
 import { engineInput, readEngine } from '../../src/audio/nodes';
@@ -107,10 +107,10 @@ describe('every engine sounds like its layout', () => {
   });
 
   test('no two are alike', () => {
-    for (const one of CARS) for (const two of CARS) if (one < two) expect(apart(one, two), `${one} ${two}`).toBeGreaterThan(7);
+    for (const one of GARAGE) for (const two of GARAGE) if (one < two) expect(apart(one, two), `${one} ${two}`).toBeGreaterThan(7);
     expect(apart('fubuki', 'oni')).toBeGreaterThan(15);
     expect(apart('fubuki', 'vesper')).toBeGreaterThan(12);
-    for (const other of CARS) if (other !== 'bock') expect(apart('bock', other), other).toBeGreaterThan(10);
+    for (const other of GARAGE) if (other !== 'bock') expect(apart('bock', other), other).toBeGreaterThan(10);
   });
 });
 

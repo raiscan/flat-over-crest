@@ -1,5 +1,5 @@
 """Listening by machine: cuts a recording into its calls, measures pitch, tempo and tone, and writes down which words a recogniser hears."""
-import base64, hashlib, io, json, re
+import base64, hashlib, io, json, os, re, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -106,7 +106,7 @@ WORDS = {   # figures, and words that sound the same
 
 
 NAMES = {   # as the recogniser spells places it has never heard of
-    'temboplains': 'temb(o|a|er|ow|u)pl(ai|a|ay)[iy]?ne?s?', 'carrickhead': '[ck]ar+[iy](c|k|ck)head', 'eldvik': '[ae]l+[dt]?[a-z]?[vwf][ie]+(ck|c|k|g)',
+    'hanamori': 'h?an+[aeiou]m[aeou]+r+(ie|ey|i|y|e)', 'temboplains': 'temb(o|a|er|ow|u)pl(ai|a|ay)[iy]?ne?s?', 'carrickhead': '[ck]ar+[iy](c|k|ck)head', 'eldvik': '[ae]l+[dt]?[a-z]?[vwf][ie]+(ck|c|k|g)',
     'glencorrie': 'glen ?cor+(y|ey|ie)', 'järvilinna': '[yj][aä]r+v[a-z]{1,3}l+[a-z]{1,2}n+a', 'norrfjäll': 'nor[dthr]*(f?j|fy|f?i|y)[aäe]+l+', 'coldesaigles': '[ck]ol+d[a-z]{0,4}?(eg+|aig+|eag+|ag+)l(er|es|e|a|s)?',
 }
 
@@ -121,13 +121,19 @@ def plain(text):
 
 
 class Ears:
-    """whisper-large-v3 at OpenRouter (a cent for all there is). Every clip is heard alone, without a hint, and never twice"""
-    MODEL = 'openai/whisper-large-v3'
+    """whisper-large-v3, on the graphics card of this computer where EARS says at which address listen.py runs, or else at OpenRouter, for money. Every clip is heard alone, without a hint, and never twice"""
+    MODEL = 'openai/whisper-large-v3'; HERE = os.environ.get('EARS')
 
     def __init__(self, memory, language='en'): self.language = language; self.path = Path(memory); self.known = json.loads(self.path.read_text()) if self.path.exists() else {}
 
+    def _slow(self, x): return resample_poly(np.pad(x, int(0.4 * RATE)), 2, 3)      # it hears at 16 kHz anyway
+
+    def _here(self, clips):
+        sound = [(np.clip(self._slow(x), -1, 1) * 32767).round().astype('<i2') for x in clips]; ask = json.dumps({'language': self.language, 'lengths': [len(x) for x in sound]}).encode() + b'\n' + b''.join(x.tobytes() for x in sound)
+        with urllib.request.urlopen(urllib.request.Request(self.HERE + '/hear', data=ask, method='POST'), timeout=600) as r: return json.load(r)
+
     def _ask(self, x):
-        file = io.BytesIO(); sf.write(file, resample_poly(np.pad(x, int(0.4 * RATE)), 2, 3), RATE * 2 // 3, format='WAV', subtype='PCM_16')   # it hears at 16 kHz anyway
+        file = io.BytesIO(); sf.write(file, self._slow(x), RATE * 2 // 3, format='WAV', subtype='PCM_16')
         return post('/audio/transcriptions', {'model': self.MODEL, 'input_audio': {'data': base64.b64encode(file.getvalue()).decode(), 'format': 'wav'}, 'language': self.language, 'temperature': 0})['text'].strip()
 
     def hear(self, clips):
@@ -135,7 +141,10 @@ class Ears:
         keys = [hashlib.sha1((np.clip(np.asarray(x, float), -1, 1) * 32767).astype(np.int16).tobytes()).hexdigest()[:16] for x in clips]; todo = {k: x for k, x in zip(keys, clips) if k not in self.known}
         def one(k): self.known[k] = self._ask(todo[k])
         try:
-            with ThreadPoolExecutor(24) as pool: list(pool.map(one, todo))
+            if self.HERE:
+                for i in range(0, len(todo), 32): part = list(todo)[i:i + 32]; self.known.update(zip(part, self._here([todo[k] for k in part])))
+            else:
+                with ThreadPoolExecutor(24) as pool: list(pool.map(one, todo))
         finally:
             if todo: self.path.write_text(json.dumps(self.known, indent=0))   # what is paid for is kept, whatever happens
         return [self.known[k] for k in keys]
