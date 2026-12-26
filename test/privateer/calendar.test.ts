@@ -12,11 +12,11 @@ const career = (seed = 7, open = 1) => {
 }, until = (p: Privateer, kind: 'rally' | 'cross', id: string) => { while (p.bar(kind, id) === 'date') p.week++; };
 
 describe('the calendar', () => {
-  test('two or three things on every weekend, rallies as often as their class has them, and a meeting about every other time', () => {
+  test('two to four things on every weekend, rallies as often as their class has them, and a meeting about every other time', () => {
     let all = 0, clashed = 0;
     for (let seed = 1; seed < 40; seed++) for (let open = 1; open <= 5; open++) {
       let met = 0, clashes = 0; for (let week = 1; week <= 60; week++) {
-        const w = weekendOf(seed, week, open, TRACKS), n = w.rallies.length + Number(!!w.cross) + 1; expect(n).toBeWithin(2, 4); if (w.cross) met++; if (w.clash) clashes++; expect(weekendOf(seed, week, open, TRACKS)).toEqual(w);
+        const w = weekendOf(seed, week, open, TRACKS), n = w.rallies.length + Number(!!w.cross) + 1; expect(n).toBeWithin(2, 5); if (w.cross) met++; if (w.clash) clashes++; expect(weekendOf(seed, week, open, TRACKS)).toEqual(w);
         for (const c of w.rallies) expect(CLASSES.indexOf(c)).toBeLessThan(open);
       }
       expect(met).toBeWithin(29, 48); expect(clashes).toBeLessThan(31); for (let week = 1; week < 40; week++) expect([0, 1, 2, 3].some(n => weekendOf(seed, week + n, open, TRACKS).cross)).toBe(true); /* one of them is always on the wall */ all += met; clashed += clashes;
