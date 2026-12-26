@@ -86,12 +86,14 @@ SLIT = (.880, .552, .172, .0445, 12)                                          # 
 def along(x, z): a = np.radians(SLIT[4]); return (x - SLIT[0]) * np.sin(a) + (z - SLIT[1]) * np.cos(a), (x - SLIT[0]) * np.cos(a) - (z - SLIT[1]) * np.sin(a)      # up along the slit, and across it
 def slit(t, w): return w * np.maximum(0, 1 - (np.asarray(t) / SLIT[2]) ** 2) ** 1.15      # half its width at t: widest in the middle, pointed at both ends, like the pupil of a cat
 def eye(x, y, z): t, u = along(x, z); return np.maximum(np.abs(u) - slit(t, SLIT[3]), np.abs(t) - SLIT[2] + .004)
+TAILLAMP = (.800, .497, .1805)                                               # rear lamp: x and z of its middle, half its height. Upright, in the middle of the end of each flank: a dark bed, the strip, and down its middle the brighter brake lamp
+def strip(x, z, r): return np.hypot(x - TAILLAMP[0], np.maximum(0, np.abs(z - TAILLAMP[1]) - TAILLAMP[2] + .0155)) - r
 
 
 def body(h):
     b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: poly(y, z, DROP), lambda x, y, z: (z > .66) & (x < .345) & (y < 1.14) & (y > -.76)); b.mark('lamp', eye, lambda x, y, z: (y > 1.60) & (x > .70) & (z > .32) & (z < .78))
     b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(BORE(x, y, z), ENGINE(x, y, z)), np.minimum(DRUM(x, y, z), REAR_WELL(x, y, z))), FRONT_WELL(x, y, z)) - .0045); b.mark('dark', lambda x, y, z: z - .172, lambda x, y, z: (z < .25) & (y < .9))
-    b.mark('recess', lambda x, y, z: RECESS(x, y, z) - .0008, lambda x, y, z: (y < -1.90) & (z > .70)); [b.mark(n, lambda x, y, z, q=q: np.maximum(np.abs(x - .800 - .10 * (z - .30)) - .0125, np.abs(z - q) - .105), lambda x, y, z: (y < -2.05) & (x > .70) & (z > .26) & (z < .74)) for n, q in (('taillamp', .405), ('brakelamp', .620))]
+    b.mark('recess', lambda x, y, z: RECESS(x, y, z) - .0008, lambda x, y, z: (y < -1.90) & (z > .70)); [b.mark(n, lambda x, y, z, r=r: strip(x, z, r), lambda x, y, z: (y < -2.05) & (x > .62) & (z > .24) & (z < .76)) for n, r in (('lampbed', .0245), ('taillamp', .0155), ('brakelamp', .0090))]
     L = b.line; L(lambda x, y, z: poly(y, z, [(1.110, .679)] + [(y, float(_sill(y)) - .021) for y in np.linspace(1.06, -.56, 24)] + [(-.645, .874), (-.692, .912), (-.708, .965), (-.52, 1.12), (1.11, 1.12)]), lambda x, y, z: (z > .64) & (x < .36) & (y < 1.2) & (y > -.80) & (z < 1.0))      # the canopy
     L(lambda x, y, z: y - 1.36 + .22 * (x / .2) ** 2, lambda x, y, z: (x < .24) & (y > 1.0) & (y < 1.5) & (z > .30)); L(lambda x, y, z: y + .50 + .35 * (z - .5), lambda x, y, z: (x > .60) & (y < -.2) & (y > -.8) & (z > .18))
     return b.done()
@@ -155,8 +157,9 @@ def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     if label == 'glass': return ('canopy', 'glass', dict(thin=.20, sink=.003, fold=0))
     if label == 'lamp': return ('lamps', 'trim', dict(thin=.3, sink=.005, fold=0))
-    if label == 'taillamp': return ('lamps', 'lamp_tail', dict(thin=.5, sink=.002, fold=0))
-    if label == 'brakelamp': return ('lamps', 'lamp_brake', dict(thin=.5, sink=.002, fold=0))
+    if label == 'lampbed': return ('lamps', 'trim', dict(thin=.6, sink=.004, fold=0))
+    if label == 'taillamp': return ('lamps', 'lamp_tail', dict(thin=.8, sink=.0015, fold=0))
+    if label == 'brakelamp': return ('lamps', 'lamp_brake', dict(thin=.8, fold=0))
     if label == 'recess': return ('body', 'paint', dict(thin=.20, fold=0, plain=3))
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.09, fold=0))
     if lo[1] > .60: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
@@ -171,8 +174,8 @@ W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'canopy', 'spoiler', 'fan', 'turbo_L', 'turbo_R', 'lamps', 'interior', 'wobble_chick', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
 EXTRAS, SKIN = ('none',), ('body', 'canopy', 'spoiler', 'bumper_F')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=10, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=.6, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
-         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=11, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=.5, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
+SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=10, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=2.2, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
+         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=11, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=2.4, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
 
 
 if __name__ == '__main__': make(HERE, body, bits, 'up' if os.environ.get('UP') else 'shape')
