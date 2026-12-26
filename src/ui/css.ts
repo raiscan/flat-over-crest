@@ -149,7 +149,7 @@ export const BASE_CSS = css`
 .foc-swatches.metal .foc-swatch { width: 48u; height: 48u; border-color: rgba(0,0,0,.4); }
 .foc-row .v .txt.name { min-width: 130u; text-align: right; }
 .foc-marks { display: flex; align-items: center; justify-content: center; gap: 20u; min-width: 200u; }
-.foc-marks.full { gap: 12u; }
+.foc-marks.full { gap: 9u; }
 .foc-mark { width: 30u; height: 30u; padding: 0; pointer-events: auto; color: var(--ink); opacity: .4; transition: transform .2s var(--ease), opacity .2s; }
 .foc-mark .foc-ico { display: block; width: 100%; height: 100%; }
 .foc-mark.gold { color: var(--gold); opacity: .6; }
@@ -174,6 +174,7 @@ export const BASE_CSS = css`
 .foc.compact .foc-marks { gap: 13u; }
 .foc.compact .foc-marks.many { flex-wrap: wrap; justify-content: flex-start; width: 352u; gap: 9u 14u; } /* two short lines: one long one would run out of the page */
 .foc.compact .foc-marks.many .foc-mark { width: 26u; height: 26u; }
+.foc.compact .foc-marks.full { gap: 9u 10u; } .foc.compact .foc-marks.full .foc-mark { width: 22u; height: 22u; }
 .foc.compact .foc-head { padding-bottom: 12u; }
 .foc.compact .foc-head .foc-emblem { width: 28u; height: 28u; }
 .foc.compact .foc-tabs { margin-bottom: 12u; gap: 36u; }

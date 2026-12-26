@@ -3,7 +3,7 @@ import { CARS, CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Season } from '../../src/game/rwc.ts';
 import { knownMedals } from '../../src/game/medals.ts';
 import { PLACE_SURFACE } from '../../src/ui/format.ts';
-import { prizeCar, season, tooSlow } from '../../src/shared/rwc.ts';
+import { PRIZE_CAR, mayEnter, season, tooSlow } from '../../src/shared/rwc.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 
 /** The RWC: every road once, one car, gold on all of them, and nothing is ever lost */
@@ -18,7 +18,7 @@ test('every road is in it once, the lap comes last, and the ground changes', () 
 });
 
 test('only gold opens the next road; the last one brings the trophy', () => {
-  const s = new Season(STAGES, shop()  as never, store); expect(s.next).toBeNull(); expect(s.finish(0, roads[0]!, 'vesper', 1, 99)).toBeNull(); expect(s.begin('vesper')).toBe(true); expect(s.begin('tarn')).toBe(false);
+  const s = new Season(STAGES, shop() as never, store); expect(s.next).toBeNull(); expect(s.finish(0, roads[0]!, 'vesper', 1, 99)).toBeNull(); expect(s.begin('vesper')).toBe(true); expect(s.begin('tarn')).toBe(false);
   expect(s.finish(s.count, roads[0]!, 'vesper', gold(0) + 2, gold(0))).toEqual({ road: 1, of: roads.length, gold: false, short: 2, next: roads[0]! }); expect(s.next).toBe(roads[0]!);
   expect(s.finish(s.count, roads[1]!, 'vesper', 1, gold(1))).toBeNull(); expect(s.finish(s.count, roads[0]!, 'tarn', 1, gold(0))).toBeNull(); expect(s.next).toBe(roads[0]!); // not its turn, not the car
   roads.forEach((r, i) => { const q = s.finish(s.count, r, 'vesper', gold(i), gold(i))!; expect(q.gold).toBe(true); expect(q.next).toBe(roads[i + 1] ?? null); });
@@ -42,7 +42,7 @@ test('rubbish in the store does no harm, and without a store it lasts as long as
 });
 
 test('the prize is handed over once, as soon as there is one', () => {
-  const box = store(), purse = shop(); box.kept.set('foc.v1.rwc', JSON.stringify({ on: null, won: 1, last: null, count: 1 })); const s = new Season(STAGES, purse as never, () => box), car = prizeCar(); s.prize(); expect(purse.given).toEqual(car && !CAR_SPEC[car].soon ? [car] : []);
+  const box = store(), purse = shop(); box.kept.set('foc.v1.rwc', JSON.stringify({ on: null, won: 1, last: null, count: 1 })); const s = new Season(STAGES, purse as never, () => box); s.prize(); expect(purse.given).toEqual(CAR_SPEC[PRIZE_CAR].soon ? [] : [PRIZE_CAR]); expect(mayEnter(PRIZE_CAR)).toBe(false);
 });
 
 test('a car that is too slow is told before, and most are not', () => {

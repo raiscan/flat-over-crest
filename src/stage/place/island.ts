@@ -35,7 +35,7 @@ export const island: Later = {
     bush: gorse, fern, heath: [gorse[0], heather, grass], stump: clear(stump), log: clear(log), stick: clear(stick), rock: clear(boulder),
   },
   roads: [{ id: 'island-1', name: 'Tarrick Island', look: 'island_day', seed: 25, length: 25000 /* LAP; said here because the files need each other */, difficulty: 0.5 }],
-  looks: ['island_day'],
+  looks: ['island_day', 'island_gold'],
   names: [['Tarrick'], ['Island']], gap: ' ',
   land: spec => (u, v) => isle(spec).hills(u, v),
   wood: glade,

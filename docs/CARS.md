@@ -13,12 +13,12 @@ graphics, grille, badge, vents, wheel design).
 | Where | What |
 |---|---|
 | `src/contracts.ts` | the id at the **end** of `CARS`, and its entry in `CAR_SPEC`: maker, name, one short line, sizes, the driver's eye, exhaust pipes, rev limit, works colours. `soon: true` keeps it out of the garage until it is finished |
-| `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it. `real` holds what is different with "Real cars" on (Options, Game): the engine and the gears a car of its kind had, its weight where today's is far off, how much of that lies on the front wheels (`front`), and the tyres to go with it; `real` in `CAR_SPEC` is the rev limit when that is another. `test/sim/real.test.ts` drives those. The road car for the grown-up career stands in `src/sim/road.ts` |
+| `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it. `real` holds what is different with "Real cars" on (Options, Game): the engine and the gears a car of its kind had, its weight where today's is far off, how much of that lies on the front wheels (`front`), and the tyres to go with it; `real` in `CAR_SPEC` is the rev limit when that is another. `long` is how much longer its long gears end than the team's: as fast as the engine would take the real one, never more than 213 mph. `test/sim/real.test.ts` drives those. The road car for the grown-up career stands in `src/sim/road.ts` |
 | `src/audio/engine-model.ts`, `horn.ts`, `mixer.ts` | the engine is a model of cylinders and pipes, the horn a tune or a chord, the mixer says how it sounds from inside |
 | `src/gfx/trip.ts` | only if the dashboard has a display with seven-segment figures or a counter with drums: where they stand on the picture of the dials and in which colours, so that they count along (`test/gfx/trip.test.ts` compares both). It also paints the rev counter red from an earlier point where a real engine stops earlier, with a turned copy of the red on the picture: so draw that face with `face` in `art/cockpit/paint.py`, 384 x 384 in the upper left corner, and note under `PAINTED` where its red begins when that is not the limit |
 | `assets/audio/engine-<id>.mp3` | the same engine as a recording, for browsers without a live one: `bun test/audio/render-fallback.ts` |
 
-All cars should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be.
+All cars should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be. After a change to any of them run `bun tools/medals.ts`: every car has medals of its own, on every road.
 
 ## 2. The files in `assets/car/<id>/`
 
@@ -34,8 +34,10 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
   `mirror_R`: separate because a crash can loosen them
 - `glass`, `lamps`, `lamps_glass`, `underbody`, `flap_FL` … `flap_RR`
 - `wobble_<anything>`: stands on a spring and swings against every push, up to 23 degrees either way (a cone on the roof, a frog on the dashboard); its origin is its foot
-- a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts`): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. On a crash it hangs on with the `bootlid`
-- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer but do not spin)
+- a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts` moves it, `src/sim/aero.ts` decides): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. What it is worth to the driving stands under `aero` in `src/sim/tuning.ts`. On a crash it hangs on with the `bootlid`
+- `fan`, or `fan_L` and `fan_R`: turn about an axis along the car; `turbo_L`, `turbo_R` turn with the engine; `key` only trembles. Not faster than about 25 radians a second, or the blades seem to stand still
+- `canopy`, or doors that swing up: `scissor` in `car.json` names the part, its pivot, axis and angle and what it carries, and `doors` in `CAR_SPEC` says that the car has some; the garage shows them
+- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64
 
@@ -81,7 +83,7 @@ A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `sr
 ## 3. How to go about it
 
 1. **Copy the workshop of the car nearest to yours** and change it: `art/car_a` is a rounded saloon, `art/car_b` a square one, `art/car_c` a big soft coupé,
-   `art/car_d` a flat wedge with its engine in the middle. Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
+   `art/car_d` a flat wedge with its engine in the middle, `art/car_r` the first of three whose whole body is one smooth formula (`art/shell/README.md`). Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
 2. **The shape first, nothing else.** Side, front, rear, plan and three-quarter views in plain clay and with zebra stripes, compared with what you know of
    the real thing: roof height to length, glass to body, wheels to body, overhangs, how far the arches stand out. The usual failure is a toy: too tall, too soft,
    wheels too small, panels without tension.
@@ -93,4 +95,4 @@ A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `sr
    ```
 5. Leave 6 cm of air between tyre and arch, also when the wheel is steered by 33 degrees: the car stands higher or lower with other springs, and it jumps.
 6. Lettering is never cut by an arch, a gap or an edge, never mirrored, and always spelled right. The car's own name should be readable from behind for somebody who is just learning to read.
-7. Leave out `soon`, and it stands in the garage. A car belongs to everybody unless `PRIZE` in `src/shared/prizes.ts` makes it the prize of a cup; then it has to be won, or bought with coins.
+7. Leave out `soon`, and it stands in the garage. A car belongs to everybody unless `PRIZE` in `src/shared/prizes.ts` makes it the prize of a cup; then it has to be won, or bought with coins. One with `fan: true` in `CAR_SPEC` is a secret prize instead (`secrets` there): never for sale, not in the careers, and its fans or its wing stand under `aero` in `src/sim/tuning.ts`.

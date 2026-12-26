@@ -9,7 +9,7 @@ type Plate = { name: string; u: number; v: number; width: number; height: number
 /** the panel is a good deal wider than the digits, less so round the large ones on the roof. On the car the print shows how far it goes; here nobody reads it */
 const onPanel = (plates: Plate[], u: number, v: number, rim = 0) => plates.some(q => onPlate([q], u, v, (q.width > 0.07 ? 1.35 : 1.9) - rim));
 /** some tools count v from the bottom. On the car the print shows which do; these count from the top */
-const FROM_TOP: CarId[] = ['tarn', 'dorata'];
+const FROM_TOP: CarId[] = ['tarn', 'dorata', 'midge', 'gale', 'peregrine'];
 async function car(id: CarId) {
   const nodes: Node[] = parseGLB(await Bun.file(`${DIR}${id}/car_lod2.glb`).arrayBuffer()); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, '');
   const plates = (await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[]).map(q => FROM_TOP.includes(id) ? q : { ...q, v: 1 - q.v, angle: -q.angle }); return { nodes, plates, taken: (u: number, v: number) => onPanel(plates, u, v) ? 2 : 0 };

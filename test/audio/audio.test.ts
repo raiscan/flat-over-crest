@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { CARS, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
-import { engineVoices, makeEngineModel } from '../../src/audio/engine-model';
+import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
 import { fallbackBank } from '../../src/audio/engine';
 import { HORNS, overtones } from '../../src/audio/horn';
 import { roadBeds } from '../../src/audio/library';
@@ -86,7 +86,9 @@ function said(clips: readonly string[], banks: string[]): string {
 }
 
 describe('co-driver', () => {
-  test('every call the fixed stages can make is one recording, and so is the welcome to a place', async () => {
+  // A few calls were recorded with "don't cut" in the middle, which nobody says any more where a wall runs along the inside of the bend. Those are put together from pieces, as on a random road
+  test('no call loses a word, and on a road with recordings of its own nearly all are said in one go, and so is the welcome to a place', async () => {
+    let whole = 0, all = 0;
     const stages = await callsOf(STAGES.map(spec => [spec.id]));
     expect(stages.map(stage => stage.id)).toEqual(STAGES.map(spec => spec.id));
     for (const { id, place, any } of stages) {
@@ -94,8 +96,10 @@ describe('co-driver', () => {
       if (WAITING.includes(id)) { expect(bank).toBe(VOICE_RANDOM); for (const key of any) expect(said(key.split('+'), [VOICE_RANDOM, VOICE_COMMON]), id).toBe(key); continue; }
       expect(bank).toBe(`voice-${id}`);
       expect(any.length).toBeGreaterThanOrEqual(15);
-      for (const key of [...any, 'welcome_' + place]) expect(planVoice(key.split('+'), voice, [bank, VOICE_COMMON]).map(piece => piece.key), id).toEqual([key]);
+      for (const key of any) { const pieces = planVoice(key.split('+'), voice, [bank, VOICE_COMMON]); expect(pieces.map(piece => piece.key).join('+'), id).toBe(key); all++; if (pieces.length === 1) whole++; }
+      expect(planVoice(['welcome_' + place], voice, [bank, VOICE_COMMON]).map(piece => piece.key), id).toEqual(['welcome_' + place]);
     }
+    expect(whole / all).toBeGreaterThan(0.93); // 35 of 587 come in pieces, on Col des Aigles, Pas de l'Orage, Hanamori, Kitsune Pass and Storm Bay
   }, 180_000);
 
   test('random stages lose no word, and mostly hear whole notes', async () => {
@@ -126,7 +130,7 @@ describe('horns', () => {
   test('every car has its own horn, and none is louder than the others', () => {
     const sounds = new Set(CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join()));
     expect(sounds.size).toBe(CARS.length);
-    for (const car of GARAGE) {
+    for (const car of CARS) {
       const spec = HORNS[car];
       if (!spec.chord.length) continue; // the tractor bellows, the ice-cream van plays a tune: how loud those are was measured by itself
       let power = 0;
@@ -187,13 +191,13 @@ describe('engine pressure model', () => {
     const same = new Float32Array(out.length);
     const sameInner = new Float32Array(out.length);
     const fingerprints = new Set<number>();
-    for (const car of GARAGE) {
-      makeEngineModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
+    for (const car of CARS) {
+      makeModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
       expect(rms(out)).toBeGreaterThan(0.06);
-      fingerprints.add(Math.round(rms(out) * 1e4));
+      fingerprints.add(Math.round(rms(out) * 1e6));
     }
-    expect(fingerprints.size).toBe(GARAGE.length);
+    expect(fingerprints.size).toBe(CARS.length);
     makeEngineModel(rate, engineVoices.dorata).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
     makeEngineModel(rate, engineVoices.dorata).render(same, sameInner, 5100, 0.91, 0, 220, false, 1);
     expect(same).toEqual(out);

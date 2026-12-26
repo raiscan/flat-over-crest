@@ -1,6 +1,6 @@
 """Paint every picture of the Teatime with PIL (plain python3). Tyres, metal, overalls, learner plate, mesh and numbers are the Citizen's own files, byte for byte. Usage: python3 textures.py [name ...]"""
 import os, sys, math, json, random, shutil
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.environ.get('FOC_CAR') or os.path.dirname(os.path.abspath(__file__))       # the painter of another workshop may borrow what is here (../shell/pictures.py)
 sys.path.insert(0, HERE); sys.path.insert(1, os.path.join(HERE, '..', 'cockpit'))
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath, ImageOps
 import layout as LY
@@ -60,7 +60,7 @@ def cloud(w, h, cells, seed):
 # ------------------------------------------------------------------ the charts of the body
 class Chart:
     """car metres to atlas pixels for one view; paste() keeps the art upright in that view"""
-    F = dict(R=LY.uv_right, L=LY.uv_left, T=LY.uv_top, F=LY.uv_front, B=LY.uv_rear); TURN = dict(R=0, L=0, F=-90, B=-90, T=-90)      # on the roof: to be read from behind
+    F = dict(R=LY.uv_right, L=LY.uv_left, T=LY.uv_top, F=LY.uv_front, B=LY.uv_rear, H=getattr(LY, 'uv_half', None)); TURN = dict(R=0, L=0, F=-90, B=-90, T=-90, H=-90)      # on the roof: to be read from behind
     def __init__(s, k): s.k = k
     def pt(s, a, b): u, v = s.F[s.k](a, b); return u * N, (1 - v) * N
     def paste(s, canvas, art, a, b, w=None, h=None, rot=0):

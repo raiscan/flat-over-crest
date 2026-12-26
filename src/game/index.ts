@@ -6,7 +6,7 @@ import { createAudio } from '../audio/index.ts';
 import { CarModel } from '../gfx/carmodel.ts';
 import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
-import { Lever, Popup } from '../gfx/popup.ts';
+import { Popup } from '../gfx/popup.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
@@ -49,7 +49,7 @@ import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
-import { PLATINUM_PAY, roadMedals } from '../shared/prizes.ts';
+import { PLATINUM_PAY, roadMedals, secrets } from '../shared/prizes.ts';
 import { platinumOf } from './medals.ts';
 import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
@@ -113,7 +113,7 @@ declare global { interface Window { game?: GameTest } }
 class Rally {
   private readonly records = new Records();
   private readonly carMedals = new CarMedals(() => this.records.store, this.records);
-  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car));
+  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => secrets(STAGES, id => this.records.get(kept(id, true))));
   private readonly career = new Career(this.purse, () => this.records.store);
   private readonly season = new Season(STAGES, this.purse, () => this.records.store);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
@@ -284,7 +284,6 @@ class Rally {
       camera: () => this.nextCamera(),
       reset: () => this.resetCar(),
       hud: () => { this.ui.setHudVisible(this.hudVisible = !this.hudVisible); if (!this.hudVisible) this.ui.toast('Display off. Press H to bring it back.'); },
-      blade: () => { if (this.vehicle) this.lever.press(this.vehicle.state.speed); },
       photo: () => { if (this.screen === 'drive' && this.phase === 'running' && !this.duel?.racing) this.ui.photo(); },
       fullscreen: () => { void toggleFull(); },
       disconnected: () => { if (this.screen === 'drive') this.ui.go('pause'); },
@@ -615,7 +614,6 @@ class Rally {
     this.activeCar = this.settings.car; this.activeReal = this.real; this.scene.learner = this.learner; this.scene.tyres = fitted(this.fit.tyres, this.current!.stage.spec); this.scene.ringed = this.fit.tyres !== 'team';
     const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
-    this.lever.clear();
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     this.hud.rpmRedline = limit - 600;
     this.hud.rpmMax = Math.ceil(limit / 1000) * 1000;
@@ -653,7 +651,7 @@ class Rally {
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     this.record = this.job ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
-    this.foe = this.against && this.world!.company ? new FoeDriver(this.against, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal) : null;
+    this.foe = this.against && this.world!.company ? new FoeDriver(this.against, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal, this.record?.best) : null;
     const packed = this.memoryGhost?.id === id ? this.memoryGhost.data : this.records.ghost(id);
     this.ghost = this.requested?.options.ghost && !this.foe ? Ghost.open(packed, stage.road, stage.spec) : null;
     this.calls = new Calls(stage.notes);
@@ -813,7 +811,6 @@ class Rally {
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     if (this.foe) { vehicle.meet(this.foe.car, this.foe.who.car, NEWS); this.foe.step(STEP, car, this.activeCar); }
     vehicle.step(STEP, controls, this.events);
-    if (CAR_SPEC[this.activeCar].pops) car.blade = this.lever.at(car.speed);
 
     if (live && (state === 'intro' || state === 'countdown')) { /* see raceTime */ }
     else if (state === 'intro') {
@@ -924,13 +921,15 @@ class Rally {
       const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0 }, this.toll) ?? undefined;
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
-    const wanted = job ? null : platinumOf(spec, this.activeReal), first = !!wanted && !record?.platinum && time <= wanted, platinum = first ? wanted : record?.platinum; if (platinum) this.results.platinum = { time: platinum, first };
+    const wanted = job ? null : platinumOf(spec, this.activeReal), shone = !!wanted && time <= wanted, first = shone && !record?.platinum, platinum = first ? wanted : record?.platinum;
+    // a car with fans may win it too, but the island asks for one without
+    const fair = record?.platinum && record.fair !== false || shone && !CAR_SPEC[this.activeCar].fan, honour = platinum && { platinum, fair }; if (platinum) this.results.platinum = { time: platinum, first };
     if (isRecord) {
       const ghost = packGhost(this.tape, stage.road, spec, this.activeCar);
       const id = recordKey(spec, this.activeReal);
       this.memoryGhost = ghost ? { id, data: ghost } : null;
-      this.records.save(id, { best: time, medal, ...(platinum && { platinum }), splits: this.splitTimes.slice() }, ghost);
-    } else if (first) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, platinum: wanted }, this.records.ghost(id)); } // the best time is from before there was platinum
+      this.records.save(id, { best: time, medal, ...honour, splits: this.splitTimes.slice() }, ghost);
+    } else if (honour && (first || fair !== (record!.fair !== false))) { const id = recordKey(spec, this.activeReal); this.records.save(id, { ...record!, ...honour }, this.records.ghost(id)); } // not the best time, and an honour all the same
     const lead = this.foe?.lead(time) ?? 0, won = lead > 0; if (this.foe) { this.results.rival = { name: this.foe.who.name, won, by: Math.abs(lead) }; this.lost = won ? Math.min(0, this.lost) - 1 : Math.max(0, this.lost) + 1; }
     const mine = this.results.car = job ? null : this.carMedals.finish(this.activeCar, spec, time, this.activeReal);
     const reward = this.results.reward = job ? this.results.career!.reward : this.purse.finish(medal, isRecord, won, (mine?.coins ?? 0) + (first ? PLATINUM_PAY : 0));
@@ -1022,7 +1021,7 @@ class Rally {
   private updateHud(): void {
     const car = this.pictured, h = this.hud;
     const displayTime = this.phase === 'running' ? Math.max(0, this.clock - STEP + this.accumulator) : 0;
-    h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.shiftLight = car.power === undefined && car.rpm >= h.rpmRedline;
+    h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.fan = car.fan; h.shiftLight = car.power === undefined && car.rpm >= h.rpmRedline;
     h.s = car.s; h.time = displayTime;
     h.countdown = this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;
     h.wrongWay = this.timeWrong >= 2;
@@ -1130,7 +1129,7 @@ class Rally {
   }
 
   /** The engine of the car in the garage, for as long as it is really seen there. A tap on the screen is a short stab at the pedal, however short */
-  private readonly popup = new Popup(); private readonly lever = new Lever(); private readonly revving = new Revving(); private press = { on: false, until: 0 }; private buzzAt = 0;
+  private readonly popup = new Popup(); private readonly revving = new Revving(); private press = { on: false, until: 0 }; private buzzAt = 0;
   private rev(dt: number, stamp: number, foreground: boolean): void {
     const { revving, showroom } = this, id = this.home && this.screen === 'garage' && foreground && this.audioStarted ? this.world!.standing : null, car = showroom.scene.car!;
     if (this.screen !== 'garage') this.press.on = false;

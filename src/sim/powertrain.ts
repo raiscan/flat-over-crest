@@ -14,6 +14,7 @@ export class Powertrain {
   protected transfer = new Float64Array(4);
 
   private readonly ratios: number[];
+  /** watts that something else takes from the motors, as fans do */ drain = 0;
   constructor(private readonly tuning: Tuning) {
     const { chassis: b, drive: d } = tuning;
     this.ratios = d.speeds.map(kmh => d.limit*b.radius*3.6/(rpmPerRad*kmh));

@@ -16,6 +16,7 @@ export const chassis = {
   // Extra compression damping above shaft speed, before the bump stops.
   highSpeed: 2.6, fastCompression: 12000, peakLoad: 49000, slopeFilter: 18, maxSlope: .8,
   drag: .54, downforce: .48, // N / (m/s)^2
+  balance: 0, // where that presses: 0 at the centre of mass, .1 with a tenth more of it on the front wheels than they have of the weight
   airAlign: [1.2, 3, 4.5, 6], airDamping: 1.8, landingSpeed: 1.25,
   belly: .17, roof: standard.size[1], roofWidth: .64, roofLength: 1.03,
   minUpright: .25, probeRoof: .65, skidPlateFriction: .23, bodyFriction: .6, scrapeSpeed: 1, impactSpeed: 2, scrapeDelay: .15,
@@ -45,6 +46,12 @@ export const drive = {
 // with both feet off, with a foot on the brake; watts the battery takes; gone at this speed (m/s); eased out over the first part of the pedal's way;
 // how much a wheel may drag before it lets go, with the feet off and on the brake; how quickly the motors answer (1/s); what they show of themselves at standstill.
 export const motors = { coast: 5000, charge: 7000, chargePower: 180000, fade: 1.2, ease: .22, slip: .06, grip: .13, quick: 30, eager: .55 };
+
+// What moves in the wind (aero.ts), for the few cars that have it. A blade goes up with speed or by hand, a wing on the brakes and in bends of so many m/s^2, and it lies
+// down again so many seconds later: up, they press so much more, N per (m/s)^2, at so many metres ahead of the centre of mass, and hold the car back. Fans suck, in newtons
+// at any speed and N per (m/s)^2 on top, take power from the motors, and need a smooth road: `leak` is what is left on a loose one. Altogether no more than `most` from the wind.
+// How quickly (1/s) they follow the button, and how quickly the suction breaks and comes back.
+export const aero = { mode: 'blade' as 'blade' | 'wing' | 'fan', down: 0, drag: 0, at: 0, turn: 9, lazy: .4, fan: 0, fanAir: 0, watts: 0, leak: .08, most: Infinity, spool: 4, breaks: 12, returns: 4 };
 
 // Peak friction, lateral and longitudinal slip at the shoulder of the curve,
 // sliding loss, rolling resistance, speed-dependent drag, fine relief (metres).
@@ -110,6 +117,7 @@ export const driver = {
   jumpBend: .0018, jumpCrest: .004, minSpeed: 4, jumpSpeed: 23, jumpSprint: 16, crestAllowance: .72, preview: .34, near: 3,
   maxDemand: .81, brakePreview: .24, maintenance: .16, lineLoss: .085, lineTolerance: 1.25, angleLoss: .35,
   response: .8, yawDamping: .09, throttleGain: .55, brakeGain: .33,
+  air: 0, // how much it relies on what wind and fans press; nothing: it has never heard of them
 };
 
 type Changes = {
@@ -119,11 +127,14 @@ type Changes = {
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;
   electric?: Partial<typeof motors>;
+  aero?: Partial<typeof aero>;
   /** what is different with "Real cars" on: engine, gearbox (as many gears as it had), weight and balance of the rally car of its kind, or of the road car where there was none */
   real?: {
     chassis?: Partial<Omit<typeof chassis, "wheelbase" | "track" | "radius" | "roof">>;
     drive: Partial<Omit<typeof drive, "limit">>;
     tyres?: Partial<typeof tyres>;
+    aero?: Partial<typeof aero>;
+    /** how much longer the top gear of the long set is than the team's: so long that the car gets as fast as its engine would take the real one */ long?: number;
   };
   /** and of that with everything the career for grown-ups can bolt on, where the works never made a rally car or its engine would hardly be stronger than the dealer's */
   career?: Partial<typeof drive>;
@@ -134,11 +145,11 @@ type Changes = {
 // `real` comes on top of all that when the player wants real cars; a car without it drives the same either way.
 /** the three with the fans: what an electric motor of so many kilowatts gives at every 1000 rpm, tyres like glue, and a computer driver that dares to */
 const curve = (n: number, most: number, kw: number, top: number) => Array.from({ length: n }, (_, i) => Math.min(most, i ? kw*30/(i*Math.PI) : most)*(i*1000 > top ? .6 : 1));
-const slick = { frontGrip: 1.13, rearGrip: 1.17, loadSensitivity: .1, maxSpin: 420 }, sharp = { cruise: 28, sprint: 90 };
+const slick = { frontGrip: 1.13, rearGrip: 1.17, loadSensitivity: .1, maxSpin: 420 }, sharp = { cruise: 28, sprint: 90, air: .9 };
 const changes: Record<CarId, Changes> = {
   vesper: {
     // a turbo so big that nothing comes for a second, and then everything
-    real: {
+    real: { long: 1.31,
       chassis: { front: .56 }, tyres: { loadSensitivity: .18, frontGrip: 1.06, rearGrip: 1.035 },
       drive: { launch: 3300, resume: 6700, shiftUp: 6450, shiftDown: 4300, speeds: [46, 62, 80, 102, 130, 165, 208], torque: [80, 130, 190, 330, 450, 420, 345, 240, 100], turboShare: .55, boostStart: 2600, boostFull: 3900, spool: 2.8, rearShare: .66, flywheel: .1 },
     },
@@ -147,7 +158,7 @@ const changes: Record<CarId, Changes> = {
     chassis: { yawInertia: 1690, antiRollRear: 8100 },
     drive: { rearShare: .61 },
     // the same engine, wide awake
-    real: {
+    real: { long: 1.39,
       chassis: { front: .54 }, tyres: { loadSensitivity: .18, frontGrip: 1.055, rearGrip: 1.02 },
       drive: { launch: 3300, resume: 6700, shiftUp: 6450, shiftDown: 4300, speeds: [46, 60, 77, 99, 126, 159, 200], torque: [100, 170, 280, 440, 490, 430, 330, 220, 100], turboShare: .4, boostStart: 1700, boostFull: 3000, spool: 6, rearShare: .6, flywheel: .1 },
     },
@@ -195,7 +206,7 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 4.7, lock: .59, speedScale: .00335, liftStart: 25, liftFull: 37, liftStick: .4,
       counter: [0, .56, .62, .76], yawHelp: [0, 5.4, 6, 7.4] },
     driver: { throttleGain: .4, maintenance: .115, brakePreview: .27 },
-    real: {
+    real: { long: 1.25,
       chassis: { front: .43, mass: 1600 }, tyres: { loadSensitivity: .18, wide: 1.09, frontGrip: 1.05, rearGrip: 1.045 },
       drive: { launch: 4400, resume: 8200, shiftUp: 7950, shiftDown: 5250, speeds: [48, 74, 96, 125, 161, 206, 262], torque: [155, 260, 370, 430, 480, 520, 545, 555, 535, 420, 305], rearShare: .7, flywheel: .12 },
     },
@@ -219,7 +230,7 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 4.6, speedScale: .0035, counter: [0, .6, .68, .8], yawHelp: [0, 5.2, 6, 7.4] },
     driver: { throttleGain: .4, maintenance: .13 },
     // little of anything below five thousand
-    real: {
+    real: { long: 1.28,
       chassis: { front: .43, yawInertia: 1040 }, tyres: { loadSensitivity: .18, wide: 1.06, frontGrip: 1.08, rearGrip: 1.09 }, // a big tank and a spare wheel in the nose
       drive: { launch: 4800, resume: 8200, shiftUp: 7950, shiftDown: 5350, speeds: [44, 66, 84, 106, 134, 167, 208], torque: [55, 90, 140, 185, 225, 255, 275, 268, 244, 170, 100], flywheel: .1 },
     },
@@ -236,7 +247,7 @@ const changes: Record<CarId, Changes> = {
       rearShare: .53, spool: 4.6, brake: 17000, inertia: 3.3, handbrake: 11200,
     },
     steering: { rate: 3.9 },
-    real: {
+    real: { long: 1.39,
       chassis: { front: .6 }, tyres: { loadSensitivity: .18, frontGrip: 1.075, rearGrip: 1.04 },
       drive: { launch: 3400, resume: 6700, shiftUp: 6450, shiftDown: 4350, speeds: [45, 60, 77, 98, 124, 156, 196], torque: [85, 140, 260, 400, 430, 412, 338, 230, 100], turboShare: .42, boostStart: 1800, boostFull: 3000, rearShare: .53, flywheel: .1 },
     },
@@ -257,7 +268,7 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 3.9, yawHelp: [0, 4.6, 5.2, 6.8] },
     driver: { throttleGain: .45, brakePreview: .26 },
     // asleep up to four thousand
-    real: {
+    real: { long: 1.38,
       chassis: { front: .55 }, tyres: { loadSensitivity: .18, frontGrip: 1.04, rearGrip: .995 },
       drive: { shiftUp: 7650, shiftDown: 5100, speeds: [46, 64, 82, 105, 134, 169, 212], torque: [65, 110, 150, 230, 350, 460, 478, 462, 425, 270, 120], turboShare: .6, boostStart: 2600, boostFull: 4400, spool: 2.6, rearShare: .5, flywheel: .1 },
     },
@@ -270,7 +281,7 @@ const changes: Record<CarId, Changes> = {
       torque: [130, 205, 312, 416, 452, 436, 380, 310, 232], rearShare: .6, spool: 4.5,
     },
     steering: { rate: 3.75 },
-    real: {
+    real: { long: 1.48,
       chassis: { front: .55 }, tyres: { loadSensitivity: .18, frontGrip: 1.05, rearGrip: 1.01 },
       drive: { launch: 3400, resume: 7100, shiftUp: 6850, shiftDown: 4600, speeds: [46, 62, 79, 101, 128, 161, 202], torque: [80, 130, 250, 420, 470, 425, 335, 250, 150], turboShare: .45, boostStart: 2000, boostFull: 3300, spool: 4, rearShare: .5, flywheel: .1 },
     },
@@ -284,7 +295,7 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { frontGrip: 1.015, rearGrip: .985 },
     steering: { rate: 4.4, lock: .58, counter: [0, .5, .55, .7] },
-    real: {
+    real: { long: 1.44,
       chassis: { front: .59 }, tyres: { loadSensitivity: .18, frontGrip: 1.09, rearGrip: 1 },
       drive: { launch: 3600, shiftUp: 7050, shiftDown: 4700, speeds: [46, 58, 75, 96, 122, 154, 194], torque: [120, 200, 360, 510, 500, 425, 340, 230, 120], boostFull: 2500, spool: 7.5, rearShare: .5, flywheel: .1 },
     },
@@ -303,7 +314,7 @@ const changes: Record<CarId, Changes> = {
     tyres: { frontGrip: 1.012, rearGrip: 1.012, traction: 1.03 },
     steering: { rate: 4.3 },
     driver: { throttleGain: .45 },
-    real: {
+    real: { long: 1.45,
       chassis: { front: .56 }, tyres: { loadSensitivity: .18, frontGrip: 1.065, rearGrip: 1.035 },
       drive: { shiftUp: 7950, shiftDown: 5400, speeds: [46, 66, 84, 106, 132, 165, 205], torque: [170, 280, 400, 450, 480, 480, 440, 388, 310, 220], boostFull: 3000, rearShare: .5, flywheel: .08 },
     },
@@ -412,7 +423,7 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { traction: 1.12, rearGrip: 1.03 },
     steering: { rate: 3.4, lock: .61 },
-    real: {
+    real: { long: 1.36,
       chassis: { front: .58, mass: 1400 }, tyres: { loadSensitivity: .18, frontGrip: 1.065, rearGrip: 1.06 },
       drive: { launch: 2800, resume: 5300, shiftUp: 5050, shiftDown: 2850, speeds: [36, 44, 67, 101, 150], torque: [95, 160, 195, 208, 196, 155, 80], flywheel: .18 },
     },
@@ -435,7 +446,7 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { traction: 1.12, rearGrip: 1.05 },
     steering: { rate: 3.3, lock: .61 },
-    real: {
+    real: { long: 1.4,
       chassis: { front: .48, mass: 1830 }, tyres: { loadSensitivity: .18, frontGrip: 1.03, rearGrip: 1.05 },
       drive: { launch: 2600, resume: 5100, shiftUp: 4850, shiftDown: 2750, speeds: [34, 38, 58, 87, 128], torque: [100, 165, 200, 213, 200, 158, 80], flywheel: .18 },
     },
@@ -455,9 +466,12 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { frontGrip: 1.015 },
     steering: { rate: 4.35, lock: .575 },
+    aero: { mode: 'blade' }, // before there were real cars it was only for show
     real: {
       chassis: { front: .59, mass: 1450 }, tyres: { loadSensitivity: .18, frontGrip: 1.085, rearGrip: 1 },
       drive: { launch: 3600, resume: 6300, shiftUp: 6050, shiftDown: 3950, speeds: [46, 62, 82, 107, 139, 180, 232], torque: [125, 210, 295, 320, 312, 302, 288, 250], rearShare: .3, flywheel: .12 },
+      // the blade: some twenty-five pounds at 50 mph, and as much as a child at 100
+      aero: { down: .25, drag: .03, at: -1.75 },
     },
     career: { torque: [135, 230, 330, 375, 390, 400, 395, 340] },
   },
@@ -491,16 +505,17 @@ const changes: Record<CarId, Changes> = {
       spring: 165000, compression: 8000, rebound: 10400, antiRollFront: 49500, antiRollRear: 42900, bump: .08, bumpRate: 495000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: .75, downforce: .6,
     },
     drive: {
-      idle: 0, launch: 1, resume: 14000, shiftUp: 14000, shiftDown: 0, speeds: [46, 60, 90, 121, 152, 183, 306], torque: curve(16,1600,745,14000),
+      idle: 0, launch: 1, resume: 14000, shiftUp: 14000, shiftDown: 0, speeds: [46, 60, 90, 121, 152, 183, 306], torque: curve(16,2100,745,14000),
       turboShare: 0, rearShare: .7, axleLock: 7, centreLock: 10, brake: 52000, frontBias: .56, handbrake: 20000, tc: [Infinity, 1.05, .97, .88], tcCut: 1.7,
     },
-    tyres: { ...slick }, steering: { rate: 4.4 }, driver: sharp,
+    tyres: { ...slick }, steering: { rate: 4.4, lock: .48 /* at more a front tyre comes through its wing */ }, driver: { ...sharp, air: 1 },
+    aero: { mode: 'fan', fan: 2000*9.81, watts: 75000 },
   },
   // A V12 that lives above eight thousand, and hardly any car around it.
   gale: {
     chassis: {
       mass: 950, front: .42, cg: .37, belly: .09, yawInertia: 1250, pitchInertia: 1150, rollInertia: 330,
-      spring: 90000, compression: 4800, rebound: 6300, antiRollFront: 27000, antiRollRear: 23400, bump: .08, bumpRate: 270000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: .75, downforce: 2.04, maxSpeed: 110,
+      spring: 90000, compression: 4800, rebound: 6300, antiRollFront: 27000, antiRollRear: 23400, bump: .08, bumpRate: 270000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: .66, downforce: 1.1, balance: -.05, maxSpeed: 110,
     },
     drive: {
       idle: 1200, launch: 5200, resume: 11700, shiftUp: 10900, shiftDown: 7000, shiftTime: .06, speeds: [46, 105, 145, 188, 232, 278, 325],
@@ -508,19 +523,22 @@ const changes: Record<CarId, Changes> = {
       rearShare: 1, axleLock: 14, centreLock: 0, brake: 34000, frontBias: .56, handbrake: 14000, tc: [Infinity, 1.03, .95, .86],
     },
     tyres: { ...slick }, steering: { rate: 4.4 }, driver: sharp,
+    // the fan does nothing for a car that stands: it pulls at the air that rushes through underneath
+    aero: { mode: 'fan', fanAir: .94, at: -.2, most: 1200*9.81 },
   },
   // Two turbochargers on ten cylinders, eighteen thousand revolutions, and less weight than a horse and its rider.
   peregrine: {
     chassis: {
       mass: 625, front: .43, cg: .3, belly: .07, yawInertia: 950, pitchInertia: 900, rollInertia: 200,
-      spring: 120000, compression: 4500, rebound: 5900, antiRollFront: 36000, antiRollRear: 31200, bump: .08, bumpRate: 360000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: 1, downforce: 3.6, maxSpeed: 116,
+      spring: 240000, compression: 6000, rebound: 7900, antiRollFront: 72000, antiRollRear: 62400, bump: .06, bumpRate: 720000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: .655, downforce: 2.2, maxSpeed: 116,
     },
     drive: {
       idle: 2600, launch: 8000, resume: 17500, shiftUp: 16200, shiftDown: 10400, shiftTime: .04, speeds: [46, 120, 172, 226, 284, 346, 415],
       torque: [180, 220, 260, 300, 340, 380, 420, 455, 485, 510, 535, 555, 570, 580, 590, 594, 596, 596, 590, 450, 300], turboShare: .35, boostStart: 4500, boostFull: 9000, spool: 7, revRise: 45000, revFall: 34000, engineBrake: 90, blip: 13000, bangs: true,
       rearShare: 1, axleLock: 14, centreLock: 0, brake: 42000, frontBias: .56, handbrake: 14000, tc: [Infinity, 1.03, .95, .86],
     },
-    tyres: { ...slick }, steering: { rate: 4.6 }, driver: sharp,
+    tyres: { ...slick, loadSensitivity: .06 }, steering: { rate: 4.6 }, driver: sharp,
+    aero: { mode: 'wing', down: 1.58, drag: .205, at: -.1, fan: 700*9.81 },
   },
 };
 
@@ -576,13 +594,16 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
   const v = gears.speeds, last = v.length-1;
   if (fit.gears < 0) {
     // First gear stays, the others move up close behind it. A faster car keeps a little of its lead.
-    const top = short.top+.09*(v[last]-drive.speeds[6]);
+    const top = spec.fan ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
     gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[last]-v[1]));
     gears.pull = short.pull; rubber.traction *= short.traction;
   } else if (fit.gears) {
-    gears.speeds = v.map((x, i) => i ? x*long.stretch : x);
+    const far = real && !career && delta.real?.long || long.stretch;
+    gears.speeds = v.map((x, i) => i ? x*lerp(long.stretch,far,(i-1)/(last-1)) : x);
     gears.pull = long.pull;
   }
+  // 160 mph is not the end for them any more, 213 is; as the team sends them out, only the largest gets that far
+  if (real && !career && delta.real && (fit.gears > 0 || fit.engine)) { body.maxSpeed = 95.2; rubber.maxSpin = 330; }
   const engine = tuned[fit.engine];
   if (engine) {
     gears.speeds = gears.speeds.map((x, i) => i > 1 ? x*(1+(engine.top-1)*(i-1)/(last-1)) : x); // first gear stays, the last one gains most
@@ -605,7 +626,10 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
     tyres: rubber,
     steering: wheel,
     driver: { ...driver, ...delta.driver },
+    // Whoever helps in the bends goes by the best driver. That one never plans for more than cruise+sprint, not on a straight either; a real car is quicker than that, and there the help has no business.
+    guard: (real && delta.real) || spec.fan ? { ...driver, ...delta.driver, sprint: 200 } : undefined,
     electric: spec.electric ? { ...motors, ...delta.electric } : null,
+    aero: delta.aero ? { ...aero, ...delta.aero, ...(real && delta.real?.aero) } : null,
   };
 }
 

@@ -1,6 +1,6 @@
 /** Tyres, springs and gears: three rows of pictures with one word each. A thumbs-up shows what the next road likes. */
 
-import { CAR_SPEC, TYRES, type Fit, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, TYRES, type Fit, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { suits, type Want } from '../shared/fit.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
@@ -144,7 +144,7 @@ export function fitWords(f: Chosen): string {
 /** as the road likes it. The team knows its tyres */
 const likes = (kit: Kit, f: Chosen, want: Want): boolean => { const i = kit.get(f); return i === kit.best(want) || (kit.part === 'tyres' && i === 0); };
 /** how many of the three thumbs somebody has collected for this road */
-export const thumbsFor = (f: Chosen, spec: StageSpec): number => { const want = suits(spec); return KITS.filter(k => likes(k, f, want)).length; };
+export const thumbsFor = (f: Chosen, spec: StageSpec, x?: Settings): number => { const want = suits(spec, x?.car, x?.real); return KITS.filter(k => likes(k, f, want)).length; };
 /** three thumbs to collect, `n` of them lit */
 export function thumbRow(n: number, el: HTMLElement = h('div', 'foc-got', ...KITS.map(() => thumb(true)))): HTMLElement { [...el.children].forEach((t, i) => t.classList.toggle('on', i < n)); return el; }
 
@@ -177,7 +177,7 @@ export class SetupScreen implements Screen {
   private fit(): Fit { const x = this.ctx.settings(); return x.cars[x.car].fit; }
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Done' }]); }
   enter(): void {
-    const spec = this.ctx.mind(); this.ctx.consider(spec); this.want = suits(spec); clear(this.next); // the car in the hall wears the team's tyres for this road
+    const spec = this.ctx.mind(); this.ctx.consider(spec); this.want = suits(spec, this.ctx.settings().car, this.ctx.settings().real); clear(this.next); // the car in the hall wears the team's tyres for this road
     this.next.append(this.got, h('span', '', 'for'), h('b', '', spec.name), h('span', '', whereabouts(spec)));
     this.focus(this.index, false);
   }
@@ -189,12 +189,12 @@ export class SetupScreen implements Screen {
   }
   private pick(i: number): void {
     const kit = KITS[this.index]!, n = kit.all.length; i = (i + n) % n; if (i === kit.get(this.fit())) return;
-    const before = thumbsFor(this.fit(), this.ctx.mind());
+    const before = thumbsFor(this.fit(), this.ctx.mind(), this.ctx.settings());
     this.ctx.change(x => { kit.set(x.cars[x.car].fit, i); }); if (kit.part === 'tyres') this.ctx.insist(this.want.tyres);
-    this.ctx.host.sound(before < KITS.length && thumbsFor(this.fit(), this.ctx.mind()) === KITS.length ? 'go' : 'move'); this.draw();
+    this.ctx.host.sound(before < KITS.length && thumbsFor(this.fit(), this.ctx.mind(), this.ctx.settings()) === KITS.length ? 'go' : 'move'); this.draw();
   }
   private draw(): void {
-    const f = this.fit(); thumbRow(thumbsFor(f, this.ctx.mind()), this.got);
+    const f = this.fit(); thumbRow(thumbsFor(f, this.ctx.mind(), this.ctx.settings()), this.got);
     KITS.forEach((kit, r) => {
       const { el, tiles } = this.rows[r]!, now = kit.get(f), best = kit.best(this.want); toggle(el, 'is-focus', r === this.index);
       tiles.forEach((t, i) => {

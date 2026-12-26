@@ -1,5 +1,6 @@
 import type { StageData, StageSpec } from '../contracts.ts';
 import { spawnWorker } from '../shared/files.ts';
+import { Built } from './built.ts';
 import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
 import { buildLand } from './land.ts';
@@ -83,7 +84,7 @@ async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress
   const stage: StageData = { spec, road: plan.track.road, terrain, scatter: [], props: [], colliders: { circles: new Float32Array(0), segments: new Float32Array(0) }, notes: [], splits: [], medals: { gold: 0, silver: 0, bronze: 0 }, cameras: [] };
   say(0.86, LABELS.people); await breathe();
   const carver = new Carver(plan), ground = createGround(stage), out = new Collector(), set = dress(carver, ground, out), sown = out.mark(); if (set.yards.round.length || set.yards.along.length) pave(terrain, stage.road, set.yards, carver.n1, carver.n2);
-  say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out); out.thin(set.late, sown);
+  say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready'); return stage;
 }

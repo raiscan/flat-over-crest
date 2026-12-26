@@ -1,5 +1,5 @@
 /** The Saturday paper: cars for sale with two lines from their owners, somebody to haggle with, and a box of second-hand parts. A week's paper is always the same, however often it is opened. */
-import type { CarId } from '../../contracts.ts';
+import type { RallyCar } from '../../contracts.ts';
 import { Rng, hash32 } from '../rng.ts';
 import { forSale, lineOf } from './cars.ts';
 import { COLOURS, asSold, colourOf } from './paint.ts';
@@ -25,7 +25,7 @@ const GRAND = ['Number four of not many.', 'Has been sideways in eleven countrie
 const HONEST = ['Nothing wrong with it. I have looked.', 'Drives as it should. No jokes, sorry.', 'You will find nothing. The last three did not.', 'All it needs is somebody to drive it.', 'Four good tyres and a clear conscience.'] as const;
 
 /** Its owner keeps it in this state: 0 in cotton wool, 1 in a hedge */
-export function find(id: CarId, rng: Rng, neglect: number, side: -1 | 1 = rng.chance(0.5) ? 1 : -1): Motor {
+export function find(id: RallyCar, rng: Rng, neglect: number, side: -1 | 1 = rng.chance(0.5) ? 1 : -1): Motor {
   const { years, humble } = lineOf(id), year = rng.int(years[0], years[1]), paint = asSold(id, rng.pick(COLOURS)[0]);
   const m: Motor = { id, year, miles: Math.round(usual(year) * rng.range(0.45, 0.8 + 0.75 * neglect) / 100) * 100, paint, paid: 0, ills: {}, known: [], side, parts: {}, fitted: [], set: {}, fit: newFit() };
   const many = Math.round(neglect * (humble ? 5 : 4) + rng.range(-0.6, 0.9)), left = FAULTS.filter(f => canHave(id, f));

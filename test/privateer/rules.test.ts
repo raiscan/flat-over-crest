@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CARS, CAR_SPEC, GARAGE, METAL_PAINT, type StageSpec } from '../../src/contracts.ts';
+import { RALLY_CARS, CAR_SPEC, GARAGE, METAL_PAINT, type StageSpec } from '../../src/contracts.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { LEVELS, ROADS } from '../../src/shared/career.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { LINES, ROOM, forSale, lineOf } from '../../src/shared/privateer/cars.ts';
+import { LINES, ROOM, forSale, lineOf, known } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, CONES, EXAM, ONLY, checks, delivered, levelFor, passMark, rival, roundOf, sprintOf, table, wage } from '../../src/shared/privateer/events.ts';
 import { FAULT, FAULTS, TROUBLE, canHave, repairPrice, type FaultId } from '../../src/shared/privateer/faults.ts';
 import { called, card, gain, ill, mile, newFit, troubles, withPart, withoutPart, worth, type Motor } from '../../src/shared/privateer/motor.ts';
@@ -22,7 +22,7 @@ const nothing: Toll = { ills: {}, side: 1, metres: 0, spilt: 0, blame: {} };
 const car = (id: Wired['id'], year: number): Wired => ({ id, year, fitted: [], set: {} });
 
 describe('the tables', () => {
-  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(!!LINES[id], id).toBe(!CAR_SPEC[id].fan); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
+  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(!CAR_SPEC[id].fan); expect(Object.keys(LINES).sort()).toEqual([...RALLY_CARS].sort()); expect(readMotor({ id: 'gale', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
   test('every road of the career has a time for every class, quicker from class to class, and every test its examiner', () => {
     for (const r of ROADS) { const t = REF[r.id]!; expect(t).toHaveLength(5); expect(t[4]!).toBeLessThan(t[0]!); } for (const l of LEVELS) for (const t of l.tests) { expect(EXAM[t.id]).toBeDefined(); if (t.goal === 'jump' || t.goal === 'speed') expect(BEST[t.id]).toBeGreaterThan(5); }
   });
@@ -93,7 +93,7 @@ describe('the save', () => {
 describe('what can be seen of it', () => {
   const nodes = (id: string) => { const raw = readFileSync(`assets/car/${id}/car.glb`); return parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer); };
   test('a bare car has its head lamps, its wheels and its doors, and a full one everything', () => {
-    for (const id of CARS) { if (!existsSync(`assets/car/${id}/car.glb`)) continue; const all = nodes(id), { bare } = lookOf(id, {}), gone = all.filter(n => bare.some(b => n.name.startsWith(b))); expect([id, gone.filter(n => /^(wheel|door|crew|interior|body|glass)/.test(n.name) || n.parts.some(p => /lamp_(head|tail|brake)/.test(p.material))).map(n => n.name)]).toEqual([id, []]); const { pod } = lineOf(id); if (pod) expect([id, all.some(n => n.name === pod)]).toEqual([id, true]); expect(lookOf(id, FULL)).toEqual({ plain: false, bare: [] }); }
+    for (const id of RALLY_CARS) { if (!existsSync(`assets/car/${id}/car.glb`)) continue; const all = nodes(id), { bare } = lookOf(id, {}), gone = all.filter(n => bare.some(b => n.name.startsWith(b))); expect([id, gone.filter(n => /^(wheel|door|crew|interior|body|glass)/.test(n.name) || n.parts.some(p => /lamp_(head|tail|brake)/.test(p.material))).map(n => n.name)]).toEqual([id, []]); const { pod } = lineOf(id); if (pod) expect([id, all.some(n => n.name === pod)]).toEqual([id, true]); expect(lookOf(id, FULL)).toEqual({ plain: false, bare: [] }); }
   });
   test('the paint shop: stripes come with the paint job, then colours are free, and all of it is there again tomorrow', () => {
     const { p, s } = career(); p.money = 1e6; const i = p.ads.findIndex(a => !lineOf(a.motor.id).trim); expect(p.buy(i)).toBe(true); const m = p.motor!, was = m.paint; expect(was.secondary).toBe(was.primary); p.respray(m, { accent: '#ffffff' }, 'zebra'); expect(m.paint).toEqual(was); expect(m.wrap).toBeUndefined();
@@ -107,10 +107,10 @@ describe('what can be seen of it', () => {
     for (let seed = 1; seed < 60; seed++) for (const week of [1, 2, 5, 9, 14]) for (const { motor } of printPaper(seed, week, 4e5)) { for (const f of FAULTS) expect(motor.ills[f] ?? 0).toBeLessThanOrEqual(1); expect(readMotor(JSON.parse(JSON.stringify(motor)))!.ills).toEqual(motor.ills); }
     expect(readMotor({ id: 'pip', year: 1983, ills: { clutch: 1.09, discs: -3, sump: 'wet' } })!.ills).toEqual({ clutch: 1 });
   });
-  test('every last step of the bodywork is called what it is: a wing only where there is one', () => { for (const id of CARS) if (existsSync(`assets/car/${id}/car.glb`)) expect([id, groupOf(id, 'body').steps[2]!.name === 'Wing']).toEqual([id, nodes(id).some(n => n.name === 'wing') && !lineOf(id).last]); });
+  test('every last step of the bodywork is called what it is: a wing only where there is one', () => { for (const id of RALLY_CARS) if (existsSync(`assets/car/${id}/car.glb`)) expect([id, groupOf(id, 'body').steps[2]!.name === 'Wing']).toEqual([id, nodes(id).some(n => n.name === 'wing') && !lineOf(id).last]); });
   test('an electric car has motors, a battery and one gear: other words, the same money', () => {
-    const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|plugs|revs?|idles?|synchros)\b/i; for (const id of GARAGE) for (const g of GROUPS) { const own = groupOf(id, g), all = GROUP[g]; expect(own.steps.map(s => [s.price, s.share, s.light])).toEqual(all.steps.map(s => [s.price, s.share, s.light])); if (!CAR_SPEC[id].electric) { if (lineOf(id).diesel) expect(own.steps.map(s => s.name + s.line).join(' ')).not.toMatch(/petrol|plugs|cams|chip|spark/i); else if (id !== 'baram') expect(own.name).toBe(all.name); continue; } for (const s of own.steps) expect([own.name, s.name, s.line].join(' ')).not.toMatch(PETROL); }
-    for (const id of GARAGE) if (CAR_SPEC[id].electric) for (const f of FAULTS) if (canHave(id, f)) { const { name, feel, why, bodge, hints } = FAULT[f]; expect([name, feel, why, bodge?.how, ...hints].join(' ')).not.toMatch(PETROL); }
+    const PETROL = /\b(engine|exhaust|clutch|cams?|injectors?|oil|petrol|fuel|radiator|sump|gearbox|cylinders?|pistons?|plugs|revs?|idles?|synchros)\b/i; for (const id of RALLY_CARS) for (const g of GROUPS) { const own = groupOf(id, g), all = GROUP[g]; expect(own.steps.map(s => [s.price, s.share, s.light])).toEqual(all.steps.map(s => [s.price, s.share, s.light])); if (!CAR_SPEC[id].electric) { if (lineOf(id).diesel) expect(own.steps.map(s => s.name + s.line).join(' ')).not.toMatch(/petrol|plugs|cams|chip|spark/i); else if (id !== 'baram') expect(own.name).toBe(all.name); continue; } for (const s of own.steps) expect([own.name, s.name, s.line].join(' ')).not.toMatch(PETROL); }
+    for (const id of RALLY_CARS) if (CAR_SPEC[id].electric) for (const f of FAULTS) if (canHave(id, f)) { const { name, feel, why, bodge, hints } = FAULT[f]; expect([name, feel, why, bodge?.how, ...hints].join(' ')).not.toMatch(PETROL); }
   });
   test('gold is called gold, whatever the paper would like it to be', () => { for (let seed = 1; seed < 80; seed++) for (const { motor: { id, paint } } of printPaper(seed, 3, 60000)) { const gold = id === 'trophee' || id === 'dorata'; expect([id, paint.primary === METAL_PAINT[0]]).toEqual([id, gold]); expect(colourOf(paint) === 'golden').toBe(gold); } });
 });
@@ -244,5 +244,5 @@ test('five hundred careers of bad drivers, and none of them ends in front of a w
 });
 
 test('worth: repairs, parts and miles all count, and a car is never worth less than its metal', () => {
-  const m = printPaper(3, 1, 500)[0]!.motor, base = worth({ ...m, ills: {} }); for (const f of FAULTS) expect(worth({ ...m, ills: { [f]: 0.9 } })).toBeLessThan(base + 1); expect(worth({ ...m, ills: {}, parts: { engine: 1 } })).toBeGreaterThan(base); expect(worth({ ...m, ills: Object.fromEntries(FAULTS.map(f => [f, 1])) })).toBeGreaterThan(20); expect(CARS.length).toBeGreaterThan(5); expect(GROUPS.every(g => GROUP[g].steps.length > 0)).toBe(true); expect(TROUBLE).toBe(0.25);
+  const m = printPaper(3, 1, 500)[0]!.motor, base = worth({ ...m, ills: {} }); for (const f of FAULTS) expect(worth({ ...m, ills: { [f]: 0.9 } })).toBeLessThan(base + 1); expect(worth({ ...m, ills: {}, parts: { engine: 1 } })).toBeGreaterThan(base); expect(worth({ ...m, ills: Object.fromEntries(FAULTS.map(f => [f, 1])) })).toBeGreaterThan(20); expect(RALLY_CARS.length).toBeGreaterThan(5); expect(GROUPS.every(g => GROUP[g].steps.length > 0)).toBe(true); expect(TROUBLE).toBe(0.25);
 });

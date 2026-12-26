@@ -39,12 +39,12 @@ test('whoever starts anything else out of the garage of the grown-ups drives the
 });
 
 test('a race against the computer has its own door, which is shut while the career for grown-ups is on, and nobody comes along to an event of it', async () => {
-  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), ten = ['Rally', 'Race', 'Career', 'RWC', 'Cups', 'Garage', 'Shop', 'Random stage', 'Options', 'How to drive'];
-  expect(doors()).toEqual(ten); press('Race'); expect(text()).toContain('Race!'); const { name } = rivalry.who; key('ok'); expect(screen()).toBe('ready'); key('ok'); await until(() => screen() === 'drive'); expect(game.foe!.who.name).toBe(name); expect(world.beside).not.toBeNull(); await until(() => world.scene?.rival);
+  const doors = () => root.querySelectorAll('.foc-menu .foc-item').filter(e => { let up: El | null = e; while (up) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return true; }).map(e => e.textContent.replace(/^\d\d/, '')), all = ['Rally', 'Race', 'Career', 'RWC', 'Cups', 'Garage', 'Shop', 'Random stage', 'Options', 'How to drive'];
+  expect(doors()).toEqual(all); press('Race'); expect(text()).toContain('Race!'); const { name } = rivalry.who; key('ok'); expect(screen()).toBe('ready'); key('ok'); await until(() => screen() === 'drive'); expect(game.foe!.who.name).toBe(name); expect(world.beside).not.toBeNull(); await until(() => world.scene?.rival);
   game.skipCountdown(); await nap(40); game.finish(); expect(results.at(-1)!.rival!.name).toBe(name); host.quit(); while (screen() === 'prize') key('ok'); expect(screen()).toBe('menu');
-  switchOn(); expect(doors()).toEqual(ten.filter(d => d !== 'Race')); press('Rally'); expect(text()).not.toContain('Race!'); key('back');
+  switchOn(); expect(doors()).toEqual(all.filter(d => d !== 'Race')); press('Rally'); expect(text()).not.toContain('Race!'); key('back');
   press('Career'); await toTheStart(); expect(game.foe).toBeNull(); expect(world.beside).toBeNull(); await until(() => world.scene?.bare?.length); expect(world.scene!.rival).toBeNull(); await nap(20); game.finish(); expect(results.at(-1)!.rival).toBeUndefined(); expect(results.at(-1)!.privateer).toBeDefined(); press('Home'); key('back');
-  press('Options'); press('Game'); press('Grown-up career'); key('back'); expect(doors()).toEqual(ten); expect(errors).toEqual([]);
+  press('Options'); press('Game'); press('Grown-up career'); key('back'); expect(doors()).toEqual(all); expect(errors).toEqual([]);
 });
 
 test('whoever looks into the race and goes back finds the clock behind every other door', () => {

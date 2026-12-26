@@ -1,5 +1,5 @@
 /** A car somebody owns: what it is, what is wrong with it, what has been bolted on, and what it is worth. */
-import { CAR_SPEC, type AidStep, type CarId, type Fit, type Paint, type WrapId } from '../../contracts.ts';
+import { CAR_SPEC, type AidStep, type RallyCar, type Fit, type Paint, type WrapId } from '../../contracts.ts';
 import { lineOf } from './cars.ts';
 import { FAULT, FAULTS, TROUBLE, allRepairs, repairPrice, type FaultId, type Ills } from './faults.ts';
 import { GAINS } from './gains.ts';
@@ -7,7 +7,7 @@ import { GROUPS, allParts, cures, type GroupId, type Parts } from './parts.ts';
 import type { SystemId } from './tech.ts';
 
 export interface Motor {
-  id: CarId; year: number; miles: number; paint: Paint; /** stickers, once it has been to the paint shop */ wrap?: WrapId;
+  id: RallyCar; year: number; miles: number; paint: Paint; /** stickers, once it has been to the paint shop */ wrap?: WrapId;
   /** what was paid for it */ paid: number; /** and in which week; missing: long ago */ since?: number;
   ills: Ills;
   /** the faults its owner knows about */ known: FaultId[];
@@ -32,7 +32,7 @@ export const fitOf = ({ parts, fit }: Pick<Motor, 'parts' | 'fit'>): Fit => ({
 
 const tidy = (x: number) => (x < 1000 ? Math.round(x / 5) * 5 : x < 10000 ? Math.round(x / 50) * 50 : Math.round(x / 250) * 250);
 /** what the metal is worth when nobody wants the car */
-export const scrap = (id: CarId): number => tidy(35 + lineOf(id).kg * 0.03);
+export const scrap = (id: RallyCar): number => tidy(35 + lineOf(id).kg * 0.03);
 /** pounds, to somebody who has looked at it properly */
 export function worth(m: Motor): number {
   const { price } = lineOf(m.id), tired = Math.min(1.25, Math.max(0.55, 1.3 - 0.35 * m.miles / usual(m.year))), whole = price * tired * (m.door ? 0.92 : 1) + allParts(m.id, m.parts) * 0.9;
@@ -70,10 +70,10 @@ export function withoutPart(m: Motor, g: GroupId): Motor {
 /** gravel, tarmac, snow */
 export const GROUNDS = ['gravel', 'tarmac', 'snow'] as const;
 /** seconds that a mile of each takes, in the hands of our best driver, with these parts and nothing broken */
-export const mile = (id: CarId, parts: Parts): number[] => { const g = GAINS[id]; return g ? g.mile.map((t, i) => GROUPS.reduce((x, p) => (g.by[p] ?? []).slice(0, parts[p] ?? 0).reduce((y, step) => y * (1 - step[i]! / 1000), x), t)) : [0, 0, 0]; };
+export const mile = (id: RallyCar, parts: Parts): number[] => { const g = GAINS[id]; return g ? g.mile.map((t, i) => GROUPS.reduce((x, p) => (g.by[p] ?? []).slice(0, parts[p] ?? 0).reduce((y, step) => y * (1 - step[i]! / 1000), x), t)) : [0, 0, 0]; };
 /** what the next step in this group takes off a mile: seconds, more is better. Nothing for what cannot be seen on the clock */
-export function gain(id: CarId, parts: Parts, p: GroupId): number[] | null { const n = parts[p] ?? 0; if (!GAINS[id]?.by[p]?.[n]) return null; const a = mile(id, parts), b = mile(id, { ...parts, [p]: n + 1 }); return a.map((t, i) => t - b[i]!); }
+export function gain(id: RallyCar, parts: Parts, p: GroupId): number[] | null { const n = parts[p] ?? 0; if (!GAINS[id]?.by[p]?.[n]) return null; const a = mile(id, parts), b = mile(id, { ...parts, [p]: n + 1 }); return a.map((t, i) => t - b[i]!); }
 
-export const nameOf = (id: CarId): string => `${CAR_SPEC[id].maker} ${CAR_SPEC[id].name}`;
+export const nameOf = (id: RallyCar): string => `${CAR_SPEC[id].maker} ${CAR_SPEC[id].name}`;
 /** the steering knows a side */
 export const feelOf = (m: Pick<Motor, 'side'>, f: FaultId): string => (f === 'steering' ? `It pulls to the ${m.side < 0 ? 'left' : 'right'}.` : FAULT[f].feel);

@@ -25,14 +25,14 @@ export function layOut(stage: StageData, ground: Ground) {
     props.push(instance);
     return instance;
   };
-  const person = (style: number, x: number, z: number, yaw: number, rng: Rng) => {
+  const person = (style: number, x: number, z: number, yaw: number, rng: Rng, floor?: number) => {
     const small = style === 4 || style === 10 || style === 14;
-    const y = ground.height(x, z), scale = small ? rng.range(.67, .80) : rng.range(.89, 1.075);
+    const y = floor ?? ground.height(x, z), scale = small ? rng.range(.67, .80) : rng.range(.89, 1.075);
     const instance = add('person' + style, x, y, z, yaw, rng.next(), scale, scale, scale, 0, Motion.Person);
     instance.person = people.length;
     people.push({
       style, scale, phase: rng.next(), act: rng.int(0, 5), homeX: x, homeZ: z, homeYaw: yaw,
-      x, y, z, yaw, head: 0, look: 0, stride: 0, speed: 0, jump: 0, hold: 0, escaping: false,
+      x, y, z, yaw, head: 0, look: 0, stride: 0, speed: 0, jump: 0, hold: 0, escaping: false, floor,
     });
   };
   const run = (p: PropPlacement, rng: Rng) => {
@@ -46,7 +46,7 @@ export function layOut(stage: StageData, ground: Ground) {
         distance.push(length);
       }
       const count = Math.floor(Math.max(0, p.n ?? 8));
-      const perRow = Math.min(Math.ceil(count * .62), Math.max(1, Math.floor(length / .99)));
+      const perRow = p.floor !== undefined ? count : Math.min(Math.ceil(count * .62), Math.max(1, Math.floor(length / .99)));
       for (let i = 0; i < count; i++) {
         const row = Math.floor(i / perRow), inRow = Math.min(count - row * perRow, perRow);
         const along = (i % perRow + rng.range(.16, .84)) * length / inRow;
@@ -54,10 +54,10 @@ export function layOut(stage: StageData, ground: Ground) {
         while (j < distance.length - 1 && distance[j] < along) j++;
         const t = (along - distance[j - 1]) / Math.max(.001, distance[j] - distance[j - 1]);
         const a = (j - 1) * 3, b = j * 3, yaw = p.yaw + rng.range(-.46, .46);
-        const back = rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
+        const back = p.floor !== undefined ? .1 : rng.range(-.44, .66) + .32 * Math.sin(along * .64 + p.s) + row * .86;
         const x = path[a] + (path[b] - path[a]) * t + Math.sin(p.yaw) * back;
         const z = path[a + 2] + (path[b + 2] - path[a + 2]) * t + Math.cos(p.yaw) * back;
-        person(rng.int(0, 15), x, z, yaw, rng);
+        person(rng.int(0, 15), x, z, yaw, rng, p.floor);
       }
       return;
     }

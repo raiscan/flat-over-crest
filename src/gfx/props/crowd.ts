@@ -29,6 +29,7 @@ export interface Spectator {
   jump: number;
   hold: number;
   escaping: boolean;
+  /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
 }
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -44,7 +45,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
     const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) * inv));
     awayX = p.x - cx - t * vx; awayZ = p.z - cz - t * vz;
     distance = Math.hypot(awayX, awayZ);
-    danger = distance < safe + REACTION_PADDING;
+    danger = p.floor === undefined && distance < safe + REACTION_PADDING;
     if (danger) {
       if (distance > 0.01) { awayX /= distance; awayZ /= distance; }
       else {
@@ -75,7 +76,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   }
   p.x += dx; p.z += dz;
 
-  if (car && distance < safe + REACTION_PADDING + 0.5) {
+  if (car && p.floor === undefined && distance < safe + REACTION_PADDING + 0.5) {
     // The leap covers routine motion. This guard also handles a spawn/teleport or a sharp reversal.
     const t = Math.max(0, Math.min(1, ((p.x - cx) * vx + (p.z - cz) * vz) * inv));
     const qx = cx + t * vx, qz = cz + t * vz;
@@ -93,7 +94,7 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   const speed = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
   p.speed += (speed - p.speed) * Math.min(1, dt * (speed > p.speed ? 12 : 8));
   p.stride += p.speed * dt * (p.speed > 2 ? 5.5 : 6.1);
-  p.y = ground.height(p.x, p.z);
+  p.y = p.floor ?? ground.height(p.x, p.z);
   const carDist = car ? Math.hypot(cx - p.x, cz - p.z) : Infinity;
   // They love the horn: up in the air, one after the other, for as long as it sounds.
   const called = horn && carDist < 62;

@@ -35,7 +35,7 @@ export const LOOKS = [
   'coast_sun', 'coast_gale',
   'lava_dusk', 'lava_ash',
   'outback_low', 'outback_dust',
-  'island_day',
+  'island_day', 'island_gold',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -166,6 +166,7 @@ export interface PropPlacement {
   /** for rivers of lava: half width and heat (0..1) at every point of the path */ wide?: number[];
   /** crowd size, random seed, height ... */
   n?: number;
+  /** crowd: the height they stand at, when it is not the ground: a row of a grandstand */ floor?: number;
   /** walls that hold a hillside: how tall at every point of the path, where `n` is what stops a car */ tall?: number[];
   seed?: number;
 }
@@ -252,6 +253,7 @@ export interface Controls {
   /** true only on the step the button goes down */
   shiftUp: boolean;
   shiftDown: boolean;
+  /** the button for whatever moves in the wind is held down (src/sim/aero.ts); without it: it is not */ aero?: boolean;
 }
 
 /**
@@ -311,8 +313,9 @@ export interface VehicleState {
   /** an electric car: what its motors do, 1 all the push they have .. -1 all they can put back into the battery. `rpm` is how fast they turn */
   power?: number;
   limiter: boolean;
-  /** the blade on the tail belongs up (src/gfx/popup.ts). The game says so for the player's own car, and only for the picture and the sound; nobody else does, and then it goes by the speed */
+  /** a blade or a wing on the tail that moves: it is up (src/sim/aero.ts). A ghost does not say, and then the picture goes by the speed (src/gfx/popup.ts) */
   blade?: boolean;
+  /** what its fans are set to: 1, .9, .8, .7, or 0 for off. A car without such a button: undefined */ fan?: number;
   /** -1 reverse, 0 neutral, 1..6 */
   gear: number;
   shifting: boolean;
@@ -492,9 +495,9 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   dripper: { maker: 'Wade', name: 'Big Dripper', line: 'Ice cream in a hurry. The horn sings and the cone wobbles.', wheelbase: 2.69, track: 1.6, radius: 0.33, tyre: 0.0975, size: [1.98, 2.42, 4.75], top: 3.23, eye: [0.42, 1.6, -0.5], lid: [1.36, 1.42], pipes: [[-0.6, 0.3, 2.56]], paint: 'colours', limit: 6400, real: 5400, works: { primary: '#fff0d8', secondary: '#ee8fab', accent: '#78cbbb' } },
   teatime: { maker: 'Hollbach', name: 'Teatime', line: 'Low and neat. Go fast, and a spoiler pops up at the back!', wheelbase: 2.47, track: 1.58, radius: 0.325, tyre: 0.11, size: [1.86, 1.34, 4.18], eye: [0.345, 1.06, 0.065], gaze: 1.5, pipes: [[-0.46, 0.27, 2.06], [0.46, 0.27, 2.06]], paint: 'colours', limit: 7800, real: 6600, pops: true, works: { primary: '#f1efe8', secondary: '#c8201e', accent: '#2a2c31' } },
   twostep: { maker: 'Maypole', name: 'Twostep', line: 'No engine, two motors. It whispers, and then it is gone.', wheelbase: 2.735, track: 1.6, radius: 0.335, tyre: 0.115, size: [1.87, 1.46, 4.6], eye: [0.37, 1.13, 0.12], pipes: [], electric: true, paint: 'colours', limit: 14000, works: { primary: '#1b1e27', secondary: '#29c7b8', accent: '#ff8a3c' } },
-  midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.2, track: 1.32, radius: 0.32, tyre: 0.125, size: [1.6, 1.02, 3.45], eye: [0, 0.8, 0.02], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, soon: true, like: 'lama', works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
-  gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.34, tyre: 0.135, size: [1.85, 1.16, 4.35], eye: [0, 0.93, -0.12], pipes: [[-0.13, 0.62, 2.12], [0.13, 0.62, 2.12]], paint: 'colours', limit: 12100, fan: true, soon: true, like: 'dorata', works: { primary: '#e8ebee', secondary: '#1f4fa3', accent: '#e8452c' } },
-  peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.9, track: 1.7, radius: 0.35, tyre: 0.175, size: [2.1, 1, 4.75], eye: [0, 0.74, -0.35], pipes: [[0, 0.66, 1.95]], paint: 'colours', limit: 18000, fan: true, soon: true, like: 'dorata', works: { primary: '#1a2740', secondary: '#f2c230', accent: '#d8322a' } },
+  midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.0, track: 1.28, radius: 0.33, tyre: 0.125, size: [1.58, 1.08, 3.24], eye: [0, 0.845, 0.26], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, doors: true, works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
+  gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.345, tyre: 0.13, size: [1.9, 1.15, 4.2], eye: [0, 0.985, 0.07], pipes: [[-0.055, 0.345, 2.13], [0.055, 0.345, 2.13]], paint: 'colours', limit: 12100, fan: true, doors: true, works: { primary: '#4a6b7c', secondary: '#eef2f0', accent: '#f0b414' } },
+  peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.84, track: 1.64, radius: 0.35, tyre: 0.15, size: [2.04, 1.03, 4.8], eye: [0, 0.815, 0.22], pipes: [[-0.375, 0.628, 2.23], [0.375, 0.628, 2.23]], paint: 'colours', limit: 18000, fan: true, doors: true, works: { primary: '#434a52', secondary: '#efe5cf', accent: '#d9822b' } },
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
 export interface OwnEngine { limit: number; diesel: boolean }
@@ -503,6 +506,7 @@ export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id]
 /** all but the three with the fans: the ones that medals, rivals and tests go by */
 export type RallyCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine'>;
 export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan);
+/** whose fans can be turned up, down and off with the aero button (src/sim/aero.ts) */ export const DIAL: readonly CarId[] = ['midge', 'gale'];
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 

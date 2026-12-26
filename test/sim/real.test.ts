@@ -7,8 +7,8 @@ import { dt, fixture, gas, winding } from './fixture';
 
 const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h^t.charCodeAt(i),0x01000193); return (h>>>0).toString(36); };
 /** what only the real ones have. With everybody else it is worth nothing, and was not there when the prints below were taken */
-const none = { front: .5, flywheel: 0, wide: 1, diesel: false };
-const text = (t: Tuning) => JSON.stringify(t,(k,v) => k in none && v === none[k as keyof typeof none] ? undefined : v as unknown);
+const none = { front: .5, flywheel: 0, wide: 1, diesel: false, balance: 0, air: 0 };
+const text = (t: Tuning) => JSON.stringify(t,(k,v) => k === 'aero' || k in none && v === none[k as keyof typeof none] ? undefined : v as unknown);
 const shop = { tyres: 'road', springs: 1, gears: -1, engine: 2 } as const, all = [TEAM, shop, { ...TEAM, gears: 1, engine: 3 }, { ...TEAM, gears: -1 }] as const;
 
 // Fingerprints of every car as the team sends it out and with parts from the shop, and where the computer is after fifteen
@@ -61,6 +61,17 @@ test('real cars: engine, gears, weight and balance are others; the size, the ste
     expect(t.chassis.spring/now.chassis.spring).toBeCloseTo(more,9); expect(t.drive.brake/now.drive.brake).toBeCloseTo(more,9);
     expect([t.drive.rearShare === 0,t.drive.rearShare === 1]).toEqual([now.drive.rearShare === 0,now.drive.rearShare === 1]); // driven by the same wheels
     expect(t.drive.limit).toBe(limitOf(id,true)); expect(limitOf(id)).toBe(CAR_SPEC[id].limit); expect(now.drive.limit).toBe(CAR_SPEC[id].limit);
+  }
+});
+
+test('long gears let a real car get as fast as its engine would take it, and only them; without the option they are what they were', () => {
+  const mph: Partial<Record<CarId, number>> = { vesper: 159, tarn: 158, trophee: 213, dorata: 201, lama: 163, dado: 156, bock: 179, fubuki: 161, oni: 153, baram: 166, errand: 104, dripper: 97, pip: 107, bull: 120, bogey: 134, citizen: 140, teatime: 156, twostep: 141 }, f = fixture(Surface.Tarmac,undefined,undefined,9000), long = { ...TEAM, tyres: 'road', gears: 1 } as const;
+  for (const id of RALLY_CARS) {
+    const t = tuningFor(id,long,true), team = tuningFor(id,TEAM,true), off = tuningFor(id,TEAM), v = createVehicle(f.stage,f.ground,id,t), c = v.state, want = mph[id]!/2.236936; v.place(20,0,false,want*.96);
+    for (let i=0; i<60*45; i++) v.step(dt,gas(1,-.02*c.d-.03*c.vel[0]),[]); expect(Math.abs(c.speed-want)*2.237,id).toBeLessThan(3);
+    const s = t.drive.speeds; for (let i=2; i<s.length; i++) expect(s[i]!/s[i-1]!,`${id} ${i}`).toBeWithin(1.1,1.7); // no hole between any two of them
+    expect(tuningFor(id,long).drive.speeds).toEqual(off.drive.speeds.map((x,i) => (i ? x*1.15 : x))); expect(tuningFor(id,long,true,true).drive.speeds).toEqual(tuningFor(id,TEAM,true,true).drive.speeds.map((x,i) => (i ? x*1.15 : x))); // the career has gearboxes of its own
+    expect([team.chassis.maxSpeed,tuningFor(id,long).chassis.maxSpeed]).toEqual([off.chassis.maxSpeed,off.chassis.maxSpeed]); expect(team.tyres.maxSpin).toBe(tuningFor(id,{ ...TEAM, gears: -1 },true).tyres.maxSpin);
   }
 });
 
@@ -126,3 +137,7 @@ for (const [id,[kw,gears,top]] of Object.entries(real) as [CarId, [number, numbe
     }
   });
 }
+
+test('the help in the bends holds nobody back on a straight: with real cars on its driver has no top speed', () => {
+  for (const id of RALLY_CARS) { const { guard, driver, chassis } = tuningFor(id, TEAM, true); expect(tuningFor(id).guard, id).toBeUndefined(); if (id === 'bull') continue; expect(guard!.cruise+guard!.sprint, id).toBeGreaterThan(chassis.maxSpeed); expect({ ...guard, sprint: driver.sprint }, id).toEqual(driver); }
+});

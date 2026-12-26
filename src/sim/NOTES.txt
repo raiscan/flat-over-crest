@@ -14,7 +14,18 @@ tuning.ts says what they come to in a car. tools/clumsy.ts --levels counts how
 often drivers of four kinds need rescuing with each.
 
 The changes table in tuning.ts holds differences from the Vesper. Wheel and
-body dimensions and rev limits come from CAR_SPEC. Skid plate clearance is
+body dimensions and rev limits come from CAR_SPEC.
+
+aero.ts is everything that moves in the wind, for the few cars that have it:
+blade, fans and wing, with their button (Controls.aero). Taps and holds are
+counted in physics steps. A tap turns a fan up, 70, 80, 90, 100 and round
+again; half a second on the button turns it off. Suction is gone while a
+wheel is in the air or on loose ground, breaks within a tenth of a second and
+is back after half a second. chassis.balance and aero.at say where the wind
+presses; at 0 it is the centre of mass, as it always was.
+Bottoming out is measured against the slope of the road only for the three
+fast ones (swift in vehicle.ts): the others keep the old way to the digit.
+Skid plate clearance is
 estimated at 160 mm for the Trophée and 150 mm for the Dorata.
 
 bun run test test/sim runs all four cars, including 10,000 random-input seconds
@@ -26,3 +37,9 @@ Machine queue estimates
   complete simulation suite   --cores 2 --mem 896M --est 2m
   vehicle.test.ts             --cores 2 --mem 128M --est 26s
   Chromium replay             --cores 2 --mem 1G --est 2s
+
+Open
+- The computer driver keeps to the middle of the road. On the straightest line
+  between the edges the same driver is five to seven per cent quicker (tried
+  outside the repo). It would make better rivals and fairer medal times.
+- On a touch screen there is no button for the fans: they stay at 100.

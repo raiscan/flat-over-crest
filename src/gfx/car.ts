@@ -180,8 +180,9 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
     float light = kind >= 2 && kind <= 5 ? part(uGlow[0], kind - 2) * (kind <= 3 ? smoothstep(-0.05, 0.45, qinv(uBodyQuat, normalize(s.rel)).z) : 1.0) /* a head lamp seen from behind is dark plastic */ : kind == 6 || kind == 7 ? part(uGlow[1], kind - 6) : 0.0;
     if (kind == KIND_DISC && uGlow[1].z > 0.02) { s.model = MODEL_GLOW; s.albedo = vec3(1.0, 0.16, 0.02); s.param = uGlow[1].z * 0.05; return; }
     float ink = max(s.albedo.r, max(s.albedo.g, s.albedo.b)); if (dial > 0.0 && ink > 0.10) { /* instruments lit from behind when the lamps are on in the dark: figures and needles, not the black between them */ float want = dial * smoothstep(0.10, 0.17, ink) / 64.0, whole = clamp(ceil(want * 512.0), 1.0, 400.0) / 512.0; s.model = MODEL_GLOW; s.param = whole; s.albedo = min(vec3(1.0), s.albedo * vec3(1.0, 0.78, 0.52) * want / whole); return; }
-    if (light > 0.0) { s.model = MODEL_GLOW; s.param = min(0.99, light / 64.0) * (1.0 - mud * 0.8); if (kind != 2 && kind != 3) { /* moulded glass: small prisms, and the bulb shining through them */ vec2 q = vec2(vRest.x, vRest.y) / 0.0125, f = abs(fract(q) - 0.5) * 2.0; float w = saturate(1.5 - length(fwidth(q)) * 1.6), rib = 0.62 + 0.62 * (1.0 - f.x * f.x) * (1.0 - f.y * f.y); float bulb = 0.55 + 0.75 * sq(sin(vRest.x * 26.0 + 0.6)); s.param *= mix(1.0, rib, w) * bulb; }
-      s.albedo = kind == 4 || kind == 5 ? vec3(1.0, 0.016, 0.006) : kind == 7 ? vec3(1.0, 0.36, 0.02) : vec3(1.0, 0.90, 0.72); return; }
+    if (light > 0.0) { s.model = MODEL_GLOW; float want = min(0.99, light / 64.0) * (1.0 - mud * 0.8); if (kind != 2 && kind != 3) { /* moulded glass: small prisms, and the bulb shining through them */ vec2 q = vec2(vRest.x, vRest.y) / 0.0125, f = abs(fract(q) - 0.5) * 2.0; float w = saturate(1.5 - length(fwidth(q)) * 1.6), rib = 0.62 + 0.62 * (1.0 - f.x * f.x) * (1.0 - f.y * f.y); float bulb = 0.55 + 0.75 * sq(sin(0.6 - abs(vRest.x) * 26.0)); /* the same left and right */ want *= mix(1.0, rib, w) * bulb; }
+      float whole = clamp(ceil(want * 512.0), 1.0, 506.0) / 512.0; s.param = whole; /* the picture keeps steps of 1/512: a dim tail lamp at night would fall to nothing, so the colour carries the rest */
+      s.albedo = (kind == 4 || kind == 5 ? vec3(1.0, 0.016, 0.006) : kind == 7 ? vec3(1.0, 0.36, 0.02) : vec3(1.0, 0.90, 0.72)) * min(1.0, want / whole); return; }
     // the lacquer: param holds how clean it is, in the upper half when the base underneath is metal
     if (coat > 0.3) { s.model = MODEL_COAT; clean = clamp(clean * min(coat, 1.0), 0.02, 0.97); s.param = (metal > 0.5 ? 0.5 : 0.0) + clean * 0.49; } else if (kind == KIND_CLOTH) { s.model = MODEL_CLOTH; s.param = 0.3; } else { s.model = MODEL_PLAIN; s.param = max(metal, 0.004); /* never quite 0: that is the ground, and suede is no turf (light.ts) */ }`,
   shadow: `if (uBlur.w > 0.5 && uBlur.y > 1.5 && int(floor(ignStill(gl_FragCoord.xy) * uBlur.y)) != int(vCopy)) discard;`,
@@ -226,7 +227,7 @@ export class Car implements Drawable {
   /** mud, dust, how wet the dirt is, drops of rain on the car */ dirt = [0, 0, 0, 0]; private snow = 0; private dirtColor: V = DIRT.glen; private place: PlaceId = 'glen';
   private dents = new Float32Array(48); private dentCount = 0; /** bruises from before, on the road and in the garage */ private battered = 0; private readonly still = new Float32Array(48); private loose = new Map<string, number>(); private lampGlow = new Float32Array(12); private heat = 0; /** seconds since the blades set off, for one stroke, between two starts */ private wiping = [99, 1, 1]; private flapSwing = 0; /** doors, 0 shut .. 1 up */ private open = 0; private bodyLean: V = [0, 0, 0]; private lastVel: V = [0, 0, 0]; /** whatever stands on a spring (nodes `wobble_*`): nodding and leaning, radians, and how fast */ private wobble = [0, 0, 0, 0];
   /** what it pulls along on a rope, and the ground that bounces over */ private tow: Tow | null = null; ground: Ground | null = null; private learner = false; private bare: readonly string[] | undefined; /** how much of their light the head lamps give */ power = 1;
-  /** the lids on two upright exhausts: how far the gas lifts them, 0..1, a bang that is dying away, and a fan behind the radiator */ private lids = [0, 0]; private bang = 0; private fan = 0;
+  /** the lids on two upright exhausts: how far the gas lifts them, 0..1, a bang that is dying away, and a fan behind the radiator */ private lids = [0, 0]; private bang = 0; private fan = 0; /** the wheels in the mouths of two turbos */ private turbo = 0; /** how fast the fans of a fan car turn just now, 0..1: they follow the button in a quarter of a second */ private blow = 0;
   /** an electric car's paint shines: ribbons.ts */ private ribbons: Ribbons;
   /** the displays beside the wheel: for which model, where, and what they say; metres from start to finish, seconds on the road */ private trip = { of: null as CarModel | null, ...tripPlaces(undefined, -1) }; private long = 0; private clock = 0; /** where the rev counter is red without being painted so */ private red = new Float32Array(8);
   private lodMain = 0; private time = 0; rain = 0; /** 0 gravel, 1 road, 2 snow; wears its ring */ private tyres = [0, 0];
@@ -284,7 +285,7 @@ export class Car implements Drawable {
       if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
-    this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null); if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
+    this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null, CAR_SPEC[this.ghostFor(f.ghost)!.id].fan ? false : undefined); /* a ducktail that works as a brake lies flat on a ghost */ if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
   }
   /** the rally computer: the clock stands still behind the finish, and at nought before the start */
   private count(m: CarModel, s: number, begun: number) {
@@ -299,7 +300,8 @@ export class Car implements Drawable {
   /** what is on the rope behind, and what the engine sets dancing */
   private pull(m: CarModel, car: VehicleState, f: SceneFrame) {
     const spec = CAR_SPEC[m.id]; if (!spec.hook) this.tow = null; else { this.tow ??= new Tow(spec.hook); if (this.ground && !this.parked) this.tow.update(car, this.ground, f.dt); }
-    if (spec.electric && f.dt > 0) this.fan = (this.fan + f.dt * (this.parked ? 3 : 8 + 40 * Math.abs(car.power ?? 0))) % (Math.PI * 2);
+    if (spec.fan) { if (f.dt > 0) { this.blow += ((this.parked ? 0.12 : car.fan ?? 1) - this.blow) * (1 - Math.exp(-f.dt * 4)); this.fan = (this.fan + f.dt * 20 * this.blow) % (Math.PI * 2); this.turbo = (this.turbo + f.dt * (3 + 19 * Math.min(1, car.rpm / spec.limit) * (0.35 + 0.65 * car.throttle))) % (Math.PI * 2); } } // slow enough for the eye to follow its blades: faster, and they would seem to stand still or run backwards
+    else if (spec.electric && f.dt > 0) this.fan = (this.fan + f.dt * (this.parked ? 3 : 8 + 40 * Math.abs(car.power ?? 0))) % (Math.PI * 2);
     if (!spec.up || f.dt <= 0) return; if (f.events.some(e => e.type === 'backfire')) this.bang = 1; this.bang *= Math.exp(-f.dt * 7); this.fan = (this.fan + f.dt * car.rpm * 0.045) % (Math.PI * 2);
     const push = this.parked ? 0 : Math.min(1, 0.12 + 0.5 * car.throttle + 0.5 * car.rpm / spec.limit) * 0.8; // with every beat of the engine the gas lifts them, and they fall back
     for (const k of [0, 1]) { const beat = Math.sin(this.time * (17 + 30 * car.rpm / spec.limit) + k * 2.1) * 0.5 + 0.5, want = Math.min(1, push * (0.45 + 0.55 * beat) + this.bang * 0.9); this.lids[k] += (want - this.lids[k]) * (1 - Math.exp(-f.dt * (want > this.lids[k] ? 60 : 22))); }
@@ -319,7 +321,7 @@ export class Car implements Drawable {
       if (this.bare && !ghost && this.bare.some(b => n.startsWith(b))) return null;
       if (n.startsWith('lplate')) return this.learner && !ghost ? { q, at } : null;
       if (n.startsWith('wobble_')) return this.parked ? { q, at } : { q: qmul(qaxis(1, 0, 0, this.wobble[0]), qmul(qaxis(0, 0, 1, this.wobble[1]), q)), at };
-      if (n.startsWith('lid_')) return { q: qmul(qaxis(1, 0, 0, this.lids[n === 'lid_L' ? 0 : 1] * 1.25), q), at }; if (n === 'fan') return { q: qmul(q, qaxis(0, 0, 1, this.fan)), at };
+      if (n.startsWith('lid_')) return { q: qmul(qaxis(1, 0, 0, this.lids[n === 'lid_L' ? 0 : 1] * 1.25), q), at }; if (n.startsWith('turbo_')) return { q: qmul(q, qaxis(0, 0, n === 'turbo_L' ? -1 : 1, this.turbo)), at }; if (/^(fan(_[LR])?|key)$/.test(n)) return { q: qmul(q, qaxis(0, 0, n === 'fan_L' ? -1 : 1, n === 'key' ? Math.sin(this.fan) * 0.35 : this.fan)), at }; /* a pair turns against each other; the key of a car that looks wound up only trembles */
       if (n === 'steering_wheel') return { q: qmul(q, qaxis(...p.axis, wheel)), at };
       if (this.parked && n.startsWith('crew')) return null; if (n === 'crew_driver') return this.inside ? null : { q: lean, at }; if (n === 'crew_codriver') return { q: qaxis(0, 0, 1, this.bodyLean[0] * 0.004), at };
       if (n.startsWith('needle_') && car) { const s = m.needles[n === 'needle_rpm' ? 'rpm' : 'speed'], v = n === 'needle_rpm' ? CAR_SPEC[m.id].electric ? car.power ?? 0 : car.rpm : Math.abs(car.speed) * 3.6; return { q: qmul(q, qaxis(...p.axis, s[0] + (s[1] - s[0]) * Math.min(1.05, v / s[2]))), at }; }
@@ -387,7 +389,7 @@ export class Car implements Drawable {
   /** the ribbons of light, before the glass */
   private shine(c: VeilContext) {
     const m = this.model, g = c.g; if (!m || !this.shown || !CAR_SPEC[m.id].electric || !m.paintBumps) return; const { paint, light } = this.ribbons, size = CAR_SPEC[m.id].size, grey = 0.18 / this.r.air.exposure, dark = !!this.r.air.lampPower, bind = (p: Program) => { c.bind(p); this.bindBody(p, m, this.rig, this.r.view.pos, false); this.ribbons.bind(p, m.names.indexOf('paint'), grey, dark, this.parked, this.inside); };
-    if (dark || this.parked) { bind(light.use()); light.t('uG0', c.solid[0]).t('uG1', c.solid[1]).f('uHull', size[0] / 2, size[2] / 2, 0, 0); g.full(light); } if (!this.seen[0]) return;
+    if (dark || this.parked) { bind(light.use()); light.t('uG0', c.solid[0]).t('uG1', c.solid[1]).f('uHull', size[0] / 2, size[2] / 2, 0, 0); if (CAR_SPEC[m.id].fan) light.f('uPatch', 0.07, 0.978, 0.11, 0.978); else light.f('uPatch', 0.755, 0.85, 0.79, 0.85); g.full(light); } if (!this.seen[0]) return;
     const l = m.lods[this.lodMain]; bind(paint.use()); paint.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]);
   }
   private drawGlass(c: VeilContext) {

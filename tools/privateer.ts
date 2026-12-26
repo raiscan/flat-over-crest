@@ -74,10 +74,10 @@ export const BEST: Record<string, number> = { ${Object.entries(best).map(([k, v]
 } else if (has('gains')) {
   const some = opt('gains', '').split(',').filter(Boolean), todo = some.length ? some : Object.keys(LINES), rows = new Map<string, object>(Object.entries(GAINS)); await Promise.all(Array.from({ length: Number(opt('jobs', '3')) }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', '--smol', import.meta.path, '--gains-of', id], { stdout: 'pipe', stderr: 'inherit' }), [, mile, by] = JSON.parse(await new Response(p.stdout).text()) as [string, number[], object]; rows.set(id, { mile, by }); console.log(id, JSON.stringify(mile), JSON.stringify(by)); } }));
   writeFileSync(new URL('../src/shared/privateer/gains.ts', import.meta.url), `/** What a part is worth on the clock. Our bot drove a mile of gravel, of tarmac and of snow in the car as the dealer sold it (seconds), and then once with and once without every step; \`by\` is what the step takes off, in thousandths of the time. Brakes are not in it: the bot never gets them hot. Written by tools/privateer.ts --gains */
-import type { CarId } from '../../contracts.ts';
+import type { RallyCar } from '../../contracts.ts';
 import type { GroupId } from './parts.ts';
 
-export const GAINS: Partial<Record<CarId, { mile: readonly number[]; by: Partial<Record<GroupId, readonly (readonly number[])[]>> }>> = {
+export const GAINS: Partial<Record<RallyCar, { mile: readonly number[]; by: Partial<Record<GroupId, readonly (readonly number[])[]>> }>> = {
 ${Object.keys(LINES).filter(id => rows.has(id)).map(id => `  ${id}: ${JSON.stringify(rows.get(id))},`).join('\n')}
 };
 `);

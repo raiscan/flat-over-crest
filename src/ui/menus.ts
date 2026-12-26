@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CAR_SPEC, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, DIAL, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -81,10 +81,14 @@ export const MENUS_CSS = css`
 .foc-garage .show.gold .rule { width: 230u; background: linear-gradient(90deg, #f3c64f, #fff8d2 45%, #b97a1b); }
 @keyframes foc-gleam { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @keyframes foc-widen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* a car with doors that open and three colours has a row more than there is room for */
+.foc-garage.full .foc-row { height: 61u; } .foc-garage.full .foc-row.gap { margin-top: 18u; }
 .foc.compact .foc-garage .col { width: 640u; } .foc.compact .foc-garage .foc-row { height: 47u; } .foc.compact .foc-garage .foc-note { display: none; }
+.foc.compact .foc-garage.full .foc-row:not(.two-lines) { height: 42u; } .foc.compact .foc-garage.full .foc-row.gap { margin-top: 7u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) { gap: 6u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch { width: 30u; height: 30u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
+.foc.compact .foc-garage .foc-swatches.many:not(.metal) { gap: 4u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch { width: 23u; height: 23u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch.on::after { inset: -4u; }
 .foc.compact .foc-garage .show .name { font-size: 104u; }
 .foc.compact .foc-garage .show .line { font-size: 27u; max-width: 560u; }
 .foc.compact .foc-garage .show .rule { margin: 14u 0; } .foc.compact .foc-garage .show .get { font-size: 27u; margin-top: 12u; padding: 7u 14u 7u 10u; gap: 10u; } .foc.compact .foc-garage .show .get .foc-cup { width: 40u; height: 40u; } .foc.compact .foc-garage .show .get .foc-coin { width: 30u; height: 30u; }
@@ -571,7 +575,7 @@ export class GarageScreen implements Screen {
   }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(), won = mine ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
+    const id = this.ctx.settings().car, mine = this.mine(); toggle(this.el, 'full', mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
@@ -614,6 +618,7 @@ const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
 ];
 /** instead of the horn alone, for whoever has chosen a car with a spoiler that moves: another row would not fit on a telephone */
 const SPOILER: (typeof CONTROLS)[number] = ['Horn \u00b7 Spoiler', k => [padKey(k, 'horn'), k !== 'plain' && '\u00b7 Press left stick'], 'B \u00b7 L', 'Horn button'];
+const FAN: (typeof CONTROLS)[number] = ['Horn \u00b7 Fan (hold: off)', SPOILER[1], SPOILER[2], SPOILER[3]];
 
 function sample(kind: PaceNote['kind'], dir?: 'L' | 'R', grade?: number, mods: PaceNote['mods'] = []): PaceNote {
   return { s: 0, apex: 0, kind, dir, grade, mods, gap: 0, into: false, text: '', voice: [] };
@@ -628,7 +633,7 @@ export class HowToScreen implements Screen {
   private pads: HTMLElement[] = [];
   private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
-    this.controls = CAR_SPEC[ctx.settings().car].pops ? CONTROLS.map(row => row[0] === 'Horn' ? SPOILER : row) : CONTROLS;
+    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own = DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
     const cols = h('div', 'cols rise');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARS, GARAGE, TYRES, type Fit } from '../../src/contracts';
+import { CARS, CAR_SPEC, TYRES, type Fit } from '../../src/contracts';
 import { fitted, suits } from '../../src/shared/fit';
 import { createBot, createVehicle, referenceTime } from '../../src/sim';
 import { TEAM, tuningFor } from '../../src/sim/tuning';
@@ -22,10 +22,10 @@ describe('tyres, springs and gears', () => {
     const rest = (springs: Fit['springs']) => { const v = fixture().vehicle(); const w = createVehicle(fixture().stage, fixture().ground, 'vesper', { ...TEAM, springs }); for (let i = 0; i < 240; i++) { v.step(dt, { steer: 0, throttle: 0, brake: 1, handbrake: 0, shiftUp: false, shiftDown: false }, []); w.step(dt, { steer: 0, throttle: 0, brake: 1, handbrake: 0, shiftUp: false, shiftDown: false }, []); } return w.state.pos[1] - v.state.pos[1]; };
     expect(rest(-1)).toBeWithin(.015, .04); expect(rest(1)).toBeWithin(-.04, -.015);
   });
-  test('gears: first stays with short ones, and they end at about 130 km/h in every car; long ones go on for longer', () => {
-    for (const id of GARAGE) {
+  test('gears: first stays with short ones, and they end at about 130 km/h in every rally car; long ones go on for longer', () => {
+    for (const id of CARS) {
       const [normal, short, long] = ([0, -1, 1] as const).map(gears => tuningFor(id, { ...TEAM, gears }).drive.speeds);
-      expect(short.slice(0, 2)).toEqual(normal.slice(0, 2)); expect(short[6]).toBeWithin(127, 140); expect(long[6] / normal[6]).toBeCloseTo(1.15);
+      expect(short.slice(0, 2)).toEqual(normal.slice(0, 2)); expect(short[6]).toBeWithin(...(CAR_SPEC[id].fan ? [260, 365] : [127, 140]) as [number, number]); expect(long[6] / normal[6]).toBeCloseTo(1.15);
       for (const v of [normal, short, long]) for (let i = 2; i < 7; i++) expect(v[i]).toBeGreaterThan(v[i - 1]);
     }
   });

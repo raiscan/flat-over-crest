@@ -22,7 +22,8 @@ test('every kind of controller is called by what is written on it', () => {
 
 test('the spoiler stands among the controls only for whoever drives a car that has one', () => {
   const rows = (car: string, signs: PadSigns = 'letters') => { const page = new HowToScreen({ device: 'gamepad', signs, host: { sound() {} }, settings: () => ({ car }), press() {}, back() {} } as unknown as Ctx); page.nav('right'); return (page.el as unknown as El).querySelector('.cols')!.textContent; };
-  expect(rows('teatime')).toContain('Horn \u00b7 SpoilerRB\u00b7 Press left stickB \u00b7 LHorn button'); expect(rows('teatime', 'plain')).toContain('Horn \u00b7 SpoilerB \u00b7 L'); for (const car of ['vesper', 'bock', 'twostep']) expect(rows(car)).not.toContain('Spoiler');
+  expect(rows('teatime')).toContain('Horn \u00b7 SpoilerRB\u00b7 Press left stickB \u00b7 LHorn button'); expect(rows('teatime', 'plain')).toContain('Horn \u00b7 SpoilerB \u00b7 L'); for (const car of ['vesper', 'bock', 'twostep', 'peregrine']) expect(rows(car)).not.toContain('Spoiler');
+  for (const car of ['midge', 'gale']) expect(rows(car)).toContain('Horn \u00b7 Fan (hold: off)RB\u00b7 Press left stickB \u00b7 LHorn button'); // one button for one car, two meanings: a tap for more, held for off
 });
 
 test('the page about the controller: nothing there, a new one, a lesson, and one it knows', () => {

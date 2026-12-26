@@ -2,7 +2,7 @@
 
 import { CAR_SPEC, type CarId, type StageSpec } from '../contracts.ts';
 import { factsOf } from '../shared/places.ts';
-import { mayEnter, prizeCar, tooSlow, type RwcResults } from '../shared/rwc.ts';
+import { PRIZE_CAR, mayEnter, tooSlow, type RwcResults } from '../shared/rwc.ts';
 import { ActionBar, Prompts, cycle, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { PurseTag, confetti } from './cups.ts';
 import { css } from './css.ts';
@@ -28,7 +28,7 @@ export const RWC_CSS = css`
 .foc-rwc .name { font: 700 150u/.95 'FOC Cond', sans-serif; letter-spacing: .008em; text-transform: uppercase; white-space: nowrap; margin: 12u 0 0 -5u; }
 .foc-rwc .gold { display: flex; align-items: center; gap: 16u; margin-top: 20u; font: 600 58u/1 'FOC Cond', sans-serif; } .foc-rwc .gold .foc-medal { width: 62u; height: 62u; } .foc-rwc .gold small { font-size: 32u; color: var(--dim); margin-left: 20u; }
 .foc-rwc .main p { font: 400 36u/1.32 'FOC Text', sans-serif; margin: 22u 0 0; max-width: 800u; color: var(--ink); text-shadow: 0 1u 12u rgba(0,0,0,.8); } .foc-rwc .main p.slow { color: var(--sig); }
-.foc-rwc .who { position: absolute; right: 0; bottom: 84u; text-align: right; } .foc-rwc .who .car { display: flex; align-items: center; justify-content: flex-end; gap: 10u; font: 700 92u/1 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 8u; }
+.foc-rwc .who { position: absolute; right: 0; bottom: 84u; text-align: right; } .foc-rwc .who .foc-label { display: inline-block; padding: 9u 14u 8u; border-radius: 5u; background: rgba(8,10,11,.78); color: var(--ink); } .foc-rwc .who .car { display: flex; align-items: center; justify-content: flex-end; gap: 10u; font: 700 92u/1 'FOC Cond', sans-serif; text-transform: uppercase; margin-top: 8u; }
 .foc-rwc .who .chev { width: 60u; height: 72u; padding: 14u 8u; color: var(--sig); pointer-events: auto; } .foc-rwc .who .chev .foc-ico { width: 44u; height: 44u; } .foc-rwc .who .car > .foc-ico { width: 46u; height: 46u; color: var(--dim); }
 .foc-rwc .cup { position: absolute; right: 60u; top: 330u; width: 300u; text-align: center; font: 700 44u/1 'FOC Cond', sans-serif; } .foc-rwc .cup .foc-cup { width: 300u; height: 300u; filter: drop-shadow(0 0 60u rgba(255,201,60,.35)); } .foc-rwc.fresh .cup .foc-cup { animation: foc-pop .9s cubic-bezier(.3,2.2,.5,1) .2s both; }
 .foc.compact .foc-way { top: 46u; grid-auto-rows: 66u; gap: 7u; } .foc.compact .foc-way .road b { font-size: 24u; left: 6u; bottom: 4u; } .foc.compact .foc-way .road.next b { left: 0; bottom: 0; padding: 3u 8u; } .foc.compact .foc-way .road.lap b { font-size: 40u; } .foc.compact .foc-way .road .foc-medal { width: 32u; height: 32u; }
@@ -81,10 +81,10 @@ export class RwcScreen implements Screen {
       host.preview(next).then(q => { if (rwc.next === next && !gold.firstChild) add(gold, [medalDisc('gold') as unknown as Node, stageTime(q.medals.gold), best === best ? h('small', '', `Your best: ${stageTime(best)}`) : null]); }, () => { /* the page works without */ });
       this.bar.set([{ label: 'Drive', act: () => { const plan = rwcPlan(ctx); if (plan) ctx.ready(plan); } }, { label: 'Give up', act: () => { this.asked = true; this.draw(); } }]);
     } else {
-      const car = ctx.settings().car, slow = tooSlow(car, ctx.settings().real), prize = prizeCar(), mine = !!prize && !CAR_SPEC[prize].soon && host.purse.has(`car:${prize}`);
+      const car = ctx.settings().car, slow = tooSlow(car, ctx.settings().real), { name: prize, soon } = CAR_SPEC[PRIZE_CAR];
       add(this.main, [h('div', 'foc-label sig', 'Rally World Cup'), h('div', 'name foc-shadow', won ? 'You won the RWC!' : 'RWC'),
-        p(won && last ? `All ${all} roads in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} roads, one after the other. One car for all of them. You need gold on every road!`),
-        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. A quicker car would be better.` : won ? prize && !mine ? `Your ${name(prize)} is still being built. You will get it!` : '' : `The prize: a big trophy and ${prize ? `the ${name(prize)}!` : 'a secret car!'}`, slow ? 'slow' : '')]);
+        p(won && last ? `All ${all} roads in ${stageTime(last.time)}, with the ${name(last.car)}. Can you do it with another car?` : `All ${all} roads with one car, and gold on every one!`),
+        p(slow ? `The ${name(car)} is too slow for gold on ${slow === all ? 'every road' : slow === 1 ? 'one road' : `${slow} roads`}. Take a quicker car!` : won ? soon ? 'Your prize is still being built. You will get it!' : '' : `The prize: a big trophy and ${soon ? 'a secret car' : `the ${prize}`}!`, slow ? 'slow' : '')]);
       this.bar.set([{ label: won ? 'A new season' : 'Start', act: () => { if (rwc.begin(ctx.settings().car)) this.enter(); } }]);
     }
     const several = !on && this.cars().length > 1, chev = (way: 'left' | 'right') => { const b = h('button', 'chev', icon(way)); b.type = 'button'; b.addEventListener('click', () => this.swap(way === 'left' ? -1 : 1)); return b; };
