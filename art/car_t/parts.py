@@ -1,7 +1,7 @@
 """What the Peregrine wears: everything its design bolts on, wheels, number plate, and what car.json says about it."""
 from fit import *
 FX, FY, FZ, FR = D.FAN; MX, MY, MZ = D.MOUTH_AT; HY, HZ = D.HINGE
-INFO = {'head': [(s * D.SLIT[0], 2.02, D.SLIT[1]) for s in (-1, 1)], 'drive': [(s * D.SLIT[0], 2.0, D.SLIT[1] - .03) for s in (-1, 1)], 'exhaust': [(s * .375, -2.225, .628) for s in (-1, 1)], 'brake_lamp': [(s * .832, -2.21, .620) for s in (-1, 1)]}
+INFO = {'head': [(s * D.SLIT[0], 2.02, D.SLIT[1]) for s in (-1, 1)], 'drive': [(s * D.SLIT[0], 2.0, D.SLIT[1] - .03) for s in (-1, 1)], 'exhaust': [(s * .375, -2.225, .628) for s in (-1, 1)], 'brake_lamp': [(s * D.TAILLAMP[0], -2.21, D.TAILLAMP[1]) for s in (-1, 1)]}
 MORE = {'popup': {'node': 'spoiler', 'rise': 0, 'tilt': D.OPEN}, 'scissor': {'canopy': {'pivot': [D.LID[0], D.LID[2], -D.LID[1]], 'axis': [1, 0, 0], 'angle': D.SWING, 'carries': []}}}
 
 

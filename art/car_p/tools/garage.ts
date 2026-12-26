@@ -1,5 +1,5 @@
 /** Looks round the car in the game's own garage, as PNG files; the dev server must be up on PORT (default 5206):
- *    bun art/car_p/tools/garage.ts teatime out/name view ...   REV=1: somebody holds the pedal, so the spoiler is up; OPEN=1: doors and canopies that swing up are open; LOOSE=bootlid,door_FL: parts that hang on by a thread; PAINT=#223344,#ffffff,#000000[,shark]: other colours, stickers
+ *    bun art/car_p/tools/garage.ts teatime out/name view ...   REV=1: somebody holds the pedal, so the spoiler is up; BRAKE=1: the lamps are on and somebody brakes; OPEN=1: doors and canopies that swing up are open; LOOSE=bootlid,door_FL: parts that hang on by a thread; PAINT=#223344,#ffffff,#000000[,shark]: other colours, stickers
  *  (made after tools/carphotos.ts) */
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -17,13 +17,13 @@ try {
   for (let i = 0; i < 3 && await page.evaluate(() => (window as any).game.state.screen !== 'menu'); i++) { await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(700); }
   await page.waitForFunction(() => !!(window as any).game?.world?.standing || !!(window as any).game?.state.error, null, { timeout: 60000 });
   for (const c of cams) {
-    const shot = await page.evaluate(async ({ id, c, loose, rev, open }) => {
+    const shot = await page.evaluate(async ({ id, c, loose, rev, brake, open }) => {
       const game = (window as any).game, world = game.world; if (game.state.error) throw new Error(game.state.error); delete world.garage; const real = world.garage.bind(world); let drawn = 0, there = false;
-      world.garage = (scene: any) => { const cut = there && !drawn; if (there) drawn++; return real({ ...scene, ...(open ? { doors: there } : {}), ...(rev && there ? { car: Object.assign(scene.car, { throttle: 1, rpm: 6000 }) } : {}), camera: { ...c, cut } }); };
+      world.garage = (scene: any) => { const cut = there && !drawn; if (there) drawn++; return real({ ...scene, ...(open ? { doors: there } : {}), ...(rev && there ? { car: Object.assign(scene.car, { throttle: 1, rpm: 6000 }) } : {}), ...(brake && there ? { lights: { ...scene.lights, head: true, brake: true } } : {}), camera: { ...c, cut } }); };
       if (world.standing !== id) game.settings({ car: id }); const end = performance.now() + 60000; while (world.standing !== id) { if (performance.now() > end) throw new Error(`${id} never came: ${game.state.error}`); await new Promise(r => setTimeout(r, 50)); }
-      await world.carReady(true); if (loose.length) { const map = new Map(loose.map(n => [n, 1])); Object.defineProperty(world.car, 'loose', { configurable: true, get: () => map, set() {} }); } there = true; while (drawn < (open ? 150 : 70)) await new Promise(r => setTimeout(r, 30));
+      await world.carReady(true); if (loose.length) { const map = new Map(loose.map(n => [n, 1])); Object.defineProperty(world.car, 'loose', { configurable: true, get: () => map, set() {} }); } there = true; const late = performance.now() + 60000; while (drawn < (open ? 150 : 70)) { if (performance.now() > late) throw new Error(`only ${drawn} pictures of ${id}, is every name in LOOSE one the game knows?`); await new Promise(r => setTimeout(r, 30)); }
       const bytes = new Uint8Array(await (await world.snapshot()).arrayBuffer()); let raw = ''; for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(raw);
-    }, { id, c, rev: !!process.env.REV, open: !!process.env.OPEN, loose: (process.env.LOOSE ?? '').split(',').filter(Boolean) }); await Bun.write(`${out}-${c.name}.png`, Buffer.from(shot, 'base64')); console.log(c.name);
+    }, { id, c, rev: !!process.env.REV, brake: !!process.env.BRAKE, open: !!process.env.OPEN, loose: (process.env.LOOSE ?? '').split(',').filter(Boolean) }); await Bun.write(`${out}-${c.name}.png`, Buffer.from(shot, 'base64')); console.log(c.name);
   }
 } catch (e) { failed = true; console.error(String((e as Error).stack ?? e).slice(0, 2500)); } finally { await browser.close(); }
 process.exit(failed ? 1 : 0);
