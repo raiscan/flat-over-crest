@@ -67,7 +67,7 @@ def vent(yc, l, w): return lambda x, y, z: poly(x - (out(y) - wide(y)) + .10 * (
 LID = lambda x, y, z: np.maximum(np.maximum(.742 - z, y + .115 + .55 * (z - .96)), -.93 - y - .3 * (z - .85))      # the back of the helmet opens in one piece, over the head
 
 
-PLAN = lambda x, y, z, n: x < .37 and z > .58 and -1.69 < y < .5                      # helmet, spine and fin are painted from above
+PLAN = lambda part, x, y, z, n: x < .37 and z > .58 and -1.69 < y < .5                      # helmet, spine and fin are painted from above
 BOX = (-1.62, 1.76, .80, .10, 1.09); CELL = .0095; RIMS = (swirl(9, .55),)
 
 
