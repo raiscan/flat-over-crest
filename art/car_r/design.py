@@ -110,7 +110,7 @@ def lenses(E, y0):
 def bits():
     P = {}; add = lambda k, *m: P.setdefault(k, []).extend(m)
     wheels(add, XW, YW, RT, TW, *RIMS)
-    ring, turning = fan(*FAN); add('body/metal_dark', twin(ring)); add('fan_?/cage', *map(twin, turning)); add('body/trim', twin(plate([(-1.49, .27), (-1.49, .575), (-1.17, .575), (-1.17, .25)], .003, lambda p, q, t: (.509 + t, p, q))), twin(plate([(.505, .215), (.505, .585), (.622, .585), (.622, .215)], .003, lambda p, q, t: (p, -1.462 + t, q))))      # brass blades, and two walls that hide the tyres beside them
+    ring, turning = fan(*FAN); add('body/metal_dark', twin(ring)); add('fan_?/cage', *map(twin, turning)); add('body/trim', twin(plate([(-1.49, .27), (-1.49, .575), (-1.17, .575), (-1.17, .25)], .003, lambda p, q, t: (.505 + t, p, q))), twin(plate([(.502, .215), (.502, .585), (.622, .585), (.622, .215)], .003, lambda p, q, t: (p, -1.462 + t, q))))      # brass blades, and two walls that hide the tyres beside them
     a = lenses(EYE, 1.62); add('lamps/lamp_head', *map(twin, a[::2])); add('lamps/lamp_drive', *map(twin, a[1::2])); a = lenses(REAR, -1.60); add('lamps/lamp_tail', *map(twin, a[::2])); add('lamps/lamp_brake', *map(twin, a[1::2]))
     # the spine between the fans, and the fin that carries the wing
     top = Curve((-.58, 1.058), (-.80, 1.078), (-1.05, 1.100), (-1.35, 1.128), (-1.62, 1.140)); foot = lambda y: float(roof(y)) - .05 if y > -1.50 else .72 + (y + 1.50) / -.16 * .30; R = []
