@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CARS, CAR_SPEC, GARAGE, limitOf, Surface, type CarId, type SimEvent } from '../../src/contracts';
+import { CAR_SPEC, limitOf, RALLY_CARS, Surface, type CarId, type SimEvent } from '../../src/contracts';
 import { createBot, createVehicle } from '../../src/sim';
 import { TEAM, tuningFor, type Tuning } from '../../src/sim/tuning';
 import { kilowatts } from '../../src/sim/workshop';
@@ -13,7 +13,7 @@ const shop = { tyres: 'road', springs: 1, gears: -1, engine: 2 } as const, all =
 
 // Fingerprints of every car as the team sends it out and with parts from the shop, and where the computer is after fifteen
 // seconds: metres and engine speed. Written down before there were real cars.
-const today: Record<CarId, [string, string, number, number]> = {
+const today: Partial<Record<CarId, [string, string, number, number]>> = {
   vesper: ['1o0qx54', 'pwip8l', 256.8398231458149, 6629.886679951506],
   tarn: ['pmkhxt', '1t6o27p', 256.53636529890576, 6656.066145661407],
   trophee: ['1lqa7r6', '1imigbt', 259.94147478184834, 6015.467384143735],
@@ -35,8 +35,8 @@ const today: Record<CarId, [string, string, number, number]> = {
 };
 
 test('with real cars off, all of them are what they always were', () => {
-  for (const id of CARS) {
-    const [team,parts,s,rpm] = today[id];
+  for (const id of RALLY_CARS) {
+    const [team,parts,s,rpm] = today[id]!;
     expect([id,print(text(tuningFor(id))),print(text(tuningFor(id,shop)))]).toEqual([id,team,parts]);
     const f = fixture(undefined,undefined,winding), v = createVehicle(f.stage,f.ground,id), bot = createBot(f.stage,.9,id), c = v.state;
     for (let i=0; i<900; i++) v.step(dt,bot.control(c,dt),[]);
@@ -51,7 +51,7 @@ test('the tractor is the same tractor whatever is chosen', () => {
 });
 
 test('real cars: engine, gears, weight and balance are others; the size, the steering and the driver are not', () => {
-  for (const id of GARAGE) {
+  for (const id of RALLY_CARS) {
     if (id === 'bull') continue;
     const now = tuningFor(id), t = tuningFor(id,TEAM,true), more = t.chassis.mass/now.chassis.mass;
     for (const k of ['wheelbase','track','radius','roof','cg','drag','downforce'] as const) expect(t.chassis[k]).toBe(now.chassis[k]);
@@ -65,7 +65,7 @@ test('real cars: engine, gears, weight and balance are others; the size, the ste
 });
 
 test('real cars stand level, with their weight where the engine is', () => {
-  for (const id of GARAGE) {
+  for (const id of RALLY_CARS) {
     if (id === 'bull') continue;
     const t = tuningFor(id,TEAM,true), f = fixture(), v = createVehicle(f.stage,f.ground,id,t), c = v.state, { front, mass } = t.chassis;
     for (let i=0; i<180; i++) v.step(dt,gas(0),[]);
@@ -92,7 +92,7 @@ test('real cars: revs held before the start are worth something where the tyres 
 
 test('real cars come over crests and through a spin like any other', () => {
   let air = 0;
-  for (const id of GARAGE) {
+  for (const id of RALLY_CARS) {
     const f = fixture(undefined,s => 1.2*Math.sin(s*.09)), v = createVehicle(f.stage,f.ground,id,tuningFor(id,TEAM,true)), c = v.state;
     for (let i=0; i<600; i++) { v.step(dt,gas(1,-.15*c.d),[]); air = Math.max(air,c.airTime); }
     expect(c.upsideDown,id).toBe(false); expect(Math.abs(c.d),id).toBeLessThan(4);
@@ -103,7 +103,7 @@ test('real cars come over crests and through a spin like any other', () => {
 });
 
 /** kilowatts, gears, and km/h flat out on tarmac */
-const real: Record<Exclude<CarId, 'bull'>, [number, number, number]> = {
+const real: Partial<Record<CarId, [number, number, number]>> = {
   vesper: [221,6,206], tarn: [225,6,198], trophee: [735,6,306], dorata: [448,6,258], lama: [204,6,204], dado: [216,6,194], bock: [356,6,209], fubuki: [223,6,200], oni: [223,6,193],
   baram: [284,6,203], pip: [54,4,157], bogey: [117,5,187], citizen: [140,5,195], errand: [83,4,145], dripper: [84,4,127], teatime: [183,6,230], twostep: [300,1,204],
 };
@@ -111,7 +111,7 @@ const airfield = fixture(Surface.Tarmac,undefined,undefined,5500);
 
 for (const [id,[kw,gears,top]] of Object.entries(real) as [CarId, [number, number, number]][]) {
   test(`${id}, a real one: its power, as many gears as it had, no hunting between them, and the limiter where it was`, () => {
-    expect(GARAGE).toContain(id); expect(kilowatts(tuningFor(id,TEAM,true))).toBeWithin(kw-1.5,kw+1.5);
+    expect(CAR_SPEC[id].fan).toBeUndefined(); expect(kilowatts(tuningFor(id,TEAM,true))).toBeWithin(kw-1.5,kw+1.5);
     for (const fit of all) {
       const t = tuningFor(id,fit,true), { speeds, torque, limit, resume, shiftUp } = t.drive;
       for (let i=2; i<speeds.length; i++) expect(speeds[i]).toBeGreaterThan(speeds[i-1]);

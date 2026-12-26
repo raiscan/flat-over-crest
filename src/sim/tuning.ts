@@ -132,6 +132,9 @@ type Changes = {
 // Only changes from the Vesper belong here. The larger tyres have more
 // longitudinal bite under power. Axle grip changes also affect braking.
 // `real` comes on top of all that when the player wants real cars; a car without it drives the same either way.
+/** the three with the fans: what an electric motor of so many kilowatts gives at every 1000 rpm, tyres like glue, and a computer driver that dares to */
+const curve = (n: number, most: number, kw: number, top: number) => Array.from({ length: n }, (_, i) => Math.min(most, i ? kw*30/(i*Math.PI) : most)*(i*1000 > top ? .6 : 1));
+const slick = { frontGrip: 1.13, rearGrip: 1.17, loadSensitivity: .1, maxSpin: 420 }, sharp = { cruise: 28, sprint: 90 };
 const changes: Record<CarId, Changes> = {
   vesper: {
     // a turbo so big that nothing comes for a second, and then everything
@@ -479,6 +482,45 @@ const changes: Record<CarId, Changes> = {
       drive: { speeds: [46, 60, 90, 121, 152, 183, 209], torque: [775, 775, 775, 775, 703, 568, 473, 405, 330, 268, 216, 172, 135, 105, 79, 54], rearShare: .45 },
     },
     career: { torque: [860, 860, 860, 860, 780, 630, 525, 450, 366, 298, 240, 191, 150, 117, 88, 60] },
+  },
+  // Three that have nothing to do with rallying. The option "Real cars" means nothing to them.
+  // Electric, tiny, and heavier than it looks: two motors with a thousand horses between them, and fans that press it down with more than its own weight.
+  midge: {
+    chassis: {
+      mass: 1430, front: .45, cg: .34, belly: .09, yawInertia: 1500, pitchInertia: 1350, rollInertia: 420,
+      spring: 165000, compression: 8000, rebound: 10400, antiRollFront: 49500, antiRollRear: 42900, bump: .08, bumpRate: 495000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: .75, downforce: .6,
+    },
+    drive: {
+      idle: 0, launch: 1, resume: 14000, shiftUp: 14000, shiftDown: 0, speeds: [46, 60, 90, 121, 152, 183, 306], torque: curve(16,1600,745,14000),
+      turboShare: 0, rearShare: .7, axleLock: 7, centreLock: 10, brake: 52000, frontBias: .56, handbrake: 20000, tc: [Infinity, 1.05, .97, .88], tcCut: 1.7,
+    },
+    tyres: { ...slick }, steering: { rate: 4.4 }, driver: sharp,
+  },
+  // A V12 that lives above eight thousand, and hardly any car around it.
+  gale: {
+    chassis: {
+      mass: 950, front: .42, cg: .37, belly: .09, yawInertia: 1250, pitchInertia: 1150, rollInertia: 330,
+      spring: 90000, compression: 4800, rebound: 6300, antiRollFront: 27000, antiRollRear: 23400, bump: .08, bumpRate: 270000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: .75, downforce: 2.04, maxSpeed: 110,
+    },
+    drive: {
+      idle: 1200, launch: 5200, resume: 11700, shiftUp: 10900, shiftDown: 7000, shiftTime: .06, speeds: [46, 105, 145, 188, 232, 278, 325],
+      torque: [150, 210, 280, 340, 385, 420, 455, 480, 497, 490, 482, 471, 400, 300, 200], turboShare: 0, revRise: 28000, revFall: 21000, engineBrake: 70, blip: 8500, bangs: true,
+      rearShare: 1, axleLock: 14, centreLock: 0, brake: 34000, frontBias: .56, handbrake: 14000, tc: [Infinity, 1.03, .95, .86],
+    },
+    tyres: { ...slick }, steering: { rate: 4.4 }, driver: sharp,
+  },
+  // Two turbochargers on ten cylinders, eighteen thousand revolutions, and less weight than a horse and its rider.
+  peregrine: {
+    chassis: {
+      mass: 625, front: .43, cg: .3, belly: .07, yawInertia: 950, pitchInertia: 900, rollInertia: 200,
+      spring: 120000, compression: 4500, rebound: 5900, antiRollFront: 36000, antiRollRear: 31200, bump: .08, bumpRate: 360000, highSpeed: 2, fastCompression: 14000, peakLoad: 110000, drag: 1, downforce: 3.6, maxSpeed: 116,
+    },
+    drive: {
+      idle: 2600, launch: 8000, resume: 17500, shiftUp: 16200, shiftDown: 10400, shiftTime: .04, speeds: [46, 120, 172, 226, 284, 346, 415],
+      torque: [180, 220, 260, 300, 340, 380, 420, 455, 485, 510, 535, 555, 570, 580, 590, 594, 596, 596, 590, 450, 300], turboShare: .35, boostStart: 4500, boostFull: 9000, spool: 7, revRise: 45000, revFall: 34000, engineBrake: 90, blip: 13000, bangs: true,
+      rearShare: 1, axleLock: 14, centreLock: 0, brake: 42000, frontBias: .56, handbrake: 14000, tc: [Infinity, 1.03, .95, .86],
+    },
+    tyres: { ...slick }, steering: { rate: 4.6 }, driver: sharp,
   },
 };
 

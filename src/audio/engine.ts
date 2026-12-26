@@ -40,7 +40,7 @@ export const fallbackLift = 16;
 export const fallbackBrap = 0.6;
 /** Electric: the loops hold whole turns, or a pure note would trip at the seam; the first eight are for power -1, the next for 1, and the last slot is the hum. */
 const motorTurns = [4, 10, 19, 31, 47, 68, 96, 130];
-export const fallbackBank = (car: CarId) => `engine-${car}`;
+export const fallbackBank = (car: CarId) => `engine-${CAR_SPEC[car].like ?? car}`;
 
 /** in the order in which the worklet has them */
 const ENGINES: readonly EngineId[] = [...CARS, 'diesel'];
