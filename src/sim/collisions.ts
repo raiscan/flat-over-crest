@@ -64,7 +64,7 @@ export class Contacts {
 
   reset(again = true) {
     if (again) for (const item of this.breakable) item.gone = false;
-    this.cooldown = this.rubbing = 0; for (const g of this.given) g.length = 0;
+    this.cooldown = this.rubbing = 0; for (const g of this.given) if (g) g.length = 0;
   }
 
   solve(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {

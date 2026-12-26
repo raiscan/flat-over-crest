@@ -47,3 +47,8 @@ test('once they know how quick somebody is they go by that: slower company for t
   expect(quick).toBeGreaterThan(1.03); expect(slow).toBeLessThan(0.8); expect(at(quick).pace).toBeGreaterThan(at(null).pace); expect(at(quick).grip).toBeGreaterThan(1.1); expect(at(quick).grip).toBeLessThan(1.23); expect(at(slow).pace).toBeLessThan(at(0.9).pace); expect(at(slow).grip).toBe(1); expect(at(0.9, 'full').pace).toBeLessThan(at(0.9).pace);
   const heat = shorter({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 3); expect(heat.road.length).toBe(3000); expect(Math.abs(formOf(heat, 206.81 * 0.75 + 1) - quick)).toBeLessThan(0.02); // three laps tell as much as four
 });
+
+test('a driver of the computer who knows only some of the others can still be put back on the road', () => {
+  const [a, b, c] = [0, 12, 24].map(s => { const v = createVehicle(stage, ground, 'vesper'); v.place(s, 0); return v; }) as [ReturnType<typeof createVehicle>, ReturnType<typeof createVehicle>, ReturnType<typeof createVehicle>];
+  a.meet(b.state, 'vesper', NEWS, 0); a.meet(c.state, 'vesper', NEWS, 2); for (let i = 0; i < 10; i++) a.step(STEP, still, []); expect(() => a.place(40, 0)).not.toThrow(); expect(a.state.s).toBeCloseTo(40, 0);
+});
