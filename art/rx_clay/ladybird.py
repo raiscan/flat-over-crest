@@ -1,4 +1,4 @@
-"""Folk Ladybird in clay: round, with its flat four in the tail; the engine lid is split like the wing cases of a ladybird about to fly, and two feelers stand on its nose. python3 ladybird.py [cell]"""
+"""Folk Ladybird in clay: round, with its flat four in the tail; the engine lid is split like the wing cases of a ladybird about to fly. python3 ladybird.py [cell]"""
 from kit import *
 
 YW, XW, R, W = 1.200, (.650, .690), .322, (.195, .235)
@@ -79,11 +79,9 @@ def bits(add):
     c = case(); add('lid/paint', twin(c)); engine(add)
     s_ = outline(lambda a, b: np.maximum(np.abs(a) - lid_edge(b), np.abs(b - (LID_TOP + LID_FOOT) / 2) - (LID_TOP - LID_FOOT) / 2), (0, .67), 200); add('body/trim', seal(shut, s_, -1.5, -1, .0125))      # rubbers round the engine bay and the screens
     for f, y, look in ((REAR, -.8, -1), (SCREEN, .25, 1)): add('body/trim', seal(middle, outline(lambda a, b: f(a, y, b) - .005, (0, 1.12), 160), y, look, .0125))
-    # eyes with lids, a cooler behind the smile, feelers
+    # eyes with lids, a cooler behind the smile
     p, z = EYE + (0, .004, 0), unit(LOOK); lamp_round(add, p, z, .100, deep=.03, bezel=.014); a = np.linspace(.30, PI - .30, 25); X = unit(np.cross(z, (0, 0, 1))); Y = np.cross(X, z); w = .25 + .75 * np.maximum(0, np.sin((a - .30) / (PI - .60) * PI)) ** .6
     add('lamps/paint', twin(rings([[p + X * r * np.cos(b) + Y * r * np.sin(b) + z * (d * k) for b, k in zip(a, w)] for r, d in ((.114, -.03), (.117, .034), (.121, .038), (.125, .032), (.125, -.03))], closed=False)))      # a brow over each eye
-    for x in (.150,):
-        f, n = seat(F, (x, 1.600, .80)); k = np.linspace(0, 1, 14); way = [f + np.array((.085 * t + .055 * t * t, .035 * t + .200 * t * t, .270 * t - .060 * t * t)) for t in k]; add('feeler/trim', twin(tube([f - n * .01, *way], np.linspace(.0085, .0050, 15), 8))); add('feeler/red', twin(egg(way[-1], .030, .030, .030))); add('feeler/trim', twin(aim(lathe([(.022, -.004), (.022, .006), (.012, .016), (.008, .02)], (0, 0, 0), 2, 20), n, f)))
     # three spots of light on every back wing, one in the middle of the back
     for x, zz, r, k in ((.590, .640, .036, 'taillamp'), (.650, .555, .030, 'amber'), (.545, .553, .028, 'taillamp')): f, n = seat(rear, (x, -1.95, zz)); lamp_round(add, f, n * (1, 1, .5), r, lens=k, bezel=.007)
     p, n = seat(front, (.575, 1.93, .475)); lamp_round(add, p, n, .030, lens='amber', bezel=.007); p, n = seat(rear, (.570, -2.04, .400)); lamp_round(add, p, n, .020, lens='white', bezel=.006)

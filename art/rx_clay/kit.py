@@ -49,11 +49,12 @@ def outline(f, c, n=160, far=3.0):
 def ring_tube(P, r, segs=10):
     """a round bar along a closed line of points; r: one radius or two half axes (outwards, upwards) for a flat line lying in x, y"""
     P = np.array(P, float); t = unit_rows(np.roll(P, -1, 0) - np.roll(P, 1, 0)); u = unit_rows(np.cross(t, np.where(np.abs(t[:, 2:]) > .9, [[1., 0, 0]], [[0, 0, 1.]]))); w = np.cross(t, u); a, b = r if isinstance(r, tuple) else (r, r); R = [[p + a * np.cos(q) * v + b * np.sin(q) * n for q in 2 * PI * np.arange(segs) / segs] for p, v, n in zip(P, u, w)]; return rings(R + R[:1])
-def seal(f, P, y, look, r=.009, closed=True):
-    """a rubber round an opening in the nose (look 1) or the tail (-1): P: its outline (x, z), y: a place inside the car, from where it goes straight out onto the skin"""
+def straight(f, P, y, look):
+    """places (x, z) taken from a place y inside the car straight ahead (look 1) or back (-1) onto its skin"""
     P = np.array([(a, y, b) for a, b in P], float)
     for _ in range(120): P[:, 1] -= look * np.clip(f(np.abs(P[:, 0]), P[:, 1], P[:, 2]), -.02, .02)
-    return ring_tube(P, r, 8) if closed else tube(P, r, 8)
+    return P
+def seal(f, P, y, look, r=.009): return ring_tube(straight(f, P, y, look), r, 8)      # a rubber round an opening whose outline is P (x, z)
 def edge(F, way, r, lift=.0, segs=8): return tube(stick(F, way, lift), r, segs)      # a bead or a line on the skin
 
 
