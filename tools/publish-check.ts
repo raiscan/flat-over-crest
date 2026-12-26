@@ -19,7 +19,7 @@ if (what === 'web') {
 const browser = await launch(what === 'offline' ? [] : ['--disable-web-security=0']);
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); await page.addInitScript(() => { navigator.getGamepads = () => []; try { localStorage.setItem('foc.v1.settings', JSON.stringify({ volumes: { master: 0, engine: 0, effects: 0, voice: 0, music: 0 } })); } catch { /* not allowed here */ } });
-  page.on('pageerror', e => trouble.push('error: ' + String(e.stack ?? e).slice(0, 600))); page.on('requestfailed', r => trouble.push(`failed: ${r.url().slice(0, 160)} ${r.failure()?.errorText}`));
+  page.on('pageerror', e => trouble.push('error: ' + String(e.stack ?? e).slice(0, 600))); page.on('requestfailed', r => { const why = r.failure()?.errorText; /* the game breaks off what it fetches in advance when something is needed at once, and gets it later: src/shared/files.ts */ if (why !== 'net::ERR_ABORTED') trouble.push(`failed: ${r.url().slice(0, 160)} ${why}`); });
   page.on('console', m => { const t = m.text(); if (m.type() === 'error' || /security policy|GL_INVALID/i.test(t)) if (!/GPU stall|GroupMarkerNotSet/.test(t)) trouble.push(`${m.type()}: ${t.slice(0, 300)}`); });
   const t0 = Date.now(); await page.goto(url); const frame = what === 'web' ? (await (await page.waitForSelector('iframe')).contentFrame())! : page.mainFrame();
   await frame.waitForFunction(() => (window as any).game?.state.ready, null, { timeout: 60000 }); const menu = Date.now() - t0, first = sent;
