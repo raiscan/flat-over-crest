@@ -10,8 +10,8 @@ NAME = 'peregrine'
 YW, RT, TW, XW = 1.420, 0.350, 0.300, 0.820                                 # wheels: +- place along the car, radius, width of the tyre, middle of the tyre
 RA, RF = RT + 0.060, RT + 0.066                                             # opening round them, behind and in front
 FLOOR = 0.120
-ZW, WIDE, LOW, HIGH, BACK = RT, 1.030, .110, 1.050, -2.345                   # height of the axles; half the width, foot, top and hindmost end of what is painted
-NOSE, TAIL = 2.460, -2.330
+ZW, WIDE, LOW, HIGH, BACK = RT, 1.040, .110, 1.050, -2.345                   # height of the axles; half the width, foot, top and hindmost end of what is painted
+NOSE, TAIL, FRONT = 2.460, -2.330, 2.600                                     # ends of the needle and the ducktail; the wing reaches further
 BOX = (-2.28, 2.68, 1.09, .10, 1.07); CELL = .0095
 RIMS = (racing(10), racing(cover=True))
 
@@ -144,6 +144,7 @@ def TOPLINE(x, y):
     zs = np.linspace(.55, 1.05, 501); f = needle(np.full(501, float(x)), np.full(501, float(y)), zs); return zs[np.where(f < 0)[0][-1]]
 
 
+PLAN = lambda x, y, z, n: y > .78 and (x > .42 or z < .27 and y > 1.9) and n < .72      # the wing and the cowls are painted from above, but for their outer sides
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
