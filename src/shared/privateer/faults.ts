@@ -1,12 +1,12 @@
 /** What can be wrong with a car, bought like that or broken on the way: one list for both. How bad it is goes from 0 to 1; what that does to the driving is in src/sim/workshop.ts. */
-import { CAR_SPEC, Hit, type CarId, type HitKind } from '../../contracts.ts';
+import { CAR_SPEC, Hit, type RallyCar, type HitKind } from '../../contracts.ts';
 import { lineOf } from './cars.ts';
 
 export const FAULTS = ['engine', 'clutch', 'synchros', 'dampers', 'steering', 'discs', 'handbrake', 'radiator', 'sump', 'wiring', 'tyres', 'exhaust', 'lamp', 'sills', 'body'] as const;
 export type FaultId = (typeof FAULTS)[number];
 /** What an electric car has not got cannot break, and damp wires stop no diesel */
 const PETROL: ReadonlySet<FaultId> = new Set(['engine', 'clutch', 'synchros', 'radiator', 'sump', 'exhaust']);
-export const canHave = (id: CarId, f: FaultId): boolean => !(CAR_SPEC[id].electric ? PETROL.has(f) : lineOf(id).diesel && f === 'wiring');
+export const canHave = (id: RallyCar, f: FaultId): boolean => !(CAR_SPEC[id].electric ? PETROL.has(f) : lineOf(id).diesel && f === 'wiring');
 export type Ills = Partial<Record<FaultId, number>>;
 
 export interface Fault {
@@ -76,12 +76,12 @@ export const TROUBLE = 0.25;
 export const WEAR_WORD = (sev: number): string => (sev >= 0.8 ? 'dreadful' : sev >= 0.55 ? 'bad' : sev >= TROUBLE ? 'poor' : sev >= 0.1 ? 'worn' : 'good');
 const tidy = (x: number) => (x < 20 ? Math.round(x) : x < 500 ? Math.round(x / 5) * 5 : Math.round(x / 10) * 10);
 /** a dear car's parts cost more, but its mechanic does not */
-const rate = (id: CarId) => lineOf(id).dear ** 0.8;
+const rate = (id: RallyCar) => lineOf(id).dear ** 0.8;
 /** what it costs to put it right for good, and how long that takes in a service park */
-export const repairPrice = (id: CarId, f: FaultId, sev: number): number => (sev > 0 ? Math.max(3, tidy(FAULT[f].price * rate(id) * (f === 'body' ? sev : 0.35 + 0.65 * sev))) : 0);
+export const repairPrice = (id: RallyCar, f: FaultId, sev: number): number => (sev > 0 ? Math.max(3, tidy(FAULT[f].price * rate(id) * (f === 'body' ? sev : 0.35 + 0.65 * sev))) : 0);
 export const repairMinutes = (f: FaultId, sev: number): number => Math.max(2, Math.round(FAULT[f].minutes * (0.5 + 0.5 * sev)));
 /** everything that somebody would call a fault */
-export const allRepairs = (id: CarId, ills: Ills): number => FAULTS.reduce((sum, f) => sum + ((ills[f] ?? 0) >= TROUBLE ? repairPrice(id, f, ills[f]!) : 0), 0);
+export const allRepairs = (id: RallyCar, ills: Ills): number => FAULTS.reduce((sum, f) => sum + ((ills[f] ?? 0) >= TROUBLE ? repairPrice(id, f, ills[f]!) : 0), 0);
 
 // ------------------------------------------------------------------------------------------------ what a drive does to a car
 

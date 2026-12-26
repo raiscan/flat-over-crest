@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Hit, Surface, type CarId, type Controls, type SimEvent } from '../../src/contracts.ts';
+import { Hit, Surface, type RallyCar, type Controls, type SimEvent } from '../../src/contracts.ts';
 import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
 import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
@@ -15,9 +15,9 @@ import { fixture } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
-const all = Object.keys(LINES) as CarId[], works = all.filter(id => !lineOf(id).humble);
+const all = Object.keys(LINES) as RallyCar[], works = all.filter(id => !lineOf(id).humble);
 /** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
-const own: CarId[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
+const own: RallyCar[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
 
 describe('from the dealer to the works', () => {
   test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {

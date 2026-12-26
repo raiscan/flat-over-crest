@@ -1,8 +1,8 @@
 /** What a part is worth on the clock. Our bot drove a mile of gravel, of tarmac and of snow in the car as the dealer sold it (seconds), and then once with and once without every step; `by` is what the step takes off, in thousandths of the time. Brakes are not in it: the bot never gets them hot. Written by tools/privateer.ts --gains */
-import type { CarId } from '../../contracts.ts';
+import type { RallyCar } from '../../contracts.ts';
 import type { GroupId } from './parts.ts';
 
-export const GAINS: Partial<Record<CarId, { mile: readonly number[]; by: Partial<Record<GroupId, readonly (readonly number[])[]>> }>> = {
+export const GAINS: Partial<Record<RallyCar, { mile: readonly number[]; by: Partial<Record<GroupId, readonly (readonly number[])[]>> }>> = {
   pip: {"mile":[80.9,99.4,88.8],"by":{"engine":[[31,28,16],[26,21,10],[17,10,5]],"gearbox":[[7,7,3],[6,5,3]],"diffs":[[6,15,13],[5,11,11]],"suspension":[[4,6,5],[3,4,5],[3,5,4]],"body":[[6,6,3],[7,7,2],[-2,0,-1]],"tyres":[[47,-24,47],[0,58,99]]}},
   bull: {"mile":[80.7,100.4,89.4],"by":{"engine":[[59,50,26],[29,8,9],[11,-1,3]],"gearbox":[[12,13,6],[10,14,5]],"diffs":[[7,10,13],[6,10,13]],"suspension":[[5,3,5],[4,3,5],[4,3,4]],"body":[[4,3,0],[4,3,-1],[-1,-1,-1]],"tyres":[[55,-27,49],[0,60,107]]}},
   bogey: {"mile":[75.7,93.7,86.5],"by":{"engine":[[2,2,1],[3,1,1],[3,2,1]],"gearbox":[[7,8,3],[5,5,1]],"diffs":[[5,12,9],[5,11,9]],"suspension":[[4,4,5],[4,3,5],[4,4,4]],"body":[[3,2,1],[3,2,1],[-1,-1,-1]],"tyres":[[53,-28,48],[0,63,104]]}},

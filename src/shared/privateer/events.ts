@@ -2,7 +2,7 @@
  * What is on: licence tests, rallies, a sprint every week, and the ice-cream round for hard times. The roads are those of the child's career
  * (src/shared/career.ts); fees, prizes, rivals and scrutineers are its elder brother's.
  */
-import { CAR_SPEC, type CarId, type StageSpec } from '../../contracts.ts';
+import { CAR_SPEC, type RallyCar, type StageSpec } from '../../contracts.ts';
 import { LEVELS, RIVALS, more, type Goal, type Level, type LevelId, type Test } from '../career.ts';
 import { Rng, hash01, hash32 } from '../rng.ts';
 import { TROUBLE, canHave, type FaultId, type Ills } from './faults.ts';
@@ -19,7 +19,7 @@ export interface Class {
   /** who gives something, once, to a driver who is among the first three here for the first time, and why */ patron: { who: string; sum: number; line: string };
   /** in the service park, between two roads */ minutes: number;
   /** what the scrutineer wants to see */ needs: readonly NeedId[];
-  /** the car this class is meant for. Its times (pace.ts) are what the others are measured against */ ref: { id: CarId; parts: Parts; ills: Ills };
+  /** the car this class is meant for. Its times (pace.ts) are what the others are measured against */ ref: { id: RallyCar; parts: Parts; ills: Ills };
   /** the rally in one line */ line: string;
 }
 export type NeedId = 'sills' | 'guard' | 'exhaust' | 'cage' | 'harness' | 'extinguisher';
@@ -100,7 +100,7 @@ export const NEED: Record<NeedId, { name: string; /** what the scrutineer says w
   extinguisher: { name: 'Extinguisher', no: 'And what do you do if it burns? Blow?', part: 'extinguisher' },
 };
 /** the same in front of this car */
-export const needOf = (id: NeedId, car: CarId): { name: string; no: string } => (id === 'guard' && CAR_SPEC[car].electric ? { name: 'Battery guard', no: 'There are stones here. They look forward to meeting your battery.' } : NEED[id]);
+export const needOf = (id: NeedId, car: RallyCar): { name: string; no: string } => (id === 'guard' && CAR_SPEC[car].electric ? { name: 'Battery guard', no: 'There are stones here. They look forward to meeting your battery.' } : NEED[id]);
 /** 'unsure': something is wrong with it that its owner has not noticed; the page says "as far as you know" */
 export interface Check { id: NeedId; ok: boolean; unsure: boolean }
 export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => { const { fault } = NEED[id]; return !fault || canHave(m.id, fault); }).map(id => { const { part, fault } = NEED[id], ok = part ? !!m.parts[part] : ill(m, fault!) < TROUBLE; return { id, ok, unsure: !ok && !!fault && !m.known.includes(fault) }; });
