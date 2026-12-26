@@ -19,6 +19,12 @@ export const PRIZE_CAR: CarId = 'gale';
 /** cars that suck themselves to the road with a fan would make a joke of it */
 export const mayEnter = (car: CarId): car is RallyCar => (RALLY_CARS as readonly CarId[]).includes(car);
 
+/** What sets the two championships apart: where the season is kept, which car comes with the trophy (null: none yet), who may enter, and in which order the roads come */
+export interface Championship { key: string; prize: CarId | null; may(car: CarId): boolean; order(roads: readonly StageSpec[]): StageSpec[] }
+export const RWC: Championship = { key: 'foc.v1.rwc', prize: PRIZE_CAR, may: mayEnter, order: season };
+/** The Rallycross World Cup: every circuit with one car. One is done once its final is won, so the winner's time is what gold is on a road */
+export const RXWC: Championship = { key: 'foc.v1.rxwc', prize: null, may: mayEnter, order: roads => [...roads] };
+
 /** how much longer than the gold time each car needs for the lap when it is driven as well as it can be, in thousandths, without and with "Real cars" */
 const LAP: Record<'off' | 'on', Record<RallyCar, number>> = {
   off: { vesper: -25, tarn: -26, trophee: -86, dorata: -93, lama: -54, dado: -22, bock: -70, fubuki: -33, oni: -26, baram: -57, pip: 162, bull: -13, bogey: 34, citizen: 9, errand: 87, dripper: 95, teatime: -41, twostep: -36 },

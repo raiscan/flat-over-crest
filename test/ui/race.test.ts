@@ -14,7 +14,7 @@ import type { ResultsData } from '../../src/ui/types.ts';
 beforeAll(open); afterAll(close);
 
 const s = structuredClone(DEFAULTS), heard: string[] = [], started: string[] = [];
-const host = { sound: (x: string) => { heard.push(x); }, screenChanged() {}, stages: STAGES, tracks: [], rwc: { on: null, won: 0, roads: STAGES }, record: () => null, preview: () => new Promise(() => {}), purse: { coins: 12, cups: {}, fresh: [], has: () => true }, career: { away: null }, privateer: { on: false } };
+const host = { sound: (x: string) => { heard.push(x); }, screenChanged() {}, stages: STAGES, tracks: [], rwc: { on: null, won: 0, roads: STAGES }, rxwc: { on: null, won: 0, roads: [] }, record: () => null, preview: () => new Promise(() => {}), purse: { coins: 12, cups: {}, fresh: [], has: () => true }, career: { away: null }, privateer: { on: false } };
 const ctx = { device: 'keyboard', signs: 'letters', root: { classList: { contains: () => false } }, host, settings: () => s, change: (edit: (x: typeof s) => void) => edit(s), mind: () => STAGES[0], consider() {}, toast() {}, open() {}, back() {}, look() {}, portrait: { look: '', el: null } } as unknown as Ctx;
 const told = (page: { el: HTMLElement }) => (page.el as unknown as El).textContent;
 
