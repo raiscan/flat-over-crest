@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { CARS, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
-import { engineVoices, makeEngineModel } from '../../src/audio/engine-model';
+import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
 import { fallbackBank } from '../../src/audio/engine';
 import { HORNS, overtones } from '../../src/audio/horn';
 import { roadBeds } from '../../src/audio/library';
@@ -187,7 +187,7 @@ describe('engine pressure model', () => {
     const sameInner = new Float32Array(out.length);
     const fingerprints = new Set<number>();
     for (const car of CARS) {
-      makeEngineModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
+      makeModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
       expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e6));
