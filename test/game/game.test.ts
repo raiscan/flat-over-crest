@@ -56,6 +56,12 @@ test('co-driver joins close notes, warns early with speed, and skips old calls',
   expect(heard.at(-1)).toEqual([['left1'], true]);
 });
 
+test('the faster the car, the earlier the call: there is time to hear it and to brake from two hundred', () => {
+  const before = (speed: number) => { const calls = new Calls([{ s: 3000, apex: 3000, end: 3000, kind: 'corner', mods: [], gap: 0, into: false, text: '', voice: ['left3'] } as PaceNote]); let at = NaN; calls.reset(); for (let t = 0, s = 0; s < 3000 && isNaN(at); t += STEP, s += speed * STEP) calls.update(s, speed, t, () => { at = 3000 - s; }); return at; };
+  for (const [v, seconds] of [[12, 3.5], [41, 5], [50, 5]] as const) expect(before(v) / v).toBeCloseTo(seconds, 1);
+  for (const v of [60, 75, 90]) expect(before(v) - (v ** 2 - 25 ** 2) / 20).toBeGreaterThan(2.8 * v); // braking to 25 m/s at 10 m/s^2 takes so far, and that is left for two words and a foot
+});
+
 test('what the co-driver says besides the calls never comes on top of one, and not twice in a row', () => {
   const corner = (s: number, ...voice: string[]) => ({ s, apex: s, end: s, kind: voice.length ? 'corner' : 'finish', mods: [], gap: 0, into: false, text: '', voice }) as PaceNote;
   const calls = new Calls([corner(300, 'left3'), corner(900, 'right2'), corner(1500, 'left5'), corner(1800)]), heard: string[] = [];
