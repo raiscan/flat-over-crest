@@ -3,6 +3,7 @@ import { smoothstep } from '../../shared/mathx.ts';
 import type { Noise2 } from '../../shared/noise.ts';
 import { circuit } from '../circuit.ts';
 import type { Later } from '../places.ts';
+import { dressCircuit } from './circuit-dress.ts';
 import { island } from './island.ts';
 
 const { Gravel } = Surface;
@@ -11,7 +12,7 @@ export const SOGGY = circuit({
   length: 1000, laps: 4, start: [-28, 100], half: 5.8, grid: 6.8,
   bends: [[146, 100, 32], [146, -4, 38], [22, 6, 32], [72, -84, 34], [-10, -122, 64], [-128, -100, 46], [-134, -22, 46], [-94, 20, 30], [-160, 52, 30], [-152, 100, 30]],
   loose: [[190, 470, Gravel], [670, 900, Gravel]], humps: [[584, 13, 1.05]],
-  joker: { from: 78, to: 330, out: 17, ease: 62, half: 4.4 },
+  joker: { from: 78, to: 330, out: 17, ease: 62, half: 4.4 }, pond: { at: 172, long: 24, wide: 9, off: 5 },
   splits: [330, 660], names: [[0, 'The Bowl']],
 });
 /** metres from the middle of the bowl, longer than wide like the track */
@@ -27,4 +28,5 @@ export const soggy: Later = {
   wood: (n, x, z) => smoothstep(255, 330, out(x, z)) * smoothstep(0.02, 0.30, n.fbm(x / 210, z / 210, 2)),
   circuit: SOGGY,
   drawn: { route: () => SOGGY.route, half: SOGGY.half, crests: () => SOGGY.plan.humps, splits: () => SOGGY.plan.splits, names: () => SOGGY.plan.names, track: () => false, park: () => false },
+  dress: (k, when) => dressCircuit(k, when, SOGGY, [[32, 1], [584, 1]]),
 };

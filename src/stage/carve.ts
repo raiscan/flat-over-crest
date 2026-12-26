@@ -365,9 +365,9 @@ export class Carver {
           if (pool >= 1) { wet = 1; rock = growth = canopy = 0; } else if (pool > 0) { wet = Math.max(wet, pool); growth *= 1 - pool; canopy = 0; }
         }
         const dry = !!pond.pool?.dry; if (dry && pools.length && pond.e < 14) { const bed = smoothstep(4.5, -0.5, pond.e); growth *= 1 - bed; canopy *= smoothstep(-0.5, 5, pond.e); rock *= 1 - bed; }
-        if (!dry && pond.pool && pools.length && pond.e < 36) growth *= lerp(0.10, 1, smoothstep(17, 36, pond.e)); // everything that comes to drink treads the grass down: the water lies open
+        if (!dry && pond.pool && pools.length && pond.e < 36) growth *= lerp(this.mixed ? 0.8 : 0.10, 1, smoothstep(17, 36, pond.e)); // everything that comes to drink treads the grass down: the water lies open
         if (!dry && pond.pool && pools.length && pond.e < 14) {
-          const y = pond.pool.y, below = y - h, paved = onRoad > 0.5; rock = 0; growth *= smoothstep(0.8, 5.5, pond.e); canopy *= smoothstep(2, 7, pond.e);
+          const y = pond.pool.y, below = y - h, paved = onRoad > 0.5 || lane > 0.5; rock = YARD * lane; growth *= smoothstep(0.8, 5.5, pond.e) * (1 - lane); canopy *= smoothstep(2, 7, pond.e);
           if (below > 0 && (pond.e < 0.8 || paved)) { h = y; wet = Math.max(wet, paved || below < 0.3 ? SHORE + Math.min(0.057, below) * 4.1 : 1); }
           else wet = Math.max(wet, 0.73 * smoothstep(paved ? 2.5 : 5, 0, pond.e + Math.max(0, -below) * 3));
         }

@@ -25,7 +25,7 @@ test('four laps are one road that lies on itself, and the picture has it once', 
 
 test('part of it is tar and part is earth, for the wheels as for the eye; the longer way is earth and belongs to nobody else', () => {
   const hit = { y: 0, nx: 0, ny: 1, nz: 0, surface: Surface.Gravel as number, wet: 0, s: 0, d: 0 } as Parameters<Ground['sample']>[2], at = (r: StageData['road'], s: number) => ground.sample(r.x[s + 90]!, r.z[s + 90]!, hit).surface;
-  expect(at(stage.road, 40)).toBe(Surface.Tarmac); expect(at(stage.road, 300)).toBe(Surface.Gravel); expect(at(stage.joker!, 200)).toBe(Surface.Gravel);
+  expect(at(stage.road, 40)).toBe(Surface.Tarmac); expect(at(stage.road, 300)).toBe(Surface.Gravel); expect(at(stage.joker!, 150)).toBe(Surface.Gravel); expect(at(stage.joker!, 205)).toBe(Surface.Water); // the duck pond
   for (let s = from + SOGGY.plan.joker.ease; s < to - SOGGY.plan.joker.ease; s += 5) { const i = s + 90; expect(Math.hypot(stage.joker!.x[i]! - stage.road.x[i]!, stage.joker!.z[i]! - stage.road.z[i]!)).toBeGreaterThan(SOGGY.plan.half + SOGGY.plan.joker.half + 4); }
 });
 
@@ -36,3 +36,10 @@ test('the longer way costs two to six seconds, counts once, and whoever forgets 
     for (const r of [without, with_]) { expect(r.wide).toBeLessThan(3); expect(r.back).toBeLessThan(2); }
   }
 }, 60000);
+
+test('nothing solid stands on the road or on the longer way, and a board says where it goes off', () => {
+  const { circles, segments } = stage.colliders, clear = (r: StageData['road'], x: number, z: number) => { let d = 1e9; for (let i = 90; i < 90 + L; i++) d = Math.min(d, Math.hypot(r.x[i]! - x, r.z[i]! - z) - (r === stage.joker && r.x[i] !== stage.road.x[i] ? r.halfL[i]! : Math.min(stage.road.halfL[i]!, stage.road.halfR[i]!))); return d; };
+  for (let i = 0; i < circles.length; i += 5) for (const r of [stage.road, stage.joker!]) expect(clear(r, circles[i]!, circles[i + 1]!) - circles[i + 2]!).toBeGreaterThan(0.2);
+  for (let i = 0; i < segments.length; i += 7) for (const q of [0, 0.5, 1]) for (const r of [stage.road, stage.joker!]) expect(clear(r, segments[i]! + (segments[i + 2]! - segments[i]!) * q, segments[i + 1]! + (segments[i + 3]! - segments[i + 1]!) * q)).toBeGreaterThan(0.2);
+  const boards = stage.props.filter(p => p.type === 'joker_R'); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'duck').length).toBeGreaterThan(3);
+});
