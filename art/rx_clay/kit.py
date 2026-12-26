@@ -49,6 +49,11 @@ def outline(f, c, n=160, far=3.0):
 def ring_tube(P, r, segs=10):
     """a round bar along a closed line of points; r: one radius or two half axes (outwards, upwards) for a flat line lying in x, y"""
     P = np.array(P, float); t = unit_rows(np.roll(P, -1, 0) - np.roll(P, 1, 0)); u = unit_rows(np.cross(t, np.where(np.abs(t[:, 2:]) > .9, [[1., 0, 0]], [[0, 0, 1.]]))); w = np.cross(t, u); a, b = r if isinstance(r, tuple) else (r, r); R = [[p + a * np.cos(q) * v + b * np.sin(q) * n for q in 2 * PI * np.arange(segs) / segs] for p, v, n in zip(P, u, w)]; return rings(R + R[:1])
+def seal(f, P, y, look, r=.009, closed=True):
+    """a rubber round an opening in the nose (look 1) or the tail (-1): P: its outline (x, z), y: a place inside the car, from where it goes straight out onto the skin"""
+    P = np.array([(a, y, b) for a, b in P], float)
+    for _ in range(120): P[:, 1] -= look * np.clip(f(np.abs(P[:, 0]), P[:, 1], P[:, 2]), -.02, .02)
+    return ring_tube(P, r, 8) if closed else tube(P, r, 8)
 def edge(F, way, r, lift=.0, segs=8): return tube(stick(F, way, lift), r, segs)      # a bead or a line on the skin
 
 
@@ -59,7 +64,7 @@ def frame(at, X, Y):
     at, X, Y = np.array(at, float), unit(X), unit(Y); Z = np.cross(X, Y); return lambda a, b, t: at + X * a + Y * b + Z * t
 def slab(edge2, thick, fr, bevel=.004):
     """a sheet or a block with bevelled edges; edge2: its outline, convex or star-shaped round its middle, fr: see frame()"""
-    e = np.array(edge2, float); c = e.mean(0); s = np.maximum(np.abs(e - c).max(), 1e-6); g = lambda d: c + (e - c) * (1 - d / s); t = thick / 2; return rings([[fr(*p, h) for p in g(d)] for d, h in ((s * .98, -t), (bevel, -t), (0, -t + bevel), (0, t - bevel), (bevel, t), (s * .98, t))])
+    e = np.array(edge2, float); c = e.mean(0); s = np.maximum(np.abs(e - c).max(), 1e-6); g = lambda d: c + (e - c) * (1 - d / s); t = thick / 2; return rings([[fr(*p, h) for p in g(d)] for d, h in ((s * .98, -t), (bevel, -t), (0, -t + bevel), (0, t - bevel), (bevel, t), (s * .98, t))], caps=True)
 def block(at, half, bevel=.006, X=(1, 0, 0), Y=(0, 1, 0), r=None):
     """a box round `at` with half sides along X, Y and their normal"""
     r = min(half[0], half[1]) * .25 if r is None else r; return slab(rrect(half[0], half[1], max(r, 1e-4), 4), half[2] * 2, frame(at, X, Y), bevel)
@@ -135,8 +140,9 @@ def mirror(add, at, foot, size=(.078, .034, .050), round_=False):
 
 def flaps(add, xw, yw, r, wide, high=.27, low=.055, back=None, y=None):
     """a rubber flap behind every wheel; y: its place along the car, front and rear"""
+    tall = high
     for i, s in enumerate((1, -1)):
-        yy = y[i] if y else s * yw - r - .055; x = xw if not isinstance(xw, tuple) else xw[i]; w = wide if not isinstance(wide, tuple) else wide[i]; add('flap/trim', twin(turned(slab(rrect(w, high / 2, .014, 3), .008, frame((x, yy, low + high / 2), (1, 0, 0), (0, 0, 1)), .002), -.10, (1, 0, 0), (x, yy, low + high))))
+        high = tall[i] if isinstance(tall, tuple) else tall; yy = y[i] if y else s * yw - r - .055; x = xw if not isinstance(xw, tuple) else xw[i]; w = wide if not isinstance(wide, tuple) else wide[i]; add('flap/trim', twin(turned(slab(rrect(w, high / 2, .014, 3), .008, frame((x, yy, low + high / 2), (1, 0, 0), (0, 0, 1)), .002), -.10, (1, 0, 0), (x, yy, low + high))))
 
 
 def tow(add, at, d, size=.045, side=(1, 0, 0)):
@@ -186,10 +192,18 @@ def air(F, P, turns=(0, 33)):
     return 'air round the tyres (cm): ' + ', '.join(out)
 
 
+def outward(m):
+    """a closed solid whose skin looks inwards is turned round; open sheets stay as they are"""
+    P, T, n = m
+    if n is not None: return m
+    E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); q = P[T] - P.mean(0)
+    return (P, T[:, ::-1], n) if (np.unique(E, axis=0, return_counts=True)[1] == 2).all() and (q[:, 0] * np.cross(q[:, 1], q[:, 2])).sum() < 0 else m
+
+
 def build(name, body, bits, poses=None, cell=.010, F=None, turns=(0, 33)):
     """writes work/<name>.npz, and work/<name>_<pose>.npz for every pose"""
     t = time.time(); h = float(sys.argv[1]) if len(sys.argv) > 1 else cell; P = {('body/' + k): [v] for k, v in body(h).items()} if body else {}
-    bits(lambda k, *m: P.setdefault(k, []).extend(m)); os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % name, P)
+    bits(lambda k, *m: P.setdefault(k, []).extend(map(outward, m))); os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % name, P)
     for k, mv in (poses or {}).items(): save(HERE + '/work/%s_%s.npz' % (name, k), posed(P, mv))
     if F: print(name + ':', air(F, P, turns))
     A = np.concatenate([m[0] for v in P.values() for m in v]); S = P.get('body/paint', [(A,)])[0][0]; n = lambda f: sum(len(m[1]) for k, v in P.items() if f(k) for m in v)
