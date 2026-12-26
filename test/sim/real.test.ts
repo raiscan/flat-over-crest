@@ -64,6 +64,17 @@ test('real cars: engine, gears, weight and balance are others; the size, the ste
   }
 });
 
+test('long gears let a real car get as fast as its engine would take it, and only them; without the option they are what they were', () => {
+  const mph: Partial<Record<CarId, number>> = { vesper: 159, tarn: 158, trophee: 213, dorata: 201, lama: 163, dado: 156, bock: 179, fubuki: 161, oni: 153, baram: 166, errand: 104, dripper: 97, pip: 107, bull: 120, bogey: 134, citizen: 140, teatime: 156, twostep: 141 }, f = fixture(Surface.Tarmac,undefined,undefined,9000), long = { ...TEAM, tyres: 'road', gears: 1 } as const;
+  for (const id of RALLY_CARS) {
+    const t = tuningFor(id,long,true), team = tuningFor(id,TEAM,true), off = tuningFor(id,TEAM), v = createVehicle(f.stage,f.ground,id,t), c = v.state, want = mph[id]!/2.236936; v.place(20,0,false,want*.96);
+    for (let i=0; i<60*45; i++) v.step(dt,gas(1,-.02*c.d-.03*c.vel[0]),[]); expect(Math.abs(c.speed-want)*2.237,id).toBeLessThan(3);
+    const s = t.drive.speeds; for (let i=2; i<s.length; i++) expect(s[i]!/s[i-1]!,`${id} ${i}`).toBeWithin(1.1,1.7); // no hole between any two of them
+    expect(tuningFor(id,long).drive.speeds).toEqual(off.drive.speeds.map((x,i) => (i ? x*1.15 : x))); expect(tuningFor(id,long,true,true).drive.speeds).toEqual(tuningFor(id,TEAM,true,true).drive.speeds.map((x,i) => (i ? x*1.15 : x))); // the career has gearboxes of its own
+    expect([team.chassis.maxSpeed,tuningFor(id,long).chassis.maxSpeed]).toEqual([off.chassis.maxSpeed,off.chassis.maxSpeed]); expect(team.tyres.maxSpin).toBe(tuningFor(id,{ ...TEAM, gears: -1 },true).tyres.maxSpin);
+  }
+});
+
 test('real cars stand level, with their weight where the engine is', () => {
   for (const id of RALLY_CARS) {
     if (id === 'bull') continue;
