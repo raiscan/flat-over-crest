@@ -114,7 +114,7 @@ export interface StageRecord {
   /** best time in seconds, penalties included. In the menus NaN: driven, but not yet with the cars as they are set (Settings.real) */
   best: number;
   medal: Medal | null;
-  /** what it took to win platinum here; only there once it is won. It counts as gold everywhere */ platinum?: number;
+  /** what it took to win platinum here; only there once it is won. It counts as gold everywhere */ platinum?: number; /** and whether somebody has won it here without fans under the car. Not said: from before there were any */ fair?: boolean;
   /** times at the split points on the best run, then the finish time */
   splits: number[];
 }
@@ -188,6 +188,8 @@ export interface HudFrame {
   shiftLight: boolean;
   /** an electric car: what its motors do, 1 all they have .. -1 all they can put back into the battery; the bar shows this instead of the revs */
   power?: number;
+  /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
+  fan?: number;
   /** stage time in seconds, penalties included; 0 before the start */
   time: number;
   /**

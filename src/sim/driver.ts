@@ -1,6 +1,7 @@
 import type { CarId, Controls, Fit, StageData, VehicleState } from '../contracts';
 import { datan, datan2, dlog } from '../stage/dmath';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { smooth } from './aero';
 import { tuningOf, type Tuning } from './tuning';
 
 export function steerLock(speed: number, steering: Tuning["steering"]) {
@@ -14,31 +15,46 @@ export function homeward({ steer, brake }: Controls): Controls {
 }
 
 export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit | Tuning) {
-  const { chassis, driver: cfg, steering, tyres, surfaces } = tuningOf(id,fit);
+  const { chassis, driver: cfg, steering, tyres, surfaces, aero } = tuningOf(id,fit);
   skill = saturate(skill);
   const road = stage.road;
-  const plan = new Float64Array(road.count);
   const pace = cfg.minPace + cfg.paceRange*skill;
+  /** how many times the grip of its own weight it has, at this speed squared and with the fans at so much. A wing is up in every bend: whoever is in one has braked for it */
+  const heavy = (surface: number, v2: number, fan = 1) => {
+    if (!aero || !cfg.air) return 1;
+    const suck = fan*(smooth(surfaces,surface) ? 1 : aero.leak), more = (Math.min(v2*(chassis.downforce+aero.down+aero.fanAir*suck),aero.most)+aero.fan*suck)/(chassis.mass*chassis.gravity);
+    return 1+cfg.air*((1+more)*Math.max(tyres.gripFloor,1-tyres.loadSensitivity*more)-1); // twice the load is not quite twice the grip
+  };
   // Backward pass in squared speed: retain a share of the friction circle
   // for steering under braking, and unload the tyres over convex crests.
-  for (let i = road.count-1; i >= 0; i--) {
-    const grip = surfaces[road.surface[i]][0]*chassis.gravity;
-    const crest = Math.max(0, (road.grade[Math.max(0,i-3)]-road.grade[Math.min(road.count-1,i+3)])/6);
-    const k = Math.abs(road.k[i]);
-    const lateral = Math.max(1, grip*pace + chassis.gravity*road.bank[i]*Math.sign(road.k[i]));
-    const limit = Math.min(cfg.cruise+cfg.sprint*skill, Math.sqrt(lateral/Math.max(.0001, k + crest*pace*surfaces[road.surface[i]][0])),
-      Math.sqrt(chassis.gravity*cfg.crestAllowance/crest));
-    const straightJump = k < cfg.jumpBend && crest > cfg.jumpCrest;
-    const cap = straightJump ? Math.max(limit, cfg.jumpSpeed+cfg.jumpSprint*skill) : limit;
-    const decel = Math.max(1, grip*cfg.braking*pace + chassis.gravity*road.grade[i]);
-    plan[i] = Math.max(cfg.minSpeed, Math.min(cap, Math.sqrt((plan[i+1] ?? Infinity)**2 + 2*decel)));
+  function plot(fan: number) {
+    const plan = new Float64Array(road.count);
+    for (let i = road.count-1; i >= 0; i--) {
+      const ground = road.surface[i], grip = surfaces[ground][0]*chassis.gravity;
+      const crest = Math.max(0, (road.grade[Math.max(0,i-3)]-road.grade[Math.min(road.count-1,i+3)])/6);
+      const k = Math.abs(road.k[i]);
+      const reach = (press: number) => Math.min(cfg.cruise+cfg.sprint*skill,
+        Math.sqrt(Math.max(1, grip*pace*press + chassis.gravity*road.bank[i]*Math.sign(road.k[i]))/Math.max(.0001, k + crest*pace*surfaces[ground][0])),
+        Math.sqrt(chassis.gravity*cfg.crestAllowance*press/crest));
+      let limit = reach(heavy(ground,0,fan));
+      if (cfg.air) for (let n = 0; n < 8; n++) limit = reach(heavy(ground,limit*limit,fan)); // the faster, the more the wind holds it
+      const straightJump = k < cfg.jumpBend && crest > cfg.jumpCrest;
+      const cap = straightJump ? Math.max(limit, cfg.jumpSpeed+cfg.jumpSprint*skill) : limit;
+      const next = plan[i+1] ?? Infinity;
+      const decel = Math.max(1, grip*cfg.braking*pace*heavy(ground,Math.min(next,cap)**2,fan) + chassis.gravity*road.grade[i]);
+      plan[i] = Math.max(cfg.minSpeed, Math.min(cap, Math.sqrt(next**2 + 2*decel)));
+    }
+    return plan;
   }
+  const plan = plot(1), calm = aero && (aero.fan || aero.fanAir) && aero.mode === 'fan' ? plot(0) : null;
+  /** with the fans turned down it has to go slower */
+  const planned = (i: number, fan = 1) => calm && fan < 1 ? Math.sqrt(lerp(calm[i]**2,plan[i]**2,fan)) : plan[i];
 
   const controls: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   return {
     /** the speed at which this driver would come along here */
     pace(car: VehicleState): number {
-      return plan[clamp(Math.round(car.s-road.s0+Math.max(0,car.speed)*cfg.brakePreview),0,road.count-1)];
+      return planned(clamp(Math.round(car.s-road.s0+Math.max(0,car.speed)*cfg.brakePreview),0,road.count-1),car.fan);
     },
     /** `haste`: the share of that speed it drives today */
     control(car: VehicleState, _dt: number, haste = 1): Controls {
@@ -55,12 +71,12 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
       // sideslip needed for the bend so tracking it doesn't require a
       // sustained error at the outside edge.
       const surface = surfaces[road.surface[i]], mu = surface[0], lat = surface[1];
-      const demand = clamp(v*v*k/(chassis.gravity*mu),-cfg.maxDemand,cfg.maxDemand);
+      const demand = clamp(v*v*k/(chassis.gravity*mu*heavy(road.surface[i],v*v,car.fan)),-cfg.maxDemand,cfg.maxDemand);
       const slip = (.5*dlog((1+demand)/(1-demand)))*lat/tyres.bite;
       const feed = Math.sign(k)*Math.max(0,Math.abs(slip)-Math.abs(k)*chassis.wheelbase*.5);
       const error = wrapPi(psi-heading) + datan2(car.d,l) + feed;
       const steer = datan(chassis.wheelbase*k) + steering.counter[1]*feed + cfg.response*error + cfg.yawDamping*(v*k-car.angVel[1]);
-      const target = haste * plan[Math.min(road.count-1, Math.round(s+v*cfg.brakePreview))] /
+      const target = haste * planned(Math.min(road.count-1, Math.round(s+v*cfg.brakePreview)),car.fan) /
         (1 + cfg.lineLoss*Math.max(0,Math.abs(car.d)-cfg.lineTolerance) + cfg.angleLoss*Math.abs(error));
       controls.steer = clamp(-steer/steerLock(v,steering), -1, 1);
       controls.throttle = saturate(cfg.maintenance + cfg.throttleGain*(target-v));

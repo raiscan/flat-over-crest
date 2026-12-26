@@ -15,6 +15,7 @@ const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
 const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole'];
 export interface CarSound {
   cabinHz: number; cabinTail: number; tail: number; body: number; outsideHz: number;
+  /** fans under it: the note of the blades at full strength in Hz, that of a second one against the first (0: there is none), and how loud */ fans?: readonly [hz: number, second: number, level: number];
   /** no turbocharger */ free?: true;
   /** no engine in the way: so much more is heard of tyres, stones and wind */ ground?: number;
   /** pitch of the gear lever */ lever?: number;
@@ -38,9 +39,9 @@ const carSound: Record<CarId, CarSound> = {
   dripper: { cabinHz: 2100, cabinTail: 0.84, tail: 1.08, body: 1.08, outsideHz: 8300, free: true, lever: 0.86 },
   teatime: { cabinHz: 1700, cabinTail: 0.74, tail: 1.02, body: 1, outsideHz: 6000, free: true, lever: 1.05 },
   twostep: { cabinHz: 1900, cabinTail: 0.6, tail: 0.9, body: 1, outsideHz: 7000, free: true, ground: 1.35 },
-  midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2 },
-  gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1 },
-  peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2 },
+  midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2, fans: [690, 1.043, 0.05] },
+  gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
+  peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },
 };
 
 
@@ -267,6 +268,7 @@ export class RallyAudio {
       cockpit ? 4900 : Math.max(600, 6400 / (1 + distance * 0.067)), time, 0.045, 24);
     this.automate(this.carPan.pan, this.carPanValue * (trackside ? 0.93 : 0.31), time);
     this.servo(frame.servo ?? 0, near * (cockpit ? 0.7 : 1), time);
+    this.blow(car.fan ?? 1, near * (cockpit ? 1 : 0.8), doppler, time);
     const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
     const loose = tyreNoise(car, this.wheelBed);
     const { ground = 1 } = acoustics;
@@ -321,6 +323,8 @@ export class RallyAudio {
   }
 
   private whirr?: { motor: OscillatorNode; teeth: OscillatorNode; out: GainNode };
+  /** the fans of the car, while it has any */
+  private blower?: { of: CarSound['fans']; out: GainNode; notes: OscillatorNode[] };
   /** a motor no bigger than a thumb: it is there for as long as something moves */
   private servo(way: number, loud: number, time: number, to = this.buses.effects): void {
     const { ctx, whirr } = this;
@@ -334,6 +338,19 @@ export class RallyAudio {
       const { motor, teeth, out } = whirr; this.whirr = undefined;
       motor.frequency.setTargetAtTime(170, time, 0.05); level(out.gain, 0, time, 0.03); motor.onended = () => out.disconnect(); motor.stop(time + 0.3); teeth.stop(time + 0.3);
     }
+  }
+
+  /** Fans that suck the car onto the road: the blades sing, higher the faster they turn. `strength`: what they are set to, 0..1 */
+  private blow(strength: number, loud: number, doppler: number, time: number): void {
+    const { ctx } = this, { fans } = this.acoustics; let { blower } = this;
+    if (blower && blower.of !== fans) { const { out, notes } = blower; level(out.gain, 0, time, 0.05); notes[0]!.onended = () => out.disconnect(); for (const n of notes) n.stop(time + 0.4); blower = this.blower = undefined; }
+    if (!fans) return;
+    if (!blower) {
+      const out = gain(ctx, this.buses.effects), soft = filter(ctx, out, 'lowpass', 3400), notes = (fans[1] ? [1, fans[1], 0.25] : [1, 0.25]).map(k => { const n = ctx.createOscillator(); n.type = k < 0.5 ? 'triangle' : 'sawtooth'; n.frequency.value = 40; n.connect(soft); n.start(time); return n; });
+      blower = this.blower = { of: fans, out, notes };
+    }
+    blower.notes.forEach((n, i) => this.automate(n.frequency, fans[0] * (i === blower.notes.length - 1 ? 0.25 : i ? fans[1] : 1) * (0.08 + 0.92 * strength) * doppler, time, 0.3, 1));
+    this.automate(blower.out.gain, fans[2] * strength ** 1.5 * loud, time, 0.25, 0.0005);
   }
 
   /** the other player's car makes its sounds only once there is one */

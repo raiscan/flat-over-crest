@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { CARS, CAR_SPEC, FIRST, METAL_PAINT, OPEN, type CarId, type PlaceId } from '../../src/contracts';
 import { Purse } from '../../src/game/purse';
-import { DEFAULTS, Records } from '../../src/game/records';
-import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, START, cupOf, type Thing } from '../../src/shared/prizes';
+import { DEFAULTS, Records, kept } from '../../src/game/records';
+import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, SECRET, START, cupOf, secrets, type Thing } from '../../src/shared/prizes';
 import { STAGES } from '../../src/stage/stages';
 import type { Medal } from '../../src/ui/types';
 
@@ -152,6 +152,21 @@ test('under a metal nobody has paid for lies the owner\u2019s own colour', () =>
   const { storage } = store(), r = new Records(() => storage), p = new Purse(STAGES, () => null, () => r.store), s = r.settings();
   s.cars.vesper.paint.primary = '#c8231d'; s.cars.vesper.plain = '#c8231d'; const kept = structuredClone(s); kept.cars.vesper.paint.primary = METAL_PAINT[0];
   expect(p.allowed(kept).cars.vesper.paint.primary).toBe('#c8231d');
+});
+
+test('two of them are for platinum: once round the island without fans under the car, and on every road in whatever one likes', async () => {
+  const real: Record<string, { platinum?: number; fair?: boolean }> = {}, at = shelf(), make = () => new Purse(STAGES, () => null, at.storage, () => false, () => secrets(STAGES, id => real[id] ?? null)), prizes = (p: Purse) => p.finish('gold', true).cups;
+  await soon([], () => {
+    const p = make(); expect(prizes(p)).toEqual([]); real['island-1'] = { platinum: 560, fair: false }; expect(prizes(p)).toEqual([]); // with fans it does not count
+    real['island-1'] = { platinum: 560, fair: true }; expect(prizes(p)).toEqual([{ id: SECRET, grade: 3, coins: 0, car: 'midge' }]); expect(p.fresh).toEqual(['midge']); expect(prizes(p)).toEqual([]);
+    for (const s of STAGES) real[s.id] ??= { platinum: 1, fair: false }; const last = STAGES.at(-1)!.id, kept = real[last]!; delete real[last]; expect(prizes(p)).toEqual([]); real[last] = kept; expect(prizes(p).map(c => c.car)).toEqual(['peregrine']);
+    const again = make(); expect(again.fresh).toEqual(['midge', 'peregrine']); expect(again.owns('car:peregrine')).toBe(true); expect(again.owns('car:gale')).toBe(false); expect(prizes(again)).toEqual([]);
+  });
+  // earned while it was still being built: it comes when it is there
+  const later = shelf(), purse = () => new Purse(STAGES, () => null, later.storage, () => false, () => ['midge']); await soon(['midge'], () => { expect(purse().owns('car:midge')).toBe(false); }); await soon([], () => { expect(purse().fresh).toEqual(['midge']); });
+  // a record from before there were cars with fans says nothing of any car: it was an ordinary one, and the prize is there as soon as it is built
+  const box = store(), old = new Records(() => box.storage); old.save('island-1.real', { best: 546, medal: 'gold', platinum: 560, splits: [546] }, null); const start = () => { const r = new Records(() => box.storage); return new Purse(STAGES, id => r.shown(id, false)?.medal, () => r.store, () => false, () => secrets(STAGES, id => r.get(kept(id, true)))); };
+  await soon(['midge'], () => { expect(start().owns('car:midge')).toBe(false); }); await soon([], () => { const p = start(); expect(p.fresh).toContain('midge'); expect(p.owns('car:midge')).toBe(true); expect(p.owns('car:peregrine')).toBe(false); });
 });
 
 test('the cars with the fans are won: nobody has them at first, nobody can buy or borrow one, and once given they stay', () => {

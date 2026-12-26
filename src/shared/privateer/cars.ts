@@ -1,5 +1,5 @@
 /** The cars of the privateer: one line for each. Nothing else in the rules, the workshop or the paper knows a car by its name. */
-import { CARS, CAR_SPEC, type CarId } from '../../contracts.ts';
+import { RALLY_CARS, CAR_SPEC, type RallyCar } from '../../contracts.ts';
 import type { SystemId } from './tech.ts';
 
 const FLOOR = ['Flat floor', 'Sheet metal from nose to tail, and the air under it pulls the car down. Nobody will ever see it.'] as const;
@@ -22,8 +22,8 @@ export interface Line {
   /** where the lamp pod sits, when it is a piece of its own in the model. In the others the big lamps are always there, and dark until somebody has paid for them */ pod?: string;
 }
 
-/** A car without a line is not for sale. test/privateer checks that every car of the garage has one. */
-export const LINES: Partial<Record<CarId, Line>> = {
+/** Every car has a line but the three with the fans: the career is typed for those it knows, so that nobody asks it for another. */
+export const LINES: Record<RallyCar, Line> = {
   pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
   bull: { years: [1968, 1979], price: 2600, dear: 0.9, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
   bogey: { years: [1984, 1991], price: 2100, dear: 0.55, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
@@ -43,12 +43,14 @@ export const LINES: Partial<Record<CarId, Line>> = {
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
 };
-export const lineOf = (id: CarId): Line => LINES[id]!;
+export const lineOf = (id: RallyCar): Line => LINES[id];
+/** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */
+export const known = (id: unknown): id is RallyCar => (RALLY_CARS as readonly unknown[]).includes(id);
 
 /** what can be in the paper: every car players can see, and always the humble ones, or nobody could begin */
-export const forSale = (): CarId[] => CARS.filter(id => LINES[id] && (!CAR_SPEC[id].soon || LINES[id].humble));
+export const forSale = (): RallyCar[] => RALLY_CARS.filter(id => !CAR_SPEC[id].soon || LINES[id].humble);
 /** what is seen on the road: a car whose model does not exist yet borrows the body of the smallest that does */
-export const bodyOf = (id: CarId): CarId => (CAR_SPEC[id].soon ? (['dado', 'lama', 'vesper'] as const).find(b => !CAR_SPEC[b].soon) ?? id : id);
+export const bodyOf = (id: RallyCar): RallyCar => (CAR_SPEC[id].soon ? (['dado', 'lama', 'vesper'] as const).find(b => !CAR_SPEC[b].soon) ?? id : id);
 
 /** the garage is full with this many */
 export const ROOM = 6;

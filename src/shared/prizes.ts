@@ -19,7 +19,7 @@ export const cupOf = (car: CarId): CupId | null => CUPS.find(id => PRIZE[id] ===
 
 /** coins for a finish, by medal, and for a new best time on top */
 export const PAY = [1, 2, 3, 5] as const, BEST = 1;
-/** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All 360 in gold come to about what everything in the shop costs */
+/** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All of them in gold come to about what everything in the shop costs. The cars with the fans pay nothing: they are prizes themselves */
 export const CAR_PAY = [0, 1, 2, 3] as const;
 /** and for platinum, once on every stage: a little something, for nobody is told that it exists */
 export const PLATINUM_PAY = 5;
@@ -41,6 +41,10 @@ const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, poo: 10, shark: 10, rainbow: 10 };
 /** Won, never bought, and lent to nobody: the cars with the fans. There are no stronger engines for them either */
 export const WON: ReadonlySet<string> = new Set<Thing>(CARS.filter(id => CAR_SPEC[id].fan).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
+/** Two of the three nobody speaks of: one for platinum once round the island in a car without fans, one for platinum on every road there is, in any car. The third is what the Rally World Cup gives */
+export const secrets = (stages: readonly { id: string }[], real: (stage: string) => { platinum?: number; fair?: boolean } | null): CarId[] => { const lap = real('island-1'); return [...(lap?.platinum && lap.fair !== false ? ['midge' as const] : []), ...(stages.every(s => real(s.id)?.platinum) ? ['peregrine' as const] : [])]; };
+/** what such a prize is called where it is handed out */
+export const SECRET = 'A secret prize';
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)

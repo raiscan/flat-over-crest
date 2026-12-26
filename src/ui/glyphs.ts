@@ -3,7 +3,7 @@
  * All of it is inline SVG built from numbers, so it stays sharp from a phone to a 4K television.
  */
 
-import type { NoteMod, PaceNote } from '../contracts.ts';
+import type { CarId, NoteMod, PaceNote } from '../contracts.ts';
 import type { WeatherIcon } from './format.ts';
 import { s, svg } from './dom.ts';
 
@@ -442,6 +442,18 @@ export function thumb(up: boolean, cls = 'foc-thumb'): SVGSVGElement {
 /** what a medal is for: a road that runs to the horizon, or a car from the side */
 const FOR = { road: 'M45.5 45H54.5L66 79H34Z', car: 'M30 71V63L37 60L43 50H58L65 60L71 63V71H67A6.5 6.5 0 0 0 54 71H47A6.5 6.5 0 0 0 34 71Z' } as const;
 const stamp = (what: keyof typeof FOR, tone: string, gap: string): SVGElement[] => [s('path', { d: FOR[what], fill: tone }), what === 'road' ? s('path', { d: 'M49 48.5H51V54H49ZM48.6 58H51.4V64.5H48.6ZM48 69H52V76.5H48Z', fill: gap }) : s('path', { d: 'M36 71A4.6 4.6 0 1 0 45.2 71A4.6 4.6 0 1 0 36 71ZM56 71A4.6 4.6 0 1 0 65.2 71A4.6 4.6 0 1 0 56 71Z', fill: tone })];
+/** five blades round a hub, for the dial of the fans; it turns by itself in the style sheet */
+export const fanBlades = (): SVGSVGElement => svg('0 0 100 100', 'blades', s('circle', { cx: 50, cy: 50, r: 45, fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-opacity': 0.45 }),
+  s('g', { class: 'spin' }, ...[0, 72, 144, 216, 288].map(a => s('path', { d: 'M50 50C46 36 50 20 64 14C72 24 66 40 50 50Z', fill: 'currentColor', transform: `rotate(${a} 50 50)` })), s('circle', { cx: 50, cy: 50, r: 8, fill: 'currentColor' })));
+
+/** the three that nobody speaks of, seen from the side. In the dark until they are won: then only a question mark says that something is there */
+const DARK: Partial<Record<CarId, string>> = {
+  midge: 'M12 50C13 38 24 33 38 31C44 18 58 13 74 14C90 15 99 22 103 32C110 34 113 41 112 50Z', gale: 'M4 50C5 42 16 37 34 34C46 22 60 17 74 18C88 19 100 25 112 28L122 20L125 22L120 34C122 40 122 46 121 50Z',
+  peregrine: 'M2 50C6 44 22 41 40 38C50 26 60 20 72 21C84 22 92 30 104 32L110 12L126 10L120 34C122 40 121 46 119 50Z',
+};
+export const darkCar = (id: CarId, won = false): SVGSVGElement => svg('0 0 128 64', 'foc-dark' + (won ? ' won' : ''), s('path', { d: DARK[id] ?? DARK.gale!, fill: 'currentColor' }), ...[32, 96].map(cx => s('circle', { cx, cy: 50, r: 11, fill: 'currentColor', stroke: '#0c0f11', 'stroke-width': 3 })),
+  won ? null : s('text', { x: 68, y: 47, 'text-anchor': 'middle', 'font-size': 30, 'font-weight': 700, 'font-family': 'FOC Cond, sans-serif', fill: '#8b949b' }, document.createTextNode('?')));
+
 /** the medals as they are shown: platinum is a gold one for everything but the eye */
 export type Shown = 'platinum' | 'gold' | 'silver' | 'bronze';
 export const shownMedal = (r: { medal: Exclude<Shown, 'platinum'> | null; platinum?: number } | null): Shown | null => (r?.platinum ? 'platinum' : r?.medal ?? null);

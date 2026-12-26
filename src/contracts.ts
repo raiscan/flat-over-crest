@@ -252,6 +252,7 @@ export interface Controls {
   /** true only on the step the button goes down */
   shiftUp: boolean;
   shiftDown: boolean;
+  /** the button for whatever moves in the wind is held down (src/sim/aero.ts); without it: it is not */ aero?: boolean;
 }
 
 /**
@@ -311,8 +312,9 @@ export interface VehicleState {
   /** an electric car: what its motors do, 1 all the push they have .. -1 all they can put back into the battery. `rpm` is how fast they turn */
   power?: number;
   limiter: boolean;
-  /** the blade on the tail belongs up (src/gfx/popup.ts). The game says so for the player's own car, and only for the picture and the sound; nobody else does, and then it goes by the speed */
+  /** a blade or a wing on the tail that moves: it is up (src/sim/aero.ts). A ghost does not say, and then the picture goes by the speed (src/gfx/popup.ts) */
   blade?: boolean;
+  /** what its fans are set to: 1, .9, .8, .7, or 0 for off. A car without such a button: undefined */ fan?: number;
   /** -1 reverse, 0 neutral, 1..6 */
   gear: number;
   shifting: boolean;
@@ -503,6 +505,7 @@ export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id]
 /** all but the three with the fans: the ones that medals, rivals and tests go by */
 export type RallyCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine'>;
 export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan);
+/** whose fans can be turned up, down and off with the aero button (src/sim/aero.ts) */ export const DIAL: readonly CarId[] = ['midge', 'gale'];
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 

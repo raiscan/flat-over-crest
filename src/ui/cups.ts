@@ -1,9 +1,10 @@
 /** Coins and cups: the purse in the corner, the page with all the cups, and the moment a prize is unwrapped. */
 
-import { CAR_SPEC, FIRST, OPEN, type CarId, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, FIRST, OPEN, type CarId, type StageSpec } from '../contracts.ts';
 import { LEVELS, wonIn } from '../shared/career.ts';
 import { fetchBytes } from '../shared/files.ts';
-import { CUPS, CUP_PAY, PRIZE, gradeOf, type CupId, type Reward } from '../shared/prizes.ts';
+import { CUPS, CUP_PAY, PRIZE, SECRET, gradeOf, type CupId, type Reward } from '../shared/prizes.ts';
+import { prizeCar } from '../shared/rwc.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput } from './types.ts';
 import { plate } from './career.ts';
@@ -11,7 +12,7 @@ import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
 import { CUP_NAME, coins } from './format.ts';
-import { coin, icon, medalDisc, shownMedal, trophy } from './glyphs.ts';
+import { coin, darkCar, globe, icon, medalDisc, shownMedal, trophy } from './glyphs.ts';
 import { Shots } from './stages.ts';
 
 export const CUPS_CSS = css`
@@ -51,6 +52,8 @@ export const CUPS_CSS = css`
 .foc-cupcard.mine .prize { color: var(--good); }
 .foc-cups .foc-note { position: absolute; left: 0; bottom: 64u; font-size: 36u; color: var(--ink); max-width: 1500u; min-height: 0; }
 .foc.compact .foc-purse { font-size: 34u; margin: -6u 0 -4u; } .foc.compact .foc-coin { width: 30u; height: 30u; } .foc.compact .foc-menu .foc-purse { top: 50u; margin: 0; }
+.foc-secrets { position: absolute; right: 0; bottom: 54u; display: flex; gap: 14u; align-items: flex-end; } .foc-dark { width: 128u; height: 64u; color: #1b2126; filter: drop-shadow(0 0 1.5u #8b949b); } .foc-dark.won { color: var(--good); }
+.foc.compact .foc-secrets { bottom: 44u; gap: 8u; } .foc.compact .foc-dark { width: 84u; height: 42u; }
 .foc.compact .foc-cups .shelf { top: 64u; gap: 12u; } .foc.compact .foc-cupcard { height: 384u; }
 .foc.compact .foc-cupcard .place { height: 136u; } .foc.compact .foc-cupcard .car { height: 118u; } .foc.compact .foc-cupcard .big .foc-cup { width: 118u; height: 118u; margin-left: -59u; top: 34u; }
 .foc.compact .foc-cupcard .name { top: 164u; font-size: 29u; } .foc.compact .foc-cupcard .got { top: 202u; } .foc.compact .foc-cupcard .got > * { width: 46u; height: 46u; } .foc.compact .foc-cupcard .got.five > * { width: 26u; height: 26u; margin-top: 8u; }
@@ -72,6 +75,7 @@ export const CUPS_CSS = css`
 .foc-prize.open .won { opacity: 0; }
 .foc-prize .won .foc-cup { width: 430u; height: 430u; margin: 0 auto 30u; animation: foc-pop .8s cubic-bezier(.3,2.2,.5,1); filter: drop-shadow(0 0 60u rgba(255,201,60,.35)); }
 .foc-prize .won .foc-plate { width: 300u; height: 344u; margin: 0 auto 44u; animation: foc-pop .8s cubic-bezier(.3,2.2,.5,1); } .foc-prize .won .foc-plate b { font-size: 296u; } .foc-prize .won .foc-plate small { font-size: 44u; }
+.foc-prize .won .foc-dark { width: 620u; height: 310u; margin: 0 auto 30u; } .foc.compact .foc-prize .won .foc-dark { width: 340u; height: 170u; }
 .foc-prize .won p { font: 500 46u/1.2 'FOC Cond', sans-serif; letter-spacing: .04em; margin-top: 12u; }
 .foc-prize .show { position: absolute; left: 0; top: 96u; opacity: 0; transform: translateX(-60u); transition: opacity .4s ease .35s, transform .7s var(--ease) .35s; }
 .foc-prize.open .show { opacity: 1; transform: none; }
@@ -139,6 +143,7 @@ export class CupsScreen implements Screen {
   private prompts: Prompts;
   private purse: PurseTag;
   private note = h('p', 'foc-note rise');
+  /** three cars in the dark; what is won comes into the light */ private secrets = h('div', 'foc-secrets rise');
   private cards: { id: CupId; el: HTMLElement; cup: HTMLElement; got: HTMLElement; prize: HTMLElement }[];
   private index = 0;
   constructor(private ctx: Ctx) {
@@ -152,13 +157,13 @@ export class CupsScreen implements Screen {
       return { id, el, cup, got, prize };
     });
     const n = CUPS.length, shelf = h('div', 'shelf' + (n > 7 ? ' two' : n > 6 ? ' many' : ''), ...this.cards.map(c => c.el)); shelf.style.setProperty('--cols', String(n > 7 ? Math.ceil(n / 2) : n));
-    this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Main menu / Cups', this.purse.el), shelf, this.note, this.prompts.el));
+    this.el = h('div', 'foc-screen foc-cups', h('div', 'foc-shade full'), h('div', 'foc-safe', pageHead('Main menu / Cups', this.purse.el), shelf, this.note, this.secrets, this.prompts.el));
     this.refresh();
   }
   private medals(id: CupId) { return this.ctx.host.stages.filter(s => s.place === id).map(s => shownMedal(this.ctx.host.record(s.id))); }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Go there' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
-    const { purse } = this.ctx.host; this.purse.update();
+    const { purse } = this.ctx.host; this.purse.update(); clear(this.secrets); add(this.secrets, CARS.filter(id => CAR_SPEC[id].fan).map(id => darkCar(id, purse.owns(`car:${id}`))));
     for (const { id, el, cup, got, prize } of this.cards) {
       const car = PRIZE[id], grade = purse.cups[id], mine = car ? purse.has(`car:${car}`) : grade === 3; clear(cup); cup.appendChild(trophy(grade)); clear(got); clear(prize); toggle(el, 'mine', mine);
       add(got, id === 'all' ? FIRST.map(p => trophy(purse.cups[p])) : this.medals(id).map(m => medalDisc(m)));
@@ -212,6 +217,7 @@ export class PrizeScreen implements Screen {
     this.car = car ?? null; if (!car) { this.ctx.open(host.career.away !== null ? 'career' : 'menu'); return; }
     const id = CUPS.find(c => PRIZE[c] === car), level = wonIn(car), spec = CAR_SPEC[car], inside = host.career.away !== null;
     const [pic, head, line, label] = id ? [trophy(host.purse.cups[id]), CUP_NAME[id], 'You won it! And with it comes \u2026', 'Your new car!']
+      : spec.fan ? [...(car === prizeCar() ? [globe(), 'Rally World Cup'] as const : [darkCar(car), SECRET] as const), 'You won it! And with it comes \u2026', 'Your new car!'] as const
       : level ? [trophy(host.career.grade(level.rally.id)), level.rally.name, 'You won it! And the farmer has something for you \u2026', 'Your new car!'] : [plate(LEVELS[0]!), 'Your career', 'Every champion starts small \u2026', 'Your first car!'];
     this.words = [line, label]; clear(this.won); add(this.won, [pic, h('div', 'foc-h1', head), h('p', '', line)]);
     clear(this.show); add(this.show, [h('div', 'foc-label foc-shadow', label), h('b', '', spec.name), h('p', '', spec.line)]);
