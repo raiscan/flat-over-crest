@@ -29,11 +29,11 @@ const PLAN: Plan[] = [
   { name: 'Kirk Sands', sides: 'shore', near: [0.68, 0.75], tall: 0.8, half: 3.1, trees: 0.02, points: [[-3130, -3010, 420], [-2760, -3370, 700], [-2350, -3830, 260]] },
   { name: 'Duck Bridge', sides: 'village', near: [0.66, 0.66], tall: 1.1, half: 2.9, trees: 0.12, points: [[-2080, -3980, 62], [-1870, -3900, 52], [-1640, -4010, 95]] },
   { name: 'Elm Avenue', sides: 'avenue', near: [0.68, 0.68], tall: 1.35, half: 2.9, trees: 0.35, wind: [290, 18, 480, 860, 12], points: [[330, -3930, 220]] },
-  { name: 'Northport', sides: 'town', near: [1, 1], tall: 1.1, half: 3.4, trees: 0.03, points: [[700, -4010, 40], [760, -3800, 22], [1010, -3760, 19], [1060, -3960, 24], [1380, -3870, 45], [1520, -3600, 80]] },
-  { name: "Shepherd's Climb", sides: 'mountain', near: [0.8, 1.4], tall: 1.1, half: 3.1, trees: 0.05, wind: [205, 30, 75, 190, 21], points: [[1640, -3130, 14], [1290, -3330, 75], [980, -3120, 90], [900, -1300, 260]] },
+  { name: 'Northport', sides: 'town', near: [1, 1], tall: 1.1, half: 3.4, trees: 0.03, points: [[700, -4010, 47], [760, -3800, 27], [1010, -3760, 23], [1060, -3960, 29], [1380, -3870, 54], [1520, -3600, 88]] },
+  { name: "Shepherd's Climb", sides: 'mountain', near: [0.8, 1.4], tall: 1.1, half: 3.1, trees: 0.05, wind: [205, 30, 75, 190, 21], points: [[1640, -3130, 17], [1290, -3330, 75], [980, -3120, 90], [900, -1300, 260]] },
   { name: 'The Tops', sides: 'bare', near: [0, 0], tall: 0, half: 3.6, trees: 0, wind: [390, 34, 330, 720, 30], points: [[420, 1350, 300]] },
-  { name: 'The Plunge', sides: 'mountain', near: [0.85, 0.85], tall: 1.1, half: 3.5, trees: 0.0, wind: [430, 25, 420, 900, 41], points: [[1900, 2720, 62]] },
-  { name: 'Home Fields', sides: 'walls', near: [0.72, 0.72], tall: 1.4, half: 3, trees: 0.30, points: [[2080, 3000, 130], [2480, 3080, 62], [2640, 3420, 14.5], [2330, 3500, 160]] },
+  { name: 'The Plunge', sides: 'mountain', near: [0.85, 0.85], tall: 1.1, half: 3.5, trees: 0.0, wind: [430, 25, 420, 900, 41], points: [[1900, 2720, 72]] },
+  { name: 'Home Fields', sides: 'walls', near: [0.72, 0.72], tall: 1.4, half: 3, trees: 0.30, points: [[2080, 3000, 130], [2480, 3080, 70], [2640, 3420, 18], [2330, 3500, 160]] },
 ];
 /** which of the points in a winding stretch the winding leads to: the longest way of each */
 const straightest = (list: Point[], from: [number, number]) => { let best = 0, far = 0, [x, z] = from; list.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d > far) { far = d; best = i; } [x, z] = p; }); return best; };

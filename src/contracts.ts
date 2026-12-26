@@ -35,7 +35,7 @@ export const LOOKS = [
   'coast_sun', 'coast_gale',
   'lava_dusk', 'lava_ash',
   'outback_low', 'outback_dust',
-  'island_day',
+  'island_day', 'island_gold',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -166,6 +166,7 @@ export interface PropPlacement {
   /** for rivers of lava: half width and heat (0..1) at every point of the path */ wide?: number[];
   /** crowd size, random seed, height ... */
   n?: number;
+  /** crowd: the height they stand at, when it is not the ground: a row of a grandstand */ floor?: number;
   /** walls that hold a hillside: how tall at every point of the path, where `n` is what stops a car */ tall?: number[];
   seed?: number;
 }

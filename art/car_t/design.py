@@ -27,7 +27,7 @@ END = ahead(lambda x, z: -2.200 + .030 * ((x - .80) / .15) ** 2 + .10 * (z - .5)
 MOUTH_AT = (.450, .700, .548)                                                # middle of the mouth of a turbo: x, y, z
 nacelle = loft(-1.00, MOUTH_AT[1], Curve((.70, .450), (.45, .458), (.1, .492), (-.3, .560), (-1.0, .690)), Curve((.70, .152), (.5, .170), (.1, .188), (-.4, .170), (-1.0, .080)), Curve((.70, .700), (.5, .720), (.1, .750), (-.4, .778), (-1.0, .790)),
                Curve((.70, .548), (0, .540), (-1.0, .62)), Curve((.70, .396), (.5, .376), (.1, .345), (-.4, .36), (-1.0, .50)), nt=2, nb=2, cap=(.50, .020))
-slab = loft(-1.75, .90, 0, Curve((.9, .28), (.4, .56), (0, .72), (-.25, .66), (-.55, .33), (-.8, .262), (-1.75, .262)), .170, .145, FLOOR, nt=8, nb=8, cap=(.1, .3))
+slab = loft(-1.75, .90, 0, Curve((.9, .28), (.4, .56), (0, .72), (-.25, .66), (-.55, .33), (-.8, .262), (-1.75, .262)), .180, .158, FLOOR + .010, nt=8, nb=8, cap=(.1, .3))
 deck = loft(-2.05, -1.600, 0, .735, Curve((-1.6, .806), (-1.8, .816), (-2.05, .800)), Curve((-1.6, .778), (-2.05, .768)), Curve((-1.6, .752), (-1.8, .735), (-2.05, .728)), nt=8, nb=8, cap=(.01, .22))      # a bridge from flank to flank carries the ducktail; ahead of it one looks down between spine and flank onto the road
 FAN = (0, -2.060, .418, .225)                                               # x, y, z, radius of what turns
 _pod = loft(-2.400, -1.25, 0, Curve((-1.25, .20), (-1.6, .262), (-2.09, .264), (-2.4, .264)), Curve((-1.25, .62), (-1.6, .680), (-2.09, .682), (-2.4, .682)), .418, .154, nt=2, nb=2, cap=(.012, .40))
@@ -38,7 +38,7 @@ shell = loft(.790, 2.460, XW, Curve((2.46, .110), (2.3, .155), (2.0, .188), (1.4
              nt=Curve((2.46, 2.4), (2.0, 2.8), (1.75, 3.1), (1.42, 3.8), (1.1, 2.8), (.79, 2.2)), nb=Curve((2.4, 4), (1.42, 4), (1.0, 2.4)), cap=(.05, .10))      # its tip lies inside the wing; behind the wheel it ends in a point
 def FACE(x, y, z):
     """the outer side of a cowl: slightly hollow below a crease that climbs from the tip of the wing, past the lamp and over the wheel"""
-    zc = _crest(y) - .050 - .030 * step(1.6, 2.2, y); d = zc - z; return x - (.992 - .045 * step(2.05, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34))
+    zc = _crest(y) - .050 - .030 * step(1.6, 2.2, y); d = zc - z; return x - (.992 - .045 * step(2.05, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34)) - .3 * step(2.34, 2.50, y)
 def wing(x, y, z):
     """a blade: round in front, thin behind, swept back towards its ends"""
     u = (2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x) - y) / .200; t = .0205 - .0125 * step(-.35, 1.0, u); return np.sqrt(np.maximum(np.abs(u) * .200 - .200 + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .194 - .020 * u) ** 2) - t
@@ -74,7 +74,7 @@ def BORE(x, y, z): return np.maximum(np.hypot(x - MOUTH_AT[0], z - MOUTH_AT[2]) 
 def ENGINE(x, y, z): return box(x, y + 1.060, z - .860, .186, .430, .200, .045)      # one long window in the spine, over both rows of cylinders
 def DRUM(x, y, z): return np.maximum(np.hypot(x, z - FAN[2]) - FAN[3] - .014, y + 1.80)
 def REAR_WELL(x, y, z): return np.maximum(np.hypot(y + YW, z - RT) - RA, .636 - x)
-def FRONT_WELL(x, y, z): return np.maximum(np.hypot(y - YW, z - RT - .012) - RF, .30 - x)
+def FRONT_WELL(x, y, z): return np.maximum(np.minimum(np.hypot(y - YW, z - RT - .012) - RF, np.maximum(np.abs(y - YW) - RF + .003, z - RT)), .30 - x)      # below the middle of the wheel its walls stand upright
 def cover(x, y, z): return carve(front(x, y, z), FRONT_WELL(x, y, z), .014)
 def F(x, y, z): return np.minimum(carve(whole(x, y, z), REAR_WELL(x, y, z), .018), cover(x, y, z))
 
@@ -98,6 +98,7 @@ def body(h):
 
 
 # ------------------------------------------------------------------ what is bolted on
+def turnback(U, k, i, up): p = np.array(U[k][i]); return p + .0022 * np.array([0, -np.sin(up), -np.cos(up)])      # a point just off the underside
 def ducktail(up):
     """the blade, lying in its recess or turned up about its front edge; its underside has a colour of its own"""
     T, U = [], []
@@ -107,17 +108,18 @@ def ducktail(up):
             d = k * edge(x); h = .055 * max(0, (k - .50) / .50) ** 2; thick = .029 * (1 - .70 * k); c, w = np.cos(up), np.sin(up); turn = lambda a, b: (x, HINGE[0] - .003 + a * c + b * w, HINGE[1] + crown(x) - a * w + b * c); t.append(turn(-d, h - FALL * d)); u.append(turn(-d, h - FALL * d - thick))
         T.append(t); U.append(u)
     top, under = rings(T[::-1], closed=False), rings(U, closed=False); rim = lambda i: rings([[r[i] for r in T], [r[i] for r in U]], closed=False); back = rings([T[-1], U[-1]], closed=False); front = rings([T[0], U[0]], closed=False)
-    return [top, rim(0), rim(-1), back, front], [under]
+    lit = rings([[turnback(U, k, i, up) for i in range(6, 59)] for k in (-5, -4)], closed=False)      # along its edge a narrow brake lamp: it is up whenever the car brakes
+    return [top, rim(0), rim(-1), back, front], [under], [lit]
 
 
 def bits():
     P = {}; add = lambda k, *m: P.setdefault(k, []).extend(m); up = OPEN if os.environ.get('UP') else 0
     wheels(add, XW, YW, RT, TW, *RIMS)
-    ring, turning = fan(*FAN, 13, .5); add('body/metal_dark', ring); add('fan/cage/gold', *turning); a, b = ducktail(up); add('spoiler/paint', *a); add('spoiler/accent', *b)
+    ring, turning = fan(*FAN, 13, .5); add('body/metal_dark', ring); add('fan/cage/gold', *turning); a, b, c = ducktail(up); add('spoiler/paint', *a); add('spoiler/accent', *b); add('spoiler/lamp_brake', *c)
     # turbos: a bright lip, and deep in the mouth the wheel that packs the air
     mx, my, mz = MOUTH_AT; lip = lathe([(.150 + .0135 * np.cos(t), .0135 * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 15)], (mx, my - .006, mz), 1, 56); add('body/metal_bright/chrome', twin(lip)); _, w = fan(mx, my - .175, mz, .124, 11, .85); add('turbo_?/cage/gold', *map(twin, w)); add('turbo_?/metal_bright/chrome', twin(lathe([(.0004, .082), (.012, .076), (.026, .052), (.036, .020), (.040, -.02)], (mx, my - .175, mz), 1, 28)))
     # the engine: ten cylinders in two rows under red covers, sunk into the spine
-    zt = lambda y: float(TOPLINE(.112, y)) - .024; sec = [(.058 * np.sign(np.cos(t)) * abs(np.cos(t)) ** .55, .046 * np.sign(np.sin(t)) * abs(np.sin(t)) ** .55) for t in np.linspace(0, 2 * np.pi, 25)[:-1]]
+    zt = lambda y: float(TOPLINE(.112, y)) - .048; sec = [(.058 * np.sign(np.cos(t)) * abs(np.cos(t)) ** .55, .046 * np.sign(np.sin(t)) * abs(np.sin(t)) ** .55) for t in np.linspace(0, 2 * np.pi, 25)[:-1]]
     add('body/caliper/red', twin(rings([[(.112 + p * k, y, zt(y) - .040 + q * k) for p, q in sec] for y, k in [(-.655, .90), (-.668, 1.0), (-1.452, 1.0), (-1.465, .90)]], caps=True)))
     for k in range(5): y = -.735 - .163 * k; add('body/trim', twin(lathe([(.0185, -.012), (.0185, .012), (.012, .017), (.0004, .018)], (.112, y, zt(y) + .006), 2, 20))); add('body/metal_bright/chrome', twin(tube([(.166, y, zt(y) - .045), (.182, y, zt(y) - .040), (.190, y, zt(y) - .062), (.190, y, .70)], .0125, 10)))
     add('body/metal_dark', tube([(0, -.68, zt(-.70) - .030), (0, -.72, zt(-.72) - .022), (0, -1.40, zt(-1.40) - .022), (0, -1.44, zt(-1.42) - .030)], (.018, .034, .034, .018), 20)); add('body/cage/gold', *[twin(tube([(.010, y, zt(y) - .012), (.050, y, zt(y) + .004), (.082, y, zt(y) - .020)], .0135, 10)) for y in [-.735 - .163 * k for k in range(5)]])
@@ -144,7 +146,10 @@ def TOPLINE(x, y):
     zs = np.linspace(.55, 1.05, 501); f = needle(np.full(501, float(x)), np.full(501, float(y)), zs); return zs[np.where(f < 0)[0][-1]]
 
 
-PLAN = lambda x, y, z, n: y > .78 and (x > .42 or z < .27 and y > 1.9) and n < .72      # the wing and the cowls are painted from above, but for their outer sides
+PLAN = lambda part, x, y, z, n: n < .72 if part == 'bumper_F' else y > .62 and x < .42      # wing and cowls from above, but for their outer sides; the needle all round
+HALF, BARE = 'bumper_F', True
+PLAIN = lambda part, x, y, z: part == 'body' and y < -1.90 and x < .66      # below the ducktail
+LIFTS = ('spoiler',)                                                        # lies flat in the model and stands up in the game: no shade is baked into it
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""

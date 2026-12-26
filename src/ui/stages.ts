@@ -2,7 +2,7 @@
 
 import { CAR_SPEC, FIRST, OPEN, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import type { NavInput, StagePreview, StartOptions } from './types.ts';
-import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
+import { Prompts, cycle, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { add, clear, h, toggle } from './dom.ts';
 import { lookOf } from './portrait.ts';
@@ -132,12 +132,13 @@ export function wantGhost(on: boolean): void {
   try { localStorage.setItem(GHOST_KEY, on ? '1' : '0'); } catch { /* not kept, no harm */ }
 }
 
-const FOE_KEY = 'foc.ui.foe', lapOf = (p: PlaceId) => !!factsOf(p)?.lap;
+const FOE_KEY = 'foc.ui.foe', lapOf = (p: PlaceId) => factsOf(p)?.lap;
 let foe: Foe | null = null;
 /** the page is about a race against somebody, not about the clock; and who it is */
 export const rivalry = {
   on: false,
   /** a lap asks by itself whether one wants to hunt somebody down */ hunt: false,
+  /** or whether one wants to be alone with the evening sun: the same road and the same times under another sky */ dusk: false,
   /** who drives against the player on this road, if anybody */
   against(spec: StageSpec): string | undefined { return this.on || this.hunt && lapOf(spec.place) ? this.who.name : undefined; },
   get who(): Foe {
@@ -179,6 +180,9 @@ export class Shots {
     }, () => { this.els.forEach(e => toggle(e, 'on', false)); });
   }
 }
+
+/** a lap: alone, alone in the evening, or behind somebody */
+const WAYS: readonly number[] = [0, 1, 2];
 
 export class StagesScreen implements Screen {
   readonly el: HTMLElement;
@@ -231,16 +235,17 @@ export class StagesScreen implements Screen {
     this.refresh();
   }
   private stagesOf(place: PlaceId): StageSpec[] { return this.ctx.host.stages.filter(st => st.place === place); }
+  private evening: StageSpec | null = null;
   private current(): StageSpec | null {
     const list = this.stagesOf(OPEN[this.placeIdx]);
-    return list[Math.min(this.stageIdx, list.length - 1)] ?? null;
+    const spec = list[Math.min(this.stageIdx, list.length - 1)] ?? null, dusk = spec && lapOf(spec.place)?.dusk; return spec && dusk && rivalry.dusk && !rivalry.against(spec) ? this.evening ??= { ...spec, look: dusk } : spec;
   }
   place(): PlaceId | null { return OPEN[this.placeIdx]; }
   /** somebody else will be on this road */
   private get race(): boolean { const spec = this.current(); return spec ? !!rivalry.against(spec) : rivalry.on; }
   refresh(): void {
     const { race } = this;
-    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Rival' : 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
+    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Change' : 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
     clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Main menu / Race' : 'Main menu / Rally'));
@@ -270,6 +275,8 @@ export class StagesScreen implements Screen {
     this.ctx.host.screenChanged('stages', OPEN[i]);
     this.show();
   }
+  /** the three ways to take on a lap */
+  private take(way: number): void { rivalry.hunt = way === 2; rivalry.dusk = way === 1; this.show(); this.ctx.look(); }
   private setUp(): void { this.ctx.host.sound('select'); this.ctx.open('setup', true); }
   private another(): void { this.ctx.host.sound('move'); rivalry.next(); this.show(); this.ctx.look(); }
   /** round from a lot of help to none; the words say what the car will do */
@@ -284,9 +291,9 @@ export class StagesScreen implements Screen {
     toggle(this.them, 'on', race); this.refresh();
     clear(this.tabs); clear(this.facts); clear(this.times); clear(this.cap);
     // one long lap has no second stage beside it, but there may be somebody to catch
-    if (lapOf(place)) for (const hunt of rivalry.on ? [true] : [false, true]) {
-      const b = h('button', 'foc-tab' + (hunt === race ? ' on' : ''), hunt ? `Catch ${rivalry.who.name}` : 'On your own'); b.type = 'button';
-      b.addEventListener('click', () => { rivalry.hunt = hunt; this.show(); this.ctx.look(); }); this.tabs.appendChild(b);
+    if (lapOf(place)) for (const way of rivalry.on ? [2] : WAYS) {
+      const b = h('button', 'foc-tab' + (way === (race ? 2 : rivalry.dusk ? 1 : 0) ? ' on' : ''), way === 2 ? `Catch ${rivalry.who.name}` : way ? 'In the evening' : 'On your own'); b.type = 'button';
+      b.addEventListener('click', () => this.take(way)); this.tabs.appendChild(b);
     }
     else this.stagesOf(place).forEach((st, k) => {
       const b = h('button', 'foc-tab' + (k === this.stageIdx ? ' on' : ''), h('i', '', 'Stage ' + (k + 1)), st.name);
@@ -353,7 +360,7 @@ export class StagesScreen implements Screen {
       case 'up': this.setPlace(this.placeIdx - 1); break;
       case 'down': this.setPlace(this.placeIdx + 1); break;
       case 'left': case 'right':
-        if (lapOf(OPEN[this.placeIdx]) && !rivalry.on) { this.ctx.host.sound('move'); rivalry.hunt = !rivalry.hunt; this.show(); this.ctx.look(); }
+        if (lapOf(OPEN[this.placeIdx]) && !rivalry.on) { this.ctx.host.sound('move'); this.take(cycle(WAYS, rivalry.hunt ? 2 : rivalry.dusk ? 1 : 0, input === 'left' ? -1 : 1)); }
         else if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
         break;
       case 'tabL': this.setUp(); break;

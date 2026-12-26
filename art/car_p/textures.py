@@ -60,7 +60,7 @@ def cloud(w, h, cells, seed):
 # ------------------------------------------------------------------ the charts of the body
 class Chart:
     """car metres to atlas pixels for one view; paste() keeps the art upright in that view"""
-    F = dict(R=LY.uv_right, L=LY.uv_left, T=LY.uv_top, F=LY.uv_front, B=LY.uv_rear); TURN = dict(R=0, L=0, F=-90, B=-90, T=-90)      # on the roof: to be read from behind
+    F = dict(R=LY.uv_right, L=LY.uv_left, T=LY.uv_top, F=LY.uv_front, B=LY.uv_rear, H=getattr(LY, 'uv_half', None)); TURN = dict(R=0, L=0, F=-90, B=-90, T=-90, H=-90)      # on the roof: to be read from behind
     def __init__(s, k): s.k = k
     def pt(s, a, b): u, v = s.F[s.k](a, b); return u * N, (1 - v) * N
     def paste(s, canvas, art, a, b, w=None, h=None, rot=0):

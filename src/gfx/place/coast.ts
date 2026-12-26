@@ -11,9 +11,12 @@ export const LANE = `${COMMON_HEAD}
 float bareRock = 0.0, bareSand = 0.0;
 #ifdef SMOOTH
 float bareYard = 0.0, barePath = 0.0;
+#define KERBED (1.0 - smoothstep(0.42, 0.58, canopy)) /* at a footpath the tar ends in a straight line */
+#else
+#define KERBED 1.0
 #endif
 void coastWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wetMask, float canopy, float rocky, float growth, vec3 N, vec3 world, float n1, float n2, float n3) {
-  vec2 xz = world.xz; float up = world.y, grain = vnoise(xz * 6.3) - 0.5, edge = e + (n2 - 0.5) * 0.60 + (n1 - 0.5) * 0.35 + grain * 0.22, road = d > 99.0 || d < -99.0 ? 0.0 : 1.0 - smoothstep(-0.12, 0.05, edge);
+  vec2 xz = world.xz; float up = world.y, grain = vnoise(xz * 6.3) - 0.5, edge = e + ((n2 - 0.5) * 0.60 + (n1 - 0.5) * 0.35 + grain * 0.22) * KERBED + 0.03 * (1.0 - KERBED), road = d > 99.0 || d < -99.0 ? 0.0 : 1.0 - smoothstep(-0.12, 0.05, edge);
   // tar crumbles towards the sides; turf creeps in from there and stands between the wheel tracks
   float turf = smoothstep(0.20, 0.58, growth + (n2 - 0.5) * 0.45 + grain * 0.5), side = smoothstep(-0.85, 0.0, e + (n1 - 0.5) * 1.4 + (n2 - 0.5) * 0.9 + grain * 0.4), worn = max(max(side * 0.95, smoothstep(0.62, 0.80, n2 * 0.7 + n1 * 0.3) * 0.35), 0.8 * smoothstep(0.02, 0.24, growth));
 #ifdef SMOOTH
@@ -78,7 +81,7 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 export const BIG = { lighthouse: 6000, keeper: 2600, whitewall: 900, pier: 2000, wreck: 1800, barn: 1500, cabin: 1500, cottage1: 1700, cottage2: 1700, quayhouse0: 1700, quayhouse1: 1700, quayhouse2: 1700, fisher0: 1300, fisher1: 1300, fisher2: 1300 };
 
 /** top of a chimney in each kind of house, in metres of its model (art/place_coast/props.py) */
-export const CHIMNEY: Record<string, [number, number, number]> = { cabin: [4.96, 6.2, 0.22], cottage1: [5.5, 6.5, 0.22], cottage2: [-4.46, 6.4, 0.22], quayhouse0: [3.36, 8.9, 0.22], quayhouse1: [-2.76, 9.2, 0.22], quayhouse2: [3.96, 8.8, 0.22], keeper: [4.1, 5.6, 0] };
+export const CHIMNEY: Record<string, [number, number, number]> = { cabin: [4.96, 6.2, 0.22], cottage1: [5.5, 6.5, 0.22], cottage2: [-4.46, 6.4, 0.22], quayhouse0: [3.36, 8.9, 0.22], quayhouse1: [-2.76, 9.2, 0.22], quayhouse2: [3.96, 8.8, 0.22], terrace0: [6.71, 9.15, 0.22], terrace1: [-2.35, 9.15, 0.22], pub: [-5.8, 9.65, 0.22], keeper: [4.1, 5.6, 0] };
 
 /** High cliffs over the Atlantic: how it looks */
 export const coast: LaterLook = {
@@ -104,6 +107,7 @@ export const coast: LaterLook = {
     if (p.path) { // a low white wall, in pieces from point to point
       for (let j = 0; j + 5 < p.path.length; j += 3) { const [x, y, z, u, v, w] = p.path.slice(j, j + 6); add(p.type, (x + u) / 2, (y + v) / 2, (z + w) / 2, Math.atan2(z - w, u - x), rng.next(), Math.hypot(u - x, w - z) + 0.03, 1, 1, v - y); } return;
     }
+    if (p.type === 'bunting') { add(p.type, p.x, p.y, p.z, p.yaw, rng.next(), p.n! / 13); return; } // the model spans thirteen metres
     add(p.type, p.x, p.y, p.z, p.yaw, rng.next(), 1, 1, 1, 0, p.n === 1 ? Motion.Afloat : Motion.Still);
   },
   extras: r => [new Seaside(r, {
