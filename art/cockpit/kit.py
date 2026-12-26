@@ -4,7 +4,7 @@ import bpy, bmesh, math
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
-from builder import RX, RY, RZ, T, align_z, MB
+from builder import RX, RY, RZ, T, Z2Y, align_z, MB
 from common import get_mat
 import body
 TAU = 2 * math.pi; rad = math.radians
@@ -255,10 +255,10 @@ def vent(b, M, r=.036, ring='bronze', slats=5):
     b.box((.0045, r * 1.5, .004), M @ T(0, 0, .006), 'metal_bright', bevel=.001, seg=1).pal(MP[ring]); return b.sphere(.0055, M @ T(0, 0, .009), 'metal_bright', u=10, v=6).pal(MP[ring])
 
 
-def bucket(b, x, mid, side, pipe, ulen_mid=.55, shell=None):
+def bucket(b, x, mid, side, pipe, ulen_mid=.55, shell=None, K=None):
     """A bucket seat in one swing: cushion, back, low head; padded middle, rolled bolsters, piping, slots for the belts, hard shell behind.
-    mid, side: strips of the picture `interior`; pipe, shell: plain colours."""
-    K = [(.050, .405, .188, .026), (.000, .425, .200, .055), (-.150, .395, .208, .080), (-.330, .372, .205, .092), (-.425, .410, .200, .100), (-.475, .530, .200, .105), (-.510, .700, .212, .110), (-.545, .860, .220, .092), (-.572, .965, .200, .055), (-.590, 1.030, .150, .028), (-.602, 1.085, .124, .016), (-.606, 1.112, .100, .008)]
+    mid, side: strips of the picture `interior`; pipe, shell: plain colours; K: its line from the knees to the head, as (y, z, half width, height of the bolsters)."""
+    K = K or [(.050, .405, .188, .026), (.000, .425, .200, .055), (-.150, .395, .208, .080), (-.330, .372, .205, .092), (-.425, .410, .200, .100), (-.475, .530, .200, .105), (-.510, .700, .212, .110), (-.545, .860, .220, .092), (-.572, .965, .200, .055), (-.590, 1.030, .150, .028), (-.602, 1.085, .124, .016), (-.606, 1.112, .100, .008)]
     q = smooth(K, 19); n = len(q); F = []
     for i in range(n):
         d = q[min(i + 1, n - 1)] - q[max(i - 1, 0)]; L = math.hypot(d[0], d[1]); F.append((Vector((x, q[i][0], q[i][1])), Vector((0, d[1] / L, -d[0] / L)), q[i][2], q[i][3]))
@@ -273,6 +273,26 @@ def bucket(b, x, mid, side, pipe, ulen_mid=.55, shell=None):
     k = min(range(n), key=lambda i: abs(q[i][1] - .945) + (0 if i > n // 2 else 9)); f = F[k]
     for sx in (-1, 1):
         G = frame(Vector((1, 0, 0)), f[1].cross(Vector((1, 0, 0))), f[1], at(f, sx * .37, f[3] * .05)); slab(b, G, rounded(.066, .030, .010), -.002, .0045, 'interior', pipe, bevel=.002); plate(b, G, .050, .014, DP['black'] + DP['black'], z=.0050)
+    return b
+
+
+def figure(b, x, hip, sh, head, elbow, hand, knee, foot, strap, SPAL, driver=True, thick=1.0):
+    """somebody in overalls with belts and helmet. hip, sh(oulders), head: in the middle of the body; elbow, hand, knee, foot, strap (where the belt comes from): of the right side, x from the middle"""
+    side = lambda s2, p: Vector((x + s2 * p[0], p[1], p[2])); su = SPAL['suit']; wide = 0.180 * thick
+    b.tube([hip + Vector((0, 0.02, -0.02)), hip + Vector((0, -0.04, 0.16)), (hip + sh) / 2 + Vector((0, 0, 0.06)), sh + Vector((0, 0.0, -0.03)), sh + Vector((0, 0.03, 0.05))], 1.0, 'suit', segs=14, squash=(wide, 0.112), scale=[0.9, 0.95, 1.0, 1.04, 0.6]).pal(su)
+    b.tube([sh + Vector((0, 0.04, 0.04)), head + Vector((0, 0.0, -0.10))], 0.056, 'suit', segs=10).pal(SPAL['red' if not driver else 'black'])
+    Mh = T(head) @ RX(-0.05); b.sphere(1.0, Mh, 'helmet', u=24, v=14, scale=(0.126, 0.146, 0.136))                                                                      # helmets with a wide dark visor and a small peak
+    def shell(az, el, k): a_, e_ = rad(az), rad(el); return Mh @ Vector((0.126 * k * math.sin(a_) * math.cos(e_), 0.146 * k * math.cos(a_) * math.cos(e_), 0.136 * k * math.sin(e_)))
+    hi = lambda q: 21 - 9 * abs(q) ** 3; lo = lambda q: -13 + 7 * abs(q) ** 3; qs = np.linspace(-1, 1, 15); b.grid([[shell(78 * q, lo(q) + (hi(q) - lo(q)) * t, 1.012) for q in qs] for t in np.linspace(0, 1, 5)], 'visor').orient_last(lambda c: c - head)
+    rim_ = [shell(78 * q, hi(q), 1.010) for q in qs] + [shell(78 * q, lo(q), 1.010) for q in qs[::-1]]; b.tube(rim_ + rim_[:1], 0.0030, 'trim', segs=5, caps=False); b.grid([[shell(62 * q, hi(q) + 4, 1.0) + Vector((0, d * (1 - q * q) ** 0.5, d * 0.12)) for q in qs] for d in (0.0, 0.028, 0.052)], 'trim').orient_last(lambda c: Vector((0, 0, 1)))
+    for w0, w1, c in ((-4.5, 4.5, 'red'),):                                      # a stripe over the crown
+        b.grid([[shell(0, e, 1.006) + (Mh.to_3x3() @ Vector((dx, 0, 0))) for dx in (-0.016, 0.0, 0.016)] for e in range(30, 178, 12)], 'suit').orient_last(lambda c: c - head).pal(SPAL['red' if driver else 'suit'])
+    for s2 in (-1, 1):
+        el, ha = side(s2, elbow), side(s2, hand); shj = sh + Vector((s2 * wide, 0.01, -0.015))
+        b.tube([shj, (shj + el) / 2 + Vector((s2 * 0.01, 0, 0)), el], 0.051, 'suit', segs=10, scale=[1.1, 1.0, 0.9]).pal(su); b.tube([el, (el + ha) / 2, ha - (ha - el).normalized() * 0.05], 0.044, 'suit', segs=10, scale=[1.0, 0.9, 0.78]).pal(su); b.sphere(1.0, T(ha), 'interior', u=10, v=8, scale=(0.040, 0.052, 0.047)).pal(IP['tan'])
+        hj = hip + Vector((s2 * 0.092, 0.0, 0.0)); kn, fo = side(s2, knee), side(s2, foot); b.tube([hj, (hj + kn) / 2, kn], 0.076, 'suit', segs=10, scale=[1.1, 1.0, 0.82]).pal(su); b.tube([kn, (kn + fo) / 2, fo], 0.060, 'suit', segs=10, scale=[1.0, 0.88, 0.72]).pal(su); b.box((0.082, 0.10, 0.19), T(fo + Vector((0, 0.03, 0.03))) @ RX(-0.6), 'suit', bevel=0.02).pal(SPAL['black'])
+        buckle = hip + Vector((0, 0.11, 0.075)); b.tube([side(s2, strap), sh + Vector((s2 * 0.075, 0.0, 0.085)), sh + Vector((s2 * 0.07, 0.112, -0.03)), (hip + sh) / 2 + Vector((s2 * 0.05, 0.127, 0.03)), buckle], 1.0, 'harness', segs=6, squash=(0.024, 0.004)); b.tube([buckle, hip + Vector((s2 * 0.13, 0.085, 0.04)), hip + Vector((s2 * 0.210, -0.06, -0.06))], 1.0, 'harness', segs=6, squash=(0.024, 0.004))
+    b.cyl(0.028, 0.028, 0.02, T(hip + Vector((0, 0.115, 0.075))) @ Z2Y, 'metal_bright', segs=10)
     return b
 
 

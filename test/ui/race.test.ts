@@ -5,7 +5,9 @@ import { FOES } from '../../src/shared/foes.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import { ResultsScreen } from '../../src/ui/race.ts';
+import { CupsScreen, PrizeScreen } from '../../src/ui/cups.ts';
 import { MainMenu } from '../../src/ui/menus.ts';
+import { ShopScreen } from '../../src/ui/shop.ts';
 import { StagesScreen, rivalry } from '../../src/ui/stages.ts';
 import type { ResultsData } from '../../src/ui/types.ts';
 
@@ -61,4 +63,11 @@ test('platinum: not a word of it before somebody has it, and then like the other
   page.show({ ...run, time: 145, previousBest: 140, platinum: { time: 141, first: false } }); expect(told(page)).not.toContain('secret'); expect(told(page)).toContain('Platinum2:21.00'); expect(page.says()[0]).toBe('Gold'); // won before; this time it was gold
   const list = (real: boolean, won: boolean) => { s.real = real; rivalry.on = false; const stages = new StagesScreen({ ...ctx, host: { ...host, record: (id: string) => id === 'glen-1' ? { best: 140, medal: 'gold', splits: [], ...(won && { platinum: 141 }) } : null } } as unknown as Ctx, () => {}); stages.refresh(); stages.enter(); s.real = false; return told(stages); };
   expect(list(true, false)).not.toMatch(/platinum/i); expect(list(true, true)).toContain('Platinum2:21.00'); expect(list(true, true)).not.toContain('Bronze'); expect(list(true, false)).toContain('Bronze'); expect(list(false, true)).not.toContain('2:21.00'); // its time is one for real cars
+});
+
+test('three cars in the dark: not a name before they are won, no price and no engine for them, and then the curtain', () => {
+  const mine = new Set<string>(), purse = { ...host.purse, fresh: [] as string[], owns: (t: string) => mine.has(t), has: () => true }, c = { ...ctx, host: { ...host, purse, medals: undefined } } as unknown as Ctx, cups = new CupsScreen(c), names = /Midge|Gale|Peregrine|Thimble|Updraught|Fairweather/;
+  cups.enter(); expect(told(cups).match(/\?/g)).toHaveLength(3); expect(told(cups)).not.toMatch(names); mine.add('car:midge'); cups.enter(); expect(told(cups).match(/\?/g)).toHaveLength(2);
+  for (const [id, head] of [['midge', 'A secret prize'], ['peregrine', 'A secret prize'], ['gale', 'Rally World Cup']] as const) { purse.fresh = [id]; const page = new PrizeScreen(c); page.enter(); expect(told(page)).toContain(head); expect(page.says()).toEqual(['You won it! And with it comes \u2026']); page.leave(); }
+  const was = s.car; s.car = 'midge'; const shop = new ShopScreen(c); shop.enter(); expect(told(shop)).toContain('There is no stronger engine than this one.'); shop.nav('right'); expect(s.cars.midge.fit.engine).toBe(0); expect(shop.says()[1]).toBe('Normal'); s.car = was;
 });

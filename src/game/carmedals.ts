@@ -2,7 +2,7 @@
  * Medals for every car on every fixed stage but the lap of the island, beside those of the stages: not how quick somebody was, but how well they drove THIS car here. So a slow van can have
  * gold as well. One collection, whether "Real cars" was on or not: a gold is a gold. No cup and no car depends on them; twenty golds bring that car a sticker.
  */
-import { CARS, type CarId, type StageData, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, type CarId, type StageData, type StageSpec } from '../contracts.ts';
 import { CAR_PACE } from '../shared/carpace.ts';
 import { CAR_PAY, gradeOf, type Grade } from '../shared/prizes.ts';
 import { MEASURED } from '../stage/stages.ts';
@@ -65,7 +65,7 @@ export class CarMedals {
   finish(car: CarId, spec: StageSpec, time: number, real: boolean): CarMedal | null {
     const medals = carTimes(spec, car, real); if (!medals) return null;
     this.look(); const had = this.grade(car, spec.id), golden = this.golden(car), medal = this.note(car, spec, time, real), now = this.grade(car, spec.id); this.save();
-    return { car, medal, medals, best: MEDAL[now]!, coins: CAR_PAY[now] - CAR_PAY[had], golden: this.golden(car) && !golden };
+    return { car, medal, medals, best: MEDAL[now]!, coins: CAR_SPEC[car].fan ? 0 /* it is a prize itself */ : CAR_PAY[now] - CAR_PAY[had], golden: this.golden(car) && !golden };
   }
 
   reset(): void { this.marks = {}; this.all.clear(); this.save(); }

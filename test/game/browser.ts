@@ -116,7 +116,11 @@ async function run(): Promise<Record<string, unknown>> {
   tap('Enter');
   await until(() => g.state.screen === 'who', 'The first start did not ask who is driving');
   tap('ArrowDown'); tap('Enter');
-  await until(() => g.state.screen === 'menu', 'Keyboard did not answer the first question');
+  await until(() => ['menu', 'present'].includes(g.state.screen), 'Keyboard did not answer the first question');
+  if (g.state.screen === 'present') { // at Christmas something lies there first
+    tap('Escape'); await until(() => !!document.querySelector('.foc-present.open'), 'The present did not open'); tap('Escape');
+    await until(() => g.state.screen === 'menu', 'The present did not lead to the menu');
+  }
   check(JSON.parse(localStorage.getItem('foc.v1.settings')!).help === 'light', 'The answer about the driver was not kept');
   tap('Enter'); check(g.state.screen === 'stages', 'Rally did not open the stages');
   tap('Enter'); check(g.state.screen === 'ready', 'The page before the road did not come up');
@@ -219,6 +223,7 @@ async function run(): Promise<Record<string, unknown>> {
   press('.foc-results', /again/i); await until(() => g.state.screen === 'drive', 'Try again did not start the stage');
   g.skipCountdown(); await manualFrames(() => flush(1000 / 60, 3));
   check(!!g.state.scene.ghost, 'The first run did not come back as a ghost');
+  await manualFrames(() => flush(1000 / 60, 60)); // this run is the next ghost, and has to be longer than the look at it below
   g.finish(); check(g.state.screen === 'results', 'The run did not end');
   press('.foc-results', /next/i);
   await until(() => g.state.screen === 'ready', 'Next stage did not lead to the page before the road');
@@ -251,6 +256,7 @@ async function run(): Promise<Record<string, unknown>> {
   return { titleMs, raceTime, crossings, heaps, gameFrameMedian: measured[Math.floor(measured.length * 0.5)],
     gameFrameP95: measured[Math.floor(measured.length * 0.95)], samples: measured.length, next: 'glen-2', random: g.state.stage?.id };
 }
-window.addEventListener('error', e => void send('/progress', String(e.error?.stack ?? e.message)));
+/** Firefox leaves the message out of the stack */ const told = (e: any) => { const what = String(e), way = String(e?.stack ?? ''); return way.includes(what) ? way : `${what}\n${way}`; };
+window.addEventListener('error', e => void send('/progress', told(e.error ?? e.message)));
 void run().then(result => send('/result', JSON.stringify({ ok: true, ...result })), error =>
-  send('/result', JSON.stringify({ ok: false, error: String(error.stack ?? error) })));
+  send('/result', JSON.stringify({ ok: false, error: told(error), at: { screen: window.game?.state.screen, phase: window.game?.state.phase, ready: window.game?.state.ready, stage: window.game?.state.stage?.id, seconds: Math.round(performance.now() / 1000) } })));

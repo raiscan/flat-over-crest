@@ -77,6 +77,7 @@ interface Shelf {
   /** what has to be bought for it; null: free */ thing: (i: number, x: Settings) => Thing | null;
   get: (x: Settings) => number; set: (x: Settings, i: number) => void;
   /** can be seen on the car before it is paid for */ shows?: boolean;
+  /** how many of them there are for this car, when not all */ only?: (x: Settings) => number;
 }
 const golden = (x: Settings) => CAR_SPEC[x.car].paint !== 'colours';
 const SHELVES: Shelf[] = [
@@ -85,7 +86,7 @@ const SHELVES: Shelf[] = [
     { word: 'Strong', note: 'More push.', pic: () => enginePic(1) },
     { word: 'Super', note: 'A lot more push!', pic: () => enginePic(2) },
     { word: 'Rocket', note: 'Hold on tight!', pic: () => enginePic(3) },
-  ], thing: (i, x) => (i ? `engine:${x.car}:${i as 1 | 2 | 3}` : null), get: x => x.cars[x.car].fit.engine, set: (x, i) => { x.cars[x.car].fit.engine = i as 0 | 1 | 2 | 3; } },
+  ], only: x => (CAR_SPEC[x.car].fan ? 1 : 4), thing: (i, x) => (i ? `engine:${x.car}:${i as 1 | 2 | 3}` : null), get: x => x.cars[x.car].fit.engine, set: (x, i) => { x.cars[x.car].fit.engine = i as 0 | 1 | 2 | 3; } },
   { what: 'Horn', all: ([['own', 'Normal', 'The car\u2019s own horn.'], ['duck', 'Duck', 'Quack, quack, quack!'], ['cow', 'Cow', 'Moo!'], ['train', 'Train', 'Here comes the train!'], ['bells', 'Jingle', 'Jingle all the way!'], ['whoopee', 'Whoopee', 'Excuse me!']] as const).map(([kind, word, note]) => ({ word, note, pic: () => hornPic(kind) })),
     thing: i => (i ? `horn:${HORN_KINDS[i]!}` : null), get: x => HORN_KINDS.indexOf(x.horn), set: (x, i) => { x.horn = HORN_KINDS[i]!; } },
   { what: 'Paint', all: [
@@ -138,7 +139,7 @@ export class ShopScreen implements Screen {
     this.index = r; this.draw();
   }
   private move(i: number): void {
-    const r = this.index, shelf = SHELVES[r]!, n = shelf.all.length; i = (i + n) % n; this.at[r] = i;
+    const r = this.index, shelf = SHELVES[r]!, n = shelf.only?.(this.ctx.settings()) ?? shelf.all.length; i = (i + n) % n; this.at[r] = i;
     const mine = this.mine(r, i);
     if (mine || shelf.shows) this.ctx.change(x => shelf.set(x, i));
     if (mine) this.keep();
@@ -162,7 +163,8 @@ export class ShopScreen implements Screen {
     const x = this.ctx.settings(), { purse } = this.ctx.host;
     SHELVES.forEach((shelf, r) => {
       const { el, tiles } = this.rows[r]!, now = shelf.shows ? (golden(x) ? -1 : metalOf(this.paint) + 1) : shelf.get(x); toggle(el, 'is-focus', r === this.index);
-      tiles.forEach((t, i) => {
+      const n = shelf.only?.(x) ?? tiles.length; tiles.forEach((t, i) => {
+        t.style.display = i < n ? '' : 'none'; if (i >= n) return;
         toggle(t, 'on', i === now); toggle(t, 'at', r === this.index && i === this.at[r]);
         const price = this.mine(r, i) ? 0 : PRICE.get(this.thing(r, i)!)!; if ((t.dataset.price ?? '0') === String(price)) return;
         t.dataset.price = String(price); t.querySelector('.price')?.remove(); if (price) t.appendChild(h('span', 'price', coin(), String(price)));
@@ -170,7 +172,7 @@ export class ShopScreen implements Screen {
     });
     const r = this.index, i = this.at[r]!, shelf = SHELVES[r]!, price = this.mine(r, i) ? 0 : PRICE.get(this.thing(r, i)!)!, lack = price - purse.coins;
     toggle(this.note, 'no', poor);
-    this.note.textContent = shelf.what === 'Paint' && golden(x) && !price ? 'This car shines already. All the others can wear it.' : !price ? shelf.all[i]!.note : `${shelf.all[i]!.note} ` + (lack > 0 ? `It costs ${coins(price)}. You need ${lack} more.` : `It costs ${coins(price)}.`);
+    this.note.textContent = shelf.what === 'Paint' && golden(x) && !price ? 'This car shines already. All the others can wear it.' : shelf.only?.(x) === 1 ? 'There is no stronger engine than this one.' : !price ? shelf.all[i]!.note : `${shelf.all[i]!.note} ` + (lack > 0 ? `It costs ${coins(price)}. You need ${lack} more.` : `It costs ${coins(price)}.`);
   }
   nav(input: NavInput): void {
     if (input === 'up') this.focus(this.index - 1);

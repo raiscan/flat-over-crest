@@ -1,7 +1,7 @@
 """Rebuild the whole car: blender -b --python build.py [-- --quick --nolod --bodyonly --out work/exp | --proxy (only that one)]
-Writes out/car.glb, out/car_lod1.glb, out/car_lod2.glb, out/car_proxy.glb, out/car.json, out/tris.json"""
+FOC_CAR=<folder> builds the car of another workshop, whose body is a smooth skin (../shell); its design.py then has NODES, EXTRAS, SKIN, SHARE, LEVELS and PROXY of its own. Writes out/car.glb, out/car_lod1.glb, out/car_lod2.glb, out/car_proxy.glb, out/car.json, out/tris.json"""
 import bpy, bmesh, sys, os, math, time, json, struct
-HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); bpy.ops.wm.read_factory_settings(use_empty=True)
+HOME = os.path.dirname(os.path.abspath(__file__)); HERE = os.path.abspath(os.environ.get('FOC_CAR', HOME)); sys.path[:0] = [HERE] if HERE == HOME else [HERE, HOME + '/../shell', HOME + '/../cockpit', HOME]; bpy.ops.wm.read_factory_settings(use_empty=True)
 import numpy as np
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
@@ -12,11 +12,11 @@ import fcntl                                                                 # t
 os.makedirs(HERE + '/work', exist_ok=True); _LOCK = open(HERE + '/work/build.lock', 'w'); fcntl.flock(_LOCK, fcntl.LOCK_EX)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []; QUICK = '--quick' in ARGS; OUT = os.path.join(HERE, ARGS[ARGS.index('--out') + 1] if '--out' in ARGS else 'out').rstrip('/') + '/'; os.makedirs(OUT, exist_ok=True)
 W4 = ('FL', 'FR', 'RL', 'RR')
-NODE_ORDER = ['body', 'bonnet', 'bootlid', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'mirror_L', 'mirror_R', 'spoiler', 'glass', 'lamps', 'lamps_glass', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed',
+NODE_ORDER = getattr(D, 'NODES', None) or ['body', 'bonnet', 'bootlid', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'mirror_L', 'mirror_R', 'spoiler', 'glass', 'lamps', 'lamps_glass', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed',
               *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'wiper_L', 'wiper_R', 'underbody', 'crew_driver', 'crew_codriver', 'lplate_F', 'lplate_R', 'pods', 'vent', 'cage', *['flap_' + t for t in W4]]
-EXTRAS = ('pods', 'vent', 'cage', 'lplate_F', 'lplate_R', *['flap_' + t for t in W4])          # what turns the road car into a rally car, and the learner plates: the game may leave any of them off
+EXTRAS = getattr(D, 'EXTRAS', None) or ('pods', 'vent', 'cage', 'lplate_F', 'lplate_R', *['flap_' + t for t in W4])          # what turns the road car into a rally car, and the learner plates: the game may leave any of them off
 CLEAR = {'glass', 'lamp_glass', 'visor'}; CABIN = ('interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', 'cage')
-SKIN = ('body', 'bonnet', 'bootlid', 'spoiler', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'glass')
+SKIN = getattr(D, 'SKIN', None) or ('body', 'bonnet', 'bootlid', 'spoiler', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'glass')
 
 
 def objects():
@@ -112,7 +112,7 @@ def slim(path):
 # ------------------------------------------------------------------ levels of detail
 # shares of the triangles; what a small node does not need goes to the others
 def four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': dict(body=15, bonnet=3.5, bootlid=5, door_FL=3.6, door_FR=3.6, bumper_F=4.2, bumper_R=4.2, mirror_L=1, mirror_R=1, glass=2.6, lamps=7, lamps_glass=1.2, interior=11, steering_wheel=1.6, hands=.6, needle_rpm=.05, needle_speed=.05, wiper_L=.4, wiper_R=.4, underbody=3.4, crew_driver=3.2, crew_codriver=3.2, lplate_F=.4, lplate_R=.4, spoiler=1.6, pods=1.2, vent=1.0, cage=1.6, **four(wheel=5.7, caliper=.4, flap=.35)),
+SHARE = getattr(D, 'SHARE', None) or {'_lod1': dict(body=15, bonnet=3.5, bootlid=5, door_FL=3.6, door_FR=3.6, bumper_F=4.2, bumper_R=4.2, mirror_L=1, mirror_R=1, glass=2.6, lamps=7, lamps_glass=1.2, interior=11, steering_wheel=1.6, hands=.6, needle_rpm=.05, needle_speed=.05, wiper_L=.4, wiper_R=.4, underbody=3.4, crew_driver=3.2, crew_codriver=3.2, lplate_F=.4, lplate_R=.4, spoiler=1.6, pods=1.2, vent=1.0, cage=1.6, **four(wheel=5.7, caliper=.4, flap=.35)),
          '_lod2': dict(body=17, bonnet=4.0, bootlid=6, door_FL=4.2, door_FR=4.2, bumper_F=5, bumper_R=5, mirror_L=.9, mirror_R=.9, glass=3.4, lamps=8, lamps_glass=1.2, interior=6, steering_wheel=1.0, hands=.15, needle_rpm=.05, needle_speed=.05, wiper_L=.25, wiper_R=.25, underbody=2.2, crew_driver=3.6, crew_codriver=3.6, lplate_F=.3, lplate_R=.3, spoiler=1.6, pods=1.2, vent=.9, cage=1.0, **four(wheel=4.4, caliper=.15, flap=.3))}
 
 
@@ -149,7 +149,7 @@ def tuck(me, M):
         if (loc - p).dot(n) < .012: v.co = Mi @ (loc - n * .012)
 
 
-WALL = tuple(0.2210 + (r - 0.200) * 0.9410 for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860))
+WALL = tuple(0.2210 + (r - 0.200) * round((D.RT - 0.2356) / 0.095, 3) for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860))      # as in parts_wheel.py
 
 
 def light_wall(me, M):
@@ -163,7 +163,7 @@ def light_wall(me, M):
                     if f in todo: todo.discard(f); st.append(f); isl.append(f)
         if len(isl) > 100: best += isl                                       # a tread block has five faces
     vs = {v for f in best for v in f.verts}; ang = lambda v: math.atan2((M @ v.co).z - oz, (M @ v.co).y - oy); v0 = min(vs, key=lambda v: v.index); a0 = ang(v0); K = {v: round((ang(v) - a0) / (2 * math.pi / 56)) % 56 for v in vs}
-    P = {v: (round(R(v), 4), round((M @ v.co).x, 4)) for v in vs}; out = lambda v: abs(P[v][1]) - D.XW; keep = lambda v: P[v][0] > 0.312 and abs(out(v)) > 0.068 or any(abs(P[v][0] - r) < 6e-4 for r in (WALL if out(v) > 0 else WALL[::2])); es = []
+    P = {v: (round(R(v), 4), round((M @ v.co).x, 4)) for v in vs}; out = lambda v: abs(P[v][1]) - D.XW; keep = lambda v: P[v][0] > D.RT - 0.013 and abs(out(v)) > 0.068 or any(abs(P[v][0] - r) < 6e-4 for r in (WALL if out(v) > 0 else WALL[::2])); es = []
     for e in {e for f in best for e in f.edges}:
         a, b = e.verts
         if K[a] == K[b] and K[a] % 2 or K[a] != K[b] and not keep(a): es.append(e)
@@ -191,7 +191,7 @@ def make_lod(objs, target, suffix):
 
 
 # ------------------------------------------------------------------ the simple shape for shadows and reflections
-def make_proxy(path):
+def solids():
     """body, glasshouse and two mirrors as closed solids, sampled straight from the design; the game adds the wheels itself. The spoiler is not part of it: it moves"""
     V, F = [], []
     def add(v): V.append(tuple(float(c) for c in v)); return len(V) - 1
@@ -209,6 +209,11 @@ def make_proxy(path):
     hull(walls, lambda y: float(D.zc_roof(y)), float(D.GBZ.min()) - .02)
     for s in (-1, 1):                                                         # the boxes end ahead of the mirrors' glass (y .60-.64): behind it they would be seen in the mirrors as white squares
         x = s * .860; y = .690; z = 1.016; q = [add((x + sx * .086, y + sy * .031, z + sz * .048)) for sz in (-1, 1) for sy in (-1, 1) for sx in (-1, 1)]; F.extend([(q[0], q[2], q[3], q[1]), (q[4], q[5], q[7], q[6]), (q[0], q[1], q[5], q[4]), (q[2], q[6], q[7], q[3]), (q[0], q[4], q[6], q[2]), (q[1], q[3], q[7], q[5])])
+    return V, F
+
+
+def make_proxy(path):
+    import body; V, F = getattr(body, 'solids', solids)()
     bm = bmesh.new(); vs = [bm.verts.new(v) for v in V]; [bm.faces.new([vs[i] for i in f]) for f in F]; bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5); bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=1e-6); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bmesh.ops.triangulate(bm, faces=bm.faces)
     torn = sum(len(e.link_faces) != 2 for e in bm.edges); tc = len(bm.faces); me = bpy.data.meshes.new('proxy'); bm.to_mesh(me); bm.free(); assert not me.validate() and not torn and tc <= 600, (torn, tc)
     me.materials.append(mats.basic('paint')); px = bpy.data.objects.new('proxy', me); bpy.context.scene.collection.objects.link(px); export({'proxy': px}, path); return tc
@@ -216,7 +221,7 @@ def make_proxy(path):
 
 def info():
     """out/car.json for the game (x right, y up, z back)"""
-    import parts, interior; g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]; I = parts.INFO; json.dump({'eye': g(interior.EYE), 'lamps': {'head': [g(p) for p in I['head']], 'drive': [g(p) for p in I['drive']]}, 'exhaust': [g(p) for p in I['exhaust']], 'popup': {'node': 'spoiler', 'rise': parts.RISE, 'tilt': parts.TILT}, 'brake': [g(p) for p in I['brake_lamp']]}, open(OUT + 'car.json', 'w', newline='\n'), indent=1)
+    import parts, interior; g = lambda p: [round(p[0], 4), round(p[2], 4), round(-p[1], 4)]; I = parts.INFO; json.dump({'eye': g(interior.EYE), 'lamps': {'head': [g(p) for p in I['head']], 'drive': [g(p) for p in I['drive']]}, 'exhaust': [g(p) for p in I['exhaust']], **parts.MORE, 'brake': [g(p) for p in I['brake_lamp']]}, open(OUT + 'car.json', 'w', newline='\n'), indent=1)
 
 
 if __name__ == '__main__':
@@ -224,7 +229,7 @@ if __name__ == '__main__':
     objs = objects(); info() if '--bodyonly' not in ARGS else None; vertex_colours(objs); T = {'lod0': {n: tri_count(o) for n, o in objs.items()}}; T['lod0_total'] = sum(T['lod0'].values()); print('LOD0', T['lod0_total'], flush=True); bad = [n for n, o in objs.items() if o.data.validate(clean_customdata=False)]; print('repaired by validate():', bad) if bad else None
     export(objs, OUT + 'car_new.glb'); os.replace(OUT + 'car_new.glb', OUT + 'car.glb')
     if '--nolod' not in ARGS and '--bodyonly' not in ARGS:
-        for suffix, target in (('_lod1', 36500), ('_lod2', 12000)):
+        for suffix, target in getattr(D, 'LEVELS', (('_lod1', 36500), ('_lod2', 12000))):
             t0 = time.time(); lo = make_lod(objs, target, suffix); k = suffix[1:]; T[k] = {n: tri_count(o) for n, o in lo.items()}; T[k + '_total'] = sum(T[k].values()); print(suffix, T[k + '_total'], '%.1fs' % (time.time() - t0), flush=True); export(lo, OUT + 'car%s_new.glb' % suffix); os.replace(OUT + 'car%s_new.glb' % suffix, OUT + 'car%s.glb' % suffix); [bpy.data.objects.remove(o) for o in lo.values()]
         T['proxy'] = make_proxy(OUT + 'car_proxy.glb'); print('proxy', T['proxy'])
     json.dump(T, open(OUT + 'tris.json', 'w'), indent=1)

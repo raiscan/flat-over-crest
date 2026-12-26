@@ -44,14 +44,12 @@ def align_tail(n):
     z = Vector(n).normalized(); x = Vector((1, 0, 0)); x = (x - z * x.dot(z)).normalized(); y = z.cross(x); return Matrix((x, y, z)).transposed().to_4x4()
 
 
-def wheel(tag):
-    sx, sy = WHEELS[tag]
-    c = Vector((sx * XW, sy * YW, ZW))
-    NODE_ORIGIN['wheel_' + tag] = c
-    NODE_ORIGIN['caliper_' + tag] = c
-    M = T(c) @ (Z2X if sx > 0 else RZ(math.pi) @ Z2X) @ RZ(TURN[tag])
-    b = MB('wheel_' + tag)
-    R0 = RT - 0.0085; H = D.TW / 2; q = lambda r: 0.2210 + (r - 0.200) * 0.9410; w = lambda z: z * H / 0.0975                  # the wall in the measures of a narrower tyre
+WALL = round((RT - 0.2356) / 0.095, 3)                                       # the wall in the measures of a tyre of 0.2 to 0.295 m
+
+
+def tyre(b, M):
+    """gravel tyre: plain skin and blocks. M: local z outwards along the axle"""
+    R0 = RT - 0.0085; H = D.TW / 2; q = lambda r: 0.2210 + (r - 0.200) * WALL; w = lambda z: z * H / 0.0975                  # the wall in the measures of a narrower tyre
     tyre = [(0.200, -0.072), (0.206, -0.084), (0.222, -0.0935), (0.246, -0.0975), (0.268, -0.0960), (0.2860, -0.0890), (0.2950, -0.0810)]
     tyre = [(q(r), w(z)) for r, z in tyre] + [(R0 - 0.0012, w(-0.0700)), (R0, w(-0.036)), (R0, 0.0), (R0, w(0.036)), (R0 - 0.0012, w(0.0700))] + [(q(r), w(-z)) for r, z in tyre[::-1]]
     b.lathe(tyre, M, 'tyre', segs=56, uvrect=(0, 0, 1, 1))
@@ -62,6 +60,44 @@ def wheel(tag):
             a = 2 * math.pi * (k + (0.5 if ri % 2 else 0.0)) / nb; low = 0.0010 if edge else 0.0
             b.box((0.0110, 0.0300 if edge else 0.0315, 0.0270 if edge else 0.0290), M @ RZ(a) @ T(RT - 0.0057 - low, 0, w(z)) @ RX((0.0 if edge else 0.30 if ri == 2 else 0.18) * (1 if ri != 3 else -1)), 'tyre')
             b.pal((0.5, 0.5)); b.bm.faces.ensure_lookup_table(); flat = sorted(b.last, key=lambda f: ((f.calc_center_median() - M.translation) * 1.0 - M.to_3x3() @ Vector((0, 0, 1)) * (f.calc_center_median() - M.translation).dot(M.to_3x3() @ Vector((0, 0, 1)))).length)[:1]; bmesh.ops.delete(b.bm, geom=flat, context='FACES_ONLY'); b.last = []      # nobody sees the foot of a block
+
+
+def disc(b, M, rd):
+    """drilled disc"""
+    b.lathe([(0.072, -0.034), (rd, -0.034), (rd, -0.022), (0.076, -0.022), (0.072, -0.004), (0.045, 0.004), (0.040, 0.006)], M, 'disc', segs=34)
+    for ring, n in ((rd - 0.016, 15), (rd - 0.034, 15)):
+        for k in range(n): a = 2 * math.pi * (k + (0.5 if ring < rd - 0.02 else 0)) / n; b.lathe([(0.0036, 0.0), (0.0002, 0.0001)], M @ RZ(a) @ T(ring, 0, -0.0216), 'underbody', segs=6)
+
+
+def caliper(tag, sx, sy, c, rd):
+    cnode = MB('caliper_' + tag)
+    ang = math.radians(152 if sy > 0 else 28); ac = rd - 0.022
+    Mc = T(c + Vector((-sx * 0.028, math.cos(ang) * ac, math.sin(ang) * ac))) @ RX(ang - math.pi / 2)
+    n = 7; rows = []
+    for i in range(n):                                                        # red caliper that follows the disc
+        a = math.radians(-26 + 52 * i / (n - 1)); e = 1.0 if 0 < i < n - 1 else 0.86; ro, ri = rd + 0.016 * e, rd - 0.052 * e
+        P = lambda r, x: c + Vector((sx * x, r * math.cos(ang + a), r * math.sin(ang + a)))
+        x0, x1 = -0.028 - 0.036 * e, -0.028 + 0.034 * e; rows.append([P(ri, x0), P(ri, x1), P(ro - 0.012, x1), P(ro, x1 - 0.012), P(ro, x0 + 0.012), P(ro - 0.012, x0)])
+    def fn():
+        vs = [[cnode.bm.verts.new(p) for p in r] for r in rows]
+        for i in range(n - 1):
+            for j in range(6): k = (j + 1) % 6; cnode.bm.faces.new([vs[i][j], vs[i][k], vs[i + 1][k], vs[i + 1][j]])
+        cnode.bm.faces.new(vs[0][::-1]); cnode.bm.faces.new(vs[-1])
+    cnode._run(fn, 'caliper'); bmesh.ops.recalc_face_normals(cnode.bm, faces=cnode.last)
+    for f in cnode.last: f[cnode.fixed] = 1
+    cnode.box((0.040, 0.070, 0.21), T(c + Vector((-sx * 0.085, 0, 0.01))), 'metal_dark', bevel=0.010)
+    cnode.cyl(0.044, 0.044, 0.06, T(c + Vector((-sx * 0.055, 0, 0))) @ Z2X, 'metal_dark', segs=16)
+    cnode.done(sharp=35)
+
+
+def wheel(tag):
+    sx, sy = WHEELS[tag]
+    c = Vector((sx * XW, sy * YW, ZW))
+    NODE_ORIGIN['wheel_' + tag] = c
+    NODE_ORIGIN['caliper_' + tag] = c
+    M = T(c) @ (Z2X if sx > 0 else RZ(math.pi) @ Z2X) @ RZ(TURN[tag])
+    b = MB('wheel_' + tag)
+    tyre(b, M); H = D.TW / 2; w = lambda z: z * H / 0.0975; rd = 0.156 if sy > 0 else 0.142
     # rim: outer lip, barrel (dark inside, so that the blades stand out)
     rim = [(0.2030, 0.0780), (0.2120, 0.0835), (0.2135, 0.0880), (0.2115, 0.0912), (0.2070, 0.0915), (0.2035, 0.0885), (0.2010, 0.0800), (0.1965, 0.0720), (0.1940, 0.0600)]
     b.lathe([(r + 0.0210, w(z)) for r, z in rim], M, 'rim', segs=48)
@@ -91,27 +127,4 @@ def wheel(tag):
     up = RZ(-TURN[tag])
     b.lathe([(0.0300, 0.0620), (0.0296, 0.0630), (0.0005, 0.0636)], M, 'trim', segs=32); goat(b, M @ up @ T(0.0015, 0.0010, 0.0634), 0.0240, 'rim')
     b.cyl(0.0032, 0.0032, 0.024, M @ RZ(0.63) @ T(0.2110, 0, 0.076) @ RY(-0.7), 'metal_dark', segs=6)
-    # drilled disc
-    rd = 0.156 if sy > 0 else 0.142
-    b.lathe([(0.072, -0.034), (rd, -0.034), (rd, -0.022), (0.076, -0.022), (0.072, -0.004), (0.045, 0.004), (0.040, 0.006)], M, 'disc', segs=34)
-    for ring, n in ((rd - 0.016, 15), (rd - 0.034, 15)):
-        for k in range(n): a = 2 * math.pi * (k + (0.5 if ring < rd - 0.02 else 0)) / n; b.lathe([(0.0036, 0.0), (0.0002, 0.0001)], M @ RZ(a) @ T(ring, 0, -0.0216), 'underbody', segs=6)
-    b.done(sharp=35)
-    cnode = MB('caliper_' + tag)
-    ang = math.radians(152 if sy > 0 else 28); ac = rd - 0.022
-    Mc = T(c + Vector((-sx * 0.028, math.cos(ang) * ac, math.sin(ang) * ac))) @ RX(ang - math.pi / 2)
-    n = 7; rows = []
-    for i in range(n):                                                        # red caliper that follows the disc
-        a = math.radians(-26 + 52 * i / (n - 1)); e = 1.0 if 0 < i < n - 1 else 0.86; ro, ri = rd + 0.016 * e, rd - 0.052 * e
-        P = lambda r, x: c + Vector((sx * x, r * math.cos(ang + a), r * math.sin(ang + a)))
-        x0, x1 = -0.028 - 0.036 * e, -0.028 + 0.034 * e; rows.append([P(ri, x0), P(ri, x1), P(ro - 0.012, x1), P(ro, x1 - 0.012), P(ro, x0 + 0.012), P(ro - 0.012, x0)])
-    def fn():
-        vs = [[cnode.bm.verts.new(p) for p in r] for r in rows]
-        for i in range(n - 1):
-            for j in range(6): k = (j + 1) % 6; cnode.bm.faces.new([vs[i][j], vs[i][k], vs[i + 1][k], vs[i + 1][j]])
-        cnode.bm.faces.new(vs[0][::-1]); cnode.bm.faces.new(vs[-1])
-    cnode._run(fn, 'caliper'); bmesh.ops.recalc_face_normals(cnode.bm, faces=cnode.last)
-    for f in cnode.last: f[cnode.fixed] = 1
-    cnode.box((0.040, 0.070, 0.21), T(c + Vector((-sx * 0.085, 0, 0.01))), 'metal_dark', bevel=0.010)
-    cnode.cyl(0.044, 0.044, 0.06, T(c + Vector((-sx * 0.055, 0, 0))) @ Z2X, 'metal_dark', segs=16)
-    cnode.done(sharp=35)
+    disc(b, M, rd); b.done(sharp=35); caliper(tag, sx, sy, c, rd)

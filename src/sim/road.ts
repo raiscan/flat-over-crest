@@ -1,4 +1,4 @@
-import type { CarId } from '../contracts';
+import type { RallyCar } from '../contracts';
 
 /**
  * The road car behind each of ours, as its maker sold it: the dealer in the career for grown-ups has no other. Weight, power and seconds for a change of gear stand in
@@ -12,7 +12,7 @@ export interface Road {
   /** how much of it comes from the turbocharger, rpm where that wakes up and where it is all there, and how fast */ turbo?: readonly [share: number, from: number, full: number, spool: number];
   /** only the front wheels are driven; its best differentials bring the others along */ front?: true;
 }
-export const ROAD: Partial<Record<CarId, Road>> = {
+export const ROAD: Partial<Record<RallyCar, Road>> = {
   vesper: { limit: 6700, speeds: [40, 58, 85, 122, 174, 246], torque: [66, 110, 165, 265, 299, 290, 262, 180], drag: .47, turbo: [.5, 2300, 3500, 3] },
   tarn: { limit: 6500, speeds: [40, 58, 84, 121, 171, 240], torque: [78, 130, 230, 298, 295, 285, 253, 160], drag: .47, turbo: [.4, 1700, 2700, 5] },
   trophee: { limit: 6600, speeds: [40, 100, 130, 167, 214, 273, 345], torque: [228, 380, 690, 690, 690, 690, 645, 380], drag: .42, turbo: [.5, 900, 2200, 3.6] },

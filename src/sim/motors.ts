@@ -45,7 +45,8 @@ export class Motors extends Powertrain {
 
     const turning = lerp(front,rear,d.rearShare*(1-car.handbrake)), rpm = Math.abs(turning)*this.ratio*rpmPerRad;
     car.rpm = held ? 0 : Math.min(rpm,d.limit);
-    const at = Math.min(rpm/1000,d.torque.length-1.001), i = Math.floor(at), there = lerp(d.torque[i],d.torque[i+1],at-i);
+    const at = Math.min(rpm/1000,d.torque.length-1.001), i = Math.floor(at); let there = lerp(d.torque[i],d.torque[i+1],at-i);
+    if (this.drain) there = Math.min(there,Math.max(0,this.most/rpmPerRad-this.drain)*rpmPerRad/Math.max(1,rpm));
     // charging fades out before the car stands, never takes more than the battery does, and lets go of wheels that begin to slide
     const slowest = Math.min(Math.abs(wheels[0].spinRate),Math.abs(wheels[1].spinRate),Math.abs(wheels[2].spinRate),Math.abs(wheels[3].spinRate))*b.radius;
     const most = lerp(m.slip,m.grip,saturate(brake*2)), hold = 1-saturate(((speed-slowest)/Math.max(speed,4)-most)/most); // on the brake the anti-lock makes room for them

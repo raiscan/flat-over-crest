@@ -26,7 +26,6 @@ interface InputActions {
   camera(): void;
   reset(): void;
   hud(): void;
-  blade(): void;
   photo(): void;
   fullscreen(): void;
   disconnected(): void;
@@ -57,6 +56,7 @@ export class GameInput {
   private steer = 0;
   private shiftUp = false;
   private shiftDown = false;
+  /** the aero button was pressed since the last step, however short */ private aero = false;
   private repeatWay = 0;
   /** so long, in seconds, the direction has yet to be SEEN held before it counts again. The picture stands still while a car is unpacked, and what the thumb did meanwhile nobody knows */
   private repeatIn = 0; private keyAt = 0;
@@ -84,7 +84,7 @@ export class GameInput {
   clear(): void {
     this.keys.clear();
     this.steer = 0;
-    this.shiftUp = this.shiftDown = false;
+    this.shiftUp = this.shiftDown = this.aero = false;
     this.drag = -1;
     this.repeatWay = 0;
   }
@@ -124,7 +124,7 @@ export class GameInput {
       case 'KeyC': this.actions.camera(); break;
       case 'KeyR': this.actions.reset(); break;
       case 'KeyH': this.actions.hud(); break;
-      case 'KeyL': this.actions.blade(); break;
+      case 'KeyL': this.aero = true; break;
     }
   };
   private keyup = (e: KeyboardEvent): void => { this.keys.delete(e.code); };
@@ -257,7 +257,7 @@ export class GameInput {
       if (pressed & GEAR_UP) this.shiftUp = true;
       if (pressed & CAMERA) this.actions.camera();
       if (pressed & ROAD) this.actions.reset();
-      if (pressed & BLADE) this.actions.blade();
+      if (pressed & BLADE) this.aero = true;
       if (pressed & UP) this.actions.photo();
       return;
     }
@@ -318,7 +318,8 @@ export class GameInput {
       out.brake = Number(keys.has('ArrowDown') || keys.has('KeyS')); out.handbrake = Number(keys.has('Space'));
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
-    this.shiftUp = this.shiftDown = false;
+    out.aero = this.aero || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
+    this.shiftUp = this.shiftDown = this.aero = false;
     return out;
   }
 

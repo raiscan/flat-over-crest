@@ -54,7 +54,7 @@ It has saved games of its own, apart from those in your browser, and "Quit" in t
 |---|---|
 | `bun run build` | `dist/web` for hosting, `dist/offline` and `dist/Flat-Over-Crest.zip` to double-click (the zip needs python3, on Windows nothing) |
 | `bun run check` | types |
-| `bun test` | the tests; some generate whole stages and need a few minutes and about 6 GB of memory. `bun test test/ui test/game` is quick |
+| `bun run test` | the tests: every file in a process of its own, several at once, and the types beside them. All of them need a few minutes and up to 5 GB of memory; `bun run test test/ui test/game` takes seconds |
 | `bun tools/shaders.ts` | every shader through the compiler, half a second (needs `glslangValidator`) |
 
 ## Two players

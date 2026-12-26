@@ -3,7 +3,7 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
-import { GARAGE, metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, GARAGE, metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -111,7 +111,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     },
     look: () => look(),
     racing: () => stack.includes('pause'),
-    cars: () => (host.career.away ? host.career.cars() : GARAGE.filter(id => id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')), // the old banger comes with the career; at the table of two there is every car
+    cars: () => (host.career.away ? host.career.cars() : GARAGE.filter(id => CAR_SPEC[id].fan ? host.purse.owns(`car:${id}`) : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')), // the old banger comes with the career; at the table of two there is every car
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),

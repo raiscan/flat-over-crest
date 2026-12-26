@@ -1,6 +1,6 @@
 """Paint every picture of the Teatime with PIL (plain python3). Tyres, metal, overalls, learner plate, mesh and numbers are the Citizen's own files, byte for byte. Usage: python3 textures.py [name ...]"""
 import os, sys, math, json, random, shutil
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.environ.get('FOC_CAR') or os.path.dirname(os.path.abspath(__file__))       # the painter of another workshop may borrow what is here (../shell/pictures.py)
 sys.path.insert(0, HERE); sys.path.insert(1, os.path.join(HERE, '..', 'cockpit'))
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops, ImageMath, ImageOps
 import layout as LY

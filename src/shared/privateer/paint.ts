@@ -1,5 +1,5 @@
 /** Colours, trims and stickers. A car from the paper has one colour and nothing on it; once it has had its paint job (parts.ts) the rest is a matter of taste. */
-import { CAR_SPEC, METAL_PAINT, type CarId, type Paint, type WrapId } from '../../contracts.ts';
+import { CAR_SPEC, METAL_PAINT, type RallyCar, type Paint, type WrapId } from '../../contracts.ts';
 import { PINK, lineOf } from './cars.ts';
 
 /** what a small ad calls the colour */
@@ -13,7 +13,7 @@ export const DECALS: readonly (readonly [WrapId, string])[] = [['none', 'None'],
 
 const light = (hex: string): number => [1, 3, 5].reduce((sum, i, k) => sum + parseInt(hex.slice(i, i + 2), 16) / 255 * [0.3, 0.59, 0.11][k]!, 0);
 /** the maker's own trim where he had one, otherwise the body colour all over */
-export function asSold(id: CarId, hex: string): Paint {
+export function asSold(id: RallyCar, hex: string): Paint {
   const { trim } = lineOf(id), primary = CAR_SPEC[id].paint === 'colours' ? hex : METAL_PAINT[0]; return { primary, secondary: trim?.[0] ?? primary, accent: trim?.[1] ?? primary };
 }
 /** what comes back from the paint shop */
