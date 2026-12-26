@@ -16,9 +16,10 @@ said before a call for the tone only and cut away again, `sample` names remarks 
 radio?), `where` (a model that hears is asked, without a hint, where the speaker comes from), `build` (files for the ear). That model tells London from Leeds
 and an actor from a native, but **not Scotland from Ulster**: for that ask somebody who lives there.
 
-**Money:** a voice costs between one and two and a half dollars at OpenRouter. What was asked once lies in `cache/audio/codriver` and is never paid for again.
-The key may have a limit of its own (`allowed` looks at both), and the service
+**Money:** what was asked once lies in `cache/audio/codriver` and is never paid for again. The key may have a limit of its own (`allowed` looks at both), and the service
 allows an account 60 requests a minute: `speak.py` keeps everything that runs here together below that.
+Listening makes up half of the bill and nearly all of the waiting, so let a graphics card with 6 GB to spare do it: `listen.py` runs the same recogniser here, and with
+`EARS=http://127.0.0.1:5290` in front the commands above ask it. A voice then costs half a dollar to a dollar and takes ten minutes; without it twice as much, and hours.
 `cache/audio/codriver/budget.json` holds the limit for everything together (`speak.py`, `allowed`).
 
 **After the stages change** (roads, notes, wording of calls): `bun tools/calls.ts art/audio/codriver/calls.json`, now and then
@@ -42,6 +43,7 @@ of those there should be none.
 | `words.py`, `finnish.py` | what is said for every clip, call and remark, in English and in Finnish; which blocks random stages get |
 | `speak.py` | asks OpenRouter, keeps every answer, watches the money |
 | `ears.py` | cuts recordings into calls, tightens pauses, measures pitch and tempo, hears the words with a recogniser |
+| `listen.py` | that recogniser on one's own graphics card |
 | `radio.py` | the intercom: band, leveller, amplifier, hiss, switch, in four strengths; the game uses `mild` |
 | `frail.py` | what ninety-three years do to a voice: tremor and breath for Gran, strong in her remarks, faint in the calls |
 | `audition.py`, `accents.py`, `round4.py`, `judge.py`, `incar.py` | auditions, a second opinion from a model that hears, a mix over engine and gravel |

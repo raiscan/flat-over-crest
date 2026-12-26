@@ -121,8 +121,9 @@ class Choice:
 
 
 class Studio:
-    # (which known call is played before, seconds more of silence after it): each is a new hearing, another call before it even more so. Three clean ones are enough
-    HEARINGS = ((1, 0.0), (3, 0.0), (1, 0.011), (3, 0.011))
+    # (which known call is played before, seconds more of silence after it): each is a new hearing, another call before it even more so. Three clean ones are enough.
+    # 0: none at all. OpenRouter cuts a recording at the pause and forgets the call before it now and then; our own listener never does and so is kinder: it hears every other time without help, and then both let the same through
+    HEARINGS = ((1, 0.0), (0, 0.0), (3, 0.0), (0, 0.011)) if Ears.HERE else ((1, 0.0), (3, 0.0), (1, 0.011), (3, 0.011))
 
     def __init__(self, name):
         self.voice = Voice(name); self.name = name; self.leads = {}; self.sent = {}; self.before = json.loads((HERE / 'before.json').read_text()); self.takes = Takes(self.voice); self.ears = Ears(CACHE / f'heard-{name}.json', 'fi' if self.voice.finnish else 'en')
@@ -160,7 +161,7 @@ class Studio:
 
     def right(self, clips, keys, number=1, later=0.0):
         """[(heard, word for word, in its meaning)]"""
-        v = self.voice; leads = [self.lead(2 if k in words.NUMBERS else number) for k in keys]; heard = []
+        v = self.voice; leads = [self.lead(2 if k in words.NUMBERS else number or 1) if number or kind(k) == 'word' or k in words.NUMBERS else (np.zeros(0), '') for k in keys]; heard = []; later += 0.007 * (not number)
         for i in range(0, len(keys), 120): heard += self.ears.hear([np.concatenate([before, np.zeros(int(later * RATE)), x]).astype(np.float32) for (before, _), x in zip(leads[i:i + 120], clips[i:i + 120])])      # in portions: all at once is half a gigabyte
         def same(h, want, k):       # a remark may lose a letter; a call may not
             return h == want or k in words.LINES and k not in words.NUMBERS and SequenceMatcher(None, *(re.sub(r'(.)\1+', r'\1', q) for q in (h, want)), False).ratio() > 0.93
