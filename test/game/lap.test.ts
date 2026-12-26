@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Hit, type GroundHit, type SimEvent, type StageData } from '../../src/contracts.ts';
+import { Hit, Surface, type GroundHit, type SimEvent, type StageData } from '../../src/contracts.ts';
 import { FoeDriver } from '../../src/game/foe.ts';
 import { carTimes } from '../../src/game/carmedals.ts';
 import { knownMedals, platinumOf } from '../../src/game/medals.ts';
@@ -37,6 +37,13 @@ test('the thumbs in the garage point at what is quickest here: road tyres, stiff
 
 test('the rival waits for the start out in front, on the road', () => {
   const foe = new FoeDriver(FOES[0]!, stage, ground, 0.74, 1); expect(foe.car.s).toBeCloseTo(rule.ahead, 0); expect(Math.abs(foe.car.d)).toBeLessThan(2.5); expect(foe.ahead).toBe(rule.ahead); expect(new FoeDriver(FOES[0]!, short, createGround(short), 0.74, 1).car.s).toBeCloseTo(0, 0);
+});
+
+test('whoever is quick here hunts a rival who is quick as well', () => {
+  const n = 1200, f = () => new Float32Array(n), wide = () => new Float32Array(n).fill(3), road = { ...short.road, count: n, s0: 0, length: 1100, x: f(), y: f(), z: Float32Array.from({ length: n }, (_, i) => -i), psi: f(), k: f(), grade: f(), bank: f(), halfL: wide(), halfR: wide(), surface: new Uint8Array(n).fill(Surface.Tarmac) };
+  const flat = { height: () => 0, sample: (x: number, z: number, out: GroundHit) => Object.assign(out, { y: 0, nx: 0, ny: 1, nz: 0, surface: Surface.Tarmac, wet: 0, s: -z, d: x }) }, open = { circles: new Float32Array(0), segments: new Float32Array(0) }, lap = { ...stage, road, colliders: open, medals: knownMedals(stageById('island-1')!)! };
+  const after = (best: number) => { const foe = new FoeDriver(FOES[0]!, lap, flat, 0.74, 0, true, best), me = structuredClone(foe.car); foe.go(); for (let i = 0; i < 12 * 120; i++) { me.s = foe.car.s - 200; me.pos[2] = -me.s; foe.step(STEP, me, 'vesper'); } return foe.car.s; };
+  expect(after(546)).toBeGreaterThan(after(700) + 4);
 });
 
 test('scraping along a wall costs speed on the lap, a little, and nothing more than before elsewhere', () => {
