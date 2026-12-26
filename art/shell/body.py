@@ -61,7 +61,7 @@ def master(P, T, N): MASTER['low'] = MASTER['gh'] = (BVHTree.FromPolygons(P.toli
 def build_body():
     """options of a panel: thin (share of its triangles that stay), fold (depth of its rolled edge, 0: none), sink (how deep below the skin it lies), plain (1, 2, 3: all of it in the first, second or third colour of the car)"""
     S = D.body(D.CELL); P, T = K.net(D.F, *D.BOX, .020); P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); master(P, T, normals(P)); count = {}
-    key = lambda Q: [tuple(q) for q in np.round(Q, 5).tolist()]; p, t = S['dark'][:2]; soft = set(key(p[np.unique(rim(t))]))      # where paint goes over into a dark hollow the skin runs on: no edge to fold there
+    layout.SIGHT[0] = lambda at, way: MASTER['low'][0].ray_cast(Vector(at) + Vector(way) * .04, Vector(way), 4)[0] is not None; key = lambda Q: [tuple(q) for q in np.round(Q, 5).tolist()]; p, t = S['dark'][:2]; soft = set(key(p[np.unique(rim(t))]))      # where paint goes over into a dark hollow the skin runs on: no edge to fold there
     for name, (P, T, _) in S.items():
         _, first, inv = np.unique(np.round(P, 6) + 0.0, axis=0, return_index=True, return_inverse=True); P, T = P[first], inv.ravel()[T]; lab = pieces(T, len(P))      # both halves are one along the middle
         for i in range(lab.max() + 1):

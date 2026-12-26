@@ -152,7 +152,8 @@ def TOPLINE(x, y):
 
 
 PLAN = lambda part, x, y, z, n: n < .72 if part == 'bumper_F' else y > .62 and x < .42      # wing and cowls from above, but for their outer sides; the needle all round
-HALF, BARE = 'bumper_F', True
+HALF, BARE, HIDE = 'bumper_F', True, ('body',)
+UNDER = lambda part, x, y, z: 2 if part == 'bumper_F' and y > 1.95 and z < .28 else 1      # the blade of the wing is pale below too
 PLAIN = lambda part, x, y, z: part == 'body' and y < -1.90 and x < .66      # below the ducktail
 LIFTS = ('spoiler',)                                                        # lies flat in the model and stands up in the game: no shade is baked into it
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
@@ -164,6 +165,7 @@ def PANELS(label, mid, lo, hi):
     if label == 'taillamp': return ('lamps', 'lamp_tail', dict(thin=.8, sink=.0015, fold=0))
     if label == 'brakelamp': return ('lamps', 'lamp_brake', dict(thin=.8, fold=0))
     if label == 'recess': return ('body', 'paint', dict(thin=.20, fold=0, plain=3))
+    if label == 'dark' and lo[1] > .60: return ('bumper_F', 'underbody', dict(thin=.085, fold=0))      # the lining of the cowls comes loose with them
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.09, fold=0))
     if lo[1] > .60: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
     if lo[2] > .66 and abs(mid[0]) < .1 and hi[1] < 1.2: return ('canopy', 'paint', dict(thin=.5))
@@ -177,8 +179,8 @@ W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'canopy', 'spoiler', 'fan', 'turbo_L', 'turbo_R', 'lamps', 'interior', 'wobble_chick', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
 EXTRAS, SKIN = ('none',), ('body', 'canopy', 'spoiler', 'bumper_F')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=11.2, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=1.1, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
-         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=12.2, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=1.2, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
+SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=13, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=1.1, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
+         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=14, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=1.2, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
 
 
 if __name__ == '__main__': make(HERE, body, bits, 'up' if os.environ.get('UP') else 'shape')
