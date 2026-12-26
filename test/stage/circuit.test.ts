@@ -61,6 +61,11 @@ for (const spec of TRACKS) describe(spec.name, () => {
     const boards = stage.props.filter(p => p.type === (side > 0 ? 'joker_R' : 'joker_L')); expect(boards.length).toBeGreaterThan(1); expect(boards[0]!.s).toBeLessThan(from); expect(stage.props.filter(p => p.type === 'tyres').length).toBeGreaterThan(20); expect(stage.props.filter(p => p.type === 'stand').length).toBe(2);
   });
 
+  test('nothing grows on the longer way, and nothing stands right before the boards that show it', () => {
+    const { joker, road } = stage, grown: string[] = []; for (const g of stage.scatter) for (let i = 0; i < g.count; i++) for (let s = from + UP; s < to + UP; s++) if (joker!.x[s] !== road.x[s] && Math.hypot(joker!.x[s]! - g.data[i * 8]!, joker!.z[s]! - g.data[i * 8 + 2]!) < lane - 0.2) { grown.push(g.kind); break; } expect(grown).toEqual([]);
+    for (const b of stage.props.filter(p => /^(joker|crossing)/.test(p.type))) for (const p of stage.props) { const x = p.x - b.x, z = p.z - b.z, before = -x * Math.sin(b.yaw) - z * Math.cos(b.yaw); if (p !== b && !/^(tyres|stripes|garland|glow)/.test(p.type) && before > 0.2 && before < 6) expect([p.type, Math.abs(x * Math.cos(b.yaw) - z * Math.sin(b.yaw)) > 0.8]).toEqual([p.type, true]); }
+  });
+
   test('the five cars at the line stand on the road, with nothing solid near them', () => {
     const { road, colliders: { circles, segments } } = stage; for (const [s, d] of GRID) { const i = s + UP, x = road.x[i]! + Math.cos(road.psi[i]!) * d, z = road.z[i]! - Math.sin(road.psi[i]!) * d; expect(Math.min(road.halfR[i]! - d, road.halfL[i]! + d)).toBeGreaterThan(2);
       let near = 1e9; for (let q = 0; q < circles.length; q += 5) near = Math.min(near, Math.hypot(circles[q]! - x, circles[q + 1]! - z) - circles[q + 2]!); for (let q = 0; q < segments.length; q += 7) { const [ax, az, bx, bz, r] = segments.slice(q, q + 5) as unknown as [number, number, number, number, number], u = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 || 1))); near = Math.min(near, Math.hypot(ax + (bx - ax) * u - x, az + (bz - az) * u - z) - r); } expect(near).toBeGreaterThan(3); }

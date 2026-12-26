@@ -125,7 +125,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     const outside = b.dir, stood: number[] = [], n = b.grade <= 1 ? 3 : 2; // positive curvature turns left, so the outside is on the right
     for (let q = 0; q < n; q++) {
       // a board is there to be read: beside a cutting or a drop it looks a few metres up and down the bend for ground at the height of the road
-      const first = b.s0 + 2 + ((b.apex - b.s0) * (q + 0.35)) / n * 1.15, p0 = at(first, outside * (half(first, outside) + 2.7)); if (clearOf(p0.x, p0.z) < 2 || onBranch(p0.x, p0.z, 1.4) || across && Math.abs(first - across.s) < 42) continue; let s = first, worst = 1e9;
+      const first = b.s0 + 2 + ((b.apex - b.s0) * (q + 0.35)) / n * 1.15, p0 = at(first, outside * (half(first, outside) + 2.7)); if (clearOf(p0.x, p0.z) < 2 || onBranch(p0.x, p0.z, 1.4) || props.some(o => o.type.startsWith('joker') && Math.hypot(o.x - p0.x, o.z - p0.z) < 5) || across && Math.abs(first - across.s) < 42) continue; let s = first, worst = 1e9;
       for (let k = 0; k <= 30; k++) { const S = first + (k % 2 ? 1 : -1) * Math.ceil(k / 2), p = at(S, outside * (half(S, outside) + 2.7)), score = Math.abs(p.y - road.y[ix(S)] - 0.1) + Math.abs(S - first) * 0.04; if (score < worst && clearOf(p.x, p.z) >= 2 && !onBranch(p.x, p.z, 1.4) && stood.every(o => Math.abs(o - S) > 4.5)) { worst = score; s = S; } }
       const d = outside * (half(s, outside) + 2.7), p = at(s, d), up = p.y - road.y[ix(s)]; if (worst === 1e9 || up < -1.1 || up > 1.3 && stood.length) { rng.int(0, 65535); continue; } // down there nobody would see it, and up on the rock it looks lost
       stood.push(s); const v = add(b.dir > 0 ? 'arrow_L' : 'arrow_R', s, d, at(s, 0).psi + Math.PI + b.dir * 0.12, {}, 1.4); v.y += clamp(-0.1 - up, up > 0.9 ? -0.15 : -0.42, 0.45); out.circle(p.x, p.z, 0.16, p.y + 1.2, Hit.Post);
@@ -221,7 +221,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
       worst += o * 0.04 + Math.abs(along) * 0.01 + (hides(want + along, o) ? 0.3 : 0); if (worst < best) { best = worst; off = o; s = want + along; }
     }
     if (best === Infinity) { s = want; off = 1.6; }
-    for (let q = 0; q < 3; q++) { const d = side * (half(s + q * 1.5, side) + off), p = at(s + q * 1.5, d); if (clearOf(p.x, p.z) < 1.2 || onBranch(p.x, p.z, 1.5)) continue; const { low, high } = foot(s + q * 1.5, d), v = add('bale', s + q * 1.5, d, at(s, 0).psi, { y: low + (high - low) * 0.55 }, 1.1); v.yaw += (v.seed! & 3) * Math.PI / 2; out.circle(p.x, p.z, 0.62, p.y + 0.9, Hit.Bale); }
+    for (let q = 0; q < 3; q++) { const d = side * (half(s + q * 1.5, side) + off), p = at(s + q * 1.5, d); if (clearOf(p.x, p.z) < 1.2 || onBranch(p.x, p.z, 1.5) || props.some(o => o.type.startsWith('joker') && Math.hypot(o.x - p.x, o.z - p.z) < 6)) continue; const { low, high } = foot(s + q * 1.5, d), v = add('bale', s + q * 1.5, d, at(s, 0).psi, { y: low + (high - low) * 0.55 }, 1.1); v.yaw += (v.seed! & 3) * Math.PI / 2; out.circle(p.x, p.z, 0.62, p.y + 0.9, Hit.Bale); }
   }
 
   // ---------------------------------------------------------------- houses in open land
