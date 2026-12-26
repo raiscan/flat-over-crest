@@ -19,21 +19,21 @@ type Plan = Omit<Stretch, 's0' | 's1'> & { points: Point[]; /** a road that wind
 
 const START: [number, number] = [1900, 3500];
 const PLAN: Plan[] = [
-  { name: 'Station Road', sides: 'town', near: [0.9, 0.9], tall: 1.1, half: 4.2, trees: 0.12, points: [[1000, 3490, 260]] },
-  { name: 'The Drop', sides: 'town', near: [1.3, 1.3], tall: 1.1, half: 3.9, trees: 0.05, points: [[420, 3330, 55], [330, 3080, 70]] },
-  { name: 'Long Meadow', sides: 'walls', near: [0.8, 0.8], tall: 1.1, half: 3.4, trees: 0.16, wind: [235, 27, 230, 460, 3], points: [[-100, 2990, 90], [-1950, 3080, 130]] },
-  { name: 'Hollybank', sides: 'village', near: [0.8, 0.8], tall: 1.1, half: 3.4, trees: 0.14, points: [[-2250, 2930, 95], [-2480, 2960, 62], [-2620, 2700, 95]] },
-  { name: 'Fern Glen', sides: 'wood', near: [0.7, 0.7], tall: 1, half: 3.1, trees: 0.95, wind: [142, 21, 85, 210, 8], points: [[-2480, 560, 170]] },
-  { name: 'Lark Hill', sides: 'bank', near: [0.8, 0.8], tall: 0.9, half: 3.5, trees: 0.04, points: [[-2800, 300, 200], [-3180, -60, 260]] },
-  { name: 'The Long Mile', sides: 'walls', near: [1, 1], tall: 1.2, half: 3.5, trees: 0.02, wind: [560, 9, 1100, 1800, 5], points: [[-3420, -2420, 170]] },
-  { name: 'Kirk Sands', sides: 'shore', near: [0.7, 0.8], tall: 0.8, half: 3.4, trees: 0.02, points: [[-3130, -3010, 420], [-2760, -3370, 700], [-2350, -3830, 260]] },
-  { name: 'Duck Bridge', sides: 'village', near: [0.66, 0.66], tall: 1, half: 3.1, trees: 0.12, points: [[-2080, -3980, 62], [-1870, -3900, 52], [-1640, -4010, 95]] },
-  { name: 'Elm Avenue', sides: 'avenue', near: [0.8, 0.8], tall: 1.1, half: 3.3, trees: 0.35, wind: [315, 24, 300, 620, 12], points: [[330, -3930, 220]] },
-  { name: 'Northport', sides: 'town', near: [1.1, 1.1], tall: 1.1, half: 3.7, trees: 0.03, points: [[700, -4010, 40], [760, -3800, 22], [1010, -3760, 19], [1060, -3960, 24], [1380, -3870, 45], [1520, -3600, 80]] },
-  { name: "Shepherd's Climb", sides: 'mountain', near: [0.9, 1.6], tall: 1.1, half: 3.4, trees: 0.05, wind: [205, 30, 75, 190, 21], points: [[1640, -3130, 14], [1290, -3330, 75], [980, -3120, 90], [900, -1300, 260]] },
-  { name: 'The Tops', sides: 'bare', near: [0, 0], tall: 0, half: 3.9, trees: 0, wind: [390, 34, 330, 720, 30], points: [[420, 1350, 300]] },
-  { name: 'The Plunge', sides: 'mountain', near: [1, 1], tall: 1.1, half: 3.8, trees: 0.0, wind: [430, 25, 420, 900, 41], points: [[1900, 2720, 62]] },
-  { name: 'Home Fields', sides: 'walls', near: [0.8, 0.8], tall: 1.1, half: 3.4, trees: 0.30, points: [[2080, 3000, 130], [2480, 3080, 62], [2640, 3420, 14.5], [2330, 3500, 160]] },
+  { name: 'Station Road', sides: 'town', near: [0.9, 0.9], tall: 1.1, half: 4, trees: 0.12, points: [[1000, 3490, 260]] },
+  { name: 'The Drop', sides: 'town', near: [1.1, 1.1], tall: 1.1, half: 3.6, trees: 0.05, points: [[420, 3330, 55], [330, 3080, 70]] },
+  { name: 'Long Meadow', sides: 'walls', near: [0.72, 0.72], tall: 1.4, half: 3, trees: 0.16, wind: [235, 27, 230, 460, 3], points: [[-100, 2990, 90], [-1950, 3080, 130]] },
+  { name: 'Hollybank', sides: 'village', near: [0.72, 0.72], tall: 1.25, half: 3, trees: 0.14, points: [[-2250, 2930, 95], [-2480, 2960, 62], [-2620, 2700, 95]] },
+  { name: 'Fern Glen', sides: 'wood', near: [0.68, 0.68], tall: 1.25, half: 2.85, trees: 0.95, wind: [142, 21, 85, 210, 8], points: [[-2480, 560, 170]] },
+  { name: 'Lark Hill', sides: 'bank', near: [0.75, 0.75], tall: 0.95, half: 3.15, trees: 0.04, points: [[-2800, 300, 200], [-3180, -60, 260]] },
+  { name: 'The Long Mile', sides: 'walls', near: [0.85, 0.85], tall: 1.1, half: 3.15, trees: 0.02, wind: [560, 9, 1100, 1800, 5], points: [[-3420, -2420, 170]] },
+  { name: 'Kirk Sands', sides: 'shore', near: [0.68, 0.75], tall: 0.8, half: 3.1, trees: 0.02, points: [[-3130, -3010, 420], [-2760, -3370, 700], [-2350, -3830, 260]] },
+  { name: 'Duck Bridge', sides: 'village', near: [0.66, 0.66], tall: 1.1, half: 2.9, trees: 0.12, points: [[-2080, -3980, 62], [-1870, -3900, 52], [-1640, -4010, 95]] },
+  { name: 'Elm Avenue', sides: 'avenue', near: [0.72, 0.72], tall: 1.35, half: 2.95, trees: 0.35, wind: [315, 24, 300, 620, 12], points: [[330, -3930, 220]] },
+  { name: 'Northport', sides: 'town', near: [1, 1], tall: 1.1, half: 3.4, trees: 0.03, points: [[700, -4010, 40], [760, -3800, 22], [1010, -3760, 19], [1060, -3960, 24], [1380, -3870, 45], [1520, -3600, 80]] },
+  { name: "Shepherd's Climb", sides: 'mountain', near: [0.8, 1.4], tall: 1.1, half: 3.1, trees: 0.05, wind: [205, 30, 75, 190, 21], points: [[1640, -3130, 14], [1290, -3330, 75], [980, -3120, 90], [900, -1300, 260]] },
+  { name: 'The Tops', sides: 'bare', near: [0, 0], tall: 0, half: 3.6, trees: 0, wind: [390, 34, 330, 720, 30], points: [[420, 1350, 300]] },
+  { name: 'The Plunge', sides: 'mountain', near: [0.85, 0.85], tall: 1.1, half: 3.5, trees: 0.0, wind: [430, 25, 420, 900, 41], points: [[1900, 2720, 62]] },
+  { name: 'Home Fields', sides: 'walls', near: [0.72, 0.72], tall: 1.4, half: 3, trees: 0.30, points: [[2080, 3000, 130], [2480, 3080, 62], [2640, 3420, 14.5], [2330, 3500, 160]] },
 ];
 /** which of the points in a winding stretch the winding leads to: the longest way of each */
 const straightest = (list: Point[], from: [number, number]) => { let best = 0, far = 0, [x, z] = from; list.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d > far) { far = d; best = i; } [x, z] = p; }); return best; };

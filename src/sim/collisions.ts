@@ -23,11 +23,15 @@ function lossOf(c: Tuning['crash'], kind: number): number {
   }
 }
 
+/** a car that scrapes along a wall touches it for single moments and flies off again in between: each touch counts for so many seconds */
+const RUB = 0.2;
+
 // Index expanded bounds once. A single cell lookup covers the entire car.
 export class Contacts {
   private cells = new Map<number, Obstacle[]>();
   private breakable: Obstacle[] = [];
   private cooldown = 0;
+  /** seconds for which the last touch of a wall still holds the car back */ private rubbing = 0;
   yawImpulse = 0;
   rollImpulse = 0;
   /** the other player's car; null when nobody else is out there */
@@ -36,7 +40,8 @@ export class Contacts {
   private given: { at: number; vx: number; vz: number; x: number; z: number }[] = [];
   private time = 0;
 
-  constructor({ circles, segments }: ColliderData, private readonly tuning: Tuning) {
+  /** `scrape`: share of its speed a car loses in every second along a wall, besides what the knock costs */
+  constructor({ circles, segments }: ColliderData, private readonly tuning: Tuning, private readonly scrape = 0) {
     for (let i = 0; i < circles.length; i += 5)
       this.add(circles[i], circles[i+1], circles[i], circles[i+1], circles[i+2], circles[i+3], circles[i+4]);
     for (let i = 0; i < segments.length; i += 7)
@@ -59,7 +64,7 @@ export class Contacts {
 
   reset(again = true) {
     if (again) for (const item of this.breakable) item.gone = false;
-    this.cooldown = 0; this.given.length = 0;
+    this.cooldown = this.rubbing = 0; this.given.length = 0;
   }
 
   solve(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
@@ -67,6 +72,7 @@ export class Contacts {
     this.cooldown -= 1 / this.tuning.chassis.hz; this.time += 1 / this.tuning.chassis.hz;
     if (this.other) { this.meet(this.other, p, v, sin, cos, yaw, events); this.sweep(this.other); }
     this.walls(p, v, sin, cos, yaw, events);
+    if (this.scrape && this.rubbing > 0) { const keep = 1 - this.scrape / this.tuning.chassis.hz; this.rubbing -= 1 / this.tuning.chassis.hz; v[0] *= keep; v[2] *= keep; }
   }
 
   // Every computer moves only its own car and does its own half of a knock:
@@ -187,6 +193,7 @@ export class Contacts {
       const penetration = radius-r;
       const depth = Math.max(0,penetration-(snow ? c.snowCrush : 0));
       p[0] += nx*depth; p[2] += nz*depth;
+      this.rubbing = RUB;
       const impulse = snow ? Math.max(depth>0 ? closing : 0,
         (c.snowSpring*penetration+c.snowDamping*closing)/b.hz) : (1+c.restitution)*closing;
       if (impulse <= 0) continue;

@@ -52,7 +52,7 @@ export function dressIsland(k: Kit, when: 'first' | 'last'): void {
   };
   const plant = (q: Species, s: number, d: number, size: number, solid: boolean) => { const p = at(s, d); if (k.clearOf(p.x, p.z) < 0.7) return; out.add(q, p.x, p.y - 0.08, p.z, rail.next() * 6.283, size, (rail.next() - 0.5) * 0.1, (rail.next() - 0.5) * 0.1, rail.next()); if (solid) { out.circle(p.x, p.z, q.radius * size, p.y + q.height * size, Hit.Tree); zones.push({ x: p.x, z: p.z, r: 1.6 }); } };
   const row = (p: Stretch, side: number) => { const near = p.near[side < 0 ? 0 : 1]; if (!near) return; for (let s = Math.ceil(p.s0 / 2) * 2; s < p.s1; s += 2) {
-    if (!open(s, s + 2, side)) continue; const m = mood(s, side), hedge = (p.sides === 'walls' || p.sides === 'avenue') && m > 0.16;
+    if (!open(s, s + 2, side)) continue; const m = mood(s, side), hedge = (p.sides === 'walls' || p.sides === 'avenue') && m > 0.02;
     if (p.sides === 'mountain' && side > 0 && m > 0.05) { if (s % 8 === 0) stake(s, side, 1.5); continue; } // above the last fields there is only wire on this side
     if (Math.abs(s - bridge) < 26) { wall(s, side, 0.66, 1); continue; } // the parapets of the bridge
     wall(s, side, near, p.tall); const q = at(s + 1, side * (half(s + 1, side) + near)); zones.push({ x: q.x, z: q.z, r: 1.05 }); if (hedge) { plant(HEDGE, s + 0.6, side * (half(s, side) + near + 0.85), rail.range(0.72, 0.92), false); if (s % 4 === 0) plant(HEDGE, s + 1.6, side * (half(s, side) + near + 1.2), rail.range(0.8, 1.05), false); }

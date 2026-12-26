@@ -166,7 +166,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
     const d = side * (half((s0 + s1) / 2, side) + off), seed = rng.int(0, 65535); if (type === 'parapet') parapet(path, s0, side, off, seed); else props.push({ type, x: a.x, y: a.y, z: a.z, yaw: a.psi, s: (s0 + s1) / 2, d, path, seed }); clearRun(path, type === 'wall' ? 1.1 : 0.8); take(s0 - 1, s1 + 1, side); return path;
   };
   const good = (s0: number, s1: number, side: number, off: number) => { for (let s = s0; s <= s1; s += 4) { const p = at(s, side * (half(s, side) + off)); if (clearOf(p.x, p.z) < off - 0.7 || onBranch(p.x, p.z, 1.2) || wetAt(p.x, p.z) > 0.8 || Math.abs(p.y - road.y[ix(s)]) > 1.5) return false; } return true; };
-  if (place === 'glen' || place === 'jarvi') {
+  if ((place === 'glen' || place === 'jarvi') && !later?.drawn) {
     const want = Math.round(L / (place === 'glen' ? 420 : 700)); let made = 0;
     for (let t = 0; t < 260 && made < want; t++) {
       const len = rng.range(34, 120), a = rng.range(20, L - 140), b = a + len, side = rng.chance(0.5) ? -1 : 1, off = place === 'glen' ? 3.6 : 5; if (!free(a, b, side) || !good(a, b, side, off)) continue;

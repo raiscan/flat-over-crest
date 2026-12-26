@@ -1,6 +1,7 @@
 import { Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
   type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
+import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Contacts } from './collisions';
 import { createBot, steerLock } from './driver';
@@ -26,7 +27,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  const contacts = new Contacts(stage.colliders,tuning);
+  const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
   const coach = createBot(stage,steering.easySkill,id,tuning);
   const ace = createBot(stage,1,id,tuning);

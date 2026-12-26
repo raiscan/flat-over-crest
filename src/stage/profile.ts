@@ -98,9 +98,9 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   // ---- width and banking
   const halfL = new Float32Array(n), halfR = new Float32Array(n), bank = new Float32Array(n), surface = new Uint8Array(n).fill(P.surface), usual = lerp(P.half[0], P.half[1], spec.difficulty);
   for (let i = 0; i < n; i++) {
-    const s = i - RUN_UP, wide = drawn ? 0 : 0.45 * Math.max(smoothstep(60, 0, s), smoothstep(L - 40, L + 20, s)), slow = noise.at(s / 95, 7.7) * 0.28;
+    const s = i - RUN_UP, wide = drawn ? 0 : 0.45 * Math.max(smoothstep(60, 0, s), smoothstep(L - 40, L + 20, s)), slow = noise.at(s / 95, 7.7) * (drawn ? 0.1 : 0.28);
     const base = drawn ? drawn.half(s) : usual; // the inside of a corner gets cut wider by everyone who drives there
-    const kk = line.k[i], inside = 0.9 * saturate(Math.abs(kk) * 14) + 0.7 * saturate((Math.abs(kk) - 0.05) * 22);
+    const kk = line.k[i], inside = (drawn ? 0.4 : 0.9) * saturate(Math.abs(kk) * 14) + 0.7 * saturate((Math.abs(kk) - 0.05) * 22);
     halfL[i] = base + wide + slow + (kk > 0 ? inside : inside * 0.35); halfR[i] = base + wide - slow * 0.6 + (kk < 0 ? inside : inside * 0.35);
     bank[i] = clamp(kk * 2.6, -0.055, 0.055);
   }
