@@ -12,42 +12,55 @@ type Progress = (done: number, label: string) => void;
 export const sameStage = (a: StageSpec, b: StageSpec) => a.id === b.id && a.length === b.length && a.difficulty === b.difficulty && a.seed === b.seed && a.look === b.look;
 const task = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
+interface Pending { spec: StageSpec; promise: Promise<LoadedStage>; done: number; label: string; stop: AbortController; /** nobody has asked for it yet */ quiet: boolean; /** now somebody has */ ask(): void }
+
 export class Stages {
   current: LoadedStage | null = null;
   private glen: LoadedStage | null = null;
-  private pending: { spec: StageSpec; promise: Promise<LoadedStage>; done: number; label: string; stop: AbortController } | null = null;
+  private pending: Pending | null = null;
   private readonly previews = new Map<string, Promise<StagePreview>>();
   report: Progress = () => {};
+  /** a road is being made */ get busy(): boolean { return !!this.pending && !this.pending.quiet; }
+
+  /** Somebody looks at this road and may want it: its helpers begin without a word, and wait with the rest. null: at something else now */
+  foresee(spec: StageSpec | null): void {
+    const { pending } = this, same = (a?: StageSpec) => !!a && !!spec && sameStage(a, spec); if (pending?.quiet && !same(pending.spec)) this.drop();
+    if (spec && !pending && !same(this.current?.stage.spec)) this.begin(spec, true).promise.catch(() => { /* It is made when it is asked for. */ });
+  }
 
   async load(spec: StageSpec): Promise<LoadedStage> {
     if (this.current && sameStage(this.current.stage.spec, spec)) return this.current;
     if (this.glen && sameStage(this.glen.stage.spec, spec)) return this.glen;
     while (this.pending) {
       const current = this.pending;
-      if (sameStage(current.spec, spec)) {
-        this.report(current.done, current.label);
+      if (sameStage(current.spec, spec) && !current.stop.signal.aborted) {
+        current.quiet = false; current.ask(); this.report(current.done, current.label);
         return current.promise;
       }
+      if (current.quiet) this.drop();
       try { await current.promise; } catch { /* The requested stage can still be generated. */ }
     }
-    const stop = new AbortController(), pending = { spec, promise: this.generate(spec, stop.signal), done: 0, label: 'Surveying the route', stop };
-    this.pending = pending;
-    try { return await pending.promise; } finally { if (this.pending === pending) this.pending = null; }
+    return this.begin(spec, false).promise;
+  }
+  private begin(spec: StageSpec, quiet: boolean): Pending {
+    let ask = () => {}; const stop = new AbortController(), wanted = quiet ? new Promise<void>(done => { ask = done; }) : undefined;
+    const pending: Pending = { spec, promise: this.generate(spec, stop.signal, wanted), done: 0, label: 'Surveying the route', stop, quiet, ask }, over = () => { if (this.pending === pending) this.pending = null; };
+    this.pending = pending; pending.promise.then(over, over); return pending;
   }
 
   /** the one being made is no longer wanted */
-  drop(): void { this.pending?.stop.abort(); }
+  drop(): void { this.pending?.stop.abort(); this.pending?.ask(); }
 
-  private async generate(spec: StageSpec, stop: AbortSignal): Promise<LoadedStage> {
+  private async generate(spec: StageSpec, stop: AbortSignal, wanted?: Promise<void>): Promise<LoadedStage> {
     await task();
     const report: Progress = (done, label) => {
       if (this.pending) {
         this.pending.done = Math.max(done, this.pending.done);
         this.pending.label = label;
-        this.report(this.pending.done, label);
+        if (!this.pending.quiet) this.report(this.pending.done, label);
       }
     };
-    const stage = await generateStage(spec, (done, label) => report(done * 0.63, label), stop);
+    const stage = await generateStage(spec, (done, label) => report(done * 0.63, label), stop, wanted);
     if (stop.aborted) throw new Error('stopped');
     const ground = createGround(stage);
     report(0.64, 'Checking the road');
@@ -73,7 +86,7 @@ export class Stages {
   preview(spec: StageSpec): Promise<StagePreview> {
     if (this.current && sameStage(this.current.stage.spec, spec)) return Promise.resolve(this.current.preview);
     if (this.glen && sameStage(this.glen.stage.spec, spec)) return Promise.resolve(this.glen.preview);
-    if (this.pending && sameStage(spec, this.pending.spec)) return this.pending.promise.then(value => value.preview);
+    if (this.pending && !this.pending.quiet && sameStage(spec, this.pending.spec)) return this.pending.promise.then(value => value.preview);
     const key = spec.id + ':' + spec.length + ':' + spec.difficulty + ':' + spec.look;
     const cached = this.previews.get(key);
     if (cached) return cached;

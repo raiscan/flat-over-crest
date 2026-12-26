@@ -4,7 +4,7 @@ import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
 import { buildLand } from './land.ts';
 import { writeNotes } from './notes.ts';
-import { RUNS, choosePlan, drawnRoad, tryRoute, type Candidate } from './plan.ts';
+import { RUNS, choosePlan, drawnRoad, isDrawn, tryRoute, type Candidate } from './plan.ts';
 import { dress } from './props.ts';
 import { Collector, scatter } from './scatter.ts';
 import { assemble, listTiles, type TileId } from './tiles.ts';
@@ -17,6 +17,7 @@ export const LABELS = { land: 'Raising the hills', route: 'Finding a good road',
 export type Job =
   | { id: number; type: 'land'; spec: StageSpec }
   | { id: number; type: 'route'; spec: StageSpec; run: number }
+  /** the road somebody has drawn, with everything that belongs to it */ | { id: number; type: 'lay'; spec: StageSpec }
   | { id: number; type: 'plan'; plan: Plan }
   | { id: number; type: 'tiles'; list: TileId[] };
 
@@ -34,33 +35,37 @@ function helpers(count: number): Helper[] {
 }
 const breathe = () => new Promise<void>(r => setTimeout(r, 0));
 
-/** same seed, same stage: with workers or without them. `stop`: nobody wants it any more */
-export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}, stop?: AbortSignal): Promise<StageData> {
-  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1)));
+/** Same seed, same stage: with workers or without them. `stop`: nobody wants it any more. `wanted`: it is only foreseen; what would hold up the page waits until somebody has really asked for it */
+export async function generateStage(spec: StageSpec, onProgress: Progress = () => {}, stop?: AbortSignal, wanted?: Promise<void>): Promise<StageData> {
+  const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 4, crew = helpers(Math.max(2, Math.min(8, cores - 1))); // more of them only get in each other's way
   stop?.addEventListener('abort', () => { for (const h of crew) h.stop(); }); const say: Progress = (done, label) => { if (stop?.aborted) throw new Error('stopped'); onProgress(done, label); };
-  try { return crew.length >= 2 ? await withCrew(spec, crew, say) : await alone(spec, say); }
-  catch (problem) { if (!crew.length || stop?.aborted) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, say); }
+  try { if (crew.length >= 2) return await withCrew(spec, crew, say, wanted); await wanted; return await alone(spec, say); }
+  catch (problem) { await wanted; if (!crew.length || stop?.aborted) throw problem; console.warn('stage workers failed, carrying on without them', problem); return await alone(spec, say); }
   finally { for (const h of crew) h.stop(); }
 }
 
-/** hand jobs to whoever is free */
+/** Hand jobs to whoever is free. Everybody has a second one lying ready: this thread draws pictures meanwhile and is slow to answer */
 async function share<T, R>(crew: Helper[], jobs: T[], run: (h: Helper, job: T) => Promise<R>, done: (n: number) => void): Promise<R[]> {
   const out = new Array<R>(jobs.length); let next = 0, count = 0;
-  await Promise.all(crew.map(async h => { while (next < jobs.length) { const i = next++; out[i] = await run(h, jobs[i]); done(++count); } })); return out;
+  await Promise.all([...crew, ...crew].map(async h => { while (next < jobs.length) { const i = next++; out[i] = await run(h, jobs[i]); done(++count); } })); return out;
 }
 
-async function withCrew(spec: StageSpec, crew: Helper[], say: Progress): Promise<StageData> {
+async function withCrew(spec: StageSpec, crew: Helper[], say: Progress, wanted?: Promise<void>): Promise<StageData> {
   say(0.02, LABELS.land);
   // every helper raises the same hills itself: quicker than one doing it and copying megabytes about
-  const lands = Promise.all(crew.map(h => h.send({ type: 'land', spec }))); const land = buildLand(spec); await lands;
+  const lands = Promise.all(crew.map(h => h.send({ type: 'land', spec }))), foreseen = !!wanted && isDrawn(spec); let land = foreseen ? null : buildLand(spec), slim: Plan; await lands;
   say(0.2, LABELS.route);
-  const only = drawnRoad(spec, land), runs = Array.from({ length: RUNS }, (_, i) => i); let list = only ? [only] : await share<number, Candidate | null>(crew, runs, (h, run) => h.send({ type: 'route', spec, run }), n => say(0.2 + (0.18 * n) / RUNS, LABELS.route));
+  if (!land) slim = await crew[0].send({ type: 'lay', spec });
+  else {
+  const here = land, only = drawnRoad(spec, here), runs = Array.from({ length: RUNS }, (_, i) => i); let list = only ? [only] : await share<number, Candidate | null>(crew, runs, (h, run) => h.send({ type: 'route', spec, run }), n => say(0.2 + (0.18 * n) / RUNS, LABELS.route));
   if (!list.some(c => c)) list = await share<number, Candidate | null>(crew, Array.from({ length: 60 - RUNS }, (_, i) => i + RUNS), (h, run) => h.send({ type: 'route', spec, run }), () => {});
-  const plan = choosePlan(spec, land, list), slim = { ...plan, land: null };
+  slim = { ...choosePlan(spec, here, list), land: null! };
+  }
   await Promise.all(crew.map(h => h.send({ type: 'plan', plan: slim })));
-  const ids = listTiles(plan).flat(), jobs: TileId[][] = []; for (let i = 0; i < ids.length; i += 12) jobs.push(ids.slice(i, i + 12));
+  const ids = listTiles(slim).flat(), jobs: TileId[][] = []; for (let i = 0; i < ids.length; i += 12) jobs.push(ids.slice(i, i + 12));
   const raw = (await share<TileId[], RawTile[]>(crew, jobs, (h, list) => h.send({ type: 'tiles', list }), n => say(0.4 + (0.38 * n) / jobs.length, LABELS.tiles))).flat();
-  return finish(spec, plan, raw, say);
+  if (wanted) { for (const h of crew) h.stop(); await wanted; } say(0.79, LABELS.join);
+  return finish(spec, { ...slim, land: land ?? buildLand(spec) }, raw, say);
 }
 
 async function alone(spec: StageSpec, say: Progress): Promise<StageData> {

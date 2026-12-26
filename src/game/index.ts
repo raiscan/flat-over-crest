@@ -258,7 +258,8 @@ class Rally {
       screenChanged: screen => this.screenChanged(screen),
       doors: open => { this.doors = open; },
       fitting: part => { this.fitting = part; },
-      ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); }, // its files set off while one still looks at the car
+      ahead: spec => { this.ahead = spec; this.world?.fetchNext([spec]); // its files set off while one still looks at the car
+        if (this.current && !this.building && this.settings.quality !== 'low' && !((navigator as { deviceMemory?: number }).deviceMemory! < 8)) this.stages.foresee(factsOf(spec.place)?.lap ? spec : null); }, // and a long lap, which takes twice as long as the others, is begun already
       honk: kind => this.audio.honk(kind),
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
       hello: who => this.audio.hello(who),
@@ -426,7 +427,7 @@ class Rally {
   private screenChanged(screen: UIScreen): void {
     putAway();
     const old = this.screen;
-    this.screen = screen;
+    this.screen = screen; if (screen === 'menu') this.stages.foresee(null);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
     if (screen === 'garage') { this.world?.drive(null); this.world?.fetchCars(); }
     else if (old === 'garage' && this.phase !== 'menu' && this.settings.car !== this.activeCar) { this.world?.drive(this.activeCar); this.ui.toast('Your new car is ready. Start again to drive it.'); }
@@ -1160,7 +1161,7 @@ class Rally {
     if (!live && !foreground && !document.hidden && this.skipped++ % 4) { this.world?.idle(); return; } // somebody is using another window: fewer pictures are enough
     if (foreground) this.skipped = 0;
     this.rev(dt, stamp, foreground); if (this.showHome(dt)) return;
-    if (!this.vehicle || this.worldBusy || !this.current || !this.rig) { this.world?.idle(); return; }
+    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.screen === 'loading' && this.stages.busy) { this.world?.idle(); return; } // nobody sees through the loading page, and the road is made sooner
     this.events.length = 0;
     const replay = this.phase === 'replay';
     const activeScreen = this.phase === 'menu' ? this.screen !== 'loading'

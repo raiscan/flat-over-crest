@@ -1,7 +1,7 @@
 import { Carver } from './carve.ts';
 import type { Job } from './generate.ts';
 import { buildLand, type Land } from './land.ts';
-import { tryRoute } from './plan.ts';
+import { choosePlan, drawnRoad, tryRoute } from './plan.ts';
 
 /** One helper of the stage generator. It keeps the land and the plan between jobs. */
 let land: Land | null = null, carver: Carver | null = null;
@@ -13,6 +13,7 @@ self.onmessage = (e: MessageEvent<Job>) => {
     switch (job.type) {
       case 'land': land = buildLand(job.spec); return reply(job.id, true);
       case 'route': return reply(job.id, tryRoute(job.spec, land!, job.run));
+      case 'lay': return reply(job.id, { ...choosePlan(job.spec, land!, [drawnRoad(job.spec, land!)]), land: null });
       case 'plan': carver = new Carver({ ...job.plan, land: land! }); return reply(job.id, true);
       case 'tiles': { const out = job.list.map(t => carver!.tile(t.level, t.ix, t.iz)); return reply(job.id, out, out.flatMap(t => [t.height.buffer, t.d.buffer, t.s.buffer, t.mask.buffer] as Transferable[])); }
     }

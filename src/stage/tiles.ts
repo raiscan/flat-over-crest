@@ -1,9 +1,12 @@
 import { LEVEL_CELL, TILE_CELLS, TILE_N, type TerrainData, type TerrainLevel } from '../contracts.ts';
 import { smoothstep } from '../shared/mathx.ts';
+import { factsOf } from '../shared/places.ts';
 import type { Plan, RawTile } from './carve.ts';
 
 /** how far from the road each level reaches, metres */
 export const REACH = [13, 90, 500, 2500, 8200];
+/** on a long lap between walls the finest squares end sooner: nobody sees them behind a wall, and there are thousands of them */
+const LAP_REACH = 6;
 export interface TileId { level: number; ix: number; iz: number }
 const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 
@@ -11,7 +14,7 @@ const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 export function listTiles(plan: Plan): TileId[][] {
   const r = plan.track.road, out: TileId[][] = []; let need = new Map<number, TileId>();
   for (let level = 0; level < 5; level++) {
-    const span = LEVEL_CELL[level] * TILE_CELLS, R = REACH[level], step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();
+    const span = LEVEL_CELL[level] * TILE_CELLS, R = level || !factsOf(plan.spec.place)?.lap ? REACH[level] : LAP_REACH, step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();
     const near = (x: number, z: number, reach: number) => {
       const a = Math.floor((x - reach) / span), b = Math.floor((x + reach) / span), c = Math.floor((z - reach) / span), d = Math.floor((z + reach) / span);
       for (let iz = c; iz <= d; iz++) for (let ix = a; ix <= b; ix++) {

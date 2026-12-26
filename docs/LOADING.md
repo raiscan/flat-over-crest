@@ -30,6 +30,12 @@ What the numbers say:
 - A second visit fetches everything again when the host lets the browser keep nothing.
 - Making a stage (`src/stage`) takes 5 to 11 seconds of one processor core for its 900 squares of ground, spread over up to 8 helpers. Kept ready-made it would weigh about 50 MB a stage, so that is not the way.
 
+## A long lap
+
+The island has 5,300 squares of ground instead of 900 and takes 10 seconds from "Go!" to the start line on this computer (26 December 2026), the coast road 4.5. More than 8 helpers do not make it quicker, they only get in each other's way.
+So it is begun as soon as somebody looks at it (`Stages.foresee`): the helpers raise the hills, lay the road and dig, and the page is held up for 26 ms at the most. What this thread has to do itself waits for "Go!", which then takes 3.9 seconds, or 6 after a short look.
+Not on Low and not with little memory. Whoever looks at another road or goes back to the menu stops it. Nothing is drawn behind the loading page any more, which helps every road.
+
 ## What stays on the graphics card
 
 The plants and rocks of a place weigh 220 to 530 MB there. The card keeps those of the place on the road and of the one before it, so that going back and forth is quick, and never more: a tour of the first five places peaks at 730 MB instead of 1000. On Low only those of the place on the road stay (290 MB instead of 570). They go while the next stage is being loaded, never while somebody drives. Reading a place's plants again from the browser's own store and unpacking them takes 0.1 to 0.4 seconds on two cores (without the way to the graphics card), and that happens while the road is being made. `test/gfx/plants.test.ts` watches over it.
