@@ -167,7 +167,7 @@ export class BigList {
   /** this one has been asked */ private asked = -1;
   index = 0;
   constructor(private ctx: Ctx, private items: BigItem[], small = false) {
-    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 9 ? ' many most ten' : items.length > 8 ? ' many most nine' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
+    this.el = h('div', 'foc-list' + (small ? ' small' : items.length > 10 ? ' many most ten eleven' : items.length > 9 ? ' many most ten' : items.length > 8 ? ' many most nine' : items.length > 7 ? ' many most' : items.length > 6 ? ' many' : ''));
     this.mark = h('div', 'mark');
     this.el.appendChild(this.mark);
     this.blurb = h('p', 'foc-blurb rise');
