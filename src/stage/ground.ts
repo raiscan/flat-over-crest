@@ -1,14 +1,15 @@
 import { Surface, TILE_CELLS, TILE_N, type Ground, type GroundHit, type StageData, type SurfaceId, type TerrainLevel } from '../contracts.ts';
 import { SHORE } from './carve.ts';
 import { afloat, seaside } from './coast.ts';
-import { PLACE } from './places.ts';
+import { LATER, PLACE, type Later } from './places.ts';
 import { TileIndex } from './tiles.ts';
+import { YARD } from './yard.ts';
 
 /** Height and surface queries on the finished tiles: a flat table finds the tile, the finest level wins. */
 export function createGround(stage: StageData): Ground {
   const L = stage.terrain.levels, dex = L.map(l => new TileIndex(l)), N = TILE_N, c = N * N, road = stage.road, place = PLACE[stage.spec.place].like;
   const offRoad: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Grass, inForest: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Forest;
-  const edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac;
+  const edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac, yards = !!(LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn;
   // last place found: queries come in clusters round the car
   let lev: TerrainLevel = L[0], base = 0, fx = 0, fz = 0, li = 0;
   const table0 = dex[0].table, ax = dex[0].ix0, az = dex[0].iz0, nx = dex[0].nx, nz = dex[0].nz, h0 = L[0].height;
@@ -49,6 +50,7 @@ export function createGround(stage: StageData): Ground {
       else if (surface === Surface.Gravel && place === 'glen' && ad < half * 0.8 && byte(2) > 0.5) surface = Surface.LooseGravel;
     } else if (wet > 0.96) surface = place === 'fjell' ? Surface.Ice : wet > 0.998 ? Surface.DeepWater : Surface.Water; // a lake is wet through and through, a brook a little less
     else if (byte(2) > 0.5) surface = Surface.Rock;
+    else if (yards && byte(2) > YARD * 0.66 && byte(3) < 0.25) surface = byte(1) > 0.5 ? Surface.Tarmac : Surface.Gravel; // round the houses
     else if (wet > 0.72 && place !== 'fjell') surface = Surface.Mud;
     else if (ad < half + 0.8 && !tarmac && place !== 'fjell') surface = edgeSurface;
     else surface = byte(1) > 0.45 ? inForest : offRoad;
