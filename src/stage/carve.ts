@@ -60,7 +60,7 @@ export class Carver {
     this.line = F(); this.rut = F(); this.ridge = F(); this.braid = F(); this.wash = F(); this.damp = F(); this.berm = F();
     this.shelfL = F(); this.shelfR = F(); this.sideL = F(); this.sideR = F(); this.ditchL = F(); this.ditchR = F(); this.setL = F(); this.setR = F(); this.bankL = F(); this.bankR = F(); this.cutL = F(); this.cutR = F(); this.bluffL = F(); this.bluffR = F();
     const bend = r.k.slice(); blur(bend, 7); blur(bend, 9);
-    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; this.damper = mixed?.plan.damp ?? SOFT; this.planks = mixed?.plan.pond?.bridge ? mixed.plan.pond : null; const ruts = mixed?.plan.ruts ?? MUDDY;
+    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; this.damper = mixed?.plan.damp ?? SOFT; this.planks = mixed?.plan.pond?.bridge ? mixed.plan.pond : mixed?.plan.floor ?? null; const ruts = mixed?.plan.ruts ?? MUDDY;
     for (let i = 0; i < n; i++) {
       const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), k = bend[i], rough = mixed && mixed.surface(i - RUN_UP) !== null ? ruts : P.rough;
       this.line[i] = -clamp(k * 34, -1.25, 1.25) + 0.28 * N.at(i / 47, 3.1);
@@ -105,6 +105,9 @@ export class Carver {
     for (const b of plan.branches) { // open the ditch, the snow bank and the trees where a track joins
       const at = b.s + RUN_UP, D = b.side < 0 ? this.ditchL : this.ditchR, S = b.side < 0 ? this.setL : this.setR, B = b.side < 0 ? this.bankL : this.bankR;
       for (let i = Math.max(0, at - 16); i <= Math.min(n - 1, at + 16); i++) { const w = smoothstep(12, 7, Math.abs(i - at)); D[i] *= 1 - w; B[i] *= 1 - w; S[i] += 4 * smoothstep(16, 6, Math.abs(i - at)); }
+    }
+    if (P.snow) for (const b of plan.branches) if (b.to !== undefined) { // and no bank of snow lies where the longer way of a circuit comes and goes
+      const B = b.side < 0 ? this.bankL : this.bankR, H = b.side < 0 ? r.halfL : r.halfR; for (let i = b.s + RUN_UP - 12; i <= b.to + RUN_UP + 12; i++) { const d = b.side * (H[i] + 1.6), x = r.x[i] + dcos(r.psi[i]) * d, z = r.z[i] - dsin(r.psi[i]) * d; let near = 1e9; for (let q = 0; q < b.count; q++) near = Math.min(near, (b.x[q] - x) ** 2 + (b.z[q] - z) ** 2); B[i] *= smoothstep(b.half + 1.2, b.half + 3.4, Math.sqrt(near)); }
     }
     // level ground where vans, tents and timber stand; the snow plough has been there too
     const shelf = (side: number, s0: number, s1: number, wide: number) => {

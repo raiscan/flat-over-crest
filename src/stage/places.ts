@@ -1,6 +1,7 @@
 import { Surface, type FIRST, type LookId, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import { coast } from './place/coast.ts';
 import { croc } from './place/croc.ts';
+import { globe } from './place/globe.ts';
 import { island } from './place/island.ts';
 import { lava } from './place/lava.ts';
 import { moose } from './place/moose.ts';
@@ -127,7 +128,7 @@ export interface Later {
   /** Where a roadside camera should stand for the replay, best first: d metres right of the centre line, `up` above the ground, `look` = where the car comes into view. Only one every 70 m is used */
   film?(kit: Kit): { s: number; d: number; up: number; look: number }[];
 }
-export const LATER: Record<Exclude<PlaceId, OldPlace>, Later> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip };
+export const LATER: Record<Exclude<PlaceId, OldPlace>, Later> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip, globe };
 
 
 export const PLACE: Record<PlaceId, PlaceParams> = {
@@ -186,5 +187,5 @@ export const PLACE: Record<PlaceId, PlaceParams> = {
     bend: [300, 1100, 120, 470], aside: 0, wide: 30, fall: 0.009, knolls: [23, 190], pull: 0.5, smooth: 1, fine: [2.6, 90], gullies: 1.5, bumpy: 0.7, bluff: 3.2, burns: 0,
     block: 120, edge: [30, 0.3], treeline: () => 1e6, skirts: 0, lush: 0.9, stones: 1.7, homes: 3,
   },
-  noel: noel.params, sakura: sakura.params, savanna: savanna.params, coast: coast.params, lava: lava.params, outback: outback.params, island: island.params, soggy: soggy.params, moose: moose.params, croc: croc.params, turnip: turnip.params,
+  noel: noel.params, sakura: sakura.params, savanna: savanna.params, coast: coast.params, lava: lava.params, outback: outback.params, island: island.params, soggy: soggy.params, moose: moose.params, croc: croc.params, turnip: turnip.params, globe: globe.params,
 };

@@ -9,7 +9,7 @@ import { PLANKS, YARD } from './yard.ts';
 export function createGround(stage: StageData): Ground {
   const L = stage.terrain.levels, dex = L.map(l => new TileIndex(l)), N = TILE_N, c = N * N, road = stage.road, place = PLACE[stage.spec.place].like;
   const offRoad: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Grass, inForest: SurfaceId = place === 'fjell' ? Surface.DeepSnow : place === 'terra' ? Surface.Dirt : Surface.Forest;
-  const edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac, later = LATER[stage.spec.place as keyof typeof LATER] as Later | undefined, yards = !!later?.drawn, earth = later?.circuit?.plan.earth ?? Surface.Gravel, planks = !!later?.circuit?.plan.pond?.bridge;
+  const edgeSurface: SurfaceId = place === 'fjell' ? Surface.Snow : place === 'col' ? Surface.Gravel : Surface.LooseGravel, tarmac = PLACE[stage.spec.place].tarmac, later = LATER[stage.spec.place as keyof typeof LATER] as Later | undefined, yards = !!later?.drawn, earth = later?.circuit?.plan.earth ?? Surface.Gravel, planks = !!(later?.circuit?.plan.pond?.bridge || later?.circuit?.plan.floor);
   // last place found: queries come in clusters round the car
   let lev: TerrainLevel = L[0], base = 0, fx = 0, fz = 0, li = 0;
   const table0 = dex[0].table, ax = dex[0].ix0, az = dex[0].iz0, nx = dex[0].nx, nz = dex[0].nz, h0 = L[0].height;

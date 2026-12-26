@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { CIRCUITS, Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
+import { CIRCUITS, Hit, Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
 import { FORGOTTEN, Laps } from '../../src/game/laps.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
@@ -71,6 +71,11 @@ for (const spec of TRACKS) describe(spec.name, () => {
   if (spec.place === 'turnip') test('lanterns hang over the longer way, and stalls stand round the largest turnip', () => {
     const lines = stage.props.filter(p => p.type === 'own:lamp_line'), over = lines.filter(p => { let near = 1e9; for (let i = from + UP; i < to + UP; i++) near = Math.min(near, Math.hypot(stage.joker!.x[i]! - (p.path![0]! + p.path![3]!) / 2, stage.joker!.z[i]! - (p.path![2]! + p.path![5]!) / 2)); return near < 1; });
     expect(over.length).toBeGreaterThan(5); expect(stage.props.filter(p => p.type === 'turnip')).toHaveLength(1); expect(stage.props.filter(p => /^stall/.test(p.type)).length).toBeGreaterThan(5);
+  });
+  if (spec.place === 'globe') test('the longer way goes in at one door of the workshop and out at the other: a floor of boards, walls on both sides, nothing in the doors', () => {
+    const shop = stage.props.find(p => p.type === 'workshop')!, c = Math.cos(shop.yaw), s = Math.sin(shop.yaw), walls: number[] = [], { segments: w } = stage.colliders; for (let i = 0; i < w.length; i += 7) { const x = (w[i]! + w[i + 2]!) / 2 - shop.x, z = (w[i + 1]! + w[i + 3]!) / 2 - shop.z; if (Math.hypot(x, z) < 6 && w[i + 6] === Hit.Building) walls.push(x * c - z * s); }
+    expect(walls.sort((a, b) => a - b).map(Math.round)).toEqual([-5, 5]); for (const v of [-7, 0, 7]) for (const u of [-3.5, 0, 3.5]) { const on = ground.sample(shop.x + c * u + s * v, shop.z - s * u + c * v, hit); expect(on.surface).toBe(Surface.Wood); expect(Math.abs(on.y - shop.y)).toBeLessThan(0.08); }
+    expect(stage.props.filter(p => p.type === 'star')).toHaveLength(1);
   });
   if (spec.place === 'croc') test('the longer way leads over planks, water is on both sides of them, and nobody with teeth lies in the way', () => {
     const { joker, props } = stage, planks = props.filter(p => p.type === 'planks'), crocs = props.filter(p => p.type === 'beast:croc'); expect(planks.length).toBeGreaterThan(10); expect(crocs.length).toBeGreaterThan(4);
