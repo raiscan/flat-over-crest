@@ -60,9 +60,9 @@ def sticker(b, at, look, wide, high, rect, mat='plate', up=(0, 0, 1), lift=.0022
     b._run(fn, mat); b.orient_last(lambda c: z); return b
 
 
-def lining(b, inside, window, uv, deep=.014, keep=.16):
-    """the inner side of the skin where inside(x, y, z) is true and no window is; x is always positive there"""
-    P, T_ = K.net(D.F, *D.BOX, .014); c = P[T_].mean(1); k = inside(*c.T) & (window(*c.T) > .004); P, T_, _ = body.compact(P, T_[k]); n = body.normals(P); P = np.concatenate([P, P * (-1, 1, 1)]); n = np.concatenate([n, n * (-1, 1, 1)]); T_ = np.concatenate([T_, T_[:, ::-1] + len(P) // 2])
+def lining(b, inside, window, uv, deep=.014, keep=.16, F=None):
+    """the inner side of the skin where inside(x, y, z) is true and no window is; x is always positive there. F: another skin than that of the car"""
+    F = F or D.F; P, T_ = K.net(F, *D.BOX, .014); k = inside(*P[T_].mean(1).T); P, T_, _, out = K.cut(P, T_[k], np.zeros(k.sum(), int), lambda q: .005 - window(*q.T), F); P, T_, _ = body.compact(P, T_[out]); n = K.grad(F, P); n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9); n[np.abs(P[:, 0]) < 1e-6, 0] = 0; P = np.concatenate([P, P * (-1, 1, 1)]); n = np.concatenate([n, n * (-1, 1, 1)]); T_ = np.concatenate([T_, T_[:, ::-1] + len(P) // 2])
     _, first, inv = np.unique(np.round(P, 6) + 0.0, axis=0, return_index=True, return_inverse=True); P, n, T_ = P[first], n[first], inv.ravel()[T_]; me = body.mesh('tmp', P - n * deep, T_[:, ::-1], -n, 'interior'); from common import decimated; me = decimated(me, keep)
     b.bm.from_mesh(me); b.adopt(); i = b.mi('interior')
     for f in b.last: f.material_index = i; f.smooth = True; f[b.fixed] = 1

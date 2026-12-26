@@ -207,16 +207,16 @@ def swirl(n=9, sweep=.55):
     return make
 
 
-def split(n=5, spread=.30):
-    """forged: strong arms that part in two on their way out, sharp along the middle and deep towards the hub; one large nut; a bright edge"""
+def split(n=5):
+    """forged: strong straight arms in pairs, sharp along the middle, one solid piece at the root and parted further out, deep towards the hub; one large nut; a bright edge"""
     def make(at, r, w, k):
-        S = []; far = .2135 * k; out = lambda f: w * (.10 + .74 * f ** .62)      # the face dives inwards towards the nut
+        S = []; far = .2135 * k; out = lambda q: w * (.06 + .78 * ((q - .038) / (far - .038)) ** .60); a0, a1 = .16, .285      # the face dives inwards towards the nut; half the angle between a pair, at the root and at the rim
         for i in range(n):
-            a = 2 * np.pi * i / n + .3
-            for s in (-1, 1): S.append(spoke(at, [(q, a + s * (.10 + spread * max(0, f - .12) ** 1.15), out(f), .0135 - .0030 * f, .042 - .016 * f) for f in np.linspace(0, 1, 9) for q in (.040 + (far - .040) * f,)], (1, .45)))
-            S.append(spoke(at, [(q, a, out(f) - .004, .019 * (1 - f / .42) + .001, .034) for f in (0, .1, .2, .3, .4) for q in (.040 + (far - .040) * f,)], (1, .6)))      # the web in the fork
-        nut = [(.0310, w * .06), (.0310, w * .06 + .020), (.0255, w * .06 + .026), (.0145, w * .06 + .026), (.0120, w * .06 + .012), (.0005, w * .06 + .012)]
-        return [('rim', m) for m in (lathe([(.2245 * k, w * .79), (.2215 * k, w * .87), (.2140 * k, w * .87), (.2075 * k, w * .70), (.2010 * k, w * .30), (.1990 * k, -w * .3), (.2060 * k, -w * .8)], at), lathe([(.052, -w * .1), (.052, w * .10), (.046, w * .17), (.030, w * .17)], at, segs=40), *S)] + [('metal_bright/chrome', lathe([(.2262 * k, w * .800), (.2262 * k, w * .872), (.2205 * k, w * .884), (.2195 * k, w * .860)], at)), ('metal_dark', lathe(nut, at, segs=6))]
+            a = 2 * np.pi * i / n + .3; way = [np.array([.040 * np.cos(a0), .040 * np.sin(a0)]) * (1 - f) + np.array([far * np.cos(a1), far * np.sin(a1)]) * f for f in np.linspace(0, 1, 9)]; F_ = np.linspace(0, 1, 9)
+            for s in (-1, 1): S.append(spoke(at, [(np.hypot(*p), a + s * np.arctan2(p[1], p[0]), out(np.hypot(*p)), .0200 - .0048 * f, .054 - .022 * f) for p, f in zip(way, F_)], (1, .52)))
+            S.append(spoke(at, [(np.hypot(*p), a, out(np.hypot(*p)) - .010, abs(p[1]) * (1 if f < .3 else .75), .040) for p, f in list(zip(way, F_))[:5]], (1, .9)))      # solid between the two as far as the middle
+        nut = [(.0330, w * .02), (.0330, w * .02 + .024), (.0270, w * .02 + .031), (.0150, w * .02 + .031), (.0125, w * .02 + .015), (.0005, w * .02 + .015)]
+        return [('rim', m) for m in (lathe([(.2245 * k, w * .79), (.2215 * k, w * .87), (.2140 * k, w * .87), (.2075 * k, w * .70), (.2010 * k, w * .30), (.1990 * k, -w * .3), (.2060 * k, -w * .8)], at), lathe([(.056, -w * .2), (.056, w * .06), (.049, w * .12), (.030, w * .12)], at, segs=40), *S)] + [('metal_bright/chrome', lathe([(.2262 * k, w * .800), (.2262 * k, w * .872), (.2205 * k, w * .884), (.2195 * k, w * .860)], at)), ('metal_dark', lathe(nut, at, segs=6))]
     return make
 
 

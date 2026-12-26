@@ -3,22 +3,22 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); os.environ['FOC_CAR'] = HERE; sys.path[:0] = [HERE] + [os.path.join(HERE, '..', p) for p in ('shell', 'cockpit', 'car_p')]
 from brush import *
 DOOR_AT, DOOR_WH = (.270, .470), (.460, .322)                               # board on both doors
-NOSE_AT, NOSE_WH = (0, 1.520), (.500, .350)                                 # and on the bonnet, read from ahead
+NOSE_AT, NOSE_WH = (0, 1.500), (.410, .287)                                 # and on the bonnet, read from ahead
 SKY, SEA, INKY, CHINA = (120, 190, 236), (31, 79, 163), (28, 32, 40), (240, 238, 228)
 
 
 def gusts(f, n=60):
     """three lines of wind along the flank: each begins as nothing behind the front wheel, lifts over the back one and is widest at the tail. f(line, points)"""
-    ys = [1.02 - k * 3.14 / n for k in range(n + 1)]; mid = lambda y, o: .655 + o + .080 * math.sin((y + 2.1) * 1.35) - .055 * ss(-.2, .8, y)
-    for k, (o, w, y0) in enumerate(((.075, .062, .95), (.005, .034, .70), (-.045, .016, .45))): t = lambda y: w * ss(y0, -1.7, y) ; Y = [y for y in ys if y <= y0]; f(k, [(y, mid(y, o) + t(y) / 2) for y in Y] + [(y, mid(y, o) - t(y) / 2) for y in Y[::-1]])
+    ys = [1.02 - k * 3.14 / n for k in range(n + 1)]; mid = lambda y, o: .652 + o + .062 * math.sin((y + 2.1) * 1.35) - .105 * ss(-.9, .2, y)
+    for k, (o, w, y0) in enumerate(((.062, .056, .95), (.000, .032, .70), (-.045, .016, .45))): t = lambda y: w * ss(y0, -1.7, y) ; Y = [y for y in ys if y <= y0]; f(k, [(y, mid(y, o) + t(y) / 2) for y in Y] + [(y, mid(y, o) - t(y) / 2) for y in Y[::-1]])
 
 
 def livery_mask():
     """calm: one colour all over, three lines of wind along the flanks, and the wing in the second colour"""
     im = Image.new('RGB', (N, N), ONE); lines = []; gusts(lambda k, p: lines.append((p, (TWO, THREE, TWO)[k])))
     for ch in (R_, L_): ch.zone(im, ((-2.16, .16), (1.05, 1.26)), lines, ONE)
-    e = [(x / 40 * .98, -1.905 - .070 * abs(x / 40 * .98 / .86) ** 2 + .03) for x in range(-40, 41)]; T_.zone(im, ((-1.0, -2.32), (1.0, -1.86)), [(e + [(.98, -2.40), (-.98, -2.40)], TWO)], ONE)
-    B_.zone(im, ((-.99, .60), (.99, .86)), [([(s * .99, z0), (s * .90, z0), (s * .90, z1), (s * .99, z1)], c) for s in (-1, 1) for z0, z1, c in ((.675, .737, TWO),)], ONE); save_mask(im)
+    T_.zone(im, ((-1.0, -2.49), (1.0, -2.115)), [([(-1.0, -2.115), (1.0, -2.115), (1.0, -2.60), (-1.0, -2.60)], TWO)], ONE)      # the wing, which lies behind the car in this picture
+    save_mask(im)
 
 
 def barb(s):
@@ -32,11 +32,11 @@ def barb(s):
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); b = board(DOOR_WH, 'RALLY WORLD CUP', 'SAILS WITH THE WIND', SKY); f = board(NOSE_WH, 'FAIRWEATHER', 'HOLD ON TO YOUR HAT', SKY); w = barb(420)
     for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, w, -.330, .420, w=.170); ch.paste(im, sign('BROLLY & CO.', 60, W, (24, 24, 27, 255), CBI), 1.000, .2550, h=.036)
-    T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); T_.paste(im, text_img('GALE', 150, W, XBI, stroke=12, stroke_fill=K, track=90), 0, -2.0650, h=.150)      # the name on the wing is read from behind
+    T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); B_.paste(im, text_img('GALE', 150, W, XBI, stroke=12, stroke_fill=K, track=24), -.500, .5020, h=.092)      # the name beside the fan is read from behind
     save_decals(im)
 
 
-def number(): put_numbers(DOOR_AT, .310, .196, NOSE_AT, .340, .214)
+def number(): put_numbers(DOOR_AT, .310, .196, NOSE_AT, .280, .176)
 def paint_nrm(): save_nrm(raised(), 'paint_nrm.jpg')
 
 
@@ -72,7 +72,7 @@ def interior(): TX.EXTRA['china'] = (232, 226, 208); TX.interior()
 
 
 def materials_json():
-    M = materials(); M['rim'].update(base=[.30, .31, .33], roughness=.30, note='dark silver'); M['cage'].update(base=[.86, .56, .14], roughness=.28, metallic=.30, clearcoat=.6, note='brass: the blades of the fan')
+    M = materials(); M['rim'].update(base=[.052, .054, .058], roughness=.42, note='dark satin; a bright edge runs round them'); M['cage'].update(base=[.86, .56, .14], roughness=.28, metallic=.30, clearcoat=.6, note='brass: the blades of the fan')
     turn = lambda deg: round(math.radians(deg), 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn(-270), zero_value=0, full_value=14000, unit='rpm', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn(-270), zero_value=0, full_value=400, unit='km/h', axis='local Z')}; write_json(M, 'materials.json')
 
 
