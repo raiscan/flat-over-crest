@@ -123,7 +123,7 @@ export class Records {
   save(id: string, record: StageRecord, ghost: string | null): void {
     const before = this.entries[id]; this.look(); const now = this.entries[id];
     if (now && now !== before && now.best <= record.best) return; // a faster run from another tab, with its own ghost
-    this.entries[id] = record;
+    this.entries[id] = gradeOf(now?.medal) > gradeOf(record.medal) ? { ...record, medal: now!.medal } : record; // won is won, also when the times to beat were easier then
     try {
       const storage = this.storage(), key = ghostKey(id);
       storage.removeItem(key);

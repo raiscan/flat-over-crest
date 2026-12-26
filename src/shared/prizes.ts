@@ -2,6 +2,10 @@
 import { CARS, FIRST, HORN_KINDS, METAL_PAINT, OPEN, WRAPS, type CarId, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
 import type { Medal } from '../ui/types.ts';
 
+/** With "Real cars" on, silver on a road takes so many times the gold time at the most; otherwise the slow cars would all have it. Gold and bronze stay */
+export const REAL_SILVER = 1.12;
+export const roadMedals = <M extends { gold: number; silver: number }>(m: M, real: boolean): M => (real ? { ...m, silver: Math.min(m.silver, m.gold * REAL_SILVER) } : m);
+
 /** 0 nothing, 1 bronze, 2 silver, 3 gold */
 export type Grade = 0 | 1 | 2 | 3;
 export const gradeOf = (medal: Medal | null | undefined): Grade => (medal === 'gold' ? 3 : medal === 'silver' ? 2 : medal ? 1 : 0);

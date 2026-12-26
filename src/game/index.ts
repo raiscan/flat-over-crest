@@ -48,7 +48,7 @@ import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
 import { Revving } from './revving.ts';
 import { Showroom } from './showroom.ts';
-import { PLATINUM_PAY } from '../shared/prizes.ts';
+import { PLATINUM_PAY, roadMedals } from '../shared/prizes.ts';
 import { platinumOf } from './medals.ts';
 import { awardMedal, Calls, COUNTDOWN, DAZED, INTRO, lineTime, STEP, Welcome, type Remark } from './rules.ts';
 import { type LoadedStage, sameStage, Stages } from './stages.ts';
@@ -903,10 +903,10 @@ class Rally {
     this.splitTimes.push(time);
     this.split(stage.splits.length, time, true);
     if (this.tape.duration < time) this.tape.push(pose, time, this.replayCut);
-    const { job } = this, medal = job ? null : awardMedal(time, stage.medals), isRecord = !job && (!record || time < record.best);
+    const { job } = this, medals = roadMedals(stage.medals, this.activeReal), medal = job ? null : awardMedal(time, medals), isRecord = !job && (!record || time < record.best);
     const fixed = STAGES.findIndex(s => s.id === spec.id);
     this.results = {
-      spec, time, penalty: 0, medal, medals: stage.medals,
+      spec, time, penalty: 0, medal, medals,
       splits: this.splitTimes.map((split, i) => ({ time: split, delta: record?.splits[i] === undefined ? NaN : split - record.splits[i] })),
       against: record ? 'best' : 'none', previousBest: record?.best ?? null, record: isRecord,
       topSpeed: this.topSpeed, longestJump: this.longestJump, next: fixed < 0 ? null : STAGES[fixed + 1] ?? null, reward: null,
