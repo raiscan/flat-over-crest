@@ -8,11 +8,11 @@ from skin import *
 
 NAME = 'peregrine'
 YW, RT, TW, XW = 1.420, 0.350, 0.300, 0.820                                 # wheels: +- place along the car, radius, width of the tyre, middle of the tyre
-RA, RF = RT + 0.060, RT + 0.036                                             # opening round them; in front the shell turns and jumps with its wheel and may sit closer
+RA, RF = RT + 0.060, RT + 0.066                                             # opening round them, behind and in front
 FLOOR = 0.120
 ZW, WIDE, LOW, HIGH, BACK = RT, 1.030, .110, 1.050, -2.345                   # height of the axles; half the width, foot, top and hindmost end of what is painted
 NOSE, TAIL = 2.460, -2.330
-BOX = (-2.28, 2.52, 1.06, .10, 1.07); CELL = .0095
+BOX = (-2.28, 2.68, 1.09, .10, 1.07); CELL = .0095
 RIMS = (racing(10), racing(cover=True))
 
 # ---- the needle: a long nose that stands free, the drop of glass, and a spine that runs out into the tail
@@ -31,8 +31,12 @@ slab = loft(-1.75, .90, 0, Curve((.9, .28), (.4, .56), (0, .72), (-.25, .66), (-
 deck = loft(-2.05, -1.600, 0, .800, Curve((-1.6, .806), (-1.8, .816), (-2.05, .800)), Curve((-1.6, .778), (-2.05, .768)), Curve((-1.6, .752), (-1.8, .735), (-2.05, .728)), nt=8, nb=8, cap=(.01, .22))      # a bridge from flank to flank carries the ducktail; ahead of it one looks down between spine and flank onto the road
 FAN = (0, -2.060, .418, .225)                                               # x, y, z, radius of what turns
 pod = loft(-2.090, -1.25, 0, Curve((-1.25, .20), (-1.6, .262), (-2.09, .264)), Curve((-1.25, .62), (-1.6, .680), (-2.09, .682)), .418, .154, nt=2, nb=2, cap=(.012, .40))
-# ---- in front every wheel wears a shell that steers with it
-shell = loft(.885, 2.045, XW, Curve((2.045, .10), (1.85, .172), (1.42, .200), (1.05, .172), (.885, .09)), Curve((2.045, .40), (1.87, .635), (1.66, .768), (1.42, .808), (1.17, .752), (1.0, .615), (.885, .45)), Curve((2.045, .28), (1.42, .42), (.885, .42)), Curve((2.045, .17), (1.42, .15), (.885, .30)), nt=Curve((2.045, 2.4), (1.75, 3.2), (1.42, 3.8), (1.1, 3.2), (.885, 2.4)), nb=4, cap=(.22, .20))
+# ---- in front one line from the nose to the wheels: a low wing that sweeps up at its ends and becomes the cowl over each wheel. The cowls stand still and are open on both sides, so that the wheels can turn in them
+shell = loft(.885, 2.460, XW, Curve((2.46, .120), (2.3, .170), (2.0, .200), (1.42, .205), (1.05, .172), (.885, .09)), Curve((2.46, .178), (2.36, .228), (2.2, .345), (2.0, .520), (1.82, .686), (1.64, .796), (1.42, .840), (1.17, .776), (1.0, .632), (.885, .45)),
+             Curve((2.46, .172), (2.3, .185), (1.9, .320), (1.42, .420), (.885, .420)), Curve((2.46, .166), (2.3, .158), (2.0, .150), (1.42, .150), (.885, .30)), nt=Curve((2.46, 2.4), (2.0, 2.8), (1.75, 3.1), (1.42, 3.8), (1.1, 3.2), (.885, 2.4)), nb=4, cap=(.22, .10))      # its tip lies inside the wing
+def wing(x, y, z): yc, c, t = 2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x), .200, .022; return np.sqrt(np.maximum(np.abs(y - yc) - c + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .198 + .016 * (y - yc) / c) ** 2) - t      # round in front and behind, swept back towards its ends
+def front(x, y, z): return meet(meet(join(shell(x, y, z), wing(x, y, z), 1e-4 + .26 * step(2.47, 2.15, y)), .154 - z, .014), x - 1.022, .030)      # softly joined: the end plate is where one becomes the other
+
 
 # ---- the ducktail: it closes the back of the car across its whole width. HINGE: y, z; it falls gently to its edge and curls up there
 HINGE, CHORD, FALL, OPEN = (-1.930, .8120), .400, .120, .80                 # how steeply it lies; how far it turns up (radians)
@@ -63,8 +67,8 @@ def BORE(x, y, z): return np.maximum(np.hypot(x - MOUTH_AT[0], z - MOUTH_AT[2]) 
 def ENGINE(x, y, z): return box(x, y + 1.060, z - .860, .186, .430, .200, .045)      # one long window in the spine, over both rows of cylinders
 def DRUM(x, y, z): return np.maximum(np.hypot(x, z - FAN[2]) - FAN[3] - .014, y + 1.80)
 def REAR_WELL(x, y, z): return np.maximum(np.hypot(y + YW, z - RT) - RA, .636 - x)
-def FRONT_WELL(x, y, z, f): return np.maximum(np.maximum(np.hypot(y - YW, z - RT) - RF, .640 - x), f + .016 - 2 * step(.84, .95, x) - 2 * step(.30, .22, z))      # open outwards and downwards; the inner wall stays whole
-def cover(x, y, z): f = shell(x, y, z); return carve(f, FRONT_WELL(x, y, z, f), .012)
+def FRONT_WELL(x, y, z): return np.maximum(np.hypot(y - YW, z - RT - .012) - RF, .30 - x)
+def cover(x, y, z): return carve(front(x, y, z), FRONT_WELL(x, y, z), .014)
 def F(x, y, z): return np.minimum(carve(whole(x, y, z), REAR_WELL(x, y, z), .018), cover(x, y, z))
 
 
@@ -78,7 +82,7 @@ def eye(x, y, z): t, u = along(x, z); return np.maximum(np.abs(u) - slit(t, SLIT
 
 def body(h):
     b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: poly(y, z, DROP, .045), lambda x, y, z: (z > .66) & (x < .345) & (y < 1.14) & (y > -.76)); b.mark('lamp', eye, lambda x, y, z: (y > 1.70) & (x > .70) & (z > .28) & (z < .70))
-    b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(BORE(x, y, z), ENGINE(x, y, z)), np.minimum(DRUM(x, y, z), REAR_WELL(x, y, z))), FRONT_WELL(x, y, z, shell(x, y, z))) - .0045); b.mark('dark', lambda x, y, z: z - .172, lambda x, y, z: (z < .25) & (y < .9))
+    b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(BORE(x, y, z), ENGINE(x, y, z)), np.minimum(DRUM(x, y, z), REAR_WELL(x, y, z))), FRONT_WELL(x, y, z)) - .0045); b.mark('dark', lambda x, y, z: z - .172, lambda x, y, z: (z < .25) & (y < .9))
     b.mark('recess', lambda x, y, z: RECESS(x, y, z) - .004, lambda x, y, z: (y < -1.90) & (z > .70)); [b.mark(n, lambda x, y, z, q=q: np.maximum(np.abs(x - .800 - .10 * (z - .30)) - .0125, np.abs(z - q) - .105), lambda x, y, z: (y < -2.05) & (x > .70) & (z > .26) & (z < .74)) for n, q in (('taillamp', .405), ('brakelamp', .620))]
     L = b.line; L(lambda x, y, z: poly(y, z, [(p + .030 * (p > 0) - .030 * (p < 0), q - .020) for p, q in DROP], .06), lambda x, y, z: (z > .64) & (x < .36) & (y < 1.2) & (y > -.80) & (z < 1.0))      # the canopy
     L(lambda x, y, z: y - 1.36 + .22 * (x / .2) ** 2, lambda x, y, z: (x < .24) & (y > 1.0) & (y < 1.5) & (z > .30)); L(lambda x, y, z: y + .50 + .35 * (z - .5), lambda x, y, z: (x > .60) & (y < -.2) & (y > -.8) & (z > .18))
@@ -111,17 +115,17 @@ def bits():
     add('body/metal_dark', tube([(0, -.68, zt(-.70) - .030), (0, -.72, zt(-.72) - .022), (0, -1.40, zt(-1.40) - .022), (0, -1.44, zt(-1.42) - .030)], (.018, .034, .034, .018), 20)); add('body/cage/gold', *[twin(tube([(.010, y, zt(y) - .012), (.050, y, zt(y) + .004), (.082, y, zt(y) - .020)], .0135, 10)) for y in [-.735 - .163 * k for k in range(5)]])
     # pipes under the ducktail
     add('body/metal_bright/chrome', twin(lathe([(.046, -.16), (.060, -.16), (.062, -.150), (.062, .16)], (.375, -2.060, .628), 1, 40)))
-    # the front wing hangs under the nose on two pillars; arms hold the shells
-    add('bumper_F/trim', foil(np.linspace(-1.00, 1.00, 49), lambda x: .40 - .12 * (abs(x) / 1.0) ** 2, lambda x: (2.600 - .26 * abs(x) ** 1.7, .160 + .030 * abs(x) ** 3 + .085 * max(0, (abs(x) - .84) / .16) ** 2, .05), .09)); add('bumper_F/trim', twin(rings([[(.075 + .012 * k + a, 2.36 + b - .12 * k, .165 + .245 * k) for a, b in ((.009, 0), (.004, .10), (-.004, .10), (-.009, 0), (-.004, -.10), (.004, -.10))] for k in np.linspace(0, 1, 6)])))
-    for ya, za, yb, zb in ((1.62, .50, 1.47, .47), (1.12, .54, 1.37, .47), (1.62, .39, 1.45, .28), (1.10, .33, 1.38, .28)): add('body/trim', twin(rings([[(x, y + a, z + b) for a, b in ((.026, 0), (0, .006), (-.026, 0), (0, -.006))] for x, y, z in ((.12, ya, za), (.40, (ya + yb) / 2, (za + zb) / 2), (.68, yb, zb))])))
+    # two pillars hold the wing under the nose; arms go to the wheels
+    add('body/trim', twin(rings([[(.075 + .010 * k + a, 2.36 + b - .10 * k, .185 + .225 * k) for a, b in ((.009, 0), (.004, .10), (-.004, .10), (-.009, 0), (-.004, -.10), (.004, -.10))] for k in np.linspace(0, 1, 6)])))
+    for ya, za, yb, zb in ((1.62, .50, 1.47, .47), (1.12, .54, 1.37, .47), (1.62, .39, 1.45, .28), (1.10, .33, 1.38, .28)): add('body/trim', twin(rings([[(x, y + a, z + b) for a, b in ((.026, 0), (0, .006), (-.026, 0), (0, -.006))] for x, y, z in ((.12, ya, za), (.38, (ya + yb) / 2, (za + zb) / 2), (.64, yb, zb))])))
     # lamps: a blade of light in every slit, its middle the long beam, and a thin edge of amber
     def at(P, lift=0.0):
-        a = np.radians(SLIT[4]); p = np.array([[SLIT[0] + t * np.sin(a) + u * np.cos(a), 2.04, SLIT[1] + t * np.cos(a) - u * np.sin(a)] for t, u in P])
+        a = np.radians(SLIT[4]); p = np.array([[SLIT[0] + t * np.sin(a) + u * np.cos(a), 2.50, SLIT[1] + t * np.cos(a) - u * np.sin(a)] for t, u in P])
         for _ in range(110): p[:, 1] -= np.clip(cover(p[:, 0], p[:, 1], p[:, 2]) - lift, -.02, .02)
         return p
     ts = lambda a, b, n: SLIT[2] * np.linspace(a, b, n)
-    for key, a, b in (('lamp_head', -.90, -.34), ('lamp_drive', -.34, .34), ('lamp_head', .34, .90)): add('caliper_F?/' + key, twin(rings([at([(t, k * float(slit(t, .0165))) for t in ts(a, b, 15)], h) for k, h in ((-1, -.001), (-.6, .0045), (0, .0065), (.6, .0045), (1, -.001))], closed=False)))
-    for k in (-1, 1): add('caliper_F?/lamp_indicator/amber', twin(tube(at([(t, k * float(slit(t, SLIT[3] - .003))) for t in ts(-.96, .96, 49)], .001), .0030, 6)))
+    for key, a, b in (('lamp_head', -.90, -.34), ('lamp_drive', -.34, .34), ('lamp_head', .34, .90)): add('lamps/' + key, twin(rings([at([(t, k * float(slit(t, .0165))) for t in ts(a, b, 15)], h) for k, h in ((-1, -.001), (-.6, .0045), (0, .0065), (.6, .0045), (1, -.001))], closed=False)))
+    for k in (-1, 1): add('lamps/lamp_indicator/amber', twin(tube(at([(t, k * float(slit(t, SLIT[3] - .003))) for t in ts(-.96, .96, 49)], .001), .0030, 6)))
     return P
 
 
@@ -132,26 +136,25 @@ def TOPLINE(x, y):
 
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
 def PANELS(label, mid, lo, hi):
-    """what becomes of a piece of the skin: node, material, options (../shell/body.py). A front shell with its lamp belongs to the caliper: it is steered and jumps with the wheel, but does not turn with it"""
-    front = lo[1] > .80 and (lo[0] > .5 or hi[0] < -.5); shell = 'caliper_F' + ('R' if mid[0] > 0 else 'L')
+    """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     if label == 'glass': return ('canopy', 'glass', dict(thin=.20, sink=.003, fold=0))
-    if label == 'lamp': return (shell, 'trim', dict(thin=.3, sink=.005, fold=0))
+    if label == 'lamp': return ('lamps', 'trim', dict(thin=.3, sink=.005, fold=0))
     if label == 'taillamp': return ('lamps', 'lamp_tail', dict(thin=.5, sink=.002, fold=0))
     if label == 'brakelamp': return ('lamps', 'lamp_brake', dict(thin=.5, sink=.002, fold=0))
     if label == 'recess': return ('body', 'paint', dict(thin=.20, fold=0, plain=3))
-    if label == 'dark': return (shell if front else 'underbody', 'underbody', dict(thin=.09, fold=0))
-    if front: return (shell, 'paint', dict(thin=.13))
+    if label == 'dark': return ('underbody', 'underbody', dict(thin=.09, fold=0))
+    if lo[1] > .80: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
     if lo[2] > .66 and abs(mid[0]) < .1 and hi[1] < 1.2: return ('canopy', 'paint', dict(thin=.5))
     return ('body', 'paint', dict(thin=.12))
 
 
-def PROXY(x, y, z): return np.minimum(join(join(join(needle(x, y, z), side(x, y, z), .10), nacelle(x, y, z), .10), deck(x, y, z), .10), shell(x, y, z))
+def PROXY(x, y, z): return np.minimum(join(join(join(needle(x, y, z), side(x, y, z), .10), nacelle(x, y, z), .10), deck(x, y, z), .10), front(x, y, z))
 W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'canopy', 'spoiler', 'fan', 'turbo_L', 'turbo_R', 'lamps', 'interior', 'wobble_chick', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
-EXTRAS, SKIN = ('none',), ('body', 'canopy', 'spoiler', 'caliper_FL', 'caliper_FR')
+EXTRAS, SKIN = ('none',), ('body', 'canopy', 'spoiler', 'bumper_F')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=2, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=.6, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, caliper_FL=4, caliper_FR=4)},
-         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=1.6, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=.5, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, caliper_FL=4, caliper_FR=4)}}
+SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=10, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=.6, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
+         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=11, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=.5, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
 
 
 if __name__ == '__main__': make(HERE, body, bits, 'up' if os.environ.get('UP') else 'shape')
