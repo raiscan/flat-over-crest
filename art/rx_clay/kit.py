@@ -100,6 +100,18 @@ def tyre(r, w, rim, n=30):
     return [*t, (np.array(P), np.array(T), None)]
 
 
+def farm(r, w, rim, n=17, deep=.055):
+    """a tractor's tyre: strong bars that run from the middle to the shoulders, their point ahead when it rolls forwards"""
+    h = w / 2; lo = r - deep; t = lathe([(rim, -h * .74), (rim + .015, -h * .88), ((rim + lo) / 2, -h * .98), (lo - .05, -h * .96), (lo - .008, -h * .84), (lo, -h * .5), (lo + .004, 0), (lo, h * .5), (lo - .008, h * .84), (lo - .05, h * .96), ((rim + lo) / 2, h * .98), (rim + .015, h * .88), (rim, h * .74)], (0, 0, 0), 0, 96); out = [t]
+    for i in range(n):
+        for s in (-1, 1):
+            a0 = 2 * PI * (i + (.5 if s > 0 else 0)) / n; R = []
+            for u, top, foot, b in ((-.06, r - .004, lo - .02, .30), (.30, r, lo - .02, .32), (.70, r - .004, lo - .03, .35), (.93, r - .018, lo - .06, .37), (1.01, r - .060, lo - .12, .37), (1.0, r - .125, lo - .15, .30)):
+                a = a0 + (.62 * np.clip(u, 0, 1) ** .9 - .31) * 2 * PI / n * 1.9; d = 2 * PI / n * b * .55; R.append([(s * h * u, q * np.cos(a + e), q * np.sin(a + e)) for q, e in ((foot, -d), (top, -d * .72), (top, d * .72), (foot, d))])
+            m = rings(R, caps=True); out.append((m[0], m[1] if s > 0 else m[1][:, ::-1], None))
+    return out
+
+
 def rim(R, w, dish, holes=None, nuts=4, cap=None, bead=.012):
     """a wheel for the right side. dish: (radius as a part of R, way outwards as a part of w/2) from the middle to the rim; holes: (how many, radius of their middles, half height, half width as an angle, how square, first angle), all as parts of R;
     cap: (radius, height) of the cap on the hub"""
@@ -117,12 +129,12 @@ def rim(R, w, dish, holes=None, nuts=4, cap=None, bead=.012):
     return M
 
 
-def wheels4(add, xw, yw, r, w, R, style, n=30):
+def wheels4(add, xw, yw, r, w, R, style, n=30, make=tyre):
     """all four; xw, yw, r, w, R: one value, or (front, rear); style: arguments of rim(), or (front, rear)"""
     two = lambda v: v if isinstance(v, (tuple, list)) else (v, v); st = style if isinstance(style, (tuple, list)) else (style, style); made = {}
     for name, (sx, sy) in W4.items():
         i = 0 if sy > 0 else 1; at = (two(xw)[i], two(yw)[i] * sy, two(r)[i])
-        if i not in made: made[i] = [('tyre', m) for m in tyre(two(r)[i], two(w)[i], two(R)[i], n)] + rim(two(R)[i], two(w)[i], **st[i])
+        if i not in made: made[i] = [('tyre', m) for m in make(two(r)[i], two(w)[i], two(R)[i], n)] + rim(two(R)[i], two(w)[i], **st[i])
         for mat, m in made[i]: g = moved(m, at); add('wheel_%s/%s' % (name, mat), g if sx > 0 else flip(g))
 
 
@@ -172,13 +184,15 @@ def figure(hip, chest, head, hand, knee, foot, h=.014, shoulder=.185, lean=0.0):
 
 # ------------------------------------------------------------------ build and pose
 def posed(P, move):
-    """move(node, points) -> points: every node by itself"""
+    """move(node, points) -> points: every node by itself; None: this node is not there"""
     out = {}
     for k, ms in P.items():
         node = k.split('/')[0]; out[k] = []
         for p, t, n in ms:
-            q = move(node, p); out[k].append((q, t, None if n is None else unit_rows(move(node, p + n * .01) - q)))
-    return out
+            q = move(node, p)
+            if q is None: continue
+            out[k].append((q, t, None if n is None else unit_rows(move(node, p + n * .01) - q)))
+    return {k: v for k, v in out.items() if v}
 def unit_rows(v): return v / np.maximum(np.linalg.norm(v, axis=1, keepdims=True), 1e-9)
 def spin(p, by, about, pivot): return turned((p, None, None), by, about, np.array(pivot, float))[0]
 
