@@ -12,7 +12,7 @@ export interface PlaceFacts {
   /** what the hills send back of a horn: seconds, strength, and how dull it has become on the way */ echo: [delay: number, strength: number, tone: number];
   /** how much wood there is to swallow the sound, 0..1 */ woods: number;
   /** how wide (to each side) the crowns of trees below 16 m are, as a share of their height: cameras keep out of them */ crowns?: number;
-  /** one long lap at full speed: after a big crash one is back on the road at once and already rolling, and a rival has a head start of so many metres */ lap?: { roll: number; ahead: number; /** the share of its speed a car loses in every second it scrapes along a wall, besides what the knock has cost */ scrape: number; /** gold, silver, bronze: a round figure somebody has thought of, not one that the computer has driven */ medals: [number, number, number] };
+  /** one long lap at full speed: after a big crash one is back on the road at once and already rolling, and a rival has a head start of so many metres */ lap?: { roll: number; ahead: number; /** the share of its speed a car loses in every second it scrapes along a wall, besides what the knock has cost */ scrape: number; /** gold, silver, bronze: a round figure somebody has thought of, not one that the computer has driven */ medals: [number, number, number]; /** the hidden one, with real cars: a hundred miles an hour from the line to the line */ platinum: number };
   /** the background of another place, as long as there is no assets/audio/<id>.mp3 */ bed?: string;
   /** a second sound, as loud as the place's Extra says from moment to moment (`loud`): assets/audio/<clip>.mp3 or one of the common ones ('rain' slowed down is steam); how fast it runs when faint and when loudest; how dull, as a low-pass in Hz */
   heard?: { clip: string; rate?: [number, number]; tone?: number };
@@ -51,7 +51,7 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
   island: {
     name: 'Tarrick Island', country: 'One big lap', line: 'Once round the island, flat out between stone walls.', cup: 'Island Cup',
     looks: { island_day: ['Clear day', 'sun'] },
-    surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: 1, echo: [0.8, 0.10, 1500], woods: 0.25, bed: 'coast', heard: { clip: 'coast-surf' }, lap: { roll: 25, ahead: 170, scrape: 0.14, medals: [560, 640, 1500] },
+    surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: 1, echo: [0.8, 0.10, 1500], woods: 0.25, bed: 'coast', heard: { clip: 'coast-surf' }, lap: { roll: 25, ahead: 170, scrape: 0.14, medals: [630, 780, 1800], platinum: 560 },
   },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];

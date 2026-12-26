@@ -8,7 +8,7 @@ import { CARS } from '../src/contracts.ts';
 import { medalTimes, platinumTime } from '../src/game/rules.ts';
 import { referenceTime } from '../src/sim/index.ts';
 import { TEAM, tuningFor } from '../src/sim/tuning.ts';
-import { createGround, generateStage, stageById, STAGES } from '../src/stage/index.ts';
+import { createGround, generateStage, stageById, MEASURED } from '../src/stage/index.ts';
 const one = process.argv.indexOf('--one'), jobs = process.argv.indexOf('--jobs');
 if (one > 0) {
   const stage = await generateStage(stageById(process.argv[one + 1])!), ground = createGround(stage), [careful, good, great] = [0.35, 0.75, 1].map(skill => referenceTime(stage, ground, skill)), m = medalTimes(stage.road.length, careful, good, great);
@@ -17,10 +17,10 @@ if (one > 0) {
   const best = (real: boolean) => CARS.map(id => referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, real))), own = (times: number[]) => times.map(t => Math.round((medalTimes(stage.road.length, careful, good, t).gold / track[0]! - 1) * 1000)), off = best(false), on = best(true);
   console.log(JSON.stringify([track, own(off), own(on), [Math.round(platinumTime(m.gold, Math.min(...on)) * 100) / 100]]));
 } else {
-  const todo = STAGES.map(s => s.id), out = new Map<string, number[][]>();
+  const todo = MEASURED.map(s => s.id), out = new Map<string, number[][]>();
   await Promise.all(Array.from({ length: jobs > 0 ? Number(process.argv[jobs + 1]) : 5 }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', import.meta.path, '--one', id], { stdout: 'pipe', stderr: 'inherit' }), text = await new Response(p.stdout).text(); if (await p.exited) throw new Error(id); out.set(id, JSON.parse(text)); } }));
-  const track = STAGES.map(s => `  '${s.id}': [${out.get(s.id)![0]!.join(', ')}],\n`).join(''), pace = (set: 1 | 2) => CARS.map((id, i) => `    ${id}: [${STAGES.map(s => out.get(s.id)![set]![i]).join(', ')}],\n`).join('');
-  const platinum = STAGES.map(s => `  '${s.id}': ${out.get(s.id)![3]![0]},\n`).join('');
+  const track = MEASURED.map(s => `  '${s.id}': [${out.get(s.id)![0]!.join(', ')}],\n`).join(''), pace = (set: 1 | 2) => CARS.map((id, i) => `    ${id}: [${MEASURED.map(s => out.get(s.id)![set]![i]).join(', ')}],\n`).join('');
+  const platinum = MEASURED.map(s => `  '${s.id}': ${out.get(s.id)![3]![0]},\n`).join('');
   console.log(`${track}\nplatinum\n${platinum}\noff\n${pace(1)}\non\n${pace(2)}`);
   /** new rows between the line that ends with `from` and the one that is `to`; the same ones in another order stay as they are */
   const fill = (file: string, ...parts: [from: string, to: string, rows: string][]) => {

@@ -14,9 +14,10 @@ co-driver calling the corners. It's a hobby project, made for fun.
 
 Those pictures are the game itself, taken with its own photo mode.
 
-- **Eleven places, two stages each:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
+- **Eleven places with two stages each, and an island with one long lap:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
   a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom,
-  red dust with kangaroos.
+  red dust with kangaroos;
+  and fifteen miles once round an island, flat out between stone walls, on your own or behind somebody you want to catch.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
 - **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.

@@ -62,4 +62,4 @@ export function knownMedals(spec: StageSpec): StageData['medals'] | null {
   return { gold: m[0], silver: m[1], bronze: m[2] };
 }
 /** null: none here, or the cars are not real ones */
-export const platinumOf = (spec: StageSpec, real: boolean): number | null => (real && knownMedals(spec) && PLATINUM[spec.id]) || null;
+export const platinumOf = (spec: StageSpec, real: boolean): number | null => (real && knownMedals(spec) && (factsOf(spec.place)?.lap?.platinum ?? PLATINUM[spec.id])) || null;

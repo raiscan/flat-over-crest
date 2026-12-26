@@ -17,8 +17,10 @@ export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = ['island'];
+export const UNFINISHED: readonly PlaceId[] = [];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p));
+/** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
+export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
 
 /** Light and weather. The graphics side has one definition per look; the generator only passes it through. */
 export const LOOKS = [
