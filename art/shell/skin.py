@@ -171,7 +171,7 @@ def aim(m, z, at):
 
 def tube(way, r, segs=12):
     """a round bar along points; r: one radius or one for each point"""
-    way = np.array(way, float); r = np.broadcast_to(r, len(way)); R = []; t = np.gradient(way, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); up = np.array([0, 0, 1.0]) if abs(t[0, 2]) < .9 else np.array([0, 1.0, 0])
+    way = np.array(way, float); r = np.broadcast_to(r, len(way)); R = []; t = np.gradient(way, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True); up = np.eye(3)[min((2, 1, 0), key=lambda k: np.abs(t[:, k]).max() > .93)]      # a direction in which it never runs
     for p, d, q in zip(way, t, r): u = np.cross(up, d); u /= np.linalg.norm(u); w = np.cross(d, u); a = np.linspace(0, 2 * np.pi, segs, endpoint=False)[:, None]; R.append(p + q * (np.cos(a) * u + np.sin(a) * w))
     return rings(R, caps=True)
 

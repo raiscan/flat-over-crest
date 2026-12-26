@@ -17,7 +17,7 @@ def tub(b):
     half = K.Curve((1.20, .165), (.80, .215), (.30, .262), (-.20, .268), (-.60, .250), (-.95, .200)); top = K.Curve((1.20, .47), (.80, .57), (.45, .655), (.20, .700), (-.20, .715), (-.60, .735), (-.95, .800)); R = []
     for y in np.linspace(1.20, -.95, 24):                                     # walls and floor in one sheet, rounded at the foot
         w, t = float(half(y)), float(top(y)); s = [(w + .045, t), (w + .004, t - .012), (w, t - .05), (w, .30), (w - .012, .215), (w - .055, .172), (0, .165)]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])
-    sheet(b, R, rect=CARPET, ulen=.5, want=lambda c: Vector((0, c.y, .60)) - c)
+    b.grid(R, 'interior').orient_last(lambda c: Vector((0, c.y, .60)) - c).pal(EP['ink'])
     b.grid([[(x, 1.195, z) for x in np.linspace(-.165, .165, 3)] for z in (.165, .32, .47)], 'interior').orient_last(lambda c: Vector((0, -1, 0))).pal(EP['ink'])
     for x in (-.060, .060): M = T((x, .815, .330)) @ RX(rad(62)); slab(b, M, rounded(.066, .120, .010), -.004, .004, 'metal_bright', MP['silver'], bevel=.002); b.tube([(x, .83, .30), (x, .87, .175)], .008, 'metal_dark', segs=8)      # one pedal to go, one to stop
 
@@ -30,7 +30,7 @@ def dashboard(b):
     for n, (x, z, r) in DIALS.items(): dial(b, pod(x, z), r, D_TACH if n == 'needle_rpm' else D_SPEED, ring='gun', segs=36, depth=.008, k=1.10)
     plate(b, M @ T(0, -.0445, .0010), .150, .0125, D_LABELS)
     for x, m in ((-.219, 'bronze'), (-.194, 'silver'), (.194, 'silver'), (.219, 'silver')): toggle(b, facing((x, .175, .655), 40, -18 if x > 0 else 18), up=x > 0, metal=m, s=.8)
-    b.tube([(-.24, .19, .640), (-.11, .225, .655), (.11, .225, .655), (.24, .19, .640)], .016, 'cage', segs=12)      # the bar that carries all this
+    b.tube([(-.24, .19, .640), (-.11, .225, .655), (.11, .225, .655), (.24, .19, .640)], .016, 'metal_dark', segs=12)      # the bar that carries all this
     M = facing((-.2480, .02, .560), 0, 90); slab(b, M, rounded(.105, .064, .008), -.002, .010, 'interior', IP['black'], bevel=.002); plate(b, M @ T(0, 0, .0104), .098, .049, D_TRIP)      # the clock of the stage
     M = T((.222, .135, .380)) @ RX(rad(-6)); b.lathe([(.0002, -.075), (.022, -.074), (.024, -.066), (.024, .040), (.018, .058), (.010, .064), (.010, .074)], M, 'interior', segs=20).pal(EP['lime']); b.lathe([(.0125, .070), (.0125, .092), (.0002, .094)], M, 'interior', segs=14).pal(EP['sugar'])      # a bottle that says NO BITE
     b.grid([[M @ Vector((-.0246 * math.cos(a), .0246 * math.sin(a), z)) for a in np.linspace(-1.1, 1.1, 9)] for z in (-.045, .030)], 'dash'); label_round(b, M, D_PLATE2)

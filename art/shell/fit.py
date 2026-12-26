@@ -4,7 +4,7 @@ from mathutils import Matrix
 from builder import *
 from kit import *
 import parts_wheel as PW, skin as K, design as D, body
-ORIENT.update(fan=None, key=None, canopy=None, sock=None)
+ORIENT.update(fan=None, key=None, canopy=None, wobble=None)
 NODE_ORIGIN = {}                                                             # where a node turns; parts.py and interior.py of the car add theirs
 
 
@@ -17,7 +17,7 @@ def raw(b, m, mat, colour=None):
             if len({*t}) == 3 and not b.bm.faces.get([v[i] for i in t]): b.bm.faces.new([v[i] for i in t])
         for q in v:
             if not q.link_faces: b.bm.verts.remove(q)
-    b._run(fn, mat); return b.pal(MP[colour]) if colour else b
+    b._run(fn, mat); return b.pal(dict(metal_bright=MP, interior=IP)[mat][colour]) if colour and mat in ('metal_bright', 'interior') else b      # the third word is for the clay only, where a material has just one colour
 
 
 def bolted(sharp=38):

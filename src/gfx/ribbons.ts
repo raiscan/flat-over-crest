@@ -21,13 +21,13 @@ void main() {
 }`;
 /** what the ribbons throw on the road, the snow or the floor beside the car: a soft band along its outline */
 export const RIBBON_LIGHT = `${HEAD}${VEIL_GLSL}${SURFACE}${GBUFFER_READ.replace('uniform sampler2D uG0, uG1, uDepth;', 'uniform sampler2D uG0, uG1;')}
-uniform sampler2D uLivery; uniform vec4 uRibbon, uRibbonB, uBodyQuat, uAt, uHull; layout(location = 0) out vec4 o0; /* half the width, half the length of the car */
+uniform sampler2D uLivery; uniform vec4 uRibbon, uRibbonB, uBodyQuat, uAt, uHull, uPatch; layout(location = 0) out vec4 o0; /* half the width, half the length of the car; where its second and third colour lie plain in its picture */
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy); float z = texelFetch(uDepth, at, 0).r; if (z <= 0.0) discard; vec3 ray = viewRay(gl_FragCoord.xy * uRes.zw), rel = ray * linearDepth(z), q = qinv(uBodyQuat, rel - uAt.xyz);
   vec2 e = abs(q.xz) - uHull.xy; if (max(e.x, e.y) > 2.6 || q.y > 1.6 || q.y < -1.5 || max(e.x, e.y) < 0.24 && q.y > 0.16) discard; /* not on the car itself, nor on its outside mirrors */ Surf s = readSurf(at); if (s.model == MODEL_GLOW) discard;
   vec3 c = vec3(clamp(q.x, -uHull.x, uHull.x), 0.46, clamp(q.z, -uHull.y, uHull.y)); if (max(e.x, e.y) < 0.0) { if (e.x > e.y) c.x = q.x < 0.0 ? -uHull.x : uHull.x; else c.z = q.z < 0.0 ? -uHull.y : uHull.y; }
   vec3 l = c - q; float d2 = dot(l, l), nl = saturate(dot(qinv(uBodyQuat, s.normal), l) * inversesqrt(d2 + 1e-4) * 0.8 + 0.2), along = (c.z + 0.3 - 0.3 * smoothstep(-0.6, 0.6, q.x)) * 2.3;
-  vec3 two = texture(uLivery, vec2(0.755, 0.850)).rgb, three = texture(uLivery, vec2(0.790, 0.850)).rgb; two /= max(max(two.r, max(two.g, two.b)), 0.08); three /= max(max(three.r, max(three.g, three.b)), 0.08);
+  vec3 two = texture(uLivery, uPatch.xy).rgb, three = texture(uLivery, uPatch.zw).rgb; two /= max(max(two.r, max(two.g, two.b)), 0.08); three /= max(max(three.r, max(three.g, three.b)), 0.08);
   float crest = 0.5 + 0.5 * (cos(along * 1.7) * uRibbon.x + sin(along * 1.7) * uRibbon.y); vec3 own = mix(mix(three, two, smoothstep(-0.7, 0.7, sin(along - 0.6))), vec3(0.38, 1.0, 0.56), uRibbonB.x * 0.85);
   o0 = inAirGlow(own * s.albedo * nl * (uRibbon.z + uRibbon.w * crest * crest) * uRibbonB.z / (d2 * 2.2 + 0.35) * (1.0 - smoothstep(1.2, 2.6, max(e.x, e.y))), rel);
 }`;

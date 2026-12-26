@@ -1,36 +1,37 @@
-"""Paint every picture of the Midge (plain python3): python3 pictures.py [name ...]. Tyres, metal, overalls and leather are those of other cars; the rest is painted here with the brushes of ../car_p/textures.py."""
+"""Paint every picture of the Midge (plain python3): python3 pictures.py [name ...]. Tyres, metal, overalls and leather are those of other cars; the rest is painted here with the brushes of ../shell/brush.py."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); os.environ['FOC_CAR'] = HERE; sys.path[:0] = [HERE] + [os.path.join(HERE, '..', p) for p in ('shell', 'cockpit', 'car_p')]
-import textures as TX
-from textures import *
-ONE, TWO, THREE = (255, 0, 0), (0, 255, 0), (0, 0, 255)                     # the three colours of the car
-DOOR_AT, DOOR_WH = (-.120, .455), (.400, .284)                              # board on both flanks
+from brush import *
+DOOR_AT, DOOR_WH = (-.035, .455), (.400, .284)                              # board on both flanks
 NOSE_AT, NOSE_WH = (0, 1.030), (.440, .312)                                 # and on the bonnet, read from ahead
 LIME, AMBER, RED_L, ICE = (190, 240, 60), (250, 180, 40), (236, 60, 40), (90, 190, 240)
 
 
+BANDS = [(-.500, -.550), (-.655, -.722), (-.822, -.908), (-1.005, -1.112), (-1.205, -1.335)]      # front and rear edge of every band where the flank bends over into the top
+def bend(z): return .20 * (min(z, .72) - .60)                                # low down they lean back a little
+
+
+def banded(im, bands, colour, base):
+    """bands like those of an insect's body, broader and broader towards the tail: up the flanks, straight across the humps, and in arrows over the spine"""
+    for ch in (R_, L_): ch.zone(im, ((-1.70, .11), (.10, 1.16)), [([(a + bend(z), z) for a, z in ((p, .10), (p, .72), (p, 1.2), (q, 1.2), (q, .72), (q, .10))], colour) for p, q in bands], base)
+    xs = [-.82, -.37, 0, .37, .82]; at = lambda e, x: e + bend(1) - .40 * max(0, .37 - abs(x)); T_.zone(im, ((-.82, -1.50), (.82, -.30)), [([(x, at(p, x)) for x in xs] + [(x, at(q, x)) for x in xs[::-1]], colour) for p, q in bands], base)
+
+
 def livery_mask():
-    """the hump over the back wheel carries bands like the body of an insect, broader towards the tail; a pale line runs along the foot of the car and beside the bonnet; the wing has the second colour"""
-    im = Image.new('RGB', (N, N), ONE); lean = .30; bands = [(-.560, -.615), (-.720, -.790), (-.880, -.970), (-1.050, -1.165), (-1.245, -1.390)]
-    for ch in (R_, L_): ch.zone(im, ((-1.74, .11), (1.72, 1.16)), [([(a + lean * (z - .60), z) for a, z in ((p, .10), (p, 1.2), (q, 1.2), (q, .10))], TWO) for p, q in bands] + [([(1.72, .100), (1.72, .185), (-.50, .185), (-.50, .100)], THREE)], ONE)
-    top = [([(s * .40, p + .055), (s * .82, p + .030), (s * .82, q + .030), (s * .40, q + .055)], TWO) for p, q in bands for s in (-1, 1)]      # over the crest of the wing they run on, and end at the channel beside the cockpit
-    top += [([(s * x, y) for x, y in ((.440, 1.70), (.462, 1.70), (.452, 1.05), (.442, .62), (.420, .62), (.430, 1.05))], THREE) for s in (-1, 1)] + [([(-.80, -1.530), (.80, -1.530), (.80, -1.80), (-.80, -1.80)], TWO)]
-    T_.zone(im, ((-.82, -1.76), (.82, 1.72)), top, ONE); F_.zone(im, ((-.81, .11), (.81, .175)), [([(-.81, .10), (.81, .10), (.81, .170), (-.81, .170)], THREE)], ONE); save_mask(im)
+    """the bands and the wing have the second colour; a pale line runs along the foot of the car and beside the bonnet"""
+    im = Image.new('RGB', (N, N), ONE); banded(im, BANDS, TWO, ONE)
+    for ch in (R_, L_): ch.zone(im, ((-.42, .11), (1.72, .19)), [([(1.72, .100), (1.72, .180), (-.38, .180), (-.40, .100)], THREE)], ONE)
+    T_.zone(im, ((-.82, .55), (.82, 1.72)), [([(s * x, y) for x, y in ((.440, 1.70), (.462, 1.70), (.452, 1.05), (.442, .62), (.420, .62), (.430, 1.05))], THREE) for s in (-1, 1)], ONE); T_.zone(im, ((-.82, -1.79), (.82, -1.53)), [([(-.82, -1.530), (.82, -1.530), (.82, -1.80), (-.82, -1.80)], TWO)], ONE)
+    F_.zone(im, ((-.81, .11), (.81, .175)), [([(-.81, .10), (.81, .10), (.81, .170), (-.81, .170)], THREE)], ONE); save_mask(im)
 
 
-def save_mask(im):
-    """with the plain patches of the three colours; only these and the steps between them, a third of the bytes"""
-    d = ImageDraw.Draw(im)
-    for k, c in ((1, ONE), (2, TWO), (3, THREE)): x, y = LY.SW[k][0] * N, (1 - LY.SW[k][1]) * N; d.rectangle([x - 60, y - 60, x + 60, y + 60], fill=c)
-    ramp = list(dict.fromkeys(tuple(round(p + (q - p) * k / 12) for p, q in zip(a, b)) for a, b in ((ONE, TWO), (ONE, THREE), (TWO, THREE)) for k in range(13))); pal = Image.new('P', (1, 1)); pal.putpalette(sum(ramp, ()) + ramp[0] * (256 - len(ramp))); im.quantize(palette=pal, dither=0).save(OUT + 'livery_mask.png', optimize=True)
-
-
-def board(wh, top, foot, ink):
-    """empty in the middle: the game prints the number"""
-    w, h = int(wh[0] * PPM * 2), int(wh[1] * PPM * 2); im = Image.new('RGBA', (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im); b = int(h * .150); r = 26; d.rounded_rectangle([0, 0, w - 1, h - 1], radius=r, fill=(248, 248, 245, 255), outline=K, width=6)
-    d.rounded_rectangle([0, 0, w - 1, b], radius=r, fill=K); d.rectangle([0, b - r, w - 1, b], fill=K); d.rounded_rectangle([0, h - 1 - b, w - 1, h - 1], radius=r, fill=K); d.rectangle([0, h - 1 - b, w - 1, h - 1 - b + r], fill=K)
-    for t, y in ((text_img(top, 60, W, CB, track=6), b * .52), (text_img(foot, 60, (*ink, 255), XBI), h - b * .50)): t = fit(t, h=b * .52); mid(im, fit(t, w=w * .88) if t.width > w * .88 else t, w / 2, y)
-    return im
+def paint_nrm():
+    """red and green: the edges of the boards stand a hair above the paint. Blue and alpha: the bands glow like a firefly, and the pulse runs through them to the tail (src/gfx/ribbons.ts): an arrow for every point, as long as the light is strong"""
+    n = raised(); s = n.width; on = []
+    for b in BANDS: im = Image.new('RGB', (N, N)); banded(im, [b], (255, 255, 255), (0, 0, 0)); on.append(im.getchannel(0).resize((s, s), Image.LANCZOS))
+    two = [Image.new('L', (s, s), 128) for _ in range(2)]
+    for k, m in enumerate(on): [w.paste(round(128 + 127 * .62 * f(-k * 2 * math.pi / 5)), (0, 0), m) for w, f in zip(two, (math.cos, math.sin))]
+    Image.merge('RGBA', (n.getchannel(0), n.getchannel(1), *two)).save(OUT + 'paint_nrm.webp', lossless=True, quality=60, method=6, exact=True)
 
 
 def bottle(s):
@@ -45,21 +46,12 @@ def bottle(s):
 
 def livery_decals():
     im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); b = board(DOOR_WH, 'THE ISLAND LAP', 'WIND IT UP AND LET GO', LIME); f = board(NOSE_WH, 'THIMBLE', 'MIND THE MIDGE', LIME); pot = bottle(400)
-    for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, pot, -.455, .560, w=.150, rot=-6 if ch is R_ else 6); ch.paste(im, sign('DECKCHAIR RADIO', 60, W, (24, 24, 27, 255), CBI), 1.440, .2300, h=.034)
-    T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); T_.paste(im, text_img('MIDGE', 150, W, XBI, stroke=15, stroke_fill=K, track=70), 0, -1.6250, h=.124)      # the name on the wing is read from behind
-    x, y = LY.INK[0] * N, (1 - LY.INK[1]) * N; [d.rectangle([x + k * 44 - 5, y - 34, x + k * 44 + 5, y + 34], fill=(20, 18, 17, 255)) for k in range(-1, 2)]; im.save(OUT + 'livery_decals.webp', quality=88, alpha_quality=82, method=4)
+    for ch in (R_, L_): ch.paste(im, b, *DOOR_AT, w=DOOR_WH[0]); ch.paste(im, pot, -.350, .585, w=.140, rot=-6 if ch is R_ else 6); ch.paste(im, sign('DECKCHAIR RADIO', 60, W, (24, 24, 27, 255), CBI), 1.440, .2300, h=.034)
+    T_.paste(im, f, *NOSE_AT, w=NOSE_WH[0], rot=180); B_.paste(im, text_img('MIDGE', 150, W, XBI, stroke=12, stroke_fill=K, track=90), 0, 1.1750, h=.074)      # the name stands on the flap of the wing, to be read from behind
+    save_decals(im)
 
 
-def number():
-    """where the game prints the number of the car"""
-    S = LY.S; put = lambda n, uv, w, h, a=0.0: dict(name=n, u=round(uv[0], 5), v=round(uv[1], 5), width=round(w * S, 5), height=round(h * S, 5), angle=round(a, 6), color=[0.012, 0.012, 0.014])
-    json.dump([put('door_right', LY.uv_right(*DOOR_AT), .270, .172), put('door_left', LY.uv_left(*DOOR_AT), .270, .172), put('roof', LY.uv_top(*NOSE_AT), .300, .190, math.pi / 2)], open(OUT + 'number.json', 'w', newline='\n'), indent=1)
-
-
-def plate(text='B1TE ME'):
-    im = Image.new('RGB', (1024, 1024), (30, 30, 32))
-    for y0, bg in ((0, (240, 240, 235)), (215, (244, 194, 30))): p = Image.new('RGB', (1024, 215), bg); d = ImageDraw.Draw(p); d.rounded_rectangle([7, 7, 1016, 207], radius=18, outline=(16, 16, 16), width=7); t = fit(text_img(text, 150, (14, 14, 14, 255), CB, track=14), h=140); p.paste(t, ((1024 - t.width) // 2, (215 - t.height) // 2), t); im.paste(p, (0, y0))
-    im.save(OUT + 'plate_col.webp', quality=88, method=6)
+def number(): put_numbers(DOOR_AT, .270, .172, NOSE_AT, .300, .190)
 
 
 ZERO, FULL = 190.0, -40.0                                                    # where the power needle stands with nothing and with everything; what flows back lies below it
@@ -89,14 +81,11 @@ def interior(): TX.EXTRA['china'] = (168, 214, 44); TX.interior()              #
 
 
 def materials_json():
-    TX.materials_json(); M = json.load(open(OUT + 'materials.json')); [M.pop(k) for k in ('ping', 'lplate', 'mesh')]; M['rim'].update(base=[.055, .058, .062], roughness=.34, note='dark blades'); M['caliper'].update(base=[.42, .72, .04], note='lime calipers'); M['cage'].update(base=[.035, .036, .038]); M['lamp_glass'].update(opacity=.20, note='the wing of an insect at each end of the wing')
-    turn = lambda deg: round(math.radians(deg), 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn(FULL - ZERO), zero_value=0, full_value=1, unit='power', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn(-270), zero_value=0, full_value=320, unit='km/h', axis='local Z')}; json.dump(M, open(OUT + 'materials.json', 'w', newline='\n'), indent=1)
+    M = materials(); M['rim'].update(base=[.055, .058, .062], roughness=.34, note='dark blades'); M['caliper'].update(base=[.42, .72, .04], note='lime calipers'); M['cage'].update(base=[.86, .56, .14], roughness=.28, metallic=.30, clearcoat=.6, note='brass: the blades of the fans and the key'); M['paint']['textures']['normal'] = 'paint_nrm.webp'; M['lamp_glass'].update(base=[.72, .93, .86], opacity=.45, note='the wing of an insect at each end of the wing')
+    turn = lambda deg: round(math.radians(deg), 6); M['needles'] = {'needle_rpm': dict(zero_angle=0.0, full_angle=turn(FULL - ZERO), zero_value=0, full_value=1, unit='power', axis='local Z'), 'needle_speed': dict(zero_angle=0.0, full_angle=turn(-270), zero_value=0, full_value=320, unit='km/h', axis='local Z')}; write_json(M, 'materials.json')
 
 
-def shared(): TX.shared(); [os.remove(OUT + f) for f in ('lplate_col.webp', 'mesh_col.png')]
+def shared(): borrow(('paint_nrm.jpg',))
 
 
-ALL = dict(json=materials_json, shared=shared, number=number, mask=livery_mask, decals=livery_decals, paint_nrm=paint_nrm, plate=plate, interior=interior, dash=dash)
-if __name__ == '__main__':
-    for k, fn in ALL.items():
-        if not sys.argv[1:] or k in sys.argv[1:]: fn(); print('ok', k, flush=True)
+paint_all(json=materials_json, shared=shared, number=number, mask=livery_mask, decals=livery_decals, paint_nrm=paint_nrm, plate=lambda: plate('1 B1T3'), interior=interior, dash=dash)
