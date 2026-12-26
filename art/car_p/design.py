@@ -75,12 +75,13 @@ def side_levels(zc, zl, zs):
     return lo + mid + [zc + 0.018 + (zl - 0.014 - zc - 0.018) * t for t in (0.10, 0.24, 0.42, 0.61, 0.81)] + [zl - 0.012, zl - 0.003, zl + 0.003, zl + 0.012] + [zl + (zs - zl) * t for t in (0.42, 0.75)]
 
 
-def off_side(z, zc, zl):
+def off_side(z, zc, zl, e=1.0):
+    """e: how much there is of the low line; round the corners of the car it fades out, else it would run on into the bumpers as a dent"""
     t = np.clip((z - zc) / (zl - zc), 0, 1)
-    o = 0.017 * sstep(-0.04, 0.17, t) * (1 - sstep(0.10, 0.62, t))      # a hollow right above the line, so that the line stands out
+    o = 0.017 * e * sstep(-0.04, 0.17, t) * (1 - sstep(0.10, 0.62, t))      # a hollow right above the line, so that the line stands out
     o = o + 0.022 * np.maximum((t - 0.30) / 0.70, 0) ** 2      # the flank is nearly upright up to the edge of the waist
     o = o + 0.72 * softramp(z - zl, 0.004)          # above it, it turns to the sky
-    o = o + 0.40 * softramp(zc - z, 0.0035)         # below the line the sill is folded under
+    o = o + 0.40 * (0.3 + 0.7 * e) * softramp(zc - z, 0.0035 + 0.03 * (1 - e))         # below the line the sill is folded under
     o = o + 0.45 * softramp(0.236 - z, 0.012)
     return o
 
@@ -104,12 +105,12 @@ def off_rear(z):
     return o
 
 
-ZCO, ZLO = z_c(C0[:, 1]), z_l(C0[:, 1])
+ZCO, ZLO = z_c(C0[:, 1]), z_l(C0[:, 1]); ELO = sstep(0.55, 0.97, WS)
 
 
 def low_off(z, zs):
     """Inward offset for each outline sample at heights z (Nu,)."""
-    return WF * off_front(z) + WR * off_rear(z) + WS * off_side(z, ZCO, ZLO)
+    return WF * off_front(z) + WR * off_rear(z) + WS * off_side(z, ZCO, ZLO, ELO)
 
 
 Z_BOT = WS * 0.208 + WF * 0.208 + WR * 0.262

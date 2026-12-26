@@ -85,7 +85,7 @@ ROOF_AT, ROOF_WH = (0.0, -0.500), (0.580, 0.410)
 
 def shift(x):
     """on the top of the car: how far forward an edge has come where it crosses this distance from the middle. Shoulder, window sill and edge of the roof join on"""
-    x = abs(x); return LEAN * (0.355 + max(0.0, 0.790 - x) if x > 0.740 else 0.684 + (0.545 - x) if x < 0.545 else 0.405 + (0.684 - 0.405) * (0.740 - x) / 0.195)
+    x = abs(x); return LEAN * (0.352 if x > 0.740 else 0.684 + (0.545 - x) if x < 0.545 else 0.352 + (0.684 - 0.352) * (0.740 - x) / 0.195)
 
 
 def livery_mask():

@@ -208,10 +208,10 @@ def fine_corners(bm, pts, step=0.0075, n=4):
             cut_iso(bm, lambda c, v=y + k * step: c.y - v, F()); cut_iso(bm, lambda c, v=z + k * step: c.z - v, F())
 
 
-def fine_screen(bm, xs, gb, gr, mb, mt, front, step=0.011, n=4):
+def fine_screen(bm, xs, gb, gr, mb, mt, front, step=0.011, n=4, both=(True, False)):
     """the same for the four corners of the windscreen and of the rear window"""
     X = lambda z: xs[0] + (xs[1] - xs[0]) * (z - D.ZSC[0]) / (D.ZSC[1] - D.ZSC[0])
-    for low in (True, False):
+    for low in both:
         xc = xs[0 if low else 1]
         for _ in range(4): zc = fl(D.T_low(xc, gb(xc))) - 0.012 + mb if low else fl(D.T_roof(xc, gr(xc))) - mt; xc = X(zc)
         y0, y1 = fl(gb(xc)), fl(gr(xc)); z0, z1 = fl(D.T_low(xc, y0)), fl(D.T_roof(xc, y1)); yc = y0 + (y1 - y0) * (zc - z0) / (z1 - z0)      # the rear window lies so flat that lines across its slope are needed, not level ones
@@ -222,7 +222,7 @@ def fine_screen(bm, xs, gb, gr, mb, mt, front, step=0.011, n=4):
 
 def fine_glass(bm):
     fine_corners(bm, [(FG[0][0], FG[0][1] + 0.014), FG[-3], FG[-2]] + [RG[0], RG[1], RG[5]])
-    fine_screen(bm, D.XS, D.gb_front, D.gr_front, 0.018, 0.024, True); fine_screen(bm, D.XB, D.gb_rear, D.gr_rear, 0.034, 0.046, False)
+    fine_screen(bm, D.XS, D.gb_front, D.gr_front, 0.018, 0.024, True); fine_screen(bm, D.XB, D.gb_rear, D.gr_rear, 0.034, 0.046, False); fine_screen(bm, D.XH, D.gb_rear, D.gr_rear, 0.0, 0.012, False, step=0.0085, n=5, both=(False,))
 
 
 def label_gh(bm, lab):
@@ -317,7 +317,7 @@ def finish(bm, mb, mat, name, gap=0.0021, flange=True, depth=0.012, offset=0.0, 
     return me
 
 
-THIN = dict(body=0.42, bonnet=0.50, bootlid=0.40, bumper_F=0.50, bumper_R=0.55, door_FL=0.70, door_FR=0.70, glass=0.36, headglass=0.36, tailglass=0.36, up_boot=0.50, up_FL=0.60, up_FR=0.60, blade=0.70)
+THIN = dict(body=0.42, bonnet=0.50, bootlid=0.40, bumper_F=0.50, bumper_R=0.55, door_FL=0.70, door_FR=0.70, glass=0.90, headglass=0.36, tailglass=0.36, up_boot=0.50, up_FL=0.60, up_FR=0.60, blade=0.70)
 
 
 def thin(bm, ratio):

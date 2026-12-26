@@ -342,7 +342,7 @@ def side_bits(bb):
         pts = [M @ Vector((0.0, yy, zz)) for yy, zz in ((-0.058, 0.0010), (-0.050, 0.0085), (-0.020, 0.0125), (0.024, 0.0125), (0.056, 0.0085), (0.064, 0.0010))]; anchor = (p, Vector(n)); b.tube(pts, 1.0, 'paint', segs=10, squash=(0.0115, 0.0050)); b.anchor_last(lambda c, a=anchor: a)
         b.cyl(0.0075, 0.0075, 0.0030, M @ T(0, -0.082, 0.0008), 'metal_bright', segs=14); b.box((0.0020, 0.0080, 0.0006), M @ T(0, -0.082, 0.0025), 'trim')
         belt = lambda y: (sx * (fl(D.gb_side(y)) + 0.005), y, fl(D.T_low(fl(D.gb_side(y)) + 0.004, y)) + 0.0030)
-        b.tube([belt(y) for y in np.linspace(0.760, YD1_ + 0.006, 18)], 1.0, 'trim', segs=6, squash=(0.0050, 0.0075)); b.done(sharp=45)
+        b.tube([belt(y) for y in np.linspace(0.664, YD1_ + 0.006, 18)], 1.0, 'trim', segs=6, squash=(0.0050, 0.0075)); b.done(sharp=45)
         bb.tube([belt(y) for y in np.linspace(YD1_ - 0.006, -1.120, 12)], 1.0, 'trim', segs=6, squash=(0.0050, 0.0070))
 
 
@@ -429,10 +429,11 @@ def recess():
 # ------------------------------------------------------------------ mirrors, wipers, flaps
 def mirrors():
     for tag, sx in (('L', -1), ('R', 1)):
-        b = MB('mirror_' + tag); y0 = 0.590; p, n = side_pt(sx, y0, fl(D.z_sh(y0)) + 0.060, 'gh'); root = p.copy(); NODE_ORIGIN['mirror_' + tag] = root
-        o = [(0.074, -0.034), (0.010, 0.052), (-0.030, 0.056), (-0.066, 0.040), (-0.072, -0.034)]; q = [side_pt(sx, y0 + dy, root.z + dz, 'gh') for dy, dz in o]                      # triangular foot in the corner of the window
-        loop_strip(b, [[a + m * h for a, m in q] for h in (-0.004, 0.0060)], 'trim'); solid(b)
-        W, Hh, r = 0.190, 0.112, 0.046; H = Vector((root.x + sx * 0.150, y0 + 0.030, root.z + 0.020)); M = T(H) @ RZ(-sx * 0.10) @ RY(sx * 0.05)
+        b = MB('mirror_' + tag); y0 = 0.562; p, n = side_pt(sx, y0, fl(D.z_sh(y0)) + 0.054, 'gh'); root = p.copy(); NODE_ORIGIN['mirror_' + tag] = root
+        def foot(u, v, h): z = fl(D.ZB(0.60)) - 0.002 + 0.072 * v; a = min(fl(D.a_line(z)), D.FG[1][0]) + 0.011; p, n = side_pt(sx, a + (0.518 - a) * u, z, 'gh'); return p + n * h                      # its foot fills the front corner of the window: ahead the pillar's line, on the skin all over
+        b.grid([[foot(i / 9, j / 7, 0.0055) for i in range(10)] for j in range(8)], 'trim').orient_last(lambda c, sx=sx: Vector((sx, 0, 0.3)))
+        rim = [(i / 9, 0) for i in range(10)] + [(1, j / 7) for j in range(1, 8)] + [(i / 9, 1) for i in range(8, -1, -1)] + [(0, j / 7) for j in range(6, -1, -1)]; mid = foot(0.5, 0.45, 0.0); b.grid([[foot(u, v, h) for u, v in rim] for h in (0.0055, -0.0040)], 'trim').orient_last(lambda c, mid=mid: c - mid)
+        W, Hh, r = 0.190, 0.112, 0.046; H = Vector((root.x + sx * 0.150, y0 + 0.058, root.z + 0.022)); M = T(H) @ RZ(-sx * 0.10) @ RY(sx * 0.05)
         b.tube([root + Vector((0, 0.004, -0.012)), root + Vector((sx * 0.040, 0.014, -0.016)), H + Vector((-sx * W * 0.36, 0.006, -0.020))], 1.0, 'paint', segs=12, squash=(0.0110, 0.0260)); b.pal(C3)
         egg = lambda x, z: (x, z + 0.10 * z * (1 if sx * x > 0 else -1) * -1)                                                                                                  # taller towards the car, slimmer outside
         o = [egg(*p_) for p_ in rrect(W, Hh, r, 7)]; R = lambda k, y, dz=0.0: [M @ Vector((x * k, y, z * k + dz)) for x, z in o]; cc = Vector(H)
