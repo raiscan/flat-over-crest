@@ -84,10 +84,11 @@ export const MENUS_CSS = css`
 /* a car with doors that open and three colours has a row more than there is room for */
 .foc-garage.full .foc-row { height: 61u; } .foc-garage.full .foc-row.gap { margin-top: 18u; }
 .foc.compact .foc-garage .col { width: 640u; } .foc.compact .foc-garage .foc-row { height: 47u; } .foc.compact .foc-garage .foc-note { display: none; }
-.foc.compact .foc-garage.full .foc-row { height: 42u; } .foc.compact .foc-garage.full .foc-row.gap { margin-top: 7u; }
+.foc.compact .foc-garage.full .foc-row:not(.two-lines) { height: 42u; } .foc.compact .foc-garage.full .foc-row.gap { margin-top: 7u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) { gap: 6u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch { width: 30u; height: 30u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
+.foc.compact .foc-garage .foc-swatches.many:not(.metal) { gap: 4u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch { width: 23u; height: 23u; } .foc.compact .foc-garage .foc-swatches.many:not(.metal) .foc-swatch.on::after { inset: -4u; }
 .foc.compact .foc-garage .show .name { font-size: 104u; }
 .foc.compact .foc-garage .show .line { font-size: 27u; max-width: 560u; }
 .foc.compact .foc-garage .show .rule { margin: 14u 0; } .foc.compact .foc-garage .show .get { font-size: 27u; margin-top: 12u; padding: 7u 14u 7u 10u; gap: 10u; } .foc.compact .foc-garage .show .get .foc-cup { width: 40u; height: 40u; } .foc.compact .foc-garage .show .get .foc-coin { width: 30u; height: 30u; }
