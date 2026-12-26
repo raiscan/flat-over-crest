@@ -36,13 +36,15 @@ def pod(x, y, z): return meet(_pod(x, y, z), -2.088 - y, .010)      # a round ho
 _crest = Curve((2.46, .178), (2.34, .222), (2.18, .322), (2.0, .486), (1.82, .672), (1.64, .794), (1.42, .840), (1.17, .782), (1.0, .670), (.80, .492))
 shell = loft(.790, 2.460, XW, Curve((2.46, .110), (2.3, .155), (2.0, .188), (1.42, .205), (1.05, .150), (.79, .035)), _crest, Curve((2.46, .172), (2.3, .185), (1.9, .320), (1.42, .420), (1.05, .470), (.79, .474)), Curve((2.46, .166), (2.3, .158), (2.0, .150), (1.42, .150), (1.15, .230), (1.0, .360), (.79, .456)),
              nt=Curve((2.46, 2.4), (2.0, 2.8), (1.75, 3.1), (1.42, 3.8), (1.1, 2.8), (.79, 2.2)), nb=Curve((2.4, 4), (1.42, 4), (1.0, 2.4)), cap=(.05, .10))      # its tip lies inside the wing; behind the wheel it ends in a point
+def fold(y): return _crest(y) - .050 - .030 * step(1.6, 2.2, y)              # the height of the crease along a cowl
 def FACE(x, y, z):
     """the outer side of a cowl: slightly hollow below a crease that climbs from the tip of the wing, past the lamp and over the wheel"""
-    zc = _crest(y) - .050 - .030 * step(1.6, 2.2, y); d = zc - z; return x - (.992 - .045 * step(2.05, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34)) - .3 * step(2.34, 2.50, y)
+    d = fold(y) - z; return x - (.992 - .045 * step(2.05, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34)) - .3 * step(2.34, 2.50, y)
 def wing(x, y, z):
     """a blade: round in front, thin behind, swept back towards its ends"""
     u = (2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x) - y) / .200; t = .0205 - .0125 * step(-.35, 1.0, u); return np.sqrt(np.maximum(np.abs(u) * .200 - .200 + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .194 - .020 * u) ** 2) - t
-def front(x, y, z): return meet(meet(join(shell(x, y, z), wing(x, y, z), 1e-4 + .24 * step(2.47, 2.15, y)), FACE(x, y, z), .008), .154 - z, .010)      # softly joined: the end plate is where one becomes the other
+def blend(x, y, z): return join(shell(x, y, z), wing(x, y, z), 1e-4 + .24 * step(2.47, 2.15, y))      # softly joined: the end plate is where one becomes the other
+def front(x, y, z): return meet(meet(blend(x, y, z), FACE(x, y, z), .012), .154 - z, .010 + .016 * step(2.24, 2.40, y))
 
 
 # ---- the ducktail: it closes the back of the car across its whole width. HINGE: y, z; it falls gently to its edge and curls up there
@@ -91,7 +93,8 @@ def strip(x, z, r): return np.hypot(x - TAILLAMP[0], np.maximum(0, np.abs(z - TA
 
 
 def body(h):
-    b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: poly(y, z, DROP), lambda x, y, z: (z > .66) & (x < .345) & (y < 1.14) & (y > -.76)); b.mark('lamp', eye, lambda x, y, z: (y > 1.60) & (x > .70) & (z > .32) & (z < .78))
+    b = Body(F, BOX, h); [b.mark('paint', g, lambda x, y, z: (y > .80) & (x > .84) & (z > .14)) for g in (lambda x, y, z: fold(y) - z, lambda x, y, z: blend(x, y, z) - FACE(x, y, z))]      # nothing but cuts, along the crease of the cowls and where their outer side begins: the grid alone would leave teeth there
+    b.mark('glass', lambda x, y, z: poly(y, z, DROP), lambda x, y, z: (z > .66) & (x < .345) & (y < 1.14) & (y > -.76)); b.mark('lamp', eye, lambda x, y, z: (y > 1.60) & (x > .70) & (z > .32) & (z < .78))
     b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(BORE(x, y, z), ENGINE(x, y, z)), np.minimum(DRUM(x, y, z), REAR_WELL(x, y, z))), FRONT_WELL(x, y, z)) - .0045); b.mark('dark', lambda x, y, z: z - .172, lambda x, y, z: (z < .25) & (y < .9))
     b.mark('recess', lambda x, y, z: RECESS(x, y, z) - .0008, lambda x, y, z: (y < -1.90) & (z > .70)); [b.mark(n, lambda x, y, z, r=r: strip(x, z, r), lambda x, y, z: (y < -2.05) & (x > .62) & (z > .24) & (z < .76)) for n, r in (('lampbed', .0245), ('taillamp', .0155), ('brakelamp', .0090))]
     L = b.line; L(lambda x, y, z: poly(y, z, [(1.110, .679)] + [(y, float(_sill(y)) - .021) for y in np.linspace(1.06, -.56, 24)] + [(-.645, .874), (-.692, .912), (-.708, .965), (-.52, 1.12), (1.11, 1.12)]), lambda x, y, z: (z > .64) & (x < .36) & (y < 1.2) & (y > -.80) & (z < 1.0))      # the canopy
@@ -100,7 +103,7 @@ def body(h):
 
 
 # ------------------------------------------------------------------ what is bolted on
-def turnback(U, k, i, up): p = np.array(U[k][i]); return p + .0022 * np.array([0, -np.sin(up), -np.cos(up)])      # a point just off the underside
+def turnback(U, k, i, up): j = int(k); p = np.array(U[j][i]); p = p + (np.array(U[j + 1][i]) - p) * (k - j); return p + .0022 * np.array([0, -np.sin(up), -np.cos(up)])      # a point just off the underside
 def ducktail(up):
     """the blade, lying in its recess or turned up about its front edge; its underside has a colour of its own"""
     T, U = [], []
@@ -110,7 +113,7 @@ def ducktail(up):
             d = k * edge(x); h = .055 * max(0, (k - .50) / .50) ** 2; thick = .029 * (1 - .70 * k); c, w = np.cos(up), np.sin(up); turn = lambda a, b: (x, HINGE[0] - .003 + a * c + b * w, HINGE[1] + crown(x) - a * w + b * c); t.append(turn(-d, h - FALL * d)); u.append(turn(-d, h - FALL * d - thick))
         T.append(t); U.append(u)
     top, under = rings(T[::-1], closed=False), rings(U, closed=False); rim = lambda i: rings([[r[i] for r in T], [r[i] for r in U]], closed=False); back = rings([T[-1], U[-1]], closed=False); front = rings([T[0], U[0]], closed=False)
-    lit = rings([[turnback(U, k, i, up) for i in range(6, 59)] for k in (-5, -4)], closed=False)      # along its edge a narrow brake lamp: it is up whenever the car brakes
+    lit = rings([[turnback(U, k, i, up) for i in range(6, 59)] for k in (9, 9.4)], closed=False)      # across it a narrow brake lamp: it is up whenever the car brakes. So far in that nobody sees it from the chase camera while the tail lies flat
     return [top, rim(0), rim(-1), back, front], [under], [lit]
 
 
@@ -138,8 +141,8 @@ def bits():
         for _ in range(110): p[:, 1] -= np.clip(cover(p[:, 0], p[:, 1], p[:, 2]) - lift, -.02, .02)
         return p
     ts = lambda a, b, n: SLIT[2] * np.linspace(a, b, n)
-    for key, a, b in (('lamp_head', -.90, -.34), ('lamp_drive', -.34, .34), ('lamp_head', .34, .90)): add('lamps/' + key, twin(rings([at([(t, k * float(slit(t, .0200))) for t in ts(a, b, 15)], h) for k, h in ((-1, -.001), (-.6, .0045), (0, .0065), (.6, .0045), (1, -.001))], closed=False)))
-    for k in (-1, 1): add('lamps/lamp_indicator/amber', twin(tube(at([(t, k * float(slit(t, SLIT[3] - .003))) for t in ts(-.96, .96, 49)], .001), .0030, 6)))
+    for key, a, b in (('lamp_head', -.90, -.34), ('lamp_drive', -.34, .34), ('lamp_head', .34, .90)): add('bumper_F/' + key, twin(rings([at([(t, k * float(slit(t, .0200))) for t in ts(a, b, 15)], h) for k, h in ((-1, -.001), (-.6, .0045), (0, .0065), (.6, .0045), (1, -.001))], closed=False)))
+    for k in (-1, 1): add('bumper_F/lamp_indicator/amber', twin(tube(at([(t, k * float(slit(t, SLIT[3] - .003))) for t in ts(-.96, .96, 49)], .001), .0030, 6)))
     return P
 
 
@@ -149,18 +152,20 @@ def TOPLINE(x, y):
 
 
 PLAN = lambda part, x, y, z, n: n < .72 if part == 'bumper_F' else y > .62 and x < .42      # wing and cowls from above, but for their outer sides; the needle all round
-HALF, BARE = 'bumper_F', True
+HALF, BARE, HIDE = 'bumper_F', True, ('body',)
+UNDER = lambda part, x, y, z: 2 if part == 'bumper_F' and y > 1.95 and z < .28 else 1      # the blade of the wing is pale below too
 PLAIN = lambda part, x, y, z: part == 'body' and y < -1.90 and x < .66      # below the ducktail
-LIFTS = ('spoiler',)                                                        # lies flat in the model and stands up in the game: no shade is baked into it
+SHADE = dict(spoiler=.92, bumper_F=.45)                                     # no darker than this is the shade baked into a part: the ducktail lies flat in the model and stands up in the game, and the thin tips of the wing got black points
 LID, SWING = (0, -.700, .930), 1.0                                          # the canopy turns about its back edge, like that of a jet; how far in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     if label == 'glass': return ('canopy', 'glass', dict(thin=.20, sink=.003, fold=0))
-    if label == 'lamp': return ('lamps', 'trim', dict(thin=.3, sink=.005, fold=0))
+    if label == 'lamp': return ('bumper_F', 'trim', dict(thin=.3, sink=.005, fold=0))      # the head lamps sit on the cowls and hang with them when the wing has come loose
     if label == 'lampbed': return ('lamps', 'trim', dict(thin=.6, sink=.004, fold=0))
     if label == 'taillamp': return ('lamps', 'lamp_tail', dict(thin=.8, sink=.0015, fold=0))
     if label == 'brakelamp': return ('lamps', 'lamp_brake', dict(thin=.8, fold=0))
     if label == 'recess': return ('body', 'paint', dict(thin=.20, fold=0, plain=3))
+    if label == 'dark' and lo[1] > .60: return ('bumper_F', 'underbody', dict(thin=.085, fold=0))      # the lining of the cowls comes loose with them
     if label == 'dark': return ('underbody', 'underbody', dict(thin=.09, fold=0))
     if lo[1] > .60: return ('bumper_F', 'paint', dict(thin=.12))                 # the wing with both cowls
     if lo[2] > .66 and abs(mid[0]) < .1 and hi[1] < 1.2: return ('canopy', 'paint', dict(thin=.5))
@@ -174,8 +179,8 @@ W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'canopy', 'spoiler', 'fan', 'turbo_L', 'turbo_R', 'lamps', 'interior', 'wobble_chick', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
 EXTRAS, SKIN = ('none',), ('body', 'canopy', 'spoiler', 'bumper_F')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=10, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=2.2, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
-         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=11, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=2.4, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
+SHARE = {'_lod1': {**_four(wheel=5.7, caliper=.4), **dict(body=26, bumper_F=13, canopy=3, spoiler=1.6, fan=2.2, turbo_L=1.2, turbo_R=1.2, lamps=1.1, interior=8, wobble_chick=.8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4)},
+         '_lod2': {**_four(wheel=4.4, caliper=.15), **dict(body=30, bumper_F=14, canopy=3, spoiler=1.4, fan=1.8, turbo_L=.8, turbo_R=.8, lamps=1.2, interior=4, wobble_chick=.4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6)}}
 
 
 if __name__ == '__main__': make(HERE, body, bits, 'up' if os.environ.get('UP') else 'shape')

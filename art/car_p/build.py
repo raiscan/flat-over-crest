@@ -67,7 +67,7 @@ def vertex_colours(objs, rays=int(os.environ.get('FOC_RAYS', '9'))):
             rho = math.hypot(p.y - math.copysign(D.YW, p.y), p.z - D.ZW); m = .75 * float(sstep(.95, .22, p.z)) + .55 * math.exp(-max(rho - .36, 0.0) / .15) * (1.0 if p.y - math.copysign(D.YW, p.y) < .05 else .45) * (abs(p.x) > .5) + .40 * float(sstep(-1.55, -1.95, p.y)) * float(sstep(1.05, .55, p.z)); m *= .35 + .65 * float(sstep(.9, .2, no.z))
             if inside: m = 0.0
             if clear and not n.startswith('flap'): m *= .35
-            if n in getattr(D, 'LIFTS', ()): ao = max(ao, .92)
+            ao = max(ao, getattr(D, 'SHADE', {}).get(n, 0))
             if i in lit: ao = .55 + .45 * ao                                 # faces and signs are there to be read
             cv = 0.0; c = 0; bv = bm.verts[i]
             for e in bv.link_edges:
