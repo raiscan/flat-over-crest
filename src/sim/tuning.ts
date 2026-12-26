@@ -507,7 +507,7 @@ const changes: Record<CarId, Changes> = {
       idle: 0, launch: 1, resume: 14000, shiftUp: 14000, shiftDown: 0, speeds: [46, 60, 90, 121, 152, 183, 306], torque: curve(16,2100,745,14000),
       turboShare: 0, rearShare: .7, axleLock: 7, centreLock: 10, brake: 52000, frontBias: .56, handbrake: 20000, tc: [Infinity, 1.05, .97, .88], tcCut: 1.7,
     },
-    tyres: { ...slick }, steering: { rate: 4.4, lock: .48 /* at more a front tyre comes through its wing */ }, driver: sharp,
+    tyres: { ...slick }, steering: { rate: 4.4, lock: .48 /* at more a front tyre comes through its wing */ }, driver: { ...sharp, air: 1 },
     aero: { mode: 'fan', fan: 2000*9.81, watts: 75000 },
   },
   // A V12 that lives above eight thousand, and hardly any car around it.
