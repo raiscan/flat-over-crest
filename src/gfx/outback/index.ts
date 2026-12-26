@@ -68,10 +68,10 @@ export class Outback implements Extra {
     const stick = this.stick, car = scene.car; if (!stick) return; if (car) { if (car.s < 5 && this.last > 40) { this.flown = -1; stick.s = 0; } this.last = car.s; }
     const back = this.flights % 3 === 2, v = car ? Math.hypot(car.vel[0], car.vel[2]) : 0;
     if (this.flown < 0) { if (!car || v < 6 || car.s > this.s0 + 4 || this.s0 + 16 - car.s > 30 + v * HALF / 2) return; this.flown = 0; this.flights++; stick.fresh = true; return; }
-    if (this.flown > 2) return; const was = this.flown; this.flown += scene.dt / HALF; if (was < 1 && this.flown >= 1) { if (!back || !car) { this.flown = 3; stick.s = 0; this.loud = 0; return; } this.aim = Math.max(16, Math.min(72, car.s - this.s0 + v * HALF / 2 + 11)); } // it knows where the car will be
+    if (this.flown > 2) return; const was = this.flown; this.flown += scene.dt / HALF; if (was < 1 && this.flown >= 1) { if (!back || !car) { this.flown = 3; stick.s = 0; this.loud = 0; return; } this.aim = Math.max(16, Math.min(150, car.s - this.s0 + v * HALF / 2 + 11)); } // it knows where the car will be
     if (this.flown >= 2) { this.flown = 3; stick.s = 0; this.loud = 0; return; }
     const out = this.flown < 1, a = this.flown * Math.PI, up = Math.abs(Math.sin(a)), across = this.side * WIDE * Math.cos(a), along = up * (out ? 16 : this.aim), [ux, uz] = this.dir; stick.s = LARGE;
-    stick.x = this.o[0] + ux * along - uz * across; stick.z = this.o[2] + uz * along + ux * across; stick.y = Math.max(this.o[1] + 1.7 + 3.6 * up, (this.ground?.height(stick.x, stick.z) ?? 0) + 1.2);
+    stick.x = this.o[0] + ux * along - uz * across; stick.z = this.o[2] + uz * along + ux * across; stick.y = Math.max(this.o[1] + 1.7 + 3.6 * up, (this.ground?.height(stick.x, stick.z) ?? 0) + 1.2 + 2.6 * up);
     // it leans into its bend and turns about itself
     const lean = 0.75 - 0.45 * up, spin = -time * SPIN * 6.2832 * this.side, c = Math.cos(lean / 2), n = Math.sin(lean / 2); this.half[0] = ux * n; this.half[1] = 0; this.half[2] = uz * n; this.half[3] = c; this.whole[0] = this.whole[2] = 0; this.whole[1] = Math.sin(spin / 2); this.whole[3] = Math.cos(spin / 2); times(this.half, this.whole, stick.q);
     const e = scene.camera.pos, d2 = (stick.x - e[0]) ** 2 + (stick.y - e[1]) ** 2 + (stick.z - e[2]) ** 2; this.loud = Math.min(1, 1.2 / (1 + d2 / 260));
