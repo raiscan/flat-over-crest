@@ -12,7 +12,7 @@ RA, RF = RT + 0.060, RT + 0.036                                             # op
 FLOOR = 0.120
 NOSE, TAIL = 2.460, -2.330
 BOX = (-2.28, 2.52, 1.06, .10, 1.07); CELL = .0095
-SPOKES = (7, .75)
+RIMS = (racing(10), racing(cover=True))
 
 # ---- the needle: a long nose that stands free, the drop of glass, and a spine that runs out into the tail
 needle = loft(-2.06, NOSE, 0, Curve((2.46, .055), (2.2, .105), (1.8, .155), (1.3, .205), (.8, .262), (.3, .318), (-.15, .335), (-.6, .302), (-1.1, .268), (-1.6, .245), (-2.06, .215)),
@@ -87,7 +87,7 @@ def ducktail(up):
 
 def bits():
     P = {}; add = lambda k, *m: P.setdefault(k, []).extend(m); up = OPEN if os.environ.get('UP') else 0
-    for sy in (1, -1): t, r, d = wheel(XW, sy * YW, RT, TW, *SPOKES); add('wheel/tyre', twin(t)); add('wheel/rim', *map(twin, r)); add('wheel/disc', twin(d))
+    wheels(add, XW, YW, RT, TW, *RIMS)
     ring, turning = fan(*FAN, 13, .5); add('body/metal_dark', ring); add('fan/cage/gold', *turning); a, b = ducktail(up); add('spoiler/paint', *a); add('spoiler/accent', *b)
     # turbos: a bright lip, and deep in the mouth the wheel that packs the air
     mx, my, mz = MOUTH_AT; lip = lathe([(.150 + .0135 * np.cos(t), .0135 * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 15)], (mx, my - .006, mz), 1, 56); add('body/metal_bright/chrome', twin(lip)); _, w = fan(mx, my - .175, mz, .124, 11, .85); add('turbo_?/cage/gold', *map(twin, w)); add('turbo_?/metal_bright/chrome', twin(lathe([(.0004, .082), (.012, .076), (.026, .052), (.036, .020), (.040, -.02)], (mx, my - .175, mz), 1, 28)))

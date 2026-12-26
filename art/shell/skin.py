@@ -188,14 +188,64 @@ def foil(span, chord, at, thick=.10, camber=-.06):
     return rings(R, caps=True)
 
 
-def wheel(x, y, r, wide, spokes=9, sweep=.55):
-    """tyre, [rim, hub, spokes], brake disc of a wheel on the right side"""
-    w = wide / 2; k = r / .330; tyre = lathe([(.225 * k, -w * .80), (.262 * k, -w * .97), (.300 * k, -w), (r - .008, -w * .90), (r, -w * .74), (r, w * .74), (r - .008, w * .90), (.300 * k, w), (.262 * k, w * .97), (.225 * k, w * .80)], (x, y, r)); rim = lathe([(.228 * k, w * .80), (.222 * k, w * .86), (.205 * k, w * .60), (.196 * k, -w * .2), (.20 * k, -w * .8)], (x, y, r)); hub = lathe([(.001, w * .74), (.040, w * .72), (.058, w * .55), (.060, 0)], (x, y, r), segs=32); S = []
-    for i in range(spokes):
-        a = 2 * np.pi * i / spokes; R = []
-        for q in np.linspace(.040, .214 * k, 9): f = (q - .04) / (.214 * k - .04); b = a + sweep * f ** 1.3; d = np.array([0, np.cos(b), np.sin(b)]); e = np.array([0, -np.sin(b), np.cos(b)]); c = np.array([x + w * (.62 + .20 * f), y, r]) + d * q; o = .013 + .022 * f; R.append([c - e * o + (.004, 0, 0), c + e * o + (.004, 0, 0), c + e * o * .8 - (.02, 0, 0), c - e * o * .8 - (.02, 0, 0)])
-        S.append(rings(R, caps=True))
-    disc = lathe([(.05, w * .10), (.165, w * .10), (.165, -w * .1), (.05, -w * .1)], (x, y, r)); return tyre, [rim, hub, *S], disc
+def spoke(at, rows, end=(1, .72)):
+    """one arm of a rim. at: middle of the wheel; rows: (radius, angle, how far out along the axle, half width, thickness); a ridge runs along its face. end: how wide and how high its shoulders are"""
+    R = []
+    for q, a, o, h, t in rows: c = np.array(at) + (o, 0, 0); d = np.array([0, np.cos(a), np.sin(a)]); e = np.array([0, -np.sin(a), np.cos(a)]); R.append([c + d * q + e * h * u + np.array([t * (v - 1), 0, 0]) for u, v in ((-end[0], 0), (-end[0], end[1]), (-.16, 1), (.16, 1), (end[0], end[1]), (end[0], 0))])
+    return rings(R, caps=True)
+
+
+def swirl(n=9, sweep=.55):
+    """blades swept back like those of a fan"""
+    def make(at, r, w, k):
+        S = []
+        for i in range(n):
+            a = 2 * np.pi * i / n; R = []
+            for q in np.linspace(.040, .214 * k, 9): f = (q - .04) / (.214 * k - .04); b = a + sweep * f ** 1.3; d = np.array([0, np.cos(b), np.sin(b)]); e = np.array([0, -np.sin(b), np.cos(b)]); c = np.array(at) + (w * (.62 + .20 * f), 0, 0) + d * q; o = .013 + .022 * f; R.append([c - e * o + (.004, 0, 0), c + e * o + (.004, 0, 0), c + e * o * .8 - (.02, 0, 0), c - e * o * .8 - (.02, 0, 0)])
+            S.append(rings(R, caps=True))
+        return [('rim', m) for m in (lathe([(.228 * k, w * .80), (.222 * k, w * .86), (.205 * k, w * .60), (.196 * k, -w * .2), (.20 * k, -w * .8)], at), lathe([(.001, w * .74), (.040, w * .72), (.058, w * .55), (.060, 0)], at, segs=32), *S)]
+    return make
+
+
+def split(n=5, spread=.30):
+    """forged: strong arms that part in two on their way out, sharp along the middle and deep towards the hub; one large nut; a bright edge"""
+    def make(at, r, w, k):
+        S = []; far = .2135 * k; out = lambda f: w * (.10 + .74 * f ** .62)      # the face dives inwards towards the nut
+        for i in range(n):
+            a = 2 * np.pi * i / n + .3
+            for s in (-1, 1): S.append(spoke(at, [(q, a + s * (.10 + spread * max(0, f - .12) ** 1.15), out(f), .0135 - .0030 * f, .042 - .016 * f) for f in np.linspace(0, 1, 9) for q in (.040 + (far - .040) * f,)], (1, .45)))
+            S.append(spoke(at, [(q, a, out(f) - .004, .019 * (1 - f / .42) + .001, .034) for f in (0, .1, .2, .3, .4) for q in (.040 + (far - .040) * f,)], (1, .6)))      # the web in the fork
+        nut = [(.0310, w * .06), (.0310, w * .06 + .020), (.0255, w * .06 + .026), (.0145, w * .06 + .026), (.0120, w * .06 + .012), (.0005, w * .06 + .012)]
+        return [('rim', m) for m in (lathe([(.2245 * k, w * .79), (.2215 * k, w * .87), (.2140 * k, w * .87), (.2075 * k, w * .70), (.2010 * k, w * .30), (.1990 * k, -w * .3), (.2060 * k, -w * .8)], at), lathe([(.052, -w * .1), (.052, w * .10), (.046, w * .17), (.030, w * .17)], at, segs=40), *S)] + [('metal_bright/chrome', lathe([(.2262 * k, w * .800), (.2262 * k, w * .872), (.2205 * k, w * .884), (.2195 * k, w * .860)], at)), ('metal_dark', lathe(nut, at, segs=6))]
+    return make
+
+
+def racing(n=10, cover=False):
+    """a racing wheel: a wide flat rim, many thin arms that fork just before it, one coloured nut (material `nut`: another colour on either side). cover: a flat disc over it, as at the back of fast cars"""
+    def make(at, r, w, k):
+        S = []; far = .2020 * k; out = lambda f: w * (.44 + .34 * f)
+        if cover:
+            holes = 14; S = [lathe([(.060, w * .74), (.150 * k, w * .800), (.2040 * k, w * .815)], at, segs=112)]; low = [lathe([(.012, 0), (.0002, .0005)], (0, 0, 0), 2, 14) for _ in range(holes)]; S2 = [aim(m, (1, 0, -.05), np.array(at) + (w * .803, .172 * k * np.cos(a), .172 * k * np.sin(a))) for m, a in zip(low, 2 * np.pi * np.arange(holes) / holes)]
+        else:
+            S2 = []
+            for i in range(n):
+                a = 2 * np.pi * i / n; S.append(spoke(at, [(q, a, out(f), .0072 - .0012 * f, .024 - .006 * f) for f in np.linspace(0, .70, 6) for q in (.044 + (far - .044) * f,)], (1, .55)))
+                for s in (-1, 1): S.append(spoke(at, [(q, a + s * np.pi / n * .50 * ((f - .66) / .34) ** 1.2, out(f), .0056, .0195 - .004 * f) for f in np.linspace(.66, 1, 6) for q in (.044 + (far - .044) * f,)], (1, .55)))
+        return [('rim', m) for m in (lathe([(.2250 * k, w * .80), (.2235 * k, w * .90), (.2160 * k, w * .905), (.2035 * k, w * .85), (.2000 * k, w * .55), (.1990 * k, -w * .3), (.2060 * k, -w * .8)], at, segs=80), lathe([(.056, 0), (.056, w * .44), (.048, w * .50), (.030, w * .50)], at, segs=40), *S)] + [('trim', m) for m in S2] + [('nut', lathe([(.0330, w * .48), (.0330, w * .48 + .012), (.0270, w * .48 + .030), (.0200, w * .48 + .032), (.0180, w * .48 + .018), (.0005, w * .48 + .018)], at, segs=16))]
+    return make
+
+
+def wheel(x, y, r, wide, style):
+    """tyre, [(material, mesh) of the rim], brake disc of a wheel on the right side"""
+    w = wide / 2; k = r / .330; at = (x, y, r); tyre = lathe([(.225 * k, -w * .80), (.262 * k, -w * .97), (.300 * k, -w), (r - .008, -w * .90), (r, -w * .74), (r, w * .74), (r - .008, w * .90), (.300 * k, w), (.262 * k, w * .97), (.225 * k, w * .80)], at)
+    return tyre, style(at, r, w, k), lathe([(.05, w * .10), (.165, w * .10), (.165, -w * .1), (.05, -w * .1)], at)
+
+
+def wheels(add, x, y, r, wide, front, rear=None):
+    """all four, for the clay; the full model has gravel tyres and brakes of its own (fit.py)"""
+    for sy, style in ((1, front), (-1, rear or front)):
+        t, R, d = wheel(x, sy * y, r, wide, style); add('wheel/tyre', twin(t)); add('wheel/disc', twin(d))
+        for m, g in R: add('wheel/' + m, twin(g)) if m != 'nut' else [add('wheel/' + c, (g[0] * (s, 1, 1), g[1][:, ::s], None)) for s, c in ((1, 'caliper/red'), (-1, 'cage/gold'))]
 
 
 def fan(x, y, z, r, blades=11, sweep=.45):

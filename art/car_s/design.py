@@ -12,7 +12,7 @@ FLOOR = 0.125
 NOSE, TAIL = 2.110, -2.075
 ZW, WIDE, LOW, HIGH, BACK = RT, .980, .110, 1.260, -2.330                    # height of the axles; half the width, foot, top and hindmost end of what is painted
 BOX = (-2.16, 2.14, .97, .11, 1.30); CELL = .0095
-SPOKES = (10, .20)                                                          # blades of a wheel and how far they are swept
+RIMS = (split(5),)
 
 # ---- one long body, and over the wheels two swells that hardly part from it
 half = Curve((2.15, .600), (1.95, .800), (1.65, .918), (1.35, .954), (.90, .933), (.35, .900), (-.25, .896), (-.85, .927), (-1.35, .956), (-1.75, .941), (-2.15, .870))
@@ -77,7 +77,7 @@ def on_skin(P, axis, sign, lift=.004):
 
 def bits():
     P = {}; add = lambda k, *m: P.setdefault(k, []).extend(m)
-    for sy in (1, -1): t, r, d = wheel(XW, sy * YW, RT, TW, *SPOKES); add('wheel/tyre', twin(t)); add('wheel/rim', *map(twin, r)); add('wheel/disc', twin(d))
+    wheels(add, XW, YW, RT, TW, *RIMS)
     ring, turning = fan(*FAN, 12, .60); add('body/metal_dark', ring); add('fan/cage/gold', *turning); a = np.linspace(0, 2 * np.pi, 7)[:-1] + .3
     add('body/metal_dark', *[tube([(np.cos(b) * .02, -2.045, FAN[2] + np.sin(b) * .02), (np.cos(b) * (FAN[3] + .01), -2.035, FAN[2] + np.sin(b) * (FAN[3] + .01))], .0042, 6) for b in a[::2]])
     # lamps: a curl of light in each

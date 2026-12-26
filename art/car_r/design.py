@@ -68,7 +68,7 @@ LID = lambda x, y, z: np.maximum(np.maximum(.742 - z, y + .115 + .55 * (z - .96)
 
 
 PLAN = lambda x, y, z: x < .37 and z > .58 and -1.69 < y < .5                      # helmet, spine and fin are painted from above
-BOX = (-1.62, 1.76, .80, .10, 1.09); CELL = .0095
+BOX = (-1.62, 1.76, .80, .10, 1.09); CELL = .0095; RIMS = (swirl(9, .55),)
 
 
 def body(h):
@@ -109,7 +109,7 @@ def lenses(E, y0):
 
 def bits():
     P = {}; add = lambda k, *m: P.setdefault(k, []).extend(m)
-    for sy in (1, -1): t, r, d = wheel(XW, sy * YW, RT, TW, 9, .55); add('wheel/tyre', twin(t)); add('wheel/rim', *map(twin, r)); add('wheel/disc', twin(d))
+    wheels(add, XW, YW, RT, TW, *RIMS)
     ring, turning = fan(*FAN); add('body/metal_dark', twin(ring)); add('fan_?/cage', *map(twin, turning)); add('body/trim', twin(plate([(-1.49, .27), (-1.49, .575), (-1.17, .575), (-1.17, .25)], .003, lambda p, q, t: (.509 + t, p, q))))      # brass blades, and a wall that hides the tyres beside them
     a = lenses(EYE, 1.62); add('lamps/lamp_head', *map(twin, a[::2])); add('lamps/lamp_drive', *map(twin, a[1::2])); a = lenses(REAR, -1.60); add('lamps/lamp_tail', *map(twin, a[::2])); add('lamps/lamp_brake', *map(twin, a[1::2]))
     # the spine between the fans, and the fin that carries the wing
@@ -140,7 +140,7 @@ def bits():
     return P
 
 
-LOCK, OPEN, SPOKES = 27.5, 1.05, (9, .55)                                              # how far the front wheels turn (degrees); how far the back of the helmet swings up in the garage (radians); blades of a wheel and how far they are swept
+LOCK, OPEN = 27.5, 1.05                                              # how far the front wheels turn (degrees); how far the back of the helmet swings up in the garage (radians)
 def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     if label == 'glass': return ('canopy' if mid[1] < -.2 else 'glass', 'glass', dict(thin=.35, sink=.003, fold=0))

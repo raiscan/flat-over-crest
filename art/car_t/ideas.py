@@ -30,8 +30,9 @@ def v10(add, y, z, long=.80, lean=.42):
     add('metal', twin(tube([(.335 + .001 * t, y - long * .62 + .078 * np.cos(t), z - .02 + .078 * np.sin(t)) for t in a], np.linspace(.026, .052, 40), 16))); add('key', twin(lathe([(.030, 0), (.034, .05), (.050, .085), (.046, .085), (.02, .02)], (.355, y - long * .62, z - .02), 0, 28)))
 
 
+WH = wheels
 def wheels(add):
-    for sy in (1, -1): t, r, d = wheel(XW, sy * YW, RT, TW, 7, .75); add('tyre', twin(t)); add('rim', *map(twin, r)); add('disc', twin(d))
+    K = {}; WH(lambda k, *m: K.setdefault(k.split('/')[1], []).extend(m), XW, YW, RT, TW, swirl(7, .75)); [add(k, *m) for k, m in K.items()]
 
 
 def turbine(add, x, y, z, r, blades, sweep=.5): ring, turning = fan(x, y, z, r, blades, sweep); add('metal', ring); add('fan', *turning)

@@ -35,10 +35,10 @@ def bolted(sharp=38):
 
 def wheels():
     """rim and spokes from the design, tyre, disc and caliper as on the other cars; axle outwards"""
-    _, rim, _ = K.wheel(D.XW, 0, D.RT, D.TW, *D.SPOKES)
+    kinds = [K.wheel(D.XW, 0, D.RT, D.TW, s)[1] for s in (D.RIMS[0], D.RIMS[-1])]
     for tag, (sx, sy) in PW.WHEELS.items():
         c = Vector((sx * D.XW, sy * D.YW, D.ZW)); NODE_ORIGIN['wheel_' + tag] = NODE_ORIGIN['caliper_' + tag] = c; M = T(c) @ (Z2X if sx > 0 else RZ(math.pi) @ Z2X) @ RZ(PW.TURN[tag]); b = MB('wheel_' + tag); PW.tyre(b, M); rd = .156 if sy > 0 else .142
-        for P, Q, _ in rim: raw(b, (P * (sx, 1, 1) + (0, sy * D.YW, D.ZW - D.RT), Q if sx > 0 else Q[:, ::-1]), 'rim')
+        for m, (P, Q, _) in kinds[0 if sy > 0 else 1]: raw(b, (P * (sx, 1, 1) + (0, sy * D.YW, D.ZW - D.RT), Q if sx > 0 else Q[:, ::-1]), *('caliper' if sx > 0 else 'cage',) if m == 'nut' else m.split('/'))
         PW.disc(b, M, rd); b.done(sharp=35); PW.caliper(tag, sx, sy, c, rd)
 
 
