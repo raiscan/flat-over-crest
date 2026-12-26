@@ -112,15 +112,15 @@
  },
  "lamp_glass": {
   "base": [
-   0.72,
-   0.93,
-   0.86
+   0.96,
+   0.96,
+   0.96
   ],
   "roughness": 0.02,
   "metallic": 0.0,
   "clearcoat": 0.0,
-  "opacity": 0.45,
-  "note": "the wing of an insect at each end of the wing"
+  "opacity": 0.13,
+  "note": "lamp lenses and the clear plastic of the mud flaps"
  },
  "mirror": {
   "base": [
@@ -368,5 +368,16 @@
    "unit": "km/h",
    "axis": "local Z"
   }
+ },
+ "membrane": {
+  "base": [
+   0.7,
+   0.86,
+   0.78
+  ],
+  "roughness": 0.16,
+  "metallic": 0.25,
+  "clearcoat": 1.0,
+  "note": "the wing of an insect at each end of the wing"
  }
 }
