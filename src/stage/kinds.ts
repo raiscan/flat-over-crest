@@ -4,7 +4,9 @@ import type { OldPlace } from './places.ts';
  * The one table that ties the forest to the model files. `kind` must be a name from assets/plants/plants.json or
  * assets/rocks/rocks.json. Sizes: `radius` is the solid trunk or stone (0 = the car drives through), `height` its height at scale 1.
  */
-export interface Species { kind: string; weight: number; scale: [number, number]; radius: number; height: number; lean: number; /** metres of the unscaled model that stand below the ground or in the snow */ sink?: number; /** the wind has combed it: by the sea all of them lean inland, along +x of the model */ bent?: boolean }
+export interface Species { kind: string; weight: number; scale: [number, number]; radius: number; height: number; lean: number; /** metres of the unscaled model that leaves and branches go to the side, up to the height of a wall */ reach?: number; /** metres of the unscaled model that stand below the ground or in the snow */ sink?: number; /** the wind has combed it: by the sea all of them lean inland, along +x of the model */ bent?: boolean }
+/** metres to the side, up to the height of a wall */
+export const reachOf = (s: Species, scale: number) => (s.reach ?? s.radius * 1.3) * scale;
 export const sp = (kind: string, weight: number, lo: number, hi: number, radius: number, height: number, lean = 0.02): Species => ({ kind, weight, scale: [lo, hi], radius, height, lean });
 
 export interface PlaceSpecies {
