@@ -10,6 +10,6 @@ MORE = {'scissor': {'door_FL': hinge(-1), 'door_FR': hinge(1)}}
 
 def build_all():
     bolted(); wheels()
-    NODE_ORIGIN.update(fan=(FX, FY, FZ), wing=(0, -1.95, 1.15), wobble_sock=(0, -2.040, 1.303), mirror_R=(.545, .660, .870), mirror_L=(-.545, .660, .870), bumper_F=(0, 1.9, .2), bumper_R=(0, -2.0, .3), door_FL=(-.70, .75, .5), door_FR=(.70, .75, .5), bonnet=(0, 1.0, .75))
+    NODE_ORIGIN.update(fan=(FX, FY, FZ), wing=(0, -1.95, 1.15), wobble_sock=(0, -2.040, 1.303), mirror_R=(.545, .660, .870), mirror_L=(-.545, .660, .870), bumper_F=(0, 1.9, .2), bumper_R=(0, -2.0, .3), door_FL=(-.70, .75, .5), door_FR=(.70, .75, .5))
     b = MB('bumper_R'); M = facing((0, -2.070, .236), 4); slab(b, M, rounded(.300, .066, .006), -.030, .0015, 'trim', None); plate(b, M, .292, .0595, (0, 1 - 430 / 1024, 1, 1 - 215 / 1024), 'plate', z=.0022); b.done(sharp=40)
-    b = MB('bonnet'); sticker(b, (-.300, 1.975, .425), (0, .75, .65), .270, .0567, (0, 1 - 215 / 1024, 1, 1), up=(0, -.65, .75)); b.done(sharp=60)
+    b = MB('bumper_F'); sticker(b, (-.300, 1.975, .425), (0, .75, .65), .270, .0567, (0, 1 - 215 / 1024, 1, 1), up=(0, -.65, .75)); b.done(sharp=60)

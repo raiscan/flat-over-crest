@@ -113,11 +113,11 @@ def PANELS(label, mid, lo, hi):
 
 def PROXY(x, y, z): return join(join(join(hull(x, y, z), front(x, y, z), .10), rear(x, y, z), .10), dome(x, y, z), .12)
 W4 = ('FL', 'FR', 'RL', 'RR')
-NODES = ['body', 'bonnet', 'bumper_F', 'bumper_R', 'door_FL', 'door_FR', 'mirror_L', 'mirror_R', 'wing', 'fan', 'wobble_sock', 'glass', 'lamps', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
-EXTRAS, SKIN = ('none',), ('body', 'bonnet', 'door_FL', 'door_FR', 'glass')
+NODES = ['body', 'bumper_F', 'bumper_R', 'door_FL', 'door_FR', 'mirror_L', 'mirror_R', 'wing', 'fan', 'wobble_sock', 'glass', 'lamps', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
+EXTRAS, SKIN = ('none',), ('body', 'door_FL', 'door_FR', 'glass')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': dict(body=26, bonnet=.3, bumper_F=1.2, bumper_R=1.2, door_FL=3.6, door_FR=3.6, mirror_L=.6, mirror_R=.6, wing=4, fan=2.4, wobble_sock=.6, glass=2.0, lamps=5, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),
-         '_lod2': dict(body=30, bonnet=.2, bumper_F=1.0, bumper_R=1.0, door_FL=3.6, door_FR=3.6, mirror_L=.5, mirror_R=.5, wing=3, fan=1.8, wobble_sock=.4, glass=1.8, lamps=4, interior=4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, **_four(wheel=4.4, caliper=.15))}
+SHARE = {'_lod1': dict(body=26, bumper_F=1.2, bumper_R=1.2, door_FL=3.6, door_FR=3.6, mirror_L=.6, mirror_R=.6, wing=4, fan=2.4, wobble_sock=.6, glass=2.0, lamps=5, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),
+         '_lod2': dict(body=30, bumper_F=1.0, bumper_R=1.0, door_FL=3.6, door_FR=3.6, mirror_L=.5, mirror_R=.5, wing=3, fan=1.8, wobble_sock=.4, glass=1.8, lamps=4, interior=4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, **_four(wheel=4.4, caliper=.15))}
 
 
 if __name__ == '__main__': make(HERE, body, bits)

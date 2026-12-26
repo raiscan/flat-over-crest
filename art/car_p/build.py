@@ -149,7 +149,7 @@ def tuck(me, M):
         if (loc - p).dot(n) < .012: v.co = Mi @ (loc - n * .012)
 
 
-WALL = tuple(0.2210 + (r - 0.200) * 0.9410 for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860))
+WALL = tuple(0.2210 + (r - 0.200) * round((D.RT - 0.2356) / 0.095, 3) for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860))      # as in parts_wheel.py
 
 
 def light_wall(me, M):
@@ -163,7 +163,7 @@ def light_wall(me, M):
                     if f in todo: todo.discard(f); st.append(f); isl.append(f)
         if len(isl) > 100: best += isl                                       # a tread block has five faces
     vs = {v for f in best for v in f.verts}; ang = lambda v: math.atan2((M @ v.co).z - oz, (M @ v.co).y - oy); v0 = min(vs, key=lambda v: v.index); a0 = ang(v0); K = {v: round((ang(v) - a0) / (2 * math.pi / 56)) % 56 for v in vs}
-    P = {v: (round(R(v), 4), round((M @ v.co).x, 4)) for v in vs}; out = lambda v: abs(P[v][1]) - D.XW; keep = lambda v: P[v][0] > 0.312 and abs(out(v)) > 0.068 or any(abs(P[v][0] - r) < 6e-4 for r in (WALL if out(v) > 0 else WALL[::2])); es = []
+    P = {v: (round(R(v), 4), round((M @ v.co).x, 4)) for v in vs}; out = lambda v: abs(P[v][1]) - D.XW; keep = lambda v: P[v][0] > D.RT - 0.013 and abs(out(v)) > 0.068 or any(abs(P[v][0] - r) < 6e-4 for r in (WALL if out(v) > 0 else WALL[::2])); es = []
     for e in {e for f in best for e in f.edges}:
         a, b = e.verts
         if K[a] == K[b] and K[a] % 2 or K[a] != K[b] and not keep(a): es.append(e)

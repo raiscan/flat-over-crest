@@ -14,7 +14,7 @@ def pod(x, z): return facing((x, .2150 - (.70 - z) * math.tan(rad(28)), z), 28)
 
 def tub(b):
     lining(b, lambda x, y, z: (x < .335) & (z > .60) & (y > -.98) & (y < .46), lambda x, y, z: K.poly(y, z, D.VISOR, .035), EP['pillar'])
-    half = K.Curve((1.20, .165), (.80, .215), (.30, .262), (-.20, .268), (-.60, .250), (-.95, .200)); top = K.Curve((1.20, .47), (.80, .57), (.45, .655), (.20, .700), (-.20, .715), (-.60, .735), (-.95, .800)); R = []
+    half = K.Curve((1.20, .165), (.80, .215), (.30, .275), (-.20, .297), (-.60, .266), (-.95, .200)); top = K.Curve((1.20, .47), (.80, .57), (.45, .655), (.20, .700), (-.20, .715), (-.60, .735), (-.95, .800)); R = []
     for y in np.linspace(1.20, -.95, 24):                                     # walls and floor in one sheet, rounded at the foot
         w, t = float(half(y)), float(top(y)); s = [(w + .045, t), (w + .004, t - .012), (w, t - .05), (w, .30), (w - .012, .215), (w - .055, .172), (0, .165)]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])
     b.grid(R, 'interior').orient_last(lambda c: Vector((0, c.y, .60)) - c).pal(EP['ink'])
@@ -62,13 +62,13 @@ GLOVES = dict(palm=('interior', HIDE), back=('interior', SIDE), pad=('interior',
 
 def hands():
     b = MB('hands')
-    for sx in (1, -1): glove(b, WHEEL, RIM, RT, sx, 16, Vector((sx * .215, -.255, .520)), GLOVES)
+    for sx in (1, -1): glove(b, WHEEL, RIM, RT, sx, 16, Vector((sx * .240, -.225, .565)), GLOVES)
     b.done(sharp=50)
 
 
 def driver():
     b = MB('crew_driver'); hip = Vector((0, -.250, .345)); NODE_MATRIX['crew_driver'] = T(hip); q = WHEEL @ Vector((RIM * math.cos(rad(27)), RIM * math.sin(rad(27)), .02))
-    figure(b, 0, hip, Vector((0, -.465, .690)), Vector((0, -.375, .905)), (.215, -.190, .535), (q.x, q.y, q.z), (.085, .230, .455), (.070, .690, .300), (.060, -.62, .770), SPAL, thick=.92); b.done(sharp=50)
+    figure(b, 0, hip, Vector((0, -.465, .690)), Vector((0, -.375, .905)), (.240, -.200, .565), (q.x, q.y, q.z), (.085, .230, .455), (.070, .690, .300), (.060, -.62, .770), SPAL, thick=.92); b.done(sharp=50)
 
 
 def build_all(): b = MB('interior'); tub(b); seat(b); dashboard(b); b.done(sharp=40); steering_wheel(); needles(); hands(); driver()
