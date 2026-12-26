@@ -3,7 +3,7 @@ import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); os.environ['FOC_CAR'] = HERE; sys.path[:0] = [HERE] + [os.path.join(HERE, '..', p) for p in ('shell', 'cockpit', 'car_p')]
 from brush import *
 DOOR_AT, DOOR_WH = (.270, .470), (.460, .322)                               # board on both doors
-NOSE_AT, NOSE_WH = (0, 1.520), (.500, .350)                                 # and on the bonnet, read from ahead
+NOSE_AT, NOSE_WH = (0, 1.500), (.410, .287)                                 # and on the bonnet, read from ahead
 SKY, SEA, INKY, CHINA = (120, 190, 236), (31, 79, 163), (28, 32, 40), (240, 238, 228)
 
 
@@ -36,7 +36,7 @@ def livery_decals():
     save_decals(im)
 
 
-def number(): put_numbers(DOOR_AT, .310, .196, NOSE_AT, .340, .214)
+def number(): put_numbers(DOOR_AT, .310, .196, NOSE_AT, .280, .176)
 def paint_nrm(): save_nrm(raised(), 'paint_nrm.jpg')
 
 

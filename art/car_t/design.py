@@ -28,16 +28,17 @@ MOUTH_AT = (.450, .700, .548)                                                # m
 nacelle = loft(-1.00, MOUTH_AT[1], Curve((.70, .450), (.45, .458), (.1, .492), (-.3, .560), (-1.0, .690)), Curve((.70, .152), (.5, .170), (.1, .188), (-.4, .170), (-1.0, .080)), Curve((.70, .700), (.5, .720), (.1, .750), (-.4, .778), (-1.0, .790)),
                Curve((.70, .548), (0, .540), (-1.0, .62)), Curve((.70, .396), (.5, .376), (.1, .345), (-.4, .36), (-1.0, .50)), nt=2, nb=2, cap=(.50, .020))
 slab = loft(-1.75, .90, 0, Curve((.9, .28), (.4, .56), (0, .72), (-.25, .66), (-.55, .33), (-.8, .262), (-1.75, .262)), .170, .145, FLOOR, nt=8, nb=8, cap=(.1, .3))
-deck = loft(-2.05, -1.600, 0, .800, Curve((-1.6, .806), (-1.8, .816), (-2.05, .800)), Curve((-1.6, .778), (-2.05, .768)), Curve((-1.6, .752), (-1.8, .735), (-2.05, .728)), nt=8, nb=8, cap=(.01, .22))      # a bridge from flank to flank carries the ducktail; ahead of it one looks down between spine and flank onto the road
+deck = loft(-2.05, -1.600, 0, .735, Curve((-1.6, .806), (-1.8, .816), (-2.05, .800)), Curve((-1.6, .778), (-2.05, .768)), Curve((-1.6, .752), (-1.8, .735), (-2.05, .728)), nt=8, nb=8, cap=(.01, .22))      # a bridge from flank to flank carries the ducktail; ahead of it one looks down between spine and flank onto the road
 FAN = (0, -2.060, .418, .225)                                               # x, y, z, radius of what turns
-pod = loft(-2.090, -1.25, 0, Curve((-1.25, .20), (-1.6, .262), (-2.09, .264)), Curve((-1.25, .62), (-1.6, .680), (-2.09, .682)), .418, .154, nt=2, nb=2, cap=(.012, .40))
+_pod = loft(-2.400, -1.25, 0, Curve((-1.25, .20), (-1.6, .262), (-2.09, .264), (-2.4, .264)), Curve((-1.25, .62), (-1.6, .680), (-2.09, .682), (-2.4, .682)), .418, .154, nt=2, nb=2, cap=(.012, .40))
+def pod(x, y, z): return meet(_pod(x, y, z), -2.088 - y, .010)      # a round housing, cut off straight behind the fan
 # ---- in front one line from the nose to the wheels: a low wing that sweeps up at its ends and becomes the cowl over each wheel. The cowls stand still and are open on both sides, so that the wheels can turn in them
 _crest = Curve((2.46, .178), (2.34, .222), (2.18, .322), (2.0, .486), (1.82, .672), (1.64, .794), (1.42, .840), (1.17, .782), (1.0, .670), (.80, .492))
 shell = loft(.790, 2.460, XW, Curve((2.46, .110), (2.3, .155), (2.0, .188), (1.42, .205), (1.05, .150), (.79, .035)), _crest, Curve((2.46, .172), (2.3, .185), (1.9, .320), (1.42, .420), (1.05, .470), (.79, .474)), Curve((2.46, .166), (2.3, .158), (2.0, .150), (1.42, .150), (1.15, .230), (1.0, .360), (.79, .456)),
              nt=Curve((2.46, 2.4), (2.0, 2.8), (1.75, 3.1), (1.42, 3.8), (1.1, 2.8), (.79, 2.2)), nb=Curve((2.4, 4), (1.42, 4), (1.0, 2.4)), cap=(.05, .10))      # its tip lies inside the wing; behind the wheel it ends in a point
 def FACE(x, y, z):
     """the outer side of a cowl: slightly hollow below a crease that climbs from the tip of the wing, past the lamp and over the wheel"""
-    zc = _crest(y) - .050 - .030 * step(1.6, 2.2, y); d = zc - z; return x - (.985 - .045 * step(2.0, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34))
+    zc = _crest(y) - .050 - .030 * step(1.6, 2.2, y); d = zc - z; return x - (.992 - .045 * step(2.05, 2.46, y) - .110 * step(1.15, .80, y)) - np.where(d < 0, -.55 * d, -.040 * np.sin(np.pi * np.clip(d / .34, 0, 1)) ** .8 + .5 * np.maximum(0, d - .34))
 def wing(x, y, z):
     """a blade: round in front, thin behind, swept back towards its ends"""
     u = (2.385 - .060 * (x / .7) ** 2 - .110 * step(.74, 1.02, x) - y) / .200; t = .0205 - .0125 * step(-.35, 1.0, u); return np.sqrt(np.maximum(np.abs(u) * .200 - .200 + t, 0) ** 2 + np.maximum(x - .965, 0) ** 2 + (z - .194 - .020 * u) ** 2) - t
@@ -79,18 +80,19 @@ def F(x, y, z): return np.minimum(carve(whole(x, y, z), REAR_WELL(x, y, z), .018
 
 
 # ------------------------------------------------------------------ what is cut into the skin
-DROP = [(1.080, .700), (.70, .735), (.20, .772), (-.32, .822), (-.60, .872), (-.70, .930), (-.52, 1.10), (1.1, 1.10)]
-SLIT = (.838, .492, .172, .037, 12)                                          # front lamp: x, z of its middle, half its height, half its width, degrees off the vertical, the upper end outwards
+_sill = Curve((1.08, .700), (.70, .736), (.20, .775), (-.32, .826), (-.56, .868))
+DROP = [(y, float(_sill(y))) for y in np.linspace(1.080, -.560, 30)] + [(-.625, .892), (-.668, .925), (-.680, .965), (-.52, 1.10), (1.1, 1.10)]
+SLIT = (.880, .552, .172, .0445, 12)                                          # front lamp: x, z of its middle, half its height, half its width, degrees off the vertical, the upper end outwards
 def along(x, z): a = np.radians(SLIT[4]); return (x - SLIT[0]) * np.sin(a) + (z - SLIT[1]) * np.cos(a), (x - SLIT[0]) * np.cos(a) - (z - SLIT[1]) * np.sin(a)      # up along the slit, and across it
 def slit(t, w): return w * np.maximum(0, 1 - (np.asarray(t) / SLIT[2]) ** 2) ** 1.15      # half its width at t: widest in the middle, pointed at both ends, like the pupil of a cat
 def eye(x, y, z): t, u = along(x, z); return np.maximum(np.abs(u) - slit(t, SLIT[3]), np.abs(t) - SLIT[2] + .004)
 
 
 def body(h):
-    b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: poly(y, z, DROP, .045), lambda x, y, z: (z > .66) & (x < .345) & (y < 1.14) & (y > -.76)); b.mark('lamp', eye, lambda x, y, z: (y > 1.70) & (x > .70) & (z > .28) & (z < .70))
+    b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: poly(y, z, DROP), lambda x, y, z: (z > .66) & (x < .345) & (y < 1.14) & (y > -.76)); b.mark('lamp', eye, lambda x, y, z: (y > 1.60) & (x > .70) & (z > .32) & (z < .78))
     b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(BORE(x, y, z), ENGINE(x, y, z)), np.minimum(DRUM(x, y, z), REAR_WELL(x, y, z))), FRONT_WELL(x, y, z)) - .0045); b.mark('dark', lambda x, y, z: z - .172, lambda x, y, z: (z < .25) & (y < .9))
-    b.mark('recess', lambda x, y, z: RECESS(x, y, z) - .004, lambda x, y, z: (y < -1.90) & (z > .70)); [b.mark(n, lambda x, y, z, q=q: np.maximum(np.abs(x - .800 - .10 * (z - .30)) - .0125, np.abs(z - q) - .105), lambda x, y, z: (y < -2.05) & (x > .70) & (z > .26) & (z < .74)) for n, q in (('taillamp', .405), ('brakelamp', .620))]
-    L = b.line; L(lambda x, y, z: poly(y, z, [(p + .030 * (p > 0) - .030 * (p < 0), q - .020) for p, q in DROP], .06), lambda x, y, z: (z > .64) & (x < .36) & (y < 1.2) & (y > -.80) & (z < 1.0))      # the canopy
+    b.mark('recess', lambda x, y, z: RECESS(x, y, z) - .0008, lambda x, y, z: (y < -1.90) & (z > .70)); [b.mark(n, lambda x, y, z, q=q: np.maximum(np.abs(x - .800 - .10 * (z - .30)) - .0125, np.abs(z - q) - .105), lambda x, y, z: (y < -2.05) & (x > .70) & (z > .26) & (z < .74)) for n, q in (('taillamp', .405), ('brakelamp', .620))]
+    L = b.line; L(lambda x, y, z: poly(y, z, [(1.110, .679)] + [(y, float(_sill(y)) - .021) for y in np.linspace(1.06, -.56, 24)] + [(-.645, .874), (-.692, .912), (-.708, .965), (-.52, 1.12), (1.11, 1.12)]), lambda x, y, z: (z > .64) & (x < .36) & (y < 1.2) & (y > -.80) & (z < 1.0))      # the canopy
     L(lambda x, y, z: y - 1.36 + .22 * (x / .2) ** 2, lambda x, y, z: (x < .24) & (y > 1.0) & (y < 1.5) & (z > .30)); L(lambda x, y, z: y + .50 + .35 * (z - .5), lambda x, y, z: (x > .60) & (y < -.2) & (y > -.8) & (z > .18))
     return b.done()
 
@@ -132,7 +134,7 @@ def bits():
         for _ in range(110): p[:, 1] -= np.clip(cover(p[:, 0], p[:, 1], p[:, 2]) - lift, -.02, .02)
         return p
     ts = lambda a, b, n: SLIT[2] * np.linspace(a, b, n)
-    for key, a, b in (('lamp_head', -.90, -.34), ('lamp_drive', -.34, .34), ('lamp_head', .34, .90)): add('lamps/' + key, twin(rings([at([(t, k * float(slit(t, .0165))) for t in ts(a, b, 15)], h) for k, h in ((-1, -.001), (-.6, .0045), (0, .0065), (.6, .0045), (1, -.001))], closed=False)))
+    for key, a, b in (('lamp_head', -.90, -.34), ('lamp_drive', -.34, .34), ('lamp_head', .34, .90)): add('lamps/' + key, twin(rings([at([(t, k * float(slit(t, .0200))) for t in ts(a, b, 15)], h) for k, h in ((-1, -.001), (-.6, .0045), (0, .0065), (.6, .0045), (1, -.001))], closed=False)))
     for k in (-1, 1): add('lamps/lamp_indicator/amber', twin(tube(at([(t, k * float(slit(t, SLIT[3] - .003))) for t in ts(-.96, .96, 49)], .001), .0030, 6)))
     return P
 
