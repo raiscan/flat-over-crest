@@ -109,7 +109,9 @@ export function rise(x: number, z: number, edge: number) {
   const cliff = blend((-x - 5.39) * 3) * blend(1.52 - abs(z + .74)) * .21;
   const high = max(ridge * (1.1 + .29 * folds + .206 * stone), north * (1 + .35 * folds));
   const plain = blend(max((abs(x) - 2.1) * .78, (-z - 1.69) * 1.35, (z - 1.52) * .96) + folds * .32 + stone * .12);
-  let peak = min(.195, edge * 1.6) + sat(edge * 4) * plain * max(0, hills + cliff + high);
+  // A shallow cutting carries the railway through the two shoulders of the plain.
+  const cutting = blend((max(abs(x) - 2.38, abs(z) - 2.02) + .08 * folds + .04 * stone) * 2.41);
+  let peak = min(.195, edge * 1.6) + sat(edge * 4) * plain * cutting * max(0, hills + cliff + high);
   if (x < -5.8 && z < -3) {
     const cone = sqrt((x + 7.24) ** 2 + (z + 5.09) ** 2);
     peak += sat(edge * 4) * max(0, min(.818, 1.12 - cone * .93) - .35 * sat((.24 - cone) * 5));

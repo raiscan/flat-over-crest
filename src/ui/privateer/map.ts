@@ -99,7 +99,7 @@ export class MapPage implements Page, Visit {
     };
     for (const land of LANDS) {
       const spot = this.spots.find(s => s.land === land && (land === 'village' ? s.id === 'club' : land === 'mainland' ? s.kind === 'dealer' : s.kind === 'region'))!;
-      if (spot) add(spot, name(land), offset(land, land === 'lava' ? -0.51 : 0, SURVEY[land][3] * 0.93), 0.04, true, 'plaque');
+      if (spot) add(spot, name(land), offset(land, land === 'lava' ? 0.57 : 0, SURVEY[land][3] * 0.93), 0.04, true, 'plaque');
     }
     for (const s of this.spots) {
       const { flag, at, kind, land } = s;
@@ -129,11 +129,13 @@ export class MapPage implements Page, Visit {
       // Make room for two clubs on the same land. Do not read back layout during the glide.
       l.half = ((l.far && l.spot.land === 'mainland' ? 14 : el.textContent!.length) * (compact ? 4.8 : 5.6) + (compact ? 11 : 19)) * unit;
       l.x = Math.max(left + l.half, Math.min(x, innerWidth - 10 * unit - l.half));
-      l.top = Math.max(high, Math.min(top, low));
+      // Leave the lower right corner clear for the button, including the brass rim of the label.
+      const floor = l.x + l.half > innerWidth - unit * (compact ? 235 : 310) ? low - 37 * unit : low;
+      l.top = Math.max(high, Math.min(top, floor));
       for (let j = 0; j < i; j++) {
         const t = this.labels[j];
         if (t.show && t.half && Math.abs(l.x - t.x) < l.half + t.half && Math.abs(l.top - t.top) < gap)
-          l.top = t.top > high + gap && (l.top < t.top || t.top + gap > low) ? t.top - gap : t.top + gap;
+          l.top = t.top > high + gap && (l.top < t.top || t.top + gap > floor) ? t.top - gap : t.top + gap;
       }
       el.style.transform = `translate(${l.x.toFixed(1)}px,${l.top.toFixed(1)}px) translate(-50%,-50%)`;
     }
@@ -208,7 +210,7 @@ export const MAP_CSS = css`
 .pv-map.painted .pv-lid { opacity: 0; }
 .pv-signs { opacity: 0; transition: opacity .28s ease .12s; position: absolute; left: calc(-1 * var(--pad-x)); top: calc(-1 * var(--pad-y) - 156u); width: 100vw; height: 100vh; pointer-events: none; }
 .pv-map.painted .pv-signs { opacity: 1; } .pv-map:not(.painted) .pv-tag { pointer-events: none; }
-.pv-tag svg { width: 21u; height: 21u; margin-right: 7u; vertical-align: -3u; }
+.pv-tag svg { display: inline-block; width: 21u; height: 21u; margin-right: 7u; vertical-align: -3u; }
 .pv-tag small { display: block; margin-top: 3u; border-top: 1u solid #613d1e88; font-size: 17u; padding-top: 3u; letter-spacing: .08em; }
 .pv-tag { position: absolute; top: 0; left: 0; pointer-events: auto; display: none; color: #241808; background: linear-gradient(157deg,#d8a655,#f7dd8e 49%,#dbaf58); border: 1.5u solid #61401a; border-radius: 4u; padding: 4u 13u; box-shadow: 0 2u 0 #6b3e1c, 2u 5u 6u #0007; font: 600 22u/1.04 'FOC Cond',sans-serif; letter-spacing: .035em; white-space: nowrap; }
 .pv-tag::before { content: ''; position: absolute; inset: -14u -6u; }
@@ -219,7 +221,7 @@ export const MAP_CSS = css`
 .pv-explore { position: absolute; right: 0; bottom: -62u; display: flex; align-items: center; gap: 10u; padding: 12u 24u; border: 2u solid #e0b470; background: #15150ded; font: 600 26u/1 'FOC Cond',sans-serif; text-transform: uppercase; letter-spacing: .08em; }
 .pv-explore .foc-ico { width: 24u; height: 24u; color: var(--sig); }
 .pv-explore:hover { color: var(--sig); }
-.pv-ticket { display: none; } .pv-map.close .pv-ticket { display: block; position: absolute; top: 0; left: 0; padding: 26u; width: var(--sheet); color: #252018; background: linear-gradient(105deg,#f3ecd7,#ded3b7); box-shadow: 3u 9u 21u #0007; border-top: 7u solid var(--sig); }
+.pv-ticket { display: none; } .pv-map.close .pv-ticket { display: block; max-height: calc(100% - 99u); overflow-y: auto; touch-action: pan-y; position: absolute; top: 0; left: 0; padding: 26u; width: var(--sheet); color: #252018; background: linear-gradient(105deg,#f3ecd7,#ded3b7); box-shadow: 3u 9u 21u #0007; border-top: 7u solid var(--sig); }
 .pv-ticket small { font: 600 24u/1 'FOC Cond',sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #993223; }
 .pv-ticket b { display: block; margin: 12u 0; font: 600 50u/1 'FOC Cond',sans-serif; } .pv-ticket p { font-size: 26u; }
 .pv-ticket em { display: block; margin-top: 12u; font: italic 24u/1.3 Georgia,serif; } .pv-ticket .pv-press { margin-top: 22u; }
@@ -232,5 +234,5 @@ export const MAP_CSS = css`
 .foc.compact .pv-map .pv-row .k { font-size: 25u; } .foc.compact .pv-map .pv-row .k small { font-size: 19u; }
 .foc.compact .pv-map .pv-row.date .k { font-size: 20u; } .foc.compact .pv-map .pv-row .v { font-size: 20u; }
 .foc.compact .pv-map .pv-row.big .k { font-size: 31u; } .foc.compact .pv-tag { font-size: 19u; padding: 4u 7u; }
-.foc.compact .pv-ticket { padding: 16u; } .foc.compact .pv-ticket b { font-size: 35u; } .foc.compact .pv-ticket em, .foc.compact .pv-ticket p { font-size: 21u; }
+.foc.compact .pv-map.close .pv-ticket { max-height: 100%; padding: 15u; } .foc.compact .pv-ticket b { font-size: 35u; } .foc.compact .pv-ticket em, .foc.compact .pv-ticket p { font-size: 21u; }
 `;
