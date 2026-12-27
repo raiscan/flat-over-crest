@@ -333,6 +333,10 @@ test('looking aside never ends in a bank, a tree or a high wall', () => {
   const wood = flatStage(); wood.colliders.circles = new Float32Array([-2.8, 4.8, 0.5, 9, 0]); const tree = onlooker(undefined, wood); tree.look('chase', 0, 1); for (let n = 0; n < 180; n++) { tree.look('chase', 1, 1 / 120); expect(Math.hypot(tree.rig.view.pos[0] + 2.8, tree.rig.view.pos[2] - 4.8)).toBeGreaterThan(0.6); }
   const lane = flatStage(); lane.colliders.segments = new Float32Array([-1.9, 30, -1.9, -30, 0.3, 4, 2]); const wall = onlooker(undefined, lane), free = onlooker(); for (const eye of [wall, free]) eye.look('chase', 0, 1);
   expect([...wall.rig.view.pos]).toEqual([...free.rig.view.pos]); for (let n = 0; n < 180; n++) { wall.look('chase', 1, 1 / 120); expect(wall.rig.view.pos[0]).toBeGreaterThan(-1.6); }
+  // one wall slants across behind the car, from the right to the left side: the camera stays on the car's side of it. The same wall ahead of the car is in nobody's way
+  const across = flatStage(); across.colliders.segments = new Float32Array([4, 10, -5, 2, 0.3, 4, 2]); const corner = onlooker(undefined, across); corner.look('chase', 0, 1); const beyond = () => { const [x, , z] = corner.rig.view.pos; return (z - 10) * 9 - (x - 4) * 8; }; expect(beyond()).toBeLessThan(0);
+  for (let n = 0; n < 240; n++) { corner.look('chase', 1, 1 / 120); expect(beyond()).toBeLessThan(0); }
+  const before = flatStage(); before.colliders.segments = new Float32Array([4, -2, -5, -3, 0.3, 4, 2]); const open = onlooker(undefined, before), none = onlooker(); for (const eye of [open, none]) eye.look('chase', 1, 1.5); expect([...open.rig.view.pos]).toEqual([...none.rig.view.pos]);
 });
 
 test('a wedged car is put back even when it rocks; standing still, starting and spinning on the spot are left alone', () => {

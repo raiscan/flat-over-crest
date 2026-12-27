@@ -171,8 +171,9 @@ export class CameraRig {
       if (walls[i + 5] < y - 0.3) continue;
       const x0 = walls[i] - head[0], z0 = walls[i + 1] - head[2], x1 = walls[i + 2] - head[0], z1 = walls[i + 3] - head[2], a0 = x0 * ax + z0 * az, a1 = x1 * ax + z1 * az;
       if (Math.max(a0, a1) < -before || Math.min(a0, a1) > behind) continue;
-      const q0 = x0 * qx + z0 * qz, q1 = x1 * qx + z1 * qz, long = a1 - a0 || 1e-9, near = Math.min(lerp(q0, q1, saturate((-before - a0) / long)), lerp(q0, q1, saturate((behind - a0) / long)));
-      if (near > 0) room = Math.min(room, Math.max(0, near - walls[i + 4] - 0.4));
+      const q0 = x0 * qx + z0 * qz, q1 = x1 * qx + z1 * qz, long = a1 - a0 || 1e-9, at = (a: number) => lerp(q0, q1, saturate((a - a0) / long)), last = at(behind); let first = at(-before);
+      if (first * last <= 0) { if (Math.max(a0, a1) < 0) continue; first = at(0); } // it runs across: beside and behind the car it is in the way, ahead it is not yet
+      if (Math.max(first, last) > 0) room = Math.min(room, Math.max(0, Math.min(first, last) - walls[i + 4] - 0.4));
     }
     return room;
   }
