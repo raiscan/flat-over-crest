@@ -21,10 +21,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const tuning = tuningOf(id,fit);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
-  const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half,-half];
+  const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half+b.lead,-half];
+  // On an outfit the rider holds against the tug at the bars. A little of it still gets through.
+  const pullAt = b.lead ? leftRight.map(x => .08*x) : leftRight;
   // The centre of mass lies so far ahead of the middle between the axles. Each wheel carries its share of the weight on a spring
   // that suits it, so that the car stands level, and its tyre is made for a load of its own.
-  const ahead = b.wheelbase*(b.front-.5), lever = foreAft.map(f => f-ahead);
+  const ahead = b.wheelbase*(b.front-.5)+b.lead*(1-b.front)*.5, lever = foreAft.map(f => f-ahead);
   const bears = [b.front,b.front,1-b.front,1-b.front].map(x => 2*x*weight), firm = bears.map(x => x/weight), made = [2-tyres.wide,2-tyres.wide,tyres.wide,tyres.wide].map(x => x*weight);
   const car: VehicleState = {
     pos:[0,0,0], quat:[0,0,0,1], vel:[0,0,0], angVel:[0,0,0], wheels:[wheel(),wheel(),wheel(),wheel()],
@@ -338,7 +340,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const forceF = push*cos+grip*sin - load*(sy*slopeX[i]+dy*slopeZ[i]) - resistance*vf/Math.max(tyres.rollingSpeed,magnitude);
       const forceR = grip*cos-push*sin + load*(dy*slopeX[i]-sy*slopeZ[i]) - resistance*vx/Math.max(tyres.rollingSpeed,magnitude);
       longitudinal += forceF; lateral += forceR; vertical += load;
-      turn += x*forceF-f*forceR;
+      turn += pullAt[i]*forceF-f*forceR;
       nose += (f*cp+b.cg*fy)*load+high*forceF;
       lean += (x*cr+b.cg*sr)*load+high*forceR;
     }
