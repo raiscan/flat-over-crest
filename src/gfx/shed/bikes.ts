@@ -192,7 +192,8 @@ export function act(id: ShedCar): Act {
     },
     pose(name, turn, at) {
       if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
-      if (inside && name === 'crew_rider_chest') return null;
+      // From the seat only what is on the bars: the upper arms begin beside the eye, and in a bend one of them would fill a quarter of the view.
+      if (inside && (name === 'crew_rider_chest' || name === 'crew_rider_arm_L' || name === 'crew_rider_arm_R')) return null;
       const who = rider.pose(name);
       if (who !== undefined) {
         if (!who || !fall) return who;
