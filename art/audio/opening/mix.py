@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from foley import effect
+from foley import badge, effect
 from score import play
 from studio import HERE, RATE, Stage, clock, db, edge, encode, peak, rms, tone, TAU
 
@@ -22,28 +22,22 @@ def cues(path, voice):
         if not (np.isfinite([at, weight, x, distance, length]).all() and 0 <= at < 96
                 and 0 <= weight <= 1 and distance >= 0 and 0 <= length <= 96):
             raise ValueError(f'Check cue {item}')
-    # Two notes in the score have to play even while the kettle is still being built.
-    if not any(r['kind'] == 'kettle' for r in records):
-        records.append(dict(at=79.5, kind='kettle', long=3, weight=.95, x=0, distance=15))
-    if not any(r['kind'] == 'cups' for r in records):
-        kettle = next(r for r in records if r['kind'] == 'kettle')
-        records.append(dict(kettle, at=kettle['at']+(kettle.get('long') or 3), kind='cups', long=1.32))
     if voice:
-        records.append(dict(at=94.65, kind='voice', weight=1, x=0, distance=0))
+        records.append(dict(at=50.5, kind='voice', weight=1, x=0, distance=0))
     return sorted(records, key=lambda row: row['at'])
 
 
 def lamp(s, records):
-    # Filament and transformer. The little mains buzz dies with the switch.
+    # Filament and transformer. Leave a clear pause after the sheep.
     switches = [c['at'] for c in records if c['kind'] == 'switch']
     if len(switches) != 2 or switches[0] >= switches[1]:
         raise ValueError('Expected one switch on and one switch off')
     on, off = switches
-    t = clock(off-on)
+    t = clock(off-on-2)
     angle = TAU*50*t
     y = .003*np.sin(angle) + .005*np.sin(2*angle) + .0018*np.sin(4*angle) + .0007*np.sin(12*angle)
     y *= 1+.057*np.sin(t*17)+2.8*np.exp(-t*2.4)
-    s.add('machinery', on, y*edge(t, .046, .016), 1, .04)
+    s.add('machinery', on, y*edge(t, .046, 2.1), 1, .04)
 
 
 def strongest(x):
@@ -53,6 +47,20 @@ def strongest(x):
     energies = np.mean(blocks**2, axis=1)
     window = np.convolve(energies, [.25]*4, 'valid')
     return int(np.argmax(window))*hop, np.sqrt(np.max(window))
+
+
+# Featured contacts. Aim this many dB below the band for the strongest 40 ms.
+# Other moving parts still follow the camera's distance and the weight of the prop.
+FEATURE = {
+    ('mug', 'click'): 5,
+    ('village', 'lift'): 4, ('village', 'bell'): 6,
+    ('mainland', 'click'): 5, ('mainland', 'slam'): 2,
+    ('coast', 'ratchet'): 3, ('coast', 'lighthouse'): 5,
+    ('glen', 'roll'): 5, ('fjell', 'chain'): 4, ('noel', 'roll'): 3,
+    ('jarvi', 'splash'): 4, ('col', 'bell'): 5, ('sakura', 'paper'): 5,
+    ('outback', 'wind'): 5, ('terra', 'wind'): 4, ('savanna', 'elephant'): 4,
+    ('island', 'tape'): 5, ('lava', 'slam'): 3, ('lava', 'cups'): 4,
+}
 
 
 def machinery(s, records):
@@ -76,12 +84,19 @@ def machinery(s, records):
         pan = float(np.clip(cue['x']*.79, -.88, .88))
         distance = cue['distance']
         rng = np.random.default_rng([i, *kind.encode()])
-        x = effect(rng, s.horns, kind, cue.get('long', 0))
-        # Distant gears have less top. Keep every first contact on its picture.
+        x = effect(rng, s.horns, cue)
+        if kind == 'clunk' and at == 88.5:
+            badge(s, at)
+        release = .011
+        if kind == 'switch' and at > 90:
+            # The cord starts moving at 94.13. Here the mark is the end of the pull.
+            i -= round(.37*RATE)
+            release = .005
+        # Distant gears have less top.
         near = 1/np.sqrt(1+(distance/32)**2)
         x = tone(x, 2800+10700*near)
         t = np.arange(len(x))/RATE
-        x = peak(x * edge(t, .00036, min(.011, len(t)/RATE*.14)))
+        x = peak(x * edge(t, .00036, min(release, len(t)/RATE*.14)))
         offset, level = strongest(tone(x, [210, 7600], 'band'))
         begin = i+offset
         band = rms(music[begin:begin+RATE//25]) if begin < len(music) else 0
@@ -92,13 +107,20 @@ def machinery(s, records):
             presence *= 1.45
         if kind == 'sheep':
             presence *= 2.46
-        if kind == 'voice':
-            presence *= 1.87
         if kind == 'switch' or (kind == 'clunk' and at == 88.5):
-            presence *= 1.63
+            presence *= 1.96
         target = presence*(.42+.58*near)*np.clip((band/.08)**.5, .76, 1.36)
-        gain = min(target/max(level, 1e-6), .19+.43*weight)
-        s.add('machinery', at, x, gain, pan)
+        below = FEATURE.get((cue.get('land'), kind))
+        if at == 77.25 and kind == 'click':
+            below = 2
+        if below is not None:
+            if kind == 'splash':
+                below += (.72-weight)*12
+            target = max(target, band*10**(-below/20))
+        if kind == 'voice':
+            target = .081  # Keep Arthur at his original level even over the Bock.
+        gain = min(target/max(level, 1e-6), .68 if below is not None else .19+.43*weight)
+        s.add('machinery', i/RATE, x, gain, pan)
         ratio = round(db(level*gain/band), 1) if band > 1e-6 else 'alone'
         report.append([at, kind, round(pan, 3), round(distance, 2), round(db(level*gain), 1), ratio])
     return report

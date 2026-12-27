@@ -133,8 +133,13 @@ class Stage:
                 self.check_pitch(car, f, x[int(.12*RATE):])
             x = x / rms(x)
             if bass:
-                # The long note under the V8 is the floor of the shed.
-                x = .75*x + .93*np.sin(TAU*t*f + np.angle(np.dot(x, np.exp(-1j*TAU*t*f))) + TAU/4)
+                # Reinforce the long note, with four adjacent firing harmonics for
+                # speakers that lose the fundamental. Follow the phase of the car.
+                phase = TAU*t*f + np.angle(np.dot(x, np.exp(-1j*TAU*t*f)))
+                x = .75*x + .93*np.cos(phase)
+                first = int(np.ceil(310/f))
+                for n, weight in enumerate((.195, .17, .14, .1), first):
+                    x += weight*np.cos(n*phase)
             bow = edge(t, .026 if bass else .012, min(.14, t[-1]*.37))
             x *= bow * (.75 + .36*np.exp(-t*8))
             self.add('engines', at, x, gain, pan)
@@ -156,14 +161,21 @@ class Stage:
                                   ('body', .47, 2.68), ('machinery', .205, .86)]:
             x = self.tracks[part]
             dry = x.mean(axis=1)
+            # Keep round-off in the FFT out of the silence before the first sound.
+            first = np.argmax(dry != 0)
+            # Draw the room in for the letters, let it out once for the sheep.
+            # The last pull of the cord is close enough to touch.
+            if part == 'machinery':
+                wet *= np.interp(np.arange(len(x))/RATE, [87, 88, 90, 91, 92.4, 93], [1, 0, 0, 1, 1, 0]).astype('f')
             for side in range(2):
                 ir = room(rng, length)
-                x[:, side] += wet * signal.oaconvolve(ir, dry)[:len(x)]
-            # The orchestra is off the bench by the last four bars.
-            end = min(len(x), (90 if part != 'machinery' else 96)*RATE)
-            fade = int(RATE*(.06 if part == 'machinery' else .58))
-            x[end-fade:end] *= np.linspace(1, 0, fade)[:, None]
-            x[end:] = 0
+                reflections = wet * signal.oaconvolve(ir, dry)[:len(x)]
+                x[first:, side] += reflections[first:]
+            if part != 'machinery':
+                end = min(len(x), 88*RATE)
+                fade = int(RATE*.44)
+                x[end-fade:end] *= np.linspace(1, 0, fade)[:, None]
+                x[end:] = 0
 
     def print_mix(self, out, name, stems=True):
         out.mkdir(parents=True, exist_ok=True)
