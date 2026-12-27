@@ -123,29 +123,20 @@
   "roughness": 0.82,
   "clearcoat": 0
  },
- "scarlet": {
-  "base": [
-   0.58,
-   0.029,
-   0.015
-  ],
-  "roughness": 0.5,
-  "clearcoat": 0
- },
  "coral": {
   "base": [
    1,
-   0.055,
-   0.11
+   0.042,
+   0.087
   ],
   "roughness": 0.84,
   "metallic": 0
  },
  "shrimp": {
   "base": [
-   0.91,
-   0.103,
-   0.114
+   0.95,
+   0.086,
+   0.095
   ],
   "roughness": 0.84,
   "metallic": 0
@@ -167,5 +158,14 @@
   ],
   "roughness": 0.84,
   "metallic": 0
+ },
+ "glint": {
+  "base": [
+   1,
+   0.74,
+   0.41
+  ],
+  "roughness": 0.12,
+  "metallic": 0.62
  }
 }

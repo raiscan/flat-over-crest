@@ -1,7 +1,7 @@
 import type { Suit } from './suit.ts';
 import { Y, Z, steps } from '../press.ts';
 import { rail } from '../open.ts';
-import { chest, curl, dye, head, puff } from './plush.ts';
+import { curl, dye, head, puff } from './plush.ts';
 
 export const frog: Suit = {
   id: 'declan',
@@ -17,14 +17,25 @@ export const frog: Suit = {
       [.177 * Math.sin(a), -.07 + .025 * Math.sin(a) ** 4, -.068 - .136 * Math.cos(a)]));
     for (const s of [-1, 1]) {
       const x = s * .114, side = s < 0 ? 'L' : 'R';
-      puff(p, head, 'leaf', [x, .15, .01], [.101, .118, .105]);
-      puff(p, head, 'wool', [x, .167, -.04], [.083, .089, .091]);
-      puff(p, head, 'pond', [x, .178, -.1], [.066, .068, .051]);
-      puff(p, head, 'kid', [x, .176, -.14], [.056, .031, .014]);
-      puff(p, head, 'wool', [x - .021, .186, -.152], [.013, .012, .005], 6);
-      puff(p, chest, 'moss', [s * .091, .062, .114], [.04, .032, .016]);
+      const eye = s < 0 ? 'suit_0' : 'suit_1';
+      puff(p, eye, 'leaf', [x, .15, .01], [.101, .118, .105]);
+      puff(p, eye, 'wool', [x, .167, -.04], [.083, .089, .091]);
+      puff(p, eye, 'pond', [x, .178, -.1], [.066, .068, .051]);
+      puff(p, eye, 'kid', [x, .176, -.14], [.056, .031, .014]);
+      puff(p, eye, 'wool', [x - .021, .186, -.152], [.013, .012, .005], 6);
+      puff(p, eye, 'moss', [s * .147, .185, .102], [.04, .03, .013], 8);
+      if (p.lod < 2) for (let i = 0; i < 3; i++) {
+        const u = i * .069, h = i === 1 ? .031 : .021;
+        puff(p, 'crew_pig_arm_' + side, 'moss', [s * (.075 - u * .071), -.047 - u, .011 * (i % 2)], [.009, h, h], 8);
+        puff(p, 'crew_pig_thigh_' + side, 'moss', [s * (.087 - u * .044), -.159 - u, .018 * (i % 2)], [.012, h, h], 8);
+      }
       for (const foot of [false, true]) {
         const name = 'crew_pig_' + (foot ? 'shin_' : 'sleeve_') + side;
+        for (const out of [1, -1]) p.skin(name, 'web', 6, 2, (u, v) => {
+          const x = 2 * u - 1, reach = v * (1 - .21 * Math.sin(2 * Math.PI * u) ** 2);
+          return foot ? [.103 * x * (.51 + .49 * reach), -.455 + .006 * out, -.058 - .175 * reach] :
+            [.103 * x * (.38 + .62 * reach), -.334 - .111 * reach, -.011 + .006 * out];
+        }, foot ? [0, out, 0] : [0, 0, out]);
         for (let i = -1; i <= 1; i++) {
           const a = foot ? -.458 : -.334, x = i * .104, y = a - (foot ? .012 : .127) + i * i * .016, z = foot ? -.257 + i * i * .035 : -.011;
           curl(p, name, 'web', [[x * .26, a, -.011, .046], [x * .71, (a + y) * .5, z * .64, .049, .023], [x, y, z, .022]], foot ? Y : Z, 6);

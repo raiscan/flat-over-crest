@@ -1,0 +1,31 @@
+import { lerp, smoothstep } from '../../../shared/mathx.ts';
+import { aloft, lift, reach } from './air.ts';
+import { attach, type Habits } from './habits.ts';
+
+const { sin, PI } = Math;
+export const frog: Habits = {
+  helmet: [0, 1],
+  before(f) {
+    const { pig, chest, land, ride, phase, driver } = f, a = chest.at;
+    const crouch = sin(PI * smoothstep(.29, .99, land));
+    a[1] -= .102 * crouch; a[2] += .137 * crouch; pig.lean += .27 * crouch; pig.nod -= .21 * crouch;
+    const t = aloft(ride);
+    if (!t) return;
+    const kick = sin(PI * smoothstep(.031, .316, phase)), h = driver.pose('crew_driver_chest')!.at[1];
+    a[1] = lerp(a[1], h + 1.236 + .113 * kick, t);
+    pig.lean = lerp(pig.lean, .42, t);
+    for (let s = -1; s <= 1; s += 2) {
+      lift(f, s, t, a[0] + s * (.871 - .589 * kick), a[1] - .359 - .536 * kick, a[2] + .22 - .18 * kick);
+      pig.knee(s, s, .57, -.59);
+      reach(f, s, t, a[0] + s * .787, a[1] + .578 + .07 * sin(phase * 9), a[2] - .427);
+      driver.hand(s, s * lerp(.235, .388, t), h + .322 + .35 * t, a[2] - .49 + .59 * t);
+    }
+  },
+  after({ parts, head, land, phase, spread }) {
+    // One last squash after the knees are already coming up.
+    for (let i = 0; i < 2; i++) {
+      const s = i * 2 - 1, dip = sin(PI * smoothstep(.06, .58, land + i * .043));
+      attach(parts[i], head, 0, -.065 * dip + .022 * spread * sin(phase * 17 + i), 0, 0, .041 * dip, -s * .069 * dip);
+    }
+  },
+};

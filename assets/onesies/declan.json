@@ -123,15 +123,6 @@
   "roughness": 0.82,
   "clearcoat": 0
  },
- "scarlet": {
-  "base": [
-   0.58,
-   0.029,
-   0.015
-  ],
-  "roughness": 0.5,
-  "clearcoat": 0
- },
  "leaf": {
   "base": [
    0.064,
