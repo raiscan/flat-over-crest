@@ -1,5 +1,5 @@
 /** Small things in the shed that make a noise. A handful of rings, puffs of air and moving notes, made only the first time somebody needs one. */
-const RATE = 24000;
+export const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
@@ -8,10 +8,9 @@ const seconds = {
 };
 export type Noise = keyof typeof seconds;
 
-/** One of four takes. All timings belong to the same instrument. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
-export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
-  const out = new Float32Array(Math.ceil(RATE * (seconds[what] + (loop ? .4 : 0))));
+/** A little workshop for one sound, whether it comes from the machine or the people on it. */
+export function parts(duration: number, take: number) {
+  const out = new Float32Array(Math.ceil(RATE * duration));
   let seed = 0x1831cf7 ^ ((take + 1) * 0x97bb31);
   function rand() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; }
   const k = [1, .924, 1.079, .968][take], tau = 2 * Math.PI;
@@ -67,6 +66,14 @@ export function strike(what: Noise, take: number): Float32Array {
       ring(at + rand() * .23, hz, .01 + rand() * .013, loud * (.3 + .7 * rand()), hz * .52, .017);
     }
   }
+  return { out, rand, k, ring, air, tin, bump, spring, drops };
+}
+
+/** One of four takes. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
+export function strike(what: Noise, take: number): Float32Array {
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
+  const { out, rand, k, ring, air, tin, bump, spring, drops } = parts(seconds[what] + (loop ? .4 : 0), take);
+  const tau = 2 * Math.PI;
   switch (what) {
     case 'fire':
       // The gas front, the hollow of the barrel and the long rumble. The block then slides and shuts.
