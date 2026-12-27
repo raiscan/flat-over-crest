@@ -33,7 +33,7 @@ export function act(): Act {
   const f = { pig, driver, chest, head: helmet, book, ears, wings: leaves, parts } as Fitting;
   let habit = original;
   const headlamp = { at: [0, 0, 0] as V, turn: 0 };
-  let parked = false, inside = false, spread = 0, visor = 0, off = 0, tether = 0;
+  let parked = false, standing = false, inside = false, spread = 0, visor = 0, off = 0, tether = 0;
 
   function seat(m: Moment, roll: number, recoil: number) {
     const c = m.camera!, p = m.car.pos, q = m.car.quat, a = inv.q;
@@ -59,20 +59,29 @@ export function act(): Act {
     headlamp,
     update(m) {
       const { car } = m, q = car.quat, s = car.shed, front = car.wheels[0], back = car.wheels[2];
-      parked = m.parked; inside = m.inside;
+      standing = m.parked && !!m.standing; parked = m.parked && !standing; inside = !m.parked && m.inside;
       const roll = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
       const pitch = Math.asin(clamp(2 * (q[0] * q[3] - q[1] * q[2]), -1, 1)), press = (front.travel + back.travel) * .5;
-      const high = parked ? R : R + press + .065 * abs(sin(roll)), tip = parked ? .338 : .19 * car.brake - .048 * car.throttle;
-      set(tyre.at, 0, high, 0); angles(tyre.q, 0, parked ? 0 : -(front.spin + back.spin) * .5, 0);
+      const high = m.parked ? R : R + press + .065 * abs(sin(roll)), tip = m.parked ? .338 : .19 * car.brake - .048 * car.throttle;
+      set(tyre.at, 0, high, 0); angles(tyre.q, 0, m.parked ? 0 : -(front.spin + back.spin) * .5, 0);
       set(deck.at, 0, high, 0); angles(deck.q, 0, tip, 0);
       const k = (s?.[1] ?? 0) % 1, ride = s?.[2] ?? 0, recoil = s?.[3] ?? 0;
       const phase = (s?.[0] ?? 1) * 3, beat = sin(phase * 31), land = abs(recoil), wind = smoothstep(19, 26, car.speed);
       off = smoothstep(0, .12, k) * (1 - smoothstep(.88, 1, k)); visor = 0;
       habit = habits[m.mate ?? 'rory'] ?? original;
-      f.m = m; f.parked = parked; f.standing = false; f.head = parked ? cap : helmet;
+      f.m = m; f.parked = parked; f.standing = standing; f.head = parked ? cap : helmet;
       f.pitch = pitch; f.roll = roll; f.k = k; f.off = off; f.ride = ride; f.phase = phase;
       f.beat = beat; f.recoil = recoil; f.land = land; f.wind = wind; spread = 0;
-      if (!parked) {
+      if (standing) {
+        // Notes under the right arm. Leave the other hand free for the cup of tea.
+        const x = .608, y = .929;
+        pig.seated(x, y, 0);
+        pig.foot(-1, x - .142, 0, .042).foot(1, x + .148, 0, -.048);
+        pig.hand(-1, x - .284, .845, -.13).elbow(-1, -.74, -.5, .89);
+        pig.hand(1, x + .187, .995, -.225).elbow(1, .39, -.45, 1);
+        set(book.at, x + .186, 1.096, -.067); angles(book.q, 1.43, -.06, .26);
+        f.spread = tether = 0; habit.before?.(f); pig.solve();
+      } else if (!parked) {
         const push = .16 * car.throttle - .22 * car.brake + .12 * wind;
         const dip = .176 * sin(PI * smoothstep(.48, 1, land)), crouch = clamp(press * .68 + dip, -.035, .22);
         const h = high + .856 - crouch, z = -.106 * push;
@@ -164,6 +173,7 @@ export function act(): Act {
         p = inside || parked && !habit.helmet?.includes(i) ? null : parts[i];
       }
       else if (parked) return name === 'crew_pig_head' ? cap : null;
+      else if (standing && name.startsWith('crew_driver_')) return null;
       else if (name === 'crew_driver_boot_L' || name === 'crew_driver_boot_R') p = boots[+(name === 'crew_driver_boot_R')];
       else if (inside && name !== 'crew_driver_shin_L' && !name.startsWith('crew_driver_sleeve') && !name.startsWith('crew_pig_shin') && !(visor && name.startsWith('crew_pig_sleeve'))) return null;
       else if (name === 'notes' || name === 'cord') p = name === 'notes' || tether > .65 ? book : null;

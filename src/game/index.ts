@@ -497,7 +497,10 @@ class Rally {
 
   private sheet(): void {
     const id = this.sample ?? (this.screen === 'garage' && inShed(this.settings.car) ? this.settings.car : undefined);
-    this.showroom.shed(id, !!id && !this.purse.has(`car:${id}`));
+    const covered = !!id && !this.purse.has(`car:${id}`);
+    const garage = !this.sample && this.screen === 'garage';
+    this.showroom.shed(id, covered, garage && id === 'piggyback' && !covered);
+    if (garage) this.world?.drive(null, covered && id === 'piggyback');
   }
 
   private screenChanged(screen: UIScreen): void {
@@ -507,7 +510,7 @@ class Rally {
     if (screen !== 'privateer') this.opening?.end();
     else if (OPENING && old !== screen) this.playOpening(true);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
-    if (screen === 'garage') { this.sheet(); this.world?.drive(null); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real); }
+    if (screen === 'garage') { this.sheet(); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real); }
     else if ((old === 'garage' || old === 'shed') && this.phase !== 'menu' && screen !== 'shed' && this.settings.car !== this.activeCar) { this.world?.drive(this.activeCar); this.audio.setCar(this.activeCar, this.activeReal); this.ui.toast('Your new car is ready. Start again to drive it.'); }
     if (old === 'garage' && screen !== 'shed' && !this.sample) this.showroom.shed();
     if (screen === 'drive' || screen === 'photo' || screen === 'replay' || old === 'photo') this.rig?.cut();
@@ -1349,6 +1352,9 @@ class Rally {
     let shown = false;
     if (this.world && !document.hidden && (this.sample || this.screen === 'garage' || this.phase === 'menu' && HOME.has(this.screen))) {
       if (!this.home) this.showroom.enter();
+      // When the sheet has come off in the garage, step back to take in the reader as well.
+      const onShow = this.showroom.scene.shed;
+      if (this.screen === 'garage' && !this.sample && onShow?.id === 'piggyback' && !onShow.standing && (onShow.pull ?? -1) >= 1.5) this.sheet();
       const round = !!this.sample || ROUND.has(this.screen), id = this.showroom.scene.dealer ?? this.world.standing ?? this.settings.car, fit = (this.settings.cars[id] ?? this.settings.cars[this.settings.car]).fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
       this.showroom.scene.learner = this.learner; this.showroom.scene.bare = this.motor ? this.bare : undefined; this.showroom.scene.battered = this.motor ? this.bruises : undefined;
       try { const scene = this.showroom.update(dt, id, look, innerWidth / innerHeight, round && this.doors, fit, fitted(fit.tyres, this.ahead), liftOf(fit)); shown = this.world.garage(this.house && !this.motor ? { ...scene, car: null } : scene); if (shown && !scene.shed && this.screen !== 'setup' && !this.house) this.portrait(); }

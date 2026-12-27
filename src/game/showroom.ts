@@ -53,16 +53,18 @@ export class Showroom {
   private waiting = false;
   private circle = 0;
   private bounds = whole('vesper');
-  shed(id?: CarId, covered = false) {
+  shed(id?: CarId, covered = false, standing = false) {
     const current = this.scene.shed;
-    if (current?.id === id) {
+    if (current?.id === id && !!current?.standing === standing) {
       if (current && !this.revealing) current.pull = covered ? -1 : current.pull === -1 ? undefined : current.pull;
       return;
     }
     this.away = true; this.id = null; this.waiting = false; this.scene.shed = undefined;
     const visit = ++this.visit;
     if (!id) return;
-    this.bounds = whole(id); this.circle = firstView(id); this.scene.shed = { id, pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
+    this.bounds = standing ? { x: [-.21, 1.25], top: 2.39, z: [-.55, 1.16] } : whole(id);
+    this.circle = standing ? Math.PI + .35 : firstView(id);
+    this.scene.shed = { id, standing, pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
     const i = SHED.findIndex(k => k === id), n = SHED.length;
     if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
   }
@@ -82,17 +84,17 @@ export class Showroom {
     this.turn(TOWARDS); car.quat[0] = car.quat[1] = car.quat[2] = 0; car.quat[3] = 1; car.pos[0] = car.pos[2] = 0; car.pos[1] = y;
     for (let i = 0; i < 4; i++) car.wheels[i].travel = -y;
     const mx = (b.x[0] + b.x[1]) * .5, mz = (b.z[0] + b.z[1]) * .5, r = .5 * Math.hypot(b.x[1] - b.x[0], b.z[1] - b.z[0]);
-    const small = shed.id === 'piggyback', a = Math.sin(this.circle), h = Math.cos(this.circle), height = (small ? .57 : 1.03) + b.top * .31;
+    const small = shed.id === 'piggyback' && !shed.standing, a = Math.sin(this.circle), h = Math.cos(this.circle), height = shed.standing ? 1.28 : (small ? .57 : 1.03) + b.top * .31;
     const far = Math.min((small ? 1.58 : 3.4) + 1.32 * r, (5.25 - Math.sign(a) * mx) / Math.abs(a), (5.65 - Math.sign(h) * mz) / Math.abs(h));
     // Tangents to the circle swept out by the corners. On a long machine, allow less room for the menu as the camera passes the side wall.
-    const hem = r + (small ? .27 : .52), lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), (b.top + .16) / (far * .94 - r) / 1.08);
+    const hem = r + (small ? .27 : .52), lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), shed.standing ? b.top / (far - r) : (b.top + .16) / (far * .94 - r) / 1.08);
     const shift = Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.874 * aspect * lens) - Math.asin(hem / far));
     const turn = this.circle + shift, close = far * Math.cos(shift) - r;
     const tilt = Math.max(0, Math.atan2(height - .48 * b.top, close) - Math.atan(.21 * lens), Math.atan2(height, close - .45) - Math.atan(.746 * lens));
     // Look up with the cloth, then settle back on the machine.
     const fly = t > 0 && t < 1.25 ? Math.sin(t * Math.PI / 1.25) ** 2 : 0;
     // The paint page shares this camera. Leave the ears below its longer caption as well.
-    const pitch = tilt - .053 * fly - (small ? .108 : 0), sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
+    const pitch = shed.standing ? -.099 : tilt - .053 * fly - (small ? .108 : 0), sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
     c.pos[0] = mx + a * far; c.pos[1] = height; c.pos[2] = mz + h * far; c.fov = 2 * Math.atan(lens * (1 + .106 * fly));
     c.right[0] = ch; c.right[1] = 0; c.right[2] = -sh; c.up[0] = -sh * sp; c.up[1] = cp; c.up[2] = -ch * sp;
     c.back[0] = sh * cp; c.back[1] = sp; c.back[2] = ch * cp;
@@ -183,7 +185,7 @@ export class Showroom {
 
   /** where the car is in the picture, 0..1: left, top, right, bottom */
   box(aspect: number): [number, number, number, number] {
-    const c = this.scene.camera, all = whole(this.id ?? 'vesper'), up = 1 / Math.tan(c.fov / 2), out: [number, number, number, number] = [1, 1, 0, 0];
+    const c = this.scene.camera, all = this.scene.shed ? this.bounds : whole(this.id ?? 'vesper'), up = 1 / Math.tan(c.fov / 2), out: [number, number, number, number] = [1, 1, 0, 0];
     const angle = this.scene.dealer ? this.spin : 0, sn = Math.sin(angle), cs = Math.cos(angle), pos = this.scene.car!.pos;
     for (let i = 0; i < 8; i++) {
       const side = all.x[i & 1], fore = all.z[i >> 2];
