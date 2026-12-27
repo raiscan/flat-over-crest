@@ -103,7 +103,8 @@ export class RallyAudio {
   private readonly carPan: StereoPannerNode;
   private readonly crowdPan: StereoPannerNode;
   private readonly horn: Horn;
-  private shed?: ShedSound; /** who sits on the driver's shoulders, on the machine that has room there */ mate: CoDriverId = 'rory';
+  private shed?: ShedSound;
+  private passenger: CoDriverId = 'rory';
   private readonly voiceGroups = new Set<GainNode>();
   private readonly common = new Map<string, Loop>();
   private readonly placeBeds = new Map<PlaceId, Loop>();
@@ -227,14 +228,26 @@ export class RallyAudio {
     await this.engine!.ready();
   }
 
+  /** The same board can change its passenger in the garage or during a pause. */
+  get mate() { return this.passenger; }
+  set mate(id: CoDriverId) {
+    if (id === this.passenger) return;
+    this.passenger = id;
+    if (this.carId === 'piggyback') this.changeShed(this.carId);
+  }
+
+  private changeShed(car: CarId) {
+    this.nextHonk = 0;
+    this.shed?.retire(this.now());
+    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
+  }
+
   /** the engine that is heard */
   private get voice(): EngineId { return voiceOf(this.carId, this.own); }
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
-    if (this.shed || inShed(car)) this.nextHonk = 0;
-    this.shed?.retire(this.now());
-    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library) : undefined;
+    if (this.shed || inShed(car)) this.changeShed(car);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;

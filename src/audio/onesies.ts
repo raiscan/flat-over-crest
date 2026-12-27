@@ -4,11 +4,25 @@ import { parts, RATE } from './foley';
 
 // Rory still uses the original oscillator in horn.ts and the pig in foley.ts.
 type Mate = Exclude<CoDriverId, 'rory'>;
-export type Action = 'call' | 'fly' | 'grunt' | 'squeak' | 'flap';
+type Action = 'call' | 'fly' | 'grunt' | 'squeak' | 'flap';
 const duration: Record<Mate, number> = {
   gran: .83, arthur: .37, hamish: 1.16, veikko: .66, ravi: .86, dai: 1.19, nigel: .73,
   gravel: .88, fabian: .73, penny: .8, declan: .64, monty: .94, isla: .69,
 };
+
+/** The takes belong to the passenger. Changing seats lets the old ones go. */
+export class Passenger {
+  private readonly bank: Partial<Record<Action, AudioBuffer[]>> = {};
+  constructor(private readonly ctx: BaseAudioContext, private readonly who: Mate) {}
+
+  get(action: Action, take: number) {
+    const row = this.bank[action] ??= [];
+    if (row[take]) return row[take];
+    const a = costume(this.who, action, take), buffer = this.ctx.createBuffer(1, a.length, RATE);
+    buffer.getChannelData(0).set(a);
+    return row[take] = buffer;
+  }
+}
 
 // The two strongest resonances of the mouth and how much of the top gets through.
 const mouth = {
