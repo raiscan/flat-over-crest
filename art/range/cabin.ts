@@ -21,6 +21,8 @@ export interface Cabin {
     revs: Clock; speed: Clock; ink: string; ground: string; needle: string; ring?: boolean;
     ribbon?: number; trip: 'drums' | 'bars'; small?: 'terrain' | 'boost' | 'motor';
   };
+  /** An open body supplies its own seats, side panels and roll bars. */
+  open?: boolean;
   /** Distance to the demisters as a share of the space between glass and shelf. */
   outlets?: number;
   /** Mirror centre, in the kit coordinates. Its stalk ends under the roof. */
@@ -175,7 +177,9 @@ function furniture(p: Press, d: Cabin) {
     }
   }
   p.tube('cage', 'cage', [-.564, 1.247, .562], [.564, 1.247, .562], .018);
-  if (p.lod) return;
+}
+
+function mirror(p: Press, d: Cabin) {
   const width = d.width ?? .216;
   const axes: V[] = [[.981, 0, -.195], Y, [.195, 0, .981]];
   p.tube(inside, trim, d.roof, plus(d.mirror, [0, .028, -.009]), .0075);
@@ -244,7 +248,8 @@ export class Dash {
 }
 
 export function fitCabin(p: Press, d: Cabin) {
-  furniture(p, d);
+  if (!d.open) furniture(p, d);
+  if (!p.lod) mirror(p, d);
   wheel(p, d.wheel);
   const dash = new Dash(p, d);
   d.board(dash);
