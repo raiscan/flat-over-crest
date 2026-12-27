@@ -35,10 +35,16 @@ const spies = [mercy, temper, spyOn(files, 'expect').mockImplementation(() => {}
     menus.go = ((s: ui.UIScreen, d: ui.ResultsData) => { if (s === 'results') result = d; Reflect.apply(go, menus, [s, d]); }) as ui.GameUI['go']; return menus;
   })];
 
+const keyboard = new EventTarget();
+function type(word: string) {
+  for (const key of word) for (const kind of ['keydown', 'keyup'])
+    keyboard.dispatchEvent(Object.assign(new Event(kind, { cancelable: true }), { key, code: 'Key' + key.toUpperCase() }));
+}
 const driving = async () => { for (let i = 0; i < 500 && game.state.screen !== 'drive'; i++) await Bun.sleep(2); expect(game.state.screen).toBe('drive'); };
 beforeAll(async () => {
   open(); page.querySelector = (s: string) => s === '#ui' ? root : s === '#view' ? canvas : null;
-  put({ localStorage: store, Image: class { async decode() {} }, requestAnimationFrame: (f: FrameRequestCallback) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); } });
+  put({ localStorage: store, addEventListener: keyboard.addEventListener.bind(keyboard), removeEventListener: keyboard.removeEventListener.bind(keyboard),
+    Image: class { async decode() {} }, requestAnimationFrame: (f: FrameRequestCallback) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); } });
   startGame(); game = window.game!; await menus.ready; game.shed.open('all'); game.settings({ coDriver: 'off' });
   await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(20); game.finish(); host.quit();
   expect(kept.has('foc.v1.ghost.glen-1')).toBe(true); // something real to protect
@@ -148,4 +154,13 @@ test('another machine for the same circuit starts a new heat with four other car
   menus.nav('ok'); await driving(); expect(game.field?.drivers.length).toBe(4);
   game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true);
   click('Another circuit'); expect(game.state.screen).toBe('tracks'); host.quit();
+});
+
+test('all seven words work without an extra press, even the P in mop', () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
+  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot'].entries()) {
+    type(word); expect(game.state.screen).toBe('shed'); expect(game.shed.has(SHED[i])).toBe(true);
+    expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
+  }
+  menus.nav('back'); expect(game.state.screen).toBe('garage'); type('BLUB'); expect(game.settings({}).car).toBe('fishtank'); menus.nav('back');
 });

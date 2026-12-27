@@ -314,13 +314,13 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   root.addEventListener('click', onChoice, true);
   root.addEventListener('pointerover', onChoice, true);
 
-  // These words use none of the keys that take us to a different page or change the paint.
+  // The last letter belongs to the word, even when P would also take a machine out.
   const cheats = () => host.shed && !parked && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen) ? current : null;
   const type = (e: KeyboardEvent) => {
     const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';
     const id = SHED.find(c => letters.endsWith(PASSWORD[c]));
-    if (id) { letters = ''; page.cheat(id); look(); }
+    if (id) { e.preventDefault(); e.stopImmediatePropagation(); letters = ''; page.cheat(id); look(); }
   };
   window.addEventListener('keydown', type);
   // the host may already have asked for another screen while the fonts were on their way
