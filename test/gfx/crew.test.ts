@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { crew, crewMaterials } from '../../art/range/crew.ts';
 import { Press } from '../../art/range/press.ts';
-import type { Vec3 as V } from '../../src/contracts.ts';
+import { SHED, type Vec3 as V } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
+import { parseGLB } from '../../src/gfx/glb.ts';
 import { add, length, quatAxis, rotate, sub } from '../../src/gfx/mat.ts';
 import { Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
-import type { Moment, Place } from '../../src/gfx/shed/index.ts';
+import { actOf, type Moment, type Place } from '../../src/gfx/shed/index.ts';
+import { FRAME } from '../../src/shared/bikes.ts';
 
 const tip = (p: Place, d: number) => add(p.at, rotate(p.q, [0, -d, 0]));
 const gap = (a: V, b: V) => length(sub(a, b));
@@ -128,5 +130,57 @@ test('each outfit fits its share of the model at all three distances', () => {
       expect(part.position.every(Number.isFinite) && part.normal.every(Number.isFinite)).toBe(true);
     }
     expect(triangles, clothes).toBeLessThan([7600, 2300, 560][lod]);
+  }
+});
+
+for (const id of SHED) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
+  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false };
+  car.shed = [1, 0, 0, 0]; car.speed = 18; car.wheels[0].steer = car.wheels[1].steer = .19; car.handwheel = .8;
+  let heads: string[] = [];
+  for (const lod of ['', '_lod1', '_lod2']) {
+    const parts = parseGLB(await Bun.file('assets/car/' + id + '/car' + lod + '.glb').arrayBuffer()).filter(n => n.name.startsWith('crew_'));
+    const pose = (n: typeof parts[number]) => act.pose(n.name, n.rotation, n.translation);
+    m.inside = m.parked = false; act.update(m);
+    const places = new Map(parts.map(n => [n.name, pose(n)!]));
+    expect(places.size).toBeGreaterThan(0);
+    for (const [name, p] of places) {
+      expect(p, name).toBeTruthy();
+      expect(p.at.every(Number.isFinite)).toBe(true);
+      expect(Math.hypot(...p.q)).toBeCloseTo(1, 5);
+      if (!name.endsWith('_chest')) continue;
+      // An enclosed passenger can be just a helmet in the distance. Any jacket needs both sleeves and both legs.
+      const root = name.slice(0, -5);
+      expect(places.has(root + 'head')).toBe(true);
+      for (const side of ['_L', '_R']) {
+        const part = (n: string) => places.get(root + n + side)!;
+        expect(gap(tip(part('arm'), UPPER), part('sleeve').at)).toBeLessThan(1e-5);
+        expect(gap(tip(part('thigh'), THIGH), part('shin').at)).toBeLessThan(1e-5);
+      }
+    }
+    if (id !== 'fishtank') {
+      const helmets = parts.filter(n => n.name.endsWith('_head'));
+      if (!lod) heads = helmets.map(n => n.name).sort();
+      expect(helmets.map(n => n.name).sort()).toEqual(heads);
+      m.inside = true; act.update(m);
+      expect(helmets.filter(n => pose(n) === null)).toHaveLength(1);
+    }
+    m.inside = false; m.parked = true; act.update(m);
+    for (const n of parts) expect(pose(n), n.name).toBeNull();
+  }
+});
+
+for (const id of ['puddle', 'margherita'] as const) test(id + ' holds the turning bars and keeps both feet planted over bumps', () => {
+  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
+  const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0])!;
+  const [x, y, z] = FRAME[id].grip;
+  car.shed = [1, 0, 0, 0]; car.speed = 12;
+  for (const steer of [-.38, 0, .38]) for (const travel of [0, .06, .12]) {
+    car.wheels[0].steer = steer; car.wheels[0].travel = travel; act.update(m);
+    const bar = get('bars');
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? '_L' : '_R', grip = add(bar.at, rotate(bar.q, sub([s * x, y, z], bar.at)));
+      expect(gap(tip(get('crew_rider_sleeve' + side), LOWER), grip)).toBeLessThan(.002);
+      expect(gap(tip(get('crew_rider_shin' + side), SHIN), id === 'puddle' ? [s * .19, .38, .056] : [s * .154, .232, -.17])).toBeLessThan(.002);
+    }
   }
 });
