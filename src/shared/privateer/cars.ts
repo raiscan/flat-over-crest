@@ -1,10 +1,10 @@
 /** The cars of the privateer: one line for each. Nothing else in the rules, the workshop or the paper knows a car by its name. */
-import { CARS, CAR_SPEC, type CrossCar, type RallyCar } from '../../contracts.ts';
+import { ALL_CARS, CAR_SPEC, type DEALER_ONLY, type CrossCar, type RallyCar } from '../../contracts.ts';
 import type { SystemId } from './tech.ts';
 
 /** Both sides of the club use this garage. The ordinary game keeps separate lists for its cups. */
-export type PrivateCar = RallyCar | CrossCar;
-export const PRIVATE_CARS = CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].fan);
+export type PrivateCar = RallyCar | CrossCar | (typeof DEALER_ONLY)[number];
+export const PRIVATE_CARS = ALL_CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].fan);
 
 const FLOOR = ['Flat floor', 'Sheet metal from nose to tail, and the air under it pulls the car down. Nobody will ever see it.'] as const;
 /** ice-cream vans are this from the waist down */
@@ -48,6 +48,7 @@ export const LINES: Record<PrivateCar, Line> = {
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
+  chaperone: { years: [1976, 1980], price: 3200, dear: 0.7, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },
   biscuit: { years: [1964, 1971], price: 1900, dear: 0.5, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
   flatpack: { years: [1981, 1985], price: 2400, dear: 0.65, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },
   cricket: { years: [2015, 2024], price: 7800, dear: 0.85, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },

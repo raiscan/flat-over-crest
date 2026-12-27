@@ -1,0 +1,20 @@
+# A saloon from a handful of sections
+
+From the root of the game, with Bun, Python, Pillow and the fonts used by `art/cockpit/paint.py` installed, run
+
+```
+bun art/range/chaperone.ts --clay
+bun art/range/chaperone.ts
+bun art/rx/weigh.ts chaperone
+```
+
+The first command is for looking at the body in one colour. It writes temporary blank pictures in the car's own folder. The second makes the finished car, including its paint, from scratch. With the development server running, `bun tools/carphotos.ts --port <port> --cars chaperone` takes the picture for the shelf.
+
+## The drawings
+
+* `chaperone.ts` gives the pressings and their charts. The first and last rows of neighbouring panels meet, unless there is a shut line. The lower edge of a wing is a row of points up the straight leg of the arch, round the top and back down. The flare and the inside of the wheel well use the same angles.
+* `press.ts` turns a grid into one smooth piece, choosing which side the light falls on from an outward direction. Start another piece for a sharp crease. Boxes and turned parts use the same grids. Keep the rows short where a highlight turns, and well apart across a flat. Leave untextured parts without coordinates. The three drawings differ in the number of stations and in what small fittings are worth keeping.
+* `fittings.ts` makes the running gear and cabin. The wheels, calipers, flaps, mirrors and wipers work about local origins. The doors and lids have their hinges measured by the game. Move the driver's eye, the driver, wheel, hands and needles from the cabin kit together. The co-driver and notes come from the Pip. The works face reads to 9,000 rpm. The game moves the red band from 8,500 down to 6,200 when the road motor is in. The existing fabric and metal pictures travel just once when they pass the build's size threshold for sharing.
+* `paint.py` draws the print in the same units as the body. The sides are the two long strips across the top of the sheet. The bonnet, roof and boot run lengthways along the bottom. Leave space for the game to print its own number and to stick things round it.
+
+The outputs are the ordinary GLBs and pictures of `docs/CARS.md`. No drawing code runs in the browser. The scale in `art/rx/` counts the shapes and unique pictures. For a final figure compare web builds with and without the new car's files. Include the shelf, index, small duplicate pictures and changes to the packs they share.

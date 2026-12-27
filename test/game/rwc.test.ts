@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { CARS, CAR_SPEC, CROSS_CARS, RALLY_CARS, type CarId } from '../../src/contracts.ts';
+import { CARS, GARAGE, CAR_SPEC, CROSS_CARS, RALLY_CARS, type CarId } from '../../src/contracts.ts';
+import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { circuitFoes } from '../../src/shared/foes.ts';
 import { CIRCUIT_PRIZE, circuitPrizes } from '../../src/shared/prizes.ts';
@@ -13,6 +14,14 @@ import { STAGES, TRACKS } from '../../src/stage/stages.ts';
 const shop = () => { const has = new Set<string>(), given: CarId[] = []; return { given, has: (t: string) => has.has(t), give: (car: CarId) => { given.push(car); has.add(`car:${car}`); } }; };
 const store = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 const roads = season(STAGES), gold = (i: number) => knownMedals(roads[i]!)!.gold;
+
+test('a car sold only to privateers stays out of both championships, even with both cups won', () => {
+  const doors = { rwc: true, rxwc: true };
+  for (const id of PRIVATE_CARS.filter(id => !CARS.includes(id))) {
+    expect(GARAGE).not.toContain(id); expect(mayEnter(id)).toBe(false);
+    for (const spec of [STAGES[0]!, TRACKS[0]!]) expect(mayRace(id, spec, doors)).toBe(false);
+  }
+});
 
 test('every road is in it once, the lap comes last, and the ground changes', () => {
   expect(roads.map(r => r.id).sort()).toEqual(STAGES.map(r => r.id).sort()); expect(roads.at(-1)!.id).toBe('island-1'); expect(new Set(roads.slice(0, 11).map(r => r.place)).size).toBe(11);

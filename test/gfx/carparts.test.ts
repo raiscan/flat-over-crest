@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CARS } from '../../src/contracts.ts';
+import { ALL_CARS } from '../../src/contracts.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
@@ -35,7 +35,7 @@ test('every part and every window of every car stands where its finest model has
   const g = new Device(plugIn()), meshes: { bytes: Uint8Array }[] = [], real = g.mesh.bind(g), spy = spyOn(g, 'mesh').mockImplementation(((m: { data: { bytes: Uint8Array }[] }) => { const made = real(m as never); meshes.push(Object.assign(made, { bytes: m.data[0].bytes })); return made; }) as never);
   const mm = (x: number, y: number, z: number) => `${Math.round(x * 1000) + 0} ${Math.round(y * 1000) + 0} ${Math.round(z * 1000) + 0}`;
   try {
-    for (const id of CARS) {
+    for (const id of ALL_CARS) {
       if (!existsSync(`assets/car/${id}/car.glb`)) continue; const m = await CarModel.load(g, id); await m.whole; expect(m.fine).toBe(true);
       const raw = readFileSync(`assets/car/${id}/car.glb`), want = new Set<string>(), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer); giveArms(nodes, id);
       for (const n of nodes) if (n.parts.length) { const p = m.parts[m.index.get(n.name)!]; expect([id, n.name, ...p.at, ...p.turn]).toEqual([id, n.name, ...n.translation, ...n.rotation]); } // the simpler model comes first, and in two cars its steering wheel sits elsewhere
@@ -48,7 +48,7 @@ test('every part and every window of every car stands where its finest model has
 }, 60_000);
 
 test('a bonnet or a lid that springs open rises on every car: it neither sinks into the bumper nor flies off', () => {
-  for (const id of CARS) {
+  for (const id of ALL_CARS) {
     if (!existsSync(`assets/car/${id}/car.glb`)) continue; const raw = readFileSync(`assets/car/${id}/car.glb`), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), m = { doors: doorsOf(nodes), lids: lidsOf(nodes) };
     expect([id, [...m.lids.keys()].sort()]).toEqual([id, nodes.map(n => n.name).filter(n => n === 'bonnet' || n === 'bootlid').sort()]);
     for (const n of nodes) { if (!m.lids.has(n.name)) continue; const { q, at } = hangs(n.name, n.rotation, [...n.translation] as [number, number, number], 1, m); let least = 9, most = -9, away = 0; for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) { const v = [p.position[i], p.position[i + 1], p.position[i + 2]], w = qturn(q, v), move = [0, 1, 2].map(k => w[k] + at[k] - v[k] - n.translation[k]); least = Math.min(least, move[1]); most = Math.max(most, move[1]); away = Math.max(away, Math.hypot(...move)); }

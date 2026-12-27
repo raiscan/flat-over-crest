@@ -540,6 +540,27 @@ const changes: Record<CarId, Changes> = {
     tyres: { ...slick, loadSensitivity: .06 }, steering: { rate: 4.6 }, driver: sharp,
     aero: { mode: 'wing', down: 1.58, drag: .205, at: -.1, fan: 700*9.81 },
   },
+  // Short, light, a live axle at the back. The sixteen-valve works engine comes alive above five thousand.
+  chaperone: {
+    chassis: {
+      mass: 1025, front: .53, cg: .46, belly: .165, yawInertia: 1230, pitchInertia: 1180, rollInertia: 395,
+      spring: 28700, compression: 2340, rebound: 3280, antiRollFront: 6950, antiRollRear: 3900,
+      bumpRate: 153000, fastCompression: 9600, peakLoad: 40900, drag: .51, downforce: .1,
+    },
+    drive: {
+      idle: 1180, launch: 4900, resume: 8250, shiftUp: 8000, shiftDown: 4920, shiftTime: .135,
+      speeds: [52, 72, 102, 131, 159, 192], torque: [88, 113, 141, 168, 190, 224, 245, 246, 233, 189],
+      turboShare: 0, revRise: 18300, revFall: 12400, engineBrake: 32, blip: 6650, bangs: true,
+      rearShare: 1, centreLock: 0, axleLock: 13, inertia: 2.65, brake: 15400, frontBias: .59, handbrake: 9600, tc: [Infinity, 1, .94, .86],
+    },
+    tyres: { traction: 1.12, frontGrip: 1.02, rearGrip: 1.04 },
+    steering: { rate: 4, lock: .645, counter: [0, .55, .62, .77], yawHelp: [0, 4.6, 5.3, 6.8] },
+    driver: { throttleGain: .44 },
+    real: {
+      chassis: { front: .53 }, tyres: { loadSensitivity: .18, frontGrip: 1.06, rearGrip: 1.06 },
+      drive: { torque: [72, 95, 122, 144, 169, 197, 216, 222, 217, 169], flywheel: .095 },
+    },
+  },
   // Seven for rallycross. As the team sends them out they are about as quick as the others there; with "Real cars" on each has what a car of its kind had.
   // Tiny wheels, no weight, everything at the front: it goes round corners on three legs.
   biscuit: {

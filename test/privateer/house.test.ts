@@ -1,7 +1,8 @@
 /** The career for grown-ups is played with the keys, and nothing of the normal game or the child's career may notice. */
 import { expect, spyOn, test } from 'bun:test';
+import { CAR_SPEC, liveryOf } from '../../src/contracts.ts';
 import { El } from '../ui/page.ts';
-import { Privateer } from '../../src/game/privateer.ts';
+import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { LEVELS } from '../../src/shared/career.ts';
 import { CLASSES } from '../../src/shared/privateer/events.ts';
 import { FULL, GROUPS } from '../../src/shared/privateer/parts.ts';
@@ -47,6 +48,16 @@ test('after that the child\u2019s career and the normal game are what they alway
 
 /** the weekend of that rally, or of a rallycross meeting: the calendar decides when there is one */
 const soon = (id: string) => { const { book } = host.privateer; while (book.bar(id === 'x' ? 'cross' : 'rally', id === 'x' ? 'l' : id) === 'date') book.week++; };
+
+test('a private car comes out for its test and leaves no paint or settings in the normal garage', async () => {
+  const mine = JSON.stringify(host.getSettings()); switchOn(); press('Career');
+  const before = others(), { book } = host.privateer, motor = readMotor({ id: 'chaperone', parts: FULL })!;
+  book.motors = [motor]; book.choose(0); host.privateer.show(motor); expect(host.getSettings().car).toBe('chaperone');
+  await toTheStart(); expect(world.applied!.car).toBe('chaperone'); expect(world.applied!.cars.chaperone.paint).toHaveProperty('plain', false); game.finish(); press('Home'); key('back');
+  const home = host.getSettings();
+  expect(liveryOf(home, 'chaperone')).toEqual({ ...CAR_SPEC.chaperone.works, number: home.number, wrap: 'none' });
+  expect(JSON.stringify(home)).toBe(mine); expect(others()).toBe(before); expect(errors).toEqual([]);
+});
 
 test('whoever starts anything else out of the garage of the grown-ups drives the normal car', async () => {
   const mine = JSON.stringify(host.getSettings()); switchOn(); press('Career'); buy(); host.privateer.enter(); expect(JSON.stringify(host.getSettings())).not.toBe(mine);

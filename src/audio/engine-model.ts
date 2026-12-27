@@ -199,6 +199,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
     pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
   },
+  // High cams and a pair of wide mouths beside the driver.
+  chaperone: {
+    ...vesper, runners: [1.26, 1.37, 1.42, 1.3], transmission: [1.04, 0.97, 0.92, 1.07],
+    pulseMs: 5.7, pressureScale: 1.08, riseMs: 0.24, decayMs: 1.21, reboundMs: 1.31, pipeMs: 5.86, shellMs: 1.88, pipeReflect: 0.48,
+    collectorDamping: 0.56, intake: 1.18, jitter: 97, roughness: 0.14, loadMs: 8, turbos: 0, mesh: 1.34, bass: 0.17,
+    pops: [[0.42, 0.04], [0.28, 0.18]], edge: 0.55, rasp: 1.16, howl: [540, 43, 0.48, 0.15], rattle: 0.43, level: 0.86,
+  },
   // Four large ones that nothing can upset, and a turbocharger one can hear through a closed door.
   flatpack: {
     ...vesper, runners: [0.95, 1.73, 0.88, 1.85], transmission: [1.21, 0.6, 1.22, 0.57],
