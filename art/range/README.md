@@ -18,3 +18,11 @@ The first command is for looking at the body in one colour. It writes temporary 
 * `paint.py` draws the print in the same units as the body. The sides are the two long strips across the top of the sheet. The bonnet, roof and boot run lengthways along the bottom. Leave space for the game to print its own number and to stick things round it.
 
 The outputs are the ordinary GLBs and pictures of `docs/CARS.md`. No drawing code runs in the browser. The scale in `art/rx/` counts the shapes and unique pictures. For a final figure compare web builds with and without the new car's files. Include the shelf, index, small duplicate pictures and changes to the packs they share.
+
+## A hatchback
+
+Run the same commands with `blur` in place of `chaperone`. Start from the dimensions in `CAR_SPEC`, which give the axles and the driver's eye. In `touring.ts` a drawing gives the positions of the corners of the windows, the rising waist and the curved roof. All are measured from halfway between the axles. The end panels turn back by `inset` at the sides. The two heights in `seams` are the top edges of the bumpers. Choose a sill and allow a gap above each tyre. Plot the window edges and check the slope of the windscreen from the seat.
+
+Draw the individual parts in `finish` as in `blur.ts`. Calling `nose` or `tail` with a fraction of the half width, a height in metres and an offset outwards keeps the lights and grille on the same curve as the rest of the car. For the enamel, use the mark in the maker's hall. The glass belongs to `glass`. The edging of the tailgate belongs to `bootlid`, so the game sees the roof hinge. The wheel sizes, driver, passenger and instruments follow the car. Pass the registration and the legend on the dash to the painter. The top of the dial needs room for the works engine.
+
+For the print, `door(z, y)` takes side measurements and `plan(z, x)` takes the overhead ones. Use the same scales for the number panels. Check each side separately. Take a shelf photograph after the final coat and compare the packed builds. If the car changes the order of the shared books, include both the additions and the savings.

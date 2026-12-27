@@ -540,6 +540,26 @@ const changes: Record<CarId, Changes> = {
     tyres: { ...slick, loadSensitivity: .06 }, steering: { rate: 4.6 }, driver: sharp,
     aero: { mode: 'wing', down: 1.58, drag: .205, at: -.1, fan: 700*9.81 },
   },
+  // A short hatch with a great deal of pull through the steering. Both shafts drive the front wheels.
+  blur: {
+    chassis: {
+      mass: 1180, front: .615, cg: .465, belly: .178, yawInertia: 1620, pitchInertia: 1460, rollInertia: 494,
+      spring: 33900, compression: 2780, rebound: 3940, antiRollFront: 6900, antiRollRear: 10200,
+      fastCompression: 11500, peakLoad: 51000, drag: .54, downforce: .44,
+    },
+    drive: {
+      idle: 1150, launch: 3900, resume: 7350, shiftUp: 7170, shiftDown: 4310, shiftTime: .095,
+      speeds: [51, 73, 99, 128, 155, 182, 208], torque: [105, 162, 247, 340, 401, 394, 361, 319, 237],
+      turboShare: .41, boostStart: 2100, boostFull: 3560, spool: 6.3, revRise: 18200, revFall: 13300, engineBrake: 38, blip: 5400, bangs: true,
+      rearShare: 0, centreLock: 0, axleLock: 19, inertia: 2.6, brake: 17800, frontBias: .615, handbrake: 10800, tc: [Infinity, 1.02, .95, .86],
+    },
+    tyres: { traction: 1.16, frontGrip: 1.04, rearGrip: .985 }, steering: { rate: 4.25, lock: .599 },
+    driver: { throttleGain: .45, braking: .66, brakePreview: .25 },
+    real: {
+      chassis: { front: .625 }, tyres: { loadSensitivity: .18, frontGrip: 1.075, rearGrip: .993 },
+      drive: { torque: [75, 123, 223, 311, 369, 362, 333, 302, 216], flywheel: .12 },
+    },
+  },
   // Short, light, a live axle at the back. The sixteen-valve works engine comes alive above five thousand.
   chaperone: {
     chassis: {

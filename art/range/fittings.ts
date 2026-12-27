@@ -2,17 +2,17 @@ import { parseGLB } from '../../src/gfx/glb.ts';
 import { Press, type V, type UV, X, Z, mul, plus } from './press.ts';
 
 const { sin, cos, PI } = Math, sides = [-1, 1], black = 'trim', dark = 'metal_dark', bright = 'metal_bright';
-export function running(p: Press, axle: number) {
-  p.box('underbody', 'underbody', [0, .291, .05], [1.04, .222, 3.78]);
-  p.box('underbody', 'underbody', [0, .273, .03], [1.466, .17, 1.477]);
-  p.box('guard', dark, [0, .174, -1.26], [.851, .025, 1.072]);
+export function running(p: Press, axle: number, track = .745, radius = .3, width = .1, spokes = 8, lift = 0) {
+  p.box('underbody', 'underbody', [0, .291 + lift, .05], [1.04, .222, 3.78]);
+  p.box('underbody', 'underbody', [0, .273 + lift, .03], [1.466, .17, 1.477]);
+  p.box('guard', dark, [0, .174 + lift, -1.26], [.851, .025, 1.072]);
   for (const f of sides) {
     const z = f * axle;
-    p.tube('underbody', dark, [-.767, .3, z], [.767, .3, z], .041);
-    if (f > 0) p.tube('underbody', dark, [-.102, .3, z], [.102, .3, z], .124, 14, true);
+    p.tube('underbody', dark, [-.767, radius, z], [.767, radius, z], .041);
+    if (f > 0) p.tube('underbody', dark, [-.102, radius, z], [.102, radius, z], .124, 14, true);
     for (const s of sides) {
       const suffix = (f < 0 ? 'F' : 'R') + (s < 0 ? 'L' : 'R'), wheel = 'wheel_' + suffix, caliper = 'caliper_' + suffix, flap = 'flap_' + suffix;
-      const centre: V = [s * .745, .3, z], axis = mul(X, s), n = p.count(48, 26, 16);
+      const centre: V = [s * track, radius, z], axis = mul(X, s), n = p.count(48, 26, 16);
       p.node(wheel, centre); p.node(caliper, centre);
       const tyre = p.lod === 2 ? [[-.08, .178], [-.1, .252], [-.08, .295], [0, .30], [.08, .295], [.1, .252], [.08, .178]] :
         [[-.08, .178], [-.094, .202], [-.101, .236], [-.095, .269], [-.082, .285], [-.068, .291], [0, .292], [.068, .291], [.082, .285], [.095, .269], [.101, .236], [.094, .202], [.08, .178]];
@@ -26,20 +26,31 @@ export function running(p: Press, axle: number) {
       p.lathe(wheel, 'disc', centre, axis, [[-.029, .139], [-.018, .139], [-.017, .062], [.012, .055]], n);
       p.lathe(wheel, 'rim', centre, axis, [[.004, .067], [.041, .066], [.054, .05], [.054, .001]], n);
       p.lathe(wheel, dark, centre, axis, [[.054, .029], [.063, .027], [.067, .0001]], 12);
-      for (let i = 0; i < 8; i++) {
-        const a = i * PI / 4, r: V = [0, cos(a), sin(a)], tangent: V = [0, -sin(a), cos(a)];
-        p.box(wheel, 'rim', plus(plus(centre, axis, .029), r, .106), [.043, .111, .038], p.lod ? 0 : .012, undefined, [X, r, tangent]);
+      for (let i = 0; i < spokes; i++) {
+        const a = i * 2 * PI / spokes, r: V = [0, cos(a), sin(a)], tangent: V = [0, -sin(a), cos(a)];
+        p.box(wheel, 'rim', plus(plus(centre, axis, .029), r, .106), [.043, .111, spokes === 6 ? .054 : .038], p.lod ? 0 : .012, undefined, [X, r, tangent]);
         if (!p.lod && !(i % 2)) p.tube(wheel, dark, plus(plus(centre, axis, .052), r, .045), plus(plus(centre, axis, .062), r, .045), .011, 6, true);
       }
       p.box(caliper, 'caliper', plus(centre, [-s * .022, .029, .119]), [.065, .111, .047], p.lod ? 0 : .013);
-      const at: V = [s * .748, .273, z + .371]; p.node(flap, at);
+      // The lathe and the tread are drawn for a 600 by 200 tyre. Scale the wheel round its spindle.
+      if (width !== .1 || radius !== .3) for (const name of [wheel, caliper]) for (const part of p.node(name).parts) {
+        const a = part.position, b = part.normal;
+        for (let j = 0; j < a.length; j += 3) {
+          a[j] *= width / .1; a[j + 1] *= radius / .3; a[j + 2] *= radius / .3;
+          b[j] *= radius / (3 * width);
+          const length = Math.hypot(b[j], b[j + 1], b[j + 2]) || 1;
+          for (let k = j; k < j + 3; k++) b[k] /= length;
+        }
+      }
+      const at: V = [s * (track + .003), .273 + lift, z + radius + .071]; p.node(flap, at);
       p.box(flap, 'flap', plus(at, [0, -.092, .017]), [.212, .186, .009], 0, undefined, [X, [0, .984, -.181], [0, .181, .984]]);
       if (!p.lod) p.box(flap, bright, plus(at, [0, -.022, .009]), [.192, .016, .004]);
     }
   }
 }
 
-export async function cockpit(p: Press, suffix: string) {
+export async function cockpit(p: Press, suffix: string, lift = 0) {
+  const outside = new Set(p.nodes.keys());
   // One driver and one reach. His gloves, grip and the two moving needles are kept as the cabin kit made them.
   const kit = parseGLB(await Bun.file('assets/car/flatpack/car' + suffix + '.glb').arrayBuffer());
   for (const n of kit) {
@@ -101,4 +112,6 @@ export async function cockpit(p: Press, suffix: string) {
     p.box(inside, black, [0, 1.224, -.16], [.218, .067, .029], .014);
     p.box(inside, 'mirror', [0, 1.224, -.145], [.194, .054, .002]);
   }
+  // Lift the complete kit together. The driver's shoulders and steering column keep their relative positions.
+  if (lift) for (const [name, node] of p.nodes) if (!outside.has(name)) node.translation = plus(node.translation, [0, lift, 0]);
 }
