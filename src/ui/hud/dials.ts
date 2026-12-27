@@ -142,7 +142,7 @@ export class Drums {
   }
   show(value: number) {
     // hundredths of a tenth: one hundred steps per turn
-    const now = Math.floor(value * 1000);
+    const now = Math.floor(value * 1000 + 1e-7);
     if (now === this.previous) return;
     let n = Math.floor(now / 100), roll = now % 100;
     for (let i = 0; i < this.wheels.length; i++) {

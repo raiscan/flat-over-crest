@@ -122,7 +122,7 @@ export interface StageRecord {
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
   /** The car at the start. A different car selected during a pause waits until the next run. */
-  dials?: { car: CarId; top: number; high: number; red: number; night: boolean; out: number; back: number };
+  dials?: { car: CarId; top: number; high: number; red: number; night: boolean; out: number; back: number; odometer?: number; running?: number };
   spec: StageSpec;
   preview: StagePreview;
   notes: PaceNote[];
@@ -195,6 +195,8 @@ export interface HudFrame {
   /** At the wheels, negative while charging. Unlike pedal demand, zero when the wheels are still. */
   kw?: number;
   cockpit?: boolean;
+  /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
+  trip?: number;
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
   fan?: number;
   /** stage time in seconds, penalties included; 0 before the start */

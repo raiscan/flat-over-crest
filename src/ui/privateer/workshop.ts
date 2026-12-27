@@ -3,7 +3,7 @@ import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../c
 import { suits } from '../../shared/fit.ts';
 import { ROOM } from '../../shared/privateer/cars.ts';
 import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
-import { called, card, feelOf, fitOf, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
+import { mileage, called, card, feelOf, fitOf, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, DECALS, TRIMS, colourOf } from '../../shared/privateer/paint.ts';
 import { ASKED, dealer } from '../../shared/privateer/paper.ts';
 import { RACK } from '../../shared/privateer/service.ts';
@@ -29,7 +29,7 @@ export class GaragePage extends Split {
   protected lines(): Row[] {
     const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh);
     const free = book.free(m), jobs = card(m), known = troubles(m).filter(f => m.known.includes(f)), all = known.reduce((n, f) => n + book.price(m, f), 0), call = book.callerFor(m), done = (word: string) => { ctx.toast(word); sh.show(null); this.redraw(); };
-    const row = (x: Motor, i: number): Row => ({ id: 'car' + i, k: `${x.year} ${nameOf(x.id)}`, note: `${capital(colourOf(x.paint))}, ${x.miles.toLocaleString('en-GB')} miles${x === m ? '' : '. Bring it to the front?'}`, v: x === m ? 'In front' : pounds(book.worth(x)), cls: x === m ? 'on' : '',
+    const row = (x: Motor, i: number): Row => ({ id: 'car' + i, k: `${x.year} ${nameOf(x.id)}`, note: `${capital(colourOf(x.paint))}, ${mileage(x, ctx.settings().units)}${x === m ? '' : '. Bring it to the front?'}`, v: x === m ? 'In front' : pounds(book.worth(x)), cls: x === m ? 'on' : '',
       card: () => ({ body: [title(`${x.year} ${nameOf(x.id)}`, `Paid ${pounds(x.paid)}. Worth about ${pounds(book.worth(x))}.`), figures(sh, x), x.guarantee && x.guarantee >= book.week ? say(`Under guarantee through week ${x.guarantee}.`, 'sig') : null, x.door ? say('One door is from another car. They have got used to each other.', 'dim') : null, away(sh, x)], buttons: x === m ? [] : [{ label: 'Bring it to the front', act: () => { book.choose(i); sh.show(null); this.redraw(); } }] }) });
     return [{ head: 'Your cars', right: `${book.motors.length} of ${ROOM}` }, ...book.motors.map(row), { head: 'Job card', right: jobs.length ? '' : 'Nothing on it' },
       ...(known.length > 1 ? [{ id: 'all', k: 'Put all of it right', v: pounds(all), card: () => ({ body: [title('All of it', capital(many(known.length, 'fault'))), say('The mechanic reads the card, breathes in slowly, and reaches for a pencil.'), away(sh, m)], buttons: free ? [{ label: `Go ahead, ${pounds(all)}`, sure: `Really? ${pounds(all)}`, off: book.money < all, act: () => { book.repairAll(m); done('Put right'); } }] : [] }) } satisfies Row] : []),

@@ -17,7 +17,7 @@ test('the same private car can start on either surface and keeps its miles after
     const { p, s } = career(), event = kind === 'rally' ? 'lr' : 'l';
     p.motors = [readMotor({ id })!]; for (const t of levelFor(CLASSES[0]!).tests) (p as any).done.add(t.id);
     until(p, kind, event); expect(p.enter(kind, event), id).toHaveProperty('id');
-    p.drive(); expect(p.event!.motor.id).toBe(id); p.retire({ ...nothing, metres: 1609 });
+    p.drive(); expect(p.event!.motor.id).toBe(id); p.retire({ ...nothing, metres: 1609.344 });
     p.sell(p.motor!); const q = new Privateer(() => s); expect(q.motor).toBeNull(); expect(q.album[id]).toBe(1);
   }
 });

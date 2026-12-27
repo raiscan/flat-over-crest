@@ -9,6 +9,8 @@ import type { SystemId } from './tech.ts';
 
 export interface Motor extends Extras {
   id: PrivateCar; year: number; miles: number; paint: Paint; /** stickers, once it has been to the paint shop */ wrap?: WrapId;
+  /** Metres beyond the last whole mile, and working seconds since the hour clock was fitted. */
+  partMile?: number; running?: number;
   /** what was paid for it */ paid: number; /** and in which week; missing: long ago */ since?: number; /** last week under cover, when bought at the works */ guarantee?: number;
   ills: Ills;
   /** the faults its owner knows about */ known: FaultId[];
@@ -19,6 +21,20 @@ export interface Motor extends Extras {
   /** how strong each system is set; what is not in here is as the works set it */ set: Partial<Record<SystemId, AidStep>>;
   /** tyres, springs and gears as the driver likes them, as far as the parts allow it */ fit: Fit;
 }
+export const MILE = 1609.344;
+export const travelled = (m: Motor) => m.miles * MILE + (m.partMile ?? 0);
+/** Keep the original whole miles for prices, callers and old log books. Never round a short drive away. */
+export function recordDrive(m: Motor, metres: number, seconds = 0): void {
+  const distance = (m.partMile ?? 0) + metres, whole = Math.floor(distance / MILE);
+  m.miles += whole; m.partMile = distance - whole * MILE;
+  if (m.id === 'bull') m.running = (m.running ?? 0) + seconds;
+}
+/** The ledger has room for all the figures, even if the car has only five. */
+export function mileage(m: Motor, units: 'mph' | 'kmh' = 'mph'): string {
+  const miles = units === 'mph', n = Math.floor(travelled(m) * 10 / (miles ? MILE : 1000) + 1e-7) / 10;
+  return n.toLocaleString('en-GB') + (miles ? n === 1 ? ' mile' : ' miles' : ' km');
+}
+
 export const newFit = (): Fit => ({ tyres: 'team', springs: 0, gears: 0, engine: 0 });
 
 /** the year it is */

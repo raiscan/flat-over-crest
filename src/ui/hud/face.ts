@@ -33,6 +33,7 @@ export class Instruments {
   private readout?: Text;
   private digital?: Segments;
   private drums?: Drums;
+  private hours?: Drums;
   private mileage?: Segments;
   private screen?: Text;
   private speedometer?: Hand;
@@ -92,7 +93,8 @@ export class Instruments {
   }
   private counter(x: number, y: number, ink: string, size = 1) {
     this.el.append(label(x, y + 23 * size, 14 * size, this.spec.counter, ink, 600, 2));
-    this.drums = new Drums(this.glass, x, y, this.spec.counter === 'TRIP' ? 4 : 6, size);
+    const modern = this.spec.face === 'sport' || this.spec.face === 'square';
+    this.drums = new Drums(this.glass, x, y, this.spec.counter === 'TRIP' ? 4 : modern ? 7 : 6, size);
   }
   private lcd(x: number, y: number, ink: string, segments = false) {
     this.el.append(label(x - 64, y, 16, this.spec.counter, ink, 600, 1));
@@ -120,6 +122,10 @@ export class Instruments {
     this.el.append(circle(397, 115, 47, rim));
     this.slot(397, 115, 84, 84, farm ? '#171a13' : '#161310', ivory, 42);
     this.tell(397, 175, 8);
+    if (farm && this.spec.counter === 'ODO') {
+      this.el.append(box(201, 197, 174, 38, casework, 7), label(244, 216, 16, 'HOURS', ivory, 600, 1));
+      this.hours = new Drums(g, 322, 216, 6, .92);
+    }
   }
 
   private pair(tubes: boolean) {
@@ -249,7 +255,7 @@ export class Instruments {
   }
 
   /** Speed in m/s, rpm or signed kW, elapsed seconds and the reading of the little counter. */
-  show(speed: number, gear: number, load: number, change: boolean, time: number, reading: number) {
+  show(speed: number, gear: number, load: number, change: boolean, time: number, reading: number, hours = 0) {
     const v = Math.abs(speed) * (this.spec.mph ? 2.236936 : 3.6), sp = Math.min(999, Math.round(v)), dt = time - this.time;
     this.time = time;
     if (sp !== this.lastSpeed) {
@@ -282,9 +288,10 @@ export class Instruments {
         this.lastLoad = n; this.readout.data = String(n);
       }
     }
+    this.hours?.show(hours);
     if (this.drums) this.drums.show(reading);
     else {
-      const value = Math.floor(reading * 10);
+      const value = Math.floor(reading * 10 + 1e-7);
       if (value !== this.lastMileage) {
         this.lastMileage = value; this.mileage?.show(value);
         if (this.screen) this.screen.data = (value / 10).toFixed(1);

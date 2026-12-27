@@ -11,6 +11,7 @@ import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
+import { MILE } from '../shared/privateer/motor.ts';
 import { FACE_CSS, Instruments } from './hud/face.ts';
 import { chosen, type Choice, powerScale, revScale, topOf } from './hud/scales.ts';
 import { Profile } from './route.ts';
@@ -262,7 +263,7 @@ export class Hud {
   private fit(max = 0, red = 0): Instruments {
     const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
     const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || spec.limit - 600);
-    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: id === 'bull' ? 'HOURS' : 'TRIP' });
+    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el);
     return this.face = face;
   }
@@ -342,8 +343,9 @@ export class Hud {
 
     // ---- speed, gear, revs
     const face = this.face ?? this.fit(f.rpmMax, f.rpmRedline);
-    const reading = face.spec.counter === 'HOURS' ? t / 3600 : Math.max(0, f.s) / (this.units === 'mph' ? 1609.344 : 1000);
-    face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading);
+    const hours = ((this.dials?.running ?? 0) + t) / 3600;
+    const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
+    face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
     if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
     const fan = f.fan === undefined ? -1 : Math.round(f.fan * 10);
     if (fan !== this.lFan) { // -1 none, 0 off, 7 to 10

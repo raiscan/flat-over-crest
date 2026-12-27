@@ -3,6 +3,8 @@ import { close, open, type El } from './page.ts';
 import { INSTRUMENTS, type Settings } from '../../src/contracts.ts';
 import { Records } from '../../src/game/records.ts';
 import type { Ctx } from '../../src/ui/core.ts';
+import { Instruments } from '../../src/ui/hud/face.ts';
+import { revScale } from '../../src/ui/hud/scales.ts';
 import { OptionsScreen } from '../../src/ui/menus.ts';
 
 beforeAll(open); afterAll(close);
@@ -34,4 +36,18 @@ test('the d-pad tries every set of clocks and leaves the other controls as they 
   page.nav('right'); page.nav('down'); page.nav('left');
   expect([s.instruments, s.satnav, s.rumble]).toEqual(['car', 'never', true]);
   page.nav('tabR'); expect(el.querySelector('.sample')!.hidden).toBe(true);
+});
+
+test('a five-place counter carries through every drum, the newer clock has another place', () => {
+  for (const face of ['chrome', 'sport'] as const) {
+    const clock = new Instruments({ face, scale: revScale(6000, 5000), mph: true, night: false, top: 160, counter: 'ODO' });
+    const drums = (clock.el as unknown as El).querySelectorAll('g').filter(g => g.kids.length === 2 && g.kids.every(k => k.tag === 'text'));
+    const read = () => drums.map(d => d.kids[0].textContent).reverse().join('');
+    clock.show(10, 1, 1400, false, 0, 99999.9);
+    expect(read()).toBe(face === 'chrome' ? '999999' : '0999999');
+    clock.show(10, 1, 1400, false, .01, 99999.95);
+    expect(drums.every(d => d.style.transform === 'translateY(-12px)')).toBe(true);
+    clock.show(10, 1, 1400, false, .02, 100000);
+    expect(read()).toBe(face === 'chrome' ? '000000' : '1000000');
+  }
 });
