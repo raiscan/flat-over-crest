@@ -26,7 +26,11 @@ export class Opening {
     const r = this.r, scene = this.scene = Object.assign(await this.table.build(small), { time: 0, prevTime: 0, frame: 0 });
     // The garage car has no part in these reflections. Bind a real texture even on a fresh renderer.
     const reflect = scene.onReflect;
-    scene.onReflect = p => { reflect?.(p); p.t('uCarRays', scene.maps.far).i('uCarRays2', 0, 0); };
+    scene.onReflect = p => {
+      reflect?.(p); p.t('uCarRays', scene.maps.far).i('uCarRays2', 0, 0);
+      // Screen reflections sample the previous picture even on the first temporal sample.
+      if (r.reset) p.t('uPrev', scene.maps.far);
+    };
     for (const group of programme(this.look.work).values()) {
       const land = new Works(r, this.surface, group, small);
       this.works.push(land); scene.things.push(land);
@@ -41,7 +45,7 @@ export class Opening {
       scene.lens = null;
     }
   }
-  private dt = 0;
+  private dt = 0; private last = -Infinity;
   private render = () => this.r.render(this.dt);
   /** On a seek, start a fresh run of temporal samples. Frame numbers are relative to black. */
   show(t: number, dt = 1/60, cut = false) {
@@ -61,7 +65,8 @@ export class Opening {
     scene.frame = Math.round(t / dt) + 127;
     for (let i = 0; i < this.works.length; i++) this.works[i].move(t, t - dt);
     this.toys.move(t, t - dt);
-    if (cut) r.reset = true;
+    if (cut || Math.abs(t - this.last - dt) > .00001) { r.reset = true; r.probe.restart(); }
+    this.last = t;
     r.shadows.fresh = true;
     r.visit(scene, this.render);
   }
