@@ -122,6 +122,8 @@ export class Privateer {
   /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<PrivateCar, number>> = {};
   /** what the village talks about: at the top of the next paper */ news = '';
   event: Event | null = null;
+  /** A test may be abandoned and entered again with the same car in the same week. */
+  private entries = 0;
   diary: Entry[] = [];
   /** an advertisement of our own: no answer yet, or a caller */ private sale = new Map<Motor, Caller | null>();
   begun = false;
@@ -136,10 +138,11 @@ export class Privateer {
     let text: string | null = null; try { text = this.storage().getItem(KEY); } catch { /* No store: a new one, then. */ } if (text === null || text === this.known) return false;
     this.known = text; this.blank(); try { this.read(JSON.parse(text)); } catch { /* The same. */ } return true;
   }
-  private blank(): void { this.on = this.begun = false; this.blame = this.event = null; this.week = 1; this.money = START; this.motors = []; this.chosen = 0; this.done.clear(); this.fine.clear(); this.marks = {}; this.signed = {}; this.best = {}; this.won = {}; this.club = null; this.request = undefined; this.cabinet = {}; this.sums = {}; this.album = {}; this.news = ''; this.diary = []; this.sale.clear(); this.sold.clear(); }
+  private blank(): void { this.on = this.begun = false; this.blame = this.event = null; this.week = 1; this.entries = 0; this.money = START; this.motors = []; this.chosen = 0; this.done.clear(); this.fine.clear(); this.marks = {}; this.signed = {}; this.best = {}; this.won = {}; this.club = null; this.request = undefined; this.cabinet = {}; this.sums = {}; this.album = {}; this.news = ''; this.diary = []; this.sale.clear(); this.sold.clear(); }
 
   private read(x: unknown): void {
     const k = obj(x); this.on = k.on === true; if (k.begun !== true) return; this.begun = true;
+    this.entries = Math.floor(num(k.entries, 0, 1e9, 0));
     this.seed = Math.floor(num(k.seed, 1, 2 ** 31, 1)); this.week = Math.floor(num(k.week, 1, 1e5, 1)); this.money = Math.floor(num(k.money, 0, 1e8, 0));
     const kept = list(k.motors).slice(0, ROOM).map(readMotor); this.motors = kept.filter(m => m !== null); this.chosen = Math.floor(num(k.chosen, 0, this.motors.length - 1, 0));
     const tests = LEVELS.flatMap(l => l.tests.map(t => t.id)); this.done = new Set(list(k.done).filter((t): t is string => tests.includes(t as string))); this.fine = new Set(list(k.fine).filter((t): t is string => this.done.has(t as string)));
@@ -159,7 +162,7 @@ export class Privateer {
   }
   save(): void {
     const { on, begun, seed, week, money, motors, chosen, signed, best, diary, event } = this;
-    const data = !begun ? { on } : { on, begun, seed, week, money, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, cabinet: this.cabinet, club: this.club, request: this.request?.id, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
+    const data = !begun ? { on } : { on, begun, seed, week, money, entries: this.entries, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, cabinet: this.cabinet, club: this.club, request: this.request?.id, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
       sold: [...this.sold], ads: this.ads.map(({ ask, seen, firm, gone }) => ({ ask, seen, firm, gone })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
     const text = JSON.stringify(data); try { this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
   }
@@ -258,12 +261,12 @@ export class Privateer {
     if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : this.classFor(kind, id), m = kind === 'round' ? van() : this.motor!;
     if (kind !== 'test' && kind !== 'round') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
     const e: Event = { kind, ...((kind === 'rally' || kind === 'cross' || kind === 'sprint') && { limited: true }), id: kind === 'rally' || kind === 'test' ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
-    this.event = e; if (fee) this.book(`${this.nameOf(e)}: ${kind === 'test' ? 'the examiner\'s fee' : 'the entry'}.`, -fee, 'fees'); this.save(); return this.roads(e)[0]!;
+    this.entries++; this.event = e; if (fee) this.book(`${this.nameOf(e)}: ${kind === 'test' ? 'the examiner\'s fee' : 'the entry'}.`, -fee, 'fees'); this.save(); return this.roads(e)[0]!;
   }
   /** the road that comes now */
   get road(): StageSpec | null { const e = this.event; return e ? this.roads(e)[e.times.length] ?? null : null; }
   /** out of the service park: what it has cost in seconds is on the clock of the next road */
-  drive(): StageSpec | null { const e = this.event; if (!e) return null; e.pure &&= purist(e.motor); this.save(); return this.road; }
+  drive(): StageSpec | null { const e = this.event; if (!e) return null; if (e.kind === 'trial') return this.road; e.pure &&= purist(e.motor); this.save(); return this.road; }
   get late(): number { const e = this.event; return e?.service ? penalty(e.service.spent, classOf(e.id).minutes) : 0; }
 
   /** Where one stands on the grid of the final: the place in the heat, or behind everybody when the car was not ready. Null: this is the heat, or no race at all */
@@ -276,10 +279,23 @@ export class Privateer {
 
   // ---------------------------------------------------------------------------------------------- after a road
 
+  /** Read the book again at the finish. A loan lives only in this window. A paid entry
+   * must still be on the same road, even if selling another car moved it along the row. */
+  private home(): Event | null {
+    const { event: was, seed, entries } = this;
+    if (!was || !this.look()) return was;
+    if (!this.begun || this.seed !== seed) return null;
+    if (was.kind === 'trial') return was;
+    const e = this.event;
+    if (!e || this.entries !== entries || e.week !== was.week || e.kind !== was.kind || e.id !== was.id ||
+        e.motor.id !== was.motor.id || e.times.length !== was.times.length) return null;
+    e.pure &&= was.pure;
+    return e;
+  }
   finish(d: Finish, toll: Toll): PrivateerResults | null {
-    const e = this.event; if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, late = e.kind === 'cross' ? 0 : this.late, name = this.nameOf(e), opened = this.open;
-    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
-    if (e.kind === 'trial') { out.before = null; out.bill = this.handBack(m, toll); return out; }
+    const drove = this.event?.motor, e = this.home(); if (!e) return null; const cls = classOf(e.id), level = levelFor(cls), roads = this.roads(e), spec = roads[e.times.length]!, m = e.motor, heat = e.kind === 'cross' && !e.times.length, late = e.kind === 'cross' ? 0 : this.late, name = this.nameOf(e), opened = this.open;
+    const out: PrivateerResults = { kind: e.kind, id: e.id, name, cls, motor: m, test: null, rally: null, round: null, bill: e.kind === 'round' || e.kind === 'trial' ? [] : this.toll(m, toll, drove), late, opened: null, paid: this.fee(e.kind, e.id), earned: 0, before: this.marks[spec.id]?.time ?? null };
+    if (e.kind === 'trial') { const before = this.money; out.before = null; out.bill = this.handBack(m, toll); out.paid = before - this.money; return out; }
     if (e.kind !== 'round' && !heat && d.time < (out.before ?? Infinity)) this.marks[spec.id] = { time: Math.round(d.time * 100) / 100, id: m.id };
     if (e.kind === 'round') {
       const r = delivered(toll.spilt, d.bumps, d.time, spec), pay = wage(r.arrived); out.round = { ...r, wage: pay }; out.earned = pay;
@@ -307,17 +323,23 @@ export class Privateer {
   }
   private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.diary.push({ week: this.week, text: what, sum: 0, left: this.money }); }
   /** the car gets back what the road has done to it */
-  private toll(m: Motor, t: Toll): Damage[] {
+  private toll(m: Motor, t: Toll, drove = m): Damage[] {
+    // A job in the other window may have put some of the old wear right.
     this.changed(m); // the caller must not keep yesterday's price through a crash and retirement in service
     const bill: Damage[] = [];
-    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, t.ills[f] ?? 0); if (is <= was) continue; m.ills[f] = Math.round(is * 1000) / 1000; const blame = t.blame[f];
+    for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, (t.ills[f] ?? 0) + (was - ill(drove, f))); if (is <= was) continue; m.ills[f] = Math.round(is * 1000) / 1000; const blame = t.blame[f];
       if (!blame && covered(m, this.week, f, was, is)) {
         this.note(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} put right under guarantee.`); mend(m, f); bill.push({ fault: f, was, is, price: 0, covered: true });
       } else if (blame || (is >= TROUBLE && was < TROUBLE)) bill.push({ fault: f, was, is, ...(blame ? { blame } : {}), price: repairPrice(m.id, f, is) }); }
-    this.blame = { ...t.blame }; /* as it is now: the car rolls on behind the finish, and finds another tree */ m.side = t.side; m.miles += Math.round(t.metres / 1609); this.album[m.id] = Math.round(((this.album[m.id] ?? 0) + t.metres / 1609) * 100) / 100; learn(m, ...felt(m)); return bill.sort((a, b) => b.price - a.price);
+    this.blame = { ...t.blame }; /* as it is now: the car rolls on behind the finish, and finds another tree */ if (t.side !== drove.side) m.side = t.side; m.miles += Math.round(t.metres / 1609); this.album[m.id] = Math.round(((this.album[m.id] ?? 0) + t.metres / 1609) * 100) / 100; learn(m, ...felt(m)); return bill.sort((a, b) => b.price - a.price);
   }
   /** goes home in the middle. The entry is gone and the car keeps what it has, but it is still the same week */
-  retire(toll?: Toll): void { const e = this.event; if (!e) return; if (e.kind === 'trial') { this.handBack(e.motor, toll); return; } if (toll && e.kind !== 'round') this.toll(e.motor, toll); this.note(e.kind === 'round' ? 'Ice-cream round: turned back. The children were brave.' : `${this.nameOf(e)}: went home early.`); this.blame = this.event = null; this.save(); }
+  retire(toll?: Toll): boolean {
+    const drove = this.event?.motor, e = this.home(); if (!e) return false;
+    if (e.kind === 'trial') { this.handBack(e.motor, toll); return true; }
+    if (toll && e.kind !== 'round') this.toll(e.motor, toll, drove);
+    this.note(e.kind === 'round' ? 'Ice-cream round: turned back. The children were brave.' : `${this.nameOf(e)}: went home early.`); this.blame = this.event = null; this.save(); return true;
+  }
 
   // ---------------------------------------------------------------------------------------------- the service park
 
@@ -373,7 +395,7 @@ export class Privateer {
     return true;
   }
   private handBack(m: Motor, toll?: Toll): Damage[] {
-    this.event = null; const bill: Damage[] = [];
+    if (this.event?.kind === 'trial') this.event = null; const bill: Damage[] = [];
     // No charge for honest wear, or for the dent marked on the ticket before the drive.
     if (toll) for (const f of FAULTS) {
       const blame = toll.blame[f], was = ill(m, f), is = Math.min(1, toll.ills[f] ?? 0);
@@ -381,9 +403,9 @@ export class Privateer {
       const price = repairPrice(m.id, f, is) - repairPrice(m.id, f, was);
       if (price > 0) bill.push({ fault: f, was, is, price, blame });
     }
-    const sum = Math.min(EXCESS, bill.reduce((n, item) => n + item.price, 0));
-    if (sum) this.book(`On the test drive, damage to the ${nameOf(m.id)}.`, -sum, 'mending');
-    this.save(); return bill.sort((a, b) => b.price - a.price);
+    const sum = Math.min(this.money, EXCESS, bill.reduce((n, item) => n + item.price, 0));
+    if (sum) { this.book(`On the test drive, damage to the ${nameOf(m.id)}.`, -sum, 'mending'); this.save(); }
+    return bill.sort((a, b) => b.price - a.price);
   }
   take(o: Offer, exchange?: Motor): Motor | null {
     if (this.look()) return null;

@@ -251,3 +251,11 @@ test('the map without graphics: a turn and back, future flags, a local sprint an
   key('down', 'ok'); expect(book.sprint.road.id).toBe(sprint.road.id); expect(book.club).toBeNull();
   expect([book.money, book.week, book.event]).toEqual([money, week, null]); expect(errors).toEqual([]);
 });
+
+test('another window sold the car while it was out on a test', async () => {
+  switchOn(); press('Career'); await toTheStart();
+  const b = new Privateer(() => later.localStorage); b.retire(); b.sell(b.motor!); elsewhere(); game.finish();
+  expect(screen()).toBe('privateer'); expect(text()).toContain('did not count');
+  const c = new Privateer(() => later.localStorage);
+  expect(c.money).toBe(b.money); expect(c.motors).toHaveLength(0); expect(c.week).toBe(1);
+});

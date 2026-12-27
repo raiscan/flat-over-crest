@@ -67,6 +67,7 @@ const HOME = new Set<UIScreen>(['who', 'menu', 'race', 'tracks', 'career', 'priv
 const ROUND = new Set<UIScreen>(['garage', 'stickers', 'prize']);
 type Phase = 'menu' | 'intro' | 'countdown' | 'running' | 'finished' | 'replay';
 const rolling: Controls = { ...neutral, brake: 0.3 };
+const MOVED = 'The book changed in another window. This drive did not count.';
 const GO = ['go'], COUNT = ['three', 'two', 'one'];
 const REPLAY_VIEWS: ReadonlyArray<{ mode: ViewMode; name: string }> = [
   { mode: 'replay', name: 'Trackside' }, { mode: 'chase', name: 'Chase' },
@@ -315,7 +316,7 @@ class Rally {
     window.addEventListener('pointerdown', this.unlock, true);
     window.addEventListener('resize', this.resize);
     window.addEventListener('focus', () => { this.focus = true; this.previousStamp = 0; });
-    // the game is open in two windows, and the other one has written something. Not while one of the privateer's cars is out: then this window counts
+    // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back.
     window.addEventListener('storage', () => { if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer'); });
     // inside somebody else's page the keys belong to that page: whoever moves the mouse over the game wants them here
     window.addEventListener('pointermove', () => { if (!document.hasFocus()) window.focus(); });
@@ -714,8 +715,8 @@ class Rally {
   private remark(kind: Remark): void { if (this.settings.coDriver !== 'off' && this.phase === 'running') this.calls?.remark(kind, this.clock); }
 
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'tracks' | 'menu' = two ? 'two' : this.door): void {
-    if (this.hired && this.phase === 'running') this.privateer.retire(this.toll);
-    else if (this.hired && this.privateer.event?.kind === 'trial') this.privateer.retire();
+    const running = this.phase === 'running';
+    const lost = this.hired && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
     this.against = this.foe = this.field = null; this.pack = []; this.scene.others = undefined;
@@ -733,7 +734,7 @@ class Rally {
     if (this.vehicle && this.current && this.stale()) this.installCar(this.build(this.current));
     if (this.vehicle) { this.vehicle.setHeld(false); this.place(0); }
     this.audio.music('menu');
-    this.ui.go(to);
+    this.ui.go(to); if (lost) this.ui.toast(MOVED);
     if (!this.current) void this.queue(STAGES[0], this.request, false);
   }
 
@@ -964,7 +965,8 @@ class Rally {
     };
     if (job) this.results.career = this.career.finish(job, { time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0 }, this.activeCar);
     if (this.hired) { // no medal, no record, no coins
-      const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0, table: standing?.table }, this.toll) ?? undefined;
+      const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0, table: standing?.table }, this.toll);
+      if (!privateer) { this.quit(); this.ui.toast(MOVED); return; }
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
     if (standing) this.lastForm.set(spec.id, formOf(stage, time));

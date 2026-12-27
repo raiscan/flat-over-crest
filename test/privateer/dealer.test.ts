@@ -124,3 +124,36 @@ test('a part never pays for a dealer car in the same week, including a discounte
     }
   }
 });
+
+test('two windows keep the later sale and add just this road to the car that ran it', () => {
+  const { book: a, open } = saved({ motors: [{ id: 'vesper' }, { id: 'pip', miles: 12000 }], chosen: 1 });
+  a.enter('test', 'l1'); a.drive();
+  const b = open(); b.sell(b.motors[0]!);
+  const result = a.finish(run, { ...nothing, metres: 1609, ills: { tyres: 0.6 } });
+  const c = open();
+  expect(c.money).toBe(b.money); expect(c.week).toBe(4); expect(c.motors).toHaveLength(1);
+  expect(result?.motor.id).toBe('pip'); expect(c.motor).toMatchObject({ id: 'pip', miles: 12001, ills: { tyres: 0.6 } });
+  expect(c.album.pip).toBe(1); expect(c.diary).toContainEqual(b.diary.at(-1)!);
+  expect(b.finish(run, nothing)).toBeNull(); expect(open().motor!.miles).toBe(12001);
+});
+
+test('a second entry for the same test is not the one that has gone home', () => {
+  const { book: a, open } = saved({ motors: [{ id: 'pip' }] });
+  a.enter('test', 'l1'); a.drive();
+  const b = open(); b.retire(); b.enter('test', 'l1');
+  a.retire({ ...nothing, metres: 1609 });
+  expect(open().money).toBe(b.money); expect(open().event?.id).toBe('l1'); expect(open().album.pip).toBe(0);
+});
+
+test('a loan changes only the bill in the latest book, never the next career', () => {
+  const { book: a, open } = saved({ money: 4214 }), loan = quote('trophee', false, 7, 3)!;
+  const crash: Toll = { ...nothing, ills: { engine: 0.9 }, blame: { engine: { by: 'a rock', at: 48, much: 0.9 } } };
+  a.borrow(loan); a.drive();
+  const b = open(); b.take(quote('pip', false, 7, 3)!); b.enter('test', 'l1');
+  expect(b.money).toBe(2); expect(a.finish(run, crash)?.paid).toBe(2);
+  expect(open().money).toBe(0); expect(open().event?.motor.id).toBe('pip');
+  expect(open().diary.at(-1)?.sum).toBe(-2);
+  b.look(); b.begin(); const c = open(); c.borrow(quote('pip', false, c.seed, 1)!); c.drive();
+  b.begin(); c.retire(crash);
+  expect(open().seed).toBe(b.seed); expect(open().money).toBe(b.money);
+});
