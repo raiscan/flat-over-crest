@@ -91,3 +91,14 @@ test('a phone can open the diagram from the buttons and return to the car withou
   el.querySelector('.tune-run')!.click(); expect(el.querySelector('.tune-plot')).toBeNull();
   expect(book.money).toBe(40000); expect(runs).toEqual([]);
 });
+
+test('a second press after fitting a part cannot buy the next stage', () => {
+  for (const click of [false, true]) {
+    const { page, m, el, book } = shop(), money = book.money - book.priceOf(m,'engine');
+    page.enter('engine');
+    if (!click) page.nav('ok');
+    for (let i=0; i<2; i++) if (click) el.querySelector('.pv-press')!.click(); else page.nav('ok');
+    expect(m.parts.engine).toBe(1); expect(book.money).toBe(money);
+    expect(el.querySelectorAll('.cross-tile').find(e => e.classList.contains('is-focus'))!.textContent).toContain('Fitted');
+  }
+});

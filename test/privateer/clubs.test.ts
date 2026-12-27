@@ -7,8 +7,9 @@ import { MEASURED } from '../../src/stage/stages.ts';
 
 const key = 'foc.v1.privateer', road = { time: 45, bumps: 0, jump: 0, speed: 0, flicks: 0 }, bill: Toll = { ills: {}, side: 1, metres: 1200, spilt: 0, blame: {} };
 function old() {
-  let json = JSON.stringify({ on: true, begun: true, week: 5, seed: 7, money: 3045, best: { l: 1 }, won: { l: 2 }, done: ['l1'], signed: { l: 1 }, marks: { 'random-career-l1': { time: 34, id: 'pip' } }, motors: [{ id: 'vesper', parts: { guard: 1 }, year: 1988 }] });
-  const read = () => new Privateer(() => ({ getItem: k => k === key ? json : null, setItem: (k, v) => { expect(k).toBe(key); json = v; } }));
+  const json = JSON.stringify({ on: true, begun: true, week: 5, seed: 7, money: 3045, best: { l: 1 }, won: { l: 2 }, done: ['l1'], signed: { l: 1 }, marks: { 'random-career-l1': { time: 34, id: 'pip' } }, motors: [{ id: 'vesper', parts: { guard: 1 }, year: 1988 }] });
+  const all = new Map([[key, json]]);
+  const read = () => new Privateer(() => ({ getItem: k => all.get(k) ?? null, setItem: (k, v) => { all.set(k, v); } }));
   return { p: read(), read };
 }
 test('a club in every land offers a measured road in place of the sprint, even when the cabinet is empty', () => {
