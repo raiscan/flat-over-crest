@@ -42,11 +42,12 @@ test('a swap is one deal. No free repairs, no payment for parts still needed, no
 });
 
 test('put the original engine back only when all the boost plumbing can go with it', () => {
-  const { p,m } = garage('errand'); p.strip(m,'engine');
+  const { p,m } = garage('errand');
   expect(p.change(m,'controller')).toBe(true);
   const money = p.money;
   expect(p.strip(m,'engine')).toBe(0); expect(p.money).toBe(money);
   expect(p.change(m,'controller')).toBe(true);
+  expect(p.strip(m,'engine')).toBeGreaterThan(0); expect(p.change(m,'controller')).toBe(false);
   expect(p.strip(m,'engine')).toBeGreaterThan(0); expect(p.change(m,'controller')).toBe(false);
 });
 
@@ -218,4 +219,38 @@ test('a prop shaft is only needed when power crosses to the other end of the car
   const { p, m } = garage('chaperone');
   expect(p.change(m, 'shaft')).toBe(true);
   expect(p.change(m, 'front')).toBe(false);
+});
+
+test('a diesel needs a real turbine before a wastegate, including when selling the engine step', () => {
+  for (const id of ['dripper', 'errand', 'cabbage'] as const) {
+    const { m, p } = garage(id);
+    m.parts = {};
+    expect(p.change(m, 'gate')).toBe(false);
+    expect(p.fit(m, 'engine')).toBe(true);
+    expect(p.change(m, 'gate')).toBe(false);
+    expect(p.change(m, 'air')).toBe(false);
+    expect(p.fit(m, 'engine')).toBe(true);
+    expect(p.change(m, 'gate')).toBe(true);
+    expect(p.strip(m, 'engine')).toBe(0);
+    expect(p.change(m, 'gate')).toBe(true);
+    expect(p.strip(m, 'engine')).toBeGreaterThan(0);
+    expect(p.change(m, 'small')).toBe(true);
+    expect(p.change(m, 'gate')).toBe(true);
+    expect(p.change(m, 'small')).toBe(false);
+  }
+  const { p, m } = garage('passe');
+  m.parts = {};
+  expect(p.change(m, 'gate')).toBe(true);
+});
+
+test('the old shop let a van buy three boost parts with just injectors. The owner can sell them with an empty tin', () => {
+  const { p, m, open } = garage('dripper');
+  m.parts = { engine: 1 };
+  m.kit = { gate: 'gate', controller: 'controller', cooler: 'large' };
+  p.money = 0; p.save();
+  const q = open();
+  expect(q.motor!.kit).toEqual(m.kit);
+  for (const x of ['gate', 'large', 'controller'] as const) expect(q.change(q.motor!, x)).toBe(true);
+  expect(open().money).toBe(trade('dripper','gate') + trade('dripper','large') + trade('dripper','controller'));
+  expect(open().motor!.kit).toBeUndefined();
 });
