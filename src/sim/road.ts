@@ -22,6 +22,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   bousculade: { limit: 6500, speeds: [42, 59, 94, 132, 172, 207], torque: [52, 89, 122, 185, 210, 205, 188, 137], turbo: [.438, 2240, 3760, 2.88], drag: .567, engineBrake: 27 },
   dorata: { limit: 8500, speeds: [40, 80, 107, 143, 189, 249, 325], torque: [144, 240, 315, 390, 430, 470, 490, 480, 428, 320], drag: .5 },
   pietrisco: { limit: 8500, speeds: [51, 75, 112, 156, 199, 247, 296, 361], torque: [208, 311, 376, 427, 465, 508, 548, 560, 536, 472], drag: .492, engineBrake: 65 },
+  soprabito: { limit: 7200, speeds: [41, 65, 105, 149, 193, 233], torque: [164, 273, 339, 407, 462, 488, 500, 452, 370], drag: .983, engineBrake: 74 },
   lama: { limit: 7600, speeds: [40, 66, 92, 128, 175, 238], torque: [54, 90, 150, 200, 226, 222, 212, 191, 130], drag: .42 },
   sbuffo: { limit: 7500, speeds: [53, 72, 112, 157, 193, 237], torque: [119, 171, 196, 214, 223, 226, 222, 209, 166], drag: .487, engineBrake: 41 },
   dado: { limit: 6500, speeds: [40, 52, 76, 111, 159, 226], torque: [66, 110, 220, 298, 290, 267, 215, 110], drag: .5, turbo: [.42, 1700, 2700, 5] },

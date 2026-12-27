@@ -276,6 +276,22 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.155, frontGrip: 1.077, rearGrip: 1.09, loadSensitivity: .15, wide: 1.16 },
     steering: { rate: 4.27, lock: .568 }, driver: { throttleGain: .392, yawDamping: .153, braking: .69 },
   },
+  // Front twelve, four engaged. The long springs and very wide tyres carry the weight on loose ground. Leave a long way to stop it.
+  soprabito: {
+    chassis: {
+      mass: 2520, front: .543, cg: .744, belly: .283, yawInertia: 5290, pitchInertia: 5620, rollInertia: 1585,
+      spring: 55300, compression: 4910, rebound: 7380, antiRollFront: 17420, antiRollRear: 13470, droop: .213, bump: .212,
+      fastCompression: 21800, peakLoad: 97300, drag: 1.01, downforce: .221, bumpRate: 315000,
+    },
+    drive: {
+      idle: 940, launch: 4380, resume: 7350, shiftUp: 7170, shiftDown: 4390, shiftTime: .226,
+      speeds: [46, 61, 91, 129, 167, 205], torque: [208, 304, 391, 474, 526, 571, 578, 548, 429],
+      turboShare: 0, engineBrake: 86, revRise: 13700, revFall: 9280, flywheel: .228, blip: 5490, bangs: true,
+      rearShare: .527, centreLock: 31, axleLock: 24, inertia: 7.88, brake: 32600, frontBias: .619, handbrake: 19400,
+    },
+    tyres: { traction: 1.12, frontGrip: 1.035, rearGrip: 1.037, loadSensitivity: .132 },
+    steering: { rate: 3.07, lock: .532 }, driver: { throttleGain: .478, yawDamping: .226, braking: .585 },
+  },
   // Light, short, driven by the rear wheels alone: slow away from a corner, quick into it.
   lama: {
     chassis: {

@@ -139,6 +139,14 @@ describe('on the road', () => {
       expect(drive.turboShare).toBe(0);
     }
   });
+  test('the laden four-door pulls at both axles and needs more room to stop than its smaller stablemate', () => {
+    for (const parts of [{}, FULL]) {
+      const heavy = build('soprabito', parts), light = build('pietrisco', parts);
+      expect(sound(heavy).drive.rearShare).toBeWithin(.45, .56);
+      expect(bench(heavy).stop).toBeGreaterThan(bench(light).stop);
+      expect(sound(heavy).chassis.yawInertia).toBeGreaterThan(2 * sound(light).chassis.yawInertia);
+    }
+  });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {
     for (const parts of [{}, { engine: 2 }, FULL]) {
       const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();

@@ -31,6 +31,7 @@ const carSound: Record<CarId, CarSound> = {
   bousculade: { cabinHz: 2080, cabinTail: 0.896, tail: 1.07, body: 1.05, outsideHz: 8060, free: true, lever: 1.08 },
   dorata: { cabinHz: 2570, cabinTail: 0.67, tail: 0.92, body: 0.91, outsideHz: 9400, free: true },
   pietrisco: { cabinHz: 2370, cabinTail: 0.73, tail: 1.062, body: 0.994, outsideHz: 8930, free: true, lever: 0.78 },
+  soprabito: { cabinHz: 1490, cabinTail: 0.77, tail: 1.123, body: 1.083, outsideHz: 7250, free: true, lever: 1.26 },
   lama: { cabinHz: 2350, cabinTail: 0.72, tail: 1, body: 1.02, outsideHz: 7000, free: true, lever: 1.08 },
   sbuffo: { cabinHz: 2390, cabinTail: 0.85, tail: 1.015, body: 1.03, outsideHz: 8280, free: true, lever: 1.053 },
   dado: { cabinHz: 1260, cabinTail: 0.67, tail: 1.03, body: 1, outsideHz: 9000, lever: 1.04 },

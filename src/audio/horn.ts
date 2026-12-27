@@ -41,6 +41,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   dorata: { tune: [[0, 523.6, 0.1], [0.115, 659.6, 0.1], [0.23, 784.4, 0.1], [0.345, 659.6, 0.1]], chord: [523.6, 659.6, 784.4, 1047],
     flare: 2300, ring: 2.8, soft: 1.2, attack: 0.011, scoop: 0.94, least: 0.42, level: 0.076 },
   pietrisco: { tune: [], chord: [377, 504], flare: 3510, ring: 2.61, soft: 0.98, attack: 0.009, scoop: 0.987, least: 0.103, level: 0.104 },
+  soprabito: { tune: [], chord: [287, 359], flare: 2110, ring: 3.17, soft: 1.27, attack: 0.022, scoop: 0.955, least: 0.28, level: 0.129 },
   /** two short air trumpets, high and cheeky: me-meep */
   lama: { tune: [[0, 622.3, 0.075], [0.1, 830.6, 0.12]], chord: [622.3, 830.6], flare: 2900, ring: 3, soft: 1.18, attack: 0.007, scoop: 0.96, least: 0.24, level: 0.112 },
   sbuffo: { tune: [], chord: [389, 523, 657], flare: 3340, ring: 2.81, soft: 1.21, attack: 0.012, scoop: 0.969, least: 0.2, level: 0.101 },
