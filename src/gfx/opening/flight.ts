@@ -1,6 +1,7 @@
 import type { Vec3 } from '../../contracts.ts';
 import type { View } from '../frame.ts';
 import { CORD, LAMP, PAPER, SCALE, score } from './score.ts';
+import { endOfCord } from './actor.ts';
 import { ease } from './motion.ts';
 import type { Land } from './work.ts';
 
@@ -16,7 +17,10 @@ function visit(t: number, land: Land, angle: number, pitch: number, span: number
 }
 const cottage: Vec3 = [PAPER[0], .49, PAPER[1]], green: Vec3 = [0, .53, 0];
 const route: Mark[] = [
-  orbit(0, CORD, .68, -.19, .48, -.086), orbit(1.5, CORD, .28, -.24, .8, -.025),
+  // Start close enough for the braid and the turned acorn. Follow part of its first swing.
+  orbit(0, [CORD[0]+.017,CORD[1]-.052,CORD[2]], .61, -.335, .303, -.095),
+  orbit(.55, [CORD[0]+.084,CORD[1]-.028,CORD[2]], .50, -.29, .46, -.066),
+  orbit(1.5, CORD, .28, -.24, .8, -.025),
   orbit(2.33, [.28,5.18,-.18], .82, -.22, 2.45, -.12),
   orbit(4.16, LAMP, .48, -.23, 3.99, -.057), orbit(5.9, LAMP, -.14, -.036, 3.58, .064),
   // The maker left the mug one diameter from its stain. Pull right back under the lamp,
@@ -141,6 +145,7 @@ export class Flight {
   focus = 0; fov = 0;
   private mark: Mark = [0,0,0,0,0,0,0,0,0];
   private fixed: boolean;
+  private pull = endOfCord();
   constructor(look: Look = {}) {
     this.fixed = !!look.work;
     if (look.work) {
@@ -157,7 +162,14 @@ export class Flight {
     for (let i = 0; i < 3; i++) {
       this.back[i] = (m[i+1] - m[i+4]) / reach; this.eye[i] = m[i+1] * SCALE;
     }
-    this.focus = reach * SCALE; this.fov = m[7]; return this;
+    this.focus = reach * SCALE;
+    if (!this.fixed && t < 1) {
+      // Keep the near rim of the acorn sharp as the pull swings towards the lens.
+      const [x,y,z] = this.pull(t), b = this.back;
+      const near = (m[1]-x)*b[0] + (m[2]-y+.09)*b[1] + (m[3]-z)*b[2] - .044;
+      this.focus += (near - reach) * SCALE * (1 - ease(t,.42,1));
+    }
+    this.fov = m[7]; return this;
   }
   set(view: View) {
     view.basis(this.eye, this.right, this.up, this.back); view.fov = this.fov; view.near = .061;

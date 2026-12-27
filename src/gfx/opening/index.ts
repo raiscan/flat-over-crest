@@ -65,7 +65,7 @@ export class Opening {
   }
   private dt = 0; private last = -Infinity;
   private render = () => this.r.render(this.dt);
-  /** On a seek, start a fresh run of temporal samples. Frame numbers are relative to black. */
+  /** On a seek, start a fresh run of temporal samples. The recorder counts from the first picture. */
   show(t: number, dt = 1/60, cut = false) {
     const { r, scene, flight } = this;
     flight.at(t).set(r.view);
@@ -80,7 +80,8 @@ export class Opening {
       const bulb = scene.sky.sunColor, power = t < 1.5 || t >= 94.5 ? .06 : 1;
       bulb[0] = 5.3*power; bulb[1] = 4.23*power; bulb[2] = 2.76*power;
       sun[0] = Math.sin(a) * .78; sun[1] = Math.sqrt(1 - .78**2); sun[2] = Math.cos(a) * .78;
-      scene.stops = t < 1.5 ? -10 + 7.75 * ease(t, .13, .93) : t < 94.5 ? .57 * (1 - ease(t, 1.5, 1.94)) : -12;
+      // A sliver of window light catches the pull before it swings into shade.
+      scene.stops = t < 1.5 ? .5 - 2.4 * ease(t, .11, 1.14) : t < 94.5 ? .57 * (1 - ease(t, 1.5, 1.94)) : -12;
     }
     this.dt = dt;
     scene.time = scene.prevTime = t - dt;
