@@ -64,6 +64,8 @@ test('the shelf knows about batteries and oil, and the paper is still there when
   const { page, el, card, book, visits } = shop('twostep');
   page.enter('pack'); expect(card()).toContain('High-current cells'); expect(el.textContent).not.toContain('Forced induction');
   expect(el.textContent).not.toContain('Engine'); expect(el.textContent).not.toContain('Gear change');
+  page.enter('gearbox'); expect(el.querySelector('.tune-plot')!.textContent).toContain('Motor · rpm');
+  expect(el.textContent).not.toContain('Engine');
   book.motors = []; page.enter(); page.nav('ok'); expect(visits).toEqual(['paper']);
 });
 
