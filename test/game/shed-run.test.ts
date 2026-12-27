@@ -176,6 +176,18 @@ test('the reel keeps the landing place of each pizza when winding back and forth
   menus.nav('back'); host.quit();
 });
 
+test('all seven still see the wrong way sign and can reset while the horn picture is up', async () => {
+  game.shed.open('all');
+  for (const car of SHED) {
+    game.settings({ car }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); game.teleport(150);
+    const sign = root.querySelector('.wrong')!, trick = root.querySelector('.foc-trick')!;
+    for (let i = 0; i < 25; i++) { game.state.car!.vel[2] = 12; pictures(1); }
+    expect(sign.classList.contains('is-in'), car).toBe(true); expect(trick.parentNode).toBeTruthy();
+    host.resetCar(); pictures(2); expect(sign.classList.contains('is-in'), car).toBe(false);
+    expect(root.querySelector('.foc-trick')).toBe(trick); host.quit();
+  }
+});
+
 test('all seven words work without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
   for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot'].entries()) {
