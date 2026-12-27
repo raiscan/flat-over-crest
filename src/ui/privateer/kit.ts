@@ -49,7 +49,7 @@ export class Rows {
       const i = this.lines.length, chev = (dir: -1 | 1) => { const b = h('button', 'chev', icon(dir < 0 ? 'left' : 'right')); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); ctx.host.sound('move'); r.turn!(dir); }); return b; }, { ctx } = this;
       const el = h('div', `pv-row ${r.cls ?? ''}`, h('div', 'k', r.k, r.note ? h('small', '', r.note) : null), h('div', 'v', r.turn ? chev(-1) : null, r.v ?? null, r.turn ? chev(1) : null));
       if (this.hover) el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
-      el.addEventListener('click', () => { this.focus(i); if (this.hover) { ctx.host.sound('select'); this.on.ok(r); } });
+      el.addEventListener('click', () => { this.focus(i); if (this.hover || (r.ok && !r.card)) { ctx.host.sound('select'); this.on.ok(r); } });
       this.lines.push(r); this.els.push(el); this.el.appendChild(el);
     }
     const same = this.lines.findIndex(l => l.id === was); this.el.scrollTop = scroll; this.focus(same >= 0 ? same : Math.min(at, Math.max(0, this.lines.length - 1)), false);
@@ -58,7 +58,9 @@ export class Rows {
   at(id?: string): void { const i = this.lines.findIndex(l => l.id === id); if (i >= 0) this.focus(i, false); }
   focus(i: number, sound = true): void {
     const n = this.lines.length; if (!n) return; i = (i + n) % n; if (sound && i !== this.index) this.ctx.host.sound('move'); this.index = i; this.els.forEach((e, k) => toggle(e, 'is-focus', k === i));
-    const el = this.els[i]!, box = this.el, top = el.offsetTop, room = box.clientHeight; if (i === 0) box.scrollTop = 0; else if (top < box.scrollTop + el.offsetHeight) box.scrollTop = Math.max(0, top - el.offsetHeight); else if (top + el.offsetHeight * 2 > box.scrollTop + room) box.scrollTop = top + el.offsetHeight * 2 - room;
+    const el = this.els[i]!, box = this.el, top = el.offsetTop, height = el.offsetHeight, room = box.clientHeight;
+    const edge = Math.min(height, Math.max(0, (room - height) / 2));
+    box.scrollTop = i === 0 ? 0 : Math.max(0, Math.min(top - edge, Math.max(box.scrollTop, top + height + edge - room)));
     this.on.focus?.(this.lines[i]!);
   }
   nav(input: NavInput): boolean {

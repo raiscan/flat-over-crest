@@ -4,12 +4,12 @@ import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { cross, deal, measure, onPlate, type Body, type Spot } from '../../src/gfx/wrap.ts';
 import { HERO, OUTLINE, SCATTERED, apart, isScattered, tones, type RGB, type Tone } from '../../src/shared/stickers.ts';
 
-const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'trophee', 'dorata', 'fubuki', 'oni', 'bock', 'chaperone'];
+const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'trophee', 'dorata', 'fubuki', 'oni', 'bock', 'blur', 'passe', 'curvy', 'chaperone'];
 type Plate = { name: string; u: number; v: number; width: number; height: number; angle: number };
 /** the panel is a good deal wider than the digits, less so round the large ones on the roof. On the car the print shows how far it goes; here nobody reads it */
 const onPanel = (plates: Plate[], u: number, v: number, rim = 0) => plates.some(q => onPlate([q], u, v, (q.width > 0.07 ? 1.35 : 1.9) - rim));
 /** some tools count v from the bottom. On the car the print shows which do; these count from the top */
-const FROM_TOP: CarId[] = ['tarn', 'dorata', 'midge', 'gale', 'peregrine', 'chaperone'];
+const FROM_TOP: CarId[] = ['tarn', 'dorata', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'chaperone'];
 async function car(id: CarId) {
   const nodes: Node[] = parseGLB(await Bun.file(`${DIR}${id}/car_lod2.glb`).arrayBuffer()); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, '');
   const plates = (await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[]).map(q => FROM_TOP.includes(id) ? q : { ...q, v: 1 - q.v, angle: -q.angle }); return { nodes, plates, taken: (u: number, v: number) => onPanel(plates, u, v) ? 2 : 0 };
@@ -73,4 +73,43 @@ test('three colours that are alike still make a pattern one can see', () => {
     const [a, b, c] = tones(all[0]!, all[1]!, all[2]!); expect(a).toEqual(all[0]!); expect(apart(a, b)).toBeGreaterThan(0.3); expect(apart(a, c)).toBeGreaterThan(0.3); expect(apart(b, c)).toBeGreaterThan(0.3);
   }
   expect(tones(white, red, black)).toEqual([white, red, black]); // and what the player chose stays whenever it can
+});
+
+/** The number has to be visible even over the rubbing strips. Shoot through the paint from the side.
+ * First find its height and station from the chart, then the outside trim at that height and station. */
+const atTriangle = (a: Float32Array, stride: number, i: number, j: number, k: number, x: number, y: number) => {
+  const start = (t: number) => t * stride + stride - 2;
+  const u = start(i), v = start(j), w = start(k);
+  const bx = a[v] - a[u], by = a[v + 1] - a[u + 1], cx = a[w] - a[u], cy = a[w + 1] - a[u + 1];
+  const det = bx * cy - by * cx;
+  if (Math.abs(det) < 1e-10) return;
+  const b = ((x - a[u]) * cy - (y - a[u + 1]) * cx) / det, c = ((y - a[u + 1]) * bx - (x - a[u]) * by) / det;
+  if (b >= 0 && c >= 0 && b + c <= 1) return (p: Float32Array, axis: number) => (1 - b - c) * p[3 * i + axis] + b * p[3 * j + axis] + c * p[3 * k + axis];
+};
+
+for (const id of ['chaperone', 'blur', 'passe', 'curvy'] as const) test(`${id}: both door numbers clear the trim at every distance`, async () => {
+  const plates = await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[];
+  for (const file of ['car', 'car_lod1', 'car_lod2']) {
+    const nodes = parseGLB(await Bun.file(`${DIR}${id}/${file}.glb`).arrayBuffer());
+    const trim = nodes.flatMap(n => n.parts.filter(p => p.material === 'trim').map(p => ({ p, at: n.translation })));
+    for (const side of [-1, 1]) {
+      const plate = plates.find(p => p.name === (side < 0 ? 'door_left' : 'door_right'))!;
+      const door = nodes.find(n => n.name === (side < 0 ? 'door_FL' : 'door_FR'))!, paint = door.parts.find(p => p.material === 'paint')!;
+      for (const row of [-.44, 0, .44]) {
+        const { index: ix, position } = paint;
+        let hit = false;
+        for (let t = 0; t < ix.length; t += 3) {
+          const sample = atTriangle(paint.uv!, 2, ix[t], ix[t + 1], ix[t + 2], plate.u, plate.v + row * plate.height);
+          if (!sample) continue;
+          const [x, y, z] = door.translation.map((origin, i) => origin + sample(position, i));
+          for (const { p, at } of trim) for (let j = 0; j < p.index.length; j += 3) {
+            const depth = atTriangle(p.position, 3, p.index[j], p.index[j + 1], p.index[j + 2], y - at[1], z - at[2]);
+            if (depth) expect(side * (depth(p.position, 0) + at[0] - x), file + ' ' + plate.name).toBeLessThan(.001);
+          }
+          hit = true; break;
+        }
+        expect(hit).toBe(true);
+      }
+    }
+  }
 });

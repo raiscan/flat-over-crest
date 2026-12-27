@@ -1,4 +1,4 @@
-import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HORN_KINDS, TYRES, WRAPS, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TYRES, WRAPS, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
 import { LEVELS } from '../shared/help.ts';
@@ -10,7 +10,7 @@ import { blendRotation, carPose, type RunTape, vehicleState } from './pose.ts';
 export const DEFAULTS: Settings = {
   quality: 'high', renderScale: 0, rayTracing: true, motionBlur: 0.25, cameraShake: 0.45, grain: true,
   help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, real: false, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
-  coDriver: 'rory', aloud: true, units: 'mph', camera: 'chase',
+  coDriver: 'rory', aloud: true, units: 'mph', instruments: 'car', satnav: 'car', camera: 'chase',
   car: 'vesper', metal: 0, number: 21, horn: 'own', rumble: true,
   cars: Object.fromEntries(CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
 };
@@ -67,6 +67,8 @@ export class Records {
     // there used to be one co-driver, who was there or not
     if (old?.coDriver === false) s.coDriver = 'off';
     if (!old?.help) s.help = OLD_LEVELS[old?.assist ?? -1] ?? s.help;
+    if (!INSTRUMENTS.includes(s.instruments)) s.instruments = 'car';
+    if (!NAVIGATION.includes(s.satnav)) s.satnav = 'car';
     if (!HELP_LEVELS.includes(s.help)) s.help = DEFAULTS.help;
     for (const id in s.aids) s.aids[id as AidId] = clamp(Math.round(s.aids[id as AidId]), 0, 4) as Aids[AidId];
     if (s.coDriver !== 'off' && (!CO_DRIVERS.includes(s.coDriver) || CO_DRIVER[s.coDriver].soon)) s.coDriver = DEFAULTS.coDriver;

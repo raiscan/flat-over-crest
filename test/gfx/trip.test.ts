@@ -13,6 +13,8 @@ test('behind the start line and behind the finish nothing runs backwards, and a 
   expect(tripSays('way', 4, -40, 5000, 0)).toBe(0); expect(tripSays('left', 5, -40, 5000, 0)).toBe(500); expect(tripSays('left', 5, 5120, 5000, 0)).toBe(0); expect(tripSays('way', 4, NaN, 0, 0)).toBe(0); expect(tripSays('way', 4, 1e7, 0, 0)).toBe(9999);
 });
 test('drums turn all the time, in tenths of a kilometre, and never backwards past the start', () => {
+  expect(tripRolls('life', 5, 1935, 10_001_234)).toBeCloseTo(12.34, 6);
+  expect(tripRolls('way', 5, 1935, 10_001_234)).toBeCloseTo(19.35, 6);
   expect(tripRolls('way', 5, 1935)).toBeCloseTo(19.35, 6); expect(tripRolls('life', 5, 1935)).toBeCloseTo(1267.35, 6); expect(tripRolls('way', 5, -20)).toBe(0); expect(tripRolls('way', 5, NaN)).toBe(0); expect(tripRolls('way', 5, 1e9)).toBeLessThan(1e5);
 });
 test('every figure fits into its place on the picture, and the two rows keep apart', () => {

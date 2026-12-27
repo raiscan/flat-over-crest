@@ -169,6 +169,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.85, intake: 1.08, jitter: 30, roughness: 0.03, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
     edge: 0.15, shrink: 0.432, pops: [[0.38, 0.02], [0.27, 0.12]], crack: 0.34, howl: [900, 130, 0.8, 0.8], cam: [5800, 5450, 0.55], level: 0.75,
   },
+  // A long inlet on a quiet four. With the windows down it carries a soft boom through the back of the cabin.
+  curvy: {
+    ...vesper, runners: [1.76, 1.62, 1.71, 1.58], transmission: [1.18, .81, 1.15, .84],
+    pulseMs: 5.86, riseMs: .42, decayMs: 1.13, reboundMs: 1.29, pipeMs: 6.13, shellMs: 2.15, pipeReflect: .57,
+    collectorDamping: .72, jitter: 45, roughness: .046, loadMs: 8, turbos: 0, mesh: .81, bass: .13, intake: 1.22,
+    pops: [[.25, .021], [.14, .17]], crack: .29, howl: [429, 79, .78, .27], edge: .18, level: .79,
+  },
   // Six cylinders out of an old ambulance and one long pipe under an empty tin box: they clatter, pull dully, and it drones.
   errand: {
     cylinders: 6, runners: [0.926, 1.21, 1.15, 1.03, 0.766, 1.41], transmission: [1.3, 0.6, 1.14, 0.66, 1.4, 0.54],
@@ -198,6 +205,20 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pulseMs: 5.4, pressureScale: 1.02, riseMs: 0.28, decayMs: 1.05, reboundMs: 1.2, pipeMs: 3.4, shellMs: 1.6, pipeReflect: 0.3,
     collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
     pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
+  },
+  // A short manifold feeding one turbine. A little whistle through the bulkhead and a hollow bark on the overrun.
+  blur: {
+    ...vesper, runners: [1.17, 1.04, 1.15, 1.08], transmission: [1.09, .96, 1.04, .98],
+    pulseMs: 5.43, pressureScale: 1.09, riseMs: .44, decayMs: 1.35, reboundMs: .95, pipeMs: 5.02, shellMs: 1.71,
+    pipeReflect: .57, collectorDamping: .76, intake: .87, jitter: 53, roughness: .056, loadMs: 5, spoolMs: 112, turbos: 1,
+    mesh: 1.13, bass: .25, edge: .34, pops: [[.59, .04], [.25, .16]], crack: .74, howl: [725, 145, .62, .48], level: .82,
+  },
+  // Four quick knocks at idle. The small turbine takes the edge off them as it spins up.
+  passe: {
+    ...diesel, runners: [1.1, 1.12, .97, 1.09], transmission: [1.05, .98, 1.06, .92],
+    pulseMs: 7.4, riseMs: .061, decayMs: 1.14, reboundMs: 2.01, pipeMs: 6.96, shellMs: 2.02, pipeReflect: .46,
+    collectorDamping: .72, jitter: 36, roughness: .11, loadMs: 10, spoolMs: 89, mesh: .83, bass: .16,
+    whistle: [430, 2110, .055, 390, 1100], howl: [263, 60, .62, .17], edge: .37, rattle: 4.9, level: .84,
   },
   // High cams and a pair of wide mouths beside the driver.
   chaperone: {

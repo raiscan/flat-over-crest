@@ -30,7 +30,8 @@ export function tripSays(says: Says, figures: number, s: number, long: number, c
 }
 
 /** how far the drums have turned: tenths of a kilometre and what lies between them, for a drum never clicks from one figure to the next */
-export const tripRolls = (says: Says, figures: number, s: number): number => Math.min(10 ** figures - 0.01, (Math.max(0, s || 0) + (says === 'life' ? 124800 : 0)) / 100);
+export const tripRolls = (says: Says, figures: number, s: number, odometer?: number): number =>
+  says === 'life' && odometer !== undefined ? odometer / 100 % 10 ** figures : Math.min(10 ** figures - 0.01, (Math.max(0, s || 0) + (says === 'life' ? 124800 : 0)) / 100);
 
 const linear = (c: number) => ((c /= 255) <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** everything the shader needs that never changes: uTripAt and uTripInk, 2 and 4 times four numbers. `layer`: where the picture of the dials lies in the pile of the car's pictures */

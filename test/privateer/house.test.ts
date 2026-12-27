@@ -154,7 +154,7 @@ test('with a car and too little money the map knows something that can be paid: 
 test('what stands on a card is true: what a new part puts right, what the scrutineer misses before what there is to win, and no key for a grey button', async () => {
   const { book } = host.privateer, card = () => root.querySelectorAll('.pv-card').filter(e => { let up: El | null = e; while (up && up !== root) { if (up.classList.contains('is-out')) return false; up = up.parentNode; } return !!up; }).at(-1)!.textContent, rows = () => root.querySelectorAll('.pv-row').map(e => e.textContent), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = rows().findIndex(t => t.startsWith(label)); if (want < 0) throw new Error(`no row says ${label}: ${rows()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); };
   switchOn(); press('Career'); buy(); const m = book.motor!; m.ills = { engine: 0.7, exhaust: 0.6, clutch: 0.2 }; m.known = ['engine', 'exhaust']; m.parts = {}; book.money = 1e5; for (const l of LEVELS.slice(0, 3)) for (const { id } of l.tests) (book as any).done.add(id); (book as any).signed = { l: 2, c: 2 }; soon('nr'); key('back'); press('Career'); visit('Garage');
-  to('Clutch'); expect(card()).toContain('Not a fault yet'); expect(card()).not.toContain('rivets'); to('Tired engine'); expect(card()).toContain('piston rings'); visit('Tuning'); to('Engine'); expect(card()).toContain('Also puts right: blowing exhaust.'); const [, bhp] = /Power.*?\u2192\s*(\d+ bhp)/.exec(card())!; key('ok', 'ok'); if (!m.parts.engine) key('ok'); expect(m.parts.engine).toBe(1); expect(Object.keys(m.ills)).toEqual(['engine', 'clutch']); expect(card()).toContain(`Power${bhp}`); expect(card()).toContain('Also puts right: tired engine.');
+  to('Clutch'); expect(card()).toContain('Not a fault yet'); expect(card()).not.toContain('rivets'); to('Tired engine'); expect(card()).toContain('piston rings'); visit('Tuning'); to('Engine'); expect(card()).toContain('Also puts right: blowing exhaust.'); const [, bhp] = /Power.*?\u2192\s*(\d+ bhp)/.exec(card())!; key('ok', 'ok'); if (!m.parts.engine) key('ok'); expect(m.parts.engine).toBe(1); expect(Object.keys(m.ills)).toEqual(['engine', 'clutch']); expect(card()).toContain(`Power${bhp}`); key('right'); expect(card()).toContain('Also puts right: tired engine.');
   key('back'); visit('Calendar'); const { rally } = LEVELS[2]!; to(rally.name); expect(card().indexOf('Roll cage')).toBeGreaterThan(0); expect(card().indexOf('Roll cage')).toBeLessThan(card().indexOf('1st')); for (const g of ['guard', 'cage', 'harness', 'extinguisher'] as const) m.parts[g] = 1; visit('Calendar'); to(rally.name); expect(card().indexOf('Roll cage')).toBeGreaterThan(card().indexOf('1st')); expect(text()).toContain('Do it'); book.money = 20; visit('Calendar'); to(rally.name); expect(card()).toContain('short'); expect(text()).not.toContain('Do it'); book.money = 1e5;
   delete m.ills.exhaust; delete m.ills.sills; for (const [units, says] of [['mph', '0 to 60 mph'], ['kmh', '0 to 100 km/h']] as const) { host.setSettings({ ...host.getSettings(), units }); visit('Calendar'); to(rally.name); key('ok'); to('What there is to win'); expect(card()).toContain(says); expect(card()).toContain('1st'); key('back'); } expect(errors).toEqual([]);
 });
@@ -293,4 +293,23 @@ test('the map without graphics: a turn and back, future flags, a local sprint an
   key('ok'); expect(tab()).toBe('calendar'); expect(book.sprint.road.place).toBe('glen'); expect(row()).toContain('Round 1');
   key('down', 'ok'); expect(book.sprint.road.id).toBe(sprint.road.id); expect(book.club).toBeNull();
   expect([book.money, book.week, book.event]).toEqual([money, week, null]); expect(errors).toEqual([]);
+});
+
+test('another window sold the car while it was out on a test', async () => {
+  switchOn(); press('Career'); await toTheStart();
+  const b = new Privateer(() => later.localStorage); b.retire(); b.sell(b.motor!); elsewhere(); game.finish();
+  expect(screen()).toBe('privateer'); expect(text()).toContain('did not count');
+  const c = new Privateer(() => later.localStorage);
+  expect(c.money).toBe(b.money); expect(c.motors).toHaveLength(0); expect(c.week).toBe(1);
+});
+
+test('a late job before the final costs a grid place, without a time penalty', () => {
+  const { book } = host.privateer; switchOn(); press('Career'); buy(); book.motor!.ills = {}; book.money = 500; soon('x');
+  book.enter('cross', 'l'); book.drive();
+  const road = { time: 40, bumps: 0, jump: 0, speed: 0, flicks: 0 }, toll = { ills: {}, side: 1 as const, metres: 600, spilt: 0, blame: {} };
+  book.finish(road, toll); const e = book.event!; e.heat = 1; e.service!.spent = book.cross.cls.minutes;
+  key('back'); press('Career'); key('up', 'ok');
+  expect(text()).toContain('Last row of the grid. Still?'); expect(text()).not.toContain('s on the road. Still?');
+  expect(book.grid).toBe(1); key('ok'); expect(book.grid).toBe(5);
+  book.drive(); expect(book.finish(road, toll)?.late).toBe(0);
 });

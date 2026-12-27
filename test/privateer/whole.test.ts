@@ -20,7 +20,7 @@ for (const [i, cls] of CLASSES.entries()) test.skipIf(!some.includes(cls.id))(`$
   const level = LEVELS[i]!, { roads } = level.rally, { id, year, parts } = BRING[cls.id]!, paint = { primary: '#a3342b', secondary: '#a3342b', accent: '#a3342b' };
   kept.set('foc.v1.privateer', JSON.stringify({ on: true, begun: true, seed: 77, week: 9, money: 30000, motors: [{ id, year, parts, miles: 60000, paint, ills: {}, known: [], paid: 900, side: 1 }], chosen: 0, done: LEVELS.slice(0, i + 1).flatMap(l => l.tests.map(t => t.id)), signed: Object.fromEntries(CLASSES.slice(0, i).map(c => [c.id, 2])) }));
   elsewhere(); const { book } = host.privateer; press('Career'); expect(book.open).toBe(i + 1); expect(checks(cls, book.motor!).filter(c => !c.ok)).toEqual([]); while (book.bar('rally', level.rally.id) === 'date') book.week++;
-  const { week } = book, advertised = book.prizes('rally', level.rally.id), car = book.motor!, rack = (car.parts.tyres ?? 0) >= 2;
+  const { week } = book, prizes = book.prizes('rally', level.rally.id), car = book.motor!, rack = (car.parts.tyres ?? 0) >= 2;
   if (rack) book.setup(car, { tyres: suits(roads[0]!).tyres });
   expect(book.enter('rally', level.rally.id)).toBeTruthy(); play.real = true; let all = 0;
   for (const [n, spec] of roads.entries()) {
@@ -37,6 +37,7 @@ for (const [i, cls] of CLASSES.entries()) test.skipIf(!some.includes(cls.id))(`$
       }
     }
   }
-  const { prize, purist, patron, place } = results.at(-1)!.privateer!.rally!; expect(place).toBeLessThan(6); expect(prize).toBe(advertised[place - 1]!); expect(text()).toContain('In the tin'); expect(text()).toContain(`\u00a3${(30000 - cls.entry + prize + purist + patron).toLocaleString('en-GB')}`);
+  expect(all / roads.reduce((sum, spec) => sum + REF[spec.id]![i]!, 0)).toBeWithin(0.85, 1.15);
+  const { prize, purist, patron, place } = results.at(-1)!.privateer!.rally!; expect(place).toBeLessThan(6); expect(prize).toBe(prizes[place - 1]!); expect(text()).toContain('In the tin'); expect(text()).toContain(`\u00a3${(30000 - cls.entry + prize + purist + patron).toLocaleString('en-GB')}`);
   expect([book.week, book.event, book.money]).toEqual([week + 1, null, 30000 - cls.entry + prize + purist + patron]); expect(book.signatures(cls)).toBe(1); expect(book.motor!.miles).toBeGreaterThan(60000); expect(ill(book.motor!, 'tyres')).toBeGreaterThan(0); expect(errors).toEqual([]); press('Home'); expect(screen()).toBe('privateer');
 }, 120000);

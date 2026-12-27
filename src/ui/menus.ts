@@ -1,8 +1,8 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CARS, CAR_SPEC, DIAL, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
-import type { NavInput, PadSigns } from './types.ts';
+import type { NavInput, PadSigns, RaceInfo } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
 import { css } from './css.ts';
 import { PurseTag } from './cups.ts';
@@ -11,6 +11,8 @@ import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, dist
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
 import { shield, type Series } from './shields.ts';
 import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } from './glyphs.ts';
+import { FACES, SATNAV } from './hud/scales.ts';
+import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
 import { wonIn } from '../shared/career.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
@@ -62,6 +64,17 @@ export const MENUS_CSS = css`
 .foc-pause .clock .t { font: 600 120u/1 'FOC Cond', sans-serif; margin-top: 12u; }
 
 /* ---------- options, random, garage */
+.foc-options.driving .foc-row { height: 55u; }
+.foc-screen.is-in.foc-options.driving .foc-note { color: var(--ink); text-shadow: 0 1u 5u #000; animation-delay: 60ms; }
+.foc-options .sample { position: absolute; left: 1010u; top: 320u; width: 620u; pointer-events: none; }
+.foc-options .sample .foc-face { height: 315u; }
+.foc-options .sample .foc-label { text-align: center; font-size: 25u; color: var(--ink); margin-top: 16u; text-shadow: 0 2u 6u black; }
+.foc.compact .foc-options.driving .foc-row { height: 37u; }
+.foc.compact .foc-options.driving .col { width: 700u; }
+.foc.compact .foc-options.driving .foc-note { left: 760u; top: 44u; width: 454u; }
+.foc.compact .foc-options .sample { left: 760u; top: 226u; width: 446u; }
+.foc.compact .foc-options .sample .foc-face { height: 227u; }
+.foc.compact .foc-options .sample .foc-label { margin-top: 5u; font-size: 21u; }
 .foc-page .col { position: absolute; left: 0; top: 112u; width: 900u; }
 .foc-page .col.narrow { width: 780u; }
 .foc-page .title { margin: 6u 0 30u; }
@@ -327,8 +340,9 @@ export class OptionsScreen implements Screen {
   private prompts: Prompts;
   private tab = 0;
   private armed = false;
+  private sample = new Sample();
   /** asked for the grown-up career, and shown a sum */ private grown = false;
-  constructor(private ctx: Ctx) {
+  constructor(private ctx: Ctx, private installed?: () => RaceInfo['dials']) {
     const S = () => ctx.settings();
     const set = ctx.change;
     const vol = (key: keyof Settings['volumes'], label: string, help?: string): FormRow => ({
@@ -359,9 +373,13 @@ export class OptionsScreen implements Screen {
       drivingHelp, kinds,
       { label: 'Gears', help: 'Automatic changes gear for you.', value: () => (S().autoGears ? 'Automatic' : 'By hand'), step: () => set(x => { x.autoGears = !x.autoGears; }) },
       partner,
-      { label: 'Speed in', value: () => (S().units === 'mph' ? 'Miles an hour' : 'Kilometres an hour'), step: () => set(x => { x.units = x.units === 'mph' ? 'kmh' : 'mph'; }) },
+      { label: 'Speed in', value: () => (S().units === 'mph' ? 'Miles an hour' : 'Kilometres an hour'), step: () => set(x => { x.units = x.units === 'mph' ? 'kmh' : 'mph'; this.sample.show(x, this.installed?.()); }) },
       { label: 'Camera', help: 'Where you watch from while driving.', value: () => CAMERA_NAME[S().camera], step: d => set(x => { x.camera = cycle(CAMERAS, CAMERAS.includes(x.camera) ? x.camera : 'chase', d); }) },
       { label: 'Ghost car', help: 'Your best run drives along, see-through.', value: () => onOff(ghostOn()), step: () => wantGhost(!ghostOn()) },
+      { label: 'Instruments', help: 'Choose your clocks. The scale always fits the engine.', value: () => FACES[S().instruments ?? 'car'],
+        step: d => set(x => { x.instruments = cycle(INSTRUMENTS, x.instruments ?? 'car', d); this.sample.show(x, this.installed?.()); }) },
+      { label: 'Satnav', help: 'Show a map beside the clocks. On a circuit you can see the other cars too.', value: () => SATNAV[S().satnav ?? 'car'],
+        step: d => set(x => { x.satnav = cycle(NAVIGATION, x.satnav ?? 'car', d); }) },
       { label: 'Rumble', help: 'The controller shakes with the road.', value: () => onOff(S().rumble), step: () => set(x => { x.rumble = !x.rumble; }) },
     ];
     const sound: FormRow[] = [
@@ -403,7 +421,7 @@ export class OptionsScreen implements Screen {
     });
     this.prompts = new Prompts(ctx);
     this.el = h('div', 'foc-screen foc-page foc-options', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Options'), h('div', 'col', bar, this.holder), this.prompts.el));
+      h('div', 'foc-safe', pageHead('Options'), h('div', 'col', bar, this.holder), this.sample.el, this.prompts.el));
     this.show(0);
     this.refresh();
   }
@@ -423,7 +441,10 @@ export class OptionsScreen implements Screen {
     const f = this.tabs[this.tab].form;
     f.update();
     add(this.holder, [f.el, f.note]);
+    toggle(this.el, 'driving', this.tab === 1);
+    if (this.tab === 1) this.sample.show(this.ctx.settings(), this.installed?.()); else this.sample.hide();
   }
+  leave(): void { this.sample.hide(); }
   refresh(): void {
     this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'tabL', label: 'Page' }, { nav: 'tabR', label: 'Page' }, { nav: 'back', label: 'Back' }]);
   }

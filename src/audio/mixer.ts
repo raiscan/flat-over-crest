@@ -10,6 +10,8 @@ import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyre
 import { OtherCar } from './other';
 import type { VoicePiece } from './voice';
 
+/** The two vans and the taxi have a different motor in the career. The estate always burns diesel. */
+const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.diesel && id !== 'passe' ? 'diesel' : id;
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
 const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole'];
@@ -35,6 +37,7 @@ const carSound: Record<CarId, CarSound> = {
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },
   bogey: { cabinHz: 1480, cabinTail: 0.66, tail: 1.02, body: 1.04, outsideHz: 5400, free: true, lever: 1.12 },
   citizen: { cabinHz: 2050, cabinTail: 0.68, tail: 0.96, body: 1.05, outsideHz: 10000, free: true, lever: 1.14 },
+  curvy: { cabinHz: 1620, cabinTail: 0.81, tail: 0.98, body: 1.13, outsideHz: 7190, free: true, lever: 1.07 },
   errand: { cabinHz: 2300, cabinTail: 0.82, tail: 1.05, body: 1.06, outsideHz: 8600, free: true, lever: 0.86 },
   dripper: { cabinHz: 2100, cabinTail: 0.84, tail: 1.08, body: 1.08, outsideHz: 8300, free: true, lever: 0.86 },
   teatime: { cabinHz: 1700, cabinTail: 0.74, tail: 1.02, body: 1, outsideHz: 6000, free: true, lever: 1.05 },
@@ -43,6 +46,8 @@ const carSound: Record<CarId, CarSound> = {
   gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
   peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },
   biscuit: { cabinHz: 2250, cabinTail: 0.6, tail: 0.96, body: 1.12, outsideHz: 8600, free: true, lever: 1.26 },
+  blur: { cabinHz: 1790, cabinTail: 0.77, tail: 1.1, body: 1.08, outsideHz: 7540, lever: 1.1 },
+  passe: { cabinHz: 1300, cabinTail: 0.78, tail: 1.05, body: 1.16, outsideHz: 6030, lever: 1.08 },
   chaperone: { cabinHz: 1980, cabinTail: 0.64, tail: 1.03, body: 1.08, outsideHz: 8050, free: true, lever: 1.18 },
   flatpack: { cabinHz: 1180, cabinTail: 0.72, tail: 1.06, body: 0.98, outsideHz: 6600, lever: 0.92 },
   cricket: { cabinHz: 7000, cabinTail: 0.8, tail: 0.92, body: 1, outsideHz: 10500, free: true, ground: 1.15, lever: 1.35 },
@@ -198,7 +203,7 @@ export class RallyAudio {
   }
 
   /** the engine that is heard */
-  private get voice(): EngineId { return this.own?.diesel ? 'diesel' : this.carId; }
+  private get voice(): EngineId { return voiceOf(this.carId, this.own); }
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
@@ -584,7 +589,7 @@ export class RallyAudio {
       this.standing = null; this.fire = input.rpm = 0; engine?.update(input, time); engine?.setCar(this.voice, time);
       return;
     }
-    engine?.setCar(own?.diesel ? 'diesel' : id, time);
+    engine?.setCar(voiceOf(id, own), time);
     input.note = own?.note ?? 0;
     if (id !== this.standing) {
       if (!this.standing && this.score) level(this.score.gain.gain, 0.4, time, 0.12);

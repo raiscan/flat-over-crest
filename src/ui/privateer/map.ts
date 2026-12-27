@@ -130,16 +130,21 @@ export class MapPage implements Page, Visit {
       const hidden = this.near && (x < left || x > innerWidth || top < high - gap || top > low + gap);
       toggle(el, 'beyond', hidden); if (hidden) { l.half = 0; continue; }
       // Make room for two clubs on the same land. Do not read back layout during the glide.
-      l.half = ((l.far && l.spot.land === 'mainland' ? 14 : el.textContent!.length) * (compact ? 4.8 : 5.6) + (compact ? 11 : 19)) * unit;
+      const two = l.far && l.spot.land === 'mainland', crest = !l.far && l.spot.kind === 'dealer';
+      l.half = ((two ? 14 : el.textContent!.length) * (compact ? 5.5 : 6.4) + (compact ? 12 : 19) + (crest ? 14 : 0)) * unit;
       l.x = Math.max(left + l.half, Math.min(x, innerWidth - 10 * unit - l.half));
       // Leave the lower right corner clear for the button, including the brass rim of the label.
       const floor = l.x + l.half > innerWidth - unit * (compact ? 235 : 310) ? low - 37 * unit : low;
-      l.top = Math.max(high, Math.min(top, floor));
+      // Try both ways. Passing a second sign may put us back over the first.
+      let up = Math.max(high, Math.min(top, floor)), down = up;
       for (let j = 0; j < i; j++) {
         const t = this.labels[j];
-        if (t.show && t.half && Math.abs(l.x - t.x) < l.half + t.half && Math.abs(l.top - t.top) < gap)
-          l.top = t.top > high + gap && (l.top < t.top || t.top + gap > floor) ? t.top - gap : t.top + gap;
+        if (!t.show || !t.half || Math.abs(l.x - t.x) >= l.half + t.half) continue;
+        const room = gap + (two || (t.far && t.spot.land === 'mainland') ? 13 * unit : 0);
+        if (Math.abs(up - t.top) < room - 0.1) { up = t.top - room; j = -1; }
+        if (Math.abs(down - t.top) < room - 0.1) { down = t.top + room; j = -1; }
       }
+      l.top = up >= high && (down > floor || top - up <= down - top) ? up : Math.min(down, floor);
       el.style.transform = `translate(${l.x.toFixed(1)}px,${l.top.toFixed(1)}px) translate(-50%,-50%)`;
     }
   }

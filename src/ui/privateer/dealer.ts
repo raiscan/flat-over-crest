@@ -5,10 +5,10 @@ import { ROOM, lineOf, type PrivateCar } from '../../shared/privateer/cars.ts';
 import { CLASSES, NEED, checks } from '../../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, WEAR_WORD, canHave } from '../../shared/privateer/faults.ts';
 import { MAKERS, carsOf, crest, makerOf, type Maker } from '../../shared/privateer/makers.ts';
-import { GROUNDS, mile, called, cost, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
+import { mileage, GROUNDS, mile, called, cost, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, colourOf } from '../../shared/privateer/paint.ts';
 import { COVER, EXCESS, dealer, forecourt, listPrice, quote, rebuilt, type Offer } from '../../shared/privateer/paper.ts';
-import { groupOf, partPrice } from '../../shared/privateer/parts.ts';
+import { groupOf } from '../../shared/privateer/parts.ts';
 import type { PromptDef } from '../core.ts';
 import { Crossbar, type Shelf } from '../crossbar.ts';
 import { css } from '../css.ts';
@@ -21,7 +21,6 @@ const button = (cls: string, act: () => void, ...kids: Child[]) => {
   const b = h('button', cls, ...kids); b.type = 'button'; b.addEventListener('click', act); return b;
 };
 const figure = (what: string, value: string, cls = '') => h('div', 'dl-figure ' + cls, h('span', '', what), h('b', '', value));
-const miles = (m: Motor) => `${m.miles.toLocaleString('en-GB')} miles`;
 const kind = (o: Offer) => o.used ? 'Second-hand' : rebuilt(o.motor.id) ? 'Works rebuild' : 'New';
 const speak = (m: Maker, n: number) => h('div', 'dl-said', `“${m.says[n]}”`, h('b', '', m.seller));
 const key = () => s('svg', { viewBox: '0 0 120 72', 'aria-hidden': 'true', class: 'dl-key' },
@@ -73,7 +72,7 @@ export class DealerPage implements Page {
       const ids = this.used ? forecourt(m, book.seed, book.week) : carsOf(m);
       return { id: m.name, name: m.name, from: book.motor?.id, mark: crest(m), tiles: ids.map(id => {
         const o = this.ticket(id); this.stock.set(id, o);
-        return { id, name: CAR_SPEC[id].name, note: this.used ? `${o.motor.year} · ${miles(o.motor)}` : kind(o),
+        return { id, name: CAR_SPEC[id].name, note: this.used ? `${o.motor.year} · ${mileage(o.motor, this.sh.ctx.settings().units)}` : kind(o),
           mark: book.gone(o) ? 'Sold' : pounds(o.price), face: () => this.photo(id) };
       }) };
     }).filter(s => s.tiles.length);
@@ -171,7 +170,7 @@ export class DealerPage implements Page {
     const { m, maker } = this, l = lineOf(m.id), bad = troubles(m);
     const state = bad.length ? listed(bad.map(f => called(m, f))) : 'No faults';
     add(this.body, [
-      h('div', 'dl-meta', `${m.year}   /   ${miles(m)}   /   ${colourOf(m.paint)}`),
+      h('div', 'dl-meta', `${m.year}   /   ${mileage(m, this.sh.ctx.settings().units)}   /   ${colourOf(m.paint)}`),
       h('div', 'dl-numbers', h('b', '', this.power(l.kw)), h('b', '', `${l.kg.toLocaleString('en-GB')} kg`)),
       this.gone ? h('p', '', 'Somebody has the keys. Another lot on Saturday.') : this.used ?
         h('p', bad.length ? 'dl-problem' : '', state, h('span', 'dl-long', '. Four weeks’ cover.')) :
@@ -187,9 +186,9 @@ export class DealerPage implements Page {
     const field = pull < 60 ? 'Keep it rolling. Every slow corner costs you up the next hill.' : pull < 110 ? 'On a tight rallycross lap the start matters more than top speed.' : 'Plenty for the long straights. Feed it in gently out of a loose bend.';
     const cover = (['engine', 'clutch', 'synchros', 'dampers', 'wiring'] as const).filter(f => canHave(id, f)).map(f => f === 'wiring' ? 'electrics' : f);
     const guard = groupOf(id, 'guard').name, need = checks(CLASSES[2]!, m).filter(c => !c.ok);
-    const national = need.reduce((v, c) => { const { part, fault } = NEED[c.id]; return v + (part ? partPrice(id, part, 1) : cost(m, fault!)); }, 0);
+    const national = need.reduce((v, c) => { const { part, fault } = NEED[c.id]; return v + (part ? this.sh.book.priceOf(m, part, 1) : cost(m, fault!)); }, 0);
     add(this.body, [
-      h('div', 'dl-meta', `${m.year}   /   ${miles(m)}   /   ${colourOf(m.paint)}`),
+      h('div', 'dl-meta', `${m.year}   /   ${mileage(m, this.sh.ctx.settings().units)}   /   ${colourOf(m.paint)}`),
       ...bad.map(f => figure(`${called(m, f)} · ${WEAR_WORD(ill(m, f))}`, pounds(cost(m, f)), 'fault')),
       bad.length ? null : h('p', '', !this.used && rebuilt(id) ? `Rebuilt by the works to the drawings from ${m.year}. No faults.` : 'No faults on the ticket.'),
       worn.length ? h('p', '', `Wear on ${listed(worn.map(f => called(m, f).toLowerCase()))}.`) : null,
@@ -201,7 +200,7 @@ export class DealerPage implements Page {
       ...(times[0] ? [h('p', 'dl-small', 'The club tried a sound one over three roads. Seconds to the mile.'),
         ...GROUNDS.map((ground, i) => figure(capital(ground), `${times[i]!.toFixed(1)} s`))] : []),
       h('p', '', `Ready for Novice. Club needs a ${guard.toLowerCase()}. Road tyres suit tarmac. On loose ground fit gravel tyres, on snow use studs.`),
-      figure(guard, pounds(partPrice(id, 'guard', 1))), figure('Gravel wheels and tyres', pounds(partPrice(id, 'tyres', 1))),
+      figure(guard, pounds(this.sh.book.priceOf(m, 'guard', 1))), figure('Gravel wheels and tyres', pounds(this.sh.book.priceOf(m, 'tyres', 1))),
       figure('All the jobs for National', pounds(national)),
       h('p', '', this.used ? `A new one costs ${pounds(listPrice(id) - this.offer.price)} more.` : `At the gate we’d give ${pounds(dealer(m))} for it.`),
       speak(maker, 2), h('p', 'dl-small', maker.line),
@@ -216,9 +215,9 @@ export class DealerPage implements Page {
     add(this.body, [row('On gravel', CAR_SPEC[a.id].name, CAR_SPEC[b.id].name), row('Power', this.power(us.power), this.power(them.power)),
       row('Weight', `${Math.round(us.weight)} kg`, `${Math.round(them.weight)} kg`),
       row(`0 to ${speed}`, time(x.sprint), time(y.sprint)), row(`${speed} to rest`, length(x.stop), length(y.stop)),
-      row('Tyres', pounds(partPrice(a.id, 'tyres', 1)), pounds(partPrice(b.id, 'tyres', 1))),
+      row('Tyres', pounds(this.sh.book.priceOf(a, 'tyres', 1)), pounds(this.sh.book.priceOf(b, 'tyres', 1))),
       h('p', '', `Your ${nameOf(a.id)} as it stands today. We’d allow ${pounds(dealer(a))} for it.`),
-      h('p', 'dl-small', `The club measured both on gravel. A dash means it never reached ${speed}. Tyres are a set of gravel wheels at list price.`)]);
+      h('p', 'dl-small', `The club measured both on gravel. A dash means it never reached ${speed}. Tyres are a set of gravel wheels at this week’s price.`)]);
   }
   private paint(): void {
     const chips = h('div', 'dl-chips');
@@ -246,7 +245,7 @@ export class DealerPage implements Page {
     const condition = bad.length ? listed(bad.map(f => called(this.m, f))) : 'No faults';
     const arrow = (d: number) => button('', () => this.trade(d), d < 0 ? '‹' : '›');
     if (book.motor) this.body.appendChild(h('div', 'dl-change', arrow(-1), h('b', '', old ? `${this.exchange + 1}. ${CAR_SPEC[old.id].name} with parts` : 'No part exchange'), arrow(1)));
-    add(this.body, [old ? figure(`${old.year} · ${colourOf(old.paint)} · ${miles(old)}`, `−${pounds(dealer(old))}`) : null,
+    add(this.body, [old ? figure(`${old.year} · ${colourOf(old.paint)} · ${mileage(old, this.sh.ctx.settings().units)}`, `−${pounds(dealer(old))}`) : null,
       figure(due < 0 ? 'We pay you' : 'To pay', pounds(Math.abs(due)), 'total'), figure(short ? 'Short by' : 'Left in the tin', pounds(Math.abs(left)), short ? 'fault' : ''),
       h('p', 'dl-state', h('span', bad.length > 1 ? 'dl-long' : '', capital(colourOf(this.m.paint)), ' · '), condition, h('span', 'dl-long', ' · Collection today')),
       old ? h('p', 'dl-small dl-long', 'All parts fitted to the old car go with it.') : null,

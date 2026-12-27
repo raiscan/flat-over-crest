@@ -407,6 +407,26 @@ const changes: Record<CarId, Changes> = {
     },
     career: { torque: [43, 76, 114, 132, 141, 148, 165, 182, 181, 141] },
   },
+  // The front wheels lead. The greater their slip, the harder the coupling pulls the rear wheels along.
+  curvy: {
+    chassis: {
+      mass: 1420, front: .558, cg: .6, belly: .218, yawInertia: 2070, pitchInertia: 1930, rollInertia: 758,
+      spring: 35600, compression: 2940, rebound: 4320, antiRollFront: 10700, antiRollRear: 8100, droop: .16, bump: .149,
+      bumpRate: 181000, fastCompression: 12500, peakLoad: 55800, drag: .675, downforce: .1,
+    },
+    drive: {
+      idle: 980, launch: 3960, resume: 7270, shiftUp: 7030, shiftDown: 3920, shiftTime: .145,
+      speeds: [46, 63, 94, 127, 158, 193], torque: [104, 135, 171, 192, 211, 223, 231, 222, 149],
+      turboShare: 0, revRise: 15400, revFall: 10900, engineBrake: 42, blip: 5350,
+      rearShare: 0, centreLock: 14, axleLock: 10, inertia: 3.24, brake: 19400, frontBias: .583, handbrake: 12200, tc: [Infinity, 1.03, .95, .86],
+    },
+    tyres: { traction: 1.1, frontGrip: 1.01, rearGrip: 1.03 },
+    steering: { rate: 3.71, lock: .631 }, driver: { throttleGain: .41, braking: .58, brakePreview: .36 },
+    real: {
+      chassis: { front: .571 }, tyres: { loadSensitivity: .18, frontGrip: 1.045, rearGrip: 1.027 },
+      drive: { torque: [85, 118, 158, 181, 198, 215, 221, 204, 143], flywheel: .142 },
+    },
+  },
   // Three litres in front, nothing but air behind, and the back wheels push: long, lazy slides, and it leans like a boat.
   errand: {
     chassis: {
@@ -539,6 +559,46 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { ...slick, loadSensitivity: .06 }, steering: { rate: 4.6 }, driver: sharp,
     aero: { mode: 'wing', down: 1.58, drag: .205, at: -.1, fan: 700*9.81 },
+  },
+  // A short hatch with a great deal of pull through the steering. Both shafts drive the front wheels.
+  blur: {
+    chassis: {
+      mass: 1180, front: .615, cg: .465, belly: .178, yawInertia: 1620, pitchInertia: 1460, rollInertia: 494,
+      spring: 33900, compression: 2780, rebound: 3940, antiRollFront: 6900, antiRollRear: 10200,
+      fastCompression: 11500, peakLoad: 51000, drag: .54, downforce: .44,
+    },
+    drive: {
+      idle: 1150, launch: 3900, resume: 7350, shiftUp: 7170, shiftDown: 4310, shiftTime: .095,
+      speeds: [51, 73, 99, 128, 155, 182, 208], torque: [105, 162, 247, 340, 401, 394, 361, 319, 237],
+      turboShare: .41, boostStart: 2100, boostFull: 3560, spool: 6.3, revRise: 18200, revFall: 13300, engineBrake: 38, blip: 5400, bangs: true,
+      rearShare: 0, centreLock: 0, axleLock: 19, inertia: 2.6, brake: 17800, frontBias: .615, handbrake: 10800, tc: [Infinity, 1.02, .95, .86],
+    },
+    tyres: { traction: 1.16, frontGrip: 1.04, rearGrip: .985 }, steering: { rate: 4.25, lock: .599 },
+    driver: { throttleGain: .45, braking: .66, brakePreview: .25 },
+    real: {
+      chassis: { front: .625 }, tyres: { loadSensitivity: .18, frontGrip: 1.075, rearGrip: .993 },
+      drive: { torque: [75, 123, 223, 311, 369, 362, 333, 302, 216], flywheel: .12 },
+    },
+  },
+  // A long estate with the engine well forward. Time to change up when the needle passes four.
+  passe: {
+    chassis: {
+      mass: 1360, front: .614, cg: .489, belly: .181, yawInertia: 2020, pitchInertia: 1980, rollInertia: 611,
+      spring: 35100, compression: 2850, rebound: 3990, antiRollFront: 8700, antiRollRear: 9300,
+      bumpRate: 182000, fastCompression: 12200, peakLoad: 54000, drag: .47, downforce: .17,
+    },
+    drive: {
+      diesel: true, idle: 840, launch: 2420, resume: 4970, shiftUp: 4660, shiftDown: 2280, shiftTime: .135,
+      speeds: [38, 54, 83, 109, 138, 169, 205], torque: [108, 182, 365, 425, 395, 291, 154],
+      turboShare: .53, boostStart: 1450, boostFull: 2310, spool: 5.2, revRise: 11600, revFall: 8500, engineBrake: 49, blip: 3290,
+      rearShare: 0, centreLock: 0, axleLock: 11, inertia: 2.84, brake: 18700, frontBias: .612, handbrake: 11600, tc: [Infinity, 1.01, .94, .86],
+    },
+    tyres: { traction: 1.11, frontGrip: 1.01, rearGrip: .993 },
+    steering: { rate: 3.95, lock: .593 }, driver: { throttleGain: .428, braking: .62, brakePreview: .31 },
+    real: {
+      chassis: { front: .633 }, tyres: { loadSensitivity: .18, frontGrip: 1.045, rearGrip: .999 },
+      drive: { torque: [91, 157, 340, 395, 361, 267, 158], flywheel: .17 },
+    },
   },
   // Short, light, a live axle at the back. The sixteen-valve works engine comes alive above five thousand.
   chaperone: {

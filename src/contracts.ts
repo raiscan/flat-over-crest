@@ -347,6 +347,8 @@ export type SimEvent =
   | { type: 'scrape'; speed: number; pos: Vec3; surface: SurfaceId };
 
 export interface Vehicle {
+  /** Live instruments only. Off the driving state, so no part of a ghost or a replay needs to change. */
+  readonly gauges?: { kw: number; abs: boolean; tc: boolean; stability: boolean };
   readonly state: VehicleState;
   /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down. `fast`: already rolling at so many m/s */
   place(s: number, d?: number, again?: boolean, fast?: number): void;
@@ -435,7 +437,9 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
  *  banger every career begins with, a farm tractor, two quick little hatchbacks pulled by their front wheels, a white van and an ice-cream van, a round coupé whose spoiler pops up, one that runs on electricity, three very fast ones with fans that suck them onto the road, and seven for rallycross: a tiny hatchback, an estate that loses its parcels, a buggy, a market truck, a round one with its engine at the back, a taxi and a monster truck. Ghosts remember a car by its place in this list, so new ones go to the end. */
 const NORMAL = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine', 'biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'] as const;
 /** Cars sold only in the adult career have no place on the prize table or in a ghost. */
-export const DEALER_ONLY = ['chaperone'] as const;
+export const DEALER_ONLY = [
+  'curvy', 'passe', 'blur', 'chaperone',
+] as const;
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
@@ -510,6 +514,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   bull: { maker: 'Lambkin', name: 'The Bull', line: 'A farm tractor with a V8. The horse comes along for the ride.', wheelbase: 2.1, track: 1.5, radius: 0.42, tyre: 0.085, rear: [0.68, 0.19], size: [1.92, 2.1, 3.38], eye: [0, 1.72, 0.62], gaze: 1.5, pipes: [[-0.31, 1.98, -0.42], [0.31, 1.98, -0.42]], up: true, hook: [0, 0.46, 1.8], paint: 'colours', limit: 5800, works: { primary: '#1d1b1e', secondary: '#b8321f', accent: '#f0a21e' } },
   bogey: { maker: 'Folk', name: 'Bogey', line: 'Green, square and cheeky. The front wheels do all the work.', wheelbase: 2.47, track: 1.42, radius: 0.3, tyre: 0.0925, size: [1.69, 1.4, 3.98], eye: [0.345, 1.12, 0.17], pipes: [[-0.46, 0.24, 1.98]], paint: 'colours', limit: 7400, real: 7200, works: { primary: '#2c7a3f', secondary: '#1f2123', accent: '#d8352b' } },
   citizen: { maker: 'Honcho', name: 'Citizen', line: 'Light as a feather, and it sings all the way to the top.', wheelbase: 2.62, track: 1.47, radius: 0.31, tyre: 0.0975, size: [1.72, 1.37, 4.18], eye: [0.355, 1.09, 0.19], pipes: [[0.47, 0.24, 2.09]], paint: 'colours', limit: 8600, works: { primary: '#f1efe6', secondary: '#c3221f', accent: '#23242a' } },
+  curvy: { maker: 'Honcho', name: 'Curvy', line: 'The table in the boot is for when the road runs out.', wheelbase: 2.622, track: 1.5335, radius: 0.343, tyre: 0.1025, size: [1.75, 1.675, 4.52], eye: [0.335, 1.331, 0.13], pipes: [[0.484, 0.28, 2.088]], paint: 'colours', limit: 7500, works: { primary: '#be313f', secondary: '#fff2cd', accent: '#f7a125' } },
   errand: { maker: 'Wade', name: 'Errand', line: 'An empty white van, always late. Its tail likes to overtake.', wheelbase: 2.69, track: 1.6, radius: 0.33, tyre: 0.0975, size: [1.93, 2.0, 4.55], eye: [0.42, 1.6, -0.5], lid: [1.4, 1.42], pipes: [[-0.6, 0.3, 2.36]], paint: 'colours', limit: 6200, real: 5600, works: { primary: '#eceeea', secondary: '#2a2d31', accent: '#d9482b' } },
   dripper: { maker: 'Wade', name: 'Big Dripper', line: 'Ice cream in a hurry. The horn sings and the cone wobbles.', wheelbase: 2.69, track: 1.6, radius: 0.33, tyre: 0.0975, size: [1.98, 2.42, 4.75], top: 3.23, eye: [0.42, 1.6, -0.5], lid: [1.36, 1.42], pipes: [[-0.6, 0.3, 2.56]], paint: 'colours', limit: 6400, real: 5400, works: { primary: '#fff0d8', secondary: '#ee8fab', accent: '#78cbbb' } },
   teatime: { maker: 'Hollbach', name: 'Teatime', line: 'Low and neat. Go fast, and a spoiler pops up at the back!', wheelbase: 2.47, track: 1.58, radius: 0.325, tyre: 0.11, size: [1.86, 1.34, 4.18], eye: [0.345, 1.06, 0.065], gaze: 1.5, pipes: [[-0.46, 0.27, 2.06], [0.46, 0.27, 2.06]], paint: 'colours', limit: 7800, real: 6600, pops: true, works: { primary: '#f1efe8', secondary: '#c8201e', accent: '#2a2c31' } },
@@ -517,6 +522,8 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.0, track: 1.28, radius: 0.33, tyre: 0.125, size: [1.58, 1.08, 3.24], eye: [0, 0.845, 0.26], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, doors: true, works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
   gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.345, tyre: 0.13, size: [1.9, 1.15, 4.2], eye: [0, 0.985, 0.07], pipes: [[-0.055, 0.345, 2.13], [0.055, 0.345, 2.13]], paint: 'colours', limit: 12100, fan: true, doors: true, works: { primary: '#4a6b7c', secondary: '#eef2f0', accent: '#f0b414' } },
   peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.84, track: 1.64, radius: 0.35, tyre: 0.15, size: [2.04, 1.03, 4.8], eye: [0, 0.815, 0.22], pipes: [[-0.375, 0.628, 2.23], [0.375, 0.628, 2.23]], paint: 'colours', limit: 18000, fan: true, doors: true, works: { primary: '#434a52', secondary: '#efe5cf', accent: '#d9822b' } },
+  blur: { maker: 'Wade', name: 'Blur', line: 'Both hands on the wheel. The front wheels have plans of their own.', wheelbase: 2.615, track: 1.514, radius: 0.316, tyre: 0.1075, size: [1.762, 1.44, 4.182], eye: [0.335, 1.127, 0.13], pipes: [[-0.49, 0.216, 2.049]], paint: 'colours', limit: 7600, works: { primary: '#155bcb', secondary: '#f0f4f9', accent: '#ff681d' } },
+  passe: { maker: 'Folk', name: 'Passé', line: 'Still has the samples in the back.', wheelbase: 2.703, track: 1.515, radius: 0.318, tyre: 0.1025, size: [1.746, 1.498, 4.683], eye: [0.335, 1.147, 0.13], pipes: [[-0.522, 0.208, 2.372]], paint: 'colours', limit: 5200, works: { primary: '#106457', secondary: '#f0edda', accent: '#f6bf36' } },
   chaperone: { maker: 'Wade', name: 'Chaperone', line: 'Two doors, four gears. Goes round bends in the order you choose.', wheelbase: 2.388, track: 1.49, radius: 0.3, tyre: 0.1, size: [1.75, 1.397, 4.11], eye: [0.335, 1.075, 0.13], pipes: [[-0.5, 0.205, 2.145]], paint: 'colours', limit: 8500, works: { primary: '#ffba19', secondary: '#173359', accent: '#ed4b26' } },
   biscuit: { maker: 'Tuppence', name: 'Biscuit', line: 'Tiny car, tiny wheels. In a bend it lifts one leg, like a dog.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.34, 3.0], eye: [0.31, 1.06, 0.22], pipes: [[-0.16, 0.205, 1.565]], paint: 'colours', limit: 7500, cross: true, works: { primary: '#b5542a', secondary: '#fff6e6', accent: '#7a4a2c' } },
   flatpack: { maker: 'Norrbo', name: 'Flatpack', line: 'Big, square and quick. Bump into things, and it loses its parcels.', wheelbase: 2.65, track: 1.484, radius: 0.325, tyre: 0.11, size: [1.77, 1.45, 4.82], top: 1.65, eye: [0.36, 1.13, 0.12], pipes: [[0.5, 0.285, 2.56]], paint: 'colours', limit: 6500, cross: true, works: { primary: '#20549a', secondary: '#ffcf24', accent: '#c99a5e' } },
@@ -540,6 +547,9 @@ export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar 
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 
+export const INSTRUMENTS = ['car', 'chrome', 'twins', 'square', 'digital', 'sport', 'tubes', 'screen', 'works', 'farm', 'plain'] as const;
+export const NAVIGATION = ['car', 'always', 'never'] as const;
+
 export interface Settings {
   quality: Quality;
   car: CarId;
@@ -562,6 +572,8 @@ export interface Settings {
   /** the menus read out what the player points at */
   aloud: boolean;
   units: 'mph' | 'kmh';
+  instruments: typeof INSTRUMENTS[number];
+  satnav: typeof NAVIGATION[number];
   camera: CameraMode;
   /** the player's start number, whichever car they take */
   number: number;
@@ -628,6 +640,8 @@ export interface SceneFrame {
   doors: boolean;
   /** the tyres on the car, and whether the player picked them: those wear a ring in the colour of their kind */
   tyres: TyreId; ringed: boolean;
+  /** The rolling clock in the cabin, metres since new in a private car. */
+  odometer?: number;
   /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;

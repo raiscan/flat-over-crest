@@ -6,6 +6,8 @@ import { newFit } from '../../src/shared/privateer/motor.ts';
 import { find } from '../../src/shared/privateer/paper.ts';
 import { FULL, GROUP, GROUPS, groupOf, steps, type Parts } from '../../src/shared/privateer/parts.ts';
 import { readMotor } from '../../src/game/privateer.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { Powertrain } from '../../src/sim/powertrain.ts';
 import { createVehicle } from '../../src/sim/vehicle.ts';
 import { ROAD } from '../../src/sim/road.ts';
 import { tuningFor, type Tuning } from '../../src/sim/tuning.ts';
@@ -36,7 +38,7 @@ describe('from the dealer to the works', () => {
   });
   test('one of them is pulled by its front wheels, until somebody pays for a back axle', () => { const rear = (diffs: number) => sound({ id: 'baram', parts: { diffs }, fit: newFit() }).drive.rearShare; expect(rear(0)).toBe(0); expect(rear(1)).toBeWithin(0.1, 0.4); expect(rear(2)).toBe(tuningFor('baram', undefined, true).drive.rearShare); });
   test('the works made every car lighter and stronger than the dealer had it', () => { for (const id of works) { const road = lineOf(id), b = bench(build(id, FULL)); expect(b.weight).toBeLessThan(road.kg); expect(b.power).toBeGreaterThan(road.kw); } });
-  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (l.diesel) expect(b.sprint).toBeGreaterThan(id === 'cabbage' ? 35 : 40); else if (id === 'ladybird' || id === 'turnip') expect(b.sprint).toBeWithin(20, 32); else expect(b.sprint).toBeLessThan(20); } });
+  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (id === 'passe') expect(b.sprint).toBeWithin(10, 17); else if (l.diesel) expect(b.sprint).toBeGreaterThan(id === 'cabbage' ? 35 : 40); else if (id === 'ladybird' || id === 'turnip') expect(b.sprint).toBeWithin(20, 32); else expect(b.sprint).toBeLessThan(20); } });
   test('60 mph comes a little before 100 km/h, and is a little easier to lose again', () => { for (const id of all) for (const parts of [{}, FULL]) { const { sprint, stop, sixty } = bench(build(id, parts)); if (Number.isFinite(sprint)) expect(sixty.sprint / sprint).toBeWithin(0.8, 0.99); /* the big diesel van never gets there on gravel */ expect(sixty.stop / stop).toBeWithin(0.88, 0.96); } });
   test('no step makes it slower off the line or longer to stop than it was at the dealer\'s', () => {
     for (const id of ['vesper', 'pip', 'errand'] as const) { const road = bench(build(id)); for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) { const b = bench(build(id, { [g]: n })); expect(b.power).toBeGreaterThanOrEqual(road.power - 1e-9); expect(b.sprint, `${id} ${g} ${n}`).toBeLessThan(road.sprint * (id === 'errand' ? 1.07 : 1.02) + 0.05); expect(b.stop).toBeLessThan(road.stop * 1.05); } expect(bench(build(id, FULL)).sprint).toBeLessThan(road.sprint * 0.75); }
@@ -70,6 +72,31 @@ describe('on the road', () => {
     for (const id of all) { // the career has no hill above 13 per cent. Not the steering: it would drive in circles
       const { stage, ground } = fixture(Surface.Gravel, s => Math.max(0, s) * 0.13), ills = Object.fromEntries(FAULTS.filter(f => canHave(id, f) && f !== 'steering').map(f => [f, 1])), car = createOwned(stage, ground, build(id, {}, ills)), events: SimEvent[] = []; car.place(0); let from = 0;
       for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
+    }
+  });
+  test('the tall four brings in the rear axle as the front tyres slip, and lets it go on the handbrake', () => {
+    const car = vehicleState(), train = new Powertrain(sound(build('curvy')));
+    car.rpm = 3100;
+    const rear = (extra: number, hand = 0) => {
+      car.wheels.forEach((wheel, i) => { wheel.spinRate = 19 + (i < 2 ? extra : 0); });
+      car.handbrake = hand;
+      train.update(car, false, .6, 0, 0, 0, []);
+      return train.torque(2, hand);
+    };
+    expect(rear(0)).toBe(0);
+    const some = rear(4);
+    expect(some).toBeGreaterThan(0);
+    expect(rear(8)).toBeGreaterThan(some);
+    expect(rear(8, 1)).toBe(0);
+  });
+  test('the estate pulls hardest in the middle and keeps all six gears after a rebuild', () => {
+    for (const parts of [{}, FULL]) {
+      const d = sound(build('passe', parts)).drive;
+      expect(d.speeds).toHaveLength(7);
+      expect(d.rearShare).toBe(0);
+      expect(d.torque[2]).toBeGreaterThan(d.torque[1] * 1.75);
+      expect(d.torque[3]).toBeGreaterThan(d.torque[5]);
+      expect(canHave('passe', 'wiring')).toBe(false);
     }
   });
   test('an old diesel has no sparks: nothing gets damp, nothing burns in the exhaust, and it is in no hurry', () => {
