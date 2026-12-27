@@ -59,6 +59,19 @@ test('after a hard knock they land in each other’s seats, ready to go again', 
   expect(v.state.shed).toEqual([1,0,0,0]);
 });
 
+test('a glancing hit cannot hide a hard stop behind it', () => {
+  for (const stop of [false,true]) {
+    const f = fixture(), events: SimEvent[] = [];
+    f.stage.colliders.circles = Float32Array.of(1.05,-9,.32,8,Hit.Tree, stop ? 0 : 9,-9.67,.32,8,Hit.Tree);
+    const v = f.vehicle('sidekick');
+    v.place(0,0,true,20); run(v,40,gas(),events);
+    const hits = events.filter(e => e.type === 'impact');
+    expect(hits).toHaveLength(1);
+    expect(hits[0].speed).toBeLessThan(9);
+    expect(events.some(e => e.type === 'trick' && e.what === 'fall')).toBe(stop);
+  }
+});
+
 test('a tree interrupts the shove, even with the button held down', () => {
   const f = fixture(), events: SimEvent[] = [];
   f.stage.colliders.circles = Float32Array.of(2,-10,.32,8,Hit.Tree);

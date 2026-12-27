@@ -27,12 +27,12 @@ function sound(car: VehicleState, events: SimEvent[], what: Trick, size = 1) {
 // A knock sends the two across one another, from 0 to -1 or back. Beyond either end is the bounce on that seat.
 export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitchInertia } }: Tuning): Antics {
   let down = false, asked = false, fast = false, up = false, swapped = false;
-  let run = 0, jump = 0, rise = 0, swing = 0, swap = 0, last = 0, page = -1;
+  let run = 0, jump = 0, rise = 0, swing = 0, swap = 0, last = 0, page = -1, touch = 0, approach = 0;
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       down = asked = fast = up = swapped = false;
-      run = jump = rise = swing = swap = last = 0; page = -1;
+      run = jump = rise = swing = swap = last = touch = approach = 0; page = -1;
     },
     hands(b, hands, events) {
       const { dt, car } = b, a = car.shed!;
@@ -86,11 +86,17 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
     after(b, events) {
       const { car, dt } = b, a = car.shed!;
       let fall = car.upsideDown;
+      if (touch > 0) touch -= dt;
       for (let i = last; i < events.length; i++) {
         const e = events[i];
         if (e.type === 'land' && e.speed > 2) rise = Math.min(3,.44*e.speed);
-        if (e.type === 'impact' && e.speed > 9 && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building)) fall = true;
+        if (e.type === 'impact' && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building)) {
+          if (e.speed > 9) fall = true;
+          touch = b.tuning.crash.eventDelay; approach = Math.abs(car.speed);
+        }
       }
+      // Contacts reports the first tap. A glancing blow can hide a much harder one a few steps later.
+      if (touch > 0 && approach > 9 && car.vel[0]*car.vel[0]+car.vel[2]*car.vel[2] < (approach-9)*(approach-9)) fall = true;
       if (fall && !swap) {
         // Even halfway through a running start the passenger now has to catch the bars.
         swap = dt; run = a[3] = 0; sound(car,events,'fall');
