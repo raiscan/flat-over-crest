@@ -184,7 +184,7 @@ export class Privateer {
     const text = JSON.stringify({ writer: 'atlas', ...data });
     try {
       const store = this.storage();
-      if (this.older && this.known && store.getItem(BEFORE) === null) store.setItem(BEFORE, this.known);
+      try { if (this.older && this.known && store.getItem(BEFORE) === null) store.setItem(BEFORE, this.known); } catch { /* No room for a copy. The career itself comes first. */ }
       store.setItem(KEY, text); this.known = text; this.older = false;
     } catch { /* Then it lasts until the page is closed. */ }
   }
