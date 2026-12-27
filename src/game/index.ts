@@ -337,6 +337,8 @@ class Rally {
       const lighter = this.records.graphicsLost() && this.settings.quality !== 'low';
       if (lighter) { this.settings = { ...this.settings, quality: 'low' }; this.records.saveSettings(this.house ? { ...this.house, quality: 'low' } : this.settings); }
       if (this.screen === 'privateer') {
+        // The book still works. The scenery behind it would keep trying again every five seconds.
+        this.request++; this.stages.drop(); this.ui.scenery(null);
         this.privateer.noPicture = true; this.ui.go('privateer'); this.ui.toast('The map is out of order. Reload before driving.'); return;
       }
       this.fail(`The graphics card gave up${lighter ? ' again, so picture quality is now set to Low' : ''}. Reload the game. If that does not help, close the browser completely and open it again.`);
@@ -540,6 +542,7 @@ class Rally {
   }
 
   private queue(spec: StageSpec, request: number, race: boolean): Promise<void> {
+    if (this.privateer.noPicture) return Promise.resolve();
     if (!race) this.ui.scenery(spec.id, 0);
     const load = this.loading.then(async () => {
       if (request !== this.request || this.error) return;
