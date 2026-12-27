@@ -24,7 +24,7 @@ The clock for a nap starts after the lights. Pauses and replays don't count. Fen
 
 ## Where you can drive
 
-Take one on any rally road, a random road, against a rival or into a rallycross heat and final. Drivers at the table of two can borrow all seven. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
+Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow all seven. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
 
 The shed keeps a best time for each machine on each road. A heat and a final have separate times. A run with a machine in it, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 

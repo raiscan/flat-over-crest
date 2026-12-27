@@ -50,7 +50,7 @@ test('they are ghosts as soon as they are home, on the last lap too: whoever com
   const heat = shorter(stage, 2), L = heat.road.lap!, field = new Field(FOUR, heat, ground, { pace: 0.95, wait: 0, spurt: 0.95, back: 0, grip: 1 }), me = createVehicle(heat, ground, 'vesper'), c = me.state, bot = createBot(heat, 0.92), events: SimEvent[] = [];
   const step = (controls: Controls) => { field.drivers.forEach((f, i) => me.meet(f.ghost ? null : f.car, f.who.car, NEWS, i)); field.step(STEP, c, 'vesper'); me.step(STEP, controls, events); };
   me.setAutoGears(true); me.place(...(GRID[4] as [number, number])); me.setHeld(true); field.go(); while (Math.max(...field.drivers.map(f => f.car.s)) < L * 0.4) step(still); me.setHeld(false);
-  let t = 0, last = false; for (; t < 200 && c.s < heat.road.length; t += STEP) { step(bot.control(c, STEP, 0.85)); for (const f of field.drivers) { expect(f.ghost && f.time === null).toBe(false); last ||= f.ghost && c.s > L; } }
+  let t = 0, last = false; for (; t < 200 && c.s < heat.road.length; t += STEP) { step(bot.control(c, STEP, 0.85)); for (const f of field.drivers) { if (f.ghost !== (f.time !== null)) throw new Error('home and no ghost, or the other way round'); last ||= f.ghost && c.s > L; } }
   expect(c.s).toBeGreaterThanOrEqual(heat.road.length); expect(last).toBe(true); for (const f of field.drivers) expect(f.ghost).toBe(true);
   events.length = 0; let near = 1e9; for (t = 0; t < 12; t += STEP) { step(bot.control(c, STEP, 0.85)); for (const f of field.drivers) near = Math.min(near, Math.hypot(c.pos[0] - f.car.pos[0], c.pos[2] - f.car.pos[2])); }
   expect(near).toBeLessThan(2.5); expect(events.filter(e => e.type === 'impact' && e.car !== undefined)).toHaveLength(0);

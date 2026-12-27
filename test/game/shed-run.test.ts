@@ -156,6 +156,14 @@ test('another machine for the same circuit starts a new heat with four other car
   click('Another circuit'); expect(game.state.screen).toBe('tracks'); host.quit();
 });
 
+test('a place won in the tank is no good to a real car: that one starts with a heat of its own', async () => {
+  game.settings({ car: 'fishtank' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  await driving(); game.skipCountdown(); pictures(4); game.settings({ car: 'vesper' }); game.finish(); expect(result.shed?.car).toBe('fishtank');
+  host.final(); await driving(); expect(info.dials!.car).toBe('vesper'); game.skipCountdown(); pictures(4); game.finish();
+  expect(result.standing?.heat).toBe(true); host.final(); await driving(); game.skipCountdown(); pictures(4); expect(host.getSettings().car).toBe('vesper');
+  host.quit();
+});
+
 const figures = () => root.querySelectorAll('.is-in .figure').map(f => [f.querySelector('b')!.textContent, f.querySelector('span')!.textContent]);
 
 test('each bounce costs the sofa a handful of popcorn', async () => {

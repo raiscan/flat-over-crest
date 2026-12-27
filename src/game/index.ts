@@ -279,7 +279,9 @@ class Rally {
       resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.shed.reset(); this.carMedals.reset(); this.career.reset(); this.season.reset(); this.crossSeason.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => { if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options); },
-      final: () => { const r = this.requested, at = this.results?.standing; if (r && at) void this.start(r.spec, { ...r.options, cross: { heat: false, grid: at.place } }); },
+      final: () => { // a place won with something out of the shed is no good to a real car, nor the other way round: that one drives a heat of its own
+        const r = this.requested, at = this.results?.standing, same = this.justForFun === inShed(this.settings.car); if (r && at) void this.start(r.spec, { ...r.options, cross: same ? { heat: false, grid: at.place } : { heat: true, grid: 5 } });
+      },
       quit: to => this.quit(undefined, to),
       watchReplay: () => this.watchReplay(),
       replay: command => this.replayCommand(command),

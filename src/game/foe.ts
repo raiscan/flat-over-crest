@@ -113,8 +113,8 @@ export class FoeDriver {
     for (let i = from; i < this.happened[0].length; i++) this.tape.events.push({ time: clock, event: this.happened[0][i]! });
     if ((this.ticks % 2 === 0 || this.cut) && (this.time === null || car.speed > 0.5)) { this.tape.push(car, clock, this.cut); this.cut = false; } // a parked car needs no film
     this.mine.pass(me.s, clock); this.theirs.pass(car.s, clock);
-    if (this.time !== null) { const { lap, length } = this.stage.road; if (car.speed < 0.5) vehicle.setHeld(true); if (lap && !this.ghost && me.s < length) this.faded = clock; return; }
-    this.laps.step(car); if (car.s >= road.length) { this.time = clock - dt + dt * saturate((road.length - was) / Math.max(1e-6, car.s - was)) + this.laps.penalty; return; }
+    if (this.time !== null) { if (car.speed < 0.5) vehicle.setHeld(true); return; }
+    this.laps.step(car); if (car.s >= road.length) { const { lap, length } = this.stage.road; this.time = clock - dt + dt * saturate((road.length - was) / Math.max(1e-6, car.s - was)) + this.laps.penalty; if (lap && me.s < length) this.faded = clock; return; }
     if (this.rescue.step(car, controls, road, this.ground, dt) !== 'no') this.put(car.s, me);
   }
 

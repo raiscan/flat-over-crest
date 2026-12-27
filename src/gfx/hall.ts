@@ -215,7 +215,7 @@ export class Hall implements Drawable {
     if (!scene.shed) { this.r.visit(this.guest,work); return; }
     if (this.room === undefined) {
       this.room = new Room(this.r);
-      void this.room.build(this.guest,low,FESTIVE).catch(e => { this.room = null; console.warn('Cannot light the shed',e); });
+      void this.room.build(this.guest,low,FESTIVE).catch(e => { this.room?.drop(); this.room = null; console.warn('Cannot light the shed',e); });
     }
     if (this.room?.guest) this.room.prepare(scene,low);
     this.r.visit(this.room?.guest ?? this.guest,work);

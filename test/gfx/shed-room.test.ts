@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { Room } from '../../src/gfx/shed/room.ts';
 import { Renderer } from '../../src/gfx/renderer.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
@@ -41,6 +41,20 @@ test('a broad roof and a narrow overhang both hold up the cloth, even when turne
     expect(near(-.4,-1.94)).toBe(-1);
   }
 });
+
+test('when this card cannot draw the shed the garage stays as it is, and no road waits for the shed any more', async () => {
+  const world = new World(plugIn()), room = new Showroom(), { g } = world.r, make = g.program.bind(g), warn = spyOn(console,'warn').mockImplementation(() => {});
+  try {
+    world.apply({ ...DEFAULTS, car: 'knucklebone' }); world.resize(640,360); await world.prepare(() => {}); await world.carReady(true);
+    await g.finishPrograms(); const before = g.asked;
+    spyOn(g,'program').mockImplementation((name, vs, fs) => { const p = make(name, vs, fs); if (name === 'shed:dust') p.finish = () => { throw new Error('no dust on this card'); }; return p; });
+    const draw = () => world.garage(room.update(1/60,'knucklebone','round',16/9,false,DEFAULTS.cars.vesper.fit,'gravel',0));
+    room.shed('knucklebone',false); draw(); expect(g.asked).toBeGreaterThan(before);
+    for (let i=0; i<100 && !warn.mock.calls.length; i++) await rest(5);
+    expect(warn.mock.calls[0]?.[0]).toBe('Cannot light the shed'); expect(g.asked).toBe(before);
+    await g.finishPrograms(); expect(draw()).toBe(true); expect(card.wrong).toEqual([]);
+  } finally { warn.mockRestore(); unplug(); }
+}, 15000);
 
 test('the last choice stays hidden while fitting, a late arrival cannot start the wrong reveal', async () => {
   const world = new World(plugIn()), room = new Showroom();

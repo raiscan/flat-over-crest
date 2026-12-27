@@ -79,20 +79,20 @@ export class World implements WorldView {
     void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(s.place))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
   }
   /** the car in the garage, with or without a stage outside; false while there is no car yet */
-  private atlas?: Atlas | null;
+  private atlas?: Atlas | null; private noMap(e: unknown) { this.atlas?.drop(); this.atlas = null; console.warn('Cannot show the map', e); }
   garage(scene: SceneFrame): boolean {
     if (!this.car.model || !this.hall.ready) return false; const r = this.r, c = scene.camera;
     for (const g of this.guests) g.hide(); this.van?.hide();
     if (table.page && this.atlas !== null) {
       if (this.atlas === undefined && typeof r.g.gl.getParameter(r.g.gl.VERSION) !== 'string') this.atlas = null; // the list alone, on the test bench
       else try {
-        if (!this.atlas) { this.atlas = new Atlas(r); void this.atlas.build(this.settings?.quality === 'low').catch(e => { this.atlas = null; console.warn('Cannot light the map', e); }); }
+        if (!this.atlas) { this.atlas = new Atlas(r); void this.atlas.build(this.settings?.quality === 'low').catch(e => this.noMap(e)); }
         if (this.car.where.on) this.car.update({ ...scene, car: null });
         if (this.atlas.show(table.page, scene.dt)) {
           if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
           return true;
         }
-      } catch (e) { this.atlas = null; console.warn('Cannot show the map', e); }
+      } catch (e) { this.noMap(e); }
     }
     this.hall.show(scene, this.settings?.quality === 'low', () => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
       this.hall.park(scene, this.settings?.quality === 'low');

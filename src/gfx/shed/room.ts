@@ -409,6 +409,7 @@ export class Room implements Drawable {
   private k = new Float32Array(4); private where = -1; private since = 0; private tug = 0; private last?: SceneFrame['shed'];
   private dust: Veil; readonly sheets: Sheets;
   guest?: Partial<Guest>;
+  /** when it cannot be lit: every road waits for all programs there are, and would trip over these again */ readonly drop: () => void;
   constructor(private r: Renderer) {
     this.first = r.g.asked; this.sheets = new Sheets(r.g); this.sky = new Sky(r.g); this.prog = compileSurface(r.g, SHED);
     this.painter = this.sky.painter('shed:garden', COMMON+FIELD+OUTSIDE);
@@ -418,6 +419,7 @@ export class Room implements Drawable {
       c.bind(drift.use().f('uTug',this.tug));
       c.g.drawEmpty(6, this.tug>0 && this.tug<2.1 ? 1920 : 1152);
     } };
+    this.drop = r.g.ownPrograms(this.first);
   }
   /** Only the first visitor brings the shed into being. Its light and walls stay out of the ordinary garage. */
   async build(hall: Partial<Guest>, low: boolean, festive: boolean) {

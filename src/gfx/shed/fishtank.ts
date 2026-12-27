@@ -139,7 +139,7 @@ function catchOfDay(parts: Record<string, Place | null>) {
   const fish = [new Haddock(), new Haddock(), new Haddock()], names = ['haddockA', 'haddockB', 'haddockC'];
   let last = 0, time = 0, sample: VehicleState | undefined, tape: Moment['reel'];
   return (m: Moment) => {
-    const s = m.car.shed, reel = m.reel, n = Math.floor((s?.[2] ?? 0) + .001), now = s?.[3] ?? 0;
+    const s = m.car.shed, reel = m.reel, n = Math.max(0, Math.floor((s?.[2] ?? 0) + .001)), now = s?.[3] ?? 0;
     if (s && !m.parked) {
       if (reel !== tape) { for (let i = 0; i < fish.length; i++) fish[i].serial = 0; last = 0; tape = reel; }
       if (reel && n && (now < time || now > time + .2 || n !== last)) {
