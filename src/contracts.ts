@@ -584,6 +584,8 @@ export interface RivalFrame {
 
 /** What the game tells the picture for every frame. One object, reused; the picture side copies what it keeps. */
 export interface SceneFrame {
+  /** In a maker’s window. Omitted everywhere else, including the normal garage. */
+  dealer?: CarId;
   /** spots on the car, when it is one that has them: finals won in it */ dots?: number;
   /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
   dt: number;

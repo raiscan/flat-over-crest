@@ -480,7 +480,11 @@ class Rally {
     const p = this.privateer, rally = this;
     return {
       get on() { return p.on; }, get driving() { return rally.hired; }, get lost() { return rally.hired && rally.phase === 'running' ? p.event?.kind ?? null : null; }, book: p, turn: on => p.toggle(on), bench: m => bench(m),
-      enter: () => { p.look(); if (!p.noPicture) this.dress(p.motor); }, show: m => { if (this.house && !p.noPicture) this.dress(m ?? p.motor); },
+      enter: () => { p.look(); if (!p.noPicture) this.dress(p.motor); }, show: (m, ready, neighbours = []) => {
+        if (!this.house || p.noPicture) { ready?.(false); return; }
+        this.dress(m ?? p.motor);
+        if (m && ready) { if (this.world?.carReady) this.showroom.display(m.id, this.world, ready, neighbours); else ready(false); }
+      },
       bay: (look, run) => { this.showroom.bay = look; this.rollers = run && { drive: run.drive, pressure: new Pressure(), time: 0 }; },
       leave: () => this.undress(),
       drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
@@ -494,13 +498,13 @@ class Rally {
   }
   /** puts this car where the chosen one of the normal game stood; null: an empty garage */
   private dress(m: Motor | null): void {
-    this.showroom.bay = this.rollers = undefined;
+    this.showroom.close(); this.rollers = undefined;
     const house = this.house ??= this.settings, now = this.settings; this.motor = m; if (!m) { this.applySettings({ ...now, car: house.car, cars: house.cars, horn: house.horn }); return; }
     const car = bodyOf(m.id), look = lookOf(m.id, m.parts), paint = { ...m.paint, plain: look.plain }; this.bare = look.bare; this.bruises = ill(m, 'body') * m.side;
-    this.applySettings({ ...now, car, horn: 'own', cars: { ...house.cars, [car]: { paint, plain: paint.primary, wrap: look.plain ? 'none' : m.wrap ?? 'none', fit: fitOf(m) } } });
+    this.applySettings({ ...now, car, metal: 0, horn: 'own', cars: { ...house.cars, [car]: { paint, plain: paint.primary, wrap: look.plain ? 'none' : m.wrap ?? 'none', fit: fitOf(m) } } });
   }
   /** the normal game's car stands there again, as it was left */
-  private undress(): void { this.showroom.bay = this.rollers = undefined; const { house } = this; if (house) { this.house = this.motor = null; this.applySettings(house); } }
+  private undress(): void { this.showroom.close(); this.rollers = undefined; const { house } = this; if (house) { this.house = this.motor = null; this.applySettings(house); } }
   /** an event of the career for grown-ups begins: all that is different about it */
   private report(): void {
     const p = this.privateer, { kind, id } = p.event!, test = kind === 'test' ? testOf(id) : undefined;
@@ -711,6 +715,7 @@ class Rally {
 
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'tracks' | 'menu' = two ? 'two' : this.door): void {
     if (this.hired && this.phase === 'running') this.privateer.retire(this.toll);
+    else if (this.hired && this.privateer.event?.kind === 'trial') this.privateer.retire();
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
     this.against = this.foe = this.field = null; this.pack = []; this.scene.others = undefined;
@@ -1206,7 +1211,7 @@ class Rally {
     let shown = false;
     if (this.world && !document.hidden && (this.screen === 'garage' || this.phase === 'menu' && HOME.has(this.screen))) {
       if (!this.home) this.showroom.enter();
-      const round = ROUND.has(this.screen), id = this.world.standing ?? this.settings.car, fit = this.settings.cars[id].fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
+      const round = ROUND.has(this.screen), id = this.showroom.scene.dealer ?? this.world.standing ?? this.settings.car, fit = this.settings.cars[id].fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
       this.showroom.scene.learner = this.learner; this.showroom.scene.bare = this.motor ? this.bare : undefined; this.showroom.scene.battered = this.motor ? this.bruises : undefined;
       try { const scene = this.showroom.update(dt, id, look, innerWidth / innerHeight, round && this.doors, fit, fitted(fit.tyres, this.ahead), liftOf(fit)); shown = this.world.garage(this.house && !this.motor ? { ...scene, car: null } : scene); if (shown && this.screen !== 'setup' && !this.house) this.portrait(); }
       catch (error) { console.error(error); this.fail('The graphics stopped drawing. Reload the game to continue.'); return true; }
