@@ -89,9 +89,9 @@ export function titles(cards: Card[] = cast, samples = 2, stop?: AbortSignal) {
       const {card, print, reach} = prints[i];
       if (t <= card.from || t >= card.to) continue;
       const a = ease(t,card.from,card.from+.26), b = ease(t,card.to-.23,card.to), right = card.side === 'right';
-      const shut = 1-a+b, x = right ? 1856-reach : 48;
-      c.save(); c.scale(c.canvas.height/1080,c.canvas.height/1080);
-      c.translate(x+(right ? c.canvas.width/c.canvas.height*1080-1920 : 0),846);
+      const shut = 1-a+b, scale = Math.min(c.canvas.width/1920,c.canvas.height/1080);
+      c.save(); c.scale(scale,scale);
+      c.translate(right ? c.canvas.width/scale-64-reach : 48,c.canvas.height/scale-234);
       c.globalAlpha = 1-shut;
       c.save(); c.translate(reach*.47,101); c.scale(reach*1.01,266);
       const shade = c.createRadialGradient(0,0,0,0,0,1);

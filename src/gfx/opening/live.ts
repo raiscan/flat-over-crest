@@ -26,8 +26,7 @@ async function play(r: Renderer, small: boolean, bus: AudioNode | undefined, scr
   const [source] = await Promise.all([music(bus, stop).catch(() => undefined), table.build(small, true)]);
   stop.throwIfAborted();
   const draw = titles(undefined, 1, stop), sheet = document.createElement('canvas'), c = sheet.getContext('2d')!;
-  sheet.width = 1920; sheet.height = 1080;
-  sheet.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+  sheet.style.cssText = 'width:100%;height:100%;display:block';
   const hint = document.createElement('span');
   hint.textContent = 'Any key to skip';
   hint.style.cssText = 'position:absolute;top:max(3%,env(safe-area-inset-top));right:max(3%,env(safe-area-inset-right));font:500 clamp(12px,2vh,28px) "FOC Text",sans-serif;color:#fff5de;opacity:.85;text-shadow:0 1px 4px black';
@@ -50,7 +49,12 @@ async function play(r: Renderer, small: boolean, bus: AudioNode | undefined, scr
     if (t >= END) return false;
     if (t > last || !last) {
       table.show(t, Math.min(.1, t - last || 1/60));
-      c.clearRect(0,0,sheet.width,sheet.height); draw(c,t);
+      // The shadow under a card should fall away into the picture, even beyond the 16:9 frame.
+      const scale = Math.min(1, 2560 / r.outW, 1080 / r.outH);
+      const w = Math.round(r.outW*scale), h = Math.round(r.outH*scale);
+      if (sheet.width !== w || sheet.height !== h) { sheet.width = w; sheet.height = h; }
+      else c.clearRect(0,0,w,h);
+      draw(c,t);
       hint.hidden = t < 2 || t >= 94.5;
       last = t;
     }
