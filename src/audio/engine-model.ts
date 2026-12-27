@@ -213,6 +213,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
     pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
   },
+  brolly: {
+    ...vesper, runners: [.92, 1.67, 1.61, .94], transmission: [1.23, .79, .81, 1.24],
+    pulseMs: 5.8, pressureScale: .96, riseMs: .33, decayMs: 1.18, reboundMs: 1.08, pipeMs: 3.6, shellMs: 1.83, pipeReflect: .24,
+    collectorDamping: .58, intake: 1.13, jitter: 113, roughness: .14, loadMs: 8, turbos: 0, mesh: 1.54, bass: .07,
+    pops: [[.36, .043], [.27, .14]], shrink: .39, edge: .34, rasp: 1.07, howl: [397, 45, .52, .24], rattle: .87, level: .77,
+  },
   // A short manifold feeding one turbine. A little whistle through the bulkhead and a hollow bark on the overrun.
   blur: {
     ...vesper, runners: [1.17, 1.04, 1.15, 1.08], transmission: [1.09, .96, 1.04, .98],

@@ -110,6 +110,21 @@ async function seats(p: Press, suffix: string, eye: V, scale: number, width: num
   }
 }
 
+/** A spare may lie across the luggage rack or stand on the floor behind a seat. */
+export function spare(p: Press, name: string, at: V, axis: V, r: number, half: number) {
+  const n = p.count(44, 24, 12);
+  const tyre = [[-1, .59], [-1, .83], [-.87, .947], [-.56, .994], [.56, .994], [.87, .947], [1, .83], [1, .59]];
+  p.lathe(name, 'tyre', at, axis, tyre.map(([x, y]) => [half * x, r * y]), n, (_, u, v) => [u, 1 - v / (tyre.length - 1)]);
+  p.lathe(name, 'rim', at, axis, [[-half, .6 * r], [half, .6 * r], [half, .54 * r], [.25 * half, .48 * r], [.43 * half, .01]], n);
+  p.tube(name, dark, at, plus(at, axis, half), r * .14, 8, true);
+  if (p.lod < 2) for (const a of steps(10, 0, 2 * PI).slice(1)) {
+    const x = sin(a) * .387 * r, y = cos(a) * .387 * r;
+    const point = plus(at, [x, axis[2] * y, axis[1] * y]);
+    p.tube(name, dark, point, plus(point, axis, half * .41), r * .066, 8, true);
+  }
+}
+
+
 interface Frame {
   id: CarId; tracks: [number, number]; spokes: number; scale: number; dash: number;
   head: V; brake: V; pods: V[]; plate: string; legend: string;

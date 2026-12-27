@@ -39,6 +39,20 @@ def print_car(car, ribbon, roundel, lettering, m, pixel):
                 a, b = .5 + f * .109, .5 + f * .313
                 m.rectangle([pixel((min(a, b), .754 + side * .221 - .018)),
                              pixel((max(a, b), .754 + side * .221 + .018))], fill=1)
+        if car == 'brolly':
+            # Stripes of a canvas deckchair, and a little wave on the two side lockers.
+            line = [(-1.54, .403), (-.344, .403), (.128, .304), (.468, .407), (1.59, .407)]
+            ribbon(door, line, .128, 1)
+            ribbon(door, [(z, y + .022) for z, y in line], .041, 2)
+            roundel('door_' + name, door(.055, .327), .204 * .128, .216 * .128)
+            lettering(door(.343, .311), 'Tuppence', 57, cream, rim=3, outside=navy)
+            lettering(door(-.309, .356), 'L I D O', 55, navy, rim=4)
+            for i in range(3):
+                x = .193 + i * .104
+                ribbon(lambda z, u: plan(z, side * u), [(-1.56, x), (-.4, x)], .064, 1 if i != 1 else 2)
+    if car == 'brolly':
+        roundel('bonnet', plan(-1.003, 0), .204 * .221, .209 * .221, 1.570796)
+        lettering(plan(-.639, 0), 'PROMENADE', 76, cream, turn=rotate, rim=5, outside=navy)
     if car == 'knucklebone':
         roundel('bonnet', plan(-.918, 0), .204 * .198, .209 * .198, 1.570796)
         lettering(plan(-.446, 0), 'TWIGG', 107, cream, turn=rotate, rim=6, outside=navy)

@@ -665,6 +665,24 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 4400, resume: 7000, shiftUp: 6750, shiftDown: 4250, speeds: [36, 50, 75, 104, 142], torque: [38, 66, 92, 110, 121, 126, 123, 112, 76], flywheel: .05 },
     },
   },
+  brolly: {
+    chassis: {
+      mass: 723, front: .604, cg: .484, belly: .159, yawInertia: 634, pitchInertia: 592, rollInertia: 215,
+      spring: 23600, compression: 1560, rebound: 2090, antiRollFront: 2800, antiRollRear: 6150, bump: .095, droop: .105,
+      bumpRate: 124000, highSpeed: 2.1, fastCompression: 6720, peakLoad: 29900, drag: .501, downforce: .022,
+    },
+    drive: {
+      idle: 990, launch: 3820, resume: 6560, shiftUp: 6420, shiftDown: 3390, shiftTime: .171,
+      speeds: [34, 48, 76, 106, 145], torque: [28, 49, 74, 88, 99, 101, 96, 73],
+      turboShare: 0, revRise: 17100, revFall: 10300, engineBrake: 17, blip: 4900,
+      rearShare: 0, centreLock: 0, axleLock: 8, inertia: 1.16, brake: 8630, frontBias: .635, handbrake: 5680,
+      tc: [Infinity, 1.02, .95, .87], tcCut: 1.7,
+    },
+    tyres: { traction: 1.064, frontGrip: 1.026, rearGrip: .986 },
+    steering: { rate: 4.35, lock: .607 },
+    driver: { throttleGain: .44, braking: .64 },
+    real: { tyres: { loadSensitivity: .162 }, drive: { flywheel: .066 } },
+  },
   // A sideboard with a turbocharger: long, soft and steady, and the tail goes out so slowly that anybody can hold it.
   flatpack: {
     chassis: {

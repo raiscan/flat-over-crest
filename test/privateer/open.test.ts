@@ -18,3 +18,19 @@ test('the little three pulls early and keeps its five gears and rear axle as it 
   expect(Math.max(...tuned(road).drive.torque)).toBeWithin(115, 117);
   expect(bench(works).sprint).toBeLessThan(.8 * bench(road).sprint);
 });
+
+test('the little four has to carry speed through a bend even after the works have shortened the gears', () => {
+  const road = readMotor({ id: 'brolly' })!, works = { ...road, parts: FULL };
+  for (const car of [road, works]) {
+    const { chassis, drive } = tuned(car);
+    expect(drive.speeds).toHaveLength(5);
+    expect(drive.rearShare).toBe(0);
+    expect(drive.turboShare).toBe(0);
+    expect(chassis.front).toBeGreaterThan(.58);
+    expect(chassis.droop).toBeLessThan(.15);
+  }
+  const d = tuned(road).drive, e = tuned(works).drive;
+  expect(Math.max(...d.torque)).toBeWithin(67, 69);
+  expect(e.limit / e.speeds[4]!).toBeGreaterThan(d.limit / d.speeds[4]!);
+  expect(bench(road).sprint).toBeGreaterThan(bench(works).sprint * 1.35);
+});

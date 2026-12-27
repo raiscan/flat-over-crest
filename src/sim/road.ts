@@ -37,6 +37,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   passe: { limit: 4700, speeds: [33, 43, 77, 115, 158, 201, 246], torque: [85, 157, 310, 278, 229, 137], drag: .41, turbo: [.48, 1150, 1960, 5.4], engineBrake: 37 },
   chaperone: { limit: 6200, speeds: [50.7, 50.85, 94.2, 135.46, 185.59], torque: [60, 98, 133, 149, 160, 152, 128, 80], drag: .47 },
   biscuit: { limit: 6500, speeds: [36, 49, 80, 118, 166], torque: [36, 56, 81, 98, 105, 99, 89, 63], drag: .43 },
+  brolly: { limit: 5500, speeds: [28, 36, 60, 90, 125], torque: [24, 47, 61, 68, 65, 55.3, 41], drag: .518, engineBrake: 12 },
   flatpack: { limit: 6200, speeds: [35, 53, 88, 135, 196, 246], torque: [85, 129, 173, 222, 233, 215, 162, 100], drag: .59, turbo: [.36, 2100, 3350, 3] },
   cricket: { limit: 12500, engineBrake: 9, speeds: [31, 61, 82, 104, 128, 149, 166], torque: [10, 18, 26, 33, 40, 45, 47, 51, 55, 59, 62, 64, 58, 45], drag: .55 },
   knucklebone: { limit: 7000, speeds: [36, 48, 84, 119, 160, 201], torque: [25, 48, 86, 112, 116, 111, 100, 81], drag: .46, turbo: [.355, 1470, 3150, 7.1], engineBrake: 13 },

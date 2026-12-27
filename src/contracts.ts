@@ -438,7 +438,7 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const NORMAL = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine', 'biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'] as const;
 /** Cars sold only in the adult career have no place on the prize table or in a ghost. */
 export const DEALER_ONLY = [
-  'knucklebone',
+  'knucklebone', 'brolly',
   'curvy', 'passe', 'blur', 'chaperone', 'treeline',
 ] as const;
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY] as const;
@@ -528,6 +528,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   passe: { maker: 'Folk', name: 'Passé', line: 'Still has the samples in the back.', wheelbase: 2.703, track: 1.515, radius: 0.318, tyre: 0.1025, size: [1.746, 1.498, 4.683], eye: [0.335, 1.147, 0.13], pipes: [[-0.522, 0.208, 2.372]], paint: 'colours', limit: 5200, works: { primary: '#106457', secondary: '#f0edda', accent: '#f6bf36' } },
   chaperone: { maker: 'Wade', name: 'Chaperone', line: 'Two doors, four gears. Goes round bends in the order you choose.', wheelbase: 2.388, track: 1.49, radius: 0.3, tyre: 0.1, size: [1.75, 1.397, 4.11], eye: [0.335, 1.075, 0.13], pipes: [[-0.5, 0.205, 2.145]], paint: 'colours', limit: 8500, works: { primary: '#ffba19', secondary: '#173359', accent: '#ed4b26' } },
   biscuit: { maker: 'Tuppence', name: 'Biscuit', line: 'Tiny car, tiny wheels. In a bend it lifts one leg, like a dog.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.34, 3.0], eye: [0.31, 1.06, 0.22], pipes: [[-0.16, 0.205, 1.565]], paint: 'colours', limit: 7500, cross: true, works: { primary: '#b5542a', secondary: '#fff6e6', accent: '#7a4a2c' } },
+  brolly: { maker: 'Tuppence', name: 'Brolly', line: 'The doors are at the beach. So is the roof.', wheelbase: 2.035, track: 1.24, radius: .253, tyre: .0725, size: [1.44, 1.46, 3.232], eye: [.31, 1.092, .258], pipes: [[-.323, .178, 1.564]], paint: 'colours', limit: 6900, works: { primary: '#ffb729', secondary: '#006879', accent: '#fff6cf' } },
   flatpack: { maker: 'Norrbo', name: 'Flatpack', line: 'Big, square and quick. Bump into things, and it loses its parcels.', wheelbase: 2.65, track: 1.484, radius: 0.325, tyre: 0.11, size: [1.77, 1.45, 4.82], top: 1.65, eye: [0.36, 1.13, 0.12], pipes: [[0.5, 0.285, 2.56]], paint: 'colours', limit: 6500, cross: true, works: { primary: '#20549a', secondary: '#ffcf24', accent: '#c99a5e' } },
   cricket: { maker: 'Twigg', name: 'Cricket', line: 'Pipes, a seat and the engine of a motorbike. It hops, and it chirps.', wheelbase: 1.95, track: 1.36, radius: 0.262, tyre: 0.085, rear: [0.302, 0.13], size: [1.59, 1.45, 2.68], eye: [0, 1.02, 0.03], pipes: [[0.258, 0.905, 1.335]], paint: 'colours', limit: 13000, cross: true, works: { primary: '#3a8a2c', secondary: '#ff7a1a', accent: '#c9c6d0' } },
   knucklebone: { maker: 'Twigg', name: 'Knucklebone', line: 'The heater is the pipe beside your leg.', wheelbase: 2.225, track: 1.2605, radius: 0.273, tyre: 0.0775, size: [1.47, 1.09, 3.18], eye: [0.258, 0.912, 0.588], pipes: [[-0.571, 0.211, 0.699]], paint: 'colours', limit: 7600, works: { primary: '#105547', secondary: '#ffcd32', accent: '#f9f4df' } },

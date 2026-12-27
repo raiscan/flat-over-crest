@@ -55,6 +55,7 @@ export const LINES: Record<PrivateCar, Line> = {
   passe: { years: [1999, 2000], price: 1850, dear: 0.86, kg: 1595, kw: 96, shift: 0.37, grade: 1, diesel: true, pod: 'lamp_pod', said: 'Diesel. The miles were all in top gear.' },
   chaperone: { years: [1976, 1980], price: 3200, dear: 0.7, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },
   biscuit: { years: [1964, 1971], price: 1900, dear: 0.5, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
+  brolly: { years: [1986, 1989], price: 1150, list: 3600, dear: .43, kg: 780, kw: 29, shift: .41, grade: 0, unassisted: true, last: FLOOR, often: .62, pod: 'lamp_pod' },
   flatpack: { years: [1981, 1985], price: 2400, dear: 0.65, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },
   cricket: { years: [2015, 2024], price: 7800, dear: 0.85, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },
   knucklebone: { years: [2021, 2025], price: 11200, list: 20700, dear: 0.95, kg: 615, kw: 63, shift: 0.31, grade: 0, unassisted: true, often: 0.6, last: FLOOR, pod: 'lamp_pod' },
