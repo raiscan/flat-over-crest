@@ -6,7 +6,7 @@
  *
  * All of this is part of the simulation: no clock, no Math.random, no Math.pow, sines from src/stage/dmath.ts, and nothing allocated in a step.
  */
-import type { Controls, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
+import type { Aids, Controls, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
 import type { Changes, Tuning } from '../tuning';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
@@ -18,6 +18,8 @@ import * as sidekick from './sidekick';
 /** What a machine may see and touch, always the same object. Angles in radians: to the left, nose up, right side up. Forces in newtons and newton metres */
 export interface Body {
   readonly car: VehicleState; readonly tuning: Tuning; readonly ground: Ground; readonly stage: StageData;
+  readonly aids: Aids | null;
+  /** In after, ask to be back on the road at this speed in m/s, without losing the step or starting another run. */ remount: number;
   /** seconds in one step */ readonly dt: number;
   /** it waits at the start: engine and tricks may move, the machine may not */ held: boolean;
   yaw: number; pitch: number; roll: number; yawRate: number; pitchRate: number; rollRate: number;
@@ -30,6 +32,7 @@ export interface Body {
 /** `car.shed` belongs to the machine: [0] is how far its trick is ready again, 0..1, for the sign on the screen; [1] to [3] are whatever its picture wants to know */
 export interface Antics {
   /** a new run, or put back on the road */ reset(car: VehicleState): void;
+  /** the help the driver has chosen; null for the computer */ aids?(aids: Aids | null): void;
   /** the first thing in every step, at the start line too: `hands` is what the driver does, and may be changed. `hands.aero` is the button for the trick */
   hands?(b: Body, hands: Controls, events: SimEvent[]): void;
   /** just before the forces move it. A kick of so many newton seconds is that much divided by `dt`, once */

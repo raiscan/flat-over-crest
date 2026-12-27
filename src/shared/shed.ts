@@ -9,4 +9,7 @@
  */
 import { CAR_SPEC, type CarId, type ShedCar } from '../contracts.ts';
 
-export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id].shed;
+export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
+
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', jump: 'sidekick' } as const;
+export type Deed = keyof typeof DEEDS;

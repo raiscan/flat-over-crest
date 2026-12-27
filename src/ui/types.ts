@@ -35,6 +35,7 @@
 import type {
   CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
+import type { Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
@@ -419,6 +420,7 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'knocks' | 'splashes'>;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
   readonly rwc: RwcView; readonly rxwc: RwcView;
