@@ -21,7 +21,7 @@ export interface Drawing {
   /** Height at the belt, outline of the gutter, glass width at the gutter, rake of the last pillar. */
   waist: (z: number) => number; roof: (z: number) => number; crown: number; pillar: [number, number];
   /** B pillar, second shut line if any, sill height, running gear. */
-  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; floor?: number;
+  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; floor?: number; narrow?: boolean;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
@@ -66,7 +66,7 @@ export class Shell {
   sides(p: Press, s: number) {
     const { d, axle, rim, spec, half } = this, { waist, base, jamb, back } = d, out = mul(X, s), uv = side(s);
     const start = max(d.screen, -axle + rim + .039), frontDoor = 'door_F' + tag(s), rearDoor = 'door_R' + tag(s);
-    const split = back ? axle - rim - .06 : jamb;
+    const split = back ? axle - rim - .06 : jamb, slope = d.narrow ? 3.4 : 2.6;
     const n = p.count(24, 15, 10), line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
     const at = (z: number, v: number, y = base) => this.flank(s, z, blend(waist(z), y, v));
     const sheet = (name: string, l: number, r: number, centre?: number) => {
@@ -82,7 +82,11 @@ export class Shell {
         if (!back || name !== rearDoor && centre !== axle) return at(z, v, bottom);
         // At the belt the rear door reaches over the wheel. Halfway down it has to clear the wheel arch.
         const t = name === rearDoor ? (z - jamb) / (split - jamb) : max(0, (axle + .085 - z) / (axle + .085 - split));
-        return at(z + t * (back - split) * max(0, 1 - v * 2.6), v, bottom);
+        const shifted = z + t * (back - split) * max(0, 1 - v * slope);
+        // Keep the shoulder level where the little rear door comes close to the wheel.
+        // Otherwise the two rows at the foot of the arch fold back over each other.
+        if (d.narrow && centre === axle) return this.flank(s, shifted, max(bottom, blend(waist(shifted), base, v)));
+        return at(shifted, v, bottom);
       }, out, uv);
       if (centre === undefined) return;
       const angles = [-1, ...steps(n, 0, PI), PI + 1];
@@ -102,7 +106,7 @@ export class Shell {
     sheet(body, split, this.rear, axle);
     const seams = [start, jamb, ...back ? [back] : []];
     for (const [index, z] of seams.entries()) {
-      const edge = (v: number) => index === 2 ? blend(z, split, min(1, v * 2.6)) : z - .024 * v;
+      const edge = (v: number) => index === 2 ? blend(z, split, min(1, v * slope)) : z - .024 * v;
       p.skin(body, black, [-.0035, .0035], line, (u, v) => plus(at(edge(v) + u, v), out, d.cladding ? .003 : .002), out);
       if (!index) continue;
       const name = index === 1 ? frontDoor : rearDoor, pt = at(edge(.157) - .146, .157);
@@ -114,7 +118,7 @@ export class Shell {
       const y = base - .016 + v * (d.cladding ? .165 : .091);
       return [s * (this.flank(1, z, y)[0] + .053 * (1 - v ** 4)), y, z];
     }, out, d.cladding ? undefined : uv);
-    const mirror = 'mirror_' + tag(s), h = waist(start), foot: V = [s * .765, h - .02, start + .187];
+    const mirror = 'mirror_' + tag(s), h = waist(start), foot: V = [s * (d.narrow ? half - .073 : .765), h - .02, start + .187];
     p.node(mirror, foot); p.tube(mirror, black, foot, plus(foot, [s * .143, .082, -.022]), .028, 10);
     const glass = plus(foot, [s * .155, .084, -.025]);
     p.box(mirror, black, glass, [.203, .127, .132], .047);

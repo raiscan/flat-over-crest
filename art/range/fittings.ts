@@ -3,13 +3,14 @@ import { Press, type V, type UV, X, Z, mul, plus } from './press.ts';
 
 const { sin, cos, PI } = Math, sides = [-1, 1], black = 'trim', dark = 'metal_dark', bright = 'metal_bright';
 export function running(p: Press, axle: number, track = .745, radius = .3, width = .1, spokes = 8, lift = 0,
-  rim: { vane?: number; dish?: number; floor?: number } = {}) {
+  rim: { vane?: number; dish?: number; floor?: number; narrow?: boolean } = {}) {
+  const halfShaft = rim.narrow ? track + .32 * width : .767;
   p.box('underbody', 'underbody', [0, .291 + lift, .05], [1.04, .222, rim.floor ?? 3.78]);
-  p.box('underbody', 'underbody', [0, .273 + lift, .03], [1.466, .17, 1.477]);
+  p.box('underbody', 'underbody', [0, .273 + lift, .03], [rim.narrow ? track * 2 : 1.466, .17, 1.477]);
   p.box('guard', dark, [0, .174 + lift, -1.26], [.851, .025, 1.072]);
   for (const f of sides) {
     const z = f * axle;
-    p.tube('underbody', dark, [-.767, radius, z], [.767, radius, z], .041);
+    p.tube('underbody', dark, [-halfShaft, radius, z], [halfShaft, radius, z], .041);
     if (f > 0) p.tube('underbody', dark, [-.102, radius, z], [.102, radius, z], .124, 14, true);
     for (const s of sides) {
       const suffix = (f < 0 ? 'F' : 'R') + (s < 0 ? 'L' : 'R'), wheel = 'wheel_' + suffix, caliper = 'caliper_' + suffix, flap = 'flap_' + suffix;

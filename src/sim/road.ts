@@ -45,6 +45,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   passe: { limit: 4700, speeds: [33, 43, 77, 115, 158, 201, 246], torque: [85, 157, 310, 278, 229, 137], drag: .41, turbo: [.48, 1150, 1960, 5.4], engineBrake: 37 },
   chaperone: { limit: 6200, speeds: [50.7, 50.85, 94.2, 135.46, 185.59], torque: [60, 98, 133, 149, 160, 152, 128, 80], drag: .47 },
   biscuit: { limit: 6500, speeds: [36, 49, 80, 118, 166], torque: [36, 56, 81, 98, 105, 99, 89, 63], drag: .43 },
+  shortcrust: { limit: 6500, speeds: [49, 53, 88, 126, 168, 204, 243], torque: [63, 136, 235, 240, 240, 237, 215, 152], drag: 0.574, turbo: [0.442, 1100, 1820, 6.2], engineBrake: 32 },
   flatpack: { limit: 6200, speeds: [35, 53, 88, 135, 196, 246], torque: [85, 129, 173, 222, 233, 215, 162, 100], drag: .59, turbo: [.36, 2100, 3350, 3] },
   boxroom: { limit: 6200, speeds: [48, 57, 99, 156, 216, 272], torque: [72, 122, 188, 241, 260, 251, 197, 130], drag: 0.493, turbo: [0.36, 2100, 3370, 3.35], engineBrake: 43 },
   cricket: { limit: 12500, engineBrake: 9, speeds: [31, 61, 82, 104, 128, 149, 166], torque: [10, 18, 26, 33, 40, 45, 47, 51, 55, 59, 62, 64, 58, 45], drag: .55 },
@@ -53,4 +54,5 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   cabbage: { limit: 4100, speeds: [24, 29, 49, 79, 118], torque: [77, 129, 166, 159, 143, 79], drag: .78 },
   // As it leaves the builder, on the low boost pulley and two forward speeds.
   moonster: { limit: 5800, speeds: [32, 74, 143], torque: [840, 1140, 1430, 1540, 1490, 1318, 1020], drag: 1.72 },
+  cattlegrid: { limit: 6200, speeds: [37, 37, 67, 104, 141, 172, 204], torque: [44, 83, 143, 145, 139, 119, 83, 61], drag: 0.484, turbo: [0.519, 1100, 1890, 6.43], engineBrake: 23 },
 };

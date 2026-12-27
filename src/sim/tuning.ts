@@ -501,6 +501,26 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.15, rearGrip: 1.06 },
     steering: { rate: 3.6, lock: .6 },
   },
+  // The first gear is low enough to climb a wet bank. A narrow track and long springs let the little body roll.
+  cattlegrid: {
+    chassis: {
+      mass: 1070, front: .567, cg: .555, belly: .203, yawInertia: 1208, pitchInertia: 1157, rollInertia: 502,
+      spring: 23300, compression: 2190, rebound: 3130, antiRollFront: 6400, antiRollRear: 5210, droop: .159, bump: .14,
+      bumpRate: 144000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .512, downforce: .138,
+    },
+    drive: {
+      idle: 971, launch: 3530, resume: 6500, shiftUp: 6350, shiftDown: 3120, shiftTime: .156,
+      speeds: [40, 46, 71, 94, 117, 143, 173], torque: [49, 91, 161, 183, 193, 179, 138, 105],
+      turboShare: .536, boostStart: 1310, boostFull: 2230, spool: 6.62, engineBrake: 31, blip: 4180,
+      rearShare: .27, centreLock: 18, axleLock: 11, inertia: 2.33, brake: 15400, frontBias: .588, handbrake: 10600,
+    },
+    tyres: { traction: 1.063, frontGrip: 1.024, rearGrip: 1.037 },
+    steering: { rate: 3.96, lock: .664 }, driver: { throttleGain: .464, braking: .601, brakePreview: .326 },
+    real: {
+      chassis: { front: .591 }, tyres: { loadSensitivity: .18, frontGrip: 1.041, rearGrip: 1.034 },
+      drive: { torque: [47, 87, 158, 177, 187, 169, 137, 94], flywheel: .098 },
+    },
+  },
   // Square, light and eager: a hundred and seventy horses in front, and a tail that comes round as soon as the foot comes off.
   bogey: {
     chassis: {
@@ -800,6 +820,26 @@ const changes: Record<CarId, Changes> = {
     real: {
       chassis: { front: .64, mass: 650 }, tyres: { loadSensitivity: .16, frontGrip: 1.1, rearGrip: .97 },
       drive: { launch: 4400, resume: 7000, shiftUp: 6750, shiftDown: 4250, speeds: [36, 50, 75, 104, 142], torque: [38, 66, 92, 110, 121, 126, 123, 112, 76], flywheel: .05 },
+    },
+  },
+  // A short nose with a lot in it. The little turbo wakes up early and the rear coupling helps out of tight corners.
+  shortcrust: {
+    chassis: {
+      mass: 1345, front: .591, cg: .531, belly: .178, yawInertia: 1715, pitchInertia: 1614, rollInertia: 662,
+      spring: 36900, compression: 3100, rebound: 4310, antiRollFront: 10800, antiRollRear: 9600, droop: .133, bump: .122,
+      bumpRate: 184000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .586, downforce: .391,
+    },
+    drive: {
+      idle: 1020, launch: 3850, resume: 6800, shiftUp: 6630, shiftDown: 3810, shiftTime: .116,
+      speeds: [47, 63, 92, 121, 149, 176, 206], torque: [82, 125, 265, 323, 350, 344, 306, 246, 145],
+      turboShare: .469, boostStart: 1350, boostFull: 2280, spool: 6.8, engineBrake: 42, blip: 4670,
+      rearShare: .145, centreLock: 21, axleLock: 12, inertia: 3.115, brake: 19200, frontBias: .62, handbrake: 12800,
+    },
+    tyres: { traction: 1.11, frontGrip: 1.025, rearGrip: 1.027 },
+    steering: { rate: 3.85, lock: .62 }, driver: { throttleGain: .439, braking: .612, brakePreview: .31 },
+    real: {
+      chassis: { front: .598 }, tyres: { loadSensitivity: .18, frontGrip: 1.058, rearGrip: 1.015 },
+      drive: { torque: [77, 117, 243, 307, 335, 327, 283, 239, 138], flywheel: .119 },
     },
   },
   // A sideboard with a turbocharger: long, soft and steady, and the tail goes out so slowly that anybody can hold it.

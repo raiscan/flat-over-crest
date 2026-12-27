@@ -331,6 +331,48 @@ else:
         lettering(spare(.039, -.043), 'DUNE', 86, charcoal, italic, rim=6)
         lettering(spare(.032, -.143), 'TANIGAWA', 33, charcoal, bold, rim=2)
 
+    if car['id'] == 'shortcrust':
+        jam = '#79273b'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            ribbon(door, [(-2.109, .746), (-1.345, .831), (-.714, .724), (.605, .724), (1.204, 1.023), (1.832, 1.023)], .106, 1)
+            ribbon(door, [(-2.11, .625), (-1.343, .711), (-.711, .601), (.61, .601), (1.279, .902), (2.121, .902)], .043, 2)
+            for z in [.057, .282, .507, .732]:
+                for i in range(2):
+                    v = z + .078 * i
+                    m.polygon([pixel(door(a, b)) for a, b in [(v, .408), (v + .104, .408), (v + .275, .596), (v + .172, .596)]], fill=i + 1)
+            roundel('door_' + name, door(-.347, .626), .189 * .23, .18 * .23)
+            lettering(door(.504, .727), 'Tuppence', 94, jam, italic, rim=5)
+            lettering(door(-1.788, .614), 'CRUMB', 39, ivory, rim=3, outside=jam)
+            lettering(door(1.302, .943), 'BUTTER', 47, jam, italic, rim=3)
+        for side in [1, -1]:
+            ribbon(lambda z, x: plan(z, side * x), [(-2.121, .586), (-.821, .492), (1.805, .492)], .134, 1)
+            ribbon(lambda z, x: plan(z, side * x), [(-2.121, .428), (-.821, .332), (1.805, .332)], .038, 2)
+        m.polygon([pixel(plan(z, x)) for z, x in [(-.682, -.68), (1.88, -.68), (1.88, .68), (-.682, .68)]], fill=1)
+        for x in [-.485, -.42, .42, .485]:
+            ribbon(plan, [(-.66, x), (1.86, x)], .021, 2)
+        roundel('roof', plan(.717, 0), .189 * .323, .196 * .323, -1.570796)
+        lettering(plan(-1.522, 0), 'Tuppence', 117, ivory, italic, Image.Transpose.ROTATE_270, 5, jam)
+        lettering(plan(1.32, 0), 'SHORTCRUST', 84, jam, bold, Image.Transpose.ROTATE_90)
+
+    if car['id'] == 'cattlegrid':
+        hedge = '#193525'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            for h, ink, w in [(.735, 1, .227), (.513, 2, .043), (.815, 1, .019)]:
+                ribbon(door, [(-1.946, h), (.611, h), (.915, h+.227), (1.813, h+.227)], w, ink)
+            for j in range(7):
+                z = .835 + .113 * j
+                ribbon(door, [(z, .972), (z + .037, .972)], .137, 2)
+            roundel('door_' + name, door(-.353, .626), .189 * .213, .18 * .213)
+            lettering(door(.414, .621), 'Lambkin', 96, ivory, bold, rim=6, outside=hedge)
+            lettering(door(.386, .46), 'HILL TRIAL', 34, hedge, bold, rim=2)
+            lettering(door(-1.644, .602), 'HAY', 64, ivory, italic, rim=3, outside=hedge)
+        ribbon(plan, [(-1.947, .508), (1.737, .508)], 1.016, 1)
+        for x in [-.465, .401]:
+            ribbon(plan, [(-1.99, x), (1.817, x)], .031, 2)
+        roundel('roof', plan(.486, 0), .189 * .295, .196 * .295, -1.570796)
+        lettering(plan(-1.461, 0), 'Lambkin', 167, ivory, bold, Image.Transpose.ROTATE_270)
+        lettering(plan(1.091, 0), 'HILL TRIAL', 122, ivory, italic, Image.Transpose.ROTATE_90)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))
