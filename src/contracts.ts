@@ -359,7 +359,8 @@ export interface Vehicle {
   setHeld(on: boolean): void;
   /** another player's car, as it is at this moment: a thing one can bump into (it moves on by itself until the next call). null: nobody there.
    *  `lag`: its speed is that of so many seconds ago */
-  meet(other: VehicleState | null, id?: CarId, lag?: number, /** which of the others it is, when there are several */ seat?: number): void;
+  meet(other: VehicleState | null, id?: CarId, lag?: number, /** which of the others it is, when there are several */ seat?: number, /** kg, where it may weigh something else than others of its kind */ mass?: number): void;
+  /** kg, as this one was built */ readonly mass: number;
   /** advance by dt seconds (any size up to 0.1; it uses fixed inner steps). Events are appended to `events`. */
   step(dt: number, controls: Controls, events: SimEvent[]): void;
 }

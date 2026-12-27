@@ -85,7 +85,7 @@ export class FoeDriver {
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: fitted('team', stage.spec), ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };
   }
 
-  get car(): VehicleState { return this.vehicle.state; }
+  get car(): VehicleState { return this.vehicle.state; } /** kg */ get mass(): number { return this.vehicle.mass; }
   get stageLength(): number { return this.stage.road.length; }
   /** the road it is on: on the longer way that one */
   private get road() { return this.vehicle.state.joker && this.stage.joker || this.stage.road; }
@@ -99,12 +99,12 @@ export class FoeDriver {
   go(): void { this.vehicle.setHeld(false); this.started = true; }
 
   /** where everybody is before anybody moves; `rest`: the others who are driven by the computer */
-  see(me: VehicleState, their: CarId, rest: readonly FoeDriver[] = []): void { this.vehicle.meet(me, their, NEWS); for (let i = 0; i < rest.length; i++) if (rest[i] !== this) this.vehicle.meet(rest[i]!.car, rest[i]!.who.car, NEWS, i + 1); }
+  see(me: VehicleState, their: CarId, rest: readonly FoeDriver[] = [], mass?: number): void { this.vehicle.meet(me, their, NEWS, 0, mass); for (let i = 0; i < rest.length; i++) if (rest[i] !== this) this.vehicle.meet(rest[i]!.car, rest[i]!.who.car, NEWS, i + 1, rest[i]!.mass); }
 
-  /** one step of the game; `me`: the player's car */
-  step(dt: number, me: VehicleState, their: CarId, rest?: readonly FoeDriver[]): void {
+  /** one step of the game; `me`: the player's car; `mass`: what it weighs, if not what its kind does */
+  step(dt: number, me: VehicleState, their: CarId, rest?: readonly FoeDriver[], mass?: number): void {
     const { vehicle } = this, car = vehicle.state, { road } = this, was = car.s, clock = this.started ? this.clock = ++this.ticks * dt : null, from = this.happened[0].length;
-    copyCar(this.before, car); if (!rest) this.see(me, their);
+    copyCar(this.before, car); if (!rest) this.see(me, their, undefined, mass);
     const controls = clock === null ? ready : this.time !== null ? car.speed > 0.8 ? stop : idle : clock < 0.25 + 0.7 * (1 - this.pace) ? idle : this.drive(dt, clock, me, rest);
     vehicle.step(dt, controls, this.happened[0]);
     if (clock === null) return;

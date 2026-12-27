@@ -387,12 +387,13 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     setAids(aids) { feel = feelOf(tuning,aids); },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
-    meet(other, kind = id, lag = 0, seat = 0) {
+    mass: b.mass,
+    meet(other, kind = id, lag = 0, seat = 0, weighs) {
       if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
-      const { end, radius, mass } = bodyOf(kind);
+      const { end, radius, mass } = bodyOf(kind), theirs = weighs ?? mass;
       const o = contacts.others[seat] = seats[seat] ??= { x: 0, y: 0, z: 0, sin: 0, cos: 1, vx: 0, vz: 0, end, radius, lag, share: 0 }; // the same one every time: this runs at every step for every car
-      o.x = other.pos[0]; o.y = other.pos[1]; o.z = other.pos[2]; o.sin = sin*flat; o.cos = cos*flat; o.vx = other.vel[0]; o.vz = other.vel[2]; o.end = end; o.radius = radius; o.lag = lag; o.share = 2*tuning.crash.carShare*mass/(mass+bodyOf(id).mass);
+      o.x = other.pos[0]; o.y = other.pos[1]; o.z = other.pos[2]; o.sin = sin*flat; o.cos = cos*flat; o.vx = other.vel[0]; o.vz = other.vel[2]; o.end = end; o.radius = radius; o.lag = lag; o.share = 2*tuning.crash.carShare*theirs/(theirs+b.mass);
     },
     setHeld(on) {
       held = on;

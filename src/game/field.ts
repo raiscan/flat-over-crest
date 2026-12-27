@@ -59,10 +59,10 @@ export class Field {
   care(dt: number, me: VehicleState, controls: Controls): Controls { return this.over.ease(dt, Object.assign(this.held, controls), me, this.cars); }
   private readonly held: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   /** nobody moves before all have seen where the others are */
-  step(dt: number, me: VehicleState, their: CarId): void {
+  step(dt: number, me: VehicleState, their: CarId, mass?: number): void {
     // whoever drives away from all of them has been underrated: they take heart, a hundredth in a second. Once one of them is in front they calm down again
     let first = -1e9; for (const f of this.drivers) first = Math.max(first, f.car.s); if (me.s < this.length && !this.rules) this.nerve = me.s - first > 45 ? Math.min(0.4, this.nerve + dt * 0.012) : first > me.s ? Math.max(0, this.nerve - dt * 0.03) : this.nerve;
-    for (const f of this.drivers) f.nerve = this.nerve; for (const f of this.drivers) f.see(me, their, this.drivers); for (const f of this.drivers) f.step(dt, me, their, this.drivers); }
+    for (const f of this.drivers) f.nerve = this.nerve; for (const f of this.drivers) f.see(me, their, this.drivers, mass); for (const f of this.drivers) f.step(dt, me, their, this.drivers); }
   /** everybody in the order in which they come home, with the seconds for a joker that was not taken; whoever is still on the road gets a guess */
   table(you: string, time: number, heat = false): Standing {
     const table = this.drivers.map(f => ({ name: f.who.name as string, time: f.time ?? Math.max(time + 0.1, time * f.stageLength / Math.max(1, f.car.s)) + f.laps.penalty, you: false })); table.push({ name: you, time, you: true }); table.sort((a, b) => a.time - b.time); return { heat, place: table.findIndex(r => r.you) + 1, table };

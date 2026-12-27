@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { CARS, type CarId, type Controls, type SimEvent, type Vehicle } from '../../src/contracts';
 import { Duel } from '../../src/game/duel';
 import { writePose } from '../../src/net/wire';
+import { TEAM, tuningFor } from '../../src/sim/tuning';
 import { fixture, gas } from './fixture';
 
 const TICK = 1/120;
@@ -122,4 +123,17 @@ for (const [delay, phase] of [[0,0], [15,5], [60,8]]) test(`pushing somebody alo
   const d = wired(['vesper','tarn'], delay, phase); d.cars[0].place(0,0); d.cars[1].place(4.6,.1); let closest = 99, jerk = 0, was = 0;
   d.run(4.3, gas(), gas(0), time => { closest = Math.min(closest, gap(d.cars)); const v = ahead(d.cars[0]); if (time > 2) jerk = Math.max(jerk, Math.abs(v-was)); was = v; });
   expect(closest).toBeGreaterThan(delay < 50 ? 3.9 : 3.6); /* on a bad line the bumpers sink in a little */ expect(jerk).toBeLessThan(.6); expect(ahead(d.cars[0])).toBeGreaterThan(6); expect(ahead(d.cars[1])).toBeGreaterThan(6);
+});
+
+test('a knock goes by what the two cars weigh as they were built, not by what cars of their kind weigh', () => {
+  const world = fixture(), kinds: [CarId, CarId] = ['trophee', 'cricket'], knock = (real: boolean) => {
+    const tunings = kinds.map(id => tuningFor(id, TEAM, real)), [a, b] = kinds.map((id, i) => world.vehicle(id, tunings[i])); a.place(0, 0, false, 12); b.place(5.5, 0); const events: SimEvent[] = [];
+    for (let i = 0; i < 120; i++) {
+      const was = [a.state.speed, b.state.speed]; a.meet(b.state, kinds[1], 0, 0, b.mass); b.meet(a.state, kinds[0], 0, 0, a.mass); a.step(TICK, gas(0), events); b.step(TICK, gas(0), []);
+      if (hits(events)) return { won: (b.state.speed-was[1])/(was[0]-a.state.speed), heavier: tunings[0].chassis.mass/tunings[1].chassis.mass };
+    }
+    throw new Error('they never met');
+  };
+  const stock = knock(false), real = knock(true); console.log({ stock, real });
+  expect(real.heavier).toBeGreaterThan(stock.heavier*1.2); for (const k of [stock, real]) expect(Math.abs(k.won/k.heavier-1)).toBeLessThan(.08);
 });
