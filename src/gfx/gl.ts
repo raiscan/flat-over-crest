@@ -163,9 +163,9 @@ export class Device {
   }
   /** programs asked for so far */
   get asked() { return this.programs.length; }
-  /** wait until the driver has compiled everything (or the `first` so many), without freezing the page where the browser allows it */
-  async finishPrograms(onProgress?: (done: number) => void, first = Infinity) {
-    const list = this.programs.slice(0, first).filter(p => !p.ready), total = list.length || 1; let done = 0;
+  /** wait until the driver has compiled the requested range, without freezing the page where the browser allows it */
+  async finishPrograms(onProgress?: (done: number) => void, end = Infinity, start = 0) {
+    const list = this.programs.slice(start, end).filter(p => !p.ready), total = list.length || 1; let done = 0;
     for (const p of list) {
       if (this.parallel) while (!this.gl.getProgramParameter(p.handle, this.parallel.COMPLETION_STATUS_KHR) && !this.gl.isContextLost()) await new Promise(r => setTimeout(r, 4));
       p.finish(); onProgress?.(++done / total);

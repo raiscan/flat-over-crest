@@ -17,11 +17,11 @@ const AIR: AirLook = {
 };
 
 export class Atlas implements Drawable {
-  private surface: SurfacePrograms; private sky: Sky; private lamp: Program;
+  private first: number; private surface: SurfacePrograms; private sky: Sky; private lamp: Program;
   private mesh!: Mesh; private pins?: Mesh; private wool?: Mesh;
   private camera = new Lens(); private last?: Visit['spots']; private spot?: Visit['focus']; private guest!: Guest;
   constructor(private r: Renderer, private scale = 1) {
-    this.sky = new Sky(r.g);
+    this.first = r.g.asked; this.sky = new Sky(r.g);
     this.lamp = this.sky.painter('atlas:window', `
       vec3 seen(vec3 d) {
         float window = max(0.0, dot(d, normalize(vec3(0.25, 0.55, -1.0))));
@@ -86,10 +86,11 @@ export class Atlas implements Drawable {
     });
   }
   async build(small: boolean) {
-    const { r, sky } = this, { g } = r, made = model(small, this.scale !== 1), ready = g.finishPrograms();
+    // The stages may have asked for a hundred programs after the garage opened. Only wait for ours.
+    const { r, sky } = this, { g } = r, made = model(small, this.scale !== 1), ready = g.finishPrograms(undefined, g.asked, this.first);
     let start = performance.now(), part = made.next();
     while (!part.done) {
-      if (performance.now() - start > 4) { await new Promise(resolve => setTimeout(resolve, 0)); start = performance.now(); }
+      if (performance.now() - start > 4) { await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0))); start = performance.now(); }
       part = made.next();
     }
     this.mesh = part.value.mesh(g); await ready; sky.paint(this.lamp, AIR, [-0.72, 0.58, -0.38]);

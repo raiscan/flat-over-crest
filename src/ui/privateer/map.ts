@@ -27,6 +27,7 @@ export class MapPage implements Page, Visit {
   private signs = h('div', 'pv-signs'); private labels: Label[] = [];
   private note = h('div', 'pv-ticket'); private mood = h('p', 'pv-mood');
   private walk = h('button', 'pv-explore');
+  private fold = h('button', 'pv-fold', icon('left'));
   private more = h('button', 'pv-more', 'More', icon('down'));
   private next = ''; private lens?: Lens; private came?: { from: Spot; key: Direction };
   readonly el: HTMLElement;
@@ -35,6 +36,8 @@ export class MapPage implements Page, Visit {
     this.desk = new Desk(sh);
     this.rows = new Rows(sh.ctx, { focus: l => this.highlight(l), ok: l => l.ok?.() }, true);
     this.walk.type = 'button'; this.walk.addEventListener('click', () => this.explore(!this.near));
+    this.fold.type = 'button'; this.fold.setAttribute('aria-label', 'Back to the list');
+    this.fold.addEventListener('click', () => this.explore(false));
     const box = this.rows.el, edge = () => { this.more.hidden = box.scrollTop + box.clientHeight >= box.scrollHeight - 3; };
     this.more.type = 'button'; this.more.addEventListener('click', () => { box.scrollBy({ top: box.clientHeight * 0.69, behavior: 'smooth' }); sh.ctx.host.sound('move'); });
     box.addEventListener('scroll', edge, { passive: true });
@@ -69,7 +72,7 @@ export class MapPage implements Page, Visit {
     this.spots = sites(w); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(clubAt);
     if (book.cabinet.cross?.won) this.won.push(GREEN.cups);
     this.car = book.motor?.paint.primary;
-    this.next = tip.tab === 'paper' ? 'paper' : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
+    this.next = tip.tab === 'paper' || tip.tab === 'garage' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
     const meet = this.spots.filter(s => s.flag), group = (kind: Spot['kind']) => this.spots.filter(s => s.kind === kind).map(s => this.line(s));
     this.makeLabels();
     const turn = (dir: number) => { this.later = (later + AHEAD + dir) % AHEAD; this.draw('week'); };
@@ -154,7 +157,8 @@ export class MapPage implements Page, Visit {
       const { flag, kind, land } = spot, button = h('button', 'pv-press is-focus', flag ? 'See the entry' : kind === 'dealer' ? 'To the dealers' : kind === 'region' || kind === 'circuit' ? 'See the cup' : 'Go in');
       button.type = 'button'; button.addEventListener('click', () => { this.sh.ctx.host.sound('select'); l.ok?.(); });
       const more = flag ? listed(flag.roads.map(s => s.name)) : kind === 'dealer' ? MAKERS.find(m => m.name === id)?.line : kind === 'region' && region(land) ? SILVER[land][2] : '';
-      this.note.replaceChildren(h('small', '', flag ? flag.cls.name + ' · ' + WHEN[this.later] : name(land)), h('b', '', l.k), h('p', '', l.note, typeof l.v === 'string' && l.v ? ' · ' + l.v : ''), h('em', '', more), button);
+      const heading = h('div', 'pv-place', this.fold, h('small', '', flag ? flag.cls.name + ' · ' + WHEN[this.later] : name(land)));
+      this.note.replaceChildren(heading, h('b', '', l.k), h('p', '', l.note, typeof l.v === 'string' && l.v ? ' · ' + l.v : ''), h('em', '', more), button); this.note.scrollTop = 0;
     }
     else clear(this.note);
     this.sh.changed();
@@ -177,7 +181,7 @@ export class MapPage implements Page, Visit {
     return this.rows.nav(input);
   }
   prompts(): PromptDef[] {
-    return [{ nav: 'ok', label: 'Go', only: 'keys' }, ...(this.near ? [{ nav: 'up', label: 'Move' }, { nav: 'back', label: 'Whole map', only: 'keys' }] as const : this.rows.line?.id === 'week' ? [{ nav: 'left', label: 'Weekend', only: 'keys' }] as const : [{ nav: 'right', label: 'Explore', only: 'keys' }] as const)];
+    return [{ nav: 'ok', label: 'Go', only: 'keys' }, ...(this.near ? [{ nav: 'up', label: 'Move' }, { nav: 'back', label: 'List', only: 'keys' }] as const : this.rows.line?.id === 'week' ? [{ nav: 'left', label: 'Weekend', only: 'keys' }] as const : [{ nav: 'right', label: 'Explore', only: 'keys' }] as const)];
   }
 }
 
@@ -218,10 +222,16 @@ export const MAP_CSS = css`
 .pv-tag.door { background: #222928; color: var(--paper); border-color: #fffa; }
 .pv-tag.chosen, .pv-tag:hover { color: #1c1509; background: var(--sig); border-color: #412707; outline: 3u solid #fff6d9; z-index: 1; }
 .pv-tag.chosen::after { content: ''; position: absolute; left: 50%; bottom: 100%; border: 10u solid transparent; border-bottom-color: #fff6d9; margin-left: -10u; }
+.foc:has(.foc-priv.is-in[data-tab=map]) .foc-toast { right: calc(var(--pad-x) + 248u); }
 .pv-explore { position: absolute; right: 0; bottom: -62u; display: flex; align-items: center; gap: 10u; padding: 12u 24u; border: 2u solid #e0b470; background: #15150ded; font: 600 26u/1 'FOC Cond',sans-serif; text-transform: uppercase; letter-spacing: .08em; }
 .pv-explore .foc-ico { width: 24u; height: 24u; color: var(--sig); }
 .pv-explore:hover { color: var(--sig); }
 .pv-ticket { display: none; } .pv-map.close .pv-ticket { display: block; max-height: calc(100% - 99u); overflow-y: auto; touch-action: pan-y; position: absolute; top: 0; left: 0; padding: 26u; width: var(--sheet); color: #252018; background: linear-gradient(105deg,#f3ecd7,#ded3b7); box-shadow: 3u 9u 21u #0007; border-top: 7u solid var(--sig); }
+.pv-place { display: flex; align-items: center; gap: 13u; }
+.pv-fold { width: 49u; height: 49u; flex: none; display: grid; place-items: center; background: #33271a; color: #fff2cf; position: relative; }
+.pv-fold::before { content: ''; position: absolute; inset: -12u; }
+.pv-fold .foc-ico { width: 27u; height: 27u; }
+.pv-fold:hover { background: var(--sig); color: #15110a; }
 .pv-ticket small { font: 600 24u/1 'FOC Cond',sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #993223; }
 .pv-ticket b { display: block; margin: 12u 0; font: 600 50u/1 'FOC Cond',sans-serif; } .pv-ticket p { font-size: 26u; }
 .pv-ticket em { display: block; margin-top: 12u; font: italic 24u/1.3 Georgia,serif; } .pv-ticket .pv-press { margin-top: 22u; }
@@ -234,5 +244,5 @@ export const MAP_CSS = css`
 .foc.compact .pv-map .pv-row .k { font-size: 25u; } .foc.compact .pv-map .pv-row .k small { font-size: 19u; }
 .foc.compact .pv-map .pv-row.date .k { font-size: 20u; } .foc.compact .pv-map .pv-row .v { font-size: 20u; }
 .foc.compact .pv-map .pv-row.big .k { font-size: 31u; } .foc.compact .pv-tag { font-size: 19u; padding: 4u 7u; }
-.foc.compact .pv-map.close .pv-ticket { max-height: 100%; padding: 15u; } .foc.compact .pv-ticket b { font-size: 35u; } .foc.compact .pv-ticket em, .foc.compact .pv-ticket p { font-size: 21u; }
+.foc.compact .pv-map.close .pv-ticket { max-height: 100%; padding: 15u; } .foc.compact .pv-ticket b { font-size: 35u; margin: 8u 0; } .foc.compact .pv-ticket small { font-size: 19u; } .foc.compact .pv-ticket .pv-press { margin-top: 13u; } .foc.compact .pv-ticket em, .foc.compact .pv-ticket p { font-size: 21u; }
 `;

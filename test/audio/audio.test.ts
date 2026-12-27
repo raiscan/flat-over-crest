@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARS, GARAGE, FIRST, PLACES } from '../../src/contracts';
+import { ALL_CARS, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
 import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
@@ -36,7 +36,7 @@ describe('audio assets', () => {
       'barrier', 'rock', 'bush', 'post', 'bale', 'scrape', 'ratchet', 'starter'];
     for (const key of keys) expect(effects[key], key).toBeDefined();
 
-    const names = new Set<string>([...roadBeds, ...PLACES.map(place => factsOf(place)?.bed ?? place), 'menu', 'results', 'rain', 'crowd', ...CARS.map(fallbackBank)]);
+    const names = new Set<string>([...roadBeds, ...PLACES.map(place => factsOf(place)?.bed ?? place), 'menu', 'results', 'rain', 'crowd', ...ALL_CARS.map(fallbackBank)]);
     for (const [bank, start, duration] of Object.values(effects)) {
       expect(start).toBeGreaterThanOrEqual(0);
       expect(duration).toBeGreaterThan(0.03);
@@ -48,7 +48,7 @@ describe('audio assets', () => {
       expect(await file.exists(), name).toBe(true);
       bytes += file.size;
     }
-    expect(bytes).toBeLessThanOrEqual(2_600_000 + 225_000 * new Set(CARS.map(fallbackBank)).size);
+    expect(bytes).toBeLessThanOrEqual(2_600_000 + 225_000 * new Set(ALL_CARS.map(fallbackBank)).size);
   });
 
   test('every co-driver has the same recordings, says hello and is not heavier than the others', () => {
@@ -128,9 +128,9 @@ describe('co-driver', () => {
 
 describe('horns', () => {
   test('every car has its own horn, and none is louder than the others', () => {
-    const sounds = new Set(CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join()));
-    expect(sounds.size).toBe(CARS.length);
-    for (const car of CARS) {
+    const sounds = new Set(ALL_CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join()));
+    expect(sounds.size).toBe(ALL_CARS.length);
+    for (const car of ALL_CARS) {
       const spec = HORNS[car];
       if (!spec.chord.length) continue; // the tractor bellows, the ice-cream van plays a tune: how loud those are was measured by itself
       let power = 0;
@@ -191,13 +191,13 @@ describe('engine pressure model', () => {
     const same = new Float32Array(out.length);
     const sameInner = new Float32Array(out.length);
     const fingerprints = new Set<number>();
-    for (const car of CARS) {
+    for (const car of ALL_CARS) {
       makeModel(rate, engineVoices[car]).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
       expect(out.every(Number.isFinite)).toBe(true);
       expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e6));
     }
-    expect(fingerprints.size).toBe(CARS.length);
+    expect(fingerprints.size).toBe(ALL_CARS.length);
     makeEngineModel(rate, engineVoices.dorata).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
     makeEngineModel(rate, engineVoices.dorata).render(same, sameInner, 5100, 0.91, 0, 220, false, 1);
     expect(same).toEqual(out);
