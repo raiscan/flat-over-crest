@@ -27,7 +27,7 @@ const DUNES: Dune[] = [
   dune(-775, 50, 1.2, 4.0, 95, 58, 0.16, 10), dune(-625, 0, 0.9, 1.5, 60, 48, -0.3), dune(-470, -52, 1.4, 5.2, 110, 60, -0.18, 12), dune(-300, 10, 1.0, 1.6, 60, 46, 0.25),
   dune(-120, 76, 1.5, 3.4, 100, 60, 0.1, 6), dune(60, 40, 0.8, 1.8, 62, 46, -0.2), dune(305, -52, 1.4, 5.0, 105, 58, -0.15, 10), dune(462, 0, 0.9, 1.6, 60, 46, 0.3), dune(615, 50, 1.6, 6.2, 125, 66, 0.14, 12), dune(850, 12, 2.2, 2.8, 90, 60, 0.05),
 ];
-/** where the track itself goes over a dune with a sharp edge, and everybody flies a little: n, half as long as the edge, how much higher */
+/** where the track itself goes over a dune with a sharper edge, and the car goes light: n, half as long as the edge, how much higher */
 const CREST_1 = [-622, 24, 0.5] as const, CREST_2 = [853, 28, 0.5] as const;
 /** soft sand: x, n, half its length along the way, half its width */
 const SOFT: [x: number, n: number, long: number, wide: number][] = [
@@ -78,7 +78,7 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
     const tuft = field(GRASS, x, n, 0.25 * M.at(x / 11, n / 11)); if (tuft > 0) h += 0.42 * tuft * smoothstep(0.12, 0.5, M.at(x / 3.6 + 50, n / 3.6));
     // at the edges of the floor the dunes rise and lead everybody back; behind them they go on, one row after the other, higher and higher
     if (e > -34) {
-      const long = Math.abs(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 560)), ridge = 1 - saturate(long * 1.5); h += (14 + 5 * M.at(n / 130, x > 0 ? 3.3 : 8.8)) * smoothstep(-34, 42, e) + smoothstep(18, 150, e) * 15 * ridge * ridge + smoothstep(150, 700, e) * (22 * (1 - saturate(Math.abs(M.at(x / 310, n / 640 + 40)) * 2.2)) + 8);
+      const round = (v: number) => Math.sqrt(v * v + 0.008) /* out there the squares of the map are four metres wide: a sharper edge would get teeth */, long = round(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 560)), ridge = 1 - saturate(long * 1.5); h += (14 + 5 * M.at(n / 130, x > 0 ? 3.3 : 8.8)) * smoothstep(-34, 42, e) + smoothstep(18, 150, e) * 15 * ridge * ridge + smoothstep(150, 700, e) * (22 * (1 - saturate(round(M.at(x / 310, n / 640 + 40)) * 2.2)) + 8);
     }
     const far = Math.sqrt(x * x + n * n); if (far > 1700) {
       const tower = (a: number, b: number, wide: number, tall: number) => { const d = Math.sqrt((x - a) ** 2 + (n - b) ** 2) + 0.34 * wide * M.at(x / 75, n / 75); return 0.2 * tall * smoothstep(4.2 * wide, wide, d) + tall * (0.62 * smoothstep(1.28 * wide, 0.98 * wide, d) + 0.38 * smoothstep(0.86 * wide, 0.5 * wide, d)); };
