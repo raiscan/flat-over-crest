@@ -21,11 +21,11 @@ export interface Drawing {
   /** Height at the belt, outline of the gutter, glass width at the gutter, rake of the last pillar. */
   waist: (z: number) => number; roof: (z: number) => number; crown: number; pillar: [number, number];
   /** B pillar, second shut line if any, sill height, running gear. */
-  jamb: number; back?: number; base: number; gap: number; spokes: number;
+  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
-  plate: string; legend: string; spare?: V; step?: number;
+  plate: string; legend: string; spare?: V; step?: number; deck?: number;
   finish: (p: Press, shell: Shell) => void;
 }
 
@@ -128,7 +128,7 @@ export class Shell {
     }
   }
   frame(p: Press) {
-    const { d, rear } = this, { waist, screen, brow, peak, crown, roof, jamb, back, pillar } = d;
+    const { d } = this, rear = d.deck ?? this.rear, { waist, screen, brow, peak, crown, roof, jamb, back, pillar } = d;
     const a = (t: number) => blend(screen, brow, t) - .069 * sin(PI * t);
     const c = (t: number) => blend(rear, peak, t) + .045 * sin(PI * t);
     const w = (z: number, t: number) => blend(this.rimWidth(z), crown, t) + .027 * sin(PI * t);
@@ -139,7 +139,7 @@ export class Shell {
         const z = f < 0 ? a(t) : c(t), bow = f < 0 ? .113 * (1 - u * u) : d.inset - this.bend(u);
         return [u * w(z, t), y(z, t) + (1 - u ** 4) * blend(.041, .032, t), z + f * blend(bow, .056 * (1 - u * u), t)];
       };
-      const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 ? 'bootlid' : body) =>
+      const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 && !d.deck ? 'bootlid' : body) =>
         p.skin(name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
       if (f > 0 && d.step) {
         // Raised outer corners of the bottom seal. The centre stays low enough for the wiper.
@@ -160,7 +160,7 @@ export class Shell {
       const foot = f > 0 && d.step ? .61 : .92;
       skin(black, -foot, foot, .023, .062); skin(black, -.92, .92, .925, .98);
       skin(paint, -.92, .92, 0, .023); skin(paint, -.92, .92, .98, 1);
-      if (f > 0) {
+      if (f > 0 && !d.deck) {
         // The spindle stands in the lower black band. The blade follows the bow of the glass.
         const blade = (u: number, v: number) => plus(pane(u, v), Z, .012);
         p.tube('bootlid', black, blade(0, .038), blade(.365, .108), .01);
@@ -201,7 +201,7 @@ export class Shell {
       strip(paint, a, front); strip(paint, last, c, 0, 1, 5);
       const b0 = (t: number) => post(t) - .038, b1 = (t: number) => post(t) + .039;
       pane(front, b0); strip(black, b0, b1, 0, .92); strip(paint, b0, b1, .92);
-      if (!back) pane(b1, last);
+      if (!back || d.deck) pane(b1, last);
       else {
         const c0 = (t: number) => back - .031 - t * .119, c1 = (t: number) => c0(t) + .066;
         pane(b1, c0); strip(black, c0, c1, 0, .92); strip(paint, c0, c1, .92); pane(c1, last);
@@ -222,6 +222,22 @@ export class Shell {
       const pin = lid(s * .61, .208);
       p.tube('pins', chrome, plus(pin, Y, -.012), plus(pin, Y, .005), .024, 10, true);
       p.tube('pins', dark, pin, plus(pin, Y, .016), .007, 6, true);
+    }
+    if (d.deck) {
+      // A separate boot. Keep the glass and the rear pillars with the roof when the lid springs open.
+      const stations = steps(p.count(10, 6, 3), rear, this.rear);
+      const deck = (u: number, z: number): V =>
+        [u * this.rimWidth(z), waist(z) + .041 * (1 - u ** 4), z + d.inset - this.bend(u)];
+      p.skin('bootlid', paint, steps(n, -.642, .642), stations, deck, Y, plan);
+      for (const s of sides) {
+        p.skin(body, black, [s * .642, s * .652], stations, deck, Y);
+        p.skin(body, paint, steps(p.count(5, 3, 2), s * .652, s), stations, deck, Y, plan);
+      }
+      p.box(body, 'underbody', [0, waist(rear) - .12, (rear + this.rear) / 2], [1.351, .183, this.rear - rear]);
+      const sill = deck(0, this.rear - .074);
+      p.node('wing', sill);
+      p.box('wing', black, plus(sill, Y, .039), [1.435, .095, .136], .019, undefined, [X, [0, .91, .414], [0, -.414, .91]]);
+      return;
     }
     const spoiler = cap(0, .973);
     p.node('wing', spoiler);
@@ -295,11 +311,13 @@ export class Shell {
     const z = [d.nose, -axle - r, -axle - r * .64, -axle - .111, -axle, -axle + .111, -axle + r, d.brow, 0, d.peak,
       axle - r, axle - .111, axle, axle + .111, axle + r * .72, axle + r, d.tail].sort((a, b) => a - b);
     if (d.spare) z.push(d.spare[2] + .05);
+    const last = d.deck ?? d.tail;
+    if (d.deck) { z.push(last); z.sort((a, b) => a - b); }
     const pair = (x: number, z: number, layer: number): V => {
       if (d.spare && z > d.tail) return [d.spare[0] + x * .291, d.spare[1] + .291 * (layer - 1), z];
       const diff = abs(abs(z) - axle), y = min(d.base, r - Math.sqrt(max(0, r * r - diff * diff)));
       const width = half - .061 * min(1, max(0, (diff - r) * 8));
-      const up = min(1, max(0, min((z - d.screen + .113) / (d.brow - d.screen + .113), (d.tail - z) / (d.tail - d.peak))));
+      const up = min(1, max(0, min((z - d.screen + .113) / (d.brow - d.screen + .113), (last - z) / (last - d.peak))));
       if (layer === 0) return [x * width, abs(x) < .77 ? d.base - .041 : y, z];
       if (layer === 1) return [x * width, .54, z];
       return [x * blend(this.rimWidth(z), d.crown, up), blend(d.waist(z), d.roof(z), up) + .045 * (1 - x * x), z];
@@ -323,7 +341,7 @@ export async function make(d: Drawing) {
     for (const s of sides) shell.sides(p, s);
     shell.frame(p); shell.ends(p); d.finish(p, shell);
     for (const at of d.pods.flatMap(paired)) shell.pod(p, at);
-    running(p, shell.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207);
+    running(p, shell.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207, d);
     await cockpit(p, suffix, spec.eye[1] - 1.075);
     p.write(dir + 'car' + suffix + '.glb');
   }

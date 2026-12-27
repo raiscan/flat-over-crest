@@ -34,3 +34,5 @@ bunx tsc --ignoreConfig --noEmit --target ES2024 --module ESNext --moduleResolut
 ```
 
 The Treeline uses `coach.ts` for its enamel sign, turned lamps, roof rack and bumpers. For a new maker the painter asks ImageMagick to cut out the sign from the dealer's own drawing. The existing hand-painted badges keep their original colours and edges. Set `step` to raise the bottom corners of the rear glass by that fraction of the window height. Check that the rear wiper still clears them.
+
+For a saloon like Boxroom, set `deck` to the point where the rear window meets the boot. The pillars and glass stay put when the lid opens. `vane` sets the width of each spoke, `dish` the difference in height between its ends, in metres before scaling to the tyre.
