@@ -448,7 +448,7 @@ class Fx implements Effects {
     }
     // and on the car: roof, bonnet, boot
     const car = scene.car;
-    if (car && !this.car.rear) for (let n = this.due(41, rain * 260, dt, 12); n > 0; n--) {
+    if (car && !((this.car.rear?.[0] ?? 0) > 0.5)) for (let n = this.due(41, rain * 260, dt, 12); n > 0; n--) {
       const u = this.rnd(), lz = -1.9 + 3.8 * u, ly = lz > -0.75 && lz < 1.15 ? 1.36 : lz <= -0.75 ? 0.93 : 1.0, p = turn(car.quat, this.sym() * 0.68, ly, lz);
       const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2];
       this.specks.add(now, SPECK.Drop, x, y, z, car.vel[0] + this.sym() * 0.7, car.vel[1] + 0.6 + this.rnd() * 0.8, car.vel[2] + this.sym() * 0.7, y - 2, 0.0012, 0.16, 2.5, 1, 1, 1, water[0], water[1], water[2], this.rnd());

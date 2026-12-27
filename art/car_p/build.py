@@ -146,16 +146,23 @@ def tuck(me, M):
     for v in me.vertices:
         p = M @ v.co
         if p.z < 1.0: continue
-        loc, n, i, dist = bvh.find_nearest(p); n = n if n.dot(loc - Vector((0, -.25, .95))) > 0 else -n
+        loc, n, i, dist = bvh.find_nearest(p, .25)
+        if loc is None: continue
+        n = n if n.dot(loc - Vector((0, -.25, .95))) > 0 else -n
         if (loc - p).dot(n) < .012: v.co = Mi @ (loc - n * .012)
 
 
-WALL = tuple(0.2210 + (r - 0.200) * round((D.RT - 0.2356) / 0.095, 3) for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860))      # as in parts_wheel.py
+_IN = getattr(D, 'TYRE_IN', 0.2210)
+
+
+def wall_of(y):
+    """the rings of the plain skin of a tyre, and its radius: front or rear"""
+    i = 0 if y > 0 else 1; rt = getattr(D, 'RADII', (D.RT, D.RT))[i]; at = getattr(D, 'TYRE_INS', (_IN, _IN))[i]; return tuple(at + (r - 0.200) * round((rt - 0.0146 - at) / 0.095, 3) for r in (0.2000, 0.2220, 0.2460, 0.2680, 0.2860)), rt      # as in parts_wheel.py
 
 
 def light_wall(me, M):
     """the plain skin of a tyre with half the segments and fewer rings, evenly: a decimator would eat it up first, as the tread blocks cost more. Returns the mesh and the points that may still be thinned out"""
-    bm = bmesh.new(); bm.from_mesh(me); t = [m.name for m in me.materials].index('tyre'); R = lambda v: math.hypot((M @ v.co).y - oy, (M @ v.co).z - oz); oy, oz = M.translation.y, M.translation.z; todo = {f for f in bm.faces if f.material_index == t}; best = []
+    WALL, rt = wall_of(M.translation.y); bm = bmesh.new(); bm.from_mesh(me); t = [m.name for m in me.materials].index('tyre'); R = lambda v: math.hypot((M @ v.co).y - oy, (M @ v.co).z - oz); oy, oz = M.translation.y, M.translation.z; todo = {f for f in bm.faces if f.material_index == t}; best = []
     while todo:
         st = [todo.pop()]; isl = st[:]
         while st:
@@ -164,7 +171,7 @@ def light_wall(me, M):
                     if f in todo: todo.discard(f); st.append(f); isl.append(f)
         if len(isl) > 100: best += isl                                       # a tread block has five faces
     vs = {v for f in best for v in f.verts}; ang = lambda v: math.atan2((M @ v.co).z - oz, (M @ v.co).y - oy); v0 = min(vs, key=lambda v: v.index); a0 = ang(v0); K = {v: round((ang(v) - a0) / (2 * math.pi / 56)) % 56 for v in vs}
-    P = {v: (round(R(v), 4), round((M @ v.co).x, 4)) for v in vs}; out = lambda v: abs(P[v][1]) - D.XW; keep = lambda v: P[v][0] > D.RT - 0.013 and abs(out(v)) > 0.068 or any(abs(P[v][0] - r) < 6e-4 for r in (WALL if out(v) > 0 else WALL[::2])); es = []
+    P = {v: (round(R(v), 4), round((M @ v.co).x, 4)) for v in vs}; out = lambda v: abs(P[v][1]) - abs(M.translation.x); keep = lambda v: P[v][0] > rt - 0.013 and abs(out(v)) > 0.068 or any(abs(P[v][0] - r) < 6e-4 for r in (WALL if out(v) > 0 else WALL[::2])); es = []
     for e in {e for f in best for e in f.edges}:
         a, b = e.verts
         if K[a] == K[b] and K[a] % 2 or K[a] != K[b] and not keep(a): es.append(e)
@@ -180,7 +187,7 @@ def make_lod(objs, target, suffix):
         for n in full: want[n] = n0[n]; left -= n0[n]; del free[n]
     want.update({n: free[n] * k for n in free if n in n0}); out = {}; dg = None
     for n, ob in objs.items():
-        r = min(1.0, max(want[n], 12) / max(1, n0[n])); wall = suffix == '_lod1' and n.startswith('wheel_'); data, rest = light_wall(ob.data, ob.matrix_world) if wall else (ob.data, None); tmp = bpy.data.objects.new('tmp', data); bpy.context.scene.collection.objects.link(tmp)
+        r = min(1.0, max(want[n], 12) / max(1, n0[n])); wall = suffix == '_lod1' and n.startswith('wheel_') and getattr(D, 'THIN_WALL', True); data, rest = light_wall(ob.data, ob.matrix_world) if wall else (ob.data, None); tmp = bpy.data.objects.new('tmp', data); bpy.context.scene.collection.objects.link(tmp)
         if wall: r = min(1.0, want[n] / max(1, tri_count(tmp))); vg = tmp.vertex_groups.new(name='rest'); vg.add(rest, 1.0, 'REPLACE')
         if r < .999: md = tmp.modifiers.new('d', 'DECIMATE'); md.ratio = r; md.use_collapse_triangulate = True
         if r < .999 and wall: md.vertex_group = 'rest'

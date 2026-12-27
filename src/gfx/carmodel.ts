@@ -184,7 +184,7 @@ export class CarModel {
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private build(nodes: Node[], level: number): Lod {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
-    const own = CAR_SPEC[this.id].rear ? tyreSets(all.filter(n => wheel(n) >= 0), level) : [], bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
+    const own = (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5 /* a tractor, not just a car with wider tyres behind */ ? tyreSets(all.filter(n => wheel(n) >= 0), level) : [], bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
     const make = (glass: boolean) => {
       const belly = glass ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }

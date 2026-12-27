@@ -17,8 +17,8 @@ def raw(b, m, mat, colour=None):
             if len({*t}) == 3 and not b.bm.faces.get([v[i] for i in t]): b.bm.faces.new([v[i] for i in t])
         for q in v:
             if not q.link_faces: b.bm.verts.remove(q)
-    b._run(fn, 'paint' if mat == 'accent' else mat)
-    if mat == 'accent': return b.pal(layout.explicit(layout.SW[3]))                    # painted, all in the third colour of the car
+    plain = dict(first=1, second=2, third=3, accent=3).get(mat); b._run(fn, 'paint' if plain else mat)
+    if plain: return b.pal(layout.explicit(layout.SW[plain]))                            # painted, all in one of the three colours of the car
     return b.pal(dict(metal_bright=MP, interior=IP)[mat][colour]) if colour and mat in ('metal_bright', 'interior') else b      # the third word is for the clay only, where a material has just one colour
 
 

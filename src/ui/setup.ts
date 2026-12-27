@@ -204,7 +204,7 @@ export class SetupScreen implements Screen {
     });
     const kit = KITS[this.index]!; this.note.textContent = this.word(kit.all[kit.get(f)]!);
   }
-  private word({ note, farm }: Choice): string { return farm && CAR_SPEC[this.ctx.settings().car].rear ? farm : note; }
+  private word({ note, farm }: Choice): string { return farm && (CAR_SPEC[this.ctx.settings().car].rear?.[0] ?? 0) > 0.5 ? farm : note; }
   says(): string[] { const kit = KITS[this.index]!, now = kit.all[kit.get(this.fit())]!; return [kit.what, now.word, this.word(now)]; }
   nav(input: NavInput): void {
     const now = KITS[this.index]!.get(this.fit());
