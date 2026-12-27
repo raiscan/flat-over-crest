@@ -60,7 +60,7 @@ test('a skid on tracks leaves the sound of the wet road but loses the tyre squea
 });
 
 test('the loose parts have four different takes with a quiet join and room left for the engine', () => {
-  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain'] as const) {
+  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
     const seen = new Set<number>();
     for (let i = 0; i < 4; i++) {
       const pcm = strike(name, i);
@@ -72,6 +72,12 @@ test('the loose parts have four different takes with a quiet join and room left 
     }
     expect(seen.size, name).toBe(4);
   }
+});
+
+test('the pig squeals into the distance and back again before the remount', () => {
+  const pcm = strike('squeak', 0), power = (at: number) => pcm.slice(at * 24000, (at + .075) * 24000).reduce((sum, x) => sum + x * x, 0);
+  expect(power(.521)).toBeLessThan(.23 * Math.min(power(.09), power(1.18)));
+  expect(pcm.length / 24000).toBeLessThan(1.4);
 });
 
 test('the spring loses tension and the slide whistle comes down before the landing', () => {

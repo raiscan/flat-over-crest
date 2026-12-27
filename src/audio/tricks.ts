@@ -13,7 +13,7 @@ const loose: Record<ShedCar, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
-  piggyback: ['fly', 'grunt', 'fall', 'mount'],
+  piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
 
@@ -53,6 +53,8 @@ export class ShedSound {
       this.loop('track', -.32); this.loop('crawl', -.32);
       this.loop('track', .32); this.loop('crawl', .32);
       this.loop('squeal'); this.loop('turret');
+    } else if (id === 'piggyback') {
+      this.loop('tread'); this.loop('scrape'); this.loop('flap');
     } else if (id === 'potato' || id === 'puddle' || id === 'sidekick') this.loop('chain');
     else if (id === 'royal') this.loop('door');
     if (typeof requestIdleCallback === 'function') {
@@ -104,6 +106,11 @@ export class ShedSound {
       this.roll(4, .78 + .24 * Math.abs(turn), .21 * ground * clamp((Math.abs(turn) - .24) * 1.36), time);
       this.roll(5, .53 + slew * .068, .342 * clamp(slew / 2), time);
       this.bearing = bearing;
+    } else if (this.id === 'piggyback') {
+      const down = car.wheels[0].contact || car.wheels[2].contact, roll = down ? clamp(speed / 7) : 0;
+      this.roll(0, speed / 11.5, .45 * roll, time);
+      this.roll(1, .62 + speed / 42, .45 * roll * clamp((car.brake - .56) * 3), time);
+      this.roll(2, 1, .58 * (state?.[2] ?? 0), time);
     } else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);
 
@@ -152,6 +159,7 @@ export class ShedSound {
     this.trick(button[this.id], 1, time, undefined, to);
     if (this.id === 'runnerbean') this.play('twang', time + .91, .84, to);
     if (this.id === 'potato') this.play('cups', time + .84, .9, to);
+    if (this.id === 'piggyback') this.play('flap', time + .08, .49, to);
     if (this.id === 'puddle') this.play('thump', time + .53, .83, to);
   }
 
@@ -259,6 +267,7 @@ export class ShedSound {
           this.bravo = time + .25;
         }
         break;
+      case 'fall': this.play(this.id === 'piggyback' ? 'squeak' : 'fall', time, loud, to); break;
       case 'push': this.play(size < .75 ? 'sprint' : 'push', time, 1, to); break;
       case 'delivered': this.play('crowd', time, 1.1, to, pos); break;
       default: this.play(what, time, loud, to); break;
