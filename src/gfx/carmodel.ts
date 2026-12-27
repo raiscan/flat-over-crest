@@ -25,7 +25,7 @@ const FALLBACK: Record<string, [number, number, number, number, number, number]>
   mesh: [0.04, 0.04, 0.045, 0.45, 0.4, 0], plate: [0.75, 0.72, 0.6, 0.4, 0, 0], flap: [0.04, 0.035, 0.03, 0.8, 0, 0], underbody: [0.07, 0.07, 0.07, 0.75, 0, 0],
 };
 type RGB = [number, number, number];
-interface MaterialEntry { base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
+interface MaterialEntry { road?: [number, number, number, number, number]; base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
 type Table = Record<string, MaterialEntry>;
 export interface Part { name: string; at: RGB; turn: [number, number, number, number]; /** what a steering wheel or needle turns about: the way it is thin */ axis: RGB }
 export interface Lod { solid: Mesh; glass: Mesh; /** where the four wheels begin among the solid triangles, and where each ends */ wheels: number[]; /** a tractor: where each piece of its three sets of tyres begins (farmtyres.ts) */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
@@ -120,7 +120,10 @@ export function hangUp(parts: Part[], index: Map<string, number>, nodes: Node[])
 
 /** Geometry and pictures of one car design: `assets/car/<id>/`. Everything opaque is one mesh, so a car is two draw calls (body, wheels). */
 export class CarModel {
-  lods: Lod[] = []; parts: Part[] = []; index = new Map<string, number>(); /** two rows of four numbers per material: colour + roughness; metalness, lacquer, KIND, picture layer */ materials = new Float32Array(8 * MAX_MATERIALS); names: string[] = [];
+  lods: Lod[] = []; parts: Part[] = []; index = new Map<string, number>(); /** two rows of four numbers per material: colour + roughness; metalness, lacquer, KIND, picture layer */ private works = new Float32Array(8 * MAX_MATERIALS); names: string[] = [];
+  /** Twins share both finishes. The bare car may have steel wheels while the works car wears alloys. */
+  private road?: Float32Array;
+  get materials() { return this.road && this.coat?.[0].plain ? this.road : this.works; }
   colors: Tex; bumps: Tex; paintBumps: Tex | null = null; private mask: Tex | null = null; private decals: Tex | null = null; private digits: Tex | null = null; private places: NumberPlace[] = []; livery: Tex;
   /** instrument needles: angle at zero, angle at the end of the scale, value there (rpm; km/h) */ needles = { rpm: [0, -4.1, 9000], speed: [0, -4.1, 240] };
   /** which way each wiper turns: axis and full sweep */ wipers: { part: number; axis: RGB; sweep: number; at: RGB; /** where the blade points at rest */ rest: RGB; reach: number }[] = [];
@@ -257,8 +260,15 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
       if (i >= MAX_MATERIALS) return; const name = full.replace(NEEDLE, ''), e = table[name], f = FALLBACK[name] ?? FALLBACK.trim, layer = this.layerOf.get(name) ?? -1, own: number[] = e?.base_color ?? e?.base ?? f, c = name === 'lamp_reverse' ? own.map(x => x * 0.6) : own, /* off, it is clear plastic over a dark hollow, not white paint */ textured = this.colored.has(name), taxi = this.names.includes('lamp_roof'), lamp = taxi && name === 'lamp_indicator' ? undefined : name === 'lamp_roof' ? 'indicator' as const : /^lamp_(head|drive|tail|brake|reverse|indicator)$/.exec(name)?.[1] as 'head' | undefined;
       const kind = lamp ? KIND[lamp] : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
       const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
-      this.materials.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
+      this.works.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
     });
+    const rim = this.names.indexOf('rim'), e = table.rim;
+    if (e?.road && rim >= 0 && rim < MAX_MATERIALS) {
+      this.works[rim * 8 + 4] = e.metallic ?? 0;
+      this.road ??= new Float32Array(this.works.length);
+      this.road.set(this.works);
+      this.road.set(e.road, rim * 8);
+    }
   }
 
   /** paint the car in the player's colours, or in metal */

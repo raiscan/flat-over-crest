@@ -1,12 +1,46 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { ALL_CARS, DEALER_ONLY } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
+import { lineOf } from '../../src/shared/privateer/cars.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { plugIn, unplug } from './fakecard.ts';
+
+test('a bare car keeps its road rims when the works car beside it borrows its shape', async () => {
+  const g = new Device(plugIn());
+  try {
+    const m = await CarModel.load(g, 'bousculade'), look = { ...CAR_SPEC.bousculade.works, number: 27, wrap: 'none' as const };
+    const rim = (car: CarModel) => { const at = car.names.indexOf('rim') * 8; return [...car.materials.slice(at, at + 5)]; };
+    m.paint({ ...look, plain: true }, 0);
+    const road = rim(m);
+    await m.whole;
+    expect(rim(m)).toEqual(road);
+    const other = m.twin();
+    other.paint(look, 0);
+    expect(rim(other)).not.toEqual(road);
+    expect(rim(m)).toEqual(road);
+    m.paint(look, 0);
+    expect(rim(m)).toEqual(rim(other));
+    other.dispose(); m.dispose();
+  } finally { unplug(); }
+});
+
+test('the coupe and truck light a stage with the built-in headlamps alone', async () => {
+  for (const id of ['highc', 'soprabito'] as const) {
+    expect((await Bun.file(`assets/car/${id}/car.json`).json()).lamps.drive).toEqual([]);
+    expect(lineOf(id).pod).toBeUndefined();
+    for (const file of ['car', 'car_lod1', 'car_lod2', 'car_proxy']) {
+      const nodes = parseGLB(await Bun.file(`assets/car/${id}/${file}.glb`).arrayBuffer());
+      expect(nodes.some(n => n.name === 'lamp_pod')).toBe(false);
+      const parts = nodes.flatMap(n => n.parts);
+      expect(parts.some(p => p.material === 'lamp_drive')).toBe(false);
+      if (file !== 'car_proxy') expect(parts.some(p => p.material === 'lamp_head')).toBe(true);
+    }
+  }
+});
 
 /** a flat box in y and z (or x and y), as eight corners would be: only its extent matters here */
 const slab = (x: [number, number], y: [number, number], z: [number, number]) => ({ position: new Float32Array([x[0], y[0], z[0], x[1], y[0], z[1], x[1], y[1], z[1], x[0], y[1], z[0]]), index: new Uint32Array([0, 1, 2, 0, 2, 3]) });

@@ -55,6 +55,8 @@ await new Hips({
   width: z => .699 - .042 * max(0, abs(z) - 1.11) ** 2,
   flare: (z, h) => clamp(h * 17.1) * (.174 * clamp((z - .547) / .177) + .057 * clamp((-z - .69) / .31)),
   jamb: .534, base: .188, gap: .062, spokes: 7, dish: .036, rise: .036, seams: [.432, .478],
+  wheels: { works: [.592, .337, .091, .315, 0], road: [.319, .335, .36, .331, 0] },
+  lenses: [1, .61, .089],
   head: [.592, .552, -1.845], brake: [.689, .668, 1.815], pods: [[.104, .523, -1.946], [.294, .518, -1.919]],
   plate: '82  BCL  14', legend: '1.4 L    •    TURBO',
   finish(p, car) {

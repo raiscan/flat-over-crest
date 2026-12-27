@@ -1,12 +1,22 @@
 /** A raised wedge with an air intake on each shoulder and a roll bag between the rails. */
-import { type V, X, Y, Z, mul, mix, plus, steps } from './press.ts';
+import { type Press, type V, X, Y, Z, mul, mix, plus, steps } from './press.ts';
 import { body, black, chrome, dark, paint, sides } from './touring.ts';
 import { Coupe } from './coupe.ts';
 import { plan, clamp } from './sport.ts';
 
 const { abs, exp, max, sin, PI } = Math;
 const swell = (t: number) => exp(-t * t);
-await new Coupe({
+class Wedge extends Coupe {
+  pod(p: Press, at: V) {
+    const name = 'lamp_pod';
+    p.box(name, dark, plus(at, Z, .068), [.228, .137, .137], .019);
+    p.box(name, black, at, [.224, .131, .037], .011);
+    p.box(name, 'lamp_drive', plus(at, Z, -.018), [.197, .098, .009], .004);
+    p.box(name, 'lamp_glass', plus(at, Z, -.024), [.201, .102, .009], .004);
+    for (const x of [-.05, 0, .05]) p.box(name, dark, plus(at, [x, 0, -.024]), [.004, .099, .004]);
+  }
+}
+await new Wedge({
   id: 'pietrisco', nose: -2.244, tail: 2.281, inset: .155, screen: -1.195, brow: -.295, peak: .562, heel: 1.464,
   waist: z => .852 + .062 * z + .104 * swell((z + 1.344) / .414) - .299 * max(0, -z - 1.55) ** 2,
   roof: z => 1.181 - .138 * (z - .142) ** 2, crown: .597, camber: .067, bow: .179, pillar: [.663, .091],
@@ -15,7 +25,8 @@ await new Coupe({
   jamb: .492, base: .224, gap: .068, spokes: 9, dish: .033, vane: .082, cladding: true, rise: -.048, seams: [.438, .596],
   bonnet: (u, t) => (1 - u ** 4) * (.058 * t - .048 - .041 * sin(t * PI)),
   deck: (u, t) => (1 - u ** 4) * (.041 + .063 * (1 - t)),
-  head: [.643, .577, -2.257], brake: [.626, .817, 2.257], pods: [[.111, .534, -2.458], [.314, .532, -2.439]],
+  wheels: { works: [.037, .04, .045, .379, 1], road: [.147, .159, .17, .281, 1] },
+  head: [.643, .577, -2.257], brake: [.626, .817, 2.257], pods: [[.167, .529, -2.398]],
   plate: 'P 23  SSO', legend: 'V10     •     5.2',
   finish(p, car) {
     const n = p.count(18, 12, 6);

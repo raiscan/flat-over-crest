@@ -8,6 +8,13 @@ const { abs, cos, sin, max, sqrt, PI, exp } = Math;
 const rise = (t: number) => exp(-t * t);
 const crown = (u: number) => (1 - u * u) * (.213 - .121 * rise((abs(u) - .583) / .137)) + .109 * u ** 6 * (1 - u ** 16);
 class Loaf extends Coupe {
+  pod(p: Press, at: V) {
+    if (at !== this.c.searchlight) return super.pod(p, at);
+    const name = 'lamp_pod', foot: V = [.605, 1.186, -.605], axis: V = [.136, .041, -.99];
+    p.tube(name, chrome, foot, plus(at, Z, .061), .015, 8, true);
+    p.lathe(name, chrome, at, axis, [[-.111, .012], [-.087, .06], [-.032, .082], [0, .082]], p.count(16, 10, 8));
+    this.light(p, at, .073, axis, 'lamp_drive', name);
+  }
   // The little oval back window is set into a single rounded pressing.
   glaze(p: Press, f: number, n: number, m: number) {
     if (f < 0) return super.glaze(p, f, n, m);
@@ -53,7 +60,9 @@ await new Loaf({
   jamb: .429, narrow: true, base: .217, gap: .065, spokes: 9, vane: .034, dish: .012, rise: .213, seams: [.412, .357],
   bonnet: (u, t) => (1 - t) * (.213 * (1 - u ** 4) * (1 - t) ** 4 + crown(u) * (1 - (1 - t) ** 4)) + .058 * t * (1 - u * u),
   deck: (u, t) => .041 * (1 - u ** 4) + (1 - t) * .153 * (1 - u * u),
-  head: [.531, .708, -2.082], brake: [.477, .52, 2.256], pods: [[.113, .509, -2.274], [.302, .513, -2.244]],
+  wheels: { works: [.445, .058, .033, .359, 0], road: [.202, .209, .229, .399, 1] },
+  head: [.531, .708, -2.082], brake: [.477, .52, 2.256], pods: [[.286, .493, -2.218]],
+  searchlight: [.722, 1.236, -.705], hub: .104,
   plate: 'C  63  BUN', legend: '1.8 L    •    SPORT',
   finish(p, car) {
     const n = p.count(26, 14, 8);
