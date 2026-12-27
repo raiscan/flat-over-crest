@@ -52,3 +52,8 @@ test('a driver of the computer who knows only some of the others can still be pu
   const [a, b, c] = [0, 12, 24].map(s => { const v = createVehicle(stage, ground, 'vesper'); v.place(s, 0); return v; }) as [ReturnType<typeof createVehicle>, ReturnType<typeof createVehicle>, ReturnType<typeof createVehicle>];
   a.meet(b.state, 'vesper', NEWS, 0); a.meet(c.state, 'vesper', NEWS, 2); for (let i = 0; i < 10; i++) a.step(STEP, still, []); expect(() => a.place(40, 0)).not.toThrow(); expect(a.state.s).toBeCloseTo(40, 0);
 });
+
+test('a dead heat goes to the player, on the road as in the table: whoever is told they came first has won', () => {
+  const others = [61, 60, 70, null].map((time, i) => ({ who: { name: 'F' + i }, time, stageLength: 1000, car: { s: 900 }, laps: { penalty: 0 } })), field = Object.assign(Object.create(Field.prototype) as Field, { drivers: others });
+  for (const [time, place] of [[59.9, 1], [60, 1], [60.1, 2], [61, 2], [80, 4]] as const) { const t = field.table('You', time); expect(t.place).toBe(place); expect(field.place(0, time)).toBe(place); expect(t.table[place - 1]!.you).toBe(true); expect(time <= t.table[0]!.time).toBe(place === 1); }
+});

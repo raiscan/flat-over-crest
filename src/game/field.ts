@@ -65,7 +65,8 @@ export class Field {
     for (const f of this.drivers) f.nerve = this.nerve; for (const f of this.drivers) f.see(me, their, this.drivers, mass); for (const f of this.drivers) f.step(dt, me, their, this.drivers); }
   /** everybody in the order in which they come home, with the seconds for a joker that was not taken; whoever is still on the road gets a guess */
   table(you: string, time: number, heat = false): Standing {
-    const table = this.drivers.map(f => ({ name: f.who.name as string, time: f.time ?? Math.max(time + 0.1, time * f.stageLength / Math.max(1, f.car.s)) + f.laps.penalty, you: false })); table.push({ name: you, time, you: true }); table.sort((a, b) => a.time - b.time); return { heat, place: table.findIndex(r => r.you) + 1, table };
+    const table = [{ name: you, time, you: true }, ...this.drivers.map(f => ({ name: f.who.name as string, time: f.time ?? Math.max(time + 0.1, time * f.stageLength / Math.max(1, f.car.s)) + f.laps.penalty, you: false }))]; table.sort((a, b) => a.time - b.time); // a dead heat goes to the player, as in place()
+    return { heat, place: table.findIndex(r => r.you) + 1, table };
   }
   /** the player's place, from 1; `time`: they are home, and this is what the clock says with everything added */
   place(s: number, time: number | null = null): number { let place = 1; for (const f of this.drivers) if (time === null ? f.time !== null || f.car.s > s : f.time !== null && f.time < time) place++; return place; }
