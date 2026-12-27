@@ -74,6 +74,13 @@ def meter(x):
     return tuple(float(re.search(key + r':\s+([-0-9.]+)', report)[1]) for key in ('I', 'Peak'))
 
 
+def write_wav(path, x):
+    if not np.max(np.abs(x)) < 1:
+        raise ValueError(f'Clipped stem {path}')
+    # Round to the nearest count so a quiet room isn't stuck one count below zero.
+    sf.write(path, np.rint(x*8388608) / 8388608, RATE, subtype='PCM_24')
+
+
 def encode(wav, mp3, rate=128):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-codec:a', 'libmp3lame',
                     '-b:a', f'{rate}k', '-map_metadata', '-1', mp3], check=True)
@@ -91,9 +98,11 @@ class Stage:
     def add(self, part, at, x, gain, pan=0):
         place(self.tracks[part], at, x, gain, pan)
 
-    def stroke(self, at, car, note, length, gain, pan, load=.9, slide=1):
+    def stroke(self, at, car, note, length, gain, pan, load=.9, slide=1, run=None):
         request = dict(car=car, hz=hz(note) if note else 0, samples=round(length*RATE), load=load)
         request['from'] = slide
+        if run:
+            request['run'] = [(t, hz(p), gas) for t, p, gas in run]
         self.strokes.append((request, at, gain, pan))
 
     def garage(self):
@@ -120,7 +129,7 @@ class Stage:
                     delay = round(k*RATE/f)
                     y[delay:] += x[:-delay]
                 x = .25*x + .75*y/taps
-            if t[-1] > .30 and request['from'] > .84:
+            if t[-1] > .30 and 'run' not in request and request['from'] > .84:
                 self.check_pitch(car, f, x[int(.12*RATE):])
             x = x / rms(x)
             if bass:
@@ -163,7 +172,7 @@ class Stage:
             print(car, len(e), 'strokes, absolute cents median/p95/max', np.round(np.percentile(e, [50, 95, 100]), 2))
         self.space()
         x = sum(self.tracks.values())
-        level, tp = meter(x)
+        level, _ = meter(x)
         # One gain for both channels and all five stems. Catch only the tops of slams.
         scale = 10**((-16-level)/20)
         width = int(RATE*.006)
@@ -182,6 +191,6 @@ class Stage:
             band = tone(mid, [320, 4200], 'band')
             print(part, 'RMS, mono loss, small speaker RMS (dB)', np.round([db(rms(track)), db(rms(mid)/rms(track)), db(rms(band))], 1))
             if stems:
-                sf.write(out / (part+'.wav'), track, RATE, subtype='PCM_24')
-        sf.write(out / (name+'.wav'), x, RATE, subtype='PCM_24')
+                write_wav(out / (part+'.wav'), track)
+        write_wav(out / (name+'.wav'), x)
         return x

@@ -1,9 +1,9 @@
 """The motor club band. Each player takes their own breath."""
 import numpy as np
-from studio import RATE, TAU, clock, edge, hz, peak, place, rms, tone
+from studio import RATE, TAU, clock, edge, hz, peak, rms, tone
 
 
-def partials(t, phase, weights):
+def partials(phase, weights):
     # A single turn of the pipe, then read it at the speed of the player.
     size = 4096
     h = np.arange(len(weights))
@@ -23,7 +23,7 @@ def trumpet(stage, name, at, note, length, gain, pan, cents=0, part='tune', bite
     shake = np.sin(TAU*(t*rng.uniform(4.5, 5.4) + phase)) * np.minimum(1, t*2)
     drift = cents + rng.uniform(-2, 2) + 6*shake + 2.5*np.sin(11*t)
     cycles = np.cumsum(f * (1-pressure) * 2**(drift/1200)) / RATE
-    y = partials(t, cycles+phase, np.asarray(spec['waves'][note]))
+    y = partials(cycles+phase, np.asarray(spec['waves'][note]))
     # The lip of the trumpet speaks late, then dies away before the air stops.
     dull = tone(y, min(2600, 2.2*f))
     arc = .72 + .22*np.sin(np.pi*t/t[-1]) + .32*np.exp(-10*t)
@@ -58,7 +58,7 @@ def strings(stage, at, note, length, gain, pan):
         cents += 12*sway*np.minimum(1, t*2) + 4*np.sin(12*t) - 25*np.exp(-t*21)
         cycles = np.cumsum(f * 2**(cents/1200)) / RATE
         weights = bridge*rng.uniform(.6, 1.2, len(n))*np.sin(n*rng.uniform(.31, .55))/np.maximum(1, n)**1.12
-        y = partials(t, cycles+rng.random(), weights)
+        y = partials(cycles+rng.random(), weights)
         rasp = tone(rng.standard_normal(len(t)), [1200, 5400], 'band')
         y += rasp*(.13+.28*np.exp(-t*17))
         bow = edge(t, min(length*.27, rng.uniform(.092, .16)), .20)
