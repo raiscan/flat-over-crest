@@ -220,6 +220,11 @@ export class Device {
     else if (data instanceof ImageBitmap) gl.texSubImage2D(tex.target, level, o.x ?? 0, o.y ?? 0, f.format, f.type, data);
     else gl.texSubImage2D(tex.target, level, o.x ?? 0, o.y ?? 0, w, h, f.format, f.type, data as ArrayBufferView);
   }
+  /** some rows of a large picture: Chrome stops for a twentieth of a second and more when it gets 64 megabytes in one go */
+  strip(tex: Tex, picture: ImageBitmap, y: number, rows: number) {
+    const gl = this.gl, u = this.maxUnits - 1; this.bind(u, tex); if (this.unit !== u) { gl.activeTexture(gl.TEXTURE0 + u); this.unit = u; }
+    gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(tex.target, 0, 0, y, tex.width, rows, tex.f.format, tex.f.type, picture); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+  }
   mips(tex: Tex) { if (tex.levels > 1) { const u = this.maxUnits - 1; this.bind(u, tex); if (this.unit !== u) { this.gl.activeTexture(this.gl.TEXTURE0 + u); this.unit = u; } this.gl.generateMipmap(tex.target); } }
   freeTexture(tex: Tex | null | undefined) {
     if (!tex) return; for (let i = 0; i < this.bound.length; i++) if (this.bound[i] === tex) this.bound[i] = null;

@@ -105,7 +105,10 @@ try {
     try {
       if (mode === 'off') await page.waitForFunction(() => window.game?.state.screen === 'title');
       else if (mode === 'blind') await page.waitForFunction(() => document.querySelector('.pv-mood')?.textContent?.includes('out of order'));
-      else if (mode === 'low') await page.waitForSelector('.pv-map.painted');
+      else if (mode === 'low') {
+        await page.waitForSelector('.pv-map.painted');
+        await page.waitForFunction(() => document.body.textContent?.includes('Quality on Medium'));
+      }
       else {
         await page.waitForSelector('#opening canvas');
         assert.equal(files.filter(f=>f.includes('.mp3')).length,0,'no gesture, no music');
