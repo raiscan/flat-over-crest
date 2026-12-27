@@ -183,3 +183,23 @@ test('the Curvy already drives the rear wheels on slip and can exchange that cou
   expect(front.chassis.mass).toBeLessThan(stock.chassis.mass);
   expect(p.change(m, 'shaft')).toBe(false);
 });
+
+test('factory blowers can cool their charge without acquiring a wastegate or turbo lag', () => {
+  for (const id of ['sbuffo', 'moonster'] as const) {
+    const { p, m, open } = garage(id);
+    m.parts = {};
+    const plain = sound(m).drive;
+    expect(p.change(m, 'gate')).toBe(false);
+    for (const x of ['air', 'large', 'water', 'mist'] as const) {
+      expect(p.change(m, x)).toBe(true);
+      const cooled = sound(open().motor!).drive;
+      expect(cooled.torque[3]).toBeGreaterThan(plain.torque[3]);
+      expect(cooled.turboShare).toBe(0);
+      expect(p.change(m, x)).toBe(true);
+    }
+    expect(p.change(m, 'big')).toBe(true);
+    expect(p.change(m, 'water')).toBe(true);
+    expect(p.change(m, 'big')).toBe(true);
+    expect(open().motor!.kit).toEqual({ cooler: 'water' });
+  }
+});

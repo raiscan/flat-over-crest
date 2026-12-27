@@ -113,7 +113,7 @@ function standard({ id, parts, fit }: Sound): Tuning {
   };
 }
 
-export const beforeStripping = (then: Motor) => then.kit ? missingKit(then.kit,standard(then).drive) : '';
+export const beforeStripping = (then: Motor) => then.kit ? missingKit(then,then.kit,standard(then).drive) : '';
 export const bargain = (m: Motor, x: Extra) => deal(m,x,standard(m).drive);
 export function sound(m: Sound): Tuning {
   const t = modify(standard(m),m);
