@@ -68,7 +68,9 @@ if electric:
                             unit='POWER %', numsize=.127, zone=[(0, 99, (44, 184, 146)), (101, 200, (255, 146, 38))]), (0, 0))
 else:
     panel.paste(clocks.face(384, top, 1, 3, title=car['maker'], unit='x 1000', red=redline, zone=[(redline, top, (210, 50, 22))]), (0, 0))
-panel.paste(clocks.face(384, speed, 10 if speed == 120 else 30 if speed == 300 else 20, 3, title=car['maker'], unit='km/h', numsize=.12), (384, 0))
+# The figures need room at the top of the dial: few numbers, a line every 10. On the small scale every 5.
+step, between = {120: (20, 3), 240: (40, 3), 300: (50, 4)}[speed]
+panel.paste(clocks.face(384, speed, step, between, title=car['maker'], unit='km/h', numsize=.12), (384, 0))
 panel.paste(clocks.face(256, 8, 2, 1, unit='PACK' if electric else 'OIL'), (768, 0))
 panel.paste(clocks.face(256, 120, 30, 2, unit='MOTOR' if electric else 'WATER'), (768, 256))
 d = ImageDraw.Draw(panel)
