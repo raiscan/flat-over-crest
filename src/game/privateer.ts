@@ -103,10 +103,10 @@ export function readMotor(x: unknown): Motor | null {
     const weeks = num(k.guarantee, 1, 1e5 + COVER.new, 0) - m.since + 1;
     if (weeks === COVER.new || weeks === COVER.used) m.guarantee = m.since + weeks - 1;
   }
-  if (m.paint.secondary === m.paint.primary && m.paint.accent === m.paint.primary) m.paint = asSold(id, m.paint.primary); /* bought before golden cars were called golden */ if (k.door === true) m.door = true; const wrap = DECALS.find(d => d[0] === k.wrap)?.[0]; if (wrap) m.wrap = wrap;
+  if (m.paint.secondary === m.paint.primary && m.paint.accent === m.paint.primary) m.paint = asSold(id, m.paint.primary); /* bought before golden cars were called golden */ if (k.door === true && !lineOf(id).doorless) m.door = true; const wrap = DECALS.find(d => d[0] === k.wrap)?.[0]; if (wrap) m.wrap = wrap;
   for (const q of FAULTS) { const v = Math.min(1, num(ills[q], 0, 1.2, 0)); /* the paper once sold cars with faults of 1.1, and vans with sparks */ if (v && canHave(id, q)) m.ills[q] = v; }
   for (const g of GROUPS) { const n = Math.floor(num(parts[g], 0, steps(g), 0)); if (n) m.parts[g] = n; }
-  const old = list(k.old).flatMap(o => { const [q, s, worn] = list(o) as [FaultId | 'door', number, number], g = GROUPS.find(e => (q === 'door' ? e === 'body' && s === 2 : cures(e, s).includes(q))); return g && (m.parts[g] ?? 0) >= s && num(worn, 0, 1, 0) ? [[q, s, worn] as [FaultId | 'door', number, number]] : []; }); if (old.length) m.old = old.slice(0, 60);
+  const old = list(k.old).flatMap(o => { const [q, s, worn] = list(o) as [FaultId | 'door', number, number], g = GROUPS.find(e => (q === 'door' ? !lineOf(id).doorless && e === 'body' && s === 2 : cures(e, s).includes(q))); return g && (m.parts[g] ?? 0) >= s && num(worn, 0, 1, 0) ? [[q, s, worn] as [FaultId | 'door', number, number]] : []; }); if (old.length) m.old = old.slice(0, 60);
   for (const s of SYSTEMS) { const n = set[s]; if (n === 0 || n === 1 || n === 2 || n === 3) m.set[s] = n; }
   return m;
 }
