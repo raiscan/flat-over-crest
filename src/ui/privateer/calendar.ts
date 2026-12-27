@@ -33,15 +33,20 @@ export class CalendarPage extends Offers {
       rows.push({ id: rally.id, k: rally.name, note: `${capital(many(rally.roads.length, 'road'))}${n < 4 ? `. Licence: ${n} of 4 tests` : best ? `. Best so far: ${placeWord(best)}` : ''}`, v: this.price(prizes[0]!, cls.entry), cls: n < 4 || on ? 'mild' : '',
         card: () => ({ body: [title(rally.name, n < 4 ? `For drivers with a ${cls.name} licence` : `${cls.minutes} minutes of service between the roads`), say(cls.line), signed < SIGNATURES && cls.id !== 'w' ? say(`Finished: ${signed} of ${SIGNATURES}. That opens the next class.`, 'dim') : null, ...this.terms(cls, [this.roads(rally.roads), this.prizes(prizes)])], buttons: this.way('rally', rally.id) }) });
     }
+    if (!book.event && book.request && on === book.due(book.request)) rows.push({ id: 'usual', k: 'Back to the usual rallies', ok: () => { book.askFor(); this.turn(on); } });
     if (w.cross) {
       const { cls, road, entry } = w.cross, prizes = pay(w.cross.prizes, w.clash); rows.push({ id: 'cross', k: `${road.name} rallycross`, note: `${cls.name} class. A heat and a final`, v: this.price(prizes[0]!, entry), cls: on ? 'mild' : '',
         card: () => ({ body: [title(`${road.name} rallycross`, `${cls.name} class, ${distance(road.length, units)} a lap`), say('Five cars, one corner. Three laps say where you stand on the grid, four more say who takes the money home. One lap of each goes the long way round: the joker.'), h('p', 'want', 'Whatever you lean on is on your bill'), ...this.terms(cls, [this.prizes(prizes)])], buttons: this.way('cross', 'l') }) });
     }
-    if (on) rows.push({ id: 'sprint', k: 'A sprint', cls: 'mild', note: 'The road is not settled yet', card: () => ({ body: [title('A sprint', WHEN[on]), say('There is one every weekend. Where it is held is in the post, and the post is in no hurry.')], buttons: this.way('sprint', 'l') }) });
-    else rows.push(this.sprint(), { head: 'Any week' }, { id: 'tests', k: 'Licence tests', note: 'The examiner is always there', ok: () => sh.go('events') }, { id: 'round', k: 'Ice-cream round', note: 'So is Mr Frost', ok: () => sh.go('events', 'round') });
+    if (on) rows.push({ id: 'sprint', k: 'A sprint', cls: 'mild', note: w.sprint.road.name, card: () => ({ body: [title(w.sprint.road.name + ' sprint', WHEN[on]), say('The club may still lend the start flag to another village.'), this.roads([w.sprint.road]), this.prizes(w.sprint.prizes)], buttons: this.way('sprint', 'l') }) });
+    else {
+      rows.push(this.sprint());
+      if (!book.event && book.club) rows.push({ id: 'ordinary', k: 'Back to the original sprint', note: 'Leave the cup for another week', ok: () => { book.invite(null); this.enter('sprint'); } });
+      rows.push({ head: 'Any week' }, { id: 'tests', k: 'Licence tests', note: 'The examiner is always there', ok: () => sh.go('events') }, { id: 'round', k: 'Ice-cream round', note: 'So is Mr Frost', ok: () => sh.go('events', 'round') });
+    }
     return rows;
   }
-  enter(row?: string): void { this.on = 0; this.sheets(); super.enter(row); }
+  enter(row?: string): void { const [day, id] = row?.includes('/') ? row.split('/') : ['0', row]; this.on = Number(day); this.sheets(); super.enter(id); if (id === '') this.rows.focus(0, false); }
   nav(input: NavInput): boolean {
     if ((input === 'left' || input === 'right') && !this.buttons.live) { this.sh.ctx.host.sound('move'); this.turn((this.on + (input === 'left' ? AHEAD - 1 : 1)) % AHEAD); return true; } return super.nav(input);
   }

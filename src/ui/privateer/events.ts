@@ -1,6 +1,6 @@
 /** What is on: the sprint of the week, the ice-cream round, tests and rallies; and the bank statement. */
 import type { Test } from '../../shared/career.ts';
-import { CLASSES, CONES, EXAM, NEED, PURIST, SIGNATURES, calm, checks, classOf, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
+import { CLASSES, CONES, EXAM, SILVER, nextRound, NEED, PURIST, SIGNATURES, calm, checks, classOf, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
 import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
@@ -12,7 +12,7 @@ import { icon } from '../glyphs.ts';
 import type { NavInput } from '../types.ts';
 import { Split, finished, many, pounds, roadLine, say, signed, star, tick, title, type Page, type Press, type Row, type Shell } from './kit.ts';
 
-export const WHY = { busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
+export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
 /** what the scrutineer lets through and what not, and what he says about the first thing that is missing */
 export function scrutineer(cls: Class, m: Motor | null | undefined): Child[] {
   if (!m || !cls.needs.length) return [say('No scrutineer. They look at the car, and then at the sky.', 'dim')]; const all = checks(cls, m), first = all.find(c => !c.ok && !c.unsure);
@@ -56,7 +56,11 @@ export abstract class Offers extends Split {
   protected extra(): Child { const m = this.sh.book.motor; return m && purist(m) ? say(`Nothing on this car helps: ${Math.round(PURIST * 100)}% more prize money.`, 'dim') : null; }
   protected price(first: number, entry: number): Child { return h('span', '', h('i', '', `first ${pounds(first)}`), ` ${pounds(entry)}`); }
   protected underWay(): Row { const { sh, sh: { book } } = this; return { id: 'on', cls: 'big', k: book.nameOf(book.event!), note: 'Under way', card: () => ({ body: [title(book.nameOf(book.event!), 'Under way'), say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) }; }
-  protected sprint(): Row { const w = this.sh.book.sprint; return { id: 'sprint', k: `${w.road.name} sprint`, note: w.only ? `${w.only.name}. ${w.cls.name} class` : `${w.cls.name} class. One road, one morning`, v: this.price(w.prizes[0]!, w.entry), card: () => ({ body: [title(`${w.road.name} sprint`, `${w.only ? `${w.only.name}, ` : ''}${w.cls.name} class`), w.only ? h('p', 'want', w.only.line) : say('One road, seven others, home for lunch. Another road next week.'), ...this.terms(w.cls, [this.roads([w.road]), this.prizes(w.prizes)])], buttons: this.press('sprint', 'l', 'To the start line') }) }; }
+  protected sprint(): Row {
+    const { book } = this.sh, { club, sprint: w } = book;
+    const cup = club ? SILVER[club][0] + ' · Round ' + (nextRound(book.cabinet[club]) + 1) : '';
+    return { id: 'sprint', k: `${w.road.name} sprint`, note: cup || (w.only ? `${w.only.name}. ${w.cls.name} class` : `${w.cls.name} class. One road, one morning`), v: this.price(w.prizes[0]!, w.entry), card: () => ({ body: [title(`${w.road.name} sprint`, `${w.only ? `${w.only.name}, ` : ''}${w.cls.name} class`), club ? say(cup) : null, w.only ? h('p', 'want', w.only.line) : say('One road, seven others, home for lunch. Another road next week.'), ...this.terms(w.cls, [this.roads([w.road]), this.prizes(w.prizes)])], buttons: this.press('sprint', 'l', 'To the start line') }) };
+  }
 }
 
 /** licences, and the ice-cream round: what is there in every week */

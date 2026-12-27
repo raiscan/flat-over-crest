@@ -66,3 +66,24 @@ describe('a rallycross meeting', () => {
   });
 });
 test('four weekends hang on the wall', () => expect(AHEAD).toBe(4));
+
+test('a class squeezed off the programme still has a date through its cup. It takes one place only, and the change can be undone', () => {
+  const { p, s } = career(11, 5);
+  let swaps = 0;
+  for (let seed = 1; seed <= 24; seed++) for (const cls of CLASSES) {
+    p.seed = seed;
+    const day = p.due(cls), usual = p.weekend(day); expect(day).toBeLessThan(AHEAD);
+    if (usual.rallies.includes(cls)) continue;
+    p.askFor(cls); swaps++;
+    const changed = p.weekend(day);
+    expect(changed.rallies).toEqual([cls, usual.rallies.at(-1)!]);
+    expect(changed.cross).toEqual(usual.cross); expect(changed.sprint).toEqual(usual.sprint);
+    const q = new Privateer(() => s); expect(q.weekend(day)).toEqual(changed);
+    for (let i = 0; i <= day; i++) {
+      expect(q.request).toBe(cls); q.enter('round', 'l'); q.finish(run, nothing);
+    }
+    expect(q.request).toBeUndefined();
+    p.askFor(); expect(p.weekend(day)).toEqual(usual);
+  }
+  expect(swaps).toBeGreaterThan(0);
+});

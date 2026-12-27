@@ -51,3 +51,10 @@ test('a tie goes to the better last finish, and a missing driver earns nothing',
   expect(board.slice(0, 2).map(r => [r.who, r.points])).toEqual([[-1, 17], [0, 17]]); expect(board.find(r => r.who === 2)?.points).toBe(5);
   run(-1, 3, 4, 5, 6); expect(shelf.cross?.won).toBe(1);
 });
+
+test('after losing the picture nobody takes a fee and the book still opens after a reload', () => {
+  const { p, read } = old(), money = p.money;
+  p.noPicture = true; p.invite('col'); expect(p.enter('sprint', 'l')).toBeNull();
+  expect(p.event).toBeNull(); expect(p.money).toBe(money);
+  const q = read(); expect(q.club).toBe('col'); expect(q.noPicture).toBe(false); expect(q.money).toBe(money);
+});

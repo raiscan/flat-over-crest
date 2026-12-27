@@ -24,7 +24,7 @@ try {
   await page.goto(url); await until('the title', "window.game?.state.screen === 'title'", 90); for (let i = 0, calm = 0; i < 40 && calm < 2; i++, await wait(350)) { const s = await screen(); if (s === 'title' || s === 'who' || s === 'prize' || s === 'present') { await press('ok'); calm = 0; } else calm++; }
   await until('the garage', "document.querySelector('.foc-backdrop.away')", 90);
   for (const [door, there] of [['Race', 'race'], ['Career', 'privateer']] as const) { for (let i = 0; i < 12 && !(await page.evaluate(() => document.querySelector('.foc-screen.is-in .foc-item.is-focus .name')?.textContent ?? '')).startsWith(door); i++) await press('down'); await press('ok'); await until(`the page ${there}`, `window.game.state.screen === '${there}'`, 10); await wait(350); }
-  for (const visit of args.length ? args : ['Desk: shot']) {
+  for (const visit of args.length ? args : ['Map: shot']) {
     const cut = visit.indexOf(':'), name = visit.slice(0, cut).trim(); if (name && !await page.evaluate(name => { const tab = [...document.querySelectorAll<HTMLElement>('.foc-screen.is-in .pv-tabs .foc-tab')].find(b => b.textContent === name); tab?.click(); return !!tab; }, name)) say(`no tab called "${name}"`); await wait(500);
     for (const step of visit.slice(cut + 1).split(',').map(s => s.trim()).filter(Boolean)) { if (step[0] === '=') { console.log(JSON.stringify(await page.evaluate(`(g => (${step.slice(1)}))(window.game)`))); continue; } const [what, n] = step.split(' '); if (what === 'shot') await shot(name || 'page'); else if (what === 'wait') await wait(Number(n ?? 1) * 1000); else await press(what!, Number(n ?? 1)); }
   }
