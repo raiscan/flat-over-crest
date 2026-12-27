@@ -44,13 +44,15 @@ export function act(): Act {
   const parts: Record<string, Place> = Object.create(null), left = belt(parts, 0), right = belt(parts, 1);
   const turret = parts.turret = place(), barrel = parts.barrel = place(), water = parts.water = place(), fish = parts.admiral = place(), head = parts.crew_track = place();
   const shoal = catchOfDay(parts), whip = parts.whip = place();
-  let parked = false;
+  const cap = parts.cap = place(), needle = parts.load_fish = place();
+  let parked = false, inside = false;
   return {
     update(m) {
-      left(m); right(m); shoal(m); parked = m.parked;
+      left(m); right(m); shoal(m); parked = m.parked; inside = m.inside;
       const s = m.car.shed, yaw = parked ? 0 : s?.[1] ?? 0, elapsed = (s?.[0] ?? 1) * 2.5, t = s?.[3] || m.time;
       const recoil = parked ? 0 : .37 * saturate(elapsed * 24) * (1 - saturate((elapsed - .05) * 3.4)) ** 2;
-      const wave = parked ? 0 : Math.exp(-3.7 * elapsed) * sin(19 * elapsed), x = .433 * cos(yaw), z = .38 - .433 * sin(yaw);
+      const wave = parked ? 0 : Math.exp(-3.7 * elapsed) * sin(19 * elapsed), x = .557 * cos(yaw), z = .38 - .557 * sin(yaw);
+      put(needle, 0, 1.996, .832, 0, 0, -1.5 * PI * (s?.[0] ?? 1));
       put(turret, 0, 1.38, .38, yaw);
       const speed = parked ? 0 : saturate(Math.abs(m.car.speed) / 22);
       put(whip, 1, 1.296, 1.792, .39 + .25 * sin(10 * t), .09 + speed * (.23 + .061 * sin(24 * t)), .025 * sin(6 * t) - .016 * m.push[0]);
@@ -60,9 +62,14 @@ export function act(): Act {
       const tilt = clamp(.033 * m.push[2] + .63 * cos(yaw) * wave, -.47, .47), roll = clamp(-.034 * m.push[0] + .13 * sin(2 * yaw), -.42, .42);
       put(water, x, 2.365, z, 0, tilt, roll);
       const startle = saturate(elapsed * 6) * (1 - saturate((elapsed - .62) * 2));
-      put(fish, x + .075 * roll, 2.303 + .015 * sin(t * 3) + .09 * wave, z + .07 * tilt, yaw + 1.49 * cos(yaw / 2) + .29 * sin(t * 2.6) + PI * startle, -.12 + .34 * wave, -.14 * sin(t * 4));
+      // The cap comes down just after the fish, at a slight angle.
+      const bounce = Math.abs(sin(10 * elapsed)) * Math.exp(-5 * elapsed), look = yaw + (parked ? .46 : 1.13 + .74 * sin(t * 2.6)) * cos(yaw / 2) + .23 * sin(t * 3) + PI * startle;
+      const height = 2.303 + .015 * sin(t * 3) + .09 * wave;
+      put(cap, x + .075 * roll, height + .212 * bounce, z + .07 * tilt, look, -.12 + .34 * wave, -.14 * sin(t * 4) + .76 * bounce);
+      put(fish, x + .075 * roll, height, z + .07 * tilt, look, -.12 + .34 * wave, -.14 * sin(t * 4));
     },
     pose(name: string, _q: Quat, _at: Vec3) {
+      if (!inside && (name === 'eyepiece' || name === 'load_fish' || name === 'needle_rpm' || name === 'needle_speed')) return null;
       if (parked && name === 'crew_track') return null;
       return parts[name];
     },

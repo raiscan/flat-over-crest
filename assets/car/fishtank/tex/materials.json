@@ -49,14 +49,14 @@
  },
  "lamp_glass": {
   "base": [
-   0.96,
-   0.96,
-   0.96
+   0.085,
+   0.66,
+   0.86
   ],
   "roughness": 0.02,
   "metallic": 0.0,
   "clearcoat": 0.0,
-  "opacity": 0.052,
+  "opacity": 0.14,
   "note": "lamp lenses and the clear plastic of the mud flaps"
  },
  "lamp_reflector": {
@@ -186,6 +186,12 @@
    "full_value": 140,
    "unit": "km/h",
    "axis": "local Z"
+  }
+ },
+ "dash": {
+  "roughness": 0.41,
+  "textures": {
+   "color": "dash_col.webp"
   }
  },
  "metal_bright": {

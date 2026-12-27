@@ -1,8 +1,14 @@
 """A hand-painted entry number on each bin, with two bands from the same tins as the pennant."""
 import json
+import math
+import sys
 from pathlib import Path
 from shutil import copyfile
 from PIL import Image, ImageDraw
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, 'art/cockpit')
+import paint as clocks
 
 here = Path('assets/car/fishtank/tex')
 other = Path('assets/car/knucklebone/tex')
@@ -12,8 +18,9 @@ materials = {k: v for k, v in old.items() if k.startswith('lamp_') or k in ('tri
 materials['paint']['roughness'] = .53
 materials['needles']['needle_rpm']['full_value'] = 6000
 materials['needles']['needle_speed']['full_value'] = 140
+materials['dash'] = dict(roughness=.41, textures=dict(color='dash_col.webp'))
 materials['glass']['opacity'] = .086
-materials['lamp_glass']['opacity'] = .052
+materials['lamp_glass'].update(opacity=.14, base=[.085, .66, .86])
 for name, colour, rough in [
     ('metal_bright', 'cccbc3', .26), ('steel', '7c8078', .45), ('rubber', '262627', .77), ('shade', '272b23', .64),
     ('field', '535f40', .55), ('ivory', 'fff5db', .35), ('ink', '111016', .25), ('goldfish', 'ff830a', .28),
@@ -110,3 +117,26 @@ for i in range(-5, 6):
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))
+
+# A clock for the engine, a clock for the fish and a clock for the road.
+dial = Image.new('RGB', (768, 256), '#141819')
+brush = ImageDraw.Draw(dial)
+for i, label in enumerate(['x1000', '', 'km/h']):
+    x = 256 * i + 128
+    intervals = [6, 2, 7][i]
+    for j in range(intervals * 5 + 1):
+        a = math.radians(135 + j * 54 / intervals)
+        def tick(r):
+            return (round(x+r*math.cos(a)), round(128+r*math.sin(a)))
+        colour = '#ff6633' if i == 0 and j >= 25 or i == 1 and j <= 2 else '#89edad' if i == 1 and j >= 8 else cream
+        major = j % 5 == 0
+        brush.line([tick(96 if major else 105),tick(117)], fill=colour, width=5 if major else 2)
+        if major:
+            digit = ['0', '', '1'][j//5] if i == 1 else str((j//5) * (1 if i == 0 else 20))
+            brush.text(tick(78), digit, fill=colour, font=clocks.font(clocks.CB, 27), anchor='mm')
+    brush.text((x, 186),label,fill=cream,font=clocks.font(clocks.CB, 22),anchor='mm')
+    if i == 1:
+        brush.ellipse((x-32, 44, x+43, 92),fill=orange)
+        brush.polygon([(x-12, 68),(x-51, 39),(x-51, 95)],fill=orange)
+        brush.ellipse((x+14, 53, x+31, 70),fill=ink)
+dial.save(here / 'dash_col.webp', lossless=True)

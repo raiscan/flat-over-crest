@@ -11,7 +11,7 @@ const olive: UV = () => [.04, .965], chalk: UV = () => [.12, .965], ginger: UV =
 const side = (s: number): UV => ([, y, z]) => [.5 - s * z * .19, (s > 0 ? .37 : .18) - (y - .91) * .17];
 const deck: UV = ([x, , z]) => [.5 + z * .19, .59 - x * .165];
 const head: V = [.886, 1.098, -2.223], brake: V = [.914, 1.142, 2.295];
-const turret = 'turret', gun = 'barrel', ring: V = [0, 1.38, .38], bowl: V = [.433, 2.365, .38];
+const turret = 'turret', gun = 'barrel', ring: V = [0, 1.38, .38], bowl: V = [.557, 2.365, .38];
 const rubber = 'rubber', steel = 'steel', field = 'field', shade = 'shade', ivory = 'ivory';
 const across = (s: number, [x, y, z]: V): V => [s * x, y, z];
 function oval(p: Press, name: string, m: string, at: V, [x, y, z]: V, n = p.count(12, 8, 5)) {
@@ -281,6 +281,31 @@ function garden(p: Press) {
   }
 }
 
+
+// The slit under the commander's eyepiece. The third gauge is the fish supply.
+function instruments(p: Press) {
+  if (p.lod) return;
+  const box = 'eyepiece', studs = [-.241, -.086, .086, .241], n = 30;
+  p.box(box, dark, [0, 1.99, .779], [.615, .164, .078], .021);
+  p.box(box, shade, [0, 1.992, .808], [.59, .144, .028], .012);
+  for (const x of studs) for (const y of [1.947, 2.043]) p.tube(box, steel, [x, y, .819], [x, y, .828], .006, 6, true);
+  for (let i = 0; i < 3; i++) {
+    const x = (i - 1) * .161, r = i === 1 ? .052 : .068, centre: V = [x, 1.996, .826];
+    p.lathe(box, rubber, centre, Z, [[-.02, r * 1.11], [.006, r * 1.11], [.006, r]], n);
+    p.lathe(box, chrome, centre, Z, [[.006, 1.07 * r], [.009, 1.026 * r], [.008, r * .98]], n);
+    p.lathe(box, 'dash', centre, Z, [[.003, r], [.003, .0001]], n, ([u, v]) => [(i + .5 + .5 * (u - x) / r) / 3, .5 - .5 * (v - centre[1]) / r]);
+    const hand = ['needle_rpm', 'load_fish', 'needle_speed'][i], peg = plus(centre, Z, .006);
+    p.node(hand, peg);
+    p.tube(hand, 'tangerine', peg, plus(peg, [-.61 * r, -.61 * r, 0]), .0024, 5);
+    p.tube(box, steel, peg, plus(peg, Z, .006), .007, 10, true);
+  }
+  for (const x of [-.275, .275]) {
+    p.tube(box, black, [x, 2.004, .821], [x, 2.004, .833], .013, 10, true);
+    p.tube(box, chrome, [x, 2.004, .83], [x, 2.02, .846], .005, 8, true);
+    p.tube(box, 'red', [x, 1.955, .822], [x, 1.955, .832], .012, 10, true);
+  }
+}
+
 // A bellied jar, a rolled lip, a little water and a very senior officer.
 function commander(p: Press) {
   const n = p.count(32, 14, 8), name = 'admiral', water = 'water';
@@ -305,11 +330,26 @@ function commander(p: Press) {
   }
   p.lathe(name, 'tangerine', at(0, -.041, -.222), front, [[-.012, .032], [.016, .037], [.019, .023], [.001, .022]], 12);
   p.lathe(name, 'ink', at(0, -.041, -.224), front, [[.004, .024], [.004, .001]], 10);
+  if (!p.lod) {
+    // A bright seam, bubbles, little fan fins and the ribs of the tail.
+    for (const s of sides) {
+      for (let i = 0; i < 3; i++) {
+        const z = i * .036;
+        rail(p, name, 'lemon', .0035, [at(s * (.13 - i * .008), -.012, -.067 + z), at(s * (.134 - i * .008), -.037, -.048 + z), at(s * (.131 - i * .01), -.063, -.061 + z)]);
+      }
+      for (const v of [.14, .37, .63, .86]) p.tube(name, 'goldfish', at(0, -.035, .078), at(s * (.012 + .034 * v), -.035 + .13 * (2 * v - 1), .19 + .087 * (2 * v - 1) ** 2), .0026, 4);
+      for (let k = 0; k < 3; k++) {
+        const bubble = .011 + k * .004;
+        oval(p, water, 'aqua', at(s * (.212 + .038 * sin(14 * k)), -.18 + .079 * k, -.114), [bubble, bubble, bubble], 6);
+      }
+    }
+  }
   const cap = at(0, .085, -.065);
-  p.lathe(name, 'navy', cap, Y, [[-.015, .095], [.035, .105], [.068, .127], [.079, .094], [.079, .001]], n);
-  p.lathe(name, 'lemon', cap, Y, [[.019, .104], [.032, .106]], n);
-  oval(p, name, 'ink', plus(cap, [0, .005, -.059]), [.102, .013, .102]);
-  oval(p, name, 'lemon', plus(cap, [0, .048, -.121]), [.022, .022, .01], 8);
+  p.node('cap', bowl);
+  p.lathe('cap', 'navy', cap, Y, [[-.015, .095], [.035, .105], [.068, .127], [.079, .094], [.079, .001]], n);
+  p.lathe('cap', 'lemon', cap, Y, [[.019, .104], [.032, .106]], n);
+  oval(p, 'cap', 'ink', plus(cap, [0, .005, -.059]), [.102, .013, .102]);
+  oval(p, 'cap', 'lemon', plus(cap, [0, .048, -.121]), [.022, .022, .01], 8);
 }
 
 // A silver flank, a dark back, the thumb print behind the gill and the long pointed first dorsal fin.
@@ -341,7 +381,7 @@ function haddock(p: Press, name: string) {
 mkdirSync(dir + 'tex', { recursive: true });
 for (const lod of [0, 1, 2]) {
   const p = new Press(lod);
-  shell(p); fittings(p); garden(p); commander(p);
+  shell(p); fittings(p); garden(p); commander(p); instruments(p);
   for (const name of ['haddockA', 'haddockB', 'haddockC']) haddock(p, name);
   const parts = [...p.nodes.values()].flatMap(n => n.parts);
   console.log(lod, p.nodes.size, 'parts', new Set(parts.map(p => p.material)).size, 'materials', parts.reduce((s, p) => s + p.index.length / 3, 0), 'triangles');
