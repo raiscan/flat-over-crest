@@ -1,15 +1,8 @@
-import type { CarPose, Quat, SimEvent, SurfaceId, VehicleState, WheelState } from '../contracts.ts';
+import type { Quat, SimEvent, SurfaceId, VehicleState } from '../contracts.ts';
 import { SETTINGS } from '../sim/aero.ts';
 import { clamp, lerp } from '../shared/mathx.ts';
-
-const wheel = (): WheelState => ({ steer: 0, spin: 0, spinRate: 0, travel: 0, contact: false, surface: 0, wet: 0, load: 0, slipLong: 0, slipLat: 0, px: 0, py: 0, pz: 0 });
-export function vehicleState(): VehicleState {
-  return {
-    pos: [0, 0, 0], quat: [0, 0, 0, 1], vel: [0, 0, 0], angVel: [0, 0, 0],
-    wheels: [wheel(), wheel(), wheel(), wheel()], speed: 0, rpm: 0, throttle: 0, brake: 0, handbrake: 0,
-    boost: 0, limiter: false, gear: 1, shifting: false, airTime: 0, upsideDown: false, handwheel: 0, s: 0, d: 0,
-  };
-}
+import { vehicleState } from '../shared/pose.ts';
+export { carPose, vehicleState } from '../shared/pose.ts';
 
 const values = ['speed', 'rpm', 'throttle', 'brake', 'handbrake', 'boost', 'airTime', 'handwheel', 's', 'd'] as const;
 const wheelValues = ['steer', 'spin', 'spinRate', 'travel', 'wet', 'load', 'slipLong', 'slipLat', 'px', 'py', 'pz'] as const;
@@ -154,8 +147,4 @@ export class RunTape {
   cutAt(index: number): boolean {
     return !!this.cuts[Math.floor(index / CHUNK_FRAMES)][index % CHUNK_FRAMES];
   }
-}
-
-export function carPose(): CarPose {
-  return { pos: [0, 0, 0], quat: [0, 0, 0, 1], wheels: [wheel(), wheel(), wheel(), wheel()] };
 }

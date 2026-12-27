@@ -9,6 +9,7 @@
  */
 import { CAR_SPEC, Hit, Surface, type CarId, type ColliderData, type Ground, type GroundHit, type Reel, type Thud, type Vec3, type VehicleState } from '../contracts.ts';
 import { caught, muzzle } from '../shared/fishtank.ts';
+import { vehicleState } from '../shared/pose.ts';
 import { hash01 } from '../shared/rng.ts';
 import { clamp } from '../shared/mathx.ts';
 import type { PropInstance } from './props/layout.ts';
@@ -197,7 +198,7 @@ export class Loose {
   readonly bodies: Body[] = []; readonly strips: Strip[] = []; readonly mine = new Ram(); readonly theirs = new Ram();
   /** bodies and strips that move, arches that sway */ awake = 0; /** seconds of the picture that are not a whole step yet */ left = 0;
   private spare: Body[] = []; private readonly near = new Map<number, Thing[]>(); private readonly around = new Set<number>(); private readonly solid = new Map<number, Solid[]>(); private readonly arches = new Map<number, { feet: Float64Array; rate: Float64Array; on: boolean }>();
-  private time = 0; private quiet = false; private reel: Reel | null = null; private reelCar: CarId = 'vesper'; private tick = -1; private readonly pose = blank(); private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }; private touched = false;
+  private time = 0; private quiet = false; private reel: Reel | null = null; private reelCar: CarId = 'vesper'; private tick = -1; private readonly pose = vehicleState(); private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }; private touched = false;
 
   constructor(readonly things: Thing[], private readonly ground: Ground, solid: ColliderData, people: readonly Stood[], private readonly snowy: boolean, private readonly hands: Hands) {
     for (const t of things) {
@@ -557,7 +558,3 @@ export class Loose {
   }
 }
 const A = new Float64Array(9);
-const blank = (): VehicleState => {
-  const wheel = () => ({ steer: 0, spin: 0, spinRate: 0, travel: 0, contact: false, surface: 0 as const, wet: 0, load: 0, slipLong: 0, slipLat: 0, px: 0, py: 0, pz: 0 });
-  return { pos: [0, 0, 0], quat: [0, 0, 0, 1], vel: [0, 0, 0], angVel: [0, 0, 0], wheels: [wheel(), wheel(), wheel(), wheel()], speed: 0, rpm: 0, throttle: 0, brake: 0, handbrake: 0, boost: 0, limiter: false, gear: 1, shifting: false, airTime: 0, upsideDown: false, handwheel: 0, s: 0, d: 0 };
-};
