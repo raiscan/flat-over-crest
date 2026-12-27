@@ -178,6 +178,13 @@ def light_wall(me, M):
     bmesh.ops.dissolve_edges(bm, edges=es, use_verts=True, use_face_split=False); wall = {v for v in vs if v.is_valid}; bm.verts.index_update(); free = [v.index for v in bm.verts if v not in wall]; m2 = bpy.data.meshes.new('wall'); bm.to_mesh(m2); [m2.materials.append(m) for m in me.materials if m.name not in m2.materials]; bm.free(); return m2, free
 
 
+def round_off(me, M):
+    """a decimator pulls the tall bars of a farm tyre into spikes: back to the size of the tyre"""
+    rt, t = wall_of(M.translation.y)[1], [m.name for m in me.materials].index('tyre')
+    for i in {i for p in me.polygons if p.material_index == t for i in p.vertices}:
+        x, y, z = me.vertices[i].co; r = math.hypot(y, z); k = min(1, rt / max(r, 1e-6)); w = D.TW / 2 + .003; me.vertices[i].co = (max(-w, min(w, x)), y * k, z * k)
+
+
 def make_lod(objs, target, suffix):
     S = SHARE[suffix]; n0 = {n: tri_count(o) for n, o in objs.items()}; want = {}; free = dict(S)
     left = target
@@ -192,6 +199,7 @@ def make_lod(objs, target, suffix):
         if r < .999: md = tmp.modifiers.new('d', 'DECIMATE'); md.ratio = r; md.use_collapse_triangulate = True
         if r < .999 and wall: md.vertex_group = 'rest'
         me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(tmp); me.name = n + suffix; me.validate(clean_customdata=False)
+        if n.startswith('wheel_') and hasattr(D, 'LUGS'): round_off(me, ob.matrix_world)
         if n in SKIN: repair_normals(me, ob.matrix_world)
         if n in ('cage', 'interior'): tuck(me, ob.matrix_world)
         o2 = bpy.data.objects.new(n, me); o2.matrix_world = ob.matrix_world; bpy.context.scene.collection.objects.link(o2); out[n] = o2
