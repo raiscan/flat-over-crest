@@ -22,7 +22,7 @@ import type { Goal } from '../shared/career.ts';
 import { HEAT } from '../stage/circuit.ts';
 import { STAGES, TRACKS } from '../stage/stages.ts';
 
-const KEY = 'foc.v1.privateer';
+const KEY = 'foc.v1.privateer', BEFORE = KEY + '.before-atlas';
 export const START = 500;
 /** an hour on the ramp for one's own car */
 export const RAMP = 15;
@@ -133,15 +133,16 @@ export class Privateer {
     this.look();
   }
   /** what lay in the store when we last wrote or read it */ private known: string | null = null;
+  private older = false;
   /** The game may be open twice. What has been bought, sold or driven in the other window counts here as well, or the older one of the two would write over it. True: there was something new */
   look(): boolean {
     let text: string | null = null; try { text = this.storage().getItem(KEY); } catch { /* No store: a new one, then. */ } if (text === null || text === this.known) return false;
-    this.known = text; this.blank(); try { this.read(JSON.parse(text)); } catch { /* The same. */ } return true;
+    this.known = text; this.older = false; this.blank(); try { this.read(JSON.parse(text)); } catch { /* The same. */ } return true;
   }
   private blank(): void { this.on = this.begun = false; this.blame = this.event = null; this.week = 1; this.entries = 0; this.money = START; this.motors = []; this.chosen = 0; this.done.clear(); this.fine.clear(); this.marks = {}; this.signed = {}; this.best = {}; this.won = {}; this.club = null; this.request = undefined; this.cabinet = {}; this.sums = {}; this.album = {}; this.news = ''; this.diary = []; this.sale.clear(); this.sold.clear(); }
 
   private read(x: unknown): void {
-    const k = obj(x); this.on = k.on === true; if (k.begun !== true) return; this.begun = true;
+    const k = obj(x); this.on = k.on === true; if (k.begun !== true) return; this.begun = true; this.older = !k.writer;
     this.entries = Math.floor(num(k.entries, 0, 1e9, 0));
     this.seed = Math.floor(num(k.seed, 1, 2 ** 31, 1)); this.week = Math.floor(num(k.week, 1, 1e5, 1)); this.money = Math.floor(num(k.money, 0, 1e8, 0));
     const kept = list(k.motors).slice(0, ROOM).map(readMotor); this.motors = kept.filter(m => m !== null); this.chosen = Math.floor(num(k.chosen, 0, this.motors.length - 1, 0));
@@ -164,7 +165,12 @@ export class Privateer {
     const { on, begun, seed, week, money, motors, chosen, signed, best, diary, event } = this;
     const data = !begun ? { on } : { on, begun, seed, week, money, entries: this.entries, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, cabinet: this.cabinet, club: this.club, request: this.request?.id, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
       sold: [...this.sold], ads: this.ads.map(({ ask, seen, firm, gone }) => ({ ask, seen, firm, gone })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
-    const text = JSON.stringify(data); try { this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
+    const text = JSON.stringify({ writer: 'atlas', ...data });
+    try {
+      const store = this.storage();
+      if (this.older && this.known && store.getItem(BEFORE) === null) store.setItem(BEFORE, this.known);
+      store.setItem(KEY, text); this.known = text; this.older = false;
+    } catch { /* Then it lasts until the page is closed. */ }
   }
 
   /** what the paper thinks its reader can pay: fixed when the week begins, or a sale would shuffle the ads */

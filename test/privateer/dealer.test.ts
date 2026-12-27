@@ -8,8 +8,9 @@ import { printPaper, forecourt, quote, caller, dealer } from '../../src/shared/p
 
 const KEY = 'foc.v1.privateer';
 function saved(data: object) {
-  let text = JSON.stringify({ on: true, begun: true, seed: 7, week: 3, money: 20000, ...data });
-  const open = () => new Privateer(() => ({ getItem: k => k === KEY ? text : null, setItem: (k, v) => { expect(k).toBe(KEY); text = v; } }));
+  const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 3, money: 20000, ...data });
+  const all = new Map([[KEY, text]]);
+  const open = () => new Privateer(() => ({ getItem: k => all.get(k) ?? null, setItem: (k, v) => { all.set(k, v); } }));
   return { open, book: open() };
 }
 
