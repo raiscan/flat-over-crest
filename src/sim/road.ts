@@ -19,6 +19,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   rattlebag: { limit: 7500, speeds: [49, 67, 96, 127, 161, 202], torque: [97, 165, 217, 264, 288, 305, 296, 253, 191], drag: .61, engineBrake: 42 },
   trophee: { limit: 6600, speeds: [40, 100, 130, 167, 214, 273, 345], torque: [228, 380, 690, 690, 690, 690, 645, 380], drag: .42, turbo: [.5, 900, 2200, 3.6] },
   givre: { limit: 7000, speeds: [42, 57, 93, 131, 169, 209], torque: [38, 63, 94, 117, 132, 142, 140, 125, 77], drag: .337, engineBrake: 26 },
+  bousculade: { limit: 6500, speeds: [42, 59, 94, 132, 172, 207], torque: [52, 89, 122, 185, 210, 205, 188, 137], turbo: [.438, 2240, 3760, 2.88], drag: .567, engineBrake: 27 },
   dorata: { limit: 8500, speeds: [40, 80, 107, 143, 189, 249, 325], torque: [144, 240, 315, 390, 430, 470, 490, 480, 428, 320], drag: .5 },
   lama: { limit: 7600, speeds: [40, 66, 92, 128, 175, 238], torque: [54, 90, 150, 200, 226, 222, 212, 191, 130], drag: .42 },
   sbuffo: { limit: 7500, speeds: [53, 72, 112, 157, 193, 237], torque: [119, 171, 196, 214, 223, 226, 222, 209, 166], drag: .487, engineBrake: 41 },

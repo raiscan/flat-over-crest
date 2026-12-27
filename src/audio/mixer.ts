@@ -28,6 +28,7 @@ const carSound: Record<CarId, CarSound> = {
   rattlebag: { cabinHz: 2730, cabinTail: .88, tail: 1.02, body: 1.11, outsideHz: 8690, free: true, lever: 1.26 },
   trophee: { cabinHz: 1550, cabinTail: 0.79, tail: 1.09, body: 1.02, outsideHz: 6800, lever: 0.82 },
   givre: { cabinHz: 2110, cabinTail: .82, tail: .97, body: 1.05, outsideHz: 8740, free: true, lever: 1.12 },
+  bousculade: { cabinHz: 2080, cabinTail: 0.896, tail: 1.07, body: 1.05, outsideHz: 8060, free: true, lever: 1.08 },
   dorata: { cabinHz: 2570, cabinTail: 0.67, tail: 0.92, body: 0.91, outsideHz: 9400, free: true },
   lama: { cabinHz: 2350, cabinTail: 0.72, tail: 1, body: 1.02, outsideHz: 7000, free: true, lever: 1.08 },
   sbuffo: { cabinHz: 2390, cabinTail: 0.85, tail: 1.015, body: 1.03, outsideHz: 8280, free: true, lever: 1.053 },

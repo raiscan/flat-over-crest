@@ -91,6 +91,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: .39, intake: .96, jitter: 93, roughness: .14, loadMs: 5.9, spoolMs: 60, turbos: 0, mesh: .91, bass: .013,
     shrink: .36, edge: .88, rattle: 1.55, tear: [3970, 1.22], howl: [530, 123, .62, .23], pops: [[.4, .035], [.31, .163]], level: .74,
   },
+  bousculade: {
+    ...vesper, runners: [.247, .399, .297, .366], transmission: [1.12, .88, 1.07, .93],
+    pulseMs: 2.91, pressureScale: 1.23, riseMs: .103, decayMs: .613, reboundMs: 1.17, pipeMs: 2.06, shellMs: 1.33,
+    pipeReflect: .43, collectorDamping: .69, intake: 1.17, jitter: 115, roughness: .19, loadMs: 6.1, spoolMs: 104,
+    mesh: 1.58, bass: .093, edge: .91, rattle: 1.73, howl: [515, 157, .46, .23], crack: .77, whistle: [540, 2670, .064, 520, 1050],
+    valve: undefined, surge: [1.32, 21, 6.73, .94], antilag: undefined, bang: .84, level: .72,
+  },
   // Two banks of five that breathe a little differently: the scream is five beats a turn, and under it two and a half.
   dorata: {
     cylinders: 10,

@@ -220,6 +220,23 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.075, frontGrip: 1.045, rearGrip: 1.076, loadSensitivity: .18 },
     steering: { rate: 4.15, lock: .605 }, driver: { throttleGain: .45, yawDamping: .127, braking: .64 },
   },
+  // A narrow nose, a short inlet and one big wheel. The shove arrives with a wait and all of it goes to the back.
+  bousculade: {
+    chassis: {
+      mass: 1018, front: .405, cg: .459, belly: .163, yawInertia: 1070, pitchInertia: 1120, rollInertia: 417,
+      spring: 27350, compression: 2130, rebound: 3150, antiRollFront: 6860, antiRollRear: 6260,
+      fastCompression: 9550, peakLoad: 45400, drag: .61, downforce: .394,
+    },
+    drive: {
+      idle: 1160, launch: 4810, resume: 7310, shiftUp: 7190, shiftDown: 4470, shiftTime: .162,
+      speeds: [46, 65, 98, 128, 162, 202], torque: [66, 111, 151, 197, 286, 331, 321, 281, 178],
+      turboShare: .54, boostStart: 2580, boostFull: 4130, spool: 3.61, dump: 7.43, bangs: true,
+      revRise: 16600, revFall: 12100, engineBrake: 32, flywheel: .088, blip: 5760,
+      rearShare: 1, centreLock: 0, axleLock: 12, inertia: 2.41, brake: 14750, frontBias: .531, handbrake: 9600,
+    },
+    tyres: { traction: 1.097, frontGrip: 1.036, rearGrip: 1.096, loadSensitivity: .175, wide: 1.16 },
+    steering: { rate: 4.27, lock: .603 }, driver: { throttleGain: .389, yawDamping: .157, braking: .655 },
+  },
   dorata: {
     chassis: {
       mass: 1400, cg: .405, belly: .15, yawInertia: 1740, pitchInertia: 1870, rollInertia: 665,

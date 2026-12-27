@@ -69,3 +69,16 @@ def race(car, ribbon, lettering, roundel):
             stripe([(.645, .615), (2.11, .718)], .104, 1)
         roof(-.212, .222)
         sign(-1.636, 0, 'Brenta', 132)
+
+    if car == 'bousculade':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            for n in range(3):
+                ribbon(door, [(-.778 + n * .304, .209), (-.399 + n * .304, .828)], .246, 1)
+            ribbon(door, [(-1.816, .429), (-.739, .451), (.3, .451), (1.071, .727), (1.89, .806)], .098, 2)
+            panel(-.304, .538, .226)
+            lettering(door(1.25, .772), 'R A D I O    8', 52, ivory, italic, rim=3, outside=ink)
+            lettering(door(-1.219, .693), 'PÉPITE', 47, ivory, italic, rim=3, outside=ink)
+            stripe([(-1.901, .234), (-.888, .591)], .242, 1)
+            stripe([(-1.901, .142), (-.888, .499)], .052, 2)
+        roof(.312, .298)
+        sign(-1.556, 0, 'Aurelle', 122)

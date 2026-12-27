@@ -99,6 +99,23 @@ describe('on the road', () => {
       expect(tune.drive.torque[2]).toBeGreaterThan(.72 * Math.max(...tune.drive.torque));
     }
   });
+  test('the small turbo takes time to fill and then drives the rear wheels only', () => {
+    for (const parts of [{}, FULL]) {
+      const tune = sound(build('bousculade', parts)), train = new Powertrain(tune), car = vehicleState();
+      car.gear = 2; train.automatic = false;
+      const press = () => {
+        car.rpm = 4850;
+        train.update(car, false, 1, 0, 0, 0, []);
+        return car.boost;
+      };
+      const first = press();
+      for (let i = 0; i < tune.chassis.hz; i++) press();
+      expect(first).toBeWithin(0, .11);
+      expect(car.boost).toBeGreaterThan(.75);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+    }
+  });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {
     for (const parts of [{}, { engine: 2 }, FULL]) {
       const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();
