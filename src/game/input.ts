@@ -34,6 +34,7 @@ interface InputActions {
   /** somebody presses a button on a controller that the game cannot read */
   stranger(): void;
   skipIntro(): boolean;
+  readonly skipOpening?: () => void;
   photoOrbit(yaw: number, pitch: number, zoom: number, height: number, tilt: number): void;
 }
 
@@ -90,6 +91,8 @@ export class GameInput {
   }
 
   private keydown = (e: KeyboardEvent): void => {
+    const skip = this.actions.skipOpening;
+    if (skip) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) skip(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || this.ui.typing) return;
     const key = e.code, driving = this.ui.screen === 'drive';
     if (key === 'KeyF') { e.preventDefault(); if (!e.repeat) this.actions.fullscreen(); return; }
@@ -144,7 +147,8 @@ export class GameInput {
     this.actions.photoOrbit(0, 0, clamp(e.deltaY, -100, 100) * 0.003, 0, 0);
   };
 
-  poll(now: number, dt: number, canInteract: boolean, skip?: () => void): void {
+  poll(now: number, dt: number, canInteract: boolean): void {
+    const skip = this.actions.skipOpening;
     if (this.ui.touch.active && this.device !== 'touch') this.use('touch');
     let list: readonly (Gamepad | null)[] = [];
     // a page inside another page may be forbidden to ask, and some browsers know no controllers on a page that comes without https

@@ -309,6 +309,7 @@ class Rally {
       },
       stranger: () => { if (this.screen !== 'pad') this.ui.toast('A new controller! Show it to the game: Options, Game'); },
       skipIntro: () => this.skipIntro(),
+      get skipOpening() { return rally.opening?.end; },
       photoOrbit: (yaw, pitch, zoom, height, tilt) => this.rig?.photo(yaw, pitch, zoom, height, tilt),
     }, new PadBook(this.records.store));
     watchFull(() => { if (this.screen === 'drive' && this.phase !== 'finished') this.ui.go('pause'); }, () => this.ui.settingsChanged());
@@ -1256,7 +1257,7 @@ class Rally {
     const dt = this.previousStamp ? clamp((stamp - this.previousStamp) / 1000, 0, 0.1) : 0;
     this.previousStamp = stamp;
     const foreground = !document.hidden && this.focus;
-    this.input.poll(stamp / 1000, dt, foreground, this.opening?.end);
+    this.input.poll(stamp / 1000, dt, foreground);
     if (this.opening && this.world && this.home) {
       const { quality, volumes } = this.settings;
       if (this.opening.frame(this.world.r, quality === 'medium', volumes.master && volumes.music ? this.audio.musicBus : undefined)) return;

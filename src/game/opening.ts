@@ -45,9 +45,9 @@ export class Projector {
     this.ui.inert = true; this.ui.style.visibility = 'hidden';
     const skip = (e: Event) => {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (!(e instanceof KeyboardEvent && e.repeat)) this.end();
+      this.end();
     };
-    for (const name of ['keydown','pointerdown','click']) window.addEventListener(name, skip, { capture:true, signal:this.stop.signal });
+    for (const name of ['pointerdown','click']) window.addEventListener(name, skip, { capture:true, signal:this.stop.signal });
   }
 
   private async start(r: Renderer, small: boolean, bus?: AudioNode) {
