@@ -58,6 +58,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** a very large animal that does not want to be disturbed */
   bull: { tune: [[0, 86, 1.25]], chord: [], flare: 430, ring: 3.4, soft: 0.72, attack: 0.06, scoop: 1, least: 0.05, level: 0.23,
     bend: [[0, 0.74], [0.16, 1.12], [0.45, 1.2], [0.8, 1.02], [1, 0.66]], mouth: { hz: [[0, 240], [0.22, 820], [0.6, 700], [1, 260]], q: 1.5 }, again: 1.9 },
+  cattlegrid: { tune: [], chord: [484, 592], flare: 3250, ring: 2.18, soft: 1.082, attack: .003, scoop: .969, least: .128, level: .099 },
   /** two discs a third apart, and no manners: parp */
   bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },
   /** quick, high and neat, twice when it is pressed */
@@ -82,6 +83,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** a tiny disc that is very pleased with itself: meep-meep */
   biscuit: { tune: [[0, 698.5, 0.06], [0.09, 698.5, 0.08]], chord: [698.5, 740], flare: 3200, ring: 3.6, soft: 1.12, attack: 0.004, scoop: 0.96, least: 0.18, level: 0.104 },
   brolly: { tune: [[0, 590, .08], [.13, 721, .14]], chord: [590, 717], flare: 2700, ring: 2.8, soft: 1.18, attack: .005, scoop: .955, least: .13, level: .114 },
+  shortcrust: { tune: [], chord: [455, 587], flare: 3030, ring: 2.42, soft: 1.19, attack: .003, scoop: .994, least: .1, level: .102 },
   /** two sensible notes from a sensible car */
   blur: { tune: [], chord: [404, 494], flare: 2670, ring: 3.6, soft: 1.08, attack: 0.005, scoop: 0.98, least: 0.14, level: 0.104 },
   passe: { tune: [], chord: [365, 459], flare: 2270, ring: 4.2, soft: 1.14, attack: 0.008, scoop: 0.98, least: 0.16, level: 0.105 },

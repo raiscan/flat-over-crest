@@ -32,6 +32,7 @@ export interface Line {
 export const LINES: Record<PrivateCar, Line> = {
   pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
   bull: { years: [1968, 1979], price: 2600, dear: 0.9, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
+  cattlegrid: { years: [2012, 2018], price: 2900, dear: 0.63, kg: 1200, kw: 63, shift: 0.34, grade: 0, pod: 'lamp_pod', said: 'There is a gate key on the ring.' },
   bogey: { years: [1984, 1991], price: 2100, dear: 0.55, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
   citizen: { years: [1997, 2001], price: 5400, dear: 0.8, kg: 1190, kw: 136, shift: 0.34, grade: 1, also: ['abs'], pod: 'pods' },
   curvy: { years: [1999, 2001], price: 2800, dear: 0.82, kg: 1640, kw: 108, shift: 0.39, grade: 1, pod: 'lamp_pod', said: 'All four wheels work. Two of them like to be asked.' },
@@ -59,6 +60,7 @@ export const LINES: Record<PrivateCar, Line> = {
   chaperone: { years: [1976, 1980], price: 3200, dear: 0.7, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },
   biscuit: { years: [1964, 1971], price: 1900, dear: 0.5, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
   brolly: { years: [1986, 1989], price: 400, dear: 0.31, kg: 780, kw: 29, shift: .41, grade: 0, unassisted: true, last: FLOOR, often: .62, pod: 'lamp_pod' },
+  shortcrust: { years: [2011, 2014], price: 2900, dear: 0.72, kg: 1530, kw: 135, shift: 0.332, grade: 1, pod: 'lamp_pod', said: 'Mind the edge of the tin.' },
   flatpack: { years: [1981, 1985], price: 2400, dear: 0.65, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },
   boxroom: { years: [1985, 1990], price: 3600, dear: 0.94, kg: 1480, kw: 134, shift: 0.385, grade: 1, pod: 'lamp_pod', said: 'The boot key is the small one.' },
   cricket: { years: [2015, 2024], price: 7800, dear: 0.85, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },

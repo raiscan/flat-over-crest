@@ -39,6 +39,8 @@ For a saloon like Boxroom, set `deck` to the point where the rear window meets t
 
 With a short rear overhang, check the view from low down behind the car. Set `floor` to shorten the belly pan. Its middle sits 50 mm behind the midpoint of the axles.
 
+Use `narrow` on small cars with the tracks close together. It draws the floor and the axle ends from the track and tyre width and puts the mirrors at the shoulder. Leave it off for the wider cars.
+
 ## Open cars
 
 Run `bun art/range/knucklebone.ts --clay` for the grey body and again without the flag for the print. The enamel uses ImageMagick to draw the dealer’s own path. Take the shelf picture after the second pass.

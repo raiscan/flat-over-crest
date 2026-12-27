@@ -89,6 +89,24 @@ describe('on the road', () => {
     expect(rear(8)).toBeGreaterThan(some);
     expect(rear(8, 1)).toBe(0);
   });
+  test('the Shortcrust already drives both axles before the fronts slip, then sends a larger share to the rear', () => {
+    for (const parts of [{}, FULL]) {
+      const car = vehicleState(), train = new Powertrain(sound(build('shortcrust', parts)));
+      car.rpm = 3100;
+      const share = (extra: number, hand = 0) => {
+        car.wheels.forEach((wheel, i) => { wheel.spinRate = 19 + (i < 2 ? extra : 0); });
+        car.handbrake = hand;
+        train.update(car, false, .6, 0, 0, 0, []);
+        const rear = train.torque(2, hand);
+        return rear / (train.torque(0, hand) + rear);
+      };
+      const rolling = share(0), slipping = share(4);
+      expect(rolling).toBeWithin(.1, .25);
+      expect(slipping).toBeGreaterThan(rolling);
+      expect(share(8)).toBeGreaterThan(slipping);
+      expect(share(8, 1)).toBe(0);
+    }
+  });
   test('the estate pulls hardest in the middle and keeps all six gears after a rebuild', () => {
     for (const parts of [{}, FULL]) {
       const d = sound(build('passe', parts)).drive;

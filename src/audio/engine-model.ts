@@ -182,6 +182,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.487, intake: 0.8, jitter: 220, roughness: 0.36, loadMs: 9, spoolMs: 65, turbos: 0, mesh: 0.5, bass: 0.14,
     pops: [[1.3, 0.02], [1.05, 0.1], [1.2, 0.21], [0.85, 0.34], [0.95, 0.47], [0.55, 0.63]], crack: 1, shrink: 0.341, howl: [110, 15.2, 0.5, 0.7], edge: 0.6, rattle: 1.5, rasp: 1.3, level: 0.5,
   },
+  // Two pistons rise together. They take turns to fire so the exhaust beats once a turn.
+  cattlegrid: {
+    ...vesper, cylinders: 2, runners: [.758, .914], transmission: [1.1, .92],
+    pulseMs: 5.196, pressureScale: 1.17, riseMs: .18, decayMs: .54, reboundMs: 2.7, pipeMs: 3.2, shellMs: 1.73,
+    pipeReflect: .325, collectorDamping: .51, intake: .82, jitter: 151, roughness: .184, loadMs: 7, mesh: .79,
+    edge: .52, shrink: .502, whistle: [629, 3280, .029, 156, 409], valve: [1.4, 2100, .24], spoolMs: 39, rattle: .91, level: .899,
+  },
   // Four pipes of four lengths: warm and rorty, and a rasp from four thousand on.
   bogey: {
     ...vesper, runners: [1.22, 3.11, 1.21, 1.06], transmission: [1.3, 0.767, 0.857, 0.7],
@@ -239,6 +246,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pulseMs: 5.8, pressureScale: .96, riseMs: .33, decayMs: 1.18, reboundMs: 1.08, pipeMs: 3.6, shellMs: 1.83, pipeReflect: .24,
     collectorDamping: .58, intake: 1.13, jitter: 113, roughness: .14, loadMs: 8, turbos: 0, mesh: 1.54, bass: .07,
     pops: [[.36, .043], [.27, .14]], shrink: .39, edge: .34, rasp: 1.07, howl: [397, 45, .52, .24], rattle: .87, level: .77,
+  },
+  // An early whistle, short pipes and a sharp crack when the small turbine slows.
+  shortcrust: {
+    ...vesper, runners: [1.386, 1.25, 1.327, 1.452], transmission: [.918, .767, 1.13, 1.142],
+    pulseMs: 4.34, pressureScale: 1.099, riseMs: .153, decayMs: .39, reboundMs: 1.68, pipeMs: 3.72, shellMs: 1.935,
+    pipeReflect: .366, collectorDamping: .515, intake: .657, jitter: 77, roughness: .108, loadMs: 6, mesh: 1.01, bass: .08, edge: .65,
+    whistle: [553, 2880, .034, 176, 492], valve: [1.68, 2350, .296], spoolMs: 38, pops: [[.42, .058], [.31, .118]], bang: .53, level: .873,
   },
   // A short manifold feeding one turbine. A little whistle through the bulkhead and a hollow bark on the overrun.
   blur: {
