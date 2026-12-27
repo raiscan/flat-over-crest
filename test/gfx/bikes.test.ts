@@ -93,11 +93,16 @@ test('only tyres touching the road make marks, a wheelie leaves just one', () =>
     const fx = createEffects(new Renderer(canvas)), mark = spyOn(fx.tracks, 'mark'), f = fixture();
     const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car: null, ghost: null, lights: { head: false, brake: false, reverse: false },
       horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
-    for (const id of ['puddle', 'margherita', 'sidekick', 'royal', 'vesper'] as const) {
+    for (const id of ['puddle', 'margherita', 'sidekick', 'royal', 'vesper', 'piggyback'] as const) {
       fx.car = CAR_SPEC[id]; scene.car = f.vehicle(id).state;
       mark.mockClear(); fx.update(scene);
-      const expected = id === 'vesper' ? [0, 1, 2, 3] : id === 'sidekick' || id === 'royal' ? [0, 2, 3] : [0, 2];
+      const expected = id === 'piggyback' ? [0] : id === 'vesper' ? [0, 1, 2, 3] : id === 'sidekick' || id === 'royal' ? [0, 2, 3] : [0, 2];
       expect(mark.mock.calls.map(call => call[0]), id).toEqual(expected);
+      if (id === 'piggyback') {
+        expect(mark.mock.calls[0]![2]).toBeCloseTo(scene.car.pos[2]);
+        for (const w of scene.car.wheels) w.contact = false;
+        mark.mockClear(); fx.update(scene); expect(mark).not.toHaveBeenCalled();
+      }
       if (id === 'puddle') {
         scene.car.wheels[0].contact = scene.car.wheels[1].contact = false;
         mark.mockClear(); fx.update(scene); expect(mark.mock.calls.map(call => call[0])).toEqual([2]);

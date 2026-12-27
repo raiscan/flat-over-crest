@@ -1,0 +1,69 @@
+import { expect, test } from 'bun:test';
+import { Hit, Surface, type SimEvent } from '../../src/contracts';
+import { LEVELS } from '../../src/shared/help';
+import { createBot } from '../../src/sim';
+import { fixture, dt, gas, run, winding } from './fixture';
+
+const fly = { ...gas(), aero: true };
+const tricks = (events: SimEvent[]) => events.flatMap(e => e.type === 'trick' ? [e.what] : []);
+
+test('the board pushes back near 95 km/h, carves on its edge and balances uphill', () => {
+  const v = fixture(Surface.Tarmac).vehicle('piggyback'), c = v.state;
+  run(v, 24, gas()); expect(c.quat[0]).toBeLessThan(-.01);
+  run(v, 650, gas()); expect(c.speed * 3.6).toBeWithin(93, 97); expect(c.quat[0]).toBeGreaterThan(.02);
+  run(v, 70, gas(.4, -1)); expect(c.quat[2]).toBeGreaterThan(.17);
+  const hill = fixture(Surface.Sand, s => .22 * s).vehicle('piggyback');
+  run(hill, 240, gas()); expect(hill.state.s).toBeGreaterThan(9);
+});
+
+test('tap for a metre, hold to sail, release to land, only the next press flies again', () => {
+  const take = (held: number) => {
+    const v = fixture(Surface.Tarmac).vehicle('piggyback'), c = v.state, events: SimEvent[] = [];
+    v.place(0, 0, true, 12);
+    let air = 0, high = 0, distance = 0;
+    for (let i = 0; i < 240; i++) {
+      v.step(dt, i < held ? fly : gas(), events);
+      if (c.airTime) distance = c.s;
+      air = Math.max(air, c.airTime); high = Math.max(high, c.pos[1]);
+    }
+    expect(tricks(events)).toEqual(['fly', 'grunt']); expect(c.shed).toEqual([1, 0, 0, 0]);
+    run(v, 1, gas(), events); run(v, 2, fly, events);
+    expect(tricks(events)).toEqual(['fly', 'grunt', 'fly']);
+    return { air, high, distance };
+  };
+  const tap = take(1), short = take(46), hold = take(240);
+  expect(tap.high).toBeWithin(.9, 1.2); expect(short.air).toBeGreaterThan(tap.air);
+  expect(hold.air).toBeWithin(1.85, 2.4); expect(hold.air).toBeGreaterThan(short.air);
+  expect(hold.distance).toBeGreaterThan(2 * tap.distance);
+});
+
+test('a press saved at the start is spent only once, even while the button stays down', () => {
+  const v = fixture().vehicle('piggyback'), events: SimEvent[] = [];
+  v.setHeld(true); run(v, 36, fly, events); expect(tricks(events)).toEqual([]);
+  v.setHeld(false); run(v, 296, fly, events); expect(tricks(events)).toEqual(['fly', 'grunt']);
+});
+
+test('a hard knock sends both over the nose and puts them back on the road within a second and a half', () => {
+  const f = fixture(Surface.Tarmac), events: SimEvent[] = [];
+  f.stage.colliders.circles = Float32Array.of(2, -30, .6, 3, Hit.Tree);
+  const v = f.vehicle('piggyback'), c = v.state; v.setAids(LEVELS.strong); v.place(0, 2, true, 22);
+  for (let i = 0; i < 100 && !c.shed![1]; i++) v.step(dt, gas(), events);
+  expect(tricks(events)).toEqual(['fall']); run(v, 25, gas(), events);
+  expect(c.quat[0]).toBeLessThan(-.08);
+  run(v, 64, gas(), events);
+  expect(tricks(events)).toEqual(['fall', 'mount']); expect(c.shed![1]).toBe(1);
+  expect(Math.abs(c.d)).toBeLessThan(.12); expect(c.speed).toBeGreaterThan(4);
+});
+
+test('a held flight follows a winding gravel road through the descent with strong help', () => {
+  const f = fixture(Surface.Gravel, () => 0, winding, 900), v = f.vehicle('piggyback'), c = v.state;
+  const pilot = createBot(f.stage, .78, 'piggyback'), events: SimEvent[] = [];
+  v.setAids(LEVELS.strong);
+  let drift = 0;
+  for (let t = 0; t < 110 && c.s < 900; t += dt) {
+    const hands = pilot.control(c, dt); hands.aero = t > 2 && t % 11 < 1.2;
+    v.step(dt, hands, events); drift = Math.max(drift, Math.abs(c.d));
+  }
+  expect(c.s).toBeGreaterThanOrEqual(900); expect(drift).toBeLessThan(3);
+  expect(tricks(events)).toContain('fly'); expect(tricks(events)).not.toContain('fall');
+});

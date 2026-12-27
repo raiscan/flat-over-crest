@@ -74,10 +74,11 @@ export function antics({ chassis: c }: Tuning): Antics {
         if (glide) b.lift += mass * gravity * (2 / 3);
         // A little control on the way down. With jump help, look through the bend rather than straight across the next field.
         const assist = (b.aids?.jumps ?? 2) * .25, look = Math.min(i + Math.round(speed * .46), road.count - 1);
-        const line = wrapPi(road.psi[look] - b.yaw) + car.d * .076;
-        const turn = clamp(steer * ahead * .29 + line * assist * 2.6, -.85, .85) * s[2];
+        const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
+        const rudder = Math.max(s[2], flying ? assist : 0);
+        const turn = clamp(steer * ahead * (.27 - .19 * assist) + line * assist * 2.8, -.91, .91) * rudder;
         b.turn = yawInertia * (6 * turn - 5.2 * yawRate);
-        b.shove -= mass * s[2] * clamp(turn * ahead + 2.7 * aside, -4 - 7 * assist, 4 + 7 * assist);
+        b.shove -= mass * rudder * clamp(turn * ahead + 3.5 * aside, -4 - 10 * assist, 4 + 10 * assist);
         carve *= .44;
       }
       b.lean = rollInertia * (clamp(105 * (clamp(carve, -.57, .57) - roll), -37, 37) - 16 * b.rollRate);
