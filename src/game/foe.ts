@@ -36,8 +36,6 @@ export const mercyFor = (help: HelpLevel, lost: number): number => clamp((lost <
 
 /** Where somebody stands on the grid of a circuit, in which lap they mean to take the longer way, and how many metres in front of the player they feel at home: not all of them may want the same piece of road */
 export interface Seat { s: number; d: number; joker: number; bias: number; /** how much slower they get when they are far in front, 0..1, and the most they do to catch up */ wait: number; spurt: number; /** how much better than anybody else's their tyres hold, for company to somebody very quick */ grip: number; /** a car that is not the one of the normal game */ own?: Tuning }
-/** metres after the line by which everybody who is home has come to a stop */
-const ROLL = 130;
 /** nobody is near */
 const NOBODY = { ...vehicleState(), s: 1e6, speed: 99 };
 
@@ -46,7 +44,7 @@ export class FoeDriver {
   readonly frame: RivalFrame;
   /** seconds at the line; null: still on the road */
   time: number | null = null;
-  /** since when it has been a ghost, seconds: it is home, and the player still has to come by there */ private faded = Infinity;
+  /** since when it has been a ghost, seconds: on a circuit from the line on, as long as the player still races. They stop close behind it, nose to tail, and whoever comes last could not even get across */ private faded = Infinity;
   /** its run, for the film afterwards */
   readonly tape = new RunTape();
   private clock = 0; private ticks = 0; private started = false;
@@ -115,7 +113,7 @@ export class FoeDriver {
     for (let i = from; i < this.happened[0].length; i++) this.tape.events.push({ time: clock, event: this.happened[0][i]! });
     if ((this.ticks % 2 === 0 || this.cut) && (this.time === null || car.speed > 0.5)) { this.tape.push(car, clock, this.cut); this.cut = false; } // a parked car needs no film
     this.mine.pass(me.s, clock); this.theirs.pass(car.s, clock);
-    if (this.time !== null) { const { lap, length } = this.stage.road; if (car.speed < 0.5) vehicle.setHeld(true); if (lap && !this.ghost && me.s < length - lap + ROLL) this.faded = clock; return; }
+    if (this.time !== null) { const { lap, length } = this.stage.road; if (car.speed < 0.5) vehicle.setHeld(true); if (lap && !this.ghost && me.s < length) this.faded = clock; return; }
     this.laps.step(car); if (car.s >= road.length) { this.time = clock - dt + dt * saturate((road.length - was) / Math.max(1e-6, car.s - was)) + this.laps.penalty; return; }
     if (this.rescue.step(car, controls, road, this.ground, dt) !== 'no') this.put(car.s, me);
   }

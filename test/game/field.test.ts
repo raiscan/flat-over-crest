@@ -31,7 +31,7 @@ test('nobody stands on anybody on the grid, and all of them are on the road', ()
 test('five cars get round four times: everybody takes the joker once, nobody gets stuck, and they stay near a slow driver and a quick one', () => {
   for (const skill of [0.55, 0.8]) {
     const { field, home, wide, stuck, far, rules } = race(skill); expect(home).toBeGreaterThan(0); expect(rules.jokers).toBeGreaterThan(0); // it drives in the middle and dodges nobody: it may be pushed onto the longer way once more
-    for (const f of field.drivers) { expect(f.time).not.toBeNull(); expect(f.laps.jokers).toBeWithin(1, 3); /* now and then one is pushed into the lane once more */ expect(Math.abs(f.time! - home)).toBeLessThan(20); expect(f.ghost).toBe(false); /* a close finish stays as it was */ } expect(wide).toBeLessThan(6.5); expect(stuck).toBeLessThan(6); expect(far).toBeLessThan(170);
+    for (const f of field.drivers) { expect(f.time).not.toBeNull(); expect(f.laps.jokers).toBeWithin(1, 3); /* now and then one is pushed into the lane once more */ expect(Math.abs(f.time! - home)).toBeLessThan(20); expect(f.ghost).toBe(f.time! - f.laps.penalty < home); /* whoever is home first is in nobody's way */ } expect(wide).toBeLessThan(6.5); expect(stuck).toBeLessThan(6); expect(far).toBeLessThan(170);
     const { place, table } = field.table('You', home); expect(table).toHaveLength(5); expect(table[place - 1]!.you).toBe(true); expect(place).toBe(field.place(0, home)); for (let i = 1; i < 5; i++) expect(table[i]!.time).toBeGreaterThanOrEqual(table[i - 1]!.time);
   }
 }, 90000);
@@ -45,6 +45,16 @@ test('somebody who crawls along a whole lap behind is driven around, and once th
   for (t = 0; t < 120 && c.s < L * 3.2; t += STEP) { step(99); field.drivers.forEach((f, i) => { near[i] = Math.min(near[i]!, Math.hypot(c.pos[0] - f.car.pos[0], c.pos[2] - f.car.pos[2])); }); }
   expect(c.s).toBeGreaterThan(L * 3.2); expect(Math.min(...near)).toBeLessThan(2.5); /* right through one of them */ expect(bumps()).toBe(0); expect(field.drivers.map(f => f.car.s)).toEqual(from);
 }, 90000);
+
+test('they are ghosts as soon as they are home, on the last lap too: whoever comes later gets over the line and right through them', () => {
+  const heat = shorter(stage, 2), L = heat.road.lap!, field = new Field(FOUR, heat, ground, { pace: 0.95, wait: 0, spurt: 0.95, back: 0, grip: 1 }), me = createVehicle(heat, ground, 'vesper'), c = me.state, bot = createBot(heat, 0.92), events: SimEvent[] = [];
+  const step = (controls: Controls) => { field.drivers.forEach((f, i) => me.meet(f.ghost ? null : f.car, f.who.car, NEWS, i)); field.step(STEP, c, 'vesper'); me.step(STEP, controls, events); };
+  me.setAutoGears(true); me.place(...(GRID[4] as [number, number])); me.setHeld(true); field.go(); while (Math.max(...field.drivers.map(f => f.car.s)) < L * 0.4) step(still); me.setHeld(false);
+  let t = 0, last = false; for (; t < 200 && c.s < heat.road.length; t += STEP) { step(bot.control(c, STEP, 0.85)); for (const f of field.drivers) { expect(f.ghost && f.time === null).toBe(false); last ||= f.ghost && c.s > L; } }
+  expect(c.s).toBeGreaterThanOrEqual(heat.road.length); expect(last).toBe(true); for (const f of field.drivers) expect(f.ghost).toBe(true);
+  events.length = 0; let near = 1e9; for (t = 0; t < 12; t += STEP) { step(bot.control(c, STEP, 0.85)); for (const f of field.drivers) near = Math.min(near, Math.hypot(c.pos[0] - f.car.pos[0], c.pos[2] - f.car.pos[2])); }
+  expect(near).toBeLessThan(2.5); expect(events.filter(e => e.type === 'impact' && e.car !== undefined)).toHaveLength(0);
+}, 60000);
 
 test('how good the others are goes by the driving help, and a little by who won the last races', () => {
   const at = (help: 'full' | 'strong' | 'medium' | 'off', lost = 0) => temperFor({ help, aids: LEVELS.off }, lost); expect(at('off').wait).toBeLessThan(at('medium').wait); expect(at('off').spurt).toBeGreaterThan(at('strong').spurt); // without help nobody waits
