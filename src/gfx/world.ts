@@ -29,7 +29,7 @@ export function addCar(r: Renderer): { car: Car; rays: CarRays; attach(): void }
   const car = new Car(r), rays = new CarRays(r.g);
   r.onFrame = b => {
     const w = car.where, m = car.model, glow = car.glow; rays.follow(m);
-    r.lamps.update(b, r.view.pos, m && w.on ? { pos: w.pos, quat: w.quat, spec: CAR_SPEC[m.id] } : null, [1.10, 0.90, 0.64], glow[0] > 0 ? (r.air.lampPower ?? 14) * car.power : 0, (glow[2] * 0.35 + glow[3] * 0.5) * 0.056, glow[4] * 0.28);
+    r.lamps.update(b, r.view.pos, m && w.on ? { pos: w.pos, quat: w.quat, spec: CAR_SPEC[m.id], headlamp: car.headlamp } : null, [1.10, 0.90, 0.64], glow[0] > 0 ? (r.air.lampPower ?? 14) * car.power : 0, (glow[2] * 0.35 + glow[3] * 0.5) * 0.056, glow[4] * 0.28);
     if (!m || !w.on) { b.set4('CarPos', 0, -1e4, 0, 0).set4('CarQuat', 0, 0, 0, 0); return; } const s = CAR_SPEC[m.id].size;
     b.set4('CarPos', w.pos[0], w.pos[1], w.pos[2], 1).set('CarQuat', w.quat).set4('Misc0', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85);
   };
@@ -94,11 +94,8 @@ export class World implements WorldView {
         }
       } catch (e) { this.atlas = null; console.warn('Cannot show the map', e); }
     }
-    this.hall.shop(scene.dealer, this.settings?.quality === 'low');
-    this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
-      // While the selected model is travelling, its maker’s sign is in the window. Never show a different car under its ticket.
-      const car = scene.car; if (scene.dealer && scene.dealer !== this.standing) scene.car = null;
-      try { this.car.update(scene); } finally { scene.car = car; }
+    this.hall.show(scene, this.settings?.quality === 'low', () => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
+      this.hall.park(scene, this.settings?.quality === 'low');
       r.render(scene.dt); })); this.last = scene; this.inside = true;
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05; return true;
   }
@@ -158,7 +155,7 @@ export class World implements WorldView {
     r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true;
     r.lens = scene.lens; r.stops = scene.exposure; r.film = scene.filter as typeof r.film;
     r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); let by = scene.rival, least = 1e18; for (let i = 0; i < this.guests.length; i++) { const o = i ? scene.others?.[i - 1] : scene.rival; this.guests[i]!.update(scene, o ?? null); if (!o) continue; const far = (o.car.pos[0] - c.pos[0]) ** 2 + (o.car.pos[2] - c.pos[2]) ** 2; if (far < least) { least = far; by = o; this.nearest = i; } }
-    this.props.update(scene.dt, r.time, scene.car, scene.horn, by); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
+    this.props.update(scene.dt, r.time, scene.car, scene.horn, by, scene.events); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
   /** the browser empties the canvas after showing it, so the picture is drawn once more before it is kept */

@@ -1,4 +1,5 @@
-import type { CarId } from '../contracts.ts';
+import { Room } from './shed/room.ts';
+import type { CarId, SceneFrame } from '../contracts.ts';
 import { makerOf, PLATE, type Maker } from '../shared/privateer/makers.ts';
 import type { AirLook } from './places.ts';
 import type { Car } from './car.ts';
@@ -207,5 +208,29 @@ export class Hall implements Drawable {
     this.guest = { indoors: true, air: AIR, sky, things: [this, car], veils: [car.glass], terrain: null, maps, soil: { back: [0.17, 0.168, 0.162], open: 0.8 }, snowLine: 1e9, glass: null, marks: null, behind: null, probeAt: [0, 0.9, 0], lens: null, stops: 0, film: 'none', motionBlur: 0, rayTracing: true, onReflect: p => { reflect?.(p); p.f('uDustOn', 0); } };
   }
   get ready() { return !!this.guest; }
-  show(work: () => void) { if (this.guest) this.r.visit(this.guest, work); }
+  private room?: Room | null;
+  show(scene: SceneFrame, low: boolean, work: () => void) {
+    if (!this.guest) return;
+    this.shop(scene.dealer,low);
+    if (!scene.shed) { this.r.visit(this.guest,work); return; }
+    if (this.room === undefined) {
+      this.room = new Room(this.r);
+      void this.room.build(this.guest,low,FESTIVE).catch(e => { this.room = null; console.warn('Cannot light the shed',e); });
+    }
+    if (this.room?.guest) this.room.prepare(scene,low);
+    this.r.visit(this.room?.guest ?? this.guest,work);
+  }
+  /** Never put the last delivery under a new ticket, or show a machine before the sheet is ready. */
+  park(scene: SceneFrame, low: boolean) {
+    const { shed, car, dealer } = scene, id = this.car.model?.id, sheets = this.room?.sheets;
+    const here = shed && shed.id === id && (!this.room || this.room.guest);
+    const covered = shed && shed.pull !== undefined && shed.pull <= 0;
+    const fit = here && car && covered && sheets && !sheets.has(shed.id);
+    if (dealer && dealer !== id || shed && (!here || covered && !fit)) scene.car = null;
+    try { this.car.update(scene); } finally { scene.car = car; }
+    if (!shed) return;
+    if (fit) sheets.fit(shed.id,this.car,low);
+    const ready = !sheets || sheets.stand(shed,scene.camera.cut);
+    if (here && ready) shed.shown();
+  }
 }

@@ -1,0 +1,68 @@
+import { expect, test } from 'bun:test';
+import { Hit, Surface, type SimEvent } from '../../src/contracts';
+import { LEVELS } from '../../src/shared/help';
+import { dt, fixture, gas, run } from './fixture';
+
+const tricks = (events: SimEvent[]) => events.flatMap(e => e.type === 'trick' ? [e.what] : []);
+const ramp = (s: number) => Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
+
+for (const id of ['puddle', 'margherita'] as const) {
+  test(id + ' leans into a loose left, then dives on the brakes', () => {
+    const v = fixture().vehicle(id), c = v.state;
+    v.setAids(LEVELS.strong); v.place(0, 0, true, 16);
+    run(v, 42, gas(.48, -.4));
+    expect(c.quat[2]).toBeGreaterThan(.15); expect(c.wheels[2].slipLat).toBeGreaterThan(.35);
+    expect(c.wheels[1].px).toBe(c.wheels[0].px); expect(c.wheels[3].pz).toBe(c.wheels[2].pz);
+    run(v, 24, gas(0, 0, 1));
+    expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(.04);
+  });
+  test(id + ' comes off at a tree and rides away again on the road before a second and a half', () => {
+    const f = fixture(Surface.Tarmac), events: SimEvent[] = [];
+    f.stage.colliders.circles = Float32Array.of(2, -30, .6, 3, Hit.Tree);
+    const v = f.vehicle(id), c = v.state;
+    v.setAids(LEVELS.strong); v.place(0, 2, true, 22);
+    for (let i = 0; i < 100 && !c.shed![1]; i++) v.step(dt, gas(), events);
+    expect(tricks(events)).toEqual(['fall']);
+    run(v, 30, gas(), events);
+    expect(Math.abs(c.quat[2])).toBeGreaterThan(.5);
+    for (let i = 0; i < 59; i++) {
+      const last = c.shed![1]; v.step(dt, gas(), events);
+      expect(c.shed![1] - last).toBeWithin(0, .02);
+    }
+    expect(tricks(events)).toEqual(['fall', 'mount']);
+    expect(Math.abs(c.d)).toBeLessThan(.1); expect(c.speed).toBeGreaterThan(4);
+    expect(c.quat[3]).toBeGreaterThan(.98); expect(c.shed![1]).toBe(1);
+  });
+}
+
+test('one wheel, faster, for as long as the button is down, then a single thump', () => {
+  const f = fixture(Surface.Tarmac), v = f.vehicle('puddle'), ordinary = f.vehicle('puddle'), events: SimEvent[] = [];
+  for (const bike of [v, ordinary]) bike.place(0, 0, true, 14);
+  run(v, 140, { ...gas(), aero: true }, events); run(ordinary, 140, gas());
+  expect(v.state.s).toBeGreaterThan(ordinary.state.s + 5);
+  expect(v.state.wheels.map(w => w.contact)).toEqual([false, false, true, true]);
+  run(v, 55, gas(), events);
+  expect(v.state.wheels.every(w => w.contact)).toBe(true);
+  expect(tricks(events)).toEqual(['wheelie', 'thump']);
+});
+
+test('over a crest the rider lets go and earns a push, the scooter loses a pizza', () => {
+  const f = fixture(Surface.Gravel, ramp), v = f.vehicle('puddle'), events: SimEvent[] = [];
+  v.setAids(LEVELS.strong); v.place(0, 0, true, 21);
+  run(v, 80, gas(), events); expect(v.state.airTime).toBeGreaterThan(.1);
+  run(v, 25, { ...gas(), aero: true }, events); expect(v.state.shed![3]).toBeGreaterThan(.8);
+  run(v, 75, gas(), events);
+  expect(tricks(events)).toEqual(['bravo']);
+  const delivery = f.vehicle('margherita'); delivery.place(0, 0, true, 21);
+  events.length = 0; run(delivery, 180, gas(), events);
+  expect(tricks(events)).toEqual(['pizza']);
+});
+
+test('a held button opens the lid once and only real deliveries count, on arrival', () => {
+  const f = fixture(), events: SimEvent[] = [], button = { ...gas(), aero: true };
+  f.stage.props.push({ type: 'crowd', x: 9, y: 0, z: -20, s: 20, d: 9, yaw: 0, path: [9, 0, -20, 9, 0, 4] });
+  const v = f.vehicle('margherita'); v.setHeld(true); run(v, 40, button, events); v.setHeld(false);
+  run(v, 10, button, events); expect(tricks(events)).toEqual(['pizza']);
+  expect(events.find(e => e.type === 'trick')?.pos).toEqual([9, .045, 0]);
+  run(v, 160, button, events); expect(tricks(events)).toEqual(['pizza', 'delivered']);
+});

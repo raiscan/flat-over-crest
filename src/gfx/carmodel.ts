@@ -289,6 +289,8 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
       if (seen) for (const q of this.places) if (seen(q.u, q.v) < 0.5 && seen(q.u, 1 - q.v) > 0.5) { q.v = 1 - q.v; q.angle = -q.angle; } } // some tools count v from the bottom: the number belongs on its white panel
   }
   private strip() { this.supplied = 0; clearTimeout(this.letGo); for (const t of [this.mask, this.decals, this.digits, this.skin, ...this.sheets.values()]) if (t) this.g.freeTexture(t); this.mask = this.decals = this.digits = this.skin = null; this.sheets.clear(); }
+  /** Already here for stickers. The shed can hang a sheet on these without fetching another model. */
+  get panels(): readonly Node[] { return this.simple; }
   /** the simplest shape, to find places for stickers on, and what came of it */ private simple: Node[] = []; private body: Body | null = null; private skin: Tex | null = null; private sheets = new Map<WrapId, Tex | null>();
   /** everything that is stuck on, in the car's own texture space (wrap.ts); null: nothing */
   private stick(id: WrapId, colours: [Tone, Tone, Tone]): Tex | null {

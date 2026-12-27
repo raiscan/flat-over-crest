@@ -246,13 +246,16 @@ export class Horn {
     steam.connect(spout).connect(breath).connect(voice.gain); steam.start(begin); voice.sources.push(steam);
   }
 
-  /** `to`: straight to this output instead of out into the landscape (the garage) */
-  press(id: HornId, time: number, to?: AudioNode): void {
+  /** The same pair of hills answers the horn and whatever else is loose on the car. */
+  carry(source: AudioNode): void { source.connect(this.tone); source.connect(this.echo[0].delay); }
+
+  /** `to`: through the machine's panner, or straight out into the garage */
+  press(id: HornId, time: number, to?: AudioNode, cents = 0): void {
     if (this.voice || time < this.busy) return;
     const spec = specOf(id), gain = this.ctx.createGain(), voice: Voice = { gain, sources: [], free: [] };
     gain.gain.value = spec.level;
     if (to) gain.connect(to);
-    else { gain.connect(this.tone); gain.connect(this.echo[0].delay); }
+    else this.carry(gain);
     let begin = time;
     for (let round = 0; round < (spec.again ? 8 : 1); round++) {
       for (const [at, hz, length] of spec.tune) {
@@ -273,6 +276,8 @@ export class Horn {
       for (const hz of spec.chord) voice.sources.push(this.sound(id, hz, begin, held));
     }
     if (spec.kettle) this.boil(id, spec.kettle, begin, voice);
+    if (cents) for (const source of voice.sources) source.detune.value = cents;
+    if (id in SHED_HORNS) this.busy = voice.free[0];
     this.voice = voice;
   }
 

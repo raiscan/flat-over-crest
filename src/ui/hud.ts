@@ -247,6 +247,7 @@ export class Hud {
   private dash = h('div', 'foc-dash');
   private face?: Instruments;
   // the fans
+  readonly trickSeat = h('div', 'foc-trick-seat');
   private fan = h('div', 'foc-fan foc-plate-d'); private fanText = document.createTextNode(''); private fanSteps = [0, 1, 2, 3].map(() => h('i')); private fanKey = h('span', 'foc-key'); private lFan = -2;
   // messages
   private wrong = h('div', 'foc-msg wrong foc-plate-d', icon('reset'), 'Wrong way');
@@ -282,7 +283,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: string, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', h('span', 'foc-label', label), b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big('Place', this.placeText, this.ofText), big('Lap', this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.trickSeat, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
   }
@@ -328,7 +329,7 @@ export class Hud {
   private fit(max = 0, red = 0): Instruments {
     const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
     const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || spec.limit - 600);
-    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
+    const face = new Instruments({ face: spec.shed ? 'plain' : chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
     return this.face = face;
   }

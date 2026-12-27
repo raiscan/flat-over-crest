@@ -1,7 +1,7 @@
 /** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { close, El, open, page, put } from '../ui/page.ts';
-import { CARS, CAR_SPEC, type CarId, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
+import { CARS, CAR_SPEC, SHED, type CarId, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
 import { PRICE, WON, sold } from '../../src/shared/prizes.ts';
 import * as audio from '../../src/audio/index.ts';
 import * as gfx from '../../src/gfx/index.ts';
@@ -102,10 +102,25 @@ test('both choose a stage in the same moment: both pages end up with the one the
   key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
 }, 15_000);
 
+test('a borrowed Fish Tank races a Couch Potato, sees it bounce and hands the keys back', async () => {
+  await meet(); const ui = pages.at(-1)!, host = hosts.at(-1)!;
+  ui.go('menu'); game.settings({ car: 'tarn' }); ui.go('two');
+  const coins = host.purse.coins, before = structuredClone(host.record(STAGES[1]!.id)); game.settings({ car: 'fishtank' }); other.look({ ...entry, car: 'potato' });
+  await until(() => other.view().other?.car === 'fishtank' && game.duel!.view().other?.car === 'potato');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(other.theirCar).toBe('fishtank'); expect(game.duel!.theirCar).toBe('potato');
+  const sofa = vehicleState(); sofa.shed = [.25, .5, .75, 1]; sofa.pos[2] = -50;
+  await until(() => { other.send(sofa, performance.now(), 0); return world.scene?.rival?.car.shed?.[0] === .25; });
+  expect(world.scene!.rival!.id).toBe('potato'); expect(world.scene!.rival!.car.shed).toEqual(sofa.shed);
+  game.finish(); other.done(42); await until(() => game.state.screen === 'two' && other.table?.phase === 'lobby');
+  expect(host.purse.coins).toBe(coins); expect(host.record(STAGES[1]!.id)).toEqual(before);
+  press('Back'); expect(game.settings({}).car).toBe('tarn'); expect(game.shed.has('fishtank')).toBe(false); expect(game.shed.has('potato')).toBe(false);
+}, 15_000);
+
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
   await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
   press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 40 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
-  expect([...seen].sort()).toEqual(CARS.filter(id => !CAR_SPEC[id].soon && !WON.has(`car:${id}`)).sort());
+  expect([...seen].sort()).toEqual(CARS.filter(id => !CAR_SPEC[id].soon && !WON.has(`car:${id}`)).concat(SHED).sort());
   for (let i = 0; i < 40 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
   await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); expect(world.driven ?? world.applied!.car).toBe('lama'); expect(other.theirs!.car).toBe('lama');
   other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(car()).toBe('lama');

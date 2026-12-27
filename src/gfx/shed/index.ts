@@ -20,11 +20,13 @@ export interface Moment {
   /** seconds since the last picture, 0 while time stands still; seconds since the page was opened */ dt: number; time: number;
   /** what the driver feels, m/s^2 in the frame of the machine and a little late: to the right, up, backwards */ push: readonly number[];
   /** it stands in the garage: nobody on it, everything where it was drawn */ parked: boolean;
-  /** the last few fish stay on the road, even after a jump through the tape. Only the player's own can land on the camera */
-  ground?: Ground | null; camera?: SceneFrame['camera']; reel?: Reel | null;
+  /** the tape on which things leave the machine, so that they lie where they fell after a jump through it, and the ground they come to rest on. Only what the player throws can land on the camera */
+  reel?: Reel | null; ground?: Ground | null; camera?: SceneFrame['camera'];
   /** seen with the driver's own eyes */ inside: boolean;
 }
 export interface Act {
+  /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };
+  /** Put away anything left on the road on the previous run. */ reset?(): void;
   /** once per picture, before anybody asks for a part */ update(m: Moment): void;
   /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
