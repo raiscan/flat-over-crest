@@ -438,7 +438,7 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const NORMAL = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine', 'biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'] as const;
 /** Cars sold only in the adult career have no place on the prize table or in a ghost. */
 export const DEALER_ONLY = [
-  'curvy', 'passe', 'blur', 'chaperone', 'boxroom', 'treeline',
+  'curvy', 'passe', 'blur', 'chaperone', 'luggage', 'boxroom', 'treeline',
 ] as const;
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY] as const;
 export type CarId = (typeof ALL_CARS)[number];
@@ -507,6 +507,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   lama: { maker: 'Brenta', name: 'Lama', line: 'Tiny, loud and wide awake. Only the back wheels push.', wheelbase: 2.18, track: 1.46, radius: 0.31, tyre: 0.105, size: [1.78, 1.15, 3.72], eye: [0.32, 0.9, 0.02], pipes: [[-0.072, 0.404, 1.855], [0.072, 0.404, 1.855]], paint: 'colours', limit: 8800, real: 8500, works: { primary: '#ece9df', secondary: '#1d6b43', accent: '#d8352b' } },
   dado: { maker: 'Brenta', name: 'Dado', line: 'A family car that went to the gym. It can do everything.', wheelbase: 2.48, track: 1.51, radius: 0.315, tyre: 0.1, size: [1.77, 1.41, 3.9], eye: [0.35, 1.13, 0.18], pipes: [[-0.4, 0.222, 1.93]], paint: 'colours', limit: 7400, real: 7000, works: { primary: '#ece9df', secondary: '#1c2f66', accent: '#d8352b' } },
   bock: { maker: 'Hollbach', name: 'Bock', line: 'Short, winged and far too strong. Hold on tight.', wheelbase: 2.22, track: 1.57, radius: 0.325, tyre: 0.115, size: [1.86, 1.37, 4.24], eye: [0.36, 1.1, 0.28], pipes: [[0.5, 0.243, 2.03]], paint: 'colours', limit: 8200, works: { primary: '#ece9df', secondary: '#f2b51d', accent: '#23242a' } },
+  luggage: { maker: 'Hollbach', name: 'Luggage Tag', line: 'Five cylinders, four driven wheels and room for a piano stool.', wheelbase: 2.597, track: 1.461, radius: 0.319, tyre: 0.1225, size: [1.695, 1.386, 4.51], eye: [0.335, 1.058, 0.13], pipes: [[-0.504, 0.166, 2.215]], paint: 'colours', limit: 7600, works: { primary: '#164eaf', secondary: '#efede0', accent: '#75ced8' } },
   fubuki: { maker: 'Kitami', name: 'Fubuki', line: 'Blue like the evening, gold wheels, a deep rumble.', wheelbase: 2.52, track: 1.54, radius: 0.325, tyre: 0.105, size: [1.77, 1.4, 4.34], eye: [0.36, 1.1, 0.2], pipes: [[0.47, 0.222, 2.24]], paint: 'colours', limit: 7800, real: 7400, works: { primary: '#0b2c8c', secondary: '#ffc814', accent: '#f4f6fa' } },
   treeline: { maker: 'Kitami', name: 'Treeline', line: 'The estate car for the bits of the estate without a road.', wheelbase: 2.525, track: 1.475, radius: 0.337, tyre: 0.103, size: [1.735, 1.58, 4.46], eye: [0.335, 1.235, 0.13], pipes: [[-0.522, 0.239, 2.247]], paint: 'colours', limit: 7200, works: { primary: '#143a48', secondary: '#edebe0', accent: '#f8a318' } },
   oni: { maker: 'Tanigawa', name: 'Oni', line: 'An angry face and a big wing. It bangs like fireworks.', wheelbase: 2.51, track: 1.53, radius: 0.325, tyre: 0.105, size: [1.77, 1.42, 4.35], eye: [0.36, 1.12, 0.2], pipes: [[0.5, 0.272, 2.236]], paint: 'colours', limit: 7600, works: { primary: '#d32a26', secondary: '#f1efe6', accent: '#23242a' } },

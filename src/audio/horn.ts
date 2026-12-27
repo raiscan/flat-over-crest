@@ -43,6 +43,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   dado: { tune: [], chord: [466.2, 587.3], flare: 2450, ring: 3.1, soft: 1.1, attack: 0.007, scoop: 0.98, least: 0.14, level: 0.114 },
   /** it bleats: one trumpet that stutters like a billy goat */
   bock: { tune: [[0, 349.2, 0.07], [0.085, 338, 0.06], [0.16, 345, 0.06], [0.235, 330, 0.06], [0.31, 336, 0.06], [0.385, 318, 0.07]], chord: [329.6, 349.2], flare: 1500, ring: 4.2, soft: 1.02, attack: 0.009, scoop: 0.93, least: 0.5, level: 0.112 },
+  luggage: { tune: [], chord: [383, 473], flare: 2700, ring: 2.57, soft: 1.24, attack: .008, scoop: .996, least: .132, level: .122 },
   /** two soft notes far apart, a fourth: polite and clear */
   fubuki: { tune: [], chord: [415.3, 554.4], flare: 2200, ring: 2.6, soft: 1.28, attack: 0.014, scoop: 0.985, least: 0.16, level: 0.117 },
   treeline: { tune: [], chord: [409, 489], flare: 2520, ring: 2.65, soft: 1.16, attack: .004, scoop: .97, least: .125, level: .11 },
