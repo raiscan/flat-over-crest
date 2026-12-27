@@ -49,7 +49,7 @@ export function act(): Act {
     for (let i = 0; i < 2; i++) {
       const d = i * 2 - 1;
       const x = d * (.325 * width - .013), y = -.102 + .44 * spread + .034 * d * roll + .014 * sin(m.time * 4 + d) - .039 * abs(recoil);
-      inHand(shins[i], eye, SHIN, x, y, .334, -.035, -.33 * d - .14 * roll);
+      inHand(shins[i], eye, SHIN, x + d * (habit.toeRoom ?? .01), y, .334, -.035, -.33 * d - .14 * roll);
       inHand(gloves[i], eye, LOWER, x - d * .052, y + .04, .29, -.19, (PI + .57) * d);
       if (visor) inHand(mitts[i], eye, LOWER, .081 * d, .23 - .208 * visor, .221, -.29, -.56 * d);
     }
@@ -177,7 +177,7 @@ export function act(): Act {
       else if (name === 'crew_driver_boot_L' || name === 'crew_driver_boot_R') p = boots[+(name === 'crew_driver_boot_R')];
       else if (inside && name !== 'crew_driver_shin_L' && !name.startsWith('crew_driver_sleeve') && !name.startsWith('crew_pig_shin') && !(visor && name.startsWith('crew_pig_sleeve'))) return null;
       else if (name === 'notes' || name === 'cord') p = name === 'notes' || tether > .65 ? book : null;
-      else if (name.startsWith('wing_')) p = spread < .67 ? null : wing.get(name);
+      else if (name.startsWith('wing_')) p = f.spread < .67 ? null : wing.get(name);
       else p = driver.pose(name) ?? pig.pose(name);
       if (!p || !off || inside) return p;
       offset(loose.at, origin, upright.q, p.at[0], p.at[1], p.at[2]); turn(loose.q, upright.q, p.q);
