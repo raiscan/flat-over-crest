@@ -1,6 +1,6 @@
 /** The motor chases the rider's weight. Use a long enough fore and aft sample to feel a step before the tyre climbs it. */
 import { Hit, type SimEvent, type Trick, type VehicleState } from '../../contracts';
-import { clamp, saturate, wrapPi } from '../../shared/mathx';
+import { clamp, lerp, saturate, wrapPi } from '../../shared/mathx';
 import { datan, dcos, dsin } from '../../stage/dmath';
 import type { Changes, Tuning } from '../tuning';
 import type { Antics } from './index';
@@ -80,6 +80,12 @@ export function antics({ chassis: c }: Tuning): Antics {
       const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
       let carve = datan(yawRate * ahead / gravity);
       if (grounded) {
+        // The brake lets go at walking speed, or it would ask for reverse. From there the motor brings the board to rest,
+        // uphill and down, also when it has begun to roll backwards, and holds it there until a control is touched.
+        if (resting > .25 && (b.aids?.brakes ?? 0) >= 3) {
+          b.push = lerp(b.push, mass * clamp(-10 * ahead, -3, 3), saturate(2 - ahead));
+          if (speed < .4 && Math.abs(aside) < .4) b.shove = -mass * aside * 10;
+        }
         const slip = datan(aside / Math.max(4, speed)), settle = Math.abs(s[3]) * saturate(help * 1.25);
         // Catch a sideways touchdown while their knees are still bent. Keep the board pointing down the road.
         if (settle) {

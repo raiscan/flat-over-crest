@@ -74,6 +74,25 @@ test('let go of every control on sand and strong braking help brings the board t
   }
 });
 
+test('the unattended board stays still for the nap on a sloping start line', () => {
+  for (const slope of [-.08, .08]) {
+    const v = fixture(Surface.Gravel, (s, d) => slope * s + .03 * d).vehicle('piggyback'), c = v.state;
+    v.setAids(LEVELS.strong); run(v, 720, gas(0));
+    expect(Math.hypot(c.s, c.d)).toBeLessThan(.25); expect(Math.abs(c.speed)).toBeLessThan(.05);
+    run(v, 45, gas()); expect(c.speed).toBeGreaterThan(3);
+  }
+});
+
+test('let go on a hill, on the way up, on the way down or already rolling back: strong help stops the board and keeps it there', () => {
+  for (const slope of [-.15, .15]) for (const from of [8, -5]) {
+    const v = fixture(Surface.Tarmac, s => slope * s).vehicle('piggyback'), c = v.state;
+    v.setAids(LEVELS.strong); v.place(0, 0, true, from);
+    run(v, 360, gas(0)); expect(Math.abs(c.s)).toBeLessThan(12); expect(Math.abs(c.speed)).toBeLessThan(.02);
+    const at = c.s; run(v, 360, gas(0)); expect(Math.abs(c.s - at)).toBeLessThan(.05);
+    run(v, 45, gas()); expect(c.speed).toBeGreaterThan(2);
+  }
+});
+
 test('a sideways landing sends the pair running with help off, strong help catches it on the road', () => {
   for (const help of ['off', 'strong', 'full'] as const) {
     const v = fixture().vehicle('piggyback'), c = v.state, events: SimEvent[] = [];
