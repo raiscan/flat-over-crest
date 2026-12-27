@@ -9,9 +9,14 @@ export interface Card {
   next(draw: (stamp: number) => void): void;
   /** the last picture, to keep: our canvas on the page stays empty */
   still(): HTMLCanvasElement;
+  /** the window itself: 'full' for the whole screen, or a size such as '1600x900' */
+  room: Room;
 }
+export interface Room { /** 'full' first, then the sizes that fit on this screen */ readonly choices: readonly string[]; /** as it is now, also when somebody has pulled at its edge */ now(): string; set(to: string): void }
 const card = (): Card | undefined => (globalThis as { card?: Card }).card;
 
+/** the window we may change ourselves; in a browser there is none */
+export const room = (): Room | undefined => card()?.room;
 export const contextOf = (canvas: HTMLCanvasElement | OffscreenCanvas, options: WebGLContextAttributes): WebGL2RenderingContext | null => card()?.context(canvas) ?? canvas.getContext('webgl2', options) as WebGL2RenderingContext | null;
 export const nextPicture = (draw: (stamp: number) => void): void => { const c = card(); if (c) c.next(draw); else requestAnimationFrame(draw); };
 /** where the picture can be copied from */
