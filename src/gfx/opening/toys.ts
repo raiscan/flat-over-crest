@@ -28,6 +28,12 @@ export class Toys {
       const m = await diecast(this.r.g,'pip',21,small);
       this.models.push(m);
       put(m,drive('pip',pip(seat('village','car lift'))));
+      const deck = seat('village','ice lift');
+      if (deck) {
+        const van = await diecast(this.r.g,'dripper',99,small);
+        this.models.push(van);
+        put(van,drive('dripper',(t,a,prev) => t < 12 ? undefined : a.set(.56,.273,.54,Math.PI/2).follow(deck[prev]),true));
+      }
     }
   }
   move(t: number, previous: number) {
