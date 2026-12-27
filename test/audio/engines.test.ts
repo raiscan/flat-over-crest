@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CAR_SPEC, CARS, GARAGE, type CarId } from '../../src/contracts';
+import { CAR_SPEC, ALL_CARS, GARAGE, type CarId } from '../../src/contracts';
 import { engineVoices, makeEngineModel, makeModel, type EngineId } from '../../src/audio/engine-model';
 import { MOTORS_APART } from '../../src/audio/motor-model';
 import { engineInput, readEngine } from '../../src/audio/nodes';
@@ -175,7 +175,7 @@ describe('the turbocharger', () => {
   });
 
   test('whatever the revs and the foot do, it stays finite, within bounds and dies away', () => {
-    for (const car of CARS) {
+    for (const car of ALL_CARS) {
       const model = makeEngineModel(rate, engineVoices[car]), outside = new Float32Array(128), inside = new Float32Array(128), limit = CAR_SPEC[car].limit;
       let bits = 1, worst = 0;
       const chance = () => (bits = Math.imul(bits, 1664525) + 1013904223 | 0) / 4294967296 + 0.5;
