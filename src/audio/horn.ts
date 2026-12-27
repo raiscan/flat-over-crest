@@ -43,10 +43,13 @@ export const HORNS: Record<CarId, HornSpec> = {
   dado: { tune: [], chord: [466.2, 587.3], flare: 2450, ring: 3.1, soft: 1.1, attack: 0.007, scoop: 0.98, least: 0.14, level: 0.114 },
   /** it bleats: one trumpet that stutters like a billy goat */
   bock: { tune: [[0, 349.2, 0.07], [0.085, 338, 0.06], [0.16, 345, 0.06], [0.235, 330, 0.06], [0.31, 336, 0.06], [0.385, 318, 0.07]], chord: [329.6, 349.2], flare: 1500, ring: 4.2, soft: 1.02, attack: 0.009, scoop: 0.93, least: 0.5, level: 0.112 },
+  luggage: { tune: [], chord: [383, 473], flare: 2700, ring: 2.57, soft: 1.24, attack: .008, scoop: .996, least: .132, level: .122 },
   /** two soft notes far apart, a fourth: polite and clear */
   fubuki: { tune: [], chord: [415.3, 554.4], flare: 2200, ring: 2.6, soft: 1.28, attack: 0.014, scoop: 0.985, least: 0.16, level: 0.117 },
+  treeline: { tune: [], chord: [409, 489], flare: 2520, ring: 2.65, soft: 1.16, attack: .004, scoop: .97, least: .125, level: .11 },
   /** a growling cluster low down, not friendly at all */
   oni: { tune: [], chord: [196, 277.2, 293.7], flare: 1350, ring: 3.6, soft: 1.05, attack: 0.016, scoop: 0.95, least: 0.22, level: 0.095 },
+  tentpeg: { tune: [], chord: [329, 416], flare: 2350, ring: 3.6, soft: 1.14, attack: .012, scoop: .989, least: .141, level: .126 },
   /** a small electric one: three clean notes at once, like a lift arriving */
   baram: { tune: [], chord: [493.9, 622.3, 740], flare: 2700, ring: 2, soft: 1.45, attack: 0.004, scoop: 1, least: 0.12, level: 0.094 },
   /** one small disc with a loose screw: it says meep, a little out of tune */
@@ -54,6 +57,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** a very large animal that does not want to be disturbed */
   bull: { tune: [[0, 86, 1.25]], chord: [], flare: 430, ring: 3.4, soft: 0.72, attack: 0.06, scoop: 1, least: 0.05, level: 0.23,
     bend: [[0, 0.74], [0.16, 1.12], [0.45, 1.2], [0.8, 1.02], [1, 0.66]], mouth: { hz: [[0, 240], [0.22, 820], [0.6, 700], [1, 260]], q: 1.5 }, again: 1.9 },
+  cattlegrid: { tune: [], chord: [484, 592], flare: 3250, ring: 2.18, soft: 1.082, attack: .003, scoop: .969, least: .128, level: .099 },
   /** two discs a third apart, and no manners: parp */
   bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },
   /** quick, high and neat, twice when it is pressed */
@@ -76,11 +80,13 @@ export const HORNS: Record<CarId, HornSpec> = {
   peregrine: { tune: [[0, 1318.5, 0.07], [0.08, 1174.7, 0.07], [0.16, 987.8, 0.14]], chord: [987.8, 1174.7, 1318.5], flare: 3000, ring: 2.8, soft: 1.1, attack: 0.005, scoop: 0.94, least: 0.32, level: 0.092 },
   /** a tiny disc that is very pleased with itself: meep-meep */
   biscuit: { tune: [[0, 698.5, 0.06], [0.09, 698.5, 0.08]], chord: [698.5, 740], flare: 3200, ring: 3.6, soft: 1.12, attack: 0.004, scoop: 0.96, least: 0.18, level: 0.104 },
+  shortcrust: { tune: [], chord: [455, 587], flare: 3030, ring: 2.42, soft: 1.19, attack: .003, scoop: .994, least: .1, level: .102 },
   /** two sensible notes from a sensible car */
   blur: { tune: [], chord: [404, 494], flare: 2670, ring: 3.6, soft: 1.08, attack: 0.005, scoop: 0.98, least: 0.14, level: 0.104 },
   passe: { tune: [], chord: [365, 459], flare: 2270, ring: 4.2, soft: 1.14, attack: 0.008, scoop: 0.98, least: 0.16, level: 0.105 },
   chaperone: { tune: [], chord: [384, 478], flare: 2160, ring: 3.1, soft: 1.16, attack: 0.009, scoop: 0.97, least: 0.21, level: 0.11 },
   flatpack: { tune: [], chord: [329.6, 415.3], flare: 1900, ring: 2.8, soft: 1.2, attack: 0.012, scoop: 0.985, least: 0.2, level: 0.115 },
+  boxroom: { tune: [], chord: [336, 401], flare: 2170, ring: 3.3, soft: 1.27, attack: .009, scoop: .983, least: .177, level: .124 },
   /** three quick chirps, and a fourth a little higher */
   cricket: { tune: [[0, 1661.2, 0.035], [0.06, 1661.2, 0.035], [0.12, 1661.2, 0.035], [0.2, 1864.7, 0.05]], chord: [1661.2, 1864.7], flare: 3800, ring: 2.2, soft: 1.35, attack: 0.003, scoop: 1, least: 0.26, level: 0.1 },
   /** the bell of a market stall, twice */

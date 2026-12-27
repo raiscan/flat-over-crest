@@ -114,6 +114,14 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     edge: 0.75, shrink: 0.45, howl: [150, 52, 0.8, 0.45], rasp: 1.5,
     whistle: [260, 1750, 0.05, 420, 1100], surge: [1.5, 21, 7.5, 1.15], antilag: [0.62, 7, 0.8], bang: 0.85, level: 1.02,
   },
+  // Five cylinders fire into one collector. A long silencer softens the high notes, but it still tells the five apart.
+  luggage: {
+    ...vesper, cylinders: 5, runners: [1.685, 1.371, 1.452, 1.756, 1.55], transmission: [1.49, .805, .778, .75, .737],
+    pulseMs: 5.68, pressureScale: 1.07, riseMs: .251, decayMs: .936, reboundMs: 1.9, pipeMs: 5.51, shellMs: 2.36,
+    pipeReflect: .468, collectorDamping: .655, intake: .685, jitter: 65, roughness: .119, mesh: .86, bass: .18,
+    edge: .318, shrink: .415, howl: [330, 45, .728, .4], rasp: 1.39, whistle: [410, 2340, .047, 260, 855],
+    surge: [1.15, 25, 4.5, .87], valve: [1.29, 1920, .34], spoolMs: 94, bang: .52, level: .824,
+  },
   // A flat four breathing through pipes of very different length.
   fubuki: {
     // Fires 1-3-2-4: two through short pipes on the right, then two through long ones from the left. That is the burble.
@@ -123,6 +131,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     jitter: 150, roughness: 0.17, mesh: 0.8, bass: 0.4, edge: 0.35, shrink: 0.3,
     whistle: [420, 2050, 0.028, 190, 420], valve: [1.5, 1150, 0.42], bang: 0.62,
   },
+  // Two short branches and two long, with a deep silencer under the load floor.
+  treeline: {
+    ...vesper, runners: [1.23, 1.13, 3.89, 3.64], transmission: [.976, .958, 1.011, 1.043],
+    pulseMs: 6.89, pressureScale: 1.03, riseMs: .324, decayMs: .92, reboundMs: 2.75, pipeMs: 5.89, shellMs: 3.35,
+    pipeReflect: .426, collectorDamping: .758, intake: .61, jitter: 124, roughness: .136, mesh: .61, bass: .37, edge: .29, shrink: .36,
+    whistle: [318, 1830, .033, 157, 550], valve: [1.22, 1400, .34], bang: .47, level: .88,
+  },
   // Four in a row with fuel burning in the manifold: even, hard and angry.
   oni: {
     // Fires 1-3-4-2 through four pipes of one length: nothing between the beats, and nothing to soften them.
@@ -131,6 +146,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.68, intake: 0.6, jitter: 120, roughness: 0.16, spoolMs: 40, mesh: 1.05, bass: 0,
     edge: 0.8, shrink: 0.3, lean: 0, rasp: 1, howl: [600, 31.9, 0.903, 0.368],
     whistle: [520, 2500, 0.03, 130, 600], valve: [1.25, 2500, 0.17], antilag: [0.8, 13, 1.25], bang: 0.85, level: 0.88,
+  },
+  // An even-fire six with the two banks reaching one large box by different routes.
+  tentpeg: {
+    ...vesper, cylinders: 6, runners: [1.207, 1.68, 1.265, 1.619, 1.174, 1.742], transmission: [1.29, .719, 1.318, .71, 1.33, .682],
+    pulseMs: 6.87, pressureScale: 1.13, riseMs: .353, decayMs: 1.48, reboundMs: 2.31, pipeMs: 4.43, shellMs: 2.964,
+    pipeReflect: .454, collectorDamping: .684, intake: .98, jitter: 74, roughness: .125, mesh: .72, bass: .29, turbos: 0,
+    edge: .344, shrink: .339, rasp: 1.15, tear: [4650, .75], pops: [[.31, .048], [.21, .174]], level: .759,
   },
   // Small, highly strung and not quite even; the rest of the song is gears and an electric motor.
   baram: {
@@ -153,6 +175,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pulseMs: 7.98, pressureScale: 1.24, riseMs: 0.5, decayMs: 0.5, reboundMs: 3.4, pipeMs: 4.89, shellMs: 2.9, pipeReflect: 0.1,
     collectorDamping: 0.487, intake: 0.8, jitter: 220, roughness: 0.36, loadMs: 9, spoolMs: 65, turbos: 0, mesh: 0.5, bass: 0.14,
     pops: [[1.3, 0.02], [1.05, 0.1], [1.2, 0.21], [0.85, 0.34], [0.95, 0.47], [0.55, 0.63]], crack: 1, shrink: 0.341, howl: [110, 15.2, 0.5, 0.7], edge: 0.6, rattle: 1.5, rasp: 1.3, level: 0.5,
+  },
+  // Two pistons rise together. They take turns to fire so the exhaust beats once a turn.
+  cattlegrid: {
+    ...vesper, cylinders: 2, runners: [.758, .914], transmission: [1.1, .92],
+    pulseMs: 5.196, pressureScale: 1.17, riseMs: .18, decayMs: .54, reboundMs: 2.7, pipeMs: 3.2, shellMs: 1.73,
+    pipeReflect: .325, collectorDamping: .51, intake: .82, jitter: 151, roughness: .184, loadMs: 7, mesh: .79,
+    edge: .52, shrink: .502, whistle: [629, 3280, .029, 156, 409], valve: [1.4, 2100, .24], spoolMs: 39, rattle: .91, level: .899,
   },
   // Four pipes of four lengths: warm and rorty, and a rasp from four thousand on.
   bogey: {
@@ -206,6 +235,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
     pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
   },
+  // An early whistle, short pipes and a sharp crack when the small turbine slows.
+  shortcrust: {
+    ...vesper, runners: [1.386, 1.25, 1.327, 1.452], transmission: [.918, .767, 1.13, 1.142],
+    pulseMs: 4.34, pressureScale: 1.099, riseMs: .153, decayMs: .39, reboundMs: 1.68, pipeMs: 3.72, shellMs: 1.935,
+    pipeReflect: .366, collectorDamping: .515, intake: .657, jitter: 77, roughness: .108, loadMs: 6, mesh: 1.01, bass: .08, edge: .65,
+    whistle: [553, 2880, .034, 176, 492], valve: [1.68, 2350, .296], spoolMs: 38, pops: [[.42, .058], [.31, .118]], bang: .53, level: .873,
+  },
   // A short manifold feeding one turbine. A little whistle through the bulkhead and a hollow bark on the overrun.
   blur: {
     ...vesper, runners: [1.17, 1.04, 1.15, 1.08], transmission: [1.09, .96, 1.04, .98],
@@ -233,6 +269,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pulseMs: 6.81, pressureScale: 1.05, riseMs: 0.5, decayMs: 1.64, reboundMs: 1.29, pipeMs: 6.79, shellMs: 2.05, pipeReflect: 0.59,
     collectorDamping: 0.66, intake: 0.6, jitter: 95, roughness: 0.13, loadMs: 12, mesh: 0.85, bass: 0.36,
     edge: 0.3, shrink: 0.3, whistle: [300, 1480, 0.046, 280, 640], valve: [1.35, 1180, 0.42], pops: [[0.45, 0.06], [0.3, 0.2]], bang: 0.6, level: 0.92,
+  },
+  // A big four with a slow turbo and a long plain exhaust under the boot.
+  boxroom: {
+    ...vesper, runners: [1.15, 1.62, 1.74, 1.58], transmission: [.671, 1.32, 1.269, .73],
+    pulseMs: 7.24, pressureScale: 1.126, riseMs: .45, decayMs: 1.34, reboundMs: 2.16, pipeMs: 6.52, shellMs: 2.91,
+    pipeReflect: .57, collectorDamping: .829, intake: .78, jitter: 89, roughness: .11, mesh: .86, bass: .32, edge: .08, shrink: .336,
+    whistle: [530, 2730, .036, 172, 651], valve: [1.56, 2700, .32], spoolMs: 121, bang: .32, level: .907,
   },
   // Four thimbles behind the driver's ears: a buzz at first, and from eight thousand on it chirps like its name.
   cricket: {

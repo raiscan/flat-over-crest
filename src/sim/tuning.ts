@@ -273,6 +273,26 @@ const changes: Record<CarId, Changes> = {
       drive: { shiftUp: 7650, shiftDown: 5100, speeds: [46, 64, 82, 105, 134, 169, 212], torque: [65, 110, 150, 230, 350, 460, 478, 462, 425, 270, 120], turboShare: .6, boostStart: 2600, boostFull: 4400, spool: 2.6, rearShare: .5, flywheel: .1 },
     },
   },
+  // A long five in front of the axle. It will run wide under brakes and pull hard once the blower has caught up.
+  luggage: {
+    chassis: {
+      mass: 1470, front: .606, cg: .467, belly: .163, yawInertia: 2118, pitchInertia: 1944, rollInertia: 652,
+      spring: 41300, compression: 3600, rebound: 5180, antiRollFront: 13200, antiRollRear: 9810, droop: .12, bump: .11,
+      bumpRate: 205000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .526, downforce: .336,
+    },
+    drive: {
+      idle: 1030, launch: 4650, resume: 7350, shiftUp: 7110, shiftDown: 4160, shiftTime: .125,
+      speeds: [48, 67, 98, 125, 155, 188, 231], torque: [121, 196, 253, 399, 506, 513, 462, 385, 298],
+      turboShare: .552, boostStart: 2170, boostFull: 3450, spool: 3.86, engineBrake: 58, blip: 5200,
+      rearShare: .5, centreLock: 22, axleLock: 13, inertia: 3.32, brake: 21200, frontBias: .637, handbrake: 13500,
+    },
+    tyres: { traction: 1.13, frontGrip: 1.024, rearGrip: 1.039 },
+    steering: { rate: 3.76, lock: .583 }, driver: { throttleGain: .416, braking: .605, brakePreview: .347 },
+    real: {
+      chassis: { front: .617 }, tyres: { loadSensitivity: .18, frontGrip: 1.043, rearGrip: 1.02 },
+      drive: { torque: [100, 163, 244, 396, 474, 475, 435, 362, 262], flywheel: .124 },
+    },
+  },
   // A flat engine sits low: little roll, an easy slide.
   fubuki: {
     chassis: { cg: .455, yawInertia: 1710, rollInertia: 560, antiRollRear: 7900, downforce: .56 },
@@ -284,6 +304,26 @@ const changes: Record<CarId, Changes> = {
     real: { long: 1.48,
       chassis: { front: .55 }, tyres: { loadSensitivity: .18, frontGrip: 1.05, rearGrip: 1.01 },
       drive: { launch: 3400, resume: 7100, shiftUp: 6850, shiftDown: 4600, speeds: [46, 62, 79, 101, 128, 161, 202], torque: [80, 130, 250, 420, 470, 425, 335, 250, 150], turboShare: .45, boostStart: 2000, boostFull: 3300, spool: 4, rearShare: .5, flywheel: .1 },
+    },
+  },
+  // A low, flat engine and a high estate body. More travel than the saloon, with the front tyres giving in first.
+  treeline: {
+    chassis: {
+      mass: 1380, front: .573, cg: .538, belly: .207, yawInertia: 1930, pitchInertia: 1775, rollInertia: 692,
+      spring: 32600, compression: 2880, rebound: 4020, antiRollFront: 9650, antiRollRear: 7400, droop: .157, bump: .148,
+      bumpRate: 169000, highSpeed: 2, fastCompression: 11000, peakLoad: 52600, drag: .61, downforce: .265,
+    },
+    drive: {
+      idle: 1020, launch: 4270, resume: 6940, shiftUp: 6670, shiftDown: 3880, shiftTime: .131,
+      speeds: [49, 64, 96, 129, 162, 202], torque: [98, 154, 241, 341, 383, 371, 327, 259, 158],
+      turboShare: .44, boostStart: 1840, boostFull: 3240, spool: 4.8, engineBrake: 48, blip: 4820,
+      rearShare: .5, centreLock: 18, axleLock: 13, inertia: 3.08, brake: 19000, frontBias: .597, handbrake: 13200,
+    },
+    tyres: { traction: 1.105, frontGrip: 1.015, rearGrip: 1.039 },
+    steering: { rate: 3.73, lock: .601 }, driver: { throttleGain: .433, braking: .61, brakePreview: .319 },
+    real: {
+      chassis: { front: .585 }, tyres: { loadSensitivity: .18, frontGrip: 1.04, rearGrip: 1.025 },
+      drive: { torque: [90, 142, 219, 323, 362, 343, 309, 248, 160], flywheel: .135 },
     },
   },
   // Clever differentials turn it in; petrol burnt in the exhaust keeps the turbo awake.
@@ -298,6 +338,26 @@ const changes: Record<CarId, Changes> = {
     real: { long: 1.44,
       chassis: { front: .59 }, tyres: { loadSensitivity: .18, frontGrip: 1.09, rearGrip: 1 },
       drive: { launch: 3600, shiftUp: 7050, shiftDown: 4700, speeds: [46, 58, 75, 96, 122, 154, 194], torque: [120, 200, 360, 510, 500, 425, 340, 230, 120], boostFull: 2500, spool: 7.5, rearShare: .5, flywheel: .1 },
+    },
+  },
+  // Five ratios in high range, both axles pulling. The short wheelbase and long travel make it pitch over a crest.
+  tentpeg: {
+    chassis: {
+      mass: 1865, front: .534, cg: .687, belly: .254, yawInertia: 2380, pitchInertia: 2250, rollInertia: 1060,
+      spring: 43400, compression: 3790, rebound: 5840, antiRollFront: 14400, antiRollRear: 11150, droop: .187, bump: .183,
+      bumpRate: 213000, highSpeed: 2, fastCompression: 14800, peakLoad: 71500, drag: .827, downforce: .207,
+    },
+    drive: {
+      idle: 995, launch: 3660, resume: 7250, shiftUp: 7140, shiftDown: 3730, shiftTime: .148,
+      speeds: [46, 66, 102, 137, 171, 213], torque: [146, 225, 295, 347, 396, 417, 398, 351, 280],
+      turboShare: 0, engineBrake: 64, blip: 4930,
+      rearShare: .5, centreLock: 27, axleLock: 21, inertia: 4.34, brake: 26400, frontBias: .581, handbrake: 16900,
+    },
+    tyres: { traction: 1.119, frontGrip: 1.035, rearGrip: 1.062 },
+    steering: { rate: 3.36, lock: .601 }, driver: { throttleGain: .403, braking: .56, brakePreview: .39 },
+    real: {
+      chassis: { front: .548 }, tyres: { loadSensitivity: .18, frontGrip: 1.049, rearGrip: 1.064 },
+      drive: { torque: [133, 208, 283, 324, 377, 401, 383, 339, 255], flywheel: .202 },
     },
   },
   // Thirty years younger than the others: long springs, big wings, an electric motor that fills every hole in the torque.
@@ -359,6 +419,26 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { traction: 1.15, rearGrip: 1.06 },
     steering: { rate: 3.6, lock: .6 },
+  },
+  // The first gear is low enough to climb a wet bank. A narrow track and long springs let the little body roll.
+  cattlegrid: {
+    chassis: {
+      mass: 1070, front: .567, cg: .555, belly: .203, yawInertia: 1208, pitchInertia: 1157, rollInertia: 502,
+      spring: 23300, compression: 2190, rebound: 3130, antiRollFront: 6400, antiRollRear: 5210, droop: .159, bump: .14,
+      bumpRate: 144000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .512, downforce: .138,
+    },
+    drive: {
+      idle: 971, launch: 3530, resume: 6500, shiftUp: 6350, shiftDown: 3120, shiftTime: .156,
+      speeds: [40, 46, 71, 94, 117, 143, 173], torque: [49, 91, 161, 183, 193, 179, 138, 105],
+      turboShare: .536, boostStart: 1310, boostFull: 2230, spool: 6.62, engineBrake: 31, blip: 4180,
+      rearShare: .27, centreLock: 18, axleLock: 11, inertia: 2.33, brake: 15400, frontBias: .588, handbrake: 10600,
+    },
+    tyres: { traction: 1.063, frontGrip: 1.024, rearGrip: 1.037 },
+    steering: { rate: 3.96, lock: .664 }, driver: { throttleGain: .464, braking: .601, brakePreview: .326 },
+    real: {
+      chassis: { front: .591 }, tyres: { loadSensitivity: .18, frontGrip: 1.041, rearGrip: 1.034 },
+      drive: { torque: [47, 87, 158, 177, 187, 169, 137, 94], flywheel: .098 },
+    },
   },
   // Square, light and eager: a hundred and seventy horses in front, and a tail that comes round as soon as the foot comes off.
   bogey: {
@@ -645,6 +725,26 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 4400, resume: 7000, shiftUp: 6750, shiftDown: 4250, speeds: [36, 50, 75, 104, 142], torque: [38, 66, 92, 110, 121, 126, 123, 112, 76], flywheel: .05 },
     },
   },
+  // A short nose with a lot in it. The little turbo wakes up early and the rear coupling helps out of tight corners.
+  shortcrust: {
+    chassis: {
+      mass: 1345, front: .591, cg: .531, belly: .178, yawInertia: 1715, pitchInertia: 1614, rollInertia: 662,
+      spring: 36900, compression: 3100, rebound: 4310, antiRollFront: 10800, antiRollRear: 9600, droop: .133, bump: .122,
+      bumpRate: 184000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .586, downforce: .391,
+    },
+    drive: {
+      idle: 1020, launch: 3850, resume: 6800, shiftUp: 6630, shiftDown: 3810, shiftTime: .116,
+      speeds: [47, 63, 92, 121, 149, 176, 206], torque: [82, 125, 265, 323, 350, 344, 306, 246, 145],
+      turboShare: .469, boostStart: 1350, boostFull: 2280, spool: 6.8, engineBrake: 42, blip: 4670,
+      rearShare: .145, centreLock: 21, axleLock: 12, inertia: 3.115, brake: 19200, frontBias: .62, handbrake: 12800,
+    },
+    tyres: { traction: 1.11, frontGrip: 1.025, rearGrip: 1.027 },
+    steering: { rate: 3.85, lock: .62 }, driver: { throttleGain: .439, braking: .612, brakePreview: .31 },
+    real: {
+      chassis: { front: .598 }, tyres: { loadSensitivity: .18, frontGrip: 1.058, rearGrip: 1.015 },
+      drive: { torque: [77, 117, 243, 307, 335, 327, 283, 239, 138], flywheel: .119 },
+    },
+  },
   // A sideboard with a turbocharger: long, soft and steady, and the tail goes out so slowly that anybody can hold it.
   flatpack: {
     chassis: {
@@ -665,6 +765,26 @@ const changes: Record<CarId, Changes> = {
     real: {
       chassis: { front: .53 }, tyres: { loadSensitivity: .18, frontGrip: 1.08, rearGrip: 1.08 },
       drive: { launch: 3500, speeds: [42, 60, 94, 134, 190], torque: [90, 150, 240, 318, 340, 326, 284, 170], turboShare: .5, boostStart: 2200, boostFull: 3500, spool: 2.6, flywheel: .12 },
+    },
+  },
+  // Overdrive on fourth. The long, soft tail gives warning before the back steps out.
+  boxroom: {
+    chassis: {
+      mass: 1340, front: .536, cg: .502, belly: .183, yawInertia: 2180, pitchInertia: 2010, rollInertia: 667,
+      spring: 33500, compression: 2800, rebound: 4070, antiRollFront: 9050, antiRollRear: 7460, droop: .141, bump: .125,
+      bumpRate: 164000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .556, downforce: .194,
+    },
+    drive: {
+      idle: 1020, launch: 4010, resume: 6650, shiftUp: 6410, shiftDown: 3520, shiftTime: .17,
+      speeds: [47, 64, 101, 141, 177, 211], torque: [88, 152, 248, 344, 379, 372, 322, 238],
+      turboShare: .424, boostStart: 1960, boostFull: 3290, spool: 3.81, engineBrake: 51, blip: 5000,
+      rearShare: 1, centreLock: 0, axleLock: 16, inertia: 2.79, brake: 18100, frontBias: .595, handbrake: 11600,
+    },
+    tyres: { traction: 1.09, frontGrip: 1.032, rearGrip: 1.043 },
+    steering: { rate: 3.44, lock: .613 }, driver: { throttleGain: .408, braking: .581, brakePreview: .356 },
+    real: {
+      chassis: { front: .541 }, tyres: { loadSensitivity: .18, frontGrip: 1.033, rearGrip: 1.034 },
+      drive: { torque: [81, 144, 221, 331, 352, 348, 305, 229], flywheel: .165 },
     },
   },
   // Hardly there at all. It is thrown out of every bend and hops over whatever lies in it.

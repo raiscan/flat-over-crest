@@ -3,6 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
+import { makerOf } from '../../src/shared/privateer/makers.ts';
 import { running, cockpit } from './fittings.ts';
 
 export const body = 'body', paint = 'paint', black = 'trim', chrome = 'metal_bright', dark = 'metal_dark', lamps = 'lamps';
@@ -20,11 +21,11 @@ export interface Drawing {
   /** Height at the belt, outline of the gutter, glass width at the gutter, rake of the last pillar. */
   waist: (z: number) => number; roof: (z: number) => number; crown: number; pillar: [number, number];
   /** B pillar, second shut line if any, sill height, running gear. */
-  jamb: number; back?: number; base: number; gap: number; spokes: number;
+  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; floor?: number; narrow?: boolean;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
-  plate: string; legend: string; spare?: V;
+  plate: string; legend: string; spare?: V; step?: number; deck?: number;
   finish: (p: Press, shell: Shell) => void;
 }
 
@@ -65,7 +66,7 @@ export class Shell {
   sides(p: Press, s: number) {
     const { d, axle, rim, spec, half } = this, { waist, base, jamb, back } = d, out = mul(X, s), uv = side(s);
     const start = max(d.screen, -axle + rim + .039), frontDoor = 'door_F' + tag(s), rearDoor = 'door_R' + tag(s);
-    const split = back ? axle - rim - .06 : jamb;
+    const split = back ? axle - rim - .06 : jamb, slope = d.narrow ? 3.4 : 2.6;
     const n = p.count(24, 15, 10), line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
     const at = (z: number, v: number, y = base) => this.flank(s, z, blend(waist(z), y, v));
     const sheet = (name: string, l: number, r: number, centre?: number) => {
@@ -81,7 +82,11 @@ export class Shell {
         if (!back || name !== rearDoor && centre !== axle) return at(z, v, bottom);
         // At the belt the rear door reaches over the wheel. Halfway down it has to clear the wheel arch.
         const t = name === rearDoor ? (z - jamb) / (split - jamb) : max(0, (axle + .085 - z) / (axle + .085 - split));
-        return at(z + t * (back - split) * max(0, 1 - v * 2.6), v, bottom);
+        const shifted = z + t * (back - split) * max(0, 1 - v * slope);
+        // Keep the shoulder level where the little rear door comes close to the wheel.
+        // Otherwise the two rows at the foot of the arch fold back over each other.
+        if (d.narrow && centre === axle) return this.flank(s, shifted, max(bottom, blend(waist(shifted), base, v)));
+        return at(shifted, v, bottom);
       }, out, uv);
       if (centre === undefined) return;
       const angles = [-1, ...steps(n, 0, PI), PI + 1];
@@ -101,7 +106,7 @@ export class Shell {
     sheet(body, split, this.rear, axle);
     const seams = [start, jamb, ...back ? [back] : []];
     for (const [index, z] of seams.entries()) {
-      const edge = (v: number) => index === 2 ? blend(z, split, min(1, v * 2.6)) : z - .024 * v;
+      const edge = (v: number) => index === 2 ? blend(z, split, min(1, v * slope)) : z - .024 * v;
       p.skin(body, black, [-.0035, .0035], line, (u, v) => plus(at(edge(v) + u, v), out, d.cladding ? .003 : .002), out);
       if (!index) continue;
       const name = index === 1 ? frontDoor : rearDoor, pt = at(edge(.157) - .146, .157);
@@ -113,7 +118,7 @@ export class Shell {
       const y = base - .016 + v * (d.cladding ? .165 : .091);
       return [s * (this.flank(1, z, y)[0] + .053 * (1 - v ** 4)), y, z];
     }, out, d.cladding ? undefined : uv);
-    const mirror = 'mirror_' + tag(s), h = waist(start), foot: V = [s * .765, h - .02, start + .187];
+    const mirror = 'mirror_' + tag(s), h = waist(start), foot: V = [s * (d.narrow ? half - .073 : .765), h - .02, start + .187];
     p.node(mirror, foot); p.tube(mirror, black, foot, plus(foot, [s * .143, .082, -.022]), .028, 10);
     const glass = plus(foot, [s * .155, .084, -.025]);
     p.box(mirror, black, glass, [.203, .127, .132], .047);
@@ -127,7 +132,7 @@ export class Shell {
     }
   }
   frame(p: Press) {
-    const { d, rear } = this, { waist, screen, brow, peak, crown, roof, jamb, back, pillar } = d;
+    const { d } = this, rear = d.deck ?? this.rear, { waist, screen, brow, peak, crown, roof, jamb, back, pillar } = d;
     const a = (t: number) => blend(screen, brow, t) - .069 * sin(PI * t);
     const c = (t: number) => blend(rear, peak, t) + .045 * sin(PI * t);
     const w = (z: number, t: number) => blend(this.rimWidth(z), crown, t) + .027 * sin(PI * t);
@@ -138,16 +143,28 @@ export class Shell {
         const z = f < 0 ? a(t) : c(t), bow = f < 0 ? .113 * (1 - u * u) : d.inset - this.bend(u);
         return [u * w(z, t), y(z, t) + (1 - u ** 4) * blend(.041, .032, t), z + f * blend(bow, .056 * (1 - u * u), t)];
       };
-      const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 ? 'bootlid' : body) =>
+      const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 && !d.deck ? 'bootlid' : body) =>
         p.skin(name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
-      skin('glass', -.92, .92, .062, .925, 'glass');
+      if (f > 0 && d.step) {
+        // Raised outer corners of the bottom seal. The centre stays low enough for the wiper.
+        for (const s of sides) {
+          const rise = d.step;
+          skin('glass', 0, s * .586, .062, .925, 'glass');
+          skin('glass', s * .586, s * .61, .062 + rise, .925, 'glass');
+          skin('glass', s * .61, s * .92, .062 + rise, .925, 'glass');
+          skin(paint, s * .61, s * .92, .023, .023 + rise);
+          skin(black, s * .61, s * .92, .023 + rise, .062 + rise);
+          skin(black, s * .586, s * .61, .062, .062 + rise);
+        }
+      } else skin('glass', -.92, .92, .062, .925, 'glass');
       const edge = f < 0 ? .967 : .947;
       for (const s of sides) {
         skin(paint, s * edge, s, 0, 1); skin(black, s * .92, s * edge, 0, 1);
       }
-      skin(black, -.92, .92, .023, .062); skin(black, -.92, .92, .925, .98);
+      const foot = f > 0 && d.step ? .61 : .92;
+      skin(black, -foot, foot, .023, .062); skin(black, -.92, .92, .925, .98);
       skin(paint, -.92, .92, 0, .023); skin(paint, -.92, .92, .98, 1);
-      if (f > 0) {
+      if (f > 0 && !d.deck) {
         // The spindle stands in the lower black band. The blade follows the bow of the glass.
         const blade = (u: number, v: number) => plus(pane(u, v), Z, .012);
         p.tube('bootlid', black, blade(0, .038), blade(.365, .108), .01);
@@ -188,7 +205,7 @@ export class Shell {
       strip(paint, a, front); strip(paint, last, c, 0, 1, 5);
       const b0 = (t: number) => post(t) - .038, b1 = (t: number) => post(t) + .039;
       pane(front, b0); strip(black, b0, b1, 0, .92); strip(paint, b0, b1, .92);
-      if (!back) pane(b1, last);
+      if (!back || d.deck) pane(b1, last);
       else {
         const c0 = (t: number) => back - .031 - t * .119, c1 = (t: number) => c0(t) + .066;
         pane(b1, c0); strip(black, c0, c1, 0, .92); strip(paint, c0, c1, .92); pane(c1, last);
@@ -209,6 +226,22 @@ export class Shell {
       const pin = lid(s * .61, .208);
       p.tube('pins', chrome, plus(pin, Y, -.012), plus(pin, Y, .005), .024, 10, true);
       p.tube('pins', dark, pin, plus(pin, Y, .016), .007, 6, true);
+    }
+    if (d.deck) {
+      // A separate boot. Keep the glass and the rear pillars with the roof when the lid springs open.
+      const stations = steps(p.count(10, 6, 3), rear, this.rear);
+      const deck = (u: number, z: number): V =>
+        [u * this.rimWidth(z), waist(z) + .041 * (1 - u ** 4), z + d.inset - this.bend(u)];
+      p.skin('bootlid', paint, steps(n, -.642, .642), stations, deck, Y, plan);
+      for (const s of sides) {
+        p.skin(body, black, [s * .642, s * .652], stations, deck, Y);
+        p.skin(body, paint, steps(p.count(5, 3, 2), s * .652, s), stations, deck, Y, plan);
+      }
+      p.box(body, 'underbody', [0, waist(rear) - .12, (rear + this.rear) / 2], [1.351, .183, this.rear - rear]);
+      const sill = deck(0, this.rear - .074);
+      p.node('wing', sill);
+      p.box('wing', black, plus(sill, Y, .039), [1.435, .095, .136], .019, undefined, [X, [0, .91, .414], [0, -.414, .91]]);
+      return;
     }
     const spoiler = cap(0, .973);
     p.node('wing', spoiler);
@@ -282,11 +315,13 @@ export class Shell {
     const z = [d.nose, -axle - r, -axle - r * .64, -axle - .111, -axle, -axle + .111, -axle + r, d.brow, 0, d.peak,
       axle - r, axle - .111, axle, axle + .111, axle + r * .72, axle + r, d.tail].sort((a, b) => a - b);
     if (d.spare) z.push(d.spare[2] + .05);
+    const last = d.deck ?? d.tail;
+    if (d.deck) { z.push(last); z.sort((a, b) => a - b); }
     const pair = (x: number, z: number, layer: number): V => {
       if (d.spare && z > d.tail) return [d.spare[0] + x * .291, d.spare[1] + .291 * (layer - 1), z];
       const diff = abs(abs(z) - axle), y = min(d.base, r - Math.sqrt(max(0, r * r - diff * diff)));
       const width = half - .061 * min(1, max(0, (diff - r) * 8));
-      const up = min(1, max(0, min((z - d.screen + .113) / (d.brow - d.screen + .113), (d.tail - z) / (d.tail - d.peak))));
+      const up = min(1, max(0, min((z - d.screen + .113) / (d.brow - d.screen + .113), (last - z) / (last - d.peak))));
       if (layer === 0) return [x * width, abs(x) < .77 ? d.base - .041 : y, z];
       if (layer === 1) return [x * width, .54, z];
       return [x * blend(this.rimWidth(z), d.crown, up), blend(d.waist(z), d.roof(z), up) + .045 * (1 - x * x), z];
@@ -310,14 +345,15 @@ export async function make(d: Drawing) {
     for (const s of sides) shell.sides(p, s);
     shell.frame(p); shell.ends(p); d.finish(p, shell);
     for (const at of d.pods.flatMap(paired)) shell.pod(p, at);
-    running(p, shell.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207);
+    running(p, shell.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207, d);
     await cockpit(p, suffix, spec.eye[1] - 1.075);
     p.write(dir + 'car' + suffix + '.glb');
   }
   shell.shadow(dir);
   const json = { eye: spec.eye, lamps: { head: paired(d.head), drive: d.pods.flatMap(paired) }, exhaust: spec.pipes, brake: paired(d.brake) };
   await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
-  const panel = { id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
+  const badge = makerOf(d.id);
+  const panel = { id: d.id, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
   const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
   if (pictures.exitCode) throw new Error('paint');
 }

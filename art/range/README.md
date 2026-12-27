@@ -32,3 +32,11 @@ The Passé adds `back` to the drawing. At the window it is the back of the secon
 ```
 bunx tsc --ignoreConfig --noEmit --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable,WebWorker --strict --allowImportingTsExtensions --skipLibCheck --types bun art/range/*.ts
 ```
+
+The Treeline uses `coach.ts` for its enamel sign, turned lamps, roof rack and bumpers. For a new maker the painter asks ImageMagick to cut out the sign from the dealer's own drawing. The existing hand-painted badges keep their original colours and edges. Set `step` to raise the bottom corners of the rear glass by that fraction of the window height. Check that the rear wiper still clears them.
+
+For a saloon like Boxroom, set `deck` to the point where the rear window meets the boot. The pillars and glass stay put when the lid opens. `vane` sets the width of each spoke, `dish` the difference in height between its ends, in metres before scaling to the tyre.
+
+With a short rear overhang, check the view from low down behind the car. Set `floor` to shorten the belly pan. Its middle sits 50 mm behind the midpoint of the axles.
+
+Use `narrow` on small cars with the tracks close together. It draws the floor and the axle ends from the track and tyre width and puts the mirrors at the shoulder. Leave it off for the wider cars.
