@@ -95,7 +95,7 @@ const tufts = (x: number, z: number): number => { const n = -z; return saturate(
 /** The rough side of the fork: nearly straight, over one hump after the other */
 function short(road: RoadData) {
   trail(); const lane = paced(through(road, FORK.from + RUN_UP, FORK.to + RUN_UP, [], 1, 72, 330)), up = new Float32Array(lane.count);
-  for (let q = 0; q < lane.count; q++) up[q] = 0.24 * smoothstep(70, 110, q) * smoothstep(60, 100, lane.count - q) * (0.5 - 0.5 * dcos(q * 6.2832 / 26)) * (0.75 + 0.5 * edge.at(q / 37, 2.2)); return { ...lane, up };
+  for (let q = 0; q < lane.count; q++) up[q] = 0.36 * smoothstep(70, 110, q) * smoothstep(60, 100, lane.count - q) * (0.5 - 0.5 * dcos(q * 6.2832 / 26)) * (0.75 + 0.5 * edge.at(q / 37, 2.2)); return { ...lane, up };
 }
 
 const one = (kind: string, radius: number, height: number, sink: number): Species => ({ ...sp(kind, 1, 1, 1, radius, height), sink });
