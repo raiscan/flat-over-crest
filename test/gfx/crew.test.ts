@@ -1,0 +1,70 @@
+import { expect, test } from 'bun:test';
+import { crew } from '../../art/range/crew.ts';
+import { Press } from '../../art/range/press.ts';
+import type { Vec3 as V } from '../../src/contracts.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { add, length, quatAxis, rotate, sub } from '../../src/gfx/mat.ts';
+import { Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
+import type { Moment, Place } from '../../src/gfx/shed/index.ts';
+
+const tip = (p: Place, d: number) => add(p.at, rotate(p.q, [0, -d, 0]));
+const gap = (a: V, b: V) => length(sub(a, b));
+function check(f: Figure, s: number) {
+  const part = (n: string) => f.pose('crew_one_' + n + (s < 0 ? '_L' : '_R'))!;
+  const arm = part('arm'), sleeve = part('sleeve'), thigh = part('thigh'), shin = part('shin');
+  for (const p of [arm, sleeve, thigh, shin]) expect(Math.hypot(...p.q)).toBeCloseTo(1, 8);
+  expect(gap(tip(arm, UPPER), sleeve.at)).toBeLessThan(1e-7);
+  expect(gap(tip(thigh, THIGH), shin.at)).toBeLessThan(1e-7);
+  expect(gap(tip(sleeve, LOWER), f.grip(s))).toBeLessThan(1e-7);
+  expect(gap(tip(shin, SHIN), f.sole(s))).toBeLessThan(1e-7);
+  return [...sleeve.at, ...shin.at, ...f.sole(s), ...f.grip(s)];
+}
+
+test('the same ten parts at every distance, nobody in the garage, only our own helmet disappears in the seat', () => {
+  const m: Moment = { car: vehicleState(), events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: true };
+  const f = new Figure('one'), other = new Figure('two');
+  for (let lod = 0; lod < 3; lod++) {
+    const p = new Press(lod); crew(p, 'one'); crew(p, 'two', 'wax', { passenger: true });
+    expect(p.nodes.size).toBe(20); m.parked = false;
+    f.seated(0, .5, .1).solve(m); other.seated(.6, .5, .1).solve(m, false);
+    for (const [name, node] of p.nodes) {
+      expect(node.parts.length).toBeGreaterThan(0);
+      const mine = name.startsWith('crew_one_');
+      expect((mine ? other : f).pose(name)).toBeUndefined();
+      if (name === 'crew_one_head') expect(f.pose(name)).toBeNull();
+      else expect((mine ? f : other).pose(name)).toBeTruthy();
+    }
+    m.parked = true; f.solve(m);
+    for (const name of p.nodes.keys()) if (name.startsWith('crew_one_')) expect(f.pose(name)).toBeNull();
+  }
+});
+
+test('grip and soles stay put, knees and elbows move continuously from sitting to standing and hanging out', () => {
+  const f = new Figure('one');
+  for (const s of [-1, 1]) {
+    let last: number[] | undefined;
+    for (let i = 0; i <= 600; i++) {
+      const t = i / 600, bar: V = [s * .31, 1.25, -.29 + s * .1 * Math.sin(t * Math.PI)], peg: V = [s * .2, .365, .11];
+      f.pegs(0, 1, .245, t, Math.sin(2 * Math.PI * t), .4 * (1 - t)).hand(s, ...bar).foot(s, ...peg).solve();
+      const now = check(f, s);
+      if (last) expect(Math.max(...now.map((n, j) => Math.abs(n - last![j])))).toBeLessThan(.014);
+      expect(gap(f.grip(s), bar)).toBeLessThan(.001); expect(gap(f.sole(s), peg)).toBeLessThan(.001);
+      last = now;
+    }
+  }
+});
+
+test('a reclining chair, straightening the legs past full reach, then turning the whole outfit', () => {
+  const f = new Figure('one');
+  let last: number[] | undefined;
+  for (let i = 0; i <= 500; i++) {
+    const t = i / 500, foot: V = [.092, .6 - .45 * (1 - t), -.53 - .48 * t];
+    f.seated(0, .6, 0).foot(1, ...foot).hand(1, .19, 1.05, -.45 - .3 * t).solve();
+    const now = check(f, 1);
+    if (last) expect(Math.max(...now.map((n, j) => Math.abs(n - last![j])))).toBeLessThan(.03);
+    expect(gap(f.sole(1), [.092, .6, 0])).toBeCloseTo(Math.min(.935, gap(foot, [.092, .6, 0])), 6);
+    last = now;
+  }
+  f.turn(quatAxis([1, 0, 0], -Math.PI)); check(f, 1);
+  expect(f.grip(1)[2]).toBeCloseTo(.66, 6); expect(f.sole(1)[2]).toBeCloseTo(.935, 6);
+});
