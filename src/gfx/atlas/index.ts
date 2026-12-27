@@ -6,6 +6,7 @@ import type { Drawable, Guest, Renderer } from '../renderer.ts';
 import { Sky } from '../sky.ts';
 import { compileSurface, type SurfacePrograms } from '../surface.ts';
 import { Material } from './kit.ts';
+import { Lens, journey, weekend, type Visit } from './visit.ts';
 import { model } from './relief.ts';
 
 const AIR: AirLook = {
@@ -17,7 +18,8 @@ const AIR: AirLook = {
 
 export class Atlas implements Drawable {
   private surface: SurfacePrograms; private sky: Sky; private lamp: Program;
-  private mesh!: Mesh; private guest!: Guest;
+  private mesh!: Mesh; private pins?: Mesh; private wool?: Mesh;
+  private camera = new Lens(); private last?: Visit['spots']; private spot?: Visit['focus']; private guest!: Guest;
   constructor(private r: Renderer) {
     this.sky = new Sky(r.g);
     this.lamp = this.sky.painter('atlas:window', `
@@ -28,11 +30,17 @@ export class Atlas implements Drawable {
       }`);
     this.surface = compileSurface(r.g, {
       name: 'atlas', passes: ['g', 'shadow'], varyings: ['vec3 vPaint', 'vec3 vPoint', 'flat int vKind'],
-      vertexHead: 'layout(location=0) in vec3 aPosition; layout(location=4) in vec4 aColor;',
+      vertexHead: 'layout(location=0) in vec3 aPosition; layout(location=1) in vec2 aSlope; layout(location=4) in vec4 aColor;',
       vertex: `vPoint = aPosition; vPaint = aColor.rgb * aColor.rgb; vKind = int(aColor.a + 0.5);
-        rel = vPoint - uCam.xyz; prevRel = rel + uCamDelta.xyz; normal = vec3(0.0, 1.0, 0.0);`,
+        if (vKind == ${Material.Smoke}) vPoint.x += 0.12 * sin(uTime.x * 1.5 - vPoint.y * 4.0) * max(0.0, vPoint.y - 1.1);
+        if (vKind == ${Material.Train}) {
+          float a = uTime.x * 0.42 + vPoint.z, t = 2.32 + vPoint.x;
+          vPoint.xz = vec2(t * cos(a), t * 0.8233 * sin(a));
+        }
+        rel = vPoint - uCam.xyz; prevRel = rel + uCamDelta.xyz; normal = vec3(aSlope.x, 1.0, aSlope.y);`,
       surface: `
-        s.normal = normalize(cross(dFdx(vRel), dFdy(vRel)));
+        vec3 face = normalize(cross(dFdx(vRel), dFdy(vRel)));
+        s.normal = vKind == ${Material.Plaster} || vKind == ${Material.Snow} ? normalize(vNormal) : face;
         vec2 p = vPoint.xz; float grain = hash31(floor(vPoint * 106.0));
         s.albedo = vPaint * (0.94 + grain * 0.12);
         if (vKind == ${Material.Sea}) {
@@ -51,9 +59,19 @@ export class Atlas implements Drawable {
           if (vPoint.y < -0.34) s.albedo *= (0.08 + 0.37 * exp(-0.02 * dot(p,p))) * smoothstep(0.0, 0.014, abs(fract(p.y / 1.9) - 0.5));
           s.rough = 0.46;
         } else if (vKind == ${Material.Brass}) { s.param = 0.77; s.rough = 0.29; }
-        else if (vKind == ${Material.Light}) { s.model = MODEL_GLOW; s.param = 0.1; }
-        else if (vKind == ${Material.Felt} || vKind == ${Material.Snow}) {
-          s.albedo *= 0.66 + 0.43 * fbm2(p * 6.0) + 0.21 * grain; s.rough = 0.97;
+        else if (vKind == ${Material.Light}) { s.model = MODEL_GLOW; s.param = 0.13 + 0.055 * sin(uTime.x * 3.0 + p.x * 16.0); }
+        else if (vKind == ${Material.Beacon}) {
+          s.model = MODEL_GLOW; s.param = 0.05 + 0.6 * pow(max(cos(uTime.x * 0.7854), 0.0), 14.0);
+        } else if (vKind == ${Material.Wool}) { s.albedo *= 1.3; s.rough = 0.91; }
+        else if (vKind == ${Material.Felt} || vKind == ${Material.Plaster} || vKind == ${Material.Snow}) {
+          float flock = fbm2(p * 6.0);
+          s.albedo *= 0.68 + 0.44 * flock + 0.20 * grain; s.rough = 0.97;
+          if (vKind != ${Material.Felt}) {
+            float y = vPoint.y, bristle = vnoise(vec2(p.x - p.y * 0.4, p.y) * vec2(14.0, 77.0));
+            s.normal = normalize(s.normal + vec3(bristle - 0.5, grain - 0.4, flock - 0.5) * 0.15);
+            s.albedo = mix(s.albedo, vec3(0.77, 0.5, 0.26) * (0.81 + 0.27 * bristle), 1.0 - smoothstep(0.108, 0.163, y));
+            if (abs(y - 0.081) < 0.012) s.albedo *= 0.62;
+          }
         }
         s.albedo *= 1.0 - 0.35 * smoothstep(4.0, 12.0, length(p));`,
     });
@@ -70,21 +88,25 @@ export class Atlas implements Drawable {
     const ground = dot('r32f', new Float32Array([0])), black = dot('rgba8', new Uint8Array(4)), white = dot('rgba8', new Uint8Array([255, 128, 255, 128]));
     const maps = { size: 1, bounds: [-15, -15, 1 / 30, 1 / 30], wide: [0, 0, 0, 0], far: white, bind: (p: Program) => { p.t('uGroundMap', ground).t('uCanopyMap', black).t('uOpen', white); } } as unknown as WorldMaps;
     const reflect = r.onReflect;
-    this.guest = { indoors: true, air: AIR, sky, things: [this], veils: [], terrain: null, maps, soil: { back: [0.18, 0.155, 0.12], open: 0.86 }, snowLine: 1e9, glass: null, marks: null, behind: null, probeAt: [0, 2.1, 0], lens: null, stops: 0, film: 'none', motionBlur: 0, rayTracing: false, onReflect: p => { reflect?.(p); p.f('uDustOn', 0); } };
+    this.guest = { indoors: true, air: AIR, sky, things: [this], veils: [], terrain: null, maps, soil: { back: [0.18, 0.155, 0.12], open: 0.86 }, snowLine: 1e9, glass: null, marks: null, behind: null, probeAt: [0, 2.1, 0], lens: small ? null : { focus: 35, fstop: 0.32 }, stops: 0, film: 'none', motionBlur: 0, rayTracing: false, onReflect: p => { reflect?.(p); p.f('uDustOn', 0); } };
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
-    if (pass === 'probe' || pass === 'shadow' && index !== 1) return;
-    this.surface[pass].use(); this.r.g.cull('none'); this.r.g.draw(this.mesh);
+    if (pass === 'probe' || pass === 'shadow' && (index > 1 || !index && this.camera.pos[1] > 13)) return;
+    this.surface[pass].use(); this.r.g.cull('none'); this.r.g.draw(this.mesh); if (this.pins) this.r.g.draw(this.pins); if (this.wool) this.r.g.draw(this.wool);
   }
   private dt = 0;
   private render = () => this.r.render(this.dt);
-  show(dt: number) {
+  show(page: Visit, dt: number) {
     if (!this.guest) return false;
-    const { r } = this, { view, g } = r, tilt = 0.89, s = Math.sin(tilt), c = Math.cos(tilt), far = 26.5, aspect = g.canvas.width / g.canvas.height;
-    view.fov = 0.48; view.near = 0.25;
-    view.basis([-3.15, s * far, c * far - 1.04], [1, 0, 0], [0, c, -s], [0, s, c]);
+    const { r, camera } = this, { g } = r, newWeek = this.last !== page.spots, changed = page.focus !== this.spot;
+    if (newWeek) { g.freeMesh(this.pins); this.pins = weekend(page).mesh(g); this.last = page.spots; }
+    if (changed) {
+      this.spot = page.focus; g.freeMesh(this.wool);
+      this.wool = this.spot && (this.spot.land !== 'village' || page.car) ? journey(this.spot, page.car).mesh(g) : undefined;
+    }
+    if (camera.move(r.view, page, dt) || newWeek || changed) page.project(camera);
+    if (this.guest.lens) this.guest.lens.focus = camera.focus;
     this.dt = dt; r.visit(this.guest, this.render);
     return true;
   }
 }
-export const table: { open: boolean } = { open: false };

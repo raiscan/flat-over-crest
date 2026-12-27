@@ -25,6 +25,10 @@ export interface Meeting { cls: Class; road: StageSpec; entry: number; prizes: n
 export interface Weekend { week: number; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean }
 
 const holds = (seed: number, week: number, i: number): boolean => (week + (hash32(seed, 101 + i) >>> 0)) % EVERY[i]! === 0;
+/** Even when the paper has no room for the middle class, the club can put it back on the programme at its usual date. */
+export function due(seed: number, week: number, cls: Class): number {
+  const i = CLASSES.indexOf(cls); let n = 0; while (!holds(seed, week + n, i)) n++; return n;
+}
 /** The rallycross people meet at least once in every two weekends: on the one without a rally, and now and then on the other one as well. When both have a rally, on either */
 function meets(seed: number, week: number, open: number): boolean {
   const rally = (w: number) => CLASSES.slice(0, open).some((_, i) => holds(seed, w, i)), luck = hash01(seed, week >> 1, 77);
@@ -37,8 +41,8 @@ export function meetingOf(seed: number, week: number, open: number, tracks: read
   return { cls, road, entry: small(cls.entry * ENTRY), prizes: cls.prizes.slice(0, 5).map(p => small(p * PURSE)) };
 }
 /** Two to four things each: the sprint, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */
-export function weekendOf(seed: number, week: number, open: number, tracks: readonly StageSpec[]): Weekend {
-  const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = all.length > 2 ? [all[0]!, all.at(-1)!] : all;
+export function weekendOf(seed: number, week: number, open: number, tracks: readonly StageSpec[], request?: Class): Weekend {
+  const all = CLASSES.slice(0, open).filter((_, i) => holds(seed, week, i)), cross = tracks.length && meets(seed, week, open) ? meetingOf(seed, week, open, tracks) : null, rallies = all.length > 2 ? [request && all.includes(request) && request !== all.at(-1) ? request : all[0]!, all.at(-1)!] : all;
   return { week, rallies, cross, sprint: sprintOf(seed, week, open), clash: !!cross && rallies.at(-1) === cross.cls };
 }
 /** weeks until this class has its next rally; 0: this weekend */

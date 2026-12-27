@@ -7,7 +7,8 @@ import type { PromptDef } from '../core.ts';
 import { add, clear, h } from '../dom.ts';
 import { trophy } from '../glyphs.ts';
 import { distance } from '../format.ts';
-import { facts, finished, many, placeWord, pounds, signed, star, type Page, type Shell } from './kit.ts';
+import type { NavInput } from '../types.ts';
+import { READ, leaf, long, facts, finished, many, placeWord, pounds, signed, star, type Page, type Shell } from './kit.ts';
 
 export class ShelfPage implements Page {
   readonly el = h('div', 'pv-page pv-shelfpage');
@@ -23,6 +24,7 @@ export class ShelfPage implements Page {
         { k: 'Prizes', v: signed(sums('prizes')) }, { k: 'Mr Frost\u2019s wages', v: signed(sums('wages')) }, { k: 'Cars, bought and sold', v: signed(sums('cars')) }, { k: 'Parts', v: signed(sums('parts')) }, { k: 'Mending', v: signed(sums('mending')) }, { k: 'Entries and examiners', v: signed(sums('fees')) }, { k: 'In the tin', v: pounds(book.money) }])),
     ]);
   }
-  nav(): boolean { return false; }
-  prompts(): PromptDef[] { return []; }
+  private get list() { return this.el.querySelector<HTMLElement>('.cars')!; }
+  nav(key: NavInput): boolean { return (key === 'up' || key === 'down') && leaf(this.list, key === 'up' ? -1 : 1); }
+  prompts(): PromptDef[] { return long(this.list) ? [READ] : []; }
 }

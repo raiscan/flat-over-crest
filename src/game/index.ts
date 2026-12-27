@@ -330,6 +330,9 @@ class Rally {
       // Once can happen to any computer. Twice in a short time, and the picture gets lighter by itself.
       const lighter = this.records.graphicsLost() && this.settings.quality !== 'low';
       if (lighter) { this.settings = { ...this.settings, quality: 'low' }; this.records.saveSettings(this.house ? { ...this.house, quality: 'low' } : this.settings); }
+      if (this.screen === 'privateer') {
+        this.privateer.noPicture = true; this.ui.go('privateer'); this.ui.toast('The map is out of order. Reload before driving.'); return;
+      }
       this.fail(`The graphics card gave up${lighter ? ' again, so picture quality is now set to Low' : ''}. Reload the game. If that does not help, close the browser completely and open it again.`);
     });
     window.game = {
@@ -476,9 +479,9 @@ class Rally {
     const p = this.privateer, rally = this;
     return {
       get on() { return p.on; }, get driving() { return rally.hired; }, get lost() { return rally.hired && rally.phase === 'running' ? p.event?.kind ?? null : null; }, book: p, turn: on => p.toggle(on), bench: m => bench(m),
-      enter: () => { p.look(); this.dress(p.motor); }, show: m => { if (this.house) this.dress(m ?? p.motor); },
+      enter: () => { p.look(); if (!p.noPicture) this.dress(p.motor); }, show: m => { if (this.house && !p.noPicture) this.dress(m ?? p.motor); },
       leave: () => this.undress(),
-      drive: () => { const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
+      drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
   }
   private rules(): Rules { const cls = classOf(this.privateer.event!.id); return { pace: i => crossPace(cls, i), own: tuned({ ...cls.ref, side: 1, fit: newFit() }) }; }
@@ -1205,6 +1208,7 @@ class Rally {
     this.previousStamp = stamp;
     const foreground = !document.hidden && this.focus;
     this.input.poll(stamp / 1000, dt, foreground);
+    if (this.privateer.noPicture) { if (this.screen !== 'privateer') this.fail('The graphics card gave up. Reload the game to continue.'); return; }
     if (this.waiting && this.duel?.called) { const loaded = this.waiting; this.waiting = null; this.begin(loaded); }
     const live = this.live;
     if (!live && !foreground && !document.hidden && this.skipped++ % 4) { this.world?.idle(); return; } // somebody is using another window: fewer pictures are enough
