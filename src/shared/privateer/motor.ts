@@ -4,9 +4,10 @@ import { lineOf } from './cars.ts';
 import { FAULT, FAULTS, TROUBLE, allRepairs, repairPrice, type FaultId, type Ills } from './faults.ts';
 import { GAINS } from './gains.ts';
 import { GROUPS, allParts, cures, type GroupId, type Parts } from './parts.ts';
+import { extraWorth, type Extras } from './specials.ts';
 import type { SystemId } from './tech.ts';
 
-export interface Motor {
+export interface Motor extends Extras {
   id: RallyCar; year: number; miles: number; paint: Paint; /** stickers, once it has been to the paint shop */ wrap?: WrapId;
   /** what was paid for it */ paid: number; /** and in which week; missing: long ago */ since?: number;
   ills: Ills;
@@ -35,7 +36,7 @@ const tidy = (x: number) => (x < 1000 ? Math.round(x / 5) * 5 : x < 10000 ? Math
 export const scrap = (id: RallyCar): number => tidy(35 + lineOf(id).kg * 0.03);
 /** pounds, to somebody who has looked at it properly */
 export function worth(m: Motor): number {
-  const { price } = lineOf(m.id), tired = Math.min(1.25, Math.max(0.55, 1.3 - 0.35 * m.miles / usual(m.year))), whole = price * tired * (m.door ? 0.92 : 1) + allParts(m.id, m.parts) * 0.9;
+  const { price } = lineOf(m.id), tired = Math.min(1.25, Math.max(0.55, 1.3 - 0.35 * m.miles / usual(m.year))), whole = price * tired * (m.door ? 0.92 : 1) + allParts(m.id, m.parts) * 0.9 + extraWorth(m.id, m.kit);
   // what is broken takes off nearly its price from a good car, and never the whole of a poor one
   return Math.max(scrap(m.id), tidy(whole * Math.exp(-1.05 * allRepairs(m.id, m.ills) / whole)));
 }

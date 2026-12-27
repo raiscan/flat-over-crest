@@ -20,7 +20,9 @@ export function scrutineer(cls: Class, m: Motor | null | undefined): Child[] {
 }
 /** and the way from his "no" to where it can be put right */
 export function remedy(sh: Shell, cls: Class): Press {
-  const { part, fault } = NEED[checks(cls, sh.book.motor!).find(c => !c.ok && !c.unsure)!.id]; return part ? { label: 'Not with this car. To the parts', act: () => sh.go('parts', part) } : { label: 'Not with this car. To the job card', act: () => sh.go('garage', fault) };
+  const { part, fault } = NEED[checks(cls, sh.book.motor!).find(c => !c.ok && !c.unsure)!.id];
+  if (fault === 'exhaust' && sh.book.motor?.kit?.tail === 'open') return { label: 'Put the silencer back', act: () => sh.go('parts', 'open') };
+  return part ? { label: 'Not with this car. To the parts', act: () => sh.go('parts', part) } : { label: 'Not with this car. To the job card', act: () => sh.go('garage', fault) };
 }
 /** what a test asks for */
 export function wants(cls: Class, t: Test, units: 'mph' | 'kmh', fine = false): string {

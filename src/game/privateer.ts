@@ -13,6 +13,9 @@ import { called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart,
 import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts';
 import { REPLY, caller, dealer, haggle, look, lookFee, printPaper, printShelf, type Ad, type Answer, type Caller } from '../shared/privateer/paper.ts';
 import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../shared/privateer/parts.ts';
+import { EXTRA, readKit, readKnobs, type Extra, type Dial } from '../shared/privateer/specials.ts';
+import { bargain } from '../sim/workshop.ts';
+import { adjustable } from '../sim/adjust.ts';
 import { MOST_LATE, penalty, tasks, work, type Job, type Task } from '../shared/privateer/service.ts';
 import { SYSTEM, SYSTEMS, has, missing, purist, range, type SystemId } from '../shared/privateer/tech.ts';
 import type { Goal } from '../shared/career.ts';
@@ -28,6 +31,7 @@ const PAGE = 220;
 /** `cross`: a rallycross meeting, a heat and a final on one circuit */
 export type Kind = 'test' | 'rally' | 'sprint' | 'round' | 'cross';
 export interface Event {
+  /** New entries run with the club's restrictor. Leave a rally in progress alone. */ limited?: true;
   kind: Kind; /** 'l1', 'cr'; for sprint and round the class it is in */ id: string; seed: number; week: number;
   /** what is driven; the ice-cream van belongs to somebody else */ motor: Motor;
   /** seconds, road by road, with everything the officials have added */ times: number[];
@@ -69,12 +73,23 @@ const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' ? x as Record<string, unknown> : {});
 const text = (x: unknown, most = 160): string => (typeof x === 'string' ? x.slice(0, most) : '');
 const hex = (x: unknown, or: string): string => (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x) ? x : or);
+function readFit(f: Record<string, unknown>): Fit {
+  const step = (v: unknown) => v === -1 || v === 1 ? v : 0;
+  return { tyres: TYRES.includes(f.tyres as never) ? f.tyres as Fit['tyres'] : 'team', springs: step(f.springs), gears: step(f.gears), engine: 0 };
+}
 /** a car from the store, or nothing */
 export function readMotor(x: unknown): Motor | null {
   const k = obj(x), { id } = k; if (!known(id)) return null; const { years } = lineOf(id), p = obj(k.paint), parts = obj(k.parts), ills = obj(k.ills), set = obj(k.set), f = obj(k.fit), year = Math.round(num(k.year, years[0], years[1], years[0]));
   const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e6, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s)), set: {},
     paint: { primary: hex(p.primary, '#8a6a45'), secondary: hex(p.secondary, '#8a6a45'), accent: hex(p.accent, '#8a6a45') },
-    fit: { tyres: TYRES.includes(f.tyres as never) ? f.tyres as Fit['tyres'] : 'team', springs: num(f.springs, -1, 1, 0) | 0 as Fit['springs'], gears: num(f.gears, -1, 1, 0) | 0 as Fit['gears'], engine: 0 } as Fit };
+    fit: readFit(f) };
+  const kit = readKit(id, obj(k.kit)), knobs = readKnobs(obj(k.knobs));
+  if (Object.keys(kit).length) m.kit = kit;
+  if (Object.keys(knobs).length) m.knobs = knobs;
+  for (const name of ['A', 'B'] as const) {
+    const note = obj(obj(k.notes)[name]);
+    if (note.fit) (m.notes ??= {})[name] = { fit: readFit(obj(note.fit)), knobs: readKnobs(obj(note.knobs)) };
+  }
   if (m.paint.secondary === m.paint.primary && m.paint.accent === m.paint.primary) m.paint = asSold(id, m.paint.primary); /* bought before golden cars were called golden */ if (k.door === true) m.door = true; const wrap = DECALS.find(d => d[0] === k.wrap)?.[0]; if (wrap) m.wrap = wrap;
   for (const q of FAULTS) { const v = Math.min(1, num(ills[q], 0, 1.2, 0)); /* the paper once sold cars with faults of 1.1, and vans with sparks */ if (v && canHave(id, q)) m.ills[q] = v; }
   for (const g of GROUPS) { const n = Math.floor(num(parts[g], 0, steps(g), 0)); if (n) m.parts[g] = n; }
@@ -128,7 +143,7 @@ export class Privateer {
     list(k.ads).slice(0, this.ads.length).forEach((s, i) => { const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad); if (c.firm === true) { ad.firm = true; ad.ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)); } if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone; });
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
-    if (motor) this.event = { kind, id, seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
+    if (motor) this.event = { kind, id, ...(e.limited === true && { limited: true }), seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
     if (this.event && times.length >= this.roads(this.event).length) this.event = null;
   }
   save(): void {
@@ -210,7 +225,7 @@ export class Privateer {
   enter(kind: Kind, id: string): StageSpec | { found: FaultId[] } | null {
     if (this.bar(kind, id)) return null; const cls = kind === 'round' ? CLASSES[0]! : this.classFor(kind, id), m = kind === 'round' ? van() : this.motor!;
     if (kind !== 'test' && kind !== 'round') { const found = checks(cls, m).filter(c => !c.ok).map(c => (c.id === 'sills' ? 'sills' : 'exhaust') as FaultId); if (found.length) { learn(m, ...found); this.save(); return { found }; } }
-    const e: Event = { kind, id: kind === 'rally' || kind === 'test' ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
+    const e: Event = { kind, ...((kind === 'rally' || kind === 'cross' || kind === 'sprint') && { limited: true }), id: kind === 'rally' || kind === 'test' ? id : cls.id, seed: hash32(this.seed, this.week), week: this.week, motor: m, times: [], pure: true, service: null }, fee = this.fee(kind, id);
     this.event = e; if (fee) this.book(`${this.nameOf(e)}: ${kind === 'test' ? 'the examiner\'s fee' : 'the entry'}.`, -fee, 'fees'); this.save(); return this.roads(e)[0]!;
   }
   /** the road that comes now */
@@ -326,6 +341,28 @@ export class Privateer {
   /** turns the knob; that may be done anywhere, also in the service park */
   tune(m: Motor, s: SystemId, step: AidStep): void { if (range(m, s).includes(step)) { m.set[s] = step; this.save(); } }
   setup(m: Motor, change: Partial<Fit>): void { if (!this.free(m)) return; Object.assign(m.fit, change); this.save(); }
+
+  /** Buy, exchange or sell the part being looked at, in one entry on the statement. */
+  change(m: Motor, x: Extra): boolean {
+    if (!this.free(m) || !Object.hasOwn(EXTRA, x)) return false;
+    const { need, price, then, remove, was } = bargain(m, x);
+    if (need || price > this.money) return false;
+    const what = remove ? 'Sold ' : was ? 'Traded '+EXTRA[was].name.toLowerCase()+' for ' : 'Fitted ';
+    this.book(what+EXTRA[x].name.toLowerCase()+' on the '+nameOf(m.id)+'.', -price, 'parts');
+    this.become(m, then); this.changed(m); this.save(); return true;
+  }
+  adjust(m: Motor, key: Dial, value: -1 | 0 | 1): void {
+    if (!this.free(m) || !adjustable(m, key)) return;
+    if (value) (m.knobs ??= {})[key] = value; else if (m.knobs) delete m.knobs[key];
+    if (m.knobs && !Object.keys(m.knobs).length) delete m.knobs;
+    this.save();
+  }
+  settings(m: Motor, name: 'A' | 'B', save: boolean): void {
+    if (!this.free(m)) return;
+    if (save) (m.notes ??= {})[name] = { fit: { ...m.fit }, knobs: { ...m.knobs } };
+    else { const n = m.notes?.[name]; if (!n) return; m.fit = { ...n.fit }; m.knobs = { ...n.knobs }; }
+    this.save();
+  }
 
   worth(m: Motor): number { return worth(m); }
   /** what it costs to put this right */

@@ -103,7 +103,7 @@ export const NEED: Record<NeedId, { name: string; /** what the scrutineer says w
 export const needOf = (id: NeedId, car: RallyCar): { name: string; no: string } => (id === 'guard' && CAR_SPEC[car].electric ? { name: 'Battery guard', no: 'There are stones here. They look forward to meeting your battery.' } : NEED[id]);
 /** 'unsure': something is wrong with it that its owner has not noticed; the page says "as far as you know" */
 export interface Check { id: NeedId; ok: boolean; unsure: boolean }
-export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => { const { fault } = NEED[id]; return !fault || canHave(m.id, fault); }).map(id => { const { part, fault } = NEED[id], ok = part ? !!m.parts[part] : ill(m, fault!) < TROUBLE; return { id, ok, unsure: !ok && !!fault && !m.known.includes(fault) }; });
+export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => { const { fault } = NEED[id]; return !fault || canHave(m.id, fault); }).map(id => { const { part, fault } = NEED[id], loud = id === 'exhaust' && m.kit?.tail === 'open', ok = part ? !!m.parts[part] : !loud && ill(m, fault!) < TROUBLE; return { id, ok, unsure: !ok && !loud && !!fault && !m.known.includes(fault) }; });
 
 // ------------------------------------------------------------------------------------------------ every week something small
 
@@ -111,7 +111,7 @@ export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => 
 export interface Only { name: string; line: string; ok: (m: Motor) => boolean; /** the best class it can be held in */ top: number }
 export const ONLY: readonly Only[] = [
   { name: 'Old crocks', line: 'Only cars built before 1990. Most of the drivers were, too.', ok: m => m.year < 1990, top: 1 },
-  { name: 'As sold', line: 'Power, drive and body as the dealer sold them. The scrutineer has brought his glasses.', ok: m => !m.parts.engine && !m.parts.gearbox && (m.parts.body ?? 0) < 2, top: 1 },
+  { name: 'As sold', line: 'Power, drive and body as the dealer sold them. The scrutineer has brought his glasses.', ok: m => !Object.keys(m.kit ?? {}).length && !m.parts.engine && !m.parts.gearbox && (m.parts.body ?? 0) < 2, top: 1 },
   { name: 'Nothing plugged in', line: 'Whatever helps the driver is switched off, or was never there.', ok: m => purist(m), top: 4 },
 ];
 export interface Sprint { cls: Class; road: StageSpec; entry: number; prizes: number[]; only?: Only }
