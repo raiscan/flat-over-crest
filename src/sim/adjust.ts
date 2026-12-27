@@ -31,10 +31,11 @@ function layout(d: Drive) {
 export function missingKit(m: Motor, kit: Kit, base: Drive, fitting?: Extra): string {
   const turbo = kit.charger ? turbine(kit.charger) : !!base.turboShare;
   const charged = turbo || kit.charger || lineOf(m.id).blower;
-  const front = (kit.drive ?? layout(base)) === 'front';
+  const drive = kit.drive ?? layout(base), rear = lineOf(m.id).rearEngine;
+  const sameEnd = drive === (rear ? 'rear' : 'front');
   for (const x of Object.values(kit)) {
     const req = EXTRA[x].needs;
-    const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : x === 'shaft' && front ? 'drive at the back' : '';
+    const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : x === 'shaft' && sameEnd ? rear ? 'drive at the front' : 'drive at the back' : '';
     if (lacks) return x === fitting ? 'Fit '+lacks+' first.' : 'Take off the '+EXTRA[x].name.toLowerCase()+' first.';
   }
   return '';

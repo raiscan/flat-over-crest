@@ -203,3 +203,19 @@ test('factory blowers can cool their charge without acquiring a wastegate or tur
     expect(open().motor!.kit).toEqual({ cooler: 'water' });
   }
 });
+
+test('a prop shaft is only needed when power crosses to the other end of the car', () => {
+  for (const id of ['ladybird', 'givre', 'sbuffo', 'bousculade', 'lama', 'hedgefund'] as const) {
+    const { m, p } = garage(id);
+    expect(p.change(m, 'shaft')).toBe(false);
+    expect(p.change(m, 'four')).toBe(true);
+    expect(p.change(m, 'shaft')).toBe(true);
+    expect(p.change(m, 'four')).toBe(false);
+    expect(p.change(m, 'front')).toBe(true);
+    expect(p.change(m, 'shaft')).toBe(true);
+    expect(p.change(m, 'front')).toBe(true);
+  }
+  const { p, m } = garage('chaperone');
+  expect(p.change(m, 'shaft')).toBe(true);
+  expect(p.change(m, 'front')).toBe(false);
+});
