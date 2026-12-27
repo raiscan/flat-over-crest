@@ -7,10 +7,10 @@
  *
  * lobby --both ready, a stage is chosen--> loading --both have the stage--> race (starts at `go`, on the table's clock) --both home--> lobby
  */
-import type { CarId, Fit, HornKind, Livery, Settings, SimEvent, StageSpec } from '../contracts.ts';
+import type { CarId, CoDriverId, Fit, HornKind, Livery, Settings, SimEvent, StageSpec } from '../contracts.ts';
 
 /** what the other computer needs to show somebody's car */
-export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean }
+export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean; /** the co-driver, for a machine on which one sees them; the same goes for this */ mate?: CoDriverId }
 export interface Seat {
   entry: Entry;
   /** false while the line is broken; the seat is kept for a while */

@@ -135,7 +135,7 @@ export class World implements WorldView {
   /** the other player's car, and on a circuit the whole field; made when they are first wanted */ private guests: Guest[];
   /** what every car has to know about the stage */ private stands: ((c: Car) => void) | null = null;
   /** the one next to the camera: the ground can only darken under one of them */ private get close(): Guest { return this.visible && !this.company ? this.van! : this.guests[this.nearest]!; } private nearest = 0;
-  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
+  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal' | 'mate'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
   async rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]) {
     while (this.guests.length < looks.length) { const g = new Guest(this.r, this.car); g.attach(); this.stands?.(g.car); this.guests.push(g); }
     for (const [i, g] of this.guests.entries()) await g.load(looks[i] ?? null).catch(e => console.warn('One of the field stays at home', e));

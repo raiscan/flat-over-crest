@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, CARS, CAR_SPEC, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, CARS, CAR_SPEC, CO_DRIVERS, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CAR_FLOATS, interpolateCar, packCar, unpackCar, vehicleState } from '../../src/game/pose.ts';
 import { CLASS } from '../../src/shared/career.ts';
 import { CAR_PACE } from '../../src/shared/carpace.ts';
+import { ONESIE, mateOf } from '../../src/shared/onesies.ts';
 import { PRICE, ROW, WON } from '../../src/shared/prizes.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
 import { RWC, RXWC, mayEnter, mayRace } from '../../src/shared/rwc.ts';
@@ -38,4 +39,9 @@ for (const id of SHED) test(`${CAR_SPEC[id].name} gets going, and survives wild 
     if (i % 1200 === 0) v.place(chance() * 100); if (i % 24 === 0) u = { ...gas(chance(), chance() * 2 - 1, chance() > 0.8 ? 1 : 0, chance() > 0.9 ? 1 : 0), aero: chance() > 0.5 }; v.step(dt, u, events);
     if (![...c.pos, ...c.quat, ...c.vel, ...c.angVel, ...(c.shed ?? [])].every(Number.isFinite) || Math.hypot(...c.vel) > 90 || c.pos[1] - f.ground.height(c.pos[0], c.pos[2]) > 12) throw new Error(`step ${i}: ${JSON.stringify(c)}`);
   }
+});
+
+test('everybody has a onesie of their own, and nobody beside you is a pig', () => {
+  expect(new Set(CO_DRIVERS.map(id => ONESIE[id].animal)).size).toBe(CO_DRIVERS.length);
+  expect([mateOf('gran'), mateOf('off'), mateOf()]).toEqual(['gran', 'rory', 'rory']); expect(ONESIE.rory.animal).toBe('pig');
 });

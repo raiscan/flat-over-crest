@@ -8,6 +8,7 @@ import { createWorld } from '../gfx/index.ts';
 import { AIRS } from '../gfx/places.ts';
 import { Popup } from '../gfx/popup.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
+import { mateOf } from '../shared/onesies.ts';
 import { factsOf } from '../shared/places.ts';
 import { expect, Overtaken, tidy } from '../shared/files.ts';
 import { LEVELS, ROADS, testOf } from '../shared/career.ts';
@@ -338,7 +339,7 @@ class Rally {
     }, new PadBook(this.records.store));
     watchFull(() => { if (this.screen === 'drive' && this.phase !== 'finished') this.ui.go('pause'); }, () => this.ui.settingsChanged());
     this.applyVolumes();
-    this.audio.setCar(this.activeCar); this.audio.setHorn(this.settings.horn);
+    this.audio.setCar(this.activeCar); this.audio.setHorn(this.settings.horn); this.audio.setMate(mateOf(this.settings.coDriver));
     window.addEventListener('keydown', this.unlock, true);
     window.addEventListener('pointerdown', this.unlock, true);
     window.addEventListener('resize', this.resize);
@@ -454,7 +455,7 @@ class Rally {
       this.mode = value.camera;
       this.rig?.cut();
     }
-    this.world?.apply(value); this.audio.setHorn(value.horn);
+    this.world?.apply(value); this.audio.setHorn(value.horn); this.audio.setMate(mateOf(value.coDriver));
     if (this.screen === 'garage' && value.car !== previous.car) { this.sheet(); this.audio.setCar(value.car, this.real); }
     if (!this.house) this.duel?.look(this.entry());
     this.applyVolumes();
@@ -575,7 +576,7 @@ class Rally {
   private get toll(): Toll { const s = this.owned!.strain; return { ills: { ...s.ills }, side: s.side, metres: s.metres, seconds: this.ticks * STEP, spilt: s.spilt, blame: s.blame }; }
 
   /** what the other computer needs to know about our car */
-  private entry(): Entry { const s = this.settings; return { car: s.car, livery: liveryOf(s), metal: s.metal, tyres: this.fit.tyres, horn: s.horn, real: s.real }; }
+  private entry(): Entry { const s = this.settings; return { car: s.car, livery: liveryOf(s), metal: s.metal, tyres: this.fit.tyres, horn: s.horn, real: s.real, mate: mateOf(s.coDriver) }; }
 
   private async start(spec: StageSpec, options: StartOptions): Promise<void> {
     if (!options.privateer) this.undress();
@@ -659,7 +660,7 @@ class Rally {
       await this.world.carReady(race).catch(error => console.warn('The car before stays', error));
       this.foe = null; this.against = race && !this.job && !this.duel?.racing ? foeOf(this.requested?.options.against) : null;
       const them = this.duel?.racing ? this.duel.theirs : this.against;
-      await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal }).catch(error => console.warn('The other car could not be fetched', error));
+      await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal, mate: 'mate' in them ? them.mate : undefined }).catch(error => console.warn('The other car could not be fetched', error));
       if (race && !this.job && !this.duel?.racing && loaded.stage.road.lap) { const four = invited ?? circuitFoes(spec.place, this.settings.car), there = await this.world.rivals(four.map(f => ({ id: f.car, livery: f.livery, metal: f.metal }))); this.pack = four.filter((_, i) => there[i]); }
       const options = this.requested?.options;
       if (race && request === this.request && !this.job && !this.hired && options?.rwc === undefined && options?.rxwc === undefined &&
@@ -937,7 +938,7 @@ class Rally {
     duel.send(state, stamp - this.accumulator * 1000, (horn ? Signal.Horn : 0) | (lights.head ? Signal.Lamps : 0) | (lights.brake ? Signal.Brake : 0) | (lights.reverse ? Signal.Reverse : 0) | (this.phase === 'finished' ? Signal.Finished : 0));
     if (this.verge && them?.car === 'runnerbean') this.verge.hear(rival.events, this.clock);
     if (!duel.shown || !them || !this.world!.company) { this.scene.rival = null; return; }
-    f.car = rival.car; f.id = them.car; f.livery = them.livery; f.metal = them.metal; f.tyres = fitted(them.tyres, this.current!.stage.spec); f.ringed = them.tyres !== 'team'; f.horn = rival.horn; f.hornKind = them.horn; f.events = rival.events; f.jumped = rival.jumped;
+    f.car = rival.car; f.id = them.car; f.livery = them.livery; f.metal = them.metal; f.tyres = fitted(them.tyres, this.current!.stage.spec); f.ringed = them.tyres !== 'team'; f.horn = rival.horn; f.hornKind = them.horn; f.mate = them.mate; f.events = rival.events; f.jumped = rival.jumped;
     f.lights.head = !!(rival.signals & Signal.Lamps); f.lights.brake = !!(rival.signals & Signal.Brake); f.lights.reverse = !!(rival.signals & Signal.Reverse);
     this.scene.rival = f;
   }

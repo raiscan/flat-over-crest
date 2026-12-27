@@ -43,6 +43,7 @@ describe('the table', () => {
     host.leave(0); expect(realAt(host.table)).toBe(false); host.hear(1, { t: 'entry', entry: like(true) }); expect(realAt(host.table)).toBe(true); // they have gone, and the stage is the other one's
     expect(realAt({ ...host.table, by: undefined } as unknown as Table)).toBe(false); // a table that was started before
     for (const [real, fine] of [[undefined, true], [true, true], [false, true], ['yes', false], [1, false]] as const) expect(proper({ t: 'entry', entry: { ...entry, real } })).toBe(fine);
+    for (const [mate, fine] of [[undefined, true], ['gran', true], ['off', false], ['granny', false], [3, false]] as const) expect(proper({ t: 'entry', entry: { ...entry, mate } })).toBe(fine); // and who rides along
   });
   test('the two cars of a race are settled when it starts, whatever is picked or comes back later', () => {
     const { host } = table(), like = (car: Entry['car'], real: boolean): Entry => ({ ...entry, car, real }), cars = () => host.table.cars!.map(c => [c.car, c.real]);
