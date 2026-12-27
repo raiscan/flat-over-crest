@@ -14,7 +14,7 @@ test('all three shapes fit on the card, with a belt on either side and the comma
     await model.firstCoat({ ...CAR_SPEC.fishtank.works, number: 45, wrap: 'stripes' }, 0);
     await model.whole;
     expect(model.names.length).toBeLessThanOrEqual(40); expect(model.parts.length).toBeLessThanOrEqual(57);
-    for (const name of ['barrel', 'admiral', 'water', 'soleL', 'soleR']) expect(model.index.has(name)).toBe(true);
+    for (const name of ['barrel', 'admiral', 'cap', 'water', 'soleL', 'soleR', 'load_fish', 'needle_rpm', 'needle_speed', 'haddockC']) expect(model.index.has(name)).toBe(true);
     for (const lod of model.lods) { expect(lod.solid.count).toBeGreaterThan(1000); expect(lod.glass.count).toBeGreaterThan(10); }
     model.dispose();
   } finally { unplug(); }
@@ -29,7 +29,11 @@ test('the belt travels with the ground run, the return run goes the other way an
   car.wheels[0].travel = .11; car.wheels[2].travel = -.05; car.shed[1] = Math.PI; a.update(m);
   expect(pose('rollerL3').at[1] - level).toBeCloseTo(.03); expect(pose('rollerR3').at[1]).toBeCloseTo(level);
   expect(pose('admiral').at[0]).toBeCloseTo(-bowl);
-  m.parked = true; a.update(m); expect(pose('crew_track')).toBeNull(); expect(pose('admiral').at[0]).toBeCloseTo(bowl);
+  expect(pose('load_fish')).toBeNull();
+  m.inside = true; car.shed[0] = .04; a.update(m);
+  const short = pose('load_fish').q[2]; expect(pose('cap').at[1]).toBeGreaterThan(pose('admiral').at[1] + .08);
+  car.shed[0] = .6; a.update(m); expect(pose('load_fish').q[2]).toBeLessThan(short - .5);
+  m.inside = false; m.parked = true; a.update(m); expect(pose('crew_track')).toBeNull(); expect(pose('admiral').at[0]).toBeCloseTo(bowl);
 });
 
 test('one haddock hits the chase lens, slides off, and stays where it landed while the tank turns', () => {

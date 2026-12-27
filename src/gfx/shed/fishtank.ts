@@ -53,7 +53,7 @@ export function act(): Act {
       const s = m.car.shed, yaw = parked ? 0 : s?.[1] ?? 0, elapsed = (s?.[0] ?? 1) * reload, t = s?.[3] || m.time;
       const recoil = parked ? 0 : .37 * saturate(elapsed * 24) * (1 - saturate((elapsed - .05) * 3.4)) ** 2;
       const wave = parked ? 0 : Math.exp(-3.7 * elapsed) * sin(19 * elapsed), x = .557 * cos(yaw), z = .38 - .557 * sin(yaw);
-      put(needle, 0, 1.996, .832, 0, 0, -1.5 * PI * (s?.[0] ?? 1));
+      put(needle, 0, 2.06, .918, 0, 0, -1.5 * PI * (s?.[0] ?? 1));
       put(turret, 0, 1.38, .38, yaw);
       const speed = parked ? 0 : saturate(Math.abs(m.car.speed) / 22);
       put(whip, 1, 1.296, 1.792, .39 + .25 * sin(10 * t), .09 + speed * (.23 + .061 * sin(24 * t)), .025 * sin(6 * t) - .016 * m.push[0]);
@@ -113,8 +113,8 @@ class Haddock {
     if (slide > 0) y = (ground?.height(x, z) ?? this.y - muzzleHeight) + .097 + .29 * flop;
     // One in three sticks to the chase camera for a beat. Keep the road clear above it.
     if (this.slap && camera?.mode === 'chase' && camera.back[0] * sin(this.yaw) + camera.back[2] * cos(this.yaw) > .65 && age > .045 && age < .78) {
-      const a = saturate((age - .045) / .138), fall = saturate((age - .29) / .49);
-      const right = .13 - .19 * fall, up = -.034 - .86 * fall * fall + .047 * sin(34 * age) * (1 - fall);
+      const a = saturate((age - .045) / .138), fall = saturate((age - .27) / .46);
+      const right = .13 - .19 * fall, up = -.095 - .86 * fall * fall + .047 * sin(34 * age) * (1 - fall);
       const c = camera.pos, r = camera.right, u = camera.up, b = camera.back, d = 1.06 - .08 * sin(23 * (age - .18));
       x = lerp(x, c[0] + r[0] * right + u[0] * up - b[0] * d, a);
       y = lerp(y, c[1] + r[1] * right + u[1] * up - b[1] * d, a);

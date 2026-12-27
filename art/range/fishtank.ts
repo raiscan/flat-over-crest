@@ -286,6 +286,8 @@ function garden(p: Press) {
 function instruments(p: Press) {
   if (p.lod) return;
   const box = 'eyepiece', studs = [-.241, -.086, .086, .241], n = 30;
+  p.box(box, shade, [0, 1.884, .768], [.581, .176, .089], .021);
+  for (const s of sides) rail(p, box, rubber, .016, [[s * .314, 1.801, .77], [s * .366, 1.936, .797], [s * .364, 2.002, .787], [s * .289, 2.002, .784]]);
   p.box(box, dark, [0, 1.99, .779], [.615, .164, .078], .021);
   p.box(box, shade, [0, 1.992, .808], [.59, .144, .028], .012);
   for (const x of studs) for (const y of [1.947, 2.043]) p.tube(box, steel, [x, y, .819], [x, y, .828], .006, 6, true);
@@ -303,6 +305,11 @@ function instruments(p: Press) {
     p.tube(box, black, [x, 2.004, .821], [x, 2.004, .833], .013, 10, true);
     p.tube(box, chrome, [x, 2.004, .83], [x, 2.02, .846], .005, 8, true);
     p.tube(box, 'red', [x, 1.955, .822], [x, 1.955, .832], .012, 10, true);
+  }
+  // Clear the lip of the hatch as it goes by on its way round.
+  for (const name of [box, 'needle_rpm', 'needle_speed', 'load_fish']) {
+    const node = p.nodes.get(name)!;
+    node.translation = plus(node.translation, [0, .064, .086]);
   }
 }
 
@@ -361,18 +368,24 @@ function haddock(p: Press, name: string) {
   for (const s of sides) {
     for (const [from, to, mat] of [[0, .95, 'blueback'], [.95, 2.23, 'silver'], [2.23, PI, ivory]] as const)
       p.skin(name, mat, rows, steps(Math.ceil(n / 3), from * s, to * s), at, (i, a) => [i === 0 ? -.24 : i === rows.length - 1 ? .9 : 0, .62 * cos(a), sin(a)]);
-    const fin = (x: number, y: number, dx: number, dy: number, reach: number) =>
-      p.skin(name, 'fin', 1, 1, (u, v) => [x + u * dx - reach * v, y + u * dy - .019 * v, s * .008], mul(Z, s));
-    fin(-.29, 0, -.19, .146, .05); fin(-.29, 0, -.19, -.146, .05);
-    fin(.115, .144, -.091, .12, .082); fin(-.069, .106, -.076, .057, .102); fin(-.105, -.087, -.077, -.059, .104);
+    const tail = (u: number, v: number): V => [-.291 - u * (.153 + .096 * v * v), v * (.038 + .105 * u), s * (.012 - .004 * u)];
+    p.skin(name, 'fin', 1, steps(fine ? 10 : 4, -1, 1), tail, mul(Z, s));
+    const fin = (x: number, y: number, width: number, height: number) =>
+      p.skin(name, 'fin', 1, fine ? 4 : 1, (u, v) => [x - width * (u * (1 - v * .84) + v * .55), y + v * height - u * .031 * Math.sign(y), s * .008], mul(Z, s));
+    fin(.125, .127, .182, .115); fin(-.067, .087, .131, .073); fin(-.105, -.075, .134, -.064);
     if (far) continue;
     oval(p, name, 'lemon', [.268, .037, s * .067], [.057, .059, .033], fine ? 9 : 6);
     oval(p, name, 'ink', [.28, .039, s * .085], [.037, .04, .023], fine ? 8 : 5);
     if (fine) {
+      for (let i = -3; i <= 3; i++) {
+        const v = i / 3.2;
+        p.tube(name, 'silver', tail(.12, v), tail(.91, v), .0023, 4);
+      }
+      rail(p, name, 'blueback', .004, [[-.315, .002, s * .03], [-.241, .018, s * .044], [-.09, .039, s * .077], [.054, .046, s * .09], [.175, .074, s * .08]]);
       oval(p, name, ivory, [.291, .055, s * .107], [.009, .009, .006], 5);
       oval(p, name, 'blueback', [.064, .016, s * .097], [.035, .044, .005], 6);
       rail(p, name, 'fin', .005, [[.21, .092, s * .071], [.159, .015, s * .098], [.187, -.092, s * .07]]);
-      p.skin(name, 'fin', 2, 1, (u, v) => [.145 - u * .147 - v * .042, -.018 - u * .06 + v * .025, s * (.09 + u * .051)], mul(Z, s));
+      p.skin(name, 'fin', 4, 1, (u, v) => [.145 - u * .165, -.055 - u * .031 + v * (.011 + .048 * (1 - u)), s * (.09 + u * .054)], mul(Z, s));
     }
     p.tube(name, 'ink', [.405, .003, s * .009], [.332, -.033, .047 * s], .009, 4);
   }
