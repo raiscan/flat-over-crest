@@ -418,7 +418,7 @@ export interface GameAudio {
   /** one short blast on the horn of the chosen car (garage) */
   honk(kind?: HornKind): void;
   /** garage: the engine of the car on show runs on the spot; every frame, `loud` 0..1, `servo` as in AudioFrame. null: it is off. Call that every frame too: it takes a moment to die away */
-  rev(id: CarId | null, car?: VehicleState, loud?: number, servo?: number): void;
+  rev(id: CarId | null, car?: VehicleState, loud?: number, servo?: number, own?: OwnEngine): void;
   /** ... and its starter turns, once */
   crank(): void;
   /** how hard it has banged in the exhaust since the last call, 0..1: our engine, or the other player's. Whoever draws the flames asks */
@@ -522,7 +522,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.36, 2.29, 0.06], lid: [2.3, 1.62], pipes: [[-0.66, 2.565, -1.254], [-0.66, 2.565, -1.024], [-0.66, 2.565, -0.794], [-0.66, 2.565, -0.564], [0.66, 2.565, -1.254], [0.66, 2.565, -1.024], [0.66, 2.565, -0.794], [0.66, 2.565, -0.564]], up: true, paint: 'colours', limit: 6000, cross: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
-export interface OwnEngine { limit: number; diesel: boolean }
+export interface OwnEngine { limit: number; diesel: boolean; note?: number }
 /** rpm where the limiter cuts in; `real`: with "Real cars" on */
 export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id].real || CAR_SPEC[id].limit;
 /** the ones made for the circuits; the last of them is the prize for the RXWC */

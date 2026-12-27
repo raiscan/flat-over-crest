@@ -66,7 +66,7 @@ export function createAudio(baseUrl: string): GameAudio {
     read(texts) { mixer?.read(texts); },
     ui(sound) { mixer?.ui(sound); },
     honk(kind) { mixer?.honk(kind); },
-    rev(id, car, loud, servo) { mixer?.rev(id, car, loud, servo); },
+    rev(id, car, loud, servo, own) { mixer?.rev(id, car, loud, servo, own); },
     crank() { mixer?.crank(); },
     bang(other) { return mixer?.bang(other) ?? 0; },
     music(next) {
