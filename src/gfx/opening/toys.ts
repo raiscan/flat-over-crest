@@ -4,7 +4,7 @@ import type { Guest, Renderer } from '../renderer.ts';
 import type { Land } from './work.ts';
 import { Works } from './works.ts';
 import { type Casting, type Sample, diecast, discard, Figure, tooling } from './diecast.ts';
-import { drive, pip } from './drive.ts';
+import { cars } from './calls.ts';
 
 export class Toys {
   private models: Casting[] = [];
@@ -32,16 +32,10 @@ export class Toys {
       this.models.push(m);
       put(m,ride(harness,sleigh));
     }
-    if (!only || only === 'village') {
-      const m = await diecast(this.r.g,'pip',21,small);
+    for (const call of cars(only,seat).values()) {
+      const m = await diecast(this.r.g,call.id,call.number,small);
       this.models.push(m);
-      put(m,drive('pip',pip(seat('village','car lift'))));
-      const deck = seat('village','ice lift');
-      if (deck) {
-        const van = await diecast(this.r.g,'dripper',99,small);
-        this.models.push(van);
-        put(van,drive('dripper',(t,a,prev) => t < 12 ? undefined : a.set(.56,.273,.54,Math.PI/2).follow(deck[prev]),true));
-      }
+      for (const role of call.roles) put(m,role);
     }
   }
   move(t: number, previous: number) {

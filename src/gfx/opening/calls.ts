@@ -1,0 +1,33 @@
+import { traffic } from './traffic.ts';
+import type { CarId } from '../../contracts.ts';
+import type { Sample } from './diecast.ts';
+import { drive, pip, type Seat, type Drive } from './drive.ts';
+import { follow } from './rail.ts';
+import { cue } from './score.ts';
+import type { Land } from './work.ts';
+import { colRoad } from './works/col.ts';
+import { islandRoad } from './works/island.ts';
+import { jarviRoad } from './works/jarvi.ts';
+
+type SeatAt = (land: Land, name: string) => Seat;
+export interface Call { id: CarId; number: number; roles: Sample[] }
+export function cars(only: Land|undefined, seat: SeatAt) {
+  const calls = new Map<CarId,Call>();
+  function cast(land: Land,id: CarId,number: number,route: Drive,action?: 'serve'|'tip') {
+    if (only && only!==land) return;
+    const job = calls.get(id) ?? {id,number,roles:[] as Sample[]};
+    job.roles.push(drive(id,route,action)); calls.set(id,job);
+  }
+  cast('village','pip',21,pip(seat('village','car lift')));
+  const deck = seat('village','ice lift');
+  if (deck) cast('village','dripper',99,(t,a,prev)=> t < cue('village') ? undefined :
+    a.set(.56,.273,.54,Math.PI/2).follow(deck[prev]),'serve');
+  const lift = seat('fjell','snow lift');
+  if (lift) cast('fjell','flatpack',42,(t,a,prev)=> t < cue('fjell')+1.4 ? undefined :
+    a.set(-.55,1.865,-4.64,-Math.PI/2).follow(lift[prev]),'tip');
+  cast('jarvi','twostep',22,follow('jarvi',jarviRoad,3.64,5.57));
+  cast('col','trophee',11,follow('col',colRoad,.37,2.38));
+  cast('island','cricket',7,follow('island',islandRoad,.89,3.42,true));
+  traffic(only,cast);
+  return calls;
+}
