@@ -85,8 +85,8 @@ function line(k: Kit, a: Vec3, b: Vec3, n: number, lights = false) {
       k.lathe(x,y-.07,z,.026,.07,.026,dark);
       k.puff(x,y-.105,z,.039,.054,c,i%2 ? BULB : 0);
     } else if (i%11 !== 6) {
-      const l = k.vertex(...at(i+.08),c,FLAG), r = k.vertex(...at(i+.92),c,FLAG), t = k.vertex(x+.053*Math.cos(i*19),y-.42+.045*Math.cos(i*4),z-.056*Math.sin(i*9),c,FLAG);
-      const m = k.vertex(x-.045,y-.075,z+.045,c,FLAG,.92); k.face(l,m,t); k.face(l,r,m); k.face(m,r,t);
+      const l = k.vertex(...at(i+.08),c,FLAG), r = k.vertex(...at(i+.92),c,FLAG), t = k.vertex(x+.053*Math.cos(i*19),y-.42+.045*Math.cos(i*4),z-.056*Math.sin(i*9),c,FLAG,1,1);
+      const m = k.vertex(x-.045,y-.075,z+.045,c,FLAG,.92,.22); k.face(l,m,t); k.face(l,r,m); k.face(m,r,t);
     }
   }
 }
@@ -139,6 +139,47 @@ function bench(k: Kit, low: boolean) {
       k.lathe(x,y,f,.149,.32,.237,0xc96238,POT,18); k.lathe(x,y+.265,f,.245,.076,.248,0xd17d54,POT,18); k.lathe(x,y+.341,f,.22,.002,.22,0x44251d,0,18);
     }
   }
+}
+
+/** Garden tools on the pegs by the doors. There is still a little water in the hose. */
+function garden(k: Kit, low: boolean) {
+  const f = -6.78;
+  k.box(4.33,1.92,-6.91,3.34,.15,.22,deal,0,1,BEAM);
+  for (let i=0; i<4; i++) {
+    const x = 2.97+.51*i, y = .39-.067*(i%3);
+    for (const d of [-1,1]) k.rod([x+d*.054,1.997,f-.11],[x+d*.054,1.997,f+.028],.022,steel,IRON);
+    k.lathe(x,y+.18,f-.05,.023,1.84-y,.024,deal,PLANK);
+    if (i<2) {
+      for (const d of [-1,1]) k.rod([x,1.96,f-.05],[x+d*.117,2.20,f-.05],.024,steel,IRON);
+      k.rod([x-.137,2.20,f-.05],[x+.137,2.20,f-.05],.037,0xc0552b);
+      if (!i) {
+        k.box(x,y-.1,f-.05,.247,.341,.051,0x858687,0,1,IRON);
+        k.box(x,y+.16,f-.05,.079,.17,.083,steel,0,1,IRON);
+      } else {
+        k.box(x,y+.16,f-.05,.292,.061,.043,steel,0,1,IRON);
+        for (let j=0; j<4; j++) k.lathe(x+.084*(j-1.5),y-.131,f-.05,.003,.306,.018,steel,IRON);
+      }
+    } else if (i===2) {
+      k.box(x,2.00,f-.05,.548,.06,.057,0x7e9694);
+      for (let j=0; j<11; j++) k.rod([x+.052*(j-5),2.024,f-.05],[x+.052*(j-5),2.06,f+.063],.011,steel,IRON);
+      k.lathe(x,y-.14,f-.05,.033,.35,.033,0x386870);
+    } else {
+      k.box(x,2.0,f-.05,.18,.047,.05,deal);
+      k.lathe(x,.065,f-.05,.193,y+.194,.043,0xad8045);
+      for (let j=0; j<3; j++) k.lathe(x,y+.121+.03*j,f-.05,.098-j*.012,.022,.089-j*.012,0xad4126);
+    }
+  }
+  k.rod([5.43,1.996,-6.93],[5.43,1.996,-6.54],.065,steel,IRON);
+  const n = low ? 14 : 26, hose = 0x42906d, coil = (i: number): Vec3 => {
+    const a = tau*i/n, r = .41+.026*Math.sin(2.3*a);
+    return [5.43+r*Math.sin(a),1.54+1.32*r*Math.cos(a),-6.77+.046*i/n];
+  };
+  for (let i=0; i<4*n; i++) k.rod(coil(i),coil(i+1),.026,hose,0,5);
+  k.rod(coil(0),[5.11,.23,-6.64],.026,hose);
+  k.lathe(5.11,.12,-6.64,.044,.13,.029,0xb99452,IRON);
+  k.lathe(5.43,0,-6.35,.217,.31,.274,0x828d90,IRON,16);
+  k.lathe(5.43,.31,-6.35,.282,.028,.28,0xaeb8b3,IRON,16);
+  k.lathe(5.43,.34,-6.35,.263,.001,.263,0x343e40,IRON,16);
 }
 
 /** The tyre swing, the pendant and a fisherman without his pond. */
@@ -243,17 +284,22 @@ vec3 wood(vec2 q, float seed, float grain) {
 const SHED = {
   name: 'shed', varyings: ['vec3 vP','vec3 vTin','flat int vKind'],
   common: 'uniform vec4 uShed; uniform vec3 uGnome;',
-  vertexHead: `layout(location=0) in vec3 aPosition; layout(location=4) in vec4 aColor;
-    vec3 at(vec3 p, int k, float sway) {
+  vertexHead: `layout(location=0) in vec3 aPosition; layout(location=1) in vec2 aLoose; layout(location=4) in vec4 aColor;
+    vec3 at(vec3 p, int k, float sway, float t) {
       if (k == ${WIRE} || k == ${LIGHT}) {
         float d = 4.33-p.y; p.x += d*sin(sway); p.y += d*(1.-cos(sway)); p.z -= .4*d*sin(sway);
-      } else if (k == ${GNOME}) p += uGnome;
+      } else if (k == ${GNOME}) {
+        vec2 f = normalize(uGnome.xz); p.xz = mat2(f.y,-f.x,f.x,f.y)*p.xz + uGnome.xz; p.y += uGnome.y;
+      } else if (k == ${FLAG}) {
+        float wind = aLoose.x*(.033*sin(t*1.73+p.z*2.+p.x)+.18*sway);
+        p.xz += wind*vec2(1.,.53); p.y += wind*wind;
+      }
       return p;
     }`,
   vertex: `
     vKind = int(aColor.a+.5); vTin = aColor.rgb*aColor.rgb;
-    vP = at(aPosition,vKind,uShed.x); rel = vP-uCam.xyz;
-    prevRel = at(aPosition,vKind,uShed.y)-uCam.xyz+uCamDelta.xyz;
+    vP = at(aPosition,vKind,uShed.x,uTime.x); rel = vP-uCam.xyz;
+    prevRel = at(aPosition,vKind,uShed.y,uTime.w)-uCam.xyz+uCamDelta.xyz;
     normal = vec3(0,1,0);
   `,
   shadow: `if (vKind == ${DAY}) discard;`,
@@ -356,7 +402,7 @@ const AIR: AirLook = {
   fog: { density: .0085, falloff: .12, haze: 0, tint: [.073,.064,.052], extinction: [1,1,1], g: .43, sun: .54, banks: 0 },
   wet: 0, rain: 0, snow: 0, wind: 0, exposure: 1.08, adapt: 0, grade: { contrast: 1.27, saturation: 1.04, lift: [0,0,0], gain: [1,1,1], warmth: .012 }, lamps: 0, local: [.88,.86],
 };
-const PLACES: Vec3[] = [[3.81,0,5.66],[5.6,0,.56],[-.74,0,5.75],[-4.3,0,-5.82],[.78,1.1,6.35],[5.78,0,4.24]];
+const PLACES: Vec3[] = [[5.6,0,.56],[3.81,0,5.66],[-.74,0,5.75],[-4.3,0,-5.82],[.78,1.1,6.35],[5.78,0,4.24]];
 
 export class Room implements Drawable {
   private first: number; private prog: SurfacePrograms; private sky: Sky; private painter: Program; private mesh!: Mesh;
@@ -377,7 +423,7 @@ export class Room implements Drawable {
   async build(hall: Partial<Guest>, low: boolean, festive: boolean) {
     const { r, sky } = this, { g } = r, k = new Kit(), ready = g.finishPrograms(undefined,g.asked,this.first);
     walls(k); await new Promise(resolve => setTimeout(resolve,0));
-    bench(k,low); hanging(k,festive);
+    bench(k,low); garden(k,low); hanging(k,festive);
     await ready;
     this.mesh = k.mesh(g); sky.paint(this.painter,AIR,norm([1,.365,.26]));
     this.guest = { ...hall, air: AIR, sky, things: [this, this.sheets, ...hall.things!.slice(1)], veils: [...hall.veils!, this.dust], soil: { back: [.23,.19,.15], open: .74 } };
