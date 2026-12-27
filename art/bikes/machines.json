@@ -1,0 +1,14 @@
+{
+"billycan":    {"name": "Tanigawa Billycan",   "short": "499 cc, 155 kg, 138 km/h",       "colours": {"paint": "#2c5f91", "paint2": "#f1ead8"}},
+"elbows":      {"name": "Hollbach Elbows",     "short": "798 cc, 205 kg, 165 km/h",       "colours": {"paint": "#56634a", "paint2": "#c9a66b"}},
+"lighthouse":  {"name": "Honcho Lighthouse",   "short": "780 cc, 240 kg, 185 km/h",       "colours": {"paint": "#f3efe4", "accent": "#c3221d"}},
+"conker":      {"name": "Kitami Conker",       "short": "174 cc, 108 kg, 112 km/h",       "colours": {"paint": "#5b2412", "paint2": "#d8c19c"}},
+"mousetrap":   {"name": "Norrbo Mousetrap",    "short": "488 cc, 113 kg, 135 km/h",       "colours": {"paint": "#f0b426", "paint2": "#6e7a85", "accent": "#c0281f"}},
+"teaspoon":    {"name": "Kitami Teaspoon",     "short": "50 cc, 64 kg, 176 km/h",         "colours": {}},
+"organetto":   {"name": "Saetta Organetto",    "short": "748 cc, 240 kg, 195 km/h",       "colours": {"paint": "#7a1420", "paint2": "#d8b25a"}},
+"settee":      {"name": "Honcho Settee",       "short": "1520 cc, 395 kg, 180 km/h",      "colours": {"paint": "#1f4a43", "paint2": "#c9b58a"}},
+"carryon":     {"name": "Grumbold Carry-On",   "short": "2100 cc, 281 kg, 265 km/h",      "colours": {"paint": "#2c6e7f", "paint2": "#efe6d0", "accent": "#d9472b"}},
+"longweekend": {"name": "Grumbold Long Weekend", "short": "1207 cc, 255 kg, 150 km/h",    "colours": {"paint": "#63b7d2", "accent": "#f6e7c1"}},
+"kettle":      {"name": "Tuppence Kettle",     "short": "steam, 165 kg, 80 km/h",         "colours": {}},
+"daft":        {"name": "Plinth Daft",         "short": "2 x 11.6 litres, 11,500 kg, 175 km/h", "colours": {"paint": "#f2e8d0", "paint2": "#2f7d5b", "accent": "#e2a72e"}}
+}
