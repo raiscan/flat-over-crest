@@ -15,6 +15,7 @@ import type { AirLook, GroundLook } from '../roads.ts';
 import type { Veil } from '../veil.ts';
 import { coast } from './coast.ts';
 import { croc } from './croc.ts';
+import { dunes } from './dunes.ts';
 import { globe } from './globe.ts';
 import { island } from './island.ts';
 import { kettle } from './kettle.ts';
@@ -56,5 +57,5 @@ export interface LaterLook {
   /** where one drives so fast that things must be seen earlier: how many times as far as usual, by the beginning of the name of a bush or a stone (src/gfx/flora.ts) */ sight?: Record<string, number>;
   /** the grass at the roadside is that of another place; lane = it also grows down the middle of the road */ cover?: { as: OldPlace; lane?: boolean };
 }
-export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip, globe, kettle };
+export const LATE: Record<LaterPlace, LaterLook> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip, globe, kettle, dunes };
 export const lateLook = (place: string): LaterLook | undefined => LATE[place as LaterPlace];

@@ -40,6 +40,17 @@ export function millWheelPart(): Part {
   for (const [r, z] of [[0.62, 0.02], [1.38, 0.03]]) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832, c = (i + 1) / 24 * 6.2832; b.rod([Math.cos(a) * r, Math.sin(a) * r, z], [Math.cos(c) * r, Math.sin(c) * r, z], 0.014, RIM, 4); }
   for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + 0.1; b.rod([Math.cos(a) * 0.05, Math.sin(a) * 0.05, 0.04], [Math.cos(a) * 1.4, Math.sin(a) * 1.4, 0.03], 0.016, RIM, 4); } b.rod([0, 0, -0.12], [0, 0, 0.5], 0.075, RUST, 8); return b.done();
 }
+/** An old lorry that the sand has half swallowed: a cab, a bonnet, bare hoops over the bed, one wheel in the air. It leans, and looks along -Z; y = 0 is the sand round it */
+export function lorryPart(): Part {
+  const b = new Build(), lean = 0.16, nose = 0.10, c = Math.cos(lean), s = Math.sin(lean), at = (x: number, y: number, z: number) => { const Y = y + z * nose; return [x * c - Y * s, x * s + Y * c, z]; };
+  const PAINT = [0.30, 0.33, 0.30], DARK = [0.05, 0.05, 0.048], box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, col: readonly number[]) => { const p = (x: number, y: number, z: number) => at(x, y, z);
+    b.sheet([p(x0, y1, z0), p(x0, y1, z1), p(x1, y1, z1), p(x1, y1, z0)], col); b.sheet([p(x0, y0, z0), p(x0, y1, z0), p(x1, y1, z0), p(x1, y0, z0)], col); b.sheet([p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), p(x0, y0, z1)], col); b.sheet([p(x0, y0, z1), p(x0, y1, z1), p(x0, y1, z0), p(x0, y0, z0)], col); b.sheet([p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), p(x1, y0, z1)], col); };
+  box(-0.72, 0.72, -1.2, 1.02, -3.3, -1.9, RUST); box(-1.0, 1.0, -1.2, 1.22, -1.9, -0.4, PAINT); box(-0.94, 0.94, 1.22, 1.86, -1.72, -0.5, PAINT); box(-0.82, 0.82, 1.30, 1.76, -1.735, -1.72, DARK); for (const x of [-0.955, 0.94]) box(x, x + 0.015, 1.30, 1.74, -1.55, -0.72, DARK); // windows
+  box(-1.08, 1.08, 0.38, 0.52, -0.3, 3.4, RUST); for (const x of [-1.08, 1.02]) box(x, x + 0.06, 0.52, 0.92, -0.3, 3.4, PAINT); box(-1.08, 1.08, 0.52, 0.92, -0.32, -0.26, PAINT);
+  for (const z of [0.2, 1.2, 2.2, 3.2]) { let was = at(-1.05, 0.9, z); for (let i = 1; i <= 8; i++) { const a = Math.PI * i / 8, p = at(-1.05 * Math.cos(a), 1.5 + 0.55 * Math.sin(a) - (i === 8 ? 0.6 : 0), z); b.rod(was, p, 0.028, RIM, 5); was = p; } }
+  b.rod(at(1.02, 0.18, -2.5), at(1.30, 0.18, -2.5), 0.46, DARK, 14); b.rod(at(1.29, 0.18, -2.5), at(1.32, 0.18, -2.5), 0.24, RUST, 10); b.sheet([[0, 1, 2, 3].map(i => at(1.305, 0.18 + 0.46 * Math.sin(i * 1.5708), -2.5 + 0.46 * Math.cos(i * 1.5708)))].flat(), DARK);
+  return b.done();
+}
 /** what turns with the wind: the gearbox and the tail that keeps the wheel in it */
 export function millHeadPart(): Part {
   const b = new Build(); b.rod([0, -0.35, 0], [0, 0.18, 0], 0.13, RUST, 8); b.rod([0, 0, -0.5], [0, 0, 0.45], 0.10, RIM, 8); b.rod([0, 0.02, 0.3], [0, 0.10, 2.3], 0.022, RIM, 5); b.sheet([[0, -0.32, 1.55], [0, 0.42, 1.55], [0, 0.62, 2.55], [0, -0.40, 2.55]], TIN); return b.done();

@@ -12,12 +12,12 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle', 'dunes'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = [];
+export const UNFINISHED: readonly PlaceId[] = ['dunes']; // a trial piece: two kilometres of open desert, step 1 of docs/DUST-RUN.md. Only ?stage=dunes-1 and game.start('dunes-1') lead there
 /** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
 export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
@@ -39,6 +39,7 @@ export const LOOKS = [
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
   'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night', 'kettle_dusk',
+  'dunes_low',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 

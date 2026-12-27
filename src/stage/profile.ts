@@ -46,9 +46,9 @@ function jumpShape(t: number, size: number): number {
 }
 
 export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
-  const P = PLACE[spec.place], drawn = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
+  const P = PLACE[spec.place], later = LATER[spec.place as keyof typeof LATER] as Later | undefined, drawn = later?.drawn, open = later?.open, /** it comes back to where it began */ closed = !!drawn && !open, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
   const ground = new Float32Array(n), w = new Float32Array(n), L = route.length;
-  if (drawn) for (const [a, whole] of [[line.x, 0], [line.z, 0], [line.psi, 2 * Math.PI]] as const) { let off = a[RUN_UP + L] - a[RUN_UP]; if (whole) off -= whole * Math.round(off / whole); for (let i = 0; i < n; i++) a[i] -= off * (i - RUN_UP) / L; } // what is left over after a whole lap, a hand's breadth, is shared out along the way
+  if (closed) for (const [a, whole] of [[line.x, 0], [line.z, 0], [line.psi, 2 * Math.PI]] as const) { let off = a[RUN_UP + L] - a[RUN_UP]; if (whole) off -= whole * Math.round(off / whole); for (let i = 0; i < n; i++) a[i] -= off * (i - RUN_UP) / L; } // what is left over after a whole lap, a hand's breadth, is shared out along the way
   for (let i = 0; i < n; i++) {
     // average over the width of the road, otherwise a single hump under the middle decides
     const cs = dcos(line.psi[i]), sn = dsin(line.psi[i]); let h = 0; for (const o of [-5, 0, 5]) h += hillHeight(land, line.x[i] + cs * o, line.z[i] - sn * o); h /= 3;
@@ -91,7 +91,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   }
   jumps.sort((a, b) => a.s - b.s);
   /** start and finish lie on the same piece of road: there both have to be the same */
-  const close = (a: Float32Array | Float64Array) => { const m = RUN_UP + RUN_OUT; if (drawn) for (let i = 0; i <= m; i++) { const j = i + L, v = lerp(a[j], a[i], smoothstep(0, m, i)); a[i] = a[j] = v; } }; close(y); close(raise);
+  const close = (a: Float32Array | Float64Array) => { const m = RUN_UP + RUN_OUT; if (closed) for (let i = 0; i <= m; i++) { const j = i + L, v = lerp(a[j], a[i], smoothstep(0, m, i)); a[i] = a[j] = v; } }; close(y); close(raise);
   for (let i = 0; i < n; i++) { yy[i] = y[i]; grade[i] = (y[Math.min(n - 1, i + 1)] - y[Math.max(0, i - 1)]) / (Math.min(n - 1, i + 1) - Math.max(0, i - 1)); }
   speed = naturalSpeed(line.k, grade, P, RUN_UP);
 
@@ -106,7 +106,8 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   }
   const mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; if (mixed) for (let i = 0; i < n; i++) surface[i] = mixed.surface(i - RUN_UP) ?? P.surface;
   for (const a of [halfL, halfR, bank]) for (let r = 0; r < 3; r++) blur(a, drawn ? 11 : 5); for (const a of [halfL, halfR, bank]) close(a);
-  return { road: { count: n, s0: line.s0, length: L, x: line.x, y: yy, z: line.z, psi: line.psi, k: line.k, grade, bank, halfL, halfR, surface }, speed, ground, jumps, route, raise };
+  const wide: RoadData['wide'] = open && [new Float32Array(n), new Float32Array(n)]; if (open && wide) for (let i = 0; i < n; i++) [wide[0][i], wide[1][i]] = open.wide(i - RUN_UP);
+  return { road: { count: n, s0: line.s0, length: L, x: line.x, y: yy, z: line.z, psi: line.psi, k: line.k, grade, bank, halfL, halfR, surface, ...wide && { wide } }, speed, ground, jumps, route, raise };
 }
 
 export function blur(a: Float32Array, r: number): void {

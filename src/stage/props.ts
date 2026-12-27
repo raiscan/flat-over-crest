@@ -71,7 +71,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const kit: Kit = { spec, track, land, ground, carver: c, L, rng: new Rng(spec.seed, 7373), props, yards, zones, out, bends, half, at, ix, add, run, clearRun, solidRun, free, take, clearOf, wetAt, onBranch, level };
 
   // ---------------------------------------------------------------- start, finish, splits
-  for (const [type, s] of (later?.drawn ? [['finish', L]] : [['start', 0], ['finish', L]]) as [string, number][]) { // one lap begins and ends under the same arch
+  for (const [type, s] of (later?.drawn && !later.open ? [['finish', L]] : [['start', 0], ['finish', L]]) as [string, number][]) { // one lap begins and ends under the same arch
     const p = at(s, 0); props.push({ type, x: p.x, y: road.y[ix(s)], z: p.z, yaw: p.psi, s, d: 0, n: Math.round((half(s, -1) + half(s, 1)) * 10) / 10 });
     for (const side of [-1, 1]) { const q = at(s, side * (half(s, side) + 1.1)); out.circle(q.x, q.z, 0.22, q.y + 4, Hit.Post); zones.push({ x: q.x, z: q.z, r: 2.5 }); take(s - 6, s + 6, side); }
   }

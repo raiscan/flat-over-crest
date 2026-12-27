@@ -83,6 +83,11 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { kettle_dusk: ['Nearly dark', 'lowsun'] },
     surface: Surface.Tarmac, above: 130, tyres: 'gravel', springs: 1, gears: -1, echo: [0.5, 0.18, 1600], woods: 0.05, bed: 'lava', heard: { clip: 'rain', rate: [0.62, 0.92], tone: 5200 },
   },
+  dunes: { // a trial piece, in no menu (UNFINISHED in src/contracts.ts)
+    name: 'First Dunes', country: 'Dust Run trial', line: 'Follow the track, or find a better way.', cup: 'Dune Cup',
+    looks: { dunes_low: ['Afternoon', 'lowsun'] },
+    surface: Surface.Dirt, above: 420, tyres: 'gravel', springs: -1, gears: 1, echo: [1.2, 0.02, 900], woods: 0, bed: 'outback',
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

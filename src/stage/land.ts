@@ -23,6 +23,7 @@ export interface Land {
   reach: number;
   /** lowest ground near the stage: the valley floor */
   floor: number;
+  /** the height at any point, for a place that wants no squares near the road (`sheer: 'exact'`) */ exact?: (x: number, z: number) => number;
   /** where the land ends, for a stage by the sea. The grids know the hills only; `landHeight` cuts them off */
   coast: Coast | null;
 }
@@ -151,7 +152,7 @@ export function buildLand(spec: StageSpec): Land {
   const wetness = new Float32Array(nn * nn); for (let i = 0; i < wetness.length; i++) wetness[i] = dlog(flow.area[i]) * 1.4426950408889634;
   if (P.fire) raiseCone([far!, mid, near], { dirX: c, dirZ: s, reach }, spec.seed);
   let low = 1e9; const w0 = Math.floor((nearHalf - reach) / 8); for (let j = w0; j < nn - w0; j += 5) for (let i = w0; i < nn - w0; i += 5) low = Math.min(low, near.h[j * nn + i]);
-  LOCH = null; return { far: far!, mid, near, wetness, lakes, dirX: c, dirZ: s, reach, floor: low, coast };
+  LOCH = null; return { far: far!, mid, near, wetness, lakes, dirX: c, dirZ: s, reach, floor: low, coast, ...later?.sheer === 'exact' && { exact: (x: number, z: number) => shape.start(U(x, z), V(x, z)) } };
 }
 let LOCH: ((x: number, z: number) => number) | null = null;
 
@@ -159,5 +160,5 @@ let LOCH: ((x: number, z: number) => number) | null = null;
 export function landHeight(l: Land, x: number, z: number): number { const h = hillHeight(l, x, z); return l.coast ? l.coast.cut(x, z, h) : h; }
 /** the same without cliffs and beaches */
 export function hillHeight(l: Land, x: number, z: number): number {
-  return l.near.covers(x, z, 8) ? l.near.smooth(x, z) : l.mid.covers(x, z, 16) ? l.mid.smooth(x, z) : l.far.smooth(x, z);
+  return l.near.covers(x, z, 8) ? l.exact ? l.exact(x, z) : l.near.smooth(x, z) : l.mid.covers(x, z, 16) ? l.mid.smooth(x, z) : l.far.smooth(x, z);
 }

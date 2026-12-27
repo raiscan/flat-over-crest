@@ -38,6 +38,16 @@ A circuit is a place like any other, listed in `CIRCUITS` instead of `OPEN`: no 
 - **What it is made of.** `earth`, `damp` and `ruts` in the plan are for its loose parts; `pond`, `bridge` and `floor` put water, planks or a house on the longer way. `beside()` in `src/stage/place/circuit-land.ts` tells the land and the wood how far they are from the road. `tarred()` and `loosened()` in `src/gfx/place/circuit.ts` lay tar over a loose road, or earth over a hard one, without touching the shader of the place it is borrowed from.
 - Afterwards: `bun tools/medals.ts --circuits` (the computer’s time for a whole race: from it the others learn how quick somebody is), `bun tools/privateer.ts --times <id>` (a lap in every class of the career), `bun tools/circuit.ts <id>` (pretended people race: is it good company?), `test/stage/circuit.test.ts`.
 
+## Open country
+A trial so far (`dunes-1`, step 1 of `docs/DUST-RUN.md`): a faint track, and beside it a band in which everybody may go where they like. `src/stage/place/dunes.ts` is the example.
+
+- **The track** is drawn by hand like the lap of the island, but it leads from here to there: `way()` in `src/stage/lap.ts`, points and bends, x to the east and north the way one goes. Nothing solid and nothing soft may lie on it: whoever follows it arrives.
+- **The band** is `open.wide` in the stage file and `road.wide` in the data: metres to the left and to the right, up to 90 each, for only that far is the ground known metre by metre. Ask `room()` in `src/game/rescue.ts` how far somebody may be from the middle; rescue, "off the road" and the finish do. A road without a band ends where it always did.
+- **The land** (`sheer: 'exact'`) is what `land` says at every point, without squares, rivers or small folds. At the edge of the band it rises. No wall.
+- **What lies in the open** is put down in `dress` on purpose, and is solid there; `scatter` makes nothing solid beyond 25 metres. `open.soft` says where the sand is soft: other wheels (`Surface.SoftSand`), other colour.
+- **A fork** is a second track, the machinery of the joker without laps: `stage.joker` without `road.lap`. Nobody has to take it.
+- Is it worth leaving the track? `bun tools/desert.ts dunes-1 --search 500` drives the track, both ways of the fork, straight ahead, and looks for the best line; `tools/clumsy.ts --stages dunes-1` says who arrives.
+
 ## Driving it before it is finished
 An unfinished place is not in the menus, not among the random roads and has no cup. Everything else knows it: `http://127.0.0.1:5199/?stage=noel-1` with `bun run dev`, `game.start('noel-1')` in the console of the browser, `tools/tour.ts --stages noel-1`, `tools/stage-map.ts noel-1` or `noel:17`, `test/stage/seeds.ts noel 0 10`, `test/stage/fixed.ts noel-1`, `tools/medals.ts --one noel-1`.
 

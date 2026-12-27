@@ -1,0 +1,63 @@
+import { expect, test } from 'bun:test';
+import { CIRCUITS, OPEN, RANDOM, Surface, UNFINISHED, type GroundHit } from '../../src/contracts.ts';
+import { Laps } from '../../src/game/laps.ts';
+import { Rescue, arrived, room } from '../../src/game/rescue.ts';
+import { createBot, createVehicle } from '../../src/sim/index.ts';
+import { MEASURED, STAGES, TRACKS, createGround, generateStage, randomStage, stageById } from '../../src/stage/index.ts';
+import { makePlan } from '../../src/stage/plan.ts';
+import { checkNotes, checkRoad, checkTiles } from './checks.ts';
+
+/** The trial piece of open desert (docs/DUST-RUN.md, step 1): a faint track, a band to roam in, one fork */
+const spec = stageById('dunes-1')!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, other = stage.joker!, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+const at = (s: number, d: number, r = road): [number, number] => { const i = Math.round(s - r.s0); return [r.x[i]! + Math.cos(r.psi[i]!) * d, r.z[i]! - Math.sin(r.psi[i]!) * d]; };
+const forked = Array.from({ length: road.count }, (_, i) => i).filter(i => road.x[i] !== other.x[i]);
+
+test('nobody finds it who does not know its name', () => {
+  expect(UNFINISHED).toContain('dunes'); for (const list of [OPEN, RANDOM, CIRCUITS]) expect(list).not.toContain('dunes'); for (const list of [STAGES, TRACKS, MEASURED]) expect(list.some(s => s.place === 'dunes')).toBe(false);
+  for (let i = 0; i < 300; i++) expect(randomStage('road ' + i).place).not.toBe('dunes');
+});
+test('the track is a good road: as long as it says, no bend tighter than a long sweeper, nowhere near itself', () => {
+  const plan = makePlan(spec); expect(checkRoad(plan)).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]);
+  for (const r of [road, other]) for (let i = 0; i < r.count; i++) expect(Math.abs(r.k[i]!)).toBeLessThan(1 / 140);
+  expect(stage.notes.every(n => n.kind !== 'corner' || n.grade === 6)).toBe(true); expect(road.lap).toBeUndefined(); expect(stage.once).toBeUndefined();
+});
+test('the ground knows every place in the band, far beyond where a road ends', () => {
+  let seen = 0; for (let s = 0; s < road.length; s += 23) for (let d = -Math.floor(road.wide![0][s - road.s0]!); d <= road.wide![1][s - road.s0]!; d += 7) {
+    const [x, z] = at(s, d); ground.sample(x, z, hit); if (Math.abs(hit.d - d) > 1.5 && Math.abs(d) < 60) throw new Error(`${s} m, ${d} m beside it: the ground says ${hit.s}, ${hit.d}`); expect(Math.abs(hit.d)).toBeLessThan(99); expect([Surface.Dirt, Surface.FirmSand, Surface.SoftSand]).toContain(hit.surface as any); seen++;
+  } expect(seen).toBeGreaterThan(1200);
+});
+test('the track is clear on both ways of the fork: firm, and nothing solid within a car of it', () => {
+  const { circles, segments } = stage.colliders;
+  for (const r of [road, other]) for (let s = 0; s < road.length; s++) {
+    const [x, z] = at(s, 0, r); expect(ground.sample(x, z, hit).surface).toBe(Surface.Dirt);
+    for (let i = 0; i < circles.length; i += 5) if (Math.hypot(circles[i]! - x, circles[i + 1]! - z) - circles[i + 2]! < 4) throw new Error(`something stands ${Math.hypot(circles[i]! - x, circles[i + 1]! - z).toFixed(1)} m from the track at ${s} m`);
+    for (let i = 0; i < segments.length; i += 7) expect(Math.min(Math.hypot(segments[i]! - x, segments[i + 1]! - z), Math.hypot(segments[i + 2]! - x, segments[i + 3]! - z))).toBeGreaterThan(5);
+  }
+});
+test('out in the open there is soft sand, and stones are solid far beyond 25 metres from the road', () => {
+  let soft = 0; for (let s = 0; s < road.length; s += 4) for (let d = -80; d <= 80; d += 4) { const [x, z] = at(s, d); if (ground.sample(x, z, hit).surface === Surface.SoftSand) soft++; } expect(soft).toBeGreaterThan(300);
+  const { circles } = stage.colliders, far: number[] = []; for (let i = 0; i < circles.length; i += 5) if (circles[i + 2]! > 0.35 && Math.abs(ground.sample(circles[i]!, circles[i + 1]!, hit).d) > 30) far.push(i); expect(far.length).toBeGreaterThan(12);
+  // drive into one of them
+  const i = far[0]!, [x, z] = [circles[i]!, circles[i + 1]!], v = createVehicle(stage, ground), c = v.state, events: any[] = []; ground.sample(x, z, hit); v.place(hit.s - 60, 0, true, 20);
+  for (let n = 0; n < 1200 && !events.some(e => e.type === 'impact' && e.kind >= 0); n++) { const [a, b, q, w] = c.quat, psi = Math.atan2(2 * (w * b + a * q), 1 - 2 * (a * a + b * b)), want = Math.atan2(-(x - c.pos[0]), -(z - c.pos[2])), off = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)); v.step(1 / 120, { steer: Math.max(-1, Math.min(1, -off * 3)), throttle: c.speed < 14 ? 1 : 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, events); }
+  expect(events.some(e => e.type === 'impact' && e.kind >= 0)).toBe(true); expect(Math.hypot(c.pos[0] - x, c.pos[2] - z)).toBeGreaterThan(circles[i + 2]!);
+});
+test('one fork of about half a kilometre, both ways lead home, nobody is fetched back and nobody pays for a joker', () => {
+  const long = forked.at(-1)! - forked[0]!; expect(long).toBeGreaterThan(420); expect(long).toBeLessThan(600); expect(forked.length).toBeGreaterThan(long * 0.95);
+  const apart = Math.max(...forked.map(i => Math.hypot(road.x[i]! - other.x[i]!, road.z[i]! - other.z[i]!))); expect(apart).toBeGreaterThan(50);
+  const times = [road, other].map(line => {
+    const v = createVehicle(stage, ground), c = v.state, bot = createBot({ ...stage, road: line }, 1), rescue = new Rescue(), laps = new Laps(stage); let t = 0, took = 0;
+    while (!arrived(road, c) && t < 200) {
+      const i = Math.round(c.s - road.s0), own = { ...c }; if (line === other && !c.joker) { const dx = c.pos[0] - other.x[i]!, dz = c.pos[2] - other.z[i]!, psi = other.psi[i]!; own.d = dx * Math.cos(psi) - dz * Math.sin(psi); }
+      const k = bot.control(own, 1 / 120); v.step(1 / 120, k, []); t += 1 / 120; if (c.joker) took++; laps.step(c); expect(rescue.step(c, k, c.joker ? other : road, ground, 1 / 120)).toBe('no');
+    } expect(t).toBeLessThan(120); expect(took > 100).toBe(line === other); expect(laps.penalty).toBe(0); return t;
+  });
+  expect(Math.abs(times[0]! - times[1]!)).toBeLessThan(2);
+});
+test('both ways of the fork share one band, and from end to end there is room to roam', () => {
+  for (const i of forked.slice(80, -80)) { const psi = road.psi[i]!, off = (other.x[i]! - road.x[i]!) * Math.cos(psi) - (other.z[i]! - road.z[i]!) * Math.sin(psi); expect(room(other, i, 1) + off).toBeGreaterThan(room(road, i, 1) - 12); expect(room(other, i, -1)).toBeGreaterThanOrEqual(40); }
+  for (let i = 0; i < road.count; i++) { const l = road.wide![0][i]!, r = road.wide![1][i]!; expect(l + r).toBeGreaterThan(110); expect(Math.max(l, r)).toBeLessThanOrEqual(90); expect(Math.min(l, r)).toBeGreaterThan(30); }
+});
+test('made twice it is the same to the last bit', async () => {
+  const again = await generateStage(spec); expect(again.road).toEqual(road); expect(again.joker).toEqual(other); expect(again.colliders).toEqual(stage.colliders); expect(again.terrain.levels.map(l => l.height)).toEqual(stage.terrain.levels.map(l => l.height));
+}, 120000);

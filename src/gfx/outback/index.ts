@@ -9,7 +9,7 @@ import { uploadPart } from '../glb.ts';
 import type { Extra } from '../place/index.ts';
 import type { Renderer } from '../renderer.ts';
 import { bindShadow, compileSurface, type SurfaceDef, type SurfacePrograms } from '../surface.ts';
-import { boomerangPart, HUB, millHeadPart, millWheelPart } from './shapes.ts';
+import { boomerangPart, HUB, lorryPart, millHeadPart, millWheelPart } from './shapes.ts';
 
 type Turn = [number, number, number, number];
 /** something that moves by itself: now, and one picture ago */
@@ -44,6 +44,7 @@ export class Outback implements Extra {
     const g = this.r.g, rng = new Rng(stage.spec.seed, 6161), road = stage.road, add = (mesh: Mesh, r: number, x: number, y: number, z: number, s: number, far: number): Piece => { const p: Piece = { mesh, r, x, y, z, q: [0, 0, 0, 1], s, far, was: { x, y, z, q: [0, 0, 0, 1] }, fresh: true }; this.pieces.push(p); return p; };
     this.unload(); this.ground = ground; const [wx, wz] = this.r.wind, face = Math.atan2(wx, wz), q: Turn = [0, Math.sin(face / 2), 0, Math.cos(face / 2)]; // every windmill looks into the wind
     const all = stage.props.filter(p => p.type === 'windmill').slice(0, 6); if (all.length) { const head = uploadPart(g, millHeadPart()), wheel = uploadPart(g, millWheelPart()); for (const m of all) { const h = add(head, 2.6, m.x, m.y + HUB, m.z, 1, 1400); h.q = [...q]; h.was.q = [...q]; const w = add(wheel, 1.8, m.x - Math.sin(face) * 0.55, m.y + HUB, m.z - Math.cos(face) * 0.55, 1, 1400); w.q = [...q]; this.wheels.push(w); } }
+    for (const l of stage.props.filter(p => p.type === 'lorry')) { const w = add(uploadPart(g, lorryPart()), 4.6, l.x, l.y, l.z, 1, 1600); w.q = [0, Math.sin(l.yaw / 2), 0, Math.cos(l.yaw / 2)]; w.was.q = [...w.q]; }
     const b = stage.props.find(p => p.type === 'boomerang'); if (b) {
       const i = Math.max(0, Math.min(road.count - 1, Math.round(b.s - road.s0))), psi = road.psi[i]; this.o = [road.x[i], road.y[i], road.z[i]]; this.dir = [-Math.sin(psi), -Math.cos(psi)]; this.side = Math.sign(b.d) || 1; this.s0 = b.s; this.stick = add(uploadPart(g, boomerangPart()), 0.8, b.x, -500, b.z, 0, 260);
     }
