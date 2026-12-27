@@ -15,7 +15,8 @@ await new Coupe({
   jamb: .193, back: .934, base: .322, gap: .084, spokes: 8, vane: .062, dish: .038, rise: .081, seams: [.647, .669],
   bonnet: (u, t) => (1 - u ** 4) * (.081 - .031 * t + ridge(u) * (.064 * sin(PI * t) + .021 * t)),
   deck: u => .041 * (1 - u ** 4),
-  head: [.723, 1.016, -2.442], brake: [.789, .891, 2.484], pods: [[.123, .824, -2.542], [.344, .824, -2.526]],
+  wheels: { works: [.301, .323, .342, .395, 0], road: [.289, .3, .315, .379, 1] },
+  head: [.723, 1.016, -2.442], brake: [.789, .891, 2.484], pods: [], hub: .069,
   plate: 'V 12  DRY', legend: '5.2     •     4 × 4',
   finish(p, car) {
     car.grille(p, -1, body, -.581, .581, .71, .39, 10, .024);

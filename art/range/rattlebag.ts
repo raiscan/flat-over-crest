@@ -75,6 +75,7 @@ await new Boxes({
   waist: () => .808, roof: z => 1.28 - .022 * (z - .293) ** 2, crown: .562, pillar: [.259, .202],
   width: () => .686, flare: () => 0,
   jamb: .295, base: .187, gap: .065, spokes: 6, rise: .031, seams: [.462, .478],
+  wheels: { works: [.75, .73, .66, .3, 0], road: [.39, .405, .42, .34, 1] },
   head: [.61, .644, -1.862], brake: [.622, .705, 1.757], pods: [[.104, .565, -1.981], [.3, .565, -1.971]],
   plate: 'C 86  CRN', legend: '3 L    •    SIX',
   finish(p, car) {

@@ -6,8 +6,8 @@
    0.8
   ],
   "roughness": 0.32,
-  "metallic": 0.0,
-  "clearcoat": 1.0,
+  "metallic": 0,
+  "clearcoat": 1,
   "textures": {
    "mask": "livery_mask.png",
    "decals": "livery_decals.webp"
@@ -21,8 +21,8 @@
    0.021
   ],
   "roughness": 0.6,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "note": "black plastic and rubber"
  },
  "metal_bright": {
@@ -32,8 +32,8 @@
    0.82
   ],
   "roughness": 0.25,
-  "metallic": 1.0,
-  "clearcoat": 0.0,
+  "metallic": 1,
+  "clearcoat": 0,
   "textures": {
    "color": "metal_col.webp",
    "normal": "metal_nrm.jpg",
@@ -47,19 +47,25 @@
    0.088
   ],
   "roughness": 0.52,
-  "metallic": 1.0,
-  "clearcoat": 0.0
+  "metallic": 1,
+  "clearcoat": 0
  },
  "rim": {
   "base": [
-   0.75,
-   0.73,
-   0.66
+   0.301,
+   0.323,
+   0.342
   ],
-  "roughness": 0.3,
-  "metallic": 0.6,
+  "roughness": 0.395,
+  "metallic": 0,
   "clearcoat": 0.3,
-  "note": "silver"
+  "road": [
+   0.289,
+   0.3,
+   0.315,
+   0.379,
+   1
+  ]
  },
  "caliper": {
   "base": [
@@ -68,7 +74,7 @@
    0.014
   ],
   "roughness": 0.4,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.2,
   "note": "red calipers"
  },
@@ -79,8 +85,8 @@
    1
   ],
   "roughness": 0.85,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "textures": {
    "color": "tyre_col.webp",
    "normal": "tyre_nrm.jpg",
@@ -94,8 +100,8 @@
    0.38
   ],
   "roughness": 0.35,
-  "metallic": 1.0,
-  "clearcoat": 0.0
+  "metallic": 1,
+  "clearcoat": 0
  },
  "glass": {
   "base": [
@@ -103,9 +109,9 @@
    0.82,
    0.8
   ],
-  "roughness": 0.0,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "roughness": 0,
+  "metallic": 0,
+  "clearcoat": 0,
   "opacity": 0.22,
   "note": "thin tinted glass, double sided"
  },
@@ -116,8 +122,8 @@
    0.96
   ],
   "roughness": 0.02,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "opacity": 0.13,
   "note": "lamp lenses and the clear plastic of the mud flaps"
  },
@@ -128,8 +134,8 @@
    0.9
   ],
   "roughness": 0.02,
-  "metallic": 1.0,
-  "clearcoat": 0.0
+  "metallic": 1,
+  "clearcoat": 0
  },
  "lamp_reflector": {
   "base": [
@@ -138,37 +144,22 @@
    0.93
   ],
   "roughness": 0.06,
-  "metallic": 1.0,
-  "clearcoat": 0.0
+  "metallic": 1,
+  "clearcoat": 0
  },
  "lamp_head": {
   "base": [
-   1.0,
+   1,
    0.95,
    0.86
   ],
   "roughness": 0.2,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "emissive": [
-   1.0,
+   1,
    0.92,
    0.78
-  ]
- },
- "lamp_drive": {
-  "base": [
-   1.0,
-   0.95,
-   0.84
-  ],
-  "roughness": 0.2,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
-  "emissive": [
-   1.0,
-   0.92,
-   0.76
   ]
  },
  "lamp_tail": {
@@ -178,10 +169,10 @@
    0.008
   ],
   "roughness": 0.25,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.6,
   "emissive": [
-   1.0,
+   1,
    0.03,
    0.02
   ]
@@ -193,10 +184,10 @@
    0.008
   ],
   "roughness": 0.25,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.6,
   "emissive": [
-   1.0,
+   1,
    0.04,
    0.02
   ]
@@ -208,11 +199,11 @@
    0.59
   ],
   "roughness": 0.3,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.4,
   "emissive": [
-   1.0,
-   1.0,
+   1,
+   1,
    0.95
   ]
  },
@@ -223,10 +214,10 @@
    0.01
   ],
   "roughness": 0.25,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.6,
   "emissive": [
-   1.0,
+   1,
    0.45,
    0.02
   ]
@@ -238,8 +229,8 @@
    1
   ],
   "roughness": 0.6,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "textures": {
    "color": "interior_col.webp",
    "normal": "interior_nrm.jpg",
@@ -253,8 +244,8 @@
    1
   ],
   "roughness": 0.7,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "textures": {
    "color": "dash_col.webp",
    "roughness": "dash_rgh.webp"
@@ -267,8 +258,8 @@
    0.024
   ],
   "roughness": 0.85,
-  "metallic": 0.0,
-  "clearcoat": 0.0
+  "metallic": 0,
+  "clearcoat": 0
  },
  "cage": {
   "base": [
@@ -277,7 +268,7 @@
    0.68
   ],
   "roughness": 0.42,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.3
  },
  "suit": {
@@ -287,8 +278,8 @@
    1
   ],
   "roughness": 0.88,
-  "metallic": 0.0,
-  "clearcoat": 0.0,
+  "metallic": 0,
+  "clearcoat": 0,
   "textures": {
    "color": "suit_col.webp",
    "normal": "suit_nrm.jpg",
@@ -302,7 +293,7 @@
    0.77
   ],
   "roughness": 0.25,
-  "metallic": 0.0,
+  "metallic": 0,
   "clearcoat": 0.8
  },
  "visor": {
@@ -312,8 +303,8 @@
    0.012
   ],
   "roughness": 0.03,
-  "metallic": 0.0,
-  "clearcoat": 1.0,
+  "metallic": 0,
+  "clearcoat": 1,
   "opacity": 0.8
  },
  "flap": {
@@ -323,8 +314,8 @@
    0.023
   ],
   "roughness": 0.75,
-  "metallic": 0.0,
-  "clearcoat": 0.0
+  "metallic": 0,
+  "clearcoat": 0
  },
  "underbody": {
   "base": [
@@ -333,12 +324,12 @@
    0.027
   ],
   "roughness": 0.8,
-  "metallic": 0.0,
-  "clearcoat": 0.0
+  "metallic": 0,
+  "clearcoat": 0
  },
  "needles": {
   "needle_rpm": {
-   "zero_angle": 0.0,
+   "zero_angle": 0,
    "full_angle": -4.712389,
    "zero_value": 0,
    "full_value": 8000,
@@ -346,7 +337,7 @@
    "axis": "local Z"
   },
   "needle_speed": {
-   "zero_angle": 0.0,
+   "zero_angle": 0,
    "full_angle": -4.712389,
    "zero_value": 0,
    "full_value": 240,

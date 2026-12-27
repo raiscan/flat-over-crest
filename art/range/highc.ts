@@ -15,7 +15,8 @@ await new Coupe({
   jamb: .734, base: .168, gap: .065, spokes: 5, vane: .077, dish: .024, rise: .034, seams: [.465, .56],
   bonnet: (u, t) => (1 - u ** 4) * (.034 + .007 * t + sin(t * PI) * (.059 * swell(u / .467) - .019 * swell((abs(u) - .6) / .148))),
   deck: u => .041 * (1 - u ** 4),
-  head: [.493, .585, -2.094], brake: [.586, .725, 2.008], pods: [[.106, .551, -2.241], [.303, .548, -2.225]],
+  wheels: { works: [.075, .088, .106, .277, 0], road: [.361, .39, .412, .303, 0] },
+  head: [.493, .585, -2.094], brake: [.586, .725, 2.008], pods: [],
   plate: 'H  90  C', legend: '2.0    •    SIX SPEED',
   finish(p, car) {
     const n = p.count(19, 11, 7);

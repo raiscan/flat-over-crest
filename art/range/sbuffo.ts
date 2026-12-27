@@ -1,12 +1,22 @@
 /** Two flat decks under the side windows. The rear one opens from the seats to the tail. */
-import { X, Y, Z, type V, plus, mul, mix } from './press.ts';
-import { sides, body, black, dark, paint } from './touring.ts';
+import { type Press, X, Y, Z, type V, plus, mul, mix } from './press.ts';
+import { sides, body, black, chrome, dark, paint } from './touring.ts';
 import { Coupe } from './coupe.ts';
 import { clamp, plan } from './sport.ts';
 
 const { exp, max, sin, PI } = Math;
 const hump = (x: number) => exp(-x * x);
-await new Coupe({
+// The four pressed covers have a rolled edge and two clips each.
+class Covered extends Coupe {
+  pod(p: Press, at: V) {
+    const name = 'lamp_pod', axis = mul(Z, -1), n = p.count(20, 12, 8);
+    p.lathe(name, black, at, axis, [[-.137, .042], [-.062, .089], [0, .095]], n);
+    p.lathe(name, 'lamp_drive', at, axis, [[-.013, .095], [.012, .095], [.019, .087], [.02, .001]], n);
+    for (const s of sides) p.box(name, chrome, plus(at, [0, .091 * s, -.005]), [.033, .009, .029]);
+    p.tube(name, black, plus(at, [0, -.111, .079]), plus(at, [0, -.043, .026]), .02, 7);
+  }
+}
+await new Covered({
   id: 'sbuffo', nose: -1.826, tail: 2.089, inset: .134, screen: -.853, brow: -.452, peak: .344, heel: .661,
   waist: z => .789 + .054 * z + .077 * hump((z + 1.247) / .496) - .321 * max(0, -z - 1.259) ** 2,
   roof: z => 1.184 - .101 * (z + .065) ** 2, crown: .579, camber: .061, bow: .062, pillar: [.104, .086],
@@ -15,6 +25,8 @@ await new Coupe({
   jamb: .364, base: .162, gap: .064, spokes: 5, dish: .039, vane: .051, rise: .021, seams: [.409, .541],
   bonnet: (u, t) => (1 - u ** 4) * (.021 + .021 * t - .048 * sin(PI * t)),
   deck: (u, t) => (1 - u ** 4) * (.041 + .018 * (1 - t) + .026 * sin(PI * t)),
+  wheels: { works: [.77, .76, .706, .32, 0], road: [.225, .229, .225, .35, 1] },
+  lenses: [.748, .035, .021],
   head: [.594, .525, -1.808], brake: [.627, .718, 2.058], pods: [[.105, .512, -1.964], [.302, .515, -1.947]],
   plate: 'B 82  VNT', legend: '2.0 L    •    VOLUME',
   finish(p, car) {

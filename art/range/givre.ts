@@ -7,6 +7,11 @@ import { clamp, plan } from './sport.ts';
 const { max, exp, sin, cos, PI } = Math;
 const swell = (x: number) => exp(-x * x);
 class Drop extends Coupe {
+  pod(p: Press, at: V) {
+    // The upper pair live in the nose even on the road car. Only the two low lamps unbolt.
+    if (at[1] < .4) super.pod(p, at);
+    else this.light(p, at, .068, [Math.sign(at[0]) * .075, .065, -1], 'lamp_drive', lamps);
+  }
   sides(p: Press, s: number) {
     super.sides(p, s);
     const name = 'mirror_' + tag(s), node = p.node(name), foot = node.translation;
@@ -28,7 +33,9 @@ await new Drop({
   jamb: .442, base: .163, gap: .063, spokes: 8, rise: .018, seams: [.368, .394],
   bonnet: (u, t) => (1 - u ** 4) * (.018 + .039 * t - .102 * sin(PI * t) + .132 * swell((Math.abs(u) - .826) / .148) * sin(PI * t)),
   deck: (u, t) => (1 - u * u) * (.041 * (1 + u * u) + .063 * (1 - t) * swell(u * 4) - .033 * sin(PI * t)),
-  head: [.512, .562, -1.883], brake: [.505, .514, 1.912], pods: [[.365, .331, -1.947]],
+  wheels: { works: [.381, .405, .432, .276, 0], road: [.245, .258, .26, .43, 1] },
+  lenses: [1, .748, .157],
+  head: [.512, .562, -1.883], brake: [.505, .514, 1.912], pods: [[.261, .541, -1.897], [.365, .331, -1.947]],
   plate: '81  GVR  69', legend: '1.6 L    •    SPORT',
   finish(p, car) {
     // The pocket moulding turns into a ridge in the bonnet, behind the bright rim.
@@ -45,7 +52,6 @@ await new Drop({
       p.skin(lamps, 'lamp_glass', steps(p.count(14, 8, 6), -PI / 2, PI / 2), 4, (a, t) =>
         plus(pocket(a, t), Y, .011 * (1 - t)), a => [s * sin(a), cos(a), -.28]);
       car.light(p, centre, .097, axis);
-      car.light(p, [s * .261, .541, -1.897], .068, [s * .075, .065, -1]);
       car.lens(p, -1, s, .768, .962, () => .407, () => .023, 'lamp_indicator', .026, 6);
       for (const f of sides) {
         const bumper = f < 0 ? 'bumper_F' : 'bumper_R';

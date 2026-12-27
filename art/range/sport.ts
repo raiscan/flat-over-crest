@@ -11,7 +11,12 @@ export const plan: UV = ([x, , z]) => [.5 + z * .189, .814 - x * .196];
 export const side = (s: number): UV => ([, y, z]) => [.5 - s * .189 * z, (s > 0 ? .305 : .617) - (y - .16) * .18];
 export const front = mul(Z, -1);
 
+/** Linear colour, roughness, metalness. The road wheels are fitted before the competition paint. */
+type Finish = [number, number, number, number, number];
+
 export interface Profile extends Omit<Drawing, 'finish'> {
+  wheels: { works: Finish; road: Finish };
+  lenses?: V; searchlight?: V; hub?: number;
   width: (z: number) => number;
   /** Extra half-width of a wing below the window, in metres. */
   flare: (z: number, below: number) => number;
@@ -74,12 +79,18 @@ export class Sport extends Shell {
         }
         p.node(key).parts.push(...n.parts);
       } else p.nodes.set(key, n);
+      if (this.shape.hub && key.startsWith('wheel_')) {
+        const r = this.shape.hub, at = n.translation, out = mul(X, Math.sign(at[0])), depth = spec.tyre * .7;
+        p.lathe(key, chrome, at, out, [[depth - .031, r], [depth, r], [depth + .017, r * .77], [depth + .029, .0001]], p.count(22, 14, 9));
+      }
     }
   }
   async cabin(p: Press, suffix: string) { await cockpit(p, suffix, this.spec.eye[1] - 1.075); }
   async build() {
     const { spec, shape: d } = this, dir = 'assets/car/' + d.id + '/';
     const pair = ([x, y, z]: V): V[] => sides.map(s => [s * x, y, z]);
+    const drive = d.pods.flatMap(pair);
+    if (d.searchlight) drive.push(d.searchlight);
     mkdirSync(dir + 'tex', { recursive: true });
     for (const lod of [0, 1, 2]) {
       const p = new Press(lod), suffix = lod ? '_lod' + lod : '';
@@ -91,17 +102,23 @@ export class Sport extends Shell {
       this.frame(p); this.ends(p);
       p.nodes.delete('wing');
       this.d.finish(p, this);
-      for (const at of d.pods.flatMap(pair)) this.pod(p, at);
+      for (const at of drive) this.pod(p, at);
       this.running(p);
       await this.cabin(p, suffix);
       p.write(dir + 'car' + suffix + '.glb');
     }
     this.shadow(dir);
-    const json = { eye: spec.eye, lamps: { head: pair(d.head), drive: d.pods.flatMap(pair) }, exhaust: spec.pipes, brake: pair(d.brake) };
+    const json = { eye: spec.eye, lamps: { head: pair(d.head), drive }, exhaust: spec.pipes, brake: pair(d.brake) };
     await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
     const { ink, light, sign } = makerOf(d.id)!;
     const panel = { id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit, sport: true, badge: [sign, ink, light] };
     const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
     if (pictures.exitCode) throw new Error('paint');
+    const file = dir + 'tex/materials.json', table = await Bun.file(file).json();
+    const { works, road } = d.wheels;
+    table.rim = { base: works.slice(0, 3), roughness: works[3], metallic: works[4], clearcoat: .3, road };
+    if (d.lenses) table.lamp_drive.base = d.lenses;
+    if (!drive.length) delete table.lamp_drive;
+    await Bun.write(file, JSON.stringify(table, null, 1));
   }
 }
