@@ -29,7 +29,7 @@ export function addCar(r: Renderer): { car: Car; rays: CarRays; attach(): void }
   const car = new Car(r), rays = new CarRays(r.g);
   r.onFrame = b => {
     const w = car.where, m = car.model, glow = car.glow; rays.follow(m);
-    r.lamps.update(b, r.view.pos, m && w.on ? { pos: w.pos, quat: w.quat, spec: CAR_SPEC[m.id] } : null, [1.10, 0.90, 0.64], glow[0] > 0 ? (r.air.lampPower ?? 14) * car.power : 0, (glow[2] * 0.35 + glow[3] * 0.5) * 0.056, glow[4] * 0.28);
+    r.lamps.update(b, r.view.pos, m && w.on ? { pos: w.pos, quat: w.quat, spec: CAR_SPEC[m.id], headlamp: car.headlamp } : null, [1.10, 0.90, 0.64], glow[0] > 0 ? (r.air.lampPower ?? 14) * car.power : 0, (glow[2] * 0.35 + glow[3] * 0.5) * 0.056, glow[4] * 0.28);
     if (!m || !w.on) { b.set4('CarPos', 0, -1e4, 0, 0).set4('CarQuat', 0, 0, 0, 0); return; } const s = CAR_SPEC[m.id].size;
     b.set4('CarPos', w.pos[0], w.pos[1], w.pos[2], 1).set('CarQuat', w.quat).set4('Misc0', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85);
   };

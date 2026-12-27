@@ -1,6 +1,6 @@
 /** Everything up to the grips turns about the sloping steering head. The rider's hands follow the grips. */
 import { CAR_SPEC, Surface, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
-import { FLIGHT, FRAME, LID, PIZZAS, TUMBLE } from '../../shared/bikes.ts';
+import { FLIGHT, FRAME, LID, PIZZAS } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Figure } from './crew.ts';
 import type { Act, Moment, Place } from './index.ts';
@@ -98,8 +98,8 @@ export function act(id: ShedCar): Act {
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
   const lunch = raid ? null : new Lunch();
-  const hand: V = [0, 0, 0];
-  let parked = false, fall = 0, rpm = 0, speed = 0;
+  const hand: V = [0, 0, 0], headlamp = { at: [0, 0, 0] as V, turn: 0 };
+  let parked = false, inside = false, fall = 0, rpm = 0, speed = 0;
   axis(stand.q, 0, 0, 1, .165);
 
   function steered(o: V, x: number, y: number, z: number) {
@@ -107,15 +107,18 @@ export function act(id: ShedCar): Act {
   }
 
   return {
+    headlamp,
     reset() { lunch?.reset(); },
     update(m) {
       const { car } = m, f = car.wheels[0], b = car.wheels[2], q = car.quat, state = car.shed;
       lunch?.update(m);
-      parked = m.parked; rpm = car.rpm; speed = Math.abs(car.speed);
+      parked = m.parked; inside = m.inside; rpm = car.rpm; speed = Math.abs(car.speed);
       const steer = parked ? .43 : f.steer, travel = parked ? 0 : f.travel;
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
-      fall = (state?.[1] ?? 0) / TUMBLE;
+      fall = (state?.[1] ?? 0) % 1;
       axis(bar.q, 0, cos(rake), sin(rake), steer); set(bar.at, 0, r, -half);
+      steered(headlamp.at, 0, raid ? 1.091 : 1.079, raid ? -.789 : -.641);
+      headlamp.turn = steer * cos(rake);
       set(slider.at, 0, r + travel, -half + travel * shaft);
       copy(front.at, slider.at);
       axis(front.q, 1, 0, 0, -f.spin); mul(front.q, bar.q, front.q);
@@ -141,10 +144,11 @@ export function act(id: ShedCar): Act {
         rider.knee(s, s * (raid ? .27 : .46), .35, -1);
       }
       rider.solve(m);
-      axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, Math.abs(fall)) * (1 - smoothstep(.86, 1, Math.abs(fall))));
+      axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
     pose(name, turn, at) {
       if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
+      if (inside && name === 'crew_rider_chest') return null;
       const who = rider.pose(name);
       if (who !== undefined) {
         if (!who || !fall) return who;

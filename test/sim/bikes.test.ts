@@ -25,10 +25,13 @@ for (const id of ['puddle', 'margherita'] as const) {
     expect(tricks(events)).toEqual(['fall']);
     run(v, 30, gas(), events);
     expect(Math.abs(c.quat[2])).toBeGreaterThan(.5);
-    run(v, 59, gas(), events);
+    for (let i = 0; i < 59; i++) {
+      const last = c.shed![1]; v.step(dt, gas(), events);
+      expect(c.shed![1] - last).toBeWithin(0, .02);
+    }
     expect(tricks(events)).toEqual(['fall', 'mount']);
     expect(Math.abs(c.d)).toBeLessThan(.1); expect(c.speed).toBeGreaterThan(4);
-    expect(c.quat[3]).toBeGreaterThan(.98); expect(c.shed![1]).toBe(0);
+    expect(c.quat[3]).toBeGreaterThan(.98); expect(c.shed![1]).toBe(1);
   });
 }
 

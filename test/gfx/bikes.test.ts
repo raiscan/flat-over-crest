@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { fixture } from '../sim/fixture.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
 import { paired } from '../../src/gfx/fx/tyres.ts';
@@ -47,7 +49,8 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its fo
     expect(part('crew_rider_head')).toBeTruthy();
     const up = part('wheel_FL')!.at[1];
     m.inside = true; m.car.wheels[0].travel = .06; m.car.wheels[2].travel = .04; m.car.wheels[0].steer = .2;
-    act.update(m); expect(part('crew_rider_head')).toBeNull();
+    act.update(m); expect(part('crew_rider_head')).toBeNull(); expect(part('crew_rider_chest')).toBeNull();
+    expect(part('crew_rider_sleeve_L')).toBeTruthy(); expect(act.headlamp!.turn).toBeGreaterThan(.15);
     expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
     expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
     model.dispose();
@@ -62,4 +65,18 @@ test('two contact patches on a single tyre make one track, a sidecar makes a thi
   wheels[2].px = -1.2; expect(count()).toBe(3);
   wheels[0].contact = false; expect(count()).toBe(3);
   wheels[0].contact = true; wheels[0].px = -1.2; expect(count()).toBe(4);
+});
+
+test('the rider keeps the horizon in sight in a bend, on one wheel and after falling off', () => {
+  const { stage, ground } = fixture(), view = newCamera(), camera = new CameraRig(stage, ground, view), car = vehicleState();
+  camera.setCar('puddle');
+  car.quat = [0, 0, Math.sin(.43), Math.cos(.43)];
+  camera.update(car, 'cockpit', false, 0, .02);
+  expect(view.right[1]).toBeGreaterThan(.06); expect(view.right[1]).toBeLessThan(.14);
+  car.quat = [Math.sin(.305), 0, 0, Math.cos(.305)]; car.shed = [1, 0, 1, 0];
+  camera.cut(); camera.update(car, 'cockpit', false, 0, .02);
+  expect(Math.abs(view.back[1])).toBeLessThan(.13);
+  car.quat = [0, 0, Math.sin(.625), Math.cos(.625)]; car.shed = [1, .5, 0, 0];
+  camera.update(car, 'cockpit', false, 0, .02);
+  expect(view.mode).toBe('chase'); expect(view.up[1]).toBeGreaterThan(.95); expect(view.pos[2]).toBeGreaterThan(4);
 });

@@ -448,6 +448,7 @@ export class Car implements Drawable {
   /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
   get glow(): ArrayLike<number> { return this.lampGlow; }
   get soilColor(): V { return this.dirtColor; }
+  get headlamp() { return this.act?.headlamp; }
   get where(): { pos: V; quat: Quat; on: boolean } { return { pos: this.rig.pos, quat: this.rig.quat, on: this.shown }; }
 }
 const NONE = new Float32Array(48), GHOST_GLOW = new Float32Array(12), WIPERS = new Float32Array(24);

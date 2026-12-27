@@ -25,6 +25,7 @@ export interface Moment {
   /** seen with the driver's own eyes */ inside: boolean;
 }
 export interface Act {
+  /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };
   /** Put away anything left on the road on the previous run. */ reset?(): void;
   /** once per picture, before anybody asks for a part */ update(m: Moment): void;
   /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */
