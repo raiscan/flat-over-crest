@@ -1,6 +1,6 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
-import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
+import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
 
 const KEY = 'foc.v1.purse';
@@ -22,7 +22,7 @@ export class Purse {
 
   /** `golden`: has this car earned the golden sticker (src/game/carmedals.ts)? It is not for sale, and not lent */
   constructor(private readonly stages: readonly StageSpec[], private readonly medal: (stage: string) => Medal | null | undefined, private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly golden: (car: CarId) => boolean = () => false,
-    /** the cars that somebody has earned with platinum by now (`secrets`) */ private readonly earned: () => CarId[] = () => []) {
+    /** the cars that somebody has earned by now with platinum (`secrets`) and on the circuits (`circuitPrizes`) */ private readonly earned: () => CarId[] = () => []) {
     if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
     this.settle();
   }
@@ -32,7 +32,7 @@ export class Purse {
     let kept: { coins?: unknown; cups?: Record<string, unknown>; things?: unknown; fresh?: unknown; given?: unknown } | null = null;
     try { const text = this.storage().getItem(KEY); if (text === this.known) return text !== null; this.known = text; kept = JSON.parse(text ?? 'null'); } catch { /* A new purse, then. */ }
     if (!kept || typeof kept !== 'object') return false;
-    this.coins = whole(kept.coins); this.given = whole(kept.given);
+    this.coins = whole(kept.coins); this.given = whole(kept.given); this.dots = whole((kept as { dots?: unknown }).dots, 99);
     for (const id of CUPS) this.cups[id] = whole(kept.cups?.[id], 3) as Grade;
     this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t) || WON.has(t) && t.startsWith('car:')) : []);
     this.fresh = Array.isArray(kept.fresh) ? CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.owns(`car:${id}`)) : [];
@@ -61,6 +61,8 @@ export class Purse {
   readonly lend = TRYING ? (): void => this.earn(100) : undefined;
   /** and the cars that no coins can buy; each comes with its curtain, as if it had been won */
   readonly spoil = TRYING ? (): void => { for (const car of CARS) if (WON.has(`car:${car}`) && !CAR_SPEC[car].soon && !this.owns(`car:${car}`)) this.give(car); } : undefined;
+  /** finals won in the car that gets a spot for each (`dots` in CAR_SPEC) */ dots = 0;
+  dot(): void { this.open(); this.dots++; this.save(); }
   /** coins from the career */
   earn(coins: number): void { this.open(); this.coins += coins; this.save(); }
   /** a car that comes with the career: it waits behind the curtain like the others */
@@ -79,7 +81,7 @@ export class Purse {
       if (comes) { this.things.add(thing!); this.fresh.push(comes); }
       if (better || comes) won.push({ id, grade, coins, car: comes });
     }
-    for (const car of this.earned()) if (!this.things.has(`car:${car}`) && !CAR_SPEC[car].soon) { this.things.add(`car:${car}`); this.fresh.push(car); won.push({ id: SECRET, grade: 3, coins: 0, car }); }
+    for (const car of this.earned()) if (!this.things.has(`car:${car}`) && !CAR_SPEC[car].soon) { this.things.add(`car:${car}`); this.fresh.push(car); won.push({ id: CAR_SPEC[car].cross ? CROSS : SECRET, grade: 3, coins: 0, car }); }
     this.save();
     return won;
   }
@@ -132,12 +134,12 @@ export class Purse {
   }
 
   reset(): void {
-    this.coins = START; this.fresh = []; this.things.clear(); this.given = 0;
+    this.dots = 0; this.coins = START; this.fresh = []; this.things.clear(); this.given = 0;
     for (const id of CUPS) this.cups[id] = 0;
     this.save();
   }
 
   private save(): void {
-    try { const text = JSON.stringify({ coins: this.coins, cups: this.cups, things: [...this.things], fresh: this.fresh, given: this.given }); this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
+    try { const text = JSON.stringify({ coins: this.coins, cups: this.cups, things: [...this.things], fresh: this.fresh, given: this.given, ...(this.dots && { dots: this.dots }) }); this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
   }
 }

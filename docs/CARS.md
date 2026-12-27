@@ -35,6 +35,9 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 - `glass`, `lamps`, `lamps_glass`, `underbody`, `flap_FL` … `flap_RR`
 - `wobble_<anything>`: stands on a spring and swings against every push, up to 23 degrees either way (a cone on the roof, a frog on the dashboard); its origin is its foot
 - a blade that comes up at 75 mph, or when the left stick or L is pressed (`spoiler` on the Teatime; `src/gfx/popup.ts` moves it, `src/sim/aero.ts` decides): lies flush in the model; `popup` in `car.json` names the node, how far it rises (metres) and how much it leans (radians), and `pops` in `CAR_SPEC` says that the car has one. What it is worth to the driving stands under `aero` in `src/sim/tuning.ts`. On a crash it hangs on with the `bootlid`
+- `parcel_1`, `parcel_2` … and `turnip_1` …: what lies loose on the car (`src/gfx/cargo.ts`), its origin in the middle of its foot. Parcels come off one after the other the more the car is knocked about, turnips hop and get lost now and then. For the eye only
+- the Ladybird (`dots` in `CAR_SPEC`) gets a black spot on its paint for every final that is won in it; the game finds the places by itself (`src/gfx/dots.ts`), on roof, lids, wings and tail
+- a material `lamp_roof`: shines while the car is in front of all the others on a circuit
 - `fan`, or `fan_L` and `fan_R`: turn about an axis along the car; `turbo_L`, `turbo_R` turn with the engine; `key` only trembles. Not faster than about 25 radians a second, or the blades seem to stand still
 - `canopy`, or doors that swing up: `scissor` in `car.json` names the part, its pivot, axis and angle and what it carries, and `doors` in `CAR_SPEC` says that the car has some; the garage shows them
 - `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`)
@@ -83,7 +86,7 @@ A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `sr
 ## 3. How to go about it
 
 1. **Copy the workshop of the car nearest to yours** and change it: `art/car_a` is a rounded saloon, `art/car_b` a square one, `art/car_c` a big soft coupé,
-   `art/car_d` a flat wedge with its engine in the middle, `art/car_r` the first of three whose whole body is one smooth formula (`art/shell/README.md`). Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
+   `art/car_d` a flat wedge with its engine in the middle, `art/car_r` the first of three whose whole body is one smooth formula (`art/shell/README.md`). The seven rallycross cars share a workshop on top of that, with one plain racing cabin for all: `art/rx/README.md`. Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
 2. **The shape first, nothing else.** Side, front, rear, plan and three-quarter views in plain clay and with zebra stripes, compared with what you know of
    the real thing: roof height to length, glass to body, wheels to body, overhangs, how far the arches stand out. The usual failure is a toy: too tall, too soft,
    wheels too small, panels without tension.

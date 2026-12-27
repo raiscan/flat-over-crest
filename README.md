@@ -11,6 +11,7 @@ co-driver calling the corners. It's a hobby project, made for fun.
 | ![Cherry blossom over a mountain road](assets/ui/stages/sakura-1.webp) | ![A river of lava beside a black road](assets/ui/stages/lava-1.webp) |
 | ![Evening light on the savanna](assets/ui/stages/savanna-1.webp) | ![Fairy lights in a snowy wood](assets/ui/stages/noel-1.webp) |
 | ![A red road and white gum trees](assets/ui/stages/outback-1.webp) | ![Through the ford in a dust storm](assets/ui/stages/outback-2.webp) |
+| ![Five cars under a volcano](assets/ui/stages/kettle-1.webp) | ![Five cars round a Christmas tree at night](assets/ui/stages/globe-1.webp) |
 
 Those pictures are the game itself, taken with its own photo mode.
 
@@ -18,10 +19,13 @@ Those pictures are the game itself, taken with its own photo mode.
   a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom,
   red dust with kangaroos;
   and fifteen miles once round an island, flat out between stone walls, by day, in a golden evening, or behind somebody you want to catch.
+- **Rallycross:** six circuits of a kilometre, five cars side by side, a heat for the grid and a final for the medal. Once in every race everybody has to take the joker, a longer way round:
+  through a duck pond, over crocodiles, in at one door of Santa's workshop and out of the other, or straight across the track.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
-- **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
+- **Twenty-five cars** with their own cabins, engines and ways of driving: five from the start, the others to win or to buy, a farm tractor, an ice-cream van, a taxi, a market truck full of turnips and a monster truck with horns among them.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
 - **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like.
+- **The RXWC:** the same for the circuits. Every final has to be won. Whoever finishes one of the two may take its cars to the other.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 - **Real cars**, if you like: every engine and gearbox as the car it salutes had it, with the weight where it belongs, and then some are slow.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.

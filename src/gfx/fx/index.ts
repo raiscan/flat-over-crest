@@ -96,7 +96,7 @@ class Fx implements Effects {
   own: OwnAir | null = null; private lent: Tools;
   private puffs: Puffs; private specks: Specks; private weather: Weather; private stones: Stones; readonly tracks: Tracks; readonly lens: Lens; readonly aurora: AuroraLayer; get dust() { return this.puffs; } private hitWater = 0; private hitMud = 0;
   private place: OldPlace = 'glen'; private air: AirLook = AIRS.glen_mist; private pal: Palette = PALETTES.glen; private veils = 1; private ground: Ground | null = null;
-  private seed = 0x2f6e2b1; private owe = new Float32Array(296); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+  private seed = 0x2f6e2b1; private owe = new Float32Array(296 + 3 * 64); /** where in there the car being worked on keeps its fractions: ours, the other one, our load, theirs; after them what a place has of its own (`lent`) */ private desk = 0; private hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   private reel = -1; private trail: [number, number, number] = [0, 0, 0]; private spec: PuffSpec = { size: 0.4, grow: 3, life: 7, drag: 1.6, lift: 0.2, thick: 1.5, r: 0.5, g: 0.5, b: 0.5, kind: 0 };
   /** tops of the chimneys where somebody has the stove on */ private chimneys: Vec3[] = [];
   /** switches for looking at one thing at a time */
@@ -137,7 +137,7 @@ class Fx implements Effects {
       if (car && this.car.up) this.stacks(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
-      if (other) this.guest(other, scene.camera.pos, dt, now);
+      if (other) this.guest(other, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64);
       if (this.show.weather) this.fall(scene, dt, now);
       this.own?.update(this.lent, scene, dt, now, this.air.wind * 5);
     }
@@ -157,9 +157,9 @@ class Fx implements Effects {
   }
 
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
-  private guest(o: RivalFrame, eye: Vec3, dt: number, now: number) {
+  private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
     if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
-    this.desk = 64; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed) this.drag(this.guestTowed, 192, dt, now); } for (const e of o.events) this.event(e, o.car, now);
+    this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); } for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
 
@@ -448,7 +448,7 @@ class Fx implements Effects {
     }
     // and on the car: roof, bonnet, boot
     const car = scene.car;
-    if (car && !this.car.rear) for (let n = this.due(41, rain * 260, dt, 12); n > 0; n--) {
+    if (car && !((this.car.rear?.[0] ?? 0) > 0.5)) for (let n = this.due(41, rain * 260, dt, 12); n > 0; n--) {
       const u = this.rnd(), lz = -1.9 + 3.8 * u, ly = lz > -0.75 && lz < 1.15 ? 1.36 : lz <= -0.75 ? 0.93 : 1.0, p = turn(car.quat, this.sym() * 0.68, ly, lz);
       const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2];
       this.specks.add(now, SPECK.Drop, x, y, z, car.vel[0] + this.sym() * 0.7, car.vel[1] + 0.6 + this.rnd() * 0.8, car.vel[2] + this.sym() * 0.7, y - 2, 0.0012, 0.16, 2.5, 1, 1, 1, water[0], water[1], water[2], this.rnd());

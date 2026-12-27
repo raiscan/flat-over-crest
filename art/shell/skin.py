@@ -97,11 +97,16 @@ def net(F, y0, y1, half, z0, z1, h=0.012):
     a, b, c, d = (P[Q[:, i]] for i in range(4)); short = np.linalg.norm(a - c, axis=1) <= np.linalg.norm(b - d, axis=1); T = np.concatenate([np.where(short[:, None], Q[:, [0, 1, 2]], Q[:, [0, 1, 3]]), np.where(short[:, None], Q[:, [0, 2, 3]], Q[:, [1, 2, 3]])]); return P, T
 
 
+EXACT = [False]                                                             # find the place of a cut by halving instead of by a straight line: closes shut lines with sharp corners (the rallycross cars; the others were made without)
 def cut(P, T, L, g, F=None, eps=2e-4):
     """splits every triangle along g(points) = 0. L: one label per triangle, handed on. Returns P, T, L and for every triangle whether it lies where g < 0"""
     v = g(P); v = np.where(np.abs(v) < eps, 0.0, v); s = np.sign(v).astype(int); S = s[T]; hit = (S.min(1) < 0) & (S.max(1) > 0); out, lab = [T[~hit]], [L[~hit]]; t, l = T[hit], L[hit]
     if len(t):
-        E = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); x = s[E[:, 0]] * s[E[:, 1]] < 0; key, inv = np.unique(E[x], axis=0, return_inverse=True); a, b = key.T; k = (v[a] / (v[a] - v[b]))[:, None]; new = P[a] + (P[b] - P[a]) * k; hold = (P[a, 0] == 0) & (P[b, 0] == 0)
+        E = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1); x = s[E[:, 0]] * s[E[:, 1]] < 0; key, inv = np.unique(E[x], axis=0, return_inverse=True); a, b = key.T; k = v[a] / (v[a] - v[b])
+        if EXACT[0]:
+            lo, hi, sa = np.zeros(len(a)), np.ones(len(a)), np.sign(v[a])
+            for _ in range(12): w = np.sign(g(P[a] + (P[b] - P[a]) * k[:, None])) == sa; lo, hi = np.where(w, k, lo), np.where(w, hi, k); k = (lo + hi) / 2
+        k = k[:, None]; new = P[a] + (P[b] - P[a]) * k; hold = (P[a, 0] == 0) & (P[b, 0] == 0)
         if F is not None: new = settle(F, new, 2, hold)
         at = np.full(len(E), -1); at[x] = len(P) + inv.ravel(); at = at.reshape(3, -1).T; P = np.concatenate([P, new]); many = (at >= 0).sum(1)
         for r in range(3):                                                  # turned so that the odd corner (or the corner on the line) comes first

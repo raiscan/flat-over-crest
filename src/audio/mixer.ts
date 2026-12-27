@@ -42,6 +42,13 @@ const carSound: Record<CarId, CarSound> = {
   midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2, fans: [690, 1.043, 0.05] },
   gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
   peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },
+  biscuit: { cabinHz: 2250, cabinTail: 0.6, tail: 0.96, body: 1.12, outsideHz: 8600, free: true, lever: 1.26 },
+  flatpack: { cabinHz: 1180, cabinTail: 0.72, tail: 1.06, body: 0.98, outsideHz: 6600, lever: 0.92 },
+  cricket: { cabinHz: 7000, cabinTail: 0.8, tail: 0.92, body: 1, outsideHz: 10500, free: true, ground: 1.15, lever: 1.35 },
+  turnip: { cabinHz: 2000, cabinTail: 0.68, tail: 0.96, body: 1.1, outsideHz: 8200, lever: 1.2 },
+  ladybird: { cabinHz: 1700, cabinTail: 0.7, tail: 1, body: 1.04, outsideHz: 7800, free: true, lever: 1.02 },
+  cabbage: { cabinHz: 1900, cabinTail: 0.8, tail: 1.05, body: 1.04, outsideHz: 7400, lever: 0.84 },
+  moonster: { cabinHz: 4800, cabinTail: 0.86, tail: 1.12, body: 1, outsideHz: 9000, free: true, lever: 0.66 },
 };
 
 
@@ -75,7 +82,7 @@ export class RallyAudio {
   private readonly engineInput = engineInput();
   private readonly engineReady: Promise<void>;
   private engine?: Engine;
-  private other?: OtherCar;
+  private readonly rivals: OtherCar[] = [];
   private carId: CarId = 'vesper'; private hornKind: HornKind = 'own';
   private real = false; private own: OwnEngine | null = null;
   private acoustics = carSound.vesper;
@@ -236,7 +243,7 @@ export class RallyAudio {
     this.automate(this.world.gain, menu || frame.paused ? 0 : 1, time, 0.066);
     if (menu || frame.paused) {
       this.horn.release(time); if (!this.standing) this.servo(0, 0, time);
-      this.other?.hush(time);
+      for (const r of this.rivals) r.hush(time);
       this.previousMode = mode;
       return;
     }
@@ -313,8 +320,7 @@ export class RallyAudio {
       this.automate(second.level, loud * (cockpit ? 0.4 : 0.6), time, 0.1);
       this.automate(second.rate, faint + (full - faint) * loud, time, 0.1);
     }
-    if (frame.rival && this.deckReady) this.others().update(frame.rival, frame, time, this.real);
-    else this.other?.hush(time);
+    const field = (frame.rival ? 1 : 0) + (frame.others?.length ?? 0); for (let i = 0; i < Math.max(field, this.rivals.length); i++) if (i < field && this.deckReady) this.others(i).update(i ? frame.others![i - 1]! : frame.rival!, frame, time, this.real); else this.rivals[i]?.hush(time);
     if (this.previousMode === 'menu' && speed < 2 && car.rpm < 1500 && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
     this.previousMode = mode;
@@ -354,8 +360,8 @@ export class RallyAudio {
   }
 
   /** the other player's car makes its sounds only once there is one */
-  private others(): OtherCar {
-    return this.other ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
+  private others(i: number): OtherCar {
+    return this.rivals[i] ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
       (buffer, target) => this.startLoop(buffer, target),
       (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate));
   }
@@ -593,7 +599,7 @@ export class RallyAudio {
 
   /** how hard it has banged in the exhaust since the last call, 0 to about 1: ours, or the other player's */
   bang(other = false): number {
-    if (other) return this.other?.bang() ?? 0;
+    if (other) return this.rivals[0]?.bang() ?? 0;
     const { fire } = this; this.fire = 0; return fire;
   }
 

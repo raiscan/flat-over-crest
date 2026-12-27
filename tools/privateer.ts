@@ -13,6 +13,7 @@ import { Privateer, van, type Kind, type Toll } from '../src/game/privateer.ts';
 import { LEVELS, ROADS } from '../src/shared/career.ts';
 import { Rng } from '../src/shared/rng.ts';
 import { LINES, bodyOf, lineOf } from '../src/shared/privateer/cars.ts';
+import { crossTable } from '../src/shared/privateer/calendar.ts';
 import { CLASSES, checks, delivered, levelFor, passMark, table, wage, type Leaving } from '../src/shared/privateer/events.ts';
 import { FAULTS, TROUBLE, repairPrice, type Ills } from '../src/shared/privateer/faults.ts';
 import { gain, ill, mile, newFit, troubles, type Motor } from '../src/shared/privateer/motor.ts';
@@ -23,9 +24,13 @@ import { FULL, GROUPS, steps, type GroupId } from '../src/shared/privateer/parts
 import { createBot } from '../src/sim/index.ts';
 import { bench, createOwned, tuned, type Build } from '../src/sim/workshop.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
+import { HEAT } from '../src/stage/circuit.ts';
 import { makePlan } from '../src/stage/plan.ts';
+import { TRACKS } from '../src/stage/stages.ts';
 
-const args = process.argv.slice(2), has = (n: string) => args.includes('--' + n), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 || !args[i + 1] || args[i + 1]!.startsWith('--') ? d : args[i + 1]!; }, short = (r: StageSpec) => r.id.slice(14), find = (id: string) => ROADS.find(r => short(r) === id)!;
+const ALL: readonly StageSpec[] = [...ROADS, ...TRACKS];
+const args = process.argv.slice(2), has = (n: string) => args.includes('--' + n), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 || !args[i + 1] || args[i + 1]!.startsWith('--') ? d : args[i + 1]!; }, short = (r: StageSpec) => r.id.replace('random-career-', ''), find = (id: string) => ALL.find(r => short(r) === id)!;
+/** seconds for the longer way, once in a race on a circuit */ const JOKER = 4.4;
 /** the parts that can be seen on the clock */ const TIMED = ['engine', 'gearbox', 'diffs', 'suspension', 'body', 'tyres'] as const;
 const build = (b: Pick<Build, 'id' | 'parts' | 'ills'>): Build => ({ ...b, side: 1, fit: newFit() }), r2 = (x: number) => Math.round(x * 100) / 100, pad = (x: string | number, n: number) => String(x).padStart(n);
 
@@ -45,18 +50,18 @@ async function drive(spec: StageSpec, m: Build, skill: number, flat = false) {
 
 if (has('one')) {
   const spec = find(opt('one', '')), test = LEVELS.flatMap(l => l.tests).find(t => t.road.id === spec.id), out: number[] = []; let best = 0;
-  for (const [i, c] of CLASSES.entries()) { const r = await drive(spec, build(c.ref), 1); out.push(r2(r.time)); if (test && LEVELS[i]!.tests.includes(test)) best = test.goal === 'speed' ? r.top : test.goal === 'jump' ? (await drive(spec, build(c.ref), 1, true)).far : 0; }
+  for (const [i, c] of CLASSES.entries()) { const r = await drive(spec, build(c.ref), 1), { road: { length, lap } } = (await road(spec)).stage; out.push(r2(lap ? (r.time + JOKER) * lap / length : r.time)); if (test && LEVELS[i]!.tests.includes(test)) best = test.goal === 'speed' ? r.top : test.goal === 'jump' ? (await drive(spec, build(c.ref), 1, true)).far : 0; }
   console.log(JSON.stringify([spec.id, out, test?.id, Math.round(best * 10) / 10]));
 } else if (has('times')) {
-  const some = opt('times', '').split(',').filter(Boolean), todo = some.length ? some : ROADS.map(short), rows = new Map<string, number[]>(Object.entries(REF).map(([k, v]) => [k, [...v]])), best: Record<string, number> = { ...BEST }; let off = 0;
+  const some = opt('times', '').split(',').filter(Boolean), todo = some.length ? some : ALL.map(short), rows = new Map<string, number[]>(Object.entries(REF).map(([k, v]) => [k, [...v]])), best: Record<string, number> = { ...BEST }; let off = 0;
   await Promise.all(Array.from({ length: Number(opt('jobs', '3')) }, async () => { for (let id = todo.shift(); id; id = todo.shift()) { const p = Bun.spawn(['bun', '--smol', import.meta.path, '--one', id], { stdout: 'pipe', stderr: 'inherit' }), [key, times, test, far] = JSON.parse(await new Response(p.stdout).text()) as [string, number[], string | undefined, number], was = rows.get(key);
     if (!was || times.some((t, i) => Math.abs(t - was[i]!) > 0.011) || far && Math.abs(far - (best[test!] ?? 0)) > 0.11) off++; rows.set(key, times); if (far) best[test!] = far; console.log(id.padEnd(5), times.map(t => pad(t.toFixed(2), 8)).join(''), far || ''); } }));
-  if (!has('check')) writeFileSync(new URL('../src/shared/privateer/pace.ts', import.meta.url), `/** How long the best (our bot) needs on every road with the reference car of each class, Novice to World, and how far or how fast it gets where a test asks for that. Written by tools/privateer.ts --times */
+  if (!has('check')) writeFileSync(new URL('../src/shared/privateer/pace.ts', import.meta.url), `/** How long the best (our bot) needs on every road, and for a lap of every circuit, with the reference car of each class, Novice to World, and how far or how fast it gets where a test asks for that. Written by tools/privateer.ts --times */
 export const REF: Record<string, readonly number[]> = {
-${ROADS.map(r => `  '${r.id}': [${rows.get(r.id)!.join(', ')}],`).join('\n')}
+${ALL.map(r => `  '${r.id}': [${rows.get(r.id)!.join(', ')}],`).join('\n')}
 };
 export const BEST: Record<string, number> = { ${Object.entries(best).map(([k, v]) => `${k}: ${v}`).join(', ')} };
-`); console.log(off ? `${off} of ${some.length || ROADS.length} have changed` : 'all the same'); if (off && has('check')) process.exit(1);
+`); console.log(off ? `${off} of ${some.length || ALL.length} have changed` : 'all the same'); if (off && has('check')) process.exit(1);
 } else if (has('cars')) {
   console.log('car      parts      kW     kg  shift  0-100  100-0');
   for (const id of Object.keys(LINES) as (keyof typeof LINES)[]) for (const [n, parts] of Object.entries({ dealer: {}, club: CLASSES[1]!.ref.parts, national: CLASSES[2]!.ref.parts, international: CLASSES[3]!.ref.parts, works: FULL })) { const b = bench(build({ id, parts, ills: {} })); console.log(id.padEnd(8), n.slice(0, 5).padEnd(6), pad(b.power.toFixed(0), 6), pad(b.weight.toFixed(0), 6), pad(b.shift.toFixed(2), 6), pad(b.sprint.toFixed(1), 6), pad(b.stop.toFixed(1), 6)); }
@@ -98,10 +103,10 @@ ${Object.keys(LINES).filter(id => rows.has(id)).map(id => `  ${id}: ${JSON.strin
   const N = Number(opt('careers', '20')), LIMIT = 40;
   const mean = (a: number[]) => { const q = a.filter(Number.isFinite).sort((x, y) => x - y); return q.length <= a.length / 2 ? '   -  ' : pad(q[Math.floor(a.length / 2)]!.toFixed(1), 6); };
   const MARKS = { first: 'first rally', better: 'better banger', car: 'a club car', club: 'Club', ready: 'rally-ready', national: 'National', modern: 'modern car', international: 'Internat.', world: 'World', full: 'full machine', won: 'World Cup won' } as const;
-  if (!one) console.log(`median of ${N} careers: hours of play / rallies and sprints driven\n${'driver'.padEnd(20)} ${Object.values(MARKS).map(t => t.padStart(14)).join('')}   ice-cream  tests   \u00a3 an hour`);
+  if (!one) console.log(`median of ${N} careers: hours of play / rallies and sprints driven\n${'driver'.padEnd(20)} ${Object.values(MARKS).map(t => t.padStart(14)).join('')}   ice-cream  tests  rallycross   \u00a3 an hour`);
   if (!one) { const todo = DRIVERS.map((_, i) => String(i)), out: string[] = []; await Promise.all(Array.from({ length: Number(opt('jobs', '3')) }, async () => { for (let i = todo.pop(); i; i = todo.pop()) out[Number(i)] = await new Response(Bun.spawn(['bun', '--smol', import.meta.path, ...args, '--driver', i, '--lose', JSON.stringify(lose)], { stdout: 'pipe', stderr: 'inherit' }).stdout).text(); })); console.log(out.join('').trimEnd()); }
   for (const d of one ? [DRIVERS[Number(one)]!] : []) {
-    const marks: Record<string, [number, number][]> = {}; let rounds = 0, tests = 0, pay: number[] = [];
+    const marks: Record<string, [number, number][]> = {}; let rounds = 0, tests = 0, crosses = 0, pay: number[] = [];
     for (let n = 0; n < N; n++) {
       const rng = new Rng(n * 31 + 7, 5), p = new Privateer(() => ({ getItem: () => null, setItem: () => {} }), () => rng.next()), hit: Record<string, [number, number]> = {}; p.begin(); let hours = 0, events = 0, rallies = 0, km = 0; const mark = (k: string) => { hit[k] ??= [hours, rallies]; };
       const practice = () => d.to + (d.from - d.to) * Math.exp(-km / 60);
@@ -132,23 +137,24 @@ ${Object.keys(LINES).filter(id => rows.has(id)).map(id => `  ${id}: ${JSON.strin
         }
         if (hit.full && hit.won) break;
         // what next: a test that can be passed, then the rally that opens the next class, then whatever pays best by the minute, then Mr Frost
-        const fair = (kind: Kind, c: (typeof CLASSES)[number]) => { const roads = kind === 'sprint' ? [p.sprint.road] : levelFor(c).rally.roads, times = roads.map(r => REF[r.id]![4]! * speed(m!)), prizes = kind === 'sprint' ? p.sprint.prizes : c.prizes; let sum = 0; for (let s = 0; s < 4; s++) sum += prizes[table(c, n * 97 + events * 11 + s, roads, times).findIndex(r => r.who < 0)]! / 4; const pay = sum - p.fee(kind, c.id + 'r') - bill(m!, roads.reduce((s, r) => s + L(r), 0)); return { kind, id: kind === 'sprint' ? 'l' : c.id + 'r', pay, rate: pay / (times.reduce((s, x) => s + x + 25, 0) / 60 + 2.5 + (roads.length - 1) * 2) }; };
+        const fair = (kind: Kind, c: (typeof CLASSES)[number]) => { const roads = kind === 'sprint' ? [p.sprint.road] : levelFor(c).rally.roads, times = roads.map(r => REF[r.id]![4]! * speed(m!)), prizes = p.prizes(kind, c.id + 'r'); let sum = 0; for (let s = 0; s < 4; s++) sum += prizes[table(c, n * 97 + events * 11 + s, roads, times).findIndex(r => r.who < 0)]! / 4; const pay = sum - p.fee(kind, c.id + 'r') - bill(m!, roads.reduce((s, r) => s + L(r), 0)); return { kind, id: kind === 'sprint' ? 'l' : c.id + 'r', pay, rate: pay / (times.reduce((s, x) => s + x + 25, 0) / 60 + 2.5 + (roads.length - 1) * 2) }; };
+        const laps = () => { const { cls: c, road: r } = p.cross, lap = REF[r.id]![4]! * speed(m!), prizes = p.prizes('cross', 'l'); let sum = 0; for (let w = 0; w < 4; w++) sum += prizes[crossTable(c, n * 97 + events * 11 + w, p.week, r, 4, lap * 4).findIndex(x => x.who < 0)]! / 4; const pay = sum - p.fee('cross', 'l') - bill(m!, 7 * L(r)) * 1.5; return { kind: 'cross' as Kind, id: 'l', pay, rate: pay / ((lap * 7 + 50) / 60 + 4.5) }; };
         const test = m ? level.tests.find(t => !p.has(t.id) && (t.goal !== 'time' && t.goal !== 'stop' || REF[t.road.id]![4]! * speed(m) < passMark(cls, t) * 0.99)) : undefined; let kind: Kind = 'round', id = 'l';
         if (test && p.money > cls.test * 1.5 + 25) { kind = 'test'; id = test.id; } else if (m) {
-          const all = CLASSES.slice(0, p.open).filter(c => !p.bar('rally', c.id + 'r')).map(c => fair('rally', c)), top = all.find(x => x.id === level.rally.id); if (!p.bar('sprint', 'l')) all.push(fair('sprint', p.sprint.cls)); all.sort((x, y) => y.rate - x.rate); const go = top && p.signatures(cls) < 2 && (top.pay > -cls.entry * 0.7 || cls.id === 'l') && p.money > cls.entry * 2.5 ? top : all[0] && all[0].pay > 5 ? all[0] : null; if (go) ({ kind, id } = go);
+          const all = CLASSES.slice(0, p.open).filter(c => !p.bar('rally', c.id + 'r')).map(c => fair('rally', c)), top = all.find(x => x.id === level.rally.id); if (!p.bar('sprint', 'l')) all.push(fair('sprint', p.sprint.cls)); if (!p.bar('cross', 'l')) all.push(laps()); all.sort((x, y) => y.rate - x.rate); const go = top && p.signatures(cls) < 2 && (top.pay > -cls.entry * 0.7 || cls.id === 'l') && p.money > cls.entry * 2.5 ? top : all[0] && all[0].pay > 5 ? all[0] : null; if (go) ({ kind, id } = go);
         }
-        if (kind === 'round') rounds++; if (kind === 'test') tests++; if (kind === 'rally' || kind === 'sprint') rallies++;
+        if (kind === 'round') rounds++; if (kind === 'test') tests++; if (kind === 'rally' || kind === 'sprint' || kind === 'cross') rallies++; if (kind === 'cross') crosses++;
         if (kind === 'rally') mark('first'); const got = p.enter(kind, id); if (!got) throw new Error(`nothing to do: ${kind} ${id} ${p.money} ${p.bar(kind, id)}`); if (has('trace') && one === opt('of', '1') && n === 0 && events < Number(opt('trace', '60'))) console.log(events, hours.toFixed(2), `\u00a3${p.money}`, m ? `${m.id} ${(gauge(m)).toFixed(2)} ${troubles(m).join(',')} ${JSON.stringify(m.parts)}` : 'no car', kind, id); if ('found' in got) continue; events++;
         while (p.event) {
           const e = p.event, spec = p.drive()!; if (kind === 'round') { hours += (REF[spec.id]![0]! * 1.4 + 25) / 3600; p.finish({ time: REF[spec.id]![0]! * 1.4, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ills: {}, side: 1, metres: spec.length, spilt: (24 - d.tidy) / 0.55 * rng.range(0.5, 1.5), blame: {} }); break; }
-          const done = await run(e.motor, spec); if (test && kind === 'test') { const slow = Math.sqrt(mile(cls.ref.id, cls.ref.parts)[0]! / best / gauge(e.motor)); done.jump = passMark(cls, test) * rng.range(0.85, 1.4) * slow; done.speed = passMark(cls, test) * rng.range(0.92, 1.15) * slow; }
-          const res = p.finish(done, toll(e.motor, spec)); if (res?.rally && !res.rally.over) { hours += 2 / 60; for (const t of p.tasks.filter(q => 'fault' in q.job && ill(e.motor, q.job.fault) >= TROUBLE && !['body', 'lamp', 'exhaust'].includes(q.job.fault))) if (e.service!.spent + t.minutes <= cls.minutes && t.price < p.money * 0.5) p.service(t.job); }
+          const done = await run(e.motor, spec); if (kind === 'cross') { const n = e.times.length ? 4 : HEAT; hours += (n - 1) * done.time / 3600; done.time *= n; } if (test && kind === 'test') { const slow = Math.sqrt(mile(cls.ref.id, cls.ref.parts)[0]! / best / gauge(e.motor)); done.jump = passMark(cls, test) * rng.range(0.85, 1.4) * slow; done.speed = passMark(cls, test) * rng.range(0.92, 1.15) * slow; }
+          const res = p.finish(done, toll(e.motor, kind === 'cross' ? { ...spec, length: spec.length * (e.times.length ? 4 : HEAT) } : spec)); if (res?.rally && !res.rally.over) { hours += 2 / 60; for (const t of p.tasks.filter(q => 'fault' in q.job && ill(e.motor, q.job.fault) >= TROUBLE && !['body', 'lamp', 'exhaust'].includes(q.job.fault))) if (e.service!.spent + t.minutes <= cls.minutes && t.price < p.money * 0.5) p.service(t.job); }
           if (res?.rally?.over && kind === 'rally' && cls.id === 'w' && res.cls.id === 'w' && res.rally.place === 1) mark('won');
         }
       }
       for (const k of Object.keys(MARKS)) (marks[k] ??= []).push(hit[k] ?? [Infinity, Infinity]); pay.push((p.sums.prizes ?? 0) / hours);
     }
-    console.log(d.name.padEnd(20), Object.keys(MARKS).map(k => `${mean(marks[k]!.map(x => x[0])).trim()} / ${mean(marks[k]!.map(x => x[1])).trim().replace('.0', '')}`.padStart(14)).join(''), pad((rounds / N).toFixed(1), 11), pad((tests / N).toFixed(0), 6), pad((pay.reduce((a, b) => a + b, 0) / N).toFixed(0), 11));
+    console.log(d.name.padEnd(20), Object.keys(MARKS).map(k => `${mean(marks[k]!.map(x => x[0])).trim()} / ${mean(marks[k]!.map(x => x[1])).trim().replace('.0', '')}`.padStart(14)).join(''), pad((rounds / N).toFixed(1), 11), pad((tests / N).toFixed(0), 6), pad((crosses / N).toFixed(0), 12), pad((pay.reduce((a, b) => a + b, 0) / N).toFixed(0), 11));
   }
 } else console.log('bun tools/privateer.ts --times | --cars | --wear | --careers');
 

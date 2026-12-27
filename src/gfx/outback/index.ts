@@ -37,7 +37,7 @@ export class Outback implements Extra {
   /** how far it is on its way: -1 not yet, 0..1 out over the road, 1..2 back again, 3 gone */ private flown = -1; private flights = 0; private last = 0; private aim = 0;
   /** how near it is; the strokes of its arms are in the recording (art/place_outback/sound.py) */ loud = 0;
   private devils: { x: number; z: number; y: number; seed: number }[] = []; private animals: Animals | null = null; private steps = new Float32Array(0); private ground: Ground | null = null; private readonly half: Turn = [0, 0, 0, 1]; private readonly whole: Turn = [0, 0, 0, 1];
-  constructor(private r: Renderer) { this.p = compileSurface(r.g, surface); }
+  constructor(private r: Renderer, /** what the small whirls are made of */ private readonly red: Vec3 = PUFF, /** how many of them wander about; without a number as many as the weather wants */ private readonly whirls?: number) { this.p = compileSurface(r.g, surface); }
   readonly air: OwnAir = { update: (o, scene, dt, now) => this.dust(o, scene, dt, now) };
 
   async load(stage: StageData, ground: Ground) {
@@ -48,7 +48,7 @@ export class Outback implements Extra {
       const i = Math.max(0, Math.min(road.count - 1, Math.round(b.s - road.s0))), psi = road.psi[i]; this.o = [road.x[i], road.y[i], road.z[i]]; this.dir = [-Math.sin(psi), -Math.cos(psi)]; this.side = Math.sign(b.d) || 1; this.s0 = b.s; this.stick = add(uploadPart(g, boomerangPart()), 0.8, b.x, -500, b.z, 0, 260);
     }
     // whirls of dust stand and wander on the open ground; in the storm there are more of them
-    for (let n = 0, t = 0; t < 200 && n < (stage.spec.look === 'outback_dust' ? 5 : 3); t++) { const s = road.length * rng.range(0.08, 0.95), i = Math.round(s - road.s0), d = (rng.chance(0.5) ? 1 : -1) * rng.range(26, 75), x = road.x[i] + Math.cos(road.psi[i]) * d, z = road.z[i] - Math.sin(road.psi[i]) * d; if (this.devils.some(q => Math.hypot(q.x - x, q.z - z) < 300)) continue; this.devils.push({ x, z, y: ground.height(x, z), seed: rng.next() * 100 }); n++; }
+    for (let n = 0, t = 0; t < 200 && n < (this.whirls ?? (stage.spec.look === 'outback_dust' ? 5 : 3)); t++) { const s = road.length * rng.range(0.08, 0.95), i = Math.round(s - road.s0), d = (rng.chance(0.5) ? 1 : -1) * rng.range(26, 75), x = road.x[i] + Math.cos(road.psi[i]) * d, z = road.z[i] - Math.sin(road.psi[i]) * d; if (this.devils.some(q => Math.hypot(q.x - x, q.z - z) < 300)) continue; this.devils.push({ x, z, y: ground.height(x, z), seed: rng.next() * 100 }); n++; }
     this.animals = this.r.things.find((t): t is Animals => 'herds' in t) ?? null; this.steps = new Float32Array(this.animals?.all.length ?? 0); this.flown = -1; this.last = 0; this.loud = 0;
   }
   unload() { for (const m of new Set(this.pieces.map(p => p.mesh))) this.r.g.freeMesh(m); this.pieces.length = this.wheels.length = this.devils.length = 0; this.stick = null; this.animals = null; this.ground = null; this.loud = 0; this.seen.fill(0); }
@@ -77,7 +77,7 @@ export class Outback implements Extra {
     const e = scene.camera.pos, d2 = (stick.x - e[0]) ** 2 + (stick.y - e[1]) ** 2 + (stick.z - e[2]) ** 2; this.loud = Math.min(1, 1.2 / (1 + d2 / 260));
   }
   private dust(o: Tools, scene: SceneFrame, dt: number, now: number) {
-    const eye = scene.camera.pos, red: Vec3 = PUFF; let slot = 0;
+    const eye = scene.camera.pos, { red } = this; let slot = 0;
     for (const w of this.devils) {
       const at = slot++, x = w.x + 11 * Math.sin(now * 0.11 + w.seed) + 5 * Math.sin(now * 0.31 + w.seed * 2), z = w.z + 11 * Math.cos(now * 0.09 + w.seed * 3), far = Math.hypot(x - eye[0], z - eye[2]); if (far > 320) continue; const y = this.ground?.height(x, z) ?? w.y;
       for (let n = o.due(at, 30, dt, 3); n > 0; n--) { // thin at its foot, wide and torn at its head, and everything in it goes round

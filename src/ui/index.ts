@@ -3,7 +3,9 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
-import { CAR_SPEC, GARAGE, metalOf, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { WON } from '../shared/prizes.ts';
+import { instead, isCircuit, mayRace } from '../shared/rwc.ts';
+import { CAR_SPEC, GARAGE, metalOf, type CarId, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -31,6 +33,7 @@ import { SETUP_CSS, SetupScreen } from './setup.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
+import { TRACKS_CSS, TracksScreen } from './tracks.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
 import { TWO_CSS, TwoScreen } from './two.ts';
 
@@ -62,7 +65,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -111,12 +114,15 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     },
     look: () => look(),
     racing: () => stack.includes('pause'),
-    cars: () => (host.career.away ? host.career.cars() : GARAGE.filter(id => CAR_SPEC[id].fan ? host.purse.owns(`car:${id}`) : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')), // the old banger comes with the career; at the table of two there is every car
+    // on the way to a road only those that may go there; in the garage all of them
+    cars: () => (host.career.away ? host.career.cars() : stack.includes('ready') && plan ? garage().filter(id => mayRace(id, plan!.spec, doors())) : garage()),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
     arriving: true,
   };
+  const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 }), driven: { cross?: CarId; rally?: CarId } = {};
+  const garage = () => GARAGE.filter(id => WON.has(`car:${id}`) ? host.purse.owns(`car:${id}`) /* what can only be won is not in the window */ : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off'); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
@@ -134,7 +140,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { const { car } = plan = next; if (car && car !== host.getSettings().car) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => { plan = next; const now = host.getSettings().car, kind = isCircuit(next.spec) ? 'cross' : 'rally', other = kind === 'cross' ? 'rally' : 'cross'; const fits = mayRace(now, next.spec, doors()), car = next.car ?? (fits ? now : instead(driven[kind], next.spec, doors())); if (!fits) driven[other] = now; else driven[kind] = car; if (car !== now) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
@@ -142,7 +148,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const loading = new LoadingScreen(ctx);
   const results = new ResultsScreen(ctx, {
     next: spec => { prepare(drive(spec)); host.quit('ready'); },
-    season: () => { const next = rwcPlan(ctx); if (next) { prepare(next); host.quit('ready'); } else { unveil(); host.quit(); } },
+    season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
+    final: () => host.final(),
     replay: () => host.watchReplay(),
     retry: () => host.retry(),
     quit: () => host.quit(),
@@ -156,6 +163,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'who': return new WhoScreen(ctx);
       case 'menu': return new MainMenu(ctx);
       case 'race': return new RaceMenu(ctx);
+      case 'tracks': return new TracksScreen(ctx);
       case 'stages': return new StagesScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
@@ -168,6 +176,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'career': return new CareerScreen(ctx);
       case 'privateer': return new PrivateerScreen(ctx);
       case 'rwc': return new RwcScreen(ctx);
+      case 'rxwc': return new RwcScreen(ctx, 'rxwc');
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx);
@@ -196,7 +205,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   function show(next: UIScreen): void {
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
-    if ((next === 'menu' || next === 'race' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
+    if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
     if (next === 'menu' && !navigator.webdriver && !host.privateer.on && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus, and not for grown-ups
     const old = current;
     if (old) {
