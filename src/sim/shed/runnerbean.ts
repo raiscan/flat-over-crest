@@ -19,17 +19,21 @@ export const changes: Changes = {
 
 // shed: the mop comes up a third of the way round the dial. Metres the chair has slid across and back, and how high the shopping has jumped.
 export function antics(): Antics {
-  let down = false, left = 0, across = 0, back = 0, up = 0;
+  let down = false, waiting = false, left = 0, across = 0, back = 0, up = 0;
   return {
-    reset(car) { down = false; left = across = back = up = 0; car.shed = [1, 0, 0, 0]; },
+    // A rescue resets the machine. The driver may still have the button down.
+    reset(car) { waiting = false; left = across = back = up = 0; car.shed = [1, 0, 0, 0]; },
     hands(b, hands, events) {
       const { car, dt } = b, state = car.shed!;
-      if (hands.aero && !down && !left) {
+      if (hands.aero && !down) waiting = true;
+      down = !!hands.aero;
+      if (b.held) return; // save a tap at the lights for the first tick of the run
+      if (waiting && !left) {
         left = 6; events.push({ type: 'trick', what: 'mop', size: 1, pos: [...car.pos] });
       }
-      down = !!hands.aero;
+      waiting = false;
       if (left > 4 && !hands.brake && !hands.handbrake) hands.throttle = 1;
-      if (!b.held && left) {
+      if (left) {
         const before = left; left = Math.max(0, left - dt);
         if (before > 4 && left <= 4) events.push({ type: 'trick', what: 'twang', size: 1, pos: [...car.pos] });
       }

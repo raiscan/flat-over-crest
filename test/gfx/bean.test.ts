@@ -60,6 +60,26 @@ test('each rein follows its glove, pulls tight on the inside of the bend and pay
   }
 });
 
+test('both reins still run through their guides as the driver, bucket and bear leave their seats', async () => {
+  const act = actOf('runnerbean')!, car = vehicleState(), m: Moment = { car, dt: 0, events: [], inside: false, parked: false, time: 0, push: [0, 0, 0] };
+  const part = (name: string) => act.pose(name, [0, 0, 0, 1], [0, 0, 0])!;
+  const nodes = parseGLB(await Bun.file('assets/car/runnerbean/car.glb').arrayBuffer());
+  for (const s of [-1, 1]) {
+    const n = nodes.find(n => n.name === (s < 0 ? 'loopL' : 'loopR'))!;
+    const length = -Math.min(...n.parts[0]!.position.filter((_, i) => i % 3 === 1));
+    for (const back of [-.134, .241]) for (const way of [-1, 1]) {
+      car.handwheel = 3 * way; car.shed = [.2, .109 * way, back, 0]; act.update(m);
+      const load = ['crew_roof_head', 'bear', 'bucket'], rest = load.map(id => part(id).at[1]);
+      car.shed[3] = .32; act.update(m);
+      for (let j = 0; j < load.length; j++) expect(part(load[j]!).at[1] - rest[j]!).toBeGreaterThan(.23);
+      const cord = part(n.name), v = qturn(cord.q, [0, -1, 0]);
+      const d = [.676 * s - cord.at[0], 1.265 - cord.at[1], -.055 - cord.at[2]], reach = Math.hypot(...d);
+      expect(reach).toBeLessThan(length);
+      for (let j = 0; j < 3; j++) expect(v[j]! * reach).toBeCloseTo(d[j]!, 4);
+    }
+  }
+});
+
 test('the camera rides with the armchair and looks over the helmet from behind', () => {
   const { stage, ground, vehicle } = fixture(), car = vehicle('runnerbean').state, view = newCamera(), rig = new CameraRig(stage, ground, view);
   rig.setCar('runnerbean'); rig.update(car, 'cockpit', false, 0, 0);

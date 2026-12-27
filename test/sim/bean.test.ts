@@ -18,6 +18,21 @@ test('one long press puts the mop down once, catches the chair on the ropes and 
   car.place(0); expect(car.state.shed).toEqual([1, 0, 0, 0]);
 });
 
+test('over a crest the load floats above the roof, then settles after landing', () => {
+  const ramp = (s: number) => Math.max(0, Math.min(22, s - 20)) * .24;
+  const v = fixture(Surface.Tarmac, ramp).vehicle('runnerbean'), car = v.state, events: SimEvent[] = [];
+  v.place(0, 0, true, 28);
+  let rise = 0;
+  for (let i = 0; i < 240; i++) {
+    v.step(dt, gas(.75), events);
+    if (car.airTime > .1) rise = Math.max(rise, car.shed![3]);
+  }
+  expect(rise).toBeGreaterThan(.2);
+  expect(events.some(e => e.type === 'land')).toBe(true);
+  expect(car.shed![3]).toBe(0);
+  expect(car.wheels.every(w => w.contact)).toBe(true);
+});
+
 for (const way of [-1, 1]) test('one front tyre, a rear wheel in the air, a slide, two heaves and away again, turning ' + (way < 0 ? 'left' : 'right'), () => {
   const v = fixture(Surface.Tarmac).vehicle('royal'), car = v.state, e: SimEvent[] = [];
   v.place(0, 0, true, 20); v.setAids(LEVELS.strong);
@@ -47,3 +62,21 @@ test('leaning before the bend holds the van up, pressing on the door gets it up 
   expect(v.state.shed![3]).toBe(0); expect(v.state.shed![0]).toBeLessThan(.2);
   expect(e.filter(event => event.type === 'trick').map(event => event.what)).toEqual(['lean', 'tip', 'right']);
 });
+
+for (const [id, trick] of [['runnerbean', 'mop'], ['royal', 'lean']] as const) {
+  test(id + ' saves a tap at the lights for the first racing tick', () => {
+    const v = fixture().vehicle(id), events: SimEvent[] = [];
+    v.setHeld(true); run(v, 6, gas(0)); run(v, 1, { ...gas(0), aero: true }, events); run(v, 53, gas(0), events);
+    expect(events.some(e => e.type === 'trick')).toBe(false);
+    v.setHeld(false); run(v, 1, gas(0), events);
+    expect(events.filter(e => e.type === 'trick').map(e => e.what)).toEqual([trick]);
+  });
+
+  test(id + ' waits for a fresh press after a rescue', () => {
+    const v = fixture().vehicle(id), events: SimEvent[] = [], press = { ...gas(.2), aero: true };
+    run(v, 54, press, events); v.place(2, 0, false); run(v, 60, press, events);
+    expect(events.filter(e => e.type === 'trick').map(e => e.what)).toEqual([trick]);
+    run(v, 1, gas(.2)); run(v, 1, press, events);
+    expect(events.filter(e => e.type === 'trick').map(e => e.what)).toEqual([trick, trick]);
+  });
+}

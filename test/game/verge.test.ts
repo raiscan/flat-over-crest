@@ -64,3 +64,15 @@ test('a barrier, tree or crowd sends the van elsewhere. A circuit uses only the 
   stage.colliders.segments = new Float32Array();
   stage.props.push({ type: 'crowd', x, y: 0, z, s: bay.s, d: bay.d, yaw: 0 }); look();
 });
+
+test('if the approach is walled in, both vans wait on separate clear stretches beyond the walls', () => {
+  const { stage, ground } = fixture();
+  stage.road.lap = 500;
+  stage.colliders.segments = new Float32Array([-4, 0, -4, -230, .25, 1, Hit.Wall, 4, 0, 4, -230, .25, 1, Hit.Wall]);
+  for (let run = 1; run <= 24; run++) {
+    const { bays } = new Verge(stage, ground, run);
+    expect(bays).toHaveLength(2);
+    expect(bays.every(v => v.s > 230 && v.s < 500 && Math.abs(v.d) > 3)).toBe(true);
+    expect(Math.abs(bays[0].s - bays[1].s)).toBeGreaterThan(60);
+  }
+});
