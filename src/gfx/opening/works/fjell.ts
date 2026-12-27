@@ -75,15 +75,15 @@ function drift(k: Bench) {
     for (let j=0;j<6;j++) {
       const h = .653+j*.201;
       const cut = width*(j%2?.32:.63), shade = j%2?0xdeeff7:powder;
-      const l = u-width/2;
-      k.board(l+cut*.5,h,z-.081,cut,.2,.314,shade,k.small?0:.02);
-      k.board(l+cut+(width-cut)*.5,h,z-.081,width-cut,.2,.305,shade,k.small?0:.014);
+      const l = u-width/2, tall = s>0 && j===5 ? .137 : .2;
+      k.board(l+cut*.5,h,z-.081,cut,tall,.314,shade,k.small?0:.02);
+      k.board(l+cut+(width-cut)*.5,h,z-.081,width-cut,tall,.305,shade,k.small?0:.014);
     }
     if (!k.small) for (let j=0;j<7;j++) {
       const h = .093+.062*sin(j*5);
-      k.cylinder(u-width*.445+width*.143*j,1.84-h,z+.075,.004,h,ice,5,.025);
+      k.cylinder(u-width*.445+width*.143*j,(s>0?1.791:1.84)-h,z+.075,.004,h,ice,5,.025);
     }
-    for (let j=0;j<5;j++) k.puff(u+width*(j-2)/5,1.842,z-.123,.135,.074+.043*sin(j*2),powder);
+    for (let j=0;j<5;j++) k.puff(u+width*(j-2)/5,1.842,z-(s>0?.265:.123),.135,.074+.043*sin(j*2),powder);
   }
   for (let j=0;j<4;j++) {
     const u = x+1.35-.091*j, w = z+.037+j*.077;
@@ -105,12 +105,18 @@ function drift(k: Bench) {
   k.board(centre,.812,z-.143,.143,1.424,.103,sky);
   k.disc(centre,axle,z,.041,.415,NICKEL,12);
   k.disc(centre,axle,z-.107,.109,.061,black,16);
-  // Receiving shelf on the far side of the lift.
+  // Keep the last course of ice and the snow behind the four landing marks.
+  k.board(x+1.021,1.793,z-.081,.265,.068,.296,powder,.013);
   k.board(x+.581,1.796,z,.581,.058,.26,red);
-  k.box(x+.581,1.851,z,.588,.005,.243,powder);
+  k.box(x+.581,1.851,z,.582,.005,.243,sky);
+  for (const mark of [.35,.431,.583,.7,.824]) k.box(x+mark,1.851,z,.006,.0057,.225,cream);
   for (let i=0;i<7;i++) k.box(x+.322+i*.084,1.801,z+.133,.039,.042,.008,cream);
   k.board(x+.88,1.793,z,.039,.137,.253,sky);
   k.board(x+.574,1.805,z-.127,.613,.111,.016,BLUE);
+  if (!k.small) for (const u of [x+.355,x+.805]) {
+    k.rod([u,1.705,z+.076],[u,1.802,z+.118],.012,BLUE);
+    k.bolt(u,1.706,z+.081,.019,GOLD);
+  }
   for (const u of [x-.273,x+.269]) k.cylinder(u,2.06,z-.06,.031,.058,glow(0xff9933),10);
 }
 

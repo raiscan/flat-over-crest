@@ -27,10 +27,10 @@ function course(k: Bench) {
       const u = s<0?-.306:.143, width = s<0?.063:.264, depth = s<0?.226:.427;
       k.board(u,.088,0,width,.465,depth,wood(0x91391a),.016);
       k.board(u,.437,0,width+.01,.078,depth+.008,red);
-      k.board(u,.512,0,width+.021,.054,depth+.022,GOLD);
+      k.board(u,.512,0,width+.021,.075,depth+.022,GOLD);
     }
   });
-  turned(k,0,0,0,red,[[.562,.349],[.58,.38],[.607,.372]],k.small?16:40);
+  turned(k,0,0,0,red,[[.582,.349],[.591,.38],[.607,.372]],k.small?16:40);
   k.cylinder(0,.593,0,.386,.022,GOLD);
   k.cylinder(0,.612,0,.38,.022,dark);
   k.cylinder(0,.633,0,.349,.013,snow);
@@ -44,7 +44,7 @@ function course(k: Bench) {
     k.box(0,.646,.323,.061,.012,.024,red);
     if (!k.small) {
       k.box(-.053,.652,lane,.043,.003,.01,snow);
-      k.at(0,.586,.379,'z',PI/4,()=>k.box(0,-.01,0,.02,.02,.008,GOLD));
+      k.at(0,.59,.379,'z',PI/4,()=>k.box(0,-.01,0,.02,.02,.008,GOLD));
     }
   });
   for (let j=0;j<6;j++) for (let i=0;i<2;i++)
