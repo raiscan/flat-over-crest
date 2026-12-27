@@ -1,9 +1,13 @@
 import { expect, test } from 'bun:test';
+import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { fixture } from '../sim/fixture.ts';
+import { qturn } from '../../src/gfx/car.ts';
+import { LOWER } from '../../src/gfx/shed/crew.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 
-for (const id of ['royal'] as const) test(id + ' seats its crew at every distance and leaves the seats empty when parked', async () => {
+for (const id of ['royal', 'runnerbean'] as const) test(id + ' seats its crew at every distance and leaves the seats empty when parked', async () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, dt: 0, events: [], inside: false, parked: false, time: 0, push: [0, 0, 0] };
   for (const lod of ['', '_lod1', '_lod2']) {
     const nodes = parseGLB(await Bun.file('assets/car/' + id + '/car' + lod + '.glb').arrayBuffer()), crew = nodes.filter(n => n.name.startsWith('crew_'));
@@ -14,7 +18,7 @@ for (const id of ['royal'] as const) test(id + ' seats its crew at every distanc
       expect(p.position.every(Number.isFinite) && p.normal.every(Number.isFinite), n.name).toBe(true);
     }
     for (const lean of [-1, 0, 1]) {
-      m.parked = false; car.shed = [.2, lean, .42 * lean, lean]; act.update(m);
+      m.parked = false; car.shed = id === 'royal' ? [.2, lean, .42 * lean, lean] : [.2, .086 * lean, .21, .235]; act.update(m);
       for (const n of crew) {
         const pose = act.pose(n.name, n.rotation, n.translation);
         expect(pose, n.name).toBeTruthy();
@@ -30,4 +34,38 @@ for (const id of ['royal'] as const) test(id + ' seats its crew at every distanc
       expect(nodes.filter(n => n.name.startsWith('wheel_') && n.parts.some(p => p.material === 'tyre'))).toHaveLength(3);
     }
   }
+});
+
+test('each rein follows its glove, pulls tight on the inside of the bend and pays out on the outside', () => {
+  const act = actOf('runnerbean')!, car = vehicleState(), m: Moment = { car, dt: 0, events: [], inside: true, parked: false, time: 0, push: [0, 0, 0] };
+  const part = (name: string) => act.pose(name, [0, 0, 0, 1], [0, 0, 0])!;
+  for (const way of [1, -1]) {
+    car.handwheel = 2.9 * way; car.shed = [.18, .08 * way, .136, .14]; act.update(m);
+    expect(part('crew_roof_head')).toBeNull(); expect(part('crew_reader_head')).toBeTruthy();
+    for (const s of [-1, 1]) {
+      const side = s < 0 ? 'L' : 'R', grip = part('crew_roof_sleeve_' + side), upper = part('rein' + side), lower = part('loop' + side);
+      const palm = qturn(grip.q, [0, -LOWER, 0]), end = qturn(upper.q, [0, -.677, 0]);
+      for (let i = 0; i < 3; i++) {
+        expect(upper.at[i]).toBeCloseTo(grip.at[i] + palm[i], 4);
+        expect(lower.at[i]).toBeCloseTo(upper.at[i] + end[i], 4);
+      }
+      const straight = upper.q.reduce((a, v, i) => a + v * lower.q[i], 0);
+      if (s * way < 0) expect(straight).toBeCloseTo(1, 4);
+      else expect(straight).toBeLessThan(.991);
+    }
+    expect(part('mop').at[1]).toBeLessThan(1.05);
+    car.shed[0] = .57; car.brake = 1; act.update(m);
+    expect(part('broom').at[1]).toBeLessThan(1.05);
+    expect(part('mop').at[1]).toBeGreaterThan(1.2);
+  }
+});
+
+test('the camera rides with the armchair and looks over the helmet from behind', () => {
+  const { stage, ground, vehicle } = fixture(), car = vehicle('runnerbean').state, view = newCamera(), rig = new CameraRig(stage, ground, view);
+  rig.setCar('runnerbean'); rig.update(car, 'cockpit', false, 0, 0);
+  const z = view.pos[2]; expect(view.pos[1] - car.pos[1]).toBeGreaterThan(2.4);
+  car.shed![2] = .18; rig.update(car, 'cockpit', false, 0, .016);
+  expect(view.pos[2] - z).toBeGreaterThan(.15);
+  rig.update(car, 'chase', false, 0, 0);
+  expect(view.pos[1] - car.pos[1]).toBeGreaterThan(3.8);
 });

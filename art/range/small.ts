@@ -21,7 +21,7 @@ interface Drawing {
 
 function wheels(p: Press, id: Id) {
   const { track, radius: r, tyre: w, wheelbase } = CAR_SPEC[id], axle = wheelbase / 2;
-  const n = p.count(36, 20, 10), far = p.lod === 2, fine = !p.lod, van = id === 'royal';
+  const n = p.count(36, id === 'royal' ? 20 : 14, id === 'royal' ? 10 : 8), far = p.lod === 2, fine = !p.lod, van = id === 'royal';
   const pan = 'underbody';
   p.box(pan, pan, [0, .24, van ? .32 : 0], [.998, .186, van ? 1.78 : 2.75]);
   p.box(pan, pan, [0, .287, 0], [1.356, .176, 1.156]);
@@ -38,7 +38,7 @@ function wheels(p: Press, id: Id) {
       p.node(name, a);
       // The two hubs at the nose of the van are opposite faces of one wheel.
       if (!single || s < 0) {
-        const tyre = far ? [[-1, .54], [-1, .86], [-.67, 1], [.67, 1], [1, .86], [1, .54]] :
+        const tyre = far ? [[-1, .54], [-1, .86], [-.67, 1], [.67, 1], [1, .86], [1, .54]] : !fine && !van ? [[-.89, .54], [-1, .8], [-.8, .97], [0, 1], [.8, .97], [1, .8], [.89, .54]] :
           [[-.89, .54], [-1, .68], [-1, .82], [-.89, .93], [-.67, .977], [0, fine ? .978 : 1], [.67, .977], [.89, .93], [1, .82], [1, .68], [.89, .54]];
         p.lathe(name, 'tyre', a, axis, tyre.map(([x, y]) => [x * w, y * r]), n, (_, u, v) => [1 - u, v / (tyre.length - 1)]);
         if (fine) for (const t of steps(32, 0, PI * 2).slice(1)) for (const k of sides) {
@@ -49,6 +49,10 @@ function wheels(p: Press, id: Id) {
       }
       const rim = (m: string, profile: number[][]) => p.lathe(name, m, a, axis, profile.map(([x, y]) => [x * w, y * r]), n);
       if (far) rim('rim', [[.92, .57], [.88, .001]]);
+      else if (!fine && !van) {
+        rim('rim', [[-.95, .56], [.98, .56], [1, .49], [.8, .4], [.9, .2]]);
+        rim(chrome, [[.86, .24], [1.12, .206], [1.23, .001]]);
+      }
       else {
         rim('rim', [[-.95, .56], [.98, .56], [1, .53], [.91, .495], [.58, .47], [.54, .39]]);
         rim(dark, [[.32, .47], [.32, .01]]);
@@ -75,7 +79,7 @@ function wheels(p: Press, id: Id) {
 function coachwork(p: Press, d: Drawing) {
   const { nose, tail, foot, brow, peak, back, jamb, top, belt, crown } = d, spec = CAR_SPEC[d.id], van = d.id === 'royal';
   const fine = !p.lod, far = p.lod === 2, axle = spec.wheelbase / 2, r = spec.radius + .069;
-  const sill = .192, cut = p.count(20, 10, 6), U = steps(cut, -1, 1), F = nose + .085, B = tail - .085;
+  const sill = .192, cut = p.count(20, van ? 10 : 8, van ? 6 : 4), U = steps(cut, -1, 1), F = nose + .085, B = tail - .085;
   const waist = (z: number) => belt + .017 * z - (van ? .129 : .073) * Math.max(0, foot - z) ** 2;
   const width = (z: number) => spec.size[0] / 2 - (van ? .007 : .037) - (van ? .19 : .103) * Math.max(0, -z - .64) ** 2 - .094 * Math.max(0, z - back) ** 2;
   function flank(s: number, z: number, y: number): V {
