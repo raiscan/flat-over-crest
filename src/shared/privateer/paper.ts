@@ -59,9 +59,14 @@ const BEFORE: Partial<Record<PrivateCar, number>> = {
   biscuit: 1900, flatpack: 2400, cricket: 7800, turnip: 1250, ladybird: 1650, cabbage: 1750, moonster: 48000, curvy: 2800, passe: 1850, blur: 8700, chaperone: 3200,
 };
 export const markedDown = (m: Motor) => (BEFORE[m.id] ?? 0) > lineOf(m.id).price;
+// Only the last space grew between the village paper, the first dealer and the next four.
+// Freeze those lists in draw order. The last preview already wrote the id in every column.
+const CROSS: PrivateCar[] = ['biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'];
+const EXTRA = { village: [], first: [...CROSS, 'chaperone'], four: [...CROSS, 'curvy', 'passe', 'blur', 'chaperone'] } satisfies Record<string, PrivateCar[]>;
+export type Paper = keyof typeof EXTRA | 'trade' | 'current';
 /** `reach`: about as much as the reader could pay. Far dearer cars are rare, but there is always something to dream of */
-export function printPaper(seed: number, week: number, reach: number, old = false, last?: PrivateCar): Ad[] {
-  const price = (id: PrivateCar) => old ? BEFORE[id] ?? lineOf(id).price : lineOf(id).price;
+export function printPaper(seed: number, week: number, reach: number, edition: Paper = 'current', last?: PrivateCar): Ad[] {
+  const price = (id: PrivateCar) => edition !== 'current' ? BEFORE[id] ?? lineOf(id).price : lineOf(id).price;
   const rng = new Rng(hash32(seed, week), 7), stock = forSale(), all = stock.filter(id => firstEdition.has(id)), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
   const count = rng.int(4, 6), plenty = Math.max(1200, reach) * 1.6, dream = rng.pick([...rest].sort((a, b) => price(b) - price(a)).slice(0, 4));
   // always a banger that anybody can pay
@@ -76,14 +81,14 @@ export function printPaper(seed: number, week: number, reach: number, old = fals
   }
   for (let i = ads.length - 1; i > 0; i--) { const j = rng.int(0, i); [ads[i], ads[j]] = [ads[j]!, ads[i]!]; }
   if (ads.length < 6 && week > 2 && rng.chance(0.6)) {
-    const more = stock.filter(id => !firstEdition.has(id));
+    const more = edition === 'trade' || edition === 'current' ? stock.filter(id => !firstEdition.has(id)) : EXTRA[edition];
     if (more.length) {
       const drawn = rng.pick(more), id = last && more.includes(last) ? last : drawn;
       ads.push(advert(find(id, rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken, price(id)));
     }
   }
   // Resolve the last two figures after the draw. Saved bids still refer to the same columns and prices.
-  for (const ad of ads) readClock(ad.motor, seed, week);
+  if (edition !== 'village' && edition !== 'first') for (const ad of ads) readClock(ad.motor, seed, week);
   return ads;
 }
 

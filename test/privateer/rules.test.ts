@@ -202,7 +202,7 @@ test('one cannot live on the paper alone: whoever only buys and sells has a hobb
     const rng = new Rng(n * 131 + 5, 9), p = new Privateer(() => ({ getItem: () => null, setItem: () => {} }), () => rng.next()), paid = new Map<Motor, number>(); p.begin();
     for (let w = 0; w < 80; w++) {
       for (const m of [...p.motors]) { const c = p.callerFor(m); if (c && c.sum > paid.get(m)! && (c.sum > worth(m) * 0.85 || p.week - m.since! > 8)) p.accept(m); }
-      for (const [i, a] of p.ads.entries()) if (!a.gone && p.motors.length < ROOM && worth(a.motor) * 0.9 > a.ask * 0.85 * 1.15) { p.offer(i, Math.round(a.ask * 0.85)); if (!a.gone && worth(a.motor) * 0.9 > a.ask * 1.15 && p.buy(i)) { paid.set(a.motor, a.ask); p.advertise(a.motor); } }
+      for (const [i, a] of p.ads.entries()) if (!a.gone && p.motors.length < ROOM && worth(a.motor) * 0.9 > a.ask * 0.85 * 1.15) { p.offer(i, Math.round(a.ask * 0.85)); if (!a.gone && worth(a.motor) * 0.9 > a.ask * 1.15 && p.buy(i)) { paid.set(p.motor!, a.ask); p.advertise(p.motor!); } }
       (p as unknown as { turn(): void }).turn();
     } ends.push(p.wealth);
   } ends.sort((a, b) => a - b); expect(ends[20]!).toBeWithin(START, 8000); expect(ends[36]!).toBeLessThan(25000);
