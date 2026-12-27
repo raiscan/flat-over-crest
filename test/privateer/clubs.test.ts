@@ -52,7 +52,7 @@ test('a final that somebody missed, because their car did not load, counts and i
     while (!p.weekend().cross) p.week++;
     p.enter('cross', 'l'); p.finish(road, bill); p.finish({ ...road, table: [you, ...rivals.map(row)] }, bill);
   }
-  expect(p.cabinet.cross?.rounds.map(r => r.length)).toEqual([5, 4]);
+  expect(p.cabinet.cross?.rounds.map(r => r.length)).toEqual([5, 4]); expect(p.diary.at(-1)?.text).toContain('1st of four.');
   const q = read(); expect(q.cabinet).toEqual(p.cabinet); expect(nextRound(q.cabinet.cross)).toBe(2);
   expect(standings('cross', q.cabinet.cross).find(r => r.who === 3)?.points).toBe(standings('cross', { rounds: [q.cabinet.cross!.rounds[0]!], won: 0 }).find(r => r.who === 3)?.points);
 });
