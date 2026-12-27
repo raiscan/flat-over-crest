@@ -22,7 +22,7 @@ const nothing: Toll = { ills: {}, side: 1, metres: 0, spilt: 0, blame: {} };
 const car = (id: Wired['id'], year: number): Wired => ({ id, year, fitted: [], set: {} });
 
 describe('the tables', () => {
-  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(!CAR_SPEC[id].fan); expect(Object.keys(LINES).sort()).toEqual([...RALLY_CARS].sort()); expect(readMotor({ id: 'gale', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
+  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(!CAR_SPEC[id].fan && !CAR_SPEC[id].cross); expect(Object.keys(LINES).sort()).toEqual([...RALLY_CARS].sort()); expect(readMotor({ id: 'gale', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
   test('every road of the career has a time for every class, quicker from class to class, and every test its examiner', () => {
     for (const r of ROADS) { const t = REF[r.id]!; expect(t).toHaveLength(5); expect(t[4]!).toBeLessThan(t[0]!); } for (const l of LEVELS) for (const t of l.tests) { expect(EXAM[t.id]).toBeDefined(); if (t.goal === 'jump' || t.goal === 'speed') expect(BEST[t.id]).toBeGreaterThan(5); }
   });
@@ -66,13 +66,15 @@ describe('the others', () => {
   test('a pass mark can be reached, and is not given away', () => { for (const [i, c] of CLASSES.entries()) for (const t of LEVELS[i]!.tests) if (t.goal === 'time') { const pace = REF[t.road.id]![i]!; expect(passMark(c, t)).toBeGreaterThan(pace * 1.1); expect(passMark(c, t)).toBeLessThan(pace * 1.6 + 1.5); } });
 });
 
+/** waits for the weekend of that rally: the calendar has one only now and then */
+const rally = (p: Privateer, id = 'lr') => { while (p.bar('rally', id) === 'date') p.week++; return p.enter('rally', id); };
 describe('the save', () => {
   test('writes under one key of its own and comes back as it was', () => {
     const { p, s } = career(); p.inspect(0); p.offer(1, p.ads[1]!.floor); const i = p.ads.findIndex(a => a.ask <= CHEAP); expect(p.buy(i)).toBe(true); p.advertise(p.motor!); p.enter('test', 'l1'); p.finish({ time: 20, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { ...p.motor!.ills, radiator: 0.6 } });
     expect([...s.all.keys()]).toEqual(['foc.v1.privateer']); const q = new Privateer(() => s); for (const k of ['money', 'week', 'motors', 'ads', 'shelf', 'diary', 'chosen', 'best', 'on'] as const) expect(q[k]).toEqual(p[k] as never); expect(q.has('l1')).toBe(true); expect(q.callerFor(q.motor!)).toEqual(p.callerFor(p.motor!));
   });
   test('a rally is still there after the page was closed, with its minutes', () => {
-    const { p, s } = career(); p.buy(p.ads.findIndex(a => a.ask <= CHEAP)); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 99, speed: 99, flicks: 9 }, nothing); } p.money = 500; expect(p.enter('rally', 'lr')).toEqual(LEVELS[0]!.rally.roads[0]!); p.drive(); p.finish({ time: 70, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { discs: 0.9 } });
+    const { p, s } = career(); p.buy(p.ads.findIndex(a => a.ask <= CHEAP)); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 99, speed: 99, flicks: 9 }, nothing); } p.money = 500; expect(rally(p)).toEqual(LEVELS[0]!.rally.roads[0]!); p.drive(); p.finish({ time: 70, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { discs: 0.9 } });
     const t = p.tasks.find(q => q.job.kind === 'mend' && q.job.fault === 'discs')!; expect(p.service(t.job)).toBe(true); const q = new Privateer(() => s); expect(q.event!.times).toEqual(p.event!.times); expect(q.event!.service).toEqual(p.event!.service); expect(q.road!.id).toBe(LEVELS[0]!.rally.roads[1]!.id); expect(q.event!.motor).toBe(q.motor!);
   });
   test('a browser that has no room left to save: the game goes on in memory, and nothing older comes back', () => {
@@ -124,9 +126,9 @@ describe('the rules', () => {
     expect(r.bill).toEqual([{ fault: 'radiator', was: 0, is: 0.7, blame: { by: 'a rock', at: 200, much: 0.7 }, price: repairPrice(m.id, 'radiator', 0.7) }]);
   });
   test('a week is over when something has been driven to its end. Whoever goes home early has lost the entry, and finds the same paper', () => {
-    const { p, m } = rich(); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); } const { week } = p, asks = p.ads.map(a => a.ask); expect(week).toBe(5);
+    const { p, m } = rich(); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); } expect(p.week).toBe(5); while (p.bar('rally', 'lr') === 'date') p.week++; const { week } = p, asks = p.ads.map(a => a.ask);
     for (const [kind, id] of [['round', 'l'], ['round', 'l'], ['test', 'l1'], ['sprint', 'l'], ['rally', 'lr']] as const) { const had = p.money, fee = p.fee(kind, id); expect(p.enter(kind, id)).toHaveProperty('id'); p.drive(); p.retire({ ...nothing, ills: { ...m.ills, lamp: 1 } }); expect(p.event).toBeNull(); expect([p.week, p.money]).toEqual([week, had - fee]); expect(p.ads.map(a => a.ask)).toEqual(asks); if (kind === 'round') expect(m.ills.lamp).toBeUndefined(); }
-    expect(m.ills.lamp).toBe(1); expect(p.diary.filter(e => e.text.includes('turned back'))).toHaveLength(1); p.enter('rally', 'lr'); p.drive(); p.finish({ time: 90, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); p.retire(); expect([p.event, p.week]).toEqual([null, week]); p.enter('round', 'l'); p.finish({ time: 90, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); expect(p.week).toBe(week + 1);
+    expect(m.ills.lamp).toBe(1); expect(p.diary.filter(e => e.text.includes('turned back'))).toHaveLength(1); rally(p); p.drive(); p.finish({ time: 90, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); p.retire(); expect([p.event, p.week]).toEqual([null, week]); p.enter('round', 'l'); p.finish({ time: 90, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); expect(p.week).toBe(week + 1);
   });
   test('whoever has rung wants the car that was in the paper, and not what is left of it', () => {
     const { p, m } = rich(), ring = () => { p.advertise(m); for (let i = 0; i < 40 && !p.callerFor(m); i++) { p.enter('round', 'l'); p.finish({ time: 90, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); } expect(p.callerFor(m)).toBeTruthy(); };
@@ -161,19 +163,19 @@ describe('the rules', () => {
   });
   test('two finished rallies open the next class, whatever the place', () => {
     const { p } = rich(); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); } expect(p.licensed(CLASSES[0]!)).toBe(true); expect(p.open).toBe(1); const slow = { time: 900, bumps: 0, jump: 0, speed: 0, flicks: 0 }; let last = null;
-    for (let n = 0; n < 2; n++) { p.enter('rally', 'lr'); for (let r = 0; r < 3; r++) { p.drive(); last = p.finish(slow, nothing); } } expect(last!.opened).toBe(CLASSES[1]!); expect(p.open).toBe(2); expect(last!.rally!.place).toBe(8); expect(last!.earned).toBeGreaterThan(0);
+    for (let n = 0; n < 2; n++) { rally(p); for (let r = 0; r < 3; r++) { p.drive(); last = p.finish(slow, nothing); } } expect(last!.opened).toBe(CLASSES[1]!); expect(p.open).toBe(2); expect(last!.rally!.place).toBe(8); expect(last!.earned).toBeGreaterThan(0);
   });
   test('what is said about a road in the service park is what the bill said, although the car rolls on behind the finish', () => {
     const { p } = rich(), run = { time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, live: Toll = { ...nothing, ills: { lamp: 1 }, blame: { lamp: { by: 'a tree', at: 400, much: 1 } } }; for (const { id } of LEVELS[0]!.tests) { p.enter('test', id); p.finish({ ...run, time: 5 }, nothing); }
-    p.enter('rally', 'lr'); p.drive(); const { bill } = p.finish(run, live)!; live.blame.lamp = { by: 'a tree', at: 1200, much: 1 }; expect(p.event).not.toBeNull(); expect(bill[0]!.blame!.at).toBe(400); expect(p.blame!.lamp!.at).toBe(400);
+    rally(p); p.drive(); const { bill } = p.finish(run, live)!; live.blame.lamp = { by: 'a tree', at: 1200, much: 1 }; expect(p.event).not.toBeNull(); expect(bill[0]!.blame!.at).toBe(400); expect(p.blame!.lamp!.at).toBe(400);
   });
   test('who wins, comes last or hits a tree twice running does not read the same about it', () => {
     for (const [time, ills] of [[20, {}], [400, {}], [60, { body: 1 }]] as const) {
       const { p, m } = rich(), run = { time, bumps: 0, jump: 0, speed: 0, flicks: 0 }, told: string[] = []; for (const { id } of LEVELS[0]!.tests) { p.enter('test', id); p.finish({ ...run, time: 5 }, nothing); }
-      for (let n = 0; n < 3; n++) { m.ills = {}; p.enter('rally', 'lr'); for (let r = 0; r < 3; r++) { p.drive(); p.finish(run, r === 2 ? { ...nothing, ills } : nothing); } told.push(p.news); } expect(told.every(Boolean)).toBe(true); expect(new Set(told).size).toBe(3);
+      for (let n = 0; n < 3; n++) { m.ills = {}; rally(p); for (let r = 0; r < 3; r++) { p.drive(); p.finish(run, r === 2 ? { ...nothing, ills } : nothing); } told.push(p.news); } expect(told.every(Boolean)).toBe(true); expect(new Set(told).size).toBe(3);
     }
   });
-  test('late out of the service park costs seconds, very late is not allowed', () => { const { p, m } = rich(); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); } p.enter('rally', 'lr'); p.drive(); p.finish({ time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: Object.fromEntries(FAULTS.map(f => [f, 1])) }); for (const t of tasks(m)) p.service(t.job); expect(p.late).toBeGreaterThan(0); expect(p.late).toBeLessThanOrEqual(150); });
+  test('late out of the service park costs seconds, very late is not allowed', () => { const { p, m } = rich(); for (const t of LEVELS[0]!.tests) { p.enter('test', t.id); p.finish({ time: 5, bumps: 0, jump: 0, speed: 0, flicks: 0 }, nothing); } rally(p); p.drive(); p.finish({ time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: Object.fromEntries(FAULTS.map(f => [f, 1])) }); for (const t of tasks(m)) p.service(t.job); expect(p.late).toBeGreaterThan(0); expect(p.late).toBeLessThanOrEqual(150); });
   test('a gentle round arrives, a wild one feeds the hedges', () => { const r = LEVELS[0]!.rally.roads[0]! as StageSpec; expect(delivered(0, 0, 50, r).arrived).toBe(CONES); expect(delivered(20, 3, 50, r).arrived).toBeLessThan(10); expect(delivered(999, 9, 999, r).arrived).toBe(0); expect(wage(0)).toBeGreaterThan(0); });
 });
 
@@ -210,14 +212,14 @@ describe('for those who come back', () => {
 
 test('the mantelpiece: every pound has a purpose, every car a photograph, and all of it is there again tomorrow', () => {
   const { p, s } = career(0.21), asks = p.ads.map(a => a.ask); p.buy(asks.indexOf(Math.min(...asks))); const m = p.motor!; p.money += 5000; for (const t of levelFor(CLASSES[0]!).tests) { p.enter('test', t.id); p.drive(); p.finish({ time: passMark(CLASSES[0]!, t) - 0.01, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 1609 }); } expect(p.news).toContain('Novice licence');
-  p.repairAll(m); p.fit(m, 'body'); p.enter('round', 'l'); p.drive(); p.finish({ time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 900 }); p.enter('rally', 'lr'); for (let i = 0; i < 3; i++) { p.drive(); p.finish({ time: 20, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { ...m.ills }, metres: 1609 }); }
+  p.repairAll(m); p.fit(m, 'body'); p.enter('round', 'l'); p.drive(); p.finish({ time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 900 }); rally(p); for (let i = 0; i < 3; i++) { p.drive(); p.finish({ time: 20, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { ...m.ills }, metres: 1609 }); }
   expect(p.news).toContain('Village Cup won by a'); expect(p.won.l).toBe(1); expect(p.best.l).toBe(1); expect(p.album[m.id]).toBeCloseTo(7, 5); expect(Object.keys(p.album)).toHaveLength(1); p.sell(m);
   expect(p.money).toBe(START + 5000 + Object.values(p.sums).reduce((a, b) => a + b, 0)); for (const k of ['prizes', 'wages'] as const) expect(p.sums[k]!).toBeGreaterThan(0); for (const k of ['fees', 'parts'] as const) expect(p.sums[k]!).toBeLessThan(0);
   const q = new Privateer(() => s, () => 0.5); expect([q.sums, q.album, q.won, q.news]).toEqual([p.sums, p.album, p.won, p.news]); q.begin(); expect([q.sums, q.album, q.won, q.news]).toEqual([{}, {}, {}, '']);
 });
 test('the patron of a class gives once, for the first time among the first three', () => {
   const { p } = career(0.3), given: number[] = []; p.motors = [readMotor({ id: 'pip', year: 1984 })!]; p.chosen = 0; p.money = 1000; for (const t of levelFor(CLASSES[0]!).tests) { p.enter('test', t.id); p.drive(); p.finish({ time: 5, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 900 }); }
-  for (const time of [400, 20, 20]) { p.money = 1000; expect(p.enter('rally', 'lr')).toBeTruthy(); for (let i = 0; i < 3; i++) { p.drive(); const r = p.finish({ time, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 1609 })!; if (i < 2) expect(r.rally!.patron).toBe(0); else { given.push(r.rally!.patron); expect(p.money).toBe(1000 - r.paid + r.earned); } } }
+  for (const time of [400, 20, 20]) { p.money = 1000; expect(rally(p)).toBeTruthy(); for (let i = 0; i < 3; i++) { p.drive(); const r = p.finish({ time, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, metres: 1609 })!; if (i < 2) expect(r.rally!.patron).toBe(0); else { given.push(r.rally!.patron); expect(p.money).toBe(1000 - r.paid + r.earned); } } }
   expect(given).toEqual([0, CLASSES[0]!.patron.sum, 0]);
 });
 test('what a part is worth on the clock: a table for every car, and nothing that is out of this world', () => {

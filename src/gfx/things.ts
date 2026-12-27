@@ -115,10 +115,10 @@ export function pieces(stage: StageData): Map<string, One[]> {
 
 export class Things implements Extra {
   private s: Scene | null = null; private programs: ReturnType<typeof compileSurface>; readonly lanterns: Lanterns; fallen: Fallen | null = null; private homely = 0; private turn = 0;
-  constructor(private r: Renderer) { this.programs = compileSurface(r.g, surface); this.lanterns = new Lanterns(r); }
+  constructor(private r: Renderer, /** whose things they are, where another place has borrowed them */ private readonly from?: PlaceId) { this.programs = compileSurface(r.g, surface); this.lanterns = new Lanterns(r); }
 
   async load(stage: StageData, _ground: Ground) {
-    const turn = ++this.turn, g = this.r.g, place: PlaceId = stage.spec.place, all = pieces(stage); this.lanterns.lamps = new Float32Array(0);
+    const turn = ++this.turn, g = this.r.g, place: PlaceId = this.from ?? stage.spec.place, all = pieces(stage); this.lanterns.lamps = new Float32Array(0);
     if (!all.size) return;
     const [nodes, colors, bumps] = await Promise.all([loadGLB(`props/${place}.glb`), fetchImage(`props/${place}_col.webp`), fetchImage(`props/${place}_nr.jpg`)]);
     const cut = (sheet: ImageBitmap) => Promise.all(Array.from({ length: 16 }, (_, i) => { const q = sheet.width / 4; return createImageBitmap(sheet, (i & 3) * q, (i >> 2) * q, q, q, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); }));

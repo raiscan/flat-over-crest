@@ -1,5 +1,5 @@
 import type { LookId, PlaceId, StageSpec } from '../contracts.ts';
-import { OPEN, RANDOM } from '../contracts.ts';
+import { CIRCUITS, OPEN, RANDOM, UNFINISHED } from '../contracts.ts';
 import { factsOf } from '../shared/places.ts';
 import { Rng, seedFromText } from '../shared/rng.ts';
 import { LATER, type OldPlace } from './places.ts';
@@ -22,6 +22,8 @@ export const EVERY: StageSpec[] = [
 ];
 /** the ones a player can choose */
 export const STAGES: StageSpec[] = EVERY.filter(s => OPEN.includes(s.place));
+/** the rallycross circuits, in the order in which they are driven */
+export const TRACKS: StageSpec[] = CIRCUITS.filter(p => !UNFINISHED.includes(p)).flatMap(p => EVERY.filter(s => s.place === p));
 /** those whose times the computer works out, for the road and for every car (tools/medals.ts): all but a lap, whose times somebody has thought of */
 export const MEASURED: StageSpec[] = STAGES.filter(s => !factsOf(s.place)?.lap);
 export const stageById = (id: string | undefined): StageSpec | undefined => EVERY.find(s => s.id === id);

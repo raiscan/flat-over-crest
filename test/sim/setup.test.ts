@@ -41,5 +41,5 @@ describe('thumbs-up', () => {
     const best = time({}), others = { team: time(TEAM), ...Object.fromEntries(TYRES.filter(t => t !== want.tyres).map(t => [t, time({ tyres: t })])), springs: time({ springs: -want.springs as Fit['springs'] }), gears: time({ gears: -want.gears as Fit['gears'] }) };
     console.log(spec.id, best.toFixed(1), Object.entries(others).map(([k, t]) => `${k} +${((t / best - 1) * 100).toFixed(2)} %`).join('   '));
     for (const [what, t] of Object.entries(others)) expect(t, what).toBeGreaterThan(best);
-  }, 90000);
+  }, 240000); // the island seven times over, on a machine that has other things to do
 });

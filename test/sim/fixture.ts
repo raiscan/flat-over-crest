@@ -1,6 +1,7 @@
 import { Surface, type CarId, type Ground, type RoadData, type StageData, type SurfaceId, type Controls,
   type SimEvent, type Vehicle } from '../../src/contracts';
 import { createVehicle } from '../../src/sim';
+import type { Tuning } from '../../src/sim/tuning';
 
 export const gas = (throttle = 1, steer = 0, brake = 0, handbrake = 0): Controls =>
   ({throttle, steer, brake, handbrake, shiftUp:false, shiftDown:false});
@@ -62,7 +63,7 @@ export function fixture(surface: SurfaceId = Surface.Gravel, elevation = (_s: nu
       return out;
     },
   };
-  return {stage,ground,vehicle:(id?: CarId)=>createVehicle(stage,ground,id)};
+  return {stage,ground,vehicle:(id?: CarId, fit?: Tuning)=>createVehicle(stage,ground,id,fit)};
 }
 
 export function run(v: Vehicle, frames: number, input: Controls, events: SimEvent[] = []) {

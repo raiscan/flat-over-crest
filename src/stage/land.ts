@@ -130,7 +130,7 @@ export function buildLand(spec: StageSpec): Land {
 
   // ---- the ground the road runs over, 8 m cells
   const nearHalf = Math.ceil((reach + 760) / 64) * 64, nn = (nearHalf * 2) / 8 + 1, near = new Grid(nn, 8, -nearHalf, -nearHalf), nk = new Float32Array(nn * nn), tmp = new Float32Array(nn * nn);
-  mid.smoothBlock(near.x0, near.z0, 8, nn, nn, near.h);
+  if (own && later?.sheer) for (let j = 0; j < nn; j++) for (let i = 0; i < nn; i++) near.h[j * nn + i] = shape.start(U(near.x0 + i * 8, near.z0 + j * 8), V(near.x0 + i * 8, near.z0 + j * 8)); else mid.smoothBlock(near.x0, near.z0, 8, nn, nn, near.h);
   const [fine, size] = P.fine;
   for (let j = 0; j < nn; j++) for (let i = 0; i < nn; i++) {
     const x = near.x0 + i * 8, z = near.z0 + j * 8, k = edge(near, i, j, 300), r = shape.rise(U(x, z), V(x, z)); nk[j * nn + i] = k;

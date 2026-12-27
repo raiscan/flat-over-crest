@@ -17,6 +17,10 @@ export const CUPS: readonly CupId[] = [...OPEN, 'all'];
 export const PRIZE: Partial<Record<CupId, CarId>> = { glen: 'fubuki', jarvi: 'oni', fjell: 'bock', col: 'lama', terra: 'dado', all: 'baram' };
 export const cupOf = (car: CarId): CupId | null => CUPS.find(id => PRIZE[id] === car) ?? null;
 
+/** the car that comes with the first won final on a circuit. Everybody has the one for the first circuit already */
+export const CIRCUIT_PRIZE: Readonly<Record<string, CarId>> = { moose: 'flatpack', croc: 'cricket', turnip: 'turnip', globe: 'ladybird', kettle: 'cabbage' };
+export const circuitPrizes = (tracks: readonly { id: string; place: string }[], medal: (stage: string) => Medal | null | undefined): CarId[] => tracks.flatMap(t => (medal(t.id) === 'gold' && CIRCUIT_PRIZE[t.place] ? [CIRCUIT_PRIZE[t.place]!] : []));
+
 /** coins for a finish, by medal, and for a new best time on top */
 export const PAY = [1, 2, 3, 5] as const, BEST = 1;
 /** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All of them in gold come to about what everything in the shop costs. The cars with the fans pay nothing: they are prizes themselves */
@@ -39,20 +43,21 @@ export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` |
 const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
 /** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, poo: 10, shark: 10, rainbow: 10 };
-/** Won, never bought, and lent to nobody: the cars with the fans. There are no stronger engines for them either */
-export const WON: ReadonlySet<string> = new Set<Thing>(CARS.filter(id => CAR_SPEC[id].fan).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
+/** Won, never bought, and lent to nobody: the cars with the fans, and the prize for the RXWC. There are no stronger engines for them either */
+const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster';
+export const WON: ReadonlySet<string> = new Set<Thing>(CARS.filter(never).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
 /** Two of the three nobody speaks of: one for platinum once round the island in a car without fans, one for platinum on every road there is, in any car. The third is what the Rally World Cup gives */
 export const secrets = (stages: readonly { id: string }[], real: (stage: string) => { platinum?: number; fair?: boolean } | null): CarId[] => { const lap = real('island-1'); return [...(lap?.platinum && lap.fair !== false ? ['midge' as const] : []), ...(stages.every(s => real(s.id)?.platinum) ? ['peregrine' as const] : [])]; };
 /** what such a prize is called where it is handed out */
-export const SECRET = 'A secret prize';
+export const SECRET = 'A secret prize', CROSS = 'Rallycross';
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
-  ['car:bogey', 20], ['car:citizen', 20], ['car:errand', 20], ['car:dripper', 20], ['car:teatime', 20], ['car:twostep', 20],
+  ['car:bogey', 20], ['car:citizen', 20], ['car:errand', 20], ['car:dripper', 20], ['car:teatime', 20], ['car:twostep', 20], ...Object.values(CIRCUIT_PRIZE).map(car => [`car:${car}`, 20] as const),
   ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
   ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
-  ...CARS.filter(car => !CAR_SPEC[car].fan).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
+  ...CARS.filter(car => !never(car)).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
 ]);
 
 /** what one run has brought, for the page after it */

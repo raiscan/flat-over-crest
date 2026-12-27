@@ -69,4 +69,4 @@ export class Noel implements Extra {
 }
 
 /** where smoke rises */
-export const chimneys = (props: readonly PropPlacement[]): Vec3[] => props.filter(p => p.type === 'house').map(p => { const [x, y, z] = HOUSES[(p.n ?? 0) % 3].smoke, c = Math.cos(p.yaw), k = Math.sin(p.yaw); return [p.x + c * x + k * z, p.y + y, p.z - k * x + c * z]; });
+export const chimneys = (props: readonly PropPlacement[]): Vec3[] => props.filter(p => p.type === 'house' || p.type === 'workshop').map(p => { const [x, y, z] = p.type === 'workshop' ? [2.6, 9.2, 3.4] : HOUSES[(p.n ?? 0) % 3].smoke, c = Math.cos(p.yaw), k = Math.sin(p.yaw); return [p.x + c * x + k * z, p.y + y, p.z - k * x + c * z]; });

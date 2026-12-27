@@ -53,6 +53,36 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { island_day: ['Clear day', 'sun'], island_gold: ['Golden evening', 'lowsun'] },
     surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: 1, echo: [0.8, 0.10, 1500], woods: 0.25, bed: 'coast', heard: { clip: 'coast-surf' }, lap: { roll: 25, ahead: 170, scrape: 0.14, medals: [610, 755, 1800], platinum: 540, dusk: 'island_gold' },
   },
+  soggy: {
+    name: 'Soggy Bottom', country: 'Rallycross', line: 'A muddy bowl with people all round. Mind the ducks.', cup: 'Soggy Cup',
+    looks: { soggy_day: ['Sun and mud', 'cloudsun'] },
+    surface: Surface.Tarmac, above: 40, tyres: 'gravel', springs: 1, gears: -1, echo: [0.3, 0.06, 1200], woods: 0.2, bed: 'glen',
+  },
+  moose: {
+    name: 'Moose Loop', country: 'Rallycross', line: 'The fastest one. Big jump, long bend, and a moose who looks on.', cup: 'Moose Cup',
+    looks: { moose_sun: ['Evening sun', 'lowsun'] },
+    surface: Surface.Tarmac, above: 110, tyres: 'gravel', springs: 1, gears: 1, echo: [0.5, 0.08, 1100], woods: 0.6, bed: 'jarvi',
+  },
+  croc: {
+    name: 'Croc Pit', country: 'Rallycross', line: 'Red dust and a wooden bridge. Who is yawning down there?', cup: 'Croc Cup',
+    looks: { croc_noon: ['Hot and dusty', 'sun'] },
+    surface: Surface.Tarmac, above: 290, tyres: 'gravel', springs: 1, gears: -1, echo: [0.35, 0.16, 1500], woods: 0.05, bed: 'outback',
+  },
+  turnip: {
+    name: 'Turnip Market', country: 'Rallycross', line: 'Round and round the market. Petals, lanterns and one big turnip.', cup: 'Turnip Cup',
+    looks: { turnip_spring: ['Cherry blossom', 'cloudsun'] },
+    surface: Surface.Tarmac, above: 540, tyres: 'gravel', springs: 1, gears: -1, echo: [0.4, 0.14, 1700], woods: 0.4, crowns: 0.6, bed: 'sakura', heard: { clip: 'sakura-bell' },
+  },
+  globe: {
+    name: 'Snow Globe', country: 'Rallycross', line: 'Round the biggest tree of all, and right through a workshop.', cup: 'Snow Cup',
+    looks: { globe_night: ['Snowy night', 'snow'] },
+    surface: Surface.Snow, above: 260, tyres: 'snow', springs: -1, gears: -1, echo: [0.4, 0.08, 1000], woods: 0.6, bed: 'noel', heard: { clip: 'noel-bells', rate: [0.96, 1] },
+  },
+  kettle: {
+    name: 'The Kettle', country: 'Rallycross', line: 'Round a hole full of fire. The joker crosses the road, so look out!', cup: 'Kettle Cup',
+    looks: { kettle_dusk: ['Nearly dark', 'lowsun'] },
+    surface: Surface.Tarmac, above: 130, tyres: 'gravel', springs: 1, gears: -1, echo: [0.5, 0.18, 1600], woods: 0.05, bed: 'lava', heard: { clip: 'rain', rate: [0.62, 0.92], tone: 5200 },
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

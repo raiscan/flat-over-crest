@@ -1,4 +1,4 @@
-/** How long the best (our bot) needs on every road with the reference car of each class, Novice to World, and how far or how fast it gets where a test asks for that. Written by tools/privateer.ts --times */
+/** How long the best (our bot) needs on every road, and for a lap of every circuit, with the reference car of each class, Novice to World, and how far or how fast it gets where a test asks for that. Written by tools/privateer.ts --times */
 export const REF: Record<string, readonly number[]> = {
   'random-career-l1': [26.59, 21.43, 20.65, 20.27, 19.79],
   'random-career-l2': [33.84, 27.79, 27.05, 26.72, 26.2],
@@ -39,5 +39,11 @@ export const REF: Record<string, readonly number[]> = {
   'random-career-wr3': [148.43, 127.5, 125.59, 113.13, 112.31],
   'random-career-wr4': [174.43, 154.18, 151.37, 141.83, 140.03],
   'random-career-wr5': [170.48, 147.17, 144.77, 144.63, 143.03],
+  'soggy-1': [65.65, 57.93, 57.13, 56.04, 55.35],
+  'moose-1': [62.81, 54.62, 53.71, 52.74, 51.97],
+  'croc-1': [67.72, 60.35, 59.86, 58.35, 57.51],
+  'turnip-1': [68.11, 61.12, 60.36, 58.89, 58.17],
+  'globe-1': [104.92, 70.53, 69.32, 63.44, 63.01],
+  'kettle-1': [64.47, 57.76, 57.06, 55.46, 54.68],
 };
 export const BEST: Record<string, number> = { c4: 21, i1: 41.7, i2: 50.1, w3: 42.3 };
