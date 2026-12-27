@@ -275,7 +275,7 @@ export class ShedScreen implements Screen {
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
       this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All seven'));
-      this.line.append(trickPic('wink'), 'Off with the sheets.'); this.button.textContent = 'Cheat: all of them'; return;
+      add(this.line, [trickPic('wink'), 'Off with the sheets.']); this.button.textContent = 'Cheat: all of them'; return;
     }
     ctx.host.machine?.(id);
     this.plate.append(h('div', 'foc-label', CAR_SPEC[id].maker), h('div', 'model', CAR_SPEC[id].name));
@@ -295,7 +295,7 @@ export class ShedScreen implements Screen {
     if (!id || !this.mine(id)) { this.cheat(id ?? 'all'); return; }
     this.ctx.host.sound('select'); this.ctx.change(x => { x.car = id; }); this.ctx.back();
   }
-  says(): string[] { return [SHED[this.i] ? 'Car' : 'Choose', this.line.textContent ?? '']; }
+  says(): string[] { const id = SHED[this.i]; return [id ? 'Car' : 'Garage', id && this.mine(id) ? 'Drive it!' : 'Open it!']; }
   nav(input: NavInput): void {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') this.focus(this.i + (input === 'up' ? -2 : 2));
@@ -328,5 +328,5 @@ export class Uncover implements Screen {
   leave(): void { clearTimeout(this.timer); this.ctx.host.machine?.(null); }
   private next(): void { clearTimeout(this.timer); if (++this.at < this.ids.length) this.enter(); else this.ctx.open('results'); }
   nav(input: NavInput): void { if (input === 'back' || input === 'start') this.ctx.open('results'); else if (input === 'ok') this.next(); }
-  says(): string[] { return ['A new car!']; }
+  says(): string[] { return ['Your new car!']; }
 }
