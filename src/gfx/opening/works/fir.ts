@@ -14,15 +14,15 @@ const lamps = [glow(0xff2636),glow(0xffb425),glow(0x17a9ff),glow(0xff318d)];
 const hub = .071, lead = .902, step = .253, start = 1.032, cap = 2.046, wheel = x-.288;
 const radius = (i: number) => .509-.076*i, drop = (i: number) => .32-.01*i;
 function foot(k: Bench) {
-  turned(k,x,0,z,wood(0x823a1c),[[.142,.31],[.39,.31],[.424,.32],[.44,.308],[.476,.302]]);
-  k.cylinder(x,.468,z,.302,.02,GOLD);
-  k.cylinder(x,.485,z,.292,.012,spruce);
+  turned(k,x,0,z,wood(0x823a1c),[[.142,.246],[.39,.246],[.424,.261],[.44,.258],[.476,.254]]);
+  k.cylinder(x,.468,z,.254,.02,GOLD);
+  k.cylinder(x,.485,z,.25,.012,spruce);
   k.cylinder(wheel,.184,z,.136,.302,OAK,12);
   k.cylinder(wheel,.484,z,.136,.014,GOLD,12);
   for (let j=0;j<12;j++) k.at(x,.497,z,'y',j*tau/12,()=>{
     if (j!==9) {
-      k.box(0,0,.265,.033,.011,.037,red);
-      if (!k.small) k.cylinder(0,0,.265,.01,.016,GOLD,7);
+      k.box(0,0,.23,.033,.011,.037,red);
+      if (!k.small) k.cylinder(0,0,.23,.01,.016,GOLD,7);
     }
   });
 }
