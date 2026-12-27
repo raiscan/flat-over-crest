@@ -30,6 +30,7 @@ const carSound: Record<CarId, CarSound> = {
   givre: { cabinHz: 2110, cabinTail: .82, tail: .97, body: 1.05, outsideHz: 8740, free: true, lever: 1.12 },
   dorata: { cabinHz: 2570, cabinTail: 0.67, tail: 0.92, body: 0.91, outsideHz: 9400, free: true },
   lama: { cabinHz: 2350, cabinTail: 0.72, tail: 1, body: 1.02, outsideHz: 7000, free: true, lever: 1.08 },
+  sbuffo: { cabinHz: 2390, cabinTail: 0.85, tail: 1.015, body: 1.03, outsideHz: 8280, free: true, lever: 1.053 },
   dado: { cabinHz: 1260, cabinTail: 0.67, tail: 1.03, body: 1, outsideHz: 9000, lever: 1.04 },
   bock: { cabinHz: 1520, cabinTail: 0.73, tail: 1.06, body: 1, outsideHz: 6500, lever: 0.94 },
   fubuki: { cabinHz: 1060, cabinTail: 0.69, tail: 1.07, body: 0.96, outsideHz: 8200, lever: 0.97 },

@@ -41,6 +41,7 @@ export const HORNS: Record<CarId, HornSpec> = {
     flare: 2300, ring: 2.8, soft: 1.2, attack: 0.011, scoop: 0.94, least: 0.42, level: 0.076 },
   /** two short air trumpets, high and cheeky: me-meep */
   lama: { tune: [[0, 622.3, 0.075], [0.1, 830.6, 0.12]], chord: [622.3, 830.6], flare: 2900, ring: 3, soft: 1.18, attack: 0.007, scoop: 0.96, least: 0.24, level: 0.112 },
+  sbuffo: { tune: [], chord: [389, 523, 657], flare: 3340, ring: 2.81, soft: 1.21, attack: 0.012, scoop: 0.969, least: 0.2, level: 0.101 },
   /** the plain town horn of a family car, a cheerful third */
   dado: { tune: [], chord: [466.2, 587.3], flare: 2450, ring: 3.1, soft: 1.1, attack: 0.007, scoop: 0.98, least: 0.14, level: 0.114 },
   /** it bleats: one trumpet that stutters like a billy goat */

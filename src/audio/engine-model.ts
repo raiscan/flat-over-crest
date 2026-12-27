@@ -21,6 +21,7 @@ export interface EngineVoice {
   loadMs: number;
   spoolMs: number;
   turbos: number;
+  /** The standard belt runs until another compressor is fitted. */ blower?: boolean;
   mesh: number;
   bass: number;
   /** how loud the exhaust is as a whole */ level?: number;
@@ -107,6 +108,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pipeMs: 3.33, shellMs: 1.62, pipeReflect: 0.165, collectorDamping: 0.75, intake: 0.86,
     jitter: 86, roughness: 0.1, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.72, bass: 0.06,
     pops: [[0.6, 0.014], [0.42, 0.1], [0.28, 0.17]], crack: 0.5, edge: 0.85, shrink: 0.466, howl: [600, 40, 0.45, 0.192], rasp: 1.2, level: 0.66,
+  },
+  sbuffo: {
+    cylinders: 4, runners: [.36, .63, .41, .57], transmission: [1.07, .94, 1.04, .95], blower: true,
+    pulseMs: 3.21, pressureScale: 1.16, riseMs: .069, decayMs: .495, reboundMs: 1.04, pipeMs: 2.78, shellMs: 1.53, pipeReflect: .64,
+    collectorDamping: .47, intake: .92, jitter: 88, roughness: .116, loadMs: 4.3, spoolMs: 13, turbos: 0, mesh: .83, bass: .088,
+    tear: [3740, 1.01], shrink: .29, edge: .91, rattle: 1.46, howl: [457, 176, .75, .26], pops: [[.48, .031], [.23, .212]], crack: .72, level: .687,
   },
   // Four pipes of nearly one length, and slow, round pulses: a tight, warm growl.
   dado: {
@@ -442,10 +449,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   let bits = 0x5eedc123;
   // The low four bits pick the compressor, in the order of CHARGERS in sim/induction.
   // One change per fitting. No new profiles, nodes or recordings.
-  let fitted = 0, kind = 0, pulley = 0, beltPhase = 0, twinPhase = 0, high = whistleHigh;
+  let fitted = voice.blower ? -1 : 0, kind = 0, pulley = 0, beltPhase = 0, twinPhase = 0, high = whistleHigh;
   let quadTurbo = turbos === 4, pipeMean = 0;
   function equip(note: number) {
-    fitted = note; kind = note & 15;
+    fitted = note; kind = (note & 15) || (voice.blower ? 6 : 0);
     turbos = !kind ? voice.turbos : kind === 4 || kind === 5 ? 2 : kind < 6 || kind === 9 || kind === 11 ? 1 : 0;
     quadTurbo = turbos === 4;
     pulley = kind === 6 || kind === 9 ? 7 : kind === 7 ? 10 : kind === 8 ? 27 : 0;
@@ -587,7 +594,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       limit: boolean, doppler: number, shift = 0, note = 0,
     ) {
       if (note !== fitted) equip(note);
-      const boostTarget = turbos || kind ? boost : 0;
+      // The factory blower has no turbine to wait for. Its drive loss is in the measured torque curve.
+      const boostTarget = voice.blower && !(note & 15) ? throttle : turbos || kind ? boost : 0;
       for (let n = 0; n < exterior.length; n++) {
         rev += (rpm - rev) * rpmRate;
         load += (throttle - load) * loadRate;

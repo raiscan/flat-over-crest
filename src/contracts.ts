@@ -438,7 +438,7 @@ export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 const NORMAL = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', 'fubuki', 'oni', 'baram', 'pip', 'bull', 'bogey', 'citizen', 'errand', 'dripper', 'teatime', 'twostep', 'midge', 'gale', 'peregrine', 'biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'] as const;
 /** Cars sold only in the adult career have no place on the prize table or in a ghost. */
 export const DEALER_ONLY = [
-  'rattlebag', 'givre',
+  'rattlebag', 'givre', 'sbuffo',
   'curvy', 'passe', 'blur', 'chaperone', 'boxroom', 'treeline',
 ] as const;
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY] as const;
@@ -508,6 +508,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   givre: { maker: 'Aurelle', name: 'Givre', line: 'Little blue car. The heavy end is the one you cannot see.', wheelbase: 2.1, track: 1.285, radius: 0.276, tyre: 0.0875, size: [1.52, 1.13, 3.85], eye: [0.335, 0.866, 0.108], pipes: [[-0.282, 0.191, 1.997]], paint: 'colours', limit: 7900, works: { primary: '#146bc8', secondary: '#f7f5e4', accent: '#f1b41d' } },
   dorata: { maker: 'Saetta', name: 'Dorata', line: 'A golden wedge that was never meant for gravel. It loves it.', wheelbase: 2.62, track: 1.67, radius: 0.345, tyre: 0.135, size: [1.98, 1.22, 4.55], eye: [0.36, 0.918, -0.045], gaze: 2.1, pipes: [[-0.128, 0.545, 2.28], [0.128, 0.545, 2.28]], paint: 'gold', limit: 8700, real: 8500, doors: true, works: { primary: '#c9983a', secondary: '#1b1b1d', accent: '#c9983a' } },
   lama: { maker: 'Brenta', name: 'Lama', line: 'Tiny, loud and wide awake. Only the back wheels push.', wheelbase: 2.18, track: 1.46, radius: 0.31, tyre: 0.105, size: [1.78, 1.15, 3.72], eye: [0.32, 0.9, 0.02], pipes: [[-0.072, 0.404, 1.855], [0.072, 0.404, 1.855]], paint: 'colours', limit: 8800, real: 8500, works: { primary: '#ece9df', secondary: '#1d6b43', accent: '#d8352b' } },
+  sbuffo: { maker: 'Brenta', name: 'Sbuffo', line: 'The whine comes with the engine. There is a belt for it.', wheelbase: 2.445, track: 1.499, radius: 0.309, tyre: 0.129, size: [1.85, 1.245, 3.915], eye: [0.335, 0.972, -0.014], pipes: [[-0.288, 0.214, 2.109]], paint: 'colours', limit: 8400, works: { primary: '#e03428', secondary: '#fff3d9', accent: '#162f37' } },
   dado: { maker: 'Brenta', name: 'Dado', line: 'A family car that went to the gym. It can do everything.', wheelbase: 2.48, track: 1.51, radius: 0.315, tyre: 0.1, size: [1.77, 1.41, 3.9], eye: [0.35, 1.13, 0.18], pipes: [[-0.4, 0.222, 1.93]], paint: 'colours', limit: 7400, real: 7000, works: { primary: '#ece9df', secondary: '#1c2f66', accent: '#d8352b' } },
   bock: { maker: 'Hollbach', name: 'Bock', line: 'Short, winged and far too strong. Hold on tight.', wheelbase: 2.22, track: 1.57, radius: 0.325, tyre: 0.115, size: [1.86, 1.37, 4.24], eye: [0.36, 1.1, 0.28], pipes: [[0.5, 0.243, 2.03]], paint: 'colours', limit: 8200, works: { primary: '#ece9df', secondary: '#f2b51d', accent: '#23242a' } },
   fubuki: { maker: 'Kitami', name: 'Fubuki', line: 'Blue like the evening, gold wheels, a deep rumble.', wheelbase: 2.52, track: 1.54, radius: 0.325, tyre: 0.105, size: [1.77, 1.4, 4.34], eye: [0.36, 1.1, 0.2], pipes: [[0.47, 0.222, 2.24]], paint: 'colours', limit: 7800, real: 7400, works: { primary: '#0b2c8c', secondary: '#ffc814', accent: '#f4f6fa' } },

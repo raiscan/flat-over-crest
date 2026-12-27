@@ -267,6 +267,22 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 4800, resume: 8200, shiftUp: 7950, shiftDown: 5350, speeds: [44, 66, 84, 106, 134, 167, 208], torque: [55, 90, 140, 185, 225, 255, 275, 268, 244, 170, 100], flywheel: .1 },
     },
   },
+  // Belt-driven blower. Its net torque is there on the first stroke and tails away at the very top.
+  sbuffo: {
+    chassis: {
+      mass: 1142, front: .439, cg: .421, belly: .159, yawInertia: 1320, pitchInertia: 1490, rollInertia: 487,
+      spring: 33300, compression: 2740, rebound: 3720, antiRollFront: 8210, antiRollRear: 6860,
+      fastCompression: 12100, peakLoad: 51500, drag: .523, downforce: .684,
+    },
+    drive: {
+      idle: 1130, launch: 4060, resume: 8150, shiftUp: 7980, shiftDown: 4580, shiftTime: .144,
+      speeds: [52, 76, 106, 139, 171, 211], torque: [161, 208, 248, 288, 307, 322, 325, 318, 286, 195],
+      turboShare: 0, engineBrake: 49, revRise: 17900, revFall: 13000, flywheel: .117, blip: 6200, bangs: true,
+      rearShare: 1, centreLock: 0, axleLock: 13, inertia: 2.82, brake: 17800, frontBias: .565, handbrake: 10700,
+    },
+    tyres: { traction: 1.123, frontGrip: 1.041, rearGrip: 1.088, loadSensitivity: .16 },
+    steering: { rate: 4.09, lock: .578 }, driver: { throttleGain: .41, yawDamping: .146, braking: .67 },
+  },
   // The all-rounder: short overhangs, even balance, pull from low down.
   dado: {
     chassis: {

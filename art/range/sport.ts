@@ -62,7 +62,7 @@ export class Sport extends Shell {
   // The floor, guard and axle tubes of the standard running gear end inside the bodywork.
   running(p: Press) {
     const { spec, d } = this, gear = new Press(p.lod);
-    running(gear, this.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207);
+    running(gear, this.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207, d);
     for (const [key, n] of gear.nodes) {
       if (key === 'underbody' || key === 'guard') {
         for (const part of n.parts) {

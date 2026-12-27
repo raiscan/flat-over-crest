@@ -54,3 +54,18 @@ def race(car, ribbon, lettering, roundel):
         roof(-.04, .218)
         sign(-1.167, 0, 'Aurelle', 105)
         sign(-1.327, 0, 'C R I S T A L', 45, bold)
+
+    if car == 'sbuffo':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            stroke = [(-1.85, .318), (-.623, .401), (.322, .412), (1.036, .765), (2.09, .806)]
+            ribbon(door, stroke, .193, 1)
+            ribbon(door, [(z, y - .198) for z, y in stroke], .058, 2)
+            ribbon(door, [(z, y + .079) for z, y in stroke], .049, 2)
+            panel(-.22, .491, .238)
+            lettering(door(1.291, .776), 'L A G O', 66, ink, italic, rim=3)
+            lettering(door(-1.225, .709), 'PISTA', 37, ivory, italic, rim=3, outside=ink)
+            stripe([(-1.883, .34), (-.914, .513)], .186, 1)
+            stripe([(-1.883, .241), (-.914, .414)], .039, 2)
+            stripe([(.645, .615), (2.11, .718)], .104, 1)
+        roof(-.212, .222)
+        sign(-1.636, 0, 'Brenta', 132)
