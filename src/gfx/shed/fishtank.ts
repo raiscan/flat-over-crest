@@ -1,5 +1,6 @@
 /** A run of links advances one pitch, then the next link takes its place. Both lengths travel on the tape in wheel.spin. */
 import { CAR_SPEC, type Quat, type Vec3, type VehicleState } from '../../contracts.ts';
+import { height as muzzleHeight, muzzle, reload } from '../../shared/fishtank.ts';
 import { clamp, lerp, saturate } from '../../shared/mathx.ts';
 import type { Act, Moment, Place } from './index.ts';
 
@@ -49,10 +50,10 @@ export function act(): Act {
   return {
     update(m) {
       left(m); right(m); shoal(m); parked = m.parked; inside = m.inside;
-      const s = m.car.shed, yaw = parked ? 0 : s?.[1] ?? 0, elapsed = (s?.[0] ?? 1) * 2.5, t = s?.[3] || m.time;
+      const s = m.car.shed, yaw = parked ? 0 : s?.[1] ?? 0, elapsed = (s?.[0] ?? 1) * reload, t = s?.[3] || m.time;
       const recoil = parked ? 0 : .37 * saturate(elapsed * 24) * (1 - saturate((elapsed - .05) * 3.4)) ** 2;
       const wave = parked ? 0 : Math.exp(-3.7 * elapsed) * sin(19 * elapsed), x = .557 * cos(yaw), z = .38 - .557 * sin(yaw);
-      put(needle, 0, 1.996, .832, 0, 0, -1.5 * PI * (s?.[0] ?? 1));
+      put(needle, 0, 2.06, .918, 0, 0, -1.5 * PI * (s?.[0] ?? 1));
       put(turret, 0, 1.38, .38, yaw);
       const speed = parked ? 0 : saturate(Math.abs(m.car.speed) / 22);
       put(whip, 1, 1.296, 1.792, .39 + .25 * sin(10 * t), .09 + speed * (.23 + .061 * sin(24 * t)), .025 * sin(6 * t) - .016 * m.push[0]);
@@ -80,16 +81,16 @@ export function act(): Act {
 // Keep the launch, not a running integration: stopping, slow motion and going backwards through a shot all work.
 class Haddock {
   readonly pose = place();
+  readonly origin: Vec3 = [0, 0, 0];
   serial = 0; start = 0; x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0; yaw = 0; land = 0; slap = false;
 
   fire(car: VehicleState, ground: Moment['ground']) {
-    const s = car.shed!, back = s[1] > 1.5, q = car.quat, p = car.pos, age = s[0] * 2.5;
+    const s = car.shed!, back = s[1] > 1.5, q = car.quat, p = car.pos, age = s[0] * reload;
     this.start = s[3] - age; this.serial = Math.round(s[2]); this.slap = back && this.serial % 3 === 0;
     const dx = 2 * (q[0] * q[2] + q[3] * q[1]), dy = 2 * (q[1] * q[2] - q[3] * q[0]), dz = 1 - 2 * (q[0] * q[0] + q[1] * q[1]);
-    const length = back ? 3.26 : -2.5, out = back ? 20 : -18, v = car.vel;
-    this.x = p[0] + dx * length + 4.096 * (q[0] * q[1] - q[3] * q[2]) - v[0] * age;
-    this.y = p[1] + dy * length + 2.048 * (1 - 2 * (q[0] * q[0] + q[2] * q[2])) - v[1] * age;
-    this.z = p[2] + dz * length + 4.096 * (q[1] * q[2] + q[3] * q[0]) - v[2] * age;
+    const out = back ? 20 : -18, v = car.vel;
+    muzzle(car, this.origin);
+    this.x = this.origin[0] - v[0] * age; this.y = this.origin[1] - v[1] * age; this.z = this.origin[2] - v[2] * age;
     this.yaw = Math.atan2(dx, dz);
     const sideways = this.serial % 2 ? -2.8 : 2.8;
     this.vx = v[0] + out * dx + sideways * dz; this.vy = clamp(v[1] + out * dy, -4, 5) + 2.65; this.vz = v[2] + out * dz - sideways * dx;
@@ -109,11 +110,11 @@ class Haddock {
     let x = this.x + this.vx * travel, z = this.z + this.vz * travel, y = this.y + air * (this.vy - 4.905 * air);
     const flat = saturate(slide * 6), flop = Math.abs(sin(14 * slide)) * Math.exp(-4 * slide);
     let yaw = this.yaw + 1.28 * cos(9 * air), roll = (1 - flat) * sin(11 * air) * 1.3, tilt = 1.57 * flat + .36 * sin(18 * air) * (1 - flat) + .6 * flop;
-    if (slide > 0) y = (ground?.height(x, z) ?? this.y - 2.048) + .097 + .29 * flop;
+    if (slide > 0) y = (ground?.height(x, z) ?? this.y - muzzleHeight) + .097 + .29 * flop;
     // One in three sticks to the chase camera for a beat. Keep the road clear above it.
     if (this.slap && camera?.mode === 'chase' && camera.back[0] * sin(this.yaw) + camera.back[2] * cos(this.yaw) > .65 && age > .045 && age < .78) {
-      const a = saturate((age - .045) / .138), fall = saturate((age - .29) / .49);
-      const right = .13 - .19 * fall, up = -.034 - .86 * fall * fall + .047 * sin(34 * age) * (1 - fall);
+      const a = saturate((age - .045) / .138), fall = saturate((age - .27) / .46);
+      const right = .13 - .19 * fall, up = -.095 - .86 * fall * fall + .047 * sin(34 * age) * (1 - fall);
       const c = camera.pos, r = camera.right, u = camera.up, b = camera.back, d = 1.06 - .08 * sin(23 * (age - .18));
       x = lerp(x, c[0] + r[0] * right + u[0] * up - b[0] * d, a);
       y = lerp(y, c[1] + r[1] * right + u[1] * up - b[1] * d, a);

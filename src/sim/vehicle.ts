@@ -368,7 +368,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
     if (antics?.push) {
       lend(); frame.grounded = grounded; frame.ahead = forward; frame.aside = side; frame.push = longitudinal; frame.shove = lateral; frame.lift = vertical; frame.turn = turn; frame.nose = nose; frame.lean = lean;
+      const before = events.length;
       antics.push(frame,events); take(); ({ push:longitudinal, shove:lateral, lift:vertical, turn, nose, lean } = frame);
+      if (events.length > before) {
+        const last = events[events.length-1]!;
+        if (last.type === 'trick' && last.what === 'fire') contacts.blast(last.pos,events);
+      }
     }
     yawRate = clamp(yawRate+turn*dt/b.yawInertia,-b.maxYawRate,b.maxYawRate);
     pitchRate = clamp(pitchRate+nose*dt/b.pitchInertia,-b.maxTiltRate,b.maxTiltRate);
@@ -425,6 +430,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
       const { end, radius, mass } = bodyOf(kind), theirs = weighs ?? mass;
       const o = contacts.others[seat] = seats[seat] ??= { x: 0, y: 0, z: 0, sin: 0, cos: 1, vx: 0, vz: 0, end, radius, lag, share: 0 }; // the same one every time: this runs at every step for every car
+      if (id === 'potato') o.ramp = kind === 'fishtank';
+      if (kind === 'fishtank' && other.shed) {
+        const n = Math.floor(other.shed[2] + .001);
+        if (n > (o.fish ?? 0) && other.shed[0] < .08) contacts.blownBy(other);
+        o.fish = n;
+      }
       o.x = other.pos[0]; o.y = other.pos[1]; o.z = other.pos[2]; o.sin = sin*flat; o.cos = cos*flat; o.vx = other.vel[0]; o.vz = other.vel[2]; o.end = end; o.radius = radius; o.lag = lag; o.share = 2*tuning.crash.carShare*theirs/(theirs+b.mass);
     },
     setHeld(on) {

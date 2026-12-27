@@ -1,4 +1,5 @@
-import { Hit, type ColliderData, type HitKind, type SimEvent, type Vec3 } from '../contracts';
+import { Hit, type ColliderData, type HitKind, type SimEvent, type Vec3, type VehicleState } from '../contracts';
+import { caught, muzzle } from '../shared/fishtank';
 import { clamp } from '../shared/mathx';
 import type { Tuning } from './tuning';
 
@@ -9,7 +10,7 @@ interface Obstacle {
 }
 
 /** another car on the road: a long shape with round ends, like our own, that moves by itself */
-export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number }
+export interface Moving { x: number; y: number; z: number; sin: number; cos: number; vx: number; vz: number; end: number; radius: number; /** s ago: when it had this speed */ lag: number; /** how much of a knock is ours: half when both weigh the same, nearly all of it against a truck */ share: number; /** a light sofa meeting the tank's sloping bow */ ramp?: boolean; fish?: number }
 
 function key(x: number, z: number) { return x * 1048576 + z; }
 function lossOf(c: Tuning['crash'], kind: number): number {
@@ -123,6 +124,8 @@ export class Contacts {
     const given = { at: this.time, vx: 0, vz: 0, x: -nx*push, z: -nz*push }; news.push(given);
     const impulse = o.share*(1+c.carBounce)*closing;
     if (impulse <= 0) return;
+    if (o.ramp && impulse > 5 && nx*o.sin+nz*o.cos < -.6 && nx*ovx+nz*ovz > 4)
+      v[1] = Math.max(v[1], Math.min(5.8, (impulse-5)*.29));
     const drag = c.carFriction*impulse, resist = clamp((relX*nz-relZ*nx)*o.share,-drag,drag);
     v[0] += nx*impulse - nz*resist; v[2] += nz*impulse + nx*resist;
     given.vx = nz*resist - nx*impulse; given.vz = -nz*impulse - nx*resist;
@@ -145,6 +148,20 @@ export class Contacts {
     }
   }
 
+  // A rival's shot can remove a fence too. Only the one that fired gets the count.
+  private wind: Vec3 = [0, 0, 0];
+  blownBy(car: VehicleState) { muzzle(car, this.wind); this.blast(this.wind); }
+  blast(at: Vec3, events?: SimEvent[]) {
+    const size = this.tuning.crash.cell, cell = this.cells.get(key(Math.floor(at[0]/size), Math.floor(at[2]/size)));
+    if (!cell) return;
+    for (const o of cell) {
+      if (o.kind !== Hit.Fence || o.gone || !o.loss) continue;
+      const t = caught(at, o.x, o.z, o.dx, o.dz, o.top);
+      if (t < 0) continue;
+      o.gone = true;
+      events?.push({ type: 'impact', kind: Hit.Fence, speed: 0, pos: [o.x + t*o.dx, o.top, o.z + t*o.dz], normal: [0,1,0] });
+    }
+  }
   private walls(p: Vec3, v: Vec3, sin: number, cos: number, yaw: number, events: SimEvent[]) {
     const { chassis: b, crash: c } = this.tuning;
     const cell = this.cells.get(key(Math.floor(p[0]/c.cell), Math.floor(p[2]/c.cell)));
