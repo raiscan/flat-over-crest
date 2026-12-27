@@ -13,7 +13,7 @@ class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValue
 function paper() {
   const nodes: Record<string, any[]> = {};
   const make = (kind: string) => () => {
-    const node: any = { kind, detune: new Param(), gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => node.to = to, disconnect() {}, start(t: number) { node.started = t; }, stop(t: number) { node.stopped = t; }, setPeriodicWave() {} };
+    const node: any = { kind, detune: new Param(), gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => node.to = to, disconnect() {}, start(t: number, offset = 0) { node.started = t; node.offset = offset; }, stop(t: number) { node.stopped = t; }, setPeriodicWave() {} };
     (nodes[kind] ??= []).push(node); return node;
   };
   const ctx = { currentTime: 0, createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }), createPeriodicWave: () => ({}), ...Object.fromEntries(['Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])) };
@@ -120,6 +120,23 @@ test('the roadside van falls late and the ticking wheel stays with it as we pass
   frame.camera.pos[2] = 34; hear(2);
   expect(wheel.playbackRate.value).toBeLessThan(1);
   shed.hush(2.1); expect(wheel.stopped).toBeLessThan(2.2);
+});
+
+test('a film supplies the missing horn and four deliveries get four different cheers from the spectators', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('margherita', ctx, new Horn(ctx, {} as AudioNode), library);
+  frame.camera.mode = 'replay';
+  const cheers = new Set<number>();
+  for (let t = 1; t < 9; t += 2) {
+    shed.update(frame.car, frame, t, 1, 1, 0, false, 'own');
+    shed.event({ type: 'trick', what: 'pizza', pos: frame.car.pos, size: 1 }, t);
+    shed.event({ type: 'trick', what: 'delivered', pos: [5, 0, 2], size: 1 }, t + .5);
+    const reply = nodes.BufferSource.at(-1)!;
+    expect(reply.buffer).toBe(library.get('crowd')); expect(reply.stopped - reply.started).toBeLessThan(1.2);
+    expect(nodes.StereoPanner.at(-1)!.pan.value).toBeLessThan(-.5);
+    cheers.add(reply.offset);
+  }
+  expect(nodes.Oscillator).toHaveLength(8); expect(cheers.size).toBe(4);
 });
 
 test('the garage uses the same trick as the road even with the world asleep', async () => {

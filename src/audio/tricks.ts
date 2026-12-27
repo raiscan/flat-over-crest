@@ -4,6 +4,9 @@ import type { Horn } from './horn';
 import type { AudioLibrary } from './library';
 import { clamp, gain, panAt, steer } from './nodes';
 
+// The first half of the crowd bed is people waiting. Start each cheer just before a different burst of applause.
+const cheerAt = [4.09, 5.08, 4.63, 5.48];
+const squeeze = [0, -49, 28, -21];
 const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const loose: Record<ShedCar, Noise[]> = {
@@ -124,7 +127,7 @@ export class ShedSound {
   }
 
   private honk(time: number, kind: HornKind, to?: AudioNode) {
-    const cents = kind === 'own' ? [0, -49, 28, -21][this.toot++ % 4] : 0;
+    const cents = kind === 'own' ? squeeze[this.toot++ % 4] : 0;
     this.horn.press(kind === 'own' ? this.id : kind, time, to ?? this.out, cents + (to ? 0 : 1200 * Math.log2(this.pitch)));
   }
 
@@ -187,7 +190,7 @@ export class ShedSound {
       this.live.delete(player); volume.disconnect();
       if (spot) { spot.pan.disconnect(); this.spots.splice(this.spots.indexOf(spot), 1); }
     };
-    player.start(time, crowd ? take * .31 * Math.max(0, buffer.duration - 1.5) : 0);
+    player.start(time, crowd ? cheerAt[take] : 0);
     if (crowd) player.stop(time + 1.08);
     return player;
   }
