@@ -596,9 +596,12 @@ export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 export const INSTRUMENTS = ['car', 'chrome', 'twins', 'square', 'digital', 'sport', 'tubes', 'screen', 'works', 'farm', 'plain'] as const;
 export const NAVIGATION = ['car', 'always', 'never'] as const;
 
+/** what a car is taken for: the roads of the rallies, or the circuits */
+export type RaceKind = 'rally' | 'cross';
 export interface Settings {
   quality: Quality;
   car: CarId;
+  /** the one taken last for each kind of race: whoever goes there finds it again */ taken: Record<RaceKind, CarId>;
   /** 0.4 .. 1; 0 = automatic */
   renderScale: number;
   rayTracing: boolean;

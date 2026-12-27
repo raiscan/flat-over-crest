@@ -4,6 +4,7 @@ import { Career } from '../../src/game/career.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { Records } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/career.ts';
+import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { createUI } from '../../src/ui/index.ts';
 import type { GameUI, NavInput, ResultsData, UIHost } from '../../src/ui/types.ts';
@@ -15,7 +16,7 @@ function game() {
   const root = (document as unknown as { createElement(t: string): El }).createElement('div'), store = new Map<string, string>(), storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); } } as unknown as Storage, did: string[] = [], purse = new Purse(STAGES, () => null, () => storage), career = new Career(purse, () => storage);
   let settings = purse.allowed(new Records(() => storage).settings()), ui: GameUI;
   const own = Object.assign(Object.create(career) as Career, { start: (id: string) => did.push('career ' + id), enter: () => { settings = { ...settings, car: career.enter(settings.car) }; }, leave: () => {} });
-  const host = new Proxy({ stages: STAGES, two: null, medals: { count: () => [0, 0, 0], golden: () => false }, purse, career: own, privateer: { on: false, enter() {}, leave() {} } as never, getSettings: () => settings, setSettings: (n: typeof settings) => { settings = n; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, startStage: (s: { id: string }) => did.push('start ' + s.id), ahead: (s: { id: string }) => did.push('ahead ' + s.id), quit: (to?: 'ready') => { did.push('quit ' + to); ui.go(to ?? 'menu'); } } as Partial<UIHost>, { get: (t: any, k) => k in t ? t[k] : () => {} }) as UIHost;
+  const host = new Proxy({ stages: STAGES, two: null, shed: undefined, medals: { count: () => [0, 0, 0], golden: () => false }, purse, career: own, privateer: { on: false, enter() {}, leave() {} } as never, getSettings: () => settings, setSettings: (n: typeof settings) => { settings = n; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, startStage: (s: { id: string }) => did.push('start ' + s.id), ahead: (s: { id: string }) => did.push('ahead ' + s.id), quit: (to?: 'ready') => { did.push('quit ' + to); ui.go(to ?? 'menu'); } } as Partial<UIHost>, { get: (t: any, k) => k in t ? t[k] : () => {} }) as UIHost;
   ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null); const page = () => root.querySelector('.foc-ready')!;
   return { ui, did, page, career, purse, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; }, focus: () => page().querySelector('.is-focus')!.textContent, get settings() { return settings; }, change: (f: (s: typeof settings) => void) => { settings = structuredClone(settings); f(settings); } };
 }
@@ -52,4 +53,24 @@ test('the career: a test starts at once, every road of a rally comes by this pag
   expect(g.press('back')).toBe('career'); g.press('ok', 'ok'); expect(g.did.at(-1)).toBe('career ' + rally.id);
   const d = { spec: rally.roads[0], time: 60, penalty: 0, medal: 'gold', medals: { gold: 100, silver: 120, bronze: 140 }, splits: [{ time: 60, delta: 0 }], against: 'none', previousBest: null, record: true, topSpeed: 30, longestJump: 3, career: g.career.finish(rally.id, { time: 60, bumps: 0, jump: 0, speed: 0, flicks: 0 }, 'pip') } as unknown as ResultsData; g.ui.go('results', d); await Bun.sleep(1150);
   expect(g.press('ok')).toBe('ready'); expect(g.did.at(-1)).toBe('quit ready'); expect(g.page().textContent).toContain(`Road 2 of ${rally.roads.length}`); expect(g.press('back')).toBe('career');
+});
+
+/** what comes by when somebody goes once through all the cars in the garage */
+const row = (g: ReturnType<typeof game>) => { const seen: string[] = []; for (let i = 0; i < 40 && !seen.includes(g.settings.car); i++) { seen.push(g.settings.car); g.press('right'); } return seen as CarId[]; };
+test('the garage asks what for, and never offers a car that may not go there', () => {
+  const g = game(); g.ui.go('garage'); const rally = row(g); expect(rally).toContain('vesper'); expect(rally.length).toBeGreaterThan(5); expect(rally.filter(id => CAR_SPEC[id].cross)).toEqual([]);
+  g.press('up', 'right'); expect(g.settings.car).toBe('biscuit'); g.press('down'); const cross = row(g); expect(cross.filter(id => !CAR_SPEC[id].cross)).toEqual([]);
+  g.press('up', 'left'); expect(CAR_SPEC[g.settings.car].cross).toBeFalsy();
+});
+test('each kind of race finds the car again that was taken for it, also after the page was closed', () => {
+  const g = game(); g.change(s => { s.car = 'tarn'; }); g.ui.go('garage'); g.press('up', 'right'); expect(g.settings.car).toBe('biscuit'); expect(g.settings.taken).toEqual({ rally: 'tarn', cross: 'biscuit' }); g.press('back');
+  g.ui.go('stages'); g.press('ok'); expect(g.ui.screen).toBe('ready'); expect(g.settings.car).toBe('tarn');
+  const again = new Records(() => ({ getItem: () => JSON.stringify(g.settings), setItem() {} }) as unknown as Storage).settings(); expect(again.taken).toEqual({ rally: 'tarn', cross: 'biscuit' });
+});
+test('on the way to a road the garage does not ask: there it is clear', () => {
+  const g = game(); g.ui.go('stages'); g.press('ok', 'right', 'ok'); expect(g.ui.screen).toBe('garage'); expect(row(g).filter(id => CAR_SPEC[id].cross)).toEqual([]); g.press('up', 'right'); expect(CAR_SPEC[g.settings.car].cross).toBeFalsy();
+});
+test('settings from before there were two: the car taken then stays, and the other kind gets the one everybody has', () => {
+  const load = (car: string) => new Records(() => ({ getItem: (k: string) => k.endsWith('settings') ? JSON.stringify({ car }) : null, setItem() {} }) as unknown as Storage).settings();
+  expect(load('tarn').taken).toEqual({ rally: 'tarn', cross: 'biscuit' }); expect(load('biscuit')).toMatchObject({ car: 'biscuit', taken: { rally: 'vesper', cross: 'biscuit' } });
 });

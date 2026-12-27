@@ -1,7 +1,7 @@
 /** What every screen shares: the context, the prompt bar and the two kinds of list. */
 
 import type { Portrait } from './portrait.ts';
-import type { CarId, PlaceId, Settings, StageSpec, TyreId } from '../contracts.ts';
+import type { CarId, PlaceId, RaceKind, Settings, StageSpec, TyreId } from '../contracts.ts';
 import type { InputDevice, NavInput, PadMove, PadSigns, UIHost, UIScreen } from './types.ts';
 import { add, clear, h, toggle, type Child } from './dom.ts';
 import { emblem, icon, type IconName } from './glyphs.ts';
@@ -61,7 +61,8 @@ export interface Ctx {
   /** just before the start: tyres left over from another kind of road come off. Nobody has to remember that */
   suit(spec: StageSpec): void;
   /** the cars that can be chosen now: in the career those of the licence */
-  cars(): readonly CarId[];
+  /** those that can be taken now; `kind`: those that may go there */ cars(kind?: RaceKind): readonly CarId[];
+  /** what a car is looked for, where that is settled already: on the way to a road; at the table of two every car is lent. null: the garage asks */ bound(): RaceKind | 'any' | null;
   /** the last page before an event: car, set-up and help, and then Go! */
   ready(plan: Plan): void;
   /** feed a navigation input as if a key had been pressed (prompts clicked with the mouse) */
