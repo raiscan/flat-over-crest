@@ -12,6 +12,8 @@ const rpmPerRad = 30/Math.PI;
  * Its gear is 1 or -1 and changes without a word; asking for another by hand does nothing.
  */
 export class Motors extends Powertrain {
+  /** Mechanical power at the driven wheels. The other power figure is pedal feel, including at rest. */
+  kw = 0;
   private torqueNow = 0;
   private back = 0; // how long somebody has been asking for reverse
   private readonly ratio: number;
@@ -24,7 +26,7 @@ export class Motors extends Powertrain {
     this.most = most;
   }
 
-  override reset() { super.reset(); this.torqueNow = this.back = 0; }
+  override reset() { super.reset(); this.kw = this.torqueNow = this.back = 0; }
 
   override update(car: VehicleState, held: boolean, pedal: number, brake: number,
                   _request: number, throttleCut: number, _events: SimEvent[]) {
@@ -60,6 +62,7 @@ export class Motors extends Powertrain {
     const want = held ? 0 : way*push-clamp(turning*4,-1,1)*take;
     this.torqueNow += (want-this.torqueNow)*Math.min(1,dt*m.quick);
     this.driveTorque = this.torqueNow;
+    this.kw = held ? 0 : Math.max(-m.chargePower,this.torqueNow*turning)/1000;
     car.power = held ? pedal*m.eager : pedal*lerp(m.eager,1,Math.min(1,there*rpm/this.most*1.05))-take/(m.charge*b.radius);
   }
 }

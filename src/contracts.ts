@@ -347,6 +347,8 @@ export type SimEvent =
   | { type: 'scrape'; speed: number; pos: Vec3; surface: SurfaceId };
 
 export interface Vehicle {
+  /** Live instruments only. Off the driving state, so no part of a ghost or a replay needs to change. */
+  readonly gauges?: { kw: number; abs: boolean; tc: boolean; stability: boolean };
   readonly state: VehicleState;
   /** put the car on the road at s, standing still and facing along it. `again`: a new run, with everything beside the road standing again (the default); false = what was knocked down stays down. `fast`: already rolling at so many m/s */
   place(s: number, d?: number, again?: boolean, fast?: number): void;
@@ -542,6 +544,9 @@ export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar 
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 
+export const INSTRUMENTS = ['car', 'chrome', 'twins', 'square', 'digital', 'sport', 'tubes', 'screen', 'works', 'farm', 'plain'] as const;
+export const NAVIGATION = ['car', 'always', 'never'] as const;
+
 export interface Settings {
   quality: Quality;
   car: CarId;
@@ -564,6 +569,8 @@ export interface Settings {
   /** the menus read out what the player points at */
   aloud: boolean;
   units: 'mph' | 'kmh';
+  instruments: typeof INSTRUMENTS[number];
+  satnav: typeof NAVIGATION[number];
   camera: CameraMode;
   /** the player's start number, whichever car they take */
   number: number;
@@ -630,6 +637,8 @@ export interface SceneFrame {
   doors: boolean;
   /** the tyres on the car, and whether the player picked them: those wear a ring in the colour of their kind */
   tyres: TyreId; ringed: boolean;
+  /** The rolling clock in the cabin, metres since new in a private car. */
+  odometer?: number;
   /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;

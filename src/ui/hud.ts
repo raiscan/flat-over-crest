@@ -4,16 +4,21 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
-import { CAR_SPEC, type CarId, type PaceNote } from '../contracts.ts';
+import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
 import { keyGlyph, padKey, type Ctx } from './core.ts';
 import { css } from './css.ts';
 import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
+import { MILE } from '../shared/privateer/motor.ts';
+import { MAP_CSS, Navigation } from './hud/navigation.ts';
+import { Signals, SIGNAL_CSS } from './hud/signals.ts';
+import { FACE_CSS, Instruments } from './hud/face.ts';
+import { chosen, type Choice, powerScale, revScale, topOf, navigation, type Satnav } from './hud/scales.ts';
 import { Profile } from './route.ts';
 
-export const HUD_CSS = css`
+export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-hud { position: absolute; inset: 0; pointer-events: none; contain: layout style; transition: opacity .3s ease; opacity: 0; }
 .foc-hud.is-in { opacity: 1; }
 .foc-hud.is-hidden { opacity: 0 !important; }
@@ -54,6 +59,16 @@ export const HUD_CSS = css`
 .foc-prog .ghost { position: absolute; left: -6u; top: -6u; width: 12u; height: 12u; border-radius: 50%; border: 2.5u solid var(--ink); background: var(--night); will-change: transform; display: none; }
 .foc-prog .ghost.rival { left: -8u; top: -8u; width: 16u; height: 16u; border-color: #111; background: #6cc4ff; }
 
+.foc-prog .next { position: absolute; top: 120u; left: 20u; right: 20u; display: flex; justify-content: space-between; border-top: 1u solid #ffffff44; padding-top: 8u; font: 600 23u/1 'FOC Cond', sans-serif; font-variant-numeric: tabular-nums; }
+.foc-prog .next b { font-weight: 600; color: var(--sig); }
+.foc-prog .lap .foc-profile { top: 77%; }
+.foc-prog .lap .me, .foc-prog .lap .ghost { top: 88%; margin-top: -7u; }
+.foc-prog .other { position: absolute; left: -6u; width: 12u; height: 14%; border-radius: 4u; background: #83dbff; box-shadow: 0 0 0 1u #09131b; }
+.foc-hud .foc-prog { height: 165u; }
+.foc.touching .foc-prog { height: 122u; }
+.foc.touching .foc-prog .strip { top: 43u; height: 35u; }
+.foc.touching .foc-prog .next { top: 83u; }
+
 /* ---- pace notes: the road ahead as three signs, the nearest one biggest */
 .foc-notes { position: absolute; left: calc(50% - 96u); top: 0; width: 0; height: 0; }
 .foc-note-cell { position: absolute; left: -105u; top: 0; width: 210u; height: 262u; transform-origin: 50% 0; will-change: transform, opacity;
@@ -75,22 +90,9 @@ export const HUD_CSS = css`
 .foc-note-cell.s1 .main, .foc-note-cell.s2 .main, .foc-note-cell.s3 .main { font-size: 40u; top: 200u; letter-spacing: .06em; }
 
 /* ---- speed, gear, revs */
-.foc-dash { position: absolute; right: 0; bottom: 0; width: 400u; height: 176u; padding: 0; }
-.foc-rev { position: absolute; left: 20u; right: 20u; top: 18u; height: 22u; }
-.foc-rev .ticks, .foc-rev .fill, .foc-rev .red { position: absolute; inset: 0;
-  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0, #000 5u, transparent 5u, transparent 9u); mask-image: repeating-linear-gradient(90deg, #000 0, #000 5u, transparent 5u, transparent 9u); }
-.foc-rev .ticks { background: rgba(243,240,232,.2); }
-.foc-rev .red { background: rgba(255,90,74,.55); }
-.foc-rev .fill i { position: absolute; inset: 0; background: var(--ink); transform-origin: left; transform: scaleX(0); will-change: transform; }
-.foc-rev.hot .fill i { background: var(--bad); }
-/* an electric car: to the right what it spends, to the left what it wins back */
-.foc-rev.power .red { display: none; }
-.foc-rev.power::after { content: ''; position: absolute; left: 32.5%; top: -5u; bottom: -5u; width: 3u; margin-left: -4u; background: var(--ink); }
-.foc-rev.power.wins .fill i { background: var(--good); }
-.foc-dash .gear { position: absolute; left: 20u; top: 58u; width: 96u; height: 100u; border: 3u solid var(--ink); font: 700 84u/94u 'FOC Cond', sans-serif; text-align: center; }
-.foc-dash .gear.shift { background: var(--sig); border-color: var(--sig); color: #111; }
-.foc-dash .speed { position: absolute; right: 108u; top: 44u; font: 700 124u/1 'FOC Cond', sans-serif; text-align: right; letter-spacing: -.005em; }
-.foc-dash .unit { position: absolute; right: 20u; top: 126u; width: 76u; font: 500 23u/1 'FOC Cond', sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+.foc-dash { position: absolute; right: 0; bottom: 0; width: 464u; height: 236u; contain: layout paint style; }
+.foc-hud.cabin .foc-dash { transform: scale(.81); transform-origin: right bottom; }
+.foc-hud.cabin .foc-fan { bottom: 247u; }
 
 /* ---- messages */
 .foc-msg { position: absolute; left: 50%; top: 58%; transform: translate(-50%, 12u); opacity: 0; transition: opacity .25s ease, transform .3s var(--ease);
@@ -108,7 +110,7 @@ export const HUD_CSS = css`
 .foc-hint > .foc-ico { width: 28u; height: 28u; color: var(--sig); }
 
 /* ---- start lights */
-.foc-lights { position: absolute; left: 50%; top: 250u; transform: translate(-50%, 0); opacity: 0; transition: opacity .5s ease; padding: 16u 24u 14u; text-align: center; } /* right under the pace notes: the road stays free */
+.foc-lights { position: absolute; left: 50%; top: 286u; transform: translate(-50%, 0); opacity: 0; transition: opacity .5s ease; padding: 16u 24u 14u; text-align: center; } /* right under the pace notes: the road stays free */
 .foc-lights.is-in { opacity: 1; }
 .foc-lights .lamps { display: flex; gap: 14u; }
 .foc-lights .lamp { width: 50u; height: 50u; border-radius: 50%; border: 3u solid rgba(243,240,232,.5); background: rgba(243,240,232,.06); transition: background .12s, border-color .12s, box-shadow .12s; }
@@ -117,7 +119,7 @@ export const HUD_CSS = css`
 .foc-lights .word { font: 600 32u/1 'FOC Cond', sans-serif; letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; margin-top: 13u; height: 32u; }
 
 /* ---- the dial of the fans, over the speed: how strong, in a number and in four steps */
-.foc-fan { position: absolute; right: 0; bottom: 188u; width: 236u; height: 96u; display: none; } .foc-fan.on { display: block; }
+.foc-fan { position: absolute; right: 0; bottom: 293u; width: 236u; height: 96u; display: none; } .foc-fan.on { display: block; }
 .foc-fan .blades { position: absolute; left: 14u; top: 14u; width: 68u; height: 68u; color: var(--good); } .foc-fan .spin { transform-origin: 50% 50%; animation: foc-whirl var(--turn, .5s) linear infinite; }
 .foc-fan b { position: absolute; left: 96u; top: 12u; font: 700 52u/1 'FOC Cond', sans-serif; } .foc-fan .foc-key { position: absolute; right: 14u; top: 16u; }
 .foc-fan .steps { position: absolute; left: 98u; right: 16u; bottom: 14u; height: 12u; display: flex; gap: 6u; } .foc-fan .steps i { flex: 1; background: rgba(243,240,232,.2); } .foc-fan .steps i.lit { background: var(--good); }
@@ -125,24 +127,40 @@ export const HUD_CSS = css`
 @keyframes foc-whirl { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .foc-fan .spin { animation: none; } }
 
 /* ---- phones: smaller blocks, same places */
+.foc.compact .foc-lights { top: 214u; transform: translate(-50%, 0) scale(.7); transform-origin: top; }
 .foc.compact .foc-note-cell { transform-origin: 50% 0; }
 .foc.compact .foc-notes { transform: scale(.74); }
 .foc.compact .foc-clock, .foc.compact .foc-split, .foc.compact .foc-pen { transform-origin: 0 0; }
 .foc.compact .foc-prog { width: 300u; }
+.foc.compact .foc-prog .next { font-size: 20u; }
+.foc.compact:not(.touching) .foc-fan { transform: scale(.78); transform-origin: right bottom; }
+.foc.compact .foc-msg { left: calc(50% - 64u); padding: 9u 17u; gap: 12u; font-size: 32u; }
+.foc.compact .foc-msg.reset { font-size: 25u; }
+.foc.compact .foc-msg.reset .more { display: none; }
 /* ---- touch: thumbs own the bottom corners, so speed and gear move up under the clock */
-.foc.touching .foc-dash { left: 0; right: auto; bottom: auto; top: 132u; transform: scale(.875); transform-origin: 0 0; }
+.foc.touching .foc-hud .foc-dash { left: 0; right: auto; bottom: auto; top: 132u; transform: scale(.755); transform-origin: 0 0; }
 .foc.touching .foc-fan { left: 364u; right: auto; bottom: auto; top: 132u; transform: scale(.875); transform-origin: 0 0; }
-.foc.touching .foc-split { top: 294u; }
-.foc.touching .foc-pen { top: 364u; }
+.foc.touching .foc-split { top: 364u; }
+.foc.touching .foc-pen { top: 434u; }
 .foc.touching .foc-hint { display: none; }
 .foc.touching .foc-msg { top: 46%; }
 .foc.touching .foc-msg.reset { top: 58%; }
+/* Between the wheel and the co-driver there is room for one line of times, even with both cards showing. */
+.foc.compact.touching .foc-hud .foc-dash { top: 126u; transform: scale(.71); }
+.foc.compact.touching .foc-hud .foc-signals { top: 297u; transform: scale(.73); }
+.foc.compact.touching .foc-split, .foc.compact.touching .foc-pen { top: 337u; height: 44u; padding: 0 12u; width: 280u; }
+.foc.compact.touching .foc-pen { left: 288u; width: 223u; }
+.foc.compact.touching :is(.foc-split, .foc-pen) .d { font-size: 34u; }
+.foc.compact.touching :is(.foc-split, .foc-pen) .foc-label { font-size: 18u; }
+.foc.compact.touching .foc-fan { top: 132u; left: 354u; width: 76u; height: 117u; transform: none; }
+.foc.compact.touching .foc-fan .blades { left: 8u; top: 5u; width: 60u; height: 60u; }
+.foc.compact.touching .foc-fan b { top: 66u; left: 0; width: 100%; font-size: 33u; text-align: center; }
+.foc.compact.touching .foc-fan .steps { left: 8u; right: 8u; bottom: 7u; height: 7u; }
+.foc.compact.touching .foc-msg { top: 209u; left: calc(50% - 90u); }
+.foc.compact.touching .foc-msg.reset { top: 278u; }
 `;
 
 const DIGIT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-const GEAR = ['R', 'N', '1', '2', '3', '4', '5', '6', '7', '8'];
-/** where on the bar an electric car stands when it neither spends nor wins: a third of the way along, between two strokes */
-const REST = 0.325;
 
 class NoteCell {
   readonly el: HTMLElement;
@@ -178,8 +196,10 @@ class NoteCell {
 export class Hud {
   readonly el: HTMLElement;
   private units: 'mph' | 'kmh' = 'mph';
-  /** the chosen car's limiter: the end of the rev scale when the host leaves it to us */
-  private limit = 7600;
+  private car: CarId = 'vesper';
+  private dials?: RaceInfo['dials'];
+  private cabin = false;
+  private choice: Choice = 'car';
   // clock
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
@@ -199,6 +219,23 @@ export class Hud {
   private done = h('div', 'done');
   private me = h('div', 'me');
   private ghost = h('div', 'ghost');
+  private signals = new Signals();
+  private mount = h('div', '');
+  private map?: Navigation;
+  private roads?: RaceInfo['roads'];
+  private silver = 0;
+  private satnav: Satnav = 'car';
+  private low = false;
+  private next = document.createTextNode('');
+  private tripText = document.createTextNode('');
+  private splits: number[] = [];
+  private lTrip = -1; private lNext = -1; private lAt = -1;
+  // The four cars can be side by side at the line. Give each its own row.
+  private dots = Array.from({ length: 4 }, (_, i) => {
+    const dot = h('div', 'other'); dot.style.top = (i * 19) + '%'; return dot;
+  });
+  private lDots = [-1, -1, -1, -1];
+  private moves: string[] = [];
   private distText = document.createTextNode('');
   private strip = h('div', 'strip');
   // notes
@@ -207,13 +244,8 @@ export class Hud {
   private cells: (NoteCell | null)[] = [];
   private noteIdx = -1;
   // dash
-  private rev = h('div', 'foc-rev');
-  private revFill = h('i');
-  private revRed = h('div', 'red');
-  private gear = h('div', 'gear');
-  private gearText = document.createTextNode('N');
-  private speedText = document.createTextNode('0');
-  private unitText = document.createTextNode('MPH');
+  private dash = h('div', 'foc-dash');
+  private face?: Instruments;
   // the fans
   private fan = h('div', 'foc-fan foc-plate-d'); private fanText = document.createTextNode(''); private fanSteps = [0, 1, 2, 3].map(() => h('i')); private fanKey = h('span', 'foc-key'); private lFan = -2;
   // messages
@@ -225,9 +257,9 @@ export class Hud {
   private lamps: HTMLElement[] = [];
   private lightWord = document.createTextNode('');
   // last values shown
-  private lSec = -1; private lTenth = -1; private lSpeed = -1; private lGear = -99; private lRev = -1; private lHot = false;
-  private lShift = false; private electric = false; private lWins = false; private lPower = -99; private lProg = -1; private lDist = -1; private lGhost = -2; private lWrong = false; private lReset = false;
-  private lHint = false; private lLight = -1; private lRed = -1;
+  private lSec = -1; private lTenth = -1;
+  private lProg = -1; private lDist = -1; private lGhost = -2; private lWrong = false; private lReset = false;
+  private lHint = false; private lLight = -1;
   private length = 1;
   private stripW = 360; private stripH = 60;
   private splitTimer = 0; private penTimer = 0;
@@ -239,14 +271,10 @@ export class Hud {
     this.gap.appendChild(h('span', 'foc-label', this.gapWho)); this.gap.appendChild(gapB);
     this.split.appendChild(h('span', 'foc-label', this.splitK)); this.split.appendChild(h('span', 'd', this.splitD));
     this.pen.appendChild(h('span', 'foc-label', this.penK)); this.pen.appendChild(h('span', 'd', this.penD));
-    this.strip.appendChild(this.profile.el); this.strip.appendChild(this.done); this.strip.appendChild(this.ghost); this.strip.appendChild(this.me);
+    this.strip.appendChild(this.profile.el); this.strip.appendChild(this.done); this.strip.append(...this.dots, this.ghost); this.strip.appendChild(this.me);
     const dist = h('b', ''); dist.appendChild(this.distText);
-    const prog = h('div', 'foc-prog foc-plate-d', h('div', 'row', h('span', 'foc-label', 'To go'), h('span', 'foc-label', dist)), this.strip);
-    this.rev.appendChild(h('div', 'ticks')); this.rev.appendChild(this.revRed); this.rev.appendChild(h('div', 'fill', this.revFill));
-    this.gear.appendChild(this.gearText);
-    const speed = h('div', 'speed'); speed.appendChild(this.speedText);
-    const unit = h('div', 'unit'); unit.appendChild(this.unitText);
-    const dash = h('div', 'foc-dash foc-plate-d', this.rev, this.gear, speed, unit);
+    const prog = h('div', 'foc-prog foc-plate-d', h('div', 'row', h('span', 'foc-label', 'To go'), h('span', 'foc-label', dist)), this.strip,
+      h('div', 'next', h('span', '', this.tripText), h('b', '', this.next)));
     const strength = h('b', ''); strength.appendChild(this.fanText); this.fan.append(fanBlades(), strength, this.fanKey, h('div', 'steps', ...this.fanSteps));
     const lamps = h('div', 'lamps');
     for (let i = 0; i < 5; i++) { const l = h('div', 'lamp'); this.lamps.push(l); lamps.appendChild(l); }
@@ -254,9 +282,9 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: string, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', h('span', 'foc-label', label), b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big('Place', this.placeText, this.ofText), big('Lap', this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.field, clock, this.split, this.pen, prog, this.notesEl, dash, this.fan, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
-    this.drawPrompts();
+    this.signals.begin(false); this.drawPrompts();
   }
 
   /** prompts inside the HUD name keys, so they are redrawn when the device changes */
@@ -264,55 +292,63 @@ export class Hud {
     clear(this.reset); clear(this.hint);
     const pad = this.ctx.device === 'gamepad', touch = this.ctx.device === 'touch';
     this.fanKey.textContent = pad ? 'L3' : 'L'; this.fanKey.style.display = touch || pad && this.ctx.signs === 'plain' ? 'none' : '';
-    const word = (t: string) => h('span', '', t);
-    for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road')]) this.reset.appendChild(part);
+    const word = (t: string, cls = '') => h('span', cls, t);
+    for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road', 'more')]) this.reset.appendChild(part);
     this.hint.appendChild(icon('camera'));
     if (!touch) this.hint.appendChild(pad ? keyGlyph(this.ctx, 'up') : h('span', 'foc-key', 'P'));
     this.hint.appendChild(document.createTextNode('Photo'));
   }
 
-  /** the rev scale ends at this car's limiter */
-  setCar(car: CarId): void {
-    const spec = CAR_SPEC[car] ?? CAR_SPEC.vesper; this.limit = spec.limit; this.electric = !!spec.electric;
-    this.lRev = this.lRed = -1; this.lGear = this.lPower = -99; this.lHot = this.lShift = this.lWins = false;
-    toggle(this.rev, 'power', this.electric); toggle(this.rev, 'hot', false); toggle(this.rev, 'wins', false); toggle(this.gear, 'shift', false);
+  choose(settings: Settings): void {
+    this.setCar(settings.car);
+    const low = settings.quality === 'low';
+    if (this.satnav !== settings.satnav || this.low !== low) {
+      this.satnav = settings.satnav; this.low = low;
+      this.navigate();
+    }
+    this.setUnits(settings.units);
+    if (this.choice !== settings.instruments) { this.choice = settings.instruments; this.face = undefined; }
   }
-
-  private drawRevs(f: HudFrame): void {
-    const max = f.rpmMax > 0 ? f.rpmMax : this.limit;
-    const redline = f.rpmRedline > 0 ? f.rpmRedline : max * 0.9;
-    let rv = Math.round(f.rpm / max * 80); if (rv > 80) rv = 80; if (rv < 0) rv = 0;
-    if (rv !== this.lRev) { this.lRev = rv; this.revFill.style.transform = 'scaleX(' + rv / 80 + ')'; }
-    const hot = f.rpm >= redline;
-    if (hot !== this.lHot) { this.lHot = hot; toggle(this.rev, 'hot', hot); }
-    if (f.shiftLight !== this.lShift) { this.lShift = f.shiftLight; toggle(this.gear, 'shift', f.shiftLight); }
-    const red = Math.round(redline / max * 100);
-    if (red !== this.lRed) { this.lRed = red; this.revRed.style.clipPath = 'inset(0 0 0 ' + red + '%)'; }
-  }
-
-  /** the bar of an electric car: -1 (all it can win back) .. 1 (all it has) */
-  private drawPower(power: number): void {
-    const v = Math.round(Math.max(-1, Math.min(1, power)) * (power < 0 ? REST : 1 - REST) * 80), wins = v < 0;
-    if (v !== this.lPower) { this.lPower = v; this.revFill.style.transform = 'translateX(' + (REST + Math.min(0, v / 80)) * 100 + '%) scaleX(' + Math.abs(v) / 80 + ')'; }
-    if (wins !== this.lWins) { this.lWins = wins; toggle(this.rev, 'wins', wins); }
-  }
-
+  setCar(car: CarId): void { if (car !== this.car) { this.car = car; this.face = undefined; } }
   setUnits(units: 'mph' | 'kmh'): void {
-    this.units = units;
-    this.unitText.data = units === 'mph' ? 'MPH' : 'KM/H';
-    this.lSpeed = -1; this.lDist = -1;
+    if (units !== this.units) { this.units = units; this.face = undefined; this.lTrip = this.lNext = this.lDist = -1; this.map?.changeUnits(); }
+  }
+
+  private navigate() {
+    const kind = navigation(this.dials?.car ?? this.car, this.satnav, this.dials?.year);
+    this.map = undefined; clear(this.mount);
+    if (kind !== 'off' && this.roads) {
+      this.map = new Navigation(this.roads, this.silver, kind === 'portable', this.low);
+      toggle(this.map.el, 'small-lap', !!this.roads.once && this.satnav === 'car');
+      this.mount.append(this.map.el);
+    }
+    toggle(this.el, 'guided', !!this.map);
+  }
+
+  private fit(max = 0, red = 0): Instruments {
+    const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
+    const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || spec.limit - 600);
+    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
+    this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
+    return this.face = face;
   }
 
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
+    this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
+    this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
+    this.tripText.data = '';
+    this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
+    toggle(this.strip, 'lap', !!info.roads?.once);
+    for (const dot of this.dots) dot.hidden = true;
     this.notes = info.notes;
     this.length = Math.max(1, info.preview.length);
     this.profile.draw(info.preview);
     clear(this.notesEl);
     this.cells = new Array<NoteCell | null>(this.notes.length).fill(null);
     this.noteIdx = -1;
-    this.lSec = this.lTenth = this.lSpeed = this.lRev = this.lProg = this.lDist = this.lLight = this.lRed = -1;
-    this.lGear = -99; this.lGhost = -2;
+    this.lSec = this.lTenth = this.lProg = this.lDist = this.lLight = -1; this.lRace = -1;
+    this.lGhost = -2;
     this.ghost.style.display = this.gap.style.display = info.ghost || info.rival || info.against ? 'block' : 'none';
     this.gapWho.data = info.rival ? 'Player 2' : info.against ?? 'Ghost'; toggle(this.ghost, 'rival', !!(info.rival || info.against));
     this.lGap = 99999; this.gapText.data = '';
@@ -322,9 +358,14 @@ export class Hud {
 
   /** the size of the progress strip in pixels, read once per run and on resize, never per frame */
   measure(): void {
+    this.map?.measure();
     const r = this.strip.getBoundingClientRect();
     if (r.width > 0) { this.stripW = r.width; this.stripH = r.height; }
-    this.lProg = -1; this.lGhost = -2;
+    this.lProg = -1; this.lGhost = -2; this.lDots.fill(-1);
+    for (let i = 0; i <= 400; i++) {
+      const x = i / 400, y = this.roads?.once ? 0 : this.stripH * (.94 - this.profile.heightAt(x) * .88);
+      this.moves[i] = `translate(${(x * this.stripW).toFixed(1)}px,${y.toFixed(1)}px)`;
+    }
   }
 
   private cell(i: number): NoteCell | null {
@@ -376,10 +417,12 @@ export class Hud {
     }
 
     // ---- speed, gear, revs
-    const sp = Math.round((f.speed < 0 ? -f.speed : f.speed) * (this.units === 'mph' ? 2.236936 : 3.6));
-    if (sp !== this.lSpeed) { this.lSpeed = sp; this.speedText.data = String(sp); }
-    if (f.gear !== this.lGear) { this.lGear = f.gear; this.gearText.data = this.electric ? f.gear < 0 ? 'R' : 'D' : GEAR[f.gear + 1] ?? '-'; }
-    if (this.electric) this.drawPower(f.power ?? 0); else this.drawRevs(f);
+    const face = this.face ?? this.fit(f.rpmMax, f.rpmRedline);
+    const hours = ((this.dials?.running ?? 0) + t) / 3600;
+    const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
+    face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
+    if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
+    this.signals.show(f);
     const fan = f.fan === undefined ? -1 : Math.round(f.fan * 10);
     if (fan !== this.lFan) { // -1 none, 0 off, 7 to 10
       this.lFan = fan; toggle(this.fan, 'on', fan >= 0); toggle(this.fan, 'off', fan === 0); this.fanText.data = fan > 0 ? String(fan * 10) : 'Off'; this.fanSteps.forEach((e, i) => toggle(e, 'lit', fan >= 7 + i)); this.fan.style.setProperty('--turn', `${(4 / Math.max(fan, 1)).toFixed(2)}s`);
@@ -392,8 +435,7 @@ export class Hud {
       this.lProg = pq;
       const x = pq / 400;
       this.done.style.transform = 'scaleX(' + x + ')';
-      const y = this.stripH * (1 - 0.06 - this.profile.heightAt(x) * 0.88);
-      this.me.style.transform = 'translate(' + (x * this.stripW).toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+      this.me.style.transform = this.moves[pq];
     }
     const left = this.length - f.s;
     const dq = Math.round((left < 0 ? 0 : left) / (this.units === 'mph' ? 160.9344 : 100));
@@ -403,9 +445,25 @@ export class Hud {
       const gq = Math.round(gf * 400);
       if (gq !== this.lGhost) {
         this.lGhost = gq;
-        const x = gq / 400, y = this.stripH * (1 - 0.06 - this.profile.heightAt(x) * 0.88);
-        this.ghost.style.transform = 'translate(' + (x * this.stripW).toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+        this.ghost.style.transform = this.moves[gq];
       }
+    }
+
+    const mph = this.units === 'mph';
+    if (face.spec.counter === 'ODO') {
+      const trip = Math.floor((f.trip ?? Math.max(0, f.s)) / (mph ? MILE : 1000) * 100);
+      if (trip !== this.lTrip) { this.lTrip = trip; this.tripText.data = 'Trip ' + (trip / 100).toFixed(2) + (mph ? ' mi' : ' km'); }
+    }
+    let at = 0;
+    while (at < this.splits.length && f.s >= this.splits[at]) at++;
+    const to = Math.max(0, Math.ceil(((this.splits[at] ?? this.length) - f.s) / (mph ? 9.144 : 10)));
+    if (at !== this.lAt || to !== this.lNext) {
+      this.lAt = at; this.lNext = to;
+      this.next.data = (at === this.splits.length ? 'Finish' : f.race ? 'Line' : 'Split ' + (at + 1)) + ' · ' + to * 10 + (mph ? ' yd' : ' m');
+    }
+    if (f.race && f.others) for (let i = 0; i < f.others.length; i++) {
+      const q = Math.max(0, Math.min(400, Math.round(400 * f.others[i].car.s / this.length)));
+      if (this.lDots[i] !== q) { const dot = this.dots[i]; if (dot.hidden) dot.hidden = false; dot.style.transform = this.moves[q]; this.lDots[i] = q; }
     }
 
     // ---- pace notes: the current one is the first whose middle is still ahead
@@ -414,6 +472,7 @@ export class Hud {
     while (idx < notes.length && f.s > (notes[idx].s + notes[idx].apex) * 0.5) idx++;
     while (idx > 0 && f.s < (notes[idx - 1].s + notes[idx - 1].apex) * 0.5 - 30) idx--; // after a reset the car can be further back
     if (idx !== this.noteIdx) this.setNote(idx);
+    this.map?.show(f, notes, idx, mph);
     const cur = idx < notes.length ? this.cells[idx] : null;
     if (cur) {
       let dist = cur.note.s - f.s; if (dist < 0) dist = 0;

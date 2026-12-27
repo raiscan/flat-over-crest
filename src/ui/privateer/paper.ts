@@ -1,7 +1,7 @@
 /** The Crest & District Advertiser: cars for sale, a ring in red pencil round the one that is being thought about, and its owner on the telephone. */
 import { lineOf } from '../../shared/privateer/cars.ts';
 import { FAULT, WEAR_WORD } from '../../shared/privateer/faults.ts';
-import { feelOf, ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
+import { mileage, feelOf, ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
 import { colourOf } from '../../shared/privateer/paint.ts';
 import { lookFee, type Ad } from '../../shared/privateer/paper.ts';
 import { GROUP, groupOf } from '../../shared/privateer/parts.ts';
@@ -26,7 +26,7 @@ export class PaperPage implements Page {
   get deep(): boolean { return this.bid !== null || this.buttons.live; }
   private print(): void {
     const { book, ctx } = this.sh, top = this.sheet.scrollTop; clear(this.sheet); this.els = book.ads.map((ad, i) => {
-      const m = ad.motor, el = h('div', 'ad' + (ad.gone ? ' gone' : ''), h('h4', '', `${nameOf(m.id)}`), h('div', 'facts', `${m.year}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`), h('p', '', ad.lines.join(' ')), h('div', 'foot', h('span', '', ad.owner), h('b', '', pounds(ad.ask))), ad.gone ? h('div', 'stamp', ad.gone === 'sold' ? 'Sold' : 'Rang off') : null, ring(i % 4));
+      const m = ad.motor, el = h('div', 'ad' + (ad.gone ? ' gone' : ''), h('h4', '', `${nameOf(m.id)}`), h('div', 'facts', `${m.year}, ${colourOf(m.paint)}, ${mileage(m, ctx.settings().units)}`), h('p', '', ad.lines.join(' ')), h('div', 'foot', h('span', '', ad.owner), h('b', '', pounds(ad.ask))), ad.gone ? h('div', 'stamp', ad.gone === 'sold' ? 'Sold' : 'Rang off') : null, ring(i % 4));
       el.addEventListener('click', () => { if (this.index !== i) ctx.host.sound('move'); this.focus(i, false); }); return el;
     });
     add(this.sheet, [h('div', 'mast', h('small', '', `No. ${1186 + book.week}`), h('b', '', 'The Crest & District Advertiser'), h('small', '', 'Saturday, 20p')), h('div', 'news', book.news || NEWS[book.week % NEWS.length]!), h('div', 'ads', ...this.els),
