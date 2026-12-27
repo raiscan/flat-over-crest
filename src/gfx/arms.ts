@@ -23,6 +23,8 @@ const ODD: Partial<Record<CarId, { shoulder: V; elbow: V; hand: V; long?: number
   bull: { shoulder: [0.195, 0.335, 0.01], elbow: [0.255, 0.115, -0.245], hand: [0.2, 0.375, -0.62], stripe: true, plug: [[0.085, 0.19, 0.018], [0.076, 0.13, 0.074]], tip: [0.168, 0.07, -0.157] },
   tarn: { shoulder: [0.172, 0.222, -0.012], elbow: [0.19, 0.06, -0.2], hand: [0.15, 0.3, -0.86], long: 1.08 },
 };
+// Where the elbow can go, measured from the centre of the car. Outboard wheels and side scoops make the body look wider than it is.
+const ELBOW_ROOM: Partial<Record<CarId, number>> = { bousculade: 0.58, knucklebone: 0.448, hedgefund: 0.516, halfstep: 0.307 };
 export const ARM_PARTS = ['hands_upper_R', 'hands_lower_R', 'hands_glove_R', 'hands_upper_L', 'hands_lower_L', 'hands_glove_L'] as const;
 
 const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a: V, b: V): V => add(a, b, -1), dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V) => Math.hypot(a[0], a[1], a[2]);
@@ -152,8 +154,7 @@ export function giveArms(nodes: Node[], id: CarId): Arms | null {
   });
   // the shoulder is that end of the painted arm which is farthest from the wheel
   let shoulder: V = odd ? odd.shoulder : [0.183, 0.42, 0.115]; const sleeves = gone.filter(p => p.material === 'suit'); if (!odd) { const to = add(sub(hub, hip), [0.2, 0, 0]); let far = 0; for (const p of sleeves) for (let i = 0; i < p.position.length / 3; i++) { const v = corner(p, i); if (v[0] > 0) { back.push(v); far = Math.max(far, len(sub(v, to))); } } const end = back.filter(v => len(sub(v, to)) > far - 0.1); if (end.length > 3) { const s = end.reduce((a, v) => add(a, v, 1 / end.length), [0, 0, 0] as V); if (Math.abs(s[0] - 0.185) < 0.03 && s[1] > 0.3) shoulder = s; } }
-  // The width of the Bousculade includes the scoops behind the doors. Its door card sits much closer to the driver.
-  const room = id === 'bousculade' ? 0.58 : CAR_SPEC[id].size[0] / 2 - 0.19;
+  const room = ELBOW_ROOM[id] ?? CAR_SPEC[id].size[0] / 2 - 0.19;
   const long = odd?.long ?? 1, arms: Arms = { door: room - Math.abs(hip[0]), hub, frame, rim, hip, upper: UPPER * long, lower: LOWER * long, sides: [] }, plain: Dye = { material: 'suit', uv: [0.5, 0.5], color: [235, 0, 0, 255] }, onHands = dyeOf(hands.parts.filter(p => p.material === 'suit'), plain), onBody = dyeOf(sleeves, plain), mine = onBody.plain ? onBody : onHands, skin = dyeOf(hands.parts.filter(p => p.material !== 'suit'), dyeOf(gone.filter(p => p.material !== 'suit'), plain));
   mine.color = [235, mine.color[1], mine.color[2], 255]; const elbow = 0.0565, at = nodes.indexOf(hands), made: Node[] = [], split = hands.parts.map(p => ({ p, ...pieces(p) }));
   for (const side of [1, -1]) {

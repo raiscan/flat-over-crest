@@ -21,6 +21,8 @@ export interface Cabin {
     revs: Clock; speed: Clock; ink: string; ground: string; needle: string; ring?: boolean;
     ribbon?: number; trip: 'drums' | 'bars'; small?: 'terrain' | 'boost' | 'motor';
   };
+  /** An open body supplies its own seats, side panels and roll bars. */
+  open?: boolean;
   /** Distance to the demisters as a share of the space between glass and shelf. */
   outlets?: number;
   /** Mirror centre, in the kit coordinates. Its stalk ends under the roof. */
@@ -44,10 +46,20 @@ export function lining(p: Press, cabin: Cabin | undefined, xs: number[], surface
     cabin ? (_, u, v) => [.5 + .5 * u, (259 + v * 42) / 1024] : undefined);
 }
 
+/** Window rubbers collect rain on the outside only. Keep the same edge on the dry side
+ * of each seal, a couple of millimetres behind it. Only the nearest shape is seen from inside. */
+export function surround(p: Press, cabin: Cabin | undefined, name: string, material: string,
+  u: number | number[], v: number | number[], at: Surface, out: V, uv?: UV) {
+  p.skin(name, material, u, v, at, out, uv);
+  if (cabin && !p.lod && material === trim)
+    p.skin(name, inside, u, v, (x, y) => plus(at(x, y), out, -.002), mul(out, -1), hide(0));
+}
+
 /** The scuttle keeps the same outline as before. In the nearest shape cut two rows of demister slots into it. */
 export function scuttle(p: Press, cabin: Cabin | undefined, count: number, surface: Surface) {
   const across = steps(count, -1, 1);
-  p.skin('body', trim, across, 1, surface, Y);
+  p.skin('body', cabin ? inside : trim, across, 1, surface, Y,
+    cabin ? (_, u, v) => [.5 + u, (.012 + v * .054)] : undefined);
   const at = cabin?.outlets;
   if (p.lod || !at) return;
   // Close the gap under the glass where the passenger shelf sits low.
@@ -165,7 +177,9 @@ function furniture(p: Press, d: Cabin) {
     }
   }
   p.tube('cage', 'cage', [-.564, 1.247, .562], [.564, 1.247, .562], .018);
-  if (p.lod) return;
+}
+
+function mirror(p: Press, d: Cabin) {
   const width = d.width ?? .216;
   const axes: V[] = [[.981, 0, -.195], Y, [.195, 0, .981]];
   p.tube(inside, trim, d.roof, plus(d.mirror, [0, .028, -.009]), .0075);
@@ -234,9 +248,22 @@ export class Dash {
 }
 
 export function fitCabin(p: Press, d: Cabin) {
-  furniture(p, d);
+  if (!d.open) furniture(p, d);
+  if (!p.lod) mirror(p, d);
   wheel(p, d.wheel);
   const dash = new Dash(p, d);
   d.board(dash);
   if (!p.lod) d.details(dash);
+  // A fitting can share a drawing with an outside part, but never its weathering.
+  // Keep the enamel chart. Use the silver and charcoal chips for rims, stalks and switches.
+  for (const [name, n] of p.nodes) if (name === inside || name === 'steering_wheel' || name.startsWith('wobble_')) {
+    for (const part of n.parts) {
+      if (part.material === 'plate') part.material = 'dash';
+      if (part.material !== trim && !part.material.startsWith('metal_')) continue;
+      const uv = dye(part.material === bright ? 4 : 0)(O, 0, 0);
+      part.material = inside;
+      part.uv = new Float32Array(part.position.length / 3 * 2);
+      for (let i = 0; i < part.uv.length; i += 2) part.uv.set(uv, i);
+    }
+  }
 }

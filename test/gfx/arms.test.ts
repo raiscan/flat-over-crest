@@ -61,19 +61,28 @@ for (const id of ['bousculade', 'tentpeg', 'quickmarch'] as const) test(`${id}: 
     }
   }
   expect(Number.isFinite(edge)).toBe(true);
-  let furthest = 0;
+  expect(sleeveWidth(nodes, arms)).toBeLessThan(edge);
+});
+
+// Inside faces of the rolled lip, sill tube and tandem tub alongside the driver's elbow.
+for (const [id, edge] of [['knucklebone', .513], ['hedgefund', .58], ['halfstep', .375]] as const)
+  test(`${id}: neither sleeve sticks through the side of the tub`, () => {
+    const nodes = read(id, 'car')!, arms = giveArms(nodes, id)!;
+    expect(sleeveWidth(nodes, arms)).toBeLessThan(edge);
+  });
+
+function sleeveWidth(nodes: Node[], arms: Arms) {
+  const sleeves = ARM_PARTS.flatMap((name, k) => name.includes('glove') ? [] : [{ k, parts: nodes.find(n => n.name === name)!.parts }]);
+  let widest = 0;
   for (const turn of TURNS) {
-    const { all } = arm(arms, 0, turn);
-    for (const name of ['hands_upper_R', 'hands_lower_R'] as const) {
-      const pose = all[ARM_PARTS.indexOf(name)];
-      for (const p of nodes.find(n => n.name === name)!.parts) for (let i = 0; i < p.position.length; i += 3) {
-        const v: V = [p.position[i], p.position[i + 1], p.position[i + 2]];
-        furthest = Math.max(furthest, pose.at[0] + turned(pose.q, v)[0]);
-      }
+    const all = hold(arms, turn * Math.PI / 180, [0, 0, 0, 1]);
+    for (const { k, parts } of sleeves) for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) {
+      const x = all[k].at[0] + turned(all[k].q, [p[i], p[i + 1], p[i + 2]])[0];
+      widest = Math.max(widest, Math.abs(x));
     }
   }
-  expect(furthest).toBeLessThan(edge);
-});
+  return widest;
+}
 
 test('a hand goes along with the wheel for a quarter turn or so and then lets the rim slide', () => {
   const deg = (x: number, side = 1) => follow(x * Math.PI / 180, side) * 180 / Math.PI;

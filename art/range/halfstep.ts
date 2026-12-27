@@ -1,12 +1,51 @@
 /** One curved screen and a roof narrow enough to reach across. The passenger sits directly behind the driver. */
+import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, sub, steps } from './press.ts';
 import { sides, body, lamps, dark, black, chrome, paint, tag } from './touring.ts';
-import { openCar, lamp, plan, side, screen, plate, rail, front } from './open.ts';
+import { openCar, sleeve, lamp, plan, side, screen, plate, rail, front } from './open.ts';
 
 const { sin, cos, PI, sqrt } = Math, axle = .843;
 const head: V = [.188, .694, -1.118], brake: V = [.059, 1.189, 1.089];
 await openCar({
-  id: 'halfstep', tracks: [1.094, 1.08], spokes: 0, scale: .9, dash: .668, passenger: [0, 1.09, .483],
+  cabin: {
+    colours: {
+      pad: '#202939', fascia: '#3baba8', edge: '#fff18e', roof: '#53657a', seat: '#263364', side: '#358b97',
+      rim: '#18314b', glove: '#ffeb94', stitch: '#ffef88', suit: '#28315e', belt: '#65e6dc',
+    },
+    wheel: { radius: .154, grip: .017, spokes: [6, 174, 270], hub: .056, flat: .83, depth: -.215 },
+    clocks: { revs: [.249, .835, -.439, .037], speed: [.421, .835, -.439, .037], ink: '#7efbd2', ground: '#061422',
+      needle: '#ffed8d', ring: false, trip: 'bars' },
+    mirror: [.153, 1.263, -.257], roof: [.16, 1.387, -.229], width: .145,
+    board(c) {
+      // A phone in landscape on a short stem, with an open tray either side.
+      c.pad([.335, .771, -.555], [.687, .091, .137], 'pad', .023);
+      c.pad([.335, .84, -.475], [.302, .126, .058], 'fascia', .026, true);
+      c.clock('rpm', null); c.clock('speed', null);
+    },
+    details(c) {
+      c.pad([.335, .758, -.495], [.107, .085, .061], 'side', .012);
+      c.pad([.335, .84, -.449], [.287, .111, .011], 0, .019, true);
+      c.trip([.335, .85, -.445], .09, 0, false);
+      for (const s of sides) {
+        const x = .335 + .248 * s;
+        c.pad([x, .817, -.531], [.16, .018, .116], 'seat', .008);
+        c.pad([x, .821, -.468], [.161, .036, .017], 'fascia', .008);
+        for (let i = -2; i < 3; i++) c.pad([x + .024 * i, .827, -.533], [.005, .004, .08], 'side');
+        c.knob([.335 + .03 * s, .8, -.426], .012, s < 0 ? 7 : 'edge');
+      }
+      // One small wellington, a step above the tray.
+      const sole: V = [.052, .837, -.497], boot = 'wobble_boot', { p } = c;
+      c.pad(plus(sole, Y, -.005), [.098, .014, .077], 'edge', .006);
+      p.node(boot, sole);
+      p.box(boot, 'interior', sole, [.074, .009, .031], .004, hide(0));
+      p.box(boot, 'interior', plus(sole, Y, .012), [.071, .023, .032], .011, hide(3));
+      const ankle = plus(sole, X, -.018);
+      p.lathe(boot, 'interior', ankle, Y, [[.012, .018], [.038, .016], [.068, .02]], 16, hide(3));
+      p.lathe(boot, 'interior', ankle, Y, [[.063, .021], [.071, .021], [.071, .017]], 16, hide('edge'));
+      p.lathe(boot, 'interior', ankle, Y, [[.069, .019], [.069, .0001]], 16, hide(0));
+    },
+  },
+  id: 'halfstep', tracks: [1.094, 1.08], spokes: 0, scale: .9, passenger: [0, 1.09, .483],
   head, brake, pods: [[.213, .452, -1.127]], plate: 'MP14  BYE', legend: '6.1   kWh',
   hull: [[-1.141, .213, .222, .416, .147, .558], [-1.052, .589, .123, .463, .226, .724],
     [-axle, .617, .004, .591, .334, .921], [-.576, .602, .16, .584, .351, 1.271],
@@ -50,9 +89,9 @@ await openCar({
     };
     const rows = steps(p.count(18, 12, 7));
     p.skin(body, paint, across, rows, bow, Y, plan);
-    p.skin('interior', black, across, rows, (u, v) => plus(bow(u, v), Y, -.034), mul(Y, -1));
+    p.skin('interior', 'interior', across, rows, (u, v) => plus(bow(u, v), Y, -.034), mul(Y, -1), hide('roof'));
     screen(p, [.337, .921, -.762], [.331, 1.412, -.416], .112);
-    p.box('interior', black, [0, .831, -.717], [.673, .18, .158], .044);
+    p.box('interior', 'interior', [0, .831, -.717], [.673, .18, .158], .044, hide('pad'));
     // The rib over the single rear lamp returns down both sides of the seat.
     const hood = (a: number, v: number): V => [.296 * cos(a), .817 + v * (.494 + .072 * sin(a)), .845 + .281 * sin(a) - .104 * v];
     p.skin('bootlid', black, steps(arc, 0, PI), 4, hood, (a, v) => [cos(a), .2 * v, sin(a)]);
@@ -70,10 +109,13 @@ await openCar({
       const skin = (i: number, t: number) => flank(s, i, t);
       p.skin(body, paint, stations, [.095, .161, .28, .51, .714, .863, .958, 1], skin, outer, draw);
       p.skin(body, black, stations, [0, .029, .095], skin, outer);
-      p.skin('interior', black, stations, [0, .92, 1], (i, t) => plus(skin(i, t), outer, -.019), mul(outer, -1));
+      p.skin('interior', 'interior', stations, [0, .92, 1], (i, t) => plus(skin(i, t), outer, -.019), mul(outer, -1), hide('side'));
       rail(p, body, dark, .019, stations.slice(4, 14).map(i => skin(i, 1)));
       rail(p, body, black, .023, rows.map(t => plus(bow(s, t), Y, -.016)));
-      rail(p, body, black, .034, [skin(4, 1), [s * .334, 1.117, -.524], bow(s, 0)]);
+      const knee: V = [s * .334, 1.117, -.524];
+      rail(p, body, black, .034, [skin(4, 1), knee, bow(s, 0)]);
+      sleeve(p, body, skin(4, 1), knee, .034);
+      sleeve(p, body, knee, bow(s, 0), .034);
       rail(p, body, dark, .047, [skin(12, 1), [s * .349, 1.093, .731], bow(s, .877)]);
       p.skin(body, black, [0, .5, 1], [0, 1], (t, v) => [s * (.349 - .053 * t - .026 * v), .853 + v * .484, .708 + .225 * t + .035 * v], outer);
       p.tube(body, black, [s * .211, .675, -1.079], [s * .211, .554, -1.106], .049);

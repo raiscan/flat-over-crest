@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
 import { makerOf } from '../../src/shared/privateer/makers.ts';
-import { lining, scuttle, type Cabin } from './cabin.ts';
+import { lining, scuttle, surround, type Cabin } from './cabin.ts';
 import { running, cockpit, type RunningGear } from './fittings.ts';
 
 export const body = 'body', paint = 'paint', black = 'trim', chrome = 'metal_bright', dark = 'metal_dark', lamps = 'lamps';
@@ -151,7 +151,7 @@ export class Shell {
         return [u * w(z, t), y(z, t) + (1 - u ** 4) * blend(.041, .032, t), z + f * blend(bow, .056 * (1 - u * u), t)];
       };
       const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 && !d.deck ? 'bootlid' : body) =>
-        p.skin(name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
+        surround(p, d.cabin, name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
       if (f > 0 && d.step) {
         // Raised outer corners of the bottom seal. The centre stays low enough for the wiper.
         for (const s of sides) {
@@ -201,7 +201,7 @@ export class Shell {
       const post: Edge = t => jamb - .093 * t;
       const last: Edge = t => c(t) - blend(pillar[0], pillar[1], t) - .055 * t ** 5;
       const strip = (what: string, l: Edge, r: Edge, bottom = 0, top = 1, count = 2) =>
-        p.skin(what === 'glass' ? 'glass' : body, what, count, steps(top - bottom > .3 ? m : 1, bottom, top), (u, t) => at(blend(l(t), r(t), u), t), out, what === paint ? side(s) : undefined);
+        surround(p, d.cabin, what === 'glass' ? 'glass' : body, what, count, steps(top - bottom > .3 ? m : 1, bottom, top), (u, t) => at(blend(l(t), r(t), u), t), out, what === paint ? side(s) : undefined);
       const pane = (l: Edge, r: Edge) => {
         const left = (t: number) => l(t) + .016 + .05 * (2 * t - 1) ** 8;
         const right = (t: number) => r(t) - .016 - .04 * (2 * t - 1) ** 8;

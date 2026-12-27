@@ -1,4 +1,5 @@
 /** A narrow tub, a rolled bonnet and a silencer beside the passenger. */
+import { hide } from './cabin.ts';
 import { type V, X, Y, Z, plus, mul, steps } from './press.ts';
 import { sides, body, lamps, black, chrome, dark, paint, tag } from './touring.ts';
 import { openCar, side, plan, end, screen, lamp, plate, rail, front } from './open.ts';
@@ -8,7 +9,53 @@ const nose = -1.617, tail = 1.563, head: V = [.61, .699, -1.267], brake: V = [.6
 const width = (z: number) => .525 + .147 * Math.min(0, z - .059) - .044 * max(0, z - 1.36) ** 2 * 24;
 const edge = (z: number) => .596 + .073 * Math.min(0, z) - .126 * sin(PI * max(0, Math.min(1, z / .913)));
 await openCar({
-  id: 'knucklebone', tracks: [1.22, 1.301], spokes: 7, scale: .917, dash: .955, head, brake, pods: [[.185, .54, -1.673]],
+  cabin: {
+    colours: {
+      pad: '#113d33', fascia: '#b2b6ae', edge: '#f9c72e', roof: '#282d2c', seat: '#175642', side: '#102a26',
+      rim: '#1e2021', glove: '#ffcd42', stitch: '#ffdd74', suit: '#174837', belt: '#f5c235',
+    },
+    wheel: { radius: .149, grip: .015, spokes: [0, 180, 270], hub: .039, metal: true, band: .057, depth: -.218 },
+    clocks: { revs: [.387, .853, -.411, .05], speed: [.275, .853, -.411, .044], ink: '#fff0ca', ground: '#121913',
+      needle: '#ff6123', trip: 'drums', small: 'boost' },
+    mirror: [.096, 1.191, -.322], roof: [.074, 1.225, -.34], width: .177,
+    board(c) {
+      // The screen is bolted straight to the rolled top of the scuttle.
+      c.pad([.054, .764, -.461], [1.038, .207, .021], 'fascia', .008);
+      if (!c.p.lod) c.pad([.054, .869, -.463], [1.04, .026, .042], 'pad', .012);
+      c.clock('rpm'); c.clock('speed');
+    },
+    details(c) {
+      const { p } = c, panel = 'interior';
+      for (const s of sides)
+        c.dial([.139 + s * .035, .829, -.428], .024, [768, s < 0 ? 0 : 256, 256]);
+      c.trip([-.11, .835, -.42], .107, 0);
+      for (const x of [-.394, -.192, .217, .474, .542]) for (const y of [.734, .841]) {
+        p.lathe(panel, panel, [x, y, -.451], Z, [[0, .007], [.004, .007], [.005, .001]], 6, hide(4));
+        c.pad([x, y, -.445], [.008, .0015, .002], 0);
+      }
+      // A transverse fold under the scuttle follows the rolled bonnet.
+      p.skin(panel, panel, 18, 1, (u, v) => {
+        const a = PI * (u - .5);
+        return [.054 + .55 * sin(a), .731 + .122 * cos(a) + .015 * v, -.48 + .022 * v];
+      }, Y, hide('pad'));
+      // Toggle levers sit proud of their turned mounting nuts.
+      for (let i = 0; i < 6; i++) {
+        const at: V = [-.14 + .037 * i, .778, -.451];
+        p.lathe(panel, panel, at, Z, [[0, .012], [.007, .012], [.008, .005]], 6, hide(4));
+        p.lathe(panel, panel, plus(at, Z, .006), [0, i === 1 ? -.23 : .41, 1],
+          [[0, .004], [.014, .005], [.022, .007], [.023, .001]], 8, hide(i === 5 ? 1 : 0));
+      }
+      // The ignition key has an ivory bone for a handle.
+      const key: V = [.012, .834, -.413];
+      c.knob(plus(key, Z, -.03), .022, 0);
+      p.lathe(panel, panel, key, Z, [[-.021, .007], [0, .007]], 8, hide(4));
+      c.pad(key, [.062, .013, .012], 2, .004);
+      for (const s of sides) for (const t of sides)
+        p.lathe(panel, panel, plus(key, [.031 * s, .007 * t, 0]), Z,
+          [[-.006, .007], [-.004, .011], [.004, .011], [.007, .007], [.007, .0001]], 12, hide(2));
+    },
+  },
+  id: 'knucklebone', tracks: [1.22, 1.301], spokes: 7, scale: .917, head, brake, pods: [[.185, .54, -1.673]],
   plate: 'TW21  KNE', legend: '660    •    TURBO',
   hull: [[nose, .283, .148, .47, .2, .535], [-1.396, .685, .168, .413, .35, .592], [-axle, .698, .005, .528, .346, .616],
     [-.829, .68, .168, .43, .378, .627], [-.726, .415, .14, .531, .32, .638], [-.014, .51, .139, .594, .445, .737],
@@ -47,7 +94,7 @@ await openCar({
       rail(p, 'bumper_F', chrome, .011, rows.map(y => [s * lip(y), .214 + .272 * y, nose - .019]));
       const skin = (z: number, u: number): V => [s * width(z) * (.96 + .04 * u + .013 * sin(PI * u)), .157 + u * (edge(z) - .157), z];
       p.skin(body, paint, sections, [0, .042, .14, .82, .976, 1], skin, mul(X, s), side(s));
-      p.skin('interior', black, sections, 1, (z, u) => plus(skin(z, u), X, -s * .009), mul(X, -s), undefined, .61);
+      p.skin('interior', 'interior', sections, 1, (z, u) => plus(skin(z, u), X, -s * .009), mul(X, -s), hide('side'), .72);
       rail(p, body, black, .012, sections.filter(z => z >= .034 && z <= .915).map(z => skin(z, 1)));
       rail(p, body, chrome, .009, sections.map(z => skin(z, .042)));
       for (const f of sides) {
