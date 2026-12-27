@@ -40,4 +40,4 @@ for (const [i, cls] of CLASSES.entries()) test.skipIf(!some.includes(cls.id))(`$
   expect(all / roads.reduce((sum, spec) => sum + REF[spec.id]![i]!, 0)).toBeWithin(0.85, 1.15);
   const { prize, purist, patron, place } = results.at(-1)!.privateer!.rally!; expect(place).toBeLessThan(6); expect(prize).toBe(prizes[place - 1]!); expect(text()).toContain('In the tin'); expect(text()).toContain(`\u00a3${(30000 - cls.entry + prize + purist + patron).toLocaleString('en-GB')}`);
   expect([book.week, book.event, book.money]).toEqual([week + 1, null, 30000 - cls.entry + prize + purist + patron]); expect(book.signatures(cls)).toBe(1); expect(book.motor!.miles).toBeGreaterThan(60000); expect(ill(book.motor!, 'tyres')).toBeGreaterThan(0); expect(errors).toEqual([]); press('Home'); expect(screen()).toBe('privateer');
-}, 120000);
+}, 90000 * LEVELS[i]!.rally.roads.length); // for every road, or a computer with few cores does not get four of them grown and driven in time
