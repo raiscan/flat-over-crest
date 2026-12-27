@@ -24,6 +24,7 @@ import { lookOf } from '../shared/privateer/parts.ts';
 import { aidsFor } from '../shared/privateer/tech.ts';
 import { createBot, createVehicle, homeward } from '../sim/index.ts';
 import { CEILINGS, bench, createOwned, type Owned, tuned } from '../sim/workshop.ts';
+import { Pressure, type Drive } from '../sim/induction.ts';
 import { drive, liftOf, tuningFor } from '../sim/tuning.ts';
 import { MEASURED, randomStage, stageById, STAGES, TRACKS } from '../stage/index.ts';
 import { LATER, type Later } from '../stage/places.ts';
@@ -477,6 +478,7 @@ class Rally {
     return {
       get on() { return p.on; }, get driving() { return rally.hired; }, get lost() { return rally.hired && rally.phase === 'running' ? p.event?.kind ?? null : null; }, book: p, turn: on => p.toggle(on), bench: m => bench(m),
       enter: () => { p.look(); this.dress(p.motor); }, show: m => { if (this.house) this.dress(m ?? p.motor); },
+      bay: (look, run) => { this.showroom.bay = look; this.rollers = run && { drive: run.drive, pressure: new Pressure(), time: 0 }; },
       leave: () => this.undress(),
       drive: () => { const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
@@ -489,12 +491,13 @@ class Rally {
   }
   /** puts this car where the chosen one of the normal game stood; null: an empty garage */
   private dress(m: Motor | null): void {
+    this.showroom.bay = this.rollers = undefined;
     const house = this.house ??= this.settings, now = this.settings; this.motor = m; if (!m) { this.applySettings({ ...now, car: house.car, cars: house.cars, horn: house.horn }); return; }
     const car = bodyOf(m.id), look = lookOf(m.id, m.parts), paint = { ...m.paint, plain: look.plain }; this.bare = look.bare; this.bruises = ill(m, 'body') * m.side;
     this.applySettings({ ...now, car, horn: 'own', cars: { ...house.cars, [car]: { paint, plain: paint.primary, wrap: look.plain ? 'none' : m.wrap ?? 'none', fit: fitOf(m) } } });
   }
   /** the normal game's car stands there again, as it was left */
-  private undress(): void { const { house } = this; if (house) { this.house = this.motor = null; this.applySettings(house); } }
+  private undress(): void { this.showroom.bay = this.rollers = undefined; const { house } = this; if (house) { this.house = this.motor = null; this.applySettings(house); } }
   /** an event of the career for grown-ups begins: all that is different about it */
   private report(): void {
     const p = this.privateer, { kind, id } = p.event!, test = kind === 'test' ? testOf(id) : undefined;
@@ -1173,9 +1176,22 @@ class Rally {
 
   /** The engine of the car in the garage, for as long as it is really seen there. A tap on the screen is a short stab at the pedal, however short */
   private readonly popup = new Popup(); private readonly revving = new Revving(); private press = { on: false, until: 0 }; private buzzAt = 0;
+  private rollers?: { drive: Drive; time: number; pressure: Pressure };
   private rev(dt: number, stamp: number, foreground: boolean): void {
     const { revving, showroom } = this, id = this.home && this.screen === 'garage' && foreground && this.audioStarted ? this.world!.standing : null, car = showroom.scene.car!;
     if (this.screen !== 'garage') this.press.on = false;
+    const run = this.rollers;
+    if (run && this.screen === 'privateer' && this.motor && foreground && run.time < 5.25) {
+      const { drive:d, pressure } = run;
+      run.time += dt; const t = run.time, up = t < 4, gas = up ? 1 : 0, start = CAR_SPEC[this.motor.id].electric ? 0 : d.idle;
+      car.gear = 0; car.throttle = gas; car.power = gas; car.limiter = car.shifting = false;
+      car.rpm = start+(d.limit-start)*(up ? t/4 : saturate(1-(t-4)/1.18));
+      if (d.charge) { pressure.tick(d,car.rpm,gas,false,dt,20); car.boost = pressure.boost; }
+      else car.boost = d.turboShare ? gas*saturate((car.rpm-d.boostStart)/(d.boostFull-d.boostStart)) : 0;
+      showroom.twist = up ? .26 : -.4;
+      this.audio.rev(this.motor.id,car,saturate((5.25-t)*3),0,d); return;
+    }
+    this.rollers = undefined;
     const foot = id ? this.press.on || performance.now() < this.press.until ? 1 : this.input.foot : 0;
     if (revving.update(dt, foot, id, car, this.real)) this.audio.crank();
     this.audio.rev(revving.running && revving.loud ? id : null, car, revving.loud, id ? this.blade(dt, id, car, true) : 0); showroom.twist = revving.twist;

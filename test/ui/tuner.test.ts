@@ -1,0 +1,55 @@
+/** What a driver can do at the spares counter, including going there with nothing to spend. */
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { close, open, type El } from './page.ts';
+import { Privateer, readMotor } from '../../src/game/privateer.ts';
+import { bench, sound } from '../../src/sim/workshop.ts';
+import type { Tuning } from '../../src/sim/tuning.ts';
+import type { Shell } from '../../src/ui/privateer/kit.ts';
+import { TunerPage } from '../../src/ui/privateer/tuner.ts';
+import { SetupPage } from '../../src/ui/privateer/workshop.ts';
+
+beforeAll(open); afterAll(close);
+function shop(id = 'pip') {
+  const book = new Privateer(), m = readMotor({ id, parts: { suspension: 2 } })!, visits: string[] = [], runs: Tuning[] = [], cameras: string[] = [];
+  book.motors = [m]; book.money = 40000;
+  const sh = { book, changed(){}, go(tab:string) { visits.push(tab); }, show(){}, ctx:{ settings:()=>({ units:'mph' }), toast(){},
+    host:{ sound(){}, privateer:{ bench, bay:(view:string, run?:Tuning) => { cameras.push(view); if (run) runs.push(run); } } } } } as unknown as Shell;
+  const page = new TunerPage(sh), el = page.el as unknown as El;
+  const card = () => el.querySelector('.pv-card')!.textContent;
+  return { book, m, page, el, visits, cameras, card, runs, setup:new SetupPage(sh) };
+}
+
+test('one counter, by d-pad and by hand. The rolling road tries the part without charging for it', () => {
+  const { page, card, m, el, runs, book, cameras } = shop();
+  page.enter(); page.nav('down'); page.nav('right');
+  expect(card()).toContain('Big turbo'); expect(card()).toContain('wear'); expect(card()).toContain('kW/t'); expect(cameras.at(-1)).toBe('nose');
+  page.nav('ok'); page.nav('right'); page.nav('ok');
+  expect(runs.length).toBe(1); expect(book.money).toBe(40000); expect(m.kit).toBeUndefined();
+  page.nav('left'); page.nav('ok'); expect(m.kit?.charger).toBe('big'); expect(sound(m)).toEqual(runs[0]);
+  page.nav('ok'); page.nav('right'); page.nav('ok');
+  expect(runs[1]).toEqual(runs[0]); expect(card()).toContain('Without it');
+  page.nav('back'); const money = book.money;
+  const item = el.querySelectorAll('.cross-tile').find(n => n.textContent.includes('Roots'))!;
+  item.click(); expect(card()).toContain('In place of big turbo'); expect(book.money).toBe(money);
+  el.querySelector('.pv-press')!.click(); expect(m.kit?.charger).toBe('roots');
+  page.enter('valve'); expect(card()).toContain('Fit a turbo first');
+  page.enter('suspension'); expect(cameras.at(-1)).toBe('wheel');
+  expect(el.querySelectorAll('.cross-row').length).toBe(17);
+});
+
+test('a page of settings can be compared, kept and put back from the keyboard', () => {
+  const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
+  setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');
+  setup.enter('noteA'); setup.nav('ok'); expect(m.notes?.A?.knobs.height).toBe(-1);
+  setup.enter('height'); setup.nav('right'); setup.nav('right'); expect(card()).toContain('25 mm');
+  setup.enter('noteB'); setup.nav('ok'); setup.enter('noteA');
+  expect(card()).toContain('High  →  Low'); setup.nav('ok'); setup.nav('ok');
+  expect(m.knobs?.height).toBe(-1); expect(m.notes?.B?.knobs.height).toBe(1);
+});
+
+test('the shelf knows about batteries and oil, and the paper is still there when the car has gone', () => {
+  const { page, el, card, book, visits } = shop('twostep');
+  page.enter('pack'); expect(card()).toContain('High-current cells'); expect(el.textContent).not.toContain('Forced induction');
+  expect(el.textContent).not.toContain('Engine'); expect(el.textContent).not.toContain('Gear change');
+  book.motors = []; page.enter(); page.nav('ok'); expect(visits).toEqual(['paper']);
+});
