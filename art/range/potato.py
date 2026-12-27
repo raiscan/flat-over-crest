@@ -19,8 +19,20 @@ for x in [256, 768]:
             d.line((x+i, y+j, x+i+4, y+j), ink, 1)
     numbers.append(dict(u=x/n, v=y/n, width=84/n, height=58/n, angle=0, color=[.04, .013, .02]))
 
-m.rectangle((0, 610, 40, 640), '#0000ff')
+# Check wool on the solitary scatter cushion.
+for x in range(94, 303):
+    for y in range(634, 675):
+        a, b = (x+y*5) % 56, (x-y*5) % 56
+        mask.putpixel((x,y), (0, 255, 0) if min(a, b) < 4 else (255,0,0) if max(a,b) < 26 else (0,0,255))
 d.text((512, 169), 'Couch Potato', font=ImageFont.truetype('DejaVuSerif-BoldItalic.ttf', 61), anchor='mm', fill=paper, stroke_width=3, stroke_fill=ink)
+for sign in (-1, 1):
+    x, y = 512 + sign*257, 175
+    d.line([(x, y), (x + 54*sign, y)], gilt, 3)
+    for i in range(3):
+        for s in [-1, 1]:
+            u = x + (6 + 18*i)*sign
+            d.polygon([(u, y), (u+6*sign, y+s*12), (u+21*sign, y+s*18), (u+12*sign, y+s*6)], fill=gilt)
+    d.ellipse((x + 67*sign-6, y-6, x + 67*sign+6, y+6), fill=paper)
 for y in [71, 82, 353, 364]:
     m.rectangle((88, y, 936, y+5), '#00ff00')
 mask.save(tex / 'livery_mask.png', optimize=True)

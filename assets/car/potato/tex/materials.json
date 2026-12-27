@@ -230,5 +230,32 @@
   ],
   "roughness": 0.72,
   "metallic": 0
+ },
+ "rose": {
+  "base": [
+   0.68,
+   0.135,
+   0.1
+  ],
+  "roughness": 0.72,
+  "metallic": 0
+ },
+ "tabby": {
+  "base": [
+   0.72,
+   0.208,
+   0.036
+  ],
+  "roughness": 0.72,
+  "metallic": 0
+ },
+ "ping": {
+  "base": [
+   1,
+   0.679,
+   0.292
+  ],
+  "roughness": 0.8,
+  "metallic": 0
  }
 }

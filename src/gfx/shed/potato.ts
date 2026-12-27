@@ -14,7 +14,8 @@ export function act(): Act {
   const driver = new Figure('cook'), passenger = new Figure('guest');
   const pan = place(), footrest = place(), lamp = place(), skirt = place(), left = place(), right = place(), middle = place(), motor = place();
   const book = place(), bucket = place(), cup = place(), channel = [place(), place(), place()];
-  let inside = false, parked = false, swing = 0, sway = 0, fore = 0, side = 0, rise = 0;
+  const cat = place(), tail = place(), pillow = place();
+  let hooked = false, inside = false, parked = false, swing = 0, sway = 0, fore = 0, side = 0, rise = 0;
   return {
     update(m) {
       const { car, push, time } = m, s = car.shed;
@@ -23,6 +24,8 @@ export function act(): Act {
       const a = parked ? 0 : car.handwheel, grip = clamp(a, -.91, .91), v = sin(.5 * a);
       pan.q[1] = v * .445; pan.q[2] = v * .896; pan.q[3] = cos(.5 * a);
       const angle = out * 1.85, y = .764 - .479 * cos(angle) + .176 * sin(angle), z = -.381 - .479 * sin(angle) - .176 * cos(angle);
+      const air = parked ? 0 : car.airTime;
+      const hop = Math.max(0, Math.min(1, 3 * air));
       driver.seated(.52, .795 + up, .012); passenger.seated(-.52, .795 + back, .012);
       driver.lean = .056 - .143 * out; passenger.lean = .027 - .172 * out;
       driver.bank = push[0] * .007; passenger.bank = push[0] * .012;
@@ -53,6 +56,13 @@ export function act(): Act {
         swing = clamp(swing + dt * fore, -.23, .22); sway = clamp(sway + dt * side, -.035, .21);
       }
       tilt(lamp, swing, sway);
+      // Asleep, facing the chase camera. Just a twitch at the tip of the tail.
+      hooked = air > .025;
+      tilt(cat, -.026 * sin(time * 2.1) + Math.max(0, up) * .3, Math.max(0, back) * .5);
+      tilt(tail, .07 * sin(time * 2.8) - 2 * swing, .105 * cos(time * 3.4) + .7 * hop - 1.5 * sway);
+      pillow.at[0] = -.008 * push[0]; pillow.at[1] = .891 + rise + .577 * Math.max(0, sin(Math.min(1, air * .87) * Math.PI));
+      pillow.at[2] = .046 - .14 * hop;
+      tilt(pillow, rise * 2 + swing + .49 * hop, .154 + .023 * push[0] - 1.2 * hop);
       tilt(skirt, parked ? 0 : -.009 * car.speed - .3 * sin(26 * time) * Math.min(1, abs(car.speed) / 20) - rise * 3, push[0] * .002);
       tilt(motor, parked ? 0 : (.003 + .009 * car.throttle) * sin(time * 52));
     },
@@ -62,9 +72,13 @@ export function act(): Act {
       const other = passenger.pose(name); if (other !== undefined) return other;
       if (name === 'book') return parked ? null : book;
       if (name === 'bucket') return parked ? null : bucket;
+      if (name === 'claws') return hooked ? undefined : null;
       if (parked) return;
       if (name.startsWith('channel')) { const drum = channel[name.charCodeAt(7) - 48]; drum.at = at; return drum; }
       switch (name) {
+        case 'cat': cat.at = at; return cat;
+        case 'tail': tail.at = at; return tail;
+        case 'pillow': return pillow;
         case 'footrest': footrest.at = at; return footrest;
         case 'left': left.at[0] = at[0]; left.at[2] = at[2]; return left;
         case 'right': right.at[0] = at[0]; right.at[2] = at[2]; return right;
