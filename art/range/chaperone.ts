@@ -1,4 +1,5 @@
 /** Wade Chaperone. bun art/range/chaperone.ts [--clay] */
+import { lining, scuttle, surround, type Cabin, dye } from './cabin.ts';
 import { mkdirSync } from 'node:fs';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
 import { running, cockpit } from './fittings.ts';
@@ -19,6 +20,40 @@ const shoulder = (h: number) => -.023 * Math.exp(-h * 50) + .012 * Math.exp(-((h
 const valance = (y: number) => .59 * max(0, .337 - y);
 const flank = (s: number, z: number, y: number): V => [s * (width(z) + shoulder(waist(z) - y)), y, z === rear ? z - valance(y) : z];
 const tag = (s: number) => s < 0 ? 'L' : 'R';
+
+const cabin: Cabin = {
+  colours: {
+    pad: '#322c26', fascia: '#1a1a1b', edge: '#e9b53a', roof: '#aa8868', seat: '#bd7c3d', side: '#533528',
+    rim: '#201d19', glove: '#6c351f', stitch: '#fbe5be', suit: '#172342', belt: '#e9a124',
+  },
+  wheel: { radius: .177, grip: .014, spokes: [-6, 186, 270], hub: .041, metal: true },
+  clocks: { revs: [.392, .86, -.386, .051], speed: [.276, .86, -.386, .051], ink: '#ffecc5', ground: '#131313',
+    needle: '#fa5c27', trip: 'drums', gauges: ['fuel', 'water', 'oil', 'amps'] },
+  mirror: [.059, 1.234, -.379], roof: [.011, 1.317, -.251], width: .191, card: [.73, .838], outlets: .37,
+  board(c) {
+    c.shelf([[-.727, .843, -.519], [-.21, .84, -.495], [-.065, .84, -.484],
+      [-.026, .915, -.484], [.686, .915, -.484], [.733, .838, -.49]], .545, 'pad', 'side', .014);
+    c.pad([.335, .86, -.449], [.712, .142, .091], 'fascia', .018, true);
+    c.clock('rpm', 0); c.clock('speed', 0);
+  },
+  details(c) {
+    const { d, p } = c;
+    c.pad([.326, .921, -.466], [.729, .015, .14], 0, .004);
+    for (const [i, x] of [.016, .091, .57, .644].entries()) c.dial([x, .864, -.389], .03, [768, i * 256, 256], 0);
+    c.trip([-.12, .832, -.395], .126, 'side');
+    for (let i = 0; i < 4; i++) c.knob([.028 + i * .046, .797, -.361], .012, i === 2 ? 1 : 0);
+    // A whistle on the chaperone's lanyard.
+    const name = 'wobble_whistle', knot = plus(d.mirror, [-.051, -.021, 0]), at = plus(knot, [.012, -.075, .005]);
+    p.node(name, knot);
+    for (const s of sides) p.tube(name, 'harness', plus(knot, [s * .017, 0, 0]), plus(at, Y, .014), .0018, 5);
+    const axis: V = [.35, 0, 1];
+    p.lathe(name, 'interior', at, axis, [[-.012, .001], [-.012, .018], [.012, .018], [.012, .001]], 18, dye(3));
+    p.lathe(name, 'interior', at, axis, [[.012, .013], [.014, .012], [.014, .001]], 16, dye(2));
+    p.box(name, 'interior', plus(at, [.024, .006, -.005]), [.042, .012, .021], .002, dye(3));
+    p.box(name, 'interior', plus(at, [.045, .006, -.005]), [.002, .007, .015], 0, dye(0));
+    p.box(name, 'interior', plus(at, [.018, .008, .006]), [.008, .008, .002], 0, dye(0));
+  },
+};
 
 function sidesOf(p: Press, s: number) {
   const out = mul(X, s), uv = side(s), doorName = 'door_F' + tag(s), n = p.count(28, 16, 10);
@@ -128,10 +163,10 @@ function greenhouse(p: Press) {
     p.skin(glass, glass, steps(n, -.94, .94), steps(m, .045, .958), screen, normal);
     for (const s of sides) {
       p.skin(body, paint, steps(2, s * .96, s), m, screen, normal, side(s));
-      p.skin(body, black, [s * .938, s * .96], m, screen, normal);
+      surround(p, cabin, body, black, [s * .938, s * .96], m, screen, normal);
     }
     for (const t of [0, 1]) {
-      p.skin(body, black, steps(n, -.96, .96), t ? [.958, .985] : [.019, .045], screen, normal);
+      surround(p, cabin, body, black, steps(n, -.96, .96), t ? [.958, .985] : [.019, .045], screen, normal);
       p.skin(body, paint, steps(n, -1, 1), t ? [.985, 1] : [-.035, .019], screen, normal, top);
     }
   }
@@ -140,12 +175,15 @@ function greenhouse(p: Press) {
     return [u * (w(1) + .009 * sin(PI * v)), h(1, z) + .024 * (1 - u * u) + .047 * (1 - u ** 6) * (1 - (v * 2 - 1) ** 6) + .004 * sin(PI * v), z];
   };
   p.skin(body, paint, steps(n, -1, 1), steps(p.count(12, 6, 4)), roof, Y, top);
-  p.skin('interior', black, steps(6, -1, 1), 4, (u, v) => plus(roof(u, v), Y, -.018), mul(Y, -1));
+  lining(p, cabin, steps(6, -1, 1), (u, v) => plus(roof(u, v), Y, -.018));
+  // The painted ledge runs well under the screen. Finish it from the seal to the driver.
+  scuttle(p, cabin, 12, (u, v) => mix([u * .741, .85 + .027 * (1 - u ** 4), -.678 - .066 * (1 - u * u)],
+    [u * .732, .836, -.56], v));
   for (const s of sides) {
     const out = mul(X, s), D = 'door_F' + tag(s);
     const at = (z: number, t: number): V => [s * w(t), h(t, z), z];
     const strip = (name: string, material: string, l: (t: number) => number, r: (t: number) => number, y0 = 0, y1 = 1) =>
-      p.skin(name, material, material === glass ? m : 2, steps(m, y0, y1), (u, t) => at((1 - u) * l(t) + u * r(t), t), out, side(s));
+      surround(p, cabin, name, material, material === glass ? m : 2, steps(m, y0, y1), (u, t) => at((1 - u) * l(t) + u * r(t), t), out, side(s));
     const mid = (t: number) => pillar - .068 * t, end = (t: number) => c(t) - .324 + .066 * t;
     strip(body, paint, a, t => a(t) + .055);
     strip(D, black, t => a(t) + .055, t => a(t) + .079);
@@ -315,11 +353,11 @@ mkdirSync(dir + 'tex', { recursive: true });
 for (const lod of [0, 1, 2]) {
   const p = new Press(lod), suffix = lod ? '_lod' + lod : '';
   for (const s of sides) { sidesOf(p, s); lids(p, s); }
-  greenhouse(p); faces(p); finish(p); running(p, axle); await cockpit(p, suffix);
+  greenhouse(p); faces(p); finish(p); running(p, axle); await cockpit(p, suffix, 0, cabin);
   p.write(dir + 'car' + suffix + '.glb');
 }
 shadow();
 const json = { eye: [.335, 1.075, .13], lamps: { head: sides.map(s => [s * .563, .631, -1.951]), drive: sides.flatMap(s => [[s * .111, .689, -2.034], [s * .327, .625, -2.025]]) }, exhaust: [[-.5, .205, 2.145]], brake: sides.map(s => [s * .63, .649, 2.11]) };
 await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
-const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', ...clay ? ['--clay'] : []], { stderr: 'inherit' });
+const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify({ id: 'chaperone', cabin }), ...clay ? ['--clay'] : []], { stderr: 'inherit' });
 if (pictures.exitCode) throw new Error('paint');
