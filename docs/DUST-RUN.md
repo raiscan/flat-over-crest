@@ -16,7 +16,11 @@ What must not happen:
 ## Decided by the owner
 
 - The name. The eight stages, in this order. Each begins where the one before ended: with its scenery, or with a landmark.
-- They can be driven only as part of the event, until it has been finished once with any trophy.
+- They can be driven only as part of the event, until it has been finished once with any trophy. From then on they stand among the roads of the rallies, for single drives. They count for no cup and are no part of the RWC.
+- The event itself lives on the page with the cups.
+- The long journey, about 41 km, kept after every stage.
+- **Arriving opens nothing.** Whoever arrives gets a sticker for the machine: "Dust Run '27", a shield with the outline of their class flying up a dune.
+- **The Daft is the reward for all golds in Dust Run.**
 - Forks in some stages, open desert in others. The open desert leads one way only, with obstacles in it, and has **no hairpins**.
 - Three classes, bikes, cars and trucks, each with a table and a trophy of its own.
 - The Daft can be driven. It comes past in the desert only if somebody else drives it, and then lies wrecked near the start of The Storm.
@@ -71,7 +75,8 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 
 ## Who is on the road *(proposed)*
 
-- **The table.** Seven others in every class, with times and mishaps of their own, as in the career. A trophy for the total: gold, silver, bronze for the first three, and **bronze for everybody who arrives**. So everybody opens the roads.
+- **The table.** Seven others in every class, with times and mishaps of their own, as in the career. A trophy for the total: gold, silver and bronze for the first three. Everybody else who arrives has the sticker, and a reason to go again.
+- **All golds**, *proposed*: the gold trophy with a bike and the gold trophy with a car. That brings the Daft, and with it the class of trucks, which nobody can enter before. Its gold is then the last thing there is to win.
 - **On the road** one meets one to three of them, from any class: they start earlier or later, drive the real physics (`FoeDriver`) and can be bumped. Each picks its side of a fork by the number of the journey, so it is not always the same.
 - **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side at the start of The Storm, wheels turning, its driver on top with a cup of tea, waving.
 - **Whoever drives the Daft** meets neither. Somebody absurd overtakes them, and there is no wreck.
@@ -85,10 +90,10 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 | Damage | every stage starts fresh | carries over; camp after every stage, minutes as in the service park, late minutes cost seconds |
 | Once more? | *(proposed)* as often as one likes before going on; the better time stays | never: the road is driven once, as in every rally there |
 | Break | kept after every stage, goes on any day | the same |
-| Prize | the trophy of the class, the roads, some coins | the place in the table, money |
+| Prize | the trophy of the class and the sticker; the roads with the first trophy; the Daft with all golds; some coins | the place in the table, money |
 
-- **Kept** in a place of its own (`foc.v1.dust`): the journey under way, the best trophy of each class. The rules beside those of the RWC, not in them: there a road must be gold before the next one comes, here arriving is enough.
-- **Afterwards** *(proposed)* the eight roads can be driven singly, from the page of Dust Run.
+- **Kept** in a place of its own (`foc.v1.dust`): the journey under way, the best trophy of each class. The rules beside those of the RWC, not in them: there a road must be gold before the next one comes, here it goes on whatever the place.
+- **Afterwards** the eight roads stand in the list of the rallies, each with medal times of its own. The cups and the RWC do not look at them, so nobody's season grows while they are in it.
 
 ## For young drivers *(proposed)*
 
@@ -133,5 +138,4 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 
 ## Only the owner can say
 
-1. **How long?** 41 km and about 35 minutes, or shorter stages and 20 minutes? *I would take the long one: it is kept after every stage, and far is the point.*
-2. **Where do the roads go afterwards?** Only on the page of Dust Run, or also among the other places, with cups, medals and a part in the RWC? *I would keep them on their own page: else the RWC grows by eight roads for everybody who is in the middle of it.*
+1. **Are "all golds" the gold trophies of bikes and cars?** *I would say so: then the Daft opens the third class by itself. The other reading, gold on each of the eight stages, would ask for much more patience.*
