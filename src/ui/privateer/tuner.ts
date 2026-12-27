@@ -147,16 +147,18 @@ export class TunerPage implements Page {
     const before = risks(from), after = risks(to);
     if (before.engine !== after.engine) flags.push(say('Engine wear ×'+before.engine.toFixed(1)+' → ×'+after.engine.toFixed(1)+(after.engine > 2 && !to.kit?.forged ? '. Try forged pistons.' : '.'),'warning'));
     else if (before.clutch !== after.clutch) flags.push(say('Clutch wear ×'+after.clutch.toFixed(1)+'.','warning'));
-    const camera = x === 'lip' || g === 'lamps' ? 'nose' : x === 'oil' || x === 'radiator' ? 'nose' : view(this.bar.shelf!.id), miles = sh.ctx.settings().units === 'mph';
+    const camera = x === 'lip' || x === 'oil' || x === 'radiator' || g === 'lamps' ? 'nose' : view(this.bar.shelf!.id), miles = sh.ctx.settings().units === 'mph';
     const preview = !!then && !owned && !!g && ['body','lamps','guard','cage','suspension','tyres'].includes(g);
     if (preview || this.preview) sh.show(preview ? next : null);
     this.preview = preview;
     const rollers = (run: boolean) => {
       sh.ctx.host.privateer.bay?.(camera,run ? fitted : undefined);
       clear(this.centre);
-      const play = h('button','tune-run',h('span','',run ? 'Another run' : 'Rolling road'),h('b','','▶')); play.type = 'button'; play.addEventListener('click',() => rollers(true));
+      const compact = run && sh.ctx.root?.classList.contains('compact');
+      const play = h('button','tune-run',h('span','',compact ? 'Back to car' : run ? 'Another run' : 'Rolling road'),h('b','',compact ? '×' : '▶'));
+      play.type = 'button'; play.addEventListener('click',() => rollers(!compact));
       add(this.centre,[h('div','tune-model',h('span','',m.year+' '+nameOf(m.id)),play),
-        h('div','tune-plot',h('div','tune-legend',then ? h('span','',owned ? '┄ Without it' : '┄ On the car') : null,h('span','',then ? '━ Fitted' : '━ On the car')),graph(bare.drive,fitted.drive,miles,run,!!fitted.electric))]);
+        h('div','tune-plot'+(run ? ' on' : ''),h('div','tune-legend',then ? h('span','',owned ? '┄ Without it' : '┄ On the car') : null,h('span','',then ? '━ Fitted' : '━ On the car')),graph(bare.drive,fitted.drive,miles,run,!!fitted.electric))]);
     };
     rollers(false);
     press.push({ label:'Run it', act:() => rollers(true) });
@@ -183,7 +185,11 @@ export class TunerPage implements Page {
   nav(input: NavInput): boolean {
     if (!this.sh.book.motor && input === 'ok') { this.buttons.press(); return true; }
     if (!this.deep) return this.bar.nav(input);
-    if (input === 'back') { this.buttons.focus(false); this.sh.ctx.host.sound('back'); this.sh.changed(); return true; }
+    if (input === 'back') {
+      this.buttons.focus(false); this.sh.ctx.host.sound('back');
+      if (this.sh.ctx.root?.classList.contains('compact')) this.bar.go(this.bar.shelf!.id);
+      this.sh.changed(); return true;
+    }
     if (input === 'up' || input === 'down') {
       if (leaf(this.body,input === 'up' ? -1 : 1)) return true;
       this.buttons.focus(false); return this.bar.nav(input);
@@ -199,7 +205,7 @@ export class TunerPage implements Page {
 export const TUNER_CSS = css`
 ${ROLLERS_CSS}
 .foc-priv:has(.pv-tunerpage) > .foc-shade.wide { background: linear-gradient(90deg,rgba(6,8,10,.94) 0%,rgba(6,8,10,.86) 20%,transparent 45%,transparent 63%,rgba(6,8,10,.45) 80%),linear-gradient(180deg,rgba(6,8,10,.82),transparent 38%,rgba(6,8,10,.73) 80%); }
-.pv-tunerpage { --rail-w: 356u; --card-w: 566u; --shelf-h: 157u; }
+.pv-tunerpage { --rail-w: 356u; --card-w: 566u; --shelf-h: 144u; }
 .pv-tunerpage .foc-cross { --rail: var(--rail-w); }
 .pv-tunerpage .cross-row.pv-row { min-height: 57u; padding: 8u 13u 8u 19u; }
 .pv-tunerpage .cross-row.pv-row .k { font: 600 30u/1.08 'FOC Cond', sans-serif; letter-spacing: .015em; }
@@ -207,9 +213,10 @@ ${ROLLERS_CSS}
 .pv-tunerpage .cross-tile { width: 301u; min-height: 126u; }
 .pv-tunerpage .cross-tile b { font-size: 28u; }
 .pv-tunerpage .cross-tiles { left: calc(var(--rail) + 20u); }
-.pv-tunerpage .pv-card { width: var(--card-w); bottom: var(--shelf-h); padding: 18u 23u; background: rgba(10,13,14,.94); }
+.pv-tunerpage .pv-card { width: var(--card-w); bottom: var(--shelf-h); padding: 14u 23u; background: rgba(10,13,14,.94); }
 .pv-tunerpage .pv-body { font-size: 23u; line-height: 1.23; }
-.pv-tunerpage .pv-body > * + * { margin-top: 10u; }
+.pv-tunerpage .pv-body > * + * { margin-top: 8u; }
+.pv-tunerpage .tune-sketch { width: 116u; height: 78u; }
 .pv-tunerpage .pv-buttons { margin-top: auto; padding-top: 12u; }
 .pv-tunerpage .pv-press:first-child:not(.off):not(.is-focus):not(.armed) { border-color: var(--sig); color: var(--sig); }
 .pv-tunerpage .pv-press:first-child:hover { color: var(--night) !important; }
@@ -218,7 +225,9 @@ ${ROLLERS_CSS}
 .tune-top .pv-title b { font-size: 38u; margin-top: 5u; }
 .tune-class { padding: 8u 0; color: var(--paper); border-block: var(--hairline) solid var(--hair); font: 500 25u/1 'FOC Cond', sans-serif; }
 .tune-class b { color: var(--sig); }
-.tune-times .tune-label { margin-bottom: 5u; color: var(--dim); }
+.tune-times .tune-label { margin-bottom: 4u; color: var(--dim); }
+.tune-times .pv-gain span { display: flex; align-items: baseline; gap: 10u; }
+.tune-times .pv-gain b { font-size: 26u; }
 .pv-tunerpage .pv-body .warning { color: #ffac77; font-size: 22u; }
 .pv-tunerpage .pv-facts dt, .pv-tunerpage .pv-facts dd { padding: 2u 0; font-size: 22u; }
 .pv-tunerpage .pv-facts .same { display: none; }
@@ -240,9 +249,15 @@ ${ROLLERS_CSS}
 .foc.compact .pv-tunerpage .pv-card { width: var(--card-w); padding: 9u 14u 13u; }
 .foc.compact .tune-top .pv-title b { font-size: 31u; }
 .foc.compact .tune-sketch { width: 92u; height: 62u; }
-.foc.compact .tune-chart { height: 126u; }
+.foc.compact .tune-chart { height: 144u; }
+.foc.compact .tune-plot { display: none; }
+.foc.compact .tune-plot.on { display: block; background: #111415; }
+.foc.compact .tune-times .pv-gain { gap: 5u; }
+.foc.compact .tune-times .pv-gain span { font-size: 18u; gap: 5u; }
+.foc.compact .tune-times .pv-gain b { font-size: 22u; }
+.foc.compact .pv-tunerpage .pv-body { font-size: 21u; line-height: 1.17; }
 .foc.compact .tune-model { font-size: 26u; } .foc.compact .tune-run { font-size: 21u; padding: 10u; }
-.foc.compact .tune-legend { display: none; } .foc.compact .tune-graph { padding: 8u 8u 2u; }
+.foc.compact .tune-legend { padding: 4u 0; } .foc.compact .tune-graph { padding: 8u 8u 2u; }
 .foc.compact .tune-label { font-size: 18u; } .foc.compact .tune-class { font-size: 22u; }
 .foc.compact .pv-tunerpage .pv-press { font-size: 23u; padding: 7u 11u; } .foc.compact .pv-tunerpage .pv-buttons { padding-top: 6u; }
 `;

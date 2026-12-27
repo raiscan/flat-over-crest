@@ -1,7 +1,8 @@
-/** The specials on the clock. bun tools/tuning.ts [pip vesper citizen] [--all]
+/** The specials on the clock. bun tools/tuning.ts [pip vesper citizen] [--all | --plumbing]
  * Same roads and surfaces as tools/privateer.ts --gains. Drive the singles, then a few builds that
  * could never be in a one-part table. Print seconds per mile against this same car without them. */
-import { type RallyCar, type SimEvent } from '../src/contracts';
+import type { SimEvent } from '../src/contracts';
+import type { PrivateCar } from '../src/shared/privateer/cars';
 import { ROADS } from '../src/shared/career';
 import { readMotor } from '../src/game/privateer';
 import { newFit } from '../src/shared/privateer/motor';
@@ -10,7 +11,7 @@ import { createBot } from '../src/sim';
 import { bargain, createOwned, type Build } from '../src/sim/workshop';
 import { createGround, generateStage } from '../src/stage';
 
-const args = process.argv.slice(2), ids = args.filter(s => !s.startsWith('--')) as RallyCar[];
+const args = process.argv.slice(2), ids = args.filter(s => !s.startsWith('--')) as PrivateCar[];
 const pairs: Kit[] = [
   { charger: 'big', controller: 'controller', cooler: 'large', anti: 'anti', forged: 'forged', map: 'works', pump: 'pump', jets: 'jets' },
   { charger: 'small', clutch: 'clutch', valve: 'valve', flat: 'flat', map: 'club', diff: 'plate' },
@@ -42,9 +43,12 @@ for (const id of ids.length ? ids : ['pip','vesper','citizen'] as const) {
   const print = (name: string, kit: Kit) => console.log(id,name,...run(kit).map((t,i) => (t-start[i]).toFixed(2)));
   console.log(id,'base',...start.map(t => t.toFixed(2)));
   for (const x of EXTRAS) {
-    const { socket } = EXTRA[x];
-    if (!offered(id,x) || !args.includes('--all') && socket !== 'charger' || bargain(car,x).need) continue;
+    const { socket,rack } = EXTRA[x];
+    if (args.includes('--plumbing') && !['control','charge'].includes(rack) && x !== 'flat') continue;
+    if (!offered(id,x) || !args.includes('--all') && !args.includes('--plumbing') && socket !== 'charger' || bargain(car,x).need) continue;
     print(x,{ [socket]: x });
   }
-  if (offered(id,'big')) pairs.forEach((kit,i) => print('build'+i,kit));
+  if (!args.includes('--plumbing')) pairs.forEach((kit,i) => {
+    if (Object.values(kit).every(x => offered(id,x))) print('build'+i,kit);
+  });
 }
