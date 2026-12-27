@@ -3,6 +3,7 @@ import { Privateer, type Toll } from '../../src/game/privateer.ts';
 import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
 import { MAKERS, carsOf } from '../../src/shared/privateer/makers.ts';
 import { secret, troubles } from '../../src/shared/privateer/motor.ts';
+import { GROUPS } from '../../src/shared/privateer/parts.ts';
 import { printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
 
 const KEY = 'foc.v1.privateer';
@@ -104,4 +105,22 @@ test('insurance takes the rest on a loan, even on the way back, with no charge f
   expect(r.bill.map(x => x.fault)).toEqual(['engine']); expect(p.money).toBe(250); expect(p.motors).toHaveLength(0);
   expect(p.borrow(o)).toBe(true); p.drive(); p.retire(crash); expect(p.event).toBeNull();
   expect(p.borrow(o)).toBe(false); expect(open().money).toBe(0); expect(p.week).toBe(3); expect(p.enter('round', 'l')).toBeTruthy();
+});
+
+test('a part never pays for a dealer car in the same week, including a discounted part and a tuning extra', () => {
+  for (const maker of MAKERS) for (const id of carsOf(maker)) for (const used of [false, true]) {
+    let week = 1; while (week < 60 && !quote(id, used, 7, week)) week++;
+    const ticket = quote(id, used, 7, week)!;
+    for (const group of [...GROUPS, 'rack'] as const) {
+      const { book: p } = saved({ week, money: 1e6 });
+      const m = p.take(ticket)!;
+      if (group === 'rack') expect(p.change(m, 'rack')).toBe(true);
+      else { p.shelf = [group]; expect(p.fit(m, group)).toBe(true); }
+      const spent = 1e6 - p.money, credit = dealer(m);
+      expect(credit).toBeLessThan(spent);
+      const next = quote('pip', false, p.seed, week)!;
+      expect(p.take(next, m)).toBeTruthy(); expect(p.money).toBe(1e6 - spent + credit - next.price);
+      expect(p.week).toBe(week); expect(p.motors).toHaveLength(1); p.sell(p.motor!); expect(p.money).toBeLessThan(1e6);
+    }
+  }
 });
