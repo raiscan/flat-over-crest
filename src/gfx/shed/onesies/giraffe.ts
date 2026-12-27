@@ -15,17 +15,16 @@ export const giraffe: Habits = {
   },
   after(f) {
     const neck = f.parts[0], face = f.parts[1], shift = f.parts[2].q;
-    attach(neck, f.head, 0, .132, 0, 0, .19 - f.spread * 1.48);
+    attach(neck, f.head, 0, .132);
     if (f.parked) { attach(face, neck, 0, .425); return; }
     // One reader checks the notes, then the other, half a second later. No history to rewind.
     const follow = glance(f.m.time - .5), read = f.standing ? 0 : (1 - f.off) * (1 - f.ride * smoothstep(.5, .72, f.phase));
     const yaw = f.pig.yaw + .18 * f.roll + .76 * f.m.car.wheels[0].steer;
-    level(neck.q, f);
-    angles(shift, yaw, -.22 - 1.331 * f.spread, .248 * read + .079 * follow * read);
-    turn(neck.q, neck.q, shift);
+    level(shift, f);
+    angles(neck.q, yaw, -.22 - 1.331 * f.spread, .248 * read + .079 * follow * read);
+    turn(neck.q, shift, neck.q);
     attach(face, neck, 0, .425);
-    level(face.q, f);
-    angles(shift, yaw + (.216 * follow - .288) * read, -.205 * read, 0);
-    turn(face.q, face.q, shift);
+    angles(face.q, yaw + (.216 * follow - .288) * read, -.205 * read, 0);
+    turn(face.q, shift, face.q);
   },
 };

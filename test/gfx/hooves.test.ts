@@ -81,3 +81,21 @@ test('the dragon crosses both arms without flapping them, the walrus raises one 
     expect(hand[1] > officer.part('crew_pig_head').at[1] - .04).toBe(high);
   }
 });
+
+test('the second head stays a forearm away even as the neck points into the wind', () => {
+  const { m, update, part } = rider('ravi');
+  for (const bank of [-.54, 0, .54]) {
+    angles(m.car.quat, .64, .147, bank);
+    for (const ride of [0, .19, .69, 1]) {
+      update(.4, 0, ride, 0);
+      const root = part('suit_0'), face = part('suit_1');
+      expect(Math.hypot(...face.at.map((v, i) => v - root.at[i]))).toBeCloseTo(.425, 6);
+      expect(Math.hypot(...face.q)).toBeCloseTo(1, 6);
+      if (ride === 1) {
+        expect(root.at[2] - face.at[2]).toBeGreaterThan(.385);
+        turn(face.q, m.car.quat, face.q);
+        expect(tip(face, 0, 1, 0)[1] - face.at[1]).toBeCloseTo(1, 6);
+      }
+    }
+  }
+});
