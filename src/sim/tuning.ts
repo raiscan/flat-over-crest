@@ -689,6 +689,24 @@ const changes: Record<CarId, Changes> = {
       drive: { torque: [18, 30, 42, 52, 62, 72, 82, 92, 100, 106, 108, 104, 94, 70, 38], flywheel: .03 },
     },
   },
+  knucklebone: {
+    chassis: {
+      mass: 578, front: .48, cg: .35, belly: .125, yawInertia: 492, pitchInertia: 461, rollInertia: 162,
+      spring: 19100, compression: 1490, rebound: 2180, antiRollFront: 4260, antiRollRear: 1850, bump: .092, droop: .098,
+      bumpRate: 102000, fastCompression: 6300, peakLoad: 26100, drag: .49, downforce: .055,
+    },
+    drive: {
+      idle: 1060, launch: 3950, resume: 7300, shiftUp: 7040, shiftDown: 3950, shiftTime: .125,
+      speeds: [37, 54, 82, 112, 145, 183], torque: [26, 54, 94, 139, 155, 158, 156, 142, 105],
+      turboShare: .41, boostStart: 1750, boostFull: 3430, spool: 6.4, revRise: 21100, revFall: 14200, engineBrake: 16, blip: 5400,
+      rearShare: 1, centreLock: 0, axleLock: 9, inertia: 1.38, brake: 8550, frontBias: .565, handbrake: 5200,
+      tc: [Infinity, 1, .94, .86], tcCut: 1.7,
+    },
+    tyres: { traction: 1.12, frontGrip: 1.04, rearGrip: 1.02 },
+    steering: { rate: 4.6, lock: .581, counter: [0, .5, .63, .77], yawHelp: [0, 4.7, 5.6, 6.9] },
+    driver: { throttleGain: .41 },
+    real: { tyres: { loadSensitivity: .165 }, drive: { flywheel: .045 } },
+  },
   // Three small cylinders under the seat, and all four wheels pull. The load wants to go straight on.
   turnip: {
     chassis: {

@@ -49,7 +49,11 @@ for i, colour in enumerate(['#0d0d0e', '#e8dab6', '#ec4321', '#f27018', '#eeeee8
 d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
 d.text((896, 888), car['maker'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 74), fill='#fcefe1', anchor='mm')
 # The enamel on the dealer's wall, with a little paint to spare at the edges.
-if car['maker'] == 'HONCHO':
+special = car.get('open', False)
+if special:
+    import open_paint
+    open_paint.enamel(panel, car['maker'])
+elif car['maker'] == 'HONCHO':
     d.rectangle((536, 536, 744, 744), fill='#5b2630')
     for path in [[(28, 8), (36, 8), (36, 16), (44, 18), (50, 21), (55, 27), (9, 27), (14, 21), (21, 18), (28, 16)],
                  [(9, 31), (55, 31), (48, 39), (16, 39)], [(20, 43), (44, 43), (33, 56), (31, 56)]]:
@@ -119,7 +123,9 @@ def roundel(name, centre, rx, ry, angle=0):
                         angle=angle, color=[.008, .014, .022]))
 
 
-if car is saloon:
+if special:
+    open_paint.print_car(car['id'], ribbon, roundel, lettering, m, pixel)
+elif car is saloon:
     for side, name in [(1, 'right'), (-1, 'left')]:
         def door(z, y):
             return .5 - side * .23 * (z - .08), (.305 if side > 0 else .617) - (y - .16) * .218
