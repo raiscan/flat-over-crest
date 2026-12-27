@@ -299,7 +299,7 @@ class Rally {
       honk: kind => this.audio.honk(kind),
       machine: id => {
         if (id === this.sample) return;
-        this.sample = id; this.world?.drive(id ?? (this.phase === 'menu' || this.screen === 'shed' ? null : this.activeCar));
+        this.sample = id; this.world?.drive(id ?? (this.phase === 'menu' || this.screen === 'shed' ? null : this.activeCar), !!id);
         this.audio.setCar(id ?? this.activeCar, !id && this.activeReal);
         if (id) this.sheet(); else this.showroom.shed();
       },

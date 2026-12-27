@@ -49,7 +49,13 @@ let all = walk(A).filter(f => /^ground\//.test(f) && SET.test(f) ? stands.has(f.
 const places = (f: string) => [...stands.get(f) ?? []].join('-');
 
 // models: plants and rocks by the places they stand in, two packs per car (what the garage shows at once, and the full shape), one per file of roadside things and animals
-const packOf = (f: string) => f.startsWith('car/') ? f.replace(/\/[^/]+$/, f.endsWith('/car.glb') ? '/full.txt' : '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
+// Keep neighbouring choices in one small pack. The ordinary garage never asks for any of these.
+const wardrobe = (f: string) => {
+  const i = CO_DRIVERS.findIndex(id => f.startsWith('onesies/' + id + '.') || f.startsWith('onesies/' + id + '_'));
+  if (i < 1) throw Error('Unknown suit ' + f);
+  return 'onesies/' + Math.floor((i - 1) / 4) + '.txt';
+};
+const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, f.endsWith('/car.glb') ? '/full.txt' : '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
 const packs: Record<string, Record<string, string | Uint8Array>> = {}, where: Record<string, string> = {}; let before = 0;
 const shapes = new Map<string, Uint8Array>(); await several(all.filter(f => f.endsWith('.glb')).map(f => async () => { const raw = readFileSync(join(A, f)); before += raw.length; shapes.set(f, await lightModel(f, raw)); }));
 // A stage only brings the plants and rocks that stand there. Very small packs go together.
@@ -88,6 +94,7 @@ const byPlace = (f: string, use: string) => {
   return together.get(use)!;
 };
 const ride = (f: string): string | null => {
+  if (f.startsWith('onesies/')) return wardrobe(f);
   const beside = f.replace(/\.\w+$/, '.txt'), own = packs[beside] && !all.includes(beside);
   const [, car] = /^(car\/[^/]+\/)/.exec(f) ?? [], [, list] = /^(ui\/(?:cars|places))\//.exec(f) ?? [], [, who, call, place] = /^(audio\/voices\/[^/]+\/)(codriver\.json|hello\.mp3|voice-([a-z]+)-\d+\.mp3)$/.exec(f) ?? [];
   if (/^(animals|plants|rocks|sky|ground)\/\1\.json$/.test(f)) return 'scenery.txt';
