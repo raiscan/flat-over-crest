@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, El, open, put } from './page.ts';
 import { SHED, type Settings } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
-import { DEFAULTS } from '../../src/game/records.ts';
+import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { createUI, type NavInput, type UIHost } from '../../src/ui/index.ts';
@@ -15,7 +15,7 @@ function game(saved?: Shed, car: Settings['car'] = 'vesper') {
   const host = { stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false }, privateer: { on: false, leave() {} }, rwc: { won: 0 }, rxwc: { won: 0 },
     getSettings: () => settings, setSettings: (s: Settings) => { settings = s; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, firstGesture() {}, screenChanged() {} } as unknown as UIHost;
   const ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null);
-  return { root, ui, shed, purse, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
+  return { root, ui, shed, purse, settings: () => settings, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
 }
 
 test('eight at the end of the row, with keys instead of prices and no set-up to buy', () => {
@@ -27,6 +27,17 @@ test('eight at the end of the row, with keys instead of prices and no set-up to 
   }
   press('down', 'ok'); expect(shed.has('piggyback')).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
   marks()[1]!.click(); press('back'); expect(car()).toBe('piggyback'); expect(shed.has('royal')).toBe(false); ui.dispose();
+});
+
+test('the whole shed stands in both rows, for rallies and for rallycross, and each remembers its machine', () => {
+  const { ui, car, shed, settings, press } = game(); shed.open('all'); ui.go('garage');
+  const row = () => { const seen: string[] = []; while (!seen.includes(car())) { seen.push(car()); press('right'); } return seen; };
+  const rally = row(); for (const id of SHED) expect(rally).toContain(id); expect(rally).toContain('vesper'); expect(rally).not.toContain('biscuit');
+  press('left'); expect(car()).toBe(SHED.at(-1)!); press('up', 'right', 'down'); expect(car()).toBe('biscuit');
+  const cross = row(); for (const id of SHED) expect(cross).toContain(id); expect(cross).not.toContain('vesper');
+  press('left', 'left'); expect(settings().taken).toEqual({ rally: 'piggyback', cross: 'sidekick' });
+  const again = new Records(() => ({ getItem: (k: string) => k.endsWith('settings') ? JSON.stringify(settings()) : null, setItem() {} }) as unknown as Storage).settings();
+  expect(again.taken).toEqual({ rally: 'piggyback', cross: 'sidekick' }); ui.dispose();
 });
 
 test('one door from Ready, one press beside a deed, a second press to take the car', () => {

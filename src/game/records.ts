@@ -11,7 +11,7 @@ export const DEFAULTS: Settings = {
   quality: 'high', renderScale: 0, rayTracing: true, motionBlur: 0.25, cameraShake: 0.45, grain: true,
   help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, real: false, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
   coDriver: 'rory', aloud: true, units: 'mph', instruments: 'car', satnav: 'car', camera: 'chase',
-  car: 'vesper', metal: 0, number: 21, horn: 'own', rumble: true,
+  car: 'vesper', taken: { rally: 'vesper', cross: 'biscuit' }, metal: 0, number: 21, horn: 'own', rumble: true,
   cars: Object.fromEntries(HOUSE_CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
 };
 
@@ -75,6 +75,8 @@ export class Records {
     // at first there was one livery for both painted cars
     if (old?.livery && !old.cars) { const { number, ...paint } = sane(old.livery, { ...CAR_SPEC.vesper.works, number: s.number }); s.number = number; s.cars.vesper.paint = paint; s.cars.tarn.paint = { ...paint }; }
     for (const own of Object.values(s.cars)) { const { fit } = own; if (!WRAPS.includes(own.wrap)) own.wrap = 'none'; if (fit.tyres !== 'team' && !TYRES.includes(fit.tyres)) fit.tyres = 'team'; fit.springs = clamp(Math.round(fit.springs), -1, 1) as OwnCar['fit']['springs']; fit.gears = clamp(Math.round(fit.gears), -1, 1) as OwnCar['fit']['gears']; fit.engine = clamp(Math.round(fit.engine), 0, 3) as OwnCar['fit']['engine']; }
+    // there used to be one car for everything
+    for (const kind of ['rally', 'cross'] as const) if (!HOUSE_CARS.includes(s.taken[kind])) s.taken[kind] = DEFAULTS.taken[kind]; if (!(old as { taken?: unknown } | null)?.taken && HOUSE_CARS.includes(s.car)) s.taken[CAR_SPEC[s.car].cross ? 'cross' : 'rally'] = s.car;
     return { ...s, car: HOUSE_CARS.includes(s.car) ? s.car : DEFAULTS.car, horn: HORN_KINDS.includes(s.horn) ? s.horn : 'own' };
   }
 
