@@ -1,7 +1,7 @@
 /** After a drive: how it went, and a till receipt for what it has cost. */
 import { PURIST, SIGNATURES } from '../../shared/privateer/events.ts';
 import { FAULT, TROUBLE } from '../../shared/privateer/faults.ts';
-import { EXAM } from '../../shared/privateer/events.ts';
+import { SILVER, EXAM } from '../../shared/privateer/events.ts';
 import { START, type PrivateerResults } from '../../game/privateer.ts';
 import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from '../core.ts';
 import { clear, h, toggle } from '../dom.ts';
@@ -32,6 +32,7 @@ export class PrivateerResultsScreen implements Screen {
     /* the bill is sorted, the dearest first; there is no end to what can break */ const shown = r.bill.length > 5 ? 4 : 5;
     const tin = h('div', 'l sum', h('span', '', 'In the tin'), h('b', '', pounds(book.money))), over = !rally || rally.over, total = r.bill.reduce((n, x) => n + x.price, 0), line = (k: string, v: string, note?: string, cls = '') => h('div', 'l ' + cls, h('span', '', k, note ? h('small', '', note) : null), h('b', '', v));
     this.safe.append(pageHead(`Privateer / ${r.name}`), main, this.slip = h('div', `pv-receipt rise${r.bill.length > 3 ? ' long' : ''}`, h('div', 'top', h('b', '', 'Crest Motor Club'), h('small', '', `${r.name}, week ${over ? book.week - 1 : book.week}`)),
+      r.cup ? line(SILVER[r.cup.cup][0], r.cup.round === 3 && r.cup.place === 1 ? 'Cup won' : placeWord(r.cup.place), `Round ${r.cup.round} of 3, ${many(r.cup.points, 'point')}`, 'gift') : null,
       r.paid ? line(r.kind === 'test' ? 'Examiner' : 'Entry', signed(-r.paid)) : null, over && rally ? line(`Prize, ${placeWord(rally.place)}`, signed(rally.prize)) : null, test?.honours ? line('Board of honour', signed(test.honours), 'All four with distinction') : null, over && rally?.purist ? line('Drove it unaided', signed(rally.purist), `${Math.round(PURIST * 100)} in the hundred more`) : null, over && rally?.patron ? line(r.cls.patron.who, signed(rally.patron), r.cls.patron.line, 'gift') : null, round ? line('Wages', signed(round.wage)) : null, rally && !over ? line('Prize', 'later') : null,
       r.kind === 'round' ? null : h('div', 'rule', r.bill.length ? 'What the road took' : 'The road took nothing'), ...r.bill.slice(0, shown).map(b => line(b.is >= TROUBLE ? FAULT[b.fault].name : `${FAULT[b.fault].name}, slight`, pounds(b.price), b.blame ? `${capital(b.blame.by)}, ${distance(b.blame.at, units)} in` : 'Wear')), r.bill.length > shown ? line(`And ${many(r.bill.length - shown, 'thing')} more`, pounds(r.bill.slice(shown).reduce((n, b) => n + b.price, 0))) : null,
       r.bill.length ? line('To put right', pounds(total), undefined, 'sum') : null, h('div', 'rule', ''), tin, h('div', 'end', over && rally && (crown || rally.signatures === SIGNATURES && r.opened) ? 'Congratulations.' : 'Thank you. Drive carefully.')), this.bar.el, this.prompts.el);

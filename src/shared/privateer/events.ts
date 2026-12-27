@@ -4,6 +4,7 @@
  */
 import { CAR_SPEC, type RallyCar, type StageSpec } from '../../contracts.ts';
 import { LEVELS, RIVALS, more, type Goal, type Level, type LevelId, type Test } from '../career.ts';
+import { factsOf } from '../places.ts';
 import { Rng, hash01, hash32 } from '../rng.ts';
 import { TROUBLE, canHave, type FaultId, type Ills } from './faults.ts';
 import { ill, type Motor } from './motor.ts';
@@ -66,7 +67,12 @@ export function passMark(cls: Class, t: Test, fine = false): number {
 export const passed = (goal: Goal, value: number, mark: number): boolean => (more(goal) ? value >= mark : value <= mark);
 
 /** seconds the best need on this road in a car of this class */
-export const paceFor = (cls: Class, spec: StageSpec): number => REF[spec.id]?.[CLASSES.indexOf(cls)] ?? spec.length / 18;
+export function paceFor(cls: Class, spec: StageSpec): number {
+  const i = CLASSES.indexOf(cls);
+  // The island club sets its own scratch time. Allow for the road cars on a lap with long flat-out sections.
+  if (spec.place === 'island') return factsOf('island')!.lap!.medals[0] * [1.55, 1.23, 1.14, 1.06, 1][i]!;
+  return REF[spec.id]?.[i] ?? spec.length / 18;
+}
 
 // ------------------------------------------------------------------------------------------------ the others
 
@@ -76,13 +82,14 @@ const BEHIND = [0.5, 0.8, 1.1, 1.4, 1.75, 2.1, 2.6];
 const MISHAPS = ['found a ditch', 'is looking for a wheel', 'took a farm gate along', 'stopped for a sheep', 'chose the scenic road', 'is waiting for a tractor', 'landed on the roof, and is fine', 'has a hedge in the radiator'] as const;
 /** What one of them does on one road; `seed` belongs to the entry, so the next rally is another day. Everybody has a better or a worse one, and sometimes a very bad one */
 export function rival(cls: Class, who: number, seed: number, spec: StageSpec): { time: number; mishap?: string } {
-  const luck = hash01(spec.seed * 31 + who, spec.length, seed) - 0.5, bad = hash01(spec.seed * 17 + who, spec.length + 1, seed), time = paceFor(cls, spec) * (1 + cls.ease * (BEHIND[who]! + 0.9 * luck)) + 1;
+  const local = !who && !spec.id.startsWith('random-') && region(spec.place);
+  const luck = hash01(spec.seed * 31 + who, spec.length, seed) - 0.5, bad = hash01(spec.seed * 17 + who, spec.length + 1, seed), time = paceFor(cls, spec) * (1 + cls.ease * ((local ? 0.32 : BEHIND[who]!) + 0.9 * luck)) + 1;
   return bad < 0.055 ? { time: time + 14 + 640 * bad, mishap: MISHAPS[Math.floor(hash01(who, spec.length + 2, seed) * MISHAPS.length)]! } : { time };
 }
 export interface Row { name: string; /** number among the rivals; -1: you */ who: number; time: number; /** on the last of these roads */ mishap?: string }
 /** the table after so many roads; `times` are yours with everything added that the officials have found */
 export function table(cls: Class, seed: number, roads: readonly StageSpec[], times: readonly number[], you = 'YOU'): Row[] {
-  const rows: Row[] = RIVALS.map((name, who) => { const all = times.map((_, i) => rival(cls, who, seed, roads[i]!)), last = all[all.length - 1]?.mishap; return { name, who, time: all.reduce((s, r) => s + r.time, 0), ...(last ? { mishap: last } : {}) }; });
+  const rows: Row[] = RIVALS.map((name, who) => { const all = times.map((_, i) => rival(cls, who, seed, roads[i]!)), last = all[all.length - 1]?.mishap; const first = roads[0]; return { name: !who && first && !first.id.startsWith('random-') && region(first.place) ? SILVER[first.place][1] : name, who, time: all.reduce((s, r) => s + r.time, 0), ...(last ? { mishap: last } : {}) }; });
   rows.push({ name: you, who: -1, time: times.reduce((s, x) => s + x, 0) });
   return rows.sort((a, b) => a.time - b.time || a.who - b.who);
 }
@@ -147,3 +154,62 @@ const MAP: Record<string, string> = {
 const OURS = new Map(LEVELS.map(l => [l.id, { ...l, tests: l.tests.map(t => ({ ...t, road: { ...t.road, name: MAP[t.id] ?? t.word } })) }]));
 /** tests and rally of a class: the same roads as in the normal career */
 export const levelFor = (cls: Class): Level => OURS.get(cls.id)!;
+
+/** The clubs lend one good driver each, usually the one who sweeps the road. */
+export const SILVER = {
+  glen: ['The Stuffed Trout', 'Kip Wade', 'It was bigger in the minutes of the meeting.'],
+  jarvi: ['The Birch Paddle', 'Oar Lind', 'For crossing the lake. By the road, please.'],
+  fjell: ['The Silver Mitten', 'Liv Drift', 'They had a pair until the thaw.'],
+  col: ['The Hairpin', 'Belle Cloche', 'Made from the last bit of straight rail on the pass.'],
+  terra: ['The Olive Press', 'Pip Stone', 'A drop of oil keeps the hinge quiet.'],
+  noel: ['The Brass Bell', 'Nick Snow', 'It has to be back by December.'],
+  sakura: ['The Cherry Bowl', 'Hana Hill', 'Half a turn of the lid lets the petals out.'],
+  savanna: ['The Watering Can', 'Kit Reed', 'To lay the dust. A larger one is on order.'],
+  coast: ['The Lantern', 'Gail Force', 'The light goes round once every eight seconds.'],
+  lava: ['The Brass Kettle', 'Ash Green', 'The hot water comes out of the ground.'],
+  outback: ['The Red Shovel', 'Sandy Banks', 'Most of the paint is still on the handle.'],
+  island: ['The Ferry Cup', 'Miles Quay', 'It comes home on the last boat.'],
+  cross: ['The Joker', '', 'The five clubs asked for a cup. The sixth sent a tyre.'],
+} as const;
+export type Cup = keyof typeof SILVER;
+export type Region = Exclude<Cup, 'cross'>;
+export const CUPS = Object.keys(SILVER) as Cup[];
+export const region = (p: unknown): p is Region => typeof p === 'string' && p !== 'cross' && Object.hasOwn(SILVER, p);
+/** Each result is an order at the line. -1 is the player. A driver who missed a meeting scores nothing. */
+export interface Season { rounds: number[][]; won: number; best?: number }
+export type Cabinet = Partial<Record<Cup, Season>>;
+export const POINTS = [10, 7, 5, 4, 3, 2, 1, 0] as const;
+export const nextRound = (s?: Season) => (s?.rounds.length ?? 0) % 3;
+export function standings(cup: Cup, s?: Season) {
+  const rounds = s?.rounds ?? [], field = [...new Set(rounds.flat())];
+  return field.map(who => {
+    const places = rounds.map(r => r.indexOf(who));
+    return { who, name: who < 0 ? 'You' : !who && cup !== 'cross' ? SILVER[cup][1] : RIVALS[who]!,
+      points: places.reduce((n, i) => n + (POINTS[i] ?? 0), 0), places };
+  }).sort((a, b) => {
+    if (a.points !== b.points) return b.points - a.points;
+    for (let i = rounds.length - 1; i >= 0; i--) { const d = (a.places[i] >>> 0) - (b.places[i] >>> 0); if (d) return d; }
+    return 0;
+  });
+}
+/** The third result stays on the board until the first of the next season arrives. */
+export function score(cabinet: Cabinet, cup: Cup, rows: readonly Row[]) {
+  const s = cabinet[cup] ??= { rounds: [], won: 0 } as Season;
+  if (!nextRound(s)) s.rounds.length = 0;
+  s.rounds.push(rows.map(r => r.who));
+  const place = 1 + standings(cup, s).findIndex(r => r.who < 0), round = s.rounds.length;
+  if (round === 3) { s.best = Math.min(s.best ?? 8, place); if (place === 1) s.won++; }
+  return { cup, round, place, points: POINTS[rows.findIndex(r => r.who < 0)]! };
+}
+/** Nothing here in an older save. Discard a spoilt score sheet without losing the cup. */
+export function readCabinet(value: unknown): Cabinet {
+  const out: Cabinet = {};
+  if (!value || typeof value !== 'object') return out;
+  for (const id of CUPS) {
+    const s = (value as Cabinet)[id]; if (!s || typeof s !== 'object') continue;
+    const rounds = Array.isArray(s.rounds) && s.rounds.length <= 3 && s.rounds.every(r => Array.isArray(r) && r.length === (id === 'cross' ? 5 : 8) && r.includes(-1) && new Set(r).size === r.length && r.every(i => Number.isInteger(i) && i >= -1 && i < RIVALS.length)) ? s.rounds : [];
+    const won = Number.isInteger(s.won) && s.won > 0 && s.won <= 1e5 ? s.won : 0;
+    out[id] = { rounds, won, ...(won ? { best: 1 } : s.best && Number.isInteger(s.best) && s.best > 1 && s.best <= 8 ? { best: s.best } : {}) };
+  }
+  return out;
+}
