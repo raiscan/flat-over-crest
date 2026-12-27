@@ -61,6 +61,19 @@ test('a press saved at the start is spent only once, even while the button stays
   v.setHeld(false); run(v, 296, fly, events); expect(tricks(events)).toEqual(['fly', 'grunt']);
 });
 
+test('a sideways landing sends the pair running with help off, strong help catches it on the road', () => {
+  for (const help of ['off', 'strong', 'full'] as const) {
+    const v = fixture().vehicle('piggyback'), c = v.state, events: SimEvent[] = [];
+    v.setAids(LEVELS[help]); v.place(0, 0, true, 17);
+    v.step(dt, fly, events); run(v, 49, gas(.25), events);
+    expect(c.airTime).toBeGreaterThan(.8);
+    c.vel[0] = 7;
+    run(v, 122, gas(.25), events);
+    expect(tricks(events)).toEqual(help === 'off' ? ['fly', 'fall', 'mount'] : ['fly', 'grunt']);
+    expect(Math.abs(c.d)).toBeLessThan(3.4); expect(c.speed).toBeGreaterThan(4);
+  }
+});
+
 test('a hard knock sends both over the nose and puts them back on the road within a second and a half', () => {
   const f = fixture(Surface.Tarmac), events: SimEvent[] = [];
   f.stage.colliders.circles = Float32Array.of(2, -30, .6, 3, Hit.Tree);

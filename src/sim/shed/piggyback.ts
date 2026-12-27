@@ -68,8 +68,13 @@ export function antics({ chassis: c }: Tuning): Antics {
       b.nose = pitchInertia * (115 * (grade + (grounded ? tilt : .055 * s[2]) - pitch) - 18 * b.pitchRate);
       let carve = datan(yawRate * ahead / gravity);
       if (grounded) {
-        const slip = datan(aside / Math.max(4, speed));
-        b.turn -= yawInertia * ((14 + 31 * help) * (slip - clamp(slip, -.1, .1)) + 2.7 * yawRate);
+        const slip = datan(aside / Math.max(4, speed)), settle = Math.abs(s[3]) * saturate(help * 1.25);
+        // Catch a sideways touchdown while their knees are still bent. Keep the board pointing down the road.
+        if (settle) {
+          b.shove -= mass * settle * clamp(aside * 7, -18, 18);
+          b.turn += yawInertia * settle * clamp(19 * wrapPi(road.psi[i] - b.yaw) + 2.1 * car.d, -4, 4);
+        }
+        b.turn -= yawInertia * ((14 + 31 * help) * (1 - settle) * (slip - clamp(slip, -.1, .1)) + 2.7 * yawRate);
       } else {
         if (glide) b.lift += mass * gravity * (2 / 3);
         // A little control on the way down. With jump help, look through the bend rather than straight across the next field.

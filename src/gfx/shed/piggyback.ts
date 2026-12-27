@@ -18,6 +18,9 @@ function inHand(p: Place, eye: Place, length: number, x: number, y: number, dept
 export function act(): Act {
   const driver = new Figure('driver'), pig = new Figure('pig');
   const boots = [part(), part()], tyre = part(), deck = part(), cap = part(), book = part(), ears = [part(), part()];
+  const shins = [pig.pose('crew_pig_shin_L')!, pig.pose('crew_pig_shin_R')!];
+  const gloves = [driver.pose('crew_driver_sleeve_L')!, driver.pose('crew_driver_sleeve_R')!];
+  const mitts = [pig.pose('crew_pig_sleeve_L')!, pig.pose('crew_pig_sleeve_R')!];
   const wing = new Map<string, Place>();
   for (const side of ['L', 'R']) for (let n = 0; n < 5; n++) wing.set('wing_' + side + n, part());
   const leaves = [...wing.values()], shoulder = part(), loose = part(), upright = part(), eye = part(), inv = part();
@@ -33,11 +36,11 @@ export function act(): Act {
     // On one hard landing in three, a pair of pink mitts grab the visor for at most a third of a second.
     visor = smoothstep(.33, .58, -recoil) * (1 - smoothstep(.87, 1, -recoil));
     for (let i = 0; i < 2; i++) {
-      const d = i * 2 - 1, suffix = i ? '_R' : '_L';
+      const d = i * 2 - 1;
       const x = d * (.325 * width - .013), y = -.102 + .44 * spread + .034 * d * roll + .014 * sin(m.time * 4 + d) - .039 * abs(recoil);
-      inHand(pig.pose('crew_pig_shin' + suffix)!, eye, SHIN, x, y, .334, -.035, -.33 * d - .14 * roll);
-      inHand(driver.pose('crew_driver_sleeve' + suffix)!, eye, LOWER, x - d * .052, y + .04, .29, -.19, (PI + .57) * d);
-      if (visor) inHand(pig.pose('crew_pig_sleeve' + suffix)!, eye, LOWER, .081 * d, .23 - .208 * visor, .221, -.29, -.56 * d);
+      inHand(shins[i], eye, SHIN, x, y, .334, -.035, -.33 * d - .14 * roll);
+      inHand(gloves[i], eye, LOWER, x - d * .052, y + .04, .29, -.19, (PI + .57) * d);
+      if (visor) inHand(mitts[i], eye, LOWER, .081 * d, .23 - .208 * visor, .221, -.29, -.56 * d);
     }
   }
 
