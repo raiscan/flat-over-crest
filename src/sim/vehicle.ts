@@ -21,6 +21,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const tuning = tuningOf(id,fit);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
+  const inLine = b.feet?.every(x => x === 0);
   const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half+b.lead,-half];
   // On an outfit the rider holds against the tug at the bars. A little of it still gets through.
   const pullAt = b.lead ? leftRight.map(x => .08*x) : leftRight;
@@ -80,7 +81,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     quat[2] = a*c*v-h*s*u; quat[3] = a*c*u+h*s*v;
     angVel[0] = dy*pitchRate-fx*rollRate; angVel[1] = yawRate-fy*rollRate; angVel[2] = -sy*pitchRate-fz*rollRate;
     car.upsideDown = uy < 0;
-    car.speed = vel[0]*fx+vel[1]*fy+vel[2]*fz;
+    // On one wheel the fork can point up at the sky while the speedometer still reads road speed.
+    car.speed = inLine && !wheels[0].contact ? -vel[0]*sy-vel[2]*dy : vel[0]*fx+vel[1]*fy+vel[2]*fz;
     car.handwheel = steer*steering.ratio;
     follow();
   }
