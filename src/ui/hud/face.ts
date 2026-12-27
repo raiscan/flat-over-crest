@@ -5,12 +5,19 @@ import { fraction, mark, speedScale, type Face, type Scale } from './scales.ts';
 
 export const FACE_CSS = css`
 .foc-face { width: 100%; height: 100%; font-family: 'FOC Cond', sans-serif; font-variant-numeric: tabular-nums; }
+/* All sizes here are internal units of the 464 by 236 drawing. Leave the outer graduations clear. */
+.foc-face.three.twins .speed { font-size: 67px; }
+.foc-face.three.tubes .speed { font-size: 61px; }
+.foc-face.three.chrome .speed, .foc-face.three.farm .speed { font-size: 82px; }
+.foc-face.three.sport .speed, .foc-face.three.square .speed { font-size: 95px; }
+.foc-face.three.screen .speed { font-size: 121px; }
 .foc-face .hand { will-change: transform; }
 .foc-face .spark { opacity: 0; }
 .foc-face.shift .spark { opacity: 1; }
 .foc-face.shift .gear-plate { fill: #ffba15; }
 .foc-face.shift .gear { fill: #131414; }
 .foc-face.wins .load { fill: #54f7ac; }
+.foc-face.wins.works .load { fill: #125047; }
 `;
 const white = '#fffdf0', sky = '#67dcec', green = '#76ffbd', orange = '#ffab36', black = '#0b0e11';
 const numbers = Array.from({ length: 1000 }, (_, i) => String(i));
@@ -77,7 +84,7 @@ export class Instruments {
     const t = label(x, y, size, '0', ink, weight);
     if (cls === 'speed') {
       const width = this.spec.face === 'farm' || this.spec.face === 'chrome' ? .79 :
-        this.spec.face === 'twins' || this.spec.face === 'tubes' ? .86 : this.spec.face === 'screen' ? 1 : .88;
+        this.spec.face === 'twins' || this.spec.face === 'tubes' ? .8 : this.spec.face === 'screen' ? 1 : .88;
       t.setAttribute('transform', `translate(${x * (1 - width)} 0) scale(${width} 1)`);
     }
     t.classList.add(cls); this.el.append(t);
@@ -115,7 +122,7 @@ export class Instruments {
       this.el.append(box(184, 48, 163, 139, rim, 26), box(190, 54, 151, 127, ivory, 21));
     }
     this.el.append(circle(117, 118, 116, black), circle(117, 118, 113, rim), circle(117, 118, 105, ink), circle(117, 118, 102, rim));
-    this.tach = clock(g, { x: 117, y: 118, r: 98, sweep: 119, face, ink, red: '#b02c19', hand: '#bd2316', scale, unit: this.what, fine: true, farm });
+    this.tach = clock(g, { x: 117, y: 118, r: 98, sweep: 119, face, ink, red: '#b02c19', hand: '#bd2316', scale, unit: this.what, print: 'enamel', fine: true, farm });
     this.counter(117, 167, ink, 1);
     this.speed = this.number('speed', 286, 105, 89, farm ? ivory : ink, farm ? 700 : 600);
     this.el.append(label(286, 153, 20, this.unit, farm ? ivory : ink, 600, 2));
@@ -136,7 +143,7 @@ export class Instruments {
       this.el.append(circle(x, 118, 115, '#000'), circle(x, 118, 113, rim), circle(x, 118, 108, black));
       if (tubes) this.el.append(circle(x, 118, 105, g.paint(['#060811', '#272c38', '#697688'])), circle(x, 118, 98, '#668ab3'));
     }
-    const style = { y: 118, r: tubes ? 96 : 104, sweep: 103, face, ink, hand, red };
+    const style = { print: tubes ? undefined : 'wide' as const, y: 118, r: tubes ? 96 : 104, sweep: 103, face, ink, hand, red };
     this.tach = clock(g, { ...style, x: 117, scale, unit: this.what });
     this.speedometer = clock(g, { ...style, x: 347, scale: this.speedScale, speed: true, unit: this.unit });
     this.speed = this.number('speed', 347, 117, 83, ink);
@@ -163,7 +170,7 @@ export class Instruments {
     if (square) {
       this.el.append(box(2, 14, 460, 208, '#090a09', 9), box(5, 17, 454, 202, g.dark, 7), box(12, 24, 440, 188, '#070807', 4),
         box(17, 29, 196, 178, face, 4), box(219, 29, 228, 178, '#1b1c1c', 4), box(227, 39, 212, 3, '#e7661f'));
-      this.tach = clock(g, { x: 115, y: 121, r: 91, sweep: 111, face, ink, red: hot, hand: '#ff7e23', scale, unit: this.what });
+      this.tach = clock(g, { x: 115, y: 121, r: 91, sweep: 111, face, ink, red: hot, hand: '#ff7e23', print: 'square', scale, unit: this.what });
       this.counter(115, 164, ink);
       this.slot(402, 112, 66, 98, '#080907', '#ff9f36', 0);
       this.speed = this.number('speed', 293, 112, 105, ink);
@@ -175,7 +182,7 @@ export class Instruments {
         circle(118, 118, 117, g.dark), circle(118, 118, 110, '#020306'));
       this.tach = clock(g, { x: 118, y: 118, r: 105, sweep: 120, face, ink, red: '#e32822', hand: hot, scale, unit: this.what, sport: true });
       this.counter(118, 169, ink);
-      this.speed = this.number('speed', 292, 106, 99, night ? '#ff8060' : white);
+      this.speed = this.number('speed', 295, 106, 99, night ? '#ff8060' : white);
       this.slot(397, 106, 65, 90, '#bc232a', '#fff8e6', 11);
       this.el.append(box(253, 161, 78, 25, '#0b0c10'), label(292, 173, 20, this.unit, white, 600, 2));
       this.tell(388, 174, 9);
@@ -186,11 +193,12 @@ export class Instruments {
   private band(left: number, bottom: number, w: number, h: number, ink: string, slope = 0) {
     const z = this.spec.scale, n = 54, pitch = w / n;
     const rise = (q: number) => slope * Math.min(1, q * 1.6), stop = fraction(z, 0), hot = z.red === Infinity ? Infinity : fraction(z, z.red);
+    const charge = this.spec.face === 'works' ? '#125047' : green;
     const background = s('g', { opacity: .21 }); this.el.append(background);
     this.zero = this.lastRev = Math.round(n * stop);
     for (let i = 0; i < n; i++) {
       const x = left + i * pitch, q = (i + .5) / n, height = h + rise(q);
-      const colour = q >= hot ? '#ff4634' : q < stop ? green : slope && q > hot - .17 && !stop ? orange : ink;
+      const colour = q >= hot ? '#ff4634' : q < stop ? charge : slope && q > hot - .17 && !stop ? orange : ink;
       const stroke = box(x, bottom - height, pitch * .73, height, colour, 1);
       background.append(box(x, bottom - height, pitch * .73, height, colour, 1));
       stroke.setAttribute('opacity', '0'); this.el.append(stroke); this.bar.push(stroke);
@@ -198,8 +206,8 @@ export class Instruments {
     const many = (z.high - z.low) / z.step;
     for (let i = 0; i <= many; i++) {
       const q = i / many, x = left + q * w, y = bottom - h - rise(q), value = z.low + i * z.step;
-      if (many > 11 && (i % 2 || many % 2 && i === many - 1) && i !== many && value !== 0) continue;
-      const colour = q >= hot ? '#ff6048' : value < 0 ? green : ink;
+      if ((many > 11 || stop && many > 9) && (i % 2 || many % 2 && i === many - 1) && i !== many && value !== 0) continue;
+      const colour = q >= hot ? '#ff6048' : value < 0 ? charge : ink;
       this.el.append(label(x, y - 15, 18, mark(z, value), colour));
     }
     if (stop) this.el.append(box(left + stop * w - 2, bottom - h - rise(stop) - 3, 3, h + rise(stop) + 6, white));
@@ -259,6 +267,7 @@ export class Instruments {
     const v = Math.abs(speed) * (this.spec.mph ? 2.236936 : 3.6), sp = Math.min(999, Math.round(v)), dt = time - this.time;
     this.time = time;
     if (sp !== this.lastSpeed) {
+      if ((this.lastSpeed >= 100) !== (sp >= 100)) toggle(this.el, 'three', sp >= 100);
       this.lastSpeed = sp;
       if (this.speed) this.speed.data = numbers[sp];
       this.digital?.show(sp);

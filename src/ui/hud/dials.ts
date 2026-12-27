@@ -50,14 +50,46 @@ export class Hand {
   }
 }
 
+// The sign writer's figures. Centre line 10 by 16, with round bowls on the enamel clocks,
+// wider shoulders on the black ones and straight cuts on the plastic binnacles.
+const round = [
+  'M5 0C-2 0-2 16 5 16S12 0 5 0Z', 'M1 4L6 0V16M2 16H10',
+  'M0 4C0-2 10-2 10 4C10 8 1 11 0 16H10', 'M0 0H10L3 7C13 5 12 16 5 16Q1 16 0 13',
+  'M8 16V0L0 11H11', 'M10 0H1L0 8C11 2 14 16 5 16Q1 16 0 13',
+  'M9 1C4-2 0 3 0 10C0 18 10 18 10 11C10 5 1 5 0 10', 'M0 0H10Q4 9 3 16',
+  'M5 0C-2 0 0 7 5 7.5C12 8 12 16 5 16S-2 8 5 7.5C10 7 12 0 5 0Z',
+  'M1 15C6 18 10 13 10 6C10-2 0-2 0 5C0 11 9 11 10 6', 'M1 8H9',
+];
+const square = [
+  'M0 2L2 0H8L10 2V14L8 16H2L0 14Z', 'M1 4L5 0H6V16',
+  'M0 4V2L2 0H8L10 2V6L0 12V16H10', 'M0 0H8L10 2V6L8 8H3M8 8L10 10V14L8 16H0',
+  'M8 16V0H7L0 9V11H11', 'M10 0H0V7H8L10 9V14L8 16H0',
+  'M10 0H2L0 2V14L2 16H8L10 14V9L8 7H0', 'M0 0H10V4L3 13V16',
+  'M2 8L0 6V2L2 0H8L10 2V6L8 8H2L0 10V14L2 16H8L10 14V10L8 8',
+  'M0 16H8L10 14V2L8 0H2L0 2V7L2 9H10', 'M1 8H9',
+];
+type Print = 'enamel' | 'wide' | 'square';
+function figuresOnRim(print: Print, x: number, y: number, size: number, value: string, colour: string) {
+  const cut = print === 'square', wide = print === 'wide', shapes = cut ? square : round;
+  const height = size / 23, width = height * (wide ? 1.19 : cut ? 1.02 : .9);
+  const g = s('g', { transform: `translate(${x} ${y}) scale(${width} ${height})`, fill: 'none',
+    stroke: colour, 'stroke-width': cut ? 2.7 : wide ? 2.4 : 1.9, 'stroke-linejoin': 'round', 'stroke-linecap': cut ? 'square' : 'round' });
+  for (let i = 0; i < value.length; i++) {
+    const n = value[i] === '-' ? 10 : Number(value[i]);
+    g.append(s('path', { transform: `translate(${15 * (i - (value.length - 1) / 2) - 5} -8)`, d: shapes[n] }));
+  }
+  return g;
+}
+
 interface Clock {
   x: number; y: number; r: number; sweep: number;
   face: string; ink: string; red: string; hand: string;
-  scale: Scale; unit: string; speed?: boolean; fine?: boolean; farm?: boolean; sport?: boolean;
+  scale: Scale; unit: string; print?: Print; speed?: boolean; fine?: boolean; farm?: boolean; sport?: boolean;
 }
 /** The black pair have a short speed needle on the rim. The number is always clear inside it. */
 export function clock(glass: Glass, c: Clock) {
-  const { x, y, r, sweep, face, ink, red, hand, unit, scale: z, speed, fine, farm, sport } = c;
+  const { x, y, r, face, ink, red, hand, unit, scale: z, speed, fine, farm, sport } = c;
+  const sweep = z.low < 0 ? Math.min(c.sweep, 111) : c.sweep;
   const dial = group(x, y), zero = fraction(z, 0), hot = z.red === Infinity ? Infinity : fraction(z, z.red), turn = (q: number) => (2 * q - 1) * sweep;
   glass.el.append(dial);
   dial.append(circle(0, 0, r, face));
@@ -71,11 +103,14 @@ export function clock(glass: Glass, c: Clock) {
   const groups = (z.high - z.low) / z.step, n = groups * 5, radius = r - (speed ? 26 : 30);
   for (let i = 0; i <= n; i++) {
     const q = i / n, a = turn(q), major = !(i % 5), length = major ? 15 : i % 2 ? 6 : 9;
-    const colour = q >= hot || farm || q < zero ? '#fff4dd' : ink, w = major ? fine ? 2.4 : 3.8 : fine ? 1.3 : 1.8;
+    const colour = q >= hot || farm && !zero || q < zero ? '#fff4dd' : ink, w = major ? fine ? 2.4 : 3.8 : fine ? 1.3 : 1.8;
     dial.append(s('path', { d: `M${at(ring + 6, a)} L${at(ring + 6 - length, a)}`, stroke: colour, 'stroke-width': w }));
     if (!major || (groups > 10 && (i % 10 || groups % 2 && i === n - 5) && i < n && Math.abs(q - zero) > .001)) continue;
-    const [tx, ty] = at(radius, a), value = z.low + i / 5 * z.step;
-    const size = speed || zero ? groups > 8 ? 15 : 17 : groups > 10 ? 19 : 23;
+    const value = z.low + i / 5 * z.step;
+    const inset = speed ? Math.min(9, Math.abs(a) / 10) : zero && Math.abs(a) < 100 ? 4 : 0;
+    const [tx, ty] = at(radius - inset, a);
+    const size = speed || zero ? (c.print && groups > 6 ? 13 : c.print || groups > 8 ? 14 : 16) : groups > 10 ? 19 : 23;
+    if (c.print) { dial.append(figuresOnRim(c.print, tx, ty, size, mark(z, value), q >= hot ? red : ink)); continue; }
     const num = label(tx, ty, size, mark(z, value), q >= hot ? red : ink, fine ? 500 : 700);
     if (sport) num.setAttribute('transform', `skewX(-8) translate(${.14 * ty} 0)`);
     dial.append(num);
