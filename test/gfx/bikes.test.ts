@@ -1,9 +1,12 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
+import { CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { fixture } from '../sim/fixture.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
-import { paired } from '../../src/gfx/fx/tyres.ts';
+import { FrameBlock } from '../../src/gfx/frame.ts';
+import { createEffects } from '../../src/gfx/fx/index.ts';
+import { Renderer } from '../../src/gfx/renderer.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
@@ -65,14 +68,40 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its fo
   } finally { unplug(); }
 });
 
-test('two contact patches on a single tyre make one track, a sidecar makes a third', () => {
-  const { wheels } = vehicleState();
-  for (const w of wheels) w.contact = true;
-  const count = () => wheels.filter((w, i) => w.contact && (!(i & 1) || !paired(wheels, i))).length;
-  expect(count()).toBe(2);
-  wheels[2].px = -1.2; expect(count()).toBe(3);
-  wheels[0].contact = false; expect(count()).toBe(3);
-  wheels[0].contact = true; wheels[0].px = -1.2; expect(count()).toBe(4);
+test('only tyres touching the road make marks, a wheelie leaves just one', () => {
+  const canvas = plugIn();
+  try {
+    const fx = createEffects(new Renderer(canvas)), mark = spyOn(fx.tracks, 'mark'), f = fixture();
+    const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car: null, ghost: null, lights: { head: false, brake: false, reverse: false },
+      horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
+    for (const id of ['puddle', 'margherita', 'sidekick', 'royal', 'vesper'] as const) {
+      fx.car = CAR_SPEC[id]; scene.car = f.vehicle(id).state;
+      mark.mockClear(); fx.update(scene);
+      const expected = id === 'vesper' ? [0, 1, 2, 3] : id === 'sidekick' || id === 'royal' ? [0, 2, 3] : [0, 2];
+      expect(mark.mock.calls.map(call => call[0]), id).toEqual(expected);
+      if (id === 'puddle') {
+        scene.car.wheels[0].contact = scene.car.wheels[1].contact = false;
+        mark.mockClear(); fx.update(scene); expect(mark.mock.calls.map(call => call[0])).toEqual([2]);
+      }
+    }
+    mark.mockRestore();
+  } finally { unplug(); }
+});
+
+test('the beam and the eye that casts its shadow turn together about the steering head', () => {
+  const canvas = plugIn();
+  try {
+    const r = new Renderer(canvas), frame = new FrameBlock(r.g), set = spyOn(frame, 'set4');
+    const m = picture(), act = actOf('puddle')!, { pos, quat } = m.car;
+    for (const steer of [-.4, .4]) {
+      m.car.wheels[0].steer = steer; act.update(m); set.mockClear();
+      r.lamps.update(frame, [0, 0, 0], { pos, quat, spec: CAR_SPEC.puddle, headlamp: act.headlamp }, [1, 1, 1], 1, 0, 0);
+      const beam = set.mock.calls.find(call => call[0] === 'Lamp1')!;
+      expect(beam[4]).toBeCloseTo(r.lamps.view.back[0]); expect(Math.sign(beam[4]!)).toBe(Math.sign(steer));
+      expect(beam.slice(1, 4)).toEqual(r.lamps.view.pos);
+    }
+    set.mockRestore();
+  } finally { unplug(); }
 });
 
 test('the rider keeps the horizon in sight in a bend, on one wheel and after falling off', () => {
