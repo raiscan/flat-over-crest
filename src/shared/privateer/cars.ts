@@ -21,6 +21,7 @@ export interface Line {
   /** no water jacket or radiator */ airCooled?: true;
   /** an open side, even where the race number hangs on a panel */ doorless?: true;
   /** a diesel has no spark plugs to get wet */ diesel?: true;
+  /** the works reduction gives the motor more road speed for the same revs */ longer?: true;
   /** the road car came on high-grip summer tyres */ sportsTyres?: true;
   /** how often it turns up in the paper: 1 is usual */ often?: number;
   /** what everybody writes who sells one */ said?: string;
@@ -44,7 +45,7 @@ export const LINES: Record<PrivateCar, Line> = {
   dripper: { years: [1974, 1985], price: 2200, dear: 0.45, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
   teatime: { years: [2003, 2010], price: 6600, dear: 1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
   twostep: { years: [2021, 2024], price: 10500, dear: 1.05, kg: 2260, kw: 300, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
-  halfstep: { doorless: true, years: [2012, 2020], price: 600, dear: 0.3, kg: 625, kw: 13, shift: 0, grade: 0, often: .71, pod: 'lamp_pod', last: FLOOR, spots: 2, said: '6.1 kWh. Charges by the kitchen window.' },
+  halfstep: { doorless: true, longer: true, years: [2012, 2020], price: 600, dear: 0.3, kg: 625, kw: 13, shift: 0, grade: 0, often: .71, pod: 'lamp_pod', last: FLOOR, spots: 2, said: '6.1 kWh. Charges by the kitchen window.' },
   dado: { years: [1987, 1993], price: 5600, dear: 1.15, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
   quickmarch: { years: [2020, 2023], price: 14500, dear: 1.31, kg: 2445, kw: 560, shift: .085, grade: 2, often: .33, spots: 0, said: '93.4 kWh. Needs the whole length of the drive.' },
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },

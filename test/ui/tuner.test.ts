@@ -104,3 +104,20 @@ test('a second press after fitting a part cannot buy the next stage', () => {
     expect(el.querySelectorAll('.cross-tile').find(e => e.classList.contains('is-focus'))!.textContent).toContain('Fitted');
   }
 });
+
+test('the electric reduction card and graph agree about speed at the same motor revs', () => {
+  for (const id of ['halfstep', 'dressrehearsal', 'twostep', 'quickmarch']) {
+    const { page, m, el, card } = shop(id);
+    page.enter('gearbox');
+    const at = (gearbox: number) => sound({ ...m, parts: { gearbox } }).drive.speeds[6];
+    const way = at(1) > at(0) ? 'Longer' : 'Shorter';
+    expect(card()).toContain(way+' reduction');
+    expect(el.querySelector('.tune-plot')!.textContent).toContain(way);
+    if (id === 'halfstep') {
+      expect(card()).toContain('less pull');
+      expect(el.querySelector('.tune-plot')!.textContent).toContain('50 → 54 mph');
+    }
+    page.nav('right');
+    expect(card()).not.toContain('loses nothing');
+  }
+});
