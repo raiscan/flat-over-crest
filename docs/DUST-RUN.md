@@ -34,7 +34,7 @@ Lengths, ground and light are *proposed*. Together about 41 km: some 35 minutes 
 | 4 | The Gorge | 5 | gravel, a ford, red rock, morning | the bow door opens | the last petrol pump, a dune behind it | two forks | the door |
 | 5 | First Dunes | 6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | the first blind crest |
 | 6 | The Big Nothing | 9 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open | flat out, and what comes past |
-| 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck | the air clears: towers | one fork | the lights of the posts |
+| 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft, or an old lorry) | the air clears: towers | one fork | the lights of the posts |
 | 8 | The Mud City | 4 | hard earth, alleys, gold evening | at the gate | the great square | one | walls an arm's length away, then all that room |
 
 What links two stages is built once and stands in both: the ship, the pump, the wall of sand, the towers. Behind the finish the robot holds the wheel anyway (`homeward` in `src/sim/driver.ts`), so the clock stops on the quay and the machine rolls up the ramp by itself.
@@ -63,7 +63,7 @@ What links two stages is built once and stands in both: the ship, the pump, the 
 
 1. **A very wide road.** Set `halfL` and `halfR` to 80 m. One line of work, and wrong everywhere else: 23 files go by that width. The ground would be painted as a road 160 m wide, tape and people would stand at its edge, rivals would spread out over all of it. No.
 2. **Real open country**: points on a map, and everybody finds their own way between them. Progress, rescue, rivals, times, the map and the co-driver would all have to be thought of anew, and a child gets lost. No.
-3. **A faint track with a wide band round it.** ***Proposed.*** There is still one drawn line, gently swinging, that is always free of obstacles: whoever follows it arrives. Beside it lies a new pair of numbers for every metre, `wide`: how far one may stray, up to 90 m on each side. Rescue, finish and "off the road" ask for that instead of the edge of the road. The land rises to dunes or rock at the edge of the band and leads everybody back without a wall. Forks are second lines, as on a circuit.
+3. **A faint track with a wide band round it.** ***Proposed.*** There is still one drawn line, gently swinging, that is always free of obstacles: whoever follows it arrives. Beside it lies a new pair of numbers for every metre, `wide`: how far one may stray, up to 90 m on each side, and 160 in The Big Nothing: at 200 km/h ninety metres are gone in a second and a half. Rescue, finish and "off the road" ask for that instead of the edge of the road. The land rises to dunes or rock at the edge of the band and leads everybody back without a wall. Forks are second lines, as on a circuit.
 
 With the third way the desert rewards looking ahead. The track swings, the straight line across is shorter, and in it lie soft sand, stones, old wrecks, camel grass and blind crests. The quickest way is a choice, and never the only one.
 
@@ -75,7 +75,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 - **On the road** one meets one to three of them, from any class: they start earlier or later, drive the real physics (`FoeDriver`) and can be bumped. Each picks its side of a fork by the number of the journey, so it is not always the same.
 - **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side at the start of The Storm, wheels turning, its driver on top with a cup of tea, waving.
 - **Whoever drives the Daft** meets neither. Somebody absurd overtakes them, and there is no wreck.
-- **Without the bikes and the Daft** (they land on their own): the event runs with the cars. The other two doors are not shown, and what comes past is the quickest of the seven. Nothing here waits for them; they need times for their class and a line in the table.
+- **Without the bikes and the Daft** (they land on their own): the event runs with the cars. The other two doors are not shown, what comes past is the quickest of the seven, and before the storm lies an old lorry, half buried, that has been there for years. Nothing here waits for them; they need times for their class and a line in the table.
 
 ## The normal game and the career
 
