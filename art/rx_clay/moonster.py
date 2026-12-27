@@ -23,7 +23,8 @@ def PANE(x, y, z): return np.maximum(poly(y, z, [(.365, 2.020), (.190, 2.360), (
 def GLASS(x, y, z): return np.minimum(np.minimum(SCREEN(x, y, z), REAR(x, y, z)), PANE(x, y, z))
 def DOOR(y, z): return poly(y, z, [(.475, 1.420), (.490, 1.960), (.250, 2.445), (-.480, 2.445), (-.530, 1.960), (-.530, 1.420)], .06)
 def REAL_DOOR(y, z): return poly(y, z, [(.330, 1.420), (.430, 1.620), (.480, 1.930), (.412, 1.985), (.232, 2.350), (.170, 2.400), (-.375, 2.400), (-.440, 2.340), (-.500, 1.960), (-.500, 1.420)], .012)
-ENGINE = lambda x, y, z: box(x, y - .985, z - 2.05, .275, .500, .30, .04)    # the hole in the bonnet
+DROP, LEAN = .165, .190                                                     # how deep the engine sits in the bonnet, and how far its pipes lean out: the driver has to see past them
+ENGINE = lambda x, y, z: box(x, y - .985, z - 2.05, .315, .500, .30, .04)    # the hole in the bonnet
 
 
 def skin_(x, y, z):
@@ -36,7 +37,7 @@ def body(h, real=False):
     b = Body(F, (-2.03, 2.14, .86, 1.33, 2.62), h); up = lambda x, y, z: z > 1.98
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, up); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .014, up); b.mark('dark', lambda x, y, z: SLATS(x, y, z) - .004, lambda x, y, z: (y > 1.6) & near(z, 1.70, 1.92) & (x < .30))
     b.mark('pink', lambda x, y, z: muzzle(x, y, z) - .010 - .6 * np.maximum(0, 1.80 - y), lambda x, y, z: (y > 1.66) & (x < .46) & (z < 1.72)); b.mark('dark', lambda x, y, z: NOSTRIL(x, y, z) - .006, lambda x, y, z: (y > 1.8) & (z < 1.72))
-    b.mark('dark', lambda x, y, z: WELL(x, y, z, skin_(x, y, z)) - .004); b.mark('dark', lambda x, y, z: ENGINE(x, y, z) - .005, lambda x, y, z: (y > .4) & (y < 1.6) & (x < .33)); b.mark('trim', lambda x, y, z: z - FLOOR - .030, lambda x, y, z: z < FLOOR + .07)
+    b.mark('dark', lambda x, y, z: WELL(x, y, z, skin_(x, y, z)) - .004); b.mark('dark', lambda x, y, z: ENGINE(x, y, z) - .005, lambda x, y, z: (y > .4) & (y < 1.6) & (x < .37)); b.mark('trim', lambda x, y, z: z - FLOOR - .030, lambda x, y, z: z < FLOOR + .07)
     if real: b.mark('hole', lambda x, y, z: np.hypot(x - .560, z - 1.690) - .112, lambda x, y, z: (y > 1.86) & (x > .42))
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.225, .165, .03) + np.array((-.030, 1.690)), 0), lambda x, y, z: (x > .5) & near(y, -.30, .30) & near(z, 1.50, 1.88))
     if real: b.line(lambda x, y, z: REAL_DOOR(y, z), lambda x, y, z: (x > .44) & near(y, -.62, .60) & (SCREEN(x, y, z) > .02))
@@ -62,17 +63,17 @@ def bits(add, real=False):
         both('frame/red', .024, [(.385, s * (YW - .40), 1.310), (.440, s * (YW - .40), 1.440)], [(.375, s * (YW + .38), 1.302), (.440, s * (YW + .40), 1.440)])
     T('axle_F/metal', .022, [(-.800, YW + .250, R + .02), (.800, YW + .250, R + .02)]); add('axle_F/metal', twin(block((.800, YW + .140, R + .02), (.030, .130, .022), .006)), tube([(-.420, YW + .205, R + .110), (.120, YW + .205, R + .110)], .040, 16), tube([(.12, YW + .205, R + .110), (.52, YW + .215, R + .07)], .018, 10))
     # ---- the V8: covers, a chest, an open mouth, eight pipes that stand up free
-    y0 = .985; add('engine/metal_dark', block((0, y0, 1.960), (.240, .440, .110), .02)); lean = .50
-    for s in (1, -1): add('engine/gold', turned(block((s * .205, y0, 2.105), (.090, .420, .050), .028), s * lean, (0, 1, 0), (s * .205, y0, 2.105))); add('engine/metal', *[turned(block((s * (.205 + .030 * j), y0, 2.158 - .016 * j), (.006, .360, .006), .002), s * lean, (0, 1, 0), (s * (.205 + .030 * j), y0, 2.158 - .016 * j)) for j in (-1, 0, 1)])
-    add('engine/metal', block((0, y0, 2.140), (.120, .400, .070), .02), block((0, y0, 2.245), (.095, .330, .050), .02)); add('engine/metal_dark', *[block((0, y0 + .30 - .06 * j, 2.300), (.088, .010, .012), .002) for j in range(11)])
-    scoop = [[(a * w_, y, 2.306 + (b + .5) * hh) for a, b in [(p / .5, q / 1.0) for p, q in rrect(.5, .5, .28, 6)]] for y, w_, hh in ((y0 - .26, .085, .10), (y0 - .16, .110, .150), (y0 + .05, .135, .175), (y0 + .24, .150, .190), (y0 + .27, .158, .200))]; add('engine/chrome', rings(scoop)); add('engine/chrome', ring_tube(np.array(scoop[-1]), .012, 8)); add('engine/dark', rings([[(p[0] * .97, y0 + .19, 2.40 + (p[2] - 2.40) * .97) for p in scoop[-1]], [(p[0] * .02, y0 + .19, 2.40 + (p[2] - 2.40) * .02) for p in scoop[-1]]]), rings([[(p[0] * .02, y0 - .259, 2.356 + (p[2] - 2.356) * .02) for p in scoop[0]], list(scoop[0])]))
-    add('engine/red', *[tube([(-.150, y0 + .225, z), (.150, y0 + .225, z)], .0085, 8) for z in (2.356, 2.401, 2.446)])
+    y0 = .985; add('engine/metal_dark', block((0, y0, 1.960 - DROP), (.240, .440, .110), .02)); lean = .50
+    for s in (1, -1): add('engine/gold', turned(block((s * .205, y0, 2.105 - DROP), (.090, .420, .050), .028), s * lean, (0, 1, 0), (s * .205, y0, 2.105 - DROP))); add('engine/metal', *[turned(block((s * (.205 + .030 * j), y0, 2.158 - DROP - .016 * j), (.006, .360, .006), .002), s * lean, (0, 1, 0), (s * (.205 + .030 * j), y0, 2.158 - DROP - .016 * j)) for j in (-1, 0, 1)])
+    add('engine/metal', block((0, y0, 2.140 - DROP), (.120, .400, .070), .02), block((0, y0, 2.245 - DROP), (.095, .330, .050), .02)); add('engine/metal_dark', *[block((0, y0 + .30 - .06 * j, 2.300 - DROP), (.088, .010, .012), .002) for j in range(11)])
+    scoop = [[(a * w_, y, 2.306 - DROP + (b + .5) * hh) for a, b in [(p / .5, q / 1.0) for p, q in rrect(.5, .5, .28, 6)]] for y, w_, hh in ((y0 - .26, .085, .10), (y0 - .16, .110, .150), (y0 + .05, .135, .175), (y0 + .24, .150, .190), (y0 + .27, .158, .200))]; add('engine/chrome', rings(scoop)); add('engine/chrome', ring_tube(np.array(scoop[-1]), .012, 8)); add('engine/dark', rings([[(p[0] * .97, y0 + .19, 2.40 - DROP + (p[2] - 2.40 + DROP) * .97) for p in scoop[-1]], [(p[0] * .02, y0 + .19, 2.40 - DROP + (p[2] - 2.40 + DROP) * .02) for p in scoop[-1]]]), rings([[(p[0] * .02, y0 - .259, 2.356 - DROP + (p[2] - 2.356 + DROP) * .02) for p in scoop[0]], list(scoop[0])]))
+    add('engine/red', *[tube([(-.150, y0 + .225, z), (.150, y0 + .225, z)], .0085, 8) for z in (2.356 - DROP, 2.401 - DROP, 2.446 - DROP)])
     for j in range(4):
-        y = y0 + .345 - .230 * j; way = bent([(.255, y, 2.030), (.395, y, 2.010), (.440, y - .030, 2.180), (.470, y - .075, 2.560)], .085, 8); add('pipe_%d/chrome' % (j + 1), tube(way, .031, 18), flip(tube(way, .031, 18))); d = way[-1] - way[-2]
+        y = y0 + .345 - .230 * j; way = bent([(.255, y, 2.070 - DROP), (.385, y, 1.985), (.590, y - .010, 2.060), (.470 + LEAN, y - .075, 2.560)], .085, 8); add('pipe_%d/chrome' % (j + 1), tube(way, .031, 18), flip(tube(way, .031, 18))); d = way[-1] - way[-2]
         ring = aim(lathe([(.031, -.05), (.037, -.045), (.037, 0), (.030, 0), (.027, -.06)], (0, 0, 0), 2, 24), d, way[-1] + unit(d) * .004); hole = aim(lathe([(.030, 0), (.0002, 0)], (0, 0, 0), 2, 20), d, way[-1] + unit(d) * .0015); add('pipe_%d/chrome' % (j + 1), ring, flip(ring)); add('pipe_%d/dark' % (j + 1), hole, flip(hole))
     # ---- the cow: horns, eyes, ears for mirrors, a ring in the nose, a bell, a tail
-    t = np.linspace(0, 1, 26); hw = np.array([(.115 + .560 * np.sin(PI / 2 * k) ** .95, 1.660 + .10 * np.sin(PI * k), 1.985 + .040 * np.sin(PI * k) + .480 * k ** 2.4) for k in t]); hr = .068 * (1 - t) ** .62 + .006; c = 19
-    add('horns/horn', twin(tube(hw[:c + 1], hr[:c + 1], 20))); add('horns/trim', twin(tube(hw[c:], hr[c:], 20))); add('horns/trim', tube([(-.150, 1.660, 1.985), (.150, 1.660, 1.985)], .080, 24))
+    t = np.linspace(0, 1, 26); hw = np.array([(.115 + .560 * np.sin(PI / 2 * k) ** .95, 1.660 + .10 * np.sin(PI * k), 1.950 - .015 * np.sin(PI * k) + .480 * k ** 3.4) for k in t]); hr = .068 * (1 - t) ** .62 + .006; c = 19
+    add('horns/horn', twin(tube(hw[:c + 1], hr[:c + 1], 20))); add('horns/trim', twin(tube(hw[c:], hr[c:], 20))); add('horns/trim', tube([(-.150, 1.660, 1.950), (.150, 1.660, 1.950)], .080, 24))
     p, n = seat(F, (.560, 1.96, 1.690)); lamp_round(add, p + (0, .012, 0), (.10, 1, .02), .118, deep=.12, bezel=.018, ring='gold', real=real)
     E = [(.000, 0), (.060, .055), (.150, .078), (.235, .052), (.290, .000), (.235, -.046), (.150, -.066), (.060, -.045)]; q = np.array((.700, .520, 2.080)); fr = frame(q, (1, 0, -.30), (.16, 0, 1)); E = bent(E + E[:1], .05, 4)[:-1]; add('mirror_?/paint', twin(slab(E, .034, fr, .012))); add('mirror_?/mirror', twin(slab([(.150 + (a - .150) * .74, .004 + (b - .004) * .74) for a, b in E], .004, frame(q - (0, .0185, 0), (1, 0, -.30), (.16, 0, 1)), .001))); add('mirror_?/trim', twin(tube([(.600, .440, 2.035), (.730, .515, 2.075)], .013, 10)))
     a = np.linspace(-.38 * PI, 1.38 * PI, 40); add('tow/gold', tube([(.080 * np.cos(v), 2.088 + .022 * np.sin(v), 1.500 - .080 + .080 * np.sin(v)) for v in a], .0135, 12))
