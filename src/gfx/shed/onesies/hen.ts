@@ -4,7 +4,7 @@ import { attach, type Habits } from './habits.ts';
 
 const { sin, PI } = Math;
 export const hen: Habits = {
-  helmet: [2],
+  helmet: [2], toeRoom: .025,
   before({ pig, chest, book, spread, phase, k }) {
     if (!spread) return;
     const [x, y, z] = chest.at, flap = sin((k ? k * 1.4 : phase) * 49) * spread;
