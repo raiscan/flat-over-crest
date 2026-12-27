@@ -25,3 +25,20 @@ test('every car has a maker with a home, but for the three that nobody sells; ev
   for (const id of CARS) if (CAR_SPEC[id].fan) expect(makerOf(id)).toBeUndefined(); else expect(LANDS).toContain(makerOf(id)!.home); for (const m of MAKERS) expect(carsOf(m).length).toBeGreaterThan(0);
   expect(new Set(MAKERS.map(m => m.name)).size).toBe(MAKERS.length); for (const p of [...OPEN, ...CIRCUITS]) expect(LANDS).toContain(landOf(p));
 });
+
+test('a withdrawn tile gives way to the suggested one, and resizing the strip need not leave it off screen', () => {
+  const { b, heard } = bar(); b.go('b', 'b1');
+  const changed = shelves(); changed[1]!.tiles = changed[1]!.tiles.filter(t => t.id !== 'b1');
+  b.set(changed); expect(heard.at(-1)).toBe('b:b2');
+  const strip = b.el.querySelector<HTMLElement>('.cross-tiles')!, tiles = strip.querySelectorAll<HTMLElement>('.cross-tile');
+  strip.scrollLeft = 0; Object.defineProperty(strip, 'clientWidth', { value: 150 });
+  Object.defineProperty(tiles[0], 'offsetLeft', { value: 0 }); Object.defineProperty(tiles[1], 'offsetLeft', { value: 110 });
+  b.nav('left'); expect(strip.scrollLeft).toBe(0); b.nav('right');
+  expect(strip.scrollLeft).toBeGreaterThanOrEqual(60); expect(strip.scrollLeft).toBeLessThanOrEqual(110);
+  expect(tiles[1].getAttribute('aria-pressed')).toBe('true'); expect(tiles[0].getAttribute('aria-pressed')).toBe('false');
+});
+test('a plain wheel scrolls along a long shelf without pressing anything or taking over a pinch', () => {
+  const { b, ok } = bar(); const strip = (b.el as unknown as import('./page.ts').El).querySelector('.cross-tiles')!;
+  Object.assign(strip, { scrollLeft: 0, scrollWidth: 3000 }); strip.fire('wheel', { deltaY: 70 }); strip.fire('wheel', { deltaY: 30, ctrlKey: true });
+  expect((strip as unknown as HTMLElement).scrollLeft).toBe(70); expect(b.tile!.id).toBe('a0'); expect(ok).toEqual([]);
+});
