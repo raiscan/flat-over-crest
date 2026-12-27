@@ -301,6 +301,31 @@ else:
         lettering(plan(-1.643, 0), 'HOLLBACH', 179, ivory, bold, Image.Transpose.ROTATE_270, 12, blue)
         lettering(plan(1.258, 0), 'TRUNK', 134, ivory, italic, Image.Transpose.ROTATE_90, 8, blue)
 
+    if car['id'] == 'tentpeg':
+        charcoal = '#232733'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            for z in [.262, .517, .772]:
+                ribbon(door, [(z - .61, .44), (z, .44), (z + .563, 1.127), (z + 1.1, 1.127)], .13, 1)
+            ribbon(door, [(-1.99, .51), (.524, .51), (.962, 1.086), (1.94, 1.086)], .111, 2)
+            ribbon(door, [(-1.99, .99), (.246, .99), (.425, 1.061), (1.92, 1.061)], .043, 1)
+            roundel('door_' + name, door(-.174, .749), .189 * .253, .18 * .253)
+            lettering(door(.502, .789), 'DUNE', 103, ivory, italic, rim=6, outside=charcoal)
+            lettering(door(.504, .697), 'C A M P   S T O V E S', 25, charcoal, bold, rim=2)
+            lettering(door(-1.15, 1.004), 'V6', 52, charcoal, italic, rim=2)
+            lettering(door(.35, .425), 'TANIGAWA', 63, ivory, bold, rim=3, outside=charcoal)
+        ribbon(plan, [(-2.01, -.363), (-.832, .276), (1.993, .276)], .455, 1)
+        ribbon(plan, [(-2.01, -.844), (-.832, -.205), (1.993, -.205)], .106, 2)
+        roundel('roof', plan(.631, 0), .189 * .342, .196 * .342, -1.570796)
+        lettering(plan(-1.428, 0), 'TANIGAWA', 164, charcoal, bold, Image.Transpose.ROTATE_270, 8)
+        lettering(plan(1.222, 0), 'DUNE', 132, charcoal, italic, Image.Transpose.ROTATE_90, 6)
+        def spare(x, y):
+            return .921 + .168 * x, .382 - .168 * y
+
+        for z in [0, .07, .14]:
+            ribbon(spare, [(-.32 + z, -.164), (.079 + z, .237)], .043, 1)
+        lettering(spare(.039, -.043), 'DUNE', 86, charcoal, italic, rim=6)
+        lettering(spare(.032, -.143), 'TANIGAWA', 33, charcoal, bold, rim=2)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))
