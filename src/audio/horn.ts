@@ -35,6 +35,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   rattlebag: { tune: [], chord: [408, 511], flare: 2380, ring: 3.6, soft: 1.12, attack: .006, scoop: .978, least: .16, level: .109 },
   /** four long trumpets tuned to a full chord, like a liner leaving port */
   trophee: { tune: [], chord: [155.8, 233.4, 311.4, 392.6, 466], flare: 1150, ring: 2.4, soft: 1.25, attack: 0.03, scoop: 0.965, least: 0.35, level: 0.078 },
+  givre: { tune: [], chord: [493, 586], flare: 3260, ring: 3.35, soft: 1.17, attack: .009, scoop: .97, least: .145, level: .104 },
   /** a compressor and a row of small trumpets: they climb up and then all sound together */
   dorata: { tune: [[0, 523.6, 0.1], [0.115, 659.6, 0.1], [0.23, 784.4, 0.1], [0.345, 659.6, 0.1]], chord: [523.6, 659.6, 784.4, 1047],
     flare: 2300, ring: 2.8, soft: 1.2, attack: 0.011, scoop: 0.94, least: 0.42, level: 0.076 },

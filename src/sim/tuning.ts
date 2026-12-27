@@ -204,6 +204,22 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 2700, resume: 6300, shiftUp: 6050, shiftDown: 4050, speeds: [48, 100, 128, 164, 208, 263, 330], torque: [420, 700, 1250, 1250, 1250, 1250, 1170, 700, 230], turboShare: .5, boostStart: 900, boostFull: 2200, spool: 3.6, rearShare: .57, flywheel: .2 },
     },
   },
+  // A very low seat between the axles, with the four and its flywheel out beyond the rear one.
+  givre: {
+    chassis: {
+      mass: 738, front: .374, cg: .366, belly: .154, yawInertia: 798, pitchInertia: 756, rollInertia: 234,
+      spring: 20900, compression: 1710, rebound: 2390, antiRollFront: 4830, antiRollRear: 2760,
+      bumpRate: 108000, fastCompression: 6900, peakLoad: 31200, drag: .37, downforce: .105,
+    },
+    drive: {
+      idle: 1260, launch: 4310, resume: 7640, shiftUp: 7490, shiftDown: 4490, shiftTime: .16,
+      speeds: [47, 64, 93, 124, 157, 196], torque: [47, 69, 90, 112, 135, 157, 169, 176, 147],
+      turboShare: 0, revRise: 19700, revFall: 13400, engineBrake: 32, blip: 5950, flywheel: .084,
+      rearShare: 1, centreLock: 0, axleLock: 8, inertia: 1.93, brake: 10800, frontBias: .51, handbrake: 6880,
+    },
+    tyres: { traction: 1.075, frontGrip: 1.045, rearGrip: 1.076, loadSensitivity: .18 },
+    steering: { rate: 4.15, lock: .605 }, driver: { throttleGain: .45, yawDamping: .127, braking: .64 },
+  },
   dorata: {
     chassis: {
       mass: 1400, cg: .405, belly: .15, yawInertia: 1740, pitchInertia: 1870, rollInertia: 665,

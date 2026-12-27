@@ -51,6 +51,7 @@ export const LINES: Record<PrivateCar, Line> = {
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
+  givre: { years: [1969, 1972], price: 12500, dear: 1.07, kg: 785, kw: 92, shift: 0.42, grade: 2, often: 0.65, pod: 'lamp_pod', said: 'The jack goes in the front. So does the luggage.' },
   blur: { years: [2002, 2003], price: 8700, dear: 1.1, kg: 1428, kw: 158, shift: 0.34, grade: 1, pod: 'lamp_pod', said: 'The chap who did the tracking took it round the block twice.' },
   passe: { years: [1999, 2000], price: 1850, dear: 0.86, kg: 1595, kw: 96, shift: 0.37, grade: 1, diesel: true, pod: 'lamp_pod', said: 'Diesel. The miles were all in top gear.' },
   chaperone: { years: [1976, 1980], price: 3200, dear: 0.7, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },

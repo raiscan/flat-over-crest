@@ -41,3 +41,16 @@ def race(car, ribbon, lettering, roundel):
         roof(-.19, .294)
         sign(-1.541, 0, 'Corran', 143)
         sign(-1.71, 0, 'S E A   •   S A L T', 47, bold)
+
+    if car == 'givre':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            ribbon(door, [(-1.82, .328), (.114, .32), (.768, .412), (1.898, .384)], .094, 1)
+            ribbon(door, [(-1.82, .221), (.114, .213), (.768, .305), (1.898, .277)], .028, 2)
+            panel(-.113, .418, .197)
+            lettering(door(.221, .411), 'Givre', 63, ivory, italic, rim=3, outside=ink)
+            lettering(door(1.078, .673), 'C O L   •   N E I G E', 23, ivory, rim=2, outside=ink)
+            stripe([(-1.945, .263), (-.624, .331)], .083, 1)
+            stripe([(-1.945, .161), (-.624, .229)], .025, 2)
+        roof(-.04, .218)
+        sign(-1.167, 0, 'Aurelle', 105)
+        sign(-1.327, 0, 'C R I S T A L', 45, bold)

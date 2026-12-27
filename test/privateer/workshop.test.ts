@@ -74,6 +74,20 @@ describe('on the road', () => {
       for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
     }
   });
+  test('the little blue four carries its weight at the back and turns in harder on a lift', () => {
+    for (const parts of [{}, FULL]) {
+      const { stage, ground } = fixture(), t = sound(build('givre', parts));
+      const yaw = (lift: boolean) => {
+        const car = createVehicle(stage, ground, 'givre', t);
+        car.place(0, 0, true, 18); car.setAids(null);
+        for (let i = 0; i < 54; i++) car.step(1 / 60, { ...go, throttle: lift && i >= 36 ? 0 : .38, steer: .24 }, []);
+        return Math.abs(car.state.angVel[1]);
+      };
+      expect(t.chassis.front).toBeLessThan(.4);
+      expect(t.drive.rearShare).toBe(1);
+      expect(yaw(true)).toBeGreaterThan(yaw(false));
+    }
+  });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {
     for (const parts of [{}, { engine: 2 }, FULL]) {
       const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();

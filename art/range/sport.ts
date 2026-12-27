@@ -100,7 +100,7 @@ export class Sport extends Shell {
     const json = { eye: spec.eye, lamps: { head: pair(d.head), drive: d.pods.flatMap(pair) }, exhaust: spec.pipes, brake: pair(d.brake) };
     await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
     const { ink, light, sign } = makerOf(d.id)!;
-    const panel = { id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit, sign, ink, light };
+    const panel = { id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit, sport: true, badge: [sign, ink, light] };
     const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
     if (pictures.exitCode) throw new Error('paint');
   }

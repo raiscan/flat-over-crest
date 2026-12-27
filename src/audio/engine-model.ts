@@ -84,6 +84,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     jitter: 37, roughness: 0.046, loadMs: 21, spoolMs: 128, turbos: 4, mesh: 0.48, bass: 1.5,
     valve: [2.6, 620, 1.05], bang: 0, edge: 0.25, whistle: [240, 1150, 0.036, 240, 700], level: 0.66,
   },
+  givre: {
+    cylinders: 4, runners: [.51, .79, .59, .73], transmission: [1.04, .93, 1.06, .94],
+    pulseMs: 3.29, pressureScale: 1.09, riseMs: .092, decayMs: .57, reboundMs: .919, pipeMs: 2.39, shellMs: 1.42, pipeReflect: .57,
+    collectorDamping: .39, intake: .96, jitter: 93, roughness: .14, loadMs: 5.9, spoolMs: 60, turbos: 0, mesh: .91, bass: .013,
+    shrink: .36, edge: .88, rattle: 1.55, tear: [3970, 1.22], howl: [530, 123, .62, .23], pops: [[.4, .035], [.31, .163]], level: .74,
+  },
   // Two banks of five that breathe a little differently: the scream is five beats a turn, and under it two and a half.
   dorata: {
     cylinders: 10,
