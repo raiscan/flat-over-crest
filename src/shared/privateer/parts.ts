@@ -18,31 +18,31 @@ export interface Group { name: string; steps: readonly Step[]; /** costs the sam
 
 export const GROUP: Record<GroupId, Group> = {
   engine: { name: 'Engine', steps: [
-    { name: 'Filter, exhaust and a chip', line: 'It breathes in and out more easily. So will you.', price: 850, share: 0.25 },
-    { name: 'Hot cams and bigger injectors', line: 'More of everything, a little later. Idles like a cement mixer.', price: 3100, share: 0.6 },
-    { name: 'Works engine', line: 'Built by a man with clean hands. Every nut has been weighed.', price: 7200, share: 1 },
+    { name: 'Filter, exhaust and a chip', line: 'A freer air filter and pipe let more air through. The chip adds fuel to match. A little more pull all the way up.', price: 850, share: 0.25 },
+    { name: 'Hot cams and bigger injectors', line: 'The cams hold the valves open longer. Bigger injectors keep up. It comes alive higher up the dial.', price: 3100, share: 0.6 },
+    { name: 'Works engine', line: 'A full strip and rebuild. Matched pistons, a balanced crank and a head cut to flow more air. It keeps pulling to the higher limit.', price: 7200, share: 1 },
   ] },
   gearbox: { name: 'Gearbox', steps: [
     { name: 'Close gears, short lever', line: 'The gears lie nearer together, and you may choose the final drive.', price: 1300, share: 0.5 },
-    { name: 'Sequential dog box', line: 'Pull for up, push for down. The clutch gets the day off.', price: 4200, share: 1 },
+    { name: 'Sequential dog box', line: 'Teeth on the sides of the gears lock them to the shaft in a moment. Pull for up, push for down.', price: 4200, share: 1 },
   ] },
   diffs: { name: 'Differentials', steps: [
-    { name: 'One plated differential', line: 'Both driven wheels push, not just the one that is in the air.', price: 850, share: 0.45 },
+    { name: 'One plated differential', line: 'Friction plates check the wheel that spins. More of the pull gets to the wheel still on the ground.', price: 850, share: 0.45 },
     { name: 'Works differentials', line: 'Tighter plates, wherever the car has any. It pulls out of a bend as if on a rope. Clonks in car parks.', price: 2100, share: 1 },
   ] },
   suspension: { name: 'Suspension', steps: [
     { name: 'Fast-road springs and dampers', line: 'Stiffer, and it stops nodding.', price: 580, share: 0.35 },
     { name: 'Coil-overs with knobs', line: 'Now springs can be chosen soft or hard for every road.', price: 1500, share: 0.7 },
-    { name: 'Works dampers', line: 'They land for you. Each costs more than your first car.', price: 3300, share: 1, light: 8 },
+    { name: 'Works dampers', line: 'A second valve opens on a hard landing. The wheels can climb a sharp bump without throwing the car in the air.', price: 3300, share: 1, light: 8 },
   ] },
   brakes: { name: 'Brakes', steps: [
     { name: 'Grooved discs, hard pads', line: 'They go on working when they are hot.', price: 340, share: 0.5 },
-    { name: 'Big discs, hydraulic handbrake', line: 'Four pots in front, and a lever that means it.', price: 1450, share: 1 },
+    { name: 'Big discs, hydraulic handbrake', line: 'Bigger discs give the pads more leverage. A lever works the back brakes by fluid pressure. A tug helps turn the car on a hairpin.', price: 1450, share: 1 },
   ] },
   body: { name: 'Body', steps: [
     { name: 'Take the seats out', line: 'And the carpet, the radio, the ashtray. Costs one afternoon.', price: 40, share: 0, light: 40 },
     { name: 'Light panels and a paint job', line: 'Bonnet, doors and windows that weigh nothing. It comes back with stripes and a number, in colours of your own.', price: 1350, share: 0, light: 45 },
-    { name: 'Wing', line: 'Presses it on the road from about sixty. Useful for coats before that.', price: 1500, share: 1, light: 12 },
+    { name: 'Wing', line: 'Air over it pushes the tail down at speed. The back tyres hold on longer. More angle means more drag.', price: 1500, share: 1, light: 12 },
   ] },
   tyres: { name: 'Tyres', steps: [
     { name: 'Gravel tyres on light wheels', line: 'Big blocks that bite. On snow and tarmac they do their best.', price: 560, share: 1, light: 10 },
@@ -64,9 +64,9 @@ export const cures = (g: GroupId, step: number): readonly FaultId[] => CURES[g]?
 /** The same groups for a car without an engine: other words, the same prices, shares and weights */
 const MAINS: Partial<Record<GroupId, { name: string; steps: readonly Pick<Step, 'name' | 'line'>[] }>> = {
   engine: { name: 'Motors', steps: [
-    { name: 'New software and a cooler battery', line: 'It could always do this. Somebody only had to allow it.' },
+    { name: 'New software and a cooler battery', line: 'A cooler pack can spare a little more current. The new software lets it. A stronger push from rest.' },
     { name: 'Bigger inverters', line: 'They let more through at once. When it leaves, the village lights go dim.' },
-    { name: 'Works motors', line: 'Wound by hand, by somebody who hums while doing it. You hear nothing, and then you are somewhere else.' },
+    { name: 'Works motors', line: 'New windings carry more current. Stronger magnets turn it into a harder shove, even at speed.' },
   ] },
   gearbox: { name: 'Reduction gear', steps: [
     { name: 'Shorter reduction', line: 'Two cog wheels, and the smaller one is smaller now. You may choose the final drive.' },
@@ -77,9 +77,9 @@ const MAINS: Partial<Record<GroupId, { name: string; steps: readonly Pick<Step, 
 /** and for the old diesels */
 const OIL: typeof MAINS = {
   engine: { name: 'Engine', steps: [
-    { name: 'Bigger injectors, free exhaust', line: 'More of the smell, and a little more of everything else.' },
+    { name: 'Bigger injectors, free exhaust', line: 'Larger nozzles supply more diesel on each stroke. A wider pipe gets the gas away. More pull, and more smoke.' },
     { name: 'Turbocharger', line: 'Off a much larger lorry. It wakes up, has a think, and then it pushes.' },
-    { name: 'Works diesel', line: 'The works never made one. A man in the village has, and he will not say how.' },
+    { name: 'Works diesel', line: 'A rebuilt pump, reshaped inlets and a matched turbo. It keeps pulling where the old one ran out of breath.' },
   ] },
 };
 /** the road car has drive in front only */

@@ -35,7 +35,7 @@ export const SYSTEM: Record<SystemId, System> = {
 };
 
 /** what the tech rules want to know about a car: src/shared/privateer/motor.ts has the whole of it */
-export interface Wired { id: PrivateCar; year: number; fitted: readonly SystemId[]; set: Partial<Record<SystemId, AidStep>> }
+export interface Wired { kit?: import('./specials.ts').Kit; id: PrivateCar; year: number; fitted: readonly SystemId[]; set: Partial<Record<SystemId, AidStep>> }
 
 export const standard = (id: PrivateCar, year: number): SystemId[] => { const { grade, also, unassisted } = lineOf(id); if (unassisted) return []; return SYSTEMS.filter(s => year >= SYSTEM[s].since[grade] || also?.includes(s)); };
 export const has = (m: Wired, s: SystemId): boolean => m.fitted.includes(s) || standard(m.id, m.year).includes(s);
@@ -56,5 +56,5 @@ export function aidsFor(m: Wired): Aids {
   return aids;
 }
 /** nothing helps: the car has none of it, or it is switched off */
-export const purist = (m: Wired): boolean => SYSTEMS.every(s => !setting(m, s));
+export const purist = (m: Wired): boolean => !m.kit?.launch && !m.kit?.flat && SYSTEMS.every(s => !setting(m, s));
 export const STRENGTH = ['Off', 'Light', 'Medium', 'Strong'] as const;
