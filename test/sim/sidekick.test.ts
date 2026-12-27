@@ -58,3 +58,18 @@ test('after a hard knock they land in each other’s seats, ready to go again', 
   v.place(0);
   expect(v.state.shed).toEqual([1,0,0,0]);
 });
+
+test('the passenger leaves the cushion over a crest and settles after the outfit does', () => {
+  const ramp = (s: number) => s < 10 ? 0 : s < 25 ? (s-10)**2/150 : Math.max(0,1.5-.3*(s-25));
+  const v = fixture(Surface.Gravel,ramp).vehicle('sidekick'), c = v.state, events: SimEvent[] = [];
+  v.place(0,0,true,20);
+  let airborne = 0, after = 0;
+  for (let i = 0; i < 300; i++) {
+    v.step(dt,gas(.5),events);
+    if (c.airTime) airborne = Math.max(airborne,c.shed![2]);
+    else if (airborne) after = Math.max(after,c.shed![2]);
+  }
+  expect(airborne).toBeGreaterThan(.18);
+  expect(after).toBeGreaterThan(.1);
+  expect(c.shed![2]).toBe(0);
+});
