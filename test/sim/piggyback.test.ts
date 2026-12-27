@@ -99,6 +99,21 @@ test('a hard knock sends both over the nose and puts them back on the road withi
   expect(Math.abs(c.d)).toBeLessThan(.12); expect(c.speed).toBeGreaterThan(4);
 });
 
+test('the assisted glide turns far enough to land on either ten-metre hairpin', () => {
+  for (const way of [-1, 1]) for (const help of ['strong', 'full'] as const) {
+    const f = fixture(Surface.Tarmac, () => 0, s => s >= 0 && s <= 28 ? way * .10 : 0, 200);
+    const v = f.vehicle('piggyback'), c = v.state, events: SimEvent[] = [];
+    v.setAids(LEVELS[help]); v.place(0, 0, true, 11.2);
+    let drift = 0;
+    for (let i = 0; i < 141; i++) {
+      v.step(dt, { ...gas(.35, -way), aero: i < 115 }, events);
+      drift = Math.max(drift, Math.abs(c.d));
+    }
+    expect(tricks(events)).toEqual(['fly', 'grunt']);
+    expect(c.s).toBeGreaterThan(24); expect(drift).toBeLessThan(2);
+  }
+});
+
 test('a held flight follows a winding gravel road through the descent with strong help', () => {
   const f = fixture(Surface.Gravel, () => 0, winding, 900), v = f.vehicle('piggyback'), c = v.state;
   const pilot = createBot(f.stage, .78, 'piggyback'), events: SimEvent[] = [];
