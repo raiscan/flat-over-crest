@@ -37,6 +37,16 @@ test('one counter, by d-pad and by hand. The rolling road tries the part without
   expect(el.querySelectorAll('.cross-row').length).toBe(17);
 });
 
+test('the paper and the scrutineer find their exact part, and a sale still needs confirmation', () => {
+  const { book, m, page, card } = shop();
+  book.shelf = ['guard']; const money = book.money, price = book.priceOf(m,'guard');
+  page.enter('guard'); expect(card()).toContain('Half price');
+  page.nav('ok'); page.nav('ok'); expect(m.parts.guard).toBe(1); expect(book.money).toBe(money-price);
+  page.nav('ok'); page.nav('ok'); expect(m.parts.guard).toBe(1); expect(card()).toContain('Sure?');
+  page.nav('ok'); expect(m.parts.guard).toBeUndefined(); expect(book.money).toBeLessThan(money);
+  book.change(m,'open'); page.enter('open'); expect(card()).toContain('No silencer');
+});
+
 test('a page of settings can be compared, kept and put back from the keyboard', () => {
   const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
   setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');

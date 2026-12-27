@@ -26,7 +26,7 @@ export const EXTRA = {
   small: part('charger', 'charger', 'Small turbo', 1250, 11, 'turbo', 'Exhaust gas spins a wheel. A second wheel on its shaft packs air into the engine. These small wheels pick up early but run out of breath at the top.'),
   big: part('charger', 'charger', 'Big turbo', 2380, 19, 'turbo', 'A big turbine needs a good rush of exhaust. Little happens down low. Then quite a lot happens, sometimes halfway round a bend.'),
   scroll: part('charger', 'charger', 'Twin-scroll turbo', 2240, 15, 'turbo', 'Two passages keep the exhaust pulses apart right up to one wheel. A clean shove in the middle. It needs its own divided manifold, included.'),
-  parallel: part('charger', 'charger', 'Parallel twin turbos', 3980, 27, 'pair', 'Half the cylinders feed each turbine. Two smaller wheels come in together and pass plenty of air at speed. Twice the plumbing.'),
+  parallel: part('charger', 'charger', 'Parallel twin turbos', 3980, 27, 'pair', 'The exhaust is shared between two turbines. Two smaller wheels come in together and pass plenty of air at speed. Twice the plumbing.'),
   sequential: part('charger', 'charger', 'Sequential turbos', 4950, 31, 'pair', 'One turbine gets the gas first. A valve brings the second in as the first fills up. Plenty of pull either side of a small pause.'),
   roots: part('charger', 'charger', 'Roots blower', 1740, 22, 'blower', 'The crank turns two lobed rotors. They carry air round the outside into the manifold. Pull at once, a whine and a fair bit of heat. The belt takes its share.'),
   screw: part('charger', 'charger', 'Twin-screw blower', 3350, 21, 'blower', 'Two screws trap air and squeeze it as it travels along them. Pull from low down with less heat than the Roots. Still costs power to turn.'),
@@ -41,7 +41,7 @@ export const EXTRA = {
   large: part('charge', 'cooler', 'Large intercooler', 850, 10, 'cooler', 'A broad cooler in the nose keeps the pull coming on long straights. More air to fill it after a lift. Less air gets to the radiator behind.', 'boost'),
   water: part('charge', 'cooler', 'Water intercooler', 1750, 16, 'cooler', 'Water carries heat from a small cooler by the engine to a second one in the nose. Short pipes give a quick answer. Water is heavy.', 'boost'),
   mist: part('charge', 'mist', 'Water injection', 780, 7, 'cooler', 'A mist in the inlet takes heat out as it dries. The engine holds its power under boost. A pump and a tank come along for the ride.', 'boost'),
-  intake: part('air', 'intake', 'Cold air intake', 180, 1, 'pipe', 'Take air from the nose, away from the hot block. Denser air gives a little more pull. A low intake dislikes a ford.'),
+  intake: part('air', 'intake', 'Cold air intake', 180, 1, 'pipe', 'Draw air from outside, away from the hot block. Denser air gives a little more pull. A low intake dislikes a ford.'),
   throttles: part('air', 'throttles', 'Individual throttles', 1350, 2, 'cam', 'A butterfly valve at each inlet. Less air between your foot and the cylinders, so a dab of pedal counts. Easy to overdo on ice.'),
   ports: part('air', 'ports', 'Flowed head', 980, -1, 'cam', 'Open out the narrow turns behind the valves. More air gets through at speed. A little less hurry in it at low revs.'),
   cams: part('air', 'cams', 'Long-duration cams', 740, 0, 'cam', 'The lobes hold the valves open longer. At speed the air keeps coming in. At a crawl some goes back out. Keep it singing.'),
@@ -92,6 +92,11 @@ export function offered(id: PrivateCar, x: Extra): boolean {
   const { rack } = EXTRA[x], electric = CAR_SPEC[id].electric;
   if (['pack', 'regen', 'cold'].includes(x)) return !!electric;
   if (electric) return !['engine', 'charger', 'control', 'charge', 'air', 'pipe', 'fuel', 'gearbox', 'drive'].includes(rack);
+  if (lineOf(id).airCooled && x === 'radiator') return false;
+  if ((id === 'ladybird' || id === 'biscuit' || id === 'turnip') && ['parallel','sequential','compound'].includes(x)) return false;
+  if (id === 'cricket' && (x === 'seam' || x === 'light')) return false; // tube frame and a motorcycle crank
+  if (id === 'moonster' && (rack === 'charger' && !['big','parallel','roots','screw'].includes(x) ||
+    ['front','four','lip','floor','camber','seam','light','intake','throttles'].includes(x))) return false;
   if (lineOf(id).diesel && (rack === 'fuel' && !['pump', 'jets'].includes(x) || ['anti', 'valve', 'throttles', 'flat', 'launch', 'roots', 'screw', 'compound', 'centrifugal', 'parallel', 'sequential', 'balance'].includes(x))) return false;
   if (id === 'bull' && (rack === 'drive' || rack === 'fuel' || rack === 'body' || ['anti', 'flat', 'launch', 'throttles', 'cams', 'balance', 'valve'].includes(x) || rack === 'charger' && x !== 'small' && x !== 'scroll')) return false;
   if (lineOf(id).kg < 750 && (rack === 'drive' || rack === 'charger' && !['small', 'centrifugal'].includes(x))) return false;

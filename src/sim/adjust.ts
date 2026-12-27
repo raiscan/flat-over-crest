@@ -2,6 +2,7 @@
  * never on the maker's tables. A control does nothing if the part it came with has been sold. */
 import { saturate } from '../shared/mathx';
 import { EXTRA, offered, extraPrice, trade, type Extra, type Kit, type Dial, type Extras } from '../shared/privateer/specials';
+import type { PrivateCar } from '../shared/privateer/cars';
 import type { Motor } from '../shared/privateer/motor';
 import type { Parts } from '../shared/privateer/parts';
 import { CHARGERS, turbine, type Drive } from './induction';
@@ -56,7 +57,7 @@ export function risks(m: Equipment) {
   };
 }
 
-function breathe(d: Drive, m: Equipment, k: Kit) {
+function breathe(d: Drive, m: Equipment & { id: PrivateCar }, k: Kit) {
   const kind = k.charger, turbo = kind ? turbine(kind) : !!d.turboShare;
   // One worklet parameter. Low four bits are the compressor in CHARGERS order, followed by the
   // dump valve, anti-lag, open pipe and silencer. A stock turbo with work on its plumbing is 11.
@@ -69,13 +70,16 @@ function breathe(d: Drive, m: Equipment, k: Kit) {
     d.limit += step; d.resume += step; d.shiftUp += step;
   }
   if (kind || turbo && (k.cooler || k.mist || k.anti || k.gate || k.valve || k.controller || k.flat)) {
-    const [gain,from,full,spool,fall,heat,belt] = kind ? CHARGERS[kind] : [0,0,0,d.spool,0,.6,0];
+    const [gain,from,full,spool,fall,heat,belt] = kind ? CHARGERS[kind] : [0,0,0,d.spool,0,0,0]; // stock torque already includes the maker's hot charge
     const cooling = k.cooler === 'air' ? .62 : k.cooler === 'large' ? .38 : k.cooler === 'water' ? .32 : 1;
     const boost = (turbo ? dial(m,'boost')*.19+(k.gate ? .04 : 0)+(k.controller ? .03 : 0) : 0)+(1-cooling)*.09+(k.mist ? .034 : 0);
     if (kind) {
-      // Replace the existing blower. A kit on an already boosted car is not another full stage of compression.
-      const bare = 1-.57*d.turboShare;
-      factor = bare*(1+gain*(1+boost)); d.turboShare = 1-bare/factor;
+      // The torque table includes the maker's boost. Allow for the work already done at full flow,
+      // but below threshold keep only the unblown engine. The lorry's belt is in its torque table.
+      const stock = m.id === 'moonster' ? .43 : d.turboShare;
+      const off = (1-stock)*(kind === 'big' && stock ? .965 : 1);
+      factor = (1-.57*stock)*(1+gain*(1+boost));
+      d.turboShare = 1-off/factor;
       d.boostStart = from*d.limit; d.boostFull = full*d.limit;
     } else {
       factor = 1+d.turboShare*boost; d.turboShare = 1-(1-d.turboShare)/factor;
@@ -102,7 +106,7 @@ function breathe(d: Drive, m: Equipment, k: Kit) {
 }
 
 /** Changes to the works build. Every scalar and array touched here belongs to this car. */
-export function modify(t: Tuning, m: Equipment): Tuning {
+export function modify(t: Tuning, m: Equipment & { id: PrivateCar }): Tuning {
   if (!m.kit && !m.knobs) return t;
   const k = m.kit ?? {}, d: Drive = t.drive, b = t.chassis, s = t.steering, a = t.tyres;
   let kg = 0;
