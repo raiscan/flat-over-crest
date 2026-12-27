@@ -184,6 +184,7 @@ class Rally {
   private against: Foe | null = null; private foe: FoeDriver | null = null; /** races lost in a row, below zero: won in a row */ private lost = 0;
   /** our stage stands, but nobody has said yet when it starts */
   private waiting: LoadedStage | null = null;
+  /** two players: the car picked while the start was on its way. It has to wait until this race is over */ private nextCar: CarId | null = null;
   private readonly say = (clips: string[], urgent: boolean) => this.audio.speak(clips, urgent);
   private partner: Settings['coDriver'] = 'off';
 
@@ -578,7 +579,7 @@ class Rally {
 
   private async start(spec: StageSpec, options: StartOptions): Promise<void> {
     if (!options.privateer) this.undress();
-    this.allow(); const mine = this.duel?.racing ? this.duel.mine : options.rwc !== undefined ? this.season.on?.car : options.rxwc !== undefined && this.crossSeason.on?.car; if (mine && mine !== this.settings.car) this.applySettings({ ...this.settings, car: mine }); // also when somebody has looked at another one on the way
+    this.allow(); const mine = this.duel?.racing ? this.duel.mine : options.rwc !== undefined ? this.season.on?.car : options.rxwc !== undefined && this.crossSeason.on?.car; if (mine && mine !== this.settings.car) { if (this.duel?.racing) this.nextCar = this.settings.car; this.applySettings({ ...this.settings, car: mine }); } // also when somebody has looked at another one on the way
     // a place won with something out of the shed is no good to a real car, nor the other way round: that one drives a heat of its own
     if (options.cross && !options.cross.heat && !options.cross.fun === inShed(this.settings.car)) options = { ...options, cross: { heat: true, grid: 5 } };
     if (inShed(this.settings.car) && (options.privateer || options.career || options.rwc !== undefined || options.rxwc !== undefined)) return;
@@ -808,10 +809,14 @@ class Rally {
     this.verge = null; this.scene.parked = null; void this.world?.park(null);
   }
 
+  /** the race of two is over for us: now the car that was picked too late for it */
+  private changeCar(): void { const { nextCar } = this; this.nextCar = null; if (nextCar) this.applySettings({ ...this.settings, car: nextCar }); }
+
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'tracks' | 'menu' = two ? 'two' : this.door): void {
     const running = this.phase === 'running';
     const lost = this.hired && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
+    this.changeCar();
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
     this.leaveVerge();
     this.against = this.foe = this.field = null; this.pack = []; this.scene.others = undefined;
@@ -1076,7 +1081,7 @@ class Rally {
     if (this.shed.fresh.length) this.results.found = this.shed.fresh.slice();
     if (justForFun) {
       this.audio.music('results');
-      if (this.duel?.racing) { this.duel.done(time); this.ui.go('two'); this.audio.ui('finish'); return; }
+      if (this.duel?.racing) { this.duel.done(time); this.changeCar(); this.ui.go('two'); this.audio.ui('finish'); return; }
       const car = this.activeCar;
       if (inShed(car)) {
         const road = recordKey(spec) + (heat ? '.heat' : '');
@@ -1113,7 +1118,7 @@ class Rally {
     if (rwc !== undefined) this.results.rwc = this.season.finish(rwc, spec, this.activeCar, time, stage.medals.gold) ?? undefined;
     this.audio.music('results');
     if (isRecord && (medal || record)) this.tell(['newrecord'], true); else if (medal || won) this.tell(['praise' + (Math.floor(time * 10) % 6 + 1)], true);
-    if (this.duel?.racing) { this.duel.done(time); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
+    if (this.duel?.racing) { this.duel.done(time); this.changeCar(); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
     this.ui.go('results', this.results);
   }
 

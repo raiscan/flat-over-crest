@@ -93,6 +93,18 @@ test('a car picked while the start is on its way is for the next race: both comp
   delete duel.heard; for (const said of late) duel.heard(...said);
   await until(() => game.state.screen === 'loading'); other.loaded(400); await until(() => game.state.phase === 'running');
   expect(other.theirCar).toBe('vesper'); expect(game.settings({}).car).toBe('vesper'); expect(world.driven ?? world.applied!.car).toBe('vesper');
+  game.finish(); await until(() => game.state.screen === 'two'); other.done(99); await until(() => other.view().other?.car === 'fishtank' && other.table!.phase === 'lobby'); expect(game.settings({}).car).toBe('fishtank');
+  game.duel!.ready(true); other.ready(true); await until(() => game.state.screen === 'loading' && other.racing === 2); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(other.theirCar).toBe('fishtank'); expect(world.driven ?? world.applied!.car).toBe('fishtank');
+}, 15_000);
+
+test('the line breaks just as a race starts, and we come back with another car: that one waits as well', async () => {
+  await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'vesper', real: false }); const duel = game.duel as any; other.pick(STAGES[1]); await until(() => other.view().other?.car === 'vesper' && game.duel!.view().stage?.id === STAGES[1].id);
+  duel.heard = () => {}; duel.ready(true); await until(() => other.view().other?.ready); other.ready(true); await until(() => other.racing); // it starts, and nobody has told us
+  duel.link.socket.close(); await until(() => duel.line === 'calling'); game.settings({ car: 'piggyback', real: true }); delete duel.heard;
+  await until(() => game.state.screen === 'loading'); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(other.theirCar).toBe('vesper'); expect(world.driven ?? world.applied!.car).toBe('vesper'); expect(game.duel!.real).toBe(other.real);
+  other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'piggyback'); expect(game.settings({}).car).toBe('piggyback'); game.settings({ car: 'vesper', real: false });
 }, 15_000);
 
 test('real cars: the page says so when the other one has picked the stage with them, and we get one too', async () => {

@@ -100,7 +100,10 @@ export class Duel {
     if (!other || other.out) this.rival.clear();
     this.on.changed();
   }
-  private begin(race: number, spec: StageSpec): void { this.drop(); this.racing = race; this.real = realAt(this.table!); const { seats } = this.table!; this.cars = [seats[this.side]!.entry, seats[1 - this.side]?.entry ?? null]; this.on.start(spec); }
+  private begin(race: number, spec: StageSpec): void {
+    const { seats, cars } = this.table!, both = cars ?? seats.map(s => s && s.entry); // a server that has been running since before the table kept them
+    this.drop(); this.racing = race; this.real = realAt(this.table!, both); this.cars = [both[this.side]!, both[1 - this.side]!]; this.on.start(spec);
+  }
   private cancel(): void { this.drop(); this.on.off(); }
 
   // ---- in the race
