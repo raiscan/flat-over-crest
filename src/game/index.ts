@@ -53,6 +53,7 @@ import { OPENING, Projector, firstVisit } from './opening.ts';
 import { Privateer, type Toll } from './privateer.ts';
 import { Season } from './rwc.ts';
 import { RXWC } from '../shared/rwc.ts';
+import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
 import { Rescue, tooHot } from './rescue.ts';
@@ -98,6 +99,7 @@ interface GameState {
   readonly error: string | null;
 }
 interface GameTest {
+  readonly shed: Shed;
   readonly state: GameState;
   drive(controls: Controls | 'bot' | null): void;
   /** `rival`: the first letters of somebody to race against (src/shared/foes.ts) */
@@ -125,8 +127,9 @@ function forRace(loaded: LoadedStage, laps: number): LoadedStage { const stage =
 
 class Rally {
   private readonly records = new Records();
+  private readonly shed = new Shed();
   private readonly carMedals = new CarMedals(() => this.records.store, this.records);
-  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => [...secrets(STAGES, id => this.records.get(kept(id, true))), ...circuitPrizes(TRACKS, id => this.records.shown(id, false)?.medal)]);
+  private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => [...secrets(STAGES, id => this.records.get(kept(id, true))), ...circuitPrizes(TRACKS, id => this.records.shown(id, false)?.medal)], this.shed);
   private readonly career = new Career(this.purse, () => this.records.store);
   private readonly season = new Season(STAGES, this.purse, () => this.records.store); private readonly crossSeason = new Season(TRACKS, this.purse, () => this.records.store, RXWC);
   /** the career for grown-ups. While its car is out, the settings of the normal game wait in `house`: nothing the privateer does reaches them, the times or the purse */
@@ -263,11 +266,11 @@ class Rally {
       randomStage,
       preview: spec => this.stages.preview(spec),
       record: id => this.records.shown(this.requested?.spec.id === id ? recordKey(this.requested.spec) : id, this.settings.real),
-      purse: this.purse, medals: this.carMedals,
+      purse: this.purse, shed: this.shed, medals: this.carMedals,
       career: this.careerView(),
       privateer: this.privateerView(),
       rwc: this.rwcView(this.season), rxwc: this.rwcView(this.crossSeason),
-      resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.carMedals.reset(); this.career.reset(); this.season.reset(); this.crossSeason.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
+      resetProgress: () => { if (this.job && this.phase !== 'menu') this.quit(false, 'menu'); /* a test or a rally that no longer counts for anything */ this.records.reset(); this.memoryGhost = this.record = this.ghost = null; this.purse.reset(); this.shed.reset(); this.carMedals.reset(); this.career.reset(); this.season.reset(); this.crossSeason.reset(); if (this.phase !== 'menu') this.world?.drive(this.activeCar); /* the run goes on in the car it began in */ this.allow(); },
       startStage: (spec, options) => { void this.start(spec, options); },
       retry: () => { if (this.requested && !this.hired) void this.start(this.requested.spec, this.requested.options); },
       final: () => { const r = this.requested, at = this.results?.standing; if (r && at) void this.start(r.spec, { ...r.options, cross: { heat: false, grid: at.place } }); },
@@ -325,7 +328,7 @@ class Rally {
     window.addEventListener('resize', this.resize);
     window.addEventListener('focus', () => { this.focus = true; this.previousStamp = 0; });
     // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back.
-    window.addEventListener('storage', () => { if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer'); });
+    window.addEventListener('storage', () => { this.shed.look(); if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer'); });
     // inside somebody else's page the keys belong to that page: whoever moves the mouse over the game wants them here
     window.addEventListener('pointermove', () => { if (!document.hasFocus()) window.focus(); });
     // a run waits on the pause page while the player is elsewhere; a blink, as when a window goes full screen, does not count
@@ -349,6 +352,7 @@ class Rally {
       this.fail(`The graphics card gave up${lighter ? ' again, so picture quality is now set to Low' : ''}. Reload the game. If that does not help, close the browser completely and open it again.`);
     });
     window.game = {
+      shed: this.shed,
       state: {
         get screen() { return rally.screen; }, get phase() { return rally.phase; },
         get ready() { return !!rally.current && !rally.worldBusy && rally.screen !== 'loading'; },
