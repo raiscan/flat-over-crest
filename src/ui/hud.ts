@@ -156,8 +156,8 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc.compact.touching .foc-fan .blades { left: 8u; top: 5u; width: 60u; height: 60u; }
 .foc.compact.touching .foc-fan b { top: 66u; left: 0; width: 100%; font-size: 33u; text-align: center; }
 .foc.compact.touching .foc-fan .steps { left: 8u; right: 8u; bottom: 7u; height: 7u; }
-.foc.compact.touching .foc-msg { top: 209u; left: calc(50% - 90u); }
-.foc.compact.touching .foc-msg.reset { top: 278u; }
+.foc.compact.touching .foc-msg.wrong { top: 201u; left: calc(50% - 43u); padding: 5u 14u; }
+.foc.compact.touching .foc-msg.reset { top: 278u; left: calc(50% - 90u); }
 `;
 
 const DIGIT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
