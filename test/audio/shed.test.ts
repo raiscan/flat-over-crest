@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { SHED } from '../../src/contracts';
 import { engineVoices, makeEngineModel } from '../../src/audio/engine-model';
+import { strike } from '../../src/audio/foley';
 import { apart, orders } from './orders';
 
 test('two singles fire every other turn, the scooter every turn and the tank three times a turn', () => {
@@ -25,4 +26,40 @@ test('the Puddle Jumper bangs when the foot comes off but the scooter does not',
     m.render(pipe, body, 4500, 0, 0, 0, false, 1);
     expect(m.bangs.strength > .4).toBe(id === 'puddle');
   }
+});
+
+test('the loose parts have four different takes with a quiet join and room left for the engine', () => {
+  for (const name of ['fire', 'slap', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain'] as const) {
+    const seen = new Set<number>();
+    for (let i = 0; i < 4; i++) {
+      const pcm = strike(name, i);
+      let peak = 0;
+      for (const x of pcm) peak = Math.max(peak, Math.abs(x));
+      expect(peak, name).toBeGreaterThan(.075); expect(peak, name).toBeLessThan(.94);
+      expect(Math.abs(pcm[0] - pcm[pcm.length - 1]), name).toBeLessThan(.25);
+      seen.add(Bun.hash.crc32(pcm));
+    }
+    expect(seen.size, name).toBe(4);
+  }
+});
+
+test('the spring loses tension and the slide whistle comes down before the landing', () => {
+  // Count the turns in a short stretch of the strongest partial, ignoring the higher rings.
+  const peak = (notes: Float32Array, start: number) => {
+    let best = 0, hz = 0;
+    for (let f = 80; f <= 1800; f += 10) {
+      const a = 2 * Math.cos(2 * Math.PI * f / 24000);
+      let last = 0, previous = 0;
+      for (let i = start; i < start + 1200; i++) {
+        const next = notes[i] + a * last - previous; previous = last; last = next;
+      }
+      const power = last * last + previous * previous - a * last * previous;
+      if (power > best) { best = power; hz = f; }
+    }
+    return hz;
+  };
+  const spring = strike('bounce', 0), whistle = strike('fall', 0);
+  expect(peak(spring, 2550)).toBeGreaterThan(1.25 * peak(spring, 7800));
+  expect(peak(whistle, 10000)).toBeGreaterThan(1.6 * peak(whistle, 2000));
+  expect(peak(whistle, 10000)).toBeGreaterThan(2 * peak(whistle, 18800));
 });
