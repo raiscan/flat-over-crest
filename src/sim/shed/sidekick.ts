@@ -50,7 +50,7 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
         a[3] = (fast ? -1 : 1)*Math.min(1,run/(fast ? 1.2 : 1.9));
         if (a[0] > .6) { run = 0; a[3] = 0; }
       }
-      const leaf = Math.floor(car.s/96);
+      const leaf = Math.max(0,Math.floor(car.s/96));
       if (leaf > page && page >= 0 && car.speed > 3) sound(car, events, 'page', .65);
       page = Math.max(page,leaf);
     },
@@ -85,12 +85,15 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
     },
     after(b, events) {
       const { car, dt } = b, a = car.shed!;
+      let fall = car.upsideDown;
       for (let i = last; i < events.length; i++) {
         const e = events[i];
         if (e.type === 'land' && e.speed > 2) rise = Math.min(3,.44*e.speed);
-        if (e.type === 'impact' && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building) && e.speed > 9 && !swap && (!run || Math.abs(a[3]) === 1)) {
-          swap = dt; sound(car,events,'fall');
-        }
+        if (e.type === 'impact' && e.speed > 9 && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building)) fall = true;
+      }
+      if (fall && !swap) {
+        // Even halfway through a running start the passenger now has to catch the bars.
+        swap = dt; run = a[3] = 0; sound(car,events,'fall');
       }
       if (swap) {
         swap += dt;

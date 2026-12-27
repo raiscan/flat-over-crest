@@ -59,6 +59,26 @@ test('after a hard knock they land in each other’s seats, ready to go again', 
   expect(v.state.shed).toEqual([1,0,0,0]);
 });
 
+test('a tree interrupts the shove, even with the button held down', () => {
+  const f = fixture(), events: SimEvent[] = [];
+  f.stage.colliders.circles = Float32Array.of(2,-10,.32,8,Hit.Tree);
+  const v = f.vehicle('sidekick');
+  v.setAids(LEVELS.strong); v.place(0,1.6,true,20);
+  run(v,150,{ ...gas(), aero:true },events);
+  expect(events.filter(e => e.type === 'trick').map(e => e.what).filter(s => s === 'fall' || s === 'mount' || s === 'push')).toEqual(['push','fall','mount']);
+  expect(v.state.shed![3]).toBe(0);
+  expect(Math.abs(v.state.d)).toBeLessThan(.5);
+  expect(v.state.speed).toBeGreaterThan(5);
+});
+
+test('the start line costs no paper and each new page goes once', () => {
+  const v = fixture().vehicle('sidekick'), events: SimEvent[] = [];
+  v.place(-2,0,true,12); v.setAids(LEVELS.full);
+  for (let i=0;i<1200 && v.state.s < 300;i++) v.step(dt,gas(),events);
+  expect(v.state.s).toBeGreaterThanOrEqual(300);
+  expect(events.filter(e => e.type === 'trick' && e.what === 'page')).toHaveLength(3);
+});
+
 test('the passenger leaves the cushion over a crest and settles after the outfit does', () => {
   const ramp = (s: number) => s < 10 ? 0 : s < 25 ? (s-10)**2/150 : Math.max(0,1.5-.3*(s-25));
   const v = fixture(Surface.Gravel,ramp).vehicle('sidekick'), c = v.state, events: SimEvent[] = [];

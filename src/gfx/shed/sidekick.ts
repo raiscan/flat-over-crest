@@ -91,8 +91,7 @@ export function act(): Act {
         who.solve(m,who === driver);
       }
 
-      set(board.at,bx,by,bz); rotate(board.q,twist,bow,bank);
-      if (out) {
+      if (out && !changing) {
         // Vault the spare, get both hands against it, then tumble back. At speed there is just time for two steps.
         const start = fast ? .217 : .179, end = fast ? .55 : .626;
         const away = smoothstep(0,start,k), home = smoothstep(end,1,k), running = away-home;
@@ -105,7 +104,6 @@ export function act(): Act {
         // The clipboard catches on the windscreen until the owner returns.
         const clip = smoothstep(0,.1,k)-smoothstep(.87,1,k);
         bx = lerp(bx,chair,clip); by = lerp(by,.944,clip); bz = lerp(bz,-.303,clip); bow = lerp(bow,-.11,clip);
-        set(board.at,bx,by,bz); rotate(board.q,twist,bow,bank);
         for (let s = -1; s <= 1; s += 2) {
           const lift = Math.max(0,s*sin(stride)), sweep = s*cos(stride);
           const fy = lerp(.297,.006+.47*lift+(fast ? .071 : 0),running), fz = lerp(-.611,z+.073+.39*sweep,running);
@@ -115,7 +113,9 @@ export function act(): Act {
         }
         passenger.solve(m,false);
         if (back) { rotate(roll,0,-home*2*PI,0); passenger.turn(roll); }
-      } else if (!changing) {
+      }
+      set(board.at,bx,by,bz); rotate(board.q,twist,bow,bank);
+      if (!changing && !out) {
         passenger.seated(x,y,z);
         passenger.bank = 1.09*left-.934*right; passenger.lean = .044+.23*right;
         passenger.twist = -.46*right; passenger.nod = .384-.321*reach; passenger.look = .34*left-.42*right;
