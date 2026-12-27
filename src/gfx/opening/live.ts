@@ -25,7 +25,7 @@ async function play(r: Renderer, small: boolean, bus: AudioNode | undefined, scr
   stop.addEventListener('abort', () => table.dispose(), { once: true });
   const [source] = await Promise.all([music(bus, stop).catch(() => undefined), table.build(small, true)]);
   stop.throwIfAborted();
-  const draw = titles(undefined, 1), sheet = document.createElement('canvas'), c = sheet.getContext('2d')!;
+  const draw = titles(undefined, 1, stop), sheet = document.createElement('canvas'), c = sheet.getContext('2d')!;
   sheet.width = 1920; sheet.height = 1080;
   sheet.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
   const hint = document.createElement('span');

@@ -78,8 +78,12 @@ function impression(card: Card, samples: number) {
   return { card, print:c.canvas, reach:width+213 };
 }
 
-export function titles(cards: Card[] = cast, samples = 2) {
+export function titles(cards: Card[] = cast, samples = 2, stop?: AbortSignal) {
   const rim = gear(samples), prints = cards.map(card => impression(card,samples));
+  stop?.addEventListener('abort', () => {
+    rim.width = 0;
+    for (const {print} of prints) print.width = 0;
+  }, {once:true});
   return (c: Pen, t: number) => {
     for (let i=0; i<prints.length; i++) {
       const {card, print, reach} = prints[i];
