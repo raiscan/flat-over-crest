@@ -232,7 +232,7 @@ export function shedDoor(ctx: Ctx): HTMLElement {
   el.addEventListener('click', () => ctx.press('tabL')); return el;
 }
 export function showDoor(ctx: Ctx, el: HTMLElement, on = true): void {
-  el.style.display = on && ctx.host.shed && !ctx.host.career.away ? '' : 'none';
+  el.style.display = on && ctx.host.shed && !ctx.host.career.away && ctx.cars().includes('runnerbean') ? '' : 'none';
   el.querySelector('.foc-key')?.remove(); el.appendChild(keyGlyph(ctx, 'tabL'));
 }
 

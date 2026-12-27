@@ -23,6 +23,7 @@ export function navigation(id: CarId, choice: Satnav = 'car', year?: number) {
 }
 
 export function asBuilt(id: CarId): Face {
+  if (CAR_SPEC[id]?.shed) return 'plain';
   if (CAR_SPEC[id]?.fan || id === 'cricket' || id === 'moonster') return 'works';
   if (id === 'bull') return 'farm';
   if (id === 'ladybird') return 'chrome';
@@ -31,7 +32,7 @@ export function asBuilt(id: CarId): Face {
   return y < 1970 ? 'chrome' : y < 1980 ? 'twins' : y < 1990 ? 'square' : y < 2000 ? 'sport' : y < 2013 ? 'tubes' : 'screen';
 }
 
-export const chosen = (id: CarId, choice: Choice = 'car'): Face => choice === 'car' ? asBuilt(id) : choice;
+export const chosen = (id: CarId, choice: Choice = 'car'): Face => choice === 'car' || CAR_SPEC[id]?.shed ? asBuilt(id) : choice;
 
 export interface Scale {
   /** Real units, including negative kW on the charge side. All graduations are evenly spaced. */

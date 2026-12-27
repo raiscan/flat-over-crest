@@ -108,7 +108,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const next: Settings = structuredClone(cur);
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
-      if (next.car !== cur.car && !inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
+      if (!parked && next.car !== cur.car && !inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
       host.setSettings(next);
       hud.choose(next);
     },
@@ -128,7 +128,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     arriving: true,
   };
   const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 }), driven: { cross?: CarId; rally?: CarId } = {};
-  const garage = () => ROW.filter(id => !CAR_SPEC[id].soon && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed ? SHED : []); // the old banger comes with the career; at the table of two there is every car
+  const garage = () => ROW.filter(id => !CAR_SPEC[id].soon && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
@@ -212,12 +212,10 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
 
   function show(next: UIScreen): void {
     arrows = letters = '';
-    // Each career already keeps the car left at the door. The shop and both championships need the same courtesy.
+    // No machine in either career's save, even as the car that was left outside.
     const car = ctx.settings().car;
-    if (inShed(car) && (next === 'rwc' || next === 'rxwc' || next === 'shop')) {
+    if (inShed(car) && (next === 'rwc' || next === 'rxwc' || next === 'shop' || next === 'career' || next === 'privateer')) {
       parked = car; ctx.change(s => { s.car = host.purse.has(`car:${normal}`) ? normal : 'vesper'; });
-    } else if (parked && (next === 'cups' || next === 'race' || next === 'menu')) {
-      if (host.purse.has(`car:${parked}`)) ctx.change(s => { s.car = parked!; }); parked = null;
     }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
@@ -229,6 +227,11 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const el = old.el;
       el.classList.remove('is-in'); el.classList.add('is-out');
       setTimeout(() => { if (current?.el !== el) el.remove(); }, 240);
+    }
+    // Let the shop put a borrowed colour back on the car that tried it.
+    if (parked && (next === 'cups' || next === 'race' || next === 'menu' || next === 'present')) {
+      if (host.career.away) host.career.leave();
+      const id = parked; if (host.purse.has(`car:${id}`)) ctx.change(s => { s.car = id; }); parked = null;
     }
     screen = next;
     current = next === 'results' && uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
@@ -312,7 +315,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   root.addEventListener('pointerover', onChoice, true);
 
   // These words use none of the keys that take us to a different page or change the paint.
-  const cheats = () => host.shed && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen) ? current : null;
+  const cheats = () => host.shed && !parked && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen) ? current : null;
   const type = (e: KeyboardEvent) => {
     const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
     letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';

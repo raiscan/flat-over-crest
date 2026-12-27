@@ -43,7 +43,7 @@ beforeAll(async () => {
   await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(20); game.finish(); host.quit();
   expect(kept.has('foc.v1.ghost.glen-1')).toBe(true); // something real to protect
 });
-afterAll(() => { menus.dispose(); for (const s of spies) s.mockRestore(); close(); });
+afterAll(async () => { await Bun.sleep(1); menus.dispose(); for (const s of spies) s.mockRestore(); close(); });
 
 const book = () => Object.fromEntries([...kept].filter(([k]) => k !== 'foc.v1.settings' && k !== 'foc.v1.shed'));
 const dice = randomStage('old socks', 'glen', 2400, .25);
@@ -83,6 +83,25 @@ test('the horn and the ring change hands and the first hint stays gone, even on 
   menus.photo(); expect(game.state.screen).toBe('photo'); menus.nav('back'); expect(game.state.screen).toBe('drive');
   host.resetCar(); pictures(1); game.finish(); expect(result.shed?.counts.fire).toBe(1);
   host.retry(); await driving(); expect(word()).toBe(''); expect(game.shed.counts.size).toBe(0); host.quit();
+});
+
+test('the last car stands in at the shop and the championships, and both careers hand it back', () => {
+  game.settings({ car: 'tarn' }); menus.go('ready'); menus.nav('tabL'); menus.nav('ok');
+  expect(host.getSettings().car).toBe('runnerbean');
+  const coat = structuredClone(host.getSettings().cars.runnerbean);
+  for (const page of ['shop', 'rwc', 'rxwc', 'privateer', 'career'] as const) {
+    menus.go(page);
+    const id = host.getSettings().car;
+    expect(SHED.some(c => c === id)).toBe(false);
+    if (page === 'shop' || page === 'rwc') expect(id).toBe('tarn');
+    if (page === 'career') {
+      expect(host.career.cars().some(c => SHED.some(m => m === c))).toBe(false);
+      expect(kept.get('foc.v1.career')).not.toContain('runnerbean');
+    }
+    menus.go('menu');
+    if (menus.screen === 'prize') { for (const gift of host.purse.fresh) host.purse.unwrapped(gift); menus.go('menu'); }
+    expect(host.getSettings().car, page + ' to ' + menus.screen).toBe('runnerbean'); expect(host.getSettings().cars.runnerbean).toEqual(coat);
+  }
 });
 
 test('two sheets come off one at a time and the replay leaves them off', async () => {
