@@ -8,7 +8,7 @@ import { MAKERS, carsOf, crest, makerOf, type Maker } from '../../shared/private
 import { GROUNDS, mile, called, cost, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, colourOf } from '../../shared/privateer/paint.ts';
 import { COVER, EXCESS, dealer, forecourt, listPrice, quote, rebuilt, type Offer } from '../../shared/privateer/paper.ts';
-import { groupOf, partPrice } from '../../shared/privateer/parts.ts';
+import { groupOf } from '../../shared/privateer/parts.ts';
 import type { PromptDef } from '../core.ts';
 import { Crossbar, type Shelf } from '../crossbar.ts';
 import { css } from '../css.ts';
@@ -187,7 +187,7 @@ export class DealerPage implements Page {
     const field = pull < 60 ? 'Keep it rolling. Every slow corner costs you up the next hill.' : pull < 110 ? 'On a tight rallycross lap the start matters more than top speed.' : 'Plenty for the long straights. Feed it in gently out of a loose bend.';
     const cover = (['engine', 'clutch', 'synchros', 'dampers', 'wiring'] as const).filter(f => canHave(id, f)).map(f => f === 'wiring' ? 'electrics' : f);
     const guard = groupOf(id, 'guard').name, need = checks(CLASSES[2]!, m).filter(c => !c.ok);
-    const national = need.reduce((v, c) => { const { part, fault } = NEED[c.id]; return v + (part ? partPrice(id, part, 1) : cost(m, fault!)); }, 0);
+    const national = need.reduce((v, c) => { const { part, fault } = NEED[c.id]; return v + (part ? this.sh.book.priceOf(m, part, 1) : cost(m, fault!)); }, 0);
     add(this.body, [
       h('div', 'dl-meta', `${m.year}   /   ${miles(m)}   /   ${colourOf(m.paint)}`),
       ...bad.map(f => figure(`${called(m, f)} · ${WEAR_WORD(ill(m, f))}`, pounds(cost(m, f)), 'fault')),
@@ -201,7 +201,7 @@ export class DealerPage implements Page {
       ...(times[0] ? [h('p', 'dl-small', 'The club tried a sound one over three roads. Seconds to the mile.'),
         ...GROUNDS.map((ground, i) => figure(capital(ground), `${times[i]!.toFixed(1)} s`))] : []),
       h('p', '', `Ready for Novice. Club needs a ${guard.toLowerCase()}. Road tyres suit tarmac. On loose ground fit gravel tyres, on snow use studs.`),
-      figure(guard, pounds(partPrice(id, 'guard', 1))), figure('Gravel wheels and tyres', pounds(partPrice(id, 'tyres', 1))),
+      figure(guard, pounds(this.sh.book.priceOf(m, 'guard', 1))), figure('Gravel wheels and tyres', pounds(this.sh.book.priceOf(m, 'tyres', 1))),
       figure('All the jobs for National', pounds(national)),
       h('p', '', this.used ? `A new one costs ${pounds(listPrice(id) - this.offer.price)} more.` : `At the gate we’d give ${pounds(dealer(m))} for it.`),
       speak(maker, 2), h('p', 'dl-small', maker.line),
@@ -216,9 +216,9 @@ export class DealerPage implements Page {
     add(this.body, [row('On gravel', CAR_SPEC[a.id].name, CAR_SPEC[b.id].name), row('Power', this.power(us.power), this.power(them.power)),
       row('Weight', `${Math.round(us.weight)} kg`, `${Math.round(them.weight)} kg`),
       row(`0 to ${speed}`, time(x.sprint), time(y.sprint)), row(`${speed} to rest`, length(x.stop), length(y.stop)),
-      row('Tyres', pounds(partPrice(a.id, 'tyres', 1)), pounds(partPrice(b.id, 'tyres', 1))),
+      row('Tyres', pounds(this.sh.book.priceOf(a, 'tyres', 1)), pounds(this.sh.book.priceOf(b, 'tyres', 1))),
       h('p', '', `Your ${nameOf(a.id)} as it stands today. We’d allow ${pounds(dealer(a))} for it.`),
-      h('p', 'dl-small', `The club measured both on gravel. A dash means it never reached ${speed}. Tyres are a set of gravel wheels at list price.`)]);
+      h('p', 'dl-small', `The club measured both on gravel. A dash means it never reached ${speed}. Tyres are a set of gravel wheels at this week’s price.`)]);
   }
   private paint(): void {
     const chips = h('div', 'dl-chips');

@@ -49,7 +49,7 @@ export class Rows {
       const i = this.lines.length, chev = (dir: -1 | 1) => { const b = h('button', 'chev', icon(dir < 0 ? 'left' : 'right')); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); ctx.host.sound('move'); r.turn!(dir); }); return b; }, { ctx } = this;
       const el = h('div', `pv-row ${r.cls ?? ''}`, h('div', 'k', r.k, r.note ? h('small', '', r.note) : null), h('div', 'v', r.turn ? chev(-1) : null, r.v ?? null, r.turn ? chev(1) : null));
       if (this.hover) el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.focus(i, false); });
-      el.addEventListener('click', () => { this.focus(i); if (this.hover) { ctx.host.sound('select'); this.on.ok(r); } });
+      el.addEventListener('click', () => { this.focus(i); if (this.hover || (r.ok && !r.card)) { ctx.host.sound('select'); this.on.ok(r); } });
       this.lines.push(r); this.els.push(el); this.el.appendChild(el);
     }
     const same = this.lines.findIndex(l => l.id === was); this.el.scrollTop = scroll; this.focus(same >= 0 ? same : Math.min(at, Math.max(0, this.lines.length - 1)), false);

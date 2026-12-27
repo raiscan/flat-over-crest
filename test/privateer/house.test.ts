@@ -259,3 +259,14 @@ test('another window sold the car while it was out on a test', async () => {
   const c = new Privateer(() => later.localStorage);
   expect(c.money).toBe(b.money); expect(c.motors).toHaveLength(0); expect(c.week).toBe(1);
 });
+
+test('a late job before the final costs a grid place, without a time penalty', () => {
+  const { book } = host.privateer; switchOn(); press('Career'); buy(); book.motor!.ills = {}; book.money = 500; soon('x');
+  book.enter('cross', 'l'); book.drive();
+  const road = { time: 40, bumps: 0, jump: 0, speed: 0, flicks: 0 }, toll = { ills: {}, side: 1 as const, metres: 600, spilt: 0, blame: {} };
+  book.finish(road, toll); const e = book.event!; e.heat = 1; e.service!.spent = book.cross.cls.minutes;
+  key('back'); press('Career'); key('up', 'ok');
+  expect(text()).toContain('Last row of the grid. Still?'); expect(text()).not.toContain('s on the road. Still?');
+  expect(book.grid).toBe(1); key('ok'); expect(book.grid).toBe(5);
+  book.drive(); expect(book.finish(road, toll)?.late).toBe(0);
+});

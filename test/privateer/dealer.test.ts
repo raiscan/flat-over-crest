@@ -158,3 +158,14 @@ test('a loan changes only the bill in the latest book, never the next career', (
   b.begin(); c.retire(crash);
   expect(open().seed).toBe(b.seed); expect(open().money).toBe(b.money);
 });
+
+test('a cheap agreement for a different car in an early paper is left behind', () => {
+  // The third advert of week one was for a Pip in a1cbaf48. The agreement has no car name.
+  const agreed = (ask: number) => saved({ seed: 2, week: 1, money: 500, reach: 500, ads: [{}, {}, { seen: true, firm: true, ask }] });
+  const { book, open } = agreed(230), ad = book.ads[2]!;
+  expect(ad.motor.id).toBe('dripper'); expect(ad.seen).toBe(true); expect(ad.firm).toBeFalsy();
+  expect(book.buy(2)).toBe(false); book.save(); expect(open().money).toBe(500);
+  const half = dealer(ad.motor) / 2;
+  expect(agreed(half - 1).book.ads[2]!.firm).toBeFalsy();
+  expect(agreed(half).book.ads[2]).toMatchObject({ firm: true, ask: half });
+});

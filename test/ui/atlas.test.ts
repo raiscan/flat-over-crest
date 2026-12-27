@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { open, close, type El } from './page.ts';
+import { Privateer } from '../../src/game/privateer.ts';
+import { MapPage } from '../../src/ui/privateer/map.ts';
 import { height } from '../../src/gfx/atlas/relief.ts';
 import { STOP, itinerary } from '../../src/gfx/atlas/ways.ts';
 import { Lens, pole } from '../../src/gfx/atlas/visit.ts';
@@ -66,4 +69,18 @@ test('the programme and the edge of the bench leave room for every flag, even wi
       }
     }
   }
+});
+
+test('both rallies leave the name of the wood in sight', () => {
+  open();
+  try {
+    const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 5, money: 34000, motors: [{ id: 'chaperone' }], signed: { l: 2, c: 2, n: 2, i: 2 } });
+    const book = new Privateer(() => ({ getItem: () => text, setItem() {} }));
+    const page = new MapPage({ book, changed() {}, ctx: { settings: () => ({ units: 'mph' }), host: { sound() {} } } } as never);
+    page.enter(); const lens = new Lens(); lens.move(new View(false), page, 1); page.project(lens);
+    const labels = (page.el as unknown as El).querySelectorAll('.pv-tag');
+    const y = (name: string) => Number(/px,([.0-9]+)px/.exec(labels.find(e => e.textContent === name)!.style.transform)![1]);
+    const tops = ["Santa's Wood", 'Long Rally', 'Club Rally'].map(y).sort((a, b) => a - b);
+    expect(Math.min(tops[1]! - tops[0]!, tops[2]! - tops[1]!)).toBeGreaterThan(34);
+  } finally { close(); }
 });

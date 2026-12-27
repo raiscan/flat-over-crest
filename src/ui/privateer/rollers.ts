@@ -137,7 +137,7 @@ function speed(id:Motor['id'],a:Tuning,b:Tuning,miles:boolean,box:boolean) {
     const top = Math.ceil(Math.max(a.drive.limit,b.drive.limit)/400)*400;
     const plot = lines(sets,end,step,0,top);
     for (let i=1; i<sets[1].length; i+=2) plot.append(text(55+510*sets[1][i][0]/end,14,String(1+(i-1)/2)));
-    return frame(plot,'Engine · rpm',unit,'At the limit · '+change(round(last(a)),round(last(b)))+' '+unit);
+    return frame(plot,a.electric ? 'Motor · rpm' : 'Engine · rpm',unit,'At the limit · '+change(round(last(a)),round(last(b)))+' '+unit);
   }
   const sets = pair(a,b,t => wind(id,t,end/k).map(([v,load,drag]) => [v*k,load,drag]));
   const low = Math.floor(Math.min(sets[0][0][1],sets[1][0][1])/20)*20;

@@ -156,9 +156,9 @@ export class Privateer {
     this.print(num(k.reach, 0, 1e8, START)); // the week's paper is always the same; only what was said in it has to be remembered
     for (const id of list(k.sold)) if (known(id)) this.sold.add(id);
     list(k.ads).slice(0, this.ads.length).forEach((s, i) => {
-      const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad); if (c.firm === true) ad.firm = true;
-      // The owner honours last Saturday's printed price even if the model has just become dearer.
-      if (ad.firm || ad.motor.id === 'dado') { ad.ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)); ad.floor = Math.min(ad.floor, ad.ask); }
+      // An agreed price stands, and so does the one printed before the model became dearer. Early papers kept only the column: a price below half the dealer's bid belonged to another car.
+      const c = obj(s), ad = this.ads[i]!, ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)), same = c.id === undefined ? ask * 2 >= dealer(ad.motor) : c.id === ad.motor.id; if (c.seen === true) look(ad);
+      if (same && (c.firm === true || ad.motor.id === 'dado')) { if (c.firm === true) ad.firm = true; ad.ask = ask; ad.floor = Math.min(ad.floor, ask); }
       if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone;
     });
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
@@ -169,7 +169,7 @@ export class Privateer {
   save(): void {
     const { on, begun, seed, week, money, motors, chosen, signed, best, diary, event } = this;
     const data = !begun ? { on } : { on, begun, seed, week, money, entries: this.entries, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, cabinet: this.cabinet, club: this.club, request: this.request?.id, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
-      sold: [...this.sold], ads: this.ads.map(({ ask, seen, firm, gone }) => ({ ask, seen, firm, gone })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
+      sold: [...this.sold], ads: this.ads.map(({ motor, ask, seen, firm, gone }) => ({ ask, seen, firm, gone, id: firm ? motor.id : undefined })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
     const text = JSON.stringify({ writer: 'atlas', ...data });
     try {
       const store = this.storage();
@@ -332,7 +332,7 @@ export class Privateer {
       : dear ? pick(SPLINTERS) : r.rally?.over && r.rally.place === r.rally.rows.length ? `${r.name}: the last one home was from here, ${pick(PATIENCE)}` : r.opened ? `Seen leaving the village early, with sandwiches: ${an(it)}.`
         : r.test?.fine ? 'Examiner seen smiling. He says that it was the wind.' : r.test?.licence ? `Hedges, gateposts and hens, take note: ${an(r.cls.name)} licence has been handed out.` : r.test && !r.test.passed ? 'The examiner is resting, and sees no visitors.' : r.round && r.round.arrived === CONES ? 'Every cone arrived. The dogs of the village are asking questions.' : r.round && r.round.arrived < 10 ? 'The dogs of the village report an excellent week.' : '';
   }
-  private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.diary.push({ week: this.week, text: what, sum: 0, left: this.money }); }
+  private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.book(what, 0); }
   /** the car gets back what the road has done to it */
   private toll(m: Motor, t: Toll, drove = m): Damage[] {
     // A job in the other window may have put some of the old wear right.
@@ -440,8 +440,8 @@ export class Privateer {
   repairAll(m: Motor): number { let n = 0; for (const f of FAULTS.filter(q => ill(m, q) >= TROUBLE && m.known.includes(q)).sort((a, b) => cost(m, a) - cost(m, b))) if (this.repair(m, f)) n++; return n; }
   /** looks for what cannot be felt */
   ramp(m: Motor): FaultId[] | null { if (!this.free(m) || !this.pays(`An hour under my own ${nameOf(m.id)}.`, RAMP, 'mending')) return null; const news = secret(m); learn(m, ...news); this.save(); return news; }
-  /** the price of the next step: half when somebody has one second-hand this week */
-  priceOf(m: Motor, g: GroupId): number { const n = (m.parts[g] ?? 0) + 1; return n > steps(g) ? 0 : this.shelf.includes(g) ? partWorth(m.id, g, n) : partPrice(m.id, g, n); }
+  /** the price of a step, by default the next one: half when somebody has one second-hand this week */
+  priceOf(m: Motor, g: GroupId, n = (m.parts[g] ?? 0) + 1): number { return n > steps(g) ? 0 : this.shelf.includes(g) ? partWorth(m.id, g, n) : partPrice(m.id, g, n); }
   fit(m: Motor, g: GroupId): boolean {
     const n = (m.parts[g] ?? 0) + 1; if (n > steps(g) || !this.free(m) || !this.pays(`${groupOf(m.id, g).steps[n - 1]!.name}${this.shelf.includes(g) ? ', second-hand,' : ''} for the ${nameOf(m.id)}.`, this.priceOf(m, g), 'parts', m)) return false;
     this.become(m, withPart(m, g));
