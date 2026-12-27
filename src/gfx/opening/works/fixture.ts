@@ -21,17 +21,24 @@ export function spun(k: Bench, profile: number[][], n: number, flat = false) {
   }
 }
 
-/** Glass bead, molybdenum leads, a crown filament on five supports. */
-const crown = (i: number): Vec3 => [(i-3)*.081,i%2?-.192:.008,.029*cos((i-3)*.58)];
+/** One loose carbon coil. Lean the axis towards the opening in the shade,
+ * and let the turns grow from the glass bead to the longer of the two posts. */
+function coil(t: number, radial = 0, rise = 0): Vec3 {
+  const a = tau*(.5+2.5*t), r = .096+.087*t+.027*sin(Math.PI*t)+radial;
+  const x = r*cos(a), y = .159-.317*t+rise, z = r*sin(a);
+  // Give the two posts different reaches so the turns also open out in profile.
+  const lean = .54, tilt = .32, h = y*cos(lean)-z*sin(lean);
+  return [x*cos(tilt)+h*sin(tilt),-.054+h*cos(tilt)-x*sin(tilt),y*sin(lean)+z*cos(lean)];
+}
 export function filament(k: Bench) {
-  for (let i=1; i<7; i++) {
-    const a = crown(i-1), b = crown(i);
-    if (k.small) { k.rod(a,b,.009,glow(0xffbe56),undefined,4); continue; }
-    let prev = a;
-    for (let j=1; j<=19; j++) {
-      const t = j/19, spin = t*tau*6;
-      const q: Vec3 = [a[0]+(b[0]-a[0])*t+.004*sin(spin),a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t+.004*cos(spin)];
-      k.rod(prev,q,.0078,glow(j%3===0?0xff7826:0xffc660),undefined,4); prev = q;
+  const steps = k.small ? 40 : 100, sides = k.small ? 4 : 6, gauge = k.small ? .0068 : .00535;
+  for (let i=0; i<=steps; i++) {
+    const t = i/steps, colour = glow(k.small?0xffbe56:i%3===0?0xff7826:0xffc660);
+    for (let j=0; j<sides; j++) {
+      const angle = j*tau/sides;
+      const p = k.vertex(...coil(t,gauge*cos(angle),gauge*sin(angle)),colour);
+      const q = p+(j===sides-1?1-sides:1);
+      if (i) k.face(p-sides,p,q,q-sides);
     }
   }
 }
@@ -51,12 +58,13 @@ export function shade(k: Bench) {
   k.cylinder(0,.647,0,.115,.067,iron,n,.088);
   k.cylinder(0,.707,0,.064,.29,GOLD,n,.049);
   for (let i=0;i<5;i++) k.cylinder(0,.749+i*.031,0,.077,.014,BLUE,14);
-  k.cylinder(0,.062,0,.024,.22,glass(0xc98141),10,.015);
-  k.puff(0,.069,0,.037,.03,GOLD);
-  for (let i=0;i<=6;i++) {
-    const p = crown(i);
-    k.rod(i===0||i===6?[(i-3)*.027,.299,.018]:[0,.069,0],p,i%6?.0027:.005,wire,undefined,4);
-    if (!k.small) k.puff(...p,.009,.009,copper);
+  k.cylinder(0,.167,0,.024,.12,glass(0xc98141),10,.015);
+  k.puff(0,.171,0,.037,.031,GOLD);
+  for (const i of [0,1]) {
+    const foot = coil(i), shoulder: Vec3 = [i?.224:-.105,.186,foot[2]];
+    k.rod([i?.09:-.09,.30,0],shoulder,.005,wire);
+    k.rod(shoulder,foot,.0048,wire);
+    if (!k.small) k.puff(...foot,.011,.009,copper);
   }
 }
 export function suspension(k: Bench) {
