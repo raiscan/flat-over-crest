@@ -1,3 +1,4 @@
+import { beasts, pin } from './stands.ts';
 import { envelope } from './bulb.ts';
 import { animal, flock, last, ride, sleigh } from './flock.ts';
 import type { Guest, Renderer } from '../renderer.ts';
@@ -25,6 +26,13 @@ export class Toys {
       this.models.push(m);
       if (!only || only === 'lamp') put(m,last);
       for (const spot of sheep) put(m,ride(seat(spot[0],spot[1]),spot));
+    }
+    for (const beast of beasts) {
+      const base = seat(beast.land,beast.piece);
+      if (!base) continue;
+      const m = await animal(this.r.g,beast.name,small,beast.radius);
+      this.models.push(m);
+      put(m,pin(base,beast));
     }
     const harness = seat('noel','sleigh');
     if (harness) {

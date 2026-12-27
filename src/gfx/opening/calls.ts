@@ -25,7 +25,7 @@ export function cars(only: Land|undefined, seat: SeatAt) {
   const lift = seat('fjell','snow lift');
   if (lift) cast('fjell','flatpack',42,(t,a,prev)=> t < cue('fjell')+1.4 ? undefined :
     a.set(-.55,1.865,-4.64,-Math.PI/2).follow(lift[prev]),'tip');
-  cast('jarvi','twostep',22,follow('jarvi',jarviRoad,3.64,5.57));
+  cast('jarvi','twostep',22,follow('jarvi',jarviRoad,3.64,5.57,false,seat('jarvi','crest 0')));
   cast('col','trophee',11,follow('col',colRoad,.37,2.38));
   cast('island','cricket',7,follow('island',islandRoad,.89,3.42,true));
   traffic(only,cast);
