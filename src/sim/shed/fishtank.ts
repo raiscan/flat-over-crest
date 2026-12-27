@@ -1,15 +1,81 @@
-/** The Fish Tank: tracks, a turret and a gun that is pointed backwards, because that way it goes forwards. */
-import type { Changes } from '../tuning';
+/** The Fish Tank. The four tyre patches stand for the ends of the two tracks. */
+import type { Antics } from './index';
+import type { Changes, Tuning } from '../tuning';
+import { clamp, lerp, saturate } from '../../shared/mathx';
+import { dcos, dsin } from '../../stage/dmath';
 
 export const changes: Changes = {
   chassis: {
-    mass: 5200, cg: .72, belly: .32, yawInertia: 9800, pitchInertia: 12500, rollInertia: 4300,
-    spring: 168000, compression: 15500, rebound: 20500, antiRollFront: 21000, antiRollRear: 21000, bumpRate: 760000, fastCompression: 52000, peakLoad: 210000, drag: 1.5, downforce: 0,
+    mass: 7600, cg: .72, belly: .35, yawInertia: 14600, pitchInertia: 17200, rollInertia: 6200,
+    spring: 228000, compression: 20900, rebound: 27800, antiRollFront: 30500, antiRollRear: 30500, bumpRate: 980000, fastCompression: 73000, peakLoad: 290000,
+    droop: .13, bump: .15, drag: 2.3, downforce: 0, maxSpeed: 42,
   },
   drive: {
-    idle: 750, launch: 2300, resume: 4650, shiftUp: 4400, shiftDown: 2500, shiftTime: .16, speeds: [26, 24, 42, 64, 90],
+    idle: 750, launch: 2300, resume: 4750, shiftUp: 4500, shiftDown: 2200, shiftTime: .16, speeds: [26, 24, 42, 64, 92],
     torque: [900, 1300, 1550, 1600, 1450, 1050, 700], turboShare: 0, revRise: 8500, revFall: 6500, engineBrake: 190, blip: 3500,
-    rearShare: .5, centreLock: 60, axleLock: 60, inertia: 32, brake: 66000, frontBias: .5, handbrake: 42000,
+    rearShare: .5, centreLock: 90, axleLock: 22, inertia: 38, brake: 104000, frontBias: .5, handbrake: 61000,
   },
-  tyres: { traction: 1.15, frontGrip: 1.1, rearGrip: 1.1 }, steering: { rate: 4, lock: .5 },
+  tyres: { traction: 1.17, frontGrip: 1.16, rearGrip: 1.11, digging: .026, loadSensitivity: .06 }, steering: { rate: 4, lock: .53 },
 };
+
+export function antics({ chassis: c, crash }: Tuning): Antics {
+  // Still breakable, still just once. A bale costs about as much speed as its share of the weight.
+  Object.assign(crash, { postLoss: .006, bushLoss: .003, baleLoss: .028, fenceLoss: .003, poleLoss: .001, spin: .11, trip: .08 });
+  let down = false, pending = 0, next = 0, age = 5, slew = 0, aim = 0;
+  const reload = 2.5, kick = 7.7;
+  return {
+    reset(car) {
+      // Readiness, turret bearing, fish fired and time on this stretch of road. The wheel angles carry the two belt lengths.
+      car.shed = [1, 0, 0, 0]; down = false; pending = next = slew = aim = 0; age = 5;
+    },
+    hands(b, hands) {
+      const s = b.car.shed!;
+      // Remember which end was wanted at the press. A tap while the turret is turning can reserve the next fish too.
+      if (hands.aero && !down) {
+        const end = hands.brake > .1 ? -1 : 1;
+        if (!pending) pending = end; else if (s[0] === 1 && !next) next = end;
+      }
+      down = !!hands.aero;
+      age += b.dt; s[0] = Math.min(1, age / reload);
+      if (pending && age > .55) aim = pending > 0 ? 1 : 0;
+      else if (age > 4) aim = 0;
+      const step = b.dt / (pending ? .38 : .86);
+      slew += clamp(aim - slew, -step, step);
+      s[1] = Math.PI * slew * slew * (3 - 2 * slew);
+    },
+    push(b, events) {
+      const { car, dt, ahead } = b, s = car.shed!, wheels = car.wheels;
+      s[3] += dt;
+      if (b.grounded) {
+        // At walking pace the inside belt can run backwards. Blend into the usual contact and steering help as speed builds.
+        const crawl = saturate(1 - Math.abs(ahead) / 5), lever = wheels[0].steer;
+        const turn = lever * (car.gear < 0 ? -2.35 : 2.35);
+        b.turn = lerp(b.turn, c.yawInertia * (turn - b.yawRate) * 8, crawl);
+        b.shove = lerp(b.shove, -c.mass * b.aside * 8, crawl);
+        if (!car.throttle) b.push = lerp(b.push, -c.mass * ahead * 5, crawl);
+        // Wind the overspeed off in a few seconds. It should never pay to drive by button alone.
+        b.push -= c.mass * Math.max(0, ahead - 25.5) * .65;
+      }
+      if (pending && s[0] === 1 && slew === aim) {
+        const back = pending > 0, impulse = back ? kick : -clamp(ahead, 0, kick);
+        b.push += c.mass * impulse / dt;
+        b.nose += c.pitchInertia * (back ? 1 : -1) * (b.grounded ? 1.85 : .52) / dt;
+        for (let i = 0; i < 4; i++) wheels[i].spinRate += impulse / c.radius;
+        // The muzzle is above the deck and the turret is a little behind the middle.
+        const z = .38 + (back ? 2.88 : -2.88), y = 1.84, d = z * dcos(b.pitch) + y * dsin(b.pitch), p = car.pos;
+        events.push({ type: 'trick', what: 'fire', size: back ? 1 : .8,
+          pos: [p[0] + dsin(b.yaw) * d, p[1] + y * dcos(b.pitch) - z * dsin(b.pitch), p[2] + dcos(b.yaw) * d] });
+        age = s[0] = 0; s[2]++; pending = next; next = 0;
+      }
+      // Each link goes as far as that side of the hull went, including the outside of a pivot turn.
+      for (let i = 0; i < 4; i++) {
+        const w = wheels[i], speed = ahead + (i & 1 ? .5 : -.5) * c.track * b.yawRate;
+        if (b.grounded) w.spin += (speed / c.radius - w.spinRate) * dt;
+      }
+    },
+    after(b) {
+      // Keep both broad tracks under it even when one catches the end of a wall at full chat.
+      if (Math.abs(b.roll) > .55) b.rollRate -= (b.roll * 36 + b.rollRate * 9) * b.dt;
+    },
+  };
+}

@@ -1,0 +1,57 @@
+import { expect, test } from 'bun:test';
+import { Hit, Surface, type SimEvent } from '../../src/contracts';
+import { dt, fixture, gas, run } from './fixture';
+
+const fire = { ...gas(0), aero: true };
+const shots = (events: SimEvent[]) => events.filter(e => e.type === 'trick' && e.what === 'fire');
+
+test('a tap turns the turret, a held button spends one fish, an early tap is kept', () => {
+  const v = fixture().vehicle('fishtank'), c = v.state, events: SimEvent[] = [];
+  v.setHeld(true); run(v, 60, fire, events);
+  expect(c.s).toBeCloseTo(0); expect(shots(events)).toHaveLength(0);
+  v.setHeld(false); v.step(dt, fire, events);
+  expect(c.speed * 3.6).toBeWithin(25, 30); expect(c.angVel[0]).toBeGreaterThan(1);
+  expect(c.shed![0]).toBeLessThan(.01); expect(c.shed![1]).toBeCloseTo(Math.PI);
+  run(v, 165, fire, events); expect(shots(events)).toHaveLength(1);
+  run(v, 1, gas(0)); run(v, 1, fire, events); expect(shots(events)).toHaveLength(2);
+  run(v, 1, gas(0)); run(v, 1, fire, events); run(v, 146, gas(0), events);
+  expect(shots(events)).toHaveLength(2); run(v, 4, gas(0), events); expect(shots(events)).toHaveLength(3);
+  run(v, 310, gas(0), events); expect(c.shed![1]).toBe(0);
+  v.place(0); run(v, 1, fire, events); run(v, 10, gas(0), events);
+  expect(c.shed![1]).toBeWithin(.1, 3); expect(shots(events)).toHaveLength(3);
+  run(v, 15, gas(0), events); expect(shots(events)).toHaveLength(4);
+});
+
+test('braking at the press points the gun forward, even if the brake has come off by the time it fires', () => {
+  const v = fixture().vehicle('fishtank'), c = v.state, events: SimEvent[] = [];
+  v.place(10, 0, true, 17);
+  run(v, 1, fire, events); run(v, 40, gas(), events);
+  run(v, 1, { ...fire, brake: 1 }, events); run(v, 128, gas(), events);
+  const speed = c.speed; run(v, 8, gas(), events);
+  expect(shots(events)).toHaveLength(2); expect(c.speed).toBeLessThan(speed - 6); expect(c.shed![1]).toBe(0);
+  v.place(0); run(v, 1, { ...fire, brake: 1 }); expect(Math.abs(c.speed)).toBeLessThan(.1);
+});
+
+test('the gun works off the ground and a reset empties the queue', () => {
+  const v = fixture(Surface.Gravel, s => s < 4 ? 0 : -4).vehicle('fishtank'), events: SimEvent[] = [];
+  v.place(0, 0, true, 20); run(v, 1, fire, events); run(v, 21, gas(0), events);
+  expect(v.state.airTime).toBeGreaterThan(0);
+  const speed = v.state.speed; run(v, 3, gas(0), events); expect(v.state.speed).toBeGreaterThan(speed + 6);
+  run(v, 1, fire, events); v.place(0); run(v, 180, gas(0), events); expect(shots(events)).toHaveLength(1);
+});
+
+test('a pivot winds the belts in opposite directions, reversing winds both backwards', () => {
+  const v = fixture().vehicle('fishtank'), c = v.state;
+  run(v, 75, gas(0, -1)); expect(c.angVel[1]).toBeGreaterThan(1);
+  expect(Math.hypot(c.pos[0], c.pos[2])).toBeLessThan(.1);
+  expect(c.wheels[0].spin).toBeLessThan(-2); expect(c.wheels[1].spin).toBeGreaterThan(2);
+  v.place(0); run(v, 120, gas(0, 0, 1)); expect(c.speed).toBeLessThan(-3); expect(c.wheels[1].spin).toBeLessThan(-2);
+});
+
+test('a row of straw bales barely slows it, a tree still stops it', () => {
+  const f = fixture(), events: SimEvent[] = [];
+  f.stage.colliders.circles = new Float32Array([0,-5,.6,1,Hit.Bale, 0,-7,.6,1,Hit.Bale, 0,-9,.6,1,Hit.Bale, 0,-16,.4,4,Hit.Tree]);
+  const v = f.vehicle('fishtank'); v.place(0, 0, true, 20); run(v, 26, gas(0), events);
+  expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Bale)).toHaveLength(3); expect(v.state.speed).toBeGreaterThan(17);
+  run(v, 60, gas(), events); expect(v.state.s).toBeLessThan(14); expect(v.state.speed).toBeLessThan(1);
+});
