@@ -6,6 +6,7 @@ import { Flight } from '../../src/gfx/opening/flight.ts';
 import { Pose } from '../../src/gfx/opening/motion.ts';
 import { BAR, END, HEAD, PAPER, SCALE, cue, lands, score } from '../../src/gfx/opening/score.ts';
 import { buildWorks } from '../../src/gfx/opening/works.ts';
+import { badge } from '../../src/gfx/opening/works/badge.ts';
 import { mesh, radius } from '../../src/gfx/opening/works/bench.ts';
 import { programme } from '../../src/gfx/opening/works/index.ts';
 import { cast } from '../../src/ui/opening.ts';
@@ -73,6 +74,20 @@ describe('the opening', () => {
           if (height(land, x+(u-x)*k, z+(w-z)*k) > y+(v-y)*k) throw Error(land + ' behind the ridge at ' + t);
         }
       }
+    }
+  });
+
+  test('either badge locks to the lamp, with one sticking letter and a complete face after one beat', () => {
+    for (const title of ['throttles', 'cones'] as const) {
+      const { k,motion } = buildWorks([badge(title)], false);
+      const last = k.names.findIndex(n => n.endsWith(' S')), first = k.names.findIndex(n => n.endsWith(' G'));
+      motion.sample(88.5);
+      expect(motion.put(first).row[5]).toBeCloseTo(1);
+      expect(motion.put(last).row[5]).toBeLessThan(0);
+      motion.sample(89.25);
+      motion.put(last).row.forEach((x,i) => expect(x).toBeCloseTo(motion.put(first).row[i],6));
+      motion.sample(86);
+      expect(motion.put(first).row[0]).toBe(0);
     }
   });
 

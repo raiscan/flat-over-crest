@@ -17,7 +17,7 @@ function place(land: Exclude<Land, 'lamp'>, bar: number, bars: number, span = 2.
 }
 export const score: Record<Land, Place> = {
   lamp: { bar: 1, bars: 64, centre: LAMP, span: 3.9, angle: .1 },
-  village: place('village', 9, 8, 3.55, .08), mainland: place('mainland', 17, 4, 3.15),
+  village: place('village', 9, 8, 3.55, .08), mainland: { bar: 17, bars: 4, centre: [-3.61,1.04,1.53], span: 2.45, angle: .13 },
   coast: place('coast', 21, 2, 2.13, .43), glen: place('glen', 23, 2, 2.65, -.41),
   fjell: place('fjell', 25, 4, 3.15), noel: place('noel', 29, 4, 3.05),
   jarvi: place('jarvi', 37, 4, 2.65, .58), col: place('col', 41, 2, 2.8), sakura: place('sakura', 43, 2),

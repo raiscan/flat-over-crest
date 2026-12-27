@@ -4,6 +4,7 @@ import { Flight, type Look } from './flight.ts';
 import { SCALE } from './score.ts';
 import { Works, worksSurface } from './works.ts';
 import { programme } from './works/index.ts';
+import type { Title } from './works/badge.ts';
 import { Toys } from './toys.ts';
 import { beam } from './beam.ts';
 import type { Veil } from '../veil.ts';
@@ -18,7 +19,7 @@ export class Opening {
   private works: Works[] = [];
   private toys: Toys;
   private shaft: Veil;
-  constructor(private r: Renderer, private look: Look = {}) {
+  constructor(private r: Renderer, private look: Look & { title?: Title } = {}) {
     this.flight = new Flight(look);
     this.table = new Atlas(r, SCALE); this.surface = worksSurface(r); this.toys = new Toys(r); this.shaft = beam(r);
   }
@@ -31,7 +32,7 @@ export class Opening {
       // Screen reflections sample the previous picture even on the first temporal sample.
       if (r.reset) p.t('uPrev', scene.maps.far);
     };
-    for (const group of programme(this.look.work).values()) {
+    for (const group of programme(this.look.work, this.look.title).values()) {
       const land = new Works(r, this.surface, group, small);
       this.works.push(land); scene.things.push(land);
       await new Promise(resolve => setTimeout(resolve, 0));
