@@ -232,6 +232,7 @@ export class RallyAudio {
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
+    if (this.shed || inShed(car)) this.nextHonk = 0;
     this.shed?.retire(this.now());
     this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library) : undefined;
     this.carId = car;
@@ -281,7 +282,7 @@ export class RallyAudio {
       return;
     }
     if (this.standing) this.rev(null);
-    this.horn.hear(frame.place, cockpit, time);
+    this.horn.hear(frame.place, cockpit && (!this.shed || this.acoustics.cabinHz < 6000), time);
     const dx = car.pos[0] - camera.pos[0];
     const dy = car.pos[1] - camera.pos[1];
     const dz = car.pos[2] - camera.pos[2];
@@ -311,7 +312,7 @@ export class RallyAudio {
     this.servo(frame.servo ?? 0, near * (cockpit ? 0.7 : 1), time);
     this.blow(car.fan ?? 1, near * (cockpit ? 1 : 0.8), doppler, time);
     const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
-    const loose = tyreNoise(car, this.wheelBed);
+    const loose = tyreNoise(car, this.wheelBed, this.carId === 'fishtank');
     const { ground = 1 } = acoustics;
     const groundNear = (trackside ? near : 1) * ground;
     this.automate(this.tyreFilter.frequency, cockpit ? 1850 : Math.max(950, 8000 / (1 + distance * 0.045)),
@@ -359,7 +360,7 @@ export class RallyAudio {
       if (i < field && this.deckReady) this.others(i).update(i < first ? frame.rival! : frame.others![i - first]!, frame, time, this.real);
       else this.rivals[i]?.hush(time);
     }
-    if (this.previousMode === 'menu' && speed < 2 && car.rpm < 1500 && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
+    if (this.previousMode === 'menu' && speed < 2 && car.rpm < (this.shed ? 1800 : 1500) && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
     this.previousMode = mode;
     this.previousBrakeLever = car.handbrake;
@@ -405,7 +406,7 @@ export class RallyAudio {
   }
 
   drainCues(): void {
-    if (this.cueFlags & 1) this.effect('starter', 0.36, 1, this.carPanValue);
+    if (this.cueFlags & 1 && !this.shed?.pull(this.now())) this.effect('starter', 0.36, 1, this.carPanValue);
     if (this.cueFlags & 2) this.effect('ratchet', 0.51, 1, 0);
     this.cueFlags = 0;
   }
@@ -645,7 +646,7 @@ export class RallyAudio {
   }
 
   /** the starter turns */
-  crank(): void { if (!this.hidden) this.play(this.library.effects.starter, this.interfaceBus, this.now(), 0.5, 1, 0.14); }
+  crank(): void { if (!this.hidden && !this.shed?.pull(this.now(), this.interfaceBus)) this.play(this.library.effects.starter, this.interfaceBus, this.now(), 0.5, 1, 0.14); }
 
   /** the horn once, close by, outside any landscape: for the garage */
   honk(kind = this.hornKind): void {

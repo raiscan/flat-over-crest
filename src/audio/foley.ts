@@ -2,7 +2,7 @@
 const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
-  bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
+  pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
   push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
 };
@@ -123,6 +123,15 @@ export function strike(what: Noise, take: number): Float32Array {
       break;
     case 'right':
       bump(0, .19); spring(.016, 209 * k, .167); bump(.205, .29); tin(.268, 412 * k, .18);
+      break;
+    case 'pull':
+      // The pawl catches, the cord flies out and the wooden handle knocks against the case.
+      tin(0, 613 * k, .15); air(.021, 258, 3850, .14, .42, .083);
+      for (let i = 0; i < 12; i++) {
+        const t = .015 + .038 * i - .0016 * i * i;
+        ring(t, (195 + 35 * i) * k, .012, .136); air(t, 490, 4310, .007, .202);
+      }
+      bump(.105, .18); bump(.244, .235); tin(.395, 403 * k, .151);
       break;
     case 'bounce':
       bump(0, .22); ring(.011, 633 * k, .044, .23, 117, .033);

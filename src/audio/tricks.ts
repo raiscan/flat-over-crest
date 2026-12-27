@@ -4,11 +4,14 @@ import type { Horn } from './horn';
 import type { AudioLibrary } from './library';
 import { clamp, gain, panAt, steer } from './nodes';
 
+// The first half of the crowd bed is people waiting. Start each cheer just before a different burst of applause.
+const cheerAt = [4.09, 5.08, 4.63, 5.48];
+const squeeze = [0, -49, 28, -21];
 const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const loose: Record<ShedCar, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
-  potato: ['bounce', 'cups', 'recline', 'feathers', 'chatter'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
+  potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
@@ -36,8 +39,10 @@ export class ShedSound {
   private vertical = 0;
   private rattle = 0;
   private knock = 0;
+  private bravo = 0;
   private wheel?: AudioBufferSourceNode;
   private warming?: number;
+  private preview?: GainNode;
 
   constructor(private readonly id: ShedCar, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary, private readonly hills = horn) {
     this.pan = ctx.createStereoPanner();
@@ -84,6 +89,7 @@ export class ShedSound {
   }
 
   update(car: VehicleState, frame: AudioFrame, time: number, pitch: number, near: number, pan: number, horn: boolean, kind: HornKind) {
+    if (this.preview) this.endShow(time);
     this.frame = frame; this.machine = car; this.pitch = pitch;
     steer(this.out.gain, near, time, .025); steer(this.pan.pan, pan, time, .031);
     for (let i = 0; i < this.spots.length; i++) this.place(this.spots[i], time);
@@ -115,19 +121,32 @@ export class ShedSound {
       this.tapped = time;
       // At either end of the reload a shot can already be on its way. A held button must never hoot at its own gun.
       const ready = state?.[0] ?? 1;
-      if (kind !== 'own' || this.id !== 'fishtank' || ready > .055 && ready < .98) this.honk(time, kind);
+      if (this.id !== 'fishtank' || ready > .055 && ready < .98) this.honk(time, kind);
     }
     if (!horn) this.horn.release(time);
     this.held = horn;
   }
 
   private honk(time: number, kind: HornKind, to?: AudioNode) {
-    const cents = kind === 'own' ? [0, -49, 28, -21][this.toot++ % 4] : 0;
+    const cents = kind === 'own' ? squeeze[this.toot++ % 4] : 0;
     this.horn.press(kind === 'own' ? this.id : kind, time, to ?? this.out, cents + (to ? 0 : 1200 * Math.log2(this.pitch)));
   }
 
+  /** The sofa has a cord where the starter motor would be. */
+  pull(time: number, to?: AudioNode) {
+    if (this.id !== 'potato') return false;
+    this.play('pull', time, .74, to); return true;
+  }
+
+  private endShow(time: number) {
+    if (this.preview) steer(this.preview.gain, 0, time, .014);
+    this.preview = undefined;
+  }
+
   /** A parked machine shows off once, on the same volume control as the garage horn. */
-  show(time: number, to: AudioNode) {
+  show(time: number, door: AudioNode) {
+    this.endShow(time);
+    const to = this.preview = gain(this.ctx, door, 1);
     if (this.id !== 'fishtank') { this.honk(time, 'own', to); this.horn.release(time + .1); }
     this.trick(button[this.id], 1, time, undefined, to);
     if (this.id === 'runnerbean') this.play('twang', time + .91, .84, to);
@@ -172,7 +191,7 @@ export class ShedSound {
       this.live.delete(player); volume.disconnect();
       if (spot) { spot.pan.disconnect(); this.spots.splice(this.spots.indexOf(spot), 1); }
     };
-    player.start(time, crowd ? take * .31 * Math.max(0, buffer.duration - 1.5) : 0);
+    player.start(time, crowd ? cheerAt[take] : 0);
     if (crowd) player.stop(time + 1.08);
     return player;
   }
@@ -212,6 +231,8 @@ export class ShedSound {
     const loud = .53 + .47 * size;
     switch (what) {
       case 'fire':
+        // Even a long horn bought in the shop must give way to the next shot.
+        this.horn.hush(time);
         this.play('fire', time, .95, to);
         this.play('slosh', time + .11, .91, to);
         if (pos) this.fish(pos, size > .9, time); else this.play('slap', time + .96, .84, to);
@@ -230,9 +251,15 @@ export class ShedSound {
         this.wheel?.stop(time + .095); this.wheel = undefined;
         this.play('right', time, loud);
         break;
+      case 'bravo':
+        // One landing can clear several posts. Give the cups a moment to settle.
+        if (time >= this.bravo) {
+          this.play('bravo', time + (this.id === 'potato' ? .17 : 0), loud);
+          this.bravo = time + .25;
+        }
+        break;
       case 'push': this.play(size < .75 ? 'sprint' : 'push', time, 1, to); break;
       case 'delivered': this.play('crowd', time, 1.1, to, pos); break;
-      case 'page': this.play('page', time, loud); break;
       default: this.play(what, time, loud, to); break;
     }
   }
@@ -249,7 +276,7 @@ export class ShedSound {
 
   retire(time: number) {
     if (this.warming !== undefined) cancelIdleCallback(this.warming);
-    this.hush(time);
+    this.endShow(time); this.hush(time);
     for (const bed of this.beds) bed.player.stop(time + .07);
   }
 }
