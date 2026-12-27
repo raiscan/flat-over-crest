@@ -89,13 +89,21 @@ test('keys, a lost controller and one that was shown to the game look straight a
   const wheel = hands('drive'); wheel.hold(pad('T300RS Racing wheel', '', [0, 0, 1, 1, 0, 1, 0, 0]), 60); wheel.hold(pad('T300RS Racing wheel', '', [0, 0, 1, 1, 0, 1, 0, 0], [0]), 5); expect(wheel.input.lookAside).toBe(0);
 });
 
+test('the very first push counts, however quick, on a controller that says exactly 0 until it is touched', () => {
+  for (const way of [-1, 1]) {
+    const { input, hold } = hands('drive'), at = (x: number, frames = 1) => { hold(pad('Xbox', 'standard', [0, 0, x, 0]), frames); return input.lookAside; };
+    hold(pad('Xbox', 'standard', [0, 0, 0, 0]), 120); hold(pad('Xbox', 'standard', [0, 0, 0, 0], [0])); expect(at(0)).toBe(0);
+    expect(at(way)).toBe(way); expect(at(way, 60 * 3)).toBe(way); expect(at(-way)).toBe(-way); expect(at(0)).toBe(0); at(0, 60 * 6); expect(at(way, 60 * 20)).toBe(way);
+  }
+});
+
 test('a pedal where the right stick should be never leaves the view turned', () => {
   for (const end of [-1, 1]) {
     const { input, hold } = hands('drive'), at = (x: number, frames = 1) => { hold(right(x), frames); return input.lookAside; };
     hold(right(end), 60); hold(right(end, 0, [0])); expect(at(end, 60)).toBe(0); // rests at its end from the beginning
     for (let i = 0; i <= 20; i++) expect(at(end * (1 - i / 10))).toBe(0); expect(at(end, 60)).toBe(0); // pressed all the way and let go
     const late = hands('drive'); late.hold(right(0), 600); late.hold(right(0, 0, [0])); late.hold(right(0)); // says nothing until it is touched, then where it is
-    late.hold(right(end * 0.93)); expect(late.input.lookAside).toBe(0); late.hold(right(end), 60); expect(late.input.lookAside).toBe(0);
+    late.hold(right(end * 0.93)); late.hold(right(end), 60 * 4); expect(late.input.lookAside).toBe(0); late.hold(right(end), 60 * 60); expect(late.input.lookAside).toBe(0); // for all the game knows that was a thumb: four seconds
     at(0, 60); at(end, 60 * 6); expect(input.lookAside).toBe(0); // held half-way for a second, by chance: the view comes back by itself
   }
 });

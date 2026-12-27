@@ -293,11 +293,11 @@ export class GameInput {
   }
   /**
    * Some controllers have a pedal where the right stick should be, and that one does not come back to the middle. So whatever is there may turn the view only four times
-   * as long as it has rested in the middle, half a minute at most; and what speaks for the first time from near its end, as pedals do, has to rest there first.
+   * as long as it has rested in the middle, half a minute at most; and what speaks for the first time from near its end may be a pedal or a quick thumb: four seconds.
    */
   private rely(hand: Hand, dt: number): void {
     const { rx } = hand.state;
-    if (stickCurve(rx)) { hand.calm = 0; hand.trust = hand.heard || Math.abs(rx) < 0.5 ? Math.max(0, hand.trust - dt) : 0; }
+    if (stickCurve(rx)) { hand.calm = 0; hand.trust = Math.max(0, Math.min(hand.trust, hand.heard || Math.abs(rx) < 0.5 ? 30 : 4) - dt); }
     else if ((hand.calm += dt) > 0.25) hand.trust = Math.min(30, hand.trust + dt * 4);
     hand.heard ||= rx !== 0;
   }
