@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { vehicleState } from '../../src/game/pose.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
+import { paired } from '../../src/gfx/fx/tyres.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
@@ -51,4 +52,14 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its fo
     expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
     model.dispose();
   } finally { unplug(); }
+});
+
+test('two contact patches on a single tyre make one track, a sidecar makes a third', () => {
+  const { wheels } = vehicleState();
+  for (const w of wheels) w.contact = true;
+  const count = () => wheels.filter((w, i) => w.contact && (!(i & 1) || !paired(wheels, i))).length;
+  expect(count()).toBe(2);
+  wheels[2].px = -1.2; expect(count()).toBe(3);
+  wheels[0].contact = false; expect(count()).toBe(3);
+  wheels[0].contact = true; wheels[0].px = -1.2; expect(count()).toBe(4);
 });

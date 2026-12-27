@@ -3,6 +3,7 @@
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
+import { paired } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
 import { AIRS, type AirLook } from '../places.ts';
@@ -134,6 +135,7 @@ class Fx implements Effects {
     const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
+      if (car && this.car === CAR_SPEC.margherita) this.oil(car, dt, now);
       if (car && this.car.up) this.stacks(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
@@ -159,7 +161,9 @@ class Fx implements Effects {
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
     if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
-    this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); } for (const e of o.events) this.event(e, o.car, now);
+    this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
+    if (this.car === CAR_SPEC.margherita) this.oil(o.car, dt, now);
+    for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
 
@@ -176,8 +180,8 @@ class Fx implements Effects {
     const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qw * qz), rz = 2 * (qx * qz - qw * qy);
     const vx = car.vel[0], vy = car.vel[1], vz = car.vel[2], speed = Math.hypot(vx, vy, vz), k = this.k; k.dt = dt; k.now = now; k.vx = vx; k.vz = vz; k.speed = speed;
     for (let i = 0; i < car.wheels.length; i++) {
-      const w = car.wheels[i]; if (!w.contact) continue;
-      const rear = i >= 2, slip = Math.hypot(w.slipLong, w.slipLat), load = Math.max(0, Math.min(2.5, w.load / 3300));
+      const w = car.wheels[i], shared = this.car.shed && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) continue;
+      const rear = i >= 2, slip = Math.hypot(w.slipLong, w.slipLat), load = Math.max(0, Math.min(2.5, (shared ? w.load + car.wheels[i + 1].load : w.load) / 3300));
       if (speed < 0.5 && slip < 0.5) continue;
       const wet = Math.max(w.wet, this.air.wet * 0.9), puddle = Math.max(0, Math.min(1, (w.wet - 0.75) * 4)), m = material(w.surface, Math.min(1, wet));
       // what the tread flings: backwards when it spins, sideways when it slides
@@ -251,6 +255,18 @@ class Fx implements Effects {
   }
 
   /** an engine that burns its oil, and one that boils */
+  /** A thin blue trail, strongest as the little two-stroke gets going. */
+  private oil(car: VehicleState, dt: number, now: number) {
+    if (car.rpm < 800) return;
+    const pipe = this.car.pipes[0], p = turn(car.quat, pipe[0], pipe[1], pipe[2]), v = car.vel;
+    const x = car.pos[0] + p[0], y = car.pos[1] + p[1], z = car.pos[2] + p[2], out = turn(car.quat, 0, 0, 1), gas = car.throttle;
+    for (let n = this.due(58, 8 + 14 * gas + car.rpm / 900, dt, 4); n > 0; n--) {
+      const a = this.rnd() * dt;
+      this.puff(now - a, x - v[0] * a, y, z - v[2] * a, v[0] * .34 + 1.9 * out[0], .27 + this.rnd() * .28, v[2] * .34 + 1.9 * out[2], y - .19, OIL,
+        .043, .43 + this.rnd() * .44, .94 + this.rnd() * .54, .23 + .51 * gas, 0, 1.7, .17);
+    }
+  }
+
   private fumes(car: VehicleState, [smoke, steam]: readonly [number, number], dt: number, now: number) {
     const [x, y, z, w] = car.quat, fx = -2 * (x * z + w * y), fz = -(1 - 2 * (x * x + y * y)), [vx, vy, vz] = car.vel, half = this.car.size[2] / 2, at = car.pos;
     for (let n = this.due(56, smoke * (5 + car.rpm / 500), dt, 4); n > 0; n--) { const a = this.rnd() * dt; this.puff(now - a, at[0] - fx * half - vx * a + this.sym() * 0.05, at[1] + 0.3, at[2] - fz * half - vz * a + this.sym() * 0.05, vx * 0.55 - fx * 1.4 + this.sym() * 0.3, vy * 0.2 + 0.25 + 0.3 * this.rnd(), vz * 0.55 - fz * 1.4 + this.sym() * 0.3, at[1], [0.36, 0.41, 0.5], 0.12, 1.5 + this.rnd(), 1.6 + 1.4 * this.rnd(), 0.35 + 1.1 * smoke, 0, 1.6, 0.35); }
@@ -298,8 +314,8 @@ class Fx implements Effects {
   private press(car: VehicleState, first: number, spec: CarSpec) {
     const t = this.tracks;
     for (let i = 0; i < 4; i++) {
-      const w = car.wheels[i]; if (!w.contact) { t.lift(first + i); continue; }
-      const slip = Math.hypot(w.slipLong, w.slipLat), press = Math.min(1.4, 0.45 + Math.max(0, w.load) / 6600 + slip * 0.06), wet = Math.max(w.wet, this.air.wet * 0.9), slide = Math.min(1, slip * 0.12);
+      const w = car.wheels[i], shared = spec.shed && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) { t.lift(first + i); continue; }
+      const slip = Math.hypot(w.slipLong, w.slipLat), press = Math.min(1.4, 0.45 + Math.max(0, shared ? w.load + car.wheels[i + 1].load : w.load) / 6600 + slip * 0.06), wet = Math.max(w.wet, this.air.wet * 0.9), slide = Math.min(1, slip * 0.12);
       let groove = 0, wiped = 0, cleared = 0, thrown = 0;
       switch (w.surface) {
         case Surface.Gravel: groove = 0.28; cleared = 0.5 + slide * 0.5; wiped = wet * 0.5; thrown = slide * 0.7; break;
@@ -349,8 +365,9 @@ class Fx implements Effects {
       this.specks.add(now, SPECK.Ring, x, gy, z, 0, 0, 0, gy, 1.2 + k, 0.9, 1, 0, 0, 0.09, pal.water[0], pal.water[1], pal.water[2], this.rnd());
     } else if (e.type === 'land' && car) {
       const k = Math.max(0.3, Math.min(2.5, e.speed / 4));
-      for (const w of car.wheels) {
-        const m = material(w.surface, Math.max(w.wet, this.air.wet * 0.9));
+      for (let j = 0; j < car.wheels.length; j++) {
+        if (this.car.shed && (j & 1) && paired(car.wheels, j)) continue;
+        const w = car.wheels[j], m = material(w.surface, Math.max(w.wet, this.air.wet * 0.9));
         for (let i = 0; i < 5 * k; i++) {
           const a = this.rnd() * 6.2832, s = (1.5 + 2.5 * this.rnd()) * k;
           if (m.dust + m.snow > 0.05) this.puff(now, w.px, w.py + 0.15, w.pz, cv[0] * 0.4 + Math.cos(a) * s, 0.4 + this.rnd(), cv[2] * 0.4 + Math.sin(a) * s, w.py, pal.dust, 0.3, 1.8 + this.rnd(), 3 + 3 * this.rnd(), Math.min(3, (m.dust + m.snow) * 1.6 * k), 2, 1.8, 0.1);
@@ -456,7 +473,7 @@ class Fx implements Effects {
   }
 }
 
-const GREY: RGB = [0.42, 0.41, 0.39], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
+const OIL: RGB = [.32, .44, .68], GREY: RGB = [0.42, 0.41, 0.39], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
 const T: [number, number, number] = [0, 0, 0];
 /** a point or direction of the car in the world's axes (the result is reused) */
 function turn(q: readonly number[], x: number, y: number, z: number) {
