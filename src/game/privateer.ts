@@ -2,10 +2,10 @@
  * The privateer: the career for grown-ups. Money, weeks, the cars somebody owns, the event that is under way, and a bank statement that reads like a diary.
  * The rules are in src/shared/privateer/. Kept under a key of its own: the child's career, its purse and its times never hear of any of this.
  */
-import { RALLY_CARS, TYRES, type AidStep, type RallyCar, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
+import { TYRES, type AidStep, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
 import { LEVELS, ROADS, type LevelId } from '../shared/career.ts';
 import { hash32 } from '../shared/rng.ts';
-import { PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
+import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
 import { crossTable, meetingOf, richer, untilRally, weekendOf, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { CLASSES, CONES, EXAM, PURIST, RIVALS, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
@@ -94,8 +94,8 @@ export class Privateer {
   ads: Ad[] = []; shelf: GroupId[] = [];
   /** tests passed, those passed with distinction, and rallies finished in each class */ private done = new Set<string>(); private fine = new Set<string>(); private signed: Partial<Record<LevelId, number>> = {};
   /** best place in each rally */ best: Partial<Record<LevelId, number>> = {};
-  /** the quickest time on every road, and with which car */ marks: Record<string, { time: number; id: RallyCar }> = {};
-  /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<RallyCar, number>> = {};
+  /** the quickest time on every road, and with which car */ marks: Record<string, { time: number; id: PrivateCar }> = {};
+  /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<PrivateCar, number>> = {};
   /** what the village talks about: at the top of the next paper */ news = '';
   event: Event | null = null;
   diary: Entry[] = [];
@@ -121,7 +121,7 @@ export class Privateer {
     const tests = LEVELS.flatMap(l => l.tests.map(t => t.id)); this.done = new Set(list(k.done).filter((t): t is string => tests.includes(t as string))); this.fine = new Set(list(k.fine).filter((t): t is string => this.done.has(t as string)));
     for (const { id } of [...ROADS, ...this.tracks]) { const x = obj(obj(k.marks)[id]), time = num(x.time, 1, 9999, 0); if (time && known(x.id)) this.marks[id] = { time, id: x.id }; }
     for (const { id } of CLASSES) { const n = Math.floor(num(obj(k.signed)[id], 1, 9999, 0)), b = Math.floor(num(obj(k.best)[id], 1, 8, 0)); if (n) this.signed[id] = n; if (b) this.best[id] = b; const w = Math.floor(num(obj(k.won)[id], 1, 9999, 0)); if (w) this.won[id] = w; }
-    for (const p of PURPOSE) { const n = num(obj(k.sums)[p], -1e9, 1e9, 0); if (n) this.sums[p] = Math.round(n); } for (const id of RALLY_CARS) { const n = num(obj(k.album)[id], 0, 1e7, -1); if (n >= 0) this.album[id] = n; } for (const m of this.motors) this.album[m.id] ??= 0; this.news = text(k.news, 200);
+    for (const p of PURPOSE) { const n = num(obj(k.sums)[p], -1e9, 1e9, 0); if (n) this.sums[p] = Math.round(n); } for (const id of PRIVATE_CARS) { const n = num(obj(k.album)[id], 0, 1e7, -1); if (n >= 0) this.album[id] = n; } for (const m of this.motors) this.album[m.id] ??= 0; this.news = text(k.news, 200);
     this.diary = list(k.diary).slice(-PAGE).map(obj).map(e => ({ week: Math.floor(num(e.week, 1, 1e5, 1)), text: text(e.text), sum: Math.round(num(e.sum, -1e7, 1e7, 0)), left: Math.round(num(e.left, 0, 1e8, 0)) }));
     list(k.sale).forEach((s, i) => { const m = kept[i]; if (!m || !s) return; const c = obj(s), sum = Math.round(num(c.sum, 1, 1e6, 0)); this.sale.set(m, sum ? { who: text(c.who, 40), sum } : null); });
     this.print(num(k.reach, 0, 1e8, START)); // the week's paper is always the same; only what was said in it has to be remembered

@@ -1,6 +1,6 @@
 /** From the dealer's car to the works machine: what can be bolted on, in groups, each step on top of the one before. What a step does to the car is reckoned by src/sim/workshop.ts from `share`. */
-import { CAR_SPEC, type RallyCar } from '../../contracts.ts';
-import { lineOf } from './cars.ts';
+import { CAR_SPEC } from '../../contracts.ts';
+import { lineOf, type PrivateCar } from './cars.ts';
 import type { FaultId } from './faults.ts';
 
 export const GROUPS = ['engine', 'gearbox', 'diffs', 'suspension', 'brakes', 'body', 'tyres', 'lamps', 'guard', 'cage', 'harness', 'extinguisher'] as const;
@@ -90,17 +90,17 @@ const FRONT: typeof MAINS = {
   ] },
 };
 /** a group of parts, in the words that fit this car */
-export function groupOf(id: RallyCar, g: GroupId): Group {
+export function groupOf(id: PrivateCar, g: GroupId): Group {
   const all = GROUP[g], own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
   return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
 }
 
 export const steps = (g: GroupId): number => GROUP[g].steps.length;
 const tidy = (x: number) => (x < 200 ? Math.round(x / 5) * 5 : x < 2000 ? Math.round(x / 10) * 10 : Math.round(x / 50) * 50);
-export const partPrice = (id: RallyCar, g: GroupId, step: number): number => { const { flat, steps } = GROUP[g]; return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
+export const partPrice = (id: PrivateCar, g: GroupId, step: number): number => { const { flat, steps } = GROUP[g]; return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
 /** what somebody gives for it, second-hand */
-export const partWorth = (id: RallyCar, g: GroupId, step: number): number => tidy(partPrice(id, g, step) * 0.5);
-export const allParts = (id: RallyCar, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
+export const partWorth = (id: PrivateCar, g: GroupId, step: number): number => tidy(partPrice(id, g, step) * 0.5);
+export const allParts = (id: PrivateCar, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
 /** everything there is */
 export const FULL: Parts = Object.fromEntries(GROUPS.map(g => [g, steps(g)]));
 export const share = (parts: Parts, g: GroupId): number => { const n = parts[g] ?? 0; return n ? GROUP[g].steps[n - 1]!.share : 0; };
@@ -109,7 +109,7 @@ export const lightness = (parts: Parts): number => GROUPS.reduce((sum, g) => sum
 
 /** what can be seen of it from outside */
 export interface Look { /** what it has not got, by the beginning of its name in the model */ bare: string[]; /** no number, no sponsors, one colour: a car like any other */ plain: boolean }
-export function lookOf(id: RallyCar, { body = 0, lamps, guard, cage }: Parts): Look {
+export function lookOf(id: PrivateCar, { body = 0, lamps, guard, cage }: Parts): Look {
   const { pod, lettered } = lineOf(id); // 'drive': its big lamps are dark. Every car has head lamps and tail lamps
   return { plain: body < 2 && !lettered, bare: [...(body > 2 || pod === 'wing' ? [] : ['wing']), ...(body > 1 ? [] : ['pins', 'roof_vent', 'vent']), ...(lamps ? [] : ['drive', ...(pod ? [pod] : [])]), ...(guard ? [] : ['flap', 'guard']), ...(cage ? [] : ['cage'])] };
 }

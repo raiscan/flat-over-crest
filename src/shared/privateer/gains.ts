@@ -1,8 +1,8 @@
 /** What a part is worth on the clock. Our bot drove a mile of gravel, of tarmac and of snow in the car as the dealer sold it (seconds), and then once with and once without every step; `by` is what the step takes off, in thousandths of the time. Brakes are not in it: the bot never gets them hot. Written by tools/privateer.ts --gains */
-import type { RallyCar } from '../../contracts.ts';
+import type { PrivateCar } from './cars.ts';
 import type { GroupId } from './parts.ts';
 
-export const GAINS: Partial<Record<RallyCar, { mile: readonly number[]; by: Partial<Record<GroupId, readonly (readonly number[])[]>> }>> = {
+export const GAINS: Partial<Record<PrivateCar, { mile: readonly number[]; by: Partial<Record<GroupId, readonly (readonly number[])[]>> }>> = {
   pip: {"mile":[80.9,99.4,88.8],"by":{"engine":[[31,28,16],[26,21,10],[17,10,5]],"gearbox":[[7,7,3],[6,5,3]],"diffs":[[6,15,13],[5,11,11]],"suspension":[[4,6,5],[3,4,5],[3,5,4]],"body":[[6,6,3],[7,7,2],[-2,0,-1]],"tyres":[[47,-24,47],[0,58,99]]}},
   bull: {"mile":[80.7,100.4,89.4],"by":{"engine":[[59,50,26],[29,8,9],[11,-1,3]],"gearbox":[[12,13,6],[10,14,5]],"diffs":[[7,10,13],[6,10,13]],"suspension":[[5,3,5],[4,3,5],[4,3,4]],"body":[[4,3,0],[4,3,-1],[-1,-1,-1]],"tyres":[[55,-27,49],[0,60,107]]}},
   bogey: {"mile":[75.7,93.7,86.5],"by":{"engine":[[2,2,1],[3,1,1],[3,2,1]],"gearbox":[[7,8,3],[5,5,1]],"diffs":[[5,12,9],[5,11,9]],"suspension":[[4,4,5],[4,3,5],[4,4,4]],"body":[[3,2,1],[3,2,1],[-1,-1,-1]],"tyres":[[53,-28,48],[0,63,104]]}},
@@ -21,4 +21,11 @@ export const GAINS: Partial<Record<RallyCar, { mile: readonly number[]; by: Part
   baram: {"mile":[76.1,96,89.1],"by":{"engine":[[15,14,7],[13,12,7],[9,7,6]],"gearbox":[[4,4,2],[1,1,-1]],"diffs":[[49,76,75],[19,42,17]],"suspension":[[5,4,5],[5,4,5],[4,3,4]],"body":[[0,0,0],[0,0,0],[-1,0,0]],"tyres":[[59,-31,51],[0,69,113]]}},
   dorata: {"mile":[69.3,83.8,80.6],"by":{"engine":[[2,1,1],[2,2,1],[2,2,1]],"gearbox":[[5,6,2],[4,4,1]],"diffs":[[4,7,4],[4,7,5]],"suspension":[[5,3,5],[5,3,5],[4,3,4]],"body":[[0,0,0],[0,0,0],[1,1,1]],"tyres":[[60,-30,50],[0,67,111]]}},
   trophee: {"mile":[71,86.3,82],"by":{"engine":[[12,12,6],[10,10,5],[6,6,3]],"gearbox":[[4,3,2],[3,3,1]],"diffs":[[3,5,5],[3,6,5]],"suspension":[[5,4,5],[5,4,5],[4,3,4]],"body":[[0,0,0],[0,0,0],[1,1,1]],"tyres":[[57,-28,50],[0,64,107]]}},
+  biscuit: {"mile":[79,97.1,87.4],"by":{"engine":[[16,16,8],[17,16,8],[14,11,6]],"gearbox":[[7,9,3],[7,9,2]],"diffs":[[6,13,11],[4,11,9]],"suspension":[[4,4,5],[4,4,5],[4,4,4]],"body":[[7,8,2],[7,7,2],[0,1,-1]],"tyres":[[50,-24,46],[0,57,97]]}},
+  flatpack: {"mile":[76.6,95.9,88.6],"by":{"engine":[[7,6,3],[9,6,4],[8,5,3]],"gearbox":[[7,7,2],[5,7,1]],"diffs":[[7,18,14],[6,16,13]],"suspension":[[4,3,5],[4,3,5],[4,3,4]],"body":[[5,3,1],[5,2,0],[0,0,-1]],"tyres":[[56,-32,53],[0,72,115]]}},
+  cricket: {"mile":[72.3,88.9,85.8],"by":{"engine":[[2,1,1],[3,1,1],[2,0,1]],"gearbox":[[0,0,-1],[-2,-3,-2]],"diffs":[[11,12,12],[10,6,12]],"suspension":[[5,4,5],[5,4,5],[4,3,4]],"body":[[-1,-2,-1],[-2,-3,-2],[-2,-2,-2]],"tyres":[[66,-36,52],[0,78,120]]}},
+  turnip: {"mile":[80.6,99,86.4],"by":{"engine":[[19,20,11],[22,25,14],[22,24,13]],"gearbox":[[7,13,7],[11,14,3]],"diffs":[[1,1,2],[1,1,2]],"suspension":[[3,3,4],[2,3,4],[4,4,5]],"body":[[7,10,5],[9,11,6],[1,2,0]],"tyres":[[41,-16,41],[0,41,83]]}},
+  ladybird: {"mile":[78.7,96.8,86.9],"by":{"engine":[[30,33,16],[26,26,13],[19,17,9]],"gearbox":[[8,9,3],[7,10,2]],"diffs":[[4,6,8],[3,5,7]],"suspension":[[4,3,5],[4,3,4],[4,4,4]],"body":[[8,9,2],[8,9,2],[0,1,-1]],"tyres":[[50,-22,47],[0,54,100]]}},
+  cabbage: {"mile":[82.1,102.9,90.5],"by":{"engine":[[15,13,8],[18,18,9],[16,14,7]],"gearbox":[[9,13,5],[9,13,4]],"diffs":[[4,12,11],[3,9,10]],"suspension":[[3,2,5],[3,2,4],[4,3,4]],"body":[[5,6,2],[6,6,2],[0,1,-1]],"tyres":[[46,-23,47],[0,51,96]]}},
+  moonster: {"mile":[69.9,85.7,79.7],"by":{"engine":[[12,11,6],[11,9,4],[5,5,1]],"gearbox":[[3,4,1],[2,4,1]],"diffs":[[3,7,5],[3,7,5]],"suspension":[[7,3,5],[6,5,5],[4,3,4]],"body":[[1,1,0],[2,2,0],[-1,-1,0]],"tyres":[[56,-26,47],[0,60,103]]}},
 };
