@@ -57,9 +57,16 @@
    0.66
   ],
   "roughness": 0.3,
-  "metallic": 0.6,
+  "metallic": 0,
   "clearcoat": 0.3,
-  "note": "silver"
+  "note": "ivory",
+  "road": [
+   0.32,
+   0.332,
+   0.345,
+   0.37,
+   0.36
+  ]
  },
  "caliper": {
   "base": [

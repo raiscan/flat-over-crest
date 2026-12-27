@@ -89,13 +89,21 @@ const FRONT: typeof MAINS = {
     { name: 'Works differentials', line: 'All four push alike, and the plates are tight. It pulls out of a bend as if on a rope.' },
   ] },
 };
-// The circuit cars have no separate driving lamps. The brighter beam comes from the existing pair.
-const BEAM = { name: 'Long-range headlamps', line: 'New reflectors and brighter bulbs in the old bowls. The owls have complained.' };
+/** by the number of lamps the shop adds. Without any the brighter beam comes from the headlamps */
+const SPOTS = {
+  0: { name: 'Long-range headlamps', line: 'New reflectors and brighter bulbs in the old bowls. The owls have complained.' },
+  2: { name: 'Driving lamps', line: 'A pair of spots in front. The owls have complained.' },
+  3: { name: 'Driving lamps', line: 'Two spots in front and a searchlight on the windscreen pillar. The owls have complained.' },
+};
+const MODULES = { name: 'Long-range headlamps', line: 'Brighter modules behind the old glass. The owls have complained.' };
 const STRIP = { name: 'Strip it down', line: 'A lighter seat, fewer brackets and a box of bits to take home.' };
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: PrivateCar, g: GroupId): Group {
   const all = GROUP[g];
-  if (g === 'lamps' && CAR_SPEC[id].cross) return { ...all, steps: [{ ...all.steps[0]!, ...BEAM }] };
+  if (g === 'lamps') {
+    const spots = CAR_SPEC[id].cross ? 0 : lineOf(id).spots;
+    return spots === undefined ? all : { ...all, steps: [{ ...all.steps[0]!, ...(!spots && lineOf(id).years[0] >= 2010 ? MODULES : SPOTS[spots]) }] };
+  }
   const own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
   return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && !i && (id === 'cricket' || id === 'moonster' || id === 'turnip') && STRIP), ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
 }

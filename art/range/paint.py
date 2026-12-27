@@ -28,6 +28,18 @@ if electric:
 # The cabin kit's raised lettering belongs to its own car.
 del materials['paint']['textures']['normal']
 materials['rim']['base'] = [.75, .73, .66]
+# Linear colour, roughness and metalness. The plain car wears its maker's wheels.
+rims = {
+    'knucklebone': ('slate', [.094, .101, .115, .31, .48], [.159, .166, .173, .36, .72]),
+    'brolly': ('ivory', [.75, .73, .66, .30, 0], [.32, .332, .345, .37, .36]),
+    'hedgefund': ('black', [.018, .017, .016, .38, .22], [.043, .045, .049, .4, .39]),
+    'halfstep': ('anthracite', [.048, .052, .066, .44, .08], [.061, .064, .071, .47, .06]),
+    'dressrehearsal': ('graphite', [.139, .156, .18, .26, .77], [.226, .248, .281, .3, .87]),
+    'quickmarch': ('bronze', [.433, .202, .071, .27, .32], [.36, .371, .387, .25, .91]),
+}
+if car['id'] in rims:
+    finish, alloy, road = rims[car['id']]
+    materials['rim'].update(note=finish, base=alloy[:3], roughness=alloy[3], metallic=alloy[4], road=road)
 materials['cage']['base'] = [.7, .7, .68]
 materials['plate'] = dict(textures=dict(color='dash_col.webp'), roughness=.48)
 (here / 'materials.json').write_text(json.dumps(materials, indent=1))

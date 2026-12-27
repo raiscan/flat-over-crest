@@ -21,7 +21,7 @@ export interface Drawing {
   /** Height at the belt, outline of the gutter, glass width at the gutter, rake of the last pillar. */
   waist: (z: number) => number; roof: (z: number) => number; crown: number; pillar: [number, number];
   /** B pillar, second shut line if any, sill height, running gear. */
-  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; floor?: number; narrow?: boolean;
+  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; sweep?: number; floor?: number; narrow?: boolean;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; arch?: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];

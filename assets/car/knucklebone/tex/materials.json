@@ -52,14 +52,21 @@
  },
  "rim": {
   "base": [
-   0.75,
-   0.73,
-   0.66
+   0.094,
+   0.101,
+   0.115
   ],
-  "roughness": 0.3,
-  "metallic": 0.6,
+  "roughness": 0.31,
+  "metallic": 0.48,
   "clearcoat": 0.3,
-  "note": "silver"
+  "note": "slate",
+  "road": [
+   0.159,
+   0.166,
+   0.173,
+   0.36,
+   0.72
+  ]
  },
  "caliper": {
   "base": [

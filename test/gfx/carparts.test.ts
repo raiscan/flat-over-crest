@@ -7,6 +7,7 @@ import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
+import { groupOf, lookOf } from '../../src/shared/privateer/parts.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 test('a bare car keeps its road rims when the works car beside it borrows its shape', async () => {
@@ -63,6 +64,47 @@ test('lamps on the roof and lamps in the bumper are two rows, a pair side by sid
   const low = [slab([.3, .45], [.5, .65], [-2, -2]), slab([.5, .65], [.52, .67], [-1.95, -1.95])], high = slab([.2, .7], [2.1, 2.25], [-.6, -.6]), left = slab([-.6, -.4], [.5, .6], [-2, -2]);
   const all = [...low, high, left], position = all.flatMap(p => [...p.position]), index = all.flatMap((p, i) => [...p.index].map(v => v + i * 4)), round = (r: number[][]) => r.map(b => b.map(v => Math.round(v * 100) / 100));
   expect(round(lampRows({ position, index }, [0, 0, 0], 1))).toEqual([[.3, .5, -2, .65, .67, -1.95], [.2, 2.1, -.6, .7, 2.25, -.6]]); expect(round(lampRows({ position, index }, [0, 1, 0], -1))).toEqual([[-.6, 1.5, -2, -.4, 1.6, -2]]);
+});
+
+test('a new car carries as many extra lamps as the shop promises', async () => {
+  for (const id of DEALER_ONLY) {
+    const lamps: number[][] = [];
+    for (const n of parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer())) for (const p of n.parts) {
+      if (p.material !== 'lamp_drive') continue;
+      // triangles with a corner in one place belong to one lamp
+      const at = (i: number) => [0, 1, 2].map(k => p.position[i * 3 + k]!), up = new Map<string, string>();
+      const root = (k: string): string => { while (up.get(k) !== k) k = up.get(k)!; return k; };
+      const corner = Array.from(p.index, i => at(i).map(v => Math.round(v * 2000)).join());
+      for (const k of corner) if (!up.has(k)) up.set(k, k);
+      corner.forEach((k, i) => { if (i % 3) up.set(root(k), root(corner[i - i % 3]!)); });
+      const groups = new Map<string, number[][]>();
+      corner.forEach((k, i) => groups.set(root(k), [...(groups.get(root(k)) ?? []), at(p.index[i]!)]));
+      for (const points of groups.values()) {
+        const mid = [0, 1].map(k => (Math.min(...points.map(q => q[k]!)) + Math.max(...points.map(q => q[k]!))) / 2 + n.translation[k]!);
+        if (!lamps.some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05)) lamps.push(mid);
+      }
+    }
+    expect([id, lamps.length]).toEqual([id, lineOf(id).spots ?? 4]);
+  }
+});
+
+test('the fitter adds two spots on the open cars and keeps the tourers on their own headlamps', async () => {
+  for (const id of ['knucklebone', 'brolly', 'hedgefund', 'halfstep', 'dressrehearsal', 'quickmarch'] as const) {
+    const dir = 'assets/car/' + id + '/', { lamps } = await Bun.file(dir + 'car.json').json();
+    const { bare } = lookOf(id, {}), pair = id !== 'dressrehearsal' && id !== 'quickmarch';
+    expect(groupOf(id, 'lamps').steps[0]!.name).toBe(pair ? 'Driving lamps' : 'Long-range headlamps');
+    expect(lamps.head).toHaveLength(2);
+    expect(lamps.drive).toHaveLength(pair ? 2 : 0);
+    for (const suffix of ['', '_lod1', '_lod2']) {
+      const nodes = parseGLB(await Bun.file(dir + 'car' + suffix + '.glb').arrayBuffer());
+      const rows = (material: string, hide: string[]) => nodes.filter(n => !hide.some(b => n.name.startsWith(b))).flatMap(n =>
+        n.parts.filter(p => p.material === material).flatMap(p => [-1, 1].flatMap(s => lampRows(p, n.translation, s))));
+      expect(rows('lamp_head', bare), id + suffix).toHaveLength(lamps.head.length);
+      expect(rows('lamp_drive', bare), id + suffix).toHaveLength(0);
+      expect(rows('lamp_drive', []), id + suffix).toHaveLength(lamps.drive.length);
+      expect(nodes.filter(n => n.name.startsWith('wheel_') && n.parts.some(p => p.material === 'rim')), id + suffix).toHaveLength(4);
+    }
+  }
 });
 
 test('every part and every window of every car stands where its finest model has it, also the windows that go with a door', async () => {

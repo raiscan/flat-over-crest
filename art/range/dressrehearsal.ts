@@ -1,6 +1,6 @@
 /** A deep sill over a flat battery, a short bonnet and a double step above the glass. */
 import { make, sides, body, black, dark, chrome } from './touring.ts';
-import { enamel, podRail } from './coach.ts';
+import { enamel } from './coach.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 
 const { max } = Math;
@@ -9,9 +9,9 @@ await make({
   id: 'dressrehearsal', nose: -2.319, screen: -1.108, brow: -.381, peak: 1.428, tail: 2.396,
   waist: z => 1.003 + .039 * z - .132 * max(0, -z - 1.092) - .062 * max(0, z - 1.491),
   roof: z => 1.516 - .044 * (z - .474) ** 2, crown: .724, pillar: [.434, .237],
-  jamb: .196, back: 1.015, base: .208, gap: .055, spokes: 7, dish: .028, vane: .071, floor: 4.235,
+  jamb: .196, back: 1.015, base: .208, gap: .055, spokes: 7, dish: .039, vane: .056, sweep: .39, floor: 4.235,
   rise: .026, inset: .142, seams: [.537, .515],
-  head: [.624, .735, -2.321], brake: [.708, .918, 2.387], pods: [[.143, .687, -2.491], [.364, .687, -2.475]],
+  head: [.624, .735, -2.321], brake: [.708, .918, 2.387], pods: [],
   plate: 'BN74  ONW', legend: '84 kWh    •    FOUR',
   wing(p, foot) {
     const at = (x: number, y: number, z: number) => plus(foot, [x, y, z]);
@@ -30,7 +30,6 @@ await make({
     // A recess across the nose and two folded strips, each turning back at the inner end.
     p.skin(body, black, span, [.576, .675, .777], (u, y) => car.nose(u * .99, y + .021 * u ** 2, .017), out);
     enamel(p, car, .684, .094, .045);
-    podRail(p, car);
     for (const f of sides) {
       const bumper = f < 0 ? 'bumper_F' : 'bumper_R';
       const apron = (u: number, v: number) => car.face(f, u, .211 + v * (.14 + .114 * u ** 4), .041 - .017 * u ** 6);
