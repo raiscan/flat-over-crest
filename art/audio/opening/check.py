@@ -1,11 +1,13 @@
 """Check the files the editor will receive, including the decoded game file."""
+import csv
 from pathlib import Path
 import sys
 
 import numpy as np
 import soundfile as sf
 
-from studio import RATE, db, meter, rms, tone
+from score import THEME, pitch
+from studio import RATE, db, hz, meter, rms, tone
 
 
 def read(path):
@@ -18,13 +20,51 @@ def read(path):
     return data
 
 
+def bass(x):
+    # The Bull holds each bass note through a bar. Measure four consecutive
+    # overtones above 300 Hz, against equal-width bands 13 Hz either side.
+    contrast = []
+    for i, (chord, _, _) in enumerate(THEME):
+        start = round((12.2+i*1.5)*RATE)
+        f = hz(pitch(chord.split()[0]))
+        spec = np.abs(np.fft.rfft(x[start:start+RATE]*np.hanning(RATE)))
+        notes = f*(np.ceil(310/f)+np.arange(4))
+        bins = np.rint(notes).astype(int)[:, None] + np.arange(-2, 3)
+        # Compare partials individually. A single loud neighbour (the E5 horn
+        # beside the seventh harmonic of F#2) can swamp a sum across all four.
+        centre = np.sum(spec[bins]**2, axis=1)
+        sides = .5*np.sum(spec[bins-13]**2 + spec[bins+13]**2, axis=1)
+        margin = db(np.sqrt(centre/np.maximum(sides, 1e-18)))
+        assert np.count_nonzero(margin > 0) >= 2, (i+9, margin)
+        contrast.append(np.median(margin))
+    return np.round(np.percentile(contrast, [0, 50]), 1)
+
+
+def speaker(x, part, low):
+    band = tone(x.mean(axis=1), [low, 4200 if low == 300 else 7800], 'band', order=8)
+    if part in ('game', 'engines'):
+        print(low, 'Hz', part, 'bass overtones over adjacent bands, min/median dB', bass(band))
+    if part == 'drums':
+        # Compare the first 80 ms of each beat with the two intervening quavers.
+        bars = np.r_[band[12*RATE:36*RATE], band[60*RATE:84*RATE]]
+        hits = bars.reshape(-1, 6, RATE//4)[:, :, :round(.08*RATE)]
+        pulse = [round(float(db(rms(hits[:, j])/rms(hits[:, j+1:j+3]))), 1) for j in (0, 3)]
+        print(low, 'Hz', 'first and second beat over intervening quavers, dB', pulse)
+        assert min(pulse) > 0
+    sections = [(12, 36), (54, 78), (78, 84), (50.5, 51.05), (51.05, 51.75)]
+    return np.array([db(rms(band[round(a*RATE):round(b*RATE)])) for a, b in sections])
+
+
 def check(out):
     film = read(out/'opening.wav')
     game = read(out/'opening.mp3')
     assert (out/'opening.mp3').stat().st_size <= 1_600_000
+    with (out/'levels.csv').open(newline='') as f:
+        voice = any(row['sound'] == 'voice' for row in csv.DictReader(f))
     for name, x in [('film', film), ('game', game)]:
         level, tp = meter(x)
-        assert abs(level+16) <= .7 and tp < -1
+        assert abs(level+16) <= .7 and tp <= -1.5
+        assert not np.any(x[:RATE]) and not np.any(x[round(94.5*RATE):]), name
         print(name, level, 'LUFS', tp, 'dBTP, mono change', round(db(rms(x.mean(axis=1))/rms(x)), 2), 'dB')
         # Flag isolated spikes. A real click of the latch has energy on either side.
         step = np.diff(x, axis=0)
@@ -39,19 +79,27 @@ def check(out):
         b = game[section].mean(axis=1)
         matches = [np.dot(a[8:-8], b[8+d:len(b)-8+d]) for d in range(-8, 9)]
         assert np.argmax(matches) == 8 and matches[8] > .95*np.linalg.norm(a)*np.linalg.norm(b)
-    del game, step
+    small = {low: {'game': speaker(game, 'game', low)} for low in (300, 150)}
+    del game, x, step
     residual = film.astype('float64')
-    small = {}
     for part in ('engines', 'tune', 'drums', 'body', 'machinery'):
         x = read(out/(part+'.wav'))
         residual -= x
         if part != 'machinery':
-            assert not np.any(x[90*RATE:])
-        if part in ('tune', 'engines'):
-            band = tone(x.mean(axis=1), [320, 4200], 'band')
-            small[part] = [db(rms(band[a*RATE:b*RATE])) for a, b in [(12, 36), (54, 78), (78, 84)]]
-    print('mono 320–4200 Hz, tune above engines in village, return, Eldvik (dB)',
-          np.round(np.subtract(small['tune'], small['engines']), 1))
+            assert not np.any(x[88*RATE:])
+        if part != 'body':
+            for low, parts in small.items():
+                parts[part] = speaker(x, part, low)
+    for low, parts in small.items():
+        for other in ('engines', 'machinery'):
+            lead = parts['tune'][:3] - parts[other][:3]
+            print(low, 'Hz mono, tune above', other, 'in village, return, Eldvik (dB)', lead.round(1))
+            assert min(lead) > 0
+        if voice:
+            # No other mechanism moves here. Only the car and lamp remain.
+            gap = parts['machinery'][3:] - parts['engines'][3:]
+            print(low, 'Hz mono, Arthur and cup above Bock (dB)', gap.round(1))
+            assert gap[0] > 10
     print('stem sum error', round(db(np.max(abs(residual))), 2), 'dBFS peak')
     assert np.max(abs(residual)) <= 4/8388608
 
