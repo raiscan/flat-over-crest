@@ -80,3 +80,14 @@ test('a sofa rides up the sloping nose and the tank carries on', () => {
   expect(flight).toBeGreaterThan(.2); expect(sofa.state.speed).toBeGreaterThan(16); expect(tank.state.speed).toBeGreaterThan(18);
   run(sofa, 100, gas(0)); expect(sofa.state.airTime).toBe(0); expect(sofa.state.upsideDown).toBe(false);
 });
+
+test('after a sideways knock on sand the tracks catch again when the driver corrects', () => {
+  const v = fixture(Surface.Sand).vehicle('fishtank'), c = v.state;
+  v.place(0, 0, true, 21); run(v, 24, { ...gas(.8, -.12), aero: true });
+  // A bump in the flank just as the front of the tank comes up.
+  c.vel[0] += 5;
+  run(v, 18, gas(0, -1, .55)); run(v, 24, gas(.75, 1)); run(v, 102, gas(.7));
+  const [x, y, z, w] = c.quat;
+  const across = c.vel[0] * (1 - 2 * (y*y + z*z)) + c.vel[1] * 2 * (x*y + w*z) + c.vel[2] * 2 * (x*z - w*y);
+  expect(Math.abs(across)).toBeLessThan(.3); expect(c.speed).toBeGreaterThan(20);
+});

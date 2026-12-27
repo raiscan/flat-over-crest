@@ -19,7 +19,7 @@ import * as sidekick from './sidekick';
 /** What a machine may see and touch, always the same object. Angles in radians: to the left, nose up, right side up. Forces in newtons and newton metres */
 export interface Body {
   readonly car: VehicleState; readonly tuning: Tuning; readonly ground: Ground; readonly stage: StageData;
-  readonly aids: Aids | null; readonly contacts: Pick<Contacts, 'near'>;
+  readonly aids: Aids | null; readonly contacts: Pick<Contacts, 'near' | 'blast'>;
   /** In after, ask to be back on the road at this speed in m/s, without losing the step or starting another run. */ remount: number;
   /** seconds in one step */ readonly dt: number;
   /** it waits at the start: engine and tricks may move, the machine may not */ held: boolean;

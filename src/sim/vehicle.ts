@@ -368,12 +368,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     }
     if (antics?.push) {
       lend(); frame.grounded = grounded; frame.ahead = forward; frame.aside = side; frame.push = longitudinal; frame.shove = lateral; frame.lift = vertical; frame.turn = turn; frame.nose = nose; frame.lean = lean;
-      const before = events.length;
       antics.push(frame,events); take(); ({ push:longitudinal, shove:lateral, lift:vertical, turn, nose, lean } = frame);
-      if (events.length > before) {
-        const last = events[events.length-1]!;
-        if (last.type === 'trick' && last.what === 'fire') contacts.blast(last.pos,events);
-      }
     }
     yawRate = clamp(yawRate+turn*dt/b.yawInertia,-b.maxYawRate,b.maxYawRate);
     pitchRate = clamp(pitchRate+nose*dt/b.pitchInertia,-b.maxTiltRate,b.maxTiltRate);
