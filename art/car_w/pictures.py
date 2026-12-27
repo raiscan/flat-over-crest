@@ -8,10 +8,10 @@ RED__, BLACK, CREAM_ = (212, 42, 34), (28, 26, 32), (255, 243, 176)
 
 
 def livery_mask():
-    """red, black sills, and black where a ladybird has its head: below the bonnet, round the smile"""
+    """red, and black sills. The black round the smile is a piece of the skin (CHIN in ../rx_clay/ladybird.py)"""
     im = Image.new('RGB', (N, N), ONE)
     for ch in (R_, L_): ch.zone(im, ((-.75, .16), (.80, .345)), [([(-.8, .10), (.9, .10), (.9, .318), (-.8, .318)], TWO)], ONE)
-    F_.zone(im, ((-.52, .20), (.52, .535)), [([(x, .500 - .02 * math.cos(x * 6)) for x in [k / 40 * .50 for k in range(-40, 41)]] + [(.50, .16), (-.50, .16)], TWO)], ONE); save_mask(im)
+    save_mask(im)
 
 
 def bug(s, words=None):
