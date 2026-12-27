@@ -175,10 +175,38 @@ function commander(p: Press) {
   oval(p, name, 'ink', plus(cap, [0, .005, -.059]), [.102, .013, .102]);
   oval(p, name, 'lemon', plus(cap, [0, .048, -.121]), [.022, .022, .01], 8);
 }
+
+// A silver flank, a dark back, the thumb print behind the gill and the long pointed first dorsal fin.
+function haddock(p: Press, name: string) {
+  const n = p.count(12, 7, 4), fine = !p.lod, far = p.lod === 2;
+  const outline = far ? [[-.356, .03], [.11, .154], [.398, .018]] : [[-.372, .026], [-.241, .072], [-.091, .129], [.095, .161], [.236, .134], [.343, .081], [.41, .015]];
+  const at = (i: number, a: number): V => [outline[i][0], cos(a) * outline[i][1], .62 * sin(a) * outline[i][1]];
+  const rows = outline.map((_, i) => i);
+  for (const s of sides) {
+    for (const [from, to, mat] of [[0, .95, 'blueback'], [.95, 2.23, 'silver'], [2.23, PI, ivory]] as const)
+      p.skin(name, mat, rows, steps(Math.ceil(n / 3), from * s, to * s), at, (i, a) => [i === 0 ? -.24 : i === rows.length - 1 ? .9 : 0, .62 * cos(a), sin(a)]);
+    const fin = (x: number, y: number, dx: number, dy: number, reach: number) =>
+      p.skin(name, 'fin', 1, 1, (u, v) => [x + u * dx - reach * v, y + u * dy - .019 * v, s * .008], mul(Z, s));
+    fin(-.29, 0, -.19, .146, .05); fin(-.29, 0, -.19, -.146, .05);
+    fin(.115, .144, -.091, .12, .082); fin(-.069, .106, -.076, .057, .102); fin(-.105, -.087, -.077, -.059, .104);
+    if (far) continue;
+    oval(p, name, 'lemon', [.268, .037, s * .067], [.057, .059, .033], fine ? 9 : 6);
+    oval(p, name, 'ink', [.28, .039, s * .085], [.037, .04, .023], fine ? 8 : 5);
+    if (fine) {
+      oval(p, name, ivory, [.291, .055, s * .107], [.009, .009, .006], 5);
+      oval(p, name, 'blueback', [.064, .016, s * .097], [.035, .044, .005], 6);
+      rail(p, name, 'fin', .005, [[.21, .092, s * .071], [.159, .015, s * .098], [.187, -.092, s * .07]]);
+      p.skin(name, 'fin', 2, 1, (u, v) => [.145 - u * .147 - v * .042, -.018 - u * .06 + v * .025, s * (.09 + u * .051)], mul(Z, s));
+    }
+    p.tube(name, 'ink', [.405, .003, s * .009], [.332, -.033, .047 * s], .009, 4);
+  }
+}
+
 mkdirSync(dir + 'tex', { recursive: true });
 for (const lod of [0, 1, 2]) {
   const p = new Press(lod);
   shell(p); commander(p);
+  for (const name of ['haddockA', 'haddockB', 'haddockC']) haddock(p, name);
   const parts = [...p.nodes.values()].flatMap(n => n.parts);
   console.log(lod, p.nodes.size, 'parts', new Set(parts.map(p => p.material)).size, 'materials', parts.reduce((s, p) => s + p.index.length / 3, 0), 'triangles');
   p.write(dir + (lod ? 'car_lod' + lod : 'car') + '.glb');

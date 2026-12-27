@@ -1,5 +1,5 @@
 /** A run of links advances one pitch, then the next link takes its place. Both lengths travel on the tape in wheel.spin. */
-import { CAR_SPEC, type Quat, type Vec3 } from '../../contracts.ts';
+import { CAR_SPEC, type Quat, type Vec3, type VehicleState } from '../../contracts.ts';
 import { clamp, lerp, saturate } from '../../shared/mathx.ts';
 import type { Act, Moment, Place } from './index.ts';
 
@@ -43,10 +43,11 @@ function belt(parts: Record<string, Place>, side: number) {
 export function act(): Act {
   const parts: Record<string, Place> = Object.create(null), left = belt(parts, 0), right = belt(parts, 1);
   const turret = parts.turret = place(), barrel = parts.barrel = place(), water = parts.water = place(), fish = parts.admiral = place(), head = parts.crew_track = place();
+  const shoal = catchOfDay(parts);
   let parked = false;
   return {
     update(m) {
-      left(m); right(m); parked = m.parked;
+      left(m); right(m); shoal(m); parked = m.parked;
       const s = m.car.shed, yaw = parked ? 0 : s?.[1] ?? 0, elapsed = (s?.[0] ?? 1) * 2.5, t = s?.[3] || m.time;
       const recoil = parked ? 0 : .37 * saturate(elapsed * 24) * (1 - saturate((elapsed - .05) * 3.4)) ** 2;
       const wave = parked ? 0 : Math.exp(-3.7 * elapsed) * sin(19 * elapsed), x = .433 * cos(yaw), z = .38 - .433 * sin(yaw);
@@ -63,5 +64,90 @@ export function act(): Act {
       if (parked && name === 'crew_track') return null;
       return parts[name];
     },
+  };
+}
+
+// The last three haddock. Their places are in the world, even after the tank has gone round the corner.
+// Keep the launch, not a running integration: stopping, slow motion and going backwards through a shot all work.
+class Haddock {
+  readonly pose = place();
+  serial = 0; start = 0; x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0; yaw = 0; land = 0; slap = false;
+
+  fire(car: VehicleState, ground: Moment['ground']) {
+    const s = car.shed!, back = s[1] > 1.5, q = car.quat, p = car.pos, age = s[0] * 2.5;
+    this.start = s[3] - age; this.serial = Math.round(s[2]); this.slap = back && this.serial % 3 === 0;
+    const dx = 2 * (q[0] * q[2] + q[3] * q[1]), dy = 2 * (q[1] * q[2] - q[3] * q[0]), dz = 1 - 2 * (q[0] * q[0] + q[1] * q[1]);
+    const length = back ? 3.26 : -2.5, out = back ? 20 : -18, v = car.vel;
+    this.x = p[0] + dx * length + 3.68 * (q[0] * q[1] - q[3] * q[2]) - v[0] * age;
+    this.y = p[1] + dy * length + 1.84 * (1 - 2 * (q[0] * q[0] + q[2] * q[2])) - v[1] * age;
+    this.z = p[2] + dz * length + 3.68 * (q[1] * q[2] + q[3] * q[0]) - v[2] * age;
+    this.yaw = Math.atan2(dx, dz);
+    const sideways = this.serial % 2 ? -2.8 : 2.8;
+    this.vx = v[0] + out * dx + sideways * dz; this.vy = clamp(v[1] + out * dy, -4, 5) + 2.65; this.vz = v[2] + out * dz - sideways * dx;
+    // Find the first patch of ground it reaches, not the height of the road under the tank.
+    this.land = 0;
+    for (let i = 1; i <= 72; i++) {
+      const t = i / 24, k = t / (1 + .52 * t);
+      this.land = t;
+      if (this.y + t * (this.vy - 4.905 * t) < (ground?.height(this.x + this.vx * k, this.z + this.vz * k) ?? p[1]) + .09) break;
+    }
+  }
+
+  show({ car, ground, camera }: Moment): Place | undefined {
+    const age = car.shed![3] - this.start;
+    if (!this.serial || age < 0) return;
+    const air = Math.min(this.land, age), slide = age - air, travel = air / (1 + .52 * air) + .19 * (1 - Math.exp(-2.8 * slide));
+    let x = this.x + this.vx * travel, z = this.z + this.vz * travel, y = this.y + air * (this.vy - 4.905 * air);
+    const flat = saturate(slide * 6), flop = Math.abs(sin(14 * slide)) * Math.exp(-4 * slide);
+    let yaw = this.yaw + 1.28 * cos(9 * air), roll = (1 - flat) * sin(11 * air) * 1.3, tilt = 1.57 * flat + .36 * sin(18 * air) * (1 - flat) + .6 * flop;
+    if (slide > 0) y = (ground?.height(x, z) ?? this.y - 1.84) + .097 + .29 * flop;
+    // One in three sticks to the chase camera for a beat. Keep the road clear above it.
+    if (this.slap && camera?.mode === 'chase' && camera.back[0] * sin(this.yaw) + camera.back[2] * cos(this.yaw) > .65 && age > .045 && age < .78) {
+      const a = saturate((age - .045) / .138), fall = saturate((age - .29) / .49);
+      const right = .13 - .19 * fall, up = -.034 - .86 * fall * fall + .047 * sin(34 * age) * (1 - fall);
+      const c = camera.pos, r = camera.right, u = camera.up, b = camera.back, d = 1.06 - .08 * sin(23 * (age - .18));
+      x = lerp(x, c[0] + r[0] * right + u[0] * up - b[0] * d, a);
+      y = lerp(y, c[1] + r[1] * right + u[1] * up - b[1] * d, a);
+      z = lerp(z, c[2] + r[2] * right + u[2] * up - b[2] * d, a);
+      yaw += a * Math.atan2(sin(Math.atan2(b[0], b[2]) - yaw), cos(Math.atan2(b[0], b[2]) - yaw));
+      tilt = lerp(tilt, -Math.asin(clamp(b[1], -1, 1)), a); roll = lerp(roll, -.23 - .61 * fall + .085 * sin(26 * age), a);
+    }
+    const p = car.pos, q = car.quat, o = this.pose;
+    x -= p[0]; y -= p[1]; z -= p[2];
+    if (x * x + y * y + z * z > 140 * 140) return;
+    // The car draws its parts in its own coordinates. Undo its turn, including pitch and bank.
+    const a = -q[0], b = -q[1], c = -q[2], w = q[3], i = 2 * (b * z - c * y), j = 2 * (c * x - a * z), k = 2 * (a * y - b * x);
+    put(o, x + w * i + b * k - c * j, y + w * j + c * i - a * k, z + w * k + a * j - b * i, yaw, tilt, roll);
+    const e = o.q[0], f = o.q[1], g = o.q[2], h = o.q[3];
+    o.q[0] = w * e + a * h + b * g - c * f; o.q[1] = w * f + b * h + c * e - a * g;
+    o.q[2] = w * g + c * h + a * f - b * e; o.q[3] = w * h - a * e - b * f - c * g;
+    return o;
+  }
+}
+
+function catchOfDay(parts: Record<string, Place | null>) {
+  const fish = [new Haddock(), new Haddock(), new Haddock()], names = ['haddockA', 'haddockB', 'haddockC'];
+  let last = 0, time = 0, sample: VehicleState | undefined, tape: Moment['reel'];
+  return (m: Moment) => {
+    const s = m.car.shed, reel = m.reel, n = Math.floor((s?.[2] ?? 0) + .001), now = s?.[3] ?? 0;
+    if (s && !m.parked) {
+      if (reel !== tape) { for (let i = 0; i < fish.length; i++) fish[i].serial = 0; last = 0; tape = reel; }
+      if (reel && n && (now < time || now > time + .2 || n !== last)) {
+        // After a seek find the launches by number. Only the short stretch since the last reset matters.
+        sample ??= structuredClone(m.car);
+        for (let k = n; k > 0 && k > n - fish.length; k--) {
+          const f = fish[k % fish.length];
+          if (f.serial === k && f.start <= now) continue;
+          let lo = Math.max(0, reel.time - now - .05), hi = reel.time;
+          while (hi - lo > .002) { const mid = (lo + hi) * .5; reel.sample(mid, sample); if ((sample.shed?.[2] ?? 0) < k - .001) lo = mid; else hi = mid; }
+          reel.sample(hi, sample); if (sample.shed) f.fire(sample, m.ground);
+        }
+      } else if (n && n !== last && s[0] < .2) fish[n % fish.length].fire(m.car, m.ground);
+      last = n; time = now;
+    }
+    for (let i = 0; i < fish.length; i++) {
+      const f = fish[i]; if (!n && !m.parked) f.serial = 0;
+      parts[names[i]] = s && !m.parked && f.serial <= n && f.serial > n - fish.length ? f.show(m) ?? null : null;
+    }
   };
 }

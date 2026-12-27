@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { CAR_SPEC } from '../../src/contracts.ts';
-import { vehicleState } from '../../src/game/pose.ts';
+import { newCamera } from '../../src/game/camera.ts';
+import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { act } from '../../src/gfx/shed/fishtank.ts';
@@ -29,4 +30,33 @@ test('the belt travels with the ground run, the return run goes the other way an
   expect(pose('rollerL3').at[1] - level).toBeCloseTo(.03); expect(pose('rollerR3').at[1]).toBeCloseTo(level);
   expect(pose('admiral').at[0]).toBeCloseTo(-bowl);
   m.parked = true; a.update(m); expect(pose('crew_track')).toBeNull(); expect(pose('admiral').at[0]).toBeCloseTo(bowl);
+});
+
+test('one haddock hits the chase lens, slides off, and stays where it landed while the tank turns', () => {
+  const car = vehicleState(), a = act(), pose = () => a.pose('haddockA', [0, 0, 0, 1], [0, 0, 0]);
+  const camera = newCamera(), m = { car, camera, events: [], time: 1, dt: 0, push: [0, 0, 0], parked: false, inside: false };
+  camera.pos = [0, 3.5, 7]; car.shed = [0, Math.PI, 3, 6]; a.update(m);
+  expect(pose()!.at[2]).toBeCloseTo(3.26);
+  car.shed[3] = 6.22; a.update(m); expect(pose()!.at[2]).toBeWithin(5.8, 6.1); expect(pose()!.at[1]).toBeGreaterThan(3.4);
+  camera.mode = 'cockpit'; a.update(m); expect(pose()!.at[1]).toBeLessThan(2.4);
+  camera.mode = 'chase'; car.shed[3] = 6.7; a.update(m); expect(pose()!.at[1]).toBeLessThan(3);
+  car.shed[3] = 12; a.update(m); const [x, y, z] = pose()!.at;
+  expect(y).toBeWithin(.05, .15); expect(z).toBeGreaterThan(15);
+  car.quat = [0, 1, 0, 0]; car.pos[2] = -10; a.update(m);
+  expect(pose()!.at[0]).toBeCloseTo(-x); expect(pose()!.at[2]).toBeCloseTo(-10 - z);
+  car.shed = [1, 0, 0, 0]; a.update(m); expect(pose()).toBeNull();
+});
+
+test('a seek through four shots leaves the right three on the ground, including one from the front', () => {
+  const tape = new RunTape(), a = act(), car = vehicleState(), pose = (n: string) => a.pose('haddock' + n, [0, 0, 0, 1], [0, 0, 0]);
+  for (let i = 0; i <= 16; i++) {
+    const k = Math.min(4, Math.floor(i / 3));
+    car.shed = [k === 0 ? 1 : Math.min(1, (i - k * 3) / 2.5), k === 2 ? 0 : Math.PI, k, i];
+    tape.push(car, i);
+  }
+  const reel = { time: 16, duration: tape.duration, sample: tape.sample.bind(tape) };
+  const m = { car, reel, events: [], time: 1, dt: 0, push: [0, 0, 0], parked: false, inside: false };
+  a.update(m); expect(pose('A')!.at[2]).toBeGreaterThan(10); expect(pose('B')!.at[2]).toBeGreaterThan(10); expect(pose('C')!.at[2]).toBeLessThan(-10);
+  tape.sample(reel.time = 5, car); a.update(m); expect(pose('A')).toBeNull(); expect(pose('C')).toBeNull(); expect(pose('B')!.at[2]).toBeGreaterThan(10);
+  tape.sample(reel.time = 2.9, car); a.update(m); expect(pose('B')).toBeNull();
 });
