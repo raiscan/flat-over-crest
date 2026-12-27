@@ -32,11 +32,11 @@ const card: Card = {
     const wide = () => plan.size[0], high = () => plan.size[1], here = plan.system === 'win32' ? windows.surface(plan.pane) : linux.surface(plan.pane, wide(), high());
     ipcRenderer.on('size', (_: unknown, w: number, h: number) => { plan.size = [w, h]; if ('fit' in here) (here as ReturnType<typeof linux.surface>).fit(w, h); });
     const g = driver(here.address), wrong = g.GetError as () => number; while (wrong()) { /* what was before does not count */ } asking(g, wrong); const own = line = webgl(g, canvas, K); here.wait(plan.free ? 0 : 1);
-    const mine = menus = new Menus(g, here.address, own.unit, own.back, plan.system === 'win32' ? windows.closer() : null, id => ipcRenderer.send('returned', id), () => ipcRenderer.send('ready', false)); if (mine.share) asking(mine.share, wrong); ipcRenderer.send('ready', mine.shares); for (const p of early.splice(0)) mine.paint(p);
+    const taker = !plan.share ? null : plan.system === 'win32' ? windows.taker(here.address) : (here as ReturnType<typeof linux.surface>).taker(plan.program, own.extensions), mine = menus = new Menus(g, here.address, own.unit, own.back, taker, id => ipcRenderer.send('returned', id), () => ipcRenderer.send('ready', false)); if (mine.share) asking(mine.share, wrong); if (taker) asking(taker.calls, wrong); ipcRenderer.send('ready', mine.shares); for (const p of early.splice(0)) mine.paint(p);
     const under: unknown[] = [], stats = { pictures: 0, since: performance.now(), last: 0, gaps: [] as number[] };
     /** one picture is drawn while the one before is on its way, never more: every further one would show the wheel later than it was turned */
     turn = () => {
-      if (!own.screen.drawn && !mine.fresh && mine.texture) return;
+      if (!own.screen.drawn && !mine.fresh && mine.texture) { mine.tidy(); return; }
       mine.take(); own.show(mine.texture, wide(), high()); here.swap(); under.push(g.FenceSync(0x9117, 0)); if (under.length > 1) { const first = under.shift(); g.ClientWaitSync(first, 1, 200e6); g.DeleteSync(first); }
       if (plan.count) { const t = performance.now(); stats.pictures++; if (stats.last) stats.gaps.push(t - stats.last); stats.last = t; if (t - stats.since > 2000) { const s = stats.gaps.sort((a, b) => a - b), q = (x: number) => s[Math.floor(s.length * x)]?.toFixed(1); ipcRenderer.send('count', `${Math.round(stats.pictures / (t - stats.since) * 1000)} pictures a second, middle gap ${q(0.5)} ms, slowest 1 % from ${q(0.99)} ms, longest ${s.at(-1)?.toFixed(0)} ms`); stats.pictures = 0; stats.since = t; stats.gaps.length = 0; } }
     };

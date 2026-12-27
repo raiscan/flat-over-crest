@@ -6,6 +6,7 @@ import { useBridge } from '../../native/card/calls.ts';
 import { driver, Picture, webgl } from '../../native/card/gl.ts';
 import { Menus } from '../../native/card/menus.ts';
 import { install } from '../../native/card/pictures.ts';
+import * as windows from '../../native/card/windows.ts';
 
 const ROOT = join(import.meta.dir, '../..'), sent: [string, unknown[]][] = [];
 /** a driver that says yes to everything and remembers what it was asked */
@@ -35,7 +36,7 @@ test('what the game has thrown away is not set again when the menus have been la
 });
 test('the menus are taken over as the drivers want it, and a driver that refuses the first of them is found out at once', () => {
   const lent = (id: number) => ({ id, handle: '77', width: 8, height: 4, box: { x: 0, y: 0, width: 8, height: 4 } }), run = (no: string) => {
-    let refused = 0; const m = new Menus(driver(n => names.push(n)), n => names.push(n), 0x84E9, () => {}, () => 0, () => {}, () => refused++); refuses = no; sent.length = 0; m.paint(lent(1)); m.take(); m.paint(lent(2)); m.take(); refuses = ''; return { refused, sizes: sent.filter(([n]) => n === 'glImportMemoryWin32HandleEXT').map(([, a]) => a[1]) };
+    let refused = 0; const m = new Menus(driver(n => names.push(n)), n => names.push(n), 0x84E9, () => {}, windows.taker(n => names.push(n)), () => {}, () => refused++); refuses = no; sent.length = 0; m.paint(lent(1)); m.take(); m.paint(lent(2)); m.take(); refuses = ''; return { refused, sizes: sent.filter(([n]) => n === 'glImportMemoryWin32HandleEXT').map(([, a]) => a[1]) };
   };
   expect(run('')).toEqual({ refused: 0, sizes: [0, 0] }); for (const no of ['glImportMemoryWin32HandleEXT', 'glTexStorageMem2DEXT', 'glCopyImageSubData']) expect(run(no).refused).toBe(1);
 });

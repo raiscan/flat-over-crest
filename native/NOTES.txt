@@ -16,7 +16,7 @@ WHAT IS WHERE
   card/calls.ts     functions of the system and the driver, called through koffi
   card/gl.ts        WebGL2 as src/gfx uses it, handed to the OpenGL driver; lays the menus over the picture
   card/windows.ts   the sheet on the window, the driver's line to it, lending pictures from one process to the other
-  card/linux.ts     the same for X11, untested
+  card/linux.ts     the same for X11
   card/menus.ts     the painted menus become a texture
   card/pictures.ts  createImageBitmap that gives the dots away
   ../src/shared/card.ts   the only file the game knows of all this. In a browser it does what the browser does
@@ -24,7 +24,8 @@ WHAT IS WHERE
 WHAT WAS FOUND OUT THE HARD WAY
 - The picture cannot be a pane inside Electron's window: the engine paints over everything in there. It is a sheet that lies on the window and belongs to it.
 - The driver wants to be told the form of the colours by the process that draws, even if another one made the window.
-- A picture lent by the engine must be kept until the card has copied it, or the driver falls over.
+- A picture lent by the engine must be kept until the card has copied it, or the driver falls over. Then it goes back at once, also while the
+  game draws nothing new: the engine has only a few.
 - Not every driver can take the engine's pictures over. Then the program starts once more by itself and has the menus come through memory;
   menus-through-memory.txt beside the saved games remembers it.
 - The sheet over the window lets the mouse through (it says so to WM_NCHITTEST, and both belong to one thread), although WindowFromPoint names it.
@@ -43,8 +44,10 @@ LINUX
 - EGL is told that our display is one of X11. Asked without that it guesses, and where EGL_PLATFORM says wayland the program falls over.
 - After every change of size the engine makes itself a new, empty window and puts it on top of ours. So ours is raised before each picture.
 - X11 may tell an older size after a newer one has been asked for: once all is quiet, window and page are compared again (main.ts).
-- The pictures are not even yet: the menus come through memory, 450 MB a second at 3840x2160, and one picture in a hundred takes 30 to 70 ms.
-  The maintainer is writing the way over the card (dmabuf, eglCreateImage).
+- The menus stay on the card there, too. The engine lends its pictures as open files (dmabuf), whose numbers mean nothing outside the program. The
+  page fetches itself a copy of each (pidfd_getfd; the program has to allow it, PR_SET_PTRACER) and makes a texture of it (eglCreateImage).
+  It takes Linux 5.6 and a driver with GL_EXT_EGL_image_storage. Without, the menus come through memory by themselves: 450 MB a second at
+  3840x2160, and one picture in a hundred takes 30 to 70 ms.
 - Inside Windows (WSL) it takes GALLIUM_DRIVER=d3d12 to reach the card, and every picture is copied: good for finding mistakes, not for measuring.
 - `--check` names every graphics call that the driver refuses. There should be none.
 

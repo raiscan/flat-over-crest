@@ -44,10 +44,10 @@ On Linux (KDE on Wayland, through XWayland, Radeon 9070 XT, Mesa 26.3), 3840x216
 
 | sharpness | 100 % | 70 % | automatic |
 |---|---|---|---|
-| waiting for the screen | 51 | 56 | 57 |
-| `--free` | 58 | 112 | 174 |
+| waiting for the screen | 60 | 60 | 60 |
+| `--free` | 60 | 144 | 248 |
 
-They are not even yet there: one picture in a hundred takes 30 to 70 ms, because the menus come through memory. At 60 % sharpness it was 122 a second with the menus painted and 176 without.
+The slowest 1 % take 19 to 21 ms where the middle is 16.7, and with `--free` at 70 % 9.4 ms where it is 7.0. That is with the menus staying on the card. While they came through memory it was 51, 56 and 57, and 58, 112 and 174, and one picture in a hundred took 30 to 70 ms.
 
 What it says:
 
@@ -121,7 +121,7 @@ Aim: menu in 3 seconds, start line in 2, from the second time on.
 
 Each ends with something to try. If a step does not reach its mark, we stop and talk before the next.
 
-1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. *Runs on Windows and Linux; still open: even pictures on Linux, a controller there, a browser beside it with the screen awake.*
+1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. *Runs on Windows and Linux; still open: a controller on Linux, a browser beside it with the screen awake.*
    *Mark: at the same sharpness at least 1.3 times Firefox's pictures, the slowest 1 % at most 1.5 times the middle, and it feels quicker to whoever drives.*
 2. **Everything else.** Rumble, two players, switching to another program and back, a lost graphics card, leaving; the driver's work on the shaders at the very first start moved behind the loading page (it held the picture up for 3.5 seconds once).
    *Mark: `tools/monkey.ts` and `tools/screens.ts` go through the program as they do through the page.*

@@ -4,13 +4,14 @@
  */
 import { useBridge } from './card/calls.ts';
 import type { Painted } from './card/menus.ts';
+import * as linux from './card/linux.ts';
 import * as windows from './card/windows.ts';
 
 declare function require(name: string): any;
 const { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } = require('electron'), path = require('node:path'), fs = require('node:fs');
 
 /** what the page has to know */
-export interface Plan { system: string; pane: number; /** the window, dot for dot; the page can come out one smaller where a screen is enlarged */ size: [number, number]; front: boolean; free: boolean; count: boolean; check: boolean; share: boolean }
+export interface Plan { system: string; /** which process the menus are painted for */ program: number; pane: number; /** the window, dot for dot; the page can come out one smaller where a screen is enlarged */ size: [number, number]; front: boolean; free: boolean; count: boolean; check: boolean; share: boolean }
 interface Wish { from: string; home: string; framed: boolean; size: [number, number] | null; free: boolean; count: boolean; check: boolean; slow: boolean; hidden: boolean; screen: number; query: string }
 /** the program ends with this when it has to begin again: how the menus come is settled when their page is made */
 const AGAIN = 75;
@@ -36,8 +37,8 @@ app.whenReady().then(() => {
   const all = screen.getAllDisplays(), where = (all[wish.screen] ?? screen.getPrimaryDisplay()).bounds, [w, h] = wish.size ?? [Math.min(1600, where.width), Math.min(900, where.height)];
   const host = new BrowserWindow({ x: where.x + (where.width - w >> 1), y: where.y + (where.height - h >> 1), width: w, height: h, useContentSize: true, minWidth: 640, minHeight: 360, show: false, backgroundColor: '#000000', title: 'Flat Over Crest', autoHideMenuBar: true, enableLargerThanScreen: true, webPreferences: { sandbox: true, backgroundThrottling: false } });
   host.loadURL('data:text/html,<title>Flat Over Crest</title><body style="margin:0;height:100vh;background:black">'); host.on('page-title-updated', (e: Event) => e.preventDefault()); if (!wish.framed) host.setFullScreen(true);
-  const size = (): [number, number] => host.getContentSize(), raw = host.getNativeWindowHandle() as Buffer, parent = raw.length === 8 ? raw.readBigUInt64LE() : BigInt(raw.readUInt32LE()), win = process.platform === 'win32', pane = win ? windows.pane(parent) : null, share = win && !wish.slow && !fs.existsSync(SLOW);
-  const plan: Plan = { size: size(), system: process.platform, pane: pane?.handle ?? Number(parent), front: true, free: wish.free, count: wish.count, check: wish.check, share }; ipcMain.on('plan', (e: { returnValue: string }) => { e.returnValue = JSON.stringify({ ...plan, size: size(), front: host.isFocused() || wish.hidden }); });
+  const size = (): [number, number] => host.getContentSize(), raw = host.getNativeWindowHandle() as Buffer, parent = raw.length === 8 ? raw.readBigUInt64LE() : BigInt(raw.readUInt32LE()), win = process.platform === 'win32', pane = win ? windows.pane(parent) : null, share = !wish.slow && !fs.existsSync(SLOW);
+  const plan: Plan = { size: size(), system: process.platform, program: process.pid, pane: pane?.handle ?? Number(parent), front: true, free: wish.free, count: wish.count, check: wish.check, share }; ipcMain.on('plan', (e: { returnValue: string }) => { e.returnValue = JSON.stringify({ ...plan, size: size(), front: host.isFocused() || wish.hidden }); });
 
   const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(path.dirname(process.argv.find(a => a.endsWith('main.cjs'))!), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
   inside.setFrameRate(60); inside.setWindowOpenHandler(() => ({ action: 'deny' })); inside.on('will-navigate', (e: Event & { url: string }) => { if (!e.url.startsWith(HOME)) e.preventDefault(); });
@@ -47,10 +48,10 @@ app.whenReady().then(() => {
   for (const [when, yes] of [['show', true], ['restore', true], ['hide', false], ['minimize', false]] as const) host.on(when, () => { pane?.show(yes); if (yes) lie(); });
 
   // ---- the menus, from the page to its picture
-  const lent = new Map<number, { release(): void }>(); let count = 0, lend: ((h: bigint) => string) | null = null, of = 0, missed = 0;
+  const lent = new Map<number, { release(): void }>(); let count = 0, lend: ((h: any) => string) | null = null, of = 0, missed = 0;
   inside.on('paint', (e: any, box: Painted['box'], image: any) => {
     const t = e.texture; if (t) {
-      const at = inside.getOSProcessId(); if (at !== of) { of = at; lend = windows.lender(at); } const { codedSize, handle } = t.textureInfo, id = ++count, key = lend!((handle.ntHandle as Buffer).readBigUInt64LE()); if (!key) { t.release(); if (++missed < 5) inside.invalidate(); else slowly(); return; } missed = 0;
+      const at = inside.getOSProcessId(); if (at !== of) { of = at; lend = (win ? windows : linux).lender(at); } const { codedSize, handle } = t.textureInfo, id = ++count, key = lend!(handle); if (!key) { t.release(); if (++missed < 5) inside.invalidate(); else slowly(); return; } missed = 0;
       lent.set(id, t); inside.send('painted', { id, handle: key, width: codedSize.width, height: codedSize.height, box }); return;
     }
     const s = image.getSize(); inside.send('painted', { id: 0, width: s.width, height: s.height, box, dots: (box.width === s.width && box.height === s.height ? image : image.crop(box)).toBitmap() });

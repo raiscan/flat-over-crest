@@ -1,5 +1,6 @@
 /** Windows: the pane in the program's window that the picture appears in, and the driver's line to it. The program makes the pane (so that it never stands still while a road loads), the page draws into it. */
 import { byAddress, system, type Call } from './calls.ts';
+import type { Taker } from './menus.ts';
 
 export interface Surface { /** where the driver has a function */ address(name: string): bigint | number; /** hands the picture to the screen */ swap(): void; /** 1: wait for the screen, 0: do not */ wait(turns: number): void }
 
@@ -30,8 +31,16 @@ export function surface(handle: number): Surface {
 }
 
 /** a picture on the card that belongs to the program: the page gets a key of its own to it */
-export function lender(process: number): (handle: bigint) => string {
+export function lender(process: number): (handle: { ntHandle: Buffer }) => string {
   const k = system('kernel32.dll', { OpenProcess: 'h:uiu', GetCurrentProcess: 'h:', DuplicateHandle: 'i:hhhpuiu' }), other = k.OpenProcess(0x40, 0, process), out = new BigUint64Array(1);
-  return h => k.DuplicateHandle(k.GetCurrentProcess(), h, other, out, 0, 0, 2) ? String(out[0]) : '';
+  return h => k.DuplicateHandle(k.GetCurrentProcess(), h.ntHandle.readBigUInt64LE(), other, out, 0, 0, 2) ? String(out[0]) : '';
 }
-export const closer = (): Call => system('kernel32.dll', { CloseHandle: 'i:h' }).CloseHandle;
+/** in the page: such a picture becomes a texture */
+export function taker(address: (n: string) => bigint | number): Taker | null {
+  const at = ['glCreateMemoryObjectsEXT', 'glImportMemoryWin32HandleEXT', 'glTexStorageMem2DEXT', 'glDeleteMemoryObjectsEXT'].map(address); if (!at.every(Boolean)) return null;
+  const c = { make: byAddress(at[0]!, 'v:ip'), take: byAddress(at[1]!, 'v:uzuh'), store: byAddress(at[2]!, 'v:uiuiiuz'), drop: byAddress(at[3]!, 'v:ip') }, { CloseHandle } = system('kernel32.dll', { CloseHandle: 'i:h' }), one = new Uint32Array(new ArrayBuffer(8));
+  return { calls: c, open: p => {
+    const key = BigInt(p.handle!); c.make(1, one); const memory = one[0]!; c.take(memory, 0 /* its size is known to the picture, and some drivers refuse any other number */, 0x958B /* a picture of Direct3D 11 */, key);
+    c.store(0xDE1, 1, 0x8058, p.width, p.height, memory, 0); return () => { one[0] = memory; c.drop(1, one); CloseHandle(key); };
+  } };
+}

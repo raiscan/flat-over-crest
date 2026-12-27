@@ -3,7 +3,7 @@
  *   bun native/run.ts [--live [--from http://127.0.0.1:5199]] [--framed] [--size 1600x900] [--screen 1] [--free] [--count]
  * It plays the finished game (dist/web) and builds it first when something has changed; --live takes it from a running dev server instead.
  * --framed: an ordinary window, otherwise the whole screen (F11 changes it). --screen: 0 is the first. --free: as many pictures as the card can draw, not only as many as the screen shows. --count: says every two seconds how many that are.
- * For looking for mistakes: --check (names every graphics call that the driver refuses; slow), --slow-menus (they come through memory, as on Linux), --hidden.
+ * For looking for mistakes: --check (names every graphics call that the driver refuses; slow), --slow-menus (they come through memory, as where the driver cannot take them over), --hidden.
  * What it needs from outside (native/package.json) is fetched the first time.
  */
 import { existsSync } from 'node:fs';
