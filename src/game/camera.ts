@@ -326,7 +326,11 @@ export class CameraRig {
         bank = clamp(xAxis[1] * .19, -.13, .13);
         const wheelie = this.car === CAR_SPEC.puddle ? car.shed?.[2] ?? 0 : 0;
         const tip = clamp(-zAxis[1] - wheelie * .52, -.31, .31);
-        if (!lookBack) aim[1] = arm[1] + tip * 12 - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : .45);
+        if (!lookBack) {
+          // Rise with the roadbook as the fork comes up. Follow the actual pitch, even as the wheelie button is released.
+          if (mode === 'cockpit' && this.car === CAR_SPEC.puddle) arm[1] += .85 * Math.max(0, -zAxis[1] - .065);
+          aim[1] = arm[1] + tip * 12 - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : .45);
+        }
         const fall = (car.shed?.[1] ?? 0) % 1;
         if (fall) {
           // Let the machine slide away from under the camera. See the rider catch up with it.

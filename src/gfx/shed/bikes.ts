@@ -171,7 +171,7 @@ export function act(id: ShedCar): Act {
       const standing = raid ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
       const hang = clamp(-lean * .95, -.64, .64), fast = smoothstep(12, 39, speed);
       if (raid) rider.pegs(0, 1.006, .207, standing * (1 - .86 * fly), hang, up);
-      else { rider.seated(.054 * hang, .847, .186); rider.lean = .105; rider.bank = -.2 * hang; }
+      else { rider.seated(.054 * hang, .847, .186); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
       rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
       rider.nod = -.067 + .24 * up; rider.look = lean * .44;
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;

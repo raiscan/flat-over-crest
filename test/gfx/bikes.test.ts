@@ -10,7 +10,8 @@ import { Renderer } from '../../src/gfx/renderer.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
-import { LID } from '../../src/shared/bikes.ts';
+import { LOWER } from '../../src/gfx/shed/crew.ts';
+import { FRAME, LID } from '../../src/shared/bikes.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
@@ -68,6 +69,24 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its fo
   } finally { unplug(); }
 });
 
+test('the cook can reach both handles at full bank and lock', () => {
+  const act = actOf('margherita')!, m = picture(), { car } = m, { grip } = FRAME.margherita;
+  car.speed = 4.5; car.shed = [1, 0, 0, 0];
+  for (const sign of [-1, 1]) {
+    car.quat = [0, 0, sign * Math.sin(.34), Math.cos(.34)];
+    for (const steer of [-.501, .501]) {
+      car.wheels[0].steer = steer; act.update(m);
+      const bar = act.pose('bars', [0, 0, 0, 1], [0, 0, 0])!;
+      for (const side of [-1, 1]) {
+        const arm = act.pose(side < 0 ? 'crew_rider_sleeve_L' : 'crew_rider_sleeve_R', [0, 0, 0, 1], [0, 0, 0])!;
+        const glove = add(arm.at, rotate(arm.q, [0, -LOWER, 0]));
+        const target = add(bar.at, rotate(bar.q, [side * grip[0], grip[1] - bar.at[1], grip[2] - bar.at[2]]));
+        expect(Math.hypot(glove[0] - target[0], glove[1] - target[1], glove[2] - target[2])).toBeLessThan(.001);
+      }
+    }
+  }
+});
+
 test('only tyres touching the road make marks, a wheelie leaves just one', () => {
   const canvas = plugIn();
   try {
@@ -113,6 +132,8 @@ test('the rider keeps the horizon in sight in a bend, on one wheel and after fal
   car.quat = [Math.sin(.305), 0, 0, Math.cos(.305)]; car.shed = [1, 0, 1, 0];
   camera.cut(); camera.update(car, 'cockpit', false, 0, .02);
   expect(Math.abs(view.back[1])).toBeLessThan(.13);
+  const screen = add(car.pos, rotate(car.quat, [0, 1.454, -.555]));
+  expect(view.pos[1] - view.back[1] * (view.pos[2] - screen[2]) / view.back[2]).toBeGreaterThan(screen[1] + .06);
   car.quat = [0, 0, Math.sin(.625), Math.cos(.625)]; car.shed = [1, .5, 0, 0];
   camera.update(car, 'cockpit', false, 0, .02);
   expect(view.mode).toBe('chase'); expect(view.up[1]).toBeGreaterThan(.95); expect(view.pos[2]).toBeGreaterThan(4);
