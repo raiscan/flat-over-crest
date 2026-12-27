@@ -1,5 +1,7 @@
 import { expect, test } from 'bun:test';
-import { SHED } from '../../src/contracts';
+import { SHED, Surface } from '../../src/contracts';
+import { vehicleState } from '../../src/game/pose';
+import { tyreNoise } from '../../src/audio/nodes';
 import { engineVoices, makeEngineModel } from '../../src/audio/engine-model';
 import { strike } from '../../src/audio/foley';
 import { apart, orders } from './orders';
@@ -28,8 +30,32 @@ test('the Puddle Jumper bangs when the foot comes off but the scooter does not',
   }
 });
 
+test('the old twin coughs occasionally at idle, clears on the road and never spits a flame at rest', () => {
+  for (const idle of [true, false]) {
+    const twin = makeEngineModel(48000, engineVoices.sidekick), pipe = new Float32Array(4800), body = new Float32Array(4800);
+    let coughs = 0, hardest = 0;
+    for (let i = 0; i < 120; i++) {
+      twin.render(pipe, body, idle ? 1000 : 4600, idle ? 0 : 1, 0, 0, false, 1);
+      if (twin.bangs.strength) coughs++;
+      hardest = Math.max(hardest, twin.bangs.strength); twin.bangs.strength = 0;
+    }
+    expect(coughs > 0).toBe(idle); expect(coughs).toBeLessThan(16); expect(hardest).toBeLessThan(.25);
+  }
+});
+
+test('a skid on tracks leaves the sound of the wet road but loses the tyre squeal', () => {
+  const car = vehicleState(), wheels = new Float32Array(7), tracks = new Float32Array(7);
+  car.speed = 25; car.brake = 1;
+  for (const wheel of car.wheels) {
+    wheel.contact = true; wheel.surface = Surface.Tarmac; wheel.wet = .85; wheel.load = 3100; wheel.slipLat = 9;
+  }
+  tyreNoise(car, wheels); tyreNoise(car, tracks, true);
+  expect(wheels[6]).toBeGreaterThan(.2); expect(tracks[6]).toBe(0);
+  expect(tracks[3]).toBeGreaterThan(.1); expect(tracks.slice(0, 6)).toEqual(wheels.slice(0, 6));
+});
+
 test('the loose parts have four different takes with a quiet join and room left for the engine', () => {
-  for (const name of ['fire', 'slap', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain'] as const) {
+  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain'] as const) {
     const seen = new Set<number>();
     for (let i = 0; i < 4; i++) {
       const pcm = strike(name, i);
@@ -44,7 +70,7 @@ test('the loose parts have four different takes with a quiet join and room left 
 });
 
 test('the spring loses tension and the slide whistle comes down before the landing', () => {
-  // Count the turns in a short stretch of the strongest partial, ignoring the higher rings.
+  // Find the strongest partial over 50 ms, ignoring the shorter rings.
   const peak = (notes: Float32Array, start: number) => {
     let best = 0, hz = 0;
     for (let f = 80; f <= 1800; f += 10) {

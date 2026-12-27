@@ -119,8 +119,9 @@ test('the garage uses the same trick as the road even with the world asleep', as
     horn.hush(1); shed.show(1, door);
     const played = nodes.BufferSource.slice(before).filter(p => !p.loop);
     expect(played.length, id).toBeGreaterThan(0); expect(played[0].started, id).toBe(1);
-    expect(played.every(p => p.to.to === door), id).toBe(true);
-    shed.retire(3);
+    const preview = played[0].to.to;
+    expect(played.every(p => p.to.to === preview && preview.to === door), id).toBe(true);
+    shed.retire(3); expect(preview.gain.value, id).toBe(0);
   }
 });
 
