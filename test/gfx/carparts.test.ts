@@ -1,6 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { ALL_CARS } from '../../src/contracts.ts';
+import { ALL_CARS, DEALER_ONLY } from '../../src/contracts.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
@@ -53,5 +53,18 @@ test('a bonnet or a lid that springs open rises on every car: it neither sinks i
     expect([id, [...m.lids.keys()].sort()]).toEqual([id, nodes.map(n => n.name).filter(n => n === 'bonnet' || n === 'bootlid').sort()]);
     for (const n of nodes) { if (!m.lids.has(n.name)) continue; const { q, at } = hangs(n.name, n.rotation, [...n.translation] as [number, number, number], 1, m); let least = 9, most = -9, away = 0; for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) { const v = [p.position[i], p.position[i + 1], p.position[i + 2]], w = qturn(q, v), move = [0, 1, 2].map(k => w[k] + at[k] - v[k] - n.translation[k]); least = Math.min(least, move[1]); most = Math.max(most, move[1]); away = Math.max(away, Math.hypot(...move)); }
       expect([id, n.name, least > -0.03, away > 0.03, away < 0.16]).toEqual([id, n.name, true, true, true]); }
+  }
+});
+
+test('the two needles in a raised cabin still sit on their dial faces at all three distances', async () => {
+  for (const id of DEALER_ONLY) for (const suffix of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());
+    const panel = nodes.find(n => n.name === 'interior')!, face = panel.parts.find(p => p.material === 'dash')!.position;
+    for (const name of ['needle_speed', 'needle_rpm']) {
+      const [x, y, z] = nodes.find(n => n.name === name)!.translation.map((v, k) => v - panel.translation[k]);
+      let distance = Infinity;
+      for (let i = 0; i < face.length; i += 3) distance = Math.min(distance, Math.hypot(x - face[i], y - face[i + 1], z - face[i + 2]));
+      expect(distance, `${id}${suffix} ${name}`).toBeLessThan(.003);
+    }
   }
 });

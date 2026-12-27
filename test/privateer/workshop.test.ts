@@ -6,6 +6,8 @@ import { newFit } from '../../src/shared/privateer/motor.ts';
 import { find } from '../../src/shared/privateer/paper.ts';
 import { FULL, GROUP, GROUPS, groupOf, steps, type Parts } from '../../src/shared/privateer/parts.ts';
 import { readMotor } from '../../src/game/privateer.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { Powertrain } from '../../src/sim/powertrain.ts';
 import { createVehicle } from '../../src/sim/vehicle.ts';
 import { ROAD } from '../../src/sim/road.ts';
 import { tuningFor, type Tuning } from '../../src/sim/tuning.ts';
@@ -71,6 +73,21 @@ describe('on the road', () => {
       const { stage, ground } = fixture(Surface.Gravel, s => Math.max(0, s) * 0.13), ills = Object.fromEntries(FAULTS.filter(f => canHave(id, f) && f !== 'steering').map(f => [f, 1])), car = createOwned(stage, ground, build(id, {}, ills)), events: SimEvent[] = []; car.place(0); let from = 0;
       for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
     }
+  });
+  test('the tall four brings in the rear axle as the front tyres slip, and lets it go on the handbrake', () => {
+    const car = vehicleState(), train = new Powertrain(sound(build('curvy')));
+    car.rpm = 3100;
+    const rear = (extra: number, hand = 0) => {
+      car.wheels.forEach((wheel, i) => { wheel.spinRate = 19 + (i < 2 ? extra : 0); });
+      car.handbrake = hand;
+      train.update(car, false, .6, 0, 0, 0, []);
+      return train.torque(2, hand);
+    };
+    expect(rear(0)).toBe(0);
+    const some = rear(4);
+    expect(some).toBeGreaterThan(0);
+    expect(rear(8)).toBeGreaterThan(some);
+    expect(rear(8, 1)).toBe(0);
   });
   test('the estate pulls hardest in the middle and keeps all six gears after a rebuild', () => {
     for (const parts of [{}, FULL]) {

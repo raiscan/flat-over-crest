@@ -92,7 +92,9 @@ export class Press {
 }
 
 function writeGLB(file: string, nodes: Node[]) {
-  const data: Buffer[] = [], bufferViews = [], accessors = [], materials: string[] = [];
+  const data: Buffer[] = [], materials: string[] = [];
+  const bufferViews: { buffer: number; byteOffset: number; byteLength: number }[] = [];
+  const accessors: { bufferView: number; componentType: number; normalized?: boolean; count: number; type: string; min?: number[]; max?: number[] }[] = [];
   let size = 0;
   function put(a: Uint8Array | Float32Array | Uint32Array, count: number, bounds = false) {
     const buf = Buffer.from(a.buffer, a.byteOffset, a.byteLength), index = bufferViews.length;

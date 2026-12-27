@@ -407,6 +407,26 @@ const changes: Record<CarId, Changes> = {
     },
     career: { torque: [43, 76, 114, 132, 141, 148, 165, 182, 181, 141] },
   },
+  // The front wheels lead. The greater their slip, the harder the coupling pulls the rear wheels along.
+  curvy: {
+    chassis: {
+      mass: 1420, front: .558, cg: .6, belly: .218, yawInertia: 2070, pitchInertia: 1930, rollInertia: 758,
+      spring: 35600, compression: 2940, rebound: 4320, antiRollFront: 10700, antiRollRear: 8100, droop: .16, bump: .149,
+      bumpRate: 181000, fastCompression: 12500, peakLoad: 55800, drag: .675, downforce: .1,
+    },
+    drive: {
+      idle: 980, launch: 3960, resume: 7270, shiftUp: 7030, shiftDown: 3920, shiftTime: .145,
+      speeds: [46, 63, 94, 127, 158, 193], torque: [104, 135, 171, 192, 211, 223, 231, 222, 149],
+      turboShare: 0, revRise: 15400, revFall: 10900, engineBrake: 42, blip: 5350,
+      rearShare: 0, centreLock: 14, axleLock: 10, inertia: 3.24, brake: 19400, frontBias: .583, handbrake: 12200, tc: [Infinity, 1.03, .95, .86],
+    },
+    tyres: { traction: 1.1, frontGrip: 1.01, rearGrip: 1.03 },
+    steering: { rate: 3.71, lock: .631 }, driver: { throttleGain: .41, braking: .58, brakePreview: .36 },
+    real: {
+      chassis: { front: .571 }, tyres: { loadSensitivity: .18, frontGrip: 1.045, rearGrip: 1.027 },
+      drive: { torque: [85, 118, 158, 181, 198, 215, 221, 204, 143], flywheel: .142 },
+    },
+  },
   // Three litres in front, nothing but air behind, and the back wheels push: long, lazy slides, and it leans like a boat.
   errand: {
     chassis: {
