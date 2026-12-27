@@ -80,6 +80,17 @@ test('the other tank clatters at two track speeds and a held horn never hoots ov
   other.hush(7.1); for (const p of forward) expect(p.stopped).toBeLessThan(7.2);
 });
 
+test('even a horn from the shop has to wait until the tank is reloading', async () => {
+  const { other, rival, frame, nodes, events } = await scene();
+  rival.id = 'fishtank'; rival.horn = true; rival.hornKind = 'train'; rival.car.shed = [1, 0, 0, 0];
+  other.update(rival, frame, 1); expect(nodes.Oscillator).toBeUndefined();
+  rival.horn = false; other.update(rival, frame, 1.1);
+  rival.car.shed[0] = .3; rival.horn = true; other.update(rival, frame, 2);
+  expect(nodes.Oscillator).toHaveLength(5);
+  events.push({ type: 'trick', what: 'fire', size: 1, pos: [0, 1.8, 3] }); other.update(rival, frame, 3.75);
+  for (const pipe of nodes.Oscillator) expect(pipe.stopped).toBeLessThan(3.85);
+});
+
 test('only the third backward fish in our own rear chase view catches the camera', async () => {
   const { ctx, nodes, frame, library } = await scene();
   const shed = new ShedSound('fishtank', ctx, new Horn(ctx, {} as AudioNode), library);

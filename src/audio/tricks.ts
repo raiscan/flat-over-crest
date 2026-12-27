@@ -117,7 +117,7 @@ export class ShedSound {
       this.tapped = time;
       // At either end of the reload a shot can already be on its way. A held button must never hoot at its own gun.
       const ready = state?.[0] ?? 1;
-      if (kind !== 'own' || this.id !== 'fishtank' || ready > .055 && ready < .98) this.honk(time, kind);
+      if (this.id !== 'fishtank' || ready > .055 && ready < .98) this.honk(time, kind);
     }
     if (!horn) this.horn.release(time);
     this.held = horn;
@@ -227,6 +227,8 @@ export class ShedSound {
     const loud = .53 + .47 * size;
     switch (what) {
       case 'fire':
+        // Even a long horn bought in the shop must give way to the next shot.
+        this.horn.hush(time);
         this.play('fire', time, .95, to);
         this.play('slosh', time + .11, .91, to);
         if (pos) this.fish(pos, size > .9, time); else this.play('slap', time + .96, .84, to);

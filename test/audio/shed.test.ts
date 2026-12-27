@@ -4,15 +4,20 @@ import { vehicleState } from '../../src/game/pose';
 import { tyreNoise } from '../../src/audio/nodes';
 import { engineVoices, makeEngineModel } from '../../src/audio/engine-model';
 import { strike } from '../../src/audio/foley';
-import { apart, orders } from './orders';
+import { apart } from './orders';
 
 test('two singles fire every other turn, the scooter every turn and the tank three times a turn', () => {
-  for (const id of ['potato', 'puddle', 'margherita', 'fishtank'] as const) {
-    const beats = orders(id, 3600, 1);
-    // Between the firing order and its multiples there is only the variation from one stroke to the next.
-    const gap = id === 'fishtank' ? 6 : id === 'margherita' ? 2 : 1;
-    expect(Math.max(...beats.filter((_, i) => (i + 1) % gap)), id).toBeLessThan(-17);
-    expect(Math.max(...beats.filter((_, i) => i % (2 * gap) === gap - 1)), id).toBeGreaterThan(-6);
+  // At 3600 rpm one turn lasts 400 samples. Compare the pressure with the previous stroke and with the gap between strokes.
+  for (const [id, turns] of [['potato', 2], ['puddle', 2], ['margherita', 1], ['fishtank', 1 / 3]] as const) {
+    const pipe = new Float32Array(36000);
+    makeEngineModel(24000, engineVoices[id]).render(pipe, new Float32Array(pipe.length), 3600, 1, 0, 0, false, 1);
+    const alike = (samples: number) => {
+      let pair = 0, power = 0;
+      for (let i = 12000; i < pipe.length; i++) { pair += pipe[i] * pipe[i - samples]; power += pipe[i] ** 2; }
+      return pair / power;
+    };
+    expect(alike(Math.round(400 * turns)), id).toBeGreaterThan(.9);
+    expect(alike(Math.round(200 * turns)), id).toBeLessThan(.15);
   }
 });
 
