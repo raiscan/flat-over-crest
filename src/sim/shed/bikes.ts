@@ -54,17 +54,17 @@ function pizza(b: Body, to: Vec3, side: number) {
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
 function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0];
-  let pressed = false, waiting = 0, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
+  let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
   let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       pressed = up = stunt = spill = order = false; side = 1;
-      jumps = falls = down = waiting = air = slide = safe = wedged = lift = delivery = 0;
+      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = 0;
     },
     hands(b, hands, events) {
       from = events.length;
-      if (hands.aero && !pressed) waiting++;
+      if (hands.aero && !pressed) waiting = true; // one press is kept, not every one of them
       pressed = !!hands.aero;
       throttle = hands.throttle; brake = hands.brake;
       if (down) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
@@ -88,9 +88,9 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
         return;
       }
       if (scooter) {
-        if (!spill && air > .26) { spill = true; if (!waiting && state[0] === 1) waiting++; }
+        if (!spill && air > .26) { spill = true; waiting ||= state[0] === 1; }
         if (waiting && state[0] === 1) {
-          waiting--; side = -side; order = pizza(b, to, side); delivery = FLIGHT;
+          waiting = false; side = -side; order = pizza(b, to, side); delivery = FLIGHT;
           state[0] = 0; state[2] = to[0]; state[3] = to[2];
           trick(events, 'pizza', to, order ? 1 : .65);
           b.push += mass * 2.7 / dt;
@@ -98,7 +98,7 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
         }
       } else {
         if (waiting && !lift) {
-          waiting--; lift = .54;
+          waiting = false; lift = .54;
           if (grounded) trick(events, 'wheelie', car.pos);
         }
         const balance = (pressed || lift > 0) && brake < .6 && car.gear > 0;

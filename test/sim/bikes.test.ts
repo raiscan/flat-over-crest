@@ -88,3 +88,12 @@ test('a held button opens the lid once and only real deliveries count, on arriva
   expect(events.find(e => e.type === 'trick')?.pos).toEqual([9, .045, 0]);
   run(v, 160, button, events); expect(tricks(events)).toEqual(['pizza', 'delivered']);
 });
+
+test('eight quick taps are one trick kept, not eight in a row', () => {
+  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza']] as const) {
+    const v = fixture().vehicle(id), events: SimEvent[] = [];
+    for (let i = 0; i < 8; i++) { run(v, 2, { ...gas(.2), aero: true }, events); run(v, 2, gas(.2), events); }
+    const during = tricks(events).filter(w => w === what).length; events.length = 0; run(v, 720, gas(.2), events);
+    expect(during).toBe(1); expect(tricks(events).filter(w => w === what)).toHaveLength(1);
+  }
+});
