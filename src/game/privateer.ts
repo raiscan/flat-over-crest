@@ -6,6 +6,7 @@ import { TYRES, type AidStep, type Fit, type Paint, type StageSpec, type WrapId 
 import { LEVELS, ROADS, type LevelId } from '../shared/career.ts';
 import { hash32 } from '../shared/rng.ts';
 import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
+import { entries } from '../shared/privateer/field.ts';
 import { course, crossTable, due, meetingOf, richer, untilRally, weekendOf, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { SILVER, readCabinet, region, score, type Cabinet, type Region, CLASSES, CONES, EXAM, PURIST, RIVALS, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
@@ -51,7 +52,7 @@ export interface PrivateerResults {
   cup?: ReturnType<typeof score>;
   kind: Kind; id: string; name: string; cls: Class; motor: Motor;
   test: { goal: Goal; value: number; mark: number; passed: boolean; /** all four are done, just now */ licence: boolean; /** and it was a very good one: the mark for that, and whether it was reached */ best: number; fine: boolean; /** pounds from the club, for the fourth of these */ honours: number } | null;
-  rally: { road: number; roads: number; rows: Row[]; place: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
+  rally: { cars: PrivateCar[]; road: number; roads: number; rows: Row[]; place: number; over: boolean; prize: number; purist: number; /** rallies of this class finished, when this was the end of one */ signatures: number; /** pounds from the patron of the class, for the first time among the first three */ patron: number } | null;
   round: { arrived: number; dropped: number; melted: number; wage: number } | null;
   bill: Damage[];
   /** seconds added for being late out of the service park */ late: number;
@@ -330,7 +331,7 @@ export class Privateer {
       out.test = { goal: t.goal, value, mark, passed: ok, licence: !had && this.licensed(cls), best, fine, honours: !shone && this.honoured(cls) ? cls.honours : 0 }; this.note(ok ? `Passed${fine ? ' with distinction' : ''}: ${name}.${out.test.licence ? ` That makes ${an(cls.name)} licence.` : ''}` : `Failed: ${name}. The examiner was kind about it.`);
       if (out.test.honours) { out.earned = cls.honours; this.book(`My name on the ${cls.name} board of honour, in gold paint. Spelt right.`, cls.honours, 'prizes'); } this.talk(out); this.turn();
     } else {
-      const prizes = this.prizes(e.kind, e.id); e.times.push(d.time + late); e.service = null; const rows: Row[] = e.kind !== 'cross' ? table(cls, e.seed, roads, e.times) : d.table?.map(r => ({ name: r.you ? 'YOU' : r.name, who: r.you ? -1 : RIVALS.indexOf(r.name as never), time: r.time })) ?? crossTable(cls, this.seed, this.week, spec, heat ? HEAT : 4, d.time), place = 1 + rows.findIndex(r => r.who < 0), over = e.times.length === roads.length, r = out.rally = { road: e.times.length - 1, roads: roads.length, rows, place, over, prize: 0, purist: 0, signatures: this.signatures(cls), patron: 0 };
+      const prizes = this.prizes(e.kind, e.id); e.times.push(d.time + late); e.service = null; const rows: Row[] = e.kind !== 'cross' ? table(cls, e.seed, roads, e.times) : d.table?.map(r => ({ name: r.you ? 'YOU' : r.name, who: r.you ? -1 : RIVALS.indexOf(r.name as never), time: r.time })) ?? crossTable(cls, this.seed, this.week, spec, heat ? HEAT : 4, d.time), place = 1 + rows.findIndex(r => r.who < 0), over = e.times.length === roads.length, r = out.rally = { cars: entries(cls, this.seed, e.week, m.id), road: e.times.length - 1, roads: roads.length, rows, place, over, prize: 0, purist: 0, signatures: this.signatures(cls), patron: 0 };
       if (heat) e.heat = place; if (!over) { e.service = { spent: 0, done: [] }; this.save(); return out; }
       r.prize = prizes[place - 1] ?? 0; if (e.pure) r.purist = Math.max(1, Math.round(r.prize * PURIST)); out.earned = r.prize + r.purist;
       if (e.kind === 'rally') { if (place <= 3 && (this.best[cls.id] ?? 8) > 3) r.patron = cls.patron.sum; this.signed[cls.id] = r.signatures += 1; this.best[cls.id] = Math.min(place, this.best[cls.id] ?? 8); if (place === 1) this.won[cls.id] = (this.won[cls.id] ?? 0) + 1; }
