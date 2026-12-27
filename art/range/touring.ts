@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
 import { makerOf } from '../../src/shared/privateer/makers.ts';
-import { running, cockpit } from './fittings.ts';
+import { running, cockpit, type RunningGear } from './fittings.ts';
 
 export const body = 'body', paint = 'paint', black = 'trim', chrome = 'metal_bright', dark = 'metal_dark', lamps = 'lamps';
 export const sides = [-1, 1], tag = (s: number) => s < 0 ? 'L' : 'R';
@@ -14,17 +14,19 @@ const plan: UV = ([x, , z]) => [.5 + z * .189, .814 - x * .196];
 const end = (f: number): UV => ([x, y]) => [(f < 0 ? .15 : .849) + x * f * .155, (f < 0 ? .461 : .149) - (y - .16) * .15];
 const along = (p: Press) => steps(p.count(20, 12, 8), -1, 1);
 
-export interface Drawing {
+export interface Drawing extends RunningGear {
   id: CarId;
   /** From the front corner to the screen, up the front pillar and down again at the back window. */
   nose: number; screen: number; brow: number; peak: number; tail: number;
   /** Height at the belt, outline of the gutter, glass width at the gutter, rake of the last pillar. */
   waist: (z: number) => number; roof: (z: number) => number; crown: number; pillar: [number, number];
   /** B pillar, second shut line if any, sill height, running gear. */
-  jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; floor?: number; narrow?: boolean;
+  jamb: number; back?: number; base: number; gap: number; spokes: number; level?: boolean;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
+  /** A light set into the bumper does not travel with a removable bar. */
+  fog?: (car: Shell) => V; podScale?: number; podShell?: string; covers?: boolean;
   plate: string; legend: string; spare?: V; step?: number; deck?: number; boxArch?: boolean; lip?: boolean;
   finish: (p: Press, shell: Shell) => void;
 }
@@ -66,7 +68,7 @@ export class Shell {
   sides(p: Press, s: number) {
     const { d, axle, rim, spec, half } = this, { waist, base, jamb, back } = d, out = mul(X, s), uv = side(s);
     const start = max(d.screen, -axle + rim + .039), frontDoor = 'door_F' + tag(s), rearDoor = 'door_R' + tag(s);
-    const split = back ? axle - rim - .06 : jamb, slope = d.narrow ? 3.4 : 2.6;
+    const split = back ? axle - rim - .06 : jamb, level = d.level ?? d.narrow, slope = level ? 3.4 : 2.6;
     const n = p.count(24, 15, 10), line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
     const at = (z: number, v: number, y = base) => this.flank(s, z, blend(waist(z), y, v));
     const arc = (v: number) => d.boxArch ? Math.sign(v) * Math.abs(v) ** .62 : v;
@@ -84,9 +86,9 @@ export class Shell {
         // At the belt the rear door reaches over the wheel. Halfway down it has to clear the wheel arch.
         const t = name === rearDoor ? (z - jamb) / (split - jamb) : max(0, (axle + .085 - z) / (axle + .085 - split));
         const shifted = z + t * (back - split) * max(0, 1 - v * slope);
-        // Keep the shoulder level where the little rear door comes close to the wheel.
+        // Keep the shoulder level where a rear door comes close to the wheel.
         // Otherwise the two rows at the foot of the arch fold back over each other.
-        if (d.narrow && centre === axle) return this.flank(s, shifted, max(bottom, blend(waist(shifted), base, v)));
+        if (level && centre === axle) return this.flank(s, shifted, max(bottom, blend(waist(shifted), base, v)));
         return at(shifted, v, bottom);
       }, out, uv);
       if (centre === undefined) return;
@@ -305,12 +307,19 @@ export class Shell {
   }
   pod(p: Press, at: V) {
     const name = 'lamp_pod', axis = mul(Z, -1), n = p.count(20, 12, 8);
-    p.lathe(name, black, at, axis, [[-.136, .039], [-.066, .089], [0, .094]], n);
-    p.lathe(name, chrome, at, axis, [[-.009, .094], [.005, .094], [.008, .085], [.006, .081]], n);
-    p.lathe(name, 'lamp_drive', at, axis, [[0, .083], [-.019, .0001]], n);
-    p.lathe(name, 'lamp_glass', at, axis, [[.006, .085], [.014, .049], [.015, .0001]], n);
-    if (!p.lod) p.tube(name, chrome, plus(at, Z, .023), plus(at, Z, -.004), .012, 10, true);
-    p.tube(name, black, plus(at, [0, -.111, .079]), plus(at, [0, -.043, .026]), .02, 7);
+    const k = this.d.podScale ?? 1;
+    const turn = (finish: string, profile: number[][]) => p.lathe(name, finish, at, axis, profile.map(([z, r]) => [z * k, r * k]), n);
+    turn(this.d.podShell ?? black, [[-.136, .039], [-.066, .089], [0, .094]]);
+    turn(chrome, [[-.009, .094], [.005, .094], [.008, .085], [.006, .081]]);
+    if (this.d.covers) {
+      turn('lamp_drive', [[.005, .086], [.018, .082], [.021, .0001]]);
+      for (const y of [-.026, .026]) p.box(name, dark, plus(at, [0, y * k, -.022 * k]), [.148 * k, .005, .006]);
+    } else {
+      turn('lamp_drive', [[0, .083], [-.019, .0001]]);
+      turn('lamp_glass', [[.006, .085], [.014, .049], [.015, .0001]]);
+      if (!p.lod) p.tube(name, chrome, plus(at, Z, .023 * k), plus(at, Z, -.004 * k), .012 * k, 10, true);
+    }
+    p.tube(name, black, plus(at, [0, -.111 * k, .079 * k]), plus(at, [0, -.043 * k, .026 * k]), .02 * k, 7);
   }
   shadow(dir: string) {
     const p = new Press(2), { d, spec, axle, half } = this, r = spec.radius;
@@ -352,7 +361,7 @@ export async function make(d: Drawing) {
     p.write(dir + 'car' + suffix + '.glb');
   }
   shell.shadow(dir);
-  const json = { eye: spec.eye, lamps: { head: paired(d.head), drive: d.pods.flatMap(paired) }, exhaust: spec.pipes, brake: paired(d.brake) };
+  const json = { eye: spec.eye, lamps: { head: paired(d.head), drive: d.fog ? paired(d.fog(shell)) : d.pods.flatMap(paired) }, exhaust: spec.pipes, brake: paired(d.brake) };
   await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
   const badge = makerOf(d.id);
   const panel = { id: d.id, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };

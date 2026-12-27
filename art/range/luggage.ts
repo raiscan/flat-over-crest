@@ -1,20 +1,19 @@
 /** Hollbach Luggage Tag. A low five-door with a long nose and two pencil slots in each corner. */
 import { X, Z, mul, plus, steps } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
-import { bowl, enamel, podRail, rack } from './coach.ts';
+import { bowl, enamel, rack } from './coach.ts';
 
 const { sin, PI, max } = Math;
 await make({
   id: 'luggage', nose: -2.286, screen: -.767, brow: -.136, peak: 1.626, tail: 2.187,
   waist: z => .837 + .032 * z - .147 * max(0, -z - 1.276) ** 2 - .029 * max(0, z - 1.243) ** 2,
   roof: z => 1.313 - .048 * (z - .635) ** 2, crown: .61, pillar: [.254, .125],
-  jamb: .193, back: 1.038, base: .152, gap: .041, spokes: 5, vane: .058, dish: .037, rise: .047, inset: .208, seams: [.471, .515],
-  head: [.528, .6, -2.237], brake: [.591, .768, 2.108], pods: [[.158, .614, -2.419], [.362, .611, -2.402]],
+  jamb: .193, level: true, back: 1.038, base: .152, gap: .041, spokes: 5, vane: .062, dish: .052, wheelLip: chrome, rise: .047, inset: .208, seams: [.471, .515],
+  head: [.528, .6, -2.237], brake: [.591, .768, 2.108], pods: [],
   plate: 'M95  HLB', legend: '2.2 L    •    FIVE',
   finish(p, car) {
     const out = mul(Z, -1), chin = 'bumper_F';
     rack(p, car, .01, 1.514, .5, .052, .014);
-    podRail(p, car);
     const grille = (u: number, v: number, d: number) => car.nose((u - .5) * (.699 + .128 * v), .493 + v * .18, d);
     p.skin(body, chrome, 12, 4, (u, v) => grille(u, v, .012), out);
     p.skin(body, black, 12, 4, (u, v) => grille(.021 + .958 * u, .048 + .895 * v, .018), out);

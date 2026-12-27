@@ -1,11 +1,12 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { ALL_CARS, DEALER_ONLY } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
+import { FULL, lookOf } from '../../src/shared/privateer/parts.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 /** a flat box in y and z (or x and y), as eight corners would be: only its extent matters here */
@@ -69,9 +70,10 @@ test('the two needles in a raised cabin still sit on their dial faces at all thr
   }
 });
 
-test('the Cattle Grid has a continuous shoulder above both rear wheel arches', async () => {
-  for (const suffix of ['', '_lod1', '_lod2']) {
-    const nodes = parseGLB(await Bun.file(`assets/car/cattlegrid/car${suffix}.glb`).arrayBuffer());
+test('rear doors have a continuous shoulder over both wheel arches', async () => {
+  const cars = ['passe', 'curvy', 'treeline', 'boxroom', 'luggage', 'shortcrust', 'cattlegrid', 'feedbag'];
+  for (const id of cars) for (const suffix of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());
     const body = nodes.find(n => n.name === 'body')!;
     // Back-facing triangles here leave dark slits in the flank beside the door.
     const seen = new Set<number>();
@@ -79,12 +81,62 @@ test('the Cattle Grid has a continuous shoulder above both rear wheel arches', a
       for (let k = 0; k < index.length; k += 3) {
         const a = index[k] * 3, b = index[k + 1] * 3, c = index[k + 2] * 3;
         const x = p[a] + body.translation[0], y = p[a + 1] + body.translation[1], z = p[a + 2] + body.translation[2];
-        if (Math.abs(x) < .73 || y < .79 || y > 1.02 || z < .72 || z > 1.14) continue;
+        if (Math.abs(x) < .7 || y < .7 || y > 1.1 || z < .7 || z > 1.24) continue;
         const area = (p[b + 1] - p[a + 1]) * (p[c + 2] - p[a + 2]) - (p[c + 1] - p[a + 1]) * (p[b + 2] - p[a + 2]);
-        expect(area * Math.sign(x), suffix).toBeGreaterThan(-1e-7);
+        expect(area * Math.sign(x), id + suffix).toBeGreaterThan(-1e-7);
         if (area) seen.add(Math.sign(x));
       }
     }
-    expect(seen.size).toBe(2);
+    expect(seen.size, id + suffix).toBe(2);
+  }
+});
+
+test('the road car keeps its own wheel finish beside an identical works car', async () => {
+  const g = new Device(plugIn());
+  try {
+    const road = await CarModel.load(g, 'treeline'), livery = { ...CAR_SPEC.treeline.works, number: 27, wrap: 'none' } as const;
+    road.paint({ ...livery, plain: true }, 0);
+    await road.whole;
+    const works = road.twin(), at = road.names.indexOf('rim') * 8;
+    const colour = (m: CarModel) => m.materials.slice(at, at + 3);
+    try {
+      const steel = colour(road);
+      works.paint(livery, 0);
+      await works.dry();
+      expect(Math.max(...steel) - Math.min(...steel)).toBeLessThan(.05);
+      expect(colour(works)[0]).toBeGreaterThan(3 * colour(works)[2]);
+      expect(colour(road)).toEqual(steel);
+      road.paint(livery, 0);
+      expect(colour(road)).toEqual(colour(works));
+      road.paint({ ...livery, plain: true }, 0);
+      expect(colour(road)).toEqual(steel);
+    } finally { works.dispose(); road.dispose(); }
+  } finally { unplug(); }
+});
+
+test('the lights fitted in the workshop line up with real lenses at every distance', async () => {
+  const counts = { passe: 2, curvy: 2, treeline: 4, boxroom: 2, luggage: 0, tentpeg: 4, shortcrust: 4, cattlegrid: 2, foldaway: 0, feedbag: 2 };
+  for (const id of Object.keys(counts) as (keyof typeof counts)[]) {
+    const { lamps } = await Bun.file(`assets/car/${id}/car.json`).json(), pod = counts[id] > 0 && id !== 'passe';
+    expect(lamps.drive, id).toHaveLength(counts[id]);
+    expect(lookOf(id, {}).bare.includes('lamp_pod'), id).toBe(pod);
+    expect(lookOf(id, FULL).bare, id).not.toContain('lamp_pod');
+    for (const suffix of ['', '_lod1', '_lod2']) {
+      const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());
+      expect(nodes.some(n => n.name === 'lamp_pod'), id + suffix).toBe(pod);
+      const glass = nodes.flatMap(n => n.parts.filter(p => p.material === 'lamp_drive').map(p => ({ n, p })));
+      expect(glass.length > 0, id + suffix).toBe(counts[id] > 0);
+      expect(nodes.some(n => n.parts.some(p => p.material === 'lamp_head')), id + suffix).toBe(true);
+      for (const [x, y, z] of lamps.drive) {
+        let near = Infinity;
+        for (const { n, p } of glass) {
+          expect(n.name).toBe(pod ? 'lamp_pod' : 'bumper_F');
+          const a = p.position, t = n.translation;
+          for (let i = 0; i < a.length; i += 3) near = Math.min(near, Math.hypot(x - a[i] - t[0], y - a[i + 1] - t[1], z - a[i + 2] - t[2]));
+        }
+        expect(near, id + suffix).toBeLessThan(.04);
+        if (id === 'tentpeg') expect(y).toBeGreaterThan(1.9);
+      }
+    }
   }
 });

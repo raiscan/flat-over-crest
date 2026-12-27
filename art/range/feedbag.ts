@@ -8,8 +8,8 @@ await make({
   id: 'feedbag', nose: -1.973, screen: -.734, brow: -.231, peak: .956, tail: 1.988,
   waist: z => .794 + .044 * z - .055 * max(0, -z - 1.017) ** 2,
   roof: z => 1.293 - .095 * (z - .253) ** 2, crown: .564, pillar: [.338, .056],
-  jamb: .091, back: .917, base: .167, gap: .058, narrow: true, spokes: 4, rise: .038, inset: .105, seams: [.472, .558], lip: true,
-  head: [.488, .549, -1.941], brake: [.536, .648, 1.946], pods: [[.155, .598, -2.117], [.359, .598, -2.097]],
+  jamb: .091, back: .917, base: .167, gap: .058, narrow: true, spokes: 7, pressed: true, cap: true, rise: .038, inset: .105, seams: [.472, .558], lip: true,
+  head: [.488, .549, -1.941], brake: [.536, .648, 1.946], pods: [[.253, .573, -2.091]], podScale: .86,
   plate: 'B44  SRK', legend: '1.4 L    •    FOUR',
   finish(p, car) {
     const out = mul(Z, -1), chin = 'bumper_F';

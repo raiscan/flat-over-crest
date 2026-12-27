@@ -7,9 +7,9 @@ const roof = (z: number) => 1.382 - .037 * (z - .745) ** 2 + .022 * Math.tanh((z
 await make({
   id: 'passe', nose: -2.276, screen: -.905, brow: -.231, peak: 1.868, tail: 2.345,
   waist: z => .867 + .018 * z - .101 * max(0, -z - 1.318) ** 2 - .033 * max(0, z - 1.469) ** 2,
-  roof, crown: .63, pillar: [.184, .129], jamb: .188, back: 1.168, base: .199, gap: .061,
-  spokes: 10, rise: .042, inset: .162, seams: [.516, .522],
-  head: [.547, .639, -2.239], brake: [.623, .752, 2.283], pods: [[.106, .618, -2.379], [.306, .616, -2.349]],
+  roof, crown: .63, pillar: [.184, .129], jamb: .188, level: true, back: 1.168, base: .199, gap: .061,
+  spokes: 10, pressed: true, rise: .042, inset: .162, seams: [.516, .522],
+  head: [.547, .639, -2.239], brake: [.623, .752, 2.283], pods: [], fog: car => car.nose(.728, .308, .05),
   plate: 'V42  FLC', legend: '1.9 L    •    DIESEL',
   finish(p, car) {
     const front = 'bumper_F', rear = 'bumper_R', out = mul(Z, -1), { nose } = car.d;
@@ -26,7 +26,6 @@ await make({
     p.skin(front, black, steps(12, -.923, .923), 3, intake, out);
     if (p.lod < 2) for (const v of [.19, .49, .79])
       p.skin(front, dark, steps(12, -.91, .91), [0, .01], (u, t) => plus(intake(u, v), [0, t, -.01]), out);
-    p.box('lamp_pod', black, [0, .519, nose - .038], [.701, .031, .076], .013);
     // The bright strips form one line from the grille round to the boot.
     for (const f of sides) {
       const part = f < 0 ? front : rear;
@@ -50,7 +49,10 @@ await make({
         if (!p.lod) p.tube(lamps, 'lamp_reflector', centre, plus(centre, axis, .012), .013, 10, true);
       }
       p.skin(front, dark, 5, 2, (u, v) => car.nose(s * (.573 + .317 * u), .259 + .101 * v, .046), out);
-      p.skin(front, 'lamp_reflector', 5, 2, (u, v) => car.nose(s * (.615 + .226 * u), .277 + .062 * v, .05), out);
+      p.skin(front, 'lamp_drive', 5, 2, (u, v) => car.nose(s * (.615 + .226 * u), .277 + .062 * v, .05), out);
+      // Two flutes in the apron glass catch light at the ends of the bumper.
+      if (p.lod < 2) for (const u of [.677, .779])
+        p.tube(front, 'lamp_glass', car.nose(s * u, .277, .053), car.nose(s * u, .339, .053), .004, 5);
       if (!p.lod) for (let i = 0; i < 9; i++) {
         const u = s * (.568 + .034 * i);
         p.tube(lamps, 'lamp_glass', car.nose(u, .584, .042), car.nose(u, .699, .045), .005, 5);

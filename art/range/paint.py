@@ -22,7 +22,25 @@ materials = json.loads((other / 'materials.json').read_text())
 materials['needles']['needle_rpm']['full_value'] = top * 1000
 # The cabin kit's raised lettering belongs to its own car.
 del materials['paint']['textures']['normal']
-materials['rim']['base'] = [.75, .73, .66]
+# Linear colour and roughness. The bare cars with coloured competition wheels wear steel in the hall.
+wheels = {
+    'passe': ([.34, .35, .36], .43), 'curvy': ([.087, .096, .113], .29),
+    'treeline': ([.67, .36, .081], .27), 'boxroom': ([.48, .49, .52], .31),
+    'luggage': ([.53, .55, .58], .21), 'tentpeg': ([.023, .025, .026], .4),
+    'shortcrust': ([.82, .716, .514], .28), 'cattlegrid': ([.023, .067, .044], .42),
+    'foldaway': ([.554, .58, .615], .22), 'feedbag': ([.265, .276, .284], .44),
+}
+rim = materials['rim']
+rim['base'] = [.75, .73, .66]
+if car['id'] in wheels:
+    rim['base'], rim['roughness'] = wheels[car['id']]
+    del rim['note']
+if car['id'] in ('treeline', 'cattlegrid', 'shortcrust'):
+    rim['road'] = [.326, .337, .352]
+if car['id'] in ('curvy', 'feedbag'):
+    lamp = materials['lamp_drive']
+    lamp['base'] = [.98, .641, .021] if car['id'] == 'curvy' else [1, .535, .012]
+    lamp['emissive'] = lamp['base']
 materials['cage']['base'] = [.7, .7, .68]
 materials['plate'] = dict(textures=dict(color='dash_col.webp'), roughness=.48)
 (here / 'materials.json').write_text(json.dumps(materials, indent=1))

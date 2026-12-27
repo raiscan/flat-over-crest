@@ -8,8 +8,8 @@ await make({
   id: 'cattlegrid', nose: -1.886, screen: -.838, brow: -.437, peak: 1.459, tail: 1.746,
   waist: z => .984 + .055 * z - .156 * max(0, -z - 1.191) ** 2,
   roof: z => 1.509 - .039 * (z - .526) ** 2, crown: .619, pillar: [.154, .112],
-  jamb: .109, back: .907, base: .222, gap: .071, floor: 3.212, narrow: true, spokes: 5, rise: .044, inset: .116, seams: [.552, .611], cladding: true,
-  head: [.354, .715, -1.899], brake: [.602, .944, 1.677], pods: [[.133, .643, -2.037], [.607, .641, -1.996]],
+  jamb: .109, back: .907, base: .222, gap: .071, floor: 3.212, narrow: true, spokes: 8, pressed: true, rise: .044, inset: .116, seams: [.552, .611], cladding: true,
+  head: [.354, .715, -1.899], brake: [.602, .944, 1.677], pods: [[.143, .664, -2.037]],
   plate: 'LA17  EWE', legend: 'TWIN    •    4×4',
   finish(p, car) {
     const out = mul(Z, -1), chin = 'bumper_F';

@@ -44,7 +44,7 @@ export function band(p: Press, car: Shell, y: number, h: number, colour: string,
 }
 
 export function podRail(p: Press, car: Shell) {
-  const [x, y, z] = car.d.pods[0];
-  p.box('lamp_pod', black, [0, y - .092, z + .072], [2 * (car.d.pods.at(-1)![0] + .068), .032, .092], p.lod ? 0 : .012);
-  for (const s of sides) p.tube('lamp_pod', dark, [s * x, y - .095, z + .076], [s * x, y - .134, z + .21], .017, 6);
+  const [x, y, z] = car.d.pods[0], k = car.d.podScale ?? 1;
+  p.box('lamp_pod', black, [0, y - .092 * k, z + .072 * k], [2 * (car.d.pods.at(-1)![0] + .068), .032, .092], p.lod ? 0 : .012);
+  for (const s of sides) p.tube('lamp_pod', dark, [s * x, y - .095 * k, z + .076 * k], [s * x, y - .134, z + .21], .017, 6);
 }

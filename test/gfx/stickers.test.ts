@@ -114,7 +114,7 @@ for (const id of ['chaperone', 'blur', 'passe', 'curvy', 'feedbag', 'foldaway', 
   }
 });
 
-for (const id of ['treeline', 'feedbag', 'foldaway', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom'] as const) test(`${id}: the extra lights leave the registration legible`, async () => {
+for (const id of ['treeline', 'feedbag', 'curvy', 'cattlegrid', 'shortcrust', 'tentpeg', 'boxroom'] as const) test(`${id}: the extra lights leave the registration legible`, async () => {
   for (const file of ['car', 'car_lod1', 'car_lod2']) {
     const nodes = parseGLB(await Bun.file(DIR + id + '/' + file + '.glb').arrayBuffer());
     const bumper = nodes.find(n => n.name === 'bumper_F')!, plate = bumper.parts.find(p => p.material === 'plate')!;

@@ -8,8 +8,8 @@ await make({
   id: 'boxroom', nose: -2.257, screen: -.807, brow: -.312, peak: 1.125, deck: 1.526, tail: 2.464,
   waist: z => .882 + .012 * z - .055 * max(0, -z - .98) - .01 * max(0, z - 1.58),
   roof: z => 1.356 - .044 * (z - .473) ** 2, crown: .633, pillar: [.283, .17],
-  jamb: .224, back: 1.148, base: .188, gap: .053, spokes: 4, vane: .077, rise: .025, inset: .102, seams: [.542, .524],
-  head: [.53, .667, -2.248], brake: [.652, .784, 2.438], pods: [[.16, .676, -2.397], [.372, .676, -2.383]],
+  jamb: .224, level: true, back: 1.148, base: .188, gap: .053, spokes: 4, wheelFace: dark, vane: .077, rise: .025, inset: .102, seams: [.542, .524],
+  head: [.53, .667, -2.248], brake: [.652, .784, 2.438], pods: [[.262, .686, -2.416]], podScale: 1.22,
   plate: 'E98  NRB', legend: '2.3    •    TURBO',
   finish(p, car) {
     const out = mul(Z, -1), bars = steps(p.count(14, 8, 6), -.434, .434);
