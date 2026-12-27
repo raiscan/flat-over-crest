@@ -2,11 +2,13 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import type { Ctx } from '../../src/ui/core.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { STAGES } from '../../src/stage/stages.ts';
 import type { HudFrame } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
 
-import { CARS, CAR_SPEC, limitOf } from '../../src/contracts.ts';
+import { Surface, ALL_CARS, CAR_SPEC, limitOf } from '../../src/contracts.ts';
 import { asBuilt, fraction, topOf, yearOf } from '../../src/ui/hud/scales.ts';
 
 function panel() {
@@ -41,7 +43,7 @@ test('the power meter crosses zero when the car gives some back, even with the p
 
 test('every car has an age, a working gear display and room on the dial beyond its limiter', () => {
   const { hud, see } = panel();
-  for (const id of CARS) {
+  for (const id of ALL_CARS) {
     expect(yearOf(id)).toBeWithin(1900, 2100);
     hud.setCar(id);
     for (const real of [false, true]) {
@@ -58,4 +60,44 @@ test('every car has an age, a working gear display and room on the dial beyond i
   expect(asBuilt('cabbage')).toBe('square');
   expect(asBuilt('twostep')).toBe('screen');
   expect(asBuilt('peregrine')).toBe('works');
+});
+
+
+test('the trip keeps turning on the way back and the distance returns to the previous split', () => {
+  const { hud, see } = panel(), el = hud.el as unknown as El;
+  hud.setUnits('kmh');
+  hud.begin({ spec: STAGES[0], notes: [], ghost: false, record: null,
+    preview: { length: 1000, xz: new Float32Array(6), y: new Float32Array([0, 1, 0]), surfaces: [], medals: { gold: 30, silver: 50, bronze: 80 }, splits: [300, 700] } });
+  const car = vehicleState(); car.s = 200;
+  see({ s: 280, trip: 340, others: [{ car }] });
+  expect(el.querySelector('.next')!.textContent).toBe('Trip 0.34 kmSplit 1  20 m');
+  const dots = () => el.querySelectorAll('.other').filter(e => !e.hidden);
+  expect(dots()).toHaveLength(1);
+  const first = dots()[0].style.transform;
+  car.s = 450;
+  see({ s: 300, trip: 360 });
+  expect(dots()[0].style.transform).not.toBe(first);
+  expect(el.querySelector('.next')!.textContent).toContain('Split 2  400 m');
+  see({ s: 249, trip: 411 });
+  expect(el.querySelector('.next')!.textContent).toBe('Trip 0.41 kmSplit 1  60 m');
+  hud.setUnits('mph');
+  see({ s: 900, trip: 1080 });
+  expect(el.querySelector('.next')!.textContent).toBe('Trip 0.67 miFinish  110 yd');
+});
+
+test('a brief intervention lights a lamp, an enabled aid on its own does not', () => {
+  const { hud, see } = panel(), el = hud.el as unknown as El, pose = vehicleState();
+  const names = () => el.querySelectorAll('.tells span').filter(e => !e.hidden).map(e => (e as unknown as HTMLElement).title);
+  const aids = { kw: 0, abs: false, tc: false, stability: false };
+  see({ pose, aids });
+  expect(names()).toEqual([]);
+  aids.abs = true; pose.handbrake = 1;
+  see({ time: 5 });
+  expect(names()).toEqual(['Handbrake', 'ABS']);
+  pose.handbrake = 0; aids.abs = false;
+  see({ time: 5.1 }); expect(names()).toEqual(['ABS']);
+  pose.wheels[2].surface = Surface.Ice; pose.wheels[2].contact = true;
+  see({ time: 5.3, lamps: true }); expect(names()).toEqual(['Ice or snow', 'Lamps']);
+  pose.wheels[2].contact = false;
+  see({ lamps: false }); expect(names()).toEqual([]);
 });

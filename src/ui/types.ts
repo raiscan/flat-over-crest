@@ -33,14 +33,14 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound,
+  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
 import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
 import type { RwcResults } from '../shared/rwc.ts';
-import type { Bench } from '../sim/workshop.ts';
+import type { Bench, Strain } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
 
@@ -122,7 +122,7 @@ export interface StageRecord {
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
   /** The car at the start. A different car selected during a pause waits until the next run. */
-  dials?: { car: CarId; top: number; high: number; red: number; night: boolean; out: number; back: number; odometer?: number; running?: number };
+  dials?: { car: CarId; top: number; high: number; red: number; night: boolean; out: number; back: number; blown: boolean; odometer?: number; running?: number };
   spec: StageSpec;
   preview: StagePreview;
   notes: PaceNote[];
@@ -197,6 +197,9 @@ export interface HudFrame {
   cockpit?: boolean;
   /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
   trip?: number;
+  /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
+  pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
+  others?: readonly { readonly car: VehicleState }[];
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
   fan?: number;
   /** stage time in seconds, penalties included; 0 before the start */

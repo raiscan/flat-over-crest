@@ -12,11 +12,12 @@ import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
 import { MILE } from '../shared/privateer/motor.ts';
+import { Signals, SIGNAL_CSS } from './hud/signals.ts';
 import { FACE_CSS, Instruments } from './hud/face.ts';
 import { chosen, type Choice, powerScale, revScale, topOf } from './hud/scales.ts';
 import { Profile } from './route.ts';
 
-export const HUD_CSS = FACE_CSS + css`
+export const HUD_CSS = FACE_CSS + SIGNAL_CSS + css`
 .foc-hud { position: absolute; inset: 0; pointer-events: none; contain: layout style; transition: opacity .3s ease; opacity: 0; }
 .foc-hud.is-in { opacity: 1; }
 .foc-hud.is-hidden { opacity: 0 !important; }
@@ -57,6 +58,14 @@ export const HUD_CSS = FACE_CSS + css`
 .foc-prog .ghost { position: absolute; left: -6u; top: -6u; width: 12u; height: 12u; border-radius: 50%; border: 2.5u solid var(--ink); background: var(--night); will-change: transform; display: none; }
 .foc-prog .ghost.rival { left: -8u; top: -8u; width: 16u; height: 16u; border-color: #111; background: #6cc4ff; }
 
+.foc-prog .next { position: absolute; top: 120u; left: 20u; right: 20u; display: flex; justify-content: space-between; border-top: 1u solid #ffffff44; padding-top: 8u; font: 600 23u/1 'FOC Cond', sans-serif; font-variant-numeric: tabular-nums; }
+.foc-prog .next b { font-weight: 600; color: var(--sig); }
+.foc-prog .other { position: absolute; left: -6u; top: -6u; width: 12u; height: 12u; border: 2u solid #06121d; border-radius: 50%; background: #83dbff; }
+.foc-hud .foc-prog { height: 165u; }
+.foc.touching .foc-prog { height: 122u; }
+.foc.touching .foc-prog .strip { top: 43u; height: 35u; }
+.foc.touching .foc-prog .next { top: 83u; }
+
 /* ---- pace notes: the road ahead as three signs, the nearest one biggest */
 .foc-notes { position: absolute; left: calc(50% - 96u); top: 0; width: 0; height: 0; }
 .foc-note-cell { position: absolute; left: -105u; top: 0; width: 210u; height: 262u; transform-origin: 50% 0; will-change: transform, opacity;
@@ -80,7 +89,7 @@ export const HUD_CSS = FACE_CSS + css`
 /* ---- speed, gear, revs */
 .foc-dash { position: absolute; right: 0; bottom: 0; width: 464u; height: 236u; contain: layout paint style; }
 .foc-hud.cabin .foc-dash { transform: scale(.81); transform-origin: right bottom; }
-.foc-hud.cabin .foc-fan { bottom: 198u; }
+.foc-hud.cabin .foc-fan { bottom: 247u; }
 
 /* ---- messages */
 .foc-msg { position: absolute; left: 50%; top: 58%; transform: translate(-50%, 12u); opacity: 0; transition: opacity .25s ease, transform .3s var(--ease);
@@ -98,7 +107,7 @@ export const HUD_CSS = FACE_CSS + css`
 .foc-hint > .foc-ico { width: 28u; height: 28u; color: var(--sig); }
 
 /* ---- start lights */
-.foc-lights { position: absolute; left: 50%; top: 250u; transform: translate(-50%, 0); opacity: 0; transition: opacity .5s ease; padding: 16u 24u 14u; text-align: center; } /* right under the pace notes: the road stays free */
+.foc-lights { position: absolute; left: 50%; top: 286u; transform: translate(-50%, 0); opacity: 0; transition: opacity .5s ease; padding: 16u 24u 14u; text-align: center; } /* right under the pace notes: the road stays free */
 .foc-lights.is-in { opacity: 1; }
 .foc-lights .lamps { display: flex; gap: 14u; }
 .foc-lights .lamp { width: 50u; height: 50u; border-radius: 50%; border: 3u solid rgba(243,240,232,.5); background: rgba(243,240,232,.06); transition: background .12s, border-color .12s, box-shadow .12s; }
@@ -107,7 +116,7 @@ export const HUD_CSS = FACE_CSS + css`
 .foc-lights .word { font: 600 32u/1 'FOC Cond', sans-serif; letter-spacing: .3em; text-indent: .3em; text-transform: uppercase; margin-top: 13u; height: 32u; }
 
 /* ---- the dial of the fans, over the speed: how strong, in a number and in four steps */
-.foc-fan { position: absolute; right: 0; bottom: 244u; width: 236u; height: 96u; display: none; } .foc-fan.on { display: block; }
+.foc-fan { position: absolute; right: 0; bottom: 293u; width: 236u; height: 96u; display: none; } .foc-fan.on { display: block; }
 .foc-fan .blades { position: absolute; left: 14u; top: 14u; width: 68u; height: 68u; color: var(--good); } .foc-fan .spin { transform-origin: 50% 50%; animation: foc-whirl var(--turn, .5s) linear infinite; }
 .foc-fan b { position: absolute; left: 96u; top: 12u; font: 700 52u/1 'FOC Cond', sans-serif; } .foc-fan .foc-key { position: absolute; right: 14u; top: 16u; }
 .foc-fan .steps { position: absolute; left: 98u; right: 16u; bottom: 14u; height: 12u; display: flex; gap: 6u; } .foc-fan .steps i { flex: 1; background: rgba(243,240,232,.2); } .foc-fan .steps i.lit { background: var(--good); }
@@ -115,6 +124,7 @@ export const HUD_CSS = FACE_CSS + css`
 @keyframes foc-whirl { to { transform: rotate(360deg); } } @media (prefers-reduced-motion: reduce) { .foc-fan .spin { animation: none; } }
 
 /* ---- phones: smaller blocks, same places */
+.foc.compact .foc-lights { top: 214u; transform: translate(-50%, 0) scale(.7); transform-origin: top; }
 .foc.compact .foc-note-cell { transform-origin: 50% 0; }
 .foc.compact .foc-notes { transform: scale(.74); }
 .foc.compact .foc-clock, .foc.compact .foc-split, .foc.compact .foc-pen { transform-origin: 0 0; }
@@ -122,11 +132,17 @@ export const HUD_CSS = FACE_CSS + css`
 /* ---- touch: thumbs own the bottom corners, so speed and gear move up under the clock */
 .foc.touching .foc-hud .foc-dash { left: 0; right: auto; bottom: auto; top: 132u; transform: scale(.755); transform-origin: 0 0; }
 .foc.touching .foc-fan { left: 364u; right: auto; bottom: auto; top: 132u; transform: scale(.875); transform-origin: 0 0; }
-.foc.touching .foc-split { top: 320u; }
-.foc.touching .foc-pen { top: 390u; }
+.foc.touching .foc-split { top: 364u; }
+.foc.touching .foc-pen { top: 434u; }
 .foc.touching .foc-hint { display: none; }
 .foc.touching .foc-msg { top: 46%; }
 .foc.touching .foc-msg.reset { top: 58%; }
+.foc.compact.touching .foc-split, .foc.compact.touching .foc-pen { transform: scale(.79); transform-origin: top left; }
+.foc.compact.touching .foc-split { top: 358u; }
+.foc.compact.touching .foc-pen { top: 410u; }
+.foc.compact.touching .foc-fan { top: 315u; left: 364u; transform: scale(.66); }
+.foc.compact .foc-msg.reset { font-size: 24u; }
+.foc.compact .foc-prog .next { font-size: 20u; }
 `;
 
 const DIGIT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -188,6 +204,14 @@ export class Hud {
   private done = h('div', 'done');
   private me = h('div', 'me');
   private ghost = h('div', 'ghost');
+  private signals = new Signals();
+  private next = document.createTextNode('');
+  private tripText = document.createTextNode('');
+  private splits: number[] = [];
+  private lTrip = -1; private lNext = -1; private lAt = -1;
+  private dots = Array.from({ length: 4 }, () => h('div', 'other'));
+  private lDots = [-1, -1, -1, -1];
+  private moves: string[] = [];
   private distText = document.createTextNode('');
   private strip = h('div', 'strip');
   // notes
@@ -223,9 +247,10 @@ export class Hud {
     this.gap.appendChild(h('span', 'foc-label', this.gapWho)); this.gap.appendChild(gapB);
     this.split.appendChild(h('span', 'foc-label', this.splitK)); this.split.appendChild(h('span', 'd', this.splitD));
     this.pen.appendChild(h('span', 'foc-label', this.penK)); this.pen.appendChild(h('span', 'd', this.penD));
-    this.strip.appendChild(this.profile.el); this.strip.appendChild(this.done); this.strip.appendChild(this.ghost); this.strip.appendChild(this.me);
+    this.strip.appendChild(this.profile.el); this.strip.appendChild(this.done); this.strip.append(...this.dots, this.ghost); this.strip.appendChild(this.me);
     const dist = h('b', ''); dist.appendChild(this.distText);
-    const prog = h('div', 'foc-prog foc-plate-d', h('div', 'row', h('span', 'foc-label', 'To go'), h('span', 'foc-label', dist)), this.strip);
+    const prog = h('div', 'foc-prog foc-plate-d', h('div', 'row', h('span', 'foc-label', 'To go'), h('span', 'foc-label', dist)), this.strip,
+      h('div', 'next', h('span', '', this.tripText), h('b', '', this.next)));
     const strength = h('b', ''); strength.appendChild(this.fanText); this.fan.append(fanBlades(), strength, this.fanKey, h('div', 'steps', ...this.fanSteps));
     const lamps = h('div', 'lamps');
     for (let i = 0; i < 5; i++) { const l = h('div', 'lamp'); this.lamps.push(l); lamps.appendChild(l); }
@@ -233,9 +258,9 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: string, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', h('span', 'foc-label', label), b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big('Place', this.placeText, this.ofText), big('Lap', this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.field, clock, this.split, this.pen, prog, this.notesEl, this.dash, this.fan, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.field, clock, this.split, this.pen, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
-    this.drawPrompts();
+    this.signals.begin(false); this.drawPrompts();
   }
 
   /** prompts inside the HUD name keys, so they are redrawn when the device changes */
@@ -257,7 +282,7 @@ export class Hud {
   }
   setCar(car: CarId): void { if (car !== this.car) { this.car = car; this.face = undefined; } }
   setUnits(units: 'mph' | 'kmh'): void {
-    if (units !== this.units) { this.units = units; this.face = undefined; this.lDist = -1; }
+    if (units !== this.units) { this.units = units; this.face = undefined; this.lTrip = this.lNext = this.lDist = -1; }
   }
 
   private fit(max = 0, red = 0): Instruments {
@@ -270,14 +295,16 @@ export class Hud {
 
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
-    this.dials = info.dials; this.fit();
+    this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
+    this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
+    for (const dot of this.dots) dot.hidden = true;
     this.notes = info.notes;
     this.length = Math.max(1, info.preview.length);
     this.profile.draw(info.preview);
     clear(this.notesEl);
     this.cells = new Array<NoteCell | null>(this.notes.length).fill(null);
     this.noteIdx = -1;
-    this.lSec = this.lTenth = this.lProg = this.lDist = this.lLight = -1;
+    this.lSec = this.lTenth = this.lProg = this.lDist = this.lLight = -1; this.lRace = -1;
     this.lGhost = -2;
     this.ghost.style.display = this.gap.style.display = info.ghost || info.rival || info.against ? 'block' : 'none';
     this.gapWho.data = info.rival ? 'Player 2' : info.against ?? 'Ghost'; toggle(this.ghost, 'rival', !!(info.rival || info.against));
@@ -290,7 +317,11 @@ export class Hud {
   measure(): void {
     const r = this.strip.getBoundingClientRect();
     if (r.width > 0) { this.stripW = r.width; this.stripH = r.height; }
-    this.lProg = -1; this.lGhost = -2;
+    this.lProg = -1; this.lGhost = -2; this.lDots.fill(-1);
+    for (let i = 0; i <= 400; i++) {
+      const x = i / 400, y = this.stripH * (.94 - this.profile.heightAt(x) * .88);
+      this.moves[i] = `translate(${(x * this.stripW).toFixed(1)}px,${y.toFixed(1)}px)`;
+    }
   }
 
   private cell(i: number): NoteCell | null {
@@ -347,6 +378,7 @@ export class Hud {
     const reading = face.spec.counter === 'HOURS' ? hours : ((this.dials?.odometer ?? 0) + (f.trip ?? Math.max(0, f.s))) / (this.units === 'mph' ? MILE : 1000);
     face.show(f.speed, f.gear, f.kw ?? (f.power === undefined ? f.rpm : f.power * (f.power < 0 ? -face.spec.scale.low : face.spec.scale.high)), f.shiftLight, t, reading, hours);
     if (this.cabin !== !!f.cockpit) { this.cabin = !!f.cockpit; toggle(this.el, 'cabin', this.cabin); }
+    this.signals.show(f);
     const fan = f.fan === undefined ? -1 : Math.round(f.fan * 10);
     if (fan !== this.lFan) { // -1 none, 0 off, 7 to 10
       this.lFan = fan; toggle(this.fan, 'on', fan >= 0); toggle(this.fan, 'off', fan === 0); this.fanText.data = fan > 0 ? String(fan * 10) : 'Off'; this.fanSteps.forEach((e, i) => toggle(e, 'lit', fan >= 7 + i)); this.fan.style.setProperty('--turn', `${(4 / Math.max(fan, 1)).toFixed(2)}s`);
@@ -359,8 +391,7 @@ export class Hud {
       this.lProg = pq;
       const x = pq / 400;
       this.done.style.transform = 'scaleX(' + x + ')';
-      const y = this.stripH * (1 - 0.06 - this.profile.heightAt(x) * 0.88);
-      this.me.style.transform = 'translate(' + (x * this.stripW).toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+      this.me.style.transform = this.moves[pq];
     }
     const left = this.length - f.s;
     const dq = Math.round((left < 0 ? 0 : left) / (this.units === 'mph' ? 160.9344 : 100));
@@ -370,9 +401,22 @@ export class Hud {
       const gq = Math.round(gf * 400);
       if (gq !== this.lGhost) {
         this.lGhost = gq;
-        const x = gq / 400, y = this.stripH * (1 - 0.06 - this.profile.heightAt(x) * 0.88);
-        this.ghost.style.transform = 'translate(' + (x * this.stripW).toFixed(1) + 'px,' + y.toFixed(1) + 'px)';
+        this.ghost.style.transform = this.moves[gq];
       }
+    }
+
+    const mph = this.units === 'mph', trip = Math.floor((f.trip ?? Math.max(0, f.s)) / (mph ? MILE : 1000) * 100);
+    if (trip !== this.lTrip) { this.lTrip = trip; this.tripText.data = 'Trip ' + (trip / 100).toFixed(2) + (mph ? ' mi' : ' km'); }
+    let at = 0;
+    while (at < this.splits.length && f.s >= this.splits[at]) at++;
+    const to = Math.max(0, Math.ceil(((this.splits[at] ?? this.length) - f.s) / (mph ? 9.144 : 10)));
+    if (at !== this.lAt || to !== this.lNext) {
+      this.lAt = at; this.lNext = to;
+      this.next.data = (at === this.splits.length ? 'Finish' : f.race ? 'Line' : 'Split ' + (at + 1)) + '  ' + to * 10 + (mph ? ' yd' : ' m');
+    }
+    if (f.others) for (let i = 0; i < f.others.length; i++) {
+      const q = Math.max(0, Math.min(400, Math.round(400 * f.others[i].car.s / this.length)));
+      if (this.lDots[i] !== q) { const dot = this.dots[i]; if (dot.hidden) dot.hidden = false; dot.style.transform = this.moves[q]; this.lDots[i] = q; }
     }
 
     // ---- pace notes: the current one is the first whose middle is still ahead
