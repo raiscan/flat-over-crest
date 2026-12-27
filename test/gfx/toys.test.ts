@@ -3,7 +3,10 @@ import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
 import { endOfCord, finale, lip } from '../../src/gfx/opening/actor.ts';
 import { drive, pip } from '../../src/gfx/opening/drive.ts';
 import { Pose } from '../../src/gfx/opening/motion.ts';
-import { SCALE } from '../../src/gfx/opening/score.ts';
+import { buildWorks } from '../../src/gfx/opening/works.ts';
+import { lamp } from '../../src/gfx/opening/works/lamp.ts';
+import { heat } from '../../src/gfx/opening/bulb.ts';
+import { SCALE, LAMP } from '../../src/gfx/opening/score.ts';
 
 test('the lift carries both samples and the tyres roll the length of the ramp', () => {
   const now = new Pose().shift(0,.15,0), before = new Pose().shift(0,.2,0);
@@ -30,4 +33,21 @@ test('the last bite grips the line through the click, even after a seek', () => 
   }
   expect(end(94.5)[1]).toBeLessThan(height-.055);
   expect(end(94.4)[1]).toBeGreaterThan(end(94.5)[1]);
+});
+test('three pairs of bearings share their axles and the latch arrests the three rings', () => {
+  const { k, motion } = buildWorks([lamp()],false);
+  const [a,b,c] = ['tachometer','brake disc','steering wheel'].map(name => motion.pair(k.names.indexOf(name))[0]);
+  for (const t of [1.5,3.78,6.9,48.44,50.44,87.82,88.5]) {
+    motion.sample(t);
+    for (const [p,q,h] of [[a,b,[1.39,0,0]],[b,c,[0,1.083,0]]] as const) {
+      const x = LAMP[0]+h[0], y = LAMP[1]+h[1], z = LAMP[2];
+      const u = p.point(x,y,z,[0,0,0]), v = q.point(x,y,z,[0,0,0]);
+      for (let j=0;j<3;j++) expect(u[j]).toBeCloseTo(v[j],5);
+    }
+  }
+  for (const p of [a,b,c]) expect(p.row).toEqual(new Pose().row);
+  expect(heat(1.49)).toBe(0);
+  expect(heat(1.61)).toBeLessThan(heat(2.3));
+  expect(heat(94.49)).toBe(1);
+  expect(heat(94.5)).toBe(0);
 });

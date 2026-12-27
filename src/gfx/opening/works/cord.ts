@@ -13,26 +13,27 @@ function braid(k: Bench) {
   // Two colours of thread in three strands.
   for (let i=0; i<3; i++) {
     let prev = 0;
-    for (let j=0; j<=364; j++) {
-      const a = tau*(i/3+j/9.1), y = h*j/364;
+    for (let j=0; j<=115; j++) {
+      const y = j<61 ? j*.013 : .78+(h-.78)*(j-60)/55;
+      const a = tau*(i/3+Math.min(y,.78)*11+Math.max(0,y-.78)*3.8);
       let v = 0;
-      for (let m=0; m<6; m++) {
-        const b = a+tau*m/6;
+      for (let m=0; m<4; m++) {
+        const b = a+tau*m/4;
         v = k.vertex(.005*cos(a)+.006*cos(b),y,.005*sin(a)+.006*sin(b),i===1?0xbe823e:milk);
         if (j && m) k.face(prev+m-1,v-1,v,prev+m);
       }
-      if (j) k.face(prev+5,v,v-5,prev);
-      prev = v-5;
+      if (j) k.face(prev+3,v,v-3,prev);
+      prev = v-3;
     }
   }
 }
 function toggle(k: Bench) {
   // A turned brass acorn and a small knot that catches between the teeth.
-  k.cylinder(0,-.082,0,.05,.039,GOLD,24,.024);
-  k.cylinder(0,-.105,0,.054,.024,green,24,.05);
+  k.cylinder(0,-.082,0,.05,.039,GOLD,k.small?10:20,.024);
+  k.cylinder(0,-.105,0,.054,.024,green,k.small?10:20,.05);
   k.cylinder(0,-.11,0,.056,.008,GOLD);
-  k.cylinder(0,-.124,0,.026,.015,GOLD,24,.05);
-  k.cylinder(0,-.045,0,.03,.014,GOLD,24,.022);
+  k.cylinder(0,-.124,0,.026,.015,GOLD,k.small?10:20,.05);
+  k.cylinder(0,-.045,0,.03,.014,GOLD,k.small?10:20,.022);
   k.cylinder(0,-.06,0,.009,.062,milk,8);
   k.cylinder(0,-.009,0,.014,.016,milk,10);
   k.cylinder(0,-.136,0,.008,.013,garnet,16,.021);
@@ -43,11 +44,12 @@ function toggle(k: Bench) {
 }
 function pan(k: Bench) {
   const [x,y,z] = perch;
+  const n = k.small?12:28;
   k.at(x,y,z,'y',0,()=>{
-    k.cylinder(0,-.075,0,.172,.038,OAK,48,.276);
-    k.cylinder(0,-.049,0,.279,.031,green,48);
-    k.cylinder(0,-.023,0,.285,.013,GOLD,48);
-    k.cylinder(0,-.01,0,.265,.011,felt(0x49694b),48);
+    k.cylinder(0,-.075,0,.172,.038,OAK,n,.276);
+    k.cylinder(0,-.049,0,.279,.031,green,n);
+    k.cylinder(0,-.023,0,.285,.013,GOLD,n);
+    k.cylinder(0,-.01,0,.265,.011,felt(0x49694b),n);
     k.cylinder(0,-.124,0,.048,.051,GOLD,20,.085);
     k.rod([0,-.097,0],[.37,-.097,0],.032,BLUE);
     k.cylinder(.375,-.122,0,.052,.23,GOLD);
