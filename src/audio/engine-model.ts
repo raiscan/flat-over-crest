@@ -133,6 +133,14 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     edge: 0.75, shrink: 0.45, howl: [150, 52, 0.8, 0.45], rasp: 1.5,
     whistle: [260, 1750, 0.05, 420, 1100], surge: [1.5, 21, 7.5, 1.15], antilag: [0.62, 7, 0.8], bang: 0.85, level: 1.02,
   },
+  // Five cylinders fire into one collector. A long silencer softens the high notes, but it still tells the five apart.
+  luggage: {
+    ...vesper, cylinders: 5, runners: [1.685, 1.371, 1.452, 1.756, 1.55], transmission: [1.49, .805, .778, .75, .737],
+    pulseMs: 5.68, pressureScale: 1.07, riseMs: .251, decayMs: .936, reboundMs: 1.9, pipeMs: 5.51, shellMs: 2.36,
+    pipeReflect: .468, collectorDamping: .655, intake: .685, jitter: 65, roughness: .119, mesh: .86, bass: .18,
+    edge: .318, shrink: .415, howl: [330, 45, .728, .4], rasp: 1.39, whistle: [410, 2340, .047, 260, 855],
+    surge: [1.15, 25, 4.5, .87], valve: [1.29, 1920, .34], spoolMs: 94, bang: .52, level: .824,
+  },
   // A flat four breathing through pipes of very different length.
   fubuki: {
     // Fires 1-3-2-4: two through short pipes on the right, then two through long ones from the left. That is the burble.

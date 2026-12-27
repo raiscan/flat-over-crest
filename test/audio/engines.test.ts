@@ -20,12 +20,12 @@ describe('every engine sounds like its layout', () => {
     }
   });
 
-  test('the five in a row howls at two and a half times the crank, with neighbours that make it warble', () => {
-    for (const rpm of [3000, 4000, 5000, 6000, 7000]) for (const throttle of [0, 1]) {
-      const heard = orders('bock', rpm, throttle), howl = Math.max(at(heard, 2.5), at(heard, 5));
-      for (let i = 0; i < heard.length; i++) if ((i + 1) % 5) expect(howl - heard[i], `${rpm} ${(i + 1) / 2}`).toBeGreaterThan(5);
-      expect(at(heard, 2.5), `${rpm}`).toBeGreaterThan(-3);
-      expect(Math.max(at(heard, 2), at(heard, 3)), `${rpm}`).toBeGreaterThan(-20);
+  test('both fives howl at two and a half times the crank, with neighbours that make them warble', () => {
+    for (const id of ['bock', 'luggage'] as const) for (const rpm of [3000, 4000, 5000, 6000, 7000]) for (const throttle of [0, 1]) {
+      const heard = orders(id, rpm, throttle), howl = Math.max(at(heard, 2.5), at(heard, 5));
+      for (let i = 0; i < heard.length; i++) if ((i + 1) % 5) expect(howl - heard[i], `${id} ${rpm} ${(i + 1) / 2}`).toBeGreaterThan(5);
+      expect(at(heard, 2.5), `${id} ${rpm}`).toBeGreaterThan(-3);
+      expect(Math.max(at(heard, 2), at(heard, 3)), `${id} ${rpm}`).toBeGreaterThan(-20);
     }
   });
 

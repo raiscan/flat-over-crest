@@ -321,6 +321,26 @@ const changes: Record<CarId, Changes> = {
       drive: { shiftUp: 7650, shiftDown: 5100, speeds: [46, 64, 82, 105, 134, 169, 212], torque: [65, 110, 150, 230, 350, 460, 478, 462, 425, 270, 120], turboShare: .6, boostStart: 2600, boostFull: 4400, spool: 2.6, rearShare: .5, flywheel: .1 },
     },
   },
+  // A long five in front of the axle. It will run wide under brakes and pull hard once the blower has caught up.
+  luggage: {
+    chassis: {
+      mass: 1470, front: .606, cg: .467, belly: .163, yawInertia: 2118, pitchInertia: 1944, rollInertia: 652,
+      spring: 41300, compression: 3600, rebound: 5180, antiRollFront: 13200, antiRollRear: 9810, droop: .12, bump: .11,
+      bumpRate: 205000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .526, downforce: .336,
+    },
+    drive: {
+      idle: 1030, launch: 4650, resume: 7350, shiftUp: 7110, shiftDown: 4160, shiftTime: .125,
+      speeds: [48, 67, 98, 125, 155, 188, 231], torque: [121, 196, 253, 399, 506, 513, 462, 385, 298],
+      turboShare: .552, boostStart: 2170, boostFull: 3450, spool: 3.86, engineBrake: 58, blip: 5200,
+      rearShare: .5, centreLock: 22, axleLock: 13, inertia: 3.32, brake: 21200, frontBias: .637, handbrake: 13500,
+    },
+    tyres: { traction: 1.13, frontGrip: 1.024, rearGrip: 1.039 },
+    steering: { rate: 3.76, lock: .583 }, driver: { throttleGain: .416, braking: .605, brakePreview: .347 },
+    real: {
+      chassis: { front: .617 }, tyres: { loadSensitivity: .18, frontGrip: 1.043, rearGrip: 1.02 },
+      drive: { torque: [100, 163, 244, 396, 474, 475, 435, 362, 262], flywheel: .124 },
+    },
+  },
   // A flat engine sits low: little roll, an easy slide.
   fubuki: {
     chassis: { cg: .455, yawInertia: 1710, rollInertia: 560, antiRollRear: 7900, downforce: .56 },
