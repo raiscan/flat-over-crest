@@ -101,6 +101,27 @@ test('a fall can be played backwards, skipped or repeated, and ends exactly on t
   }
 });
 
+test('both the flat shoes and the riding boots touch the road in the run back to the saddle', () => {
+  const f = new Figure('one');
+  for (const clothes of ['cross', 'chef'] as const) {
+    const p = new Press(0); crew(p, 'one', clothes);
+    for (const name of ['crew_one_shin_L', 'crew_one_shin_R']) {
+      let low = Infinity, high = 0;
+      for (let i = 330; i <= 418; i++) {
+        if (clothes === 'cross') f.pegs(0, 1.006, .207); else f.seated(0, .847, .186);
+        const shin = f.tumble(i / 500, 1, 1).solve().pose(name)!;
+        let sole = Infinity;
+        for (const { position: v } of p.node(name).parts) for (let j = 0; j < v.length; j += 3) {
+          sole = Math.min(sole, shin.at[1] + rotate(shin.q, [v[j], v[j + 1], v[j + 2]])[1]);
+        }
+        low = Math.min(low, sole); high = Math.max(high, sole);
+      }
+      expect(low).toBeGreaterThan(-.01); expect(low).toBeLessThan(.02);
+      expect(high).toBeGreaterThan(.28);
+    }
+  }
+});
+
 test('both hands stay on the bars when the boots go flying', () => {
   const f = new Figure('one');
   for (let i = 0; i <= 100; i++) for (const hang of [false, true]) {
