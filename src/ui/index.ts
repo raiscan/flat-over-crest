@@ -379,6 +379,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     settingsChanged() { hud.choose(host.getSettings()); current?.enter?.(); },
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
     twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
+    shedChanged() { if (current instanceof ShedScreen) current.update(); else if (current instanceof GarageScreen) current.enter(); },
     found(id) { ctx.toast('Yours now  ·  ' + CAR_SPEC[id].name); toastEl.appendChild(trickPic(id)); },
     toast: ctx.toast,
 

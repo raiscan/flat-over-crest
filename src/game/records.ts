@@ -89,7 +89,11 @@ export class Records {
   }
 
   saveSettings(settings: Settings): void {
-    try { this.write(SETTINGS, JSON.stringify(settings)); } catch { /* Keep the live settings. */ }
+    try {
+      const text = JSON.stringify(settings);
+      if (CAR_SPEC[settings.car]?.shed) this.storage().setItem(SETTINGS, text); // even a full shed may not displace a ghost
+      else this.write(SETTINGS, text);
+    } catch { /* Keep the live settings. */ }
   }
 
   /** times and options matter more than the ghosts of random stages: when the store is full, those make room */

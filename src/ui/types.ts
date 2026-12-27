@@ -542,6 +542,7 @@ export interface GameUI {
   /** straight from the wheel to photo mode; does nothing on any other screen */
   photo(): void;
   /** a small passing message at the bottom, for example 'Picture saved' */
+  /** A key arrived or went away in another window. */ shedChanged?(): void;
   found?(id: ShedCar): void;
   toast(text: string): void;
 

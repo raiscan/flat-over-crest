@@ -260,6 +260,7 @@ export class ShedScreen implements Screen {
   }
   private mine(id: ShedCar): boolean { return this.ctx.host.purse.has(`car:${id}`); }
   enter(): void { this.focus(Math.max(0, SHED.findIndex(id => id === this.ctx.settings().car)), false); }
+  update(): void { this.focus(this.i, false); }
   leave(): void { this.ctx.host.machine?.(null); }
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Move' }, { nav: 'ok', label: 'Choose' }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Back' }]); }
   private focus(i: number, sound = true, wink = false): void {

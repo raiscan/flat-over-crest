@@ -295,7 +295,7 @@ class Rally {
         if (id === this.sample) return;
         this.sample = id; this.world?.drive(id ?? (this.phase === 'menu' || this.screen === 'shed' ? null : this.activeCar));
         this.audio.setCar(id ?? this.activeCar, !id && this.activeReal);
-        if (!id) this.showroom.shed();
+        if (id) this.sheet(); else this.showroom.shed();
       },
       reveal: id => this.showroom.reveal(id), revealing: () => this.showroom.revealing,
       rev: on => { this.press = { on, until: on ? performance.now() + 280 : this.press.until }; },
@@ -339,7 +339,10 @@ class Rally {
     window.addEventListener('resize', this.resize);
     window.addEventListener('focus', () => { this.focus = true; this.previousStamp = 0; });
     // the game is open in two windows, and the other one has written something. A drive reads the book again when the car comes back.
-    window.addEventListener('storage', () => { this.shed.look(); if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer'); });
+    window.addEventListener('storage', e => {
+      if (this.shed.look(e) && (this.screen === 'shed' || this.screen === 'garage')) { this.sheet(); this.ui.shedChanged?.(); }
+      if ((!this.hired || this.phase === 'menu') && this.privateer.look() && this.screen === 'privateer') this.ui.go('privateer');
+    });
     // inside somebody else's page the keys belong to that page: whoever moves the mouse over the game wants them here
     window.addEventListener('pointermove', () => { if (!document.hasFocus()) window.focus(); });
     // a run waits on the pause page while the player is elsewhere; a blink, as when a window goes full screen, does not count
@@ -447,7 +450,7 @@ class Rally {
       this.rig?.cut();
     }
     this.world?.apply(value); this.audio.setHorn(value.horn);
-    if (this.screen === 'garage' && value.car !== previous.car) this.audio.setCar(value.car, this.real);
+    if (this.screen === 'garage' && value.car !== previous.car) { this.sheet(); this.audio.setCar(value.car, this.real); }
     if (!this.house) this.duel?.look(this.entry());
     this.applyVolumes();
     this.vehicle?.setAids(this.aids);
@@ -486,6 +489,11 @@ class Rally {
     });
   }
 
+  private sheet(): void {
+    const id = this.sample ?? (this.screen === 'garage' && inShed(this.settings.car) ? this.settings.car : undefined);
+    this.showroom.shed(id, !!id && !this.purse.has(`car:${id}`));
+  }
+
   private screenChanged(screen: UIScreen): void {
     putAway();
     const old = this.screen;
@@ -493,7 +501,7 @@ class Rally {
     if (screen !== 'privateer') this.opening?.end();
     else if (OPENING && old !== screen) this.playOpening(true);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
-    if (screen === 'garage') { this.world?.drive(null); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real); }
+    if (screen === 'garage') { this.sheet(); this.world?.drive(null); this.world?.fetchCars(); this.audio.setCar(this.settings.car, this.real); }
     else if ((old === 'garage' || old === 'shed') && this.phase !== 'menu' && screen !== 'shed' && this.settings.car !== this.activeCar) { this.world?.drive(this.activeCar); this.audio.setCar(this.activeCar, this.activeReal); this.ui.toast('Your new car is ready. Start again to drive it.'); }
     if (old === 'garage' && screen !== 'shed' && !this.sample) this.showroom.shed();
     if (screen === 'drive' || screen === 'photo' || screen === 'replay' || old === 'photo') this.rig?.cut();
@@ -1310,11 +1318,9 @@ class Rally {
     let shown = false;
     if (this.world && !document.hidden && (this.sample || this.screen === 'garage' || this.phase === 'menu' && HOME.has(this.screen))) {
       if (!this.home) this.showroom.enter();
-      const selected = this.sample ?? (this.screen === 'garage' && inShed(this.settings.car) ? this.settings.car : undefined);
-      if (selected) this.showroom.shed(selected, !this.purse.has(`car:${selected}`)); else if (this.showroom.scene.shed) this.showroom.shed();
-      const round = !!selected || ROUND.has(this.screen), id = this.showroom.scene.dealer ?? this.world.standing ?? this.settings.car, fit = (this.settings.cars[id] ?? this.settings.cars[this.settings.car]).fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
+      const round = !!this.sample || ROUND.has(this.screen), id = this.showroom.scene.dealer ?? this.world.standing ?? this.settings.car, fit = (this.settings.cars[id] ?? this.settings.cars[this.settings.car]).fit, look = this.screen === 'setup' ? this.fitting ?? 'menu' : this.screen === 'stickers' ? 'stickers' : this.screen === 'privateer' ? 'beside' : round ? 'round' : 'menu';
       this.showroom.scene.learner = this.learner; this.showroom.scene.bare = this.motor ? this.bare : undefined; this.showroom.scene.battered = this.motor ? this.bruises : undefined;
-      try { const scene = this.showroom.update(dt, id, look, innerWidth / innerHeight, round && this.doors, fit, fitted(fit.tyres, this.ahead), liftOf(fit)); shown = this.world.garage(this.house && !this.motor ? { ...scene, car: null } : scene); if (shown && !selected && this.screen !== 'setup' && !this.house) this.portrait(); }
+      try { const scene = this.showroom.update(dt, id, look, innerWidth / innerHeight, round && this.doors, fit, fitted(fit.tyres, this.ahead), liftOf(fit)); shown = this.world.garage(this.house && !this.motor ? { ...scene, car: null } : scene); if (shown && !scene.shed && this.screen !== 'setup' && !this.house) this.portrait(); }
       catch (error) { console.error(error); this.fail('The graphics stopped drawing. Reload the game to continue.'); return true; }
     }
     if (shown !== this.home) { this.home = shown; this.ui.indoors(shown); if (!shown) this.rig?.cut(); }

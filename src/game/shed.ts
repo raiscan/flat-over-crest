@@ -6,14 +6,14 @@ const KEY = 'foc.v1.shed';
 type Book = { v: 1; cars: ShedCar[]; tried?: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
 const empty = (): Book => ({ v: 1, cars: [], knocks: 0, splashes: 0, times: {} });
 const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
-function read(text: string | null): Book {
+function read(text: string | null): Book | null {
   if (text) try {
     const b: Book = JSON.parse(text);
     if (b?.v === 1 && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) &&
       (!('tried' in b) || Array.isArray(b.tried) && b.tried.every(c => SHED.includes(c))) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
       b.times && typeof b.times === 'object' && !Array.isArray(b.times) && Object.values(b.times).every(t => t > 0 && Number.isFinite(t))) return b;
   } catch { /* Start again. */ }
-  return empty();
+  return null;
 }
 
 export class Shed {
@@ -25,11 +25,24 @@ export class Shed {
   constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = () => localStorage) { this.look(); }
 
   /** Also before each write, in case somebody has the game open twice. */
-  look(): void {
+  look(change?: Pick<StorageEvent, 'key' | 'newValue'>): boolean {
+    if (change?.key && change.key !== KEY) return false;
+    const wiped = change?.newValue === null;
+    if (wiped) { this.known = null; this.book = empty(); this.begin(); }
     try {
-      const text = this.storage().getItem(KEY); if (text === this.known) return;
-      this.book = read(text); this.known = text;
-    } catch { /* Keep playing with the book in memory. */ }
+      const text = this.storage().getItem(KEY); if (text === this.known) return wiped;
+      const local = this.book, from = read(text);
+      this.known = text; this.book = from ?? empty();
+      if (!from) return true;
+      // Two simultaneous writers can both have read the same book. Put any missing keys and better times back.
+      let missing = false;
+      for (const id of local.cars) if (!this.has(id)) { from.cars.push(id); missing = true; }
+      for (const id of local.tried ?? []) if (!this.tried(id)) { (from.tried ??= []).push(id); missing = true; }
+      for (const k of ['knocks', 'splashes'] as const) if (from[k] < local[k]) { from[k] = local[k]; missing = true; }
+      for (const [key, time] of Object.entries(local.times)) if (time < (from.times[key] ?? Infinity)) { from.times[key] = time; missing = true; }
+      if (missing) this.save();
+      return true;
+    } catch { return wiped; } // keep playing with the book in memory
   }
   private save(): void {
     try { const text = JSON.stringify(this.book); this.storage().setItem(KEY, text); this.known = text; } catch { /* For this visit only, then. */ }

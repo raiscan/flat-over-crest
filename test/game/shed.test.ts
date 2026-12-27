@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { Hit, SHED, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
-import { DEFAULTS } from '../../src/game/records.ts';
+import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { STAGES } from '../../src/stage/index.ts';
@@ -25,6 +25,28 @@ test('two windows share the keys, the fence posts and the fastest time of each m
   expect(c.open('all')).toBe(true); expect(a.open('all')).toBe(false);
   expect(SHED.every(id => a.has(id))).toBe(true); expect([...map.keys()]).toEqual(['foc.v1.shed']);
   b.reset(); a.deed('nap'); expect(SHED.filter(id => a.has(id))).toEqual(['runnerbean', 'potato']);
+});
+
+test('two windows writing on the same tick keep both machines and the quicker time, but a wipe really wipes both', () => {
+  const { map, store } = shelf(), key = 'foc.v1.shed', a = new Shed(store), b = new Shed(store);
+  a.open('potato'); a.used('potato'); a.best('runnerbean', 'glen-1', 31);
+  map.clear(); // the second window had not seen the first write
+  b.open('royal'); b.best('runnerbean', 'glen-1', 49);
+  a.look({ key, newValue: map.get(key)! }); b.look();
+  expect(b.has('potato') && b.tried('potato') && a.has('royal')).toBe(true);
+  expect(b.best('runnerbean', 'glen-1')).toBe(31);
+  b.reset(); b.open('fishtank'); a.look({ key, newValue: null });
+  expect(a.has('potato') || a.has('royal')).toBe(false); expect(a.has('fishtank')).toBe(true);
+});
+
+test('even when space runs out the shed leaves every random ghost in place', () => {
+  const { map, store } = shelf(), ghost = 'foc.v1.ghost.random-storm';
+  map.set(ghost, 'an old run');
+  const full = () => ({ ...store(), clear: () => map.clear(), get length() { return map.size; }, key: (i: number) => [...map.keys()][i], setItem: () => { throw new Error('full'); } });
+  const shed = new Shed(full); shed.open('potato'); shed.best('potato', 'random-storm', 1);
+  new Records(full).saveSettings({ ...DEFAULTS, car: 'potato' });
+  expect(shed.has('potato')).toBe(true); expect(shed.best('potato', 'random-storm')).toBe(1);
+  expect([...map.entries()]).toEqual([[ghost, 'an old run']]);
 });
 
 test('a torn book, a book from the future and a browser that keeps nothing', () => {
