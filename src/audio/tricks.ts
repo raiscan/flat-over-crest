@@ -22,7 +22,7 @@ export class ShedSound {
   private readonly out: GainNode;
   private readonly beds: Bed[] = [];
   private readonly spots: Spot[] = [];
-  private readonly takes = new Map<Noise, number>();
+  private readonly takes = new Map<Noise | 'crowd', number>();
   private readonly live = new Set<AudioBufferSourceNode>();
   private frame?: AudioFrame;
   private last = -1;
@@ -31,7 +31,7 @@ export class ShedSound {
   private toot = 0;
   private tapped = -1;
   private bearing = 0;
-  private fired = 0;
+  private machine?: VehicleState;
   private lifted = false;
   private vertical = 0;
   private rattle = 0;
@@ -39,7 +39,7 @@ export class ShedSound {
   private wheel?: AudioBufferSourceNode;
   private warming?: number;
 
-  constructor(private readonly id: ShedCar, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary) {
+  constructor(private readonly id: ShedCar, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary, private readonly hills = horn) {
     this.pan = ctx.createStereoPanner();
     horn.carry(this.pan);
     this.out = gain(ctx, this.pan);
@@ -84,7 +84,7 @@ export class ShedSound {
   }
 
   update(car: VehicleState, frame: AudioFrame, time: number, pitch: number, near: number, pan: number, horn: boolean, kind: HornKind) {
-    this.frame = frame; this.pitch = pitch;
+    this.frame = frame; this.machine = car; this.pitch = pitch;
     steer(this.out.gain, near, time, .025); steer(this.pan.pan, pan, time, .031);
     for (let i = 0; i < this.spots.length; i++) this.place(this.spots[i], time);
     const dt = time - this.last, steady = this.last >= 0 && dt > 0 && dt < .16;
@@ -96,7 +96,7 @@ export class ShedSound {
       this.belt(2, Math.abs(car.speed + .89 * turn), ground, time);
       this.roll(4, .78 + .24 * Math.abs(turn), .21 * ground * clamp((Math.abs(turn) - .24) * 1.36), time);
       this.roll(5, .53 + slew * .068, .342 * clamp(slew / 2), time);
-      this.bearing = bearing; this.fired = Math.round(state?.[2] ?? 0);
+      this.bearing = bearing;
     } else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);
 
@@ -148,16 +148,16 @@ export class ShedSound {
 
   private play(name: Noise | 'crowd', time: number, amount = 1, to?: AudioNode, at?: Vec3) {
     const ctx = this.ctx, crowd = name === 'crowd';
-    const take = crowd ? 0 : this.takes.get(name) ?? 0;
+    const take = this.takes.get(name) ?? 0;
     const buffer = crowd ? this.library.get('crowd') : sound(ctx, name, take);
     if (!buffer) return;
-    if (!crowd) this.takes.set(name, (take + 1) % 4);
+    this.takes.set(name, (take + 1) % 4);
     const player = ctx.createBufferSource(), volume = ctx.createGain();
     player.buffer = buffer;
     const fixed = at && this.frame && !to;
     const spot = fixed ? { player, volume, at, amount, pan: ctx.createStereoPanner() } : undefined;
     if (spot) {
-      volume.gain.value = 0; volume.connect(spot.pan); this.horn.carry(spot.pan);
+      volume.gain.value = 0; volume.connect(spot.pan); this.hills.carry(spot.pan);
       this.spots.push(spot); this.place(spot, this.last);
     } else {
       volume.gain.value = amount; volume.connect(to ?? this.out); player.playbackRate.value = to ? 1 : this.pitch;
@@ -172,7 +172,7 @@ export class ShedSound {
       this.live.delete(player); volume.disconnect();
       if (spot) { spot.pan.disconnect(); this.spots.splice(this.spots.indexOf(spot), 1); }
     };
-    player.start(time);
+    player.start(time, crowd ? take * .31 * Math.max(0, buffer.duration - 1.5) : 0);
     if (crowd) player.stop(time + 1.08);
     return player;
   }
@@ -194,17 +194,29 @@ export class ShedSound {
     }
   }
 
+  /** The picture can test the ground. We have the same launch, but only the height under the tank. */
+  private fish(pos: Vec3, back: boolean, time: number) {
+    const car = this.machine!, { vel, quat: q } = car, { camera } = this.frame!;
+    const dx = 2 * (q[0] * q[2] + q[3] * q[1]), dy = 2 * (q[1] * q[2] - q[3] * q[0]), dz = 1 - 2 * (q[0] * q[0] + q[1] * q[1]);
+    const shot = Math.round(car.shed?.[2] ?? 0), out = back ? 20 : -18, side = shot % 2 ? -2.8 : 2.8;
+    if (back && shot && shot % 3 === 0 && car === this.frame!.car && camera.mode === 'chase' && dx * camera.forward[0] + dz * camera.forward[2] < -.65) {
+      this.play('slap', time + .18, 1.08);
+      return;
+    }
+    const up = 2.65 + clamp(vel[1] + out * dy, -4, 5);
+    const flight = (up + Math.sqrt(up * up + 19.62 * 1.75)) / 9.81, k = flight / (1 + .52 * flight);
+    this.play('slap', time + flight, 1, undefined, [pos[0] + (vel[0] + out * dx + side * dz) * k, car.pos[1], pos[2] + (vel[2] + out * dz - side * dx) * k]);
+  }
+
   private trick(what: Trick, size: number, time: number, pos?: Vec3, to?: AudioNode) {
     const loud = .53 + .47 * size;
     switch (what) {
-      case 'fire': {
-        const lens = !to && size > .9 && this.fired > 0 && this.fired % 3 === 0;
+      case 'fire':
         this.play('fire', time, .95, to);
         this.play('slosh', time + .11, .91, to);
-        this.play('slap', time + (lens ? .2 : .85), lens ? 1.08 : .78, to);
-        this.play('blub', time + (lens ? .64 : 1.09), .91, to);
+        if (pos) this.fish(pos, size > .9, time); else this.play('slap', time + .96, .84, to);
+        this.play('blub', time + .67, .91, to);
         break;
-      }
       case 'tip':
         if (this.id === 'sidekick') { this.play('lean', time, .63); break; }
         this.play('tip', time, loud);
@@ -227,9 +239,10 @@ export class ShedSound {
 
   hush(time: number) {
     if (!this.frame) return;
-    this.frame = undefined; this.last = -1; this.held = false;
+    this.frame = undefined; this.machine = undefined; this.last = -1; this.held = false;
     steer(this.out.gain, 0, time, .009);
     for (const player of this.live) player.stop(time + .048);
+    for (const spot of this.spots) steer(spot.volume.gain, 0, time, .009);
     for (const bed of this.beds) steer(bed.volume.gain, 0, time, .009);
     this.wheel = undefined;
   }

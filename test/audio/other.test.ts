@@ -69,15 +69,31 @@ test('the other tank clatters at two track speeds and a held horn never hoots ov
     events.push({ type: 'trick', what: 'fire', size, pos: [0, 1.8, 3] }); other.update(rival, frame, time); events.length = 0;
     return nodes.BufferSource.filter(p => !p.loop && p.started >= time);
   };
-  const first = shot(1.4, 2, 1); expect(first.some(p => Math.abs(p.started - 2.25) < .001)).toBe(true);
+  const first = shot(1.4, 2, 1); expect(first.some(p => p.started > 2.3 && p.started < 2.4)).toBe(true);
   car.shed[0] = .38; other.update(rival, frame, 2.35); expect(nodes.Oscillator).toBeUndefined();
   rival.horn = false; other.update(rival, frame, 2.4); rival.horn = true; other.update(rival, frame, 2.5);
   expect(nodes.Oscillator.length).toBe(2);
-  const lens = shot(4, 3, 1);
-  expect(lens.some(p => p.started === 4.2)).toBe(true); expect(lens[0].buffer).not.toBe(first[0].buffer);
+  const third = shot(4, 3, 1);
+  expect(third.some(p => p.started > 4.9 && p.started < 5)).toBe(true); expect(third[0].buffer).not.toBe(first[0].buffer);
   const forward = shot(7, 6, .8);
-  expect(forward.some(p => p.started === 7.85)).toBe(true);
+  expect(forward.some(p => p.started > 7.9 && p.started < 8)).toBe(true);
   other.hush(7.1); for (const p of forward) expect(p.stopped).toBeLessThan(7.2);
+});
+
+test('only the third backward fish in our own rear chase view catches the camera', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('fishtank', ctx, new Horn(ctx, {} as AudioNode), library);
+  const hits = (time: number, n: number, size: number, mode: AudioFrame['camera']['mode'], z: number) => {
+    frame.car.shed = [0, 3.14, n, 0]; frame.camera.mode = mode; frame.camera.forward[2] = z;
+    shed.update(frame.car, frame, time, 1, 1, 0, false, 'own');
+    shed.event({ type: 'trick', what: 'fire', size, pos: [0, 1.8, 3] }, time);
+    return nodes.BufferSource.some(p => !p.loop && p.started > time + .16 && p.started < time + .2);
+  };
+  expect(hits(1, 2, 1, 'chase', -1)).toBe(false);
+  expect(hits(4, 3, 1, 'chase', -1)).toBe(true);
+  expect(hits(7, 6, .8, 'chase', -1)).toBe(false);
+  expect(hits(10, 9, 1, 'cockpit', -1)).toBe(false);
+  expect(hits(13, 12, 1, 'chase', 1)).toBe(false);
 });
 
 test('the roadside van falls late and the ticking wheel stays with it as we pass', async () => {

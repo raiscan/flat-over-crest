@@ -43,6 +43,7 @@ export class OtherCar {
     private readonly sounds: Record<CarId, CarSound>,
     loop: (buffer: AudioBuffer, target: AudioNode) => Loop,
     private readonly cue: (name: string, target: AudioNode, amount: number, rate: number) => void,
+    /** A fish that's fallen on the road no longer follows the car's pan. */ private readonly hills?: Horn,
   ) {
     this.pan = ctx.createStereoPanner();
     this.outside = filter(ctx, this.pan, 'lowpass', 9000);
@@ -79,7 +80,7 @@ export class OtherCar {
     const voice = voiceOf(id, other.engine);
     if (voice !== this.car) {
       this.shed?.retire(time);
-      this.shed = inShed(id) ? new ShedSound(id, this.ctx, this.horn, this.library) : undefined;
+      this.shed = inShed(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills) : undefined;
       this.car = voice; this.engine?.setCar(voice, time);
     }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';

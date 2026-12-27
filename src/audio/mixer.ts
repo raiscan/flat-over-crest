@@ -401,7 +401,7 @@ export class RallyAudio {
   private others(i: number): OtherCar {
     return this.rivals[i] ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
       (buffer, target) => this.startLoop(buffer, target),
-      (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate));
+      (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate), this.horn);
   }
 
   drainCues(): void {
