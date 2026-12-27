@@ -81,7 +81,7 @@ export function tyreNoise(car: VehicleState, out: Float32Array): number {
 }
 
 const meshRatio = [8.6, 0, 13.4, 10.4, 8.6, 7.2, 6.25, 5.55];
-export const engineInput = () => ({ rpm: 1020, throttle: 0, boost: 0, gearHz: 0, limiter: 0, doppler: 1, shift: 0, gear: 1 });
+export const engineInput = () => ({ rpm: 1020, throttle: 0, boost: 0, gearHz: 0, limiter: 0, doppler: 1, shift: 0, note: 0, gear: 1 });
 /** what an engine is doing, as the engine sound wants it */
 export function readEngine(car: VehicleState, revLimit: number, free: boolean, doppler: number, out: ReturnType<typeof engineInput>, electric = false): void {
   if (electric) return readMotors(car, revLimit, doppler, out);

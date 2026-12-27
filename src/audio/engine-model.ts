@@ -285,7 +285,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   const pulseLength = Math.round(rate * voice.pulseMs * 0.001);
   const soft = new Float32Array(pulseLength * fine + 2);
   const hard = new Float32Array(soft.length);
-  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, surge, valve, antilag, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam } = voice;
+  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam } = voice;
   const [whistleLow, whistleHigh, whistleLevel, whistleUp, whistleDown] = voice.whistle ?? [440, 2550, 0.031, voice.spoolMs, voice.spoolMs];
   const pipeDelay = Math.round(rate * voice.pipeMs * 0.001);
   const shellDelay = Math.round(rate * voice.shellMs * 0.001);
@@ -309,8 +309,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   const thumpDecay = fall(26);
   const gulpDecay = fall(17);
   const gulpAttack = 1 - fall(1.6);
-  const surgeDecay = surge ? fall(surge[3] * 420) : 0;
-  const valveDecay = valve ? fall(valve[2] * 340) : 0;
+  const flutter: EngineVoice['surge'] = [1.1, 21, 7, .79], sneeze: EngineVoice['valve'] = [1.6, 1560, .48], afterburn: EngineVoice['antilag'] = [.63, 9, .85];
+  let { surge, valve, antilag, turbos } = voice;
+  let surgeDecay = surge ? fall(surge[3] * 420) : 0;
+  let valveDecay = valve ? fall(valve[2] * 340) : 0;
   const tick = 64;
   const tickSeconds = tick / rate;
   for (let n = 0; n < soft.length; n++) {
@@ -384,7 +386,23 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   let thumpPhase = 0;
   const bangs = { strength: 0 };
   let bits = 0x5eedc123;
-  const quadTurbo = voice.turbos === 4;
+  // The low four bits pick the compressor, in the order of CHARGERS in sim/induction.
+  // One change per fitting. No new profiles, nodes or recordings.
+  let fitted = 0, kind = 0, pulley = 0, beltPhase = 0, twinPhase = 0, high = whistleHigh;
+  let quadTurbo = turbos === 4, pipeMean = 0;
+  function equip(note: number) {
+    fitted = note; kind = note & 15;
+    turbos = !kind ? voice.turbos : kind === 4 || kind === 5 ? 2 : kind < 6 || kind === 9 || kind === 11 ? 1 : 0;
+    quadTurbo = turbos === 4;
+    pulley = kind === 6 || kind === 9 ? 7 : kind === 7 ? 10 : kind === 8 ? 27 : 0;
+    high = kind === 1 || kind === 5 ? 3180 : kind === 2 || kind === 9 ? 1780 : kind === 3 ? 2410 : kind === 4 ? 2850 : whistleHigh;
+    valve = !kind ? voice.valve : note & 16 ? sneeze : undefined;
+    surge = !kind ? voice.surge : turbos && !valve ? flutter : undefined;
+    antilag = !kind ? voice.antilag : note & 32 ? afterburn : undefined;
+    surgeDecay = surge ? fall(surge[3] * 420) : 0;
+    valveDecay = valve ? fall(valve[2] * 340) : 0;
+    venting = surging = burning = puff = 0;
+  }
   const cycleRate = voice.cylinders / (120 * rate);
 
   function noise(): number {
@@ -406,7 +424,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     blast = Math.min(1.3, blast + strength);
     thump = Math.min(1.1, thump + strength * 0.8);
     thumpPhase = 0;
-    if (!shifted || !voice.turbos) bangs.strength = Math.max(bangs.strength, strength);
+    if (!shifted || !turbos) bangs.strength = Math.max(bangs.strength, strength);
   }
 
   function fire(limit: boolean) {
@@ -424,7 +442,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     if (extras && !(late > 0)) return;
     const amount = brap && late > 0 ? (row ? 1 + brap[0] : 0.1) : limit && (skipped++ & 7) < 4 ? 0.09 : 1;
     // Longer runners disperse more of the pressure front before it reaches the collector.
-    const boostPressure = voice.turbos ? 0.13 * spool : 0;
+    const boostPressure = turbos ? 0.13 * spool : 0;
     const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46);
     const pressure = (0.18 + 0.61 * (brap && late > 0 ? 0.9 : load) + boostPressure) * voice.transmission[local] *
       lostHeat * amount * voice.pressureScale * (cam ? 1 + cam[2] * wild : 1);
@@ -432,7 +450,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     const echo = Math.round(rate * voice.runners[local] * 0.00125);
     const start = head + travel;
     const speed = shrink ? Math.max(0.6, Math.min(1.9, (rev / 3600) ** shrink)) : 1;
-    const steep = Math.min(1, edge + wild * 0.7 + torn * 0.5) * load * (0.6 + 0.4 * Math.max(spool, 1 - voice.turbos));
+    const steep = Math.min(1, edge + wild * 0.7 + torn * 0.5) * load * (0.6 + 0.4 * Math.max(spool, 1 - turbos));
     const last = Math.min(length - 1 - travel - echo, Math.floor(pulseLength / speed));
     const step = speed * fine;
     const breath = (0.15 + load * 0.58) * (1 + wild);
@@ -464,7 +482,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     else if (armed && throttle < 0.3 && !shift && !limit) {
       armed = false;
       sinceLift = 0;
-      if (spool > 0.3 || !voice.turbos) {
+      if (spool > 0.3 || !turbos) {
         if (surge) { surging = spool; beat = 0.99; }
         if (valve) venting = spool;
         if (antilag && rev > 2300) { burning = antilag[2] * (0.55 + 0.45 * spool); nextBang = 0.02; }
@@ -512,9 +530,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     render(
       exterior: Float32Array, mechanical: Float32Array,
       rpm: number, throttle: number, boost: number, gearHz: number,
-      limit: boolean, doppler: number, shift = 0,
+      limit: boolean, doppler: number, shift = 0, note = 0,
     ) {
-      const boostTarget = voice.turbos ? boost : 0;
+      if (note !== fitted) equip(note);
+      const boostTarget = turbos || kind ? boost : 0;
       for (let n = 0; n < exterior.length; n++) {
         rev += (rpm - rev) * rpmRate;
         load += (throttle - load) * loadRate;
@@ -567,7 +586,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
           bass += (pressure * 3 + pipeEcho - bass) * bassBlend;
           pipe += (bass - exhaustMean * 1.4) * voice.bass;
         }
-        if (!voice.turbos) {
+        if (!turbos) {
           sharpPulse += (runner - sharpPulse) * 0.23;
           const openExhaust = Math.max(0, (rev - 3650) / 5000) * load;
           pipe += (runner - sharpPulse) * (openExhaust * 2.1 + torn * 3);
@@ -602,6 +621,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
           }
         } else puff = gulp = 0;
 
+        if (fitted & 192) {
+          pipeMean += (pipe - pipeMean) * 0.094;
+          pipe += (pipe - pipeMean + gas) * (fitted & 64 ? 1.1 : 0.34);
+        }
         const openPipe = (pipe + gas + rush * 0.64) * level + air * 0.55;
         exhaustMean += (openPipe - exhaustMean) * exhaustDC;
         const saturated = (openPipe - exhaustMean) * 1.5;
@@ -609,14 +632,27 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
 
         dash *= mechanicsDecay;
         let turbo = 0;
-        if (voice.turbos && !extras) {
+        if (turbos && !extras) {
           shaft += (spool - shaft) * (spool > shaft ? shaftUp : shaftDown);
           turboWobble += (hiss - turboWobble) * 0.0015;
-          turboPhase = (turboPhase + (whistleLow + (whistleHigh - whistleLow) * shaft + 390 * turboWobble) / rate) % 1;
+          turboPhase = (turboPhase + (whistleLow + (high - whistleLow) * shaft + 390 * turboWobble) / rate) % 1;
           const blade = wave(turboPhase);
           turbo = (blade + 0.27 * wave(2 * turboPhase % 1)) *
             (whistleLevel * shaft * shaft * (1 - 0.8 * puff)) + (hiss - turbulenceHigh) * 0.023 * spool;
           if (quadTurbo) turbo = turbo * (0.43 + 3 * Math.abs(turboWobble)) + rush * 0.93;
+        }
+        if (kind && !extras) {
+          if (pulley || kind === 10) {
+            // Pitch follows the belt even on the overrun. The electric unit has its own drive.
+            const hz = pulley ? rev * pulley / 60 : 830 + 1970 * spool;
+            beltPhase = (beltPhase + hz * distanceRate / rate) % 1;
+            const volume = kind === 9 ? load * Math.max(0, 1 - spool) : kind === 10 ? spool : 0.08 + spool;
+            turbo += volume * (wave(beltPhase) * 0.066 + wave(2 * beltPhase % 1) * (kind === 6 ? 0.035 : 0.013));
+          } else if (kind === 4 || kind === 5) {
+            const together = kind === 4;
+            twinPhase = (twinPhase + (480 + (together ? 2380 : 1550) * shaft) / rate) % 1;
+            turbo += wave(twinPhase) * (together ? 0.027 * shaft : 0.08 * Math.max(0, shaft - 0.61));
+          }
         }
         let mesh = 0;
         if (teethHz > 1) {
