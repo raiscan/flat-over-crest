@@ -31,6 +31,7 @@ export class Movement {
     this.data = new Float32Array(count * 32);
     this.rows = Array.from({ length: 2 * count }, (_, i) => new Pose(this.data.subarray(i * 16, i * 16 + 16)));
   }
+  pair(id: number) { return [this.rows[id], this.rows[this.count + id]] as const; }
   sample(t: number, past = false) {
     const first = this.base = past ? this.count : 0;
     for (let i = 0; i < this.count; i++) this.rows[first + i].clear();
