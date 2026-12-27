@@ -1,24 +1,26 @@
 import { expect, test } from 'bun:test';
-import { CARS, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
+import { ALL_CARS, SHED, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
 import { createEngine } from '../../src/audio/engine';
 import type { AudioLibrary } from '../../src/audio/library';
 import type { CarSound } from '../../src/audio/mixer';
 import { OtherCar } from '../../src/audio/other';
+import { Horn } from '../../src/audio/horn';
+import { ShedSound } from '../../src/audio/tricks';
 import { vehicleState } from '../../src/game/pose';
 
 /** a sound card made of paper: it only remembers what every knob was turned to */
-class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
+class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValueAtTime(v: number) { this.value = v; } linearRampToValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
 function paper() {
   const nodes: Record<string, any[]> = {};
   const make = (kind: string) => () => {
-    const node = { kind, gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => to, disconnect() {}, start() {}, stop() {}, setPeriodicWave() {} };
+    const node: any = { kind, detune: new Param(), gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => node.to = to, disconnect() {}, start(t: number) { node.started = t; }, stop(t: number) { node.stopped = t; }, setPeriodicWave() {} };
     (nodes[kind] ??= []).push(node); return node;
   };
-  const ctx = { currentTime: 0, createPeriodicWave: () => ({}), ...Object.fromEntries(['Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])) };
+  const ctx = { currentTime: 0, createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }), createPeriodicWave: () => ({}), ...Object.fromEntries(['Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])) };
   return { ctx: ctx as unknown as BaseAudioContext, nodes };
 }
 
-const sounds = Object.fromEntries(CARS.map(car => [car, { cabinHz: 1200, cabinTail: 0.7, tail: 1, body: 1, outsideHz: 9000 } satisfies CarSound])) as unknown as Record<CarId, CarSound>;
+const sounds = Object.fromEntries(ALL_CARS.map(car => [car, { cabinHz: 1200, cabinTail: 0.7, tail: 1, body: 1, outsideHz: 9000 } satisfies CarSound])) as unknown as Record<CarId, CarSound>;
 async function scene() {
   const { ctx, nodes } = paper(), cues: string[] = [], bank = {} as AudioBuffer;
   const library = { get: () => bank, decode: async () => bank } as unknown as AudioLibrary;
@@ -32,7 +34,7 @@ async function scene() {
     theirs.pos = [x, 0, z]; theirs.vel = [0, 0, vz]; other.update(rival, frame, 1); const pitch = Math.max(...nodes.BufferSource.map(s => s.playbackRate.value));
     return { pan: nodes.StereoPanner[0].pan.value as number, loud: nodes.Gain[0].gain.value as number, dull: nodes.BiquadFilter[0].frequency.value as number, pitch };
   };
-  return { other, rival, frame, events, cues, nodes, hear };
+  return { ctx, library, other, rival, frame, events, cues, nodes, hear };
 }
 
 test('the other car is heard where it is: side, distance, and higher while it comes nearer', async () => {
@@ -52,6 +54,58 @@ test('its horn and knocks are heard, a bump between the two only once, and nothi
   rival.horn = true; expect(nodes.Oscillator).toBeUndefined(); hear(3); expect(nodes.Oscillator.length).toBeGreaterThan(0);
   const count = nodes.Oscillator.length; other.hush(2); for (const gain of nodes.Gain.slice(0, 4)) expect(gain.gain.value).toBe(0);
   rival.horn = false; other.update(rival, frame, 3); expect(nodes.Oscillator.length).toBe(count);
+});
+
+test('the other tank clatters at two track speeds and a held horn never hoots over its own gun', async () => {
+  const { other, rival, frame, events, nodes } = await scene();
+  rival.id = 'fishtank'; rival.horn = true;
+  const car = rival.car; car.shed = [1, 0, 1, 0]; car.speed = 10; car.angVel[1] = 1;
+  other.update(rival, frame, 1);
+  const belts = nodes.BufferSource.filter(p => p.loop && p.buffer?.getChannelData && p.playbackRate.value !== 1);
+  const rates = belts.filter(b => belts.some(other => other !== b && other.buffer === b.buffer)).map(b => b.playbackRate.value).sort((a, b) => a - b);
+  expect(rates[0]).toBeCloseTo((10 - .89) / 9.8); expect(rates[1]).toBeCloseTo((10 + .89) / 9.8);
+  const shot = (time: number, n: number, size: number) => {
+    car.shed = [0, 3.14, n, 0];
+    events.push({ type: 'trick', what: 'fire', size, pos: [0, 1.8, 3] }); other.update(rival, frame, time); events.length = 0;
+    return nodes.BufferSource.filter(p => !p.loop && p.started >= time);
+  };
+  const first = shot(1.4, 2, 1); expect(first.some(p => Math.abs(p.started - 2.25) < .001)).toBe(true);
+  car.shed[0] = .38; other.update(rival, frame, 2.35); expect(nodes.Oscillator).toBeUndefined();
+  rival.horn = false; other.update(rival, frame, 2.4); rival.horn = true; other.update(rival, frame, 2.5);
+  expect(nodes.Oscillator.length).toBe(2);
+  const lens = shot(4, 3, 1);
+  expect(lens.some(p => p.started === 4.2)).toBe(true); expect(lens[0].buffer).not.toBe(first[0].buffer);
+  const forward = shot(7, 6, .8);
+  expect(forward.some(p => p.started === 7.85)).toBe(true);
+  other.hush(7.1); for (const p of forward) expect(p.stopped).toBeLessThan(7.2);
+});
+
+test('the roadside van falls late and the ticking wheel stays with it as we pass', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('runnerbean', ctx, new Horn(ctx, {} as AudioNode), library);
+  const hear = (time: number) => shed.update(frame.car, frame, time, 1, 1, 0, false, 'own');
+  frame.car.vel[2] = 34;
+  hear(1); shed.event({ type: 'trick', what: 'tipped', pos: [-3, 0, 10], size: .6 }, 1);
+  const [crash, wheel] = nodes.BufferSource.filter(p => !p.loop);
+  expect(crash.started).toBeCloseTo(1.45); expect(wheel.started).toBeGreaterThan(crash.started);
+  const pan = nodes.StereoPanner.at(-1)!.pan;
+  expect(pan.value).toBeGreaterThan(0); expect(wheel.playbackRate.value).toBeGreaterThan(1);
+  frame.camera.pos[2] = 34; hear(2);
+  expect(wheel.playbackRate.value).toBeLessThan(1);
+  shed.hush(2.1); expect(wheel.stopped).toBeLessThan(2.2);
+});
+
+test('the garage uses the same trick as the road even with the world asleep', async () => {
+  const { ctx, nodes, library } = await scene();
+  const door = {} as AudioNode, horn = new Horn(ctx, door);
+  for (const id of SHED) {
+    const shed = new ShedSound(id, ctx, horn, library), before = nodes.BufferSource.length;
+    horn.hush(1); shed.show(1, door);
+    const played = nodes.BufferSource.slice(before).filter(p => !p.loop);
+    expect(played.length, id).toBeGreaterThan(0); expect(played[0].started, id).toBe(1);
+    expect(played.every(p => p.to.to === door), id).toBe(true);
+    shed.retire(3);
+  }
 });
 
 test('two engines need the worklet only once, and one that is switched off is silent', async () => {
