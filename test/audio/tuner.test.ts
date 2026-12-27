@@ -7,10 +7,10 @@ import type { Kit } from '../../src/shared/privateer/specials.ts';
 import { sound } from '../../src/sim/workshop.ts';
 
 const rate = 24000;
-function engine(kit: Kit, rpm: number) {
-  const d: Drive = sound(readMotor({ id:'pip', kit })!).drive, model = makeEngineModel(rate,engineVoices.pip);
+function engine(kit: Kit, rpm: number, id: 'pip' | 'sbuffo' = 'pip') {
+  const d: Drive = sound(readMotor({ id, kit })!).drive, model = makeEngineModel(rate,engineVoices[id]);
   const pipe = new Float32Array(rate/2), inside = new Float32Array(rate/2);
-  const play = (gas:number) => model.render(pipe,inside,rpm,gas,gas,0,false,1,0,d.note);
+  const play = (gas:number) => model.render(pipe,inside,rpm,gas,id === 'sbuffo' && !kit.charger ? 0 : gas,0,false,1,0,d.note);
   play(1); play(1);
   const tone = (hz:number) => {
     let x = 0, y = 0;
@@ -25,6 +25,13 @@ test('the whine moves with the crank and the centrifugal wheel spins faster than
   expect(slow.tone(280)).toBeGreaterThan(quick.tone(280)*2);
   expect(quick.tone(560)).toBeGreaterThan(engine({},4800).tone(560)*2);
   expect(impeller.tone(2160)).toBeGreaterThan(quick.tone(2160)*2);
+});
+
+test('the four comes with its own belt and a different compressor takes its place', () => {
+  const low = engine({}, 2400, 'sbuffo'), high = engine({}, 4800, 'sbuffo'), changed = engine({ charger: 'centrifugal' }, 4800, 'sbuffo');
+  expect(low.tone(280)).toBeGreaterThan(high.tone(280) * 2);
+  expect(high.tone(560)).toBeGreaterThan(changed.tone(560) * 2);
+  expect(changed.tone(2160)).toBeGreaterThan(high.tone(2160) * 2);
 });
 
 test('on a car born without a turbo, trapped air, a valve and burning fuel make three different lifts', () => {

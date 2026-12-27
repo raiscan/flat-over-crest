@@ -16,9 +16,14 @@ export interface Road {
 export const ROAD: Partial<Record<PrivateCar, Road>> = {
   vesper: { limit: 6700, speeds: [40, 58, 85, 122, 174, 246], torque: [66, 110, 165, 265, 299, 290, 262, 180], drag: .47, turbo: [.5, 2300, 3500, 3] },
   tarn: { limit: 6500, speeds: [40, 58, 84, 121, 171, 240], torque: [78, 130, 230, 298, 295, 285, 253, 160], drag: .47, turbo: [.4, 1700, 2700, 5] },
+  rattlebag: { limit: 7500, speeds: [49, 67, 96, 127, 161, 202], torque: [97, 165, 217, 264, 288, 305, 296, 253, 191], drag: .61, engineBrake: 42 },
   trophee: { limit: 6600, speeds: [40, 100, 130, 167, 214, 273, 345], torque: [228, 380, 690, 690, 690, 690, 645, 380], drag: .42, turbo: [.5, 900, 2200, 3.6] },
+  givre: { limit: 7000, speeds: [42, 57, 93, 131, 169, 209], torque: [38, 63, 94, 117, 132, 142, 140, 125, 77], drag: .337, engineBrake: 26 },
+  bousculade: { limit: 6500, speeds: [42, 59, 94, 132, 172, 207], torque: [52, 89, 122, 185, 210, 205, 188, 137], turbo: [.438, 2240, 3760, 2.88], drag: .567, engineBrake: 27 },
   dorata: { limit: 8500, speeds: [40, 80, 107, 143, 189, 249, 325], torque: [144, 240, 315, 390, 430, 470, 490, 480, 428, 320], drag: .5 },
+  pietrisco: { limit: 8500, speeds: [51, 75, 112, 156, 199, 247, 296, 361], torque: [208, 311, 376, 427, 465, 508, 548, 560, 536, 472], drag: .492, engineBrake: 65 },
   lama: { limit: 7600, speeds: [40, 66, 92, 128, 175, 238], torque: [54, 90, 150, 200, 226, 222, 212, 191, 130], drag: .42 },
+  sbuffo: { limit: 7500, speeds: [53, 72, 112, 157, 193, 237], torque: [119, 171, 196, 214, 223, 226, 222, 209, 166], drag: .487, engineBrake: 41 },
   dado: { limit: 6500, speeds: [40, 52, 76, 111, 159, 226], torque: [66, 110, 220, 298, 290, 267, 215, 110], drag: .5, turbo: [.42, 1700, 2700, 5] },
   bock: { limit: 7200, speeds: [40, 60, 88, 127, 182, 258], torque: [66, 110, 170, 290, 348, 340, 328, 278, 120], drag: .5, turbo: [.55, 2400, 3700, 3] },
   luggage: { limit: 7200, speeds: [54, 65, 103, 149, 190, 239, 297], torque: [82, 128, 201, 365, 410, 407, 367, 303, 207], drag: 0.44, turbo: [0.535, 2350, 3520, 3.53], engineBrake: 44 },
@@ -30,6 +35,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   pip: { limit: 6400, speeds: [40, 52, 79, 117, 172], torque: [39, 65, 88, 94, 99, 95, 86, 55], drag: .43 },
   bogey: { limit: 7200, speeds: [40, 56, 80, 112, 156, 216], torque: [57, 95, 125, 145, 159, 167, 161, 130, 70], drag: .4 },
   citizen: { limit: 8600, speeds: [40, 58, 84, 119, 168, 234], torque: [39, 65, 100, 118, 128, 133, 147, 157, 159, 120], drag: .39 },
+  highc: { limit: 9000, speeds: [55, 68, 106, 146, 187, 224, 267], torque: [64, 103, 134, 155, 175, 178, 181, 207, 218, 195, 131], drag: .351, engineBrake: 38 },
   curvy: { limit: 6800, speeds: [46, 51, 91, 135, 184, 232], torque: [75, 112, 143, 165, 180, 182, 172, 138], drag: .621, engineBrake: 34 },
   // two old diesels: all there at two thousand, all over at four
   errand: { limit: 4000, speeds: [26, 30, 49, 78, 122], torque: [63, 105, 130, 128, 112], drag: .8 },

@@ -21,6 +21,7 @@ export interface EngineVoice {
   loadMs: number;
   spoolMs: number;
   turbos: number;
+  /** The standard belt runs until another compressor is fitted. */ blower?: boolean;
   mesh: number;
   bass: number;
   /** how loud the exhaust is as a whole */ level?: number;
@@ -70,6 +71,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     mesh: 0.94, bass: 0.13,
     valve: [0.75, 1350, 0.34], pops: [[0.8, 0.035], [0.55, 0.151], [0.36, 0.265]], bang: 0.7, edge: 0.35, rasp: 1,
   },
+  rattlebag: {
+    cylinders: 6, runners: [.56, 1.21, .61, 1.11, .52, 1.29], transmission: [1.12, .83, 1.16, .8, 1.13, .82],
+    pulseMs: 3.12, pressureScale: 1.19, riseMs: .046, decayMs: .49, reboundMs: 1.34, pipeMs: 2.71, shellMs: 1.29, pipeReflect: .43,
+    collectorDamping: .44, intake: .94, jitter: 98, roughness: .14, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.23, bass: .12,
+    tear: [4900, .85], rattle: 1.3, shrink: .31, howl: [470, 170, .84, .29], pops: [[.58, .022], [.26, .108]], crack: .74, edge: .94, level: .68,
+  },
   // Sixteen on four turbos: perfectly even, all of it low, and a long sigh.
   trophee: {
     cylinders: 16, runners: [0.814, 1.6, 2.03, 1.6], transmission: [0.976, 0.502, 0.5, 1.54],
@@ -77,6 +84,19 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pipeMs: 8.24, shellMs: 4.35, pipeReflect: 0.648, collectorDamping: 0.561, intake: 0.21,
     jitter: 37, roughness: 0.046, loadMs: 21, spoolMs: 128, turbos: 4, mesh: 0.48, bass: 1.5,
     valve: [2.6, 620, 1.05], bang: 0, edge: 0.25, whistle: [240, 1150, 0.036, 240, 700], level: 0.66,
+  },
+  givre: {
+    cylinders: 4, runners: [.51, .79, .59, .73], transmission: [1.04, .93, 1.06, .94],
+    pulseMs: 3.29, pressureScale: 1.09, riseMs: .092, decayMs: .57, reboundMs: .919, pipeMs: 2.39, shellMs: 1.42, pipeReflect: .57,
+    collectorDamping: .39, intake: .96, jitter: 93, roughness: .14, loadMs: 5.9, spoolMs: 60, turbos: 0, mesh: .91, bass: .013,
+    shrink: .36, edge: .88, rattle: 1.55, tear: [3970, 1.22], howl: [530, 123, .62, .23], pops: [[.4, .035], [.31, .163]], level: .74,
+  },
+  bousculade: {
+    ...vesper, runners: [.247, .399, .297, .366], transmission: [1.12, .88, 1.07, .93],
+    pulseMs: 2.91, pressureScale: 1.23, riseMs: .103, decayMs: .613, reboundMs: 1.17, pipeMs: 2.06, shellMs: 1.33,
+    pipeReflect: .43, collectorDamping: .69, intake: 1.17, jitter: 115, roughness: .19, loadMs: 6.1, spoolMs: 104,
+    mesh: 1.58, bass: .093, edge: .91, rattle: 1.73, howl: [515, 157, .46, .23], crack: .77, whistle: [540, 2670, .064, 520, 1050],
+    valve: undefined, surge: [1.32, 21, 6.73, .94], antilag: undefined, bang: .84, level: .72,
   },
   // Two banks of five that breathe a little differently: the scream is five beats a turn, and under it two and a half.
   dorata: {
@@ -88,6 +108,14 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     jitter: 51, roughness: 0.06, loadMs: 4.5, spoolMs: 65, turbos: 0, mesh: 0.59, bass: 0.02,
     pops: [[0.75, 0.016], [0.45, 0.107]], crack: 0.95, edge: 0.8, shrink: 0.279, howl: [500, 160, 0.911, 0.293], level: 0.58,
   },
+  pietrisco: {
+    cylinders: 10, runners: [.707, 1.002, .473, .964, .549, .797, .624, .883, .534, 1.022],
+    transmission: [1.23, .75, 1.2, .78, 1.22, .77, 1.25, .75, 1.2, .79],
+    pulseMs: 2.02, pressureScale: 1.19, riseMs: .042, decayMs: .61, reboundMs: .608, pipeMs: 3.3, shellMs: 1.544,
+    pipeReflect: .35, collectorDamping: .645, intake: 1.08, jitter: 33, roughness: .067, loadMs: 3.8, spoolMs: 45, turbos: 0,
+    mesh: .46, bass: .043, edge: .74, shrink: .24, howl: [644, 259, .81, .39, 4160], rasp: .81,
+    pops: [[.39, .018], [.29, .113]], crack: .75, level: .638,
+  },
   // Six cylinders across the car, open trumpets behind the seats: hoarse below, a howl above.
   lama: {
     cylinders: 6, runners: [0.949, 0.738, 0.999, 0.698, 0.919, 0.788], transmission: [1.3, 0.65, 1.26, 0.67, 1.34, 0.63],
@@ -95,6 +123,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pipeMs: 3.33, shellMs: 1.62, pipeReflect: 0.165, collectorDamping: 0.75, intake: 0.86,
     jitter: 86, roughness: 0.1, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.72, bass: 0.06,
     pops: [[0.6, 0.014], [0.42, 0.1], [0.28, 0.17]], crack: 0.5, edge: 0.85, shrink: 0.466, howl: [600, 40, 0.45, 0.192], rasp: 1.2, level: 0.66,
+  },
+  sbuffo: {
+    cylinders: 4, runners: [.36, .63, .41, .57], transmission: [1.07, .94, 1.04, .95], blower: true,
+    pulseMs: 3.21, pressureScale: 1.16, riseMs: .069, decayMs: .495, reboundMs: 1.04, pipeMs: 2.78, shellMs: 1.53, pipeReflect: .64,
+    collectorDamping: .47, intake: .92, jitter: 88, roughness: .116, loadMs: 4.3, spoolMs: 13, turbos: 0, mesh: .83, bass: .088,
+    tear: [3740, 1.01], shrink: .29, edge: .91, rattle: 1.46, howl: [457, 176, .75, .26], pops: [[.48, .031], [.23, .212]], crack: .72, level: .687,
   },
   // Four pipes of nearly one length, and slow, round pulses: a tight, warm growl.
   dado: {
@@ -197,6 +231,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pulseMs: 4.99, pressureScale: 1.04, riseMs: 0.4, decayMs: 1.2, reboundMs: 0.654, pipeMs: 4.75, shellMs: 1.55, pipeReflect: 0.65,
     collectorDamping: 0.85, intake: 1.08, jitter: 30, roughness: 0.03, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
     edge: 0.15, shrink: 0.432, pops: [[0.38, 0.02], [0.27, 0.12]], crack: 0.34, howl: [900, 130, 0.8, 0.8], cam: [5800, 5450, 0.55], level: 0.75,
+  },
+  highc: {
+    cylinders: 4, runners: [1.12, 1.21, 1.13, 1.19], transmission: [1.04, .96, 1.03, .97],
+    pulseMs: 2.78, pressureScale: 1.14, riseMs: .045, decayMs: .427, reboundMs: .882, pipeMs: 4.07, shellMs: 1.13,
+    pipeReflect: .49, collectorDamping: .42, intake: 1.25, jitter: 28, roughness: .045, loadMs: 3.72, spoolMs: 51, turbos: 0,
+    mesh: .73, bass: .014, edge: .82, shrink: .41, howl: [510, 202, .64, .47, 6070], tear: [6130, 1.25],
+    cam: [6120, 5810, .68], pops: [[.34, .016], [.18, .13]], crack: .52, level: .674,
   },
   // A long inlet on a quiet four. With the windows down it carries a soft boom through the back of the cabin.
   curvy: {
@@ -459,10 +500,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   let bits = 0x5eedc123;
   // The low four bits pick the compressor, in the order of CHARGERS in sim/induction.
   // One change per fitting. No new profiles, nodes or recordings.
-  let fitted = 0, kind = 0, pulley = 0, beltPhase = 0, twinPhase = 0, high = whistleHigh;
+  let fitted = voice.blower ? -1 : 0, kind = 0, pulley = 0, beltPhase = 0, twinPhase = 0, high = whistleHigh;
   let quadTurbo = turbos === 4, pipeMean = 0;
   function equip(note: number) {
-    fitted = note; kind = note & 15;
+    fitted = note; kind = (note & 15) || (voice.blower ? 6 : 0);
     turbos = !kind ? voice.turbos : kind === 4 || kind === 5 ? 2 : kind < 6 || kind === 9 || kind === 11 ? 1 : 0;
     quadTurbo = turbos === 4;
     pulley = kind === 6 || kind === 9 ? 7 : kind === 7 ? 10 : kind === 8 ? 27 : 0;
@@ -604,7 +645,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       limit: boolean, doppler: number, shift = 0, note = 0,
     ) {
       if (note !== fitted) equip(note);
-      const boostTarget = turbos || kind ? boost : 0;
+      // The factory blower has no turbine to wait for. Its drive loss is in the measured torque curve.
+      const boostTarget = voice.blower && !(note & 15) ? throttle : turbos || kind ? boost : 0;
       for (let n = 0; n < exterior.length; n++) {
         rev += (rpm - rev) * rpmRate;
         load += (throttle - load) * loadRate;

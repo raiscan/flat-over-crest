@@ -164,6 +164,22 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { rearGrip: .985 },
   },
+  // Six short pipes just behind the seats. Very little car beyond either axle, two thirds of the drive behind.
+  rattlebag: {
+    chassis: {
+      mass: 1080, front: .435, cg: .448, belly: .171, yawInertia: 1120, pitchInertia: 1160, rollInertia: 436,
+      spring: 33400, compression: 2630, rebound: 3670, antiRollFront: 7950, antiRollRear: 7460,
+      fastCompression: 11200, peakLoad: 47300, drag: .65, downforce: .59,
+    },
+    drive: {
+      idle: 1420, launch: 5050, resume: 8720, shiftUp: 8490, shiftDown: 5190, shiftTime: .125,
+      speeds: [55, 78, 108, 139, 171, 207], torque: [98, 143, 192, 234, 258, 284, 318, 347, 354, 307, 202],
+      turboShare: 0, revRise: 22900, revFall: 14800, engineBrake: 49, blip: 7160, bangs: true, flywheel: .094,
+      rearShare: .66, centreLock: 14, axleLock: 12, inertia: 3.08, brake: 17900, frontBias: .553, handbrake: 11400,
+    },
+    tyres: { traction: 1.14, frontGrip: 1.065, rearGrip: 1.072, loadSensitivity: .17 },
+    steering: { rate: 4.6, lock: .613 }, driver: { throttleGain: .46, yawDamping: .11, braking: .65 },
+  },
   trophee: {
     chassis: {
       mass: 1650, cg: .435, belly: .16, yawInertia: 2730, pitchInertia: 2410, rollInertia: 850,
@@ -188,6 +204,39 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 2700, resume: 6300, shiftUp: 6050, shiftDown: 4050, speeds: [48, 100, 128, 164, 208, 263, 330], torque: [420, 700, 1250, 1250, 1250, 1250, 1170, 700, 230], turboShare: .5, boostStart: 900, boostFull: 2200, spool: 3.6, rearShare: .57, flywheel: .2 },
     },
   },
+  // A very low seat between the axles, with the four and its flywheel out beyond the rear one.
+  givre: {
+    chassis: {
+      mass: 738, front: .374, cg: .366, belly: .154, yawInertia: 798, pitchInertia: 756, rollInertia: 234,
+      spring: 20900, compression: 1710, rebound: 2390, antiRollFront: 4830, antiRollRear: 2760,
+      bumpRate: 108000, fastCompression: 6900, peakLoad: 31200, drag: .37, downforce: .105,
+    },
+    drive: {
+      idle: 1260, launch: 4310, resume: 7640, shiftUp: 7490, shiftDown: 4490, shiftTime: .16,
+      speeds: [47, 64, 93, 124, 157, 196], torque: [47, 69, 90, 112, 135, 157, 169, 176, 147],
+      turboShare: 0, revRise: 19700, revFall: 13400, engineBrake: 32, blip: 5950, flywheel: .084,
+      rearShare: 1, centreLock: 0, axleLock: 8, inertia: 1.93, brake: 10800, frontBias: .51, handbrake: 6880,
+    },
+    tyres: { traction: 1.075, frontGrip: 1.045, rearGrip: 1.076, loadSensitivity: .18 },
+    steering: { rate: 4.15, lock: .605 }, driver: { throttleGain: .45, yawDamping: .127, braking: .64 },
+  },
+  // A narrow nose, a short inlet and one big wheel. The shove arrives with a wait and all of it goes to the back.
+  bousculade: {
+    chassis: {
+      mass: 1018, front: .405, cg: .459, belly: .163, yawInertia: 1070, pitchInertia: 1120, rollInertia: 417,
+      spring: 27350, compression: 2130, rebound: 3150, antiRollFront: 6860, antiRollRear: 6260,
+      fastCompression: 9550, peakLoad: 45400, drag: .61, downforce: .394,
+    },
+    drive: {
+      idle: 1160, launch: 4810, resume: 7310, shiftUp: 7190, shiftDown: 4470, shiftTime: .162,
+      speeds: [46, 65, 98, 128, 162, 202], torque: [66, 111, 151, 197, 286, 331, 321, 281, 178],
+      turboShare: .54, boostStart: 2580, boostFull: 4130, spool: 3.61, dump: 7.43, bangs: true,
+      revRise: 16600, revFall: 12100, engineBrake: 32, flywheel: .088, blip: 5760,
+      rearShare: 1, centreLock: 0, axleLock: 12, inertia: 2.41, brake: 14750, frontBias: .531, handbrake: 9600,
+    },
+    tyres: { traction: 1.097, frontGrip: 1.036, rearGrip: 1.096, loadSensitivity: .175, wide: 1.16 },
+    steering: { rate: 4.27, lock: .603 }, driver: { throttleGain: .389, yawDamping: .157, braking: .655 },
+  },
   dorata: {
     chassis: {
       mass: 1400, cg: .405, belly: .15, yawInertia: 1740, pitchInertia: 1870, rollInertia: 665,
@@ -210,6 +259,22 @@ const changes: Record<CarId, Changes> = {
       chassis: { front: .43, mass: 1600 }, tyres: { loadSensitivity: .18, wide: 1.09, frontGrip: 1.05, rearGrip: 1.045 },
       drive: { launch: 4400, resume: 8200, shiftUp: 7950, shiftDown: 5250, speeds: [48, 74, 96, 125, 161, 206, 262], torque: [155, 260, 370, 430, 480, 520, 545, 555, 535, 420, 305], rearShare: .7, flywheel: .12 },
     },
+  },
+  // Long legs under a short belly. A ten with two clutches keeps pulling over the crest. Leave enough of the torque at the back to help it turn.
+  pietrisco: {
+    chassis: {
+      mass: 1565, front: .437, cg: .464, belly: .194, yawInertia: 1936, pitchInertia: 2210, rollInertia: 708,
+      spring: 39200, compression: 3350, rebound: 4700, antiRollFront: 9120, antiRollRear: 8830, droop: .171, bump: .176,
+      fastCompression: 13700, peakLoad: 63100, drag: .566, downforce: .866,
+    },
+    drive: {
+      idle: 1130, launch: 5340, resume: 8710, shiftUp: 8480, shiftDown: 5520, shiftTime: .052,
+      speeds: [52, 83, 119, 152, 181, 209, 244, 288], torque: [251, 346, 406, 486, 526, 572, 601, 623, 606, 504],
+      turboShare: 0, engineBrake: 77, revRise: 19200, revFall: 13900, flywheel: .157, blip: 7150, bangs: true,
+      rearShare: .679, centreLock: 14, axleLock: 16, inertia: 3.9, brake: 24100, frontBias: .551, handbrake: 15200,
+    },
+    tyres: { traction: 1.155, frontGrip: 1.077, rearGrip: 1.09, loadSensitivity: .15, wide: 1.16 },
+    steering: { rate: 4.27, lock: .568 }, driver: { throttleGain: .392, yawDamping: .153, braking: .69 },
   },
   // Light, short, driven by the rear wheels alone: slow away from a corner, quick into it.
   lama: {
@@ -234,6 +299,22 @@ const changes: Record<CarId, Changes> = {
       chassis: { front: .43, yawInertia: 1040 }, tyres: { loadSensitivity: .18, wide: 1.06, frontGrip: 1.08, rearGrip: 1.09 }, // a big tank and a spare wheel in the nose
       drive: { launch: 4800, resume: 8200, shiftUp: 7950, shiftDown: 5350, speeds: [44, 66, 84, 106, 134, 167, 208], torque: [55, 90, 140, 185, 225, 255, 275, 268, 244, 170, 100], flywheel: .1 },
     },
+  },
+  // Belt-driven blower. Its net torque is there on the first stroke and tails away at the very top.
+  sbuffo: {
+    chassis: {
+      mass: 1142, front: .439, cg: .421, belly: .159, yawInertia: 1320, pitchInertia: 1490, rollInertia: 487,
+      spring: 33300, compression: 2740, rebound: 3720, antiRollFront: 8210, antiRollRear: 6860,
+      fastCompression: 12100, peakLoad: 51500, drag: .523, downforce: .684,
+    },
+    drive: {
+      idle: 1130, launch: 4060, resume: 8150, shiftUp: 7980, shiftDown: 4580, shiftTime: .144,
+      speeds: [52, 76, 106, 139, 171, 211], torque: [161, 208, 248, 288, 307, 322, 325, 318, 286, 195],
+      turboShare: 0, engineBrake: 49, revRise: 17900, revFall: 13000, flywheel: .117, blip: 6200, bangs: true,
+      rearShare: 1, centreLock: 0, axleLock: 13, inertia: 2.82, brake: 17800, frontBias: .565, handbrake: 10700,
+    },
+    tyres: { traction: 1.123, frontGrip: 1.041, rearGrip: 1.088, loadSensitivity: .16 },
+    steering: { rate: 4.09, lock: .578 }, driver: { throttleGain: .41, yawDamping: .146, braking: .67 },
   },
   // The all-rounder: short overhangs, even balance, pull from low down.
   dado: {
@@ -486,6 +567,22 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 6300, shiftUp: 8050, shiftDown: 5100, speeds: [48, 62, 84, 113, 150, 198], torque: [40, 70, 105, 122, 130, 136, 152, 168, 167, 130], flywheel: .1 },
     },
     career: { torque: [43, 76, 114, 132, 141, 148, 165, 182, 181, 141] },
+  },
+  // The four sits behind the front axle. Close ratios keep it on the high cam. The rear bar helps it tuck in on a trailing throttle.
+  highc: {
+    chassis: {
+      mass: 1256, front: .495, cg: .44, belly: .155, yawInertia: 1450, pitchInertia: 1594, rollInertia: 522,
+      spring: 35200, compression: 2840, rebound: 3890, antiRollFront: 6980, antiRollRear: 8810,
+      fastCompression: 12900, peakLoad: 53000, drag: .421, downforce: .448,
+    },
+    drive: {
+      idle: 1150, launch: 6270, resume: 8830, shiftUp: 8690, shiftDown: 5560, shiftTime: .125,
+      speeds: [53, 72, 103, 134, 164, 196, 232], torque: [68, 94, 116, 137, 161, 184, 193, 226, 248, 233, 153],
+      turboShare: 0, engineBrake: 47, revRise: 23400, revFall: 15500, flywheel: .094, blip: 6990, bangs: true,
+      rearShare: 1, centreLock: 0, axleLock: 14, inertia: 2.65, brake: 18920, frontBias: .595, handbrake: 11100,
+    },
+    tyres: { traction: 1.128, frontGrip: 1.048, rearGrip: 1.063, loadSensitivity: .182 },
+    steering: { rate: 4.32, lock: .565 }, driver: { throttleGain: .429, yawDamping: .139, braking: .684 },
   },
   // The front wheels lead. The greater their slip, the harder the coupling pulls the rear wheels along.
   curvy: {

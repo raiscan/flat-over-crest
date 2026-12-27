@@ -69,7 +69,9 @@ elif car.get('badge') and car['maker'] != 'WADE':
     import subprocess
     sign, enamel, ink = car['badge']
     cut = f'<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64"><path fill="{ink}" fill-rule="evenodd" d="{sign}"/></svg>'
-    badge = subprocess.run(['magick', '-background', 'none', 'svg:-', 'png:-'], input=cut.encode(), stdout=subprocess.PIPE, check=True)
+    # The competition sheets were cut at eight bits per channel including the alpha.
+    output = 'png32:-' if car.get('sport') else 'png:-'
+    badge = subprocess.run(['magick', '-background', 'none', 'svg:-', output], input=cut.encode(), stdout=subprocess.PIPE, check=True)
     piece = Image.open(BytesIO(badge.stdout)).convert('RGBA')
     d.rectangle((536, 536, 744, 744), fill=enamel)
     panel.paste(piece, (544, 544), piece)
@@ -132,7 +134,10 @@ def roundel(name, centre, rx, ry, angle=0):
                         angle=angle, color=[.008, .014, .022]))
 
 
-if car is saloon:
+if car.get('sport'):
+    from sport_print import race
+    race(car['id'], ribbon, lettering, roundel)
+elif car is saloon:
     for side, name in [(1, 'right'), (-1, 'left')]:
         def door(z, y):
             return .5 - side * .23 * (z - .08), (.305 if side > 0 else .617) - (y - .16) * .218

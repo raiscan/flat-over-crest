@@ -74,6 +74,87 @@ describe('on the road', () => {
       for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
     }
   });
+  test('the little blue four carries its weight at the back and turns in harder on a lift', () => {
+    for (const parts of [{}, FULL]) {
+      const { stage, ground } = fixture(), t = sound(build('givre', parts));
+      const yaw = (lift: boolean) => {
+        const car = createVehicle(stage, ground, 'givre', t);
+        car.place(0, 0, true, 18); car.setAids(null);
+        for (let i = 0; i < 54; i++) car.step(1 / 60, { ...go, throttle: lift && i >= 36 ? 0 : .38, steer: .24 }, []);
+        return Math.abs(car.state.angVel[1]);
+      };
+      expect(t.chassis.front).toBeLessThan(.4);
+      expect(t.drive.rearShare).toBe(1);
+      expect(yaw(true)).toBeGreaterThan(yaw(false));
+    }
+  });
+  test('the belt makes the back tyres pull at once, even below the middle of the dial', () => {
+    for (const parts of [{}, FULL]) {
+      const tune = sound(build('sbuffo', parts)), train = new Powertrain(tune), car = vehicleState();
+      train.automatic = false; car.gear = 2; car.rpm = 2500;
+      train.update(car, false, 1, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+      expect(car.boost).toBe(0);
+      expect(tune.drive.torque[2]).toBeGreaterThan(.72 * Math.max(...tune.drive.torque));
+    }
+  });
+  test('the small turbo takes time to fill and then drives the rear wheels only', () => {
+    for (const parts of [{}, FULL]) {
+      const tune = sound(build('bousculade', parts)), train = new Powertrain(tune), car = vehicleState();
+      car.gear = 2; train.automatic = false;
+      const press = () => {
+        car.rpm = 4850;
+        train.update(car, false, 1, 0, 0, 0, []);
+        return car.boost;
+      };
+      const first = press();
+      for (let i = 0; i < tune.chassis.hz; i++) press();
+      expect(first).toBeWithin(0, .11);
+      expect(car.boost).toBeGreaterThan(.75);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+    }
+  });
+  test('the short-stroke four stays on the high cam when shifted at the red line above second', () => {
+    for (const parts of [{}, FULL]) {
+      const { drive, chassis } = sound(build('highc', parts));
+      expect(drive.torque[8]).toBeGreaterThan(1.15 * drive.torque[5]);
+      expect(drive.limit).toBe(9000);
+      expect(drive.turboShare).toBe(0);
+      expect(drive.rearShare).toBe(1);
+      expect(chassis.front).toBeWithin(.48, .52);
+      for (let i = 3; i < drive.speeds.length; i++)
+        expect(drive.limit * drive.speeds[i - 1] / drive.speeds[i]).toBeGreaterThan(6000);
+    }
+  });
+  test('the raised ten holds the road with long legs and leaves the front wheels pulling', () => {
+    for (const parts of [{}, FULL]) {
+      const { chassis, drive } = sound(build('pietrisco', parts));
+      expect(chassis.bump).toBeGreaterThan(.14);
+      expect(chassis.droop).toBeGreaterThan(.14);
+      expect(drive.rearShare).toBeWithin(.62, .75);
+      expect(drive.shiftTime).toBeLessThan(.09);
+      expect(drive.speeds).toHaveLength(8);
+      expect(drive.turboShare).toBe(0);
+    }
+  });
+  test('the short six pulls through both axles immediately and stays finite on the cut', () => {
+    for (const parts of [{}, { engine: 2 }, FULL]) {
+      const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();
+      c.gear = 1; c.rpm = tune.drive.launch;
+      train.update(c, false, 1, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBeGreaterThan(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(train.torque(0, 0));
+      expect(c.boost).toBe(0);
+      // A spinning wheel can reach exactly the cut even though the automatic changes up early.
+      train.automatic = false; c.rpm = tune.drive.limit - 1;
+      for (const w of c.wheels) w.spinRate = 220;
+      train.update(c, false, 1, 0, 0, 0, []);
+      expect(c.rpm).toBe(tune.drive.limit);
+      expect(Number.isFinite(train.torque(2, 0))).toBe(true);
+    }
+  });
   test('the tall four brings in the rear axle as the front tyres slip, and lets it go on the handbrake', () => {
     const car = vehicleState(), train = new Powertrain(sound(build('curvy')));
     car.rpm = 3100;

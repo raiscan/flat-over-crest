@@ -19,6 +19,14 @@ The first command is for looking at the body in one colour. It writes temporary 
 
 The outputs are the ordinary GLBs and pictures of `docs/CARS.md`. No drawing code runs in the browser. The scale in `art/rx/` counts the shapes and unique pictures. For a final figure compare web builds with and without the new car's files. Include the shelf, index, small duplicate pictures and changes to the packs they share.
 
+## The short competition cars
+
+Run `bun art/range/rattlebag.ts --clay` for a grey shell and repeat without the flag for the racing colours. As for the shelf photographs, have ImageMagick on the path. The enamel uses the same cut-out and inks as the dealer. `sport.ts` fits the taller glasshouse between the wider wings. The width is measured from the centre line, the flare from the edge of the door at that height. At the belt let it die away to zero. The number panels in `sport_print.py` use the same door and roof scales as the hatch. Leave a strip of roof between the number and the mouth of the air scoop.
+
+For a separate boot or engine cover use `coupe.ts`. On the Givre, `heel` sets the foot of the rear window and `bow` brings the middle of the glass further back. `bonnet` and `deck` give the rise across each panel. In both, `u` runs from −1 to 1 across the car and `t` from 0 to 1 towards the tail. Give the sides no rise. The two ends meet the same pressed fronts and tails as the hatches. Carry the lower edge of each window and the corners of the roof into the shadow.
+
+Check the scattered wraps on the far shape. On the short six the front edge of the roof is so far forward that the painter took it for the bonnet. Moving the number forward left a clear patch behind it and put all seven big stickers back on the bonnet.
+
 ## A hatchback
 
 Run the same commands with `blur` in place of `chaperone`. Start from the dimensions in `CAR_SPEC`, which give the axles and the driver's eye. In `touring.ts` a drawing gives the positions of the corners of the windows, the rising waist and the curved roof. All are measured from halfway between the axles. The end panels turn back by `inset` at the sides. The two heights in `seams` are the top edges of the bumpers. Choose a sill and allow a gap above each tyre. Plot the window edges and check the slope of the windscreen from the seat.
