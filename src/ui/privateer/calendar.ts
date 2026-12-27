@@ -6,7 +6,7 @@ import { add, clear, h, toggle } from '../dom.ts';
 import { distance } from '../format.ts';
 import type { NavInput } from '../types.ts';
 import { Offers } from './events.ts';
-import { capital, many, placeWord, say, title, type Press, type Row } from './kit.ts';
+import { capital, long, many, placeWord, say, title, type Press, type Row } from './kit.ts';
 
 const WHEN = ['This weekend', 'Next weekend', 'In two weeks', 'In three weeks'] as const;
 
@@ -48,7 +48,16 @@ export class CalendarPage extends Offers {
   }
   enter(row?: string): void { const [day, id] = row?.includes('/') ? row.split('/') : ['0', row]; this.on = Number(day); this.sheets(); super.enter(id); if (id === '') this.rows.focus(0, false); }
   nav(input: NavInput): boolean {
+    // Left and right turn the calendar. Step inside a long card to read it with up and down.
+    if (input === 'ok' && !this.deep && long(this.body)) {
+      this.buttons.focus(true); this.sh.ctx.host.sound('move'); this.sh.changed(); return true;
+    }
     if ((input === 'left' || input === 'right') && !this.buttons.live) { this.sh.ctx.host.sound('move'); this.turn((this.on + (input === 'left' ? AHEAD - 1 : 1)) % AHEAD); return true; } return super.nav(input);
   }
-  prompts(): PromptDef[] { return this.buttons.live ? super.prompts() : [...super.prompts().filter(p => p.nav !== 'left'), { nav: 'left', label: 'Weekend' }]; }
+  prompts(): PromptDef[] {
+    const prompts = super.prompts().filter(p => p.nav !== 'left');
+    if (this.deep) return prompts;
+    if (long(this.body)) return [{ nav: 'ok', label: 'Read on', only: 'keys' }, { nav: 'left', label: 'Weekend' }];
+    return [...prompts, { nav: 'left', label: 'Weekend' }];
+  }
 }
