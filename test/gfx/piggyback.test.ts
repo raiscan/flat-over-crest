@@ -9,7 +9,7 @@ import { fixture } from '../sim/fixture.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, parked: false, inside: false });
 
-test('only the helmet is left on the board in the garage, the lamp follows the reader on the road', async () => {
+test('only the helmet is left on the board on the shelf, the lamp follows the reader on the road', async () => {
   const m = picture(), act = actOf('piggyback')!, parts = parseGLB(await Bun.file('assets/car/piggyback/car.glb').arrayBuffer());
   m.parked = true; act.update(m);
   expect(parts.filter(p => act.pose(p.name, p.rotation, p.translation)).map(p => p.name).sort()).toEqual(['body', 'crew_pig_head', 'ear_L', 'ear_R', 'hub']);
@@ -18,6 +18,19 @@ test('only the helmet is left on the board in the garage, the lamp follows the r
   expect(act.headlamp!.turn).toBeGreaterThan(.19); const height = act.headlamp!.at[1];
   expect(height).toBeGreaterThan(2); m.car.shed = [.21, 0, 1, 0]; act.update(m);
   expect(act.headlamp!.at[1] - height).toBeGreaterThan(.66);
+});
+
+test('in the garage the reader waits with the book under the right arm and the driver is away', () => {
+  const m = picture(), act = actOf('piggyback')!, at = (name: string) => act.pose(name, [0, 0, 0, 1], [0, 0, 0])?.at;
+  m.parked = m.standing = true; m.mate = 'gran'; act.update(m);
+  expect(at('crew_driver_head')).toBeUndefined(); expect(at('crew_driver_boot_R')).toBeUndefined();
+  const hip = at('crew_pig_chest')!, head = at('crew_pig_head')!, book = at('notes')!;
+  expect(head[1]).toBeGreaterThan(1.5); expect(head[0]).toBeCloseTo(hip[0]);
+  expect(book[0]).toBeGreaterThan(hip[0]); expect(book[1]).toBeGreaterThan(hip[1]);
+  expect(at('suit_0')![0]).toBeLessThan(hip[0]); expect(at('cord')).toBeUndefined();
+  expect(at('body')![0]).toBeLessThan(hip[0] - .5);
+  m.standing = false; act.update(m); expect(at('suit_0')).toBeUndefined(); expect(at('suit_2')).toBeDefined();
+  expect(at('notes')).toBeUndefined(); expect(at('crew_pig_head')![1]).toBeLessThan(.5);
 });
 
 test('the reader sails past the somersault and leaps back on, even when the film runs backwards', () => {
