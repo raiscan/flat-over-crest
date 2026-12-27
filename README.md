@@ -51,7 +51,7 @@ Those pictures are the game itself, taken with its own photo mode.
 
 ## The cars
 
-Twenty-five of them, each with a cabin, an engine and a way of driving of its own. Five are there from the start. The garage is a ladder: first what everybody has, then what is for sale, then what has been won, with the slowest at the left of each, and two golden ones at the far end.
+Twenty-five of them, from a farm tractor to an ice-cream van, each with a cabin, an engine and a way of driving of its own. Five are there from the start. The garage is a ladder: first what everybody has, then what is for sale, then what has been won, with the slowest at the left of each, and two golden ones at the far end.
 
 | | | | |
 |---|---|---|---|
@@ -59,8 +59,8 @@ Twenty-five of them, each with a cabin, an engine and a way of driving of its ow
 | **Vesper**, honest and quick everywhere | **Lama**, only the back wheels push | **Bock**, short, winged, far too strong | **Baram**, the newest of them all |
 | ![Dorata](assets/ui/cars/dorata.webp) | ![Teatime](assets/ui/cars/teatime.webp) | ![Big Dripper](assets/ui/cars/dripper.webp) | ![The Bull](assets/ui/cars/bull.webp) |
 | **Dorata**, solid gold | **Teatime**, with a spoiler that pops up | **Big Dripper**, with a chocolate flake | **The Bull**, a V8 and a rocking horse |
-| ![Biscuit](assets/ui/cars/biscuit.webp) | ![Ladybird](assets/ui/cars/ladybird.webp) | ![Turnip](assets/ui/cars/turnip.webp) | ![Moonster](assets/ui/cars/moonster.webp) |
-| **Biscuit**, best before the finish | **Ladybird**, a new spot for every final won | **Turnip**, late for the market | **Moonster**, says moo |
+| ![Biscuit](assets/ui/cars/biscuit.webp) | ![Ladybird](assets/ui/cars/ladybird.webp) | ![Turnip](assets/ui/cars/turnip.webp) | ![Cricket](assets/ui/cars/cricket.webp) |
+| **Biscuit**, best before the finish | **Ladybird**, a new spot for every final won | **Turnip**, late for the market | **Cricket**, it hops, and it chirps |
 
 ## Run it
 
