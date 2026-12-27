@@ -5,6 +5,7 @@ import { Privateer } from '../../src/game/privateer.ts';
 import { bench } from '../../src/sim/workshop.ts';
 import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
 import type { Shell } from '../../src/ui/privateer/kit.ts';
+import { PaperPage } from '../../src/ui/privateer/paper.ts';
 import { LinePage } from '../../src/ui/privateer/line.ts';
 
 beforeAll(open); afterAll(close);
@@ -44,4 +45,21 @@ test('the d-pad can read a long calendar card even when the event is closed', ()
   calendar.nav('back'); calendar.nav('left'); calendar.enter('sprint');
   calendar.nav('ok'); expect(visits).toHaveLength(0);
   calendar.nav('ok'); expect(visits).toEqual(['line']);
+});
+
+test('the fourth advert stays in sight when only one follows it', () => {
+  const paper = new PaperPage(visit().shell), el = paper.el as unknown as El;
+  try {
+    paper.enter();
+    const box = el.querySelector('.pv-paper')!, ads = el.querySelector('.ads')!, items = el.querySelectorAll('.ad');
+    expect(items).toHaveLength(5);
+    Object.assign(box, { clientHeight: 240, scrollHeight: 533 });
+    ads.offsetTop = 80;
+    items.forEach((ad, i) => Object.assign(ad, { offsetTop: Math.floor(i / 2) * 130, offsetHeight: 122 }));
+    paper.nav('down'); paper.nav('right');
+    expect(items[3]!.classList.contains('is-focus')).toBe(true);
+    expect(box.scrollTop).toBeGreaterThanOrEqual(80 + 130 + 122 - 240);
+    expect(box.scrollTop).toBeLessThanOrEqual(80 + 130);
+    paper.nav('down'); expect(box.scrollTop).toBeGreaterThanOrEqual(80 + 260 + 122 - 240);
+  } finally { paper.leave(); }
 });

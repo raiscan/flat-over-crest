@@ -34,7 +34,10 @@ export class PaperPage implements Page {
   }
   private focus(i: number, sound = true): void {
     const n = this.els.length; if (!n) return; i = Math.max(0, Math.min(n - 1, i)); if (i !== this.index) { this.bid = null; if (sound) this.sh.ctx.host.sound('move'); } this.index = i; this.els.forEach((e, k) => toggle(e, 'is-focus', k === i)); this.buttons.focus(false); this.write();
-    const el = this.els[i]!, box = this.sheet, top = el.offsetTop, low = top + el.offsetHeight; if (i < 2) box.scrollTop = 0; else if (top < box.scrollTop) box.scrollTop = top - 12; else if (low > box.scrollTop + box.clientHeight) box.scrollTop = i >= n - 2 ? box.scrollHeight : low - box.clientHeight + 12;
+    // The adverts are measured from the grid below the headline. Leave the parts box in view on the last row if it fits.
+    const el = this.els[i]!, box = this.sheet, top = (el.parentNode as HTMLElement).offsetTop + el.offsetTop;
+    const last = Math.floor(i / 2) === Math.floor((n - 1) / 2), want = i < 2 ? 0 : last ? box.scrollHeight : box.scrollTop;
+    box.scrollTop = Math.max(0, Math.min(top - 6, Math.max(want, top + el.offsetHeight + 6 - box.clientHeight)));
     clearTimeout(this.timer); this.timer = window.setTimeout(() => { const ad = this.ad; this.sh.show(ad && ad.gone !== 'sold' ? ad.motor : null); }, 380);
   }
   /** what is known about the car, and what can be done */
