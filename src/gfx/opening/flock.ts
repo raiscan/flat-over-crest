@@ -13,11 +13,12 @@ import type { Land } from './work.ts';
 
 /** Keep the game's weights on the neck, head and ears. The lower lip is a separate
  * hinge for this close-up. Elsewhere these are painted figures, pinned at the feet. */
-export async function animal(g: Device, name: string, small: boolean, radius = 0): Promise<Casting> {
+export async function animal(g: Device, name: string, small: boolean, radius = 0, stop?: AbortSignal): Promise<Casting> {
   const base = 'animals/'+name;
   const [nodes,b,bumps] = await together([
     loadGLB(base+'.glb'),fetchImage(base+'_col.webp'),bring([base+'_nrm.jpg']),
   ],shut);
+  if (stop?.aborted) { b.close(); bumps.close(); throw stop.reason; }
   const p = nodes.find(n => n.name.endsWith(small?'/1':'/0'))!.parts[0];
   const baseplate = radius ? stand(radius,small) : undefined;
   const colour = p.color!, extra = new Uint8Array(colour.length+(baseplate?.extra.length ?? 0));

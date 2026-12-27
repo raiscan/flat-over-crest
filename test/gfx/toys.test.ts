@@ -5,7 +5,7 @@ import { drive, pip } from '../../src/gfx/opening/drive.ts';
 import { height } from '../../src/gfx/atlas/relief.ts';
 import { traffic } from '../../src/gfx/opening/traffic.ts';
 import { Axles } from '../../src/gfx/opening/road.ts';
-import { cars } from '../../src/gfx/opening/calls.ts';
+import { cars, callTime } from '../../src/gfx/opening/calls.ts';
 import { programme } from '../../src/gfx/opening/works/index.ts';
 import { beasts } from '../../src/gfx/opening/stands.ts';
 import { feet, flock, sleigh } from '../../src/gfx/opening/flock.ts';
@@ -145,4 +145,17 @@ test('the Twostep rides up with the first crest and leaves without a step', () =
   motion.at(3.64,3.639);
   expect(Math.abs(height(3.64,0)-height(3.639,1))).toBeLessThan(.002);
   expect(height(4.605,0)).toBeGreaterThan(1.1);
+});
+
+test('the live cast shares six cars without losing a role or replacing a close-up', () => {
+  const seat = () => [new Pose(),new Pose()] as const;
+  const all = cars(undefined,seat), live = cars(undefined,seat,true);
+  const roles = (cast:typeof all) => [...cast.values()].reduce((n,c)=>n+c.roles.length,0);
+  expect(all.size).toBe(18); expect(live.size).toBe(6);
+  expect(roles(live)).toBe(roles(all));
+  for (const job of live.values()) {
+    expect(job.number).toBe(all.get(job.id)!.number);
+    expect(callTime[job.id]).toBeDefined();
+  }
+  expect([...cars('sakura',seat,true).keys()]).toEqual(['fubuki','oni','citizen','baram']);
 });
