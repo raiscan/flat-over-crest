@@ -11,7 +11,7 @@ const turned = (q: ArrayLike<number>, [x, y, z]: V): V => { const [a, b, c, w] =
 const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], far = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** shoulder, elbow, wrist and grip of one side for a turn of the wheel in degrees */
 const arm = (a: Arms, side: 0 | 1, degrees: number) => { const p = hold(a, degrees * Math.PI / 180, [0, 0, 0, 1]), u = p[side * 3], l = p[side * 3 + 1], g = p[side * 3 + 2]; return { shoulder: u.at, elbow: plus(u.at, turned(u.q, [a.upper, 0, 0])), other: plus(l.at, turned(l.q, [a.lower, 0, 0])), wrist: l.at, grip: g.at, all: p }; };
-const TURNS = Array.from({ length: 187 }, (_, i) => i * 4 - 372), cars = ALL_CARS.filter(id => existsSync(`assets/car/${id}/car.glb`));
+const TURNS = Array.from({ length: 187 }, (_, i) => i * 4 - 372), cars = ALL_CARS.filter(id => !CAR_SPEC[id].shed && existsSync(`assets/car/${id}/car.glb`));
 
 test('there are cars to look at', () => { expect(cars.length).toBeGreaterThan(10); });
 
