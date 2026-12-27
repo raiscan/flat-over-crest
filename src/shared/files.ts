@@ -248,9 +248,18 @@ export async function fetchImage(path: string, flipY = false): Promise<ImageBitm
   const whole = await decode(path, flipY), k = shrink(path, whole.width, whole.height); if (k === 1) return whole;
   const half = await createImageBitmap(whole, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: Math.round(whole.width * k), resizeHeight: Math.round(whole.height * k), resizeQuality: 'medium' }); whole.close(); return half;
 }
+/** Several large pictures can now arrive in the same book. Keep fetching in parallel but
+ * leave room for uploading a finished picture before we unpack many more beside it. */
+let spaces = 3;
+const waiting: (() => void)[] = [];
+async function bitmap(bytes: ArrayBuffer, type: string, options: ImageBitmapOptions): Promise<ImageBitmap> {
+  if (spaces) spaces--; else await new Promise<void>(done => waiting.push(done));
+  try { return await createImageBitmap(new Blob([bytes], { type }), options); }
+  finally { const next = waiting.shift(); if (next) next(); else spaces++; }
+}
 async function decode(path: string, flipY: boolean): Promise<ImageBitmap> {
   const file = real(path), type = MIME[file.slice(file.lastIndexOf('.') + 1)] ?? 'application/octet-stream', plain: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flipY ? 'flipY' : 'none' };
-  try { return await createImageBitmap(new Blob([await fetchBytes(path)], { type }), plain); }
+  try { return await bitmap(await fetchBytes(path), type, plain); }
   catch (problem) { // a page that may show its pictures but not read them; what is in a pack has no address of its own, and what nobody needs any more is not fetched another way
     if (problem instanceof Overtaken || packOf(file) || globalThis.__DATA__ || typeof Image === 'undefined') throw problem;
     const img = new Image(); img.src = base + file; await img.decode().catch(() => { throw problem; }); return createImageBitmap(img, plain);

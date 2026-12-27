@@ -45,6 +45,27 @@ test('given up between two tries: the old try does not come back and does not ha
   await new Promise(r => setTimeout(r, 500)); check(calls.length).toBe(2); find('sky/a.jpg').answer('a'); check(text(await again)).toBe('a');
 });
 
+test('pictures come down together, but a failed decode gives its place to another one', async () => {
+  calls = []; const had = [g.Image, g.createImageBitmap], gate = Promise.withResolvers<void>();
+  let askedFor = 0, decoding = 0, most = 0;
+  g.Image = undefined;
+  g.createImageBitmap = async () => {
+    const n = ++askedFor; most = Math.max(most, ++decoding);
+    await gate.promise; decoding--;
+    if (n === 1) throw new Error('scratch on the picture');
+    return { width: 8, height: 8 };
+  };
+  try {
+    const photos = Array.from({ length: 7 }, (_, i) => 'plants/test-' + i + '.webp');
+    const all = Promise.all(photos.map(f => late(files.fetchImage(f)))); await rest();
+    check(asked()).toEqual(photos); for (const f of photos) find(f).answer('picture');
+    await rest(); check(decoding).toBeGreaterThan(1); check(decoding).toBeLessThan(photos.length);
+    gate.resolve(); const results = await all;
+    check(results.filter(r => r === 'came').length).toBe(photos.length - 1);
+    check(most).toBeLessThan(photos.length);
+  } finally { gate.resolve(); [g.Image, g.createImageBitmap] = had; }
+});
+
 test('a picture nobody needs any more is not fetched another way, and one out of a pack has no other way', async () => {
   calls = []; const shown: string[] = [], had = [g.Image, g.createImageBitmap]; g.Image = class { src = ''; async decode() { shown.push(this.src); } }; g.createImageBitmap = async (x: unknown) => ({ width: 8, height: 8, of: x }); g.__PACKS__ = { 'plants/tex/leaf.webp': 'plants/tex/leaf.json' };
   try {
