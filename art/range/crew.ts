@@ -40,7 +40,7 @@ function strip(p: Press, name: string, m: string, rows: number[][], face = -1, s
 
 function helmet(p: Press, name: string, clothes: Clothes, { passenger, stripe, cloth }: Outfit) {
   const race = clothes === 'cross', vintage = clothes === 'wax' || clothes === 'tweed', cook = clothes === 'chef';
-  const shell = cloth ? cloth.hood : passenger ? 'scarlet' : 'helmet', trim = passenger ? 'helmet' : race ? 'mustard' : clothes === 'tweed' ? 'tweed' : 'scarlet';
+  const shell = cloth ? cloth.hood : passenger ? 'scarlet' : 'helmet', trim = cloth && !cloth.split ? cloth.trim : passenger ? 'helmet' : race ? 'mustard' : clothes === 'tweed' ? 'tweed' : 'scarlet';
   const n = p.count(24, 12, 8), near = !p.lod;
   const crown: Ring[] = [[.064, .136, .153], [.102, .12, .136], [.134, .088, .101], [.152, .051, .058], [.161, .001]];
   const basin: Ring[] = [[-.13, .06, .09, -.031], [-.118, .115, .143, -.025], [-.08, .133, .16, -.019], [-.016, .141, .161, -.006], [.035, .14, .16]];
