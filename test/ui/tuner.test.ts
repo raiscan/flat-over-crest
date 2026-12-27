@@ -50,6 +50,18 @@ test('the paper and the scrutineer find their exact part, and a sale still needs
   book.change(m,'open'); page.enter('open'); expect(card()).toContain('No silencer');
 });
 
+test('the works engine card gives the actual cut before purchase and on the car', () => {
+  for (const id of ['pip', 'cricket']) {
+    const { m, page, card, book } = shop(id);
+    m.parts.engine = 2; page.enter('engine');
+    const limit = sound({ ...m, parts:{ engine:3 } }).drive.limit;
+    expect(card()).toContain(limit.toLocaleString('en-GB')+' rpm');
+    expect(book.fit(m,'engine')).toBe(true);
+    page.enter('engine');
+    expect(card()).toContain(sound(m).drive.limit.toLocaleString('en-GB')+' rpm');
+  }
+});
+
 test('a page of settings can be compared, kept and put back from the keyboard', () => {
   const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
   setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');

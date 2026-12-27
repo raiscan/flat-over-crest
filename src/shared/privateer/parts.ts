@@ -20,7 +20,7 @@ export const GROUP: Record<GroupId, Group> = {
   engine: { name: 'Engine', steps: [
     { name: 'Filter, exhaust and a chip', line: 'A freer air filter and pipe let more air through. The chip adds fuel to match. A little more pull all the way up.', price: 850, share: 0.25 },
     { name: 'Hot cams and bigger injectors', line: 'The cams hold the valves open longer. Bigger injectors keep up. It comes alive higher up the dial.', price: 3100, share: 0.6 },
-    { name: 'Works engine', line: 'A full strip and rebuild. Matched pistons, a balanced crank and a head cut to flow more air. It keeps pulling to the higher limit.', price: 7200, share: 1 },
+    { name: 'Works engine', line: 'Matched pistons, a balanced crank and a head cut to flow more air. More pull at high revs.', price: 7200, share: 1 },
   ] },
   gearbox: { name: 'Gearbox', steps: [
     { name: 'Close gears, short lever', line: 'The gears lie nearer together, and you may choose the final drive.', price: 1300, share: 0.5 },
