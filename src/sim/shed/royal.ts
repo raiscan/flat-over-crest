@@ -22,19 +22,23 @@ export const changes: Changes = {
 
 // shed: readiness, how far the crew are hanging out (+ right), their two heaves, which side is high.
 export function antics(): Antics {
-  let down = false, left = 0, side = 0, door = 0, heave = 0, rest = 0, stick = 0;
+  let down = false, waiting = false, left = 0, side = 0, door = 0, heave = 0, rest = 0, stick = 0;
   return {
-    reset(car) { down = false; left = side = door = heave = rest = stick = 0; car.shed = [1, 0, 0, 0]; },
+    // A rescue resets the machine. The driver may still have the button down.
+    reset(car) { waiting = false; left = side = door = heave = rest = stick = 0; car.shed = [1, 0, 0, 0]; },
     hands(b, hands, events) {
       const { car, dt } = b, state = car.shed!;
       stick = hands.steer;
-      if (hands.aero && !down && ((!left && !side) || (side && !heave))) {
+      if (hands.aero && !down) waiting = true;
+      down = !!hands.aero;
+      if (b.held) return; // save a tap at the lights for the first tick of the run
+      if (waiting && ((!left && !side) || (side && !heave))) {
         left = 4.5;
         if (side) heave = dt;
         else events.push({ type: 'trick', what: 'lean', size: 1, pos: [...car.pos] });
       }
-      down = !!hands.aero;
-      if (!b.held) { left = Math.max(0, left - dt); rest = Math.max(0, rest - dt); }
+      waiting = false;
+      left = Math.max(0, left - dt); rest = Math.max(0, rest - dt);
       state[0] = side && !heave ? 1 : 1 - left / 4.5;
       const lean = left > 3 ? Math.sign(stick || -car.handwheel || b.roll || 1) : 0;
       state[1] += clamp(lean - state[1], -8 * dt, 8 * dt);
