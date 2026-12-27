@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { CARS, CAR_SPEC, FIRST, METAL_PAINT, OPEN, type CarId, type PlaceId } from '../../src/contracts';
 import { Purse } from '../../src/game/purse';
 import { DEFAULTS, Records, kept } from '../../src/game/records';
-import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, SECRET, START, cupOf, secrets, type Thing } from '../../src/shared/prizes';
+import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, SECRET, START, WON, cupOf, secrets, type Thing } from '../../src/shared/prizes';
 import { STAGES } from '../../src/stage/stages';
 import type { Medal } from '../../src/ui/types';
 
@@ -38,7 +38,7 @@ describe('coins and cups', () => {
     // what the upload does to that page: another name for everything it keeps
     const dir = mkdtempSync(join(tmpdir(), 'purse-')), text = (await Bun.file('src/game/purse.ts').text()).replaceAll('foc.v1', 'foc.preview1').replaceAll("'../", `'${resolve('src').replaceAll('\\', '/')}/`);
     try { await Bun.write(join(dir, 'purse.ts'), text); const { Purse: Trying } = await import(join(dir, 'purse.ts')) as { Purse: typeof Purse }, at = shelf(), p = new Trying(STAGES, () => null, at.storage), had = p.coins; p.lend!(); p.lend!(); expect(p.coins).toBe(had + 200); expect([...at.kept.keys()]).toEqual(['foc.preview1.purse']); expect(new Trying(STAGES, () => null, at.storage).coins).toBe(had + 200);
-      const secret = CARS.filter(id => CAR_SPEC[id].fan); expect(secret.length).toBe(3); expect(secret.some(id => p.owns(`car:${id}`))).toBe(false); p.spoil!(); p.spoil!(); for (const q of [p, new Trying(STAGES, () => null, at.storage)]) { expect(secret.every(id => q.owns(`car:${id}`))).toBe(true); expect(q.fresh).toEqual(secret); expect(q.coins).toBe(had + 200); } } finally { rmSync(dir, { recursive: true, force: true }); }
+      const secret = CARS.filter(id => WON.has(`car:${id}`)); expect(secret.length).toBe(4); expect(secret.some(id => p.owns(`car:${id}`))).toBe(false); p.spoil!(); p.spoil!(); for (const q of [p, new Trying(STAGES, () => null, at.storage)]) { expect(secret.every(id => q.owns(`car:${id}`))).toBe(true); expect(q.fresh).toEqual(secret); expect(q.coins).toBe(had + 200); } } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   test('four cars belong to everybody, every other one comes with a cup', () => {
     const { purse } = player();
