@@ -15,6 +15,8 @@ export const changes: Changes = {
     rearShare: 1, centreLock: 0, axleLock: 5, inertia: 1.6, brake: 6800, frontBias: .45, handbrake: 5200,
   },
   real: { drive: { torque: [27, 41, 48, 51, 50, 41, 30], speeds: [27, 34, 53, 79, 110] } },
+  // Two broad back tyres have to carry the load when one is clear of the road.
+  tyres: { traction: 1.15, frontGrip: 1.02, rearGrip: 1.21 },
   steering: { rate: 4, lock: .6 },
 };
 
