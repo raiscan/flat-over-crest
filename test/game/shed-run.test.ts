@@ -188,6 +188,23 @@ test('all seven still see the wrong way sign and can reset while the horn pictur
   }
 });
 
+test('from the menu to the shed, a nap and a fish, the finish and the replay, without writing in the book', async () => {
+  host.resetProgress(); host.purse.unwrapGift?.(); game.settings({ car: 'vesper' }); menus.go('menu'); expect(menus.screen).toBe('menu');
+  const click = (cls: string) => root.querySelector('.is-in .' + cls)!.click(), before = book();
+  click('mine'); click('foc-shed-door'); type('mop');
+  root.querySelectorAll('.is-in .tile').find(b => b.dataset.car === 'fishtank')!.click();
+  click('foc-take'); menus.nav('ok'); expect(game.state.screen).toBe('garage');
+  type('zoom'); type('blub'); expect(host.getSettings().car).toBe('fishtank'); menus.nav('back'); expect(game.state.screen).toBe('menu');
+  for (const here of ['race', 'stages', 'ready'] as const) { menus.nav('ok'); expect(game.state.screen).toBe(here); }
+  menus.nav('ok'); await driving(); expect(info.dials?.car).toBe('fishtank'); game.skipCountdown(); game.drive(null); pictures(108);
+  expect(game.shed.has('potato')).toBe(true); menus.setDevice('touch'); menus.touch.active = menus.touch.hornTap = true; pictures(9);
+  expect(game.shed.counts.get('fire')).toBe(1); host.resetCar(); menus.photo(); menus.nav('back');
+  game.drive('bot'); pictures(24); expect(game.state.car!.s).toBeGreaterThan(5);
+  game.finish(); menus.nav('back'); expect(root.querySelector('.is-in .foc-run')?.textContent).toContain('New best for the Fish Tank');
+  expect(game.shed.best('fishtank', game.state.stage!.id)).toBeGreaterThan(0); game.replay(); pictures(2); menus.nav('back');
+  expect(game.state.screen).toBe('results'); expect(book()).toEqual(before); host.quit();
+});
+
 test('all seven words work without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
   for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot'].entries()) {
