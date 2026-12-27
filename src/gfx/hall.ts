@@ -217,10 +217,20 @@ export class Hall implements Drawable {
       this.room = new Room(this.r);
       void this.room.build(this.guest,low,FESTIVE).catch(e => { this.room = null; console.warn('Cannot light the shed',e); });
     }
-    const { room } = this, { car, shed } = scene;
-    if (room?.guest) room.prepare(scene,low);
-    if (shed.id === this.car.model?.id && (room?.guest || !room)) shed.shown();
-    if (room && !room.guest || shed.id !== this.car.model?.id || shed.pull !== undefined && shed.pull <= 0) scene.car = null;
-    try { this.r.visit(room?.guest ?? this.guest,work); } finally { scene.car = car; }
+    if (this.room?.guest) this.room.prepare(scene,low);
+    this.r.visit(this.room?.guest ?? this.guest,work);
+  }
+  /** Never put the last delivery under a new ticket, or show a machine before the sheet is ready. */
+  park(scene: SceneFrame, low: boolean) {
+    const { shed, car, dealer } = scene, id = this.car.model?.id, sheets = this.room?.sheets;
+    const here = shed && shed.id === id && (!this.room || this.room.guest);
+    const covered = shed && shed.pull !== undefined && shed.pull <= 0;
+    const fit = here && car && covered && sheets && !sheets.has(shed.id);
+    if (dealer && dealer !== id || shed && (!here || covered && !fit)) scene.car = null;
+    try { this.car.update(scene); } finally { scene.car = car; }
+    if (!shed) return;
+    if (fit) sheets.fit(shed.id,this.car,low);
+    const ready = !sheets || sheets.stand(shed,scene.camera.cut);
+    if (here && ready) shed.shown();
   }
 }

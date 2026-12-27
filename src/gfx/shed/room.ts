@@ -1,11 +1,12 @@
 import type { SceneFrame, Vec3 } from '../../contracts.ts';
+import { Sheets } from './sheet.ts';
 import { Kit, tau } from '../atlas/kit.ts';
 import type { Mesh, Program } from '../gl.ts';
 import type { AirLook } from '../places.ts';
 import type { Drawable, Guest, Renderer } from '../renderer.ts';
 import { Sky } from '../sky.ts';
 import { bindShadow, compileSurface, type SurfacePrograms } from '../surface.ts';
-import { COMMON, HEAD } from '../glsl.ts';
+import { COMMON, FROM_VERTEX, HEAD } from '../glsl.ts';
 import type { Veil } from '../veil.ts';
 import { norm } from '../mat.ts';
 
@@ -320,7 +321,7 @@ const SHED = {
 };
 
 // A thin scatter in the sun, and a second lot which the sheet shakes off. One shadow tap per speck.
-const MOTES = `${HEAD}${COMMON}
+const MOTES = `${HEAD}${COMMON}${FROM_VERTEX}
 uniform sampler2DShadow uShadow; uniform float uTug;
 out vec2 vCorner; out float vLight;
 void main() {
@@ -337,7 +338,7 @@ void main() {
   p += vec3(.14*sin(phase),.164*cos(.67*phase),.061*sin(.59*phase));
   vec3 rel = p-uCam.xyz; vec4 clip = uVP*vec4(rel,1);
   vec3 shade = (uShadowM[0]*vec4(rel,1.)).xyz;
-  float sun = min(shade.x,shade.y)>.002 && max(shade.x,shade.y)<.498 ? texture(uShadow,shade) : .0;
+  float sun = min(shade.x,shade.y)>.002 && max(shade.x,shade.y)<.498 ? SHADOW_AT(uShadow,shade) : .0;
   vLight = (.023+sun*.85)*fade*(.27+.73*seed.w)*smoothstep(.65,2.,clip.w);
   int j = gl_VertexID; vCorner = vec2(j==1 || j==4 || j==5 ? 1. : -1., j==2 || j==3 || j==5 ? 1. : -1.);
   clip.xy += vCorner * uRes.zw * max(.7*clip.w,uRes.y*(.004+.008*seed.w)); gl_Position = clip;
@@ -360,10 +361,10 @@ const PLACES: Vec3[] = [[3.81,0,5.66],[5.6,0,.56],[-.74,0,5.75],[-4.3,0,-5.82],[
 export class Room implements Drawable {
   private first: number; private prog: SurfacePrograms; private sky: Sky; private painter: Program; private mesh!: Mesh;
   private k = new Float32Array(4); private where = -1; private since = 0; private tug = 0; private last?: SceneFrame['shed'];
-  private dust: Veil;
+  private dust: Veil; readonly sheets: Sheets;
   guest?: Partial<Guest>;
   constructor(private r: Renderer) {
-    this.first = r.g.asked; this.sky = new Sky(r.g); this.prog = compileSurface(r.g, SHED);
+    this.first = r.g.asked; this.sheets = new Sheets(r.g); this.sky = new Sky(r.g); this.prog = compileSurface(r.g, SHED);
     this.painter = this.sky.painter('shed:garden', COMMON+FIELD+OUTSIDE);
     const drift = r.g.program('shed:dust',MOTES,SPECK);
     this.dust = { order: 60, draw: c => {
@@ -379,7 +380,7 @@ export class Room implements Drawable {
     bench(k,low); hanging(k,festive);
     await ready;
     this.mesh = k.mesh(g); sky.paint(this.painter,AIR,norm([1,.365,.26]));
-    this.guest = { ...hall, air: AIR, sky, things: [this, ...hall.things!.slice(1)], veils: [...hall.veils!, this.dust], soil: { back: [.23,.19,.15], open: .74 } };
+    this.guest = { ...hall, air: AIR, sky, things: [this, this.sheets, ...hall.things!.slice(1)], veils: [...hall.veils!, this.dust], soil: { back: [.23,.19,.15], open: .74 } };
   }
   prepare(scene: SceneFrame, low: boolean) {
     const shed = scene.shed!, t = shed.pull ?? -1, { k, r } = this;
