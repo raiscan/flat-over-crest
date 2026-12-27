@@ -10,7 +10,9 @@ export type Look = 'menu' | 'round' | 'stickers' | 'beside' | 'tyres' | 'springs
 
 /** what belongs in the picture, car frame: the car, what sits on its roof, and what stands behind it on its rope */
 export function whole(id: CarId): { x: [number, number]; top: number; z: [number, number] } {
-  const { size, top = size[1], hook } = CAR_SPEC[id], x = size[0] / 2, z = size[2] / 2; return { x: [hook ? GARAGE_REACH[0] : -x, x], top, z: [-z, hook ? GARAGE_REACH[1] : z] };
+  const { size, top = size[1], hook } = CAR_SPEC[id], x = size[0] / 2, z = size[2] / 2;
+  const bike = id === 'puddle' || id === 'margherita' || id === 'sidekick'; // the riders get off before parking
+  return { x: [hook ? GARAGE_REACH[0] : -x, x], top: bike ? size[1] : top, z: [-z, hook ? GARAGE_REACH[1] : z] };
 }
 
 /** from the front, the nose towards the menu: the side a car likes to be seen from */
@@ -41,7 +43,6 @@ export class Showroom {
   /** the next picture is the first of a visit */
   enter() { this.away = true; }
 
-
   /** A sheet stays put until we have seen it on the right car. A second choice cancels even a tug that is still waiting for the lorry. */
   private waiting = false;
   private circle = 0;
@@ -63,7 +64,7 @@ export class Showroom {
     this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = BEST; this.away = true;
   }
   get revealing() { const t = this.scene.shed?.pull; return t !== undefined && t >= 0 && t < 1.5; }
-  skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; } }
+  skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; this.away = true; } }
 
   /** Fit the whole machine and its hem, with the name high on the right. The shed has very little room to step back. */
   private roundShed(dt: number, aspect: number, tyres: TyreId): SceneFrame {
@@ -78,11 +79,14 @@ export class Showroom {
     const a = Math.sin(this.circle), h = Math.cos(this.circle), height = 1.03 + b.top * .31;
     const far = Math.min(3.4 + 1.32 * r, (5.25 - Math.sign(a) * mx) / Math.abs(a), (5.65 - Math.sign(h) * mz) / Math.abs(h));
     // Tangents to the circle swept out by the corners. On a long machine, allow less room for the menu as the camera passes the side wall.
-    const lens = Math.max(.275, (r + .16) / (Math.sqrt(far * far - r * r) * .49 * aspect), (b.top + .16) / (far * .94 - r) / 1.08);
-    const shift = Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.86 * aspect * lens) - Math.asin(r / far));
-    const turn = this.circle + shift, tilt = Math.atan2(height - .48 * b.top, far * Math.cos(shift) - r) - Math.atan(.21 * lens);
-    const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt);
-    c.pos[0] = mx + a * far; c.pos[1] = height; c.pos[2] = mz + h * far; c.fov = 2 * Math.atan(lens);
+    const hem = r + .52, lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), (b.top + .16) / (far * .94 - r) / 1.08);
+    const shift = Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.874 * aspect * lens) - Math.asin(hem / far));
+    const turn = this.circle + shift, close = far * Math.cos(shift) - r;
+    const tilt = Math.max(0, Math.atan2(height - .48 * b.top, close) - Math.atan(.21 * lens), Math.atan2(height, close - .45) - Math.atan(.746 * lens));
+    // Look up with the cloth, then settle back on the machine.
+    const fly = t > 0 && t < 1.25 ? Math.sin(t * Math.PI / 1.25) ** 2 : 0;
+    const pitch = tilt - .053 * fly, sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
+    c.pos[0] = mx + a * far; c.pos[1] = height; c.pos[2] = mz + h * far; c.fov = 2 * Math.atan(lens * (1 + .106 * fly));
     c.right[0] = ch; c.right[1] = 0; c.right[2] = -sh; c.up[0] = -sh * sp; c.up[1] = cp; c.up[2] = -ch * sp;
     c.back[0] = sh * cp; c.back[1] = sp; c.back[2] = ch * cp;
     scene.dt = dt; scene.doors = scene.ringed = false; scene.tyres = tyres; return scene;
