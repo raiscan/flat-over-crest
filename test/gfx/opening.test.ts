@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
+import { plugIn, unplug } from './fakecard.ts';
+import { Device } from '../../src/gfx/gl.ts';
+import { compileSurface, type SurfaceDef } from '../../src/gfx/surface.ts';
 import { height } from '../../src/gfx/atlas/relief.ts';
 import { cues } from '../../src/gfx/opening/cues.ts';
 import { Flight } from '../../src/gfx/opening/flight.ts';
@@ -12,6 +15,26 @@ import { programme } from '../../src/gfx/opening/works/index.ts';
 import { cast } from '../../src/ui/opening.ts';
 
 describe('the opening', () => {
+  test('replay after a skip replaces just the programs of the visiting scene', () => {
+    const g = new Device(plugIn());
+    try {
+      const map: SurfaceDef = { name:'map', passes:['g','shadow'], vertex:'', surface:'' };
+      const table = { ...map, name:'table' }, stay = compileSurface(g,map), n = g.asked;
+      for (let i=0; i<3; i++) {
+        const p = compileSurface(g,table), release = g.ownPrograms(n);
+        expect(p.g.disposed).toBe(false); expect(p.shadow.disposed).toBe(false);
+        expect(compileSurface(g,table)).toBe(p);
+        expect(g.asked).toBe(n+2);
+        if (i) p.g.use();
+        release();
+        expect(g.asked).toBe(n);
+        expect(p.g.disposed).toBe(true);
+        expect(compileSurface(g,map)).toBe(stay);
+        expect(stay.g.disposed).toBe(false);
+      }
+    } finally { unplug(); }
+  });
+
   test('every land has a turn, with its last click inside the allotted bars', () => {
     const parts = programme();
     expect(new Set(parts.keys())).toEqual(new Set(lands));
