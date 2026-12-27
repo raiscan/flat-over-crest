@@ -48,15 +48,22 @@ for i, colour in enumerate(['#0d0d0e', '#e8dab6', '#ec4321', '#f27018', '#eeeee8
     d.rectangle((i * 64, 960, i * 64 + 63, 1023), fill=colour)
 d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
 d.text((896, 888), car['maker'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 74), fill='#fcefe1', anchor='mm')
-# The wader. Leave a border of enamel for the mip levels.
-d.rectangle((536, 536, 744, 744), fill='#813b28')
-for path in [
-        [(8, 37), (14, 38), (20, 36), (26, 31), (30, 26), (34, 24), (38, 24),
-         (36, 19), (36, 14), (38, 11), (41, 9), (44, 9), (47, 10), (49, 12), (58, 15),
-         (47, 17), (43, 15), (42, 18), (45, 24), (46, 30), (45, 34), (41, 38),
-         (34, 41), (34, 52), (41, 52), (41, 56), (29, 56), (29, 42), (16, 41)],
-        [(19, 48), (24, 48), (24, 52), (9, 52)]]:
-    d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in path], fill='#ffc86d')
+# The enamel on the dealer's wall, with a little paint to spare at the edges.
+if car['maker'] == 'FOLK':
+    d.rectangle((536, 536, 744, 744), fill='#1c5148')
+    house = [(6, 29), (30, 9), (42, 19), (42, 12), (49, 12), (49, 25), (58, 32), (54, 37),
+             (50, 34), (50, 54), (34, 54), (34, 39), (25, 39), (25, 54), (13, 54), (13, 32), (9, 35)]
+    d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in house], fill='#bce9ba')
+    d.polygon([(595, 634), (676, 634), (634, 598)], fill='#1c5148')
+else:
+    d.rectangle((536, 536, 744, 744), fill='#813b28')
+    for path in [
+            [(8, 37), (14, 38), (20, 36), (26, 31), (30, 26), (34, 24), (38, 24),
+             (36, 19), (36, 14), (38, 11), (41, 9), (44, 9), (47, 10), (49, 12), (58, 15),
+             (47, 17), (43, 15), (42, 18), (45, 24), (46, 30), (45, 34), (41, 38),
+             (34, 41), (34, 52), (41, 52), (41, 56), (29, 56), (29, 42), (16, 41)],
+            [(19, 48), (24, 48), (24, 52), (9, 52)]]:
+        d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in path], fill='#ffc86d')
 panel.save(here / 'dash_col.webp', quality=84 if car is saloon else 75)
 
 if '--clay' in sys.argv:
@@ -167,6 +174,27 @@ else:
         roundel('roof', plan(.564, 0), .189 * .328, .196 * .328, -1.570796)
         lettering(plan(-1.515, 0), 'Wade', 225, ivory, italic, Image.Transpose.ROTATE_270, 13, navy)
         lettering(plan(-1.719, 0), 'C O M P E T I T I O N', 42, ivory, bold, Image.Transpose.ROTATE_270, 3, navy)
+
+    if car['id'] == 'passe':
+        green = '#103c32'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            route = [(-2.36, .366), (.385, .366), (.884, .55), (2.42, .55)]
+            ribbon(door, route, .121, 1)
+            ribbon(door, [(z, y + .043) for z, y in route], .028, 2)
+            ribbon(door, [(-2.361, .771), (2.45, .826)], .028, 2)
+            ribbon(door, [(-2.361, .732), (2.45, .787)], .014, 1)
+            roundel('door_' + name, door(-.363, .532), .189 * .224, .18 * .224)
+            lettering(door(.516, .611), 'FOLK', 145, ivory, bold, rim=6, outside=green)
+            lettering(door(.516, .514), 'C O M P E T I T I O N', 25, ivory, rim=2, outside=green)
+            lettering(door(-1.992, .548), 'G R I T', 50, ivory, italic, rim=3, outside=green)
+            lettering(door(1.944, .627), 'BULRUSH', 55, ivory, bold, rim=3, outside=green)
+            lettering(door(1.944, .492), 'F I L T E R S', 33, green)
+            for x, w, ink in [(.373, .148, 1), (.258, .041, 2)]:
+                ribbon(lambda z, w: plan(z, w * side), [(-2.33, x), (2.39, x)], w, ink)
+        roundel('roof', plan(.652, 0), .189 * .318, .196 * .318, -1.570796)
+        lettering(plan(-1.601, 0), 'F O L K', 165, ivory, bold, Image.Transpose.ROTATE_270, 9, green)
+        lettering(plan(-1.799, 0), 'D I E S E L', 56, ivory, bold, Image.Transpose.ROTATE_270, 4, green)
+        lettering(plan(1.51, 0), 'BULRUSH', 101, ivory, italic, Image.Transpose.ROTATE_90, 6, green)
 
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)

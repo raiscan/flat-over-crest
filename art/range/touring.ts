@@ -65,6 +65,7 @@ export class Shell {
   sides(p: Press, s: number) {
     const { d, axle, rim, spec, half } = this, { waist, base, jamb, back } = d, out = mul(X, s), uv = side(s);
     const start = max(d.screen, -axle + rim + .039), frontDoor = 'door_F' + tag(s), rearDoor = 'door_R' + tag(s);
+    const split = back ? axle - rim - .06 : jamb;
     const n = p.count(24, 15, 10), line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
     const at = (z: number, v: number, y = base) => this.flank(s, z, blend(waist(z), y, v));
     const sheet = (name: string, l: number, r: number, centre?: number) => {
@@ -75,7 +76,13 @@ export class Shell {
         for (const a of steps(n, 0, PI)) add(centre - rim * cos(a), spec.radius + rim * sin(a));
         steps(p.count(4, 2, 1), centre + rim, r).forEach(z => add(z));
       }
-      p.skin(name, paint, rows.map((_, i) => i), line, (i, v) => at(rows[i][0], v, rows[i][1]), out, uv);
+      p.skin(name, paint, rows.map((_, i) => i), line, (i, v) => {
+        const [z, bottom] = rows[i];
+        if (!back || name !== rearDoor && centre !== axle) return at(z, v, bottom);
+        // At the belt the rear door reaches over the wheel. Halfway down it has to clear the wheel arch.
+        const t = name === rearDoor ? (z - jamb) / (split - jamb) : max(0, (axle + .085 - z) / (axle + .085 - split));
+        return at(z + t * (back - split) * max(0, 1 - v * 2.6), v, bottom);
+      }, out, uv);
       if (centre === undefined) return;
       const angles = [-1, ...steps(n, 0, PI), PI + 1];
       const wheel = (a: number, r: number, amount: number): V => {
@@ -90,7 +97,6 @@ export class Shell {
     };
     sheet(body, this.front, start, -axle);
     sheet(frontDoor, start, jamb);
-    const split = back ? axle - rim - .06 : jamb;
     if (back) sheet(rearDoor, jamb, split);
     sheet(body, split, this.rear, axle);
     const seams = [start, jamb, ...back ? [back] : []];
@@ -98,7 +104,7 @@ export class Shell {
       const edge = (v: number) => index === 2 ? blend(z, split, min(1, v * 2.6)) : z - .024 * v;
       p.skin(body, black, [-.0035, .0035], line, (u, v) => plus(at(edge(v) + u, v), out, .002), out);
       if (!index) continue;
-      const name = index === 1 ? frontDoor : rearDoor, pt = at(z - .146, .157);
+      const name = index === 1 ? frontDoor : rearDoor, pt = at(edge(.157) - .146, .157);
       p.box(name, black, pt, [.031, .05, .185], p.lod ? 0 : .015);
       p.box(name, d.cladding ? black : chrome, plus(pt, out, .019), [.022, .025, .15], p.lod ? 0 : .01);
     }
@@ -113,7 +119,7 @@ export class Shell {
     p.box(mirror, black, glass, [.203, .127, .132], .047);
     p.box(mirror, 'mirror', plus(glass, Z, .064), [.148, .079, .008], .003);
     if (!p.lod) {
-      const cap = at(1.393, .16);
+      const cap = at(back ? this.rear - .244 : 1.393, .16);
       if (s < 0) p.skin(body, black, steps(24, 0, 2 * PI), [.061, .066], (a, r) =>
         plus(this.flank(s, cap[2] + r * cos(a), cap[1] + r * sin(a)), out, .005), out);
       const light = at(start - .133, .257);

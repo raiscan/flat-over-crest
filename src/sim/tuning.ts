@@ -560,6 +560,26 @@ const changes: Record<CarId, Changes> = {
       drive: { torque: [75, 123, 223, 311, 369, 362, 333, 302, 216], flywheel: .12 },
     },
   },
+  // A long estate with the engine well forward. Time to change up when the needle passes four.
+  passe: {
+    chassis: {
+      mass: 1360, front: .614, cg: .489, belly: .181, yawInertia: 2020, pitchInertia: 1980, rollInertia: 611,
+      spring: 35100, compression: 2850, rebound: 3990, antiRollFront: 8700, antiRollRear: 9300,
+      bumpRate: 182000, fastCompression: 12200, peakLoad: 54000, drag: .47, downforce: .17,
+    },
+    drive: {
+      diesel: true, idle: 840, launch: 2420, resume: 4970, shiftUp: 4660, shiftDown: 2280, shiftTime: .135,
+      speeds: [38, 54, 83, 109, 138, 169, 205], torque: [108, 182, 365, 425, 395, 291, 154],
+      turboShare: .53, boostStart: 1450, boostFull: 2310, spool: 5.2, revRise: 11600, revFall: 8500, engineBrake: 49, blip: 3290,
+      rearShare: 0, centreLock: 0, axleLock: 11, inertia: 2.84, brake: 18700, frontBias: .612, handbrake: 11600, tc: [Infinity, 1.01, .94, .86],
+    },
+    tyres: { traction: 1.11, frontGrip: 1.01, rearGrip: .993 },
+    steering: { rate: 3.95, lock: .593 }, driver: { throttleGain: .428, braking: .62, brakePreview: .31 },
+    real: {
+      chassis: { front: .633 }, tyres: { loadSensitivity: .18, frontGrip: 1.045, rearGrip: .999 },
+      drive: { torque: [91, 157, 340, 395, 361, 267, 158], flywheel: .17 },
+    },
+  },
   // Short, light, a live axle at the back. The sixteen-valve works engine comes alive above five thousand.
   chaperone: {
     chassis: {
