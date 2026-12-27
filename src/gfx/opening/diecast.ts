@@ -21,6 +21,14 @@ const vertex = `
     return mat4(texelFetch(uRig,ivec2(0,id),0),texelFetch(uRig,ivec2(1,id),0),
                 texelFetch(uRig,ivec2(2,id),0),vec4(0.,0.,0.,1.));
   }
+  mat4 partAt(int offset) {
+    mat4 a = transform(offset+int(aExtra.x));
+    if (aExtra.y == 3u && aExtra.w > 0u) {
+      float w = float(aExtra.w) / 255.;
+      a = a*(1.-w) + transform(offset+int(aExtra.z))*w;
+    }
+    return a;
+  }
   vec3 place(mat4 m) { return (vec4(aPosition,1.) * m).xyz * ${SCALE.toFixed(1)}; }
 `;
 export function tooling(g: Device) {
@@ -29,9 +37,9 @@ export function tooling(g: Device) {
     varyings: ['vec2 vUV','vec4 vTint','flat vec3 vFinish'],
     vertexHead: vertex,
     vertex: `
-      int i = int(aExtra.x); mat4 m = transform(i);
+      mat4 m = partAt(0);
       rel = place(m) - uCam.xyz; normal = aNormal * mat3(m);
-      prevRel = place(transform(i + textureSize(uRig,0).y / 2)) - uCam.xyz + uCamDelta.xyz;
+      prevRel = place(partAt(textureSize(uRig,0).y / 2)) - uCam.xyz + uCamDelta.xyz;
       vUV = aUv; vTint = aColor; vFinish = vec3(aExtra.yzw);
     `,
     surfaceHead: 'uniform sampler2D uPaint, uInside;',
@@ -43,6 +51,18 @@ export function tooling(g: Device) {
         s.albedo = ink.rgb; s.rough = .235 + .055 * ink.a;
         s.model = MODEL_COAT; s.param = .38 + .55*ink.a;
       } else if (vFinish.x == 2.) s.albedo = cabin;
+      else if (vFinish.x == 3.) {
+        vec3 n = s.normal, dx = dFdx(s.rel), dy = dFdy(s.rel);
+        vec2 u = dFdx(vUV), v = dFdy(vUV);
+        vec3 a = cross(dy,n), b = cross(n,dx), T = a*u.x + b*v.x, B = a*u.y + b*v.y;
+        float k = inversesqrt(max(max(dot(T,T),dot(B,B)),1e-14));
+        vec2 bump = (cabin.xy*2.-1.)*.77;
+        s.normal = normalize(n+T*k*bump.x-B*k*bump.y);
+        s.albedo = ink.rgb*1.34; s.model = MODEL_CLOTH; s.param = .32; s.rough = .81;
+        if (vTint.a < .02) {
+          s.model = MODEL_COAT; s.param = .92; s.rough = .08; s.ao = 1.; s.albedo = vec3(.012,.008,.005);
+        }
+      }
     `,
   });
   const glass = g.program('opening:pane', `${HEAD}${COMMON}${vertex}

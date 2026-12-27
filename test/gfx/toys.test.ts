@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
+import { endOfCord, finale, lip } from '../../src/gfx/opening/actor.ts';
 import { drive, pip } from '../../src/gfx/opening/drive.ts';
 import { Pose } from '../../src/gfx/opening/motion.ts';
 import { SCALE } from '../../src/gfx/opening/score.ts';
@@ -17,4 +18,16 @@ test('the lift carries both samples and the tyres roll the length of the ramp', 
   const first = pose.map(p => p.row.slice());
   sample(20.1,1,pose,at); sample(18.5,0,pose,at);
   expect(pose.map(p => p.row)).toEqual(first);
+});
+
+test('the last bite grips the line through the click, even after a seek', () => {
+  const p = Array.from({length:7},()=>new Pose()), end = endOfCord();
+  const height = end(93.25)[1];
+  for (let i=0; i<=75; i++) {
+    const t = 93.25+i/60;
+    finale(t,p); end(1.5);
+    expect(end(t)).toEqual(p[4].point(...lip,[0,0,0]));
+  }
+  expect(end(94.5)[1]).toBeLessThan(height-.055);
+  expect(end(94.4)[1]).toBeGreaterThan(end(94.5)[1]);
 });
