@@ -301,8 +301,8 @@ export class CameraRig {
     const grains = car.wheels[0].contact || car.wheels[1].contact ? 0.006 + Math.min(0.026, Math.abs(car.wheels[0].travel - car.wheels[1].travel) * 0.5) : 0.002;
     const jitter = shake * (speedMix * grains + this.hit * 0.12);
     const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye, lid = this.car.lid, rope = this.car.hook ? 3.6 : 0; // something bounces along behind it
-    const roof = this.car === CAR_SPEC.runnerbean, rack = this.car === CAR_SPEC.royal;
-    head[0] = p[0]; head[1] = p[1] + (roof ? 1.36 : bodyHeight * 0.63); head[2] = p[2];
+    const roof = this.car === CAR_SPEC.runnerbean, rack = this.car === CAR_SPEC.royal, board = this.car === CAR_SPEC.piggyback;
+    head[0] = p[0]; head[1] = p[1] + (roof ? 1.36 : board ? 1.44 : bodyHeight * 0.63); head[2] = p[2];
     let fov = 50, bank = 0, near = 0.075, round = 0;
     view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
 
@@ -321,7 +321,7 @@ export class CameraRig {
       aim[0] = arm[0] - Math.sin(facing) * 20; aim[1] = arm[1] - 20 * zAxis[1] * (lookBack ? -0.45 : 0.75) - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : mode === 'bonnet' ? 0.75 : 0.1);
       aim[2] = arm[2] - Math.cos(facing) * 20;
       fov = mode === 'cockpit' ? (roof ? 70 : 60) + speedMix * 4 : (mode === 'bonnet' ? 54 : 58) + speedMix * 8; bank = clamp(xAxis[1] * 0.55, -0.34, 0.34);
-      if (this.car === CAR_SPEC.puddle || this.car === CAR_SPEC.margherita) {
+      if (board || this.car === CAR_SPEC.puddle || this.car === CAR_SPEC.margherita) {
         // The rider looks through the bend and keeps looking down the road when the front comes up.
         bank = clamp(xAxis[1] * .19, -.13, .13);
         const wheelie = this.car === CAR_SPEC.puddle ? car.shed?.[2] ?? 0 : 0;
@@ -330,6 +330,14 @@ export class CameraRig {
           // Rise with the roadbook as the fork comes up. Follow the actual pitch, even as the wheelie button is released.
           if (mode === 'cockpit' && this.car === CAR_SPEC.puddle) arm[1] += .85 * Math.max(0, -zAxis[1] - .065);
           aim[1] = arm[1] + tip * 12 - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : .45);
+        }
+        if (board && !lookBack && mode === 'cockpit') {
+          // Look down the inside of a carve. Leave enough room below the horizon to see the leading boot.
+          const carve = smoothstep(.065, .47, Math.abs(xAxis[1])), dip = Math.abs(car.shed?.[3] ?? 0);
+          const back = .38 + carve * .59;
+          arm[0] += back * zAxis[0]; arm[2] += back * zAxis[2]; arm[1] -= .11 * Math.sin(dip * Math.PI);
+          aim[1] = arm[1] + tip * 7.5 - 4.1 - carve * 2.2;
+          fov = 71 + speedMix * 3 + carve * 4;
         }
         const fall = (car.shed?.[1] ?? 0) % 1;
         if (fall) {
@@ -361,8 +369,10 @@ export class CameraRig {
       fov = fixed ? clamp(2 * Math.atan(4.4 / Math.max(3, d)) / RAD, 15, 58) : 45;
     } else {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * 0.10, -0.7, 0.9);
-      const distance = (far ? bodyLength + 4.9 + rope * 0.55 : bodyLength + 1.35 + rope) + speedMix * (far ? 1.9 : 0.75) + lag + (roof ? far ? .74 : 2.37 : rack && !far ? .68 : 0);
-      const height = bodyHeight + (far ? 2.2 : 0.74) + (rope ? far ? 0.3 : 0.5 : 0) + speedMix * 0.15 + (roof ? far ? 1.79 : 2.13 : rack && !far ? .3 : 0);
+      // Leave sky above the reader even when he stands up on the driver's shoulders.
+      const wings = board ? car.shed?.[2] ?? 0 : 0;
+      const distance = (far ? bodyLength + 4.9 + rope * 0.55 : bodyLength + 1.35 + rope) + speedMix * (far ? 1.9 : 0.75) + lag + (board ? (far ? 1.5 : 2.58) + .63 * wings : roof ? far ? .74 : 2.37 : rack && !far ? .68 : 0);
+      const height = bodyHeight + (far ? 2.2 : 0.74) + (rope ? far ? 0.3 : 0.5 : 0) + speedMix * 0.15 + (board ? (far ? 1.42 : 1.79) + .61 * wings : roof ? far ? 1.79 : 2.13 : rack && !far ? .3 : 0);
       const lean = Math.sign(aside), ax = side * Math.sin(this.heading), az = side * Math.cos(this.heading);
       if (lean) { const room = this.clearance(ax, az, -lean * az, lean * ax, 3 + speed * 0.15, distance + 1, this.rideY + height); this.room = cut || lean !== this.lean ? room : lerp(this.room, room, damp(room < this.room ? 9 : 1.5, dt)); }
       this.lean = lean; round = aside * Math.min(1, Math.asin(Math.min(1, this.room / distance)) / ASIDE); // round the car as far as there is room; the rest of the way only the look turns
@@ -371,8 +381,8 @@ export class CameraRig {
         this.rideY + height + jitter * Math.sin(phase * 1.17), p[2] + side * cos * distance - jitter * Math.sin(phase) * sin, dt, cut);
       const heading = this.heading + corner * 0.33 - round;
       const ahead = side * (3 + speedMix * 3.3) * Math.min(1, this.distance / 2);
-      aim[0] = p[0] - Math.sin(heading) * ahead; aim[1] = p[1] + (roof ? far ? 1.94 : 1.6 : rack && !far ? .95 : 0.8); aim[2] = p[2] - Math.cos(heading) * ahead;
-      fov = (far ? 47 : roof ? 54 : rack ? 53 : 50) + speedMix * 9;
+      aim[0] = p[0] - Math.sin(heading) * ahead; aim[1] = p[1] + (board ? (far ? 1.65 : 1.43) + .31 * wings : roof ? far ? 1.94 : 1.6 : rack && !far ? .95 : 0.8); aim[2] = p[2] - Math.cos(heading) * ahead;
+      fov = (far ? 47 : roof || board ? 54 : rack ? 53 : 50) + speedMix * 9;
     }
 
     const dx = arm[0] - aim[0], dy = arm[1] - aim[1], dz = arm[2] - aim[2];

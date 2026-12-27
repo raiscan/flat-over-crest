@@ -68,10 +68,17 @@ function reader(p: Press) {
     p.skin(ear, 'rose', across, along, ridge, front);
     p.skin(ear, 'rose', across, along, (u, v) => plus(ridge(u, v), Z, .004), Z);
     p.skin(ear, 'rouge', across, along, (u, v) => plus(ridge(.72 * u, .09 + v * .74), Z, -.003), front);
-    // A fan of pink cloth in the side seam, pulled taut between the armpit and cuff.
-    const cloth = (u: number, v: number): V => [side * (.012 + u * .571), -.02 - .424 * (1 - u) * v, -.112 * u + .041 * v + .028 * sin(PI * v) * sin(u * 17)];
-    for (const d of [Z, front]) p.skin(flap, 'petal', steps(p.count(20, 8, 4)), steps(p.count(7, 4, 2)), cloth, d);
-    if (!far) for (let i = 1; i <= 3; i++) rail(p, flap, 'rose', .009, steps(5).map(t => cloth(i * .24, t)));
+    // Five overlapping pleats open from the armpit. The lowest stays sewn to the side of the suit.
+    for (let i = 0; i < 5; i++) {
+      const leaf = flap + i, a = steps(p.count(6, 4, 2)), b = steps(p.count(6, 3, 2));
+      const cloth = (u: number, v: number): V => {
+        const t = .55 * u, r = (.41 + .034 * (i + u) - .031 * sin(PI * u)) * v;
+        return [side * sin(t) * r, -cos(t) * r, .024 - i * .021 - .013 * u + .009 * sin(PI * u) * v];
+      };
+      for (const d of [Z, front]) p.skin(leaf, i % 2 ? 'rose' : 'petal', a, b, cloth, d);
+      if (!far) rail(p, leaf, 'rouge', .008, a.map(t => cloth(t, 1)));
+    }
+    rail(p, 'cord', 'serge', .006, [[side * .15, .098, 0], [side * .118, .299, .04], [side * .071, .365, .185]]);
   }
   p.box(hat, dark, [0, .103, -.132], [.115, .059, .067], .014);
   lamp(p, hat, [0, .104, -.165], .027, 'lamp_head');

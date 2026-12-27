@@ -57,7 +57,9 @@ export async function drape(panels: readonly Panel[], low: boolean) {
     if (performance.now()-since>2) { await pause(); since = performance.now(); }
   }
   if (!(top>0)) throw new Error('Nothing to cover');
-  const step = Math.max(low ? .052 : .033, (right-left+1.7)/132, (back-front+1.7)/192);
+  // Small enough to hang from a hook. Let the cloth feel the ears on the crash helmet.
+  const fine = top < .9 && back-front < 1.2;
+  const step = Math.max((low ? .052 : .033)*(fine ? .54 : 1), (right-left+1.7)/132, (back-front+1.7)/192);
   const x0 = left-.85, z0 = front-.85, w = 1+Math.ceil((right+.85-x0)/step), h = 1+Math.ceil((back+.85-z0)/step), n = w*h;
   const support = new Float32Array(n), edge = new Float32Array(n), y = new Float32Array(n);
   for (const { v,index } of pieces) {
@@ -74,7 +76,7 @@ export async function drape(panels: readonly Panel[], low: boolean) {
   for (let i=w+1; i<n-w-1; i++) {
     const a = Math.max(support[i],support[i+1],support[i-1],support[i+w],support[i-w]);
     y[i] = a>0 ? a+.025 : 0;
-    edge[i] *= step; give[i] = 1-Math.min(1,Math.max(0,edge[i]-.14)*2.7);
+    edge[i] *= step; give[i] = 1-Math.min(1,Math.max(0,edge[i]-(fine ? .054 : .14))*(fine ? 5.6 : 2.7));
   }
   support.set(y);
   for (const stride of [4,2,1]) {

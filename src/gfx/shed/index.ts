@@ -22,7 +22,7 @@ export interface Moment {
   /** what the driver feels, m/s^2 in the frame of the machine and a little late: to the right, up, backwards */ push: readonly number[];
   /** it stands in the garage: nobody on it, everything where it was drawn */ parked: boolean;
   /** the tape on which things leave the machine, so that they lie where they fell after a jump through it, and the ground they come to rest on. Only what the player throws can land on the camera */
-  reel?: Reel | null; ground?: Ground | null; camera?: SceneFrame['camera'];
+  reel?: Reel | null; ground?: Ground | null; camera?: SceneFrame['camera']; aspect?: number;
   /** seen with the driver's own eyes */ inside: boolean;
 }
 export interface Act {
