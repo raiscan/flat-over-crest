@@ -48,6 +48,7 @@ import { PadBook } from './pads.ts';
 import { keep, putAway } from './keep.ts';
 import { Lesson } from './lesson.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
+import { OPENING, Projector, firstVisit } from './opening.ts';
 import { Privateer, type Toll } from './privateer.ts';
 import { Season } from './rwc.ts';
 import { RXWC } from '../shared/rwc.ts';
@@ -180,7 +181,8 @@ class Rally {
   private settings = this.purse.handBack(this.records.settings(), this.career.begun);
   private activeCar: CarId = this.settings.car; /** the car on the road is a real one */ private activeReal = false;
   private mode = DRIVE_CAMERAS.includes(this.settings.camera) ? this.settings.camera : 'chase';
-  private world: WorldView | null = null;
+  private world: ReturnType<typeof createWorld> | null = null;
+  private opening?: Projector;
   private current: LoadedStage | null = null;
   private vehicle: Vehicle | null = null;
   private rig: CameraRig | null = null;
@@ -311,6 +313,7 @@ class Rally {
       },
       stranger: () => { if (this.screen !== 'pad') this.ui.toast('A new controller! Show it to the game: Options, Game'); },
       skipIntro: () => this.skipIntro(),
+      get skipOpening() { return rally.opening?.end; },
       photoOrbit: (yaw, pitch, zoom, height, tilt) => this.rig?.photo(yaw, pitch, zoom, height, tilt),
     }, new PadBook(this.records.store));
     watchFull(() => { if (this.screen === 'drive' && this.phase !== 'finished') this.ui.go('pause'); }, () => this.ui.settingsChanged());
@@ -337,6 +340,7 @@ class Rally {
       const lighter = this.records.graphicsLost() && this.settings.quality !== 'low';
       if (lighter) { this.settings = { ...this.settings, quality: 'low' }; this.records.saveSettings(this.house ? { ...this.house, quality: 'low' } : this.settings); }
       if (this.screen === 'privateer') {
+        this.opening?.end();
         // The book still works. The scenery behind it would keep trying again every five seconds.
         this.request++; this.stages.drop(); this.ui.scenery(null);
         this.privateer.noPicture = true; this.ui.go('privateer'); this.ui.toast('The map is out of order. Reload before driving.'); return;
@@ -384,6 +388,10 @@ class Rally {
     await this.ui.ready;
     document.querySelector('#boot-title')?.remove();
     this.audio.music('menu');
+    if (!this.request && this.privateer.on && this.privateer.begun && new URLSearchParams(location.search).has('opening')) {
+      this.ui.go('privateer');
+      this.playOpening();
+    }
     if (!this.request) void this.queue(STAGES[0], 0, false);
   }
 
@@ -448,10 +456,24 @@ class Rally {
     this.partner = coDriver;
   }
 
+  private playOpening(auto = false) {
+    const p = this.privateer;
+    if (this.opening || this.screen !== 'privateer' || !p.on || !p.begun || p.event?.service || p.noPicture || this.settings.quality === 'low') return;
+    if (auto && !firstVisit(this.records.store, p.seed)) return;
+    this.audio.music('none'); this.input.clear();
+    this.opening = new Projector(() => {
+      this.opening = undefined;
+      this.previousStamp = 0;
+      this.audio.music('menu');
+    });
+  }
+
   private screenChanged(screen: UIScreen): void {
     putAway();
     const old = this.screen;
     this.screen = screen; if (screen === 'menu' || screen === 'race') this.stages.foresee(null);
+    if (screen !== 'privateer') this.opening?.end();
+    else if (OPENING && old !== screen) this.playOpening(true);
     if (old !== screen && (screen === 'pause' || old === 'pause' || screen === 'photo')) this.input?.clear();
     if (screen === 'garage') { this.world?.drive(null); this.world?.fetchCars(); }
     else if (old === 'garage' && this.phase !== 'menu' && this.settings.car !== this.activeCar) { this.world?.drive(this.activeCar); this.ui.toast('Your new car is ready. Start again to drive it.'); }
@@ -493,6 +515,7 @@ class Rally {
         if (m && ready) { if (this.world?.carReady) this.showroom.display(m.id, this.world, ready, neighbours); else ready(false); }
       },
       bay: (look, run) => { this.showroom.bay = look; this.rollers = run && { drive: run.drive, pressure: new Pressure(), time: 0 }; },
+      opening: () => this.playOpening(),
       leave: () => this.undress(),
       drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
@@ -553,6 +576,9 @@ class Rally {
           this.world = createWorld(this.canvas, this.settings.quality === 'low');
           this.world.apply(this.settings); this.resize();
         } catch (error) {
+          if (this.screen === 'privateer') {
+            this.opening?.end(); this.privateer.noPicture = true; this.ui.go('privateer'); return;
+          }
           const message = String(error);
           this.fail(message.includes('WebGL') ? this.records.graphicsShaky() ? 'The browser has switched its graphics off after a problem. Close the browser completely, open it again and come back.' : 'WebGL 2 is needed to draw the game. Check that hardware acceleration is enabled, then reload.' : 'The graphics could not start. Reload the game to try again.');
           console.error(error);
@@ -1255,6 +1281,10 @@ class Rally {
     this.previousStamp = stamp;
     const foreground = !document.hidden && this.focus;
     this.input.poll(stamp / 1000, dt, foreground);
+    if (this.opening && this.world && this.home) {
+      const { quality, volumes } = this.settings;
+      if (this.opening.frame(this.world.r, quality === 'medium', volumes.master && volumes.music ? this.audio.musicBus : undefined)) return;
+    }
     if (this.privateer.noPicture) { if (this.screen !== 'privateer') this.fail('The graphics card gave up. Reload the game to continue.'); return; }
     if (this.waiting && this.duel?.called) { const loaded = this.waiting; this.waiting = null; this.begin(loaded); }
     const live = this.live;

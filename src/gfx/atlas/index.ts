@@ -1,6 +1,6 @@
 /** A winter's work for the model railway club. Only the map asks for it, and only once. */
 import type { AirLook } from '../places.ts';
-import type { Mesh, Program } from '../gl.ts';
+import type { Mesh, Program, Tex } from '../gl.ts';
 import type { WorldMaps } from '../maps.ts';
 import type { Drawable, Guest, Renderer } from '../renderer.ts';
 import { Sky } from '../sky.ts';
@@ -20,16 +20,16 @@ export class Atlas implements Drawable {
   private first: number; private surface: SurfacePrograms; private sky: Sky; private lamp: Program;
   private mesh!: Mesh; private pins?: Mesh; private wool?: Mesh;
   private camera = new Lens(); private last?: Visit['spots']; private spot?: Visit['focus']; private guest!: Guest;
-  constructor(private r: Renderer) {
+  constructor(private r: Renderer, private scale = 1, room?: string) {
     this.first = r.g.asked; this.sky = new Sky(r.g);
-    this.lamp = this.sky.painter('atlas:window', `
+    this.lamp = this.sky.painter(room ? 'opening:room' : 'atlas:window', room ?? `
       vec3 seen(vec3 d) {
         float window = max(0.0, dot(d, normalize(vec3(0.25, 0.55, -1.0))));
         return mix(vec3(0.11, 0.063, 0.031), vec3(0.14, 0.195, 0.27), smoothstep(-0.2, 0.35, d.y))
           + vec3(0.7, 0.85, 1.0) * pow(window, 12.0) + vec3(7.0, 5.7, 4.1) * pow(max(0.0, dot(d, vec3(-0.72, 0.58, -0.38))), 65.0);
       }`);
     this.surface = compileSurface(r.g, {
-      name: 'atlas', passes: ['g', 'shadow'], varyings: ['vec3 vPaint', 'vec3 vPoint', 'flat int vKind'],
+      name: scale === 1 ? 'atlas' : 'atlas:bare', passes: ['g', 'shadow'], varyings: ['vec3 vPaint', 'vec3 vPoint', 'flat int vKind'],
       vertexHead: 'layout(location=0) in vec3 aPosition; layout(location=1) in vec2 aSlope; layout(location=4) in vec4 aColor;',
       vertex: `vPoint = aPosition; vPaint = aColor.rgb * aColor.rgb; vKind = int(aColor.a + 0.5);
         if (vKind == ${Material.Smoke}) vPoint.x += 0.12 * sin(uTime.x * 1.5 - vPoint.y * 4.0) * max(0.0, vPoint.y - 1.1);
@@ -39,8 +39,9 @@ export class Atlas implements Drawable {
           vPoint.xz = vec2(t * cos(a) - 1.06 * high * west, t * 0.8233 * sin(a));
           vPoint.y += 0.462 * high;
         }
-        rel = vPoint - uCam.xyz;
-        if (vKind == ${Material.Plaster}) rel.y = max(0.0, vPoint.y) - uCam.y;
+        vec3 world = vPoint;
+        if (vKind == ${Material.Plaster}) world.y = max(0.0, world.y);
+        rel = world * ${scale.toFixed(4)} - uCam.xyz;
         prevRel = rel + uCamDelta.xyz; normal = vec3(aSlope.x, 1.0, aSlope.y);`,
       surface: `
         vec3 face = normalize(cross(dFdx(vRel), dFdy(vRel)));
@@ -84,23 +85,33 @@ export class Atlas implements Drawable {
         s.albedo *= 1.0 - 0.35 * smoothstep(4.0, 12.0, length(p));`,
     });
   }
-  async build(small: boolean) {
+  private dots: Tex[] = [];
+  dispose() {
+    const { g } = this.r;
+    g.freeMesh(this.mesh); g.freeMesh(this.pins); g.freeMesh(this.wool);
+    g.freeTexture(this.sky.tex);
+    for (const t of this.dots) g.freeTexture(t);
+  }
+  async build(small: boolean, stop?: AbortSignal) {
     // The stages may have asked for a hundred programs after the garage opened. Only wait for ours.
-    const { r, sky } = this, { g } = r, made = model(small), ready = g.finishPrograms(undefined, g.asked, this.first);
+    const { r, sky } = this, { g } = r, made = model(small, this.scale !== 1), ready = g.finishPrograms(undefined, g.asked, this.first);
     let start = performance.now(), part = made.next();
     while (!part.done) {
       if (performance.now() - start > 4) { await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0))); start = performance.now(); }
+      if (stop?.aborted) { await ready; throw stop.reason; }
       part = made.next();
     }
-    this.mesh = part.value.mesh(g); await ready; sky.paint(this.lamp, AIR, [-0.72, 0.58, -0.38]);
-    const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); g.upload(t, data); return t; };
+    await ready; stop?.throwIfAborted();
+    this.mesh = part.value.mesh(g); sky.paint(this.lamp, AIR, [-0.72, 0.58, -0.38]);
+    const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); this.dots.push(t); g.upload(t, data); return t; };
     const ground = dot('r32f', new Float32Array([0])), black = dot('rgba8', new Uint8Array(4)), white = dot('rgba8', new Uint8Array([255, 128, 255, 128]));
     const maps = { size: 1, bounds: [-15, -15, 1 / 30, 1 / 30], wide: [0, 0, 0, 0], far: white, bind: (p: Program) => { p.t('uGroundMap', ground).t('uCanopyMap', black).t('uOpen', white); } } as unknown as WorldMaps;
     const reflect = r.onReflect;
     this.guest = { indoors: true, air: AIR, sky, things: [this], veils: [], terrain: null, maps, soil: { back: [0.18, 0.155, 0.12], open: 0.86 }, snowLine: 1e9, glass: null, marks: null, behind: null, probeAt: [0, 2.1, 0], lens: small ? null : { focus: 35, fstop: 0.32 }, stops: 0, film: 'none', motionBlur: 0, rayTracing: false, onReflect: p => { reflect?.(p); p.f('uDustOn', 0); } };
+    return this.guest;
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
-    if (pass === 'probe' || pass === 'shadow' && (index > 1 || !index && this.camera.pos[1] > 13)) return;
+    if (pass === 'probe' || pass === 'shadow' && this.scale === 1 && (index > 1 || !index && this.camera.pos[1] > 13)) return;
     this.surface[pass].use(); this.r.g.cull('none'); this.r.g.draw(this.mesh); if (this.pins) this.r.g.draw(this.pins); if (this.wool) this.r.g.draw(this.wool);
   }
   private dt = 0;

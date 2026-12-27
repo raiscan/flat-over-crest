@@ -632,6 +632,8 @@ export class RallyAudio {
     this.horn.release(time + 0.3);
   }
 
+  get musicBus(): AudioNode { return this.buses.music; }
+
   music(track: 'menu' | 'results' | 'none'): void {
     if (track === this.musicTrack) return;
     this.musicTrack = track;
