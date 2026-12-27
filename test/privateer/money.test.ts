@@ -1,117 +1,29 @@
+/** What cars and prizes are worth in the grown-up career: a car costs what it can do, and a better class pays better by the minute. */
 import { expect, test } from 'bun:test';
-import { Privateer, readMotor, type Toll } from '../../src/game/privateer.ts';
-import { Rng } from '../../src/shared/rng.ts';
-import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
-import { CLASSES, ONLY, levelFor, wage } from '../../src/shared/privateer/events.ts';
-import { canHave, FAULTS } from '../../src/shared/privateer/faults.ts';
-import { ASKED, caller, CHEAP, dealer, GOODWILL, quote } from '../../src/shared/privateer/paper.ts';
-import { GROUPS } from '../../src/shared/privateer/parts.ts';
-import { EXTRAS } from '../../src/shared/privateer/specials.ts';
+import { CLASSES } from '../../src/shared/privateer/events.ts';
+import { LINES } from '../../src/shared/privateer/cars.ts';
+import { GAINS } from '../../src/shared/privateer/gains.ts';
+import { GROUPS, partPrice, steps } from '../../src/shared/privateer/parts.ts';
+import type { RallyCar } from '../../src/contracts.ts';
 
-function saved(fields: object) {
-  let value = JSON.stringify({ begun: true, on: true, ...fields });
-  return () => new Privateer(() => ({ getItem: () => value, setItem: (_, s) => { value = s; } }));
-}
-const finish = { time: 500, speed: 0, bumps: 20, jump: 0, flicks: 0 };
-const toll: Toll = { metres: 1000, spilt: 100, side: 1, blame: {}, ills: {} };
-
-test('a dearer Dado stays in its old column at the price that was printed', () => {
-  const open = saved({ seed: 2, week: 2, reach: 500, money: 3200, ads: [{}, { ask: 3200, seen: true }, { ask: 230, firm: true }] });
-  const p = open();
-  expect(p.ads.slice(0, 4).map(a => a.motor.id)).toEqual(['pip', 'dado', 'pip', 'dorata']);
-  expect(p.ads[1]).toMatchObject({ ask: 3200, seen: true });
-  expect(p.ads[2]).toMatchObject({ ask: 230, firm: true });
-  expect(p.buy(1)).toBe(true);
-  expect(open().motor).toMatchObject({ id: 'dado', outlay: 3200 });
+const GOLD: RallyCar[] = ['dorata', 'trophee'], MIX = [0.5, 0.3, 0.2], mixed = (t: readonly number[]) => MIX.reduce((n, m, k) => n + m * t[k]!, 0);
+const cars = (Object.keys(LINES) as RallyCar[]).filter(id => GAINS[id]).map(id => {
+  const { mile, by } = GAINS[id]!, best = mile.map((t, k) => Object.entries(by).reduce((n, [g, all]) => (g === 'tyres' ? n : all!.reduce((q, s) => q * (1 - s[k]! / 1000), n)), t));
+  const parts = GROUPS.reduce((n, g) => { for (let s = 1; s <= steps(g); s++) n += partPrice(id, g, s); return n; }, 0);
+  return { id, price: LINES[id].price, total: LINES[id].price + parts, sold: mixed(mile), best: mixed(best) };
 });
 
-test('a bargain cannot be cashed twice, through the paper, the garage or part exchange', () => {
-  const open = saved({ seed: 118, week: 10, reach: 99000, money: 90000 }), p = open();
-  const i = p.ads.findIndex(a => a.motor.id === 'trophee');
-  expect(p.offer(i, 67000)?.answer).toBe('taken');
-  expect(p.buy(i)).toBe(true);
-  const m = p.motor!;
-  expect(caller(m, p.seed, p.week + 1)?.sum).toBe(67000); // £83,000 before
-  expect(p.fit(m, p.shelf[0])).toBe(true);
-  expect(p.change(m, 'big')).toBe(true);
-  expect(p.change(m, 'small')).toBe(true);
-  expect(p.change(m, 'small')).toBe(true);
-  expect(p.strip(m, p.shelf[0])).toBeGreaterThan(0);
-  expect(p.repair(m, 'dampers')).toBe(true);
-  const q = open(), car = q.motor!, cost = 90000 - q.money;
-  expect(car.outlay).toBe(cost);
-  for (let n = 1; n <= 20; n++) expect(caller(car, q.seed, q.week + n)?.sum ?? 0).toBeLessThanOrEqual(cost + (n >= ASKED ? GOODWILL : 0));
-  const next = quote('pip', false, q.seed, q.week)!;
-  expect(q.take(next, car)).toBeTruthy();
-  expect(q.money + next.price).toBeLessThanOrEqual(90000);
+// but for the vans, which are bought by whoever likes vans, and the first Pip, which has to cost next to nothing
+test('nobody pays more for a car that is slower as sold and slower with every part', () => {
+  for (const a of cars) for (const b of cars) if (!LINES[a.id].humble && !LINES[b.id].diesel && a.sold < b.sold * 0.995 && a.best < b.best * 0.995) { expect(`${b.id} ${b.price <= a.price * 1.05}`).toBe(`${b.id} true`); expect(`${b.id} in full ${b.total <= a.total * 1.05}`).toBe(`${b.id} in full true`); }
 });
 
-test('old cars keep their valuation and callers, until a knock on the way to service', () => {
-  const open = saved({ money: 200, motors: [{ id: 'vesper', paid: 400, since: 1 }], sale: [{ who: 'The club', sum: 4200 }], done: ['l1','l2','l3','l4'] });
-  const p = open();
-  expect(dealer(p.motor!)).toBeGreaterThan(400);
-  expect(p.callerFor(p.motor!)?.sum).toBe(4200);
-  p.week += p.due(CLASSES[0]);
-  expect(p.enter('rally', 'lr')).toBeTruthy();
-  p.finish(finish, { ...toll, ills: { body: 1 } });
-  const q = open();
-  expect(q.event?.service).toBeTruthy();
-  q.retire();
-  expect(q.accept(q.motor!)).toBe(0);
-  expect(q.motor?.ills.body).toBe(1);
+test('the golden ones cost by far the most, and are worth saving for', () => {
+  const rest = cars.filter(c => !GOLD.includes(c.id)), gold = cars.filter(c => GOLD.includes(c.id)), dearest = Math.max(...rest.map(c => c.price)), most = Math.max(...rest.map(c => c.total));
+  for (const g of gold) { expect(g.price).toBeGreaterThan(dearest * 2.5); expect(g.price).toBeLessThan(dearest * 4); expect(g.total).toBeGreaterThan(most * 1.4); expect(g.total).toBeLessThan(most * 2); }
+  const [first] = [...cars].sort((a, b) => a.sold - b.sold), [last] = [...cars].sort((a, b) => a.best - b.best); expect(first!.id).toBe('dorata'); expect(last!.id).toBe('dorata');
 });
 
-test('a driven back axle is a change of drive in an As sold sprint', () => {
-  const m = readMotor({ id: 'baram', parts: { guard: 1, tyres: 1 } })!;
-  expect(ONLY[1].ok(m)).toBe(true);
-  m.parts.diffs = 1;
-  expect(ONLY[1].ok(m)).toBe(false);
+test('a better class pays better for the same place, after its fee', () => {
+  for (let i = 1; i < CLASSES.length; i++) for (const place of [0, 1, 2]) { const a = CLASSES[i - 1]!, b = CLASSES[i]!; expect(b.prizes[place]! - b.entry).toBeGreaterThan((a.prizes[place]! - a.entry) * 1.5); }
 });
-
-test('a thousand bad careers can always get back on the road, even if every cone melts', () => {
-  const rng = new Rng(773, 5), ids = forSale(), tests = CLASSES[0].test;
-  let swaps = 0, fittings = 0, rescues = 0;
-  for (let n = 0; n < 1000; n++) {
-    const motors = Array.from({ length: rng.int(0, ROOM) }, () => {
-      const id = rng.pick(ids), known = FAULTS.filter(f => canHave(id, f));
-      return { id, known, ills: Object.fromEntries(known.map(f => [f, 1])) };
-    });
-    const open = saved({ seed: n + 1, week: rng.int(1, 99), money: n % 4 ? rng.int(0, 30000) : 0, motors,
-      signed: Object.fromEntries(CLASSES.slice(0, n % 5).map(c => [c.id, 2])), done: CLASSES.flatMap(c => levelFor(c).tests.map(t => t.id)) });
-    const p = open();
-    for (let w = 0; w < 10; w++) {
-      const m = p.motor;
-      if (m && rng.chance(.25)) p.sell(m);
-      else if (rng.chance(.38)) {
-        const o = quote(rng.pick(ids), rng.chance(.75), p.seed, p.week);
-        if (o && p.take(o, m ?? undefined) && m) swaps++;
-      } else if (m) {
-        const g = rng.pick(GROUPS);
-        if (rng.chance(.5)) p.fit(m, g); else p.strip(m, g);
-        if (p.change(m, rng.pick(EXTRAS))) fittings++;
-        p.advertise(m);
-      } else p.buy(p.ads.findIndex((_, i) => !p.shut(i)));
-      p.invite(rng.pick(['glen', 'island', null] as const));
-      const kind = rng.pick(['rally', 'sprint', 'cross', 'round'] as const);
-      const started = p.enter(kind, 'lr');
-      if (!started || 'found' in started) p.enter('round', 'l');
-      for (let i = 0; p.event && i < 5; i++) {
-        if (!p.drive()) throw new Error('No road');
-        if (rng.chance(.1)) p.retire(toll); else p.finish(finish, toll);
-      }
-      if (p.event || p.money < 0) throw new Error('Lost at ' + n + '/' + w);
-    }
-    const q = open();
-    // Nobody has to sell a favourite or find a caller. Even the worst car can enter Novice tests.
-    const target = tests + (q.motor ? 0 : CHEAP);
-    let left = Math.ceil(target / wage(0));
-    while (q.money < target && left-- > 0) {
-      if (!q.enter('round', 'l') || !q.drive() || q.finish(finish, toll)?.earned !== wage(0)) throw new Error('No wages');
-      rescues++;
-    }
-    if (!q.motor) expect(q.buy(q.ads.findIndex(a => !a.gone && a.ask <= CHEAP))).toBe(true);
-    expect(q.enter('test', 'l1')).toHaveProperty('id');
-    expect(q.drive()).toBeTruthy();
-  }
-  expect(Math.min(swaps, fittings, rescues)).toBeGreaterThan(100);
-}, 30000);

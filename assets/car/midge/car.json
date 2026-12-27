@@ -44,7 +44,9 @@
     0
    ],
    "angle": 1.05,
-   "carries": []
+   "carries": [
+    "glass"
+   ]
   }
  },
  "brake": [

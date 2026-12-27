@@ -35,7 +35,7 @@ def ZD(x, y): return FLOOR + .195 * step(-.62, -1.56, y) ** .9                # 
 def whole(x, y, z):                                                           # the car before its wheels get their room
     f = join(join(pontoon(x, y, z), keel(x, y, z), .150), slab(x, y, z), .070); f = join(f, bubble(x, y, z), .085)
     f = carve(f, hollow(x, y, z), .090); f = meet(f, TAIL_CUT(x, y, z), .016)
-    for room, k in ((MOUTH, .030), (DUCT, .060), (BAY, .030), (UNDER, .030), (SLOT, .024)): f = carve(f, room(x, y, z), k)
+    for room, k in ((MOUTH, .030), (DUCT, .060), (BAY, .030), (BELLY, .030), (SLOT, .024)): f = carve(f, room(x, y, z), k)
     return f
 
 
@@ -43,7 +43,7 @@ def F(x, y, z): f = whole(x, y, z); return carve(f, WELL(x, y, z, f), .020)
 
 
 TAIL_CUT = ahead(lambda x, z: TAIL + .10 * (z - .5) + .05 * (x / .79) ** 2)  # the tail leans forward a little and bends round at its ends
-_zd = below(ZD); UNDER = lambda x, y, z: np.maximum(_zd(x, y, z), x - .585)
+_zd = below(ZD); BELLY = lambda x, y, z: np.maximum(_zd(x, y, z), x - .585)
 def MOUTH(x, y, z):                                                           # one low mouth from wing to wing; its corners curl up
     b = (x / .56) ** 2; return box(x, y - 1.60, (z - .255 - .082 * b) * .060 / (.056 + .016 * b), .572, .190, .060, .050)
 
@@ -76,7 +76,7 @@ def body(h):
     b.mark('glass', lambda x, y, z: poly(y, z, VISOR, .035), lambda x, y, z: (z > .60) & (x < .36) & (y < .47) & (y > -1.0))
     b.mark('lamp', eye(EYE), lambda x, y, z: (y > 1.25) & (x > .42) & (z > .33)); b.mark('lamp', eye(REAR), lambda x, y, z: (y < -1.44) & (x > .59))
     for yc, l, w in ((1.02, .135, .078), (-1.02, .140, .086)): b.mark('hole', vent(yc, l, w), lambda x, y, z, yc=yc: (z > .66) & (np.abs(y - yc) < .24) & (x > .40))
-    dark = lambda x, y, z: np.minimum(np.minimum(MOUTH(x, y, z), BAY(x, y, z)), np.minimum(np.minimum(UNDER(x, y, z), WELL(x, y, z, whole(x, y, z))), np.minimum(SLOT(x, y, z), DUCT(x, y, z)))) - .0045
+    dark = lambda x, y, z: np.minimum(np.minimum(MOUTH(x, y, z), BAY(x, y, z)), np.minimum(np.minimum(BELLY(x, y, z), WELL(x, y, z, whole(x, y, z))), np.minimum(SLOT(x, y, z), DUCT(x, y, z)))) - .0045
     b.mark('dark', dark)
     b.mark('dark', lambda x, y, z: z - .165, lambda x, y, z: (z < .22) & (y < 1.25))                      # floor and sills are bare carbon
     L = b.line
@@ -155,8 +155,8 @@ W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'bumper_R', 'canopy', 'mirror_L', 'mirror_R', 'wing', 'fan_L', 'fan_R', 'key', 'glass', 'lamps', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
 EXTRAS, SKIN = ('none',), ('body', 'canopy', 'glass')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': dict(body=26, bumper_F=1.5, bumper_R=1.5, canopy=4, mirror_L=.6, mirror_R=.6, wing=4, fan_L=2, fan_R=2, key=.7, glass=1.2, lamps=8, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),
-         '_lod2': dict(body=30, bumper_F=1.2, bumper_R=1.2, canopy=4, mirror_L=.5, mirror_R=.5, wing=3, fan_L=1.6, fan_R=1.6, key=.5, glass=1.2, lamps=6, interior=4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, **_four(wheel=4.4, caliper=.15))}
+SHARE = {'_lod1': dict(body=26, bumper_F=1.5, bumper_R=1.5, canopy=5, mirror_L=.6, mirror_R=.6, wing=4, fan_L=2, fan_R=2, key=.7, glass=1.2, lamps=8, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),
+         '_lod2': dict(body=30, bumper_F=1.2, bumper_R=1.2, canopy=5, mirror_L=.5, mirror_R=.5, wing=3, fan_L=1.6, fan_R=1.6, key=.5, glass=1.2, lamps=6, interior=4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, **_four(wheel=4.4, caliper=.15))}
 
 
 if __name__ == '__main__': make(HERE, body, bits)
