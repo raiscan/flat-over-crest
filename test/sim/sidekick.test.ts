@@ -96,6 +96,22 @@ test('a tree interrupts the shove, even with the button held down', () => {
   expect(v.state.speed).toBeGreaterThan(5);
 });
 
+test('stuck in snow up to the axle, the passenger gets off and pushes without being asked', () => {
+  const pushes = (events: SimEvent[]) => events.filter(e => e.type === 'trick' && e.what === 'push').length;
+  for (const surface of [Surface.DeepSnow,Surface.Forest]) for (const help of [LEVELS.full,LEVELS.off]) {
+    const v = fixture(surface,s => s*.03).vehicle('sidekick'), events: SimEvent[] = [];
+    v.setAids(help); run(v,900,gas(),events);
+    expect(pushes(events)).toBeGreaterThan(0);
+    expect(v.state.s).toBeGreaterThan(75);
+  }
+  // Not when it gets away by itself, nor when nobody wants to leave.
+  for (const [surface,input] of [[Surface.Gravel,gas()],[Surface.Grass,gas()],[Surface.DeepSnow,gas(0)],[Surface.DeepSnow,gas(1,0,0,1)]] as const) {
+    const v = fixture(surface).vehicle('sidekick'), events: SimEvent[] = [];
+    v.setAids(LEVELS.strong); run(v,600,input,events);
+    expect(pushes(events)).toBe(0);
+  }
+});
+
 test('the start line costs no paper and each new page goes once', () => {
   const v = fixture().vehicle('sidekick'), events: SimEvent[] = [];
   v.place(-2,0,true,12); v.setAids(LEVELS.full);

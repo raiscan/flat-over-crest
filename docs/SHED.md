@@ -18,9 +18,9 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Brenta Margherita | Finish in under thirty minutes | `yum` | Pizza |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
 
-The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way.
+The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
 
-The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. A whole ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
+The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. Drive through without stopping and a ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
 
 ## Where you can drive
 

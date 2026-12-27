@@ -82,6 +82,14 @@ test('a sofa rides up the sloping nose and the tank carries on', () => {
   run(sofa, 100, gas(0)); expect(sofa.state.airTime).toBe(0); expect(sofa.state.upsideDown).toBe(false);
 });
 
+test('spinning its belts in deep snow it still climbs, with nobody to ease the throttle', () => {
+  const v = fixture(Surface.DeepSnow, s => s * .06).vehicle('fishtank');
+  v.setAids(LEVELS.off); run(v, 600, gas());
+  expect(v.state.speed).toBeGreaterThan(8);
+  // and with the pedals up it still comes to rest on the slope of a road, and stays
+  const w = fixture(Surface.Gravel, s => s * .06).vehicle('fishtank'); w.setAids(LEVELS.off); w.place(0, 0, true, 3); run(w, 240, gas(0)); expect(Math.abs(w.state.speed)).toBeLessThan(.3);
+});
+
 test('after a sideways knock on sand the tracks catch again when the driver corrects', () => {
   const v = fixture(Surface.Sand).vehicle('fishtank'), c = v.state;
   v.place(0, 0, true, 21); run(v, 24, { ...gas(.8, -.12), aero: true });

@@ -30,7 +30,7 @@ function room({ car, aids, stage }: Body): number {
 export function antics({ chassis: c, crash }: Tuning): Antics {
   // Still breakable, still just once. A bale costs about as much speed as its share of the weight.
   Object.assign(crash, { postLoss: .006, bushLoss: .003, baleLoss: .028, fenceLoss: .003, poleLoss: .001, spin: .11, trip: .08 });
-  let down = false, pending = 0, next = 0, age = 5, slew = 0, aim = 0;
+  let down = false, pending = 0, next = 0, age = 5, slew = 0, aim = 0, go = 0;
   const kick = 7.7;
   return {
     reset(car) {
@@ -38,7 +38,7 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
       car.shed = [1, 0, 0, 0]; down = false; pending = next = slew = aim = 0; age = 5;
     },
     hands(b, hands) {
-      const s = b.car.shed!;
+      const s = b.car.shed!; go = hands.throttle || b.car.gear < 0 && hands.brake || 0;
       // Remember which end was wanted at the press. A tap while the turret is turning can reserve the next fish too.
       if (hands.aero && !down) {
         const end = hands.brake > .1 ? -1 : 1;
@@ -61,7 +61,8 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
         const turn = lever * (car.gear < 0 ? -2.35 : 2.35);
         b.turn = lerp(b.turn, c.yawInertia * (turn - b.yawRate) * 8, crawl);
         b.shove = lerp(b.shove, -c.mass * b.aside * 8, crawl);
-        if (!car.throttle) b.push = lerp(b.push, -c.mass * ahead * 5, crawl);
+        // With the pedals up it stays where it is. The rev limiter takes the throttle away as well, but nobody has asked to stop.
+        if (!car.throttle && !go) b.push = lerp(b.push, -c.mass * ahead * 5, crawl);
         // The length between the contact patches scrubs sideways as well, especially once the tail breaks away.
         const scrub = (1 - crawl) * saturate((Math.abs(b.aside) - .8) / 3);
         b.turn -= c.yawInertia * scrub * clamp(3 * b.yawRate, -3, 3);

@@ -1,6 +1,7 @@
 /** Three patches of rubber. The front one has a spring up each fork leg, the left rear one belongs to the chair. */
 import { Hit, type SimEvent, type Trick, type VehicleState } from '../../contracts';
 import { clamp, saturate } from '../../shared/mathx';
+import { dcos } from '../../stage/dmath';
 import type { Tuning, Changes } from '../tuning';
 import type { Antics } from './index';
 
@@ -27,12 +28,12 @@ function sound(car: VehicleState, events: SimEvent[], what: Trick, size = 1) {
 // A knock sends the two across one another, from 0 to -1 or back. Beyond either end is the bounce on that seat.
 export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitchInertia } }: Tuning): Antics {
   let down = false, asked = false, fast = false, up = false, swapped = false;
-  let run = 0, jump = 0, rise = 0, swing = 0, swap = 0, last = 0, page = -1, touch = 0, approach = 0;
+  let run = 0, jump = 0, rise = 0, swing = 0, swap = 0, last = 0, page = -1, touch = 0, approach = 0, strain = 0, pace = 0;
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       down = asked = fast = up = swapped = false;
-      run = jump = rise = swing = swap = last = touch = approach = 0; page = -1;
+      run = jump = rise = swing = swap = last = touch = approach = strain = pace = 0; page = -1;
     },
     hands(b, hands, events) {
       const { dt, car } = b, a = car.shed!;
@@ -40,6 +41,11 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
       if (hands.aero && !down && a[0] === 1) asked = true;
       down = !!hands.aero;
       if (b.held) return;
+      // One driven wheel gets nowhere in deep snow. At full throttle and no faster for a second, the passenger does not wait to be asked.
+      const road = car.joker && b.stage.joker || b.stage.road, i = clamp(Math.round(car.s-road.s0),0,road.count-1);
+      const keen = hands.throttle > .5 && !hands.brake && !hands.handbrake && car.gear > 0 && !car.airTime && !car.upsideDown && dcos(b.yaw-road.psi[i]) > .5;
+      if (keen && car.speed < Math.min(2,pace+.5)) strain += dt; else { strain = 0; pace = car.speed; }
+      if (strain > .9 && a[0] === 1) { asked = true; strain = 0; }
       if (asked && !swap && !car.airTime) {
         fast = car.speed > 9; run = dt; asked = false; a[0] = 0;
         sound(car, events, 'push', fast ? .5 : 1);
