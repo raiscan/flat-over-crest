@@ -1,4 +1,4 @@
-import { AIDS, type CarId, type Controls, type Ground, type HelpLevel, type Settings, type StageData, type VehicleState } from '../contracts.ts';
+import { AIDS, type CarId, type Controls, type Ground, type HelpLevel, type RivalFrame, type Settings, type StageData, type VehicleState } from '../contracts.ts';
 import type { Foe } from '../shared/foes.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp } from '../shared/mathx.ts';
@@ -42,8 +42,8 @@ export function temperFor({ help, aids }: Pick<Settings, 'help' | 'aids'>, lost:
   return { pace: Math.min(1, pace), wait: t.wait, spurt: Math.min(1, pace * 1.07), back: t.back, grip: clamp(1 + (form - 1) * 3 * k, 1, 1.22) };
 }
 
-/** in the career for grown-ups nobody waits, hurries or takes heart: each of the four has a pace, and all of them the car that is usual in their class */
-export interface Rules { pace: (i: number) => number; own: Tuning }
+/** In a meeting each entry has a fixed pace and its own trim. */
+export type Rules = (foe: Foe, seat: number) => { pace: number; own: Tuning } & Partial<Pick<RivalFrame, 'tyres' | 'ringed' | 'bare'>>;
 
 /** Everybody on a circuit but the player: up to four drivers of the computer, who see one another and can be bumped like everybody else */
 export class Field {
@@ -52,7 +52,12 @@ export class Field {
   /** `slot`: where the player stands, 0 to 4 */
   constructor(who: readonly Foe[], stage: StageData, ground: Ground, readonly temper: Temper, real = false, readonly slot = 4, private readonly rules: Rules | null = null) {
     this.length = stage.road.length; const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias: bias - temper.back, wait: temper.wait, spurt: temper.spurt * share, grip: temper.grip, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 };
-      if (!rules) return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); const pace = rules.pace(i); return new FoeDriver(foe, stage, ground, pace, 0, real, 0, { ...seat, bias: 0, wait: 0, spurt: pace, grip: 1, own: rules.own }); }); this.over = new Crossing(stage); this.cars = this.drivers.map(f => f.car);
+      if (!rules) return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat);
+      const { pace, own, ...look } = rules(foe, i);
+      const driver = new FoeDriver(foe, stage, ground, pace, 0, real, 0, { ...seat, bias: 0, wait: 0, spurt: pace, grip: 1, own });
+      Object.assign(driver.frame, look, { engine: own.drive });
+      return driver;
+    }); this.over = new Crossing(stage); this.cars = this.drivers.map(f => f.car);
   }
   go(): void { for (const f of this.drivers) f.go(); }
   /** for a player whose car steers along: where the longer way crosses the road it looks out for the others as the drivers of the computer do */

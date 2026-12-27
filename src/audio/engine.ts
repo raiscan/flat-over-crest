@@ -1,7 +1,10 @@
 import { ALL_CARS, CAR_SPEC } from '../contracts';
-import type { CarId } from '../contracts';
+import type { CarId, OwnEngine } from '../contracts';
 import { engineVoices, makeEngineModel, type EngineId } from './engine-model';
 import { makeMotorModel } from './motor-model';
+
+/** The two vans and the taxi have a different motor in the career. The estate always burns diesel. */
+export const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.diesel && id !== 'passe' ? 'diesel' : id;
 
 interface EngineInput {
   rpm: number;

@@ -622,6 +622,7 @@ export interface CarPose { /** which car set the run; the player's own when left
 
 /** The other player's car in a race of two, as it is now. One object, reused. */
 export interface RivalFrame {
+  /** The workshop trim of a private entry, also in the replay. */ engine?: OwnEngine; bare?: readonly string[];
   car: VehicleState; id: CarId; livery: Livery; metal: Settings['metal']; tyres: TyreId; /** picked by hand: they wear their ring */ ringed: boolean;
   lights: SceneFrame['lights']; horn: boolean; hornKind: HornKind;
   /** what happened to it since the last picture */ events: readonly SimEvent[];
