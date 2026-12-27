@@ -94,10 +94,10 @@ For a complete cut, export `--cues`, run the [mixer](OPENING-MUSIC.md#put-it-bac
 
 ## Recording on a shared machine
 
-Start the local server on a free port and run the recorder through the queue. For the complete film with its final mix, use
+Start the local server on a free port, then the recorder. If the computer has a queue for heavy work, take the figures below for it. For the complete film with its final mix, use
 
 ```sh
-AGENT_RUN_PRIORITY=background agent-run --priority background --cores 4 --mem 1984M --vram 1088M --est 6m --label "foc opening: film" -- bun tools/opening.ts --port 5307 --film shots/opening.mp4 --size 1920x1080 --fps 60 --sound opening.wav
+bun tools/opening.ts --port 5307 --film shots/opening.mp4 --size 1920x1080 --fps 60 --sound opening.wav
 ```
 
 All figures below include encoding. The visit check runs first on the hosted build and then on the offline build.

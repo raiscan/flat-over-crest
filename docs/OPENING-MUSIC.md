@@ -35,10 +35,10 @@ The tune comes back at 54 seconds. The high strings take three steps against the
 Run from the root with Bun, FFmpeg with libmp3lame and the co-driver Python environment. The render used Bun 1.4.4, FFmpeg 9.0.2, Python 3.14.10, NumPy 2.5.5, SciPy 1.18.1, soundfile 0.14.0 and libsndfile 1.2.2. The seeds are fixed. Keep the same tools for byte comparisons.
 
 ```sh
-out=$(mktemp -d "$HOME/scratch/agent-tmp/runtime/task-XXXXXXXX")
-export TMPDIR="$out" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 AGENT_RUN_PRIORITY=background
-agent-run --cores 2 --mem 640M --est 42s --label 'foc music: full mix' -- python -B art/audio/opening/mix.py --out "$out"
-agent-run --cores 2 --mem 448M --est 10s --label 'foc music: file checks' -- python -B art/audio/opening/check.py "$out"
+out=$(mktemp -d)
+export TMPDIR="$out" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+python -B art/audio/opening/mix.py --out "$out"
+python -B art/audio/opening/check.py "$out"
 ```
 
 [The saved cues](../art/audio/opening/cues.json) come from the camera in the recorder. The 106 marks include both switches, the rings locking and the sheep. Arthur follows the score. The roll of type belongs to the lock at 88½. Its stops follow the letter centres in [the badge](../src/gfx/opening/works/badge.ts). The last switch marks the end of the pull which starts at 94.13. The latch clicks 33 ms before black, leaving the MP3 filter time to die away. To try a new flight, run `bun tools/opening.ts --cues "$out/cues.json"` in the matching picture checkout. Give `mix.py` the extra arguments `--cues "$out/cues.json"`. Keep that JSON as `art/audio/opening/cues.json` with the matching `assets/audio/opening.mp3` when the edit is settled.
