@@ -3,7 +3,7 @@ import { AHEAD } from '../../shared/privateer/calendar.ts';
 import { CUPS, SILVER, nextRound, region } from '../../shared/privateer/events.ts';
 import { MAKERS, carsOf, crest } from '../../shared/privateer/makers.ts';
 import { listPrice, quote } from '../../shared/privateer/paper.ts';
-import { GREEN, ISLES, LANDS, clubAt, neighbour, offset, sites, type Direction, type Isle, type Point, type Spot } from '../../shared/privateer/world.ts';
+import { GREEN, SURVEY, LANDS, clubAt, neighbour, offset, sites, type Direction, type Isle, type Point, type Spot } from '../../shared/privateer/world.ts';
 import { height } from '../../gfx/atlas/relief.ts';
 import { CLASS_COLOUR, pole, type Lens, type Visit } from '../../gfx/atlas/visit.ts';
 import type { PlaceId } from '../../contracts.ts';
@@ -16,7 +16,7 @@ import { emblem, icon } from '../glyphs.ts';
 import { Desk } from './desk.ts';
 import { Rows, listed, pounds, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
 
-const name = (id: Isle) => id === 'village' ? 'The village' : id === 'mainland' ? 'The mainland' : PLACE_NAME[id];
+const name = (id: Isle) => id === 'village' ? 'The village' : id === 'mainland' ? 'Stavewick' : PLACE_NAME[id];
 const short = { paper: 'Paper', garage: 'Garage', tuner: 'Tuning', bank: 'Bank', frost: 'Mr Frost', cups: 'Cups', club: 'Licences' };
 const BACK = { left: 'right', right: 'left', up: 'down', down: 'up' };
 interface Label { at: Point; y: number; spot: Spot; el: HTMLElement; far: boolean; x: number; top: number; half: number; show: boolean }
@@ -99,7 +99,7 @@ export class MapPage implements Page, Visit {
     };
     for (const land of LANDS) {
       const spot = this.spots.find(s => s.land === land && (land === 'village' ? s.id === 'club' : land === 'mainland' ? s.kind === 'dealer' : s.kind === 'region'))!;
-      if (spot) add(spot, name(land), offset(land, land === 'lava' ? -0.51 : 0, ISLES[land][3] * 0.93), 0.04, true, 'plaque');
+      if (spot) add(spot, name(land), offset(land, land === 'lava' ? -0.51 : 0, SURVEY[land][3] * 0.93), 0.04, true, 'plaque');
     }
     for (const s of this.spots) {
       const { flag, at, kind, land } = s;

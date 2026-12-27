@@ -6,7 +6,7 @@ import { add, clear, h, toggle } from '../dom.ts';
 import { distance } from '../format.ts';
 import type { NavInput } from '../types.ts';
 import { Offers } from './events.ts';
-import { capital, many, placeWord, pounds, say, title, type Press, type Row } from './kit.ts';
+import { capital, many, placeWord, say, title, type Press, type Row } from './kit.ts';
 
 const WHEN = ['This weekend', 'Next weekend', 'In two weeks', 'In three weeks'] as const;
 

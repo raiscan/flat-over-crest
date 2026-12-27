@@ -1,8 +1,9 @@
 import type { Vec3 } from '../../contracts.ts';
-import { ISLES, clubAt, landOf, type Point, type Spot } from '../../shared/privateer/world.ts';
+import { clubAt, landOf, type Isle, type Point, type Spot } from '../../shared/privateer/world.ts';
 import type { View } from '../frame.ts';
 import { Kit, Material } from './kit.ts';
 import { car } from './village.ts';
+import { itinerary } from './ways.ts';
 import { height } from './relief.ts';
 
 /** The page names a place. The camera returns the projection of the very picture it drew, including on the way there. */
@@ -16,9 +17,9 @@ export class Lens {
   pos: Vec3 = [0, 0, 0]; right: Vec3 = [1, 0, 0]; up: Vec3 = [0, 1, 0]; back: Vec3 = [0, 0, 1];
   private x = 0; private z = 0; private zoom = 0; private w = 0; private h = 0; private focal = 0; unit = 1; compact = false; focus = 0;
   /** The left third is for the programme. Keep the mountains under the tabs and the near shore above the keys. */
-  move(view: View, page: Visit, dt: number): boolean {
+  move(view: View, page: Visit, dt: number, w = innerWidth, h = innerHeight): boolean {
     const spot = page.focus, near = page.near && spot, end = near ? 1 : 0;
-    const w = innerWidth, h = innerHeight, k = 1 - Math.exp(-8.6 * dt), part = near && near.land === 'village' ? 0.5 : 1, x = near ? near.at[0] * part : 0, z = near ? near.at[1] * part : 0;
+    const k = 1 - Math.exp(-8.6 * dt), part = near && near.land === 'village' ? 0.5 : 1, x = near ? near.at[0] * part : 0, z = near ? near.at[1] * part : 0;
     const changed = x !== this.x || z !== this.z || end !== this.zoom || w !== this.w || h !== this.h;
     this.w = w; this.h = h; this.x = ease(this.x, x, k); this.z = ease(this.z, z, k); this.zoom = ease(this.zoom, end, k);
     const compact = Math.min(w / 1920, h / 1080) < 0.62, unit = compact ? Math.min(w / 1340, h / 620) : Math.min(w / 1920, h / 1080);
@@ -70,14 +71,14 @@ export function weekend(page: Visit) {
 export function journey(spot: Spot, paint?: string) {
   const k = new Kit(), home: Vec3 = [-0.18, 1.17, -0.76];
   let start = home;
-  function join(at: Point, y: number) {
+  function join(at: Point, y: number, stop = true) {
     const [x, z] = at, len = Math.hypot(x - start[0], z - start[2]);
     if (len < 0.06) return;
-    k.lathe(x, 0, z, 0.015, y, 0.015, 0xe4b55a, Material.Brass);
-    k.lathe(x, y - 0.045, z, 0.065, 0.089, 0.056, 0xb31e12);
+    if (stop || len > .81) k.lathe(x, 0, z, stop ? .015 : .009, y, .012, 0xe4b55a, Material.Brass);
+    if (stop) k.lathe(x, y - 0.045, z, 0.065, 0.089, 0.056, 0xb31e12);
     const a = start;
-    for (let i = 1; i <= 9; i++) {
-      const t = i / 9, next: Vec3 = [a[0] + (x - a[0]) * t, a[1] * (1 - t) + y * t - len * t * (1 - t) * 0.081, a[2] + (z - a[2]) * t];
+    for (let i = 1; i <= 3; i++) {
+      const t = i / 3, next: Vec3 = [a[0] + (x - a[0]) * t, a[1] * (1 - t) + y * t - len * t * (1 - t) * 0.081, a[2] + (z - a[2]) * t];
       k.rod(start, next, 0.024, 0xfb2916, Material.Wool); start = next;
     }
   }
@@ -87,10 +88,15 @@ export function journey(spot: Spot, paint?: string) {
     car(k, u, Math.max(0.026, height(spot.land, u, v)) + 0.018, v, parseInt(paint.slice(1), 16));
   }
   if (spot.land === 'village') return k;
-  join(spot.at, spot.flag ? pole(spot) : Math.max(foot(spot) + 0.64, 0.92));
+  let from: Isle = 'village';
+  function travel(land: Isle, at: Point, y: number) {
+    if (land !== from) for (const p of itinerary(from, land)) join(p, height(land, ...p) + .62, false);
+    join(at, y); from = land;
+  }
+  travel(spot.land, spot.at, spot.flag ? pole(spot) : Math.max(foot(spot) + .64, .92));
   spot.flag?.roads.slice(1).forEach((road, i) => {
-    const land = landOf(road.place), [x, z] = clubAt(land), dx = i % 2 ? 0.48 : -0.48;
-    join([x + dx, z - ISLES[land][3] * 0.35], Math.max(1.19, height(land, x + dx, z) + 0.5));
+    const land = landOf(road.place), [x, z] = clubAt(land), at: Point = [x + (i % 2 ? .18 : -.18), z - .25];
+    travel(land, at, height(land, ...at) + .78);
   });
   return k;
 }

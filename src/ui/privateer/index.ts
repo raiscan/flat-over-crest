@@ -1,7 +1,7 @@
 /** The career for grown-ups: a map, two handfuls of pages, and a few that have the screen to themselves: the start line, the service park, the mantelpiece, and the one where all of it begins again. */
 import { table } from '../../gfx/atlas/visit.ts';
 import type { Motor } from '../../shared/privateer/motor.ts';
-import { Prompts, keyGlyph, pageHead, type Ctx, type PromptDef, type Screen } from '../core.ts';
+import { Prompts, keyGlyph, pageHead, type Ctx, type Screen } from '../core.ts';
 import { css } from '../css.ts';
 import { h, toggle } from '../dom.ts';
 import type { NavInput } from '../types.ts';
@@ -97,7 +97,7 @@ export const PRIVATEER_CSS = css`
 .foc-priv:not([data-tab=bank], [data-tab=shelf], [data-tab=over]) > .foc-shade { --top: 24%; background: linear-gradient(180deg, rgba(5,7,8,.72) 0%, rgba(5,7,8,0) var(--top)), linear-gradient(90deg, rgba(5,7,8,.9) 0%, rgba(5,7,8,.84) 42%, rgba(5,7,8,.2) 60%, rgba(5,7,8,0) 74%); } /* whoever pays for paint wants to see it */ .foc-priv[data-tab=service] > .foc-shade { --top: 52%; } .foc-priv.foc-pres > .foc-shade.full { --top: 20%; background: linear-gradient(180deg, rgba(5,7,8,.55) 0%, rgba(5,7,8,0) var(--top)), linear-gradient(90deg, rgba(5,7,8,.88) 0%, rgba(5,7,8,.82) 48%, rgba(5,7,8,.3) 70%, rgba(5,7,8,.2) 100%); }
 .foc-priv .pv-money { font: 600 40u/1 'FOC Cond', sans-serif; letter-spacing: .03em; color: var(--ink); margin-bottom: -4u; }
 .pv-tabs { position: absolute; left: 0; top: 76u; right: 0; justify-content: space-between; gap: 12u; }
-.foc-priv .pv-tabs .foc-tab { font-size: 35u; opacity: .74; letter-spacing: .035em; }
+.foc-priv .pv-tabs .foc-tab { font-size: 34u; white-space: nowrap; opacity: .74; letter-spacing: .035em; }
 .foc-priv .pv-tabs .foc-tab:is(.on,:hover) { opacity: 1; }
 .pv-sign:not(:empty) { position: absolute; inset: 0; z-index: 4; display: grid; grid-template: repeat(3, 110u) / repeat(3, 250u); place-content: center; gap: 8u; background: rgba(10,12,13,.78); box-shadow: 0 0 0 200u rgba(10,12,13,.78); }
 .pv-sign button { background: #2d3031; border-bottom: 4u solid #8b8e8b; padding: 12u; display: flex; align-items: center; justify-content: center; gap: 16u; font: 600 36u/1 'FOC Cond', sans-serif; text-transform: uppercase; }

@@ -1,10 +1,10 @@
 /** The club works from picture postcards. All the important things are much too big. */
 import type { Vec3 } from '../../contracts.ts';
 import { MAKERS } from '../../shared/privateer/makers.ts';
-import { CIRCUIT_IN, ISLES, LANDS, clubAt, offset, trackAt, works, type Isle, type Point } from '../../shared/privateer/world.ts';
+import { CIRCUIT_IN, LANDS, clubAt, offset, trackAt, works, type Isle } from '../../shared/privateer/world.ts';
 import { Kit, Material, tau } from './kit.ts';
 import { bend } from './village.ts';
-const { sin, cos, max } = Math;
+const { sin, cos } = Math;
 const white = 0xfff7df, red = 0xd5381d, black = 0x322a25, yellow = 0xffc33e;
 type Profile = (id: Isle, x: number, z: number) => number;
 
@@ -129,13 +129,13 @@ function display(k: Kit, id: Isle, height: Profile) {
     k.rod([x - 0.15, y, z], [x - 0.15, y + 0.48, z], 0.014, black);
     k.box(x - 0.022, y + 0.3, z, 0.241, 0.162, 0.017, red);
   }
-  if (id === 'col' || id === 'island') {
+  if (id === 'island') {
     const road = (t: number): Vec3 => {
-      const [a, b] = id === 'col' ? [x + sin(t * tau * 3.5) * (0.28 + t * 0.4) + t * 0.295, z - 0.41 + t * 1.72] : [x + 0.93 * sin(t * tau) - 0.143 * sin(t * tau * 3), z + 0.348 + 1.01 * cos(t * tau)];
+      const [a, b] = [x + .76 * sin(t * tau) - .105 * sin(t * tau * 3), z + .25 + .91 * cos(t * tau)];
       return [a, height(id, a, b) + 0.044, b];
     };
-    bend(k, 223, road, id === 'col' ? 0.098 : 0.153, 0xd5ad72);
-    bend(k, 223, t => { const [a, h, b] = road(t); return [a, h + 0.009, b]; }, id === 'col' ? 0.054 : 0.1, 0x54463a);
+    bend(k, 223, road, 0.132, 0xd5ad72);
+    bend(k, 223, t => { const [a, h, b] = road(t); return [a, h + 0.009, b]; }, 0.084, 0x54463a);
   }
 }
 
@@ -168,8 +168,8 @@ export function* landmarks(k: Kit, height: Profile, small: boolean) {
     }
     yield;
   }
-  boat(k, -3.98, 2.34); boat(k, -1.95, 2.94); boat(k, -4.61, -1.78, 0x3866a7); boat(k, 7.31, 3.2);
-  if (!small) for (const [x, z] of [[-5.48, -2.57], [2.51, 2.62], [-7.74, 5.01], [8.24, -1.41]] as const) {
+  boat(k, -3.68, 1.61); boat(k, -4.71, 2.91); boat(k, -6.25, -2.8, 0x3866a7); boat(k, 7.81, 1.36);
+  if (!small) for (const [x, z] of [[-5.44, -4.59], [.85, 3.91], [-7.74, 5.12], [8.36, -2.33]] as const) {
     k.lathe(x, 1.35, z, 0.006, 5.5, 0.006, 0xe5d7bd);
     for (let i = -2; i <= 2; i++) k.puff(x + 0.216 * i, 1.242 + 0.177 * cos(i * 1.477), z + 0.097 * sin(i), 0.315 - Math.abs(i) * 0.057, 0.186, white);
   }

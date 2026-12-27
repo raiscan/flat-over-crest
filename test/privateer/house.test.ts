@@ -1,6 +1,6 @@
 /** The career for grown-ups is played with the keys, and nothing of the normal game or the child's career may notice. */
 import { expect, spyOn, test } from 'bun:test';
-import { El, page } from '../ui/page.ts';
+import { El } from '../ui/page.ts';
 import { Privateer } from '../../src/game/privateer.ts';
 import { LEVELS } from '../../src/shared/career.ts';
 import { CLASSES } from '../../src/shared/privateer/events.ts';

@@ -1,6 +1,6 @@
 /** What is on: the sprint of the week, the ice-cream round, tests and rallies; and the bank statement. */
 import type { Test } from '../../shared/career.ts';
-import { CLASSES, CONES, EXAM, SILVER, nextRound, NEED, PURIST, SIGNATURES, calm, checks, classOf, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
+import { CLASSES, CONES, EXAM, SILVER, nextRound, NEED, PURIST, SIGNATURES, calm, checks, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
 import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
@@ -66,7 +66,7 @@ export abstract class Offers extends Split {
 /** licences, and the ice-cream round: what is there in every week */
 export class EventsPage extends Offers {
   protected lines(): Row[] {
-    const { sh, sh: { book, ctx } } = this, units = ctx.settings().units, open = book.open;
+    const { book, ctx } = this.sh, units = ctx.settings().units, open = book.open;
     const rows: Row[] = book.event ? [this.underWay()] : [];
     const klass = (cls: Class, i: number): Row[] => {
       const level = levelFor(cls), n = level.tests.filter(t => book.has(t.id)).length, signed = book.signatures(cls);

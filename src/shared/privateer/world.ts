@@ -14,13 +14,13 @@ export const LANDS: readonly LandId[] = ['village', 'mainland', ...OPEN.filter(r
 export const CIRCUIT_IN: Partial<Record<PlaceId, LandId>> = { soggy: 'village', moose: 'jarvi', croc: 'outback', turnip: 'sakura', globe: 'noel', kettle: 'lava' };
 export const landOf = (place: PlaceId): LandId => (region(place) ? place : CIRCUIT_IN[place]!);
 
-/** Centre and two radii, in the model railway club's rather elastic scale. */
-export const ISLES = {
-  lava: [-6.85, -4.42, 1.48, 1.27], glen: [-3.55, -3.94, 1.79, 1.72], fjell: [-0.22, -4.7, 1.96, 1.4], noel: [3, -4.3, 1.37, 1.4], jarvi: [6.41, -3.92, 2.13, 1.84],
-  coast: [-6.9, -1.21, 1.57, 1.72], mainland: [-4.38, 0.32, 1.3, 1.58], village: [0, 0, 3.06, 2.58], col: [4.08, -0.63, 1.58, 1.53], sakura: [6.85, 0.73, 1.68, 2.02],
-  island: [-6.41, 2.65, 1.52, 1.85], savanna: [-3.57, 3.7, 1.88, 1.44], terra: [0.43, 4.01, 2.17, 1.28], outback: [4.52, 3.67, 1.89, 1.47],
+/** Landmarks and the reach of their names. The waterline belongs to the model. */
+export const SURVEY = {
+  lava: [-7.24, -4.68, 1.43, 1.41], glen: [-3.53, -3.28, 1.77, 1.65], fjell: [-0.55, -4.87, 1.86, 1.38], noel: [2.59, -4.78, 1.45, 1.53], jarvi: [5.02, -3.4, 1.72, 1.69],
+  coast: [-7.24, -0.77, 1.57, 1.73], mainland: [-3.61, -0.02, 1.33, 1.55], village: [0, 0, 3.06, 2.56], col: [3.17, -1.53, 1.66, 1.5], sakura: [7.07, -0.36, 1.56, 1.79],
+  island: [-6.14, 2.48, 1.38, 1.82], savanna: [-2.16, 3.53, 2.02, 1.69], terra: [2.76, 3.18, 1.81, 1.64], outback: [6.39, 4.17, 2.05, 1.43],
 } as const;
-export type Isle = keyof typeof ISLES;
+export type Isle = keyof typeof SURVEY;
 
 /** Doors on the green and across the road. The drawing and the controls use the very same survey. */
 export const GREEN = {
@@ -31,16 +31,16 @@ export type Point = readonly [number, number];
 export type Direction = 'left' | 'right' | 'up' | 'down';
 const WORKS: Partial<Record<Isle, Point[]>> = {
   village: [[-1.22, -1.41], [0.09, -1.78], [1.36, -1.42]], mainland: [[-0.39, -0.52], [0.38, 0.36]],
-  glen: [[-0.88, 0.16]], coast: [[0.65, -0.34]], col: [[-0.73, 0.22]], fjell: [[-0.98, 0.17]], jarvi: [[-1.12, -0.33]],
-  terra: [[-0.95, -0.15], [0.91, -0.14]], sakura: [[-0.71, -0.76], [0.42, -0.94], [-0.77, 0.34], [0.64, 0.03]],
+  glen: [[-0.88, 0.16]], coast: [[0.65, -0.34]], col: [[-0.73, 0.22]], fjell: [[-0.98, 0.17]], jarvi: [[-0.98, 0.25]],
+  terra: [[-0.83, -0.02], [0.64, -0.21]], sakura: [[-0.62, -0.56], [0.43, -0.94], [-0.42, 0.69], [0.71, -0.04]],
 };
-export const offset = (land: Isle, x: number, z: number): Point => [ISLES[land][0] + x, ISLES[land][1] + z];
+export const offset = (land: Isle, x: number, z: number): Point => [SURVEY[land][0] + x, SURVEY[land][1] + z];
 export const works = (land: Isle, i: number): Point => {
   const [x, z] = WORKS[land]?.[i] ?? [(i % 3 - 1) * 0.68, -0.62 + Math.floor(i / 3) * 0.71];
   return offset(land, x, z);
 };
-export const trackAt = (land: Isle): Point => land === 'village' ? [0.84, 1.58] : offset(land, 0.55 * ISLES[land][2], 0.39 * ISLES[land][3]);
-export const clubAt = (land: Isle): Point => offset(land, land === 'sakura' ? -0.2 : 0, ISLES[land][3] * 0.67);
+export const trackAt = (land: Isle): Point => land === 'village' ? [0.84, 1.58] : land === 'jarvi' ? [5.74, -3.37] : land === 'sakura' ? [7.53, 0.49] : offset(land, 0.55 * SURVEY[land][2], 0.39 * SURVEY[land][3]);
+export const clubAt = (land: Isle): Point => land === 'island' ? [-6.11, 3.31] : land === 'jarvi' ? [4.55, -2.32] : land === 'glen' ? [-3.88, -2.26] : land === 'outback' ? [6.24, 4.7] : offset(land, land === 'sakura' ? -0.2 : 0, SURVEY[land][3] * 0.67);
 
 /** Nearest in a cone about the chosen direction. A small step across a street beats a large step straight on. */
 export function neighbour<T extends { at: Point }>(all: readonly T[], from: T, key: Direction): T {
@@ -67,7 +67,8 @@ export function sites(w: Weekend): Spot[] {
   const spots: Spot[] = [], pins: Partial<Record<Isle, number>> = {};
   function meeting(id: string, flag: Flag) {
     const land = landOf(flag.roads[0]!.place), i = pins[land] ?? 0; pins[land] = i + 1;
-    const at = flag.kind === 'cross' ? trackAt(land) : (land === 'glen' || land === 'jarvi') && !i ? offset(land, 0.76, 0.04) : offset(land, [-0.31, 0.51, -0.78, 0.85][i]!, [-0.15, -0.52, -0.84, 0.12][i]!);
+    const change = land === 'fjell' && !i ? 0.44 : land === 'glen' && i === 2 ? 0.49 : 0;
+    const at = flag.kind === 'cross' ? trackAt(land) : (land === 'glen' || land === 'jarvi') && !i ? offset(land, 0.76, 0.04) : offset(land, [-0.31, 0.51, -0.78, 0.85][i]! + change, [-0.15, -0.46, -0.72, 0.12][i]! + (land === 'noel' ? 0.24 : 0));
     spots.push({ id, kind: 'race', land, at, flag });
   }
   const first = (cls: Class, n: number) => w.clash && cls === w.cross?.cls ? richer([n])[0]! : n;

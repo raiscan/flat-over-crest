@@ -35,21 +35,29 @@ export class Atlas implements Drawable {
         if (vKind == ${Material.Smoke}) vPoint.x += 0.12 * sin(uTime.x * 1.5 - vPoint.y * 4.0) * max(0.0, vPoint.y - 1.1);
         if (vKind == ${Material.Train}) {
           float a = uTime.x * 0.42 + vPoint.z, t = 2.32 + vPoint.x;
-          vPoint.xz = vec2(t * cos(a), t * 0.8233 * sin(a));
+          float west = max(0.0, -cos(a)), high = west * west * west * west;
+          vPoint.xz = vec2(t * cos(a) - 1.06 * high * west, t * 0.8233 * sin(a));
+          vPoint.y += 0.462 * high;
         }
-        rel = vPoint - uCam.xyz; prevRel = rel + uCamDelta.xyz; normal = vec3(aSlope.x, 1.0, aSlope.y);`,
+        rel = vPoint - uCam.xyz;
+        if (vKind == ${Material.Plaster}) rel.y = max(0.0, vPoint.y) - uCam.y;
+        prevRel = rel + uCamDelta.xyz; normal = vec3(aSlope.x, 1.0, aSlope.y);`,
       surface: `
         vec3 face = normalize(cross(dFdx(vRel), dFdy(vRel)));
         s.normal = vKind == ${Material.Plaster} || vKind == ${Material.Snow} ? normalize(vNormal) : face;
         vec2 p = vPoint.xz; float grain = hash31(floor(vPoint * 106.0));
         s.albedo = vPaint * (0.94 + grain * 0.12);
-        if (vKind == ${Material.Sea}) {
-          vec2 q = p * vec2(2.6, 10.0);
+        if (vKind == ${Material.Sea} || (vKind == ${Material.Plaster} && vPoint.y < 0.0)) {
+          float below = vKind == ${Material.Sea} ? 1.0 : -vPoint.y;
+          vec2 q = p * 5.8;
+          float fringe = 1.0 - smoothstep(0.012, 0.046, below + grain * 0.015);
+          s.albedo = mix(vec3(0.12, 0.62, 0.49), vec3(0.009, 0.104, 0.175), smoothstep(0.0, 0.69, below));
+          s.albedo = mix(s.albedo, vec3(0.88, 0.96, 0.81), fringe);
           float brush = fbm2(q);
           s.albedo *= 0.7 + 0.41 * brush + 0.32 * vnoise(p * 1.7);
           s.normal = normalize(vec3(0.2 * (brush - fbm2(q + vec2(0.6, 0.0))), 1.0, 0.3 * (brush - fbm2(q + vec2(0.0, 0.55)))));
           s.rough = 0.15 + brush * 0.14;
-          vec2 ring = p - vec2(6.97, 4.63);
+          vec2 ring = p - vec2(-5.6, 5.45);
           float tea = 1.0 - smoothstep(0.008, 0.047, abs(length(ring) - 0.75 + 0.014 * grain));
           s.albedo = mix(s.albedo, vec3(0.16, 0.055, 0.023), tea * vnoise(p * 6.0));
         } else if (vKind == ${Material.Wood}) {
@@ -69,7 +77,7 @@ export class Atlas implements Drawable {
           if (vKind != ${Material.Felt}) {
             float y = vPoint.y, bristle = vnoise(vec2(p.x - p.y * 0.4, p.y) * vec2(14.0, 77.0));
             s.normal = normalize(s.normal + vec3(bristle - 0.5, grain - 0.4, flock - 0.5) * 0.15);
-            s.albedo = mix(s.albedo, vec3(0.77, 0.5, 0.26) * (0.81 + 0.27 * bristle), 1.0 - smoothstep(0.108, 0.163, y));
+            s.albedo = mix(s.albedo, vec3(0.77, 0.5, 0.26) * (0.81 + 0.27 * bristle), 1.0 - smoothstep(0.067, 0.14, y));
             if (abs(y - 0.081) < 0.012) s.albedo *= 0.62;
           }
         }

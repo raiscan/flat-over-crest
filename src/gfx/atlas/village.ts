@@ -81,12 +81,27 @@ export function car(k: Kit, x: number, y: number, z: number, paint: number, van 
 }
 
 function railway(k: Kit, small: boolean) {
-  const at = (a: number, r: number): Vec3 => [(2.32 + r) * cos(a), 0.213, (2.32 + r) * 0.8233 * sin(a)];
+  // The west end rises on arches over the river and runs out to the works.
+  const at = (a: number, r: number): Vec3 => {
+    const west = Math.max(0, -cos(a)), high = west ** 4;
+    return [(2.32 + r) * cos(a) - 1.06 * high * west, .224 + .462 * high, (2.32 + r) * .8233 * sin(a)];
+  };
+  for (let i = 0; i < 14; i++) {
+    const a = 2.19 + i * .136, [x, y, z] = at(a, 0);
+    k.lathe(x, .045, z, .095, y - .072, .065, 0xb8946f, Material.Paint, 6);
+    for (let j = 0; j < 7; j++) {
+      const arch = (t: number): Vec3 => {
+        const [u, h, v] = at(a + .136 * t, 0);
+        return [u, h - .155 + .108 * sin(Math.PI * t), v];
+      };
+      k.rod(arch(j / 7), arch((j + 1) / 7), .061, 0xe3c192);
+    }
+  }
   bend(k, 96, t => at(t * tau, 0), 0.123, 0x5b5444);
   for (let i = 0; i < 128; i++) k.rod(at(i * tau / 128, -0.066), at(i * tau / 128, 0.066), 0.013, 0x8d694b);
   for (const r of [-0.043, 0.043]) for (let i = 0; i < 96; i++) k.rod(at(i * tau / 96, r), at((i + 1) * tau / 96, r), 0.015, 0xb5b0a1, Material.Brass);
-  // The z coordinate is an angle. The vertex shader takes the train round the oval.
-  const train = (z: number, y: number, w: number, h: number, d: number, paint: number) => k.box(0, 0.23 + y, z, w, h, d / 2.32, paint, 0, 1, Material.Train);
+  // The z coordinate is the angle along the line. The train takes the same curve in the vertex shader.
+  const train = (z: number, y: number, w: number, h: number, d: number, paint: number) => k.box(0, 0.241 + y, z, w, h, d / 2.32, paint, 0, 1, Material.Train);
   for (let i = 0; i < (small ? 2 : 4); i++) {
     const t = i * -0.148;
     train(t, 0, 0.125, 0.05, 0.29, 0x241f19); train(t, 0.05, 0.137, 0.072, 0.28, i ? 0xad381d : 0x15624c);
