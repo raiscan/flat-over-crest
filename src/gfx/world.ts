@@ -121,7 +121,8 @@ export class World implements WorldView {
   rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
   async rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]) {
     while (this.guests.length < looks.length) { const g = new Guest(this.r, this.car); g.attach(); this.stands?.(g.car); this.guests.push(g); }
-    for (const [i, g] of this.guests.entries()) await g.load(looks[i] ?? null).catch(e => console.warn('One of the field stays at home', e)); return looks.map((_, i) => this.guests[i]!.here);
+    for (const [i, g] of this.guests.entries()) await g.load(looks[i] ?? null).catch(e => console.warn('One of the field stays at home', e));
+    const there = looks.map((_, i) => this.guests[i]!.here); this.guests.sort((a, b) => Number(b.here) - Number(a.here)); return there; // whoever came moves up: those who race have no gaps between them either
   }
   get company() { return this.guests[0]!.here; }
   private fetching: Promise<void> | null = null;
