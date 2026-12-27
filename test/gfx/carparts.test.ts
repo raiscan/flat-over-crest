@@ -135,8 +135,36 @@ test('a bonnet or a lid that springs open rises on every car: it neither sinks i
   }
 });
 
+const rangeCabins = [
+  'snowbun', 'tentpeg', 'bousculade', 'quickmarch', 'chaperone', 'blur', 'passe', 'curvy',
+  'treeline', 'boxroom', 'luggage', 'shortcrust', 'cattlegrid', 'foldaway', 'feedbag',
+] as const;
+
+test('rain stays on the outside of the screen, away from the shelf, pillar seals and wheel', async () => {
+  for (const id of rangeCabins) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
+    const body = nodes.find(n => n.name === 'body')!, [, eye, z] = CAR_SPEC[id].eye;
+    let shelf = false, left = false, right = false;
+    // The shelf faces up below the screen. The two strips beside the glass face back at the driver.
+    for (const p of body.parts) if (p.material === 'interior') {
+      for (let i = 0; i < p.position.length; i += 3) {
+        const x = p.position[i] + body.translation[0], y = p.position[i + 1] + body.translation[1] - eye;
+        const ahead = z - p.position[i + 2] - body.translation[2];
+        if (Math.abs(x) < .025 && y < 0 && y > -.34 && ahead > .55 && p.normal[i + 1] > .62) shelf = true;
+        if (Math.abs(y) < .065 && ahead > .18 && p.normal[i + 2] > .28) {
+          if (x < -.44) left = true;
+          if (x > .44) right = true;
+        }
+      }
+    }
+    expect({ shelf, left, right }, id).toEqual({ shelf: true, left: true, right: true });
+    for (const n of nodes) if (n.name === 'interior' || n.name === 'steering_wheel' || n.name.startsWith('wobble_'))
+      expect(n.parts.filter(p => /^(trim|plate|metal_.*)$/.test(p.material)).map(p => p.material), id).toEqual([]);
+  }
+});
+
 test('the whole mirror fits a 16:10 seat view and the new dash stays below the old brow', async () => {
-  for (const id of ['snowbun', 'tentpeg', 'bousculade', 'quickmarch'] as const) {
+  for (const id of rangeCabins) {
     const nodes = parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
     const cabin = nodes.find(n => n.name === 'interior')!;
     const spec = CAR_SPEC[id], [x, y, z] = spec.eye, down = (spec.gaze ?? 1.15) / 20, half = Math.tan(Math.PI / 6);
