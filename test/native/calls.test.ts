@@ -7,7 +7,7 @@ import { driver, Picture, webgl } from '../../native/card/gl.ts';
 
 const ROOT = join(import.meta.dir, '../..'), sent: [string, unknown[]][] = [];
 /** a driver that says yes to everything and remembers what it was asked */
-const names: string[] = []; useBridge({ load: () => ({ func: () => () => 0 }), proto: (t: string) => t, decode: (at: bigint) => { const name = names[Number(at) - 1]!; return (...a: unknown[]) => { sent.push([name, a]); if (name === 'glGetProgramiv') (a[2] as Int32Array)[0] = 1; return 0; }; } });
+let given = 100; const names: string[] = []; useBridge({ load: () => ({ func: () => () => 0 }), proto: (t: string) => t, decode: (at: bigint) => { const name = names[Number(at) - 1]!; return (...a: unknown[]) => { sent.push([name, a]); if (name === 'glGetProgramiv') (a[2] as Int32Array)[0] = 1; if (name.startsWith('glGen') && a[0] === 1) (a[1] as Uint32Array)[0] = ++given; return 0; }; } });
 const make = () => webgl(driver(n => names.push(n)), { width: 64, height: 32 }, { FRAMEBUFFER: 0x8D40 });
 const text = async (): Promise<string> => { let all = ''; for await (const f of new Glob('src/gfx/**/*.ts').scan(ROOT)) all += await Bun.file(join(ROOT, f)).text() + '\n'; return all; };
 
@@ -21,10 +21,15 @@ test('every extension the game asks for has an answer', async () => {
 });
 test('the game never draws into the window itself, and finds everything as it left it when the menus have been laid over its picture', () => {
   const { gl, show, screen } = make(); gl.useProgram(7 as never); gl.bindVertexArray(9 as never); gl.activeTexture(0x84C3); gl.enable(0xB71); gl.enable(0xBE2); gl.disable(0xBE2); gl.viewport(1, 2, 3, 4); gl.colorMask(true, false, true, false); expect(screen.drawn).toBe(false);
-  sent.length = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, null); expect(screen.drawn).toBe(true); expect([screen.w, screen.h]).toEqual([64, 32]); expect(sent.some(([n, a]) => n === 'glBindFramebuffer' && a[1] === 0 && !screen.target)).toBe(true); // this driver's frames all have the number 0
+  sent.length = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, null); expect(screen.drawn).toBe(true); expect([screen.w, screen.h]).toEqual([64, 32]); expect(screen.target).toBeGreaterThan(100); expect(sent.at(-1)).toEqual(['glBindFramebuffer', [gl.FRAMEBUFFER, screen.target]]);
   gl.bindFramebuffer(gl.FRAMEBUFFER, 5 as never); sent.length = 0; show(3, 64, 32); expect(screen.drawn).toBe(false);
   const last = sent.findLastIndex(([n]) => n === 'glDrawArrays'), after = sent.slice(last + 1).map(([n, a]) => `${n} ${a.map(Number)}`); expect(last).toBeGreaterThan(0);
   for (const want of ['glActiveTexture 33987', 'glUseProgram 7', 'glBindVertexArray 9', 'glBindFramebuffer 36160,5', 'glViewport 1,2,3,4', 'glColorMask 1,0,1,0', 'glEnable 2929']) expect(after).toContain(want); expect(after).not.toContain('glEnable 3042');
+});
+test('what the game has thrown away is not set again when the menus have been laid over its picture', () => {
+  const { gl, show } = make(); gl.useProgram(7 as never); gl.bindVertexArray(9 as never); gl.bindFramebuffer(gl.FRAMEBUFFER, 5 as never); gl.deleteProgram(7 as never); gl.deleteVertexArray(9 as never); gl.deleteFramebuffer(5 as never);
+  sent.length = 0; show(3, 64, 32); const after = sent.slice(sent.findLastIndex(([n]) => n === 'glDrawArrays') + 1).map(([n, a]) => `${n} ${a.map(Number)}`);
+  for (const gone of ['glUseProgram 7', 'glBindVertexArray 9', 'glBindFramebuffer 36160,5']) expect(after).not.toContain(gone); expect(after).toContain('glUseProgram 0');
 });
 test('a picture gives a texture only the channels it has', () => {
   const { gl } = make(), p = new Picture(2, 1, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); sent.length = 0;

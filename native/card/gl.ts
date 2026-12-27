@@ -40,7 +40,9 @@ const TEXTURE_2D = 0xDE1, FRAMEBUFFER = 0x8D40, COLOR = 0x8CE0, SRGB = 0x8DB9, S
 /** two units the game never gets to: it stops at the first 32 */ const OURS = 0x84C0 + 40;
 const LAY = `#version 430 core
 layout(binding = 40) uniform sampler2D uGame; layout(binding = 41) uniform sampler2D uMenus; layout(location = 0) uniform vec2 uSize; layout(location = 0) out vec4 o;
-void main() { vec2 at = gl_FragCoord.xy / uSize; vec4 m = textureLod(uMenus, vec2(at.x, 1.0 - at.y), 0.0); o = vec4(textureLod(uGame, at, 0.0).rgb * (1.0 - m.a) + m.rgb, 1.0); }`;
+// dot for dot; a picture that is one or two short repeats its last row, any other is stretched while the window changes its size
+vec2 at(vec2 dot, vec2 size) { return dot / (all(lessThan(abs(size - uSize), vec2(2.5))) ? size : uSize); }
+void main() { vec2 p = gl_FragCoord.xy; vec4 m = textureLod(uMenus, at(vec2(p.x, uSize.y - p.y), vec2(textureSize(uMenus, 0))), 0.0); o = vec4(textureLod(uGame, at(p, vec2(textureSize(uGame, 0))), 0.0).rgb * (1.0 - m.a) + m.rgb, 1.0); }`;
 const CORNERS = `#version 430 core
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0), 0.0, 1.0); }`;
 
@@ -88,7 +90,8 @@ export function webgl(g: Driver, canvas: { width: number; height: number }, K: R
     ...K, canvas, getExtension: extension, isContextLost: () => false,
     getParameter: (n: number) => n === 0x1F00 || n === 0x1F01 || n === 0x1F02 ? g.GetString(n) : (g.GetIntegerv(n, num), n === 0x8872 ? Math.min(32, num[0]!) : num[0]!),
     createBuffer: gen(g.GenBuffers), createTexture: gen(g.GenTextures), createSampler: gen(g.GenSamplers), createFramebuffer: gen(g.GenFramebuffers), createVertexArray: gen(g.GenVertexArrays), createQuery: gen(g.GenQueries), createProgram: g.CreateProgram, createShader: g.CreateShader,
-    deleteBuffer: del(g.DeleteBuffers), deleteTexture: del(g.DeleteTextures), deleteFramebuffer: del(g.DeleteFramebuffers), deleteVertexArray: del(g.DeleteVertexArrays), deleteProgram: g.DeleteProgram, deleteShader: g.DeleteShader, deleteSync: g.DeleteSync,
+    deleteBuffer: del(g.DeleteBuffers), deleteTexture: del(g.DeleteTextures), // what is thrown away while it is set must be forgotten here too, or `show` would set it again, and a strict driver refuses that
+    deleteFramebuffer: (x: number | null) => { del(g.DeleteFramebuffers)(x); if (x && now.target === x) g.BindFramebuffer(FRAMEBUFFER, now.target = frame()); }, deleteVertexArray: (x: number | null) => { del(g.DeleteVertexArrays)(x); if (x && now.mesh === x) now.mesh = 0; }, deleteProgram: (x: number | null) => { if (!x) return; g.DeleteProgram(x); if (now.program === x) now.program = 0; }, deleteShader: g.DeleteShader, deleteSync: g.DeleteSync,
     // programs
     shaderSource: (s: number, source: string) => g.ShaderSource(s, 1, [source], null), compileShader: g.CompileShader, attachShader: g.AttachShader, bindAttribLocation: g.BindAttribLocation, linkProgram: g.LinkProgram,
     getProgramParameter: (p: number, n: number) => (g.GetProgramiv(p, n, num), n === 0x8B82 || n === 0x91B1 ? !!num[0] : num[0]), getShaderParameter: (s: number, n: number) => (g.GetShaderiv(s, n, num), !!num[0]), getProgramInfoLog: log(g.GetProgramInfoLog), getShaderInfoLog: log(g.GetShaderInfoLog),

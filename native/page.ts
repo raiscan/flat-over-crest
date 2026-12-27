@@ -20,13 +20,19 @@ addEventListener('DOMContentLoaded', () => { const style = document.createElemen
 
 const early: Painted[] = []; let menus: Menus | null = null; ipcRenderer.on('painted', (_: unknown, p: Painted) => { if (menus) menus.paint(p); else early.push(p); });
 let line: ReturnType<typeof webgl> | null = null, turn = (): void => {};
+/** for looking for mistakes: every call is followed by the question whether the driver took it */
+const told = new Set<string>(), asking = <T extends object>(calls: T, wrong: () => number): T => {
+  const short = (x: unknown) => (ArrayBuffer.isView(x) ? `[${x.byteLength} bytes]` : typeof x === 'string' ? x.slice(0, 40) : typeof x === 'object' ? JSON.stringify(x)?.slice(0, 40) : String(x));
+  if (plan.check) for (const [name, call] of Object.entries(calls)) if (typeof call === 'function' && name !== 'GetError') (calls as Record<string, unknown>)[name] = (...a: unknown[]) => { const back = call(...a), code = wrong(); if (code && !told.has(name)) { told.add(name); ipcRenderer.send('about', `refused, 0x${code.toString(16)}: ${name}(${a.map(short).join(', ')})`); } return back; };
+  return calls;
+};
 const card: Card = {
   context(canvas) {
     if (line) return line.gl; const K: Record<string, number> = {}; for (const k in WebGL2RenderingContext) { const v = (WebGL2RenderingContext as unknown as Record<string, unknown>)[k]; if (typeof v === 'number') K[k] = v; }
-    const wide = () => innerWidth, high = () => innerHeight, here = plan.system === 'win32' ? windows.surface(plan.pane) : linux.surface(plan.pane, wide(), high());
-    if ('fit' in here) addEventListener('resize', () => (here as ReturnType<typeof linux.surface>).fit(wide(), high()));
-    const g = driver(here.address), own = line = webgl(g, canvas, K); here.wait(plan.free ? 0 : 1);
-    const mine = menus = new Menus(g, here.address, own.unit, own.back, plan.system === 'win32' ? windows.closer() : null, id => ipcRenderer.send('returned', id)); ipcRenderer.send('ready', mine.shares); for (const p of early.splice(0)) mine.paint(p);
+    const wide = () => plan.size[0], high = () => plan.size[1], here = plan.system === 'win32' ? windows.surface(plan.pane) : linux.surface(plan.pane, wide(), high());
+    ipcRenderer.on('size', (_: unknown, w: number, h: number) => { plan.size = [w, h]; if ('fit' in here) (here as ReturnType<typeof linux.surface>).fit(w, h); });
+    const g = driver(here.address), wrong = g.GetError as () => number; while (wrong()) { /* what was before does not count */ } asking(g, wrong); const own = line = webgl(g, canvas, K); here.wait(plan.free ? 0 : 1);
+    const mine = menus = new Menus(g, here.address, own.unit, own.back, plan.system === 'win32' ? windows.closer() : null, id => ipcRenderer.send('returned', id)); if (mine.share) asking(mine.share, wrong); ipcRenderer.send('ready', mine.shares); for (const p of early.splice(0)) mine.paint(p);
     const under: unknown[] = [], stats = { pictures: 0, since: performance.now(), last: 0, gaps: [] as number[] };
     /** one picture is drawn while the one before is on its way, never more: every further one would show the wheel later than it was turned */
     turn = () => {
