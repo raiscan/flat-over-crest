@@ -54,6 +54,10 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
         b.turn = lerp(b.turn, c.yawInertia * (turn - b.yawRate) * 8, crawl);
         b.shove = lerp(b.shove, -c.mass * b.aside * 8, crawl);
         if (!car.throttle) b.push = lerp(b.push, -c.mass * ahead * 5, crawl);
+        // The length between the contact patches scrubs sideways as well, especially once the tail breaks away.
+        const scrub = (1 - crawl) * saturate((Math.abs(b.aside) - .8) / 3);
+        b.turn -= c.yawInertia * scrub * clamp(3 * b.yawRate, -3, 3);
+        b.shove -= c.mass * scrub * clamp(.24 * b.aside, -1.3, 1.3);
         // Wind the overspeed off in a few seconds. It should never pay to drive by button alone.
         b.push -= c.mass * Math.max(0, ahead - 25.5) * .65;
       }
@@ -64,8 +68,9 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
         for (let i = 0; i < 4; i++) wheels[i].spinRate += impulse / c.radius;
         // The muzzle is above the deck and the turret is a little behind the middle.
         const z = mouth(back), y = height * dcos(b.roll), x = -height * dsin(b.roll), d = z * dcos(b.pitch) + y * dsin(b.pitch), p = car.pos;
-        events.push({ type: 'trick', what: 'fire', size: back ? 1 : .8,
-          pos: [p[0] + dsin(b.yaw) * d + dcos(b.yaw) * x, p[1] + y * dcos(b.pitch) - z * dsin(b.pitch), p[2] + dcos(b.yaw) * d - dsin(b.yaw) * x] });
+        const pos: [number, number, number] = [p[0] + dsin(b.yaw) * d + dcos(b.yaw) * x, p[1] + y * dcos(b.pitch) - z * dsin(b.pitch), p[2] + dcos(b.yaw) * d - dsin(b.yaw) * x];
+        events.push({ type: 'trick', what: 'fire', size: back ? 1 : .8, pos });
+        b.contacts.blast(pos, events);
         age = s[0] = 0; s[2]++; pending = next; next = 0;
       }
       // Each link goes as far as that side of the hull went, including the outside of a pivot turn.
