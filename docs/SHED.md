@@ -27,6 +27,20 @@ To earn the board, use **B**, the horn button on a controller or the horn on the
 
 The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. Drive through without stopping and a ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
 
+## The onesies
+
+Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same choice as in **Options**. You can even pause on the road and change there. The face on the Fly button tells you who’s on your shoulders. Choose **Nobody** for a quiet pig. At the table of two, each of you picks your own.
+
+| Co-driver | Onesie | Co-driver | Onesie |
+|---|---|---|---|
+| Rory | Pig | Ravi | Giraffe |
+| Declan | Frog | MC Gravel | Pigeon |
+| Veikko | Reindeer | Monty | Snake |
+| Gran | Hen | Hamish | Highland cow |
+| Arthur | Whippet | Isla | Red squirrel |
+| Dai | Dragon | Penny | Penguin |
+| Fabian | Flamingo | Nigel | Walrus |
+
 ## Where you can drive
 
 Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow all eight. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.

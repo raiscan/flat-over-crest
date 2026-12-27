@@ -1,6 +1,8 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
-import { CAR_SPEC, SHED, type ShedCar } from '../contracts.ts';
+import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK } from '../shared/shed.ts';
+import { mateOf } from '../shared/onesies.ts';
+import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
@@ -46,6 +48,18 @@ export const SHED_CSS = css`
 .foc-shed-door .foc-key { color: inherit; box-shadow: inset 0 0 0 var(--hairline) currentColor; }
 .foc.dev-touch .foc-shed-door .foc-key { display: none; }
 .foc-garage .show.fun .name { font-size: 102u; }
+.foc-garage .show.reader { display: grid; grid-template-columns: 116u 1fr; align-items: center; }
+.foc-garage .show.reader .badge { grid-area: 1 / 1 / 3 / 2; display: grid; place-items: center; background: rgba(8,10,11,.76); width: 96u; height: 96u; border-radius: 50%; box-shadow: inset 0 0 0 5u var(--sig); }
+.foc-garage .show.reader .badge svg { width: 72%; height: 72%; }
+.foc-garage .show.reader .who { height: 32u; }
+.foc-garage .show.reader .name { font-size: 80u; margin: 0; }
+.foc-garage .show.reader .line { grid-column: 1 / -1; margin-top: 14u; font-size: 28u; }
+.foc.compact .foc-garage .show.reader { grid-template-columns: 84u 1fr; }
+.foc.compact .foc-garage .show.reader .badge { width: 70u; height: 70u; }
+.foc.compact .foc-garage .show.reader .who { height: 24u; }
+.foc.compact .foc-garage .show.reader .maker { font-size: 20u; }
+.foc.compact .foc-garage .show.reader .name { font-size: 51u; }
+.foc.compact .foc-garage .show.reader .line { margin-top: 8u; font-size: 22u; }
 .foc-garage .show.fun .get { font-size: 31u; max-width: 710u; }
 .foc-garage .show.fun .get .foc-ico { width: 30u; height: 30u; flex: none; color: var(--sig); }
 .foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 622u; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 14u; }
@@ -129,7 +143,7 @@ export const SHED_CSS = css`
 `;
 
 /** The clock for the heat is a different one from the clock for the final. Neither earns anything. */
-export function shedResult(d: ResultsData): HTMLElement {
+export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElement {
   const { car, before, counts } = d.shed!, trick = TRICK[car], name = CAR_SPEC[car].name, { standing, rival } = d;
   const where = standing ? standing.heat ? 'Heat' : 'Final' : whereabouts(d.spec);
   const order = standing ? placeWord(standing.place) + (standing.heat ? ' on the grid' : ' of ' + standing.table.length) :
@@ -152,13 +166,14 @@ export function shedResult(d: ResultsData): HTMLElement {
     h('div', 'foc-label sig', where + '  ·  ' + d.spec.name),
     h('div', 'clock', h('div', 'time', stageTime(d.time)), h('div', 'order', order, rival ? h('small', '', `By ${rival.by.toFixed(1)} s`) : d.penalty ? h('small', '', `No joker  +${d.penalty} s`) : null)),
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
-    h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car)), second()),
+    h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car, who)), second()),
     h('p', '', 'Just for fun. The record book never hears of this.'));
 }
 
 // ------------------------------------------------------------------------------------------------ little drawings
 
-export function trickPic(id: ShedCar | 'door' | 'wink'): SVGSVGElement {
+export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver']): SVGSVGElement {
+  if (id === 'piggyback') return readerFace(mateOf(who));
   const white = 'currentColor', dark = '#151718', yellow = '#ffbb1b', red = '#fa5545';
   const pen = (d: string, fill = 'none', stroke = white, width = 3.5) => s('path', { d, fill, stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
   const dot = (cx: number, cy: number, r: number, fill = white, stroke = 'none') => s('circle', { cx, cy, r, fill, stroke, 'stroke-width': 3 });
@@ -188,10 +203,6 @@ export function trickPic(id: ShedCar | 'door' | 'wink'): SVGSVGElement {
     case 'margherita':
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
-    case 'piggyback':
-      pic.append(pen('M20 28 6 20q-2 12 15 19M44 28l14-8q2 12-15 19', white, white, 3),
-        pen('M17 28 16 13 27 20q5-2 10 0l11-7-1 15a16 16 0 1 1-30 0', '#ff92ad', '#ff92ad', 3),
-        dot(25, 29, 2.5, dark), dot(39, 29, 2.5, dark), pen('M27 35h10a5 5 0 0 1 0 10H27a5 5 0 0 1 0-10', white, white, 2), dot(28, 40, 2, dark), dot(36, 40, 2, dark)); break;
     case 'sidekick':
       pic.append(pen('M22 12h20l-5 18 15 6q5 2 5 8H38L20 39Z', white, white, 2), pen('M22 18h16m-6 8h7m-8 5h7m-8 5h5', 'none', dark, 3),
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
@@ -208,8 +219,10 @@ export class TrickSign {
   private el = h('div', 'foc-trick', this.word, this.key, this.face);
   private ready = -1;
   private pressed = 0;
+  private reader?: Settings['coDriver'];
   constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
-    this.face.appendChild(trickPic(id));
+    if (id === 'piggyback') this.reader = mateOf(ctx.settings().coDriver);
+    this.face.appendChild(trickPic(id, this.reader));
     if (!ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
     this.device();
   }
@@ -220,6 +233,10 @@ export class TrickSign {
     (touch ? this.horn : this.seat).appendChild(this.el);
   }
   frame(f: HudFrame): void {
+    if (this.reader) {
+      const who = mateOf(this.ctx.settings().coDriver);
+      if (who !== this.reader) { this.reader = who; this.face.lastElementChild!.replaceWith(readerFace(who)); }
+    }
     const ready = Math.floor(100 * (f.pose?.shed?.[0] ?? 1));
     if (this.ready !== ready) {
       this.ready = ready;
