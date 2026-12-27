@@ -86,7 +86,7 @@ A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `sr
 ## 3. How to go about it
 
 1. **Copy the workshop of the car nearest to yours** and change it: `art/car_a` is a rounded saloon, `art/car_b` a square one, `art/car_c` a big soft coupé,
-   `art/car_d` a flat wedge with its engine in the middle, `art/car_r` the first of three whose whole body is one smooth formula (`art/shell/README.md`). Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
+   `art/car_d` a flat wedge with its engine in the middle, `art/car_r` the first of three whose whole body is one smooth formula (`art/shell/README.md`). The seven rallycross cars share a workshop on top of that, with one plain racing cabin for all: `art/rx/README.md`. Seats, crew, cage, gloves, harness, tyres, detail levels and proxy are solved there.
 2. **The shape first, nothing else.** Side, front, rear, plan and three-quarter views in plain clay and with zebra stripes, compared with what you know of
    the real thing: roof height to length, glass to body, wheels to body, overhangs, how far the arches stand out. The usual failure is a toy: too tall, too soft,
    wheels too small, panels without tension.

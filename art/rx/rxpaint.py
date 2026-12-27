@@ -3,9 +3,11 @@ from brush import *
 import paint as CP_
 
 
-def interior(one, two, three, pillar=(214, 214, 210), cloth=((196, 116, 40), (58, 57, 60)), hide=(196, 164, 122), **more):
-    """the picture of the cabin. one, two, three: the car's colours as things in the cabin wear them; pillar: the bare metal; more: other colours by their names in ../rx/rxcabin.py"""
-    c = dict(pillar=pillar, cream=(238, 230, 206), card=(176, 128, 78), wood=(214, 172, 112), scarlet=(196, 30, 28), ink=(24, 24, 26), one=one, two=two, three=three, note=(246, 226, 104), amber=(206, 128, 44), rubber=(26, 26, 27), chalk=(214, 210, 198), grey=(120, 122, 126), blue=(40, 78, 156), green=(58, 122, 52)); c.update(more); TX.EXTRA.clear(); TX.EXTRA.update(c); TX.interior()
+def interior(one, two, three, pillar=(214, 214, 210), cloth=((196, 116, 40), (58, 57, 60)), hide=(96, 74, 52), **more):
+    """the picture of the cabin. one, two, three: the car's colours as things in the cabin wear them; pillar: the bare metal of floor and doors; lining: the cloth under the roof and inside the pillars; cloth: points and ground of the seat; hide: what the wheel is wrapped in; more: other colours by their names in ../rx/rxcabin.py"""
+    c = dict(pillar=pillar, cream=(238, 230, 206), card=(176, 128, 78), wood=(214, 172, 112), scarlet=(196, 30, 28), ink=(24, 24, 26), one=one, two=two, three=three, lining=(128, 122, 111), amber=(206, 128, 44), rubber=(26, 26, 27), chalk=(214, 210, 198), note=(246, 226, 104), blue=(40, 78, 156), green=(58, 122, 52)); c.update(more); TX.EXTRA.clear(); TX.EXTRA.update(c); TX.interior()
+    f = OUT + 'interior_col.webp'; col = Image.open(f).convert('RGB'); s = col.width; tri = lambda a, p: abs((a + p / 2) % p - p / 2); w = Image.new('RGB', (s, 96)); w.putdata([cloth[0 if tri(x, 16) + tri(y + 8 * ((x + 8) // 16 % 2), 16) < 3.2 else 1] for y in range(96) for x in range(s)])
+    col.paste(w, (0, 320)); col.paste(CP_.hide(hide, 160, 60, .80, 1.12), (0, 512)); col.save(f, quality=90, method=6)
 
 
 def dial(size, top, red, ink, ground, maker, numbers=range(0, 10), div=5, sub='x1000', mark=(214, 40, 30), ring=None):

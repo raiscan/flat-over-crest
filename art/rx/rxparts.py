@@ -1,6 +1,7 @@
 """What every rallycross car wears, in Blender: the things its clay bolts on, wheels with gravel tyres, flaps and wipers with their pivots."""
 from fit import *
 import claykit as CK
+from rxshape import edge_of_screen
 two = lambda v: v if isinstance(v, (tuple, list)) else (v, v)
 
 
@@ -21,8 +22,8 @@ def farm_tyre(b, M, rt, at):
 
 
 def wiper(tag, foot, tip, reach, blade=.30):
-    """an arm with its blade, lying at the foot of the screen, clear of the curved glass wherever it stands. foot, tip: x and z near the glass"""
-    tree = body.MASTER['low'][0]; on = lambda x, z: Vector(CK.seat(D.F, (x, D.SCREEN_Y, z))[0]); p0 = on(*foot); acc = Vector((0, 0, 0))
+    """an arm with its blade, lying at the foot of the screen, clear of the curved glass wherever it stands. foot, tip: x and z near the lower edge of the glass: it is laid on the rubber there, out of the driver's view"""
+    tree = body.MASTER['low'][0]; low = foot[1]; on = lambda x, z: Vector(edge_of_screen(D, x, .003 if z == low else -.016)); p0 = on(*foot); acc = Vector((0, 0, 0))
     for x in np.linspace(-.3, .3, 7):
         for z in np.linspace(foot[1] + .05, foot[1] + .28, 5): acc += Vector(CK.seat(D.F, (x, D.SCREEN_Y, z))[1])
     ax = acc.normalized(); piv = p0 + ax * .004; NODE_ORIGIN['wiper_' + tag] = piv; e = on(*tip) - piv; e = (e - ax * e.dot(ax)).normalized(); side = ax.cross(e); side = side if side.z > 0 else -side
