@@ -62,6 +62,15 @@ test('the works engine card gives the actual cut before purchase and on the car'
   }
 });
 
+test('a charge cooler fits an air-cooled car without needing an engine radiator', () => {
+  const { page, m, book, card } = shop('ladybird');
+  expect(book.change(m,'small')).toBe(true);
+  page.enter('large');
+  expect(card()).toContain('Large intercooler');
+  expect(card()).not.toContain('radiator');
+  expect(book.change(m,'large')).toBe(true);
+});
+
 test('a page of settings can be compared, kept and put back from the keyboard', () => {
   const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
   setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');
