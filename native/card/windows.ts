@@ -14,7 +14,7 @@ export interface Place { x: number; y: number; width: number; height: number }
  * It is of the kind made for words beside a button, which lets the mouse through to what lies under it, as long as both were made by the same hand.
  */
 export function pane(owner: bigint | number): { handle: number; lie(on: Place): void; show(yes: boolean): void } {
-  const user = system('user32.dll', { CreateWindowExW: 'h:uppuiiiihhhh', SetWindowPos: 'i:hhiiiiu', ShowWindow: 'i:hi' }), SHEET = 0x80000000, QUIET = 0x08000000 | 0x80 /* never gets the keys, not in the task bar */;
+  const user = system('user32.dll', { CreateWindowExW: 'h:uppuiiiihhhh', SetWindowPos: 'i:hhiiiiu', ShowWindow: 'i:hi' }), SHEET = 0x80000000 /* WS_POPUP, not a child: its place counts from the corner of the screen */, QUIET = 0x08000000 | 0x80 /* never gets the keys, not in the task bar */;
   const handle = Number(user.CreateWindowExW(QUIET, wide('STATIC'), wide(''), SHEET, 0, 0, 16, 16, owner, 0, 0, 0)); if (!handle) throw new Error('no sheet for the picture');
   return { handle, lie: ({ x, y, width, height }) => { user.SetWindowPos(handle, 0, x, y, width, height, 0x10 | 0x4 | 0x200); }, show: yes => { user.ShowWindow(handle, yes ? 8 : 0); } };
 }

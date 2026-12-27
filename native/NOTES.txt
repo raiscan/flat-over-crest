@@ -55,4 +55,4 @@ LINUX
 - `--check` names every graphics call that the driver refuses. There should be none.
 
 NOT DONE YET
-  a controller on Linux (on Windows it works), a lost graphics card, two players, picture options, roads kept on the disk; the folder of pack.ts has only been made and tried on Linux
+  a controller on Linux (on Windows it works), a lost graphics card, two players, picture options, roads kept on the disk
