@@ -14,6 +14,7 @@ import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted } from '../shared/fit.ts';
 import { circuitFoes, FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { aidsOf, atMost } from '../shared/help.ts';
+import { nextPicture, shownOn } from '../shared/card.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { bodyOf } from '../shared/privateer/cars.ts';
 import { crossPace, pack } from '../shared/privateer/calendar.ts';
@@ -380,7 +381,7 @@ class Rally {
       now() { return rally.clock; },
       get world() { return rally.world; }, get duel() { return rally.duel; }, get foe() { return rally.foe; }, get field() { return rally.field; },
     };
-    requestAnimationFrame(this.frame);
+    nextPicture(this.frame);
     void this.boot();
   }
 
@@ -1225,7 +1226,7 @@ class Rally {
     const { car, metal } = this.settings, standing = this.world!.standing, look = JSON.stringify([standing, liveryOf(this.settings), metal]), k = this.sight;
     if (look !== k.look || this.showroom.scene.doors) { k.look = look; k.pictures = 0; }
     if (standing !== car || ++k.pictures < (CAR_SPEC[car].doors ? 110 : 24) || k.taken === look && (k.front || !this.showroom.front)) return; // doors take a while to come down
-    k.taken = look; k.front = this.showroom.front; this.ui.portrait(this.canvas, this.showroom.box(innerWidth / innerHeight));
+    k.taken = look; k.front = this.showroom.front; this.ui.portrait(shownOn(this.canvas), this.showroom.box(innerWidth / innerHeight));
   }
 
   /** which way the motor of the spoiler turns: the same reckoning as in the picture (src/gfx/car.ts) */
@@ -1277,7 +1278,7 @@ class Rally {
 
   private frame = (stamp: number): void => {
     if (this.error) return;
-    requestAnimationFrame(this.frame);
+    nextPicture(this.frame);
     const dt = this.previousStamp ? clamp((stamp - this.previousStamp) / 1000, 0, 0.1) : 0;
     this.previousStamp = stamp;
     const foreground = !document.hidden && this.focus;

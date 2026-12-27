@@ -2,6 +2,7 @@
  * A thin layer over WebGL2: programs, textures, targets, meshes, state. Every program shares one uniform block, `Frame`,
  * which always lives at binding point 0 (the default for a new program, so nothing needs setting up per program).
  */
+import { contextOf } from '../shared/card.ts';
 
 export type TexKind = '2d' | 'array' | '3d' | 'cube';
 
@@ -135,7 +136,7 @@ export class Device {
   textureBytes = 0;
 
   constructor(readonly canvas: HTMLCanvasElement | OffscreenCanvas) {
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false, desynchronized: false }) as WebGL2RenderingContext | null;
+    const gl = contextOf(canvas, { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false, desynchronized: false });
     if (!gl) throw new Error('This browser cannot open WebGL2.');
     this.gl = gl;
     if (!gl.getExtension('EXT_color_buffer_float')) throw new Error('This graphics card or browser cannot draw to floating-point pictures.');
