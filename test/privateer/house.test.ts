@@ -179,7 +179,7 @@ test('five thousand keys in any order: no page stumbles, and the rest of the sto
     if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'race', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
   }
   if (screen() !== 'menu') { for (let i = 0; i < 9 && screen() !== 'menu'; i++) { if (screen() === 'loading') await until(() => screen() !== 'loading'); if (screen() === 'drive') { key('start'); if (game.state.phase === 'running') goHome(); else press('Go home'); } else key('back'); } }
-  expect([...seen].sort()).toEqual(['bank', 'calendar', 'cups', 'dealer', 'events', 'garage', 'line', 'map', 'over', 'paper', 'parts', 'service', 'setup', 'shelf', 'tuner']); expect([...kinds].sort()).toEqual(['cross', 'rally', 'round', 'sprint', 'test']); expect(runs).toBeGreaterThan(20); expect(others()).toBe(before); expect(errors).toEqual([]);
+  expect([...seen].sort()).toEqual(['bank', 'calendar', 'cups', 'dealer', 'events', 'garage', 'line', 'map', 'over', 'paper', 'parts', 'service', 'setup', 'shelf', 'tuner']); expect([...kinds].sort()).toEqual(['cross', 'rally', 'round', 'sprint', 'test', 'trial']); expect(runs).toBeGreaterThan(20); expect(others()).toBe(before); expect(errors).toEqual([]);
 }, 60_000);
 test('whoever has raced on one circuit is known on every other, also after the page was opened again: nobody there drives as if they were a stranger', async () => {
   play.real = true; try {
