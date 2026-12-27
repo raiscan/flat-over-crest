@@ -10,4 +10,7 @@ def cage(b, hoop, legs, bars=(), r=.0190, inset=.050):
     f = lambda P: np.maximum(D.F(np.abs(P[:, 0]), P[:, 1], P[:, 2]), D.CAB(np.abs(P[:, 0]), P[:, 1], P[:, 2]))
     for name, W in [('hoop', hoop)] + [('leg %d' % (j + 1), w) for j, w in enumerate(legs)]:
         Q = np.array([tuple(p) for p in CK.stick(D.CAB, W, -inset)]); P = np.concatenate([a + (c - a) * np.linspace(0, 1, 40)[:, None] for a, c in zip(Q, Q[1:])]); v = f(P); v = np.where(P[:, 2] > getattr(D, 'BELT', .8), v, -9); j = v.argmax(); print('%-6s %-6s %s %.0f mm of air at' % (sys.argv[1], name, 'ok   ' if -v[j] > r + .004 else 'WRONG', 1000 * (-v[j] - r)), P[j].round(2).tolist())
+    for j, w in enumerate(bars):
+        Q = np.array(w, float); P = np.concatenate([a + (c - a) * np.linspace(0, 1, 40)[:, None] for a, c in zip(Q, Q[1:])]); v = D.CAB(np.abs(P[:, 0]), P[:, 1], P[:, 2]); q = v.argmax()
+        if -v[q] < r: print('%-6s bar %d  WRONG %.0f mm of air at' % (sys.argv[1], j + 1, 1000 * (-v[q] - r)), P[q].round(2).tolist())
 eval('cage(None,' + s[i + 10:k])

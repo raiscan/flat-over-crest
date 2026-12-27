@@ -30,7 +30,7 @@ class Cabin:
         lining(b, region, D.GLASS, EP[colour], keep=keep, deep=0, F=lambda x, y, z: D.CAB(x, y, z) + deep)      # the skin of a slightly smaller car: a copy pushed inwards would fold at every edge
         W = [(1 / 3, 1 / 3, 1 / 3), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (.75, .25, 0), (.25, .75, 0), (0, .75, .25), (0, .25, .75), (.75, 0, .25), (.25, 0, .75)]; V = np.array([[[*v.co] for v in f.verts[:3]] for f in b.last]); out = np.max([(lambda P: D.CAB(np.abs(P[:, 0]), P[:, 1], P[:, 2]))(np.einsum('i,nij->nj', w, V)) for w in W], 0) > -.003
         bmesh.ops.delete(b.bm, geom=[f for f, o in zip(b.last, out) if o], context='FACES_ONLY'); b.last = []      # a thinned triangle may span a corner and come out through the paint
-        for R in window_loops(D): q = Vector(R[0].mean(0)) * .75 + Vector((0, s.eye.y, s.eye.z)) * .25; b.grid([[tuple(p) for p in (*r, r[0])] for r in R], 'interior').orient_last(lambda c, q=q: q - c).pal(EP['ink'])      # a clean frame round every window
+        for R in window_loops(D): q = Vector(R[0].mean(0)) * .75 + Vector((0, s.eye.y, s.eye.z)) * .25; [b.grid([[tuple(p) for p in (*r, r[0])] for r in S_], 'interior').orient_last(lambda c, q=q: q - c).pal(EP[k]) for S_, k in ((R[:3], 'ink'), (R[3:], colour))]      # a clean frame round every window, and a strip of lining round that
     def cards(s, b, x, y0, y1, belt, out=None, colour='pillar', edge='ink'):
         """flat doors: a card at x from the floor to the belt, a ledge from there out to the glass, and a strap to pull"""
         def wall(y, z, d=.016):                                               # how far out the skin lies there

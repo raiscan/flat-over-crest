@@ -2,6 +2,7 @@
 import json, os, struct, sys
 import numpy as np
 H = os.path.dirname(os.path.abspath(__file__)); C = os.path.join(H, '..', sys.argv[1]); sys.path.insert(0, C); import design as D
+if D.CAB is D.F: sys.exit('%s is open: nothing to come out of' % sys.argv[1])
 d = open(C + '/out/car.glb', 'rb').read(); n = struct.unpack_from('<I', d, 12)[0]; J = json.loads(d[20:20 + n]); raw = d[20 + n + 8:]; TY = {5126: '<f4', 5123: '<u2', 5125: '<u4', 5121: 'u1'}
 def get(i, k): a = J['accessors'][i]; v = J['bufferViews'][a['bufferView']]; return np.frombuffer(raw, TY[a['componentType']], a['count'] * k, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, k)
 for node in J['nodes']:
