@@ -44,7 +44,7 @@ export function act(): Act {
     offset(shin.at, boots[0].at, boots[0].q, 0, .115, 0);
     angles(shin.q, 0, 1.19, 0); offset(shin.at, shin.at, shin.q, 0, SHIN - .115, 0);
     const width = Math.tan(c.fov / 2) * (m.aspect || 16 / 9);
-    // On one hard landing in three, a pair of pink mitts grab the visor for at most a third of a second.
+    // On one hard landing in three, the reader’s mitts grab the visor for at most a third of a second.
     visor = smoothstep(.33, .58, -recoil) * (1 - smoothstep(.87, 1, -recoil));
     for (let i = 0; i < 2; i++) {
       const d = i * 2 - 1;

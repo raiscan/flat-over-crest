@@ -31,6 +31,8 @@ export const SHED_CSS = css`
 .foc-touch .hn.trick .face { width: 110u; height: 110u; }
 .foc-touch .hn.trick.on .face { background: #61460a; }
 .foc-touch .foc-trick b { position: absolute; right: 120u; }
+/* The hint fits above the brake, clear of the rider and the start number. */
+.foc-touch .foc-trick.reader b { right: auto; left: 120u; bottom: 62u; }
 .foc.compact .foc-trick-seat { transform-origin: right bottom; transform: scale(.86); }
 @keyframes foc-ready { 40% { transform: scale(1.19); } }
 @keyframes foc-dip-a { 32% { transform: scale(.58) rotate(-7deg); } }
@@ -53,7 +55,7 @@ export const SHED_CSS = css`
 .foc-garage .show.reader .badge svg { width: 72%; height: 72%; }
 .foc-garage .show.reader .who { height: 32u; }
 .foc-garage .show.reader .name { font-size: 80u; margin: 0; }
-.foc-garage .show.reader .line { grid-column: 1 / -1; margin-top: 14u; font-size: 28u; }
+.foc-garage .show.reader .line { grid-column: 1 / -1; justify-self: start; margin: 14u 0 0 -10u; font-size: 28u; padding: 3u 10u; background: rgba(8,10,11,.64); border-radius: 5u; }
 .foc.compact .foc-garage .show.reader { grid-template-columns: 84u 1fr; }
 .foc.compact .foc-garage .show.reader .badge { width: 70u; height: 70u; }
 .foc.compact .foc-garage .show.reader .who { height: 24u; }
@@ -221,7 +223,7 @@ export class TrickSign {
   private pressed = 0;
   private reader?: Settings['coDriver'];
   constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
-    if (id === 'piggyback') this.reader = mateOf(ctx.settings().coDriver);
+    if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
     this.face.appendChild(trickPic(id, this.reader));
     if (!ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
     this.device();
