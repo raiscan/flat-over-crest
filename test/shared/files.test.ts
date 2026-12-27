@@ -137,3 +137,17 @@ test('bytes as letters: nothing is lost, whatever the length, and every letter i
   }
   const { bytes: all, list } = openPack(bytes(makePack({ a: 'plain – text\n', b: Uint8Array.of(1, 2, 3), c: '' })).buffer); check(text(all.slice(...list.a.slice(0, 2) as [number, number]).buffer)).toBe('plain – text\n'); check([...fromLetters(all.subarray(list.b[0], list.b[1]), list.b[2]!)]).toEqual([1, 2, 3]); check(list.c[0]).toBe(list.c[1]);
 });
+
+test('one stage asks once for each recording and hears the calls in order, even when the second arrives first', async () => {
+  const index = 'audio/voices/v/index.txt', dir = 'audio/voices/v/', stage = dir + 'voice-home-1.mp3', broken = dir + 'voice-home-2.mp3';
+  calls = []; g.__PACKS__ = { [stage]: index, [broken]: index };
+  try {
+    const sound = files.fetchBytes(stage); await rest();
+    find(index).answer(makePack({ [stage]: JSON.stringify([['one.mp3', 2, 4, 0, 1], ['two.mp3', 1, 3], ['one.mp3', 0, 2]]), [broken]: JSON.stringify([['three.mp3', 0, 4]]) }));
+    await rest(); check(asked().sort()).toEqual([index, dir + 'one.mp3', dir + 'two.mp3']);
+    find(dir + 'two.mp3').answer('xyz'); find(dir + 'one.mp3').answer('abcd');
+    check(text(await sound)).toBe('cdayzab');
+    const bad = late(files.fetchBytes(broken)); await rest(); find(dir + 'three.mp3').answer('abc');
+    check(await bad).toBe('Error');
+  } finally { delete g.__PACKS__; }
+});

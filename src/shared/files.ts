@@ -3,7 +3,7 @@
  * offline HTML file. Paths are relative to the project's asset folder, for example `audio/engine.mp3`.
  */
 import type { Node } from '../gfx/glb.ts';
-import { page } from './book.ts';
+import { assemble, page } from './book.ts';
 import { openPack, type Pack } from './letters.ts';
 import { unpack, type Task } from './unpack.ts';
 
@@ -166,7 +166,13 @@ async function fromPack(path: string, model: boolean): Promise<Uint8Array<ArrayB
 const close = (name: string, p: Open): void => { if (packs.get(name) === p) packs.delete(name); };
 async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
   const { bytes, list } = await p.all, at = list[path]; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
-  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1])); const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
+  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1]));
+  // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
+  if (name.endsWith('.txt') && path.endsWith('.mp3') && at[2] === undefined) {
+    const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    return assemble(JSON.parse(new TextDecoder().decode(bytes.subarray(at[0], at[1]))), file => fetchBytes(dir + file));
+  }
+  const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
 }
 /** a packed model; null while developing, where models are files of their own */
 export const fetchModel = (path: string): Promise<Node[] | null> => fromPack(path, true) as Promise<Node[] | null>;
