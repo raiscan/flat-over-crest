@@ -47,6 +47,16 @@ test('the d-pad can read a long calendar card even when the event is closed', ()
   calendar.nav('ok'); expect(visits).toEqual(['line']);
 });
 
+test('the paper knows whose car it is after the handshake, until it is sold on', () => {
+  const { shell, book } = visit(), paper = new PaperPage(shell), el = paper.el as unknown as El, headline = () => el.querySelector('.pv-title')!.textContent;
+  try {
+    paper.enter(); expect(headline()).toContain('wants');
+    expect(book.buy(book.ads.findIndex(a => !a.gone && a.ask <= book.money))).toBe(true); const i = book.ads.findIndex(a => a.gone === 'sold');
+    (el.querySelectorAll('.ad')[i]!).click(); expect(headline()).toContain('Yours now');
+    book.motors.pop(); paper.enter(); el.querySelectorAll('.ad')[i]!.click(); expect(headline()).toContain('Sold'); expect(headline()).not.toContain('Yours');
+  } finally { paper.leave(); }
+});
+
 test('the fourth advert stays in sight when only one follows it', () => {
   const paper = new PaperPage(visit().shell), el = paper.el as unknown as El;
   try {

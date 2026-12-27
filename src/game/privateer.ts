@@ -378,7 +378,7 @@ export class Privateer {
       r.prize = prizes[place - 1] ?? 0; if (e.pure) r.purist = Math.max(1, Math.round(r.prize * PURIST)); out.earned = r.prize + r.purist;
       if (e.kind === 'rally') { if (place <= 3 && (this.best[cls.id] ?? 8) > 3) r.patron = cls.patron.sum; this.signed[cls.id] = r.signatures += 1; this.best[cls.id] = Math.min(place, this.best[cls.id] ?? 8); if (place === 1) this.won[cls.id] = (this.won[cls.id] ?? 0) + 1; }
       this.points(out);
-      this.book(`${name}: ${ordinal(place)} of ${rows.length === 5 ? 'five' : 'eight'}.${r.purist ? ' And a tenth more for driving it myself.' : ''}`, out.earned, 'prizes'); if (r.patron) { out.earned += r.patron; this.book(`${cls.patron.who} shook my hand. There was something in it.`, r.patron, 'prizes'); } this.talk(out); this.turn();
+      this.book(`${name}: ${ordinal(place)} of ${['one', 'two', 'three', 'four', 'five'][rows.length - 1] ?? 'eight'}.${r.purist ? ' And a tenth more for driving it myself.' : ''}`, out.earned, 'prizes'); if (r.patron) { out.earned += r.patron; this.book(`${cls.patron.who} shook my hand. There was something in it.`, r.patron, 'prizes'); } this.talk(out); this.turn();
     }
     if (this.open > opened) out.opened = CLASSES[this.open - 1]!; this.save(); return out;
   }
