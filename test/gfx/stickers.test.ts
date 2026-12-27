@@ -4,12 +4,12 @@ import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { cross, deal, measure, onPlate, type Body, type Spot } from '../../src/gfx/wrap.ts';
 import { HERO, OUTLINE, SCATTERED, apart, isScattered, tones, type RGB, type Tone } from '../../src/shared/stickers.ts';
 
-const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'rattlebag', 'trophee', 'givre', 'bousculade', 'dorata', 'pietrisco', 'fubuki', 'treeline', 'oni', 'tentpeg', 'bock', 'luggage', 'blur', 'passe', 'curvy', 'cattlegrid', 'shortcrust', 'boxroom', 'chaperone', 'highc', 'sbuffo'];
+const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'rattlebag', 'trophee', 'givre', 'bousculade', 'dorata', 'pietrisco', 'soprabito', 'fubuki', 'treeline', 'oni', 'foldaway', 'tentpeg', 'bock', 'luggage', 'blur', 'passe', 'curvy', 'cattlegrid', 'shortcrust', 'boxroom', 'chaperone', 'highc', 'sbuffo'];
 type Plate = { name: string; u: number; v: number; width: number; height: number; angle: number };
 /** the panel is a good deal wider than the digits, less so round the large ones on the roof. On the car the print shows how far it goes; here nobody reads it */
 const onPanel = (plates: Plate[], u: number, v: number, rim = 0) => plates.some(q => onPlate([q], u, v, (q.width > 0.07 ? 1.35 : 1.9) - rim));
 /** some tools count v from the bottom. On the car the print shows which do; these count from the top */
-const FROM_TOP: CarId[] = ['tarn', 'rattlebag', 'dorata', 'pietrisco', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline', 'chaperone', 'highc', 'sbuffo', 'givre', 'bousculade'];
+const FROM_TOP: CarId[] = ['tarn', 'rattlebag', 'dorata', 'pietrisco', 'soprabito', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'foldaway', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline', 'chaperone', 'highc', 'sbuffo', 'givre', 'bousculade'];
 async function car(id: CarId) {
   const nodes: Node[] = parseGLB(await Bun.file(`${DIR}${id}/car_lod2.glb`).arrayBuffer()); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, '');
   const plates = (await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[]).map(q => FROM_TOP.includes(id) ? q : { ...q, v: 1 - q.v, angle: -q.angle }); return { nodes, plates, taken: (u: number, v: number) => onPanel(plates, u, v) ? 2 : 0 };
@@ -87,7 +87,7 @@ const atTriangle = (a: Float32Array, stride: number, i: number, j: number, k: nu
   if (b >= 0 && c >= 0 && b + c <= 1) return (p: Float32Array, axis: number) => (1 - b - c) * p[3 * i + axis] + b * p[3 * j + axis] + c * p[3 * k + axis];
 };
 
-for (const id of ['chaperone', 'pietrisco', 'highc', 'sbuffo', 'givre', 'bousculade', 'rattlebag', 'blur', 'passe', 'curvy', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline'] as const) test(`${id}: both door numbers clear the trim at every distance`, async () => {
+for (const id of ['chaperone', 'pietrisco', 'soprabito', 'highc', 'sbuffo', 'givre', 'bousculade', 'rattlebag', 'blur', 'passe', 'curvy', 'foldaway', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline'] as const) test(`${id}: both door numbers clear the trim at every distance`, async () => {
   const plates = await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[];
   for (const file of ['car', 'car_lod1', 'car_lod2']) {
     const nodes = parseGLB(await Bun.file(`${DIR}${id}/${file}.glb`).arrayBuffer());
@@ -114,7 +114,7 @@ for (const id of ['chaperone', 'pietrisco', 'highc', 'sbuffo', 'givre', 'bouscul
   }
 });
 
-for (const id of ['treeline', 'pietrisco', 'highc', 'bousculade', 'rattlebag', 'givre', 'sbuffo', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom'] as const) test(`${id}: the extra lights leave the registration legible`, async () => {
+for (const id of ['treeline', 'soprabito', 'pietrisco', 'highc', 'bousculade', 'rattlebag', 'givre', 'sbuffo', 'foldaway', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom'] as const) test(`${id}: the extra lights leave the registration legible`, async () => {
   for (const file of ['car', 'car_lod1', 'car_lod2']) {
     const nodes = parseGLB(await Bun.file(DIR + id + '/' + file + '.glb').arrayBuffer());
     const bumper = nodes.find(n => n.name === 'bumper_F')!, plate = bumper.parts.find(p => p.material === 'plate')!;

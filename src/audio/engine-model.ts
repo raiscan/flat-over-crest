@@ -116,6 +116,14 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     mesh: .46, bass: .043, edge: .74, shrink: .24, howl: [644, 259, .81, .39, 4160], rasp: .81,
     pops: [[.39, .018], [.29, .113]], crack: .75, level: .638,
   },
+  soprabito: {
+    cylinders: 12, runners: [1.04, 1.423, 1.1, 1.374, 1.132, 1.435, 1.08, 1.454, 1.122, 1.396, 1.061, 1.49],
+    transmission: [1.26, .79, 1.16, .81, 1.27, .74, 1.24, .81, 1.21, .68, 1.17, .86],
+    pulseMs: 2.86, pressureScale: 1.24, riseMs: .082, decayMs: .694, reboundMs: .937, pipeMs: 6.17, shellMs: 2.74,
+    pipeReflect: .53, collectorDamping: .54, intake: .91, jitter: 66, roughness: .125, loadMs: 8.9, spoolMs: 78, turbos: 0,
+    mesh: .942, bass: .139, edge: .59, shrink: .213, howl: [388, 161, .62, .29], rasp: .81, rattle: 1.78,
+    pops: [[.54, .025], [.26, .206]], crack: .65, level: .604,
+  },
   // Six cylinders across the car, open trumpets behind the seats: hoarse below, a howl above.
   lama: {
     cylinders: 6, runners: [0.949, 0.738, 0.999, 0.698, 0.919, 0.788], transmission: [1.3, 0.65, 1.26, 0.67, 1.34, 0.63],
@@ -180,6 +188,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.68, intake: 0.6, jitter: 120, roughness: 0.16, spoolMs: 40, mesh: 1.05, bass: 0,
     edge: 0.8, shrink: 0.3, lean: 0, rasp: 1, howl: [600, 31.9, 0.903, 0.368],
     whistle: [520, 2500, 0.03, 130, 600], valve: [1.25, 2500, 0.17], antilag: [0.8, 13, 1.25], bang: 0.85, level: 0.88,
+  },
+  // A large four with a slow turbine and a deep silencer. The two outer pipes meet behind the inner ones.
+  foldaway: {
+    ...vesper, runners: [2.214, 1.39, 1.954, 1.171], transmission: [.851, 1.11, .717, 1.312],
+    pulseMs: 7.46, pressureScale: 1.112, riseMs: .385, decayMs: 1.515, reboundMs: 2.719, pipeMs: 5.23, shellMs: 3.26,
+    pipeReflect: .572, collectorDamping: .734, intake: .779, jitter: 109, roughness: .152, mesh: .991, bass: .35, edge: .22,
+    whistle: [405, 1850, .046, 301, 865], surge: [1.23, 18, 4.1, .75], valve: [1.04, 1360, .35], spoolMs: 105, bang: .38, level: .78,
   },
   // An even-fire six with the two banks reaching one large box by different routes.
   tentpeg: {

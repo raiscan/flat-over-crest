@@ -130,13 +130,24 @@ describe('on the road', () => {
   });
   test('the raised ten holds the road with long legs and leaves the front wheels pulling', () => {
     for (const parts of [{}, FULL]) {
-      const { chassis, drive } = sound(build('pietrisco', parts));
+      const raised = build('pietrisco', parts), low = build('dorata', parts);
+      const { chassis, drive } = sound(raised);
+      expect(bench(raised).stop).toBeGreaterThan(bench(low).stop);
+      expect(bench(raised).sprint).toBeLessThan(bench(low).sprint);
       expect(chassis.bump).toBeGreaterThan(.14);
       expect(chassis.droop).toBeGreaterThan(.14);
       expect(drive.rearShare).toBeWithin(.62, .75);
       expect(drive.shiftTime).toBeLessThan(.09);
       expect(drive.speeds).toHaveLength(8);
       expect(drive.turboShare).toBe(0);
+    }
+  });
+  test('the laden four-door pulls at both axles and needs more room to stop than its smaller stablemate', () => {
+    for (const parts of [{}, FULL]) {
+      const heavy = build('soprabito', parts), light = build('pietrisco', parts);
+      expect(sound(heavy).drive.rearShare).toBeWithin(.45, .56);
+      expect(bench(heavy).stop).toBeGreaterThan(bench(light).stop);
+      expect(sound(heavy).chassis.yawInertia).toBeGreaterThan(2 * sound(light).chassis.yawInertia);
     }
   });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {

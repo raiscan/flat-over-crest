@@ -41,6 +41,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   dorata: { tune: [[0, 523.6, 0.1], [0.115, 659.6, 0.1], [0.23, 784.4, 0.1], [0.345, 659.6, 0.1]], chord: [523.6, 659.6, 784.4, 1047],
     flare: 2300, ring: 2.8, soft: 1.2, attack: 0.011, scoop: 0.94, least: 0.42, level: 0.076 },
   pietrisco: { tune: [], chord: [377, 504], flare: 3510, ring: 2.61, soft: 0.98, attack: 0.009, scoop: 0.987, least: 0.103, level: 0.104 },
+  soprabito: { tune: [], chord: [287, 359], flare: 2110, ring: 3.17, soft: 1.27, attack: 0.022, scoop: 0.955, least: 0.28, level: 0.129 },
   /** two short air trumpets, high and cheeky: me-meep */
   lama: { tune: [[0, 622.3, 0.075], [0.1, 830.6, 0.12]], chord: [622.3, 830.6], flare: 2900, ring: 3, soft: 1.18, attack: 0.007, scoop: 0.96, least: 0.24, level: 0.112 },
   sbuffo: { tune: [], chord: [389, 523, 657], flare: 3340, ring: 2.81, soft: 1.21, attack: 0.012, scoop: 0.969, least: 0.2, level: 0.101 },
@@ -54,6 +55,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   treeline: { tune: [], chord: [409, 489], flare: 2520, ring: 2.65, soft: 1.16, attack: .004, scoop: .97, least: .125, level: .11 },
   /** a growling cluster low down, not friendly at all */
   oni: { tune: [], chord: [196, 277.2, 293.7], flare: 1350, ring: 3.6, soft: 1.05, attack: 0.016, scoop: 0.95, least: 0.22, level: 0.095 },
+  foldaway: { tune: [], chord: [363, 448], flare: 2210, ring: 3.04, soft: 1.131, attack: .01, scoop: .982, least: .16, level: .119 },
   tentpeg: { tune: [], chord: [329, 416], flare: 2350, ring: 3.6, soft: 1.14, attack: .012, scoop: .989, least: .141, level: .126 },
   /** a small electric one: three clean notes at once, like a lift arriving */
   baram: { tune: [], chord: [493.9, 622.3, 740], flare: 2700, ring: 2, soft: 1.45, attack: 0.004, scoop: 1, least: 0.12, level: 0.094 },

@@ -117,3 +117,17 @@ def race(car, ribbon, lettering, roundel):
         sign(-1.681, 0, 'Saetta', 128)
         sign(-1.831, 0, 'F O R A G G I O', 43, bold)
         sign(1.91, 0, 'MASSO', 107, italic, boot)
+
+    if car == 'soprabito':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            belt = [(-2.42, .889), (-1.496, 1.09), (-.69, .584), (1.09, .52), (1.47, 1.128), (2.536, 1.186)]
+            ribbon(door, belt, .086, 1)
+            ribbon(door, [(z, y - .099) for z, y in belt], .033, 2)
+            panel(-.386, .847, .287)
+            lettering(door(.58, .841), 'VELLUTO', 83, ivory, italic, rim=3, outside=ink)
+            lettering(door(.58, .756), 'C A F F È', 46, ivory, bold, rim=2)
+            stripe([(-2.494, .568), (-.888, .673)], .088, 1)
+            stripe([(-2.494, .491), (-.888, .596)], .026, 2)
+        roof(.686, .332)
+        sign(-1.688, 0, 'Saetta', 153)
+        sign(1.914, 0, 'VELLUTO', 161, italic, boot)
