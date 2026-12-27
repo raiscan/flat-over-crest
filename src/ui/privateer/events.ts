@@ -1,6 +1,6 @@
 /** What is on: the sprint of the week, the ice-cream round, tests and rallies; and the bank statement. */
 import type { Test } from '../../shared/career.ts';
-import { CLASSES, CONES, EXAM, SILVER, nextRound, NEED, PURIST, SIGNATURES, calm, checks, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
+import { CLASSES, CONES, EXAM, SILVER, classOf, nextRound, NEED, PURIST, SIGNATURES, calm, checks, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
 import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
@@ -11,6 +11,7 @@ import { distance, placeWord, speedValue, stageTime } from '../format.ts';
 import { icon } from '../glyphs.ts';
 import type { NavInput } from '../types.ts';
 import { Split, finished, many, pounds, roadLine, say, signed, star, tick, title, type Page, type Press, type Row, type Shell } from './kit.ts';
+import { programme } from './programme.ts';
 
 export const WHY = { graphics: 'Reload before driving', busy: 'One thing at a time', closed: 'Not open yet', licence: 'Needs all four tests', date: 'Not this weekend', car: 'Needs a car', only: 'Not this kind of car', scrutineer: 'Not with this car', money: 'Not enough money' } as const;
 /** what the scrutineer lets through and what not, and what he says about the first thing that is missing */
@@ -60,7 +61,7 @@ export abstract class Offers extends Split {
   protected terms(cls: Class, rest: Child[]): Child[] { const m = this.sh.book.motor, look = scrutineer(cls, m); return m && checks(cls, m).some(c => !c.ok && !c.unsure) ? [...look, ...rest] : [...rest, ...look]; }
   protected extra(): Child { const m = this.sh.book.motor; return m && purist(m) ? say(`Nothing on this car helps: ${Math.round(PURIST * 100)}% more prize money.`, 'dim') : null; }
   protected price(first: number, entry: number): Child { return h('span', '', h('i', '', `first ${pounds(first)}`), ` ${pounds(entry)}`); }
-  protected underWay(): Row { const { sh, sh: { book } } = this; return { id: 'on', cls: 'big', k: book.nameOf(book.event!), note: 'Under way', card: () => ({ body: [title(book.nameOf(book.event!), 'Under way'), say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) }; }
+  protected underWay(): Row { const { sh, sh: { book } } = this; return { id: 'on', cls: 'big', k: book.nameOf(book.event!), note: 'Under way', card: () => ({ body: [title(book.nameOf(book.event!), 'Under way'), book.event?.kind === 'cross' ? programme(book, classOf(book.event.id)) : null, say('The others are waiting, and drinking your tea.')], buttons: [{ label: 'Go on', act: () => sh.go('service') }] }) }; }
   protected sprint(): Row {
     const { book } = this.sh, { club, sprint: w } = book;
     const cup = club ? SILVER[club][0] + ' · Round ' + (nextRound(book.cabinet[club]) + 1) : '';

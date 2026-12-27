@@ -7,6 +7,7 @@ import { distance } from '../format.ts';
 import type { NavInput } from '../types.ts';
 import { Offers } from './events.ts';
 import { capital, long, many, placeWord, say, title, type Press, type Row } from './kit.ts';
+import { programme } from './programme.ts';
 
 const WHEN = ['This weekend', 'Next weekend', 'In two weeks', 'In three weeks'] as const;
 
@@ -36,7 +37,7 @@ export class CalendarPage extends Offers {
     if (!book.event && book.request && on === book.due(book.request)) rows.push({ id: 'usual', k: 'Back to the usual rallies', ok: () => { book.askFor(); this.turn(on); } });
     if (w.cross) {
       const { cls, road, entry } = w.cross, prizes = pay(w.cross.prizes, w.clash); rows.push({ id: 'cross', k: `${road.name} rallycross`, note: `${cls.name} class. A heat and a final`, v: this.price(prizes[0]!, entry), cls: on ? 'mild' : '',
-        card: () => ({ body: [title(`${road.name} rallycross`, `${cls.name} class, ${distance(road.length, units)} a lap`), say('Five cars, one corner. Three laps say where you stand on the grid, four more say who takes the money home. One lap of each goes the long way round: the joker.'), h('p', 'want', 'Whatever you lean on is on your bill'), ...this.terms(cls, [this.prizes(prizes)])], buttons: this.way('cross', 'l') }) });
+        card: () => ({ body: [title(`${road.name} rallycross`), programme(book, cls, w.week), say(`${cls.name} class, ${distance(road.length, units)} a lap. Three laps for your place on the grid, four for the money. Take the joker, the long way round, once in each race.`), h('p', 'want', 'Whatever you lean on is on your bill'), ...this.terms(cls, [this.prizes(prizes)])], buttons: this.way('cross', 'l') }) });
     }
     if (on) rows.push({ id: 'sprint', k: 'A sprint', cls: 'mild', note: w.sprint.road.name, card: () => ({ body: [title(w.sprint.road.name + ' sprint', WHEN[on]), say('The club may still lend the start flag to another village.'), this.roads([w.sprint.road]), this.prizes(w.sprint.prizes)], buttons: this.way('sprint', 'l') }) });
     else {

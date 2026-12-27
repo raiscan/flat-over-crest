@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { entries, WEEKS } from '../../src/shared/privateer/field.ts';
 import { forSale } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, checks, classOf, levelFor } from '../../src/shared/privateer/events.ts';
 import { AHEAD, EVERY, crossPace, crossTable, meetingOf, pack, richer, untilRally, weekendOf } from '../../src/shared/privateer/calendar.ts';
@@ -59,6 +60,18 @@ describe('a rallycross meeting', () => {
     for (let week = 1; week < 30; week++) expect(new Set(pack(3, week)).size).toBe(4);
     for (const [i, c] of CLASSES.entries()) for (let k = 0; k < 4; k++) { const v = crossPace(c, k); expect(v).toBeWithin(0.45, 1.0001); if (k) expect(v).toBeLessThan(crossPace(c, k - 1)); if (i) expect(v).toBeGreaterThan(crossPace(CLASSES[i - 1]!, k)); }
     const rows = crossTable(CLASSES[1]!, 5, 9, TRACKS[0]!, 4, 1); expect(rows[0]!.who).toBe(-1); expect(rows).toHaveLength(5);
+  });
+  test('an old heat save goes on to the final and the bill keeps that season when the week turns', () => {
+    const { p, s } = career(); p.week = WEEKS; p.save();
+    const old = JSON.parse(s.getItem('foc.v1.privateer')!);
+    old.event = { kind: 'cross', id: 'l', seed: 88, week: p.week, motor: 0, times: [207], heat: 2, pure: true, service: { spent: 2, done: [] } };
+    s.setItem('foc.v1.privateer', JSON.stringify(old));
+    const q = new Privateer(() => s), cls = classOf('l');
+    expect(q.grid).toBe(2); expect(q.drive()).toEqual(p.cross.road);
+    const r = q.finish({ ...run, time: 292 }, nothing)!.rally!;
+    expect(r.over).toBe(true); expect(q.week).toBe(WEEKS + 1);
+    expect(r.cars).toEqual(entries(cls, p.seed, p.week, p.motor!.id));
+    expect(r.cars).not.toEqual(entries(cls, q.seed, q.week, q.motor!.id));
   });
   test('a career from before there was a calendar goes on: also in the middle of a rally on a weekend that has none', () => {
     const { p, s } = career(); while (!p.until(CLASSES[0]!)) p.week++; const old = JSON.parse((p.save(), s.getItem('foc.v1.privateer')!)); old.event = { kind: 'rally', id: 'lr', seed: 5, week: p.week, motor: 0, times: [80], pure: true, service: { spent: 3, done: [] } }; s.setItem('foc.v1.privateer', JSON.stringify(old));

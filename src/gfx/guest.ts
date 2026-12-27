@@ -41,6 +41,7 @@ export class Guest {
     if (this.wanted && !this.here && !this.coming && performance.now() > this.again) this.load(this.wanted).catch(e => console.warn('The other car has not come yet', e));
     this.on = !!o && this.here; if (o?.jumped) this.car.reset();
     const f = this.scene ??= { ...scene }; Object.assign(f, scene, { car: this.on ? o!.car : null, tyres: o?.tyres ?? 'gravel', ringed: !!o?.ringed, ghost: null, lights: o?.lights ?? scene.lights, events: o?.events ?? [], doors: false });
+    if (o?.engine) { f.bare = o.bare; f.limit = o.engine.limit; f.odometer = undefined; }
     this.car.rain = this.r.air.rain; this.car.update(f);
   }
   /** what the ground and the air around it have to know (see RIVAL in glsl.ts) */

@@ -1,7 +1,7 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
 import type { AudioFrame, CarId, CoDriverId, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
-import { createEngine, fallbackBank, type Engine } from './engine';
+import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
 import { Horn } from './horn';
 import { AudioLibrary, roadBeds } from './library';
@@ -10,8 +10,6 @@ import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyre
 import { OtherCar } from './other';
 import type { VoicePiece } from './voice';
 
-/** The two vans and the taxi have a different motor in the career. The estate always burns diesel. */
-const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.diesel && id !== 'passe' ? 'diesel' : id;
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
 const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole'];

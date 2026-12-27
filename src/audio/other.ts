@@ -4,7 +4,7 @@
  */
 import { CAR_SPEC, Hit, limitOf } from '../contracts';
 import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts';
-import { createEngine, fallbackBank, type Engine } from './engine';
+import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
 import { Horn } from './horn';
 import { roadBeds, type AudioLibrary } from './library';
 import type { CarSound } from './mixer';
@@ -29,7 +29,7 @@ export class OtherCar {
   private readonly bed = new Float32Array(roadBeds.length);
   private readonly input = engineInput();
   private engine?: Engine;
-  private car?: CarId;
+  private car?: ReturnType<typeof voiceOf>;
   private nextScrape = 0;
   private heard = 0;
   private fire = 0;
@@ -73,7 +73,8 @@ export class OtherCar {
   update(other: RivalFrame, frame: AudioFrame, time: number, real = false): void {
     this.heard = time;
     const { car, id } = other, { camera } = frame;
-    if (id !== this.car) { this.car = id; this.engine?.setCar(id, time); }
+    const voice = voiceOf(id, other.engine);
+    if (voice !== this.car) { this.car = voice; this.engine?.setCar(voice, time); }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';
     const dx = car.pos[0] - camera.pos[0], dy = car.pos[1] - camera.pos[1], dz = car.pos[2] - camera.pos[2], distance = Math.hypot(dx, dy, dz);
     // A camera on a boom swings about behind our car; the ear rides with the car, or the note would waver in every bend.
@@ -81,7 +82,8 @@ export class OtherCar {
     const apart = ((car.vel[0] - ear[0]) * dx + (car.vel[1] - ear[1]) * dy + (car.vel[2] - ear[2]) * dz) / Math.max(1, distance);
     const doppler = other.jumped ? 1 : clamp(343 / (343 + apart), 0.76, 1.29);
     const near = clamp((FAR - distance) / 120) / (1 + (distance / 13) ** 1.33);
-    readEngine(car, limitOf(id, real), !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
+    this.input.note = other.engine?.note ?? 0;
+    readEngine(car, other.engine?.limit ?? limitOf(id, real), other.engine ? false : !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
     this.engine?.update(this.input, time);
     steer(this.tail.gain, near * sound.tail * (cockpit ? 0.45 : 0.68), time);
     steer(this.body.gain, near * sound.body * (cockpit ? 0.1 : 0.24), time);
