@@ -27,13 +27,13 @@ export class Lens {
     const side = unit * (compact ? 352 : 472), span = Math.max(12, (compact ? 22.5 : 21.85) * h / (w - side));
     // On a wide bench come down towards the rim. A longer lens keeps both shores in the frame.
     const wide = span + (6.35 - span) * this.zoom, across = Math.max(0, (16.3 - span) / 4.3) * (1 - this.zoom);
-    const slope = 0.9 - 0.23 * across, field = 0.44 - 0.09 * across, far = wide / field;
+    const slope = 0.9 - 0.272 * across, field = 0.44 - 0.09 * across, far = wide / field;
     this.back[1] = Math.sin(slope); this.up[2] = -this.back[1];
     this.up[1] = this.back[2] = Math.cos(slope);
     this.focus = far - 0.32;
     view.fov = 2 * Math.atan(field / 2); view.near = 0.18; this.focal = h / field;
     this.pos[0] = this.x - wide * side / (2 * h);
-    this.pos[1] = this.back[1] * far; this.pos[2] = this.z + this.back[2] * far - (1.25 - 0.52 * this.zoom);
+    this.pos[1] = this.back[1] * far; this.pos[2] = this.z + this.back[2] * far - (1.25 - 0.52 * this.zoom - 0.231 * across);
     view.basis(this.pos, this.right, this.up, this.back);
     return changed;
   }

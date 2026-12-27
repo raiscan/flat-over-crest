@@ -1,4 +1,4 @@
-/** The garage: the cars and the job card. The parts: from the dealer's car to the works machine. The set-up: tyres, springs, gears, and everything that helps by wire. */
+/** The garage: the cars and the job card. The set-up: tyres, springs, gears, and everything that helps by wire. */
 import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../contracts.ts';
 import { suits } from '../../shared/fit.ts';
 import { ROOM } from '../../shared/privateer/cars.ts';
@@ -32,7 +32,7 @@ export class GaragePage extends Split {
     const free = book.free(m), jobs = card(m), known = troubles(m).filter(f => m.known.includes(f)), all = known.reduce((n, f) => n + book.price(m, f), 0), call = book.callerFor(m), done = (word: string) => { ctx.toast(word); sh.show(null); this.redraw(); };
     const row = (x: Motor, i: number): Row => ({ id: 'car' + i, k: `${x.year} ${nameOf(x.id)}`, note: `${capital(colourOf(x.paint))}, ${mileage(x, ctx.settings().units)}${x === m ? '' : '. Bring it to the front?'}`, v: x === m ? 'In front' : pounds(book.worth(x)), cls: x === m ? 'on' : '',
       card: () => ({ body: [title(`${x.year} ${nameOf(x.id)}`, `Paid ${pounds(x.paid)}. Worth about ${pounds(book.worth(x))}.`), figures(sh, x), x.guarantee && x.guarantee >= book.week ? say(`Under guarantee through week ${x.guarantee}.`, 'sig') : null, x.door ? say('One door is from another car. They have got used to each other.', 'dim') : null, away(sh, x)], buttons: x === m ? [] : [{ label: 'Bring it to the front', act: () => { book.choose(i); sh.show(null); this.redraw(); } }] }) });
-    return [{ head: 'Your cars', right: `${book.motors.length} of ${ROOM}` }, ...book.motors.map(row), { head: 'Job card', right: jobs.length ? '' : 'Nothing on it' },
+    return [{ head: 'Your cars', right: `${book.motors.length} of ${ROOM}` }, ...book.motors.map(row), { head: 'Service · Job card', right: jobs.length ? '' : 'Nothing on it' },
       ...(known.length > 1 ? [{ id: 'all', k: 'Put all of it right', v: pounds(all), card: () => ({ body: [title('All of it', capital(many(known.length, 'fault'))), say('The mechanic reads the card, breathes in slowly, and reaches for a pencil.'), away(sh, m)], buttons: free ? [{ label: `Go ahead, ${pounds(all)}`, sure: `Really? ${pounds(all)}`, off: book.money < all, act: () => { book.repairAll(m); done('Put right'); } }] : [] }) } satisfies Row] : []),
       ...jobs.map((f): Row => { const sev = ill(m, f), price = book.price(m, f), bad = sev >= TROUBLE; return { id: f, k: called(m, f), note: bad ? feelOf(m, f) : 'Only wear', v: h('span', '', h('i', bad ? 'bad' : '', WEAR_WORD(sev)), ` ${pounds(price)}`), cls: bad ? '' : 'mild',
         card: () => ({ body: [title(called(m, f), capital(WEAR_WORD(sev))), ...(bad ? [say(feelOf(m, f)), say(FAULT[f].why)] : [say('Not a fault yet. It will be.')]), away(sh, m)], buttons: free ? [{ label: `${bad ? 'Put it right' : 'Make it new'}, ${pounds(price)}`, off: book.money < price, act: () => { if (book.repair(m, f)) done('Put right'); } }] : [] }) }; }),
@@ -44,7 +44,7 @@ export class GaragePage extends Split {
   /** colours, trim and stickers: of no use at all, and the first thing anybody asks about */
   private paint(m: Motor, free: boolean): Row[] {
     const { sh, sh: { book } } = this, { paint } = m, next = <T,>(all: readonly T[], is: number, d: number): T => all[(is + d + all.length) % all.length]!, word = capital(colourOf(paint));
-    if ((m.parts.body ?? 0) < 2) return [{ head: 'Paint' }, { id: 'paint', k: word, note: 'As it was bought', cls: 'mild', card: () => ({ body: [title('Paint', word), say('A car straight from the paper has one colour, if one does not count the rust. Stripes, a number and another colour come with the paint job, in the tuning shop.')], buttons: [{ label: 'To the parts', act: () => sh.go('parts', 'body') }] }) }];
+    if ((m.parts.body ?? 0) < 2) return [{ head: 'Paint' }, { id: 'paint', k: word, note: 'As it was bought', cls: 'mild', card: () => ({ body: [title('Paint', word), say('A car straight from the paper has one colour, if one does not count the rust. Stripes, a number and another colour come with the paint job, in the tuning shop.')], buttons: [{ label: 'To the tuning shop', act: () => sh.go('tuner', 'body') }] }) }];
     const line = (id: string, k: string, v: string, about: string, turn: (d: -1 | 1) => void): Row => ({ id, k, v, card: () => ({ body: [title(k, v), say(about), away(sh, m)] }), ...(free ? { turn: d => { turn(d); sh.show(null); this.redraw(); } } : {}) });
     const trim = TRIMS.findIndex(t => t[0] === paint.secondary && t[1] === paint.accent), decal = DECALS.findIndex(d => d[0] === (m.wrap ?? 'none'));
     return [{ head: 'Paint', right: 'The tin is still open' },
@@ -53,8 +53,6 @@ export class GaragePage extends Split {
       line('stickers', 'Stickers', DECALS[decal]?.[1] ?? 'None', 'Each of them is worth ten horsepower to anybody standing by the road.', d => book.respray(m, {}, next(DECALS, decal, d)[0]))];
   }
 }
-
-export { TunerPage as PartsPage } from './tuner.ts';
 
 const SPRINGS = ['Soft', 'In between', 'Stiff'] as const, GEARS = ['Short', 'In between', 'Long'] as const, SETS = [...TYRES, 'team'] as const;
 /** Tyres, springs and gears, as far as this car has any to choose from. `road`: what waits outside, so that a wrong set can be seen before it is driven on */

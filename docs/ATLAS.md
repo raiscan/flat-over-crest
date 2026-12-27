@@ -4,19 +4,19 @@ Go through Race and Career with the grown-up career on. The brass labels belong 
 
 ## From the programme to a door
 
-The first line knows how much is left in the tin, which licence is next and whether Mr Frost can help. Below it come the weekend, home, the last four entries in the bank book and a directory of cups, circuits and works. Start over is still the last, quiet line and has the same second question. The album and the accounts have a door here and another under the bottom shelf of the cabinet.
+The first line points out a known fault if there is enough to mend it. It knows how much is left in the tin, which licence is next and whether Mr Frost can help. Below it come the weekend, home, the last four entries in the bank book and a directory of cups, circuits and works. Start over is still the last, quiet line and has the same second question. The album and the accounts have a door here and another under the bottom shelf of the cabinet.
 
 - Up and Down read the programme. OK goes straight there. On the date, Left and Right turn through the four weekends. Looking ahead never spends a week.
-- Right from a place, or Explore, brings the camera down to it. Move in four directions. OK takes the door on the card. Back shows the whole map. Back again goes to Race.
+- Right from a place, or Explore, brings the camera down to it. Move in four directions. OK takes the door on the card. Back, or the arrow at the top of the ticket, shows the whole map with the same place marked in the programme. Back again goes to Race.
 - With a mouse or a finger, choose a label or a building and press the button on the ticket. Pressing a marked door again also goes in. The headings at the top are buttons too.
-- One shoulder, then a direction or OK, reaches any of the ten main pages. The signs come up the moment the first button is pressed. Back folds the sign away.
+- One shoulder, then a direction or OK, takes you straight to a page or the job card. The signs come up the moment the first button is pressed. Back folds the sign away.
 
 | Shoulder | Left | Up | OK | Right | Down |
 | --- | --- | --- | --- | --- | --- |
-| Car, Q or LB | Dealers | Tuning | Garage | Parts | Set-up |
+| Car, Q or LB | Dealers | Tuning | Garage | Service | Set-up |
 | Club, E or RB | Paper | Licences | Calendar | Cups | Bank |
 
-The start line, service, album and house clearance keep their pages to themselves. Back from an adjustment on the way to the start line leads there again. Leaving for some other business ends that visit.
+Service opens the garage at the worst known fault, or the first sign of wear, or the ramp. The tuning shop has all the parts. At the dealers, the shoulders change between new and second-hand cars. Back from the counter takes you to the map, where the signposts work again. The start line, service, album and house clearance keep their pages to themselves. Back from an adjustment on the way to the start line leads there again. Leaving for some other business ends that visit.
 
 ## Who lends the club a road
 
@@ -39,4 +39,8 @@ The 22 ordinary local roads have times in `src/shared/privateer/pace.ts`. Regene
 
 `src/shared/privateer/world.ts` gives both the drawing and the controls their positions. `sites` puts the flags at the first roads of the weekend, a dealer at each maker's home and a door at each ordinary circuit. A meeting takes the place of its own circuit door. The nearest door within a cone wins a direction, with a penalty for crossing the line of travel. Reversing the last move goes back through the same gap.
 
-The programme works on its own. Only the map asks `World` for the model. The guest scene in `src/gfx/atlas` has its own sky, lamp and camera. Plaster, trees and landmarks are made once, a land at a time. The weekend changes the pins and the selected journey changes the wool. The vertex shader takes the train round the village. While the camera moves it returns the projection to the labels, so a second turn can begin half-way through the first. Low quality uses fewer pieces and omits the hanging clouds and lens blur. A lost context leaves the books usable and prevents the starter taking a fee until the game is reloaded.
+The programme works on its own. Only the map asks `World` for the model. The guest scene in `src/gfx/atlas` has its own sky, lamp and camera. It makes the plaster in strips, then adds the woods and landmarks a place at a time.
+
+The club drew the waterline by hand in `coast.ts`. A second outline inside the first cuts a lake. Distance to the nearest shore gives the depth under the varnish. The mountains rise in a chain across the same cast, with a pass above the village and a river down each side of the plain. A new land needs a stop in `ways.ts` and a road or a ferry to a neighbour. Paint follows those lines, and so does the red wool, in stage order. The weekend changes the pins. Stavewick is the old port of the two works, still called `mainland` in the makers’ list.
+
+The vertex shader takes the train round the village and up onto the viaduct. While the camera moves it returns the projection to the labels, so a second turn can begin half-way through the first. Low quality uses fewer pieces and omits the hanging clouds and lens blur. A lost context leaves the books usable and prevents the starter taking a fee until the game is reloaded.
