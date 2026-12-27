@@ -5,14 +5,12 @@ import { attach, type Habits } from './habits.ts';
 const { sin, PI } = Math;
 export const hen: Habits = {
   helmet: [2], toeRoom: .025,
-  before({ pig, chest, book, spread, phase, k }) {
+  before({ pig, chest, spread, phase, k }) {
     if (!spread) return;
     const [x, y, z] = chest.at, flap = sin((k ? k * 1.4 : phase) * 49) * spread;
     for (let s = -1; s <= 1; s += 2) {
-      const reach = smoothstep(.03, .12, k), turn = Math.cos(pig.yaw), step = s * .23 * sin(65 * k) * smoothstep(.37, .49, k);
-      pig.hand(s, lerp(lerp(book.at[0] + s * .178, x + .27 * s * turn, reach), x + s * .509, spread),
-        lerp(lerp(book.at[1], y + .29 + step, reach), y + .397, spread) + .154 * flap,
-        lerp(lerp(book.at[2], z - .47 * turn - step * 1.26, reach), z - .307, spread))
+      const target = pig.handTarget(s);
+      pig.hand(s, lerp(target[0], x + s * .509, spread), lerp(target[1], y + .397, spread) + .154 * flap, lerp(target[2], z - .307, spread))
         .elbow(s, s * (.47 + .61 * spread), -1 + 1.19 * spread + flap * .74, .3 + .12 * spread);
     }
   },

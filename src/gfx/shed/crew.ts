@@ -117,6 +117,9 @@ export class Figure {
   foot(s: number, x: number, y: number, z: number) { set(this.legs[+(s > 0)].want, x, y, z); return this; }
   elbow(s: number, x: number, y: number, z: number) { set(this.arms[+(s > 0)].bend, x, y, z); return this; }
   knee(s: number, x: number, y: number, z: number) { set(this.legs[+(s > 0)].bend, x, y, z); return this; }
+  /** Before solving, for blending from the same reach or stride as the rest of the crew. */
+  handTarget(s: number) { return this.arms[+(s > 0)].want; }
+  footTarget(s: number) { return this.legs[+(s > 0)].want; }
   /** After solving, for anything that has to stay in a hand or under a foot. */
   grip(s: number) { return this.arms[+(s > 0)].end; }
   sole(s: number) { return this.legs[+(s > 0)].end; }
