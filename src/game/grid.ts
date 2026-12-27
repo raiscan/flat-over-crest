@@ -16,10 +16,10 @@ import type { Rules } from './field.ts';
  * (tools/grid-race.ts), quickest seat first in both races. */
 const COMPANY: Record<Class['id'], { heat: number[]; final: number[] }> = {
   l: { heat: [0.997, 0.997, 0.998, 0.999], final: [0.995, 0.999, 0.999, 0.999] },
-  c: { heat: [1.003, 0.999, 0.999, 0.998], final: [1.002, 1, 1.001, 1.001] },
+  c: { heat: [1, 0.999, 0.997, 0.998], final: [0.999, 0.997, 0.999, 1.001] },
   n: { heat: [0.986, 0.989, 0.994, 0.995], final: [0.992, 0.993, 0.996, 0.999] },
   i: { heat: [0.984, 0.991, 0.991, 0.997], final: [0.995, 0.999, 0.998, 0.999] },
-  w: { heat: [0.984, 0.989, 0.993, 0.993], final: [0.993, 0.986, 0.992, 0.995] },
+  w: { heat: [0.981, 0.984, 0.987, 0.988], final: [0.999, 0.984, 0.990, 0.995] },
 };
 
 export function meetingRules(cls: Class, road: StageSpec, heat: boolean): Rules {
