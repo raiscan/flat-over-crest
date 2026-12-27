@@ -61,6 +61,14 @@ export function antics({ chassis: c }: Tuning): Antics {
         b.nose += c.pitchInertia * (.9 * s[2] - b.pitch * 3 - b.pitchRate * 1.8);
         b.lean -= c.rollInertia * (b.roll * 4 + b.rollRate * 2);
         b.turn -= c.yawInertia * b.yawRate * 1.8;
+        // With jump help on, the pan still steers the sofa in flight. Leave an unassisted leap ballistic.
+        const help = rest && !settle ? saturate(((b.aids?.jumps ?? 0) - 1) * .5) * saturate(b.ahead / 5) : 0;
+        if (help) {
+          const turn = clamp(car.wheels[0].steer * b.ahead * .46, -.78, .78);
+          b.turn += help * c.yawInertia * (6 * turn - 4.2 * b.yawRate);
+          b.shove -= help * c.mass * clamp(turn * b.ahead + 3 * b.aside, -8.6, 8.6);
+          b.lean += help * c.rollInertia * turn * 1.14;
+        }
       }
       const jar = clamp(b.lift / c.mass, -10, 110), sway = clamp(b.shove / c.mass, -20, 20);
       right += dt * (-520 * s[1] - 14 * right - jar * .68 - sway * .45 - (load ? 50 : 0));

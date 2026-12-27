@@ -14,7 +14,7 @@ const hub: V = [.52, 1.10, -.44], face: V = [0, .445, .896], up: V = [0, .896, -
 const panel: UV = ([x, y]) => [.5 + x * .43, .031 + (1.32 - y) * .417];
 const seat: UV = ([x, , z]) => [.5 + x * .43, .49 + (z + .42) * .153];
 const side = (s: number): UV => ([, y, z]) => [.25 * (2 + s) - s * (z - .07) * .407, .663 + (1.255 - y) * .346];
-const shade: UV = () => [.02, .5];
+const shade: UV = ([x, y, z]) => [.5 + .43 * x, .437 + .032 * (y - .72) + .026 * z];
 const pow = (x: number, k: number) => sign(x) * abs(x) ** k;
 const turn = (a: number): V => [cos(a), 0, sin(a)];
 
@@ -41,7 +41,7 @@ function sofa(p: Press) {
     const tuft = near ? (.015 * (cos(a) ** 8 + cos(b) ** 8) + .022 * (cos(a) * cos(b)) ** 4) * Math.min(1, 10 * (1 - v), 18 * u, 18 * (1 - u)) : 0;
     return [x, y, back(y) + tuft - .042 * sin(PI * v)];
   };
-  p.skin(body, paint, p.count(72, 36, 10), p.count(20, 10, 3), at, front, ([x, y]) => [.5 - .43 * x, .46 + .02 * y]);
+  p.skin(body, paint, p.count(72, 36, 10), p.count(20, 10, 3), at, front, ([x, y]) => [.5 - .43 * x, .479 - .095 * (y - .5)]);
   p.skin(body, paint, p.count(18, 10, 6), [.0, .28, .6, .97, 1], (u, v) => {
     const x = (u - .5) * 1.938;
     return [x, .43 + v * (top(x) - .43), .541 + .017 * sin(v * PI)];
@@ -61,7 +61,7 @@ function sofa(p: Press) {
     const x = .919 * s;
     p.box(body, paint, [x, .661, .045], [.198, .535, .902], near ? .074 : 0, side(s));
     const roll: V = [x, .905, -.401], n = p.count(28, 16, 8);
-    p.lathe(body, paint, roll, Z, [[-.042, .002], [-.039, .079], [-.031, .11], [.0, .132], [.074, .134], [.802, .134], [.915, .12], [.931, .002]], n, shade);
+    p.lathe(body, paint, roll, Z, [[-.042, .002], [-.039, .079], [-.031, .11], [.0, .132], [.074, .134], [.802, .134], [.915, .12], [.931, .002]], n, ([, , z], u) => [.5 + z * .5, .418 + .059 * u]);
     if (near) {
       p.lathe(body, gold, roll, Z, [[-.04, .11], [-.034, .12], [-.028, .12]], n);
       if (fine) for (let i = 0; i < 13; i++) {
@@ -77,7 +77,8 @@ function sofa(p: Press) {
     plump(p, name, paint, centre, [.265, .105, .353], p.count(24, 12, 8), .38, seat);
     if (fine) for (const h of sides) {
       const cord = (a: number): V => [x + .257 * pow(cos(a), .375), .595 + .058 * h, -.044 + .344 * pow(sin(a), .375)];
-      rail(p, name, gold, .0041, steps(24, 0, tau).map(cord));
+      const seam = steps(24, 0, tau).map(cord);
+      for (let i = 1; i < seam.length; i++) p.tube(name, gold, seam[i - 1], seam[i], .0041, 4);
     }
   }
   // The fringe hangs from two separate hems.
@@ -106,8 +107,14 @@ function running(p: Press) {
         [[-.076, .098], [-.091, .12], [-.094, .157], [-.088, .181], [-.067, .195], [0, .2], [.067, .195], [.088, .181], [.094, .157], [.091, .12], [.076, .098]];
       p.lathe(name, 'tyre', centre, axis, tyre, n, (_, u, v) => [u, v / (tyre.length - 1)]);
       if (!p.lod) for (let i = 0; i < n; i++) {
-        const a = i * tau / n, r: V = [0, cos(a), sin(a)];
-        for (const d of sides) p.box(name, 'tyre', plus(plus(centre, axis, .039 * d), r, .195), [.06, .009, .023], 0, () => [.51, .51], [X, r, [0, -sin(a), cos(a)]]);
+        // Two staggered rows of raised blocks. The rubber underneath closes each block.
+        for (const d of sides) {
+          const a = (i + .18 * d) * tau / n, r: V = [0, cos(a), sin(a)], tangent: V = [0, -sin(a), cos(a)];
+          p.skin(name, 'tyre', 1, [-1, -.85, .85, 1], (u, v) => {
+            const tread = plus(plus(centre, axis, (.007 + .06 * u) * d), r, abs(v) < 1 ? .204 - .005 * u : .194);
+            return plus(tread, tangent, .012 * v - .006 * u);
+          }, r, () => [.51, .51]);
+        }
       }
       p.lathe(name, 'rim', centre, axis, p.lod ? [[-.081, .001], [-.083, .1], [.092, .1], [.089, .001]] : [[-.081, .001], [-.083, .1], [.09, .1], [.093, .084], [.06, .075], [.07, .001]], n);
       p.lathe(name, brass, centre, axis, [[.089, .04], [.089, .036], [.101, .001]], n / 2);
@@ -437,7 +444,7 @@ await Bun.write(dir + 'car.json', JSON.stringify({ eye: spec.eye, lamps: { head:
 Object.assign(materials, {
   ...crewMaterials,
   dash: { ...finish([1, 1, 1]), textures: { color: 'dash_col.webp' } },
-  paint: { ...finish([.4, .05, .06], .91), textures: { mask: 'livery_mask.png', decals: 'livery_decals.webp' } },
+  paint: { ...finish([.4, .05, .06], .91), textures: { mask: 'livery_mask.png', normal: 'nap.webp', decals: 'livery_decals.webp' } },
   walnut: finish([.158, .043, .014], .41), brass: finish([.78, .419, .126], .32, .82),
   braid: finish([.78, .447, .153]), rim: finish([.55, .08, .045], .34, .56),
   china: finish([.964, .864, .698], .35), enamel: finish([.65, .042, .024], .33), ginger: finish([1, .398, .042]),

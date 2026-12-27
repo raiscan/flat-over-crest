@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CAR_SPEC, Hit, Surface, type SimEvent } from '../../src/contracts';
+import { LEVELS } from '../../src/shared/help';
 import { dt, fixture, gas, run } from './fixture';
 
 const press = { ...gas(), aero: true };
@@ -53,6 +54,18 @@ test('a held button bounces repeatedly, a tap at the start waits for the flag, a
   run(v, 180, gas(), news); expect(hops(news)).toHaveLength(3);
 });
 
+test('jump help steers towards the landing, while the unassisted sofa keeps its takeoff line', () => {
+  const f = fixture(Surface.Tarmac);
+  for (const help of [LEVELS.off, LEVELS.strong, LEVELS.full]) for (const side of [-1, 1]) {
+    const v = f.vehicle('potato');
+    v.setAids(help); v.place(0, 0, true, 18);
+    run(v, 1, press); run(v, 19, gas()); run(v, 36, gas(1, side));
+    expect(v.state.airTime).toBeGreaterThan(.6);
+    if (help.jumps) expect(v.state.d * side).toBeGreaterThan(.6);
+    else expect(Math.abs(v.state.d)).toBeLessThan(.02);
+  }
+});
+
 test('the gap between first and second is wide enough to keep pulling on the flat', () => {
   for (const surface of [Surface.Tarmac, Surface.Gravel, Surface.Snow]) {
     const v = fixture(surface).vehicle('potato'), news: SimEvent[] = [];
@@ -66,11 +79,12 @@ test('a heavy nudge on either side spins the sofa once and leaves it driving up 
   const f = fixture(Surface.Tarmac);
   for (const side of [-1, 1]) {
     const v = f.vehicle('potato'), tank = f.vehicle('fishtank'), c = v.state;
-    v.place(0, 0, true, 5); tank.place(0, side * ((CAR_SPEC.potato.size[0] + CAR_SPEC.fishtank.size[0]) * .5 - .012));
-    tank.state.vel[0] = -18 * side;
-    v.meet(tank.state, 'fishtank', 0, 0, 7600); run(v, 1, gas()); v.meet(null);
-    let turn = 0;
-    for (let i = 1; i < 90; i++) { run(v, 1, gas()); turn += c.angVel[1] * dt; }
+    v.place(0, 0, true, 5); tank.place(0, side * ((CAR_SPEC.potato.size[0] + CAR_SPEC.fishtank.size[2]) * .5 - .012));
+    tank.state.quat = [0, side * Math.SQRT1_2, 0, Math.SQRT1_2]; tank.state.vel[0] = -18 * side;
+    v.meet(tank.state, 'fishtank', 0, 0, tank.mass); run(v, 1, gas()); v.meet(null);
+    let turn = 0, air = 0;
+    for (let i = 1; i < 90; i++) { run(v, 1, gas()); turn += c.angVel[1] * dt; air = Math.max(air, c.airTime); }
+    expect(air).toBeGreaterThan(.3); expect(c.airTime).toBe(0);
     expect(Math.abs(turn)).toBeCloseTo(2 * Math.PI, 0);
     expect(c.d * -side).toBeGreaterThan(5);
     expect(c.upsideDown).toBe(false); expect(c.speed).toBeGreaterThan(3);
