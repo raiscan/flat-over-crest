@@ -33,6 +33,7 @@ def REAR(x, y, z): return np.maximum(poly(x, z, HALFMOON, .030), y + .70)
 _s = np.linspace(0, 1, 15); DROP = [(.405, 1.020), (.310, 1.175), (.200, 1.258)] + [(.08 - 1.05 * q, 1.283 - .225 * q ** 3.2) for q in _s] + [(-.995, 1.012)]
 def PANE(x, y, z): return np.maximum(np.maximum(poly(y, z, DROP, .015), .020 - np.abs(y + .300 + .10 * (z - 1.0))), .25 - x)
 def GLASS(x, y, z): return np.minimum(np.minimum(SCREEN(x, y, z), REAR(x, y, z)), PANE(x, y, z))
+def REAL_DOOR(y, z): return poly(y, z, [(.415, .285), (.420, .335), (.545, .480), (.545, .90), (.455, 1.050), (.345, 1.215), (.215, 1.312), (-.318, 1.330), (-.355, 1.0), (-.385, .285)], .02)      # it ends above the wing
 def DOOR(y, z): return poly(y, z, [(.545, .285), (.545, .90), (.455, 1.050), (.345, 1.215), (.215, 1.312), (-.318, 1.330), (-.355, 1.0), (-.385, .285)], .05)
 
 
@@ -52,7 +53,7 @@ def body(h, real=False):
     if real: b.mark('hole', lambda x, y, z: np.hypot(x - EYE[0], z - EYE[2]) - .098, lambda x, y, z: (y > 1.82) & (x > .45))
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.225, .165, .03) + np.array((.085, .590)), 0), lambda x, y, z: (x > .5) & near(y, -.35, .50) & near(z, .36, .80))
     L = b.line; L(lambda x, y, z: middle(x, y, z) - wings(x, y, z), lambda x, y, z: (x > .25) & (z > .24) & (z < .90) & (np.abs(y) > .3), .0035)      # the seam between wing and body
-    L(lambda x, y, z: DOOR(y, z), lambda x, y, z: (x > .28) & near(y, -.45, .62) & (SCREEN(x, y, z) > .02) & (middle(x, y, z) < wings(x, y, z) - .002)); L(lambda x, y, z: np.maximum(np.maximum(x - .150 - .245 * np.sqrt(np.clip((1.80 - y) / 1.05, 0, 1)), y - 1.735), .735 - y - .02 * (x / .4) ** 2), lambda x, y, z: (z > .5) & near(y, .60, 1.78) & (x < .46)); return b.done()
+    L(lambda x, y, z: (REAL_DOOR if real else DOOR)(y, z), lambda x, y, z: (x > .28) & near(y, -.45, .62) & (SCREEN(x, y, z) > .02) & ((middle(x, y, z) < wings(x, y, z) - .002) | real)); L(lambda x, y, z: np.maximum(np.maximum(x - .150 - .245 * np.sqrt(np.clip((1.80 - y) / 1.05, 0, 1)), y - 1.735), .735 - y - .02 * (x / .4) ** 2), lambda x, y, z: (z > .5) & near(y, .60, 1.78) & (x < .46)); return b.done()
 
 
 def case(open_=1.0):

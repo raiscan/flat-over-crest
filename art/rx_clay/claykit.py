@@ -4,6 +4,7 @@ import os, sys, time
 import numpy as np
 _HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(_HERE, '..', 'shell'))
 from skin import *
+import skin; skin.EXACT[0] = True
 
 PI = np.pi
 W4 = dict(FL=(-1, 1), FR=(1, 1), RL=(-1, -1), RR=(1, -1))
@@ -153,7 +154,7 @@ def lamp_round(add, at, look, r, both=True, bezel=.012, high=.35, ring='chrome',
 
 def mirror(add, at, foot, size=(.078, .034, .050), round_=False):
     """both door mirrors on their arms"""
-    a, b, c = size; add('mirror_?/paint', twin(slab(rrect(a, c, min(a, c) * (.95 if round_ else .45), 6), b * 2, frame(at, (1, 0, 0), (0, 0, 1)), .010))); add('mirror_?/mirror', twin(slab(rrect(a * .86, c * .84, min(a, c) * .75 * (1 if round_ else .5), 6), .004, frame(np.array(at) - (0, b + .001, 0), (1, 0, 0), (0, 0, 1)), .001))); add('mirror_?/trim', twin(tube([foot, (np.array(foot) + at) / 2 + (0, 0, .012), np.array(at) + (-a * .6, .006, -c * .3)], .008, 8)))
+    a, b, c = size; add('mirror_?/paint', twin(slab(rrect(a, c, min(a, c) * (.95 if round_ else .45), 9), b * 2, frame(at, (1, 0, 0), (0, 0, 1)), .010))); E = np.array(rrect(a * .86, c * .84, min(a, c) * .75 * (1 if round_ else .5), 9)); g = np.array([(at[0] + p, at[1] - b - .003, at[2] + q) for p, q in E]); add('mirror_?/mirror', twin((np.concatenate([g, [g.mean(0)]]), np.array([(i, (i + 1) % len(g), len(g)) for i in range(len(g))]), None))); add('mirror_?/trim', twin(tube([foot, (np.array(foot) + at) / 2 + (0, 0, .012), np.array(at) + (-a * .6, .006, -c * .3)], .008, 8)))
 
 
 def flaps(add, xw, yw, r, wide, high=.27, low=.055, back=None, y=None):

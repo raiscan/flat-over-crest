@@ -16,6 +16,7 @@ def SCREEN(x, y, z): return np.maximum(poly(x, z, [(-.565, .995), (.565, .995), 
 def REAR(x, y, z): return np.maximum(poly(x, z, [(-.400, 1.080), (.400, 1.080), (.380, 1.500), (-.380, 1.500)], .05), y - .4)
 def PANE(x, y, z): return np.maximum(np.maximum(poly(y, z, [(1.330, 1.000), (1.105, 1.535), (.345, 1.535), (.345, 1.000)], .045), .024 - np.abs(y - 1.010)), .4 - x)
 def GLASS(x, y, z): return np.minimum(np.minimum(SCREEN(x, y, z), REAR(x, y, z)), PANE(x, y, z))
+def REAL_DOOR(y, z): return np.maximum(poly(y, z, [(1.250, .330), (1.385, .720), (1.385, .980), (1.130, 1.590), (.290, 1.590), (.290, .330)], .03), .396 - np.hypot(y - YW, z - R))
 def DOOR(y, z): return np.maximum(poly(y, z, [(1.300, .330), (1.390, .70), (1.385, .980), (1.130, 1.590), (.290, 1.590), (.290, .330)], .04), .396 - np.hypot(y - YW, z - R))
 
 
@@ -29,7 +30,7 @@ def body(h, real=False):
     b.mark('dark', lambda x, y, z: np.maximum(WELL(x, y, z, whole(x, y, z)) - .004, -.05 - y)); b.mark('trim', lambda x, y, z: z - .300, lambda x, y, z: (z < .34) & (y > .1)); b.mark('trim', lambda x, y, z: np.maximum(z - .690, np.maximum(x - .667, np.abs(y - MID) - LONG + .033)), lambda x, y, z: (y < .20) & near(z, .64, .72) & (x < .69))
     if real: b.mark('hole', lambda x, y, z: np.hypot(x - .490, z - .710) - .085, lambda x, y, z: (y > 1.35) & (x > .38))
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.215, .122, .025) + np.array((.560, .765)), 0), lambda x, y, z: (x > .5) & near(y, .30, .82) & near(z, .62, .94))
-    L = b.line; L(lambda x, y, z: DOOR(y, z), lambda x, y, z: (x > .45) & (y > .25) & (SCREEN(x, y, z) > .02)); L(lambda x, y, z: np.abs(z - .668) + 9 * (np.abs(y - MID) > LONG - .03) * (x < .66), lambda x, y, z: (y < .15) & near(z, .63, .70) & ((x > .695) | (y < TAIL + .01)), .003); L(lambda x, y, z: y - TAIL - .040, lambda x, y, z: (y < TAIL + .08) & (x > .66) & (z > .66), .003); L(lambda x, y, z: y - BACK + .085, lambda x, y, z: near(y, .08, .19) & (x > .66) & (z > .66), .003); return b.done()
+    L = b.line; L(lambda x, y, z: (REAL_DOOR if real else DOOR)(y, z), lambda x, y, z: (x > .45) & (y > .25) & (SCREEN(x, y, z) > .02)); L(lambda x, y, z: np.abs(z - .668) + 9 * (np.abs(y - MID) > LONG - .03) * (x < .66), lambda x, y, z: (y < .15) & near(z, .63, .70) & ((x > .695) | (y < TAIL + .01)), .003); L(lambda x, y, z: y - TAIL - .040, lambda x, y, z: (y < TAIL + .08) & (x > .66) & (z > .66), .003); L(lambda x, y, z: y - BACK + .085, lambda x, y, z: near(y, .08, .19) & (x > .66) & (z > .66), .003); return b.done()
 
 
 def leaf(L, w, curl, lobes=3.5, n_=18):
@@ -71,7 +72,7 @@ def bits(add, real=False):
     for s in () if real else (1, -1): add('wiper/trim', edge(F, [(s * .06 + s * .42 * k, 1.53, .985 + .10 * k) for k in np.linspace(0, 1, 9)], .0055, .010, 6))
     add('door_F?/trim', twin(edge(F, [(.7, y, .938) for y in np.linspace(.330, .440, 5)], .009, .012))); add('mirror_?/trim', twin(tube([(.665, 1.330, .99), (.800, 1.420, 1.08), (.815, 1.420, 1.24)], .008, 8))); add('mirror_?/paint', twin(slab(rrect(.055, .085, .020, 5), .030, frame((.815, 1.418, 1.180), (1, 0, 0), (0, 0, 1)), .008))); add('mirror_?/mirror', twin(slab(rrect(.047, .076, .016, 5), .004, frame((.815, 1.401, 1.180), (1, 0, 0), (0, 0, 1)), .001)))
     # under it: rails, axle, springs, tank, the engine under the seat, a pipe that looks out at the side
-    add('frame/metal_dark', twin(block((.330, -.150, .510), (.035, 1.520, .045), .006, r=.004)), *[block((0, y, .510), (.33, .030, .035), .005, r=.004) for y in (-1.62, -.45, .15)], tube([(-.60, -YW, R), (.60, -YW, R)], .034, 16), egg((0, -YW, R), .110, .105, .110), *[twin(block((.330, y, .600), (.300, .030, .035), .006, r=.004)) for y in (-1.50, -.95, -.30)])
+    add('frame/metal_dark', twin(block((.330, -.150, .510), (.035, 1.520, .045), .006, r=.004)), *[block((0, y, .510), (.33, .030, .035), .005, r=.004) for y in (-1.62, -.45, .15)], tube([(-.505, -YW, R), (.505, -YW, R)], .034, 16), egg((0, -YW, R), .110, .105, .110), *[twin(block((x, y, .600), (w, .030, .035), .006, r=.004)) for x, y, w in ((.330, -1.50, .300), (.240, -.95, .190), (.330, -.30, .300))])
     add('frame/metal_dark', *[twin(tube([(.44, -YW + .52 * u, .455 - .105 * (1 - u * u) - .012 * k) for u in np.linspace(-1 + .15 * k, 1 - .15 * k, 11)], .009, 6)) for k in range(3)]); add('frame/metal', block((0, .420, .400), (.250, .330, .130), .02), *[block((0, .420 - .30 + .06 * i, .262), (.20, .008, .012), .002, r=.004) for i in range(10)])
     add('frame/metal', block((-.480, -.330, .440), (.130, .200, .105), .02), lathe([(.001, -.23), (.062, -.225), (.070, -.20), (.070, .20), (.062, .225), (.001, .23)], (.480, -.300, .430), 1, 28), tube(bent([(.480, -.500, .430), (.490, -.590, .425), (.720, -.600, .400)], .05), .026, 14)); add('frame/dark', aim(lathe([(.022, 0), (.0002, .001)], (0, 0, 0), 2, 16), (1, -.04, -.1), (.7205, -.600, .400)))
     # the bed: ribs, hinges, latches, a hoop to hide behind, lamps

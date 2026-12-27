@@ -44,21 +44,22 @@ def align_tail(n):
     z = Vector(n).normalized(); x = Vector((1, 0, 0)); x = (x - z * x.dot(z)).normalized(); y = z.cross(x); return Matrix((x, y, z)).transposed().to_4x4()
 
 
-WALL = round((RT - 0.2356) / 0.095, 3)                                       # the wall in the measures of a tyre of 0.2 to 0.295 m
+IN = getattr(D, 'TYRE_IN', 0.2210)                                          # where rim and tyre meet; smaller wheels say so in their design
+WALL = round((RT - 0.0146 - IN) / 0.095, 3)                                  # the wall in the measures of a tyre of 0.2 to 0.295 m
 
 
-def tyre(b, M):
+def tyre(b, M, RT=RT, IN=IN):
     """gravel tyre: plain skin and blocks. M: local z outwards along the axle"""
-    R0 = RT - 0.0085; H = D.TW / 2; q = lambda r: 0.2210 + (r - 0.200) * WALL; w = lambda z: z * H / 0.0975                  # the wall in the measures of a narrower tyre
+    WALL = round((RT - 0.0146 - IN) / 0.095, 3); R0 = RT - 0.0085; H = D.TW / 2; q = lambda r: IN + (r - 0.200) * WALL; w = lambda z: z * H / 0.0975                  # the wall in the measures of a narrower tyre
     tyre = [(0.200, -0.072), (0.206, -0.084), (0.222, -0.0935), (0.246, -0.0975), (0.268, -0.0960), (0.2860, -0.0890), (0.2950, -0.0810)]
     tyre = [(q(r), w(z)) for r, z in tyre] + [(R0 - 0.0012, w(-0.0700)), (R0, w(-0.036)), (R0, 0.0), (R0, w(0.036)), (R0 - 0.0012, w(0.0700))] + [(q(r), w(-z)) for r, z in tyre[::-1]]
     b.lathe(tyre, M, 'tyre', segs=56, uvrect=(0, 0, 1, 1))
-    nb = 42                                                                   # tread blocks: outer rows square and heavy, the middle ones set at an angle
+    nb = getattr(D, 'BLOCKS', 42); fat = min(1.0, D.TW / 0.195)                                                                   # tread blocks: outer rows square and heavy, the middle ones set at an angle
     for ri, z in enumerate((-0.0700, -0.0355, 0.0, 0.0355, 0.0700)):
         edge = ri in (0, 4)
         for k in range(nb):
             a = 2 * math.pi * (k + (0.5 if ri % 2 else 0.0)) / nb; low = 0.0010 if edge else 0.0
-            b.box((0.0110, 0.0300 if edge else 0.0315, 0.0270 if edge else 0.0290), M @ RZ(a) @ T(RT - 0.0057 - low, 0, w(z)) @ RX((0.0 if edge else 0.30 if ri == 2 else 0.18) * (1 if ri != 3 else -1)), 'tyre')
+            b.box((0.0110, 0.0300 if edge else 0.0315, (0.0270 if edge else 0.0290) * fat), M @ RZ(a) @ T(RT - 0.0057 - low, 0, w(z)) @ RX((0.0 if edge else 0.30 if ri == 2 else 0.18) * (1 if ri != 3 else -1)), 'tyre')
             b.pal((0.5, 0.5)); b.bm.faces.ensure_lookup_table(); flat = sorted(b.last, key=lambda f: ((f.calc_center_median() - M.translation) * 1.0 - M.to_3x3() @ Vector((0, 0, 1)) * (f.calc_center_median() - M.translation).dot(M.to_3x3() @ Vector((0, 0, 1)))).length)[:1]; bmesh.ops.delete(b.bm, geom=flat, context='FACES_ONLY'); b.last = []      # nobody sees the foot of a block
 
 

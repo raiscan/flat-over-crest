@@ -24,6 +24,7 @@ def BOX(x, y, z): return np.maximum(poly(x, z, [(-.775, .590), (.775, .590), (.7
 LEAN = lambda x, z: x + .155 * (z - .56)                                    # the tall lamps follow the tail gate inwards
 def COLUMN(x, y, z): return np.maximum(poly(LEAN(x, z), z, [(.612, .545), (.748, .545), (.748, 1.345), (.612, 1.345)], .012), y + 2.2)
 def DOOR1(y, z): return poly(y, z, [(.860, .270), (.885, .60), (.870, .955), (.480, 1.392), (-.150, 1.392), (-.150, .270)], .03)
+def REAL_DOOR1(y, z): return poly(y, z, [(.860, .270), (.885, .60), (.875, .925), (.826, .975), (.450, 1.372), (-.150, 1.372), (-.150, .270)], .012)      # its frame stays beside the windscreen
 def DOOR2(y, z): return np.maximum(poly(y, z, [(-.150, .270), (-.150, 1.392), (-.985, 1.392), (-1.045, .960), (-1.045, .270)], .03), .440 - np.hypot(y + YW, z - R))
 
 
@@ -42,7 +43,7 @@ def body(h, real=False):
     b.mark('dark', lambda x, y, z: WELL(x, y, z, whole(x, y, z)) - .004); b.mark('trim', lambda x, y, z: z - .235, lambda x, y, z: z < .30)
     if real: [b.mark('hole', lambda x, y, z, x0=x0, r=r: np.hypot(x - x0, z - .678) - r, lambda x, y, z: (y > 1.90) & (z > .55) & (z < .80)) for x0, r in ((.445, .056), (.655, .074))]
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.260, .190, .025) + np.array((.370, .600)), 0), lambda x, y, z: (x > .6) & near(y, 0, .75) & near(z, .36, .85))
-    L = b.line; side = lambda x, y, z: (x > .5) & near(y, -1.2, .95) & (x > .742 - .235 * UP(z) - .060 * step(1.30, 1.38, z)); L(lambda x, y, z: DOOR1(y, z), side); L(lambda x, y, z: DOOR2(y, z), side); L(lambda x, y, z: np.maximum(x - .690 - .02 * step(2.2, 1., y), 1.075 - y - .08 * (x / .7) ** 2), lambda x, y, z: (z > (.74 if real else .78)) & (y > .95) & (y < 2.3))
+    L = b.line; side = lambda x, y, z: (x > .5) & near(y, -1.2, .95) & (x > .742 - .235 * UP(z) - .060 * step(1.30, 1.38, z)); side = (lambda x, y, z: (x > .50) & near(y, -1.2, .95) & (SCREEN(x, y, z) > .020)) if real else side; L(lambda x, y, z: (REAL_DOOR1 if real else DOOR1)(y, z), side); L(lambda x, y, z: np.maximum(DOOR2(y, z), (.455 if real else .440) - np.hypot(y + YW, z - R)), side); L(lambda x, y, z: np.maximum(x - .690 - .02 * step(2.2, 1., y), 1.075 - y - .08 * (x / .7) ** 2), lambda x, y, z: (z > (.74 if real else .78)) & (y > .95) & (y < 2.3))
     L(lambda x, y, z: poly(LEAN(x, z), z, [(-.9, .500), (.596, .500), (.596, 1.392), (-.9, 1.392)], .02), lambda x, y, z: (y < -2.3) & (x < .7) & near(z, .45, 1.41)); return b.done()
 
 

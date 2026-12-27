@@ -23,6 +23,7 @@ def REAR(x, y, z): return np.maximum(poly(x, z, [(-.390, 1.175), (.390, 1.175), 
 def PANES(x, y, z): return np.maximum(np.minimum(poly(y, z, [(.665, 1.115), (.500, 1.520), (-.150, 1.520), (-.150, 1.115)], .060), poly(y, z, [(-.290, 1.115), (-.290, 1.520), (-1.075, 1.520), (-1.230, 1.330), (-1.230, 1.115)], .060)), .4 - x)
 def GLASS(x, y, z): return np.minimum(np.minimum(SCREEN(x, y, z), REAR(x, y, z)), PANES(x, y, z))
 def DOOR1(y, z): return poly(y, z, [(.800, .300), (.830, 1.08), (.590, 1.590), (-.220, 1.590), (-.220, .300)], .05)
+def REAL_DOOR1(y, z): return poly(y, z, [(.800, .300), (.830, .990), (.704, 1.078), (.545, 1.470), (.505, 1.525), (.440, 1.556), (-.220, 1.556), (-.220, .300)], .012)
 def DOOR2(y, z): return np.maximum(poly(y, z, [(-.220, .300), (-.220, 1.590), (-1.140, 1.590), (-1.320, 1.350), (-1.320, .300)], .05), .500 - np.hypot(y + YW, z - R))
 
 
@@ -40,22 +41,27 @@ def whole(x, y, z):
 def F(x, y, z): f = whole(x, y, z); return carve(f, WELL(x, y, z, f), .010)
 
 
-def body(h):
+def body(h, real=False):
     b = Body(F, (-2.38, 2.16, .91, .19, 1.74), h); up = lambda x, y, z: z > 1.09
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, up); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .013, up); b.mark('dark', lambda x, y, z: GRILLE(x, y, z) - .004, lambda x, y, z: (y > 1.95) & (x < .30) & near(z, .36, .98))
     b.mark('dark', lambda x, y, z: WELL(x, y, z, whole(x, y, z)) - .004); b.mark('trim', lambda x, y, z: z - .262, lambda x, y, z: z < .30)
-    b.mark('white', lambda x, y, z: poly(y, z, rrect(.255, .185, .03) + np.array((.255, .665)), 0), lambda x, y, z: (x > .6) & near(y, -.05, .55) & near(z, .40, .90))
-    L = b.line; side = lambda x, y, z: (x > .4) & near(y, -1.4, .9) & (x > .738 - .030 * ((y + .3) / 1.2) ** 2 - .130 * UP(z) - .16 * UP(z) ** 2 - .035 - .10 * step(1.46, 1.58, z)); L(lambda x, y, z: DOOR1(y, z), side); L(lambda x, y, z: DOOR2(y, z), side); L(lambda x, y, z: middle(x, y, z) - front(x, y, z), lambda x, y, z: (y > 1.05) & near(z, .4, 1.05) & near(x, .28, .62), .003)
-    L(lambda x, y, z: y - 1.075 + .10 * (x / .4) ** 2, lambda x, y, z: (z > .92) & near(y, .9, 1.12) & (x < .50)); L(lambda x, y, z: poly(x, z, [(-.40, .520), (.40, .520), (.43, 1.045), (-.43, 1.045)], .08), lambda x, y, z: (y < -1.75) & (x < .55) & near(z, .45, 1.06)); return b.done()
+    if real:
+        b.mark('hole', lambda x, y, z: np.hypot(x - .622, z - .690) - .094, lambda x, y, z: (y > 1.95) & (x > .50)); b.line(lambda x, y, z: np.maximum(np.maximum(x - .25 - .15 * step(2.02, 1.15, y), y - 2.005), 1.075 - .10 * (x / .4) ** 2 - y), lambda x, y, z: (z > .90) & near(y, .95, 2.04) & (x < .44))
+    else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.255, .185, .03) + np.array((.255, .665)), 0), lambda x, y, z: (x > .6) & near(y, -.05, .55) & near(z, .40, .90))
+    L = b.line; side = lambda x, y, z: (x > .4) & near(y, -1.4, .9) & (x > .738 - .030 * ((y + .3) / 1.2) ** 2 - .130 * UP(z) - .16 * UP(z) ** 2 - .035 - .10 * step(1.46, 1.58, z)); side = (lambda x, y, z: (x > .47) & near(y, -1.4, .9) & (SCREEN(x, y, z) > .018)) if real else side; L(lambda x, y, z: (REAL_DOOR1 if real else DOOR1)(y, z), side); L(lambda x, y, z: DOOR2(y, z), side); L(lambda x, y, z: middle(x, y, z) - front(x, y, z), lambda x, y, z: (y > 1.05) & near(z, .4, 1.05) & near(x, .28, .62), .003)
+    L(lambda x, y, z: y - 1.075 + .10 * (x / .4) ** 2, lambda x, y, z: (not real) & (z > .92) & near(y, .9, 1.12) & (x < .50)); L(lambda x, y, z: poly(x, z, [(-.40, .520), (.40, .520), (.43, 1.045), (-.43, 1.045)], .08), lambda x, y, z: (y < -1.75) & (x < .55) & near(z, .45, 1.06)); return b.done()
 
 
-def bits(add):
-    wheels4(add, XW, YW, R, W, .200, dict(dish=[(0, .34), (.36, .34), (.46, .16), (.70, .34), (.90, .26), (1, .08)], holes=(8, .72, .060, .22, 2.0, 0), nuts=5, cap=(.066, .040))); flaps(add, XW, YW, R, .115, high=.30, low=.055)
+WHEEL = dict(dish=[(0, .34), (.36, .34), (.46, .16), (.70, .34), (.90, .26), (1, .08)], holes=(8, .72, .060, .22, 2.0, 0), nuts=5, cap=(.066, .040))
+
+
+def bits(add, real=False):
+    wheels4(add, XW, YW, R, W, .200, WHEEL); flaps(add, XW, YW, R, .115, high=.30, low=.055)
     # the grille: a bright shell round nine upright bars
-    y = lambda x, z: NOSE - .16 * (x / .4) ** 2 - .10 * (z - .7); E = outline(lambda a, b: poly(a, b, GRILL, .030), (0, .69), 160); add('body/chrome', ring_tube([(a, y(a, b) + .002, b) for a, b in E], .0165, 12))
+    y = lambda x, z: NOSE - .16 * (x / .4) ** 2 - .10 * (z - .7); E = outline(lambda a, b: poly(a, b, GRILL, .030), (0, .69), 160); add('bumper_F/chrome', ring_tube([(a, y(a, b) + .002, b) for a, b in E], .0165, 12))
     for x in np.linspace(-.176, .176, 9):
-        z = np.linspace(.40, .97, 200); z = z[poly(x + 0 * z, z, GRILL, .030) < 0]; add('body/chrome', tube([(x, y(x, v) - .014, v) for v in np.linspace(z[0], z[-1], 5)], .0075, 10))
-    lamp_round(add, (.622, 2.092, .690), (.10, 1, .03), .098, deep=.10); p, n = seat(front, (.615, 2.10, .520)); lamp_round(add, p, n, .032, ring='metal', lens='white')
+        z = np.linspace(.40, .97, 200); z = z[poly(x + 0 * z, z, GRILL, .030) < 0]; add('bumper_F/chrome', tube([(x, y(x, v) - .014, v) for v in np.linspace(z[0], z[-1], 5)], .0075, 10))
+    lamp_round(add, (.622, 2.092, .690), (.10, 1, .03), .098, deep=.10, real=real); p, n = seat(front, (.615, 2.10, .520)); lamp_round(add, p, n, .032, ring='metal', lens='white', real=real)
     p, n = seat(front, (.640, 1.86, .95)); add('lamps/amber', twin(egg(p + (0, 0, .018), .024, .040, .026))); add('lamps/chrome', twin(moved(lathe([(.030, -.01), (.030, .006), (.022, .012)], (0, 0, 0), 2, 24), p)))      # its indicators sit on the wings
     for f, y_, look, z_ in ((SCREEN, .45, 1, 1.35), (REAR, -1.45, -1, 1.33)): add('body/trim', seal(cabin, outline(lambda a, b: f(a, y_, b) - .003, (0, z_), 200), y_, look, .0115))
     # the roof lamp: it lights up when the cab leads
@@ -64,12 +70,12 @@ def bits(add):
     sec = rrect(.016, .044, .014, 4)
     for s, yy, k, a, b in ((1, 2.165, 'F', .770, .800), (-1, -2.385, 'R', .640, .765)): add('bumper_%s/chrome' % k, sweep(bent([(-b, yy - s * .34, .405), (-a, yy - s * .10, .405), (0, yy + s * .025, .405), (a, yy - s * .10, .405), (b, yy - s * .34, .405)], .16, 9), sec)); add('bumper_%s/metal_dark' % k, twin(block((.36, yy - s * .06, .405), (.025, .07, .025), .004)))
     tow(add, (.30, 2.100, .300), (0, 1, 0), .055); tow(add, (-.30, -2.31, .300), (0, -1, 0), .055)
-    for yy in (-.090, -.345): add('body/chrome', twin(edge(F, [(.8, yy - .060 + d, .985) for d in np.linspace(0, .12, 6)], .009, .014)))
-    for z in (.880, 1.030): add('body/chrome', twin(moved(lathe([(.001, -.030), (.0095, -.030), (.0095, .030), (.001, .030)], (0, 0, 0), 2, 12), seat(F, (.8, -1.322, z), .003)[0])))
+    for yy, k in ((-.090, 'F'), (-.345, 'R')): add('door_%s?/chrome' % k, twin(edge(F, [(.8, yy - .060 + d, .985) for d in np.linspace(0, .12, 6)], .009, .014)))
+    for z in (.880, 1.030): add('door_R?/chrome', twin(moved(lathe([(.001, -.030), (.0095, -.030), (.0095, .030), (.001, .030)], (0, 0, 0), 2, 12), seat(F, (.8, -1.322, z), .003)[0])))
     mirror(add, (.880, .640, 1.175), (.745, .690, 1.095), (.062, .028, .078), False)
-    for x in (-.03, .46): add('body/trim', edge(F, [(x - .40 * k, .99 - .10 * k, 1.110 + .085 * k) for k in np.linspace(0, 1, 9)], .005, .010, 6))
-    for x, z, r, k in ((.600, .640, .042, 'taillamp'), (.600, .535, .030, 'amber')): p, n = seat(F, (x, -2.15, z)); lamp_round(add, p, n * (1, 1, .3), r, lens=k)
-    add('body/metal', lathe([(.030, .30), (.030, -.02), (.026, -.022), (.025, .1), (.001, .1)], (.42, -2.33, .270), 1, 24)); add('body/chrome', edge(F, [(-.055, -2.3, .90), (0, -2.32, .895), (.055, -2.3, .90)], .010, .014))
+    for x in () if real else (-.03, .46): add('wiper/trim', edge(F, [(x - .40 * k, .99 - .10 * k, 1.110 + .085 * k) for k in np.linspace(0, 1, 9)], .005, .010, 6))
+    for x, z, r, k in ((.600, .640, .042, 'taillamp'), (.600, .535, .030, 'amber')): p, n = seat(F, (x, -2.15, z)); lamp_round(add, p, n * (1, 1, .3), r, lens=k, real=real)
+    add('bumper_R/metal', lathe([(.030, .30), (.030, -.02), (.026, -.022), (.025, .1), (.001, .1)], (.42, -2.33, .270), 1, 24)); add('bootlid/chrome', edge(F, [(-.055, -2.3, .90), (0, -2.32, .895), (.055, -2.3, .90)], .010, .014))
 
 
 def steer(a, b):
