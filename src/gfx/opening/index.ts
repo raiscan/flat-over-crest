@@ -1,0 +1,69 @@
+import type { Guest, Renderer } from '../renderer.ts';
+import { Atlas } from '../atlas/index.ts';
+import { Flight, type Look } from './flight.ts';
+import { SCALE } from './score.ts';
+import { Works, worksSurface } from './works.ts';
+import { programme } from './works/index.ts';
+import { Toys } from './toys.ts';
+import { beam } from './beam.ts';
+import type { Veil } from '../veil.ts';
+import { ease } from './motion.ts';
+
+/** One visit to the table. The caller, whether a music player or a recorder, owns the clock. */
+export class Opening {
+  readonly flight: Flight;
+  private table: Atlas;
+  private scene!: Guest & { time: number; prevTime: number; frame: number };
+  private surface: ReturnType<typeof worksSurface>;
+  private works: Works[] = [];
+  private toys: Toys;
+  private shaft: Veil;
+  constructor(private r: Renderer, private look: Look = {}) {
+    this.flight = new Flight(look);
+    this.table = new Atlas(r, SCALE); this.surface = worksSurface(r); this.toys = new Toys(r); this.shaft = beam(r);
+  }
+  async build(small: boolean) {
+    const r = this.r, scene = this.scene = Object.assign(await this.table.build(small), { time: 0, prevTime: 0, frame: 0 });
+    // The garage car has no part in these reflections. Bind a real texture even on a fresh renderer.
+    const reflect = scene.onReflect;
+    scene.onReflect = p => { reflect?.(p); p.t('uCarRays', scene.maps.far).i('uCarRays2', 0, 0); };
+    for (const group of programme(this.look.work).values()) {
+      const land = new Works(r, this.surface, group, small);
+      this.works.push(land); scene.things.push(land);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    if (!small && (!this.look.work || this.look.work === 'coast')) scene.veils.push(this.shaft);
+    await this.toys.build(scene, small, this.look.work); await r.g.finishPrograms();
+    scene.veils.sort((a,b) => a.order - b.order);
+    scene.motionBlur = small || this.look.work ? 0 : .27;
+    if (this.look.work) {
+      scene.sky.sunDir = [-.43, .76, .49]; scene.sky.sunColor = [3.57, 3.36, 3.14];
+      scene.lens = null;
+    }
+  }
+  private dt = 0;
+  private render = () => this.r.render(this.dt);
+  /** On a seek, start a fresh run of temporal samples. Frame numbers are relative to black. */
+  show(t: number, dt = 1/60, cut = false) {
+    const { r, scene, flight } = this;
+    flight.at(t).set(r.view);
+    if (scene.lens) {
+      scene.lens.focus = flight.focus;
+      scene.lens.fstop = Math.min(.48, 4.7 / flight.focus);
+    }
+    if (!this.look.work) {
+      const sun = scene.sky.sunDir, a = -.91 + .45 * Math.sin(t * .21);
+      sun[0] = Math.sin(a) * .78; sun[1] = Math.sqrt(1 - .78**2); sun[2] = Math.cos(a) * .78;
+      scene.stops = t < 1.5 ? -7 + 4 * ease(t, 0, .92) : t < 94.5 ? .57 * (1 - ease(t, 1.5, 1.94)) : -12;
+    }
+    this.dt = dt;
+    scene.time = scene.prevTime = t - dt;
+    scene.frame = Math.round(t / dt) + 127;
+    for (let i = 0; i < this.works.length; i++) this.works[i].move(t, t - dt);
+    this.toys.move(t, t - dt);
+    if (cut) r.reset = true;
+    r.shadows.fresh = true;
+    r.visit(scene, this.render);
+  }
+  dispose() { for (const work of this.works) work.dispose(); this.toys.dispose(); }
+}

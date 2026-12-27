@@ -13,6 +13,7 @@ import { GROUNDS } from '../src/gfx/places.ts';
 import { compileSurface } from '../src/gfx/surface.ts';
 import { terrainSurface } from '../src/gfx/terrain.ts';
 import { Atlas } from '../src/gfx/atlas/index.ts';
+import { Opening } from '../src/gfx/opening/index.ts';
 import { World } from '../src/gfx/world.ts';
 
 const found = new Map<string, [string, string]>(); let place = '';
@@ -27,7 +28,7 @@ const gl: any = new Proxy({}, { get(_, k) {
 const canvas = { width: 1280, height: 720, getContext: () => gl, addEventListener() {}, style: {} } as unknown as HTMLCanvasElement;
 (globalThis as any).document ??= { createElement: () => canvas, addEventListener() {} }; (globalThis as any).OffscreenCanvas ??= class { constructor(public width: number, public height: number) {} getContext() { return new Proxy({}, { get: (_, k) => k === 'getImageData' ? (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'measureText' ? () => ({ width: 1 }) : () => null, set: () => true }); } };
 (globalThis as any).ImageBitmap ??= class {}; const quiet = console.warn, sorry = globalThis.fetch; console.warn = () => {}; (globalThis as any).fetch = async () => new Response('', { status: 404 }); process.on('unhandledRejection', () => {}); // no files are needed
-const world = new World(canvas), g = world.r.g; bakePrograms(g); paintPrograms(g); new Atlas(world.r); new Atlas(world.r, 12);
+const world = new World(canvas), g = world.r.g; bakePrograms(g); paintPrograms(g); new Atlas(world.r); new Opening(world.r);
 for (const [name, look] of Object.entries(GROUNDS)) { place = name; compileSurface(g, terrainSurface(look)); new Flora(g, look.defines, () => null); }
 for (const [name, look] of Object.entries(LATE)) { place = name; look.extras?.(world.r); }
 console.warn = quiet; globalThis.fetch = sorry;
