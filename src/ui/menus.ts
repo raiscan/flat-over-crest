@@ -622,7 +622,7 @@ export class GarageScreen implements Screen {
 
 /** what it is, on a controller with these signs, on the keyboard, on the screen. 'plain': somebody has shown the game a controller of their own */
 const CONTROLS: [string, (signs: PadSigns) => Child[], string, string][] = [
-  ['Steer', k => [k === 'plain' ? 'As you showed it' : 'Left stick'], 'Arrow keys or A D', 'Slide your left thumb'],
+  ['Steer \u00b7 Look aside', k => [k === 'plain' ? 'As you showed it' : 'Left stick \u00b7 Right stick'], 'Arrow keys or A D', 'Slide your left thumb'],
   ['Go', k => [k === 'plain' ? 'As you showed it' : 'Right trigger'], 'Up arrow or W', 'Right pedal'],
   ['Brake', k => [k === 'plain' ? 'As you showed it' : 'Left trigger'], 'Down arrow or S', 'Left pedal'],
   ['Handbrake', k => [padKey(k, 'hand')], 'Space', 'Handbrake button'],

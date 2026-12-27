@@ -279,6 +279,62 @@ test('bumper view clears the body and the bonnet view is above the hood on each 
   }
 });
 
+/** a camera on open land behind a car that stands there, or drives in a circle; `aside`: how far the right stick is pushed */
+function onlooker(ground = (_x: number, _z: number) => 0, stage = flatStage()) {
+  const rig = new CameraRig(stage, { height: ground, sample: (_x, _z, out) => out }, newCamera()), car = vehicleState(), DEG = 180 / Math.PI; let t = 0;
+  return { rig, car, /** to the right, in degrees */ get turned() { return -Math.atan2(rig.view.back[0], rig.view.back[2]) * DEG; }, get away() { return Math.hypot(rig.view.pos[0] - car.pos[0], rig.view.pos[2] - car.pos[2]); },
+    look(mode: Parameters<CameraRig['update']>[1], aside: number, seconds: number, back = false, rate = 120, speed = 0) {
+      let cuts = 0; for (let n = Math.max(1, Math.round(seconds * rate)); n > 0; n--) {
+        t += 1 / rate; const h = speed * t / 40; if (speed) { car.pos[0] = 40 * Math.cos(h) - 40; car.pos[2] = -40 * Math.sin(h); car.quat[1] = Math.sin(h / 2); car.quat[3] = Math.cos(h / 2); car.speed = speed; car.vel[0] = -Math.sin(h) * speed; car.vel[2] = -Math.cos(h) * speed; }
+        rig.update(car, mode, back, 0, 1 / rate, 0, 50, aside); cuts += Number(rig.view.cut);
+      } return cuts;
+    } };
+}
+
+test('looking aside from outside: the camera goes round the car, to its left to see what is on the right, and the car stays in the middle', () => {
+  for (const mode of ['chase', 'far'] as const) for (const back of [false, true]) for (const to of [1, -1]) {
+    const eye = onlooker(); eye.look(mode, 0, 1, back); const { away } = eye, { pos } = eye.rig.view, high = pos[1], ahead = back ? 180 : 0, side = back ? -1 : 1; expect(Math.abs(eye.turned)).toBeCloseTo(ahead, 4);
+    expect(eye.look(mode, to, 1.5, back)).toBe(0); expect(eye.away).toBeCloseTo(away, 3); expect(pos[1]).toBeCloseTo(high, 3); // a circle, and no cut
+    expect(pos[0]).toBeCloseTo(-side * to * Math.min(3.4, away / 2), 2); // from far behind it does not leave the road: the last part of the way only the look turns
+    const turn = (eye.turned - ahead + 540) % 360 - 180; expect(turn).toBeCloseTo(to * 30, 2);
+    const at = Math.atan2(eye.car.pos[0] - pos[0], -(eye.car.pos[2] - pos[2])) * 180 / Math.PI; expect(Math.abs((at - eye.turned + 540) % 360 - 180)).toBeLessThan(mode === 'chase' ? 0.01 : 10);
+    eye.look(mode, to / 2, 1.5, back); expect(Math.abs((eye.turned - ahead + 540) % 360 - 180)).toBeCloseTo(15, 2);
+  }
+});
+
+test('looking aside from inside: the camera stays where it is and only the look turns', () => {
+  for (const mode of ['bonnet', 'bumper', 'cockpit'] as const) for (const back of [false, true]) {
+    const eye = onlooker(); eye.look(mode, 0, 1, back); const at = [...eye.rig.view.pos], ahead = back ? 180 : 0;
+    expect(eye.look(mode, 1, 1.5, back)).toBe(0); expect([...eye.rig.view.pos]).toEqual(at); const right = (eye.turned - ahead + 540) % 360 - 180; expect(right).toBeGreaterThan(20); expect(right).toBeLessThan(30.01);
+    eye.look(mode, -1, 1.5, back); expect((eye.turned - ahead + 540) % 360 - 180).toBeCloseTo(-right, 2);
+  }
+});
+
+test('looking aside swings and comes back quickly, without a jerk, the same at any number of pictures', () => {
+  const swing = (rate: number, seconds: number, from = 0, to = 1) => { const eye = onlooker(); eye.look('chase', from, 1.5, false, rate); eye.look('chase', to, seconds, false, rate); return eye.turned; };
+  for (const [from, to] of [[0, 1], [1, 0], [-1, 1]] as const) for (const t of [0.1, 0.2, 0.3]) { const fine = swing(240, t, from, to); expect(swing(30, t, from, to)).toBeCloseTo(fine, 1); expect(swing(60, t, from, to)).toBeCloseTo(fine, 1); }
+  expect(swing(60, 0.1)).toBeGreaterThan(4); expect(swing(60, 0.4)).toBeGreaterThan(27); expect(swing(60, 0.4, 1, 0)).toBeLessThan(3);
+  const eye = onlooker(); eye.look('chase', 0, 1); let was = eye.turned, pace = 0; for (const aside of [1, -1, 0]) for (let n = 0; n < 120; n++) { eye.look('chase', aside, 1 / 120); const now = (eye.turned - was) * 120; expect(Math.abs(now - pace)).toBeLessThan(100); expect(Math.abs(eye.turned)).toBeLessThan(30.01); pace = now; was = eye.turned; }
+});
+
+test('after looking aside the view is again just what it would have been, and nothing but the driving cameras listens', () => {
+  for (const mode of ['chase', 'far', 'bonnet', 'bumper', 'cockpit'] as const) for (const back of [false, true]) {
+    const one = onlooker(), other = onlooker(); for (const [aside, seconds] of [[0, 1], [1, 0.5], [-0.6, 0.5], [0, 5]] as const) { one.look(mode, aside, seconds, back, 120, 20); other.look(mode, 0, seconds, back, 120, 20); }
+    for (const what of ['pos', 'back', 'right', 'up'] as const) one.rig.view[what].forEach((v, i) => expect(v).toBeCloseTo(other.rig.view[what][i]!, 9)); expect(one.rig.view.fov).toBe(other.rig.view.fov);
+  }
+  for (const mode of ['photo', 'intro', 'menu', 'replay', 'helicopter'] as const) { const one = onlooker(), other = onlooker(); one.look('chase', 1, 1); other.look('chase', 0, 1); one.look(mode, 1, 1); other.look(mode, 0, 1); expect(one.rig.view).toEqual(other.rig.view); }
+  // the button for the view behind still cuts, once, and keeps the turn
+  const eye = onlooker(); eye.look('chase', 1, 1.5); expect(eye.look('chase', 1, 0.1, true)).toBe(1); expect((eye.turned + 540 - 180) % 360 - 180).toBeCloseTo(30, 1); expect(eye.look('chase', 1, 0.1)).toBe(1); expect(eye.turned).toBeCloseTo(30, 1);
+  const still = [...eye.rig.view.pos]; for (const stick of [1, 0, -1]) eye.rig.update(eye.car, 'chase', false, 0, 0, 0, 50, stick); eye.rig.view.pos.forEach((v, i) => expect(v).toBeCloseTo(still[i]!, 9)); // while the picture stands still, so does the view
+});
+
+test('looking aside never ends in a bank, a tree or a high wall', () => {
+  const bank = onlooker(x => Math.max(0, -x - 1.5) * 1.6); bank.look('chase', 0, 1); for (let n = 0; n < 180; n++) { bank.look('chase', 1, 1 / 120); const [x, y] = bank.rig.view.pos; expect(y).toBeGreaterThan(Math.max(0, -x - 1.5) * 1.6 + 0.3); }
+  const wood = flatStage(); wood.colliders.circles = new Float32Array([-2.8, 4.8, 0.5, 9, 0]); const tree = onlooker(undefined, wood); tree.look('chase', 0, 1); for (let n = 0; n < 180; n++) { tree.look('chase', 1, 1 / 120); expect(Math.hypot(tree.rig.view.pos[0] + 2.8, tree.rig.view.pos[2] - 4.8)).toBeGreaterThan(0.6); }
+  const lane = flatStage(); lane.colliders.segments = new Float32Array([-1.9, 30, -1.9, -30, 0.3, 4, 2]); const wall = onlooker(undefined, lane), free = onlooker(); for (const eye of [wall, free]) eye.look('chase', 0, 1);
+  expect([...wall.rig.view.pos]).toEqual([...free.rig.view.pos]); for (let n = 0; n < 180; n++) { wall.look('chase', 1, 1 / 120); expect(wall.rig.view.pos[0]).toBeGreaterThan(-1.6); }
+});
+
 test('a wedged car is put back even when it rocks; standing still, starting and spinning on the spot are left alone', () => {
   const road = flatStage().road, dt = 1 / 120, ground = { height: () => 0, sample: (_x: number, _z: number, out: any) => out };
   const wait = (move: (t: number, car: ReturnType<typeof vehicleState>) => { throttle?: number; brake?: number }, limit = 30) => {

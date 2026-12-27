@@ -1050,7 +1050,7 @@ class Rally {
     }
     const time = paused ? 0 : replay ? dt * this.playback.speed : dt;
     rig.update(car, view, this.screen === 'drive' && this.input.lookBack && !isPhoto, this.settings.cameraShake,
-      isPhoto && foreground ? dt : replay && foreground ? dt : time, saturate(this.intro / INTRO), this.photo.focal);
+      isPhoto && foreground ? dt : replay && foreground ? dt : time, saturate(this.intro / INTRO), this.photo.focal, this.screen === 'drive' && foreground ? this.input.lookAside : 0);
     scene.dt = time;
     scene.car = car;
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
