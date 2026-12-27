@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { CIRCUITS, OPEN, RANDOM, Surface, UNFINISHED, type GroundHit } from '../../src/contracts.ts';
 import { Laps } from '../../src/game/laps.ts';
 import { Rescue, arrived, room } from '../../src/game/rescue.ts';
+import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { MEASURED, STAGES, TRACKS, createGround, generateStage, randomStage, stageById } from '../../src/stage/index.ts';
 import { makePlan } from '../../src/stage/plan.ts';
@@ -61,6 +62,17 @@ test('one fork of about half a kilometre, both ways lead home, nobody is fetched
     } expect(t).toBeLessThan(120); expect(took > 100).toBe(line === other); expect(laps.penalty).toBe(0); return t;
   });
   expect(Math.abs(times[0]! - times[1]!)).toBeLessThan(2);
+});
+test('over the dunes beside the track the help never brakes for a bend that nobody takes', () => {
+  // a good line, x and n, with the foot down from start to finish
+  const line = [[0, -1010], [17, -929], [19, -849], [21, -768], [22, -687], [14, -606], [16, -525], [14, -444], [12, -364], [6, -283], [-2, -202], [-11, -121], [-19, -40], [-27, 40], [-32, 121], [-36, 202], [-33, 283], [-30, 364], [-14, 444], [11, 525], [33, 606], [43, 687], [36, 768], [17, 849], [-3, 929], [-22, 1010], [-40, 1200]];
+  const x = (n: number) => { let i = 0; while (i < line.length - 2 && line[i + 1]![1]! < n) i++; const [a, b] = [line[i]!, line[i + 1]!], t = Math.max(0, (n - a[1]!) / (b[1]! - a[1]!)); return a[0]! + (b[0]! - a[0]!) * t; };
+  for (const level of ['medium', 'strong'] as const) {
+    const v = createVehicle({ ...stage, colliders: { circles: new Float32Array(0), segments: new Float32Array(0) } } /* stones are another matter */, ground), c = v.state; v.setAids(LEVELS[level]); v.place(0); let braked = 0, t = 0, apart = 0;
+    while (c.s < road.length && t < 90) { const [a, b, q, w] = c.quat, psi = Math.atan2(2 * (w * b + a * q), 1 - 2 * (a * a + b * b)), n = -c.pos[2] + 6 + Math.max(8, c.speed) * 0.75, want = Math.atan2(-(x(n) - c.pos[0]), n + c.pos[2]), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12;
+      v.step(1 / 120, { steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); t += 1 / 120; if (c.brake > 0.02) braked += 1 / 120; apart = Math.max(apart, Math.abs(c.d)); }
+    console.log(`${level} help over the dunes: ${t.toFixed(1)} s, up to ${apart.toFixed(0)} m beside the track, braked for ${braked.toFixed(2)} s`); expect(apart).toBeGreaterThan(60); expect(braked).toBe(0); expect(t).toBeLessThan(65);
+  }
 });
 test('both ways of the fork share one band, and from end to end there is room to roam', () => {
   for (const i of forked.slice(80, -80)) { const psi = road.psi[i]!, off = (other.x[i]! - road.x[i]!) * Math.cos(psi) - (other.z[i]! - road.z[i]!) * Math.sin(psi); expect(room(other, i, 1) + off).toBeGreaterThan(room(road, i, 1) - 12); expect(room(other, i, -1)).toBeGreaterThanOrEqual(40); }

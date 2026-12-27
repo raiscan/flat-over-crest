@@ -1288,7 +1288,7 @@ export const tuningOf = (id: CarId, fit?: Fit | Tuning): Tuning => fit && 'chass
 const marks = [0, .6, 1.3, 2, 3];
 // Bends. The car eases off from this share of the best driver's speed, over so many m/s, and brakes from that share on, over so many, at most so hard.
 // Light and medium are for emergencies only. With full help somebody careful works the pedals, so there is nothing here.
-const eases = [null, { from: 1.3, over: 6, brakeFrom: 1.5, brakeOver: 8, most: .35 }, { from: 1.02, over: 5, brakeFrom: 1.18, brakeOver: 7, most: .55 }, { from: .9, over: 4, brakeFrom: 1.05, brakeOver: 6, most: .6 }, null];
+export const eases = [null, { from: 1.3, over: 6, brakeFrom: 1.5, brakeOver: 8, most: .35 }, { from: 1.02, over: 5, brakeFrom: 1.18, brakeOver: 7, most: .55 }, { from: .9, over: 4, brakeFrom: 1.05, brakeOver: 6, most: .6 }, null];
 
 /** What the helps come to in this car. Without any said, what the computer drives with */
 export function feelOf({ chassis: b, drive: d, steering: s }: Tuning, aids: Aids | null) {

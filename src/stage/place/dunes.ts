@@ -38,7 +38,7 @@ const STONES: [x: number, n: number, many: number, spread: number][] = [[20, -55
 /** tufts of hard grass, each on a little heap of sand: x, n, radius of the field */
 const GRASS: [x: number, n: number, r: number][] = [[48, -640, 24], [-46, -330, 26], [66, 90, 28], [36, 440, 22], [-52, 700, 30], [30, 800, 22], [70, -930, 30], [-50, -900, 26], [-60, 930, 30]];
 /** the hill between the two ways of the fork: x, n, half its length, half its width, how high */
-const ISLE = [43, -92, 150, 23, 10] as const;
+const ISLE = [43, -92, 150, 25, 8] as const;
 const FORK = { from: 0, to: 0 };
 /** the old lorry: x, n, which way it looks */
 const LORRY = [-14, 512, 0.5] as const;
@@ -72,8 +72,8 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
     const n = -z, e = beyond(x, n), side = Math.abs(x);
     let h = 34 + 1.1 * N.at((n + 0.3 * x) / 78, x / 260) + 3 * N.fbm(x / 700, n / 700, 2) + 9 * smoothstep(-660, -960, n); // one starts from a rise, and sees all of it
     if (side < 420) { const fade = smoothstep(420, 170, side); for (const d of DUNES) { const o = x - d.x, t = n - d.n - d.skew * o - d.bow * (o / 100) ** 2 - 5 * N.at(x / 62, d.n); if (t > -d.up && t < d.down) h += fade * across(t, d.up, d.down) * lerp(d.low, d.high, smoothstep(d.from, d.to, Math.abs(o) + 5 * M.at(x / 40, d.n))) * (1 + 0.18 * M.at(x / 55, d.n + 9)); } }
-    // the hill in the fork: too steep for anybody in a hurry
-    { const u = (n - ISLE[1]) / ISLE[2], v = (x - ISLE[0]) / ISLE[3], r = Math.sqrt(u * u * u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.2) h += ISLE[4] * smoothstep(1.1, 0.25, r) * (1 + 0.25 * N.at(n / 60, 4.4)); }
+    // the hill in the fork: no way over it for anybody in a hurry, but nobody who strays onto its foot is thrown over
+    { const u = (n - ISLE[1]) / ISLE[2], v = (x - ISLE[0]) / ISLE[3], r = Math.sqrt(u * u * u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.4) h += ISLE[4] * smoothstep(1.25, 0.05, r) * (1 + 0.25 * N.at(n / 60, 4.4)); }
     // little heaps under the grass
     const tuft = field(GRASS, x, n, 0.25 * M.at(x / 11, n / 11)); if (tuft > 0) h += 0.42 * tuft * smoothstep(0.12, 0.5, M.at(x / 3.6 + 50, n / 3.6));
     // at the edges of the floor the dunes rise and lead everybody back; behind them they go on, one row after the other, higher and higher

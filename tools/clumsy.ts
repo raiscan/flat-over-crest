@@ -43,7 +43,7 @@ if (!one) {
   const slow = (grade: number) => [9, 11, 14, 17.5, 22, 28, 60][grade] ?? 60; // m/s that a sign asks for
   for (const level of levels) for (const [driver, foresight, reads, late, least] of [['child', 0, -1, 0.35, 0.10], ['learner', 0.4, 3, 0.3, 0.08], ['grown-up', 1, 4, 0.25, 0.06], ['gamer', 1, 4, 0.18, 0.05]] as const) {
     for (let go = 0; go < tries; go++) { const v = createVehicle(stage, ground, car, tuningFor(car, fit, args.includes('--real'))), c = v.state, events: SimEvent[] = [], rescue = new Rescue(); v.setAids(aidsOf(level)); let steer = 0, time = 0, resets = 0, hits = 0, off = 0, resetAt = 0, calm = 0; const seen: { key: number; go: boolean; brake: boolean }[] = [], where: string[] = [];
-    v.place(0); const n = Math.round(late * (1 + 0.4 * (go / tries - (go && 0.5))) / DT);
+    v.place(0); const n = Math.round(late * (1 + 0.4 * (go && (go - 0.7) / (tries - 1) - 0.5)) / DT);
     while (c.s < road.length && time < 900) {
       const at = Math.min(road.count - 1, Math.max(0, Math.round(c.s - road.s0))), speed = Math.hypot(c.vel[0], c.vel[2]), [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));
       const j = Math.min(road.count - 1, at + Math.round(Math.max(9, speed * 0.95))), want = Math.atan2(-(road.x[j] - c.pos[0]), -(road.z[j] - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * (late + 0.12) * foresight;

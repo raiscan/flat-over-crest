@@ -4,11 +4,12 @@ import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
+import { Band } from './band';
 import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
-import { bodyOf, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
+import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
 const wheel = (): WheelState => ({
@@ -41,10 +42,11 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const aside = stage.joker ? { ...stage, road: stage.joker } : null, coachAside = aside && createBot(aside,steering.easySkill,id,tuning); let turning = false;
   const ace = createBot(stage,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
   const aceAside = aside && createBot(aside,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
+  /** open country: there the help goes by where the car is going, not by the plan of the track */ const band = stage.road.wide ? new Band(stage) : null;
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
   const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
   const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);
-  let feel = feelOf(tuning,null), held = false;
+  let feel = feelOf(tuning,null), /** its share in the speed where there is no plan to follow, for the careful driver of full help too */ watch: (typeof eases)[number] = null, held = false;
   let accumulator = 0, shift = 0, splash = 0, scrape = 0, throttleCut = 0;
   let sunk = 0; // how far below the surface of a lake the wheels have gone
   let cx = 0, cy = 0, cz = 0; // centre of mass
@@ -234,18 +236,21 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
     if (!held) flick(input.steer,input.throttle,slip,events);
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
+    /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
+    const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
+    const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
     if ((feel.lane || feel.pedals) && car.gear > 0 && !input.handbrake && !held) {
       const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt);
-      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick));
+      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick))*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
       stick = lerp(stick,guide.steer,bias);
-      if (feel.pedals && speed > steering.helpSpeed) {
+      if (feel.pedals && !free && speed > steering.helpSpeed) {
         pedal = Math.min(pedal,guide.throttle);
         brake = Math.max(brake,guide.brake);
       }
     }
-    const { ease } = feel;
-    if (ease && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
-      const best = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car);
+    const ease = free ? watch : feel.ease;
+    if (ease && !(free && car.airTime) && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
+      const plan = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car), best = free ? Math.min(most/free,plan/Math.max(1e-6,1-free)) : plan;
       pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
@@ -391,7 +396,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { feel = feelOf(tuning,aids); },
+    setAids(aids) { feel = feelOf(tuning,aids); watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     mass: b.mass,
