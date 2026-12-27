@@ -137,6 +137,16 @@ test('both hands stay on the bars when the boots go flying', () => {
   }
 });
 
+test('the farther grip checks the rider’s flight when the bars turn under both hands', () => {
+  const f = new Figure('one'), left: V = [-.291, 1.149, -.188], right: V = [.311, 1.24, -.431];
+  for (let i = 0; i <= 100; i++) {
+    f.pegs(0, 1.006, .207, .14, -.59).hand(-1, ...left).hand(1, ...right).hanging(i / 100).solve();
+    expect(gap(f.grip(-1), left)).toBeLessThan(.001);
+    expect(gap(f.grip(1), right)).toBeLessThan(.001);
+  }
+  expect(f.sole(1)[2]).toBeGreaterThan(1.3);
+});
+
 test('each outfit fits its share of the model at all three distances', () => {
   const hat = new Press(0); crew(hat, 'hatch', 'rally', { headOnly: true, stripe: [.4, .4] });
   expect([...hat.nodes.keys()]).toEqual(['crew_hatch_head']);
