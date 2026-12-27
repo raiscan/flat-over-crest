@@ -104,7 +104,7 @@ export const NEED: Record<NeedId, { name: string; /** what the scrutineer says w
   guard: { name: 'Sump guard', no: 'There are stones here. They look forward to meeting your engine.', part: 'guard' },
   exhaust: { name: 'A quiet exhaust', no: 'I heard you arrive. So did my mother, in Wales.', fault: 'exhaust' },
   cage: { name: 'Roll cage', no: 'The roof is made of tin. So are biscuit boxes.', part: 'cage' },
-  harness: { name: 'Seats and harnesses', no: 'That is a sofa with a strap.', part: 'harness' },
+  harness: { name: 'Seat and harness', no: 'That is a sofa with a strap.', part: 'harness' },
   extinguisher: { name: 'Extinguisher', no: 'And what do you do if it burns? Blow?', part: 'extinguisher' },
 };
 /** the same in front of this car */

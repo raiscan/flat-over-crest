@@ -42,11 +42,12 @@ test('a swap is one deal. No free repairs, no payment for parts still needed, no
 });
 
 test('put the original engine back only when all the boost plumbing can go with it', () => {
-  const { p,m } = garage('errand'); p.strip(m,'engine');
+  const { p,m } = garage('errand');
   expect(p.change(m,'controller')).toBe(true);
   const money = p.money;
   expect(p.strip(m,'engine')).toBe(0); expect(p.money).toBe(money);
   expect(p.change(m,'controller')).toBe(true);
+  expect(p.strip(m,'engine')).toBeGreaterThan(0); expect(p.change(m,'controller')).toBe(false);
   expect(p.strip(m,'engine')).toBeGreaterThan(0); expect(p.change(m,'controller')).toBe(false);
 });
 
@@ -163,4 +164,93 @@ test('a hard map on stock pistons has a cost on the road, and the right parts he
   };
   const hot: Kit = { charger:'big',map:'kev' }, hard = run(hot), safe = run({ ...hot, forged:'forged', oil:'oil', jets:'jets', pump:'pump', radiator:'radiator', clutch:'clutch' });
   expect(hard.heat).toBeGreaterThan(safe.heat); expect(hard.ills.engine!).toBeGreaterThan(safe.ills.engine!*1.5); expect(hard.ills.clutch!).toBeGreaterThan(safe.ills.clutch!);
+});
+
+test('the Curvy already drives the rear wheels on slip and can exchange that coupling for a centre differential', () => {
+  const { p, m, open } = garage('curvy');
+  const stock = sound(m);
+  expect(stock.drive.rearShare).toBe(0);
+  expect(stock.drive.centreLock).toBeGreaterThan(0);
+  expect(p.change(m, 'shaft')).toBe(true);
+  expect(sound(m).drive.inertia).toBeLessThan(stock.drive.inertia);
+  expect(p.change(m, 'front')).toBe(false);
+  expect(p.change(m, 'four')).toBe(true);
+  expect(sound(m).drive.rearShare).toBeGreaterThan(0);
+  expect(p.change(m, 'four')).toBe(true);
+  expect(p.change(m, 'shaft')).toBe(true);
+  expect(p.change(m, 'front')).toBe(true);
+  const front = sound(open().motor!);
+  expect(front.drive.centreLock).toBe(0);
+  expect(front.chassis.mass).toBeLessThan(stock.chassis.mass);
+  expect(p.change(m, 'shaft')).toBe(false);
+});
+
+test('factory blowers can cool their charge without acquiring a wastegate or turbo lag', () => {
+  for (const id of ['sbuffo', 'moonster'] as const) {
+    const { p, m, open } = garage(id);
+    m.parts = {};
+    const plain = sound(m).drive;
+    expect(p.change(m, 'gate')).toBe(false);
+    for (const x of ['air', 'large', 'water', 'mist'] as const) {
+      expect(p.change(m, x)).toBe(true);
+      const cooled = sound(open().motor!).drive;
+      expect(cooled.torque[3]).toBeGreaterThan(plain.torque[3]);
+      expect(cooled.turboShare).toBe(0);
+      expect(p.change(m, x)).toBe(true);
+    }
+    expect(p.change(m, 'big')).toBe(true);
+    expect(p.change(m, 'water')).toBe(true);
+    expect(p.change(m, 'big')).toBe(true);
+    expect(open().motor!.kit).toEqual({ cooler: 'water' });
+  }
+});
+
+test('a prop shaft is only needed when power crosses to the other end of the car', () => {
+  for (const id of ['ladybird', 'givre', 'sbuffo', 'bousculade', 'lama', 'hedgefund'] as const) {
+    const { m, p } = garage(id);
+    expect(p.change(m, 'shaft')).toBe(false);
+    expect(p.change(m, 'four')).toBe(true);
+    expect(p.change(m, 'shaft')).toBe(true);
+    expect(p.change(m, 'four')).toBe(false);
+    expect(p.change(m, 'front')).toBe(true);
+    expect(p.change(m, 'shaft')).toBe(true);
+    expect(p.change(m, 'front')).toBe(true);
+  }
+  const { p, m } = garage('chaperone');
+  expect(p.change(m, 'shaft')).toBe(true);
+  expect(p.change(m, 'front')).toBe(false);
+});
+
+test('a diesel needs a real turbine before a wastegate, including when selling the engine step', () => {
+  for (const id of ['dripper', 'errand', 'cabbage'] as const) {
+    const { m, p } = garage(id);
+    m.parts = {};
+    expect(p.change(m, 'gate')).toBe(false);
+    expect(p.fit(m, 'engine')).toBe(true);
+    expect(p.change(m, 'gate')).toBe(false);
+    expect(p.change(m, 'air')).toBe(false);
+    expect(p.fit(m, 'engine')).toBe(true);
+    expect(p.change(m, 'gate')).toBe(true);
+    expect(p.strip(m, 'engine')).toBe(0);
+    expect(p.change(m, 'gate')).toBe(true);
+    expect(p.strip(m, 'engine')).toBeGreaterThan(0);
+    expect(p.change(m, 'small')).toBe(true);
+    expect(p.change(m, 'gate')).toBe(true);
+    expect(p.change(m, 'small')).toBe(false);
+  }
+  const { p, m } = garage('passe');
+  m.parts = {};
+  expect(p.change(m, 'gate')).toBe(true);
+});
+
+test('the old shop let a van buy three boost parts with just injectors. The owner can sell them with an empty tin', () => {
+  const { p, m, open } = garage('dripper');
+  m.parts = { engine: 1 };
+  m.kit = { gate: 'gate', controller: 'controller', cooler: 'large' };
+  p.money = 0; p.save();
+  const q = open();
+  expect(q.motor!.kit).toEqual(m.kit);
+  for (const x of ['gate', 'large', 'controller'] as const) expect(q.change(q.motor!, x)).toBe(true);
+  expect(open().money).toBe(trade('dripper','gate') + trade('dripper','large') + trade('dripper','controller'));
+  expect(open().motor!.kit).toBeUndefined();
 });

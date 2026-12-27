@@ -1,7 +1,7 @@
 /** The garage: the cars and the job card. The set-up: tyres, springs, gears, and everything that helps by wire. */
 import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../contracts.ts';
 import { suits } from '../../shared/fit.ts';
-import { ROOM } from '../../shared/privateer/cars.ts';
+import { ROOM, lineOf } from '../../shared/privateer/cars.ts';
 import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
 import { mileage, called, card, feelOf, fitOf, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, DECALS, TRIMS, colourOf } from '../../shared/privateer/paint.ts';
@@ -65,15 +65,19 @@ export function fittings(sh: Shell, m: Motor, changed: () => void, road?: StageS
   return [
     { id: 'tyres', k: 'Tyres', note: grip, v: h('span', grip === 'Wrong for this road' ? 'sig' : '', on), cls: rack ? '' : 'mild', ...(rack && free ? { turn: (d: -1 | 1) => set({ tyres: SETS[(SETS.indexOf(fit.tyres) + d + SETS.length) % SETS.length]! }) } : {}), card: () => ({ body: [title('Tyres', on), say('Each set is better than the all-rounder on its own ground, and worse on every other. They can be changed in a service park, in four minutes.'), rack ? null : need(tyres ? 'A set for every road is in the tuning shop.' : 'What it came with. Gravel tyres are in the tuning shop.')] }) },
     { id: 'springs', k: 'Springs', note: knobs ? knob(fit.springs, want?.springs ?? 0) : undefined, v: springs, cls: knobs ? '' : 'mild', ...(knobs && free ? { turn: (d: -1 | 1) => set({ springs: third(fit.springs, d) }) } : {}), card: () => ({ body: [title('Springs', springs), say('Soft ones lie down on rough roads and find grip there. Stiff ones answer at once, on tarmac.'), knobs ? null : need('These have no knobs. Coil-overs are in the tuning shop.')] }) },
-    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(m.id === 'quickmarch' ? 'Two ratios at the back. The motor in front keeps pulling through the change.' : CAR_SPEC[m.id].electric ? 'It has one gear, and that one is welded in. A shorter one is in the tuning shop.' : 'This box has one final drive. Close gears are in the tuning shop.')] }) },
+    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(m.id === 'quickmarch' ? 'Two ratios at the back. The motor in front keeps pulling through the change.' : CAR_SPEC[m.id].electric ? 'One fixed gear. A '+(lineOf(m.id).longer ? 'longer' : 'shorter')+' one is in the tuning shop.' : 'This box has one final drive. Close gears are in the tuning shop.')] }) },
   ];
 }
 /** Two pages in the glove box. Recalling one moves only the controls the car still has. */
 function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
   const { book } = sh, free = book.free(m), keys = (Object.keys(DIALS) as Dial[]).filter(k => adjustable(m,k));
+  const drag = keys.includes('wing') && !tuned(m).chassis.downforce;
+  const dialName = (k: Dial) => k === 'wing' && drag ? 'Drag' : DIALS[k][0];
   const mode = (k: Dial, n: number) => DIALS[k][n+2];
   const dials: Line[] = keys.map(k => {
-    const n = dial(m,k), [name,,,,about] = DIALS[k], value = mode(k,n);
+    const n = dial(m,k), name = dialName(k), value = mode(k,n);
+    const about = k === 'wing' && drag ? 'No downforce here. Low lets it run on the straight. High slows it sooner when you lift.' :
+      k === 'wing' && lineOf(m.id).last ? 'More downforce helps the back tyres hold on in fast bends. The extra drag costs speed on the straight.' : DIALS[k][4];
     const set = (d: -1 | 1) => { book.adjust(m,k,n+d > 1 ? -1 : n+d < -1 ? 1 : (n+d) as -1 | 0 | 1); changed(); };
     const figure = () => {
       const { drive: d, chassis: b } = tuned(m);
@@ -86,7 +90,7 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
         case 'bias': return Math.round(d.frontBias*100)+'% in front';
         case 'bars': return Math.round(b.antiRollFront/100)/10+' / '+Math.round(b.antiRollRear/100)/10+' kN/m, front and back';
         case 'damping': return Math.round(b.compression)+' / '+Math.round(b.rebound)+' Ns/m, bump and rebound';
-        case 'wing': return Math.round(b.downforce*10000/12.96)+' N down at 100 km/h';
+        case 'wing': return drag ? Math.round(b.drag*10000/12.96)+' N of drag at 100 km/h' : Math.round(b.downforce*10000/12.96)+' N down at 100 km/h';
       }
     };
     const lean = () => { const car = tuned(m); return roll(m.id,car,car,sh.ctx.settings().units==='mph'); };
@@ -105,7 +109,7 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
     const same = then && b && values(a).join() === values(b).join() && keys.every(k => dial(m,k) === dial(then,k));
     return { id:'note'+name, k:label, note:b ? values(b).join(' · ') : undefined, v:same ? 'On the car' : b ? 'Saved' : 'Blank', card:() => ({
       body:[title(label,b ? 'On the car → On the page' : 'Blank'),...(then && b ? [
-        facts([...compare(a,b),...keys.map(k => ({ k:DIALS[k][0], v:mode(k,dial(m,k)), then:mode(k,dial(then,k)) }))]),
+        facts([...compare(a,b),...keys.map(k => ({ k:dialName(k), v:mode(k,dial(m,k)), then:mode(k,dial(then,k)) }))]),
         figures(sh,m,then),say('Only the parts still on the car can be adjusted.','dim'),
       ] : [say('Write down tyres, springs, gearing and every extra setting. You can keep another set on the other page.')]),away(sh,m)],
       buttons:free ? [...(note ? [{ label:'Use '+name, act:() => set(false) }] : []),{ label:'Save here', ...(note && { sure:'Write over '+name+'?' }), act:() => set(true) }] : [],

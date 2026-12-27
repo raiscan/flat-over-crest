@@ -87,7 +87,8 @@ export class TunerPage implements Page {
     this.buttons.focus(false); clear(this.body); clear(this.centre);
     for (const el of this.bar.el.querySelectorAll('.cross-row')) toggle(el,'is-focus',el.classList.contains('is-on'));
     if (!article || !m) return;
-    const { group:g, step=0, extra:x, system:w, drawing, name, line } = article;
+    const { group:g, step=0, extra:x, system:w, drawing, name } = article;
+    let { line } = article;
     const free = sh.book.free(m), flags: Child[] = [], press: Press[] = [];
     let then: Motor | undefined, head = article.note ?? '';
     const offer = (price: number, act: () => void, label = 'Fit', reason = '') => {
@@ -146,10 +147,14 @@ export class TunerPage implements Page {
     }
     // The broken lines always belong to the car. Even on a sale the rollers run the selected part.
     const owned = article.there && then, fitted = owned ? now : trial;
+    if (g === 'engine' && step === steps(g) && !fitted.electric) line += ' The cut is at '+fitted.drive.limit.toLocaleString('en-GB')+' rpm.';
     const before = risks(m), after = risks(next);
     if (before.engine !== after.engine) flags.push(say('Engine wear ×'+before.engine.toFixed(1)+' → ×'+after.engine.toFixed(1)+(after.engine > 2 && !next.kit?.forged ? '. Try forged pistons.' : '.'),'warning'));
     else if (before.clutch !== after.clutch) flags.push(say('Clutch wear ×'+after.clutch.toFixed(1)+'.','warning'));
     const camera = x === 'lip' || x === 'oil' || x === 'radiator' ? 'nose' : view(this.bar.shelf!.id), miles = sh.ctx.settings().units === 'mph';
+    if (x === 'four' && !m.kit?.drive && !now.drive.rearShare && now.drive.centreLock) {
+      line = 'The back helps when the front slips. With a centre differential both axles pull all the time.';
+    }
     const preview = !!then && !owned && !!g && ['body','lamps','guard','cage','suspension','tyres'].includes(g);
     if (preview || this.preview) sh.show(preview ? next : null);
     this.preview = preview;

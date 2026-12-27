@@ -50,6 +50,56 @@ test('the paper and the scrutineer find their exact part, and a sale still needs
   book.change(m,'open'); page.enter('open'); expect(card()).toContain('No silencer');
 });
 
+test('the works engine card gives the actual cut before purchase and on the car', () => {
+  for (const id of ['pip', 'cricket']) {
+    const { m, page, card, book } = shop(id);
+    m.parts.engine = 2; page.enter('engine');
+    const limit = sound({ ...m, parts:{ engine:3 } }).drive.limit;
+    expect(card()).toContain(limit.toLocaleString('en-GB')+' rpm');
+    expect(book.fit(m,'engine')).toBe(true);
+    page.enter('engine');
+    expect(card()).toContain(sound(m).drive.limit.toLocaleString('en-GB')+' rpm');
+  }
+});
+
+test('a charge cooler fits an air-cooled car without needing an engine radiator', () => {
+  const { page, m, book, card } = shop('ladybird');
+  expect(book.change(m,'small')).toBe(true);
+  page.enter('large');
+  expect(card()).toContain('Large intercooler');
+  expect(card()).not.toContain('radiator');
+  expect(book.change(m,'large')).toBe(true);
+});
+
+test('a single seat takes one harness and the open cars keep their open sides after a respray', () => {
+  const { page, card } = shop('cricket');
+  page.enter('harness');
+  expect(card()).not.toMatch(/two shells|seats and harnesses/i);
+  for (const id of ['cricket', 'hedgefund', 'brolly', 'knucklebone', 'bull', 'halfstep']) {
+    const { page, card } = shop(id);
+    page.enter('body');
+    expect(card(), id).not.toMatch(/carpet|take the seats out/i);
+    page.nav('right');
+    expect(card(), id).toContain('paint job');
+    expect(card(), id).not.toMatch(/doors|windows/i);
+  }
+});
+
+test('the rack and the floor give downforce, the belly pan adds drag alone', () => {
+  for (const id of ['errand', 'moonster', 'pip', 'vesper']) {
+    const { m, setup } = shop(id), card = () => setup.el.querySelector('.pv-card')!.textContent!;
+    m.parts.body = 3; setup.enter('wing');
+    expect(card().includes('angle'), id).toBe(id === 'vesper');
+    const { downforce, drag } = sound(m).chassis;
+    setup.nav('right');
+    if (id === 'moonster') {
+      expect(sound(m).chassis.downforce).toBe(0);
+      expect(card()).toContain(Math.round(sound(m).chassis.drag*(100/3.6)**2)+' N of drag');
+    } else expect(sound(m).chassis.downforce, id).toBeGreaterThan(downforce);
+    expect(sound(m).chassis.drag, id).toBeGreaterThan(drag);
+  }
+});
+
 test('a page of settings can be compared, kept and put back from the keyboard', () => {
   const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
   setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');
@@ -102,5 +152,22 @@ test('a second press after fitting a part cannot buy the next stage', () => {
     for (let i=0; i<2; i++) if (click) el.querySelector('.pv-press')!.click(); else page.nav('ok');
     expect(m.parts.engine).toBe(1); expect(book.money).toBe(money);
     expect(el.querySelectorAll('.cross-tile').find(e => e.classList.contains('is-focus'))!.textContent).toContain('Fitted');
+  }
+});
+
+test('the electric reduction card and graph agree about speed at the same motor revs', () => {
+  for (const id of ['halfstep', 'dressrehearsal', 'twostep', 'quickmarch']) {
+    const { page, m, el, card } = shop(id);
+    page.enter('gearbox');
+    const at = (gearbox: number) => sound({ ...m, parts: { gearbox } }).drive.speeds[6];
+    const way = at(1) > at(0) ? 'Longer' : 'Shorter';
+    expect(card()).toContain(way+' reduction');
+    expect(el.querySelector('.tune-plot')!.textContent).toContain(way);
+    if (id === 'halfstep') {
+      expect(card()).toContain('less pull');
+      expect(el.querySelector('.tune-plot')!.textContent).toContain('50 → 54 mph');
+    }
+    page.nav('right');
+    expect(card()).not.toContain('loses nothing');
   }
 });

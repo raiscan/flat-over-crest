@@ -187,7 +187,7 @@ export interface HudFrame {
   gear: number;
   rpm: number;
   /** where the red band begins, and the end of the scale. Pass 0 for either and the interface works it out from the chosen car:
-   *  the first whole thousand above the limiter, with red from 600 rpm before it */
+   *  the first whole thousand above the limiter, with red from 600 rpm before it. Privateer passes the fitted limit for red. */
   rpmRedline: number;
   rpmMax: number;
   /** true while the shift light should be lit (change up now) */

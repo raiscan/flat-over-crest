@@ -6,7 +6,7 @@ The ticket has the price, miles, colour and the word of the person with the keys
 
 ## Where the money goes
 
-* The paper has the cheapest cars, a seller to haggle with and the occasional nasty surprise. A paper open when the price list changed keeps its old draw until Saturday. A handshake stands. Any other price falls if today's price is lower. A later model can take a spare column at the end after week two. An old offer or sale still belongs to the car it was made for.
+* The paper has the cheapest cars, a seller to haggle with and the occasional nasty surprise. A paper open when the price list changed keeps its old draw until Saturday. A handshake stands. Any other price falls if today's price is lower. A later model can take a spare column at the end after week two. The book keeps the whole paper, including the seller, condition, mileage and terms. It stays as printed even after the buyer gets to work on the car. Older books use their own list of models and their own clocks for the rest of the week.
 * Each maker has one or two second-hand cars for the week. The seed, week and maker decide which. The seed, week and model decide their history. The workshop puts right anything serious and declares the rest. The ticket includes four weeks of cover. A sold car stays marked sold until Saturday, even if the buyer sells it straight back.
 * Order a new car in any of the twelve body colours. The gold cars stay gold and the ice-cream van keeps its trim. A line closed for over ten years is a works rebuild to the last year's drawings, down to the last nut. Its year still says what equipment it has. Either way there are no miles, no faults, eight weeks of cover and collection today. Waiting for a ferry could cost a meeting.
 

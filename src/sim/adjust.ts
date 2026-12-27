@@ -2,11 +2,12 @@
  * never on the maker's tables. A control does nothing if the part it came with has been sold. */
 import { saturate } from '../shared/mathx';
 import { EXTRA, offered, extraPrice, trade, type Extra, type Kit, type Dial, type Extras } from '../shared/privateer/specials';
-import type { PrivateCar } from '../shared/privateer/cars';
+import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import type { Motor } from '../shared/privateer/motor';
 import type { Parts } from '../shared/privateer/parts';
 import { CHARGERS, turbine, type Drive } from './induction';
 import type { Tuning } from './tuning';
+import { ROAD } from './road';
 
 export type Equipment = Extras & { parts: Parts; id?: PrivateCar };
 export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean {
@@ -22,13 +23,23 @@ export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean
 }
 export const dial = (m: Equipment, key: Dial) => adjustable(m,key) ? m.knobs?.[key] ?? 0 : 0;
 
+// With an on-demand coupling the rear wheels only take torque when the fronts slip.
+function layout(d: Drive) {
+  return d.rearShare === 1 ? 'rear' : d.rearShare > 0 ? 'four' : d.centreLock ? 'coupled' : 'front';
+}
+
 /** Missing hardware. The part that needs it must come off before it can go back in the shed. */
-export function missingKit(kit: Kit, base: Drive, fitting?: Extra): string {
-  const charged = !!(kit.charger || base.turboShare), turbo = kit.charger ? turbine(kit.charger) : charged;
-  const front = kit.drive ? kit.drive === 'front' : !base.rearShare;
+export function missingKit(m: Motor, kit: Kit, base: Drive, fitting?: Extra): string {
+  // Between the two measured curves even the first injectors get a fraction of the
+  // works boost. That is not a turbine to bolt a wastegate to.
+  const fitted = lineOf(m.id).diesel ? !!ROAD[m.id]?.turbo?.[0] || (m.parts.engine ?? 0) >= 2 : !!base.turboShare;
+  const turbo = kit.charger ? turbine(kit.charger) : fitted;
+  const charged = turbo || kit.charger || lineOf(m.id).blower;
+  const drive = kit.drive ?? layout(base), rear = lineOf(m.id).rearEngine;
+  const sameEnd = drive === (rear ? 'rear' : 'front');
   for (const x of Object.values(kit)) {
     const req = EXTRA[x].needs;
-    const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : x === 'shaft' && front ? 'drive at the back' : '';
+    const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : x === 'shaft' && sameEnd ? rear ? 'drive at the front' : 'drive at the back' : '';
     if (lacks) return x === fitting ? 'Fit '+lacks+' first.' : 'Take off the '+EXTRA[x].name.toLowerCase()+' first.';
   }
   return '';
@@ -38,9 +49,11 @@ export function missingKit(kit: Kit, base: Drive, fitting?: Extra): string {
 export function deal(m: Motor, x: Extra, base: Drive) {
   const { socket } = EXTRA[x], was = m.kit?.[socket], remove = x === was, kit = { ...m.kit };
   if (remove) delete kit[socket]; else Object.assign(kit,{ [socket]: x });
-  const layout = base.rearShare === 0 ? 'front' : base.rearShare === 1 ? 'rear' : 'four';
+  // Older vans could buy several boost parts on injectors alone.
+  // Each must come off even while the others still lack their turbine.
+  const loose = remove && (EXTRA[x].needs || x === 'shaft');
   const need = !offered(m.id,x) ? 'No room on this one.' :
-    !remove && x === layout ? 'It already drives that way.' : missingKit(kit,base,x);
+    !remove && x === layout(base) ? 'It already drives that way.' : loose ? '' : missingKit(m,kit,base,x);
   const then = { ...m }; if (Object.keys(kit).length) then.kit = kit; else delete then.kit;
   return { then, remove, need, was, price: (remove ? 0 : extraPrice(m.id,x))-(was ? trade(m.id,was) : 0) };
 }
@@ -70,14 +83,18 @@ function breathe(d: Drive, m: Equipment & { id: PrivateCar }, k: Kit) {
     d.speeds = d.speeds.map(x => x*(d.limit+step)/d.limit);
     d.limit += step; d.resume += step; d.shiftUp += step;
   }
-  if (kind || turbo && (k.cooler || k.mist || k.anti || k.gate || k.valve || k.controller || k.flat)) {
+  const beltShare = lineOf(m.id).blower, cooling = k.cooler === 'air' ? .62 : k.cooler === 'large' ? .38 : k.cooler === 'water' ? .32 : 1;
+  const denser = (1-cooling)*.09+(k.mist ? .034 : 0);
+  if (!kind && beltShare) {
+    // The maker measured net torque with the belt turning. Only the cooler charge is extra.
+    factor += beltShare*denser;
+  } else if (kind || turbo && (k.cooler || k.mist || k.anti || k.gate || k.valve || k.controller || k.flat)) {
     const [gain,from,full,spool,fall,heat,belt] = kind ? CHARGERS[kind] : [0,0,0,d.spool,0,0,0]; // stock torque already includes the maker's hot charge
-    const cooling = k.cooler === 'air' ? .62 : k.cooler === 'large' ? .38 : k.cooler === 'water' ? .32 : 1;
-    const boost = (turbo ? dial(m,'boost')*.19+(k.gate ? .04 : 0)+(k.controller ? .03 : 0) : 0)+(1-cooling)*.09+(k.mist ? .034 : 0);
+    const boost = (turbo ? dial(m,'boost')*.19+(k.gate ? .04 : 0)+(k.controller ? .03 : 0) : 0)+denser;
     if (kind) {
       // The torque table includes the maker's boost. Allow for the work already done at full flow,
-      // but below threshold keep only the unblown engine. The lorry's belt is in its torque table.
-      const stock = m.id === 'moonster' ? .43 : d.turboShare;
+      // but below threshold keep only the unblown engine.
+      const stock = beltShare ?? d.turboShare;
       const off = (1-stock)*(kind === 'big' && stock ? .965 : 1);
       factor = (1-.57*stock)*(1+gain*(1+boost));
       d.turboShare = 1-off/factor;
@@ -113,7 +130,7 @@ export function modify(t: Tuning, m: Equipment & { id: PrivateCar }): Tuning {
   let kg = 0;
   for (const x of Object.values(k)) kg += EXTRA[x].kg;
   if (k.drive) {
-    const four = d.rearShare > 0 && d.rearShare < 1;
+    const from = layout(d), four = from === 'four' || from === 'coupled';
     kg -= EXTRA[k.drive].kg; kg += k.drive === 'four' ? (four ? 0 : 72) : four ? -28 : 16;
     d.rearShare = k.drive === 'four' ? .55 : k.drive === 'rear' ? 1 : 0;
     d.centreLock = k.drive === 'four' ? 14 : 0;
