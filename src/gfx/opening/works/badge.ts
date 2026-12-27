@@ -27,16 +27,18 @@ function cone(k: Bench, r: number) {
   k.rod([r*.22,r*.4,.05],[r*.49,r*1.13,.05],r*.068,0x512410);
 }
 
-// The backplate is a pair of wings, with the motto picked out on a separate strip.
-function wings(k: Bench, half: number) {
+// Two turned bearings hold the spindle. The motto hangs from its own strip.
+function plate(k: Bench, half: number) {
   k.board(0,-.158,-.06,2*half,.56,.094,ink,.033);
   for (const sign of [-1,1]) {
     const edge = sign*half;
-    for (let n=0; n<4; n++) {
-      const l = .36-n*.082;
-      k.board(edge+sign*(l*.5-.04),.28-.12*n,-.067,l,.092,.08,n%2 ? NICKEL : GOLD,.018);
-    }
-    k.bolt(edge-sign*.046,.124,.001,.031,GOLD);
+    k.at(edge,.121,-.062,'z',-sign*PI/2, () => {
+      k.cylinder(0,0,0,.081,.25,NICKEL,12);
+      k.cylinder(0,.046,0,.143,.13,GOLD,12);
+      k.cylinder(0,.083,0,.147,.042,BLUE,12);
+      k.cylinder(0,.21,0,.111,.066,GOLD,8);
+    });
+    for (const y of [-.064,.296]) k.bolt(edge-sign*.047,y,.001,.027,GOLD);
     k.board(0,sign*.278+.115,-.003,2*half+.02,.017,.029,GOLD,.004);
   }
   k.hinge(0,-.18,-.021,1.46,.027,BLUE);
@@ -69,7 +71,7 @@ export function badge(title: Title): Work {
       const pitch = unit*16, span = profile.reduce((a,p) => a+p.advance+pitch,0)-pitch;
       let x = -span/2;
       k.at(u,v,z,'z',0, () => {
-        frame = k.piece('badge', () => wings(k,span/2+.114));
+        frame = k.piece('badge', () => plate(k,span/2+.114));
         strip = k.piece('motto', () => motto(k));
         for (const { ch, bigO, size, advance } of profile) {
           if (ch !== ' ') {
