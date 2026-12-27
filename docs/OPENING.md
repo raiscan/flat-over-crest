@@ -94,12 +94,18 @@ For a complete cut, export `--cues`, run the [mixer](OPENING-MUSIC.md#put-it-bac
 
 ## Recording on a shared machine
 
-Use a port of your own. Run the recorder through the queue, for instance
+Start the local server on a free port and run the recorder through the queue. For the complete film with its final mix, use
 
 ```sh
-AGENT_RUN_PRIORITY=background agent-run --cores 3 --mem 1856M --vram 768M --est 16s --label "foc opening: coast" -- bun tools/opening.ts --port 5307 --work coast --from 0 --to 3 --film shots/coast.mp4
+AGENT_RUN_PRIORITY=background agent-run --priority background --cores 4 --mem 1984M --vram 1088M --est 6m --label "foc opening: film" -- bun tools/opening.ts --port 5307 --film shots/opening.mp4 --size 1920x1080 --fps 60 --sound opening.wav
 ```
 
-With the whole table, six stills at 1920 × 1080 took 8.6 seconds and peaked at 1.5 cores, 1.45 GiB of memory and 949 MiB of graphics memory. Running the visit check on the hosted game and then the offline game took 55 seconds in all, with peaks of 5.5 cores, 1.83 GiB of memory and 3 GiB of graphics memory.
+All figures below include encoding. The visit check runs first on the hosted build and then on the offline build.
 
-Measured with the first two works. Eighteen stills at 864 × 486 took 3.1 seconds, 1.2 GiB of memory and 473 MiB of graphics memory. Ten stills and three seconds of the lighthouse with sound at 1920 × 1080 and 60 fps took 12.8 seconds, 2.9 cores at peak, 1.56 GiB of memory and 414 MiB of graphics memory. These are recorder times, including JPEG and movie encoding. Check the queue's report as the table fills up.
+| Job | Elapsed | Peak cores | Peak memory | Peak graphics memory |
+|---|---:|---:|---:|---:|
+| Six stills at 1920 × 1080 | 8.6 s | 1.5 | 1.45 GiB | 949 MiB |
+| 5,760 pictures at 1920 × 1080 with sound | 4 min 11 s | 3.4 | 1.64 GiB | 941 MiB |
+| Both visit checks, up to 3440 × 1440 | 59 s | 5.4 | 1.86 GiB | 2.65 GiB |
+
+For a small copy, take every second frame of the master, starting with the first. Scale to 1280 × 720 and encode H.264 in two passes at 2,200 kbit/s. Give that copy the original stereo mix at 48 kHz and encode it as AAC at 160 kbit/s. Check that both streams start at zero and last exactly 96 seconds. The last switch is at 94.5 seconds. Both copies should be silent from there to the end.
