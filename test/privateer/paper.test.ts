@@ -44,6 +44,12 @@ test('an agreed price below what the later paper would take belongs to the older
   const p = reader(older).open();
   expect(p.ads.map(a => a.motor.id)).toEqual(['pip', 'dado', 'tarn', 'pip']); expect(p.ads[1]).toMatchObject({ ask: 2625, firm: true, seen: true });
 });
+// The same version again. Every price fits both papers, but the diary says which car was looked at.
+const looked = "{\"on\":true,\"begun\":true,\"seed\":155,\"week\":12,\"money\":14650,\"motors\":[],\"chosen\":0,\"done\":[],\"fine\":[],\"marks\":{},\"signed\":{},\"best\":{},\"won\":{},\"sums\":{\"cars\":-350},\"album\":{},\"news\":\"\",\"diary\":[{\"week\":12,\"text\":\"An hour under a 2024 Maypole Twostep, with a torch.\",\"sum\":-350,\"left\":14650}],\"reach\":500,\"sale\":[],\"ads\":[{\"ask\":390},{\"ask\":2850},{\"ask\":155},{\"ask\":12900,\"seen\":true,\"firm\":true}],\"event\":null}";
+test('when both papers fit, an inspected car is the one in the diary', () => {
+  const p = reader(looked).open();
+  expect(p.ads.map(a => a.motor.id)).toEqual(['pip', 'vesper', 'pip', 'twostep']); expect(p.ads[3]).toMatchObject({ ask: 12900, firm: true, seen: true });
+});
 test('a price agreed between the fair prices and the first dealer stays with its Pip', () => {
   const { open } = reader(fair), p = open();
   expect(p.ads.map(a => [a.motor.id, a.ask])).toEqual([['errand', 575], ['bock', 14500], ['pip', 230], ['bogey', 2450], ['twostep', 12800], ['pip', 425]]);
