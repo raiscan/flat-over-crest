@@ -11,6 +11,17 @@ function shelf() {
   return { map, store };
 }
 
+test('a seven-machine save keeps every key and time and leaves only the board covered', () => {
+  const { map, store } = shelf(), old = SHED.filter(id => id !== 'piggyback' && id !== 'runnerbean');
+  const text = JSON.stringify({ v: 1, cars: old, last: 'vesper', tried: ['royal'], knocks: 30, splashes: 5, times: { 'royal:glen-1': 74 } });
+  map.set('foc.v1.shed', text);
+  const a = new Shed(store);
+  expect(SHED.filter(id => !a.has(id))).toEqual(['piggyback']); expect(a.tried('royal')).toBe(true);
+  expect(map.get('foc.v1.shed')).toBe(text); expect(a.open('all')).toBe(true);
+  expect(JSON.parse(map.get('foc.v1.shed')!).times).toEqual({ 'royal:glen-1': 74 });
+  expect(new Shed(store).has('piggyback')).toBe(true);
+});
+
 test('two windows share the keys, the fence posts and the fastest time of each machine', () => {
   const { map, store } = shelf(), a = new Shed(store), b = new Shed(store);
   expect(SHED.filter(c => a.has(c))).toEqual(['runnerbean']); expect(map.size).toBe(0);

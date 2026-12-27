@@ -18,15 +18,15 @@ function game(saved?: Shed, car: Settings['car'] = 'vesper') {
   return { root, ui, shed, purse, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
 }
 
-test('seven at the end of the row, with keys instead of prices and no set-up to buy', () => {
+test('eight at the end of the row, with keys instead of prices and no set-up to buy', () => {
   const { root, ui, shed, car, press } = game(); ui.go('garage');
-  const marks = () => root.querySelectorAll('.foc-mark').slice(-7), rows = () => root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
-  for (let i = 0; i < 7; i++) {
+  const marks = () => root.querySelectorAll('.foc-mark').slice(-SHED.length), rows = () => root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
+  for (let i = 0; i < SHED.length; i++) {
     marks()[i]!.click(); expect(car()).toBe(SHED[i]!); expect(rows()).not.toContain('Buy this car'); expect(rows()).not.toContain('Set up the car');
     expect(rows().includes('Cheat')).toBe(i > 0);
   }
-  press('down', 'ok'); expect(shed.has('sidekick')).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
-  marks()[1]!.click(); press('back'); expect(car()).toBe('sidekick'); expect(shed.has('royal')).toBe(false); ui.dispose();
+  press('down', 'ok'); expect(shed.has('piggyback')).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
+  marks()[1]!.click(); press('back'); expect(car()).toBe('piggyback'); expect(shed.has('royal')).toBe(false); ui.dispose();
 });
 
 test('one door from Ready, one press beside a deed, a second press to take the car', () => {
@@ -49,7 +49,7 @@ test('the last owned ordinary car still stands in at the shop after closing the 
   again.ui.go('menu'); expect(again.car()).toBe('runnerbean'); again.shed.reset(); again.ui.dispose();
 });
 
-test('button or directions for all seven, also when sitting on a paint row', () => {
+test('button or directions for all eight, also when sitting on a paint row', () => {
   for (const door of ['shed', 'garage'] as const) {
     const { ui, shed, root } = game(); ui.go(door);
     if (door === 'shed') root.querySelector('.all')!.click();
@@ -58,22 +58,25 @@ test('button or directions for all seven, also when sitting on a paint row', () 
   }
 });
 
-test('the last tile takes all seven, then up and down stay in their column', () => {
+test('the last tile takes all eight, then up and down stay in their column', () => {
   const { ui, root, shed, press } = game(); ui.go('shed');
   const focus = () => root.querySelector('.shelf .is-focus')!;
-  press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('ok');
+  press('right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
+  press('up'); expect(focus().dataset.car).toBe('piggyback');
+  press('down', 'down'); expect(focus().dataset.car).toBe('royal');
+  press('left', 'left'); expect(focus().textContent).toContain('Cheat: all of them'); press('ok');
   expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');
-  press('up'); expect(focus().dataset.car).toBe('margherita');
+  press('up'); expect(focus().dataset.car).toBe('piggyback');
   press('down'); expect(focus().dataset.car).toBe('royal');
   press('left', 'up'); expect(focus().dataset.car).toBe('sidekick');
   press('down'); expect(focus().dataset.car).toBe('runnerbean'); ui.dispose();
 });
 
-test('the two little bikes have numbers and paint, and no stickers', () => {
+test('the solo bikes and board have numbers and paint, and no stickers', () => {
   const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
-  for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-7).entries()) {
+  for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-SHED.length).entries()) {
     dot.click(); const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
-    expect(rows.includes('Stickers')).toBe(i !== 4 && i !== 5); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
+    expect(rows.includes('Stickers')).toBe(i !== 4 && i !== 5 && i !== 7); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
 });

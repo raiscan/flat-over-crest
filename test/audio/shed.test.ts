@@ -21,7 +21,7 @@ test('two singles fire every other turn, the scooter every turn and the tank thr
   }
 });
 
-test('none of the seven share a voice, even at the same revs', () => {
+test('none of the eight share a voice, even at the same revs', () => {
   for (const a of SHED) for (const b of SHED) if (a < b) expect(apart(a, b), a + ' ' + b).toBeGreaterThan(7);
 });
 

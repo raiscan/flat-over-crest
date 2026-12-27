@@ -48,7 +48,7 @@ export const SHED_CSS = css`
 .foc-garage .show.fun .name { font-size: 102u; }
 .foc-garage .show.fun .get { font-size: 31u; max-width: 710u; }
 .foc-garage .show.fun .get .foc-ico { width: 30u; height: 30u; flex: none; color: var(--sig); }
-.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 622u; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 16u; }
+.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 622u; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 14u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
 .foc-shed .picture .foc-trick-pic { width: 92u; height: 92u; }
@@ -57,8 +57,9 @@ export const SHED_CSS = css`
 .foc-shed .tile .foc-ico { display: none; position: absolute; top: 12u; right: 12u; width: 26u; height: 26u; }
 .foc-shed .locked .picture { filter: grayscale(1) brightness(.44); }
 .foc-shed .locked .foc-ico { display: block; }
-.foc-shed .tile.all { background: rgba(65,46,11,.9); color: var(--sig); }
-.foc-shed .tile.all .foc-trick-pic { margin-bottom: 30u; width: 86u; height: 86u; }
+.foc-shed .tile.all { grid-column: span 2; flex-direction: row; gap: 14u; background: rgba(65,46,11,.9); color: var(--sig); }
+.foc-shed .tile.all b { position: static; }
+.foc-shed .tile.all .foc-trick-pic { width: 44u; height: 44u; }
 .foc-shed .tile:hover { background: rgba(55,59,61,.94); }
 .foc-shed .tile.is-focus { border-color: transparent; outline: 5u solid var(--sig); transform: scale(1.015); color: var(--sig); }
 .foc-shed .tile.is-focus .picture, .foc-take .foc-trick-pic { color: var(--ink); }
@@ -155,7 +156,7 @@ export function shedResult(d: ResultsData): HTMLElement {
     h('p', '', 'Just for fun. The record book never hears of this.'));
 }
 
-// ------------------------------------------------------------------------------------------------ seven little drawings
+// ------------------------------------------------------------------------------------------------ little drawings
 
 export function trickPic(id: ShedCar | 'door' | 'wink'): SVGSVGElement {
   const white = 'currentColor', dark = '#151718', yellow = '#ffbb1b', red = '#fa5545';
@@ -242,7 +243,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'fishtank': return `Knock down ${KNOCKS} things. Fences count.  ·  ${shed.knocks}/${KNOCKS}`;
     case 'puddle': return `Splash through water five times.  ·  ${shed.splashes}/${SPLASHES}`;
     case 'margherita': return 'Finish a road in under thirty minutes.';
-    case 'piggyback': return 'Toot the horn ten times in one run in a car.';
+    case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
   }
 }
@@ -259,7 +260,7 @@ export function showDoor(ctx: Ctx, el: HTMLElement, on = true): void {
 /** A glimpse under a sheet changes neither the driver's car nor the entry sent to the other player. */
 export class ShedScreen implements Screen {
   readonly el: HTMLElement;
-  private i = 0; private tiles: HTMLElement[];
+  private i = 0; private column = 0; private tiles: HTMLElement[];
   private prompts: Prompts;
   private plate = h('div', 'foc-machine foc-shadow');
   private line = h('div', 'clue');
@@ -289,12 +290,13 @@ export class ShedScreen implements Screen {
     this.all.style.display = full ? 'none' : ''; const n = SHED.length + Number(!full);
     if (sound && i !== this.i) ctx.host.sound('move');
     this.i = (i + n) % n;
+    if (this.i < SHED.length) this.column = this.i % 2;
     this.tiles.forEach((el, k) => { toggle(el, 'is-focus', k === this.i); toggle(el, 'locked', !this.mine(SHED[k]!)); });
     const id = SHED[this.i], all = !id, mine = id && this.mine(id);
     toggle(this.all, 'is-focus', all);
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
-      this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All seven'));
+      this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All eight'));
       add(this.line, [trickPic('wink'), 'Off with the sheets.']); this.button.textContent = 'Cheat: all of them'; return;
     }
     ctx.host.machine?.(id);
@@ -319,9 +321,12 @@ export class ShedScreen implements Screen {
   nav(input: NavInput): void {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') {
-      const first = this.i % 2, last = this.tiles.length - Number(this.all.style.display === 'none');
-      const bottom = last - (last - first) % 2, next = this.i + (input === 'up' ? -2 : 2);
-      this.focus(next < first ? bottom : next > bottom ? first : next);
+      // The cheat fills both columns. Leave it by the column we came down.
+      const n = this.tiles.length, up = input === 'up', top = this.column, bottom = n - 2 + top;
+      const next = this.i + (up ? -2 : 2);
+      if (this.i === n) this.focus(up ? bottom : top);
+      else if (next < 0 || next >= n) this.focus(this.all.style.display === 'none' ? up ? bottom : top : n);
+      else this.focus(next);
     } else if (input === 'tabR') this.ctx.host.honk?.('own');
     else if (input === 'ok' || input === 'start') this.take();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

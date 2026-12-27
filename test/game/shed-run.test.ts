@@ -140,7 +140,7 @@ test('the blue van stands apart from the race, falls once, and leaves the key wi
 });
 
 test('even winning over and over teaches the other drivers nothing', () => {
-  expect(mercy.mock.calls.length).toBe(14); expect(temper.mock.calls.length).toBe(28);
+  expect(mercy.mock.calls.length).toBe(2 * SHED.length); expect(temper.mock.calls.length).toBe(4 * SHED.length);
   for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
   for (const [, beaten, form] of temper.mock.calls) expect([beaten, form]).toEqual([0, null]);
 });
@@ -176,7 +176,7 @@ test('the reel keeps the landing place of each pizza when winding back and forth
   menus.nav('back'); host.quit();
 });
 
-test('all seven still see the wrong way sign and can reset while the horn picture is up', async () => {
+test('all eight still see the wrong way sign and can reset while the horn picture is up', async () => {
   game.shed.open('all');
   for (const car of SHED) {
     game.settings({ car }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); game.teleport(150);
@@ -205,9 +205,25 @@ test('from the menu to the shed, a nap and a fish, the finish and the replay, wi
   expect(game.state.screen).toBe('results'); expect(book()).toEqual(before); host.quit();
 });
 
-test('all seven words work without an extra press, even the P in mop', () => {
+test('ten actual horn presses in one ordinary run, even short taps, one per hold', async () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); await game.start('glen-1'); game.drive(null);
+  const tap = () => { type('b'); pictures(1); };
+  tap(); game.skipCountdown(); pictures(1); expect(game.shed.counts.get('toots')).toBeUndefined();
+  for (let i = 0; i < 8; i++) tap();
+  expect(game.shed.counts.get('toots')).toBe(8);
+  menus.nav('start'); host.retry(); await driving(); game.skipCountdown(); game.drive(null); pictures(2);
+  for (let i = 0; i < 8; i++) tap();
+  keyboard.dispatchEvent(Object.assign(new Event('keydown'), { key: 'b', code: 'KeyB' })); pictures(28);
+  keyboard.dispatchEvent(Object.assign(new Event('keyup'), { key: 'b', code: 'KeyB' })); pictures(1);
+  expect(game.shed.counts.get('toots')).toBe(9); expect(game.shed.has('piggyback')).toBe(false);
+  type('l'); pictures(1); expect(game.shed.has('piggyback')).toBe(false);
+  menus.touch.hornTap = true; pictures(3); expect(game.shed.has('piggyback')).toBe(true);
+  game.finish(); expect(result.found).toContain('piggyback'); host.quit();
+});
+
+test('all eight words work without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
-  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot'].entries()) {
+  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot', 'oink'].entries()) {
     type(word); expect(game.state.screen).toBe('shed'); expect(game.shed.has(SHED[i])).toBe(true);
     expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
   }
