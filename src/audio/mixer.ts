@@ -63,6 +63,7 @@ const carSound: Record<CarId, CarSound> = {
   passe: { cabinHz: 1300, cabinTail: 0.78, tail: 1.05, body: 1.16, outsideHz: 6030, lever: 1.08 },
   chaperone: { cabinHz: 1980, cabinTail: 0.64, tail: 1.03, body: 1.08, outsideHz: 8050, free: true, lever: 1.18 },
   flatpack: { cabinHz: 1180, cabinTail: 0.72, tail: 1.06, body: 0.98, outsideHz: 6600, lever: 0.92 },
+  snowbun: { cabinHz: 1630, cabinTail: 0.951, tail: 1.104, body: 1.09, outsideHz: 7120, free: true, lever: 1.18 },
   boxroom: { cabinHz: 1330, cabinTail: .875, tail: 1.17, body: 1.139, outsideHz: 8310, lever: 1.23 },
   cricket: { cabinHz: 7000, cabinTail: 0.8, tail: 0.92, body: 1, outsideHz: 10500, free: true, ground: 1.15, lever: 1.35 },
   turnip: { cabinHz: 2000, cabinTail: 0.68, tail: 0.96, body: 1.1, outsideHz: 8200, lever: 1.2 },

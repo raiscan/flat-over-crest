@@ -326,6 +326,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.66, intake: 0.6, jitter: 95, roughness: 0.13, loadMs: 12, mesh: 0.85, bass: 0.36,
     edge: 0.3, shrink: 0.3, whistle: [300, 1480, 0.046, 280, 640], valve: [1.35, 1180, 0.42], pops: [[0.45, 0.06], [0.3, 0.2]], bang: 0.6, level: 0.92,
   },
+  snowbun: {
+    cylinders: 4, runners: [1.7, .73, 1.51, .67], transmission: [.76, 1.22, .84, 1.17],
+    pulseMs: 6.32, pressureScale: .934, riseMs: .245, decayMs: 1.39, reboundMs: 2.21, pipeMs: 6.37, shellMs: 2.12,
+    pipeReflect: .63, collectorDamping: .76, intake: .92, jitter: 171, roughness: .216, loadMs: 12.94, spoolMs: 96, turbos: 0,
+    mesh: 1.19, bass: .081, edge: .33, shrink: .197, rattle: 2.41, howl: [273, 132, .61, .223],
+    pops: [[.28, .038], [.17, .223]], crack: .267, level: .764,
+  },
   // A big four with a slow turbo and a long plain exhaust under the boot.
   boxroom: {
     ...vesper, runners: [1.15, 1.62, 1.74, 1.58], transmission: [.671, 1.32, 1.269, .73],

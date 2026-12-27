@@ -131,3 +131,17 @@ def race(car, ribbon, lettering, roundel):
         roof(.686, .332)
         sign(-1.688, 0, 'Saetta', 153)
         sign(1.914, 0, 'VELLUTO', 161, italic, boot)
+
+    if car == 'snowbun':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            belt = [(-2.123, .737), (-1.39, .868), (-.677, .769), (.272, .713), (1.38, .712), (2.33, .412)]
+            ribbon(door, belt, .14, 1)
+            ribbon(door, [(z, y - .093) for z, y in belt], .023, 2)
+            panel(-.278, .563, .248)
+            lettering(door(1.11, .724), 'KANEL', 63, ink, bold, rim=3)
+            lettering(door(-1.314, .749), 'M J Ö L', 44, ivory, bold, rim=2, outside=ink)
+            stripe([(-2.201, .214), (2.369, .146)], .112, 1)
+            stripe([(-2.201, .308), (2.369, .234)], .033, 2)
+        roof(.462, .236)
+        sign(-1.444, 0, 'Norrbo', 111)
+        sign(1.968, 0, 'KANEL', 86, bold, boot)

@@ -150,6 +150,24 @@ describe('on the road', () => {
       expect(sound(heavy).chassis.yawInertia).toBeGreaterThan(2 * sound(light).chassis.yawInertia);
     }
   });
+  test('the old two-door rolls into the corner and the back steps out under power', () => {
+    const { stage, ground } = fixture();
+    for (const parts of [{}, FULL]) {
+      const turn = (id: 'snowbun' | 'highc', throttle = .38) => {
+        const v = createVehicle(stage, ground, id, sound(build(id, parts)));
+        v.place(0, 0, true, 17); v.setAids(null);
+        for (let i = 0; i < 42; i++) v.step(1 / 60, { ...go, throttle: .38, steer: .24 }, []);
+        const roll = Math.abs(v.state.quat[2]);
+        for (let i = 0; i < 36; i++) v.step(1 / 60, { ...go, throttle, steer: .24 }, []);
+        const rear = v.state.wheels.slice(2).reduce((n, w) => n + Math.abs(w.slipLat), 0);
+        return { roll, rear };
+      };
+      const steady = turn('snowbun');
+      expect(steady.roll).toBeGreaterThan(turn('highc').roll * 1.5);
+      expect(turn('snowbun', 1).rear).toBeGreaterThan(steady.rear * 1.25);
+      expect(sound(build('snowbun', parts)).drive.rearShare).toBe(1);
+    }
+  });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {
     for (const parts of [{}, { engine: 2 }, FULL]) {
       const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();
