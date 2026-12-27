@@ -2,7 +2,7 @@
  * never on the maker's tables. A control does nothing if the part it came with has been sold. */
 import { saturate } from '../shared/mathx';
 import { EXTRA, offered, extraPrice, trade, type Extra, type Kit, type Dial, type Extras } from '../shared/privateer/specials';
-import type { PrivateCar } from '../shared/privateer/cars';
+import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import type { Motor } from '../shared/privateer/motor';
 import type { Parts } from '../shared/privateer/parts';
 import { CHARGERS, turbine, type Drive } from './induction';
@@ -28,8 +28,9 @@ function layout(d: Drive) {
 }
 
 /** Missing hardware. The part that needs it must come off before it can go back in the shed. */
-export function missingKit(kit: Kit, base: Drive, fitting?: Extra): string {
-  const charged = !!(kit.charger || base.turboShare), turbo = kit.charger ? turbine(kit.charger) : charged;
+export function missingKit(m: Motor, kit: Kit, base: Drive, fitting?: Extra): string {
+  const turbo = kit.charger ? turbine(kit.charger) : !!base.turboShare;
+  const charged = turbo || kit.charger || lineOf(m.id).blower;
   const front = (kit.drive ?? layout(base)) === 'front';
   for (const x of Object.values(kit)) {
     const req = EXTRA[x].needs;
@@ -44,7 +45,7 @@ export function deal(m: Motor, x: Extra, base: Drive) {
   const { socket } = EXTRA[x], was = m.kit?.[socket], remove = x === was, kit = { ...m.kit };
   if (remove) delete kit[socket]; else Object.assign(kit,{ [socket]: x });
   const need = !offered(m.id,x) ? 'No room on this one.' :
-    !remove && x === layout(base) ? 'It already drives that way.' : missingKit(kit,base,x);
+    !remove && x === layout(base) ? 'It already drives that way.' : missingKit(m,kit,base,x);
   const then = { ...m }; if (Object.keys(kit).length) then.kit = kit; else delete then.kit;
   return { then, remove, need, was, price: (remove ? 0 : extraPrice(m.id,x))-(was ? trade(m.id,was) : 0) };
 }
@@ -74,14 +75,18 @@ function breathe(d: Drive, m: Equipment & { id: PrivateCar }, k: Kit) {
     d.speeds = d.speeds.map(x => x*(d.limit+step)/d.limit);
     d.limit += step; d.resume += step; d.shiftUp += step;
   }
-  if (kind || turbo && (k.cooler || k.mist || k.anti || k.gate || k.valve || k.controller || k.flat)) {
+  const beltShare = lineOf(m.id).blower, cooling = k.cooler === 'air' ? .62 : k.cooler === 'large' ? .38 : k.cooler === 'water' ? .32 : 1;
+  const denser = (1-cooling)*.09+(k.mist ? .034 : 0);
+  if (!kind && beltShare) {
+    // The maker measured net torque with the belt turning. Only the cooler charge is extra.
+    factor += beltShare*denser;
+  } else if (kind || turbo && (k.cooler || k.mist || k.anti || k.gate || k.valve || k.controller || k.flat)) {
     const [gain,from,full,spool,fall,heat,belt] = kind ? CHARGERS[kind] : [0,0,0,d.spool,0,0,0]; // stock torque already includes the maker's hot charge
-    const cooling = k.cooler === 'air' ? .62 : k.cooler === 'large' ? .38 : k.cooler === 'water' ? .32 : 1;
-    const boost = (turbo ? dial(m,'boost')*.19+(k.gate ? .04 : 0)+(k.controller ? .03 : 0) : 0)+(1-cooling)*.09+(k.mist ? .034 : 0);
+    const boost = (turbo ? dial(m,'boost')*.19+(k.gate ? .04 : 0)+(k.controller ? .03 : 0) : 0)+denser;
     if (kind) {
       // The torque table includes the maker's boost. Allow for the work already done at full flow,
-      // but below threshold keep only the unblown engine. The lorry's belt is in its torque table.
-      const stock = m.id === 'moonster' ? .43 : d.turboShare;
+      // but below threshold keep only the unblown engine.
+      const stock = beltShare ?? d.turboShare;
       const off = (1-stock)*(kind === 'big' && stock ? .965 : 1);
       factor = (1-.57*stock)*(1+gain*(1+boost));
       d.turboShare = 1-off/factor;

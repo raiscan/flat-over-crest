@@ -20,6 +20,7 @@ export interface Line {
   /** made for the track, with none of the help that came as standard on the road */ unassisted?: true;
   /** no water jacket or radiator */ airCooled?: true;
   /** an open side, even where the race number hangs on a panel */ doorless?: true;
+  /** fraction of the factory torque due to a belt-driven blower */ blower?: number;
   /** a diesel has no spark plugs to get wet */ diesel?: true;
   /** the works reduction gives the motor more road speed for the same revs */ longer?: true;
   /** the road car came on high-grip summer tyres */ sportsTyres?: true;
@@ -59,7 +60,7 @@ export const LINES: Record<PrivateCar, Line> = {
   bock: { years: [1984, 1986], price: 11500, dear: 1.15, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
   luggage: { years: [1994, 1995], price: 8900, dear: 1.13, kg: 1745, kw: 232, shift: 0.31, grade: 2, spots: 0, said: 'Two keys and a set of roof bars.' },
   lama: { years: [1973, 1978], price: 4400, dear: 0.95, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
-  sbuffo: { years: [1982, 1983], price: 3500, dear: 0.77, kg: 1320, kw: 153, shift: 0.39, grade: 2, often: 0.61, pod: 'lamp_pod', said: 'The engine cover takes two of us.' },
+  sbuffo: { blower: .39, years: [1982, 1983], price: 3500, dear: 0.77, kg: 1320, kw: 153, shift: 0.39, grade: 2, often: 0.61, pod: 'lamp_pod', said: 'The engine cover takes two of us.' },
   baram: { years: [2020, 2024], price: 12500, dear: 1.3, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dressrehearsal: { years: [2024, 2025], price: 13500, dear: 1.29, kg: 2350, kw: 478, shift: 0, grade: 2, often: .48, spots: 0, said: '84 kWh. The second set of tyres went on in April.' },
   dorata: { years: [1990, 1996], price: 44000, dear: 1.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, sportsTyres: true, often: 0.4 },
@@ -82,7 +83,7 @@ export const LINES: Record<PrivateCar, Line> = {
   turnip: { years: [1990, 1998], price: 1400, dear: 0.7, kg: 880, kw: 40, shift: 0.42, grade: 0, last: FLOOR, said: 'One owner. One field.' },
   ladybird: { years: [1970, 1979], price: 2600, dear: 1.05, kg: 985, kw: 37, shift: 0.45, grade: 0, airCooled: true, last: FLOOR, said: 'Starts by ear. You have to stand round the back.' },
   cabbage: { years: [1989, 1997], price: 600, dear: 0.5, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },
-  moonster: { years: [1998, 2002], price: 14700, dear: 1.45, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
+  moonster: { blower: .43, years: [1998, 2002], price: 14700, dear: 1.45, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
   snowbun: { years: [1962, 1965], price: 600, dear: 0.3, kg: 1130, kw: 67, shift: 0.464, grade: 1, often: 0.96, pod: 'lamp_pod', last: FLOOR, spots: 3, said: 'Two dents. One on each side.' },
   feedbag: { years: [1982, 1985], price: 600, dear: 0.3, kg: 1070, kw: 50, shift: 0.466, grade: 0, pod: 'lamp_pod', spots: 2, said: 'Two coats of paint. The other one is blue.' },
 };
