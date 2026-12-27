@@ -152,6 +152,7 @@ class Rally {
   };
   private readonly audioPos = [0, 0, 0];
   private trip = 0;
+  private readonly opponent: RivalFrame[] = [];
   private dials?: RaceInfo['dials'];
   private topGear = 6; private up = 7000;
   private readonly hud: HudFrame = {
@@ -651,7 +652,7 @@ class Rally {
     this.hud.rpmMax = (Math.floor(limit / 1000) + 1) * 1000;
     const t = this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal);
     this.topGear = t.drive.speeds.length - 1; this.up = t.drive.shiftUp;
-    this.dials = { car: this.motor?.id ?? this.activeCar, top: t.drive.speeds[this.topGear], high: this.hud.rpmMax, red: this.hud.rpmRedline,
+    this.dials = { car: this.motor?.id ?? this.activeCar, year: this.motor?.year, top: t.drive.speeds[this.topGear], high: this.hud.rpmMax, red: this.hud.rpmRedline,
       blown: !!t.drive.turboShare, night: AIRS[this.current!.stage.spec.look].lamps >= .9, out: t.electric ? kilowatts(t) : 0, back: t.electric ? t.electric.chargePower / 1000 : 0 };
     car.setAids(this.aids);
     car.setAutoGears(this.settings.autoGears);
@@ -711,7 +712,8 @@ class Rally {
     this.vehicle!.setHeld(true);
     this.syncPose();
     this.audio.music('none');
-    this.ui.stageReady({ spec: stage.spec, dials: this.dials, preview, notes: stage.notes, record: this.record, ghost: !!this.ghost, rival: !!this.duel?.racing, against: this.foe?.who.name });
+    const roads = { road: stage.road, once: stage.once, joker: stage.joker };
+    this.ui.stageReady({ spec: stage.spec, roads, dials: this.dials, preview, notes: stage.notes, record: this.record, ghost: !!this.ghost, rival: !!this.duel?.racing, against: this.foe?.who.name });
     this.ui.go('drive');
     if (this.against && !this.foe) this.ui.toast(`${this.against.name} is stuck in traffic. You drive alone.`);
     this.greeting = this.welcome.words(id, stage.spec.place);
@@ -1086,7 +1088,11 @@ class Rally {
     const car = this.pictured, h = this.hud;
     const displayTime = this.phase === 'running' ? Math.max(0, this.clock - STEP + this.accumulator) : 0;
     h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.fan = car.fan; h.kw = car.power === undefined ? undefined : this.vehicle!.gauges?.kw; h.cockpit = this.mode === 'cockpit'; h.trip = this.trip;
-    h.pose = car; h.aids = this.vehicle!.gauges; h.strain = this.owned?.strain; h.lamps = this.scene.lights.head; h.others = this.field?.drivers;
+    h.pose = car; h.aids = this.vehicle!.gauges; h.strain = this.owned?.strain; h.lamps = this.scene.lights.head;
+    h.others = this.field?.drivers;
+    if (!this.field && this.scene.rival) {
+      this.opponent[0] = this.scene.rival; h.others = this.opponent;
+    }
     h.shiftLight = car.power === undefined && car.gear > 0 && car.gear < this.topGear && !car.shifting && car.rpm >= this.up;
     h.s = car.s; h.time = displayTime; h.race = this.field && this.laps ? this.race : null; if (h.race && this.field && this.laps) { const { race, laps } = this; race.place = this.field.place(car.s); race.of = this.field.drivers.length + 1; race.lap = laps.lap; race.laps = laps.of; race.joker = laps.jokers > 0; }
     h.countdown = this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;

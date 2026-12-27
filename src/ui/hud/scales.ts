@@ -14,6 +14,14 @@ export type Satnav = keyof typeof SATNAV;
 // The year of the design, even if this particular one was still being made a decade later.
 const special = { midge: 2022, gale: 2020, peregrine: 2010 };
 export const yearOf = (id: CarId) => known(id) ? LINES[id]?.years[0] ?? 1995 : special[id] ?? 1995;
+// A particular car has a date on its papers. Elsewhere take the middle year of the production run.
+export function navigation(id: CarId, choice: Satnav = 'car', year?: number) {
+  const dates = known(id) ? LINES[id]?.years : undefined;
+  const built = year ?? (dates ? (dates[0] + dates[1]) / 2 : yearOf(id));
+  if (choice === 'never' || choice === 'car' && built < 2005) return 'off';
+  return built < 2013 ? 'portable' : 'built-in';
+}
+
 export function asBuilt(id: CarId): Face {
   if (CAR_SPEC[id]?.fan || id === 'cricket' || id === 'moonster') return 'works';
   if (id === 'bull') return 'farm';

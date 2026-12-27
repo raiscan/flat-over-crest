@@ -33,7 +33,7 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
+  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
@@ -122,7 +122,9 @@ export interface StageRecord {
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
   /** The car at the start. A different car selected during a pause waits until the next run. */
-  dials?: { car: CarId; top: number; high: number; red: number; night: boolean; out: number; back: number; blown: boolean; odometer?: number; running?: number };
+  /** Samples of the two ways round the lap or the one way down the hill. */
+  roads?: Pick<StageData, 'road' | 'once' | 'joker'>;
+  dials?: { car: CarId; year?: number; top: number; high: number; red: number; night: boolean; out: number; back: number; blown: boolean; odometer?: number; running?: number };
   spec: StageSpec;
   preview: StagePreview;
   notes: PaceNote[];

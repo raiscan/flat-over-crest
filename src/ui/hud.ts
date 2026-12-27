@@ -12,12 +12,13 @@ import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
 import { MILE } from '../shared/privateer/motor.ts';
+import { MAP_CSS, Navigation } from './hud/navigation.ts';
 import { Signals, SIGNAL_CSS } from './hud/signals.ts';
 import { FACE_CSS, Instruments } from './hud/face.ts';
-import { chosen, type Choice, powerScale, revScale, topOf } from './hud/scales.ts';
+import { chosen, type Choice, powerScale, revScale, topOf, navigation, type Satnav } from './hud/scales.ts';
 import { Profile } from './route.ts';
 
-export const HUD_CSS = FACE_CSS + SIGNAL_CSS + css`
+export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-hud { position: absolute; inset: 0; pointer-events: none; contain: layout style; transition: opacity .3s ease; opacity: 0; }
 .foc-hud.is-in { opacity: 1; }
 .foc-hud.is-hidden { opacity: 0 !important; }
@@ -60,7 +61,9 @@ export const HUD_CSS = FACE_CSS + SIGNAL_CSS + css`
 
 .foc-prog .next { position: absolute; top: 120u; left: 20u; right: 20u; display: flex; justify-content: space-between; border-top: 1u solid #ffffff44; padding-top: 8u; font: 600 23u/1 'FOC Cond', sans-serif; font-variant-numeric: tabular-nums; }
 .foc-prog .next b { font-weight: 600; color: var(--sig); }
-.foc-prog .other { position: absolute; left: -6u; top: -6u; width: 12u; height: 12u; border: 2u solid #06121d; border-radius: 50%; background: #83dbff; }
+.foc-prog .lap .foc-profile { top: 77%; }
+.foc-prog .lap .me, .foc-prog .lap .ghost { top: 88%; margin-top: -7u; }
+.foc-prog .other { position: absolute; left: -6u; width: 12u; height: 14%; border-radius: 4u; background: #83dbff; box-shadow: 0 0 0 1u #09131b; }
 .foc-hud .foc-prog { height: 165u; }
 .foc.touching .foc-prog { height: 122u; }
 .foc.touching .foc-prog .strip { top: 43u; height: 35u; }
@@ -205,11 +208,20 @@ export class Hud {
   private me = h('div', 'me');
   private ghost = h('div', 'ghost');
   private signals = new Signals();
+  private mount = h('div', '');
+  private map?: Navigation;
+  private roads?: RaceInfo['roads'];
+  private silver = 0;
+  private satnav: Satnav = 'car';
+  private low = false;
   private next = document.createTextNode('');
   private tripText = document.createTextNode('');
   private splits: number[] = [];
   private lTrip = -1; private lNext = -1; private lAt = -1;
-  private dots = Array.from({ length: 4 }, () => h('div', 'other'));
+  // The four cars can be side by side at the line. Give each its own row.
+  private dots = Array.from({ length: 4 }, (_, i) => {
+    const dot = h('div', 'other'); dot.style.top = (i * 19) + '%'; return dot;
+  });
   private lDots = [-1, -1, -1, -1];
   private moves: string[] = [];
   private distText = document.createTextNode('');
@@ -258,7 +270,7 @@ export class Hud {
     this.lights.appendChild(lamps); this.lights.appendChild(word);
     const big = (label: string, now: Text, all: Text) => { const b = h('b', ''), small = h('small', ''); b.appendChild(now); small.appendChild(all); b.appendChild(small); return h('div', '', h('span', 'foc-label', label), b); }, face = h('span', ''); face.appendChild(this.cardText); this.card.appendChild(face); this.field.append(big('Place', this.placeText, this.ofText), big('Lap', this.lapText, this.lapsText), this.card);
     this.el = h('div', 'foc-hud',
-      h('div', 'safe', this.field, clock, this.split, this.pen, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.hint, this.wrong, this.reset, this.lights));
+      h('div', 'safe', this.field, clock, this.split, this.pen, this.mount, prog, this.notesEl, this.dash, this.signals.el, this.fan, this.hint, this.wrong, this.reset, this.lights));
     this.reset.addEventListener('click', () => this.ctx.host.resetCar());
     this.signals.begin(false); this.drawPrompts();
   }
@@ -277,12 +289,27 @@ export class Hud {
 
   choose(settings: Settings): void {
     this.setCar(settings.car);
+    const low = settings.quality === 'low';
+    if (this.satnav !== settings.satnav || this.low !== low) {
+      this.satnav = settings.satnav; this.low = low;
+      this.navigate();
+    }
     this.setUnits(settings.units);
     if (this.choice !== settings.instruments) { this.choice = settings.instruments; this.face = undefined; }
   }
   setCar(car: CarId): void { if (car !== this.car) { this.car = car; this.face = undefined; } }
   setUnits(units: 'mph' | 'kmh'): void {
-    if (units !== this.units) { this.units = units; this.face = undefined; this.lTrip = this.lNext = this.lDist = -1; }
+    if (units !== this.units) { this.units = units; this.face = undefined; this.lTrip = this.lNext = this.lDist = -1; this.map?.changeUnits(); }
+  }
+
+  private navigate() {
+    const kind = navigation(this.dials?.car ?? this.car, this.satnav, this.dials?.year);
+    this.map = undefined; clear(this.mount);
+    if (kind !== 'off' && this.roads) {
+      this.map = new Navigation(this.roads, this.silver, kind === 'portable', this.low);
+      this.mount.append(this.map.el);
+    }
+    toggle(this.el, 'guided', !!this.map);
   }
 
   private fit(max = 0, red = 0): Instruments {
@@ -296,7 +323,9 @@ export class Hud {
   /** a new run: notes, profile, everything back to nought */
   begin(info: RaceInfo): void {
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
+    this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
+    toggle(this.strip, 'lap', !!info.roads?.once);
     for (const dot of this.dots) dot.hidden = true;
     this.notes = info.notes;
     this.length = Math.max(1, info.preview.length);
@@ -315,11 +344,12 @@ export class Hud {
 
   /** the size of the progress strip in pixels, read once per run and on resize, never per frame */
   measure(): void {
+    this.map?.measure();
     const r = this.strip.getBoundingClientRect();
     if (r.width > 0) { this.stripW = r.width; this.stripH = r.height; }
     this.lProg = -1; this.lGhost = -2; this.lDots.fill(-1);
     for (let i = 0; i <= 400; i++) {
-      const x = i / 400, y = this.stripH * (.94 - this.profile.heightAt(x) * .88);
+      const x = i / 400, y = this.roads?.once ? 0 : this.stripH * (.94 - this.profile.heightAt(x) * .88);
       this.moves[i] = `translate(${(x * this.stripW).toFixed(1)}px,${y.toFixed(1)}px)`;
     }
   }
@@ -412,9 +442,9 @@ export class Hud {
     const to = Math.max(0, Math.ceil(((this.splits[at] ?? this.length) - f.s) / (mph ? 9.144 : 10)));
     if (at !== this.lAt || to !== this.lNext) {
       this.lAt = at; this.lNext = to;
-      this.next.data = (at === this.splits.length ? 'Finish' : f.race ? 'Line' : 'Split ' + (at + 1)) + '  ' + to * 10 + (mph ? ' yd' : ' m');
+      this.next.data = (at === this.splits.length ? 'Finish' : f.race ? 'Line' : 'Split ' + (at + 1)) + ' · ' + to * 10 + (mph ? ' yd' : ' m');
     }
-    if (f.others) for (let i = 0; i < f.others.length; i++) {
+    if (f.race && f.others) for (let i = 0; i < f.others.length; i++) {
       const q = Math.max(0, Math.min(400, Math.round(400 * f.others[i].car.s / this.length)));
       if (this.lDots[i] !== q) { const dot = this.dots[i]; if (dot.hidden) dot.hidden = false; dot.style.transform = this.moves[q]; this.lDots[i] = q; }
     }
@@ -425,6 +455,7 @@ export class Hud {
     while (idx < notes.length && f.s > (notes[idx].s + notes[idx].apex) * 0.5) idx++;
     while (idx > 0 && f.s < (notes[idx - 1].s + notes[idx - 1].apex) * 0.5 - 30) idx--; // after a reset the car can be further back
     if (idx !== this.noteIdx) this.setNote(idx);
+    this.map?.show(f, notes, idx, mph);
     const cur = idx < notes.length ? this.cells[idx] : null;
     if (cur) {
       let dist = cur.note.s - f.s; if (dist < 0) dist = 0;
