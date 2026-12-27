@@ -37,7 +37,7 @@ export const SYSTEM: Record<SystemId, System> = {
 /** what the tech rules want to know about a car: src/shared/privateer/motor.ts has the whole of it */
 export interface Wired { id: RallyCar; year: number; fitted: readonly SystemId[]; set: Partial<Record<SystemId, AidStep>> }
 
-export const standard = (id: RallyCar, year: number): SystemId[] => { const { grade, also } = lineOf(id); return SYSTEMS.filter(s => year >= SYSTEM[s].since[grade] || also?.includes(s)); };
+export const standard = (id: RallyCar, year: number): SystemId[] => { const { grade, also, unassisted } = lineOf(id); if (unassisted) return []; return SYSTEMS.filter(s => year >= SYSTEM[s].since[grade] || also?.includes(s)); };
 export const has = (m: Wired, s: SystemId): boolean => m.fitted.includes(s) || standard(m.id, m.year).includes(s);
 export const missing = (m: Wired, s: SystemId): SystemId[] => (SYSTEM[s].needs ?? []).filter(n => !has(m, n));
 

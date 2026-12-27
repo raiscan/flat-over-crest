@@ -1,5 +1,5 @@
 /** The cars of the privateer: one line for each. Nothing else in the rules, the workshop or the paper knows a car by its name. */
-import { RALLY_CARS, CAR_SPEC, type RallyCar } from '../../contracts.ts';
+import { PRIVATE_CARS, CAR_SPEC, type RallyCar } from '../../contracts.ts';
 import type { SystemId } from './tech.ts';
 
 const FLOOR = ['Flat floor', 'Sheet metal from nose to tail, and the air under it pulls the car down. Nobody will ever see it.'] as const;
@@ -13,6 +13,8 @@ export interface Line {
   /** 0 a small car, 1 a good one, 2 the best its maker had. New technology comes to the dear ones first */ grade: 0 | 1 | 2;
   /** it had this from the first day, long before the others */ also?: readonly SystemId[];
   /** the works never made a rally car of it. Its parts go on where the works stopped, further than is sensible; there is always one of these in the paper */ humble?: true;
+  /** made for the track, with none of the help that came as standard on the road */ unassisted?: true;
+  /** no water jacket or radiator */ airCooled?: true;
   /** an old diesel: slow, and water does not trouble it, for there are no sparks */ diesel?: true;
   /** how often it turns up in the paper: 1 is usual */ often?: number;
   /** what everybody writes who sells one */ said?: string;
@@ -42,13 +44,20 @@ export const LINES: Record<RallyCar, Line> = {
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
+  biscuit: { years: [1964, 1971], price: 1900, dear: 0.5, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
+  flatpack: { years: [1981, 1985], price: 2400, dear: 0.65, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },
+  cricket: { years: [2015, 2024], price: 7800, dear: 0.85, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },
+  turnip: { years: [1990, 1998], price: 1250, dear: 0.45, kg: 880, kw: 40, shift: 0.42, grade: 0, last: FLOOR, said: 'One owner. One field.' },
+  ladybird: { years: [1970, 1979], price: 1650, dear: 0.5, kg: 985, kw: 37, shift: 0.45, grade: 0, airCooled: true, last: FLOOR, said: 'Starts by ear. You have to stand round the back.' },
+  cabbage: { years: [1989, 1997], price: 1750, dear: 0.55, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },
+  moonster: { years: [1998, 2002], price: 48000, dear: 2.2, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
 };
 export const lineOf = (id: RallyCar): Line => LINES[id];
 /** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */
-export const known = (id: unknown): id is RallyCar => (RALLY_CARS as readonly unknown[]).includes(id);
+export const known = (id: unknown): id is RallyCar => (PRIVATE_CARS as readonly unknown[]).includes(id);
 
 /** what can be in the paper: every car players can see, and always the humble ones, or nobody could begin */
-export const forSale = (): RallyCar[] => RALLY_CARS.filter(id => !CAR_SPEC[id].soon || LINES[id].humble);
+export const forSale = (): RallyCar[] => PRIVATE_CARS.filter(id => !CAR_SPEC[id].soon || LINES[id].humble);
 /** what is seen on the road: a car whose model does not exist yet borrows the body of the smallest that does */
 export const bodyOf = (id: RallyCar): RallyCar => (CAR_SPEC[id].soon ? (['dado', 'lama', 'vesper'] as const).find(b => !CAR_SPEC[b].soon) ?? id : id);
 

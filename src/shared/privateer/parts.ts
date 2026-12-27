@@ -89,10 +89,15 @@ const FRONT: typeof MAINS = {
     { name: 'Works differentials', line: 'All four push alike, and the plates are tight. It pulls out of a bend as if on a rope.' },
   ] },
 };
+// The circuit cars have no separate driving lamps. The brighter beam comes from the existing pair.
+const BEAM = { name: 'Long-range headlamps', line: 'New reflectors and brighter bulbs in the old bowls. The owls have complained.' };
+const STRIP = { name: 'Strip it down', line: 'A lighter seat, fewer brackets and a box of bits to take home.' };
 /** a group of parts, in the words that fit this car */
 export function groupOf(id: RallyCar, g: GroupId): Group {
-  const all = GROUP[g], own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
-  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
+  const all = GROUP[g];
+  if (g === 'lamps' && CAR_SPEC[id].cross) return { ...all, steps: [{ ...all.steps[0]!, ...BEAM }] };
+  const own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
+  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && !i && (id === 'cricket' || id === 'moonster' || id === 'turnip') && STRIP), ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
 }
 
 export const steps = (g: GroupId): number => GROUP[g].steps.length;

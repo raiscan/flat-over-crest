@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { forSale } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, checks, classOf, levelFor } from '../../src/shared/privateer/events.ts';
 import { AHEAD, EVERY, crossPace, crossTable, meetingOf, pack, richer, untilRally, weekendOf } from '../../src/shared/privateer/calendar.ts';
 import { TRACKS } from '../../src/stage/stages.ts';
@@ -10,6 +11,16 @@ const career = (seed = 7, open = 1) => {
   const kept = new Map<string, string>(), s = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }, p = new Privateer(() => s, () => 0.4); p.on = true; p.begin(); p.seed = seed; p.money = 5000;
   p.motors = [readMotor({ id: 'vesper', year: 1990, parts: classOf('w').ref.parts })!]; p.chosen = 0; (p as any).signed = Object.fromEntries(CLASSES.slice(0, open - 1).map(c => [c.id, 2])); return { p, s };
 }, until = (p: Privateer, kind: 'rally' | 'cross', id: string) => { while (p.bar(kind, id) === 'date') p.week++; };
+
+test('the same private car can start on either surface and keeps its miles after a sale', () => {
+  for (const id of forSale()) for (const kind of ['rally', 'cross'] as const) {
+    const { p, s } = career(), event = kind === 'rally' ? 'lr' : 'l';
+    p.motors = [readMotor({ id })!]; for (const t of levelFor(CLASSES[0]!).tests) (p as any).done.add(t.id);
+    until(p, kind, event); expect(p.enter(kind, event), id).toHaveProperty('id');
+    p.drive(); expect(p.event!.motor.id).toBe(id); p.retire({ ...nothing, metres: 1609 });
+    p.sell(p.motor!); const q = new Privateer(() => s); expect(q.motor).toBeNull(); expect(q.album[id]).toBe(1);
+  }
+});
 
 describe('the calendar', () => {
   test('two to four things on every weekend, rallies as often as their class has them, and a meeting about every other time', () => {
