@@ -156,6 +156,16 @@ test('another machine for the same circuit starts a new heat with four other car
   click('Another circuit'); expect(game.state.screen).toBe('tracks'); host.quit();
 });
 
+test('the reel keeps the landing place of each pizza when winding back and forth', async () => {
+  game.shed.open('all'); game.settings({ car: 'margherita' }); await game.start('glen-1'); game.skipCountdown();
+  for (let i = 0; i < 2; i++) { game.drive({ ...gas(.4), aero: true }); pictures(1); game.drive(gas(.4)); pictures(30); }
+  game.finish(); expect(result.shed?.counts.pizza).toBe(2); game.replay(); pictures(2);
+  const pizzas = () => game.state.scene.reel!.events!.filter(({ event: e }) => e.type === 'trick' && e.what === 'pizza');
+  const landed = structuredClone(pizzas()); expect(landed).toHaveLength(2);
+  for (const time of [5, .45, 3.8]) { host.replay({ type: 'seek', time }); pictures(1); expect(pizzas()).toEqual(landed); }
+  menus.nav('back'); host.quit();
+});
+
 test('all seven words work without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
   for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot'].entries()) {

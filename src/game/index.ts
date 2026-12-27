@@ -171,7 +171,7 @@ class Rally {
     time: 0, countdown: 5, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN,
   };
   private readonly splitEvent: SplitEvent = { index: 0, finish: false, time: 0, delta: NaN, against: 'none' };
-  private readonly reel = ((tape: RunTape) => ({ time: 0, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out) }))(this.tape);
+  private readonly reel = ((tape: RunTape) => ({ time: 0, events: tape.events, get duration() { return tape.duration; }, sample: (time: number, out: VehicleState) => tape.sample(time, out) }))(this.tape);
   private readonly playback: ReplayFrame = { time: 0, duration: 0, playing: false, speed: 1, cameraName: REPLAY_VIEWS[0].name };
   /** the other player in the house */
   private readonly duel = Duel.find({
