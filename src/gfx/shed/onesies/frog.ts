@@ -1,5 +1,5 @@
 import { lerp, smoothstep } from '../../../shared/mathx.ts';
-import { aloft, lift, reach } from './air.ts';
+import { aloft, towards } from './air.ts';
 import { attach, type Habits } from './habits.ts';
 
 const { sin, PI } = Math;
@@ -16,10 +16,10 @@ export const frog: Habits = {
     a[1] = lerp(a[1], h + 1.236 + .113 * kick, t);
     pig.lean = lerp(pig.lean, .42, t);
     for (let s = -1; s <= 1; s += 2) {
-      lift(f, s, t, a[0] + s * (.871 - .589 * kick), a[1] - .359 - .536 * kick, a[2] + .22 - .18 * kick);
+      towards(pig.footTarget(s), t, a[0] + s * (.871 - .589 * kick), a[1] - .359 - .536 * kick, a[2] + .22 - .18 * kick);
       pig.knee(s, s, .57, -.59);
-      reach(f, s, t, a[0] + s * .787, a[1] + .578 + .07 * sin(phase * 9), a[2] - .427);
-      driver.hand(s, s * lerp(.235, .388, t), h + .322 + .35 * t, a[2] - .49 + .59 * t);
+      towards(pig.handTarget(s), t, a[0] + s * .787, a[1] + .578 + .07 * sin(phase * 9), a[2] - .427);
+      towards(driver.handTarget(s), t, s * .388, h + .672, a[2] + .10);
     }
   },
   after({ parts, head, pig, parked, land, phase, spread }) {

@@ -1,6 +1,6 @@
 import { lerp, smoothstep } from '../../../shared/mathx.ts';
 import { angles, offset, turn } from '../crew.ts';
-import { aloft, lift, reach } from './air.ts';
+import { aloft, towards } from './air.ts';
 import { attach, type Habits } from './habits.ts';
 
 const { sin, PI } = Math;
@@ -16,14 +16,14 @@ export const flamingo: Habits = {
     const b = perch.at;
     a[0] = lerp(a[0], b[0] - .094 - roll * .117, t); a[1] = lerp(a[1], b[1] + .929, t); a[2] = lerp(a[2], b[2], t);
     pig.bank = -.27 * roll; pig.lean *= 1 - t; pig.nod *= 1 - t;
-    lift(f, 1, t, b[0], b[1], b[2]); lift(f, -1, t, a[0] - .012, a[1] - .408, a[2] + .047);
+    towards(pig.footTarget(1), t, b[0], b[1], b[2]);
+    towards(pig.footTarget(-1), t, a[0] - .012, a[1] - .408, a[2] + .047);
     pig.knee(-1, -1, .58, -.35);
     for (let s = -1; s <= 1; s += 2) {
       const arc = (.09 + .089 * sin(phase * 4)) * s - .29 * roll;
-      reach(f, s, t, a[0] + s * .813, a[1] + .52 + arc, a[2] - .062);
+      towards(pig.handTarget(s), t, a[0] + s * .813, a[1] + .52 + arc, a[2] - .062);
       pig.elbow(s, s * .53, -.75, .14);
-      driver.hand(s, lerp(s * .235, s > 0 ? b[0] + .06 : -.529, t), lerp(hip[1] + .322, b[1] + (s > 0 ? .087 : -.083), t),
-        lerp(b[2] - .389, b[2] - .053, t));
+      towards(driver.handTarget(s), t, s > 0 ? b[0] + .06 : -.529, b[1] + (s > 0 ? .087 : -.083), b[2] - .053);
     }
   },
   after({ parts, head, chest, parked, standing, spread, phase, land, wind, m, roll }) {

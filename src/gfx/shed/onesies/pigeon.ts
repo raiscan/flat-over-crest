@@ -1,5 +1,5 @@
 import { smoothstep } from '../../../shared/mathx.ts';
-import { reach } from './air.ts';
+import { towards } from './air.ts';
 import { attach, type Fitting, type Habits } from './habits.ts';
 
 const { sin, cos, abs, PI } = Math;
@@ -19,7 +19,7 @@ export const pigeon: Habits = {
     if (!spread) return;
     const a = angle(f), o = chest.at;
     for (let s = -1; s <= 1; s += 2) {
-      reach(f, s, spread, o[0] + s * (.19 + .641 * cos(a)), o[1] + .45 + .641 * sin(a), o[2] - .086 + .259 * clap(f.phase));
+      towards(pig.handTarget(s), spread, o[0] + s * (.19 + .641 * cos(a)), o[1] + .45 + .641 * sin(a), o[2] - .086 + .259 * clap(f.phase));
     }
   },
   after(f) {

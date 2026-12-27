@@ -7,7 +7,7 @@ import { angles, offset, LOWER, SHIN } from '../../src/gfx/shed/crew.ts';
 function picture(mate: CoDriverId) {
   const act = actOf('piggyback')!, car = vehicleState();
   const m: Moment = { mate, car, dt: 1 / 60, time: .73, push: [0, 0, 0], events: [], parked: false, inside: false };
-  function show(t: number, rise: number, recoil = 0) { car.shed = [t / 3, 0, rise, recoil]; act.update(m); }
+  function show(t: number, rise: number, recoil = 0, fall = 0) { car.shed = [t / 3, fall, rise, recoil]; act.update(m); }
   function at(name: string, x = 0, y = 0, z = 0) {
     const p = act.pose(name, [0, 0, 0, 1], [0, 0, 0])!, v: Vec3 = [0, 0, 0];
     offset(v, p.at, p.q, x, y, z); return v;
@@ -61,6 +61,18 @@ test('the penguin dives flat with flippers tucked while the squirrel stretches t
     expect(gap(glide.at(wing, d * .519, -.743), glide.at('crew_pig_shin_' + s, 0, -SHIN))).toBeLessThan(.085);
     glide.show(1.81, .39);
     expect(gap(glide.at(wing, d * .814, .451), glide.at('crew_pig_sleeve_' + s, 0, -LOWER))).toBeLessThan(.04);
+  }
+});
+
+test('the pilot only lets go of the divers’ feet as they leave the board', () => {
+  for (const mate of ['penny', 'monty', 'isla'] as const) for (const side of ['L', 'R']) {
+    const { car, show, at } = picture(mate), boot = () => at('crew_pig_shin_' + side, 0, -SHIN);
+    car.speed = 22; show(3, 0);
+    const held = boot();
+    show(3, 0, 0, 1 / 112);
+    expect(gap(held, boot())).toBeLessThan(.15);
+    show(3, 0, 0, .15);
+    expect(gap(held, boot())).toBeGreaterThan(1);
   }
 });
 
