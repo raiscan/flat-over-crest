@@ -6,7 +6,7 @@ import { Sport, type Profile, plan, side, clamp } from './sport.ts';
 import { cockpit } from './fittings.ts';
 
 const { sin, cos, PI, abs, min, max } = Math;
-interface Section extends Omit<Profile, 'finish'> {
+interface Section extends Omit<Profile, 'finish' | 'deck'> {
   /** Heel of the back window, radius of the turn in plan, curve across the roof. */
   heel: number; bow: number; camber: number;
   /** Rise of the sheet above the line joining the tops of the wings. */
@@ -16,7 +16,10 @@ interface Section extends Omit<Profile, 'finish'> {
 }
 
 export class Coupe extends Sport {
-  constructor(readonly c: Section) { super({ ...c, finish: p => c.finish(p, this) }); }
+  constructor(readonly c: Section) {
+    const { deck, ...shell } = c;
+    super({ ...shell, finish: p => c.finish(p, this) });
+  }
 
   // Use the same bow in the glass and its frame.
   pane(f: number, u: number, t: number): V {

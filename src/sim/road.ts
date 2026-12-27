@@ -40,6 +40,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   chaperone: { limit: 6200, speeds: [50.7, 50.85, 94.2, 135.46, 185.59], torque: [60, 98, 133, 149, 160, 152, 128, 80], drag: .47 },
   biscuit: { limit: 6500, speeds: [36, 49, 80, 118, 166], torque: [36, 56, 81, 98, 105, 99, 89, 63], drag: .43 },
   flatpack: { limit: 6200, speeds: [35, 53, 88, 135, 196, 246], torque: [85, 129, 173, 222, 233, 215, 162, 100], drag: .59, turbo: [.36, 2100, 3350, 3] },
+  boxroom: { limit: 6200, speeds: [48, 57, 99, 156, 216, 272], torque: [72, 122, 188, 241, 260, 251, 197, 130], drag: 0.493, turbo: [0.36, 2100, 3370, 3.35], engineBrake: 43 },
   cricket: { limit: 12500, engineBrake: 9, speeds: [31, 61, 82, 104, 128, 149, 166], torque: [10, 18, 26, 33, 40, 45, 47, 51, 55, 59, 62, 64, 58, 45], drag: .55 },
   turnip: { limit: 7500, engineBrake: 11, speeds: [29, 35, 57, 84, 114, 143], torque: [20, 34, 51, 63, 70, 69, 62, 53, 39], drag: .63, turbo: [.28, 1800, 3500, 5] },
   ladybird: { limit: 4600, speeds: [31, 35, 65, 101, 142], torque: [55, 82, 102, 103, 88, 53], drag: .55 },

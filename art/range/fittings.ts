@@ -2,7 +2,8 @@ import { parseGLB } from '../../src/gfx/glb.ts';
 import { Press, type V, type UV, X, Z, mul, plus } from './press.ts';
 
 const { sin, cos, PI } = Math, sides = [-1, 1], black = 'trim', dark = 'metal_dark', bright = 'metal_bright';
-export function running(p: Press, axle: number, track = .745, radius = .3, width = .1, spokes = 8, lift = 0) {
+export function running(p: Press, axle: number, track = .745, radius = .3, width = .1, spokes = 8, lift = 0,
+  rim: { vane?: number; dish?: number } = {}) {
   p.box('underbody', 'underbody', [0, .291 + lift, .05], [1.04, .222, 3.78]);
   p.box('underbody', 'underbody', [0, .273 + lift, .03], [1.466, .17, 1.477]);
   p.box('guard', dark, [0, .174 + lift, -1.26], [.851, .025, 1.072]);
@@ -26,9 +27,13 @@ export function running(p: Press, axle: number, track = .745, radius = .3, width
       p.lathe(wheel, 'disc', centre, axis, [[-.029, .139], [-.018, .139], [-.017, .062], [.012, .055]], n);
       p.lathe(wheel, 'rim', centre, axis, [[.004, .067], [.041, .066], [.054, .05], [.054, .001]], n);
       p.lathe(wheel, dark, centre, axis, [[.054, .029], [.063, .027], [.067, .0001]], 12);
+      // On a dished wheel the outer end of the spoke climbs from the hub to the lip.
+      const tilt = Math.atan((rim.dish ?? 0) / .105), c = cos(tilt), t = sin(tilt);
       for (let i = 0; i < spokes; i++) {
         const a = i * 2 * PI / spokes, r: V = [0, cos(a), sin(a)], tangent: V = [0, -sin(a), cos(a)];
-        p.box(wheel, 'rim', plus(plus(centre, axis, .029), r, .106), [.043, .111, spokes === 6 ? .054 : .038], p.lod ? 0 : .012, undefined, [X, r, tangent]);
+        const axes = rim.dish ? [plus(mul(X, c), r, -s * t), plus(mul(r, c), axis, t), tangent] : [X, r, tangent];
+        const root = plus(centre, axis, .029 + (rim.dish ?? 0) / 2);
+        p.box(wheel, 'rim', plus(root, r, .106), [.043, .111 / c, rim.vane ?? (spokes === 6 ? .054 : .038)], p.lod ? 0 : .012, undefined, axes);
         if (!p.lod && !(i % 2)) p.tube(wheel, dark, plus(plus(centre, axis, .052), r, .045), plus(plus(centre, axis, .062), r, .045), .011, 6, true);
       }
       p.box(caliper, 'caliper', plus(centre, [-s * .022, .029, .119]), [.065, .111, .047], p.lod ? 0 : .013);

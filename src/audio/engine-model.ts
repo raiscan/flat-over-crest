@@ -253,6 +253,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.66, intake: 0.6, jitter: 95, roughness: 0.13, loadMs: 12, mesh: 0.85, bass: 0.36,
     edge: 0.3, shrink: 0.3, whistle: [300, 1480, 0.046, 280, 640], valve: [1.35, 1180, 0.42], pops: [[0.45, 0.06], [0.3, 0.2]], bang: 0.6, level: 0.92,
   },
+  // A big four with a slow turbo and a long plain exhaust under the boot.
+  boxroom: {
+    ...vesper, runners: [1.15, 1.62, 1.74, 1.58], transmission: [.671, 1.32, 1.269, .73],
+    pulseMs: 7.24, pressureScale: 1.126, riseMs: .45, decayMs: 1.34, reboundMs: 2.16, pipeMs: 6.52, shellMs: 2.91,
+    pipeReflect: .57, collectorDamping: .829, intake: .78, jitter: 89, roughness: .11, mesh: .86, bass: .32, edge: .08, shrink: .336,
+    whistle: [530, 2730, .036, 172, 651], valve: [1.56, 2700, .32], spoolMs: 121, bang: .32, level: .907,
+  },
   // Four thimbles behind the driver's ears: a buzz at first, and from eight thousand on it chirps like its name.
   cricket: {
     ...vesper, runners: [0.6, 0.64, 0.61, 0.66], transmission: [1.04, 0.96, 1.02, 0.98],
