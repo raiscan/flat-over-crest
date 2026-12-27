@@ -7,6 +7,8 @@
  *
  * --views   three, side, front, rear, top, low, back (three quarters from behind), seat, or angle:up:distance:fov in degrees and metres
  * --shed    rows of `car.shed` (src/sim/shed/): one row of pictures for each. --time runs the picture's own movement for so many seconds first
+ * --roll, --pitch, --lift   body angles (radians) and height above ground (metres). --speed m/s, --rpm, --air seconds off the ground
+ * --parked   on its stand without a driver. The seat view hides the driver's own helmet.
  * --steer, --spin, --travel   the wheels, radians and metres. --lod 1 or 2: the other shapes. --hide names to leave out, by their beginning. --beside another car
  */
 import { existsSync } from 'node:fs';
@@ -20,6 +22,7 @@ if (!CAR_SPEC[id]) throw new Error(`no car called ${id}`);
 const [W, H] = opt('size', '640x420').split('x').map(Number) as [number, number], SS = 2, w = W * SS, h = H * SS;
 const views = opt('views', 'three,side,front,back,top,seat').split(','), rows = opt('shed', '1,0,0,0').split(';').map(r => r.split(',').map(Number)), hide = opt('hide').split(',').filter(Boolean);
 const [steer, spin, travel, time] = ['steer', 'spin', 'travel', 'time'].map(n => Number(opt(n, '0'))) as [number, number, number, number], lod = ['', '_lod1', '_lod2'][Number(opt('lod', '0'))]!;
+const parked = args.includes('--parked'), angle = (n: string) => Number(opt(n, '0')), lift = angle('lift');
 const out = opt('out', `shots/look-${id}.jpg`);
 
 const turn = (q: ArrayLike<number>, v: ArrayLike<number>): V => { const [x, y, z, s] = [q[0]!, q[1]!, q[2]!, q[3]!], a = 2 * (y * v[2]! - z * v[1]!), b = 2 * (z * v[0]! - x * v[2]!), c = 2 * (x * v[1]! - y * v[0]!); return [v[0]! + s * a + y * c - z * b, v[1]! + s * b + z * a - x * c, v[2]! + s * c + x * b - y * a]; };
@@ -87,13 +90,19 @@ const camera = (v: string): { pos: V; to: V; fov: number } => {
 const cols = Math.min(3, views.length), lines = Math.ceil(views.length / cols) * rows.length, sheetOut = new Uint8Array(cols * w * lines * h * 3);
 rows.forEach((shed, r) => {
   const car = vehicleState(); car.shed = shed as never; for (const o of car.wheels) { o.contact = true; o.travel = travel; o.spin = spin; } car.wheels[0].steer = car.wheels[1].steer = steer; car.handwheel = steer * 11.5;
-  const moment: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked: false, inside: false }; if (act) for (let t = 0; t <= time; t += 1 / 60) act.update({ ...moment, time: t });
+  car.quat = times(axis(1, 0, 0, angle('pitch')), axis(0, 0, 1, angle('roll')));
+  car.speed = angle('speed'); car.rpm = angle('rpm'); car.airTime = angle('air'); car.pos[1] = lift;
+  const moment: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked, inside: false }; if (act) for (let t = 0; t <= time; t += 1 / 60) act.update({ ...moment, time: t });
   const moved = (name: string, q: Quat, at: V) => { const own = act?.pose(name, q, at); if (own !== undefined) return own; const k = wheels.indexOf(name.slice(-2)); if (k >= 0 && /^(wheel|caliper)_/.test(name)) return { at: [at[0], at[1] + travel, at[2]] as V, q: name[0] === 'w' ? times(axis(0, 1, 0, k < 2 ? steer : 0), axis(1, 0, 0, -spin)) : axis(0, 1, 0, k < 2 ? steer : 0) }; return name === 'steering_wheel' ? { q: times(q, axis(0, 0, 1, steer * 6)), at } : { q, at }; };
   views.forEach((v, i) => {
+    if (act && moment.inside !== (v === 'seat')) { moment.inside = v === 'seat'; act.update({ ...moment, dt: 0, time }); }
     const cam = camera(v), rgb = new Float32Array(w * h * 3), depth = new Float32Array(w * h).fill(Infinity), back = norm([cam.pos[0] - cam.to[0], cam.pos[1] - cam.to[1], cam.pos[2] - cam.to[2]]), right = norm(cross([0, 1, 0], back)), up = cross(back, right), f = h / 2 / Math.tan(cam.fov / 2);
     // the ground: squares of half a metre
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = y * w + x, a = (x + 0.5 - w / 2) / f, b = (h / 2 - y - 0.5) / f, d: V = [right[0] * a + up[0] * b - back[0], right[1] * a + up[1] * b - back[1], right[2] * a + up[2] * b - back[2]], t = d[1] < -1e-4 ? -cam.pos[1] / d[1] : Infinity, gx = cam.pos[0] + d[0] * t, gz = cam.pos[2] + d[2] * t, on = t < 60, sq = on && ((Math.floor(gx * 2) + Math.floor(gz * 2)) & 1), under = on && Math.abs(gx) < sx / 2 && Math.abs(gz) < sz / 2 ? 0.45 : 1; for (let q = 0; q < 3; q++) rgb[o * 3 + q] = on ? (sq ? 0.2 : 0.24) * under : 0.42 + 0.1 * b + 0.03 * q; depth[o] = on ? t : Infinity; }
-    draw(model, moved, cam, [0, 0, 0], rgb, depth); if (other) draw(other, (_, q, at) => ({ q, at }), cam, [aside, 0, 0], rgb, depth);
+    draw(model, (name, q, at) => {
+      const p = moved(name, q, at);
+      return p && v !== 'seat' ? { q: times(car.quat, p.q), at: turn(car.quat, p.at) } : p;
+    }, cam, [0, v === 'seat' ? 0 : lift, 0], rgb, depth); if (other) draw(other, (_, q, at) => ({ q, at }), cam, [aside, 0, 0], rgb, depth);
     const ox = i % cols * w, oy = (r * Math.ceil(views.length / cols) + Math.floor(i / cols)) * h; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let q = 0; q < 3; q++) { const c = rgb[(y * w + x) * 3 + q]!, m = c / (1 + 0.35 * c) * 1.12; sheetOut[((oy + y) * cols * w + ox + x) * 3 + q] = Math.min(255, 255 * Math.max(0, m) ** (1 / 2.2)); }
   });
 });

@@ -50,17 +50,17 @@ function pizza(b: Body, to: Vec3, side: number) {
 }
 
 // shed[1] counts falls, including the fraction of the current one. The tape can blend two pictures
-// across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and no hands.
+// across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
 function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0];
   let pressed = false, waiting = 0, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
-  let falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
+  let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       pressed = up = stunt = spill = order = false; side = 1;
-      falls = down = waiting = air = slide = safe = wedged = lift = delivery = 0;
+      jumps = falls = down = waiting = air = slide = safe = wedged = lift = delivery = 0;
     },
     hands(b, hands, events) {
       from = events.length;
@@ -74,6 +74,9 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
     push(b, events) {
       const { car, dt, ahead, aside, roll, pitch, yawRate, grounded } = b, state = car.shed!, front = car.wheels[0], rear = car.wheels[2];
       const speed = Math.abs(ahead), slip = datan(aside / Math.max(4, speed)), help = (b.aids?.slides ?? 2) * .25;
+      // Balance about the local slope. Holding the nose level on a steep climb would lift the driven tyre off the road.
+      const road = car.joker && b.stage.joker || b.stage.road, here = clamp(Math.round(car.s - road.s0), 0, road.count - 1);
+      const slope = datan(road.grade[here] * dcos(b.yaw - road.psi[here])), tilt = pitch - slope;
       safe = Math.max(0, safe - dt); air = car.airTime;
       if (delivery > 0 && (delivery -= dt) <= 0 && order) trick(events, 'delivered', to);
       if (scooter) state[0] = Math.min(1, state[0] + dt / LID);
@@ -81,9 +84,9 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
         // On its side it slides along its old line, with the engine disconnected.
         b.push = -mass * ahead * 2.6; b.shove = -mass * aside * 2.6;
         b.turn = -yawInertia * yawRate * 6;
-        const tilt = Math.sign(down) * 1.28 * saturate((TUMBLE - Math.abs(down)) / .33);
-        b.lean = rollInertia * (176 * (tilt - roll) - 22 * b.rollRate);
-        b.nose = pitchInertia * (-68 * pitch - 14 * b.pitchRate);
+        const lay = Math.sign(down) * 1.28 * saturate((TUMBLE - Math.abs(down)) / .33);
+        b.lean = rollInertia * (176 * (lay - roll) - 22 * b.rollRate);
+        b.nose = pitchInertia * (-68 * tilt - 14 * b.pitchRate);
         return;
       }
       if (scooter) {
@@ -103,14 +106,15 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
         const balance = (pressed || lift > 0) && !car.brake && car.gear > 0;
         lift = Math.max(0, lift - dt);
         state[2] = clamp(state[2] + dt * (balance ? 3.4 : -3.9), 0, 1);
-        if (!grounded && air > .075 && balance) stunt = true;
-        state[3] = clamp(state[3] + dt * (stunt ? 5 : -7), 0, 1);
+        if (!stunt && !grounded && air > .075 && balance) { stunt = true; jumps++; }
+        const show = stunt ? (jumps % 2 ? 1 : -1) : 0;
+        state[3] += clamp(show - state[3], -dt * (stunt ? 5 : 7), dt * (stunt ? 5 : 7));
         if (state[2] && grounded) {
           // Keep the back wheel loaded. With no front contact the rider steers by shifting weight.
-          const want = .61 * state[2] + datan((front.py - rear.py) / c.wheelbase) * Number(front.contact);
+          const want = .61 * state[2] + slope;
           b.nose = pitchInertia * (120 * (want - pitch) - 18 * b.pitchRate);
           b.push += mass * state[2] * saturate((49 - ahead) * .2) * (3.8 + 2.5 * throttle);
-          up ||= !front.contact && pitch > .24;
+          up ||= !front.contact && tilt > .24;
         }
         if (up && front.contact && !balance) { up = false; trick(events, 'thump', car.pos, .5 - .25 * b.pitchRate); }
       }
@@ -125,14 +129,14 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
           // Catch a slide with the bars. Leave room for the tail to come round on a loose surface.
           const excess = slip - clamp(slip, -.11, .11);
           b.turn -= yawInertia * ((10 + 30 * help) * excess + 2.4 * yawRate);
-          if (Math.abs(pitch) > .23 && (scooter || !state[2])) b.nose -= pitchInertia * (62 * pitch + 9 * b.pitchRate);
+          if (Math.abs(tilt) > .23 && (scooter || !state[2])) b.nose -= pitchInertia * (62 * tilt + 9 * b.pitchRate);
         }
         const bank = clamp(datan(yawRate * ahead / gravity), scooter ? -.68 : -.87, scooter ? .68 : .87);
         b.lean = rollInertia * (118 * (bank - roll) - 17 * b.rollRate);
         slide = speed + Math.abs(aside) > 7 && (Math.abs(slip) > .45 + .36 * help || ahead < -6 && car.gear > 0) ? slide + dt : Math.max(0, slide - 2 * dt);
       } else {
         // Throttle spins the back wheel up, the nose comes up. Look a little way down the landing slope.
-        const road = car.joker && b.stage.joker || b.stage.road, i = clamp(Math.round(car.s - road.s0 + speed * .28), 0, road.count - 1);
+        const i = clamp(Math.round(car.s - road.s0 + speed * .28), 0, road.count - 1);
         const level = datan(road.grade[i]), catchIt = (b.aids?.jumps ?? 2) * .25;
         const aim = level + (throttle - brake) * (.31 - .21 * catchIt);
         b.nose = pitchInertia * ((16 + 16 * catchIt) * (aim - pitch) - 6 * b.pitchRate);

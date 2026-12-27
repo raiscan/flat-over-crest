@@ -697,7 +697,11 @@ export interface SceneFrame {
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
   reel?: Reel | null;
 }
-export interface Reel { time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown }
+export interface Reel {
+  time: number; readonly duration: number; sample(time: number, out: VehicleState): unknown;
+  /** To put what has already landed back in its place after winding through a throw. */
+  readonly events?: readonly { time: number; event: SimEvent }[];
+}
 
 /** a sound of something light that was knocked over or has just come down; the names are those in assets/audio/effects.json */
 export interface Thud { what: 'fence' | 'straw' | 'board' | 'pole' | 'tape' | 'dropwood' | 'dropboard' | 'dropstraw'; /** m/s */ speed: number; pos: Vec3 }

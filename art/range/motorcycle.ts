@@ -21,7 +21,7 @@ export const plate = (p: Press, name: string, at: V, across: V, up: V, uv: UV, m
 
 /** Rounded pressings running fore and aft. Station, half width, bottom, top and optional offset to the right. */
 export function shell(p: Press, name: string, m: string, rows: number[][], uv?: UV, power = .62) {
-  const n = p.count(24, 14, 8), round = (x: number) => Math.sign(x) * Math.abs(x) ** power;
+  const n = p.count(24, 14, 6), round = (x: number) => Math.sign(x) * Math.abs(x) ** power;
   const at = (a: number, i: number): V => {
     const [z, w, low, high, x = 0] = rows[i];
     return [x + w * round(sin(a)), (high + low + (high - low) * round(cos(a))) * .5, z];
@@ -35,13 +35,13 @@ export function shell(p: Press, name: string, m: string, rows: number[][], uv?: 
 /** Two parts of the same wheel in each pair of slots, so both get the axle's own motion blur. */
 function wheel(p: Press, id: Id, back: boolean) {
   const spec = CAR_SPEC[id], big = id === 'puddle', axle = back ? 'R' : 'F', tyre = 'wheel_' + axle + 'L', hub = 'wheel_' + axle + 'R';
-  const [r, w] = back && spec.rear || [spec.radius, spec.tyre], rim = big ? (back ? 18 : 21) * .0127 : .127, n = p.count(52, 28, 16);
+  const [r, w] = back && spec.rear || [spec.radius, spec.tyre], rim = big ? (back ? 18 : 21) * .0127 : .127, n = p.count(52, 24, 12);
   const o: V = [0, r, spec.wheelbase * (back ? .5 : -.5)];
   p.node(tyre, o); p.node(hub, o);
   const t = big && !p.lod ? .012 : 0;
   const profile = [[-.68, rim - .005], [-.9, rim + .012], [-1, rim + .033], [-.86, r - t - .017], [-.56, r - t - .006],
     [0, r - t], [.56, r - t - .006], [.86, r - t - .017], [1, rim + .033], [.9, rim + .012], [.68, rim - .005]];
-  const rubber = p.lod === 2 ? profile.filter((_, i) => i === 5 || i % 2 === 0) : profile;
+  const rubber = p.lod === 2 ? profile.filter((_, i) => [0, 3, 5, 7, 10].includes(i)) : profile;
   p.lathe(tyre, 'tyre', o, X, rubber.map(([x, y]) => [x * w, y]), n, (_, u, i) => [u, i / (rubber.length - 1)]);
   if (!p.lod) for (const row of [-1, 0, 1]) for (let j = 0; j < (big ? 40 : 28); j++) {
     const a = (j + (row ? 0 : .52)) * PI / (big ? 20 : 14), rad: V = [0, cos(a), sin(a)], angle = -.36 * row;
@@ -50,6 +50,14 @@ function wheel(p: Press, id: Id, back: boolean) {
       [plus(mul(X, cos(angle)), rad, sin(angle)), plus(mul(rad, cos(angle)), X, -sin(angle)), [0, -sin(a), cos(a)]]);
   }
   const h = w * .69;
+  if (p.lod === 2) {
+    if (big) {
+      p.lathe(hub, 'rim', o, X, [[-h, rim - .021], [-h, rim], [h, rim], [h, rim - .021]], n);
+      p.tube(hub, 'disc', plus(o, X, -.038), plus(o, X, .038), back ? .094 : .115, 7, true);
+      for (const a of steps(10, 0, 2 * PI).slice(1)) p.tube(hub, bright, o, plus(o, [0, rim * cos(a), rim * sin(a)]), .005, 3);
+    } else p.lathe(hub, 'rim', o, X, [[-.04, .001], [-.03, rim], [.03, rim], [.04, .001]], n);
+    return;
+  }
   p.lathe(hub, 'rim', o, X, [[-h, rim], [h, rim], [h, rim - .013], [.6 * h, rim - .023], [-.6 * h, rim - .023], [-h, rim - .013], [-h, rim]], n);
   for (const s of sides) {
     p.lathe(hub, big ? 'brass' : bright, o, mul(X, s), [[h, rim + .004], [h + .002, rim], [h + .002, rim - .005]], n);
@@ -63,7 +71,7 @@ function wheel(p: Press, id: Id, back: boolean) {
     if (big) {
       p.tube(hub, bright, at(s * .034, .038, b), at(s * .012, rim - .02), p.count(.0023, .0032, .0048), p.count(5, 4, 3));
       if (!p.lod) p.tube(hub, 'brass', at(s * .012, rim - .032), at(s * .012, rim - .019), .004, 5);
-    } else if (p.lod < 2) for (const side of sides) {
+    } else if (!p.lod) for (const side of sides) {
       p.tube(hub, dark, at(side * .026, .092), at(side * .03, .092), .013, 9, true);
       p.tube(hub, bright, at(side * .048, .056), at(side * .056, .056), .007, 6, true);
     }
@@ -83,6 +91,11 @@ export function clocks(p: Press, at: V, r: number) {
   const [, up, out] = axes(-.77);
   for (const s of sides) {
     const a = plus(at, X, s * 1.14 * r), n = p.count(30, 16, 8), name = s < 0 ? 'needle_rpm' : 'needle_speed';
+    if (p.lod === 2) {
+      p.box(bars, rubber, a, [.108, .095, .076]);
+      p.node(name, a); p.box(name, 'caliper', a, [.004, .04, .002]);
+      continue;
+    }
     p.lathe(bars, rubber, a, out, [[-.071, .01], [-.057, r * 1.14], [.002, r * 1.14], [.008, r]], n);
     p.lathe(bars, bright, a, out, [[.007, 1.09 * r], [.009, r], [.005, r * .96]], n);
     p.lathe(bars, 'dash', a, out, [[0, r], [0, .00001]], n, ([x, y, z]) => [s * .25 + .5 + .25 * (x - a[0]) / r,
@@ -106,22 +119,22 @@ export function cycle(id: Id, head: V, brake: V, build: (p: Press) => void) {
       const w = (raid ? .093 : .079) * s, h = raid ? .82 : .48;
       p.tube(fork, bright, stem(o[1] - .032, w), stem(h + .14, w), raid ? .024 : .017, p.count(12, 7, 5), true);
       p.tube(bars, raid ? 'brass' : dark, stem(h - .094, w), stem(y - .032, w), raid ? .034 : .023, p.count(12, 7, 5), true);
-      p.tube(fork, dark, plus(o, X, s * .06), plus(o, X, w + s * .038), .026, 8, true);
+      p.tube(fork, dark, plus(o, X, s * .06), plus(o, X, w + s * .038), .026, lod ? 5 : 8, !lod);
       rail(p, bars, bright, .014, [stem(y - .049), [s * .114, y - .04, z - .084], [s * (x - .08), y, z], [s * x, y, z]]);
-      p.tube(bars, rubber, [s * (x - .08), y, z], [s * (x + .067), y, z], .021, 10, true);
-      p.tube(bars, bright, [s * (x + .068), y, z], [s * (x + .075), y, z], .018, 8, true);
+      p.tube(bars, rubber, [s * (x - .08), y, z], [s * (x + .067), y, z], .021, lod ? 6 : 10, lod < 2);
+      if (lod < 2) p.tube(bars, bright, [s * (x + .068), y, z], [s * (x + .075), y, z], .018, 8, true);
       if (lod < 2) {
         p.box(bars, rubber, [s * (x - .09), y, z], [.047, .061, .058], lod ? 0 : .008);
         p.box(bars, 'caliper', [s * (x - .09), y + .015, z + .031], [.024, .016, .005]);
         rail(p, bars, bright, .006, [[s * (x - .096), y, z], [s * (x - .061), y, z - .081], [s * (x + .043), y, z - .064]]);
       }
     }
-    p.tube(bars, dark, stem(y - .036, -.113), stem(y - .036, .113), .033, 8, true);
+    p.tube(bars, dark, stem(y - .036, -.113), stem(y - .036, .113), .033, lod ? 5 : 8, !lod);
     const foot: V = [-.33, .059, .27];
-    p.tube('stand', dark, [-.111, raid ? .392 : .238, .116], foot, .014, 8, true);
+    p.tube('stand', dark, [-.111, raid ? .392 : .238, .116], foot, .014, lod ? 4 : 8, !lod);
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
-    crew(p, 'rider', raid ? 'cross' : 'chef');
+    crew(p, 'rider', raid ? 'cross' : 'chef', { stripe: [.84, .94] });
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');
     console.log(id, lod, p.nodes.size, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');

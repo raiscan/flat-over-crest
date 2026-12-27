@@ -6,7 +6,7 @@ import { arm, axes, bars, blue, board, body, bright, clocks, cycle, dark, fork, 
 const head: V = [0, 1.091, -.715], tail: V = [0, .915, 1.009];
 const { sin, cos, PI } = Math;
 await cycle('puddle', head, tail, p => {
-  const fine = !p.lod, n = p.count(24, 14, 8);
+  const fine = !p.lod, far = p.lod === 2, n = p.count(24, 14, 8);
   // A saddle tank, low on both sides, rising behind the steering head. A narrow waist for the rider's knees.
   const stripe: UV = ([x, y, z]) => [.25 - Math.sign(x) * (z + .25) * .77, .03 + (1.062 - y) * .91];
   shell(p, body, paint, [[-.539, .046, .829, .897], [-.49, .134, .724, .956], [-.411, .192, .597, 1.024], [-.308, .208, .54, 1.046],
@@ -44,13 +44,13 @@ await cycle('puddle', head, tail, p => {
     if (fine) for (let j = 0; j < 5; j++) p.box(body, 'disc', [.19 * s, .38, .023 + j * .016], [.108, .009, .006]);
     const axisAt: V = [.105 * s, .34, .745];
     p.box(arm, 'disc', [.111 * s, .409, .443], [.046, .077, .635], fine ? .015 : 0, undefined, axes(.22));
-    p.tube(arm, dark, plus(axisAt, X, -.05), plus(axisAt, X, .04), .031, 10, true);
-    p.tube(body, bright, [s * .095, .475, .138], [s * .145, .475, .138], .035, 10, true);
+    p.tube(arm, dark, plus(axisAt, X, -.05), plus(axisAt, X, .04), .031, far ? 4 : 10, !far);
+    p.tube(body, bright, [s * .095, .475, .138], [s * .145, .475, .138], .035, far ? 4 : 10, !far);
     // White plates outside the rear tank and a pair of guards wrapped over the lower fork.
     const at: V = [.169 * s, .83, .6];
     p.box(body, paint, at, [.023, .226, .339], fine ? .01 : 0, white, axes(.125));
     plate(p, body, plus(at, axis, .012), [0, .04 * s, -.318 * s], [0, .201, .025], board);
-    p.tube(fork, 'rim', [s * .096, .36, -.749], [s * .096, .638, -.639], .035, 9, true);
+    p.tube(fork, 'rim', [s * .096, .36, -.749], [s * .096, .638, -.639], .035, far ? 4 : 9, !far);
     p.box(fork, paint, [s * .098, .491, -.723], [.063, .289, .051], p.lod ? 0 : .02, white, axes(.385));
     p.box(fork, paint, [s * .132, .52, -.708], [.008, .12, .046], 0, gold, axes(.385));
     rail(p, bars, bright, .01, [[s * .421, 1.194, -.322], [s * .437, 1.2, -.414], [s * .247, 1.201, -.441], [s * .206, 1.173, -.395]]);
@@ -65,7 +65,32 @@ await cycle('puddle', head, tail, p => {
   p.lathe('wheel_RR', 'brass', [0, .34, .745], mul(X, -1), [[.081, .057], [.081, .136], [.087, .136], [.087, .057]], n);
   for (const s of sides) p.tube(arm, dark, [-.086, .475 + s * .05, .138], [-.086, .34 + s * .131, .745], .01);
   p.tube(body, bright, [0, .454, .301], [0, .823, .155], .032, 9);
-  if (p.lod < 2) for (let j = 0; j < 10; j++) p.tube(body, 'caliper', [0, .504 + .027 * j, .281 - .011 * j], [0, .519 + .027 * j, .275 - .011 * j], .057);
+  if (!far) {
+    // One continuous coil around the damper. The bottom end is tucked inside the swinging arm.
+    const spring = (t: number, a: number): V => [cos(t) * cos(a), .371 * sin(t) * cos(a) + .929 * sin(a), .929 * sin(t) * cos(a) - .371 * sin(a)];
+    const end = 18 * PI;
+    p.skin(body, 'caliper', steps(fine ? 180 : 81, 0, end), steps(fine ? 7 : 4, 0, 2 * PI),
+      (t, a) => plus(plus([0, .497 + .259 * t / end, .284 - .103 * t / end], spring(t, 0), .048), spring(t, a), .008), spring);
+  }
+  if (fine) {
+    // Paired links, rivets, and the teeth of the rear sprocket.
+    for (const s of sides) {
+      const rise = -.135 + .081 * s, angle = Math.atan2(-rise, .607);
+      for (const t of steps(32, 0, 1).slice(1)) {
+        const at: V = [-.096, .475 + s * .05 + t * rise, .138 + .607 * t];
+        p.box(arm, 'disc', at, [.004, .013, .018], 0, undefined, axes(angle));
+        p.tube(arm, bright, at, plus(at, X, -.005), .0036, 5, true);
+      }
+    }
+    for (const t of steps(42, 0, 2 * PI).slice(1)) p.box('wheel_RR', 'brass', [-.085, .34 + .136 * cos(t), .745 + .136 * sin(t)], [.007, .014, .012], 0, undefined, axes(t));
+    for (const t of steps(9, 0, 2 * PI).slice(1)) {
+      const at: V = [-.087, .34 + .092 * cos(t), .745 + .092 * sin(t)];
+      p.tube('wheel_RR', dark, at, plus(at, X, -.004), .019, 11, true);
+    }
+    p.box(arm, rubber, [-.105, .493, .534], [.04, .025, .344], .01, undefined, axes(.08));
+    rail(p, fork, dark, .005, [[-.081, .383, -.639], [-.123, .449, -.667], [-.119, .703, -.594], [-.127, .828, -.61], [-.1, .988, -.525]]);
+    rail(p, arm, rubber, .005, [[.121, .49, .163], [.134, .479, .283], [.136, .403, .698], [.075, .387, .853]]);
+  }
   // The high exhaust passes under the rider's heel before it climbs back to the tail.
   rail(p, body, 'brass', .028, [[.118, .561, -.172], [.165, .541, -.298], [.161, .393, -.294], [.149, .329, -.163], [.151, .325, .165], [.152, .577, .373], [.169, .711, .542]]);
   const pipe: V = [.171, .686, .502], out: V = [0, .382, .924];
@@ -85,10 +110,10 @@ await cycle('puddle', head, tail, p => {
   p.skin(bars, 'glass', rows, 2, edge, front);
   for (const s of sides) rail(p, bars, dark, .006, [edge(s, 0), edge(s, 1)]);
   rail(p, bars, rubber, .004, rows.map(s => edge(s, 1)));
-  p.box(bars, paint, [0, 1.238, -.679], [.24, .154, .024], .009, white, axes(.501));
+  p.box(bars, paint, [0, 1.238, -.679], [.24, .154, .024], far ? 0 : .009, white, axes(.501));
   plate(p, bars, [0, 1.247, -.695], [-.24, 0, 0], [0, .134, .074], board);
   clocks(p, [0, 1.236, -.501], .047);
-  p.box(bars, rubber, [0, 1.326, -.546], [.189, .098, .061], .008, undefined, axes(-.42));
+  p.box(bars, rubber, [0, 1.326, -.546], [.189, .098, .061], far ? 0 : .008, undefined, axes(-.42));
   plate(p, bars, [0, 1.34, -.516], [.162, 0, 0], [0, .078, -.035], (_, u, v) => [u, .5 + .5 * v], 'dash');
-  for (const s of sides) p.tube(bars, dark, [.088 * s, 1.324, -.545], [.109 * s, 1.324, -.545], .021, 9, true);
+  if (!far) for (const s of sides) p.tube(bars, dark, [.088 * s, 1.324, -.545], [.109 * s, 1.324, -.545], .021, 9, true);
 });

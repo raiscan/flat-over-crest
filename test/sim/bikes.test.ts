@@ -16,6 +16,12 @@ for (const id of ['puddle', 'margherita'] as const) {
     run(v, 24, gas(0, 0, 1));
     expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(.04);
   });
+  test(id + ' keeps the back tyre loaded when riding away up a steep hill', () => {
+    const v = fixture(Surface.Tarmac, s => .31 * s).vehicle(id);
+    v.setAids(LEVELS.off); v.place(10, 0, false, 6);
+    run(v, 220, gas());
+    expect(v.state.s).toBeGreaterThan(36); expect(v.state.speed).toBeGreaterThan(8);
+  });
   test(id + ' comes off at a tree and rides away again on the road before a second and a half', () => {
     const f = fixture(Surface.Tarmac), events: SimEvent[] = [];
     f.stage.colliders.circles = Float32Array.of(2, -30, .6, 3, Hit.Tree);

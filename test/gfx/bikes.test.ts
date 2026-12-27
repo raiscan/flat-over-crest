@@ -22,12 +22,14 @@ test('the pizza flies from the rack and stays by the crowd as the rider goes on,
   car.shed = [1, 0, 0, 0]; expect(world()).toBeNull();
   car.shed = [0, 0, -5, -7]; m.events = [{ type: 'trick', what: 'pizza', size: 1, pos: [-5, 1.4, -7] }];
   expect(world()).toBeNull();
-  car.shed[0] = .44 / LID; m.events = []; car.pos[2] = -9;
+  car.shed[0] = .1 / LID; m.events = []; car.pos[2] = -2; car.vel[2] = -20;
+  expect(world()![2]).toBeCloseTo(-.955, 1);
+  car.shed[0] = .44 / LID; car.pos[2] = -9;
   const middle = world()!;
   expect(middle[1]).toBeGreaterThan(2.5); expect(middle[2]).toBeGreaterThan(-6);
   car.shed[0] = 1; car.pos[2] = -22; car.quat = [0, 1, 0, 0];
-  expect(world()!).toEqual([-5, 1.4, -7]);
-  m.reel = { time: 3.44, duration: 10, sample(t, out) { expect(t).toBeCloseTo(3); out.pos = [0, 0, 0]; out.quat = [0, 0, 0, 1]; } };
+  expect(world()!).toEqual([-5, 1.365, -7]);
+  m.reel = { time: 3.44, duration: 10, sample(t, out) { expect(t).toBeCloseTo(3.082); out.pos = [0, 0, -1.64]; out.quat = [0, 0, 0, 1]; } };
   car.shed[0] = .44 / LID;
   const again = world()!;
   expect(again[0]).toBeCloseTo(middle[0]); expect(again[2]).toBeCloseTo(middle[2]);
@@ -53,6 +55,12 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its fo
     expect(part('crew_rider_sleeve_L')).toBeTruthy(); expect(act.headlamp!.turn).toBeGreaterThan(.15);
     expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
     expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
+    m.inside = false; m.car.shed = [1, .27, 0, 0]; m.car.quat = [0, 0, Math.sin(.62), Math.cos(.62)];
+    act.update(m);
+    const off = rotate(m.car.quat, part('crew_rider_chest')!.at);
+    expect(off[0]).toBeGreaterThan(1); expect(off[1]).toBeGreaterThan(1.6); expect(off[2]).toBeLessThan(-1);
+    m.car.shed[1] = 1; m.car.quat = [0, 0, 0, 1]; act.update(m);
+    expect(Math.abs(part('crew_rider_chest')!.at[0])).toBeLessThan(.1);
     model.dispose();
   } finally { unplug(); }
 });
@@ -79,4 +87,20 @@ test('the rider keeps the horizon in sight in a bend, on one wheel and after fal
   car.quat = [0, 0, Math.sin(.625), Math.cos(.625)]; car.shed = [1, .5, 0, 0];
   camera.update(car, 'cockpit', false, 0, .02);
   expect(view.mode).toBe('chase'); expect(view.up[1]).toBeGreaterThan(.95); expect(view.pos[2]).toBeGreaterThan(4);
+});
+
+test('winding the film back restores the right deliveries to a hillside and a flat stand', () => {
+  const m = picture(), act = actOf('margherita')!;
+  m.car.shed = [1, 0, 2, 3]; m.ground = fixture(undefined, s => s * .3).ground;
+  m.reel = { time: 8, duration: 10, sample() {}, events: [
+    { time: 1, event: { type: 'trick', what: 'pizza', pos: [-3, .945, -3], size: 1 } },
+    { time: 5, event: { type: 'trick', what: 'pizza', pos: [2, 3.045, 3], size: 1 } },
+  ] };
+  const pie = (n: number) => act.pose('pizza' + n, [0, 0, 0, 1], [0, 0, 0]);
+  act.update(m);
+  expect(rotate(pie(0)!.q, [0, 1, 0])[2]).toBeGreaterThan(.24);
+  expect(pie(1)!.at[1]).toBeCloseTo(3.01); expect(rotate(pie(1)!.q, [0, 1, 0])[2]).toBeCloseTo(0);
+  m.reel.time = 3; act.update(m);
+  expect(pie(0)!.at[0]).toBe(-3); expect(pie(1)).toBeNull();
+  m.reel.time = .5; act.update(m); expect(pie(0)).toBeNull();
 });
