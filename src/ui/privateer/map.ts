@@ -81,6 +81,7 @@ export class MapPage implements Page, Visit {
       { id: 'week', cls: 'date', k: WHEN[later], v: 'Week ' + w.week, turn, ok: () => sh.go('calendar', later + '/') },
       ...meet.map(s => this.line(s)), { head: 'In the village' }, ...desk.home(),
       { id: 'shelf', k: 'Album and accounts', ok: () => sh.go('shelf') },
+      { id: 'opening', k: 'Play the opening', ok: () => sh.ctx.host.privateer.opening?.() },
       { head: 'Lately' }, ...book.diary.slice(-4).reverse().map((d, i) => ({ id: 'note' + i, k: d.text, cls: 'log', note: 'Week ' + d.week, v: d.sum ? signed(d.sum) : '', ok: () => sh.go('bank') })),
       { head: 'Regional cups' }, ...group('region'), { head: 'Circuits' }, ...group('circuit'), { head: 'Dealers' }, ...group('dealer'), desk.over,
     ];
