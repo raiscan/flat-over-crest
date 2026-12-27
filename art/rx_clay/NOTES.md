@@ -28,4 +28,6 @@ sh art/rx_clay/all.sh                                   # all of them side by si
 
 **Flatpack's parcels** are `parcel_1` to `parcel_4`, their origins in the middle of their feet (`PARCELS`). They come off in this order: the second lies on the fourth. The pose `empty` shows the rack without them.
 
+**Moonster** was changed after its clay pictures: `DROP` sinks the engine 16 cm into the bonnet, `LEAN` leans the pipes out, and the horns start lower, so that one sees the road from the seat.
+
 **Cabbage** steers by 60 degrees inside and 46 outside (poses `steer` to the right and `left`).

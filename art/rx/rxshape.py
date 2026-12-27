@@ -24,7 +24,7 @@ def edge_of_screen(D, x, level):
 
 def window_loops(D, out=.0165, step=.022, deep=.0205):
     """for every window three smooth rings of points: on the glass, 19 mm inside its outline; as far in as the headlining; and 9 mm outside the outline, on the headlining. The band between them hides the cut edges of rubber and paint from the driver.
-    Then two rings more, for a strip of lining round it: thinning leaves gaps there, above all on narrow pillars"""
+    Then three rings more, for a strip of lining round it: thinning leaves gaps there, above all on narrow pillars. It lies 6 mm nearer to the driver, for a thinned lining cuts the corners of a round roof"""
     import skin as K
     P, T = K.net(D.F, *D.BOX, .014); k = (D.GLASS(*P[T].mean(1).T) < .03) & (P[T].mean(1)[:, 2] > getattr(D, 'BELT', .8)); P, T, _, inn = K.cut(P, T[k], np.zeros(k.sum(), int), lambda q: D.GLASS(*q.T) + out, D.F); T = T[inn]
     P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); _, first, inv = np.unique(np.round(P, 5) + 0., axis=0, return_index=True, return_inverse=True); P, T = P[first], inv.ravel()[T]
@@ -45,7 +45,7 @@ def window_loops(D, out=.0165, step=.022, deep=.0205):
             return q
         w = even(w, 1); far = np.zeros(len(V)); go = np.ones(len(V), bool); last = g(V + t * w)
         for q in np.arange(.004, .037, .004): now = g(lay(V + t * (w + q), deep)); go &= now > last + .0002; last = now; far = np.where(go, q, far)      # at most as far as the middle between two windows
-        far = np.minimum(even(far[:, None], 2), far[:, None] + .004) + .010; rings.append((V - n * .005, V - n * d + t * .002, lay(V + t * w, deep + .0020), lay(V + t * (w - .012), deep + .0008), lay(V + t * (w + far * .5), deep + .0008), lay(V + t * (w + far), deep + .0008)))
+        far = np.minimum(even(far[:, None], 2), far[:, None] + .004) + .010; rings.append((V - n * .005, V - n * d + t * .002, lay(V + t * w, deep + .0075), lay(V + t * (w - .012), deep + .0065), lay(V + t * (w + far * .5), deep + .0065), lay(V + t * (w + far), deep + .0065)))
     return rings
 
 
