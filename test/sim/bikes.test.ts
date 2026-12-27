@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { Hit, Surface, type SimEvent } from '../../src/contracts';
 import { LEVELS } from '../../src/shared/help';
-import { dt, fixture, gas, run } from './fixture';
+import { createBot } from '../../src/sim';
+import { dt, fixture, gas, run, winding } from './fixture';
 
 const tricks = (events: SimEvent[]) => events.flatMap(e => e.type === 'trick' ? [e.what] : []);
 const ramp = (s: number) => Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
@@ -46,10 +47,25 @@ test('one wheel, faster, for as long as the button is down, then a single thump'
   for (const bike of [v, ordinary]) bike.place(0, 0, true, 14);
   run(v, 140, { ...gas(), aero: true }, events); run(ordinary, 140, gas());
   expect(v.state.s).toBeGreaterThan(ordinary.state.s + 5);
+  expect(v.state.speed).toBeCloseTo(-v.state.vel[2], 1);
   expect(v.state.wheels.map(w => w.contact)).toEqual([false, false, true, true]);
   run(v, 55, gas(), events);
   expect(v.state.wheels.every(w => w.contact)).toBe(true);
   expect(tricks(events)).toEqual(['wheelie', 'thump']);
+});
+
+test('holding a wheelie through level bends keeps the driven tyre down and earns no jump bonus', () => {
+  const f = fixture(Surface.Gravel, () => 0, winding, 460), v = f.vehicle('puddle'), events: SimEvent[] = [];
+  v.setAids(LEVELS.strong);
+  const bot = createBot(f.stage, .78, 'puddle');
+  let airtime = 0, wide = 0;
+  for (let frame = 0; frame < 2400 && v.state.s < 455; frame++) {
+    const input = bot.control(v.state, dt);
+    input.aero = true; v.step(dt, input, events);
+    airtime = Math.max(airtime, v.state.airTime); wide = Math.max(wide, Math.abs(v.state.d));
+  }
+  expect(v.state.s).toBeGreaterThanOrEqual(455); expect(wide).toBeLessThan(3.4);
+  expect(airtime).toBe(0); expect(tricks(events)).not.toContain('bravo');
 });
 
 test('over a crest the rider lets go and earns a push, the scooter loses a pizza', () => {
