@@ -172,7 +172,7 @@ export interface StartOptions {
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
   /** a road of the RWC: the number of the season it is driven for */ rwc?: number;
   /** a circuit of the RXWC, in the same way */ rxwc?: number;
-  /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number };
+  /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number; /** brought by something out of the shed */ fun?: boolean };
 }
 
 // ---------------------------------------------------------------------------------------------- driving

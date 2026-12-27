@@ -162,6 +162,11 @@ test('a place won in the tank is no good to a real car: that one starts with a h
   host.final(); await driving(); expect(info.dials!.car).toBe('vesper'); game.skipCountdown(); pictures(4); game.finish();
   expect(result.standing?.heat).toBe(true); host.final(); await driving(); game.skipCountdown(); pictures(4); expect(host.getSettings().car).toBe('vesper');
   host.quit();
+  // the same when everything is wiped after the tank's own final, and that is driven again
+  game.shed.open('all'); game.settings({ car: 'fishtank' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  await driving(); game.skipCountdown(); pictures(4); game.finish(); host.final(); await driving(); game.skipCountdown(); pictures(4); expect(info.dials!.car).toBe('fishtank'); game.finish(); expect(result.standing?.heat).toBe(false);
+  host.resetProgress(); host.retry(); await driving(); expect(info.dials!.car).toBe('vesper'); game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true);
+  host.quit();
 });
 
 const figures = () => root.querySelectorAll('.is-in .figure').map(f => [f.querySelector('b')!.textContent, f.querySelector('span')!.textContent]);

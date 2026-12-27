@@ -86,6 +86,15 @@ test('nobody changes cars in the middle of a race, whatever is wiped', async () 
   game.settings({ car: 'tarn' }); other.out(); await until(() => other.theirs!.car === 'tarn'); key('back'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(world.driven).toBeNull();
 }, 15_000);
 
+test('a car picked while the start is on its way is for the next race: both computers know the same two', async () => {
+  await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'vesper' }); const duel = game.duel as any, late: unknown[][] = []; other.pick(STAGES[1]); await until(() => other.view().other?.car === 'vesper' && game.duel!.view().stage?.id === STAGES[1].id);
+  duel.heard = (...said: unknown[]) => { late.push(said); }; // the line to us stands still
+  duel.ready(true); await until(() => other.view().other?.ready); other.ready(true); await until(() => other.racing); game.settings({ car: 'fishtank' });
+  delete duel.heard; for (const said of late) duel.heard(...said);
+  await until(() => game.state.screen === 'loading'); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(other.theirCar).toBe('vesper'); expect(game.settings({}).car).toBe('vesper'); expect(world.driven ?? world.applied!.car).toBe('vesper');
+}, 15_000);
+
 test('real cars: the page says so when the other one has picked the stage with them, and we get one too', async () => {
   await meet(); pages.at(-1)!.go('two'); await nap(50); const road = () => root.querySelectorAll('.road')[0].textContent; expect(game.settings({}).real).toBe(false);
   other.look({ ...entry, real: true }); other.pick(STAGES[3]!); await until(() => game.duel!.view().real); await nap(700); expect(road()).toContain('Real cars'); await off_we_go(STAGES[3]); expect(game.duel!.real).toBe(true); expect(other.real).toBe(true); other.loaded(400); await until(() => game.state.phase === 'running');
