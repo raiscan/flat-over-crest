@@ -273,7 +273,7 @@ const changes: Record<CarId, Changes> = {
       turboShare: 0, engineBrake: 77, revRise: 19200, revFall: 13900, flywheel: .157, blip: 7150, bangs: true,
       rearShare: .679, centreLock: 14, axleLock: 16, inertia: 3.9, brake: 24100, frontBias: .551, handbrake: 15200,
     },
-    tyres: { traction: 1.155, frontGrip: 1.077, rearGrip: 1.09, loadSensitivity: .15, wide: 1.16 },
+    tyres: { traction: 1.012, frontGrip: 1.013, rearGrip: 1.032, loadSensitivity: .172, wide: 1.16 },
     steering: { rate: 4.27, lock: .568 }, driver: { throttleGain: .392, yawDamping: .153, braking: .69 },
   },
   // Front twelve, four engaged. The long springs and very wide tyres carry the weight on loose ground. Leave a long way to stop it.

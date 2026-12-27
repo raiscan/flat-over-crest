@@ -130,7 +130,10 @@ describe('on the road', () => {
   });
   test('the raised ten holds the road with long legs and leaves the front wheels pulling', () => {
     for (const parts of [{}, FULL]) {
-      const { chassis, drive } = sound(build('pietrisco', parts));
+      const raised = build('pietrisco', parts), low = build('dorata', parts);
+      const { chassis, drive } = sound(raised);
+      expect(bench(raised).stop).toBeGreaterThan(bench(low).stop);
+      expect(bench(raised).sprint).toBeLessThan(bench(low).sprint);
       expect(chassis.bump).toBeGreaterThan(.14);
       expect(chassis.droop).toBeGreaterThan(.14);
       expect(drive.rearShare).toBeWithin(.62, .75);

@@ -55,7 +55,7 @@ export const LINES: Record<PrivateCar, Line> = {
   sbuffo: { years: [1982, 1983], price: 21600, dear: 1.47, kg: 1320, kw: 153, shift: 0.39, grade: 2, often: 0.61, pod: 'lamp_pod', said: 'The engine cover takes two of us.' },
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
-  pietrisco: { years: [2023, 2024], price: 44000, dear: 1.6, kg: 1700, kw: 449, shift: 0.075, grade: 2, often: 0.32, also: ['abs', 'vector'], pod: 'lamp_pod', said: 'Roof bag included. It takes both shoes.' },
+  pietrisco: { years: [2023, 2024], price: 13000, dear: 1.23, kg: 1700, kw: 449, shift: 0.075, grade: 2, often: 0.32, also: ['abs', 'vector'], pod: 'lamp_pod', said: 'Roof bag included. It takes both shoes.' },
   soprabito: { years: [1986, 1992], price: 5600, dear: 0.99, kg: 2850, kw: 331, shift: 0.493, grade: 2, often: 0.293, pod: 'lamp_pod', last: FLOOR, said: 'The spare takes two to lift.' },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
   givre: { years: [1969, 1972], price: 12500, dear: 1.07, kg: 785, kw: 92, shift: 0.42, grade: 2, often: 0.65, pod: 'lamp_pod', said: 'The jack goes in the front. So does the luggage.' },
