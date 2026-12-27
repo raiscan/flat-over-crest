@@ -32,8 +32,8 @@ function clear(stage: StageData, x: number, z: number) {
   return true;
 }
 
-function find(stage: StageData, ground: Ground, rng: Rng, start: number, end: number) {
-  const r = stage.road;
+function find(stage: StageData, ground: Ground, rng: Rng, start: number, end: number, other?: readonly Bay[]) {
+  const r = stage.road, gap = min(110, (r.lap ?? r.length) / 8);
   let best: Bay | null = null, least = Infinity;
   for (let k = 0; k < 60; k++) {
     const s = rng.int(start, end), i = round(s - r.s0), side = rng.chance(.5) ? 1 : -1;
@@ -45,6 +45,7 @@ function find(stage: StageData, ground: Ground, rng: Rng, start: number, end: nu
     if (k < 36 && (bend > .53 || brow > 1.17)) continue;
     const d = side * max(2.46, width + (k < 36 ? .34 : -.32));
     const x = r.x[i] + a * d, z = r.z[i] - b * d, y = ground.height(x, z);
+    if (other?.some(v => abs(v.s - s) < gap || (x - v.x) ** 2 + (z - v.z) ** 2 < 625)) continue;
     const up = ground.height(x + a * side * 2.25, z - b * side * 2.25) - y;
     const cost = bend + .4 * brow + abs(up) + (k < 36 ? 0 : .6);
     if (cost >= least || abs(y - r.y[i]) > .83 || abs(up) > .56) continue;
@@ -86,6 +87,12 @@ export class Verge {
     for (let i = 0; i < n; i++) {
       const bay = find(stage, ground, rng, round((i + .22) * length / n), round((i + .81) * length / n));
       if (bay) this.bays.push(bay);
+    }
+    // A wall can run the whole length of a sector. Try the rest of the road before giving up a parking place.
+    while (this.bays.length < 2) {
+      const bay = find(stage, ground, rng, round(.08 * length), round(.93 * length), this.bays);
+      if (!bay) break;
+      this.bays.push(bay);
     }
     if (this.bays.length > 1 && rng.chance(.085)) this.bays[this.bays.length - 1].when = -1;
   }
