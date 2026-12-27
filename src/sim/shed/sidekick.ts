@@ -68,9 +68,11 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
           const angle = b.aside/Math.max(8,b.ahead);
           b.turn -= yawInertia*clamp(14*(angle-clamp(angle,-.36,.36)),-7,7);
         }
-        if (run) {
+        if (run && car.gear > 0) {
+          // They keep running when the rider brakes, but know when to stop pushing.
+          const free = saturate(1-8*Math.max(car.brake,car.handbrake));
           const effort = saturate((run-(fast ? .26 : .34))*14)*saturate(((fast ? .66 : 1.19)-run)*14);
-          b.push += mass*effort*(fast ? 18 : 25)*saturate((45-b.ahead)/9)*(1-car.brake);
+          b.push += mass*effort*(fast ? 18 : 25)*saturate((45-b.ahead)/9)*free;
         }
       }
       // The near wheel can fly for a bend. The rider catches it before the bars can touch down.
