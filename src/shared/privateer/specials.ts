@@ -1,7 +1,7 @@
 /** Optional work alongside the twelve works kits. A socket holds one part. The old part goes in the deal,
  * never in a second, invisible bill. Prices before the maker's multiplier. Weights in kg, net of what came off. */
-import { CAR_SPEC, type Fit, type RallyCar } from '../../contracts.ts';
-import { lineOf } from './cars.ts';
+import { CAR_SPEC, type Fit } from '../../contracts.ts';
+import { lineOf, type PrivateCar } from './cars.ts';
 
 export const SHELVES = {
   engine: 'Engine', charger: 'Forced induction', control: 'Boost control', charge: 'Charge cooling', air: 'Breathing', pipe: 'Exhaust & oil', fuel: 'Fuel & maps',
@@ -88,7 +88,7 @@ export type Socket = typeof EXTRA[Extra]['socket'];
 export type Kit = { [S in Socket]?: { [K in Extra]: typeof EXTRA[K]['socket'] extends S ? K : never }[Extra] };
 export const EXTRAS = Object.keys(EXTRA) as Extra[];
 
-export function offered(id: RallyCar, x: Extra): boolean {
+export function offered(id: PrivateCar, x: Extra): boolean {
   const { rack } = EXTRA[x], electric = CAR_SPEC[id].electric;
   if (['pack', 'regen', 'cold'].includes(x)) return !!electric;
   if (electric) return !['engine', 'charger', 'control', 'charge', 'air', 'pipe', 'fuel', 'gearbox', 'drive'].includes(rack);
@@ -97,9 +97,9 @@ export function offered(id: RallyCar, x: Extra): boolean {
   if (lineOf(id).kg < 750 && (rack === 'drive' || rack === 'charger' && !['small', 'centrifugal'].includes(x))) return false;
   return true;
 }
-export const extraPrice = (id: RallyCar, x: Extra): number => Math.max(10, 5 * Math.round(EXTRA[x].price * Math.sqrt(lineOf(id).dear) / 5));
-export const trade = (id: RallyCar, x: Extra): number => Math.round(extraPrice(id, x) * 0.4);
-export const extraWorth = (id: RallyCar, kit?: Kit): number => kit ? Object.values(kit).reduce((a, x) => a + trade(id, x), 0) : 0;
+export const extraPrice = (id: PrivateCar, x: Extra): number => Math.max(10, 5 * Math.round(EXTRA[x].price * Math.sqrt(lineOf(id).dear) / 5));
+export const trade = (id: PrivateCar, x: Extra): number => Math.round(extraPrice(id, x) * 0.4);
+export const extraWorth = (id: PrivateCar, kit?: Kit): number => kit ? Object.values(kit).reduce((a, x) => a + trade(id, x), 0) : 0;
 
 export const DIALS = {
   boost: ['Boost', 'Low', 'Normal', 'High', 'A lower target gives the tyres a chance. High gives the pistons a harder time.'],
@@ -115,7 +115,7 @@ export type Knobs = Partial<Record<Dial, -1 | 1>>;
 export interface Setting { fit: Fit; knobs: Knobs }
 export interface Extras { kit?: Kit; knobs?: Knobs; notes?: Partial<Record<'A' | 'B', Setting>> }
 
-export function readKit(id: RallyCar, value: Record<string, unknown>): Kit {
+export function readKit(id: PrivateCar, value: Record<string, unknown>): Kit {
   const kit: Kit = {};
   for (const x of EXTRAS) { const s = EXTRA[x].socket; if (value[s] === x && offered(id, x)) Object.assign(kit, { [s]: x }); }
   return kit;

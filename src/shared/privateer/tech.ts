@@ -1,6 +1,6 @@
 /** Driving help as cars really have it: which car came with what, what can be fitted later, and how far each can be adjusted. It ends in the eight aids of src/contracts.ts. */
-import type { AidId, AidStep, Aids, RallyCar } from '../../contracts.ts';
-import { lineOf } from './cars.ts';
+import type { AidId, AidStep, Aids } from '../../contracts.ts';
+import { lineOf, type PrivateCar } from './cars.ts';
 
 export const SYSTEMS = ['abs', 'ebd', 'tc', 'esc', 'vector', 'steer', 'aeb', 'lane'] as const;
 export type SystemId = (typeof SYSTEMS)[number];
@@ -35,9 +35,9 @@ export const SYSTEM: Record<SystemId, System> = {
 };
 
 /** what the tech rules want to know about a car: src/shared/privateer/motor.ts has the whole of it */
-export interface Wired { kit?: import('./specials.ts').Kit; id: RallyCar; year: number; fitted: readonly SystemId[]; set: Partial<Record<SystemId, AidStep>> }
+export interface Wired { kit?: import('./specials.ts').Kit; id: PrivateCar; year: number; fitted: readonly SystemId[]; set: Partial<Record<SystemId, AidStep>> }
 
-export const standard = (id: RallyCar, year: number): SystemId[] => { const { grade, also } = lineOf(id); return SYSTEMS.filter(s => year >= SYSTEM[s].since[grade] || also?.includes(s)); };
+export const standard = (id: PrivateCar, year: number): SystemId[] => { const { grade, also, unassisted } = lineOf(id); if (unassisted) return []; return SYSTEMS.filter(s => year >= SYSTEM[s].since[grade] || also?.includes(s)); };
 export const has = (m: Wired, s: SystemId): boolean => m.fitted.includes(s) || standard(m.id, m.year).includes(s);
 export const missing = (m: Wired, s: SystemId): SystemId[] => (SYSTEM[s].needs ?? []).filter(n => !has(m, n));
 

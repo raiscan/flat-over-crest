@@ -1,4 +1,4 @@
-import type { RallyCar } from '../contracts';
+import type { PrivateCar } from '../shared/privateer/cars';
 
 /**
  * The road car behind each of ours, as its maker sold it: the dealer in the career for grown-ups has no other. Weight, power and seconds for a change of gear stand in
@@ -10,9 +10,10 @@ export interface Road {
   /** Nm at every 1000 rpm with full boost; only the shape counts, the line says how much */ torque: readonly number[];
   /** N per (m/s)^2 */ drag: number;
   /** how much of it comes from the turbocharger, rpm where that wakes up and where it is all there, and how fast */ turbo?: readonly [share: number, from: number, full: number, spool: number];
+  /** drag torque in Nm where the engine is much smaller than the works one */ engineBrake?: number;
   /** only the front wheels are driven; its best differentials bring the others along */ front?: true;
 }
-export const ROAD: Partial<Record<RallyCar, Road>> = {
+export const ROAD: Partial<Record<PrivateCar, Road>> = {
   vesper: { limit: 6700, speeds: [40, 58, 85, 122, 174, 246], torque: [66, 110, 165, 265, 299, 290, 262, 180], drag: .47, turbo: [.5, 2300, 3500, 3] },
   tarn: { limit: 6500, speeds: [40, 58, 84, 121, 171, 240], torque: [78, 130, 230, 298, 295, 285, 253, 160], drag: .47, turbo: [.4, 1700, 2700, 5] },
   trophee: { limit: 6600, speeds: [40, 100, 130, 167, 214, 273, 345], torque: [228, 380, 690, 690, 690, 690, 645, 380], drag: .42, turbo: [.5, 900, 2200, 3.6] },
@@ -30,4 +31,12 @@ export const ROAD: Partial<Record<RallyCar, Road>> = {
   errand: { limit: 4000, speeds: [26, 30, 49, 78, 122], torque: [63, 105, 130, 128, 112], drag: .8 },
   dripper: { limit: 4600, speeds: [25, 29, 47, 75, 118], torque: [60, 100, 124, 124, 108, 80], drag: 1.1 },
   teatime: { limit: 6600, speeds: [40, 58, 80, 108, 146, 197, 258], torque: [126, 210, 290, 320, 312, 302, 284, 220], drag: .39 },
+  biscuit: { limit: 6500, speeds: [36, 49, 80, 118, 166], torque: [36, 56, 81, 98, 105, 99, 89, 63], drag: .43 },
+  flatpack: { limit: 6200, speeds: [35, 53, 88, 135, 196, 246], torque: [85, 129, 173, 222, 233, 215, 162, 100], drag: .59, turbo: [.36, 2100, 3350, 3] },
+  cricket: { limit: 12500, engineBrake: 9, speeds: [31, 61, 82, 104, 128, 149, 166], torque: [10, 18, 26, 33, 40, 45, 47, 51, 55, 59, 62, 64, 58, 45], drag: .55 },
+  turnip: { limit: 7500, engineBrake: 11, speeds: [29, 35, 57, 84, 114, 143], torque: [20, 34, 51, 63, 70, 69, 62, 53, 39], drag: .63, turbo: [.28, 1800, 3500, 5] },
+  ladybird: { limit: 4600, speeds: [31, 35, 65, 101, 142], torque: [55, 82, 102, 103, 88, 53], drag: .55 },
+  cabbage: { limit: 4100, speeds: [24, 29, 49, 79, 118], torque: [77, 129, 166, 159, 143, 79], drag: .78 },
+  // As it leaves the builder, on the low boost pulley and two forward speeds.
+  moonster: { limit: 5800, speeds: [32, 74, 143], torque: [840, 1140, 1430, 1540, 1490, 1318, 1020], drag: 1.72 },
 };

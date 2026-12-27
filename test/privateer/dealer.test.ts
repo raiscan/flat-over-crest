@@ -1,0 +1,107 @@
+import { expect, test } from 'bun:test';
+import { Privateer, type Toll } from '../../src/game/privateer.ts';
+import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
+import { MAKERS, carsOf } from '../../src/shared/privateer/makers.ts';
+import { secret, troubles } from '../../src/shared/privateer/motor.ts';
+import { printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
+
+const KEY = 'foc.v1.privateer';
+function saved(data: object) {
+  let text = JSON.stringify({ on: true, begun: true, seed: 7, week: 3, money: 20000, ...data });
+  const open = () => new Privateer(() => ({ getItem: k => k === KEY ? text : null, setItem: (k, v) => { expect(k).toBe(KEY); text = v; } }));
+  return { open, book: open() };
+}
+
+test('an old reader keeps the very car that was inspected, sold or bid for in each column', () => {
+  const { book, open } = saved({ reach: 20000, ads: [{}, { gone: 'sold' }, { seen: true }, { firm: true, ask: 3900 }, {}],
+    motors: [{ id: 'pip', year: 1984, parts: { brakes: 1 }, since: 2 }], done: ['l1'], won: { l: 1 } });
+  book.save();
+  for (const p of [book, open()]) {
+    expect(p.ads.slice(0, 5).map(a => a.motor.id)).toEqual(['twostep', 'pip', 'fubuki', 'citizen', 'pip']);
+    expect(p.ads[1].gone).toBe('sold'); expect(p.ads[2].seen).toBe(true); expect(p.ads[3].ask).toBe(3900);
+    expect(p.motor?.parts.brakes).toBe(1); expect(p.has('l1')).toBe(true); expect(p.won.l).toBe(1); expect([p.week, p.money]).toEqual([3, 20000]);
+  }
+});
+test('every car in the window can turn up in a private sale, and belongs to just one maker', () => {
+  const all = forSale().sort(), ads = new Set<string>();
+  for (let w = 1; w <= 600; w++) for (const a of printPaper(7, w, 80000)) ads.add(a.motor.id);
+  expect([...ads].sort()).toEqual(all); expect(MAKERS.flatMap(carsOf).sort()).toEqual(all);
+});
+
+test('Saturday stock turns over, is repeatable and declares all its faults, including what the last owner kept quiet', () => {
+  const offered = new Set<string>(); let dents = 0, changes = 0;
+  for (const m of MAKERS) for (let w = 1; w <= 24; w++) {
+    const ids = forecourt(m, 1, w); expect([1, 2]).toContain(ids.length);
+    for (const id of ids) {
+      const o = quote(id, true, 1, w)!; offered.add(id);
+      expect(quote(id, true, 1, w)).toEqual(o);
+      if (quote(id, true, 1, w + 1)?.motor.miles !== o.motor.miles) changes++;
+      expect(secret(o.motor)).toEqual([]); expect(o.motor.miles).toBeGreaterThan(0);
+      for (const f of troubles(o.motor)) { expect(['body', 'synchros', 'exhaust']).toContain(f); expect(o.motor.ills[f]).toBeLessThan(0.5); dents++; }
+    }
+  }
+  expect(changes).toBeGreaterThan(300); expect(dents).toBeGreaterThan(5); expect([...offered].sort()).toEqual(forSale().sort());
+});
+
+test('no model pays for itself even after a free overhaul and eight weeks waiting for a generous caller', () => {
+  for (const m of MAKERS) for (const id of carsOf(m)) {
+    const fresh = quote(id, false, 7, 1)!;
+    expect(fresh.motor.ills).toEqual({}); expect(fresh.motor.miles).toBe(0);
+    expect(dealer(fresh.motor)).toBeLessThan(fresh.price * 0.6);
+    for (let w = 1; w < 32; w++) {
+      const o = quote(id, true, 7, w); if (!o) continue;
+      expect(o.price).toBeLessThan(fresh.price); expect(o.price).toBeGreaterThan(dealer(o.motor));
+      const sound = { ...o.motor, ills: {}, since: w };
+      for (let i = 1; i <= 9; i++) expect(caller(sound, 7, w + i)?.sum ?? 0).toBeLessThan(o.price);
+    }
+  }
+});
+
+test('a part exchange settles both sides once, including in a full garage, and nobody still rings about the old car', () => {
+  const { open, book: p } = saved({ motors: Array.from({ length: ROOM }, () => ({ id: 'vesper' })) });
+  const o = quote('turnip', false, 7, p.week, '#7fb0b5')!, old = p.motor!, part = dealer(old);
+  p.advertise(old); expect(p.take(o)).toBeNull(); p.money = o.price - part - 1;
+  expect(p.take(o, old)).toBeNull(); expect(p.motor).toBe(old); expect(p.diary).toHaveLength(0);
+  p.money++; const m = p.take(o, old)!; expect(m).toBe(p.motor!); expect(m.paint.primary).toBe('#7fb0b5'); expect(p.callerFor(old)).toBeUndefined();
+  expect(p.money).toBe(0); expect(p.week).toBe(3); expect(p.motors).toHaveLength(ROOM); expect(p.diary.map(x => x.sum)).toEqual([part, -o.price]);
+  const q = open(); expect(q.motors).toEqual(p.motors); expect(q.chosen).toBe(p.chosen); expect(q.album.turnip).toBe(0); expect(q.sums.cars).toBe(part - o.price);
+});
+
+test('a used ticket, unlike a new order, cannot be spent again, even after selling straight back, reloading or opening two windows', () => {
+  const { book: p, open } = saved({ money: 1e6 }), q = open(), o = quote(forecourt(MAKERS[0], 7, 3)[0], true, 7, 3)!;
+  expect(p.take({ ...o, price: 1 })).toBeNull();
+  const m = p.take(o)!; expect(m.guarantee).toBe(6); expect(q.take(o)).toBeNull(); expect(q.money).toBe(p.money);
+  expect(p.sell(m)).toBeLessThan(o.price); expect(p.take(o)).toBeNull(); expect(open().take(o)).toBeNull();
+  p.enter('round', 'l'); p.finish(run, nothing); expect(p.week).toBe(4); expect(p.take(o)).toBeNull();
+  expect(p.take(quote(forecourt(MAKERS[0], 7, 4)[0], true, 7, 4)!)).toBeTruthy();
+});
+
+const run = { time: 22, bumps: 0, speed: 12, jump: 0, flicks: 0 }, nothing: Toll = { ills: {}, side: 1, metres: 0, spilt: 0, blame: {} };
+test('cover mends only fresh mechanical faults, on the last covered road too, and never a blow or a tyre', () => {
+  const { book, open } = saved({}); const car = book.take(quote('vesper', false, 7, 3)!)!;
+  expect(car.guarantee).toBe(10); book.week = 10; car.ills.synchros = 0.3; car.known.push('synchros'); book.save();
+  const p = open(); p.enter('test', 'l1');
+  const r = p.finish(run, { ...nothing, ills: { engine: 0.3, dampers: 0.4, tyres: 0.5, synchros: 0.4 }, blame: { dampers: { by: 'the road', at: 90, much: 0.4 } } })!;
+  expect(r.bill.find(b => b.fault === 'engine')?.price).toBe(0); expect(p.motor!.ills).toEqual({ dampers: 0.4, tyres: 0.5, synchros: 0.4 });
+  p.enter('test', 'l1'); p.finish(run, { ...nothing, ills: { engine: 0.3 } }); expect(p.motor!.ills.engine).toBe(0.3);
+});
+
+test('a loan is the car on the ticket for one quiet road, without wear, wages or a mark against our own car', () => {
+  const { book: p, open } = saved({ motors: [{ id: 'pip', miles: 100000 }] }), o = quote('cabbage', false, 7, p.week, '#2f5d8c')!;
+  const before = JSON.stringify([p.motors, p.money, p.week, p.album, p.marks, p.diary]);
+  expect(p.enter('trial', 'l')).toBeNull(); expect(p.borrow(o)).toBe(true); expect(p.borrow(o)).toBe(false);
+  expect(p.event!.motor).toEqual(o.motor); expect(p.event!.motor).not.toBe(o.motor);
+  expect(p.drive()!.length).toBeLessThan(1000); expect(p.placeAt(20, 0.5)).toBe(0); expect(open().event).toBeNull();
+  const r = p.finish(run, { ...nothing, ills: { engine: 0.01, tyres: 0.02 }, metres: 650 })!;
+  expect([r.kind, r.paid, r.earned, r.rally, r.test, r.bill]).toEqual(['trial', 0, 0, null, null, []]);
+  expect(JSON.stringify([p.motors, p.money, p.week, p.album, p.marks, p.diary])).toBe(before);
+  expect(p.event).toBeNull(); expect(p.take(o)).toBeTruthy();
+});
+test('insurance takes the rest on a loan, even on the way back, with no charge for the old dent', () => {
+  const { book: p, open } = saved({ money: 500 }), o = quote('trophee', false, 7, p.week)!;
+  const crash: Toll = { ...nothing, ills: { engine: 0.9, body: 0.2 }, blame: { engine: { by: 'a rock', at: 48, much: 0.9 } } };
+  expect(p.borrow(o)).toBe(true); p.drive(); const r = p.finish(run, crash)!;
+  expect(r.bill.map(x => x.fault)).toEqual(['engine']); expect(p.money).toBe(250); expect(p.motors).toHaveLength(0);
+  expect(p.borrow(o)).toBe(true); p.drive(); p.retire(crash); expect(p.event).toBeNull();
+  expect(p.borrow(o)).toBe(false); expect(open().money).toBe(0); expect(p.week).toBe(3); expect(p.enter('round', 'l')).toBeTruthy();
+});

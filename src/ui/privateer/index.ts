@@ -1,4 +1,5 @@
 /** The career for grown-ups: one screen with seven pages on it, and a few that have the screen to themselves: the start line, the service park, the mantelpiece, and the one where all of it begins again. */
+import { table } from '../../gfx/atlas/index.ts';
 import type { Motor } from '../../shared/privateer/motor.ts';
 import { Prompts, pageHead, type Ctx, type PromptDef, type Screen } from '../core.ts';
 import { css } from '../css.ts';
@@ -37,7 +38,7 @@ export class PrivateerScreen implements Screen {
   /** no other page beside it */ private get alone(): boolean { return this.tab === 'line' || this.tab === 'service' || this.tab === 'over' || this.tab === 'shelf'; }
   private get page(): Page { return this.made[this.tab] ??= this.make(this.tab); }
   private show(tab: Tab, row?: string): void {
-    const old = this.made[this.tab]; if (old instanceof PaperPage) old.leave(); this.tab = tab; this.waits = tab === 'line' || (this.waits && (tab === 'garage' || tab === 'parts' || tab === 'setup')); const page = this.page; this.holder.replaceChildren(page.el); this.el.dataset.tab = tab; toggle(this.el, 'alone', this.alone); this.tabs.forEach((b, i) => toggle(b, 'on', TABS[i]![0] === tab));
+    const old = this.made[this.tab]; if (old instanceof PaperPage) old.leave(); table.open = tab === 'map'; this.tab = tab; this.waits = tab === 'line' || (this.waits && (tab === 'garage' || tab === 'parts' || tab === 'setup')); const page = this.page; this.holder.replaceChildren(page.el); this.el.dataset.tab = tab; toggle(this.el, 'alone', this.alone); this.tabs.forEach((b, i) => toggle(b, 'on', TABS[i]![0] === tab));
     if (tab !== 'paper') this.sh.show(null); page.enter(row); this.changed();
   }
   private changed(): void {
@@ -45,7 +46,7 @@ export class PrivateerScreen implements Screen {
     this.prompts.set(this.page.deep ? this.page.prompts() : [...this.page.prompts(), ...(this.alone ? [] : [{ nav: 'tabL', label: 'Page' } as PromptDef, { nav: 'tabR', label: 'Page' } as PromptDef]), { nav: 'back', label: this.tab === 'desk' ? 'Menu' : this.tab === 'line' ? 'Calendar' : this.waits ? 'Start line' : 'Desk' }]);
   }
   enter(): void { const e = this.sh.book.event; this.show(e?.service ? 'service' : 'desk'); }
-  leave(): void { const p = this.made.paper; if (p instanceof PaperPage) p.leave(); }
+  leave(): void { table.open = false; const p = this.made.paper; if (p instanceof PaperPage) p.leave(); }
   refresh(): void { this.changed(); }
   /** nothing here is for somebody who is still learning to read, and half a sentence would be odd */ says(): string[] { return []; }
   nav(input: NavInput): void {

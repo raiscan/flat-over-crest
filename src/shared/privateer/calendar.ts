@@ -6,7 +6,7 @@ import type { StageSpec } from '../../contracts.ts';
 import { clamp } from '../mathx.ts';
 import { hash01, hash32 } from '../rng.ts';
 import { REF } from './pace.ts';
-import { CLASSES, RIVALS, paceFor, small, sprintOf, type Class, type Row, type Sprint } from './events.ts';
+import { CLASSES, RIVALS, nextRound, type Season, type Region, paceFor, small, sprintOf, type Class, type Row, type Sprint } from './events.ts';
 
 /** weeks from one rally of a class to its next, the smallest class first */
 export const EVERY = [2, 2, 3, 3, 3] as const;
@@ -54,4 +54,10 @@ export const crossPace = (cls: Class, i: number): number => clamp(1 - (1 - 1 / (
 export function crossTable(cls: Class, seed: number, week: number, spec: StageSpec, laps: number, time: number, you = 'YOU'): Row[] {
   const rows: Row[] = pack(seed, week).map((who, i) => ({ name: RIVALS[who]!, who, time: paceFor(cls, spec) * laps * (1 + cls.ease * (BEHIND[i]! + 0.5 * (hash01(week * 31 + who, laps, seed) - 0.5))) }));
   rows.push({ name: you, who: -1, time }); return rows.sort((a, b) => a.time - b.time || a.who - b.who);
+}
+
+/** A club can host the sprint instead. Same slot, class, entry, restrictions and purse. There is only one road on Tarrick. */
+export function course(roads: readonly StageSpec[], club: Region, season?: Season): StageSpec {
+  const choices = roads.filter(s => s.place === club), round = nextRound(season), road = choices[round % choices.length]!;
+  return club === 'island' && round === 1 ? { ...road, look: 'island_gold' } : road;
 }
