@@ -34,6 +34,7 @@ export const LINES: Record<PrivateCar, Line> = {
   bull: { years: [1968, 1979], price: 2600, dear: 0.9, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
   bogey: { years: [1984, 1991], price: 2100, dear: 0.55, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
   citizen: { years: [1997, 2001], price: 5400, dear: 0.8, kg: 1190, kw: 136, shift: 0.34, grade: 1, also: ['abs'], pod: 'pods' },
+  curvy: { years: [1999, 2001], price: 2800, dear: 0.82, kg: 1640, kw: 108, shift: 0.39, grade: 1, pod: 'lamp_pod', said: 'All four wheels work. Two of them like to be asked.' },
   errand: { years: [1971, 1978], price: 1450, dear: 0.5, kg: 1500, kw: 45, shift: 0.5, grade: 0, diesel: true, often: 0.8, said: 'Old diesel. Never late. Only ever full.', last: ['Roof rack with a ladder', 'From about sixty the ladder works as a wing. Before that it works as a ladder.'] },
   dripper: { years: [1974, 1985], price: 3100, dear: 0.6, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
   teatime: { years: [2003, 2010], price: 6800, dear: 1.1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },

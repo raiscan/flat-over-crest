@@ -169,6 +169,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.85, intake: 1.08, jitter: 30, roughness: 0.03, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
     edge: 0.15, shrink: 0.432, pops: [[0.38, 0.02], [0.27, 0.12]], crack: 0.34, howl: [900, 130, 0.8, 0.8], cam: [5800, 5450, 0.55], level: 0.75,
   },
+  // A long inlet on a quiet four. With the windows down it carries a soft boom through the back of the cabin.
+  curvy: {
+    ...vesper, runners: [1.76, 1.62, 1.71, 1.58], transmission: [1.18, .81, 1.15, .84],
+    pulseMs: 5.86, riseMs: .42, decayMs: 1.13, reboundMs: 1.29, pipeMs: 6.13, shellMs: 2.15, pipeReflect: .57,
+    collectorDamping: .72, jitter: 45, roughness: .046, loadMs: 8, turbos: 0, mesh: .81, bass: .13, intake: 1.22,
+    pops: [[.25, .021], [.14, .17]], crack: .29, howl: [429, 79, .78, .27], edge: .18, level: .79,
+  },
   // Six cylinders out of an old ambulance and one long pipe under an empty tin box: they clatter, pull dully, and it drones.
   errand: {
     cylinders: 6, runners: [0.926, 1.21, 1.15, 1.03, 0.766, 1.41], transmission: [1.3, 0.6, 1.14, 0.66, 1.4, 0.54],
