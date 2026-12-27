@@ -13,7 +13,7 @@ await make({
     wheel: { radius: .162, grip: .019, spokes: [5, 175, 270], hub: .061, grips: 'fascia', depth: -.219 },
     clocks: { revs: [.279, .86, -.391, .049], speed: [.393, .86, -.391, .049], ink: '#152b6f', ground: '#d8ecff',
       needle: '#fc5b24', trip: 'bars', ring: false, counterInk: '#ffbc27', gauges: ['bar'], dots: true },
-    mirror: [.059, 1.224, -.364], roof: [.014, 1.277, -.202], width: .224, outlets: .33, card: [.747, .809],
+    mirror: [.059, 1.224, -.364], roof: [.014, 1.277, -.202], width: .224, outlets: .33, pull: true, card: [.772, .809],
     board(c) {
       const sweep = steps(18, -.73, .731).map((x): V => {
         const rise = Math.exp(-(((x - .325) / .224) ** 4));
