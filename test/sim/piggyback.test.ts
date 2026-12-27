@@ -62,6 +62,18 @@ test('a press saved at the start is spent only once, even while the button stays
   v.setHeld(false); run(v, 296, fly, events); expect(tricks(events)).toEqual(['fly', 'grunt']);
 });
 
+test('let go of every control on sand and strong braking help brings the board to rest', () => {
+  for (const help of ['strong', 'full', 'off'] as const) {
+    const v = fixture(Surface.Sand).vehicle('piggyback'), c = v.state;
+    v.setAids(LEVELS[help]); v.place(0, 0, true, 17);
+    run(v, 12, gas(0)); expect(c.brake).toBe(0);
+    run(v, 288, gas(0)); expect(c.gear).toBeGreaterThan(0);
+    if (help === 'off') expect(c.s).toBeGreaterThan(52);
+    else { expect(c.s).toBeLessThan(27); expect(Math.abs(c.speed)).toBeLessThan(.5); }
+    run(v, 60, gas()); expect(c.speed).toBeGreaterThan(4);
+  }
+});
+
 test('a sideways landing sends the pair running with help off, strong help catches it on the road', () => {
   for (const help of ['off', 'strong', 'full'] as const) {
     const v = fixture().vehicle('piggyback'), c = v.state, events: SimEvent[] = [];

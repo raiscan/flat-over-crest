@@ -31,16 +31,23 @@ const BACK = 1.4;
 export function antics({ chassis: c }: Tuning): Antics {
   const { mass, yawInertia, pitchInertia, rollInertia, gravity } = c;
   let held = false, asked = false, flying = false, glide = false;
-  let wings = 0, falls = 0, down = 0, safe = 0, air = 0, stuck = 0, from = 0, hard = 0;
+  let resting = 0, wings = 0, falls = 0, down = 0, safe = 0, air = 0, stuck = 0, from = 0, hard = 0;
   return {
     reset(car) {
-      held = asked = flying = glide = false; wings = falls = down = safe = air = stuck = hard = 0;
+      held = asked = flying = glide = false; resting = wings = falls = down = safe = air = stuck = hard = 0;
       car.shed = [1, 0, 0, 0];
     },
     hands(b, hands, events) {
       from = events.length;
       if (hands.aero && !held) asked = true;
       held = !!hands.aero;
+      // Letting go on a self-balancing board means standing upright. With braking help, ease back
+      // to a walking pace instead of coasting the length of a field. A touch on either edge cancels it.
+      const idle = !hands.throttle && !hands.brake && !hands.handbrake && Math.abs(hands.steer) < .055 && !held;
+      resting = idle ? Math.min(1, resting + b.dt) : 0;
+      if (resting > .25 && (b.aids?.brakes ?? 0) >= 3 && !b.car.airTime) {
+        hands.brake = .81 * saturate((resting - .25) * 3.5) * saturate((b.car.speed - 1) / 3);
+      }
       if (down) hands.steer = hands.throttle = hands.brake = hands.handbrake = 0;
     },
     push(b, events) {
