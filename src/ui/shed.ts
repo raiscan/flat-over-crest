@@ -298,8 +298,11 @@ export class ShedScreen implements Screen {
   says(): string[] { const id = SHED[this.i]; return [id ? 'Car' : 'Garage', id && this.mine(id) ? 'Drive it!' : 'Open it!']; }
   nav(input: NavInput): void {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
-    else if (input === 'up' || input === 'down') this.focus(this.i + (input === 'up' ? -2 : 2));
-    else if (input === 'tabR') this.ctx.host.honk?.('own');
+    else if (input === 'up' || input === 'down') {
+      const first = this.i % 2, last = this.tiles.length - Number(this.all.style.display === 'none');
+      const bottom = last - (last - first) % 2, next = this.i + (input === 'up' ? -2 : 2);
+      this.focus(next < first ? bottom : next > bottom ? first : next);
+    } else if (input === 'tabR') this.ctx.host.honk?.('own');
     else if (input === 'ok' || input === 'start') this.take();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }
   }

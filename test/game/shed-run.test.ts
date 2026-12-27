@@ -113,11 +113,26 @@ test('two sheets come off one at a time and the replay leaves them off', async (
   menus.nav('ok'); expect(root.querySelector('.foc-uncover .model')?.textContent).toBe('Margherita');
   menus.nav('back'); expect(root.querySelector('.is-in .foc-run')?.textContent).toContain('New best for the Runner Bean');
   game.replay(); pictures(4); menus.nav('back'); expect(root.querySelector('.is-in .foc-run')).toBeTruthy();
-  expect(game.settings({}).car).toBe('runnerbean'); host.quit();
+  expect(game.settings({}).car).toBe('runnerbean');
+  root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === 'Another machine')!.click();
+  expect(game.state.screen).toBe('shed'); menus.nav('down'); menus.nav('ok');
+  expect(game.settings({}).car).toBe('potato'); expect(game.state.screen).toBe('ready');
+  menus.nav('ok'); await driving(); expect(game.state.stage?.id).toBe('glen-1'); host.quit();
 });
 
 test('even winning over and over teaches the other drivers nothing', () => {
   expect(mercy.mock.calls.length).toBe(14); expect(temper.mock.calls.length).toBe(28);
   for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
   for (const [, beaten, form] of temper.mock.calls) expect([beaten, form]).toEqual([0, null]);
+});
+
+test('another machine for the same circuit starts a new heat with four other cars', async () => {
+  game.settings({ car: 'potato' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  await driving(); game.skipCountdown(); pictures(4); game.finish();
+  const click = (label: string) => root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === label)!.click();
+  click('Another machine'); expect(game.state.screen).toBe('shed'); menus.nav('up'); menus.nav('ok');
+  expect(game.settings({}).car).toBe('runnerbean'); expect(game.state.screen).toBe('ready');
+  menus.nav('ok'); await driving(); expect(game.field?.drivers.length).toBe(4);
+  game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true);
+  click('Another circuit'); expect(game.state.screen).toBe('tracks'); host.quit();
 });

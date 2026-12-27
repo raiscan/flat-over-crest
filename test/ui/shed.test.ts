@@ -51,6 +51,17 @@ test('button or directions for all seven, also when sitting on a paint row', () 
   }
 });
 
+test('the last tile takes all seven, then up and down stay in their column', () => {
+  const { ui, root, shed, press } = game(); ui.go('shed');
+  const focus = () => root.querySelector('.shelf .is-focus')!;
+  press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('ok');
+  expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');
+  press('up'); expect(focus().dataset.car).toBe('margherita');
+  press('down'); expect(focus().dataset.car).toBe('royal');
+  press('left', 'up'); expect(focus().dataset.car).toBe('sidekick');
+  press('down'); expect(focus().dataset.car).toBe('runnerbean'); ui.dispose();
+});
+
 test('the two little bikes have numbers and paint, and no stickers', () => {
   const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
   for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-7).entries()) {

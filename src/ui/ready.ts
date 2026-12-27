@@ -28,6 +28,8 @@ export const READY_CSS = css`
 .foc-card4::after { content: ''; position: absolute; inset: 0; border-radius: 12u; border: max(1.5px, 2u) solid rgba(243,240,232,.16); transition: border-color .15s; }
 .foc-card4 .pic { position: absolute; left: 10u; right: 10u; width: calc(100% - 20u); top: 14u; height: 128u; opacity: .8; transition: opacity .15s; }
 .foc-card4 div.pic { left: 0; right: 0; top: 0; width: auto; height: 152u; border-radius: 12u 12u 0 0; background: center 62% / cover no-repeat; overflow: hidden; }
+.foc-card4 .shed-pic { position: absolute; inset: 0; background: #151819 center 62% / cover no-repeat; }
+.foc-card4 .shed-pic[style*="background-image"] .foc-trick-pic { display: none; }
 .foc-card4 .pic canvas { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
 .foc-card4 b { position: absolute; left: 0; right: 0; top: 164u; font: 600 38u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
 .foc-card4 .v { position: absolute; left: 0; right: 0; top: 216u; height: 46u; display: flex; justify-content: center; align-items: center; gap: 7u; font: 500 31u/1 'FOC Cond', sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
@@ -81,7 +83,7 @@ export class ReadyScreen implements Screen {
     const card = (cls: string, word: string, kids: Node[], say: () => string, note: () => string, act: () => void): Card => { const el = h('button', 'foc-card4 ' + cls, ...kids, h('b', '', word)); el.type = 'button'; return { el, say, note, act }; };
     this.cards = [
       card('go', 'Go!', [flagPic()], () => 'Go!', () => 'Hold on tight!', () => this.plan().go()),
-      card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? 'The car of your season. It drives on every road.' : 'Choose your car, its paint and its tyres.'), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
+      card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? 'The car of your season. It drives on every road.' : inShed(ctx.settings().car) ? 'Choose your car, its paint and its number.' : 'Choose your car, its paint and its tyres.'), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
       card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => inShed(ctx.settings().car) ? 'Car' : 'Set up the car', () => {
         const id = ctx.settings().car; if (inShed(id)) return `Try the horn.  ·  ${TRICK[id].word}`;
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
@@ -105,7 +107,13 @@ export class ReadyScreen implements Screen {
     clear(this.over); add(this.over, [h('div', 'foc-label sig', over ?? whereabouts(spec)), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = spec.name; this.road(null);
     ctx.host.preview(spec).then(p => { if (this.plan().spec === spec) this.road(p); }, () => { /* the page works without */ });
     // the car as it stood in the garage a moment ago, in its own colours; otherwise its photograph
-    const look = lookOf(now); if (portrait.look === look) { clear(this.photo); this.photo.style.backgroundImage = ''; this.photo.appendChild(portrait.el); } else if (this.shown !== now.car) { clear(this.photo); carPhoto(now.car, this.photo); } this.shown = portrait.look === look ? '' : now.car;
+    const look = lookOf(now);
+    if (portrait.look === look) { clear(this.photo); this.photo.style.backgroundImage = ''; this.photo.appendChild(portrait.el); }
+    else if (this.shown !== now.car) {
+      clear(this.photo); this.photo.style.backgroundImage = '';
+      carPhoto(now.car, own.shed ? this.photo.appendChild(h('div', 'shed-pic', trickPic('door'))) : this.photo);
+    }
+    this.shown = portrait.look === look ? '' : now.car;
     this.lock.remove(); if (this.plan().car) this.cards[1]!.el.appendChild(this.lock);
     const setup = this.cards[2]!.el; toggle(setup, 'fun', !!own.shed); setup.querySelector('b')!.textContent = own.shed ? 'The shed' : 'Set up';
     toggle(this.carName, 'long', own.name.length > 11);

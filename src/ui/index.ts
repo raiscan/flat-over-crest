@@ -35,7 +35,7 @@ import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
-import { TRACKS_CSS, TracksScreen } from './tracks.ts';
+import { TRACKS_CSS, TracksScreen, heatPlan } from './tracks.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
 import { TWO_CSS, TwoScreen } from './two.ts';
 
@@ -350,7 +350,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       if (next === 'stages' || next === 'random') stack.push('race');
       if (next === 'ready') {
         const d = results.data;
-        if (d?.shed && plan?.spec.id !== d.spec.id) prepare(drive(d.spec));
+        if (d?.shed && d.standing) prepare(heatPlan(ctx, d.spec));
+        else if (d?.shed && plan?.spec.id !== d.spec.id) prepare(drive(d.spec));
         stack.push(plan?.from ?? (plan?.spec.id.startsWith('random-') ? 'random' : 'stages'));
       }
       if (next === 'loading' && data) { const { spec, against } = data as { spec: StageSpec; against?: string }; loading.begin(spec, against); }
