@@ -32,3 +32,5 @@ The Passé adds `back` to the drawing. At the window it is the back of the secon
 ```
 bunx tsc --ignoreConfig --noEmit --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable,WebWorker --strict --allowImportingTsExtensions --skipLibCheck --types bun art/range/*.ts
 ```
+
+The Treeline uses `coach.ts` for its enamel sign, turned lamps, roof rack and bumpers. For a new maker the painter asks ImageMagick to cut out the sign from the dealer's own drawing. The existing hand-painted badges keep their original colours and edges. Set `step` to raise the bottom corners of the rear glass by that fraction of the window height. Check that the rear wiper still clears them.

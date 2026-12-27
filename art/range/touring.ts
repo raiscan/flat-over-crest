@@ -3,6 +3,7 @@
 import { mkdirSync } from 'node:fs';
 import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
+import { makerOf } from '../../src/shared/privateer/makers.ts';
 import { running, cockpit } from './fittings.ts';
 
 export const body = 'body', paint = 'paint', black = 'trim', chrome = 'metal_bright', dark = 'metal_dark', lamps = 'lamps';
@@ -24,7 +25,7 @@ export interface Drawing {
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
-  plate: string; legend: string; spare?: V;
+  plate: string; legend: string; spare?: V; step?: number;
   finish: (p: Press, shell: Shell) => void;
 }
 
@@ -140,12 +141,24 @@ export class Shell {
       };
       const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 ? 'bootlid' : body) =>
         p.skin(name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
-      skin('glass', -.92, .92, .062, .925, 'glass');
+      if (f > 0 && d.step) {
+        // Raised outer corners of the bottom seal. The centre stays low enough for the wiper.
+        for (const s of sides) {
+          const rise = d.step;
+          skin('glass', 0, s * .586, .062, .925, 'glass');
+          skin('glass', s * .586, s * .61, .062 + rise, .925, 'glass');
+          skin('glass', s * .61, s * .92, .062 + rise, .925, 'glass');
+          skin(paint, s * .61, s * .92, .023, .023 + rise);
+          skin(black, s * .61, s * .92, .023 + rise, .062 + rise);
+          skin(black, s * .586, s * .61, .062, .062 + rise);
+        }
+      } else skin('glass', -.92, .92, .062, .925, 'glass');
       const edge = f < 0 ? .967 : .947;
       for (const s of sides) {
         skin(paint, s * edge, s, 0, 1); skin(black, s * .92, s * edge, 0, 1);
       }
-      skin(black, -.92, .92, .023, .062); skin(black, -.92, .92, .925, .98);
+      const foot = f > 0 && d.step ? .61 : .92;
+      skin(black, -foot, foot, .023, .062); skin(black, -.92, .92, .925, .98);
       skin(paint, -.92, .92, 0, .023); skin(paint, -.92, .92, .98, 1);
       if (f > 0) {
         // The spindle stands in the lower black band. The blade follows the bow of the glass.
@@ -317,7 +330,8 @@ export async function make(d: Drawing) {
   shell.shadow(dir);
   const json = { eye: spec.eye, lamps: { head: paired(d.head), drive: d.pods.flatMap(paired) }, exhaust: spec.pipes, brake: paired(d.brake) };
   await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
-  const panel = { id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
+  const badge = makerOf(d.id);
+  const panel = { id: d.id, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
   const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
   if (pictures.exitCode) throw new Error('paint');
 }

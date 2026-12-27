@@ -24,7 +24,7 @@ export interface Engine {
 }
 
 /** The cars for the circuits have no recordings of their own: each takes those of its nearest relative, a fifth of a megabyte saved every time. Only browsers that cannot compute an engine ever hear them */
-const RECORDED: Partial<Record<CarId, CarId>> = { blur: 'vesper', passe: 'errand', curvy: 'citizen', chaperone: 'bogey', biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull' };
+const RECORDED: Partial<Record<CarId, CarId>> = { treeline: 'fubuki', blur: 'vesper', passe: 'errand', curvy: 'citizen', chaperone: 'bogey', biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull' };
 export const recorded = (car: CarId): CarId => RECORDED[car] ?? CAR_SPEC[car].like ?? car;
 
 export function fallbackRpms(id: CarId): number[] {

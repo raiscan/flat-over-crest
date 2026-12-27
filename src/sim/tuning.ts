@@ -286,6 +286,26 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 3400, resume: 7100, shiftUp: 6850, shiftDown: 4600, speeds: [46, 62, 79, 101, 128, 161, 202], torque: [80, 130, 250, 420, 470, 425, 335, 250, 150], turboShare: .45, boostStart: 2000, boostFull: 3300, spool: 4, rearShare: .5, flywheel: .1 },
     },
   },
+  // A low, flat engine and a high estate body. More travel than the saloon, with the front tyres giving in first.
+  treeline: {
+    chassis: {
+      mass: 1380, front: .573, cg: .538, belly: .207, yawInertia: 1930, pitchInertia: 1775, rollInertia: 692,
+      spring: 32600, compression: 2880, rebound: 4020, antiRollFront: 9650, antiRollRear: 7400, droop: .157, bump: .148,
+      bumpRate: 169000, highSpeed: 2, fastCompression: 11000, peakLoad: 52600, drag: .61, downforce: .265,
+    },
+    drive: {
+      idle: 1020, launch: 4270, resume: 6940, shiftUp: 6670, shiftDown: 3880, shiftTime: .131,
+      speeds: [49, 64, 96, 129, 162, 202], torque: [98, 154, 241, 341, 383, 371, 327, 259, 158],
+      turboShare: .44, boostStart: 1840, boostFull: 3240, spool: 4.8, engineBrake: 48, blip: 4820,
+      rearShare: .5, centreLock: 18, axleLock: 13, inertia: 3.08, brake: 19000, frontBias: .597, handbrake: 13200,
+    },
+    tyres: { traction: 1.105, frontGrip: 1.015, rearGrip: 1.039 },
+    steering: { rate: 3.73, lock: .601 }, driver: { throttleGain: .433, braking: .61, brakePreview: .319 },
+    real: {
+      chassis: { front: .585 }, tyres: { loadSensitivity: .18, frontGrip: 1.04, rearGrip: 1.025 },
+      drive: { torque: [90, 142, 219, 323, 362, 343, 309, 248, 160], flywheel: .135 },
+    },
+  },
   // Clever differentials turn it in; petrol burnt in the exhaust keeps the turbo awake.
   oni: {
     chassis: { yawInertia: 1660, spring: 36000, compression: 3050, rebound: 4300, antiRollFront: 8800, antiRollRear: 9200, drag: .57, downforce: .62 },
