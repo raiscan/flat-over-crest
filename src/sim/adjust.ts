@@ -22,10 +22,15 @@ export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean
 }
 export const dial = (m: Equipment, key: Dial) => adjustable(m,key) ? m.knobs?.[key] ?? 0 : 0;
 
+// With an on-demand coupling the rear wheels only take torque when the fronts slip.
+function layout(d: Drive) {
+  return d.rearShare === 1 ? 'rear' : d.rearShare > 0 ? 'four' : d.centreLock ? 'coupled' : 'front';
+}
+
 /** Missing hardware. The part that needs it must come off before it can go back in the shed. */
 export function missingKit(kit: Kit, base: Drive, fitting?: Extra): string {
   const charged = !!(kit.charger || base.turboShare), turbo = kit.charger ? turbine(kit.charger) : charged;
-  const front = kit.drive ? kit.drive === 'front' : !base.rearShare;
+  const front = (kit.drive ?? layout(base)) === 'front';
   for (const x of Object.values(kit)) {
     const req = EXTRA[x].needs;
     const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : x === 'shaft' && front ? 'drive at the back' : '';
@@ -38,9 +43,8 @@ export function missingKit(kit: Kit, base: Drive, fitting?: Extra): string {
 export function deal(m: Motor, x: Extra, base: Drive) {
   const { socket } = EXTRA[x], was = m.kit?.[socket], remove = x === was, kit = { ...m.kit };
   if (remove) delete kit[socket]; else Object.assign(kit,{ [socket]: x });
-  const layout = base.rearShare === 0 ? 'front' : base.rearShare === 1 ? 'rear' : 'four';
   const need = !offered(m.id,x) ? 'No room on this one.' :
-    !remove && x === layout ? 'It already drives that way.' : missingKit(kit,base,x);
+    !remove && x === layout(base) ? 'It already drives that way.' : missingKit(kit,base,x);
   const then = { ...m }; if (Object.keys(kit).length) then.kit = kit; else delete then.kit;
   return { then, remove, need, was, price: (remove ? 0 : extraPrice(m.id,x))-(was ? trade(m.id,was) : 0) };
 }
@@ -113,7 +117,7 @@ export function modify(t: Tuning, m: Equipment & { id: PrivateCar }): Tuning {
   let kg = 0;
   for (const x of Object.values(k)) kg += EXTRA[x].kg;
   if (k.drive) {
-    const four = d.rearShare > 0 && d.rearShare < 1;
+    const from = layout(d), four = from === 'four' || from === 'coupled';
     kg -= EXTRA[k.drive].kg; kg += k.drive === 'four' ? (four ? 0 : 72) : four ? -28 : 16;
     d.rearShare = k.drive === 'four' ? .55 : k.drive === 'rear' ? 1 : 0;
     d.centreLock = k.drive === 'four' ? 14 : 0;

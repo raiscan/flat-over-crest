@@ -164,3 +164,22 @@ test('a hard map on stock pistons has a cost on the road, and the right parts he
   const hot: Kit = { charger:'big',map:'kev' }, hard = run(hot), safe = run({ ...hot, forged:'forged', oil:'oil', jets:'jets', pump:'pump', radiator:'radiator', clutch:'clutch' });
   expect(hard.heat).toBeGreaterThan(safe.heat); expect(hard.ills.engine!).toBeGreaterThan(safe.ills.engine!*1.5); expect(hard.ills.clutch!).toBeGreaterThan(safe.ills.clutch!);
 });
+
+test('the Curvy already drives the rear wheels on slip and can exchange that coupling for a centre differential', () => {
+  const { p, m, open } = garage('curvy');
+  const stock = sound(m);
+  expect(stock.drive.rearShare).toBe(0);
+  expect(stock.drive.centreLock).toBeGreaterThan(0);
+  expect(p.change(m, 'shaft')).toBe(true);
+  expect(sound(m).drive.inertia).toBeLessThan(stock.drive.inertia);
+  expect(p.change(m, 'front')).toBe(false);
+  expect(p.change(m, 'four')).toBe(true);
+  expect(sound(m).drive.rearShare).toBeGreaterThan(0);
+  expect(p.change(m, 'four')).toBe(true);
+  expect(p.change(m, 'shaft')).toBe(true);
+  expect(p.change(m, 'front')).toBe(true);
+  const front = sound(open().motor!);
+  expect(front.drive.centreLock).toBe(0);
+  expect(front.chassis.mass).toBeLessThan(stock.chassis.mass);
+  expect(p.change(m, 'shaft')).toBe(false);
+});

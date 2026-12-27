@@ -65,7 +65,7 @@ export const EXTRA = {
   flat: part('gearbox', 'flat', 'Flat shift', 630, 1, 'gears', 'A switch on the lever cuts the power just long enough for the next gear. Keep your foot in. A quick change wears the box.'),
   front: part('drive', 'drive', 'Front drive', 2650, -25, 'axle', 'Let the front wheels do the pulling. Point them where you want to go. Ask for too much and it runs wide.'),
   rear: part('drive', 'drive', 'Rear drive', 3100, -22, 'axle', 'Send the lot to the back wheels. The front ones are free to steer. More pedal can bring the tail round.'),
-  four: part('drive', 'drive', 'Four-wheel drive', 6800, 72, 'axle', 'A centre differential feeds both axles. Four tyres to find a way out of the mud. More weight and more cogs to turn.'),
+  four: part('drive', 'drive', 'Four-wheel drive', 6800, 72, 'axle', 'A centre differential feeds both axles. Four tyres to find a way out of the mud. More cogs to turn.'),
   shaft: part('drive', 'shaft', 'Light prop shaft', 950, -5, 'axle', 'A tube down the middle takes drive to the other end. A lighter one wastes less of the first shove spinning itself up.'),
   viscous: part('diffs', 'diff', 'Viscous coupling', 650, 3, 'plates', 'Oil between the discs drags the slow wheel along when the other spins. Gentle on the hands. Has to slip before it can help.'),
   plate: part('diffs', 'diff', 'Plated limited slip', 1190, 4, 'plates', 'A stack of plates grips harder as you feed in drive. Both tyres pull out of tight bends. Rather keen to go straight.'),
