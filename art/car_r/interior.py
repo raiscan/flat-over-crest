@@ -13,7 +13,9 @@ def pod(x, z): return facing((x, .2150 - (.70 - z) * math.tan(rad(28)), z), 28)
 
 
 def tub(b):
-    lining(b, lambda x, y, z: (x < .335) & (z > .60) & (y > -.98) & (y < .46), lambda x, y, z: K.poly(y, z, D.VISOR, .035), EP['pillar'])
+    head = lambda x, y, z: (x < .335) & (z > .60) & (y > -.98) & (y < .46); pane = lambda x, y, z: K.poly(y, z, D.VISOR, .035)
+    c = MB('canopy'); lining(c, head, lambda x, y, z: np.minimum(pane(x, y, z), .013 - D.LID(x, y, z)), EP['pillar'], deep=.0125); c.done(sharp=60)      # over the head it goes up with the canopy, 8 mm past the shut line, so that no light comes in
+    lining(b, head, lambda x, y, z: np.minimum(pane(x, y, z), .005 + D.LID(x, y, z)), EP['pillar'])
     half = K.Curve((1.20, .165), (.80, .215), (.30, .275), (-.20, .297), (-.60, .266), (-.95, .200)); top = K.Curve((1.20, .47), (.80, .57), (.45, .655), (.20, .700), (-.20, .715), (-.60, .735), (-.95, .800)); R = []
     for y in np.linspace(1.20, -.95, 24):                                     # walls and floor in one sheet, rounded at the foot
         w, t = float(half(y)), float(top(y)); s = [(w + .045, t), (w + .004, t - .012), (w, t - .05), (w, .30), (w - .012, .215), (w - .055, .172), (0, .165)]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])

@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { CARS, CAR_SPEC, FIRST, METAL_PAINT, OPEN, type CarId, type PlaceId } from '../../src/contracts';
 import { Purse } from '../../src/game/purse';
 import { DEFAULTS, Records, kept } from '../../src/game/records';
-import { CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, SECRET, START, WON, cupOf, secrets, type Thing } from '../../src/shared/prizes';
+import { CIRCUIT_PRIZE, CUPS, CUP_PAY, GIFT, PAY, PRICE, PRIZE, ROW, SECRET, START, WON, cupOf, secrets, slowness, sold, type Thing } from '../../src/shared/prizes';
 import { STAGES } from '../../src/stage/stages';
 import type { Medal } from '../../src/ui/types';
 
@@ -175,4 +175,11 @@ test('the cars with the fans are won: nobody has them at first, nobody can buy o
   for (const id of fans) { for (const thing of [`car:${id}`, `engine:${id}:1`, `engine:${id}:3`] as const) { expect(PRICE.has(thing)).toBe(false); expect(p.owns(thing)).toBe(false); expect(p.buy(thing)).toBe(false); } } expect(p.coins).toBe(START + 1000);
   const s = structuredClone(DEFAULTS); s.car = 'gale'; s.cars.gale.fit.engine = 3; expect(p.allowed(s).car).toBe('vesper'); expect(p.borrow(s).car).toBe('gale'); expect(p.has('car:dorata')).toBe(true); expect(p.has('car:gale')).toBe(false); p.handBack(s, true);
   p.give('gale'); expect(p.fresh).toContain('gale'); for (const q of [p, new Purse(STAGES, () => null, () => store)]) { expect(q.owns('car:gale')).toBe(true); expect(q.allowed(s).car).toBe('gale'); expect(q.allowed(s).cars.gale.fit.engine).toBe(0); expect(q.owns('car:midge')).toBe(false); }
+});
+
+test('the garage is a ladder: what everybody has, what is for sale, what comes with a cup, what can only be won, and the golden ones at the end; in each the slowest first', () => {
+  expect([...ROW].sort()).toEqual([...CARS].sort()); const golden = (c: CarId) => CAR_SPEC[c].paint !== 'colours', prize = (c: CarId) => PRICE.has(`car:${c}`) && !sold(c), part = (from: CarId, to: CarId) => ROW.slice(ROW.indexOf(from), ROW.indexOf(to) + 1);
+  const parts = [ROW.filter(c => !PRICE.has(`car:${c}`) && !WON.has(`car:${c}`) && !golden(c)), ROW.filter(sold), ROW.filter(prize), ROW.filter(c => WON.has(`car:${c}`)), ROW.filter(golden)]; expect(parts.flat()).toEqual([...ROW]);
+  for (const p of parts) { expect(part(p[0]!, p.at(-1)!)).toEqual(p); for (let i = 1; i < p.length; i++) expect(slowness(p[i]!)).toBeLessThanOrEqual(slowness(p[i - 1]!)); } expect(slowness('vesper')).toBe(1);
+  expect(parts[0]).toContain('vesper'); expect([...parts[1]!].sort()).toEqual(['bogey', 'bull', 'citizen', 'dripper', 'errand', 'teatime', 'twostep']); for (const c of [...Object.values(PRIZE), ...Object.values(CIRCUIT_PRIZE)]) expect(parts[2]).toContain(c); expect(parts[4]).toEqual(['trophee', 'dorata']);
 });

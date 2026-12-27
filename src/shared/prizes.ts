@@ -1,6 +1,7 @@
 /** What driving brings: coins for every run, a cup for every place, a car with every cup, and what the coins buy. Who has what is kept by src/game/purse.ts. */
 import { CARS, CAR_SPEC, FIRST, HORN_KINDS, METAL_PAINT, OPEN, WRAPS, type CarId, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
 import type { Medal } from '../ui/types.ts';
+import { CAR_PACE } from './carpace.ts';
 
 /** With "Real cars" on, silver on a road takes so many times the gold time at the most; otherwise the slow cars would all have it. Gold and bronze stay */
 export const REAL_SILVER = 1.12;
@@ -59,6 +60,14 @@ export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
   ...CARS.filter(car => !never(car)).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
 ]);
+
+/** Shown in the garage with a padlock and a price: a car that no cup and no circuit gives away. One that comes with a cup stays out of sight until it is won */
+export const sold = (car: CarId): boolean => PRICE.has(`car:${car}`) && !cupOf(car) && !Object.values(CIRCUIT_PRIZE).includes(car);
+/** how much longer a car needs than the first one, on average over all measured roads, as it is and as a real one: 1 is the same, less is quicker */
+export const slowness = (car: CarId): number => { const all = (['off', 'on'] as const).flatMap(set => { const first = CAR_PACE[set].vesper!; return (CAR_PACE[set][car] ?? first).map((t, i) => (1000 + t) / (1000 + first[i]!)); }); return all.reduce((a, b) => a + b, 0) / all.length; };
+/** The garage from left to right: what everybody has, what can be bought, what comes with a cup, what can only be won, and at the far end the golden ones. In each of these the slowest first */
+const shelf = (car: CarId): number => (CAR_SPEC[car].paint !== 'colours' ? 4 : WON.has(`car:${car}`) ? 3 : sold(car) ? 1 : PRICE.has(`car:${car}`) ? 2 : 0);
+export const ROW: readonly CarId[] = [...CARS].sort((a, b) => shelf(a) - shelf(b) || slowness(b) - slowness(a));
 
 /** what one run has brought, for the page after it */
 export interface Reward {

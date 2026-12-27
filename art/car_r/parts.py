@@ -2,8 +2,8 @@
 from fit import *
 E, R, (FX, FY, FZ, FR) = D.EYE, D.REAR, D.FAN
 INFO = {'head': [(s * E[0], 1.62, E[1]) for s in (-1, 1)], 'drive': [(s * (E[0] - .05), 1.64, E[1] - .03) for s in (-1, 1)], 'exhaust': [], 'brake_lamp': [(s * R[0], -1.49, R[1]) for s in (-1, 1)]}
-HINGE = (0, -.930, .960)                                                     # the canopy turns about its back edge
-MORE = {'scissor': {'canopy': {'pivot': [HINGE[0], HINGE[2], -HINGE[1]], 'axis': [1, 0, 0], 'angle': D.OPEN, 'carries': []}}}
+HINGE = (0, -.930, .960)                                                     # the canopy turns about its back edge, and takes the windscreen along
+MORE = {'scissor': {'canopy': {'pivot': [HINGE[0], HINGE[2], -HINGE[1]], 'axis': [1, 0, 0], 'angle': D.OPEN, 'carries': ['glass']}}}
 
 
 def build_all():
