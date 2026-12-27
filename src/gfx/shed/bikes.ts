@@ -1,9 +1,9 @@
 /** Everything up to the grips turns about the sloping steering head. The rider's hands follow the grips. */
-import { CAR_SPEC, Surface, type Quat, type ShedCar, type Vec3 as V } from '../../contracts.ts';
-import { FRAME, TUMBLE } from '../../shared/bikes.ts';
+import { CAR_SPEC, Surface, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
+import { FLIGHT, FRAME, LID, PIZZAS, TUMBLE } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Figure } from './crew.ts';
-import type { Act, Place } from './index.ts';
+import type { Act, Moment, Place } from './index.ts';
 
 const { sin, cos, atan2 } = Math;
 const pose = (): Place => ({ q: [0, 0, 0, 1], at: [0, 0, 0] });
@@ -22,11 +22,82 @@ function rotate(out: V, q: Quat, x: number, y: number, z: number) {
 }
 const copy = (o: V, v: V) => set(o, v[0], v[1], v[2]);
 
+/** A small rack of models in world space. The delivery event gives the landing height even in the stands.
+ * The tape also carries the target in case somebody winds straight to the middle of a throw. */
+class Lunch {
+  private readonly pies = Array.from({ length: PIZZAS }, () => ({ to: [0, 0, 0] as V, used: false, here: pose() }));
+  private release?: VehicleState;
+  private readonly start: V = [0, 0, 0];
+  private readonly inverse: Quat = [0, 0, 0, 1];
+  private readonly spin = pose();
+  private readonly cover = pose();
+  private which = -1;
+  private age = LID;
+  private last = -1;
+
+  reset() {
+    for (let i = 0; i < PIZZAS; i++) this.pies[i].used = false;
+    this.which = -1; this.age = LID;
+  }
+
+  update(m: Moment) {
+    const { car, reel, events, ground } = m, state = car.shed, time = reel?.time ?? -1;
+    const seek = time < this.last || time - this.last > .18;
+    this.last = time;
+    if (seek || m.parked || !state) this.reset();
+    let age = state && !m.parked ? state[0] * LID : LID;
+    let delivered: V | undefined;
+    for (let i = 0; i < events.length; i++) {
+      const e = events[i];
+      if (e.type === 'trick' && e.what === 'pizza') delivered = e.pos;
+    }
+    // The readiness lamp drops from full to empty between two pictures. Do not run the lid backwards on that one frame.
+    if (delivered && age > .09) age = 0;
+    const present = state && (state[2] || state[3]);
+    if (state && !m.parked && (delivered && this.age > .12 || this.which < 0 && present || age < FLIGHT && age + .12 < this.age)) {
+      const x = state[2], z = state[3], pie = this.pies[this.which = (this.which + 1) % PIZZAS];
+      if (delivered) copy(pie.to, delivered);
+      else set(pie.to, x, (ground?.height(x, z) ?? 0) + .045, z);
+      pie.used = true;
+      const from = this.start;
+      let launch = car;
+      if (reel && age < FLIGHT) {
+        launch = this.release ??= structuredClone(car);
+        reel.sample(Math.max(0, time - age), launch);
+      }
+      rotate(from, launch.quat, 0, 1.109, .685);
+      for (let j = 0; j < 3; j++) from[j] += launch.pos[j] - (reel ? 0 : launch.vel[j] * age);
+    }
+    this.age = age;
+    const open = smoothstep(0, .115, age) * (1 - smoothstep(.27, .54, age));
+    const flap = m.parked ? 0 : .18 * saturate(car.airTime * 7) + .12 * saturate((car.wheels[2].travel - .024) * 20);
+    axis(this.cover.q, 1, 0, 0, -1.58 * open - flap - .13 * sin(31 * age) * open);
+    const q = car.quat, inv = this.inverse;
+    inv[0] = -q[0]; inv[1] = -q[1]; inv[2] = -q[2]; inv[3] = q[3];
+    for (let i = 0; i < PIZZAS; i++) {
+      const pie = this.pies[i]; if (!pie.used) continue;
+      const { here, to } = pie, a = this.start, t = i === this.which ? saturate((age - .082) / (FLIGHT - .082)) : 1;
+      const u = t * t * (2 - t), arc = t * (1 - t);
+      rotate(here.at, inv, lerp(a[0], to[0], u) - car.pos[0], lerp(a[1], to[1], t) + 7.5 * arc - car.pos[1], lerp(a[2], to[2], u) - car.pos[2]);
+      axis(here.q, 0, 1, 0, 22 * t); axis(this.spin.q, 1, 0, 0, 1.42 * arc + .1 * sin(t * 28) * (1 - t));
+      mul(here.q, this.spin.q, here.q); mul(here.q, inv, here.q);
+    }
+  }
+
+  pose(name: string, at: V) {
+    if (name === 'topbox') { copy(this.cover.at, at); return this.cover; }
+    if (!name.startsWith('pizza')) return undefined;
+    const pie = this.pies[name.charCodeAt(5) - 48];
+    return pie.used && (pie !== this.pies[this.which] || this.age > .082) ? pie.here : null;
+  }
+}
+
 export function act(id: ShedCar): Act {
   const raid = id === 'puddle', spec = CAR_SPEC[id], { rake, grip, pivot } = raid ? FRAME.puddle : FRAME.margherita;
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
+  const lunch = raid ? null : new Lunch();
   const hand: V = [0, 0, 0];
   let parked = false, fall = 0, rpm = 0, speed = 0;
   axis(stand.q, 0, 0, 1, .165);
@@ -36,8 +107,10 @@ export function act(id: ShedCar): Act {
   }
 
   return {
+    reset() { lunch?.reset(); },
     update(m) {
       const { car } = m, f = car.wheels[0], b = car.wheels[2], q = car.quat, state = car.shed;
+      lunch?.update(m);
       parked = m.parked; rpm = car.rpm; speed = Math.abs(car.speed);
       const steer = parked ? .43 : f.steer, travel = parked ? 0 : f.travel;
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
@@ -71,6 +144,7 @@ export function act(id: ShedCar): Act {
       axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, Math.abs(fall)) * (1 - smoothstep(.86, 1, Math.abs(fall))));
     },
     pose(name, turn, at) {
+      if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
       const who = rider.pose(name);
       if (who !== undefined) {
         if (!who || !fall) return who;

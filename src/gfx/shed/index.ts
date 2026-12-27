@@ -5,7 +5,7 @@
  * Nothing in here knows more than the picture gets: what the physics wants to be seen has to be in `car.shed`, or a replay and the other player's screen
  * would show something else.
  */
-import type { CarId, Quat, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import type { CarId, Ground, Quat, Reel, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
 import * as potato from './potato.ts';
@@ -17,12 +17,15 @@ export type Place = { q: Quat; at: Vec3 };
 /** the same object for every picture */
 export interface Moment {
   car: VehicleState; events: readonly SimEvent[];
+  /** Where things leave the machine on the tape, and the ground on which they come to rest. */
+  reel?: Reel | null; ground?: Ground | null;
   /** seconds since the last picture, 0 while time stands still; seconds since the page was opened */ dt: number; time: number;
   /** what the driver feels, m/s^2 in the frame of the machine and a little late: to the right, up, backwards */ push: readonly number[];
   /** it stands in the garage: nobody on it, everything where it was drawn */ parked: boolean;
   /** seen with the driver's own eyes */ inside: boolean;
 }
 export interface Act {
+  /** Put away anything left on the road on the previous run. */ reset?(): void;
   /** once per picture, before anybody asks for a part */ update(m: Moment): void;
   /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;

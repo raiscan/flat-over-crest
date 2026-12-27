@@ -1,0 +1,54 @@
+import { expect, test } from 'bun:test';
+import { vehicleState } from '../../src/game/pose.ts';
+import { CarModel } from '../../src/gfx/carmodel.ts';
+import { Device } from '../../src/gfx/gl.ts';
+import { add, rotate } from '../../src/gfx/mat.ts';
+import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
+import { LID } from '../../src/shared/bikes.ts';
+import { plugIn, unplug } from './fakecard.ts';
+
+const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
+
+test('the pizza flies from the rack and stays by the crowd as the rider goes on, even on the tape', () => {
+  const act = actOf('margherita')!, m = picture(), { car } = m;
+  const world = () => {
+    act.update(m);
+    const dish = act.pose('pizza0', [0, 0, 0, 1], [0, 0, 0]);
+    return dish && add(car.pos, rotate(car.quat, dish.at));
+  };
+  car.shed = [1, 0, 0, 0]; expect(world()).toBeNull();
+  car.shed = [0, 0, -5, -7]; m.events = [{ type: 'trick', what: 'pizza', size: 1, pos: [-5, 1.4, -7] }];
+  expect(world()).toBeNull();
+  car.shed[0] = .44 / LID; m.events = []; car.pos[2] = -9;
+  const middle = world()!;
+  expect(middle[1]).toBeGreaterThan(2.5); expect(middle[2]).toBeGreaterThan(-6);
+  car.shed[0] = 1; car.pos[2] = -22; car.quat = [0, 1, 0, 0];
+  expect(world()!).toEqual([-5, 1.4, -7]);
+  m.reel = { time: 3.44, duration: 10, sample(t, out) { expect(t).toBeCloseTo(3); out.pos = [0, 0, 0]; out.quat = [0, 0, 0, 1]; } };
+  car.shed[0] = .44 / LID;
+  const again = world()!;
+  expect(again[0]).toBeCloseTo(middle[0]); expect(again[2]).toBeCloseTo(middle[2]);
+  m.parked = true; expect(world()).toBeNull();
+});
+
+for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its foot and rides on two wheels with working suspension', async () => {
+  const g = new Device(plugIn());
+  try {
+    const model = await CarModel.load(g, id); await model.whole;
+    expect(model.fine).toBe(true); expect(model.parts.length).toBeLessThanOrEqual(57); expect(model.names.length).toBeLessThanOrEqual(40);
+    const act = actOf(id)!, m = picture(), part = (name: string) => {
+      const p = model.parts[model.index.get(name)!];
+      return act.pose(name, p.turn, p.at);
+    };
+    m.parked = true; act.update(m); expect(part('stand')!.q[2]).toBeGreaterThan(.05);
+    expect(part('crew_rider_head')).toBeNull();
+    m.parked = false; act.update(m); expect(part('stand')).toBeNull();
+    expect(part('crew_rider_head')).toBeTruthy();
+    const up = part('wheel_FL')!.at[1];
+    m.inside = true; m.car.wheels[0].travel = .06; m.car.wheels[2].travel = .04; m.car.wheels[0].steer = .2;
+    act.update(m); expect(part('crew_rider_head')).toBeNull();
+    expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
+    expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
+    model.dispose();
+  } finally { unplug(); }
+});

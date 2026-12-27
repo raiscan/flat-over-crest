@@ -137,6 +137,7 @@ export function cycle(id: Id, head: V, brake: V, build: (p: Press) => void) {
   table.rim = { base: raid ? [.091, .108, .134] : [.767, .716, .602], roughness: .28, metallic: .41, clearcoat: .48 };
   table.brass = { base: [.81, .406, .082], metallic: .74, roughness: .32 };
   table.crust = { base: [.83, .331, .064], roughness: .77 };
+  table.card = { base: [.82, .62, .33], roughness: .86 }; table.pie = { ...table.dash };
   Object.assign(table, crewMaterials);
   for (const key of Object.keys(table)) if (!used.has(key)) delete table[key];
   for (const key of used) if (!table[key]) throw Error(key);
