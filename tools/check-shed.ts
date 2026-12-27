@@ -36,12 +36,13 @@ try {
   const before = await book();
   await shot('garage'); await click('.foc-shed-door');
   await until(page, () => window.game!.state.screen === 'shed');
-  assert.equal(await page.locator(active + '.tile.locked').count(), 6);
+  assert.equal(await page.locator(active + '.tile.locked').count(), 7);
   await page.keyboard.type('mop'); assert.equal(await page.evaluate(() => window.game!.state.screen), 'shed');
-  await click('[data-car="fishtank"]'); await shot('under-the-sheet');
+  await click('[data-car="piggyback"]'); await shot('under-the-sheet');
   await page.setViewportSize({ width: 844, height: 390 }); await shot('phone');
   await page.setViewportSize({ width: 3440, height: 1440 }); await shot('wide');
   await page.setViewportSize({ width: 1280, height: 720 });
+  await click('[data-car="fishtank"]');
   await click('.foc-take'); assert(await page.evaluate(() => window.game!.shed.has('fishtank')));
   await page.waitForTimeout(1600); await shot('fish-tank');
   await press('Enter'); await until(page, () => window.game!.state.screen === 'garage');

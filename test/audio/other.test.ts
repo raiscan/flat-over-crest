@@ -150,6 +150,21 @@ test('a film supplies the missing horn and four deliveries get four different ch
   expect(nodes.Oscillator).toHaveLength(8); expect(cheers.size).toBe(4);
 });
 
+test('the board trades the scrape of its tail for the flapping of the onesie, even on a replay', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const before = nodes.BufferSource.length;
+  const shed = new ShedSound('piggyback', ctx, new Horn(ctx, {} as AudioNode), library);
+  const sound = nodes.BufferSource.slice(before).filter(p => p.loop).map(p => p.to.gain);
+  const car = frame.car; car.speed = 17; car.brake = 1; car.wheels[0].contact = true;
+  shed.update(car, frame, 1, 1, 1, 0, false, 'own');
+  expect(sound.map(g => g.value > 0)).toEqual([true, true, false]);
+  car.shed = [.3, 0, 1, 0]; for (const w of car.wheels) w.contact = false;
+  shed.update(car, frame, 2, 1, 1, 0, false, 'own');
+  expect(sound.map(g => g.value > 0)).toEqual([false, false, true]);
+  car.shed[2] = 0; shed.update(car, frame, 3, 1, 1, 0, false, 'own');
+  expect(sound.every(g => g.value === 0)).toBe(true);
+});
+
 test('the garage uses the same trick as the road even with the world asleep', async () => {
   const { ctx, nodes, library } = await scene();
   const door = {} as AudioNode, horn = new Horn(ctx, door);

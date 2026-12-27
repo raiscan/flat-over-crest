@@ -4,7 +4,7 @@
  */
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
-import { paired } from './tyres.ts';
+import { paired, Tread } from './tyres.ts';
 import { PLACE, type OldPlace } from '../../stage/places.ts';
 import { lateLook } from '../place/index.ts';
 import { AIRS, type AirLook } from '../places.ts';
@@ -178,15 +178,17 @@ class Fx implements Effects {
   }
 
   // ------------------------------------------------------------------------------------------------ from the wheels
+  private tread = new Tread();
   private wheels(car: Roller, dt: number, now: number) {
     const q = car.quat, qx = q[0], qy = q[1], qz = q[2], qw = q[3], pal = this.pal;
     // the car's own axes in the world
     const fx = -2 * (qx * qz + qw * qy), fy = -2 * (qy * qz - qw * qx), fz = -(1 - 2 * (qx * qx + qy * qy));
     const rx = 1 - 2 * (qy * qy + qz * qz), ry = 2 * (qx * qy + qw * qz), rz = 2 * (qx * qz - qw * qy);
     const vx = car.vel[0], vy = car.vel[1], vz = car.vel[2], speed = Math.hypot(vx, vy, vz), k = this.k; k.dt = dt; k.now = now; k.vx = vx; k.vz = vz; k.speed = speed;
-    for (let i = 0; i < car.wheels.length; i++) {
-      const w = car.wheels[i], shared = this.car.shed && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) continue;
-      const rear = i >= 2, slip = Math.hypot(w.slipLong, w.slipLat), load = Math.max(0, Math.min(2.5, (shared ? w.load + car.wheels[i + 1].load : w.load) / 3300));
+    const single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
+    for (let i = 0; i < (single ? 1 : car.wheels.length); i++) {
+      const w = single ?? car.wheels[i], shared = !single && this.car.shed && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) continue;
+      const rear = !!single || i >= 2, slip = Math.hypot(w.slipLong, w.slipLat), load = Math.max(0, Math.min(2.5, (shared ? w.load + car.wheels[i + 1].load : w.load) / 3300));
       if (speed < 0.5 && slip < 0.5) continue;
       const wet = Math.max(w.wet, this.air.wet * 0.9), puddle = Math.max(0, Math.min(1, (w.wet - 0.75) * 4)), m = material(w.surface, Math.min(1, wet));
       // what the tread flings: backwards when it spins, sideways when it slides
@@ -317,9 +319,10 @@ class Fx implements Effects {
     for (const k of [0, 1]) { const w = m?.wheels[k]; if (!w?.contact || w.surface === Surface.Tarmac || w.surface === Surface.WetTarmac) this.tracks.lift(first + k); else this.tracks.mark(first + k, w.px, w.pz, m!.way, 0.034, w.surface === Surface.Ice ? 0.15 : 0.75, 0.4, 0.6, 0.35); }
   }
   private press(car: VehicleState, first: number, spec: CarSpec) {
-    const t = this.tracks;
-    for (let i = 0; i < 4; i++) {
-      const w = car.wheels[i], shared = spec.shed && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) { t.lift(first + i); continue; }
+    const t = this.tracks, single = spec === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
+    if (single) single.spin = (car.wheels[0].spin + car.wheels[2].spin) * .5;
+    for (let i = 0; i < (single ? 1 : 4); i++) {
+      const w = single ?? car.wheels[i], shared = !single && spec.shed && paired(car.wheels, i); if (!w.contact || shared && (i & 1)) { t.lift(first + i); continue; }
       const slip = Math.hypot(w.slipLong, w.slipLat), press = Math.min(1.4, 0.45 + Math.max(0, shared ? w.load + car.wheels[i + 1].load : w.load) / 6600 + slip * 0.06), wet = Math.max(w.wet, this.air.wet * 0.9), slide = Math.min(1, slip * 0.12);
       let groove = 0, wiped = 0, cleared = 0, thrown = 0;
       switch (w.surface) {
@@ -370,9 +373,10 @@ class Fx implements Effects {
       this.specks.add(now, SPECK.Ring, x, gy, z, 0, 0, 0, gy, 1.2 + k, 0.9, 1, 0, 0, 0.09, pal.water[0], pal.water[1], pal.water[2], this.rnd());
     } else if (e.type === 'land' && car) {
       const k = Math.max(0.3, Math.min(2.5, e.speed / 4));
-      for (let j = 0; j < car.wheels.length; j++) {
+      const single = this.car === CAR_SPEC.piggyback ? this.tread.under(car.wheels) : null;
+      for (let j = 0; j < (single ? 1 : car.wheels.length); j++) {
         if (this.car.shed && (j & 1) && paired(car.wheels, j)) continue;
-        const w = car.wheels[j], m = material(w.surface, Math.max(w.wet, this.air.wet * 0.9));
+        const w = single ?? car.wheels[j], m = material(w.surface, Math.max(w.wet, this.air.wet * 0.9));
         for (let i = 0; i < 5 * k; i++) {
           const a = this.rnd() * 6.2832, s = (1.5 + 2.5 * this.rnd()) * k;
           if (m.dust + m.snow > 0.05) this.puff(now, w.px, w.py + 0.15, w.pz, cv[0] * 0.4 + Math.cos(a) * s, 0.4 + this.rnd(), cv[2] * 0.4 + Math.sin(a) * s, w.py, pal.dust, 0.3, 1.8 + this.rnd(), 3 + 3 * this.rnd(), Math.min(3, (m.dust + m.snow) * 1.6 * k), 2, 1.8, 0.1);

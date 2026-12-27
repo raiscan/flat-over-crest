@@ -1,6 +1,6 @@
 /** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
 import { CARS, Hit, SHED, type CarId, type Controls, type ShedCar, type SimEvent } from '../contracts.ts';
-import { DEEDS, KNOCKS, SPLASHES, type Deed } from '../shared/shed.ts';
+import { DEEDS, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
 
 const KEY = 'foc.v1.shed';
 type Book = { v: 1; cars: ShedCar[]; last?: CarId; tried?: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
@@ -61,6 +61,11 @@ export class Shed {
     if (this.has('potato')) return null;
     this.still = stopped && hands.throttle < .05 && hands.brake < .05 && !hands.handbrake && !hands.aero && Math.abs(hands.steer) < .1 ? this.still + dt : 0;
     return this.still >= 10 ? this.deed('nap') : null;
+  }
+
+  /** One run. begin() clears the count on a retry, putting the car back on the road does not. */
+  toot(): ShedCar | null {
+    return !this.has('piggyback') && this.count('toots') === TOOTS ? this.deed('toots') : null;
   }
 
   /** Only the driver's own events. A whole ford throws up a series of splashes. */

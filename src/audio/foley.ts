@@ -3,14 +3,14 @@ const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
-  push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
+  fly: .43, grunt: .49, squeak: 1.36, flap: 1, tread: 1, scrape: 1, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
 };
 export type Noise = keyof typeof seconds;
 
 /** One of four takes. All timings belong to the same instrument. A row of impacts rings across the join, so allow a little extra and fold the tail back in. */
 export function strike(what: Noise, take: number): Float32Array {
-  const loop = what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
+  const loop = what === 'flap' || what === 'tread' || what === 'scrape' || what === 'track' || what === 'crawl' || what === 'chain' || what === 'door';
   const out = new Float32Array(Math.ceil(RATE * (seconds[what] + (loop ? .4 : 0))));
   let seed = 0x1831cf7 ^ ((take + 1) * 0x97bb31);
   function rand() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; }
@@ -167,6 +167,56 @@ export function strike(what: Noise, take: number): Float32Array {
       break;
     case 'bravo':
       tin(0, 1037 * k, .136); tin(.114, 1582 * k, .176); ring(.117, 1587 * k, .105, .104);
+      break;
+    case 'fly':
+    case 'grunt': {
+      // A train of uneven pulses through the throat and snout. The mouth opens wide then snaps shut.
+      const up = what === 'fly', length = up ? .239 : .366;
+      bump(0, up ? .21 : .31);
+      for (let t = 0; t < length; ) {
+        const u = t / length, open = Math.sin(Math.PI * u), breath = (.36 + .64 * open) * (.83 + .17 * rand());
+        const hz = (up ? 131 + 89 * open - 31 * u : 63 + 59 * (1 - u) ** 3) * k;
+        ring(.022 + t, hz, .006, .21 * breath);
+        ring(.022 + t, (up ? 412 + 289 * open : 323 + 71 * open) * k, .0035, .19 * breath);
+        ring(.022 + t, (up ? 980 + 786 * u : 833 + 105 * open) * k, .0021, .142 * breath);
+        air(.022 + t, 261, up ? 2860 : 1330, .0027, .36 * breath);
+        t += (.91 + .18 * rand()) / hz;
+      }
+      if (up) air(.252, 1120, 5840, .021, .32);
+      break;
+    }
+    case 'squeak': {
+      // Past the driver, away over the road and back. The last little catch is the leap onto the shoulders.
+      let phase = 0, rasp = 0;
+      for (let i = 0; i < out.length; i++) {
+        const t = i / out.length, away = Math.sin(Math.PI * t), breath = Math.min(1, t * 18, (1 - t) * 12);
+        rasp += (rand() - .5 - rasp) * .19;
+        phase += tau * k / RATE * (861 + 205 * Math.sin(6.7 * t) - 386 * away + 26 * Math.sin(61 * t) + 258 * rasp);
+        out[i] = breath * (1 - .76 * away) * (.172 * Math.sin(phase) + .108 * Math.sin(phase * 2) + .048 * Math.sin(phase * 3) + .22 * rasp);
+      }
+      air(.021, 410, 5800, .121, .33, .018); bump(.619, .148);
+      break;
+    }
+    case 'flap':
+      for (let i = 0; i < 5; i++) {
+        const t = i * .2;
+        air(t, 85, 1210, .047, .89, .018); air(t + .079, 440, 3820, .035, .39, .011);
+        ring(t + .018, 84 * k, .041, .123, 164 * k);
+      }
+      break;
+    case 'tread':
+      // Twenty-four blocks in one turn. A low thrum and the occasional harder slap at the seam.
+      for (let i = 0; i < 288; i++) {
+        const t = i / 288, a = .6 + .4 * rand();
+        ring(t, 146, .004, .067 * a); air(t, 63, 395, .009, .41 * a);
+        if (i % 6 === 0) ring(t, 51, .013, .099 * a, 92, .006);
+      }
+      break;
+    case 'scrape':
+      for (let i = 0; i < 84; i++) {
+        const t = (i + rand()) / 84;
+        air(t, 590, 7500, .014, .26 * rand()); ring(t, 396 * k, .019, .111 * rand(), 1280 * k);
+      }
       break;
     case 'pizza':
       tin(0, 480 * k, .24); spring(.023, 377 * k, .13);

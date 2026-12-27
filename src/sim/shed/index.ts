@@ -11,6 +11,7 @@ import type { Contacts } from '../collisions';
 import type { Changes, Tuning } from '../tuning';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
+import * as piggyback from './piggyback';
 import * as potato from './potato';
 import * as royal from './royal';
 import * as runnerbean from './runnerbean';
@@ -43,7 +44,7 @@ export interface Antics {
 
 export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics }
 export const MACHINES: Record<ShedCar, Machine> = {
-  runnerbean, royal, potato, fishtank, sidekick, puddle: bikes.puddle, margherita: bikes.margherita,
+  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
 export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar, Changes>;

@@ -329,6 +329,8 @@ export class GameInput {
     return this.device === 'gamepad' ? this.hand?.state.rt ?? 0 : Number(this.keys.get('KeyR') === 'garage');
   }
 
+  /** Down edge, including a tap shorter than a step. Reading it does not consume the trick. */
+  get tooted(): boolean { return this.hornTap || !!this.ui.touch.hornTap; }
   get horn(): boolean {
     if (this.device === 'touch') return this.ui.touch.active && this.ui.touch.horn;
     if (this.device === 'keyboard') return this.keys.has('KeyB');
@@ -354,7 +356,7 @@ export class GameInput {
       out.brake = Number(keys.has('ArrowDown') || keys.has('KeyS')); out.handbrake = Number(keys.has('Space'));
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
-    out.aero = this.aero || fun && (this.horn || this.hornTap || this.ui.touch.hornTap) || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
+    out.aero = this.aero || fun && (this.horn || this.tooted) || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
     this.shiftUp = this.shiftDown = this.aero = this.hornTap = false;
     if (this.ui.touch.hornTap) this.ui.touch.hornTap = false;
     return out;

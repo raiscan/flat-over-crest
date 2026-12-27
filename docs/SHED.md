@@ -1,12 +1,12 @@
 # The shed
 
-Open **The shed** in the garage or on the Ready page. On the keyboard press **Q**, or use the left shoulder button on a controller. The seven machines are also at the far end of the garage row. Start with the Runner Bean. The driver's chair is on the roof. The mop gives it a bit more welly.
+Open **The shed** in the garage or on the Ready page. On the keyboard press **Q**, or use the left shoulder button on a controller. The eight machines are also at the far end of the garage row. Start with the Runner Bean. The driver's chair is on the roof. The mop gives it a bit more welly.
 
-Pick a sheet. There's a short line telling you how to get the machine, and a **Cheat** button beside it if you'd like it now. **Cheat: all of them** takes the lot. Pick **Take it** to bring one out. You can still change the colours and the start number in the garage. The two solo bikes have no room for stickers. The team fits the tyres. Nobody makes stronger engines, springs or gearboxes for these.
+Pick a sheet. There's a short line telling you how to get the machine, and a **Cheat** button beside it if you'd like it now. **Cheat: all of them** takes the lot. Pick **Take it** to bring one out. You can still change the colours and the start number in the garage. The two solo bikes and the board have no room for stickers. The team fits the tyres. Nobody makes stronger engines, springs or gearboxes for these.
 
-## Seven ways in
+## Eight ways in
 
-You can also type a word in the garage or the shed. No need to press Enter. On a controller, press **up, up, down, down, up, up, down, down** for all seven.
+You can also type a word in the garage or the shed. No need to press Enter. On a controller, press **up, up, down, down, up, up, down, down** for all eight.
 
 | Machine | What to do | Word | Horn |
 |---|---|---|---|
@@ -17,14 +17,19 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Norrbo Puddle Jumper | Splash through water five times | `zoom` | Wheelie |
 | Brenta Margherita | Finish in under thirty minutes | `yum` | Pizza |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
+| Onesie Piggyback | Toot the horn ten times in one run in an ordinary car | `oink` | Fly |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
+
+On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
+
+To earn the board, use **B**, the horn button on a controller or the horn on the touch screen. Holding it down counts once. A retry starts the count again.
 
 The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. Drive through without stopping and a ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
 
 ## Where you can drive
 
-Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow all seven. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
+Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow all eight. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
 
 The shed keeps a best time for each machine on each road. A heat and a final have separate times. A run with a machine in it, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 

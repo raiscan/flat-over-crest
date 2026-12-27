@@ -193,10 +193,10 @@ for (const id of SHED) test(id + ' keeps its crew together at all three distance
       if (!lod) heads = helmets.map(n => n.name).sort();
       expect(helmets.map(n => n.name).sort()).toEqual(heads);
       m.inside = true; act.update(m);
-      expect(helmets.filter(n => pose(n) === null)).toHaveLength(1);
+      expect(helmets.filter(n => pose(n) === null)).toHaveLength(id === 'piggyback' ? 2 : 1); // our own; and the pig's sits right on top of it
     }
     m.inside = false; m.parked = true; act.update(m);
-    for (const n of parts) expect(pose(n), n.name).toBeNull();
+    for (const n of parts) if (id === 'piggyback' && n.name === 'crew_pig_head') expect(pose(n)).toBeTruthy(); /* the helmet waits on the board */ else expect(pose(n), n.name).toBeNull();
   }
 });
 
