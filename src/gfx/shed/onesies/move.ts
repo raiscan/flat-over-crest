@@ -1,7 +1,10 @@
 import type { Vec3 } from '../../../contracts.ts';
-import { lerp } from '../../../shared/mathx.ts';
+import { lerp, smoothstep } from '../../../shared/mathx.ts';
 import { angles, offset } from '../crew.ts';
 import type { Fitting } from './habits.ts';
+
+/** The rider crouches to .39 on the way down. Keep the arms in flight until the tyre touches. */
+export const glide = ({ phase, ride }: Fitting) => smoothstep(0, phase < .2 ? 1 : .39, ride);
 
 /** Ease from the board's usual hand or foot target into the new one. */
 export function reach(to: Vec3, t: number, p: Vec3, x: number, y: number, z: number) {

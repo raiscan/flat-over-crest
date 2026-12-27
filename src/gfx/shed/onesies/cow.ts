@@ -23,7 +23,7 @@ export const cow: Habits = {
     }
   },
   after({ parts, head, roll, spread, phase, k, land, parked }) {
-    const swing = -.41 * roll + .193 * sin((k ? k * 1.4 : phase) * 17) * spread + .328 * sin(land * 11) * land;
+    const swing = -.41 * roll + .193 * sin((k ? k * 1.4 : phase) * 17) * spread + .328 * sin(land * 11) * sin(land * PI);
     attach(parts[0], head, 0, .153, 0, 0, 0, parked ? 0 : swing);
   },
 };

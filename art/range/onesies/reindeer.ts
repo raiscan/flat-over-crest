@@ -34,8 +34,8 @@ export const reindeer: Suit = {
       taper(p, hood, 'kid', wire, 4);
       if (p.lod < 2) {
         const tag = s < 0 ? '_L' : '_R';
-        p.tube('crew_pig_shin' + tag, 'wool', [0, -.403, 0], [0, -.314, 0], .076, n);
-        p.tube('crew_pig_sleeve' + tag, 'wool', [0, -.267, 0], [0, -.193, 0], .062, n);
+        p.lathe('crew_pig_shin' + tag, 'wool', [0, -.4, 0], Y, [[0, .082], [.013, .085], [.07, .082], [.081, .07]], p.count(12, 6, 5));
+        p.lathe('crew_pig_sleeve' + tag, 'wool', [0, -.267, 0], Y, [[0, .059], [.02, .064], [.07, .061], [.077, .055]], p.count(12, 6, 5));
         for (let i = 0; i < 4; i++) taper(p, coat, 'wool', [[s * i * .04, .488, -.062, .041],
           [s * i * .04, .431, -.098, .044], [s * i * .034, .329 + .022 * i, -.14, .003]], 6);
       }

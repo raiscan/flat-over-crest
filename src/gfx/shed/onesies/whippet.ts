@@ -1,3 +1,4 @@
+import { smoothstep } from '../../../shared/mathx.ts';
 import { offset } from '../crew.ts';
 import { type Habits, attach } from './habits.ts';
 import { level } from './level.ts';
@@ -17,7 +18,7 @@ export const whippet: Habits = {
     const cup = f.parts[1];
     level(cup.q, f);
     offset(cup.at, f.pig.grip(-1), cup.q, 0, .052, 0);
-    const wag = Math.max(0, f.recoil);
-    attach(f.parts[0], f.chest, 0, .024, .116, .83 * Math.sin(23 * wag) * Math.sin(Math.PI * wag), -.14 * f.wind);
+    const wag = Math.max(0, f.recoil), clean = 1 - smoothstep(.35, .49, Math.abs(f.roll));
+    attach(f.parts[0], f.chest, 0, .024, .116, .83 * clean * Math.sin(23 * wag) * Math.sin(Math.PI * wag), -.14 * f.wind);
   },
 };

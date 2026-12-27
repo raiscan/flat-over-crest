@@ -1,6 +1,6 @@
 import { smoothstep } from '../../../shared/mathx.ts';
 import type { Habits } from './habits.ts';
-import { touch } from './move.ts';
+import { glide, touch } from './move.ts';
 
 export const walrus: Habits = {
   before(f) {
@@ -11,10 +11,11 @@ export const walrus: Habits = {
     const salute = Math.max(up, down);
     if (!ride && !salute) return;
     pig.nod *= 1 - salute;
-    for (let s = -1; s <= 1; s += 2) touch(f, s, ride, s * .26, -.214, -.064);
+    const straight = glide(f);
+    for (let s = -1; s <= 1; s += 2) touch(f, s, straight, s * .26, -.214, -.064);
     if (salute) {
       touch(f, 1, salute, .187, .671, -.129);
-      pig.elbow(1, 1, -.47, -.241);
+      pig.elbow(1, .47 + .53 * salute, -1 + .53 * salute, .3 - .541 * salute);
     }
   },
 };
