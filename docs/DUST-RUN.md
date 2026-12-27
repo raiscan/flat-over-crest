@@ -10,7 +10,7 @@ What must not happen:
 
 - Nobody gets lost and nobody is stuck. A six-year-old arrives, too.
 - The roads, times and medals there are stay as they are, to the last bit.
-- The hosted page stays under its limit (268.4 MB; main is at 254.5).
+- Small, because it loads faster. The limit of the hosted page (268.4 MB) no longer decides, now that the game gets a window of its own.
 - Nobody is hurt, not even beside a wreck.
 
 ## Decided by the owner
@@ -20,7 +20,10 @@ What must not happen:
 - The event itself lives on the page with the cups.
 - The long journey, about 41 km, kept after every stage.
 - **Arriving opens nothing.** Whoever arrives gets a sticker for the machine: "Dust Run '27", a shield with the outline of their class flying up a dune.
-- **Gold on each of the eight stages, with a bike or with a car, opens the class of trucks and brings the Daft.** Nobody can enter with a truck before.
+- **A medal of any colour on each of the eight stages, all with bikes or all with cars, opens the class of trucks** (four ordinary ones). Nobody can enter with a truck before.
+- **Gold on each of the eight with a truck brings the Daft.**
+- **Gold on each of the eight with a bike brings the Honcho Toaster.** That is a secret: the game does not tell anybody beforehand.
+- Bikes earn medals like cars.
 - Forks in some stages, open desert in others. The open desert leads one way only, with obstacles in it, and has **no hairpins**.
 - Three classes, bikes, cars and trucks, each with a table and a trophy of its own.
 - The Daft can be driven. It comes past in the desert only if somebody else drives it, and then lies wrecked near the start of The Storm.
@@ -76,7 +79,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 ## Who is on the road *(proposed)*
 
 - **The table.** Seven others in every class, with times and mishaps of their own, as in the career. A trophy for the total: gold, silver and bronze for the first three. Everybody else who arrives has the sticker, and a reason to go again.
-- **Gold on a stage**, *proposed*: every stage has medal times for each class, like every other road. The golds are kept from journey to journey, and in the normal game a stage can be driven again before going on, so they can be collected one by one. All eight have to be of the same class. Only stages driven as part of Dust Run count, not single drives afterwards.
+- **Gold on a stage**, *proposed*: every stage has medal times for each class, like every other road. The medals are kept from journey to journey, and in the normal game a stage can be driven again before going on, so they can be collected one by one. All eight have to be of the same class. Only stages driven as part of Dust Run count, not single drives afterwards.
 - **On the road** one meets one to three of them, from any class: they start earlier or later, drive the real physics (`FoeDriver`) and can be bumped. Each picks its side of a fork by the number of the journey, so it is not always the same.
 - **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side at the start of The Storm, wheels turning, its driver on top with a cup of tea, waving.
 - **Whoever drives the Daft** meets neither. Somebody absurd overtakes them, and there is no wreck.
@@ -90,7 +93,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 | Damage | every stage starts fresh | carries over; camp after every stage, minutes as in the service park, late minutes cost seconds |
 | Once more? | *(proposed)* as often as one likes before going on; the better time stays | never: the road is driven once, as in every rally there |
 | Break | kept after every stage, goes on any day | the same |
-| Prize | the trophy of the class and the sticker; the roads with the first trophy; trucks and the Daft with gold on all eight stages; some coins | the place in the table, money |
+| Prize | the trophy of the class and the sticker; the roads with the first trophy; trucks, the Daft and the Toaster by the medals on all eight stages; some coins | the place in the table, money |
 
 - **Kept** in a place of its own (`foc.v1.dust`): the journey under way, the best trophy of each class. The rules beside those of the RWC, not in them: there a road must be gold before the next one comes, here it goes on whatever the place.
 - **Afterwards** the eight roads stand in the list of the rallies, each with medal times of its own. The cups and the RWC do not look at them, so nobody's season grows while they are in it.
@@ -101,7 +104,7 @@ The track is always clear, and full help steers along it, at a fork to the easie
 
 ## What it may weigh
 
-13.9 MB are left, and the bikes and the maintainer's next version need some of that. **Budget: 5 MB for everything.**
+**Budget: 5 MB for everything.**
 
 | | MB | Borrowed |
 |---|---|---|
