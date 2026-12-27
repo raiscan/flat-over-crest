@@ -6,6 +6,12 @@
  * would show something else.
  */
 import type { CarId, Quat, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import * as bikes from './bikes.ts';
+import * as fishtank from './fishtank.ts';
+import * as potato from './potato.ts';
+import * as royal from './royal.ts';
+import * as runnerbean from './runnerbean.ts';
+import * as sidekick from './sidekick.ts';
 
 export type Place = { q: Quat; at: Vec3 };
 /** the same object for every picture */
@@ -22,5 +28,5 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Partial<Record<ShedCar, () => Act>> = {};
-export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.() ?? null;
+const ACTS: Record<ShedCar, (id: ShedCar) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, sidekick: sidekick.act };
+export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;
