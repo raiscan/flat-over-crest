@@ -45,6 +45,27 @@ test('given up between two tries: the old try does not come back and does not ha
   await new Promise(r => setTimeout(r, 500)); check(calls.length).toBe(2); find('sky/a.jpg').answer('a'); check(text(await again)).toBe('a');
 });
 
+test('pictures come down together, but a failed decode gives its place to another one', async () => {
+  calls = []; const had = [g.Image, g.createImageBitmap], gate = Promise.withResolvers<void>();
+  let askedFor = 0, decoding = 0, most = 0;
+  g.Image = undefined;
+  g.createImageBitmap = async () => {
+    const n = ++askedFor; most = Math.max(most, ++decoding);
+    await gate.promise; decoding--;
+    if (n === 1) throw new Error('scratch on the picture');
+    return { width: 8, height: 8 };
+  };
+  try {
+    const photos = Array.from({ length: 7 }, (_, i) => 'plants/test-' + i + '.webp');
+    const all = Promise.all(photos.map(f => late(files.fetchImage(f)))); await rest();
+    check(asked()).toEqual(photos); for (const f of photos) find(f).answer('picture');
+    await rest(); check(decoding).toBeGreaterThan(1); check(decoding).toBeLessThan(photos.length);
+    gate.resolve(); const results = await all;
+    check(results.filter(r => r === 'came').length).toBe(photos.length - 1);
+    check(most).toBeLessThan(photos.length);
+  } finally { gate.resolve(); [g.Image, g.createImageBitmap] = had; }
+});
+
 test('a picture nobody needs any more is not fetched another way, and one out of a pack has no other way', async () => {
   calls = []; const shown: string[] = [], had = [g.Image, g.createImageBitmap]; g.Image = class { src = ''; async decode() { shown.push(this.src); } }; g.createImageBitmap = async (x: unknown) => ({ width: 8, height: 8, of: x }); g.__PACKS__ = { 'plants/tex/leaf.webp': 'plants/tex/leaf.json' };
   try {
@@ -136,4 +157,18 @@ test('bytes as letters: nothing is lost, whatever the length, and every letter i
     check([...t].every(c => c > 32 && c < 127 && !'"\\<'.includes(String.fromCharCode(c)))).toBe(true);
   }
   const { bytes: all, list } = openPack(bytes(makePack({ a: 'plain – text\n', b: Uint8Array.of(1, 2, 3), c: '' })).buffer); check(text(all.slice(...list.a.slice(0, 2) as [number, number]).buffer)).toBe('plain – text\n'); check([...fromLetters(all.subarray(list.b[0], list.b[1]), list.b[2]!)]).toEqual([1, 2, 3]); check(list.c[0]).toBe(list.c[1]);
+});
+
+test('one stage asks once for each recording and hears the calls in order, even when the second arrives first', async () => {
+  const index = 'audio/voices/v/index.txt', dir = 'audio/voices/v/', stage = dir + 'voice-home-1.mp3', broken = dir + 'voice-home-2.mp3';
+  calls = []; g.__PACKS__ = { [stage]: index, [broken]: index };
+  try {
+    const sound = files.fetchBytes(stage); await rest();
+    find(index).answer(makePack({ [stage]: JSON.stringify([['one.mp3', 2, 4, 0, 1], ['two.mp3', 1, 3], ['one.mp3', 0, 2]]), [broken]: JSON.stringify([['three.mp3', 0, 4]]) }));
+    await rest(); check(asked().sort()).toEqual([index, dir + 'one.mp3', dir + 'two.mp3']);
+    find(dir + 'two.mp3').answer('xyz'); find(dir + 'one.mp3').answer('abcd');
+    check(text(await sound)).toBe('cdayzab');
+    const bad = late(files.fetchBytes(broken)); await rest(); find(dir + 'three.mp3').answer('abc');
+    check(await bad).toBe('Error');
+  } finally { delete g.__PACKS__; }
 });
