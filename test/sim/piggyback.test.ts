@@ -37,6 +37,24 @@ test('tap for a metre, hold to sail, release to land, only the next press flies 
   expect(hold.distance).toBeGreaterThan(2 * tap.distance);
 });
 
+test('a crest carries the hop higher, a straight landing adds speed and only one in three grabs the visor', () => {
+  const f = fixture(Surface.Tarmac, s => .17 * Math.min(s, 6)), v = f.vehicle('piggyback'), c = v.state;
+  v.setAids(LEVELS.strong); v.place(0, 0, true, 16);
+  const events: SimEvent[] = [], heights: number[] = [], hands: boolean[] = [];
+  let high = 0;
+  for (let i = 0; i < 890; i++) {
+    const before = c.speed; events.length = 0;
+    v.step(dt, { ...gas(.27), aero: i % 224 < 141 }, events);
+    high = Math.max(high, c.pos[1] - f.ground.height(c.pos[0], c.pos[2]));
+    if (events.some(e => e.type === 'trick' && e.what === 'grunt')) {
+      heights.push(high); high = 0; hands.push(c.shed![3] < 0);
+      expect(c.speed - before).toBeWithin(1.7, 3.4);
+    }
+  }
+  expect(heights[0]).toBeWithin(5.7, 6.7); expect(heights[1]).toBeWithin(2.8, 3.3);
+  expect(hands).toEqual([true, false, false, true]);
+});
+
 test('a press saved at the start is spent only once, even while the button stays down', () => {
   const v = fixture().vehicle('piggyback'), events: SimEvent[] = [];
   v.setHeld(true); run(v, 36, fly, events); expect(tricks(events)).toEqual([]);
