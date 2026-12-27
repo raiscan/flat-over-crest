@@ -52,6 +52,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   tentpeg: { tune: [], chord: [329, 416], flare: 2350, ring: 3.6, soft: 1.14, attack: .012, scoop: .989, least: .141, level: .126 },
   /** a small electric one: three clean notes at once, like a lift arriving */
   baram: { tune: [], chord: [493.9, 622.3, 740], flare: 2700, ring: 2, soft: 1.45, attack: 0.004, scoop: 1, least: 0.12, level: 0.094 },
+  dressrehearsal: { tune: [[0, 373, .11], [.132, 491, .12]], chord: [373, 491, 554], flare: 1740, ring: 1.93, soft: 1.46, attack: .008, scoop: .98, least: .13, level: .094 },
   /** one small disc with a loose screw: it says meep, a little out of tune */
   pip: { tune: [], chord: [523.3, 541], flare: 3100, ring: 4.4, soft: 1.02, attack: 0.004, scoop: 0.93, least: 0.11, level: 0.104 },
   /** a very large animal that does not want to be disturbed */

@@ -8,9 +8,10 @@ import type { Parts } from '../shared/privateer/parts';
 import { CHARGERS, turbine, type Drive } from './induction';
 import type { Tuning } from './tuning';
 
-export type Equipment = Extras & { parts: Parts };
-export function adjustable({ parts, kit: k }: Equipment, key: Dial): boolean {
+export type Equipment = Extras & { parts: Parts; id?: PrivateCar };
+export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean {
   switch (key) {
+    case 'steps': case 'split': return id === 'dressrehearsal';
     case 'boost': return !!k?.controller;
     case 'map': return !!k?.switch && !!k.map;
     case 'bars': return !!k?.bars || parts.suspension === 3;
@@ -126,6 +127,11 @@ export function modify(t: Tuning, m: Equipment & { id: PrivateCar }): Tuning {
   b.mass += kg; b.yawInertia *= mass; b.pitchInertia *= mass; b.rollInertia *= mass;
   if (t.electric) {
     d.torque = d.torque.map((x,i) => x*(1+(k.pack ? .12 : 0)+(k.cold ? .088*saturate(i*1000/d.limit) : 0)));
+    if (m.id === 'dressrehearsal') {
+      const split = dial(m,'split');
+      if (split) d.rearShare = split < 0 ? .32 : .83;
+      t.electric.steps = dial(m,'steps');
+    }
     if (k.regen) { t.electric.coast *= 1.35; t.electric.chargePower *= 1.15; }
   } else breathe(d,m,k);
   if (k.launch) d.flywheel = Math.max(.1,d.flywheel);

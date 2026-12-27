@@ -108,6 +108,8 @@ export const trade = (id: PrivateCar, x: Extra): number => Math.round(extraPrice
 export const extraWorth = (id: PrivateCar, kit?: Kit): number => kit ? Object.values(kit).reduce((a, x) => a + trade(id, x), 0) : 0;
 
 export const DIALS = {
+  steps: ['Eight steps', 'Early', 'Off', 'Late', 'Seven brief lifts on the way up the dial. Switch it off for one long pull. The motors keep the same reduction.'],
+  split: ['Motor split', 'Front', 'Normal', 'Rear', 'More at the back will turn it on the way out of a bend. More in front will pull it straight.'],
   boost: ['Boost', 'Low', 'Normal', 'High', 'A lower target gives the tyres a chance. High gives the pistons a harder time.'],
   map: ['Map switch', 'Wet', 'Full', 'Sharp', 'Wet softens the pull. Sharp gives more for the first part of the pedal.'],
   damping: ['Dampers', 'Soft', 'Middle', 'Firm', 'How quickly the springs settle. Too firm and a wheel skips over the next bump.'],

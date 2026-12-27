@@ -4,6 +4,7 @@ import { fixture, gas, run } from '../sim/fixture.ts';
 import { readMotor } from '../../src/game/privateer.ts';
 import { offered } from '../../src/shared/privateer/specials.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
+import { Motors } from '../../src/sim/motors.ts';
 import { bench, tuned } from '../../src/sim/workshop.ts';
 
 test('the little three pulls early and keeps its five gears and rear axle as it gets quicker', () => {
@@ -70,4 +71,74 @@ test('a tandem single reduction pulls away, holds at eighty, then returns power 
   run(v, 90, gas(0));
   expect(v.state.power).toBeLessThan(0);
   expect(v.state.speed).toBeLessThan(fast - .55);
+});
+
+// Hold the axles at road speed so that a dip in torque can be distinguished from wheelspin.
+function rollers(car: NonNullable<ReturnType<typeof readMotor>>) {
+  const t = tuned(car), motor = new Motors(t, t.electric!), c = fixture(Surface.Tarmac).vehicle(car.id, t).state;
+  c.gear = 1;
+  c.handbrake = 0;
+  function spin(speed: number, seconds = 1 / t.chassis.hz, gas = 1) {
+    c.speed = speed;
+    for (const w of c.wheels) w.spinRate = speed / t.chassis.radius;
+    for (let i = Math.round(seconds * t.chassis.hz); i > 0; i--) motor.update(c, false, gas, 0, 0, 0, []);
+    return motor.torque(0, 0) + motor.torque(2, 0);
+  }
+  return { t, c, motor, spin };
+}
+
+test('the eight steps are seven short cuts, with a choice of timing and one physical gear', () => {
+  for (const steps of [-1, 0, 1] as const) {
+    const { t, c, spin } = rollers(readMotor({ id: 'dressrehearsal', knobs: { steps } })!);
+    let shifts = 0, first = 0, previous = 0, biggestDip = 1;
+    for (let tick = 1; tick < 9 * t.chassis.hz; tick++) {
+      const v = 8 * tick / t.chassis.hz, changing = c.shifting;
+      const torque = spin(v);
+      if (c.shifting && !changing) {
+        shifts++;
+        if (!first) first = v;
+        previous = torque;
+      }
+      if (c.shifting) biggestDip = Math.min(biggestDip, torque / previous);
+      expect(c.gear).toBe(1);
+    }
+    expect(shifts).toBe(steps ? 7 : 0);
+    if (steps) {
+      expect(biggestDip).toBeLessThan(.48);
+      expect(first).toBeCloseTo(steps < 0 ? 7 : 8.5, 0);
+    }
+  }
+});
+
+test('the motor map and axle split survive reloading, and the short extra push runs out', () => {
+  for (const split of [-1, 0, 1] as const) {
+    const m = readMotor({ id: 'dressrehearsal', knobs: { split, steps: -1 } })!;
+    const t = tuned(readMotor(JSON.parse(JSON.stringify(m)))!);
+    expect(t.electric?.steps).toBe(-1);
+    expect(t.drive.rearShare).toBe([.32, .615, .83][split + 1]!);
+  }
+  const other = tuned(readMotor({ id: 'twostep', knobs: { steps: 1, split: -1 } })!);
+  expect(other.electric?.steps).toBeUndefined();
+  expect(other.drive.rearShare).toBe(tuned(readMotor({ id: 'twostep' })!).drive.rearShare);
+  const { spin } = rollers(readMotor({ id: 'dressrehearsal' })!);
+  const peak = spin(10, .5);
+  expect(spin(10, 9)).toBeCloseTo(peak, 2);
+  expect(spin(10, 1) / peak).toBeCloseTo(740 / 770, 3);
+  spin(10, 4, 0);
+  expect(spin(10, .5)).toBeCloseTo(peak, 2);
+});
+
+test('changing the split turns the car more sharply under power in the same gravel bend', () => {
+  const road = fixture(Surface.Gravel);
+  const turn = (split: -1 | 0 | 1) => {
+    const m = readMotor({ id: 'dressrehearsal', knobs: { split } })!;
+    const v = road.vehicle(m.id, tuned(m));
+    v.place(0, 0, true, 15);
+    run(v, 12, gas(.075));
+    run(v, 27, gas(.66, .52));
+    return Math.abs(v.state.angVel[1]);
+  };
+  const normal = turn(0);
+  expect(turn(-1)).toBeLessThan(.9 * normal);
+  expect(turn(1)).toBeGreaterThan(1.1 * normal);
 });

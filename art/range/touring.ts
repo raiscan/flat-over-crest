@@ -26,6 +26,7 @@ export interface Drawing {
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
   plate: string; legend: string; spare?: V; step?: number; deck?: number;
+  wing?: (p: Press, foot: V) => void;
   finish: (p: Press, shell: Shell) => void;
 }
 
@@ -241,6 +242,7 @@ export class Shell {
     }
     const spoiler = cap(0, .973);
     p.node('wing', spoiler);
+    if (d.wing) return d.wing(p, spoiler);
     p.box('wing', black, plus(spoiler, [0, .097, .126]), [1.324, .051, .241], .019, undefined, [X, [0, .977, -.213], [0, .213, .977]]);
     for (const s of sides) p.box('wing', black, plus(spoiler, [s * .493, .047, .068]), [.045, .143, .096], p.lod ? 0 : .017);
   }
@@ -278,12 +280,14 @@ export class Shell {
           (_, u, v) => [.478 * u, (785 + 64 * (v - .5)) / 1024]);
       }
     }
-    const pipe = this.spec.pipes[0]! as V, axis = mul(Z, -1);
-    p.lathe('underbody', chrome, pipe, axis, [[0, .039], [.007, .044], [.054, .044], [.056, .037], [.361, .037]], p.count(22, 12, 8));
-    p.tube('underbody', black, pipe, plus(pipe, axis, .012), .034, 12, true);
-    p.box('underbody', dark, plus(pipe, axis, .345), [.181, .12, .211], p.lod ? 0 : .031);
+    const pipe = this.spec.pipes[0] as V | undefined, axis = mul(Z, -1);
+    if (pipe) {
+      p.lathe('underbody', chrome, pipe, axis, [[0, .039], [.007, .044], [.054, .044], [.056, .037], [.361, .037]], p.count(22, 12, 8));
+      p.tube('underbody', black, pipe, plus(pipe, axis, .012), .034, 12, true);
+      p.box('underbody', dark, plus(pipe, axis, .345), [.181, .12, .211], p.lod ? 0 : .031);
+    }
     if (!p.lod) {
-      const at = this.tail(pipe[0] > 0 ? -.469 : .469, d.base, -.014);
+      const at = this.tail(pipe && pipe[0] > 0 ? -.469 : .469, d.base, -.014);
       p.tube('underbody', dark, plus(at, Z, -.085), at, .015);
       const loop = steps(12, 0, 2 * PI).map(a => plus(at, [.032 * cos(a), -.031 + .032 * sin(a), .008]));
       for (let j = 1; j < loop.length; j++) p.tube('underbody', 'caliper', loop[j - 1], loop[j], .008, 5);
@@ -349,7 +353,7 @@ export async function make(d: Drawing) {
   const json = { eye: spec.eye, lamps: { head: paired(d.head), drive: d.pods.flatMap(paired) }, exhaust: spec.pipes, brake: paired(d.brake) };
   await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
   const badge = makerOf(d.id);
-  const panel = { id: d.id, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
+  const panel = { id: d.id, electric: spec.electric, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
   const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
   if (pictures.exitCode) throw new Error('paint');
 }

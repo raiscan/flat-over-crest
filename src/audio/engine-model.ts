@@ -161,6 +161,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.53, intake: 0.5, jitter: 66, roughness: 0.12, loadMs: 7, spoolMs: 45, mesh: 1.75, bass: 0.03,
     valve: [0.9, 2200, 0.14], pops: [[0.55, 0.02], [0.4, 0.09], [0.3, 0.15]], crack: 0.8, edge: 0.45, shrink: 0.499, lean: 0.801, rasp: 1.2, motor: 0.03, howl: [350, 20, 0.641, 0.3], level: 1,
   },
+  dressrehearsal: {
+    ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
+      growl: [3, 6, 12, .36], mesh: [12, .13], whine: [22, .033], sing: [6, 11, .19], rush: .246, shove: .56,
+      hum: [186 / .972, 277 / .972, .027], front: .81, level: .78,
+    },
+  },
   // Four small cylinders, none like its neighbour, and a thin pipe with a hole in it: it rattles, never runs quite round, and coughs when the foot comes off.
   pip: {
     ...vesper, runners: [1.08, 1.51, 0.921, 0.613], transmission: [1.35, 0.65, 0.65, 0.65],
