@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { ALL_CARS, GARAGE, FIRST, PLACES } from '../../src/contracts';
+import { ALL_CARS, CAR_SPEC, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
 import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
-import { fallbackBank } from '../../src/audio/engine';
+import { fallbackBank, recorded } from '../../src/audio/engine';
 import { HORNS, overtones } from '../../src/audio/horn';
 import { roadBeds } from '../../src/audio/library';
 import type { Slice } from '../../src/audio/library';
@@ -49,6 +49,10 @@ describe('audio assets', () => {
       bytes += file.size;
     }
     expect(bytes).toBeLessThanOrEqual(2_600_000 + 225_000 * new Set(ALL_CARS.map(fallbackBank)).size);
+  });
+
+  test('a car without recordings of its own borrows from a relative: a motor from a motor, an engine from an engine', () => {
+    for (const car of ALL_CARS) expect(!!CAR_SPEC[recorded(car)].electric, `${car} as ${recorded(car)}`).toBe(!!CAR_SPEC[car].electric);
   });
 
   test('every co-driver has the same recordings, says hello and is not heavier than the others', () => {
