@@ -115,3 +115,14 @@ test('the paper does not promise five gears or ask a single speed for third', ()
     expect(a.lines.join(' '), id).not.toMatch(/five gears|third gear/i);
   }
 });
+
+test('two vans can come to market together without telling the same joke or moving the rest of the paper', () => {
+  for (const [seed, week, reach] of [[46,2,500], [32,20,25000], [75,20,25000]]) {
+    const ads = printPaper(seed, week, reach), lines = ads.flatMap(a => a.lines);
+    expect(new Set(lines).size).toBe(lines.length);
+    for (const a of ads) if (LINES[a.motor.id].diesel) expect(a.lines[0]).toMatch(/diesel/i);
+  }
+  const ads = printPaper(46, 2, 500);
+  expect(ads.map(a => [a.motor.id, a.ask])).toEqual([['bull',365], ['dripper',2300], ['dripper',2850], ['pip',385], ['errand',1025], ['pip',75]]);
+  expect(ads[5]).toMatchObject({ owner: 'Mr Ogilvy', motor: { miles: 169288 } });
+});

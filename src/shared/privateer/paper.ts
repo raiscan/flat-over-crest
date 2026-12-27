@@ -92,6 +92,21 @@ export function printPaper(seed: number, week: number, reach: number, edition: P
       ads.push(advert(drawCar(id, rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken, price(id)));
     }
   }
+  // Two owners of the same model can insist on the same line, or exhaust
+  // the hints for a fault. Edit the copy only once all six places are settled.
+  const printed = new Set<string>();
+  for (const { motor: m, lines } of ads) {
+    if (printed.has(lines[0])) {
+      const spare = (troubles(m).length > 1 ? TIRED : TIDY).find(s => !taken.has(s))!;
+      taken.add(spare); lines[0] = (lineOf(m.id).diesel ? 'Diesel. ' : '') + spare;
+    }
+    if (printed.has(lines[1])) {
+      const fault = troubles(m)[0], subject = fault ? FAULT[fault].thing.toLowerCase() : m.door ? 'odd door' : 'car';
+      lines[1] = ['Ask about the ', 'Have a look at the ', 'Bring a friend to see the ', 'Happy to discuss the ', 'I can explain the ']
+        .map(start => start + subject + '.').find(s => !printed.has(s))!;
+    }
+    printed.add(lines[0]); printed.add(lines[1]);
+  }
   // Resolve the last two figures after the draw. Saved bids still refer to the same columns and prices.
   if (edition !== 'village' && edition !== 'first') for (const ad of ads) readClock(ad.motor, seed, week);
   return ads;
