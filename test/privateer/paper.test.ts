@@ -36,6 +36,16 @@ test('the paper with four dealer models keeps the inspection on the Moonster, in
   expect(open().ads).toEqual(p.ads);
 });
 
+// Written by 706e7391, which had the fair prices but no dealers yet, after an offer of £230 for the car in the third column.
+const fair = "{\"on\":true,\"begun\":true,\"seed\":2,\"week\":1,\"money\":500,\"motors\":[],\"chosen\":0,\"done\":[],\"fine\":[],\"marks\":{},\"signed\":{},\"best\":{},\"won\":{},\"sums\":{},\"album\":{},\"news\":\"\",\"diary\":[],\"reach\":500,\"sale\":[],\"ads\":[{\"ask\":575},{\"ask\":14500},{\"ask\":230,\"firm\":true},{\"ask\":2450},{\"ask\":12800},{\"ask\":425}],\"event\":null}";
+test('a price agreed between the fair prices and the first dealer stays with its Pip', () => {
+  const { open } = reader(fair), p = open();
+  expect(p.ads.map(a => [a.motor.id, a.ask])).toEqual([['errand', 575], ['bock', 14500], ['pip', 230], ['bogey', 2450], ['twostep', 12800], ['pip', 425]]);
+  expect(p.ads.map(a => !!a.firm)).toEqual([false, false, true, false, false, false]);
+  p.save(); expect(open().ads).toEqual(p.ads);
+  expect(open().buy(2)).toBe(true); expect(open().motor).toMatchObject({ id: 'pip', paid: 230 });
+});
+
 test('an inspection, a settlement, an insult and a sale stay put when the next price list and draw change', () => {
   const { open, data } = reader(JSON.stringify({ begun: true, on: true, writer: 'atlas', seed: 7, week: 5, edition: 2, money: 80000, reach: 624 }));
   const p = open();
