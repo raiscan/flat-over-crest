@@ -63,7 +63,7 @@ test('the wind takes just the fence at the right end and leaves a clear way thro
   v.place(0); run(v, 30, fire, events);
   const hits = () => events.filter((e): e is Extract<SimEvent, { type: 'impact' }> => e.type === 'impact' && e.kind === Hit.Fence);
   expect(hits()).toHaveLength(1); expect(hits()[0].pos[2]).toBeCloseTo(4);
-  events.length = 0; v.place(0); run(v, 1, { ...fire, brake: 1 }, events);
+  run(v, 1, gas(0)); events.length = 0; v.place(0); run(v, 1, { ...fire, brake: 1 }, events);
   expect(hits()).toHaveLength(1); expect(hits()[0].pos[2]).toBeCloseTo(-4);
   run(v, 150, gas(), events); expect(v.state.s).toBeGreaterThan(8); expect(hits()).toHaveLength(1);
 });

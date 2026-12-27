@@ -61,6 +61,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
 
   const hands: Controls = { steer:0, throttle:0, brake:0, handbrake:0, shiftUp:false, shiftDown:false, aero:false };
   const frame: { -readonly [K in keyof Body]: Body[K] } = { car, tuning, ground, stage, contacts, dt, aids:null, remount:0, held:false, yaw:0, pitch:0, roll:0, yawRate:0, pitchRate:0, rollRate:0, grounded:false, ahead:0, aside:0, push:0, shove:0, lift:0, turn:0, nose:0, lean:0 };
+  let pressed = false, stale = false; // the button for the trick, and whether it has been down since before the car was put back: that is no new press
   function lend() { frame.held = held; frame.yaw = yaw; frame.pitch = pitch; frame.roll = roll; frame.yawRate = yawRate; frame.pitchRate = pitchRate; frame.rollRate = rollRate; }
   function take() { ({ yaw, pitch, roll, yawRate, pitchRate, rollRate } = frame); }
 
@@ -187,7 +188,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
-    if (!frame.remount) antics?.reset(car);
+    if (!frame.remount) { stale = pressed; antics?.reset(car); }
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
     axes();
     if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = 3; }
@@ -241,7 +242,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   }
 
   function tick(input: Controls, events: SimEvent[]) {
-    if (antics?.hands) { Object.assign(hands,input); hands.aero = !!input.aero; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
+    if (antics?.hands) { Object.assign(hands,input); pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
