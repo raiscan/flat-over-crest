@@ -1,4 +1,4 @@
-"""Paint, instrument faces and shared finishes for the Wade Chaperone."""
+"""Paint, instrument faces and shared finishes for the cars from the press shop."""
 import json
 import math
 import shutil
@@ -9,13 +9,17 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, 'art/cockpit')
 import paint as clocks
 
-here = Path('assets/car/chaperone/tex')
+saloon = dict(id='chaperone', plate='H 2 7   W D E', maker='WADE', limit=8500, legend='2 L    •    SPORT', name='CHAPERONE   /   2 L')
+car = json.loads(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].startswith('{') else saloon
+here = Path('assets/car') / car['id'] / 'tex'
+redline = car['limit'] / 1000
+top = math.ceil(redline + .4)
 other = Path('assets/car/flatpack/tex')
 for path in sorted(other.iterdir()):
     if path.name.startswith(('interior_', 'suit_', 'metal_', 'tyre_', 'dash_rgh', 'digits')):
         shutil.copyfile(path, here / path.name)
 materials = json.loads((other / 'materials.json').read_text())
-materials['needles']['needle_rpm']['full_value'] = 9000
+materials['needles']['needle_rpm']['full_value'] = top * 1000
 # The cabin kit's raised lettering belongs to its own car.
 del materials['paint']['textures']['normal']
 materials['rim']['base'] = [.75, .73, .66]
@@ -23,15 +27,15 @@ materials['cage']['base'] = [.7, .7, .68]
 materials['plate'] = dict(textures=dict(color='dash_col.webp'), roughness=.48)
 (here / 'materials.json').write_text(json.dumps(materials, indent=1))
 panel = Image.new('RGB', (1024, 1024), '#17191c')
-# The works motor stops at 8500. redPlaces moves the red band down to 6200 with the original engine.
-panel.paste(clocks.face(384, 9, 1, 3, title='WADE', unit='x 1000', red=8.5, zone=[(8.5, 9, (210, 50, 22))]), (0, 0))
-panel.paste(clocks.face(384, 240, 20, 3, title='WADE', unit='km/h', numsize=.12), (384, 0))
+# Paint the red sector for the works motor. The game moves it down when the road motor is in.
+panel.paste(clocks.face(384, top, 1, 3, title=car['maker'], unit='x 1000', red=redline, zone=[(redline, top, (210, 50, 22))]), (0, 0))
+panel.paste(clocks.face(384, 240, 20, 3, title=car['maker'], unit='km/h', numsize=.12), (384, 0))
 panel.paste(clocks.face(256, 8, 2, 1, unit='OIL'), (768, 0))
 panel.paste(clocks.face(256, 120, 30, 2, unit='WATER'), (768, 256))
 d = ImageDraw.Draw(panel)
 for y, background in [(394, '#ebece7'), (519, '#ffbd27')]:
     d.rounded_rectangle((10, y, 466, y + 100), fill=background, radius=5)
-    d.text((238, y + 48), 'H 2 7   W D E', font=clocks.font(clocks.CB, 90), fill='#181a1b', anchor='mm')
+    d.text((238, y + 48), car['plate'], font=clocks.font(clocks.CB, 90), fill='#181a1b', anchor='mm')
     for x in [25, 450]:
         d.ellipse((x - 4, y + 46, x + 4, y + 54), '#2a2522')
 for y, fraction in [(128, .64), (384, .715)]:
@@ -39,21 +43,28 @@ for y, fraction in [(128, .64), (384, .715)]:
     d.line([896, y, 896 + math.sin(angle) * 103, y - math.cos(angle) * 103], fill='#ee5926', width=6)
     d.ellipse((882, y - 14, 910, y + 14), '#333539')
 d.text((245, 682), 'PUMP    FAN    LAMPS    HEAT    WASH', font=clocks.font(clocks.CB, 29), fill='#f3eee5', anchor='mm')
-d.text((245, 785), 'CHAPERONE   /   2 L', font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 47), fill='#f3eee5', anchor='mm')
+d.text((245, 785), car['name'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 47), fill='#f3eee5', anchor='mm')
 for i, colour in enumerate(['#0d0d0e', '#e8dab6', '#ec4321', '#f27018', '#eeeee8', '#5c5c60', '#1c1c1e', '#289646']):
     d.rectangle((i * 64, 960, i * 64 + 63, 1023), fill=colour)
-d.text((245, 891), '2 L    •    SPORT', font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
-d.text((896, 888), 'WADE', font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 74), fill='#fcefe1', anchor='mm')
-# The wader. Leave a border of enamel for the mip levels.
-d.rectangle((536, 536, 744, 744), fill='#813b28')
-for path in [
-        [(8, 37), (14, 38), (20, 36), (26, 31), (30, 26), (34, 24), (38, 24),
-         (36, 19), (36, 14), (38, 11), (41, 9), (44, 9), (47, 10), (49, 12), (58, 15),
-         (47, 17), (43, 15), (42, 18), (45, 24), (46, 30), (45, 34), (41, 38),
-         (34, 41), (34, 52), (41, 52), (41, 56), (29, 56), (29, 42), (16, 41)],
-        [(19, 48), (24, 48), (24, 52), (9, 52)]]:
-    d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in path], fill='#ffc86d')
-panel.save(here / 'dash_col.webp', quality=84)
+d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
+d.text((896, 888), car['maker'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 74), fill='#fcefe1', anchor='mm')
+# The enamel on the dealer's wall, with a little paint to spare at the edges.
+if car['maker'] == 'FOLK':
+    d.rectangle((536, 536, 744, 744), fill='#1c5148')
+    house = [(6, 29), (30, 9), (42, 19), (42, 12), (49, 12), (49, 25), (58, 32), (54, 37),
+             (50, 34), (50, 54), (34, 54), (34, 39), (25, 39), (25, 54), (13, 54), (13, 32), (9, 35)]
+    d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in house], fill='#bce9ba')
+    d.polygon([(595, 634), (676, 634), (634, 598)], fill='#1c5148')
+else:
+    d.rectangle((536, 536, 744, 744), fill='#813b28')
+    for path in [
+            [(8, 37), (14, 38), (20, 36), (26, 31), (30, 26), (34, 24), (38, 24),
+             (36, 19), (36, 14), (38, 11), (41, 9), (44, 9), (47, 10), (49, 12), (58, 15),
+             (47, 17), (43, 15), (42, 18), (45, 24), (46, 30), (45, 34), (41, 38),
+             (34, 41), (34, 52), (41, 52), (41, 56), (29, 56), (29, 42), (16, 41)],
+            [(19, 48), (24, 48), (24, 52), (9, 52)]]:
+        d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in path], fill='#ffc86d')
+panel.save(here / 'dash_col.webp', quality=84 if car is saloon else 75)
 
 if '--clay' in sys.argv:
     Image.new('RGB', (64, 64), 'red').save(here / 'livery_mask.png')
@@ -103,41 +114,88 @@ def roundel(name, centre, rx, ry, angle=0):
                         angle=angle, color=[.008, .014, .022]))
 
 
-for side, name in [(1, 'right'), (-1, 'left')]:
+if car is saloon:
+    for side, name in [(1, 'right'), (-1, 'left')]:
+        def door(z, y):
+            return .5 - side * .23 * (z - .08), (.305 if side > 0 else .617) - (y - .16) * .218
+
+        # Sweep up the rear quarter. A narrow line of the original paint between the two colours.
+        path = [(-1.94, .395), (.193, .395), (.844, .814), (2.109, .814)]
+        ribbon(door, path, .193, 1)
+        ribbon(door, [(z, y + .058) for z, y in path], .042, 2)
+        ribbon(door, [(z, y - .211) for z, y in path], .019, 1)
+        roundel('door_' + name, door(-.183, .525), .23 * .225, .218 * .225)
+        lettering(door(-.183, .783), 'WADE   •   COMPETITION', 31, navy, rim=2)
+        lettering(door(.524, .412), 'Wade', 116, ivory, italic, rim=6, outside=navy)
+        lettering(door(.545, .324), 'R A L L Y   T E A M', 26, navy, rim=2)
+        lettering(door(-1.188, .772), 'H A Y B A L E', 49, navy, italic, rim=3)
+        lettering(door(1.777, .525), 'S H I N G L E', 48, navy, italic, rim=2)
+        lettering(door(1.777, .475), 'S P A R K   P L U G S', 24, navy, rim=2)
+        lettering(door(-1.739, .533), 'FELL', 49, red, italic, rim=5)
+        lettering(door(-1.739, .487), 'MOTOR OIL', 23, navy, rim=2)
+        lettering(door(1.82, .705), 'WADE', 61, ivory, italic, rim=3, outside=navy)
+
+
+    def plan(z, x):
+        return .5 + (z - .08) * .23, .814 - x * .21
+
+
+    for side in [-1, 1]:
+        def shoulder(z, x):
+            return plan(z, x * side)
+        for start, stop in [(-1.935, -.615), (1.262, 2.1)]:
+            ribbon(shoulder, [(start, .64), (stop, .64)], .145, 1)
+            ribbon(shoulder, [(start, .472), (stop, .472)], .041, 2)
+    roundel('roof', plan(.266, 0), .23 * .322, .21 * .322, -1.570796)
+    lettering(plan(-1.309, 0), 'Wade', 290, ivory, italic, Image.Transpose.ROTATE_270, 21, navy)
+    lettering(plan(-1.578, 0), 'C O M P E T I T I O N', 68, navy, bold, Image.Transpose.ROTATE_270, 4)
+    lettering(plan(1.693, 0), 'CHAPERONE', 113, navy, italic, Image.Transpose.ROTATE_90, 6)
+else:
+    def plan(z, x):
+        return .5 + z * .189, .814 - x * .196
+
     def door(z, y):
-        return .5 - side * .23 * (z - .08), (.305 if side > 0 else .617) - (y - .16) * .218
+        return .5 - side * .189 * z, (.305 if side > 0 else .617) - (y - .16) * .18
 
-    # Sweep up the rear quarter. A narrow line of the original paint between the two colours.
-    path = [(-1.94, .395), (.193, .395), (.844, .814), (2.109, .814)]
-    ribbon(door, path, .193, 1)
-    ribbon(door, [(z, y + .058) for z, y in path], .042, 2)
-    ribbon(door, [(z, y - .211) for z, y in path], .019, 1)
-    roundel('door_' + name, door(-.183, .525), .23 * .225, .218 * .225)
-    lettering(door(-.183, .783), 'WADE   •   COMPETITION', 31, navy, rim=2)
-    lettering(door(.524, .412), 'Wade', 116, ivory, italic, rim=6, outside=navy)
-    lettering(door(.545, .324), 'R A L L Y   T E A M', 26, navy, rim=2)
-    lettering(door(-1.188, .772), 'H A Y B A L E', 49, navy, italic, rim=3)
-    lettering(door(1.777, .525), 'S H I N G L E', 48, navy, italic, rim=2)
-    lettering(door(1.777, .475), 'S P A R K   P L U G S', 24, navy, rim=2)
-    lettering(door(-1.739, .533), 'FELL', 49, red, italic, rim=5)
-    lettering(door(-1.739, .487), 'MOTOR OIL', 23, navy, rim=2)
-    lettering(door(1.82, .705), 'WADE', 61, ivory, italic, rim=3, outside=navy)
+    if car['id'] == 'blur':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            outline = [(-2.13, .305), (-.741, .305), (.166, .429), (.946, .941), (2.09, .941)]
+            ribbon(door, outline, .194, 1)
+            ribbon(door, [(z, y + .067) for z, y in outline], .055, 2)
+            ribbon(door, [(z, y - .211) for z, y in outline], .029, 2)
+            roundel('door_' + name, door(-.26, .55), .189 * .238, .18 * .238)
+            lettering(door(-.26, .823), 'WADE   •   MOTOR  CLUB', 26, ivory, rim=2, outside=navy)
+            lettering(door(.608, .461), 'Wade', 131, ivory, italic, rim=6, outside=navy)
+            lettering(door(.603, .38), 'M O T O R S P O R T', 23, ivory, rim=2, outside=navy)
+            lettering(door(1.307, .817), 'P I K E   •   T Y R E S', 46, navy, italic, rim=2)
+            lettering(door(-1.316, .77), 'P A D D O C K', 38, ivory, italic, rim=2, outside=navy)
+            for x, width, ink in [(.62, .188, 1), (.405, .053, 2)]:
+                ribbon(lambda z, w: plan(z, w * side), [(-2.19, x - .179), (-.96, x)], width, ink)
+        roundel('roof', plan(.564, 0), .189 * .328, .196 * .328, -1.570796)
+        lettering(plan(-1.515, 0), 'Wade', 225, ivory, italic, Image.Transpose.ROTATE_270, 13, navy)
+        lettering(plan(-1.719, 0), 'C O M P E T I T I O N', 42, ivory, bold, Image.Transpose.ROTATE_270, 3, navy)
 
+    if car['id'] == 'passe':
+        green = '#103c32'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            route = [(-2.36, .366), (.385, .366), (.884, .55), (2.42, .55)]
+            ribbon(door, route, .121, 1)
+            ribbon(door, [(z, y + .043) for z, y in route], .028, 2)
+            ribbon(door, [(-2.361, .771), (2.45, .826)], .028, 2)
+            ribbon(door, [(-2.361, .732), (2.45, .787)], .014, 1)
+            roundel('door_' + name, door(-.363, .532), .189 * .224, .18 * .224)
+            lettering(door(.516, .611), 'FOLK', 145, ivory, bold, rim=6, outside=green)
+            lettering(door(.516, .514), 'C O M P E T I T I O N', 25, ivory, rim=2, outside=green)
+            lettering(door(-1.992, .548), 'G R I T', 50, ivory, italic, rim=3, outside=green)
+            lettering(door(1.944, .627), 'BULRUSH', 55, ivory, bold, rim=3, outside=green)
+            lettering(door(1.944, .492), 'F I L T E R S', 33, green)
+            for x, w, ink in [(.373, .148, 1), (.258, .041, 2)]:
+                ribbon(lambda z, w: plan(z, w * side), [(-2.33, x), (2.39, x)], w, ink)
+        roundel('roof', plan(.652, 0), .189 * .318, .196 * .318, -1.570796)
+        lettering(plan(-1.601, 0), 'F O L K', 165, ivory, bold, Image.Transpose.ROTATE_270, 9, green)
+        lettering(plan(-1.799, 0), 'D I E S E L', 56, ivory, bold, Image.Transpose.ROTATE_270, 4, green)
+        lettering(plan(1.51, 0), 'BULRUSH', 101, ivory, italic, Image.Transpose.ROTATE_90, 6, green)
 
-def plan(z, x):
-    return .5 + (z - .08) * .23, .814 - x * .21
-
-
-for side in [-1, 1]:
-    def shoulder(z, x):
-        return plan(z, x * side)
-    for start, stop in [(-1.935, -.615), (1.262, 2.1)]:
-        ribbon(shoulder, [(start, .64), (stop, .64)], .145, 1)
-        ribbon(shoulder, [(start, .472), (stop, .472)], .041, 2)
-roundel('roof', plan(.266, 0), .23 * .322, .21 * .322, -1.570796)
-lettering(plan(-1.309, 0), 'Wade', 290, ivory, italic, Image.Transpose.ROTATE_270, 21, navy)
-lettering(plan(-1.578, 0), 'C O M P E T I T I O N', 68, navy, bold, Image.Transpose.ROTATE_270, 4)
-lettering(plan(1.693, 0), 'CHAPERONE', 113, navy, italic, Image.Transpose.ROTATE_90, 6)
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))
