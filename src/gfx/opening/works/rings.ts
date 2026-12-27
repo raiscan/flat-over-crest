@@ -1,3 +1,4 @@
+import { cup, meeting, puncture } from './medals.ts';
 import { BLUE, GOLD, NICKEL, brass, enamel, steel, tau, type Bench } from './bench.ts';
 import { copper, green, iron, spun } from './fixture.ts';
 import { LAMP } from '../score.ts';
@@ -102,7 +103,7 @@ function angles(t: number, out: number[]) {
   const east = ease(t,51.82,53.04)-ease(t,53.52,54.86);
   const a = (.69*sin(1.02*(t-1.5)+.38)+.47*(1-early))*(1-first-second)+.14*first+.2*second;
   const b = (.98*sin(1.53*(t-1.5)-.83))*(1-first-second)-.586*second;
-  const c = 1.22*sin(1.83*(t-1.5)+.47)*(1-first-second)+.489*first+.74*second;
+  const c = 1.22*sin(1.83*(t-1.5)+.47)*(1-first-second)+.489*first+.016*second;
   const free = lock*(1-exit-east);
   out[0] = a*free-.37*east; out[1] = b*free-.27*east; out[2] = c*free-.42*east;
 }
@@ -116,6 +117,9 @@ export function rings(k: Bench) {
       k.bolt(0,1.316,.095,.024,BLUE);
     });
   });
+  const meet = k.piece('first car',()=>k.at(-.8,-.22,.108,'z',0,()=>meeting(k)));
+  const flat = k.piece('great puncture',()=>k.at(0,-1.162,.117,'z',0,()=>puncture(k)));
+  const win = k.piece('presentation',()=>k.at(0,1.269,.148,'z',0,()=>cup(k)));
   const spin = [0,0,0];
   return (t: number, put: Put) => {
     if (t < 88.5) {
@@ -124,6 +128,9 @@ export function rings(k: Bench) {
       put(b).turn('x',spin[1],x,y,z).follow(put(a));
       put(c).turn('y',spin[2],x,y,z).follow(put(b));
     }
+    put(meet).follow(put(c));
+    put(flat).follow(put(b));
+    put(win).follow(put(a));
     const sweep = 5.55*ease(t,1.5,3.05) + 1.07*abs(sin(2.2*t))*ease(t,2.99,3.92)*lockHand(t);
     put(hand).turn('z',tick(10*sweep),x,y,z).follow(put(a));
     put(pins).shift(0,.18*(1-catchAt(t,88.3,88.5)),0).follow(put(a));
