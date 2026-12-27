@@ -80,6 +80,10 @@ export function antics({ chassis: c }: Tuning): Antics {
       const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
       let carve = datan(yawRate * ahead / gravity);
       if (grounded) {
+        // Regeneration fades out at walking speed. Hold the hub still on a slope without asking for reverse.
+        if (resting > .25 && (b.aids?.brakes ?? 0) >= 3 && speed < .4 && Math.abs(aside) < .4) {
+          b.push = -mass * ahead * 10; b.shove = -mass * aside * 10;
+        }
         const slip = datan(aside / Math.max(4, speed)), settle = Math.abs(s[3]) * saturate(help * 1.25);
         // Catch a sideways touchdown while their knees are still bent. Keep the board pointing down the road.
         if (settle) {
