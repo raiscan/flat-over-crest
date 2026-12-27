@@ -6,16 +6,17 @@ import { useBridge } from './card/calls.ts';
 import type { Painted } from './card/menus.ts';
 import * as linux from './card/linux.ts';
 import * as windows from './card/windows.ts';
+import { keep } from '../tools/keep.ts';
+import { wishOf, type Wish } from './wish.ts';
 
 declare function require(name: string): any;
-const { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } = require('electron'), path = require('node:path'), fs = require('node:fs');
+const { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } = require('electron'), path = require('node:path'), fs = require('node:fs'), { pathToFileURL } = require('node:url');
 
 /** what the page has to know */
 export interface Plan { system: string; /** which process the menus are painted for */ program: number; pane: number; /** the window, dot for dot; the page can come out one smaller where a screen is enlarged */ size: [number, number]; front: boolean; free: boolean; count: boolean; check: boolean; share: boolean }
-interface Wish { from: string; home: string; framed: boolean; size: [number, number] | null; free: boolean; count: boolean; check: boolean; slow: boolean; hidden: boolean; screen: number; query: string }
 /** the program ends with this when it has to begin again: how the menus come is settled when their page is made */
 const AGAIN = 75;
-const wish = JSON.parse(process.env.FOC_NATIVE ?? '{}') as Wish, SLOW = path.join(wish.home ?? '.', 'menus-through-memory.txt'), HOME = 'app://game/'; fs.mkdirSync(wish.home, { recursive: true }); app.setPath('userData', wish.home);
+const told = process.env.FOC_NATIVE, wish = told ? JSON.parse(told) as Wish : wishOf(process.argv, pathToFileURL(path.join((process as unknown as { resourcesPath: string }).resourcesPath, 'game')).href, path.join(keep(), 'native')), SLOW = path.join(wish.home ?? '.', 'menus-through-memory.txt'), HOME = 'app://game/'; fs.mkdirSync(wish.home, { recursive: true }); app.setPath('userData', wish.home);
 
 // a dot is a dot, whatever the system enlarges: the menus grow with the window by themselves
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
@@ -29,7 +30,7 @@ const keyOf = (code: string): string => KEYS[code] ?? code.replace(/^(Key|Digit|
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null); useBridge(require('koffi'));
   protocol.handle('app', async (q: Request) => {
-    const u = new URL(q.url), got = await net.fetch(wish.from + u.pathname + u.search); /* who asks is nobody's business: with it the files of the game would be refused */ if (u.pathname !== '/' || !got.ok) return got;
+    const u = new URL(q.url), got: Response = wish.from.startsWith('file:') ? await net.fetch(wish.from + (u.pathname === '/' ? '/index.html' : u.pathname)).catch(() => new Response('not found', { status: 404 })) : await net.fetch(wish.from + u.pathname + u.search); /* who asks is nobody's business: with it the files of the game would be refused */ if (u.pathname !== '/' || !got.ok) return got;
     return new Response((await got.text()).replace(/<meta name="foc-(window|table)"[^>]*>/g, '').replace(/<head>/i, '<head><meta name="foc-window" content="">'), { headers: { 'content-type': 'text/html; charset=utf-8' } });
   });
   session.defaultSession.setPermissionRequestHandler((_: unknown, what: string, done: (yes: boolean) => void) => done(what === 'fullscreen' || what === 'pointerLock'));
@@ -40,7 +41,7 @@ app.whenReady().then(() => {
   const size = (): [number, number] => host.getContentSize(), raw = host.getNativeWindowHandle() as Buffer, parent = raw.length === 8 ? raw.readBigUInt64LE() : BigInt(raw.readUInt32LE()), win = process.platform === 'win32', pane = win ? windows.pane(parent) : null, share = !wish.slow && !fs.existsSync(SLOW);
   const plan: Plan = { size: size(), system: process.platform, program: process.pid, pane: pane?.handle ?? Number(parent), front: true, free: wish.free, count: wish.count, check: wish.check, share }; ipcMain.on('plan', (e: { returnValue: string }) => { e.returnValue = JSON.stringify({ ...plan, size: size(), front: host.isFocused() || wish.hidden }); });
 
-  const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(path.dirname(process.argv.find(a => a.endsWith('main.cjs'))!), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
+  const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(app.getAppPath(), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
   inside.setFrameRate(60); inside.setWindowOpenHandler(() => ({ action: 'deny' })); inside.on('will-navigate', (e: Event & { url: string }) => { if (!e.url.startsWith(HOME)) e.preventDefault(); });
   const lie = () => { if (!host.isDestroyed()) pane?.lie(host.getContentBounds()); }, fit = () => { if (host.isDestroyed() || page.isDestroyed()) return; const [a, b] = size(); page.setContentSize(a, b); lie(); if (!inside.isDestroyed()) inside.send('size', a, b); }; host.on('resize', () => { tries = 0; fit(); settle(); }); host.on('move', lie); fit();
   // X11 can tell the older size after the newer one has been asked for, and the page would keep it: once all is quiet the two are compared
@@ -59,7 +60,7 @@ app.whenReady().then(() => {
   ipcMain.on('returned', (_: unknown, id: number) => { lent.get(id)?.release(); lent.delete(id); }); inside.on('did-start-navigation', (e: { isMainFrame: boolean; isSameDocument: boolean }) => { if (e.isMainFrame && !e.isSameDocument) { for (const t of lent.values()) t.release(); lent.clear(); } });
   /** how the program ends; closing its windows on the way out must not make a goodbye of it */ let last = 0;
   // not every driver can take over a picture that lies on the card, and not every system lends one out: then they come through memory, from now on and by themselves
-  const slowly = (): void => { fs.writeFileSync(SLOW, 'This graphics driver cannot take the menus over as they lie on the card. After a new driver this file may go.\n'); last = AGAIN; app.exit(last); };
+  const slowly = (): void => { fs.writeFileSync(SLOW, 'This graphics driver cannot take the menus over as they lie on the card. After a new driver this file may go.\n'); if (!told) app.relaunch(); last = told ? AGAIN : 0; app.exit(last); };
   ipcMain.on('ready', (_: unknown, shares: boolean) => { if (!share || shares) inside.invalidate(); else slowly(); }); for (const say of ['about', 'count']) ipcMain.on(say, (_: unknown, text: string) => console.log(text));
   inside.on('console-message', (e: { level: string; message: string }) => { if (e.level === 'error' || process.env.FOC_TALK) console.log('page:', e.message); }); inside.on('render-process-gone', (_: unknown, why: { reason: string }) => { console.log('The game has stopped:', why.reason); app.exit(1); });
 
@@ -70,8 +71,10 @@ app.whenReady().then(() => {
     if (k.alt && k.code === 'F4') return; e.preventDefault(); if (k.type === 'keyDown' && !k.isAutoRepeat && (k.code === 'F11' || k.alt && k.code === 'Enter')) { host.setFullScreen(!host.isFullScreen()); return; }
     const modifiers = k.isAutoRepeat ? [...k.modifiers, 'isAutoRepeat'] : k.modifiers; hand({ type: k.type, keyCode: keyOf(k.code), modifiers }); if (k.type === 'keyDown' && [...k.key].length === 1 && !k.control && !k.meta) hand({ type: 'char', keyCode: k.key, modifiers });
   });
-  host.webContents.on('before-mouse-event', (e: Event, m: object) => { e.preventDefault(); hand(m); });
-  inside.on('cursor-changed', (_: unknown, kind: string) => { const css = ({ pointer: 'default', hand: 'pointer', none: 'none', text: 'text', crosshair: 'crosshair', grab: 'grab', grabbing: 'grabbing' } as Record<string, string>)[kind] ?? 'default'; if (!host.isDestroyed()) host.webContents.executeJavaScript(`document.body.style.cursor = ${JSON.stringify(css)}; 0`).catch(() => {}); });
+  // a pointer that is not moved is in the way of the road, so it goes until the mouse moves again
+  let look = 'default', shown = '', rest: ReturnType<typeof setTimeout> | undefined; const point = (css: string) => { if (css === shown || host.isDestroyed()) return; shown = css; host.webContents.executeJavaScript(`document.body.style.cursor = ${JSON.stringify(css)}; 0`).catch(() => {}); }, moved = () => { point(look); clearTimeout(rest); rest = setTimeout(() => point('none'), 2500); };
+  host.webContents.on('before-mouse-event', (e: Event, m: { type: string }) => { if (m.type !== 'mouseMove' && m.type !== 'mouseEnter') e.preventDefault(); /* those two reach the window's own empty page as well, or it never changes its pointer */ hand(m); moved(); }); host.on('focus', moved);
+  inside.on('cursor-changed', (_: unknown, kind: string) => { look = ({ pointer: 'default', hand: 'pointer', none: 'none', text: 'text', crosshair: 'crosshair', grab: 'grab', grabbing: 'grabbing' } as Record<string, string>)[kind] ?? 'default'; if (shown !== 'none') point(look); });
   for (const [when, yes] of [['enter', true], ['leave', false]] as const) inside.on(`${when}-html-full-screen`, () => { if (!host.isDestroyed()) host.setFullScreen(yes); });
 
   host.on('closed', () => app.exit(last)); page.on('closed', () => app.exit(last)); inside.once('did-finish-load', () => { if (!wish.hidden) { host.show(); host.webContents.focus(); } }); inside.loadURL(HOME + wish.query);

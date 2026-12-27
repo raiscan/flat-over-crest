@@ -6,11 +6,14 @@ The game in a window of its own, with its own line to the graphics card. A trial
 START
   bun run native            the finished game over the whole screen (builds it first when something has changed); F11: window and back
   bun native/run.ts --live  the source from the dev server (bun run dev), for working on it
+  bun native/pack.ts <folder>   one folder with everything in it, for the system it is made on. It needs no bun, no browser and no source
   --framed --size 1600x900 --screen 1 --free --count      see the head of run.ts
   The first time it fetches Electron and koffi into native/node_modules. Saved games lie apart from those of the browser.
 
 WHAT IS WHERE
   run.ts            serves the game, bundles the two parts below into native/out, starts them
+  wish.ts           the flags, for run.ts and for a packed program, which reads them itself
+  pack.ts           makes the folder to give away
   main.ts           the program: window, the page nobody sees, menus from the page, keys and mouse to the page
   page.ts           runs beside the page before it does and puts `card` there; when a picture is due, and how many may be under way
   card/calls.ts     functions of the system and the driver, called through koffi
@@ -52,4 +55,4 @@ LINUX
 - `--check` names every graphics call that the driver refuses. There should be none.
 
 NOT DONE YET
-  a controller on Linux (on Windows it works), a lost graphics card, two players, picture options, roads kept on the disk, a package to give away
+  a controller on Linux (on Windows it works), a lost graphics card, two players, picture options, roads kept on the disk; the folder of pack.ts has only been made and tried on Linux

@@ -9,7 +9,8 @@
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { serve, upToDate } from '../tools/lan.ts';
-import { keep } from '../tools/window.ts';
+import { keep } from '../tools/keep.ts';
+import { wishOf } from './wish.ts';
 
 /** see main.ts */ const AGAIN = 75;
 const HERE = import.meta.dir, ROOT = resolve(HERE, '..'), OUT = join(HERE, 'out');
@@ -25,8 +26,7 @@ export async function bundled(): Promise<string> {
 export async function start(args: string[], hear: ((line: string) => void) | null = null, env: Record<string, string> = {}) {
   const flag = (n: string) => args.includes('--' + n), opt = (n: string, or = '') => { const i = args.indexOf('--' + n); return i < 0 ? or : args[i + 1]!; }, dir = resolve(ROOT, opt('dir', 'dist/web')); let from = opt('from', 'http://127.0.0.1:5199'), host: ReturnType<typeof serve> | null = null;
   if (!flag('live')) { if (!upToDate(ROOT, dir)) throw new Error('the game could not be built'); host = serve({ port: Number(opt('port', '5202')), dir, hostname: '127.0.0.1', own: true }); from = `http://127.0.0.1:${opt('port', '5202')}`; }
-  const [program, main] = [await engine(), await bundled()], size = /^(\d+)x(\d+)$/.exec(opt('size'));
-  const wish = { from, home: resolve(opt('profile', join(keep(), 'native'))), framed: flag('framed') || !!size, size: size ? [Number(size[1]), Number(size[2])] : null, free: flag('free'), count: flag('count'), check: flag('check'), slow: flag('slow-menus'), hidden: flag('hidden'), screen: Number(opt('screen', '0')), query: opt('query') };
+  const [program, main] = [await engine(), await bundled()], wish = wishOf(args, from, resolve(opt('profile', join(keep(), 'native'))));
   const begin = () => {
     const child = Bun.spawn([program, ...(process.platform === 'linux' ? ['--ozone-platform=x11'] : []) /* Wayland gives nobody the number of a window */, main], { stdout: hear ? 'pipe' : 'inherit', stderr: process.env.FOC_TALK ? 'inherit' : 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FOC_NATIVE: JSON.stringify(wish), ...env } });
     if (hear) void (async () => { let rest = ''; for await (const part of child.stdout as ReadableStream<Uint8Array>) { const lines = (rest + new TextDecoder().decode(part)).split(/\r?\n/); rest = lines.pop()!; lines.filter(Boolean).forEach(hear); } })();

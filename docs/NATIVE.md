@@ -129,7 +129,7 @@ Each ends with something to try. If a step does not reach its mark, we stop and 
    *Mark: every choice survives a restart, and a wrong one goes back by itself after ten seconds.*
 4. **Shorter waiting**, as above.
    *Mark: the aim, and roads from the disk equal to freshly made ones, byte for byte.*
-5. **Giving it to people.** One folder for Windows, one for Linux, made by `bun run build --native`. Saved games come over from the page through a file one can keep as a copy, too.
+5. **Giving it to people.** One folder for Windows, one for Linux, made by `bun native/pack.ts <folder>` on the system it is for. *The one for Linux runs, 524 MB; the one for Windows has not been tried.* Saved games come over from the page through a file one can keep as a copy, too.
    *Mark: runs on a computer that has never seen any of our tools.*
 
 `test/native/calls.test.ts` watches that the bridge knows every graphics call in `src/gfx`, so a new one is noticed at once. Everything there was before runs unchanged.

@@ -7,6 +7,7 @@ import { driver, Picture, webgl } from '../../native/card/gl.ts';
 import { Menus } from '../../native/card/menus.ts';
 import { install } from '../../native/card/pictures.ts';
 import * as windows from '../../native/card/windows.ts';
+import { wishOf } from '../../native/wish.ts';
 
 const ROOT = join(import.meta.dir, '../..'), sent: [string, unknown[]][] = [];
 /** a driver that says yes to everything and remembers what it was asked */
@@ -52,4 +53,8 @@ test('a picture is made smaller channel by channel, as a browser does when it is
   class Canvas { transferToImageBitmap(): void {} } class Pen { drawImage(): void {} } const page: Record<string, any> = { createImageBitmap: async () => null, OffscreenCanvas: Canvas, CanvasRenderingContext2D: Pen, OffscreenCanvasRenderingContext2D: Pen }; install(page);
   const red = [255, 0, 0, 0], green = [0, 255, 0, 255], p = await page.createImageBitmap(new Picture(2, 2, new Uint8Array([...red, ...green, ...red, ...green])), { premultiplyAlpha: 'none', resizeWidth: 1, resizeHeight: 1 });
   expect([...p.data]).toEqual([128, 128, 0, 128]);
+});
+test('a program that nobody starts reads its flags off its own command line', () => {
+  const plain = wishOf(['flat-over-crest', '--ozone-platform=x11'], 'file:///somewhere/game', 'home'); expect(plain).toEqual({ from: 'file:///somewhere/game', home: 'home', framed: false, size: null, free: false, count: false, check: false, slow: false, hidden: false, screen: 0, query: '' });
+  expect(wishOf(['x', '--size', '1600x900', '--screen', '1', '--count', '--free'], '', '')).toMatchObject({ framed: true, size: [1600, 900], screen: 1, count: true, free: true });
 });
