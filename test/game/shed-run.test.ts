@@ -140,7 +140,7 @@ test('even winning over and over teaches the other drivers nothing', () => {
 });
 
 test('another machine for the same circuit starts a new heat with four other cars', async () => {
-  game.settings({ car: 'potato' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  game.shed.open('all'); /* nothing to unveil at the finish */ game.settings({ car: 'potato' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
   await driving(); game.skipCountdown(); pictures(4); game.finish();
   const click = (label: string) => root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === label)!.click();
   click('Another machine'); expect(game.state.screen).toBe('shed'); menus.nav('up'); menus.nav('ok');
