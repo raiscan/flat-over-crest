@@ -1,12 +1,49 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CARS } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
+import { lineOf } from '../../src/shared/privateer/cars.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
+import { FULL, groupOf, lookOf } from '../../src/shared/privateer/parts.ts';
 import { plugIn, unplug } from './fakecard.ts';
+
+test('a bare car keeps its road rims when the works car beside it borrows its shape', async () => {
+  const g = new Device(plugIn());
+  try {
+    for (const id of ['bousculade', 'treeline'] as const) {
+      const m = await CarModel.load(g, id), look = { ...CAR_SPEC[id].works, number: 27, wrap: 'none' as const };
+      const rim = (car: CarModel) => { const at = car.names.indexOf('rim') * 8; return [...car.materials.slice(at, at + 5)]; };
+      m.paint({ ...look, plain: true }, 0);
+      const road = rim(m);
+      await m.whole;
+      expect(rim(m)).toEqual(road);
+      const other = m.twin();
+      other.paint(look, 0);
+      expect(rim(other)).not.toEqual(road);
+      expect(rim(m)).toEqual(road);
+      m.paint(look, 0);
+      expect(rim(m)).toEqual(rim(other));
+      other.dispose(); m.dispose();
+    }
+  } finally { unplug(); }
+});
+
+test('the coupe and truck light a stage with the built-in headlamps alone', async () => {
+  for (const id of ['highc', 'soprabito'] as const) {
+    expect((await Bun.file(`assets/car/${id}/car.json`).json()).lamps.drive).toEqual([]);
+    expect(lineOf(id).pod).toBeUndefined();
+    for (const file of ['car', 'car_lod1', 'car_lod2', 'car_proxy']) {
+      const nodes = parseGLB(await Bun.file(`assets/car/${id}/${file}.glb`).arrayBuffer());
+      expect(nodes.some(n => n.name === 'lamp_pod')).toBe(false);
+      const parts = nodes.flatMap(n => n.parts);
+      expect(parts.some(p => p.material === 'lamp_drive')).toBe(false);
+      if (file !== 'car_proxy') expect(parts.some(p => p.material === 'lamp_head')).toBe(true);
+    }
+  }
+});
 
 /** a flat box in y and z (or x and y), as eight corners would be: only its extent matters here */
 const slab = (x: [number, number], y: [number, number], z: [number, number]) => ({ position: new Float32Array([x[0], y[0], z[0], x[1], y[0], z[1], x[1], y[1], z[1], x[0], y[1], z[0]]), index: new Uint32Array([0, 1, 2, 0, 2, 3]) });
@@ -31,11 +68,53 @@ test('lamps on the roof and lamps in the bumper are two rows, a pair side by sid
   expect(round(lampRows({ position, index }, [0, 0, 0], 1))).toEqual([[.3, .5, -2, .65, .67, -1.95], [.2, 2.1, -.6, .7, 2.25, -.6]]); expect(round(lampRows({ position, index }, [0, 1, 0], -1))).toEqual([[-.6, 1.5, -2, -.4, 1.6, -2]]);
 });
 
+test('a new car carries as many extra lamps as the shop promises', async () => {
+  for (const id of DEALER_ONLY) {
+    const lamps: number[][] = [];
+    for (const n of parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer())) for (const p of n.parts) {
+      if (p.material !== 'lamp_drive') continue;
+      // triangles with a corner in one place belong to one lamp
+      const at = (i: number) => [0, 1, 2].map(k => p.position[i * 3 + k]!), up = new Map<string, string>();
+      const root = (k: string): string => { while (up.get(k) !== k) k = up.get(k)!; return k; };
+      const corner = Array.from(p.index, i => at(i).map(v => Math.round(v * 2000)).join());
+      for (const k of corner) if (!up.has(k)) up.set(k, k);
+      corner.forEach((k, i) => { if (i % 3) up.set(root(k), root(corner[i - i % 3]!)); });
+      const groups = new Map<string, number[][]>();
+      corner.forEach((k, i) => groups.set(root(k), [...(groups.get(root(k)) ?? []), at(p.index[i]!)]));
+      for (const points of groups.values()) {
+        const mid = [0, 1].map(k => (Math.min(...points.map(q => q[k]!)) + Math.max(...points.map(q => q[k]!))) / 2 + n.translation[k]!);
+        if (!lamps.some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05)) lamps.push(mid);
+      }
+    }
+    const said = lineOf(id).spots ?? 4;
+    expect([id, lamps.length]).toEqual([id, said === 'roof' ? 4 : said]);
+  }
+});
+
+test('the fitter adds two spots on the open cars and keeps the tourers on their own headlamps', async () => {
+  for (const id of ['knucklebone', 'brolly', 'hedgefund', 'halfstep', 'dressrehearsal', 'quickmarch'] as const) {
+    const dir = 'assets/car/' + id + '/', { lamps } = await Bun.file(dir + 'car.json').json();
+    const { bare } = lookOf(id, {}), pair = id !== 'dressrehearsal' && id !== 'quickmarch';
+    expect(groupOf(id, 'lamps').steps[0]!.name).toBe(pair ? 'Driving lamps' : 'Long-range headlamps');
+    expect(lamps.head).toHaveLength(2);
+    expect(lamps.drive).toHaveLength(pair ? 2 : 0);
+    for (const suffix of ['', '_lod1', '_lod2']) {
+      const nodes = parseGLB(await Bun.file(dir + 'car' + suffix + '.glb').arrayBuffer());
+      const rows = (material: string, hide: string[]) => nodes.filter(n => !hide.some(b => n.name.startsWith(b))).flatMap(n =>
+        n.parts.filter(p => p.material === material).flatMap(p => [-1, 1].flatMap(s => lampRows(p, n.translation, s))));
+      expect(rows('lamp_head', bare), id + suffix).toHaveLength(lamps.head.length);
+      expect(rows('lamp_drive', bare), id + suffix).toHaveLength(0);
+      expect(rows('lamp_drive', []), id + suffix).toHaveLength(lamps.drive.length);
+      expect(nodes.filter(n => n.name.startsWith('wheel_') && n.parts.some(p => p.material === 'rim')), id + suffix).toHaveLength(4);
+    }
+  }
+});
+
 test('every part and every window of every car stands where its finest model has it, also the windows that go with a door', async () => {
   const g = new Device(plugIn()), meshes: { bytes: Uint8Array }[] = [], real = g.mesh.bind(g), spy = spyOn(g, 'mesh').mockImplementation(((m: { data: { bytes: Uint8Array }[] }) => { const made = real(m as never); meshes.push(Object.assign(made, { bytes: m.data[0].bytes })); return made; }) as never);
   const mm = (x: number, y: number, z: number) => `${Math.round(x * 1000) + 0} ${Math.round(y * 1000) + 0} ${Math.round(z * 1000) + 0}`;
   try {
-    for (const id of CARS) {
+    for (const id of ALL_CARS) {
       if (!existsSync(`assets/car/${id}/car.glb`)) continue; const m = await CarModel.load(g, id); await m.whole; expect(m.fine).toBe(true);
       const raw = readFileSync(`assets/car/${id}/car.glb`), want = new Set<string>(), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer); giveArms(nodes, id);
       for (const n of nodes) if (n.parts.length) { const p = m.parts[m.index.get(n.name)!]; expect([id, n.name, ...p.at, ...p.turn]).toEqual([id, n.name, ...n.translation, ...n.rotation]); } // the simpler model comes first, and in two cars its steering wheel sits elsewhere
@@ -48,10 +127,76 @@ test('every part and every window of every car stands where its finest model has
 }, 60_000);
 
 test('a bonnet or a lid that springs open rises on every car: it neither sinks into the bumper nor flies off', () => {
-  for (const id of CARS) {
+  for (const id of ALL_CARS) {
     if (!existsSync(`assets/car/${id}/car.glb`)) continue; const raw = readFileSync(`assets/car/${id}/car.glb`), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), m = { doors: doorsOf(nodes), lids: lidsOf(nodes) };
     expect([id, [...m.lids.keys()].sort()]).toEqual([id, nodes.map(n => n.name).filter(n => n === 'bonnet' || n === 'bootlid').sort()]);
     for (const n of nodes) { if (!m.lids.has(n.name)) continue; const { q, at } = hangs(n.name, n.rotation, [...n.translation] as [number, number, number], 1, m); let least = 9, most = -9, away = 0; for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) { const v = [p.position[i], p.position[i + 1], p.position[i + 2]], w = qturn(q, v), move = [0, 1, 2].map(k => w[k] + at[k] - v[k] - n.translation[k]); least = Math.min(least, move[1]); most = Math.max(most, move[1]); away = Math.max(away, Math.hypot(...move)); }
       expect([id, n.name, least > -0.03, away > 0.03, away < 0.16]).toEqual([id, n.name, true, true, true]); }
+  }
+});
+
+test('the two needles in a raised cabin still sit on their dial faces at all three distances', async () => {
+  for (const id of DEALER_ONLY) for (const suffix of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());
+    const panel = nodes.find(n => n.name === 'interior')!, face = panel.parts.find(p => p.material === 'dash')!.position;
+    for (const name of ['needle_speed', 'needle_rpm']) {
+      const [x, y, z] = nodes.find(n => n.name === name)!.translation.map((v, k) => v - panel.translation[k]);
+      let distance = Infinity;
+      for (let i = 0; i < face.length; i += 3) distance = Math.min(distance, Math.hypot(x - face[i], y - face[i + 1], z - face[i + 2]));
+      expect(distance, `${id}${suffix} ${name}`).toBeLessThan(.003);
+    }
+  }
+});
+
+// lowest and highest, front and back of the strip that is looked at
+const SHOULDER = {
+  passe: [.7, 1.1, .7, 1.24], curvy: [.7, 1.1, .7, 1.24], treeline: [.7, 1.1, .7, 1.24], boxroom: [.7, 1.1, .7, 1.24],
+  luggage: [.7, 1.1, .7, 1.24], shortcrust: [.7, 1.1, .7, 1.24], cattlegrid: [.7, 1.1, .7, 1.24], feedbag: [.7, 1.1, .7, 1.24],
+  dressrehearsal: [.8, 1.1, .85, 1.6], quickmarch: [.76, .96, .85, 1.6],
+};
+test('rear doors have a continuous shoulder over both wheel arches', async () => {
+  for (const [id, [low, high, start, end]] of Object.entries(SHOULDER)) for (const suffix of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());
+    const body = nodes.find(n => n.name === 'body')!;
+    // Back-facing triangles here leave dark slits in the flank beside the door.
+    const seen = new Set<number>();
+    for (const { material, position: p, index } of body.parts) if (material === 'paint') {
+      for (let k = 0; k < index.length; k += 3) {
+        const a = index[k] * 3, b = index[k + 1] * 3, c = index[k + 2] * 3;
+        const x = p[a] + body.translation[0], y = p[a + 1] + body.translation[1], z = p[a + 2] + body.translation[2];
+        if (Math.abs(x) < (id === 'dressrehearsal' || id === 'quickmarch' ? .73 : .7) || y < low! || y > high! || z < start! || z > end!) continue;
+        const area = (p[b + 1] - p[a + 1]) * (p[c + 2] - p[a + 2]) - (p[c + 1] - p[a + 1]) * (p[b + 2] - p[a + 2]);
+        expect(area * Math.sign(x), id + suffix).toBeGreaterThan(-1e-7);
+        if (area) seen.add(Math.sign(x));
+      }
+    }
+    expect(seen.size, id + suffix).toBe(2);
+  }
+});
+
+test('the lights fitted in the workshop line up with real lenses at every distance', async () => {
+  const counts = { passe: 2, curvy: 2, treeline: 4, boxroom: 2, luggage: 0, tentpeg: 4, shortcrust: 4, cattlegrid: 2, foldaway: 0, feedbag: 2 };
+  for (const id of Object.keys(counts) as (keyof typeof counts)[]) {
+    const { lamps } = await Bun.file(`assets/car/${id}/car.json`).json(), pod = counts[id] > 0 && id !== 'passe';
+    expect(lamps.drive, id).toHaveLength(counts[id]);
+    expect(lookOf(id, {}).bare.includes('lamp_pod'), id).toBe(pod);
+    expect(lookOf(id, FULL).bare, id).not.toContain('lamp_pod');
+    for (const suffix of ['', '_lod1', '_lod2']) {
+      const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());
+      expect(nodes.some(n => n.name === 'lamp_pod'), id + suffix).toBe(pod);
+      const glass = nodes.flatMap(n => n.parts.filter(p => p.material === 'lamp_drive').map(p => ({ n, p })));
+      expect(glass.length > 0, id + suffix).toBe(counts[id] > 0);
+      expect(nodes.some(n => n.parts.some(p => p.material === 'lamp_head')), id + suffix).toBe(true);
+      for (const [x, y, z] of lamps.drive) {
+        let near = Infinity;
+        for (const { n, p } of glass) {
+          expect(n.name).toBe(pod ? 'lamp_pod' : 'bumper_F');
+          const a = p.position, t = n.translation;
+          for (let i = 0; i < a.length; i += 3) near = Math.min(near, Math.hypot(x - a[i] - t[0], y - a[i + 1] - t[1], z - a[i + 2] - t[2]));
+        }
+        expect(near, id + suffix).toBeLessThan(.04);
+        if (id === 'tentpeg') expect(y).toBeGreaterThan(1.9);
+      }
+    }
   }
 });

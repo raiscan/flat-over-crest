@@ -34,7 +34,8 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Coins, cups and prizes:** every finish brings coins, and a medal on both roads of a place wins its cup. The first cups, the big one for all of them and the finals on the circuits bring new cars. Coins buy other cars, stronger engines, gold paint and silly horns.
 - **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like. **The RXWC** is the same for the circuits. Whoever finishes one of the two may take its cars to the other.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
-- **A career for grown-ups:** five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts, and a calendar that says what is on this weekend. It ends at the World Cup, or in an ice-cream van.
+- **A career for grown-ups:** five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts, and a model of the whole world on a workbench that says what is on this weekend.
+  Sixteen makers sell new and used cars, at least three each. The tuning shop lays its springs, blowers, turbochargers and gearboxes out by the stage and says in plain words what each one does. It ends at the World Cup, or in an ice-cream van.
 - **Two medals for every finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
 
@@ -43,6 +44,7 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
 - **Real cars**, if you like: every engine and gearbox as the car it salutes had it, with the weight where it belongs, and then some are slow.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.
+- **Instruments of the car's own age**, with the red where that engine has it: chrome and cream, twin clocks, green figures, a wide screen with a satnav. Any of them can be had in any car.
 - **Fourteen co-drivers to choose from**, each with a temper and a bad radio: a frail granny, a posh Londoner, a mountain of a man from Wales. They call the corners, and they have opinions. One speaks only Finnish.
 - **Keyboard, touch or any controller.** The right stick looks round the car. The game can be shown a controller or a steering wheel that it doesn't know.
 - **Ghosts, replays, photo mode**, five cameras.
@@ -61,6 +63,13 @@ Twenty-five of them, from a farm tractor to an ice-cream van, each with a cabin,
 | **Dorata**, solid gold | **Teatime**, with a spoiler that pops up | **Big Dripper**, with a chocolate flake | **The Bull**, a V8 and a rocking horse |
 | ![Biscuit](assets/ui/cars/biscuit.webp) | ![Ladybird](assets/ui/cars/ladybird.webp) | ![Turnip](assets/ui/cars/turnip.webp) | ![Cricket](assets/ui/cars/cricket.webp) |
 | **Biscuit**, best before the finish | **Ladybird**, a new spot for every final won | **Turnip**, late for the market | **Cricket**, it hops, and it chirps |
+
+Twenty-six more stand at the dealers' in the career for grown-ups, with the weight, the gears and the voice of the cars they salute:
+
+| | | | |
+|---|---|---|---|
+| ![Snow Bun](assets/ui/cars/snowbun.webp) | ![Givre](assets/ui/cars/givre.webp) | ![Soprabito](assets/ui/cars/soprabito.webp) | ![Knucklebone](assets/ui/cars/knucklebone.webp) |
+| **Snow Bun**, with a searchlight on the pillar | **Givre**, the engine sits behind you | **Soprabito**, the spare takes two to lift | **Knucklebone**, the heater is the exhaust pipe |
 
 ## Run it
 
@@ -110,6 +119,7 @@ That page has an address of its own, and so a saved game of its own: whatever so
 
 1. [docs/CONVENTIONS.md](docs/CONVENTIONS.md) has the house rules, the axes and the units. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) says how the parts fit together.
 2. Want another car? [docs/CARS.md](docs/CARS.md) goes from an empty folder to a car in the garage.
+   The career for grown-ups has notes of its own: [the rules](docs/PRIVATEER.md), [the map](docs/ATLAS.md), [the dealers](docs/DEALERS.md), [the tuning shop](docs/TUNING.md), [the instruments](docs/DASH.md), [the opening film](docs/OPENING.md).
 3. Work on a branch and open a pull request. If it changes how something looks, put a picture in it.
 
 If a coding agent does the typing, [AGENTS.md](AGENTS.md) is for it.

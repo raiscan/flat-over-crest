@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CAR_SPEC, CARS } from '../../src/contracts.ts';
+import { CAR_SPEC, ALL_CARS } from '../../src/contracts.ts';
 import { outline } from '../../src/gfx/carmodel.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 
@@ -16,7 +16,7 @@ test('the road tyre is the gravel tyre with its grooves filled', () => {
   expect(at(6)).toEqual([0, 0]); // the side wall is not tread
 });
 
-for (const id of CARS) for (const file of ['car', 'car_lod1', 'car_lod2']) {
+for (const id of ALL_CARS) for (const file of ['car', 'car_lod1', 'car_lod2']) {
   const path = `assets/car/${id}/${file}.glb`;
   if (existsSync(path)) test(`${id} ${file}: a string round the tyre lies close to it`, () => {
     const raw = readFileSync(path), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), part = nodes.find(n => n.name.startsWith('wheel_FL'))!.parts.find(p => p.material === 'tyre')!, o = outline(part.position);

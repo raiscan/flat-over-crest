@@ -33,14 +33,14 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageSpec, SurfaceId, UiSound,
+  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
 import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
 import type { RwcResults } from '../shared/rwc.ts';
-import type { Bench } from '../sim/workshop.ts';
+import type { Bench, Strain } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
 
@@ -121,6 +121,10 @@ export interface StageRecord {
 
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
+  /** The car at the start. A different car selected during a pause waits until the next run. */
+  /** Samples of the two ways round the lap or the one way down the hill. */
+  roads?: Pick<StageData, 'road' | 'once' | 'joker'>;
+  dials?: { car: CarId; year?: number; top: number; high: number; red: number; night: boolean; out: number; back: number; blown: boolean; odometer?: number; running?: number };
   spec: StageSpec;
   preview: StagePreview;
   notes: PaceNote[];
@@ -183,13 +187,21 @@ export interface HudFrame {
   gear: number;
   rpm: number;
   /** where the red band begins, and the end of the scale. Pass 0 for either and the interface works it out from the chosen car:
-   *  the scale ends at CAR_SPEC[settings.car].limit and the last tenth of it is red */
+   *  the first whole thousand above the limiter, with red from 600 rpm before it */
   rpmRedline: number;
   rpmMax: number;
   /** true while the shift light should be lit (change up now) */
   shiftLight: boolean;
   /** an electric car: what its motors do, 1 all they have .. -1 all they can put back into the battery; the bar shows this instead of the revs */
   power?: number;
+  /** At the wheels, negative while charging. Unlike pedal demand, zero when the wheels are still. */
+  kw?: number;
+  cockpit?: boolean;
+  /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
+  trip?: number;
+  /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
+  pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
+  others?: readonly { readonly car: VehicleState }[];
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
   fan?: number;
   /** stage time in seconds, penalties included; 0 before the start */
@@ -361,6 +373,7 @@ export interface CareerView {
 
 /** the career for grown-ups (src/game/privateer.ts). It has the Career door of the main menu while it is on */
 export interface PrivateerView {
+  opening?(): void;
   readonly on: boolean;
   /** the run on the road is one of its events: it is driven once, there is no second start */ readonly driving: boolean;
   /** what is given up by leaving the road now; null: the clock has not started, and the starter waits */ readonly lost: Kind | null;
@@ -368,7 +381,9 @@ export interface PrivateerView {
   /** switched under Options, Game */ turn(on: boolean): void;
   /** its car stands in the garage; the normal game's waits outside until somebody is back in the main menu */ enter(): void;
   /** back in the main menu */ leave(): void;
-  /** this one stands there instead, for example from the paper; null: the privateer's own */ show(m: Motor | null): void;
+  /** this one stands there instead, for example from the paper; null: the privateer's own */ show(m: Motor | null, windowReady?: (ready: boolean) => void, neighbours?: CarId[]): void;
+  /** Centre the part on the ramp. With a build, let it run up to the limit on the rollers. */
+  bay?(look: import('../game/showroom.ts').Bay, run?: import('../sim/tuning.ts').Tuning): void;
   /** drives the road the event is on; the host answers as to startStage */ drive(): void;
   /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }

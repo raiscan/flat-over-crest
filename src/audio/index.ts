@@ -3,7 +3,7 @@ import { setFileBase } from '../shared/files';
 import { AudioLibrary } from './library';
 import { RallyAudio } from './mixer';
 
-export function createAudio(baseUrl: string): GameAudio {
+export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: AudioNode } {
   if (baseUrl) setFileBase(baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`);
   const library = new AudioLibrary();
   const pendingPlaces = new Set<PlaceId>();
@@ -16,6 +16,7 @@ export function createAudio(baseUrl: string): GameAudio {
   let settling: ReturnType<typeof setTimeout> | undefined;
 
   return {
+    get musicBus() { return mixer?.musicBus; },
     async unlock() {
       if (!ctx) {
         ctx = new AudioContext({ latencyHint: 'interactive' });
@@ -37,6 +38,8 @@ export function createAudio(baseUrl: string): GameAudio {
       if (!pendingPlaces.size) pendingPlaces.add('glen');
       await Promise.all(Array.from(pendingPlaces, place => active.prepare(place, stage)));
     },
+
+    wake() { if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}); },
 
     async prepare(place, id) {
       pendingPlaces.add(place);
@@ -66,7 +69,7 @@ export function createAudio(baseUrl: string): GameAudio {
     read(texts) { mixer?.read(texts); },
     ui(sound) { mixer?.ui(sound); },
     honk(kind) { mixer?.honk(kind); },
-    rev(id, car, loud, servo) { mixer?.rev(id, car, loud, servo); },
+    rev(id, car, loud, servo, own) { mixer?.rev(id, car, loud, servo, own); },
     crank() { mixer?.crank(); },
     bang(other) { return mixer?.bang(other) ?? 0; },
     music(next) {

@@ -10,6 +10,8 @@ import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyre
 import { OtherCar } from './other';
 import type { VoicePiece } from './voice';
 
+/** The two vans and the taxi have a different motor in the career. The estate always burns diesel. */
+const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.diesel && id !== 'passe' ? 'diesel' : id;
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
 const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole'];
@@ -23,28 +25,54 @@ export interface CarSound {
 const carSound: Record<CarId, CarSound> = {
   vesper: { cabinHz: 1130, cabinTail: 0.64, tail: 1, body: 1, outsideHz: 6800 },
   tarn: { cabinHz: 1350, cabinTail: 0.71, tail: 1.09, body: 0.94, outsideHz: 5400 },
+  rattlebag: { cabinHz: 2730, cabinTail: .88, tail: 1.02, body: 1.11, outsideHz: 8690, free: true, lever: 1.26 },
   trophee: { cabinHz: 1550, cabinTail: 0.79, tail: 1.09, body: 1.02, outsideHz: 6800, lever: 0.82 },
+  givre: { cabinHz: 2110, cabinTail: .82, tail: .97, body: 1.05, outsideHz: 8740, free: true, lever: 1.12 },
+  bousculade: { cabinHz: 2080, cabinTail: 0.896, tail: 1.07, body: 1.05, outsideHz: 8060, free: true, lever: 1.08 },
   dorata: { cabinHz: 2570, cabinTail: 0.67, tail: 0.92, body: 0.91, outsideHz: 9400, free: true },
+  pietrisco: { cabinHz: 2370, cabinTail: 0.73, tail: 1.062, body: 0.994, outsideHz: 8930, free: true, lever: 0.78 },
+  soprabito: { cabinHz: 1490, cabinTail: 0.77, tail: 1.123, body: 1.083, outsideHz: 7250, free: true, lever: 1.26 },
   lama: { cabinHz: 2350, cabinTail: 0.72, tail: 1, body: 1.02, outsideHz: 7000, free: true, lever: 1.08 },
+  sbuffo: { cabinHz: 2390, cabinTail: 0.85, tail: 1.015, body: 1.03, outsideHz: 8280, free: true, lever: 1.053 },
   dado: { cabinHz: 1260, cabinTail: 0.67, tail: 1.03, body: 1, outsideHz: 9000, lever: 1.04 },
   bock: { cabinHz: 1520, cabinTail: 0.73, tail: 1.06, body: 1, outsideHz: 6500, lever: 0.94 },
+  luggage: { cabinHz: 1640, cabinTail: .88, tail: 1.068, body: 1.096, outsideHz: 7360, lever: 1.05 },
   fubuki: { cabinHz: 1060, cabinTail: 0.69, tail: 1.07, body: 0.96, outsideHz: 8200, lever: 0.97 },
+  treeline: { cabinHz: 1480, cabinTail: .86, tail: 1.2, body: 1.19, outsideHz: 8570, lever: 1.13 },
   oni: { cabinHz: 1310, cabinTail: 0.7, tail: 1.03, body: 0.98, outsideHz: 5400 },
+  foldaway: { cabinHz: 1420, cabinTail: .803, tail: 1.204, body: 1.07, outsideHz: 7380, lever: 1.22 },
+  tentpeg: { cabinHz: 1580, cabinTail: .84, tail: 1.25, body: 1.219, outsideHz: 8880, free: true, lever: 1.19 },
   baram: { cabinHz: 1620, cabinTail: 0.71, tail: 0.98, body: 1.06, outsideHz: 5000, lever: 1.1 },
+  dressrehearsal: { cabinHz: 1800, cabinTail: .62, tail: .955, body: 1.04, outsideHz: 7450, free: true, ground: 1.31 },
+  feedbag: { cabinHz: 1560, cabinTail: .755, tail: 1.089, body: .979, outsideHz: 7730, free: true, lever: 1.34 },
   pip: { cabinHz: 1950, cabinTail: 0.62, tail: 0.98, body: 1.12, outsideHz: 8300, free: true, lever: 1.22 },
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },
+  cattlegrid: { cabinHz: 1630, cabinTail: .735, tail: 1.018, body: .881, outsideHz: 8940, lever: 1.11 },
   bogey: { cabinHz: 1480, cabinTail: 0.66, tail: 1.02, body: 1.04, outsideHz: 5400, free: true, lever: 1.12 },
   citizen: { cabinHz: 2050, cabinTail: 0.68, tail: 0.96, body: 1.05, outsideHz: 10000, free: true, lever: 1.14 },
+  highc: { cabinHz: 2420, cabinTail: 0.793, tail: 1.05, body: 1.01, outsideHz: 9660, free: true, lever: 1.09 },
+  curvy: { cabinHz: 1620, cabinTail: 0.81, tail: 0.98, body: 1.13, outsideHz: 7190, free: true, lever: 1.07 },
   errand: { cabinHz: 2300, cabinTail: 0.82, tail: 1.05, body: 1.06, outsideHz: 8600, free: true, lever: 0.86 },
   dripper: { cabinHz: 2100, cabinTail: 0.84, tail: 1.08, body: 1.08, outsideHz: 8300, free: true, lever: 0.86 },
   teatime: { cabinHz: 1700, cabinTail: 0.74, tail: 1.02, body: 1, outsideHz: 6000, free: true, lever: 1.05 },
   twostep: { cabinHz: 1900, cabinTail: 0.6, tail: 0.9, body: 1, outsideHz: 7000, free: true, ground: 1.35 },
+  halfstep: { cabinHz: 7000, cabinTail: .92, tail: .98, body: .96, outsideHz: 8900, free: true, ground: 1.2 },
+  quickmarch: { cabinHz: 1560, cabinTail: .56, tail: .9, body: 1.06, outsideHz: 7220, free: true, ground: 1.29 },
   midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2, fans: [690, 1.043, 0.05] },
   gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
   peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },
   biscuit: { cabinHz: 2250, cabinTail: 0.6, tail: 0.96, body: 1.12, outsideHz: 8600, free: true, lever: 1.26 },
+  shortcrust: { cabinHz: 1780, cabinTail: .773, tail: 1.037, body: 1.051, outsideHz: 8480, lever: 1.05 },
+  brolly: { cabinHz: 7900, cabinTail: .95, tail: .92, body: 1.06, outsideHz: 9200, free: true, ground: 1.14, lever: 1.18 },
+  blur: { cabinHz: 1790, cabinTail: 0.77, tail: 1.1, body: 1.08, outsideHz: 7540, lever: 1.1 },
+  passe: { cabinHz: 1300, cabinTail: 0.78, tail: 1.05, body: 1.16, outsideHz: 6030, lever: 1.08 },
+  chaperone: { cabinHz: 1980, cabinTail: 0.64, tail: 1.03, body: 1.08, outsideHz: 8050, free: true, lever: 1.18 },
   flatpack: { cabinHz: 1180, cabinTail: 0.72, tail: 1.06, body: 0.98, outsideHz: 6600, lever: 0.92 },
+  snowbun: { cabinHz: 1630, cabinTail: 0.951, tail: 1.104, body: 1.09, outsideHz: 7120, free: true, lever: 1.18 },
+  boxroom: { cabinHz: 1330, cabinTail: .875, tail: 1.17, body: 1.139, outsideHz: 8310, lever: 1.23 },
   cricket: { cabinHz: 7000, cabinTail: 0.8, tail: 0.92, body: 1, outsideHz: 10500, free: true, ground: 1.15, lever: 1.35 },
+  knucklebone: { cabinHz: 8400, cabinTail: 0.91, tail: 1, body: 0.98, outsideHz: 9800, free: true, ground: 1.22, lever: 1.24 },
+  hedgefund: { cabinHz: 9300, cabinTail: 1.12, tail: .97, body: .98, outsideHz: 9800, free: true, ground: 1.15, lever: 1.18 },
   turnip: { cabinHz: 2000, cabinTail: 0.68, tail: 0.96, body: 1.1, outsideHz: 8200, lever: 1.2 },
   ladybird: { cabinHz: 1700, cabinTail: 0.7, tail: 1, body: 1.04, outsideHz: 7800, free: true, lever: 1.02 },
   cabbage: { cabinHz: 1900, cabinTail: 0.8, tail: 1.05, body: 1.04, outsideHz: 7400, lever: 0.84 },
@@ -197,7 +225,7 @@ export class RallyAudio {
   }
 
   /** the engine that is heard */
-  private get voice(): EngineId { return this.own?.diesel ? 'diesel' : this.carId; }
+  private get voice(): EngineId { return voiceOf(this.carId, this.own); }
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
@@ -264,7 +292,8 @@ export class RallyAudio {
     const doppler = trackside ? clamp(343 / (343 + relativeSpeed), 0.76, 1.29) : 1;
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
     const speed = Math.abs(car.speed);
-    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
+    this.engineInput.note = this.own?.note ?? 0;
+    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);
@@ -572,7 +601,7 @@ export class RallyAudio {
   }
 
   /** The garage: the engine of the car on show, running on the spot. `loud`: 0 to 1. null: it is off, or nobody looks any more. */
-  rev(id: CarId | null, car?: VehicleState, loud = 1, servo = 0): void {
+  rev(id: CarId | null, car?: VehicleState, loud = 1, servo = 0, own?: OwnEngine): void {
     const time = this.now(), { engine, engineInput: input } = this;
     if (!id || !car) {
       if (!this.standing) return;
@@ -582,14 +611,15 @@ export class RallyAudio {
       this.standing = null; this.fire = input.rpm = 0; engine?.update(input, time); engine?.setCar(this.voice, time);
       return;
     }
+    engine?.setCar(voiceOf(id, own), time);
+    input.note = own?.note ?? 0;
     if (id !== this.standing) {
-      engine?.setCar(id, time);
       if (!this.standing && this.score) level(this.score.gain.gain, 0.4, time, 0.12);
       this.standing = id;
     }
     this.stoodAt = time;
     const { tail, body, outsideHz, free } = carSound[id];
-    readEngine(car, limitOf(id, this.real), !!free, 1, input, CAR_SPEC[id].electric);
+    readEngine(car, own?.limit ?? limitOf(id, this.real), own ? false : !!free, 1, input, CAR_SPEC[id].electric);
     engine?.update(input, time);
     this.automate(this.tail.gain, tail * 0.72, time); this.automate(this.body.gain, body * 0.5, time);
     this.automate(this.exhaustFilter.frequency, outsideHz * 0.8, time, 0.045, 24); this.automate(this.gearFilter.frequency, 5200, time, 0.045, 24);
@@ -614,6 +644,8 @@ export class RallyAudio {
     this.horn.press(kind === 'own' ? this.carId : kind, time, this.interfaceBus);
     this.horn.release(time + 0.3);
   }
+
+  get musicBus(): AudioNode { return this.buses.music; }
 
   music(track: 'menu' | 'results' | 'none'): void {
     if (track === this.musicTrack) return;

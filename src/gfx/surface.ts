@@ -31,7 +31,10 @@ const vary = (list: string[], dir: 'in' | 'out') => list.map(v => (v.startsWith(
 const made = new WeakMap<Device, Map<string, SurfacePrograms>>();
 export function compileSurface(g: Device, d: SurfaceDef): SurfacePrograms {
   let all = made.get(g); if (!all) made.set(g, all = new Map());
-  const key = JSON.stringify(d); let p = all.get(key); if (!p) all.set(key, p = compile(g, d)); return p;
+  const key = JSON.stringify(d); let p = all.get(key);
+  // A guest may have returned these programs to the driver between visits.
+  if (!p || p.g?.disposed || p.shadow?.disposed || p.probe?.disposed) all.set(key, p = compile(g, d));
+  return p;
 }
 function compile(g: Device, d: SurfaceDef): SurfacePrograms {
   const defines = Object.entries(d.defines ?? {}).map(([k, v]) => `#define ${k} ${v}`).join('\n');

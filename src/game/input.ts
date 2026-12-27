@@ -34,11 +34,12 @@ interface InputActions {
   /** somebody presses a button on a controller that the game cannot read */
   stranger(): void;
   skipIntro(): boolean;
+  readonly skipOpening?: () => void;
   photoOrbit(yaw: number, pitch: number, zoom: number, height: number, tilt: number): void;
 }
 
 /** a controller that is plugged in */
-interface Hand { id: string; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns; /** the right stick: seconds it has rested in the middle, seconds it may still turn the view, and whether it has said anything yet */ calm: number; trust: number; heard: boolean }
+interface Hand { id: string; held: boolean[]; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns; /** the right stick: seconds it has rested in the middle, seconds it may still turn the view, and whether it has said anything yet */ calm: number; trust: number; heard: boolean }
 
 export class GameInput {
   readonly controls = { ...neutral };
@@ -90,6 +91,8 @@ export class GameInput {
   }
 
   private keydown = (e: KeyboardEvent): void => {
+    const skip = this.actions.skipOpening;
+    if (skip) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) skip(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey || this.ui.typing) return;
     const key = e.code, driving = this.ui.screen === 'drive';
     if (key === 'KeyF') { e.preventDefault(); if (!e.repeat) this.actions.fullscreen(); return; }
@@ -145,6 +148,7 @@ export class GameInput {
   };
 
   poll(now: number, dt: number, canInteract: boolean): void {
+    const skip = this.actions.skipOpening;
     if (this.ui.touch.active && this.device !== 'touch') this.use('touch');
     let list: readonly (Gamepad | null)[] = [];
     // a page inside another page may be forbidden to ask, and some browsers know no controllers on a page that comes without https
@@ -165,7 +169,7 @@ export class GameInput {
       const pad = list[i];
       if (!pad || pad.connected === false) continue;
       let hand = this.pads.get(pad.index); const fresh = !hand;
-      if (!hand) { hand = { id: pad.id, state: padState(), known: false, signs: 'letters', calm: 0, trust: 0, heard: false }; this.pads.set(pad.index, hand); this.recall(hand); }
+      if (!hand) { hand = { id: pad.id, held: [], state: padState(), known: false, signs: 'letters', calm: 0, trust: 0, heard: false }; this.pads.set(pad.index, hand); this.recall(hand); }
       const { state } = hand, oldBits = state.buttons, oldX = state.x, oldRX = state.rx, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
       if (!this.latest || pad.index === latestIndex) this.latest = pad;
       if (this.teacher && pad.index === latestIndex) { // whatever it does now is a lesson
@@ -173,6 +177,18 @@ export class GameInput {
       }
       hand.known = readPad(pad, state, hand.own); this.rely(hand, dt);
       if (state.any && !wasDown && !this.teacher) this.latest = pad;
+      // A held button may have started the opening. Count a fresh press even on an unmapped pad.
+      let hit = false;
+      for (let j = 0; j < pad.buttons.length; j++) {
+        const b = pad.buttons[j], down = b.pressed || b.value > .5;
+        if (down && !hand.held[j]) hit = true;
+        hand.held[j] = down;
+      }
+      if (skip) {
+        if (hit) skip();
+        if (pad.index === activeIndex || hit) { this.active = pad; this.repeatWay = wayOf(state); this.repeatScreen = ''; }
+        continue;
+      }
       if (!hand.known) {
         if (!state.any || wasDown) continue;
         if (!this.met.has(pad.id)) { this.met.add(pad.id); this.actions.stranger(); }

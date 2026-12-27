@@ -1,6 +1,6 @@
 /** From the dealer's car to the works machine: what can be bolted on, in groups, each step on top of the one before. What a step does to the car is reckoned by src/sim/workshop.ts from `share`. */
-import { CAR_SPEC, type RallyCar } from '../../contracts.ts';
-import { lineOf } from './cars.ts';
+import { CAR_SPEC } from '../../contracts.ts';
+import { lineOf, type PrivateCar } from './cars.ts';
 import type { FaultId } from './faults.ts';
 
 export const GROUPS = ['engine', 'gearbox', 'diffs', 'suspension', 'brakes', 'body', 'tyres', 'lamps', 'guard', 'cage', 'harness', 'extinguisher'] as const;
@@ -18,31 +18,31 @@ export interface Group { name: string; steps: readonly Step[]; /** costs the sam
 
 export const GROUP: Record<GroupId, Group> = {
   engine: { name: 'Engine', steps: [
-    { name: 'Filter, exhaust and a chip', line: 'It breathes in and out more easily. So will you.', price: 850, share: 0.25 },
-    { name: 'Hot cams and bigger injectors', line: 'More of everything, a little later. Idles like a cement mixer.', price: 3100, share: 0.6 },
-    { name: 'Works engine', line: 'Built by a man with clean hands. Every nut has been weighed.', price: 7200, share: 1 },
+    { name: 'Filter, exhaust and a chip', line: 'A freer air filter and pipe let more air through. The chip adds fuel to match. A little more pull all the way up.', price: 850, share: 0.25 },
+    { name: 'Hot cams and bigger injectors', line: 'The cams hold the valves open longer. Bigger injectors keep up. It comes alive higher up the dial.', price: 3100, share: 0.6 },
+    { name: 'Works engine', line: 'A full strip and rebuild. Matched pistons, a balanced crank and a head cut to flow more air. It keeps pulling to the higher limit.', price: 7200, share: 1 },
   ] },
   gearbox: { name: 'Gearbox', steps: [
     { name: 'Close gears, short lever', line: 'The gears lie nearer together, and you may choose the final drive.', price: 1300, share: 0.5 },
-    { name: 'Sequential dog box', line: 'Pull for up, push for down. The clutch gets the day off.', price: 4200, share: 1 },
+    { name: 'Sequential dog box', line: 'Teeth on the sides of the gears lock them to the shaft in a moment. Pull for up, push for down.', price: 4200, share: 1 },
   ] },
   diffs: { name: 'Differentials', steps: [
-    { name: 'One plated differential', line: 'Both driven wheels push, not just the one that is in the air.', price: 850, share: 0.45 },
+    { name: 'One plated differential', line: 'Friction plates check the wheel that spins. More of the pull gets to the wheel still on the ground.', price: 850, share: 0.45 },
     { name: 'Works differentials', line: 'Tighter plates, wherever the car has any. It pulls out of a bend as if on a rope. Clonks in car parks.', price: 2100, share: 1 },
   ] },
   suspension: { name: 'Suspension', steps: [
     { name: 'Fast-road springs and dampers', line: 'Stiffer, and it stops nodding.', price: 580, share: 0.35 },
     { name: 'Coil-overs with knobs', line: 'Now springs can be chosen soft or hard for every road.', price: 1500, share: 0.7 },
-    { name: 'Works dampers', line: 'They land for you. Each costs more than your first car.', price: 3300, share: 1, light: 8 },
+    { name: 'Works dampers', line: 'A second valve opens on a hard landing. The wheels can climb a sharp bump without throwing the car in the air.', price: 3300, share: 1, light: 8 },
   ] },
   brakes: { name: 'Brakes', steps: [
     { name: 'Grooved discs, hard pads', line: 'They go on working when they are hot.', price: 340, share: 0.5 },
-    { name: 'Big discs, hydraulic handbrake', line: 'Four pots in front, and a lever that means it.', price: 1450, share: 1 },
+    { name: 'Big discs, hydraulic handbrake', line: 'Bigger discs give the pads more leverage. A lever works the back brakes by fluid pressure. A tug helps turn the car on a hairpin.', price: 1450, share: 1 },
   ] },
   body: { name: 'Body', steps: [
-    { name: 'Take the seats out', line: 'And the carpet, the radio, the ashtray. Costs one afternoon.', price: 40, share: 0, light: 40 },
+    { name: 'Take the seats out', line: 'Out with the carpet and the soundproofing. Tidy the wires and blank the holes. An afternoon on the ramp.', price: 150, share: 0, light: 40 },
     { name: 'Light panels and a paint job', line: 'Bonnet, doors and windows that weigh nothing. It comes back with stripes and a number, in colours of your own.', price: 1350, share: 0, light: 45 },
-    { name: 'Wing', line: 'Presses it on the road from about sixty. Useful for coats before that.', price: 1500, share: 1, light: 12 },
+    { name: 'Wing', line: 'Air over it pushes the tail down at speed. The back tyres hold on longer. More angle means more drag.', price: 1500, share: 1, light: 12 },
   ] },
   tyres: { name: 'Tyres', steps: [
     { name: 'Gravel tyres on light wheels', line: 'Big blocks that bite. On snow and tarmac they do their best.', price: 560, share: 1, light: 10 },
@@ -64,22 +64,26 @@ export const cures = (g: GroupId, step: number): readonly FaultId[] => CURES[g]?
 /** The same groups for a car without an engine: other words, the same prices, shares and weights */
 const MAINS: Partial<Record<GroupId, { name: string; steps: readonly Pick<Step, 'name' | 'line'>[] }>> = {
   engine: { name: 'Motors', steps: [
-    { name: 'New software and a cooler battery', line: 'It could always do this. Somebody only had to allow it.' },
+    { name: 'New software and a cooler battery', line: 'A cooler pack can spare a little more current. The new software lets it. A stronger push from rest.' },
     { name: 'Bigger inverters', line: 'They let more through at once. When it leaves, the village lights go dim.' },
-    { name: 'Works motors', line: 'Wound by hand, by somebody who hums while doing it. You hear nothing, and then you are somewhere else.' },
+    { name: 'Works motors', line: 'New windings carry more current. Stronger magnets turn it into a harder shove, even at speed.' },
   ] },
   gearbox: { name: 'Reduction gear', steps: [
     { name: 'Shorter reduction', line: 'Two cog wheels, and the smaller one is smaller now. You may choose the final drive.' },
-    { name: 'Straight-cut reduction', line: 'It loses nothing on the way, and it sings. At last there is something to hear.' },
+    { name: 'Straight-cut reduction', line: 'Straight teeth on the two wheels. They sing as they go round.' },
   ] },
   guard: { name: 'Battery guard', steps: [{ name: 'Battery guard and mud flaps', line: 'A thick plate under the battery. Stones hit that instead of the dearest thing on the car.' }] },
 };
+const LONG = { name: 'Reduction gear', steps: [
+  { name: 'Longer reduction', line: 'Further with each turn of the motor, with less pull from a standing start. You may choose the final drive.' },
+  { name: 'Straight-cut reduction', line: 'Longer again. Less pull off the line, more room before the motor reaches its limit.' },
+] };
 /** and for the old diesels */
 const OIL: typeof MAINS = {
   engine: { name: 'Engine', steps: [
-    { name: 'Bigger injectors, free exhaust', line: 'More of the smell, and a little more of everything else.' },
-    { name: 'Turbocharger', line: 'Off a much larger lorry. It wakes up, has a think, and then it pushes.' },
-    { name: 'Works diesel', line: 'The works never made one. A man in the village has, and he will not say how.' },
+    { name: 'Bigger injectors, free exhaust', line: 'Bigger nozzles give it more fuel. A wider pipe lets the gas out. The big turbo at stage two will want both.' },
+    { name: 'Turbocharger', line: 'A big one off a lorry. The new injectors have the fuel for it. A wastegate lets spare exhaust go round it.' },
+    { name: 'Works diesel', line: 'A rebuilt pump, reshaped inlets and a matched turbo. It keeps pulling where the old one ran out of breath.' },
   ] },
 };
 /** the road car has drive in front only */
@@ -89,18 +93,32 @@ const FRONT: typeof MAINS = {
     { name: 'Works differentials', line: 'All four push alike, and the plates are tight. It pulls out of a bend as if on a rope.' },
   ] },
 };
+/** by the number of lamps the shop adds. Without any the brighter beam comes from the headlamps */
+const SPOTS = {
+  0: { name: 'Long-range headlamps', line: 'New reflectors and brighter bulbs in the old bowls. The owls have complained.' },
+  2: { name: 'Driving lamps', line: 'A pair of spots in front. The owls have complained.' },
+  3: { name: 'Driving lamps', line: 'Two spots in front and a searchlight on the windscreen pillar. The owls have complained.' },
+  roof: { name: 'Roof lamps', line: 'Four in a row above the windscreen. The owls have complained.' },
+};
+const MODULES = { name: 'Long-range headlamps', line: 'Brighter modules behind the old glass. The owls have complained.' };
+const STRIP = { name: 'Strip it down', line: 'A lighter seat, fewer brackets and a box of bits to take home.' };
 /** a group of parts, in the words that fit this car */
-export function groupOf(id: RallyCar, g: GroupId): Group {
-  const all = GROUP[g], own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
-  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
+export function groupOf(id: PrivateCar, g: GroupId): Group {
+  const all = GROUP[g];
+  if (g === 'lamps') {
+    const spots = CAR_SPEC[id].cross ? 0 : lineOf(id).spots;
+    return spots === undefined ? all : { ...all, steps: [{ ...all.steps[0]!, ...(!spots && lineOf(id).years[0] >= 2010 ? MODULES : SPOTS[spots]) }] };
+  }
+  const own = g === 'gearbox' && lineOf(id).longer ? LONG : (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
+  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && !i && (id === 'cricket' || id === 'moonster' || id === 'turnip') && STRIP), ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
 }
 
 export const steps = (g: GroupId): number => GROUP[g].steps.length;
 const tidy = (x: number) => (x < 200 ? Math.round(x / 5) * 5 : x < 2000 ? Math.round(x / 10) * 10 : Math.round(x / 50) * 50);
-export const partPrice = (id: RallyCar, g: GroupId, step: number): number => { const { flat, steps } = GROUP[g]; return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
+export const partPrice = (id: PrivateCar, g: GroupId, step: number): number => { const { flat, steps } = GROUP[g]; return Math.max(5, tidy(steps[step - 1]!.price * (flat ? 1 : lineOf(id).dear))); };
 /** what somebody gives for it, second-hand */
-export const partWorth = (id: RallyCar, g: GroupId, step: number): number => tidy(partPrice(id, g, step) * 0.5);
-export const allParts = (id: RallyCar, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
+export const partWorth = (id: PrivateCar, g: GroupId, step: number): number => tidy(partPrice(id, g, step) * 0.5);
+export const allParts = (id: PrivateCar, parts: Parts): number => GROUPS.reduce((sum, g) => { for (let s = 1; s <= (parts[g] ?? 0); s++) sum += partWorth(id, g, s); return sum; }, 0);
 /** everything there is */
 export const FULL: Parts = Object.fromEntries(GROUPS.map(g => [g, steps(g)]));
 export const share = (parts: Parts, g: GroupId): number => { const n = parts[g] ?? 0; return n ? GROUP[g].steps[n - 1]!.share : 0; };
@@ -109,7 +127,7 @@ export const lightness = (parts: Parts): number => GROUPS.reduce((sum, g) => sum
 
 /** what can be seen of it from outside */
 export interface Look { /** what it has not got, by the beginning of its name in the model */ bare: string[]; /** no number, no sponsors, one colour: a car like any other */ plain: boolean }
-export function lookOf(id: RallyCar, { body = 0, lamps, guard, cage }: Parts): Look {
+export function lookOf(id: PrivateCar, { body = 0, lamps, guard, cage }: Parts): Look {
   const { pod, lettered } = lineOf(id); // 'drive': its big lamps are dark. Every car has head lamps and tail lamps
   return { plain: body < 2 && !lettered, bare: [...(body > 2 || pod === 'wing' ? [] : ['wing']), ...(body > 1 ? [] : ['pins', 'roof_vent', 'vent']), ...(lamps ? [] : ['drive', ...(pod ? [pod] : [])]), ...(guard ? [] : ['flap', 'guard']), ...(cage ? [] : ['cage'])] };
 }
