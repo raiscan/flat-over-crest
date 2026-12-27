@@ -6,7 +6,7 @@ import { openCar, lamp, plan, side, screen, plate, rail, front, spare } from './
 const { sin, cos, PI } = Math, axle = 1.174, nose = -1.612, tail = 1.533;
 const head: V = [.335, .518, -1.591], brake: V = [.512, .809, 1.531];
 await openCar({
-  id: 'hedgefund', tracks: [1.585, 1.585], spokes: 8, scale: 1, dash: 1.128, head, brake,
+  id: 'hedgefund', tracks: [1.585, 1.585], spokes: 8, ring: 'caliper', scale: 1, dash: 1.128, head, brake,
   pods: [[.114, .789, -1.655]], plate: 'TW17   HED', legend: '2.4    •    CROSS COUNTRY',
   hull: [[nose, .426, .369, .514, .292, .651], [-1.477, .879, .213, .531, .42, .747],
     [-axle, .915, .006, .692, .353, .823], [-.888, .891, .204, .642, .434, .852],

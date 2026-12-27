@@ -125,7 +125,7 @@ export function spare(p: Press, name: string, at: V, axis: V, r: number, half: n
 
 
 interface Frame {
-  id: CarId; tracks: [number, number]; spokes: number; scale: number; dash: number; passenger?: V;
+  id: CarId; tracks: [number, number]; spokes: number; ring?: string; scale: number; dash: number; passenger?: V;
   head: V; brake: V; pods: V[]; plate: string; legend: string;
   /** A row of closed sections for shadows: station, half width, floor, shoulder, top half width, top. */
   hull: number[][]; build: (p: Press) => void;
@@ -149,7 +149,7 @@ export async function openCar(d: Frame) {
   const paired = ([x, y, z]: V): V[] => sides.map(s => [s * x, y, z]);
   for (const lod of [0, 1, 2]) {
     const suffix = lod ? '_lod' + lod : '', p = new Press(lod), parts = new Press(lod);
-    running(parts, spec.wheelbase / 2, spec.track / 2, spec.radius, spec.tyre, d.spokes, spec.radius - .3);
+    running(parts, spec.wheelbase / 2, spec.track / 2, spec.radius, spec.tyre, d.spokes, spec.radius - .3, { ring: d.ring });
     // Only the moving parts. A cycle wing turns on the stub axle. A saloon's solid floor would show through.
     for (const [name, node] of parts.nodes) if (/^(wheel|caliper|flap)_/.test(name)) {
       const f = name.at(-2) === 'F' ? 0 : 1;

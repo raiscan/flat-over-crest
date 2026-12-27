@@ -1,6 +1,6 @@
 /** Long curved roof, two blades of light in each rear wing and daylight round the nose. */
 import { make, sides, body, paint, black, dark, chrome, lamps } from './touring.ts';
-import { enamel, podRail } from './coach.ts';
+import { enamel } from './coach.ts';
 import { X, Y, Z, mul, plus, steps } from './press.ts';
 
 const { PI, sin, cos, max } = Math;
@@ -11,7 +11,7 @@ await make({
   roof: z => 1.309 - .181 * (z - .307) ** 2, crown: .676, pillar: [.726, .268],
   jamb: .216, back: .989, base: .174, gap: .045, spokes: 8, dish: .039, vane: .038, floor: 4.393,
   rise: .013, arch: .09, inset: .217, seams: [.452, .437],
-  head: [.723, .629, -2.36], brake: [.744, .656, 2.503], pods: [[.163, .596, -2.603], [.395, .575, -2.579]],
+  head: [.723, .629, -2.36], brake: [.744, .656, 2.503], pods: [],
   plate: 'VF22  BOX', legend: 'TWIN    •    93.4 kWh',
   wing(p, foot) {
     // The lip emerges from the boot, following the curve of the lid.
@@ -36,7 +36,6 @@ await make({
       p.skin(name, dark, span, [.24, .364], (u, v) => plus(chin(u, v), Z, f * .004), mul(Z, f));
     }
     enamel(p, car, .563, .08, .075);
-    podRail(p, car);
     for (const s of sides) {
       for (const f of sides) {
         const arc = (a: number, v: number): [number, number, number] => {

@@ -25,7 +25,8 @@ export interface Line {
   /** its maker's second and third colour; most have only the one */ trim?: readonly [string, string];
   /** it left the works with writing all over it, and never looks plain */ lettered?: true;
   /** what the last step of the bodywork is, where there is no place for a wing: name and line */ last?: readonly [string, string];
-  /** where the lamp pod sits, when it is a piece of its own in the model. In the others the big lamps are always there, and dark until somebody has paid for them */ pod?: string;
+  /** where the lamp pod sits, when it is a piece of its own in the model */ pod?: string;
+  /** extra lamps on the works car, if different from the usual four. Zero means a longer beam from the headlamps */ spots?: 0 | 2;
 }
 
 /** Every car has a line but the three with the fans: the career is typed for those it knows, so that nobody asks it for another. */
@@ -40,8 +41,8 @@ export const LINES: Record<PrivateCar, Line> = {
   dripper: { years: [1974, 1985], price: 3100, dear: 0.6, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
   teatime: { years: [2003, 2010], price: 6800, dear: 1.1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
   twostep: { years: [2021, 2024], price: 17500, dear: 1.5, kg: 2260, kw: 300, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
-  halfstep: { years: [2012, 2020], price: 100, dear: 0.21, kg: 625, kw: 13, shift: 0, grade: 0, often: .71, pod: 'lamp_pod', last: FLOOR, said: '6.1 kWh. Charges by the kitchen window.' },
-  quickmarch: { years: [2020, 2023], price: 14500, dear: 1.31, kg: 2445, kw: 560, shift: .085, grade: 2, often: .33, pod: 'lamp_pod', said: '93.4 kWh. Needs the whole length of the drive.' },
+  halfstep: { years: [2012, 2020], price: 600, dear: 0.3, kg: 625, kw: 13, shift: 0, grade: 0, often: .71, pod: 'lamp_pod', spots: 2, last: FLOOR, said: '6.1 kWh. Charges by the kitchen window.' },
+  quickmarch: { years: [2020, 2023], price: 14500, dear: 1.31, kg: 2445, kw: 560, shift: .085, grade: 2, often: .33, spots: 0, said: '93.4 kWh. Needs the whole length of the drive.' },
   dado: { years: [1987, 1993], price: 5400, dear: 0.85, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
   tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },
@@ -54,20 +55,20 @@ export const LINES: Record<PrivateCar, Line> = {
   luggage: { years: [1994, 1995], price: 15800, dear: 1.71, kg: 1745, kw: 232, shift: 0.31, grade: 2, pod: 'lamp_pod', said: 'Two keys and a set of roof bars.' },
   lama: { years: [1973, 1978], price: 18500, dear: 1.3, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
-  dressrehearsal: { years: [2024, 2025], price: 13500, dear: 1.29, kg: 2350, kw: 478, shift: 0, grade: 2, often: .48, pod: 'lamp_pod', said: '84 kWh. The second set of tyres went on in April.' },
+  dressrehearsal: { years: [2024, 2025], price: 13500, dear: 1.29, kg: 2350, kw: 478, shift: 0, grade: 2, often: .48, spots: 0, said: '84 kWh. The second set of tyres went on in April.' },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
   blur: { years: [2002, 2003], price: 8700, dear: 1.1, kg: 1428, kw: 158, shift: 0.34, grade: 1, pod: 'lamp_pod', said: 'The chap who did the tracking took it round the block twice.' },
   passe: { years: [1999, 2000], price: 1850, dear: 0.86, kg: 1595, kw: 96, shift: 0.37, grade: 1, diesel: true, pod: 'lamp_pod', said: 'Diesel. The miles were all in top gear.' },
   chaperone: { years: [1976, 1980], price: 3200, dear: 0.7, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },
   biscuit: { years: [1964, 1971], price: 1900, dear: 0.5, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
-  brolly: { years: [1986, 1989], price: 400, dear: 0.31, kg: 780, kw: 29, shift: .41, grade: 0, unassisted: true, last: FLOOR, often: .62, pod: 'lamp_pod' },
+  brolly: { years: [1986, 1989], price: 600, dear: 0.31, kg: 780, kw: 29, shift: .41, grade: 0, unassisted: true, last: FLOOR, often: .62, pod: 'lamp_pod', spots: 2 },
   shortcrust: { years: [2011, 2014], price: 2900, dear: 0.72, kg: 1530, kw: 135, shift: 0.332, grade: 1, pod: 'lamp_pod', said: 'Mind the edge of the tin.' },
   flatpack: { years: [1981, 1985], price: 2400, dear: 0.65, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },
   boxroom: { years: [1985, 1990], price: 3600, dear: 0.94, kg: 1480, kw: 134, shift: 0.385, grade: 1, pod: 'lamp_pod', said: 'The boot key is the small one.' },
   cricket: { years: [2015, 2024], price: 7800, dear: 0.85, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },
-  knucklebone: { years: [2021, 2025], price: 1500, dear: 0.5, kg: 615, kw: 63, shift: 0.31, grade: 0, unassisted: true, often: 0.6, last: FLOOR, pod: 'lamp_pod' },
-  hedgefund: { years: [2015, 2023], price: 3900, dear: 0.78, kg: 820, kw: 175, shift: .235, grade: 1, unassisted: true, often: .44, last: FLOOR, pod: 'lamp_pod' },
+  knucklebone: { years: [2021, 2025], price: 1500, dear: 0.5, kg: 615, kw: 63, shift: 0.31, grade: 0, unassisted: true, often: 0.6, last: FLOOR, pod: 'lamp_pod', spots: 2 },
+  hedgefund: { years: [2015, 2023], price: 3900, dear: 0.78, kg: 820, kw: 175, shift: .235, grade: 1, unassisted: true, often: .44, last: FLOOR, pod: 'lamp_pod', spots: 2 },
   turnip: { years: [1990, 1998], price: 1250, dear: 0.45, kg: 880, kw: 40, shift: 0.42, grade: 0, last: FLOOR, said: 'One owner. One field.' },
   ladybird: { years: [1970, 1979], price: 1650, dear: 0.5, kg: 985, kw: 37, shift: 0.45, grade: 0, airCooled: true, last: FLOOR, said: 'Starts by ear. You have to stand round the back.' },
   cabbage: { years: [1989, 1997], price: 1750, dear: 0.55, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },

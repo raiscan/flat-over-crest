@@ -6,7 +6,7 @@ import { openCar, lamp, plan, side, screen, plate, rail, front } from './open.ts
 const { sin, cos, PI, sqrt } = Math, axle = .843;
 const head: V = [.188, .694, -1.118], brake: V = [.059, 1.189, 1.089];
 await openCar({
-  id: 'halfstep', tracks: [1.094, 1.08], spokes: 4, scale: .9, dash: .668, passenger: [0, 1.09, .483],
+  id: 'halfstep', tracks: [1.094, 1.08], spokes: 0, scale: .9, dash: .668, passenger: [0, 1.09, .483],
   head, brake, pods: [[.213, .452, -1.127]], plate: 'MP14  BYE', legend: '6.1   kWh',
   hull: [[-1.141, .213, .222, .416, .147, .558], [-1.052, .589, .123, .463, .226, .724],
     [-axle, .617, .004, .591, .334, .921], [-.576, .602, .16, .584, .351, 1.271],
