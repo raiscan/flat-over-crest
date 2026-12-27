@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { OPEN } from '../../src/contracts.ts';
-import { CUPS, SILVER, nextRound, paceFor, region, score, standings, type Cabinet } from '../../src/shared/privateer/events.ts';
+import { CUPS, RIVALS, SILVER, nextRound, paceFor, region, score, standings, type Cabinet } from '../../src/shared/privateer/events.ts';
 import { Privateer, type Toll } from '../../src/game/privateer.ts';
 import { REF } from '../../src/shared/privateer/pace.ts';
 import { MEASURED } from '../../src/stage/stages.ts';
@@ -45,6 +45,16 @@ test('no points for a heat, a retirement or an ordinary sprint. The final goes o
   expect(p.cabinet).toEqual({}); while (!p.weekend().cross) p.week++;
   p.enter('cross', 'l'); p.finish(road, bill); expect(p.cabinet).toEqual({}); const q = read();
   expect(q.finish(road, bill)!.cup).toMatchObject({ cup: 'cross', round: 1, points: 10 }); expect(q.cabinet.cross?.rounds[0]).toHaveLength(5);
+});
+test('a final that somebody missed, because their car did not load, counts and is still on the board after a reload', () => {
+  const { p, read } = old(), row = (name: string) => ({ name, time: 50, you: false }), you = { name: 'You', time: 45, you: true };
+  for (const rivals of [RIVALS.slice(0, 4), RIVALS.slice(0, 3)]) {
+    while (!p.weekend().cross) p.week++;
+    p.enter('cross', 'l'); p.finish(road, bill); p.finish({ ...road, table: [you, ...rivals.map(row)] }, bill);
+  }
+  expect(p.cabinet.cross?.rounds.map(r => r.length)).toEqual([5, 4]);
+  const q = read(); expect(q.cabinet).toEqual(p.cabinet); expect(nextRound(q.cabinet.cross)).toBe(2);
+  expect(standings('cross', q.cabinet.cross).find(r => r.who === 3)?.points).toBe(standings('cross', { rounds: [q.cabinet.cross!.rounds[0]!], won: 0 }).find(r => r.who === 3)?.points);
 });
 test('a tie goes to the better last finish, and a missing driver earns nothing', () => {
   const shelf: Cabinet = {}, run = (...order: number[]) => score(shelf, 'cross', order.map(who => ({ name: '', who, time: 0 })));

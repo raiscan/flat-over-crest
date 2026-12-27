@@ -202,13 +202,13 @@ export function score(cabinet: Cabinet, cup: Cup, rows: readonly Row[]) {
   if (round === 3) { s.best = Math.min(s.best ?? 8, place); if (place === 1) s.won++; }
   return { cup, round, place, points: POINTS[rows.findIndex(r => r.who < 0)]! };
 }
-/** Nothing here in an older save. Discard a spoilt score sheet without losing the cup. */
+/** Nothing here in an older save. Discard a spoilt score sheet without losing the cup. On a circuit fewer than five may have started: a car can fail to load. */
 export function readCabinet(value: unknown): Cabinet {
   const out: Cabinet = {};
   if (!value || typeof value !== 'object') return out;
   for (const id of CUPS) {
     const s = (value as Cabinet)[id]; if (!s || typeof s !== 'object') continue;
-    const rounds = Array.isArray(s.rounds) && s.rounds.length <= 3 && s.rounds.every(r => Array.isArray(r) && r.length === (id === 'cross' ? 5 : 8) && r.includes(-1) && new Set(r).size === r.length && r.every(i => Number.isInteger(i) && i >= -1 && i < RIVALS.length)) ? s.rounds : [];
+    const rounds = Array.isArray(s.rounds) && s.rounds.length <= 3 && s.rounds.every(r => Array.isArray(r) && (id === 'cross' ? r.length <= 5 : r.length === 8) && r.includes(-1) && new Set(r).size === r.length && r.every(i => Number.isInteger(i) && i >= -1 && i < RIVALS.length)) ? s.rounds : [];
     const won = Number.isInteger(s.won) && s.won > 0 && s.won <= 1e5 ? s.won : 0;
     out[id] = { rounds, won, ...(won ? { best: 1 } : s.best && Number.isInteger(s.best) && s.best > 1 && s.best <= 8 ? { best: s.best } : {}) };
   }
