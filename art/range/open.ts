@@ -1,7 +1,6 @@
 /** A light frame on four wheels. The windscreen and the seat are independent of the body sides. */
 import { mkdirSync } from 'node:fs';
 import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
-import { parseGLB } from '../../src/gfx/glb.ts';
 import { Press, type V, type UV, X, Y, Z, mix, plus, mul, sub, steps } from './press.ts';
 import { type Cabin, hide } from './cabin.ts';
 import { cockpit, running } from './fittings.ts';
@@ -33,6 +32,15 @@ export function lamp(p: Press, name: string, at: V, radius: number, m: string, f
     for (const x of [-.45, 0, .45]) p.tube(name, 'lamp_reflector', plus(at, [x * r, -.64 * r, .01 * f]), plus(at, [x * r, .64 * r, .01 * f]), .0018, 4);
   }
 }
+
+/** A sleeve on the exposed roll bar. Its lower end is taped in the cabin colour. */
+export function sleeve(p: Press, name: string, foot: V, top: V, r: number) {
+  if (p.lod) return;
+  const axis = sub(top, foot), length = Math.hypot(...axis);
+  p.lathe(name, 'interior', foot, axis, [[.009, r], [.016, r + .003], [length, r + .003]], 12, hide('pad'));
+  p.lathe(name, 'interior', foot, axis, [[.028, r + .0035], [.044, r + .0035]], 12, hide('fascia'));
+}
+
 
 export function screen(p: Press, foot: V, top: V, curve = .012) {
   const edge = (s: number, t: number) => {
@@ -107,60 +115,6 @@ async function openSeats(p: Press, suffix: string, eye: V, scale: number, back: 
   }
 }
 
-// One reach from shoulder to wheel. Move both arms, the column and the instrument faces with the driver's eye.
-async function seats(p: Press, suffix: string, eye: V, scale: number, width: number, back: V) {
-  const point = (v: V) => plus(eye, sub(v, [.36, 1.13, .12]), scale);
-  for (const id of ['flatpack', 'pip']) {
-    for (const n of parseGLB(await Bun.file('assets/car/' + id + '/car' + suffix + '.glb').arrayBuffer())) {
-      const name = n.name.split('.')[0];
-      if (id === 'pip' ? name !== 'crew_codriver' : !/^(crew_driver|steering_wheel|hands|needle_rpm|needle_speed)$/.test(name)) continue;
-      const translation = id === 'pip' ? plus(back, [0, -.65, .111], scale) : point(n.translation);
-      if (name.startsWith('needle_')) translation[1] -= .035 * scale;
-      for (const part of n.parts) for (let j = 0; j < part.position.length; j++) part.position[j] *= scale;
-      p.nodes.set(name, { ...n, name, translation });
-    }
-  }
-  const inside = 'interior', hide: UV = ([x, y, z]) => [.45 + x * .35 + z * .11, .045 + y * .195];
-  const pad = (at: V, size: V, angle = 0) => p.box(inside, inside, at, mul(size, scale), p.lod ? 0 : .032, hide,
-    [X, [0, cos(angle), sin(angle)], [0, -sin(angle), cos(angle)]], .78);
-  for (const seat of [back, eye]) {
-    const at = (y: number, z: number, dx = 0) => plus(seat, [dx, y, z], scale);
-    pad(at(-.713, -.046), [.43, .128, .499]);
-    pad(at(-.306, .274), [.429, .697, .095], .19);
-    pad(at(.026, .343), [.284, .213, .104], .19);
-    for (const s of sides) {
-      pad(at(-.382, .207, s * .196), [.063, .531, .133], .19);
-      if (!p.lod) p.tube(inside, 'harness', at(-.097, .325, s * .09), at(-.249, .121, s * .16), .022);
-    }
-  }
-  const centre = point([.36, .845, -.54]);
-  pad([0, centre[1] - .029, centre[2] + .018], [width / scale, .22, .148]);
-  const slope = 22 * PI / 180, up: V = [0, cos(slope), -sin(slope)], out: V = [0, sin(slope), cos(slope)];
-  const hub = p.nodes.get('steering_wheel')!.translation;
-  p.tube(inside, black, hub, plus(hub, out, -.336 * scale), .021, 10);
-  for (const speed of [false, true]) {
-    const a = p.nodes.get(speed ? 'needle_speed' : 'needle_rpm')!.translation, r = scale * (speed ? .0435 : .052), n = p.count(32, 16, 10);
-    p.lathe(inside, black, a, out, [[-.08, 1.13 * r], [.003, 1.13 * r], [.004, r]], n);
-    p.lathe(inside, chrome, a, out, [[.003, r * 1.05], [.006, r], [.005, r * .962]], n);
-    p.lathe(inside, 'dash', a, out, [[.001, r], [.001, .0001]], n, ([x, y, z]) => [
-      ((speed ? 384 : 0) + 192 * (1 + (x - a[0]) / r)) / 1024, 192 * (1 - ((y - a[1]) * up[1] + (z - a[2]) * up[2]) / r) / 1024]);
-  }
-  if (!p.lod) {
-    const x = eye[0] ? -.058 : .18, y = centre[1] + .016, z = centre[2] + .09 * scale;
-    p.skin(inside, 'dash', 1, 1, (u, v) => [x + (u - .5) * .215, y - .028 * v, z], Z, (_, u, v) => [u * .478, (650 + v * 64) / 1024]);
-    for (let i = -2; i <= 2; i++) {
-      const a: V = [x + .044 * i, y - .046, z];
-      p.tube(inside, chrome, plus(a, Z, -.008), plus(a, Z, .01), .012, 8, true);
-      p.tube(inside, black, a, plus(a, [0, .018, .033]), .006, 6, true);
-    }
-    if (eye[0]) {
-      const at: V = [0, eye[1] - .54, eye[2] - .197];
-      p.tube(inside, chrome, plus(at, Y, -.201), at, .01);
-      pad(at, [.046, .048, .046]);
-    }
-  }
-}
-
 /** A spare may lie across the luggage rack or stand on the floor behind a seat. */
 export function spare(p: Press, name: string, at: V, axis: V, r: number, half: number) {
   const n = p.count(44, 24, 12);
@@ -177,7 +131,7 @@ export function spare(p: Press, name: string, at: V, axis: V, r: number, half: n
 
 
 interface Frame {
-  id: CarId; tracks: [number, number]; spokes: number; ring?: string; scale: number; dash?: number; cabin?: Cabin; passenger?: V;
+  id: CarId; tracks: [number, number]; spokes: number; ring?: string; scale: number; cabin: Cabin; passenger?: V;
   head: V; brake: V; pods: V[]; plate: string; legend: string;
   /** A row of closed sections for shadows: station, half width, floor, shoulder, top half width, top. */
   hull: number[][]; build: (p: Press) => void;
@@ -210,8 +164,7 @@ export async function openCar(d: Frame) {
     }
     d.build(p);
     const back: V = d.passenger ?? [-spec.eye[0], spec.eye[1], spec.eye[2]];
-    if (d.cabin) await openSeats(p, suffix, spec.eye, d.scale, back, d.cabin);
-    else await seats(p, suffix, spec.eye, d.scale, d.dash!, back);
+    await openSeats(p, suffix, spec.eye, d.scale, back, d.cabin);
     for (const a of d.pods.flatMap(paired)) lamp(p, 'lamp_pod', a, .063, 'lamp_drive');
     p.write(dir + 'car' + suffix + '.glb');
   }

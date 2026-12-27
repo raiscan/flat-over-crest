@@ -1,12 +1,49 @@
 /** A frame the length of the car. The engine hangs in the last bay and the bonnet takes up the first. */
+import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, sub, steps } from './press.ts';
 import { sides, body, lamps, dark, black, chrome, paint, tag } from './touring.ts';
-import { openCar, lamp, plan, side, screen, plate, rail, front, spare } from './open.ts';
+import { openCar, sleeve, lamp, plan, side, screen, plate, rail, front, spare } from './open.ts';
 
 const { sin, cos, PI } = Math, axle = 1.174, nose = -1.612, tail = 1.533;
 const head: V = [.335, .518, -1.591], brake: V = [.512, .809, 1.531];
 await openCar({
-  id: 'hedgefund', tracks: [1.585, 1.585], spokes: 8, ring: 'caliper', scale: 1, dash: 1.128, head, brake,
+  cabin: {
+    colours: {
+      pad: '#262935', fascia: '#ec432e', edge: '#ffe99b', roof: '#4c963b', seat: '#343954', side: '#242326',
+      rim: '#28232a', glove: '#e5412c', stitch: '#fa4d39', suit: '#282d4b', belt: '#eb3b22',
+    },
+    wheel: { radius: .161, grip: .02, spokes: [-7, 187, 237, 303], hub: .049, flat: .78, band: .063, depth: -.222 },
+    clocks: { revs: [.373, .853, -.411, .049], speed: [.264, .848, -.411, .043], ink: '#ffc35b', ground: '#150f0d',
+      needle: '#fff4cf', ring: false, trip: 'bars' },
+    mirror: [.137, 1.214, -.205], roof: [.083, 1.257, -.238], width: .148,
+    board(c) {
+      // Two shells clamp to the rail. The gap between them is open to the front bulkhead.
+      const { p } = c;
+      p.lathe('interior', 'interior', [-.552, .803, -.497], X, [[0, .026], [1.125, .026]], p.count(16, 7, 5), hide('fascia'));
+      c.pad([.316, .832, -.469], [.293, .136, .074], 'pad', .031, true);
+      c.clock('rpm', 'fascia'); c.clock('speed', 4);
+    },
+    details(c) {
+      const { p } = c, inside = 'interior';
+      for (const x of [-.225, -.125, .082, .171, .45, .53])
+        p.lathe(inside, inside, [x, .803, -.497], X, [[-.009, .03], [.009, .03]], 14, hide(0));
+      c.pad([-.045, .835, -.463], [.174, .098, .083], 'side', .017, true);
+      c.trip([-.045, .843, -.421], .128, 0, false);
+      for (const x of [-.119, .029]) for (const y of [.803, .85])
+        p.lathe(inside, inside, [x, y, -.417 - (y - .835) * .404], Z, [[0, .005], [.002, .005], [.002, .001]], 6, hide(4));
+      // A row of guarded pushbuttons down the other side.
+      for (let i = 0; i < 3; i++) c.knob([.443, .849 - i * .034, -.418 + .014 * i], .012, [1, 3, 7][i]);
+      // A clipped hedge, small enough for a flower pot.
+      const pot: V = [-.166, .826, -.493], bush = 'wobble_hedge';
+      p.lathe(inside, inside, pot, Y, [[0, .023], [.035, .03], [.035, .035], [.043, .035], [.043, .0001]], 14, hide(5));
+      p.lathe(inside, inside, pot, Y, [[.043, .03], [.044, .027], [.044, .0001]], 12, hide(0));
+      p.node(bush, plus(pot, Y, .044));
+      p.lathe(bush, inside, pot, Y, [[.043, .005], [.064, .005]], 7, hide(5));
+      p.box(bush, inside, plus(pot, Y, .077), [.094, .045, .048], .01, hide('roof'));
+      for (const s of sides) p.box(bush, inside, plus(pot, [s * .029, .098, 0]), [.032, .018, .039], .006, hide('roof'));
+    },
+  },
+  id: 'hedgefund', tracks: [1.585, 1.585], spokes: 8, ring: 'caliper', scale: 1, head, brake,
   pods: [[.114, .789, -1.655]], plate: 'TW17   HED', legend: '2.4    •    CROSS COUNTRY',
   hull: [[nose, .426, .369, .514, .292, .651], [-1.477, .879, .213, .531, .42, .747],
     [-axle, .915, .006, .692, .353, .823], [-.888, .891, .204, .642, .434, .852],
@@ -29,11 +66,11 @@ await openCar({
     const span = steps(p.count(16, 10, 6), -1, 1);
     p.skin('bonnet', paint, span, sections, panel, Y, plan);
     p.skin('bonnet', black, span, [0, 1], (u, t) => plus(panel(u, nose), Y, -.292 * t), front);
-    p.box('interior', black, [0, .657, -.509], [1.098, .507, .101], .025);
+    p.box('interior', 'interior', [0, .657, -.509], [1.098, .507, .101], .025, hide('pad'));
     p.box(bay, 'underbody', [0, .282, -.048], [1.151, .081, 1.504], .027);
     p.box(bay, dark, [0, .518, -1.078], [.471, .332, .922], .023);
     p.box('guard', dark, [0, .299, -1.128], [.537, .034, .851], .012);
-    p.box('interior', black, [0, .627, .644], [1.156, .676, .056], .024);
+    p.box('interior', 'interior', [0, .627, .644], [1.156, .676, .056], .024, hide('side'));
     screen(p, [.561, .916, -.462], [.517, 1.302, -.171], .032);
     for (const [x, y, z] of [[.55, .664, -1.541], [.247, .374, -1.389], [.567, .291, -.715], [.603, .306, .673],
       [.533, 1.371, .553], [.527, 1.346, -.109], [.583, .911, .642], [.55, .822, 1.453], [.43, .432, 1.519]]) beam(x, y, z);
@@ -46,6 +83,7 @@ await openCar({
       rib([a(.247, .374, -1.389), heel, rear, a(.43, .432, 1.519)], .036);
       rib([heel, post, a(.523, 1.295, -.166), a(.527, 1.346, -.109), a(.531, 1.386, .027),
         a(.537, 1.393, .286), top, a(.519, 1.328, .627), a(.551, .822, 1.453), a(.43, .432, 1.519)], .032);
+      sleeve(p, frame, post, a(.523, 1.295, -.166), .032);
       tube(top, rear, .035);
       tube(top, a(.59, .919, .654));
       tube(a(.57, .928, .659), a(.546, .814, 1.447), .026);
@@ -54,8 +92,8 @@ await openCar({
       // The sill is low enough to swing a leg over. Keep the diagonal below an elbow at full lock.
       const flank = (t: number, v: number): V => a(.577 + .016 * sin(t * PI) + .016 * t, .319 + v * (.321 + .088 * (2 * t - 1) ** 2), -.61 + t * 1.235);
       p.skin(body, paint, steps(12), [0, .047, .9, 1], flank, outer, draw);
-      p.skin('interior', black, steps(8), 1, (t, u) => plus(flank(t, u), outer, -.014), mul(outer, -1));
-      rib([post, ...steps(6).map(t => flank(t, 1)), a(.587, .917, .639)], .026);
+      p.skin('interior', 'interior', steps(8), 1, (t, u) => plus(flank(t, u), outer, -.014), mul(outer, -1), hide('side'));
+      rib([post, ...steps(6).map(t => plus(flank(t, 1), outer, .006)), a(.587, .917, .639)], .026);
       tube(a(.609, .314, -.641), a(.615, .672, -.275), .019);
       tube(a(.616, .678, .361), a(.604, .322, .668), .019);
       if (fine) for (const z of [-.534, -.327, -.17, 0, .17, .327, .534]) p.tube(body, chrome, a(.571, .358, z), a(.615, .358, z), .006, 6, true);
