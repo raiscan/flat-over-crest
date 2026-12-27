@@ -135,6 +135,26 @@ test('a bonnet or a lid that springs open rises on every car: it neither sinks i
   }
 });
 
+test('the whole mirror fits a 16:10 seat view and the new dash stays below the old brow', async () => {
+  for (const id of ['snowbun', 'tentpeg', 'bousculade', 'quickmarch'] as const) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
+    const cabin = nodes.find(n => n.name === 'interior')!;
+    const spec = CAR_SPEC[id], [x, y, z] = spec.eye, down = (spec.gaze ?? 1.15) / 20, half = Math.tan(Math.PI / 6);
+    let edge = 0, brow = 1, mirrors = 0;
+    for (const p of cabin.parts) for (let i = 0; i < p.position.length; i += 3) {
+      const dx = p.position[i] + cabin.translation[0] - x, dy = p.position[i + 1] + cabin.translation[1] - (y + .05);
+      const dz = z - p.position[i + 2] - cabin.translation[2], depth = dz - dy * down;
+      if (depth < .075) continue;
+      const u = dx * Math.hypot(1, down) / (1.6 * half * depth), v = (dy + dz * down) / (half * depth);
+      if (p.material === 'mirror') { mirrors++; edge = Math.max(edge, Math.abs(u), Math.abs(v)); }
+      else if (dy < 0 && Math.abs(u) <= 1) brow = Math.min(brow, .5 - .5 * v);
+    }
+    expect(mirrors, id).toBeGreaterThan(0);
+    expect(edge, id).toBeLessThan(.96);
+    expect(brow, id).toBeGreaterThan(.645); // the previous binnacle reached 64.6 per cent down the picture
+  }
+});
+
 test('the two needles in a raised cabin still sit on their dial faces at all three distances', async () => {
   for (const id of DEALER_ONLY) for (const suffix of ['', '_lod1', '_lod2']) {
     const nodes = parseGLB(await Bun.file(`assets/car/${id}/car${suffix}.glb`).arrayBuffer());

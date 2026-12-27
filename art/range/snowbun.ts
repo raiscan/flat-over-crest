@@ -1,4 +1,5 @@
 /** Curves in all three directions. A high crown down the centre and a rounded wing either side. */
+import { dye, hide, type Dash } from './cabin.ts';
 import { Press, type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, chrome, dark, paint, sides } from './touring.ts';
 import { Coupe } from './coupe.ts';
@@ -7,6 +8,33 @@ import { plan, side } from './sport.ts';
 const { abs, cos, sin, max, sqrt, PI, exp } = Math;
 const rise = (t: number) => exp(-t * t);
 const crown = (u: number) => (1 - u * u) * (.213 - .121 * rise((abs(u) - .583) / .137)) + .109 * u ** 6 * (1 - u ** 16);
+// The orange ribbon is a sector on the speed spindle. A lip hides the unused end as it pays out.
+function ribbon({ d, p }: Dash) {
+  const { speed: [x, y, z, r] } = d.clocks, turn = d.clocks.ribbon!, half = turn / 2;
+  const pivot: V = [x, y, z], inside = 'interior', a = 22 * PI / 180;
+  const up: V = [0, cos(a), -sin(a)], out: V = [0, sin(a), cos(a)];
+  const point = (u: number, v: number, h: number) => plus(plus(plus(pivot, X, sin(u) * v), up, cos(u) * v), out, h);
+  const n = p.count(24, 8, 4), tick = steps(n, -half, half);
+  // Speed can run five per cent beyond the scale. The tail must still cover the first mark.
+  const tail = -half - 1.05 * turn;
+  p.skin(inside, 'dash', steps(n * 2, tail - .02, -tail + .02), [.0001, r], (u, v) => point(u, v, 0), out, () => [.03125, .969]);
+  p.skin(inside, 'dash', steps(n, -half - .055, half + .055), [r, r + .043], (u, v) => point(u, v, 0), out,
+    (_, u, v) => [(388 + (u / (turn + .11) + .5) * 376) / 1024, (78 - (v - r) * 1700) / 1024]);
+  const name = 'needle_speed', tape = p.node(name);
+  tape.parts = []; tape.translation = [0, 0, 0]; tape.rotation = [-sin(a / 2), 0, 0, cos(a / 2)];
+  const strip = (u: number, v: number): V => [sin(u) * v, cos(u) * v, .002];
+  p.skin(name, 'dash', steps(n, tail, -half), [r - .015, r], strip, Z, () => [.219, .969]);
+  tape.translation = pivot;
+  // The end stops extend a little beyond the printed scale, just like the round clocks.
+  for (const [l, h] of [[tail - .02, -half], [half, -tail + .02]]) {
+    p.skin(inside, inside, steps(n, l, h), [r - .019, r + .001], (u, v) => point(u, v, .004), out, hide(0));
+  }
+  if (p.lod) return;
+  p.skin(inside, 'dash', [-.027, .027], [0, 1], (u, v) => plus(point(0, r - .04 + v * .019, .003), X, u), out,
+    (_, u, v) => [(576 + u * 2000) / 1024, (125 - v * 38) / 1024]);
+  for (const v of [r - .017, r + .044]) p.skin(inside, 'metal_bright', tick, [v, v + .003], (u, w) => point(u, w, .003), out);
+}
+
 class Loaf extends Coupe {
   pod(p: Press, at: V) {
     if (at !== this.c.searchlight) return super.pod(p, at);
@@ -51,6 +79,43 @@ class Loaf extends Coupe {
 }
 
 await new Loaf({
+  cabin: {
+    colours: {
+      pad: '#332c2a', fascia: '#a53328', edge: '#f7e6be', roof: '#cdbe9f', seat: '#d1b891', side: '#893626',
+      rim: '#eeddb2', glove: '#8a3026', stitch: '#ffedce', suit: '#e2d2ac', belt: '#55514d',
+    },
+    wheel: { radius: .183, grip: .013, spokes: [-14, 194], metal: true, ring: true, hub: .046 },
+    clocks: { revs: [.05, .893, -.395, .042], speed: [.335, .681, -.342, .202], ink: '#322825', ground: '#f7e4bf',
+      ribbon: 1.1, needle: '#c12e23', trip: 'drums' },
+    mirror: [.05, 1.221, -.367], roof: [.027, 1.306, -.349], width: .194, outlets: .47, head: 1.046,
+    post: [[.491, 1.154, -.459], [.596, .78, -.569]],
+    board(c) {
+      c.shelf([[-.66, .827, -.475], [-.186, .848, -.424], [.084, .848, -.424], [.164, .884, -.457],
+        [.265, .934, -.488], [.396, .934, -.488], [.502, .88, -.46], [.664, .838, -.49]], .535, 'fascia', 'fascia');
+      c.pad([.335, .792, -.427], [.394, .269, .056], 0, .027, true);
+      c.clock('rpm'); ribbon(c);
+    },
+    details(c) {
+      const { p } = c;
+      c.trip([-.087, .826, -.407], .124, 'edge');
+      for (const x of [-.178, .005]) c.knob([x, .82, -.421], .014, 2);
+      for (const x of [-.388, .555]) {
+        const w = x < 0 ? .405 : .169;
+        c.pad([x, .793, -.412], [w, .013, .028], 'edge', .006);
+        for (let i = 0; i < 3; i++) c.pad([x, .775 - i * .011, -.414], [w, .003, .021], 'pad');
+      }
+      // One bun left under the cover. The gilt knob and the wire rim belong to the bell.
+      const plate: V = [-.168, .846, -.523], silver = 'metal_bright';
+      const turn = (mat: string, profile: number[][], swatch?: number) =>
+        p.lathe('interior', mat, plate, Y, profile, 22, swatch === undefined ? undefined : dye(swatch));
+      turn(silver, [[0, .042], [.004, .051], [.009, .053], [.012, .049], [.007, .039], [.007, .0001]]);
+      turn('interior', [[.007, .028], [.018, .037], [.029, .038], [.041, .032], [.047, .022], [.05, .001]], 5);
+      turn('interior', [[.034, .037], [.045, .031], [.051, .018], [.052, .0001]], 3);
+      for (const s of sides) p.lathe('interior', 'interior', plus(plate, [-.022 * s, .048, .022]), [s, 0, -1], [[0, .003], [.031, .008], [.062, .003]], 6, dye(6));
+      turn('lamp_glass', [[.009, .046], [.038, .046], [.054, .041], [.063, .032], [.071, .018], [.073, .003]]);
+      turn(silver, [[.07, .01], [.075, .005], [.084, .01], [.088, .006], [.089, .0001]]);
+    },
+  },
   id: 'snowbun', nose: -2.131, tail: 2.314, inset: .241, screen: -.778, brow: -.427, peak: .86, heel: 1.655,
   waist: z => .961 - .024 * z + .027 * rise((z + 1.29) / .451)
     - .407 * max(0, -z - 1.226) ** 2 - .414 * max(0, z - 1.34) ** 2,

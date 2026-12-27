@@ -47,6 +47,34 @@ for (const id of cars) test(`${id}: every level of detail has the same six piece
   }
 });
 
+for (const id of ['bousculade', 'tentpeg', 'quickmarch'] as const) test(`${id}: the driver's sleeve stays inside the door through both locks`, () => {
+  const nodes = read(id, 'car')!, arms = giveArms(nodes, id)!;
+  // On the narrow car the outer skin is close to the seat, despite the scoops behind it.
+  // In the wide cars look at the lining beside the elbow. It can be seen through the low side window.
+  const narrow = id === 'bousculade', panel = nodes.find(n => n.name === (narrow ? 'door_FR' : 'interior'))!;
+  const [cx, cy, cz] = panel.translation, [sx, sy, sz] = CAR_SPEC[id].eye;
+  let edge = Infinity;
+  for (const p of panel.parts) if (p.material === (narrow ? 'paint' : 'interior')) {
+    for (let i = 0; i < p.position.length; i += 3) {
+      const x = cx + p.position[i], y = cy + p.position[i + 1], z = cz + p.position[i + 2];
+      if (narrow || (x > sx + .25 && Math.abs(z - sz) < .24 && Math.abs(y - sy + .4) < .08)) edge = Math.min(edge, x);
+    }
+  }
+  expect(Number.isFinite(edge)).toBe(true);
+  let furthest = 0;
+  for (const turn of TURNS) {
+    const { all } = arm(arms, 0, turn);
+    for (const name of ['hands_upper_R', 'hands_lower_R'] as const) {
+      const pose = all[ARM_PARTS.indexOf(name)];
+      for (const p of nodes.find(n => n.name === name)!.parts) for (let i = 0; i < p.position.length; i += 3) {
+        const v: V = [p.position[i], p.position[i + 1], p.position[i + 2]];
+        furthest = Math.max(furthest, pose.at[0] + turned(pose.q, v)[0]);
+      }
+    }
+  }
+  expect(furthest).toBeLessThan(edge);
+});
+
 test('a hand goes along with the wheel for a quarter turn or so and then lets the rim slide', () => {
   const deg = (x: number, side = 1) => follow(x * Math.PI / 180, side) * 180 / Math.PI;
   expect(deg(45)).toBeCloseTo(45, 5); expect(deg(-60)).toBeCloseTo(-60, 5); expect(deg(372)).toBeLessThan(103); expect(deg(-372, -1)).toBeGreaterThan(-103);

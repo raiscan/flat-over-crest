@@ -1,11 +1,62 @@
 /** Long curved roof, two blades of light in each rear wing and daylight round the nose. */
+import { dye, hide } from './cabin.ts';
 import { make, sides, body, paint, black, dark, chrome, lamps } from './touring.ts';
 import { enamel } from './coach.ts';
-import { X, Y, Z, mul, plus, steps } from './press.ts';
+import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 
 const { PI, sin, cos, max } = Math;
 
 await make({
+  cabin: {
+    colours: {
+      pad: '#191b2e', fascia: '#452c55', edge: '#db215a', roof: '#454457', seat: '#d9ddd5', side: '#332840',
+      rim: '#212335', glove: '#e0e6e0', stitch: '#d4265e', suit: '#33294b', belt: '#cc2453',
+    },
+    wheel: { radius: .158, grip: .019, spokes: [0, 180, 252, 288], hub: .061, band: .042, flat: .81, depth: -.22 },
+    clocks: { revs: [.28, .859, -.394, .049], speed: [.392, .859, -.394, .049], ink: '#6cf5e3', ground: '#080e1c',
+      needle: '#f6ffff', ring: false, trip: 'bars', small: 'motor' },
+    outlets: .43, mirror: [.061, 1.242, -.362], roof: [.04, 1.346, -.25], width: .231, cage: .588, card: [.86, .908],
+    board(c) {
+      // The pane rolls round towards the driver at both ends.
+      const wave: V[] = steps(c.p.count(24, 10, 5), -.692, .692).map(x => [
+        x, .859 + .089 * Math.exp(-(((x - .335) / .178) ** 4)), -.511 + .14 * x * x,
+      ]);
+      c.shelf(wave, .527, 'side', 'pad', .009);
+      c.pad([.335, .847, -.456], [.342, .143, .07], 0, .026, true);
+      c.clock('rpm', null); c.clock('speed', null);
+    },
+    details(c) {
+      const { p } = c;
+      const sweep = (u: number, v: number): V => [u, .87 + .064 * Math.exp(-(((u - .335) / .194) ** 4)) - v,
+        -.474 + .099 * (u - .32) ** 2 + .402 * v];
+      const span = steps(26, -.318, .657);
+      for (const [a, b, col] of [[0, .004, 'edge'], [.004, .142, 0], [.142, .147, 'edge']] as const)
+        p.skin('interior', 'interior', span, [a, b], sweep, Z, hide(col));
+      c.trip([-.026, .834, -.393], .128, 0, false);
+      c.panel([-.132, .83, -.404], .066, .102, [769, 0, 254, 464]);
+      c.vent([.569, .816, -.408], .102, .065, 5);
+      c.pad([.077, .849, -.46], [.14, .019, .112], 'pad', .008);
+      // A drummer to set the pace. The hat and the head nod together.
+      const foot: V = [.048, .859, -.48], body = 'interior', hat = 'wobble_drummer';
+      const stack = (node: string, profile: number[][], ink: number) => p.lathe(node, body, foot, Y, profile, 12, dye(ink));
+      stack(body, [[0, .029], [.005, .032], [.009, .025], [.009, .001]], 3);
+      stack(body, [[.009, .017], [.037, .019], [.04, .013]], 1);
+      const drum = plus(foot, [.007, .014, .021]);
+      p.lathe(body, body, drum, Y, [[0, .018], [.019, .018], [.019, .0001]], 13, dye(2));
+      p.lathe(body, body, drum, Y, [[.004, .019], [.016, .019]], 13, hide('edge'));
+      p.node(hat, plus(foot, Y, .04));
+      stack(hat, [[.037, .009], [.042, .017], [.058, .017], [.059, .014]], 2);
+      stack(hat, [[.055, .021], [.082, .023], [.087, .018], [.089, .001]], 0);
+      stack(hat, [[.056, .022], [.061, .022]], 3);
+      for (const s of sides) {
+        const eye = plus(foot, [.005 + s * .006, .05, .015 - .002 * s]);
+        p.tube(hat, 'trim', eye, plus(eye, Z, .002), .0022, 6, true);
+        const hand = plus(foot, [.025 * s, .034, .015]);
+        p.tube(body, 'metal_bright', hand, plus(drum, [s * .006, .027, .011]), .0016, 5);
+        p.lathe(body, body, hand, Y, [[-.006, .005], [.002, .007], [.007, .001]], 8, dye(6));
+      }
+    },
+  },
   id: 'quickmarch', nose: -2.407, screen: -1.074, brow: -.257, peak: 1.019, deck: 2.086, tail: 2.556,
   waist: z => .883 + .019 * z - .219 * max(0, -z - 1.571) - .137 * max(0, z - 1.711),
   roof: z => 1.309 - .181 * (z - .307) ** 2, crown: .676, pillar: [.726, .268],
@@ -21,6 +72,11 @@ await make({
       plus(foot, [.651 * u, -.047 + .074 * v - .035 * u ** 4, .056 - .071 * u * u]), Z);
   },
   finish(p, car) {
+    // Seal the inboard end of the stalk on the wide door capping.
+    if (!p.lod) for (const s of sides) {
+      const name = s < 0 ? 'mirror_L' : 'mirror_R';
+      p.box(name, 'interior', plus(p.node(name).translation, [s * .017, -.017, 0]), [.095, .111, .131], .023, hide('pad'));
+    }
     const out = mul(Z, -1), span = steps(p.count(24, 14, 8), -1, 1);
     // A separate shallow panel spans the intake. Keep a dark slot above, below and at the corners.
     const bridge = (u: number, v: number) => car.nose((.512 + v * .095) * u, .482 + .153 * v - .024 * u * u, .052 + .014 * sin(PI * v));

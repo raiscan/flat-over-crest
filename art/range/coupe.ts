@@ -3,6 +3,7 @@
 import { Press, type V, X, Y, mix, mul, plus, steps } from './press.ts';
 import { body, paint, black, dark, chrome, sides, tag } from './touring.ts';
 import { Sport, type Profile, plan, side, clamp } from './sport.ts';
+import { lining, scuttle } from './cabin.ts';
 import { cockpit } from './fittings.ts';
 
 const { sin, cos, PI, abs, min, max } = Math;
@@ -88,7 +89,7 @@ export class Coupe extends Sport {
     }
     const cap = (u: number, v: number) => this.roof(u, v);
     p.skin(body, paint, steps(n, -1, 1), m, cap, Y, plan);
-    p.skin('interior', black, steps(8, -1, 1), 5, (u, v) => plus(cap(u, v), Y, -.019), mul(Y, -1));
+    lining(p, c.cabin, steps(8, -1, 1), (u, v) => plus(cap(u, v), Y, -.019));
     for (const s of sides) {
       type Edge = (t: number) => number;
       const a: Edge = t => this.post(-1, t), b: Edge = t => this.post(1, t);
@@ -117,8 +118,8 @@ export class Coupe extends Sport {
       }
     }
     // A closed scuttle, including when the bonnet is hanging from its hinges.
-    p.skin(body, black, steps(12, -1, 1), 1, (u, v) => mix(this.lid(u, 1),
-      [u * .623, this.spec.eye[1] - .241, this.spec.eye[2] - .66], v), Y);
+    scuttle(p, c.cabin, 12, (u, v) => mix(this.lid(u, 1),
+      [u * .623, this.spec.eye[1] - .241, this.spec.eye[2] - .66], v));
     for (const [a, b] of [[this.front, c.screen], [c.heel, this.rear]]) {
       const h = min(c.waist(a), c.waist(b)) - .095;
       p.box(body, 'underbody', [0, (c.base + h) / 2, (a + b) / 2], [1.06, h - c.base, b - a], 0, undefined, undefined, .52);
@@ -163,7 +164,7 @@ export class Coupe extends Sport {
   }
   async cabin(p: Press, suffix: string) {
     const { spec, c } = this, kit = new Press(p.lod), lift = spec.eye[1] - 1.075, shift = spec.eye[2] - .13;
-    await cockpit(kit, suffix, lift);
+    await cockpit(kit, suffix, lift, c.cabin);
     for (const [name, node] of kit.nodes) {
       node.translation[2] += shift;
       // Tuck the feet up into the footwell. Keep the reach, hands, shoulders and dial pivots together.
@@ -174,6 +175,7 @@ export class Coupe extends Sport {
         if (name === 'cage' || name === 'interior') {
           const high = clamp((y - c.waist(z)) / .32);
           const width = min(.716, this.rimWidth(z) - .037) * (1 - high) + (c.crown - .032) * high;
+          if (name === 'cage' && c.cabin?.post && z < shift + .51) continue;
           if (abs(x) > width && abs(x) > .564) xyz[i] = Math.sign(x) * max(width, .564) - node.translation[0];
           if (name === 'cage') {
             if (z > .52 + shift) xyz[i + 2] -= .32 * (z - .52 - shift);

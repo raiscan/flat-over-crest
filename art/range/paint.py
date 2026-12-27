@@ -27,6 +27,10 @@ speed = quick.get(car['id'], 300 if electric else 240)
 materials['needles']['needle_speed']['full_value'] = speed
 if electric:
     materials['needles']['needle_rpm'].update(zero_angle=-math.pi * .75, full_angle=-math.pi * 1.5, full_value=1)
+cabin = car.get('cabin')
+if cabin:
+    import cabin_paint
+    cabin_paint.trim(here, materials, cabin)
 # The cabin kit's raised lettering belongs to its own car.
 del materials['paint']['textures']['normal']
 rim = materials['rim']
@@ -60,41 +64,45 @@ if car['id'] in ('curvy', 'feedbag'):
     lamp = materials['lamp_drive']
     lamp['base'] = [.98, .641, .021] if car['id'] == 'curvy' else [1, .535, .012]
     lamp['emissive'] = lamp['base']
-materials['cage']['base'] = [.7, .7, .68]
+if not cabin:
+    materials['cage']['base'] = [.7, .7, .68]
 materials['plate'] = dict(textures=dict(color='dash_col.webp'), roughness=.48)
 (here / 'materials.json').write_text(json.dumps(materials, indent=1))
 panel = Image.new('RGB', (1024, 1024), '#17191c')
-# Paint the red sector for the works motor. The game moves it down when the road motor is in.
-if electric:
-    panel.paste(clocks.face(384, 200, 25, 4, labels=['100', '75', '50', '25', '0', '25', '50', '75', '100'], title=car['maker'],
-                            unit='POWER %', numsize=.127, zone=[(0, 99, (44, 184, 146)), (101, 200, (255, 146, 38))]), (0, 0))
-else:
-    panel.paste(clocks.face(384, top, 1, 3, title=car['maker'], unit='x 1000', red=redline, zone=[(redline, top, (210, 50, 22))]), (0, 0))
 # The figures need room at the top of the dial: few numbers, a line every 10. On the small scale every 5.
 step, between = {140: (20, 3), 240: (40, 3), 280: (40, 3), 300: (50, 4)}[speed]
-panel.paste(clocks.face(384, speed, step, between, title=car['maker'], unit='km/h', numsize=.12), (384, 0))
-panel.paste(clocks.face(256, 8, 2, 1, unit='PACK' if electric else 'OIL'), (768, 0))
-panel.paste(clocks.face(256, 120, 30, 2, unit='MOTOR' if electric else 'WATER'), (768, 256))
 d = ImageDraw.Draw(panel)
 for y, background in [(394, '#ebece7'), (519, '#ffbd27')]:
     d.rounded_rectangle((10, y, 466, y + 100), fill=background, radius=5)
     d.text((238, y + 48), car['plate'], font=clocks.font(clocks.CB, 90), fill='#181a1b', anchor='mm')
     for x in [25, 450]:
         d.ellipse((x - 4, y + 46, x + 4, y + 54), '#2a2522')
-for y, fraction in [(128, .64), (384, .715)]:
-    angle = (fraction - .5) * 1.5 * math.pi
-    d.line([896, y, 896 + math.sin(angle) * 103, y - math.cos(angle) * 103], fill='#ee5926', width=6)
-    d.ellipse((882, y - 14, 910, y + 14), '#333539')
-d.text((245, 682), 'DRIVE    FAN    LAMPS    HEAT    WASH' if electric else 'PUMP    FAN    LAMPS    HEAT    WASH', font=clocks.font(clocks.CB, 29), fill='#f3eee5', anchor='mm')
-d.text((245, 785), car['name'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 47), fill='#f3eee5', anchor='mm')
 for i, colour in enumerate(['#0d0d0e', '#e8dab6', '#ec4321', '#f27018', '#eeeee8', '#5c5c60', '#1c1c1e', '#289646']):
     d.rectangle((i * 64, 960, i * 64 + 63, 1023), fill=colour)
-d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
-# The old six-letter marks run right to the edge of the hub. Leave the ends of longer ones clear of the curve.
-hub = clocks.font('FiraSansCondensed-ExtraBoldItalic', 74)
-if len(car['maker']) > 6 and car['id'] != 'brolly':  # retain the first Tuppence panel
-    hub = clocks.font('FiraSansCondensed-ExtraBoldItalic', min(74, int(74 * 220 / hub.getlength(car['maker']))))
-d.text((896, 888), car['maker'], font=hub, fill='#fcefe1', anchor='mm')
+if cabin:
+    cabin_paint.print_panel(panel, cabin['clocks'], car['maker'], top, speed, step, between, redline, electric)
+else:
+    # Paint the red sector for the works motor. The game moves it down when the road motor is in.
+    if electric:
+        panel.paste(clocks.face(384, 200, 25, 4, labels=['100', '75', '50', '25', '0', '25', '50', '75', '100'], title=car['maker'],
+                                unit='POWER %', numsize=.127, zone=[(0, 99, (44, 184, 146)), (101, 200, (255, 146, 38))]), (0, 0))
+    else:
+        panel.paste(clocks.face(384, top, 1, 3, title=car['maker'], unit='x 1000', red=redline, zone=[(redline, top, (210, 50, 22))]), (0, 0))
+    panel.paste(clocks.face(384, speed, step, between, title=car['maker'], unit='km/h', numsize=.12), (384, 0))
+    panel.paste(clocks.face(256, 8, 2, 1, unit='PACK' if electric else 'OIL'), (768, 0))
+    panel.paste(clocks.face(256, 120, 30, 2, unit='MOTOR' if electric else 'WATER'), (768, 256))
+    for y, fraction in [(128, .64), (384, .715)]:
+        angle = (fraction - .5) * 1.5 * math.pi
+        d.line([896, y, 896 + math.sin(angle) * 103, y - math.cos(angle) * 103], fill='#ee5926', width=6)
+        d.ellipse((882, y - 14, 910, y + 14), '#333539')
+    d.text((245, 682), 'DRIVE    FAN    LAMPS    HEAT    WASH' if electric else 'PUMP    FAN    LAMPS    HEAT    WASH', font=clocks.font(clocks.CB, 29), fill='#f3eee5', anchor='mm')
+    d.text((245, 785), car['name'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 47), fill='#f3eee5', anchor='mm')
+    d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
+    # The old six-letter marks run right to the edge of the hub. Leave the ends of longer ones clear of the curve.
+    hub = clocks.font('FiraSansCondensed-ExtraBoldItalic', 74)
+    if len(car['maker']) > 6 and car['id'] != 'brolly':  # retain the first Tuppence panel
+        hub = clocks.font('FiraSansCondensed-ExtraBoldItalic', min(74, int(74 * 220 / hub.getlength(car['maker']))))
+    d.text((896, 888), car['maker'], font=hub, fill='#fcefe1', anchor='mm')
 # The enamel on the dealer's wall, with a little paint to spare at the edges.
 special = car.get('open', False)
 if special:
