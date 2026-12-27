@@ -1,9 +1,50 @@
 /** Honcho Curvy. A tall windscreen, deep rubber corners and a separately latched rear window. */
+import { dye } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 
-const { sin, PI, max } = Math, spareAt: V = [0, .864, 2.175];
+const { sin, cos, PI, max } = Math, spareAt: V = [0, .864, 2.175];
 await make({
+  cabin: {
+    colours: {
+      pad: '#393a3d', fascia: '#a1292b', edge: '#f4cb8d', roof: '#b5a693', seat: '#7b212e', side: '#443c36',
+      rim: '#393938', glove: '#b13525', stitch: '#ffe6b7', suit: '#a33622', belt: '#fcb43c',
+    },
+    wheel: { radius: .184, grip: .018, spokes: [9, 171, 206, 334], hub: .063, boss: [.155, .106] },
+    clocks: { revs: [.401, .864, -.398, .046], speed: [.289, .866, -.396, .055], ink: '#beffdf', ground: '#151c1a',
+      needle: '#fb5c15', trip: 'bars', ring: false, counterInk: '#c3f6c9', gauges: ['fuel', 'water'] },
+    mirror: [.038, 1.231, -.403], roof: [.028, 1.311, -.342], width: .208, outlets: .291, pull: true, card: [.765, .779], head: 1.122,
+    board(c) {
+      // A high binnacle with the picnic tray scooped out of the passenger half.
+      c.shelf([[-.74, .828, -.44], [-.322, .836, -.46], [-.229, .803, -.445], [.081, .804, -.452],
+        [.181, .931, -.444], [.313, .958, -.448], [.462, .939, -.449], [.573, .821, -.415], [.737, .821, -.414]],
+        .492, 'pad', 'side', .034);
+      c.pad([.33, .854, -.462], [.41, .167, .09], 'pad', .031, true);
+      c.clock('speed', 0); c.clock('rpm', 0);
+    },
+    details(c) {
+      const { p } = c;
+      c.dial([.197, .844, -.389], .025, [768, 0, 256], 0);
+      c.dial([.479, .842, -.386], .025, [768, 256, 256], 0);
+      c.pad([-.103, .788, -.431], [.351, .025, .184], 'fascia', .011);
+      c.pad([-.103, .809, -.344], [.352, .025, .013], 'side', .006);
+      c.trip([.002, .851, -.425], .127, 0);
+      c.vent([.625, .801, -.364], .093, .069, 4);
+      // A tartan flask. The cup screws over the neck.
+      const foot: V = [-.131, .793, -.447];
+      const band = (a: number, b: number, r: number, ink: number) =>
+        p.lathe('interior', 'interior', foot, Y, [[a, r], [b, r], [b, .0001]], 18, dye(ink));
+      band(0, .108, .039, 1);
+      for (const h of [.024, .054, .084]) band(h, h + .005, .0396, 2);
+      for (let i = 0; i < 12; i++) {
+        const a = PI * i / 6;
+        p.skin('interior', 'interior', [a, a + .109], [.005, .103], (u, y) =>
+          plus(foot, [.04 * sin(u), y, .04 * cos(u)]), [sin(a), 0, cos(a)], dye(2));
+      }
+      band(.098, .111, .041, 4); band(.11, .141, .033, 2);
+      band(.128, .133, .0334, 4);
+    },
+  },
   id: 'curvy', nose: -2.136, screen: -.831, brow: -.321, peak: 1.75, tail: 2.035,
   waist: z => 1.036 + .024 * z - .112 * max(0, -z - 1.085) ** 2 + .043 * max(0, z - .905) ** 2,
   roof: z => 1.603 - .025 * (z - .686) ** 2, crown: .672, pillar: [.154, .132],

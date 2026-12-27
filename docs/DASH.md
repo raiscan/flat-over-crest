@@ -32,7 +32,8 @@ are painted on the model. Its shader can bring the red band down for an earlier 
 The HUD can change the whole scale.
 
 `installCar` gives the HUD the engine and gearbox actually fitted. The last number is
-the first whole thousand above the limit. The red band starts 600 rpm below the limit.
+the first whole thousand above the limit. In Privateer the red band starts at the fitted limit, including any extra revs from balancing.
+In the other races it starts 600 rpm earlier.
 The lamp comes on at the gearbox's change point if there is another gear to take.
 The electric car shows mechanical kilowatts at the driven wheels. Torque times angular
 speed gives zero at rest, even with the pedal down. Charging reads below zero. The

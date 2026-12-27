@@ -4,8 +4,8 @@
  */
 
 import { ROW, sold } from '../shared/prizes.ts';
-import { instead, isCircuit, mayRace } from '../shared/rwc.ts';
-import { CAR_SPEC, metalOf, type CarId, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
+import { CAR_SPEC, SHED, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -30,10 +30,12 @@ import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } fro
 import { ROUTE_CSS } from './route.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
+import { inShed } from '../shared/shed.ts';
+import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
-import { TRACKS_CSS, TracksScreen } from './tracks.ts';
+import { TRACKS_CSS, TracksScreen, heatPlan } from './tracks.ts';
 import { TOUCH_CSS, TouchPad } from './touch.ts';
 import { TWO_CSS, TwoScreen } from './two.ts';
 
@@ -65,7 +67,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + SHED_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -85,6 +87,9 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const toastEl = h('div', 'foc-toast');
   let toastTimer = 0;
 
+  let normal: CarId = host.shed?.last ?? 'vesper', parked: ShedCar | null = null;
+  let letters = '', arrows = '';
+  let uncover: Uncover | null = null;
   let plan: Plan | null = null, considered: StageSpec | null = null, insisted: TyreId | null = null;
   const ctx: Ctx = {
     host, root, device: 'keyboard', signs: 'letters',
@@ -103,6 +108,10 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const next: Settings = structuredClone(cur);
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
+      if (!parked && next.car !== cur.car && !host.two?.view().me) {
+        if (!inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
+        if (inShed(next.car)) host.shed?.remember(normal);
+      }
       host.setSettings(next);
       hud.choose(next);
     },
@@ -115,19 +124,21 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     look: () => look(),
     racing: () => stack.includes('pause'),
     // on the way to a road only those that may go there; in the garage all of them
-    cars: () => (host.career.away ? host.career.cars() : stack.includes('ready') && plan ? garage().filter(id => mayRace(id, plan!.spec, doors())) : garage()),
+    cars: kind => { const to = ctx.bound() ?? kind; return host.career.away ? host.career.cars() : to && to !== 'any' ? garage().filter(id => mayGo(id, to, doors())) : garage(); },
+    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? kindOf(plan.spec) : stack.includes('two') ? 'any' : null),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
     arriving: true,
   };
-  const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 }), driven: { cross?: CarId; rally?: CarId } = {};
-  const garage = () => ROW.filter(id => !CAR_SPEC[id].soon && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')); // the old banger comes with the career; at the table of two there is every car
+  const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 });
+  const garage = () => ROW.filter(id => !CAR_SPEC[id].soon && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
   const look = (fresh = false) => { if (!ctx.arriving) reader.look(current, fresh); };
   const hud = new Hud(ctx);
+  let trick: TrickSign | undefined;
   const pad = new TouchPad(ctx, { pause: () => { if (screen === 'drive') { host.sound('select'); show('pause'); } } });
   const backdrop = new Backdrop();
   for (const el of [backdrop.el, backdrop.dip, hud.el, pad.el, layer, backdrop.line, toastEl]) root.appendChild(el);
@@ -140,7 +151,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { plan = next; const now = host.getSettings().car, kind = isCircuit(next.spec) ? 'cross' : 'rally', other = kind === 'cross' ? 'rally' : 'cross'; const fits = mayRace(now, next.spec, doors()), car = next.car ?? (fits ? now : instead(driven[kind], next.spec, doors())); if (!fits) driven[other] = now; else driven[kind] = car; if (car !== now) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => { plan = next; const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors())); if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
@@ -168,6 +179,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
       case 'garage': return new GarageScreen(ctx);
+      case 'shed': return new ShedScreen(ctx);
       case 'setup': return new SetupScreen(ctx);
       case 'stickers': return new StickersScreen(ctx);
       case 'shop': return new ShopScreen(ctx);
@@ -203,6 +215,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   }
 
   function show(next: UIScreen): void {
+    arrows = letters = '';
+    // No machine in either career's save, even as the car that was left outside.
+    const car = ctx.settings().car;
+    if (inShed(car) && (next === 'rwc' || next === 'rxwc' || next === 'shop' || next === 'career' || next === 'privateer')) {
+      parked = car; ctx.change(s => { s.car = host.purse.has(`car:${normal}`) ? normal : 'vesper'; });
+    }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
     if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
@@ -214,8 +232,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       el.classList.remove('is-in'); el.classList.add('is-out');
       setTimeout(() => { if (current?.el !== el) el.remove(); }, 240);
     }
+    // Let the shop put a borrowed colour back on the car that tried it.
+    if (parked && (next === 'cups' || next === 'race' || next === 'menu' || next === 'present')) {
+      if (host.career.away) host.career.leave();
+      const id = parked; if (host.purse.has(`car:${id}`)) ctx.change(s => { s.car = id; }); parked = null;
+    }
     screen = next;
-    current = next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
+    current = next === 'results' && uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
+    uncover = null;
     if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(race.spec.name, stageTime(lastTime));
     if (current) {
       const el = current.el;
@@ -260,7 +284,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     if (device !== 'touch') pad.state.active = false;
     toggle(root, 'touching', screen === 'drive' && device === 'touch');
     current?.refresh?.();
-    hud.drawPrompts();
+    hud.drawPrompts(); trick?.device();
     if (screen === 'drive') hud.measure();
   }
   root.classList.add('dev-' + ctx.device);
@@ -294,6 +318,15 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   root.addEventListener('click', onChoice, true);
   root.addEventListener('pointerover', onChoice, true);
 
+  // The last letter belongs to the word, even when P would also take a machine out.
+  const cheats = () => host.shed && !parked && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen) ? current : null;
+  const type = (e: KeyboardEvent) => {
+    const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';
+    const id = SHED.find(c => letters.endsWith(PASSWORD[c]));
+    if (id) { e.preventDefault(); e.stopImmediatePropagation(); letters = ''; page.cheat(id); look(); }
+  };
+  window.addEventListener('keydown', type);
   // the host may already have asked for another screen while the fonts were on their way
   const ready = Promise.race([loadFonts(), new Promise<void>(done => setTimeout(done, 5000))]).then(() => /* a letter that comes late is no reason to wait at the door */ { if (!disposed) { if (!current) show('title'); resize(); } });
 
@@ -307,14 +340,26 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       gesture();
       if (device) setDevice(device);
       if (screen === 'drive') { if (input === 'start') { host.sound('select'); show('pause'); } return; }
+      const page = cheats();
+      if (page) {
+        arrows = (arrows + (input === 'up' ? 'u' : input === 'down' ? 'd' : '-')).slice(-8);
+        if (arrows === 'uudduudd') { arrows = ''; page.cheat('all'); look(); return; }
+      }
       current?.nav(input); look();
     },
     setDevice,
 
     go(next: UIScreen, data?: { spec: StageSpec; against?: string } | ResultsData | Reward) {
-      stack.length = 0; if (next === 'ready') stack.push(plan?.from ?? 'stages');
+      stack.length = 0;
+      if (next === 'stages' || next === 'random') stack.push('race');
+      if (next === 'ready') {
+        const d = results.data;
+        if (d?.shed && d.standing) prepare(heatPlan(ctx, d.spec));
+        else if (d?.shed && plan?.spec.id !== d.spec.id) prepare(drive(d.spec));
+        stack.push(plan?.from ?? (plan?.spec.id.startsWith('random-') ? 'random' : 'stages'));
+      }
       if (next === 'loading' && data) { const { spec, against } = data as { spec: StageSpec; against?: string }; loading.begin(spec, against); }
-      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);
     },
@@ -329,9 +374,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     indoors(on) { backdrop.indoors(on); },
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
-    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info); },
+    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
+      trick?.remove(); const car = info.dials?.car ?? host.getSettings().car;
+      trick = inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
+    },
 
-    hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') hud.frame(frame); },
+    hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); } },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },
@@ -339,10 +387,13 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     settingsChanged() { hud.choose(host.getSettings()); current?.enter?.(); },
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
     twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
+    shedChanged() { if (current instanceof ShedScreen) current.update(); else if (current instanceof GarageScreen) current.enter(); },
+    found(id) { ctx.toast('Yours now  ·  ' + CAR_SPEC[id].name); toastEl.appendChild(trickPic(id)); },
     toast: ctx.toast,
 
     dispose() {
-      disposed = true;
+      disposed = true; if (current instanceof Uncover) current.leave();
+      window.removeEventListener('keydown', type);
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       root.removeEventListener('pointerenter', onEnter, true);

@@ -13,14 +13,39 @@ export class CarRays {
     if (low > 0.1) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { // wheels, if the shape has none: a rim of ten sides and the outer face
       const [r, wide] = sz > 0 && spec.rear || [spec.radius, spec.tyre], x0 = sx * (spec.track / 2 - wide), x1 = sx * (spec.track / 2 + wide), z = sz * spec.wheelbase / 2, N = 10, P = (i: number) => [Math.cos(i / N * 2 * Math.PI) * r + r, Math.sin(i / N * 2 * Math.PI) * r + z];
       for (let i = 0; i < N; i++) { const [y0, z0] = P(i), [y1, z1] = P(i + 1), a = [x0, y0, z0], b = [x1, y0, z0], c = [x1, y1, z1], d = [x0, y1, z1], o = [x1, r, z]; list.push(...(sx > 0 ? [...a, ...b, ...c, ...a, ...c, ...d, ...o, ...c, ...b] : [...a, ...c, ...b, ...a, ...d, ...c, ...o, ...b, ...c])); } }
-    const n = list.length / 9; this.extra = n - body; const box = (ids: number[]) => { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const t of ids) for (let v = 0; v < 3; v++) for (let k = 0; k < 3; k++) { const x = list[t * 9 + v * 3 + k]; lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); } return { lo, hi }; };
-    const mid = (t: number, k: number) => (list[t * 9 + k] + list[t * 9 + 3 + k] + list[t * 9 + 6 + k]) / 3, area = (b: { lo: number[]; hi: number[] }) => { const [x, y, z] = [0, 1, 2].map(k => b.hi[k] - b.lo[k]); return x * y + y * z + z * x; };
+    const n = list.length / 9; this.extra = n - body;
+    const mid = (t: number, k: number) => (list[t * 9 + k] + list[t * 9 + 3 + k] + list[t * 9 + 6 + k]) / 3;
+    // Each cut tries the same triangles again. Grow one box from each end of
+    // the sorted list and remember the cost, without copying the lists at every cut.
+    const left = new Float64Array(n), right = new Float64Array(n);
+    const bounds = (ids: number[], costs?: Float64Array, backwards = false) => {
+      let x = 1e9, y = 1e9, z = 1e9, X = -1e9, Y = -1e9, Z = -1e9, area = 0;
+      for (let i = 0; i < ids.length; i++) {
+        const at = ids[backwards ? ids.length - i - 1 : i] * 9;
+        for (let j = at; j < at + 9; j += 3) {
+          x = Math.min(x, list[j]); y = Math.min(y, list[j+1]); z = Math.min(z, list[j+2]);
+          X = Math.max(X, list[j]); Y = Math.max(Y, list[j+1]); Z = Math.max(Z, list[j+2]);
+        }
+        const a = X - x, b = Y - y, c = Z - z; area = a * b + b * c + c * a;
+        if (costs) costs[i] = area * (i + 1);
+      }
+      return { x, y, z, X, Y, Z, area };
+    };
     const nodes: number[][] = []; this.order = [];
     const grow = (ids: number[]) => {
-      const at = nodes.length, b = box(ids); nodes.push([...b.lo, 0, ...b.hi, 0]);
-      let best = ids.length > 3 ? area(b) * ids.length : -1, cut: [number[], number[]] | null = null;
-      if (ids.length > 3) for (let k = 0; k < 3; k++) { const s = [...ids].sort((p, q) => mid(p, k) - mid(q, k)); for (let i = 1; i < 12; i++) { const c = Math.round(s.length * i / 12); if (c < 1 || c >= s.length) continue; const A = s.slice(0, c), B = s.slice(c), cost = area(box(A)) * A.length + area(box(B)) * B.length; if (cost < best || (!cut && ids.length > 6)) { best = cost; cut = [A, B]; } } }
-      if (cut) { grow(cut[0]); grow(cut[1]); } else if (ids.length > 7) { const h = ids.length >> 1; grow(ids.slice(0, h)); grow(ids.slice(h)); } else { nodes[at][7] = this.order.length * 8 + ids.length; this.order.push(...ids); }
+      const at = nodes.length, b = bounds(ids); nodes.push([b.x, b.y, b.z, 0, b.X, b.Y, b.Z, 0]);
+      let best = b.area * ids.length, order = ids, cut = 0;
+      if (ids.length > 3) for (let k = 0; k < 3; k++) {
+        const s = [...ids].sort((p, q) => mid(p, k) - mid(q, k));
+        bounds(s, left); bounds(s, right, true);
+        for (let i = 1; i < 12; i++) {
+          const c = Math.round(s.length * i / 12); if (c < 1 || c >= s.length) continue;
+          const cost = left[c - 1] + right[s.length - c - 1];
+          if (cost < best || (!cut && ids.length > 6)) { best = cost; order = s; cut = c; }
+        }
+      }
+      if (cut) { grow(order.slice(0, cut)); grow(order.slice(cut)); }
+      else { nodes[at][7] = this.order.length * 8 + ids.length; this.order.push(...ids); }
       nodes[at][3] = nodes.length;
     };
     grow(Array.from({ length: n }, (_, i) => i)); this.nodes = nodes.length; this.first = nodes.length * 2; this.colorAt = this.first + n * 3; const texels = this.colorAt + n, rows = Math.ceil(texels / 512); this.data = new Float32Array(512 * rows * 4);

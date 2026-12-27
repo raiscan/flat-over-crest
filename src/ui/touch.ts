@@ -44,6 +44,7 @@ export const TOUCH_CSS = css`
 export class TouchPad {
   readonly el: HTMLElement;
   readonly state: TouchControls = { active: false, steer: 0, throttle: 0, brake: 0, handbrake: 0, horn: false };
+  readonly horn: HTMLElement;
   private knob: HTMLElement;
   private steerEl: HTMLElement;
   private steerId = -1;
@@ -52,7 +53,7 @@ export class TouchPad {
     this.knob = h('div', 'knob', icon('left'), icon('right'));
     this.steerEl = h('div', 'steer', h('div', 'track', this.knob));
     const go = h('div', 'pedal go', 'Go'), stop = h('div', 'pedal stop', 'Brake');
-    const hb = h('div', 'round hb', 'Hand brake'), horn = h('div', 'round hn', icon('horn'));
+    const hb = h('div', 'round hb', 'Hand brake'), horn = this.horn = h('div', 'round hn', icon('horn'));
     const cam = h('div', 'round mini m0', icon('camera')), reset = h('div', 'round mini m1', icon('reset')), pause = h('div', 'round mini', icon('pause'));
     this.el = h('div', 'foc-touch', this.steerEl, go, stop, hb, horn, cam, reset, pause);
 
@@ -65,7 +66,7 @@ export class TouchPad {
     hold(go, v => { this.state.throttle = v; });
     hold(stop, v => { this.state.brake = v; });
     hold(hb, v => { this.state.handbrake = v; });
-    hold(horn, v => { this.state.horn = v > 0; });
+    hold(horn, v => { if (v) this.state.hornTap = true; this.state.horn = v > 0; });
     const tap = (el: HTMLElement, act: () => void) => el.addEventListener('pointerdown', e => {
       e.preventDefault(); toggle(el, 'on', true); setTimeout(() => toggle(el, 'on', false), 160); act();
     });
@@ -96,7 +97,7 @@ export class TouchPad {
     st.addEventListener('pointerup', end); st.addEventListener('pointercancel', end);
   }
   release(): void {
-    this.state.steer = 0; this.state.throttle = 0; this.state.brake = 0; this.state.handbrake = 0; this.state.horn = false; this.steerId = -1;
+    this.state.steer = 0; this.state.throttle = 0; this.state.brake = 0; this.state.handbrake = 0; this.state.horn = this.state.hornTap = false; this.steerId = -1;
     this.knob.style.transform = '';
   }
 }

@@ -3,6 +3,7 @@
  *   bun tools/tour.ts --out shots/tour --stages glen-1,col-1 --at 0.12,0.45,0.8 [--car vesper] [--cam chase] [--warm 2.5] [--size 1600x900] [--scale 0.9] [--set '{"metal":1}'] [--hud] [--single]
  * --at below 1 = share of the stage, otherwise metres. Writes <out>-<stage>-<n>.jpg and one sheet <out>.jpg (not with --single).
  */
+import { SHED } from '../src/contracts.ts';
 import { dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { launch, MONTAGE, openPage, until } from './browser.ts';
@@ -20,6 +21,7 @@ try {
     localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 0, cups: {}, things: ['car:' + settings.car], fresh: [], given: 9999 })); // a car that is not the player's own would be swapped for another
   }, settings);
   await page.goto(`http://127.0.0.1:${opt('port', '5199')}/`); await until(page, () => (window as any).game?.state.ready);
+  if (SHED.includes(settings.car)) await page.evaluate(id => { window.game!.shed.open(id); window.game!.settings({ car: id }); }, settings.car);
   for (const id of list) {
     const t0 = performance.now(); await page.evaluate(id => { (window as any).film.hold(false); return (window as any).game.start(id); }, id); await until(page, () => { const s = (window as any).game.state; return s.ready && s.screen === 'drive'; });
     await page.evaluate(() => (window as any).film.hold(true)); await page.waitForFunction(() => (window as any).film.waiting() > 0, null, { polling: 10 }); /* else the first steps would do nothing */ const load = performance.now() - t0; let n = 0; const said: string[] = [];

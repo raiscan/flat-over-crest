@@ -1,4 +1,4 @@
-import type { Ground, LookId, RivalFrame, StageData, VehicleState } from '../../contracts.ts';
+import type { Ground, LookId, RivalFrame, SimEvent, StageData, VehicleState } from '../../contracts.ts';
 import { fetchImage } from '../../shared/files.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Device, Mesh, Tex } from '../gl.ts';
@@ -16,6 +16,16 @@ import { AIRS } from '../places.ts';
 import { propSurface } from './material.ts';
 import { POSE_STRIDE, POSE_WIDTH, writePose, inHand } from './pose.ts';
 
+/** A row of happy customers, just as the pizza comes down. */
+function cheer(people: Spectator[], events: readonly SimEvent[]) {
+  for (const e of events) {
+    if (e.type !== 'trick' || e.what !== 'delivered') continue;
+    for (const p of people) if (!p.escaping && (e.pos[0] - p.x) ** 2 + (e.pos[2] - p.z) ** 2 < 22) {
+      p.look = 1; p.jump = .022 - .22 * p.phase;
+    }
+  }
+}
+
 /** the things on this stage, for whoever knocks them over (src/gfx/loose.ts) */
 export interface Site {
   props: readonly PropInstance[]; people: readonly Spectator[]; /** the models as they came, until somebody has taken what they need */ catalog: ReadonlyMap<string, Node> | null; snowy: boolean; atlas: Tex;
@@ -25,7 +35,7 @@ export interface Site {
 export interface Props extends Drawable {
   readonly site: Site | null;
   load(stage: StageData, ground: Ground, progress: (done: number) => void): Promise<void>;
-  update(dt: number, time: number, car: VehicleState | null, horn?: boolean, other?: RivalFrame | null): void;
+  update(dt: number, time: number, car: VehicleState | null, horn?: boolean, other?: RivalFrame | null, events?: readonly SimEvent[]): void;
 }
 
 interface Instance extends PropInstance {
@@ -276,9 +286,11 @@ export function createProps(r: Renderer): Props {
       }
     },
 
-    update(dt, time, own, ownHorn, other) {
+    update(dt, time, own, ownHorn, other, events) {
       if (!state || !state.people.length) return;
       const s = state, eye = r.view.pos;
+      if (events?.length) cheer(s.people, events);
+      if (other?.events.length) cheer(s.people, other.events);
       const poseRange = PEOPLE_RANGE * Math.min(2, r.view.zoom) + 19;
       let upload = false;
       for (let i = 0; i < s.people.length; i++) {

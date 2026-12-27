@@ -44,6 +44,14 @@ describe('the table', () => {
     expect(realAt({ ...host.table, by: undefined } as unknown as Table)).toBe(false); // a table that was started before
     for (const [real, fine] of [[undefined, true], [true, true], [false, true], ['yes', false], [1, false]] as const) expect(proper({ t: 'entry', entry: { ...entry, real } })).toBe(fine);
   });
+  test('the two cars of a race are settled when it starts, whatever is picked or comes back later', () => {
+    const { host } = table(), like = (car: Entry['car'], real: boolean): Entry => ({ ...entry, car, real }), cars = () => host.table.cars!.map(c => [c.car, c.real]);
+    host.enter('a', like('vesper', false)); host.enter('b', like('tarn', false)); expect(host.table.cars).toBeNull(); host.hear(0, { t: 'stage', spec: STAGES[1] });
+    const both = () => { host.hear(0, { t: 'ready', on: true }); host.hear(1, { t: 'ready', on: true }); }; both(); expect(host.table.phase).toBe('loading');
+    host.lost(0); host.enter('a', like('piggyback', true)); host.hear(1, { t: 'entry', entry: like('royal', true) }); expect(host.table.seats[0]!.entry.car).toBe('piggyback');
+    expect(cars()).toEqual([['vesper', false], ['tarn', false]]); expect(realAt(host.table, host.table.cars!)).toBe(false); expect(realAt(host.table)).toBe(true);
+    host.hear(0, { t: 'out', race: 1 }); both(); expect(cars()).toEqual([['piggyback', true], ['royal', true]]);
+  });
   test('giving up and lost lines never leave anybody waiting', () => {
     const t = table(), { host } = t, both = () => { host.enter('a', entry); host.enter('b', entry); host.hear(0, { t: 'stage', spec: STAGES[1] }); host.hear(0, { t: 'ready', on: true }); host.hear(1, { t: 'ready', on: true }); };
     both(); host.hear(1, { t: 'out', race: 1 }); expect(host.table.phase).toBe('lobby'); // while loading: back for both

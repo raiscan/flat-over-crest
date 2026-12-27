@@ -1,4 +1,5 @@
 /** A folded steel box with broad lockers either side, built for a day out by the sea. */
+import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { sides, body, lamps, dark, black, chrome, paint } from './touring.ts';
 import { openCar, lamp, plan, end, side, screen, plate, rail, front, spare } from './open.ts';
@@ -6,7 +7,45 @@ import { openCar, lamp, plan, end, side, screen, plate, rail, front, spare } fro
 const { sin, cos, PI } = Math, axle = 1.0175, nose = -1.512, tail = 1.581;
 const head: V = [.566, .726, nose - .042], brake: V = [.578, .558, tail + .036];
 await openCar({
-  id: 'brolly', tracks: [1.265, 1.215], spokes: 5, scale: .975, dash: 1.215, head, brake,
+  cabin: {
+    colours: {
+      pad: '#2c595d', fascia: '#e79c21', edge: '#fff2c7', roof: '#ddd1a6', seat: '#16838b', side: '#13515f',
+      rim: '#fff1ca', glove: '#108292', stitch: '#fff6d7', suit: '#ebe1c4', belt: '#ffc12e',
+    },
+    wheel: { radius: .18, grip: .013, spokes: [-18, 198], hub: .047, metal: true, depth: -.215 },
+    clocks: { revs: [.335, .867, -.397, .036], speed: [.017, .843, -.443, .061], ink: '#173444', ground: '#ffedbe',
+      needle: '#be311e', trip: 'drums' },
+    mirror: [.071, 1.297, -.426], roof: [.058, 1.355, -.434], width: .186,
+    board(c) {
+      // An empty steel tray the full width of the tub. Only the speedometer breaks the fold.
+      c.pad([.017, .769, -.533], [1.193, .135, .117], 'fascia', .009);
+      c.clock('speed', 'edge');
+      c.clock('rpm', 'pad');
+    },
+    details(c) {
+      c.pad([.017, .834, -.473], [1.198, .022, .042], 'edge', .011);
+      c.pad([.017, .711, -.424], [1.193, .022, .128], 'fascia', .008);
+      c.pad([.017, .725, -.365], [1.201, .036, .014], 'edge', .006);
+      // The navigator can reach the reset. The little rev counter clips to the column.
+      c.pad([.335, .797, -.452], [.089, .13, .046], 'pad', .011, true);
+      c.trip([-.118, .792, -.449], .116, 'pad');
+      c.knob([.127, .786, -.466], .017, 'pad');
+      c.knob([.17, .786, -.466], .012, 2);
+      // Scallops on the rim of a cocktail parasol, anchored to the tray.
+      const { p } = c, foot: V = [-.131, .837, -.505], cap = 'wobble_parasol', panel = 'interior';
+      p.lathe(panel, panel, foot, Y, [[-.01, .024], [.003, .024], [.007, .004]], 16, hide('pad'));
+      p.node(cap, foot);
+      p.lathe(cap, panel, foot, Y, [[0, .003], [.079, .003], [.079, .0001]], 9, hide(2));
+      for (let i = 0; i < 10; i++) {
+        const arc = (u: number, v: number): V => {
+          const a = (u + i) * PI / 5, r = .065 * v;
+          return plus(foot, [r * cos(a), .074 - .012 * v - (.022 + .008 * sin(PI * u)) * v ** 3, r * sin(a)]);
+        };
+        p.skin(cap, panel, 4, [.01, .53, .81, 1], arc, Y, hide(i % 2 ? 'seat' : 2));
+      }
+    },
+  },
+  id: 'brolly', tracks: [1.265, 1.215], spokes: 5, scale: .975, head, brake,
   pods: [[.217, .371, -1.621]], plate: 'D 1 6 2   U M B', legend: 'ONE   LITRE',
   hull: [[nose, .655, .227, .619, .576, .771], [-1.321, .711, .17, .671, .395, .79],
     [-axle, .72, .008, .641, .395, .787], [-.687, .718, .188, .677, .467, .819],
@@ -18,7 +57,7 @@ await openCar({
   build(p) {
     const fine = !p.lod, cut = p.count(16, 10, 6), rear = 'bootlid', frame = 'rollbar';
     p.box('underbody', 'underbody', [0, .237, .032], [.879, .116, 3.025], .029);
-    p.box('interior', dark, [0, .275, .115], [1.23, .042, 1.429]);
+    p.box('interior', 'interior', [0, .275, .115], [1.23, .042, 1.429], 0, hide('pad'));
     p.box('underbody', black, [0, .469, -.913], [.823, .472, 1.115], .033);
     p.box('guard', dark, [0, .17, -1.017], [.739, .026, .889]);
     p.box(body, paint, [0, .508, -.457], [1.337, .619, .107], .019, plan);
@@ -40,7 +79,7 @@ await openCar({
     const bend = steps(cut, -1, 1);
     p.skin('bonnet', paint, bend, [nose, -1.481, -.584, -.412], bonnet, Y, plan);
     p.skin('bonnet', paint, bend, 1, (u, t) => plus(bonnet(u, nose), Y, -.098 * t), front, end(-1));
-    p.box(body, black, [0, .817, -.391], [1.253, .102, .116], .015);
+    p.box('interior', 'interior', [0, .817, -.391], [1.253, .102, .116], .015, hide('pad'));
     screen(p, [.631, .862, -.397], [.609, 1.365, -.292], 0);
     for (const s of sides) {
       const outer = mul(X, s), draw = side(s);

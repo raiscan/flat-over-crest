@@ -8,6 +8,7 @@ import { trophy } from '../glyphs.ts';
 import { PLACE_NAME } from '../format.ts';
 import type { NavInput } from '../types.ts';
 import { READ, finished, leaf, long, placeWord, pounds, say, star, type Page, type Shell } from './kit.ts';
+import { programme } from './programme.ts';
 
 /** A silhouette in metal and the lines cut into it. */
 const PLATES: Record<Cup, [string, string]> = {
@@ -93,7 +94,7 @@ export class CabinetPage implements Page {
         let day = 0; while (day + 1 < AHEAD && !book.weekend(day).cross) day++;
         const { cross, clash } = book.weekend(day);
         body.push(say('Three finals, on any of the six circuits. Every final counts.'));
-        if (cross) body.push(say(`Round ${round} · Week ${book.week + day} · ${cross.road.name}`), say(`${cross.cls.name} · ${pounds(cross.entry)} in, ${pounds((clash ? richer(cross.prizes) : cross.prizes)[0]!)} first`));
+        if (cross) body.push(say(`Round ${round} · Week ${book.week + day} · ${cross.road.name}`), say(`${cross.cls.name} · ${pounds(cross.entry)} in, ${pounds((clash ? richer(cross.prizes) : cross.prizes)[0]!)} first`), programme(book, cross.cls, book.week + day));
         action = 'See the meeting'; this.act = () => sh.go('calendar', day + '/cross');
       } else {
         const road = book.course(id), w = book.sprint;

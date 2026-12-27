@@ -5,6 +5,7 @@ import { giveArms, type Arms } from './arms.ts';
 import { dataTex } from './folded.ts';
 import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
+import { uploadSheet } from './sheets.ts';
 import { tyreSets } from './farmtyres.ts';
 import { loadGLB, type Node } from './glb.ts';
 import { FULL_VERTEX, HEAD } from './glsl.ts';
@@ -87,7 +88,11 @@ function soften(nodes: Node[]) {
 const carNodes = async (file: string) => { const nodes = await loadGLB(file); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, ''); return nodes; };
 /** where its model lies */ const homeOf = (id: CarId) => `car/${CAR_SPEC[id].like ?? id}/`;
 const carFiles = (id: CarId) => listing(homeOf(id)), lightFiles = (id: CarId) => carFiles(id).filter(f => !isFine(f)), fineFiles = (id: CarId) => carFiles(id).filter(isFine);
-const breathe = () => new Promise<void>(r => setTimeout(r, 0));
+const breathe = () => globalThis.scheduler?.yield?.() ?? new Promise<void>(r => setTimeout(r, 0));
+const sheets = { turn: breathe };
+interface Choice { look: Livery; current?(): boolean }
+/** A single colour needs no mask. Trim needs the zones, a competition car the lettering as well. */
+const sheetsFor = (id: CarId, l: Livery) => !l.plain ? 2 : CAR_SPEC[id].paint === 'colours' && l.primary === l.secondary && l.secondary === l.accent ? 0 : 1;
 const WHEELS = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
 export const MAX_MATERIALS = 40;
 
@@ -143,11 +148,12 @@ export class CarModel {
   private canvas(guest: boolean): Tex { const n = (room.small ? 2048 : 4096) / (guest ? 2 : 1); return this.g.texture({ width: n, height: n, format: 'srgb8a', levels: 0, filter: 'mip', aniso: 8, name: 'livery' }); }
   /** The same kind of car in other colours. Let go of it before the one it borrows from. */
   twin(): CarModel {
-    const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
+    const t: CarModel = Object.assign(Object.create(CarModel.prototype), this, { of: this, guest: true, supplied: 0, mask: null, decals: null, digits: null, skin: null, sheets: new Map(), fetching: null, letGo: undefined, coat: null });
     t.livery = t.canvas(true); return t;
   }
   /** resolves when the paint is on; what was only needed for painting goes at once */
-  async dry(): Promise<void> { while (this.fetching) await this.fetching; this.strip(); }
+  async dry(): Promise<void> { await this.painted(); this.strip(); }
+  async painted(): Promise<void> { while (this.fetching) await this.fetching; }
   /** brings its files near, one after the other, for when it is chosen */
   static async fetch(id: CarId): Promise<void> { for (const f of [...lightFiles(id), ...fineFiles(id)]) await fetchAhead(f).catch(() => {}); }
   /** the player's own car: under way before there is anything to draw it with */
@@ -156,53 +162,86 @@ export class CarModel {
    * In two steps: first the second level of detail in its paint, less than a third of the megabytes, which from where one stands in the garage looks the same;
    * then (`whole`) what is only seen from close by: every screw, the needles, the bumps in rubber and cloth.
    */
-  static async load(g: Device, id: CarId, guest = false): Promise<CarModel> {
-    this.expect(id); const m = new CarModel(g, id, guest); try { return await m.bring(); } catch (problem) { m.dispose(); throw problem; } // its pictures were already on the card
+  static async load(g: Device, id: CarId, guest = false, choice?: Choice): Promise<CarModel> {
+    const files = lightFiles(id); expect(files);
+    const m = new CarModel(g, id, guest);
+    try { return await m.bring(choice); }
+    catch (problem) { m.dispose(); throw problem; }
+    finally { forget(files); }
   }
-  private async bring(): Promise<CarModel> {
+  private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id), table = await fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
+    const live = !!choice || guest, check = () => { if (choice?.current && !choice.current()) throw new Error('Another car was chosen'); };
+    check();
     const [b, c, proxy] = await Promise.all([carNodes(dir + 'car_lod1.glb'), carNodes(dir + 'car_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
-    m.arms = giveArms(b, id); giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
-    m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b); for (const nodes of [b, c]) { aimMirrors(nodes, CAR_SPEC[id].eye); soften(nodes); m.lods.push(m.build(nodes, nodes === b ? 1 : 2)); } m.lods.unshift(m.lods[0]);
+    check();
+    m.arms = giveArms(b, id);
+    if (live) { await breathe(); check(); }
+    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
+    m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b);
+    for (const nodes of [b, c]) {
+      if (live) { await breathe(); check(); }
+      aimMirrors(nodes, CAR_SPEC[id].eye); soften(nodes);
+      m.lods.push(await m.build(nodes, nodes === b ? 1 : 2, live));
+    }
+    m.lods.unshift(m.lods[0]);
     if (table.paint?.metals) m.metals = table.paint.metals;
     if (CAR_SPEC[id].doors || CAR_SPEC[id].pops) { const j = await fetchJSON<{ scissor?: Record<string, { pivot: RGB; axis: RGB; angle: number; carries?: string[] }>; popup?: { node: string; rise: number; tilt: number } }>(dir + 'car.json').catch(() => null); m.popup = j?.popup ?? null; for (const [name, d] of Object.entries(j?.scissor ?? {})) for (const part of [name, ...d.carries ?? []]) m.hinges.set(part, d); }
-    m.dir = dir; await Promise.all([m.pictures(table, false), m.sources(), m.fineBumps(table)]); m.table(table); m.shape(proxy, c); m.simple = c; m.findWipers(b);
+    check(); m.dir = dir;
+    const pictures = Promise.all([m.pictures(table, false), m.sources(choice ? sheetsFor(id, choice.look) : 2, live), m.fineBumps(table)]);
+    // On a change of car match its reflection while the paint is being decoded.
+    if (live) m.shape(proxy, c);
+    await pictures; check(); m.table(table);
+    if (!live) m.shape(proxy, c);
+    m.simple = c; m.findWipers(b);
     const nd = (table as unknown as { needles?: Record<string, { zero_angle?: number; full_angle?: number; full_value?: number; zero?: number; full_scale?: number; maximum?: number }> }).needles;
     if (nd) for (const k of ['rpm', 'speed'] as const) { const q = nd['needle_' + k] ?? nd[k]; if (q) m.needles[k] = [q.zero_angle ?? q.zero ?? 0, q.full_angle ?? q.full_scale ?? -4.1, q.full_value ?? q.maximum ?? m.needles[k][2]]; }
-    forget(lightFiles(id)); if (!(guest && room.small)) m.whole = m.finish(table).catch(e => { console.warn('This car keeps its simpler shape for now', e); setTimeout(() => { if (!m.gone) m.finish(table).catch(e => { console.warn('This car stays simple', e); }); }, 5000); }); return m;
+    if (!(guest && room.small)) m.whole = m.finish(table).catch(e => { console.warn('This car keeps its simpler shape for now', e); setTimeout(() => { if (!m.gone) m.finish(table).catch(e => { console.warn('This car stays simple', e); }); }, 5000); }); return m;
   }
   /** settles when the car stands there with everything one sees from close by, or when that did not come: nobody has to wait for the second try */ whole: Promise<void> = Promise.resolve(); fine = false;
   private async finish(table: Table) {
-    expect(fineFiles(this.id), RANK.soon); let nodes: Node[] | null = null, fine: Lod | null = null, arms: Arms | null = null;
+    const files = fineFiles(this.id); expect(files, RANK.soon);
+    try { await this.details(table); } finally { forget(files); }
+  }
+  private async details(table: Table) {
+    let nodes: Node[] | null = null, fine: Lod | null = null, arms: Arms | null = null;
     if (!this.fine) { // the second try may only be for the bumps
       nodes = await carNodes(this.dir + 'car.glb'); if (this.gone) return;
-      arms = giveArms(nodes, this.id); await breathe(); enlist(this.parts, this.index, nodes); aimMirrors(nodes, CAR_SPEC[this.id].eye); await breathe(); soften(nodes); await breathe(); if (this.gone) return; fine = this.build(nodes, 0);
+      arms = giveArms(nodes, this.id); await breathe(); enlist(this.parts, this.index, nodes); aimMirrors(nodes, CAR_SPEC[this.id].eye); await breathe(); soften(nodes); await breathe(); if (this.gone) return; fine = await this.build(nodes, 0);
     }
-    const all = await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
-    if (fine) { this.lods[0] = fine; this.arms = arms; hangUp(this.parts, this.index, nodes!); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); } forget(fineFiles(this.id)); if (!all) throw new Error('some of its bumps are missing');
+    const all = !this.gone && await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
+    if (fine) { this.lods[0] = fine; this.arms = arms; hangUp(this.parts, this.index, nodes!); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); }
+    if (!all) throw new Error('some of its bumps are missing');
   }
   dispose() { this.gone = true; const g = this.g; this.strip(); if (this.of) { g.freeTexture(this.livery); return; } for (const l of new Set(this.lods)) { g.freeMesh(l.solid); g.freeMesh(l.glass); } for (const t of [this.colors, this.bumps, this.paintBumps, this.livery]) g.freeTexture(t); }
   private material(name: string) { let i = this.names.indexOf(name); if (i < 0) { i = this.names.length; this.names.push(name); } return Math.min(i, MAX_MATERIALS - 1); }
 
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
-  private build(nodes: Node[], level: number): Lod {
+  private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const own = (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5 /* a tractor, not just a car with wider tyres behind */ ? tyreSets(all.filter(n => wheel(n) >= 0), level) : [], bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
-    const make = (glass: boolean) => {
+    let since = performance.now();
+    const make = async (glass: boolean) => {
+      let checkAt = 8192;
       const belly = glass ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
       const bytes = new ArrayBuffer(Math.max(1, n) * 36), f = new Float32Array(bytes), s = new Int16Array(bytes), u = new Uint8Array(bytes), idx = new Uint32Array(t); let v = 0, k = 0;
       for (const q of sorted) {
         if (!glass && first.has(q)) { if (!sets.length) ends.push(k); sets.push(k); } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k); const part = this.index.get(q.name) ?? 0;
         for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = !own.length && p.material === 'tyre' && wheel(q) >= 0 ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ this.tread = [tyre.radius, tyre.half];
           for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
-          for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c; }
+          for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c;
+          if (live && v >= checkAt) {
+            if (performance.now() - since > 4) { await breathe(); since = performance.now(); }
+            checkAt = v + 8192;
+          }
+        }
       }
       if (!glass) { (own.length ? sets : ends).push(k); from = k; }
       for (const b of belly) { for (let i = 0; i < 8; i++) { const o = (v + i) * 36; for (let a = 0; a < 3; a++) f[(o >> 2) + a] = b[a * 2 + (i >> a & 1)]!; s[(o >> 1) + 7] = 32767; u[o + 32] = this.index.get('body') ?? 0; } for (const i of BOX) idx[k++] = v + i; v += 8; }
       return this.g.mesh({ data: [{ bytes: new Uint8Array(bytes), stride: 36, attributes: [{ name: 'position', loc: ATTR.position, size: 3, type: 'f32', offset: 0 }, { name: 'normal', loc: ATTR.normal, size: 3, type: 's16n', offset: 12 }, { name: 'uv', loc: ATTR.uv, size: 2, type: 'f32', offset: 20 }, { name: 'color', loc: ATTR.color, size: 4, type: 'u8n', offset: 28 }, { name: 'extra', loc: ATTR.extra, size: 4, type: 'u8', offset: 32 }] }], index: idx });
     };
-    const solid = make(false), glass = make(true); return { solid, glass, wheels: ends.length === 5 ? ends : [from, from, from, from, from], sets, belly: [from, solid.count - from] };
+    const solid = await make(false), glass = await make(true); return { solid, glass, wheels: ends.length === 5 ? ends : [from, from, from, from, from], sets, belly: [from, solid.count - from] };
   }
   /** the blades lie on the windscreen: they turn about its normal, upwards */
   private findWipers(nodes: Node[]) {
@@ -238,12 +277,20 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private async fineBumps(table: Table) { const file = table.paint?.textures?.normal; if (file && !(this.guest && room.small)) { this.paintBumps = await dataTex(this.g, this.dir + 'tex/' + file, { levels: 0, filter: 'mip', aniso: 8 }).catch(() => null); if (this.gone) this.g.freeTexture(this.paintBumps); } }
   /** Mask, print, digits and stickers are only needed while painting: 230 MB of graphics memory and more, so they go again half a minute after the last coat. */
   private dir = ''; private printed: ((u: number, v: number) => number) | null = null; private gone = false; private fetching: Promise<void> | null = null; private letGo: ReturnType<typeof setTimeout> | undefined; private coat: [Livery, number] | null = null;
-  private async sources() {
-    const [mask, decals, digits] = await Promise.all([this.big('livery_mask.png', false), this.big('livery_decals.webp', true, true), this.big('digits.png', false)]); this.mask = mask; this.decals = decals; this.digits = digits; if (this.gone) { this.strip(); return; }
-    if (!this.places.length) { this.places = await fetchJSON<NumberPlace[]>(this.dir + 'tex/number.json').catch(() => []); const seen = this.printed;
+  private supplied = 0;
+  private async sources(count: number, live = true) {
+    if (!count) return;
+    const plain = count === 1;
+    const [mask, decals, digits] = await Promise.all([this.big('livery_mask.png', false, false, live),
+      plain ? null : this.big('livery_decals.webp', true, true, live), plain ? null : this.big('digits.png', false)]);
+    this.mask = mask; this.decals = decals; this.digits = digits; this.supplied = count;
+    if (this.gone) { this.strip(); return; }
+    if (!plain && !this.places.length) { this.places = await fetchJSON<NumberPlace[]>(this.dir + 'tex/number.json').catch(() => []); const seen = this.printed;
       if (seen) for (const q of this.places) if (seen(q.u, q.v) < 0.5 && seen(q.u, 1 - q.v) > 0.5) { q.v = 1 - q.v; q.angle = -q.angle; } } // some tools count v from the bottom: the number belongs on its white panel
   }
-  private strip() { clearTimeout(this.letGo); for (const t of [this.mask, this.decals, this.digits, this.skin, ...this.sheets.values()]) if (t) this.g.freeTexture(t); this.mask = this.decals = this.digits = this.skin = null; this.sheets.clear(); }
+  private strip() { this.supplied = 0; clearTimeout(this.letGo); for (const t of [this.mask, this.decals, this.digits, this.skin, ...this.sheets.values()]) if (t) this.g.freeTexture(t); this.mask = this.decals = this.digits = this.skin = null; this.sheets.clear(); }
+  /** Already here for stickers. The shed can hang a sheet on these without fetching another model. */
+  get panels(): readonly Node[] { return this.simple; }
   /** the simplest shape, to find places for stickers on, and what came of it */ private simple: Node[] = []; private body: Body | null = null; private skin: Tex | null = null; private sheets = new Map<WrapId, Tex | null>();
   /** everything that is stuck on, in the car's own texture space (wrap.ts); null: nothing */
   private stick(id: WrapId, colours: [Tone, Tone, Tone]): Tex | null {
@@ -252,8 +299,18 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     if (!this.sheets.has(id)) this.sheets.set(id, sheetTex(g, id)); this.skin ??= g.texture({ width: livery.width, height: livery.height, format: 'srgb8a', filter: 'nearest', name: 'skin' });
     wrap(g, this.skin, { id, set: WRAPS.indexOf(id), mesh: this.lods[0].solid, parts: this.parts, paint, body: this.body, axles: [-spec.wheelbase / 2, spec.wheelbase / 2], tones: tones(...colours), sheet: this.sheets.get(id)! }); return this.skin;
   }
-  private async big(file: string, color: boolean, mip = false) {
-    const g = this.g, img = await fetchImage(this.dir + 'tex/' + file).catch(() => null); if (!img) return null; if (file === 'livery_decals.webp') this.printed ??= opacity(img); const t = g.texture({ width: img.width, height: img.height, format: color ? 'srgb8a' : 'rgba8', ...(mip ? { levels: 0, filter: 'mip' as const, aniso: 8 } : {}) }); g.upload(t, img); if (mip) g.mips(t); img.close(); return t;
+  private async big(file: string, color: boolean, mip = false, live = true) {
+    const g = this.g, img = await fetchImage(this.dir + 'tex/' + file).catch(() => null);
+    if (!img) return null;
+    try {
+      if (this.gone) return null;
+      if (file === 'livery_decals.webp') this.printed ??= opacity(img);
+      const t = g.texture({ width: img.width, height: img.height, format: color ? 'srgb8a' : 'rgba8', ...(mip ? { levels: 0, filter: 'mip' as const, aniso: 8 } : {}) });
+      if (img.width >= 2048 && img.height >= 2048) await uploadSheet(g, t, img, live ? sheets : undefined);
+      else g.upload(t, img);
+      if (mip) g.mips(t);
+      return t;
+    } finally { img.close(); }
   }
   private table(table: Table) {
     this.names.forEach((full, i) => {
@@ -271,9 +328,28 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     }
   }
 
+  /** On a change of car the textures for its whole body have just gone over.
+   * Let the card catch up before reading back the colour for reflections. */
+  async firstCoat(l: Livery, metal: number) {
+    this.paint(l, metal, true);
+    if (this.fetching) { await this.painted(); return; }
+    const { gl } = this.g, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (mark) {
+      gl.flush();
+      try { while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(r => setTimeout(r, 1)); }
+      finally { gl.deleteSync(mark); }
+    }
+    this.tint();
+  }
+
   /** paint the car in the player's colours, or in metal */
-  paint(l: Livery, metal: number) {
-    this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; if (!this.mask && !this.decals && this.printed) { this.fetching = this.sources().finally(() => { this.fetching = null; if (!this.gone && (this.mask || this.decals)) this.paint(...this.coat!); }); return; }
+  paint(l: Livery, metal: number, later = false) {
+    this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; const need = sheetsFor(this.id, l);
+    if (need > this.supplied) {
+      this.strip();
+      this.fetching = this.sources(need).finally(() => { this.fetching = null; if (!this.gone && this.supplied) this.paint(...this.coat!); });
+      return;
+    }
     this.letGo = setTimeout(() => this.strip(), 30000);
     const g = this.g;
     const lin = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16) || 0; return [n >> 16 & 255, n >> 8 & 255, n & 255].map(v => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }) as RGB; };
@@ -283,21 +359,46 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     const t = g.target([this.livery], null), p = paintProgram(g).use(), P = new Float32Array(32), K = new Float32Array(32); g.setTarget(t); g.blend('none');
     this.places.slice(0, 8).forEach((q, i) => { P.set([q.u, q.v, q.width, q.height], i * 4); K.set([q.color[0], q.color[1], q.color[2], q.angle], i * 4); }); const off = skin && this.body && (isScattered(l.wrap) || l.wrap === 'shark') ? this.body.places(l.wrap).off.slice(0, 12) : [], any = this.mask ?? this.decals ?? this.digits ?? this.paintBumps ?? skin;
     if (any) p.t('uMask', this.mask ?? any).t('uDecals', this.decals ?? any).t('uDigits', this.digits ?? any).t('uSkin', skin ?? any); p.f('uWrapped', !skin ? 0 : isScattered(l.wrap) ? 2 : 1).i('uOffs', off.length).f('uA', ...A).f('uB', ...B).f('uC', ...C).f('uHas', this.mask ? 1 : 0, this.decals && !l.plain ? 1 : 0, this.digits && this.places.length && !l.plain ? 1 : 0).v('uPlace', P).v('uInk', K).i('uPlaces', Math.min(8, this.places.length)).f('uShine', ...zones.map(z => (own && z < 0 ? 0 : 1)) as RGB).f('uNumber', Math.max(0, Math.min(99, l.number))); if (off.length) p.v('uOff', new Float32Array(off.flat())); g.full(p); g.freeTarget(t, false); g.mips(this.livery);
-    if (!this.guest) this.tint();
+    if (!this.guest && !later) this.tint();
   }
 
   /** the simple shape, and for each of its triangles the nearest real surface to take a colour from; plus the lamps as they are, because their light matters in a mirror */
   private shape(proxy: Node[], lod: Node[]) {
-    const tris: number[] = [], pts: number[] = [], lamps: { t: number[]; kind: number; mat: number }[] = [];
+    const tris: number[] = [], lamps: { t: number[]; kind: number; mat: number }[] = [];
     for (const n of proxy) for (const p of n.parts) for (let i = 0; i < p.index.length; i++) { const v = p.index[i] * 3; tris.push(p.position[v] + n.translation[0], p.position[v + 1] + n.translation[1], p.position[v + 2] + n.translation[2]); }
-    for (const q of lod) { if (/interior|crew|steering|hands|needle/.test(q.name)) continue;
+    // Keep triangle centres in order, in quarter-metre slices from nose to tail.
+    // A slice farther away than the nearest centre so far cannot improve the match.
+    const outside = lod.filter(q => !/interior|crew|steering|hands|needle/.test(q.name));
+    let size = 0; for (const q of outside) for (const p of q.parts) size += p.index.length * 2;
+    const pts = new Float64Array(size), rows = Array.from({ length: 32 }, () => [] as number[]);
+    const row = (z: number) => Math.max(0, Math.min(31, 16 + Math.floor(z * 4)));
+    let at = 0;
+    for (const q of outside) {
       for (const p of q.parts) { const mat = this.material(p.material), kind = /^lamp_(head|drive|tail|brake)$/.exec(p.material)?.[1] as 'head' | undefined;
-        for (let i = 0; i < p.index.length; i += 3) { const [a, b, c] = [p.index[i], p.index[i + 1], p.index[i + 2]], at = (k: number) => (p.position[a * 3 + k] + p.position[b * 3 + k] + p.position[c * 3 + k]) / 3 + q.translation[k], uv = (k: number) => p.uv ? (p.uv[a * 2 + k] + p.uv[b * 2 + k] + p.uv[c * 2 + k]) / 3 : 0; pts.push(at(0), at(1), at(2), uv(0), uv(1), mat); }
+        for (let i = 0; i < p.index.length; i += 3) {
+          const a = p.index[i], b = p.index[i + 1], c = p.index[i + 2];
+          for (let k = 0; k < 3; k++) pts[at + k] = (p.position[a * 3 + k] + p.position[b * 3 + k] + p.position[c * 3 + k]) / 3 + q.translation[k];
+          if (p.uv) for (let k = 0; k < 2; k++) pts[at + 3 + k] = (p.uv[a * 2 + k] + p.uv[b * 2 + k] + p.uv[c * 2 + k]) / 3;
+          pts[at + 5] = mat; rows[row(pts[at + 2])].push(at); at += 6;
+        }
         if (kind) for (const side of [-1, 1]) for (const [x0, y0, z0, x1, y1, z1] of lampRows(p, q.translation, side)) { // one flat face per row of lamps and side of the car
           const z = kind === 'head' || kind === 'drive' ? z0 - 0.05 : z1 + 0.05; lamps.push({ t: [x0, y0, z, x1, y0, z, x1, y1, z, x0, y0, z, x1, y1, z, x0, y1, z], kind: KIND[kind], mat }); } } }
     if (CAR_SPEC[this.id].dots) { const skin: number[] = []; for (const q of lod) for (const p of q.parts) if (p.material === 'paint') for (const i of p.index) for (let k = 0; k < 3; k++) skin.push(p.position[i * 3 + k] + q.translation[k]); this.dots = dotsOn(new Float32Array(skin)); }
     const n0 = tris.length / 9; for (const l of lamps) tris.push(...l.t); this.proxy = new Float32Array(tris); const n = tris.length / 9; this.proxyUv = new Float32Array(n * 3); this.proxyColor = new Float32Array(n * 4);
-    for (let i = 0; i < n0; i++) { const c = [0, 1, 2].map(k => (tris[i * 9 + k] + tris[i * 9 + 3 + k] + tris[i * 9 + 6 + k]) / 3); let best = 1e9, at = 0; for (let j = 0; j < pts.length; j += 6) { const d = (pts[j] - c[0]) ** 2 + (pts[j + 1] - c[1]) ** 2 + (pts[j + 2] - c[2]) ** 2; if (d < best) { best = d; at = j; } } this.proxyUv.set([pts[at + 3], pts[at + 4], pts[at + 5]], i * 3); }
+    for (let i = 0; i < n0; i++) {
+      const k = i * 9, x = (tris[k] + tris[k+3] + tris[k+6]) / 3, y = (tris[k+1] + tris[k+4] + tris[k+7]) / 3, z = (tris[k+2] + tris[k+5] + tris[k+8]) / 3;
+      let best = 1e9, near = 0;
+      const scan = (r: number) => {
+        for (const j of rows[r]) {
+          const d = (pts[j] - x) ** 2 + (pts[j+1] - y) ** 2 + (pts[j+2] - z) ** 2;
+          if (d < best || d === best && j < near) { best = d; near = j; }
+        }
+      };
+      const r = row(z); scan(r);
+      for (let lo = r - 1; lo >= 0 && (z - (lo - 15) / 4) ** 2 <= best; lo--) scan(lo);
+      for (let hi = r + 1; hi < rows.length && ((hi - 16) / 4 - z) ** 2 <= best; hi++) scan(hi);
+      this.proxyUv.set([pts[near + 3], pts[near + 4], pts[near + 5]], i * 3);
+    }
     lamps.forEach((l, i) => { for (const o of [n0 + i * 2, n0 + i * 2 + 1]) { this.proxyUv.set([0, 0, l.mat], o * 3); this.proxyColor[o * 4 + 3] = l.kind; } });
   }
   private tint() {

@@ -1,4 +1,5 @@
 /** Small hardtop, big engine room. Follow the corners all the way round to the second projector. */
+import { hide } from './cabin.ts';
 import { type V, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, chrome, dark, lamps, sides } from './touring.ts';
 import { Coupe } from './coupe.ts';
@@ -6,6 +7,57 @@ import { Coupe } from './coupe.ts';
 const { sin, PI, max, abs, sqrt, exp } = Math;
 const swell = (q: number) => exp(-q * q);
 await new Coupe({
+  cabin: {
+    colours: {
+      pad: '#1b1e2c', fascia: '#343950', edge: '#ffd124', roof: '#1f2031', seat: '#d69a1c', side: '#282e42',
+      rim: '#20222a', glove: '#ffca26', stitch: '#f6c01b', suit: '#28385d', belt: '#ffe578',
+    },
+    wheel: { radius: .17, grip: .0175, spokes: [-8, 188, 270], hub: .061, depth: -.212 },
+    clocks: { revs: [.278, .844, -.395, .046], speed: [.393, .844, -.395, .046], ink: '#ff912b', ground: '#090b12',
+      needle: '#fff4ac', ring: false, trip: 'bars' },
+    mirror: [.074, 1.225, -.309], roof: [.042, 1.327, -.129], width: .184, head: 1.064,
+    post: [[.523, 1.213, -.095], [.666, .905, -.544]], card: [.704, .915], outlets: .34,
+    board(c) {
+      const brow: V[] = steps(c.p.count(18, 6, 4), -1, 1).map(t =>
+        [.335 + .216 * t, .947 - .083 * t * t, -.453 + .027 * t * t]);
+      c.shelf([[-.701, .86, -.481], [-.131, .866, -.472], [.064, .88, -.437], ...brow,
+        [.678, .852, -.471]], .483, 'pad', 'fascia', .026);
+      c.pad([.335, .851, -.456], [.317, .16, .086], 0, .032, true);
+      c.clock('rpm', null); c.clock('speed', null);
+    },
+    details(c) {
+      const { p, d } = c;
+      // Mark each thousand with a tall lamp. The two live pointers sit below the arc.
+      const point = (x: number, h: number): V => {
+        const y = .9 - .03 * x * x + h;
+        return [.335 + x * .114, y, -.392 - .404 * (y - .847)];
+      };
+      for (let i = 0; i <= 40; i++) {
+        const t = (i - 20) / 20;
+        p.skin('interior', 'dash', [-.018, .018], [0, i % 4 ? .006 : .011], (u, v) => point(t + u, v), Z,
+          () => [(i < 36 ? 224 : 160) / 1024, .97]);
+      }
+      // Starter on the near ear of the instrument hood, with a deep ring round it.
+      c.pad([-.007, .84, -.442], [.292, .132, .072], 'pad', .025, true);
+      c.trip([-.006, .861, -.398], .115, 0);
+      const start: V = [-.109, .862, -.417], axis: V = [.38, .34, 1];
+      p.lathe('interior', 'interior', start, axis, [[-.049, .036], [.005, .036], [.01, .03], [.009, .026]], 26, hide(4));
+      p.lathe('interior', 'interior', start, axis, [[0, .028], [.014, .026], [.018, .023], [.019, .001]], 26, hide(1));
+      c.vent([.582, .816, -.414], .107, .058, 5);
+      c.pad([.584, .855, -.423], [.145, .006, .028], 'edge');
+      // A tuning fork on a loop of cord. Keep an air gap between the two tines.
+      const fork = 'wobble_fork', hook = plus(d.mirror, [-.034, -.027, .003]);
+      p.node(fork, hook);
+      p.lathe(fork, 'interior', hook, Y, [[-.026, .002], [0, .002]], 6, hide('edge'));
+      p.lathe(fork, 'interior', hook, Y, [[-.066, .005], [-.032, .005], [-.03, .009], [-.023, .009], [-.022, .001]], 10, hide(6));
+      p.box(fork, 'interior', plus(hook, Y, -.067), [.044, .012, .011], .004, hide(6));
+      for (const s of sides) {
+        const base = plus(hook, [.017 * s, -.062, 0]);
+        p.lathe(fork, 'interior', base, Y, [[-.06, .001], [-.059, .005], [0, .005]], 8, hide(6));
+        p.lathe(fork, 'interior', base, Y, [[-.052, .0055], [-.045, .0055]], 8, hide('edge'));
+      }
+    },
+  },
   id: 'highc', nose: -2.089, tail: 2.046, inset: .205, screen: -.496, brow: .117, peak: .712, heel: 1.215,
   waist: z => .832 + .034 * z + .039 * swell((z - 1.219) / .614) + .046 * swell((z + 1.23) / .461)
     - .357 * max(0, -z - 1.293) ** 2 - .231 * max(0, z - 1.521) ** 2,

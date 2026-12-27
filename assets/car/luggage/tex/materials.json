@@ -261,9 +261,9 @@
  },
  "harness": {
   "base": [
-   0.02,
-   0.02,
-   0.024
+   0.0939,
+   0.5542,
+   0.7012
   ],
   "roughness": 0.85,
   "metallic": 0.0,
@@ -271,9 +271,9 @@
  },
  "cage": {
   "base": [
-   0.7,
-   0.7,
-   0.68
+   0.002,
+   0.0446,
+   0.145
   ],
   "roughness": 0.42,
   "metallic": 0.0,
@@ -348,7 +348,7 @@
    "zero_angle": 0.0,
    "full_angle": -4.712389,
    "zero_value": 0,
-   "full_value": 240,
+   "full_value": 300,
    "unit": "km/h",
    "axis": "local Z"
   }

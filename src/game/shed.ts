@@ -1,0 +1,129 @@
+/** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
+import { CARS, Hit, SHED, type CarId, type Controls, type ShedCar, type SimEvent } from '../contracts.ts';
+import { DEEDS, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
+
+const KEY = 'foc.v1.shed';
+type Book = { v: 1; cars: ShedCar[]; last?: CarId; tried?: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
+const empty = (): Book => ({ v: 1, cars: [], knocks: 0, splashes: 0, times: {} });
+const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
+function read(text: string | null): Book | null {
+  if (text) try {
+    const b: Book = JSON.parse(text);
+    if (b?.v === 1 && (b.last === undefined || CARS.includes(b.last)) && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) &&
+      (!('tried' in b) || Array.isArray(b.tried) && b.tried.every(c => SHED.includes(c))) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
+      b.times && typeof b.times === 'object' && !Array.isArray(b.times) && Object.values(b.times).every(t => t > 0 && Number.isFinite(t))) return b;
+  } catch { /* Start again. */ }
+  return null;
+}
+
+export class Shed {
+  private book = empty();
+  private known: string | null = null;
+  /** What happened on this run, for the figures and the pulling off of sheets at the finish. */
+  readonly counts = new Map<string, number>();
+  readonly fresh: ShedCar[] = [];
+  constructor(private readonly storage: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = () => localStorage) { this.look(); }
+
+  /** Also before each write, in case somebody has the game open twice. */
+  look(change?: Pick<StorageEvent, 'key' | 'newValue'>): boolean {
+    if (change?.key && change.key !== KEY) return false;
+    const wiped = change?.newValue === null;
+    if (wiped) { this.known = null; this.book = empty(); this.begin(); }
+    try {
+      const text = this.storage().getItem(KEY); if (text === this.known) return wiped;
+      const local = this.book, from = read(text);
+      this.known = text; this.book = from ?? empty();
+      if (!from) return true;
+      // Two simultaneous writers can both have read the same book. Put any missing keys and better times back.
+      let missing = false;
+      for (const id of local.cars) if (!this.has(id)) { from.cars.push(id); missing = true; }
+      for (const id of local.tried ?? []) if (!this.tried(id)) { (from.tried ??= []).push(id); missing = true; }
+      for (const k of ['knocks', 'splashes'] as const) if (from[k] < local[k]) { from[k] = local[k]; missing = true; }
+      for (const [key, time] of Object.entries(local.times)) if (time < (from.times[key] ?? Infinity)) { from.times[key] = time; missing = true; }
+      if (missing) this.save();
+      return true;
+    } catch { return wiped; } // keep playing with the book in memory
+  }
+  private save(): void {
+    try { const text = JSON.stringify(this.book); this.storage().setItem(KEY, text); this.known = text; } catch { /* For this visit only, then. */ }
+  }
+  reset(): void {
+    this.book = empty(); this.begin();
+    try { this.storage().removeItem(KEY); this.known = null; } catch { /* as above */ }
+  }
+  private still = 0;
+  private wet = -1;
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.moved(); }
+  moved(): void { this.still = 0; }
+
+  /** In driving time. A pause, a replay and the wait for the lights cannot help. */
+  rest(dt: number, stopped: boolean, hands: Controls): ShedCar | null {
+    if (this.has('potato')) return null;
+    this.still = stopped && hands.throttle < .05 && hands.brake < .05 && !hands.handbrake && !hands.aero && Math.abs(hands.steer) < .1 ? this.still + dt : 0;
+    return this.still >= 10 ? this.deed('nap') : null;
+  }
+
+  /** Only the driver's own events. A whole ford throws up a series of splashes. */
+  event(car: CarId, event: SimEvent, time: number): ShedCar | null {
+    if (event.type === 'trick') {
+      this.count(event.what);
+      if (car === 'runnerbean' && event.what === 'tipped') return this.deed('tipped');
+    } else if (event.type === 'splash') {
+      const dry = time - this.wet >= .8; this.wet = time;
+      if (dry && !this.has('puddle')) return this.deed('splashes');
+    } else if (event.type === 'impact') {
+      const k = event.kind;
+      if (k === Hit.Fence || k === Hit.Post || k === Hit.Bale || k === Hit.Pole || k === Hit.Bush) {
+        this.count('knocks'); if (!this.has('fishtank')) return this.deed('knocks');
+      }
+    }
+    return null;
+  }
+  has(id: ShedCar): boolean { return id === 'runnerbean' || this.book.cars.includes(id); }
+  tried(id: ShedCar): boolean { return !!this.book.tried?.includes(id); }
+  used(id: ShedCar): void {
+    if (this.tried(id)) return;
+    this.look(); if (this.tried(id)) return;
+    (this.book.tried ??= []).push(id); this.save();
+  }
+  /** Leave an ordinary car by the door for places the machines cannot go, even after closing the game. */
+  get last(): CarId { return this.book.last ?? 'vesper'; }
+  remember(id: CarId): void {
+    if (!CARS.includes(id)) return;
+    this.look(); if (id !== this.last) { this.book.last = id; this.save(); }
+  }
+  get knocks(): number { return this.book.knocks; }
+  get splashes(): number { return this.book.splashes; }
+
+  /** The Cheat button. Once a machine is yours, how you got it is nobody's business. */
+  open(id: ShedCar | 'all'): boolean {
+    this.look();
+    const more = SHED.filter(c => (id === 'all' || c === id) && !this.has(c));
+    if (!more.length) return false;
+    this.book.cars.push(...more); this.save(); return true;
+  }
+
+  /** A deed done on the road. A row of fence posts can all go at once. */
+  deed(what: Deed, n = 1): ShedCar | null {
+    const id = DEEDS[what]; if (!Number.isSafeInteger(n) || n < 1) return null;
+    // Toots last for one run. begin() clears the count on a retry, a roadside reset keeps it.
+    if (what === 'toots' && this.count(what, n) < TOOTS) return null;
+    this.look(); if (this.has(id)) return null;
+    if (what === 'knocks' || what === 'splashes') {
+      const goal = what === 'knocks' ? KNOCKS : SPLASHES;
+      this.book[what] = Math.min(goal, this.book[what] + n);
+      if (this.book[what] < goal) { this.save(); return null; }
+    }
+    this.book.cars.push(id); this.fresh.push(id); this.save(); return id;
+  }
+  count(word: string, by = 1): number {
+    const n = (this.counts.get(word) ?? 0) + by; this.counts.set(word, n); return n;
+  }
+  /** Seconds for this machine alone. With a time, keep it if it is better and tell what stood there before. */
+  best(id: ShedCar, road: string, time?: number): number | null {
+    this.look();
+    const key = id + '/' + road, old = this.book.times[key] ?? null;
+    if (time !== undefined && time > 0 && Number.isFinite(time) && (old === null || time < old)) { this.book.times[key] = time; this.save(); }
+    return old;
+  }
+}

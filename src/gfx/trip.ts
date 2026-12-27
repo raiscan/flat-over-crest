@@ -11,11 +11,41 @@ const RED: Rgb = [255, 66, 34], AMBER: Rgb = [255, 176, 58], LCD: Rgb = [22, 30,
 const RALLY: Trip = { figures: 5, rows: [{ says: 'way', at: [538, 548, 330, 66], ink: RED }, { says: 'left', at: [538, 656, 330, 66], ink: RED }], off: [44, 13, 11], back: [16, 6, 7] };
 const CLOCK: Trip = { figures: 4, rows: [{ says: 'way', at: [652, 532, 346.67, 96.67], ink: [250, 190, 60] }, { says: 'time', at: [652, 658.67, 346.67, 90], ink: TIME }], off: [38, 28, 16], back: [12, 12, 12] };
 const corner = (way: Rgb, time: Rgb, off: Rgb, back: Rgb): Trip => ({ figures: 4, rows: [{ says: 'way', at: [843, 15, 167.5, 52.5], ink: way }, { says: 'time', at: [843, 92.5, 167.5, 52.5], ink: time }], off, back });
+// The new cards leave the centre of the sheet for the maker's enamel.
+const drums: Trip = { ...RALLY, drums: [512, 388], rows: [
+  { says: 'life', at: [23, 676, 284, 86], ink: [238, 232, 214] },
+  { says: 'way', at: [23, 788, 284, 86], ink: [238, 232, 214] },
+] };
+const counters = (ink: Rgb): Trip => ({ ...RALLY, off: [22, 42, 45], back: [8, 20, 27],
+  rows: [{ says: 'way', at: [23, 676, 284, 78], ink }, { says: 'left', at: [23, 788, 284, 78], ink }] });
 /**
  * The small displays beside the steering wheel count along. A car's picture of its dials (tex/dash_col) has painted figures there; the shader draws the right ones over them, bar by bar, where
  * `segments` in art/cockpit/paint.py put them. The Trophée has drums, and they roll. A car without an entry has nothing of the kind.
  */
 export const TRIPS: Partial<Record<CarId, Trip>> = {
+  snowbun: drums, bousculade: drums, tentpeg: counters([255, 200, 91]), quickmarch: counters([108, 245, 227]),
+  knucklebone: drums,
+  brolly: drums,
+  hedgefund: counters([255, 195, 91]),
+  halfstep: counters([126, 251, 210]),
+  dressrehearsal: counters([165, 218, 255]),
+  chaperone: drums,
+  blur: counters([255, 188, 39]),
+  passe: counters([255, 90, 67]),
+  curvy: counters([195, 246, 201]),
+  treeline: counters([255, 186, 70]),
+  boxroom: drums,
+  luggage: drums,
+  shortcrust: counters([255, 173, 99]),
+  rattlebag: counters([200, 247, 255]),
+  givre: drums,
+  sbuffo: counters([255, 205, 84]),
+  highc: counters([255, 145, 43]),
+  pietrisco: counters([193, 255, 105]),
+  soprabito: drums,
+  cattlegrid: counters([209, 245, 116]),
+  foldaway: counters([255, 112, 69]),
+  feedbag: drums,
   vesper: RALLY, fubuki: RALLY, oni: RALLY, bock: RALLY, dado: RALLY, citizen: CLOCK, teatime: CLOCK,
   tarn: { figures: 5, rows: [{ says: 'way', at: [662, 542, 270, 78], ink: LCD }, { says: 'left', at: [726, 634, 206, 54], ink: LCD }], off: [118, 136, 92], back: [126, 145, 99] },
   dorata: { figures: 5, rows: [{ says: 'day', at: [398, 536, 340, 80], ink: AMBER }, { says: 'way', at: [398, 634, 340, 80], ink: AMBER }], off: [43, 32, 14], back: [27, 20, 9] },

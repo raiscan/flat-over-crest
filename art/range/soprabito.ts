@@ -1,4 +1,5 @@
 /** A four-door cab, two air boxes and a short bed. The ribs in the tailgate go with the lid. */
+import { hide } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, dark, chrome, sides, paint } from './touring.ts';
 import { Coupe } from './coupe.ts';
@@ -7,6 +8,64 @@ import { plan, clamp } from './sport.ts';
 const { abs, exp, max, sin, PI } = Math;
 const ridge = (u: number) => exp(-23 * u * u);
 await new Coupe({
+  cabin: {
+    colours: {
+      pad: '#512628', fascia: '#8a4624', edge: '#efba63', roof: '#836550', seat: '#d89863', side: '#762d25',
+      rim: '#713719', glove: '#93371f', stitch: '#ffd89b', suit: '#502125', belt: '#e7b87c',
+    },
+    wheel: { radius: .184, grip: .0155, spokes: [7, 173, 228, 312], hub: .065, depth: -.203 },
+    clocks: { revs: [.265, .861, -.396, .052], speed: [.403, .861, -.396, .052], ink: '#ffe9b7', ground: '#171514',
+      needle: '#f86926', trip: 'drums', small: 'terrain' },
+    mirror: [.041, 1.298, -.461], roof: [.026, 1.424, -.582], width: .238, outlets: .53, head: 1.132,
+    post: [[.645, 1.316, -.597], [.749, .793, -.815]], card: [.707, .808],
+    board(c) {
+      // The leather follows the great transmission tunnel all the way up between the seats.
+      c.shelf([[-.708, .816, -.496], [-.207, .816, -.496], [-.154, .941, -.473], [.47, .941, -.473],
+        [.515, .827, -.496], [.711, .827, -.496]], .414, 'pad', 'side', .029);
+      c.pad([0, .569, -.152], [.299, .333, .92], 'side', .036);
+      c.pad([0, .79, -.47], [.318, .303, .111], 'side', .027, true);
+      c.pad([.338, .836, -.456], [.312, .181, .083], 'fascia', .012, true);
+      c.clock('rpm'); c.clock('speed');
+    },
+    details(c) {
+      const { p, d } = c;
+      c.pad([.003, .851, -.43], [.266, .173, .055], 'fascia', .014, true);
+      // Run the grain through both cuts of walnut before fitting the gauges.
+      for (const [x, y, z, span] of [[.338, .836, -.409, .283], [.003, .851, -.398, .242]]) {
+        for (const h of [-.055, -.022, .008, .042, .055]) p.skin('interior', 'interior', 19, 1, (u, v) => {
+          const t = h + .002 * v + .004 * sin(28 * h + 12 * u) + .002 * sin(20 * u);
+          return [x + (u - .5) * span, y + t, z - .404 * t];
+        }, Z, hide('rim'));
+      }
+      for (const i of [0, 1, 2]) c.dial([-.078 + .081 * i, .902, -.408], .03, [768, 256 * i, 256], 'edge');
+      c.trip([-.044, .836, -.384], .123, 'rim');
+      for (const x of [.048, .095]) c.knob([x, .832, -.388], .018, 0);
+      for (const y of [.787, .923]) {
+        const z = -.396 - (y - .851) * .405;
+        c.pad([.009, y, z], [.26, .003, .004], 'edge', 0, true);
+        c.pad([.328, y - .012, z - .01], [.29, .003, .004], 'edge', 0, true);
+      }
+      c.vent([.591, .793, -.451], .17, .076, 5);
+      // A short coat on a brass hanger. The lapels overlap above two rows of buttons.
+      const coat = 'wobble_coat', hook = plus(d.mirror, [-.05, -.027, .005]);
+      p.node(coat, hook);
+      const at = (x: number, y: number, z = 0): V => plus(hook, [.88 * x + .47 * z, -y, -.47 * x + .88 * z]);
+      const bar = (a: V, b: V) => p.lathe(coat, 'interior', a, plus(b, a, -1), [[0, .002], [Math.hypot(...plus(b, a, -1)), .002]], 6, hide('edge'));
+      bar(hook, at(0, .024));
+      const rows = [[.032, .011], [.042, .029], [.083, .021], [.128, .029]];
+      for (const s of sides) {
+        bar(at(0, .023), at(s * .036, .044));
+        p.skin(coat, 'interior', [-1, 0, 1], [0, 1, 2, 3], (u, i) => at(u * rows[i][1], rows[i][0], s * (.012 - .006 * u * u)),
+          mul(Z, s), hide('seat'));
+        p.lathe(coat, 'interior', at(s * .026, .041), [.18 * s, -1, -.1 * s],
+          [[0, .005], [.009, .011], [.059, .008], [.06, .001]], 8, hide('seat'));
+        p.skin(coat, 'interior', [0, 1], [0, 1], (u, v) => at(s * (.016 * (1 - v) + (u - .5) * .011), .035 + v * .035 + .006 * u, .013),
+          Z, hide('pad'));
+        for (const y of [.077, .091, .105]) p.lathe(coat, 'interior', at(.008 * s, y, .012), Z,
+          [[0, .003], [.003, .003], [.003, .001]], 7, hide('rim'));
+      }
+    },
+  },
   id: 'soprabito', nose: -2.384, tail: 2.516, inset: .109, screen: -.923, brow: -.614, peak: 1.133, heel: 1.261,
   waist: z => 1.198 + .02 * z - .076 * max(0, -z - 1.38) ** 2,
   roof: z => 1.771 - .021 * (z - .31) ** 2, crown: .713, camber: .079, bow: .029, pillar: [.143, .131],

@@ -1,0 +1,92 @@
+/**
+ * bun tools/check-shed.ts --port 5305 [--out directory] [--card] [--piggyback]
+ * With tools/dev.ts running on the same port. A fresh profile, no controllers, no sound and, by default, no graphics card.
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, launchBlind, noCard, until } from './browser.ts';
+
+const args = process.argv.slice(2), value = (name: string) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
+const out = value('--out'), port = Number(value('--port') ?? '5305'), card = args.includes('--card');
+if (out) mkdirSync(out, { recursive: true });
+const board = args.includes('--piggyback'), car = board ? 'piggyback' : 'fishtank', event = board ? 'fly' : 'fire';
+const browser = await (card ? launch() : launchBlind()), page = await browser.newPage({ viewport: { width: 1600, height: 900 }, hasTouch: true });
+const problems: string[] = []; let picture = 0;
+const shot = async (what: string) => {
+  if (!out) return;
+  await page.waitForTimeout(760);
+  const file = join(out, String(++picture).padStart(2, '0') + '-' + what + '.jpg');
+  await page.screenshot({ type: 'jpeg', quality: 92, path: file }); console.log(file);
+};
+const press = (key: string) => page.keyboard.press(key, { delay: 32 });
+const book = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().filter(k => !['foc.v1.shed', 'foc.v1.settings'].includes(k)).map(k => [k, localStorage.getItem(k)])));
+const active = '.foc-screen.is-in ', click = (target: string) => page.locator(active + target).click({ timeout: 6000 });
+page.on('pageerror', e => problems.push(String(e.stack ?? e)));
+page.on('console', m => { if (m.type() === 'error' && !/GPU stall|GroupMarkerNotSet|favicon/.test(m.text())) problems.push(m.text()); });
+try {
+  if (!card) await page.addInitScript(noCard);
+  await page.addInitScript((card: boolean) => {
+    navigator.getGamepads = () => []; Document.prototype.hasFocus = () => true;
+    if (location.host) localStorage.setItem('foc.v1.settings', JSON.stringify({ quality: card ? 'medium' : 'low', renderScale: .8, asked: true, help: 'strong', coDriver: 'off', volumes: { master: 0, music: 0, engine: 0, voice: 0, effects: 0 } }));
+  }, card);
+  await page.goto(`http://localhost:${port}/`);
+  await until(page, () => window.game?.state.ready && window.game.state.screen === 'title', 90000);
+  await press('Enter'); await until(page, () => window.game!.state.screen === 'menu');
+  await click('.mine');
+  const before = await book();
+  await shot('garage'); await click('.foc-shed-door');
+  await until(page, () => window.game!.state.screen === 'shed');
+  assert.equal(await page.locator(active + '.tile.locked').count(), 7);
+  await page.keyboard.type('mop'); assert.equal(await page.evaluate(() => window.game!.state.screen), 'shed');
+  await click('[data-car="piggyback"]'); await shot('under-the-sheet');
+  await page.setViewportSize({ width: 844, height: 390 }); await shot('phone');
+  await page.setViewportSize({ width: 3440, height: 1440 }); await shot('wide');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.keyboard.type('oink'); assert(await page.evaluate(() => window.game!.shed.has('piggyback')));
+  await page.waitForTimeout(1800); await shot('piggyback');
+  if (!board) {
+    await click('[data-car="fishtank"]');
+    await click('.foc-take'); assert(await page.evaluate(() => window.game!.shed.has('fishtank')));
+    await page.waitForTimeout(1600); await shot('fish-tank');
+  }
+  await press('Enter'); await until(page, () => window.game!.state.screen === 'garage');
+  assert.equal(await page.evaluate(() => window.game!.settings({}).car), car);
+  await shot('paint'); await page.keyboard.type('zoom'); assert(await page.evaluate(() => window.game!.shed.has('puddle')));
+  await page.keyboard.type(board ? 'oink' : 'blub'); assert.equal(await page.evaluate(() => window.game!.settings({}).car), car);
+  await press('Escape');
+  await until(page, () => window.game!.state.screen === 'menu');
+  await press('Enter'); await until(page, () => window.game!.state.screen === 'race');
+  await press('Enter'); await until(page, () => window.game!.state.screen === 'stages');
+  await press('Enter');
+  await until(page, () => window.game!.state.screen === 'ready'); await shot('ready');
+  await press('Enter'); await until(page, () => window.game!.state.screen === 'drive');
+  await page.evaluate(() => window.game!.skipCountdown());
+  await until(page, () => window.game!.shed.has('potato'), 24000); await shot('nap');
+  assert.equal(await page.locator('.foc-trick b').textContent(), board ? 'Fly' : 'Fire');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.touchscreen.tap(405, 220); await shot('touch');
+  await page.locator('.hn.trick').tap({ timeout: 3000 });
+  await page.waitForFunction(key => window.game!.shed.counts.has(key), event, { timeout: 5000 });
+  assert.equal(await page.locator('.foc-trick b').textContent(), ''); await shot('reload');
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await press('r'); await press('p'); await until(page, () => window.game!.state.screen === 'photo'); await shot('photo');
+  await press('Escape'); await until(page, () => window.game!.state.screen === 'drive');
+  await page.evaluate(() => window.game!.drive('bot'));
+  await until(page, () => window.game!.state.car!.s > 5); await shot('driving');
+  const road = await page.evaluate(() => { const g = window.game!; g.finish(); return g.state.stage!.id; });
+  await shot('uncovered');
+  if (await page.locator('.foc-uncover.is-in').count()) await press('Escape');
+  await until(page, () => !!document.querySelector('.is-in .foc-run')); await shot('finish');
+  const result = await page.locator(active + '.foc-run').textContent();
+  assert.match(result ?? '', board ? /New best for the Piggyback/ : /New best for the Fish Tank/); assert.match(result ?? '', board ? /Flight/ : /Fish fired/);
+  assert(await page.evaluate(([id, stage]) => window.game!.shed.best(id, stage), [car, road] as const)); assert.deepEqual(await book(), before);
+  await page.setViewportSize({ width: 844, height: 390 }); await shot('finish-phone');
+  await page.evaluate(() => window.game!.replay()); await until(page, () => window.game!.state.screen === 'replay'); await shot('replay');
+  await press('Escape'); await until(page, () => !!document.querySelector('.is-in .foc-run'));
+  assert.deepEqual(await book(), before); assert.deepEqual(problems, []);
+  console.log('Shed doors, cheats, nap, trick, reset, photo, finish and replay passed. The record book is unchanged.');
+} catch (e) {
+  console.error(problems, await page.evaluate(() => [window.game?.state.screen, window.game?.state.phase, window.game?.state.error, document.querySelector('.foc-screen.is-in')?.textContent?.slice(0, 240)]).catch(() => null));
+  await shot('problem').catch(() => {}); throw e;
+} finally { await browser.close(); }
