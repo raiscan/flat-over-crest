@@ -44,6 +44,7 @@ export const LINES: Record<PrivateCar, Line> = {
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
   tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },
   fubuki: { years: [1994, 2000], price: 5900, dear: 1, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
+  treeline: { years: [1998, 2002], price: 3900, dear: 1.04, kg: 1595, kw: 125, shift: 0.36, grade: 1, pod: 'lamp_pod', said: 'The low branches polished the rails.' },
   oni: { years: [1996, 2001], price: 7900, dear: 1.1, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
   bock: { years: [1984, 1986], price: 15500, dear: 1.4, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
   lama: { years: [1973, 1978], price: 18500, dear: 1.3, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },

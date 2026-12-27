@@ -64,6 +64,15 @@ elif car['maker'] == 'FOLK':
              (50, 34), (50, 54), (34, 54), (34, 39), (25, 39), (25, 54), (13, 54), (13, 32), (9, 35)]
     d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in house], fill='#bce9ba')
     d.polygon([(595, 634), (676, 634), (634, 598)], fill='#1c5148')
+elif car.get('badge') and car['maker'] != 'WADE':
+    from io import BytesIO
+    import subprocess
+    sign, enamel, ink = car['badge']
+    cut = f'<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64"><path fill="{ink}" fill-rule="evenodd" d="{sign}"/></svg>'
+    badge = subprocess.run(['magick', '-background', 'none', 'svg:-', 'png:-'], input=cut.encode(), stdout=subprocess.PIPE, check=True)
+    piece = Image.open(BytesIO(badge.stdout)).convert('RGBA')
+    d.rectangle((536, 536, 744, 744), fill=enamel)
+    panel.paste(piece, (544, 544), piece)
 else:
     d.rectangle((536, 536, 744, 744), fill='#813b28')
     for path in [
@@ -232,6 +241,28 @@ else:
         lettering(plan(-1.535, 0), 'HONCHO', 189, ivory, italic, Image.Transpose.ROTATE_270, 13, wine)
         lettering(plan(-1.754, 0), 'F O U R   W H E E L   D R I V E', 36, ivory, bold, Image.Transpose.ROTATE_270, 3, wine)
         lettering(plan(1.367, 0), 'CURVY', 146, ivory, italic, Image.Transpose.ROTATE_90, 7, wine)
+
+    if car['id'] == 'treeline':
+        spruce = '#0c3036'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            # Keep the line of the hills above the running boards.
+            route = [(-2.24, .693), (-1.38, .743), (-.68, .56), (.272, .56), (.849, .736), (1.393, .646), (2.341, .899)]
+            ribbon(door, route, .122, 1)
+            ribbon(door, [(z, y + .051) for z, y in route], .036, 2)
+            ribbon(door, [(z, y - .145) for z, y in route], .013, 2)
+            roundel('door_' + name, door(-.339, .61), .189 * .199, .18 * .199)
+            lettering(door(.496, .523), 'KITAMI', 118, spruce, italic, rim=5)
+            lettering(door(.498, .44), 'M O T O R   C L U B', 28, ivory, bold, rim=2, outside=spruce)
+            lettering(door(1.892, .802), 'HALE', 69, spruce, italic, rim=3)
+            lettering(door(-1.894, .543), 'SPRINGS', 43, ivory, italic, rim=3, outside=spruce)
+            for z in [1.112, 1.303, 1.494]:
+                for h in [.854, .898]:
+                    d.polygon([pixel(door(z - .07, h - .061)), pixel(door(z, h + .039)), pixel(door(z + .07, h - .061))], fill=ivory)
+        for x, width, ink in [(.562, .161, 1), (.389, .039, 2), (-.328, .051, 2)]:
+            ribbon(plan, [(-2.184, x), (2.207, x - .319)], width, ink)
+        roundel('roof', plan(.725, 0), .189 * .346, .196 * .346, -1.570796)
+        lettering(plan(-1.86, 0), 'KITAMI', 156, ivory, italic, Image.Transpose.ROTATE_270, 10, spruce)
+        lettering(plan(1.435, 0), 'TREELINE', 125, ivory, italic, Image.Transpose.ROTATE_90, 8, spruce)
 
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)

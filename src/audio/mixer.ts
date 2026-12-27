@@ -31,6 +31,7 @@ const carSound: Record<CarId, CarSound> = {
   dado: { cabinHz: 1260, cabinTail: 0.67, tail: 1.03, body: 1, outsideHz: 9000, lever: 1.04 },
   bock: { cabinHz: 1520, cabinTail: 0.73, tail: 1.06, body: 1, outsideHz: 6500, lever: 0.94 },
   fubuki: { cabinHz: 1060, cabinTail: 0.69, tail: 1.07, body: 0.96, outsideHz: 8200, lever: 0.97 },
+  treeline: { cabinHz: 1480, cabinTail: .86, tail: 1.2, body: 1.19, outsideHz: 8570, lever: 1.13 },
   oni: { cabinHz: 1310, cabinTail: 0.7, tail: 1.03, body: 0.98, outsideHz: 5400 },
   baram: { cabinHz: 1620, cabinTail: 0.71, tail: 0.98, body: 1.06, outsideHz: 5000, lever: 1.1 },
   pip: { cabinHz: 1950, cabinTail: 0.62, tail: 0.98, body: 1.12, outsideHz: 8300, free: true, lever: 1.22 },

@@ -10,13 +10,13 @@ import { apart, orders } from './orders';
 const at = (list: number[], order: number) => list[order * 2 - 1];
 
 describe('every engine sounds like its layout', () => {
-  test('the flat four burbles: one and a half, two and a half and three and a half times the crank, and hardly one, three or five', () => {
+  test('the flat fours burble: one and a half, two and a half and three and a half times the crank, and hardly one, three or five', () => {
     // as in recordings of real ones: two beats through short pipes, two through long ones
-    for (const [rpm, throttle] of [[3000, 0], [3000, 1], [3400, 0], [4200, 1]] as const) {
-      const heard = orders('fubuki', rpm, throttle);
+    for (const id of ['fubuki', 'treeline'] as const) for (const [rpm, throttle] of [[3000, 0], [3000, 1], [3400, 0], [4200, 1]] as const) {
+      const heard = orders(id, rpm, throttle);
       const burble = Math.min(at(heard, 1.5), at(heard, 2.5), at(heard, 3.5)), even = Math.max(at(heard, 1), at(heard, 3), at(heard, 5));
-      expect(burble, `${rpm}`).toBeGreaterThan(-9);
-      expect(burble - even, `${rpm}`).toBeGreaterThan(6);
+      expect(burble, `${id} ${rpm}`).toBeGreaterThan(-9);
+      expect(burble - even, `${id} ${rpm}`).toBeGreaterThan(6);
     }
   });
 
