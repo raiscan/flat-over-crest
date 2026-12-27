@@ -21,10 +21,12 @@ for path in sorted(other.iterdir()):
 materials = json.loads((other / 'materials.json').read_text())
 materials['needles']['needle_rpm']['full_value'] = top * 1000
 electric = car.get('electric', False)
-speed = (120 if car['id'] == 'halfstep' else 300) if electric else 240
+# The quick ones need a longer scale: the needle may pass the last figure by a twentieth, and there it stops.
+quick = {'halfstep': 140, 'highc': 280, 'hedgefund': 280, 'luggage': 300, 'pietrisco': 300}
+speed = quick.get(car['id'], 300 if electric else 240)
+materials['needles']['needle_speed']['full_value'] = speed
 if electric:
     materials['needles']['needle_rpm'].update(zero_angle=-math.pi * .75, full_angle=-math.pi * 1.5, full_value=1)
-    materials['needles']['needle_speed']['full_value'] = speed
 # The cabin kit's raised lettering belongs to its own car.
 del materials['paint']['textures']['normal']
 rim = materials['rim']
@@ -69,7 +71,7 @@ if electric:
 else:
     panel.paste(clocks.face(384, top, 1, 3, title=car['maker'], unit='x 1000', red=redline, zone=[(redline, top, (210, 50, 22))]), (0, 0))
 # The figures need room at the top of the dial: few numbers, a line every 10. On the small scale every 5.
-step, between = {120: (20, 3), 240: (40, 3), 300: (50, 4)}[speed]
+step, between = {140: (20, 3), 240: (40, 3), 280: (40, 3), 300: (50, 4)}[speed]
 panel.paste(clocks.face(384, speed, step, between, title=car['maker'], unit='km/h', numsize=.12), (384, 0))
 panel.paste(clocks.face(256, 8, 2, 1, unit='PACK' if electric else 'OIL'), (768, 0))
 panel.paste(clocks.face(256, 120, 30, 2, unit='MOTOR' if electric else 'WATER'), (768, 256))
