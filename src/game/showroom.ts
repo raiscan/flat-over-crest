@@ -1,4 +1,5 @@
 import { CAR_SPEC, SHED, type CarId, type Fit, type SceneFrame, type TyreId, type WorldView } from '../contracts.ts';
+import { frameOf } from '../shared/bikes.ts';
 import { damp, lerp, wrapPi } from '../shared/mathx.ts';
 import { GARAGE_REACH } from '../gfx/tow.ts';
 import { fetchAhead, isFine, listing, plenty } from '../shared/files.ts';
@@ -13,7 +14,7 @@ export function whole(id: CarId): { x: [number, number]; top: number; z: [number
   // Just the helmet on the raised pad. The two people are taller than the shelf.
   if (id === 'piggyback') return { x: [-.21, .21], top: .705, z: [-.51, .37] };
   const { size, top = size[1], hook } = CAR_SPEC[id], x = size[0] / 2, z = size[2] / 2;
-  const bike = id === 'puddle' || id === 'margherita' || id === 'sidekick'; // the riders get off before parking
+  const bike = !!frameOf(id) || id === 'sidekick'; // the riders get off before parking
   return { x: [hook ? GARAGE_REACH[0] : -x, x], top: bike ? size[1] : top, z: [-z, hook ? GARAGE_REACH[1] : z] };
 }
 
@@ -21,7 +22,7 @@ export function whole(id: CarId): { x: [number, number]; top: number; z: [number
 const BEST = Math.PI + 0.74;
 /** Keep the lamp beyond the cushions. Step round a little farther to see both wheels of a bike. */
 export function firstView(id: CarId) {
-  return id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : id === 'puddle' || id === 'margherita' ? BEST + .24 : BEST;
+  return id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : frameOf(id) ? BEST + .24 : BEST;
 }
 /** the front wheels turned so that their rims face whoever stands there */
 const TOWARDS = -0.30;

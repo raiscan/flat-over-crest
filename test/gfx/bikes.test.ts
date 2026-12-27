@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
-import { CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { whole } from '../../src/game/showroom.ts';
 import { fixture } from '../sim/fixture.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
@@ -11,10 +12,20 @@ import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { LOWER } from '../../src/gfx/shed/crew.ts';
-import { FRAME, LID } from '../../src/shared/bikes.ts';
+import { FRAME, LID, frameOf, type Bike } from '../../src/shared/bikes.ts';
+import { stickers } from '../../src/shared/shed.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
+
+test('one table knows the solo bikes, and whoever asks it gets the same answer', () => {
+  for (const id of ALL_CARS) {
+    const bike = id in FRAME;
+    expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
+    expect(stickers(id), id).toBe(!bike && id !== 'piggyback');
+    if (bike) expect([whole(id).top, CAR_SPEC[id].shed], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
+  }
+});
 
 test('the pizza flies from the rack and stays by the crowd as the rider goes on, even on the tape', () => {
   const act = actOf('margherita')!, m = picture(), { car } = m;

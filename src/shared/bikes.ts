@@ -1,11 +1,22 @@
 /** Seconds, shared by the person doing it and the picture on the tape. */
 export const TUMBLE = 1.35, FLIGHT = .88, LID = 1.12;
 
-/** Fork rake from vertical, rear pivot (height, aft), grips (half span, height, aft). */
+/** What physics, picture, sound and drawing of a solo bike must agree on. Nobody outside this table asks which of them it is. */
+export interface Frame {
+  /** fork, from vertical */ readonly rake: number;
+  /** of the swinging arm: height, aft */ readonly pivot: readonly [number, number];
+  /** half span, height, aft */ readonly grip: readonly [number, number, number];
+  /** where the pointers of the two clocks end: rpm, km/h */ readonly dials: readonly [number, number];
+  /** The front comes up with the button. car.shed[2] is how far, [3] the stunt over a crest. */ readonly wheelie?: boolean;
+  /** to the back wheel, and one hears it */ readonly chain?: boolean;
+}
 export const FRAME = {
-  puddle: { rake: .385, pivot: [.475, .138], grip: [.347, 1.194, -.322] },
-  margherita: { rake: .237, pivot: [.272, .163], grip: [.282, 1.056, -.329] },
-} as const;
+  puddle: { rake: .385, pivot: [.475, .138], grip: [.347, 1.194, -.322], dials: [12000, 200], wheelie: true, chain: true },
+  margherita: { rake: .237, pivot: [.272, .163], grip: [.282, 1.056, -.329], dials: [10000, 120] },
+} as const satisfies Record<string, Frame>;
+export type Bike = keyof typeof FRAME;
+/** anything but a solo bike: undefined */
+export const frameOf = (id: string): Frame | undefined => (FRAME as Record<string, Frame>)[id];
 
 /** The last few pizzas stay beside the track. */
 export const PIZZAS = 6;

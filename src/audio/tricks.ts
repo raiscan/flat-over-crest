@@ -1,4 +1,5 @@
 import type { AudioFrame, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
+import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
 import type { Horn } from './horn';
 import type { AudioLibrary } from './library';
@@ -55,7 +56,7 @@ export class ShedSound {
       this.loop('squeal'); this.loop('turret');
     } else if (id === 'piggyback') {
       this.loop('tread'); this.loop('scrape'); this.loop('flap');
-    } else if (id === 'potato' || id === 'puddle' || id === 'sidekick') this.loop('chain');
+    } else if (id === 'potato' || id === 'sidekick' || frameOf(id)?.chain) this.loop('chain');
     else if (id === 'royal') this.loop('door');
     if (typeof requestIdleCallback === 'function') {
       const wanted = loose[id]; let i = 0;
@@ -160,7 +161,7 @@ export class ShedSound {
     if (this.id === 'runnerbean') this.play('twang', time + .91, .84, to);
     if (this.id === 'potato') this.play('cups', time + .84, .9, to);
     if (this.id === 'piggyback') this.play('flap', time + .08, .49, to);
-    if (this.id === 'puddle') this.play('thump', time + .53, .83, to);
+    if (frameOf(this.id)?.wheelie) this.play('thump', time + .53, .83, to);
   }
 
   /** Things left by the road stay where they fell, including while the camera moves past. */

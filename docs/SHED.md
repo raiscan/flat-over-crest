@@ -48,10 +48,10 @@ The Puddle Jumper and the Margherita are the same machine with two sets of figur
 | What | Where |
 |---|---|
 | Figures and balance | [sim/shed/bikes.ts](../src/sim/shed/bikes.ts), [sim/shed/sidekick.ts](../src/sim/shed/sidekick.ts) |
-| Fork angle, rear pivot, grips and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
+| Fork angle, rear pivot, grips, clocks and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
 | Bars, forks and pizzas in the picture | [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) |
 | The people: hands, feet, falls | [gfx/shed/crew.ts](../src/gfx/shed/crew.ts) |
-| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what both share, then [puddle.ts](../art/range/puddle.ts) and [margherita.ts](../art/range/margherita.ts) |
+| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, then [puddle.ts](../art/range/puddle.ts) and [margherita.ts](../art/range/margherita.ts) |
 | Engine, horn and noises | [audio/shed.ts](../src/audio/shed.ts), [audio/tricks.ts](../src/audio/tricks.ts) |
 
 How the two solo bikes ride:
@@ -65,8 +65,9 @@ How the two solo bikes ride:
 
 For another bike, follow "Adding one" and then:
 
-1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider(tuning, false)` gives it the wheelie and `true` the pizza. A trick of its own needs a branch in `rider()`.
-2. Add it to `FRAME`. `cycle()` in `motorcycle.ts` then draws the wheels, forks, bars, levers, stand and rider in all three shapes. You draw the tank, the seat, the engine and the lamp. Where the drawing, its paint (`bike_print.py`) or the picture (`gfx/shed/bikes.ts`) asks for `puddle`, decide which of the two yours takes after.
-3. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
-4. A few lists know the bikes by name, and the type checker won't remind you: `stickers` in `shared/shed.ts`, the leaning camera in `game/camera.ts`, the stand and the first view in `game/showroom.ts`, the rattle of the chain in `audio/tricks.ts`, and `RECORDED` in `audio/engine.ts`, which picks a recorded engine for browsers that can't make the sound themselves.
-5. Run `bun run test test/sim/bikes.test.ts test/gfx/bikes.test.ts test/gfx/crew.test.ts test/sim/shed-button.test.ts test/game/shed-run.test.ts`. They ask whether the driven tyre stays down in a wheelie, whether the hands reach the grips at full lock and whether the replay shows what happened.
+1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there.
+2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is.
+3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. Its print is a small function in `bike_print.py`.
+4. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
+5. One list knows the bikes by name, and the type checker won't remind you: `RECORDED` in `audio/engine.ts`, which picks a recorded engine for browsers that can't make the sound themselves.
+6. Run `bun run test test/sim/bikes.test.ts test/gfx/bikes.test.ts test/gfx/crew.test.ts test/sim/shed-button.test.ts test/game/shed-run.test.ts`. They ask whether the driven tyre stays down in a wheelie, whether the hands reach the grips at full lock and whether the replay shows what happened.

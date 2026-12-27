@@ -1,6 +1,6 @@
 /** Everything up to the grips turns about the sloping steering head. The rider's hands follow the grips. */
 import { CAR_SPEC, Surface, type GroundHit, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
-import { FLIGHT, FRAME, LID, PIZZAS } from '../../shared/bikes.ts';
+import { FLIGHT, FRAME, LID, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Figure } from './crew.ts';
 import type { Act, Moment, Place } from './index.ts';
@@ -132,12 +132,25 @@ class Lunch {
   }
 }
 
+/** How somebody sits on it, and where the light is. Metres: height, aft. */
+interface Seat {
+  /** the lens in front of the bars, for the beam */ lamp: [number, number];
+  /** the hip, nine centimetres above the cushion */ hip: [number, number];
+  /** half span, height and aft of the soles; how far aft one goes to steady a slow bend */ foot: [number, number, number, number];
+  knee: number;
+  /** up on two pegs over rough ground; else feet on a board */ pegs: boolean;
+}
+const SEAT: Record<Bike, Seat> = {
+  puddle: { lamp: [1.091, -.789], hip: [1.006, .207], foot: [.19, .38, .056, .46], knee: .27, pegs: true },
+  margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
+};
+
 export function act(id: ShedCar): Act {
-  const raid = id === 'puddle', spec = CAR_SPEC[id], { rake, grip, pivot } = raid ? FRAME.puddle : FRAME.margherita;
+  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
-  const lunch = raid ? null : new Lunch();
+  const lunch = bike === 'margherita' ? new Lunch() : null;
   const hand: V = [0, 0, 0], headlamp = { at: [0, 0, 0] as V, turn: 0 };
   let parked = false, inside = false, fall = 0, rpm = 0, speed = 0;
   axis(stand.q, 0, 0, 1, .165);
@@ -157,7 +170,7 @@ export function act(id: ShedCar): Act {
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
       fall = (state?.[1] ?? 0) % 1;
       axis(bar.q, 0, cos(rake), sin(rake), steer); set(bar.at, 0, r, -half);
-      steered(headlamp.at, 0, raid ? 1.091 : 1.079, raid ? -.789 : -.641);
+      steered(headlamp.at, 0, lamp[0], lamp[1]);
       headlamp.turn = steer * cos(rake);
       set(slider.at, 0, r + travel, -half + travel * shaft);
       copy(front.at, slider.at);
@@ -166,13 +179,13 @@ export function act(id: ShedCar): Act {
       axis(swing.q, 1, 0, 0, angle - rest); set(swing.at, 0, height, aft);
       set(rear.at, 0, height - length * sin(angle), aft + length * cos(angle));
       axis(rear.q, 1, 0, 0, -b.spin * r / back);
-      const up = raid ? state?.[2] ?? 0 : 0, air = raid ? state?.[3] ?? 0 : 0, wave = Math.max(0, air), fly = Math.max(0, -air);
+      const up = wheelie ? state?.[2] ?? 0 : 0, air = wheelie ? state?.[3] ?? 0 : 0, wave = Math.max(0, air), fly = Math.max(0, -air);
       const rough = smoothstep(.03, .105, Math.max(Math.abs(f.travel), Math.abs(b.travel)));
       // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye.
-      const standing = raid && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
+      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
       const hang = clamp(-lean * .95, -.64, .64), fast = smoothstep(12, 39, speed);
-      if (raid) rider.pegs(0, 1.006, .207, standing * (1 - .86 * fly), hang, up);
-      else { rider.seated(.054 * hang, .847, .186); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
+      if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang, up);
+      else { rider.seated(.054 * hang, hip[0], hip[1]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
       rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
       rider.nod = -.067 + .24 * up; rider.look = lean * .44;
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;
@@ -181,12 +194,12 @@ export function act(id: ShedCar): Act {
         const foot = s * lean < 0 ? dab : 0;
         steered(hand, px * s, py, pz);
         rider.hand(s, lerp(hand[0], .75 * s, wave), lerp(hand[1], 1.99, wave), lerp(hand[2], .16, wave));
-        rider.foot(s, s * ((raid ? .19 : .154) + .175 * foot), (raid ? .38 : .232) - .058 * foot, (raid ? .056 : -.17) - (raid ? .46 : .19) * foot);
-        rider.knee(s, s * (raid ? .27 : .46), .35, -1);
+        rider.foot(s, s * (fx + .175 * foot), fy - .058 * foot, fz - fa * foot);
+        rider.knee(s, s * knee, .35, -1);
       }
       if (fly) rider.hanging(fly);
-      if (!raid && state && !fall) rider.kick(state[0] * 2.7);
-      if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!raid), lean < 0 ? -1 : 1);
+      if (lunch && state && !fall) rider.kick(state[0] * 2.7);
+      if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1);
       rider.solve(m);
       axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
@@ -207,7 +220,7 @@ export function act(id: ShedCar): Act {
       else if (name === 'slider') { part = slider; part.q = bar.q; }
       else if (name === 'swingarm') part = swing;
       else if (name === 'needle_rpm' || name === 'needle_speed') {
-        const fraction = name === 'needle_rpm' ? rpm / (raid ? 12000 : 10000) : speed * 3.6 / (raid ? 200 : 120);
+        const fraction = name === 'needle_rpm' ? rpm / dials[0] : speed * 3.6 / dials[1];
         axis(tmp.q, 0, sin(.77), cos(.77), 2.27 - 4.54 * saturate(fraction));
         mul(tmp.q, bar.q, tmp.q); steered(tmp.at, at[0], at[1], at[2]); part = tmp;
       } else {

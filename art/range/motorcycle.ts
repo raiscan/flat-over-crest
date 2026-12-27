@@ -1,8 +1,8 @@
-/** The two singles. Parts drawn on the stand with the steering straight and both springs at ride height. */
+/** What the solo bikes share. Parts drawn on the stand with the steering straight and both springs at ride height. */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
-import { FRAME } from '../../src/shared/bikes.ts';
-import { crew, crewMaterials } from './crew.ts';
+import { FRAME, type Bike, type Frame } from '../../src/shared/bikes.ts';
+import { crew, crewMaterials, type Clothes } from './crew.ts';
 import { Press, type UV, type V, X, Y, Z, mul, plus, sub, steps } from './press.ts';
 import { rail } from './open.ts';
 
@@ -14,7 +14,21 @@ export const hide: UV = ([x, y, z]) => [.48 + x, .12 + .19 * z + .07 * (y - .7)]
 const { sin, cos, PI } = Math;
 export const axes = (a: number): V[] => [X, [0, cos(a), sin(a)], [0, -sin(a), cos(a)]];
 export const sides = [-1, 1];
-type Id = keyof typeof FRAME;
+
+/** The parts that all of them share, as they look on this one. Metres. */
+export interface Make {
+  /** radius of the rims under the tyres: front, rear */ rims: [number, number];
+  /** crossed wires and a disc brake; else a pressed wheel */ wires: boolean;
+  /** tread: height, how many across the wheel, their width and their length along the road */ blocks: [high: number, many: number, wide: number, long: number];
+  /** fork: legs from the middle, how high the lower ones reach, their radius, that of the sleeves and what those are made of */
+  legs: [apart: number, high: number, radius: number, sleeve: number, sleeves: string];
+  /** where the foot of the stand is hinged */ stand: number;
+  clothes: Clothes;
+  /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
+  rim: { base: V; roughness?: number; metallic?: number };
+}
+export const crosser: Make = { rims: [21 * .0127, 18 * .0127], wires: true, blocks: [.012, 40, .016, .033], legs: [.093, .82, .024, .034, 'brass'], stand: .392, clothes: 'cross', block: [.59, .84], rim: { base: [.091, .108, .134] } };
+export const scooter: Make = { rims: [.127, .127], wires: false, blocks: [0, 28, .006, .036], legs: [.079, .48, .017, .023, dark], stand: .238, clothes: 'chef', block: [.31, .48], rim: { base: [.767, .716, .602] } };
 export const plate = (p: Press, name: string, at: V, across: V, up: V, uv: UV, material = paint) =>
   p.skin(name, material, 1, 1, (u, v) => plus(plus(at, across, u - .5), up, .5 - v),
     [across[1] * up[2] - across[2] * up[1], across[2] * up[0] - across[0] * up[2], across[0] * up[1] - across[1] * up[0]], uv);
@@ -33,20 +47,20 @@ export function shell(p: Press, name: string, m: string, rows: number[][], uv?: 
 }
 
 /** Two parts of the same wheel in each pair of slots, so both get the axle's own motion blur. */
-function wheel(p: Press, id: Id, back: boolean) {
-  const spec = CAR_SPEC[id], big = id === 'puddle', axle = back ? 'R' : 'F', tyre = 'wheel_' + axle + 'L', hub = 'wheel_' + axle + 'R';
-  const [r, w] = back && spec.rear || [spec.radius, spec.tyre], rim = big ? (back ? 18 : 21) * .0127 : .127, n = p.count(52, 24, 12);
+function wheel(p: Press, id: Bike, { rims, wires: big, blocks: [tall, many, wide, long] }: Make, back: boolean) {
+  const spec = CAR_SPEC[id], axle = back ? 'R' : 'F', tyre = 'wheel_' + axle + 'L', hub = 'wheel_' + axle + 'R';
+  const [r, w] = back && spec.rear || [spec.radius, spec.tyre], rim = rims[+back], n = p.count(52, 24, 12);
   const o: V = [0, r, spec.wheelbase * (back ? .5 : -.5)];
   p.node(tyre, o); p.node(hub, o);
-  const t = big && !p.lod ? .012 : 0;
+  const t = p.lod ? 0 : tall;
   const profile = [[-.68, rim - .005], [-.9, rim + .012], [-1, rim + .033], [-.86, r - t - .017], [-.56, r - t - .006],
     [0, r - t], [.56, r - t - .006], [.86, r - t - .017], [1, rim + .033], [.9, rim + .012], [.68, rim - .005]];
   const rubber = p.lod === 2 ? profile.filter((_, i) => [0, 3, 5, 7, 10].includes(i)) : profile;
   p.lathe(tyre, 'tyre', o, X, rubber.map(([x, y]) => [x * w, y]), n, (_, u, i) => [u, i / (rubber.length - 1)]);
-  if (!p.lod) for (const row of [-1, 0, 1]) for (let j = 0; j < (big ? 40 : 28); j++) {
-    const a = (j + (row ? 0 : .52)) * PI / (big ? 20 : 14), rad: V = [0, cos(a), sin(a)], angle = -.36 * row;
+  if (!p.lod) for (const row of [-1, 0, 1]) for (let j = 0; j < many; j++) {
+    const a = (j + (row ? 0 : .52)) * PI / (many / 2), rad: V = [0, cos(a), sin(a)], angle = -.36 * row;
     const centre = plus(plus(o, X, row * w * .63), rad, r - (row ? .015 : .006));
-    p.box(tyre, 'tyre', centre, [w * .55, big ? .016 : .006, big ? .033 : .036], 0, () => [.5, .55],
+    p.box(tyre, 'tyre', centre, [w * .55, wide, long], 0, () => [.5, .55],
       [plus(mul(X, cos(angle)), rad, sin(angle)), plus(mul(rad, cos(angle)), X, -sin(angle)), [0, -sin(a), cos(a)]]);
   }
   const h = w * .69;
@@ -106,19 +120,20 @@ export function clocks(p: Press, at: V, r: number) {
   }
 }
 
-export function cycle(id: Id, head: V, brake: V, build: (p: Press) => void) {
-  const spec = CAR_SPEC[id], dir = 'assets/car/' + id + '/', raid = id === 'puddle', { grip: [x, y, z], pivot, rake } = FRAME[id];
+export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press) => void) {
+  const { legs: [apart, high, leg, sleeve, sleeves] } = make;
+  const spec = CAR_SPEC[id], dir = 'assets/car/' + id + '/', { grip: [x, y, z], pivot, rake, dials }: Frame = FRAME[id];
   mkdirSync(dir + 'tex', { recursive: true });
   const json = (file: string, data: unknown) => Bun.write(dir + file + '.json', JSON.stringify(data, null, 1));
   const used = new Set<string>();
   for (const lod of [0, 1, 2]) {
     const p = new Press(lod), o: V = [0, spec.radius, -spec.wheelbase / 2], stem = (h: number, s = 0): V => [s, h, o[2] + Math.tan(rake) * (h - o[1])];
     p.node(body); p.node(bars, o); p.node(fork, o); p.node(arm, [0, ...pivot]);
-    wheel(p, id, false); wheel(p, id, true);
+    wheel(p, id, make, false); wheel(p, id, make, true);
     for (const s of sides) {
-      const w = (raid ? .093 : .079) * s, h = raid ? .82 : .48;
-      p.tube(fork, bright, stem(o[1] - .032, w), stem(h + .14, w), raid ? .024 : .017, p.count(12, 7, 5), true);
-      p.tube(bars, raid ? 'brass' : dark, stem(h - .094, w), stem(y - .032, w), raid ? .034 : .023, p.count(12, 7, 5), true);
+      const w = apart * s, h = high;
+      p.tube(fork, bright, stem(o[1] - .032, w), stem(h + .14, w), leg, p.count(12, 7, 5), true);
+      p.tube(bars, sleeves, stem(h - .094, w), stem(y - .032, w), sleeve, p.count(12, 7, 5), true);
       p.tube(fork, dark, plus(o, X, s * .06), plus(o, X, w + s * .038), .026, lod ? 5 : 8, !lod);
       rail(p, bars, bright, .014, [stem(y - .049), [s * .114, y - .04, z - .084], [s * (x - .08), y, z], [s * x, y, z]]);
       p.tube(bars, rubber, [s * (x - .08), y, z], [s * (x + .067), y, z], .021, lod ? 6 : 10, lod < 2);
@@ -131,30 +146,30 @@ export function cycle(id: Id, head: V, brake: V, build: (p: Press) => void) {
     }
     p.tube(bars, dark, stem(y - .036, -.113), stem(y - .036, .113), .033, lod ? 5 : 8, !lod);
     const foot: V = [-.33, .059, .27];
-    p.tube('stand', dark, [-.111, raid ? .392 : .238, .116], foot, .014, lod ? 4 : 8, !lod);
+    p.tube('stand', dark, [-.111, make.stand, .116], foot, .014, lod ? 4 : 8, !lod);
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
-    crew(p, 'rider', raid ? 'cross' : 'chef', { stripe: [.84, .94] });
+    crew(p, 'rider', make.clothes, { stripe: [.84, .94] });
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');
     console.log(id, lod, p.nodes.size, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');
   }
   const proxy = new Press(2);
   for (const s of sides) proxy.tube(body, rubber, [-.058, spec.radius, s * spec.wheelbase / 2], [.058, spec.radius, s * spec.wheelbase / 2], spec.radius, 12, true);
-  proxy.box(body, paint, [0, .662, .012], [.305, raid ? .59 : .31, 1.24], .085, blue);
-  proxy.box(body, paint, [0, .87, -.488], [.26, raid ? .84 : .48, .25], 0, blue);
-  if (!raid) proxy.box(body, paint, [0, .942, .675], [.57, .36, .48], 0, white);
+  proxy.box(body, paint, [0, .662, .012], [.305, make.block[0], 1.24], .085, blue);
+  proxy.box(body, paint, [0, .87, -.488], [.26, make.block[1], .25], 0, blue);
+  if (make === scooter) proxy.box(body, paint, [0, .942, .675], [.57, .36, .48], 0, white);
   proxy.write(dir + 'car_proxy.glb');
   const table = JSON.parse(readFileSync('assets/car/knucklebone/tex/materials.json', 'utf8'));
   table.dash = { base: [1, 1, 1], textures: { color: 'dash_col.webp' }, roughness: .58 };
-  table.rim = { base: raid ? [.091, .108, .134] : [.767, .716, .602], roughness: .28, metallic: .41, clearcoat: .48 };
+  table.rim = { base: make.rim.base, roughness: .28, metallic: .41, clearcoat: .48, ...make.rim };
   table.brass = { base: [.81, .406, .082], metallic: .74, roughness: .32 };
   table.crust = { base: [.83, .331, .064], roughness: .77 };
   table.card = { base: [.82, .62, .33], roughness: .86 }; table.pie = { ...table.dash };
   Object.assign(table, crewMaterials);
   for (const key of Object.keys(table)) if (!used.has(key)) delete table[key];
   for (const key of used) if (!table[key]) throw Error(key);
-  table.needles = { rpm: { zero: 2.27, full_scale: -2.27, maximum: raid ? 12000 : 10000 }, speed: { zero: 2.27, full_scale: -2.27, maximum: raid ? 200 : 120 } };
+  table.needles = { rpm: { zero: 2.27, full_scale: -2.27, maximum: dials[0] }, speed: { zero: 2.27, full_scale: -2.27, maximum: dials[1] } };
   const print = Bun.spawnSync(['python3', 'art/range/bike_print.py', id], { stderr: 'inherit' });
   if (print.exitCode) throw Error('paint');
   return Promise.all([json('car', { eye: spec.eye, lamps: { head: [head], drive: [] }, exhaust: spec.pipes, brake: [brake] }), json('tex/materials', table)]);
