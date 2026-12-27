@@ -168,7 +168,8 @@ export function act(id: ShedCar): Act {
       axis(rear.q, 1, 0, 0, -b.spin * r / back);
       const up = raid ? state?.[2] ?? 0 : 0, air = raid ? state?.[3] ?? 0 : 0, wave = Math.max(0, air), fly = Math.max(0, -air);
       const rough = smoothstep(.03, .105, Math.max(Math.abs(f.travel), Math.abs(b.travel)));
-      const standing = raid ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
+      // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye.
+      const standing = raid && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
       const hang = clamp(-lean * .95, -.64, .64), fast = smoothstep(12, 39, speed);
       if (raid) rider.pegs(0, 1.006, .207, standing * (1 - .86 * fly), hang, up);
       else { rider.seated(.054 * hang, .847, .186); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }

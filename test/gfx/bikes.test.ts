@@ -87,6 +87,16 @@ test('the cook can reach both handles at full bank and lock', () => {
   }
 });
 
+test('over rough ground the rider stands up for everybody but himself: his shoulder would be before his eye', () => {
+  const act = actOf('puddle')!, m = picture(), { car } = m, eye = CAR_SPEC.puddle.eye[1];
+  car.speed = 34; car.shed = [1, 0, 0, 0]; for (const w of car.wheels) w.travel = .12;
+  for (const lean of [-.62, 0, .62]) for (const inside of [false, true]) {
+    car.quat = [0, 0, Math.sin(lean / 2), Math.cos(lean / 2)]; m.inside = inside; act.update(m);
+    const high = Math.max(...['crew_rider_arm_L', 'crew_rider_arm_R'].map(name => act.pose(name, [0, 0, 0, 1], [0, 0, 0])!.at[1]));
+    expect(high > eye - .05, `${inside} ${lean}`).toBe(!inside);
+  }
+});
+
 test('only tyres touching the road make marks, a wheelie leaves just one', () => {
   const canvas = plugIn();
   try {
