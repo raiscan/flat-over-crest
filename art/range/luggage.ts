@@ -1,10 +1,48 @@
 /** Hollbach Luggage Tag. A low five-door with a long nose and two pencil slots in each corner. */
+import { dye } from './cabin.ts';
 import { X, Z, mul, plus, steps } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 import { bowl, enamel, rack } from './coach.ts';
 
 const { sin, PI, max } = Math;
 await make({
+  cabin: {
+    colours: {
+      pad: '#1b2330', fascia: '#0f3e6a', edge: '#62c9d7', roof: '#777e91', seat: '#35629c', side: '#2b3447',
+      rim: '#181e28', glove: '#225dab', stitch: '#67d0e8', suit: '#1c325d', belt: '#57c3d9',
+    },
+    wheel: { radius: .164, grip: .018, spokes: [15, 165, 268], hub: .047, metal: true, band: .034, depth: -.215 },
+    clocks: { revs: [.274, .861, -.394, .051], speed: [.396, .861, -.394, .051], ink: '#172130', ground: '#eeeef1',
+      needle: '#d22321', trip: 'drums', gauges: ['volts', 'water', 'oil'] },
+    mirror: [.055, 1.231, -.392], roof: [.027, 1.293, -.186], width: .219, pull: true, card: [.738, .839], outlets: .246,
+    board(c) {
+      c.shelf([[-.717, .812, -.5], [-.163, .837, -.457], [-.127, .92, -.479], [.115, .92, -.479],
+        [.169, .873, -.483], [.219, .935, -.49], [.405, .944, -.492], [.477, .915, -.507],
+        [.546, .834, -.497], [.704, .81, -.49]], .511, 'pad', 'side', .038);
+      c.pad([.331, .851, -.461], [.32, .155, .094], 'pad', .04, true);
+      c.clock('rpm', 0); c.clock('speed', 0);
+    },
+    details(c) {
+      const { p, d } = c;
+      c.pad([-.008, .85, -.471], [.254, .172, .081], 'fascia', .012, true);
+      for (let i = 0; i < 3; i++) c.dial([-.088 + i * .081, .904, -.411], .033, [768, 256 * i, 256]);
+      c.trip([-.021, .828, -.391], .112, 'pad');
+      for (const x of [-.116, .08]) c.knob([x, .827, -.397], .015, 1);
+      c.vent([.596, .817, -.446], .117, .067, 6);
+      // A buff label with two clipped corners, a reinforced eye and the bars from the left luggage office.
+      const name = 'wobble_tag', knot = plus(d.mirror, [.037, -.018, .003]);
+      p.node(name, knot);
+      const pt = (x: number, y: number, z = 0) => plus(knot, [x + y * .18, -.069 - y, z - .23 * x]);
+      for (const s of sides) p.tube(name, 'trim', plus(knot, [s * .011, 0, 0]), pt(s * .003, .008), .0016, 5);
+      p.skin(name, 'interior', [-1, 1], [0, .013, .084], (u, v) => pt((v ? .028 : .014) * u, v), Z, dye(3));
+      p.tube(name, 'metal_bright', pt(0, .009), pt(0, .009, .002), .006, 10, true);
+      p.tube(name, 'trim', pt(0, .009, .002), pt(0, .009, .003), .0029, 7, true);
+      const strip = (l: number, r: number, y: number, h: number, ink: number) =>
+        p.skin(name, 'interior', [l, r], [y, y + h], (u, v) => pt(u, v, ink === 0 ? .002 : .001), Z, dye(ink));
+      strip(-.028, .028, .021, .014, 1); strip(-.024, .024, .043, .035, 2);
+      for (let i = 0; i < 9; i++) strip(-.022 + .005 * i, -.021 + .005 * i + (i % 3) * .0012, .048, .023, 0);
+    },
+  },
   id: 'luggage', nose: -2.286, screen: -.767, brow: -.136, peak: 1.626, tail: 2.187,
   waist: z => .837 + .032 * z - .147 * max(0, -z - 1.276) ** 2 - .029 * max(0, z - 1.243) ** 2,
   roof: z => 1.313 - .048 * (z - .635) ** 2, crown: .61, pillar: [.254, .125],
