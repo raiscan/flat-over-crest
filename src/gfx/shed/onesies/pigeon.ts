@@ -12,6 +12,7 @@ const nod = (f: Fitting) => {
 };
 
 export const pigeon: Habits = {
+  toeRoom: .024,
   before(f) {
     const { pig, chest, spread } = f;
     pig.nod += .15 * nod(f);
