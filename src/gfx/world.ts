@@ -7,6 +7,7 @@ import { CarRays } from './carrays.ts';
 import { createCover, type Cover } from './cover/index.ts';
 import { createEffects, type Effects } from './fx/index.ts';
 import { Guest } from './guest.ts';
+import { Atlas, table } from './atlas/index.ts';
 import { Hall } from './hall.ts';
 import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
@@ -77,9 +78,15 @@ export class World implements WorldView {
     void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(s.place))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
   }
   /** the car in the garage, with or without a stage outside; false while there is no car yet */
+  private atlas?: Atlas;
   garage(scene: SceneFrame): boolean {
     if (!this.car.model || !this.hall.ready) return false; const r = this.r, c = scene.camera;
-    for (const g of this.guests) g.hide(); this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0; this.car.update(scene); r.render(scene.dt); })); this.last = scene; this.inside = true;
+    for (const g of this.guests) g.hide();
+    if (table.open) {
+      if (!this.atlas) { this.atlas = new Atlas(r); void this.atlas.build(this.settings?.quality === 'low'); }
+      if (this.atlas.show(scene.dt)) return true;
+    }
+    this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0; this.car.update(scene); r.render(scene.dt); })); this.last = scene; this.inside = true;
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05; return true;
   }
   get standing() { return this.car.model?.id ?? null; }

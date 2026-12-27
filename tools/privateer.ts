@@ -26,9 +26,9 @@ import { bench, createOwned, tuned, type Build } from '../src/sim/workshop.ts';
 import { createGround, generateStage } from '../src/stage/index.ts';
 import { HEAT } from '../src/stage/circuit.ts';
 import { makePlan } from '../src/stage/plan.ts';
-import { TRACKS } from '../src/stage/stages.ts';
+import { MEASURED, TRACKS } from '../src/stage/stages.ts';
 
-const ALL: readonly StageSpec[] = [...ROADS, ...TRACKS];
+const ALL: readonly StageSpec[] = [...ROADS, ...TRACKS, ...MEASURED];
 const args = process.argv.slice(2), has = (n: string) => args.includes('--' + n), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 || !args[i + 1] || args[i + 1]!.startsWith('--') ? d : args[i + 1]!; }, short = (r: StageSpec) => r.id.replace('random-career-', ''), find = (id: string) => ALL.find(r => short(r) === id)!;
 /** seconds for the longer way, once in a race on a circuit */ const JOKER = 4.4;
 /** the parts that can be seen on the clock */ const TIMED = ['engine', 'gearbox', 'diffs', 'suspension', 'body', 'tyres'] as const;
