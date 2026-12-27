@@ -86,6 +86,12 @@ describe('the save', () => {
     expect(s.getItem(copy)).toBe(old);
     const fresh = career().s; new Privateer(() => fresh).save(); expect(fresh.getItem(copy)).toBeNull();
   });
+  test('no room for the copy of the old book: the career itself is still written', () => {
+    const old = '{"on":true,"begun":true,"seed":7,"week":1,"money":295,"motors":[]}', s = store({ 'foc.v1.privateer': old });
+    const small = { getItem: s.getItem, setItem: (k: string, v: string) => { if (k.endsWith('.before-atlas')) throw new Error('full'); s.setItem(k, v); } };
+    const p = new Privateer(() => small); p.tin(100);
+    expect(new Privateer(() => small).money).toBe(395); expect(s.getItem('foc.v1.privateer.before-atlas')).toBeNull();
+  });
   test('writes under one key of its own and comes back as it was', () => {
     const { p, s } = career(); p.inspect(0); p.offer(1, p.ads[1]!.floor); const i = p.ads.findIndex(a => a.ask <= CHEAP); expect(p.buy(i)).toBe(true); p.advertise(p.motor!); p.enter('test', 'l1'); p.finish({ time: 20, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { ...p.motor!.ills, radiator: 0.6 } });
     expect([...s.all.keys()]).toEqual(['foc.v1.privateer']); const q = new Privateer(() => s); for (const k of ['money', 'week', 'motors', 'ads', 'shelf', 'diary', 'chosen', 'best', 'on'] as const) expect(q[k]).toEqual(p[k] as never); expect(q.has('l1')).toBe(true); expect(q.callerFor(q.motor!)).toEqual(p.callerFor(p.motor!));
