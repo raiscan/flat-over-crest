@@ -264,7 +264,8 @@ export class RallyAudio {
     const doppler = trackside ? clamp(343 / (343 + relativeSpeed), 0.76, 1.29) : 1;
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
     const speed = Math.abs(car.speed);
-    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
+    this.engineInput.note = this.own?.note ?? 0;
+    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);
@@ -572,7 +573,7 @@ export class RallyAudio {
   }
 
   /** The garage: the engine of the car on show, running on the spot. `loud`: 0 to 1. null: it is off, or nobody looks any more. */
-  rev(id: CarId | null, car?: VehicleState, loud = 1, servo = 0): void {
+  rev(id: CarId | null, car?: VehicleState, loud = 1, servo = 0, own?: OwnEngine): void {
     const time = this.now(), { engine, engineInput: input } = this;
     if (!id || !car) {
       if (!this.standing) return;
@@ -582,14 +583,15 @@ export class RallyAudio {
       this.standing = null; this.fire = input.rpm = 0; engine?.update(input, time); engine?.setCar(this.voice, time);
       return;
     }
+    engine?.setCar(own?.diesel ? 'diesel' : id, time);
+    input.note = own?.note ?? 0;
     if (id !== this.standing) {
-      engine?.setCar(id, time);
       if (!this.standing && this.score) level(this.score.gain.gain, 0.4, time, 0.12);
       this.standing = id;
     }
     this.stoodAt = time;
     const { tail, body, outsideHz, free } = carSound[id];
-    readEngine(car, limitOf(id, this.real), !!free, 1, input, CAR_SPEC[id].electric);
+    readEngine(car, own?.limit ?? limitOf(id, this.real), own ? false : !!free, 1, input, CAR_SPEC[id].electric);
     engine?.update(input, time);
     this.automate(this.tail.gain, tail * 0.72, time); this.automate(this.body.gain, body * 0.5, time);
     this.automate(this.exhaustFilter.frequency, outsideHz * 0.8, time, 0.045, 24); this.automate(this.gearFilter.frequency, 5200, time, 0.045, 24);

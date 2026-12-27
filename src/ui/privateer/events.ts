@@ -1,7 +1,7 @@
 /** What is on: the sprint of the week, the ice-cream round, tests and rallies; and the bank statement. */
 import type { Test } from '../../shared/career.ts';
 import { CLASSES, CONES, EXAM, SILVER, nextRound, NEED, PURIST, SIGNATURES, calm, checks, classOf, levelFor, needOf, passMark, wage, type Class } from '../../shared/privateer/events.ts';
-import { mile, type Motor } from '../../shared/privateer/motor.ts';
+import { mile, newFit, type Motor } from '../../shared/privateer/motor.ts';
 import { purist } from '../../shared/privateer/tech.ts';
 import type { Kind } from '../../game/privateer.ts';
 import type { StageSpec } from '../../contracts.ts';
@@ -20,7 +20,9 @@ export function scrutineer(cls: Class, m: Motor | null | undefined): Child[] {
 }
 /** and the way from his "no" to where it can be put right */
 export function remedy(sh: Shell, cls: Class): Press {
-  const { part, fault } = NEED[checks(cls, sh.book.motor!).find(c => !c.ok && !c.unsure)!.id]; return part ? { label: 'Not with this car. To the parts', act: () => sh.go('parts', part) } : { label: 'Not with this car. To the job card', act: () => sh.go('garage', fault) };
+  const { part, fault } = NEED[checks(cls, sh.book.motor!).find(c => !c.ok && !c.unsure)!.id];
+  if (fault === 'exhaust' && sh.book.motor?.kit?.tail === 'open') return { label: 'Put the silencer back', act: () => sh.go('parts', 'open') };
+  return part ? { label: 'Not with this car. To the parts', act: () => sh.go('parts', part) } : { label: 'Not with this car. To the job card', act: () => sh.go('garage', fault) };
 }
 /** what a test asks for */
 export function wants(cls: Class, t: Test, units: 'mph' | 'kmh', fine = false): string {
@@ -37,9 +39,16 @@ export abstract class Offers extends Split {
   protected press(kind: Kind, id: string, label: string): Press[] { const { book } = this.sh, why = book.bar(kind, id); return [why === 'scrutineer' ? remedy(this.sh, book.classFor(kind, id)) : why ? { label: why === 'money' ? `${pounds(book.fee(kind, id) - book.money)} short` : WHY[why], off: true, act: () => {} } : { label, act: () => this.go(kind, id) }]; }
   protected roads(list: readonly StageSpec[]): Child { const { units } = this.sh.ctx.settings(); const { marks } = this.sh.book; return h('ol', 'pv-roads', ...list.map(r => h('li', '', h('b', '', r.name), h('span', '', roadLine(r, units)), marks[r.id] ? h('i', '', stageTime(marks[r.id]!.time)) : null))); }
   /** on the bench: this car, and what the class is reckoned with */
-  protected beside(cls: Class): Child {
-    const { sh } = this, m = sh.book.motor; if (!m) return null; const s = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never'), miles = sh.ctx.settings().units === 'mph', get = (x: typeof m) => { const b = sh.ctx.host.privateer.bench(x); return [miles ? b.sixty.sprint : b.sprint, mile(x.id, x.parts)[0]!]; }, mine = get(m), usual = get({ ...m, ...cls.ref });
-    return h('div', 'pv-beside', h('span', '', ''), h('small', '', 'Your car'), h('small', '', `Usual in ${cls.name}`), ...[miles ? '0 to 60 mph, gravel' : '0 to 100 km/h, gravel', 'A mile of gravel, in good order'].flatMap((name, i) => [h('span', '', name), h('b', mine[i]! > usual[i]! * [1.06, 1.01][i]! ? 'worse' : mine[i]! < usual[i]! * [0.97, 0.995][i]! ? 'better' : '', s(mine[i]!)), h('b', '', s(usual[i]!))]));
+  protected beside(cls: Class, ceiling?: number): Child {
+    const { sh } = this, m = sh.book.motor; if (!m) return null; const s = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never'), miles = sh.ctx.settings().units === 'mph';
+    const get = (x: Motor & { ceiling?: number }) => {
+      const b = sh.ctx.host.privateer.bench(x);
+      return [miles ? b.sixty.sprint : b.sprint, mile(x.id,x.parts)[0]];
+    };
+    const mine = get({ ...m, ceiling }), usual = get({ ...m, ...cls.ref, fit:newFit(), kit:undefined, knobs:undefined });
+    const rows = [miles ? '0 to 60 mph, gravel' : '0 to 100 km/h, gravel'];
+    if (!ceiling && !m.kit && !m.knobs && mine[1] && usual[1]) rows.push('A mile of gravel, in good order');
+    return h('div', 'pv-beside', h('span', '', ''), h('small', '', 'Your car'), h('small', '', `Usual in ${cls.name}`), ...rows.flatMap((name, i) => [h('span', '', name), h('b', mine[i]! > usual[i]! * [1.06, 1.01][i]! ? 'worse' : mine[i]! < usual[i]! * [0.97, 0.995][i]! ? 'better' : '', s(mine[i]!)), h('b', '', s(usual[i]!))]));
   }
   protected prizes(list: readonly number[]): Child { return h('div', 'pv-prizes', ...list.map((p, i) => h('span', '', h('small', '', placeWord(i + 1)), pounds(p)))); }
   /** the scrutineer first, when there is something he will not let through: under the prizes nobody would find it */

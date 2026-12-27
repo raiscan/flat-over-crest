@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { constants as Z, deflateRawSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes } from '../src/gfx/geo.ts';
@@ -134,4 +134,22 @@ const squeeze = async (b: Uint8Array) => {
   const all = [Z.Z_DEFAULT_STRATEGY, Z.Z_FILTERED].map((strategy): Uint8Array => deflateRawSync(b, { level: 9, memLevel: 9, strategy })); if (PACKER) all.push(unframed(await run(PACKER, b)));
   return all.reduce((a, b) => b.length < a.length ? b : a);
 };
-export const lightModel = (f: string, raw: Buffer): Promise<Uint8Array> => once(['model', fineness(f), PACKER], [raw], () => squeeze(packNodes(parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f))));
+/** Only paint has chips (the blue channel). A bare material never reads its picture coordinates.
+ * Keep those on the driver and the gloves: giveArms chooses the dye of a sleeve by them. */
+export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]): void {
+  for (const n of nodes) for (const p of n.parts) {
+    if (p.material === 'paint') continue;
+    if (!pictures.includes(p.material) && !/^(hands|crew_driver)(\.|$)/.test(n.name)) p.uv = null;
+    if (p.color) for (let i = 2; i < p.color.length; i += 4) p.color[i] = 0;
+  }
+}
+
+export function lightModel(f: string, raw: Buffer): Promise<Uint8Array> {
+  const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
+    .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
+  return once(['model', fineness(f), PACKER, pictures], [raw], () => {
+    const nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
+    if (pictures) carLayers(nodes, pictures);
+    return squeeze(packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f)));
+  });
+}

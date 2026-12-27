@@ -1,10 +1,11 @@
 /** The Saturday paper: cars for sale with two lines from their owners, somebody to haggle with, and a box of second-hand parts. A week's paper is always the same, however often it is opened. */
-import type { RallyCar } from '../../contracts.ts';
-import { Rng, hash32 } from '../rng.ts';
-import { forSale, lineOf } from './cars.ts';
+import { CARS } from '../../contracts.ts';
+import { Rng, hash32, seedFromText } from '../rng.ts';
+import { forSale, lineOf, type PrivateCar } from './cars.ts';
+import { makerOf, carsOf, type Maker } from './makers.ts';
 import { COLOURS, asSold, colourOf } from './paint.ts';
 import { canHave, FAULT, FAULTS, TROUBLE, type FaultId } from './faults.ts';
-import { newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
+import { NOW, newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
 import { GROUPS, type GroupId } from './parts.ts';
 
 export interface Ad {
@@ -25,7 +26,7 @@ const GRAND = ['Number four of not many.', 'Has been sideways in eleven countrie
 const HONEST = ['Nothing wrong with it. I have looked.', 'Drives as it should. No jokes, sorry.', 'You will find nothing. The last three did not.', 'All it needs is somebody to drive it.', 'Four good tyres and a clear conscience.'] as const;
 
 /** Its owner keeps it in this state: 0 in cotton wool, 1 in a hedge */
-export function find(id: RallyCar, rng: Rng, neglect: number, side: -1 | 1 = rng.chance(0.5) ? 1 : -1): Motor {
+export function find(id: PrivateCar, rng: Rng, neglect: number, side: -1 | 1 = rng.chance(0.5) ? 1 : -1): Motor {
   const { years, humble } = lineOf(id), year = rng.int(years[0], years[1]), paint = asSold(id, rng.pick(COLOURS)[0]);
   const m: Motor = { id, year, miles: Math.round(usual(year) * rng.range(0.45, 0.8 + 0.75 * neglect) / 100) * 100, paint, paid: 0, ills: {}, known: [], side, parts: {}, fitted: [], set: {}, fit: newFit() };
   const many = Math.round(neglect * (humble ? 5 : 4) + rng.range(-0.6, 0.9)), left = FAULTS.filter(f => canHave(id, f));
@@ -47,9 +48,12 @@ function advert(m: Motor, rng: Rng, mood: number, taken: Set<string>): Ad {
 
 /** nobody has to begin with more than this */
 export const CHEAP = 230;
+/** The first edition ran up to the Twostep. Old saves remember a bid by column number.
+ * Later cars go in the last space, so nobody buys another car on the strength of it. */
+const firstEdition = new Set(CARS.slice(0, CARS.indexOf('twostep') + 1));
 /** `reach`: about as much as the reader could pay. Far dearer cars are rare, but there is always something to dream of */
 export function printPaper(seed: number, week: number, reach: number): Ad[] {
-  const rng = new Rng(hash32(seed, week), 7), all = forSale(), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
+  const rng = new Rng(hash32(seed, week), 7), stock = forSale(), all = stock.filter(id => firstEdition.has(id)), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
   const count = rng.int(4, 6), plenty = Math.max(1200, reach) * 1.6, dream = rng.pick([...rest].sort((a, b) => lineOf(b).price - lineOf(a).price).slice(0, 4));
   // always a banger that anybody can pay
   let first = advert(find(rng.pick(humble), rng, rng.range(0.45, 1)), rng, rng.range(0.85, 1.2), taken); if (first.ask > CHEAP) { first.ask = CHEAP - rng.int(0, 6) * 5; first.floor = Math.min(first.floor, first.ask); }
@@ -62,6 +66,10 @@ export function printPaper(seed: number, week: number, reach: number): Ad[] {
     ads.push(advert(find(id, rng, rng.range(0, 1) ** 1.3), rng, rng.range(0.82, 1.4), taken));
   }
   for (let i = ads.length - 1; i > 0; i--) { const j = rng.int(0, i); [ads[i], ads[j]] = [ads[j]!, ads[i]!]; }
+  if (ads.length < 6 && week > 2 && rng.chance(0.6)) {
+    const more = stock.filter(id => !firstEdition.has(id));
+    if (more.length) ads.push(advert(find(rng.pick(more), rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken));
+  }
   return ads;
 }
 
@@ -96,3 +104,46 @@ export function caller(m: Motor, seed: number, week: number): Caller | null { co
 export function dealer(m: Motor): number { return Math.max(scrap(m.id), round(worth(m) * 0.7)); }
 /** "1984 Wade Pip, brown, 78,000 miles" */
 export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`;
+
+/** The forecourt gets its own draw. Looking in the paper, or buying another model, never changes a car here. */
+export interface Offer { motor: Motor; price: number; used: boolean; week: number; seed: number }
+/** The dealer pays the insurer. The driver is good for the first £250 of any damage. */
+export const EXCESS = 250;
+export const COVER = { used: 4, new: 8 } as const;
+/** Last year’s drawings, right down to the last nut. It keeps the age and equipment of that model. */
+export const rebuilt = (id: PrivateCar): boolean => NOW - lineOf(id).years[1] > 10;
+export function listPrice(id: PrivateCar): number {
+  const l = lineOf(id); return Math.round((l.price * 2.1 + l.dear * 2800 + (rebuilt(id) ? 2500 : 0)) / 100) * 100;
+}
+
+/** One or two cars on the forecourt. A very small works takes its own car back every week. */
+export function forecourt(maker: Maker, seed: number, week: number): PrivateCar[] {
+  const ids = carsOf(maker); if (ids.length < 2) return ids;
+  const r = new Rng(hash32(seed, week), seedFromText(maker.name)), first = r.int(0, ids.length - 1);
+  return ids.filter((_, i) => i === first || i === (first + 1) % ids.length && (ids.length > 2 || r.chance(0.45)));
+}
+
+/** A used price includes the ramp and the guarantee. Even mending everything free would leave nothing in it for a trader. */
+export function quote(id: PrivateCar, used: boolean, seed: number, week: number, colour = COLOURS[2]![0]): Offer | null {
+  const maker = makerOf(id);
+  if (!maker || !(used ? forecourt(maker, seed, week) : carsOf(maker)).includes(id)) return null;
+  if (!used) {
+    const motor: Motor = { id, year: lineOf(id).years[1], paint: asSold(id, colour), miles: 0, paid: 0, ills: {}, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() };
+    return { motor, price: listPrice(id), used, week, seed };
+  }
+  const r = new Rng(hash32(seed, week), seedFromText(id)), motor = find(id, r, r.range(0.08, 0.48));
+  delete motor.door;
+  // The foreman will let a dent or a slow change go, but never a leak, a bad brake or a bald tyre.
+  for (const f of troubles(motor)) {
+    if (motor.ills[f]! < 0.5 && (f === 'body' || f === 'synchros' || f === 'exhaust')) motor.known.push(f);
+    else delete motor.ills[f];
+  }
+  const price = round(Math.max(1.15 * lineOf(id).price, 1.22 * worth({ ...motor, ills: {} })));
+  return { motor, price, used, week, seed };
+}
+
+/** A new mechanical fault is put right at the end of the road. What was on the ticket, knocks, tyres and brakes stay with the buyer. */
+export function covered(m: Motor, week: number, f: FaultId, before: number, after: number): boolean {
+  return week <= (m.guarantee ?? 0) && before < TROUBLE && after >= TROUBLE &&
+    (f === 'engine' || f === 'synchros' || f === 'clutch' || f === 'dampers' || f === 'wiring');
+}

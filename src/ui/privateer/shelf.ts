@@ -1,8 +1,7 @@
 /** The mantelpiece: a cup for every class, an album with every car that has stood in the garage, and what all of it has cost. */
 import { CLASSES, levelFor } from '../../shared/privateer/events.ts';
-import { LINES, forSale } from '../../shared/privateer/cars.ts';
+import { LINES, forSale, type PrivateCar } from '../../shared/privateer/cars.ts';
 import { nameOf } from '../../shared/privateer/motor.ts';
-import type { RallyCar } from '../../contracts.ts';
 import type { PromptDef } from '../core.ts';
 import { add, clear, h } from '../dom.ts';
 import { trophy } from '../glyphs.ts';
@@ -14,7 +13,7 @@ export class ShelfPage implements Page {
   readonly el = h('div', 'pv-page pv-shelfpage');
   constructor(private sh: Shell) {}
   enter(): void {
-    const { book, ctx } = this.sh, { units } = ctx.settings(), far = (miles: number) => distance(miles * 1609, units), sums = (p: keyof typeof book.sums) => book.sums[p] ?? 0, all = Object.keys(LINES).filter(id => forSale().includes(id as RallyCar) || book.album[id as RallyCar] !== undefined) as RallyCar[], had = all.filter(id => book.album[id] !== undefined).length;
+    const { book, ctx } = this.sh, { units } = ctx.settings(), far = (miles: number) => distance(miles * 1609, units), sums = (p: keyof typeof book.sums) => book.sums[p] ?? 0, all = Object.keys(LINES).filter(id => forSale().includes(id as PrivateCar) || book.album[id as PrivateCar] !== undefined) as PrivateCar[], had = all.filter(id => book.album[id] !== undefined).length;
     const how = (c: (typeof CLASSES)[number]) => { const best = book.best[c.id], won = book.won[c.id] ?? 0; return won > 1 ? `Won ${many(won, 'time').replace('two times', 'twice')}` : won ? 'Won' : best ? `Best place: ${placeWord(best)}` : CLASSES.indexOf(c) < book.open ? 'Still to be won' : `After ${finished(CLASSES[CLASSES.indexOf(c) - 1]!)}`; };
     clear(this.el); add(this.el, [
       h('div', 'pv-shelf', ...CLASSES.map(c => { const best = book.best[c.id] ?? 9; return h('div', '', trophy(best < 4 ? ((4 - best) as 1 | 2 | 3) : 0)); })),

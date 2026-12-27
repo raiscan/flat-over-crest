@@ -1,0 +1,132 @@
+import { expect, test } from 'bun:test';
+import { type SimEvent, type RallyCar, RALLY_CARS } from '../../src/contracts.ts';
+import { Privateer, readMotor } from '../../src/game/privateer.ts';
+import { CLASSES, ONLY, checks } from '../../src/shared/privateer/events.ts';
+import { newFit, worth } from '../../src/shared/privateer/motor.ts';
+import { FULL } from '../../src/shared/privateer/parts.ts';
+import { EXTRA, EXTRAS, extraPrice, offered, trade, type Kit } from '../../src/shared/privateer/specials.ts';
+import { seconds } from '../../src/shared/privateer/split-times.ts';
+import { purist } from '../../src/shared/privateer/tech.ts';
+import { CHARGERS, Pressure, pull, type Drive } from '../../src/sim/induction.ts';
+import { CEILINGS, bench, createOwned, rating, sound } from '../../src/sim/workshop.ts';
+import { fixture } from '../sim/fixture.ts';
+
+function garage(id: RallyCar = 'pip') {
+  const old = { id, parts: { engine: 2, gearbox: 1 }, ills: { clutch: .35 }, known: ['clutch'], old: [['engine', 2, .47]] };
+  let value = JSON.stringify({ on: true, begun: true, week: 19, money: 30000, done: ['l1'], won: { l: 2 }, signed: { l: 2 }, motors: [old] });
+  const open = () => new Privateer(() => ({ getItem: () => value, setItem(key, v) { expect(key).toBe('foc.v1.privateer'); value = v; } }));
+  const p = open(); return { open, p, m: p.motor!, old };
+}
+
+test('a career from before the shop keeps its steps, wages, results, wear and parts in the shed', () => {
+  const { old, open, p, m } = garage(); expect(p.has('l1')).toBe(true); expect([p.open, p.week, p.won.l, p.money]).toEqual([2,19,2,30000]);
+  expect(m).toMatchObject(old); const before = sound(m);
+  expect(p.change(m, 'big')).toBe(true); expect(open().motor?.kit?.charger).toBe('big');
+  expect(p.change(m, 'big')).toBe(true); const q = open(); expect(sound(q.motor!)).toEqual(before); q.strip(q.motor!,'engine');
+  expect(q.motor?.ills.engine).toBe(.47); expect(q.motor?.ills.clutch).toBe(.35);
+});
+
+test('a swap is one deal. No free repairs, no payment for parts still needed, no work in a rally', () => {
+  const { p, m } = garage(); const was = worth(m);
+  expect(p.change(m,'valve')).toBe(false); expect(p.change(m,'big')).toBe(true); expect(worth(m)).toBeGreaterThan(was);
+  p.change(m,'valve'); expect(p.change(m,'roots')).toBe(false); expect(p.change(m,'big')).toBe(false);
+  p.change(m,'valve'); const money = p.money; p.change(m,'roots');
+  expect(m.kit).toEqual({ charger:'roots' }); expect(p.money).toBe(money-extraPrice(m.id,'roots')+trade(m.id,'big'));
+  expect(m.ills.clutch).toBe(.35); p.enter('test','l1'); expect(p.event?.motor).toBe(m); expect(p.change(m,'roots')).toBe(false);
+  p.money = 0; expect(p.change(m,'four')).toBe(false);
+});
+
+test('put the original engine back only when all the boost plumbing can go with it', () => {
+  const { p,m } = garage('errand'); p.strip(m,'engine');
+  expect(p.change(m,'controller')).toBe(true);
+  const money = p.money;
+  expect(p.strip(m,'engine')).toBe(0); expect(p.money).toBe(money);
+  expect(p.change(m,'controller')).toBe(true);
+  expect(p.strip(m,'engine')).toBeGreaterThan(0); expect(p.change(m,'controller')).toBe(false);
+});
+
+test('a wet setting and a quick one travel with the car, independently, and cannot buy a controller', () => {
+  const { p, open, m } = garage('vesper');
+  p.adjust(m,'boost',1); expect(m.knobs).toBeUndefined(); p.change(m,'controller'); p.change(m,'works'); p.change(m,'switch');
+  p.adjust(m,'boost',-1); p.adjust(m,'map',-1); p.setup(m,{ gears:-1 }); p.settings(m,'A',true);
+  const slow = bench(m).power, inspected = rating(m);
+  p.adjust(m,'boost',1); p.adjust(m,'map',1); p.setup(m,{ gears:1 }); p.settings(m,'B',true);
+  expect(bench(m).power).toBeGreaterThan(slow); expect(rating(m)).toBe(inspected);
+  const q = open(), car = q.motor!; q.settings(car,'A',false); expect(car.fit.gears).toBe(-1); expect(bench(car).power).toBe(slow);
+  q.settings(car,'B',false); expect(car.fit.gears).toBe(1); expect(car.knobs).toEqual({ boost:1, map:1 });
+  expect(readMotor({ id:'twostep', kit:{ charger:'big', diff:'roots', rims:'rims' }, knobs:{ boost:999 } })?.kit).toEqual({ rims:'rims' });
+});
+
+const build = (id: RallyCar, kit?: Kit) => ({ id, parts:{}, side:1 as const, fit:newFit(), ills:{}, kit });
+test('compressors respond to revs, time, lift and heat', () => {
+  const drive = (charger: Kit['charger'], add: Kit = {}): Drive => sound(build('pip',{ charger, ...add })).drive;
+  const p = new Pressure(), low = (d:Drive) => pull(d,2400,p), high = (d:Drive) => pull(d,6100,p);
+  expect(low(drive('roots'))).toBeGreaterThan(low(drive('big'))*1.2);
+  expect(high(drive('big'))).toBeGreaterThan(high(drive('small'))*1.18);
+  expect(low(drive('centrifugal'))).toBeLessThan(low(drive('screw')));
+  const run = (d:Drive) => {
+    p.reset(); const step = (gas:number) => p.tick(d,5500,gas,false,1/240,15);
+    step(1); const first = p.boost; for (let i=0; i<480; i++) step(1);
+    const cold = step(1); for (let i=0; i<4800; i++) step(1);
+    const hot = step(1); for (let i=0; i<90; i++) step(0);
+    return { first, cold, hot, left:p.boost };
+  };
+  expect(run(drive('big')).first).toBeLessThan(.02); expect(run(drive('roots')).first).toBeGreaterThan(.8);
+  const big = run(drive('big')); expect(big.hot).toBeLessThan(big.cold);
+  expect(run(drive('big',{ cooler:'water' })).hot).toBeGreaterThan(big.hot);
+  expect(run(drive('big',{ anti:'anti' })).left).toBeGreaterThan(big.left+.3);
+  const seq = drive('sequential'); p.reset(); for (let i=0; i<120; i++) p.tick(seq,2500,1,false,1/240,30);
+  expect(p.second).toBe(0); expect(p.first).toBeGreaterThan(.9);
+  expect(new Set(Object.keys(CHARGERS).map(k => Math.round(high(drive(k as Kit['charger']))*100)) ).size).toBe(10);
+});
+
+test('every fitting sold to each car has a finite torque curve and leaves the works tables alone', () => {
+  for (const id of RALLY_CARS) {
+    const b = { ...build(id), parts: FULL }, before = JSON.stringify(sound(b));
+    for (const x of EXTRAS.filter(q => offered(id,q))) {
+      const d = sound({ ...b, kit:{ [EXTRA[x].socket]:x } }).drive;
+      expect(d.torque.length).toBeGreaterThan(Math.floor(d.limit/1000)+1);
+      expect(Number.isFinite(pull(d,d.limit,new Pressure()))).toBe(true);
+    }
+    expect(JSON.stringify(sound(b))).toBe(before);
+  }
+  expect(offered('errand','anti')).toBe(false); expect(offered('bull','compound')).toBe(false);
+  expect(offered('twostep','big')).toBe(false); expect(bench(build('twostep',{ pack:'pack' })).sprint).toBeLessThan(bench(build('twostep')).sprint);
+});
+
+test('the restrictor caps either kind of drive, leaves the reference cars alone and cannot be dodged with a cheap map', () => {
+  for (const [i, cls] of CLASSES.entries()) expect(rating({ ...cls.ref, fit:newFit() })).toBeLessThanOrEqual(CEILINGS[i]);
+  for (const id of ['vesper','twostep'] as const) {
+    const m = build(id); expect(bench({ ...m, ceiling:70 }).sprint).toBeGreaterThan(bench(m).sprint);
+  }
+  const { p,m } = garage('vesper'); m.parts = {}; expect(ONLY[1].ok(m)).toBe(true); p.change(m,'launch'); expect(purist(m)).toBe(false); expect(ONLY[1].ok(m)).toBe(false);
+  p.change(m,'open'); expect(checks(CLASSES[2],m).find(c => c.id === 'exhaust')).toMatchObject({ ok:false, unsure:false });
+});
+
+test('estimates of whole builds stay within a second a mile of independent bot drives on the three surfaces', () => {
+  // tools/tuning.ts drives these combinations after all the single parts used to predict them.
+  const samples: [RallyCar,Kit,number[]][] = [
+    ['pip',{ charger:'big', controller:'controller', cooler:'large', anti:'anti', forged:'forged', map:'works', pump:'pump', jets:'jets' },[-5,-4.38,-1.54]],
+    ['vesper',{ charger:'screw', cooler:'water', bore:'bore', cams:'cams', intake:'intake', tail:'box' },[-1.82,-2.10,-1.02]],
+    ['citizen',{ rims:'rims', camber:'camber', pads:'pads', bars:'bars', lip:'lip', diff:'active' },[-.42,-1.32,-1.17]],
+  ];
+  for (const [id,kit,times] of samples) {
+    const car = readMotor({id})!, after = { ...car,kit }, result = seconds(car,after)!;
+    expect(result.measured).toBe(false);
+    for (const [i,t] of times.entries()) expect(Math.abs(result.seconds[i]-t)).toBeLessThan(1);
+    const backwards = seconds(after,car)!;
+    for (const [i,t] of result.seconds.entries()) expect(backwards.seconds[i]).toBeCloseTo(-t,8);
+  }
+  const car = readMotor({ id:'pip' })!;
+  expect(seconds(car,{ ...car,kit:{ charger:'big' } })?.measured).toBe(true);
+});
+
+test('a hard map on stock pistons has a cost on the road, and the right parts help', () => {
+  const run = (kit:Kit) => {
+    const { stage, ground } = fixture(), car = createOwned(stage,ground,build('pip',kit)), events:SimEvent[] = [];
+    car.place(0); for (let n=0; n<600; n++) { events.length=0; car.step(1/60,{ steer:0, throttle:1, brake:0, handbrake:0, shiftUp:false, shiftDown:false },events); }
+    return car.strain;
+  };
+  const hot: Kit = { charger:'big',map:'kev' }, hard = run(hot), safe = run({ ...hot, forged:'forged', oil:'oil', jets:'jets', pump:'pump', radiator:'radiator', clutch:'clutch' });
+  expect(hard.heat).toBeGreaterThan(safe.heat); expect(hard.ills.engine!).toBeGreaterThan(safe.ills.engine!*1.5); expect(hard.ills.clutch!).toBeGreaterThan(safe.ills.clutch!);
+});

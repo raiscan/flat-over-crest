@@ -1,8 +1,8 @@
 /** The programme at the left and the relief on the bench share one set of destinations. */
 import { AHEAD } from '../../shared/privateer/calendar.ts';
 import { CUPS, SILVER, nextRound, region } from '../../shared/privateer/events.ts';
-import { MAKERS, carsOf } from '../../shared/privateer/makers.ts';
-import { known, lineOf } from '../../shared/privateer/cars.ts';
+import { MAKERS, carsOf, crest } from '../../shared/privateer/makers.ts';
+import { listPrice, quote } from '../../shared/privateer/paper.ts';
 import { GREEN, ISLES, LANDS, clubAt, neighbour, offset, sites, type Direction, type Isle, type Point, type Spot } from '../../shared/privateer/world.ts';
 import { height } from '../../gfx/atlas/relief.ts';
 import { CLASS_COLOUR, pole, type Lens, type Visit } from '../../gfx/atlas/visit.ts';
@@ -52,7 +52,10 @@ export class MapPage implements Page, Visit {
       return { id, k: flag.name, cls: 'race', v: badge, note: `${route.join(' · ')}   /   ${pounds(flag.entry)} in, ${pounds(flag.first)} first`, ok: () => sh.go('calendar', later + '/' + id) };
     }
     if (spot.kind === 'dealer') {
-      const maker = MAKERS.find(m => m.name === id)!, prices = carsOf(maker).filter(known).map(c => lineOf(c).price);
+      const maker = MAKERS.find(m => m.name === id)!, prices = carsOf(maker).map(c => {
+        const old = quote(c, true, book.seed, book.week);
+        return old && !book.gone(old) ? Math.min(old.price, listPrice(c)) : listPrice(c);
+      });
       return { id, k: id, note: name(land), v: prices.length ? 'from ' + pounds(Math.min(...prices)) : '', ok: () => sh.go('dealer', id) };
     }
     if (spot.kind === 'region' && region(land)) {
@@ -85,6 +88,7 @@ export class MapPage implements Page, Visit {
     clear(this.signs); this.labels = [];
     const add = (spot: Spot, text: string, at: Point, y: number, far: boolean, cls: string) => {
       const el = h('button', 'pv-tag ' + cls, text);
+      if (!far && spot.kind === 'dealer') el.prepend(crest(MAKERS.find(m => m.name === spot.id)!));
       if (far && spot.land === 'mainland') el.appendChild(h('small', '', MAKERS.filter(m => m.home === 'mainland').map(m => m.name).join(' · ')));
       el.type = 'button';
       el.addEventListener('click', () => {
@@ -204,6 +208,7 @@ export const MAP_CSS = css`
 .pv-map.painted .pv-lid { opacity: 0; }
 .pv-signs { opacity: 0; transition: opacity .28s ease .12s; position: absolute; left: calc(-1 * var(--pad-x)); top: calc(-1 * var(--pad-y) - 156u); width: 100vw; height: 100vh; pointer-events: none; }
 .pv-map.painted .pv-signs { opacity: 1; } .pv-map:not(.painted) .pv-tag { pointer-events: none; }
+.pv-tag svg { width: 21u; height: 21u; margin-right: 7u; vertical-align: -3u; }
 .pv-tag small { display: block; margin-top: 3u; border-top: 1u solid #613d1e88; font-size: 17u; padding-top: 3u; letter-spacing: .08em; }
 .pv-tag { position: absolute; top: 0; left: 0; pointer-events: auto; display: none; color: #241808; background: linear-gradient(157deg,#d8a655,#f7dd8e 49%,#dbaf58); border: 1.5u solid #61401a; border-radius: 4u; padding: 4u 13u; box-shadow: 0 2u 0 #6b3e1c, 2u 5u 6u #0007; font: 600 22u/1.04 'FOC Cond',sans-serif; letter-spacing: .035em; white-space: nowrap; }
 .pv-tag::before { content: ''; position: absolute; inset: -14u -6u; }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Hit, Surface, type RallyCar, type Controls, type SimEvent } from '../../src/contracts.ts';
+import { Hit, Surface, type Controls, type SimEvent } from '../../src/contracts.ts';
 import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
 import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
@@ -15,13 +15,13 @@ import { fixture } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
-const all = Object.keys(LINES) as RallyCar[], works = all.filter(id => !lineOf(id).humble);
+const all = Object.keys(LINES) as Build['id'][], works = all.filter(id => !lineOf(id).humble);
 /** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
-const own: RallyCar[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
+const own: Build['id'][] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
 
 describe('from the dealer to the works', () => {
   test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {
-    for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else expect(full).toEqual(real); }
+    for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else if (id === 'cabbage') expect(full).toEqual({ ...real, drive: { ...real.drive, diesel: true } }); else expect(full).toEqual(real); }
   });
   test('the tractor is what it was before there were real cars, part by part', () => {
     const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || (k === 'balance' || k === 'air') && !v ? undefined : v));
@@ -36,7 +36,7 @@ describe('from the dealer to the works', () => {
   });
   test('one of them is pulled by its front wheels, until somebody pays for a back axle', () => { const rear = (diffs: number) => sound({ id: 'baram', parts: { diffs }, fit: newFit() }).drive.rearShare; expect(rear(0)).toBe(0); expect(rear(1)).toBeWithin(0.1, 0.4); expect(rear(2)).toBe(tuningFor('baram', undefined, true).drive.rearShare); });
   test('the works made every car lighter and stronger than the dealer had it', () => { for (const id of works) { const road = lineOf(id), b = bench(build(id, FULL)); expect(b.weight).toBeLessThan(road.kg); expect(b.power).toBeGreaterThan(road.kw); } });
-  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (l.diesel) expect(b.sprint).toBeGreaterThan(40); else expect(b.sprint).toBeLessThan(20); } });
+  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (l.diesel) expect(b.sprint).toBeGreaterThan(id === 'cabbage' ? 35 : 40); else if (id === 'ladybird' || id === 'turnip') expect(b.sprint).toBeWithin(20, 32); else expect(b.sprint).toBeLessThan(20); } });
   test('60 mph comes a little before 100 km/h, and is a little easier to lose again', () => { for (const id of all) for (const parts of [{}, FULL]) { const { sprint, stop, sixty } = bench(build(id, parts)); if (Number.isFinite(sprint)) expect(sixty.sprint / sprint).toBeWithin(0.8, 0.99); /* the big diesel van never gets there on gravel */ expect(sixty.stop / stop).toBeWithin(0.88, 0.96); } });
   test('no step makes it slower off the line or longer to stop than it was at the dealer\'s', () => {
     for (const id of ['vesper', 'pip', 'errand'] as const) { const road = bench(build(id)); for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) { const b = bench(build(id, { [g]: n })); expect(b.power).toBeGreaterThanOrEqual(road.power - 1e-9); expect(b.sprint, `${id} ${g} ${n}`).toBeLessThan(road.sprint * (id === 'errand' ? 1.07 : 1.02) + 0.05); expect(b.stop).toBeLessThan(road.stop * 1.05); } expect(bench(build(id, FULL)).sprint).toBeLessThan(road.sprint * 0.75); }
@@ -69,7 +69,7 @@ describe('on the road', () => {
   test('whoever has broken everything still creeps up the steepest hill, boiling, smoking and slipping', () => {
     for (const id of all) { // the career has no hill above 13 per cent. Not the steering: it would drive in circles
       const { stage, ground } = fixture(Surface.Gravel, s => Math.max(0, s) * 0.13), ills = Object.fromEntries(FAULTS.filter(f => canHave(id, f) && f !== 'steering').map(f => [f, 1])), car = createOwned(stage, ground, build(id, {}, ills)), events: SimEvent[] = []; car.place(0); let from = 0;
-      for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (id !== 'twostep') expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
+      for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
     }
   });
   test('an old diesel has no sparks: nothing gets damp, nothing burns in the exhaust, and it is in no hurry', () => {

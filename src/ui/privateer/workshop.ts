@@ -3,26 +3,23 @@ import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../c
 import { suits } from '../../shared/fit.ts';
 import { ROOM } from '../../shared/privateer/cars.ts';
 import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
-import { GROUNDS, called, card, feelOf, fitOf, gain, ill, nameOf, troubles, withPart, withoutPart, type Motor } from '../../shared/privateer/motor.ts';
+import { called, card, feelOf, fitOf, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, DECALS, TRIMS, colourOf } from '../../shared/privateer/paint.ts';
 import { ASKED, dealer } from '../../shared/privateer/paper.ts';
-import { GROUPS, cures, groupOf, partWorth, steps, type GroupId } from '../../shared/privateer/parts.ts';
 import { RACK } from '../../shared/privateer/service.ts';
 import { STRENGTH, SYSTEM, SYSTEMS, has, missing, purist, range, setting, type SystemId } from '../../shared/privateer/tech.ts';
+import { DIALS, type Dial } from '../../shared/privateer/specials.ts';
+import { adjustable, dial } from '../../sim/adjust.ts';
+import { tuned } from '../../sim/workshop.ts';
 import { RAMP } from '../../game/privateer.ts';
 import { h, type Child } from '../dom.ts';
-import { Split, capital, facts, groundOf, listed, many, pips, pounds, say, title, type Fact, type Line, type Press, type Row, type Shell } from './kit.ts';
+import { Split, capital, facts, groundOf, many, pounds, say, title, type Fact, type Line, type Row, type Shell } from './kit.ts';
 
 const metres = (x: number) => (Number.isFinite(x) ? `${x.toFixed(0)} m` : 'never'), secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never');
 /** measured on the bench of src/sim/workshop.ts: this car, and the same car with something else on it */
-function figures(sh: Shell, now: Motor, then?: Motor): HTMLElement {
+export function figures(sh: Shell, now: Motor, then?: Motor): HTMLElement {
   const a = sh.ctx.host.privateer.bench(now), b = then && sh.ctx.host.privateer.bench(then), miles = sh.ctx.settings().units === 'mph', row = (k: string, get: (x: typeof a) => number, show: (x: number) => string, up: boolean): Fact => ({ k, v: show(get(a)), ...(b ? { then: show(get(b)), better: get(b) === get(a) || get(b) > get(a) === up } : {}) });
   return facts([row('Power', x => x.power, x => (miles ? `${Math.round(x * 1.341)} bhp` : `${Math.round(x)} kW`), true), row('Weight', x => x.weight, x => `${Math.round(x).toLocaleString('en-GB')} kg`, false), ...(CAR_SPEC[now.id].electric ? [] : [row('Gear change', x => x.shift, x => `${x.toFixed(2)} s`, false)]), ...(miles ? [row('0 to 60 mph, gravel', x => x.sixty.sprint, secs, false), row('60 to 0, gravel', x => x.sixty.stop, metres, false)] : [row('0 to 100 km/h, gravel', x => x.sprint, secs, false), row('100 to 0, gravel', x => x.stop, metres, false)]), row('Such stops until they fade', x => x.stops, x => String(x), true)]);
-}
-/** and on the clock, measured by tools/privateer.ts: a mile of each kind of road */
-function clock(m: Motor, g: GroupId): Child {
-  const x = gain(m.id, m.parts, g); if (!x) return null;
-  return h('div', 'pv-gain', ...GROUNDS.map((name, i) => { const s = Math.round(x[i]! * 10) / 10; return h('span', s > 0 ? 'better' : s < 0 ? 'worse' : '', i ? `of ${name}` : `a mile of ${name}`, h('b', '', s ? `${s > 0 ? '\u2212' : '+'}${Math.abs(s).toFixed(1)} s` : 'the same')); }));
 }
 const none = (sh: Shell): Row[] => [{ head: 'The garage' }, { id: 'none', k: 'No car', note: 'The paper has some', ok: () => sh.go('paper'), card: () => ({ body: [title('An empty garage'), say(sh.book.broke ? `Nothing left to sell, and nothing in the paper for ${pounds(sh.book.money)}. Mr Frost still needs somebody for his van.` : 'It smells of oil and hope. The bicycle is not for sale.')], buttons: sh.book.broke ? [{ label: 'Drive for Mr Frost', act: () => sh.go('events', 'round') }, { label: 'Start over', act: () => sh.go('over') }] : [{ label: 'Read the paper', act: () => sh.go('paper') }] }) }];
 /** nobody works on a car that is in the middle of a rally */
@@ -33,7 +30,7 @@ export class GaragePage extends Split {
     const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh);
     const free = book.free(m), jobs = card(m), known = troubles(m).filter(f => m.known.includes(f)), all = known.reduce((n, f) => n + book.price(m, f), 0), call = book.callerFor(m), done = (word: string) => { ctx.toast(word); sh.show(null); this.redraw(); };
     const row = (x: Motor, i: number): Row => ({ id: 'car' + i, k: `${x.year} ${nameOf(x.id)}`, note: `${capital(colourOf(x.paint))}, ${x.miles.toLocaleString('en-GB')} miles${x === m ? '' : '. Bring it to the front?'}`, v: x === m ? 'In front' : pounds(book.worth(x)), cls: x === m ? 'on' : '',
-      card: () => ({ body: [title(`${x.year} ${nameOf(x.id)}`, `Paid ${pounds(x.paid)}. Worth about ${pounds(book.worth(x))}.`), figures(sh, x), x.door ? say('One door is from another car. They have got used to each other.', 'dim') : null, away(sh, x)], buttons: x === m ? [] : [{ label: 'Bring it to the front', act: () => { book.choose(i); sh.show(null); this.redraw(); } }] }) });
+      card: () => ({ body: [title(`${x.year} ${nameOf(x.id)}`, `Paid ${pounds(x.paid)}. Worth about ${pounds(book.worth(x))}.`), figures(sh, x), x.guarantee && x.guarantee >= book.week ? say(`Under guarantee through week ${x.guarantee}.`, 'sig') : null, x.door ? say('One door is from another car. They have got used to each other.', 'dim') : null, away(sh, x)], buttons: x === m ? [] : [{ label: 'Bring it to the front', act: () => { book.choose(i); sh.show(null); this.redraw(); } }] }) });
     return [{ head: 'Your cars', right: `${book.motors.length} of ${ROOM}` }, ...book.motors.map(row), { head: 'Job card', right: jobs.length ? '' : 'Nothing on it' },
       ...(known.length > 1 ? [{ id: 'all', k: 'Put all of it right', v: pounds(all), card: () => ({ body: [title('All of it', capital(many(known.length, 'fault'))), say('The mechanic reads the card, breathes in slowly, and reaches for a pencil.'), away(sh, m)], buttons: free ? [{ label: `Go ahead, ${pounds(all)}`, sure: `Really? ${pounds(all)}`, off: book.money < all, act: () => { book.repairAll(m); done('Put right'); } }] : [] }) } satisfies Row] : []),
       ...jobs.map((f): Row => { const sev = ill(m, f), price = book.price(m, f), bad = sev >= TROUBLE; return { id: f, k: called(m, f), note: bad ? feelOf(m, f) : 'Only wear', v: h('span', '', h('i', bad ? 'bad' : '', WEAR_WORD(sev)), ` ${pounds(price)}`), cls: bad ? '' : 'mild',
@@ -46,7 +43,7 @@ export class GaragePage extends Split {
   /** colours, trim and stickers: of no use at all, and the first thing anybody asks about */
   private paint(m: Motor, free: boolean): Row[] {
     const { sh, sh: { book } } = this, { paint } = m, next = <T,>(all: readonly T[], is: number, d: number): T => all[(is + d + all.length) % all.length]!, word = capital(colourOf(paint));
-    if ((m.parts.body ?? 0) < 2) return [{ head: 'Paint' }, { id: 'paint', k: word, note: 'As it was bought', cls: 'mild', card: () => ({ body: [title('Paint', word), say('A car straight from the paper has one colour, if one does not count the rust. Stripes, a number and another colour come with the paint job, on the parts page.')], buttons: [{ label: 'To the parts', act: () => sh.go('parts', 'body') }] }) }];
+    if ((m.parts.body ?? 0) < 2) return [{ head: 'Paint' }, { id: 'paint', k: word, note: 'As it was bought', cls: 'mild', card: () => ({ body: [title('Paint', word), say('A car straight from the paper has one colour, if one does not count the rust. Stripes, a number and another colour come with the paint job, in the tuning shop.')], buttons: [{ label: 'To the parts', act: () => sh.go('parts', 'body') }] }) }];
     const line = (id: string, k: string, v: string, about: string, turn: (d: -1 | 1) => void): Row => ({ id, k, v, card: () => ({ body: [title(k, v), say(about), away(sh, m)] }), ...(free ? { turn: d => { turn(d); sh.show(null); this.redraw(); } } : {}) });
     const trim = TRIMS.findIndex(t => t[0] === paint.secondary && t[1] === paint.accent), decal = DECALS.findIndex(d => d[0] === (m.wrap ?? 'none'));
     return [{ head: 'Paint', right: 'The tin is still open' },
@@ -56,20 +53,7 @@ export class GaragePage extends Split {
   }
 }
 
-export class PartsPage extends Split {
-  protected lines(): Row[] {
-    const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh); const free = book.free(m), full = GROUPS.reduce((n, g) => n + (m.parts[g] ?? 0), 0), all = GROUPS.reduce((n, g) => n + steps(g), 0);
-    const row = (g: GroupId): Row => {
-      const n = m.parts[g] ?? 0, own = groupOf(m.id, g), next = own.steps[n], now = own.steps[n - 1], price = book.priceOf(m, g), used = !!next && book.shelf.includes(g);
-      return { id: g, k: own.name, note: now?.name ?? (own.steps.length > 1 ? 'As it left the dealer' : 'Not fitted'), v: h('span', '', pips(n, steps(g)), next ? h('b', used ? 'used' : '', pounds(price)) : h('b', 'dim', 'done')), cls: next ? '' : 'mild', card: () => {
-        const then = next && withPart(m, g), mends = cures(g, n + 1).filter(f => m.known.includes(f) && ill(m, f) >= TROUBLE).map(f => FAULT[f].name.toLowerCase()), back = n ? Math.round(partWorth(m.id, g, n) * 0.8) : 0, less = n ? withoutPart(m, g) : m, again = troubles(less).filter(f => ill(m, f) < TROUBLE).map(f => FAULT[f].name.toLowerCase());
-        const press: Press[] = !free ? [] : [...(next ? [book.money >= price ? { label: `Fit it, ${pounds(price)}`, ...(price > 100 && price > book.money * 0.3 ? { sure: `Really? ${pounds(price)}` } : {}), act: () => { if (book.fit(m, g)) { ctx.toast(used ? 'Second-hand, and fits' : 'Fitted'); sh.show(null); this.redraw(); } } } : { label: `${pounds(price - book.money)} short`, off: true, act: () => {} }] : []), ...(n ? [{ label: `Take off, +${pounds(back)}`, sure: `Really? ${again.length ? `Back on: ${listed(again)}` : now!.name}`, act: () => { const rang = book.callerFor(m); book.strip(m, g); if (rang) ctx.toast(`${rang.who} has seen that, and rang off`); sh.show(null); this.redraw(); } }] : [])];
-        return { body: [title(next?.name ?? now!.name, next ? `${own.name}, step ${n + 1} of ${steps(g)}` : 'There is nothing beyond this'), say((next ?? now)!.line), used ? say('Somebody sells one second-hand this week: half price.', 'sig') : null, next && mends.length ? say(`Also puts right: ${listed(mends)}.`, 'sig') : null, figures(sh, m, then || undefined), next ? clock(m, g) : null, own.safety ? say('The scrutineer asks for it.', 'dim') : null, again.length ? say(`Take off the ${now!.name.toLowerCase()}, and what was there before goes back on: ${listed(again)}.`, 'dim') : null, away(sh, m)], buttons: press };
-      } };
-    };
-    return [{ head: `${m.year} ${nameOf(m.id)}`, right: full === all ? 'Nothing left to buy' : `${full} of ${all} parts` }, ...GROUPS.map(row)];
-  }
-}
+export { TunerPage as PartsPage } from './tuner.ts';
 
 const SPRINGS = ['Soft', 'In between', 'Stiff'] as const, GEARS = ['Short', 'In between', 'Long'] as const, SETS = [...TYRES, 'team'] as const;
 /** Tyres, springs and gears, as far as this car has any to choose from. `road`: what waits outside, so that a wrong set can be seen before it is driven on */
@@ -80,11 +64,54 @@ export function fittings(sh: Shell, m: Motor, changed: () => void, road?: StageS
   const grip = !want ? undefined : fit.tyres === want.tyres && tyres ? 'Right for this road' : fit.tyres === 'team' && tyres ? 'Never wrong, never quite right' : !tyres && want.tyres === 'road' ? 'For once, the right place for them' : rack ? 'Wrong for this road' : `They will do their best on ${groundOf(road!)}`;
   const knob = (is: number, wish: number): string | undefined => (want ? (is === wish ? 'Right for this road' : is ? 'The other way would be quicker here' : 'As the works set them') : undefined);
   return [
-    { id: 'tyres', k: 'Tyres', note: grip, v: h('span', grip === 'Wrong for this road' ? 'sig' : '', on), cls: rack ? '' : 'mild', ...(rack && free ? { turn: (d: -1 | 1) => set({ tyres: SETS[(SETS.indexOf(fit.tyres) + d + SETS.length) % SETS.length]! }) } : {}), card: () => ({ body: [title('Tyres', on), say('Each set is better than the all-rounder on its own ground, and worse on every other. They can be changed in a service park, in four minutes.'), rack ? null : need(tyres ? 'A set for every road is on the parts page.' : 'What it came with. Gravel tyres are on the parts page.')] }) },
-    { id: 'springs', k: 'Springs', note: knobs ? knob(fit.springs, want?.springs ?? 0) : undefined, v: springs, cls: knobs ? '' : 'mild', ...(knobs && free ? { turn: (d: -1 | 1) => set({ springs: third(fit.springs, d) }) } : {}), card: () => ({ body: [title('Springs', springs), say('Soft ones lie down on rough roads and find grip there. Stiff ones answer at once, on tarmac.'), knobs ? null : need('These have no knobs. Coil-overs are on the parts page.')] }) },
-    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(CAR_SPEC[m.id].electric ? 'It has one gear, and that one is welded in. A shorter one is on the parts page.' : 'This box has one final drive. A closer one is on the parts page.')] }) },
+    { id: 'tyres', k: 'Tyres', note: grip, v: h('span', grip === 'Wrong for this road' ? 'sig' : '', on), cls: rack ? '' : 'mild', ...(rack && free ? { turn: (d: -1 | 1) => set({ tyres: SETS[(SETS.indexOf(fit.tyres) + d + SETS.length) % SETS.length]! }) } : {}), card: () => ({ body: [title('Tyres', on), say('Each set is better than the all-rounder on its own ground, and worse on every other. They can be changed in a service park, in four minutes.'), rack ? null : need(tyres ? 'A set for every road is in the tuning shop.' : 'What it came with. Gravel tyres are in the tuning shop.')] }) },
+    { id: 'springs', k: 'Springs', note: knobs ? knob(fit.springs, want?.springs ?? 0) : undefined, v: springs, cls: knobs ? '' : 'mild', ...(knobs && free ? { turn: (d: -1 | 1) => set({ springs: third(fit.springs, d) }) } : {}), card: () => ({ body: [title('Springs', springs), say('Soft ones lie down on rough roads and find grip there. Stiff ones answer at once, on tarmac.'), knobs ? null : need('These have no knobs. Coil-overs are in the tuning shop.')] }) },
+    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(CAR_SPEC[m.id].electric ? 'It has one gear, and that one is welded in. A shorter one is in the tuning shop.' : 'This box has one final drive. Close gears are in the tuning shop.')] }) },
   ];
 }
+/** Two pages in the glove box. Recalling one moves only the controls the car still has. */
+function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
+  const { book } = sh, free = book.free(m), keys = (Object.keys(DIALS) as Dial[]).filter(k => adjustable(m,k));
+  const mode = (k: Dial, n: number) => DIALS[k][n+2];
+  const dials: Line[] = keys.map(k => {
+    const n = dial(m,k), [name,,,,about] = DIALS[k], value = mode(k,n);
+    const set = (d: -1 | 1) => { book.adjust(m,k,n+d > 1 ? -1 : n+d < -1 ? 1 : (n+d) as -1 | 0 | 1); changed(); };
+    const figure = () => {
+      const { drive: d, chassis: b } = tuned(m);
+      switch (k) {
+        case 'boost': return n === 1 ? '19% more rise' : n === -1 ? '19% less rise' : 'As supplied';
+        case 'map': return n < 0 ? 'Gentler pedal, less power' : n ? 'Quicker pedal' : 'As supplied';
+        case 'height': return Math.round(n*25)+' mm from standard';
+        case 'bias': return Math.round(d.frontBias*100)+'% in front';
+        case 'bars': return Math.round(b.antiRollFront/100)/10+' / '+Math.round(b.antiRollRear/100)/10+' kN/m, front and back';
+        case 'damping': return Math.round(b.compression)+' / '+Math.round(b.rebound)+' Ns/m, bump and rebound';
+        case 'wing': return Math.round(b.downforce*10000/12.96)+' N down at 100 km/h';
+      }
+    };
+    return { id:k, k:name, v:value, ...(free && { turn:set }), card:() => ({ body:[title(name,value),say(about),say(figure(),'sig'),away(sh,m)] }) };
+  });
+  const pages = (['A','B'] as const).map((name): Line => {
+    const note = m.notes?.[name], then = note && { ...m, ...note }, label = 'Page '+name;
+    const set = (save: boolean) => {
+      book.settings(m,name,save); sh.show(null); changed(); sh.ctx.toast(label+(save ? ' saved' : ' in use'));
+    };
+    const a = fitOf(m), b = then && fitOf(then);
+    const values = (fit: Fit) => [m.parts.tyres ? RACK[fit.tyres] : 'Road tyres',
+      (m.parts.suspension ?? 0) >= 2 ? SPRINGS[fit.springs+1] : m.parts.suspension ? 'Fast road' : 'Standard',
+      m.parts.gearbox ? GEARS[fit.gears+1] : 'Standard'];
+    const compare = (now: Fit, after: Fit): Fact[] => ['Tyres','Springs','Gearing'].map((k,i) => ({ k, v:values(now)[i], then:values(after)[i] }));
+    const same = then && b && values(a).join() === values(b).join() && keys.every(k => dial(m,k) === dial(then,k));
+    return { id:'note'+name, k:label, note:b ? values(b).join(' · ') : undefined, v:same ? 'On the car' : b ? 'Saved' : 'Blank', card:() => ({
+      body:[title(label,b ? 'On the car → On the page' : 'Blank'),...(then && b ? [
+        facts([...compare(a,b),...keys.map(k => ({ k:DIALS[k][0], v:mode(k,dial(m,k)), then:mode(k,dial(then,k)) }))]),
+        figures(sh,m,then),say('Only the parts still on the car can be adjusted.','dim'),
+      ] : [say('Write down tyres, springs, gearing and every extra setting. You can keep another set on the other page.')]),away(sh,m)],
+      buttons:free ? [...(note ? [{ label:'Use '+name, act:() => set(false) }] : []),{ label:'Save here', ...(note && { sure:'Write over '+name+'?' }), act:() => set(true) }] : [],
+    }) };
+  });
+  return [...dials,{ head:'In the glove box' },...pages];
+}
+
 export class SetupPage extends Split {
   protected lines(): Row[] {
     const { sh, sh: { book, ctx } } = this, m = book.motor; if (!m) return none(sh); const free = book.free(m), need = (what: string): Child => say(what, 'dim');
@@ -95,6 +122,7 @@ export class SetupPage extends Split {
           buttons: there || !free ? [] : [{ label: lacks.length ? `Needs ${lacks.map(l => SYSTEM[l].short).join(' and ')}` : book.money < x.price ? `${pounds(x.price - book.money)} short` : `Have it fitted, ${pounds(x.price)}`, off: !!lacks.length || book.money < x.price, sure: `Really? ${pounds(x.price)}`, act: () => { if (book.wire(m, s)) ctx.toast('Fitted, and it blinks'); this.redraw(); } }] }) };
     };
     return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, () => this.redraw()),
+      ...controls(sh,m,() => this.redraw()),
       { head: 'What helps the driver', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
       { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];
   }
