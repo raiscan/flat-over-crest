@@ -72,7 +72,7 @@ export class MapPage implements Page, Visit {
     this.spots = sites(w); this.won = CUPS.filter(region).filter(c => book.cabinet[c]?.won).map(clubAt);
     if (book.cabinet.cross?.won) this.won.push(GREEN.cups);
     this.car = book.motor?.paint.primary;
-    this.next = tip.tab === 'paper' || tip.tab === 'garage' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
+    this.next = tip.tab === 'paper' || tip.tab === 'garage' || tip.tab === 'tuner' ? tip.tab : tip.tab === 'calendar' ? tip.row! : tip.row === 'round' ? 'frost' : 'club';
     const meet = this.spots.filter(s => s.flag), group = (kind: Spot['kind']) => this.spots.filter(s => s.kind === kind).map(s => this.line(s));
     this.makeLabels();
     const turn = (dir: number) => { this.later = (later + AHEAD + dir) % AHEAD; this.draw('week'); };

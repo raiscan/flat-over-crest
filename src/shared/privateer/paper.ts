@@ -39,9 +39,9 @@ export function find(id: PrivateCar, rng: Rng, neglect: number, side: -1 | 1 = r
 const round = (x: number) => (x < 400 ? Math.round(x / 5) * 5 : x < 3000 ? Math.round(x / 25) * 25 : x < 20000 ? Math.round(x / 100) * 100 : Math.round(x / 500) * 500);
 
 /** what may be offered for it, and a guess at what it fetches */
-function advert(m: Motor, rng: Rng, mood: number, taken: Set<string>): Ad {
+function advert(m: Motor, rng: Rng, mood: number, taken: Set<string>, draw = lineOf(m.id).price): Ad {
   const fresh = <T extends string>(all: readonly T[]): T => { const left = all.filter(x => !taken.has(x)), x = rng.pick(left.length ? left : all); taken.add(x); return x; };
-  const bad = troubles(m), told = bad.length ? rng.pick(bad.slice(0, 3)) : null, dear = lineOf(m.id).price > 12000, value = worth(m), ask = Math.max(scrap(m.id) + 10, round(value * mood));
+  const bad = troubles(m), told = bad.length ? rng.pick(bad.slice(0, 3)) : null, dear = draw > 12000, value = worth(m), ask = Math.max(scrap(m.id) + 10, round(value * mood));
   const { said, diesel } = lineOf(m.id), second = told ? fresh(FAULT[told].hints).replace('{side}', m.side < 0 ? 'left' : 'right') : m.door ? 'One door is from another car. It gets on well with the others.' : fresh(HONEST);
   return { motor: m, ask, floor: Math.min(ask, round(Math.max(dealer(m), ask * rng.range(0.72, 0.94)))), owner: fresh(OWNERS), lines: [said && (rng.chance(0.6) || diesel) ? said : fresh(dear && rng.chance(0.7) ? GRAND : bad.length > 1 ? TIRED : TIDY), second] };
 }
@@ -51,26 +51,36 @@ export const CHEAP = 230;
 /** The first edition ran up to the Twostep. Old saves remember a bid by column number.
  * Later cars go in the last space, so nobody buys another car on the strength of it. */
 const firstEdition = new Set(CARS.slice(0, CARS.indexOf('twostep') + 1));
-// Draw with the old weights. Changing a price must not move a bid to a different column.
-const drawPrice = (id: PrivateCar) => id === 'dado' ? 4200 : lineOf(id).price;
+// Old books kept the column, not the car. Reproduce that draw, including the
+// choice of a grand or an ordinary first line, up to the next Saturday only.
+const BEFORE: Partial<Record<PrivateCar, number>> = {
+  vesper: 4800, tarn: 6400, trophee: 88000, dorata: 64000, lama: 18500, dado: 4200, bock: 15500, fubuki: 5900, oni: 7900, baram: 16500,
+  pip: 420, bull: 2600, bogey: 2100, citizen: 5400, errand: 1450, dripper: 3100, teatime: 6800, twostep: 17500,
+  biscuit: 1900, flatpack: 2400, cricket: 7800, turnip: 1250, ladybird: 1650, cabbage: 1750, moonster: 48000, curvy: 2800, passe: 1850, blur: 8700, chaperone: 3200,
+};
+export const markedDown = (m: Motor) => (BEFORE[m.id] ?? 0) > lineOf(m.id).price;
 /** `reach`: about as much as the reader could pay. Far dearer cars are rare, but there is always something to dream of */
-export function printPaper(seed: number, week: number, reach: number): Ad[] {
+export function printPaper(seed: number, week: number, reach: number, old = false, last?: PrivateCar): Ad[] {
+  const price = (id: PrivateCar) => old ? BEFORE[id] ?? lineOf(id).price : lineOf(id).price;
   const rng = new Rng(hash32(seed, week), 7), stock = forSale(), all = stock.filter(id => firstEdition.has(id)), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
-  const count = rng.int(4, 6), plenty = Math.max(1200, reach) * 1.6, dream = rng.pick([...rest].sort((a, b) => lineOf(b).price - lineOf(a).price).slice(0, 4));
+  const count = rng.int(4, 6), plenty = Math.max(1200, reach) * 1.6, dream = rng.pick([...rest].sort((a, b) => price(b) - price(a)).slice(0, 4));
   // always a banger that anybody can pay
   let first = advert(find(rng.pick(humble), rng, rng.range(0.45, 1)), rng, rng.range(0.85, 1.2), taken); if (first.ask > CHEAP) { first.ask = CHEAP - rng.int(0, 6) * 5; first.floor = Math.min(first.floor, first.ask); }
   while (dealer(first.motor) > first.floor && first.motor.miles < 4e5) first.motor.miles = Math.round(first.motor.miles * 1.1 / 100) * 100; /* so cheap for a reason, or the dealer would have been there first */ ads.push(first);
   if (week < 3 || rng.chance(0.45)) ads.push(advert(find(rng.pick(humble), rng, rng.range(0, 0.6)), rng, rng.range(0.85, 1.35), taken));
   // a proper car that has stood in a barn for too long: the cheapest way to one, for whoever has more patience than pounds
-  if (week > 1 && rng.chance(0.65)) { const id = rng.weighted(rest.filter(q => lineOf(q).price < 9000), q => (lineOf(q).often ?? 1) * Math.min(1, plenty / drawPrice(q))); ads.push(advert(find(id, rng, rng.range(1, 1.35)), rng, rng.range(0.7, 0.95), taken)); }
+  if (week > 1 && rng.chance(0.65)) { const id = rng.weighted(rest.filter(q => price(q) < 9000), q => (lineOf(q).often ?? 1) * Math.min(1, plenty / price(q))); ads.push(advert(find(id, rng, rng.range(1, 1.35)), rng, rng.range(0.7, 0.95), taken)); }
   while (ads.length < count) {
-    const used = ads.map(a => a.motor.id), id = ads.length === count - 1 && !used.includes(dream) && rng.chance(0.5) ? dream : rng.weighted(rest, id => (lineOf(id).often ?? 1) * Math.min(1, plenty / drawPrice(id)) ** 1.3 * (used.includes(id) ? lineOf(id).price > 12000 ? 0 : 0.15 : 1));
-    ads.push(advert(find(id, rng, rng.range(0, 1) ** 1.3), rng, rng.range(0.82, 1.4), taken));
+    const used = ads.map(a => a.motor.id), id = ads.length === count - 1 && !used.includes(dream) && rng.chance(0.5) ? dream : rng.weighted(rest, id => (lineOf(id).often ?? 1) * Math.min(1, plenty / price(id)) ** 1.3 * (used.includes(id) ? price(id) > 12000 ? 0 : 0.15 : 1));
+    ads.push(advert(find(id, rng, rng.range(0, 1) ** 1.3), rng, rng.range(0.82, 1.4), taken, price(id)));
   }
   for (let i = ads.length - 1; i > 0; i--) { const j = rng.int(0, i); [ads[i], ads[j]] = [ads[j]!, ads[i]!]; }
   if (ads.length < 6 && week > 2 && rng.chance(0.6)) {
     const more = stock.filter(id => !firstEdition.has(id));
-    if (more.length) ads.push(advert(find(rng.pick(more), rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken));
+    if (more.length) {
+      const drawn = rng.pick(more), id = last && more.includes(last) ? last : drawn;
+      ads.push(advert(find(id, rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken, price(id)));
+    }
   }
   // Resolve the last two figures after the draw. Saved bids still refer to the same columns and prices.
   for (const ad of ads) readClock(ad.motor, seed, week);
@@ -128,7 +138,8 @@ export const COVER = { used: 4, new: 8 } as const;
 /** Last year’s drawings, right down to the last nut. It keeps the age and equipment of that model. */
 export const rebuilt = (id: PrivateCar): boolean => NOW - lineOf(id).years[1] > 10;
 export function listPrice(id: PrivateCar): number {
-  const l = lineOf(id); return Math.round((l.price * 2.1 + l.dear * 2800 + (rebuilt(id) ? 2500 : 0)) / 100) * 100;
+  // A clean start and twice the cover. A works rebuild buys the same thing.
+  return Math.ceil(lineOf(id).price * 1.65 / 100) * 100;
 }
 
 /** One or two cars on the forecourt. A very small works takes its own car back every week. */

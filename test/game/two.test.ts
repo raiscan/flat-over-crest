@@ -1,8 +1,8 @@
 /** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { close, El, open, page, put } from '../ui/page.ts';
-import { CARS, CAR_SPEC, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
-import { WON } from '../../src/shared/prizes.ts';
+import { CARS, CAR_SPEC, type CarId, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
+import { PRICE, WON, sold } from '../../src/shared/prizes.ts';
 import * as audio from '../../src/audio/index.ts';
 import * as gfx from '../../src/gfx/index.ts';
 import { Duel } from '../../src/game/duel.ts';
@@ -109,6 +109,6 @@ test('every car is there to choose at the table, whatever has been won, and nobo
   for (let i = 0; i < 40 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
   await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); expect(world.driven ?? world.applied!.car).toBe('lama'); expect(other.theirs!.car).toBe('lama');
   other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(car()).toBe('lama');
-  press('Back'); expect(game.state.screen).toBe('race'); expect(car()).toBe('tarn'); ui.go('garage'); expect(root.querySelectorAll('.foc-mark').length).toBeGreaterThan(0); for (let i = 0; i < 40 && car() !== 'lama'; i++) key('right'); expect(car()).toBe('lama'); expect(forSale()).toBe(true); key('back'); expect(car()).not.toBe('lama'); game.settings({ car: 'tarn' });
+  press('Back'); expect(game.state.screen).toBe('race'); expect(car()).toBe('tarn'); ui.go('garage'); expect(root.querySelectorAll('.foc-mark').length).toBeGreaterThan(0); const mine = new Set<string>(); for (let i = 0; i < 40 && !mine.has(car()); i++) { mine.add(car()); expect(forSale()).toBe(sold(car() as CarId)); key('right'); } /* at home again: what can be bought has its price, and what comes with a cup is a surprise */ expect([...mine]).toEqual([...mine].filter(id => sold(id as CarId) || !PRICE.has(`car:${id}`))); expect(mine.has('teatime')).toBe(true); expect(mine.has('lama')).toBe(false); for (let i = 0; i < 40 && car() !== 'teatime'; i++) key('right'); expect(forSale()).toBe(true); key('back'); expect(car()).toBe('tarn'); game.settings({ car: 'tarn' });
   ui.go('two'); expect(car()).toBe('lama'); press('Car'); for (let i = 0; i < 40 && car() !== 'pip'; i++) key('right'); expect(car()).toBe('pip'); key('back'); press('Back'); expect(car()).toBe('tarn');
 }, 20_000);

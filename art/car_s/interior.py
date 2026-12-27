@@ -14,7 +14,9 @@ def pod(x, z): return facing((x, DY - (DZ - z) * math.tan(rad(20)), z), 20)
 
 
 def tub(b):
-    lining(b, lambda x, y, z: (x < .62) & (z > .76) & (y > -.98) & (y < 1.16), lambda x, y, z: np.minimum(D.SCREEN(x, y, z), np.where(x > .28, D.PANE(x, y, z), 9)), EP['pillar'], keep=.12, F=lambda x, y, z: K.join(D.hull(x, y, z), D.dome(x, y, z), .120))
+    head = lambda x, y, z: (x < .62) & (z > .76) & (y > -.98) & (y < 1.16); pane = lambda x, y, z: np.minimum(D.SCREEN(x, y, z), np.where(x > .28, D.PANE(x, y, z), 9)); shell = lambda x, y, z: K.join(D.hull(x, y, z), D.dome(x, y, z), .120)
+    lining(b, head, lambda x, y, z: np.minimum(pane(x, y, z), .005 + D.DOOR(x, y, z)), EP['pillar'], keep=.12, F=shell)
+    for s, n in ((1, 'door_FR'), (-1, 'door_FL')): c = MB(n); lining(c, head, lambda x, y, z: np.minimum(pane(x, y, z), .023 - D.DOOR(x, y, z)), EP['pillar'], deep=.0125, keep=.12, F=shell, side=s); c.done(sharp=60)      # what is over a door goes up with it, 18 mm past the shut line
     half = K.Curve((1.45, .30), (1.0, .38), (.50, .47), (0, .510), (-.50, .490), (-.95, .400)); top = K.Curve((1.45, .60), (1.0, .70), (.50, .775), (0, .800), (-.50, .815), (-.95, .850)); R = []
     for y in np.linspace(1.45, -.95, 26): w, t = float(half(y)), float(top(y)); s = [(w + .10, t), (w + .02, t - .015), (w, t - .06), (w - .01, .32), (w - .03, .225), (w - .08, .176), (.12, .168), (0, .168)]; R.append([(x, y, z) for x, z in s] + [(-x, y, z) for x, z in s[-2::-1]])
     b.grid(R, 'interior').orient_last(lambda c: Vector((0, c.y, .60)) - c).pal(EP['pillar']); b.grid([[(x, 1.445, z) for x in np.linspace(-.32, .32, 5)] for z in (.165, .38, .60)], 'interior').orient_last(lambda c: Vector((0, -1, 0))).pal(EP['ink'])

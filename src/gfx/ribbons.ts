@@ -14,7 +14,7 @@ uniform sampler2D uFine, uLivery; uniform vec4 uRibbon, uRibbonB; /* where the p
 in vec3 vRel, vNormal, vRest, vPane; in vec2 vUV; in vec4 vCol; flat in uvec2 vWhat; layout(location = 0) out vec4 o0;
 void main() {
   vec2 a = (texture(uFine, vUV).ba * 255.0 - 128.0) / 127.0; vec3 paint = texture(uLivery, vUV).rgb; float on = min(length(a), 1.0), w = 1.0 / gl_FragCoord.w;
-  if (int(vWhat.y) != int(uRibbonB.y) || on < 0.03 || sceneW(gl_FragCoord.xy) < w * 0.998 - 0.012) discard;
+  if (int(vWhat.y) != int(uRibbonB.y) || on < 0.03 || !gl_FrontFacing /* only outside: a lining lies too close under the paint to hide it */ || sceneW(gl_FragCoord.xy) < w * 0.998 - 0.012) discard;
   float crest = 0.5 + 0.5 * dot(a, uRibbon.xy) / max(length(a), 0.03); crest *= crest; vec3 own = paint / max(max(paint.r, max(paint.g, paint.b)), 0.08);
   own = mix(own, vec3(0.38, 1.0, 0.56), uRibbonB.x * 0.85); own = mix(own, vec3(1.0), max(0.08 * crest, 0.55 * uRibbonB.w));
   float mud = saturate(uDirt.x * (0.25 + vCol.g) * (0.5 + vnoise3(vRest * 9.0))); o0 = inAirGlow(own * on * on * (uRibbon.z + uRibbon.w * crest) * (1.0 - 0.7 * mud), vRel);

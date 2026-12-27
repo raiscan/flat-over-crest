@@ -90,7 +90,8 @@ export const HORNS: Record<CarId, HornSpec> = {
   peregrine: { tune: [[0, 1318.5, 0.07], [0.08, 1174.7, 0.07], [0.16, 987.8, 0.14]], chord: [987.8, 1174.7, 1318.5], flare: 3000, ring: 2.8, soft: 1.1, attack: 0.005, scoop: 0.94, least: 0.32, level: 0.092 },
   /** a tiny disc that is very pleased with itself: meep-meep */
   biscuit: { tune: [[0, 698.5, 0.06], [0.09, 698.5, 0.08]], chord: [698.5, 740], flare: 3200, ring: 3.6, soft: 1.12, attack: 0.004, scoop: 0.96, least: 0.18, level: 0.104 },
-  shortcrust: { tune: [], chord: [455, 587], flare: 3030, ring: 2.42, soft: 1.19, attack: .003, scoop: .994, least: .1, level: .102 },  brolly: { tune: [[0, 590, .08], [.13, 721, .14]], chord: [590, 717], flare: 2700, ring: 2.8, soft: 1.18, attack: .005, scoop: .955, least: .13, level: .114 },
+  shortcrust: { tune: [], chord: [455, 587], flare: 3030, ring: 2.42, soft: 1.19, attack: .003, scoop: .994, least: .1, level: .102 },
+  brolly: { tune: [[0, 590, .08], [.13, 721, .14]], chord: [590, 717], flare: 2700, ring: 2.8, soft: 1.18, attack: .005, scoop: .955, least: .13, level: .114 },
   /** two sensible notes from a sensible car */
   blur: { tune: [], chord: [404, 494], flare: 2670, ring: 3.6, soft: 1.08, attack: 0.005, scoop: 0.98, least: 0.14, level: 0.104 },
   passe: { tune: [], chord: [365, 459], flare: 2270, ring: 4.2, soft: 1.14, attack: 0.008, scoop: 0.98, least: 0.16, level: 0.105 },

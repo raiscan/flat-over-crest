@@ -4,7 +4,7 @@ Go through Race and Career with the grown-up career on. The brass labels belong 
 
 ## From the programme to a door
 
-The first line points out a known fault if there is enough to mend it. It knows how much is left in the tin, which licence is next and whether Mr Frost can help. Below it come the weekend, home, the last four entries in the bank book and a directory of cups, circuits and works. Start over is still the last, quiet line and has the same second question. The album and the accounts have a door here and another under the bottom shelf of the cabinet.
+The first line opens the cheapest live advert, the next test, a job the car needs or an event that can be entered. A sprint fills the gap before the first rally. A short landing can point the way to the tuning shop or fresh tyres. The map knows what a guard and the entry will cost together. When the tin runs low it finds a paying drive. Below it come the weekend, home, the last four entries in the bank book and a directory of cups, circuits and works. Start over is still the last, quiet line and has the same second question. The album and the accounts have a door here and another under the bottom shelf of the cabinet.
 
 - Up and Down read the programme. OK goes straight there. On the date, Left and Right turn through the four weekends. Looking ahead never spends a week.
 - Right from a place, or Explore, brings the camera down to it. Move in four directions. OK takes the door on the card. Back, or the arrow at the top of the ticket, shows the whole map with the same place marked in the programme. Back again goes to Race.
