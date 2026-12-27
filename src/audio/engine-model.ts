@@ -129,6 +129,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     jitter: 150, roughness: 0.17, mesh: 0.8, bass: 0.4, edge: 0.35, shrink: 0.3,
     whistle: [420, 2050, 0.028, 190, 420], valve: [1.5, 1150, 0.42], bang: 0.62,
   },
+  // Two short branches and two long, with a deep silencer under the load floor.
+  treeline: {
+    ...vesper, runners: [1.23, 1.13, 3.89, 3.64], transmission: [.976, .958, 1.011, 1.043],
+    pulseMs: 6.89, pressureScale: 1.03, riseMs: .324, decayMs: .92, reboundMs: 2.75, pipeMs: 5.89, shellMs: 3.35,
+    pipeReflect: .426, collectorDamping: .758, intake: .61, jitter: 124, roughness: .136, mesh: .61, bass: .37, edge: .29, shrink: .36,
+    whistle: [318, 1830, .033, 157, 550], valve: [1.22, 1400, .34], bang: .47, level: .88,
+  },
   // Four in a row with fuel burning in the manifold: even, hard and angry.
   oni: {
     // Fires 1-3-4-2 through four pipes of one length: nothing between the beats, and nothing to soften them.

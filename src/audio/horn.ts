@@ -46,6 +46,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   bock: { tune: [[0, 349.2, 0.07], [0.085, 338, 0.06], [0.16, 345, 0.06], [0.235, 330, 0.06], [0.31, 336, 0.06], [0.385, 318, 0.07]], chord: [329.6, 349.2], flare: 1500, ring: 4.2, soft: 1.02, attack: 0.009, scoop: 0.93, least: 0.5, level: 0.112 },
   /** two soft notes far apart, a fourth: polite and clear */
   fubuki: { tune: [], chord: [415.3, 554.4], flare: 2200, ring: 2.6, soft: 1.28, attack: 0.014, scoop: 0.985, least: 0.16, level: 0.117 },
+  treeline: { tune: [], chord: [409, 489], flare: 2520, ring: 2.65, soft: 1.16, attack: .004, scoop: .97, least: .125, level: .11 },
   /** a growling cluster low down, not friendly at all */
   oni: { tune: [], chord: [196, 277.2, 293.7], flare: 1350, ring: 3.6, soft: 1.05, attack: 0.016, scoop: 0.95, least: 0.22, level: 0.095 },
   /** a small electric one: three clean notes at once, like a lift arriving */
