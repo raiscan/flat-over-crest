@@ -53,6 +53,12 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its fo
     expect(part('crew_rider_sleeve_L')).toBeTruthy(); expect(act.headlamp!.turn).toBeGreaterThan(.15);
     expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
     expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
+    m.inside = false; m.car.shed = [1, .27, 0, 0]; m.car.quat = [0, 0, Math.sin(.62), Math.cos(.62)];
+    act.update(m);
+    const off = rotate(m.car.quat, part('crew_rider_chest')!.at);
+    expect(off[0]).toBeGreaterThan(1); expect(off[1]).toBeGreaterThan(1.6); expect(off[2]).toBeLessThan(-1);
+    m.car.shed[1] = 1; m.car.quat = [0, 0, 0, 1]; act.update(m);
+    expect(Math.abs(part('crew_rider_chest')!.at[0])).toBeLessThan(.1);
     model.dispose();
   } finally { unplug(); }
 });

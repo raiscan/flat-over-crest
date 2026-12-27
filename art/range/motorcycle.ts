@@ -121,7 +121,7 @@ export function cycle(id: Id, head: V, brake: V, build: (p: Press) => void) {
     p.tube('stand', dark, [-.111, raid ? .392 : .238, .116], foot, .014, 8, true);
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
-    crew(p, 'rider', raid ? 'cross' : 'chef');
+    crew(p, 'rider', raid ? 'cross' : 'chef', { stripe: [.84, .94] });
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');
     console.log(id, lod, p.nodes.size, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');

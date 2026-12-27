@@ -126,11 +126,11 @@ export function act(id: ShedCar): Act {
       axis(swing.q, 1, 0, 0, angle - rest); set(swing.at, 0, height, aft);
       set(rear.at, 0, height - length * sin(angle), aft + length * cos(angle));
       axis(rear.q, 1, 0, 0, -b.spin * r / back);
-      const up = raid ? state?.[2] ?? 0 : 0, wave = raid ? state?.[3] ?? 0 : 0;
+      const up = raid ? state?.[2] ?? 0 : 0, air = raid ? state?.[3] ?? 0 : 0, wave = Math.max(0, air), fly = Math.max(0, -air);
       const rough = smoothstep(.03, .105, Math.max(Math.abs(f.travel), Math.abs(b.travel)));
       const standing = raid ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
       const hang = clamp(-lean * .95, -.64, .64), fast = smoothstep(12, 39, speed);
-      if (raid) rider.pegs(0, 1.006, .207, standing, hang, up);
+      if (raid) rider.pegs(0, 1.006, .207, standing * (1 - .86 * fly), hang, up);
       else { rider.seated(.054 * hang, .847, .186); rider.lean = .105; rider.bank = -.2 * hang; }
       rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
       rider.nod = -.067 + .24 * up; rider.look = lean * .44;
@@ -143,6 +143,9 @@ export function act(id: ShedCar): Act {
         rider.foot(s, s * ((raid ? .19 : .154) + .175 * foot), (raid ? .38 : .232) - .058 * foot, (raid ? .056 : -.17) - (raid ? .46 : .19) * foot);
         rider.knee(s, s * (raid ? .27 : .46), .35, -1);
       }
+      if (fly) rider.hanging(fly);
+      if (!raid && state && !fall) rider.kick(state[0] * 2.7);
+      if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!raid), lean < 0 ? -1 : 1);
       rider.solve(m);
       axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
