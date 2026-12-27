@@ -21,6 +21,7 @@ test('a tap clears the fence and bale, a second tap lifts the slippers and carri
       if (c.s > 20) squash = Math.min(squash, c.shed![1]);
     }
     expect(hops(news)).toHaveLength(taps ? 1 : 0);
+    expect(news.filter(e => e.type === 'trick' && e.what === 'bravo')).toHaveLength(taps ? 2 : 0);
     expect(news.filter(e => e.type === 'impact' && e.kind !== -1)).toHaveLength(taps ? 0 : 2);
     if (taps) { expect(high).toBeGreaterThan(1.5); expect(squash).toBeLessThan(-.04); }
     expect(feet).toBe(taps === 2 ? 1 : 0);
@@ -29,6 +30,17 @@ test('a tap clears the fence and bale, a second tap lifts the slippers and carri
   jump(0); const single = jump(1);
   expect(single).toBeGreaterThan(20); expect(jump(2)).toBeGreaterThan(single + 3);
   expect(jump(2, 5)).toBeGreaterThan(single + 3); // double-tapped before the springs let go
+});
+
+test('a bale already knocked over and a post beside the jump earn no cheers', () => {
+  const f = fixture(Surface.Tarmac);
+  f.stage.colliders.circles = new Float32Array([0, -12, .6, 1.35, Hit.Bale, 2, -12, .12, 1, Hit.Post]);
+  const v = f.vehicle('potato'), news: SimEvent[] = [];
+  v.place(0, 0, true, 20); run(v, 60, gas(), news);
+  expect(news.filter(e => e.type === 'impact' && e.kind === Hit.Bale)).toHaveLength(1);
+  v.place(0, 0, false, 20); run(v, 1, press, news); run(v, 120, gas(), news);
+  expect(hops(news)).toHaveLength(1);
+  expect(news.some(e => e.type === 'trick' && e.what === 'bravo')).toBe(false);
 });
 
 test('a held button bounces repeatedly, a tap at the start waits for the flag, a rescue forgets it', () => {

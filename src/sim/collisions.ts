@@ -62,6 +62,12 @@ export class Contacts {
     }
   }
 
+  /** The same candidates the wheels pass, including what somebody has already knocked over. */
+  near(x: number, z: number): readonly Readonly<Obstacle>[] | undefined {
+    const w = this.tuning.crash.cell;
+    return this.cells.get(key(Math.floor(x/w), Math.floor(z/w)));
+  }
+
   reset(again = true) {
     if (again) for (const item of this.breakable) item.gone = false;
     this.cooldown = this.rubbing = 0; for (const g of this.given) if (g) g.length = 0;

@@ -24,11 +24,12 @@ export const changes: Changes = {
 // Two different springs. Both people push down, the driver a fraction before the passenger.
 export function antics({ chassis: c }: Tuning): Antics {
   const wind = .16;
+  const crossed: { readonly gone: boolean }[] = [];
   let down = false, waiting = false, open = false, load = 0, rest = 0, right = 0, left = 0, first = 0, spin = 0, settle = 0;
   return {
     reset(car) {
       down = waiting = open = false; load = rest = right = left = spin = settle = 0;
-      car.shed = [1, 0, 0, 0];
+      crossed.length = 0; car.shed = [1, 0, 0, 0];
     },
     hands({ car }, hands) {
       if (hands.aero && !down) {
@@ -70,6 +71,20 @@ export function antics({ chassis: c }: Tuning): Antics {
       first = events.length;
     },
     after(b, events) {
+      // A fence bay or a bale counts once, and only if it is still there when the slippers come down.
+      const p = b.car.pos;
+      if (b.car.airTime) {
+        const near = b.contacts.near(p[0], p[2]);
+        if (near) for (let i = 0; i < near.length; i++) {
+          const o = near[i];
+          if (!o.loss || o.gone || p[1] + c.belly <= o.top) continue;
+          const x = p[0] - o.x, z = p[2] - o.z, t = clamp((x * o.dx + z * o.dz) * o.invLengthSq, 0, 1);
+          if ((x - t * o.dx) ** 2 + (z - t * o.dz) ** 2 < (o.r + .28) ** 2 && !crossed.includes(o)) crossed.push(o);
+        }
+      } else if (crossed.length) {
+        for (let i = 0; i < crossed.length; i++) if (!crossed[i].gone) events.push({ type: 'trick', what: 'bravo', size: .4, pos: [...p] });
+        crossed.length = 0;
+      }
       // The capsule is nearly round. A sideways shove from a much heavier machine catches a wooden foot.
       for (let i = first; i < events.length; i++) {
         const e = events[i];

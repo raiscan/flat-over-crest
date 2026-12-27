@@ -7,6 +7,7 @@
  * All of this is part of the simulation: no clock, no Math.random, no Math.pow, sines from src/stage/dmath.ts, and nothing allocated in a step.
  */
 import type { Aids, Controls, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
+import type { Contacts } from '../collisions';
 import type { Changes, Tuning } from '../tuning';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
@@ -18,7 +19,7 @@ import * as sidekick from './sidekick';
 /** What a machine may see and touch, always the same object. Angles in radians: to the left, nose up, right side up. Forces in newtons and newton metres */
 export interface Body {
   readonly car: VehicleState; readonly tuning: Tuning; readonly ground: Ground; readonly stage: StageData;
-  readonly aids: Aids | null;
+  readonly aids: Aids | null; readonly contacts: Pick<Contacts, 'near'>;
   /** In after, ask to be back on the road at this speed in m/s, without losing the step or starting another run. */ remount: number;
   /** seconds in one step */ readonly dt: number;
   /** it waits at the start: engine and tricks may move, the machine may not */ held: boolean;
