@@ -100,3 +100,20 @@ def race(car, ribbon, lettering, roundel):
         sign(-1.54, 0, 'Honcho', 146)
         sign(-1.734, 0, 'C O N C E R T   H A L L', 37, bold)
         sign(1.677, 0, 'SOLO', 113, italic, boot)
+
+    if car == 'pietrisco':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            slope = [(-2.25, .211), (-.69, .322), (.561, .322), (1.216, .82), (2.299, .899)]
+            ribbon(door, slope, .219, 1)
+            ribbon(door, [(z, y + .15) for z, y in slope], .047, 2)
+            for i in range(3):
+                ribbon(door, [(.062 + i * .128, .23), (.326 + i * .128, .713)], .077, 2)
+            panel(-.309, .537, .224)
+            lettering(door(1.51, .853), 'M A S S O', 66, ivory, italic, rim=4, outside=ink)
+            stripe([(-2.285, .526), (-1.022, .313)], .208, 1)
+            stripe([(-2.285, .38), (-1.022, .167)], .046, 2)
+            stripe([(1.192, .296), (2.377, .588)], .266, 1)
+        roof(-.149, .182)
+        sign(-1.681, 0, 'Saetta', 128)
+        sign(-1.831, 0, 'F O R A G G I O', 43, bold)
+        sign(1.91, 0, 'MASSO', 107, italic, boot)

@@ -128,6 +128,17 @@ describe('on the road', () => {
         expect(drive.limit * drive.speeds[i - 1] / drive.speeds[i]).toBeGreaterThan(6000);
     }
   });
+  test('the raised ten holds the road with long legs and leaves the front wheels pulling', () => {
+    for (const parts of [{}, FULL]) {
+      const { chassis, drive } = sound(build('pietrisco', parts));
+      expect(chassis.bump).toBeGreaterThan(.14);
+      expect(chassis.droop).toBeGreaterThan(.14);
+      expect(drive.rearShare).toBeWithin(.62, .75);
+      expect(drive.shiftTime).toBeLessThan(.09);
+      expect(drive.speeds).toHaveLength(8);
+      expect(drive.turboShare).toBe(0);
+    }
+  });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {
     for (const parts of [{}, { engine: 2 }, FULL]) {
       const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();

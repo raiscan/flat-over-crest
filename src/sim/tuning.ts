@@ -260,6 +260,22 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 4400, resume: 8200, shiftUp: 7950, shiftDown: 5250, speeds: [48, 74, 96, 125, 161, 206, 262], torque: [155, 260, 370, 430, 480, 520, 545, 555, 535, 420, 305], rearShare: .7, flywheel: .12 },
     },
   },
+  // Long legs under a short belly. A ten with two clutches keeps pulling over the crest. Leave enough of the torque at the back to help it turn.
+  pietrisco: {
+    chassis: {
+      mass: 1565, front: .437, cg: .464, belly: .194, yawInertia: 1936, pitchInertia: 2210, rollInertia: 708,
+      spring: 39200, compression: 3350, rebound: 4700, antiRollFront: 9120, antiRollRear: 8830, droop: .171, bump: .176,
+      fastCompression: 13700, peakLoad: 63100, drag: .566, downforce: .866,
+    },
+    drive: {
+      idle: 1130, launch: 5340, resume: 8710, shiftUp: 8480, shiftDown: 5520, shiftTime: .052,
+      speeds: [52, 83, 119, 152, 181, 209, 244, 288], torque: [251, 346, 406, 486, 526, 572, 601, 623, 606, 504],
+      turboShare: 0, engineBrake: 77, revRise: 19200, revFall: 13900, flywheel: .157, blip: 7150, bangs: true,
+      rearShare: .679, centreLock: 14, axleLock: 16, inertia: 3.9, brake: 24100, frontBias: .551, handbrake: 15200,
+    },
+    tyres: { traction: 1.155, frontGrip: 1.077, rearGrip: 1.09, loadSensitivity: .15, wide: 1.16 },
+    steering: { rate: 4.27, lock: .568 }, driver: { throttleGain: .392, yawDamping: .153, braking: .69 },
+  },
   // Light, short, driven by the rear wheels alone: slow away from a corner, quick into it.
   lama: {
     chassis: {

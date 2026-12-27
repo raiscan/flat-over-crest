@@ -49,6 +49,15 @@ describe('every engine sounds like its layout', () => {
     }
   });
 
+  test('the off-road ten still fires five times a turn with shorter, unequal pipes', () => {
+    for (const rpm of [3000, 5000, 6600, 8400, 8900]) {
+      const heard = orders('pietrisco', rpm, 1, 20);
+      expect(at(heard, 5)).toBeGreaterThan(-3);
+      expect(at(heard, 2.5)).toBeGreaterThan(-18);
+    }
+    expect(apart('pietrisco', 'dorata')).toBeGreaterThan(7);
+  });
+
   test('six cylinders: three beats a turn, and one and a half because the banks breathe differently', () => {
     for (const [id, limit] of [['lama', 8500], ['tentpeg', 7500]] as const) for (const rpm of [3000, 5000, 7000, limit]) {
       const heard = orders(id, rpm, 1);

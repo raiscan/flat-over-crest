@@ -108,6 +108,14 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     jitter: 51, roughness: 0.06, loadMs: 4.5, spoolMs: 65, turbos: 0, mesh: 0.59, bass: 0.02,
     pops: [[0.75, 0.016], [0.45, 0.107]], crack: 0.95, edge: 0.8, shrink: 0.279, howl: [500, 160, 0.911, 0.293], level: 0.58,
   },
+  pietrisco: {
+    cylinders: 10, runners: [.707, 1.002, .473, .964, .549, .797, .624, .883, .534, 1.022],
+    transmission: [1.23, .75, 1.2, .78, 1.22, .77, 1.25, .75, 1.2, .79],
+    pulseMs: 2.02, pressureScale: 1.19, riseMs: .042, decayMs: .61, reboundMs: .608, pipeMs: 3.3, shellMs: 1.544,
+    pipeReflect: .35, collectorDamping: .645, intake: 1.08, jitter: 33, roughness: .067, loadMs: 3.8, spoolMs: 45, turbos: 0,
+    mesh: .46, bass: .043, edge: .74, shrink: .24, howl: [644, 259, .81, .39, 4160], rasp: .81,
+    pops: [[.39, .018], [.29, .113]], crack: .75, level: .638,
+  },
   // Six cylinders across the car, open trumpets behind the seats: hoarse below, a howl above.
   lama: {
     cylinders: 6, runners: [0.949, 0.738, 0.999, 0.698, 0.919, 0.788], transmission: [1.3, 0.65, 1.26, 0.67, 1.34, 0.63],
