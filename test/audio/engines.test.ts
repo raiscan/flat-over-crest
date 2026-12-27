@@ -40,6 +40,15 @@ describe('every engine sounds like its layout', () => {
   /** the loudest of all that is no multiple of `beat` */
   const between = (heard: number[], beat: number) => Math.max(...heard.filter((_, i) => (i + 1) % (beat * 2)));
 
+  test('the little twin fires once a turn, on the overrun as well as under load', () => {
+    for (const rpm of [1800, 3000, 5000, 6000]) for (const throttle of [0, 1]) {
+      const heard = orders('cattlegrid', rpm, throttle);
+      expect(at(heard, 1)).toBeGreaterThan(-7);
+      expect(at(heard, 3)).toBeGreaterThan(-5);
+      for (const half of [.5, 1.5, 2.5, 3.5]) expect(at(heard, half)).toBeLessThan(-12);
+    }
+  });
+
   test('ten cylinders scream five times a turn, and under that each bank of five has its say', () => {
     for (const [rpm, throttle] of [[1300, 0], [3000, 1], [5000, 1], [6500, 0], [8400, 1]] as const) {
       const heard = orders('dorata', rpm, throttle, 20);

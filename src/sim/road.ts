@@ -48,4 +48,5 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   cabbage: { limit: 4100, speeds: [24, 29, 49, 79, 118], torque: [77, 129, 166, 159, 143, 79], drag: .78 },
   // As it leaves the builder, on the low boost pulley and two forward speeds.
   moonster: { limit: 5800, speeds: [32, 74, 143], torque: [840, 1140, 1430, 1540, 1490, 1318, 1020], drag: 1.72 },
+  cattlegrid: { limit: 6200, speeds: [37, 37, 67, 104, 141, 172, 204], torque: [44, 83, 143, 145, 139, 119, 83, 61], drag: 0.484, turbo: [0.519, 1100, 1890, 6.43], engineBrake: 23 },
 };

@@ -38,3 +38,5 @@ The Treeline uses `coach.ts` for its enamel sign, turned lamps, roof rack and bu
 For a saloon like Boxroom, set `deck` to the point where the rear window meets the boot. The pillars and glass stay put when the lid opens. `vane` sets the width of each spoke, `dish` the difference in height between its ends, in metres before scaling to the tyre.
 
 With a short rear overhang, check the view from low down behind the car. Set `floor` to shorten the belly pan. Its middle sits 50 mm behind the midpoint of the axles.
+
+Use `narrow` on small cars with the tracks close together. It draws the floor and the axle ends from the track and tyre width and puts the mirrors at the shoulder. Leave it off for the wider cars.

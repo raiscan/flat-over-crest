@@ -349,6 +349,25 @@ else:
         lettering(plan(-1.522, 0), 'Tuppence', 117, ivory, italic, Image.Transpose.ROTATE_270, 5, jam)
         lettering(plan(1.32, 0), 'SHORTCRUST', 84, jam, bold, Image.Transpose.ROTATE_90)
 
+    if car['id'] == 'cattlegrid':
+        hedge = '#193525'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            for h, ink, w in [(.735, 1, .227), (.513, 2, .043), (.815, 1, .019)]:
+                ribbon(door, [(-1.946, h), (.611, h), (.915, h+.227), (1.813, h+.227)], w, ink)
+            for j in range(7):
+                z = .835 + .113 * j
+                ribbon(door, [(z, .972), (z + .037, .972)], .137, 2)
+            roundel('door_' + name, door(-.353, .626), .189 * .213, .18 * .213)
+            lettering(door(.414, .621), 'Lambkin', 96, ivory, bold, rim=6, outside=hedge)
+            lettering(door(.386, .46), 'HILL TRIAL', 34, hedge, bold, rim=2)
+            lettering(door(-1.644, .602), 'HAY', 64, ivory, italic, rim=3, outside=hedge)
+        ribbon(plan, [(-1.947, .508), (1.737, .508)], 1.016, 1)
+        for x in [-.465, .401]:
+            ribbon(plan, [(-1.99, x), (1.817, x)], .031, 2)
+        roundel('roof', plan(.486, 0), .189 * .295, .196 * .295, -1.570796)
+        lettering(plan(-1.461, 0), 'Lambkin', 167, ivory, bold, Image.Transpose.ROTATE_270)
+        lettering(plan(1.091, 0), 'HILL TRIAL', 122, ivory, italic, Image.Transpose.ROTATE_90)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))

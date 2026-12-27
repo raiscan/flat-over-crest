@@ -68,3 +68,23 @@ test('the two needles in a raised cabin still sit on their dial faces at all thr
     }
   }
 });
+
+test('the Cattle Grid has a continuous shoulder above both rear wheel arches', async () => {
+  for (const suffix of ['', '_lod1', '_lod2']) {
+    const nodes = parseGLB(await Bun.file(`assets/car/cattlegrid/car${suffix}.glb`).arrayBuffer());
+    const body = nodes.find(n => n.name === 'body')!;
+    // Back-facing triangles here leave dark slits in the flank beside the door.
+    const seen = new Set<number>();
+    for (const { material, position: p, index } of body.parts) if (material === 'paint') {
+      for (let k = 0; k < index.length; k += 3) {
+        const a = index[k] * 3, b = index[k + 1] * 3, c = index[k + 2] * 3;
+        const x = p[a] + body.translation[0], y = p[a + 1] + body.translation[1], z = p[a + 2] + body.translation[2];
+        if (Math.abs(x) < .73 || y < .79 || y > 1.02 || z < .72 || z > 1.14) continue;
+        const area = (p[b + 1] - p[a + 1]) * (p[c + 2] - p[a + 2]) - (p[c + 1] - p[a + 1]) * (p[b + 2] - p[a + 2]);
+        expect(area * Math.sign(x), suffix).toBeGreaterThan(-1e-7);
+        if (area) seen.add(Math.sign(x));
+      }
+    }
+    expect(seen.size).toBe(2);
+  }
+});
