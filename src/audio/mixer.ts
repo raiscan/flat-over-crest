@@ -103,7 +103,7 @@ export class RallyAudio {
   private readonly carPan: StereoPannerNode;
   private readonly crowdPan: StereoPannerNode;
   private readonly horn: Horn;
-  private shed?: ShedSound;
+  private shed?: ShedSound; /** who sits on the driver's shoulders, on the machine that has room there */ mate: CoDriverId = 'rory';
   private readonly voiceGroups = new Set<GainNode>();
   private readonly common = new Map<string, Loop>();
   private readonly placeBeds = new Map<PlaceId, Loop>();

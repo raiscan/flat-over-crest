@@ -216,7 +216,7 @@ export class ResultsScreen implements Screen {
         { label: d.standing ? 'Another circuit' : 'Another road', act: () => host.quit(d.standing ? 'tracks' : d.spec.id.startsWith('random-') ? 'random' : 'stages') },
         { label: 'Another machine', act: () => { host.quit('ready'); this.ctx.open('shed', true); } },
         { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: () => host.quit('menu') }]);
-      this.safe.append(pageHead('The shed / Just for fun'), shedResult(d), this.bar.el, this.prompts.el); this.refresh(); return;
+      this.safe.append(pageHead('The shed / Just for fun'), shedResult(d, this.ctx.settings().coDriver), this.bar.el, this.prompts.el); this.refresh(); return;
     }
     /** the medal in words, and how far it is to the next one; `what`: what it is for, when there are two */
     const inWords = (medal: Shown | null, times: ResultsData['medals'], what?: string) => {

@@ -29,9 +29,9 @@ const spies = [spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files,
   spyOn(ui, 'createUI').mockImplementation((...a) => { const p = build(...a); pages.push(p); hosts.push(a[1]); return p; }), spyOn(Stages.prototype, 'load').mockImplementation(async spec => { await nap(20); return road(spec); }), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview), spyOn(audio, 'createAudio').mockImplementation(() => quiet), spyOn(console, 'warn').mockImplementation(() => {}),
   spyOn(gfx, 'createWorld').mockImplementation((() => new Proxy(world, { get: (t: any, k) => k in t ? t[k] : async () => {} })) as any)];
 /** the picture only takes notes */
-const world = { async park() {}, standing: null, scene: null as SceneFrame | null, looks: [] as (string | null)[], applied: null as Settings | null, broken: false, stage: '', hold: null as Promise<void> | null,
+const world = { async park() {}, standing: null, scene: null as SceneFrame | null, looks: [] as (string | null)[], mates: [] as (string | undefined)[], applied: null as Settings | null, broken: false, stage: '', hold: null as Promise<void> | null,
   garage: () => false, idle() {}, resize() {}, resetCar() {}, thuds: [], drive(car: string | null) { world.driven = car; }, driven: null as string | null, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s }; }, apply(s: Settings) { world.applied = s; },
-  get company() { return world.there; }, there: false, async load(s: { spec: StageSpec }) { world.stage = s.spec.id; }, async rival(look: Pick<RivalFrame, 'id'> | null) { world.looks.push(look && look.id); world.there = false; if (!look) return; await world.hold; if (world.broken) throw new Error('no line'); world.there = true; } };
+  get company() { return world.there; }, there: false, async load(s: { spec: StageSpec }) { world.stage = s.spec.id; }, async rival(look: Pick<RivalFrame, 'id' | 'mate'> | null) { world.looks.push(look && look.id); world.mates.push(look?.mate); world.there = false; if (!look) return; await world.hold; if (world.broken) throw new Error('no line'); world.there = true; } };
 
 const until = async (what: () => unknown, seconds = 4) => { const end = performance.now() + seconds * 1000; while (!what() && performance.now() < end) await nap(5); expect(!!what()).toBe(true); };
 const entry = { car: 'tarn', livery: { primary: '#ffffff', secondary: '#101010', accent: '#ff0000', number: 7, wrap: 'none' }, metal: 0, tyres: 'gravel', horn: 'own' } as const;
@@ -105,6 +105,12 @@ test('the line breaks just as a race starts, and we come back with another car: 
   await until(() => game.state.screen === 'loading'); other.loaded(400); await until(() => game.state.phase === 'running');
   expect(other.theirCar).toBe('vesper'); expect(world.driven ?? world.applied!.car).toBe('vesper'); expect(game.duel!.real).toBe(other.real);
   other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'piggyback'); expect(game.settings({}).car).toBe('piggyback'); game.settings({ car: 'vesper', real: false });
+}, 15_000);
+
+test('both computers know whose onesie sits on whose shoulders', async () => {
+  await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'piggyback', coDriver: 'dai' }); await until(() => other.table!.seats[0]!.entry.mate === 'dai'); game.settings({ coDriver: 'off' }); await until(() => other.table!.seats[0]!.entry.mate === 'rory');
+  other.look({ ...entry, car: 'piggyback', mate: 'gran' }); await until(() => game.duel!.view().other?.car === 'piggyback'); await off_we_go(); await until(() => world.mates.at(-1) === 'gran'); other.loaded(400); await until(() => game.state.phase === 'running');
+  const them = vehicleState(); await until(() => { them.pos[0] += .001; other.send(them, performance.now(), 0); return world.scene?.rival; }); expect(world.scene!.rival!.mate).toBe('gran'); game.settings({ car: 'vesper', coDriver: 'rory' });
 }, 15_000);
 
 test('real cars: the page says so when the other one has picked the stage with them, and we get one too', async () => {

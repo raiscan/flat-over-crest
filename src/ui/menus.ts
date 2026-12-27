@@ -17,6 +17,7 @@ import { RouteMap } from './route.ts';
 import { deed, shedDoor, showDoor, trickPic } from './shed.ts';
 import { inShed, stickers, TRICK } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
+import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
 import { PRICE, WON, cupOf } from '../shared/prizes.ts';
 import { pounds } from './privateer/kit.ts';
@@ -337,6 +338,12 @@ const onOff = (b: boolean) => (b ? 'On' : 'Off');
 const pct = (v: number) => Math.round(v * 100) + '%';
 const stepUnit = (v: number, dir: number) => Math.min(1, Math.max(0, Math.round((v + dir * 0.1) * 10) / 10));
 
+function changeReader(ctx: Ctx, d: -1 | 1) {
+  ctx.change(x => { x.coDriver = cycle([...coDrivers(), 'off'] as const, x.coDriver, d); });
+  const who = ctx.settings().coDriver;
+  if (who !== 'off') ctx.host.hello?.(who);
+}
+
 export class OptionsScreen implements Screen {
   readonly el: HTMLElement;
   private tabs: { name: string; form: Form }[];
@@ -372,7 +379,7 @@ export class OptionsScreen implements Screen {
     const partner: FormRow = {
       label: 'Co-driver', value: () => { const who = S().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name; },
       get help() { const who = S().coDriver; return who === 'off' ? 'Nobody calls the corners. The signs stay on the screen.' : CO_DRIVER[who].line; },
-      step: d => { set(x => { x.coDriver = cycle([...coDrivers(), 'off'] as const, x.coDriver, d); }); const who = S().coDriver; if (who !== 'off') ctx.host.hello?.(who); this.tabs[1].form.focus(3, false); },
+      step: d => { changeReader(ctx, d); this.tabs[1].form.focus(3, false); },
     };
     const driving: FormRow[] = [
       drivingHelp, kinds,
@@ -626,6 +633,9 @@ export class GarageScreen implements Screen {
       { label: 'Car', help: 'Take the one you like best.',
         marks: { cls: cars.map(id => (this.mine(id) ? CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold' : 'lock') + (inShed(id) ? ' shed' : '')), current: () => cars.indexOf(ctx.settings().car), pick: i => this.take(cars[i]!) },
         step: d => this.take(cycle(cars, ctx.settings().car, d)) },
+      { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' || locked(), help: 'The same person calls the corners in your other cars.',
+        value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
+        step: d => { changeReader(ctx, d); this.dress(); } },
       { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
       { label: 'Buy this car', hidden: () => shed() || !locked(), help: 'Or win it. Every cup brings a new car.', value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { label: 'Set up the car', hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
@@ -641,19 +651,28 @@ export class GarageScreen implements Screen {
           pick: c => ctx.change(x => { x.metal = Math.max(0, METALS.indexOf(c)) as 0 | 1 | 2; }) } },
       { label: 'Paint', gap: true, hidden: not('gold'), help: 'Gold all over. There is nothing to paint on this one.', value: () => 'Solid gold' },
       { label: 'Doors', hidden: () => !spec().doors, help: 'Up, of course. They close before you drive.', value: () => (this.open ? 'Up' : 'Down'), step: () => this.doors(!this.open) },
-      { label: 'Start number', gap: true, hidden: locked, help: 'Painted on the doors and the roof.', value: () => String(L().number),
+      { label: 'Start number', gap: true, hidden: locked, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : 'Painted on the doors and the roof.'; }, value: () => String(L().number),
         step: d => ctx.change(x => { x.number = ((x.number - 1 + d + 99) % 99) + 1; }) },
     ]);
     clear(this.col); add(this.col, [h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note]); this.form.focus(at, false);
   }
+  private face = h('span', 'badge');
+  private line = h('p', 'line');
+  private dress() {
+    const who = this.ctx.settings().coDriver;
+    this.face.replaceChildren(trickPic('piggyback', who));
+    this.line.textContent = who === 'off' ? 'A very quiet pig.' : ONESIE[who].line;
+  }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(); toggle(this.el, 'full', mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !inShed(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
+    const id = this.ctx.settings().car, mine = this.mine(), board = mine && id === 'piggyback';
+    if (board) this.dress();
+    toggle(this.el, 'full', board || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !inShed(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
-    const el = h('div', 'show rise' + (gold ? ' gold' : inShed(id) ? ' fun' : ''),
-      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
+    const el = h('div', 'show rise' + (gold ? ' gold' : board ? ' fun reader' : inShed(id) ? ' fun' : ''),
+      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', sp.line),
       won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));

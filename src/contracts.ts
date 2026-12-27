@@ -413,6 +413,8 @@ export interface GameAudio {
    *  `own`: a car of the career for grown-ups, whose engine is what its owner has made of it */
   setCar(car: CarId, real?: boolean, own?: OwnEngine | null): void;
   setHorn(kind: HornKind): void;
+  /** whose onesie grunts, moos or clucks on our own Piggyback */
+  setMate(id: CoDriverId): void;
   update(dt: number, frame: AudioFrame): void;
   event(e: SimEvent): void;
   thud(t: Thud): void;
@@ -649,6 +651,7 @@ export interface RivalFrame {
   /** The workshop trim of a private entry, also in the replay. */ engine?: OwnEngine; bare?: readonly string[];
   car: VehicleState; id: CarId; livery: Livery; metal: Settings['metal']; tyres: TyreId; /** picked by hand: they wear their ring */ ringed: boolean;
   lights: SceneFrame['lights']; horn: boolean; hornKind: HornKind;
+  /** whose onesie it is, when it is a machine with somebody on the driver's shoulders (src/shared/onesies.ts) */ mate?: CoDriverId;
   /** what happened to it since the last picture */ events: readonly SimEvent[];
   /** it was put somewhere else since the last picture */ jumped: boolean;
   /** it is home already, and the player still races: see-through, and in nobody's way */ ghost?: boolean;
@@ -659,7 +662,7 @@ export interface SceneFrame {
   /** In a maker’s window. Omitted everywhere else, including the normal garage. */
   dealer?: CarId;
   /** The shed. No sheet unless pull is set. Negative keeps it on, 0 waits for the first picture, then seconds since the tug. */
-  shed?: { id: CarId; pull?: number; shown(): void };
+  shed?: { id: CarId; pull?: number; standing?: boolean; shown(): void };
   /** spots on the car, when it is one that has them: finals won in it */ dots?: number;
   /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
   dt: number;
@@ -736,13 +739,13 @@ export interface WorldView {
   /** the car that is really there: another than the chosen one for the moment it takes to bring that in */
   readonly standing: CarId | null;
   /** the other player's car, for the race that is being loaded: resolves when it can be shown. null: there is none any more */
-  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null): Promise<void>;
+  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal' | 'mate'> | null): Promise<void>;
   /** a whole field; says for each of them whether it is there to be seen */
   rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]): Promise<boolean[]>;
   /** that car can be drawn. When it could not be fetched it is asked for again now and then */
   readonly company: boolean;
   /** the car on the road when it is another than the one chosen in the settings (that one waits for the next start); null = the chosen one */
-  drive(car: CarId | null): void;
+  drive(car: CarId | null, shelf?: boolean): void;
   /** size of the canvas in real pixels */
   resize(width: number, height: number): void;
   /** instead of `frame` while the page runs but nothing is drawn: shows how fast the screen itself is */

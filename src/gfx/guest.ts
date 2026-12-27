@@ -1,10 +1,11 @@
 import { CAR_SPEC, type RivalFrame, type SceneFrame } from '../contracts.ts';
+import { mateOf } from '../shared/onesies.ts';
 import { Car } from './car.ts';
 import { CarModel } from './carmodel.ts';
 import type { FrameBlock } from './frame.ts';
 import type { Renderer } from './renderer.ts';
 
-type Look = Pick<RivalFrame, 'id' | 'livery' | 'metal'>;
+type Look = Pick<RivalFrame, 'id' | 'livery' | 'metal' | 'mate'>;
 /**
  * The other player's car. It is drawn like our own: paint, dirt, dents, lamps, glass, shadow, and it shows in our paint and mirrors.
  * Two things are simpler: its head lamps throw no shadows but that of our car, and single rays (puddles) do not look for it.
@@ -27,7 +28,8 @@ export class Guest {
     if (!look) { this.look = ''; this.on = false; this.car.adopt(null); return; }
     if (key === this.look && this.here) return;
     this.look = ''; this.car.adopt(null); // first the old one goes: there may not be room for three
-    const m = own?.id === look.id ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery });
+    const mate = look.id === 'piggyback' ? mateOf(look.mate) : undefined;
+    const m = own?.id === look.id && own.mate === mate ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery }, mate);
     m.paint(look.livery, look.metal); await m.dry();
     if (turn !== this.turn) { m.dispose(); return; }
     this.car.adopt(m); this.look = key;
