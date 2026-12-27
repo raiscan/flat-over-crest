@@ -3,7 +3,7 @@
 import { Press, type V, X, Y, mix, mul, plus, steps } from './press.ts';
 import { body, paint, black, dark, chrome, sides, tag } from './touring.ts';
 import { Sport, type Profile, plan, side, clamp } from './sport.ts';
-import { lining, scuttle } from './cabin.ts';
+import { lining, scuttle, surround } from './cabin.ts';
 import { cockpit } from './fittings.ts';
 
 const { sin, cos, PI, abs, min, max } = Math;
@@ -52,7 +52,7 @@ export class Coupe extends Sport {
   glaze(p: Press, f: number, n: number, m: number) {
     const pane = (u: number, v: number) => this.pane(f, u, v);
     const paneStrip = (mat: string, a: number, b: number, l: number, r: number) =>
-      p.skin(mat === 'glass' ? mat : body, mat, steps(abs(b - a) > 1 ? n : 2, a, b), steps(r - l > .5 ? m : 1, l, r),
+      surround(p, this.c.cabin, mat === 'glass' ? mat : body, mat, steps(abs(b - a) > 1 ? n : 2, a, b), steps(r - l > .5 ? m : 1, l, r),
         pane, [0, .69, f], mat === paint ? plan : undefined);
     paneStrip('glass', -.915, .915, .065, .915);
     for (const s of sides) {
@@ -97,7 +97,7 @@ export class Coupe extends Sport {
       const end: Edge = t => b(t) - (1 - t) * c.pillar[0] - t * c.pillar[1] - .042 * t ** 4;
       const at = (z: number, t: number): V => [s * this.span(z, t), this.line(z, t), z];
       const strip = (mat: string, l: Edge, r: Edge, bottom = 0, top = 1, count = 2) =>
-        p.skin(mat === 'glass' ? mat : body, mat, count, steps(top - bottom > .35 ? m : 1, bottom, top), (u, t) =>
+        surround(p, c.cabin, mat === 'glass' ? mat : body, mat, count, steps(top - bottom > .35 ? m : 1, bottom, top), (u, t) =>
           at(l(t) * (1 - u) + r(t) * u, t), mul(X, s), mat === paint ? side(s) : undefined);
       const pane = (l: Edge, r: Edge) => {
         const inner = (t: number) => l(t) + .017 + .031 * (t * 2 - 1) ** 6;
