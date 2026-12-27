@@ -154,8 +154,9 @@ export class LoadingScreen implements Screen {
     this.placeEl.textContent = whereabouts(spec);
     this.name.textContent = spec.name;
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
-    const lesson = lessonOf(spec); this.tip.textContent = lesson ?? TIPS[this.tipIdx % TIPS.length];
-    if (!lesson) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
+    const lesson = lessonOf(spec), club = this.ctx.host.privateer?.driving;
+    this.tip.textContent = lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
+    if (!lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
     const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
     this.shots.show((own.find(q => q.id === spec.id) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null);

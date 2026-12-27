@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { Hit, Surface, type RallyCar, type Controls, type SimEvent } from '../../src/contracts.ts';
+import { Hit, Surface, type Controls, type SimEvent } from '../../src/contracts.ts';
 import { LINES, lineOf } from '../../src/shared/privateer/cars.ts';
 import { FAULT, FAULTS, canHave, knock, thump, type FaultId, type Hurt } from '../../src/shared/privateer/faults.ts';
 import { newFit } from '../../src/shared/privateer/motor.ts';
 import { find } from '../../src/shared/privateer/paper.ts';
 import { FULL, GROUP, GROUPS, groupOf, steps, type Parts } from '../../src/shared/privateer/parts.ts';
 import { readMotor } from '../../src/game/privateer.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { Powertrain } from '../../src/sim/powertrain.ts';
 import { createVehicle } from '../../src/sim/vehicle.ts';
 import { ROAD } from '../../src/sim/road.ts';
 import { tuningFor, type Tuning } from '../../src/sim/tuning.ts';
@@ -15,13 +17,13 @@ import { fixture } from '../sim/fixture.ts';
 
 const build = (id: Build['id'], parts: Parts = {}, ills: Build['ills'] = {}): Build => ({ id, parts, ills, side: 1, fit: newFit() });
 /** those whose model is still being built as well */
-const all = Object.keys(LINES) as RallyCar[], works = all.filter(id => !lineOf(id).humble);
+const all = Object.keys(LINES) as Build['id'][], works = all.filter(id => !lineOf(id).humble);
 /** their finished machine is not the rally car of the normal game: the works never made one, or hardly made it stronger */
-const own: RallyCar[] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
+const own: Build['id'][] = ['citizen', 'errand', 'dripper', 'teatime', 'twostep'];
 
 describe('from the dealer to the works', () => {
   test('with every part a rally car is the real one of the normal game, to the last digit, whatever is chosen for it', () => {
-    for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else expect(full).toEqual(real); }
+    for (const id of works) for (const fit of [newFit(), { tyres: 'snow', springs: 1, gears: -1, engine: 0 } as const]) { const full = sound({ id, parts: FULL, fit }), real = tuningFor(id, fit, true); if (own.includes(id)) { expect(full).toEqual(tuningFor(id, fit, true, true)); expect({ ...full, drive: null }).toEqual({ ...real, drive: null }); expect(kilowatts(full)).toBeGreaterThan(kilowatts(real) * 1.05); } else if (id === 'cabbage') expect(full).toEqual({ ...real, drive: { ...real.drive, diesel: true } }); else expect(full).toEqual(real); }
   });
   test('the tractor is what it was before there were real cars, part by part', () => {
     const print = (t: string) => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 0x01000193); return (h >>> 0).toString(36); }, text = (t: Tuning) => JSON.stringify(t, (k, v) => (k === 'diesel' || k === 'aero' || (k === 'balance' || k === 'air') && !v ? undefined : v));
@@ -36,7 +38,7 @@ describe('from the dealer to the works', () => {
   });
   test('one of them is pulled by its front wheels, until somebody pays for a back axle', () => { const rear = (diffs: number) => sound({ id: 'baram', parts: { diffs }, fit: newFit() }).drive.rearShare; expect(rear(0)).toBe(0); expect(rear(1)).toBeWithin(0.1, 0.4); expect(rear(2)).toBe(tuningFor('baram', undefined, true).drive.rearShare); });
   test('the works made every car lighter and stronger than the dealer had it', () => { for (const id of works) { const road = lineOf(id), b = bench(build(id, FULL)); expect(b.weight).toBeLessThan(road.kg); expect(b.power).toBeGreaterThan(road.kw); } });
-  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (l.diesel) expect(b.sprint).toBeGreaterThan(40); else expect(b.sprint).toBeLessThan(20); } });
+  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (id === 'halfstep') expect(b.sprint).toBe(Infinity); else if (id === 'passe') expect(b.sprint).toBeWithin(10, 17); else if (id === 'feedbag') expect(b.sprint).toBeWithin(19, 23); else if (l.diesel) expect(b.sprint).toBeGreaterThan(id === 'cabbage' ? 35 : 40); else if (id === 'ladybird' || id === 'brolly' || id === 'turnip') expect(b.sprint).toBeWithin(20, 32); else expect(b.sprint).toBeLessThan(20); } });
   test('60 mph comes a little before 100 km/h, and is a little easier to lose again', () => { for (const id of all) for (const parts of [{}, FULL]) { const { sprint, stop, sixty } = bench(build(id, parts)); if (Number.isFinite(sprint)) expect(sixty.sprint / sprint).toBeWithin(0.8, 0.99); /* the big diesel van never gets there on gravel */ expect(sixty.stop / stop).toBeWithin(0.88, 0.96); } });
   test('no step makes it slower off the line or longer to stop than it was at the dealer\'s', () => {
     for (const id of ['vesper', 'pip', 'errand'] as const) { const road = bench(build(id)); for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) { const b = bench(build(id, { [g]: n })); expect(b.power).toBeGreaterThanOrEqual(road.power - 1e-9); expect(b.sprint, `${id} ${g} ${n}`).toBeLessThan(road.sprint * (id === 'errand' ? 1.07 : 1.02) + 0.05); expect(b.stop).toBeLessThan(road.stop * 1.05); } expect(bench(build(id, FULL)).sprint).toBeLessThan(road.sprint * 0.75); }
@@ -69,7 +71,173 @@ describe('on the road', () => {
   test('whoever has broken everything still creeps up the steepest hill, boiling, smoking and slipping', () => {
     for (const id of all) { // the career has no hill above 13 per cent. Not the steering: it would drive in circles
       const { stage, ground } = fixture(Surface.Gravel, s => Math.max(0, s) * 0.13), ills = Object.fromEntries(FAULTS.filter(f => canHave(id, f) && f !== 'steering').map(f => [f, 1])), car = createOwned(stage, ground, build(id, {}, ills)), events: SimEvent[] = []; car.place(0); let from = 0;
-      for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (id !== 'twostep') expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
+      for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
+    }
+  });
+  test('the little blue four carries its weight at the back and turns in harder on a lift', () => {
+    for (const parts of [{}, FULL]) {
+      const { stage, ground } = fixture(), t = sound(build('givre', parts));
+      const yaw = (lift: boolean) => {
+        const car = createVehicle(stage, ground, 'givre', t);
+        car.place(0, 0, true, 18); car.setAids(null);
+        for (let i = 0; i < 54; i++) car.step(1 / 60, { ...go, throttle: lift && i >= 36 ? 0 : .38, steer: .24 }, []);
+        return Math.abs(car.state.angVel[1]);
+      };
+      expect(t.chassis.front).toBeLessThan(.4);
+      expect(t.drive.rearShare).toBe(1);
+      expect(yaw(true)).toBeGreaterThan(yaw(false));
+    }
+  });
+  test('the belt makes the back tyres pull at once, even below the middle of the dial', () => {
+    for (const parts of [{}, FULL]) {
+      const tune = sound(build('sbuffo', parts)), train = new Powertrain(tune), car = vehicleState();
+      train.automatic = false; car.gear = 2; car.rpm = 2500;
+      train.update(car, false, 1, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+      expect(car.boost).toBe(0);
+      expect(tune.drive.torque[2]).toBeGreaterThan(.72 * Math.max(...tune.drive.torque));
+    }
+  });
+  test('the small turbo takes time to fill and then drives the rear wheels only', () => {
+    for (const parts of [{}, FULL]) {
+      const tune = sound(build('bousculade', parts)), train = new Powertrain(tune), car = vehicleState();
+      car.gear = 2; train.automatic = false;
+      const press = () => {
+        car.rpm = 4850;
+        train.update(car, false, 1, 0, 0, 0, []);
+        return car.boost;
+      };
+      const first = press();
+      for (let i = 0; i < tune.chassis.hz; i++) press();
+      expect(first).toBeWithin(0, .11);
+      expect(car.boost).toBeGreaterThan(.75);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+    }
+  });
+  test('the short-stroke four stays on the high cam when shifted at the red line above second', () => {
+    for (const parts of [{}, FULL]) {
+      const { drive, chassis } = sound(build('highc', parts));
+      expect(drive.torque[8]).toBeGreaterThan(1.15 * drive.torque[5]);
+      expect(drive.limit).toBe(9000);
+      expect(drive.turboShare).toBe(0);
+      expect(drive.rearShare).toBe(1);
+      expect(chassis.front).toBeWithin(.48, .52);
+      for (let i = 3; i < drive.speeds.length; i++)
+        expect(drive.limit * drive.speeds[i - 1] / drive.speeds[i]).toBeGreaterThan(6000);
+    }
+  });
+  test('the raised ten holds the road with long legs and leaves the front wheels pulling', () => {
+    for (const parts of [{}, FULL]) {
+      const raised = build('pietrisco', parts), low = build('dorata', parts);
+      const { chassis, drive } = sound(raised);
+      expect(bench(raised).stop).toBeGreaterThan(bench(low).stop);
+      expect(bench(raised).sprint).toBeLessThan(bench(low).sprint);
+      expect(chassis.bump).toBeGreaterThan(.14);
+      expect(chassis.droop).toBeGreaterThan(.14);
+      expect(drive.rearShare).toBeWithin(.62, .75);
+      expect(drive.shiftTime).toBeLessThan(.09);
+      expect(drive.speeds).toHaveLength(8);
+      expect(drive.turboShare).toBe(0);
+    }
+  });
+  test('the laden four-door pulls at both axles and needs more room to stop than its smaller stablemate', () => {
+    for (const parts of [{}, FULL]) {
+      const heavy = build('soprabito', parts), light = build('pietrisco', parts);
+      expect(sound(heavy).drive.rearShare).toBeWithin(.45, .56);
+      expect(bench(heavy).stop).toBeGreaterThan(bench(light).stop);
+      expect(sound(heavy).chassis.yawInertia).toBeGreaterThan(2 * sound(light).chassis.yawInertia);
+    }
+  });
+  test('the old two-door rolls into the corner and the back steps out under power', () => {
+    const { stage, ground } = fixture();
+    for (const parts of [{}, FULL]) {
+      const turn = (id: 'snowbun' | 'highc', throttle = .38) => {
+        const v = createVehicle(stage, ground, id, sound(build(id, parts)));
+        v.place(0, 0, true, 17); v.setAids(null);
+        for (let i = 0; i < 42; i++) v.step(1 / 60, { ...go, throttle: .38, steer: .24 }, []);
+        const roll = Math.abs(v.state.quat[2]);
+        for (let i = 0; i < 36; i++) v.step(1 / 60, { ...go, throttle, steer: .24 }, []);
+        const rear = v.state.wheels.slice(2).reduce((n, w) => n + Math.abs(w.slipLat), 0);
+        return { roll, rear };
+      };
+      const steady = turn('snowbun');
+      expect(steady.roll).toBeGreaterThan(turn('highc').roll * 1.5);
+      expect(turn('snowbun', 1).rear).toBeGreaterThan(steady.rear * 1.25);
+      expect(sound(build('snowbun', parts)).drive.rearShare).toBe(1);
+    }
+  });
+  test('the short six pulls through both axles immediately and stays finite on the cut', () => {
+    for (const parts of [{}, { engine: 2 }, FULL]) {
+      const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();
+      c.gear = 1; c.rpm = tune.drive.launch;
+      train.update(c, false, 1, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBeGreaterThan(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(train.torque(0, 0));
+      expect(c.boost).toBe(0);
+      // A spinning wheel can reach exactly the cut even though the automatic changes up early.
+      train.automatic = false; c.rpm = tune.drive.limit - 1;
+      for (const w of c.wheels) w.spinRate = 220;
+      train.update(c, false, 1, 0, 0, 0, []);
+      expect(c.rpm).toBe(tune.drive.limit);
+      expect(Number.isFinite(train.torque(2, 0))).toBe(true);
+    }
+  });
+  test('the tall four brings in the rear axle as the front tyres slip, and lets it go on the handbrake', () => {
+    const car = vehicleState(), train = new Powertrain(sound(build('curvy')));
+    car.rpm = 3100;
+    const rear = (extra: number, hand = 0) => {
+      car.wheels.forEach((wheel, i) => { wheel.spinRate = 19 + (i < 2 ? extra : 0); });
+      car.handbrake = hand;
+      train.update(car, false, .6, 0, 0, 0, []);
+      return train.torque(2, hand);
+    };
+    expect(rear(0)).toBe(0);
+    const some = rear(4);
+    expect(some).toBeGreaterThan(0);
+    expect(rear(8)).toBeGreaterThan(some);
+    expect(rear(8, 1)).toBe(0);
+  });
+  test('the Shortcrust already drives both axles before the fronts slip, then sends a larger share to the rear', () => {
+    for (const parts of [{}, FULL]) {
+      const car = vehicleState(), train = new Powertrain(sound(build('shortcrust', parts)));
+      car.rpm = 3100;
+      const share = (extra: number, hand = 0) => {
+        car.wheels.forEach((wheel, i) => { wheel.spinRate = 19 + (i < 2 ? extra : 0); });
+        car.handbrake = hand;
+        train.update(car, false, .6, 0, 0, 0, []);
+        const rear = train.torque(2, hand);
+        return rear / (train.torque(0, hand) + rear);
+      };
+      const rolling = share(0), slipping = share(4);
+      expect(rolling).toBeWithin(.1, .25);
+      expect(slipping).toBeGreaterThan(rolling);
+      expect(share(8)).toBeGreaterThan(slipping);
+      expect(share(8, 1)).toBe(0);
+    }
+  });
+  test('the two fastbacks keep their own gears and drive the back wheels after a rebuild', () => {
+    for (const parts of [{}, FULL]) for (const id of ['feedbag', 'foldaway'] as const) {
+      const setup = sound(build(id, parts)), car = vehicleState(), train = new Powertrain(setup);
+      expect(setup.drive.speeds.length - 1).toBe(id === 'feedbag' ? 4 : 5);
+      car.rpm = 3000;
+      car.wheels.forEach(wheel => { wheel.spinRate = 23; });
+      for (let i = 0; i < 48; i++) train.update(car, false, .9, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+      if (id === 'feedbag') expect(car.boost).toBe(0);
+      else expect(car.boost).toBeGreaterThan(.2);
+    }
+  });
+  test('the estate pulls hardest in the middle and keeps all six gears after a rebuild', () => {
+    for (const parts of [{}, FULL]) {
+      const d = sound(build('passe', parts)).drive;
+      expect(d.speeds).toHaveLength(7);
+      expect(d.rearShare).toBe(0);
+      expect(d.torque[2]).toBeGreaterThan(d.torque[1] * 1.75);
+      expect(d.torque[3]).toBeGreaterThan(d.torque[5]);
+      expect(canHave('passe', 'wiring')).toBe(false);
     }
   });
   test('an old diesel has no sparks: nothing gets damp, nothing burns in the exhaust, and it is in no hurry', () => {

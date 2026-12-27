@@ -3,7 +3,7 @@
  * offline HTML file. Paths are relative to the project's asset folder, for example `audio/engine.mp3`.
  */
 import type { Node } from '../gfx/glb.ts';
-import { page } from './book.ts';
+import { assemble, page } from './book.ts';
 import { openPack, type Pack } from './letters.ts';
 import { unpack, type Task } from './unpack.ts';
 
@@ -110,8 +110,16 @@ function order(path: string, rank: number): Promise<ArrayBuffer> {
 }
 function next(): void {
   for (;;) {
-    let best: Job | null = null, urgent = false; for (const j of jobs.values()) if (j.line) urgent ||= j.rank === RANK.now; else if (!best || j.rank < best.rank) best = j;
-    if (!best || busy >= MOST[best.rank] || urgent && best.rank !== RANK.now) return; void carry(best, best.line = new AbortController());
+    let best: Job | null = null, urgent = false, soon = 0;
+    for (const j of jobs.values()) {
+      if (!j.line) { if (!best || j.rank < best.rank) best = j; }
+      else if (j.rank === RANK.now) urgent = true;
+      else if (j.rank === RANK.soon) soon++;
+    }
+    // A few large sound banks used to be many small files. Do not let scenery fill all
+    // the places while the car's fine detail is still to come. Overlap the last bank.
+    if (!best || busy >= MOST[best.rank] || urgent && best.rank !== RANK.now || soon > 1 && best.rank >= RANK.stage) return;
+    void carry(best, best.line = new AbortController());
   }
 }
 async function carry(j: Job, line: AbortController): Promise<void> {
@@ -166,7 +174,13 @@ async function fromPack(path: string, model: boolean): Promise<Uint8Array<ArrayB
 const close = (name: string, p: Open): void => { if (packs.get(name) === p) packs.delete(name); };
 async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
   const { bytes, list } = await p.all, at = list[path]; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
-  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1])); const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
+  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1]));
+  // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
+  if (name.endsWith('.txt') && path.endsWith('.mp3') && at[2] === undefined) {
+    const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    return assemble(JSON.parse(new TextDecoder().decode(bytes.subarray(at[0], at[1]))), file => fetchBytes(dir + file));
+  }
+  const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
 }
 /** a packed model; null while developing, where models are files of their own */
 export const fetchModel = (path: string): Promise<Node[] | null> => fromPack(path, true) as Promise<Node[] | null>;
@@ -222,7 +236,12 @@ export async function fetchBytes(path: string, rank: number = rankOf(path)): Pro
   return near(path, rank);
 }
 /** only brings a file nearer, for later; once is enough */
-export async function fetchAhead(path: string): Promise<void> { const [p] = carriers([path]); if (!globalThis.__DATA__ && !brought.has(p) && !packs.has(p) && !await here(p)) { await order(p, RANK.later); brought.add(p); } }
+export async function fetchAhead(path: string): Promise<void> {
+  const [p] = carriers([path]);
+  if (globalThis.__DATA__ || brought.has(p) || packs.has(p) || await here(p)) return;
+  // The stage may already have fetched this file, even before it reaches the shelf.
+  await (ahead.get(p) ?? order(p, RANK.later)); brought.add(p);
+}
 const brought = new Set<string>();
 /** may things be brought that perhaps nobody will ask for? Only where they can be kept, and not on a line that is paid by the megabyte */
 export const plenty = async (): Promise<boolean> => !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData && !!await openShelf();
@@ -242,9 +261,18 @@ export async function fetchImage(path: string, flipY = false): Promise<ImageBitm
   const whole = await decode(path, flipY), k = shrink(path, whole.width, whole.height); if (k === 1) return whole;
   const half = await createImageBitmap(whole, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', resizeWidth: Math.round(whole.width * k), resizeHeight: Math.round(whole.height * k), resizeQuality: 'medium' }); whole.close(); return half;
 }
+/** Several large pictures can now arrive in the same book. Keep fetching in parallel but
+ * leave room for uploading a finished picture before we unpack many more beside it. */
+let spaces = 3;
+const waiting: (() => void)[] = [];
+async function bitmap(bytes: ArrayBuffer, type: string, options: ImageBitmapOptions): Promise<ImageBitmap> {
+  if (spaces) spaces--; else await new Promise<void>(done => waiting.push(done));
+  try { return await createImageBitmap(new Blob([bytes], { type }), options); }
+  finally { const next = waiting.shift(); if (next) next(); else spaces++; }
+}
 async function decode(path: string, flipY: boolean): Promise<ImageBitmap> {
   const file = real(path), type = MIME[file.slice(file.lastIndexOf('.') + 1)] ?? 'application/octet-stream', plain: ImageBitmapOptions = { colorSpaceConversion: 'none', premultiplyAlpha: 'none', imageOrientation: flipY ? 'flipY' : 'none' };
-  try { return await createImageBitmap(new Blob([await fetchBytes(path)], { type }), plain); }
+  try { return await bitmap(await fetchBytes(path), type, plain); }
   catch (problem) { // a page that may show its pictures but not read them; what is in a pack has no address of its own, and what nobody needs any more is not fetched another way
     if (problem instanceof Overtaken || packOf(file) || globalThis.__DATA__ || typeof Image === 'undefined') throw problem;
     const img = new Image(); img.src = base + file; await img.decode().catch(() => { throw problem; }); return createImageBitmap(img, plain);

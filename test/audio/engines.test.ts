@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CAR_SPEC, CARS, GARAGE, type CarId } from '../../src/contracts';
+import { CAR_SPEC, ALL_CARS, GARAGE, type CarId } from '../../src/contracts';
 import { engineVoices, makeEngineModel, makeModel, type EngineId } from '../../src/audio/engine-model';
 import { MOTORS_APART } from '../../src/audio/motor-model';
 import { engineInput, readEngine } from '../../src/audio/nodes';
@@ -10,22 +10,22 @@ import { apart, orders } from './orders';
 const at = (list: number[], order: number) => list[order * 2 - 1];
 
 describe('every engine sounds like its layout', () => {
-  test('the flat four burbles: one and a half, two and a half and three and a half times the crank, and hardly one, three or five', () => {
+  test('the flat fours burble: one and a half, two and a half and three and a half times the crank, and hardly one, three or five', () => {
     // as in recordings of real ones: two beats through short pipes, two through long ones
-    for (const [rpm, throttle] of [[3000, 0], [3000, 1], [3400, 0], [4200, 1]] as const) {
-      const heard = orders('fubuki', rpm, throttle);
+    for (const id of ['fubuki', 'treeline'] as const) for (const [rpm, throttle] of [[3000, 0], [3000, 1], [3400, 0], [4200, 1]] as const) {
+      const heard = orders(id, rpm, throttle);
       const burble = Math.min(at(heard, 1.5), at(heard, 2.5), at(heard, 3.5)), even = Math.max(at(heard, 1), at(heard, 3), at(heard, 5));
-      expect(burble, `${rpm}`).toBeGreaterThan(-9);
-      expect(burble - even, `${rpm}`).toBeGreaterThan(6);
+      expect(burble, `${id} ${rpm}`).toBeGreaterThan(-9);
+      expect(burble - even, `${id} ${rpm}`).toBeGreaterThan(6);
     }
   });
 
-  test('the five in a row howls at two and a half times the crank, with neighbours that make it warble', () => {
-    for (const rpm of [3000, 4000, 5000, 6000, 7000]) for (const throttle of [0, 1]) {
-      const heard = orders('bock', rpm, throttle), howl = Math.max(at(heard, 2.5), at(heard, 5));
-      for (let i = 0; i < heard.length; i++) if ((i + 1) % 5) expect(howl - heard[i], `${rpm} ${(i + 1) / 2}`).toBeGreaterThan(5);
-      expect(at(heard, 2.5), `${rpm}`).toBeGreaterThan(-3);
-      expect(Math.max(at(heard, 2), at(heard, 3)), `${rpm}`).toBeGreaterThan(-20);
+  test('both fives howl at two and a half times the crank, with neighbours that make them warble', () => {
+    for (const id of ['bock', 'luggage'] as const) for (const rpm of [3000, 4000, 5000, 6000, 7000]) for (const throttle of [0, 1]) {
+      const heard = orders(id, rpm, throttle), howl = Math.max(at(heard, 2.5), at(heard, 5));
+      for (let i = 0; i < heard.length; i++) if ((i + 1) % 5) expect(howl - heard[i], `${id} ${rpm} ${(i + 1) / 2}`).toBeGreaterThan(5);
+      expect(at(heard, 2.5), `${id} ${rpm}`).toBeGreaterThan(-3);
+      expect(Math.max(at(heard, 2), at(heard, 3)), `${id} ${rpm}`).toBeGreaterThan(-20);
     }
   });
 
@@ -40,6 +40,15 @@ describe('every engine sounds like its layout', () => {
   /** the loudest of all that is no multiple of `beat` */
   const between = (heard: number[], beat: number) => Math.max(...heard.filter((_, i) => (i + 1) % (beat * 2)));
 
+  test('the little twin fires once a turn, on the overrun as well as under load', () => {
+    for (const rpm of [1800, 3000, 5000, 6000]) for (const throttle of [0, 1]) {
+      const heard = orders('cattlegrid', rpm, throttle);
+      expect(at(heard, 1)).toBeGreaterThan(-7);
+      expect(at(heard, 3)).toBeGreaterThan(-5);
+      for (const half of [.5, 1.5, 2.5, 3.5]) expect(at(heard, half)).toBeLessThan(-12);
+    }
+  });
+
   test('ten cylinders scream five times a turn, and under that each bank of five has its say', () => {
     for (const [rpm, throttle] of [[1300, 0], [3000, 1], [5000, 1], [6500, 0], [8400, 1]] as const) {
       const heard = orders('dorata', rpm, throttle, 20);
@@ -49,9 +58,18 @@ describe('every engine sounds like its layout', () => {
     }
   });
 
+  test('the off-road ten still fires five times a turn with shorter, unequal pipes', () => {
+    for (const rpm of [3000, 5000, 6600, 8400, 8900]) {
+      const heard = orders('pietrisco', rpm, 1, 20);
+      expect(at(heard, 5)).toBeGreaterThan(-3);
+      expect(at(heard, 2.5)).toBeGreaterThan(-18);
+    }
+    expect(apart('pietrisco', 'dorata')).toBeGreaterThan(7);
+  });
+
   test('six cylinders: three beats a turn, and one and a half because the banks breathe differently', () => {
-    for (const rpm of [3000, 5000, 7000, 8500]) {
-      const heard = orders('lama', rpm, 1);
+    for (const [id, limit] of [['lama', 8500], ['tentpeg', 7500]] as const) for (const rpm of [3000, 5000, 7000, limit]) {
+      const heard = orders(id, rpm, 1);
       expect(Math.max(at(heard, 3), at(heard, 6)), `${rpm}`).toBeGreaterThan(-1);
       expect(at(heard, 1.5), `${rpm}`).toBeGreaterThan(-16); expect(between(heard, 1.5), `${rpm}`).toBeLessThan(-14);
     }
@@ -175,7 +193,7 @@ describe('the turbocharger', () => {
   });
 
   test('whatever the revs and the foot do, it stays finite, within bounds and dies away', () => {
-    for (const car of CARS) {
+    for (const car of ALL_CARS) {
       const model = makeEngineModel(rate, engineVoices[car]), outside = new Float32Array(128), inside = new Float32Array(128), limit = CAR_SPEC[car].limit;
       let bits = 1, worst = 0;
       const chance = () => (bits = Math.imul(bits, 1664525) + 1013904223 | 0) / 4294967296 + 0.5;

@@ -63,6 +63,6 @@ test('two engines need the worklet only once, and one that is switched off is si
   } finally { (globalThis as any).AudioWorkletNode = before; }
   expect(loads).toBe(1); expect(made).toBe(2);
   let Engine: any; new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', text)(class { port = { postMessage() {} }; }, (_: string, c: any) => { Engine = c; }, 48000);
-  const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], shift: [0], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
+  const engine = new Engine(), run = (rpm: number) => { const out = [[new Float32Array(128)], [new Float32Array(128)]]; let sum = 0; for (let i = 0; i < 40; i++) { for (const [o] of out) o.fill(0); expect(engine.process([], out, { rpm: [rpm], throttle: [1], boost: [0.5], gearHz: [200], limiter: [0], doppler: [1], shift: [0], note: [0], car: [1] })).toBe(true); for (const x of out[0][0]) sum += Math.abs(x); } return sum; };
   expect(run(5000)).toBeGreaterThan(1); expect(run(0)).toBe(0);
 });

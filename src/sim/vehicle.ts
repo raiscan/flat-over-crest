@@ -33,7 +33,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
-  const engine = tuning.electric ? new Motors(tuning,tuning.electric) : new Powertrain(tuning);
+  const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
+  const gauges = { kw: 0, abs: false, tc: false, stability: false };
   const aero = tuning.aero ? new Aero(tuning,tuning.aero) : null, lift = tuning.aero?.at ?? 0, swift = !!CAR_SPEC[id].fan;
   const coach = createBot(stage,steering.easySkill,id,tuning);
   /** the same helpers for the longer way of a circuit, and whether they mean to go there next */
@@ -171,7 +172,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     aero?.settle();
     yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
-    engine.reset(); contacts.reset(again);
+    engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
@@ -261,6 +262,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     car.handbrake = input.handbrake;
     if (aero) { aero.update(car,!!input.aero,dt,yawRate*speed); engine.drain = aero.watts; }
     engine.update(car,held,pedal,brake,shift,throttleCut,events);
+    if (motors) gauges.kw = motors.kw;
+    gauges.abs = gauges.tc = gauges.stability = false;
     shift = 0;
     if (held) { car.handwheel = steer*steering.ratio; return; }
     splash -= dt; scrape -= dt;
@@ -309,6 +312,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         const allowed = feel.tc+(feel.crawl ? saturate((steering.crawlEnd-speed)/steering.crawlFade)*Math.min(8,3*Math.abs(across)/(lat*denom)) : 0);
         cut = Math.max(cut, saturate((spin-allowed)/drive.tcCut));
         const limit = allowed*peak*tyres.traction*b.radius;
+        if (cut > .01 || Math.abs(torque) > limit) gauges.tc = true;
         torque = clamp(torque,-limit,limit);
       }
       const brakes = car.brake*drive.brake*(i<2 ? drive.frontBias : 1-drive.frontBias)*.5;
@@ -316,6 +320,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       // ABS can release the brakes but cannot add wheel speed.
       const lockMargin = Math.max(0,spin*Math.sign(along)-(Math.abs(along)-feel.abs*lng*denom)/b.radius);
       const abs = feel.abs && w.contact ? Math.min(brakes,lockMargin*drive.inertia/(dt*b.radius)) : brakes;
+      if (abs < brakes && speed > 1) gauges.abs = true;
       const stop = (abs+(i<2 ? 0 : car.handbrake*drive.handbrake*.5))*b.radius*dt/drive.inertia;
       w.spinRate = clamp(spin-clamp(spin,-stop,stop),-tyres.maxSpin,tyres.maxSpin);
       w.spin += w.spinRate*dt;
@@ -332,6 +337,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     throttleCut += (cut-throttleCut)*dt*drive.dump;
     if (grounded) {
       const excess = slip-clamp(slip,-feel.slip,feel.slip);
+      const beforeHelp = turn;
       turn -= b.yawInertia*firm*feel.yaw*(excess*steering.spinGain+yawRate*steering.yawDamping);
       if (feel.hold) {
         // The stick asks for a turn, from none to all that the tyres can hold.
@@ -339,6 +345,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         const most = Math.min(steering.holdGrip*grip/Math.max(steering.helpSpeed,speed),speed*steering.lock/b.wheelbase);
         turn -= b.yawInertia*firm*feel.hold*(yawRate+stick*most);
       }
+      gauges.stability = Math.abs(turn-beforeHelp) > .1*b.yawInertia;
     } else {
       if (uy > 0) {
         nose -= b.pitchInertia*(pitch*feel.air+pitchRate*b.airDamping);
@@ -383,7 +390,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const seats: Moving[] = [];
   place(0);
   return {
-    state:car, place,
+    state:car, place, gauges,
     setAids(aids) { feel = feelOf(tuning,aids); },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },

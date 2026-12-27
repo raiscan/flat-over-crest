@@ -26,3 +26,35 @@ test('ordinary cars are seen from where they always were', () => {
   const near = (id: CarId, look: Look, want: number[]) => visit(id, look, 16 / 9).pose.forEach((v, i) => expect(v).toBeCloseTo(want[i]!, 6));
   near('vesper', 'menu', [-5.0908737, 1.18, -5.5754376, -0.8256958, -0.0277841, -0.563431, 0.68]); near('vesper', 'round', [-4.5901778, 1.62, -6.4296398, -0.7523649, 0.0249325, -0.6582746, 0.68]); near('errand', 'round', [-5.0840577, 1.87, -7.1214365, -0.7524893, 0.0170613, -0.6583834, 0.68]);
 });
+
+test('the window holds still while the car turns, and an old arrival cannot raise the blind', async () => {
+  const room = new Showroom(), here: CarId[] = [];
+  let release!: () => void;
+  const world = { standing: 'vesper' as CarId, carReady: () => new Promise<void>(done => { release = done; }) };
+  room.display('pip', world, () => here.push('pip'), []);
+  room.display('vesper', world, () => here.push('vesper'), []);
+  release(); await Promise.resolve(); expect(here).toEqual(['vesper']);
+  const frame = () => room.update(0.1, 'vesper', 'beside', 16 / 9, false, fit, 'gravel', 0);
+  const window = frame(), pose = [...window.camera.pos, ...window.camera.back], start = [...window.car!.quat];
+  for (let i = 0; i < 70; i++) frame();
+  expect(window.car!.quat).not.toEqual(start); expect([...window.camera.pos, ...window.camera.back]).toEqual(pose);
+  room.close(); expect(frame().dealer).toBeUndefined(); expect(window.car!.quat).toEqual([0, 0, 0, 1]);
+});
+
+test('the turntable clears the makers, ticket and row of models, even with a horse in tow', () => {
+  const room = new Showroom();
+  for (const id of CARS) if (!CAR_SPEC[id].fan && !CAR_SPEC[id].soon) {
+    room.display(id, { standing: id, carReady: async () => {} }, () => {}, []);
+    for (const aspect of [16 / 9, 3440 / 1440]) {
+      const bounds = [1, 1, 0, 0];
+      for (let i = 0; i < 100; i++) {
+        room.update(0.45, id, 'beside', aspect, false, fit, 'gravel', 0);
+        room.box(aspect).forEach((v, k) => { bounds[k] = k < 2 ? Math.min(bounds[k], v) : Math.max(bounds[k], v); });
+      }
+      expect(bounds[0]).toBeGreaterThan(0.22); expect(bounds[1]).toBeGreaterThan(0.2);
+      expect(bounds[2]).toBeLessThan(0.72); expect(bounds[3]).toBeLessThan(0.75);
+    }
+  }
+  room.close(); const scene = room.update(0, 'vesper', 'menu', 16 / 9, false, fit, 'gravel', 0);
+  expect(scene.car!.pos).toEqual([0, 0, 0]);
+});

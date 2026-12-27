@@ -7,6 +7,8 @@ import { CarRays } from './carrays.ts';
 import { createCover, type Cover } from './cover/index.ts';
 import { createEffects, type Effects } from './fx/index.ts';
 import { Guest } from './guest.ts';
+import { table } from './atlas/visit.ts';
+import { Atlas } from './atlas/index.ts';
 import { Hall } from './hall.ts';
 import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
@@ -77,9 +79,27 @@ export class World implements WorldView {
     void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(s.place))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
   }
   /** the car in the garage, with or without a stage outside; false while there is no car yet */
+  private atlas?: Atlas | null;
   garage(scene: SceneFrame): boolean {
     if (!this.car.model || !this.hall.ready) return false; const r = this.r, c = scene.camera;
-    for (const g of this.guests) g.hide(); this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0; this.car.update(scene); r.render(scene.dt); })); this.last = scene; this.inside = true;
+    for (const g of this.guests) g.hide();
+    if (table.page && this.atlas !== null) {
+      if (this.atlas === undefined && typeof r.g.gl.getParameter(r.g.gl.VERSION) !== 'string') this.atlas = null; // the list alone, on the test bench
+      else try {
+        if (!this.atlas) { this.atlas = new Atlas(r); void this.atlas.build(this.settings?.quality === 'low').catch(e => { this.atlas = null; console.warn('Cannot light the map', e); }); }
+        if (this.car.where.on) this.car.update({ ...scene, car: null });
+        if (this.atlas.show(table.page, scene.dt)) {
+          if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
+          return true;
+        }
+      } catch (e) { this.atlas = null; console.warn('Cannot show the map', e); }
+    }
+    this.hall.shop(scene.dealer, this.settings?.quality === 'low');
+    this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
+      // While the selected model is travelling, its maker’s sign is in the window. Never show a different car under its ticket.
+      const car = scene.car; if (scene.dealer && scene.dealer !== this.standing) scene.car = null;
+      try { this.car.update(scene); } finally { scene.car = car; }
+      r.render(scene.dt); })); this.last = scene; this.inside = true;
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05; return true;
   }
   get standing() { return this.car.model?.id ?? null; }
@@ -105,7 +125,7 @@ export class World implements WorldView {
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
-    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal); if (this.car.model && this.car.model.id !== this.wanted) this.car.choose(this.wanted).catch(e => console.warn('This car could not be loaded', e));
+    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal); if (this.car.model) this.car.choose(this.wanted).catch(e => console.warn('This car could not be loaded', e));
   }
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {

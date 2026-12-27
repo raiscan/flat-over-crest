@@ -1,6 +1,6 @@
 import { statSync, readdirSync } from 'node:fs';
 import { join, normalize } from 'node:path';
-import { bundle, workerScript, ROOT } from './bundle.ts';
+import { bundle, gameScripts, workerScript, ROOT } from './bundle.ts';
 
 const port = Number(process.argv[process.argv.indexOf('--port') + 1]) || 5199;
 
@@ -20,6 +20,12 @@ function cached(key: string, make: () => Promise<string>) {
   const code = make(); cache.set(key, { stamp: now, code }); code.catch(() => cache.delete(key));
   return code;
 }
+let pair: { stamp: number; scripts: ReturnType<typeof gameScripts> } | undefined;
+async function game() {
+  const now = stamp();
+  if (pair?.stamp !== now) pair = { stamp: now, scripts: gameScripts('src/main.ts') };
+  return pair.scripts;
+}
 const js = (code: string) => new Response(code, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
 
 const server = Bun.serve({
@@ -27,7 +33,8 @@ const server = Bun.serve({
   async fetch(request) {
     const path = decodeURIComponent(new URL(request.url).pathname);
     try {
-      if (path === '/app.js') return js(await cached('app', () => bundle('src/main.ts', { sourcemap: false })));
+      if (path === '/app.js') return js((await game()).app);
+      if (path === '/opening.js') return js((await game()).opening);
       if (path === '/workers.js') return js(await cached('workers', () => workerScript()));
       if (path.startsWith('/part/')) return js(await cached(path, () => bundle(normalize(path.slice(6)))));
       const file = Bun.file(join(ROOT, path === '/' ? 'src/index.html' : normalize(path)));

@@ -9,6 +9,23 @@ const chunk = (kind: string, ...inside: (Uint8Array | number[])[]): Uint8Array =
 const riff = (...parts: (Uint8Array | number[])[]) => join([ascii('RIFF'), u32(4 + parts.reduce((a, p) => a + p.length, 0)), ascii('WEBP'), ...parts]);
 function* chunks(b: Uint8Array, at: number): Generator<[string, Uint8Array]> { while (at + 8 <= b.length) { const n = b[at + 4] | b[at + 5] << 8 | b[at + 6] << 16 | b[at + 7] << 24, end = at + 8 + n + (n & 1); yield [name(b, at), b.subarray(at, end)]; at = end; } }
 
+/** A run of pairs of byte offsets in one recording, then another. Download each file once,
+ * but give the audio decoder only the calls of the chosen stage. */
+export type Recording = [string, ...number[]][];
+export async function assemble(track: Recording, read: (file: string) => Promise<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const files = new Map<string, Uint8Array>();
+  await Promise.all([...new Set(track.map(r => r[0]))].map(async f => { files.set(f, new Uint8Array(await read(f))); }));
+  const parts: Uint8Array[] = [];
+  for (const [f, ...at] of track) {
+    const b = files.get(f)!;
+    for (let i = 0; i < at.length; i += 2) {
+      if (!(0 <= at[i] && at[i] < at[i + 1] && at[i + 1] <= b.length)) throw new Error(`missing call in ${f}`);
+      parts.push(b.subarray(at[i], at[i + 1]));
+    }
+  }
+  return join(parts);
+}
+
 /** width and height in the head of a WebP: plain, without loss, or with extras */
 export function sizeOfWebP(b: Uint8Array): [number, number] {
   if (name(b, 0) !== 'RIFF' || name(b, 8) !== 'WEBP') throw new Error('not a WebP'); const kind = name(b, 12);

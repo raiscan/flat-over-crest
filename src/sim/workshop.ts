@@ -2,24 +2,31 @@
  * What becomes of a car in the privateer's garage. `tuned` goes from the car the dealer sold to the works machine of tuning.ts, part by part, and then
  * lets the faults loose on it; with every part and no fault it is that machine to the last digit. `createOwned` drives it: there it also gets hot, wears and breaks.
  */
-import { Surface, type RallyCar, type Controls, type Fit, type Ground, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts';
-import { lineOf } from '../shared/privateer/cars';
+import { Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type SurfaceId, type Vehicle, type VehicleState } from '../contracts';
+import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
-import { fitOf } from '../shared/privateer/motor';
+import type { Extras, Extra } from '../shared/privateer/specials';
+import { deal, missingKit, modify, risks } from './adjust';
+import { Pressure, pull, type Drive } from './induction';
+import { fitOf, type Motor } from '../shared/privateer/motor';
 import { lightness, share, type Parts } from '../shared/privateer/parts';
 import { clamp, lerp, saturate } from '../shared/mathx';
 import { hash01 } from '../shared/rng';
-import { dsin } from '../stage/dmath';
+import { dcos, dsin } from '../stage/dmath';
 import { ROAD } from './road';
 import { tuningFor, type Tuning } from './tuning';
 import { createVehicle } from './vehicle';
 
 /** as much of a car as the physics wants to know */
-export interface Build { id: RallyCar; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
+export interface Build extends Extras { /** class ceiling, kW per tonne */ ceiling?: number; id: PrivateCar; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
 
 /** the most the engine gives, kilowatts */
 export function kilowatts({ drive: d }: Tuning): number {
   let most = 0;
+  if ((d as Drive).charge) {
+    const p = new Pressure(); for (let rpm = 1000; rpm <= d.limit; rpm += 50) most = Math.max(most,pull(d,rpm,p)*rpm*Math.PI/30000);
+    return most;
+  }
   for (let rpm = 1000; rpm <= d.limit; rpm += 100) { const i = Math.floor(rpm/1000); most = Math.max(most,lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],rpm/1000-i)*rpm*Math.PI/30000); }
   return most;
 }
@@ -44,15 +51,15 @@ const HOP = [.965, .955, .965, .965, .955, .985, .98, .97, .955, .98, .95, .955,
 const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Math.min(d.shiftDown,(d.diesel ? .66 : .88)*d.shiftUp*Math.min(...speeds.slice(1,-1).map((x,i) => x/speeds[i+2]!))) });
 
 /** the engine and gearbox its maker gave it */
-function maker(d: Tuning['drive'], id: RallyCar): Tuning['drive'] | null {
+function maker(d: Tuning['drive'], id: PrivateCar): Tuning['drive'] | null {
   const r = ROAD[id]; if (!r) return null; const { limit, front, turbo = [0, d.boostStart, d.boostFull, d.spool/.8] } = r, up = limit*.875; // open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter
-  return { ...d, limit, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
+  return { ...d, limit, engineBrake: r.engineBrake ?? d.engineBrake, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
     ...gears({ ...d, shiftDown: Infinity, shiftUp: up },[...r.speeds]), ...(front && { rearShare: 0, centreLock: 0 }) };
 }
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
-function street(t: Tuning, id: RallyCar): Tuning {
-  const { kg, kw, shift } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
+function street(t: Tuning, id: PrivateCar): Tuning {
+  const { kg, kw, shift, sportsTyres } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
     chassis: { ...b, mass: kg, yawInertia: b.yawInertia*heavy, pitchInertia: b.pitchInertia*heavy, rollInertia: b.rollInertia*heavy, cg: b.cg+.02,
@@ -62,7 +69,7 @@ function street(t: Tuning, id: RallyCar): Tuning {
       axleLock: d.axleLock*.12, centreLock: d.centreLock*.5, brake: d.brake*.66, frontBias: d.frontBias+.05, handbrake: d.handbrake*.72 },
     tyres: { ...tyres, traction: (1+(tyres.traction-1)*.3)*.94 }, // open differentials: what one wheel cannot hold, the other does not get
     steering: { ...steering, rate: steering.rate*.86 },
-    surfaces: t.surfaces.map((row,i) => [row[0]*ROADWEAR[i],...row.slice(1)]),
+    surfaces: t.surfaces.map((row,i) => [row[0]*(sportsTyres && (i === Surface.Tarmac || i === Surface.WetTarmac) ? 1.03 : ROADWEAR[i]),...row.slice(1)]),
   };
 }
 
@@ -91,7 +98,8 @@ function cogs(road: Tuning['drive'], best: Tuning['drive'], limit: number, p: nu
 }
 
 /** the whole car, sound: its parts, no faults */
-export function sound({ id, parts, fit }: Pick<Build, 'id' | 'parts' | 'fit'>): Tuning {
+type Sound = Pick<Build, 'id' | 'parts' | 'fit' | 'kit' | 'knobs' | 'ceiling'>;
+function standard({ id, parts, fit }: Sound): Tuning {
   const bolted = fitOf({ parts, fit }), base = tuningFor(id,bolted,true,true), road = street(base,id), best = lineOf(id).humble ? shed(base) : base, at = (g: Parameters<typeof share>[1]) => share(parts,g);
   if (lightness(parts) === 1 && (['engine','gearbox','diffs','suspension','brakes','body','tyres'] as const).every(g => at(g) === 1)) return best;
   const engine = from(road.drive,best.drive,DRIVE.engine,at('engine'));
@@ -103,6 +111,22 @@ export function sound({ id, parts, fit }: Pick<Build, 'id' | 'parts' | 'fit'>): 
     steering: { ...best.steering, rate: mix(road.steering.rate,best.steering.rate,at('suspension')) },
     surfaces: at('suspension') === 1 ? (at('tyres') ? best : road).surfaces : (at('tyres') ? best : road).surfaces.map((row,i) => [row[0]*lerp(HOP[i],1,at('suspension')),...row.slice(1)]),
   };
+}
+
+export const beforeStripping = (then: Motor) => then.kit ? missingKit(then,then.kit,standard(then).drive) : '';
+export const bargain = (m: Motor, x: Extra) => deal(m,x,standard(m).drive);
+export function sound(m: Sound): Tuning {
+  const t = modify(standard(m),m);
+  if (m.ceiling && Number.isFinite(m.ceiling)) (t.drive as Drive).restrict = m.ceiling*t.chassis.mass;
+  return t;
+}
+
+/** Measured at inspection, without faults and with the most powerful settings the driver can call on.
+ * The reference cars make 56, 118, 132, 157 and 179 kW/t. A class supplies its own restrictor free. */
+export const CEILINGS = [70,125,145,170,Infinity];
+export function rating(m: Sound): number {
+  const t = sound({ ...m, knobs: m.kit?.controller ? { boost: 1 } : undefined });
+  return Math.ceil(kilowatts(t)*1000/t.chassis.mass-1e-8);
 }
 
 /** Bald tyres let go of everything a little and of water and snow a lot */
@@ -124,7 +148,7 @@ export function tuned(m: Build): Tuning {
   return {
     ...t,
     chassis: { ...b, compression: b.compression*hold, rebound: b.rebound*hold, fastCompression: b.fastCompression*hold, drag: b.drag*(1+.25*s('body')) },
-    drive: { ...d, torque: d.torque.map(x => x*strong), revRise: d.revRise*(1-.3*s('engine')), clutch: s('clutch') > .3 ? Math.max(creep(t),most*(1.32-.8*s('clutch'))) : Infinity, shiftTime: d.shiftTime*(1+1.5*s('synchros')),
+    drive: { ...d, torque: d.torque.map(x => x*strong), revRise: d.revRise*(1-.3*s('engine')), clutch: s('clutch') > .3 ? Math.max(creep(t),most*(1.32-.8*s('clutch'))*(m.kit?.clutch ? 1.24 : 1)) : Infinity, shiftTime: d.shiftTime*(1+1.5*s('synchros')),
       brake: d.brake*(1-.14*s('discs')), handbrake: d.handbrake*(1-.85*s('handbrake')) },
     steering: { ...t.steering, pull: s('steering') ? -m.side*.035*s('steering') : 0 },
     surfaces: s('tyres') ? t.surfaces.map((row,i) => [row[0]*(1-BALD[i]*s('tyres')),...row.slice(1)]) : t.surfaces,
@@ -152,13 +176,16 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
   // the vehicle reads these three at every step, so whatever breaks is broken at once
   const live: Tuning = { ...first, chassis: { ...first.chassis }, drive: { ...first.drive }, steering: { ...first.steering }, surfaces: [...first.surfaces] };
   const car = createVehicle(stage,ground,m.id,live), c = car.state, { ills } = now, wet = /rain|storm|mist|snow|night|dusk/.test(stage.spec.look) ? .3 : 0;
+  const k = m.kit ?? {}, wear = risks(m);
   const tough = { guard: !!m.parts.guard, suspension: share(m.parts,'suspension'), cage: !!m.parts.cage }, cool = cooling(m);
   const strain: Strain = { ills, side: m.side, metres: 0, heat: .45, discs: 0, smoke: 0, steam: 0, worst: 0, knocks: 0, spilt: 0, blame: {}, news: [] };
   const hands: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   let walk = least(first), time = 0, damp = wet, stale = false, seen = 0, faded = false, boiled = false, lastX = 0, lastZ = 0, side = 0, calm = 0, by = '';
 
   const hurt = (f: FaultId, much: number) => {
-    if (!(much > 0) || !canHave(m.id,f)) return; const was = ills[f] ?? 0, is = Math.min(1,was+much); ills[f] = is;
+    if (!(much > 0) || !canHave(m.id,f)) return; if (k.seam && f === 'body') much *= .78;
+    if (k.bush && f === 'steering') much *= 1.18;
+    const was = ills[f] ?? 0, is = Math.min(1,was+much); ills[f] = is;
     if (by && much > .04 && much >= (strain.blame[f]?.much ?? 0)) strain.blame[f] = { by, at: c.s, much };
     if (was < TROUBLE && is >= TROUBLE) strain.news.push(f);
     stale ||= Math.floor(is*25) !== Math.floor(was*25);
@@ -169,7 +196,7 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
   }
   function hit(e: SimEvent) {
     if (e.type === 'land') { by = 'a hard landing'; thump(e.speed,false,tough,hurt); return; }
-    if (e.type === 'splash') { damp = Math.max(damp,.9*e.size); return; }
+    if (e.type === 'splash') { damp = Math.max(damp,(k.intake ? 1.25 : .9)*e.size); if (k.intake && e.size > .6) hurt('engine',.003*e.size); return; }
     if (e.type !== 'impact') return;
     by = e.car !== undefined ? strain.who?.[e.car] ?? 'another car' : e.kind < 0 ? 'the ground' : MET[e.kind as Exclude<typeof e.kind,-1>];
     if (e.kind < 0) { thump(e.speed,true,tough,hurt); return; }
@@ -178,11 +205,12 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
     knock(e.kind as Exclude<typeof e.kind,-1>,e.speed,front,right,tough,hurt);
   }
 
+  const s = (f: FaultId) => ills[f] ?? 0;
   return Object.assign(Object.create(car) as Vehicle, {
     strain, tuning: live,
     place(s: number, d?: number, _again?: boolean, fast?: number) { car.place(s,d,true,fast); lastX = c.vel[0]; lastZ = c.vel[2]; calm = .3; },
     step(dt: number, controls: Controls, events: SimEvent[]) {
-      const s = (f: FaultId) => ills[f] ?? 0, v = Math.abs(c.speed); time += dt;
+      const v = Math.abs(c.speed); time += dt;
       // hot engine, hot brakes, damp wires: the driver asks, the car gives what it can
       let gas = 1; if (strain.heat > 1) gas -= saturate((strain.heat-1)/.25)*lerp(1-walk,.6,saturate((v-4)/6));
       damp = Math.max(wet,damp-dt*.28); if (s('wiring') > .1 && damp*s('wiring') > hash01(Math.floor(time*7),stage.spec.seed)*1.6) gas = 0;
@@ -192,9 +220,10 @@ export function createOwned(stage: StageData, ground: Ground, m: Build): Owned {
       for (let i = before; i < events.length; i++) hit(events[i]!); by = '';
       const km = v*dt/1000, slide = Math.min(8,Math.abs(c.wheels[2].slipLat)+Math.abs(c.wheels[2].slipLong)*.5), hard = c.wheels[0].surface === Surface.Tarmac || c.wheels[0].surface === Surface.WetTarmac ? 1.6 : 1;
       strain.metres += v*dt;
-      hurt('tyres',PER_KM.tyres*km*(1+slide*.6)*hard); hurt('dampers',PER_KM.dampers*km); hurt('synchros',PER_KM.synchros*km); hurt('discs',PER_KM.discs*km+over(strain.discs-1)*dt*.004);
-      hurt('clutch',PER_KM.clutch*km+(s('clutch') > .3 ? c.throttle*dt*.00006 : 0)); hurt('engine',PER_KM.engine*km*(1+12*s('sump'))+over(strain.heat-1)*dt*.012);
-      const work = live.electric ? .3 : .35+.75*c.throttle*c.rpm/live.drive.limit, air = 1.36*(1-.62*s('radiator'))*(.45+.55*saturate(v/18));
+      hurt('tyres',PER_KM.tyres*km*(1+slide*.6)*hard*(k.camber ? 1.2 : 1)); hurt('dampers',PER_KM.dampers*km); hurt('synchros',PER_KM.synchros*km*(k.flat ? 1.8 : 1)); hurt('discs',PER_KM.discs*km*(k.pads ? 1.4 : 1)+over(strain.discs-1)*dt*.004);
+      hurt('clutch',PER_KM.clutch*km*wear.clutch+(s('clutch') > .3 ? c.throttle*dt*.00006 : 0)); hurt('engine',PER_KM.engine*km*(1+12*s('sump'))*wear.engine+over(strain.heat-1)*dt*.012);
+      if (k.anti && c.throttle < .15 && c.boost > .25) hurt('exhaust',.0017*dt);
+      const work = live.electric ? .3 : .35+.75*c.throttle*c.rpm/live.drive.limit+wear.heat*c.throttle, air = 1.36*(1-.62*s('radiator'))*(.45+.55*saturate(v/18))*(k.radiator ? 1.26 : 1);
       strain.heat += (work-air*strain.heat)*dt/16; strain.discs += c.brake*v*dt/(185*cool)-strain.discs*dt*(.018+.0016*v);
       strain.steam = saturate((strain.heat-.94)*7); strain.smoke = saturate(s('engine')*1.15-.2)*(.35+.65*c.throttle);
       if (!boiled && strain.heat > 1) { boiled = true; strain.news.push('boiling'); } else if (strain.heat < .9) boiled = false;
@@ -212,28 +241,71 @@ const over = (x: number) => (x > 0 ? x : 0);
 
 export interface Bench { /** kilowatts */ power: number; /** kilograms */ weight: number; /** seconds for a change of gear */ shift: number; /** seconds to 100 km/h on gravel; Infinity: it never gets there */ sprint: number; /** metres from 100 km/h to a standstill, on gravel */ stop: number; /** both of them once more, for people who count in miles: with 60 mph */ sixty: { sprint: number; stop: number }; /** how many of those one after the other until the discs are too hot */ stops: number }
 
-const flat = { height: () => 0, sample(x: number, z: number, out: { y: number; nx: number; ny: number; nz: number; surface: number; wet: number; s: number; d: number }) { out.y = 0; out.nx = 0; out.ny = 1; out.nz = 0; out.surface = Surface.Gravel; out.wet = 0; out.s = -z; out.d = x; return out; } } as unknown as Ground;
+/** The same empty straight for the figures on the card and the drawings in the shop.
+ * One optional rounded bump, two metres long and 80 mm high, 1.5 m ahead of the front axle. */
+export function rig(id: PrivateCar, t: Tuning, surface: SurfaceId, bump = false) {
+  const start = t.chassis.wheelbase/2+1.5;
+  const road: Ground = {
+    height: () => 0,
+    sample(x,z,out) {
+      out.y = 0; out.nx = 0; out.ny = 1; out.nz = 0;
+      const s = -z-start;
+      if (bump && s > 0 && s < 2) {
+        out.y = .04*(1-dcos(Math.PI*s));
+        const slope = .04*Math.PI*dsin(Math.PI*s);
+        out.ny = 1/Math.sqrt(1+slope*slope); out.nz = slope*out.ny;
+      }
+      out.surface = surface; out.wet = 0; out.s = -z; out.d = x; return out;
+    },
+  };
+  return createVehicle(runway(),road,id,t);
+}
 let airfield: StageData | null = null;
-/** a dead flat gravel runway, as long as the slowest car needs */
+/** a dead flat runway, as long as the slowest car needs */
 function runway(): StageData {
   if (airfield) return airfield; const count = 3200, f = (v = 0) => new Float32Array(count).fill(v), z = f().map((_,i) => 60-i);
   return airfield = { spec: { id: 'bench', place: 'glen', name: '', look: 'jarvi_day', seed: 1, length: count-80, difficulty: 0 }, road: { count, s0: -60, length: count-80, x: f(), y: f(), z, psi: f(), k: f(), grade: f(), bank: f(), halfL: f(6), halfR: f(6), surface: new Uint8Array(count).fill(Surface.Gravel) },
     terrain: { levels: [], lakes: [], minY: 0, maxY: 0, bounds: { x0: 0, z0: 0, x1: 0, z1: 0 } }, scatter: [], props: [], notes: [], splits: [], cameras: [], medals: { gold: 0, silver: 0, bronze: 0 }, colliders: { circles: new Float32Array(0), segments: new Float32Array(0) } };
 }
 /** how much heat the discs can lose, against those from the dealer */
-const cooling = (m: Pick<Build, 'parts'>) => 1+1.5*share(m.parts,'brakes');
+const cooling = (m: Pick<Build, 'parts' | 'kit'>) => (1+1.5*share(m.parts,'brakes'))*(m.kit?.ducts ? 1.48 : 1)*(m.kit?.pads ? 1.18 : 1);
 const known = new Map<string, Bench>();
-/** What a car can do, measured by driving it: flat out to 100 km/h, and then to a standstill by somebody who knows how hard to press on gravel. Takes some hundredths of a second, once for every build */
-export function bench(m: Build): Bench {
-  const key = JSON.stringify([m.id,m.parts,fitOf(m),Object.entries(m.ills).map(([f,x]) => [f,Math.round(x!*20)])]), done = known.get(key); if (done) return done;
-  const t = tuned(m), car = createVehicle(runway(),flat,m.id,t), c: VehicleState = car.state, events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, dt = 1/60, fast = 100/3.6, sixty = 60/2.236936;
+/** The extra stops can run a few tenths of road time at a sitting while the driver reads the card. */
+function* measure(m: Build, surface: SurfaceId): Generator<void,Bench> {
+  const key = JSON.stringify([surface,m.id,m.parts,fitOf(m),m.kit,m.knobs,m.ceiling,Object.entries(m.ills).map(([f,x]) => [f,Math.round(x!*20)]),m.side]), done = known.get(key); if (done) return done;
+  const t = tuned(m), car = rig(m.id,t,surface), c: VehicleState = car.state, events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, dt = 1/60, fast = 100/3.6, sixty = 60/2.236936;
   const out: Bench = { power: kilowatts(t), weight: t.chassis.mass, shift: t.drive.shiftTime, sprint: Infinity, stop: Infinity, sixty: { sprint: Infinity, stop: Infinity }, stops: 0 };
-  for (let i = 1; i < 60*100; i++) { const was = c.speed; events.length = 0; car.step(dt,go,events); if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt; if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; } }
+  if (surface === Surface.Gravel) for (let i = 1; i < 60*100; i++) {
+    const was = c.speed; events.length = 0; car.step(dt,go,events);
+    if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt;
+    if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; }
+  }
   go.throttle = 0; let heat = 1;
   for (const pedal of [1,.8,.65,.5,.4,.3]) {
     car.place(0); c.vel[0] = 0; c.vel[1] = 0; c.vel[2] = -fast; c.speed = fast; for (const w of c.wheels) w.spinRate = fast/t.chassis.radius; go.brake = pedal; let from = 0;
-    for (let i = 1; i < 60*12; i++) { const v = c.speed, s = c.s; events.length = 0; car.step(dt,go,events); if (v > sixty && c.speed <= sixty) from = s+(c.s-s)*(v-sixty)/(v-c.speed); if (c.speed < .3) { if (c.s < out.stop) { out.stop = c.s; out.sixty.stop = c.s-from; heat = pedal*c.s/(185*cooling(m)); } break; } }
+    for (let i = 1; i < 60*12; i++) {
+      if (i % 30 === 0) yield;
+      const v = c.speed, s = c.s; events.length = 0; car.step(dt,go,events);
+      if (v > sixty && c.speed <= sixty) from = s+(c.s-s)*(v-sixty)/(v-c.speed);
+      if (c.speed < .3) { if (c.s < out.stop) { out.stop = c.s; out.sixty.stop = c.s-from; heat = pedal*c.s/(185*cooling(m)); } break; }
+    }
   }
   out.stops = Number.isFinite(out.stop) ? Math.floor(1/heat) : 0;
   if (known.size > 200) known.clear(); known.set(key,out); return out;
+}
+
+/** What a car can do, measured by driving it: flat out to 100 km/h, and then to a standstill by somebody who knows how hard to press on gravel. Takes some hundredths of a second, once for every build */
+export function bench(m: Build): Bench {
+  const run = measure(m,Surface.Gravel);
+  for (;;) { const next = run.next(); if (next.done) return next.value; }
+}
+
+/** The same six pedal pressures, from 100 km/h (or the portion below 60 mph). */
+export function* distance(m: Build, miles: boolean): Generator<void,number[]> {
+  const metres: number[] = [];
+  for (const surface of [Surface.Gravel,Surface.Tarmac,Surface.Snow]) {
+    const result = yield* measure(m,surface);
+    metres.push(miles ? result.sixty.stop : result.stop);
+  }
+  return metres;
 }

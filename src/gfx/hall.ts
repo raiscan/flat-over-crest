@@ -1,3 +1,5 @@
+import type { CarId } from '../contracts.ts';
+import { makerOf, PLATE, type Maker } from '../shared/privateer/makers.ts';
 import type { AirLook } from './places.ts';
 import type { Car } from './car.ts';
 import { christmas } from '../shared/prizes.ts';
@@ -67,15 +69,97 @@ const FLOOR = `
     float pool = mix(0.10, 1.0, exp(-pow(length(q * vec2(1.0, 0.9)) / 8.6, 2.4))); s.albedo = c * pool; s.rough = rough;
     vec2 wave = vec2(vnoise(q * 1.7) - vnoise(q * 1.7 + vec2(0.35, 0.0)), vnoise(q * 1.7) - vnoise(q * 1.7 + vec2(0.0, 0.35))); s.normal = normalize(vec3(wave.x * 0.010, 1.0, wave.y * 0.010));`;
 
+/** A maker always puts the same thing in the little lit recess beside the sign.
+ * Two cuts in a piece of brass, the silhouette and the highlights. Coordinates in a 100 by 120 window. */
+const SHELF: Record<string, [string, string]> = {
+  'tea urn': ['M25 35H75V42H86V65H74V94H64V104H36V94H25V65H14V42H25ZM21 33Q30 22 45 22V16H55V22Q70 22 79 33ZM26 105H74V112H26Z', 'M34 41H42V86H34ZM46 71H66V76H55V89H46ZM18 46H25V60H18ZM75 46H82V60H75Z'],
+  oilskin: ['M35 29Q35 0 50 0Q65 0 65 29L83 36L97 82L81 88L71 62L76 112H24L29 62L19 88L3 82L17 36Z', 'M39 28Q50 4 61 28L50 44ZM48 44H52V108H48ZM31 70L44 75V79L31 74ZM69 70L56 75V79L69 74Z'],
+  'small stool': ['M8 44Q50 35 92 44V58H84L90 112H79L74 89H26L21 112H10L16 58H8ZM29 58L26 81H74L71 58Z', 'M12 47H88V51H12ZM20 61H24L17 105H14Z'],
+  'welding mask': ['M19 21L71 12L88 26V76L70 112L26 103L14 60ZM10 43H15V61H10ZM88 43H94V61H88Z', 'M26 38L69 33V60L26 62ZM77 25L83 30V74L75 89ZM27 73H41V76H27ZM28 80H42V83H28Z'],
+  'straw bales': ['M4 74H48V112H4ZM52 74H96V112H52ZM22 34H71V71H22Z', 'M14 74H18V112H14ZM35 74H39V112H35ZM62 74H66V112H62ZM84 74H88V112H84ZM33 34H37V71H33ZM57 34H61V71H57Z'],
+  'rubber plant': ['M28 78H72L66 112H34ZM48 79L43 33Q29 18 42 2Q61 10 48 33L50 46Q63 14 93 23Q91 48 52 51V65Q62 39 97 49Q85 72 52 70V79ZM45 64Q10 71 4 39Q34 37 45 64M42 45Q12 39 17 17Q39 17 42 45', 'M31 82H69V87H31ZM36 90H41L43 109H39Z'],
+  'measuring rule': ['M17 112L33 9L49 12L33 112ZM39 112L70 36L83 41L56 112Z', 'M36 20L46 22L45 25L35 23ZM33 39L43 41L42 44L32 42ZM30 58L40 60L39 63L29 61ZM27 77L37 79L36 82L26 80ZM24 96L34 98L33 101L23 99Z'],
+  'standard lamp': ['M24 12H76L89 47H53V104L72 108V112H28V108L47 104V47H11ZM76 46H79V76H76Z', 'M29 16H71L81 42H19Z'],
+  cup: ['M25 13H75V24H96Q94 64 65 65L54 76V91H75V112H25V91H46V76L35 65Q6 64 4 24H25ZM25 31H12Q15 55 30 56ZM75 31L70 56Q85 55 88 31Z', 'M32 20H41Q41 49 48 63Q34 59 32 20M33 98H67V106H33Z'],
+  loudspeaker: ['M20 9H80V112H20ZM28 27a10 10 0 1 0 20 0a10 10 0 1 0-20 0M27 76a23 23 0 1 0 46 0a23 23 0 1 0-46 0', 'M40 76a10 10 0 1 0 20 0a10 10 0 1 0-20 0M57 22H72V33H57Z'],
+  skis: ['M20 112L36 16Q43-6 51 9L34 112ZM48 112L64 16Q71-6 79 9L62 112Z', 'M29 60L42 62V68L28 66ZM57 60L70 62V68L56 66ZM25 80L38 82V88L24 86ZM53 80L66 82V88L52 86Z'],
+  'cable reel': ['M30 23V12H70V23L60 27V36H40V27ZM24 91L10 112H90L76 91ZM10 66a40 40 0 1 0 80 0a40 40 0 1 0-80 0', 'M18 66a32 32 0 1 0 64 0a32 32 0 1 0-64 0M23 66a27 27 0 1 0 54 0a27 27 0 1 0-54 0M39 66a11 11 0 1 0 22 0a11 11 0 1 0-22 0'],
+  rucksack: ['M25 112L18 41Q20 25 39 25Q50-5 61 25Q80 25 82 41L75 112ZM9 65H22V103H9ZM78 65H91V103H78Z', 'M25 44L49 52L75 44V50L51 59ZM31 70H69V95H31ZM46 49H54V66H46Z'],
+  'paper lantern': ['M33 16H47V1H53V16H67V26C101 37 101 85 67 96V103H53V118H47V103H33V96C-1 85-1 37 33 26Z', 'M24 42H76V46H24ZM19 54H81V58H19ZM19 66H81V70H19ZM24 78H76V82H24Z'],
+  metronome: ['M43 11H57L82 112H18ZM45 94L7 33L12 30L51 89Z', 'M46 17H54L61 85H39ZM25 96H75V101H25ZM13 53L27 44L34 56L20 65Z'],
+  windsock: ['M12 10H17V112H12ZM17 19L39 10L95 25V42L39 54L17 29ZM17 23V25L38 47V15Z', 'M52 14L64 17V49L52 52ZM77 21L87 23V44L77 46Z'],
+};
+
+/** One painted pane, made when the visitor changes maker. A hundred drawing units to the metre. */
+function paintWindow(m: Maker, low: boolean): ImageBitmap {
+  const width = low ? 920 : 1840, height = low ? 264 : 528, pane = new OffscreenCanvas(width, height), c = pane.getContext('2d', { alpha: false })!;
+  c.scale(width / 2300, height / 660);
+  const rect = (colour: string | CanvasGradient, x: number, y: number, w: number, h: number) => { c.fillStyle = colour; c.fillRect(x, y, w, h); };
+  const glow = (x: number, y: number, r: number, colour: string) => {
+    const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, colour); g.addColorStop(1, 'transparent'); rect(g, x - r, y - r, 2 * r, 2 * r);
+  };
+  const sky = c.createLinearGradient(0, 80, 0, 550); sky.addColorStop(0, '#102034'); sky.addColorStop(0.54, '#465065'); sky.addColorStop(0.89, '#ae795b'); sky.addColorStop(1, '#24222b');
+  rect(sky, 0, 0, 2300, 660);
+  if (!low) {
+    for (let i = 0; i < 42; i++) {
+      const x = i * 56, y = 426 - 50 * Math.sin(i * 3.3) - 45 * Math.sin(i * 0.76);
+      rect('#141b25', x, y, 58, 660 - y);
+      for (let j = 0; j < 3; j++) if ((i + j) % 3) rect(j === 0 ? '#ffc365' : '#896844', x + 8 + 15 * j, y + 18, 8, 12);
+    }
+    for (const x of [380, 725, 1750, 2005]) {
+      rect('#121720', x, 325, 6, 300); glow(x, 325, 75, '#ffd287a0'); rect('#fff5cc', x - 10, 317, 26, 16);
+    }
+  }
+  for (let x = 10; x < 2300; x += 190) { rect('#070e15', x - 7, 0, 14, 660); rect('#8a8583', x + 7, 0, 2, 600); }
+  rect('#070e15', 0, 208, 2300, 10); rect('#111316', 0, 580, 2300, 80);
+  rect('#0c0e11', 595, 0, 1110, 660); rect(m.ink, 610, 0, 1080, 630);
+  const lamps = c.createLinearGradient(0, 0, 0, 630);
+  lamps.addColorStop(0, '#03060aee'); lamps.addColorStop(0.45, '#03050955'); lamps.addColorStop(1, '#06090df5'); rect(lamps, 610, 0, 1080, 636);
+  if (!low) for (let x = 620; x < 1690; x += 24) { rect('#05070d40', x, 0, 3, 630); rect('#fff5e812', x + 3, 0, 2, 630); }
+  for (const x of [605, 1690]) { rect(m.light, x, 0, 6, 600); glow(x, 380, 190, m.light + '48'); }
+  rect(m.light, 0, 606, 2300, 6); rect('#06090b', 0, 638, 2300, 22);
+  // Two shelves, one with the object, one with the date cast in brass.
+  c.save(); c.translate(0, 38);
+  for (const x of [718, 1582]) {
+    rect('#080a0f', x - 84, 248, 168, 183); rect(m.ink, x - 79, 253, 158, 170);
+    glow(x, 255, 164, m.light + 'df'); rect('#ffeed2', x - 46, 253, 92, 5);
+    rect('#111416', x - 85, 420, 170, 12); rect(m.light, x - 85, 420, 170, 2);
+  }
+  c.save(); c.translate(654, 276); c.scale(1.28, 1.28);
+  const [silhouette, detail] = SHELF[m.prop]!;
+  c.fillStyle = '#0f1216'; c.fill(new Path2D(silhouette), 'evenodd'); c.fillStyle = m.light; c.fill(new Path2D(detail), 'evenodd'); c.restore();
+  c.fillStyle = '#14151a'; c.textAlign = 'center'; c.font = '600 30px "FOC Cond", sans-serif'; c.fillText('EST.', 1582, 331);
+  c.font = '600 64px "FOC Cond", sans-serif'; c.fillText(String(m.since), 1582, 393, 135);
+  glow(1150, 300, 345, m.light + '30');
+  const name = m.name.toUpperCase(); c.font = '600 119px "FOC Cond", sans-serif'; c.letterSpacing = '6px';
+  const span = Math.min(443, c.measureText(name).width), start = 1150 - (span + 185) / 2;
+  c.save(); c.translate(start, 224); c.scale(2.36, 2.36);
+  c.fillStyle = m.ink; c.fill(new Path2D(PLATE)); c.strokeStyle = m.light; c.lineWidth = 1.2; c.stroke(new Path2D(PLATE));
+  c.fillStyle = m.light; c.fill(new Path2D(m.sign), 'evenodd'); c.restore();
+  c.fillStyle = m.light; c.fillText(name, start + 185 + span / 2, 340, span); c.restore();
+  return pane.transferToImageBitmap();
+}
+
 const surface = {
   name: 'hall', varyings: ['vec3 vWorld', 'flat int vSide'], passes: ['g', 'probe'] as ('g' | 'probe')[],
   vertexHead: 'layout(location = 0) in vec4 aPosition;',
   vertex: `vWorld = aPosition.xyz; vSide = int(aPosition.w + 0.5); rel = aPosition.xyz - uCam.xyz; prevRel = rel + uCamDelta.xyz; normal = vSide == 0 ? vec3(0.0, 1.0, 0.0) : vSide == 1 ? vec3(0.0, -1.0, 0.0) : vSide < 4 ? vec3(vSide == 2 ? -1.0 : 1.0, 0.0, 0.0) : vec3(0.0, 0.0, vSide == 4 ? -1.0 : 1.0);`,
-  surfaceHead: ROOM_GLSL,
+  surfaceHead: ROOM_GLSL + 'uniform sampler2D uWindow; uniform vec4 uHouse;',
   surface: `
-  if (vSide == 0) {${FLOOR}
+  if (vSide == 0 && uHouse.w > 0.0) {
+    vec2 q = vWorld.xz;
+    float radius = length(q), edge = 1.0 - smoothstep(0.02, 0.045, abs(radius - 3.24));
+    float outside = smoothstep(3.25, 3.29, radius), joint = outside * (1.0 - smoothstep(0.002, 0.009, min(abs(fract(q.x * 0.5) - 0.5), abs(fract(q.y * 0.5) - 0.5))));
+    float grain = uHouse.w > 1.5 ? vnoise(q * 27.0) : 0.5;
+    vec3 slate = vec3(0.056, 0.061, 0.068) * (0.87 + grain * 0.26) * (1.0 - 0.5 * joint);
+    s.albedo = mix(slate * (1.0 - 0.5 * outside) + 0.12 * uHouse.rgb * exp(-abs(radius - 3.2) * 3.0), uHouse.rgb, edge);
+    s.normal = vec3(0., 1., 0.); s.rough = 0.075 + 0.045 * grain + 0.36 * joint;
+  } else if (vSide == 0) {${FLOOR}
   } else {
-    float along = vSide < 4 ? vWorld.z : vWorld.x, wall = float(vSide - 2); vec3 c = vSide == 1 ? ceilingAt(vWorld.xz) : dressedWall(along, vWorld.y, wall, uTime.x); float top = max3(c); s.model = MODEL_GLOW;
+    float along = vSide < 4 ? vWorld.z : vWorld.x, wall = float(vSide - 2); vec3 c;
+    if (vSide == 4 && uHouse.w > 0.0) c = textureLod(uWindow, vec2(0.5 - vWorld.x / (ROOM.x * 2.0), 1.0 - vWorld.y / ROOM.y), 0.0).rgb * 1.36;
+    else c = vSide == 1 ? ceilingAt(vWorld.xz) : dressedWall(along, vWorld.y, wall, uTime.x);
+    float top = max3(c); s.model = MODEL_GLOW;
 #ifdef PASS_PROBE
     s.param = 1.0; s.albedo = c / 64.0;
 #else
@@ -98,8 +182,23 @@ export class Hall implements Drawable {
     this.prog = compileSurface(g, surface); this.sky = new Sky(g); this.painter = this.sky.painter('hall:room', SEEN_GLSL); this.programs = g.asked; const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); g.upload(t, data); return t; };
     this.ground = dot('r32f', new Float32Array([0])); this.black = dot('rgba8', new Uint8Array(4)); this.white = dot('rgba8', new Uint8Array([255, 128, 255, 128]));
   }
+  private window: Tex | null = null; private id?: CarId; private maker?: Maker; private low = false;
+  private colour = new Float32Array(4);
+  shop(id: CarId | undefined, low: boolean): void {
+    if (id === this.id && low === this.low) return;
+    this.id = id;
+    const m = id && makerOf(id);
+    if (!m) { this.colour[3] = 0; return; }
+    this.colour[3] = low ? 1 : 2;
+    if (m === this.maker && low === this.low) return;
+    this.low = low; this.maker = m;
+    for (let i = 0; i < 3; i++) this.colour[i] = (parseInt(m.light.slice(i * 2 + 1, i * 2 + 3), 16) / 255) ** 2.2;
+    const g = this.r.g, picture = paintWindow(m, low), { width, height } = picture;
+    if (this.window?.width !== width) { g.freeTexture(this.window); this.window = g.texture({ width, height, format: 'srgb8a', filter: 'linear' }); }
+    g.upload(this.window, picture); picture.close();
+  }
   draw(pass: 'g' | 'shadow' | 'probe', _index: number) {
-    if (pass === 'shadow') return; const p = this.prog[pass].use(), g = this.r.g; if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); g.cull('none'); g.draw(this.mesh);
+    if (pass === 'shadow') return; const p = this.prog[pass].use().t('uWindow', this.window ?? this.black).v('uHouse', this.colour), g = this.r.g; if (pass === 'probe') bindShadow(g, p, this.r.shadows.target.depth); g.cull('none'); g.draw(this.mesh);
   }
   /** once the programs are ready: light the lamps */
   open() {

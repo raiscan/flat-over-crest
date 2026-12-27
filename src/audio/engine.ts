@@ -1,4 +1,4 @@
-import { CARS, CAR_SPEC } from '../contracts';
+import { ALL_CARS, CAR_SPEC } from '../contracts';
 import type { CarId } from '../contracts';
 import { engineVoices, makeEngineModel, type EngineId } from './engine-model';
 import { makeMotorModel } from './motor-model';
@@ -12,6 +12,7 @@ interface EngineInput {
   doppler: number;
   /** 1 while a higher gear goes in, -1 for a lower one */
   shift: number;
+  note?: number;
 }
 
 export interface Engine {
@@ -23,7 +24,7 @@ export interface Engine {
 }
 
 /** The cars for the circuits have no recordings of their own: each takes those of its nearest relative, a fifth of a megabyte saved every time. Only browsers that cannot compute an engine ever hear them */
-const RECORDED: Partial<Record<CarId, CarId>> = { biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull' };
+const RECORDED: Partial<Record<CarId, CarId>> = { pietrisco: 'dorata', highc: 'citizen', bousculade: 'dado', sbuffo: 'bogey', givre: 'bogey', rattlebag: 'lama', cattlegrid: 'pip', shortcrust: 'oni', tentpeg: 'errand', luggage: 'bock', boxroom: 'vesper', treeline: 'fubuki', blur: 'vesper', passe: 'errand', curvy: 'citizen', chaperone: 'bogey', biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull', halfstep: 'twostep', brolly: 'pip', knucklebone: 'pip', hedgefund: 'citizen', soprabito: 'gale', foldaway: 'vesper', dressrehearsal: 'twostep', snowbun: 'bogey', quickmarch: 'twostep', feedbag: 'pip',};
 export const recorded = (car: CarId): CarId => RECORDED[car] ?? CAR_SPEC[car].like ?? car;
 
 export function fallbackRpms(id: CarId): number[] {
@@ -48,9 +49,9 @@ const motorTurns = [4, 10, 19, 31, 47, 68, 96, 130];
 export const fallbackBank = (car: CarId) => `engine-${recorded(car)}`;
 
 /** in the order in which the worklet has them */
-const ENGINES: readonly EngineId[] = [...CARS, 'diesel'];
-const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler', 'shift'] as const;
-const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001, 0.5];
+const ENGINES: readonly EngineId[] = [...ALL_CARS, 'diesel'];
+const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler', 'shift', 'note'] as const;
+const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001, 0.5, 0.5];
 
 function workletModule(): string {
   return `
@@ -88,7 +89,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     }
     const model = this.models[selected];
     model.render(outside, inside, p.rpm[0], p.throttle[0],
-      p.boost[0], p.gearHz[0], p.limiter[0] > 0.5, p.doppler[0], p.shift[0]);
+      p.boost[0], p.gearHz[0], p.limiter[0] > 0.5, p.doppler[0], p.shift[0], p.note[0]);
     if (model.bangs.strength) { this.port.postMessage(model.bangs.strength); model.bangs.strength = 0; }
     for (let i = 0; this.fade && i < outside.length; i++) {
       const mix = this.fade-- / this.fadeFrames;
@@ -119,6 +120,7 @@ interface FallbackRack {
   voices: FallbackVoice[];
   output: GainNode;
   splitter: ChannelSplitterNode;
+  tuning?: { note: number; rotor: OscillatorNode; volume: GainNode; pipe: BiquadFilterNode; lift?: AudioBuffer };
 }
 
 function sampledEngine(
@@ -131,6 +133,7 @@ function sampledEngine(
   let request = 0;
 
   function retire(old: FallbackRack, time: number) {
+    old.tuning?.rotor.stop(time + 0.09);
     old.output.gain.setTargetAtTime(0, time, 0.016);
     for (const voice of old.voices) voice.source.stop(time + 0.09);
     old.voices.at(-1)!.source.onended = () => {
@@ -165,6 +168,37 @@ function sampledEngine(
     return { car, bank, rpms, voices, output, splitter };
   }
 
+  /** An insecure origin cannot load a worklet. Keep the recorded engine and add the few sounds
+   * that depend on what has been fitted. Make one short lift with the same code as the worklet. */
+  function accessory(r: FallbackRack, input: EngineInput, time: number) {
+    const note = input.note ?? 0, kind = note & 15;
+    if (!note && !r.tuning) return;
+    if (!r.tuning) {
+      const rotor = ctx.createOscillator(), volume = ctx.createGain(), pipe = ctx.createBiquadFilter();
+      volume.gain.value = 0;
+      rotor.connect(volume).connect(r.output); rotor.start(time);
+      pipe.type = 'highshelf'; pipe.frequency.value = 640;
+      r.splitter.disconnect(exterior); r.splitter.connect(pipe,0).connect(exterior);
+      r.tuning = { note:0, rotor, volume, pipe };
+    }
+    const a = r.tuning;
+    if (a.note !== note) {
+      a.note = note; a.lift = undefined;
+      a.pipe.gain.setTargetAtTime(note & 64 ? 6 : note & 128 ? 2 : 0, time, .02);
+      if (kind) {
+        const rate = 16000, model = makeEngineModel(rate,engineVoices[r.car],true), rpm = r.rpms.at(-1)! * .8;
+        const buf = ctx.createBuffer(2,rate,rate), out = buf.getChannelData(0), inside = buf.getChannelData(1);
+        model.render(out.subarray(0,4800),inside.subarray(0,4800),rpm,1,.95,0,false,1,0,note);
+        model.render(out,inside,rpm,0,0,0,false,1,0,note);
+        a.lift = buf;
+      }
+    }
+    const belt = kind === 6 ? 7 : kind === 7 ? 10 : kind === 8 ? 27 : 0;
+    const hz = belt ? input.rpm * belt / 60 : 470 + input.boost * (kind === 2 ? 1350 : 2300);
+    a.rotor.frequency.setTargetAtTime(hz, time, belt ? .012 : .075);
+    a.volume.gain.setTargetAtTime(kind ? input.boost * (belt ? .045 : .025) : 0, time, .03);
+  }
+
   // The foot comes off, or a higher gear goes in: the turbine and the bangs, from the last slot of the bank.
   let armed = false;
   let shifted = 0;
@@ -174,7 +208,7 @@ function sampledEngine(
     extra?.source.stop(time + ease * 6);
     extra = undefined;
   }
-  function extras({ car, bank, output }: FallbackRack, { throttle, boost, shift, limiter }: EngineInput, time: number) {
+  function extras({ car, bank, output, tuning }: FallbackRack, { throttle, boost, shift, limiter }: EngineInput, time: number) {
     const lifted = armed && throttle < 0.3 && !shift && !limiter;
     const changed = shift > 0 && shift !== shifted;
     if (throttle > 0.6) armed = true;
@@ -187,14 +221,15 @@ function sampledEngine(
     letGo(time, 0.01);
     const source = ctx.createBufferSource();
     const level = ctx.createGain();
-    source.buffer = bank;
+    const lift = lifted ? tuning?.lift : undefined;
+    source.buffer = lift ?? bank;
     level.gain.value = voice.turbos ? Math.min(1, 0.25 + boost) : 1;
     source.connect(level).connect(output);
     source.onended = () => level.disconnect();
-    source.start(time, fallbackLift * fallbackStride + fallbackLead + brap, fallbackDuration - brap);
+    if (lift) source.start(time); else source.start(time, fallbackLift * fallbackStride + fallbackLead + brap, fallbackDuration - brap);
     extra = { source, output: level };
     if (changed) letGo(time + (brap ? 0.17 : 0.09), 0.03);
-    if (changed ? voice.crack && !voice.turbos : voice.pops || voice.antilag) engine.onBang?.(0.6);
+    if (changed ? voice.crack && !voice.turbos : lift ? (tuning!.note & 32) || voice.pops : voice.pops || voice.antilag) engine.onBang?.(0.6);
   }
 
   const engine: Engine = {
@@ -220,7 +255,7 @@ function sampledEngine(
     update(input, time) {
       if (!rack) return;
       const { rpms, voices } = rack, { electric } = CAR_SPEC[rack.car];
-      if (!electric) extras(rack, input, time);
+      if (!electric) { accessory(rack,input,time); extras(rack,input,time); }
       let hi = 1;
       while (hi < rpms.length - 1 && input.rpm > rpms[hi]) hi++;
       const lo = hi - 1;
@@ -293,7 +328,7 @@ export async function createEngine(
         ready: () => ready,
         update(input, time) {
           for (let i = 0; i < params.length; i++) {
-            const value = input[parameters[i]];
+            const value = input[parameters[i]] ?? 0;
             if (Math.abs(value - previous[i]) < paramSteps[i]) continue;
             params[i].setValueAtTime(value, time);
             previous[i] = value;

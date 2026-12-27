@@ -1,7 +1,7 @@
 // The small displays beside the steering wheel: what they say, and whether the shader draws it exactly where the picture of the dials has its painted figures.
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CARS, limitOf, type CarId } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, limitOf, type CarId } from '../../src/contracts.ts';
 import { ROAD, type Road } from '../../src/sim/road.ts';
 import { redPlaces, TRIPS, TRIP_GLSL, tripPlaces, tripRolls, tripSays } from '../../src/gfx/trip.ts';
 
@@ -13,6 +13,8 @@ test('behind the start line and behind the finish nothing runs backwards, and a 
   expect(tripSays('way', 4, -40, 5000, 0)).toBe(0); expect(tripSays('left', 5, -40, 5000, 0)).toBe(500); expect(tripSays('left', 5, 5120, 5000, 0)).toBe(0); expect(tripSays('way', 4, NaN, 0, 0)).toBe(0); expect(tripSays('way', 4, 1e7, 0, 0)).toBe(9999);
 });
 test('drums turn all the time, in tenths of a kilometre, and never backwards past the start', () => {
+  expect(tripRolls('life', 5, 1935, 10_001_234)).toBeCloseTo(12.34, 6);
+  expect(tripRolls('way', 5, 1935, 10_001_234)).toBeCloseTo(19.35, 6);
   expect(tripRolls('way', 5, 1935)).toBeCloseTo(19.35, 6); expect(tripRolls('life', 5, 1935)).toBeCloseTo(1267.35, 6); expect(tripRolls('way', 5, -20)).toBe(0); expect(tripRolls('way', 5, NaN)).toBe(0); expect(tripRolls('way', 5, 1e9)).toBeLessThan(1e5);
 });
 test('every figure fits into its place on the picture, and the two rows keep apart', () => {
@@ -39,16 +41,18 @@ test.skipIf(!Bun.which('magick'))('the figures for the drums lie in their ten fi
   }
 });
 test('the red of the rev counter: as it is painted, or from where a real engine stops', () => {
-  for (const id of CARS) { for (const n of [limitOf(id), Infinity]) expect(redPlaces(id, n, 9000, 5).some(Boolean), id).toBe(false); }
+  for (const id of ALL_CARS) { for (const n of [limitOf(id), Infinity]) expect(redPlaces(id, n, 9000, 5).some(Boolean), id).toBe(false); }
   [6.6, 7.8, 9, 5].forEach((x, i) => expect(redPlaces('teatime', 6600, 9000, 5)[i]).toBeCloseTo(x, 5)); expect(redPlaces('teatime', 6600, 9000, -1)[0]).toBe(0); expect(redPlaces('twostep', 100, 9000, 5)[0]).toBe(0);
-  expect(CARS.filter(id => redPlaces(id, limitOf(id, true), 9000, 5)[0])).toEqual(['vesper', 'tarn', 'trophee', 'lama', 'dado', 'fubuki', 'bogey', 'errand', 'dripper', 'teatime']);
+  expect(ALL_CARS.filter(id => redPlaces(id, limitOf(id, true), 9000, 5)[0])).toEqual(['vesper', 'tarn', 'trophee', 'lama', 'dado', 'fubuki', 'bogey', 'errand', 'dripper', 'teatime']);
 });
 test.skipIf(!Bun.which('magick'))('there is red paint on the picture wherever the shader takes it from, and marks a thousand further on are the same marks', () => {
-  for (const id of CARS.filter(c => existsSync(`assets/car/${c}/tex/materials.json`))) /* the others have no dials of their own yet */ for (const limit of [limitOf(id, true), (ROAD as Partial<Record<CarId, Road>>)[id]?.limit ?? Infinity]) {
+  for (const id of ALL_CARS.filter(c => existsSync(`assets/car/${c}/tex/materials.json`))) /* the others have no dials of their own yet */ for (const limit of [limitOf(id, true), (ROAD as Partial<Record<CarId, Road>>)[id]?.limit ?? Infinity]) {
     const scale = JSON.parse(readFileSync(`assets/car/${id}/tex/materials.json`, 'utf8')).needles.needle_rpm, top = scale.full_value ?? scale.maximum, [from = 0, to = 0, end = 0, , cx = 0, cy = 0, R = 0, sweep = 0] = redPlaces(id, limit, top, 1); if (!from) continue;
     const file = ['png', 'jpg', 'webp'].map(e => `assets/car/${id}/tex/dash_col.${e}`).find(f => existsSync(f))!, on = to + 1 > end ? 0.25 : 1, spots: number[] = []; for (let v = from + 0.02; v < to - 0.02; v += 0.05) spots.push(v + Math.ceil((to - v) / on) * on);
     const px = (v: number, r: number) => { const a = (v / end - 0.5) * sweep, at = `${Math.round(cx + R * r * Math.sin(a))},${Math.round(cy - R * r * Math.cos(a))}`; return `%[fx:int(255*p{${at}}.r)],%[fx:int(255*p{${at}}.g)]`; };
-    const got = Bun.spawnSync(['magick', file, '-format', spots.map(v => px(v, 0.92)).join(' '), 'info:']).stdout.toString().trim().split(' ').map(s => s.split(',').map(Number));
+    // rxpaint.dial draws a dark major tick up to .935 on top of the band, which runs to .95.
+    const band = CAR_SPEC[id].cross ? 0.94 : 0.92;
+    const got = Bun.spawnSync(['magick', file, '-format', spots.map(v => px(v, band)).join(' '), 'info:']).stdout.toString().trim().split(' ').map(s => s.split(',').map(Number));
     expect(got.length, id).toBe(spots.length); got.forEach(([r, g], i) => { expect(spots[i]!, id).toBeLessThan(end + 0.001); expect(r! > 140 && g! < 90, `${id} at ${spots[i]!.toFixed(2)}: ${r},${g}`).toBe(true); });
   }
 }, 60000); // it reads the dials of every car, one after the other

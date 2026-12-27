@@ -1,11 +1,12 @@
 /** The Crest & District Advertiser: cars for sale, a ring in red pencil round the one that is being thought about, and its owner on the telephone. */
 import { lineOf } from '../../shared/privateer/cars.ts';
 import { FAULT, WEAR_WORD } from '../../shared/privateer/faults.ts';
-import { feelOf, ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
+import { mileage, feelOf, ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
 import { colourOf } from '../../shared/privateer/paint.ts';
 import { lookFee, type Ad } from '../../shared/privateer/paper.ts';
 import { GROUP, groupOf } from '../../shared/privateer/parts.ts';
 import { SYSTEM, standard } from '../../shared/privateer/tech.ts';
+import { firstBill } from './desk.ts';
 import type { PromptDef } from '../core.ts';
 import { add, clear, h, s, toggle } from '../dom.ts';
 import type { NavInput } from '../types.ts';
@@ -21,12 +22,22 @@ export class PaperPage implements Page {
   constructor(private sh: Shell) { this.buttons = new Buttons(sh.ctx); this.slip.append(this.body, this.buttons.el); this.el = h('div', 'pv-page pv-paperpage', this.sheet, this.slip); }
   private get ad(): Ad | undefined { return this.sh.book.ads[this.index]; }
 
-  enter(): void { const { book } = this.sh; if (this.index >= book.ads.length) this.index = 0; if (this.said?.week !== book.week) this.said = null; if (this.week !== book.week) { this.week = book.week; const own = book.motors.some(m => !lineOf(m.id).humble), i = book.ads.findIndex(a => a.ask <= book.money && (own || !book.motors.length || !lineOf(a.motor.id).humble)); this.index = Math.max(0, i); } this.bid = null; this.buttons.focus(false); this.print(); this.focus(this.index, false); }
+  enter(): void {
+    const { book } = this.sh;
+    if (this.said?.week !== book.week) this.said = null;
+    if (!book.motors.length || !this.ad || this.week !== book.week) {
+      const own = book.motors.some(m => !lineOf(m.id).humble);
+      const live = book.ads.filter(a => !a.gone);
+      const first = !book.motors.length ? live.sort((a,b) => a.ask - b.ask)[0] : live.find(a => a.ask <= book.money && (own || !lineOf(a.motor.id).humble));
+      this.index = Math.max(0, book.ads.indexOf(first ?? live[0]));
+    }
+    this.week = book.week; this.bid = null; this.buttons.focus(false); this.print(); this.focus(this.index, false);
+  }
   leave(): void { clearTimeout(this.timer); }
   get deep(): boolean { return this.bid !== null || this.buttons.live; }
   private print(): void {
     const { book, ctx } = this.sh, top = this.sheet.scrollTop; clear(this.sheet); this.els = book.ads.map((ad, i) => {
-      const m = ad.motor, el = h('div', 'ad' + (ad.gone ? ' gone' : ''), h('h4', '', `${nameOf(m.id)}`), h('div', 'facts', `${m.year}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`), h('p', '', ad.lines.join(' ')), h('div', 'foot', h('span', '', ad.owner), h('b', '', pounds(ad.ask))), ad.gone ? h('div', 'stamp', ad.gone === 'sold' ? 'Sold' : 'Rang off') : null, ring(i % 4));
+      const m = ad.motor, el = h('div', 'ad' + (ad.gone ? ' gone' : ''), h('h4', '', `${nameOf(m.id)}`), h('div', 'facts', `${m.year}, ${colourOf(m.paint)}, ${mileage(m, ctx.settings().units)}`), h('p', '', ad.lines.join(' ')), h('div', 'foot', h('span', '', ad.owner), h('b', '', pounds(ad.ask))), ad.gone ? h('div', 'stamp', ad.gone === 'sold' ? 'Sold' : 'Rang off') : null, ring(i % 4));
       el.addEventListener('click', () => { if (this.index !== i) ctx.host.sound('move'); this.focus(i, false); }); return el;
     });
     add(this.sheet, [h('div', 'mast', h('small', '', `No. ${1186 + book.week}`), h('b', '', 'The Crest & District Advertiser'), h('small', '', 'Saturday, 20p')), h('div', 'news', book.news || NEWS[book.week % NEWS.length]!), h('div', 'ads', ...this.els),
@@ -34,17 +45,24 @@ export class PaperPage implements Page {
   }
   private focus(i: number, sound = true): void {
     const n = this.els.length; if (!n) return; i = Math.max(0, Math.min(n - 1, i)); if (i !== this.index) { this.bid = null; if (sound) this.sh.ctx.host.sound('move'); } this.index = i; this.els.forEach((e, k) => toggle(e, 'is-focus', k === i)); this.buttons.focus(false); this.write();
-    const el = this.els[i]!, box = this.sheet, top = el.offsetTop, low = top + el.offsetHeight; if (i < 2) box.scrollTop = 0; else if (top < box.scrollTop) box.scrollTop = top - 12; else if (low > box.scrollTop + box.clientHeight) box.scrollTop = i >= n - 2 ? box.scrollHeight : low - box.clientHeight + 12;
+    // The adverts are measured from the grid below the headline. Leave the parts box in view on the last row if it fits.
+    const el = this.els[i]!, box = this.sheet, top = (el.parentNode as HTMLElement).offsetTop + el.offsetTop;
+    const last = Math.floor(i / 2) === Math.floor((n - 1) / 2), want = i < 2 ? 0 : last ? box.scrollHeight : box.scrollTop;
+    box.scrollTop = Math.max(0, Math.min(top - 6, Math.max(want, top + el.offsetHeight + 6 - box.clientHeight)));
     clearTimeout(this.timer); this.timer = window.setTimeout(() => { const ad = this.ad; this.sh.show(ad && ad.gone !== 'sold' ? ad.motor : null); }, 380);
   }
   /** what is known about the car, and what can be done */
   private write(): void {
-    const { sh, sh: { book } } = this, ad = this.ad!, m = ad.motor, i = this.index, bad = troubles(m).filter(f => m.known.includes(f)), has = standard(m.id, m.year), quote = this.said?.week === book.week && this.said.ad === i ? this.said.text : '', fee = lookFee(ad.ask), shut = book.shut(i); clear(this.body);
-    add(this.body, [title(`${m.year} ${nameOf(m.id)}`, ad.gone === 'sold' ? 'Yours now' : `${ad.owner} wants ${pounds(ad.ask)}`), quote ? h('p', 'quote', `\u201c${quote}\u201d`) : null]);
+    const { sh, sh: { book } } = this, ad = this.ad!, m = ad.motor, i = this.index, bad = troubles(m).filter(f => m.known.includes(f)), has = standard(m.id, m.year), quote = this.said?.week === book.week && this.said.ad === i ? this.said.text : '', fee = lookFee(ad.ask), shut = book.shut(i), yours = book.motors.some(q => q.since === book.week && q.id === m.id && q.year === m.year && q.paid === ad.ask), reserve = firstBill(book); clear(this.body);
+    add(this.body, [title(`${m.year} ${nameOf(m.id)}`, ad.gone === 'sold' ? yours ? 'Yours now' : 'Sold' : `${ad.owner} wants ${pounds(ad.ask)}`), quote ? h('p', 'quote', `\u201c${quote}\u201d`) : null]);
     if (this.bid !== null) { add(this.body, [h('div', 'bid', this.arrow(-1), h('b', '', pounds(this.bid)), this.arrow(1)), say('One offer. After that the price stands, or the line is dead.')]); this.buttons.set([{ label: 'Say it', act: () => this.offer() }, { label: 'Better not', act: () => { this.bid = null; this.write(); this.buttons.focus(true); sh.changed(); } }]); return; }
-    if (ad.gone === 'sold') add(this.body, [say('It stands in your garage now. It has already left a mark on the floor.')]);
+    if (ad.gone === 'sold') add(this.body, [say(!yours ? 'Sold earlier this week.' : reserve ? 'The garage has the job card. The examiner is under Licences.' : 'It stands in your garage now. It has already left a mark on the floor.')]);
     else if (ad.gone) add(this.body, [say('Rang off. There will be another paper next Saturday.')]);
     else {
+      if (!book.motors.length && !shut) {
+        const left = book.money - ad.ask;
+        add(this.body, [say(`${pounds(left)} left.` + (reserve ? ` Keep ${pounds(reserve)} for tests and entry.` : ''), left < reserve ? 'warning' : 'sumline')]);
+      }
       add(this.body, [ad.seen ? (bad.length ? h('div', 'jobs', ...bad.map(f => h('div', '', h('span', '', FAULT[f].name), h('i', '', WEAR_WORD(ill(m, f))), h('b', '', pounds(book.price(m, f))), h('small', '', feelOf(m, f))))) : say('Looked underneath with a torch. Nothing. Really nothing.')) : say(lineOf(m.id).humble ? 'Nobody has looked underneath. The words are all there is to go by.' : 'Nobody has looked underneath. At this price somebody should.'),
         ad.seen && bad.length ? say(`${pounds(bad.reduce((n, f) => n + book.price(m, f), 0))} to put all of it right.`, 'sumline') : null, has.length ? say(`Came with ${has.map(x => SYSTEM[x].short).join(', ')}.`, 'dim') : say('No electronics. It does what it is told.', 'dim')]);
     }

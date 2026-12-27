@@ -1,6 +1,16 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
-import { alike, enough, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+import type { Node } from '../../src/gfx/glb.ts';
+import { alike, carLayers, enough, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+
+test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
+  const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
+  const [paint, cloth, metal, glove] = ['paint', 'suit', 'metal', 'leather'].map(part);
+  const node = (name: string, parts: Node['parts']): Node => ({ name, parts, translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1 });
+  carLayers([node('body', [paint, cloth, metal]), node('hands.001', [glove])], ['suit']);
+  expect(paint).toEqual(part('paint')); expect(cloth.uv).toEqual(paint.uv); expect(glove.uv).toEqual(paint.uv);
+  expect(metal.uv).toBeNull(); expect(metal.color).toEqual(Uint8Array.of(115, 72, 0, 255));
+});
 
 const picture = (kind: string, w: number, h: number, of: (x: number, y: number) => [number, number, number]) => { const rgb = new Uint8Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb.set(of(x, y), (y * w + x) * 3); return { kind, w, h, rgb }; };
 /** what the shader in gfx/folded.ts does, for whole points */
