@@ -22,7 +22,7 @@ export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: 
         ctx = new AudioContext({ latencyHint: 'interactive' });
         const resume = ctx.resume();
         mixer = new RallyAudio(ctx, library);
-        mixer.setCar(car, real, engine); mixer.setHorn(horn); mixer.mate = mate;
+        mixer.mate = mate; mixer.setCar(car, real, engine); mixer.setHorn(horn);
         if (volumes) mixer.setVolumes(volumes);
         const visibility = () => mixer?.setHidden(document.hidden);
         if (typeof document !== 'undefined') {

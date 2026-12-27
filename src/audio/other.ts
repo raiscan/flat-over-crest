@@ -78,11 +78,11 @@ export class OtherCar {
     this.heard = time;
     const { car, id } = other, { camera } = frame;
     const voice = voiceOf(id, other.engine);
-    if (voice !== this.car) {
+    if (voice !== this.car || id === 'piggyback' && this.shed?.mate !== (other.mate ?? 'rory')) {
       this.shed?.retire(time);
-      this.shed = inShed(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills) : undefined;
-      this.car = voice; this.engine?.setCar(voice, time);
+      this.shed = inShed(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate) : undefined;
     }
+    if (voice !== this.car) { this.car = voice; this.engine?.setCar(voice, time); }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';
     const dx = car.pos[0] - camera.pos[0], dy = car.pos[1] - camera.pos[1], dz = car.pos[2] - camera.pos[2], distance = Math.hypot(dx, dy, dz);
     // A camera on a boom swings about behind our car; the ear rides with the car, or the note would waver in every bend.
