@@ -177,7 +177,7 @@ export function act(): Act {
       else if (name === 'crew_driver_boot_L' || name === 'crew_driver_boot_R') p = boots[+(name === 'crew_driver_boot_R')];
       else if (inside && name !== 'crew_driver_shin_L' && !name.startsWith('crew_driver_sleeve') && !name.startsWith('crew_pig_shin') && !(visor && name.startsWith('crew_pig_sleeve'))) return null;
       else if (name === 'notes' || name === 'cord') p = name === 'notes' || tether > .65 ? book : null;
-      else if (name.startsWith('wing_')) p = spread < .67 ? null : wing.get(name);
+      else if (name.startsWith('wing_')) p = f.spread < .67 ? null : wing.get(name);
       else p = driver.pose(name) ?? pig.pose(name);
       if (!p || !off || inside) return p;
       offset(loose.at, origin, upright.q, p.at[0], p.at[1], p.at[2]); turn(loose.q, upright.q, p.q);
