@@ -30,6 +30,18 @@ test('a push asked for before the flag counts once, however long the button stay
   expect(v.state.shed![3]).toBeLessThan(0);
 });
 
+test('the runner cannot overrule the brakes at either speed', () => {
+  for (const speed of [4,19]) {
+    const stop = (aero: boolean) => {
+      const v = fixture(Surface.Tarmac).vehicle('sidekick');
+      v.setAids(LEVELS.strong); v.place(12,0,true,speed);
+      run(v,44,{ ...gas(0,0,.25), aero });
+      return v.state.speed;
+    };
+    expect(stop(true)).toBeCloseTo(stop(false),1);
+  }
+});
+
 test('the chair flies in a left, the passenger goes across the saddle in a right', () => {
   const v = fixture(Surface.Tarmac).vehicle('sidekick'), c = v.state;
   v.setAids(LEVELS.strong);
