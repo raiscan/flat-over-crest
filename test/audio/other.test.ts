@@ -193,6 +193,31 @@ test('changing passenger can be heard at once on the same board in the garage', 
   mixer.mate = 'rory'; tryHorn(); expect(nodes.Oscillator).toHaveLength(1);
 });
 
+test('the garage only prepares the passenger who stayed and reuses the flight loop on every tap', async () => {
+  const { ctx, library } = await scene();
+  let time = 0, serial = 0, buffers = 0;
+  const mixer = new RallyAudio(ctx, library, () => time), make = ctx.createBuffer.bind(ctx);
+  ctx.createBuffer = (...args) => { buffers++; return make(...args); };
+  const jobs = new Map<number, IdleRequestCallback>(), { requestIdleCallback, cancelIdleCallback } = globalThis;
+  globalThis.requestIdleCallback = job => { jobs.set(++serial, job); return serial; };
+  globalThis.cancelIdleCallback = id => { jobs.delete(id); };
+  try {
+    mixer.mate = 'gran'; mixer.setCar('piggyback');
+    mixer.mate = 'veikko';
+    expect(jobs.size).toBe(1);
+    const before = buffers, count = 4 * 5; // four each for the horn, launch, landing, fall and climb back on
+    for (const [id, job] of jobs) {
+      jobs.delete(id); job({} as IdleDeadline);
+      expect(serial).toBeLessThanOrEqual(count + 1); // the hen had one job, cancelled
+    }
+    expect(buffers - before).toBe(count);
+    for (let i = 0; i < 5; i++) { time += 1; mixer.honk('own'); }
+    expect(buffers - before).toBe(count);
+  } finally {
+    globalThis.requestIdleCallback = requestIdleCallback; globalThis.cancelIdleCallback = cancelIdleCallback;
+  }
+});
+
 test('the other board brings its own passenger and a film supplies the horn only once', async () => {
   const { other, rival, frame, events, nodes } = await scene();
   rival.id = 'piggyback'; frame.camera.mode = 'replay';

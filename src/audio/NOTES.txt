@@ -43,7 +43,10 @@ The shed (shed.ts, tricks.ts, foley.ts)
 - The roadside van, the crowd with the pizza and the fish stay put while the listener moves. Fish use the launch and drag of
   gfx/shed/fishtank.ts. The mixer knows only the ground height at the tank, so on a slope the slap can be a little early or late.
 - Every ring and puff is made at 24 kHz outside the worklet. Each machine prepares its four takes in idle time as soon as it is chosen.
-  They are shared, even in a race. No recording to make or fetch for a new noise. Browsers without worklets borrow an existing engine bank.
+  The loose parts are shared, even in a race. Browsers without worklets borrow an existing engine bank.
+- On the Piggyback, mate decides who sounds the horn. Rory keeps the pig in horn.ts and foley.ts. For the others, onesies.ts
+  shapes each puff with two moving mouth resonances. Each board prepares just its own passenger. Changing the passenger
+  cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
 
 Delivered
 - Road and place beds, driving and interface effects, menu and results music.

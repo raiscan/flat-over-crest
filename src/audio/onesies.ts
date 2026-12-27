@@ -16,6 +16,7 @@ export class Passenger {
   constructor(private readonly ctx: BaseAudioContext, private readonly who: Mate) {}
 
   get(action: Action, take: number) {
+    if (action === 'flap') take = 0; // In the garage we hear one turn of the same loop used on the road.
     const row = this.bank[action] ??= [];
     if (row[take]) return row[take];
     const a = costume(this.who, action, take), buffer = this.ctx.createBuffer(1, a.length, RATE);
@@ -222,21 +223,26 @@ export function costume(who: Mate, what: Action, take: number): Float32Array {
   }
 
   if (loop) {
-    // The cloth stays in motion exactly as long as the pose on the tape. Only three of them actually beat their wings.
-    const beats = who === 'gran' ? 9 : who === 'gravel' ? 5 : who === 'dai' ? 24 : 0;
-    for (let i = 0; i < (beats || 9); i++) {
-      const t = i / (beats || 9);
-      if (beats) {
-        air(t, 155, 2220, .21 / beats, .58, .042 / beats); ring(t, 124 * k, .2 / beats, .112, 219);
-      } else air(t, 143, 1380, .061, .29, .02);
+    // Round the wingbeats to whole cycles per second. The dragon's little wings hum both ways.
+    const beats = who === 'gran' ? 8 : who === 'gravel' ? 5 : who === 'dai' ? 13 : 0;
+    const sweeps = who === 'dai' ? 2 * beats : beats;
+    if (sweeps) {
+      for (let i = 0; i < sweeps; i++) {
+        const t = i / sweeps;
+        air(t, 155, 2220, .21 / sweeps, .58, .042 / sweeps); ring(t, 124 * k, .2 / sweeps, .112, 219);
+      }
+    } else {
+      // A whole rug in the wind, down to a strip of felt.
+      const hz = who === 'hamish' || who === 'nigel' ? 710 : who === 'isla' || who === 'monty' ? 2620 : 1380;
+      for (let i = 0; i < 9; i++) air(i / 9, 143, hz, .061, .29, .02);
     }
     if (who === 'dai') {
       for (let i = 0; i < RATE; i++) {
-        const t = tau * i / RATE, p = 182 * t + .31 * Math.sin(t * 24);
-        out[i] += (.095 * Math.sin(p) + .048 * Math.sin(2 * p)) * (.78 + .22 * Math.sin(t * 12));
+        const t = tau * i / RATE, p = 182 * t + .31 * Math.sin(t * sweeps);
+        out[i] += (.095 * Math.sin(p) + .048 * Math.sin(2 * p)) * (.78 + .22 * Math.sin(t * beats));
       }
     }
-    if (who === 'veikko') for (const t of [0, .107, .338, .53, .629, .851]) bells(t, .129);
+    if (who === 'veikko') for (let i = 0; i < 5; i++) bells(.2 * i + .023 * rand(), .129);
     if (who === 'arthur') cup(.41, .045);
     if (who === 'gran') { click(.173, .068); click(.641, .083); }
   }
