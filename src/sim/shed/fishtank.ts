@@ -2,6 +2,7 @@
 import type { Antics } from './index';
 import type { Changes, Tuning } from '../tuning';
 import { clamp, lerp, saturate } from '../../shared/mathx';
+import { height, mouth, reload } from '../../shared/fishtank';
 import { dcos, dsin } from '../../stage/dmath';
 
 export const changes: Changes = {
@@ -22,7 +23,7 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
   // Still breakable, still just once. A bale costs about as much speed as its share of the weight.
   Object.assign(crash, { postLoss: .006, bushLoss: .003, baleLoss: .028, fenceLoss: .003, poleLoss: .001, spin: .11, trip: .08 });
   let down = false, pending = 0, next = 0, age = 5, slew = 0, aim = 0;
-  const reload = 2.5, kick = 7.7;
+  const kick = 7.7;
   return {
     reset(car) {
       // Readiness, turret bearing, fish fired and time on this stretch of road. The wheel angles carry the two belt lengths.
@@ -62,9 +63,9 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
         b.nose += c.pitchInertia * (back ? 1 : -1) * (b.grounded ? 1.85 : .52) / dt;
         for (let i = 0; i < 4; i++) wheels[i].spinRate += impulse / c.radius;
         // The muzzle is above the deck and the turret is a little behind the middle.
-        const z = .38 + (back ? 2.88 : -2.88), y = 2.048, d = z * dcos(b.pitch) + y * dsin(b.pitch), p = car.pos;
+        const z = mouth(back), y = height * dcos(b.roll), x = -height * dsin(b.roll), d = z * dcos(b.pitch) + y * dsin(b.pitch), p = car.pos;
         events.push({ type: 'trick', what: 'fire', size: back ? 1 : .8,
-          pos: [p[0] + dsin(b.yaw) * d, p[1] + y * dcos(b.pitch) - z * dsin(b.pitch), p[2] + dcos(b.yaw) * d] });
+          pos: [p[0] + dsin(b.yaw) * d + dcos(b.yaw) * x, p[1] + y * dcos(b.pitch) - z * dsin(b.pitch), p[2] + dcos(b.yaw) * d - dsin(b.yaw) * x] });
         age = s[0] = 0; s[2]++; pending = next; next = 0;
       }
       // Each link goes as far as that side of the hull went, including the outside of a pivot turn.

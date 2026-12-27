@@ -7,7 +7,8 @@
  *
  * All forces are per kilogram: a piece only ever meets things that are far heavier than itself (the car, the ground, a tree), so its own weight does not matter.
  */
-import { CAR_SPEC, Hit, Surface, type CarId, type ColliderData, type Ground, type GroundHit, type Reel, type Thud, type VehicleState } from '../contracts.ts';
+import { CAR_SPEC, Hit, Surface, type CarId, type ColliderData, type Ground, type GroundHit, type Reel, type Thud, type Vec3, type VehicleState } from '../contracts.ts';
+import { caught, muzzle } from '../shared/fishtank.ts';
 import { hash01 } from '../shared/rng.ts';
 import { clamp } from '../shared/mathx.ts';
 import type { PropInstance } from './props/layout.ts';
@@ -147,6 +148,7 @@ export class Strip {
 /** A car as something hard that moves: a body and a cabin, each a few planes (normal, distance, 1 = one can be pushed out through it) in the car's own axes: x right, y up, z back. */
 export class Ram {
   on = false; id: CarId | null = null; x = 0; y = 0; z = 0; readonly m = new Float64Array(9); vx = 0; vy = 0; vz = 0; yaw = 0; sin = 0; cos = 1; end = 1; radius = 0.9; w = 0.9; h = 1.4; l = 2; reach = 2.6; hulls: Float64Array[] = [];
+  shots = 0; fire = false; readonly gust: Vec3 = [0, 0, 0];
   private readonly from = [0, 0, 0, 0, 0, 0, 1]; private known = false;
 
   private size(id: CarId) {
@@ -159,6 +161,9 @@ export class Ram {
   }
   /** where it is a share t of the way from the last picture to this one */
   set(car: VehicleState, id: CarId, t: number) {
+    const load = id === 'fishtank' && car.shed, n = load ? Math.floor(load[2] + .001) : 0;
+    this.fire = !!load && n > this.shots && load[0] < .08; this.shots = n;
+    if (this.fire) muzzle(car, this.gust);
     this.size(id); this.on = true; const f = this.from, p = car.pos, q = car.quat, far = !this.known || Math.abs(p[0] - f[0]) + Math.abs(p[2] - f[2]) > 9; if (far) t = 1; // put somewhere else
     const s = f[3] * q[0] + f[4] * q[1] + f[5] * q[2] + f[6] * q[3] < 0 ? -1 : 1, mix = (a: number, b: number) => a + (b - a) * t; let x = mix(f[3] * s, q[0]), y = mix(f[4] * s, q[1]), z = mix(f[5] * s, q[2]), w = mix(f[6] * s, q[3]); const l = 1 / Math.sqrt(x * x + y * y + z * z + w * w); x *= l; y *= l; z *= l; w *= l;
     this.x = mix(f[0], p[0]); this.y = mix(f[1], p[1]); this.z = mix(f[2], p[2]); this.vx = car.vel[0]; this.vy = car.vel[1]; this.vz = car.vel[2]; this.yaw = car.angVel[1]; const m = this.m;
@@ -209,6 +214,7 @@ export class Loose {
 
   /** everything stands again */
   reset() {
+    this.mine.shots = this.theirs.shots = 0;
     for (const t of this.things) { if (t.gone || t.lean) this.hands.hide(t.id, false); t.gone = false; t.lean = null; t.after = 0; }
     for (const [id, a] of this.arches) { if (a.on) { a.feet.fill(0); this.hands.sway(id, a.feet); } a.rate.fill(0); a.on = false; }
     this.spare.push(...this.bodies); this.bodies.length = this.strips.length = 0; this.awake = this.left = this.time = 0; this.touched = false; this.tick = -1; this.reel = null;
@@ -260,7 +266,26 @@ export class Loose {
     this.awake = awake;
   }
 
+  private gust: Ram | undefined;
+  private blow(c: Ram) {
+    const a = c.gust, cell = this.near.get(at(a[0], a[2], CELL)); if (!cell) return;
+    const wind = this.gust ??= new Ram(), back = (a[0] - c.x) * c.sin + (a[2] - c.z) * c.cos > 0;
+    wind.vx = c.sin * (back ? 10 : -10); wind.vz = c.cos * (back ? 10 : -10);
+    for (const t of cell) {
+      if (t.gone || t.kind !== 'bay' && t.kind !== 'post') continue;
+      const x = t.half * t.cos, z = -t.half * t.sin, k = caught(a, t.x - x, t.z - z, 2 * x, 2 * z, t.top);
+      if (k < 0) continue;
+      const first = this.bodies.length;
+      this.knock(t, wind, k);
+      for (let i = first; i < this.bodies.length; i++) {
+        const b = this.bodies[i]; if (b.shape.still) continue;
+        b.vx += wind.vx * .36; b.vz += wind.vz * .36; b.vy += 1.5;
+      }
+    }
+  }
+
   private touch(c: Ram) {
+    if (c.fire) this.blow(c);
     const cell = this.near.get(at(c.x, c.z, CELL)); if (!cell) return;
     for (const t of cell) {
       if (t.gone || c.y + BELLY > t.top || t.after > this.time) continue; const dx = 2 * t.half * t.cos, dz = -2 * t.half * t.sin, x0 = t.x - dx / 2, z0 = t.z - dz / 2, inv = 1 / (dx * dx + dz * dz || 1);

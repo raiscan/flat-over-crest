@@ -55,3 +55,28 @@ test('a row of straw bales barely slows it, a tree still stops it', () => {
   expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Bale)).toHaveLength(3); expect(v.state.speed).toBeGreaterThan(17);
   run(v, 60, gas(), events); expect(v.state.s).toBeLessThan(14); expect(v.state.speed).toBeLessThan(1);
 });
+
+test('the wind takes just the fence at the right end and leaves a clear way through it', () => {
+  const f = fixture(), events: SimEvent[] = [];
+  f.stage.colliders.segments = new Float32Array([-2, 4, 2, 4, .06, .8, Hit.Fence, -2, -4, 2, -4, .06, .8, Hit.Fence]);
+  const v = f.vehicle('fishtank');
+  v.place(0); run(v, 30, fire, events);
+  const hits = () => events.filter((e): e is Extract<SimEvent, { type: 'impact' }> => e.type === 'impact' && e.kind === Hit.Fence);
+  expect(hits()).toHaveLength(1); expect(hits()[0].pos[2]).toBeCloseTo(4);
+  events.length = 0; v.place(0); run(v, 1, { ...fire, brake: 1 }, events);
+  expect(hits()).toHaveLength(1); expect(hits()[0].pos[2]).toBeCloseTo(-4);
+  run(v, 150, gas(), events); expect(v.state.s).toBeGreaterThan(8); expect(hits()).toHaveLength(1);
+});
+
+test('a sofa rides up the sloping nose and the tank carries on', () => {
+  const f = fixture(), tank = f.vehicle('fishtank'), sofa = f.vehicle('potato'), events: SimEvent[] = [];
+  tank.place(0, 0, true, 22); sofa.place(7);
+  let flight = 0;
+  for (let i = 0; i < 48; i++) {
+    tank.meet(sofa.state, 'potato', dt, 0, sofa.mass); sofa.meet(tank.state, 'fishtank', dt, 0, tank.mass);
+    tank.step(dt, gas(), events); sofa.step(dt, gas(0), events);
+    flight = Math.max(flight, sofa.state.airTime);
+  }
+  expect(flight).toBeGreaterThan(.2); expect(sofa.state.speed).toBeGreaterThan(16); expect(tank.state.speed).toBeGreaterThan(18);
+  run(sofa, 100, gas(0)); expect(sofa.state.airTime).toBe(0); expect(sofa.state.upsideDown).toBe(false);
+});
