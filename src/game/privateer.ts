@@ -86,6 +86,8 @@ export function readMotor(x: unknown): Motor | null {
   const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e6, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s)), set: {},
     paint: { primary: hex(p.primary, '#8a6a45'), secondary: hex(p.secondary, '#8a6a45'), accent: hex(p.accent, '#8a6a45') },
     fit: readFit(f) };
+  // No receipts in an old book. Never cut an existing offer back to the purchase price.
+  if (num(k.outlay, m.paid || 1, 1e9, 0)) m.outlay = Math.round(k.outlay as number);
   const kit = readKit(id, obj(k.kit)), knobs = readKnobs(obj(k.knobs));
   if (Object.keys(kit).length) m.kit = kit;
   if (Object.keys(knobs).length) m.knobs = knobs;
@@ -183,7 +185,9 @@ export class Privateer {
   /** only for the page where new things are tried first (`lend` in purse.ts): one can look at dear cars and parts without weeks of work */
   tin(sum = 5000): void { this.book('Another biscuit tin, a bigger one. Somebody is testing.', sum); this.save(); }
   /** every penny comes through here */
-  private book(what: string, sum: number, to?: Purpose): void { this.money += sum; if (to) this.sums[to] = (this.sums[to] ?? 0) + sum; this.diary.push({ week: this.week, text: what, sum, left: this.money }); if (this.diary.length > PAGE) this.diary.shift(); }
+  private book(what: string, sum: number, to?: Purpose, car?: Motor): void {
+    if (car?.outlay !== undefined) car.outlay -= sum;
+    this.money += sum; if (to) this.sums[to] = (this.sums[to] ?? 0) + sum; this.diary.push({ week: this.week, text: what, sum, left: this.money }); if (this.diary.length > PAGE) this.diary.shift(); }
   /** Only what has been driven to its end takes a week. If giving up did, somebody would turn the weeks like pages until the right car is in the paper */
   private turn(): void {
     if (this.request && !this.due(this.request)) this.request = undefined;
@@ -304,6 +308,7 @@ export class Privateer {
   private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.diary.push({ week: this.week, text: what, sum: 0, left: this.money }); }
   /** the car gets back what the road has done to it */
   private toll(m: Motor, t: Toll): Damage[] {
+    this.changed(m); // the caller must not keep yesterday's price through a crash and retirement in service
     const bill: Damage[] = [];
     for (const f of FAULTS) { const was = ill(m, f), is = Math.min(1, t.ills[f] ?? 0); if (is <= was) continue; m.ills[f] = Math.round(is * 1000) / 1000; const blame = t.blame[f];
       if (!blame && covered(m, this.week, f, was, is)) {
@@ -312,7 +317,7 @@ export class Privateer {
     this.blame = { ...t.blame }; /* as it is now: the car rolls on behind the finish, and finds another tree */ m.side = t.side; m.miles += Math.round(t.metres / 1609); this.album[m.id] = Math.round(((this.album[m.id] ?? 0) + t.metres / 1609) * 100) / 100; learn(m, ...felt(m)); return bill.sort((a, b) => b.price - a.price);
   }
   /** goes home in the middle. The entry is gone and the car keeps what it has, but it is still the same week */
-  retire(toll?: Toll): void { const e = this.event; if (!e) return; if (e.kind === 'trial') { this.handBack(e.motor, toll); return; } if (toll && e.kind !== 'round') { this.toll(e.motor, toll); this.changed(e.motor); } this.note(e.kind === 'round' ? 'Ice-cream round: turned back. The children were brave.' : `${this.nameOf(e)}: went home early.`); this.blame = this.event = null; this.save(); }
+  retire(toll?: Toll): void { const e = this.event; if (!e) return; if (e.kind === 'trial') { this.handBack(e.motor, toll); return; } if (toll && e.kind !== 'round') this.toll(e.motor, toll); this.note(e.kind === 'round' ? 'Ice-cream round: turned back. The children were brave.' : `${this.nameOf(e)}: went home early.`); this.blame = this.event = null; this.save(); }
 
   // ---------------------------------------------------------------------------------------------- the service park
 
@@ -321,7 +326,7 @@ export class Privateer {
   can(t: Task): boolean { const e = this.event; return !!e?.service && t.price <= this.money && e.service.spent + t.minutes <= classOf(e.id).minutes + MOST_LATE; }
   service(job: Job): boolean {
     const e = this.event, t = this.tasks.find(q => JSON.stringify(q.job) === JSON.stringify(job)); if (!e?.service || !t || !this.can(t)) return false;
-    work(e.motor, job); e.service.spent += t.minutes; e.service.done.push(t.name); if (t.price) this.book(`${job.kind === 'mend' ? `${t.name}, put right in a field` : t.name}.`, -t.price, 'mending'); this.save(); return true;
+    work(e.motor, job); e.service.spent += t.minutes; e.service.done.push(t.name); if (t.price) this.book(`${job.kind === 'mend' ? `${t.name}, put right in a field` : t.name}.`, -t.price, 'mending', e.motor); this.save(); return true;
   }
 
   // ---------------------------------------------------------------------------------------------- the paper
@@ -331,7 +336,7 @@ export class Privateer {
   /** why not */
   shut(i: number): 'gone' | 'money' | 'room' | null { const ad = this.ads[i]; return !ad || ad.gone ? 'gone' : this.motors.length >= ROOM ? 'room' : ad.ask > this.money ? 'money' : null; }
   buy(i: number): boolean {
-    if (this.shut(i)) return false; const ad = this.ads[i]!, m = ad.motor; ad.gone = 'sold'; m.paid = ad.ask; m.since = this.week; this.motors.push(m); this.chosen = this.motors.length - 1;
+    if (this.shut(i)) return false; const ad = this.ads[i]!, m = ad.motor; ad.gone = 'sold'; m.outlay = m.paid = ad.ask; m.since = this.week; this.motors.push(m); this.chosen = this.motors.length - 1;
     this.book(`Bought ${an(colourOf(m.paint))} ${nameOf(m.id)}, ${m.year}, from ${ad.owner.replace(/^(The|A) /, w => w.toLowerCase())}.`, -ad.ask, 'cars'); this.album[m.id] ??= 0; this.save(); return true;
   }
 
@@ -396,8 +401,8 @@ export class Privateer {
 
   // ---------------------------------------------------------------------------------------------- the workshop
 
-  private pays(what: string, sum: number, to: Purpose): boolean { if (sum > this.money) return false; this.book(what, -sum, to); return true; }
-  repair(m: Motor, f: FaultId): boolean { if (!this.free(m) || !ill(m, f) || !this.pays(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} ${ill(m, f) >= TROUBLE ? 'put right' : 'made new'}.`, cost(m, f), 'mending')) return false; mend(m, f); this.save(); return true; }
+  private pays(what: string, sum: number, to: Purpose, car?: Motor): boolean { if (sum > this.money) return false; this.book(what, -sum, to, car); return true; }
+  repair(m: Motor, f: FaultId): boolean { if (!this.free(m) || !ill(m, f) || !this.pays(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} ${ill(m, f) >= TROUBLE ? 'put right' : 'made new'}.`, cost(m, f), 'mending', m)) return false; mend(m, f); this.save(); return true; }
   /** every fault that is known, as far as the money goes; the cheap ones first, so that most of them get done */
   repairAll(m: Motor): number { let n = 0; for (const f of FAULTS.filter(q => ill(m, q) >= TROUBLE && m.known.includes(q)).sort((a, b) => cost(m, a) - cost(m, b))) if (this.repair(m, f)) n++; return n; }
   /** looks for what cannot be felt */
@@ -405,7 +410,7 @@ export class Privateer {
   /** the price of the next step: half when somebody has one second-hand this week */
   priceOf(m: Motor, g: GroupId): number { const n = (m.parts[g] ?? 0) + 1; return n > steps(g) ? 0 : this.shelf.includes(g) ? partWorth(m.id, g, n) : partPrice(m.id, g, n); }
   fit(m: Motor, g: GroupId): boolean {
-    const n = (m.parts[g] ?? 0) + 1; if (n > steps(g) || !this.free(m) || !this.pays(`${groupOf(m.id, g).steps[n - 1]!.name}${this.shelf.includes(g) ? ', second-hand,' : ''} for the ${nameOf(m.id)}.`, this.priceOf(m, g), 'parts')) return false;
+    const n = (m.parts[g] ?? 0) + 1; if (n > steps(g) || !this.free(m) || !this.pays(`${groupOf(m.id, g).steps[n - 1]!.name}${this.shelf.includes(g) ? ', second-hand,' : ''} for the ${nameOf(m.id)}.`, this.priceOf(m, g), 'parts', m)) return false;
     this.become(m, withPart(m, g));
     if (g === 'body' && n === 2 && !m.wrap && !lineOf(m.id).trim) { const [secondary, accent] = suggest(m.paint.primary); m.paint = { ...m.paint, secondary, accent }; m.wrap = 'stripes'; } this.save(); return true;
   }
@@ -414,9 +419,9 @@ export class Privateer {
   /** the same car, only changed: the lists know it by itself */
   private become(m: Motor, then: Motor): void { for (const k of Object.keys(m) as (keyof Motor)[]) if (!(k in then)) delete (m as Partial<Motor>)[k]; Object.assign(m, then); }
   /** off again, and sold for a little less than half. What was there before goes back on */
-  strip(m: Motor, g: GroupId): number { const n = m.parts[g] ?? 0; if (!n || !this.free(m)) return 0; const then = withoutPart(m, g); if (beforeStripping(then)) return 0; const sum = Math.round(partWorth(m.id, g, n) * 0.8); this.become(m, then); this.changed(m); this.book(`Took off and sold: ${groupOf(m.id, g).steps[n - 1]!.name.toLowerCase()}.`, sum, 'parts'); this.save(); return sum; }
+  strip(m: Motor, g: GroupId): number { const n = m.parts[g] ?? 0; if (!n || !this.free(m)) return 0; const then = withoutPart(m, g); if (beforeStripping(then)) return 0; const sum = Math.round(partWorth(m.id, g, n) * 0.8); this.become(m, then); this.changed(m); this.book(`Took off and sold: ${groupOf(m.id, g).steps[n - 1]!.name.toLowerCase()}.`, sum, 'parts', m); this.save(); return sum; }
   /** has a system fitted */
-  wire(m: Motor, s: SystemId): boolean { if (!this.free(m) || has(m, s) || missing(m, s).length || !this.pays(`${SYSTEM[s].name} for the ${nameOf(m.id)}.`, SYSTEM[s].price, 'parts')) return false; m.fitted.push(s); this.save(); return true; }
+  wire(m: Motor, s: SystemId): boolean { if (!this.free(m) || has(m, s) || missing(m, s).length || !this.pays(`${SYSTEM[s].name} for the ${nameOf(m.id)}.`, SYSTEM[s].price, 'parts', m)) return false; m.fitted.push(s); this.save(); return true; }
   /** turns the knob; that may be done anywhere, also in the service park */
   tune(m: Motor, s: SystemId, step: AidStep): void { if (range(m, s).includes(step)) { m.set[s] = step; this.save(); } }
   setup(m: Motor, change: Partial<Fit>): void { if (!this.free(m)) return; Object.assign(m.fit, change); this.save(); }
@@ -427,7 +432,7 @@ export class Privateer {
     const { need, price, then, remove, was } = bargain(m, x);
     if (need || price > this.money) return false;
     const what = remove ? 'Sold ' : was ? 'Traded '+EXTRA[was].name.toLowerCase()+' for ' : 'Fitted ';
-    this.book(what+EXTRA[x].name.toLowerCase()+' on the '+nameOf(m.id)+'.', -price, 'parts');
+    this.book(what+EXTRA[x].name.toLowerCase()+' on the '+nameOf(m.id)+'.', -price, 'parts', then);
     this.become(m, then); this.changed(m); this.save(); return true;
   }
   adjust(m: Motor, key: Dial, value: -1 | 0 | 1): void {
