@@ -1,7 +1,7 @@
 // The small displays beside the steering wheel: what they say, and whether the shader draws it exactly where the picture of the dials has its painted figures.
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { CARS, limitOf, type CarId } from '../../src/contracts.ts';
+import { CARS, CAR_SPEC, limitOf, type CarId } from '../../src/contracts.ts';
 import { ROAD, type Road } from '../../src/sim/road.ts';
 import { redPlaces, TRIPS, TRIP_GLSL, tripPlaces, tripRolls, tripSays } from '../../src/gfx/trip.ts';
 
@@ -48,7 +48,9 @@ test.skipIf(!Bun.which('magick'))('there is red paint on the picture wherever th
     const scale = JSON.parse(readFileSync(`assets/car/${id}/tex/materials.json`, 'utf8')).needles.needle_rpm, top = scale.full_value ?? scale.maximum, [from = 0, to = 0, end = 0, , cx = 0, cy = 0, R = 0, sweep = 0] = redPlaces(id, limit, top, 1); if (!from) continue;
     const file = ['png', 'jpg', 'webp'].map(e => `assets/car/${id}/tex/dash_col.${e}`).find(f => existsSync(f))!, on = to + 1 > end ? 0.25 : 1, spots: number[] = []; for (let v = from + 0.02; v < to - 0.02; v += 0.05) spots.push(v + Math.ceil((to - v) / on) * on);
     const px = (v: number, r: number) => { const a = (v / end - 0.5) * sweep, at = `${Math.round(cx + R * r * Math.sin(a))},${Math.round(cy - R * r * Math.cos(a))}`; return `%[fx:int(255*p{${at}}.r)],%[fx:int(255*p{${at}}.g)]`; };
-    const got = Bun.spawnSync(['magick', file, '-format', spots.map(v => px(v, 0.92)).join(' '), 'info:']).stdout.toString().trim().split(' ').map(s => s.split(',').map(Number));
+    // rxpaint.dial draws a dark major tick up to .935 on top of the band, which runs to .95.
+    const band = CAR_SPEC[id].cross ? 0.94 : 0.92;
+    const got = Bun.spawnSync(['magick', file, '-format', spots.map(v => px(v, band)).join(' '), 'info:']).stdout.toString().trim().split(' ').map(s => s.split(',').map(Number));
     expect(got.length, id).toBe(spots.length); got.forEach(([r, g], i) => { expect(spots[i]!, id).toBeLessThan(end + 0.001); expect(r! > 140 && g! < 90, `${id} at ${spots[i]!.toFixed(2)}: ${r},${g}`).toBe(true); });
   }
 }, 60000); // it reads the dials of every car, one after the other
