@@ -1,5 +1,5 @@
 /** A very small boot. Everything that wouldn't go in has to go on top. */
-import { type Press, type UV, type V, X, Y, Z, plus, steps } from './press.ts';
+import { Press, type UV, type V, X, Y, Z, plus, steps } from './press.ts';
 import { sides, body, chrome, black, dark } from './touring.ts';
 import { rail } from './open.ts';
 import { small } from './small.ts';
@@ -80,7 +80,7 @@ function shopping(p: Press) {
   const ball = (m: string, x: number, y: number, z: number, w: number, h = w, d = w) => {
     const c = plus(lap, [x, y, z]);
     const at = (u: number, v: number): V => plus(c, [w * cos(v) * sin(u), h * sin(v), d * cos(v) * cos(u)]);
-    p.skin(toy, m, steps(p.count(12, 6, 4), 0, PI * 2), steps(p.count(7, 3, 3), -1.56, 1.56), at, (u, v) => [cos(v) * sin(u), sin(v), cos(v) * cos(u)], undefined, 1, true);
+    p.skin(toy, m, steps(p.count(11, 6, 4), 0, PI * 2), steps(p.count(6, 3, 3), -1.56, 1.56), at, (u, v) => [cos(v) * sin(u), sin(v), cos(v) * cos(u)], undefined, 1, true);
   };
   ball('hide', 0, .116, 0, .114, .164, .098); ball('hide', 0, .337, .002, .154, .141, .133);
   ball('cord', 0, .306, .113, .087, .053, .037); ball(black, 0, .333, .151, .022, .015, .012);
@@ -132,15 +132,16 @@ function errands(p: Press) {
       p.node(part);
       p.tube(part, 'cord', [0, 0, 0], [0, upper ? -.677 : -.695, 0], .012);
       if (upper && !far) {
-        p.tube(part, 'hide', [0, -.073, 0], [0, .09, 0], .022, 8, true);
-        p.tube(part, 'cord', [0, .06, 0], [0, .087, 0], .039, 8, true);
+        p.tube(part, 'hide', [0, -.073, 0], [0, .066, 0], .022, 8, true);
+        p.tube(part, 'cord', [0, .046, 0], [0, .078, 0], .028, 8, true);
+        if (fine) rail(p, part, 'cord', .008, steps(10, 0, 2 * PI).map(t => [.022 * sin(t), .104 - .038 * cos(t), .011 * sin(t)]));
       }
     }
     for (const f of sides) {
       const part = (f < 0 ? 'front' : 'back') + k;
       p.node(part);
-      p.tube(part, 'cord', [0, 0, 0], [0, -.817, 0], .013);
-      if (fine) p.tube(part, 'hide', [0, -.466, 0], [0, -.513, 0], .022);
+      p.tube(part, 'cord', [0, 0, 0], [0, .793, 0], .013);
+      if (fine) p.tube(part, 'hide', [0, .035, 0], [0, .091, 0], .022);
     }
     if (far) continue;
     // The passenger's notes, open on the same page since the start.
@@ -173,6 +174,10 @@ await small({
     for (let i = -3; i <= 3; i++) p.box(body, chrome, [0, .538 + .028 * i, -1.509], [.702, .009, .011]);
     p.box('bootlid', chrome, [0, .727, 1.508], [.202, .032, .046], p.lod ? 0 : .014);
     upholstery(p); shopping(p); errands(p);
-    crew(p, 'roof', 'tweed'); crew(p, 'reader', 'rally', { passenger: true, headOnly: p.lod === 2 });
+    crew(p, 'roof', 'tweed');
+    // Through glass and in shade, one grade coarser than the one on the roof.
+    const reader = new Press(Math.min(p.lod + 1, 2));
+    crew(reader, 'reader', 'rally', { passenger: true, headOnly: p.lod === 2 });
+    for (const [name, node] of reader.nodes) p.nodes.set(name, node);
   },
 });

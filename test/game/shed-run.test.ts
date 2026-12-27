@@ -120,6 +120,19 @@ test('two sheets come off one at a time and the replay leaves them off', async (
   menus.nav('ok'); await driving(); expect(game.state.stage?.id).toBe('glen-1'); host.quit();
 });
 
+test('the blue van stands apart from the race, falls once, and leaves the key with the driver through a replay', async () => {
+  host.resetProgress(); game.settings({ car: 'runnerbean' }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); pictures(3);
+  const scene = game.state.scene, van = scene.parked!.car;
+  expect(scene.rival).toBeNull(); expect(scene.others).toBeUndefined(); expect(game.shed.has('royal')).toBe(false);
+  game.teleport(van.s); game.state.car!.vel[0] = Math.sign(van.d) * 9; pictures(16);
+  expect(game.shed.has('royal')).toBe(true); expect(game.shed.counts.get('tipped')).toBe(1);
+  expect(Math.abs(van.quat[2])).toBeGreaterThan(.65);
+  game.finish(); expect(result.found).toContain('royal'); game.replay(); pictures(2);
+  expect(Math.abs(van.quat[2])).toBeLessThan(.05); pictures(15);
+  expect(Math.abs(van.quat[2])).toBeGreaterThan(.65); expect(game.shed.counts.get('tipped')).toBe(1);
+  menus.nav('back'); host.quit(); expect(scene.parked).toBeNull();
+});
+
 test('even winning over and over teaches the other drivers nothing', () => {
   expect(mercy.mock.calls.length).toBe(14); expect(temper.mock.calls.length).toBe(28);
   for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);

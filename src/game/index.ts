@@ -41,6 +41,7 @@ import { CarMedals } from './carmedals.ts';
 import { Career } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
+import { Verge } from './verge.ts';
 import { Field, GRID, formFrom, formOf, temperFor } from './field.ts';
 import { Laps } from './laps.ts';
 import { HEAT, shorter } from '../stage/circuit.ts';
@@ -130,6 +131,7 @@ class Rally {
   private readonly records = new Records();
   private readonly shed = new Shed();
   /** Fixed at the start, even if the other player leaves the table. */
+  private verge: Verge | null = null;
   private justForFun = false; private deeds = false; private pressing = false;
   private readonly carMedals = new CarMedals(() => this.records.store, this.records);
   private readonly purse = new Purse(STAGES, id => this.records.shown(id, false)?.medal, () => this.records.store, car => this.carMedals.golden(car), () => [...secrets(STAGES, id => this.records.get(kept(id, true))), ...circuitPrizes(TRACKS, id => this.records.shown(id, false)?.medal)], this.shed);
@@ -581,6 +583,7 @@ class Rally {
     if (other) this.stages.drop();
     if (other || !this.building) this.told = [0, 'Surveying the route']; // otherwise it is on its way already, and the bar begins where it is
     if (other || !this.building && !here) { this.world?.expect(here ? null : spec, other); this.building = spec; }
+    this.leaveVerge();
     this.waiting = this.foe = this.field = null; this.pack = [];
     await this.ui.ready;
     if (request !== this.request || this.error) return;
@@ -653,6 +656,13 @@ class Rally {
       const them = this.duel?.racing ? this.duel.theirs : this.against;
       await this.world.rival(them && { id: them.car, livery: them.livery, metal: them.metal }).catch(error => console.warn('The other car could not be fetched', error));
       if (race && !this.job && !this.duel?.racing && loaded.stage.road.lap) { const four = invited ?? circuitFoes(spec.place, this.settings.car), there = await this.world.rivals(four.map(f => ({ id: f.car, livery: f.livery, metal: f.metal }))); this.pack = four.filter((_, i) => there[i]); }
+      const options = this.requested?.options;
+      if (race && request === this.request && !this.job && !this.hired && options?.rwc === undefined && options?.rxwc === undefined &&
+          (this.settings.car === 'runnerbean' || this.duel?.racing && them?.car === 'runnerbean')) {
+        const verge = this.verge = new Verge(run.stage, run.ground, this.duel?.racing || request);
+        try { await this.world.park(verge.van); }
+        catch (error) { if (this.verge === verge) this.leaveVerge(); console.warn('The van stayed at home', error); }
+      }
       if (request !== this.request && !this.error && this.screen !== 'loading' && this.stale()) this.installCar(this.build(loaded)); // given up meanwhile: behind the menu it goes on here, in a car that knows this road
       if (request !== this.request || this.error) return;
       // Let the menu show the scenery while audio is prepared.
@@ -789,11 +799,17 @@ class Rally {
   /** Something has happened that is worth a word when there is time for it */
   private remark(kind: Remark): void { if (this.settings.coDriver !== 'off' && this.phase === 'running') this.calls?.remark(kind, this.clock); }
 
+  private leaveVerge() {
+    if (!this.verge) return;
+    this.verge = null; this.scene.parked = null; void this.world?.park(null);
+  }
+
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'tracks' | 'menu' = two ? 'two' : this.door): void {
     const running = this.phase === 'running';
     const lost = this.hired && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
+    this.leaveVerge();
     this.against = this.foe = this.field = null; this.pack = []; this.scene.others = undefined;
     this.waiting = null;
     this.request++;
@@ -910,6 +926,7 @@ class Rally {
     for (const event of this.events) duel.event(event);
     if (this.phase === 'running') duel.pass(state.s, this.ticks * STEP);
     duel.send(state, stamp - this.accumulator * 1000, (horn ? Signal.Horn : 0) | (lights.head ? Signal.Lamps : 0) | (lights.brake ? Signal.Brake : 0) | (lights.reverse ? Signal.Reverse : 0) | (this.phase === 'finished' ? Signal.Finished : 0));
+    if (this.verge && them?.car === 'runnerbean') this.verge.hear(rival.events, this.clock);
     if (!duel.shown || !them || !this.world!.company) { this.scene.rival = null; return; }
     f.car = rival.car; f.id = them.car; f.livery = them.livery; f.metal = them.metal; f.tyres = fitted(them.tyres, this.current!.stage.spec); f.ringed = them.tyres !== 'team'; f.horn = rival.horn; f.hornKind = them.horn; f.events = rival.events; f.jumped = rival.jumped;
     f.lights.head = !!(rival.signals & Signal.Lamps); f.lights.brake = !!(rival.signals & Signal.Brake); f.lights.reverse = !!(rival.signals & Signal.Reverse);
@@ -948,6 +965,7 @@ class Rally {
       this.trip = this.owned ? this.owned.strain.metres : this.trip + Math.abs(car.speed) * STEP;
       const time = this.clock;
       this.clock = this.ticks * STEP;
+      if (this.verge && this.activeCar === 'runnerbean') this.verge.step(car, this.clock, this.events);
       const speed = Math.hypot(car.vel[0], car.vel[2]);
       this.topSpeed = Math.max(speed, this.topSpeed);
       if (car.airTime > 0) this.airDistance += speed * STEP;
@@ -1215,6 +1233,7 @@ class Rally {
     scene.car = car;
     if (replay) { this.reel.time = this.playback.time; scene.reel = this.reel; } else scene.reel = null;
     const ghostTime = Math.max(0, this.clock - STEP + this.accumulator);
+    if (this.verge) scene.parked = state === 'menu' ? null : this.verge.show(car, replay ? this.playback.time : ghostTime);
     scene.ghost = this.ghost && state === 'running' && ghostTime <= this.ghost.duration ? this.ghost.sample(ghostTime) : null;
     scene.lens = isPhoto || replay && this.replayView === 0 ? this.lens : null;
     this.lens.focus = rig.focusDistance(car); this.lens.fstop = isPhoto ? this.photo.aperture : 5.6;

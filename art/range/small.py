@@ -28,18 +28,23 @@ for side in (1, -1):
         d.ellipse((x - r, y - r, x + r, y + r), fill)
     numbers.append(dict(name='door_' + ('left' if side < 0 else 'right'), u=x / size, v=y / size, width=.034, height=.028, angle=0, color=[.008,.014,.022]))
     if van:
-        # A parcel firm with a single wheel. A small wing on each side of the parcel.
-        x, y = door(1.025, 1.106)
-        for s in (-1, 1):
-            for i in range(3):
-                x1, x2 = x + 53*s, x + s*(139-i*24)
-                d.polygon([(x1,y-34+i*21),(x2,y-34+i*21),(x2-s*13,y-19+i*21),(x1,y-19+i*21)], '#355268')
-        d.rounded_rectangle((x-46,y-41,x+46,y+29), 6, '#355268')
-        d.rectangle((x-39,y-34,x+39,y+22), ivory)
-        d.rectangle((x-7,y-34,x+7,y+24), '#b53521')
-        d.rectangle((x-39,y-16,x+39,y-6), '#b53521')
-        d.ellipse((x-24,y+16,x+24,y+64),navy)
-        d.ellipse((x-11,y+29,x+11,y+51),ivory)
+        # A crooked crown on three small wheels. The front one has already left the ground.
+        x, y = door(1.083, 1.106)
+        ink, gold = '#213c50', '#f4b640'
+
+        def tilt(u, v):
+            return x + round(.91 * side * (u - v * .15)), y + round(.91 * (v + u * .15))
+
+        for u, v in [(-81, 39), (0, 41), (72, 41)]:
+            a, b = tilt(u, v)
+            d.ellipse((a-20,b-20,a+20,b+20), ink)
+            d.rectangle((a-4,b-4,a+4,b+4), ivory)
+        for edge, high, low, fill in [(117,-57,24,ink), (102,-34,14,gold)]:
+            d.polygon([tilt(u,v) for u,v in [(-edge,high),(-46,-10),(1,high-14),(48,-10),(edge,high),
+                                               (edge-19,low),(19-edge,low)]], fill)
+        d.line([tilt(-96, 7),tilt(96, 7)], ink, 7)
+        d.polygon([tilt(0,-42),tilt(13,-27),tilt(0,-12),tilt(-13,-27)], '#ad3e28')
+
 if van:
     m.rectangle((650, 1450, 1840, 2034), 1)
 d.text((round(.7 * size), round((.704 - (.703 if van else .68) * .114) * size)), 'ROYAL' if van else 'Runner Bean',

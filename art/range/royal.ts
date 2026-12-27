@@ -20,7 +20,7 @@ function cases(p: Press) {
         p.box(n, 'kid', plus(a, Z, .237 * f), [w - .04, .012, .009]);
         p.box(n, 'kid', plus(a, X, w * f * .5), [.009, .012, .434]);
         for (const s of sides) {
-          p.box(n, 'hide', plus(a, X, s * w * .314), [.034, .198, .482], fine ? .009 : 0);
+          if (f < 0) p.box(n, 'hide', plus(a, X, s * w * .314), [.034, .198, .482], fine ? .009 : 0);
           p.box(n, 'brass', plus(a, [s * w * .314, -.014, f * .244]), [.039, .038, .009]);
           if (fine) for (const k of sides) p.box(n, 'kid', plus(a, [s * (w / 2 - .032), k * .071, .205 * f]), [.077, .062, .075], .02);
         }

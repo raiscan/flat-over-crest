@@ -69,3 +69,23 @@ test('the camera rides with the armchair and looks over the helmet from behind',
   rig.update(car, 'chase', false, 0, 0);
   expect(view.pos[1] - car.pos[1]).toBeGreaterThan(3.8);
 });
+
+test('neither helmet nor shoulder crosses the view down the road when the Royal crew leans out', async () => {
+  const { stage, ground, vehicle } = fixture(), car = vehicle('royal').state, view = newCamera(), rig = new CameraRig(stage, ground, view);
+  rig.setCar('royal');
+  const act = actOf('royal')!, m: Moment = { car, dt: 0, events: [], inside: true, parked: false, time: 0, push: [0, 0, 0] };
+  const crew = parseGLB(await Bun.file('assets/car/royal/car.glb').arrayBuffer()).filter(n => n.name.startsWith('crew_'));
+  for (const lean of [-1, -.67, -.34, 0, .34, .67, 1]) {
+    car.shed = [.21, lean, 0, 0]; rig.update(car, 'cockpit', false, 0, 0); act.update(m);
+    const blocked = new Set<string>();
+    for (const n of crew) {
+      const part = act.pose(n.name, n.rotation, n.translation); if (!part) continue;
+      for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) {
+        const v = qturn(part.q, p.position.subarray(i, i + 3));
+        const x = part.at[0] + v[0] - view.pos[0], y = part.at[1] + v[1] - view.pos[1], d = view.pos[2] - v[2] - part.at[2];
+        if (d > view.near && Math.abs(x) < .37 * d && y > -.26 * d && y < .18 * d) blocked.add(n.name);
+      }
+    }
+    expect([...blocked], String(lean)).toEqual([]);
+  }
+});

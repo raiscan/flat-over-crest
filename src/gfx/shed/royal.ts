@@ -30,7 +30,9 @@ export function act(): Act {
     },
     pose(name) {
       if (name === 'cases') return cases;
-      if (empty && name.startsWith('crew_') || inside && name === 'crew_wheel_chest') return null;
+      if (empty && name.startsWith('crew_')) return null;
+      // The driver leans further than the camera. A shoulder can pass straight through it.
+      if (inside && (name === 'crew_wheel_chest' || name.startsWith('crew_wheel_arm'))) return null;
       const own = driver.pose(name); return own === undefined ? mate.pose(name) : own;
     },
   };
