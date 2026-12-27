@@ -1,7 +1,8 @@
 /** Soft pieces shared by the stuffed hoods. */
 import { type Press, type V, plus, mul, sub, steps, Z } from '../press.ts';
 
-export const hood = 'crew_pig_head', coat = 'crew_pig_chest', sides = [-1, 1];
+export { sides } from '../motorcycle.ts';
+export const hood = 'crew_pig_head', coat = 'crew_pig_chest';
 export const dye = (base: V, roughness = .87) => ({ base, roughness });
 const { cos, sin, PI } = Math;
 
@@ -14,7 +15,7 @@ export function pad(p: Press, node: string, cloth: string, at: V, w: number, h =
 
 const cross = ([a, b, c]: V, [x, y, z]: V): V => [b * z - c * y, c * x - a * z, a * y - b * x];
 const unit = (a: V) => mul(a, 1 / Math.hypot(...a));
-type Station = [number, number, number, number];
+export type Station = [number, number, number, number];
 /** Curved horn, lock or tail. The fourth number is the radius at that stitch. */
 export function taper(p: Press, node: string, cloth: string, line: Station[], n = p.count(8, 5, 4), guide = Z) {
   const path = line.map(([x, y, z]): V => [x, y, z]);
