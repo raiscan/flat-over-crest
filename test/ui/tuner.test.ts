@@ -85,6 +85,21 @@ test('a single seat takes one harness and the open cars keep their open sides af
   }
 });
 
+test('the rack and the floor give downforce, the belly pan adds drag alone', () => {
+  for (const id of ['errand', 'moonster', 'pip', 'vesper']) {
+    const { m, setup } = shop(id), card = () => setup.el.querySelector('.pv-card')!.textContent!;
+    m.parts.body = 3; setup.enter('wing');
+    expect(card().includes('angle'), id).toBe(id === 'vesper');
+    const { downforce, drag } = sound(m).chassis;
+    setup.nav('right');
+    if (id === 'moonster') {
+      expect(sound(m).chassis.downforce).toBe(0);
+      expect(card()).toContain(Math.round(sound(m).chassis.drag*(100/3.6)**2)+' N of drag');
+    } else expect(sound(m).chassis.downforce, id).toBeGreaterThan(downforce);
+    expect(sound(m).chassis.drag, id).toBeGreaterThan(drag);
+  }
+});
+
 test('a page of settings can be compared, kept and put back from the keyboard', () => {
   const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
   setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');
