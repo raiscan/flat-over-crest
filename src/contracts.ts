@@ -340,7 +340,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'push', 'page'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
