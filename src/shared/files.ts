@@ -110,8 +110,16 @@ function order(path: string, rank: number): Promise<ArrayBuffer> {
 }
 function next(): void {
   for (;;) {
-    let best: Job | null = null, urgent = false; for (const j of jobs.values()) if (j.line) urgent ||= j.rank === RANK.now; else if (!best || j.rank < best.rank) best = j;
-    if (!best || busy >= MOST[best.rank] || urgent && best.rank !== RANK.now) return; void carry(best, best.line = new AbortController());
+    let best: Job | null = null, urgent = false, soon = 0;
+    for (const j of jobs.values()) {
+      if (!j.line) { if (!best || j.rank < best.rank) best = j; }
+      else if (j.rank === RANK.now) urgent = true;
+      else if (j.rank === RANK.soon) soon++;
+    }
+    // A few large sound banks used to be many small files. Do not let scenery fill all
+    // the places while the car's fine detail is still to come. Overlap the last bank.
+    if (!best || busy >= MOST[best.rank] || urgent && best.rank !== RANK.now || soon > 1 && best.rank >= RANK.stage) return;
+    void carry(best, best.line = new AbortController());
   }
 }
 async function carry(j: Job, line: AbortController): Promise<void> {
@@ -228,7 +236,12 @@ export async function fetchBytes(path: string, rank: number = rankOf(path)): Pro
   return near(path, rank);
 }
 /** only brings a file nearer, for later; once is enough */
-export async function fetchAhead(path: string): Promise<void> { const [p] = carriers([path]); if (!globalThis.__DATA__ && !brought.has(p) && !packs.has(p) && !await here(p)) { await order(p, RANK.later); brought.add(p); } }
+export async function fetchAhead(path: string): Promise<void> {
+  const [p] = carriers([path]);
+  if (globalThis.__DATA__ || brought.has(p) || packs.has(p) || await here(p)) return;
+  // The stage may already have fetched this file, even before it reaches the shelf.
+  await (ahead.get(p) ?? order(p, RANK.later)); brought.add(p);
+}
 const brought = new Set<string>();
 /** may things be brought that perhaps nobody will ask for? Only where they can be kept, and not on a line that is paid by the megabyte */
 export const plenty = async (): Promise<boolean> => !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData && !!await openShelf();
