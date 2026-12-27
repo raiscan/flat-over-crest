@@ -301,7 +301,7 @@ export class Car implements Drawable {
     if (f.camera.cut && !f.doors) this.open = 0; else this.open = Math.max(0, Math.min(1, this.open + (f.doors ? 1 : -1) * f.dt / 1.5));
     const old = this.mine ? 0 : f.battered ?? 0; this.scraped = Math.abs(old) >= 0.3; if (this.parked) { if (old) this.bruise(old, this.dents = this.still, this.loose); } else if (old !== this.battered) this.dentCount = this.bruise(this.battered = old, this.dents, this.loose);
     if (car && m) {
-      for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
+      for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
       if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
@@ -310,9 +310,9 @@ export class Car implements Drawable {
     this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null, CAR_SPEC[this.ghostFor(f.ghost)!.id].fan ? false : undefined); /* a ducktail that works as a brake lies flat on a ghost */ if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
   }
   /** the rally computer: the clock stands still behind the finish, and at nought before the start */
-  private count(m: CarModel, s: number, begun: number) {
+  private count(m: CarModel, s: number, begun: number, odometer?: number) {
     const t = this.trip, trip = TRIPS[m.id]; if (t.of !== m) { t.of = m; Object.assign(t, tripPlaces(trip, m.dials)); } if (begun > 0) this.clock = begun; else if (s < 5) this.clock = 0;
-    trip?.rows.forEach((r, k) => { t.at[k * 4 + 3] = trip.drums ? tripRolls(r.says, trip.figures, s) : tripSays(r.says, trip.figures, s, this.long, this.clock); });
+    trip?.rows.forEach((r, k) => { t.at[k * 4 + 3] = trip.drums ? tripRolls(r.says, trip.figures, s, odometer) : tripSays(r.says, trip.figures, s, this.long, this.clock); });
   }
   /** a giant ice-cream cone on the roof, a frog on the dashboard: they swing against every push, about seventeen times in ten seconds, and settle in two */
   private sway(push: V, dt: number) {

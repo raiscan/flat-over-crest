@@ -15,6 +15,7 @@ import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts'
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
 import { calls } from './recordings.ts';
+import { arrange } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { bundle, ROOT, workerScript } from './bundle.ts';
@@ -101,13 +102,7 @@ const ride = (f: string): string | null => {
   return used ? byPlace(set, used) : set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';
 };
 const loose = all.filter(f => !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f] && !where[f]);
-/** several pictures of a pack become the pages of a book, several recordings or JPEGs one after the other one file; a single picture travels as it is */
-const sorted = (seats: Map<string, string>) => {
-  const groups = Map.groupBy(seats.keys(), f => seats.get(f)!); for (const [pack, files] of groups) for (const [kind, end] of [['.webp', '.book.webp'], ['.mp3', '.mp3'], ['.jpg', '.jpg']] as const) {
-    const same = files.filter(f => f.endsWith(kind)); if (same.length > 1) for (const f of same) seats.set(f, pack.replace(/\.txt$/, end)); else if (same.length === 1 && (kind !== '.webp' || read(same[0]).length >= 12e3)) seats.delete(same[0]);
-  } return seats;
-};
-const seats = sorted(new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; }))), inside = new Map<string, string[]>();
+const seats = arrange(packs, where, new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; })), read), inside = new Map<string, string[]>();
 for (const [f, pack] of seats) { if (all.includes(pack)) throw new Error(`${pack} is a file of its own`); where[f] = pack; if (pack.endsWith('.txt')) (packs[pack] ??= {})[f] = f.endsWith('.json') ? readFileSync(join(A, f), 'utf8') : read(f); else inside.set(pack, [...inside.get(pack) ?? [], f]); }
 for (const [name, files] of inside) {
   if (name.endsWith('.webp')) { const b = bind(files.map(read)); books[name] = b.book; files.forEach((f, i) => { parts[f] = b.parts[i]; }); } else { let at = 0; for (const f of files) parts[f] = [at, at += read(f).length]; books[name] = Buffer.concat(files.map(read)); }

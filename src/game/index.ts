@@ -19,11 +19,11 @@ import { bodyOf } from '../shared/privateer/cars.ts';
 import { crossPace, pack } from '../shared/privateer/calendar.ts';
 import { RIVALS, CLASSES, classOf } from '../shared/privateer/events.ts';
 import { BREAKS, TROUBLE } from '../shared/privateer/faults.ts';
-import { fitOf, ill, newFit, type Motor } from '../shared/privateer/motor.ts';
+import { fitOf, ill, newFit, travelled, type Motor } from '../shared/privateer/motor.ts';
 import { lookOf } from '../shared/privateer/parts.ts';
 import { aidsFor } from '../shared/privateer/tech.ts';
 import { createBot, createVehicle, homeward } from '../sim/index.ts';
-import { CEILINGS, bench, createOwned, type Owned, tuned } from '../sim/workshop.ts';
+import { CEILINGS, bench, createOwned, kilowatts, type Owned, tuned } from '../sim/workshop.ts';
 import { Pressure, type Drive } from '../sim/induction.ts';
 import { drive, liftOf, tuningFor } from '../sim/tuning.ts';
 import { MEASURED, randomStage, stageById, STAGES, TRACKS } from '../stage/index.ts';
@@ -31,7 +31,7 @@ import { LATER, type Later } from '../stage/places.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
 import type {
-  CareerView, HudFrame, PhotoParams, PrivateerView, ReplayCommand, ReplayFrame, ResultsData, RwcView, SplitEvent, StartOptions, UIScreen,
+  CareerView, HudFrame, PhotoParams, PrivateerView, RaceInfo, ReplayCommand, ReplayFrame, ResultsData, RwcView, SplitEvent, StartOptions, UIScreen,
 } from '../ui/types.ts';
 import type { Entry } from '../net/table.ts';
 import { Signal } from '../net/wire.ts';
@@ -152,6 +152,10 @@ class Rally {
     place: 'glen', rain: 0, wind: 0, forest: 0.75, crowdDistance: Infinity, crowd: 0, horn: false, paused: false,
   };
   private readonly audioPos = [0, 0, 0];
+  private trip = 0;
+  private readonly opponent: RivalFrame[] = [];
+  private dials?: RaceInfo['dials'];
+  private topGear = 6; private up = 7000;
   private readonly hud: HudFrame = {
     s: 0, speed: 0, gear: 1, rpm: drive.idle, rpmRedline: drive.shiftUp, rpmMax: 8000, shiftLight: false,
     time: 0, countdown: 5, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN,
@@ -513,7 +517,7 @@ class Rally {
     this.vehicle!.setAids(this.aids); if (this.owned && this.pack.length) this.owned.strain.who = this.pack.map(f => f.name); if (p.late) this.ui.toast(kind === 'cross' ? 'Not ready in time: the last row' : `${p.late} seconds added for being late`);
   }
   /** what the drive has done to the car so far */
-  private get toll(): Toll { const s = this.owned!.strain; return { ills: { ...s.ills }, side: s.side, metres: s.metres, spilt: s.spilt, blame: s.blame }; }
+  private get toll(): Toll { const s = this.owned!.strain; return { ills: { ...s.ills }, side: s.side, metres: s.metres, seconds: this.ticks * STEP, spilt: s.spilt, blame: s.blame }; }
 
   /** what the other computer needs to know about our car */
   private entry(): Entry { const s = this.settings; return { car: s.car, livery: liveryOf(s), metal: s.metal, tyres: this.fit.tyres, horn: s.horn, real: s.real }; }
@@ -646,7 +650,11 @@ class Rally {
     this.rig?.setCar(this.activeCar);
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     this.hud.rpmRedline = limit - 600;
-    this.hud.rpmMax = Math.ceil(limit / 1000) * 1000;
+    this.hud.rpmMax = (Math.floor(limit / 1000) + 1) * 1000;
+    const t = this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal);
+    this.topGear = t.drive.speeds.length - 1; this.up = t.drive.shiftUp;
+    this.dials = { car: this.motor?.id ?? this.activeCar, year: this.motor?.year, top: t.drive.speeds[this.topGear], high: this.hud.rpmMax, red: this.hud.rpmRedline,
+      blown: !!t.drive.turboShare, night: AIRS[this.current!.stage.spec.look].lamps >= .9, out: t.electric ? kilowatts(t) : 0, back: t.electric ? t.electric.chargePower / 1000 : 0 };
     car.setAids(this.aids);
     car.setAutoGears(this.settings.autoGears);
     this.bot = this.chauffeur();
@@ -680,7 +688,10 @@ class Rally {
 
   private begin(loaded: LoadedStage): void {
     const { stage, preview } = loaded, id = recordKey(stage.spec, this.activeReal);
-    this.phase = 'intro'; this.intro = this.clock = this.ticks = 0;
+    this.phase = 'intro'; this.intro = this.clock = this.ticks = this.trip = 0;
+    if (this.dials && this.hired && this.motor) {
+      this.dials.odometer = travelled(this.motor); this.dials.running = this.motor.running ?? 0;
+    }
     this.countdown = COUNTDOWN;
     this.resetAt = this.rescues = this.timeWrong = this.timeOff = this.dazed = 0; this.parts = (LATER[stage.spec.place as keyof typeof LATER] as Later | undefined)?.drawn?.names().slice(1) ?? [];
     this.rescue.clear();
@@ -702,7 +713,8 @@ class Rally {
     this.vehicle!.setHeld(true);
     this.syncPose();
     this.audio.music('none');
-    this.ui.stageReady({ spec: stage.spec, preview, notes: stage.notes, record: this.record, ghost: !!this.ghost, rival: !!this.duel?.racing, against: this.foe?.who.name });
+    const roads = { road: stage.road, once: stage.once, joker: stage.joker };
+    this.ui.stageReady({ spec: stage.spec, roads, dials: this.dials, preview, notes: stage.notes, record: this.record, ghost: !!this.ghost, rival: !!this.duel?.racing, against: this.foe?.who.name });
     this.ui.go('drive');
     if (this.against && !this.foe) this.ui.toast(`${this.against.name} is stuck in traffic. You drive alone.`);
     this.greeting = this.welcome.words(id, stage.spec.place);
@@ -866,6 +878,7 @@ class Rally {
       this.count(Math.max(0, this.countdown - STEP));
     } else if (state === 'running') {
       this.ticks++;
+      this.trip = this.owned ? this.owned.strain.metres : this.trip + Math.abs(car.speed) * STEP;
       const time = this.clock;
       this.clock = this.ticks * STEP;
       const speed = Math.hypot(car.vel[0], car.vel[2]);
@@ -1076,7 +1089,13 @@ class Rally {
   private updateHud(): void {
     const car = this.pictured, h = this.hud;
     const displayTime = this.phase === 'running' ? Math.max(0, this.clock - STEP + this.accumulator) : 0;
-    h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.fan = car.fan; h.shiftLight = car.power === undefined && car.rpm >= h.rpmRedline;
+    h.speed = car.speed; h.gear = car.gear; h.rpm = car.rpm; h.power = car.power; h.fan = car.fan; h.kw = car.power === undefined ? undefined : this.vehicle!.gauges?.kw; h.cockpit = this.mode === 'cockpit'; h.trip = this.trip;
+    h.pose = car; h.aids = this.vehicle!.gauges; h.strain = this.owned?.strain; h.lamps = this.scene.lights.head;
+    h.others = this.field?.drivers;
+    if (!this.field && this.scene.rival) {
+      this.opponent[0] = this.scene.rival; h.others = this.opponent;
+    }
+    h.shiftLight = car.power === undefined && car.gear > 0 && car.gear < this.topGear && !car.shifting && car.rpm >= this.up;
     h.s = car.s; h.time = displayTime; h.race = this.field && this.laps ? this.race : null; if (h.race && this.field && this.laps) { const { race, laps } = this; race.place = this.field.place(car.s); race.of = this.field.drivers.length + 1; race.lap = laps.lap; race.laps = laps.of; race.joker = laps.jokers > 0; }
     h.countdown = this.phase === 'intro' ? -10 : this.phase === 'countdown' ? this.countdown : -displayTime;
     h.wrongWay = this.timeWrong >= 2;
@@ -1115,6 +1134,7 @@ class Rally {
     scene.lens = isPhoto || replay && this.replayView === 0 ? this.lens : null;
     this.lens.focus = rig.focusDistance(car); this.lens.fstop = isPhoto ? this.photo.aperture : 5.6;
     scene.exposure = isPhoto ? this.photo.exposure : 0; scene.begun = replay ? this.playback.time : state === 'running' ? this.clock : 0;
+    scene.odometer = this.dials?.odometer !== undefined && this.hired && !replay ? this.dials.odometer + this.trip : undefined;
     scene.filter = isPhoto ? this.photo.filter : 'none';
     scene.lights.head = AIRS[stage.spec.look].lamps >= 0.4;
     this.brakeLit = car.brake > 0.1 || car.handbrake > 0.15 || recharging(car) ? 0.12 : Math.max(0, this.brakeLit - time); scene.lights.brake = this.brakeLit > 0; // a touch of the pedal is no camera flash
@@ -1259,7 +1279,7 @@ class Rally {
     if (this.field) {
       this.others.length = 0; let first: RivalFrame | null = null, s = this.scene.car?.s ?? 0; for (const f of this.field.drivers) { const o = replay ? f.film(this.playback.time, head) : f.show(saturate(this.accumulator / STEP), head); if (!o) continue; this.others.push(o); o.lights.lead = false; if (o.car.s > s) { s = o.car.s; first = o; } }
       this.scene.lights.lead = !first && s > 15; if (first && s > 15) first.lights.lead = true; this.scene.rival = this.others.shift() ?? null; this.scene.others = this.others;
-    } else this.scene.lights.lead = false;
+    } else { this.scene.lights.lead = false; this.scene.others = undefined; } // a button of the controller comes in the middle of a picture: the race may have ended a moment ago, and this picture is still finished
     if (document.hidden) return;
     try { this.draw(dt, frozen || replay && !this.playback.playing, foreground); }
     catch (error) {
