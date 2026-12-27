@@ -304,7 +304,7 @@ export class Form {
       });
       if (name) row.appendChild(h('div', 'v', box, name)); else row.appendChild(box);
     } else if (r.marks) {
-      const mk = r.marks, n = mk.cls.length, box = h('div', 'foc-marks' + (n > 11 ? ' many' : '') + (n > 16 ? ' full' : ''));
+      const mk = r.marks, n = mk.cls.length, box = h('div', 'foc-marks' + (n > 11 ? ' many' : '') + (n > 16 ? ' full' : '') + (n > 22 ? ' crowd' : ''));
       const l = h('button', 'chev', icon('left')), rr = h('button', 'chev', icon('right'));
       l.type = rr.type = 'button';
       l.addEventListener('click', e => { e.stopPropagation(); this.focus(i, false); this.step(-1); });

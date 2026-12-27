@@ -28,7 +28,8 @@ export const RWC_CSS = css`
 .foc-way.few { grid-template-columns: repeat(var(--n), 1fr); grid-auto-rows: 210u; gap: 18u; } .foc.compact .foc-way.few { grid-auto-rows: 138u; gap: 9u; } .foc-way.few .road b { font-size: 60u; } .foc-way.few .road.next { transform: scale(1.04); }
 .foc-rwc .main { position: absolute; left: 0; top: 372u; width: 1060u; }
 .foc-rwc .name { font: 700 150u/.95 'FOC Cond', sans-serif; letter-spacing: .008em; text-transform: uppercase; white-space: nowrap; margin: 12u 0 0 -5u; }
-.foc-rwc .main .foc-shield { display: block; height: 267u; margin: -21u 0 -12u -6u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
+.foc-rwc .main p + p { margin-top: 9u; }
+.foc-rwc .main .foc-shield { display: block; height: 240u; margin: -21u 0 -12u -6u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
 .foc-rwc.opening > .foc-shield { display: none; } .foc-rwc > .foc-shield { position: absolute; right: 446u; top: 362u; height: 204u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
 .foc-rwc .name.long { font-size: 128u; }
 .foc-rwc .gold { display: flex; align-items: center; gap: 16u; margin-top: 20u; font: 600 58u/1 'FOC Cond', sans-serif; } .foc-rwc .gold .foc-medal { width: 62u; height: 62u; } .foc-rwc .gold small { font-size: 32u; color: var(--dim); margin-left: 20u; }
@@ -39,7 +40,7 @@ export const RWC_CSS = css`
 .foc.compact .foc-way { top: 46u; grid-auto-rows: 66u; gap: 7u; } .foc.compact .foc-way .road b { font-size: 24u; left: 6u; bottom: 4u; } .foc.compact .foc-way .road.next b { left: 0; bottom: 0; padding: 3u 8u; } .foc.compact .foc-way .road.lap b { font-size: 40u; } .foc.compact .foc-way .road .foc-medal { width: 32u; height: 32u; }
 .foc.compact .foc-rwc .main { top: 214u; width: 760u; } .foc.compact .foc-rwc .name, .foc.compact .foc-rwc .name.long { font-size: 84u; margin-top: 6u; } .foc.compact .foc-rwc .gold { font-size: 36u; margin-top: 10u; gap: 10u; } .foc.compact .foc-rwc .gold .foc-medal { width: 40u; height: 40u; } .foc.compact .foc-rwc .gold small { font-size: 24u; } .foc.compact .foc-rwc .main p { font-size: 25u; margin-top: 10u; max-width: 590u; } .foc.compact .foc-rwc .foc-actions { bottom: 58u; }
 .foc.compact .foc-rwc .who { bottom: 74u; } .foc.compact .foc-rwc .who .car { font-size: 54u; } .foc.compact .foc-rwc .cup { top: 196u; right: 20u; width: 170u; font-size: 28u; } .foc.compact .foc-rwc .cup .foc-cup { width: 170u; height: 170u; }
-.foc.compact .foc-rwc .main .foc-shield { height: 136u; margin: -16u 0 -8u -4u; } .foc.compact .foc-rwc > .foc-shield { display: none; }
+.foc.compact .foc-rwc .main p + p { margin-top: 2u; } .foc.compact .foc-rwc .main .foc-shield { height: 122u; margin: -16u 0 -10u -4u; } .foc.compact .foc-rwc > .foc-shield { display: none; }
 `;
 
 /** what is said differently in the two */
