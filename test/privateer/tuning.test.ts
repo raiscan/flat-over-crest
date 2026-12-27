@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { type SimEvent, type RallyCar, RALLY_CARS } from '../../src/contracts.ts';
+import type { SimEvent } from '../../src/contracts.ts';
+import { type PrivateCar, PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
 import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { CLASSES, ONLY, checks } from '../../src/shared/privateer/events.ts';
 import { newFit, worth } from '../../src/shared/privateer/motor.ts';
@@ -11,11 +12,15 @@ import { CHARGERS, Pressure, pull, type Drive } from '../../src/sim/induction.ts
 import { CEILINGS, bench, createOwned, rating, sound } from '../../src/sim/workshop.ts';
 import { fixture } from '../sim/fixture.ts';
 
-function garage(id: RallyCar = 'pip') {
+function garage(id: PrivateCar = 'pip') {
   const old = { id, parts: { engine: 2, gearbox: 1 }, ills: { clutch: .35 }, known: ['clutch'], old: [['engine', 2, .47]] };
-  let value = JSON.stringify({ on: true, begun: true, week: 19, money: 30000, done: ['l1'], won: { l: 2 }, signed: { l: 2 }, motors: [old] });
+  let value = JSON.stringify({ on: true, begun: true, week: 19, money: 30000, done: ['l1','l2','l3','l4'], won: { l: 2 }, signed: { l: 2 }, motors: [old] });
   const open = () => new Privateer(() => ({ getItem: () => value, setItem(key, v) { expect(key).toBe('foc.v1.privateer'); value = v; } }));
-  const p = open(); return { open, p, m: p.motor!, old };
+  const beforeShop = () => {
+    const old = JSON.parse(value); delete old.event.limited;
+    return new Privateer(() => ({ getItem: () => JSON.stringify(old), setItem() {} }));
+  };
+  const p = open(); return { open, beforeShop, p, m: p.motor!, old };
 }
 
 test('a career from before the shop keeps its steps, wages, results, wear and parts in the shed', () => {
@@ -57,7 +62,7 @@ test('a wet setting and a quick one travel with the car, independently, and cann
   expect(readMotor({ id:'twostep', kit:{ charger:'big', diff:'roots', rims:'rims' }, knobs:{ boost:999 } })?.kit).toEqual({ rims:'rims' });
 });
 
-const build = (id: RallyCar, kit?: Kit) => ({ id, parts:{}, side:1 as const, fit:newFit(), ills:{}, kit });
+const build = (id: PrivateCar, kit?: Kit) => ({ id, parts:{}, side:1 as const, fit:newFit(), ills:{}, kit });
 test('compressors respond to revs, time, lift and heat', () => {
   const drive = (charger: Kit['charger'], add: Kit = {}): Drive => sound(build('pip',{ charger, ...add })).drive;
   const p = new Pressure(), low = (d:Drive) => pull(d,2400,p), high = (d:Drive) => pull(d,6100,p);
@@ -80,8 +85,24 @@ test('compressors respond to revs, time, lift and heat', () => {
   expect(new Set(Object.keys(CHARGERS).map(k => Math.round(high(drive(k as Kit['charger']))*100)) ).size).toBe(10);
 });
 
+test('a late turbo keeps the original engine below threshold and earns its keep further up the dial', () => {
+  const p = new Pressure();
+  for (const id of ['vesper','flatpack','turnip'] as const) {
+    const stock = sound(build(id)).drive, big = sound(build(id,{ charger:'big' })).drive, roots = sound(build(id,{ charger:'roots' })).drive;
+    expect(pull(big,1200,p)).toBeLessThan(pull(stock,1200,p));
+    expect(pull(big,stock.limit*.8,p)).toBeGreaterThan(pull(stock,stock.limit*.8,p));
+    expect(pull(roots,1200,p)).toBeGreaterThan(pull(stock,1200,p));
+    const valve = sound(build(id,{ valve:'valve' })).drive;
+    expect(pull(valve,stock.limit*.8,p)).toBeCloseTo(pull(stock,stock.limit*.8,p),8);
+  }
+  expect(offered('ladybird','radiator')).toBe(false);
+  expect(offered('cricket','compound')).toBe(false);
+  expect(offered('moonster','lip')).toBe(false);
+  expect(offered('cabbage','anti')).toBe(false);
+});
+
 test('every fitting sold to each car has a finite torque curve and leaves the works tables alone', () => {
-  for (const id of RALLY_CARS) {
+  for (const id of PRIVATE_CARS) {
     const b = { ...build(id), parts: FULL }, before = JSON.stringify(sound(b));
     for (const x of EXTRAS.filter(q => offered(id,q))) {
       const d = sound({ ...b, kit:{ [EXTRA[x].socket]:x } }).drive;
@@ -92,6 +113,19 @@ test('every fitting sold to each car has a finite torque curve and leaves the wo
   }
   expect(offered('errand','anti')).toBe(false); expect(offered('bull','compound')).toBe(false);
   expect(offered('twostep','big')).toBe(false); expect(bench(build('twostep',{ pack:'pack' })).sprint).toBeLessThan(bench(build('twostep')).sprint);
+});
+
+test('a new meeting keeps its class on reload and an old meeting keeps its original rules', () => {
+  for (const kind of ['rally','sprint','cross'] as const) {
+    const { p,m,open,beforeShop } = garage('vesper');
+    p.week = 1; m.parts = { ...FULL };
+    const id = kind === 'rally' ? 'lr' : 'l';
+    for (let i=0; i<80 && p.bar(kind,id); i++) p.week++;
+    expect(p.enter(kind,id)).toBeTruthy(); expect(open().event?.limited).toBe(true);
+    const older = beforeShop();
+    expect(older.event?.id).toBe(p.event!.id); expect(older.event?.limited).toBeUndefined();
+    expect(older.event?.motor.parts).toEqual(m.parts);
+  }
 });
 
 test('the restrictor caps either kind of drive, leaves the reference cars alone and cannot be dodged with a cheap map', () => {
@@ -105,9 +139,9 @@ test('the restrictor caps either kind of drive, leaves the reference cars alone 
 
 test('estimates of whole builds stay within a second a mile of independent bot drives on the three surfaces', () => {
   // tools/tuning.ts drives these combinations after all the single parts used to predict them.
-  const samples: [RallyCar,Kit,number[]][] = [
+  const samples: [PrivateCar,Kit,number[]][] = [
     ['pip',{ charger:'big', controller:'controller', cooler:'large', anti:'anti', forged:'forged', map:'works', pump:'pump', jets:'jets' },[-5,-4.38,-1.54]],
-    ['vesper',{ charger:'screw', cooler:'water', bore:'bore', cams:'cams', intake:'intake', tail:'box' },[-1.82,-2.10,-1.02]],
+    ['vesper',{ charger:'screw', cooler:'water', bore:'bore', cams:'cams', intake:'intake', tail:'box' },[-1.72,-1.99,-1.46]],
     ['citizen',{ rims:'rims', camber:'camber', pads:'pads', bars:'bars', lip:'lip', diff:'active' },[-.42,-1.32,-1.17]],
   ];
   for (const [id,kit,times] of samples) {

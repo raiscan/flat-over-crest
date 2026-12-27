@@ -254,7 +254,7 @@ const cooling = (m: Pick<Build, 'parts' | 'kit'>) => (1+1.5*share(m.parts,'brake
 const known = new Map<string, Bench>();
 /** What a car can do, measured by driving it: flat out to 100 km/h, and then to a standstill by somebody who knows how hard to press on gravel. Takes some hundredths of a second, once for every build */
 export function bench(m: Build): Bench {
-  const key = JSON.stringify([m.id,m.parts,fitOf(m),m.kit,m.knobs,m.ceiling,m.ills,m.side]), done = known.get(key); if (done) return done;
+  const key = JSON.stringify([m.id,m.parts,fitOf(m),m.kit,m.knobs,m.ceiling,Object.entries(m.ills).map(([f,x]) => [f,Math.round(x!*20)]),m.side]), done = known.get(key); if (done) return done;
   const t = tuned(m), car = createVehicle(runway(),flat,m.id,t), c: VehicleState = car.state, events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, dt = 1/60, fast = 100/3.6, sixty = 60/2.236936;
   const out: Bench = { power: kilowatts(t), weight: t.chassis.mass, shift: t.drive.shiftTime, sprint: Infinity, stop: Infinity, sixty: { sprint: Infinity, stop: Infinity }, stops: 0 };
   for (let i = 1; i < 60*100; i++) { const was = c.speed; events.length = 0; car.step(dt,go,events); if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt; if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; } }
