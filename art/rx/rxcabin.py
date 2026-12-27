@@ -3,10 +3,11 @@ A car's interior.py sets EYE, HUB and the few measures that differ, and adds wha
 from fit import *
 import claykit as CK
 import design as D
+from rxshape import window_loops
 NODE_MATRIX = {}
 SPAL = {'suit': (0.25, 0.75), 'black': (0.625, 0.125), 'white': (0.75, 0.375), 'red': (0.875, 0.125)}
-VINYL, MID, SIDE, LINING, HIDE, CARPET = LEATHER, px(0, 320, 1024, 416, 2), px(0, 416, 1024, 512, 2), SUEDE, TAN, px(0, 800, 1024, 896, 2)
-NAMES = ('pillar', 'cream', 'card', 'wood', 'scarlet', 'ink', 'one', 'two', 'three', 'note', 'amber', 'rubber', 'chalk', 'grey', 'blue', 'green')      # the sixteen plain colours of the picture `interior`; `one` to `three` belong to the car
+VINYL, MID, SIDE, HIDE, CARPET = LEATHER, px(0, 320, 1024, 416, 2), px(0, 416, 1024, 512, 2), SUEDE, px(0, 800, 1024, 896, 2)      # HIDE: what the wheel is wrapped in; the gloves keep TAN
+NAMES = ('pillar', 'cream', 'card', 'wood', 'scarlet', 'ink', 'one', 'two', 'three', 'lining', 'amber', 'rubber', 'chalk', 'note', 'blue', 'green')      # the sixteen plain colours of the picture `interior`, in the order of rxpaint.interior; `one` to `three` belong to the car, `lining` is the only matt one
 EP = {n: ((i + .5) / 16, 1 - 913 / 1024) for i, n in enumerate(NAMES)}; IP.update({k: v for k, v in EP.items() if k not in IP})
 inwards = lambda f, P, d: [Vector(p) for p in CK.stick(f, P, -d)]            # points near the skin, taken into the cabin by d
 def within(rows, d=.014):
@@ -24,11 +25,12 @@ class Cabin:
     def pod(s, x, z): return facing((x, s.dy - (s.dz - z) * math.tan(rad(s.tilt)), z), s.tilt)
 
     # ---- the shell of it
-    def lining(s, b, region, colour='pillar', keep=.20, deep=.019):
-        """the inner skin above the belt; below it stand plain cards, for a thinned lining would show through the paint of the doors"""
+    def lining(s, b, region, colour='lining', keep=.20, deep=.019):
+        """the inner skin above the belt, in a dark matt cloth (a pale one shines green over grass); below it stand plain cards, for a thinned lining would show through the paint of the doors"""
         lining(b, region, D.GLASS, EP[colour], keep=keep, deep=0, F=lambda x, y, z: D.CAB(x, y, z) + deep)      # the skin of a slightly smaller car: a copy pushed inwards would fold at every edge
         W = [(1 / 3, 1 / 3, 1 / 3), (.5, .5, 0), (0, .5, .5), (.5, 0, .5), (.75, .25, 0), (.25, .75, 0), (0, .75, .25), (0, .25, .75), (.75, 0, .25), (.25, 0, .75)]; V = np.array([[[*v.co] for v in f.verts[:3]] for f in b.last]); out = np.max([(lambda P: D.CAB(np.abs(P[:, 0]), P[:, 1], P[:, 2]))(np.einsum('i,nij->nj', w, V)) for w in W], 0) > -.003
         bmesh.ops.delete(b.bm, geom=[f for f, o in zip(b.last, out) if o], context='FACES_ONLY'); b.last = []      # a thinned triangle may span a corner and come out through the paint
+        for R in window_loops(D): q = Vector(R[0].mean(0)) * .75 + Vector((0, s.eye.y, s.eye.z)) * .25; b.grid([[tuple(p) for p in (*r, r[0])] for r in R], 'interior').orient_last(lambda c, q=q: q - c).pal(EP['ink'])      # a clean frame round every window
     def cards(s, b, x, y0, y1, belt, out=None, colour='pillar', edge='ink'):
         """flat doors: a card at x from the floor to the belt, a ledge from there out to the glass, and a strap to pull"""
         def wall(y, z, d=.016):                                               # how far out the skin lies there
@@ -45,7 +47,7 @@ class Cabin:
         b.grid(within([[(x * k, y, z) for x in np.linspace(-w, w, 5)] for y, z, k in ((y1, s.floor, 1), (y1 + .05, s.floor + .20, 1), (y1 + .02, belt - .07, .88))]), 'interior').orient_last(lambda c: Vector((0, -1, .2))).pal(EP['ink']); w = half(y0) + .05
         b.grid(within([[(x, y0, z) for x in np.linspace(-w, w, 5)] for z in (s.floor, (s.floor + belt) / 2, belt)]), 'interior').orient_last(lambda c: Vector((0, 1, 0))).pal(EP[colour])
         if shelf: b.grid(within([[(x * k, y0 + (shelf[0] - y0) * t, belt + (shelf[1] - belt) * t) for x in np.linspace(-w, w, 5)] for t, k in ((0, 1), (.25, .96), (.5, .92), (.75, (.92 + narrow) / 2), (1, narrow))]), 'interior').orient_last(lambda c: Vector((0, 0, 1))).pal(EP['ink'])
-        x = s.x; sheet(b, [[(x + dx, y, s.floor + .006) for dx in (-.19, 0, .19)] for y in np.linspace(y1 - .02, s.eye.y + .22, 4)], rect=CARPET, ulen=.5, want=lambda c: Vector((0, 0, 1)))      # a rubber mat
+        x = s.x; sheet(b, within([[(x + dx, y, s.floor + .006) for dx in (-.19, 0, .19)] for y in np.linspace(y1 - .02, s.eye.y + .22, 4)]), rect=CARPET, ulen=.5, want=lambda c: Vector((0, 0, 1)))      # a rubber mat
     def chest(s, b, x0, x1, y0, y1, z, colour='pillar', foot=None):
         """a box that stands on the floor: over a wheel, or under the seat; seen from above, from the front and from both sides"""
         z0 = foot or s.floor; f = lambda P, w: b.grid(P, 'interior').orient_last(lambda c: Vector(w)).pal(EP[colour]); f([[(x, y, z) for x in (x0, x1)] for y in (y0, y1)], (0, 0, 1)); f([[(x, y1, q) for x in (x0, x1)] for q in (z0, z)], (0, 1, 0)); f([[(x, y0, q) for x in (x0, x1)] for q in (z0, z)], (0, -1, 0))
@@ -103,7 +105,7 @@ class Cabin:
         b.lathe([(.040, -.030), (.043, -.012), (.041, .000), (.036, .003), (.0002, .0045)], M, 'interior', segs=32).pal(IP['black']); disc(b, M, .030, pad, .0052, 28); b.lathe([(.022, -.028), (.022, -.150), (.0002, -.152)], M, 'metal_dark', segs=14); b.done(sharp=40)
     def needles(s, colour='red'):
         for node, (x, z, r) in s.dials.items(): M = s.pod(x, z); NODE_MATRIX[node] = M; b = MB(node); needle(b, M, r, 225, DP[colour], hub='black', wide=.0040 if node == 'needle_rpm' else .0034, lift=.0044); b.done(sharp=40)
-    def hands(s, thread='scarlet', strap='black', back=SIDE, palm=HIDE):
+    def hands(s, thread='scarlet', strap='black', back=SIDE, palm=TAN):
         b = MB('hands'); look = dict(palm=('interior', palm), back=('interior', back), pad=('interior', palm), thread=EP[thread], strap=('interior', IP[strap] if strap in IP else EP[strap]), button='chrome', band=SPAL['red'], sleeve=SPAL['suit'])
         for sx in (1, -1): glove(b, s.wheel, s.rim, s.thick, sx, 14, s.hub + Vector((sx * .305, -.355, -.107)), look, tris=800)
         b.done(sharp=50)
