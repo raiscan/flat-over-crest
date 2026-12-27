@@ -399,6 +399,26 @@ const changes: Record<CarId, Changes> = {
       drive: { shiftUp: 7950, shiftDown: 5400, speeds: [46, 66, 84, 106, 132, 165, 205], torque: [170, 280, 400, 450, 480, 480, 440, 388, 310, 220], boostFull: 3000, rearShare: .5, flywheel: .08 },
     },
   },
+  // A narrow car with a live back axle. Let it keep what speed it has.
+  feedbag: {
+    chassis: {
+      mass: 965, front: .53, cg: .47, belly: .167, yawInertia: 1218, pitchInertia: 1161, rollInertia: 413,
+      spring: 23100, compression: 2070, rebound: 3060, antiRollFront: 6550, antiRollRear: 4760, droop: .136, bump: .12,
+      bumpRate: 123000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .471, downforce: .122,
+    },
+    drive: {
+      idle: 988, launch: 4270, resume: 6650, shiftUp: 6430, shiftDown: 3110, shiftTime: .216,
+      speeds: [45, 54, 89, 132, 175], torque: [49, 78, 95, 113, 122, 131, 126, 103],
+      turboShare: 0, engineBrake: 29, blip: 5050,
+      rearShare: 1, centreLock: 0, axleLock: 10, inertia: 2.07, brake: 13200, frontBias: .594, handbrake: 9100,
+    },
+    tyres: { traction: 1.043, frontGrip: 1.014, rearGrip: 1.019 },
+    steering: { rate: 3.455, lock: .663 }, driver: { throttleGain: .524, braking: .58, brakePreview: .335 },
+    real: {
+      chassis: { front: .546 }, tyres: { loadSensitivity: .18, frontGrip: 1.03, rearGrip: .993 },
+      drive: { torque: [45, 72, 89, 106, 119, 126, 119, 95], flywheel: .117 },
+    },
+  },
   // Eighty-five horses, all of them in front, no wings and tired springs: slow, light, and it forgives nearly everything.
   pip: {
     chassis: {

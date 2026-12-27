@@ -38,7 +38,7 @@ describe('from the dealer to the works', () => {
   });
   test('one of them is pulled by its front wheels, until somebody pays for a back axle', () => { const rear = (diffs: number) => sound({ id: 'baram', parts: { diffs }, fit: newFit() }).drive.rearShare; expect(rear(0)).toBe(0); expect(rear(1)).toBeWithin(0.1, 0.4); expect(rear(2)).toBe(tuningFor('baram', undefined, true).drive.rearShare); });
   test('the works made every car lighter and stronger than the dealer had it', () => { for (const id of works) { const road = lineOf(id), b = bench(build(id, FULL)); expect(b.weight).toBeLessThan(road.kg); expect(b.power).toBeGreaterThan(road.kw); } });
-  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (id === 'passe') expect(b.sprint).toBeWithin(10, 17); else if (l.diesel) expect(b.sprint).toBeGreaterThan(id === 'cabbage' ? 35 : 40); else if (id === 'ladybird' || id === 'turnip') expect(b.sprint).toBeWithin(20, 32); else expect(b.sprint).toBeLessThan(20); } });
+  test('a car from the dealer weighs, pulls and shifts as its line says', () => { for (const id of all) { const b = bench(build(id)), l = lineOf(id); expect(b.weight).toBe(l.kg); expect(b.power).toBeCloseTo(l.kw, 5); expect(b.shift).toBe(l.shift); if (id === 'passe') expect(b.sprint).toBeWithin(10, 17); else if (id === 'feedbag') expect(b.sprint).toBeWithin(19, 23); else if (l.diesel) expect(b.sprint).toBeGreaterThan(id === 'cabbage' ? 35 : 40); else if (id === 'ladybird' || id === 'turnip') expect(b.sprint).toBeWithin(20, 32); else expect(b.sprint).toBeLessThan(20); } });
   test('60 mph comes a little before 100 km/h, and is a little easier to lose again', () => { for (const id of all) for (const parts of [{}, FULL]) { const { sprint, stop, sixty } = bench(build(id, parts)); if (Number.isFinite(sprint)) expect(sixty.sprint / sprint).toBeWithin(0.8, 0.99); /* the big diesel van never gets there on gravel */ expect(sixty.stop / stop).toBeWithin(0.88, 0.96); } });
   test('no step makes it slower off the line or longer to stop than it was at the dealer\'s', () => {
     for (const id of ['vesper', 'pip', 'errand'] as const) { const road = bench(build(id)); for (const g of GROUPS) for (let n = 1; n <= steps(g); n++) { const b = bench(build(id, { [g]: n })); expect(b.power).toBeGreaterThanOrEqual(road.power - 1e-9); expect(b.sprint, `${id} ${g} ${n}`).toBeLessThan(road.sprint * (id === 'errand' ? 1.07 : 1.02) + 0.05); expect(b.stop).toBeLessThan(road.stop * 1.05); } expect(bench(build(id, FULL)).sprint).toBeLessThan(road.sprint * 0.75); }
@@ -105,6 +105,19 @@ describe('on the road', () => {
       expect(slipping).toBeGreaterThan(rolling);
       expect(share(8)).toBeGreaterThan(slipping);
       expect(share(8, 1)).toBe(0);
+    }
+  });
+  test('the two fastbacks keep their own gears and drive the back wheels after a rebuild', () => {
+    for (const parts of [{}, FULL]) for (const id of ['feedbag', 'foldaway'] as const) {
+      const setup = sound(build(id, parts)), car = vehicleState(), train = new Powertrain(setup);
+      expect(setup.drive.speeds.length - 1).toBe(id === 'feedbag' ? 4 : 5);
+      car.rpm = 3000;
+      car.wheels.forEach(wheel => { wheel.spinRate = 23; });
+      for (let i = 0; i < 48; i++) train.update(car, false, .9, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBe(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(0);
+      if (id === 'feedbag') expect(car.boost).toBe(0);
+      else expect(car.boost).toBeGreaterThan(.2);
     }
   });
   test('the estate pulls hardest in the middle and keeps all six gears after a rebuild', () => {

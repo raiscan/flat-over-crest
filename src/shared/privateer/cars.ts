@@ -52,6 +52,7 @@ export const LINES: Record<PrivateCar, Line> = {
   luggage: { years: [1994, 1995], price: 15800, dear: 1.71, kg: 1745, kw: 232, shift: 0.31, grade: 2, pod: 'lamp_pod', said: 'Two keys and a set of roof bars.' },
   lama: { years: [1973, 1978], price: 18500, dear: 1.3, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
+  feedbag: { years: [1982, 1985], price: 600, dear: 0.3, kg: 1070, kw: 50, shift: 0.466, grade: 0, pod: 'lamp_pod', said: 'Two coats of paint. The other one is blue.' },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
   blur: { years: [2002, 2003], price: 8700, dear: 1.1, kg: 1428, kw: 158, shift: 0.34, grade: 1, pod: 'lamp_pod', said: 'The chap who did the tracking took it round the block twice.' },

@@ -28,6 +28,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   foldaway: { limit: 6000, speeds: [48, 57, 97, 141, 194, 242], torque: [85, 136, 219, 284, 263, 217, 150], drag: 0.44, turbo: [0.347, 1850, 3080, 3.71], engineBrake: 45 },
   tentpeg: { limit: 7000, speeds: [52, 66, 121, 173, 233, 279], torque: [128, 192, 267, 311, 343, 348, 319, 267], drag: 0.814, engineBrake: 63 },
   baram: { limit: 6600, speeds: [40, 52, 72, 98, 133, 179, 240], torque: [96, 160, 275, 275, 275, 268, 239, 150], drag: .45, turbo: [.4, 1100, 1900, 6], front: true },
+  feedbag: { limit: 5800, speeds: [39, 48, 83, 124, 163], torque: [42, 66, 85, 99, 105, 95, 76], drag: 0.441, engineBrake: 23 },
   pip: { limit: 6400, speeds: [40, 52, 79, 117, 172], torque: [39, 65, 88, 94, 99, 95, 86, 55], drag: .43 },
   bogey: { limit: 7200, speeds: [40, 56, 80, 112, 156, 216], torque: [57, 95, 125, 145, 159, 167, 161, 130, 70], drag: .4 },
   citizen: { limit: 8600, speeds: [40, 58, 84, 119, 168, 234], torque: [39, 65, 100, 118, 128, 133, 147, 157, 159, 120], drag: .39 },

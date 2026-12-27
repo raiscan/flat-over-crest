@@ -384,6 +384,21 @@ else:
         roundel('roof', plan(.334, 0), .189 * .288, .196 * .288, -1.570796)
         lettering(plan(-1.48, 0), 'TANIGAWA', 117, ivory, italic, Image.Transpose.ROTATE_270, 8, ink)
 
+    if car['id'] == 'feedbag':
+        sea = '#163747'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            for h, colour, width in [(.604, 1, .169), (.409, 2, .051), (.658, 2, .028)]:
+                ribbon(door, [(-1.99, h-.093), (.197, h), (1.661, h+.194), (2.039, h+.194)], width, colour)
+            roundel('door_' + name, door(-.378, .467), .189 * .183, .18 * .183)
+            lettering(door(.376, .535), 'SORAK', 94, sea, bold, rim=3)
+            lettering(door(1.769, .689), '1.4', 61, sea)
+            lettering(door(-1.711, .437), 'OATS', 44, sea, italic, rim=3)
+        for x, h, channel in [(-.188, .237, 1), (-.443, .071, 2)]:
+            ribbon(plan, [(-1.982, x), (2.053, x)], h, channel)
+        roundel('roof', plan(.321, 0), .189 * .264, .196 * .264, -1.570796)
+        lettering(plan(-1.415, .017), 'SORAK', 161, ivory, bold, Image.Transpose.ROTATE_270, 9, sea)
+        lettering(plan(-1.595, .017), 'SPORTS', 73, ivory, italic, Image.Transpose.ROTATE_270, 5, sea)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))
