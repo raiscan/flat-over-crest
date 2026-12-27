@@ -30,10 +30,12 @@ function scarf(p: Place, chest: Place, wind: number, beat: number) {
 
 export function act(): Act {
   const rider = new Figure('rider'), reader = new Figure('reader'), bars = place(), revs = place(), speed = place(), board = place();
+  const headlamp = { at:[0,0,0] as Vec3, turn:0 };
   const fork = place(), wheel = place(), hand: Vec3 = [0,0,0];
   const silk = place(), woolly = place(), leaf = place(), roll: Quat = [0,0,0,1];
   let parked = false, flying = false, inside = false, driver = rider;
   return {
+    headlamp,
     update(m) {
       parked = m.parked; inside = m.inside;
       const car = m.car, front = car.wheels[1], a = car.shed;
@@ -47,6 +49,7 @@ export function act(): Act {
       const rake = Math.atan2(.247,.622), angle = .5*front.steer/cos(rake);
       set(bars.at,bike,.952,-.478);
       bars.q[1] = cos(rake)*sin(angle); bars.q[2] = sin(rake)*sin(angle); bars.q[3] = cos(angle);
+      offset(headlamp.at,bars,0,-.05,-.237); headlamp.turn = front.steer;
       set(fork.at,bike,.33+front.travel,-.725+front.travel*(.247/.622));
       fork.q = bars.q; wheel.at = fork.at;
       rotate(wheel.q,0,-front.spin,0); follow(wheel.q,bars.q);

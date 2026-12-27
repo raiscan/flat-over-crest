@@ -1,6 +1,8 @@
 """Coach lines, the two faces and the sheet that never stays clipped down."""
 import json
 import sys
+import subprocess
+from io import BytesIO
 from math import sin, cos, pi
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -26,6 +28,11 @@ def line(row, colour, width):
     d.line(points(row), fill=colour, width=width, joint='curve')
 
 
+# The maker's cut-out comes from the same block as the works sign.
+cut = f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 64 64"><path fill="{ink}" fill-rule="evenodd" d="{sys.argv[1]}"/></svg>'
+sign = subprocess.run(['magick','-limit','thread','1','-background','none','svg:-','png32:-'],input=cut.encode(),stdout=subprocess.PIPE,check=True)
+twig = Image.open(BytesIO(sign.stdout)).convert('RGBA')
+
 # A long teardrop, the fine line bent back on itself at both ends.
 for s in [-1, 1]:
     for x, y, w, h, offset in [(.502, .26, .433, .027, .115), (.201, .75, .158, .049, .087)]:
@@ -39,16 +46,19 @@ for s in [-1, 1]:
     for v in [.255, .745]:
         line([(.034, v+s*.009), (.34, v+s*.009)], gold, 4)
 
-    # The badge reads from the outside on either side of the tank.
+    # Read from the outside on either side of the tank.
     badge = Image.new('RGBA',(274,112))
+    badge.alpha_composite(twig,(0,8))
     draw = ImageDraw.Draw(badge)
-    draw.ellipse((0,0,273,111), fill=ink, outline=gold, width=7)
-    draw.ellipse((12,8,261,103), outline=ivory, width=2)
-    draw.text((137,52),'T W I G G',font=font(CB,51),anchor='mm',fill=ivory)
+    draw.text((178,47),'Twigg',font=font('FiraSansCondensed-ExtraBoldItalic',78),anchor='mm',fill=gold,stroke_width=5,stroke_fill=ink)
     badge = badge.transpose(Image.Transpose.FLIP_TOP_BOTTOM if s == -1 else Image.Transpose.FLIP_LEFT_RIGHT)
     printwork.alpha_composite(badge, (round(.172*N)-137,round((.75+s*.087)*N)-56))
 
-m.rectangle(points([(.529,.558),(.567,.562)]), fill=third)
+for v in [.56,.64,.72]:
+    m.rectangle(points([(.53,v-.002),(.97,v+.002)]), fill=third)
+m.rectangle(points([(.038,.742),(.423,.758)]),fill=third)
+for s in [-1,1]:
+    line([(.04,.75+s*.009),(.416,.75+s*.009)],gold,4)
 
 # The nose is rolled across the machine. The number reads from in front.
 x, y = .513-.42*.764, .26
@@ -85,4 +95,27 @@ for i, (way, grade, distance) in enumerate([(-1,3,80),(1,5,40),(-1,2,150),(1,4,6
     for col, num in [(109,grade),(172,distance)]:
         d.text((col,y+22),str(num),font=font(CB,34),anchor='mm',fill=claret if col==109 else ink)
 d.ellipse((85,406,132,454),outline=claret,width=3)
+# One brass-edged name strip and a folded road map share the gap beside the pace notes.
+d.rounded_rectangle((238,266,506,323),8,fill=ink,outline=gold,width=4)
+d.text((372,293),'S I D E K I C K',font=font(CB,31),anchor='mm',fill=ivory)
+for x in [248,496]:
+    d.ellipse((x-3,292,x+3,298),fill=gold)
+d.rectangle((238,332,506,506),fill='#eee1b2')
+for x in range(244,506,24):
+    d.line((x,332,x,506),fill='#d7cb9b')
+for y in range(340,506,24):
+    d.line((238,y,506,y),fill='#d7cb9b')
+for x,y in [(239,398),(326,335),(383,445),(475,371)]:
+    d.polygon([(x,y+7),(x+20,y),(x+28,y+14),(x+23,y+33),(x+5,y+35)],fill='#b3cb88')
+d.line([(256,332),(301,372),(306,398),(346,412),(354,451),(350,474),(361,506)],fill='#6cacbd',width=9)
+for road in [[(269,332),(271,407),(251,452),(274,506)],[(460,506),(443,470),(476,417),(461,342)],[(248,369),(295,386),(383,362),(416,385),(505,380)],[(238,463),(294,448),(393,475),(457,442),(506,459)]]:
+    d.line(road,fill='#9a8f73',width=4)
+    d.line(road,fill=ivory,width=2)
+route = [(261,482),(290,449),(315,460),(321,427),(362,418),(381,437),(415,439),(401,402),(432,392),(465,352)]
+d.line(route,fill=claret,width=6,joint='curve')
+for x,y in route[::3]:
+    d.ellipse((x-7,y-7,x+7,y+7),fill=ivory,outline=claret,width=4)
+for x in [327,416]:
+    d.line((x,332,x,506),fill='#ae9d7b',width=2)
+    d.line((x+2,332,x+2,506),fill=ivory,width=2)
 face.save(root/'dash_col.webp',quality=94)
