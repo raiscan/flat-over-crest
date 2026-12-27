@@ -57,7 +57,7 @@ test('the RXWC goes the same way over the circuits: only the winner of a final g
   expect(cross.roads).toEqual(three); expect(cross.begin('gale')).toBe(false); expect(cross.begin('vesper')).toBe(false); expect(cross.begin('biscuit')).toBe(true); expect(rally.on).toBeNull(); const go = (i: number, mine: number, winner: number) => cross.finish(cross.count, three[i]!, 'biscuit', mine, winner);
   expect(go(0, 231.2, 228)).toMatchObject({ road: 1, of: 3, gold: false, next: three[0] }); expect(go(0, 226.8, 226.8)).toMatchObject({ gold: true, next: three[1] }); // whoever wins has the time of the winner
   expect(new Season(three, bag, () => kept, RXWC).next).toEqual(three[1]!); expect(new Season(STAGES, bag, () => kept).on).toBeNull(); expect(go(2, 200, 200)).toBeNull(); // not its turn yet
-  go(1, 220, 220); expect(go(2, 210, 210)).toMatchObject({ gold: true, next: null }); expect(cross.won).toBe(1); expect(cross.last!.time).toBeCloseTo(226.8 + 220 + 210, 5); expect(rally.won).toBe(0); expect(bag.given).toEqual([]);
+  go(1, 220, 220); expect(go(2, 210, 210)).toMatchObject({ gold: true, next: null }); expect(cross.won).toBe(1); expect(cross.last!.time).toBeCloseTo(226.8 + 220 + 210, 5); expect(rally.won).toBe(0); expect(bag.given).toEqual(['moonster']);
 });
 
 /** as if these were finished */

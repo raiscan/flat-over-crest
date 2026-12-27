@@ -22,7 +22,7 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Rallycross:** six circuits of a kilometre, five cars side by side, a heat for the grid and a final for the medal. Once in every race everybody has to take the joker, a longer way round:
   through a duck pond, over crocodiles, in at one door of Santa's workshop and out of the other, or straight across the track.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
-- **Eighteen cars** with their own cabins, engines and ways of driving: four from the start, the others to win or to buy, a farm tractor, an ice-cream van and an electric car with ribbons of light among them. More on the way.
+- **Twenty-five cars** with their own cabins, engines and ways of driving: five from the start, the others to win or to buy, a farm tractor, an ice-cream van, a taxi, a market truck full of turnips and a monster truck with horns among them. And three that nobody speaks of.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
 - **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like.
 - **The RXWC:** the same for the circuits. Every final has to be won. Whoever finishes one of the two may take its cars to the other.
