@@ -68,7 +68,8 @@ void main() {
 }`);
   return { order: 64, draw(c) {
     const t = c.time;
-    const light = ease(t,1.5,1.69) - ease(t,7.2,8.28) + ease(t,47.6,48.4) - ease(t,52.41,53.7);
+    const light = ease(t,1.5,1.69) - ease(t,6.33,6.91)
+      + ease(t,47.6,48.4) - ease(t,49.14,49.83) + ease(t,50.96,51.82) - ease(t,52.41,53.7);
     if (light <= 0) return;
     p.use().t('uDepth',c.depth).f('uBulb',LAMP[0]*SCALE,LAMP[1]*SCALE,LAMP[2]*SCALE,light);
     c.g.full(p);

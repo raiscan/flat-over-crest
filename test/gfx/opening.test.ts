@@ -42,6 +42,19 @@ describe('the opening', () => {
     }
   });
 
+  test('the whole board fits under the lamp for half a second before the dive', () => {
+    const f = new Flight();
+    for (let i=0; i<=30; i++) {
+      f.at(7.92+i/60);
+      for (const x of [-9.66,9.66]) for (const z of [-7.26,7.26]) {
+        const along = (v: Vec3) => (x*SCALE-f.eye[0])*v[0] + (.11*SCALE-f.eye[1])*v[1] + (z*SCALE-f.eye[2])*v[2];
+        const h = -along(f.back)*Math.tan(f.fov/2);
+        expect(Math.abs(along(f.up))).toBeLessThan(h);
+        expect(Math.abs(along(f.right))).toBeLessThan(h*16/9);
+      }
+    }
+  });
+
   test('the post office and lighthouse lock on the original survey', () => {
     for (const [land, name, point] of [['village','slates',PAPER], ['coast','gallery',HEAD]] as const) {
       const { k, motion } = buildWorks(programme().get(land)!, false);

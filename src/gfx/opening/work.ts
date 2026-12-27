@@ -3,7 +3,7 @@ import type { Isle } from '../../shared/privateer/world.ts';
 import type { Bench } from './works/bench.ts';
 import { Pose, type Put } from './motion.ts';
 
-export type Land = Isle | 'lamp';
+export type Land = Isle | 'lamp' | 'mug';
 export type Sound = 'click' | 'clunk' | 'slam' | 'spring' | 'bell' | 'clock' | 'door'
   | 'ratchet' | 'gear' | 'wind' | 'chain' | 'lift' | 'slide' | 'roll' | 'paper' | 'tape'
   | 'switch' | 'train' | 'ferry' | 'lighthouse' | 'splash' | 'elephant' | 'kettle' | 'cups' | 'sheep';
