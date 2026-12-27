@@ -1,4 +1,12 @@
+import { CO_DRIVERS } from '../src/contracts.ts';
 import { makePack } from '../src/shared/letters.ts';
+
+/** A board already comes with Rory. Four more readers travel together with all their shapes and dyes. */
+export const wardrobe = (f: string) => {
+  const i = CO_DRIVERS.findIndex(id => f.startsWith('onesies/' + id + '.') || f.startsWith('onesies/' + id + '_'));
+  if (i < 1) throw Error('Unknown suit ' + f);
+  return 'onesies/' + Math.floor((i - 1) / 4) + '.txt';
+};
 
 type Files = Record<string, string | Uint8Array>;
 const TOGETHER = 400e3;
