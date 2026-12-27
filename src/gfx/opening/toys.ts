@@ -1,4 +1,3 @@
-import { paintPrograms } from '../carmodel.ts';
 import { envelope } from './bulb.ts';
 import { cars, callTime } from './calls.ts';
 import { animal, flock, last, ride, sleigh } from './flock.ts';
@@ -57,7 +56,6 @@ export class Toys {
       this.waiting.push({at:callTime[id] ?? 0,load:()=>diecast(g,id,number,small,this.stop.signal),roles});
     }
     if (live && !only) {
-      paintPrograms(g);
       this.waiting.sort((a,b)=>a.at-b.at);
     } else {
       // The recorder can seek straight to the finish, so bring the whole cast in first.

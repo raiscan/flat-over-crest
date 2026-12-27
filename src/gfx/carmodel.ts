@@ -299,7 +299,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   }
 }
 const BLIT: { p: Program | null } = { p: null }, PAINT: { p: Program | null } = { p: null }, TINT: { p: Program | null } = { p: null };
-const paintProgram = (g: Device): Program => PAINT.p ??= g.program('car:paint', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uMask, uDecals, uDigits, uSkin; uniform float uWrapped; uniform vec3 uA, uB, uC, uHas, uShine; uniform vec4 uPlace[8]; uniform vec4 uInk[8], uOff[12]; uniform int uPlaces, uOffs; uniform float uNumber;
+export const paintProgram = (g: Device): Program => PAINT.p ??= g.program('car:paint', FULL_VERTEX, `${HEAD}in vec2 vUV; layout(location = 0) out vec4 o; uniform sampler2D uMask, uDecals, uDigits, uSkin; uniform float uWrapped; uniform vec3 uA, uB, uC, uHas, uShine; uniform vec4 uPlace[8]; uniform vec4 uInk[8], uOff[12]; uniform int uPlaces, uOffs; uniform float uNumber;
 void main() { vec3 c = uA; float metal = uShine.x, cover = 0.0; if (uHas.x > 0.5) { vec3 m = texture(uMask, vUV).rgb; float s = m.r + m.g + m.b; if (s > 0.02) { c = (uA * m.r + uB * m.g + uC * m.b) / s; metal = dot(uShine, m) / s; } }
   if (uWrapped > 0.5) { // stickers; past the edge of a panel the nearest one goes on for a few pixels, or its seams would show from a distance
     ivec2 at = ivec2(gl_FragCoord.xy), end = textureSize(uSkin, 0) - 1; vec4 k = texelFetch(uSkin, at, 0);

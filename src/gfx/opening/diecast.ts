@@ -2,7 +2,7 @@
  * A model can ride twice in the same shot. Only the strip of poses belongs to the ride. */
 import { CAR_SPEC, type CarId, type Vec3 } from '../../contracts.ts';
 import { fetchImage, fetchJSON, shut, together } from '../../shared/files.ts';
-import { paintPrograms } from '../carmodel.ts';
+import { paintProgram } from '../carmodel.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Device, Mesh, Program, Tex } from '../gl.ts';
 import { loadGLB, mergeParts, uploadPart, type Node, type Part } from '../glb.ts';
@@ -151,7 +151,7 @@ function print(g: Device, id: CarId, number: number, side: number, mask: ImageBi
   });
   const a = image(g,mask,false), b = image(g,decals), d = image(g,digits,false);
   const paint = g.texture({ width:side,height:side,format:'srgb8a',levels:0,filter:'mip',aniso:4 });
-  const t = g.target([paint],null), p = paintPrograms(g)[0].use();
+  const t = g.target([paint],null), p = paintProgram(g).use();
   g.setTarget(t); g.blend('none');
   p.t('uMask',a).t('uDecals',b).t('uDigits',d).t('uSkin',a).f('uWrapped',0).i('uOffs',0)
     .f('uA',...linear(colours.primary)).f('uB',...linear(colours.secondary)).f('uC',...linear(colours.accent))
