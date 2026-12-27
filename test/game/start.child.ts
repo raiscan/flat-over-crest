@@ -8,7 +8,7 @@ import { createGround, STAGES } from '../../src/stage/index.ts';
 
 // The real game class between a page, a picture and a sound that only take notes. start.test.ts runs this in a process of its own.
 const g = globalThis as any, anything: any = new Proxy(() => {}, { get: (_, k) => k === 'then' || k === Symbol.toPrimitive ? undefined : anything, apply: () => anything, set: () => true });
-const rest = (ms = 8) => new Promise(r => setTimeout(r, ms)), listeners = () => {};
+/** in small steps: on a busy computer one long timer would come back before the game's own short ones have had their turns */ const rest = async (ms = 8) => { while (ms-- > 0) await new Promise(r => setTimeout(r, 1)); }, listeners = () => {};
 Object.assign(g, { window: g, document: { hidden: false, hasFocus: () => true, addEventListener: listeners, querySelector: (q: string) => q.startsWith('meta') ? null : anything }, addEventListener: listeners, innerWidth: 800, innerHeight: 600, devicePixelRatio: 1, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 g.requestAnimationFrame = (f: (t: number) => void) => { if (f.name !== 'frame') setTimeout(() => f(0), 0); return 0; }; // pictures are not drawn, only waited for
 g.fetch = () => new Promise(() => {}); console.warn = () => {}; const said: string[] = []; console.error = (...a: unknown[]) => { said.push(a.map(String).join(' ')); };
@@ -34,7 +34,7 @@ const base = testStage(); base.notes = []; base.splits = [];
 const [glen, , ...others] = STAGES, jarvi = others.find(s => s.place === 'jarvi')!, col = others.find(s => s.place === 'col')!, now = (l: Making[]) => l.at(-1)!;
 const finish = async (l: Making[]) => { now(l).done(); await rest(); }, start = (s: StageSpec) => { page.startStage(s, { ghost: false }); return rest(); };
 beforeEach(async () => { // a fresh page every time, the first stage already being made
-  bar = []; toasts = []; shown = []; drawing = []; making = []; log.length = 0; said.length = 0; (await import('../../src/game/index.ts')).startGame(); await rest(20); page.screenChanged('menu'); expect(log).toEqual(['expect glen-1', 'make glen-1']);
+  bar = []; toasts = []; shown = []; drawing = []; making = []; log.length = 0; said.length = 0; (await import('../../src/game/index.ts')).startGame(); for (let i = 0; i < 2000 && log.length < 2; i++) await rest(1); await rest(20); page.screenChanged('menu'); expect(log).toEqual(['expect glen-1', 'make glen-1']);
 });
 afterAll(() => { expect(said).toEqual([]); });
 const driving = (id: string) => { expect([g.game.state.screen, g.game.state.stage?.id]).toEqual(['drive', id]); expect(toasts).toEqual([]); };
