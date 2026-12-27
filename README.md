@@ -1,7 +1,9 @@
 # Flat Over Crest
 
 A point-to-point rally game that runs in a browser tab: one car, one road, start to finish against the clock, with a
-co-driver calling the corners. It's a hobby project, made for fun.
+co-driver calling the corners. Or five cars, one circuit, and everybody at once. It's a hobby project, made for fun.
+
+[What is in it](#what-is-in-it) · [The cars](#the-cars) · [Run it](#run-it) · [Two players](#two-players) · [Where things are](#where-things-are) · [Joining in](#joining-in)
 
 | | |
 |---|---|
@@ -15,6 +17,10 @@ co-driver calling the corners. It's a hobby project, made for fun.
 
 Those pictures are the game itself, taken with its own photo mode.
 
+## What is in it
+
+**Where you drive**
+
 - **Eleven places with two stages each, and an island with one long lap:** wet forest gravel, fast gravel in evening sun, snow and ice, Alpine tarmac in the rain, dry red dirt, a snowy wood on Christmas night,
   a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom,
   red dust with kangaroos;
@@ -22,21 +28,39 @@ Those pictures are the game itself, taken with its own photo mode.
 - **Rallycross:** six circuits of a kilometre, five cars side by side, a heat for the grid and a final for the medal. Once in every race everybody has to take the joker, a longer way round:
   through a duck pond, over crocodiles, in at one door of Santa's workshop and out of the other, or straight across the track.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
-- **Twenty-five cars** with their own cabins, engines and ways of driving: five from the start, the others to win or to buy, a farm tractor, an ice-cream van, a taxi, a market truck full of turnips and a monster truck with horns among them.
+
+**What you race for**
+
+- **Coins, cups and prizes:** every finish brings coins, and a medal on both roads of a place wins its cup. The first cups, the big one for all of them and the finals on the circuits bring new cars. Coins buy other cars, stronger engines, gold paint and silly horns.
+- **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like. **The RXWC** is the same for the circuits. Whoever finishes one of the two may take its cars to the other.
 - **A career for beginners:** five licences, each with four short tests (Go! Stop! Turn! Slow!) and a small rally against seven made-up drivers. It starts in an old banger.
-- **The RWC:** every road of the game in one long season, all with the same car, and only gold will do. As many tries as you like.
-- **The RXWC:** the same for the circuits. Every final has to be won. Whoever finishes one of the two may take its cars to the other.
+- **A career for grown-ups:** five hundred pounds from a biscuit tin, a village paper full of old cars with things wrong with them, spanners, receipts, and a calendar that says what is on this weekend. It ends at the World Cup, or in an ice-cream van.
+- **Two medals for every finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
+
+**How it drives**
+
+- **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
 - **Real cars**, if you like: every engine and gearbox as the car it salutes had it, with the weight where it belongs, and then some are slow.
 - **Tyres, springs and gears** to choose for every road, in pictures, with a thumbs-up for what suits it.
-- **Coins, cups and prizes:** every finish brings coins, a medal on both roads of a place wins its cup, and every cup comes with a new car. Coins buy stronger engines, gold paint and silly horns.
-- **Driving help in six steps**, from none at all to a car that nearly drives itself, or every kind of help set on its own.
 - **Fourteen co-drivers to choose from**, each with a temper and a bad radio: a frail granny, a posh Londoner, a mountain of a man from Wales. They call the corners, and they have opinions. One speaks only Finnish.
-- **Two medals for every finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
+- **Keyboard, touch or any controller.** The right stick looks round the car. The game can be shown a controller or a steering wheel that it doesn't know.
 - **Ghosts, replays, photo mode**, five cameras.
-- **Keyboard, touch or any controller.** The game can be shown a controller or a steering wheel that it doesn't know.
 - **For people who can't read yet:** the menus can read themselves aloud.
 - **Its own WebGL2 renderer**, with no engine and no runtime dependencies.
+
+## The cars
+
+Twenty-five of them, each with a cabin, an engine and a way of driving of its own. Five are there from the start. The garage is a ladder: first what everybody has, then what is for sale, then what has been won, with the slowest at the left of each, and two golden ones at the far end.
+
+| | | | |
+|---|---|---|---|
+| ![Vesper](assets/ui/cars/vesper.webp) | ![Lama](assets/ui/cars/lama.webp) | ![Bock](assets/ui/cars/bock.webp) | ![Baram](assets/ui/cars/baram.webp) |
+| **Vesper**, honest and quick everywhere | **Lama**, only the back wheels push | **Bock**, short, winged, far too strong | **Baram**, the newest of them all |
+| ![Dorata](assets/ui/cars/dorata.webp) | ![Teatime](assets/ui/cars/teatime.webp) | ![Big Dripper](assets/ui/cars/dripper.webp) | ![The Bull](assets/ui/cars/bull.webp) |
+| **Dorata**, solid gold | **Teatime**, with a spoiler that pops up | **Big Dripper**, with a chocolate flake | **The Bull**, a V8 and a rocking horse |
+| ![Biscuit](assets/ui/cars/biscuit.webp) | ![Ladybird](assets/ui/cars/ladybird.webp) | ![Turnip](assets/ui/cars/turnip.webp) | ![Moonster](assets/ui/cars/moonster.webp) |
+| **Biscuit**, best before the finish | **Ladybird**, a new spot for every final won | **Turnip**, late for the market | **Moonster**, says moo |
 
 ## Run it
 
