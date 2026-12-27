@@ -4,7 +4,7 @@ import { attach, type Habits } from './habits.ts';
 
 const { sin, PI } = Math;
 export const frog: Habits = {
-  toeRoom: .09,
+  toeRoom: .029,
   helmet: [0, 1],
   before(f) {
     const { pig, chest, land, ride, phase, driver } = f, a = chest.at;
