@@ -21,7 +21,7 @@ interface Drawing {
 
 function wheels(p: Press, id: Id) {
   const { track, radius: r, tyre: w, wheelbase } = CAR_SPEC[id], axle = wheelbase / 2;
-  const n = p.count(36, id === 'royal' ? 20 : 14, id === 'royal' ? 10 : 8), far = p.lod === 2, fine = !p.lod, van = id === 'royal';
+  const n = p.count(id === 'royal' ? 36 : 32, id === 'royal' ? 20 : 14, id === 'royal' ? 10 : 8), far = p.lod === 2, fine = !p.lod, van = id === 'royal';
   const pan = 'underbody';
   p.box(pan, pan, [0, .24, van ? .32 : 0], [.998, .186, van ? 1.78 : 2.75]);
   p.box(pan, pan, [0, .287, 0], [1.356, .176, 1.156]);
@@ -41,11 +41,11 @@ function wheels(p: Press, id: Id) {
         const tyre = far ? [[-1, .54], [-1, .86], [-.67, 1], [.67, 1], [1, .86], [1, .54]] : !fine && !van ? [[-.89, .54], [-1, .8], [-.8, .97], [0, 1], [.8, .97], [1, .8], [.89, .54]] :
           [[-.89, .54], [-1, .68], [-1, .82], [-.89, .93], [-.67, .977], [0, fine ? .978 : 1], [.67, .977], [.89, .93], [1, .82], [1, .68], [.89, .54]];
         p.lathe(name, 'tyre', a, axis, tyre.map(([x, y]) => [x * w, y * r]), n, (_, u, v) => [1 - u, v / (tyre.length - 1)]);
-        if (fine) for (const t of steps(32, 0, PI * 2).slice(1)) for (const k of sides) {
+        if (fine) for (const t of steps(van ? 32 : 24, 0, PI * 2).slice(1)) for (const k of sides) {
           const u = t + k * .021, ray: V = [0, cos(u), sin(u)];
-          p.box(name, 'tyre', plus(plus(a, X, k * w * .37), ray, r * .983), [.696 * w, .009, .154 * r], 0, () => [.5, .5], [X, ray, [0, -sin(u), cos(u)]]);
+          p.box(name, 'tyre', plus(plus(a, X, k * w * .37), ray, r * .983), [.696 * w, .009, (van ? .154 : .205) * r], 0, () => [.5, .5], [X, ray, [0, -sin(u), cos(u)]]);
         }
-        p.lathe(name, dark, a, axis, [[-w, .54 * r], [-w, .001]], n);
+        if (!single) p.lathe(name, dark, a, axis, [[-w, .54 * r], [-w, .001]], n);
       }
       const rim = (m: string, profile: number[][]) => p.lathe(name, m, a, axis, profile.map(([x, y]) => [x * w, y * r]), n);
       if (far) rim('rim', [[.92, .57], [.88, .001]]);

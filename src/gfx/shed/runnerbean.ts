@@ -27,11 +27,12 @@ class Strings {
   }
   hold(s: number, chair: Place, pitch: number, bank: number) {
     for (let f = -1; f <= 1; f += 2) {
-      const h = .518, r = f < 0 ? -.433 : .415, y = h * cos(pitch) - r * sin(pitch);
-      const a = chair.at[0] + .34 * s * cos(bank) - y * sin(bank);
-      const b = chair.at[1] + .34 * s * sin(bank) + y * cos(bank);
+      const h = .457, r = f < 0 ? -.311 : .259, y = h * cos(pitch) - r * sin(pitch);
+      const a = chair.at[0] + .359 * s * cos(bank) - y * sin(bank);
+      const b = chair.at[1] + .359 * s * sin(bank) + y * cos(bank);
       const c = chair.at[2] + h * sin(pitch) + r * cos(pitch);
-      line(f < 0 ? this.front : this.back, a, b, c, a - .6 * s, b - 1.31, c - .262 - f * .426);
+      const u = .604 * s, w = .262 + f * .426;
+      line(f < 0 ? this.front : this.back, u, 1.356, w, a - u, b - 1.356, c - w);
     }
   }
 }
