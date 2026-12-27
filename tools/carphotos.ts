@@ -5,18 +5,18 @@
 import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { CAR_SPEC, CARS, ALL_CARS, type CarId } from '../src/contracts.ts';
 import { CUPS, PRIZE } from '../src/shared/prizes.ts';
-import { whole } from '../src/game/showroom.ts';
+import { firstView, whole } from '../src/game/showroom.ts';
 import { launch, openPage } from './browser.ts';
 
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]!; };
 const cars = opt('cars', CUPS.flatMap(c => PRIZE[c] ?? []).filter(id => !CAR_SPEC[id].soon).join()).split(',').filter(Boolean) as CarId[], strange = cars.filter(id => !ALL_CARS.includes(id)); if (strange.length || !cars.length) throw new Error(strange.length ? `no such car: ${strange}` : 'no car to photograph');
-const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, SIDE = Math.PI + 0.74, out = `${import.meta.dir}/../assets/ui/cars/`;
+const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, out = `${import.meta.dir}/../assets/ui/cars/`;
 
 /** So far away that the car just fits, from side to side and up to whatever sits on its roof, and tilted so that it stands above the strip where the page writes its name. The car is at the origin, nose towards -Z. */
 function stand(id: CarId) {
-  const all = whole(id), mid = [(all.x[0] + all.x[1]) / 2, (all.z[0] + all.z[1]) / 2], zoom = 1 / Math.tan(FOV / 2), aspect = W / H; let far = 7, turn = SIDE, tilt = 0.1;
+  const all = whole(id), side = firstView(id), mid = [(all.x[0] + all.x[1]) / 2, (all.z[0] + all.z[1]) / 2], zoom = 1 / Math.tan(FOV / 2), aspect = W / H; let far = 7, turn = side, tilt = 0.1;
   for (let round = 0; ; round++) {
-    const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), pos = [mid[0]! + Math.sin(SIDE) * far, HEIGHT, mid[1]! + Math.cos(SIDE) * far], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
+    const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), pos = [mid[0]! + Math.sin(side) * far, HEIGHT, mid[1]! + Math.cos(side) * far], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
     if (round === 60) return { pos, back, right, up, fov: FOV, near: 0.075, mode: 'menu', cut: false };
     let left = 1, most = 0, low = 0, high = 1;
     for (let i = 0; i < 8; i++) {

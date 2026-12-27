@@ -17,6 +17,10 @@ export function whole(id: CarId): { x: [number, number]; top: number; z: [number
 
 /** from the front, the nose towards the menu: the side a car likes to be seen from */
 const BEST = Math.PI + 0.74;
+/** Keep the lamp beyond the cushions. Step round a little farther to see both wheels of a bike. */
+export function firstView(id: CarId) {
+  return id === 'potato' ? Math.PI - .55 : id === 'puddle' || id === 'margherita' ? BEST + .24 : BEST;
+}
 /** the front wheels turned so that their rims face whoever stands there */
 const TOWARDS = -0.30;
 
@@ -56,12 +60,12 @@ export class Showroom {
     this.away = true; this.id = null; this.waiting = false; this.scene.shed = undefined;
     const visit = ++this.visit;
     if (!id) return;
-    this.bounds = whole(id); this.circle = BEST; this.scene.shed = { id, pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
+    this.bounds = whole(id); this.circle = firstView(id); this.scene.shed = { id, pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
     const i = SHED.findIndex(k => k === id), n = SHED.length;
     if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
   }
   reveal(id: CarId) {
-    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = BEST; this.away = true;
+    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = firstView(id); this.away = true;
   }
   get revealing() { const t = this.scene.shed?.pull; return t !== undefined && t >= 0 && t < 1.5; }
   skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; this.away = true; } }
