@@ -32,7 +32,6 @@ export interface Body {
 /** `car.shed` belongs to the machine: [0] is how far its trick is ready again, 0..1, for the sign on the screen; [1] to [3] are whatever its picture wants to know */
 export interface Antics {
   /** a new run, or put back on the road */ reset(car: VehicleState): void;
-  /** the help the driver has chosen; null for the computer */ aids?(aids: Aids | null): void;
   /** the first thing in every step, at the start line too: `hands` is what the driver does, and may be changed. `hands.aero` is the button for the trick */
   hands?(b: Body, hands: Controls, events: SimEvent[]): void;
   /** just before the forces move it. A kick of so many newton seconds is that much divided by `dt`, once */
