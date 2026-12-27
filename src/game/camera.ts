@@ -294,6 +294,7 @@ export class CameraRig {
     const road = this.stage.road, si = clamp(Math.round(car.s + 8 + speed * 0.22 - road.s0), 0, road.count - 1);
     const corner = clamp(wrapPi(road.psi[si] - nose), -0.65, 0.65);
     this.hit *= Math.exp(-dt * 6);
+    if (this.car === CAR_SPEC.fishtank && isOnboard && car.shed && car.shed[0] < .025) this.bump(.83);
     this.bob = cut ? 0 : lerp(this.bob, clamp(v[1] * -0.018, -0.09, 0.09), damp(8, dt));
     this.swing = cut ? 0 : lerp(this.swing, clamp(angVel[1] * 0.025, -0.05, 0.05), damp(6, dt));
     const speedMix = saturate(this.speed / 46), phase = this.time * (35 + speedMix * 20);

@@ -62,7 +62,7 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
         b.nose += c.pitchInertia * (back ? 1 : -1) * (b.grounded ? 1.85 : .52) / dt;
         for (let i = 0; i < 4; i++) wheels[i].spinRate += impulse / c.radius;
         // The muzzle is above the deck and the turret is a little behind the middle.
-        const z = .38 + (back ? 2.88 : -2.88), y = 1.84, d = z * dcos(b.pitch) + y * dsin(b.pitch), p = car.pos;
+        const z = .38 + (back ? 2.88 : -2.88), y = 2.048, d = z * dcos(b.pitch) + y * dsin(b.pitch), p = car.pos;
         events.push({ type: 'trick', what: 'fire', size: back ? 1 : .8,
           pos: [p[0] + dsin(b.yaw) * d, p[1] + y * dcos(b.pitch) - z * dsin(b.pitch), p[2] + dcos(b.yaw) * d] });
         age = s[0] = 0; s[2]++; pending = next; next = 0;

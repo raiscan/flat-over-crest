@@ -381,6 +381,22 @@ class Fx implements Effects {
       const [x, y, z] = e.pos, k = Math.max(0.2, Math.min(2, e.speed / 15)), hard = e.surface === Surface.Rock || e.surface === Surface.Tarmac || e.surface === Surface.WetTarmac || e.surface === Surface.Gravel || e.surface === Surface.LooseGravel;
       if (hard) this.burst(now, SPECK.Spark, Math.round(22 * k), x, y + 0.03, z, cv[0] * 0.75, 0.3, cv[2] * 0.75, 1.6, 0, 1.8, WHITE, 0.005, 0.4, 1, 0.6, 1.5);
       else this.burst(now, SPECK.Clod, Math.round(10 * k), x, y + 0.03, z, cv[0] * 0.5, 0.3, cv[2] * 0.5, 2, 0, 2, pal.clod, 0.014, 0.9, 1, 1, 0.6);
+    } else if (e.type === 'trick' && e.what === 'fire' && car) {
+      const [x, y, z] = e.pos, q = car.quat, sign = e.size > .9 ? 1 : -1;
+      const dx = sign * 2 * (q[0] * q[2] + q[3] * q[1]), dz = sign * (1 - 2 * (q[0] * q[0] + q[1] * q[1]));
+      const gy = this.ground?.height(x, z) ?? y - 2.048, vx = cv[0] + 16 * dx, vz = cv[2] + 16 * dz;
+      this.burst(now, SPECK.Flame, 22, x, y, z, vx, 1.4, vz, 7, -5, 5, WHITE, .129, .088, 1, 0, 3);
+      this.burst(now, SPECK.Drop, 58, x, y, z, vx, 1.4, vz, 4, -3, 4, pal.water, .005, .56, 1, 1, .66);
+      // A smoke ring through which the fish comes, and a wave of dust running out under it.
+      for (let i = 0; i < 32; i++) {
+        const a = i * Math.PI / 16, u = Math.cos(a), v = Math.sin(a);
+        this.puff(now, x + .17 * dz * u, y + .17 * v, z - .17 * dx * u, vx + 3.8 * dz * u, 2.8 + 3.8 * v, vz - 3.8 * dx * u, gy, WHITE, .17, 1.21, .83, 2.8, 1, .96, .45);
+        if (y - gy < 2.6) this.puff(now, x + .3 * u, gy + .07, z + .3 * v, u * 11, .47 + this.rnd(), v * 11, gy, pal.dust, .24, 2.1, 1.13, .62, 2, 2.6, .03);
+      }
+      for (const w of car.wheels) if (w.contact) {
+        const m = material(w.surface, w.wet);
+        if (m.grit + m.dust + m.mud + m.snow > .02) this.burst(now, SPECK.Clod, 22, w.px, w.py + .09, w.pz, cv[0] * .52 + 6 * dx, 0, cv[2] * .52 + 6 * dz, 4, 1, 4.5, m.snow ? SNOW : pal.clod, .019, .84, 1, 1, .69);
+      }
     } else if (e.type === 'backfire' && car) {
       this.flare(car, now, this.car.up ? 1.3 : 1, this.car.up ? 14 : 8);
     }
