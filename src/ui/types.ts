@@ -121,6 +121,8 @@ export interface StageRecord {
 
 /** Everything the HUD needs for one run. Given once, when the stage has been generated. */
 export interface RaceInfo {
+  /** The car at the start. A different car selected during a pause waits until the next run. */
+  dials?: { car: CarId; top: number; high: number; red: number; night: boolean; out: number; back: number };
   spec: StageSpec;
   preview: StagePreview;
   notes: PaceNote[];
@@ -183,13 +185,16 @@ export interface HudFrame {
   gear: number;
   rpm: number;
   /** where the red band begins, and the end of the scale. Pass 0 for either and the interface works it out from the chosen car:
-   *  the scale ends at CAR_SPEC[settings.car].limit and the last tenth of it is red */
+   *  the first whole thousand above the limiter, with red from 600 rpm before it */
   rpmRedline: number;
   rpmMax: number;
   /** true while the shift light should be lit (change up now) */
   shiftLight: boolean;
   /** an electric car: what its motors do, 1 all they have .. -1 all they can put back into the battery; the bar shows this instead of the revs */
   power?: number;
+  /** At the wheels, negative while charging. Unlike pedal demand, zero when the wheels are still. */
+  kw?: number;
+  cockpit?: boolean;
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
   fan?: number;
   /** stage time in seconds, penalties included; 0 before the start */
