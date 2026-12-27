@@ -131,7 +131,7 @@ class Fx implements Effects {
   private due(slot: number, rate: number, dt: number, most = 40) { const at = slot + this.desk, v = this.owe[at] + rate * dt, n = Math.min(most, Math.floor(v)); this.owe[at] = Math.min(v - n, 1); return n; }
 
   update(scene: SceneFrame) {
-    const dt = scene.dt, now = this.r.time + dt, car = scene.car, other = scene.rival ?? null;
+    const dt = scene.dt, now = this.r.time + dt, car = scene.car, other = scene.rival?.ghost ? null : scene.rival ?? null; // a ghost raises no dust and leaves no marks
     // jumped about in the replay: what hung in the air there does not hang in the air here
     const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
     if (dt > 0) {
@@ -165,7 +165,7 @@ class Fx implements Effects {
 
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
-    if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
+    if (o.ghost || Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
     if (this.car === CAR_SPEC.margherita) this.oil(o.car, dt, now);
     for (const e of o.events) this.event(e, o.car, now);

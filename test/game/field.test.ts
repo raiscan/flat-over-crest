@@ -31,9 +31,19 @@ test('nobody stands on anybody on the grid, and all of them are on the road', ()
 test('five cars get round four times: everybody takes the joker once, nobody gets stuck, and they stay near a slow driver and a quick one', () => {
   for (const skill of [0.55, 0.8]) {
     const { field, home, wide, stuck, far, rules } = race(skill); expect(home).toBeGreaterThan(0); expect(rules.jokers).toBeGreaterThan(0); // it drives in the middle and dodges nobody: it may be pushed onto the longer way once more
-    for (const f of field.drivers) { expect(f.time).not.toBeNull(); expect(f.laps.jokers).toBeWithin(1, 3); /* now and then one is pushed into the lane once more */ expect(Math.abs(f.time! - home)).toBeLessThan(20); } expect(wide).toBeLessThan(6.5); expect(stuck).toBeLessThan(6); expect(far).toBeLessThan(170);
+    for (const f of field.drivers) { expect(f.time).not.toBeNull(); expect(f.laps.jokers).toBeWithin(1, 3); /* now and then one is pushed into the lane once more */ expect(Math.abs(f.time! - home)).toBeLessThan(20); expect(f.ghost).toBe(false); /* a close finish stays as it was */ } expect(wide).toBeLessThan(6.5); expect(stuck).toBeLessThan(6); expect(far).toBeLessThan(170);
     const { place, table } = field.table('You', home); expect(table).toHaveLength(5); expect(table[place - 1]!.you).toBe(true); expect(place).toBe(field.place(0, home)); for (let i = 1; i < 5; i++) expect(table[i]!.time).toBeGreaterThanOrEqual(table[i - 1]!.time);
   }
+}, 90000);
+
+test('somebody who crawls along a whole lap behind is driven around, and once the others are home they are ghosts to whoever still has to come by', () => {
+  const field = new Field(FOUR, stage, ground, { pace: 0.8, wait: 0, spurt: 0.85, back: 0, grip: 1 }), me = createVehicle(stage, ground, 'vesper'), c = me.state, bot = createBot(stage, 0.92), L = stage.road.lap!, events: SimEvent[] = [], bumps = () => events.filter(e => e.type === 'impact' && e.car !== undefined).length;
+  const step = (most: number) => { const k = bot.control(c, STEP, 0.8); if (c.speed > most) { k.throttle = 0; k.brake = c.speed > most + 1 ? 0.3 : 0; } field.drivers.forEach((f, i) => me.meet(f.ghost ? null : f.car, f.who.car, NEWS, i)); field.step(STEP, c, 'vesper'); me.step(STEP, k, events); };
+  me.setAutoGears(true); me.place(L * 0.6, 0); field.go(); me.setHeld(false); let t = 0; while (t < 400 && field.drivers.some(f => f.time === null)) { step(7); t += STEP; for (const f of field.drivers) if (f.time === null && f.ghost) throw new Error('a ghost that still races'); }
+  expect(c.s).toBeLessThan(L * 3); expect(bumps()).toBeLessThan(5); /* it was a dozen when they saw nobody but those in their own lap */ for (let i = 0; i < 1200; i++) step(7);
+  const from = field.drivers.map(f => f.car.s), near = from.map(() => 1e9); events.length = 0; for (const f of field.drivers) { expect(f.ghost).toBe(true); expect(f.car.speed).toBeLessThan(0.5); expect(f.show(1, false).ghost).toBe(true); expect(f.film(f.time! - 1, false)!.ghost).toBe(false); expect(f.film(f.time! + 1, false)!.ghost).toBe(true); }
+  for (t = 0; t < 120 && c.s < L * 3.2; t += STEP) { step(99); field.drivers.forEach((f, i) => { near[i] = Math.min(near[i]!, Math.hypot(c.pos[0] - f.car.pos[0], c.pos[2] - f.car.pos[2])); }); }
+  expect(c.s).toBeGreaterThan(L * 3.2); expect(Math.min(...near)).toBeLessThan(2.5); /* right through one of them */ expect(bumps()).toBe(0); expect(field.drivers.map(f => f.car.s)).toEqual(from);
 }, 90000);
 
 test('how good the others are goes by the driving help, and a little by who won the last races', () => {

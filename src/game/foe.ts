@@ -36,6 +36,8 @@ export const mercyFor = (help: HelpLevel, lost: number): number => clamp((lost <
 
 /** Where somebody stands on the grid of a circuit, in which lap they mean to take the longer way, and how many metres in front of the player they feel at home: not all of them may want the same piece of road */
 export interface Seat { s: number; d: number; joker: number; bias: number; /** how much slower they get when they are far in front, 0..1, and the most they do to catch up */ wait: number; spurt: number; /** how much better than anybody else's their tyres hold, for company to somebody very quick */ grip: number; /** a car that is not the one of the normal game */ own?: Tuning }
+/** metres after the line by which everybody who is home has come to a stop */
+const ROLL = 130;
 /** nobody is near */
 const NOBODY = { ...vehicleState(), s: 1e6, speed: 99 };
 
@@ -44,6 +46,7 @@ export class FoeDriver {
   readonly frame: RivalFrame;
   /** seconds at the line; null: still on the road */
   time: number | null = null;
+  /** since when it has been a ghost, seconds: it is home, and the player still has to come by there */ private faded = Infinity;
   /** its run, for the film afterwards */
   readonly tape = new RunTape();
   private clock = 0; private ticks = 0; private started = false;
@@ -51,7 +54,7 @@ export class FoeDriver {
   private readonly bot: ReturnType<typeof createBot>; /** and the one that knows the longer way */ private readonly long: ReturnType<typeof createBot> | null = null;
   /** what the race so far has added to its pace: see Field */ nerve = 0;
   /** its laps and its joker */ readonly laps: Laps; private readonly fork: ReturnType<typeof fork>;
-  /** where the longer way crosses the road: who has the right of way there, and who stands in it */ private readonly over: Crossing | null; private readonly shade: VehicleState = vehicleState(); private readonly all: VehicleState[] = [];
+  /** where the longer way crosses the road: who has the right of way there, and who stands in it */ private readonly over: Crossing | null; private readonly shade: VehicleState = vehicleState(); /** somebody who is laps behind or in front, as if they were in the same lap */ private readonly lapped: VehicleState = vehicleState(); private readonly all: VehicleState[] = [];
   /** whom it is dealing with just now */ private about: VehicleState | null = null;
   private readonly before = vehicleState();
   private readonly rescue = new Rescue();
@@ -87,6 +90,7 @@ export class FoeDriver {
 
   get car(): VehicleState { return this.vehicle.state; } /** kg */ get mass(): number { return this.vehicle.mass; }
   get stageLength(): number { return this.stage.road.length; }
+  /** nobody can run into it any more */ get ghost(): boolean { return this.faded < Infinity; }
   /** the road it is on: on the longer way that one */
   private get road() { return this.vehicle.state.joker && this.stage.joker || this.stage.road; }
 
@@ -99,7 +103,7 @@ export class FoeDriver {
   go(): void { this.vehicle.setHeld(false); this.started = true; }
 
   /** where everybody is before anybody moves; `rest`: the others who are driven by the computer */
-  see(me: VehicleState, their: CarId, rest: readonly FoeDriver[] = [], mass?: number): void { this.vehicle.meet(me, their, NEWS, 0, mass); for (let i = 0; i < rest.length; i++) if (rest[i] !== this) this.vehicle.meet(rest[i]!.car, rest[i]!.who.car, NEWS, i + 1, rest[i]!.mass); }
+  see(me: VehicleState, their: CarId, rest: readonly FoeDriver[] = [], mass?: number): void { const { vehicle, ghost } = this; vehicle.meet(ghost ? null : me, their, NEWS, 0, mass); for (let i = 0; i < rest.length; i++) { const o = rest[i]!; if (o !== this) vehicle.meet(ghost || o.ghost ? null : o.car, o.who.car, NEWS, i + 1, o.mass); } }
 
   /** one step of the game; `me`: the player's car; `mass`: what it weighs, if not what its kind does */
   step(dt: number, me: VehicleState, their: CarId, rest?: readonly FoeDriver[], mass?: number): void {
@@ -111,7 +115,7 @@ export class FoeDriver {
     for (let i = from; i < this.happened[0].length; i++) this.tape.events.push({ time: clock, event: this.happened[0][i]! });
     if ((this.ticks % 2 === 0 || this.cut) && (this.time === null || car.speed > 0.5)) { this.tape.push(car, clock, this.cut); this.cut = false; } // a parked car needs no film
     this.mine.pass(me.s, clock); this.theirs.pass(car.s, clock);
-    if (this.time !== null) { if (car.speed < 0.5) vehicle.setHeld(true); return; }
+    if (this.time !== null) { const { lap, length } = this.stage.road; if (car.speed < 0.5) vehicle.setHeld(true); if (lap && !this.ghost && me.s < length - lap + ROLL) this.faded = clock; return; }
     this.laps.step(car); if (car.s >= road.length) { this.time = clock - dt + dt * saturate((road.length - was) / Math.max(1e-6, car.s - was)) + this.laps.penalty; return; }
     if (this.rescue.step(car, controls, road, this.ground, dt) !== 'no') this.put(car.s, me);
   }
@@ -127,9 +131,9 @@ export class FoeDriver {
 
   /** whoever matters most: right beside it, or the next one in front. On the longer way only those who are there too */
   private nearest(me: VehicleState, rest: readonly FoeDriver[]): VehicleState {
-    const { state: car } = this.vehicle; let best: VehicleState = NOBODY, least = 1e9;
-    for (let i = -1; i < rest.length; i++) { let o = i < 0 ? me : rest[i]!.car; if (o === car || i >= 0 && rest[i]!.time !== null) continue; if (!!o.joker !== !!car.joker) { const there = this.over?.inTheWay(car, o, this.shade); if (!there) continue; o = there; } const ahead = o.s - car.s, far = ahead < -LONG - 1 ? 1e3 - ahead : Math.abs(ahead); if (far < least) { least = far; best = o; } }
-    return best;
+    const { state: car } = this.vehicle, { lap } = this.stage.road; let best: VehicleState = NOBODY, least = 1e9, laps = 0;
+    for (let i = -1; i < rest.length; i++) { let o = i < 0 ? me : rest[i]!.car; if (o === car || i >= 0 && rest[i]!.time !== null) continue; if (!!o.joker !== !!car.joker) { const there = this.over?.inTheWay(car, o, this.shade); if (!there) continue; o = there; } const n = lap ? lap * Math.round((car.s - o.s) / lap) : 0, ahead = o.s + n - car.s, far = ahead < -LONG - 1 ? 1e3 - ahead : Math.abs(ahead); if (far < least) { least = far; best = o; laps = n; } }
+    if (!laps) return best; copyCar(this.lapped, best); this.lapped.s += laps; return this.lapped;
   }
 
   private drive(dt: number, clock: number, player: VehicleState, rest?: readonly FoeDriver[]): Controls {
@@ -183,7 +187,7 @@ export class FoeDriver {
   /** once per picture, `t` of the way from the step before to the last one */
   show(t: number, head: boolean): RivalFrame {
     const f = this.frame, car = this.vehicle.state, [now, old] = this.happened; interpolateCar(f.car, this.before, car, t);
-    this.happened[0] = old; this.happened[1] = now; old.length = 0; f.events = now; f.jumped = this.moved; this.moved = false;
+    this.happened[0] = old; this.happened[1] = now; old.length = 0; f.events = now; f.jumped = this.moved; this.moved = false; f.ghost = this.ghost;
     f.lights.head = head; f.lights.brake = car.brake > 0.08 || recharging(car); f.lights.reverse = car.gear < 0;
     return f;
   }
@@ -194,7 +198,7 @@ export class FoeDriver {
     const at = tape.sample(Math.min(time, tape.duration), f.car), { events } = tape, happened = this.happened[1]; f.jumped = this.sample < 0 || at < this.sample || at > this.sample + 60 /* a second: somebody has skipped forward */; happened.length = 0; f.events = happened;
     for (let i = this.sample + 1; i <= at && !f.jumped; i++) f.jumped = tape.cutAt(i);
     if (f.jumped) this.told = events.findIndex(e => e.time > time); else for (; this.told >= 0 && this.told < events.length && events[this.told]!.time <= time; this.told++) happened.push(events[this.told]!.event);
-    this.sample = at; f.horn = false; f.lights.head = head; f.lights.brake = f.car.brake > 0.08 || recharging(f.car); f.lights.reverse = f.car.gear < 0;
+    this.sample = at; f.ghost = time >= this.faded; f.horn = false; f.lights.head = head; f.lights.brake = f.car.brake > 0.08 || recharging(f.car); f.lights.reverse = f.car.gear < 0;
     return f;
   }
 

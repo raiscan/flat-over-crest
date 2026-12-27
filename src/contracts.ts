@@ -647,6 +647,7 @@ export interface RivalFrame {
   lights: SceneFrame['lights']; horn: boolean; hornKind: HornKind;
   /** what happened to it since the last picture */ events: readonly SimEvent[];
   /** it was put somewhere else since the last picture */ jumped: boolean;
+  /** it is home already, and somebody still has to come by: see-through, and in nobody's way */ ghost?: boolean;
 }
 
 /** What the game tells the picture for every frame. One object, reused; the picture side copies what it keeps. */
