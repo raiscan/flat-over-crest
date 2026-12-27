@@ -48,7 +48,7 @@ function trees(k: Kit, id: Isle, small: boolean) {
     }
   }
 }
-export function* model(small: boolean) {
+export function* model(small: boolean, bare = false) {
   const k = new Kit();
   k.box(0, -0.92, 0, 80, 0.55, 80, 0x744136, 0, 1, Material.Wood);
   k.box(0, -0.34, 0, 18.6, 0.335, 13.8, 0x16546d, 0, 1, Material.Sea);
@@ -59,7 +59,8 @@ export function* model(small: boolean) {
     k.box(0, 0.11, i * 6.95, 18.7, 0.014, 0.035, 0xeabc65, 0, 1, Material.Brass);
   }
   yield* plaster(k, small);
-  yield* ways(k, profile);
+  yield* ways(k, profile, bare);
+  if (bare) return k;
   for (const id of Object.keys(SURVEY) as Isle[]) { trees(k, id, small); yield; }
   yield* landmarks(k, height, small);
   village(k, small);
