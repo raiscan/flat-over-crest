@@ -134,47 +134,56 @@
  },
  "visor": {
   "base": [
-   0.012,
-   0.032,
-   0.048
+   0.009,
+   0.033,
+   0.052
   ],
-  "roughness": 0.12,
+  "roughness": 0.105,
   "clearcoat": 1
  },
  "kid": {
   "base": [
-   0.026,
-   0.021,
-   0.021
+   0.024,
+   0.019,
+   0.018
   ],
-  "roughness": 0.57,
+  "roughness": 0.56,
   "clearcoat": 0
  },
  "wool": {
   "base": [
-   0.75,
-   0.71,
-   0.58
+   0.79,
+   0.747,
+   0.64
   ],
   "roughness": 0.82,
   "clearcoat": 0
  },
  "scarlet": {
   "base": [
-   0.61,
-   0.035,
-   0.018
+   0.58,
+   0.029,
+   0.015
   ],
-  "roughness": 0.56,
+  "roughness": 0.5,
   "clearcoat": 0
  },
  "sky": {
   "base": [
-   0.068,
-   0.295,
-   0.445
+   0.045,
+   0.257,
+   0.456
   ],
   "roughness": 0.82,
+  "clearcoat": 0
+ },
+ "mustard": {
+  "base": [
+   0.81,
+   0.44,
+   0.048
+  ],
+  "roughness": 0.61,
   "clearcoat": 0
  },
  "walnut": {

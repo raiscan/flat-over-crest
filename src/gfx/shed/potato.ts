@@ -1,5 +1,7 @@
 /** Everything in the front room moves except the plumbing. */
+import type { Vec3 } from '../../contracts.ts';
 import { clamp } from '../../shared/mathx.ts';
+import { rotate } from '../mat.ts';
 import { Figure } from './crew.ts';
 import type { Act, Place } from './index.ts';
 
@@ -14,9 +16,11 @@ export function act(): Act {
   const driver = new Figure('cook'), passenger = new Figure('guest');
   const pan = place(), footrest = place(), lamp = place(), skirt = place(), left = place(), right = place(), middle = place(), motor = place();
   const book = place(), bucket = place(), cup = place(), channel = [place(), place(), place()];
+  const headlamp = { at: [-1.077, 1.765, -.472] as Vec3, turn: -.04 };
   const cat = place(), tail = place(), pillow = place();
   let hooked = false, inside = false, parked = false, swing = 0, sway = 0, fore = 0, side = 0, rise = 0;
   return {
+    headlamp,
     update(m) {
       const { car, push, time } = m, s = car.shed;
       parked = m.parked; inside = m.inside;
@@ -56,6 +60,10 @@ export function act(): Act {
         swing = clamp(swing + dt * fore, -.23, .22); sway = clamp(sway + dt * side, -.035, .21);
       }
       tilt(lamp, swing, sway);
+      const bulb = headlamp.at;
+      bulb[0] = 0; bulb[1] = 1.455; bulb[2] = -.218;
+      rotate(lamp.q, bulb, bulb);
+      bulb[0] -= 1.077; bulb[1] += .31; bulb[2] -= .254;
       // Asleep, facing the chase camera. Just a twitch at the tip of the tail.
       hooked = air > .025;
       tilt(cat, -.026 * sin(time * 2.1) + Math.max(0, up) * .3, Math.max(0, back) * .5);
@@ -67,7 +75,7 @@ export function act(): Act {
       tilt(motor, parked ? 0 : (.003 + .009 * car.throttle) * sin(time * 52));
     },
     pose(name, _, at) {
-      if (inside && name === 'crew_cook_chest') return null;
+      if (inside && (name === 'crew_cook_chest' || name.startsWith('crew_cook_arm_'))) return null;
       const who = driver.pose(name); if (who !== undefined) return who;
       const other = passenger.pose(name); if (other !== undefined) return other;
       if (name === 'book') return parked ? null : book;
