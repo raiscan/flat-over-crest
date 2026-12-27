@@ -1,6 +1,10 @@
 /** The cars of the privateer: one line for each. Nothing else in the rules, the workshop or the paper knows a car by its name. */
-import { PRIVATE_CARS, CAR_SPEC, type RallyCar } from '../../contracts.ts';
+import { CARS, CAR_SPEC, type CrossCar, type RallyCar } from '../../contracts.ts';
 import type { SystemId } from './tech.ts';
+
+/** Both sides of the club use this garage. The ordinary game keeps separate lists for its cups. */
+export type PrivateCar = RallyCar | CrossCar;
+export const PRIVATE_CARS = CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].fan);
 
 const FLOOR = ['Flat floor', 'Sheet metal from nose to tail, and the air under it pulls the car down. Nobody will ever see it.'] as const;
 /** ice-cream vans are this from the waist down */
@@ -25,7 +29,7 @@ export interface Line {
 }
 
 /** Every car has a line but the three with the fans: the career is typed for those it knows, so that nobody asks it for another. */
-export const LINES: Record<RallyCar, Line> = {
+export const LINES: Record<PrivateCar, Line> = {
   pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
   bull: { years: [1968, 1979], price: 2600, dear: 0.9, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
   bogey: { years: [1984, 1991], price: 2100, dear: 0.55, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
@@ -52,14 +56,14 @@ export const LINES: Record<RallyCar, Line> = {
   cabbage: { years: [1989, 1997], price: 1750, dear: 0.55, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },
   moonster: { years: [1998, 2002], price: 48000, dear: 2.2, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
 };
-export const lineOf = (id: RallyCar): Line => LINES[id];
+export const lineOf = (id: PrivateCar): Line => LINES[id];
 /** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */
-export const known = (id: unknown): id is RallyCar => (PRIVATE_CARS as readonly unknown[]).includes(id);
+export const known = (id: unknown): id is PrivateCar => (PRIVATE_CARS as readonly unknown[]).includes(id);
 
 /** what can be in the paper: every car players can see, and always the humble ones, or nobody could begin */
-export const forSale = (): RallyCar[] => PRIVATE_CARS.filter(id => !CAR_SPEC[id].soon || LINES[id].humble);
+export const forSale = (): PrivateCar[] => PRIVATE_CARS.filter(id => !CAR_SPEC[id].soon || LINES[id].humble);
 /** what is seen on the road: a car whose model does not exist yet borrows the body of the smallest that does */
-export const bodyOf = (id: RallyCar): RallyCar => (CAR_SPEC[id].soon ? (['dado', 'lama', 'vesper'] as const).find(b => !CAR_SPEC[b].soon) ?? id : id);
+export const bodyOf = (id: PrivateCar): PrivateCar => (CAR_SPEC[id].soon ? (['dado', 'lama', 'vesper'] as const).find(b => !CAR_SPEC[b].soon) ?? id : id);
 
 /** the garage is full with this many */
 export const ROOM = 6;

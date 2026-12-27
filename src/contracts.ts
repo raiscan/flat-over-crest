@@ -529,11 +529,8 @@ export const limitOf = (id: CarId, real = false): number => real && CAR_SPEC[id]
 export type CrossCar = 'biscuit' | 'flatpack' | 'cricket' | 'turnip' | 'ladybird' | 'cabbage' | 'moonster';
 export const CROSS_CARS: readonly CrossCar[] = CARS.filter((id): id is CrossCar => !!CAR_SPEC[id].cross);
 /** all but those and the three with the fans: the ones that medals, rivals and tests go by */
-export type CupCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine' | CrossCar>;
-export const RALLY_CARS: readonly CupCar[] = CARS.filter((id): id is CupCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].cross);
-/** The privateer can bring the same car to a rally and to a meeting on a circuit. Only the three secret prizes stay at home. */
-export type RallyCar = CupCar | CrossCar;
-export const PRIVATE_CARS: readonly RallyCar[] = [...RALLY_CARS, ...CROSS_CARS];
+export type RallyCar = Exclude<CarId, 'midge' | 'gale' | 'peregrine' | CrossCar>;
+export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].cross);
 /** whose fans can be turned up, down and off with the aero button (src/sim/aero.ts) */ export const DIAL: readonly CarId[] = ['midge', 'gale'];
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);

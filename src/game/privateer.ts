@@ -2,10 +2,10 @@
  * The privateer: the career for grown-ups. Money, weeks, the cars somebody owns, the event that is under way, and a bank statement that reads like a diary.
  * The rules are in src/shared/privateer/. Kept under a key of its own: the child's career, its purse and its times never hear of any of this.
  */
-import { PRIVATE_CARS, TYRES, type AidStep, type RallyCar, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
+import { TYRES, type AidStep, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
 import { LEVELS, ROADS, type LevelId } from '../shared/career.ts';
 import { hash32 } from '../shared/rng.ts';
-import { PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
+import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
 import { crossTable, meetingOf, richer, untilRally, weekendOf, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { CLASSES, CONES, EXAM, PURIST, RIVALS, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
@@ -94,8 +94,8 @@ export class Privateer {
   ads: Ad[] = []; shelf: GroupId[] = [];
   /** tests passed, those passed with distinction, and rallies finished in each class */ private done = new Set<string>(); private fine = new Set<string>(); private signed: Partial<Record<LevelId, number>> = {};
   /** best place in each rally */ best: Partial<Record<LevelId, number>> = {};
-  /** the quickest time on every road, and with which car */ marks: Record<string, { time: number; id: RallyCar }> = {};
-  /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<RallyCar, number>> = {};
+  /** the quickest time on every road, and with which car */ marks: Record<string, { time: number; id: PrivateCar }> = {};
+  /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<PrivateCar, number>> = {};
   /** what the village talks about: at the top of the next paper */ news = '';
   event: Event | null = null;
   diary: Entry[] = [];

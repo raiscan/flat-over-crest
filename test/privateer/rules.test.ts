@@ -1,10 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { PRIVATE_CARS, CAR_SPEC, GARAGE, METAL_PAINT, type StageSpec } from '../../src/contracts.ts';
+import { CROSS_CARS, RALLY_CARS, CAR_SPEC, GARAGE, METAL_PAINT, type StageSpec } from '../../src/contracts.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { LEVELS, ROADS } from '../../src/shared/career.ts';
 import { Rng } from '../../src/shared/rng.ts';
-import { LINES, ROOM, forSale, lineOf, known } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, LINES, ROOM, forSale, lineOf, known } from '../../src/shared/privateer/cars.ts';
 import { CLASSES, CONES, EXAM, ONLY, checks, delivered, levelFor, passMark, rival, roundOf, sprintOf, table, wage } from '../../src/shared/privateer/events.ts';
 import { FAULT, FAULTS, TROUBLE, canHave, repairPrice, type FaultId } from '../../src/shared/privateer/faults.ts';
 import { called, card, gain, ill, mile, newFit, troubles, withPart, withoutPart, worth, type Motor } from '../../src/shared/privateer/motor.ts';
@@ -22,7 +22,7 @@ const nothing: Toll = { ills: {}, side: 1, metres: 0, spilt: 0, blame: {} };
 const car = (id: Wired['id'], year: number): Wired => ({ id, year, fitted: [], set: {} });
 
 describe('the tables', () => {
-  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(!CAR_SPEC[id].fan); expect(Object.keys(LINES).sort()).toEqual([...PRIVATE_CARS].sort()); expect(readMotor({ id: 'gale', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
+  test('every car players can see has a line, and there is always a humble one', () => { for (const id of GARAGE) expect(known(id), id).toBe(!CAR_SPEC[id].fan); expect(Object.keys(LINES).sort()).toEqual([...RALLY_CARS, ...CROSS_CARS].sort()); expect(readMotor({ id: 'gale', year: 2024 })).toBeNull(); expect(forSale().some(id => lineOf(id).humble)).toBe(true); });
   test('every road of the career has a time for every class, quicker from class to class, and every test its examiner', () => {
     for (const r of ROADS) { const t = REF[r.id]!; expect(t).toHaveLength(5); expect(t[4]!).toBeLessThan(t[0]!); } for (const l of LEVELS) for (const t of l.tests) { expect(EXAM[t.id]).toBeDefined(); if (t.goal === 'jump' || t.goal === 'speed') expect(BEST[t.id]).toBeGreaterThan(5); }
   });

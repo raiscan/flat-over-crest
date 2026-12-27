@@ -2,8 +2,8 @@
  * What becomes of a car in the privateer's garage. `tuned` goes from the car the dealer sold to the works machine of tuning.ts, part by part, and then
  * lets the faults loose on it; with every part and no fault it is that machine to the last digit. `createOwned` drives it: there it also gets hot, wears and breaks.
  */
-import { Surface, type RallyCar, type Controls, type Fit, type Ground, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts';
-import { lineOf } from '../shared/privateer/cars';
+import { Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts';
+import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import { fitOf } from '../shared/privateer/motor';
 import { lightness, share, type Parts } from '../shared/privateer/parts';
@@ -15,7 +15,7 @@ import { tuningFor, type Tuning } from './tuning';
 import { createVehicle } from './vehicle';
 
 /** as much of a car as the physics wants to know */
-export interface Build { id: RallyCar; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
+export interface Build { id: PrivateCar; parts: Parts; ills: Ills; side: -1 | 1; fit: Fit }
 
 /** the most the engine gives, kilowatts */
 export function kilowatts({ drive: d }: Tuning): number {
@@ -44,14 +44,14 @@ const HOP = [.965, .955, .965, .965, .955, .985, .98, .97, .955, .98, .95, .955,
 const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Math.min(d.shiftDown,(d.diesel ? .66 : .88)*d.shiftUp*Math.min(...speeds.slice(1,-1).map((x,i) => x/speeds[i+2]!))) });
 
 /** the engine and gearbox its maker gave it */
-function maker(d: Tuning['drive'], id: RallyCar): Tuning['drive'] | null {
+function maker(d: Tuning['drive'], id: PrivateCar): Tuning['drive'] | null {
   const r = ROAD[id]; if (!r) return null; const { limit, front, turbo = [0, d.boostStart, d.boostFull, d.spool/.8] } = r, up = limit*.875; // open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter
   return { ...d, limit, engineBrake: r.engineBrake ?? d.engineBrake, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
     ...gears({ ...d, shiftDown: Infinity, shiftUp: up },[...r.speeds]), ...(front && { rearShare: 0, centreLock: 0 }) };
 }
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
-function street(t: Tuning, id: RallyCar): Tuning {
+function street(t: Tuning, id: PrivateCar): Tuning {
   const { kg, kw, shift } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
