@@ -3,7 +3,7 @@ import { CAR_SPEC } from '../../contracts.ts';
 import { lineOf } from '../../shared/privateer/cars.ts';
 import { CLASSES, CUPS, SIGNATURES, checks, levelFor, wage, CONES } from '../../shared/privateer/events.ts';
 import { TROUBLE } from '../../shared/privateer/faults.ts';
-import { ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
+import { called, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { colourOf } from '../../shared/privateer/paint.ts';
 import { START } from '../../game/privateer.ts';
 import { capital, many, pounds, type Line, type Shell, type Tab } from './kit.ts';
@@ -35,6 +35,8 @@ export class Desk {
     const frost = (why: string): Tip => ({ k: 'Drive for Mr Frost', note: `${why}. He pays up to ${pounds(wage(CONES))}`, tab: 'events', row: 'round' });
     if (book.broke) return frost(`No car in the paper for ${pounds(book.money)}`);
     if (!m) return { k: 'Buy a car', note: `${capital(many(book.ads.filter(a => !a.gone && a.ask <= book.money).length, 'car'))} in the paper for ${pounds(book.money)} or less`, tab: 'paper' };
+    const fault = troubles(m).find(f => m.known.includes(f) && book.price(m, f) <= book.money);
+    if (fault) return { k: 'Service the car', note: `${called(m, fault)}. ${pounds(book.price(m, fault))} to put it right`, tab: 'garage', row: fault };
     const cls = CLASSES[book.open - 1]!, test = levelFor(cls).tests.find(t => !book.has(t.id)), rally = levelFor(cls).rally;
     const short = (test ? cls.test : cls.entry) - book.money;
     if (short > 0) { // then a smaller one, if there is one that can be paid, and only then the van

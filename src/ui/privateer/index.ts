@@ -1,6 +1,6 @@
 /** The career for grown-ups: a map, two handfuls of pages, and a few that have the screen to themselves: the start line, the service park, the mantelpiece, and the one where all of it begins again. */
 import { table } from '../../gfx/atlas/visit.ts';
-import type { Motor } from '../../shared/privateer/motor.ts';
+import { card, type Motor } from '../../shared/privateer/motor.ts';
 import { Prompts, keyGlyph, pageHead, type Ctx, type Screen } from '../core.ts';
 import { css } from '../css.ts';
 import { h, toggle } from '../dom.ts';
@@ -18,17 +18,18 @@ import { ShelfPage } from './shelf.ts';
 import { PaperPage } from './paper.ts';
 import { ServicePage } from './service.ts';
 import { TUNER_CSS, TunerPage } from './tuner.ts';
-import { GaragePage, PartsPage, SetupPage } from './workshop.ts';
+import { GaragePage, SetupPage } from './workshop.ts';
 export { PrivateerResultsScreen } from './result.ts';
 
 type Door = Exclude<Tab, 'line' | 'service' | 'over' | 'shelf' | 'desk'>;
-const TABS = { map: 'Map', garage: 'Garage', tuner: 'Tuning', parts: 'Parts', setup: 'Set-up', dealer: 'Dealers', paper: 'Paper', calendar: 'Calendar', events: 'Licences', cups: 'Cups', bank: 'Bank' } as const;
+const TABS = { map: 'Map', garage: 'Garage', tuner: 'Tuning', setup: 'Set-up', dealer: 'Dealers', paper: 'Paper', calendar: 'Calendar', events: 'Licences', cups: 'Cups', bank: 'Bank' } as const;
+const SIGNS = { ...TABS, jobs: 'Service' };
 type Hand = 'tabL' | 'tabR';
 /** A shoulder, then a direction or OK. The thumb can go straight there even before the signpost appears. */
 const WAYS = {
-  tabL: { up: 'tuner', left: 'dealer', ok: 'garage', right: 'parts', down: 'setup' },
+  tabL: { up: 'tuner', left: 'dealer', ok: 'garage', right: 'jobs', down: 'setup' },
   tabR: { up: 'events', left: 'paper', ok: 'calendar', right: 'cups', down: 'bank' },
-} satisfies Record<Hand, Partial<Record<NavInput, Door>>>;
+} satisfies Record<Hand, Partial<Record<NavInput, keyof typeof SIGNS>>>;
 const names = Object.keys(TABS) as Door[];
 
 export class PrivateerScreen implements Screen {
@@ -42,13 +43,13 @@ export class PrivateerScreen implements Screen {
     this.prompts = new Prompts(ctx); const head = pageHead('Privateer / ', this.money); head.querySelector('.where')!.lastChild!.replaceWith(this.week);
     this.el = h('div', 'foc-screen foc-priv', h('div', 'foc-shade wide'), h('div', 'foc-safe', head, this.bar, this.holder, this.sign, this.prompts.el));
   }
-  private make(tab: Tab): Page { const { sh } = this; switch (tab) { case 'desk': case 'map': return new MapPage(sh); case 'dealer': return new DealerPage(sh); case 'tuner': return new TunerPage(sh); case 'cups': return new CabinetPage(sh); case 'paper': return new PaperPage(sh); case 'garage': return new GaragePage(sh); case 'parts': return new PartsPage(sh); case 'setup': return new SetupPage(sh); case 'calendar': return new CalendarPage(sh); case 'events': return new EventsPage(sh); case 'bank': return new BankPage(sh); case 'line': return new LinePage(sh); case 'service': return new ServicePage(sh); case 'over': return new OverPage(sh); case 'shelf': return new ShelfPage(sh); } }
+  private make(tab: Tab): Page { const { sh } = this; switch (tab) { case 'desk': case 'map': return new MapPage(sh); case 'dealer': return new DealerPage(sh); case 'tuner': return new TunerPage(sh); case 'cups': return new CabinetPage(sh); case 'paper': return new PaperPage(sh); case 'garage': return new GaragePage(sh); case 'setup': return new SetupPage(sh); case 'calendar': return new CalendarPage(sh); case 'events': return new EventsPage(sh); case 'bank': return new BankPage(sh); case 'line': return new LinePage(sh); case 'service': return new ServicePage(sh); case 'over': return new OverPage(sh); case 'shelf': return new ShelfPage(sh); } }
   /** no other page beside it */ private get alone(): boolean { return this.tab === 'line' || this.tab === 'service' || this.tab === 'over' || this.tab === 'shelf'; }
   private get page(): Page { return this.made[this.tab] ??= this.make(this.tab); }
   private show(tab: Tab, row?: string): void {
     if (tab === 'desk') tab = 'map'; // old ways home
     this.hand = null; this.sign.replaceChildren();
-    const old = this.made[this.tab]; if (old instanceof PaperPage) old.leave(); this.tab = tab; this.waits = tab === 'line' || (this.waits && (tab === 'garage' || tab === 'parts' || tab === 'tuner' || tab === 'setup')); const page = this.page; table.page = page instanceof MapPage ? page : undefined; this.holder.replaceChildren(page.el); this.el.dataset.tab = tab; toggle(this.el, 'alone', this.alone); this.tabs.forEach((b, i) => toggle(b, 'on', names[i] === tab));
+    const old = this.made[this.tab]; if (old instanceof PaperPage) old.leave(); this.tab = tab; this.waits = tab === 'line' || (this.waits && (tab === 'garage' || tab === 'tuner' || tab === 'setup')); const page = this.page; table.page = page instanceof MapPage ? page : undefined; this.holder.replaceChildren(page.el); this.el.dataset.tab = tab; toggle(this.el, 'alone', this.alone); this.tabs.forEach((b, i) => toggle(b, 'on', names[i] === tab));
     if (tab !== 'dealer' && (tab !== 'paper' || old instanceof DealerPage)) this.sh.show(null); page.enter(row); this.changed();
   }
   private changed(): void {
@@ -56,7 +57,7 @@ export class PrivateerScreen implements Screen {
     if (this.hand) {
       const ways = WAYS[this.hand];
       this.sign.replaceChildren(...(Object.keys(ways) as (keyof typeof ways)[]).map(key => {
-        const b = h('button', key, keyGlyph(this.ctx, key), h('span', '', TABS[ways[key]]));
+        const b = h('button', key, keyGlyph(this.ctx, key), h('span', '', SIGNS[ways[key]]));
         b.type = 'button'; b.addEventListener('click', () => this.nav(key)); return b;
       }));
       this.prompts.set([{ nav: 'back', label: 'Back' }]); return;
@@ -79,7 +80,11 @@ export class PrivateerScreen implements Screen {
     }
     if (this.hand) {
       const go = WAYS[this.hand][input as keyof typeof WAYS.tabL];
-      if (go) { ctx.host.sound('select'); this.show(go); }
+      if (go) {
+        ctx.host.sound('select');
+        if (go === 'jobs') { const m = this.sh.book.motor; this.show('garage', m ? card(m)[0] ?? 'ramp' : undefined); }
+        else this.show(go);
+      }
       else if (input === 'back' || input === 'start') { this.hand = null; ctx.host.sound('back'); this.changed(); }
       return;
     }
