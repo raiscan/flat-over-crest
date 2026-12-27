@@ -22,6 +22,13 @@ test('a seven-machine save keeps every key and time and leaves only the board co
   expect(new Shed(store).has('piggyback')).toBe(true);
 });
 
+test('toots last one run and never go into storage as unfinished business', () => {
+  const { map, store } = shelf(), a = new Shed(store);
+  expect(a.deed('toots', 9)).toBeNull(); expect(map.size).toBe(0);
+  a.begin(); expect(a.deed('toots')).toBeNull(); expect(a.deed('toots', 9)).toBe('piggyback');
+  expect(new Shed(store).has('piggyback')).toBe(true);
+});
+
 test('two windows share the keys, the fence posts and the fastest time of each machine', () => {
   const { map, store } = shelf(), a = new Shed(store), b = new Shed(store);
   expect(SHED.filter(c => a.has(c))).toEqual(['runnerbean']); expect(map.size).toBe(0);

@@ -80,7 +80,7 @@ export function act(): Act {
         pig.nod = .39 * (1 - Math.max(ride, off)) + .04 * sin(m.time * 3) - .76 * fly;
         pig.look = .18 * roll + .37 * way * stride;
         const angle = (.18 + beat * .56) * ride + .155 * sin(k * 43) * fly;
-        tether = Math.max(reach, ride);
+        tether = Math.max(reach, smoothstep(0, .42, ride));
         set(book.at, .02 + x, y + .317, fwd - .497 - push * .37);
         angles(book.q, .035, -.77 + .59 * tether, -.045 + .19 * sin(phase * 14) * tether);
         angles(shoulder.q, pig.yaw, -pig.lean, pig.bank);

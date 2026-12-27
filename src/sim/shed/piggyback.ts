@@ -31,16 +31,23 @@ const BACK = 1.4;
 export function antics({ chassis: c }: Tuning): Antics {
   const { mass, yawInertia, pitchInertia, rollInertia, gravity } = c;
   let held = false, asked = false, flying = false, glide = false;
-  let falls = 0, down = 0, safe = 0, air = 0, stuck = 0, from = 0, hard = 0;
+  let resting = 0, wings = 0, falls = 0, down = 0, safe = 0, air = 0, stuck = 0, from = 0, hard = 0;
   return {
     reset(car) {
-      held = asked = flying = glide = false; falls = down = safe = air = stuck = hard = 0;
+      held = asked = flying = glide = false; resting = wings = falls = down = safe = air = stuck = hard = 0;
       car.shed = [1, 0, 0, 0];
     },
     hands(b, hands, events) {
       from = events.length;
       if (hands.aero && !held) asked = true;
       held = !!hands.aero;
+      // Letting go on a self-balancing board means standing upright. With braking help, ease back
+      // to a walking pace instead of coasting the length of a field. A touch on either edge cancels it.
+      const idle = !hands.throttle && !hands.brake && !hands.handbrake && Math.abs(hands.steer) < .055 && !held;
+      resting = idle ? Math.min(1, resting + b.dt) : 0;
+      if (resting > .25 && (b.aids?.brakes ?? 0) >= 3 && !b.car.airTime) {
+        hands.brake = .81 * saturate((resting - .25) * 3.5) * saturate((b.car.speed - 1) / 3);
+      }
       if (down) hands.steer = hands.throttle = hands.brake = hands.handbrake = 0;
     },
     push(b, events) {
@@ -63,9 +70,12 @@ export function antics({ chassis: c }: Tuning): Antics {
         flying = true; glide = held; asked = false; s[0] = s[3] = 0; say(events, 'fly', car);
       }
       glide &&= held && s[0] < .5;
-      s[2] = saturate(s[2] + dt * (flying && (glide || s[0] < .15) ? 5 : -4));
+      // Fold the wings on the descent but keep the passenger crouched on the shoulders until the tyre touches.
+      const flapping = glide || flying && s[0] < .15;
+      wings = saturate(wings + dt * (flapping ? 5 : -4));
+      s[2] = flapping ? wings : Math.max(flying ? .39 : 0, s[2] - dt * 4);
       const tilt = (car.brake * .11 - car.throttle * .072) * saturate(1 - speed / 28) + .083 * saturate((ahead - 21) / 5);
-      b.nose = pitchInertia * (115 * (grade + (grounded ? tilt : .055 * s[2]) - pitch) - 18 * b.pitchRate);
+      b.nose = pitchInertia * (115 * (grade + (grounded ? tilt : .055 * wings) - pitch) - 18 * b.pitchRate);
       let carve = datan(yawRate * ahead / gravity);
       if (grounded) {
         const slip = datan(aside / Math.max(4, speed)), settle = Math.abs(s[3]) * saturate(help * 1.25);
@@ -80,7 +90,7 @@ export function antics({ chassis: c }: Tuning): Antics {
         // A little control on the way down. With jump help, look through the bend rather than straight across the next field.
         const assist = (b.aids?.jumps ?? 2) * .25, look = Math.min(i + Math.round(speed * .46), road.count - 1);
         const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
-        const rudder = Math.max(s[2], flying ? assist : 0);
+        const rudder = Math.max(wings, flying ? assist : 0);
         const turn = clamp(steer * ahead * (.27 - .19 * assist) + line * assist * 2.8, -.91, .91) * rudder;
         b.turn = yawInertia * (6 * turn - 5.2 * yawRate);
         b.shove -= mass * rudder * clamp(turn * ahead + 3.5 * aside, -4 - 10 * assist, 4 + 10 * assist);
@@ -105,7 +115,7 @@ export function antics({ chassis: c }: Tuning): Antics {
       }
       const landed = air > .08 && !car.airTime;
       if (!safe && (hit > 7 + 7 * help || stuck > 1.1 || landed && Math.abs(b.aside) > 4 + 10 * help)) {
-        down = dt; s[1] = falls + dt / BACK; s[2] = s[3] = stuck = 0; flying = glide = false;
+        down = dt; s[1] = falls + dt / BACK; wings = s[2] = s[3] = stuck = 0; flying = glide = false;
         say(events, 'fall', car, Math.max(.5, hit / 16));
       } else if (landed) {
         s[3] = jar > 4.3 && ++hard % 3 === 1 ? -1 : clamp(air * 1.7, .24, 1);

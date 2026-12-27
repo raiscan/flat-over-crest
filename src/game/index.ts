@@ -943,7 +943,7 @@ class Rally {
     const beforeS = car.s, beforeAir = car.airTime, fromEvents = this.events.length;
     copyCar(this.previous, car);
     // Take the edge before input.step consumes a brief tap. A held button is one toot.
-    if (state === 'running' && this.deeds && !this.gameControls && this.screen === 'drive' && this.input.tooted && !inShed(this.activeCar)) this.found(this.shed.toot());
+    if (state === 'running' && this.deeds && !this.gameControls && this.screen === 'drive' && this.input.tooted && !inShed(this.activeCar) && !this.shed.has('piggyback')) this.found(this.shed.deed('toots'));
     let controls = neutral;
     if (state === 'menu') controls = this.bot!.control(car, STEP);
     if (state === 'running' || state === 'countdown' || state === 'intro') {
