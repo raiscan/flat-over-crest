@@ -66,7 +66,8 @@ export function act(): Act {
       mate.seated(-.3, .479, .213); mate.nod = .388; mate.lean = .107;
       for (let s = -1; s <= 1; s += 2) {
         const tension = -s * pull;
-        driver.hand(s, x + s * .263, y + .307 + .073 * tension, z - .543 + .104 * tension);
+        // The strings hold his hands down as he leaves the cushion.
+        driver.hand(s, x + s * (.263 + .45 * jump), y + .307 + .073 * tension - .94 * jump, z - .543 + .104 * tension + .49 * jump);
         driver.foot(s, x + s * .161, 1.357 + max(0, y - 1.94), z - .576);
         mate.hand(s, -.305 + s * .166, .717, -.156).foot(s, -.302 + s * .105, .287, -.38);
       }
