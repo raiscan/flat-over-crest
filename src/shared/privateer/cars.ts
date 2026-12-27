@@ -30,39 +30,39 @@ export interface Line {
   /** its maker's second and third colour; most have only the one */ trim?: readonly [string, string];
   /** it left the works with writing all over it, and never looks plain */ lettered?: true;
   /** what the last step of the bodywork is, where there is no place for a wing: name and line */ last?: readonly [string, string];
-  /** extra lamps the shop fits, if not the usual four: none at all means a longer beam from the headlamps, a third one sits on the windscreen pillar, `roof` is four in a row up there */ spots?: 0 | 2 | 3 | 'roof';
+  /** extra lamps the shop fits, if not the usual four: none at all means a longer beam from the headlamps, a third sits on the pillar or up top (beacon), roof is four in a row */ spots?: 0 | 2 | 3 | 'beacon' | 'roof';
   /** where the lamp pod sits, when it is a piece of its own in the model. In the others the big lamps are always there, and dark until somebody has paid for them */ pod?: string;
 }
 
 /** Every car has a line but the three with the fans: the career is typed for those it knows, so that nobody asks it for another. */
 export const LINES: Record<PrivateCar, Line> = {
-  pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
-  bull: { doorless: true, years: [1968, 1979], price: 1400, dear: 0.75, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
+  pip: { spots: 2, years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
+  bull: { spots: 'roof', doorless: true, years: [1968, 1979], price: 1400, dear: 0.75, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
   cattlegrid: { years: [2012, 2018], price: 1200, dear: 0.48, kg: 1200, kw: 63, shift: 0.34, grade: 0, pod: 'lamp_pod', spots: 2, said: 'There is a gate key on the ring.' },
   bogey: { years: [1984, 1991], price: 1900, dear: 0.5, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
   citizen: { years: [1997, 2001], price: 2600, dear: 0.55, kg: 1190, kw: 136, shift: 0.34, grade: 1, also: ['abs'], pod: 'pods' },
   highc: { years: [1999, 2003], price: 1700, dear: 0.51, kg: 1390, kw: 184, shift: 0.279, grade: 1, often: 0.79, also: ['abs'], spots: 0, said: 'One owner. Never used the top gear.' },
   curvy: { years: [1999, 2001], price: 900, dear: 0.4, kg: 1640, kw: 108, shift: 0.39, grade: 1, pod: 'lamp_pod', spots: 2, said: 'All four wheels work. Two of them like to be asked.' },
   errand: { years: [1971, 1978], price: 900, dear: 0.4, kg: 1500, kw: 45, shift: 0.5, grade: 0, diesel: true, often: 0.8, said: 'Old diesel. Never late. Only ever full.', last: ['Roof rack with a ladder', 'From about sixty the ladder works as a wing. Before that it works as a ladder.'] },
-  dripper: { years: [1974, 1985], price: 2200, dear: 0.45, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
+  dripper: { spots: 'beacon', years: [1974, 1985], price: 2200, dear: 0.45, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
   teatime: { years: [2003, 2010], price: 6600, dear: 1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
   twostep: { years: [2021, 2024], price: 10500, dear: 1.05, kg: 2260, kw: 300, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
   halfstep: { doorless: true, longer: true, years: [2012, 2020], price: 600, dear: 0.3, kg: 625, kw: 13, shift: 0, grade: 0, often: .71, pod: 'lamp_pod', last: FLOOR, spots: 2, said: '6.1 kWh. Charges by the kitchen window.' },
-  dado: { years: [1987, 1993], price: 5600, dear: 1.15, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
+  dado: { spots: 2, years: [1987, 1993], price: 5600, dear: 1.15, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
   quickmarch: { years: [2020, 2023], price: 14500, dear: 1.31, kg: 2445, kw: 560, shift: .085, grade: 2, often: .33, spots: 0, said: '93.4 kWh. Needs the whole length of the drive.' },
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
   tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },
   rattlebag: { rearEngine: true, years: [1985, 1986], price: 14500, dear: 1.38, kg: 1190, kw: 186, shift: 0.36, grade: 2, often: 0.5, unassisted: true, pod: 'lamp_pod', said: 'There is a spare set of ear defenders in the door.' },
-  fubuki: { years: [1994, 2000], price: 6200, dear: 1.05, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
+  fubuki: { spots: 2, years: [1994, 2000], price: 6200, dear: 1.05, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
   treeline: { years: [1998, 2002], price: 5600, dear: 1.05, kg: 1595, kw: 125, shift: 0.36, grade: 1, pod: 'lamp_pod', said: 'The low branches polished the rails.' },
-  oni: { years: [1996, 2001], price: 8500, dear: 1.05, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
+  oni: { spots: 2, years: [1996, 2001], price: 8500, dear: 1.05, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
   foldaway: { years: [1987, 1990], price: 700, dear: 0.35, kg: 1530, kw: 114, shift: 0.39, grade: 2, spots: 0, said: 'The catch for the back window takes two hands.' },
   tentpeg: { years: [1997, 1999], price: 4400, dear: 0.95, kg: 2120, kw: 206, shift: 0.255, grade: 2, pod: 'lamp_pod', spots: 'roof', said: 'The compass still points north.' },
-  bock: { years: [1984, 1986], price: 11500, dear: 1.15, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
+  bock: { spots: 2, years: [1984, 1986], price: 11500, dear: 1.15, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
   luggage: { years: [1994, 1995], price: 8900, dear: 1.13, kg: 1745, kw: 232, shift: 0.31, grade: 2, spots: 0, said: 'Two keys and a set of roof bars.' },
-  lama: { rearEngine: true, years: [1973, 1978], price: 4400, dear: 0.95, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
+  lama: { spots: 2, rearEngine: true, years: [1973, 1978], price: 4400, dear: 0.95, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
   sbuffo: { rearEngine: true, blower: .39, years: [1982, 1983], price: 3500, dear: 0.77, kg: 1320, kw: 153, shift: 0.39, grade: 2, often: 0.61, pod: 'lamp_pod', said: 'The engine cover takes two of us.' },
-  baram: { years: [2020, 2024], price: 12500, dear: 1.3, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
+  baram: { spots: 2, years: [2020, 2024], price: 12500, dear: 1.3, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dressrehearsal: { years: [2024, 2025], price: 13500, dear: 1.29, kg: 2350, kw: 478, shift: 0, grade: 2, often: .48, spots: 0, said: '84 kWh. The second set of tyres went on in April.' },
   dorata: { rearEngine: true, years: [1990, 1996], price: 44000, dear: 1.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, sportsTyres: true, often: 0.4 },
   pietrisco: { rearEngine: true, years: [2023, 2024], price: 13000, dear: 1.23, kg: 1700, kw: 449, shift: 0.075, grade: 2, often: 0.32, also: ['abs', 'vector'], pod: 'lamp_pod', spots: 2, said: 'Roof bag included. It takes both shoes.' },

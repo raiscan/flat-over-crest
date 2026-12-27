@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
-import { lineOf } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, lineOf } from '../../src/shared/privateer/cars.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
@@ -68,9 +68,9 @@ test('lamps on the roof and lamps in the bumper are two rows, a pair side by sid
   expect(round(lampRows({ position, index }, [0, 0, 0], 1))).toEqual([[.3, .5, -2, .65, .67, -1.95], [.2, 2.1, -.6, .7, 2.25, -.6]]); expect(round(lampRows({ position, index }, [0, 1, 0], -1))).toEqual([[-.6, 1.5, -2, -.4, 1.6, -2]]);
 });
 
-test('a new car carries as many extra lamps as the shop promises', async () => {
-  for (const id of DEALER_ONLY) {
-    const lamps: number[][] = [];
+test('every car carries as many extra lamps as the shop promises, in the right place', async () => {
+  for (const id of PRIVATE_CARS) {
+    const lenses: number[][] = [];
     for (const n of parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer())) for (const p of n.parts) {
       if (p.material !== 'lamp_drive') continue;
       // triangles with a corner in one place belong to one lamp
@@ -83,11 +83,16 @@ test('a new car carries as many extra lamps as the shop promises', async () => {
       corner.forEach((k, i) => groups.set(root(k), [...(groups.get(root(k)) ?? []), at(p.index[i]!)]));
       for (const points of groups.values()) {
         const mid = [0, 1].map(k => (Math.min(...points.map(q => q[k]!)) + Math.max(...points.map(q => q[k]!))) / 2 + n.translation[k]!);
-        if (!lamps.some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05)) lamps.push(mid);
+        lenses.push(mid);
       }
     }
-    const said = lineOf(id).spots ?? 4;
-    expect([id, lamps.length]).toEqual([id, said === 'roof' ? 4 : said]);
+    // Count each row of close LEDs as one lamp, even when it has more than two diodes.
+    lenses.sort((a, b) => a[0]! - b[0]!);
+    const lamps = lenses.filter((mid, i) => !lenses.slice(0, i).some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05));
+    const { name, line } = groupOf(id, 'lamps').steps[0]!;
+    const count = name === 'Long-range headlamps' ? 0 : /pair/.test(line) ? 2 : /Two/.test(line) ? 3 : /Four/.test(line) ? 4 : -1;
+    expect(lamps.length, id).toBe(count);
+    expect(lamps.filter(l => l[1]! > 1.5).length, id).toBe(name === 'Roof lamps' ? 4 : /on the roof/.test(line) ? 1 : 0);
   }
 });
 
