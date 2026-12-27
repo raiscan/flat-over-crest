@@ -31,6 +31,8 @@ export interface Cabin {
   mirror: V; width?: number; roof: V; cage?: number; post?: [V, V]; head?: number;
   /** Inside of the door at the foot of the glass, measured from the centre line and floor. */
   card?: [width: number, sill: number];
+  /** Recess the lining beside the driver's elbow and put a short door pull further forward. */
+  pull?: boolean;
   /** Broad shapes at every distance, then the little things seen only close up. */
   board: (cab: Dash) => void; details: (cab: Dash) => void;
 }
@@ -157,15 +159,22 @@ function furniture(p: Press, d: Cabin) {
       p.box(inside, inside, [x, top, .412], [.207, .035, .011], 0, hide('edge'));
     }
     const [width, sill] = d.card ?? [.672, .826];
+    const lining = (v: number) => d.pull && v < 1 ? width - .029 + .039 * Math.min(1, v / .6) : width - .029 * (1 - v);
     p.skin(inside, inside, p.count(14, 9, 6), p.count(5, 3, 2),
-      (u, v) => [s * (width - .029 * (1 - v)), .274 + (sill - .274) * v, -.707 + 1.726 * u], mul(X, -s), hide('side'), .78);
+      (u, v) => [s * lining(v), .274 + (sill - .274) * v, -.707 + 1.726 * u], mul(X, -s), hide('side'), .78);
     if (!p.lod) {
       // The wide doors come in at the hinge to meet the ends of the fascia.
       if (width > .71) p.box(inside, inside, [s * ((width + .676) / 2), sill - .12, -.568],
         [width - .65, .24, .196], .022, hide('pad'));
-      p.box(inside, inside, [s * (width - .014), sill - .031, .131], [.041, .078, 1.409], .012, hide('pad'));
-      p.box(inside, inside, [s * (width - .035), sill - .048, .131], [.007, .012, 1.37], 0, hide('edge'));
-      p.box(inside, inside, [s * (width - .037), sill - .211, .15], [.05, .033, .42], .01, hide('seat'));
+      if (d.pull) {
+        p.box(inside, inside, [s * (width - .003), sill - .016, .131], [.018, .044, 1.409], .006, hide('pad'));
+        p.box(inside, inside, [s * (width - .012), sill - .021, .131], [.006, .012, 1.37], 0, hide('edge'));
+        p.box(inside, inside, [s * (width - .019), sill - .19, -.238], [.062, .034, .218], .01, hide('seat'));
+      } else {
+        p.box(inside, inside, [s * (width - .014), sill - .031, .131], [.041, .078, 1.409], .012, hide('pad'));
+        p.box(inside, inside, [s * (width - .035), sill - .048, .131], [.007, .012, 1.37], 0, hide('edge'));
+        p.box(inside, inside, [s * (width - .037), sill - .211, .15], [.05, .033, .42], .01, hide('seat'));
+      }
     }
     const cage = (a: V, b: V, r = .017) => p.tube('cage', 'cage', a, b, r);
     const [bend, base] = d.post ?? [[d.cage ?? .558, 1.247, -.218], [.65, .807, -.571]];
