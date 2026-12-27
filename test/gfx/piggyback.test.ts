@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test';
-import type { Vec3 } from '../../src/contracts.ts';
+import { CO_DRIVERS, type CoDriverId, type Vec3 } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { angles, offset } from '../../src/gfx/shed/crew.ts';
+import { dressed, habits } from '../../src/gfx/shed/onesies/index.ts';
 import { fixture } from '../sim/fixture.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, parked: false, inside: false });
@@ -47,15 +48,58 @@ test('the reader sails past the somersault and leaps back on, even when the film
   expect(see(.24)).toEqual(flight);
 });
 
-test('no sleeve or helmet cuts across the road in a carve or on rough ground, and the mitts leave the visor on time', async () => {
+test('Gran keeps the bag on her forearm through the flaps, the tumble and the climb back on', () => {
+  const m = picture(), act = actOf('piggyback')!, v: Vec3 = [0, 0, 0];
+  m.mate = 'gran';
+  for (let frame = 0; frame < 180; frame++) {
+    const t = frame / 90;
+    m.car.shed = [t / 3, t < 1 ? 0 : t, t < 1 ? Math.min(1, t * 5) : 0, 0]; act.update(m);
+    const arm = act.pose('crew_pig_sleeve_L', [0, 0, 0, 1], [0, 0, 0])!;
+    offset(v, arm.at, arm.q, 0, -.117, 0);
+    const bag = act.pose('suit_0', [0, 0, 0, 1], [0, 0, 0])!;
+    expect(Math.hypot(v[0] - bag.at[0], v[1] - bag.at[1], v[2] - bag.at[2])).toBeLessThan(.001);
+  }
+});
+
+const model = async (name: string) => parseGLB(await Bun.file('assets/' + name + '.glb').arrayBuffer());
+async function outfit(mate: CoDriverId, suffix: string) {
+  const board = await model('car/piggyback/car' + suffix);
+  return mate === 'rory' ? board : dressed(board, await model('onesies/' + mate + suffix));
+}
+
+// Project the actual boots and sleeves, including the simplest shapes, through the real driving camera.
+for (const mate of CO_DRIVERS.filter(id => habits[id])) test(mate + ' fits on the board and leaves a clear view of the road', async () => {
+  const names = new Set<string>(), dyes = new Set<string>();
+  for (const lod of ['', '_lod1', '_lod2']) {
+    const nodes = await outfit(mate, lod);
+    expect(new Set(nodes.map(n => n.name)).size).toBe(nodes.length);
+    const act = actOf('piggyback')!, m = picture();
+    m.mate = mate;
+    for (const n of nodes) {
+      names.add(n.name); for (const p of n.parts) dyes.add(p.material);
+    }
+    for (const tick of [0, 1, 2, 3]) {
+      m.standing = m.parked = tick === 0;
+      m.car.shed = [.25, tick === 3 ? .25 : 0, tick === 2 ? 1 : 0, 0]; act.update(m);
+      for (const n of nodes) {
+        const pose = act.pose(n.name, n.rotation, n.translation);
+        if (pose === undefined || pose && (!pose.at.every(Number.isFinite) || !pose.q.every(Number.isFinite))) throw Error('Missing pose for ' + n.name + lod);
+      }
+    }
+    // The original coarse hoof is square at the toe. At 4:3 it leaves 47.8% clear. Keep the full model's stricter limit.
+    checkView(mate, nodes, mate === 'rory' && lod ? .477 : .49);
+  }
+  expect(names.size).toBeLessThanOrEqual(57); expect(dyes.size).toBeLessThanOrEqual(40);
+});
+
+function checkView(mate: CoDriverId, nodes: ReturnType<typeof parseGLB>, width: number) {
   const { stage, ground } = fixture(), m = picture(), act = actOf('piggyback')!, { car } = m;
   const view = newCamera(), rig = new CameraRig(stage, ground, view);
-  const nodes = parseGLB(await Bun.file('assets/car/piggyback/car.glb').arrayBuffer());
-  m.inside = true; m.camera = view; rig.setCar('piggyback');
+  m.mate = mate; m.inside = true; m.camera = view; rig.setCar('piggyback');
   const v: Vec3 = [0, 0, 0], dot = (axis: Vec3) => axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2];
-  for (const aspect of [1.33, 16 / 9, 844 / 390]) for (const roll of [-.58, 0, .58]) {
+  for (const aspect of [1.33, 16 / 9, 844 / 390]) for (const roll of [-.58, 0, .58]) for (const rise of [0, .39, 1]) {
     m.aspect = aspect; car.speed = 22; angles(car.quat, .23, roll > 0 ? .16 : -.17, roll);
-    car.shed = [1, 0, 0, .76]; for (const w of car.wheels) w.travel = roll * .12;
+    car.shed = [rise ? .22 : 1, 0, rise, rise ? 0 : .76]; for (const w of car.wheels) w.travel = roll * .12;
     rig.cut(); rig.update(car, 'cockpit', false, 0, m.dt); act.update(m);
     expect(act.pose('crew_driver_shin_L', [0, 0, 0, 1], [0, 0, 0])).toBeTruthy();
     let clear = 1, boots = 0;
@@ -71,8 +115,9 @@ test('no sleeve or helmet cuts across the road in a carve or on rough ground, an
         if (y > -1 && x < 1 && n.name === 'crew_driver_boot_L') boots++;
       }
     }
-    expect(clear).toBeGreaterThan(.49); if (roll) expect(boots).toBeGreaterThan(0);
+    expect(clear).toBeGreaterThan(width); if (roll && !rise) expect(boots).toBeGreaterThan(0);
   }
+  car.shed![2] = 0;
   let visible = 0;
   for (let i = 0; i < 60; i++) {
     car.shed![3] = -1 + i / 60; act.update(m);
@@ -80,4 +125,4 @@ test('no sleeve or helmet cuts across the road in a carve or on rough ground, an
   }
   expect(visible).toBeGreaterThan(25); expect(visible).toBeLessThanOrEqual(40);
   car.shed![1] = .5; rig.update(car, 'cockpit', false, 0, m.dt); expect(view.mode).toBe('chase');
-});
+}
