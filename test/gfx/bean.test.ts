@@ -89,3 +89,20 @@ test('neither helmet nor shoulder crosses the view down the road when the Royal 
     expect([...blocked], String(lean)).toEqual([]);
   }
 });
+
+test('the Royal driver can reach the rim while the other hand goes out of the window', () => {
+  const act = actOf('royal')!, car = vehicleState(), m: Moment = { car, dt: 0, events: [], inside: false, parked: false, time: 0, push: [0, 0, 0] };
+  for (const lean of [-1, 0, 1]) for (const turn of [-1.17, -.6, 0, .6, 1.17]) {
+    car.shed = [.15, lean, 0, 0]; car.handwheel = turn; act.update(m);
+    for (const s of [-1, 1]) {
+      const arm = act.pose('crew_wheel_sleeve_' + (s > 0 ? 'R' : 'L'), [0, 0, 0, 1], [0, 0, 0])!;
+      const hand = qturn(arm.q, [0, -LOWER, 0]);
+      const x = hand[0] + arm.at[0] - .3, y = hand[1] + arm.at[1] - .798, z = hand[2] + arm.at[2] + .271;
+      if (lean > 0 && s > 0) expect(x + .3).toBeGreaterThan(.82);
+      else {
+        expect(Math.hypot(x, y, z)).toBeCloseTo(.141, 2);
+        expect(Math.abs(y * .375 + z * .927)).toBeLessThan(.018);
+      }
+    }
+  }
+});
