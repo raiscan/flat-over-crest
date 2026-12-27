@@ -437,6 +437,26 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 3600, shiftUp: 7050, shiftDown: 4700, speeds: [46, 58, 75, 96, 122, 154, 194], torque: [120, 200, 360, 510, 500, 425, 340, 230, 120], boostFull: 2500, spool: 7.5, rearShare: .5, flywheel: .1 },
     },
   },
+  // A long iron four pushes the nose on. Once the boost arrives the short wheelbase lets the back round in a hurry.
+  foldaway: {
+    chassis: {
+      mass: 1300, front: .555, cg: .439, belly: .161, yawInertia: 1752, pitchInertia: 1663, rollInertia: 549,
+      spring: 34650, compression: 3020, rebound: 4420, antiRollFront: 10350, antiRollRear: 8490, droop: .115, bump: .122,
+      bumpRate: 179000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .52, downforce: .35,
+    },
+    drive: {
+      idle: 990, launch: 3710, resume: 6500, shiftUp: 6230, shiftDown: 3370, shiftTime: .157,
+      speeds: [51, 62, 96, 128, 168, 209], torque: [93, 162, 255, 356, 388, 375, 304, 202],
+      turboShare: .449, boostStart: 1910, boostFull: 3100, spool: 4.06, engineBrake: 53, blip: 4730,
+      rearShare: 1, centreLock: 0, axleLock: 17, inertia: 2.97, brake: 18200, frontBias: .589, handbrake: 12600,
+    },
+    tyres: { traction: 1.097, frontGrip: 1.03, rearGrip: 1.047 },
+    steering: { rate: 3.615, lock: .546 }, driver: { throttleGain: .407, braking: .591, brakePreview: .358 },
+    real: {
+      chassis: { front: .571 }, tyres: { loadSensitivity: .18, frontGrip: 1.03, rearGrip: 1.05 },
+      drive: { torque: [90, 151, 248, 343, 371, 356, 288, 195], flywheel: .17 },
+    },
+  },
   // Five ratios in high range, both axles pulling. The short wheelbase and long travel make it pitch over a crest.
   tentpeg: {
     chassis: {

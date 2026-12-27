@@ -48,6 +48,7 @@ export const LINES: Record<PrivateCar, Line> = {
   fubuki: { years: [1994, 2000], price: 5900, dear: 1, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
   treeline: { years: [1998, 2002], price: 3900, dear: 1.04, kg: 1595, kw: 125, shift: 0.36, grade: 1, pod: 'lamp_pod', said: 'The low branches polished the rails.' },
   oni: { years: [1996, 2001], price: 7900, dear: 1.1, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
+  foldaway: { years: [1987, 1990], price: 5700, dear: 1.19, kg: 1530, kw: 114, shift: 0.39, grade: 2, pod: 'lamp_pod', said: 'The catch for the back window takes two hands.' },
   tentpeg: { years: [1997, 1999], price: 13100, dear: 1.46, kg: 2120, kw: 206, shift: 0.255, grade: 2, pod: 'lamp_pod', said: 'The compass still points north.' },
   bock: { years: [1984, 1986], price: 15500, dear: 1.4, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
   luggage: { years: [1994, 1995], price: 15800, dear: 1.71, kg: 1745, kw: 232, shift: 0.31, grade: 2, pod: 'lamp_pod', said: 'Two keys and a set of roof bars.' },

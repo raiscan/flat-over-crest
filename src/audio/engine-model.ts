@@ -189,6 +189,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     edge: 0.8, shrink: 0.3, lean: 0, rasp: 1, howl: [600, 31.9, 0.903, 0.368],
     whistle: [520, 2500, 0.03, 130, 600], valve: [1.25, 2500, 0.17], antilag: [0.8, 13, 1.25], bang: 0.85, level: 0.88,
   },
+  // A large four with a slow turbine and a deep silencer. The two outer pipes meet behind the inner ones.
+  foldaway: {
+    ...vesper, runners: [2.214, 1.39, 1.954, 1.171], transmission: [.851, 1.11, .717, 1.312],
+    pulseMs: 7.46, pressureScale: 1.112, riseMs: .385, decayMs: 1.515, reboundMs: 2.719, pipeMs: 5.23, shellMs: 3.26,
+    pipeReflect: .572, collectorDamping: .734, intake: .779, jitter: 109, roughness: .152, mesh: .991, bass: .35, edge: .22,
+    whistle: [405, 1850, .046, 301, 865], surge: [1.23, 18, 4.1, .75], valve: [1.04, 1360, .35], spoolMs: 105, bang: .38, level: .78,
+  },
   // An even-fire six with the two banks reaching one large box by different routes.
   tentpeg: {
     ...vesper, cylinders: 6, runners: [1.207, 1.68, 1.265, 1.619, 1.174, 1.742], transmission: [1.29, .719, 1.318, .71, 1.33, .682],

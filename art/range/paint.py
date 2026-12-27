@@ -373,6 +373,22 @@ else:
         lettering(plan(-1.461, 0), 'Lambkin', 167, ivory, bold, Image.Transpose.ROTATE_270)
         lettering(plan(1.091, 0), 'HILL TRIAL', 122, ivory, italic, Image.Transpose.ROTATE_90)
 
+    if car['id'] == 'foldaway':
+        ink = '#41283d'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            for j in range(6):
+                z = -.201 + j * .145
+                route = [(-2.315, .256 + j * .048), (z, .256 + j * .048), (z + 1.002, .643 + .048 * j), (2.224, .721 + .037 * j)]
+                ribbon(door, route, .037 if j < 4 else .043, 2 if j < 3 else 1)
+            roundel('door_' + name, door(-.263, .51), .189 * .221, .18 * .221)
+            lettering(door(.629, .594), 'TURBO', 104, ivory, italic, rim=6, outside=ink)
+            lettering(door(1.865, .682), '2.6', 62, ivory, italic, rim=4, outside=ink)
+            lettering(door(-1.835, .504), 'GRIT', 54, ivory, bold, rim=4, outside=ink)
+        for i in range(6):
+            ribbon(plan, [(-2.28, -.176 + i * .064), (-.813, -.137 + i * .064), (2.233, .17 + i * .064)], .049, 1 if i < 3 else 2)
+        roundel('roof', plan(.334, 0), .189 * .288, .196 * .288, -1.570796)
+        lettering(plan(-1.48, 0), 'TANIGAWA', 117, ivory, italic, Image.Transpose.ROTATE_270, 8, ink)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))

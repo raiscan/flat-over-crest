@@ -55,6 +55,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   treeline: { tune: [], chord: [409, 489], flare: 2520, ring: 2.65, soft: 1.16, attack: .004, scoop: .97, least: .125, level: .11 },
   /** a growling cluster low down, not friendly at all */
   oni: { tune: [], chord: [196, 277.2, 293.7], flare: 1350, ring: 3.6, soft: 1.05, attack: 0.016, scoop: 0.95, least: 0.22, level: 0.095 },
+  foldaway: { tune: [], chord: [363, 448], flare: 2210, ring: 3.04, soft: 1.131, attack: .01, scoop: .982, least: .16, level: .119 },
   tentpeg: { tune: [], chord: [329, 416], flare: 2350, ring: 3.6, soft: 1.14, attack: .012, scoop: .989, least: .141, level: .126 },
   /** a small electric one: three clean notes at once, like a lift arriving */
   baram: { tune: [], chord: [493.9, 622.3, 740], flare: 2700, ring: 2, soft: 1.45, attack: 0.004, scoop: 1, least: 0.12, level: 0.094 },
