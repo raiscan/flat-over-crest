@@ -81,8 +81,8 @@ const LONG = { name: 'Reduction gear', steps: [
 /** and for the old diesels */
 const OIL: typeof MAINS = {
   engine: { name: 'Engine', steps: [
-    { name: 'Bigger injectors, free exhaust', line: 'Larger nozzles supply more diesel on each stroke. A wider pipe gets the gas away. More pull, and more smoke.' },
-    { name: 'Turbocharger', line: 'Off a much larger lorry. It wakes up, has a think, and then it pushes.' },
+    { name: 'Bigger injectors, free exhaust', line: 'Bigger nozzles give it more fuel. A wider pipe lets the gas out. The big turbo at stage two will want both.' },
+    { name: 'Turbocharger', line: 'A big one off a lorry. The new injectors have the fuel for it. A wastegate lets spare exhaust go round it.' },
     { name: 'Works diesel', line: 'A rebuilt pump, reshaped inlets and a matched turbo. It keeps pulling where the old one ran out of breath.' },
   ] },
 };

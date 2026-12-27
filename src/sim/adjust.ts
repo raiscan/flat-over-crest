@@ -7,6 +7,7 @@ import type { Motor } from '../shared/privateer/motor';
 import type { Parts } from '../shared/privateer/parts';
 import { CHARGERS, turbine, type Drive } from './induction';
 import type { Tuning } from './tuning';
+import { ROAD } from './road';
 
 export type Equipment = Extras & { parts: Parts; id?: PrivateCar };
 export function adjustable({ id, parts, kit: k }: Equipment, key: Dial): boolean {
@@ -29,7 +30,10 @@ function layout(d: Drive) {
 
 /** Missing hardware. The part that needs it must come off before it can go back in the shed. */
 export function missingKit(m: Motor, kit: Kit, base: Drive, fitting?: Extra): string {
-  const turbo = kit.charger ? turbine(kit.charger) : !!base.turboShare;
+  // Between the two measured curves even the first injectors get a fraction of the
+  // works boost. That is not a turbine to bolt a wastegate to.
+  const fitted = lineOf(m.id).diesel ? !!ROAD[m.id]?.turbo?.[0] || (m.parts.engine ?? 0) >= 2 : !!base.turboShare;
+  const turbo = kit.charger ? turbine(kit.charger) : fitted;
   const charged = turbo || kit.charger || lineOf(m.id).blower;
   const drive = kit.drive ?? layout(base), rear = lineOf(m.id).rearEngine;
   const sameEnd = drive === (rear ? 'rear' : 'front');
@@ -45,8 +49,11 @@ export function missingKit(m: Motor, kit: Kit, base: Drive, fitting?: Extra): st
 export function deal(m: Motor, x: Extra, base: Drive) {
   const { socket } = EXTRA[x], was = m.kit?.[socket], remove = x === was, kit = { ...m.kit };
   if (remove) delete kit[socket]; else Object.assign(kit,{ [socket]: x });
+  // Older vans could buy several boost parts on injectors alone.
+  // Each must come off even while the others still lack their turbine.
+  const loose = remove && (EXTRA[x].needs || x === 'shaft');
   const need = !offered(m.id,x) ? 'No room on this one.' :
-    !remove && x === layout(base) ? 'It already drives that way.' : missingKit(m,kit,base,x);
+    !remove && x === layout(base) ? 'It already drives that way.' : loose ? '' : missingKit(m,kit,base,x);
   const then = { ...m }; if (Object.keys(kit).length) then.kit = kit; else delete then.kit;
   return { then, remove, need, was, price: (remove ? 0 : extraPrice(m.id,x))-(was ? trade(m.id,was) : 0) };
 }
