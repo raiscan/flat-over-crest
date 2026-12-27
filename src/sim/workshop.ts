@@ -2,7 +2,7 @@
  * What becomes of a car in the privateer's garage. `tuned` goes from the car the dealer sold to the works machine of tuning.ts, part by part, and then
  * lets the faults loose on it; with every part and no fault it is that machine to the last digit. `createOwned` drives it: there it also gets hot, wears and breaks.
  */
-import { Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type Vehicle, type VehicleState } from '../contracts';
+import { Surface, type Controls, type Fit, type Ground, type SimEvent, type StageData, type SurfaceId, type Vehicle, type VehicleState } from '../contracts';
 import { lineOf, type PrivateCar } from '../shared/privateer/cars';
 import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import type { Extras, Extra } from '../shared/privateer/specials';
@@ -12,7 +12,7 @@ import { fitOf, type Motor } from '../shared/privateer/motor';
 import { lightness, share, type Parts } from '../shared/privateer/parts';
 import { clamp, lerp, saturate } from '../shared/mathx';
 import { hash01 } from '../shared/rng';
-import { dsin } from '../stage/dmath';
+import { dcos, dsin } from '../stage/dmath';
 import { ROAD } from './road';
 import { tuningFor, type Tuning } from './tuning';
 import { createVehicle } from './vehicle';
@@ -241,9 +241,27 @@ const over = (x: number) => (x > 0 ? x : 0);
 
 export interface Bench { /** kilowatts */ power: number; /** kilograms */ weight: number; /** seconds for a change of gear */ shift: number; /** seconds to 100 km/h on gravel; Infinity: it never gets there */ sprint: number; /** metres from 100 km/h to a standstill, on gravel */ stop: number; /** both of them once more, for people who count in miles: with 60 mph */ sixty: { sprint: number; stop: number }; /** how many of those one after the other until the discs are too hot */ stops: number }
 
-const flat = { height: () => 0, sample(x: number, z: number, out: { y: number; nx: number; ny: number; nz: number; surface: number; wet: number; s: number; d: number }) { out.y = 0; out.nx = 0; out.ny = 1; out.nz = 0; out.surface = Surface.Gravel; out.wet = 0; out.s = -z; out.d = x; return out; } } as unknown as Ground;
+/** The same empty straight for the figures on the card and the drawings in the shop.
+ * One optional rounded bump, two metres long and 80 mm high, 1.5 m ahead of the front axle. */
+export function rig(id: PrivateCar, t: Tuning, surface: SurfaceId, bump = false) {
+  const start = t.chassis.wheelbase/2+1.5;
+  const road: Ground = {
+    height: () => 0,
+    sample(x,z,out) {
+      out.y = 0; out.nx = 0; out.ny = 1; out.nz = 0;
+      const s = -z-start;
+      if (bump && s > 0 && s < 2) {
+        out.y = .04*(1-dcos(Math.PI*s));
+        const slope = .04*Math.PI*dsin(Math.PI*s);
+        out.ny = 1/Math.sqrt(1+slope*slope); out.nz = slope*out.ny;
+      }
+      out.surface = surface; out.wet = 0; out.s = -z; out.d = x; return out;
+    },
+  };
+  return createVehicle(runway(),road,id,t);
+}
 let airfield: StageData | null = null;
-/** a dead flat gravel runway, as long as the slowest car needs */
+/** a dead flat runway, as long as the slowest car needs */
 function runway(): StageData {
   if (airfield) return airfield; const count = 3200, f = (v = 0) => new Float32Array(count).fill(v), z = f().map((_,i) => 60-i);
   return airfield = { spec: { id: 'bench', place: 'glen', name: '', look: 'jarvi_day', seed: 1, length: count-80, difficulty: 0 }, road: { count, s0: -60, length: count-80, x: f(), y: f(), z, psi: f(), k: f(), grade: f(), bank: f(), halfL: f(6), halfR: f(6), surface: new Uint8Array(count).fill(Surface.Gravel) },
@@ -252,17 +270,42 @@ function runway(): StageData {
 /** how much heat the discs can lose, against those from the dealer */
 const cooling = (m: Pick<Build, 'parts' | 'kit'>) => (1+1.5*share(m.parts,'brakes'))*(m.kit?.ducts ? 1.48 : 1)*(m.kit?.pads ? 1.18 : 1);
 const known = new Map<string, Bench>();
-/** What a car can do, measured by driving it: flat out to 100 km/h, and then to a standstill by somebody who knows how hard to press on gravel. Takes some hundredths of a second, once for every build */
-export function bench(m: Build): Bench {
-  const key = JSON.stringify([m.id,m.parts,fitOf(m),m.kit,m.knobs,m.ceiling,Object.entries(m.ills).map(([f,x]) => [f,Math.round(x!*20)]),m.side]), done = known.get(key); if (done) return done;
-  const t = tuned(m), car = createVehicle(runway(),flat,m.id,t), c: VehicleState = car.state, events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, dt = 1/60, fast = 100/3.6, sixty = 60/2.236936;
+/** The extra stops can run a few tenths of road time at a sitting while the driver reads the card. */
+function* measure(m: Build, surface: SurfaceId): Generator<void,Bench> {
+  const key = JSON.stringify([surface,m.id,m.parts,fitOf(m),m.kit,m.knobs,m.ceiling,Object.entries(m.ills).map(([f,x]) => [f,Math.round(x!*20)]),m.side]), done = known.get(key); if (done) return done;
+  const t = tuned(m), car = rig(m.id,t,surface), c: VehicleState = car.state, events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, dt = 1/60, fast = 100/3.6, sixty = 60/2.236936;
   const out: Bench = { power: kilowatts(t), weight: t.chassis.mass, shift: t.drive.shiftTime, sprint: Infinity, stop: Infinity, sixty: { sprint: Infinity, stop: Infinity }, stops: 0 };
-  for (let i = 1; i < 60*100; i++) { const was = c.speed; events.length = 0; car.step(dt,go,events); if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt; if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; } }
+  if (surface === Surface.Gravel) for (let i = 1; i < 60*100; i++) {
+    const was = c.speed; events.length = 0; car.step(dt,go,events);
+    if (was < sixty && c.speed >= sixty) out.sixty.sprint = (i-(c.speed-sixty)/(c.speed-was))*dt;
+    if (c.speed >= fast) { out.sprint = (i-(c.speed-fast)/(c.speed-was))*dt; break; }
+  }
   go.throttle = 0; let heat = 1;
   for (const pedal of [1,.8,.65,.5,.4,.3]) {
     car.place(0); c.vel[0] = 0; c.vel[1] = 0; c.vel[2] = -fast; c.speed = fast; for (const w of c.wheels) w.spinRate = fast/t.chassis.radius; go.brake = pedal; let from = 0;
-    for (let i = 1; i < 60*12; i++) { const v = c.speed, s = c.s; events.length = 0; car.step(dt,go,events); if (v > sixty && c.speed <= sixty) from = s+(c.s-s)*(v-sixty)/(v-c.speed); if (c.speed < .3) { if (c.s < out.stop) { out.stop = c.s; out.sixty.stop = c.s-from; heat = pedal*c.s/(185*cooling(m)); } break; } }
+    for (let i = 1; i < 60*12; i++) {
+      if (i % 30 === 0) yield;
+      const v = c.speed, s = c.s; events.length = 0; car.step(dt,go,events);
+      if (v > sixty && c.speed <= sixty) from = s+(c.s-s)*(v-sixty)/(v-c.speed);
+      if (c.speed < .3) { if (c.s < out.stop) { out.stop = c.s; out.sixty.stop = c.s-from; heat = pedal*c.s/(185*cooling(m)); } break; }
+    }
   }
   out.stops = Number.isFinite(out.stop) ? Math.floor(1/heat) : 0;
   if (known.size > 200) known.clear(); known.set(key,out); return out;
+}
+
+/** What a car can do, measured by driving it: flat out to 100 km/h, and then to a standstill by somebody who knows how hard to press on gravel. Takes some hundredths of a second, once for every build */
+export function bench(m: Build): Bench {
+  const run = measure(m,Surface.Gravel);
+  for (;;) { const next = run.next(); if (next.done) return next.value; }
+}
+
+/** The same six pedal pressures, from 100 km/h (or the portion below 60 mph). */
+export function* distance(m: Build, miles: boolean): Generator<void,number[]> {
+  const metres: number[] = [];
+  for (const surface of [Surface.Gravel,Surface.Tarmac,Surface.Snow]) {
+    const result = yield* measure(m,surface);
+    metres.push(miles ? result.sixty.stop : result.stop);
+  }
+  return metres;
 }
