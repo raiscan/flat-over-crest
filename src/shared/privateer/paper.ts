@@ -66,12 +66,13 @@ const BEFORE: Partial<Record<PrivateCar, number>> = {
 export const markedDown = (m: Motor) => (BEFORE[m.id] ?? 0) > lineOf(m.id).price;
 // Only the last space grew between the village paper, the first dealer and the next four.
 // Freeze those lists in draw order. The last preview already wrote the id in every column.
+// `garage` is the village paper with today's prices, as it was before there were dealers.
 const CROSS: PrivateCar[] = ['biscuit', 'flatpack', 'cricket', 'turnip', 'ladybird', 'cabbage', 'moonster'];
-const EXTRA = { village: [], first: [...CROSS, 'chaperone'], four: [...CROSS, 'curvy', 'passe', 'blur', 'chaperone'] } satisfies Record<string, PrivateCar[]>;
+const EXTRA = { village: [], garage: [], first: [...CROSS, 'chaperone'], four: [...CROSS, 'curvy', 'passe', 'blur', 'chaperone'] } satisfies Record<string, PrivateCar[]>;
 export type Paper = keyof typeof EXTRA | 'trade' | 'current';
 /** `reach`: about as much as the reader could pay. Far dearer cars are rare, but there is always something to dream of */
 export function printPaper(seed: number, week: number, reach: number, edition: Paper = 'current', last?: PrivateCar): Ad[] {
-  const price = (id: PrivateCar) => edition !== 'current' ? BEFORE[id] ?? lineOf(id).price : lineOf(id).price;
+  const price = (id: PrivateCar) => edition !== 'current' && edition !== 'garage' ? BEFORE[id] ?? lineOf(id).price : lineOf(id).price;
   const rng = new Rng(hash32(seed, week), 7), stock = forSale(), all = stock.filter(id => firstEdition.has(id)), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
   const count = rng.int(4, 6), plenty = Math.max(1200, reach) * 1.6, dream = rng.pick([...rest].sort((a, b) => price(b) - price(a)).slice(0, 4));
   // always a banger that anybody can pay
@@ -93,7 +94,7 @@ export function printPaper(seed: number, week: number, reach: number, edition: P
     }
   }
   // Resolve the last two figures after the draw. Saved bids still refer to the same columns and prices.
-  if (edition !== 'village' && edition !== 'first') for (const ad of ads) readClock(ad.motor, seed, week);
+  if (edition !== 'village' && edition !== 'garage' && edition !== 'first') for (const ad of ads) readClock(ad.motor, seed, week);
   return ads;
 }
 
