@@ -598,9 +598,12 @@ export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 export const INSTRUMENTS = ['car', 'chrome', 'twins', 'square', 'digital', 'sport', 'tubes', 'screen', 'works', 'farm', 'plain'] as const;
 export const NAVIGATION = ['car', 'always', 'never'] as const;
 
+/** what a car is taken for: the roads of the rallies, or the circuits */
+export type RaceKind = 'rally' | 'cross';
 export interface Settings {
   quality: Quality;
   car: CarId;
+  /** the one taken last for each kind of race: whoever goes there finds it again */ taken: Record<RaceKind, CarId>;
   /** 0.4 .. 1; 0 = automatic */
   renderScale: number;
   rayTracing: boolean;
@@ -659,7 +662,7 @@ export interface SceneFrame {
   /** In a maker’s window. Omitted everywhere else, including the normal garage. */
   dealer?: CarId;
   /** The shed. No sheet unless pull is set. Negative keeps it on, 0 waits for the first picture, then seconds since the tug. */
-  shed?: { id: CarId; pull?: number; shown(): void };
+  shed?: { id: CarId; pull?: number; standing?: boolean; shown(): void };
   /** spots on the car, when it is one that has them: finals won in it */ dots?: number;
   /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
   dt: number;
@@ -742,7 +745,7 @@ export interface WorldView {
   /** that car can be drawn. When it could not be fetched it is asked for again now and then */
   readonly company: boolean;
   /** the car on the road when it is another than the one chosen in the settings (that one waits for the next start); null = the chosen one */
-  drive(car: CarId | null): void;
+  drive(car: CarId | null, shelf?: boolean): void;
   /** size of the canvas in real pixels */
   resize(width: number, height: number): void;
   /** instead of `frame` while the page runs but nothing is drawn: shows how fast the screen itself is */

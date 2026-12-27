@@ -40,3 +40,33 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 3. Put the trick event in `TRICKS`. Choose a word and a figure for the finish in [shared/shed.ts](../src/shared/shed.ts). The driver's own trick events count automatically by `what`. For anything else call `this.shed.count(word)` while driving. Draw its sign, choose the typing word and add the deed text in [ui/shed.ts](../src/ui/shed.ts). Make room on the shelf for the new tile.
 4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate in front of all competitive scoring.
 5. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board. Add `--out shots/shed --card` for pictures on a graphics card.
+
+## The motorcycles
+
+The Puddle Jumper and the Margherita are the same machine with two sets of figures. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
+
+| What | Where |
+|---|---|
+| Figures and balance | [sim/shed/bikes.ts](../src/sim/shed/bikes.ts), [sim/shed/sidekick.ts](../src/sim/shed/sidekick.ts) |
+| Fork angle, rear pivot, grips and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
+| Bars, forks and pizzas in the picture | [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) |
+| The people: hands, feet, falls | [gfx/shed/crew.ts](../src/gfx/shed/crew.ts) |
+| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what both share, then [puddle.ts](../art/range/puddle.ts) and [margherita.ts](../art/range/margherita.ts) |
+| Engine, horn and noises | [audio/shed.ts](../src/audio/shed.ts), [audio/tricks.ts](../src/audio/tricks.ts) |
+
+How the two solo bikes ride:
+
+* The physics still has four wheels. `chassis.feet` puts both of an axle on the centre line, so a pair is one tyre.
+* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper and 39 on the scooter. It doesn't tip over when it stands still.
+* In the air the throttle lifts the nose and the brake drops it. The help for jumps does part of that for you.
+* The rider falls off after hitting something solid, sliding wide for too long, landing sideways or getting stuck against a bank. The help for slides decides how much is forgiven. A fall takes 1.35 seconds. Then the rider is back on the road at 6 m/s and the clock has kept running.
+* In a wheelie the rider holds an angle above the slope of the road. The extra push fades out by 49 m/s.
+* `car.shed` is all that the picture, the replay and the other player's screen get. [0] is how ready the trick is. [1] counts the falls, with the one under way as a fraction. On the Jumper [2] is the wheelie and [3] the stunt over a crest. On the scooter [2] and [3] say where the pizza will land.
+
+For another bike, follow "Adding one" and then:
+
+1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider(tuning, false)` gives it the wheelie and `true` the pizza. A trick of its own needs a branch in `rider()`.
+2. Add it to `FRAME`. `cycle()` in `motorcycle.ts` then draws the wheels, forks, bars, levers, stand and rider in all three shapes. You draw the tank, the seat, the engine and the lamp. Where the drawing, its paint (`bike_print.py`) or the picture (`gfx/shed/bikes.ts`) asks for `puddle`, decide which of the two yours takes after.
+3. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
+4. A few lists know the bikes by name, and the type checker won't remind you: `stickers` in `shared/shed.ts`, the leaning camera in `game/camera.ts`, the stand and the first view in `game/showroom.ts`, the rattle of the chain in `audio/tricks.ts`, and `RECORDED` in `audio/engine.ts`, which picks a recorded engine for browsers that can't make the sound themselves.
+5. Run `bun run test test/sim/bikes.test.ts test/gfx/bikes.test.ts test/gfx/crew.test.ts test/sim/shed-button.test.ts test/game/shed-run.test.ts`. They ask whether the driven tyre stays down in a wheelie, whether the hands reach the grips at full lock and whether the replay shows what happened.

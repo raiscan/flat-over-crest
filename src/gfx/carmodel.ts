@@ -1,6 +1,7 @@
-import { CAR_SPEC, METAL_PAINT, WRAPS, type CarId, type CarSpec, type Livery, type WrapId } from '../contracts.ts';
+import { CAR_SPEC, METAL_PAINT, WRAPS, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
 import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RANK, room } from '../shared/files.ts';
 import { isScattered, tones, type Tone } from '../shared/stickers.ts';
+import { dressed } from './shed/onesies/index.ts';
 import { giveArms, type Arms } from './arms.ts';
 import { dataTex } from './folded.ts';
 import { MOST_DOTS, dotsOn } from './dots.ts';
@@ -141,7 +142,7 @@ export class CarModel {
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
   /** `guest`: the other player's car. Rays do not look for it, and where memory is short it comes in a lighter build */
-  private constructor(private g: Device, readonly id: CarId, private readonly guest = false) {
+  private constructor(private g: Device, readonly id: CarId, private readonly guest = false, readonly mate?: CoDriverId) {
     const side = guest && room.small ? 512 : 1024, array = (format: 'srgb8a' | 'rgba8', name: string) => g.texture({ kind: 'array', width: side, height: side, depth: 8, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 4, name });
     this.colors = array('srgb8a', 'car colours'); this.bumps = array('rgba8', 'car bumps'); this.livery = this.canvas(guest);
   }
@@ -162,18 +163,26 @@ export class CarModel {
    * In two steps: first the second level of detail in its paint, less than a third of the megabytes, which from where one stands in the garage looks the same;
    * then (`whole`) what is only seen from close by: every screw, the needles, the bumps in rubber and cloth.
    */
-  static async load(g: Device, id: CarId, guest = false, choice?: Choice): Promise<CarModel> {
+  static async load(g: Device, id: CarId, guest = false, choice?: Choice, mate?: CoDriverId): Promise<CarModel> {
     const files = lightFiles(id); expect(files);
-    const m = new CarModel(g, id, guest);
+    const m = new CarModel(g, id, guest, mate);
     try { return await m.bring(choice); }
     catch (problem) { m.dispose(); throw problem; }
     finally { forget(files); }
   }
+  /** Only the reader changes. The board, pilot, number and paint still come out of the same box. */
+  private get suit() { return this.id === 'piggyback' && this.mate && this.mate !== 'rory' ? 'onesies/' + this.mate : ''; }
+  private nodes(dir: string, end: string) {
+    const base = carNodes(dir + 'car' + end);
+    return this.suit ? Promise.all([base, carNodes(this.suit + end)]).then(([board, reader]) => dressed(board, reader)) : base;
+  }
   private async bring(choice?: Choice): Promise<CarModel> {
-    const m = this, { id, guest } = this, dir = homeOf(id), table = await fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
+    const m = this, { id, guest } = this, dir = homeOf(id);
+    const colours = fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
+    const table = this.suit ? { ...await fetchJSON<Table>(this.suit + '.json'), ...await colours } : await colours;
     const live = !!choice || guest, check = () => { if (choice?.current && !choice.current()) throw new Error('Another car was chosen'); };
     check();
-    const [b, c, proxy] = await Promise.all([carNodes(dir + 'car_lod1.glb'), carNodes(dir + 'car_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
+    const [b, c, proxy] = await Promise.all([m.nodes(dir, '_lod1.glb'), m.nodes(dir, '_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
     check();
     m.arms = giveArms(b, id);
     if (live) { await breathe(); check(); }
@@ -206,7 +215,7 @@ export class CarModel {
   private async details(table: Table) {
     let nodes: Node[] | null = null, fine: Lod | null = null, arms: Arms | null = null;
     if (!this.fine) { // the second try may only be for the bumps
-      nodes = await carNodes(this.dir + 'car.glb'); if (this.gone) return;
+      nodes = await this.nodes(this.dir, '.glb'); if (this.gone) return;
       arms = giveArms(nodes, this.id); await breathe(); enlist(this.parts, this.index, nodes); aimMirrors(nodes, CAR_SPEC[this.id].eye); await breathe(); soften(nodes); await breathe(); if (this.gone) return; fine = await this.build(nodes, 0);
     }
     const all = !this.gone && await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
@@ -315,8 +324,8 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private table(table: Table) {
     this.names.forEach((full, i) => {
       if (i >= MAX_MATERIALS) return; const name = full.replace(NEEDLE, ''), e = table[name], f = FALLBACK[name] ?? FALLBACK.trim, layer = this.layerOf.get(name) ?? -1, own: number[] = e?.base_color ?? e?.base ?? f, c = name === 'lamp_reverse' ? own.map(x => x * 0.6) : own, /* off, it is clear plastic over a dark hollow, not white paint */ textured = this.colored.has(name), taxi = this.names.includes('lamp_roof'), lamp = taxi && name === 'lamp_indicator' ? undefined : name === 'lamp_roof' ? 'indicator' as const : /^lamp_(head|drive|tail|brake|reverse|indicator)$/.exec(name)?.[1] as 'head' | undefined;
-      const kind = lamp ? KIND[lamp] : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
-      const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
+      const kind = lamp ? KIND[lamp] : name === 'paint' ? KIND.paint : name === 'tyre' || name === 'slick' ? KIND.tyre : name === 'rim' ? KIND.rim : name === 'disc' ? KIND.disc : name === 'mesh' ? KIND.mesh : name === 'suit' ? KIND.cloth : name === 'mirror' ? KIND.mirror : name === 'dash' || name === 'ping' /* what the blade on the tail says: lit at night like a dial */ || this.id === 'piggyback' && name.startsWith('bulb_') || full !== name ? KIND.dial : INSIDE.has(name) ? KIND.inside : KIND.plain;
+      const shiny = /mirror|reflector/.test(name), metal = shiny || /^metal_|disc/.test(name) || (name === 'rim' && CAR_SPEC[this.id].paint !== 'colours') ? 1 : name === 'steel_worn' ? f[4] : this.suit && e?.metallic !== undefined ? e.metallic : 0, coat = name === 'paint' ? (CAR_SPEC[this.id].paint === 'colours' ? 1 : 0.45) : e?.clearcoat !== undefined && e.clearcoat > 0.25 && !shiny ? Math.min(1, e.clearcoat * 1.4) : name === 'visor' ? 1 : f[5] > 0.4 ? f[5] : 0;
       this.works.set([textured ? 1 : c[0], textured ? 1 : c[1], textured ? 1 : c[2], name === 'mirror' ? 0.03 : shiny ? 0.05 : Math.max(0.12, layer >= 0 && e?.textures?.roughness ? 1 : e?.roughness ?? f[3]), metal, coat, kind, layer], i * 8);
     });
     const rim = this.names.indexOf('rim'), e = table.rim;
