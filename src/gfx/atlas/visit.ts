@@ -11,10 +11,9 @@ export interface Visit {
   project(lens: Lens): void;
 }
 export const table: { page?: Visit } = {};
-const TILT = 0.9, S = Math.sin(TILT), C = Math.cos(TILT);
 const ease = (old: number, end: number, k: number) => Math.abs(old - end) < 0.0001 ? end : old + k * (end - old);
 export class Lens {
-  pos: Vec3 = [0, 0, 0]; right: Vec3 = [1, 0, 0]; up: Vec3 = [0, C, -S]; back: Vec3 = [0, S, C];
+  pos: Vec3 = [0, 0, 0]; right: Vec3 = [1, 0, 0]; up: Vec3 = [0, 1, 0]; back: Vec3 = [0, 0, 1];
   private x = 0; private z = 0; private zoom = 0; private w = 0; private h = 0; private focal = 0; unit = 1; compact = false; focus = 0;
   /** The left third is for the programme. Keep the mountains under the tabs and the near shore above the keys. */
   move(view: View, page: Visit, dt: number): boolean {
@@ -24,17 +23,22 @@ export class Lens {
     this.w = w; this.h = h; this.x = ease(this.x, x, k); this.z = ease(this.z, z, k); this.zoom = ease(this.zoom, end, k);
     const compact = Math.min(w / 1920, h / 1080) < 0.62, unit = compact ? Math.min(w / 1340, h / 620) : Math.min(w / 1920, h / 1080);
     this.compact = compact; this.unit = unit;
-    const side = unit * (compact ? 352 : 472), span = Math.max(14.1, (compact ? 21.4 : 21.85) * h / (w - side));
-    const wide = span * (1 - this.zoom * 0.61), far = wide / 0.44;
+    const side = unit * (compact ? 352 : 472), span = Math.max(12, (compact ? 22.5 : 21.85) * h / (w - side));
+    // On a wide bench come down towards the rim. A longer lens keeps both shores in the frame.
+    const wide = span + (6.35 - span) * this.zoom, across = Math.max(0, (16.3 - span) / 4.3) * (1 - this.zoom);
+    const slope = 0.9 - 0.23 * across, field = 0.44 - 0.09 * across, far = wide / field;
+    this.back[1] = Math.sin(slope); this.up[2] = -this.back[1];
+    this.up[1] = this.back[2] = Math.cos(slope);
     this.focus = far - 0.32;
-    view.fov = 2 * Math.atan(0.22); view.near = 0.18; this.focal = h / 0.44;
+    view.fov = 2 * Math.atan(field / 2); view.near = 0.18; this.focal = h / field;
     this.pos[0] = this.x - wide * side / (2 * h);
-    this.pos[1] = S * far; this.pos[2] = this.z + C * far - (1.25 - 0.52 * this.zoom);
+    this.pos[1] = this.back[1] * far; this.pos[2] = this.z + this.back[2] * far - (1.25 - 0.52 * this.zoom);
     view.basis(this.pos, this.right, this.up, this.back);
     return changed;
   }
-  X(at: Point, y: number): number { return 0.5 + this.focal / this.w * (at[0] - this.pos[0]) / (S * (this.pos[1] - y) + C * (this.pos[2] - at[1])); }
-  Y(at: Point, y: number): number { return 0.5 + this.focal / this.h * (C * (this.pos[1] - y) - S * (this.pos[2] - at[1])) / (S * (this.pos[1] - y) + C * (this.pos[2] - at[1])); }
+  private depth(at: Point, y: number): number { return this.back[1] * (this.pos[1] - y) + this.back[2] * (this.pos[2] - at[1]); }
+  X(at: Point, y: number): number { return 0.5 + this.focal / this.w * (at[0] - this.pos[0]) / this.depth(at, y); }
+  Y(at: Point, y: number): number { return 0.5 + this.focal / this.h * (this.up[1] * (this.pos[1] - y) + this.up[2] * (this.pos[2] - at[1])) / this.depth(at, y); }
 }
 
 const GOLD = 0xffbc38;
