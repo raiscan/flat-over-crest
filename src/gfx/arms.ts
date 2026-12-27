@@ -23,8 +23,11 @@ const ODD: Partial<Record<CarId, { shoulder: V; elbow: V; hand: V; long?: number
   bull: { shoulder: [0.195, 0.335, 0.01], elbow: [0.255, 0.115, -0.245], hand: [0.2, 0.375, -0.62], stripe: true, plug: [[0.085, 0.19, 0.018], [0.076, 0.13, 0.074]], tip: [0.168, 0.07, -0.157] },
   tarn: { shoulder: [0.172, 0.222, -0.012], elbow: [0.19, 0.06, -0.2], hand: [0.15, 0.3, -0.86], long: 1.08 },
 };
-// Where the elbow can go, measured from the centre of the car. Outboard wheels and side scoops make the body look wider than it is.
-const ELBOW_ROOM: Partial<Record<CarId, number>> = { bousculade: 0.58, knucklebone: 0.448, hedgefund: 0.516, halfstep: 0.307 };
+// Where the elbow can go, measured from the centre of the car. Outboard wheels, wings and scoops make the body look wider than the door beside it is.
+const ELBOW_ROOM: Partial<Record<CarId, number>> = {
+  bousculade: 0.58, knucklebone: 0.448, hedgefund: 0.516, halfstep: 0.307,
+  rattlebag: 0.54, givre: 0.54, sbuffo: 0.57, highc: 0.57, pietrisco: 0.57, soprabito: 0.57,
+};
 export const ARM_PARTS = ['hands_upper_R', 'hands_lower_R', 'hands_glove_R', 'hands_upper_L', 'hands_lower_L', 'hands_glove_L'] as const;
 
 const add = (a: V, b: V, k = 1): V => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a: V, b: V): V => add(a, b, -1), dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: V) => Math.hypot(a[0], a[1], a[2]);

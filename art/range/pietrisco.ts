@@ -1,4 +1,5 @@
 /** A raised wedge with an air intake on each shoulder and a roll bag between the rails. */
+import { hide } from './cabin.ts';
 import { type Press, type V, X, Y, Z, mul, mix, plus, steps } from './press.ts';
 import { body, black, chrome, dark, paint, sides } from './touring.ts';
 import { Coupe } from './coupe.ts';
@@ -17,6 +18,55 @@ class Wedge extends Coupe {
   }
 }
 await new Wedge({
+  cabin: {
+    colours: {
+      pad: '#20252a', fascia: '#556236', edge: '#e77531', roof: '#262e28', seat: '#a7c653', side: '#374335',
+      rim: '#191d1c', glove: '#95b94c', stitch: '#f38643', suit: '#384833', belt: '#ed722e',
+    },
+    wheel: { radius: .164, grip: .019, spokes: [3, 177, 245, 295], hub: .059, flat: .79, band: .061, depth: -.223 },
+    clocks: { revs: [.273, .855, -.39, .049], speed: [.397, .855, -.39, .049], ink: '#c1ff69', ground: '#0a1517',
+      needle: '#ff742b', ring: false, trip: 'bars' },
+    mirror: [.056, 1.236, -.371], roof: [.023, 1.292, -.18], width: .208, head: 1.073,
+    post: [[.55, 1.21, -.194], [.698, .91, -.699]], card: [.71, .908], outlets: .63,
+    board(c) {
+      c.shelf([[-.71, .884, -.449], [-.084, .884, -.475], [.012, .929, -.477], [.127, .897, -.446],
+        [.203, .942, -.454], [.466, .942, -.454], [.54, .881, -.44], [.709, .901, -.438]], .437, 'pad', 'fascia', .007);
+      c.pad([.335, .852, -.449], [.316, .161, .086], 0, .011, true);
+      c.clock('rpm', null); c.clock('speed', null);
+    },
+    details(c) {
+      const { p } = c, normal: V = [0, .375, .927];
+      // Six sides to the clocks, the air jets and even the buttons under the thumbs.
+      for (const x of [.273, .397]) {
+        const at: V = [x, .855, -.39];
+        p.lathe('interior', 'interior', at, normal, [[-.028, .069], [0, .069], [.002, .057]], 6, hide('side'));
+        p.lathe('interior', 'interior', at, normal, [[.003, .063], [.003, .06]], 6, hide('seat'));
+      }
+      const hub = p.node('steering_wheel').translation;
+      for (const s of sides) for (const h of [-.011, .011])
+        p.lathe('steering_wheel', 'interior', plus(hub, [s * .094, h, 0]), Z,
+          [[-.007, .011], [.004, .011], [.005, .001]], 6, hide(h < 0 ? 'edge' : 'seat'));
+      for (const x of [.132, .557, .635]) {
+        const at: V = [x, .851, -.404];
+        p.lathe('interior', 'interior', at, normal, [[-.068, .046], [.003, .046], [.008, .039]], 6, hide(4));
+        p.lathe('interior', 'interior', at, normal, [[.003, .041], [.003, .001]], 6, hide(0));
+        for (const y of [-.016, 0, .016]) c.pad(plus(at, [0, y, .009 - .405 * y]), [.067, .004, .008], 'fascia', 0, true);
+      }
+      c.pad([-.016, .828, -.441], [.217, .152, .091], 0, .009, true);
+      c.trip([-.043, .858, -.395], .136, 'side');
+      // A hinged red cover over the starter. Lift first, then press.
+      c.pad([-.045, .791, -.36], [.05, .043, .029], 1, .005, true);
+      c.pad([-.045, .813, -.364], [.059, .009, .014], 4, 0, true);
+      // Three stones from the first climb. Each sits in the hollow of the one below.
+      c.pad([-.143, .879, -.53], [.131, .012, .107], 0, .005);
+      const stone = (at: V, r: number, h: number, lean: number, colour: number) =>
+        p.lathe('interior', 'interior', at, [lean, 1, lean / 2],
+          [[0, .66 * r], [.29 * h, r], [.69 * h, .91 * r], [h, .63 * r], [h, .001]], 7, hide(colour));
+      stone([-.145, .884, -.531], .046, .027, .06, 4);
+      stone([-.14, .909, -.531], .034, .023, -.19, 5);
+      stone([-.146, .93, -.53], .021, .024, .12, 2);
+    },
+  },
   id: 'pietrisco', nose: -2.244, tail: 2.281, inset: .155, screen: -1.195, brow: -.295, peak: .562, heel: 1.464,
   waist: z => .852 + .062 * z + .104 * swell((z + 1.344) / .414) - .299 * max(0, -z - 1.55) ** 2,
   roof: z => 1.181 - .138 * (z - .142) ** 2, crown: .597, camber: .067, bow: .179, pillar: [.663, .091],

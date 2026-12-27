@@ -78,10 +78,10 @@ await new Boxes({
       rim: '#1c1b23', glove: '#1a8396', stitch: '#fff1cf', suit: '#105569', belt: '#ff4e23',
     },
     wheel: { radius: .161, grip: .0175, spokes: [0, 180, 270], hub: .043, band: .068, depth: -.222 },
-    clocks: { revs: [.292, .874, -.393, .06], speed: [.412, .858, -.386, .042], ink: '#c8f7ff', ground: '#11181f',
+    clocks: { revs: [.296, .866, -.393, .057], speed: [.412, .858, -.386, .042], ink: '#c8f7ff', ground: '#11181f',
       needle: '#ff5128', ring: false, trip: 'bars' },
     mirror: [.017, 1.282, -.445], roof: [.021, 1.321, -.66], width: .193, head: 1.086,
-    post: [[.576, 1.243, -.661], [.654, .829, -.862]], outlets: .54, card: [.656, .83],
+    post: [[.576, 1.243, -.661], [.654, .829, -.862]], outlets: .54, card: [.69, .83],
     board(c) {
       // The switch plate folds back into the passenger's tray at one end and up round the clocks at the other.
       c.shelf([[-.655, .808, -.504], [-.182, .808, -.504], [-.153, .9, -.481], [.173, .9, -.481],
