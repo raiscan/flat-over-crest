@@ -1,10 +1,11 @@
 /** The Saturday paper: cars for sale with two lines from their owners, somebody to haggle with, and a box of second-hand parts. A week's paper is always the same, however often it is opened. */
 import { CARS } from '../../contracts.ts';
-import { Rng, hash32 } from '../rng.ts';
+import { Rng, hash32, seedFromText } from '../rng.ts';
 import { forSale, lineOf, type PrivateCar } from './cars.ts';
+import { makerOf, carsOf, type Maker } from './makers.ts';
 import { COLOURS, asSold, colourOf } from './paint.ts';
 import { canHave, FAULT, FAULTS, TROUBLE, type FaultId } from './faults.ts';
-import { newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
+import { NOW, newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
 import { GROUPS, type GroupId } from './parts.ts';
 
 export interface Ad {
@@ -103,3 +104,46 @@ export function caller(m: Motor, seed: number, week: number): Caller | null { co
 export function dealer(m: Motor): number { return Math.max(scrap(m.id), round(worth(m) * 0.7)); }
 /** "1984 Wade Pip, brown, 78,000 miles" */
 export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`;
+
+/** The forecourt gets its own draw. Looking in the paper, or buying another model, never changes a car here. */
+export interface Offer { motor: Motor; price: number; used: boolean; week: number; seed: number }
+/** The dealer pays the insurer. The driver is good for the first £250 of any damage. */
+export const EXCESS = 250;
+export const COVER = { used: 4, new: 8 } as const;
+/** Last year’s drawings, right down to the last nut. It keeps the age and equipment of that model. */
+export const rebuilt = (id: PrivateCar): boolean => NOW - lineOf(id).years[1] > 10;
+export function listPrice(id: PrivateCar): number {
+  const l = lineOf(id); return Math.round((l.price * 2.1 + l.dear * 2800 + (rebuilt(id) ? 2500 : 0)) / 100) * 100;
+}
+
+/** One or two cars on the forecourt. A very small works takes its own car back every week. */
+export function forecourt(maker: Maker, seed: number, week: number): PrivateCar[] {
+  const ids = carsOf(maker); if (ids.length < 2) return ids;
+  const r = new Rng(hash32(seed, week), seedFromText(maker.name)), first = r.int(0, ids.length - 1);
+  return ids.filter((_, i) => i === first || i === (first + 1) % ids.length && (ids.length > 2 || r.chance(0.45)));
+}
+
+/** A used price includes the ramp and the guarantee. Even mending everything free would leave nothing in it for a trader. */
+export function quote(id: PrivateCar, used: boolean, seed: number, week: number, colour = COLOURS[2]![0]): Offer | null {
+  const maker = makerOf(id);
+  if (!maker || !(used ? forecourt(maker, seed, week) : carsOf(maker)).includes(id)) return null;
+  if (!used) {
+    const motor: Motor = { id, year: lineOf(id).years[1], paint: asSold(id, colour), miles: 0, paid: 0, ills: {}, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() };
+    return { motor, price: listPrice(id), used, week, seed };
+  }
+  const r = new Rng(hash32(seed, week), seedFromText(id)), motor = find(id, r, r.range(0.08, 0.48));
+  delete motor.door;
+  // The foreman will let a dent or a slow change go, but never a leak, a bad brake or a bald tyre.
+  for (const f of troubles(motor)) {
+    if (motor.ills[f]! < 0.5 && (f === 'body' || f === 'synchros' || f === 'exhaust')) motor.known.push(f);
+    else delete motor.ills[f];
+  }
+  const price = round(Math.max(1.15 * lineOf(id).price, 1.22 * worth({ ...motor, ills: {} })));
+  return { motor, price, used, week, seed };
+}
+
+/** A new mechanical fault is put right at the end of the road. What was on the ticket, knocks, tyres and brakes stay with the buyer. */
+export function covered(m: Motor, week: number, f: FaultId, before: number, after: number): boolean {
+  return week <= (m.guarantee ?? 0) && before < TROUBLE && after >= TROUBLE &&
+    (f === 'engine' || f === 'synchros' || f === 'clutch' || f === 'dampers' || f === 'wiring');
+}
