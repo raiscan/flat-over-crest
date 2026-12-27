@@ -1,4 +1,5 @@
 """Small sewn-on patches for the Parlour and the numbers on its television."""
+from math import cos, sin, tau
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import json
@@ -38,6 +39,20 @@ for y in [71, 82, 353, 364]:
 mask.save(tex / 'livery_mask.png', optimize=True)
 cloth.save(tex / 'livery_decals.webp', lossless=True)
 (tex / 'number.json').write_text(json.dumps(numbers, indent=1))
+
+# The short pile catches the light in alternating directions. A repeat keeps the whole normal map small.
+tile = Image.new('RGB', (64, 64))
+for y in range(64):
+    for x in range(64):
+        warp, weft = tau * x / 4, tau * y / 4
+        a = 13 * sin(warp + weft / 2) + 6 * cos(tau * (x - 2*y) / 32)
+        b = 14 * cos(weft - warp / 2) + 5 * sin(tau * (x + y) / 64)
+        tile.putpixel((x, y), (round(127.5+a), round(127.5+b), 254))
+nap = Image.new('RGB', mask.size)
+for y in range(0, n, 64):
+    for x in range(0, n, 64):
+        nap.paste(tile, (x, y))
+nap.save(tex / 'nap.webp', lossless=True)
 
 # Phosphor green numerals, and both sides of a pace card.
 screen = Image.new('RGB', (512, 512), '#0d2829')

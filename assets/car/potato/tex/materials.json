@@ -9,6 +9,7 @@
   "metallic": 0,
   "textures": {
    "mask": "livery_mask.png",
+   "normal": "nap.webp",
    "decals": "livery_decals.webp"
   }
  },
