@@ -80,3 +80,13 @@ for (const [id, trick] of [['runnerbean', 'mop'], ['royal', 'lean']] as const) {
     expect(events.filter(e => e.type === 'trick').map(e => e.what)).toEqual([trick, trick]);
   });
 }
+
+test('once back on its wheels the van stays there for a while, longer for whoever has more help', () => {
+  const pause = (help: 'off' | 'strong' | 'full') => {
+    const v = fixture(Surface.Tarmac).vehicle('royal'), e: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, 20);
+    let down = false, up = 0; for (let i = 0; i < 900; i++) { v.step(dt, gas(.5, i % 120 < 60 ? 1 : -1), e); const lies = !!v.state.shed![3]; if (lies && up) return (i - up) * dt; if (down && !lies) up ||= i; down = lies; }
+    return NaN;
+  };
+  const [off, strong, full] = [pause('off'), pause('strong'), pause('full')];
+  expect(off).toBeWithin(1.4, 3); expect(strong).toBeGreaterThan(4.9); expect(full).toBeGreaterThan(6);
+});

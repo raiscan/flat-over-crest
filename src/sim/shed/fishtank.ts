@@ -1,5 +1,5 @@
 /** The Fish Tank. The four tyre patches stand for the ends of the two tracks. */
-import type { Antics } from './index';
+import type { Antics, Body } from './index';
 import type { Changes, Tuning } from '../tuning';
 import { clamp, lerp, saturate } from '../../shared/mathx';
 import { height, mouth, reload } from '../../shared/fishtank';
@@ -18,6 +18,14 @@ export const changes: Changes = {
   },
   tyres: { traction: 1.17, frontGrip: 1.16, rearGrip: 1.11, digging: .026, loadSensitivity: .06 }, steering: { rate: 4, lock: .53 },
 };
+
+/** m/s at which the bends of the next 70 metres can be taken. Only for whoever has the car steer along: it could not hold the road after a full kick */
+function room({ car, aids, stage }: Body): number {
+  if (!aids?.lane) return 99;
+  const r = car.joker && stage.joker || stage.road, from = Math.round(car.s - r.s0); let k = 1e-4;
+  for (let i = 0; i < 70; i += 5) k = Math.max(k, Math.abs(r.k[clamp(from + i, 0, r.count - 1)]));
+  return Math.sqrt(6 / k);
+}
 
 export function antics({ chassis: c, crash }: Tuning): Antics {
   // Still breakable, still just once. A bale costs about as much speed as its share of the weight.
@@ -62,7 +70,7 @@ export function antics({ chassis: c, crash }: Tuning): Antics {
         b.push -= c.mass * Math.max(0, ahead - 25.5) * .65;
       }
       if (pending && s[0] === 1 && slew === aim) {
-        const back = pending > 0, impulse = back ? kick : -clamp(ahead, 0, kick);
+        const back = pending > 0, impulse = back ? Math.min(kick, Math.max(2.5, room(b) - ahead)) : -clamp(ahead, 0, kick);
         b.push += c.mass * impulse / dt;
         b.nose += c.pitchInertia * (back ? 1 : -1) * (b.grounded ? 1.85 : .52) / dt;
         for (let i = 0; i < 4; i++) wheels[i].spinRate += impulse / c.radius;

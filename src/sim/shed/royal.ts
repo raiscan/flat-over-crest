@@ -92,7 +92,7 @@ export function antics(): Antics {
         b.rollRate = side * Math.min(-1.8, b.rollRate * side);
         if (b.roll * side < .085) {
           const state = b.car.shed!;
-          state[2] = state[3] = side = door = heave = 0; rest = 1.4;
+          state[2] = state[3] = side = door = heave = 0; rest = 1.4 + (b.aids?.turning ?? 0) * 1.2; // the joke needs a pause: more of one for whoever has help
           b.rollRate *= .34;
         }
       }

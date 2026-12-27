@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Hit, Surface, type SimEvent } from '../../src/contracts';
+import { LEVELS } from '../../src/shared/help';
 import { dt, fixture, gas, run } from './fixture';
 
 const fire = { ...gas(0), aero: true };
@@ -90,4 +91,13 @@ test('after a sideways knock on sand the tracks catch again when the driver corr
   const [x, y, z, w] = c.quat;
   const across = c.vel[0] * (1 - 2 * (y*y + z*z)) + c.vel[1] * 2 * (x*y + w*z) + c.vel[2] * 2 * (x*z - w*y);
   expect(Math.abs(across)).toBeLessThan(.3); expect(c.speed).toBeGreaterThan(20);
+});
+
+test('with the car steering along the gun pushes no harder than the next bend allows, and as hard as ever on the straight', () => {
+  const gain = (help: 'strong' | 'full', bend: number) => {
+    const v = fixture(Surface.Gravel, () => 0, s => (s > 45 ? bend : 0)).vehicle('fishtank'), c = v.state, events: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, 12);
+    while (!shots(events).length) { const before = c.speed; v.step(dt, fire, events); if (shots(events).length) return c.speed - before; } return 0;
+  };
+  expect(gain('full', 0)).toBeCloseTo(gain('strong', 0), 1); expect(gain('strong', .04)).toBeCloseTo(gain('strong', 0), 1);
+  expect(gain('full', .04)).toBeWithin(1.5, gain('strong', .04) * .5);
 });
