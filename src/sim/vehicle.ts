@@ -57,7 +57,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   let along = 0, reach = 0; // the point of the road that the car is level with, and how far that may move on
 
   const hands: Controls = { steer:0, throttle:0, brake:0, handbrake:0, shiftUp:false, shiftDown:false, aero:false };
-  const frame: { -readonly [K in keyof Body]: Body[K] } = { car, tuning, ground, stage, dt, held:false, yaw:0, pitch:0, roll:0, yawRate:0, pitchRate:0, rollRate:0, grounded:false, ahead:0, aside:0, push:0, shove:0, lift:0, turn:0, nose:0, lean:0 };
+  const frame: { -readonly [K in keyof Body]: Body[K] } = { car, tuning, ground, stage, dt, aids:null, remount:0, held:false, yaw:0, pitch:0, roll:0, yawRate:0, pitchRate:0, rollRate:0, grounded:false, ahead:0, aside:0, push:0, shove:0, lift:0, turn:0, nose:0, lean:0 };
   function lend() { frame.held = held; frame.yaw = yaw; frame.pitch = pitch; frame.roll = roll; frame.yawRate = yawRate; frame.pitchRate = pitchRate; frame.rollRate = rollRate; }
   function take() { ({ yaw, pitch, roll, yawRate, pitchRate, rollRate } = frame); }
 
@@ -183,7 +183,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
-    antics?.reset(car);
+    if (!frame.remount) antics?.reset(car);
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
     axes();
     if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = 3; }
@@ -397,7 +397,16 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       car.airTime = 0;
     } else car.airTime += dt;
     body(events);
-    if (antics?.after) { lend(); antics.after(frame,events); take(); axes(); }
+    if (antics?.after) {
+      lend(); antics.after(frame,events); take();
+      if (frame.remount) {
+        const left = accumulator;
+        place(car.s,0,false,frame.remount);
+        accumulator = left; frame.remount = 0;
+        return;
+      }
+      axes();
+    }
     publish();
   }
 
@@ -405,7 +414,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { feel = feelOf(tuning,aids); antics?.aids?.(aids); },
+    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); antics?.aids?.(aids); },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     mass: b.mass,
