@@ -46,6 +46,18 @@ test('after that the child\u2019s career and the normal game are what they alway
   host.startStage(STAGES[0]!, { ghost: false }); await until(() => screen() === 'drive'); key('start'); expect(text()).toContain('Start again'); key('back'); game.skipCountdown(); await nap(40); game.finish(); expect(results.at(-1)!.medal).toBe('gold'); expect(results.at(-1)!.record).toBe(true); expect(results.at(-1)!.reward).not.toBeNull(); expect(errors).toEqual([]);
 });
 
+test('the Privateer red band starts at the fitted limit, even above the painted clock', async () => {
+  switchOn(); press('Career');
+  const { book } = host.privateer, motor = readMotor({ id: 'cricket', parts: FULL, kit: { balance: 'balance' } })!;
+  book.motors = [motor]; book.choose(0); host.privateer.show(motor);
+  const ready = spyOn(pages.at(-1)!, 'stageReady');
+  try {
+    await toTheStart();
+    expect(ready.mock.calls.at(-1)![0].dials).toMatchObject({ car: 'cricket', red: 13600, high: 14000 });
+    expect(world.scene!.limit).toBe(13600);
+  } finally { ready.mockRestore(); }
+});
+
 /** the weekend of that rally, or of a rallycross meeting: the calendar decides when there is one */
 const soon = (id: string) => { const { book } = host.privateer; while (book.bar(id === 'x' ? 'cross' : 'rally', id === 'x' ? 'l' : id) === 'date') book.week++; };
 

@@ -679,7 +679,8 @@ class Rally {
     const engine = this.owned?.tuning.drive ?? null; this.audio.setCar(this.activeCar, this.activeReal, engine); if (this.motor) this.applyVolumes();
     this.rig?.setCar(this.activeCar);
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
-    this.hud.rpmRedline = limit - 600;
+    // Privateer marks the actual cut. The shift light gives the earlier warning.
+    this.hud.rpmRedline = engine ? limit : limit - 600;
     this.hud.rpmMax = (Math.floor(limit / 1000) + 1) * 1000;
     const t = this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal);
     this.topGear = t.drive.speeds.length - 1; this.up = t.drive.shiftUp;
