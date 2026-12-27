@@ -214,7 +214,24 @@ def play(s):
     brass(s, 84, pitch('D5'), 4.22, .115, 1.3)
     trumpet(s, 'tarn', 84, 69, 4.12, .054, .46)
     ring(s, 84, 86, .084, -.13)
-    # The last chord runs out of breath as the camera draws back.
-    breath = np.interp(clock(5), [0, 1.5, 3.8, 4.5, 5], [1, .97, .68, .42, 0])
+    # The table fills the frame a semiquaver before the beat. One breath of the
+    # closing chord, with the ninth on top, before the horns get the tune at bar 9.
+    reveal = 8.125
+    chord(s, reveal, THEME[0], .025, .81)
+    brass(s, reveal, pitch('E5'), .78, .098, 1.14)
+    trumpet(s, 'tarn', reveal, pitch('A4'), .71, .050, .51)
+    hit(s, 'door', reveal, .51, .1)
+    hit(s, 'nut', reveal+.009, .19, -.44, 1.18)
+
+    # Let the car drop to idle for Arthur and his cup. Keep the gear change.
+    solo = np.interp(clock(6), [0, 2.28, 2.48, 3.79, 4.46, 6], [.85, .85, .17, .17, .71, 1])
+    s.tracks['engines'][48*RATE:54*RATE] *= solo[:, None]
+    s.tracks['drums'][48*RATE:54*RATE] = 0
+    # All the players lean into the lid coming off, then let go together.
+    burst = np.interp(clock(1.5), [0, .50, .56, .86, 1.5], [1, 1.15, 1.15, 1.09, 1])
+    for part in ('tune', 'body', 'drums', 'engines'):
+        s.tracks[part][82*RATE:round(83.5*RATE)] *= burst[:, None]
+    # The last chord runs out of breath before the first letter hits its stop.
+    breath = np.interp(clock(5), [0, .04, 1.5, 3.36, 3.96, 5], [1, .95, .91, .41, 0, 0])
     for part in ('tune', 'body', 'engines'):
         s.tracks[part][84*RATE:89*RATE] *= breath[:, None]
