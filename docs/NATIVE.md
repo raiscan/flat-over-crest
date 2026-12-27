@@ -1,6 +1,7 @@
 # A window of its own, without a browser drawing the picture
 
-**This is a plan. Nothing of it is built yet.** It says what was measured, which way is proposed and why, in which steps, and what has to be true after each step before the next one begins.
+**A trial, on a branch of its own. Step 1 runs on Windows. It has NOT been tested on Linux** (`native/NOTES.txt` says what to look at first there).
+This page says what was measured, which way was taken and why, what is done, and what has to be true after each step before the next one begins.
 
 ## What it is for
 
@@ -21,42 +22,38 @@ What must not happen:
 
 ## What was measured (27 December 2026)
 
-One road (`glen-1`, from 900 m), the Vesper, chase camera, High, ray tracing on, 3440x1440, Windows 11, Radeon RX 7900 XTX, Ryzen 9 7900X. The world, the physics, the computer driver and the camera were the game's own; menus and sound were not running. Pictures a second with the card kept busy:
+One road (`glen-1`, from 900 m), the Vesper, chase camera, High, ray tracing on, 3440x1440, Windows 11, Radeon RX 7900 XTX, Ryzen 9 7900X. First without menus and sound: the game's own world, physics, computer driver and camera. Pictures a second with the card kept busy:
 
-| way to the card | sharpness 100 % | 70 % | 40 % | car and programs ready * |
-|---|---|---|---|---|
-| Firefox 162 | 93 | 158 | 257 | 12.4 s |
-| Chromium, Direct3D (what everybody has on Windows) | 105 | 180 | 283 | 2.0 s |
-| Chromium, Vulkan | 129 | 217 | 365 | 1.0 s |
-| no browser, Vulkan | 132 | 219 | 326 | 1.0 s |
-| no browser, OpenGL | 137 | 241 | 359 | 2.4 s |
+| way to the card | sharpness 100 % | 70 % | 40 % |
+|---|---|---|---|
+| Firefox 162 | 93 | 158 | 257 |
+| Chromium, Direct3D (what everybody has on Windows) | 105 | 180 | 283 |
+| Chromium, Vulkan (cannot be shown in a window without a detour through memory) | 129 | 217 | 365 |
+| no browser, ANGLE and Vulkan | 130 | 217 | 349 |
+| **no browser, the system's OpenGL driver** | **143** | **238** | **360** |
 
-\* Browsers with an empty profile, but the graphics driver may have remembered the programs from runs before, in every row. The very first start without a browser, which was certainly cold, took 4.2 s.
+Then the whole game in the program, menus and display and all, `--free`, sharpness 100 %:
 
-These were drawn without being shown. In a real window it looks different:
-
-| window | 100 % | 70 % | 40 % | how even |
-|---|---|---|---|---|
-| Electron, page draws, Vulkan | 45 | 53 | 65 | even, but the engine copies every picture through main memory |
-| Electron, page draws, Direct3D, no limit | 60 | 204 | 310 | gaps of up to 182 ms |
-| Electron, page draws, Direct3D, no limit, two pictures under way at most | 87 | 94 | 95 | gaps of 18 ms among short ones |
-| no browser | 134 | 224 | 361 | slowest 1 %: 8.1 ms where the middle is 7.5 |
-| **our own window, Electron only for the page beside it** | **133** | **221** | **355** | slowest 1 %: 8.1 ms where the middle is 7.5 |
+| road | pictures a second | how even |
+|---|---|---|
+| Glen Corrie | 158 (3424x1353) | slowest 1 %: 7 ms where the middle is 6.2 |
+| Tarrick Island, from 6 km | 133 | 8.2 where the middle is 7.5 |
+| Soggy Bottom, five cars | 162 to 172 | 6.8 where the middle is 6.2 |
 
 What it says:
 
 - Our own code takes 1.5 to 2.5 ms of a picture. The card and the way to it are the rest. A rewrite in another language would gain next to nothing.
-- The driver path is what counts: the same picture costs the card 9.5 ms through Direct3D and 7.7 ms through Vulkan.
+- The driver path is what counts: the same picture costs the card 9.5 ms through Direct3D and 7.7 ms through Vulkan, and the plain OpenGL driver is quicker still. It takes the game's shaders as they are.
 - A window with a browser engine in it is not enough. It loses on the last metre, when the picture is handed to the screen.
 - The picture came out complete and without a single graphics error, from the shaders as they are.
 - A finished road is 80 MB, comes from the disk in 20 ms (squeezed to 52 MB: in 55 ms), and takes 9 seconds of one core to make. The game spreads that over up to 8 helpers, and does it again every time.
 
 What is **not** known yet:
 
-- The screens were asleep during the tests with a real window. Firefox gets a substitute clock of 60 then, so there is no fair Firefox figure for a real window from that day. On 25 December, with an older version of the game, it was 59, 100 and 140.
-- The answer to the wheel was not measured. It takes a camera or a tool that sees the screen.
-- One road, one car. Five cars on a circuit, the island and rain are still to be measured.
-- Linux was not tried.
+- **Linux: nothing.**
+- A fair figure for Firefox in a real window on the same day. The screens were asleep, and then it gets a substitute clock of 60. On 25 December, with an older version of the game, it was 59, 100 and 140.
+- The answer to the wheel. It takes a camera or a tool that sees the screen.
+- Controllers in the program, other makes of card.
 
 ## Ways to build it
 
@@ -68,25 +65,26 @@ What is **not** known yet:
 ## How it works
 
 ```
- today        controller -> browser -> game -> WebGL -> browser -> Direct3D -> browser puts the page together -> screen
- the program  controller -> game -> our library -> Vulkan -> our window
-                              menus: page -> picture on the card -^  (only when something on them changes)
+ in a browser   controller -> browser -> game -> WebGL -> browser -> Direct3D -> browser puts the page together -> screen
+ the program    game -> OpenGL driver -> our window
+                menus: page -> picture on the card -^  (only when something on them changes)
 ```
 
-- **The engine** is Electron: Chromium's JavaScript, pages, sound and workers in one package for Windows and Linux. It has nothing to do with Edge and opens no browser window. Its page may load the game's own files and nothing else, and sees one object of ours (`window.card`) instead of all of Node.
-- **The library** (`native/`, C, one file per job) opens the window, takes the graphics calls, reads the controllers and lets them rumble. Window and controllers through SDL3. Graphics through ANGLE, the translator that browsers use themselves, because our shaders are known to come out right there. OpenGL straight from the driver was a little quicker and needs no ANGLE at all: the first step tries both and keeps one.
-- **Calls travel in bundles.** Single calls from JavaScript are slow, and in bun they returned stale values as soon as the code was optimised. So the bridge writes a list, and the library works it off in one go, later on a thread of its own.
-- **The game learns four things**, each in one place, and does in a browser exactly what it did before:
+- **The engine** is Electron: Chromium's JavaScript, pages, sound and workers in one package for Windows and Linux. It has nothing to do with Edge and opens no browser window. It makes the window, and paints the game's page into a picture instead of onto the screen.
+- **The bridge** is koffi, a small library that calls functions of the system from JavaScript. So there is no C code of ours and no compiler to set up.
+- **The game knows one file** of all this, `src/shared/card.ts`. Four places use it: where WebGL2 is opened (`gl.ts`), when the next picture is due and where the car's portrait is copied from (`game/index.ts`), and photographs (`world.ts`). In a browser it does what the browser does.
+- `native/NOTES.txt` has the rest: what is where, and what was found out the hard way.
 
-| where | today | in the program |
-|---|---|---|
-| `src/gfx/gl.ts`, `new Device` | asks the canvas for WebGL2 | takes our bridge, which answers to the same 95 calls |
-| `src/game/index.ts`, `frame` | the browser's clock | our window says when it wants the next picture |
-| `src/game/index.ts`, `resize` | size of the page | size of our window |
-| `src/shared/files.ts`, `near` | the browser's own store | a folder on the disk |
+### What each part from outside costs and brings
 
-- **Small things that read the canvas** need an answer too: photographs (`World.snapshot`), the car's portrait on some pages (`ui.portrait`), pictures handed to the card (`createImageBitmap`), a lost graphics card.
-- **Mouse and keys** arrive at our window and are passed on to the page.
+| part | download | on the disk | pictures | what for | |
+|---|---|---|---|---|---|
+| Electron, without what the game does not need | 96 MB | 279 MB | none lost, none won | 7,300 lines of menus, all sound, and everything that will be added to them; the window | in |
+| koffi | 0.4 MB | 1.5 MB | the way to the driver | no C code, no compiler | in |
+| ANGLE | 2.7 MB | 8.6 MB | 130 instead of 142 | could help where a driver is bad | out |
+| SDL3 | 1.1 MB | 2.8 MB | none | window and controllers, which Electron has | out |
+
+The game itself is 255 MB. Without Electron another engine would have to run the code (bun: 62 MB), so leaving it out saves about 35 MB and costs all menus and sounds a second time. In memory it takes about 500 MB beside the game.
 
 ## Picture options (only in the program)
 
@@ -114,9 +112,9 @@ Aim: menu in 3 seconds, start line in 2, from the second time on.
 
 Each ends with something to try. If a step does not reach its mark, we stop and talk before the next.
 
-1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. Tried on Windows and on Linux, screen awake, against Firefox: three roads, a circuit with five cars, the island.
+1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. *Runs on Windows; still open: Linux, a controller, Firefox beside it with the screen awake.*
    *Mark: at the same sharpness at least 1.3 times Firefox's pictures, the slowest 1 % at most 1.5 times the middle, and it feels quicker to whoever drives.*
-2. **Everything else.** Sound, rumble, photographs, two players, switching to another program and back, a lost graphics card, leaving.
+2. **Everything else.** Rumble, two players, switching to another program and back, a lost graphics card, leaving; the driver's work on the shaders at the very first start moved behind the loading page (it held the picture up for 3.5 seconds once).
    *Mark: `tools/monkey.ts` and `tools/screens.ts` go through the program as they do through the page.*
 3. **Picture options**, as above.
    *Mark: every choice survives a restart, and a wrong one goes back by itself after ten seconds.*
@@ -125,22 +123,19 @@ Each ends with something to try. If a step does not reach its mark, we stop and 
 5. **Giving it to people.** One folder for Windows, one for Linux, made by `bun run build --native`. Saved games come over from the page through a file one can keep as a copy, too.
    *Mark: runs on a computer that has never seen any of our tools.*
 
-Tests that belong to it from the first step: pictures of the same moment in the browser and in the program, compared dot by dot with a margin; the bridge's 95 calls checked against what `src/gfx` really uses, so that a new call in the game is noticed at once; everything there is today runs unchanged.
+`test/native/calls.test.ts` watches that the bridge knows every graphics call in `src/gfx`, so a new one is noticed at once. Everything there was before runs unchanged.
 
 ## What it costs
 
-- About 160 MB more to download, 360 MB on the disk, for the engine. The limit of the hosted page does not apply here.
-- Somewhat more memory than a page in a browser that is open anyway.
-- **An exception to house rule 4** (no runtime dependencies): Electron, SDL3 and perhaps ANGLE. Only in `native/`. The game itself stays free of them.
-- A C compiler for those who build the program. Zig brings one for both systems in a single download. Whoever only works on the game needs none of it.
+- About 100 MB more to download. The limit of the hosted page does not apply here.
+- **An exception to house rule 4** (no runtime dependencies), which is there against bloat: Electron and koffi, only in `native/`. The game itself stays free of them, and whoever only works on the game never fetches them.
 - Windows warns about programs that nobody has signed. A signature costs money every year; without one, people click past the warning once.
 
 ## What could go wrong
 
 | danger | how it shows | what then |
 |---|---|---|
-| Linux hands over the menus differently | step 1, on a Linux computer | the menus go through main memory; they rarely change |
-| Laying menus over the picture costs too much | step 1 | hand over only the parts that changed |
-| Electron no longer ships ANGLE as a file of its own | already so | OpenGL from the driver, or ANGLE built once by ourselves |
-| Another make of card draws differently | step 1 on what we have, later from others | the driver path becomes an option |
-| The bridge falls behind the game | the test of the 95 calls | one call is a few lines |
+| Linux: anything | when somebody tries it | `native/NOTES.txt`, "Linux" |
+| Another make of card draws differently | later, from others | ANGLE as a second way, for 2.7 MB |
+| The bridge falls behind the game | `test/native/calls.test.ts` | one call is two short lines |
+| Electron changes how it hands over the menus | when its version is raised | they come through memory, which works too |

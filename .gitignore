@@ -24,3 +24,4 @@ art/**/*.npy
 art/**/*.npz
 art/**/*.glb
 art/**/*.mp3
+native/out/

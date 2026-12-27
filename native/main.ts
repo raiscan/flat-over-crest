@@ -1,0 +1,70 @@
+/**
+ * The program: a window, the game's page beside it that nobody sees, and what goes to and fro between them.
+ * The page draws its picture into a pane of the window by itself (page.ts). Its menus are painted by the engine and handed over here; keys and mouse go the other way.
+ */
+import { useBridge } from './card/calls.ts';
+import type { Painted } from './card/menus.ts';
+import * as windows from './card/windows.ts';
+
+declare function require(name: string): any;
+const { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } = require('electron'), path = require('node:path'), fs = require('node:fs');
+
+/** what the page has to know */
+export interface Plan { system: string; pane: number; front: boolean; free: boolean; count: boolean; share: boolean }
+interface Wish { from: string; home: string; framed: boolean; size: [number, number] | null; free: boolean; count: boolean; slow: boolean; hidden: boolean; screen: number; query: string }
+const wish = JSON.parse(process.env.FOC_NATIVE ?? '{}') as Wish, HOME = 'app://game/'; fs.mkdirSync(wish.home, { recursive: true }); app.setPath('userData', wish.home);
+
+// a dot is a dot, whatever the system enlarges: the menus grow with the window by themselves
+app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
+// medals and settings belong to an address: this one never changes
+protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } }]);
+if (!app.requestSingleInstanceLock()) { console.log('The game is open already.'); app.exit(1); }
+
+const KEYS: Record<string, string> = { ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', NumpadEnter: 'Enter', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Control', ControlRight: 'Control', AltLeft: 'Alt', AltRight: 'Alt', Minus: '-', Equal: '=', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Backslash: '\\', Backquote: '`' };
+const keyOf = (code: string): string => KEYS[code] ?? code.replace(/^(Key|Digit|Numpad)(?=.$)/, '');
+
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null); useBridge(require('koffi'));
+  protocol.handle('app', async (q: Request) => {
+    const u = new URL(q.url), got = await net.fetch(wish.from + u.pathname + u.search); /* who asks is nobody's business: with it the files of the game would be refused */ if (u.pathname !== '/' || !got.ok) return got;
+    return new Response((await got.text()).replace(/<meta name="foc-(window|table)"[^>]*>/g, '').replace(/<head>/i, '<head><meta name="foc-window" content="">'), { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  });
+  session.defaultSession.setPermissionRequestHandler((_: unknown, what: string, done: (yes: boolean) => void) => done(what === 'fullscreen' || what === 'pointerLock'));
+
+  const all = screen.getAllDisplays(), where = (all[wish.screen] ?? screen.getPrimaryDisplay()).bounds, [w, h] = wish.size ?? [Math.min(1600, where.width), Math.min(900, where.height)];
+  const host = new BrowserWindow({ x: where.x + (where.width - w >> 1), y: where.y + (where.height - h >> 1), width: w, height: h, useContentSize: true, minWidth: 640, minHeight: 360, show: false, backgroundColor: '#000000', title: 'Flat Over Crest', autoHideMenuBar: true, enableLargerThanScreen: true, webPreferences: { sandbox: true, backgroundThrottling: false } });
+  host.loadURL('data:text/html,<title>Flat Over Crest</title><body style="margin:0;height:100vh;background:black">'); host.on('page-title-updated', (e: Event) => e.preventDefault()); if (!wish.framed) host.setFullScreen(true);
+  const size = (): [number, number] => host.getContentSize(), raw = host.getNativeWindowHandle() as Buffer, parent = raw.length === 8 ? raw.readBigUInt64LE() : BigInt(raw.readUInt32LE()), win = process.platform === 'win32', pane = win ? windows.pane(parent) : null, share = win && !wish.slow;
+  const plan: Plan = { system: process.platform, pane: pane?.handle ?? Number(parent), front: true, free: wish.free, count: wish.count, share }; ipcMain.on('plan', (e: { returnValue: string }) => { e.returnValue = JSON.stringify({ ...plan, front: host.isFocused() || wish.hidden }); });
+
+  const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(path.dirname(process.argv[1]), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
+  inside.setFrameRate(60); inside.setWindowOpenHandler(() => ({ action: 'deny' })); inside.on('will-navigate', (e: Event & { url: string }) => { if (!e.url.startsWith(HOME)) e.preventDefault(); });
+  const lie = () => pane?.lie(host.getContentBounds()), fit = () => { const [a, b] = size(); page.setContentSize(a, b); lie(); }; host.on('resize', fit); host.on('move', lie); fit();
+  for (const [when, yes] of [['show', true], ['restore', true], ['hide', false], ['minimize', false]] as const) host.on(when, () => { pane?.show(yes); if (yes) lie(); });
+
+  // ---- the menus, from the page to its picture
+  const lent = new Map<number, { release(): void }>(); let count = 0, lend: ((h: bigint) => string) | null = null, of = 0;
+  inside.on('paint', (e: any, box: Painted['box'], image: any) => {
+    const t = e.texture; if (t) {
+      const at = inside.getOSProcessId(); if (at !== of) { of = at; lend = windows.lender(at); } const { codedSize, handle } = t.textureInfo, id = ++count, key = lend!((handle.ntHandle as Buffer).readBigUInt64LE()); if (!key) { t.release(); return; }
+      lent.set(id, t); inside.send('painted', { id, handle: key, width: codedSize.width, height: codedSize.height, box }); return;
+    }
+    const s = image.getSize(); inside.send('painted', { id: 0, width: s.width, height: s.height, box, dots: (box.width === s.width && box.height === s.height ? image : image.crop(box)).toBitmap() });
+  });
+  ipcMain.on('returned', (_: unknown, id: number) => { lent.get(id)?.release(); lent.delete(id); }); inside.on('did-start-navigation', (e: { isMainFrame: boolean; isSameDocument: boolean }) => { if (e.isMainFrame && !e.isSameDocument) { for (const t of lent.values()) t.release(); lent.clear(); } });
+  ipcMain.on('ready', () => inside.invalidate()); for (const say of ['about', 'count']) ipcMain.on(say, (_: unknown, text: string) => console.log(text));
+  inside.on('console-message', (e: { level: string; message: string }) => { if (e.level === 'error' || process.env.FOC_TALK) console.log('page:', e.message); }); inside.on('render-process-gone', (_: unknown, why: { reason: string }) => { console.log('The game has stopped:', why.reason); app.exit(1); });
+
+  // ---- keys and mouse, from the window to its page
+  const front = (now: boolean) => inside.send('front', now || wish.hidden); host.on('focus', () => { host.webContents.focus(); front(true); }); host.on('blur', () => front(false));
+  host.webContents.on('before-input-event', (e: Event, k: { type: string; key: string; code: string; isAutoRepeat: boolean; alt: boolean; control: boolean; meta: boolean; modifiers: string[] }) => {
+    if (k.alt && k.code === 'F4') return; e.preventDefault(); if (k.type === 'keyDown' && !k.isAutoRepeat && (k.code === 'F11' || k.alt && k.code === 'Enter')) { host.setFullScreen(!host.isFullScreen()); return; }
+    const modifiers = k.isAutoRepeat ? [...k.modifiers, 'isAutoRepeat'] : k.modifiers; inside.sendInputEvent({ type: k.type, keyCode: keyOf(k.code), modifiers }); if (k.type === 'keyDown' && [...k.key].length === 1 && !k.control && !k.meta) inside.sendInputEvent({ type: 'char', keyCode: k.key, modifiers });
+  });
+  host.webContents.on('before-mouse-event', (e: Event, m: object) => { e.preventDefault(); inside.sendInputEvent(m); });
+  inside.on('cursor-changed', (_: unknown, kind: string) => { const css = ({ pointer: 'default', hand: 'pointer', none: 'none', text: 'text', crosshair: 'crosshair', grab: 'grab', grabbing: 'grabbing' } as Record<string, string>)[kind] ?? 'default'; host.webContents.executeJavaScript(`document.body.style.cursor = ${JSON.stringify(css)}; 0`).catch(() => {}); });
+  inside.on('enter-html-full-screen', () => host.setFullScreen(true)); inside.on('leave-html-full-screen', () => host.setFullScreen(false));
+
+  host.on('closed', () => app.exit(0)); page.on('closed', () => app.exit(0)); inside.once('did-finish-load', () => { if (!wish.hidden) { host.show(); host.webContents.focus(); } }); inside.loadURL(HOME + wish.query);
+  if (process.env.FOC_ASK) (globalThis as { probe?: unknown }).probe = require(process.env.FOC_ASK)({ host, page, app });
+}).catch((e: Error) => { console.log('The game could not start:', e.stack ?? e); app.exit(1); });

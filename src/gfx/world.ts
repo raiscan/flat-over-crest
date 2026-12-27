@@ -14,6 +14,7 @@ import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
 import { createProps, type Props } from './props/index.ts';
 import { crowdWardrobe } from './props/layout.ts';
+import { shownOn } from '../shared/card.ts';
 import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
 import { kindsOf } from '../stage/species.ts';
 import { groundFiles } from './ground.ts';
@@ -162,6 +163,6 @@ export class World implements WorldView {
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
   /** the browser empties the canvas after showing it, so the picture is drawn once more before it is kept */
-  snapshot(): Promise<Blob | null> { if (this.last) { const again = { ...this.last, dt: 0, events: [] }; if (this.inside) this.garage(again); else this.frame(again); } return new Promise(done => this.canvas.toBlob(done, 'image/png')); }
+  snapshot(): Promise<Blob | null> { if (this.last) { const again = { ...this.last, dt: 0, events: [] }; if (this.inside) this.garage(again); else this.frame(again); } return new Promise(done => shownOn(this.canvas).toBlob(done, 'image/png')); }
   private last: SceneFrame | null = null;
 }
