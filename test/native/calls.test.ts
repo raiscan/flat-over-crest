@@ -30,3 +30,7 @@ test('a picture gives a texture only the channels it has', () => {
   const { gl } = make(), p = new Picture(2, 1, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); sent.length = 0;
   gl.texSubImage2D(0xDE1, 0, 0, 0, 0x8227, 0x1401, p as never); gl.texSubImage3D(0x8C1A, 0, 0, 0, 1, 2, 1, 1, 0x1903, 0x1401, p as never); expect(sent.map(([n, a]) => [n, [...a.at(-1) as Uint8Array]])).toEqual([['glTexSubImage2D', [1, 2, 5, 6]], ['glTexSubImage3D', [1, 5]]]);
 });
+test('there are only two ways in the game to a picture for the card, and the window knows both', async () => {
+  const all = await text() + await Bun.file(join(ROOT, 'src/shared/files.ts')).text(), own = await Bun.file(join(ROOT, 'native/card/pictures.ts')).text();
+  for (const way of ['createImageBitmap', 'transferToImageBitmap']) { expect(all).toContain(way); expect(own).toContain(way); } expect(all).not.toMatch(/new VideoFrame|texImage2D|HTMLVideoElement/);
+});

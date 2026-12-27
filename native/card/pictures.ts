@@ -23,6 +23,8 @@ export function install(page: Record<string, any>): void {
   /** what comes from a canvas has been through one already */
   const drawn = (b: ImageBitmap): Picture => { const c = new OffscreenCanvas(b.width, b.height).getContext('2d', { willReadFrequently: true })!; c.drawImage(b, 0, 0); const d = c.getImageData(0, 0, b.width, b.height).data; b.close(); return new Picture(b.width || c.canvas.width, b.height || c.canvas.height, new Uint8Array(d.buffer)); };
   page.ImageBitmap = Picture;
+  // the other way to such a picture: a canvas gives its own away
+  const give = page.OffscreenCanvas.prototype.transferToImageBitmap; page.OffscreenCanvas.prototype.transferToImageBitmap = function () { return drawn(give.call(this)); };
   page.createImageBitmap = async (from: unknown, ...r: any[]): Promise<unknown> => {
     let p = from instanceof Picture ? from : from instanceof Blob && /^image\/(jpeg|png|webp)$/.test(from.type) ? await decode(from) : drawn(await own(from)); if (typeof r[0] === 'number') { p = cut(p, r[0], r[1], r[2], r[3]); r = r.slice(4); } const o = (r[0] ?? {}) as ImageBitmapOptions;
     if (o.imageOrientation === 'flipY') p = upsideDown(p); const w = o.resizeWidth ?? p.width, h = o.resizeHeight ?? p.height; if (w !== p.width || h !== p.height) p = small(p, w, h); return p === from ? new Picture(p.width, p.height, p.data!.slice()) : p;
