@@ -435,8 +435,8 @@ export class Privateer {
   repairAll(m: Motor): number { let n = 0; for (const f of FAULTS.filter(q => ill(m, q) >= TROUBLE && m.known.includes(q)).sort((a, b) => cost(m, a) - cost(m, b))) if (this.repair(m, f)) n++; return n; }
   /** looks for what cannot be felt */
   ramp(m: Motor): FaultId[] | null { if (!this.free(m) || !this.pays(`An hour under my own ${nameOf(m.id)}.`, RAMP, 'mending')) return null; const news = secret(m); learn(m, ...news); this.save(); return news; }
-  /** the price of the next step: half when somebody has one second-hand this week */
-  priceOf(m: Motor, g: GroupId): number { const n = (m.parts[g] ?? 0) + 1; return n > steps(g) ? 0 : this.shelf.includes(g) ? partWorth(m.id, g, n) : partPrice(m.id, g, n); }
+  /** the price of a step, by default the next one: half when somebody has one second-hand this week */
+  priceOf(m: Motor, g: GroupId, n = (m.parts[g] ?? 0) + 1): number { return n > steps(g) ? 0 : this.shelf.includes(g) ? partWorth(m.id, g, n) : partPrice(m.id, g, n); }
   fit(m: Motor, g: GroupId): boolean {
     const n = (m.parts[g] ?? 0) + 1; if (n > steps(g) || !this.free(m) || !this.pays(`${groupOf(m.id, g).steps[n - 1]!.name}${this.shelf.includes(g) ? ', second-hand,' : ''} for the ${nameOf(m.id)}.`, this.priceOf(m, g), 'parts', m)) return false;
     this.become(m, withPart(m, g));

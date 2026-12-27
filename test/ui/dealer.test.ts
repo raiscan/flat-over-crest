@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { Privateer } from '../../src/game/privateer.ts';
+import { bench } from '../../src/sim/workshop.ts';
 import { DealerPage } from '../../src/ui/privateer/dealer.ts';
 import type { Motor } from '../../src/shared/privateer/motor.ts';
 import { dealer, listPrice } from '../../src/shared/privateer/paper.ts';
@@ -14,7 +15,7 @@ function visit(money = 50000) {
   let text = JSON.stringify({ on: true, begun: true, seed: 7, week: 5, money, motors: [{ id: 'vesper', parts: {} }] });
   const book = new Privateer(() => ({ getItem: () => text, setItem: (_, v) => { text = v; } }));
   const queue: { m: Motor; show: (ok: boolean) => void }[] = [], pages: string[] = [];
-  const view = { show(m: Motor, ready: (ok: boolean) => void) { queue.push({ m, show: ready }); } };
+  const view = { bench, show(m: Motor, ready: (ok: boolean) => void) { queue.push({ m, show: ready }); } };
   const page = new DealerPage({ book, go: (tab: string) => pages.push(tab), changed() {}, ctx: { host: { privateer: view, sound() {} }, settings: () => ({ units: 'mph' }) } } as never);
   const el = page.el as unknown as El, card = () => el.querySelector('.dl-ticket')!.textContent;
   const press = (...keys: NavInput[]) => { for (const key of keys) page.nav(key); };
@@ -61,4 +62,15 @@ test('the fault on the car in the window stays on the bill and the map remains t
   book.noPicture = true; press('back', 'ok');
   expect(el.querySelector('.dl-choices')!.textContent).not.toContain('Test drive');
   press('left'); expect(card()).toContain('Buy this car');
+});
+
+test('the ticket and the comparison quote the same parts as the shop this week', () => {
+  const { press, book, card, queue, click } = visit(), m = queue[0]!.m;
+  book.shelf = ['tyres', 'cage', 'guard']; press('ok');
+  const tyre = book.priceOf(m, 'tyres'), guard = book.priceOf(m, 'guard');
+  const national = (['guard', 'cage', 'harness', 'extinguisher'] as const).reduce((n, g) => n + book.priceOf(m, g), 0);
+  expect(card()).toContain('Gravel wheels and tyres£' + tyre); expect(card()).toContain('Sump guard£' + guard);
+  expect(card()).toContain('All the jobs for National£' + national.toLocaleString('en-GB'));
+  const own = book.priceOf(book.motor!, 'tyres'); book.motor!.parts.tyres = 2; click('Compare');
+  expect(card()).toContain('Tyres£' + own + '£' + tyre);
 });
