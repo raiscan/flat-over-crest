@@ -396,7 +396,7 @@ class Rally {
   }
 
   private unlock = (): void => {
-    if (this.audioStarted) return;
+    if (this.audioStarted) { this.audio.wake(); return; }
     this.audioStarted = true;
     void this.audio.unlock().catch(() => { this.audioStarted = false; });
   };

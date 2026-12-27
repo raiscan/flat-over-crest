@@ -399,6 +399,8 @@ export interface Volumes { master: number; engine: number; effects: number; voic
 export interface GameAudio {
   /** must be called from a click or key press */
   unlock(): Promise<void>;
+  /** every later one: a browser that was woken by a controller may have kept the sound back */
+  wake(): void;
   /** load what one place needs, and the co-driver's calls for one stage (its spec's id); safe to call twice */
   prepare(place: PlaceId, stage?: string): Promise<void>;
   /** which car's engine is running, `real`: with "Real cars" on, which counts for all engines that are heard; cheap, may be called again at any time.

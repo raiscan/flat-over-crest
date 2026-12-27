@@ -39,6 +39,8 @@ export function createAudio(baseUrl: string): GameAudio & { readonly musicBus?: 
       await Promise.all(Array.from(pendingPlaces, place => active.prepare(place, stage)));
     },
 
+    wake() { if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}); },
+
     async prepare(place, id) {
       pendingPlaces.add(place);
       stage = id ?? stage;
