@@ -1,6 +1,7 @@
 import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
 import { ARM_PARTS, hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
+import { paired } from './fx/tyres.ts';
 import { PIECE_OF } from './farmtyres.ts';
 import type { Program, Tex } from './gl.ts';
 import { FULL_VERTEX, HEAD } from './glsl.ts';
@@ -300,7 +301,7 @@ export class Car implements Drawable {
     try { work(); } finally { Object.assign(this, { dirt, snow, dents, loose, heat, lastVel, bodyLean, parked: false }); }
   }
   /** clean and whole */
-  reset() { this.tow?.reset(); this.cargo?.reset(); this.dirt = [0, 0, 0, 0]; this.snow = 0; this.dents.fill(0); this.dentCount = this.battered = 0; this.loose.clear(); this.heat = 0; this.rig.restart(); this.ghostRig.restart(); }
+  reset() { this.act?.reset?.(); this.tow?.reset(); this.cargo?.reset(); this.dirt = [0, 0, 0, 0]; this.snow = 0; this.dents.fill(0); this.dentCount = this.battered = 0; this.loose.clear(); this.heat = 0; this.rig.restart(); this.ghostRig.restart(); }
 
   /** what somebody else, or nobody, has done to it before today. These are the first of the six; whatever happens now comes after them */
   private bruise(much: number, dents: Float32Array, loose: Map<string, number>): number {
@@ -392,7 +393,7 @@ export class Car implements Drawable {
 
   private soil(car: VehicleState, dt: number) {
     if (dt <= 0) return; const d = this.dirt, v = Math.abs(car.speed), cap = (i: number, x: number, top = 1) => { if (d[i] < top) d[i] = Math.min(top, d[i] + x * dt); };
-    for (const w of car.wheels) { if (!w.contact) continue; const s = w.surface, throwing = v * 0.0011 + Math.abs(w.slipLong) * 0.0007 + Math.abs(w.slipLat) * 0.0009;
+    for (let i = 0; i < 4; i++) { const w = car.wheels[i]; if (!w.contact || car.shed && (i & 1) && paired(car.wheels, i)) continue; const s = w.surface, throwing = v * 0.0011 + Math.abs(w.slipLong) * 0.0007 + Math.abs(w.slipLat) * 0.0009;
       if (s === 7 || s === 8) this.snow = Math.min(1, this.snow + throwing * dt * 0.9); else if (s === 2) cap(0, throwing * 2.4); else if (s === 13) { cap(0, throwing * 1.2, 0.6); d[1] = Math.max(0, d[1] - dt * 0.02); d[2] = Math.min(1, d[2] + dt * 0.3); } else if (s === 0 || s === 1 || s === 3 || s === 10 || s === 11) { if (w.wet > 0.3) { cap(0, throwing * 0.75, 0.85); cap(1, throwing * 0.5, 0.5); } else { cap(1, throwing * 1.1); cap(0, throwing * 0.12, 0.35); } } else if (s === 4) cap(1, throwing * 1.6); else if (s === 6) cap(1, throwing * 0.25, 0.4); }
     const wetAir = this.r.air.wet; d[2] += (Math.max(wetAir * 0.8, this.rain) - d[2]) * (1 - Math.exp(-dt * 0.15)); d[3] += (Math.max(this.rain, wetAir > 0.6 ? 0.35 : 0) - d[3]) * (1 - Math.exp(-dt * 0.4));
     this.heat += (Math.max(0, car.brake * Math.min(1, v / 22)) - this.heat) * (1 - Math.exp(-dt * (car.brake > 0.1 ? 0.55 : 0.35)));
@@ -447,6 +448,7 @@ export class Car implements Drawable {
   /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
   get glow(): ArrayLike<number> { return this.lampGlow; }
   get soilColor(): V { return this.dirtColor; }
+  get headlamp() { return this.act?.headlamp; }
   get where(): { pos: V; quat: Quat; on: boolean } { return { pos: this.rig.pos, quat: this.rig.quat, on: this.shown }; }
 }
 const NONE = new Float32Array(48), GHOST_GLOW = new Float32Array(12), WIPERS = new Float32Array(24);

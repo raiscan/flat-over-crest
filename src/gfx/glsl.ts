@@ -143,7 +143,7 @@ float sunShadow(vec3 rel, vec3 n, float noise) {
 /** Put before LAMP_GLSL in a vertex shader. Chrome on Windows turns textureLod of a shadow picture into a command that Direct3D only knows for pixels; the vertex stage has no levels to choose from anyway. */
 export const FROM_VERTEX = '#define SHADOW_AT(map, at) texture(map, at)\n';
 
-/** The car's own lamps. uLamp0/uLamp1: camera-relative position (xyz) of the left and right pair and w = on (0..1); uLampM: into the lamps' shadow picture. */
+/** The car's own lamps. uLamp0/uLamp1: camera-relative position (xyz) of the left and right pair and w = cosine and sine of their turn; uLampM: into the lamps' shadow picture. */
 export const LAMP_GLSL = `
 #ifndef SHADOW_AT
 #define SHADOW_AT(map, at) textureLod(map, at, 0.0)
@@ -157,7 +157,9 @@ float beam(vec3 q) {
 /** light of the lamps arriving at a point facing them; L = direction towards them */
 vec3 lampAt(vec3 rel, out vec3 L) {
   L = vec3(0.0, 1.0, 0.0); if (uLampCol.w <= 0.0) return vec3(0.0); vec3 sum = vec3(0.0), way = vec3(0.0);
-  for (int i = 0; i < 2; i++) { vec4 at = i == 0 ? uLamp0 : uLamp1; vec3 v = rel - at.xyz; float d2 = dot(v, v); vec3 l = v * inversesqrt(d2); vec3 q = qinv(uCarQuat, l); q.x -= (i == 0 ? -0.035 : 0.035); // beams spread a little
+  for (int i = 0; i < 2; i++) { vec4 at = i == 0 ? uLamp0 : uLamp1; vec3 v = rel - at.xyz; float d2 = dot(v, v); vec3 l = v * inversesqrt(d2); vec3 q = qinv(uCarQuat, l);
+    if (uLamp1.w != 0.0) q.xz = mat2(uLamp0.w, uLamp1.w, -uLamp1.w, uLamp0.w) * q.xz;
+    q.x -= (i == 0 ? -0.035 : 0.035); // beams spread a little
     float k = beam(q) / (1.7 + d2 * 0.0085); if (k <= 0.0) continue; sum += uLampCol.rgb * k; way -= l * k; }
   L = normalize(way + vec3(0.0, 1e-4, 0.0)); return sum * uLampCol.w;
 }

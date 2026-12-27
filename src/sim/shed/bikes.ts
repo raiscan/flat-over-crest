@@ -49,17 +49,18 @@ function pizza(b: Body, to: Vec3, side: number) {
   return best < reach;
 }
 
-// shed[1] is signed seconds off the bike. On the rally bike [2] and [3] are wheelie and no hands.
+// shed[1] counts falls, including the fraction of the current one. The tape can blend two pictures
+// across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and no hands.
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
 function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0];
   let pressed = false, waiting = 0, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
-  let lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
+  let falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       pressed = up = stunt = spill = order = false; side = 1;
-      waiting = air = slide = safe = wedged = lift = delivery = 0;
+      falls = down = waiting = air = slide = safe = wedged = lift = delivery = 0;
     },
     hands(b, hands, events) {
       from = events.length;
@@ -68,7 +69,7 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
       throttle = hands.throttle; brake = hands.brake;
       // The gearbox wants road speed, even when the front wheel points at the sky.
       if (!scooter && b.car.shed![2]) b.car.speed = -b.car.vel[0] * dsin(b.yaw) - b.car.vel[2] * dcos(b.yaw);
-      if (b.car.shed![1]) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
+      if (down) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
     },
     push(b, events) {
       const { car, dt, ahead, aside, roll, pitch, yawRate, grounded } = b, state = car.shed!, front = car.wheels[0], rear = car.wheels[2];
@@ -76,12 +77,12 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
       safe = Math.max(0, safe - dt); air = car.airTime;
       if (delivery > 0 && (delivery -= dt) <= 0 && order) trick(events, 'delivered', to);
       if (scooter) state[0] = Math.min(1, state[0] + dt / LID);
-      if (state[1]) {
+      if (down) {
         // On its side it slides along its old line, with the engine disconnected.
         b.push = -mass * ahead * 2.6; b.shove = -mass * aside * 2.6;
         b.turn = -yawInertia * yawRate * 6;
-        const down = Math.sign(state[1]) * 1.28 * saturate((TUMBLE - Math.abs(state[1])) / .33);
-        b.lean = rollInertia * (176 * (down - roll) - 22 * b.rollRate);
+        const tilt = Math.sign(down) * 1.28 * saturate((TUMBLE - Math.abs(down)) / .33);
+        b.lean = rollInertia * (176 * (tilt - roll) - 22 * b.rollRate);
         b.nose = pitchInertia * (-68 * pitch - 14 * b.pitchRate);
         return;
       }
@@ -141,12 +142,12 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
     },
     after(b, events) {
       const { car, dt } = b, state = car.shed!, help = (b.aids?.slides ?? 2) * .25;
-      if (state[1]) {
+      if (down) {
         car.airTime = 0; // sliding on the bars is not a jump
-        state[1] += Math.sign(state[1]) * dt;
-        if (Math.abs(state[1]) >= TUMBLE) {
-          state[1] = 0; safe = 1.4; b.remount = 6; trick(events, 'mount', car.pos);
-        }
+        down += Math.sign(down) * dt;
+        if (Math.abs(down) >= TUMBLE) {
+          down = 0; state[1] = ++falls; safe = 1.4; b.remount = 6; trick(events, 'mount', car.pos);
+        } else state[1] = falls + Math.abs(down) / TUMBLE;
         return;
       }
       const landed = air > .1 && !car.airTime;
@@ -156,7 +157,7 @@ function rider({ chassis: c, surfaces }: Tuning, scooter: boolean): Antics {
         if (e.type === 'impact' && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building || e.car !== undefined)) hit = Math.max(hit, e.speed);
       }
       if (!safe && (hit > 6 + 7 * help || slide > .22 + .37 * help || wedged > 1.1 || landed && Math.abs(b.aside) > 4 + 8 * help)) {
-        state[1] = (b.roll || b.aside || 1) > 0 ? dt : -dt;
+        down = (b.roll || b.aside || 1) > 0 ? dt : -dt; state[1] = falls + dt / TUMBLE;
         if (!scooter) { state[2] = state[3] = 0; }
         lift = wedged = slide = 0; up = stunt = false;
         trick(events, 'fall', car.pos, Math.max(.5, hit / 16));

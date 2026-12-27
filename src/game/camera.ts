@@ -1,5 +1,5 @@
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
-import { clamp, damp, lerp, saturate, wrapPi } from '../shared/mathx.ts';
+import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
 import { factsOf } from '../shared/places.ts';
 
 export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
@@ -319,6 +319,24 @@ export class CameraRig {
       aim[0] = arm[0] - Math.sin(facing) * 20; aim[1] = arm[1] - 20 * zAxis[1] * (lookBack ? -0.45 : 0.75) - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : mode === 'bonnet' ? 0.75 : 0.1);
       aim[2] = arm[2] - Math.cos(facing) * 20;
       fov = mode === 'cockpit' ? 60 + speedMix * 4 : (mode === 'bonnet' ? 54 : 58) + speedMix * 8; bank = clamp(xAxis[1] * 0.55, -0.34, 0.34);
+      if (this.car === CAR_SPEC.puddle || this.car === CAR_SPEC.margherita) {
+        // The rider looks through the bend and keeps looking down the road when the front comes up.
+        bank = clamp(xAxis[1] * .19, -.13, .13);
+        const wheelie = this.car === CAR_SPEC.puddle ? car.shed?.[2] ?? 0 : 0;
+        const tip = clamp(-zAxis[1] - wheelie * .52, -.31, .31);
+        if (!lookBack) aim[1] = arm[1] + tip * 12 - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : .45);
+        const fall = (car.shed?.[1] ?? 0) % 1;
+        if (fall) {
+          // Let the machine slide away from under the camera. See the rider catch up with it.
+          const out = smoothstep(0, .24, fall) * (1 - smoothstep(.74, 1, fall));
+          arm[0] = lerp(arm[0], p[0] + 4.6 * zAxis[0], out);
+          arm[2] = lerp(arm[2], p[2] + 4.6 * zAxis[2], out);
+          arm[1] = Math.max(lerp(arm[1], p[1] + 2.1, out), this.ground.height(arm[0], arm[2]) + .35);
+          aim[0] = arm[0] - 20 * Math.sin(facing); aim[2] = arm[2] - 20 * Math.cos(facing);
+          aim[1] = lerp(aim[1], arm[1] - 5.2, out); bank *= 1 - out;
+          if (out > .45) view.mode = 'chase';
+        }
+      }
       near = 0.07;
     } else if (mode === 'photo' || mode === 'intro') {
       const angle = mode === 'intro' ? this.introHeading + lerp(1.12, 0.16, intro) : this.heading + this.pan;
