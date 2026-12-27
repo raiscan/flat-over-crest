@@ -4,7 +4,7 @@ import { close, open, type El } from './page.ts';
 import { Privateer } from '../../src/game/privateer.ts';
 import { bench } from '../../src/sim/workshop.ts';
 import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
-import type { Shell } from '../../src/ui/privateer/kit.ts';
+import { Rows, type Shell } from '../../src/ui/privateer/kit.ts';
 import { PaperPage } from '../../src/ui/privateer/paper.ts';
 import { LinePage } from '../../src/ui/privateer/line.ts';
 
@@ -62,4 +62,16 @@ test('the fourth advert stays in sight when only one follows it', () => {
     expect(box.scrollTop).toBeLessThanOrEqual(80 + 130);
     paper.nav('down'); expect(box.scrollTop).toBeGreaterThanOrEqual(80 + 260 + 122 - 240);
   } finally { paper.leave(); }
+});
+
+test('even a tall diary entry stays inside the visible list', () => {
+  const rows = new Rows(visit().shell.ctx, { ok() {} }), list = rows.el as unknown as El;
+  rows.set([{ id: 'first', k: 'The start' }, { id: 'sale', k: 'In part exchange' }]);
+  list.clientHeight = 227;
+  Object.assign(list.querySelectorAll('.pv-row')[1]!, { offsetTop: 290, offsetHeight: 159 });
+  for (const from of [0, 480]) {
+    list.scrollTop = from; rows.at('sale');
+    expect(list.scrollTop).toBeLessThanOrEqual(290);
+    expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(449);
+  }
 });
