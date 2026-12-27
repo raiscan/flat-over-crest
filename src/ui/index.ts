@@ -4,7 +4,7 @@
  */
 
 import { ROW, sold } from '../shared/prizes.ts';
-import { instead, isCircuit, mayRace } from '../shared/rwc.ts';
+import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
 import { CAR_SPEC, metalOf, type CarId, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
@@ -115,13 +115,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     look: () => look(),
     racing: () => stack.includes('pause'),
     // on the way to a road only those that may go there; in the garage all of them
-    cars: () => (host.career.away ? host.career.cars() : stack.includes('ready') && plan ? garage().filter(id => mayRace(id, plan!.spec, doors())) : garage()),
+    cars: kind => { const to = ctx.bound() ?? kind; return host.career.away ? host.career.cars() : to && to !== 'any' ? garage().filter(id => mayGo(id, to, doors())) : garage(); },
+    bound: () => (host.career.away !== null ? 'rally' : stack.includes('ready') && plan ? kindOf(plan.spec) : stack.includes('two') ? 'any' : null),
     ready(next) { prepare(next); ctx.open('ready', true); },
     press(input) { api.nav(input); },
     portrait: new Portrait(),
     arriving: true,
   };
-  const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 }), driven: { cross?: CarId; rally?: CarId } = {};
+  const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 });
   const garage = () => ROW.filter(id => !CAR_SPEC[id].soon && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
@@ -140,7 +141,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   };
 
   /** an event is chosen: its road is on its way while one looks at the car, and left-over tyres are off before they are shown */
-  const prepare = (next: Plan) => { plan = next; const now = host.getSettings().car, kind = isCircuit(next.spec) ? 'cross' : 'rally', other = kind === 'cross' ? 'rally' : 'cross'; const fits = mayRace(now, next.spec, doors()), car = next.car ?? (fits ? now : instead(driven[kind], next.spec, doors())); if (!fits) driven[other] = now; else driven[kind] = car; if (car !== now) ctx.change(x => { x.car = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
+  const prepare = (next: Plan) => { plan = next; const { car: now, taken } = host.getSettings(), kind = kindOf(next.spec), last = garage().includes(taken[kind]) ? taken[kind] : undefined, car = next.car ?? (mayRace(now, next.spec, doors()) ? now : instead(last, next.spec, doors())); if (car !== now || !next.car && taken[kind] !== car) ctx.change(x => { x.car = car; if (!next.car) x.taken[kind] = car; }); ctx.consider(next.spec); ctx.suit(next.spec); };
   const drive = (spec: StageSpec): Plan => ({ spec, go: () => startStage(spec), get against() { return rivalry.against(spec); } });
 
   // screens are built the first time they are needed
