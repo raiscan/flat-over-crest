@@ -458,7 +458,8 @@ class Rally {
 
   private playOpening(auto = false) {
     const p = this.privateer;
-    if (this.opening || this.screen !== 'privateer' || !p.on || !p.begun || p.event?.service || p.noPicture || this.settings.quality === 'low') return;
+    if (this.opening || this.screen !== 'privateer' || !p.on || !p.begun || p.event?.service || p.noPicture) return;
+    if (this.settings.quality === 'low') { if (!auto) this.ui.toast('The opening needs Quality on Medium or higher: Options, Picture'); return; }
     if (auto && !firstVisit(this.records.store, p.seed)) return;
     this.audio.music('none'); this.input.clear();
     this.opening = new Projector(() => {
