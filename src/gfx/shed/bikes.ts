@@ -1,5 +1,5 @@
 /** Everything up to the grips turns about the sloping steering head. The rider's hands follow the grips. */
-import { CAR_SPEC, Surface, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
+import { CAR_SPEC, Surface, type GroundHit, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
 import { FLIGHT, FRAME, LID, PIZZAS } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Figure } from './crew.ts';
@@ -22,11 +22,16 @@ function rotate(out: V, q: Quat, x: number, y: number, z: number) {
 }
 const copy = (o: V, v: V) => set(o, v[0], v[1], v[2]);
 
+const RELEASE = .082; // the lid is clear of the top box
+
 /** A small rack of models in world space. The delivery event gives the landing height even in the stands.
  * The tape also carries the target in case somebody winds straight to the middle of a throw. */
 class Lunch {
-  private readonly pies = Array.from({ length: PIZZAS }, () => ({ to: [0, 0, 0] as V, used: false, here: pose() }));
+  private readonly pies = Array.from({ length: PIZZAS }, () => ({ to: [0, 0, 0] as V, bed: [0, 0, 0, 1] as Quat, used: false, here: pose() }));
+  private readonly floor: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   private release?: VehicleState;
+  private cursor = 0;
+  private fired = -Infinity;
   private readonly start: V = [0, 0, 0];
   private readonly inverse: Quat = [0, 0, 0, 1];
   private readonly spin = pose();
@@ -37,36 +42,64 @@ class Lunch {
 
   reset() {
     for (let i = 0; i < PIZZAS; i++) this.pies[i].used = false;
-    this.which = -1; this.age = LID;
+    this.which = -1; this.age = LID; this.last = -1; this.cursor = 0; this.fired = -Infinity;
+  }
+
+  private target(ground: Moment['ground'], x: number, z: number, height?: number) {
+    const pie = this.pies[this.which = (this.which + 1) % PIZZAS], bed = pie.bed;
+    const h = ground?.sample(x, z, this.floor), y = height ?? (h?.y ?? 0) + .045;
+    pie.used = true;
+    // A grandstand has a flat floor above the hillside.
+    if (h && Math.abs(y - h.y) < .08) {
+      const k = 1 / Math.sqrt(2 + 2 * h.ny);
+      bed[0] = h.nz * k; bed[1] = 0; bed[2] = -h.nx * k; bed[3] = (1 + h.ny) * k;
+    } else axis(bed, 1, 0, 0, 0);
+    set(pie.to, x, y - .035, z);
   }
 
   update(m: Moment) {
     const { car, reel, events, ground } = m, state = car.shed, time = reel?.time ?? -1;
-    const seek = time < this.last || time - this.last > .18;
+    if (time < this.last || reel && this.last < 0 || m.parked || !state) this.reset();
+    const seek = reel && time - this.last > .18;
+    if (seek && !reel.events) this.reset();
     this.last = time;
-    if (seek || m.parked || !state) this.reset();
     let age = state && !m.parked ? state[0] * LID : LID;
-    let delivered: V | undefined;
-    for (let i = 0; i < events.length; i++) {
-      const e = events[i];
-      if (e.type === 'trick' && e.what === 'pizza') delivered = e.pos;
+    if (state && !m.parked && reel?.events) {
+      // Usually empty. After winding forwards place only the last few orders.
+      const list = reel.events, first = this.cursor;
+      while (this.cursor < list.length && list[this.cursor].time <= time) this.cursor++;
+      let from = this.cursor, left = PIZZAS;
+      while (from > first && left) {
+        const e = list[--from].event;
+        if (e.type === 'trick' && e.what === 'pizza') left--;
+      }
+      for (; from < this.cursor; from++) {
+        const { time, event } = list[from];
+        if (event.type !== 'trick' || event.what !== 'pizza') continue;
+        const pos = event.pos;
+        this.fired = time; this.target(ground, pos[0], pos[2], pos[1]);
+      }
+      age = Math.min(LID, time - this.fired);
+    } else if (state && !m.parked) {
+      let order: V | undefined;
+      for (let i = 0; i < events.length; i++) {
+        const e = events[i];
+        if (e.type === 'trick' && e.what === 'pizza') order = e.pos;
+      }
+      if (order && age > .09) age = 0;
+      if (order && this.age > .12) this.target(ground, order[0], order[2], order[1]);
+      else if (this.which < 0 && (state[2] || state[3]) || age < .24 && this.age > .8) this.target(ground, state[2], state[3]);
     }
-    // The readiness lamp drops from full to empty between two pictures. Do not run the lid backwards on that one frame.
-    if (delivered && age > .09) age = 0;
-    const present = state && (state[2] || state[3]);
-    if (state && !m.parked && (delivered && this.age > .12 || this.which < 0 && present || age < FLIGHT && age + .12 < this.age)) {
-      const x = state[2], z = state[3], pie = this.pies[this.which = (this.which + 1) % PIZZAS];
-      if (delivered) copy(pie.to, delivered);
-      else set(pie.to, x, (ground?.height(x, z) ?? 0) + .045, z);
-      pie.used = true;
+    if (this.which >= 0 && age < FLIGHT && (seek || age <= RELEASE || this.age <= RELEASE || this.age > age + .12)) {
+      // The rack may have travelled two metres before the lid is open.
       const from = this.start;
       let launch = car;
-      if (reel && age < FLIGHT) {
+      if (reel) {
         launch = this.release ??= structuredClone(car);
-        reel.sample(Math.max(0, time - age), launch);
+        reel.sample(clamp(time - age + RELEASE, 0, reel.duration), launch);
       }
       rotate(from, launch.quat, 0, 1.109, .685);
-      for (let j = 0; j < 3; j++) from[j] += launch.pos[j] - (reel ? 0 : launch.vel[j] * age);
+      for (let j = 0; j < 3; j++) from[j] += launch.pos[j] + (reel ? 0 : launch.vel[j] * (RELEASE - age));
     }
     this.age = age;
     const open = smoothstep(0, .115, age) * (1 - smoothstep(.27, .54, age));
@@ -76,11 +109,18 @@ class Lunch {
     inv[0] = -q[0]; inv[1] = -q[1]; inv[2] = -q[2]; inv[3] = q[3];
     for (let i = 0; i < PIZZAS; i++) {
       const pie = this.pies[i]; if (!pie.used) continue;
-      const { here, to } = pie, a = this.start, t = i === this.which ? saturate((age - .082) / (FLIGHT - .082)) : 1;
-      const u = t * t * (2 - t), arc = t * (1 - t);
+      const { here, to } = pie, a = this.start, t = i === this.which ? saturate((age - RELEASE) / (FLIGHT - RELEASE)) : 1;
+      const u = t * t * (3 - 2 * t), arc = t * (1 - t);
       rotate(here.at, inv, lerp(a[0], to[0], u) - car.pos[0], lerp(a[1], to[1], t) + 7.5 * arc - car.pos[1], lerp(a[2], to[2], u) - car.pos[2]);
       axis(here.q, 0, 1, 0, 22 * t); axis(this.spin.q, 1, 0, 0, 1.42 * arc + .1 * sin(t * 28) * (1 - t));
-      mul(here.q, this.spin.q, here.q); mul(here.q, inv, here.q);
+      mul(here.q, this.spin.q, here.q);
+      if (t > .8) {
+        const settle = smoothstep(.8, 1, t), q = this.spin.q;
+        q[0] = pie.bed[0] * settle; q[1] = 0; q[2] = pie.bed[2] * settle;
+        q[3] = Math.sqrt(1 - q[0] * q[0] - q[2] * q[2]);
+        mul(here.q, q, here.q);
+      }
+      mul(here.q, inv, here.q);
     }
   }
 
@@ -88,7 +128,7 @@ class Lunch {
     if (name === 'topbox') { copy(this.cover.at, at); return this.cover; }
     if (!name.startsWith('pizza')) return undefined;
     const pie = this.pies[name.charCodeAt(5) - 48];
-    return pie.used && (pie !== this.pies[this.which] || this.age > .082) ? pie.here : null;
+    return pie.used && (pie !== this.pies[this.which] || this.age > RELEASE) ? pie.here : null;
   }
 }
 
