@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CARS, CAR_SPEC, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns, RaceInfo } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -79,7 +79,7 @@ export const MENUS_CSS = css`
 .foc-page .col.narrow { width: 780u; }
 .foc-page .title { margin: 6u 0 30u; }
 .foc-page .side { position: absolute; left: 1010u; right: 0; top: 150u; bottom: 90u; }
-.foc-garage .side { pointer-events: none; top: 104u; }
+.foc-garage .foc-row { height: 61u; } .foc-garage .side { pointer-events: none; top: 104u; }
 .foc-garage .show .who { display: flex; align-items: center; gap: 26u; height: 46u; }
 .foc-garage .show .maker { color: var(--ink); font-size: 28u; text-shadow: 0 0 10u rgba(0,0,0,.8), 0 1u 3u rgba(0,0,0,.7); }
 .foc-garage .show .name { font: 700 156u/.92 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .01em; margin: 8u 0 0 -5u; text-shadow: 0 3u 26u rgba(0,0,0,.5); white-space: nowrap; }
@@ -100,9 +100,9 @@ export const MENUS_CSS = css`
 @keyframes foc-gleam { from { background-position: 100% 0; } to { background-position: 0% 0; } }
 @keyframes foc-widen { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 /* a car with doors that open and three colours has a row more than there is room for */
-.foc-garage.full .foc-row { height: 61u; } .foc-garage.full .foc-row.gap { margin-top: 18u; }
-.foc.compact .foc-garage .col { width: 640u; } .foc.compact .foc-garage .foc-row { height: 47u; } .foc.compact .foc-garage .foc-note { display: none; }
-.foc.compact .foc-garage.full .foc-row:not(.two-lines) { height: 42u; } .foc.compact .foc-garage.full .foc-row.gap { margin-top: 7u; }
+.foc-garage.full .foc-row { height: 54u; } .foc-garage.full .foc-row.gap { margin-top: 18u; }
+.foc.compact .foc-garage .col { width: 640u; } .foc.compact .foc-garage .foc-row { height: 42u; } .foc.compact .foc-garage .foc-note { display: none; }
+.foc.compact .foc-garage.full .foc-row:not(.two-lines) { height: 38u; } .foc.compact .foc-garage.full .foc-row.gap { margin-top: 7u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) { gap: 6u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch { width: 30u; height: 30u; }
 .foc.compact .foc-garage .foc-swatches:not(.metal) .foc-swatch.on::after { inset: -6u; }
@@ -557,6 +557,7 @@ const METALS = [
 ];
 const METAL_NAME = ['Gold', 'Silver', 'Bronze'];
 
+/** the first two rows */ const FOR = 0, CAR = 1;
 export class GarageScreen implements Screen {
   readonly el: HTMLElement;
   private form!: Form;
@@ -568,6 +569,8 @@ export class GarageScreen implements Screen {
   private open = false;
   /** the last car that is really the player's: whoever leaves while looking at another one drives this one */
   private last: CarId = 'vesper';
+  /** what for: a car that may not go to a road is not offered for it */
+  private kind: RaceKind = 'rally';
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
     this.el = h('div', 'foc-screen foc-page foc-garage', h('div', 'foc-shade left'),
@@ -577,28 +580,35 @@ export class GarageScreen implements Screen {
   private mine(id = this.ctx.settings().car): boolean { return this.ctx.host.purse.has(`car:${id}`); }
   private take(id: CarId): void {
     const { ctx } = this; if (id === ctx.settings().car) return;
-    ctx.change(x => { x.car = id; });
+    const mine = this.mine(id); ctx.change(x => { x.car = id; if (mine) x.taken[this.kind] = id; });
     if (CAR_SPEC[id].paint !== 'colours') ctx.host.sound('medal'); // the golden ones arrive with a little fanfare
     if (this.mine()) this.last = id;
     this.doors(!!CAR_SPEC[id].doors); this.showCar();
   }
+  /** the other kind of race, and the car taken last for it */
+  private turn(): void {
+    if (this.mine()) this.ctx.change(x => { x.taken[this.kind] = x.car; }); this.kind = this.kind === 'rally' ? 'cross' : 'rally';
+    const cars = this.ctx.cars(this.kind), last = this.ctx.settings().taken[this.kind]; this.take(cars.includes(last) && this.mine(last) ? last : cars.find(id => this.mine(id)) ?? cars[0]!); this.fill(FOR); this.showCar();
+  }
   private pay(): void {
     const { ctx } = this, { car } = ctx.settings(), { host } = ctx;
     if (!host.purse.buy(`car:${car}`)) { host.sound('penalty'); ctx.toast(`${PRICE.get(`car:${car}`)! - host.purse.coins} more coins`); return; }
-    this.last = car; this.purse.update(); host.sound('prize'); this.fill(0); this.showCar();
+    this.last = car; ctx.change(x => { x.taken[this.kind] = car; }); this.purse.update(); host.sound('prize'); this.fill(CAR); this.showCar();
   }
   /** the rows, for what the player has just now */
-  private fill(at = this.form?.index ?? 0): void {
-    const { ctx } = this, L = () => liveryOf(ctx.settings()), own = (x: Settings) => x.cars[x.car], spec = () => CAR_SPEC[ctx.settings().car] ?? CAR_SPEC.vesper;
+  private fill(at = this.form?.index ?? CAR): void {
+    const self = this, { ctx } = this, L = () => liveryOf(ctx.settings()), own = (x: Settings) => x.cars[x.car], spec = () => CAR_SPEC[ctx.settings().car] ?? CAR_SPEC.vesper;
     const not = (kind: 'colours' | 'metals' | 'gold') => () => spec().paint !== kind || !this.mine(), locked = () => !this.mine();
     const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-    const cars = ctx.cars();
+    const cars = ctx.cars(this.kind);
     const schemes = () => [{ name: 'Team', ...spec().works }, ...SCHEMES], schemeIndex = () => schemes().findIndex(p => same(p.primary, L().primary) && same(p.secondary, L().secondary) && same(p.accent, L().accent));
     const metals: readonly string[] = METAL_PAINT.filter((_, i) => ctx.host.purse.has(`paint:${i as 0 | 1 | 2}`)), all: readonly string[] = METAL_PAINT;
     const paint = (label: string, key: 'primary' | 'secondary' | 'accent', help: string): FormRow => ({
       label, help, hidden: not('colours'), swatches: { colours: [...PAINTS, ...metals], look: c => METALS[all.indexOf(c)] ?? c, cls: metals.length ? 'many' : '', current: () => L()[key], pick: c => ctx.change(x => { own(x).paint[key] = c; }) },
     });
     this.form = new Form(ctx, [
+      { label: 'For', hidden: () => !!ctx.bound(), get help() { return self.kind === 'cross' ? ctx.host.rxwc.won ? 'Your gold has opened the gate. Rally cars may race here too.' : 'Cars for the circuits. Win the RXWC to bring your rally cars.' : ctx.host.rwc.won ? 'Your gold has opened the gate. Rallycross cars may rally too.' : 'Cars for the rallies. Win the RWC to bring your rallycross cars.'; },
+        value: () => (this.kind === 'cross' ? 'Rallycross' : 'Rallies'), step: () => this.turn() },
       { label: 'Car', help: 'Take the one you like best.',
         marks: { cls: cars.map(id => (!this.mine(id) ? 'lock' : CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold')), current: () => cars.indexOf(ctx.settings().car), pick: i => this.take(cars[i]!) },
         step: d => this.take(cycle(cars, ctx.settings().car, d)) },
@@ -636,10 +646,10 @@ export class GarageScreen implements Screen {
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
   refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
-  enter(): void { if (this.mine()) this.last = this.ctx.settings().car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
+  enter(): void { const { car } = this.ctx.settings(); const bound = this.ctx.bound(); this.kind = bound && bound !== 'any' ? bound : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
-  says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }
+  says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index !== CAR ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }
   /** which cup it comes with */
   private where(id: CarId): string | undefined { const cup = cupOf(id); return cup ? CUP_NAME[cup] : wonIn(id)?.rally.name; }
   nav(input: NavInput): void {
