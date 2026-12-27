@@ -10,7 +10,7 @@ Draw in map units. X goes east, Y up and Z south. The middle of the green is at 
 
 ## A place of your own
 
-Use `src/gfx/opening/works/cottage.ts` and `lighthouse.ts` as patterns. Each file exports a factory making a fresh `Work`. Replace a block in `works/north.ts` or `works/south.ts`. A second work with the same land, such as a harbour round the lighthouse, goes beside the first. They share a bench, a cue and a draw call. Keep their piece names distinct. `works/lamp.ts` has the lamp marks. The real Pip on the green is the starting point for `toys.ts`.
+Use `src/gfx/opening/works/cottage.ts` and `lighthouse.ts` as patterns. Each file exports a factory making a fresh `Work`. Put it in `works/north.ts` or `works/south.ts`. A second work with the same land, such as a harbour round the lighthouse, goes beside the first. They share a bench, a cue and a draw call. Keep their piece names distinct. `works/lamp.ts` has the lamp and `works/mug.ts` the club mug. `toys.ts` seats the sheep and puts the cars in motion.
 
 ```ts
 import type { Work } from '../work.ts';
@@ -74,7 +74,7 @@ bun tools/opening.ts --cues shots/cues.json
 [{ "from": 12, "to": 15, "name": "A sheep", "line": "as itself", "side": "right" }]
 ```
 
-The lamp, lettering and car placement are marks for the first flight. Nothing starts the film in the game yet.
+For a complete cut, export `--cues`, run the [mixer](OPENING-MUSIC.md#put-it-back-together) with that file and give `--sound` its `opening.wav`. Repeat after moving the camera. The positions and distances in the mix follow the lens. The flight lasts 96 seconds, including the last four bars after the music stops. Nothing starts the film in the game yet.
 
 ## Recording on a shared machine
 
