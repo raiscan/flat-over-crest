@@ -8,6 +8,7 @@ import { programme } from './works/index.ts';
 import type { Title } from './works/badge.ts';
 import { Toys } from './toys.ts';
 import { beam, dust } from './beam.ts';
+import { dome } from './works/globe.ts';
 import type { Veil } from '../veil.ts';
 import { ease } from './motion.ts';
 
@@ -20,8 +21,10 @@ export class Opening {
   private works: Works[] = [];
   private toys: Toys;
   private shaft: Veil; private motes: Veil;
+  private glass: Veil;
   constructor(private r: Renderer, private look: Look & { title?: Title } = {}) {
     this.flight = new Flight(look);
+    this.glass = dome(r);
     this.table = new Atlas(r, SCALE, look.work ? undefined : CLUB_ROOM); this.surface = worksSurface(r); this.toys = new Toys(r); this.shaft = beam(r); this.motes = dust(r);
   }
   async build(small: boolean) {
@@ -39,6 +42,7 @@ export class Opening {
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     if (!small && (!this.look.work || this.look.work === 'coast')) scene.veils.push(this.shaft);
+    if (!small && (!this.look.work || this.look.work === 'noel')) scene.veils.push(this.glass);
     if (!small && !this.look.work) scene.veils.push(this.motes);
     await this.toys.build(scene, small, this.look.work); await r.g.finishPrograms();
     scene.veils.sort((a,b) => a.order - b.order);
