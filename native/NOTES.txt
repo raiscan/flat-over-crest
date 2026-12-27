@@ -1,4 +1,4 @@
-The game in a window of its own, with its own line to the graphics card. A trial, on the branch feature/native-window.
+The game in a window of its own, with its own line to the graphics card. A trial.
 
   LINUX: runs. Tried by the maintainer on KDE with Wayland (through XWayland), Radeon 9070 XT, Mesa 26.3, and in Ubuntu 24.04 inside Windows:
   menus, a road, keys, mouse, whole screen, leaving, and no call refused by any of three drivers. Not tried there yet: a controller.
@@ -38,6 +38,8 @@ WHAT WAS FOUND OUT THE HARD WAY
 - The driver's checks stay on. They cost nothing that could be measured, and without them one wrong call ends the program.
 - Electron does not start when anything follows a web address on its command line; what it has to know travels in FOC_NATIVE.
 - Files are fetched without telling who asks, or modules are refused.
+- KDE (seen on a hidden desktop): when the window opens under a mouse that lies still, the desktop's own arrow stays in the picture until the mouse
+  has moved by a hair. Our pointer is empty by then, the X server says so itself. Telling the page where the mouse is changes nothing.
 - With the screens asleep Windows gives browsers a clock of 60: measure with the screen on.
 
 A NEW GRAPHICS CALL IN src/gfx
