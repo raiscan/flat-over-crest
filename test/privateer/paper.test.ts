@@ -38,6 +38,12 @@ test('the paper with four dealer models keeps the inspection on the Moonster, in
 
 // Written by 706e7391, which had the fair prices but no dealers yet, after an offer of £230 for the car in the third column.
 const fair = "{\"on\":true,\"begun\":true,\"seed\":2,\"week\":1,\"money\":500,\"motors\":[],\"chosen\":0,\"done\":[],\"fine\":[],\"marks\":{},\"signed\":{},\"best\":{},\"won\":{},\"sums\":{},\"album\":{},\"news\":\"\",\"diary\":[],\"reach\":500,\"sale\":[],\"ads\":[{\"ask\":575},{\"ask\":14500},{\"ask\":230,\"firm\":true},{\"ask\":2450},{\"ask\":12800},{\"ask\":425}],\"event\":null}";
+// The version before that, 5bc1f2b1. Three of the four prices are the same in both papers, and the Dado has been looked at.
+const older = "{\"on\":true,\"begun\":true,\"seed\":281,\"week\":2,\"money\":9895,\"motors\":[],\"chosen\":0,\"done\":[],\"fine\":[],\"marks\":{},\"signed\":{},\"best\":{},\"won\":{},\"sums\":{\"cars\":-105},\"album\":{},\"news\":\"\",\"diary\":[{\"week\":2,\"text\":\"An hour under a 1987 Brenta Dado, with a torch.\",\"sum\":-105,\"left\":9895}],\"reach\":10000,\"sale\":[],\"ads\":[{\"ask\":330},{\"ask\":2625,\"seen\":true,\"firm\":true},{\"ask\":7100},{\"ask\":220}],\"event\":null}";
+test('an agreed price below what the later paper would take belongs to the older one', () => {
+  const p = reader(older).open();
+  expect(p.ads.map(a => a.motor.id)).toEqual(['pip', 'dado', 'tarn', 'pip']); expect(p.ads[1]).toMatchObject({ ask: 2625, firm: true, seen: true });
+});
 test('a price agreed between the fair prices and the first dealer stays with its Pip', () => {
   const { open } = reader(fair), p = open();
   expect(p.ads.map(a => [a.motor.id, a.ask])).toEqual([['errand', 575], ['bock', 14500], ['pip', 230], ['bogey', 2450], ['twostep', 12800], ['pip', 425]]);

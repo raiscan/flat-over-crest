@@ -209,9 +209,12 @@ export class Privateer {
     }
     // The first dealer kept a list of sold cars. The next writer signed the book and
     // added the last two digits to the clock. The trade then numbered its price lists.
-    // Two village papers look alike in the book. In the later one every price is still the same. Only a handshake is lower,
-    // and an open car that used to pay for an odd door, but never by half.
-    const fair = issue('garage'), later = columns.length === fair.length && columns.every(({ ask, firm }, i) => ask === fair[i].ask || (firm || lineOf(fair[i].motor.id).doorless) && num(ask, fair[i].ask / 2, fair[i].ask, 0));
+    // Two village papers look alike in the book. In the later one every price is still the same. Only a handshake is lower, as far as
+    // its owner would go, and an open car that used to pay for an odd door.
+    const fair = issue('garage'), later = columns.length === fair.length && columns.every(({ ask, firm, seen }, i) => {
+      const ad = fair[i]; if (seen) look(ad);
+      return num(ask, lineOf(ad.motor.id).doorless ? ad.ask / 2 : firm ? ad.floor : ad.ask, ad.ask, 0);
+    });
     this.ads = issue(k.edition === 2 ? 'current' : k.edition === 1 ? 'trade' :
       k.writer || k.entries !== undefined ? 'four' : Array.isArray(k.sold) ? 'first' : later ? 'garage' : 'village');
     if (columns.length < this.ads.length && !k.writer && !k.sold && columns.some(c => c.firm && !c.id) && !columns.some(c => !c.firm && c.ask)) {
