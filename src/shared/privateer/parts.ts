@@ -40,7 +40,7 @@ export const GROUP: Record<GroupId, Group> = {
     { name: 'Big discs, hydraulic handbrake', line: 'Bigger discs give the pads more leverage. A lever works the back brakes by fluid pressure. A tug helps turn the car on a hairpin.', price: 1450, share: 1 },
   ] },
   body: { name: 'Body', steps: [
-    { name: 'Take the seats out', line: 'And the carpet, the radio, the ashtray. Costs one afternoon.', price: 40, share: 0, light: 40 },
+    { name: 'Take the seats out', line: 'Out with the carpet and the soundproofing. Tidy the wires and blank the holes. An afternoon on the ramp.', price: 150, share: 0, light: 40 },
     { name: 'Light panels and a paint job', line: 'Bonnet, doors and windows that weigh nothing. It comes back with stripes and a number, in colours of your own.', price: 1350, share: 0, light: 45 },
     { name: 'Wing', line: 'Air over it pushes the tail down at speed. The back tyres hold on longer. More angle means more drag.', price: 1500, share: 1, light: 12 },
   ] },

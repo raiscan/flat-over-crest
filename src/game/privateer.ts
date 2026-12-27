@@ -151,7 +151,12 @@ export class Privateer {
     list(k.sale).forEach((s, i) => { const m = kept[i]; if (!m || !s) return; const c = obj(s), sum = Math.round(num(c.sum, 1, 1e6, 0)); this.sale.set(m, sum ? { who: text(c.who, 40), sum } : null); });
     this.print(num(k.reach, 0, 1e8, START)); // the week's paper is always the same; only what was said in it has to be remembered
     for (const id of list(k.sold)) if (known(id)) this.sold.add(id);
-    list(k.ads).slice(0, this.ads.length).forEach((s, i) => { const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad); if (c.firm === true) { ad.firm = true; ad.ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)); } if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone; });
+    list(k.ads).slice(0, this.ads.length).forEach((s, i) => {
+      const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad); if (c.firm === true) ad.firm = true;
+      // The owner honours last Saturday's printed price even if the model has just become dearer.
+      if (ad.firm || ad.motor.id === 'dado') { ad.ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)); ad.floor = Math.min(ad.floor, ad.ask); }
+      if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone;
+    });
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
     if (motor) this.event = { kind, id, ...(e.limited === true && { limited: true }), seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };

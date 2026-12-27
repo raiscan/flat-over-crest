@@ -15,6 +15,16 @@ function saved(fields: object) {
 const finish = { time: 500, speed: 0, bumps: 20, jump: 0, flicks: 0 };
 const toll: Toll = { metres: 1000, spilt: 100, side: 1, blame: {}, ills: {} };
 
+test('a dearer Dado stays in its old column at the price that was printed', () => {
+  const open = saved({ seed: 2, week: 2, reach: 500, money: 3200, ads: [{}, { ask: 3200, seen: true }, { ask: 230, firm: true }] });
+  const p = open();
+  expect(p.ads.slice(0, 4).map(a => a.motor.id)).toEqual(['pip', 'dado', 'pip', 'dorata']);
+  expect(p.ads[1]).toMatchObject({ ask: 3200, seen: true });
+  expect(p.ads[2]).toMatchObject({ ask: 230, firm: true });
+  expect(p.buy(1)).toBe(true);
+  expect(open().motor).toMatchObject({ id: 'dado', outlay: 3200 });
+});
+
 test('a bargain cannot be cashed twice, through the paper, the garage or part exchange', () => {
   const open = saved({ seed: 118, week: 10, reach: 99000, money: 90000 }), p = open();
   const i = p.ads.findIndex(a => a.motor.id === 'trophee');
