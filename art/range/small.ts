@@ -23,14 +23,14 @@ function wheels(p: Press, id: Id) {
   const { track, radius: r, tyre: w, wheelbase } = CAR_SPEC[id], axle = wheelbase / 2;
   const n = p.count(id === 'royal' ? 36 : 32, id === 'royal' ? 20 : 14, id === 'royal' ? 10 : 8), far = p.lod === 2, fine = !p.lod, van = id === 'royal';
   const pan = 'underbody';
-  p.box(pan, pan, [0, .24, van ? .32 : 0], [.998, .186, van ? 1.78 : 2.75]);
+  p.box(pan, pan, [0, van ? .287 : .24, van ? .502 : 0], [.998, van ? .139 : .186, van ? 2.12 : 2.75]);
   p.box(pan, pan, [0, .287, 0], [1.356, .176, 1.156]);
   for (const f of sides) {
     const single = van && f < 0, z = f * axle;
     if (!single) p.tube(pan, dark, [-track / 2, r, z], [track / 2, r, z], .044);
     if (van && f > 0) {
       p.lathe(pan, dark, [0, r, z], X, [[-.153, .04], [-.072, .122], [.072, .122], [.153, .04]], n);
-      p.tube(pan, dark, [0, .155, -.411], [0, .226, z], .036);
+      p.tube(pan, dark, [0, .172, -.411], [0, .221, z], .036);
     }
     for (const s of sides) {
       const a: V = [single ? 0 : s * track / 2, r, z], axis = mul(X, s);

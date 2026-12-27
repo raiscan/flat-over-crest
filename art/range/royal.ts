@@ -50,6 +50,34 @@ function washing(p: Press) {
   p.box(name, 'wool', plus(peg, [-.12, -.261, .022]), [.066, .074, .057], fine ? .027 : 0);
 }
 
+// For once the driver gets to see the frame, silencer and spare from underneath.
+function floor(p: Press) {
+  const n = 'underbody', fine = !p.lod;
+  p.box(n, n, [0, .293, 1.521], [1.386, .181, .511]);
+  p.box(n, n, [0, .608, -1.015], [1.157, .087, .822]);
+  for (const s of sides) {
+    p.box(n, dark, [.296 * s, .187, .453], [.063, .079, 2.109]);
+    p.tube(n, dark, [.296 * s, .202, -.577], [.13 * s, .42, -.892], .035);
+    if (!fine) continue;
+    p.box(n, dark, [.362 * s, .188, .944], [.045, .057, .661]);
+    for (const z of [.157, .344, .516]) p.tube(n, dark, [.314 * s, .193, z], [.647 * s, .193, z], .014);
+    for (const z of [.671, 1.245]) p.tube(n, dark, [.37 * s, .166, z], [.427 * s, .23, .965], .026);
+    for (const z of [-.47, .531, 1.281]) p.tube(n, chrome, [.296 * s, .166, z], [.296 * s, .14, z], .014, 6, true);
+  }
+  if (p.lod === 2) return;
+  for (const z of [-.28, .395, 1.134]) p.box(n, dark, [0, .167, z], [.629, .038, .048]);
+  p.box(n, dark, [0, .196, -.439], [.356, .122, .389], fine ? .044 : 0);
+  p.box(n, dark, [.319, .182, 1.47], [.432, .075, .394], fine ? .036 : 0);
+  p.tube(n, dark, [-.396, .186, .594], [-.396, .177, -.288], .022);
+  p.tube(n, dark, [-.396, .177, -.288], [-.106, .18, -.579], .022);
+  if (fine) {
+    for (let i = -2; i <= 2; i++) p.box(n, dark, [.051 * i, .132, -.431], [.018, .015, .268]);
+    for (const z of [1.133, 1.538]) p.tube(n, chrome, [-.4, .205, z], [-.4, .205, z + .022], .07, 12);
+    p.lathe(n, black, [-.141, .202, 1.49], Y, [[-.091, .101], [-.09, .193], [-.068, .23], [.021, .237]], 24);
+    p.lathe(n, dark, [-.141, .202, 1.49], Y, [[-.079, .001], [-.08, .092], [-.092, .128]], 16);
+  }
+}
+
 await small({
   id: 'royal', head: [.433, .578, -1.476], brake: [.612, .584, 1.851], number: 'T H R E E', legend: '700   •   VAN',
   nose: -1.513, tail: 1.813, foot: -.687, brow: -.26, peak: 1.648, back: 1.712, jamb: .53, top: 1.48, belt: .82, crown: .601,
@@ -78,7 +106,7 @@ await small({
     }
     p.tube('bootlid', black, [0, .82, 1.719], [0, 1.439, 1.696], .019);
     p.box('bootlid', chrome, [.077, .829, 1.824], [.135, .032, .038], p.lod ? 0 : .014);
-    cases(p); washing(p);
+    floor(p); cases(p); washing(p);
     crew(p, 'wheel'); crew(p, 'mate', 'wax', { passenger: true });
   },
 });
