@@ -29,7 +29,7 @@ const spies = [spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files,
   spyOn(ui, 'createUI').mockImplementation((...a) => { const p = build(...a); pages.push(p); hosts.push(a[1]); return p; }), spyOn(Stages.prototype, 'load').mockImplementation(async spec => { await nap(20); return road(spec); }), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview), spyOn(audio, 'createAudio').mockImplementation(() => quiet), spyOn(console, 'warn').mockImplementation(() => {}),
   spyOn(gfx, 'createWorld').mockImplementation((() => new Proxy(world, { get: (t: any, k) => k in t ? t[k] : async () => {} })) as any)];
 /** the picture only takes notes */
-const world = { standing: null, scene: null as SceneFrame | null, looks: [] as (string | null)[], applied: null as Settings | null, broken: false, stage: '', hold: null as Promise<void> | null,
+const world = { async park() {}, standing: null, scene: null as SceneFrame | null, looks: [] as (string | null)[], applied: null as Settings | null, broken: false, stage: '', hold: null as Promise<void> | null,
   garage: () => false, idle() {}, resize() {}, resetCar() {}, thuds: [], drive(car: string | null) { world.driven = car; }, driven: null as string | null, expect() {}, fetchNext() {}, fetchCars() {}, frame(s: SceneFrame) { world.scene = { ...s }; }, apply(s: Settings) { world.applied = s; },
   get company() { return world.there; }, there: false, async load(s: { spec: StageSpec }) { world.stage = s.spec.id; }, async rival(look: Pick<RivalFrame, 'id'> | null) { world.looks.push(look && look.id); world.there = false; if (!look) return; await world.hold; if (world.broken) throw new Error('no line'); world.there = true; } };
 
@@ -100,6 +100,17 @@ test('home after the table was started again: nobody is said to have stopped who
 test('both choose a stage in the same moment: both pages end up with the one the table took', async () => {
   await meet(); pages.at(-1)!.go('two'); await nap(50); const name = () => root.querySelectorAll('.road')[0].textContent, ours = game.duel!.view().stage!;
   key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
+}, 15_000);
+
+test('a Runner Bean on the other computer can tip the van here without winning us a key', async () => {
+  await meet(); other.look({ ...entry, car: 'runnerbean' }); await until(() => game.duel!.view().other?.car === 'runnerbean');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running' && !!world.scene?.parked);
+  const bay = world.scene!.parked!.car, pos = [...bay.pos] as [number, number, number], them = vehicleState();
+  expect(Math.abs(bay.quat[2])).toBeLessThan(.1); them.pos = [...pos]; them.s = bay.s; them.shed = [1, 0, 0, 0];
+  await until(() => { other.send(them, performance.now(), 0); return world.scene?.rival?.id === 'runnerbean'; });
+  other.event({ type: 'trick', what: 'tipped', pos, size: .65 });
+  await until(() => { other.send(them, performance.now(), 0); return Math.abs(bay.quat[2]) > .65; });
+  expect(world.scene!.rival!.id).toBe('runnerbean'); expect(game.shed.has('royal')).toBe(false);
 }, 15_000);
 
 test('a borrowed Fish Tank races a Couch Potato, sees it bounce and hands the keys back', async () => {

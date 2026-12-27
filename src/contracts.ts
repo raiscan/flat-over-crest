@@ -669,6 +669,7 @@ export interface SceneFrame {
   ghost: CarPose | null;
   /** the other player's car, solid and real */
   rival?: RivalFrame | null;
+  /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
   lights: { head: boolean; brake: boolean; reverse: boolean; /** it is in front of all the others on a circuit: a taxi lights the lamp on its roof */ lead?: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];

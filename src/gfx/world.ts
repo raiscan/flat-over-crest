@@ -82,7 +82,7 @@ export class World implements WorldView {
   private atlas?: Atlas | null;
   garage(scene: SceneFrame): boolean {
     if (!this.car.model || !this.hall.ready) return false; const r = this.r, c = scene.camera;
-    for (const g of this.guests) g.hide();
+    for (const g of this.guests) g.hide(); this.van?.hide();
     if (table.page && this.atlas !== null) {
       if (this.atlas === undefined && typeof r.g.gl.getParameter(r.g.gl.VERSION) !== 'string') this.atlas = null; // the list alone, on the test bench
       else try {
@@ -134,12 +134,20 @@ export class World implements WorldView {
   carReady(whole = false) { return this.car.ready(whole); }
   /** the other player's car, and on a circuit the whole field; made when they are first wanted */ private guests: Guest[];
   /** what every car has to know about the stage */ private stands: ((c: Car) => void) | null = null;
-  /** the one next to the camera: the ground can only darken under one of them */ private get close(): Guest { return this.guests[this.nearest]!; } private nearest = 0;
+  /** the one next to the camera: the ground can only darken under one of them */ private get close(): Guest { return this.visible && !this.company ? this.van! : this.guests[this.nearest]!; } private nearest = 0;
   rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
   async rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]) {
     while (this.guests.length < looks.length) { const g = new Guest(this.r, this.car); g.attach(); this.stands?.(g.car); this.guests.push(g); }
     for (const [i, g] of this.guests.entries()) await g.load(looks[i] ?? null).catch(e => console.warn('One of the field stays at home', e));
     const there = looks.map((_, i) => this.guests[i]!.here); this.guests.sort((a, b) => Number(b.here) - Number(a.here)); return there; // whoever came moves up: those who race have no gaps between them either
+  }
+  // A parked vehicle can share the model machinery without taking a slot on the starting grid.
+  private van: Guest | null = null; private visible = false;
+  async park(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) {
+    this.visible = false;
+    if (!look) { await this.van?.load(null); return; }
+    const g = this.van ??= new Guest(this.r, this.car);
+    g.attach(); this.stands?.(g.car); await g.load({ id: look.id, livery: look.livery, metal: look.metal });
   }
   get company() { return this.guests[0]!.here; }
   private fetching: Promise<void> | null = null;
@@ -155,6 +163,7 @@ export class World implements WorldView {
     r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true;
     r.lens = scene.lens; r.stops = scene.exposure; r.film = scene.filter as typeof r.film;
     r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); let by = scene.rival, least = 1e18; for (let i = 0; i < this.guests.length; i++) { const o = i ? scene.others?.[i - 1] : scene.rival; this.guests[i]!.update(scene, o ?? null); if (!o) continue; const far = (o.car.pos[0] - c.pos[0]) ** 2 + (o.car.pos[2] - c.pos[2]) ** 2; if (far < least) { least = far; by = o; this.nearest = i; } }
+    if (this.visible || scene.parked) { this.van?.update(scene, scene.parked ?? null); this.visible = !!scene.parked && !!this.van?.here; }
     this.props.update(scene.dt, r.time, scene.car, scene.horn, by, scene.events); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
