@@ -10,6 +10,8 @@ import type { SystemId } from './tech.ts';
 export interface Motor extends Extras {
   id: PrivateCar; year: number; miles: number; paint: Paint; /** stickers, once it has been to the paint shop */ wrap?: WrapId;
   /** what was paid for it */ paid: number; /** and in which week; missing: long ago */ since?: number; /** last week under cover, when bought at the works */ guarantee?: number;
+  /** Price printed in the paper plus the net workshop bills. Absent on older cars and dealer purchases. */
+  outlay?: number;
   ills: Ills;
   /** the faults its owner knows about */ known: FaultId[];
   /** the side it pulls to when the steering is bent: -1 left, 1 right */ side: -1 | 1;

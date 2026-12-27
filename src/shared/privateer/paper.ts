@@ -99,9 +99,14 @@ export interface Caller { who: string; sum: number }
 /** for so many weeks after it was bought people ask why it is for sale again, and offer less. Without that one could live on the paper alone, better than by driving */
 export const ASKED = 8;
 const trust = ({ since }: Motor, week: number): number => (since === undefined ? 1 : 1 - 0.2 * Math.max(0, 1 - (week - since) / ASKED));
-export function caller(m: Motor, seed: number, week: number): Caller | null { const rng = new Rng(hash32(seed, week * 97 + m.miles), 13); return rng.chance(0.8) ? { who: rng.pick(OWNERS), sum: Math.max(scrap(m.id), round(worth(m) * rng.range(0.8, 1.06) * trust(m, week))) } : null; }
+// Everybody in the village read the same advert. A buyer will allow for work since,
+// and a private buyer might go a tenner over for a car they have known for eight weeks.
+// Even with six cars that pays less per week than an empty ice-cream van.
+export const GOODWILL = 10;
+const bid = (m: Motor, sum: number, extra = 0) => Math.min((m.outlay ?? Infinity) + extra, Math.max(scrap(m.id), round(sum)));
+export function caller(m: Motor, seed: number, week: number): Caller | null { const rng = new Rng(hash32(seed, week * 97 + m.miles), 13); return rng.chance(0.8) ? { who: rng.pick(OWNERS), sum: bid(m, worth(m) * rng.range(0.8, 1.06) * trust(m, week), trust(m, week) === 1 ? GOODWILL : 0) } : null; }
 /** what the dealer in the village gives for it, now, without looking up */
-export function dealer(m: Motor): number { return Math.max(scrap(m.id), round(worth(m) * 0.7)); }
+export function dealer(m: Motor): number { return bid(m, worth(m) * 0.7); }
 /** "1984 Wade Pip, brown, 78,000 miles" */
 export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`;
 

@@ -119,7 +119,7 @@ export const checks = (cls: Class, m: Motor): Check[] => cls.needs.filter(id => 
 export interface Only { name: string; line: string; ok: (m: Motor) => boolean; /** the best class it can be held in */ top: number }
 export const ONLY: readonly Only[] = [
   { name: 'Old crocks', line: 'Only cars built before 1990. Most of the drivers were, too.', ok: m => m.year < 1990, top: 1 },
-  { name: 'As sold', line: 'Power, drive and body as the dealer sold them. The scrutineer has brought his glasses.', ok: m => !Object.keys(m.kit ?? {}).length && !m.parts.engine && !m.parts.gearbox && (m.parts.body ?? 0) < 2, top: 1 },
+  { name: 'As sold', line: 'Power, drive and body as the dealer sold them. The scrutineer has brought his glasses.', ok: m => !Object.keys(m.kit ?? {}).length && !m.parts.engine && !m.parts.gearbox && !m.parts.diffs && (m.parts.body ?? 0) < 2, top: 1 },
   { name: 'Nothing plugged in', line: 'Whatever helps the driver is switched off, or was never there.', ok: m => purist(m), top: 4 },
 ];
 export interface Sprint { cls: Class; road: StageSpec; entry: number; prizes: number[]; only?: Only }
