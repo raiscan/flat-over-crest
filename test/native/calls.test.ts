@@ -4,10 +4,11 @@ import { Glob } from 'bun';
 import { join } from 'node:path';
 import { useBridge } from '../../native/card/calls.ts';
 import { driver, Picture, webgl } from '../../native/card/gl.ts';
+import { Menus } from '../../native/card/menus.ts';
 
 const ROOT = join(import.meta.dir, '../..'), sent: [string, unknown[]][] = [];
 /** a driver that says yes to everything and remembers what it was asked */
-let given = 100; const names: string[] = []; useBridge({ load: () => ({ func: () => () => 0 }), proto: (t: string) => t, decode: (at: bigint) => { const name = names[Number(at) - 1]!; return (...a: unknown[]) => { sent.push([name, a]); if (name === 'glGetProgramiv') (a[2] as Int32Array)[0] = 1; if (name.startsWith('glGen') && a[0] === 1) (a[1] as Uint32Array)[0] = ++given; return 0; }; } });
+/** what the driver answers when it is asked whether something went wrong */ let trouble = 0; let given = 100; const names: string[] = []; useBridge({ load: () => ({ func: () => () => 0 }), proto: (t: string) => t, decode: (at: bigint) => { const name = names[Number(at) - 1]!; return (...a: unknown[]) => { sent.push([name, a]); if (name === 'glGetProgramiv') (a[2] as Int32Array)[0] = 1; if (name.startsWith('glGen') && a[0] === 1) (a[1] as Uint32Array)[0] = ++given; if (name === 'glGetError') { const t = trouble; trouble = 0; return t; } if (name === refuses) trouble = 0x502; return 0; }; } }); let refuses = '';
 const make = () => webgl(driver(n => names.push(n)), { width: 64, height: 32 }, { FRAMEBUFFER: 0x8D40 });
 const text = async (): Promise<string> => { let all = ''; for await (const f of new Glob('src/gfx/**/*.ts').scan(ROOT)) all += await Bun.file(join(ROOT, f)).text() + '\n'; return all; };
 
@@ -30,6 +31,12 @@ test('what the game has thrown away is not set again when the menus have been la
   const { gl, show } = make(); gl.useProgram(7 as never); gl.bindVertexArray(9 as never); gl.bindFramebuffer(gl.FRAMEBUFFER, 5 as never); gl.deleteProgram(7 as never); gl.deleteVertexArray(9 as never); gl.deleteFramebuffer(5 as never);
   sent.length = 0; show(3, 64, 32); const after = sent.slice(sent.findLastIndex(([n]) => n === 'glDrawArrays') + 1).map(([n, a]) => `${n} ${a.map(Number)}`);
   for (const gone of ['glUseProgram 7', 'glBindVertexArray 9', 'glBindFramebuffer 36160,5']) expect(after).not.toContain(gone); expect(after).toContain('glUseProgram 0');
+});
+test('the menus are taken over as the drivers want it, and a driver that refuses the first of them is found out at once', () => {
+  const lent = (id: number) => ({ id, handle: '77', width: 8, height: 4, box: { x: 0, y: 0, width: 8, height: 4 } }), run = (no: string) => {
+    let refused = 0; const m = new Menus(driver(n => names.push(n)), n => names.push(n), 0x84E9, () => {}, () => 0, () => {}, () => refused++); refuses = no; sent.length = 0; m.paint(lent(1)); m.take(); m.paint(lent(2)); m.take(); refuses = ''; return { refused, sizes: sent.filter(([n]) => n === 'glImportMemoryWin32HandleEXT').map(([, a]) => a[1]) };
+  };
+  expect(run('')).toEqual({ refused: 0, sizes: [0, 0] }); for (const no of ['glImportMemoryWin32HandleEXT', 'glTexStorageMem2DEXT', 'glCopyImageSubData']) expect(run(no).refused).toBe(1);
 });
 test('a picture gives a texture only the channels it has', () => {
   const { gl } = make(), p = new Picture(2, 1, new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); sent.length = 0;
