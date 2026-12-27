@@ -2,6 +2,10 @@ import { expect, test } from 'bun:test';
 import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
 import { endOfCord, finale, lip } from '../../src/gfx/opening/actor.ts';
 import { drive, pip } from '../../src/gfx/opening/drive.ts';
+import { height } from '../../src/gfx/atlas/relief.ts';
+import { traffic } from '../../src/gfx/opening/traffic.ts';
+import { Axles } from '../../src/gfx/opening/road.ts';
+import { cars } from '../../src/gfx/opening/calls.ts';
 import { feet } from '../../src/gfx/opening/flock.ts';
 import { Pose } from '../../src/gfx/opening/motion.ts';
 import { buildWorks } from '../../src/gfx/opening/works.ts';
@@ -64,4 +68,51 @@ test('a planted hoof moves with the tread and returns to its pin off duty', () =
   expect(b[2]-a[2]).toBeCloseTo(-.049,5);
   expect(b[1]).toBeCloseTo(0,5);
   expect(foot()[2]).toBeCloseTo(.2735*.155,5);
+});
+
+test('the parcels clear the red post and settle separately before the end of the shot', () => {
+  const lift = new Pose(), cast = cars('fjell',()=>[lift,lift]);
+  const sample = cast.get('flatpack')!.roles[0], pose = Array.from({length:14},()=>new Pose());
+  const at = pose.map(():Vec3=>[0,0,0]);
+  at[10]=[.315,1.5075,1.42]; at[11]=[-.265,1.589,.9]; at[12]=[.31,1.5075,.56]; at[13]=[-.29,1.5075,.79];
+  for (let i=0;i<=110;i++) {
+    sample(40.38+i*.01,0,pose,at);
+    for (let j=10;j<=13;j++) {
+      const r = pose[j].row;
+      if (Math.abs(r[3]+.281)<.033) expect(r[7]).toBeGreaterThan(2.119);
+    }
+  }
+  for (let j=10;j<=13;j++) {
+    const r = pose[j].row;
+    expect(r[7]).toBeCloseTo(1.857,5);
+    expect(r[3]).toBeGreaterThan(-.23); expect(r[3]).toBeLessThan(.24);
+    for (let k=10;k<j;k++) expect(Math.abs(r[3]-pose[k].row[3])).toBeGreaterThan(.1);
+  }
+});
+
+test('the tape repeats its route while the tyre keeps turning', () => {
+  const run = cars('island',()=>undefined).get('cricket')!.roles[0];
+  const p = Array.from({length:14},()=>new Pose()), at = p.map(():Vec3=>[0,0,0]);
+  run(76.2,0,p,at);
+  const car = p[0].row.slice(), tyre = p[1].row.slice();
+  run(78.73,1,p,at);
+  for (let i=0;i<12;i++) expect(p[0].row[i]).toBeCloseTo(car[i],5);
+  expect(p[1].row).not.toEqual(tyre);
+});
+
+test('all seventeen closing drives stay on dry card and carry their own wheel phase', () => {
+  let count = 0;
+  traffic(undefined,(_land,id,_number,run)=>{
+    const a = new Axles(CAR_SPEC[id]);
+    if (!run(85.69,a,0)) return;
+    count++;
+    for (let i=0;i<36;i++) {
+      const s = run(84+i/10,a,0)!.row;
+      expect(height('village',s[3],s[11])).toBeGreaterThan(.018);
+      const d = a.distance;
+      run(86.41,a,1); run(84+i/10,a,0);
+      expect(a.distance).toBe(d);
+    }
+  });
+  expect(count).toBe(17);
 });
