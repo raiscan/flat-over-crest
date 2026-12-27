@@ -53,7 +53,7 @@ export function panAt(pos: Vec3, camera: AudioFrame['camera'], distance: number)
 }
 
 const surfaceBed = [
-  0, 0, 1, 0, 1, 2, 3, 4, 4, 4, 5, 5, 0, 3, 2, 3,
+  0, 0, 1, 0, 1, 2, 3, 4, 4, 4, 5, 5, 0, 3, 2, 3, 1, 1,
 ] as const;
 /** what the tyres are heard on: fills in the strength of each of the `roadBeds`, returns how loose the ground is */
 export function tyreNoise(car: VehicleState, out: Float32Array): number {

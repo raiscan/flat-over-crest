@@ -72,6 +72,8 @@ export const surfaces = [
   [.47, .2, .17, .1, .072, .004, .002], // water
   [.63, .125, .12, .2, .024, .0003, .002], // wood
   [.3, .24, .2, .1, .5, .045, .002], // a lake
+  [.78, .17, .145, .12, .042, .0006, .004], // firm sand
+  [.60, .23, .2, .09, .11, .017, .003], // soft sand: the faster, the more it holds back
 ] as const;
 
 export const tyres = {
@@ -1190,10 +1192,10 @@ export const TEAM: Fit = { tyres: 'team', springs: 0, gears: 0, engine: 0 };
 // its own ground than the team's, and worse everywhere else. Road tyres forgive the grass beside the road: with
 // .70 there, beginners who follow the thumbs-up need more than twice as many rescues.
 const tread: Record<TyreId, readonly number[]> = {
-  //        gravel loose  mud  dirt  sand tarmac wet  snow  deep   ice grass forest rock water wood lake
-  gravel: [1.03, 1.03, 1.03, 1.03, 1.03, .86, .88, .80, .90, .62, 1.03, 1.00, 1.02, 1.00, .95, 1],
-  road:   [ .80,  .76,  .60,  .84,  .74, 1.03, 1.03, .58, .55, .50,  .95,  .95,  .95,  .95, 1.00, 1],
-  snow:   [ .90,  .92,  .95,  .90,  .95, .80, .82, 1.03, 1.03, 1.03,  .98,  .98,  .90, 1.00, .90, 1],
+  //        gravel loose  mud  dirt  sand tarmac wet  snow  deep   ice grass forest rock water wood lake  firm soft
+  gravel: [1.03, 1.03, 1.03, 1.03, 1.03, .86, .88, .80, .90, .62, 1.03, 1.00, 1.02, 1.00, .95, 1, 1.03, 1.03],
+  road:   [ .80,  .76,  .60,  .84,  .74, 1.03, 1.03, .58, .55, .50,  .95,  .95,  .95,  .95, 1.00, 1,  .82,  .74],
+  snow:   [ .90,  .92,  .95,  .90,  .95, .80, .82, 1.03, 1.03, 1.03,  .98,  .98,  .90, 1.00, .90, 1,  .92,  .95],
 };
 
 // Soft springs keep the wheels on rough ground, stand higher and let the car lean; stiff ones the other way round.

@@ -63,9 +63,10 @@ export const Surface = {
   Gravel: 0, LooseGravel: 1, Mud: 2, Dirt: 3, Sand: 4, Tarmac: 5, WetTarmac: 6, Snow: 7, DeepSnow: 8, Ice: 9,
   Grass: 10, Forest: 11, Rock: 12, Water: 13, Wood: 14,
   /** a lake: the car goes under, slowly */ DeepWater: 15,
+  /** open desert: sand that the wind has packed, and sand in which a car ploughs */ FirmSand: 16, SoftSand: 17,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
-export const SURFACE_COUNT = 16;
+export const SURFACE_COUNT = 18;
 
 /** The road, sampled every metre. Sample i is at s = s0 + i. All arrays have `count` entries. */
 export interface RoadData {
@@ -90,6 +91,8 @@ export interface RoadData {
   halfR: Float32Array;
   /** Surface id of the running surface */
   surface: Uint8Array;
+  /** open country: the road is only a faint track, and so many metres to the left and to the right of its middle everybody may go where they like. Without it a road ends at its edges */
+  wide?: [left: Float32Array, right: Float32Array];
   /** a circuit: so many metres are one lap, and the road lies there as often as it is driven, one lap after the other in the same place */
   lap?: number;
 }
@@ -213,7 +216,7 @@ export interface PaceNote {
 export interface StageData {
   spec: StageSpec;
   road: RoadData;
-  /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre) */
+  /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */
   once?: RoadData; joker?: RoadData; /** metres of the longest race there, when this is a shorter one */ whole?: number;
   /** the longer way of this circuit crosses the road on the level: metres along the lap to that place, for whoever is on the road and for whoever is on the longer way, and where it is */ crossing?: { road: number; lane: number; x: number; z: number };
   terrain: TerrainData;

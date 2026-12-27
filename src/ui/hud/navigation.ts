@@ -1,6 +1,7 @@
 /** A little box on the windscreen or the screen that came with the car. One drawing surface.
  * The next corner is a direction on the map. Its grade, cautions and timing belong to the co-driver. */
 import type { PaceNote, RoadData, VehicleState } from '../../contracts.ts';
+import { room } from '../../game/rescue.ts';
 import { css } from '../css.ts';
 import { h, s, svg, toggle } from '../dom.ts';
 import { stageTimeWhole } from '../format.ts';
@@ -141,7 +142,7 @@ export class Navigation {
     const car = f.pose;
     if (!car) return;
     const { time, s } = f, left = this.road.length - s, lap = this.lap, i = mark(this.road, s);
-    const off = !lap && Math.abs(car.d) > (car.d < 0 ? this.road.halfL[i] : this.road.halfR[i]) + 4;
+    const off = !lap && Math.abs(car.d) > room(car.joker && this.roads.joker || this.road, i, car.d) + 4;
     const words = this.directions.remark(time, left, f.wrongWay, off);
     if (this.lastWords !== words) { this.lastWords = words; this.remark.hidden = !words; this.remark.textContent = words; }
     const eta = arrival(this.road.length, this.silver, s, time, f.penalty);

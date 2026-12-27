@@ -69,6 +69,8 @@ function material(surface: number, wet: number) {
     case Surface.LooseGravel: M.dust = dry * 1.2; M.grit = 1; M.mud = wet * 0.4; M.water = wet * 0.4; M.mist = wet * 0.7; break;
     case Surface.Dirt: M.dust = dry * 1.1; M.grit = 0.35; M.mud = wet * 0.8; M.water = wet * 0.4; M.mist = wet * 0.7; break;
     case Surface.Sand: M.dust = dry * 1.4; M.grit = 0.3; M.mud = wet * 0.3; M.water = wet * 0.3; M.mist = wet * 0.5; break;
+    case Surface.FirmSand: M.dust = 1.2; M.grit = 0.12; break;
+    case Surface.SoftSand: M.dust = 1.9; M.grit = 0.3; break;
     case Surface.Mud: M.mud = 1; M.water = 0.5 + wet * 0.5; M.mist = 0.6; M.grit = 0.15; M.dust = dry * 0.2; break;
     case Surface.Tarmac: M.dust = dry * 0.04; M.grit = 0.02; M.water = wet * 0.9; M.mist = wet; break;
     case Surface.WetTarmac: M.water = 0.25 + 0.75 * wet; M.mist = 1.15 * wet * Math.sqrt(wet); break; // damp in the sun is not a storm
@@ -305,7 +307,8 @@ class Fx implements Effects {
         case Surface.Gravel: groove = 0.28; cleared = 0.5 + slide * 0.5; wiped = wet * 0.5; thrown = slide * 0.7; break;
         case Surface.LooseGravel: groove = 0.55; cleared = 0.9; wiped = wet * 0.4; thrown = slide * 0.9; break;
         case Surface.Dirt: groove = 0.4; cleared = 0.3 + slide * 0.4; wiped = wet * 0.5; thrown = slide * 0.7; break;
-        case Surface.Sand: groove = 0.7; cleared = 0.2; thrown = slide * 0.8; break;
+        case Surface.Sand: case Surface.FirmSand: groove = 0.7; cleared = 0.2; thrown = slide * 0.8; break;
+        case Surface.SoftSand: groove = 1; cleared = 0.1; thrown = 0.3 + slide * 0.7; break;
         case Surface.Mud: groove = 1; wiped = 0.5; thrown = 0.3 + slide * 0.7; break;
         case Surface.Tarmac: groove = slide * 0.5; wiped = wet * 0.9; break; // on tarmac the groove channel means rubber laid down
         case Surface.WetTarmac: groove = slide * 0.2; wiped = 0.9; break;
