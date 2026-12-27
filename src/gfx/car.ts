@@ -254,23 +254,43 @@ export class Car implements Drawable {
   }
   /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
   async choose(id: CarId) {
-    this.want = id; if (this.model?.id === id) return; if (this.loading) await this.loading.catch(() => {}); if (this.model?.id === this.want || this.loading) return;
-    const request = this.want;
-    this.loading = (async () => {
-      const m = await CarModel.load(this.r.g, request).catch(e => { if (request === this.want) throw e; return null; });
-      if (!m) return; // that failure was for the previous choice
-      const old = this.model;
-      if (m.id !== this.want) { m.dispose(); return; } // the user may already be back at the car still standing here
-      this.model = m; this.cargo = Cargo.of(m.parts); this.painted = ''; this.repaint(); this.rig.restart(); if (old && old !== this.ghostModel) old.dispose(); })();
+    this.want = id;
+    if (this.model?.id === id) return;
+    // One delivery, one address. Only look up the next address when the van is free.
+    if (this.loading) return this.loading;
+    this.loading = this.bring();
     try { await this.loading; } finally { this.loading = null; }
-    if (this.model?.id !== this.want) await this.choose(this.want); // somebody chose again in the meantime
+  }
+  private async bring() {
+    while (this.model?.id !== this.want) {
+      const id = this.want, current = () => this.want === id;
+      const m = await CarModel.load(this.r.g, id, false, this.model ? { look: this.livery(id), current } : undefined)
+        .catch(e => { if (current()) throw e; return null; });
+      if (!m) continue;
+      if (!current()) { m.dispose(); continue; }
+      const old = this.model;
+      if (old) {
+        const look = this.livery(id), metal = this.metal;
+        try { await m.firstCoat(look, metal); } catch (e) { m.dispose(); throw e; }
+        if (!current()) { m.dispose(); continue; }
+        this.painted = JSON.stringify([id, look, metal]);
+      } else this.painted = '';
+      this.model = m; this.cargo = Cargo.of(m.parts); this.repaint(); this.rig.restart();
+      if (old && old !== this.ghostModel) old.dispose();
+    }
   }
   /** a model somebody else has made ready; the one before goes */
   adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reset(); } }
   /** resolves once the car that is wanted stands there, however often somebody changed their mind; `whole`: with everything one sees from the driver's seat */
-  async ready(whole = false) { for (let i = 0; i < 9 && this.model?.id !== this.want; i++) await (this.loading ?? this.choose(this.want)); if (whole) await this.model?.whole; }
+  async ready(whole = false) {
+    do {
+      if (this.model?.id !== this.want) await (this.loading ?? this.choose(this.want));
+      if (whole) await this.model?.whole;
+      await this.model?.painted();
+    } while (this.model?.id !== this.want);
+  }
   /** every car has its own colours: the one that is still standing there keeps them until the next has arrived */
-  look(livery: (id: CarId) => Livery, metal: number) { this.livery = livery; this.metal = metal; this.repaint(); }
+  look(livery: (id: CarId) => Livery, metal: number, id?: CarId) { this.livery = livery; this.metal = metal; if (!id || this.model?.id === id) this.repaint(); }
   private repaint() { const m = this.model; if (!m) return; const livery = this.livery(m.id), key = JSON.stringify([m.id, livery, this.metal]); if (key === this.painted) return; this.painted = key; m.paint(livery, this.metal); }
   stage(place: PlaceId, long = 0) { this.place = place; this.long = long; this.clock = 0; this.dirtColor = lateLook(place)?.dirt ?? DIRT[place as OldPlace]; }
   /** clean, whole and with nobody in it for the length of `work`, whatever the run that is still going on has done to it */
