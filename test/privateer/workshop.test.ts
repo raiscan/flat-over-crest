@@ -116,6 +116,18 @@ describe('on the road', () => {
       expect(train.torque(2, 0)).toBeGreaterThan(0);
     }
   });
+  test('the short-stroke four stays on the high cam when shifted at the red line above second', () => {
+    for (const parts of [{}, FULL]) {
+      const { drive, chassis } = sound(build('highc', parts));
+      expect(drive.torque[8]).toBeGreaterThan(1.15 * drive.torque[5]);
+      expect(drive.limit).toBe(9000);
+      expect(drive.turboShare).toBe(0);
+      expect(drive.rearShare).toBe(1);
+      expect(chassis.front).toBeWithin(.48, .52);
+      for (let i = 3; i < drive.speeds.length; i++)
+        expect(drive.limit * drive.speeds[i - 1] / drive.speeds[i]).toBeGreaterThan(6000);
+    }
+  });
   test('the short six pulls through both axles immediately and stays finite on the cut', () => {
     for (const parts of [{}, { engine: 2 }, FULL]) {
       const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();

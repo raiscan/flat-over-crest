@@ -44,6 +44,7 @@ const carSound: Record<CarId, CarSound> = {
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },
   bogey: { cabinHz: 1480, cabinTail: 0.66, tail: 1.02, body: 1.04, outsideHz: 5400, free: true, lever: 1.12 },
   citizen: { cabinHz: 2050, cabinTail: 0.68, tail: 0.96, body: 1.05, outsideHz: 10000, free: true, lever: 1.14 },
+  highc: { cabinHz: 2420, cabinTail: 0.793, tail: 1.05, body: 1.01, outsideHz: 9660, free: true, lever: 1.09 },
   curvy: { cabinHz: 1620, cabinTail: 0.81, tail: 0.98, body: 1.13, outsideHz: 7190, free: true, lever: 1.07 },
   errand: { cabinHz: 2300, cabinTail: 0.82, tail: 1.05, body: 1.06, outsideHz: 8600, free: true, lever: 0.86 },
   dripper: { cabinHz: 2100, cabinTail: 0.84, tail: 1.08, body: 1.08, outsideHz: 8300, free: true, lever: 0.86 },

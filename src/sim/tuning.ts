@@ -532,6 +532,22 @@ const changes: Record<CarId, Changes> = {
     },
     career: { torque: [43, 76, 114, 132, 141, 148, 165, 182, 181, 141] },
   },
+  // The four sits behind the front axle. Close ratios keep it on the high cam. The rear bar helps it tuck in on a trailing throttle.
+  highc: {
+    chassis: {
+      mass: 1256, front: .495, cg: .44, belly: .155, yawInertia: 1450, pitchInertia: 1594, rollInertia: 522,
+      spring: 35200, compression: 2840, rebound: 3890, antiRollFront: 6980, antiRollRear: 8810,
+      fastCompression: 12900, peakLoad: 53000, drag: .421, downforce: .448,
+    },
+    drive: {
+      idle: 1150, launch: 6270, resume: 8830, shiftUp: 8690, shiftDown: 5560, shiftTime: .125,
+      speeds: [53, 72, 103, 134, 164, 196, 232], torque: [68, 94, 116, 137, 161, 184, 193, 226, 248, 233, 153],
+      turboShare: 0, engineBrake: 47, revRise: 23400, revFall: 15500, flywheel: .094, blip: 6990, bangs: true,
+      rearShare: 1, centreLock: 0, axleLock: 14, inertia: 2.65, brake: 18920, frontBias: .595, handbrake: 11100,
+    },
+    tyres: { traction: 1.128, frontGrip: 1.048, rearGrip: 1.063, loadSensitivity: .182 },
+    steering: { rate: 4.32, lock: .565 }, driver: { throttleGain: .429, yawDamping: .139, braking: .684 },
+  },
   // The front wheels lead. The greater their slip, the harder the coupling pulls the rear wheels along.
   curvy: {
     chassis: {

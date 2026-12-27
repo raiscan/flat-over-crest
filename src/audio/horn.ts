@@ -65,6 +65,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },
   /** quick, high and neat, twice when it is pressed */
   citizen: { tune: [[0, 554.4, 0.06], [0.085, 554.4, 0.06]], chord: [554.4, 659.3], flare: 2850, ring: 2.8, soft: 1.24, attack: 0.004, scoop: 0.995, least: 0.17, level: 0.106 },
+  highc: { tune: [], chord: [394, 498], flare: 3120, ring: 2.4, soft: 0.87, attack: 0.012, scoop: 0.978, least: 0.138, level: 0.099 },
   curvy: { tune: [], chord: [423, 519], flare: 2630, ring: 3.1, soft: 1.21, attack: 0.005, scoop: 0.985, least: 0.15, level: 0.107 },
   /** two tones, and somebody leans on them */
   errand: { tune: [], chord: [349.2, 415.3], flare: 1850, ring: 3.2, soft: 1.12, attack: 0.012, scoop: 0.94, least: 0.34, level: 0.112 },

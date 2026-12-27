@@ -217,6 +217,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.85, intake: 1.08, jitter: 30, roughness: 0.03, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 0.7, bass: 0,
     edge: 0.15, shrink: 0.432, pops: [[0.38, 0.02], [0.27, 0.12]], crack: 0.34, howl: [900, 130, 0.8, 0.8], cam: [5800, 5450, 0.55], level: 0.75,
   },
+  highc: {
+    cylinders: 4, runners: [1.12, 1.21, 1.13, 1.19], transmission: [1.04, .96, 1.03, .97],
+    pulseMs: 2.78, pressureScale: 1.14, riseMs: .045, decayMs: .427, reboundMs: .882, pipeMs: 4.07, shellMs: 1.13,
+    pipeReflect: .49, collectorDamping: .42, intake: 1.25, jitter: 28, roughness: .045, loadMs: 3.72, spoolMs: 51, turbos: 0,
+    mesh: .73, bass: .014, edge: .82, shrink: .41, howl: [510, 202, .64, .47, 6070], tear: [6130, 1.25],
+    cam: [6120, 5810, .68], pops: [[.34, .016], [.18, .13]], crack: .52, level: .674,
+  },
   // A long inlet on a quiet four. With the windows down it carries a soft boom through the back of the cabin.
   curvy: {
     ...vesper, runners: [1.76, 1.62, 1.71, 1.58], transmission: [1.18, .81, 1.15, .84],

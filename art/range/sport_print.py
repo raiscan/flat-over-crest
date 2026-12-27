@@ -82,3 +82,21 @@ def race(car, ribbon, lettering, roundel):
             stripe([(-1.901, .142), (-.888, .499)], .052, 2)
         roof(.312, .298)
         sign(-1.556, 0, 'Aurelle', 122)
+
+    if car == 'highc':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            # A stave climbing over the rear wheel.
+            for j in range(5):
+                h = .286 + j * .031
+                ribbon(door, [(-2.13, h), (.213, h), (1.023, h + .48), (2.109, h + .481)], .016, 1)
+            ribbon(door, [(-.967, .191), (.412, .191), (1.174, .68), (2.129, .68)], .069, 2)
+            panel(.088, .519, .242)
+            lettering(door(-1.24, .726), 'SOLO', 66, ink, italic, rim=3)
+            lettering(door(1.271, .722), 'C H O R U S', 47, ink, bold, rim=3)
+            stripe([(-2.13, .493), (-.324, .537)], .152, 1)
+            stripe([(-2.13, .369), (-.324, .413)], .039, 2)
+            stripe([(.997, .532), (2.13, .483)], .166, 1)
+        roof(.244, .18)
+        sign(-1.54, 0, 'Honcho', 146)
+        sign(-1.734, 0, 'C O N C E R T   H A L L', 37, bold)
+        sign(1.677, 0, 'SOLO', 113, italic, boot)
