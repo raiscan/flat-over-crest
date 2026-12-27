@@ -59,7 +59,7 @@ function maker(d: Tuning['drive'], id: PrivateCar): Tuning['drive'] | null {
 
 /** as the dealer sold it: heavier, softer, weaker, with long gears and differentials that send the power to the wheel in the air */
 function street(t: Tuning, id: PrivateCar): Tuning {
-  const { kg, kw, shift } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
+  const { kg, kw, shift, sportsTyres } = lineOf(id), { chassis: b, tyres, steering } = t, made = maker(t.drive,id), d = made ?? { ...t.drive, shiftUp: t.drive.shiftUp*.95, ...(t.electric ? { efficiency: t.drive.efficiency*.95 } : {}) /* nothing to shift faster: what the better gears save is lost on the way */ } /* open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter */, heavy = kg/b.mass, weak = kw/kilowatts({ ...t, drive: d });
   return {
     ...t,
     chassis: { ...b, mass: kg, yawInertia: b.yawInertia*heavy, pitchInertia: b.pitchInertia*heavy, rollInertia: b.rollInertia*heavy, cg: b.cg+.02,
@@ -69,7 +69,7 @@ function street(t: Tuning, id: PrivateCar): Tuning {
       axleLock: d.axleLock*.12, centreLock: d.centreLock*.5, brake: d.brake*.66, frontBias: d.frontBias+.05, handbrake: d.handbrake*.72 },
     tyres: { ...tyres, traction: (1+(tyres.traction-1)*.3)*.94 }, // open differentials: what one wheel cannot hold, the other does not get
     steering: { ...steering, rate: steering.rate*.86 },
-    surfaces: t.surfaces.map((row,i) => [row[0]*ROADWEAR[i],...row.slice(1)]),
+    surfaces: t.surfaces.map((row,i) => [row[0]*(sportsTyres && (i === Surface.Tarmac || i === Surface.WetTarmac) ? 1.03 : ROADWEAR[i]),...row.slice(1)]),
   };
 }
 

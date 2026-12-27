@@ -4,7 +4,7 @@ import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
 import { MAKERS, carsOf } from '../../src/shared/privateer/makers.ts';
 import { MILE, secret, troubles } from '../../src/shared/privateer/motor.ts';
 import { GROUPS } from '../../src/shared/privateer/parts.ts';
-import { printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
+import { listPrice, printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
 
 const KEY = 'foc.v1.privateer';
 function saved(data: object) {
@@ -60,7 +60,7 @@ test('no model pays for itself even after a free overhaul and eight weeks waitin
 });
 
 test('a part exchange settles both sides once, including in a full garage, and nobody still rings about the old car', () => {
-  const { open, book: p } = saved({ motors: Array.from({ length: ROOM }, () => ({ id: 'vesper' })) });
+  const { open, book: p } = saved({ motors: Array.from({ length: ROOM }, () => ({ id: 'pip' })) });
   const o = quote('turnip', false, 7, p.week, '#7fb0b5')!, old = p.motor!, part = dealer(old);
   p.advertise(old); expect(p.take(o)).toBeNull(); p.money = o.price - part - 1;
   expect(p.take(o, old)).toBeNull(); expect(p.motor).toBe(old); expect(p.diary).toHaveLength(0);
@@ -147,7 +147,7 @@ test('a second entry for the same test is not the one that has gone home', () =>
 });
 
 test('a loan changes only the bill in the latest book, never the next career', () => {
-  const { book: a, open } = saved({ money: 4214 }), loan = quote('trophee', false, 7, 3)!;
+  const { book: a, open } = saved({ money: listPrice('pip') + 14 }), loan = quote('trophee', false, 7, 3)!;
   const crash: Toll = { ...nothing, ills: { engine: 0.9 }, blame: { engine: { by: 'a rock', at: 48, much: 0.9 } } };
   a.borrow(loan); a.drive();
   const b = open(); b.take(quote('pip', false, 7, 3)!); b.enter('test', 'l1');

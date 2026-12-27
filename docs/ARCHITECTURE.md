@@ -31,7 +31,7 @@ What each part exports:
 
 - `src/gfx/index.ts`: `createWorld(canvas): WorldView` (see `SceneFrame` and `WorldView` in the contracts)
 - `src/game/index.ts`: `startGame()` puts it all together
-- `src/shared/prizes.ts`: what a finish pays, which car comes with which cup, what the shop asks for. `src/game/purse.ts` keeps the coins, the cups and what has been bought (`localStorage`, `foc.v1.purse`).
+- `src/shared/prizes.ts`: what a finish pays, which car comes with which cup, what the shop asks for. `ROW` is the garage from left to right: what everybody has, what is for sale (seen with a padlock), what comes with a cup or a circuit and what can only be won (both out of sight until then), the golden ones; in each the slowest first, by `src/shared/carpace.ts`, so a new car finds its place by itself. `src/game/purse.ts` keeps the coins, the cups and what has been bought (`localStorage`, `foc.v1.purse`).
   A cup follows from the medals in the records, so medals from before count, and a car that is finished later reaches everybody who has its cup. The host only takes settings that `Purse.allowed` leaves alone; pages may put a car or a colour on show that is not the player's yet, but nobody drives off with it
 
 - `src/game/carmedals.ts`: medals for every car on every fixed stage (`foc.v1.carmedals`), beside those of the stages: how well somebody drove this car, against times of its own (`src/shared/carpace.ts`, written by `tools/medals.ts` together with the stages' times).

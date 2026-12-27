@@ -61,6 +61,9 @@ def lamp(x, y, z): return poly(x, y, DROP)
 GUST = (.640, .690, .098)                                                   # tail lamp: x, z, radius
 
 
+def DOOR(x, y, z): return np.maximum(poly(y, z, [(.70, .150), (.86, .52), (.80, .790), (.30, 1.40), (-.35, 1.40), (-.50, .860), (-.47, .45), (-.30, .150)], .07), .16 - x)
+
+
 def body(h):
     # the windscreen reaches back over the driver; the scoop stands on it
     b = Body(F, BOX, h); b.mark('glass', lambda x, y, z: np.maximum(SCREEN(x, y, z), dome(x, y, z) - .010), lambda x, y, z: (z > .72) & (y > -.20) & (y < 1.22) & (x < .62)); b.mark('glass', PANE, lambda x, y, z: (z > .75) & (y > -1.0) & (y < 1.05) & (x > .28))
@@ -68,7 +71,7 @@ def body(h):
     b.mark('dark', lambda x, y, z: np.minimum(np.minimum(np.minimum(MOUTH(x, y, z), BREATH(x, y, z)), np.minimum(GILL(x, y, z), DRUM(x, y, z))), np.minimum(TUNNEL(x, y, z), WELL(x, y, z, whole(x, y, z)))) - .0045)
     b.mark('dark', lambda x, y, z: z - .178 - .215 * step(-1.62, -2.02, y), lambda x, y, z: (z < .46) & (y < 1.75)); b.mark('dark', lambda x, y, z: poly(x, z, [(-.2, .585), (-.2, .765), (.505, .770), (.520, .640), (.440, .585)], .03), lambda x, y, z: (y < -1.90) & (x < .56) & (z > .54) & (z < .80))
     for k in range(4): b.mark('hole', lambda x, y, z, k=k: poly(x - .345 + .06 * k, y + 1.02 + .115 * k, [(-.115, -.022), (.105, -.050), (.115, -.022), (-.105, .014)], .012), lambda x, y, z: (z > .85) & (y < -.85) & (y > -1.6) & (x > .06))      # gills over the engine
-    L = b.line; L(lambda x, y, z: np.maximum(poly(y, z, [(.70, .150), (.86, .52), (.80, .790), (.30, 1.40), (-.35, 1.40), (-.50, .860), (-.47, .45), (-.30, .150)], .07), .16 - x), lambda x, y, z: (z > .165) & (y < .95) & (y > -.62) & (x > .13) & (SCREEN(x, y, z) > -.006))      # the door, up into the roof
+    L = b.line; L(DOOR, lambda x, y, z: (z > .165) & (y < .95) & (y > -.62) & (x > .13) & (SCREEN(x, y, z) > -.006))      # the door, up into the roof
     L(lambda x, y, z: x - .515 * (1 + .05 * y) + .10 * step(1.6, 2.0, y), lambda x, y, z: (z > .36) & (y > 1.0) & (y < 2.06) & (x > .3) & (x < .62)); L(lambda x, y, z: y + .66 - .30 * (x / .9) ** 2, lambda x, y, z: (z > .55) & (y < -.30) & (y > -.85) & (x > .13))
     return b.done()
 
@@ -123,8 +126,8 @@ W4 = ('FL', 'FR', 'RL', 'RR')
 NODES = ['body', 'bumper_F', 'bumper_R', 'door_FL', 'door_FR', 'mirror_L', 'mirror_R', 'wing', 'fan', 'wobble_sock', 'glass', 'lamps', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
 EXTRAS, SKIN = ('none',), ('body', 'door_FL', 'door_FR', 'glass')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
-SHARE = {'_lod1': dict(body=26, bumper_F=1.2, bumper_R=1.2, door_FL=3.6, door_FR=3.6, mirror_L=.6, mirror_R=.6, wing=4, fan=2.4, wobble_sock=.6, glass=2.0, lamps=5, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),
-         '_lod2': dict(body=30, bumper_F=1.0, bumper_R=1.0, door_FL=3.6, door_FR=3.6, mirror_L=.5, mirror_R=.5, wing=3, fan=1.8, wobble_sock=.4, glass=1.8, lamps=4, interior=4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, **_four(wheel=4.4, caliper=.15))}
+SHARE = {'_lod1': dict(body=26, bumper_F=1.2, bumper_R=1.2, door_FL=4.2, door_FR=4.2, mirror_L=.6, mirror_R=.6, wing=4, fan=2.4, wobble_sock=.6, glass=2.0, lamps=5, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),
+         '_lod2': dict(body=30, bumper_F=1.0, bumper_R=1.0, door_FL=4.2, door_FR=4.2, mirror_L=.5, mirror_R=.5, wing=3, fan=1.8, wobble_sock=.4, glass=1.8, lamps=4, interior=4, steering_wheel=.8, hands=.15, needle_rpm=.05, needle_speed=.05, underbody=5, crew_driver=3.6, **_four(wheel=4.4, caliper=.15))}
 
 
 if __name__ == '__main__': make(HERE, body, bits)
