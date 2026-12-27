@@ -48,6 +48,7 @@ const carSound: Record<CarId, CarSound> = {
   teatime: { cabinHz: 1700, cabinTail: 0.74, tail: 1.02, body: 1, outsideHz: 6000, free: true, lever: 1.05 },
   twostep: { cabinHz: 1900, cabinTail: 0.6, tail: 0.9, body: 1, outsideHz: 7000, free: true, ground: 1.35 },
   halfstep: { cabinHz: 7000, cabinTail: .92, tail: .98, body: .96, outsideHz: 8900, free: true, ground: 1.2 },
+  quickmarch: { cabinHz: 1560, cabinTail: .56, tail: .9, body: 1.06, outsideHz: 7220, free: true, ground: 1.29 },
   midge: { cabinHz: 2600, cabinTail: 0.7, tail: 0.95, body: 1, outsideHz: 9000, free: true, ground: 1.2, fans: [690, 1.043, 0.05] },
   gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
   peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },

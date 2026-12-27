@@ -41,6 +41,7 @@ export const LINES: Record<PrivateCar, Line> = {
   teatime: { years: [2003, 2010], price: 6800, dear: 1.1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
   twostep: { years: [2021, 2024], price: 17500, dear: 1.5, kg: 2260, kw: 300, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
   halfstep: { years: [2012, 2020], price: 100, dear: 0.21, kg: 625, kw: 13, shift: 0, grade: 0, often: .71, pod: 'lamp_pod', last: FLOOR, said: '6.1 kWh. Charges by the kitchen window.' },
+  quickmarch: { years: [2020, 2023], price: 14500, dear: 1.31, kg: 2445, kw: 560, shift: .085, grade: 2, often: .33, pod: 'lamp_pod', said: '93.4 kWh. Needs the whole length of the drive.' },
   dado: { years: [1987, 1993], price: 5400, dear: 0.85, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
   tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },

@@ -130,7 +130,9 @@ type Changes = {
     /** Cut drive at the road speed quoted for the reduction, even when the wheels can turn faster downhill. */
     governed?: boolean;
     /** Seconds of full current, rest needed to recover, and the fractions of torque and power available continuously. */
-    surge?: { seconds: number; recovery: number; torque: number; power: number };
+    surge?: { seconds: number; recovery: number; torque: number; power: number; launch?: boolean };
+    /** Extra reduction on the rear motor, and change points as fractions of top speed. */
+    rearBox?: { low: number; up: number; down: number };
     /** A simulated change under power. Early, off or late. */
     steps?: -1 | 0 | 1;
   };
@@ -641,6 +643,26 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 4.56, lock: .607, counter: [0, .5, .63, .77], yawHelp: [0, 4.7, 5.6, 6.9] },
     driver: { throttleGain: .462, braking: .655 },
     real: { tyres: { loadSensitivity: .17 }, drive: {} },
+  },
+  quickmarch: {
+    chassis: {
+      mass: 2225, front: .49, cg: .389, belly: .141, yawInertia: 4120, pitchInertia: 3890, rollInertia: 1010,
+      spring: 68700, compression: 5590, rebound: 7840, antiRollFront: 17300, antiRollRear: 14900, bump: .114, droop: .134,
+      bumpRate: 382000, highSpeed: 1.82, fastCompression: 23200, peakLoad: 88500, drag: .384, downforce: .684,
+    },
+    drive: {
+      idle: 0, launch: 0, resume: 15600, shiftUp: 15100, shiftDown: 0, shiftTime: .052,
+      speeds: [51, 63, 107, 148, 186, 223, 254],
+      torque: [1164, 1164, 1164, 1164, 1164, 1164, 974, 824, 709, 594, 506, 440, 380, 325, 281, 240, 205, 158],
+      turboShare: 0, engineBrake: 0, rearShare: .559, centreLock: 12, axleLock: 17, inertia: 5.85, brake: 33600,
+      frontBias: .57, handbrake: 17700, tc: [Infinity, 1.015, .954, .87], tcCut: 1.8,
+    },
+    electric: { coast: 1640, charge: 8250, chargePower: 260000, fade: 1.19, ease: .205, quick: 41, eager: .56,
+      surge: { seconds: 2.5, recovery: 12, torque: .83, power: 460/560, launch: true }, rearBox: { low: 1.91, up: .308, down: .223 } },
+    tyres: { traction: 1.185, maxSpin: 263, frontGrip: .991, rearGrip: 1.045 },
+    steering: { rate: 3.66, lock: .52 },
+    driver: { throttleGain: .394, braking: .637 },
+    real: { tyres: { loadSensitivity: .19 }, drive: {} },
   },
   // Three that have nothing to do with rallying. The option "Real cars" means nothing to them.
   // Electric, tiny, and heavier than it looks: two motors with a thousand horses between them, and fans that press it down with more than its own weight.

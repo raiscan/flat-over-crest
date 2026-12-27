@@ -15,6 +15,11 @@ const coast: Controls = { steer:0, throttle:0, brake:0, handbrake:0, shiftUp:fal
  * does not change while drawing it. A motor with a single reduction has just one slope. */
 export function gears(t: Tuning) {
   const { drive:d } = t, ends = t.electric ? [d.speeds[6]] : d.speeds.slice(1), points: number[][] = [];
+  const box = t.electric?.rearBox;
+  if (box) {
+    const rpm = d.limit*box.up, up = box.up*d.speeds[6];
+    return [[0,0],[up,rpm*box.low],[up,rpm],[d.speeds[6],d.limit]];
+  }
   let start = 0;
   for (const end of ends) {
     const rpm = Math.max(t.electric ? 0 : d.idle,d.limit*start/end);
