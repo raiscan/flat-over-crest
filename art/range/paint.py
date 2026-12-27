@@ -47,7 +47,11 @@ d.text((245, 785), car['name'], font=clocks.font('FiraSansCondensed-ExtraBoldIta
 for i, colour in enumerate(['#0d0d0e', '#e8dab6', '#ec4321', '#f27018', '#eeeee8', '#5c5c60', '#1c1c1e', '#289646']):
     d.rectangle((i * 64, 960, i * 64 + 63, 1023), fill=colour)
 d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
-d.text((896, 888), car['maker'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 74), fill='#fcefe1', anchor='mm')
+# The old six-letter marks run right to the edge of the hub. Leave the ends of longer ones clear of the curve.
+hub = clocks.font('FiraSansCondensed-ExtraBoldItalic', 74)
+if len(car['maker']) > 6:
+    hub = clocks.font('FiraSansCondensed-ExtraBoldItalic', min(74, int(74 * 220 / hub.getlength(car['maker']))))
+d.text((896, 888), car['maker'], font=hub, fill='#fcefe1', anchor='mm')
 # The enamel on the dealer's wall, with a little paint to spare at the edges.
 special = car.get('open', False)
 if special:
@@ -282,6 +286,26 @@ else:
         lettering(plan(-1.682, 0), 'NORRBO', 147, slate, bold, Image.Transpose.ROTATE_270)
         lettering(plan(-1.844, 0), 'T U R B O', 69, slate, italic, Image.Transpose.ROTATE_270)
         lettering(plan(2.039, 0), 'BOXROOM', 113, slate, bold, Image.Transpose.ROTATE_90)
+
+    if car['id'] == 'luggage':
+        blue = '#113372'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            # Five reeds, getting taller as they go back along the wing.
+            for j in range(5):
+                z = .579 + j * .147
+                m.polygon([pixel(door(v, h)) for v, h in [(z, .219), (z + .088, .219), (z + .655, .746 + j * .031), (z + .604, .746 + j * .031)]], fill=2 if j % 2 else 1)
+            ribbon(door, [(-2.28, .381), (.53, .381), (1.198, .881), (2.281, .881)], .082, 1)
+            ribbon(door, [(-2.28, .267), (.53, .267), (1.234, .776), (2.281, .776)], .021, 2)
+            roundel('door_' + name, door(-.319, .497), .189 * .216, .18 * .216)
+            lettering(door(.469, .55), 'FIVE', 143, ivory, italic, rim=7, outside=blue)
+            lettering(door(.482, .439), 'P L U S   O N E', 31, ivory, bold, rim=2, outside=blue)
+            lettering(door(-1.911, .497), 'TRUNK', 48, ivory, italic, rim=4, outside=blue)
+            lettering(door(1.769, .731), 'Hollbach', 66, ivory, bold, rim=5, outside=blue)
+        for j in range(5):
+            ribbon(plan, [(-2.297, -.614 + j * .059), (2.274, .371 + j * .062)], .038, j % 2 + 1)
+        roundel('roof', plan(.613, 0), .189 * .331, .196 * .331, -1.570796)
+        lettering(plan(-1.643, 0), 'HOLLBACH', 179, ivory, bold, Image.Transpose.ROTATE_270, 12, blue)
+        lettering(plan(1.258, 0), 'TRUNK', 134, ivory, italic, Image.Transpose.ROTATE_90, 8, blue)
 
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
