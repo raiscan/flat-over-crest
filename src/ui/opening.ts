@@ -29,18 +29,18 @@ const marks = {
 type Pen = CanvasRenderingContext2D;
 const tau = Math.PI*2;
 
-// A moving brass rim and a still enamel centre. The two layers are painted once, at twice print size.
-function sheet(width: number, height: number) {
-  const c = document.createElement('canvas'); c.width = 2*width; c.height = 2*height;
-  const pen = c.getContext('2d')!; pen.scale(2,2); return pen;
+// A moving brass rim and a still enamel centre. The two layers are painted once. For recording there are two samples on each axis.
+function sheet(width: number, height: number, samples: number) {
+  const c = document.createElement('canvas'); c.width = samples*width; c.height = samples*height;
+  const pen = c.getContext('2d')!; pen.scale(samples,samples); return pen;
 }
 function alloy(c: Pen, y: number, h: number) {
   const g = c.createLinearGradient(0,y,0,y+h);
   g.addColorStop(0,'#fff9dc'); g.addColorStop(.39,'#ffdb82'); g.addColorStop(.56,'#c18a45');
   g.addColorStop(.9,'#ffda84'); g.addColorStop(1,'#ffe7ad'); return g;
 }
-function gear() {
-  const c = sheet(128,128); c.translate(64,64);
+function gear(samples: number) {
+  const c = sheet(128,128,samples); c.translate(64,64);
   c.beginPath();
   for (let i=0; i<22; i++) for (const [j,r] of [[-.5,53],[-.29,53],[-.19,61],[.19,61],[.29,53]]) {
     const a = tau*(i+j)/22; c.lineTo(r*Math.cos(a),r*Math.sin(a));
@@ -50,8 +50,8 @@ function gear() {
   c.beginPath(); c.arc(0,0,50,0,tau); c.stroke();
   return c.canvas;
 }
-function impression(card: Card) {
-  const m = MAKERS.find(m => 'House '+m.name === card.name), c = sheet(1220,202);
+function impression(card: Card, samples: number) {
+  const m = MAKERS.find(m => 'House '+m.name === card.name), c = sheet(1220,202,samples);
   const name = card.name.toUpperCase(), club = card.sign === 'club';
   const font = club ? '600 48px "FOC Cond"' : '700 59px "FOC Cond"';
   c.font = font; c.letterSpacing = club ? '2px' : '3px';
@@ -78,8 +78,8 @@ function impression(card: Card) {
   return { card, print:c.canvas, reach:width+213 };
 }
 
-export function titles(cards: Card[] = cast) {
-  const rim = gear(), prints = cards.map(impression);
+export function titles(cards: Card[] = cast, samples = 2) {
+  const rim = gear(samples), prints = cards.map(card => impression(card,samples));
   return (c: Pen, t: number) => {
     for (let i=0; i<prints.length; i++) {
       const {card, print, reach} = prints[i];

@@ -1,6 +1,6 @@
 /**
  * The finished game, in two shapes:  bun tools/build.ts [--web] [--offline]   (both by default, into dist/)   --plain: code with its names, for tools/load.ts --profile
- *   dist/web/       index.html + app.js + data.js + assets/  for any web server or a hosted page
+ *   dist/web/       index.html + app.js + opening.js + data.js + assets/  for any web server or a hosted page
  *   dist/offline/   a folder to double-click: "Flat Over Crest.html" + files/ ; the same again as a .zip
  * With ffmpeg the build checks the co-driver's recordings and keeps a single copy of calls that several stages use.
  * Models are squeezed (src/gfx/geo.ts); they, and whatever small things are always wanted together, travel in text packs, large pictures alone; fonts sit in data.js, notes about sources become CREDITS.txt.
@@ -17,7 +17,7 @@ import { factsOf } from '../src/shared/places.ts';
 import { calls } from './recordings.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
-import { bundle, ROOT, workerScript } from './bundle.ts';
+import { gameScripts, ROOT, workerScript } from './bundle.ts';
 import { lighter, lightModel, several } from './lighter.ts';
 
 const args = process.argv.slice(2), both = !args.includes('--web') && !args.includes('--offline'), web = both || args.includes('--web'), offline = both || args.includes('--offline');
@@ -116,7 +116,7 @@ const texts: Record<string, string> = Object.fromEntries(Object.entries(packs).m
 console.log(`${Object.keys(texts).length} packs, ${mb(after)} of text: models (${mb(before)} before) and ${Object.values(where).filter(p => p.endsWith('.txt')).length - shapes.size} other files; ${Object.keys(books).length} books, ${mb(Object.values(books).reduce((a, b) => a + b.length, 0))}, with ${Object.keys(parts).length} pictures and recordings`);
 
 const fonts = Object.fromEntries(all.filter(f => f.endsWith('.woff2')).map(f => [f, b64(readFileSync(join(A, f)))])), files = loose.filter(f => !where[f]);
-const app = await bundle('src/play.ts', { minify: !args.includes('--plain'), format: 'iife' }), js = (v: unknown) => JSON.stringify(v).replaceAll('</', '<\\/');
+const { app, opening } = await gameScripts('src/play.ts', !args.includes('--plain')), js = (v: unknown) => JSON.stringify(v).replaceAll('</', '<\\/');
 // The pictures may finish in any order, including on a warm cache.
 const ordered = (o: object) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 const data = `globalThis.__PACKS__=${js(where)};globalThis.__PARTS__=${js(parts)};globalThis.__TWINS__=${js(ordered(twins))};globalThis.__FOLDS__=${js(ordered(light.folds))};globalThis.__FILES__=${js(fonts)};\n${await workerScript(true)}`;
@@ -129,7 +129,7 @@ const credits = readFileSync(join(ROOT, 'docs/CREDITS.txt'), 'utf8');
 
 if (web) {
   const W = join(D, 'web'); rmSync(W, { recursive: true, force: true }); let size = 0, count = 0; const add = (n: number) => { size += n; count++; };
-  add(put(join(W, 'index.html'), swap(page, '<script src="./data.js"></script>\n<script src="./app.js"></script>'))); add(put(join(W, 'data.js'), `globalThis.__PRINTS__=${js(prints)};${data}`)); add(put(join(W, 'app.js'), app)); add(put(join(W, 'CREDITS.txt'), credits));
+  add(put(join(W, 'index.html'), swap(page, '<script src="./data.js"></script>\n<script src="./app.js"></script>'))); add(put(join(W, 'data.js'), `globalThis.__PRINTS__=${js(prints)};${data}`)); add(put(join(W, 'app.js'), app)); add(put(join(W, 'opening.js'), opening)); add(put(join(W, 'CREDITS.txt'), credits));
   for (const [f, t] of [...Object.entries(texts), ...Object.entries(books)]) add(put(join(W, 'assets', f), t));
   for (const f of files) add(put(join(W, 'assets', f), read(f)));
   console.log(`dist/web: ${count} files, ${mb(size)}; app.js ${mb(app.length)}, data.js ${mb(data.length)}`); if (count > MOST || size > WHOLE) { console.error(`too much for a hosted page: ${count} files, at most ${MOST}; ${size} bytes, at most ${WHOLE}`); process.exitCode = 1; }
@@ -137,7 +137,7 @@ if (web) {
 if (offline) {
   const O = join(D, 'offline', 'Flat Over Crest'); rmSync(join(D, 'offline'), { recursive: true, force: true }); let size = 0, count = 0; const add = (n: number) => { size += n; count++; };
   const script = (path: string, value: string) => add(put(join(O, 'files', path + '.js'), `(globalThis.__FILES__??={})[${JSON.stringify(path)}]=${JSON.stringify(value)};`));
-  add(put(join(O, 'Flat Over Crest.html'), swap(page, '<script>globalThis.__DATA__="files/";</script>\n<script src="files/data.js"></script>\n<script src="files/app.js"></script>'))); add(put(join(O, 'files/data.js'), data)); add(put(join(O, 'files/app.js'), app)); add(put(join(O, 'Credits.txt'), credits));
+  add(put(join(O, 'Flat Over Crest.html'), swap(page, '<script>globalThis.__DATA__="files/";</script>\n<script src="files/data.js"></script>\n<script src="files/app.js"></script>'))); add(put(join(O, 'files/data.js'), data)); add(put(join(O, 'files/app.js'), app)); add(put(join(O, 'files/opening.js'), opening)); add(put(join(O, 'Credits.txt'), credits));
   add(put(join(O, 'Read me.txt'), readFileSync(join(ROOT, 'docs/READ-ME.txt'), 'utf8')));
   for (const [f, t] of Object.entries(texts)) script(f, '=' + t); for (const [f, b] of Object.entries(books)) script(f, b64(b));
   for (const f of files) script(f, f.endsWith('.json') ? '=' + readFileSync(join(A, f), 'utf8') : b64(read(f)));
