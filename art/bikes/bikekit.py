@@ -1,18 +1,19 @@
 """What the motorbikes in clay share, on top of ../rx_clay/claykit.py: the steering geometry, wire and cast wheels, tyres, forks, shocks, chains, finned cylinders, pipes, tanks and seats, bars, lamps, and a rider of one size for all.
 Metres; x right, y nose, z up, origin on the ground in the middle of the wheelbase. A part is called node/material: the node is what will move by itself (wheel_F, slider, steer, swing, wheel_R, chain ...)."""
-import os, sys, time
+import json, os, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..', 'rx_clay'))
 from claykit import *
 
 V = lambda *a: np.array(a, float)
+FACTS = {}                                                                  # what figures.py wants to know about the machine that is being built
 rad = np.radians
 
 
 class Geo:
     """where the wheels and the steering axis are. rake: degrees from upright; off: how far the front axle lies ahead of the steering axis; lead: how far it lies ahead of the fork legs"""
     def __init__(s, wb, rf, rr, rake, off, lead=0.0):
-        a = rad(rake); s.W = wb / 2; s.A = V(0, s.W, rf); s.B = V(0, -s.W, rr); s.d = V(0, -np.sin(a), np.cos(a)); s.n = V(0, np.cos(a), np.sin(a)); s.off, s.lead, s.rake = off, lead, a; s.trail = (rf * np.sin(a) - off) / np.cos(a)
+        a = rad(rake); s.W = wb / 2; s.A = V(0, s.W, rf); s.B = V(0, -s.W, rr); s.d = V(0, -np.sin(a), np.cos(a)); s.n = V(0, np.cos(a), np.sin(a)); s.off, s.lead, s.rake = off, lead, a; s.trail = (rf * np.sin(a) - off) / np.cos(a); FACTS.update(wheelbase=wb, radius=rf, rear=rr, rake=float(a), trail=float(s.trail))
     def axis(s, l, fwd=0.0): return s.A - s.n * (s.off - fwd) + s.d * l     # a place on the steering axis, l up from the axle
     def leg(s, l, x=0.0, fwd=0.0): return s.A - s.n * (s.lead - fwd) + s.d * l + V(x, 0, 0)
 
@@ -38,7 +39,7 @@ class Bike:
             node = key.split('/')[0]; b = Body(lambda x, y, z: F(x, y, z) + thick, box, h); [b.mark('hole', c) for c in holes]; m = b.done().get('paint')
             if m: s.P.setdefault(node + '/' + inside, []).append((m[0], m[1][:, ::-1], -m[2]))
     def save(s, name=None):
-        os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % (name or s.name), s.P); A = np.concatenate([m[0] for k, v in s.P.items() if not k.startswith('rider') for m in v])
+        os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % (name or s.name), s.P); A = np.concatenate([m[0] for k, v in s.P.items() if not k.startswith('rider') for m in v]); FACTS.update(size=[float(q) for q in np.ptp(A, 0)[:2]] + [float(A[:, 2].max())]); json.dump(FACTS, open(HERE + '/work/%s.facts.json' % (name or s.name), 'w'))
         print('%s: %.2f long, %.2f wide, %.2f high, y %.2f to %.2f, lowest %.3f; %d triangles; %.0f s' % (name or s.name, *np.ptp(A, 0)[[1, 0]], A[:, 2].max(), A[:, 1].min(), A[:, 1].max(), A[:, 2].min(), sum(len(m[1]) for k, v in s.P.items() if not k.startswith('rider') for m in v), time.time() - s.t))
 
 
@@ -64,13 +65,6 @@ def box_bar(way, a, b, r=.005, up=(1, 0, 0)):
     way = np.array(way, float); m = len(way); a, b = (np.broadcast_to(np.asarray(v, float), (m,)) for v in (a, b)); t = unit_rows(np.gradient(way, axis=0)); u = unit(up); R = []
     for p, d, q, w in zip(way, t, a, b): n = unit(np.cross(d, u)); k = unit(np.cross(n, d)); R.append([p + n * i + k * j for i, j in rrect(q, w, min(r, q * .9, w * .9), 4)])
     return rings(R, caps=True)
-def shell(f, thick, *cuts):
-    """a thin skin instead of a full body; what lies in one of the cuts is open"""
-    def g(x, y, z):
-        v = f(x, y, z); v = meet(v, -(v + thick), .003)
-        for c in cuts: v = meet(v, -c(x, y, z), .004)
-        return v
-    return g
 def bead(F, P, r, lift=0.0, n=None, segs=8): W = stick(F, P if n is None else flow(P, n), lift); return hose(W, r, segs)      # a seam or a rib laid on a skin
 def welds(way, at, r, wire=.0016):
     """thin beads round a pipe, at parts 0..1 of its length"""
@@ -260,7 +254,6 @@ def strip(way, wide, crown, thick=.0022, n=9, lip=0.0, power=2.0):
 def round_way(c, r, a0, a1, n=30): a = rad(np.linspace(a0, a1, n)); return np.stack([0 * a, c[1] + r * np.cos(a), c[2] + r * np.sin(a)], 1)      # degrees, 0 ahead, 90 above
 def ends(n, f=.12, least=.35): s = np.linspace(0, 1, n); return least + (1 - least) * np.sqrt(np.clip(np.minimum(s, 1 - s) / f, 0, 1) * (2 - np.clip(np.minimum(s, 1 - s) / f, 0, 1)))      # both ends of a sheet round
 def skid(add, way, wide, crown=0.0, key='frame/alu', thick=.004): add(key, strip([(0, *p) for p in bent([(0, *p) for p in way], .06, 6)[:, 1:]], wide, crown, thick))      # a plate under the engine, along (y, z)
-def sheet(pts, thick, x, key=None, bevel=.002, lean=0.0): c = np.cos(lean); return slab(pts, thick, frame((x, 0, 0), (0, 1, 0), (0, 0, 1)), bevel)      # a flat plate standing along the bike, outline in (y, z)
 
 
 def visor(rows, thick=.0035, n=25, power=2.2):
@@ -301,7 +294,7 @@ def joint(a, b, l1, l2, towards):
     a, b = V(*a), V(*b); d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .999); u = unit(d); k = (l1 * l1 - l2 * l2 + L * L) / (2 * L); h = np.sqrt(max(0, l1 * l1 - k * k)); t = V(*towards); t = t - (t @ u) * u; return a + u * k + unit(t) * h, a + u * L
 def rider(add, hip, hand, foot, lean=20, chin=0, h=.013, knees=(.35, 1, .45), elbows=(.7, -.3, -.7), toe=-8, node='rider', apart=.085):
     """hip: middle between the hip joints; hand, foot: right grip and right peg; lean: of the back, in degrees forwards; chin: how far the head is lifted against the back"""
-    hip, hand, foot = V(*hip), V(*hand), V(*foot); q = rad(lean); up = V(0, np.sin(q), np.cos(q)); neck = hip + up * SPINE; sh = neck + V(.185, .005, -.005); hj = hip + V(apart, 0, 0); ank = foot + V(.005, -.035, .085); kn, ank = joint(hj, ank, THIGH, SHIN, knees); el, wr = joint(sh, hand, ARM, FORE, elbows); p = rad(toe); tip = ank + V(.012, .165 * np.cos(p) * 1.0, -.062 + .165 * np.sin(p)); heel = ank + V(0, -.045, -.055); c = rad(lean * .35 - chin); hu = V(0, np.sin(c), np.cos(c)); hf = V(0, np.cos(c), -np.sin(c)); head = neck + up * .070 + hu * .120 + hf * .025
+    hip, hand, foot = V(*hip), V(*hand), V(*foot); q = rad(lean); up = V(0, np.sin(q), np.cos(q)); neck = hip + up * SPINE; sh = neck + V(.185, .005, -.005); hj = hip + V(apart, 0, 0); ank = foot + V(.005, -.035, .085); kn, ank = joint(hj, ank, THIGH, SHIN, knees); el, wr = joint(sh, hand, ARM, FORE, elbows); p = rad(toe); tip = ank + V(.012, .165 * np.cos(p) * 1.0, -.062 + .165 * np.sin(p)); heel = ank + V(0, -.045, -.055); c = rad(lean * .35 - chin); hu = V(0, np.sin(c), np.cos(c)); hf = V(0, np.cos(c), -np.sin(c)); head = neck + up * .070 + hu * .120 + hf * .025; node == 'rider' and FACTS.update(hip=hip.tolist(), hand=hand.tolist(), foot=foot.tolist(), eye=(head + hf * .10 + hu * .02).tolist())
     def limb(a, b, ra, rb):
         d = b - a; L = d @ d
         def f(x, y, z): px, py, pz = x - a[0], y - a[1], z - a[2]; t = np.clip((px * d[0] + py * d[1] + pz * d[2]) / L, 0, 1); return np.sqrt((px - d[0] * t) ** 2 + (py - d[1] * t) ** 2 + (pz - d[2] * t) ** 2) - ra - (rb - ra) * t
