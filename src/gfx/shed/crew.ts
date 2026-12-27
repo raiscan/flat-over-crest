@@ -74,8 +74,8 @@ export class Figure {
   private readonly chest = place(); private readonly head = place();
   private readonly arms = [new Limb(), new Limb()]; private readonly legs = [new Limb(), new Limb()];
   private readonly hips: Quat = [0, 0, 0, 1];
-  private readonly twirl: Quat = [0, 0, 0, 1]; private air = 0;
-  private parked = false; private inside = false;
+  private readonly twirl: Quat = [0, 0, 0, 1]; private air = 0; private trail = 0;
+  private parked = false; private inside = false; private onPegs = false;
   yaw = 0; pitch = 0; roll = 0; // hips, as on the machine
   lean = 0; bank = 0; twist = 0; // forward, left, left
   look = 0; nod = 0; // left, down
@@ -92,7 +92,7 @@ export class Figure {
   /** Start afresh each picture. Put the hips nine centimetres above the cushion. */
   seated(x: number, y: number, z: number) {
     set(this.chest.at, x, y, z);
-    this.air = 0; this.twirl[3] = 1;
+    this.air = this.trail = 0; this.twirl[3] = 1; this.onPegs = false;
     this.yaw = this.pitch = this.roll = this.lean = this.bank = this.twist = this.look = this.nod = 0;
     for (let s = -1; s <= 1; s += 2) {
       this.hand(s, x + s * .19, y + .32, z - .47).elbow(s, s * .32, -1, .42);
@@ -104,6 +104,7 @@ export class Figure {
   /** The point is still the seated hip. Stand and wheelie run to one. Hang is signed, positive to the right. */
   pegs(x: number, y: number, z: number, stand = 0, hang = 0, wheelie = 0) {
     this.seated(x + .13 * hang, y + .227 * stand, z - .068 * stand + .032 * wheelie);
+    this.onPegs = true;
     this.lean = .31 + .2 * stand - .19 * wheelie; this.bank = -.17 * hang; this.twist = -.09 * hang;
     for (let s = -1; s <= 1; s += 2) {
       this.hand(s, x + s * .342, y + .245, z - .566).elbow(s, s * .82, -.62, .47);
@@ -135,7 +136,8 @@ export class Figure {
   /** Zero on the saddle, one trailing behind the bars by both hands. */
   hanging(amount: number) {
     const a = saturate(amount), o = this.chest.at;
-    o[1] += .345 * a; o[2] += .435 * a; this.lean = lerp(this.lean, 1.36, a);
+    this.trail = .435 * a;
+    o[1] += .345 * a; o[2] += this.trail; this.lean = lerp(this.lean, 1.36, a);
     for (let i = 0; i < 2; i++) {
       const s = i ? 1 : -1, leg = this.legs[i];
       blend(leg.want, a, o[0] + s * .247, o[1] + .092 + .07 * s, o[2] + .889);
@@ -154,14 +156,14 @@ export class Figure {
     const beat = (clamp(k, .657, .835) - .7) * 18 * Math.PI, step = side * sin(beat), spring = arc(k, .43, .546);
     const lift = 1 - (1 - saturate(k / .188)) ** 2, drop = saturate((k - .24) / .19) ** 2;
     const hop = arc(k, .837, .992), board = smoothstep(.848, .978, k);
-    const high = lerp(lerp(o[1], 1.87, lift), .097, drop) + spring * .253;
+    const high = lerp(lerp(o[1], 1.87, lift), .102, drop) + spring * .253;
     const x = o[0] + side * (1.2 * smoothstep(0, .26, k) - .34 * run) * (1 - board);
     const y = lerp(lerp(high, .851 + .045 * step * step, rise), o[1], board) + .56 * hop;
     const z = o[2] - 1.8 * (1 - (1 - saturate(k / .392)) ** 2) + 2.62 * smoothstep(.41, .709, k) - .82 * smoothstep(.698, .964, k);
     set(o, x, y, z);
 
     // A windmill, a forward roll, or a pirouette. All three land sitting up, on the well padded bit.
-    this.air = free;
+    this.air = free; this.trail = 0;
     const spin = 2 * Math.PI * smoothstep(.067, .39, k);
     if (spin > 0 && spin < 2 * Math.PI) angles(this.twirl, kind === 2 ? spin * side : 0, kind === 1 ? -spin : 0, 0);
     const shake = arc(k, .522, .67), thump = arc(k, .404, .491);
@@ -183,7 +185,9 @@ export class Figure {
 
       // Feet ahead on the slide. Take two very high steps, then throw the far boot over the saddle.
       const stride = .319 * s * side * cos(beat), over = s !== side, mount = smoothstep(.827, .912, k);
-      const floor = lerp(.161 + spring * .203, .049 + .435 * Math.max(0, swing), rise);
+      // The boot is cut for a raked shin. A flat shoe needs the heel to lift as the toes trail behind.
+      const heel = this.onPegs ? .016 + .16 * Math.abs(stride) : .101 + .25 * stride;
+      const floor = lerp(.161 + spring * .203, heel + .435 * Math.max(0, swing), rise);
       const spread = lerp(lerp(.788, .305, reach), .153, rise), foot = lerp(y - .442 - flap, floor, reach);
       const across = lerp(spread, over ? .625 : .314, mount), below = lerp(foot, y - (over ? .21 : .74), mount);
       blend(leg.want, off * (1 - smoothstep(.915, 1, k)), x + s * across, below,
@@ -201,6 +205,18 @@ export class Figure {
     const lean = this.lean + .004 * brake + .009 * breathe, bank = this.bank + .004 * side;
     angles(this.hips, this.yaw, this.pitch, this.roll);
     angles(chest.q, this.twist, -lean, bank); turn(chest.q, this.hips, chest.q);
+    if (this.trail) {
+      // The farther grip limits how far back the rider can fly when the bars turn under them.
+      let pull = 0;
+      for (let i = 0; i < 2; i++) {
+        const arm = this.arms[i], a = arm.top.at, b = arm.want;
+        offset(a, o, chest.q, i ? .19 : -.19, .45, 0);
+        const x = b[0] - a[0], y = b[1] - a[1], reach = sqrt(Math.max(0, (UPPER + LOWER) ** 2 - x * x - y * y));
+        pull = Math.max(pull, a[2] - b[2] - reach);
+      }
+      pull = Math.min(this.trail, pull);
+      o[2] -= pull; this.legs[0].want[2] -= pull; this.legs[1].want[2] -= pull;
+    }
     offset(head.at, o, chest.q, 0, .64, -.032);
     const corner = m ? ride * clamp(m.car.wheels[0].steer * .76, -.34, .34) : 0;
     angles(head.q, this.look + corner, lean * .84 - this.nod - .004 * brake, -.55 * bank + .002 * side); turn(head.q, chest.q, head.q);
