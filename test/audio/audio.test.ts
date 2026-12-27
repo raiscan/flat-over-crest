@@ -48,7 +48,7 @@ describe('audio assets', () => {
       expect(await file.exists(), name).toBe(true);
       bytes += file.size;
     }
-    expect(bytes).toBeLessThanOrEqual(2_600_000 + 225_000 * CARS.length);
+    expect(bytes).toBeLessThanOrEqual(2_600_000 + 225_000 * new Set(CARS.map(fallbackBank)).size);
   });
 
   test('every co-driver has the same recordings, says hello and is not heavier than the others', () => {

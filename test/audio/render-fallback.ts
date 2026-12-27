@@ -2,7 +2,7 @@
 import { CAR_SPEC, CARS } from '../../src/contracts';
 import { engineVoices, makeModel } from '../../src/audio/engine-model';
 import { MOTORS_APART } from '../../src/audio/motor-model';
-import { fallbackBank, fallbackBrap, fallbackRpms, fallbackDuration, fallbackLead, fallbackLift, fallbackStride } from '../../src/audio/engine';
+import { recorded, fallbackBank, fallbackBrap, fallbackRpms, fallbackDuration, fallbackLead, fallbackLift, fallbackStride } from '../../src/audio/engine';
 
 const rate = 32000;
 const length = Math.round(rate * fallbackStride);
@@ -24,7 +24,7 @@ async function encode(name: string, pcm: Float32Array<ArrayBuffer>, channels: nu
 }
 
 const only = process.argv.slice(2);
-for (const car of CARS) if (!only.length || only.includes(car)) {
+for (const car of CARS) if (recorded(car) === car && (!only.length || only.includes(car))) {
   const rpms = fallbackRpms(car), voice = engineVoices[car], { electric } = CAR_SPEC[car];
   // the hum does not climb with the revs: it has a slot of its own
   const running = voice.electric ? { ...voice, electric: { ...voice.electric, hum: [220, 330, 0] as [number, number, number] } } : voice;

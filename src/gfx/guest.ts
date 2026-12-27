@@ -32,14 +32,14 @@ export class Guest {
     if (turn !== this.turn) { m.dispose(); return; }
     this.car.adopt(m); this.look = key;
   }
-  attach() { const { r, car } = this; r.things.push(car); if (!r.veils.includes(car.glass)) { r.veils.push(car.glass); r.veils.sort((a, b) => a.order - b.order); } }
+  attach() { const { r, car } = this; if (r.things.includes(car)) return; r.things.push(car); if (!r.veils.includes(car.glass)) { r.veils.push(car.glass); r.veils.sort((a, b) => a.order - b.order); } }
 
   /** no other car in this picture */
   hide() { this.on = false; }
-  update(scene: SceneFrame) {
+  update(scene: SceneFrame, o = scene.rival) {
     // it did not come over the line, or our own car went and took along what this one had borrowed
     if (this.wanted && !this.here && !this.coming && performance.now() > this.again) this.load(this.wanted).catch(e => console.warn('The other car has not come yet', e));
-    const o = scene.rival; this.on = !!o && this.here; if (o?.jumped) this.car.reset();
+    this.on = !!o && this.here; if (o?.jumped) this.car.reset();
     const f = this.scene ??= { ...scene }; Object.assign(f, scene, { car: this.on ? o!.car : null, tyres: o?.tyres ?? 'gravel', ringed: !!o?.ringed, ghost: null, lights: o?.lights ?? scene.lights, events: o?.events ?? [], doors: false });
     this.car.rain = this.r.air.rain; this.car.update(f);
   }

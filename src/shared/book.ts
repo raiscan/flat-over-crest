@@ -1,6 +1,6 @@
 /**
  * Pictures that are always wanted together, as the pages of one animated WebP: any viewer leafs through them. As text in a pack they would weigh a quarter more, and one by one each would cost a round trip.
- * A page holds the very same picture data as the file it was made of; the build knows from where to where each page goes (`__PARTS__`). Recordings that belong together stand one after the other in one MP3 the same way.
+ * A page holds the very same picture data as the file it was made of; the build knows from where to where each page goes (`__PARTS__`). Recordings that belong together stand one after the other in one MP3 the same way, and so do JPEGs in one JPEG.
  */
 const ascii = (s: string) => [...s].map(c => c.charCodeAt(0)), u24 = (n: number) => [n & 255, n >> 8 & 255, n >> 16 & 255], u32 = (n: number) => [...u24(n), n >>> 24], name = (b: Uint8Array, at: number) => String.fromCharCode(b[at], b[at + 1], b[at + 2], b[at + 3]);
 const join = (parts: (Uint8Array | number[])[]): Uint8Array<ArrayBuffer> => { const out = new Uint8Array(parts.reduce((a, p) => a + p.length, 0)); let at = 0; for (const p of parts) { out.set(p, at); at += p.length; } return out; };

@@ -1,4 +1,4 @@
-import type { Ground, SceneFrame, StageData, VehicleState } from '../../contracts.ts';
+import type { Ground, PlaceId, SceneFrame, StageData, VehicleState } from '../../contracts.ts';
 import { Fallen } from '../fallen.ts';
 import { FarPeak } from '../far-peak.ts';
 import { Petals } from '../fx/petals.ts';
@@ -15,7 +15,7 @@ const LOOSE = 0.08, PER_METRE = 64;
 /** What only Hanamori has: its houses, gates and lanterns, the petals in the air, on the ground and behind the car, and the white mountain. */
 export class Spring implements Extra {
   private things: Things; private petals: Petals; private wake: Specks; private peak: FarPeak; private fallen: Fallen | null = null; private ground: Ground | null = null; private owe = 0; readonly veils: Veil[]; /** the bell of the shrine */ loud = 0; private bell: [number, number] | null = null;
-  constructor(private r: Renderer) { this.things = new Things(r); this.petals = new Petals(r); this.wake = new Specks(r); this.wake.order = 42; this.peak = new FarPeak(r); this.veils = [this.things.lanterns, this.petals, this.wake]; }
+  constructor(private r: Renderer, from?: PlaceId) { this.things = new Things(r, from); this.petals = new Petals(r); this.wake = new Specks(r); this.wake.order = 42; this.peak = new FarPeak(r); this.veils = [this.things.lanterns, this.petals, this.wake]; }
   async load(stage: StageData, ground: Ground) {
     const holy = stage.props.find(p => p.type === 'own:shrine'); this.bell = holy ? [holy.x, holy.z] : null; this.ground = ground; this.wake.pool.clear(); this.peak.load(stage, ground); const wind = this.r.air.wind;
     const trees = this.r.flora!.groups.filter(q => q.kind.entry.bloom).map(q => ({ radius: q.kind.radius, data: q.data, count: q.count })), fallen = this.fallen = new Fallen(this.r.g, stage, trees, [wind * 4, wind * 3]);

@@ -33,7 +33,7 @@ for (const p of PLACES) { const here = new Set(kindsOf(p)); for (const [n, f] of
 const woods = new Map<string, string>(); for (const [at, files] of Map.groupBy([...shapes.keys()].filter(f => /^(plants|rocks)\//.test(f)), f => [...stands.get(f) ?? []].join('-'))) for (const f of files) woods.set(f, `plants/${at && files.reduce((a, f) => a + shapes.get(f)!.length, 0) >= 180e3 ? at : 'models'}.txt`);
 for (const f of [...shapes.keys()].sort()) (packs[where[f] = woods.get(f) ?? packOf(f)] ??= {})[f] = shapes.get(f)!;
 // A hosted page may have MOST files and weigh WHOLE bytes and no more, and each file costs a round trip. A large JPEG travels as it is, because as text it would weigh a quarter more: how large it has to be depends on how many files there are, so that some room (ROOM) stays for what is still to come.
-// Things that are always wanted together travel together, pictures as the pages of one WebP, recordings as one MP3, the rest as text, which such pages send compressed: the two halves of a car; the pictures of one surface, plant, rock, animal or sky (the smallest plants all in one);
+// Things that are always wanted together travel together, pictures as the pages of one WebP, JPEGs as one JPEG, recordings as one MP3, the rest as text, which such pages send compressed: the two halves of a car; the pictures of one surface, plant, rock, animal or sky (the smallest plants all in one);
 // what one co-driver calls at TOUR places in a row; how all of them greet, and what each has recorded; the small photographs of a list. What is there twice is there once; small pictures that the same cars have in common travel together
 const MOST = 512, ROOM = 480, WHOLE = 256 * 2 ** 20, TOUR = 4, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const first = new Map<string, string>(); for (const f of all) if (/\.(webp|jpg|png)$/.test(f)) {
@@ -52,10 +52,10 @@ const ride = (f: string, large: number): string | null => {
   if (!SET.test(f) || !/^(ground|plants|rocks|animals|sky)\//.test(f)) return null; const set = f.replace(SET, ''); return set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';
 };
 const loose = all.filter(f => !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f]), start = new Set(Object.values(where)); let seats = new Map<string, string>(), large = 40e3;
-/** several pictures of a pack become the pages of a book, several recordings one after the other one file; a single picture travels as it is */
+/** several pictures of a pack become the pages of a book, several recordings or JPEGs one after the other one file; a single picture travels as it is */
 const sorted = (seats: Map<string, string>) => {
-  const groups = Map.groupBy(seats.keys(), f => seats.get(f)!); for (const [pack, files] of groups) for (const [kind, end] of [['.webp', '.book.webp'], ['.mp3', '.mp3']] as const) {
-    const same = files.filter(f => f.endsWith(kind)); if (same.length > 1) for (const f of same) seats.set(f, pack.replace(/\.txt$/, end)); else if (kind === '.webp' && same.length && read(same[0]).length >= 12e3) seats.delete(same[0]);
+  const groups = Map.groupBy(seats.keys(), f => seats.get(f)!); for (const [pack, files] of groups) for (const [kind, end] of [['.webp', '.book.webp'], ['.mp3', '.mp3'], ['.jpg', '.jpg']] as const) {
+    const same = files.filter(f => f.endsWith(kind)); if (same.length > 1) for (const f of same) seats.set(f, pack.replace(/\.txt$/, end)); else if (kind === '.webp' && same.length && read(same[0]).length >= 12e3 || kind === '.jpg' && same.length === 1 && files.length === 1 && !packs[pack]) seats.delete(same[0]);
   } return seats;
 };
 for (; ; large += 20e3) { seats = sorted(new Map(loose.flatMap(f => { const p = ride(f, large); return p ? [[f, p] as const] : []; }))); if (4 + loose.length - seats.size + new Set([...start, ...seats.values()]).size <= ROOM || large > 1e6) break; }

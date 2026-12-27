@@ -5,6 +5,8 @@ import { dcos, dsin } from './dmath.ts';
 
 /** How gravel stands in the mask of the ground: nothing grows, and this much "stone", less than bare rock has. Canopy says whether it is paved. Read by coastWeights (src/gfx/place/coast.ts) and by ground.ts */
 export const YARD = 0.30;
+/** on a circuit: as much canopy over such gravel says that a bridge of planks lies there */
+export const PLANKS = 0.36;
 /** gravel round a house, in the house's own frame: half as long as that, so far to the front and to the back */
 export interface Yard { x: number; z: number; yaw: number; long: number; front: number; back: number }
 /** gravel along a street, from the edge of the road outwards; `paved`: next to the road runs a footpath with a kerb */

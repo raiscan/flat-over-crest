@@ -1,13 +1,13 @@
 import type { StageSpec } from '../contracts.ts';
 import { Rng } from '../shared/rng.ts';
-import { clamp } from '../shared/mathx.ts';
+import { clamp, lerp, smoothstep } from '../shared/mathx.ts';
 import type { Branch, Plan } from './carve.ts';
 import { dcos, dsin } from './dmath.ts';
 import { panorama } from './coastroad.ts';
 import { findSights, wade } from './eldvik.ts';
 import { buildLand, landHeight, type Land } from './land.ts';
 import { LATER, PLACE, type Later } from './places.ts';
-import { buildTrack, judge, type Track } from './profile.ts';
+import { blur, buildTrack, judge, type Track } from './profile.ts';
 import { RUN_UP, searchRoute } from './route.ts';
 import { findBurns } from './water.ts';
 
@@ -27,6 +27,23 @@ function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
   const pools = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.water?.(spec, land, track) ?? [];
   const rng = new Rng(spec.seed, 4242), r = track.road, branches: Branch[] = [], laybys: Plan['laybys'] = [], P = PLACE[spec.place], used: number[] = pools.map(p => p.s), burns = findBurns(spec, land, track); if (P.fire) wade(land, track, burns);
   const drawn = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn, free = (s: number, gap: number) => used.every(u => Math.abs(u - s) > gap) && burns.every(b => Math.abs(b.s - s) > 45), want = P.like === 'col' ? 2 : Math.min(16, Math.round(r.length / 650));
+  const ring = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; if (ring) { // the longer way: it lies on the ground, and at both ends as high as the road
+    const { x, z, psi, count } = ring.joker(r), { from, to, half } = ring.plan.joker, y = new Float32Array(count), a = from + RUN_UP, b = to + RUN_UP, mid = a + (count >> 1) - RUN_UP;
+    for (let q = 0; q < count; q++) y[q] = lerp(lerp(r.y[a], r.y[b], q / (count - 1)), landHeight(land, x[q], z[q]), smoothstep(12, 60, Math.min(q, count - 1 - q))); for (let t = 0; t < 4; t++) { const ya = y[0], yb = y[count - 1]; blur(y, 7); y[0] = ya; y[count - 1] = yb; }
+    const i = clamp(mid + RUN_UP, 0, r.count - 1), m = count >> 1; let side = (x[m] - r.x[i]) * dcos(r.psi[i]) - (z[m] - r.z[i]) * dsin(r.psi[i]) < 0 ? -1 : 1, cross: Branch['cross'];
+    if (ring.plan.joker.through) { // it leaves on one side, crosses the road as high as that is, and comes back from the other
+      side = ring.plan.joker.out < 0 ? -1 : 1; let near = 1e9; cross = { s: 0, q: 0, back: -side }; for (let q = Math.round(count * 0.2); q < count * 0.8; q++) for (let s = from + 20; s < to - 20; s++) { const d = (r.x[s + RUN_UP] - x[q]) ** 2 + (r.z[s + RUN_UP] - z[q]) ** 2; if (d < near) { near = d; cross.s = s; cross.q = q; } }
+      for (let q = cross.q - 36; q <= cross.q + 36; q++) { let best = 1e9, n = 0; for (let k = cross.s + RUN_UP - 40; k <= cross.s + RUN_UP + 40; k++) { const d = (r.x[k] - x[q]) ** 2 + (r.z[k] - z[q]) ** 2; if (d < best) { best = d; n = k; } } const d = (x[q] - r.x[n]) * dcos(r.psi[n]) - (z[q] - r.z[n]) * dsin(r.psi[n]), e = d < 0 ? r.halfL[n] : r.halfR[n]; y[q] = lerp(y[q], r.y[n] + r.bank[n] * clamp(d, -e, e) - 0.055 * clamp(d / e, -1, 1) ** 2, smoothstep(e + 26, e + 2, Math.abs(d))); }
+    }
+    branches.push({ count, x, y, z, psi, half, s: from, side, to, ...cross && { cross } });
+    const { pond, floor } = ring.plan; if (floor) { const level = y[floor.at]; for (let q = Math.max(1, floor.at - floor.long - 22); q <= Math.min(count - 2, floor.at + floor.long + 22); q++) y[q] = lerp(y[q], level, smoothstep(floor.long + 22, floor.long + 2, Math.abs(q - floor.at))); }
+    if (pond) { // a hand deep on the lane, deeper beside it
+      const { at, long, wide, off, bridge } = pond, deck = y[at], level = bridge ? deck - 0.5 : deck, n = 13, px = new Float32Array(n), pz = new Float32Array(n), ph = new Float32Array(n); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+      for (let q = Math.max(0, at - long - 24); q <= Math.min(count - 1, at + long + 24); q++) y[q] = lerp(y[q], bridge ? deck : level - 0.13, smoothstep(long + 24, long + 2, Math.abs(q - at)));
+      for (let q = 0; q < n; q++) { const u = 2 * q / (n - 1) - 1, i = at + Math.round(u * (long - wide * 0.6)); px[q] = x[i] + dcos(psi[i]) * side * off; pz[q] = z[i] - dsin(psi[i]) * side * off; ph[q] = wide * (0.62 + 0.38 * (1 - u * u)); x0 = Math.min(x0, px[q]); x1 = Math.max(x1, px[q]); z0 = Math.min(z0, pz[q]); z1 = Math.max(z1, pz[q]); }
+      pools.push({ s: Math.round((from + to) / 2), side, ford: false, ...bridge && { shallow: true as const }, y: level, count: n, x: px, z: pz, half: ph, box: [x0, z0, x1, z1] });
+    }
+  }
   const calm = (s: number, w: number) => { for (let i = -w; i <= w; i += 3) if (Math.abs(r.k[clamp(s + RUN_UP + i, 0, r.count - 1)]) > 0.02) return false; return !track.jumps.some(j => Math.abs(j.s - s) < 70); };
   for (let t = 0; t < 220 && branches.length < want; t++) {
     const s = Math.round(rng.range(90, r.length - 120)), side = rng.chance(0.5) ? -1 : 1, i = s + RUN_UP; if (!free(s, 260) || !calm(s, 14) || drawn && !drawn.track(s)) continue;

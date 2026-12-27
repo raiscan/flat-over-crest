@@ -2,6 +2,7 @@
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { CarModel } from '../../src/gfx/carmodel.ts';
 import { Guest } from '../../src/gfx/guest.ts';
+import { World } from '../../src/gfx/world.ts';
 
 const model = (id: string, of: any = null): any => ({ id, of, gone: false, paint() {}, async dry() {}, dispose() { this.gone = true; }, twin() { return model(id, this); } });
 const car = (m: any): any => ({ model: m, adopt(n: any) { this.model?.dispose(); this.model = n; }, reset() {}, update(s: any) { this.drawn = s.car; } });
@@ -22,4 +23,13 @@ test('a car that does not come over the line is asked for again, but not all the
   g.again = 0; for (let i = 0; i < 5; i++) g.update(scene); await nap(); expect(load).toHaveBeenCalledTimes(2);
   load.mockImplementation(async () => model('tarn')); g.again = 0; g.update(scene); await nap(); expect(g.here).toBe(true);
   await g.load(null); g.again = 0; g.update(scene); await nap(); expect(load).toHaveBeenCalledTimes(3); expect(g.here).toBe(false);
+});
+
+test('somebody of the field whose car does not come leaves no gap: the others keep their own cars', async () => {
+  const fake = (name: string) => ({ name, look: '', here: false, async load(look: { id: string } | null) { this.here = false; this.look = look?.id ?? ''; if (look?.id === 'broken') throw new Error('no such file'); this.here = !!look; } });
+  const world = Object.assign(Object.create(World.prototype), { guests: ['a', 'b', 'c', 'd'].map(fake) }) as { guests: ReturnType<typeof fake>[]; rivals(looks: { id: string }[]): Promise<boolean[]> };
+  for (const cars of [['one', 'broken', 'three', 'four'], ['broken', 'two', 'broken', 'four'], ['one', 'two', 'three', 'four'], ['one', 'broken', 'three']]) {
+    const there = await world.rivals(cars.map(id => ({ id }))); expect(there).toEqual(cars.map(id => id !== 'broken'));
+    const racing = cars.filter((_, i) => there[i]); expect(world.guests.slice(0, racing.length).map(g => g.look)).toEqual(racing); for (const g of world.guests.slice(racing.length)) expect(g.here).toBe(false); // the first of those who race is shown by the first guest, and so on
+  }
 });

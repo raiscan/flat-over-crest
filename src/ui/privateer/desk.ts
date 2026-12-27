@@ -41,11 +41,16 @@ export class DeskPage implements Page {
     const short = (test ? cls.test : cls.entry) - book.money;
     if (short > 0) { // then a smaller one, if there is one that can be paid, and only then the van
       const why = `${pounds(short)} short for the ${test ? 'next test' : rally.name}`, can = CLASSES.slice(0, book.open).reverse().find(c => !book.bar('rally', levelFor(c).rally.id)), small = can && levelFor(can).rally;
-      return small ? { id: 'next', cls: 'big', k: small.name, note: `${why}. First prize here ${pounds(can.prizes[0]!)}`, ok: () => sh.go('events', small.id) } : frost(why);
+      return small ? { id: 'next', cls: 'big', k: small.name, note: `${why}. First prize here ${pounds(can.prizes[0]!)}`, ok: () => sh.go('calendar', small.id) } : this.meanwhile(why) ?? frost(why);
     }
     if (test) return { id: 'next', cls: 'big', k: `${cls.name} licence`, note: `${many(levelFor(cls).tests.filter(t => !book.has(t.id)).length, 'test')} to pass, ${pounds(cls.test)} each`.replace(/^./, c => c.toUpperCase()), ok: () => sh.go('events', test.id) };
+    const weeks = book.until(cls), then = `${rally.name} ${weeks === 1 ? 'next weekend' : `in ${many(weeks, 'week')}`}`; if (weeks) return this.meanwhile(then) ?? frost(then);
     const missing = checks(cls, m).filter(c => !c.ok && !c.unsure).length;
-    return { id: 'next', cls: 'big', k: rally.name, note: missing ? `The scrutineer will miss ${many(missing, 'thing')}` : `Entry ${pounds(cls.entry)}, first prize ${pounds(cls.prizes[0]!)}`, ok: () => sh.go('events', rally.id) };
+    return { id: 'next', cls: 'big', k: rally.name, note: missing ? `The scrutineer will miss ${many(missing, 'thing')}` : `Entry ${pounds(cls.entry)}, first prize ${pounds(book.prizes('rally', rally.id)[0]!)}`, ok: () => sh.go('calendar', rally.id) };
+  }
+  /** what can be driven this weekend while the rally one would like is not on, or too dear */
+  private meanwhile(why: string): Row | null {
+    const { sh, sh: { book } } = this, kind = (['cross', 'sprint'] as const).find(k => !book.bar(k, 'l')); return kind ? { id: 'next', cls: 'big', k: book.nameOf({ kind, id: 'l' }).replace(/^./, c => c.toUpperCase()), note: `${why}. First prize here ${pounds(book.prizes(kind, 'l')[0]!)}`, ok: () => sh.go('calendar', kind) } : null;
   }
   enter(): void {
     const { sh, sh: { book } } = this, m = book.motor, cls = CLASSES[book.open - 1]!, free = book.ads.filter(a => !a.gone), calls = book.motors.filter(x => book.callerFor(x)).length, known = m ? troubles(m).filter(f => m.known.includes(f)) : [];
@@ -53,7 +58,7 @@ export class DeskPage implements Page {
     this.rows.set([this.next(),
       { id: 'paper', k: 'The paper', note: `${capital(many(free.length, 'car'))} for sale${calls ? `, and ${many(calls, 'caller')} about yours` : ''}`, v: free.length ? `from ${pounds(Math.min(...free.map(a => a.ask)))}` : '', ok: () => (calls ? sh.go('garage', 'sell') : sh.go('paper')) },
       { id: 'garage', k: 'The garage', note: m ? `${nameOf(m.id)}, ${colourOf(m.paint)}. ${stateOf(m)}.` : 'Empty, apart from a bicycle', v: known.length ? pounds(known.reduce((s, f) => s + (ill(m!, f) >= TROUBLE ? book.price(m!, f) : 0), 0)) : '', ok: () => sh.go('garage') },
-      { id: 'events', k: 'What is on', note: `${cls.name}: ${levelFor(cls).tests.filter(t => book.has(t.id)).length} of 4 tests, ${Math.min(SIGNATURES, book.signatures(cls))} of ${SIGNATURES} rallies`, v: book.open < LEVELS.length ? '' : 'World class', ok: () => sh.go('events') },
+      { id: 'events', k: 'What is on', note: `${cls.name}: ${levelFor(cls).tests.filter(t => book.has(t.id)).length} of 4 tests, ${Math.min(SIGNATURES, book.signatures(cls))} of ${SIGNATURES} rallies`, v: book.open < LEVELS.length ? '' : 'World class', ok: () => sh.go('calendar') },
       { id: 'round', k: 'Ice-cream round', note: 'Mr Frost has a van and a bad back', v: `up to ${pounds(wage(CONES))}`, ok: () => sh.go('events', 'round') },
       { id: 'shelf', k: 'The mantelpiece', note: this.shelf(), ok: () => sh.go('shelf') },
       { id: 'bank', k: 'Bank statement', note: 'Reads like a diary', ok: () => sh.go('bank') },

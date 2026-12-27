@@ -8,7 +8,7 @@ export class El {
     return { contains: (c: string) => names().includes(c), add: (...c: string[]) => put([...new Set([...names(), ...c])]), remove: (...c: string[]) => put(names().filter(n => !c.includes(n))), toggle: (c: string, on = !names().includes(c)) => { put(names().filter(n => n !== c).concat(on ? [c] : [])); return on; } };
   }
   appendChild(k: El) { k.remove(); this.kids.push(k); k.parentNode = this; return k; }
-  append(...k: El[]) { for (const x of k) this.appendChild(x); } prepend(k: El) { this.appendChild(k); this.kids.unshift(this.kids.pop()!); }
+  append(...k: El[]) { for (const x of k) this.appendChild(x); } prepend(...k: El[]) { for (const x of k.reverse()) { this.appendChild(x); this.kids.unshift(this.kids.pop()!); } }
   scrollBy() {} scrollTo() {} get lastChild(): El | null { return this.kids.at(-1) ?? null; } replaceChildren(...k: El[]) { this.kids = []; this.append(...k); } replaceWith(k: El) { const p = this.parentNode!; k.remove(); p.kids[p.kids.indexOf(this)] = k; k.parentNode = p; this.parentNode = null; }
   removeChild(k: El) { this.kids = this.kids.filter(x => x !== k); k.parentNode = null; return k; }
   remove() { this.parentNode?.removeChild(this); }

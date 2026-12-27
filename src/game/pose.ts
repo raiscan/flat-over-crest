@@ -44,7 +44,7 @@ export function copyCar(out: VehicleState, from: VehicleState): void {
   for (const v of vectors) for (let i = 0; i < 3; i++) out[v][i] = from[v][i];
   for (let i = 0; i < 4; i++) out.quat[i] = from.quat[i];
   for (const key of values) out[key] = from[key];
-  out.gear = from.gear; out.limiter = from.limiter; out.shifting = from.shifting; out.upsideDown = from.upsideDown; out.blade = from.blade; out.fan = from.fan; out.power = from.power;
+  out.gear = from.gear; out.limiter = from.limiter; out.shifting = from.shifting; out.upsideDown = from.upsideDown; out.joker = from.joker; out.blade = from.blade; out.fan = from.fan; out.power = from.power;
   for (let i = 0; i < 4; i++) {
     const o = out.wheels[i], w = from.wheels[i];
     for (const key of wheelValues) o[key] = w[key];

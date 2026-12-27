@@ -82,7 +82,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   }
   list.sort((a, b) => b.score - a.score);
   for (const q of list) { if (jumps.length >= want) break; if (jumps.some(j => Math.abs(j.s + RUN_UP - q.i) < 380)) continue; jumps.push({ s: q.i - RUN_UP, size: jumps.length === 0 ? spec.leap ?? 1.12 : rng.range(0.62, 0.95) }); }
-  if (drawn) { jumps.push({ s: Math.round(drawn.bridge()), size: 1.15 }); for (const [s, half, high] of drawn.crests()) for (let i = Math.max(0, Math.ceil(s - half) + RUN_UP); i <= Math.min(n - 1, s + half + RUN_UP); i++) { const t = (i - RUN_UP - s) / half, q = 1 - t * t; y[i] += high * q * q; } }
+  if (drawn) { if (drawn.bridge) jumps.push({ s: Math.round(drawn.bridge()), size: 1.15 }); for (const [s, half, high] of drawn.crests()) for (let i = Math.max(0, Math.ceil(s - half) + RUN_UP); i <= Math.min(n - 1, s + half + RUN_UP); i++) { const t = (i - RUN_UP - s) / half, q = 1 - t * t; y[i] += high * q * q; } }
   const raise = new Float32Array(n); for (let i = 0; i < n; i++) raise[i] = 0.45 * (y[i] - ground[i]);
   blur(raise, 12);
   for (const j of jumps) {
@@ -104,6 +104,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
     halfL[i] = base + wide + slow + (kk > 0 ? inside : inside * 0.35); halfR[i] = base + wide - slow * 0.6 + (kk < 0 ? inside : inside * 0.35);
     bank[i] = clamp(kk * 2.6, -0.055, 0.055);
   }
+  const mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; if (mixed) for (let i = 0; i < n; i++) surface[i] = mixed.surface(i - RUN_UP) ?? P.surface;
   for (const a of [halfL, halfR, bank]) for (let r = 0; r < 3; r++) blur(a, drawn ? 11 : 5); for (const a of [halfL, halfR, bank]) close(a);
   return { road: { count: n, s0: line.s0, length: L, x: line.x, y: yy, z: line.z, psi: line.psi, k: line.k, grade, bank, halfL, halfR, surface }, speed, ground, jumps, route, raise };
 }

@@ -9,7 +9,7 @@ import { River } from './river.ts';
 import { Vapours } from './vapours.ts';
 
 /** how much ash comes down, and how many of its flakes still glow */
-const ASH: Partial<Record<LookId, [number, number]>> = { lava_dusk: [0.16, 0.10], lava_ash: [1, 0.08] };
+const ASH: Partial<Record<LookId, [number, number]>> = { lava_dusk: [0.16, 0.10], lava_ash: [1, 0.08], kettle_dusk: [0.14, 0.22] };
 
 /** Everything that glows, steams and falls on the volcanic island: the lava beside the road and its light, the mountain on the horizon, vents and geyser, the waterfall, the ash. */
 export function fireExtras(r: Renderer): Extra[] {

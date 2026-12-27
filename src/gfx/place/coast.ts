@@ -12,6 +12,9 @@ float bareRock = 0.0, bareSand = 0.0;
 #ifdef SMOOTH
 float bareYard = 0.0, barePath = 0.0;
 #define KERBED (1.0 - smoothstep(0.42, 0.58, canopy)) /* at a footpath the tar ends in a straight line */
+#ifdef MIXED
+float bareEarth = 0.0; // a circuit: here the road itself is earth
+#endif
 #else
 #define KERBED 1.0
 #endif
@@ -33,6 +36,9 @@ void coastWeights(inout float w[LAYERS], inout float puddle, float d, float e, f
   w[3] += w[7]; w[7] = 0.0;
   bareYard = off * (1.0 - smoothstep(0.10, 0.36, growth + (n2 - 0.5) * 0.10)) * smoothstep(0.11, 0.25, rocky + (n2 - 0.5) * 0.10 + grain * 0.05) * (1.0 - smoothstep(0.44, 0.58, rocky)); barePath = bareYard * smoothstep(0.42, 0.58, canopy);
   for (int i = 0; i < 7; i++) w[i] *= 1.0 - bareYard; w[7] = bareYard - barePath; w[0] += barePath; bareRock *= 1.0 - bareYard; bareSand *= 1.0 - bareYard;
+#ifdef MIXED
+  bareEarth = road * smoothstep(0.11, 0.25, rocky + (n2 - 0.5) * 0.10 + grain * 0.05); w[0] *= 1.0 - bareEarth; w[1] *= 1.0 - bareEarth; w[3] *= 1.0 - bareEarth; w[7] += bareEarth;
+#endif
 #endif
   puddle = (wetMask - 0.75) * 4.0 - 4.0 * smoothstep(1.2, 0.5, up); // what lies under the sea is its bed: the water has a surface of its own
 }
@@ -41,12 +47,18 @@ void coastWeights(inout float w[LAYERS], inout float puddle, float d, float e, f
 void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3 N, float n1, float n2, float n3, float dist) {
   vec2 xz = world.xz;
   if (abs(d) < 99.0 && e < 0.1) {
+#ifdef MIXED
+    vec3 earth = c; float dull = r;
+#endif
     // polished where the wheels run; mended here and there with darker tar; crazed where the ground has given way
     float off = (abs(d) - 0.85) / 0.40, track = exp(-off * off); c *= 1.0 - 0.14 * track; r *= 1.0 - 0.08 * track;
     float mend = vnoise(xz * 0.23 + 17.0) + (n2 - 0.5) * 0.10, patched = smoothstep(0.700, 0.712, mend) * smoothstep(-0.4, -0.7, e), seam = smoothstep(0.018, 0.004, abs(mend - 0.706)) * smoothstep(-0.4, -0.7, e); c *= 1.0 - 0.34 * patched - 0.30 * seam; r = mix(r, 0.62, 0.6 * patched);
     float tired = smoothstep(0.52, 0.70, n1 * 0.55 + n2 * 0.45) * (1.0 - smoothstep(8.0, 26.0, dist)) * (1.0 - patched); if (tired > 0.01) tired *= 1.0 - smoothstep(0.010, 0.050 + dist * 0.003, crazed(xz * 2.7 + (vec2(n2, vnoise(xz * 11.0)) - 0.5) * 0.7)); c *= 1.0 - 0.40 * tired;
 #ifdef SMOOTH
     float px = max(0.02, dist * 0.0012), mid = (1.0 - smoothstep(0.05 - px * 0.5, 0.05 + px, abs(d))) * min(1.0, 0.10 / (px * 1.5)) * smoothstep(0.22, 0.42, n1 * 0.5 + n2 * 0.5); c = mix(c, vec3(0.62, 0.61, 0.57), mid * 0.85); r = mix(r, 0.45, mid);
+#endif
+#ifdef MIXED
+    c = mix(c, earth * mix(0.82, 1.10, vnoise(xz * 0.45 + 9.0)), bareEarth); r = mix(r, dull, bareEarth);
 #endif
     return;
   }
