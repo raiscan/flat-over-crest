@@ -2,7 +2,8 @@ import type { Vec3 } from '../../contracts.ts';
 import { fetchImage, shut, together } from '../../shared/files.ts';
 import { bring } from '../folded.ts';
 import type { Device } from '../gl.ts';
-import { loadGLB, uploadPart } from '../glb.ts';
+import { stand } from './stands.ts';
+import { loadGLB, mergeParts, uploadPart } from '../glb.ts';
 import { acting, finale } from './actor.ts';
 import { image, type Casting, type Sample } from './diecast.ts';
 import type { Seat } from './drive.ts';
@@ -12,13 +13,16 @@ import type { Land } from './work.ts';
 
 /** Keep the game's weights on the neck, head and ears. The lower lip is a separate
  * hinge for this close-up. Elsewhere these are painted figures, pinned at the feet. */
-export async function animal(g: Device, name: string, small: boolean): Promise<Casting> {
+export async function animal(g: Device, name: string, small: boolean, radius = 0, stop?: AbortSignal): Promise<Casting> {
   const base = 'animals/'+name;
   const [nodes,b,bumps] = await together([
     loadGLB(base+'.glb'),fetchImage(base+'_col.webp'),bring([base+'_nrm.jpg']),
   ],shut);
+  if (stop?.aborted) { b.close(); bumps.close(); throw stop.reason; }
   const p = nodes.find(n => n.name.endsWith(small?'/1':'/0'))!.parts[0];
-  const colour = p.color!, extra = new Uint8Array(colour.length);
+  const baseplate = radius ? stand(radius,small) : undefined;
+  const colour = p.color!, extra = new Uint8Array(colour.length+(baseplate?.extra.length ?? 0));
+  if (baseplate) extra.set(baseplate.extra,colour.length);
   const joint = (j:number) => name === 'sheep' && j <= 20 && (j <= 6 || j >= 9) ? j : 0;
   for (let i = 0; i < colour.length; i+=4) {
     const y = p.position[i*.75+1], z = p.position[i*.75+2];
@@ -29,7 +33,7 @@ export async function animal(g: Device, name: string, small: boolean): Promise<C
     }
   }
   const inside = bumps.make(g,{ levels:0,filter:'mip',aniso:4 })[0]; bumps.close();
-  return { solid:uploadPart(g,p,extra), paint:image(g,b), inside, pivots:Array.from({length:name === 'sheep'?21:1},(): Vec3=>[0,0,0]) };
+  return { solid:uploadPart(g,baseplate?mergeParts([p,baseplate.part]):p,extra), paint:image(g,b), inside, pivots:Array.from({length:name === 'sheep'?21:1},(): Vec3=>[0,0,0]) };
 }
 export const last: Sample = (t,_prev,p) => {
   if (t < 89.93) return false;

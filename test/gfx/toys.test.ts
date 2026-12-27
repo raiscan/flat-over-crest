@@ -5,8 +5,10 @@ import { drive, pip } from '../../src/gfx/opening/drive.ts';
 import { height } from '../../src/gfx/atlas/relief.ts';
 import { traffic } from '../../src/gfx/opening/traffic.ts';
 import { Axles } from '../../src/gfx/opening/road.ts';
-import { cars } from '../../src/gfx/opening/calls.ts';
-import { feet } from '../../src/gfx/opening/flock.ts';
+import { cars, callTime } from '../../src/gfx/opening/calls.ts';
+import { programme } from '../../src/gfx/opening/works/index.ts';
+import { beasts } from '../../src/gfx/opening/stands.ts';
+import { feet, flock, sleigh } from '../../src/gfx/opening/flock.ts';
 import { Pose } from '../../src/gfx/opening/motion.ts';
 import { buildWorks } from '../../src/gfx/opening/works.ts';
 import { lamp } from '../../src/gfx/opening/works/lamp.ts';
@@ -115,4 +117,45 @@ test('all seventeen closing drives stay on dry card and carry their own wheel ph
     }
   });
   expect(count).toBe(17);
+});
+
+test('every passenger has a pin in both moulds', () => {
+  const pins = [...flock,sleigh,...beasts.map(b=>[b.land,b.piece] as const)];
+  for (const small of [false,true]) {
+    for (const [land,works] of programme()) {
+      const seats = pins.filter(([on])=>on===land);
+      if (!seats.length) continue;
+      const { k } = buildWorks(works,small);
+      for (const [,piece] of seats) expect(k.names).toContain(piece);
+    }
+  }
+});
+
+test('the Twostep rides up with the first crest and leaves without a step', () => {
+  const { k,motion } = buildWorks(programme('jarvi').get('jarvi')!,false);
+  const seat = motion.pair(k.names.indexOf('crest 0'));
+  const jump = cars('jarvi',()=>seat).get('twostep')!.roles[0];
+  const poses = Array.from({length:14},()=>new Pose()), at = poses.map((): Vec3=>[0,0,0]);
+  const height = (t:number, prev:0|1)=>{
+    expect(jump(54+t,prev,poses,at)).toBe(true);
+    return poses[0].row[7];
+  };
+  motion.at(3.43,3.17);
+  expect(height(3.43,0)-height(3.17,1)).toBeCloseTo(seat[0].row[7]-seat[1].row[7],5);
+  motion.at(3.64,3.639);
+  expect(Math.abs(height(3.64,0)-height(3.639,1))).toBeLessThan(.002);
+  expect(height(4.605,0)).toBeGreaterThan(1.1);
+});
+
+test('the live cast shares six cars without losing a role or replacing a close-up', () => {
+  const seat = () => [new Pose(),new Pose()] as const;
+  const all = cars(undefined,seat), live = cars(undefined,seat,true);
+  const roles = (cast:typeof all) => [...cast.values()].reduce((n,c)=>n+c.roles.length,0);
+  expect(all.size).toBe(18); expect(live.size).toBe(6);
+  expect(roles(live)).toBe(roles(all));
+  for (const job of live.values()) {
+    expect(job.number).toBe(all.get(job.id)!.number);
+    expect(callTime[job.id]).toBeDefined();
+  }
+  expect([...cars('sakura',seat,true).keys()]).toEqual(['fubuki','oni','citizen','baram']);
 });

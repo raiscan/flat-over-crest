@@ -189,15 +189,22 @@ function mould(g: Device, nodes: Node[], table: Record<string,Material>, pivots:
   }
   return parts.length ? uploadPart(g,mergeParts(parts),new Uint8Array(ids)) : undefined;
 }
-export async function diecast(g: Device, id: CarId, number: number, small: boolean): Promise<Casting> {
+async function cabinPrint(path: string) {
+  const src = await fetchImage(path);
+  try { return await createImageBitmap(src,{resizeWidth:512,resizeHeight:512,resizeQuality:'medium'}); }
+  finally { src.close(); }
+}
+
+export async function diecast(g: Device, id: CarId, number: number, small: boolean, stop?: AbortSignal): Promise<Casting> {
   const dir = 'car/'+id+'/', tex = dir+'tex/';
   const [nodes,table,mask,decals,digits,plates,cabin] = await together([
     loadGLB(dir+(small?'car_lod2.glb':'car_lod1.glb')),fetchJSON<Record<string,Material>>(tex+'materials.json'),
     fetchImage(tex+'livery_mask.png'),fetchImage(tex+'livery_decals.webp'),fetchImage(tex+'digits.png'),
-    fetchJSON<Plate[]>(tex+'number.json'),fetchImage(tex+'interior_col.webp'),
+    fetchJSON<Plate[]>(tex+'number.json'),cabinPrint(tex+'interior_col.webp'),
   ],shut);
+  if (stop?.aborted) { mask.close(); decals.close(); digits.close(); cabin.close(); throw stop.reason; }
   const pivots = moving.map((): Vec3 => [0,0,0]);
   const paint = print(g,id,number,small?512:1024,mask,decals,digits,plates);
-  const inside = image(g,await createImageBitmap(cabin,{resizeWidth:512,resizeHeight:512,resizeQuality:'medium'})); cabin.close();
+  const inside = image(g,cabin);
   return { solid:mould(g,nodes,table,pivots,false)!, glass:mould(g,nodes,table,pivots,true), paint, inside, pivots };
 }
