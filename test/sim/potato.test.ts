@@ -37,3 +37,19 @@ test('a held button bounces repeatedly, a tap at the start waits for the flag, a
   v.place(0); expect(v.state.shed).toEqual([1, 0, 0, 0]);
   run(v, 180, gas(), news); expect(hops(news)).toHaveLength(3);
 });
+
+test('the gap between first and second is wide enough to keep pulling on the flat', () => {
+  for (const surface of [Surface.Tarmac, Surface.Gravel, Surface.Snow]) {
+    const v = fixture(surface).vehicle('potato'), news: SimEvent[] = [];
+    run(v, 102, gas(0)); run(v, 540, gas(), news);
+    expect(v.state.speed).toBeGreaterThan(24);
+    expect(news.filter(e => e.type === 'shift' && e.to < e.from)).toHaveLength(0);
+  }
+});
+
+test('the cushions float at the surface until the tow back to shore', () => {
+  const v = fixture(Surface.DeepWater).vehicle('potato');
+  run(v, 92, gas(0));
+  expect(v.state.pos[1]).toBeLessThan(-.3);
+  expect(v.state.pos[1]).toBeGreaterThan(-.5);
+});
