@@ -1,6 +1,18 @@
 import { expect, test } from 'bun:test';
 import { makePack, openPack } from '../../src/shared/letters.ts';
-import { arrange } from '../../tools/books.ts';
+import { CO_DRIVERS } from '../../src/contracts.ts';
+import { arrange, wardrobe } from '../../tools/books.ts';
+
+test('all the shapes and colours of a reader come in one of four extra packs', () => {
+  const books = new Set<string>();
+  for (const id of CO_DRIVERS.slice(1)) {
+    const base = 'onesies/' + id, pack = wardrobe(base + '.json'); books.add(pack);
+    for (const lod of ['', '_lod1', '_lod2']) expect(wardrobe(base + lod + '.glb')).toBe(pack);
+  }
+  expect(books.size).toBe(4);
+  expect(() => wardrobe('onesies/rory.glb')).toThrow();
+  expect(() => wardrobe('onesies/grandad.glb')).toThrow();
+});
 
 function car(bytes: number) {
   const body = 'car/a/model.txt', full = 'car/a/full.txt', shape = 'car/a/car.glb', proxy = 'car/a/car_proxy.glb';

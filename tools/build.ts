@@ -15,7 +15,7 @@ import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts'
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
 import { calls } from './recordings.ts';
-import { arrange } from './books.ts';
+import { arrange, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
@@ -50,11 +50,6 @@ const places = (f: string) => [...stands.get(f) ?? []].join('-');
 
 // models: plants and rocks by the places they stand in, two packs per car (what the garage shows at once, and the full shape), one per file of roadside things and animals
 // Keep neighbouring choices in one small pack. The ordinary garage never asks for any of these.
-const wardrobe = (f: string) => {
-  const i = CO_DRIVERS.findIndex(id => f.startsWith('onesies/' + id + '.') || f.startsWith('onesies/' + id + '_'));
-  if (i < 1) throw Error('Unknown suit ' + f);
-  return 'onesies/' + Math.floor((i - 1) / 4) + '.txt';
-};
 const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, f.endsWith('/car.glb') ? '/full.txt' : '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
 const packs: Record<string, Record<string, string | Uint8Array>> = {}, where: Record<string, string> = {}; let before = 0;
 const shapes = new Map<string, Uint8Array>(); await several(all.filter(f => f.endsWith('.glb')).map(f => async () => { const raw = readFileSync(join(A, f)); before += raw.length; shapes.set(f, await lightModel(f, raw)); }));
