@@ -1,0 +1,37 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { close, open, type El } from './page.ts';
+import { INSTRUMENTS, type Settings } from '../../src/contracts.ts';
+import { Records } from '../../src/game/records.ts';
+import type { Ctx } from '../../src/ui/core.ts';
+import { OptionsScreen } from '../../src/ui/menus.ts';
+
+beforeAll(open); afterAll(close);
+
+test('older settings follow the car and the two choices come back independently', () => {
+  let saved = '{"units":"kmh","real":true}';
+  const records = new Records(() => ({ getItem: (key: string) => key.endsWith('.settings') ? saved : null, setItem: (_: string, value: string) => { saved = value; } }) as Storage);
+  const s = records.settings();
+  expect([s.instruments, s.satnav, s.units, s.real]).toEqual(['car', 'car', 'kmh', true]);
+  records.saveSettings({ ...s, instruments: 'farm', satnav: 'always' });
+  expect(records.settings()).toEqual({ ...s, instruments: 'farm', satnav: 'always' });
+  saved = '{"instruments":"toString","satnav":"sometimes"}';
+  expect(records.settings()).toEqual({ ...new Records(() => localStorage).settings(), instruments: 'car', satnav: 'car' });
+});
+
+test('the d-pad tries every set of clocks and leaves the other controls as they were', () => {
+  const s = new Records(() => localStorage).settings();
+  const ctx = { device: 'gamepad', signs: 'letters', settings: () => s, racing: () => false,
+    change: (edit: (s: Settings) => void) => edit(s), host: { sound() {}, privateer: { on: false }, purse: {} } } as unknown as Ctx;
+  const page = new OptionsScreen(ctx), el = page.el as unknown as El;
+  page.enter(); page.nav('tabR');
+  for (let i = 0; i < 7; i++) page.nav('down');
+  expect(el.querySelector('.is-focus')!.textContent).toContain('Instruments');
+  for (const choice of INSTRUMENTS.slice(1)) {
+    page.nav('right');
+    expect(s.instruments).toBe(choice);
+    expect(el.querySelector('.sample .foc-face')!.classList.contains(choice)).toBe(true);
+  }
+  page.nav('right'); page.nav('down'); page.nav('left');
+  expect([s.instruments, s.satnav, s.rumble]).toEqual(['car', 'never', true]);
+  page.nav('tabR'); expect(el.querySelector('.sample')!.hidden).toBe(true);
+});

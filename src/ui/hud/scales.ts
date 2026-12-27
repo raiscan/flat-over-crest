@@ -1,14 +1,14 @@
-import { CAR_SPEC, type CarId } from '../../contracts.ts';
+import { CAR_SPEC, type CarId, type Settings } from '../../contracts.ts';
 import { LINES, known } from '../../shared/privateer/cars.ts';
 
 export const FACES = {
   car: 'As in the car', chrome: 'Chrome and cream', twins: 'Twin clocks', square: 'Square eighties',
   digital: 'Digital eighties', sport: 'Nineties sport', tubes: 'Deep tubes', screen: 'Wide screen',
   works: 'Works car', farm: 'On the farm', plain: 'Plain',
-} as const;
+} as const satisfies Record<Settings['instruments'], string>;
 export type Choice = keyof typeof FACES;
 export type Face = Exclude<Choice, 'car'>;
-export const SATNAV = { car: 'As in the car', always: 'Always', never: 'Never' } as const;
+export const SATNAV = { car: 'As in the car', always: 'Always', never: 'Never' } as const satisfies Record<Settings['satnav'], string>;
 export type Satnav = keyof typeof SATNAV;
 
 // The year of the design, even if this particular one was still being made a decade later.
@@ -22,6 +22,8 @@ export function asBuilt(id: CarId): Face {
   const y = yearOf(id);
   return y < 1970 ? 'chrome' : y < 1980 ? 'twins' : y < 1990 ? 'square' : y < 2000 ? 'sport' : y < 2013 ? 'tubes' : 'screen';
 }
+
+export const chosen = (id: CarId, choice: Choice = 'car'): Face => choice === 'car' ? asBuilt(id) : choice;
 
 export interface Scale {
   /** Real units, including negative kW on the charge side. All graduations are evenly spaced. */

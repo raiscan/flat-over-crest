@@ -4,7 +4,7 @@
  * changed. Every block has a fixed size and `contain`, so a changed number never makes the browser lay out anything else.
  */
 
-import { CAR_SPEC, type CarId, type PaceNote } from '../contracts.ts';
+import { CAR_SPEC, type CarId, type PaceNote, type Settings } from '../contracts.ts';
 import type { HudFrame, RaceInfo, SplitEvent } from './types.ts';
 import { keyGlyph, padKey, type Ctx } from './core.ts';
 import { css } from './css.ts';
@@ -12,7 +12,7 @@ import { clear, h, toggle } from './dom.ts';
 import { placeWord, delta as fmtDelta, stageTime } from './format.ts';
 import { noteSign, noteTone, noteWords, icon, fanBlades } from './glyphs.ts';
 import { FACE_CSS, Instruments } from './hud/face.ts';
-import { asBuilt, powerScale, revScale, topOf } from './hud/scales.ts';
+import { chosen, type Choice, powerScale, revScale, topOf } from './hud/scales.ts';
 import { Profile } from './route.ts';
 
 export const HUD_CSS = FACE_CSS + css`
@@ -167,6 +167,7 @@ export class Hud {
   private car: CarId = 'vesper';
   private dials?: RaceInfo['dials'];
   private cabin = false;
+  private choice: Choice = 'car';
   // clock
   private tMain = document.createTextNode('0:00');
   private tTenth = document.createTextNode('.0');
@@ -248,6 +249,11 @@ export class Hud {
     this.hint.appendChild(document.createTextNode('Photo'));
   }
 
+  choose(settings: Settings): void {
+    this.setCar(settings.car);
+    this.setUnits(settings.units);
+    if (this.choice !== settings.instruments) { this.choice = settings.instruments; this.face = undefined; }
+  }
   setCar(car: CarId): void { if (car !== this.car) { this.car = car; this.face = undefined; } }
   setUnits(units: 'mph' | 'kmh'): void {
     if (units !== this.units) { this.units = units; this.face = undefined; this.lDist = -1; }
@@ -256,7 +262,7 @@ export class Hud {
   private fit(max = 0, red = 0): Instruments {
     const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
     const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || spec.limit - 600);
-    const face = new Instruments({ face: asBuilt(id), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: id === 'bull' ? 'HOURS' : 'TRIP' });
+    const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: id === 'bull' ? 'HOURS' : 'TRIP' });
     this.dash.replaceChildren(face.el);
     return this.face = face;
   }

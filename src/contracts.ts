@@ -537,6 +537,9 @@ export const RALLY_CARS: readonly RallyCar[] = CARS.filter((id): id is RallyCar 
 /** the cars players can see */
 export const GARAGE: readonly CarId[] = CARS.filter(id => !CAR_SPEC[id].soon);
 
+export const INSTRUMENTS = ['car', 'chrome', 'twins', 'square', 'digital', 'sport', 'tubes', 'screen', 'works', 'farm', 'plain'] as const;
+export const NAVIGATION = ['car', 'always', 'never'] as const;
+
 export interface Settings {
   quality: Quality;
   car: CarId;
@@ -559,6 +562,8 @@ export interface Settings {
   /** the menus read out what the player points at */
   aloud: boolean;
   units: 'mph' | 'kmh';
+  instruments: typeof INSTRUMENTS[number];
+  satnav: typeof NAVIGATION[number];
   camera: CameraMode;
   /** the player's start number, whichever car they take */
   number: number;
