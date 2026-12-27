@@ -1,7 +1,7 @@
 /** The Crest & District Advertiser: cars for sale, a ring in red pencil round the one that is being thought about, and its owner on the telephone. */
 import { lineOf } from '../../shared/privateer/cars.ts';
 import { FAULT, WEAR_WORD } from '../../shared/privateer/faults.ts';
-import { feelOf, ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
+import { mileage, feelOf, ill, nameOf, troubles } from '../../shared/privateer/motor.ts';
 import { colourOf } from '../../shared/privateer/paint.ts';
 import { lookFee, type Ad } from '../../shared/privateer/paper.ts';
 import { GROUP, groupOf } from '../../shared/privateer/parts.ts';
@@ -26,7 +26,7 @@ export class PaperPage implements Page {
   get deep(): boolean { return this.bid !== null || this.buttons.live; }
   private print(): void {
     const { book, ctx } = this.sh, top = this.sheet.scrollTop; clear(this.sheet); this.els = book.ads.map((ad, i) => {
-      const m = ad.motor, el = h('div', 'ad' + (ad.gone ? ' gone' : ''), h('h4', '', `${nameOf(m.id)}`), h('div', 'facts', `${m.year}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`), h('p', '', ad.lines.join(' ')), h('div', 'foot', h('span', '', ad.owner), h('b', '', pounds(ad.ask))), ad.gone ? h('div', 'stamp', ad.gone === 'sold' ? 'Sold' : 'Rang off') : null, ring(i % 4));
+      const m = ad.motor, el = h('div', 'ad' + (ad.gone ? ' gone' : ''), h('h4', '', `${nameOf(m.id)}`), h('div', 'facts', `${m.year}, ${colourOf(m.paint)}, ${mileage(m, ctx.settings().units)}`), h('p', '', ad.lines.join(' ')), h('div', 'foot', h('span', '', ad.owner), h('b', '', pounds(ad.ask))), ad.gone ? h('div', 'stamp', ad.gone === 'sold' ? 'Sold' : 'Rang off') : null, ring(i % 4));
       el.addEventListener('click', () => { if (this.index !== i) ctx.host.sound('move'); this.focus(i, false); }); return el;
     });
     add(this.sheet, [h('div', 'mast', h('small', '', `No. ${1186 + book.week}`), h('b', '', 'The Crest & District Advertiser'), h('small', '', 'Saturday, 20p')), h('div', 'news', book.news || NEWS[book.week % NEWS.length]!), h('div', 'ads', ...this.els),
@@ -34,7 +34,10 @@ export class PaperPage implements Page {
   }
   private focus(i: number, sound = true): void {
     const n = this.els.length; if (!n) return; i = Math.max(0, Math.min(n - 1, i)); if (i !== this.index) { this.bid = null; if (sound) this.sh.ctx.host.sound('move'); } this.index = i; this.els.forEach((e, k) => toggle(e, 'is-focus', k === i)); this.buttons.focus(false); this.write();
-    const el = this.els[i]!, box = this.sheet, top = el.offsetTop, low = top + el.offsetHeight; if (i < 2) box.scrollTop = 0; else if (top < box.scrollTop) box.scrollTop = top - 12; else if (low > box.scrollTop + box.clientHeight) box.scrollTop = i >= n - 2 ? box.scrollHeight : low - box.clientHeight + 12;
+    // The adverts are measured from the grid below the headline. Leave the parts box in view on the last row if it fits.
+    const el = this.els[i]!, box = this.sheet, top = (el.parentNode as HTMLElement).offsetTop + el.offsetTop;
+    const last = Math.floor(i / 2) === Math.floor((n - 1) / 2), want = i < 2 ? 0 : last ? box.scrollHeight : box.scrollTop;
+    box.scrollTop = Math.max(0, Math.min(top - 6, Math.max(want, top + el.offsetHeight + 6 - box.clientHeight)));
     clearTimeout(this.timer); this.timer = window.setTimeout(() => { const ad = this.ad; this.sh.show(ad && ad.gone !== 'sold' ? ad.motor : null); }, 380);
   }
   /** what is known about the car, and what can be done */

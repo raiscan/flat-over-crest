@@ -5,7 +5,7 @@ import { forSale, lineOf, type PrivateCar } from './cars.ts';
 import { makerOf, carsOf, type Maker } from './makers.ts';
 import { COLOURS, asSold, colourOf } from './paint.ts';
 import { canHave, FAULT, FAULTS, TROUBLE, type FaultId } from './faults.ts';
-import { NOW, newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
+import { NOW, mileage, newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
 import { GROUPS, type GroupId } from './parts.ts';
 
 export interface Ad {
@@ -72,6 +72,8 @@ export function printPaper(seed: number, week: number, reach: number): Ad[] {
     const more = stock.filter(id => !firstEdition.has(id));
     if (more.length) ads.push(advert(find(rng.pick(more), rng, rng.range(0.05, 0.8)), rng, rng.range(0.9, 1.35), taken));
   }
+  // Resolve the last two figures after the draw. Saved bids still refer to the same columns and prices.
+  for (const ad of ads) readClock(ad.motor, seed, week);
   return ads;
 }
 
@@ -110,7 +112,13 @@ export function caller(m: Motor, seed: number, week: number): Caller | null { co
 /** what the dealer in the village gives for it, now, without looking up */
 export function dealer(m: Motor): number { return bid(m, worth(m) * 0.7); }
 /** "1984 Wade Pip, brown, 78,000 miles" */
-export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`;
+export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${mileage(m)}`;
+
+function readClock(m: Motor, seed: number, week: number): void {
+  const n = hash32(seed ^ m.miles, week + seedFromText(m.id)) >>> 0;
+  m.miles += Math.floor(n % 90 / 9) * 10 + n % 9 + 1;
+  m.partMile = (n >>> 8) % 1609;
+}
 
 /** The forecourt gets its own draw. Looking in the paper, or buying another model, never changes a car here. */
 export interface Offer { motor: Motor; price: number; used: boolean; week: number; seed: number }
@@ -146,6 +154,7 @@ export function quote(id: PrivateCar, used: boolean, seed: number, week: number,
     else delete motor.ills[f];
   }
   const price = round(Math.max(1.15 * lineOf(id).price, 1.22 * worth({ ...motor, ills: {} })));
+  readClock(motor, seed, week);
   return { motor, price, used, week, seed };
 }
 

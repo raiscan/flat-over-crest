@@ -104,7 +104,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
       host.setSettings(next);
-      hud.setUnits(next.units); hud.setCar(next.car);
+      hud.choose(next);
     },
     toast(text) {
       toastEl.textContent = text;
@@ -131,7 +131,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const pad = new TouchPad(ctx, { pause: () => { if (screen === 'drive') { host.sound('select'); show('pause'); } } });
   const backdrop = new Backdrop();
   for (const el of [backdrop.el, backdrop.dip, hud.el, pad.el, layer, backdrop.line, toastEl]) root.appendChild(el);
-  hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car);
+  hud.choose(host.getSettings());
 
   // wanted is enough: the host lets a ghost drive as soon as there is a run to show
   const startStage = (spec: StageSpec) => {
@@ -179,7 +179,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'rxwc': return new RwcScreen(ctx, 'rxwc');
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
-      case 'options': return new OptionsScreen(ctx);
+      case 'options': return new OptionsScreen(ctx, () => ctx.racing() ? race?.dials : undefined);
       case 'howto': return new HowToScreen(ctx);
       case 'help': return new HelpScreen(ctx);
       case 'pad': return host.pad ? new PadScreen(ctx, host.pad) : null;
@@ -329,14 +329,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     indoors(on) { backdrop.indoors(on); },
     portrait(source, box) { ctx.portrait.take(source, box, lookOf(host.getSettings())); },
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
-    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car); hud.begin(info); },
+    stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info); },
 
     hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') hud.frame(frame); },
     split(event: SplitEvent) { hud.showSplit(event); },
     penalty(seconds, reason) { hud.showPenalty(seconds, reason); },
     replay(frame: ReplayFrame) { if (screen === 'replay') replayScreen?.frame(frame); },
 
-    settingsChanged() { hud.setUnits(host.getSettings().units); hud.setCar(host.getSettings().car); current?.enter?.(); },
+    settingsChanged() { hud.choose(host.getSettings()); current?.enter?.(); },
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
     twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
     toast: ctx.toast,

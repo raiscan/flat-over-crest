@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { Privateer, type Toll } from '../../src/game/privateer.ts';
 import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
 import { MAKERS, carsOf } from '../../src/shared/privateer/makers.ts';
-import { secret, troubles } from '../../src/shared/privateer/motor.ts';
+import { MILE, secret, troubles } from '../../src/shared/privateer/motor.ts';
 import { GROUPS } from '../../src/shared/privateer/parts.ts';
 import { printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
 
@@ -130,7 +130,7 @@ test('two windows keep the later sale and add just this road to the car that ran
   const { book: a, open } = saved({ motors: [{ id: 'vesper' }, { id: 'pip', miles: 12000 }], chosen: 1 });
   a.enter('test', 'l1'); a.drive();
   const b = open(); b.sell(b.motors[0]!);
-  const result = a.finish(run, { ...nothing, metres: 1609, ills: { tyres: 0.6 } });
+  const result = a.finish(run, { ...nothing, metres: MILE, ills: { tyres: 0.6 } });
   const c = open();
   expect(c.money).toBe(b.money); expect(c.week).toBe(4); expect(c.motors).toHaveLength(1);
   expect(result?.motor.id).toBe('pip'); expect(c.motor).toMatchObject({ id: 'pip', miles: 12001, ills: { tyres: 0.6 } });
@@ -142,7 +142,7 @@ test('a second entry for the same test is not the one that has gone home', () =>
   const { book: a, open } = saved({ motors: [{ id: 'pip' }] });
   a.enter('test', 'l1'); a.drive();
   const b = open(); b.retire(); b.enter('test', 'l1');
-  a.retire({ ...nothing, metres: 1609 });
+  a.retire({ ...nothing, metres: MILE });
   expect(open().money).toBe(b.money); expect(open().event?.id).toBe('l1'); expect(open().album.pip).toBe(0);
 });
 

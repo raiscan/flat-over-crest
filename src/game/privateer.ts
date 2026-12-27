@@ -9,7 +9,7 @@ import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../sha
 import { course, crossTable, due, meetingOf, richer, untilRally, weekendOf, type Meeting, type Weekend } from '../shared/privateer/calendar.ts';
 import { SILVER, readCabinet, region, score, type Cabinet, type Region, CLASSES, CONES, EXAM, PURIST, RIVALS, SIGNATURES, checks, classOf, delivered, levelFor, passMark, passed, roundOf, sprintOf, table, valueOf, wage, type Class, type Leaving, type Row, type Sprint } from '../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
-import { called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart, withoutPart, worth, type Motor } from '../shared/privateer/motor.ts';
+import { MILE, recordDrive, called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart, withoutPart, worth, type Motor } from '../shared/privateer/motor.ts';
 import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts';
 import { COVER, EXCESS, covered, quote, rebuilt, type Offer, REPLY, caller, dealer, haggle, look, lookFee, printPaper, printShelf, type Ad, type Answer, type Caller } from '../shared/privateer/paper.ts';
 import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../shared/privateer/parts.ts';
@@ -62,14 +62,14 @@ export interface PrivateerResults {
 /** how a race on a circuit has ended: everybody, the first one first */
 export interface Finish extends Leaving { table?: readonly { name: string; time: number; you: boolean }[] }
 /** what the drive has done, as src/sim/workshop.ts tells it */
-export interface Toll { ills: Ills; side: -1 | 1; metres: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
+export interface Toll { ills: Ills; side: -1 | 1; metres: number; seconds?: number; spilt: number; blame: Partial<Record<FaultId, Blame>> }
 
 /** what the paper says about winning, about trees, and about coming last; never the same two weeks running */
 const CHEERS = ['The marquee was too small for all of the relatives.', 'The cup is in the window of the bakery, behind the buns.', 'The brass band has learned a second song.', 'Hats were thrown. Two are still in the oak.'];
 const SPLINTERS = ['Found by the road: one wing mirror, some glass, and a great many apologies.', 'Farmer seeks owner of a bumper. The gate sends its regards.', 'The tree is doing well, thank you for asking.'];
 const PATIENCE = ['and got the longest applause.', 'and found the cake finished.', 'and turned the lights off.'];
 /** Mr Frost lends it, and says a short prayer */
-export const van = (): Motor => ({ id: 'dripper', year: 1979, miles: 121300, paint: { primary: '#fff0d8', secondary: PINK, accent: '#78cbbb' }, paid: 0, ills: { dampers: 0.2, engine: 0.15 }, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() });
+export const van = (): Motor => ({ id: 'dripper', year: 1979, miles: 121337, paint: { primary: '#fff0d8', secondary: PINK, accent: '#78cbbb' }, paid: 0, ills: { dampers: 0.2, engine: 0.15 }, known: [], side: 1, parts: {}, fitted: [], set: {}, fit: newFit() });
 
 const num = (x: unknown, lo: number, hi: number, or: number): number => (typeof x === 'number' && x >= lo && x <= hi ? x : or);
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
@@ -83,11 +83,15 @@ function readFit(f: Record<string, unknown>): Fit {
 /** a car from the store, or nothing */
 export function readMotor(x: unknown): Motor | null {
   const k = obj(x), { id } = k; if (!known(id)) return null; const { years } = lineOf(id), p = obj(k.paint), parts = obj(k.parts), ills = obj(k.ills), set = obj(k.set), f = obj(k.fit), year = Math.round(num(k.year, years[0], years[1], years[0]));
-  const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e6, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s)), set: {},
+  const m: Motor = { id, year, miles: Math.round(num(k.miles, 0, 1e7, 60000)), paid: Math.round(num(k.paid, 0, 1e6, 0)), ...(num(k.since, 1, 1e5, 0) && { since: Math.floor(k.since as number) }), side: k.side === -1 ? -1 : 1, ills: {}, known: [...new Set(list(k.known))].filter((q): q is FaultId => FAULTS.includes(q as FaultId)), parts: {}, fitted: SYSTEMS.filter(s => list(k.fitted).includes(s)), set: {},
     paint: { primary: hex(p.primary, '#8a6a45'), secondary: hex(p.secondary, '#8a6a45'), accent: hex(p.accent, '#8a6a45') },
     fit: readFit(f) };
   // No receipts in an old book. Never cut an existing offer back to the purchase price.
   if (num(k.outlay, m.paid || 1, 1e9, 0)) m.outlay = Math.round(k.outlay as number);
+  // The first log books only held whole miles. There is no way to tell how long the old engine ran.
+  const part = num(k.partMile, 0, MILE, 0), running = num(k.running, 0, 1e10, 0);
+  if (k.partMile === 0 || part && part < MILE) m.partMile = part;
+  if ((k.running === 0 || running) && id === 'bull') m.running = running;
   const kit = readKit(id, obj(k.kit)), knobs = readKnobs(obj(k.knobs));
   if (Object.keys(kit).length) m.kit = kit;
   if (Object.keys(knobs).length) m.knobs = knobs;
@@ -342,7 +346,8 @@ export class Privateer {
       if (!blame && covered(m, this.week, f, was, is)) {
         this.note(`${nameOf(m.id)}: ${called(m, f).toLowerCase()} put right under guarantee.`); mend(m, f); bill.push({ fault: f, was, is, price: 0, covered: true });
       } else if (blame || (is >= TROUBLE && was < TROUBLE)) bill.push({ fault: f, was, is, ...(blame ? { blame } : {}), price: repairPrice(m.id, f, is) }); }
-    this.blame = { ...t.blame }; /* as it is now: the car rolls on behind the finish, and finds another tree */ if (t.side !== drove.side) m.side = t.side; m.miles += Math.round(t.metres / 1609); this.album[m.id] = Math.round(((this.album[m.id] ?? 0) + t.metres / 1609) * 100) / 100; learn(m, ...felt(m)); return bill.sort((a, b) => b.price - a.price);
+    this.blame = { ...t.blame }; /* as it is now: the car rolls on behind the finish, and finds another tree */ if (t.side !== drove.side) m.side = t.side; recordDrive(m, t.metres, t.seconds);
+    this.album[m.id] = (this.album[m.id] ?? 0) + t.metres / MILE; learn(m, ...felt(m)); return bill.sort((a, b) => b.price - a.price);
   }
   /** goes home in the middle. The entry is gone and the car keeps what it has, but it is still the same week */
   retire(toll?: Toll): boolean {
