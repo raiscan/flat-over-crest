@@ -15,6 +15,7 @@ import { Crossbar, type Shelf, type Tile } from '../crossbar.ts';
 import { css } from '../css.ts';
 import { add, clear, h, toggle, type Child } from '../dom.ts';
 import type { NavInput } from '../types.ts';
+import { firstBill } from './desk.ts';
 import { Buttons, capital, leaf, listed, long, pounds, say, title, tick, type Page, type Press, type Shell } from './kit.ts';
 import { diagram, instrument, sketch, ROLLERS_CSS } from './rollers.ts';
 import { figures } from './workshop.ts';
@@ -56,9 +57,9 @@ function shelves(sh: Shell, m: Motor): Shelf[] {
   });
 }
 
-function clock(m: Motor, then: Motor): Child {
+function clock(m: Motor, then: Motor, limit: number): Child {
   const result = seconds(m,then); if (!result || !result.seconds.some(s => Math.abs(s) >= .05)) return null;
-  return h('div','tune-times',h('div','tune-label',result.measured ? 'On the clock · per mile' : 'Estimate · per mile'),h('div','pv-gain',...GROUNDS.map((name,i) => {
+  return h('div','tune-times',h('div','tune-label',(result.measured ? 'On the clock' : 'Estimate')+' · per mile'+(Math.max(rating(m),rating(then)) > limit ? ' · unrestricted' : '')),h('div','pv-gain',...GROUNDS.map((name,i) => {
     const n = Math.round(result.seconds[i]*10)/10;
     return h('span',n < 0 ? 'better' : n > 0 ? 'worse' : '',capital(name),h('b','',n ? (n < 0 ? '−' : '+')+Math.abs(n).toFixed(1)+' s' : 'Same'));
   })));
@@ -92,6 +93,8 @@ export class TunerPage implements Page {
     const offer = (price: number, act: () => void, label = 'Fit', reason = '') => {
       const short = price-sh.book.money;
       if (!free) return;
+      const reserve = firstBill(sh.book);
+      if (!reason && price > 0 && short <= 0 && -short < reserve) flags.push(say(pounds(-short)+' left. Tests and entry come to '+pounds(reserve)+'.','warning'));
       const text = reason || (short > 0 ? pounds(short)+' short' : label+' '+(price < 0 ? '+' : '')+pounds(Math.abs(price)));
       press.push({ label:text, act, off:!!reason || short > 0, sure:price < 0 || price > Math.max(100,sh.book.money*.3) ? 'Sure? '+(price < 0 ? '+' : '')+pounds(Math.abs(price)) : undefined });
     };
@@ -164,7 +167,7 @@ export class TunerPage implements Page {
     };
     display(false);
     if (engine || meter && compact) press.push({ label:engine ? 'Run it' : 'Diagram', act:() => display(true) });
-    add(this.body,[h('div','tune-top',h('div','',h('div','tune-label',head),title(name)),sketch(drawing)),say(line),...flags,inspection(sh,m,next),owned ? h('div','tune-label','On the car → Without it') : null,figures(sh,m,then),then && clock(m,next)]);
+    add(this.body,[h('div','tune-top',h('div','',h('div','tune-label',head),title(name)),sketch(drawing)),say(line),...flags,inspection(sh,m,next),owned ? h('div','tune-label','On the car → Without it') : null,figures(sh,m,then),then && clock(m,next,CEILINGS[sh.book.open-1])]);
     this.buttons.set(press); this.body.scrollTop = 0; toggle(this.card,'long',long(this.body)); sh.changed();
   }
   enter(row?: string): void {
