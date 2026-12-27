@@ -1,3 +1,4 @@
+import { envelope } from './bulb.ts';
 import { animal, flock, last, ride } from './flock.ts';
 import type { Guest, Renderer } from '../renderer.ts';
 import type { Land } from './work.ts';
@@ -8,9 +9,10 @@ import { drive, pip } from './drive.ts';
 export class Toys {
   private models: Casting[] = [];
   private figures: Figure[] = [];
-  private tools;
-  constructor(private r: Renderer) { this.tools = tooling(r.g); }
+  private tools; private bulb;
+  constructor(private r: Renderer) { this.tools = tooling(r.g); this.bulb = envelope(r); }
   async build(scene: Guest, small: boolean, only?: Land) {
+    if (!only || only === 'lamp') scene.veils.push(this.bulb);
     const works = scene.things.filter((w): w is Works => w instanceof Works);
     const seat = (land: Land, name: string) => works.find(w => w.motion.works[0].land === land)?.seat(name);
     const put = (m: Casting, sample: Sample) => {
