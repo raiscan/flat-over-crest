@@ -105,9 +105,9 @@ export const crash = {
   cell: 10, restitution: .08, wallFriction: .17,
   spin: .21, trip: .19, snowCrush: .38, snowSpring: 330, snowDamping: 34, snowFriction: .27,
   postLoss: .055, bushLoss: .022, baleLoss: .19, fenceLoss: .02, poleLoss: .005, eventDelay: .12, eventSpeed: .65,
-  // Two cars. Each takes its share of a knock, by what they weigh; carPush (m/s) is how
-  // fast they slide apart when they stand inside one another.
-  carBounce: .2, carFriction: .22, carPush: 2.5, carHeight: 1.1, carNews: .02,
+  // Two cars. Each takes its share of a knock: this one when both weigh the same, more against a heavier
+  // one (Contacts.meet). carPush (m/s) is how fast they slide apart when they stand inside one another.
+  carShare: .5, carBounce: .2, carFriction: .22, carPush: 2.5, carHeight: 1.1, carNews: .02,
 };
 
 // Pace is the usable fraction of lateral grip, interpolated by skill.
@@ -677,8 +677,8 @@ const changes: Record<CarId, Changes> = {
   moonster: {
     chassis: {
       mass: 4500, cg: 1.02, belly: .8, yawInertia: 8600, pitchInertia: 8200, rollInertia: 4300,
-      spring: 98000, compression: 9200, rebound: 12800, antiRollFront: 52000, antiRollRear: 46000, bump: .34,
-      bumpRate: 560000, highSpeed: 2, fastCompression: 38000, peakLoad: 190000, drag: 1.7, downforce: 0,
+      spring: 98000, compression: 9200, rebound: 12800, antiRollFront: 52000, antiRollRear: 46000, bump: .16, /* more, and the tyres come through the wings */
+      bumpRate: 1100000, highSpeed: 2, fastCompression: 52000, peakLoad: 260000, drag: 1.7, downforce: 0,
     },
     drive: {
       idle: 700, launch: 2600, resume: 5700, shiftUp: 5300, shiftDown: 2700, shiftTime: .14,
@@ -688,7 +688,7 @@ const changes: Record<CarId, Changes> = {
       rearShare: .55, centreLock: 40, axleLock: 38, inertia: 44, brake: 64000, frontBias: .56, handbrake: 42000,
     },
     tyres: { traction: 1.12, frontGrip: 1.12, rearGrip: 1.12 },
-    steering: { rate: 3.4, lock: .62 },
+    steering: { rate: 4, lock: .62 },
   },
 };
 

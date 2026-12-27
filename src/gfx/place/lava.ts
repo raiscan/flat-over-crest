@@ -3,7 +3,7 @@ import { COMMON_HEAD, grade, ground } from '../roads.ts';
 import type { LaterLook } from './index.ts';
 
 /** Layers: 0 packed black gravel, 1 loose black gravel, 2 wet black sand, 3 thin grass, 4 black sand, 5 deep moss, 6 basalt, 7 old lava that the moss has nearly won */
-const BLACK_ROAD = `${COMMON_HEAD}
+export const BLACK_ROAD = `${COMMON_HEAD}
 void groundWeights(inout float w[LAYERS], inout float puddle, float d, float e, float wetMask, float canopy, float rocky, float growth, vec3 N, vec2 xz, float n1, float n2, float n3) {
   float grain = vnoise(xz * 6.3) - 0.5, a = abs(d), edge = e + (n2 - 0.5) * 1.1 + (n1 - 0.5) * 0.7 + grain * 0.6, road = d > 99.0 || d < -99.0 ? 0.0 : 1.0 - smoothstep(-0.55, 0.60, edge);
   // wheels have swept two tracks; between them and at the sides the black stones lie loose

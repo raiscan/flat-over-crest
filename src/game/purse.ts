@@ -32,7 +32,7 @@ export class Purse {
     let kept: { coins?: unknown; cups?: Record<string, unknown>; things?: unknown; fresh?: unknown; given?: unknown } | null = null;
     try { const text = this.storage().getItem(KEY); if (text === this.known) return text !== null; this.known = text; kept = JSON.parse(text ?? 'null'); } catch { /* A new purse, then. */ }
     if (!kept || typeof kept !== 'object') return false;
-    this.coins = whole(kept.coins); this.given = whole(kept.given);
+    this.coins = whole(kept.coins); this.given = whole(kept.given); this.dots = whole((kept as { dots?: unknown }).dots, 99);
     for (const id of CUPS) this.cups[id] = whole(kept.cups?.[id], 3) as Grade;
     this.things = new Set(Array.isArray(kept.things) ? kept.things.filter(t => PRICE.has(t) || WON.has(t) && t.startsWith('car:')) : []);
     this.fresh = Array.isArray(kept.fresh) ? CARS.filter(id => (kept.fresh as unknown[]).includes(id) && this.owns(`car:${id}`)) : [];
@@ -59,6 +59,8 @@ export class Purse {
 
   /** coins for whoever tries things out and wants to drive every car today */
   readonly lend = TRYING ? (): void => this.earn(100) : undefined;
+  /** finals won in the car that gets a spot for each (`dots` in CAR_SPEC) */ dots = 0;
+  dot(): void { this.open(); this.dots++; this.save(); }
   /** coins from the career */
   earn(coins: number): void { this.open(); this.coins += coins; this.save(); }
   /** a car that comes with the career: it waits behind the curtain like the others */
@@ -130,12 +132,12 @@ export class Purse {
   }
 
   reset(): void {
-    this.coins = START; this.fresh = []; this.things.clear(); this.given = 0;
+    this.dots = 0; this.coins = START; this.fresh = []; this.things.clear(); this.given = 0;
     for (const id of CUPS) this.cups[id] = 0;
     this.save();
   }
 
   private save(): void {
-    try { const text = JSON.stringify({ coins: this.coins, cups: this.cups, things: [...this.things], fresh: this.fresh, given: this.given }); this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
+    try { const text = JSON.stringify({ coins: this.coins, cups: this.cups, things: [...this.things], fresh: this.fresh, given: this.given, ...(this.dots && { dots: this.dots }) }); this.storage().setItem(KEY, text); this.known = text; } catch { /* Then it lasts until the page is closed. */ }
   }
 }

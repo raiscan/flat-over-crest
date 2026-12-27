@@ -201,8 +201,8 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
   },
   // Four large ones that nothing can upset, and a turbocharger one can hear through a closed door.
   flatpack: {
-    ...vesper, runners: [1.3, 1.52, 1.36, 1.6], transmission: [1.08, 0.9, 1.04, 0.92],
-    pulseMs: 6.4, pressureScale: 1.05, riseMs: 0.5, decayMs: 1.5, reboundMs: 1.7, pipeMs: 6.6, shellMs: 2.8, pipeReflect: 0.5,
+    ...vesper, runners: [0.95, 1.73, 0.88, 1.85], transmission: [1.21, 0.6, 1.22, 0.57],
+    pulseMs: 6.81, pressureScale: 1.05, riseMs: 0.5, decayMs: 1.64, reboundMs: 1.29, pipeMs: 6.79, shellMs: 2.05, pipeReflect: 0.59,
     collectorDamping: 0.66, intake: 0.6, jitter: 95, roughness: 0.13, loadMs: 12, mesh: 0.85, bass: 0.36,
     edge: 0.3, shrink: 0.3, whistle: [300, 1480, 0.046, 280, 640], valve: [1.35, 1180, 0.42], pops: [[0.45, 0.06], [0.3, 0.2]], bang: 0.6, level: 0.92,
   },
@@ -215,24 +215,24 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
   },
   // Three cylinders: every third beat is the odd one out, and a turbocharger no larger than an egg.
   turnip: {
-    ...vesper, cylinders: 3, runners: [1, 1.42, 1.12], transmission: [1.14, 0.84, 1.02],
-    pulseMs: 4.6, pressureScale: 1.02, riseMs: 0.24, decayMs: 0.9, reboundMs: 1.1, pipeMs: 3.7, shellMs: 1.7, pipeReflect: 0.34,
+    ...vesper, cylinders: 3, runners: [0.61, 0.74, 0.92], transmission: [0.84, 0.62, 0.69],
+    pulseMs: 5.8, pressureScale: 1.02, riseMs: 0.24, decayMs: 0.8, reboundMs: 1.12, pipeMs: 2.98, shellMs: 1.31, pipeReflect: 0.31,
     collectorDamping: 0.56, intake: 0.8, jitter: 120, roughness: 0.16, loadMs: 7, spoolMs: 40, mesh: 1.15, bass: 0.05,
     edge: 0.4, shrink: 0.4, rattle: 1.3, howl: [380, 26, 0.6, 0.22], whistle: [620, 2850, 0.038, 110, 400], valve: [1.05, 2600, 0.14], bang: 0.45, level: 0.95,
   },
   // Four lying down, cooled by nothing but air: a clatter, a putter, and a fan that hums along.
   ladybird: {
-    ...vesper, runners: [1.1, 1.3, 2.5, 2.35], transmission: [1.02, 1.08, 0.94, 0.88],
-    pulseMs: 6, pressureScale: 1.04, riseMs: 0.36, decayMs: 1.3, reboundMs: 2, pipeMs: 3, shellMs: 1.9, pipeReflect: 0.3,
+    ...vesper, runners: [1.07, 1.13, 2.76, 2.86], transmission: [0.89, 0.48, 1.18, 0.49],
+    pulseMs: 4.92, pressureScale: 1.04, riseMs: 0.36, decayMs: 1.5, reboundMs: 1.74, pipeMs: 3.06, shellMs: 1.74, pipeReflect: 0.29,
     collectorDamping: 0.6, intake: 0.92, jitter: 150, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.1, bass: 0.16,
     pops: [[0.55, 0.03], [0.42, 0.13], [0.3, 0.24]], shrink: 0.38, edge: 0.4, rasp: 1.2, howl: [300, 24, 0.6, 0.26], rattle: 1.7, level: 0.8,
   },
   // The diesel of the old vans with a larger turbocharger: it knocks at the door, politely, all day long.
-  cabbage: { ...diesel, whistle: [240, 1250, 0.034, 420, 900], valve: [0.5, 900, 0.3], bass: 0.4 },
+  cabbage: { ...diesel, runners: [1.45, 1.56, 1.35, 1.34], transmission: [1.05, 0.88, 0.95, 0.97], shellMs: 2.49, pipeReflect: 0.31, whistle: [240, 1250, 0.034, 420, 900], valve: [0.5, 900, 0.3], bass: 0.4 },
   // Eight as large as buckets, and four pipes a side that point at the sky. The bangs come when src/gfx/fx draws the flames.
   moonster: {
-    cylinders: 8, runners: [0.9, 3.6, 3.75, 0.8, 3.45, 1.1, 1, 3.7], transmission: [1.45, 0.55, 0.5, 1.52, 0.58, 1.4, 1.48, 0.52],
-    pulseMs: 9.2, pressureScale: 1.3, riseMs: 0.55, decayMs: 0.7, reboundMs: 3.8, pipeMs: 3.9, shellMs: 3.4, pipeReflect: 0.12,
+    cylinders: 8, runners: [0.85, 5.05, 5.14, 0.86, 4.64, 1.04, 0.84, 5.26], transmission: [1.5, 0.65, 0.32, 1.35, 0.7, 1.09, 1.8, 0.38],
+    pulseMs: 8.14, pressureScale: 1.3, riseMs: 0.55, decayMs: 0.55, reboundMs: 3.3, pipeMs: 4.3, shellMs: 3.94, pipeReflect: 0.12,
     collectorDamping: 0.5, intake: 0.95, jitter: 200, roughness: 0.34, loadMs: 8, spoolMs: 65, turbos: 0, mesh: 0.6, bass: 0.36,
     pops: [[1.4, 0.02], [1.2, 0.1], [1.3, 0.2], [1, 0.32], [1.05, 0.45], [0.7, 0.6]], crack: 1, shrink: 0.32, howl: [92, 13, 0.5, 0.7], edge: 0.6, rattle: 1.2, rasp: 1.3, level: 0.52,
   },

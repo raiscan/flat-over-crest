@@ -1,9 +1,10 @@
-import { AIDS, type CarId, type Ground, type HelpLevel, type Settings, type StageData, type VehicleState } from '../contracts.ts';
+import { AIDS, type CarId, type Controls, type Ground, type HelpLevel, type Settings, type StageData, type VehicleState } from '../contracts.ts';
 import type { Foe } from '../shared/foes.ts';
 import { LEVELS } from '../shared/help.ts';
 import { clamp } from '../shared/mathx.ts';
 import type { Standing } from '../ui/types.ts';
 import type { Tuning } from '../sim/tuning.ts';
+import { Crossing } from './crossing.ts';
 import { FoeDriver, type Seat } from './foe.ts';
 
 /** the grid of a circuit: three in front, two behind them in the gaps; metres after the line, metres right of the middle */
@@ -47,12 +48,16 @@ export interface Rules { pace: (i: number) => number; own: Tuning }
 /** Everybody on a circuit but the player: up to four drivers of the computer, who see one another and can be bumped like everybody else */
 export class Field {
   readonly drivers: FoeDriver[]; private nerve = 0; private readonly length: number;
+  private readonly over: Crossing; private readonly cars: VehicleState[];
   /** `slot`: where the player stands, 0 to 4 */
   constructor(who: readonly Foe[], stage: StageData, ground: Ground, readonly temper: Temper, real = false, readonly slot = 4, private readonly rules: Rules | null = null) {
     this.length = stage.road.length; const free = GRID.filter((_, i) => i !== slot); this.drivers = who.slice(0, KIND.length).map((foe, i) => { const [share, bias, joker] = KIND[i]!, [s, d] = free[i]!, seat: Seat = { s, d, bias: bias - temper.back, wait: temper.wait, spurt: temper.spurt * share, grip: temper.grip, joker: stage.joker ? (joker - 1) % Math.round(stage.road.length / stage.road.lap!) + 1 : 0 };
-      if (!rules) return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); const pace = rules.pace(i); return new FoeDriver(foe, stage, ground, pace, 0, real, 0, { ...seat, bias: 0, wait: 0, spurt: pace, grip: 1, own: rules.own }); });
+      if (!rules) return new FoeDriver(foe, stage, ground, Math.min(1, temper.pace * share), 0, real, 0, seat); const pace = rules.pace(i); return new FoeDriver(foe, stage, ground, pace, 0, real, 0, { ...seat, bias: 0, wait: 0, spurt: pace, grip: 1, own: rules.own }); }); this.over = new Crossing(stage); this.cars = this.drivers.map(f => f.car);
   }
   go(): void { for (const f of this.drivers) f.go(); }
+  /** for a player whose car steers along: where the longer way crosses the road it looks out for the others as the drivers of the computer do */
+  care(dt: number, me: VehicleState, controls: Controls): Controls { return this.over.ease(dt, Object.assign(this.held, controls), me, this.cars); }
+  private readonly held: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   /** nobody moves before all have seen where the others are */
   step(dt: number, me: VehicleState, their: CarId): void {
     // whoever drives away from all of them has been underrated: they take heart, a hundredth in a second. Once one of them is in front they calm down again

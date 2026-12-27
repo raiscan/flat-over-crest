@@ -78,6 +78,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const road = stage.road, sameRoad = 6, shortCut = 60, lap = road.lap ?? 0, longer = stage.joker;
   const away = (i: number, r = road) => (pos[0]-r.x[i])*(pos[0]-r.x[i])+(pos[2]-r.z[i])*(pos[2]-r.z[i]);
   /** where it would be on the longer way of a circuit: both roads are the same everywhere else */ let beside = 0;
+  /** so near to the place where the longer way crosses the road, squared, nobody changes from one to the other: whoever comes over it stays on their own */ const OVER = 26*26, cross = stage.crossing;
 
   // The ground knows the nearest road. Beyond a hairpin or beside a loop
   // that is another leg, perhaps the last one before the finish. The car
@@ -98,8 +99,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     if (longer) {
       beside = clamp(beside,along-90,along+90); let far = away(beside,longer);
       for (let n = 0; n < 8; n++) { const up = beside+1 < road.count ? away(beside+1,longer) : Infinity, down = beside > 0 ? away(beside-1,longer) : Infinity; if (up < far && up <= down) { beside++; far = up; } else if (down < far) { beside--; far = down; } else break; }
-      // in the fork it belongs to the one it is nearer to, and does not change its mind for a hand's breadth
-      car.joker = road.x[beside] !== longer.x[beside] && far < best-(car.joker ? -.6 : .6);
+      // in the fork it belongs to the one it is nearer to, and does not change its mind for a hand's breadth.
+      // Whoever lets the car steer all by itself is not taken round again because somebody has pushed them: only when they are to turn off, or have left the road
+      const shoved = feel.lane === 1 && !car.joker && !turning && best < road.halfR[along]*road.halfR[along];
+      if (!cross || (pos[0]-cross.x)*(pos[0]-cross.x)+(pos[2]-cross.z)*(pos[2]-cross.z) > OVER) car.joker = !shoved && road.x[beside] !== longer.x[beside] && far < best-(car.joker ? -.6 : .6);
       if (car.joker) {
         const x = pos[0]-longer.x[beside], z = pos[2]-longer.z[beside], psi = longer.psi[beside]; along = beside;
         car.s = road.s0+beside-(x*dsin(psi)+z*dcos(psi)); car.d = x*dcos(psi)-z*dsin(psi); return;
@@ -387,7 +390,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
       const { end, radius, mass } = bodyOf(kind);
-      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag, share: mass/(mass+bodyOf(id).mass) };
+      contacts.others[seat] = { x: other.pos[0], y: other.pos[1], z: other.pos[2], sin: sin*flat, cos: cos*flat, vx: other.vel[0], vz: other.vel[2], end, radius, lag, share: 2*tuning.crash.carShare*mass/(mass+bodyOf(id).mass) };
     },
     setHeld(on) {
       held = on;

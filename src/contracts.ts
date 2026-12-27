@@ -12,14 +12,14 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
 export const UNFINISHED: readonly PlaceId[] = [];
 /** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
-export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe'];
+export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
 /** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
 export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
@@ -38,7 +38,7 @@ export const LOOKS = [
   'lava_dusk', 'lava_ash',
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
-  'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night',
+  'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night', 'kettle_dusk',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -215,6 +215,7 @@ export interface StageData {
   road: RoadData;
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre) */
   once?: RoadData; joker?: RoadData; /** metres of the longest race there, when this is a shorter one */ whole?: number;
+  /** the longer way of this circuit crosses the road on the level: metres along the lap to that place, for whoever is on the road and for whoever is on the longer way, and where it is */ crossing?: { road: number; lane: number; x: number; z: number };
   terrain: TerrainData;
   scatter: ScatterGroup[];
   props: PropPlacement[];
@@ -484,6 +485,7 @@ export interface CarSpec {
   /** a blade on the tail that comes up with speed or with a button (src/gfx/popup.ts; how far stands in the model's car.json) */ pops?: true;
   /** the colours it left the works in */ works: Paint;
   /** fans under it, or a floor that sucks: far quicker than all the others. Such a car is won, never bought and never lent, is nobody's measure for a medal, and does not go into the careers */ fan?: true;
+  /** it gets a black spot on its paint for every final that is won in it (src/gfx/dots.ts) */ dots?: true;
   /** made for rallycross: it races on the circuits, and on the roads of the rallies only for whoever has finished the RWC (mayRace in src/shared/rwc.ts) */ cross?: true;
   /** still being built: the game can load it, players do not see it */ soon?: true;
   /** until its own model is there it borrows the body of this one */ like?: CarId;
@@ -510,11 +512,11 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.0, track: 1.28, radius: 0.33, tyre: 0.125, size: [1.58, 1.08, 3.24], eye: [0, 0.845, 0.26], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, doors: true, works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
   gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.345, tyre: 0.13, size: [1.9, 1.15, 4.2], eye: [0, 0.985, 0.07], pipes: [[-0.055, 0.345, 2.13], [0.055, 0.345, 2.13]], paint: 'colours', limit: 12100, fan: true, doors: true, works: { primary: '#4a6b7c', secondary: '#eef2f0', accent: '#f0b414' } },
   peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.84, track: 1.64, radius: 0.35, tyre: 0.15, size: [2.04, 1.03, 4.8], eye: [0, 0.815, 0.22], pipes: [[-0.375, 0.628, 2.23], [0.375, 0.628, 2.23]], paint: 'colours', limit: 18000, fan: true, doors: true, works: { primary: '#434a52', secondary: '#efe5cf', accent: '#d9822b' } },
-  biscuit: { maker: 'Tuppence', name: 'Biscuit', line: 'Tiny car, tiny wheels. In a bend it lifts one leg, like a dog.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.34, 3.0], eye: [0.31, 1.06, 0.22], pipes: [[0, 0.22, 1.5]], paint: 'colours', limit: 7500, cross: true, soon: true, works: { primary: '#b5542a', secondary: '#fff6e6', accent: '#7a4a2c' } },
-  flatpack: { maker: 'Norrbo', name: 'Flatpack', line: 'Big, square and quick. Bump into things, and it loses its parcels.', wheelbase: 2.65, track: 1.484, radius: 0.325, tyre: 0.11, size: [1.77, 1.45, 4.82], top: 1.65, eye: [0.36, 1.13, 0.12], pipes: [[-0.5, 0.27, 2.42]], paint: 'colours', limit: 6500, cross: true, soon: true, works: { primary: '#20549a', secondary: '#ffcf24', accent: '#c99a5e' } },
+  biscuit: { maker: 'Tuppence', name: 'Biscuit', line: 'Tiny car, tiny wheels. In a bend it lifts one leg, like a dog.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.34, 3.0], eye: [0.31, 1.06, 0.22], pipes: [[-0.16, 0.205, 1.565]], paint: 'colours', limit: 7500, cross: true, works: { primary: '#b5542a', secondary: '#fff6e6', accent: '#7a4a2c' } },
+  flatpack: { maker: 'Norrbo', name: 'Flatpack', line: 'Big, square and quick. Bump into things, and it loses its parcels.', wheelbase: 2.65, track: 1.484, radius: 0.325, tyre: 0.11, size: [1.77, 1.45, 4.82], top: 1.65, eye: [0.36, 1.13, 0.12], pipes: [[0.5, 0.285, 2.56]], paint: 'colours', limit: 6500, cross: true, works: { primary: '#20549a', secondary: '#ffcf24', accent: '#c99a5e' } },
   cricket: { maker: 'Twigg', name: 'Cricket', line: 'Pipes, a seat and the engine of a motorbike. It hops, and it chirps.', wheelbase: 1.95, track: 1.36, radius: 0.262, tyre: 0.085, rear: [0.302, 0.13], size: [1.59, 1.45, 2.68], eye: [0, 1.08, 0.22], pipes: [[0, 0.62, 1.3]], paint: 'colours', limit: 13000, cross: true, soon: true, works: { primary: '#3a8a2c', secondary: '#ff7a1a', accent: '#c9c6d0' } },
-  turnip: { maker: 'Kitami', name: 'Turnip', line: 'The smallest truck there is, on its way to market. Mind the turnips!', wheelbase: 1.9, track: 1.224, radius: 0.285, tyre: 0.089, size: [1.45, 1.74, 3.28], top: 1.86, eye: [0.31, 1.36, -0.55], pipes: [[-0.35, 0.3, 1.72]], paint: 'colours', limit: 9000, cross: true, soon: true, works: { primary: '#fdfdfb', secondary: '#5aa0c8', accent: '#a64b8f' } },
-  ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.09, 0.26, 2.1], [0.09, 0.26, 2.1]], paint: 'colours', limit: 7000, cross: true, soon: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
+  turnip: { maker: 'Kitami', name: 'Turnip', line: 'The smallest truck there is, on its way to market. Mind the turnips!', wheelbase: 1.9, track: 1.224, radius: 0.285, tyre: 0.089, size: [1.45, 1.74, 3.28], top: 1.86, eye: [0.3, 1.36, -0.72], pipes: [[0.73, 0.4, 0.6]], paint: 'colours', limit: 9000, cross: true, works: { primary: '#fdfdfb', secondary: '#5aa0c8', accent: '#a64b8f' } },
+  ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.092, 0.346, 2.26], [0.092, 0.346, 2.26]], paint: 'colours', limit: 7000, cross: true, dots: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
   cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[-0.5, 0.26, 2.35]], paint: 'colours', limit: 4200, cross: true, soon: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
   moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.42, 2.18, -0.15], pipes: [[-0.34, 2.42, -1.05], [0.34, 2.42, -1.05]], up: true, paint: 'colours', limit: 6000, cross: true, soon: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
 };
@@ -581,6 +583,7 @@ export interface RivalFrame {
 
 /** What the game tells the picture for every frame. One object, reused; the picture side copies what it keeps. */
 export interface SceneFrame {
+  /** spots on the car, when it is one that has them: finals won in it */ dots?: number;
   /** seconds since the last picture; 0 while time stands still (the picture still settles and sharpens) */
   dt: number;
   camera: {

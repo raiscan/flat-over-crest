@@ -13,6 +13,7 @@ import { createBot, createVehicle } from '../sim/index.ts';
 import { TEAM, tuningFor, type Tuning } from '../sim/tuning.ts';
 import { Passes } from '../net/rival.ts';
 import { copyCar, interpolateCar, recharging, RunTape, vehicleState } from './pose.ts';
+import { Crossing } from './crossing.ts';
 import { fork, Laps } from './laps.ts';
 import { Rescue } from './rescue.ts';
 
@@ -50,6 +51,7 @@ export class FoeDriver {
   private readonly bot: ReturnType<typeof createBot>; /** and the one that knows the longer way */ private readonly long: ReturnType<typeof createBot> | null = null;
   /** what the race so far has added to its pace: see Field */ nerve = 0;
   /** its laps and its joker */ readonly laps: Laps; private readonly fork: ReturnType<typeof fork>;
+  /** where the longer way crosses the road: who has the right of way there, and who stands in it */ private readonly over: Crossing | null; private readonly shade: VehicleState = vehicleState(); private readonly all: VehicleState[] = [];
   /** whom it is dealing with just now */ private about: VehicleState | null = null;
   private readonly before = vehicleState();
   private readonly rescue = new Rescue();
@@ -77,7 +79,7 @@ export class FoeDriver {
     this.pace = Math.min(1, pace * (1 - 0.05 * mercy)); this.spurt = clamp(1 - 0.07 * mercy, Math.min(1, this.pace * 1.06), 1);
     if (seat) { this.spurt = Math.max(this.pace, seat.spurt); grip = seat.grip; }
     const own = seat?.own ?? tuningFor(who.car, fit, real), tuning = seat ? { ...own, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : lap ? { ...own, driver: own.guard ?? own.driver, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : own, vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
-    vehicle.setAutoGears(true); this.bot = createBot(stage, lap || seat ? 1 : 0.92, who.car, tuning); this.look = tuning.driver; this.laps = new Laps(stage); this.fork = seat && fork(stage); if (this.fork) this.long = createBot({ ...stage, road: stage.joker! }, 1, who.car, tuning);
+    vehicle.setAutoGears(true); this.bot = createBot(stage, lap || seat ? 1 : 0.92, who.car, tuning); this.look = tuning.driver; this.laps = new Laps(stage); this.fork = seat && fork(stage); this.over = seat && stage.crossing ? new Crossing(stage) : null; if (this.fork) this.long = createBot({ ...stage, road: stage.joker! }, 1, who.car, tuning);
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
     this.ahead = lap?.ahead ?? 0; vehicle.place(seat?.s ?? this.ahead, this.at = seat?.d ?? this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: fitted('team', stage.spec), ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };
@@ -126,7 +128,7 @@ export class FoeDriver {
   /** whoever matters most: right beside it, or the next one in front. On the longer way only those who are there too */
   private nearest(me: VehicleState, rest: readonly FoeDriver[]): VehicleState {
     const { state: car } = this.vehicle; let best: VehicleState = NOBODY, least = 1e9;
-    for (let i = -1; i < rest.length; i++) { const o = i < 0 ? me : rest[i]!.car; if (o === car || !!o.joker !== !!car.joker || i >= 0 && rest[i]!.time !== null) continue; const ahead = o.s - car.s, far = ahead < -LONG - 1 ? 1e3 - ahead : Math.abs(ahead); if (far < least) { least = far; best = o; } }
+    for (let i = -1; i < rest.length; i++) { let o = i < 0 ? me : rest[i]!.car; if (o === car || i >= 0 && rest[i]!.time !== null) continue; if (!!o.joker !== !!car.joker) { const there = this.over?.inTheWay(car, o, this.shade); if (!there) continue; o = there; } const ahead = o.s - car.s, far = ahead < -LONG - 1 ? 1e3 - ahead : Math.abs(ahead); if (far < least) { least = far; best = o; } }
     return best;
   }
 
@@ -170,6 +172,7 @@ export class FoeDriver {
     // seen where that will be by the time it gets there. Out at the edge it takes more care, for the ground beyond has little hold
     const over = Math.max(0, (d - this.fit(car.s, d)) * Math.sign(d)); haste = Math.min(haste, 1 - 0.06 * Math.abs(this.at)) * (1 - 0.35 * smoothstep(0.15, 1.3, over));
     car.d = (d - this.at) * (1 + smoothstep(0.1, 0.9, over)) - this.slide * (this.look.near + v * this.look.preview) / Math.max(4, v); const c = (long ? this.long! : this.bot).control(car, dt, haste); car.d = d;
+    if (this.over && rest && car.joker) { const { all } = this; all.length = 0; all.push(player); for (let i = 0; i < rest.length; i++) if (rest[i] !== this) all.push(rest[i]!.car); this.over.ease(dt, c, car, all); }
     if (held && this.blocked > 6.5 && this.side && me.speed < 1 && v < 1 && !this.around) this.around = 4.8;
     if (this.around) {
       this.around = Math.max(0, this.around - dt); if (this.around > 3) { c.steer = -this.side; c.throttle = 0; c.brake = 0.7; } else if (v > 3) { c.throttle = 0; c.brake = 0.2; }

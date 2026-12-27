@@ -54,7 +54,7 @@ test('a car that is too slow is told before, and most are not', () => {
 
 test('the RXWC goes the same way over the circuits: only the winner of a final goes on, and it does not get mixed up with the RWC', () => {
   const kept = store(), bag = shop(), three = STAGES.slice(0, 3), cross = new Season(three, bag, () => kept, RXWC), rally = new Season(STAGES, bag, () => kept);
-  expect(cross.roads).toEqual(three); expect(cross.begin('gale')).toBe(false); expect(cross.begin('vesper')).toBe(true); expect(rally.on).toBeNull(); const go = (i: number, mine: number, winner: number) => cross.finish(cross.count, three[i]!, 'vesper', mine, winner);
+  expect(cross.roads).toEqual(three); expect(cross.begin('gale')).toBe(false); expect(cross.begin('vesper')).toBe(false); expect(cross.begin('biscuit')).toBe(true); expect(rally.on).toBeNull(); const go = (i: number, mine: number, winner: number) => cross.finish(cross.count, three[i]!, 'biscuit', mine, winner);
   expect(go(0, 231.2, 228)).toMatchObject({ road: 1, of: 3, gold: false, next: three[0] }); expect(go(0, 226.8, 226.8)).toMatchObject({ gold: true, next: three[1] }); // whoever wins has the time of the winner
   expect(new Season(three, bag, () => kept, RXWC).next).toEqual(three[1]!); expect(new Season(STAGES, bag, () => kept).on).toBeNull(); expect(go(2, 200, 200)).toBeNull(); // not its turn yet
   go(1, 220, 220); expect(go(2, 210, 210)).toMatchObject({ gold: true, next: null }); expect(cross.won).toBe(1); expect(cross.last!.time).toBeCloseTo(226.8 + 220 + 210, 5); expect(rally.won).toBe(0); expect(bag.given).toEqual([]);
@@ -72,7 +72,7 @@ test('gold opens the door both ways: rally cars onto the circuits after the RXWC
 });
 test('every circuit has somebody who is at home there, and whoever comes in a rally car meets rally cars', () => {
   finished(CROSS_CARS, () => { for (const t of TRACKS) { const four = circuitFoes(t.place, 'biscuit'); expect(new Set(four.map(f => f.name)).size).toBe(4); expect(four.every(f => CAR_SPEC[f.car].cross)).toBe(true); if (CIRCUIT_PRIZE[t.place]) expect(four[0]!.car).toBe(CIRCUIT_PRIZE[t.place]!); expect(circuitFoes(t.place, 'vesper').some(f => CAR_SPEC[f.car].cross)).toBe(false); } });
-  finished(['biscuit'], () => { const four = circuitFoes('soggy', 'biscuit'); expect(four[0]!.car).toBe('biscuit'); expect(four.slice(1).every(f => !CAR_SPEC[f.car].cross)).toBe(true); }); // the others still wait for theirs
+  finished(['biscuit'], () => { const four = circuitFoes('soggy', 'biscuit'); expect(four[0]!.car).toBe('biscuit'); expect(four.every(f => !CAR_SPEC[f.car].soon)).toBe(true); }); // the others still wait for theirs
 });
 test('a won final brings the car of that circuit, once it is finished', () => {
   const gold = (id: string) => (id === 'moose-1' ? 'gold' as const : id === 'croc-1' ? 'silver' as const : null); expect(circuitPrizes(TRACKS, gold)).toEqual(['flatpack']); const kept = store(), purse = () => new Purse(STAGES, () => null, () => kept as never, () => false, () => circuitPrizes(TRACKS, gold));

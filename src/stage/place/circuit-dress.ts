@@ -23,27 +23,39 @@ export function fence(k: Kit, s0: number, s1: number, side: -1 | 1, off: number)
 /** What every circuit needs: boards that say where the joker goes off, walls of tyres where the road divides and on the outside of the tight bends, and stands full of people */
 export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, stands: readonly (readonly [s: number, side: -1 | 1])[], /** where the tyres of the tight bends stand: outside, for whoever slides off, or inside, for whoever cuts them */ tyres: 'outside' | 'inside' = 'outside'): void {
   if (when === 'last') return;
-  const { rng, props, zones, out, at, half } = k, { from, to, out: gap, ease, half: lane } = circuit.plan.joker, side = gap < 0 ? -1 : 1, away = Math.abs(gap);
+  const { rng, props, zones, out, at, half } = k, { from, to, out: gap, ease, half: lane } = circuit.plan.joker, side: 1 | -1 = gap < 0 ? -1 : 1, first = side, away = Math.abs(gap);
+  const aside = k.carver.plan.branches.find(b => b.to !== undefined)!, { cross } = aside;
   /** metres from the middle of the road to the middle of the longer way */
-  const apart = (s: number) => { const q = clamp(Math.min(s - from, to - s) / ease, 0, 1); return away * q * q * (3 - 2 * q); };
+  const apart = (s: number) => { if (cross) { const p = at(s, 0), [a, b] = s < cross.s - 20 ? [0, cross.q] : [cross.q, aside.count - 1]; let d = 1e9; for (let q = a!; q <= b!; q++) d = Math.min(d, (aside.x[q]! - p.x) ** 2 + (aside.z[q]! - p.z) ** 2); return Math.sqrt(d); } const q = clamp(Math.min(s - from, to - s) / ease, 0, 1); return away * q * q * (3 - 2 * q); };
   const wall = (path: [number, number][]) => { // from point to point, in whole pieces
     for (let i = 1; i < path.length; i++) { const [x0, z0] = path[i - 1]!, [x1, z1] = path[i]!, dx = x1 - x0, dz = z1 - z0, len = Math.sqrt(dx * dx + dz * dz); if (len < 0.6 || len > 5) continue;
       const x = (x0 + x1) / 2, z = (z0 + z1) / 2, y = k.ground.height(x, z); props.push({ type: 'tyres', x, y: y - 0.03, z, yaw: Math.atan2(-dz, dx), s: 0, d: 0, seed: rng.int(0, 65535) }); out.segment(x0, z0, x1, z1, 0.55, y + 0.75, Hit.Barrier); zones.push({ x, z, r: 1.9 }); } };
   const point = (s: number, d: number): [number, number] => { const p = at(s, d); return [p.x, p.z]; };
 
   // ---- the fork: a board in front of it on the outside, one more in the wedge, and tyres round the wedge at both ends
-  const nose = (dir: 1 | -1) => { // where there is room for a wall between the two
-    for (let q = 0; q < ease; q++) { const s = dir > 0 ? from + q : to - q; if (apart(s) - half(s, side) - lane > 2.6) return s; } return dir > 0 ? from + ease : to - ease; };
+  /** the longer way leaves at an angle: so much further from its middle, measured across the road, is its edge. Soggy Bottom, whose tyres stand inside, was built without it and stays as it is */
+  const lean = (s: number) => cross || tyres === 'inside' ? 1 : Math.sqrt(1 + ((apart(s + 1) - apart(s - 1)) / 2) ** 2), beyond = (s: number) => (lane + 1.15) * lean(s);
+  const nose = (dir: 1 | -1, side: 1 | -1) => { // where there is room for a wall between the two
+    for (let q = 0; q < ease; q++) { const s = dir > 0 ? from + q : to - q; if (apart(s) - half(s, side) - beyond(s) > 1.45) return s; } return dir > 0 ? from + ease : to - ease; };
   const board = (s: number, d: number) => { const p = at(s, d); props.push({ type: side > 0 ? 'joker_R' : 'joker_L', x: p.x, y: p.y, z: p.z, yaw: p.psi + Math.PI, s, d, seed: 1 }); for (const e of [-1.45, 1.45]) out.circle(p.x + dcos(p.psi) * e, p.z - dsin(p.psi) * e, 0.12, p.y + 3, Hit.Post); zones.push({ x: p.x, z: p.z, r: 3.2 }); };
   board(from - 26, side * (half(from - 26, side) + 3.4));
   for (const dir of [1, -1] as const) {
-    const s = nose(dir), inner = (q: number) => side * (half(q, side) + 1.15), outer = (q: number) => side * (apart(q) - lane - 1.15), arm = 5, road: [number, number][] = [], longer: [number, number][] = [];
+    const side = cross && dir < 0 ? cross.back as 1 | -1 : first, s = nose(dir, side), inner = (q: number) => side * (half(q, side) + 1.15), outer = (q: number) => side * (apart(q) - beyond(q)), arm = 5, road: [number, number][] = [], longer: [number, number][] = [];
     for (let i = 0; i <= arm; i++) { const q = s + dir * (0.6 + i * 2 * PIECE); road.push(point(q, inner(q))); longer.push(point(q, outer(q))); } wall([...road.reverse(), ...longer]); if (dir > 0) board(s + 5, side * (half(s + 5, side) + apart(s + 5) - lane) / 2);
+  }
+
+  // ---- where it crosses the road: boards and a painted band before it on both, and low corners of tyres that say who goes where. From there on nothing stands higher than a tyre
+  if (cross) {
+    const by = (q: number, d: number) => { const psi = aside.psi[q]!, x = aside.x[q]! + dcos(psi) * d, z = aside.z[q]! - dsin(psi) * d; return { x, y: k.ground.height(x, z), z, psi }; }, sign = (p: { x: number; y: number; z: number; psi: number }, s: number, d: number) => { props.push({ type: 'crossing', x: p.x, y: p.y, z: p.z, yaw: p.psi + Math.PI, s, d, seed: 1 }); for (const e of [-0.8, 0.8]) out.circle(p.x + dcos(p.psi) * e, p.z - dsin(p.psi) * e, 0.12, p.y + 3, Hit.Post); zones.push({ x: p.x, z: p.z, r: 2.6 }); };
+    const s = cross.s - 46, d = -first * (half(s, -first) + 2.6), q = cross.q - 46; sign(at(s, d), s, d); sign(by(q, first * (lane + 2.4)), from + q, first * 20); const road = k.track.road, set = lane + 2.2;
+    for (const e of [-1, 1]) { const S = cross.s + Math.round(e * (lane + 3)), c = at(S, 0), i = k.ix(S); props.push({ type: 'stripes0', x: c.x, y: road.y[i]!, z: c.z, yaw: c.psi, s: S, d: 0, n: road.bank[i]!, seed: 1 }); const Q = cross.q + e * Math.round(half(cross.s, 1) + 3), l = by(Q, 0); props.push({ type: 'stripes1', x: l.x, y: aside.y[Q]! + 0.03, z: l.z, yaw: l.psi, s: from + Q, d: 0, seed: 1 }); }
+    for (const e of [-1, 1]) for (const w of [-1, 1]) { let a = half(cross.s, e) + 5.2; const spot = (o: number): [number, number] => { const Q = Math.round(cross.q - o * first), t = by(clamp(Q, 0, aside.count - 1), w * set); return [t.x, t.z]; }, clear = ([x, z]: [number, number]) => { let d = 1e9; for (let s = cross.s - 30; s <= cross.s + 30; s++) { const m = at(s, 0); d = Math.min(d, Math.sqrt((m.x - x) ** 2 + (m.z - z) ** 2) - half(s, e)); } return d; }; while (clear(spot(e * a)) < 1.5 && a < 24) a += 0.5; /* along the longer way as far from the road as it takes, and beside it */ wall([spot(e * a), spot(e * (a + 4))]); }
+    for (let q = cross.q - 44; q <= cross.q + 44; q += 6) { const p = by(clamp(q, 0, aside.count - 1), 0); zones.push({ x: p.x, z: p.z, r: 13 }); } for (let s = cross.s - 44; s <= cross.s + 44; s += 6) { const p = at(s, 0); zones.push({ x: p.x, z: p.z, r: 15 }); }
   }
 
   // ---- tyres along the tight bends
   for (const b of k.bends) {
-    if (b.radius > 26) continue; const o = tyres === 'outside' ? b.dir : -b.dir, a = b.apex, path: [number, number][] = []; if (o === side && b.s1 > from && b.s0 < to) continue; // there the longer way runs
+    if (b.radius > 26) continue; const o = tyres === 'outside' ? b.dir : -b.dir, a = b.apex, path: [number, number][] = []; if ((o === side || cross) && b.s1 > from && b.s0 < to) continue; /* there the longer way runs */
     for (let s = a - 4; s <= Math.min(b.s1 + 10, k.L - 6); s += 2 * PIECE / (tyres === 'outside' ? 1 + Math.abs(k.track.road.k[k.ix(s)]!) * (half(s, o) + 4.2) : 1) /* out there a metre of road is longer */) path.push(point(s, o * (half(s, o) + 4.2))); if (path.length < 3 || !k.free(a - 6, b.s1 + 11, o)) continue; k.take(a - 6, b.s1 + 11, o); wall(path);
   }
 

@@ -44,5 +44,6 @@ export const REF: Record<string, readonly number[]> = {
   'croc-1': [67.72, 60.35, 59.86, 58.35, 57.51],
   'turnip-1': [68.11, 61.12, 60.36, 58.89, 58.17],
   'globe-1': [104.92, 70.53, 69.32, 63.44, 63.01],
+  'kettle-1': [64.47, 57.76, 57.06, 55.46, 54.68],
 };
 export const BEST: Record<string, number> = { c4: 21, i1: 41.7, i2: 50.1, w3: 42.3 };
