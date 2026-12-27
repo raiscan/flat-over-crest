@@ -15,6 +15,8 @@ const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, out = `${import.meta.dir}/..
 /** So far away that the car just fits, from side to side and up to whatever sits on its roof, and tilted so that it stands above the strip where the page writes its name. The car is at the origin, nose towards -Z. */
 function stand(id: CarId) {
   const all = whole(id), side = firstView(id), mid = [(all.x[0] + all.x[1]) / 2, (all.z[0] + all.z[1]) / 2], zoom = 1 / Math.tan(FOV / 2), aspect = W / H; let far = 7, turn = side, tilt = 0.1;
+  // The nearest corner of the sidecar outfit is empty. Put the three wheels over the name.
+  const centre = id === 'sidekick' ? .46 : .5, floor = id === 'sidekick' ? .90 : .80;
   for (let round = 0; ; round++) {
     const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), pos = [mid[0]! + Math.sin(side) * far, HEIGHT, mid[1]! + Math.cos(side) * far], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
     if (round === 60) return { pos, back, right, up, fov: FOV, near: 0.075, mode: 'menu', cut: false };
@@ -23,7 +25,7 @@ function stand(id: CarId) {
       const v = [all.x[i & 1]! - pos[0]!, (i & 2 ? all.top : 0) - HEIGHT, all.z[i >> 2]! - pos[2]!], on = (a: number[]) => v[0]! * a[0]! + v[1]! * a[1]! + v[2]! * a[2]!, w = -on(back), x = 0.5 + 0.5 * on(right) * zoom / aspect / w, y = 0.5 - 0.5 * on(up) * zoom / w;
       left = Math.min(left, x); most = Math.max(most, x); low = Math.max(low, y); high = Math.min(high, y);
     }
-    far *= 1 + 0.7 * (Math.max((most - left) / 0.97, (low - high) / 0.77) - 1); turn -= ((left + most) / 2 - 0.5) * aspect / zoom; tilt += (low - 0.8) / zoom;
+    far *= 1 + 0.7 * (Math.max((most - left) / 0.97, (low - high) / 0.77) - 1); turn -= ((left + most) / 2 - centre) * aspect / zoom; tilt += (low - floor) / zoom;
   }
 }
 

@@ -27,10 +27,18 @@ function print(h: Float32Array, w: number, v: Float32Array, index: Uint32Array) 
 }
 
 /** Distance to the nearest part, in grid squares. Two walks with a diagonal step. */
-function walk(d: Float32Array, w: number, step: number) {
+function walk(d: Float32Array, w: number, step: number, start: number, end: number) {
   const row = w*step;
-  for (let i=step>0 ? w+1 : d.length-w-2; i>=w+1 && i<d.length-w-1; i+=step) {
+  for (let j=start; j<end; j++) {
+    const i = step>0 ? j : d.length-j-1;
     d[i] = Math.min(d[i],1+Math.min(d[i-step],d[i-row]),Math.SQRT2+Math.min(d[i-row-step],d[i-row+step]));
+  }
+}
+
+function relax(y: Float32Array, support: Float32Array, give: Float32Array, step: number, row: number, sag: number, start: number, end: number, by: number) {
+  for (let i=start; i!==end; i+=by) {
+    const hang = .25*(y[i+step]+y[i-step]+y[i+row]+y[i-row])-sag;
+    y[i] = Math.max(support[i],hang*give[i]);
   }
 }
 
@@ -58,21 +66,26 @@ export async function drape(panels: readonly Panel[], low: boolean) {
     if (performance.now()-since>2) { await pause(); since = performance.now(); }
   }
   for (let i=0; i<n; i++) edge[i] = support[i]>.01 ? 0 : n;
-  walk(edge,w,1); walk(edge,w,-1);
+  for (const direction of [1,-1]) for (let j=w+1; j<n-w-1; j+=4096) {
+    walk(edge,w,direction,j,Math.min(j+4096,n-w-1));
+    if (performance.now()-since>2) { await pause(); since = performance.now(); }
+  }
+  const give = new Float32Array(n);
   for (let i=w+1; i<n-w-1; i++) {
     const a = Math.max(support[i],support[i+1],support[i-1],support[i+w],support[i-w]);
     y[i] = a>0 ? a+.025 : 0;
+    edge[i] *= step; give[i] = 1-Math.min(1,Math.max(0,edge[i]-.14)*2.7);
   }
   support.set(y);
   for (const stride of [4,2,1]) {
     const row = stride*w, sag = .83*step*step*stride*stride, count = stride===1 ? 21 : 9;
     for (let k=0; k<count; k++) {
-      for (let j=row+stride; j<n-row-stride; j++) {
-        const i = k%2 ? n-j-1 : j, d = edge[i]*step;
-        const hang = .25*(y[i+stride]+y[i-stride]+y[i+row]+y[i-row])-sag;
-        y[i] = Math.max(support[i],hang*(1-Math.min(1,Math.max(0,d-.14)*2.7)));
+      for (let j=row+stride; j<n-row-stride; j+=4096) {
+        const end = Math.min(n-row-stride,j+4096);
+        if (k%2) relax(y,support,give,stride,row,sag,n-j-1,n-end-1,-1);
+        else relax(y,support,give,stride,row,sag,j,end,1);
+        if (performance.now()-since>2) { await pause(); since = performance.now(); }
       }
-      if (performance.now()-since>2) { await pause(); since = performance.now(); }
     }
   }
 
@@ -81,14 +94,14 @@ export async function drape(panels: readonly Panel[], low: boolean) {
   let end = 0;
   for (let j=1; j<h-1; j++) {
     for (let k=1; k<w-1; k++) {
-      const i = j*w+k, a = i*8, x = x0+k*step, z = z0+j*step, d = edge[i]*step;
+      const i = j*w+k, a = i*8, x = x0+k*step, z = z0+j*step, d = edge[i];
       const dx = y[i-1]-y[i+1], dz = y[i-w]-y[i+w], slope = Math.sqrt(dx*dx+dz*dz), steep = slope/(slope+step);
       const row = x*16+z*18 + Math.sin(x*5-z*7), corner = Math.sin(z*19-x*15+1.9*Math.cos(z*4+x*6));
       const ripple = .61*Math.sin(row+.76*y[i])+.39*corner, loose = .054*steep*(.42+.58*(1-y[i]/top));
       const hem = .436+.038*Math.sin(row*.53)+.063*Math.cos(z*4.78-x*2.7)-d;
       const skirt = Math.max(0,1-y[i]*4.7), fold = (.8+ripple)*loose/(slope+.0001);
       v[a] = x+dx*fold; v[a+2] = z+dz*fold;
-      v[a+1] = Math.max(.005, y[i]+.006+.006*ripple+.003*Math.sin(z*32+x*25)+skirt*(.027+.024*Math.cos(hem*34+corner)*Math.sin(row)));
+      v[a+1] = Math.max(.005, y[i]+.006+.006*ripple+.003*Math.sin(z*32+x*25)+skirt*Math.min(1,Math.max(0,hem*9))*(.014+.031*Math.cos(hem*34+corner)*Math.sin(row)));
       v[a+6] = hem+y[i]; v[a+7] = steep;
     }
     if (performance.now()-since>2) { await pause(); since = performance.now(); }
