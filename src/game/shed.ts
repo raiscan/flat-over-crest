@@ -3,13 +3,14 @@ import { Hit, SHED, type CarId, type Controls, type ShedCar, type SimEvent } fro
 import { DEEDS, KNOCKS, SPLASHES, type Deed } from '../shared/shed.ts';
 
 const KEY = 'foc.v1.shed';
-type Book = { v: 1; cars: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
+type Book = { v: 1; cars: ShedCar[]; tried?: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
 const empty = (): Book => ({ v: 1, cars: [], knocks: 0, splashes: 0, times: {} });
 const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
 function read(text: string | null): Book {
   if (text) try {
     const b: Book = JSON.parse(text);
-    if (b?.v === 1 && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
+    if (b?.v === 1 && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) &&
+      (!('tried' in b) || Array.isArray(b.tried) && b.tried.every(c => SHED.includes(c))) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
       b.times && typeof b.times === 'object' && !Array.isArray(b.times) && Object.values(b.times).every(t => t > 0 && Number.isFinite(t))) return b;
   } catch { /* Start again. */ }
   return empty();
@@ -66,6 +67,12 @@ export class Shed {
     return null;
   }
   has(id: ShedCar): boolean { return id === 'runnerbean' || this.book.cars.includes(id); }
+  tried(id: ShedCar): boolean { return !!this.book.tried?.includes(id); }
+  used(id: ShedCar): void {
+    if (this.tried(id)) return;
+    this.look(); if (this.tried(id)) return;
+    (this.book.tried ??= []).push(id); this.save();
+  }
   get knocks(): number { return this.book.knocks; }
   get splashes(): number { return this.book.splashes; }
 

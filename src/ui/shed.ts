@@ -2,14 +2,38 @@
 import { CAR_SPEC, SHED, type ShedCar } from '../contracts.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK } from '../shared/shed.ts';
 import { css } from './css.ts';
-import { Prompts, keyGlyph, pageHead, type Ctx, type Screen } from './core.ts';
+import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { icon } from './glyphs.ts';
 import { placeWord, stageTime, whereabouts } from './format.ts';
-import type { NavInput, ResultsData, UIHost } from './types.ts';
+import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
 
 export const SHED_CSS = css`
+.foc-trick-seat { position: absolute; right: 0; bottom: 292u; }
+.foc-hud.cabin .foc-trick-seat { bottom: 246u; }
+.foc-trick { display: flex; align-items: center; gap: 12u; pointer-events: none; color: var(--ink); filter: drop-shadow(0 1u 5u rgba(0,0,0,.5)); }
+.foc-trick b { background: rgba(8,10,11,.8); padding: 9u 15u; border-radius: 8u; font: 600 34u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .065em; }
+.foc-trick b:empty, .foc-trick > span:empty { display: none; }
+.foc-trick .foc-key { display: inline-flex; background: rgba(8,10,11,.75); }
+.foc-trick .face { width: 104u; height: 104u; border-radius: 50%; display: grid; place-items: center; background: rgba(8,10,11,.76); box-shadow: inset 0 0 0 8u rgba(243,240,232,.2); }
+.foc-trick .ring, .foc-trick .foc-trick-pic { grid-area: 1 / 1; }
+.foc-trick .ring { width: 100%; height: 100%; color: var(--sig); }
+.foc-trick .face:not(.ready) .foc-trick-pic { opacity: .53; }
+.foc-trick .ready { animation: foc-ready .34s var(--ease); }
+.foc-trick .odd .foc-trick-pic { animation: foc-dip-a .26s both; }
+.foc-trick .even .foc-trick-pic { animation: foc-dip-b .26s both; }
+.foc-touch .hn.trick { border: 0; background: none; }
+.foc-touch .hn.trick > .foc-ico { display: none; }
+.foc-touch .hn.trick .face { width: 110u; height: 110u; }
+.foc-touch .hn.trick.on .face { background: #61460a; }
+.foc-touch .foc-trick b { position: absolute; right: 120u; }
+.foc.compact .foc-trick-seat { transform-origin: right bottom; transform: scale(.86); }
+@keyframes foc-ready { 40% { transform: scale(1.19); } }
+@keyframes foc-dip-a { 32% { transform: scale(.58) rotate(-7deg); } }
+@keyframes foc-dip-b { 32% { transform: scale(.58) rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { .foc-trick .face, .foc-trick .foc-trick-pic { animation: none !important; } }
+
 .foc-toast .foc-trick-pic { width: 44u; height: 44u; margin-left: 16u; display: inline-block; vertical-align: middle; }
 .foc-trick-pic { width: 64u; height: 64u; flex: none; }
 .foc-shed-door, .foc-take { display: flex; align-items: center; gap: 14u; background: var(--sig); color: var(--night); border-radius: 9u; padding: 12u 20u; font: 600 34u/1 'FOC Cond', sans-serif; letter-spacing: .045em; text-transform: uppercase; white-space: nowrap; }
@@ -153,6 +177,41 @@ export function trickPic(id: ShedCar | 'door' | 'wink'): SVGSVGElement {
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
   }
   return pic;
+}
+
+
+/** One sign. On a phone it lives on the button itself, within reach of the right thumb. */
+export class TrickSign {
+  private ring = s('circle', { cx: 50, cy: 50, r: 46, fill: 'none', stroke: 'currentColor', 'stroke-width': 7, 'stroke-linecap': 'round', pathLength: 100, 'stroke-dasharray': 100, transform: 'rotate(-90 50 50)' });
+  private face = h('div', 'face', svg('0 0 100 100', 'ring', this.ring));
+  private word = h('b'); private key = h('span');
+  private el = h('div', 'foc-trick', this.word, this.key, this.face);
+  private ready = -1;
+  private pressed = 0;
+  constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
+    this.face.appendChild(trickPic(id));
+    if (!ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
+    this.device();
+  }
+  device(): void {
+    const touch = this.ctx.device === 'touch';
+    clear(this.key); toggle(this.horn, 'trick', touch);
+    if (!touch) this.key.appendChild(this.ctx.device === 'gamepad' ? padKey(this.ctx.signs, 'horn') : h('span', 'foc-key', 'B'));
+    (touch ? this.horn : this.seat).appendChild(this.el);
+  }
+  frame(f: HudFrame): void {
+    const ready = Math.floor(100 * (f.pose?.shed?.[0] ?? 1));
+    if (this.ready !== ready) {
+      this.ready = ready;
+      this.ring.setAttribute('stroke-dashoffset', String(100 - ready));
+      toggle(this.face, 'ready', ready >= 100);
+    }
+    if (f.presses && this.pressed !== f.presses) {
+      this.pressed = f.presses; this.word.textContent = '';
+      toggle(this.face, 'odd', !!(this.pressed & 1)); toggle(this.face, 'even', !(this.pressed & 1));
+    }
+  }
+  remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
 export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', sidekick: 'boot' };

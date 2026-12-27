@@ -69,6 +69,22 @@ for (const real of [false, true]) for (const car of SHED) test(`${car}, real car
 });
 
 
+test('the horn and the ring change hands and the first hint stays gone, even on a retry', async () => {
+  game.settings({ car: 'fishtank', instruments: 'farm' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(3);
+  const sign = () => root.querySelector('.foc-trick')!, word = () => sign().querySelector('b')!.textContent;
+  expect(word()).toBe('Fire'); expect(sign().querySelector('.foc-key')!.textContent).toBe('B');
+  menus.setDevice('gamepad', 'letters'); expect(sign().querySelector('.foc-key')!.textContent).toBe('RB');
+  menus.setDevice('touch'); expect(root.querySelector('.hn .foc-trick')).toBe(sign());
+  menus.touch.active = menus.touch.hornTap = true; pictures(9);
+  expect(game.shed.counts.get('fire')).toBe(1); expect(word()).toBe(''); expect(game.shed.tried('fishtank')).toBe(true);
+  const offset = () => Number(sign().querySelector('.ring circle')!.getAttribute('stroke-dashoffset'));
+  expect(offset()).toBeGreaterThan(0); expect(offset()).toBeLessThan(100); pictures(26); expect(offset()).toBe(0);
+  menus.setDevice('keyboard'); expect(root.querySelector('.foc-trick-seat .foc-trick')).toBe(sign());
+  menus.photo(); expect(game.state.screen).toBe('photo'); menus.nav('back'); expect(game.state.screen).toBe('drive');
+  host.resetCar(); pictures(1); game.finish(); expect(result.shed?.counts.fire).toBe(1);
+  host.retry(); await driving(); expect(word()).toBe(''); expect(game.shed.counts.size).toBe(0); host.quit();
+});
+
 test('two sheets come off one at a time and the replay leaves them off', async () => {
   host.resetProgress(); expect(kept.has('foc.v1.shed')).toBe(false); expect(game.shed.has('fishtank')).toBe(false);
   game.settings({ car: 'runnerbean' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(108);

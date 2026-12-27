@@ -201,6 +201,7 @@ export interface HudFrame {
   /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
   trip?: number;
   /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
+  /** Number of presses of the trick button on this run. */ presses?: number;
   pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
   others?: readonly { readonly car: VehicleState }[];
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
@@ -256,6 +257,7 @@ export interface TouchControls {
   brake: number;
   handbrake: number;
   horn: boolean;
+  hornTap?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
@@ -423,7 +425,7 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
-  readonly shed?: Pick<Shed, 'has' | 'open' | 'knocks' | 'splashes' | 'best'>;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'knocks' | 'splashes' | 'best' | 'tried'>;
   /** Try one in the shed without changing the car for the next race. */
   machine?(id: ShedCar | null): void;
   reveal?(id: ShedCar): void;
