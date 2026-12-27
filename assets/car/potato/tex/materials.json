@@ -1,0 +1,129 @@
+{
+ "paint": {
+  "base": [
+   0.4,
+   0.05,
+   0.06
+  ],
+  "roughness": 0.91,
+  "metallic": 0,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp"
+  }
+ },
+ "trim": {
+  "base": [
+   0.02,
+   0.02,
+   0.021
+  ],
+  "roughness": 0.6,
+  "metallic": 0,
+  "clearcoat": 0,
+  "note": "black plastic and rubber"
+ },
+ "metal_bright": {
+  "base": [
+   0.8,
+   0.8,
+   0.82
+  ],
+  "roughness": 0.25,
+  "metallic": 1,
+  "clearcoat": 0,
+  "textures": {
+   "color": "metal_col.webp",
+   "normal": "metal_nrm.jpg",
+   "roughness": "metal_rgh.webp"
+  }
+ },
+ "metal_dark": {
+  "base": [
+   0.085,
+   0.085,
+   0.088
+  ],
+  "roughness": 0.52,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "rim": {
+  "base": [
+   0.55,
+   0.08,
+   0.045
+  ],
+  "roughness": 0.34,
+  "metallic": 0.56
+ },
+ "tyre": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.85,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "color": "tyre_col.webp",
+   "normal": "tyre_nrm.jpg",
+   "roughness": "tyre_rgh.webp"
+  }
+ },
+ "lamp_head": {
+  "base": [
+   1,
+   0.679,
+   0.292
+  ],
+  "roughness": 0.8,
+  "metallic": 0
+ },
+ "walnut": {
+  "base": [
+   0.158,
+   0.043,
+   0.014
+  ],
+  "roughness": 0.41,
+  "metallic": 0
+ },
+ "brass": {
+  "base": [
+   0.78,
+   0.419,
+   0.126
+  ],
+  "roughness": 0.32,
+  "metallic": 0.82
+ },
+ "braid": {
+  "base": [
+   0.78,
+   0.447,
+   0.153
+  ],
+  "roughness": 0.72,
+  "metallic": 0
+ },
+ "china": {
+  "base": [
+   0.964,
+   0.864,
+   0.698
+  ],
+  "roughness": 0.35,
+  "metallic": 0
+ },
+ "ginger": {
+  "base": [
+   1,
+   0.398,
+   0.042
+  ],
+  "roughness": 0.72,
+  "metallic": 0
+ }
+}
