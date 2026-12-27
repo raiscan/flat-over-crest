@@ -1,23 +1,29 @@
-import { Showroom } from '../../game/showroom.ts';
-import { Car } from '../car.ts';
 import type { Guest, Renderer } from '../renderer.ts';
 import type { Land } from './work.ts';
-import { SCALE } from './score.ts';
+import { Works } from './works.ts';
+import { type Casting, diecast, discard, Figure, tooling } from './diecast.ts';
+import { drive, pip } from './drive.ts';
 
-/** The first die-cast model is also our scale check on the green. */
 export class Toys {
-  private car?: Car;
-  constructor(private r: Renderer) {}
-  async build(scene: Guest, _small: boolean, only?: Land) {
-    if (only && only !== 'village') return;
-    const car = this.car = new Car(this.r);
-    await car.choose('pip'); await car.ready(true); await car.model!.dry();
-    const frame = new Showroom().scene, pip = frame.car!, a = -Math.PI/2 + Math.atan(.19/.83);
-    for (const wheel of pip.wheels) wheel.steer = 0;
-    pip.pos = [-1.08*SCALE, .233*SCALE, .1016*SCALE]; pip.quat = [0, Math.sin(a/2), 0, Math.cos(a/2)];
-    car.asNew(() => car.update(frame));
-    scene.things.push(car); scene.veils.push(car.glass);
+  private models: Casting[] = [];
+  private figures: Figure[] = [];
+  private tools;
+  constructor(private r: Renderer) { this.tools = tooling(r.g); }
+  async build(scene: Guest, small: boolean, only?: Land) {
+    const works = scene.things.filter((w): w is Works => w instanceof Works);
+    const seat = (land: Land, name: string) => works.find(w => w.motion.works[0].land === land)?.seat(name);
+    if (!only || only === 'village') {
+      const m = await diecast(this.r.g,'pip',21,small);
+      this.models.push(m);
+      const figure = new Figure(this.r.g,this.tools,m,drive('pip',pip(seat('village','car lift'))));
+      this.figures.push(figure); scene.things.push(figure); scene.veils.push(figure.glass);
+    }
   }
-  move(_t: number, _previous: number) {}
-  dispose() { this.car?.adopt(null); }
+  move(t: number, previous: number) {
+    for (let i = 0; i < this.figures.length; i++) this.figures[i].move(t,previous);
+  }
+  dispose() {
+    for (const f of this.figures) f.dispose();
+    for (const m of this.models) discard(this.r.g,m);
+  }
 }
