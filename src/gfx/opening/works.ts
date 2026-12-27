@@ -59,12 +59,18 @@ export function buildWorks(works: Work[], small: boolean) {
 export class Works implements Drawable {
   private mesh: Mesh; private strip: Tex;
   readonly motion: Movement;
+  private names: string[];
+  /** Mount a passenger on a named piece. Keep both rows for independent samples after a seek. */
+  seat(name: string) {
+    const i = this.names.indexOf(name);
+    return i < 0 ? undefined : this.motion.pair(i);
+  }
   private visible = new Uint8Array(5);
   private on = false;
   private start: number;
   private place: typeof score[keyof typeof score];
   constructor(private r: Renderer, private surface: SurfacePrograms, works: Work[], small: boolean) {
-    const { k, motion } = buildWorks(works, small); this.motion = motion;
+    const { k, motion } = buildWorks(works, small); this.motion = motion; this.names = k.names;
     const land = works[0].land; this.start = cue(land); this.place = score[land];
     this.mesh = k.mesh(r.g);
     this.strip = r.g.texture({ width: 4, height: 2 * motion.count, format: 'rgba32f', filter: 'nearest', name: land });
