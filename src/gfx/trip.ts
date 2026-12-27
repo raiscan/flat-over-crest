@@ -37,6 +37,8 @@ export const TRIPS: Partial<Record<CarId, Trip>> = {
   boxroom: drums,
   luggage: drums,
   shortcrust: counters([255, 173, 99]),
+  rattlebag: counters([200, 247, 255]),
+  givre: drums,
   vesper: RALLY, fubuki: RALLY, oni: RALLY, bock: RALLY, dado: RALLY, citizen: CLOCK, teatime: CLOCK,
   tarn: { figures: 5, rows: [{ says: 'way', at: [662, 542, 270, 78], ink: LCD }, { says: 'left', at: [726, 634, 206, 54], ink: LCD }], off: [118, 136, 92], back: [126, 145, 99] },
   dorata: { figures: 5, rows: [{ says: 'day', at: [398, 536, 340, 80], ink: AMBER }, { says: 'way', at: [398, 634, 340, 80], ink: AMBER }], off: [43, 32, 14], back: [27, 20, 9] },
