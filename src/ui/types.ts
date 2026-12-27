@@ -425,7 +425,7 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
-  readonly shed?: Pick<Shed, 'has' | 'open' | 'knocks' | 'splashes' | 'best' | 'tried'>;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried'>;
   /** Try one in the shed without changing the car for the next race. */
   machine?(id: ShedCar | null): void;
   reveal?(id: ShedCar): void;

@@ -87,7 +87,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const toastEl = h('div', 'foc-toast');
   let toastTimer = 0;
 
-  let normal: CarId = 'vesper', parked: ShedCar | null = null;
+  let normal: CarId = host.shed?.last ?? 'vesper', parked: ShedCar | null = null;
   let letters = '', arrows = '';
   let uncover: Uncover | null = null;
   let plan: Plan | null = null, considered: StageSpec | null = null, insisted: TyreId | null = null;
@@ -108,7 +108,10 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const next: Settings = structuredClone(cur);
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
-      if (!parked && next.car !== cur.car && !inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
+      if (!parked && next.car !== cur.car && !host.two?.view().me) {
+        if (!inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
+        if (inShed(next.car)) host.shed?.remember(normal);
+      }
       host.setSettings(next);
       hud.choose(next);
     },

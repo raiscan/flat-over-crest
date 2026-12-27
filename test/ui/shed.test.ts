@@ -9,9 +9,9 @@ import { createUI, type NavInput, type UIHost } from '../../src/ui/index.ts';
 
 beforeAll(() => { open(); put({ requestAnimationFrame: () => 1 }); }); afterAll(close);
 
-function game() {
-  const root = new El('div'), nowhere = () => { throw new Error('closed'); }, shed = new Shed(nowhere), purse = new Purse(STAGES, () => null, nowhere, undefined, undefined, shed);
-  let settings = structuredClone(DEFAULTS);
+function game(saved?: Shed, car: Settings['car'] = 'vesper') {
+  const root = new El('div'), nowhere = () => { throw new Error('closed'); }, shed = saved ?? new Shed(nowhere), purse = new Purse(STAGES, () => null, nowhere, undefined, undefined, shed);
+  let settings = structuredClone(DEFAULTS); settings.car = car;
   const host = { stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false }, privateer: { on: false, leave() {} }, rwc: { won: 0 }, rxwc: { won: 0 },
     getSettings: () => settings, setSettings: (s: Settings) => { settings = s; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, firstGesture() {}, screenChanged() {} } as unknown as UIHost;
   const ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null);
@@ -40,6 +40,13 @@ test('one door from Ready, one press beside a deed, a second press to take the c
   expect(root.querySelectorAll('.foc-card4')[2]!.textContent).toContain('The shed');
   expect(press('right', 'right', 'ok')).toBe('shed'); press('right', 'back'); expect(car()).toBe('fishtank');
   ui.dispose();
+});
+
+test('the last owned ordinary car still stands in at the shop after closing the game', () => {
+  const first = game(new Shed(), 'tarn'); first.ui.go('ready'); first.press('tabL', 'ok');
+  expect(first.car()).toBe('runnerbean'); first.ui.dispose();
+  const again = game(new Shed(), first.car()); again.ui.go('shop'); expect(again.car()).toBe('tarn');
+  again.ui.go('menu'); expect(again.car()).toBe('runnerbean'); again.shed.reset(); again.ui.dispose();
 });
 
 test('button or directions for all seven, also when sitting on a paint row', () => {
