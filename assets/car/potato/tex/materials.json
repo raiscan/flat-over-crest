@@ -240,6 +240,15 @@
   "roughness": 0.72,
   "metallic": 0
  },
+ "tea": {
+  "base": [
+   0.491,
+   0.126,
+   0.02
+  ],
+  "roughness": 0.24,
+  "metallic": 0
+ },
  "rose": {
   "base": [
    0.68,

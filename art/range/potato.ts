@@ -1,6 +1,7 @@
 /** The Parlour Couch Potato. Metres, right, up, back. Run from the root with bun art/range/potato.ts. */
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { crew, crewMaterials } from './crew.ts';
+import { BULB as head, KERNELS, STANDARD as lamp, TEAR as tear } from '../../src/shared/potato.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, plus, mul, steps } from './press.ts';
 import { rail, front } from './open.ts';
@@ -8,9 +9,8 @@ import { sides, tag, body, paint, black, chrome, dark } from './touring.ts';
 
 const { sin, cos, PI, abs, sign } = Math, tau = 2 * PI, spec = CAR_SPEC.potato;
 const brass = 'brass', wood = 'walnut', gold = 'braid', ivory = 'china', red = 'enamel', ginger = 'ginger';
-const lamp: V = [-1.077, .31, -.254], brake: V = [.789, .571, .584];
+const brake: V = [.789, .571, .584];
 const hub: V = [.52, 1.10, -.44], face: V = [0, .445, .896], up: V = [0, .896, -.445];
-const head: V = [lamp[0], 1.765, lamp[2] - .218];
 const panel: UV = ([x, y]) => [.5 + x * .43, .031 + (1.32 - y) * .417];
 const seat: UV = ([x, , z]) => [.5 + x * .43, .49 + (z + .42) * .153];
 const side = (s: number): UV => ([, y, z]) => [.25 * (2 + s) - s * (z - .07) * .407, .663 + (1.255 - y) * .346];
@@ -179,7 +179,7 @@ function kitchen(p: Press) {
   }
   p.lathe(pan, black, hub, face, [[-.035, .002], [-.035, .111], [-.025, .137], [.013, .166], [.025, .167], [.026, .154], [-.012, .127], [-.019, .01]], n);
   p.lathe(pan, chrome, hub, face, [[.016, .169], [.026, .169], [.027, .154]], n);
-  p.tube(pan, chrome, plus(hub, up, -.138), plus(hub, up, -.205), .016);
+  p.tube(pan, chrome, plus(plus(hub, up, -.149), face, -.012), plus(hub, up, -.205), .016);
   p.lathe(pan, wood, hub, mul(up, -1), [[.183, .021], [.197, .025], [.33, .026], [.352, .012], [.352, .001]], 9);
   // Breakfast is still in it.
   p.skin(pan, ivory, steps(n, 0, tau), [0, .84, 1], (a, v) => {
@@ -307,7 +307,7 @@ function comforts(p: Press) {
   p.node('cup', tea);
   p.lathe(body, brass, tea, Y, [[-.023, .053], [-.008, .086], [.005, .078], [.011, .064], [0, .039]], n);
   p.lathe('cup', ivory, tea, Y, [[0, .033], [.017, .047], [.09, .061], [.096, .057], [.077, .052]], n);
-  p.lathe('cup', wood, tea, Y, [[.081, .056], [.081, .001]], n);
+  p.lathe('cup', 'tea', tea, Y, [[.081, .056], [.081, .001]], n);
   rail(p, 'cup', ivory, .009, steps(fine ? 9 : 4, 0, PI).map(a => plus(tea, [.046 + .043 * sin(a), .055 + .032 * cos(a), 0])));
   if (fine) {
     p.lathe('cup', brass, tea, Y, [[.048, .06], [.054, .06]], n);
@@ -369,6 +369,40 @@ function pillow(p: Press) {
   for (const s of sides) p.lathe(name, gold, plus(centre, Z, s * .097), mul(Z, s), [[-.009, .018], [.005, .016], [.008, .001]], p.lod ? 5 : 10);
 }
 
+
+// These live at the rim of the tub, inside the cup and up the back of the sofa until shaken loose.
+function spills(p: Press) {
+  if (p.lod === 2) return;
+  const tea: V = [.929, 1.125, -.175], tub: V = [-.673, 1.201, -.304];
+  p.node('spill', tea);
+  for (let i = 0; i < (p.lod ? 2 : 6); i++) {
+    const d = i ? .5 : 1;
+    plump(p, 'spill', 'tea', plus(tea, [.026 * i, .06 * sin(4 * i), .04 * cos(3 * i)]), [.017 * d, .036 * d, .019 * d], p.lod ? 4 : 6);
+  }
+  for (let i = 0; i < KERNELS / 2; i++) {
+    const name = 'pop' + i;
+    p.node(name, tub);
+    plump(p, name, ivory, tub, [.031, .026, .025], 5);
+    if (!p.lod) plump(p, name, i % 2 ? gold : ivory, plus(tub, [.046, .003, -.037]), [.022, .021, .022], 4);
+  }
+  p.node('spring', tear);
+  const loop = steps(p.lod ? 28 : 56, 0, 1).map(t => plus(tear, [.072 * sin(10 * PI * t), .072 * cos(10 * PI * t), .393 * t]));
+  for (let i = 1; i < loop.length; i++) p.tube('spring', chrome, loop[i - 1], loop[i], .008, p.lod ? 4 : 6);
+  if (p.lod) return;
+  // Three little eddies of down.
+  for (let j = 0; j < 3; j++) {
+    const name = 'fluff' + j;
+    p.node(name, tear);
+    for (let i = 0; i < 6; i++) {
+      const a = i * 2.4 + 1.9 * j, b = i * 3.2 - j * 4.3, pos = plus(tear, [.246 * cos(a), .21 * sin(a), .132 * sin(b)]);
+      p.skin(name, ivory, [-1, 0, 1], 5, (u, v) => {
+        const x = .018 * u * sin(PI * v) + .008 * v * v, y = .103 * (v - .5);
+        return plus(pos, [x * cos(b) - y * sin(b), x * sin(b) + y * cos(b), .013 * u * u - .027 * cos(PI * v)]);
+      }, Z);
+    }
+  }
+}
+
 const dir = 'assets/car/potato/', tex = dir + 'tex/', kit = 'assets/car/flatpack/tex/';
 mkdirSync(tex, { recursive: true });
 const materials = await Bun.file(kit + 'materials.json').json();
@@ -379,7 +413,7 @@ for (const lod of [0, 1, 2]) {
   sofa(p); running(p); standard(p); kitchen(p);
   motor(p); telly(p); comforts(p);
   crew(p, 'cook', 'gown'); crew(p, 'guest', 'gown', { passenger: true });
-  marmalade(p); pillow(p);
+  marmalade(p); pillow(p); spills(p);
   let count = 0, nodes = 0;
   for (const node of p.nodes.values()) {
     if (node.parts.length) nodes++;
@@ -407,7 +441,7 @@ Object.assign(materials, {
   walnut: finish([.158, .043, .014], .41), brass: finish([.78, .419, .126], .32, .82),
   braid: finish([.78, .447, .153]), rim: finish([.55, .08, .045], .34, .56),
   china: finish([.964, .864, .698], .35), enamel: finish([.65, .042, .024], .33), ginger: finish([1, .398, .042]),
-  rose: finish([.68, .135, .1]), tabby: finish([.72, .208, .036]),
+  tea: finish([.491, .126, .02], .24), rose: finish([.68, .135, .1]), tabby: finish([.72, .208, .036]),
   ping: finish([1, .679, .292], .8), lamp_head: finish([1, .679, .292], .8),
 });
 for (const key of Object.keys(materials)) if (!used.has(key)) delete materials[key];

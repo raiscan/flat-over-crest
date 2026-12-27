@@ -1,5 +1,6 @@
 /** The Couch Potato: a sofa with an engine. It has more springs than any car, and they all work at once. */
 import { clamp, saturate, wrapPi } from '../../shared/mathx';
+import { AGAIN as again } from '../../shared/potato';
 import { dcos, dsin } from '../../stage/dmath';
 import type { Changes, Tuning } from '../tuning';
 import type { Antics } from './index';
@@ -22,7 +23,7 @@ export const changes: Changes = {
 // shed: ready, height of the right cushion above rest in metres, how far the footrest is out, height of the left one.
 // Two different springs. Both people push down, the driver a fraction before the passenger.
 export function antics({ chassis: c }: Tuning): Antics {
-  const wind = .16, again = 2;
+  const wind = .16;
   let down = false, waiting = false, open = false, load = 0, rest = 0, right = 0, left = 0, first = 0, spin = 0, settle = 0;
   return {
     reset(car) {
