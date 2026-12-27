@@ -27,7 +27,7 @@ export class Guest {
     if (!look) { this.look = ''; this.on = false; this.car.adopt(null); return; }
     if (key === this.look && this.here) return;
     this.look = ''; this.car.adopt(null); // first the old one goes: there may not be room for three
-    const m = own?.id === look.id ? own.twin() : await CarModel.load(this.r.g, look.id, true);
+    const m = own?.id === look.id ? own.twin() : await CarModel.load(this.r.g, look.id, true, { look: look.livery });
     m.paint(look.livery, look.metal); await m.dry();
     if (turn !== this.turn) { m.dispose(); return; }
     this.car.adopt(m); this.look = key;

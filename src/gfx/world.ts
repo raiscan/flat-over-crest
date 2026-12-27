@@ -125,7 +125,7 @@ export class World implements WorldView {
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
-    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal); if (this.car.model) this.car.choose(this.wanted).catch(e => console.warn('This car could not be loaded', e));
+    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal, this.wanted); if (this.car.model) this.car.choose(this.wanted).catch(e => console.warn('This car could not be loaded', e));
   }
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {

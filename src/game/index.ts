@@ -1285,7 +1285,7 @@ class Rally {
     this.input.poll(stamp / 1000, dt, foreground);
     if (this.opening && this.world && this.home) {
       const { quality, volumes } = this.settings;
-      if (this.opening.frame(this.world.r, quality === 'medium', volumes.master && volumes.music ? this.audio.musicBus : undefined)) return;
+      if (this.opening.frame(this.world.r, quality === 'medium', volumes.master && volumes.music ? this.audio.musicBus : undefined, !this.current && !!this.building)) return;
     }
     if (this.privateer.noPicture) { if (this.screen !== 'privateer') this.fail('The graphics card gave up. Reload the game to continue.'); return; }
     if (this.waiting && this.duel?.called) { const loaded = this.waiting; this.waiting = null; this.begin(loaded); }
