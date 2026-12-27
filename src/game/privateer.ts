@@ -155,7 +155,15 @@ export class Privateer {
     list(k.sale).forEach((s, i) => { const m = kept[i]; if (!m || !s) return; const c = obj(s), sum = Math.round(num(c.sum, 1, 1e6, 0)); this.sale.set(m, sum ? { who: text(c.who, 40), sum } : null); });
     this.print(num(k.reach, 0, 1e8, START)); // the week's paper is always the same; only what was said in it has to be remembered
     for (const id of list(k.sold)) if (known(id)) this.sold.add(id);
-    list(k.ads).slice(0, this.ads.length).forEach((s, i) => { const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad); if (c.firm === true) { ad.firm = true; ad.ask = Math.round(num(c.ask, 1, ad.ask, ad.ask)); } if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone; });
+    list(k.ads).slice(0, this.ads.length).forEach((s, i) => {
+      const c = obj(s), ad = this.ads[i]!; if (c.seen === true) look(ad);
+      if (c.firm === true) {
+        // Early papers kept only the column. A price below half the dealer's bid belonged to another car.
+        const ask = Math.round(num(c.ask, 1, ad.ask, ad.ask));
+        if (c.id === undefined ? ask * 2 >= dealer(ad.motor) : c.id === ad.motor.id) { ad.firm = true; ad.ask = ask; }
+      }
+      if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone;
+    });
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
     if (motor) this.event = { kind, id, ...(e.limited === true && { limited: true }), seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
@@ -164,7 +172,7 @@ export class Privateer {
   save(): void {
     const { on, begun, seed, week, money, motors, chosen, signed, best, diary, event } = this;
     const data = !begun ? { on } : { on, begun, seed, week, money, entries: this.entries, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, cabinet: this.cabinet, club: this.club, request: this.request?.id, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
-      sold: [...this.sold], ads: this.ads.map(({ ask, seen, firm, gone }) => ({ ask, seen, firm, gone })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
+      sold: [...this.sold], ads: this.ads.map(({ motor, ask, seen, firm, gone }) => ({ ask, seen, firm, gone, id: firm ? motor.id : undefined })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
     const text = JSON.stringify({ writer: 'atlas', ...data });
     try {
       const store = this.storage();
