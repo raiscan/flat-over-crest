@@ -1,7 +1,8 @@
+import { animal, flock, last, ride } from './flock.ts';
 import type { Guest, Renderer } from '../renderer.ts';
 import type { Land } from './work.ts';
 import { Works } from './works.ts';
-import { type Casting, diecast, discard, Figure, tooling } from './diecast.ts';
+import { type Casting, type Sample, diecast, discard, Figure, tooling } from './diecast.ts';
 import { drive, pip } from './drive.ts';
 
 export class Toys {
@@ -12,11 +13,21 @@ export class Toys {
   async build(scene: Guest, small: boolean, only?: Land) {
     const works = scene.things.filter((w): w is Works => w instanceof Works);
     const seat = (land: Land, name: string) => works.find(w => w.motion.works[0].land === land)?.seat(name);
+    const put = (m: Casting, sample: Sample) => {
+      const figure = new Figure(this.r.g,this.tools,m,sample);
+      this.figures.push(figure); scene.things.push(figure); if (m.glass) scene.veils.push(figure.glass);
+    };
+    const sheep = flock.filter(([land,name]) => (!only || only === land) && seat(land,name));
+    if (!only || only === 'lamp' || sheep.length) {
+      const m = await animal(this.r.g,'sheep',small);
+      this.models.push(m);
+      if (!only || only === 'lamp') put(m,last);
+      for (const spot of sheep) put(m,ride(seat(spot[0],spot[1]),spot));
+    }
     if (!only || only === 'village') {
       const m = await diecast(this.r.g,'pip',21,small);
       this.models.push(m);
-      const figure = new Figure(this.r.g,this.tools,m,drive('pip',pip(seat('village','car lift'))));
-      this.figures.push(figure); scene.things.push(figure); scene.veils.push(figure.glass);
+      put(m,drive('pip',pip(seat('village','car lift'))));
     }
   }
   move(t: number, previous: number) {
