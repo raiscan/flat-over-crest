@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { CAR_SPEC, type Vec3 } from '../../src/contracts.ts';
 import { endOfCord, finale, lip } from '../../src/gfx/opening/actor.ts';
 import { drive, pip } from '../../src/gfx/opening/drive.ts';
+import { feet } from '../../src/gfx/opening/flock.ts';
 import { Pose } from '../../src/gfx/opening/motion.ts';
 import { buildWorks } from '../../src/gfx/opening/works.ts';
 import { lamp } from '../../src/gfx/opening/works/lamp.ts';
@@ -50,4 +51,17 @@ test('three pairs of bearings share their axles and the latch arrests the three 
   expect(heat(1.61)).toBeLessThan(heat(2.3));
   expect(heat(94.49)).toBe(1);
   expect(heat(94.5)).toBe(0);
+});
+
+test('a planted hoof moves with the tread and returns to its pin off duty', () => {
+  const p = Array.from({length:21},()=>new Pose());
+  p[0].scale(.155).turn('y',Math.PI);
+  const foot = (d?:number) => {
+    feet(p,d);
+    return p[11].point(-.105,0,-.2735,[0,0,0]);
+  };
+  const a = foot(0), b = foot(.49*.1/.155);
+  expect(b[2]-a[2]).toBeCloseTo(-.049,5);
+  expect(b[1]).toBeCloseTo(0,5);
+  expect(foot()[2]).toBeCloseTo(.2735*.155,5);
 });
