@@ -18,6 +18,7 @@ function inHand(p: Place, eye: Place, length: number, x: number, y: number, dept
 export function act(): Act {
   const driver = new Figure('driver'), pig = new Figure('pig');
   const boots = [part(), part()], tyre = part(), deck = part(), cap = part(), book = part(), ears = [part(), part()];
+  const shin = driver.pose('crew_driver_shin_L')!;
   const shins = [pig.pose('crew_pig_shin_L')!, pig.pose('crew_pig_shin_R')!];
   const gloves = [driver.pose('crew_driver_sleeve_L')!, driver.pose('crew_driver_sleeve_R')!];
   const mitts = [pig.pose('crew_pig_sleeve_L')!, pig.pose('crew_pig_sleeve_R')!];
@@ -32,6 +33,9 @@ export function act(): Act {
     a[0] = -q[0]; a[1] = -q[1]; a[2] = -q[2]; a[3] = q[3];
     angles(eye.q, atan2(c.back[0], c.back[2]), -Math.asin(c.back[1]), atan2(c.right[1], c.up[1]));
     turn(eye.q, a, eye.q); offset(eye.at, origin, a, c.pos[0] - p[0], c.pos[1] - p[1], c.pos[2] - p[2]);
+    // The leading leg runs out below the frame. Turn it about the top of the laced boot.
+    offset(shin.at, boots[0].at, boots[0].q, 0, .115, 0);
+    angles(shin.q, 0, 1.19, 0); offset(shin.at, shin.at, shin.q, 0, SHIN - .115, 0);
     const width = Math.tan(c.fov / 2) * (m.aspect || 16 / 9);
     // On one hard landing in three, a pair of pink mitts grab the visor for at most a third of a second.
     visor = smoothstep(.33, .58, -recoil) * (1 - smoothstep(.87, 1, -recoil));
@@ -126,7 +130,7 @@ export function act(): Act {
         }
         if (inside && m.camera) seat(m, roll, recoil);
       } else {
-        offset(cap.at, deck.at, deck.q, 0, .198, -.255); angles(cap.q, -.33, tip - .13, 0);
+        offset(cap.at, deck.at, deck.q, 0, .198, -.255); angles(cap.q, .23, tip - .13, 0);
       }
       const head = parked ? cap : pig.pose('crew_pig_head')!;
       for (let i = 0; i < 2; i++) {
@@ -145,7 +149,7 @@ export function act(): Act {
       if (name === 'ear_L' || name === 'ear_R') p = inside ? null : ears[+(name === 'ear_R')];
       else if (parked) return name === 'crew_pig_head' ? cap : null;
       else if (name === 'crew_driver_boot_L' || name === 'crew_driver_boot_R') p = boots[+(name === 'crew_driver_boot_R')];
-      else if (inside && !name.startsWith('crew_driver_sleeve') && !name.startsWith('crew_pig_shin') && !(visor && name.startsWith('crew_pig_sleeve'))) return null;
+      else if (inside && name !== 'crew_driver_shin_L' && !name.startsWith('crew_driver_sleeve') && !name.startsWith('crew_pig_shin') && !(visor && name.startsWith('crew_pig_sleeve'))) return null;
       else if (name === 'notes' || name === 'cord') p = name === 'notes' || tether > .65 ? book : null;
       else if (name.startsWith('wing_')) p = spread < .67 ? null : wing.get(name);
       else p = driver.pose(name) ?? pig.pose(name);

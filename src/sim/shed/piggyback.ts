@@ -76,6 +76,8 @@ export function antics({ chassis: c }: Tuning): Antics {
       s[2] = flapping ? wings : Math.max(flying ? .39 : 0, s[2] - dt * 4);
       const tilt = (car.brake * .11 - car.throttle * .072) * saturate(1 - speed / 28) + .083 * saturate((ahead - 21) / 5);
       b.nose = pitchInertia * (115 * (grade + (grounded ? tilt : .055 * wings) - pitch) - 18 * b.pitchRate);
+      const lane = (b.aids?.lane ?? 0) * .25, look = Math.min(i + Math.round(speed * .46), road.count - 1);
+      const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
       let carve = datan(yawRate * ahead / gravity);
       if (grounded) {
         const slip = datan(aside / Math.max(4, speed)), settle = Math.abs(s[3]) * saturate(help * 1.25);
@@ -85,15 +87,24 @@ export function antics({ chassis: c }: Tuning): Antics {
           b.turn += yawInertia * settle * clamp(19 * wrapPi(road.psi[i] - b.yaw) + 2.1 * car.d, -4, 4);
         }
         b.turn -= yawInertia * ((14 + 31 * help) * (1 - settle) * (slip - clamp(slip, -.1, .1)) + 2.7 * yawRate);
+        // Beyond the crown, help a rider who is already steering back. Only lane help can do it hands off.
+        const rescue = Math.max(lane, saturate(steer * car.d * 5) * saturate((b.aids?.turning ?? 0) - 2));
+        const edge = rescue * saturate((Math.abs(car.d) - 1.18) * .5) * saturate(ahead * .25);
+        if (edge) {
+          const guide = clamp(line * 2.5, -1.36, 1.36);
+          b.turn += yawInertia * edge * 5.5 * (guide - yawRate);
+          b.shove -= mass * edge * clamp(guide * ahead + 2.5 * aside, -7, 7);
+        }
       } else {
         if (glide) b.lift += mass * gravity * (2 / 3);
         // A little control on the way down. With jump help, look through the bend rather than straight across the next field.
-        const assist = (b.aids?.jumps ?? 2) * .25, look = Math.min(i + Math.round(speed * .46), road.count - 1);
-        const line = wrapPi(road.psi[look] - b.yaw) + clamp(car.d * .103, -.74, .74);
-        const rudder = Math.max(wings, flying ? assist : 0);
-        const turn = clamp(steer * ahead * (.27 - .19 * assist) + line * assist * 2.8, -.91, .91) * rudder;
+        const assist = (b.aids?.jumps ?? 2) * .25;
+        // A ten-metre hairpin at 40 km/h needs 1.1 rad/s and 12 m/s² all the way to touchdown.
+        const rudder = Math.max(wings, flying ? saturate(assist * 4 / 3) : lane);
+        const rate = .91 + .58 * assist, grip = 4 + 18 * assist;
+        const turn = clamp(steer * ahead * (.27 - .19 * assist) + line * assist * 2.8, -rate, rate) * rudder;
         b.turn = yawInertia * (6 * turn - 5.2 * yawRate);
-        b.shove -= mass * rudder * clamp(turn * ahead + 3.5 * aside, -4 - 10 * assist, 4 + 10 * assist);
+        b.shove -= mass * rudder * clamp(turn * ahead + 3.5 * aside, -grip, grip);
         carve *= .44;
       }
       b.lean = rollInertia * (clamp(105 * (clamp(carve, -.57, .57) - roll), -37, 37) - 16 * b.rollRate);
