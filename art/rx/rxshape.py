@@ -22,7 +22,7 @@ def edge_of_screen(D, x, level):
     return x, float(y.ravel()[i].mean()), float(z.ravel()[i].mean())
 
 
-def window_loops(D, out=.0165, step=.022, deep=.0205):
+def window_loops(D, out=.0165, step=.015, deep=.0205):
     """for every window three smooth rings of points: on the glass, 19 mm inside its outline; as far in as the headlining; and 9 mm outside the outline, on the headlining. The band between them hides the cut edges of rubber and paint from the driver.
     Then three rings more, for a strip of lining round it: thinning leaves gaps there, above all on narrow pillars. It lies 6 mm nearer to the driver, for a thinned lining cuts the corners of a round roof"""
     import skin as K

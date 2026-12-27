@@ -6,8 +6,8 @@ half = lambda y: .645
 
 
 def build_all():
-    b = MB('interior'); C_.lining(b, lambda x, y, z: (y > .24) & (z > .935)); C_.cards(b, .640, .290, 1.390, .945); C_.floor_(b, half, .290, 1.400, .930); C_.seat(b, pipe='two', shell='ink'); C_.pedals(b); C_.levers(b, .020, 1.000, 1.000, knob='three')
-    C_.chest(b, -.640, .640, .292, .930, .705, 'grey')                        # the engine is in there
+    b = MB('interior'); C_.lining(b, lambda x, y, z: (y > .24) & (z > .935)); C_.cards(b, .640, .290, 1.390, .945); C_.floor_(b, half, .290, 1.400, .930); C_.seat(b, pipe='two', shell='ink', lean=.80); C_.pedals(b); C_.levers(b, .020, 1.000, 1.000, knob='three')
+    C_.chest(b, -.640, .640, .292, .930, .705, 'lining')                        # the engine is in there
     for s in (1, -1): C_.chest(b, *sorted((s * .385, s * .640)), .930, 1.300, .640)
     C_.cage(b, [(.62, .33, .40), (.68, .33, .85), (.64, .33, 1.20), (.58, .33, 1.50), (.44, .33, 1.72), (0, .33, 1.74)], [[(.52, .33, 1.66), (.52, .75, 1.68), (.51, 1.06, 1.62), (.55, 1.24, 1.38), (.60, 1.42, 1.06), (.64, 1.47, .80), (.63, 1.40, .45)]], [[(-.62, .38, 1.02), (.62, .38, 1.02)], [(-.52, .38, 1.58), (.60, .38, .75)], *[[(s * .605, .36, .80), (s * .605, 1.35, .84)] for s in (1, -1)]])
     C_.board(b, lambda y: .625, (1.450, 1.005), face='two', top='ink', hood=.004, deep=.200); C_.instruments(b, small=((.310 + .108, C_.dz - .006, .030, D_SM[0], -20),))
