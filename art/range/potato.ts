@@ -1,5 +1,6 @@
 /** The Parlour Couch Potato. Metres, right, up, back. Run from the root with bun art/range/potato.ts. */
 import { copyFileSync, mkdirSync } from 'node:fs';
+import { crew, crewMaterials } from './crew.ts';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, plus, mul, steps } from './press.ts';
 import { rail, front } from './open.ts';
@@ -12,7 +13,7 @@ const hub: V = [.52, 1.10, -.44], face: V = [0, .445, .896], up: V = [0, .896, -
 const head: V = [lamp[0], 1.765, lamp[2] - .218];
 const panel: UV = ([x, y]) => [.5 + x * .43, .031 + (1.32 - y) * .417];
 const seat: UV = ([x, , z]) => [.5 + x * .43, .49 + (z + .42) * .245];
-const side = (s: number): UV => ([, y, z]) => [.25 * (2 + s) - s * (z - .07) * .407, .663 + (1.255 - y) * .346];
+const side = (s: number): UV => ([x, y, z]) => abs(x) < .986 ? [.02, .5] : [.25 * (2 + s) - s * (z - .07) * .407, .663 + (1.255 - y) * .346];
 const shade: UV = () => [.02, .5], trim: UV = () => [.02, .615];
 const pow = (x: number, k: number) => sign(x) * abs(x) ** k;
 const turn = (a: number): V => [cos(a), 0, sin(a)];
@@ -25,7 +26,7 @@ function plump(p: Press, name: string, m: string, at: V, r: V, n: number, k = 1,
     const q: V = [x, y * cos(tilt) - z * sin(tilt), z * cos(tilt) + y * sin(tilt)];
     return normal ? q : plus(at, q);
   };
-  p.skin(name, m, steps(n, 0, tau), steps(Math.max(3, Math.ceil(n / 2)), -1.57, 1.57), point, (u, v) => point(u, v, true), uv, 1, true);
+  p.skin(name, m, steps(n, 0, tau), steps(Math.max(3, Math.ceil(n / 2)), -1.570796, 1.570796), point, (u, v) => point(u, v, true), uv, 1, true);
 }
 
 function sofa(p: Press) {
@@ -96,7 +97,7 @@ function running(p: Press) {
   const axle = spec.wheelbase / 2, track = spec.track / 2, n = p.count(32, 16, 10);
   for (const s of sides) {
     const x = s * .622;
-    p.tube(body, dark, [x, .23, -.75], [x, .23, .88], .032);
+    p.tube(body, dark, [x, .23, -.8], [x, .23, .88], .032);
     for (const f of sides) {
       const z = axle * f, centre: V = [s * track, spec.radius, z], axis = mul(X, s);
       const name = 'wheel_' + (f < 0 ? 'F' : 'R') + tag(s);
@@ -120,12 +121,16 @@ function running(p: Press) {
   }
   p.tube(body, dark, [-.74, .204, -.79], [.74, .204, -.79], .028, 10, true);
   p.tube(body, dark, [0, .234, -.763], [0, .39, -.413], .024);
-  p.node('footrest', [0, .27, -.71]);
+  p.node('footrest', [0, .764, -.381]);
   for (const s of sides) {
     const x = .52 * s;
-    p.box('footrest', wood, [x, .248, -.711], [.452, .042, .277], p.lod ? 0 : .014);
-    p.tube('footrest', brass, [x - .222, .274, -.831], [x + .222, .274, -.831], .012);
-    p.tube('footrest', dark, [.356 * s, .232, -.716], [0, .21, -.716], .019);
+    p.box('footrest', wood, [x, .242, -.557], [.458, .042, .127], p.lod ? 0 : .014);
+    p.tube('footrest', brass, [x - .229, .262, -.615], [x + .229, .262, -.615], .011);
+    p.tube('footrest', brass, [x - .229, .262, -.50], [x + .229, .262, -.50], .011);
+    const pivot: V = [.294 * s, .764, -.381];
+    p.tube('footrest', dark, pivot, [pivot[0], .262, -.557], .018);
+    p.tube('footrest', brass, plus(pivot, X, -.031), plus(pivot, X, .031), .028, 8, true);
+    p.tube(body, dark, [.294 * s, .409, -.375], pivot, .017);
   }
 }
 
@@ -162,8 +167,8 @@ function standard(p: Press) {
 
 function kitchen(p: Press) {
   const n = p.count(40, 18, 10), pan = 'pan';
-  const elbow = plus(hub, face, -.292);
-  rail(p, body, chrome, .025, [[.52, .234, -.73], elbow, hub]);
+  const elbow = plus(hub, face, -.366);
+  rail(p, body, chrome, .025, [[.52, .207, -.79], elbow, hub]);
   p.lathe(body, brass, elbow, face, [[-.012, .038], [.061, .038], [.073, .024]], 8);
   p.node(pan, hub);
   p.lathe(pan, black, hub, face, [[-.035, .002], [-.035, .111], [-.025, .137], [.013, .166], [.025, .167], [.026, .154], [-.012, .127], [-.019, .01]], n);
@@ -175,6 +180,132 @@ function kitchen(p: Press) {
   p.lathe(pan, ginger, plus(hub, X, .014), face, [[0, .048], [.021, .037], [.031, .001]], n / 2);
 }
 
+
+function motor(p: Press) {
+  const name = 'motor', show = p.lod < 2, n = p.count(24, 12, 6);
+  const spindle: V = [.052, .432, .785];
+  p.node(name, spindle);
+  p.tube(body, dark, [-.637, .237, .833], [.637, .237, .833], .034);
+  p.box(body, dark, [.032, .264, .757], [.525, .042, .397]);
+  p.box(name, dark, [.021, .397, .756], [.397, .247, .32], p.lod ? 0 : .041);
+  // One finned barrel under a red petrol tank and a pull cord on a drum.
+  p.lathe(name, dark, spindle, Y, [[.021, .135], [.226, .104]], n);
+  if (show) for (let j = 0; j < 5; j++) {
+    const a = .056 + .034 * j;
+    p.lathe(name, chrome, spindle, Y, [[a, .103], [a, .15], [a + .011, .15], [a + .014, .103]], n / 2);
+  }
+  p.box(name, red, [.012, .698, .758], [.427, .145, .318], show ? .052 : 0);
+  p.lathe(name, black, [-.075, .77, .734], Y, [[-.01, .043], [.027, .047], [.032, .001]], n);
+  p.lathe(name, red, spindle, Z, [[.11, .15], [.15, .154], [.179, .131], [.193, .104], [.193, .001]], n);
+  p.lathe(name, ivory, spindle, Z, [[.192, .05], [.2, .05], [.201, .001]], n / 2);
+  if (show) {
+    for (const a of steps(p.lod ? 8 : 18, 0, tau).slice(1)) {
+      const r: V = [sin(a), cos(a), 0];
+      p.box(name, black, plus(plus(spindle, r, .091), Z, .19), [.014, .066, .013], 0, undefined, [[cos(a), -sin(a), 0], r, Z]);
+    }
+    p.tube(name, brass, [-.047, .518, .923], [-.162, .63, .95], .012);
+    p.tube(name, black, [-.209, .58, .95], [-.113, .68, .95], .022, 8, true);
+  }
+  // The final drive, two straight runs of chain over the axle and the little sprocket.
+  p.tube(name, brass, spindle, [.322, .432, .785], .032);
+  for (const small of [false, true]) {
+    const at: V = small ? [.302, .432, .785] : [.302, .204, .656], r = small ? .067 : .107;
+    p.lathe(name, brass, at, X, [[-.013, .025], [-.012, r], [.012, r], [.013, .025]], n);
+    if (show) p.lathe(name, black, at, X, [[-.015, r], [.015, r]], n);
+  }
+  for (const s of sides) {
+    const a: V = [.302, .204 + .051 * s, .656 - .094 * s], d: V = [0, .228 - .02 * s, .129 + .037 * s];
+    p.tube(name, black, a, plus(a, d), .016, 5);
+    if (!p.lod) for (let i = 0; i < 10; i++) p.tube(name, chrome, plus(a, d, i / 10), plus(a, d, (i + .52) / 10), .017, 5);
+  }
+  // Corrugations, a tomato-red paper label and both ends knocked out.
+  const tin: V = [-.411, .441, .716];
+  rail(p, name, chrome, .027, [[-.071, .562, .756], [-.305, .56, .712], [-.411, .514, .667], [-.411, .441, .667], tin]);
+  p.lathe(name, chrome, tin, Z, [[-.032, .029], [0, .081], [.248, .081], [.257, .028], [.304, .027], [.304, .022]], n);
+  p.lathe(name, black, tin, Z, [[.302, .023], [.301, .001]], n / 2);
+  if (show) {
+    p.lathe(name, red, tin, Z, [[.056, .084], [.192, .084]], n);
+    p.lathe(name, ivory, tin, Z, [[.082, .085], [.139, .085]], n);
+    for (const z of [.003, .028, .22, .245]) p.lathe(name, chrome, tin, Z, [[z - .006, .081], [z, .087], [z + .006, .081]], n / 2);
+  }
+  for (const s of sides) {
+    const a: V = [s * brake[0], brake[1], brake[2]];
+    p.lathe(body, brass, a, Z, [[-.054, .076], [.008, .073], [.009, .05]], n);
+    p.lathe(body, 'lamp_brake', a, Z, [[.007, .066], [.021, .047]], n);
+    p.lathe(body, 'lamp_tail', a, Z, [[.018, .05], [.027, .002]], n);
+  }
+}
+
+
+// Three ten-sided drums, one for each figure of the speed. Only the face in the slot can be seen.
+function telly(p: Press) {
+  const t: V = [.002, 1.075, -.845], r = .096, x = -.026;
+  p.tube(body, dark, [0, .216, -.79], [0, .963, -.78], .018);
+  p.box(body, wood, [0, .943, -.805], [.446, .027, .329], p.lod ? 0 : .011);
+  p.box(body, wood, plus(t, Z, -.016), [.369, .249, .209], p.lod ? 0 : .03);
+  p.box(body, black, plus(t, Z, .083), [.332, .207, .026], p.lod ? 0 : .012);
+  if (p.lod === 2) return;
+  for (let i = -5; i <= 5; i++) p.box(body, black, plus(t, [i * .022, -.029, -.122]), [.009, .081, .006]);
+  for (const s of sides) {
+    p.tube(body, chrome, plus(t, Y, .111), plus(t, [s * .127, .248 + s * .022, -.013]), .004, 5);
+    p.tube(body, ivory, plus(t, [s * .118, .239 + s * .022, -.013]), plus(t, [s * .135, .256 + s * .022, -.013]), .007, 5);
+    p.lathe(body, brass, plus(t, [.124, .042 * s, .094]), Z, [[0, .027], [.016, .026], [.02, .001]], 10);
+    p.box(body, ivory, plus(t, [.124, .042 * s + .004, .113]), [.004, .022, .005]);
+  }
+  for (let i = 0; i < 3; i++) {
+    const name = 'channel' + i, o: V = [x + (i - 1) * .062, t[1], t[2] + .003];
+    p.node(name, o);
+    for (let j = 0; j < 10; j++) {
+      const a = j * tau / 10, out: V = [0, sin(a), cos(a)], vertical: V = [0, cos(a), -sin(a)];
+      p.skin(name, 'dash', 1, 1, (u, v) => plus(plus(plus(o, out, r), X, (u - .5) * .062), vertical, (.5 - v) * .062), out,
+        (_, u, v) => [(j % 5 + u) * .1875, (Math.floor(j / 5) + v) * .1875]);
+    }
+  }
+  if (!p.lod) {
+    p.skin(body, 'dash', 1, 1, (u, v) => [x + .111 * (u - .5), 1.03 - .027 * v, -.747], Z,
+      (_, u, v) => [u * .422, .375 + v * .106]);
+    const remote: V = [-.058, .967, -.664];
+    p.box(body, black, remote, [.173, .023, .056], .008);
+    for (let j = 0; j < 6; j++) for (const s of sides) p.box(body, j ? ivory : red, plus(remote, [j * .022 - .063, .013, .011 * s]), [.012, .006, .012]);
+  }
+}
+
+function comforts(p: Press) {
+  const fine = !p.lod, n = p.count(20, 10, 5);
+  const book: V = [-.316, 1.09, -.345], bucket: V = [-.73, 1.07, -.304], tea: V = [.929, 1.041, -.175];
+  p.node('book', book); p.node('bucket', bucket);
+  p.box('book', ivory, plus(book, [-.054, .067, -.036]), [.197, .23, .014], 0, undefined, [X, up, face]);
+  if (p.lod < 2) {
+    for (const s of sides) p.skin('book', 'dash', 1, 1,
+      (u, v) => plus(plus(plus(plus(book, [-.054, .067, -.036]), X, (u - .5) * .187 * s), up, (.5 - v) * .218), face, .008 * s),
+      mul(face, s), (_, u, v) => [u * .401, .501 + .486 * v]);
+    for (let i = 0; i < 8; i++) {
+      const at = plus(book, [i * .023 - .133, .169, -.085]);
+      p.tube('book', dark, plus(at, face, -.015), plus(at, face, .015), .004, 4);
+    }
+  }
+  const centre = plus(bucket, X, .057);
+  p.lathe('bucket', ivory, centre, Y, [[-.067, .001], [-.067, .063], [.098, .088], [.108, .088], [.109, .001]], n);
+  if (p.lod < 2) {
+    for (const a of steps(10, 0, tau).slice(1))
+      p.skin('bucket', red, 1, 1, (u,v) => plus(plus(centre,Y, -.065 + .16 * v), turn(a + u * .32), .066 + v * .025), turn(a));
+    p.lathe('bucket', red, centre, Y, [[.092, .092], [.102, .092]], n);
+  }
+  for (let i = 0; i < p.count(25, 9, 2); i++) {
+    const r = .07 * Math.sqrt(i / p.count(25, 9, 2));
+    plump(p, 'bucket', i % 3 ? ivory : gold, plus(plus(centre, turn(2.4 * i), r), Y, .143 - .44 * r), [ .023, .024, .021 ], fine ? 5 : 4);
+  }
+  p.node('cup', tea);
+  p.lathe(body, brass, tea, Y, [[-.023, .053], [-.008, .086], [.005, .078], [.011, .064], [0, .039]], n);
+  p.lathe('cup', ivory, tea, Y, [[0, .033], [.017, .047], [.09, .061], [.096, .057], [.077, .052]], n);
+  p.lathe('cup', wood, tea, Y, [[.081, .056], [.081, .001]], n);
+  rail(p, 'cup', ivory, .009, steps(fine ? 9 : 4, 0, PI).map(a => plus(tea, [.046 + .043 * sin(a), .055 + .032 * cos(a), 0])));
+  if (fine) {
+    p.lathe('cup', brass, tea, Y, [[.081, .062], [0, .062]], n);
+    p.lathe('cup', red, tea, Y, [[.028, .051], [.041, .054]], n);
+  }
+}
+
 const dir = 'assets/car/potato/', tex = dir + 'tex/', kit = 'assets/car/flatpack/tex/';
 mkdirSync(tex, { recursive: true });
 const materials = await Bun.file(kit + 'materials.json').json();
@@ -183,6 +314,8 @@ const used = new Set<string>();
 for (const lod of [0, 1, 2]) {
   const p = new Press(lod);
   sofa(p); running(p); standard(p); kitchen(p);
+  motor(p); telly(p); comforts(p);
+  crew(p, 'cook', 'gown'); crew(p, 'guest', 'gown', { passenger: true });
   // MORE
   let count = 0, nodes = 0;
   for (const node of p.nodes.values()) {
@@ -203,6 +336,8 @@ for (const s of sides) {
 proxy.write(dir + 'car_proxy.glb');
 await Bun.write(dir + 'car.json', JSON.stringify({ eye: spec.eye, lamps: { head: [head], drive: [] }, exhaust: spec.pipes, brake: sides.map(s => [s * brake[0], brake[1], brake[2]]) }, null, 1));
 Object.assign(materials, {
+  ...crewMaterials,
+  dash: { ...finish([1, 1, 1]), textures: { color: 'dash_col.webp' } },
   paint: { ...finish([.4, .05, .06], .91), textures: { mask: 'livery_mask.png', decals: 'livery_decals.webp' } },
   walnut: finish([.158, .043, .014], .41), brass: finish([.78, .419, .126], .32, .82),
   braid: finish([.78, .447, .153]), rim: finish([.55, .08, .045], .34, .56),
@@ -213,7 +348,7 @@ for (const key of Object.keys(materials)) if (!used.has(key)) delete materials[k
 for (const key of used) {
   if (!materials[key]) throw new Error(key);
   for (const name of Object.values(materials[key].textures ?? {}) as string[])
-    if (key !== paint) copyFileSync(kit + name, tex + name);
+    if (key !== paint && key !== 'dash') copyFileSync(kit + name, tex + name);
 }
 copyFileSync(kit + 'digits.png', tex + 'digits.png');
 await Bun.write(tex + 'materials.json', JSON.stringify(materials, null, 1));
