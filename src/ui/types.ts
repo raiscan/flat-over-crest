@@ -33,7 +33,7 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
+  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
@@ -270,6 +270,9 @@ export interface CarMedal {
 }
 
 export interface ResultsData {
+  /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
+  shed?: { car: ShedCar; before: number | null; counts: Record<string, number> };
+  found?: ShedCar[];
   spec: StageSpec;
   /** final time in seconds, penalties included */
   time: number;
@@ -432,7 +435,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;

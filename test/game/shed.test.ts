@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
-import { SHED } from '../../src/contracts.ts';
+import { Hit, SHED, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
+import { neutral } from '../../src/game/input.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { STAGES } from '../../src/stage/index.ts';
 
@@ -33,6 +34,30 @@ test('a torn book, a book from the future and a browser that keeps nothing', () 
   }
   const s = new Shed(() => { throw new Error('blocked'); }); s.deed('splashes', 5); s.open('royal'); s.count('tip'); s.begin();
   expect(s.has('puddle')).toBe(true); expect(s.has('royal')).toBe(true); expect(s.fresh).toEqual([]); expect(s.count('tip')).toBe(1); s.reset(); expect(s.has('royal')).toBe(false);
+});
+
+test('the driver must do nothing for ten seconds in a row', () => {
+  const s = new Shed(shelf().store);
+  for (const hands of [{ ...neutral, steer: 1 }, { ...neutral, throttle: 1 }, { ...neutral, aero: true }]) {
+    expect(s.rest(9, true, neutral)).toBeNull(); s.rest(.1, true, hands);
+  }
+  s.rest(9, true, neutral); s.rest(.1, false, neutral); s.rest(9, true, neutral); s.moved();
+  for (let i = 0; i < 1199; i++) expect(s.rest(1 / 120, true, neutral)).toBeNull();
+  expect(s.rest(1 / 120, true, neutral)).toBe('potato'); expect(s.rest(10, true, neutral)).toBeNull();
+});
+
+test('the water in one ford counts once, and hard things stay standing', () => {
+  const s = new Shed(shelf().store), splash: SimEvent = { type: 'splash', size: .5, pos: [0, 0, 0] };
+  for (let i = 0; i < 10; i++) s.event('vesper', splash, i * .22);
+  expect(s.splashes).toBe(1);
+  for (let i = 0; i < 4; i++) s.event('vesper', splash, 3 + i);
+  expect(s.has('puddle')).toBe(true);
+  for (let i = 0; i < 6; i++) for (const kind of [Hit.Post, Hit.Pole, Hit.Fence, Hit.Bush, Hit.Bale, -1] as const)
+    s.event('vesper', { type: 'impact', kind, pos: [0, 0, 0], normal: [0, 0, 1], speed: 4 }, 10);
+  expect(s.has('fishtank')).toBe(true); expect(s.counts.get('knocks')).toBe(30);
+  const tip: SimEvent = { type: 'trick', what: 'tipped', size: 1, pos: [0, 0, 0] };
+  expect(s.event('vesper', tip, 20)).toBeNull(); expect(s.event('runnerbean', tip, 21)).toBe('royal');
+  s.begin(); s.event('royal', { ...tip, what: 'tip' }, 1); expect([...s.counts]).toEqual([['tip', 1]]);
 });
 
 test('the table lends them, the shop cannot sell them or put parts on them', () => {

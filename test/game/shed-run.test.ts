@@ -1,0 +1,75 @@
+/** Through the real game, including its pages, the finish line and the drivers in the other seats. Only the world, sound and road builder are stand-ins. */
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import { close, El, open, page, put } from '../ui/page.ts';
+import { SHED, type StageSpec } from '../../src/contracts.ts';
+import * as audio from '../../src/audio/index.ts';
+import * as gfx from '../../src/gfx/index.ts';
+import * as field from '../../src/game/field.ts';
+import * as foe from '../../src/game/foe.ts';
+import { startGame } from '../../src/game/index.ts';
+import { Stages } from '../../src/game/stages.ts';
+import { makePreview } from '../../src/game/rules.ts';
+import { FOES } from '../../src/shared/foes.ts';
+import * as files from '../../src/shared/files.ts';
+import { randomStage, STAGES, TRACKS } from '../../src/stage/index.ts';
+import * as ui from '../../src/ui/index.ts';
+import { fixture, gas } from '../sim/fixture.ts';
+
+const root = new El('div'), canvas = new El('canvas'), kept = new Map<string, string>();
+const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) };
+const quiet: any = new Proxy({ garage: () => false, thuds: [], company: true, rivals: async (cars: unknown[]) => cars.map(() => true) }, { get: (o: any, k) => o[k] ?? (async () => {}) });
+let host: ui.UIHost, menus: ui.GameUI, game: NonNullable<Window['game']>, result: ui.ResultsData, info: ui.RaceInfo, frame: FrameRequestCallback, now = 0;
+const pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 100); };
+const build = ui.createUI, road = (spec: StageSpec) => {
+  const { stage, ground } = fixture(0, undefined, undefined, 400); stage.spec = spec; stage.medals = { gold: 25, silver: 30, bronze: 35 };
+  if (spec === TRACKS[0]) { stage.road.lap = 100; stage.splits = [100, 200, 300]; }
+  return { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
+};
+const mercy = spyOn(foe, 'mercyFor'), temper = spyOn(field, 'temperFor');
+const spies = [mercy, temper, spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files, 'tidy').mockImplementation(async () => {}),
+  spyOn(files, 'fetchBytes').mockImplementation(async () => { throw new Error('no pictures'); }), spyOn(audio, 'createAudio').mockImplementation(() => quiet), spyOn(gfx, 'createWorld').mockImplementation(() => quiet),
+  spyOn(Stages.prototype, 'load').mockImplementation(async spec => road(spec)), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview),
+  spyOn(ui, 'createUI').mockImplementation((el, h) => {
+    host = h; menus = build(el, h); const { go, stageReady } = menus;
+    menus.stageReady = i => { info = i; stageReady(i); };
+    menus.go = ((s: ui.UIScreen, d: ui.ResultsData) => { if (s === 'results') result = d; Reflect.apply(go, menus, [s, d]); }) as ui.GameUI['go']; return menus;
+  })];
+
+const driving = async () => { for (let i = 0; i < 500 && game.state.screen !== 'drive'; i++) await Bun.sleep(2); expect(game.state.screen).toBe('drive'); };
+beforeAll(async () => {
+  open(); page.querySelector = (s: string) => s === '#ui' ? root : s === '#view' ? canvas : null;
+  put({ localStorage: store, Image: class { async decode() {} }, requestAnimationFrame: (f: FrameRequestCallback) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); } });
+  startGame(); game = window.game!; await menus.ready; game.shed.open('all'); game.settings({ coDriver: 'off' });
+  await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(20); game.finish(); host.quit();
+  expect(kept.has('foc.v1.ghost.glen-1')).toBe(true); // something real to protect
+});
+afterAll(() => { menus.dispose(); for (const s of spies) s.mockRestore(); close(); });
+
+const book = () => Object.fromEntries([...kept].filter(([k]) => k !== 'foc.v1.settings' && k !== 'foc.v1.shed'));
+const dice = randomStage('old socks', 'glen', 2400, .25);
+for (const real of [false, true]) for (const car of SHED) test(`${car}, real cars ${real}: only the little book inside the shed changes`, async () => {
+  const before = book();
+  game.settings({ car, real });
+  for (const kind of ['road', 'rival', 'dice', 'heat', 'final']) {
+    const circuit = kind === 'heat' || kind === 'final', spec = circuit ? TRACKS[0]! : kind === 'dice' ? dice : STAGES[0]!;
+    if (kind === 'final') host.final();
+    else host.startStage(spec, { ghost: true, against: kind === 'rival' ? FOES[0]!.name : undefined, cross: circuit ? { heat: true, grid: 5 } : undefined });
+    await driving(); expect(info.record).toBeNull(); expect(info.ghost).toBe(false); expect(info.dials!.car).toBe(car);
+    expect(!!game.foe).toBe(kind === 'rival'); expect(game.field?.drivers.length ?? 0).toBe(circuit ? 4 : 0);
+    game.skipCountdown(); game.drive(gas()); pictures(3); game.teleport(game.state.length - .3); game.state.car!.vel[2] = -15; pictures(2);
+    expect(game.state.phase).toBe('finished'); expect(game.state.error).toBeNull(); expect(game.state.scene.ghost).toBeNull();
+    expect(result.shed?.car).toBe(car); expect(result.standing?.heat).toBe(circuit ? kind === 'heat' : undefined); expect(!!result.rival).toBe(kind === 'rival');
+    expect([result.medal, result.record, result.reward, result.next]).toEqual([null, false, null, null]);
+    expect(root.querySelector('.foc-run')?.textContent).toContain('Just for fun'); expect(book()).toEqual(before);
+    if (kind === 'road') { game.replay(); pictures(2); expect(game.state.phase).toBe('replay'); menus.nav('back'); expect(game.state.screen).toBe('results'); }
+    if (kind !== 'heat') host.quit();
+  }
+  expect(game.shed.best(car, 'glen-1')).toBeGreaterThan(0); expect(game.shed.best(car, TRACKS[0]!.id + '.heat')).toBeGreaterThan(0);
+  expect(book()).toEqual(before);
+});
+
+test('even winning over and over teaches the other drivers nothing', () => {
+  expect(mercy.mock.calls.length).toBe(14); expect(temper.mock.calls.length).toBe(28);
+  for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
+  for (const [, beaten, form] of temper.mock.calls) expect([beaten, form]).toEqual([0, null]);
+});

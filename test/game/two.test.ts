@@ -102,6 +102,21 @@ test('both choose a stage in the same moment: both pages end up with the one the
   key('right'); await nap(60); expect(name()).not.toEndWith(ours.name); other.pick(STAGES[4]); await until(() => game.duel!.view().stage!.id === STAGES[4].id); await nap(700); expect(name()).toEndWith(STAGES[4].name);
 }, 15_000);
 
+test('a borrowed Fish Tank races a Couch Potato, sees it bounce and hands the keys back', async () => {
+  await meet(); const ui = pages.at(-1)!, host = hosts.at(-1)!;
+  ui.go('menu'); game.settings({ car: 'tarn' }); ui.go('two');
+  const coins = host.purse.coins; game.settings({ car: 'fishtank' }); other.look({ ...entry, car: 'potato' });
+  await until(() => other.view().other?.car === 'fishtank' && game.duel!.view().other?.car === 'potato');
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(other.theirCar).toBe('fishtank'); expect(game.duel!.theirCar).toBe('potato');
+  const sofa = vehicleState(); sofa.shed = [.25, .5, .75, 1]; sofa.pos[2] = -50;
+  await until(() => { other.send(sofa, performance.now(), 0); return world.scene?.rival?.car.shed?.[0] === .25; });
+  expect(world.scene!.rival!.id).toBe('potato'); expect(world.scene!.rival!.car.shed).toEqual(sofa.shed);
+  game.finish(); other.done(42); await until(() => game.state.screen === 'two' && other.table?.phase === 'lobby');
+  expect(host.purse.coins).toBe(coins); expect(host.record(STAGES[1]!.id)).toBeNull();
+  press('Back'); expect(game.settings({}).car).toBe('tarn'); expect(game.shed.has('fishtank')).toBe(false); expect(game.shed.has('potato')).toBe(false);
+}, 15_000);
+
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
   await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
   press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 40 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }

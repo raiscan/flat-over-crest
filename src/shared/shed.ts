@@ -13,3 +13,16 @@ export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
 
 export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', jump: 'sidekick' } as const;
 export type Deed = keyof typeof DEEDS;
+export const JUMP = 10, KNOCKS = 30, SPLASHES = 5;
+export const stickers = (id: CarId) => id !== 'puddle' && id !== 'margherita';
+
+/** A word on the button and the name of the event sent by the machine. A pizza counts only when it gets there. */
+export const TRICK: Record<ShedCar, { word: string; event: string; plural: string }> = {
+  runnerbean: { word: 'Mop', event: 'mop', plural: 'Swishes of the mop' },
+  royal: { word: 'Lean', event: 'tip', plural: 'Times on its side' },
+  potato: { word: 'Bounce', event: 'bounce', plural: 'Bounces' },
+  fishtank: { word: 'Fire', event: 'fire', plural: 'Fish fired' },
+  puddle: { word: 'Wheelie', event: 'wheelie', plural: 'Wheelies' },
+  margherita: { word: 'Pizza', event: 'delivered', plural: 'Pizzas delivered' },
+  sidekick: { word: 'Push', event: 'push', plural: 'Pushes' },
+};

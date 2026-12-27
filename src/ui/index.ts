@@ -30,6 +30,7 @@ import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } fro
 import { ROUTE_CSS } from './route.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
+import { SHED_CSS } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
@@ -65,7 +66,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + SHED_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -312,7 +313,13 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     setDevice,
 
     go(next: UIScreen, data?: { spec: StageSpec; against?: string } | ResultsData | Reward) {
-      stack.length = 0; if (next === 'ready') stack.push(plan?.from ?? 'stages');
+      stack.length = 0;
+      if (next === 'stages' || next === 'random') stack.push('race');
+      if (next === 'ready') {
+        const d = results.data;
+        if (d?.shed && plan?.spec.id !== d.spec.id) prepare(drive(d.spec));
+        stack.push(plan?.from ?? (plan?.spec.id.startsWith('random-') ? 'random' : 'stages'));
+      }
       if (next === 'loading' && data) { const { spec, against } = data as { spec: StageSpec; against?: string }; loading.begin(spec, against); }
       if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);

@@ -1,6 +1,6 @@
 /** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
-import { SHED, type ShedCar } from '../contracts.ts';
-import { DEEDS, type Deed } from '../shared/shed.ts';
+import { Hit, SHED, type CarId, type Controls, type ShedCar, type SimEvent } from '../contracts.ts';
+import { DEEDS, KNOCKS, SPLASHES, type Deed } from '../shared/shed.ts';
 
 const KEY = 'foc.v1.shed';
 type Book = { v: 1; cars: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
@@ -9,7 +9,7 @@ const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= 
 function read(text: string | null): Book {
   if (text) try {
     const b: Book = JSON.parse(text);
-    if (b?.v === 1 && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) && whole(b.knocks, 30) && whole(b.splashes, 5) &&
+    if (b?.v === 1 && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
       b.times && typeof b.times === 'object' && !Array.isArray(b.times) && Object.values(b.times).every(t => t > 0 && Number.isFinite(t))) return b;
   } catch { /* Start again. */ }
   return empty();
@@ -37,7 +37,34 @@ export class Shed {
     this.book = empty(); this.begin();
     try { this.storage().removeItem(KEY); this.known = null; } catch { /* as above */ }
   }
-  begin(): void { this.counts.clear(); this.fresh.length = 0; }
+  private still = 0;
+  private wet = -1;
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.moved(); }
+  moved(): void { this.still = 0; }
+
+  /** In driving time. A pause, a replay and the wait for the lights cannot help. */
+  rest(dt: number, stopped: boolean, hands: Controls): ShedCar | null {
+    if (this.has('potato')) return null;
+    this.still = stopped && hands.throttle < .05 && hands.brake < .05 && !hands.handbrake && !hands.aero && Math.abs(hands.steer) < .1 ? this.still + dt : 0;
+    return this.still >= 10 ? this.deed('nap') : null;
+  }
+
+  /** Only the driver's own events. A whole ford throws up a series of splashes. */
+  event(car: CarId, event: SimEvent, time: number): ShedCar | null {
+    if (event.type === 'trick') {
+      this.count(event.what);
+      if (car === 'runnerbean' && event.what === 'tipped') return this.deed('tipped');
+    } else if (event.type === 'splash') {
+      const dry = time - this.wet >= .8; this.wet = time;
+      if (dry && !this.has('puddle')) return this.deed('splashes');
+    } else if (event.type === 'impact') {
+      const k = event.kind;
+      if (k === Hit.Fence || k === Hit.Post || k === Hit.Bale || k === Hit.Pole || k === Hit.Bush) {
+        this.count('knocks'); if (!this.has('fishtank')) return this.deed('knocks');
+      }
+    }
+    return null;
+  }
   has(id: ShedCar): boolean { return id === 'runnerbean' || this.book.cars.includes(id); }
   get knocks(): number { return this.book.knocks; }
   get splashes(): number { return this.book.splashes; }
@@ -55,7 +82,7 @@ export class Shed {
     const id = DEEDS[what]; if (!Number.isSafeInteger(n) || n < 1) return null;
     this.look(); if (this.has(id)) return null;
     if (what === 'knocks' || what === 'splashes') {
-      const goal = what === 'knocks' ? 30 : 5;
+      const goal = what === 'knocks' ? KNOCKS : SPLASHES;
       this.book[what] = Math.min(goal, this.book[what] + n);
       if (this.book[what] < goal) { this.save(); return null; }
     }
