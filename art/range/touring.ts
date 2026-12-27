@@ -25,7 +25,7 @@ export interface Drawing {
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
-  plate: string; legend: string; spare?: V; step?: number; deck?: number;
+  plate: string; legend: string; spare?: V; step?: number; deck?: number; boxArch?: boolean; lip?: boolean;
   finish: (p: Press, shell: Shell) => void;
 }
 
@@ -69,12 +69,13 @@ export class Shell {
     const split = back ? axle - rim - .06 : jamb, slope = d.narrow ? 3.4 : 2.6;
     const n = p.count(24, 15, 10), line = p.lod === 2 ? [0, .12, .51, 1] : [0, .018, .048, .11, .144, .21, .31, .53, .76, .91, 1];
     const at = (z: number, v: number, y = base) => this.flank(s, z, blend(waist(z), y, v));
+    const arc = (v: number) => d.boxArch ? Math.sign(v) * Math.abs(v) ** .62 : v;
     const sheet = (name: string, l: number, r: number, centre?: number) => {
       const rows: number[][] = [], add = (z: number, y = base) => rows.push([z, y]);
       if (centre === undefined) steps(p.count(8, 4, 3), l, r).forEach(z => add(z));
       else {
         steps(p.count(4, 2, 1), l, centre - rim).forEach(z => add(z));
-        for (const a of steps(n, 0, PI)) add(centre - rim * cos(a), spec.radius + rim * sin(a));
+        for (const a of steps(n, 0, PI)) add(centre - rim * arc(cos(a)), spec.radius + rim * arc(sin(a)));
         steps(p.count(4, 2, 1), centre + rim, r).forEach(z => add(z));
       }
       p.skin(name, paint, rows.map((_, i) => i), line, (i, v) => {
@@ -91,7 +92,7 @@ export class Shell {
       if (centre === undefined) return;
       const angles = [-1, ...steps(n, 0, PI), PI + 1];
       const wheel = (a: number, r: number, amount: number): V => {
-        const b = min(PI, max(0, a)), z = centre - r * cos(b), y = a === b ? spec.radius + r * sin(a) : base;
+        const b = min(PI, max(0, a)), z = centre - r * arc(cos(b)), y = a === b ? spec.radius + r * arc(sin(a)) : base;
         const edge = this.flank(1, z, y)[0], high = half - (a === b ? .002 : .042);
         return [s * (amount < 0 ? .497 : blend(edge - .005, high, amount)), y, z];
       };
@@ -243,6 +244,7 @@ export class Shell {
       p.box('wing', black, plus(sill, Y, .039), [1.435, .095, .136], .019, undefined, [X, [0, .91, .414], [0, -.414, .91]]);
       return;
     }
+    if (d.lip) return; // The fastback's wing sits at the foot of the glass.
     const spoiler = cap(0, .973);
     p.node('wing', spoiler);
     p.box('wing', black, plus(spoiler, [0, .097, .126]), [1.324, .051, .241], .019, undefined, [X, [0, .977, -.213], [0, .213, .977]]);

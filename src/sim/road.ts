@@ -25,6 +25,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   fubuki: { limit: 7200, speeds: [40, 56, 82, 118, 168, 238], torque: [66, 110, 190, 275, 290, 275, 242, 170, 80], drag: .46, turbo: [.42, 2000, 3300, 4] },
   treeline: { limit: 6500, speeds: [46, 55, 95, 138, 188, 242], torque: [70, 109, 189, 240, 237, 229, 199, 135], drag: 0.56, turbo: [0.373, 1700, 3050, 4.3], engineBrake: 36 },
   oni: { limit: 7600, speeds: [40, 58, 85, 122, 174, 246], torque: [84, 140, 260, 373, 365, 345, 317, 260, 130], drag: .5, turbo: [.42, 1500, 2900, 5] },
+  foldaway: { limit: 6000, speeds: [48, 57, 97, 141, 194, 242], torque: [85, 136, 219, 284, 263, 217, 150], drag: 0.44, turbo: [0.347, 1850, 3080, 3.71], engineBrake: 45 },
   tentpeg: { limit: 7000, speeds: [52, 66, 121, 173, 233, 279], torque: [128, 192, 267, 311, 343, 348, 319, 267], drag: 0.814, engineBrake: 63 },
   baram: { limit: 6600, speeds: [40, 52, 72, 98, 133, 179, 240], torque: [96, 160, 275, 275, 275, 268, 239, 150], drag: .45, turbo: [.4, 1100, 1900, 6], front: true },
   pip: { limit: 6400, speeds: [40, 52, 79, 117, 172], torque: [39, 65, 88, 94, 99, 95, 86, 55], drag: .43 },
