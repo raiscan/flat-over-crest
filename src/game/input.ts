@@ -166,7 +166,7 @@ export class GameInput {
       if (!pad || pad.connected === false) continue;
       let hand = this.pads.get(pad.index); const fresh = !hand;
       if (!hand) { hand = { id: pad.id, state: padState(), known: false, signs: 'letters', calm: 0, trust: 0, heard: false }; this.pads.set(pad.index, hand); this.recall(hand); }
-      const { state } = hand, oldBits = state.buttons, oldX = state.x, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
+      const { state } = hand, oldBits = state.buttons, oldX = state.x, oldRX = state.rx, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
       if (!this.latest || pad.index === latestIndex) this.latest = pad;
       if (this.teacher && pad.index === latestIndex) { // whatever it does now is a lesson
         this.latest = pad; if (canInteract) this.learn(hand, pad, now); continue;
@@ -185,6 +185,7 @@ export class GameInput {
       const pressed = state.buttons & ~oldBits;
       const engaged = pressed || (state.way && state.way !== oldWay)
         || (Math.abs(state.x) > 0.2 && Math.abs(state.x - oldX) > 0.04)
+        || (hand.trust > 0 && Math.abs(state.rx) > 0.2 && Math.abs(state.rx - oldRX) > 0.04)
         || (state.lt > 0.06 && Math.abs(state.lt - oldLT) > 0.04)
         || (state.rt > 0.06 && Math.abs(state.rt - oldRT) > 0.04);
       if (!canInteract && pressed) this.actions.wake();

@@ -89,6 +89,13 @@ test('keys, a lost controller and one that was shown to the game look straight a
   const wheel = hands('drive'); wheel.hold(pad('T300RS Racing wheel', '', [0, 0, 1, 1, 0, 1, 0, 0]), 60); wheel.hold(pad('T300RS Racing wheel', '', [0, 0, 1, 1, 0, 1, 0, 0], [0]), 5); expect(wheel.input.lookAside).toBe(0);
 });
 
+const using = (input: GameInput) => (input as unknown as { device: string }).device;
+test('the right stick alone takes over from the keys, as the left one does; a pedal in its place does not', () => {
+  const { input, hold, key, let: go } = hands('drive'); hold(right(0.004), 60); key('KeyC'); go('KeyC'); hold(right(0.004), 60); expect(using(input)).toBe('keyboard');
+  hold(right(0.12), 60); expect(using(input)).toBe('keyboard'); hold(right(1)); expect(using(input)).toBe('gamepad'); expect(input.lookAside).toBe(1); hold(right(0.004)); expect(input.lookAside).toBe(0);
+  for (const end of [-1, 1]) { const other = hands('drive'); other.hold(right(end), 60); other.key('KeyC'); other.let('KeyC'); for (let i = 0; i <= 20; i++) other.hold(right(end * (1 - i / 10))); expect(using(other.input)).toBe('keyboard'); }
+});
+
 test('the very first push counts, however quick, on a controller that says exactly 0 until it is touched', () => {
   for (const way of [-1, 1]) {
     const { input, hold } = hands('drive'), at = (x: number, frames = 1) => { hold(pad('Xbox', 'standard', [0, 0, x, 0]), frames); return input.lookAside; };
