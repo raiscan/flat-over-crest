@@ -15,6 +15,7 @@ def real(bits, change=None):
     return out
 
 
+def rubber(lo, hi): return dict(tris=min(900, 60 + 125 * 2 * float(sum(np.subtract(hi, lo)))), fold=0)      # the rubber round a window: triangles by the length of its edge, or the long band along the sills takes them all
 FREE_EDGES = True                                                           # ../shell/body.py
 def four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4N}
 def nodes(*own, but=()): return [n for n in [*own, 'glass', 'lamps', 'lamps_glass', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4N], *['caliper_' + t for t in W4N], *['flap_' + t for t in W4N], 'wiper_L', 'wiper_R', 'underbody', 'crew_driver'] if n not in but]

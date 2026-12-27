@@ -55,7 +55,13 @@ def thin(P, T, ratio):
 def fold(P, T, N, depth, E):
     """rolls the open edges E of a panel inwards: two rows of points more, which take their paint from the edge they hang from"""
     a, b = E.T; n = N[a] + N[b]; w = np.cross(n, P[b] - P[a]); w /= np.maximum(np.linalg.norm(w, axis=1, keepdims=True), 1e-9); I = np.zeros_like(P); np.add.at(I, a, w); np.add.at(I, b, w); v = np.unique(E); d = I[v] / np.maximum(np.linalg.norm(I[v], axis=1, keepdims=True), 1e-9)      # d: into the panel
-    p1 = P[v] - N[v] * .0018 - d * .0010; p2 = p1 - N[v] * depth; at = np.full(len(P), -1); at[v] = np.arange(len(v)); m, k = len(P), len(v); A, B = at[a], at[b]
+    at = np.full(len(P), -1); at[v] = np.arange(len(v)); m, k = len(P), len(v); A, B = at[a], at[b]; down = N[v]
+    def even(q, times):                                                      # along the edge: at a cut the normals jump, and the lip would come out ragged, which one sees from the seat
+        c = np.maximum(np.bincount(A, minlength=k) + np.bincount(B, minlength=k), 1)[:, None]
+        for _ in range(times): s = np.zeros_like(q); np.add.at(s, A, q[B]); np.add.at(s, B, q[A]); q = q * .5 + s / c * .5
+        return q
+    if LOOSE: down = even(down, 10); down = down / np.maximum(np.linalg.norm(down, axis=1, keepdims=True), 1e-9)
+    p1 = P[v] - N[v] * .0018 - d * .0010; p2 = p1 - down * depth; p2 = even(p2, 3) if LOOSE else p2
     Q = np.concatenate([T, np.stack([b, a, m + A], 1), np.stack([b, m + A, m + B], 1), np.stack([m + B, m + A, m + k + A], 1), np.stack([m + B, m + k + A, m + k + B], 1)]); u = lambda q: q / np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
     anc = np.concatenate([np.zeros_like(P), P[v] + d * .005, P[v] + d * .005]); ancn = np.concatenate([np.zeros_like(P), N[v], N[v]]); return np.concatenate([P, p1, p2]), Q, np.concatenate([N, u(N[v] * .5 - d * .85), -d]), anc, ancn
 

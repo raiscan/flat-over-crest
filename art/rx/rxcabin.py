@@ -9,6 +9,11 @@ VINYL, MID, SIDE, LINING, HIDE, CARPET = LEATHER, px(0, 320, 1024, 416, 2), px(0
 NAMES = ('pillar', 'cream', 'card', 'wood', 'scarlet', 'ink', 'one', 'two', 'three', 'note', 'amber', 'rubber', 'chalk', 'grey', 'blue', 'green')      # the sixteen plain colours of the picture `interior`; `one` to `three` belong to the car
 EP = {n: ((i + .5) / 16, 1 - 913 / 1024) for i, n in enumerate(NAMES)}; IP.update({k: v for k, v in EP.items() if k not in IP})
 inwards = lambda f, P, d: [Vector(p) for p in CK.stick(f, P, -d)]            # points near the skin, taken into the cabin by d
+def within(rows, d=.014):
+    """rows of points, drawn towards the middle wherever they would come nearer than d to the skin: no corner of the cabin looks out of the car"""
+    P = np.array([[tuple(p) for p in r] for r in rows], float); f = lambda k: D.CAB(np.abs(P[..., 0] * k), P[..., 1], P[..., 2]) + d; lo, hi = np.zeros(P.shape[:2]), np.ones(P.shape[:2]); fine = f(hi) < 0; hope = f(lo) < 0
+    for _ in range(12): m = (lo + hi) / 2; ok = f(m) < 0; lo, hi = np.where(ok, m, lo), np.where(ok, hi, m)
+    P[..., 0] *= np.where(fine | ~hope, 1, lo); return P.tolist()
 
 
 class Cabin:
@@ -31,15 +36,15 @@ class Cabin:
             for _ in range(24): m = (lo + hi) / 2; lo, hi = (m, hi) if float(D.CAB(np.array([m]), np.array([y]), np.array([z]))[0]) < -d else (lo, m)
             return lo
         for sx in (1, -1):
-            b.grid([[(sx * x, y, z) for y in np.linspace(y0, y1, 5)] for z in (s.floor, (s.floor + belt) / 2, belt - .012)], 'interior').orient_last(lambda c, sx=sx: Vector((-sx, 0, 0))).pal(EP[colour])
-            b.grid([[(sx * (q or wall(y, z)), y, z) for y in np.linspace(y0, y1, 9)] for q, z in ((x, belt - .012), (x + .004, belt - .002), (None, belt + .002))], 'interior').orient_last(lambda c, sx=sx: Vector((-sx * .4, 0, 1))).pal(EP[edge]); y = s.hub.y - .10
+            b.grid(within([[(sx * x, y, z) for y in np.linspace(y0, y1, 9)] for z in (s.floor, (s.floor + belt) / 2, belt - .012)]), 'interior').orient_last(lambda c, sx=sx: Vector((-sx, 0, 0))).pal(EP[colour])
+            b.grid(within([[(sx * (q or wall(y, z)), y, z) for y in np.linspace(y0, y1, 9)] for q, z in ((x, belt - .012), (x + .004, belt - .002), (None, belt + .002))]), 'interior').orient_last(lambda c, sx=sx: Vector((-sx * .4, 0, 1))).pal(EP[edge]); y = s.hub.y - .10
             b.tube([(sx * x, y, belt - .13), (sx * (x - .022), y - .03, belt - .135), (sx * (x - .022), y - .17, belt - .135), (sx * x, y - .20, belt - .13)], 1.0, 'interior', segs=6, squash=(.004, .013)).pal(EP['scarlet'])
     def floor_(s, b, half, y0, y1, belt, shelf=None, colour='pillar', narrow=.78):
         """floor, the wall before the feet, the wall behind the seat, and the shelf behind that. half(y): half the width at the floor; shelf: (y, z) of its hind end"""
-        ys = np.linspace(y1, y0, 9); b.grid([[(x * half(y), y, s.floor) for x in np.linspace(-1, 1, 5)] for y in ys], 'interior').orient_last(lambda c: Vector((0, 0, 1))).pal(EP[colour]); w = half(y1)
-        b.grid([[(x * k, y, z) for x in np.linspace(-w, w, 5)] for y, z, k in ((y1, s.floor, 1), (y1 + .05, s.floor + .20, 1), (y1 + .02, belt - .07, .88))], 'interior').orient_last(lambda c: Vector((0, -1, .2))).pal(EP['ink']); w = half(y0) + .05
-        b.grid([[(x, y0, z) for x in np.linspace(-w, w, 5)] for z in (s.floor, (s.floor + belt) / 2, belt)], 'interior').orient_last(lambda c: Vector((0, 1, 0))).pal(EP[colour])
-        if shelf: b.grid([[(x * k, y, z) for x in np.linspace(-w, w, 5)] for (y, z), k in (((y0, belt), 1), (((y0 + shelf[0]) / 2, (belt + shelf[1]) / 2), .92), (shelf, narrow))], 'interior').orient_last(lambda c: Vector((0, 0, 1))).pal(EP['ink'])
+        ys = np.linspace(y1, y0, 9); b.grid(within([[(x * half(y), y, s.floor) for x in np.linspace(-1, 1, 5)] for y in ys]), 'interior').orient_last(lambda c: Vector((0, 0, 1))).pal(EP[colour]); w = half(y1)
+        b.grid(within([[(x * k, y, z) for x in np.linspace(-w, w, 5)] for y, z, k in ((y1, s.floor, 1), (y1 + .05, s.floor + .20, 1), (y1 + .02, belt - .07, .88))]), 'interior').orient_last(lambda c: Vector((0, -1, .2))).pal(EP['ink']); w = half(y0) + .05
+        b.grid(within([[(x, y0, z) for x in np.linspace(-w, w, 5)] for z in (s.floor, (s.floor + belt) / 2, belt)]), 'interior').orient_last(lambda c: Vector((0, 1, 0))).pal(EP[colour])
+        if shelf: b.grid(within([[(x * k, y0 + (shelf[0] - y0) * t, belt + (shelf[1] - belt) * t) for x in np.linspace(-w, w, 5)] for t, k in ((0, 1), (.25, .96), (.5, .92), (.75, (.92 + narrow) / 2), (1, narrow))]), 'interior').orient_last(lambda c: Vector((0, 0, 1))).pal(EP['ink'])
         x = s.x; sheet(b, [[(x + dx, y, s.floor + .006) for dx in (-.19, 0, .19)] for y in np.linspace(y1 - .02, s.eye.y + .22, 4)], rect=CARPET, ulen=.5, want=lambda c: Vector((0, 0, 1)))      # a rubber mat
     def chest(s, b, x0, x1, y0, y1, z, colour='pillar', foot=None):
         """a box that stands on the floor: over a wheel, or under the seat; seen from above, from the front and from both sides"""
@@ -57,7 +62,7 @@ class Cabin:
     def seat(s, b, pipe='scarlet', shell=None):
         dy, dz = s.eye.y + .070, s.eye.z - .985; K_ = [(.300, .375, .180, .022), (.210, .360, .194, .050), (.050, .305, .200, .072), (-.120, .285, .198, .084), (-.225, .325, .196, .094), (-.300, .440, .198, .100), (-.365, .590, .208, .105), (-.425, .735, .214, .090), (-.465, .850, .188, .055), (-.490, .920, .146, .030), (-.505, .985, .120, .016), (-.512, 1.020, .098, .008)]
         bucket(b, s.x, MID, SIDE, EP[pipe], K=[(y + dy, z + dz, w, h) for y, z, w, h in K_], shell=shell and EP[shell])
-        for sx in (-1, 1): b.box((.030, .34, .030), T((s.x + sx * .15, s.eye.y - .02, s.floor + .02)), 'metal_dark')
+        for sx in (-1, 1): b.box((.030, .34, .030), T((s.x + sx * .125, s.eye.y - .02, s.floor + .02)), 'metal_dark')
     def pedals(s, b):
         y, z = s.foot
         for dx, w, h in ((-.105, .050, .062), (0, .050, .062), (.105, .042, .110)): M = T((s.x + dx, y, z)) @ RX(-.5); b.box((w, .007, h), M, 'metal_bright', bevel=.002, seg=1).pal(MP['silver']); b.tube([(s.x + dx, y + .006, z + .01), (s.x + dx, y + .07, z + .16)], .006, 'metal_dark', segs=6)
@@ -73,8 +78,8 @@ class Cabin:
     def board(s, b, half, back, face='ink', top='ink', hood=.0, deep=.17, narrow={0: .80, .6: .92}):
         """one plain board from door to door. half(y): half its width; back: (y, z) where it meets the screen; hood: how far it rises over the dials"""
         w = half(s.dy); XS = np.linspace(-w, w, 25); up = s.dz + .070; near_ = lambda x: math.exp(-((x - s.x) / .175) ** 4); rise = lambda x: hood * near_(x); y0 = s.dy - .040; rows = [(back[0], back[1], 0, 0), ((back[0] + s.dy) / 2, (back[1] + up) / 2 + .012, .6, 0), (y0 + .035, up + .002, 1, 0), (y0 + .006, up, 1, 1), (y0, up - .008, 1, 1), (y0 + .004, up - .016, 1, 1)]
-        P = [[(x * narrow.get(k, 1), y + (.030 * (1 - near_(x)) if q else 0), z + rise(x) * k) for x in XS] for y, z, k, q in rows]; b.grid(P, 'interior').orient_last(lambda c: Vector((0, -.5, 1))).pal(EP[top])
-        F_ = [[(x, s.dy + .018 - (s.dz - z) * math.tan(rad(s.tilt * .5)) * .6, z + (rise(x) if i == 0 else 0)) for x in XS] for i, z in enumerate((up - .012, s.dz - .02, s.dz + .070 - deep))]; F_.append([(x, y + .10, z - .02) for x, y, z in F_[-1]]); b.grid(F_, 'interior').orient_last(lambda c: Vector((0, -1, .1))).pal(EP[face])
+        P = [[(x * narrow.get(k, 1), y + (.030 * (1 - near_(x)) if q else 0), z + rise(x) * k) for x in XS] for y, z, k, q in rows]; b.grid(within(P), 'interior').orient_last(lambda c: Vector((0, -.5, 1))).pal(EP[top])
+        F_ = [[(x, s.dy + .018 - (s.dz - z) * math.tan(rad(s.tilt * .5)) * .6, z + (rise(x) if i == 0 else 0)) for x in XS] for i, z in enumerate((up - .012, s.dz - .02, s.dz + .070 - deep))]; F_.append([(x, y + .10, z - .02) for x, y, z in F_[-1]]); b.grid(within(F_), 'interior').orient_last(lambda c: Vector((0, -1, .1))).pal(EP[face])
     def instruments(s, b, small=(), ring='chrome', back='black'):
         """rev counter and speedometer on a plate, small: further dials as (x, z, radius, face, angle of a needle that stands still or None)"""
         (x0, z0, r0), (x1, z1, r1) = s.dials['needle_rpm'], s.dials['needle_speed']; M = s.pod(s.x, s.dz); lo, hi = min(-r0 - .014, x1 - x0 - r1 - .012), max(r0 + .014, x1 - x0 + r1 + .012); h = r0 + .012; slab(b, M @ T((lo + hi) / 2, 0, 0), rounded(hi - lo, 2 * h, .030), -.040, -.0005, 'interior', IP[back], bevel=.003)
