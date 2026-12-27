@@ -2,6 +2,9 @@
 import type { Vec3 as V } from '../../contracts.ts';
 import { clamp, lerp, smoothstep } from '../../shared/mathx.ts';
 import { angles, Figure, offset, turn, LOWER, SHIN } from './crew.ts';
+import { habits } from './onesies/index.ts';
+import { pig as original } from './onesies/pig.ts';
+import { attach, type Fitting } from './onesies/habits.ts';
 import type { Act, Moment, Place } from './index.ts';
 
 const { sin, cos, abs, atan2, PI } = Math, R = .1525;
@@ -25,6 +28,10 @@ export function act(): Act {
   const wing = new Map<string, Place>();
   for (const side of ['L', 'R']) for (let n = 0; n < 5; n++) wing.set('wing_' + side + n, part());
   const leaves = [...wing.values()], shoulder = part(), loose = part(), upright = part(), eye = part(), inv = part();
+  const helmet = pig.pose('crew_pig_head')!, chest = pig.pose('crew_pig_chest')!;
+  const parts = Array.from({ length: 8 }, part);
+  const f = { pig, driver, chest, head: helmet, book, ears, wings: leaves, parts } as Fitting;
+  let habit = original;
   const headlamp = { at: [0, 0, 0] as V, turn: 0 };
   let parked = false, inside = false, spread = 0, visor = 0, off = 0, tether = 0;
 
@@ -61,6 +68,10 @@ export function act(): Act {
       const k = (s?.[1] ?? 0) % 1, ride = s?.[2] ?? 0, recoil = s?.[3] ?? 0;
       const phase = (s?.[0] ?? 1) * 3, beat = sin(phase * 31), land = abs(recoil), wind = smoothstep(19, 26, car.speed);
       off = smoothstep(0, .12, k) * (1 - smoothstep(.88, 1, k)); visor = 0;
+      habit = habits[m.mate ?? 'rory'] ?? original;
+      f.m = m; f.parked = parked; f.standing = false; f.head = parked ? cap : helmet;
+      f.pitch = pitch; f.roll = roll; f.k = k; f.off = off; f.ride = ride; f.phase = phase;
+      f.beat = beat; f.recoil = recoil; f.land = land; f.wind = wind; spread = 0;
       if (!parked) {
         const push = .16 * car.throttle - .22 * car.brake + .12 * wind;
         const dip = .176 * sin(PI * smoothstep(.48, 1, land)), crouch = clamp(press * .68 + dip, -.035, .22);
@@ -106,8 +117,9 @@ export function act(): Act {
             lerp(lerp(book.at[2], fwd - .47 * cos(pig.yaw) - .29 * step, reach), fwd + arm[2], spread))
             .elbow(side, side * .47, -1, .3);
         }
+        f.spread = spread;
+        habit.before?.(f);
         driver.tumble(k, 1, way).solve(m); pig.solve(m, false);
-        const chest = pig.pose('crew_pig_chest')!;
         if (tether) {
           offset(shoulder.at, chest.at, chest.q, 0, .158, -.225);
           for (let i = 0; i < 3; i++) book.at[i] = lerp(book.at[i], shoulder.at[i], tether);
@@ -128,17 +140,17 @@ export function act(): Act {
           offset(leaf.at, chest.at, chest.q, .18 * side, .445, 0);
           angles(leaf.q, 0, 0, side * (i % 5) * (PI / 2 + angle - .51) * .25); turn(leaf.q, chest.q, leaf.q);
         }
-        if (inside && m.camera) seat(m, roll, recoil);
       } else {
         offset(cap.at, deck.at, deck.q, 0, .198, -.255); angles(cap.q, .23, tip - .13, 0);
       }
-      const head = parked ? cap : pig.pose('crew_pig_head')!;
-      for (let i = 0; i < 2; i++) {
-        const e = ears[i], d = i * 2 - 1;
-        offset(e.at, head.at, head.q, d * .091, .115, .011);
-        angles(e.q, 0, .16 + (parked ? 0 : .32 * wind + .23 * beat * spread), -d * (.29 + .18 * sin(phase * 31 - .72) * spread + .31 * sin(land * PI)));
-        turn(e.q, head.q, e.q);
+      const head = f.head;
+      f.spread = spread;
+      original.after!(f);
+      if (habit !== original) {
+        for (let i = 0; i < parts.length; i++) attach(parts[i], parked ? head : chest);
+        habit.after?.(f);
       }
+      if (inside && !parked && m.camera) seat(m, roll, recoil);
       offset(headlamp.at, head.at, head.q, 0, .109, -.185);
       headlamp.turn = parked ? 0 : front.steer * .76 + pig.look;
     },
@@ -147,6 +159,10 @@ export function act(): Act {
       if (name === 'hub') return tyre;
       let p: Place | undefined | null;
       if (name === 'ear_L' || name === 'ear_R') p = inside ? null : ears[+(name === 'ear_R')];
+      else if (name.startsWith('suit_')) {
+        const i = +name[5];
+        p = inside || parked && !habit.helmet?.includes(i) ? null : parts[i];
+      }
       else if (parked) return name === 'crew_pig_head' ? cap : null;
       else if (name === 'crew_driver_boot_L' || name === 'crew_driver_boot_R') p = boots[+(name === 'crew_driver_boot_R')];
       else if (inside && name !== 'crew_driver_shin_L' && !name.startsWith('crew_driver_sleeve') && !name.startsWith('crew_pig_shin') && !(visor && name.startsWith('crew_pig_sleeve'))) return null;

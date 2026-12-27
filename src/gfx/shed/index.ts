@@ -5,7 +5,7 @@
  * Nothing in here knows more than the picture gets: what the physics wants to be seen has to be in `car.shed`, or a replay and the other player's screen
  * would show something else.
  */
-import type { CarId, Ground, Quat, Reel, SceneFrame, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
 import * as piggyback from './piggyback.ts';
@@ -17,6 +17,7 @@ import * as sidekick from './sidekick.ts';
 export type Place = { q: Quat; at: Vec3 };
 /** the same object for every picture */
 export interface Moment {
+  mate?: CoDriverId; standing?: boolean;
   car: VehicleState; events: readonly SimEvent[];
   /** seconds since the last picture, 0 while time stands still; seconds since the page was opened */ dt: number; time: number;
   /** what the driver feels, m/s^2 in the frame of the machine and a little late: to the right, up, backwards */ push: readonly number[];

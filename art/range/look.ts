@@ -8,14 +8,18 @@
  * --views   three, side, front, rear, top, low, back (three quarters from behind), seat, or angle:up:distance:fov in degrees and metres
  * --shed    rows of `car.shed` (src/sim/shed/): one row of pictures for each. --time runs the picture's own movement for so many seconds first
  * --roll, --pitch, --lift   body angles (radians) and height above ground (metres). --speed m/s, --rpm, --air seconds off the ground
+ * --aim    height to look at in metres
+ * --mate   Piggyback co-driver id, e.g. gran
  * --parked   on its stand without a driver. The seat view hides the driver's own helmet.
  * --steer, --spin, --travel   the wheels, radians and metres. --lod 1 or 2: the other shapes. --hide names to leave out, by their beginning. --beside another car
  */
 import { existsSync } from 'node:fs';
-import { CAR_SPEC, type CarId, type Quat, type Vec3 as V } from '../../src/contracts.ts';
+import { CAR_SPEC, type CarId, type CoDriverId, type Quat, type Vec3 as V } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
+
+import { dressed } from '../../src/gfx/shed/onesies/index.ts';
 
 const args = Bun.argv.slice(2), id = args[0] as CarId, opt = (name: string, normal = '') => { const i = args.indexOf('--' + name); return i < 0 ? normal : args[i + 1] ?? ''; };
 if (!CAR_SPEC[id]) throw new Error(`no car called ${id}`);
@@ -23,6 +27,7 @@ const [W, H] = opt('size', '640x420').split('x').map(Number) as [number, number]
 const views = opt('views', 'three,side,front,back,top,seat').split(','), rows = opt('shed', '1,0,0,0').split(';').map(r => r.split(',').map(Number)), hide = opt('hide').split(',').filter(Boolean);
 const [steer, spin, travel, time] = ['steer', 'spin', 'travel', 'time'].map(n => Number(opt(n, '0'))) as [number, number, number, number], lod = ['', '_lod1', '_lod2'][Number(opt('lod', '0'))]!;
 const parked = args.includes('--parked'), angle = (n: string) => Number(opt(n, '0')), lift = angle('lift');
+const mate = opt('mate', 'rory') as CoDriverId;
 const out = opt('out', `shots/look-${id}.jpg`);
 
 const turn = (q: ArrayLike<number>, v: ArrayLike<number>): V => { const [x, y, z, s] = [q[0]!, q[1]!, q[2]!, q[3]!], a = 2 * (y * v[2]! - z * v[1]!), b = 2 * (z * v[0]! - x * v[2]!), c = 2 * (x * v[1]! - y * v[0]!); return [v[0]! + s * a + y * c - z * b, v[1]! + s * b + z * a - x * c, v[2]! + s * c + x * b - y * a]; };
@@ -40,8 +45,11 @@ async function sheet(file: string): Promise<Sheet | null> {
 interface Look { base: V; rough: number; metal: number; coat: number; alpha: number; light: V | null; color: Sheet | null; mask: Sheet | null; decals: Sheet | null }
 interface Piece { node: string; at: V; q: Quat; parts: { look: Look; pos: Float32Array; nrm: Float32Array; uv: Float32Array | null; col: Uint8Array | null; index: Uint32Array }[] }
 async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[]; id: CarId }> {
-  const home = `assets/car/${existsSync(`assets/car/${of}/car.glb`) ? of : CAR_SPEC[of].like ?? of}/`, nodes = parseGLB(await Bun.file(`${home}car${shape}.glb`).arrayBuffer());
+  const home = `assets/car/${existsSync(`assets/car/${of}/car.glb`) ? of : CAR_SPEC[of].like ?? of}/`, base = parseGLB(await Bun.file(`${home}car${shape}.glb`).arrayBuffer());
+  const suit = of === 'piggyback' && mate !== 'rory' ? 'assets/onesies/' + mate : '';
+  const nodes = suit ? dressed(base, parseGLB(await Bun.file(suit + shape + '.glb').arrayBuffer())) : base;
   const table = await Bun.file(home + 'tex/materials.json').json().catch(() => ({})) as Record<string, { base?: V; roughness?: number; metallic?: number; clearcoat?: number; opacity?: number; emissive?: V; textures?: Record<string, string> }>, names = new Set(nodes.flatMap(n => n.parts.map(p => p.material)));
+  if (suit) Object.assign(table, await Bun.file(suit + '.json').json());
   const looks = new Map(await Promise.all([...names].map(async name => { const m = table[name] ?? {}, tex = async (k: string) => (m.textures?.[k] ? sheet(home + 'tex/' + m.textures[k]) : null), [color, mask, decals] = await Promise.all(['color', 'mask', 'decals'].map(tex));
     return [name, { base: m.base ?? (m.textures ? [1, 1, 1] : [0.5, 0.2, 0.5]), rough: m.roughness ?? 0.6, metal: m.metallic ?? 0, coat: m.clearcoat ?? 0, alpha: m.opacity ?? 1, light: m.emissive && /head|drive/.test(name) ? m.emissive : null, color: color!, mask: mask!, decals: decals! } satisfies Look] as const; })));
   const place = (i: number): { at: V; q: Quat } => { const n = nodes[i]!; if (n.parent < 0) return { at: n.translation, q: n.rotation }; const p = place(n.parent), t = turn(p.q, n.translation); return { at: [p.at[0] + t[0], p.at[1] + t[1], p.at[2] + t[2]], q: times(p.q, n.rotation) }; };
@@ -81,7 +89,7 @@ function draw(model: Awaited<ReturnType<typeof load>>, moved: (name: string, q: 
   }
 }
 
-const model = await load(id, lod), other = opt('beside') ? await load(opt('beside') as CarId, lod) : null, spec = CAR_SPEC[id], [sx, , sz] = spec.size, top = spec.top ?? spec.size[1], mid = top * 0.46, far = Math.hypot(sx, top, sz) * (other ? 1.5 : 1.12), wheels = ['FL', 'FR', 'RL', 'RR'], aside = other ? sx / 2 + CAR_SPEC[other.id].size[0] / 2 + 0.5 : 0, act = actOf(id);
+const model = await load(id, lod), other = opt('beside') ? await load(opt('beside') as CarId, lod) : null, spec = CAR_SPEC[id], [sx, , sz] = spec.size, top = spec.top ?? spec.size[1], mid = Number(opt('aim', String(top * .46))), far = Math.hypot(sx, top, sz) * (other ? 1.5 : 1.12), wheels = ['FL', 'FR', 'RL', 'RR'], aside = other ? sx / 2 + CAR_SPEC[other.id].size[0] / 2 + 0.5 : 0, act = actOf(id);
 const camera = (v: string): { pos: V; to: V; fov: number } => {
   if (v === 'seat') return { pos: [spec.eye[0], spec.eye[1], spec.eye[2]], to: [spec.eye[0], spec.eye[1] - (spec.gaze ?? 1.15) / 20 - 0.1, spec.eye[2] - 1], fov: 1.15 };
   const [yaw, high, dist, fov] = ({ three: [32, 14, 1, 34], side: [90, 3, 1, 32], front: [0, 5, 0.95, 32], rear: [180, 5, 0.95, 32], top: [90, 88, 1.05, 32], low: [28, -2, 1, 34], back: [212, 16, 1, 34] } as Record<string, number[]>)[v] ?? v.split(':').map(Number), a = yaw! * Math.PI / 180, e = high! * Math.PI / 180, r = v.includes(':') ? dist! : far * dist! / Math.tan(fov! * Math.PI / 360) * 0.4;
@@ -92,7 +100,7 @@ rows.forEach((shed, r) => {
   const car = vehicleState(); car.shed = shed as never; for (const o of car.wheels) { o.contact = true; o.travel = travel; o.spin = spin; } car.wheels[0].steer = car.wheels[1].steer = steer; car.handwheel = steer * 11.5;
   car.quat = times(axis(1, 0, 0, angle('pitch')), axis(0, 0, 1, angle('roll')));
   car.speed = angle('speed'); car.rpm = angle('rpm'); car.airTime = angle('air'); car.pos[1] = lift;
-  const moment: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked, inside: false }; if (act) for (let t = 0; t <= time; t += 1 / 60) act.update({ ...moment, time: t });
+  const moment: Moment = { mate, car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked, inside: false }; if (act) for (let t = 0; t <= time; t += 1 / 60) act.update({ ...moment, time: t });
   const moved = (name: string, q: Quat, at: V) => { const own = act?.pose(name, q, at); if (own !== undefined) return own; const k = wheels.indexOf(name.slice(-2)); if (k >= 0 && /^(wheel|caliper)_/.test(name)) return { at: [at[0], at[1] + travel, at[2]] as V, q: name[0] === 'w' ? times(axis(0, 1, 0, k < 2 ? steer : 0), axis(1, 0, 0, -spin)) : axis(0, 1, 0, k < 2 ? steer : 0) }; return name === 'steering_wheel' ? { q: times(q, axis(0, 0, 1, steer * 6)), at } : { q, at }; };
   views.forEach((v, i) => {
     if (act && moment.inside !== (v === 'seat')) { moment.inside = v === 'seat'; act.update({ ...moment, dt: 0, time }); }
