@@ -326,6 +326,29 @@ else:
         lettering(spare(.039, -.043), 'DUNE', 86, charcoal, italic, rim=6)
         lettering(spare(.032, -.143), 'TANIGAWA', 33, charcoal, bold, rim=2)
 
+    if car['id'] == 'shortcrust':
+        jam = '#79273b'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            ribbon(door, [(-2.109, .746), (-1.345, .831), (-.714, .724), (.605, .724), (1.204, 1.023), (1.832, 1.023)], .106, 1)
+            ribbon(door, [(-2.11, .625), (-1.343, .711), (-.711, .601), (.61, .601), (1.279, .902), (2.121, .902)], .043, 2)
+            for z in [.057, .282, .507, .732]:
+                for i in range(2):
+                    v = z + .078 * i
+                    m.polygon([pixel(door(a, b)) for a, b in [(v, .408), (v + .104, .408), (v + .275, .596), (v + .172, .596)]], fill=i + 1)
+            roundel('door_' + name, door(-.347, .626), .189 * .23, .18 * .23)
+            lettering(door(.504, .727), 'Tuppence', 94, jam, italic, rim=5)
+            lettering(door(-1.788, .614), 'CRUMB', 39, ivory, rim=3, outside=jam)
+            lettering(door(1.302, .943), 'BUTTER', 47, jam, italic, rim=3)
+        for side in [1, -1]:
+            ribbon(lambda z, x: plan(z, side * x), [(-2.121, .586), (-.821, .492), (1.805, .492)], .134, 1)
+            ribbon(lambda z, x: plan(z, side * x), [(-2.121, .428), (-.821, .332), (1.805, .332)], .038, 2)
+        m.polygon([pixel(plan(z, x)) for z, x in [(-.682, -.68), (1.88, -.68), (1.88, .68), (-.682, .68)]], fill=1)
+        for x in [-.485, -.42, .42, .485]:
+            ribbon(plan, [(-.66, x), (1.86, x)], .021, 2)
+        roundel('roof', plan(.717, 0), .189 * .323, .196 * .323, -1.570796)
+        lettering(plan(-1.522, 0), 'Tuppence', 117, ivory, italic, Image.Transpose.ROTATE_270, 5, jam)
+        lettering(plan(1.32, 0), 'SHORTCRUST', 84, jam, bold, Image.Transpose.ROTATE_90)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))

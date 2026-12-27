@@ -705,6 +705,26 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 4400, resume: 7000, shiftUp: 6750, shiftDown: 4250, speeds: [36, 50, 75, 104, 142], torque: [38, 66, 92, 110, 121, 126, 123, 112, 76], flywheel: .05 },
     },
   },
+  // A short nose with a lot in it. The little turbo wakes up early and the rear coupling helps out of tight corners.
+  shortcrust: {
+    chassis: {
+      mass: 1345, front: .591, cg: .531, belly: .178, yawInertia: 1715, pitchInertia: 1614, rollInertia: 662,
+      spring: 36900, compression: 3100, rebound: 4310, antiRollFront: 10800, antiRollRear: 9600, droop: .133, bump: .122,
+      bumpRate: 184000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .586, downforce: .391,
+    },
+    drive: {
+      idle: 1020, launch: 3850, resume: 6800, shiftUp: 6630, shiftDown: 3810, shiftTime: .116,
+      speeds: [47, 63, 92, 121, 149, 176, 206], torque: [82, 125, 265, 323, 350, 344, 306, 246, 145],
+      turboShare: .469, boostStart: 1350, boostFull: 2280, spool: 6.8, engineBrake: 42, blip: 4670,
+      rearShare: .145, centreLock: 21, axleLock: 12, inertia: 3.115, brake: 19200, frontBias: .62, handbrake: 12800,
+    },
+    tyres: { traction: 1.11, frontGrip: 1.025, rearGrip: 1.027 },
+    steering: { rate: 3.85, lock: .62 }, driver: { throttleGain: .439, braking: .612, brakePreview: .31 },
+    real: {
+      chassis: { front: .598 }, tyres: { loadSensitivity: .18, frontGrip: 1.058, rearGrip: 1.015 },
+      drive: { torque: [77, 117, 243, 307, 335, 327, 283, 239, 138], flywheel: .119 },
+    },
+  },
   // A sideboard with a turbocharger: long, soft and steady, and the tail goes out so slowly that anybody can hold it.
   flatpack: {
     chassis: {

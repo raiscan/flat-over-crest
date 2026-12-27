@@ -49,6 +49,7 @@ const carSound: Record<CarId, CarSound> = {
   gale: { cabinHz: 2900, cabinTail: 0.76, tail: 0.95, body: 1, outsideHz: 10000, free: true, lever: 1.1, fans: [520, 0, 0.032] },
   peregrine: { cabinHz: 3200, cabinTail: 0.8, tail: 0.95, body: 1, outsideHz: 11000, lever: 1.2, fans: [830, 0, 0.026] },
   biscuit: { cabinHz: 2250, cabinTail: 0.6, tail: 0.96, body: 1.12, outsideHz: 8600, free: true, lever: 1.26 },
+  shortcrust: { cabinHz: 1780, cabinTail: .773, tail: 1.037, body: 1.051, outsideHz: 8480, lever: 1.05 },
   blur: { cabinHz: 1790, cabinTail: 0.77, tail: 1.1, body: 1.08, outsideHz: 7540, lever: 1.1 },
   passe: { cabinHz: 1300, cabinTail: 0.78, tail: 1.05, body: 1.16, outsideHz: 6030, lever: 1.08 },
   chaperone: { cabinHz: 1980, cabinTail: 0.64, tail: 1.03, body: 1.08, outsideHz: 8050, free: true, lever: 1.18 },
