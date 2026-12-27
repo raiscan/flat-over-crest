@@ -108,3 +108,10 @@ test('an open car never pays for an odd door, and the other columns do not move'
   expect(paper.slice(0, 4).map(a => [a.motor.id, a.ask])).toEqual([['oni', 6900], ['trophee', 40000], ['pip', 160], ['vesper', 4700]]);
   expect(paper[2].motor.door).toBe(true);
 });
+
+test('the paper does not promise five gears or ask a single speed for third', () => {
+  for (const [seed, week, id] of [[1,13,'pip'], [4,38,'pietrisco'], [106,27,'moonster'], [31,10,'halfstep']] as const) {
+    const a = printPaper(seed, week, 25000).find(a => a.motor.id === id)!;
+    expect(a.lines.join(' '), id).not.toMatch(/five gears|third gear/i);
+  }
+});

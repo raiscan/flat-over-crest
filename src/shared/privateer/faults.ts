@@ -28,7 +28,7 @@ export const FAULT: Record<FaultId, Fault> = {
     bodge: { how: 'Wind the cable tighter', minutes: 5, price: 5, leaves: 0.7 },
     hints: ['Clutch has years left in it, some of them good.', 'Pulls away when it is ready.', 'Clutch bites. Not hard, and not always.'] },
   synchros: { name: 'Worn synchros', thing: 'Gearbox', feel: 'Every change of gear takes a prayer.', why: 'The rings that match the gears are worn smooth.', price: 460, minutes: 40,
-    hints: ['Second gear likes to be asked nicely.', 'Five gears, most of them in order.', 'Gearbox has character. So had my uncle.'] },
+    hints: ['Second gear likes to be asked nicely.', 'All the gears are there. Allow time to find them.', 'Gearbox has character. So had my uncle.'] },
   dampers: { name: 'Worn dampers', thing: 'Dampers', feel: 'It goes on nodding long after the bump.', why: 'There is nothing left in the shock absorbers but air.', price: 290, minutes: 22,
     bodge: { how: 'Swap the worst one', minutes: 9, price: 45, leaves: 0.6 },
     hints: ['Floats along like a cloud.', 'Very comfortable. Nods at people.', 'Rides like a sofa on a lake.'] },
