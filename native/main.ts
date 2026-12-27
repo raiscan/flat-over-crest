@@ -12,7 +12,9 @@ const { app, BrowserWindow, ipcMain, Menu, net, protocol, screen, session } = re
 /** what the page has to know */
 export interface Plan { system: string; pane: number; front: boolean; free: boolean; count: boolean; share: boolean }
 interface Wish { from: string; home: string; framed: boolean; size: [number, number] | null; free: boolean; count: boolean; slow: boolean; hidden: boolean; screen: number; query: string }
-const wish = JSON.parse(process.env.FOC_NATIVE ?? '{}') as Wish, HOME = 'app://game/'; fs.mkdirSync(wish.home, { recursive: true }); app.setPath('userData', wish.home);
+/** the program ends with this when it has to begin again: how the menus come is settled when their page is made */
+const AGAIN = 75;
+const wish = JSON.parse(process.env.FOC_NATIVE ?? '{}') as Wish, SLOW = path.join(wish.home ?? '.', 'menus-through-memory.txt'), HOME = 'app://game/'; fs.mkdirSync(wish.home, { recursive: true }); app.setPath('userData', wish.home);
 
 // a dot is a dot, whatever the system enlarges: the menus grow with the window by themselves
 app.commandLine.appendSwitch('force-device-scale-factor', '1'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required'); app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
@@ -34,7 +36,7 @@ app.whenReady().then(() => {
   const all = screen.getAllDisplays(), where = (all[wish.screen] ?? screen.getPrimaryDisplay()).bounds, [w, h] = wish.size ?? [Math.min(1600, where.width), Math.min(900, where.height)];
   const host = new BrowserWindow({ x: where.x + (where.width - w >> 1), y: where.y + (where.height - h >> 1), width: w, height: h, useContentSize: true, minWidth: 640, minHeight: 360, show: false, backgroundColor: '#000000', title: 'Flat Over Crest', autoHideMenuBar: true, enableLargerThanScreen: true, webPreferences: { sandbox: true, backgroundThrottling: false } });
   host.loadURL('data:text/html,<title>Flat Over Crest</title><body style="margin:0;height:100vh;background:black">'); host.on('page-title-updated', (e: Event) => e.preventDefault()); if (!wish.framed) host.setFullScreen(true);
-  const size = (): [number, number] => host.getContentSize(), raw = host.getNativeWindowHandle() as Buffer, parent = raw.length === 8 ? raw.readBigUInt64LE() : BigInt(raw.readUInt32LE()), win = process.platform === 'win32', pane = win ? windows.pane(parent) : null, share = win && !wish.slow;
+  const size = (): [number, number] => host.getContentSize(), raw = host.getNativeWindowHandle() as Buffer, parent = raw.length === 8 ? raw.readBigUInt64LE() : BigInt(raw.readUInt32LE()), win = process.platform === 'win32', pane = win ? windows.pane(parent) : null, share = win && !wish.slow && !fs.existsSync(SLOW);
   const plan: Plan = { system: process.platform, pane: pane?.handle ?? Number(parent), front: true, free: wish.free, count: wish.count, share }; ipcMain.on('plan', (e: { returnValue: string }) => { e.returnValue = JSON.stringify({ ...plan, front: host.isFocused() || wish.hidden }); });
 
   const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(path.dirname(process.argv[1]), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
@@ -52,7 +54,9 @@ app.whenReady().then(() => {
     const s = image.getSize(); inside.send('painted', { id: 0, width: s.width, height: s.height, box, dots: (box.width === s.width && box.height === s.height ? image : image.crop(box)).toBitmap() });
   });
   ipcMain.on('returned', (_: unknown, id: number) => { lent.get(id)?.release(); lent.delete(id); }); inside.on('did-start-navigation', (e: { isMainFrame: boolean; isSameDocument: boolean }) => { if (e.isMainFrame && !e.isSameDocument) { for (const t of lent.values()) t.release(); lent.clear(); } });
-  ipcMain.on('ready', () => inside.invalidate()); for (const say of ['about', 'count']) ipcMain.on(say, (_: unknown, text: string) => console.log(text));
+  /** how the program ends; closing its windows on the way out must not make a goodbye of it */ let last = 0;
+  // not every driver can take over a picture that lies on the card: then they come through memory, from now on and by themselves
+  ipcMain.on('ready', (_: unknown, shares: boolean) => { if (!share || shares) { inside.invalidate(); return; } fs.writeFileSync(SLOW, 'This graphics driver cannot take the menus over as they lie on the card. After a new driver this file may go.\n'); last = AGAIN; app.exit(last); }); for (const say of ['about', 'count']) ipcMain.on(say, (_: unknown, text: string) => console.log(text));
   inside.on('console-message', (e: { level: string; message: string }) => { if (e.level === 'error' || process.env.FOC_TALK) console.log('page:', e.message); }); inside.on('render-process-gone', (_: unknown, why: { reason: string }) => { console.log('The game has stopped:', why.reason); app.exit(1); });
 
   // ---- keys and mouse, from the window to its page
@@ -66,6 +70,6 @@ app.whenReady().then(() => {
   inside.on('cursor-changed', (_: unknown, kind: string) => { const css = ({ pointer: 'default', hand: 'pointer', none: 'none', text: 'text', crosshair: 'crosshair', grab: 'grab', grabbing: 'grabbing' } as Record<string, string>)[kind] ?? 'default'; if (!host.isDestroyed()) host.webContents.executeJavaScript(`document.body.style.cursor = ${JSON.stringify(css)}; 0`).catch(() => {}); });
   for (const [when, yes] of [['enter', true], ['leave', false]] as const) inside.on(`${when}-html-full-screen`, () => { if (!host.isDestroyed()) host.setFullScreen(yes); });
 
-  host.on('closed', () => app.exit(0)); page.on('closed', () => app.exit(0)); inside.once('did-finish-load', () => { if (!wish.hidden) { host.show(); host.webContents.focus(); } }); inside.loadURL(HOME + wish.query);
+  host.on('closed', () => app.exit(last)); page.on('closed', () => app.exit(last)); inside.once('did-finish-load', () => { if (!wish.hidden) { host.show(); host.webContents.focus(); } }); inside.loadURL(HOME + wish.query);
   if (process.env.FOC_ASK) (globalThis as { probe?: unknown }).probe = require(process.env.FOC_ASK)({ host, page, app });
 }).catch((e: Error) => { console.log('The game could not start:', e.stack ?? e); app.exit(1); });

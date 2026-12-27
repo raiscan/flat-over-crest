@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { serve, upToDate } from '../tools/lan.ts';
 import { keep } from '../tools/window.ts';
 
+/** see main.ts */ const AGAIN = 75;
 const HERE = import.meta.dir, ROOT = resolve(HERE, '..'), OUT = join(HERE, 'out');
 /** where the engine lies, fetched if it is not there yet */
 export async function engine(): Promise<string> {
@@ -26,8 +27,11 @@ export async function start(args: string[], hear: ((line: string) => void) | nul
   if (!flag('live')) { if (!upToDate(ROOT, dir)) throw new Error('the game could not be built'); host = serve({ port: Number(opt('port', '5202')), dir, hostname: '127.0.0.1', own: true }); from = `http://127.0.0.1:${opt('port', '5202')}`; }
   const [program, main] = [await engine(), await bundled()], size = /^(\d+)x(\d+)$/.exec(opt('size'));
   const wish = { from, home: resolve(opt('profile', join(keep(), 'native'))), framed: flag('framed') || !!size, size: size ? [Number(size[1]), Number(size[2])] : null, free: flag('free'), count: flag('count'), slow: flag('slow-menus'), hidden: flag('hidden'), screen: Number(opt('screen', '0')), query: opt('query') };
-  const child = Bun.spawn([program, main], { stdout: hear ? 'pipe' : 'inherit', stderr: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FOC_NATIVE: JSON.stringify(wish), ...env } });
-  if (hear) void (async () => { let rest = ''; for await (const part of child.stdout as ReadableStream<Uint8Array>) { const lines = (rest + new TextDecoder().decode(part)).split(/\r?\n/); rest = lines.pop()!; lines.filter(Boolean).forEach(hear); } })();
-  return { child, over: child.exited.then(code => { host?.stop(); return code; }) };
+  const begin = () => {
+    const child = Bun.spawn([program, main], { stdout: hear ? 'pipe' : 'inherit', stderr: 'ignore', env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined, FOC_NATIVE: JSON.stringify(wish), ...env } });
+    if (hear) void (async () => { let rest = ''; for await (const part of child.stdout as ReadableStream<Uint8Array>) { const lines = (rest + new TextDecoder().decode(part)).split(/\r?\n/); rest = lines.pop()!; lines.filter(Boolean).forEach(hear); } })();
+    return child.exited;
+  };
+  return { over: (async () => { let code = await begin(); if (code === AGAIN) code = await begin(); host?.stop(); return code; })() };
 }
 if (import.meta.main) process.exit(await (await start(process.argv.slice(2))).over);

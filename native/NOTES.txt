@@ -25,6 +25,10 @@ WHAT WAS FOUND OUT THE HARD WAY
 - The picture cannot be a pane inside Electron's window: the engine paints over everything in there. It is a sheet that lies on the window and belongs to it.
 - The driver wants to be told the form of the colours by the process that draws, even if another one made the window.
 - A picture lent by the engine must be kept until the card has copied it, or the driver falls over.
+- Not every driver can take the engine's pictures over. Then the program starts once more by itself and has the menus come through memory;
+  menus-through-memory.txt beside the saved games remembers it.
+- The sheet over the window lets the mouse through (it says so to WM_NCHITTEST, and both belong to one thread), although WindowFromPoint names it.
+- Never let the program wait for something that asks its own window: both stand still, and the window hangs on top of everything.
 - The driver's checks stay on. They cost nothing that could be measured, and without them one wrong call ends the program.
 - Electron does not start when anything follows a web address on its command line; what it has to know travels in FOC_NATIVE.
 - Files are fetched without telling who asks, or modules are refused.
