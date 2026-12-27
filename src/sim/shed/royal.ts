@@ -15,15 +15,16 @@ export const changes: Changes = {
     rearShare: 1, centreLock: 0, axleLock: 5, inertia: 1.6, brake: 6800, frontBias: .45, handbrake: 5200,
   },
   real: { drive: { torque: [27, 41, 48, 51, 50, 41, 30], speeds: [27, 34, 53, 79, 110] } },
+  // Two broad back tyres have to carry the load when one is clear of the road.
+  tyres: { traction: 1.15, frontGrip: 1.02, rearGrip: 1.21 },
   steering: { rate: 4, lock: .6 },
 };
 
 // shed: readiness, how far the crew are hanging out (+ right), their two heaves, which side is high.
 export function antics(): Antics {
-  let aid = 1, down = false, left = 0, side = 0, door = 0, heave = 0, rest = 0, stick = 0;
+  let down = false, left = 0, side = 0, door = 0, heave = 0, rest = 0, stick = 0;
   return {
     reset(car) { down = false; left = side = door = heave = rest = stick = 0; car.shed = [1, 0, 0, 0]; },
-    aids(a) { aid = a?.turning ?? 1; },
     hands(b, hands, events) {
       const { car, dt } = b, state = car.shed!;
       stick = hands.steer;
@@ -42,7 +43,7 @@ export function antics(): Antics {
       const { car, dt, tuning: { chassis: c } } = b, state = car.shed!, angle = Math.abs(b.roll);
       if (!side) {
         // One front spring, in effect. Let the inside rear come clear before deciding whether to catch it.
-        const safe = left > 3 || rest > 0, bold = Math.abs(stick) > .27 + aid * .105 && Math.abs(b.ahead) > 6;
+        const safe = left > 3 || rest > 0, bold = Math.abs(stick) > .27 + (b.aids?.turning ?? 1) * .105 && Math.abs(b.ahead) > 6;
         const limit = safe ? .065 : bold ? .3 : .155;
         if (safe) b.lean -= b.shove * .32;
         else if (bold && b.grounded) b.lean += c.mass * stick * clamp((Math.abs(stick) - .72) * 5, 0, 1.4);
