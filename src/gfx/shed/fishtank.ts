@@ -43,7 +43,7 @@ function belt(parts: Record<string, Place>, side: number) {
 export function act(): Act {
   const parts: Record<string, Place> = Object.create(null), left = belt(parts, 0), right = belt(parts, 1);
   const turret = parts.turret = place(), barrel = parts.barrel = place(), water = parts.water = place(), fish = parts.admiral = place(), head = parts.crew_track = place();
-  const shoal = catchOfDay(parts);
+  const shoal = catchOfDay(parts), whip = parts.whip = place();
   let parked = false;
   return {
     update(m) {
@@ -52,13 +52,15 @@ export function act(): Act {
       const recoil = parked ? 0 : .37 * saturate(elapsed * 24) * (1 - saturate((elapsed - .05) * 3.4)) ** 2;
       const wave = parked ? 0 : Math.exp(-3.7 * elapsed) * sin(19 * elapsed), x = .433 * cos(yaw), z = .38 - .433 * sin(yaw);
       put(turret, 0, 1.38, .38, yaw);
-      put(barrel, recoil * sin(yaw), 1.38 - .069 * recoil, .38 + recoil * cos(yaw), yaw);
+      const speed = parked ? 0 : saturate(Math.abs(m.car.speed) / 22);
+      put(whip, 1, 1.296, 1.792, .39 + .25 * sin(10 * t), .09 + speed * (.23 + .061 * sin(24 * t)), .025 * sin(6 * t) - .016 * m.push[0]);
+      put(barrel, recoil * sin(yaw), 1.38 - .116 * recoil, .38 + recoil * cos(yaw), yaw);
       put(head, -.409, 1.52 - .12 * saturate(sin(yaw) * 1.8), -.93, .25 * m.car.handwheel, m.push[2] * .008);
       // The bowl turns with the turret. Its free surface answers to the hull and even after the kick it rings for a second.
       const tilt = clamp(.033 * m.push[2] + .63 * cos(yaw) * wave, -.47, .47), roll = clamp(-.034 * m.push[0] + .13 * sin(2 * yaw), -.42, .42);
       put(water, x, 2.365, z, 0, tilt, roll);
       const startle = saturate(elapsed * 6) * (1 - saturate((elapsed - .62) * 2));
-      put(fish, x + .075 * roll, 2.303 + .015 * sin(t * 3) + .09 * wave, z + .07 * tilt, yaw - .95 + .21 * sin(t * 2.6) + PI * startle, -.12 + .34 * wave, -.14 * sin(t * 4));
+      put(fish, x + .075 * roll, 2.303 + .015 * sin(t * 3) + .09 * wave, z + .07 * tilt, yaw + 1.49 * cos(yaw / 2) + .29 * sin(t * 2.6) + PI * startle, -.12 + .34 * wave, -.14 * sin(t * 4));
     },
     pose(name: string, _q: Quat, _at: Vec3) {
       if (parked && name === 'crew_track') return null;
@@ -78,9 +80,9 @@ class Haddock {
     this.start = s[3] - age; this.serial = Math.round(s[2]); this.slap = back && this.serial % 3 === 0;
     const dx = 2 * (q[0] * q[2] + q[3] * q[1]), dy = 2 * (q[1] * q[2] - q[3] * q[0]), dz = 1 - 2 * (q[0] * q[0] + q[1] * q[1]);
     const length = back ? 3.26 : -2.5, out = back ? 20 : -18, v = car.vel;
-    this.x = p[0] + dx * length + 3.68 * (q[0] * q[1] - q[3] * q[2]) - v[0] * age;
-    this.y = p[1] + dy * length + 1.84 * (1 - 2 * (q[0] * q[0] + q[2] * q[2])) - v[1] * age;
-    this.z = p[2] + dz * length + 3.68 * (q[1] * q[2] + q[3] * q[0]) - v[2] * age;
+    this.x = p[0] + dx * length + 4.096 * (q[0] * q[1] - q[3] * q[2]) - v[0] * age;
+    this.y = p[1] + dy * length + 2.048 * (1 - 2 * (q[0] * q[0] + q[2] * q[2])) - v[1] * age;
+    this.z = p[2] + dz * length + 4.096 * (q[1] * q[2] + q[3] * q[0]) - v[2] * age;
     this.yaw = Math.atan2(dx, dz);
     const sideways = this.serial % 2 ? -2.8 : 2.8;
     this.vx = v[0] + out * dx + sideways * dz; this.vy = clamp(v[1] + out * dy, -4, 5) + 2.65; this.vz = v[2] + out * dz - sideways * dx;
@@ -100,7 +102,7 @@ class Haddock {
     let x = this.x + this.vx * travel, z = this.z + this.vz * travel, y = this.y + air * (this.vy - 4.905 * air);
     const flat = saturate(slide * 6), flop = Math.abs(sin(14 * slide)) * Math.exp(-4 * slide);
     let yaw = this.yaw + 1.28 * cos(9 * air), roll = (1 - flat) * sin(11 * air) * 1.3, tilt = 1.57 * flat + .36 * sin(18 * air) * (1 - flat) + .6 * flop;
-    if (slide > 0) y = (ground?.height(x, z) ?? this.y - 1.84) + .097 + .29 * flop;
+    if (slide > 0) y = (ground?.height(x, z) ?? this.y - 2.048) + .097 + .29 * flop;
     // One in three sticks to the chase camera for a beat. Keep the road clear above it.
     if (this.slap && camera?.mode === 'chase' && camera.back[0] * sin(this.yaw) + camera.back[2] * cos(this.yaw) > .65 && age > .045 && age < .78) {
       const a = saturate((age - .045) / .138), fall = saturate((age - .29) / .49);

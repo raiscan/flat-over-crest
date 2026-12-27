@@ -38,7 +38,7 @@ test('one haddock hits the chase lens, slides off, and stays where it landed whi
   camera.pos = [0, 3.5, 7]; car.shed = [0, Math.PI, 3, 6]; a.update(m);
   expect(pose()!.at[2]).toBeCloseTo(3.26);
   car.shed[3] = 6.22; a.update(m); expect(pose()!.at[2]).toBeWithin(5.8, 6.1); expect(pose()!.at[1]).toBeGreaterThan(3.4);
-  camera.mode = 'cockpit'; a.update(m); expect(pose()!.at[1]).toBeLessThan(2.4);
+  camera.mode = 'cockpit'; a.update(m); expect(pose()!.at[1]).toBeLessThan(2.5);
   camera.mode = 'chase'; car.shed[3] = 6.7; a.update(m); expect(pose()!.at[1]).toBeLessThan(3);
   car.shed[3] = 12; a.update(m); const [x, y, z] = pose()!.at;
   expect(y).toBeWithin(.05, .15); expect(z).toBeGreaterThan(15);

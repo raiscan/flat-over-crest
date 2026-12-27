@@ -384,7 +384,7 @@ class Fx implements Effects {
     } else if (e.type === 'trick' && e.what === 'fire' && car) {
       const [x, y, z] = e.pos, q = car.quat, sign = e.size > .9 ? 1 : -1;
       const dx = sign * 2 * (q[0] * q[2] + q[3] * q[1]), dz = sign * (1 - 2 * (q[0] * q[0] + q[1] * q[1]));
-      const gy = this.ground?.height(x, z) ?? y - 1.84, vx = cv[0] + 16 * dx, vz = cv[2] + 16 * dz;
+      const gy = this.ground?.height(x, z) ?? y - 2.048, vx = cv[0] + 16 * dx, vz = cv[2] + 16 * dz;
       this.burst(now, SPECK.Flame, 22, x, y, z, vx, 1.4, vz, 7, -5, 5, WHITE, .129, .088, 1, 0, 3);
       this.burst(now, SPECK.Drop, 58, x, y, z, vx, 1.4, vz, 4, -3, 4, pal.water, .005, .56, 1, 1, .66);
       // A smoke ring through which the fish comes, and a wave of dust running out under it.

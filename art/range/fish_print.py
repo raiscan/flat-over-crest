@@ -19,6 +19,7 @@ for name, colour, rough in [
     ('field', '535f40', .55), ('ivory', 'fff5db', .35), ('ink', '111016', .25), ('goldfish', 'ff830a', .28),
     ('lemon', 'ffd464', .33), ('tangerine', 'eb4e0a', .32), ('navy', '14253d', .51),
     ('silver', 'd0e3e6', .27), ('blueback', '31516b', .34), ('fin', '83968b', .49),
+    ('ash', 'b9814d', .65), ('red', 'd52b28', .39), ('peach', 'f69b79', .38),
     ('aqua', '87edee', .17), ('lagoon', '178caa', .29)]:
     materials[name] = dict(base=[round((x / 255) ** 2.2, 5) for x in bytes.fromhex(colour)], roughness=rough)
 (here / 'materials.json').write_text(json.dumps(materials, indent=1))
@@ -45,6 +46,67 @@ for s, edge in [(1, .37), (-1, .18)]:
     for r, ink in [(.051, '#20251c'), (.048, '#fff6e1')]:
         d.ellipse(rect(.5, v, r, r * .895), fill=ink)
     numbers.append(dict(name='right' if s == 1 else 'left', u=.5, v=v, width=.035, height=.027, angle=0, color=[.008, .014, .022]))
+# Both sides of the turret show the little commander, as painted by the children.
+cream, ink, orange, gold = '#fff3cf', '#182334', '#ff7614', '#ffd452'
+def badge(u, v, flip):
+    def pt(x, y):
+        return (round(u * N + x * flip), round(v * N + y))
+    def blob(x, y, rx, ry, col, edge=ink, w=3):
+        X, Y = pt(x, y)
+        d.ellipse((X-rx, Y-ry, X+rx, Y+ry), fill=col, outline=edge, width=w)
+    def shape(points, col, edge=ink):
+        outline = [pt(*p) for p in points]
+        d.polygon(outline, fill=col)
+        d.line(outline + outline[:1], fill=edge, width=4, joint='curve')
+    for x, y, r in [(88, -14, 10), (106, -38, 8), (120, -26, 4)]:
+        blob(x, y, r, r, '#91dce7', cream, 2)
+    shape([(-30,-4), (-84,-31), (-78,5), (-91,36), (-36,18)], orange)
+    blob(7, 6, 58, 35, cream, cream, 6)
+    blob(7, 6, 55, 32, orange)
+    blob(8, 22, 34, 11, gold, gold)
+    shape([(-6,-19), (-13,-39), (3,-51), (45,-50), (37,-30), (55,-22), (29,-21)], ink, cream)
+    d.line([pt(-4,-29), pt(36,-34)], fill=gold, width=5)
+    blob(30, -3, 17, 17, cream)
+    blob(36, -5, 8, 8, ink)
+    blob(33, -8, 3, 3, cream, cream)
+    blob(60, 10, 9, 8, '#c9482a')
+    shape([(1,4), (-24,18), (-22,-1)], gold)
+    d.line([pt(-70,13),pt(-54,8)], fill=gold, width=4)
+    for i in range(2):
+        xx = -132 + 15 * i
+        d.line([pt(xx,-19), pt(xx+14,1),pt(xx-4,24)], fill=cream, width=7)
+
+for s, edge in [(1, .37), (-1, .18)]:
+    badge(.5 - s * .398 * .19, edge - (1.742 - .91) * .17, s)
+    # Pale scuffs, a thin black door seal and two staples on either end of the bins.
+    for h in [1.061, 1.288]:
+        d.rectangle(rect(.5, edge - (h-.91)*.17, .665, .00185), '#1c211f95')
+    for i in [-1, 1]:
+        u = .5 + i * .269
+        v = edge - (1.171 - .91) * .17
+        d.rectangle(rect(u, v, .047, .018), ink)
+        for x in [-.015, 0, .015]:
+            for y in [-.004, 0, .004]:
+                d.rectangle(rect(u+x, v+y, .011, .0015), '#e1d6a5')
+
+# A pair of eyes, chevrons and a shark's grin on the leading edge of the splash board.
+for s in [-1, 1]:
+    for i in range(2):
+        def mark(z, x):
+            return (round(N * (.5 + z * .19)), round(N * (.59 - x * s * .165)))
+        x = .271 + .129 * i
+        m.line([mark(-1.58, x+.102),mark(-1.74, x),mark(-1.86, x+.097)], fill=i+1, width=18, joint='curve')
+    for r, c in [(.04, ink), (.035, cream), (.022, ink)]:
+        d.ellipse(rect(.167, .59 + s * .022, r, r*.85), fill=c)
+    d.ellipse(rect(.162, .59 + s * .024, .006, .006), fill=cream)
+def tooth(x, z):
+    return (round(N * (.5 + z * .19)), round(N * (.59 - x * .165)))
+d.polygon([tooth(-.48,-2.122), tooth(-.35,-2.271), tooth(0,-2.311), tooth(.35,-2.271), tooth(.48,-2.122), tooth(0,-2.208)], fill=ink)
+for i in range(-5, 6):
+    x = .071 * i
+    z = -2.187 + .117 * abs(x)
+    d.polygon([tooth(x-.034,z),tooth(x+.034,z),tooth(x,z-.097)], fill=cream)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))
