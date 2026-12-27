@@ -47,7 +47,11 @@ for (const id of cars) test(`${id}: every level of detail has the same six piece
   }
 });
 
-for (const id of ['bousculade', 'tentpeg', 'quickmarch', 'rattlebag', 'givre', 'sbuffo', 'highc', 'pietrisco', 'soprabito'] as const) test(`${id}: the driver's sleeve stays inside the door through both locks`, () => {
+for (const id of [
+  'bousculade', 'tentpeg', 'quickmarch', 'chaperone', 'blur', 'passe', 'curvy', 'treeline',
+  'boxroom', 'luggage', 'shortcrust', 'cattlegrid', 'foldaway', 'feedbag',
+  'rattlebag', 'givre', 'sbuffo', 'highc', 'pietrisco', 'soprabito',
+] as const) test(`${id}: the driver's sleeve stays inside the door through both locks`, () => {
   const nodes = read(id, 'car')!, arms = giveArms(nodes, id)!;
   // On the narrow car the outer skin is close to the seat, despite the scoops behind it.
   // In the wide cars look at the lining beside the elbow. It can be seen through the low side window.

@@ -29,7 +29,7 @@ const cabin: Cabin = {
   wheel: { radius: .177, grip: .014, spokes: [-6, 186, 270], hub: .041, metal: true },
   clocks: { revs: [.392, .86, -.386, .051], speed: [.276, .86, -.386, .051], ink: '#ffecc5', ground: '#131313',
     needle: '#fa5c27', trip: 'drums', gauges: ['fuel', 'water', 'oil', 'amps'] },
-  mirror: [.059, 1.234, -.379], roof: [.011, 1.317, -.251], width: .191, card: [.73, .838], outlets: .37,
+  mirror: [.059, 1.234, -.379], roof: [.011, 1.317, -.251], width: .191, pull: true, card: [.742, .838], outlets: .37,
   board(c) {
     c.shelf([[-.727, .843, -.519], [-.21, .84, -.495], [-.065, .84, -.484],
       [-.026, .915, -.484], [.686, .915, -.484], [.733, .838, -.49]], .545, 'pad', 'side', .014);
@@ -40,7 +40,7 @@ const cabin: Cabin = {
     const { d, p } = c;
     c.pad([.326, .921, -.466], [.729, .015, .14], 0, .004);
     for (const [i, x] of [.016, .091, .57, .644].entries()) c.dial([x, .864, -.389], .03, [768, i * 256, 256], 0);
-    c.trip([-.12, .832, -.395], .126, 'side');
+    c.trip([-.1, .836, -.42], .118, 'side');
     for (let i = 0; i < 4; i++) c.knob([.028 + i * .046, .797, -.361], .012, i === 2 ? 1 : 0);
     // A whistle on the chaperone's lanyard.
     const name = 'wobble_whistle', knot = plus(d.mirror, [-.051, -.021, 0]), at = plus(knot, [.012, -.075, .005]);

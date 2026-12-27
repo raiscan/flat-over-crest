@@ -36,12 +36,14 @@ await make({
         c.vent(at, .067, .065, 4);
       }
       // A wedge of cherry pie on a saucer. The fluted crust sits proud of the filling.
-      const plate: V = [.133, .835, -.499];
-      p.lathe('interior', 'interior', plate, Y, [[-.036, .043], [0, .067], [.009, .067], [.005, .001]], 21, hide('side'));
+      const plate: V = [.112, .893, -.52];
+      p.lathe('interior', 'interior', plate, Y, [[-.071, .044], [-.026, .037], [-.005, .053], [0, .067], [.009, .067], [.005, .001]], 21, hide('side'));
       const slice = (u: number, v: number, y: number) => plus(plate, [-.047 + .099 * u, y, .039 * v * u]);
       for (const s of sides) p.skin('interior', 'interior', [.01, 1], [.008, .044], (u, h) => slice(u, s, h), [0, 0, s], dye(5));
       p.skin('interior', 'interior', [.01, 1], [-1, 1], (u, v) => slice(u, v, .044), Y, dye(1));
       for (const t of [.27, .55, .8]) c.pad(slice(t, 0, .047), [.009, .006, .081 * t], 3, .002);
+      for (const s of sides) p.skin('interior', 'interior', [.067, 1], [.29, .52],
+        (u, v) => slice(u, s * v, .051), Y, dye(2));
       for (let i = -3; i <= 3; i++) p.lathe('interior', 'interior', slice(1, i / 3, .03), Y,
         [[-.022, .009], [.018, .01], [.023, .005], [.023, .001]], 8, dye(3));
     },

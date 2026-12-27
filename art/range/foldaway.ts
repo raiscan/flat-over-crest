@@ -1,10 +1,57 @@
 /** Tanigawa Foldaway. A long wedge, two creases along the bonnet and a split lip beneath the glass. */
-import { X, Y, Z, mul, plus, steps } from './press.ts';
+import { dye } from './cabin.ts';
+import { X, Y, Z, mul, plus, steps, type V, mix } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 import { band, enamel } from './coach.ts';
 
 const { sin, PI, max } = Math;
 await make({
+  cabin: {
+    colours: {
+      pad: '#271d2a', fascia: '#49284b', edge: '#eb632f', roof: '#704b54', seat: '#874353', side: '#2d1727',
+      rim: '#281927', glove: '#e7b447', stitch: '#ff774a', suit: '#51243a', belt: '#d87824',
+    },
+    wheel: { radius: .169, grip: .016, spokes: [12, 168, 234, 306], hub: .052, boss: [.195, .079], band: .088, depth: -.212 },
+    clocks: { revs: [.391, .865, -.404, .052], speed: [.274, .853, -.398, .046], ink: '#ff944d', ground: '#21111d',
+      needle: '#fff0bc', trip: 'bars', ring: false, counterInk: '#ff7045', gauges: ['bar', 'water', 'oil'] },
+    mirror: [.067, 1.239, -.398], width: .212, roof: [.051, 1.303, -.244], pull: true, card: [.762, .863], outlets: .48,
+    board(c) {
+      // The instrument hood folds twice and turns down towards the passenger.
+      c.shelf([[-.729, .776, -.462], [-.241, .828, -.474], [-.159, .852, -.467],
+        [-.029, .873, -.502], [.08, .936, -.471], [.451, .95, -.456],
+        [.582, .901, -.423], [.692, .828, -.491]], .491, 'pad', 'fascia', .007);
+      c.pad([.332, .857, -.465], [.332, .143, .101], 0, .01, true);
+      c.clock('rpm', 'edge'); c.clock('speed', 0);
+    },
+    details(c) {
+      const { p } = c;
+      for (const [i, x] of [.119, .049, -.021].entries()) {
+        const y = .889 - i * .023, z = -.4 - .011 * i;
+        c.pad([x, y, z - .042], [.076, .081, .081], 'side', .006, true);
+        c.dial([x, y, z + .005], .029, [768, i * 256, 256], 0);
+      }
+      c.trip([-.117, .826, -.421], .105, 0);
+      for (let i = 0; i < 3; i++) {
+        const x = .537 + i * .011, y = .875 - i * .039;
+        c.pad([x, y, -.381], [.096, .037, .067], 0, .004, true);
+        c.pad([x, y, -.346], [.059, .027, .015], 'side', .003, true);
+        c.pad([x - .008, y, -.335], [.023, .006, .003], i ? 4 : 'edge');
+      }
+      // A folded paper crane. Sharp ridges down the spine and both wings.
+      const origin: V = [-.145, .847, -.544];
+      const point = (x: number, y: number, z: number): V => plus(origin, [x * .001, y * .001, z * .001]);
+      const face = (a: V, b: V, d: V, ink: number) => p.skin('interior', 'interior', [0, 1], [0, .999],
+        (u, v) => mix(u ? a : b, d, v), Z, dye(ink));
+      const chest = point(18, 21, 0), ridge = point(-4, 53, -2), tail = point(-75, 65, -14), neck = point(39, 83, 2);
+      for (const s of sides) {
+        const base = point(-13, 0, s * 19), tip = point(-4 + 32 * s, 74, s * 59);
+        face(base, chest, ridge, 2); face(base, ridge, tail, 6);
+        face(base, tip, chest, 6); face(ridge, base, tip, 2);
+        face(chest, neck, point(32, 24, 8 * s), 6);
+      }
+      face(neck, point(68, 67, 1), point(35, 67, 2), 3);
+    },
+  },
   id: 'foldaway', nose: -2.223, screen: -.707, brow: -.239, peak: .862, tail: 2.165,
   waist: z => .813 + .063 * z - .046 * max(0, -z - 1.193) ** 2 - .033 * max(0, z - 1.228) ** 2,
   roof: z => 1.251 - .127 * (z - .293) ** 2, crown: .608, pillar: [.368, .154],

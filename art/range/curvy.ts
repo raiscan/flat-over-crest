@@ -13,7 +13,7 @@ await make({
     wheel: { radius: .184, grip: .018, spokes: [9, 171, 206, 334], hub: .063, boss: [.155, .106] },
     clocks: { revs: [.401, .864, -.398, .046], speed: [.289, .866, -.396, .055], ink: '#beffdf', ground: '#151c1a',
       needle: '#fb5c15', trip: 'bars', ring: false, counterInk: '#c3f6c9', gauges: ['fuel', 'water'] },
-    mirror: [.038, 1.231, -.403], roof: [.028, 1.311, -.342], width: .208, outlets: .291, card: [.75, .779], head: 1.122,
+    mirror: [.038, 1.231, -.403], roof: [.028, 1.311, -.342], width: .208, outlets: .291, pull: true, card: [.765, .779], head: 1.122,
     board(c) {
       // A high binnacle with the picnic tray scooped out of the passenger half.
       c.shelf([[-.74, .828, -.44], [-.322, .836, -.46], [-.229, .803, -.445], [.081, .804, -.452],
