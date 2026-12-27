@@ -2,7 +2,7 @@
  * The RWC, the Rally World Cup: every road of the game in one season, with one car. A road is done once it was driven in the time for gold; whoever is slower
  * tries that road again, as often as they like. Nothing but the rules here; how far somebody is, is kept by src/game/rwc.ts, its page is src/ui/rwc.ts.
  */
-import { CAR_SPEC, CIRCUITS, CROSS_CARS, RALLY_CARS, type CarId, type RallyCar, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, CIRCUITS, CROSS_CARS, RALLY_CARS, type CarId, type CupCar, type StageSpec } from '../contracts.ts';
 import { CAR_PACE } from './carpace.ts';
 import { factsOf } from './places.ts';
 
@@ -17,7 +17,7 @@ export function season(stages: readonly StageSpec[]): StageSpec[] {
 /** The car that comes with the trophy. As long as it is still being built nobody says which one it is, and whoever has won gets it later */
 export const PRIZE_CAR: CarId = 'gale';
 /** cars that suck themselves to the road with a fan would make a joke of it */
-export const mayEnter = (car: CarId): car is RallyCar => (RALLY_CARS as readonly CarId[]).includes(car);
+export const mayEnter = (car: CarId): car is CupCar => (RALLY_CARS as readonly CarId[]).includes(car);
 
 /** the car everybody has for the circuits, and the one that comes with the trophy of the RXWC */
 export const FIRST_CROSS: CarId = 'biscuit', CROSS_PRIZE: CarId = 'moonster';
@@ -38,12 +38,12 @@ export const RWC: Championship = { key: 'foc.v1.rwc', prize: PRIZE_CAR, may: may
 export const RXWC: Championship = { key: 'foc.v1.rxwc', prize: CROSS_PRIZE, may: (car, won = false) => (CAR_SPEC[car].cross ? car !== CROSS_PRIZE : mayEnter(car) && (won || !ready())), order: roads => [...roads] };
 
 /** how much longer than the gold time each car needs for the lap when it is driven as well as it can be, in thousandths, without and with "Real cars" */
-const LAP: Record<'off' | 'on', Record<RallyCar, number>> = {
+const LAP: Record<'off' | 'on', Record<CupCar, number>> = {
   off: { vesper: -25, tarn: -26, trophee: -86, dorata: -93, lama: -54, dado: -22, bock: -70, fubuki: -33, oni: -26, baram: -57, pip: 162, bull: -13, bogey: 34, citizen: 9, errand: 87, dripper: 95, teatime: -41, twostep: -36 },
   on: { vesper: -29, tarn: -36, trophee: -86, dorata: -89, lama: -58, dado: -36, bock: -72, fubuki: -31, oni: -29, baram: -69, pip: 209, bull: -4, bogey: 41, citizen: 24, errand: 196, dripper: 273, teatime: 8, twostep: -12 },
 };
 /** seconds for the island at best */
-export const lapTime = (car: RallyCar, real: boolean, gold: number): number => gold * (1 + LAP[real ? 'on' : 'off'][car] / 1000);
+export const lapTime = (car: CupCar, real: boolean, gold: number): number => gold * (1 + LAP[real ? 'on' : 'off'][car] / 1000);
 /** so many thousandths over the gold time and more, and not even a perfect drive is enough: gold is 1.055 times the best there is */
 const NEVER = 55;
 /** on how many of the season's roads this car is too slow for gold, as well as anybody may drive it. `roads`: in the order of MEASURED, laps apart */

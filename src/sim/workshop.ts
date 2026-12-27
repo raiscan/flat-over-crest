@@ -46,7 +46,7 @@ const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Ma
 /** the engine and gearbox its maker gave it */
 function maker(d: Tuning['drive'], id: RallyCar): Tuning['drive'] | null {
   const r = ROAD[id]; if (!r) return null; const { limit, front, turbo = [0, d.boostStart, d.boostFull, d.spool/.8] } = r, up = limit*.875; // open differentials let the wheels run ahead of the road: a box that waits for the road would howl on the limiter
-  return { ...d, limit, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
+  return { ...d, limit, engineBrake: r.engineBrake ?? d.engineBrake, resume: limit-250, shiftUp: up, idle: Math.min(d.idle,900), launch: Math.min(d.launch,limit*.5), torque: d.torque.map((_,i) => r.torque[i] ?? r.torque.at(-1)!*.5), turboShare: turbo[0], boostStart: turbo[1], boostFull: turbo[2], spool: turbo[3]/.8,
     ...gears({ ...d, shiftDown: Infinity, shiftUp: up },[...r.speeds]), ...(front && { rearShare: 0, centreLock: 0 }) };
 }
 

@@ -6,7 +6,7 @@ export const FAULTS = ['engine', 'clutch', 'synchros', 'dampers', 'steering', 'd
 export type FaultId = (typeof FAULTS)[number];
 /** What an electric car has not got cannot break, and damp wires stop no diesel */
 const PETROL: ReadonlySet<FaultId> = new Set(['engine', 'clutch', 'synchros', 'radiator', 'sump', 'exhaust']);
-export const canHave = (id: RallyCar, f: FaultId): boolean => !(CAR_SPEC[id].electric ? PETROL.has(f) : lineOf(id).diesel && f === 'wiring');
+export const canHave = (id: RallyCar, f: FaultId): boolean => !(CAR_SPEC[id].electric ? PETROL.has(f) : (lineOf(id).diesel && f === 'wiring') || (lineOf(id).airCooled && f === 'radiator'));
 export type Ills = Partial<Record<FaultId, number>>;
 
 export interface Fault {

@@ -672,6 +672,7 @@ const changes: Record<CarId, Changes> = {
       chassis: { front: .54, mass: 1700 }, tyres: { loadSensitivity: .18, frontGrip: 1.07, rearGrip: 1.07 },
       drive: { speeds: [30, 40, 66, 100, 145], torque: [170, 330, 420, 405, 340, 190], turboShare: .45, boostStart: 1200, boostFull: 2200, spool: 3, flywheel: .2 },
     },
+    career: { diesel: true },
   },
   // Four and a half tons on tyres as tall as a child. It does not go round things.
   moonster: {
