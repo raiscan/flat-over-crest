@@ -41,7 +41,9 @@ app.whenReady().then(() => {
 
   const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(path.dirname(process.argv.find(a => a.endsWith('main.cjs'))!), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
   inside.setFrameRate(60); inside.setWindowOpenHandler(() => ({ action: 'deny' })); inside.on('will-navigate', (e: Event & { url: string }) => { if (!e.url.startsWith(HOME)) e.preventDefault(); });
-  const lie = () => { if (!host.isDestroyed()) pane?.lie(host.getContentBounds()); }, fit = () => { if (host.isDestroyed() || page.isDestroyed()) return; const [a, b] = size(); page.setContentSize(a, b); lie(); if (!inside.isDestroyed()) inside.send('size', a, b); }; host.on('resize', fit); host.on('move', lie); fit();
+  const lie = () => { if (!host.isDestroyed()) pane?.lie(host.getContentBounds()); }, fit = () => { if (host.isDestroyed() || page.isDestroyed()) return; const [a, b] = size(); page.setContentSize(a, b); lie(); if (!inside.isDestroyed()) inside.send('size', a, b); }; host.on('resize', () => { tries = 0; fit(); settle(); }); host.on('move', lie); fit();
+  // X11 can tell the older size after the newer one has been asked for, and the page would keep it: once all is quiet the two are compared
+  let tries = 0, quiet: ReturnType<typeof setTimeout> | undefined; const settle = (): void => { clearTimeout(quiet); quiet = setTimeout(() => { if (host.isDestroyed() || page.isDestroyed()) return; const [a, b] = size(), [c, d] = page.getContentSize(); if ((Math.abs(a - c) > 1 || Math.abs(b - d) > 1) && tries++ < 8) { fit(); settle(); } }, 150); }; page.on('resize', settle);
   for (const [when, yes] of [['show', true], ['restore', true], ['hide', false], ['minimize', false]] as const) host.on(when, () => { pane?.show(yes); if (yes) lie(); });
 
   // ---- the menus, from the page to its picture

@@ -1,6 +1,6 @@
 # A window of its own, without a browser drawing the picture
 
-**A trial, on a branch of its own. Step 1 runs on Windows, and on Linux inside Windows (WSL). It has not been tried yet on a computer that runs Linux by itself** (`native/NOTES.txt` says what to look at first there).
+**A trial, on a branch of its own. Step 1 runs on Windows and on Linux.** `native/NOTES.txt` has what is special about each.
 This page says what was measured, which way was taken and why, what is done, and what has to be true after each step before the next one begins.
 
 ## What it is for
@@ -40,6 +40,15 @@ Then the whole game in the program, menus and display and all, `--free`, sharpne
 | Tarrick Island, from 6 km | 133 | 8.2 where the middle is 7.5 |
 | Soggy Bottom, five cars | 162 to 172 | 6.8 where the middle is 6.2 |
 
+On Linux (KDE on Wayland, through XWayland, Radeon 9070 XT, Mesa 26.3), 3840x2160 on a screen of 60 Hz, Glen Corrie, High:
+
+| sharpness | 100 % | 70 % | automatic |
+|---|---|---|---|
+| waiting for the screen | 51 | 56 | 57 |
+| `--free` | 58 | 112 | 174 |
+
+They are not even yet there: one picture in a hundred takes 30 to 70 ms, because the menus come through memory. At 60 % sharpness it was 122 a second with the menus painted and 176 without.
+
 What it says:
 
 - Our own code takes 1.5 to 2.5 ms of a picture. The card and the way to it are the rest. A rewrite in another language would gain next to nothing.
@@ -50,7 +59,7 @@ What it says:
 
 What is **not** known yet:
 
-- **Linux on a computer of its own.** Inside Windows (Ubuntu 24.04, WSL) it runs, with the graphics card at 42 pictures a second at 1600x900. Every picture is copied there, so that figure says nothing about a real one.
+- How it compares with a browser on Linux, and whether a controller works there.
 - A fair figure for Firefox in a real window on the same day. The screens were asleep, and then it gets a substitute clock of 60. On 25 December, with an older version of the game, it was 59, 100 and 140.
 - The answer to the wheel. It takes a camera or a tool that sees the screen.
 - Other makes of card. (A controller works, tried by hand on Windows.)
@@ -112,7 +121,7 @@ Aim: menu in 3 seconds, start line in 2, from the second time on.
 
 Each ends with something to try. If a step does not reach its mark, we stop and talk before the next.
 
-1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. *Runs on Windows; still open: a real Linux computer, Firefox beside it with the screen awake.*
+1. **The picture.** The whole game in our window, menus laid over it, keyboard and controller working simply. *Runs on Windows and Linux; still open: even pictures on Linux, a controller there, a browser beside it with the screen awake.*
    *Mark: at the same sharpness at least 1.3 times Firefox's pictures, the slowest 1 % at most 1.5 times the middle, and it feels quicker to whoever drives.*
 2. **Everything else.** Rumble, two players, switching to another program and back, a lost graphics card, leaving; the driver's work on the shaders at the very first start moved behind the loading page (it held the picture up for 3.5 seconds once).
    *Mark: `tools/monkey.ts` and `tools/screens.ts` go through the program as they do through the page.*

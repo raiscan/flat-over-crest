@@ -1,8 +1,7 @@
 The game in a window of its own, with its own line to the graphics card. A trial, on the branch feature/native-window.
 
-  LINUX: it runs in Ubuntu 24.04 inside Windows (WSL, X11, Mesa 25.2), drawn by the processor and by the graphics card: menus, a road, mouse,
-  whole screen, leaving, and no call refused by either driver. NOT YET TRIED on a computer that runs Linux by itself, and there not measured.
-  Whoever has one: `bun native/run.ts --framed --count`, and read "Linux" below.
+  LINUX: runs. Tried by the maintainer on KDE with Wayland (through XWayland), Radeon 9070 XT, Mesa 26.3, and in Ubuntu 24.04 inside Windows:
+  menus, a road, keys, mouse, whole screen, leaving, and no call refused by any of three drivers. Not tried there yet: a controller.
 
 START
   bun run native            the finished game over the whole screen (builds it first when something has changed); F11: window and back
@@ -39,12 +38,15 @@ WHAT WAS FOUND OUT THE HARD WAY
 A NEW GRAPHICS CALL IN src/gfx
   test/native/calls.test.ts names it. Put the driver's function into DRIVER (with its shape, see calls.ts) and one line into `gl`, both in card/gl.ts.
 
-LINUX: WHAT TO LOOK AT FIRST
-  1. Does it start? It needs X11 or XWayland (it asks Electron for X11 by itself), EGL, and OpenGL 4.5, which Mesa has.
-  2. How many pictures? `--count --free` says so. Inside Windows every picture is copied, so 42 a second at 1600x900 there say nothing.
-  3. Real keys and a controller. A key sent by a test did not reach the window inside Windows, which hands out the keys itself.
-  4. The menus come through memory there. Quicker would be the engine's shared pictures as dmabuf, by way of eglCreateImage.
-  5. `--check` names every graphics call that the driver refuses. There should be none.
+LINUX
+- It needs X11 or XWayland (it asks Electron for X11 by itself), EGL, and OpenGL 4.5, which Mesa has.
+- EGL is told that our display is one of X11. Asked without that it guesses, and where EGL_PLATFORM says wayland the program falls over.
+- After every change of size the engine makes itself a new, empty window and puts it on top of ours. So ours is raised before each picture.
+- X11 may tell an older size after a newer one has been asked for: once all is quiet, window and page are compared again (main.ts).
+- The pictures are not even yet: the menus come through memory, 450 MB a second at 3840x2160, and one picture in a hundred takes 30 to 70 ms.
+  The maintainer is writing the way over the card (dmabuf, eglCreateImage).
+- Inside Windows (WSL) it takes GALLIUM_DRIVER=d3d12 to reach the card, and every picture is copied: good for finding mistakes, not for measuring.
+- `--check` names every graphics call that the driver refuses. There should be none.
 
 NOT DONE YET
-  controllers have not been tried (they come through the engine, as in a browser), a lost graphics card, two players, picture options, roads kept on the disk, a package to give away
+  a controller on Linux (on Windows it works), a lost graphics card, two players, picture options, roads kept on the disk, a package to give away
