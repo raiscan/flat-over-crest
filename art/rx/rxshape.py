@@ -45,7 +45,7 @@ def window_loops(D, out=.0165, step=.022, deep=.0205):
             return q
         w = even(w, 1); far = np.zeros(len(V)); go = np.ones(len(V), bool); last = g(V + t * w)
         for q in np.arange(.004, .037, .004): now = g(lay(V + t * (w + q), deep)); go &= now > last + .0002; last = now; far = np.where(go, q, far)      # at most as far as the middle between two windows
-        far = np.minimum(even(far[:, None], 2), far[:, None] + .004); rings.append((V - n * .005, V - n * d + t * .002, lay(V + t * w, deep + .0020), lay(V + t * (w - .012), deep + .0008), lay(V + t * (w + far * .5), deep + .0008), lay(V + t * (w + far), deep + .0008)))
+        far = np.minimum(even(far[:, None], 2), far[:, None] + .004) + .010; rings.append((V - n * .005, V - n * d + t * .002, lay(V + t * w, deep + .0020), lay(V + t * (w - .012), deep + .0008), lay(V + t * (w + far * .5), deep + .0008), lay(V + t * (w + far), deep + .0008)))
     return rings
 
 
