@@ -24,6 +24,7 @@ def PANELS(label, mid, lo, hi):
     if label in LAMPS: return ('lamps', LAMPS[label], dict(tris=300, fold=0))
     if label == 'glass': return ('glass', 'glass', dict(all=2600, sink=.002, fold=0))
     if label == 'trim': return ('door_F' + side if front else 'door_R' + side if back else 'bootlid' if hi[1] < -2.2 and lo[0] < -.3 and hi[0] > .3 and lo[2] > .9 else 'body', 'trim', rubber(lo, hi))
+    if label == 'arch': return ('body', 'paint', dict(all=3600, plain=1))
     if label == 'dark': return ('underbody', 'underbody', dict(all=10000, fold=0))
     if front: return ('door_F' + side, 'paint', dict(tris=2200))
     if back: return ('door_R' + side, 'paint', dict(tris=2200))

@@ -21,6 +21,7 @@ def PANELS(label, mid, lo, hi):
     side = 'R' if mid[0] > 0 else 'L'; door = (lo[0] > .22 or hi[0] < -.22) and lo[1] > -.46 and hi[1] < .60 and hi[2] > 1.1
     if label == 'glass': return ('glass', 'glass', dict(all=2600, sink=.002, fold=0))
     if label == 'trim': return ('door_F' + side if door and hi[1] > .2 else 'body', 'trim', rubber(lo, hi))
+    if label == 'chin': return ('body', 'paint', dict(all=5000, plain=2))
     if label == 'dark': return ('underbody', 'underbody', dict(all=11000, fold=0))
     if door: return ('door_F' + side, 'paint', dict(tris=2800))
     if lo[1] > .60 and lo[0] > -.50 and hi[0] < .50 and lo[2] > .50 and hi[2] < 1.05: return ('bonnet', 'paint', dict(tris=3000))

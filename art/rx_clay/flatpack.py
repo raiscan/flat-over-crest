@@ -35,11 +35,15 @@ def whole(x, y, z):
 def F(x, y, z): f = whole(x, y, z); return carve(f, WELL(x, y, z, f), .012)
 
 
+def ARCHES(x, y, z): return np.minimum(np.hypot(y - YW, z - R), np.hypot(y + YW, z - R)) - .440      # as far as the shut line of the back door
+
+
 def body(h, real=False):
     b = Body(F, (-2.56, 2.20, .91, .16, 1.48), h)
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, lambda x, y, z: z > .95); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .013, lambda x, y, z: z > .95); b.mark('dark', lambda x, y, z: BOX(x, y, z) - .004, lambda x, y, z: (y > 1.95) & near(z, .55, .80))
     b.mark('trim', lambda x, y, z: COLUMN(x, y, z) - .004, lambda x, y, z: (y < -2.25) & (x > .40) & near(z, .50, 1.38))
     for i, k in enumerate(('taillamp', 'amber', 'white', 'brakelamp' if real else 'taillamp', 'taillamp')): b.mark(k, lambda x, y, z, i=i: np.maximum(COLUMN(x, y, z) + .009, np.abs(z - .628 - .1575 * i) - .068), lambda x, y, z: (y < -2.25) & (x > .40) & near(z, .53, 1.36))      # a bookcase with five shelves
+    if real: b.mark('arch', ARCHES, lambda x, y, z: (x > .60) & (z < .85))      # each a piece of its own colour: in the picture of the paint its lip lies on the plan, its flank on the side view, and stripes would come out ragged
     b.mark('dark', lambda x, y, z: WELL(x, y, z, whole(x, y, z)) - .004); b.mark('trim', lambda x, y, z: z - .235, lambda x, y, z: z < .30)
     if real: [b.mark('hole', lambda x, y, z, x0=x0, r=r: np.hypot(x - x0, z - .678) - r, lambda x, y, z: (y > 1.90) & (z > .55) & (z < .80)) for x0, r in ((.445, .056), (.655, .074))]
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.260, .190, .025) + np.array((.370, .600)), 0), lambda x, y, z: (x > .6) & near(y, 0, .75) & near(z, .36, .85))

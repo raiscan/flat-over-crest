@@ -24,9 +24,13 @@ def whole(x, y, z): f = join(cab(x, y, z), arch(x, y, z), .014); f = sunk(f, GLA
 def F(x, y, z): f = whole(x, y, z); return carve(f, WELL(x, y, z, f), .010)
 
 
+def ARCHES(x, y, z): return np.hypot(y - YW, z - R) - .396      # as far as the shut line of the door
+
+
 def body(h, real=False):
     b = Body(F, (-1.74, 1.60, .75, .26, 1.77), h); up = lambda x, y, z: (z > .97) & (y > .15)
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, up); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .013, up); b.mark('dark', lambda x, y, z: MOUTH(x, y, z) - .004, lambda x, y, z: (y > 1.35) & near(z, .4, .55) & (x < .25))
+    if real: b.mark('arch', ARCHES, lambda x, y, z: (x > .50) & (z < .80) & (y > .30))      # each a piece of its own colour: in the picture of the paint its lip lies on the plan, its flank on the side view, and stripes would come out ragged
     b.mark('dark', lambda x, y, z: np.maximum(WELL(x, y, z, whole(x, y, z)) - .004, -.05 - y)); b.mark('trim', lambda x, y, z: z - .300, lambda x, y, z: (z < .34) & (y > .1)); b.mark('trim', lambda x, y, z: np.maximum(z - .690, np.maximum(x - .667, np.abs(y - MID) - LONG + .033)), lambda x, y, z: (y < .20) & near(z, .64, .72) & (x < .69))
     if real: b.mark('hole', lambda x, y, z: np.hypot(x - .490, z - .710) - .085, lambda x, y, z: (y > 1.35) & (x > .38))
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.215, .122, .025) + np.array((.560, .765)), 0), lambda x, y, z: (x > .5) & near(y, .30, .82) & near(z, .62, .94))

@@ -46,9 +46,13 @@ def shut(x, y, z): f = join(middle(x, y, z), wings(x, y, z), .010); f = sunk(f, 
 def F(x, y, z): f = carve(shut(x, y, z), BAY(x, y, z), .014); return carve(f, WELL(x, y, z, f), .012)
 
 
+def CHIN(x, y, z): return np.maximum(middle(x, y, z) - wings(x, y, z), np.minimum(z - .260, np.maximum(z - .500 + .020 * np.cos(6 * x), 1.50 - y)))      # black: what lies between the front wings below the bonnet, and the belly
+
+
 def body(h, real=False):
     b = Body(F, (-2.12, 1.98, .90, .17, 1.45), h); up = lambda x, y, z: z > 1.0
     b.mark('trim', lambda x, y, z: GLASS(x, y, z) - .009, up); b.mark('glass', lambda x, y, z: GLASS(x, y, z) + .014, up)
+    if real: b.mark('chin', CHIN, lambda x, y, z: (z < .30) | (y > 1.45) & (z < .56))      # a piece of its own: in the picture of the paint its edge would run over from one side of the car to another, and come out ragged
     b.mark('dark', lambda x, y, z: MOUTH(x, y, z) - .009, lambda x, y, z: (y > 1.55) & (x < .36) & (z < .56)); b.mark('dark', lambda x, y, z: BAY(x, y, z) - .006, lambda x, y, z: (y < -1.35) & (x < .42)); b.mark('dark', lambda x, y, z: WELL(x, y, z, shut(x, y, z)) - .004)
     if real: b.mark('hole', lambda x, y, z: np.hypot(x - EYE[0], z - EYE[2]) - .098, lambda x, y, z: (y > 1.82) & (x > .45))
     else: b.mark('white', lambda x, y, z: poly(y, z, rrect(.225, .165, .03) + np.array((.085, .590)), 0), lambda x, y, z: (x > .5) & near(y, -.35, .50) & near(z, .36, .80))
