@@ -1,0 +1,49 @@
+import { expect, test } from 'bun:test';
+import { Surface, type SimEvent } from '../../src/contracts.ts';
+import { LEVELS } from '../../src/shared/help.ts';
+import { dt, fixture, gas, run } from './fixture.ts';
+
+test('one long press puts the mop down once, catches the chair on the ropes and lets it spring back', () => {
+  const f = fixture(Surface.Tarmac), car = f.vehicle('runnerbean'), plain = f.vehicle('runnerbean'), events: SimEvent[] = [];
+  const hands = { ...gas(), aero: true }, tricks = () => events.filter(e => e.type === 'trick').map(e => e.what);
+  car.place(0, 0, true, 15); plain.place(0, 0, true, 15);
+  run(plain, 115, gas()); run(car, 115, hands, events);
+  expect(tricks()).toEqual(['mop']); expect(car.state.speed).toBeGreaterThan(plain.state.speed + 3);
+  expect(car.state.shed![2]).toBeGreaterThan(.12);
+  run(car, 21, hands, events); expect(car.state.shed![2]).toBeLessThan(0);
+  run(car, 300, hands, events); expect(tricks()).toEqual(['mop', 'twang']);
+  expect(car.state.shed![0]).toBe(1);
+  run(car, 1, gas()); run(car, 1, hands, events);
+  expect(tricks()).toEqual(['mop', 'twang', 'mop']);
+  car.place(0); expect(car.state.shed).toEqual([1, 0, 0, 0]);
+});
+
+for (const way of [-1, 1]) test('one front tyre, a rear wheel in the air, a slide, two heaves and away again, turning ' + (way < 0 ? 'left' : 'right'), () => {
+  const v = fixture(Surface.Tarmac).vehicle('royal'), car = v.state, e: SimEvent[] = [];
+  v.place(0, 0, true, 20); v.setAids(LEVELS.strong);
+  let wheel = false, door = false, count = 0, last = 0;
+  for (let i = 0; i < 121; i++) {
+    v.step(dt, gas(.3, i < 65 ? way : 0), e);
+    const [a, b, l, r] = car.wheels, lean = car.shed![2] * way;
+    expect([a.px, a.pz]).toEqual([b.px, b.pz]);
+    if (!door && (way > 0 ? !r.contact && l.contact : !l.contact && r.contact)) wheel = true;
+    if (car.shed![3] === way && !a.contact && !l.contact && !r.contact) door = true;
+    if (lean > .45 && last <= .45) count++; last = lean;
+  }
+  expect(wheel && door).toBe(true); expect(count).toBe(2);
+  expect(e.filter(event => event.type === 'trick').map(event => event.what)).toEqual(['tip', 'right']);
+  expect(e.some(event => event.type === 'scrape')).toBe(true);
+  expect(car.wheels.every(w => w.contact)).toBe(true);
+  expect(car.speed).toBeGreaterThan(10); expect(car.s).toBeGreaterThan(25);
+});
+
+test('leaning before the bend holds the van up, pressing on the door gets it up early', () => {
+  const v = fixture(Surface.Tarmac).vehicle('royal'), e: SimEvent[] = [], turn = { ...gas(.4, 1), aero: true };
+  v.setAids(LEVELS.strong); v.place(0, 0, true, 20);
+  run(v, 82, turn, e); expect(e.filter(event => event.type === 'trick').map(event => event.what)).toEqual(['lean']);
+  expect(v.state.shed![1]).toBe(1); expect(v.state.shed![3]).toBe(0);
+  v.place(0, 0, true, 20); run(v, 45, gas(.4, 1), e); expect(v.state.shed![3]).toBe(1);
+  run(v, 22, { ...gas(), aero: true }, e);
+  expect(v.state.shed![3]).toBe(0); expect(v.state.shed![0]).toBeLessThan(.2);
+  expect(e.filter(event => event.type === 'trick').map(event => event.what)).toEqual(['lean', 'tip', 'right']);
+});
