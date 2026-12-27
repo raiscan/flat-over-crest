@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { crew } from '../../art/range/crew.ts';
+import { crew, crewMaterials } from '../../art/range/crew.ts';
 import { Press } from '../../art/range/press.ts';
 import type { Vec3 as V } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
@@ -111,5 +111,22 @@ test('both hands stay on the bars when the boots go flying', () => {
       if (i === 100 && hang) expect(f.sole(s)[2]).toBeGreaterThan(1.45);
       if (i === 100 && !hang) expect(gap(f.sole(s), [s * .193, .362, .065])).toBeLessThan(1e-6);
     }
+  }
+});
+
+test('each outfit fits its share of the model at all three distances', () => {
+  const hat = new Press(0); crew(hat, 'hatch', 'rally', { headOnly: true, stripe: [.4, .4] });
+  expect([...hat.nodes.keys()]).toEqual(['crew_hatch_head']);
+  expect(hat.node('crew_hatch_head').parts.find(part => part.material === 'paint')?.uv).toBeTruthy();
+  for (const clothes of ['rally', 'cross', 'gown', 'tweed', 'wax', 'chef'] as const) for (const lod of [0, 1, 2]) {
+    const p = new Press(lod); crew(p, 'one', clothes);
+    let triangles = 0;
+    expect(p.nodes.size).toBe(10);
+    for (const n of p.nodes.values()) for (const part of n.parts) {
+      triangles += part.index.length / 3;
+      expect(part.material in crewMaterials).toBe(true);
+      expect(part.position.every(Number.isFinite) && part.normal.every(Number.isFinite)).toBe(true);
+    }
+    expect(triangles, clothes).toBeLessThan([7600, 2300, 560][lod]);
   }
 });
