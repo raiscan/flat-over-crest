@@ -1,5 +1,4 @@
 /** The Couch Potato: a sofa with an engine. It has more springs than any car, and they all work at once. */
-import { Surface } from '../../contracts';
 import { clamp, saturate, wrapPi } from '../../shared/mathx';
 import { dcos, dsin } from '../../stage/dmath';
 import type { Changes, Tuning } from '../tuning';
@@ -7,32 +6,32 @@ import type { Antics } from './index';
 
 export const changes: Changes = {
   chassis: {
-    mass: 330, cg: .42, belly: .12, yawInertia: 190, pitchInertia: 150, rollInertia: 170,
+    mass: 330, front: .45, cg: .37, belly: .12, maxYawRate: 7, yawInertia: 190, pitchInertia: 150, rollInertia: 170,
     spring: 14500, compression: 900, rebound: 1150, antiRollFront: 1500, antiRollRear: 1500, bumpRate: 62000, fastCompression: 3600, peakLoad: 16000, drag: .62, downforce: .1,
   },
   drive: {
-    idle: 1500, launch: 3900, resume: 6100, shiftUp: 5900, shiftDown: 3400, shiftTime: .14, speeds: [28, 40, 70, 104, 136],
+    idle: 1500, launch: 3900, resume: 6100, shiftUp: 5900, shiftDown: 2900, shiftTime: .14, speeds: [28, 40, 70, 104, 136],
     torque: [40, 62, 78, 86, 88, 82, 68, 46], turboShare: 0, revRise: 16500, revFall: 12000, engineBrake: 18, blip: 4600,
-    rearShare: 1, centreLock: 0, axleLock: 9, inertia: .7, brake: 5200, frontBias: .55, handbrake: 3600,
+    rearShare: 1, centreLock: 0, axleLock: 6, inertia: .7, brake: 5200, frontBias: .55, handbrake: 3600,
   },
-  tyres: { rearGrip: 1.12, depth: .39 },
+  tyres: { rearGrip: 1.25, depth: .39 },
   steering: { rate: 4, lock: .55, speedScale: .006, ratio: 6.1 },
-  driver: { cruise: 22, sprint: 13, preview: .4, response: .6 },
+  driver: { minPace: .37, paceRange: .36, cruise: 22, sprint: 13, preview: .4, response: .6 },
 };
 
 // shed: ready, height of the right cushion above rest in metres, how far the footrest is out, height of the left one.
 // Two different springs. Both people push down, the driver a fraction before the passenger.
 export function antics({ chassis: c }: Tuning): Antics {
   const wind = .16, again = 2;
-  let down = false, waiting = false, open = false, load = 0, rest = 0, right = 0, left = 0, first = 0;
+  let down = false, waiting = false, open = false, load = 0, rest = 0, right = 0, left = 0, first = 0, spin = 0, settle = 0;
   return {
     reset(car) {
-      down = waiting = open = false; load = rest = right = left = 0;
+      down = waiting = open = false; load = rest = right = left = spin = settle = 0;
       car.shed = [1, 0, 0, 0];
     },
     hands({ car }, hands) {
       if (hands.aero && !down) {
-        if (car.airTime > .045 || rest > again - .12) open = true;
+        if (load || car.airTime > .045 || rest > again - .12) open = true;
         else waiting = true;
       }
       down = !!hands.aero;
@@ -52,9 +51,9 @@ export function antics({ chassis: c }: Tuning): Antics {
           events.push({ type: 'trick', what: 'bounce', size: 1, pos: [...car.pos] });
         } else b.lift -= c.mass * 3.8;
       }
-      if (b.grounded && rest < again - .1) open = false;
+      if (!load && b.grounded && rest < again - .1) open = false;
       s[0] = load ? 0 : 1 - rest / again;
-      s[2] = saturate(s[2] + dt * (open ? 5 : -4));
+      s[2] = saturate(s[2] + dt * (open && !load ? 5 : -4));
       if (!b.grounded) {
         b.lift += c.mass * 2.45 * s[2] * saturate(Math.abs(b.ahead) / 12);
         b.nose += c.pitchInertia * (.9 * s[2] - b.pitch * 3 - b.pitchRate * 1.8);
@@ -74,13 +73,28 @@ export function antics({ chassis: c }: Tuning): Antics {
       for (let i = first; i < events.length; i++) {
         const e = events[i];
         if (e.type === 'impact' && e.car !== undefined && e.speed > 4) {
-          b.yawRate += clamp((dcos(b.yaw) * e.normal[0] - dsin(b.yaw) * e.normal[2]) * e.speed * .24, -4, 4);
+          const x = dcos(b.yaw), z = -dsin(b.yaw), hit = (x * e.normal[0] + z * e.normal[2]) * e.speed;
+          const shove = b.car.vel[0] * x + b.car.vel[2] * z - b.aside;
+          if (!settle && Math.abs(hit) > 6 && Math.abs(shove) > .8 * e.speed) {
+            spin = Math.sign(hit); settle = 1.45;
+          } else if (!settle) b.yawRate += clamp(hit * .24, -4, 4);
         }
       }
       if (Math.abs(b.roll) > .7 || Math.abs(b.pitch) > .7) {
         b.rollRate = -4 * b.roll; b.pitchRate = -4 * b.pitch;
-        const road = b.stage.road, i = clamp(Math.round(b.car.s - road.s0), 0, road.count - 1);
-        b.yawRate = 3 * wrapPi(road.psi[i] - b.yaw);
+        settle = Math.max(.82, settle);
+      }
+      if (settle) {
+        // Round once, then catch it facing down the road. Scrub sideways speed without stopping dead.
+        const car = b.car, road = car.joker && b.stage.joker || b.stage.road;
+        const yaw = road.psi[clamp(Math.round(car.s - road.s0), 0, road.count - 1)], error = wrapPi(yaw - b.yaw);
+        if (spin && (error * spin > 2 || settle < .74)) spin = 0;
+        b.yawRate = spin ? 7 * spin : clamp(9 * error, -7, 7);
+        const x = dcos(yaw), z = -dsin(yaw), v = car.vel, scale = b.dt * saturate((1.38 - settle) * 3);
+        const side = (v[0] * x + v[2] * z) * 4 * scale;
+        const pull = Math.max(0, (1 - car.brake) * 4 - (v[0] * z - v[2] * x)) * 5 * scale;
+        v[0] += pull * z - side * x; v[2] -= pull * x + side * z;
+        settle = Math.max(0, settle - b.dt);
       }
     },
   };
