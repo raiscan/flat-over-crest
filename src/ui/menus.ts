@@ -8,6 +8,7 @@ import { css } from './css.ts';
 import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep } from './format.ts';
+import { room } from '../shared/card.ts';
 import { canFill, isFull, toggleFull } from './fullscreen.ts';
 import { shield, type Series } from './shields.ts';
 import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } from './glyphs.ts';
@@ -363,8 +364,10 @@ export class OptionsScreen implements Screen {
     });
     const picture: FormRow[] = [
       { label: 'Quality', help: 'How rich the picture is. Lower it if the game feels jerky. Low also suits small graphics cards, from the next start on.', value: () => S().quality, step: d => set(x => { x.quality = cycle(QUALITIES, x.quality, d); }) },
-      { label: 'Sharpness', help: 'How many dots are drawn. Automatic keeps the game smooth for you.', value: () => (S().renderScale === 0 ? 'Automatic' : pct(S().renderScale)),
+      { label: 'Sharpness', get help() { const s = S().renderScale; return `${s ? `The resolution: ${Math.round(innerWidth * devicePixelRatio * s)} x ${Math.round(innerHeight * devicePixelRatio * s)} dots.` : 'How many dots are drawn.'} Automatic keeps the game smooth for you.`; }, value: () => (S().renderScale === 0 ? 'Automatic' : pct(S().renderScale)),
         step: d => set(x => { const list = [0, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]; x.renderScale = cycle(list, list.reduce((a, b) => (Math.abs(b - x.renderScale) < Math.abs(a - x.renderScale) ? b : a)), d); }) },
+      { label: 'Window', help: 'The whole screen, or a window of this size. F goes back and forth.', hidden: () => !room(), value: () => { const now = room()?.now() ?? 'full'; return now === 'full' ? 'Whole screen' : now.replace('x', ' x '); },
+        step: d => { const r = room()!, now = r.now(); r.set(r.choices.includes(now) ? cycle(r.choices, now, d) : r.choices[d > 0 ? 0 : r.choices.length - 1]!); this.tabs[0].form.update(); } },
       { label: 'Full screen', help: 'F does the same at any time.', hidden: () => !canFill(), value: () => onOff(isFull()), step: () => { void toggleFull().then(ok => { if (!ok) ctx.toast('Press F on the keyboard for full screen'); this.tabs[0].form.update(); }); } },
       { label: 'Ray tracing', help: 'Truer reflections and shadows. Needs a strong graphics card.', value: () => onOff(S().rayTracing), step: () => set(x => { x.rayTracing = !x.rayTracing; }) },
       { label: 'Motion blur', help: 'The world smears a little at speed, as it does on film.', value: () => pct(S().motionBlur), meter: () => S().motionBlur, step: d => set(x => { x.motionBlur = stepUnit(x.motionBlur, d); }) },

@@ -7,7 +7,7 @@ import { driver, Picture, webgl } from '../../native/card/gl.ts';
 import { Menus } from '../../native/card/menus.ts';
 import { install } from '../../native/card/pictures.ts';
 import * as windows from '../../native/card/windows.ts';
-import { wishOf } from '../../native/wish.ts';
+import { roomsOn, sizeOf, wishOf } from '../../native/wish.ts';
 
 const ROOT = join(import.meta.dir, '../..'), sent: [string, unknown[]][] = [];
 /** a driver that says yes to everything and remembers what it was asked */
@@ -57,4 +57,8 @@ test('a picture is made smaller channel by channel, as a browser does when it is
 test('a program that nobody starts reads its flags off its own command line', () => {
   const plain = wishOf(['flat-over-crest', '--ozone-platform=x11'], 'file:///somewhere/game', 'home'); expect(plain).toEqual({ from: 'file:///somewhere/game', home: 'home', framed: false, size: null, free: false, count: false, check: false, slow: false, hidden: false, screen: 0, query: '' });
   expect(wishOf(['x', '--size', '1600x900', '--screen', '1', '--count', '--free'], '', '')).toMatchObject({ framed: true, size: [1600, 900], screen: 1, count: true, free: true });
+});
+test('the options offer the whole screen and the sizes that fit on it with a frame', () => {
+  expect(roomsOn(3440, 1440)).toEqual(['full', '1280x720', '1600x900', '1920x1080', '2560x1080']); expect(roomsOn(1920, 1080)).toEqual(['full', '1280x720', '1600x900']); expect(roomsOn(1024, 600)).toEqual(['full']);
+  expect(sizeOf('1600x900')).toEqual([1600, 900]); expect(sizeOf('100x100')).toEqual([640, 360]); for (const no of ['full', '', '1600x', 'x900', '../1x1']) expect(sizeOf(no)).toBeNull();
 });
