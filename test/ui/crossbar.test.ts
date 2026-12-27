@@ -1,0 +1,27 @@
+/** The crossbar of the dealers and the tuning shop, pressed without a browser; and every car somebody can buy has a maker with a home. */
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { close, open } from './page.ts';
+import { CARS, CAR_SPEC, CIRCUITS, OPEN } from '../../src/contracts.ts';
+import { MAKERS, carsOf, makerOf } from '../../src/shared/privateer/makers.ts';
+import { LANDS, landOf } from '../../src/shared/privateer/world.ts';
+import { Crossbar, type Shelf } from '../../src/ui/crossbar.ts';
+
+beforeAll(open); afterAll(close);
+const shelves = (n = 3): Shelf[] => ['a', 'b', 'c'].map(id => ({ id, name: id, ...(id === 'b' ? { from: 'b2' } : {}), tiles: Array.from({ length: n }, (_, i) => ({ id: id + i, name: id + i })) }));
+function bar() { const heard: string[] = [], ok: string[] = [], b = new Crossbar({ host: { sound: () => {} } } as never, { focus: (s, t) => { heard.push(s.id + ':' + (t?.id ?? '-')); }, ok: (_, t) => { ok.push(t.id); } }); b.set(shelves()); return { b, heard, ok }; }
+
+test('up and down change the shelf, left and right the thing on it, and every shelf remembers where one was', () => {
+  const { b, heard, ok } = bar(); expect(b.tile!.id).toBe('a0'); b.nav('right'); b.nav('down'); expect(b.tile!.id).toBe('b2'); b.nav('left'); expect(b.tile!.id).toBe('b1'); b.nav('up'); expect(b.tile!.id).toBe('a1'); b.nav('up'); expect(b.shelf!.id).toBe('c'); b.nav('down'); expect(b.shelf!.id).toBe('a');
+  b.nav('ok'); expect(ok).toEqual(['a1']); expect(heard.at(-1)).toBe('a:a1'); expect(b.nav('back')).toBe(false); expect(b.nav('tabL')).toBe(false);
+});
+test('at the ends of a shelf nothing happens, and an empty one harms nobody', () => {
+  const { b } = bar(); b.nav('left'); expect(b.tile!.id).toBe('a0'); for (let i = 0; i < 9; i++) b.nav('right'); expect(b.tile!.id).toBe('a2'); b.set([{ id: 'x', name: 'x', tiles: [] }]); expect(b.tile).toBeUndefined(); for (const k of ['up', 'down', 'left', 'right', 'ok'] as const) expect(b.nav(k)).toBe(true); b.set([]); for (const k of ['up', 'down', 'left', 'right', 'ok'] as const) b.nav(k); expect(b.shelf).toBeUndefined();
+});
+test('new things on the shelves: whoever was somewhere is still there, and a click does what the keys do', () => {
+  const { b, ok } = bar(); b.go('c', 'c1'); b.set(shelves()); expect(b.tile!.id).toBe('c1'); b.set(shelves(1)); expect(b.tile!.id).toBe('c0'); b.set(shelves()); const el = b.el as unknown as import('./page.ts').El;
+  el.querySelectorAll('.cross-row')[0]!.click(); expect(b.shelf!.id).toBe('a'); el.querySelectorAll('.cross-tile')[2]!.click(); expect(b.tile!.id).toBe('a2'); expect(ok).toEqual([]); el.querySelectorAll('.cross-tile')[2]!.click(); expect(ok).toEqual(['a2']);
+});
+test('every car has a maker with a home, but for the three that nobody sells; every place lies in a land', () => {
+  for (const id of CARS) if (CAR_SPEC[id].fan) expect(makerOf(id)).toBeUndefined(); else expect(LANDS).toContain(makerOf(id)!.home); for (const m of MAKERS) expect(carsOf(m).length).toBeGreaterThan(0);
+  expect(new Set(MAKERS.map(m => m.name)).size).toBe(MAKERS.length); for (const p of [...OPEN, ...CIRCUITS]) expect(LANDS).toContain(landOf(p));
+});

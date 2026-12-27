@@ -10,7 +10,7 @@ import { LOOK_NAME, distance, placeWord } from '../format.ts';
 import { icon } from '../glyphs.ts';
 import type { NavInput } from '../types.ts';
 
-export type Tab = 'desk' | 'paper' | 'garage' | 'parts' | 'setup' | 'calendar' | 'events' | 'bank' | 'line' | 'service' | 'over' | 'shelf';
+export type Tab = 'map' | 'dealer' | 'tuner' | 'cups' | 'desk' | 'paper' | 'garage' | 'parts' | 'setup' | 'calendar' | 'events' | 'bank' | 'line' | 'service' | 'over' | 'shelf';
 export interface Shell { ctx: Ctx; book: Privateer; /** another page, and the row somebody has come for */ go(tab: Tab, row?: string): void; /** the start line, for this */ line(kind: Kind, id: string): void; /** something has been bought, sold or mended: money and prompts again */ changed(): void; /** this car stands behind the page */ show(m: Motor | null): void; /** all of it from the beginning */ renew(): void }
 export interface Page { readonly el: HTMLElement; enter(row?: string): void; nav(input: NavInput): boolean; prompts(): PromptDef[]; /** one step inside: Back leads out of that first */ readonly deep?: boolean }
 

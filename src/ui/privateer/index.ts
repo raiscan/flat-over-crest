@@ -4,19 +4,25 @@ import { Prompts, pageHead, type Ctx, type PromptDef, type Screen } from '../cor
 import { css } from '../css.ts';
 import { h, toggle } from '../dom.ts';
 import type { NavInput } from '../types.ts';
+import { CROSSBAR_CSS } from '../crossbar.ts';
+import { CABINET_CSS, CabinetPage } from './cups.ts';
+import { DEALER_CSS, DealerPage } from './dealer.ts';
 import { DeskPage } from './desk.ts';
 import { CalendarPage } from './calendar.ts';
 import { BankPage, EventsPage } from './events.ts';
 import { pounds, type Page, type Shell, type Tab } from './kit.ts';
 import { LinePage } from './line.ts';
+import { MAP_CSS, MapPage } from './map.ts';
 import { OverPage } from './over.ts';
 import { ShelfPage } from './shelf.ts';
 import { PaperPage } from './paper.ts';
 import { ServicePage } from './service.ts';
+import { TUNER_CSS, TunerPage } from './tuner.ts';
 import { GaragePage, PartsPage, SetupPage } from './workshop.ts';
 export { PrivateerResultsScreen } from './result.ts';
 
-const TABS: readonly (readonly [Exclude<Tab, 'line' | 'service' | 'over' | 'shelf'>, string])[] = [['desk', 'Desk'], ['paper', 'Paper'], ['garage', 'Garage'], ['parts', 'Parts'], ['setup', 'Set-up'], ['calendar', 'Calendar'], ['events', 'Licences'], ['bank', 'Bank']];
+const TABS: readonly (readonly [Exclude<Tab, 'line' | 'service' | 'over' | 'shelf'>, string])[] = [['desk', 'Desk'], ['paper', 'Paper'], ['garage', 'Garage'], ['parts', 'Parts'], ['setup', 'Set-up'], ['calendar', 'Calendar'], ['events', 'Licences'], ['bank', 'Bank'], ['map', 'Map'], ['dealer', 'Dealers'], ['tuner', 'Tuning'], ['cups', 'Cups']];
+/** pages at the end that are still being built: a click finds them, the shoulder buttons pass them by */ const LATER = 4;
 
 export class PrivateerScreen implements Screen {
   readonly el: HTMLElement; private tab: Tab = 'desk'; private made: Partial<Record<Tab, Page>> = {}; private holder = h('div', 'pv-holder'); private bar = h('div', 'foc-tabs pv-tabs rise'); private tabs: HTMLElement[]; private prompts: Prompts; private money = h('div', 'pv-money'); private week = h('b', ''); /** somebody stands at the start line, and has only gone back to the garage for a moment */ private waits = false;
@@ -27,7 +33,7 @@ export class PrivateerScreen implements Screen {
     this.prompts = new Prompts(ctx); const head = pageHead('Privateer / ', this.money); head.querySelector('.where')!.lastChild!.replaceWith(this.week);
     this.el = h('div', 'foc-screen foc-priv', h('div', 'foc-shade wide'), h('div', 'foc-safe', head, this.bar, this.holder, this.prompts.el));
   }
-  private make(tab: Tab): Page { const { sh } = this; switch (tab) { case 'desk': return new DeskPage(sh); case 'paper': return new PaperPage(sh); case 'garage': return new GaragePage(sh); case 'parts': return new PartsPage(sh); case 'setup': return new SetupPage(sh); case 'calendar': return new CalendarPage(sh); case 'events': return new EventsPage(sh); case 'bank': return new BankPage(sh); case 'line': return new LinePage(sh); case 'service': return new ServicePage(sh); case 'over': return new OverPage(sh); case 'shelf': return new ShelfPage(sh); } }
+  private make(tab: Tab): Page { const { sh } = this; switch (tab) { case 'map': return new MapPage(sh); case 'dealer': return new DealerPage(sh); case 'tuner': return new TunerPage(sh); case 'cups': return new CabinetPage(sh); case 'desk': return new DeskPage(sh); case 'paper': return new PaperPage(sh); case 'garage': return new GaragePage(sh); case 'parts': return new PartsPage(sh); case 'setup': return new SetupPage(sh); case 'calendar': return new CalendarPage(sh); case 'events': return new EventsPage(sh); case 'bank': return new BankPage(sh); case 'line': return new LinePage(sh); case 'service': return new ServicePage(sh); case 'over': return new OverPage(sh); case 'shelf': return new ShelfPage(sh); } }
   /** no other page beside it */ private get alone(): boolean { return this.tab === 'line' || this.tab === 'service' || this.tab === 'over' || this.tab === 'shelf'; }
   private get page(): Page { return this.made[this.tab] ??= this.make(this.tab); }
   private show(tab: Tab, row?: string): void {
@@ -44,7 +50,7 @@ export class PrivateerScreen implements Screen {
   /** nothing here is for somebody who is still learning to read, and half a sentence would be odd */ says(): string[] { return []; }
   nav(input: NavInput): void {
     if (this.page.nav(input)) return; const { ctx } = this;
-    if ((input === 'tabL' || input === 'tabR') && !this.alone) { const i = TABS.findIndex(t => t[0] === this.tab), n = TABS.length; ctx.host.sound('move'); this.show(TABS[(i + (input === 'tabL' ? n - 1 : 1)) % n]![0]); }
+    if ((input === 'tabL' || input === 'tabR') && !this.alone) { const i = Math.max(0, TABS.findIndex(t => t[0] === this.tab)), n = TABS.length - LATER; ctx.host.sound('move'); this.show(TABS[(i + (input === 'tabL' ? n - 1 : 1)) % n]![0]); }
     else if (input === 'back' || input === 'start') { ctx.host.sound('back'); if (this.tab === 'desk') ctx.open('race'); else this.show(this.tab === 'line' ? 'calendar' : this.waits ? 'line' : 'desk'); }
   }
 }
@@ -181,4 +187,4 @@ export const PRIVATEER_CSS = css`
 .foc.compact .pv-weeks { height: 122u; gap: 12u; } .foc.compact .pv-weeks .sheet { font-size: 20u; gap: 0; padding: 0 12u 4u; } .foc.compact .pv-weeks .top { margin: 0 -12u 2u; padding: 3u 12u; } .foc.compact .pv-weeks .top b { font-size: 24u; } .foc.compact .pv-weeks .top small { font-size: 18u; } .foc.compact .pv-weeks .sheet i { display: none; } .foc.compact .pv-calendar .pv-rows, .foc.compact .pv-calendar .pv-card { top: 130u; } .foc.compact .pv-calendar .pv-card { max-height: calc(100% - var(--u)*130); padding: 8u 18u 10u; }
 .foc.compact .pv-clock { height: 58u; gap: 20u; } .foc.compact .pv-clock .left b { font-size: 62u; min-width: 58u; } .foc.compact .pv-clock .boxes { height: 34u; gap: 4u; } .foc.compact .pv-next { top: 62u; font-size: 22u; } .foc.compact .pv-service .pv-rows, .foc.compact .pv-service .pv-card { top: 100u; } .foc.compact .pv-service .pv-card { max-height: calc(100% - var(--u)*100); }
 .foc.compact .foc-pres .main { top: 54u; width: 680u; } .foc.compact .foc-pres .main > .t { font-size: 84u; margin-top: 4u; } .foc.compact .foc-pres .main > .t small { font-size: 34u; } .foc.compact .foc-pres .foc-prompts { display: none; } .foc.compact .foc-pres .foc-trow { height: 34u; font-size: 23u; } .foc.compact .foc-pres .foc-trow .t, .foc.compact .foc-pres .foc-trow .d { font-size: 25u; } .foc.compact .foc-pres .long .l:not(.sum) small { display: none; } .foc.compact .foc-pres .long .l { padding: 1u 0; } .foc.compact .foc-pres .long .rule { margin: 5u 0; padding-top: 5u; } .foc.compact .foc-pres .long .end { display: none; } .foc.compact .foc-pres .long .top { padding-bottom: 5u; } .foc.compact .foc-pres .sub { font-size: 27u; } .foc.compact .foc-pres .words { font-size: 24u; margin-top: 14u; } .foc.compact .foc-pres .full .foc-trow { height: 27u; font-size: 21u; } .foc.compact .foc-pres .full .foc-trow .t, .foc.compact .foc-pres .full .foc-trow .d { font-size: 22u; } .foc.compact .foc-pres .full .words { margin-top: 7u; font-size: 23u; line-height: 1.12; } .foc.compact .foc-pres .rows { width: 660u; margin-top: 8u; } .foc.compact .pv-receipt { width: 430u; top: 46u; right: 0; max-height: calc(100% - var(--u)*60); padding: 12u 22u 24u; font-size: 21u; } .foc.compact .foc-pres .foc-stamp { right: 0; top: 34u; } .foc.compact .foc-pres .cones { gap: 8u 12u; margin-top: 14u; }
-`;
+` + CROSSBAR_CSS + MAP_CSS + DEALER_CSS + TUNER_CSS + CABINET_CSS;
