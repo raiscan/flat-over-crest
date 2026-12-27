@@ -11,6 +11,9 @@ import paint as clocks
 
 saloon = dict(id='chaperone', plate='H 2 7   W D E', maker='WADE', limit=8500, legend='2 L    •    SPORT', name='CHAPERONE   /   2 L')
 car = json.loads(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].startswith('{') else saloon
+if car['id'] == saloon['id']:
+    saloon.update(car)
+    car = saloon
 here = Path('assets/car') / car['id'] / 'tex'
 redline = car['limit'] / 1000
 top = math.ceil(redline + .4)

@@ -45,12 +45,12 @@ def counters(sheet, face):
             ImageDraw.Draw(letters).text((74 + 150 * (i % 5), 93 + 186 * (i // 5)), str(i),
                                          fill='white', font=clocks.font('DejaVuSans-Bold', 170), anchor='mm')
         sheet.paste(letters.resize((250, 124), Image.LANCZOS), (512, 388))
-    label = '#f7e4bf' if rolls else face['ink']
+    label = '#f7e4bf' if rolls else face.get('counterInk', face['ink'])
     for i, y in enumerate([676, 788]):
         if rolls:
             clocks.drums(d, 23, y, 284, 86, ['12340', '00000'][i])
         else:
-            clocks.segments(d, 23, y, 284, 78, ['012.34', '023.67'][i], ImageColor.getrgb(face['ink']), (22, 42, 45))
+            clocks.segments(d, 23, y, 284, 78, ['012.34', '023.67'][i], ImageColor.getrgb(label), (22, 42, 45))
         word = (['TOTAL', 'TRIP'] if rolls else ['STAGE', 'LEFT'])[i]
         d.text((397, y + 26), word, font=clocks.font(clocks.CB, 39), fill=label, anchor='mm')
         d.text((397, y + 66), 'km', font=clocks.font(clocks.CM, 29), fill=label, anchor='mm')
@@ -58,7 +58,7 @@ def counters(sheet, face):
 
 def print_panel(sheet, face, make, top, speed, step, between, redline, electric):
     ink, ground = map(ImageColor.getrgb, (face['ink'], face['ground']))
-    style = dict(ground=ground, ink=ink, ring=face.get('ring', True))
+    style = dict(ground=ground, ink=ink, ring=face.get('ring', True), dots=face.get('dots', False))
     if electric:
         left = clocks.face(384, 200, 25, 4, labels=['100', '75', '50', '25', '0', '25', '50', '75', '100'],
                            unit='POWER %', title=make, zone=[(0, 99, (57, 224, 192)), (101, 200, (251, 62, 134))], numsize=.131, **style)
@@ -75,6 +75,17 @@ def print_panel(sheet, face, make, top, speed, step, between, redline, electric)
     d.rectangle((128, 960, 191, 1023), face['needle'])
     d.rectangle((768, 0, 1023, 1023), face['ground'])
     counters(sheet, face)
+    if 'gauges' in face:
+        # Four places down the right edge. The two working instruments have the top row to themselves.
+        scales = {'bar': (2, 1, -.83), 'oil': (8, 2, -.4), 'water': (120, 30, .64),
+                  'fuel': (1, 1, .88), 'volts': (16, 4, 1.65), 'amps': (60, 15, .09)}
+        for i, name in enumerate(face['gauges']):
+            top, step, angle = scales[name]
+            labels = ['E', 'F'] if name == 'fuel' else None
+            sheet.paste(clocks.face(256, top, step, 3, labels=labels, unit=name.upper(), **style), (768, i * 256))
+            y = i * 256 + 128
+            d.line((896, y, 896 + 104 * math.sin(angle), y - 104 * math.cos(angle)), face['needle'], 7)
+            d.ellipse((884, y - 12, 908, y + 12), '#565250')
     if face.get('small') == 'terrain':
         # An altimeter, magnetic compass and spirit level with a painted horizon.
         sheet.paste(clocks.face(256, 4, 1, 4, unit='km', ink=ink), (768, 0))
