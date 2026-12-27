@@ -16,19 +16,25 @@ export interface Cabin {
   wheel: {
     radius: number; grip: number; spokes: number[]; hub: number; metal?: boolean; flat?: number;
     band?: number; ring?: boolean; depth?: number;
+    boss?: [width: number, height: number]; grips?: Swatch;
   };
   clocks: {
     revs: Clock; speed: Clock; ink: string; ground: string; needle: string; ring?: boolean;
+    dots?: boolean; counterInk?: string; gauges?: ('bar' | 'oil' | 'water' | 'fuel' | 'volts' | 'amps')[];
     ribbon?: number; trip: 'drums' | 'bars'; small?: 'terrain' | 'boost' | 'motor';
   };
   /** An open body supplies its own seats, side panels and roll bars. */
   open?: boolean;
   /** Distance to the demisters as a share of the space between glass and shelf. */
   outlets?: number;
+  /** Across the scuttle from -1 to 1, then 0 at the glass to 1 by the driver, then height above the skin. */
+  underGlass?: (p: Press, at: (u: number, v: number, h: number) => V) => void;
   /** Mirror centre, in the kit coordinates. Its stalk ends under the roof. */
   mirror: V; width?: number; roof: V; cage?: number; post?: [V, V]; head?: number;
   /** Inside of the door at the foot of the glass, measured from the centre line and floor. */
   card?: [width: number, sill: number];
+  /** Recess the lining beside the driver's elbow and put a short door pull further forward. */
+  pull?: boolean;
   /** Broad shapes at every distance, then the little things seen only close up. */
   board: (cab: Dash) => void; details: (cab: Dash) => void;
 }
@@ -61,14 +67,16 @@ export function scuttle(p: Press, cabin: Cabin | undefined, count: number, surfa
   p.skin('body', cabin ? inside : trim, across, 1, surface, Y,
     cabin ? (_, u, v) => [.5 + u, (.012 + v * .054)] : undefined);
   const at = cabin?.outlets;
-  if (p.lod || !at) return;
+  if (p.lod || !cabin || (!at && !cabin.underGlass)) return;
   // Close the gap under the glass where the passenger shelf sits low.
   p.skin('body', inside, across, 1, (u, v) => plus(surface(u, 1), Y, -.11 * v), Z, hide('pad'));
   // Interpolate across the actual facets under the glass, including those on a crowned bonnet.
-  const point = (x: number, v: number) => {
-    const i = Math.floor(x);
-    return plus(mix(surface(across[i], v), surface(across[i + 1], v), x - i), Y, .003);
+  const point = (x: number, v: number, h = .003) => {
+    const i = Math.min(count - 1, Math.floor(x));
+    return plus(mix(surface(across[i], v), surface(across[i + 1], v), x - i), Y, h);
   };
+  cabin.underGlass?.(p, (u, v, h) => point(count / 2 * (1 + u), v, h));
+  if (!at) return;
   for (const s of sides) {
     const span = (r: number) => count / 2 * (1 + s * r);
     for (let i = 0; i < 3; i++) {
@@ -78,7 +86,7 @@ export function scuttle(p: Press, cabin: Cabin | undefined, count: number, surfa
   }
 }
 
-function wheel(p: Press, { radius, grip, spokes, hub, metal, band, flat: foot, ring, depth }: Cabin['wheel']) {
+function wheel(p: Press, { radius, grip, spokes, hub, metal, band, flat: foot, ring, depth, grips, boss }: Cabin['wheel']) {
   const name = 'steering_wheel', w = p.node(name), hands = p.node('hands');
   w.parts = [];
   // Draw in the plane of the wheel, with Z along the column. The old gloves have Y along it.
@@ -95,11 +103,12 @@ function wheel(p: Press, { radius, grip, spokes, hub, metal, band, flat: foot, r
   const across = steps(n, 0, 2 * PI), round = steps(m, 0, 2 * PI);
   p.skin(name, inside, across, round, at, (u, v) => [cos(u) * cos(v), sin(u) * cos(v), sin(v)],
     (_, u, v) => [u / PI * 1.5, (.5 + v / (2 * PI)) * .127 + .448], 1, true);
-  if (!p.lod && band) {
-    const arc = steps(4, PI / 2 - band, PI / 2 + band);
-    p.skin(name, inside, arc, round, (a, b) => at(a, b, .0009),
-      (a, b) => [cos(a) * cos(b), sin(a) * cos(b), sin(b)], hide('edge'));
-  }
+  const wrap = (angle: number, span: number, colour: Swatch, rows: number) => {
+    p.skin(name, inside, steps(rows, angle - span, angle + span), round, (a, b) => at(a, b, .0009),
+      (a, b) => [cos(a) * cos(b), sin(a) * cos(b), sin(b)], hide(colour));
+  };
+  if (!p.lod && band) wrap(PI / 2, band, 'edge', 4);
+  if (!p.lod && grips !== undefined) for (const a of [.2, PI - .2]) wrap(a, .54, grips, 14);
   for (const deg of spokes) {
     const a = deg * PI / 180, d: V = [cos(a), sin(a), 0], side: V = [-sin(a), cos(a), 0];
     const end = radius * high(a), wide = metal ? .014 : .022;
@@ -118,6 +127,7 @@ function wheel(p: Press, { radius, grip, spokes, hub, metal, band, flat: foot, r
   p.lathe(name, inside, O, Z, p.lod ? [[-.021, hub], [.009, hub], [.009, .0001]] :
     [[-.034, hub * .76], [-.018, hub], [.005, hub], [.011, hub * .88], [.011, .0001]], turns, hide('pad'));
   if (!p.lod) {
+    if (boss) p.box(name, inside, [0, 0, -.009], [boss[0], boss[1], .037], .015, hide('rim'));
     const r = Math.min(hub * .77, .033);
     p.lathe(name, bright, O, Z, [[.008, r * 1.08], [.013, r * 1.04], [.013, r * .97]], turns);
     p.lathe(name, 'plate', O, Z, [[.012, r], [.012, .0001]], turns, ([x, y]) => [(640 + x / r * 99) / 1024, (640 - y / r * 99) / 1024]);
@@ -151,15 +161,22 @@ function furniture(p: Press, d: Cabin) {
       p.box(inside, inside, [x, top, .412], [.207, .035, .011], 0, hide('edge'));
     }
     const [width, sill] = d.card ?? [.672, .826];
+    const lining = (v: number) => d.pull && v < 1 ? width - .029 + .039 * Math.min(1, v / .6) : width - .029 * (1 - v);
     p.skin(inside, inside, p.count(14, 9, 6), p.count(5, 3, 2),
-      (u, v) => [s * (width - .029 * (1 - v)), .274 + (sill - .274) * v, -.707 + 1.726 * u], mul(X, -s), hide('side'), .78);
+      (u, v) => [s * lining(v), .274 + (sill - .274) * v, -.707 + 1.726 * u], mul(X, -s), hide('side'), .78);
     if (!p.lod) {
       // The wide doors come in at the hinge to meet the ends of the fascia.
       if (width > .71) p.box(inside, inside, [s * ((width + .676) / 2), sill - .12, -.568],
         [width - .65, .24, .196], .022, hide('pad'));
-      p.box(inside, inside, [s * (width - .014), sill - .031, .131], [.041, .078, 1.409], .012, hide('pad'));
-      p.box(inside, inside, [s * (width - .035), sill - .048, .131], [.007, .012, 1.37], 0, hide('edge'));
-      p.box(inside, inside, [s * (width - .037), sill - .211, .15], [.05, .033, .42], .01, hide('seat'));
+      if (d.pull) {
+        p.box(inside, inside, [s * (width - .003), sill - .016, .131], [.018, .044, 1.409], .006, hide('pad'));
+        p.box(inside, inside, [s * (width - .012), sill - .021, .131], [.006, .012, 1.37], 0, hide('edge'));
+        p.box(inside, inside, [s * (width - .019), sill - .19, -.238], [.062, .034, .218], .01, hide('seat'));
+      } else {
+        p.box(inside, inside, [s * (width - .014), sill - .031, .131], [.041, .078, 1.409], .012, hide('pad'));
+        p.box(inside, inside, [s * (width - .035), sill - .048, .131], [.007, .012, 1.37], 0, hide('edge'));
+        p.box(inside, inside, [s * (width - .037), sill - .211, .15], [.05, .033, .42], .01, hide('seat'));
+      }
     }
     const cage = (a: V, b: V, r = .017) => p.tube('cage', 'cage', a, b, r);
     const [bend, base] = d.post ?? [[d.cage ?? .558, 1.247, -.218], [.65, .807, -.571]];

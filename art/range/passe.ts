@@ -1,10 +1,52 @@
 /** Folk Passé. Four doors and a long boot with a step over the load bay. */
-import { X, Z, mul, plus, steps } from './press.ts';
+import { dye, hide } from './cabin.ts';
+import { X, Z, mul, plus, steps, Y, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 
 const { max, sin, PI } = Math;
 const roof = (z: number) => 1.382 - .037 * (z - .745) ** 2 + .022 * Math.tanh((z - 1.069) * 19);
 await make({
+  cabin: {
+    colours: {
+      pad: '#202630', fascia: '#764127', edge: '#cfa870', roof: '#acaa98', seat: '#b6b5a3', side: '#155145',
+      rim: '#23332f', glove: '#165e50', stitch: '#91c9a0', suit: '#31473d', belt: '#f3c96d',
+    },
+    wheel: { radius: .18, grip: .017, spokes: [16, 164, 228, 312], hub: .055, boss: [.174, .097] },
+    clocks: { revs: [.269, .859, -.385, .048], speed: [.401, .859, -.385, .048], ink: '#8eaaff', ground: '#0e1324',
+      needle: '#ff362a', trip: 'bars', counterInk: '#ff5a43', gauges: ['fuel', 'water'] },
+    mirror: [.053, 1.229, -.39], roof: [.021, 1.298, -.254], width: .231, card: [.731, .797], outlets: .43,
+    board(c) {
+      // Two shallow arches, one length of walnut below them.
+      const line = steps(c.p.count(34, 14, 8), -.737, .737).map((x): V => {
+        const d = Math.abs(Math.abs(x - .335) - .078);
+        return [x, .852 + .089 * Math.exp(-((d / .081) ** 2)), -.466 - .07 * x * x];
+      });
+      c.shelf(line, .547, 'pad', 'pad');
+      c.pad([0, .793, -.435], [1.445, .047, .039], 'fascia', .008, true);
+      c.clock('rpm'); c.clock('speed');
+    },
+    details(c) {
+      for (const s of sides) {
+        c.dial([.335, .856 + .025 * s, -.393 - .01 * s], .019, [768, s > 0 ? 0 : 256, 256], 0);
+        c.vent([.344 + s * .215, .838, -.415], .102, .073, 6);
+      }
+      for (const y of [.813, .777]) c.pad([0, y, -.402], [1.4, .004, .01], 'edge');
+      c.trip([-.06, .831, -.382], .138, 0);
+      c.pad([.053, .839, -.388], [.027, .028, .037], 1, .005, true);
+      c.knob([.053, .795, -.373], .012, 0);
+    },
+    underGlass(p, at) {
+      // A ring of samples, fanned out from the brass stud.
+      const pin = at(-.038, .624, .016);
+      for (const [i, col] of (['side', 7, 2, 3, 1, 'fascia'] as const).entries()) {
+        const a = .479 * i - .89, run: V = [-Math.cos(a), .012, -Math.sin(a)], edge: V = [-Math.sin(a), 0, Math.cos(a)];
+        const centre = plus(plus(pin, run, .053), Y, i * .0035);
+        p.box(body, 'interior', centre, [.134, .004, .046], 0, hide(col), [run, Y, edge]);
+        p.box(body, 'interior', plus(plus(centre, run, .048), Y, .0025), [.004, .002, .044], 0, col === 2 ? dye(4) : dye(2), [run, Y, edge]);
+      }
+      p.lathe(body, 'interior', pin, Y, [[0, .009], [.024, .008], [.025, .001]], 12, dye(3));
+    },
+  },
   id: 'passe', nose: -2.276, screen: -.905, brow: -.231, peak: 1.868, tail: 2.345,
   waist: z => .867 + .018 * z - .101 * max(0, -z - 1.318) ** 2 - .033 * max(0, z - 1.469) ** 2,
   roof, crown: .63, pillar: [.184, .129], jamb: .188, level: true, back: 1.168, base: .199, gap: .061,

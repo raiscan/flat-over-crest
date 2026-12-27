@@ -1,10 +1,51 @@
 /** Tuppence Shortcrust. Plump shoulders, inset square lenses and a stripe across the quarter glass. */
+import { dye, hide } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 import { bowl, enamel, podRail, rack } from './coach.ts';
 
 const { max, sin, cos, PI } = Math;
 await make({
+  cabin: {
+    colours: {
+      pad: '#35212a', fascia: '#7c253e', edge: '#f6e7c2', roof: '#b4a386', seat: '#87434e', side: '#23504d',
+      rim: '#491d29', glove: '#efe1bc', stitch: '#448676', suit: '#693345', belt: '#1d6457',
+    },
+    wheel: { radius: .163, grip: .017, spokes: [3, 177, 270], hub: .061, grips: 'side', band: .05, depth: -.218 },
+    clocks: { revs: [.283, .854, -.377, .043], speed: [.389, .858, -.379, .049], ink: '#ffe3aa', ground: '#301223',
+      needle: '#ffffe9', trip: 'bars', dots: true, counterInk: '#ffad63' },
+    mirror: [.059, 1.238, -.41], roof: [.017, 1.28, -.384], width: .199, pull: true, card: [.785, .839], outlets: .64,
+    board(c) {
+      const shelf = steps(c.p.count(24, 10, 6), -.732, .732).map((x): V =>
+        [x, .803 + .064 * Math.abs(x) + .064 * Math.exp(-((x / .159) ** 2)), -.509 + .11 * x * x]);
+      c.shelf(shelf, .534, 'pad', 'fascia', .028);
+      c.clock('speed'); c.clock('rpm');
+    },
+    details(c) {
+      const { p } = c, axis: V = [0, .375, .927], middle: V = [-.019, .849, -.427];
+      p.lathe('interior', 'interior', middle, axis, [[-.124, .079], [-.019, .112], [.008, .108], [.009, .001]], 36, hide('pad'));
+      p.lathe('interior', 'interior', middle, axis, [[.002, .11], [.014, .107], [.017, .099], [.009, .093]], 36, hide('edge'));
+      c.trip(plus(middle, axis, .022), .142, 0, false);
+      for (let j = 0; j < 13; j++) {
+        const a = (j - 6) * .156;
+        c.pad(plus(middle, [.079 * sin(a), .073 * cos(a) + .006, .018 - .029 * cos(a)]), [.008, .015, .009], 'side', .002, true);
+      }
+      for (const x of [-.187, .584]) {
+        const at: V = [x, .814, -.401];
+        p.lathe('interior', 'interior', at, axis, [[-.118, .046], [.006, .046], [.009, .038]], 24, hide('edge'));
+        c.vent(at, .067, .065, 4);
+      }
+      // A wedge of cherry pie on a saucer. The fluted crust sits proud of the filling.
+      const plate: V = [.133, .835, -.499];
+      p.lathe('interior', 'interior', plate, Y, [[-.036, .043], [0, .067], [.009, .067], [.005, .001]], 21, hide('side'));
+      const slice = (u: number, v: number, y: number) => plus(plate, [-.047 + .099 * u, y, .039 * v * u]);
+      for (const s of sides) p.skin('interior', 'interior', [.01, 1], [.008, .044], (u, h) => slice(u, s, h), [0, 0, s], dye(5));
+      p.skin('interior', 'interior', [.01, 1], [-1, 1], (u, v) => slice(u, v, .044), Y, dye(1));
+      for (const t of [.27, .55, .8]) c.pad(slice(t, 0, .047), [.009, .006, .081 * t], 3, .002);
+      for (let i = -3; i <= 3; i++) p.lathe('interior', 'interior', slice(1, i / 3, .03), Y,
+        [[-.022, .009], [.018, .01], [.023, .005], [.023, .001]], 8, dye(3));
+    },
+  },
   id: 'shortcrust', nose: -2.083, screen: -.871, brow: -.389, peak: 1.673, tail: 1.981,
   waist: z => .98 + .028 * z - .223 * max(0, -z - 1.169) ** 2 + .038 * max(0, z - .978) ** 2,
   roof: z => 1.48 - .045 * (z - .616) ** 2, crown: .652, pillar: [.193, .151],

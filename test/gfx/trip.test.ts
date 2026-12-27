@@ -26,18 +26,49 @@ test('every figure fits into its place on the picture, and the two rows keep apa
   expect([...tripPlaces(undefined, 3).ink].every(v => v === 0)).toBe(true); expect([...tripPlaces(TRIPS.vesper, -1).ink].every(v => v === 0)).toBe(true);
 });
 test('the shader knows all ten figures', () => { const bars = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111]; for (const n of bars) expect(TRIP_GLSL).toContain(String(n)); expect(new Set(bars).size).toBe(10); });
+// Open each picture once. Starting a separate process for each border of each drum
+// makes the time taken depend more on the size of the garage than on the pictures.
+function means(file: string, crops: string[][]) {
+  const args = crops.flatMap(c => ['(', '+clone', ...c, '-colorspace', 'gray', '-format', '%[fx:mean] ', '-write', 'info:', '+delete', ')']);
+  const r = Bun.spawnSync(['magick', file, ...args, 'null:']);
+  expect(r.exitCode, file + ' ' + r.stderr.toString()).toBe(0);
+  const values = r.stdout.toString().trim().split(/\s+/).map(Number);
+  expect(values, file).toHaveLength(crops.length);
+  return values;
+}
+
 test.skipIf(!Bun.which('magick'))('the pictures of the dials have their figures where the table says', () => {
   for (const [id, t] of Object.entries(TRIPS)) {
     const file = ['png', 'jpg', 'webp'].map(e => `assets/car/${id}/tex/dash_col.${e}`).find(f => existsSync(f))!; expect(file, id).toBeDefined();
-    /** how much of a piece of the picture has the colour of the lit bars, 0…1 */
-    const share = (x: number, y: number, w: number, h: number, c: readonly number[]) => { const rgb = `rgb(${c.join(',')})`, r = Bun.spawnSync(['magick', file, '-crop', `${Math.round(w)}x${Math.round(h)}+${Math.round(x)}+${Math.round(y)}`, '+repage', '-alpha', 'off', '-fuzz', '14%', '-fill', 'black', '+opaque', rgb, '-fuzz', '0', '-fill', 'white', '+opaque', 'black', '-colorspace', 'gray', '-format', '%[fx:mean]', 'info:']); return Number(r.stdout.toString()); };
-    for (const { at: [x, y, w, h], ink } of t.rows) { expect(share(x, y, w, h, ink), `${id}: figures at ${x}, ${y}`).toBeGreaterThan(0.08); expect(share(x, y - 7, w, 5, ink), `${id}: above ${x}, ${y}`).toBeLessThan(0.02); expect(share(x, y + h + 2, w, 5, ink), `${id}: below ${x}, ${y}`).toBeLessThan(0.02); }
+    // How much of each row and its two margins has the colour of the lit bars?
+    const values = means(file, t.rows.flatMap(({ at: [x, y, w, h], ink }) =>
+      [[y, h], [y - 7, 5], [y + h + 2, 5]].map(([top, height]) => [
+        '-crop', `${Math.round(w)}x${Math.round(height)}+${Math.round(x)}+${Math.round(top)}`, '+repage',
+        '-alpha', 'off', '-fuzz', '14%', '-fill', 'black', '+opaque', `rgb(${ink.join(',')})`, '-fuzz', '0', '-fill', 'white', '+opaque', 'black',
+      ])));
+    for (const [i, { at: [x, y] }] of t.rows.entries()) {
+      expect(values[3 * i], `${id}: figures at ${x}, ${y}`).toBeGreaterThan(0.08);
+      expect(values[3 * i + 1], `${id}: above ${x}, ${y}`).toBeLessThan(0.02);
+      expect(values[3 * i + 2], `${id}: below ${x}, ${y}`).toBeLessThan(0.02);
+    }
   }
 });
 test.skipIf(!Bun.which('magick'))('the figures for the drums lie in their ten fields, white on black, and touch no edge', () => {
-  for (const [id, t] of Object.entries(TRIPS)) if (t.drums) for (let i = 0; i < 10; i++) {
-    const [x, y] = [t.drums[0] + 50 * (i % 5), t.drums[1] + 62 * Math.floor(i / 5)], mean = (crop: string, more: string[] = []) => Number(Bun.spawnSync(['magick', `assets/car/${id}/tex/dash_col.webp`, '-crop', crop, '+repage', ...more, '-colorspace', 'gray', '-format', '%[fx:mean]', 'info:']).stdout.toString());
-    expect(mean(`50x62+${x}+${y}`), `${id}: ${i}`).toBeGreaterThan(0.12); expect(mean(`50x62+${x}+${y}`), `${id}: ${i}`).toBeLessThan(0.5); expect(mean(`50x8+${x}+${y}`), `${id}: above ${i}`).toBeLessThan(0.01); expect(mean(`50x8+${x}+${y + 54}`), `${id}: below ${i}`).toBeLessThan(0.01); expect(mean(`3x62+${x}+${y}`), `${id}: left of ${i}`).toBeLessThan(0.01);
+  for (const [id, t] of Object.entries(TRIPS)) if (t.drums) {
+    const [left, top] = t.drums, crops: string[][] = [];
+    for (let i = 0; i < 10; i++) {
+      const x = left + 50 * (i % 5), y = top + 62 * Math.floor(i / 5);
+      for (const field of [`50x62+${x}+${y}`, `50x8+${x}+${y}`, `50x8+${x}+${y + 54}`, `3x62+${x}+${y}`])
+        crops.push(['-crop', field, '+repage']);
+    }
+    const values = means(`assets/car/${id}/tex/dash_col.webp`, crops);
+    for (let i = 0; i < 10; i++) {
+      expect(values[4 * i], `${id}: ${i}`).toBeGreaterThan(0.12);
+      expect(values[4 * i], `${id}: ${i}`).toBeLessThan(0.5);
+      expect(values[4 * i + 1], `${id}: above ${i}`).toBeLessThan(0.01);
+      expect(values[4 * i + 2], `${id}: below ${i}`).toBeLessThan(0.01);
+      expect(values[4 * i + 3], `${id}: left of ${i}`).toBeLessThan(0.01);
+    }
   }
 });
 test('the red of the rev counter: as it is painted, or from where a real engine stops', () => {
