@@ -1,6 +1,10 @@
 /** Small sections from the workshop manual. Yellow moves, blue is the passing air or the road. */
-import { Pressure, pull, type Drive } from '../../sim/induction.ts';
-import type { Drawing } from '../../shared/privateer/specials.ts';
+import { Pressure, pull } from '../../sim/induction.ts';
+import type { Tuning } from '../../sim/tuning.ts';
+import { bump, gears, lean, shares, wind } from '../../sim/instruments.ts';
+import { distance } from '../../sim/workshop.ts';
+import type { Motor } from '../../shared/privateer/motor.ts';
+import type { Drawing, Extra } from '../../shared/privateer/specials.ts';
 import { s, svg, h } from '../dom.ts';
 import { css } from '../css.ts';
 
@@ -65,42 +69,170 @@ export function sketch(kind: Drawing) {
 }
 
 function text(x:number,y:number,word:string,cls='') {
-  const el = s('text',{ x,y,class:cls,'font-size':18 }); el.textContent = word; return el;
+  const el = s('text',{ x,y,class:cls,'font-size':cls==='brake' ? 23 : 18 }); el.textContent = word; return el;
 }
 const YELLOW = '#ffbc19', BLUE = '#62d8ee';
-/** Both pulls on one set of axes. Torque reads on the right. The faint, broken lines stay where they were. */
-export function graph(before: Drive, after: Drive, miles: boolean, spinning: boolean, electric: boolean) {
-  const pressure = new Pressure(), rpm = Math.max(before.limit,after.limit), hp = miles ? 1.341 : 1;
-  const curve = (d:Drive) => {
+/** The same sheet of graph paper on every shelf. Grey grid, broken old lines, solid new ones.
+ * Fit both runs to the same scales and only draw the second set of axes when it means something. */
+type Points = number[][];
+type Pair = [Points,Points];
+const round = (n:number) => String(Math.round(n));
+const change = (was:string,now:string) => was === now ? now : was+' → '+now;
+function trace(d:string, was:boolean, colour = YELLOW, width = 4) {
+  return s('path',{ d, stroke:colour, 'stroke-width':was ? width*.66 : width, class:was ? 'was' : 'now' });
+}
+function frame(plot:SVGSVGElement, left:string, middle:string, right:string, spinning = false) {
+  return h('div','tune-graph'+(spinning ? ' pulling' : ''),
+    h('div','graph-key',h('b','',left),h('span','',middle),h('b','',right)),plot);
+}
+const paper = () => svg('0 0 620 194','tune-chart');
+function lines([a,b]: Pair, end:number, ticks:number, lo:number, hi:number, right = 0, scale = 1, rows = 4) {
+  const plot = paper(), x = (n:number) => 55+510*n/end;
+  const y = (n:number,i:number) => 155-136*(i === 1 ? (n-lo)/(hi-lo) : n/right);
+  for (let j=0; j<=rows; j++) {
+    const v = 155-j*136/rows, label = lo+(hi-lo)*j/rows;
+    plot.append(path('M55 '+v+'H565',lo<0 && !label ? 'level' : ''),text(46,v+6,round(label),'kw'));
+    if (right) plot.append(text(574,v+6,round(right*j/rows),'nm'));
+  }
+  for (let j=0; j*ticks<=end; j++) {
+    const at = j*ticks;
+    plot.append(path('M'+x(at)+' 19V155'),text(x(at),179,String(at/scale)));
+  }
+  for (const q of a===b ? [b] : [a,b]) for (const i of right ? [2,1] : [1]) {
+    const d = q.map((p,j) => (j ? 'L' : 'M')+x(p[0]).toFixed(1)+' '+y(p[i],i).toFixed(1)).join('');
+    plot.append(trace(d,q===a && a!==b,i===1 ? YELLOW : BLUE));
+  }
+  return plot;
+}
+const pair = (a:Tuning,b:Tuning,run:(t:Tuning)=>Points): Pair => {
+  const was = run(a); return [was,a===b ? was : run(b)];
+};
+const peak = ([a,b]:Pair,i:number) => Math.ceil(Math.max(...a.map(q=>q[i]),...b.map(q=>q[i]))/20)*20;
+function power(a:Tuning,b:Tuning,miles:boolean,run?:Tuning) {
+  const pressure = new Pressure(), rpm = Math.max(a.drive.limit,b.drive.limit), hp = miles ? 1.341 : 1;
+  const curves = pair(a,b,({drive:d,electric}) => {
     const points = [];
     for (let j=0; j<=110; j++) {
       const start = electric ? 0 : d.idle, at = start+(d.limit-start)*j/110, torque = pull(d,at,pressure);
       points.push([at,torque*at*Math.PI/30000*hp,torque]);
     }
     return points;
-  };
-  const a = curve(before), b = curve(after), both = [...a,...b];
-  const peak = (i:number) => Math.ceil(Math.max(...both.map(q => q[i]))/20)*20;
-  const max = [rpm,peak(1),peak(2)], plot = svg('0 0 620 194','tune-chart');
-  const axis = (n:number) => Math.round(n*510/rpm)+55;
-  for (let j=0;j<=4;j++) {
-    const y = 155-j*35;
-    plot.append(path('M55 '+y+'H565'),text(46,y+6,String(max[1]*j/4),'kw'),text(574,y+6,String(max[2]*j/4),'nm'));
-  }
-  for (let n=0; n<=rpm; n+=rpm>10000 ? 2000 : 1000) {
-    const x = axis(n); plot.append(path('M'+x+' 15V155'),text(x,179,String(n/1000)));
-  }
-  for (const q of before === after ? [b] : [a,b]) for (const i of [2,1]) {
-    const d = q.map(([n,x,y],j) => (j ? 'L' : 'M')+axis(n)+' '+(155-140*(i === 1 ? x : y)/max[i]).toFixed(1)).join('');
-    plot.append(s('path',{ d, stroke: i === 1 ? YELLOW : BLUE, 'stroke-width': q===a ? 2.5 : 4, class: q === a ? 'was' : 'now', pathLength: q===a ? 600 : 1 }));
-  }
-  if (spinning) {
-    plot.style.setProperty('--from',axis(electric ? 0 : after.idle)/6.2+'%');
-    plot.style.setProperty('--to',axis(after.limit)/6.2+'%');
+  });
+  const plot = lines(curves,rpm,rpm>10000 ? 2000 : 1000,0,peak(curves,1),peak(curves,2),1000);
+  if (run) {
+    if (run!==b) plot.classList.add('as-fitted');
+    const at = (n:number) => (55+510*n/rpm)/6.2+'%';
+    plot.style.setProperty('--from',at(run.electric ? 0 : run.drive.idle));
+    plot.style.setProperty('--to',at(run.drive.limit));
     plot.append(s('path',{ d:'M0 12V155', class:'sweep', stroke:'#fff' }));
   }
-  return h('div', 'tune-graph'+(spinning ? ' pulling' : ''),
-    h('div','graph-key',h('b','',miles ? 'Power · bhp' : 'Power · kW'),h('span','','rpm × 1,000'),h('b','','Torque · Nm')),plot);
+  return frame(plot,miles ? 'Power · bhp' : 'Power · kW','rpm × 1,000','Torque · Nm',!!run);
+}
+
+function speed(id:Motor['id'],a:Tuning,b:Tuning,miles:boolean,box:boolean) {
+  const k = miles ? 1/1.609344 : 1, unit = miles ? 'mph' : 'km/h';
+  const last = (t:Tuning) => t.drive.speeds.at(-1)!*k, step = Math.ceil(Math.max(last(a),last(b))/40)*10, end = 4*step;
+  if (box) {
+    const sets = pair(a,b,t => gears(t).map(([v,n]) => [v*k,n]));
+    const top = Math.ceil(Math.max(a.drive.limit,b.drive.limit)/400)*400;
+    const plot = lines(sets,end,step,0,top);
+    for (let i=1; i<sets[1].length; i+=2) plot.append(text(55+510*sets[1][i][0]/end,14,String(1+(i-1)/2)));
+    return frame(plot,'Engine · rpm',unit,'At the limit · '+change(round(last(a)),round(last(b)))+' '+unit);
+  }
+  const sets = pair(a,b,t => wind(id,t,end/k).map(([v,load,drag]) => [v*k,load,drag]));
+  const low = Math.floor(Math.min(sets[0][0][1],sets[1][0][1])/20)*20;
+  const plot = lines(sets,end,step,low,Math.max(low+20,peak(sets,1)),peak(sets,2));
+  return frame(plot,'Load on tyres · kg',unit+' · level road','Drag · N');
+}
+
+function bounce(id:Motor['id'],a:Tuning,b:Tuning) {
+  const sets = pair(a,b,t=>bump(id,t)), low = Math.floor(Math.min(...sets.flat().map(p=>p[1]))/20)*20;
+  const high = peak(sets,1), step = high-low>120 ? 40 : 20;
+  const first = Math.floor(low/step), last = Math.ceil(high/step);
+  const plot = lines(sets,2,.5,first*step,last*step,0,1,last-first);
+  const until = (q:Points) => { const i = q.findLastIndex(p=>Math.abs(p[1])>3); return q[i+1] ? q[i+1][0].toFixed(2) : '>2'; };
+  return frame(plot,'Bump · nose in mm','Seconds','Within 3 mm · '+change(until(sets[0]),until(sets[1]))+' s');
+}
+
+export function roll(id:Motor['id'],a:Tuning,b:Tuning,miles:boolean) {
+  const plot = paper();
+  for (const t of a===b ? [b] : [a,b]) {
+    const {degrees,lift} = lean(id,t), x = a===b ? 310 : t===a ? 155 : 465, y = 107-150*lift;
+    plot.append(path('M'+(x-131)+' 144h262M'+(x-93)+' 100v42h27v-42zM'+(x+66)+' 100v42h27v-42z'),
+      s('g',{transform:'translate('+x+' '+y+') rotate('+degrees+')'},
+        trace('M-98 6V-23L-81-31L-62-65H62L81-31L98-23V6Z M-81-31H81M-86-15H-51M86-15H51M-32-11H32',a!==b && t===a),
+        trace('M-46-30H46',a!==b && t===a,BLUE,2)),
+      text(x,177,degrees.toFixed(1)+'°  ·  '+(lift>0 ? '+' : '')+round(lift*1000)+' mm'));
+  }
+  return frame(plot,'Peak lean',miles ? 'Turn in at 31 mph' : 'Turn in at 50 km/h','Ride height');
+}
+
+function share(id:Motor['id'],a:Tuning,b:Tuning) {
+  const plot = paper();
+  for (const bend of [false,true]) {
+    const x = bend ? 465 : 155, left = shares(id,a,bend), right = a===b ? left : shares(id,b,bend);
+    plot.append(text(x,19,bend ? 'Right bend · inside slips' : 'Straight ahead'),
+      s('g',{transform:'translate('+x+' 105)'},
+        path('M-34-52Q-32-75 0-76Q32-75 34-52V62Q33 74 24 74H-24Q-33 74-34 62Z M-27-29Q0-36 27-29L24-9Q0-16-24-9Z M-24 30H24L27 46H-27Z M-27-46H27M0-46V48M-27 48H27','outline')));
+    for (let i=0; i<4; i++) {
+      const sign = i%2 ? 1 : -1, y = i<2 ? 61 : 151, colour = i<2 ? YELLOW : BLUE;
+      const bar = (n:number,old:boolean) => trace('M'+(x+sign*49)+' '+(y+(old ? 6 : 13))+'h'+(sign*n*1.47),old,colour,5);
+      const n = (v:number) => String(Math.round(v*10)/10);
+      plot.append(s('rect',{x:x+sign*35-5,y:y-16,width:10,height:32,rx:2,fill:right[i] ? colour : '#727373'}),
+        text(x+sign*94,y-4,change(n(left[i]),n(right[i]))+'%'));
+      if (a!==b) plot.append(bar(left[i],true));
+      plot.append(bar(right[i],false));
+    }
+  }
+  return frame(plot,'Front','Share of torque · full throttle','Rear');
+}
+
+/** Only the brake shelf needs six stops on each surface. Work in short spells and
+ * leave it as soon as the driver moves to the next part. A repeat visit uses the bench cache. */
+function brakes(now:Motor, candidate:Motor,miles:boolean) {
+  const plot = paper(), wait = text(310,98,'Measuring the stops…'); plot.append(wait);
+  function* run() {
+    const a = yield* distance(now,miles), b = now===candidate ? a : yield* distance(candidate,miles);
+    const longest = Math.max(1,...a.filter(Number.isFinite),...b.filter(Number.isFinite));
+    const metres = (v:number) => Number.isFinite(v) ? v.toFixed(1) : '—';
+    wait.remove();
+    ['Gravel','Tarmac','Snow'].forEach((name,i) => {
+      const y = 33+i*62;
+      const bar = (v:number,old:boolean) => trace('M94 '+(y+(old ? -7 : 6))+'h'+(364*v/longest),old,YELLOW,8);
+      plot.append(text(47,y+7,name,'brake'),path('M94 '+(y-16)+'v32'),text(538,y+7,change(metres(a[i]),metres(b[i]))+' m','brake'));
+      if (now!==candidate && Number.isFinite(a[i])) plot.append(bar(a[i],true));
+      if (Number.isFinite(b[i])) plot.append(bar(b[i],false));
+    });
+  }
+  const test = run();
+  const slice = () => {
+    if (!plot.isConnected) return;
+    const until = performance.now()+3;
+    do { if (test.next().done) return; } while (performance.now()<until);
+    requestAnimationFrame(slice);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(slice);
+  else for (const _ of test) { /* no drawing clock on the test bench */ }
+  return frame(plot,miles ? 'From 60 mph' : 'From 100 km/h','Shortest of six stops','Metres');
+}
+
+export function instrument(rack:string,x?:Extra) {
+  switch (rack) {
+    case 'gearbox': case 'brakes': case 'body': return rack;
+    case 'drive': case 'diffs': return 'drive';
+    case 'suspension': return x ? 'lean' : 'bump';
+    case 'engine': case 'charger': case 'control': case 'charge': case 'air': case 'pipe': case 'fuel': return 'engine';
+  }
+}
+export function diagram(kind:NonNullable<ReturnType<typeof instrument>>,now:Motor,candidate:Motor,a:Tuning,b:Tuning,miles:boolean,run?:Tuning) {
+  switch (kind) {
+    case 'gearbox': case 'body': return speed(now.id,a,b,miles,kind==='gearbox');
+    case 'brakes': return brakes(now,candidate,miles);
+    case 'drive': return share(now.id,a,b);
+    case 'lean': return roll(now.id,a,b,miles);
+    case 'bump': return bounce(now.id,a,b);
+    case 'engine': return power(a,b,miles,run);
+  }
 }
 
 export const ROLLERS_CSS = css`
@@ -120,9 +252,11 @@ export const ROLLERS_CSS = css`
 .graph-key { display: flex; justify-content: space-between; margin: 0 4u 4u; } .graph-key b { font-weight: 600; color: #ffbc19; } .graph-key b:last-child { color: #62d8ee; }
 .tune-chart { display: block; width: 100%; height: 190u; fill: none; }
 .tune-chart path:not([stroke]) { stroke: rgba(243,240,232,.2); } .tune-chart text { text-anchor: middle; font-weight: 500; font-family: 'FOC Cond', sans-serif; fill: var(--dim); }
+.tune-chart path.level { stroke: #aaa; } .tune-chart .brake { fill: #eeeae2; }
+.tune-chart path.outline { stroke: #b4b6b8; stroke-width: 2; }
 .tune-chart .kw { text-anchor: end; fill: #ffbc19; } .tune-chart .nm { text-anchor: start; fill: #62d8ee; }
-.tune-chart .was { opacity: .67; stroke-dasharray: 7 6; } .tune-chart .now { stroke-linejoin: round; }
-.pulling .tune-chart .now { animation: tune-pull 4s linear both; }
+.tune-chart .was { opacity: .72; stroke-dasharray: 7 5; } .tune-chart .now { stroke-linejoin: round; }
+.pulling .tune-chart:not(.as-fitted) .now, .pulling .tune-chart.as-fitted .was { animation: tune-pull 4s linear both; }
 .tune-chart path.sweep { stroke: #fff; stroke-width: 2; animation: tune-sweep 4s linear both; }
 @keyframes tune-pull { from { clip-path: inset(0 calc(100% - var(--from)) 0 0) view-box; } to { clip-path: inset(0 calc(100% - var(--to) - 1%) 0 0) view-box; } }
 @keyframes tune-sweep { from { transform: translateX(var(--from)); } 99% { opacity: .9; } to { transform: translateX(var(--to)); opacity: 0; } }
