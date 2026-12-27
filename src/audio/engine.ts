@@ -1,4 +1,4 @@
-import { CARS, CAR_SPEC } from '../contracts';
+import { ALL_CARS, CAR_SPEC } from '../contracts';
 import type { CarId } from '../contracts';
 import { engineVoices, makeEngineModel, type EngineId } from './engine-model';
 import { makeMotorModel } from './motor-model';
@@ -24,7 +24,7 @@ export interface Engine {
 }
 
 /** The cars for the circuits have no recordings of their own: each takes those of its nearest relative, a fifth of a megabyte saved every time. Only browsers that cannot compute an engine ever hear them */
-const RECORDED: Partial<Record<CarId, CarId>> = { biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull' };
+const RECORDED: Partial<Record<CarId, CarId>> = { chaperone: 'bogey', biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull' };
 export const recorded = (car: CarId): CarId => RECORDED[car] ?? CAR_SPEC[car].like ?? car;
 
 export function fallbackRpms(id: CarId): number[] {
@@ -49,7 +49,7 @@ const motorTurns = [4, 10, 19, 31, 47, 68, 96, 130];
 export const fallbackBank = (car: CarId) => `engine-${recorded(car)}`;
 
 /** in the order in which the worklet has them */
-const ENGINES: readonly EngineId[] = [...CARS, 'diesel'];
+const ENGINES: readonly EngineId[] = [...ALL_CARS, 'diesel'];
 const parameters = ['rpm', 'throttle', 'boost', 'gearHz', 'limiter', 'doppler', 'shift', 'note'] as const;
 const paramSteps = [1, 0.003, 0.003, 0.5, 0.5, 0.001, 0.5, 0.5];
 

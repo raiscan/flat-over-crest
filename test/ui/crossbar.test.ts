@@ -1,7 +1,7 @@
 /** The crossbar of the dealers and the tuning shop, pressed without a browser; and every car somebody can buy has a maker with a home. */
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open } from './page.ts';
-import { CARS, CAR_SPEC, CIRCUITS, OPEN } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, CIRCUITS, OPEN } from '../../src/contracts.ts';
 import { MAKERS, carsOf, makerOf } from '../../src/shared/privateer/makers.ts';
 import { LANDS, landOf } from '../../src/shared/privateer/world.ts';
 import { Crossbar, type Shelf } from '../../src/ui/crossbar.ts';
@@ -22,7 +22,7 @@ test('new things on the shelves: whoever was somewhere is still there, and a cli
   el.querySelectorAll('.cross-row')[0]!.click(); expect(b.shelf!.id).toBe('a'); el.querySelectorAll('.cross-tile')[2]!.click(); expect(b.tile!.id).toBe('a2'); expect(ok).toEqual([]); el.querySelectorAll('.cross-tile')[2]!.click(); expect(ok).toEqual(['a2']);
 });
 test('every car has a maker with a home, but for the three that nobody sells; every place lies in a land', () => {
-  for (const id of CARS) if (CAR_SPEC[id].fan) expect(makerOf(id)).toBeUndefined(); else expect(LANDS).toContain(makerOf(id)!.home); for (const m of MAKERS) expect(carsOf(m).length).toBeGreaterThan(0);
+  for (const id of ALL_CARS) if (CAR_SPEC[id].fan) expect(makerOf(id)).toBeUndefined(); else expect(LANDS).toContain(makerOf(id)!.home); for (const m of MAKERS) expect(carsOf(m).length).toBeGreaterThan(0);
   expect(new Set(MAKERS.map(m => m.name)).size).toBe(MAKERS.length); for (const p of [...OPEN, ...CIRCUITS]) expect(LANDS).toContain(landOf(p));
 });
 

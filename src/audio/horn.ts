@@ -76,6 +76,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** a tiny disc that is very pleased with itself: meep-meep */
   biscuit: { tune: [[0, 698.5, 0.06], [0.09, 698.5, 0.08]], chord: [698.5, 740], flare: 3200, ring: 3.6, soft: 1.12, attack: 0.004, scoop: 0.96, least: 0.18, level: 0.104 },
   /** two sensible notes from a sensible car */
+  chaperone: { tune: [], chord: [384, 478], flare: 2160, ring: 3.1, soft: 1.16, attack: 0.009, scoop: 0.97, least: 0.21, level: 0.11 },
   flatpack: { tune: [], chord: [329.6, 415.3], flare: 1900, ring: 2.8, soft: 1.2, attack: 0.012, scoop: 0.985, least: 0.2, level: 0.115 },
   /** three quick chirps, and a fourth a little higher */
   cricket: { tune: [[0, 1661.2, 0.035], [0.06, 1661.2, 0.035], [0.12, 1661.2, 0.035], [0.2, 1864.7, 0.05]], chord: [1661.2, 1864.7], flare: 3800, ring: 2.2, soft: 1.35, attack: 0.003, scoop: 1, least: 0.26, level: 0.1 },
