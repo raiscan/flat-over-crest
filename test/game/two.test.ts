@@ -117,6 +117,19 @@ test('a borrowed Fish Tank races a Couch Potato, sees it bounce and hands the ke
   press('Back'); expect(game.settings({}).car).toBe('tarn'); expect(game.shed.has('fishtank')).toBe(false); expect(game.shed.has('potato')).toBe(false);
 }, 15_000);
 
+test('an ordinary car can get a shove from the other player’s tank, so its time cannot count either', async () => {
+  await meet(); const ui = pages.at(-1)!, host = hosts.at(-1)!;
+  ui.go('menu'); game.settings({ car: 'tarn' }); ui.go('two'); game.settings({ car: 'tarn' }); other.look({ ...entry, car: 'fishtank' });
+  await until(() => other.view().other?.car === 'tarn' && game.duel!.view().other?.car === 'fishtank');
+  const book = () => [host.purse.coins, host.record(STAGES[1]!.id), localStorage.getItem('foc.v1.shed'), localStorage.getItem('foc.ui.tip')];
+  const before = structuredClone(book());
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+  expect(other.theirCar).toBe('tarn'); expect(game.duel!.theirCar).toBe('fishtank');
+  game.finish(); other.done(42); await until(() => game.state.screen === 'two' && other.table?.phase === 'lobby');
+  expect(book()).toEqual(before);
+  press('Back'); expect(game.settings({}).car).toBe('tarn');
+}, 15_000);
+
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
   await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
   press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 40 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
