@@ -1,0 +1,83 @@
+import { expect, test } from 'bun:test';
+import type { CoDriverId, Vec3 } from '../../src/contracts.ts';
+import { vehicleState } from '../../src/game/pose.ts';
+import { angles, LOWER, offset, turn } from '../../src/gfx/shed/crew.ts';
+import { actOf, type Moment, type Place } from '../../src/gfx/shed/index.ts';
+import { hooves } from '../../src/gfx/shed/onesies/hooves.ts';
+
+function rider(mate: CoDriverId) {
+  const m: Moment = { mate, car: vehicleState(), events: [], dt: 0, time: .31, push: [.28, 0, -.71], inside: false, parked: false };
+  const act = actOf('piggyback')!;
+  // pose reuses the same working vector for each part during a fall.
+  const part = (name: string): Place => {
+    const p = act.pose(name, [0, 0, 0, 1], [0, 0, 0])!;
+    return { at: [...p.at], q: [...p.q] };
+  };
+  const update = (ready: number, k: number, ride: number, land: number) => {
+    m.car.shed = [ready, k, ride, land]; act.update(m);
+  };
+  return { m, part, update };
+}
+
+const tip = (p: Place, x: number, y: number, z: number): Vec3 => {
+  const v: Vec3 = [0, 0, 0]; offset(v, p.at, p.q, x, y, z); return v;
+};
+
+test('the tea stays level and on the left mitten through either fall, even when the board pitches and banks', () => {
+  const { m, part, update } = rider('arthur');
+  const up: Vec3 = [0, 0, 0];
+  for (let i = 0; i <= 160; i++) {
+    const t = i / 80;
+    angles(m.car.quat, 4 * t, .55 * Math.cos(t * 17), .64 * Math.sin(t * 27));
+    update(.32, t, 0, 0);
+    const cup = part('suit_1'), hand = tip(part('crew_pig_sleeve_L'), 0, -LOWER, 0);
+    turn(cup.q, m.car.quat, cup.q); offset(up, [0, 0, 0], cup.q, 0, 1, 0);
+    expect(Math.hypot(up[0], up[1] - 1, up[2])).toBeLessThan(1e-10);
+    expect(Math.hypot(...cup.at.map((v, j) => v - hand[j]))).toBeCloseTo(.052, 7);
+  }
+});
+
+test('all six follow the same fall and remount in either direction on the film', () => {
+  const pig = rider('rory');
+  for (const mate of Object.keys(hooves) as CoDriverId[]) {
+    const { part, update } = rider(mate);
+    const sample = (k: number) => {
+      update(1, k, 0, 0); pig.update(1, k, 0, 0);
+      expect(part('crew_pig_chest').at).toEqual(pig.part('crew_pig_chest').at);
+      return [part('crew_pig_head'), part('crew_pig_sleeve_L'), part('crew_pig_shin_R'), part('notes')];
+    };
+    const moments = [0, .085, .27, .441, .612, .841, .957, 1], forward = moments.map(sample);
+    expect(moments.reverse().map(sample)).toEqual(forward.reverse());
+  }
+});
+
+test('the cow spreads all four hooves flat and bends the pilot’s knees further on landing', () => {
+  const cow = rider('hamish'), pig = rider('rory');
+  cow.update(.31, 0, 1, 0);
+  const h = cow.part('crew_pig_chest').at[1];
+  for (const side of ['L', 'R']) {
+    const hand = tip(cow.part('crew_pig_sleeve_' + side), 0, -LOWER, 0);
+    expect(Math.abs(hand[0])).toBeGreaterThan(.6);
+    expect(Math.abs(hand[1] - h)).toBeLessThan(.08);
+    expect(Math.abs(cow.part('crew_pig_shin_' + side).at[0])).toBeGreaterThan(.28);
+  }
+  cow.update(.8, 0, 0, .59); pig.update(.8, 0, 0, .59);
+  expect(cow.part('crew_driver_chest').at[1]).toBeLessThan(pig.part('crew_driver_chest').at[1] - .1);
+});
+
+test('the dragon crosses both arms without flapping them, the walrus raises one hand and returns it to the seam', () => {
+  const dragon = rider('dai'), officer = rider('nigel');
+  dragon.update(.2, 0, 1, 0);
+  const wing = dragon.part('suit_0');
+  for (const t of [.21, .23, .27]) {
+    dragon.update(t, 0, 1, 0);
+    expect(tip(dragon.part('crew_pig_sleeve_L'), 0, -LOWER, 0)[0]).toBeGreaterThan(.08);
+    expect(tip(dragon.part('crew_pig_sleeve_R'), 0, -LOWER, 0)[0]).toBeLessThan(-.08);
+    expect(dragon.part('suit_0').q).not.toEqual(wing.q);
+  }
+  for (const [t, ride, land, high] of [[.05, 1, 0, true], [.38, 1, 0, false], [.8, 0, .45, true]] as const) {
+    officer.update(t, 0, ride, land);
+    const hand = tip(officer.part('crew_pig_sleeve_R'), 0, -LOWER, 0);
+    expect(hand[1] > officer.part('crew_pig_head').at[1] - .04).toBe(high);
+  }
+});
