@@ -1,7 +1,7 @@
 /** The garage: the cars and the job card. The set-up: tyres, springs, gears, and everything that helps by wire. */
 import { CAR_SPEC, TYRES, type AidStep, type Fit, type StageSpec } from '../../contracts.ts';
 import { suits } from '../../shared/fit.ts';
-import { ROOM } from '../../shared/privateer/cars.ts';
+import { ROOM, lineOf } from '../../shared/privateer/cars.ts';
 import { FAULT, TROUBLE, WEAR_WORD } from '../../shared/privateer/faults.ts';
 import { mileage, called, card, feelOf, fitOf, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
 import { COLOURS, DECALS, TRIMS, colourOf } from '../../shared/privateer/paint.ts';
@@ -65,7 +65,7 @@ export function fittings(sh: Shell, m: Motor, changed: () => void, road?: StageS
   return [
     { id: 'tyres', k: 'Tyres', note: grip, v: h('span', grip === 'Wrong for this road' ? 'sig' : '', on), cls: rack ? '' : 'mild', ...(rack && free ? { turn: (d: -1 | 1) => set({ tyres: SETS[(SETS.indexOf(fit.tyres) + d + SETS.length) % SETS.length]! }) } : {}), card: () => ({ body: [title('Tyres', on), say('Each set is better than the all-rounder on its own ground, and worse on every other. They can be changed in a service park, in four minutes.'), rack ? null : need(tyres ? 'A set for every road is in the tuning shop.' : 'What it came with. Gravel tyres are in the tuning shop.')] }) },
     { id: 'springs', k: 'Springs', note: knobs ? knob(fit.springs, want?.springs ?? 0) : undefined, v: springs, cls: knobs ? '' : 'mild', ...(knobs && free ? { turn: (d: -1 | 1) => set({ springs: third(fit.springs, d) }) } : {}), card: () => ({ body: [title('Springs', springs), say('Soft ones lie down on rough roads and find grip there. Stiff ones answer at once, on tarmac.'), knobs ? null : need('These have no knobs. Coil-overs are in the tuning shop.')] }) },
-    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(m.id === 'quickmarch' ? 'Two ratios at the back. The motor in front keeps pulling through the change.' : CAR_SPEC[m.id].electric ? 'It has one gear, and that one is welded in. A shorter one is in the tuning shop.' : 'This box has one final drive. Close gears are in the tuning shop.')] }) },
+    { id: 'gears', k: CAR_SPEC[m.id].electric ? 'Final drive' : 'Gears', note: box ? knob(fit.gears, want?.gears ?? 0) : undefined, v: gears, cls: box ? '' : 'mild', ...(box && free ? { turn: (d: -1 | 1) => set({ gears: third(fit.gears, d) }) } : {}), card: () => ({ body: [title('Final drive', gears), say('A short one pulls harder and runs out sooner. A long one is for roads where one can see the end.'), box ? null : need(m.id === 'quickmarch' ? 'Two ratios at the back. The motor in front keeps pulling through the change.' : CAR_SPEC[m.id].electric ? 'One fixed gear. A '+(lineOf(m.id).longer ? 'longer' : 'shorter')+' one is in the tuning shop.' : 'This box has one final drive. Close gears are in the tuning shop.')] }) },
   ];
 }
 /** Two pages in the glove box. Recalling one moves only the controls the car still has. */

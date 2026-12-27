@@ -70,10 +70,14 @@ const MAINS: Partial<Record<GroupId, { name: string; steps: readonly Pick<Step, 
   ] },
   gearbox: { name: 'Reduction gear', steps: [
     { name: 'Shorter reduction', line: 'Two cog wheels, and the smaller one is smaller now. You may choose the final drive.' },
-    { name: 'Straight-cut reduction', line: 'It loses nothing on the way, and it sings. At last there is something to hear.' },
+    { name: 'Straight-cut reduction', line: 'Straight teeth on the two wheels. They sing as they go round.' },
   ] },
   guard: { name: 'Battery guard', steps: [{ name: 'Battery guard and mud flaps', line: 'A thick plate under the battery. Stones hit that instead of the dearest thing on the car.' }] },
 };
+const LONG = { name: 'Reduction gear', steps: [
+  { name: 'Longer reduction', line: 'Further with each turn of the motor, with less pull from a standing start. You may choose the final drive.' },
+  { name: 'Straight-cut reduction', line: 'Longer again. Less pull off the line, more room before the motor reaches its limit.' },
+] };
 /** and for the old diesels */
 const OIL: typeof MAINS = {
   engine: { name: 'Engine', steps: [
@@ -105,7 +109,7 @@ export function groupOf(id: PrivateCar, g: GroupId): Group {
     const spots = CAR_SPEC[id].cross ? 0 : lineOf(id).spots;
     return spots === undefined ? all : { ...all, steps: [{ ...all.steps[0]!, ...(!spots && lineOf(id).years[0] >= 2010 ? MODULES : SPOTS[spots]) }] };
   }
-  const own = (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
+  const own = g === 'gearbox' && lineOf(id).longer ? LONG : (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
   return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && !i && (id === 'cricket' || id === 'moonster' || id === 'turnip') && STRIP), ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
 }
 
