@@ -439,7 +439,7 @@ const NORMAL = ['vesper', 'tarn', 'trophee', 'dorata', 'lama', 'dado', 'bock', '
 /** Cars sold only in the adult career have no place on the prize table or in a ghost. */
 export const DEALER_ONLY = [
   'knucklebone', 'brolly', 'hedgefund', 'halfstep',
-  'curvy', 'passe', 'blur', 'chaperone', 'luggage', 'boxroom', 'treeline',
+  'curvy', 'passe', 'blur', 'chaperone', 'tentpeg', 'luggage', 'boxroom', 'treeline',
 ] as const;
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY] as const;
 export type CarId = (typeof ALL_CARS)[number];
@@ -512,6 +512,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   fubuki: { maker: 'Kitami', name: 'Fubuki', line: 'Blue like the evening, gold wheels, a deep rumble.', wheelbase: 2.52, track: 1.54, radius: 0.325, tyre: 0.105, size: [1.77, 1.4, 4.34], eye: [0.36, 1.1, 0.2], pipes: [[0.47, 0.222, 2.24]], paint: 'colours', limit: 7800, real: 7400, works: { primary: '#0b2c8c', secondary: '#ffc814', accent: '#f4f6fa' } },
   treeline: { maker: 'Kitami', name: 'Treeline', line: 'The estate car for the bits of the estate without a road.', wheelbase: 2.525, track: 1.475, radius: 0.337, tyre: 0.103, size: [1.735, 1.58, 4.46], eye: [0.335, 1.235, 0.13], pipes: [[-0.522, 0.239, 2.247]], paint: 'colours', limit: 7200, works: { primary: '#143a48', secondary: '#edebe0', accent: '#f8a318' } },
   oni: { maker: 'Tanigawa', name: 'Oni', line: 'An angry face and a big wing. It bangs like fireworks.', wheelbase: 2.51, track: 1.53, radius: 0.325, tyre: 0.105, size: [1.77, 1.42, 4.35], eye: [0.36, 1.12, 0.2], pipes: [[0.5, 0.272, 2.236]], paint: 'colours', limit: 7600, works: { primary: '#d32a26', secondary: '#f1efe6', accent: '#23242a' } },
+  tentpeg: { maker: 'Tanigawa', name: 'Tent Peg', line: 'Crosses the desert. Comes back for the tent.', wheelbase: 2.42, track: 1.59, radius: 0.375, tyre: 0.1325, size: [1.875, 1.915, 4.075], eye: [0.335, 1.489, 0.13], pipes: [[0.605, 0.236, 1.888]], paint: 'colours', limit: 7500, works: { primary: '#e9ddbc', secondary: '#ba3b24', accent: '#1b252d' } },
   baram: { maker: 'Sorak', name: 'Baram', line: 'The newest of them all: big wings and an electric push.', wheelbase: 2.63, track: 1.62, radius: 0.325, tyre: 0.115, size: [1.87, 1.41, 4.07], eye: [0.36, 1.1, 0.12], pipes: [[0.3, 0.322, 2.03]], paint: 'colours', limit: 8500, works: { primary: '#9ccbe6', secondary: '#17203a', accent: '#f04e23' } },
   pip: { maker: 'Wade', name: 'Pip', line: 'Old, small and brave. One of its doors comes from another car.', wheelbase: 2.25, track: 1.31, radius: 0.285, tyre: 0.08, size: [1.56, 1.38, 3.5], eye: [0.33, 1.11, 0.16], pipes: [[-0.42, 0.24, 1.72]], paint: 'colours', limit: 6400, works: { primary: '#c9b27c', secondary: '#3d6f9e', accent: '#7d4a3a' } },
   bull: { maker: 'Lambkin', name: 'The Bull', line: 'A farm tractor with a V8. The horse comes along for the ride.', wheelbase: 2.1, track: 1.5, radius: 0.42, tyre: 0.085, rear: [0.68, 0.19], size: [1.92, 2.1, 3.38], eye: [0, 1.72, 0.62], gaze: 1.5, pipes: [[-0.31, 1.98, -0.42], [0.31, 1.98, -0.42]], up: true, hook: [0, 0.46, 1.8], paint: 'colours', limit: 5800, works: { primary: '#1d1b1e', secondary: '#b8321f', accent: '#f0a21e' } },

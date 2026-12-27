@@ -147,6 +147,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     edge: 0.8, shrink: 0.3, lean: 0, rasp: 1, howl: [600, 31.9, 0.903, 0.368],
     whistle: [520, 2500, 0.03, 130, 600], valve: [1.25, 2500, 0.17], antilag: [0.8, 13, 1.25], bang: 0.85, level: 0.88,
   },
+  // An even-fire six with the two banks reaching one large box by different routes.
+  tentpeg: {
+    ...vesper, cylinders: 6, runners: [1.207, 1.68, 1.265, 1.619, 1.174, 1.742], transmission: [1.29, .719, 1.318, .71, 1.33, .682],
+    pulseMs: 6.87, pressureScale: 1.13, riseMs: .353, decayMs: 1.48, reboundMs: 2.31, pipeMs: 4.43, shellMs: 2.964,
+    pipeReflect: .454, collectorDamping: .684, intake: .98, jitter: 74, roughness: .125, mesh: .72, bass: .29, turbos: 0,
+    edge: .344, shrink: .339, rasp: 1.15, tear: [4650, .75], pops: [[.31, .048], [.21, .174]], level: .759,
+  },
   // Small, highly strung and not quite even; the rest of the song is gears and an electric motor.
   baram: {
     ...vesper, runners: [2.08, 1.94, 1.97, 1.89], transmission: [1.36, 0.68, 1.34, 0.7],
