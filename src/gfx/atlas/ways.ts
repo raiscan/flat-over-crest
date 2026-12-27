@@ -58,7 +58,7 @@ export function itinerary(from: Isle, to: Isle): Point[] {
   }
 }
 
-export function* ways(k: Kit, ground: (x: number, z: number) => number) {
+export function* ways(k: Kit, ground: (x: number, z: number) => number, bare = false) {
   for (const west of [false, true]) {
     const river = west ? burn : beck, a = west ? -2.51 : -1.77, b = west ? 1.58 : 2.71;
     // A narrow tongue of blue glass in the low part of the cast.
@@ -71,7 +71,10 @@ export function* ways(k: Kit, ground: (x: number, z: number) => number) {
       last = n;
     }
   }
+  let layer = 0;
   for (const { path } of lanes) {
+    // In close-up give the card roads an edge and let one lie over another at a crossing.
+    const edge = bare ? 3 : 2, lift = bare ? layer++ * .00012 : 0;
     let last = -1, step = 0;
     for (let i = 1; i < path.length; i++) {
       const [x, z] = path[i - 1]!, [a, b] = path[i]!, d = Math.hypot(a - x, b - z), n = Math.ceil(d / .047);
@@ -82,16 +85,18 @@ export function* ways(k: Kit, ground: (x: number, z: number) => number) {
           if (step++ % 4 === 0) k.lathe(u, .001, v, .043, .014, .042, 0xfff2b6, Material.Paint, 6);
           last = -1; continue;
         }
-        const y = .038 + Math.max(h, ground(u - nx * .044, v - nz * .044), ground(u + nx * .044, v + nz * .044));
-        for (let p = -2; p <= 2; p++) {
-          const w = p * .028, q = k.vertex(u + nx * w, y, v + nz * w, Math.abs(p) === 2 ? 0xfee4a8 : 0x856145);
-          if (last >= 0 && p > -2) k.face(last + p + 1, last + p + 2, q, q - 1);
-          if (p === 2) last = q - 4;
+        const y = .038 + lift + Math.max(h, ground(u - nx * .044, v - nz * .044), ground(u + nx * .044, v + nz * .044));
+        for (let p = -edge; p <= edge; p++) {
+          const side = Math.abs(p) === 3, w = side ? Math.sign(p) * .113 : p * (bare ? .052 : .028);
+          const q = k.vertex(u + nx * w, side ? y - .066 : y, v + nz * w, side ? 0x755133 : Math.abs(p) === 2 ? 0xfee4a8 : 0x856145);
+          if (last >= 0 && p > -edge) k.face(last + p + edge - 1, last + p + edge, q, q - 1);
+          if (p === edge) last = q - 2 * edge;
         }
       }
     }
     yield;
   }
+  if (bare) return;
   // A broomstick and a twist of green paper. No ferry stops here.
   k.rod([.29,.13,4.91], [.16,.76,4.92], .039, 0x835629);
   for (let i = 0; i < 7; i++) {

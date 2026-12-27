@@ -33,9 +33,16 @@ interface Slot { loc: WebGLUniformLocation; type: number; unit: number; size: nu
 
 export class Program {
   readonly slots = new Map<string, Slot>();
-  ready = false;
+  ready = false; disposed = false;
   constructor(readonly g: Device, readonly name: string, readonly handle: WebGLProgram, private vs: WebGLShader, private fs: WebGLShader, private sources: [string, string]) {}
 
+  dispose() {
+    const { gl } = this.g;
+    if (this.g.current === this) { gl.useProgram(null); this.g.current = null; }
+    if (!this.ready) { gl.deleteShader(this.vs); gl.deleteShader(this.fs); }
+    gl.deleteProgram(this.handle);
+    this.disposed = true;
+  }
   /** look up uniforms once the driver has finished linking */
   finish() {
     if (this.ready) return;
@@ -163,11 +170,20 @@ export class Device {
   }
   /** programs asked for so far */
   get asked() { return this.programs.length; }
+  /** Capture the programs made by one synchronous constructor. A stage can ask for more while that scene loads. */
+  ownPrograms(first: number) {
+    const group = this.programs.slice(first);
+    return () => {
+      for (const p of group) p.dispose();
+      this.programs = this.programs.filter(p => !p.disposed);
+    };
+  }
   /** wait until the driver has compiled the requested range, without freezing the page where the browser allows it */
   async finishPrograms(onProgress?: (done: number) => void, end = Infinity, start = 0) {
     const list = this.programs.slice(start, end).filter(p => !p.ready), total = list.length || 1; let done = 0;
     for (const p of list) {
-      if (this.parallel) while (!this.gl.getProgramParameter(p.handle, this.parallel.COMPLETION_STATUS_KHR) && !this.gl.isContextLost()) await new Promise(r => setTimeout(r, 4));
+      if (this.parallel) while (!p.disposed && !this.gl.getProgramParameter(p.handle, this.parallel.COMPLETION_STATUS_KHR) && !this.gl.isContextLost()) await new Promise(r => setTimeout(r, 4));
+      if (p.disposed) continue;
       p.finish(); onProgress?.(++done / total);
       if (!this.parallel) await new Promise(r => setTimeout(r, 0));
     }
