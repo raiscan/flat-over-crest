@@ -63,11 +63,6 @@ export class Shed {
     return this.still >= 10 ? this.deed('nap') : null;
   }
 
-  /** One run. begin() clears the count on a retry, putting the car back on the road does not. */
-  toot(): ShedCar | null {
-    return !this.has('piggyback') && this.count('toots') === TOOTS ? this.deed('toots') : null;
-  }
-
   /** Only the driver's own events. A whole ford throws up a series of splashes. */
   event(car: CarId, event: SimEvent, time: number): ShedCar | null {
     if (event.type === 'trick') {
@@ -111,6 +106,8 @@ export class Shed {
   /** A deed done on the road. A row of fence posts can all go at once. */
   deed(what: Deed, n = 1): ShedCar | null {
     const id = DEEDS[what]; if (!Number.isSafeInteger(n) || n < 1) return null;
+    // Toots last for one run. begin() clears the count on a retry, a roadside reset keeps it.
+    if (what === 'toots' && this.count(what, n) < TOOTS) return null;
     this.look(); if (this.has(id)) return null;
     if (what === 'knocks' || what === 'splashes') {
       const goal = what === 'knocks' ? KNOCKS : SPLASHES;
