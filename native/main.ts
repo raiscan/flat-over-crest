@@ -39,7 +39,7 @@ app.whenReady().then(() => {
 
   const page = new BrowserWindow({ width: size()[0], height: size()[1], show: false, frame: false, transparent: true, enableLargerThanScreen: true, webPreferences: { preload: path.join(path.dirname(process.argv[1]), 'page.cjs'), contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false, offscreen: share ? { useSharedTexture: true } : true } }), inside = page.webContents;
   inside.setFrameRate(60); inside.setWindowOpenHandler(() => ({ action: 'deny' })); inside.on('will-navigate', (e: Event & { url: string }) => { if (!e.url.startsWith(HOME)) e.preventDefault(); });
-  const lie = () => pane?.lie(host.getContentBounds()), fit = () => { const [a, b] = size(); page.setContentSize(a, b); lie(); }; host.on('resize', fit); host.on('move', lie); fit();
+  const lie = () => { if (!host.isDestroyed()) pane?.lie(host.getContentBounds()); }, fit = () => { if (host.isDestroyed() || page.isDestroyed()) return; const [a, b] = size(); page.setContentSize(a, b); lie(); }; host.on('resize', fit); host.on('move', lie); fit();
   for (const [when, yes] of [['show', true], ['restore', true], ['hide', false], ['minimize', false]] as const) host.on(when, () => { pane?.show(yes); if (yes) lie(); });
 
   // ---- the menus, from the page to its picture
@@ -56,14 +56,15 @@ app.whenReady().then(() => {
   inside.on('console-message', (e: { level: string; message: string }) => { if (e.level === 'error' || process.env.FOC_TALK) console.log('page:', e.message); }); inside.on('render-process-gone', (_: unknown, why: { reason: string }) => { console.log('The game has stopped:', why.reason); app.exit(1); });
 
   // ---- keys and mouse, from the window to its page
-  const front = (now: boolean) => inside.send('front', now || wish.hidden); host.on('focus', () => { host.webContents.focus(); front(true); }); host.on('blur', () => front(false));
+  /** the page may be gone already while the window still hears the mouse: whoever quits from the menu closes the page first */
+  const there = () => !page.isDestroyed() && !inside.isDestroyed(), hand = (e: object) => { if (there()) inside.sendInputEvent(e); }, front = (now: boolean) => { if (there()) inside.send('front', now || wish.hidden); }; host.on('focus', () => { host.webContents.focus(); front(true); }); host.on('blur', () => front(false));
   host.webContents.on('before-input-event', (e: Event, k: { type: string; key: string; code: string; isAutoRepeat: boolean; alt: boolean; control: boolean; meta: boolean; modifiers: string[] }) => {
     if (k.alt && k.code === 'F4') return; e.preventDefault(); if (k.type === 'keyDown' && !k.isAutoRepeat && (k.code === 'F11' || k.alt && k.code === 'Enter')) { host.setFullScreen(!host.isFullScreen()); return; }
-    const modifiers = k.isAutoRepeat ? [...k.modifiers, 'isAutoRepeat'] : k.modifiers; inside.sendInputEvent({ type: k.type, keyCode: keyOf(k.code), modifiers }); if (k.type === 'keyDown' && [...k.key].length === 1 && !k.control && !k.meta) inside.sendInputEvent({ type: 'char', keyCode: k.key, modifiers });
+    const modifiers = k.isAutoRepeat ? [...k.modifiers, 'isAutoRepeat'] : k.modifiers; hand({ type: k.type, keyCode: keyOf(k.code), modifiers }); if (k.type === 'keyDown' && [...k.key].length === 1 && !k.control && !k.meta) hand({ type: 'char', keyCode: k.key, modifiers });
   });
-  host.webContents.on('before-mouse-event', (e: Event, m: object) => { e.preventDefault(); inside.sendInputEvent(m); });
-  inside.on('cursor-changed', (_: unknown, kind: string) => { const css = ({ pointer: 'default', hand: 'pointer', none: 'none', text: 'text', crosshair: 'crosshair', grab: 'grab', grabbing: 'grabbing' } as Record<string, string>)[kind] ?? 'default'; host.webContents.executeJavaScript(`document.body.style.cursor = ${JSON.stringify(css)}; 0`).catch(() => {}); });
-  inside.on('enter-html-full-screen', () => host.setFullScreen(true)); inside.on('leave-html-full-screen', () => host.setFullScreen(false));
+  host.webContents.on('before-mouse-event', (e: Event, m: object) => { e.preventDefault(); hand(m); });
+  inside.on('cursor-changed', (_: unknown, kind: string) => { const css = ({ pointer: 'default', hand: 'pointer', none: 'none', text: 'text', crosshair: 'crosshair', grab: 'grab', grabbing: 'grabbing' } as Record<string, string>)[kind] ?? 'default'; if (!host.isDestroyed()) host.webContents.executeJavaScript(`document.body.style.cursor = ${JSON.stringify(css)}; 0`).catch(() => {}); });
+  for (const [when, yes] of [['enter', true], ['leave', false]] as const) inside.on(`${when}-html-full-screen`, () => { if (!host.isDestroyed()) host.setFullScreen(yes); });
 
   host.on('closed', () => app.exit(0)); page.on('closed', () => app.exit(0)); inside.once('did-finish-load', () => { if (!wish.hidden) { host.show(); host.webContents.focus(); } }); inside.loadURL(HOME + wish.query);
   if (process.env.FOC_ASK) (globalThis as { probe?: unknown }).probe = require(process.env.FOC_ASK)({ host, page, app });
