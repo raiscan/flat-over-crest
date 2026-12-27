@@ -72,6 +72,7 @@ uniform vec4 uTyre; // 0 gravel, 1 road, 2 snow; how far out the tread lies, hal
 #define KIND_DIAL ${KIND.dial}
 #define KIND_MIRROR ${KIND.mirror}
 vec4 part(int p, int k) { return texelFetch(uParts, ivec2(k, p), 0); }
+/** mud close to, 0 to 1: crumbs of eight millimetres and of three */ float crumbs(vec3 p) { return 0.5 + (vnoise3(p * 120.0) * 0.72 + vnoise3(p.zxy * 290.0 + 3.0) * 0.28 - 0.5) * 1.28; }
 vec4 qmul(vec4 a, vec4 b) { return vec4(a.w * b.xyz + b.w * a.xyz + cross(a.xyz, b.xyz), a.w * b.w - dot(a.xyz, b.xyz)); }
 `;
 const VERTEX_HEAD = `layout(location = 0) in vec3 aPosition; layout(location = 1) in vec3 aNormal; layout(location = 3) in vec2 aUv; layout(location = 4) in vec4 aColor; layout(location = 5) in uvec4 aExtra;
@@ -177,7 +178,10 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
     vec3 P = vRest; float g = vCol.g, inside = kind == KIND_INSIDE || kind == KIND_CLOTH || kind == KIND_MIRROR /* somebody wipes them */ ? 1.0 : 0.0, mud = 0.0, dust = 0.0;
     vec2 dirt = uDirt.xy * (kind == KIND_PAINT ? mix(1.0, 0.42, metal) : 1.0); /* little sticks to polished metal: a golden car stays golden */
     if (inside < 0.5 && (dirt.x > 0.001 || dirt.y > 0.001)) {
-      float big = vnoise3(P * 2.7) * 0.6 + vnoise3(P * 6.9 + 5.0) * 0.4, mid = vnoise3(vec3(P.x * 26.0, P.y * 34.0, P.z * 13.0)), fine = vnoise3(P * 120.0), low = saturate(1.15 - P.y * 1.05);
+      /* The noise is a grid of little boxes. A door cuts it slantwise, and what it was cut into looks like crumbs instead of squares. */
+      vec3 T = vec3(dot(P, vec3(0.0, -0.8, -0.6)), dot(P, vec3(0.8, 0.36, -0.48)), dot(P, vec3(0.6, -0.48, 0.64)));
+      float fine = crumbs(T), big = vnoise3(P * 2.7) * 0.6 + vnoise3(P * 6.9 + 5.0) * 0.4, low = saturate(1.15 - P.y * 1.05);
+      float mid = vnoise3(vec3(26.0, 34.0, 13.0) * (P + (big - 0.5) * 0.11 + (fine - 0.5) * 0.014));
       float reach = max(g, low * low * 0.55) + (big - 0.5) * 0.5;
       mud = smoothstep(0.0, 0.16, reach - (1.28 - dirt.x * 1.05) + (mid - 0.5) * 0.36 + (fine - 0.5) * 0.24);
       if (dirt.x > 0.03) { vec3 h = abs(qinv(uBodyQuat, s.geo)); vec2 st = h.y > 0.7 ? P.xz : h.x > 0.6 ? P.zy : P.xy; float speck = 0.0, much = saturate(0.10 + reach * 0.55 + dirt.x * 0.35);
@@ -187,7 +191,7 @@ vec3 bumpBy(vec3 n, vec3 rel, vec2 uv, vec2 t, float strength) { vec3 dx = dFdx(
       vec3 dry = uDirtCol.rgb * (0.75 + 0.5 * fine) * (0.85 + 0.3 * mid); float wet = saturate(uDirt.z);
       s.albedo = mix(s.albedo, dry * 1.25, dust * 0.62); s.rough = mix(s.rough, 0.85, dust * 0.7); clean *= 1.0 - dust * 0.80; metal *= 1.0 - dust * 0.45;
       s.albedo = mix(s.albedo, dry * mix(1.0, 0.55, wet), mud); s.rough = mix(s.rough, mix(0.92, 0.38, wet), mud); coat *= 1.0 - smoothstep(0.25, 0.5, mud); metal *= 1.0 - mud;
-      if (mud > 0.02) { float e = 0.004; vec3 gr = vec3(vnoise3((P + vec3(e, 0.0, 0.0)) * 120.0), vnoise3((P + vec3(0.0, e, 0.0)) * 120.0), vnoise3((P + vec3(0.0, 0.0, e)) * 120.0)) - fine; n = normalize(n - gr * 0.5 * mud); }
+      if (mud > 0.02) { float e = 0.004; vec3 gr = vec3(crumbs(T + vec3(e, 0.0, 0.0)), crumbs(T + vec3(0.0, e, 0.0)), crumbs(T + vec3(0.0, 0.0, e))) - fine; n = normalize(n - gr * 0.5 * mud); }
     }
     if (uLook.z > 0.0 && inside < 0.5) { float up = smoothstep(0.55, 0.95, (qinv(uBodyQuat, n)).y + (vnoise3(P * 9.0) - 0.5) * 0.7 + vCol.g * 0.3); float lie = saturate(uLook.z * (kind == KIND_PAINT ? mix(1.0, 0.45, metal) : 1.0) * (up * 0.7 + vCol.g * 0.9 + vnoise3(P * 23.0) * 0.5) - 0.35) * (kind == KIND_TYRE ? 0.5 : 1.0); s.albedo = mix(s.albedo, vec3(0.84, 0.87, 0.92), lie); s.rough = mix(s.rough, 0.8, lie); coat *= 1.0 - lie; metal *= 1.0 - lie; }
     // ---- drops standing on the paint
