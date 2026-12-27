@@ -12,6 +12,8 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes } from '../src/gfx/geo.ts';
 import { parseGLB } from '../src/gfx/glb.ts';
 import { sizeOfWebP } from '../src/shared/book.ts';
+import { sizesOf } from '../src/shared/lzma.ts';
+import { LZMA } from '../src/shared/unpack.ts';
 import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
 
@@ -122,11 +124,14 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array): P
 await MeshoptEncoder.ready;
 /** how finely the corners stand (m) and point (bits a direction), and how many shades their colours have: a tenth of a millimetre for the car one walks round, whose shut lines lie so close to the paint that they break up otherwise, half a one for leaves, stones and people; the last shape of a car is seen from 50 m. Colours of other models are often numbers with a meaning and stay as they are */
 const fineness = (f: string): [number, number, number] => f.endsWith('/car.glb') ? [1e-4, 11, 95] : f.endsWith('/car_lod2.glb') ? [1e-3, 9, 95] : f.endsWith('/car_lod1.glb') ? [3e-4, 10, 95] : f.startsWith('car/') ? [2e-4, 10, 255] : /^(plants|rocks|props\/crowd)/.test(f) ? [5e-4, 9, 255] : [2.5e-4, 9, 255];
-/** two ways of squeezing, sometimes one is better, sometimes the other; and 7-Zip, where it is there, saves another twentieth in the same format */
+/** the program that packs LZMA2, which is a tenth lighter than deflate for models and which src/shared/lzma.ts unpacks: 7-Zip or xz, whichever is there */
+const PACKER = Bun.which('7z') ? ['7z', 'a', '-txz', '-an', '-si', '-so', '-mx=9', '-m0=lzma2:d=16m:lc=0:lp=0:pb=0:fb=273:mc=2000', 'x'] : Bun.which('xz') ? ['xz', '-c', '-T1', '--lzma2=preset=9e,dict=16MiB,lc=0,lp=0,pb=0,nice=273,mf=bt4,depth=2000'] : null;
+if (!PACKER) console.log('neither 7z nor xz here: models are packed with deflate, which makes the page some 7 MB heavier');
+/** an .xz file is that and a frame round it: 12 bytes, a head that says how long it is, and what comes after the end */
+const unframed = (x: Uint8Array): Uint8Array => { const b = x.subarray(12 + (x[12] + 1) * 4), out = new Uint8Array(sizesOf(b).end + 1); out[0] = LZMA; out.set(b.subarray(0, out.length - 1), 1); return out; };
+/** two ways of deflating, sometimes one is better, sometimes the other */
 const squeeze = async (b: Uint8Array) => {
-  const all = [Z.Z_DEFAULT_STRATEGY, Z.Z_FILTERED].map(strategy => deflateRawSync(b, { level: 9, memLevel: 9, strategy })); if (Bun.which('7z')) { const zip = await run(['7z', 'a', '-tgzip', '-mx=9', '-mfb=258', '-mpass=10', '-si', '-so', '-an', 'x'], b).then(gunzipHead, () => null); if (zip) all.push(zip as Buffer<ArrayBuffer>); }
+  const all = [Z.Z_DEFAULT_STRATEGY, Z.Z_FILTERED].map((strategy): Uint8Array => deflateRawSync(b, { level: 9, memLevel: 9, strategy })); if (PACKER) all.push(unframed(await run(PACKER, b)));
   return all.reduce((a, b) => b.length < a.length ? b : a);
 };
-/** what is between head and tail of a .gz file */
-const gunzipHead = (z: Uint8Array): Uint8Array => { let at = 10; if (z[3] & 4) at += 2 + z[at] + z[at + 1] * 256; for (const bit of [8, 16]) if (z[3] & bit) at = z.indexOf(0, at) + 1; if (z[3] & 2) at += 2; return z.subarray(at, z.length - 8); };
-export const lightModel = (f: string, raw: Buffer): Promise<Uint8Array> => once(['model', fineness(f), !!Bun.which('7z')], [raw], () => squeeze(packNodes(parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f))));
+export const lightModel = (f: string, raw: Buffer): Promise<Uint8Array> => once(['model', fineness(f), PACKER], [raw], () => squeeze(packNodes(parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer), i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f))));
