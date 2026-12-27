@@ -11,7 +11,7 @@ const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potat
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const loose: Record<ShedCar, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
-  potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
+  potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
@@ -39,6 +39,7 @@ export class ShedSound {
   private vertical = 0;
   private rattle = 0;
   private knock = 0;
+  private bravo = 0;
   private wheel?: AudioBufferSourceNode;
   private warming?: number;
   private preview?: GainNode;
@@ -249,6 +250,13 @@ export class ShedSound {
       case 'right':
         this.wheel?.stop(time + .095); this.wheel = undefined;
         this.play('right', time, loud);
+        break;
+      case 'bravo':
+        // One landing can clear several posts. Give the cups a moment to settle.
+        if (time >= this.bravo) {
+          this.play('bravo', time + (this.id === 'potato' ? .17 : 0), loud);
+          this.bravo = time + .25;
+        }
         break;
       case 'push': this.play(size < .75 ? 'sprint' : 'push', time, 1, to); break;
       case 'delivered': this.play('crowd', time, 1.1, to, pos); break;

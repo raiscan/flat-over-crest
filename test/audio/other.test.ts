@@ -122,6 +122,17 @@ test('the roadside van falls late and the ticking wheel stays with it as we pass
   shed.hush(2.1); expect(wheel.stopped).toBeLessThan(2.2);
 });
 
+test('clearing three posts in one sofa jump gets one reward after the cups', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('potato', ctx, new Horn(ctx, {} as AudioNode), library);
+  shed.update(frame.car, frame, 1, 1, 1, 0, false, 'own');
+  const before = nodes.BufferSource.length;
+  shed.event({ type: 'land', speed: 5 }, 1);
+  for (let i = 0; i < 3; i++) shed.event({ type: 'trick', what: 'bravo', size: .4, pos: frame.car.pos }, 1);
+  const after = nodes.BufferSource.slice(before);
+  expect(after).toHaveLength(2); expect(after[1].started).toBeGreaterThan(after[0].started);
+});
+
 test('a film supplies the missing horn and four deliveries get four different cheers from the spectators', async () => {
   const { ctx, nodes, frame, library } = await scene();
   const shed = new ShedSound('margherita', ctx, new Horn(ctx, {} as AudioNode), library);
