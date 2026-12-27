@@ -1,4 +1,5 @@
 /** A low blue drop with four lamps. The two long pockets continue up into the wings. */
+import { hide } from './cabin.ts';
 import { Press, X, Y, Z, plus, mul, steps, type V } from './press.ts';
 import { sides, body, black, dark, chrome, lamps, tag, paint } from './touring.ts';
 import { Coupe } from './coupe.ts';
@@ -24,6 +25,57 @@ class Drop extends Coupe {
 }
 
 await new Drop({
+  cabin: {
+    colours: {
+      pad: '#181d27', fascia: '#185eae', edge: '#e9ba65', roof: '#455674', seat: '#2973cf', side: '#172f50',
+      rim: '#884925', glove: '#f2e3ba', stitch: '#f4b044', suit: '#2152a5', belt: '#f7ae2c',
+    },
+    wheel: { radius: .178, grip: .013, spokes: [-9, 189, 270], hub: .041, metal: true, depth: -.219 },
+    clocks: { revs: [.397, .87, -.39, .051], speed: [.27, .87, -.39, .051], ink: '#152f5e', ground: '#ece9df',
+      needle: '#e82d18', trip: 'drums' },
+    mirror: [.061, 1.242, -.332], roof: [.024, 1.292, -.231], width: .178, outlets: .51, head: 1.066,
+    post: [[.491, 1.202, -.174], [.634, .897, -.574]], card: [.652, .882],
+    board(c) {
+      // Drop the rear hoop under the low crown. Carry the padding down at the same slope as the rail.
+      for (const { position } of c.p.node('cage').parts) for (let i = 0; i < position.length; i += 3) {
+        const t = clamp((position[i + 2] + .174) / .737) * clamp((position[i + 1] - 1) / .195);
+        position[i] *= 1 - .077 * t;
+        position[i + 1] -= .08 * t;
+      }
+      // Two arches in the padded brow, a thin strip of body colour right across the car.
+      const line: V[] = [[-.625, .861, -.493], [.133, .861, -.493], [.196, .88, -.461]];
+      for (const x of [.27, .397]) for (const a of steps(c.p.count(6, 2, 2), -.99, .99))
+        line.push([x + .074 * sin(a), .864 + .074 * cos(a), -.436]);
+      line.push([.475, .88, -.461], [.525, .858, -.49], [.626, .858, -.49]);
+      c.shelf(line, .46, 'pad', 'side', .03);
+      c.clock('rpm'); c.clock('speed');
+    },
+    details(c) {
+      const { p, d } = c;
+      c.pad([.026, .816, -.477], [.323, .089, .061], 'fascia', .012, true);
+      c.trip([-.019, .824, -.423], .138, 'side');
+      for (const x of [.093, .147]) c.knob([x, .824, -.444], .017, 2);
+      for (const x of [-.245, .539]) {
+        c.pad([x, .813, -.481], [.214, .069, .035], 'fascia', .011);
+        c.pad([x, .846, -.46], [.214, .005, .009], 6);
+      }
+      for (const x of [.205, .333, .461]) c.knob([x, .806, -.421], .011, 0);
+      const jet: V = [.537, .825, -.437], axis: V = [-.28, .36, 1];
+      p.lathe('interior', 'interior', jet, axis, [[-.056, .04], [.005, .04], [.007, .035]], 22, hide(4));
+      p.lathe('interior', 'interior', jet, axis, [[0, .036], [0, .001]], 22, hide(0));
+      for (const h of [-.018, -.006, .006, .018])
+        p.lathe('interior', 'interior', plus(jet, [0, h, .006 - h * .36]), [1, 0, .28], [[-.032, .002], [.032, .002]], 6, hide(4));
+      // A scraper for the first morning frost. The broad edge has a rubber lip.
+      const tool = 'wobble_scraper', hook = plus(d.mirror, [-.041, -.026, 0]);
+      p.node(tool, hook);
+      for (const s of sides) p.lathe(tool, 'interior', hook, [.12 * s, -1, 0], [[0, .0013], [.036, .0013]], 5, hide('edge'));
+      const at = (x: number, y: number): V => plus(hook, [x + .16 * y, -y + .16 * x, .3 * x]);
+      p.lathe(tool, 'interior', at(0, .03), [.16, -1, 0], [[0, .007], [.007, .01], [.042, .008], [.05, .011]], 9, hide(3));
+      for (const s of sides) p.skin(tool, 'interior', [-1, 1], 1, (u, v) =>
+        plus(at(u * (.011 + .025 * v), .075 + .031 * v), Z, s * .002), mul(Z, s), hide(7));
+      p.lathe(tool, 'interior', at(0, .106), [1, .16, .3], [[-.039, .0035], [.039, .0035]], 6, hide(6));
+    },
+  },
   id: 'givre', nose: -1.876, tail: 1.974, inset: .217, screen: -.726, brow: -.224, peak: .598, heel: 1.311,
   waist: z => .677 + .051 * swell((z - 1.13) / .548) + .047 * swell((z + 1.06) / .432)
     - .352 * max(0, -z - 1.114) ** 2 - .442 * max(0, z - 1.37) ** 2,
