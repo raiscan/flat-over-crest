@@ -94,8 +94,7 @@ export class World implements WorldView {
         }
       } catch (e) { this.atlas = null; console.warn('Cannot show the map', e); }
     }
-    this.hall.shop(scene.dealer, this.settings?.quality === 'low');
-    this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
+    this.hall.show(scene, this.settings?.quality === 'low', () => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
       // While the selected model is travelling, its maker’s sign is in the window. Never show a different car under its ticket.
       const car = scene.car; if (scene.dealer && scene.dealer !== this.standing) scene.car = null;
       try { this.car.update(scene); } finally { scene.car = car; }
