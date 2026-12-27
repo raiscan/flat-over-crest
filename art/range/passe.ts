@@ -14,7 +14,7 @@ await make({
     wheel: { radius: .18, grip: .017, spokes: [16, 164, 228, 312], hub: .055, boss: [.174, .097] },
     clocks: { revs: [.269, .859, -.385, .048], speed: [.401, .859, -.385, .048], ink: '#8eaaff', ground: '#0e1324',
       needle: '#ff362a', trip: 'bars', counterInk: '#ff5a43', gauges: ['fuel', 'water'] },
-    mirror: [.053, 1.229, -.39], roof: [.021, 1.298, -.254], width: .231, card: [.731, .797], outlets: .43,
+    mirror: [.053, 1.204, -.39], roof: [.021, 1.298, -.254], width: .231, pull: true, card: [.763, .797], outlets: .43,
     board(c) {
       // Two shallow arches, one length of walnut below them.
       const line = steps(c.p.count(34, 14, 8), -.737, .737).map((x): V => {
@@ -31,7 +31,7 @@ await make({
         c.vent([.344 + s * .215, .838, -.415], .102, .073, 6);
       }
       for (const y of [.813, .777]) c.pad([0, y, -.402], [1.4, .004, .01], 'edge');
-      c.trip([-.06, .831, -.382], .138, 0);
+      c.trip([-.06, .843, -.387], .136, 0);
       c.pad([.053, .839, -.388], [.027, .028, .037], 1, .005, true);
       c.knob([.053, .795, -.373], .012, 0);
     },
