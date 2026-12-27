@@ -267,6 +267,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: .53, intake: .94, jitter: 61, roughness: .09, loadMs: 6, spoolMs: 86, mesh: 1.05, bass: .12,
     edge: .46, shrink: .33, whistle: [480, 2200, .054, 260, 740], valve: [1.07, 1570, .24], pops: [[.36, .034]], level: .76,
   },
+  hedgefund: {
+    ...vesper, runners: [.89, 1.02, .94, .82], transmission: [.96, 1.05, .94, 1.1],
+    pulseMs: 4.87, pressureScale: 1.19, riseMs: .186, decayMs: .94, reboundMs: 1.22, pipeMs: 2.89, shellMs: 1.34, pipeReflect: .325,
+    collectorDamping: .38, intake: 1.31, jitter: 46, roughness: .068, loadMs: 4, turbos: 0, mesh: 1.17, bass: .17,
+    pops: [[.65, .04], [.41, .099], [.23, .17]], shrink: .56, edge: .52, rasp: 1.18, howl: [684, 193, .68, .49], crack: .61, level: .78,
+  },
   // Three cylinders: every third beat is the odd one out, and a turbocharger no larger than an egg.
   turnip: {
     ...vesper, cylinders: 3, runners: [0.61, 0.74, 0.92], transmission: [0.84, 0.62, 0.69],

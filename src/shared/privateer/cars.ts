@@ -60,6 +60,7 @@ export const LINES: Record<PrivateCar, Line> = {
   boxroom: { years: [1985, 1990], price: 3600, dear: 0.94, kg: 1480, kw: 134, shift: 0.385, grade: 1, pod: 'lamp_pod', said: 'The boot key is the small one.' },
   cricket: { years: [2015, 2024], price: 7800, dear: 0.85, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },
   knucklebone: { years: [2021, 2025], price: 11200, list: 20700, dear: 0.95, kg: 615, kw: 63, shift: 0.31, grade: 0, unassisted: true, often: 0.6, last: FLOOR, pod: 'lamp_pod' },
+  hedgefund: { years: [2015, 2023], price: 14800, list: 28500, dear: 1.22, kg: 820, kw: 175, shift: .235, grade: 1, unassisted: true, often: .44, last: FLOOR, pod: 'lamp_pod' },
   turnip: { years: [1990, 1998], price: 1250, dear: 0.45, kg: 880, kw: 40, shift: 0.42, grade: 0, last: FLOOR, said: 'One owner. One field.' },
   ladybird: { years: [1970, 1979], price: 1650, dear: 0.5, kg: 985, kw: 37, shift: 0.45, grade: 0, airCooled: true, last: FLOOR, said: 'Starts by ear. You have to stand round the back.' },
   cabbage: { years: [1989, 1997], price: 1750, dear: 0.55, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },

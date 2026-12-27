@@ -87,6 +87,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** three quick chirps, and a fourth a little higher */
   cricket: { tune: [[0, 1661.2, 0.035], [0.06, 1661.2, 0.035], [0.12, 1661.2, 0.035], [0.2, 1864.7, 0.05]], chord: [1661.2, 1864.7], flare: 3800, ring: 2.2, soft: 1.35, attack: 0.003, scoop: 1, least: 0.26, level: 0.1 },
   knucklebone: { tune: [], chord: [542, 677], flare: 2980, ring: 2.3, soft: 1.22, attack: 0.004, scoop: 1, least: 0.1, level: 0.112 },
+  hedgefund: { tune: [[0, 463, .112]], chord: [463, 582], flare: 2520, ring: 2.45, soft: 1.23, attack: .005, scoop: .947, least: .09, level: .116 },
   /** the bell of a market stall, twice */
   turnip: { tune: [[0, 784, 0.07], [0.12, 1046.5, 0.12]], chord: [784, 1046.5], flare: 2700, ring: 4, soft: 1.3, attack: 0.003, scoop: 0.995, least: 0.24, level: 0.104 },
   /** round and friendly, a third that smiles */

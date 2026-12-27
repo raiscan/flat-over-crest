@@ -55,6 +55,7 @@ const carSound: Record<CarId, CarSound> = {
   boxroom: { cabinHz: 1330, cabinTail: .875, tail: 1.17, body: 1.139, outsideHz: 8310, lever: 1.23 },
   cricket: { cabinHz: 7000, cabinTail: 0.8, tail: 0.92, body: 1, outsideHz: 10500, free: true, ground: 1.15, lever: 1.35 },
   knucklebone: { cabinHz: 8400, cabinTail: 0.91, tail: 1, body: 0.98, outsideHz: 9800, free: true, ground: 1.22, lever: 1.24 },
+  hedgefund: { cabinHz: 9300, cabinTail: 1.12, tail: .97, body: .98, outsideHz: 9800, free: true, ground: 1.15, lever: 1.18 },
   turnip: { cabinHz: 2000, cabinTail: 0.68, tail: 0.96, body: 1.1, outsideHz: 8200, lever: 1.2 },
   ladybird: { cabinHz: 1700, cabinTail: 0.7, tail: 1, body: 1.04, outsideHz: 7800, free: true, lever: 1.02 },
   cabbage: { cabinHz: 1900, cabinTail: 0.8, tail: 1.05, body: 1.04, outsideHz: 7400, lever: 0.84 },

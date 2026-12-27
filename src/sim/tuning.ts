@@ -765,6 +765,24 @@ const changes: Record<CarId, Changes> = {
     driver: { throttleGain: .41 },
     real: { tyres: { loadSensitivity: .165 }, drive: { flywheel: .045 } },
   },
+  hedgefund: {
+    chassis: {
+      mass: 779, front: .396, cg: .566, belly: .276, yawInertia: 692, pitchInertia: 714, rollInertia: 331,
+      spring: 18100, compression: 1770, rebound: 3030, antiRollFront: 4420, antiRollRear: 3730, bump: .179, droop: .178,
+      bumpRate: 91500, highSpeed: 2.76, fastCompression: 7420, peakLoad: 34800, drag: .669, downforce: .089,
+    },
+    drive: {
+      idle: 1180, launch: 4100, resume: 7960, shiftUp: 7720, shiftDown: 4360, shiftTime: .086,
+      speeds: [42, 65, 96, 123, 151, 181, 214], torque: [59, 126, 197, 254, 304, 342, 337, 297, 266, 203],
+      turboShare: 0, revRise: 23400, revFall: 16400, engineBrake: 39, blip: 6230,
+      rearShare: 1, centreLock: 0, axleLock: 17, inertia: 2.38, brake: 12600, frontBias: .54, handbrake: 8420,
+      tc: [Infinity, .99, .91, .83], tcCut: 1.8,
+    },
+    tyres: { traction: 1.24, frontGrip: 1.005, rearGrip: 1.042 },
+    steering: { rate: 4.15, lock: .555, counter: [0, .53, .67, .78], yawHelp: [0, 4.65, 5.6, 6.85] },
+    driver: { throttleGain: .355, braking: .61 },
+    real: { tyres: { loadSensitivity: .145 }, drive: { flywheel: .089 } },
+  },
   // Three small cylinders under the seat, and all four wheels pull. The load wants to go straight on.
   turnip: {
     chassis: {

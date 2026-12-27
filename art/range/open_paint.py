@@ -50,6 +50,21 @@ def print_car(car, ribbon, roundel, lettering, m, pixel):
             for i in range(3):
                 x = .193 + i * .104
                 ribbon(lambda z, u: plan(z, side * u), [(-1.56, x), (-.4, x)], .064, 1 if i != 1 else 2)
+        if car == 'hedgefund':
+            for y, width, colour in [(.549, .158, 2), (.592, .033, 1)]:
+                ribbon(door, [(-.683, y + .15), (-.27, y), (.22, y), (.554, y + .11), (.71, y + .11)], width, colour)
+            roundel('door_' + name, door(0, .481), .204 * .14, .216 * .14)
+            lettering(door(.303, .494), 'TWIGG', 60, cream, rim=4, outside=navy)
+            lettering(door(-.292, .488), 'THORN', 47, cream, rim=3, outside=navy)
+            for f in [-1, 1]:
+                for a, b, ink in [(.08, .164, 2), (.164, .193, 1), (.214, .248, 1)]:
+                    lo, hi = sorted([.5 + f * a, .5 + f * b])
+                    m.rectangle([pixel((lo, .757 + side * .217 - .017)), pixel((hi, .757 + side * .217 + .017))], fill=ink)
+            ribbon(lambda z, u: plan(z, side * u), [(-1.67, .198), (-1.06, .21), (-.45, .469)], .153, 2)
+            ribbon(lambda z, u: plan(z, side * u), [(-1.67, .224), (-1.06, .236), (-.45, .495)], .035, 1)
+    if car == 'hedgefund':
+        roundel('bonnet', plan(-1.135, 0), .204 * .223, .209 * .223, 1.570796)
+        lettering(plan(-.702, 0), 'B R A M B L E', 85, cream, turn=rotate, rim=4, outside=navy)
     if car == 'brolly':
         roundel('bonnet', plan(-1.003, 0), .204 * .221, .209 * .221, 1.570796)
         lettering(plan(-.639, 0), 'PROMENADE', 76, cream, turn=rotate, rim=5, outside=navy)
