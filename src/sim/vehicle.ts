@@ -405,7 +405,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { feel = feelOf(tuning,aids); },
+    setAids(aids) { feel = feelOf(tuning,aids); antics?.aids?.(aids); },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     mass: b.mass,
