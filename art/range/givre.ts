@@ -30,11 +30,11 @@ await new Drop({
       pad: '#181d27', fascia: '#185eae', edge: '#e9ba65', roof: '#455674', seat: '#2973cf', side: '#172f50',
       rim: '#884925', glove: '#f2e3ba', stitch: '#f4b044', suit: '#2152a5', belt: '#f7ae2c',
     },
-    wheel: { radius: .178, grip: .013, spokes: [-9, 189, 270], hub: .041, metal: true, depth: -.219 },
+    wheel: { radius: .178, grip: .013, spokes: [-9, 189, 270], hub: .041, metal: true, depth: -.212 },
     clocks: { revs: [.397, .87, -.39, .051], speed: [.27, .87, -.39, .051], ink: '#152f5e', ground: '#ece9df',
       needle: '#e82d18', trip: 'drums' },
     mirror: [.061, 1.242, -.332], roof: [.024, 1.292, -.231], width: .178, outlets: .51, head: 1.066,
-    post: [[.491, 1.202, -.174], [.634, .897, -.574]], card: [.652, .882],
+    post: [[.491, 1.202, -.174], [.634, .897, -.574]], card: [.677, .882],
     board(c) {
       // Drop the rear hoop under the low crown. Carry the padding down at the same slope as the rail.
       for (const { position } of c.p.node('cage').parts) for (let i = 0; i < position.length; i += 3) {

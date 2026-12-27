@@ -136,7 +136,7 @@ test('a bonnet or a lid that springs open rises on every car: it neither sinks i
 });
 
 test('the whole mirror fits a 16:10 seat view and the new dash stays below the old brow', async () => {
-  for (const id of ['snowbun', 'tentpeg', 'bousculade', 'quickmarch'] as const) {
+  for (const id of ['snowbun', 'tentpeg', 'bousculade', 'quickmarch', 'rattlebag', 'givre', 'sbuffo', 'highc', 'pietrisco', 'soprabito'] as const) {
     const nodes = parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
     const cabin = nodes.find(n => n.name === 'interior')!;
     const spec = CAR_SPEC[id], [x, y, z] = spec.eye, down = (spec.gaze ?? 1.15) / 20, half = Math.tan(Math.PI / 6);
