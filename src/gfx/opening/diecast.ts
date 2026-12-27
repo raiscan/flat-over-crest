@@ -89,8 +89,15 @@ export interface Casting {
   solid: Mesh; glass?: Mesh; paint: Tex; inside?: Tex;
   pivots: Vec3[];
 }
-export function discard(g: Device, m: Casting) {
-  g.freeMesh(m.solid); if (m.glass) g.freeMesh(m.glass); g.freeTexture(m.paint); g.freeTexture(m.inside);
+/** The camera flies on during a delivery, so live there is one small step of it per picture. */
+export interface Pace {
+  /** Comes back with the next picture, the recorder's at once. Throws as soon as somebody has skipped. */
+  turn(): Promise<void>;
+  /** how much of a large sheet goes over in one step, 0 for all of it */
+  rows: number;
+}
+export function discard(g: Device, m: Partial<Casting>) {
+  g.freeMesh(m.solid); g.freeMesh(m.glass); g.freeTexture(m.paint); g.freeTexture(m.inside);
 }
 
 export type Sample = (t: number, prev: 0 | 1, pose: Pose[], at: Vec3[]) => boolean;
@@ -135,11 +142,25 @@ export function image(g: Device, b: ImageBitmap, colour = true) {
   const t = g.texture({ width:b.width,height:b.height,levels:0,filter:'mip',format:colour?'srgb8a':'rgba8',aniso:4 });
   g.upload(t,b); g.mips(t); b.close(); return t;
 }
+/** Firefox sends a 4096 sheet over in the background, Chrome stops the picture for it. The first one of the film
+ * goes in the dark before the lamp comes on, and its time decides about the others. The caller frees the texture. */
+async function sheet(g: Device, b: ImageBitmap, colour: boolean, pace: Pace, held: Tex[]) {
+  const t = g.texture({ width:b.width,height:b.height,levels:0,filter:'mip',format:colour?'srgb8a':'rgba8',aniso:4 });
+  held.push(t);
+  if (pace.rows) for (let y=0; y<b.height; y+=pace.rows) { g.strip(t,b,y,Math.min(pace.rows,b.height-y)); await pace.turn(); }
+  else {
+    const before = performance.now();
+    g.upload(t,b);
+    if (performance.now()-before > 6) pace.rows = 256;
+    await pace.turn();
+  }
+  g.mips(t); return t;
+}
 interface Plate { u:number; v:number; width:number; height:number; angle:number; color:Vec3 }
 const linear = (hex: string) => [1,3,5].map(i => (parseInt(hex.slice(i,i+2),16)/255)**2.2) as Vec3;
 
 /** Print once with the garage's own masks, numbers and paint shader. Only keep the small print. */
-function print(g: Device, id: CarId, number: number, side: number, mask: ImageBitmap, decals: ImageBitmap, digits: ImageBitmap, plates: Plate[]) {
+function print(g: Device, id: CarId, number: number, side: number, a: Tex, b: Tex, d: Tex, decals: ImageBitmap, plates: Plate[]) {
   const colours = CAR_SPEC[id].works, metal = +(CAR_SPEC[id].paint !== 'colours');
   const c = new OffscreenCanvas(128,128).getContext('2d',{willReadFrequently:true})!;
   c.drawImage(decals,0,0,128,128);
@@ -149,14 +170,13 @@ function print(g: Device, id: CarId, number: number, side: number, mask: ImageBi
     const flip = !opaque(q.u,q.v) && opaque(q.u,1-q.v);
     place.set([q.u,flip?1-q.v:q.v,q.width,q.height],i*4); ink.set([...q.color,flip?-q.angle:q.angle],i*4);
   });
-  const a = image(g,mask,false), b = image(g,decals), d = image(g,digits,false);
   const paint = g.texture({ width:side,height:side,format:'srgb8a',levels:0,filter:'mip',aniso:4 });
   const t = g.target([paint],null), p = paintProgram(g).use();
   g.setTarget(t); g.blend('none');
   p.t('uMask',a).t('uDecals',b).t('uDigits',d).t('uSkin',a).f('uWrapped',0).i('uOffs',0)
     .f('uA',...linear(colours.primary)).f('uB',...linear(colours.secondary)).f('uC',...linear(colours.accent))
     .f('uHas',1,1,1).v('uPlace',place).v('uInk',ink).i('uPlaces',plates.length).f('uNumber',number).f('uShine',metal,metal,metal);
-  g.full(p); g.freeTarget(t,false); g.mips(paint); g.freeTexture(a); g.freeTexture(b); g.freeTexture(d);
+  g.full(p); g.freeTarget(t,false); g.mips(paint);
   return paint;
 }
 
@@ -195,16 +215,26 @@ async function cabinPrint(path: string) {
   finally { src.close(); }
 }
 
-export async function diecast(g: Device, id: CarId, number: number, small: boolean, stop?: AbortSignal): Promise<Casting> {
+export async function diecast(g: Device, id: CarId, number: number, small: boolean, pace: Pace): Promise<Casting> {
   const dir = 'car/'+id+'/', tex = dir+'tex/';
   const [nodes,table,mask,decals,digits,plates,cabin] = await together([
     loadGLB(dir+(small?'car_lod2.glb':'car_lod1.glb')),fetchJSON<Record<string,Material>>(tex+'materials.json'),
     fetchImage(tex+'livery_mask.png'),fetchImage(tex+'livery_decals.webp'),fetchImage(tex+'digits.png'),
     fetchJSON<Plate[]>(tex+'number.json'),cabinPrint(tex+'interior_col.webp'),
   ],shut);
-  if (stop?.aborted) { mask.close(); decals.close(); digits.close(); cabin.close(); throw stop.reason; }
-  const pivots = moving.map((): Vec3 => [0,0,0]);
-  const paint = print(g,id,number,small?512:1024,mask,decals,digits,plates);
-  const inside = image(g,cabin);
-  return { solid:mould(g,nodes,table,pivots,false)!, glass:mould(g,nodes,table,pivots,true), paint, inside, pivots };
+  const m: Partial<Casting> = {}, held: Tex[] = [], pivots = moving.map((): Vec3 => [0,0,0]);
+  try {
+    await pace.turn();
+    const a = await sheet(g,mask,false,pace,held), b = await sheet(g,decals,true,pace,held);
+    const d = image(g,digits,false); held.push(d);
+    m.paint = print(g,id,number,small?512:1024,a,b,d,decals,plates);
+    await pace.turn();
+    m.inside = image(g,cabin);
+    await pace.turn();
+    m.solid = mould(g,nodes,table,pivots,false);
+    await pace.turn();
+    m.glass = mould(g,nodes,table,pivots,true);
+    return {...m,pivots} as Casting;
+  } catch (e) { discard(g,m); throw e; }
+  finally { [mask,decals,digits,cabin].forEach(shut); for (const t of held) g.freeTexture(t); }
 }
