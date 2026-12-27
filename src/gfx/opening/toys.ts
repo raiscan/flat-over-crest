@@ -1,5 +1,5 @@
 import { envelope } from './bulb.ts';
-import { animal, flock, last, ride } from './flock.ts';
+import { animal, flock, last, ride, sleigh } from './flock.ts';
 import type { Guest, Renderer } from '../renderer.ts';
 import type { Land } from './work.ts';
 import { Works } from './works.ts';
@@ -25,6 +25,12 @@ export class Toys {
       this.models.push(m);
       if (!only || only === 'lamp') put(m,last);
       for (const spot of sheep) put(m,ride(seat(spot[0],spot[1]),spot));
+    }
+    const harness = seat('noel','sleigh');
+    if (harness) {
+      const m = await animal(this.r.g,'reindeer',small);
+      this.models.push(m);
+      put(m,ride(harness,sleigh));
     }
     if (!only || only === 'village') {
       const m = await diecast(this.r.g,'pip',21,small);
