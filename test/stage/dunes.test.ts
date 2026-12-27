@@ -42,6 +42,14 @@ test('out in the open there is soft sand, and stones are solid far beyond 25 met
   for (let n = 0; n < 1200 && !events.some(e => e.type === 'impact' && e.kind >= 0); n++) { const [a, b, q, w] = c.quat, psi = Math.atan2(2 * (w * b + a * q), 1 - 2 * (a * a + b * b)), want = Math.atan2(-(x - c.pos[0]), -(z - c.pos[2])), off = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)); v.step(1 / 120, { steer: Math.max(-1, Math.min(1, -off * 3)), throttle: c.speed < 14 ? 1 : 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, events); }
   expect(events.some(e => e.type === 'impact' && e.kind >= 0)).toBe(true); expect(Math.hypot(c.pos[0] - x, c.pos[2] - z)).toBeGreaterThan(circles[i + 2]!);
 });
+test('nothing solid hides behind a crest: whoever comes sees it seventy metres before', () => {
+  const { circles } = stage.colliders, lorry = stage.props.find(p => p.type === 'lorry')!, things: [number, number, number, string][] = [[lorry.x, lorry.z, lorry.y + 1.8, 'the lorry']], hidden: string[] = [];
+  for (let i = 0; i < circles.length; i += 5) if (circles[i + 2]! > 0.55 && Math.abs(circles[i]!) < 60 && !(circles[i]! > 15 && circles[i + 1]! > -80 && circles[i + 1]! < 260)) things.push([circles[i]!, circles[i + 1]!, circles[i + 3]!, 'a stone']); // the hill in the fork is seen from anywhere
+  // a stone may stand in the shadow of a larger one: it is enough to see that something is there
+  const seen = ([x, z, top]: [number, number, number, string], side: number, back: number) => { const ex = x + side, ez = z + back, ey = ground.height(ex, ez) + 1.25; for (let q = 1; q < back - 2; q++) { const t = q / back; if (ground.height(ex + (x - ex) * t, ez + (z - ez) * t) > ey + (top - 0.15 - ey) * t) return false; } return true; };
+  expect(things.length).toBeGreaterThan(10); for (const t of things) for (const side of [-18, 0, 18]) if (!things.some(o => Math.hypot(o[0] - t[0], o[1] - t[1]) < 14 && seen(o, side, 70 + o[1] - t[1]))) hidden.push(`${t[3]} at x ${t[0].toFixed(0)}, n ${(-t[1]).toFixed(0)}, for somebody ${side} m beside it`);
+  expect(hidden).toEqual([]);
+});
 test('one fork of about half a kilometre, both ways lead home, nobody is fetched back and nobody pays for a joker', () => {
   const long = forked.at(-1)! - forked[0]!; expect(long).toBeGreaterThan(420); expect(long).toBeLessThan(600); expect(forked.length).toBeGreaterThan(long * 0.95);
   const apart = Math.max(...forked.map(i => Math.hypot(road.x[i]! - other.x[i]!, road.z[i]! - other.z[i]!))); expect(apart).toBeGreaterThan(50);

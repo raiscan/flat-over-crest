@@ -27,19 +27,21 @@ const DUNES: Dune[] = [
   dune(-775, 50, 1.2, 4.0, 95, 58, 0.16, 10), dune(-625, 0, 0.9, 1.5, 60, 48, -0.3), dune(-470, -52, 1.4, 5.2, 110, 60, -0.18, 12), dune(-300, 10, 1.0, 1.6, 60, 46, 0.25),
   dune(-120, 76, 1.5, 3.4, 100, 60, 0.1, 6), dune(60, 40, 0.8, 1.8, 62, 46, -0.2), dune(305, -52, 1.4, 5.0, 105, 58, -0.15, 10), dune(462, 0, 0.9, 1.6, 60, 46, 0.3), dune(615, 50, 1.6, 6.2, 125, 66, 0.14, 12), dune(850, 12, 2.2, 2.8, 90, 60, 0.05),
 ];
+/** where the track itself goes over a dune with a sharp edge, and everybody flies a little: n, half as long as the edge, how much higher */
+const CREST_1 = [-622, 24, 0.5] as const, CREST_2 = [853, 28, 0.5] as const;
 /** soft sand: x, n, half its length along the way, half its width */
 const SOFT: [x: number, n: number, long: number, wide: number][] = [
   [-8, -690, 36, 24], [36, -556, 32, 13], [-14, -388, 36, 24], [32, 225, 32, 15], [4, 392, 38, 23], [2, 714, 42, 27], [-30, 838, 38, 15], [44, 905, 30, 13],
 ];
-/** stones: x, n, how many, how far apart they lie */
-const STONES: [x: number, n: number, many: number, spread: number][] = [[17, -592, 7, 10], [36, -455, 5, 9], [-40, 500, 5, 9], [36, 522, 6, 11], [-34, 640, 5, 8], [30, 806, 6, 10]];
+/** stones: x, n, how many, how far apart they lie. Never close behind a crest, where somebody comes down: they lie on the side from which one comes, and are seen from afar */
+const STONES: [x: number, n: number, many: number, spread: number][] = [[20, -553, 6, 10], [38, -512, 5, 9], [-44, 520, 5, 9], [36, 532, 6, 11], [-34, 566, 5, 8], [30, 806, 6, 10]];
 /** tufts of hard grass, each on a little heap of sand: x, n, radius of the field */
 const GRASS: [x: number, n: number, r: number][] = [[48, -640, 24], [-46, -330, 26], [66, 90, 28], [36, 440, 22], [-52, 700, 30], [30, 800, 22], [70, -930, 30], [-50, -900, 26], [-60, 930, 30]];
 /** the hill between the two ways of the fork: x, n, half its length, half its width, how high */
 const ISLE = [43, -92, 150, 23, 10] as const;
 const FORK = { from: 0, to: 0 };
 /** the old lorry: x, n, which way it looks */
-const LORRY = [-16, 482, 0.5] as const;
+const LORRY = [-14, 512, 0.5] as const;
 /** a single tall rock, far ahead, to aim for */
 const THUMB = [-190, 2950] as const;
 
@@ -75,8 +77,8 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
     // little heaps under the grass
     const tuft = field(GRASS, x, n, 0.25 * M.at(x / 11, n / 11)); if (tuft > 0) h += 0.42 * tuft * smoothstep(0.12, 0.5, M.at(x / 3.6 + 50, n / 3.6));
     // at the edges of the floor the dunes rise and lead everybody back; behind them they go on, one row after the other, higher and higher
-    if (e > -32) {
-      const long = Math.abs(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 560)), ridge = 1 - saturate(long * 1.5); h += (11 + 5 * M.at(n / 130, x > 0 ? 3.3 : 8.8)) * smoothstep(-32, 64, e) + smoothstep(18, 150, e) * 15 * ridge * ridge + smoothstep(150, 700, e) * (22 * (1 - saturate(Math.abs(M.at(x / 310, n / 640 + 40)) * 2.2)) + 8);
+    if (e > -34) {
+      const long = Math.abs(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 560)), ridge = 1 - saturate(long * 1.5); h += (14 + 5 * M.at(n / 130, x > 0 ? 3.3 : 8.8)) * smoothstep(-34, 42, e) + smoothstep(18, 150, e) * 15 * ridge * ridge + smoothstep(150, 700, e) * (22 * (1 - saturate(Math.abs(M.at(x / 310, n / 640 + 40)) * 2.2)) + 8);
     }
     const far = Math.sqrt(x * x + n * n); if (far > 1700) {
       const tower = (a: number, b: number, wide: number, tall: number) => { const d = Math.sqrt((x - a) ** 2 + (n - b) ** 2) + 0.34 * wide * M.at(x / 75, n / 75); return 0.2 * tall * smoothstep(4.2 * wide, wide, d) + tall * (0.62 * smoothstep(1.28 * wide, 0.98 * wide, d) + 0.38 * smoothstep(0.86 * wide, 0.5 * wide, d)); };
@@ -133,7 +135,7 @@ export const dunes: Later = {
   roads: [{ id: 'dunes-1', name: 'Dust Run trial', look: 'dunes_low', seed: 27, length: LONG, difficulty: 0.3 }],
   looks: ['dunes_low'], names: [['First'], ['Dunes']], gap: ' ',
   sheer: 'exact', land, wood: () => 0,
-  drawn: { route: () => trail().route, half: () => 3.4, crests: () => [], splits: () => [Math.round(LONG / 3), Math.round(LONG * 2 / 3)], names: () => [[0, 'The dunes']], track: () => false, park: () => false },
+  drawn: { route: () => trail().route, half: () => 3.4, crests: () => trail() && [CREST_1, CREST_2].map(([n, half, high]): [number, number, number] => [trail().s[n - FROM]!, half, high]), splits: () => [Math.round(LONG / 3), Math.round(LONG * 2 / 3)], names: () => [[0, 'The dunes']], track: () => false, park: () => false },
   open: { plan: { get joker() { trail(); return { ...FORK, out: -1, ease: 80, half: 3.2 }; }, earth: Surface.Dirt, damp: 0 }, joker: short, wide: () => [BAND, BAND], soft, tufts },
   dress,
 };
