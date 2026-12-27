@@ -1,6 +1,22 @@
 # The opening
 
-The same table as the map, with the houses, woods and landmarks left for the clockmaker. The career still goes straight to its map.
+The same table as the map, with the houses, woods and landmarks left for the clockmaker. The career goes straight to its map until the owner turns on first visits.
+
+## At the club
+
+Choose **Play the opening** on the map by the diary. With an active grown-up career, `?opening` takes the same way in from the address bar. It leaves the save alone. A service stop takes precedence. Press any key or pad button, click or tap to drop straight back to the map. The same goes while the table is being built.
+
+`OPENING` in `src/game/opening.ts` is the single switch for first visits. It is off. With it on, a separate mark remembers the career's seed. Reduce Motion rules out an automatic visit and leaves the row available. Low quality and software rendering pass by the table. Medium uses the simpler castings and relief, a fixed depth of field and no dust or motion blur.
+
+The map, its settings and the WebGL context stay put. The page asks for `opening.js` on demand. Bun splits the common code out of the two entries, then the packer folds it into the game so the two scripts use the same renderer, file cache and paint programs, including on the double-click page. The only other new file is `audio/opening.mp3`. An active music bus supplies the clock and the player's mixer levels. Until a gesture unlocks sound, or with either master or music turned down to zero, the clock runs silently on page time.
+
+The sheep arrives with the table. The other figures come one at a time in the first 46 seconds, using six of the game's cars and four animals in all. A late car takes its place in the running picture. The recorder can seek anywhere and has all eighteen cars to hand. A skip stops the calls for the rest, releases the scenery, castings and dedicated programs, and discards any late reply from a shared fetch.
+
+## Testing a visit
+
+Run `bun tools/dev.ts --port 5307`, then `bun tools/check-opening.ts --port 5307 --out shots/visit` on the graphics card. After `bun tools/build.ts`, give the check `--url http://localhost:5307/dist/web/index.html` to play the hosted build, or a file URL for the offline page.
+
+The check uses fresh saves in a headless browser. It counts requests and live WebGL objects and compares buffer and texture bytes on the map before and after each play. It holds up the recording during one skip. For the later visits it moves the page's audio clock to each mark, including the last second. The optional pictures show a long card and the title on four screens. The browser is muted.
 
 ## Scale
 
@@ -66,7 +82,7 @@ bun tools/opening.ts --port 5307 --from 12 --to 24 --film shots/green.mp4 --size
 bun tools/opening.ts --cues shots/cues.json
 ```
 
-`--out` names a stem. Each JPEG has a sequence number and a second. The sheet gets the stem alone. Stills and the start of a film each get ten pictures of lead-in. A film counts frames and feeds them to ffmpeg as they finish. The optional sound file runs from black, including for an excerpt.
+`--out` names a stem. Each JPEG has a sequence number and a second. The sheet gets the stem alone. Stills and the start of a film each get ten pictures of lead-in. A film counts frames and feeds them to ffmpeg as they finish. The optional sound file runs from the first picture, including for an excerpt.
 
 `--work` takes a land from `score.ts` and counts seconds from its cue, including for `--from` and `--to`. One land, a fixed camera, neutral light and no cards. `--angle` and `--pitch` are degrees, measured from +Z towards +X and up from the table. `--aim x,y,z` and `--span` (picture height at the subject) take map units. Try `--work village --aim -1.42,.49,-.49 --angle 36 --pitch 18 --span 1`. `--low` builds the light model. `--title cones` changes the last plate. `--cast file.json` replaces the cards with an array of up to fourteen entries like this one.
 
@@ -74,7 +90,7 @@ bun tools/opening.ts --cues shots/cues.json
 [{ "from": 12, "to": 15, "name": "A sheep", "line": "as itself", "side": "right" }]
 ```
 
-For a complete cut, export `--cues`, run the [mixer](OPENING-MUSIC.md#put-it-back-together) with that file and give `--sound` its `opening.wav`. Repeat after moving the camera. The positions and distances in the mix follow the lens. The flight lasts 96 seconds, including the last four bars after the music stops. Nothing starts the film in the game yet.
+For a complete cut, export `--cues`, run the [mixer](OPENING-MUSIC.md#put-it-back-together) with that file and give `--sound` its `opening.wav`. Repeat after moving the camera. The positions and distances in the mix follow the lens. The flight lasts 96 seconds, including the last four bars after the music stops.
 
 ## Recording on a shared machine
 
@@ -83,5 +99,7 @@ Use a port of your own. Run the recorder through the queue, for instance
 ```sh
 AGENT_RUN_PRIORITY=background agent-run --cores 3 --mem 1856M --vram 768M --est 16s --label "foc opening: coast" -- bun tools/opening.ts --port 5307 --work coast --from 0 --to 3 --film shots/coast.mp4
 ```
+
+With the whole table, six stills at 1920 × 1080 took 8.6 seconds and peaked at 1.5 cores, 1.45 GiB of memory and 949 MiB of graphics memory. Running the visit check on the hosted game and then the offline game took 55 seconds in all, with peaks of 5.5 cores, 1.83 GiB of memory and 3 GiB of graphics memory.
 
 Measured with the first two works. Eighteen stills at 864 × 486 took 3.1 seconds, 1.2 GiB of memory and 473 MiB of graphics memory. Ten stills and three seconds of the lighthouse with sound at 1920 × 1080 and 60 fps took 12.8 seconds, 2.9 cores at peak, 1.56 GiB of memory and 414 MiB of graphics memory. These are recorder times, including JPEG and movie encoding. Check the queue's report as the table fills up.
