@@ -43,6 +43,7 @@ const carSound: Record<CarId, CarSound> = {
   foldaway: { cabinHz: 1420, cabinTail: .803, tail: 1.204, body: 1.07, outsideHz: 7380, lever: 1.22 },
   tentpeg: { cabinHz: 1580, cabinTail: .84, tail: 1.25, body: 1.219, outsideHz: 8880, free: true, lever: 1.19 },
   baram: { cabinHz: 1620, cabinTail: 0.71, tail: 0.98, body: 1.06, outsideHz: 5000, lever: 1.1 },
+  dressrehearsal: { cabinHz: 1800, cabinTail: .62, tail: .955, body: 1.04, outsideHz: 7450, free: true, ground: 1.31 },
   pip: { cabinHz: 1950, cabinTail: 0.62, tail: 0.98, body: 1.12, outsideHz: 8300, free: true, lever: 1.22 },
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },
   cattlegrid: { cabinHz: 1630, cabinTail: .735, tail: 1.018, body: .881, outsideHz: 8940, lever: 1.11 },

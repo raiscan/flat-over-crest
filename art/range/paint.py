@@ -152,6 +152,9 @@ if car.get('sport'):
     race(car['id'], ribbon, lettering, roundel)
 elif special:
     open_paint.print_car(car['id'], ribbon, roundel, lettering, m, pixel)
+elif electric:
+    import electric_paint
+    electric_paint.print_car(car['id'], ribbon, roundel, lettering)
 elif car is saloon:
     for side, name in [(1, 'right'), (-1, 'left')]:
         def door(z, y):

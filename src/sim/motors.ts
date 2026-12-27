@@ -15,6 +15,9 @@ export class Motors extends Powertrain {
   /** Mechanical power at the driven wheels. The other power figure is pedal feel, including at rest. */
   kw = 0;
   private torqueNow = 0;
+  private reserve = 1;
+  private step = 0;
+  private notch = 0;
   private back = 0; // how long somebody has been asking for reverse
   private readonly ratio: number;
   private readonly most: number; // the greatest power in the table, Nm x rpm
@@ -26,7 +29,7 @@ export class Motors extends Powertrain {
     this.most = most;
   }
 
-  override reset() { super.reset(); this.kw = this.torqueNow = this.back = 0; }
+  override reset() { super.reset(); this.reserve = 1; this.step = this.notch = 0; this.kw = this.torqueNow = this.back = 0; }
 
   override update(car: VehicleState, held: boolean, pedal: number, brake: number,
                   _request: number, throttleCut: number, _events: SimEvent[]) {
@@ -49,6 +52,28 @@ export class Motors extends Powertrain {
     const turning = lerp(front,rear,d.rearShare*(1-car.handbrake)), rpm = Math.abs(turning)*this.ratio*rpmPerRad;
     car.rpm = held ? 0 : Math.min(rpm,d.limit);
     const at = Math.min(rpm/1000,d.torque.length-1.001), i = Math.floor(at); let there = lerp(d.torque[i],d.torque[i+1],at-i);
+    if (m.surge) {
+      // The plate quotes peak output. After the short boost both the current and the power are lower.
+      const s = m.surge;
+      const high = !held && way > 0 && pedal > .95 && this.reserve > 0;
+      if (high) this.reserve = Math.max(0,this.reserve-dt/s.seconds);
+      else if (pedal < .6) this.reserve = Math.min(1,this.reserve+dt/s.recovery);
+      if (!high) there = Math.min(there*s.torque,this.most*s.power/Math.max(1,rpm));
+    }
+    if (m.steps && way > 0 && !held) {
+      // Seven short torque cuts with hysteresis. Never change the reduction or the motor speed.
+      const interval = m.steps < 0 ? 7 : 8.5;
+      if (this.step < 7 && speed > (this.step+1)*interval) {
+        this.step++;
+        if (pedal > .26) this.notch = .104;
+      }
+      if (this.step && speed < this.step*interval-2.4) this.step--;
+      if (this.notch > 0) {
+        car.shifting = true;
+        there *= 1-.81*saturate(Math.min(.104-this.notch,this.notch)/.026);
+        this.notch -= dt;
+      }
+    }
     if (m.governed && way > 0) there *= saturate((d.speeds[6]-3.6*speed)/.9);
     const restrict = (d as Drive).restrict;
     if (restrict) there = Math.min(there,restrict*rpmPerRad/Math.max(1,rpm));

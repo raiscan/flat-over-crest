@@ -78,6 +78,8 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
     const figure = () => {
       const { drive: d, chassis: b } = tuned(m);
       switch (k) {
+        case 'split': return Math.round(100*d.rearShare)+'% at the back';
+        case 'steps': return n ? 'Seven changes under power' : 'Single reduction';
         case 'boost': return n === 1 ? '19% more rise' : n === -1 ? '19% less rise' : 'As supplied';
         case 'map': return n < 0 ? 'Gentler pedal, less power' : n ? 'Quicker pedal' : 'As supplied';
         case 'height': return Math.round(n*25)+' mm from standard';

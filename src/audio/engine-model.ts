@@ -210,6 +210,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.53, intake: 0.5, jitter: 66, roughness: 0.12, loadMs: 7, spoolMs: 45, mesh: 1.75, bass: 0.03,
     valve: [0.9, 2200, 0.14], pops: [[0.55, 0.02], [0.4, 0.09], [0.3, 0.15]], crack: 0.8, edge: 0.45, shrink: 0.499, lean: 0.801, rasp: 1.2, motor: 0.03, howl: [350, 20, 0.641, 0.3], level: 1,
   },
+  dressrehearsal: {
+    ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
+      growl: [3, 6, 12, .36], mesh: [12, .13], whine: [22, .033], sing: [6, 11, .19], rush: .246, shove: .56,
+      hum: [186 / .972, 277 / .972, .027], front: .81, level: .78,
+    },
+  },
   // Four small cylinders, none like its neighbour, and a thin pipe with a hole in it: it rattles, never runs quite round, and coughs when the foot comes off.
   pip: {
     ...vesper, runners: [1.08, 1.51, 0.921, 0.613], transmission: [1.35, 0.65, 0.65, 0.65],
@@ -291,17 +297,18 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
     pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
   },
+  brolly: {
+    ...vesper, runners: [.92, 1.67, 1.61, .94], transmission: [1.23, .79, .81, 1.24],
+    pulseMs: 5.8, pressureScale: .96, riseMs: .33, decayMs: 1.18, reboundMs: 1.08, pipeMs: 3.6, shellMs: 1.83, pipeReflect: .24,
+    collectorDamping: .58, intake: 1.13, jitter: 113, roughness: .14, loadMs: 8, turbos: 0, mesh: 1.54, bass: .07,
+    pops: [[.36, .043], [.27, .14]], shrink: .39, edge: .34, rasp: 1.07, howl: [397, 45, .52, .24], rattle: .87, level: .77,
+  },
   // An early whistle, short pipes and a sharp crack when the small turbine slows.
   shortcrust: {
     ...vesper, runners: [1.386, 1.25, 1.327, 1.452], transmission: [.918, .767, 1.13, 1.142],
     pulseMs: 4.34, pressureScale: 1.099, riseMs: .153, decayMs: .39, reboundMs: 1.68, pipeMs: 3.72, shellMs: 1.935,
     pipeReflect: .366, collectorDamping: .515, intake: .657, jitter: 77, roughness: .108, loadMs: 6, mesh: 1.01, bass: .08, edge: .65,
     whistle: [553, 2880, .034, 176, 492], valve: [1.68, 2350, .296], spoolMs: 38, pops: [[.42, .058], [.31, .118]], bang: .53, level: .873,
-  },  brolly: {
-    ...vesper, runners: [.92, 1.67, 1.61, .94], transmission: [1.23, .79, .81, 1.24],
-    pulseMs: 5.8, pressureScale: .96, riseMs: .33, decayMs: 1.18, reboundMs: 1.08, pipeMs: 3.6, shellMs: 1.83, pipeReflect: .24,
-    collectorDamping: .58, intake: 1.13, jitter: 113, roughness: .14, loadMs: 8, turbos: 0, mesh: 1.54, bass: .07,
-    pops: [[.36, .043], [.27, .14]], shrink: .39, edge: .34, rasp: 1.07, howl: [397, 45, .52, .24], rattle: .87, level: .77,
   },
   // A short manifold feeding one turbine. A little whistle through the bulkhead and a hollow bark on the overrun.
   blur: {
