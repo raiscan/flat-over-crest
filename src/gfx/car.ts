@@ -56,6 +56,11 @@ class Rig {
     });
     this.fresh = false;
   }
+  /** Take a copy before the next picture changes it. */
+  still(i: number) {
+    const o = 20*i, d = this.data;
+    return d[o+7] ? { rotation: [d[o],d[o+1],d[o+2],d[o+3]] as Quat, translation: [d[o+4],d[o+5],d[o+6]] as V } : null;
+  }
   /** last picture's turn of a part, overwritten: for wheels, whose own spinning is blurred separately */
   before(i: number, q: Quat) { const o = i * 20 + 8; this.data.set(q, o); }
   send() { this.r.g.upload(this.table, this.data); }
@@ -444,6 +449,15 @@ export class Car implements Drawable {
   }
   private moveDrops(c: VeilContext) {
     const m = this.model; if (!m || !this.shown || !this.inside || this.dirt[3] < 0.02) return; const p = this.dropsP.use(); c.bind(p); this.bindBody(p, m, this.rig, this.r.view.pos, false); this.pane(p, m); c.g.draw(m.lods[Math.min(1, this.lodMain)].glass);
+  }
+  /** One fitting, using the very poses sent to the card. That includes the wheels, a horse if there is one, and anybody who stays on board. */
+  underSheet() {
+    this.shown = false;
+    const m = this.model!;
+    return m.panels.flatMap(n => {
+      const part = this.rig.still(m.index.get(n.name) ?? 0);
+      return part && n.parts.length ? [{ ...part, parts: n.parts }] : [];
+    });
   }
   /** pose for everything that asks where the car is: ray tracing, shade under the car, lamps */
   get glow(): ArrayLike<number> { return this.lampGlow; }
