@@ -12,7 +12,7 @@ function outfit() {
   const car = vehicleState(), act = actOf('sidekick')!;
   const m: Moment = { car, events:[], dt:1/60, time:0, push:[0,0,0], parked:false, inside:false };
   car.speed = 19; car.s = 101;
-  return { m, car, update: () => act.update(m), part: (n: string) => act.pose(n,[0,0,0,1],[0,0,0]) };
+  return { m, car, act, update: () => act.update(m), part: (n: string) => act.pose(n,[0,0,0,1],[0,0,0]) };
 }
 
 test('both riders can reach the bars and the edges of the notes at either lock and over either wheel', () => {
@@ -44,8 +44,21 @@ test('a replay can start half way through a vault, a swap or a loose page', () =
   for (const name of ['crew_reader_head','crew_rider_head','board','silk','woolly']) expect(part(name)).toBeNull();
 });
 
+test('a page catches on the passenger, even after a swap, and soon blows free', () => {
+  const {m,car,part,update} = outfit();
+  for (const change of [0,-1]) for (const inside of [false,true]) {
+    car.shed = [1,0,change,0]; m.inside = inside; car.s = 200; update();
+    const head = part(change ? 'crew_rider_head' : 'crew_reader_head')!;
+    expect(gap(part('leaf')!.at,offset(head,[0,.016,-.18]))).toBeLessThan(.05);
+    car.s += 14; update();
+    expect(gap(part('leaf')!.at,head.at)).toBeGreaterThan(.5);
+    car.s += 20; update(); expect(part('leaf')).toBeNull();
+  }
+});
+
 test('the front hub and rim share an axle and a fork throughout its travel', async () => {
-  const {car,update,part} = outfit();
+  const {act,car,update,part} = outfit();
+  const lamp = (await Bun.file('assets/car/sidekick/car.json').json()).lamps.head[0] as Vec3;
   for (const suffix of ['', '_lod1', '_lod2']) {
     const nodes = parseGLB(await Bun.file('assets/car/sidekick/car'+suffix+'.glb').arrayBuffer());
     const names = nodes.map(n => n.name), first = names.indexOf('wheel_FL');
@@ -56,6 +69,8 @@ test('the front hub and rim share an axle and a fork throughout its travel', asy
   for (const steer of [-.47,0,.47]) for (const travel of [-.09,0,.1]) {
     Object.assign(car.wheels[1],{ steer, travel, spin:21 }); update();
     expect(part('wheel_FL')).toEqual(part('wheel_FR'));
+    expect(act.headlamp!.turn).toBeCloseTo(steer,3);
+    if (!steer) expect(gap(lamp,act.headlamp!.at)).toBeLessThan(.001);
     const yoke = offset(part('caliper_FR')!,[0,.622-travel,(.622-travel)*.247/.622]);
     expect(gap(yoke,part('bars')!.at)).toBeLessThan(.001);
   }

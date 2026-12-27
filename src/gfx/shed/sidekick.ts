@@ -24,8 +24,8 @@ function offset(out: Vec3, p: Place, x: number, y: number, z: number) {
 }
 
 function scarf(p: Place, chest: Place, wind: number, beat: number) {
-  offset(p.at,chest,0,.508,.092);
-  rotate(p.q,.16*sin(beat*.72),1.24-wind*(1.32+.22*sin(beat)),.3*cos(beat));
+  offset(p.at,chest,0,.508,.112);
+  rotate(p.q,.16*sin(beat*.72),.91-wind*(.99+.22*sin(beat)),.3*cos(beat));
 }
 
 export function act(): Act {
@@ -43,6 +43,8 @@ export function act(): Act {
       const changed = h < -.5, jump = Math.max(0,h,-1-h), across = saturate(-h);
       const fast = push < 0, k = Math.abs(push), out = k > 0 && k < 1 && (a?.[0] ?? 1) < .55;
       const wind = saturate(Math.abs(car.speed)/16), beat = car.s*.63;
+      const sheet = Math.floor((car.s+5)/96), d = car.s-sheet*96, delay = sheet%4 === 2 ? 17 : 0;
+      const stuck = delay ? smoothstep(-1,2,d)-smoothstep(delay,delay+4,d) : 0;
       driver = changed ? reader : rider;
       const passenger = changed ? rider : reader;
       // The stanchions slide along the steering axis. Both halves of the hub, the bars and the clocks turn about it.
@@ -121,7 +123,9 @@ export function act(): Act {
       if (!changing && !out) {
         passenger.seated(x,y,z);
         passenger.bank = 1.09*left-.934*right; passenger.lean = .044+.23*right;
-        passenger.twist = -.46*right; passenger.nod = .384-.321*reach; passenger.look = .34*left-.42*right;
+        const shake = stuck*(smoothstep(2,6,d)-smoothstep(15,18,d));
+        passenger.twist = -.46*right; passenger.nod = .384-.321*reach-shake*(.49+.176*sin(2.41*d));
+        passenger.look = .34*left-.42*right-shake*(1.36+.32*sin(1.75*d));
         for (let s = -1; s <= 1; s += 2) {
           passenger.foot(s,chair+s*.115+.237*right,.297+.18*reach+.118*jump,-.611+.458*left+.703*right);
           offset(hand,board,s*.126,0,0);
@@ -134,12 +138,22 @@ export function act(): Act {
         scarf(woolly,reader.pose('crew_reader_chest')!,wind,beat+.9);
       }
       // A sheet starts to lift before the distance mark, then peels off and flutters past the camera.
-      const sheet = Math.floor((car.s+5)/96), d = car.s-sheet*96;
-      flying = sheet > 0 && d < 18;
+      flying = !parked && sheet > 0 && d < delay+18;
       if (flying) {
-        const t = Math.max(0,d)/18, lift = smoothstep(-5,0,d), s = inside || sheet%2 ? -1 : 1;
+        const t = Math.max(0,d-delay)/18, lift = smoothstep(-5,0,d), s = inside || sheet%2 ? -1 : 1;
         set(leaf.at,bx+s*t*(1.51+.39*sin(d)),by+.22*lift+1.22*sin(t*3.42),bz+.06*lift+t*t*8.4);
         rotate(leaf.q,twist+s*t*9,bow+.85*lift+sin(d)*t*2,bank+s*t*6);
+        // Every fourth sheet takes a detour by way of the passenger's goggles.
+        if (stuck && !changing) {
+          const head = passenger.pose(changed ? 'crew_rider_head' : 'crew_reader_head')!;
+          offset(hand,head,0,.021,-.223);
+          for (let i=0; i<3; i++) leaf.at[i] = lerp(leaf.at[i],hand[i],stuck);
+          const q = leaf.q, h = head.q;
+          const sign = q[0]*h[0]+q[1]*h[1]+q[2]*h[2]+q[3]*h[3] < 0 ? -1 : 1;
+          for (let i=0; i<4; i++) q[i] = lerp(q[i],sign*h[i],stuck);
+          const inv = 1/Math.hypot(q[0],q[1],q[2],q[3]);
+          for (let i=0; i<4; i++) q[i] *= inv;
+        }
       }
     },
     pose(name) {
