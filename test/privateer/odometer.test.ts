@@ -24,6 +24,12 @@ test('an old save, a short test, two retirements and a reload after each, all on
   expect(mileage(book.motors[1])).toBe('81,245 miles');
 });
 
+test('the log book keeps counting after a million miles', () => {
+  const m = readMotor({ id: 'cabbage', miles: 1000000 })!;
+  recordDrive(m, MILE + 43);
+  expect(travelled(readMotor(m)!)).toBeCloseTo(1000001 * MILE + 43, 5);
+});
+
 test('a tractor can work without going anywhere, and old clocks cannot smuggle in extra miles', () => {
   const m = readMotor({ id: 'bull', miles: 46290, partMile: -8, running: Infinity })!;
   expect(travelled(m)).toBe(46290 * MILE);
