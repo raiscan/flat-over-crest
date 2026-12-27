@@ -49,7 +49,7 @@ export class PrivateerScreen implements Screen {
     if (tab === 'desk') tab = 'map'; // old ways home
     this.hand = null; this.sign.replaceChildren();
     const old = this.made[this.tab]; if (old instanceof PaperPage) old.leave(); this.tab = tab; this.waits = tab === 'line' || (this.waits && (tab === 'garage' || tab === 'parts' || tab === 'tuner' || tab === 'setup')); const page = this.page; table.page = page instanceof MapPage ? page : undefined; this.holder.replaceChildren(page.el); this.el.dataset.tab = tab; toggle(this.el, 'alone', this.alone); this.tabs.forEach((b, i) => toggle(b, 'on', names[i] === tab));
-    if (tab !== 'paper') this.sh.show(null); page.enter(row); this.changed();
+    if (tab !== 'dealer' && (tab !== 'paper' || old instanceof DealerPage)) this.sh.show(null); page.enter(row); this.changed();
   }
   private changed(): void {
     const { book } = this.sh; this.money.textContent = pounds(book.money); this.week.textContent = `Week ${book.week}`; if (!this.made[this.tab]) return;
@@ -67,7 +67,7 @@ export class PrivateerScreen implements Screen {
     if (!p.some(x => x.nav === 'back')) p.push({ nav: 'back', label: this.tab === 'map' ? 'Menu' : this.tab === 'line' ? 'Calendar' : this.tab === 'shelf' ? 'Cups' : this.waits ? 'Start line' : 'Map' });
     this.prompts.set(p);
   }
-  enter(): void { const e = this.sh.book.event; this.show(e?.service ? 'service' : 'map', 'next'); }
+  enter(): void { const e = this.sh.book.event, dealer = this.made.dealer; this.show(e?.service ? 'service' : dealer instanceof DealerPage && dealer.out ? 'dealer' : 'map', 'next'); }
   leave(): void { table.page = undefined; const p = this.made.paper; if (p instanceof PaperPage) p.leave(); }
   refresh(): void { this.changed(); }
   /** nothing here is for somebody who is still learning to read, and half a sentence would be odd */ says(): string[] { return []; }
