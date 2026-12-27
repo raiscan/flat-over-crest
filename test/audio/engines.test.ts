@@ -50,8 +50,8 @@ describe('every engine sounds like its layout', () => {
   });
 
   test('six cylinders: three beats a turn, and one and a half because the banks breathe differently', () => {
-    for (const rpm of [3000, 5000, 7000, 8500]) {
-      const heard = orders('lama', rpm, 1);
+    for (const [id, limit] of [['lama', 8500], ['tentpeg', 7500]] as const) for (const rpm of [3000, 5000, 7000, limit]) {
+      const heard = orders(id, rpm, 1);
       expect(Math.max(at(heard, 3), at(heard, 6)), `${rpm}`).toBeGreaterThan(-1);
       expect(at(heard, 1.5), `${rpm}`).toBeGreaterThan(-16); expect(between(heard, 1.5), `${rpm}`).toBeLessThan(-14);
     }

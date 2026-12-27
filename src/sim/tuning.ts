@@ -405,6 +405,26 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 3600, shiftUp: 7050, shiftDown: 4700, speeds: [46, 58, 75, 96, 122, 154, 194], torque: [120, 200, 360, 510, 500, 425, 340, 230, 120], boostFull: 2500, spool: 7.5, rearShare: .5, flywheel: .1 },
     },
   },
+  // Five ratios in high range, both axles pulling. The short wheelbase and long travel make it pitch over a crest.
+  tentpeg: {
+    chassis: {
+      mass: 1865, front: .534, cg: .687, belly: .254, yawInertia: 2380, pitchInertia: 2250, rollInertia: 1060,
+      spring: 43400, compression: 3790, rebound: 5840, antiRollFront: 14400, antiRollRear: 11150, droop: .187, bump: .183,
+      bumpRate: 213000, highSpeed: 2, fastCompression: 14800, peakLoad: 71500, drag: .827, downforce: .207,
+    },
+    drive: {
+      idle: 995, launch: 3660, resume: 7250, shiftUp: 7140, shiftDown: 3730, shiftTime: .148,
+      speeds: [46, 66, 102, 137, 171, 213], torque: [146, 225, 295, 347, 396, 417, 398, 351, 280],
+      turboShare: 0, engineBrake: 64, blip: 4930,
+      rearShare: .5, centreLock: 27, axleLock: 21, inertia: 4.34, brake: 26400, frontBias: .581, handbrake: 16900,
+    },
+    tyres: { traction: 1.119, frontGrip: 1.035, rearGrip: 1.062 },
+    steering: { rate: 3.36, lock: .601 }, driver: { throttleGain: .403, braking: .56, brakePreview: .39 },
+    real: {
+      chassis: { front: .548 }, tyres: { loadSensitivity: .18, frontGrip: 1.049, rearGrip: 1.064 },
+      drive: { torque: [133, 208, 283, 324, 377, 401, 383, 339, 255], flywheel: .202 },
+    },
+  },
   // Thirty years younger than the others: long springs, big wings, an electric motor that fills every hole in the torque.
   baram: {
     chassis: {

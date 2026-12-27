@@ -38,6 +38,7 @@ const carSound: Record<CarId, CarSound> = {
   fubuki: { cabinHz: 1060, cabinTail: 0.69, tail: 1.07, body: 0.96, outsideHz: 8200, lever: 0.97 },
   treeline: { cabinHz: 1480, cabinTail: .86, tail: 1.2, body: 1.19, outsideHz: 8570, lever: 1.13 },
   oni: { cabinHz: 1310, cabinTail: 0.7, tail: 1.03, body: 0.98, outsideHz: 5400 },
+  tentpeg: { cabinHz: 1580, cabinTail: .84, tail: 1.25, body: 1.219, outsideHz: 8880, free: true, lever: 1.19 },
   baram: { cabinHz: 1620, cabinTail: 0.71, tail: 0.98, body: 1.06, outsideHz: 5000, lever: 1.1 },
   pip: { cabinHz: 1950, cabinTail: 0.62, tail: 0.98, body: 1.12, outsideHz: 8300, free: true, lever: 1.22 },
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },

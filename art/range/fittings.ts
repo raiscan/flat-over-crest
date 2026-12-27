@@ -3,8 +3,8 @@ import { Press, type V, type UV, X, Z, mul, plus } from './press.ts';
 
 const { sin, cos, PI } = Math, sides = [-1, 1], black = 'trim', dark = 'metal_dark', bright = 'metal_bright';
 export function running(p: Press, axle: number, track = .745, radius = .3, width = .1, spokes = 8, lift = 0,
-  rim: { vane?: number; dish?: number } = {}) {
-  p.box('underbody', 'underbody', [0, .291 + lift, .05], [1.04, .222, 3.78]);
+  rim: { vane?: number; dish?: number; floor?: number } = {}) {
+  p.box('underbody', 'underbody', [0, .291 + lift, .05], [1.04, .222, rim.floor ?? 3.78]);
   p.box('underbody', 'underbody', [0, .273 + lift, .03], [1.466, .17, 1.477]);
   p.box('guard', dark, [0, .174 + lift, -1.26], [.851, .025, 1.072]);
   for (const f of sides) {
