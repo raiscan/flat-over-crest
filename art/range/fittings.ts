@@ -50,7 +50,7 @@ export function running(p: Press, axle: number, track = .745, radius = .3, width
 }
 
 export async function cockpit(p: Press, suffix: string, lift = 0) {
-  const outside = new Set(p.nodes.keys());
+  const outside = new Map([...p.nodes].map(([name, node]) => [name, node.parts.length]));
   // One driver and one reach. His gloves, grip and the two moving needles are kept as the cabin kit made them.
   const kit = parseGLB(await Bun.file('assets/car/flatpack/car' + suffix + '.glb').arrayBuffer());
   for (const n of kit) {
@@ -112,6 +112,10 @@ export async function cockpit(p: Press, suffix: string, lift = 0) {
     p.box(inside, black, [0, 1.224, -.16], [.218, .067, .029], .014);
     p.box(inside, 'mirror', [0, 1.224, -.145], [.194, .054, .002]);
   }
-  // Lift the complete kit together. The driver's shoulders and steering column keep their relative positions.
-  if (lift) for (const [name, node] of p.nodes) if (!outside.has(name)) node.translation = plus(node.translation, [0, lift, 0]);
+  // The roof lining already belongs to the interior. Leave that against the roof when we raise the seats and dials.
+  if (lift) for (const [name, node] of p.nodes) {
+    const first = outside.get(name);
+    if (first === undefined) node.translation = plus(node.translation, [0, lift, 0]);
+    else for (const { position } of node.parts.slice(first)) for (let i = 1; i < position.length; i += 3) position[i] += lift;
+  }
 }
