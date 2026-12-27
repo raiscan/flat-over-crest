@@ -11,7 +11,7 @@ import { SILVER, readCabinet, region, score, type Cabinet, type Region, CLASSES,
 import { FAULTS, TROUBLE, canHave, repairPrice, type Blame, type FaultId, type Ills } from '../shared/privateer/faults.ts';
 import { MILE, recordDrive, called, cost, felt, ill, learn, mend, nameOf, newFit, secret, withPart, withoutPart, worth, type Motor } from '../shared/privateer/motor.ts';
 import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts';
-import { COVER, EXCESS, covered, quote, rebuilt, type Offer, REPLY, caller, dealer, haggle, look, lookFee, markedDown, printPaper, printShelf, type Ad, type Answer, type Caller } from '../shared/privateer/paper.ts';
+import { COVER, EXCESS, covered, quote, rebuilt, type Offer, REPLY, caller, dealer, haggle, look, lookFee, markedDown, printPaper, printShelf, type Ad, type Answer, type Caller, type Paper } from '../shared/privateer/paper.ts';
 import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../shared/privateer/parts.ts';
 import { EXTRA, readKit, readKnobs, type Extra, type Dial } from '../shared/privateer/specials.ts';
 import { bargain, beforeStripping } from '../sim/workshop.ts';
@@ -110,6 +110,17 @@ export function readMotor(x: unknown): Motor | null {
   for (const s of SYSTEMS) { const n = set[s]; if (n === 0 || n === 1 || n === 2 || n === 3) m.set[s] = n; }
   return m;
 }
+// An advert is a snapshot. In particular, fitting parts to a car after buying it must not change the paper.
+function readAd(x: unknown): Ad | null {
+  const c = obj(x), motor = readMotor(c.motor), ask = Math.round(num(c.ask, 1, 1e6, 0)), floor = Math.round(num(c.floor, 1, ask, 0));
+  const owner = text(c.owner), lines = list(c.lines);
+  if (!motor || !floor || !owner || !text(lines[0]) || !text(lines[1])) return null;
+  const ad: Ad = { motor, ask, floor, owner, lines: [text(lines[0]), text(lines[1])] };
+  if (c.seen === true) ad.seen = true;
+  if (c.firm === true) ad.firm = true;
+  if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone;
+  return ad;
+}
 /** 'an orange car' */ const an = (word: string): string => `${/^[aeiou]/i.test(word) ? 'an' : 'a'} ${word}`;
 const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
@@ -158,21 +169,8 @@ export class Privateer {
     this.diary = list(k.diary).slice(-PAGE).map(obj).map(e => ({ week: Math.floor(num(e.week, 1, 1e5, 1)), text: text(e.text), sum: Math.round(num(e.sum, -1e7, 1e7, 0)), left: Math.round(num(e.left, 0, 1e8, 0)) }));
     list(k.sale).forEach((s, i) => { const m = kept[i]; if (!m || !s) return; const c = obj(s), sum = Math.round(num(c.sum, 1, 1e6, 0)); this.sale.set(m, sum ? { who: text(c.who, 40), sum } : null); });
     if (k.edition === undefined && this.motors.some(markedDown)) this.note('Prices have come down in the trade, ours included.');
-    const columns = list(k.ads), last = obj(columns.at(-1)).id;
-    this.print(num(k.reach, 0, 1e8, START), k.edition !== 2, known(last) ? last : undefined);
+    this.readPaper(k);
     for (const id of list(k.sold)) if (known(id)) this.sold.add(id);
-    columns.slice(0, this.ads.length).forEach((s, i) => {
-      // A handshake stands. Before that the reader gets the better price.
-      // An unnamed bid below half the dealer's offer was for another car.
-      const c = obj(s), ad = this.ads[i]!, ask = Math.round(num(c.ask, 1, 1e6, 0));
-      if (c.seen === true) look(ad);
-      if (ask && (c.id === undefined ? ask * 2 >= dealer(ad.motor) : c.id === ad.motor.id)) {
-        if (c.firm === true) ad.firm = true;
-        ad.ask = ad.firm ? ask : Math.min(ask, ad.ask);
-        ad.floor = Math.min(ad.floor, ad.ask);
-      }
-      if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone;
-    });
     const e = obj(k.event), kind = e.kind as Kind, id = text(e.id, 4); if (!['test', 'rally', 'sprint', 'round', 'cross'].includes(kind) || !CLASSES.some(c => id.startsWith(c.id))) return;
     const motor = kind === 'round' ? van() : kept[Math.floor(num(e.motor, 0, ROOM, 99))], times = list(e.times).filter((t): t is number => typeof t === 'number' && t > 0), s = obj(e.service);
     if (motor) this.event = { kind, id, ...(e.limited === true && { limited: true }), seed: Math.floor(num(e.seed, -(2 ** 31), 2 ** 31, 1)), week: this.week, motor, times, pure: e.pure === true, ...(kind === 'cross' && times.length ? { heat: Math.floor(num(e.heat, 1, 5, 5)) } : {}), service: e.service ? { spent: num(s.spent, 0, 99, 0), done: list(s.done).map(t => text(t, 60)).slice(0, 30) } : null };
@@ -181,7 +179,7 @@ export class Privateer {
   save(): void {
     const { on, begun, seed, week, money, motors, chosen, signed, best, diary, event } = this;
     const data = !begun ? { on } : { on, begun, seed, week, money, entries: this.entries, motors, chosen, done: [...this.done], fine: [...this.fine], marks: this.marks, signed, best, won: this.won, cabinet: this.cabinet, club: this.club, request: this.request?.id, sums: this.sums, album: this.album, news: this.news, diary, reach: this.reach, sale: motors.map(m => (this.sale.has(m) ? this.sale.get(m) ?? { sum: 0 } : null)),
-      sold: [...this.sold], edition: this.edition, ads: this.ads.map(({ motor, ask, seen, firm, gone }) => ({ ask, seen, firm, gone, id: motor.id })), event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
+      sold: [...this.sold], edition: 3, ads: this.ads, event: event && event.kind !== 'trial' ? { ...event, motor: motors.indexOf(event.motor) } : null };
     const text = JSON.stringify({ writer: 'atlas', ...data });
     try {
       const store = this.storage();
@@ -192,10 +190,52 @@ export class Privateer {
 
   /** what the paper thinks its reader can pay: fixed when the week begins, or a sale would shuffle the ads */
   private reach = START;
-  private edition = 2;
-  private print(reach: number, old = false, last?: PrivateCar): void {
-    this.edition = old ? 1 : 2;
-    this.sold.clear(); this.reach = reach; this.ads = printPaper(this.seed, this.week, this.reach, old, last); this.shelf = printShelf(this.seed, this.week);
+  private print(reach: number): void {
+    this.sold.clear(); this.reach = reach; this.ads = printPaper(this.seed, this.week, reach); this.shelf = printShelf(this.seed, this.week);
+  }
+  private readPaper(k: Record<string, unknown>): void {
+    const columns = list(k.ads).slice(0, 6).map(obj), last = columns.at(-1)?.id;
+    this.reach = num(k.reach, 0, 1e8, START);
+    this.shelf = printShelf(this.seed, this.week);
+    const issue = (edition: Paper) => printPaper(this.seed, this.week, this.reach, edition, known(last) ? last : undefined);
+    if (k.edition === 3) {
+      const saved = columns.map(readAd);
+      if (saved.length >= 4 && saved.every(a => a !== null)) this.ads = saved;
+      else {
+        this.ads = issue('current');
+        saved.forEach((ad, i) => { if (ad && i <= this.ads.length) this.ads[i] = ad; });
+      }
+      return;
+    }
+    // The first dealer kept a list of sold cars. The next writer signed the book and
+    // added the last two digits to the clock. The trade then numbered its price lists.
+    this.ads = issue(k.edition === 2 ? 'current' : k.edition === 1 ? 'trade' :
+      k.writer || k.entries !== undefined ? 'four' : Array.isArray(k.sold) ? 'first' : 'village');
+    if (columns.length < this.ads.length && !k.writer && !k.sold && columns.some(c => c.firm && !c.id) && !columns.some(c => !c.firm && c.ask)) {
+      this.note('The paper was torn. The seller kept the price agreed.');
+    }
+    if (columns.length > this.ads.length) {
+      // A spare column but no dealer records. Honour a named car, otherwise give the
+      // reader the better of the two possible cars and return any inspection fee.
+      const i = this.ads.length, c = columns[i], a = issue('first')[i], b = issue('four')[i];
+      if (a && b) {
+        const unknown = !known(c.id) && a.motor.id !== b.motor.id;
+        const better = worth(a.motor) > worth(b.motor) ? a : b;
+        this.ads.push(c.id === a.motor.id ? a : c.id === b.motor.id ? b : better);
+        if (unknown && c.seen === true && !c.firm) this.book('A muddle at the paper. The inspection money came back.', lookFee(num(c.ask, 1, 1e6, this.ads[i].ask)), 'cars');
+        else if (unknown && c.firm === true) this.note('A muddle at the paper. The better car for the price agreed.');
+      }
+    }
+    columns.slice(0, this.ads.length).forEach((c, i) => {
+      const ad = this.ads[i], ask = Math.round(num(c.ask, 1, 1e6, 0));
+      if (c.seen === true) look(ad);
+      if (ask && (c.id === undefined || c.id === ad.motor.id)) {
+        if (c.firm === true) ad.firm = true;
+        ad.ask = ad.firm ? ask : Math.min(ask, ad.ask);
+        ad.floor = Math.min(ad.floor, ad.ask);
+      }
+      if (c.gone === 'sold' || c.gone === 'insulted') ad.gone = c.gone;
+    });
   }
   /** all of it: money and metal */
   get wealth(): number { return this.money + this.motors.reduce((n, m) => n + dealer(m), 0); }
@@ -384,7 +424,7 @@ export class Privateer {
   /** why not */
   shut(i: number): 'gone' | 'money' | 'room' | null { const ad = this.ads[i]; return !ad || ad.gone ? 'gone' : this.motors.length >= ROOM ? 'room' : ad.ask > this.money ? 'money' : null; }
   buy(i: number): boolean {
-    if (this.look() || this.shut(i)) return false; const ad = this.ads[i]!, m = ad.motor; ad.gone = 'sold'; m.outlay = m.paid = ad.ask; m.since = this.week; this.motors.push(m); this.chosen = this.motors.length - 1;
+    if (this.look() || this.shut(i)) return false; const ad = this.ads[i]!, m = structuredClone(ad.motor); ad.gone = 'sold'; m.outlay = m.paid = ad.ask; m.since = this.week; this.motors.push(m); this.chosen = this.motors.length - 1;
     this.book(`Bought ${an(colourOf(m.paint))} ${nameOf(m.id)}, ${m.year}, from ${ad.owner.replace(/^(The|A) /, w => w.toLowerCase())}.`, -ad.ask, 'cars'); this.album[m.id] ??= 0; this.save(); return true;
   }
 

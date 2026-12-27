@@ -208,7 +208,7 @@ test('the first paper leaves room for the tests, then the map points to the very
   key('ok'); const i = root.querySelectorAll('.ad').findIndex(e => e.classList.contains('is-focus'));
   expect(book.ads[i].ask).toBe(Math.min(...book.ads.map(a => a.ask)));
   expect(text()).toContain(`£${book.money - book.ads[i].ask} left.`);
-  key('ok', 'ok', 'ok'); expect(book.motor).toBe(book.ads[i].motor);
+  key('ok', 'ok', 'ok'); expect(book.motor).toEqual({ ...book.ads[i].motor, paid: book.ads[i].ask, outlay: book.ads[i].ask, since: book.week });
   const m = book.motor!;
   Object.assign(m, { ills: { body: .7 }, known: ['body'] });
   key('back'); expect(focus()).toStartWith('Novice licence');

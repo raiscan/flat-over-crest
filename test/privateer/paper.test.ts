@@ -1,0 +1,98 @@
+import { expect, test } from 'bun:test';
+import { Privateer } from '../../src/game/privateer.ts';
+import { LINES } from '../../src/shared/privateer/cars.ts';
+import { worth } from '../../src/shared/privateer/motor.ts';
+import { lookFee, printPaper } from '../../src/shared/privateer/paper.ts';
+
+const key = 'foc.v1.privateer';
+function reader(raw: string) {
+  const store = new Map([[key, raw]]);
+  const open = () => new Privateer(() => ({ getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }));
+  return { open, data: () => JSON.parse(store.get(key)!) };
+}
+
+// The books written by the previews, with four and three ice-cream rounds in the diary.
+const turnip = "{\"on\":true,\"begun\":true,\"seed\":7,\"week\":5,\"money\":624,\"motors\":[],\"chosen\":0,\"done\":[],\"fine\":[],\"marks\":{},\"signed\":{},\"best\":{},\"won\":{},\"cabinet\":{},\"club\":null,\"sums\":{\"wages\":124},\"album\":{},\"news\":\"\",\"diary\":[{\"week\":1,\"text\":\"Five hundred pounds, found in a biscuit tin. Told nobody.\",\"sum\":500,\"left\":500},{\"week\":1,\"text\":\"Ice-cream round: 11 of 24 cones arrived.\",\"sum\":26,\"left\":526},{\"week\":2,\"text\":\"Ice-cream round: 17 of 24 cones arrived.\",\"sum\":35,\"left\":561},{\"week\":3,\"text\":\"Ice-cream round: 15 of 24 cones arrived.\",\"sum\":32,\"left\":593},{\"week\":4,\"text\":\"Ice-cream round: 14 of 24 cones arrived.\",\"sum\":31,\"left\":624}],\"reach\":624,\"sale\":[],\"sold\":[],\"ads\":[{\"ask\":1825},{\"ask\":1475},{\"ask\":6100},{\"ask\":7400},{\"ask\":75},{\"ask\":600,\"firm\":true}],\"event\":null}";
+const moonster = "{\"writer\":\"atlas\",\"on\":true,\"begun\":true,\"seed\":3,\"week\":4,\"money\":243,\"entries\":3,\"motors\":[],\"chosen\":0,\"done\":[],\"fine\":[],\"marks\":{},\"signed\":{},\"best\":{},\"won\":{},\"cabinet\":{},\"club\":null,\"sums\":{\"wages\":93,\"cars\":-350},\"album\":{},\"news\":\"\",\"diary\":[{\"week\":1,\"text\":\"Five hundred pounds, found in a biscuit tin. Told nobody.\",\"sum\":500,\"left\":500},{\"week\":1,\"text\":\"Ice-cream round: 11 of 24 cones arrived.\",\"sum\":26,\"left\":526},{\"week\":2,\"text\":\"Ice-cream round: 17 of 24 cones arrived.\",\"sum\":35,\"left\":561},{\"week\":3,\"text\":\"Ice-cream round: 15 of 24 cones arrived.\",\"sum\":32,\"left\":593},{\"week\":4,\"text\":\"An hour under a 2001 Lambkin Moonster, with a torch.\",\"sum\":-350,\"left\":243}],\"reach\":593,\"sale\":[],\"sold\":[],\"ads\":[{\"ask\":7400},{\"ask\":175},{\"ask\":5500},{\"ask\":625},{\"ask\":390},{\"ask\":42000,\"seen\":true}],\"event\":null}";
+
+test('the first dealer paper keeps the handshake on the very same Turnip, down to its old rounded clock', () => {
+  const { open } = reader(turnip), p = open();
+  expect(p.ads[5]).toMatchObject({ motor: { id: 'turnip', miles: 154600 }, ask: 600, firm: true });
+  expect(p.money).toBe(624);
+  p.save();
+  const q = open();
+  expect(q.ads).toEqual(p.ads);
+  expect(q.buy(5)).toBe(true);
+  expect(open().motor).toMatchObject({ id: 'turnip', miles: 154600, paid: 600, outlay: 600 });
+  expect(open().money).toBe(24);
+});
+
+test('the paper with four dealer models keeps the inspection on the Moonster, including the last two digits', () => {
+  const { open } = reader(moonster), p = open();
+  expect(p.ads[5]).toMatchObject({ motor: { id: 'moonster', year: 2001, miles: 111017 }, seen: true });
+  expect(p.inspect(5)).toBeNull();
+  expect(p.money).toBe(243);
+  p.save();
+  expect(open().ads).toEqual(p.ads);
+});
+
+test('an inspection, a settlement, an insult and a sale stay put when the next price list and draw change', () => {
+  const { open, data } = reader(JSON.stringify({ begun: true, on: true, writer: 'atlas', seed: 7, week: 5, edition: 2, money: 80000, reach: 624 }));
+  const p = open();
+  expect(p.inspect(0)).not.toBeNull();
+  p.offer(1, p.ads[1].floor);
+  p.offer(2, 1);
+  const motor = structuredClone(p.ads[5].motor);
+  expect(p.buy(5)).toBe(true);
+  expect(p.fit(p.motor!, 'engine')).toBe(true);
+  const ads = structuredClone(p.ads), old = data(), was = LINES.errand.price;
+  expect(ads[5]).toMatchObject({ motor, gone: 'sold' });
+  try {
+    LINES.errand.price = 52000;
+    const changed = reader(JSON.stringify({ ...old, seed: 22, reach: 15000 }));
+    const q = changed.open();
+    for (const i of [0, 1, 2, 5]) expect(q.ads[i]).toEqual(ads[i]);
+    expect(q.motor?.parts.engine).toBe(1);
+    expect(q.buy(5)).toBe(false);
+    expect(q.ads[2].gone).toBe('insulted');
+    q.save();
+    expect(changed.open().ads).toEqual(q.ads);
+  } finally { LINES.errand.price = was; }
+});
+
+test('the wide preview remembers every model, even when the same paper used the older prices', () => {
+  for (const edition of [1, 2]) {
+    const ads = printPaper(7, 5, 624, edition === 1 ? 'trade' : 'current').map(({ motor: { id }, ask }) => ({ id, ask }));
+    const { open } = reader(JSON.stringify({ writer: 'atlas', begun: true, seed: 7, week: 5, reach: 624, edition, money: 945, ads: [...ads.slice(0, -1), { ...ads.at(-1), seen: true }] }));
+    const p = open();
+    expect(p.ads.map(a => a.motor.id)).toEqual(ads.map(a => a.id));
+    expect(p.ads.at(-1)?.seen).toBe(true);
+    expect(p.money).toBe(945);
+    p.save();
+    expect(open().ads).toEqual(p.ads);
+  }
+});
+
+test('a torn paper that has lost its dealer list pays back a disputed inspection only once', () => {
+  const data = JSON.parse(moonster);
+  delete data.writer; delete data.sold; delete data.entries;
+  data.ads = [{}, {}, {}, {}, {}, { seen: true, ask: 42000 }];
+  const { open } = reader(JSON.stringify(data)), p = open();
+  expect(p.money).toBe(243 + lookFee(42000));
+  expect(p.diary.at(-1)?.sum).toBe(350);
+  p.save();
+  expect(open().diary).toEqual(p.diary);
+  expect(open().money).toBe(p.money);
+});
+
+test('an unsigned extra column keeps the better car at the price agreed, however low the bid', () => {
+  const data = JSON.parse(turnip);
+  delete data.sold;
+  data.ads[5].ask = 45;
+  const { open } = reader(JSON.stringify(data)), p = open();
+  for (const edition of ['first', 'four'] as const) expect(worth(p.ads[5].motor)).toBeGreaterThanOrEqual(worth(printPaper(7, 5, 624, edition)[5].motor));
+  expect(p.ads[5].ask).toBe(45);
+  expect(p.diary.at(-1)?.text).toContain('agreed');
+  p.save();
+  expect(open().diary).toEqual(p.diary);
+});
