@@ -963,6 +963,22 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 3500, speeds: [42, 60, 94, 134, 190], torque: [90, 150, 240, 318, 340, 326, 284, 170], turboShare: .5, boostStart: 2200, boostFull: 3500, spool: 2.6, flywheel: .12 },
     },
   },
+  // High waist, a long stroke on the springs and little rubber under the rear axle. Let it take a set before it slides.
+  snowbun: {
+    chassis: {
+      mass: 1013, front: .543, cg: .572, belly: .183, yawInertia: 1532, pitchInertia: 1590, rollInertia: 541,
+      spring: 21100, compression: 1730, rebound: 2670, antiRollFront: 3930, antiRollRear: 2980, droop: .155, bump: .17,
+      fastCompression: 9120, peakLoad: 41200, drag: .534, downforce: .157,
+    },
+    drive: {
+      idle: 920, launch: 3640, resume: 6320, shiftUp: 6160, shiftDown: 3410, shiftTime: .22,
+      speeds: [41, 59, 91, 127, 171], torque: [56, 92, 122, 146, 171, 174, 153, 111],
+      turboShare: 0, engineBrake: 31, revRise: 12370, revFall: 8850, flywheel: .146, blip: 4380,
+      rearShare: 1, centreLock: 0, axleLock: 9, inertia: 2.32, brake: 12950, frontBias: .606, handbrake: 7610,
+    },
+    tyres: { traction: 1.054, frontGrip: 1.039, rearGrip: 1.008, loadSensitivity: .211 },
+    steering: { rate: 3.63, lock: .619 }, driver: { throttleGain: .494, yawDamping: .174, braking: .644 },
+  },
   // Overdrive on fourth. The long, soft tail gives warning before the back steps out.
   boxroom: {
     chassis: {

@@ -48,19 +48,23 @@ export class Coupe extends Sport {
     const { c } = this, z = c.heel * (1 - t) + this.rear * t;
     return [u * this.rimWidth(z), c.waist(z) + c.deck(u, t), (c.heel + c.bow * (1 - u * u)) * (1 - t) + (c.tail - this.bend(u)) * t];
   }
+  glaze(p: Press, f: number, n: number, m: number) {
+    const pane = (u: number, v: number) => this.pane(f, u, v);
+    const paneStrip = (mat: string, a: number, b: number, l: number, r: number) =>
+      p.skin(mat === 'glass' ? mat : body, mat, steps(abs(b - a) > 1 ? n : 2, a, b), steps(r - l > .5 ? m : 1, l, r),
+        pane, [0, .69, f], mat === paint ? plan : undefined);
+    paneStrip('glass', -.915, .915, .065, .915);
+    for (const s of sides) {
+      paneStrip(black, .915 * s, .944 * s, 0, 1);
+      paneStrip(paint, .944 * s, s, 0, 1);
+    }
+    paneStrip(black, -.915, .915, 0, .065); paneStrip(black, -.915, .915, .915, 1);
+  }
   frame(p: Press) {
     const { c } = this, n = p.count(16, 10, 6), m = p.count(9, 6, 4);
     for (const f of sides) {
       const pane = (u: number, v: number) => this.pane(f, u, v);
-      const paneStrip = (mat: string, a: number, b: number, l: number, r: number) =>
-        p.skin(mat === 'glass' ? mat : body, mat, steps(abs(b - a) > 1 ? n : 2, a, b), steps(r - l > .5 ? m : 1, l, r),
-          pane, [0, .69, f], mat === paint ? plan : undefined);
-      paneStrip('glass', -.915, .915, .065, .915);
-      for (const s of sides) {
-        paneStrip(black, .915 * s, .944 * s, 0, 1);
-        paneStrip(paint, .944 * s, s, 0, 1);
-      }
-      paneStrip(black, -.915, .915, 0, .065); paneStrip(black, -.915, .915, .915, 1);
+      this.glaze(p, f, n, m);
       if (f < 0) for (const s of sides) {
         const node = 'wiper_' + tag(s), u = s > 0 ? .818 : .012;
         const on = (v: number, h: number) => plus(pane(u - v, h), Y, .013);

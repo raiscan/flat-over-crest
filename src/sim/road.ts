@@ -51,6 +51,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   shortcrust: { limit: 6500, speeds: [49, 53, 88, 126, 168, 204, 243], torque: [63, 136, 235, 240, 240, 237, 215, 152], drag: 0.574, turbo: [0.442, 1100, 1820, 6.2], engineBrake: 32 },
   brolly: { limit: 5500, speeds: [28, 36, 60, 90, 125], torque: [24, 47, 61, 68, 65, 55.3, 41], drag: .518, engineBrake: 12 },
   flatpack: { limit: 6200, speeds: [35, 53, 88, 135, 196, 246], torque: [85, 129, 173, 222, 233, 215, 162, 100], drag: .59, turbo: [.36, 2100, 3350, 3] },
+  snowbun: { limit: 5800, speeds: [33, 49, 82, 122, 169], torque: [56, 93, 121, 140, 142, 128, 99], drag: .497, engineBrake: 23 },
   boxroom: { limit: 6200, speeds: [48, 57, 99, 156, 216, 272], torque: [72, 122, 188, 241, 260, 251, 197, 130], drag: 0.493, turbo: [0.36, 2100, 3370, 3.35], engineBrake: 43 },
   cricket: { limit: 12500, engineBrake: 9, speeds: [31, 61, 82, 104, 128, 149, 166], torque: [10, 18, 26, 33, 40, 45, 47, 51, 55, 59, 62, 64, 58, 45], drag: .55 },
   knucklebone: { limit: 7000, speeds: [36, 48, 84, 119, 160, 201], torque: [25, 48, 86, 112, 116, 111, 100, 81], drag: .46, turbo: [.355, 1470, 3150, 7.1], engineBrake: 13 },

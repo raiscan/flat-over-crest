@@ -97,6 +97,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   passe: { tune: [], chord: [365, 459], flare: 2270, ring: 4.2, soft: 1.14, attack: 0.008, scoop: 0.98, least: 0.16, level: 0.105 },
   chaperone: { tune: [], chord: [384, 478], flare: 2160, ring: 3.1, soft: 1.16, attack: 0.009, scoop: 0.97, least: 0.21, level: 0.11 },
   flatpack: { tune: [], chord: [329.6, 415.3], flare: 1900, ring: 2.8, soft: 1.2, attack: 0.012, scoop: 0.985, least: 0.2, level: 0.115 },
+  snowbun: { tune: [], chord: [347, 438], flare: 1830, ring: 3.21, soft: 1.14, attack: 0.018, scoop: 0.966, least: 0.227, level: 0.122 },
   boxroom: { tune: [], chord: [336, 401], flare: 2170, ring: 3.3, soft: 1.27, attack: .009, scoop: .983, least: .177, level: .124 },
   /** three quick chirps, and a fourth a little higher */
   cricket: { tune: [[0, 1661.2, 0.035], [0.06, 1661.2, 0.035], [0.12, 1661.2, 0.035], [0.2, 1864.7, 0.05]], chord: [1661.2, 1864.7], flare: 3800, ring: 2.2, soft: 1.35, attack: 0.003, scoop: 1, least: 0.26, level: 0.1 },

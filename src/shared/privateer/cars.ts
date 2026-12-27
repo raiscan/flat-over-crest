@@ -79,6 +79,7 @@ export const LINES: Record<PrivateCar, Line> = {
   ladybird: { years: [1970, 1979], price: 2600, dear: 1.05, kg: 985, kw: 37, shift: 0.45, grade: 0, airCooled: true, last: FLOOR, said: 'Starts by ear. You have to stand round the back.' },
   cabbage: { years: [1989, 1997], price: 600, dear: 0.5, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },
   moonster: { years: [1998, 2002], price: 14700, dear: 1.45, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
+  snowbun: { years: [1962, 1965], price: 600, dear: 0.3, kg: 1130, kw: 67, shift: 0.464, grade: 1, often: 0.96, pod: 'lamp_pod', last: FLOOR, said: 'Two dents. One on each side.' },
 };
 export const lineOf = (id: PrivateCar): Line => LINES[id];
 /** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */
