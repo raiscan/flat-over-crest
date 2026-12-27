@@ -40,8 +40,8 @@ export const LINES: Record<RallyCar, Line> = {
   bock: { years: [1984, 1986], price: 15500, dear: 1.4, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
   lama: { years: [1973, 1978], price: 18500, dear: 1.3, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
-  dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
-  trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
+  dorata: { years: [1990, 1996], price: 52000, dear: 1.8, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
+  trophee: { years: [1992, 1995], price: 46000, dear: 1.8, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
 };
 export const lineOf = (id: RallyCar): Line => LINES[id];
 /** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */
