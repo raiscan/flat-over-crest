@@ -105,7 +105,7 @@ test('both choose a stage in the same moment: both pages end up with the one the
 test('a borrowed Fish Tank races a Couch Potato, sees it bounce and hands the keys back', async () => {
   await meet(); const ui = pages.at(-1)!, host = hosts.at(-1)!;
   ui.go('menu'); game.settings({ car: 'tarn' }); ui.go('two');
-  const coins = host.purse.coins; game.settings({ car: 'fishtank' }); other.look({ ...entry, car: 'potato' });
+  const coins = host.purse.coins, before = structuredClone(host.record(STAGES[1]!.id)); game.settings({ car: 'fishtank' }); other.look({ ...entry, car: 'potato' });
   await until(() => other.view().other?.car === 'fishtank' && game.duel!.view().other?.car === 'potato');
   await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
   expect(other.theirCar).toBe('fishtank'); expect(game.duel!.theirCar).toBe('potato');
@@ -113,7 +113,7 @@ test('a borrowed Fish Tank races a Couch Potato, sees it bounce and hands the ke
   await until(() => { other.send(sofa, performance.now(), 0); return world.scene?.rival?.car.shed?.[0] === .25; });
   expect(world.scene!.rival!.id).toBe('potato'); expect(world.scene!.rival!.car.shed).toEqual(sofa.shed);
   game.finish(); other.done(42); await until(() => game.state.screen === 'two' && other.table?.phase === 'lobby');
-  expect(host.purse.coins).toBe(coins); expect(host.record(STAGES[1]!.id)).toBeNull();
+  expect(host.purse.coins).toBe(coins); expect(host.record(STAGES[1]!.id)).toEqual(before);
   press('Back'); expect(game.settings({}).car).toBe('tarn'); expect(game.shed.has('fishtank')).toBe(false); expect(game.shed.has('potato')).toBe(false);
 }, 15_000);
 

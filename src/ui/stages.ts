@@ -12,6 +12,8 @@ import { suits } from '../shared/fit.ts';
 import { roadMedals } from '../shared/prizes.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere, factsOf } from '../shared/places.ts';
+import { inShed, TRICK } from '../shared/shed.ts';
+import { trickPic } from './shed.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
 import { fetchBytes } from '../shared/files.ts';
@@ -245,7 +247,7 @@ export class StagesScreen implements Screen {
   private get race(): boolean { const spec = this.current(); return spec ? !!rivalry.against(spec) : rivalry.on; }
   refresh(): void {
     const { race } = this;
-    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Change' : 'Stage' }, { nav: 'tabL', label: 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
+    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Change' : 'Stage' }, { nav: 'tabL', label: inShed(this.ctx.settings().car) ? 'The shed' : 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
     clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Race / Rival' : 'Race / Rally'));
@@ -277,7 +279,7 @@ export class StagesScreen implements Screen {
   }
   /** the three ways to take on a lap */
   private take(way: number): void { rivalry.hunt = way === 2; rivalry.dusk = way === 1; this.show(); this.ctx.look(); }
-  private setUp(): void { this.ctx.host.sound('select'); this.ctx.open('setup', true); }
+  private setUp(): void { this.ctx.host.sound('select'); this.ctx.open(inShed(this.ctx.settings().car) ? 'shed' : 'setup', true); }
   private another(): void { this.ctx.host.sound('move'); rivalry.next(); this.show(); this.ctx.look(); }
   /** round from a lot of help to none; the words say what the car will do */
   private setHelp(): void {
@@ -338,6 +340,13 @@ export class StagesScreen implements Screen {
       this.times.appendChild(r);
       return r;
     };
+    const car = this.ctx.settings().car;
+    if (inShed(car)) {
+      const time = this.ctx.host.shed?.best(car, spec.id);
+      row('best', null, CAR_SPEC[car].name, time ? stageTime(time) : 'Just for fun');
+      row('pick', trickPic(car), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+      row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => this.setHelp()); return;
+    }
     row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
     if (!rec) (this.times.lastElementChild!.lastElementChild as HTMLElement).style.cssText = 'font-size: calc(var(--u)*30); letter-spacing: .1em; color: var(--dim)';
     const m = p && roadMedals(p.medals, this.ctx.settings().real);

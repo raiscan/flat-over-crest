@@ -5,7 +5,7 @@
 
 import { ROW, sold } from '../shared/prizes.ts';
 import { instead, isCircuit, mayRace } from '../shared/rwc.ts';
-import { CAR_SPEC, SHED, metalOf, type CarId, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, SHED, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -30,7 +30,8 @@ import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } fro
 import { ROUTE_CSS } from './route.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
-import { SHED_CSS } from './shed.ts';
+import { inShed } from '../shared/shed.ts';
+import { PASSWORD, SHED_CSS, ShedScreen, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
 import { STAGES_CSS, StagesScreen, ghostOn, rivalry } from './stages.ts';
@@ -86,6 +87,9 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const toastEl = h('div', 'foc-toast');
   let toastTimer = 0;
 
+  let normal: CarId = 'vesper', parked: ShedCar | null = null;
+  let letters = '', arrows = '';
+  let uncover: Uncover | null = null;
   let plan: Plan | null = null, considered: StageSpec | null = null, insisted: TyreId | null = null;
   const ctx: Ctx = {
     host, root, device: 'keyboard', signs: 'letters',
@@ -104,6 +108,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       const next: Settings = structuredClone(cur);
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
+      if (next.car !== cur.car && !inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
       host.setSettings(next);
       hud.choose(next);
     },
@@ -169,6 +174,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'random': return new RandomScreen(ctx, spec => ctx.ready(drive(spec)));
       case 'ready': return new ReadyScreen(ctx, () => plan ?? drive(ctx.mind()));
       case 'garage': return new GarageScreen(ctx);
+      case 'shed': return new ShedScreen(ctx);
       case 'setup': return new SetupScreen(ctx);
       case 'stickers': return new StickersScreen(ctx);
       case 'shop': return new ShopScreen(ctx);
@@ -204,6 +210,14 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   }
 
   function show(next: UIScreen): void {
+    arrows = letters = '';
+    // Each career already keeps the car left at the door. The shop and both championships need the same courtesy.
+    const car = ctx.settings().car;
+    if (inShed(car) && (next === 'rwc' || next === 'rxwc' || next === 'shop')) {
+      parked = car; ctx.change(s => { s.car = host.purse.has(`car:${normal}`) ? normal : 'vesper'; });
+    } else if (parked && (next === 'cups' || next === 'race' || next === 'menu')) {
+      if (host.purse.has(`car:${parked}`)) ctx.change(s => { s.car = parked!; }); parked = null;
+    }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
     if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
@@ -216,7 +230,8 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       setTimeout(() => { if (current?.el !== el) el.remove(); }, 240);
     }
     screen = next;
-    current = next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
+    current = next === 'results' && uncover ? uncover : next === 'results' && results.data?.career ? career : next === 'results' && results.data?.privateer ? privateer : made[next] ?? (made[next] = make(next) ?? undefined) ?? null;
+    uncover = null;
     if (next === 'pause' && current instanceof PauseScreen && race) current.setInfo(race.spec.name, stageTime(lastTime));
     if (current) {
       const el = current.el;
@@ -295,6 +310,15 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   root.addEventListener('click', onChoice, true);
   root.addEventListener('pointerover', onChoice, true);
 
+  // These words use none of the keys that take us to a different page or change the paint.
+  const cheats = () => host.shed && !host.career.away && (current instanceof GarageScreen || current instanceof ShedScreen) ? current : null;
+  const type = (e: KeyboardEvent) => {
+    const page = cheats(); if (!page || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    letters = e.key?.length === 1 ? (letters + e.key.toLowerCase()).slice(-5) : '';
+    const id = SHED.find(c => letters.endsWith(PASSWORD[c]));
+    if (id) { letters = ''; page.cheat(id); look(); }
+  };
+  window.addEventListener('keydown', type);
   // the host may already have asked for another screen while the fonts were on their way
   const ready = Promise.race([loadFonts(), new Promise<void>(done => setTimeout(done, 5000))]).then(() => /* a letter that comes late is no reason to wait at the door */ { if (!disposed) { if (!current) show('title'); resize(); } });
 
@@ -308,6 +332,11 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       gesture();
       if (device) setDevice(device);
       if (screen === 'drive') { if (input === 'start') { host.sound('select'); show('pause'); } return; }
+      const page = cheats();
+      if (page) {
+        arrows = (arrows + (input === 'up' ? 'u' : input === 'down' ? 'd' : '-')).slice(-8);
+        if (arrows === 'uudduudd') { arrows = ''; page.cheat('all'); look(); return; }
+      }
       current?.nav(input); look();
     },
     setDevice,
@@ -321,7 +350,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
         stack.push(plan?.from ?? (plan?.spec.id.startsWith('random-') ? 'random' : 'stages'));
       }
       if (next === 'loading' && data) { const { spec, against } = data as { spec: StageSpec; against?: string }; loading.begin(spec, against); }
-      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
+      if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);
     },
@@ -346,10 +375,12 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     settingsChanged() { hud.choose(host.getSettings()); current?.enter?.(); },
     setHudVisible(visible) { hudWanted = visible; toggle(hud.el, 'is-hidden', !hudWanted); },
     twoChanged() { if (made.two instanceof TwoScreen) made.two.update(screen === 'two'); },
+    found(id) { ctx.toast('Yours now  ·  ' + CAR_SPEC[id].name); toastEl.appendChild(trickPic(id)); },
     toast: ctx.toast,
 
     dispose() {
-      disposed = true;
+      disposed = true; if (current instanceof Uncover) current.leave();
+      window.removeEventListener('keydown', type);
       observer?.disconnect();
       window.removeEventListener('resize', resize);
       root.removeEventListener('pointerenter', onEnter, true);

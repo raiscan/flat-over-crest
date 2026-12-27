@@ -8,6 +8,8 @@ import { suits } from '../shared/fit.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { css } from './css.ts';
+import { inShed, TRICK } from '../shared/shed.ts';
+import { shedDoor, showDoor, trickPic } from './shed.ts';
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { HELP_LINE, HELP_NAME, whereabouts } from './format.ts';
@@ -67,21 +69,24 @@ function buoyPic(): SVGSVGElement {
 interface Card { el: HTMLElement; /** what is read out for it */ say(): string; note(): string; act(): void }
 
 export class ReadyScreen implements Screen {
+  private door: HTMLElement;
   readonly el: HTMLElement;
   private prompts: Prompts;
   private over = h('div', 'over rise'); private name = h('div', 'name foc-shadow rise'); private facts = h('div', 'foc-facts rise'); private note = h('p', 'foc-note rise');
   private photo = h('div', 'pic'); private carName = h('div', 'v'); private tyre = h('div', ''); private thumbs = thumbRow(0); private wrong = thumb(false); private lock = h('div', 'lock', icon('lock')); private help = h('div', 'v');
   private cards: Card[]; private index = 0; private shown = '';
   constructor(private ctx: Ctx, private plan: () => Plan) {
+    this.door = shedDoor(ctx);
     const page = (to: 'garage' | 'setup' | 'help') => () => ctx.open(to, true), fit = () => ctx.settings().cars[ctx.settings().car].fit;
     const card = (cls: string, word: string, kids: Node[], say: () => string, note: () => string, act: () => void): Card => { const el = h('button', 'foc-card4 ' + cls, ...kids, h('b', '', word)); el.type = 'button'; return { el, say, note, act }; };
     this.cards = [
       card('go', 'Go!', [flagPic()], () => 'Go!', () => 'Hold on tight!', () => this.plan().go()),
       card('', 'Car', [this.photo, this.carName], () => CAR_SPEC[ctx.settings().car].name, () => (this.plan().car ? 'The car of your season. It drives on every road.' : 'Choose your car, its paint and its tyres.'), () => { if (this.plan().car) ctx.host.sound('penalty'); else page('garage')(); }),
-      card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => 'Set up the car', () => {
+      card('', 'Set up', [this.tyre, h('div', 'v', this.thumbs)], () => inShed(ctx.settings().car) ? 'Car' : 'Set up the car', () => {
+        const id = ctx.settings().car; if (inShed(id)) return `Try the horn.  ·  ${TRICK[id].word}`;
         const f = fit(), { spec } = this.plan(); if (f.tyres !== 'team' && f.tyres !== suits(spec).tyres) return 'These are the wrong tyres for this road!';
         const thumbs = thumbsFor(f, spec, this.ctx.settings()); return thumbs === 3 ? 'Just right for this road.' : fitWords(f) === 'Team' ? 'The team picks the tyres for you.' : thumbs === 2 ? 'Nearly perfect for this road.' : 'Another set-up would suit this road better.';
-      }, page('setup')),
+      }, () => inShed(ctx.settings().car) ? ctx.open('shed', true) : page('setup')()),
       card('', 'Help', [buoyPic(), this.help], () => HELP_NAME[ctx.settings().help], () => HELP_LINE[ctx.settings().help], page('help')),
     ];
     this.cards.forEach(({ el }, i) => {
@@ -90,11 +95,11 @@ export class ReadyScreen implements Screen {
     });
     this.prompts = new Prompts(ctx); [this.over, this.name, this.facts].forEach((el, i) => el.style.setProperty('--i', String(i + 1))); this.note.style.setProperty('--i', '6');
     const row = h('div', 'cards rise', ...this.cards.map(c => c.el)); row.style.setProperty('--i', '4');
-    this.el = h('div', 'foc-screen foc-page foc-ready', h('div', 'foc-shade left'), h('div', 'foc-safe', pageHead('Ready?'), h('div', 'col', this.over, this.name, this.facts, row, this.note), this.prompts.el));
+    this.el = h('div', 'foc-screen foc-page foc-ready', h('div', 'foc-shade left'), h('div', 'foc-safe', pageHead('Ready?', this.door), h('div', 'col', this.over, this.name, this.facts, row, this.note), this.prompts.el));
     this.refresh();
   }
   place(): PlaceId { return this.plan().spec.place; }
-  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
+  refresh(): void { showDoor(this.ctx, this.door, !this.plan().car); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Back' }]); }
   enter(): void {
     const { ctx } = this, now = ctx.settings(), { fit } = now.cars[now.car], own = CAR_SPEC[now.car], { spec, over, against } = this.plan(), wants = suits(spec).tyres, { portrait } = ctx;
     clear(this.over); add(this.over, [h('div', 'foc-label sig', over ?? whereabouts(spec)), against ? h('div', 'foe', `You against ${against}`) : null]); this.name.textContent = spec.name; this.road(null);
@@ -102,8 +107,12 @@ export class ReadyScreen implements Screen {
     // the car as it stood in the garage a moment ago, in its own colours; otherwise its photograph
     const look = lookOf(now); if (portrait.look === look) { clear(this.photo); this.photo.style.backgroundImage = ''; this.photo.appendChild(portrait.el); } else if (this.shown !== now.car) { clear(this.photo); carPhoto(now.car, this.photo); } this.shown = portrait.look === look ? '' : now.car;
     this.lock.remove(); if (this.plan().car) this.cards[1]!.el.appendChild(this.lock);
+    const setup = this.cards[2]!.el; toggle(setup, 'fun', !!own.shed); setup.querySelector('b')!.textContent = own.shed ? 'The shed' : 'Set up';
+    toggle(this.carName, 'long', own.name.length > 11);
     this.carName.textContent = own.name; toggle(this.carName, 'gold', own.paint !== 'colours');
-    const wrong = fit.tyres !== 'team' && fit.tyres !== wants; clear(this.tyre); this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); thumbRow(thumbsFor(fit, spec, now), this.thumbs);
+    const wrong = fit.tyres !== 'team' && fit.tyres !== wants; clear(this.tyre);
+    if (inShed(now.car)) { this.tyre.appendChild(trickPic(now.car)); this.thumbs.style.display = 'none'; }
+    else { this.tyre.appendChild(tyrePic(wrong ? fit.tyres as typeof wants : wants)); this.thumbs.style.display = ''; thumbRow(thumbsFor(fit, spec, now), this.thumbs); }
     if (wrong) this.cards[2]!.el.appendChild(this.wrong as unknown as Node); else this.wrong.remove();
     clear(this.help); add(this.help, [HELP_NAME[now.help], ...(now.help === 'custom' ? [] : [1, 2, 3, 4, 5].map(i => h('i', i <= HELP_LEVELS.indexOf(now.help) ? 'on' : '')))]);
     this.focus(0, false);
@@ -116,6 +125,7 @@ export class ReadyScreen implements Screen {
   private act(): void { if (this.index !== 1 || !this.plan().car) this.ctx.host.sound('select'); this.cards[this.index]!.act(); }
   says(): string[] { const c = this.cards[this.index]!; return [c.say(), c.note()]; }
   nav(input: NavInput): void {
+    if (input === 'tabL' && this.door.style.display !== 'none') { this.ctx.host.sound('select'); this.ctx.open('shed', true); return; }
     if (input === 'left') this.focus(this.index - 1); else if (input === 'right') this.focus(this.index + 1);
     else if (input === 'ok') this.act(); else if (input === 'start') { this.focus(0, false); this.act(); }
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

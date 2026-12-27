@@ -1,7 +1,7 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
-import { inShed } from '../shared/shed.ts';
+import { inShed, stickers } from '../shared/shed.ts';
 import type { Shed } from './shed.ts';
 import type { Medal } from '../ui/types.ts';
 
@@ -105,7 +105,7 @@ export class Purse {
     for (const id of HOUSE_CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
       if (own.wrap === 'gold' ? !this.golden(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
-      if (CAR_SPEC[id].shed) { fit.tyres = 'team'; fit.springs = fit.gears = fit.engine = 0; } // nobody makes parts for them
+      if (CAR_SPEC[id].shed) { if (!stickers(id)) own.wrap = 'none'; fit.tyres = 'team'; fit.springs = fit.gears = fit.engine = 0; } // nobody makes parts for them
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
       for (const zone of ZONES) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
     }

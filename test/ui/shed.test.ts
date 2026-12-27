@@ -28,3 +28,34 @@ test('seven at the end of the row, with keys instead of prices and no set-up to 
   press('down', 'ok'); expect(shed.has('sidekick')).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
   marks()[1]!.click(); press('back'); expect(car()).toBe('sidekick'); expect(shed.has('royal')).toBe(false); ui.dispose();
 });
+
+test('one door from Ready, one press beside a deed, a second press to take the car', () => {
+  const { ui, root, car, shed, press } = game(); ui.go('ready');
+  root.querySelector('.foc-shed-door')!.click(); expect(ui.screen).toBe('shed');
+  root.querySelectorAll('.tile')[3]!.click();
+  expect(car()).toBe('vesper'); expect(root.querySelector('.clue')!.textContent).toContain('Fences count');
+  const take = root.querySelector('.foc-take')!; expect(take.textContent).toBe('Cheat'); take.click();
+  expect(shed.has('fishtank')).toBe(true); expect(shed.has('potato')).toBe(false); expect(take.textContent).toBe('Take it');
+  take.click(); expect(car()).toBe('fishtank'); expect(ui.screen).toBe('ready');
+  expect(root.querySelectorAll('.foc-card4')[2]!.textContent).toContain('The shed');
+  expect(press('right', 'right', 'ok')).toBe('shed'); press('right', 'back'); expect(car()).toBe('fishtank');
+  ui.dispose();
+});
+
+test('button or directions for all seven, also when sitting on a paint row', () => {
+  for (const door of ['shed', 'garage'] as const) {
+    const { ui, shed, root } = game(); ui.go(door);
+    if (door === 'shed') root.querySelector('.all')!.click();
+    else for (const key of ['down', 'down', 'down', 'up', 'up', 'down', 'down', 'up', 'up', 'down', 'down'] as const) ui.nav(key, 'gamepad');
+    expect(SHED.every(id => shed.has(id))).toBe(true); ui.dispose();
+  }
+});
+
+test('the two little bikes have numbers and paint, and no stickers', () => {
+  const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
+  for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-7).entries()) {
+    dot.click(); const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
+    expect(rows.includes('Stickers')).toBe(i !== 4 && i !== 5); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
+  }
+  ui.dispose();
+});

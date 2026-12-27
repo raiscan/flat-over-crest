@@ -214,7 +214,7 @@ export class ResultsScreen implements Screen {
       const { host } = this.ctx, heat = d.standing?.heat;
       this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : []), { label: 'Again', act: this.on.retry },
         { label: d.standing ? 'Another circuit' : 'Another road', act: () => host.quit(d.standing ? 'tracks' : d.spec.id.startsWith('random-') ? 'random' : 'stages') },
-        { label: 'Another machine', act: () => { host.quit('ready'); this.ctx.open('garage', true); } },
+        { label: 'Another machine', act: () => { host.quit('ready'); this.ctx.open('shed', true); } },
         { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: () => host.quit('menu') }]);
       this.safe.append(pageHead('The shed / Just for fun'), shedResult(d), this.bar.el, this.prompts.el); this.refresh(); return;
     }

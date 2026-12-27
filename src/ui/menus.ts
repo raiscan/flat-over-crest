@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CARS, CAR_SPEC, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns, RaceInfo } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -14,7 +14,8 @@ import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } fr
 import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
-import { inShed } from '../shared/shed.ts';
+import { deed, shedDoor, showDoor, trickPic } from './shed.ts';
+import { inShed, stickers } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
 import { PRICE, WON, cupOf } from '../shared/prizes.ts';
@@ -562,6 +563,7 @@ const METALS = [
 const METAL_NAME = ['Gold', 'Silver', 'Bronze'];
 
 export class GarageScreen implements Screen {
+  private door: HTMLElement;
   readonly el: HTMLElement;
   private form!: Form;
   private prompts: Prompts;
@@ -574,8 +576,9 @@ export class GarageScreen implements Screen {
   private last: CarId = 'vesper';
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
+    this.door = shedDoor(ctx);
     this.el = h('div', 'foc-screen foc-page foc-garage', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Main menu / Garage', this.purse.el), this.col, this.side, this.prompts.el));
+      h('div', 'foc-safe', pageHead('Main menu / Garage', this.purse.el), this.door, this.col, this.side, this.prompts.el));
     this.refresh();
   }
   private mine(id = this.ctx.settings().car): boolean { return this.ctx.host.purse.has(`car:${id}`); }
@@ -586,10 +589,12 @@ export class GarageScreen implements Screen {
     if (this.mine()) this.last = id;
     this.doors(!!CAR_SPEC[id].doors); this.showCar();
   }
-  private cheat(): void {
-    const { ctx } = this, { car } = ctx.settings(); if (!inShed(car)) return;
-    ctx.host.shed!.open(car); ctx.change(x => { x.car = car; }); this.last = car;
-    ctx.host.sound('prize'); this.fill(0); this.showCar();
+  cheat(what: ShedCar | 'all'): void {
+    const { ctx } = this, car = what === 'all' ? SHED.find(id => !this.mine(id)) ?? 'runnerbean' : what;
+    const got = !this.mine(car) && ctx.host.shed!.open(what);
+    ctx.change(x => { x.car = car; }); this.last = car;
+    ctx.host.sound(got ? 'prize' : 'select'); this.fill(0); this.showCar();
+    if (got) { this.side.appendChild(trickPic('wink')); ctx.host.reveal?.(car); }
   }
   private pay(): void {
     const { ctx } = this, { car } = ctx.settings(), { host } = ctx;
@@ -611,10 +616,10 @@ export class GarageScreen implements Screen {
       { label: 'Car', help: 'Take the one you like best.',
         marks: { cls: cars.map(id => (this.mine(id) ? CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold' : 'lock') + (inShed(id) ? ' shed' : '')), current: () => cars.indexOf(ctx.settings().car), pick: i => this.take(cars[i]!) },
         step: d => this.take(cycle(cars, ctx.settings().car, d)) },
-      { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat() },
+      { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
       { label: 'Buy this car', hidden: () => shed() || !locked(), help: 'Or win it. Every cup brings a new car.', value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { label: 'Set up the car', hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
-      { label: 'Stickers', hidden: locked, help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },
+      { label: 'Stickers', hidden: () => locked() || !stickers(ctx.settings().car), help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },
       { label: 'Paint', gap: true, hidden: not('colours'), help: 'Ready-made paint jobs. Change any colour below to make your own.',
         value: () => schemes()[schemeIndex()]?.name ?? 'Your own',
         step: d => { const all = schemes(), i = schemeIndex(), { primary, secondary, accent } = all[((i < 0 ? Math.min(d, 0) : i + d) + all.length) % all.length]!; ctx.change(x => { own(x).paint = { primary, secondary, accent }; }); } },
@@ -637,15 +642,16 @@ export class GarageScreen implements Screen {
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
-    const el = h('div', 'show rise' + (gold ? ' gold' : ''),
+    const el = h('div', 'show rise' + (gold ? ' gold' : inShed(id) ? ' fun' : ''),
       h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
       won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
+      !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
     clear(this.side);
     this.side.appendChild(el);
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
-  refresh(): void { this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
+  refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
   enter(): void { if (this.mine()) this.last = this.ctx.settings().car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
@@ -653,7 +659,8 @@ export class GarageScreen implements Screen {
   /** which cup it comes with */
   private where(id: CarId): string | undefined { const cup = cupOf(id); return cup ? CUP_NAME[cup] : wonIn(id)?.rally.name; }
   nav(input: NavInput): void {
-    if (input === 'tabR') { this.ctx.host.honk?.(); return; }
+    if (input === 'tabL' && this.door.style.display !== 'none') { this.ctx.host.sound('select'); this.ctx.open('shed', true); return; }
+    if (input === 'tabR') { this.ctx.host.honk?.(inShed(this.ctx.settings().car) ? 'own' : undefined); return; }
     if (this.form.nav(input)) return;
     if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }
   }

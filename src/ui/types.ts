@@ -51,7 +51,7 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
   | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
@@ -423,7 +423,11 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
-  readonly shed?: Pick<Shed, 'has' | 'open' | 'knocks' | 'splashes'>;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'knocks' | 'splashes' | 'best'>;
+  /** Try one in the shed without changing the car for the next race. */
+  machine?(id: ShedCar | null): void;
+  reveal?(id: ShedCar): void;
+  revealing?(): boolean;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
   readonly rwc: RwcView; readonly rxwc: RwcView;
@@ -536,6 +540,7 @@ export interface GameUI {
   /** straight from the wheel to photo mode; does nothing on any other screen */
   photo(): void;
   /** a small passing message at the bottom, for example 'Picture saved' */
+  found?(id: ShedCar): void;
   toast(text: string): void;
 
   dispose(): void;
