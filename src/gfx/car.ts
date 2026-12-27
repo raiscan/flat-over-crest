@@ -1,4 +1,4 @@
-import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
+import { CAR_SPEC, TYRES, type Ground, type Livery, type CarId, type CoDriverId, type CarPose, type PlaceId, type Quat, type SceneFrame, type Settings, type SimEvent, type VehicleState } from '../contracts.ts';
 import { ARM_PARTS, hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
 import { paired } from './fx/tyres.ts';
@@ -250,7 +250,7 @@ const DIRT: Record<OldPlace, V> = { glen: [0.105, 0.078, 0.052], jarvi: [0.17, 0
 /** The player's car (and the ghost): poses, paint, dirt, damage, lamps. */
 export class Car implements Drawable {
   model: CarModel | null = null; private ghostModel: CarModel | null = null; private rig: Rig; private ghostRig: Rig; private ghostOn = false; private shown = false; private inside = false; /** all of it is drawn the way the ghost is, without a shadow (see RivalFrame.ghost) */ faint = false; private prog: SurfacePrograms; private glassP: Program; private dropsP: Program; readonly glass: Veil;
-  private want: CarId = 'vesper'; private painted = ''; private loading: Promise<void> | null = null; private livery = (id: CarId): Livery => ({ ...CAR_SPEC[id].works, number: 21, wrap: 'none' }); private metal = 0;
+  private want: CarId = 'vesper'; private reader?: CoDriverId; private painted = ''; private loading: Promise<void> | null = null; private livery = (id: CarId): Livery => ({ ...CAR_SPEC[id].works, number: 21, wrap: 'none' }); private metal = 0;
   /** mud, dust, how wet the dirt is, drops of rain on the car */ dirt = [0, 0, 0, 0]; private snow = 0; private dirtColor: V = DIRT.glen; private place: PlaceId = 'glen';
   private dents = new Float32Array(48); private dentCount = 0; /** bruises from before, on the road and in the garage */ private battered = 0; private scraped = false; private readonly still = new Float32Array(48); private loose = new Map<string, number>(); private lampGlow = new Float32Array(12); private heat = 0; /** seconds since the blades set off, for one stroke, between two starts */ private wiping = [99, 1, 1]; private flapSwing = 0; /** doors, 0 shut .. 1 up */ private open = 0; private bodyLean: V = [0, 0, 0]; private lastVel: V = [0, 0, 0]; /** whatever stands on a spring (nodes `wobble_*`): nodding and leaning, radians, and how fast */ private wobble = [0, 0, 0, 0];
   /** what it pulls along on a rope, and the ground that bounces over */ private tow: Tow | null = null; /** what lies loose on it */ private cargo: Cargo | null = null; /** spots on its paint, one for every final won in it; somebody else's has seven */ private dots = 7; ground: Ground | null = null; private learner = false; private bare: readonly string[] | undefined; /** how much of their light the head lamps give */ power = 1;
@@ -264,18 +264,19 @@ export class Car implements Drawable {
     this.rig = new Rig(r); this.ghostRig = new Rig(r); this.prog = compileSurface(r.g, SOLID); this.glassP = mine?.glassP ?? r.g.program('car:glass', GLASS_VERTEX, GLASS_FRAGMENT); this.dropsP = mine?.dropsP ?? r.g.program('car:drops', DROPS_VERTEX, DROPS_FRAGMENT); this.ribbons = new Ribbons(mine?.ribbons.paint ?? r.g.program('car:ribbons', GLASS_VERTEX, RIBBON_FRAGMENT(COMMON_CAR)), mine?.ribbons.light ?? r.g.program('car:ribbon light', FULL_VERTEX, RIBBON_LIGHT)); this.glass = { order: 50, draw: c => { this.shine(c); this.drawGlass(c); }, motion: c => this.moveDrops(c) };
   }
   /** fetch the chosen car if it is not here yet; the old one stays until the new one is ready */
-  async choose(id: CarId) {
-    this.want = id;
-    if (this.model?.id === id) return;
+  async choose(id: CarId, mate?: CoDriverId) {
+    this.want = id; this.reader = mate;
+    if (this.chosen()) return;
     // One delivery, one address. Only look up the next address when the van is free.
     if (this.loading) return this.loading;
     this.loading = this.bring();
     try { await this.loading; } finally { this.loading = null; }
   }
+  private chosen() { return this.model?.id === this.want && this.model.mate === this.reader; }
   private async bring() {
-    while (this.model?.id !== this.want) {
-      const id = this.want, current = () => this.want === id;
-      const m = await CarModel.load(this.r.g, id, false, this.model ? { look: this.livery(id), current } : undefined)
+    while (!this.chosen()) {
+      const id = this.want, mate = this.reader, current = () => this.want === id && this.reader === mate;
+      const m = await CarModel.load(this.r.g, id, false, this.model ? { look: this.livery(id), current } : undefined, mate)
         .catch(e => { if (current()) throw e; return null; });
       if (!m) continue;
       if (!current()) { m.dispose(); continue; }
@@ -291,14 +292,14 @@ export class Car implements Drawable {
     }
   }
   /** a model somebody else has made ready; the one before goes */
-  adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reset(); } }
+  adopt(m: CarModel | null) { this.model?.dispose(); this.model = m; this.cargo = m && Cargo.of(m.parts); this.shown = false; if (m) { this.want = m.id; this.reader = m.mate; this.reset(); } }
   /** resolves once the car that is wanted stands there, however often somebody changed their mind; `whole`: with everything one sees from the driver's seat */
   async ready(whole = false) {
     do {
-      if (this.model?.id !== this.want) await (this.loading ?? this.choose(this.want));
+      if (!this.chosen()) await (this.loading ?? this.choose(this.want, this.reader));
       if (whole) await this.model?.whole;
       await this.model?.painted();
-    } while (this.model?.id !== this.want);
+    } while (!this.chosen());
   }
   /** every car has its own colours: the one that is still standing there keeps them until the next has arrived */
   look(livery: (id: CarId) => Livery, metal: number, id?: CarId) { this.livery = livery; this.metal = metal; if (!id || this.model?.id === id) this.repaint(); }
@@ -335,7 +336,7 @@ export class Car implements Drawable {
       for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
-      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = CAR_SPEC[m.id].shed ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.inside = this.inside; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = CAR_SPEC[m.id].shed ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
     this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null, CAR_SPEC[this.ghostFor(f.ghost)!.id].fan ? false : undefined); /* a ducktail that works as a brake lies flat on a ghost */ if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
