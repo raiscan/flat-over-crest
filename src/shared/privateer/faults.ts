@@ -57,9 +57,9 @@ export const FAULT: Record<FaultId, Fault> = {
     hints: ['Sporty note.', 'You will hear it coming. So will next door.', 'Sounds twice as fast as it is.'] },
   lamp: { name: 'Dead headlamp', thing: 'Headlamp', feel: 'One lamp is dark.', why: 'Broken glass and a dead bulb.', price: 45, minutes: 5,
     hints: ['Winks at oncoming traffic.', 'Headlamp, one.', 'Saves electricity at night.'] },
-  sills: { name: 'Rusty sills', thing: 'Sills', feel: 'Nothing, until somebody jacks it up.', why: 'Rust. The strongest part under the doors is the carpet.', price: 390, minutes: 60, quiet: true,
+  sills: { name: 'Rusty sills', thing: 'Sills', feel: 'Nothing, until somebody jacks it up.', why: 'Rust. The jack went up. The car stayed put.', price: 390, minutes: 60, quiet: true,
     hints: ['Some rust, mostly on the outside.', 'Please do not lean on it.', 'Lighter than when it was new.', 'Well ventilated.'] },
-  body: { name: 'Bent bodywork', thing: 'Bodywork', feel: 'It looks sorry for itself.', why: 'Dents, scrapes, and a door that has to be lifted.', price: 820, minutes: 40,
+  body: { name: 'Bent bodywork', thing: 'Bodywork', feel: 'It looks sorry for itself.', why: 'Dents, scrapes and a panel held on by paint.', price: 820, minutes: 40,
     bodge: { how: 'Hammer and tank tape', minutes: 6, price: 6, leaves: 0.7 },
     hints: ['Small scrape. The gatepost is fine.', 'Sold as seen, from this side.', 'Has been parked by ear.'] },
 };

@@ -71,6 +71,20 @@ test('a charge cooler fits an air-cooled car without needing an engine radiator'
   expect(book.change(m,'large')).toBe(true);
 });
 
+test('a single seat takes one harness and the open cars keep their open sides after a respray', () => {
+  const { page, card } = shop('cricket');
+  page.enter('harness');
+  expect(card()).not.toMatch(/two shells|seats and harnesses/i);
+  for (const id of ['cricket', 'hedgefund', 'brolly', 'knucklebone', 'bull', 'halfstep']) {
+    const { page, card } = shop(id);
+    page.enter('body');
+    expect(card(), id).not.toMatch(/carpet|take the seats out/i);
+    page.nav('right');
+    expect(card(), id).toContain('paint job');
+    expect(card(), id).not.toMatch(/doors|windows/i);
+  }
+});
+
 test('a page of settings can be compared, kept and put back from the keyboard', () => {
   const { setup, m } = shop(), card = () => setup.el.querySelector('.pv-card')!.textContent!;
   setup.enter('height'); setup.nav('left'); expect(card()).toContain('-25 mm');
