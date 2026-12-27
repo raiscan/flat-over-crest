@@ -58,6 +58,36 @@ function sauna(k: Bench) {
     if (!k.small) for (let i=0; i<5; i++) k.box(u,.38+i*.106,v+.029,.033,.021,.009,ink);
   }
 }
+// Two felt shutters run into the banks while the mirror slides into the gap.
+function shutter(k: Bench, side: number) {
+  const a = 5.083+.006*side, n = k.small ? 8 : 16, green = felt(0x84a446);
+  const pin = k.vertex(a,.179,z,green);
+  for (let i=0; i<=n; i++) {
+    const u = PI*i/n, b = a+side*.427*sin(u), c = z+.637*cos(u);
+    const v = k.vertex(b,.179,c,green);
+    k.vertex(b,.153,c,GOLD);
+    if (i) { k.face(pin,v-2,v); k.face(v-2,v-1,v+1,v); }
+  }
+  k.box(a+.01*side,.152,z,.019,.029,1.27,GOLD);
+  for (const j of [-1,1]) {
+    k.cylinder(a+.063*side,.179,z+.309*j,.032,.01,GOLD,k.small?6:12);
+    if (!k.small) k.box(a+.063*side,.189,z+.309*j,.043,.003,.007,ink,j*.72);
+  }
+}
+
+// A little crown of pressed tin comes through the glass round his hat.
+function splash(k: Bench, centre: number) {
+  const n = k.small ? 16 : 32, crest = glass(0xf5ffff);
+  for (let i=0; i<=n; i++) {
+    const a = tau*i/n, tooth = (.5+.5*cos(8*a))*(.8+.2*cos(5*a));
+    const u = cos(a), v = sin(a), r = .136+.083*tooth, h = water+.091+.185*tooth;
+    const p = k.vertex(centre+.096*u,water-.04,z+.096*v,blue);
+    k.vertex(centre+.119*u,water+.072,z+.119*v,ice);
+    k.vertex(centre+r*u,h-.024,z+r*v,ice);
+    k.vertex(centre+(r+.009)*u,h,z+(r+.009)*v,crest);
+    if (i) for (let j=p; j<p+3; j++) k.face(j-4,j-3,j+1,j);
+  }
+}
 function swimmer(k: Bench) {
   const skin = wood(0xf6b87d);
   for (const j of [-1,1]) {
@@ -99,9 +129,9 @@ function crest(k: Bench) {
   }
 }
 export function jarvi(): Work {
-  const mirrors: number[] = [], ramps: number[] = [], cams: number[] = [], spray: number[] = [];
-  let cabin: number, jetty: number, door: number, fly: number, link: number, bather: number, drive: number;
-  const end = x+arm, sill = x-.186;
+  const shutters: number[] = [], mirrors: number[] = [], ramps: number[] = [], cams: number[] = [], spray: number[] = [];
+  let cabin: number, jetty: number, door: number, fly: number, link: number, bather: number, crown: number, drive: number;
+  const end = x+arm, sill = x-.186, dip = end+.164;
   return {
     land:'jarvi',length:5.25,
     sounds:[
@@ -115,11 +145,12 @@ export function jarvi(): Work {
       {at:5.25,kind:'splash',weight:.32,pos:[end,deck,z]},
     ],
     build(k,small) {
+      for (let i=0; i<2; i++) shutters[i] = k.piece('felt '+i,()=>shutter(k,i?1:-1));
       for (let i=0; i<2; i++) mirrors[i] = k.piece('looking glass '+i,()=>{
         const a = i?4.879:5.19, b = i?-4.096:-3.31, r = i?.449:.63, h = water-i*.025;
-        k.cylinder(a,-.11,b,r+.031,h+.086,felt(0x377048),32);
-        k.cylinder(a,h-.024,b,r,.017,GOLD,40);
-        k.cylinder(a,h-.007,b,r-.017,.007,glass(i?0x207285:0x3596ac),40);
+        k.cylinder(a,-.11,b,r+.031,h+.086,felt(0x377048),small?16:32);
+        k.cylinder(a,h-.024,b,r,.017,GOLD,small?20:40);
+        k.cylinder(a,h-.007,b,r-.017,.007,glass(i?0x207285:0x3596ac),small?20:40);
         if (i) {
           k.cylinder(a,h,b,.168,.039,OAK,16);
           k.cylinder(a,h+.039,b,.172,.018,felt(0x70a042),16);
@@ -145,7 +176,8 @@ export function jarvi(): Work {
       });
       fly = k.piece('throw',()=>{
         k.at(x,.252,z,'x',-PI/2,()=>{
-          k.gear(0,0,0,28,.024,.036,GOLD);
+          if (small) k.ring(0,0,0,.231,.344,.036,GOLD);
+          else k.gear(0,0,0,28,.024,.036,GOLD);
           k.board(0,-.026,.035,.743,.052,.025,red);
           k.disc(-arm,0,.069,.019,.085,NICKEL,10);
         });
@@ -159,9 +191,10 @@ export function jarvi(): Work {
         k.disc(end,deck,z,.037,.207,GOLD,12);
       });
       bather = k.piece('cold dip',()=>k.at(end,deck,z,'y',0,()=>swimmer(k)));
+      crown = k.piece('splash',()=>splash(k,dip));
       for (let j=0; j<8; j++) spray[j] = k.piece('drop '+j,()=>{
-        k.puff(end+.163,water,z,.035,.068,j%2?ice:white);
-        if (!small) k.puff(end+.163,water+.096,z,.018,.025,ice);
+        k.puff(dip,water,z,.028,.048,j%2?ice:white);
+        if (!small) k.puff(dip,water+.096,z,.017,.022,white);
       });
       drive = k.piece('camshaft',()=>k.at(rx,0,rz,'y',bearing,()=>{
         k.board(0,.029,0,1.81,.291,.29,OAK);
@@ -181,6 +214,9 @@ export function jarvi(): Work {
     },
     move(t,put) {
       for (let i=0; i<2; i++) {
+        const open = ease(t,.23+.04*i,.71+.06*i);
+        put(shutters[i]).shift((i?.518:-.496)*open,
+          .212*(ease(t,.01+.04*i,.21+.02*i)-1)-.29*ease(open,.58,1),0);
         const slide = ease(t,.06+i*.22,.75+i*.26)-1;
         put(mirrors[i]).shift((i?-.55:.74)*slide,.57*slide,0);
       }
@@ -191,10 +227,14 @@ export function jarvi(): Work {
       put(fly).turn('y',a,x,0,z).follow(house);
       put(link).shift(-arm*(1+stroke),0,0).follow(house);
       put(bather).turn('z',-2.585*ease(-stroke,.42,1),end,deck,z).follow(put(link));
+      // The crown starts below the lake, a little ahead of the splash on the beat.
+      const beat = max(0,t-2.156)%1.5;
+      const pop = catchAt(beat,0,.143,.055)-ease(beat,.17,.429);
+      put(crown).shift(0,.3*(pop-1),0).follow(house);
       for (let j=0; j<8; j++) {
-        const f = ramp(t<2.142?0:(t+.858)%1.5,.02,.49+.017*j), d = .331*f, b = j*2.4;
-        put(spray[j]).scale(.001+.97*sin(PI*f),end+.163,water,z)
-          .shift(d*cos(b),.437*4*f*(1-f),d*sin(b)).follow(house);
+        const f = ramp(beat,.019,.414+.016*j), d = .083+.284*f, b = j*2.4;
+        put(spray[j]).scale(.001+sin(PI*f),dip,water,z).turn('z',f-.5,dip,water,z)
+          .shift(d*cos(b),(.39+.17*sin(j*4))*4*f*(1-f),d*sin(b)).follow(house);
       }
       const base = put(drive).shift(0,.962*(catchAt(t,2.67,3.45,.011)-1),0);
       for (let i=0; i<3; i++) {
