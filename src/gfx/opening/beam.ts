@@ -1,7 +1,7 @@
 import type { Renderer } from '../renderer.ts';
 import type { Veil } from '../veil.ts';
 import { COMMON, FULL_VERTEX, HEAD } from '../glsl.ts';
-import { cue, HEAD as head, SCALE } from './score.ts';
+import { cue, HEAD as head, LAMP, SCALE } from './score.ts';
 import { bearing, flame } from './works/lighthouse.ts';
 import { ease } from './motion.ts';
 
@@ -34,6 +34,43 @@ void main() {
     const a = bearing(t);
     p.use().t('uDepth',c.depth).f('uSource', head[0]*SCALE, flame(t)*SCALE, head[1]*SCALE, ease(t,1.96,2.18))
       .f('uAlong', Math.sin(a), 0, Math.cos(a));
+    c.g.full(p);
+  } };
+}
+
+/** House dust drifting down through the light. The same grains stay put in the room as
+ * the camera goes by. A shutter or a ring between us and the bulb cuts off the flare. */
+export function dust(r: Renderer): Veil {
+  const p = r.g.program('opening:dust',FULL_VERTEX,`${HEAD}${COMMON}
+in vec2 vUV; layout(location=0) out vec4 o;
+uniform sampler2D uDepth;
+uniform vec4 uBulb;
+void main() {
+  vec3 ray = viewRay(vUV), d = normalize(ray), eye = (uCam.xyz-uBulb.xyz)/${SCALE.toFixed(1)};
+  float wall = linearDepth(texelFetch(uDepth,ivec2(gl_FragCoord.xy),0).r) * length(ray)/${SCALE.toFixed(1)};
+  float specks = 0.;
+  for (int i=0; i<4; i++) {
+    float layer = float(i)*.683+.48;
+    float t = (eye.z-layer)/max(.001,-d.z);
+    if (t<.14 || t>wall) continue;
+    vec2 q = eye.xy+t*d.xy;
+    float cone = (1.-smoothstep(.3,1.54,length(q)+layer*.13+q.y*.53));
+    vec2 uv = q*5.8+vec2(.14*sin(uTime.x*.75+layer),uTime.x*(.16+.06*layer));
+    vec2 f = hash22(floor(uv)+31.*layer);
+    vec2 dist = fract(uv)-.17-.66*f;
+    float size = .028+.019*f.y;
+    specks += cone*f.x*smoothstep(.38,1.,t)*(1.-smoothstep(.0,size,length(dist)));
+  }
+  float reach = max(0.,-dot(eye,d));
+  vec3 q = eye+reach*d;
+  float glare = smoothstep(-.74,-.46,wall-reach)*smoothstep(.8,2.,reach) / (1.+dot(q,q)*6.);
+  o = vec4(vec3(1.,.71,.32)*(specks*1.2+glare*.86)*uBulb.w,0.);
+}`);
+  return { order: 64, draw(c) {
+    const t = c.time;
+    const light = ease(t,1.5,1.69) - ease(t,7.2,8.28) + ease(t,47.6,48.4) - ease(t,52.41,53.7);
+    if (light <= 0) return;
+    p.use().t('uDepth',c.depth).f('uBulb',LAMP[0]*SCALE,LAMP[1]*SCALE,LAMP[2]*SCALE,light);
     c.g.full(p);
   } };
 }

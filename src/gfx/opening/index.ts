@@ -1,4 +1,5 @@
 import type { Guest, Renderer } from '../renderer.ts';
+import { CLUB_ROOM } from './room.ts';
 import { Atlas } from '../atlas/index.ts';
 import { Flight, type Look } from './flight.ts';
 import { SCALE } from './score.ts';
@@ -6,7 +7,7 @@ import { Works, worksSurface } from './works.ts';
 import { programme } from './works/index.ts';
 import type { Title } from './works/badge.ts';
 import { Toys } from './toys.ts';
-import { beam } from './beam.ts';
+import { beam, dust } from './beam.ts';
 import type { Veil } from '../veil.ts';
 import { ease } from './motion.ts';
 
@@ -18,10 +19,10 @@ export class Opening {
   private surface: ReturnType<typeof worksSurface>;
   private works: Works[] = [];
   private toys: Toys;
-  private shaft: Veil;
+  private shaft: Veil; private motes: Veil;
   constructor(private r: Renderer, private look: Look & { title?: Title } = {}) {
     this.flight = new Flight(look);
-    this.table = new Atlas(r, SCALE); this.surface = worksSurface(r); this.toys = new Toys(r); this.shaft = beam(r);
+    this.table = new Atlas(r, SCALE, look.work ? undefined : CLUB_ROOM); this.surface = worksSurface(r); this.toys = new Toys(r); this.shaft = beam(r); this.motes = dust(r);
   }
   async build(small: boolean) {
     const r = this.r, scene = this.scene = Object.assign(await this.table.build(small), { time: 0, prevTime: 0, frame: 0 });
@@ -38,6 +39,7 @@ export class Opening {
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     if (!small && (!this.look.work || this.look.work === 'coast')) scene.veils.push(this.shaft);
+    if (!small && !this.look.work) scene.veils.push(this.motes);
     await this.toys.build(scene, small, this.look.work); await r.g.finishPrograms();
     scene.veils.sort((a,b) => a.order - b.order);
     scene.motionBlur = small || this.look.work ? 0 : .27;
@@ -57,9 +59,11 @@ export class Opening {
       scene.lens.fstop = Math.min(.48, 4.7 / flight.focus);
     }
     if (!this.look.work) {
-      const sun = scene.sky.sunDir, a = -.91 + .45 * Math.sin(t * .21);
+      const sun = scene.sky.sunDir, a = -.77 + .46 * Math.sin(t * .21) + .51 * ease(t,86,89);
+      const bulb = scene.sky.sunColor, power = t < 1.5 || t >= 94.5 ? .06 : 1;
+      bulb[0] = 5.3*power; bulb[1] = 4.23*power; bulb[2] = 2.76*power;
       sun[0] = Math.sin(a) * .78; sun[1] = Math.sqrt(1 - .78**2); sun[2] = Math.cos(a) * .78;
-      scene.stops = t < 1.5 ? -7 + 4 * ease(t, 0, .92) : t < 94.5 ? .57 * (1 - ease(t, 1.5, 1.94)) : -12;
+      scene.stops = t < 1.5 ? -10 + 7.75 * ease(t, .13, .93) : t < 94.5 ? .57 * (1 - ease(t, 1.5, 1.94)) : -12;
     }
     this.dt = dt;
     scene.time = scene.prevTime = t - dt;

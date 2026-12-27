@@ -20,9 +20,9 @@ export class Atlas implements Drawable {
   private first: number; private surface: SurfacePrograms; private sky: Sky; private lamp: Program;
   private mesh!: Mesh; private pins?: Mesh; private wool?: Mesh;
   private camera = new Lens(); private last?: Visit['spots']; private spot?: Visit['focus']; private guest!: Guest;
-  constructor(private r: Renderer, private scale = 1) {
+  constructor(private r: Renderer, private scale = 1, room?: string) {
     this.first = r.g.asked; this.sky = new Sky(r.g);
-    this.lamp = this.sky.painter('atlas:window', `
+    this.lamp = this.sky.painter(room ? 'opening:room' : 'atlas:window', room ?? `
       vec3 seen(vec3 d) {
         float window = max(0.0, dot(d, normalize(vec3(0.25, 0.55, -1.0))));
         return mix(vec3(0.11, 0.063, 0.031), vec3(0.14, 0.195, 0.27), smoothstep(-0.2, 0.35, d.y))
