@@ -47,7 +47,7 @@ const FONTS: [family: string, weight: string, file: string][] = [
   ['FOC Text', '500', 'ui/BarlowSemiCondensed-Medium.woff2'],
 ];
 
-async function loadFonts(): Promise<void> {
+export async function loadFonts(): Promise<void> {
   if (typeof FontFace === 'undefined') return;
   await Promise.all(FONTS.map(async ([family, weight, file]) => {
     try {
