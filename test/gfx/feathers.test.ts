@@ -50,14 +50,17 @@ test('the flamingo on one foot stays on the right shoulder through bends and des
 
 test('the penguin dives flat with flippers tucked while the squirrel stretches the cloth to all four cuffs', () => {
   const dive = picture('penny'), glide = picture('isla');
-  dive.show(.7, 1); glide.show(.7, 1);
+  dive.show(.7, 1);
   for (const s of ['L', 'R']) {
+    glide.show(.7, 1);
     const boot = dive.at('crew_pig_shin_' + s, 0, -SHIN), beak = dive.at('crew_pig_head');
     expect(Math.abs(boot[1] - beak[1])).toBeLessThan(.1); expect(boot[2] - beak[2]).toBeGreaterThan(1.5);
     expect(Math.abs(dive.at('crew_pig_sleeve_' + s, 0, -LOWER)[0])).toBeLessThan(.5);
     const d = s === 'L' ? -1 : 1, wing = 'wing_' + s + '0';
     expect(gap(glide.at(wing, d * .814, .451), glide.at('crew_pig_sleeve_' + s, 0, -LOWER))).toBeLessThan(.04);
     expect(gap(glide.at(wing, d * .519, -.743), glide.at('crew_pig_shin_' + s, 0, -SHIN))).toBeLessThan(.085);
+    glide.show(1.81, .39);
+    expect(gap(glide.at(wing, d * .814, .451), glide.at('crew_pig_sleeve_' + s, 0, -LOWER))).toBeLessThan(.04);
   }
 });
 

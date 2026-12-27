@@ -30,7 +30,7 @@ export const frog: Suit = {
         puff(p, 'crew_pig_thigh_' + side, 'moss', [s * (.087 - u * .044), -.159 - u, .018 * (i % 2)], [.012, h, h], 8);
       }
       for (const foot of [false, true]) {
-        const name = 'crew_pig_' + (foot ? 'shin_' : 'sleeve_') + side;
+        const name = foot ? 'crew_pig_shin_' + side : s < 0 ? 'suit_2' : 'suit_3';
         for (const out of [1, -1]) p.skin(name, 'web', 6, 2, (u, v) => {
           const x = 2 * u - 1, reach = v * (1 - .21 * Math.sin(2 * Math.PI * u) ** 2);
           return foot ? [.103 * x * (.51 + .49 * reach), -.455 + .006 * out, -.058 - .175 * reach] :

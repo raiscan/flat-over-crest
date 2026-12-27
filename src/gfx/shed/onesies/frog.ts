@@ -21,10 +21,12 @@ export const frog: Habits = {
       driver.hand(s, s * lerp(.235, .388, t), h + .322 + .35 * t, a[2] - .49 + .59 * t);
     }
   },
-  after({ parts, head, land, phase, spread }) {
+  after({ parts, head, pig, parked, land, phase, spread }) {
     // One last squash after the knees are already coming up.
     for (let i = 0; i < 2; i++) {
       const s = i * 2 - 1, dip = sin(PI * smoothstep(.06, .58, land + i * .043));
+      // The fingers fold into the mitts when he grabs the visor.
+      if (!parked) attach(parts[i + 2], pig.pose(i ? 'crew_pig_sleeve_R' : 'crew_pig_sleeve_L')!);
       attach(parts[i], head, 0, -.065 * dip + .022 * spread * sin(phase * 17 + i), 0, 0, .041 * dip, -s * .069 * dip);
     }
   },
