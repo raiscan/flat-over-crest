@@ -30,3 +30,18 @@ test('a finger can leave a cup, reach the tests and get back to the garage from 
   }
   row(start, 'Not today'); expect(visits.pop()).toBe('calendar'); expect(book.money).toBe(34000);
 });
+
+test('the d-pad can read a long calendar card even when the event is closed', () => {
+  const { calendar, visits, el } = visit();
+  calendar.enter(); calendar.nav('right');
+  const body = el.querySelector('.pv-body')!;
+  Object.assign(body, { clientHeight: 106, scrollHeight: 355, scrollBy({ top }: { top: number }) { body.scrollTop += top; } });
+  const title = el.querySelector('.pv-title')!.textContent;
+  expect(calendar.prompts().some(p => p.nav === 'ok' && p.label === 'Read on')).toBe(true);
+  calendar.nav('ok'); calendar.nav('down');
+  expect(el.querySelector('.pv-title')!.textContent).toBe(title); expect(body.scrollTop).toBeGreaterThan(0);
+  calendar.nav('ok'); expect(visits).toHaveLength(0);
+  calendar.nav('back'); calendar.nav('left'); calendar.enter('sprint');
+  calendar.nav('ok'); expect(visits).toHaveLength(0);
+  calendar.nav('ok'); expect(visits).toEqual(['line']);
+});
