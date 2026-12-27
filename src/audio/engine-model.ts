@@ -215,6 +215,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
       growl: [3, 6, 12, .36], mesh: [12, .13], whine: [22, .033], sing: [6, 11, .19], rush: .246, shove: .56,
       hum: [186 / .972, 277 / .972, .027], front: .81, level: .78,
     },
+  },  // A small single-cam four. The silencer takes the worst of the edge off it, but the long inlet still drones.
+  feedbag: {
+    ...vesper, runners: [1.12, 1.28, .89, 1.37], transmission: [.769, 1.29, .884, 1.158],
+    pulseMs: 5.27, pressureScale: .97, riseMs: .371, decayMs: .631, reboundMs: 2.326, pipeMs: 5.19, shellMs: 1.977,
+    pipeReflect: .429, collectorDamping: .723, intake: .926, jitter: 188, roughness: .19, loadMs: 14, mesh: 1.074, bass: .07, turbos: 0,
+    edge: .325, shrink: .412, rasp: .918, pops: [[.236, .055], [.197, .162]], rattle: 1.19, level: .921,
   },
   // Four small cylinders, none like its neighbour, and a thin pipe with a hole in it: it rattles, never runs quite round, and coughs when the foot comes off.
   pip: {

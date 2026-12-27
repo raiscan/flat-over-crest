@@ -24,7 +24,7 @@ export interface Engine {
 }
 
 /** The cars for the circuits have no recordings of their own: each takes those of its nearest relative, a fifth of a megabyte saved every time. Only browsers that cannot compute an engine ever hear them */
-const RECORDED: Partial<Record<CarId, CarId>> = { pietrisco: 'dorata', highc: 'citizen', bousculade: 'dado', sbuffo: 'bogey', givre: 'bogey', rattlebag: 'lama', cattlegrid: 'pip', shortcrust: 'oni', tentpeg: 'errand', luggage: 'bock', boxroom: 'vesper', treeline: 'fubuki', blur: 'vesper', passe: 'errand', curvy: 'citizen', chaperone: 'bogey', biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull', halfstep: 'twostep', brolly: 'pip', knucklebone: 'pip', hedgefund: 'citizen', soprabito: 'gale', foldaway: 'vesper', dressrehearsal: 'twostep', snowbun: 'bogey', quickmarch: 'twostep',};
+const RECORDED: Partial<Record<CarId, CarId>> = { pietrisco: 'dorata', highc: 'citizen', bousculade: 'dado', sbuffo: 'bogey', givre: 'bogey', rattlebag: 'lama', cattlegrid: 'pip', shortcrust: 'oni', tentpeg: 'errand', luggage: 'bock', boxroom: 'vesper', treeline: 'fubuki', blur: 'vesper', passe: 'errand', curvy: 'citizen', chaperone: 'bogey', biscuit: 'pip', flatpack: 'vesper', cricket: 'citizen', turnip: 'oni', ladybird: 'fubuki', cabbage: 'errand', moonster: 'bull', halfstep: 'twostep', brolly: 'pip', knucklebone: 'pip', hedgefund: 'citizen', soprabito: 'gale', foldaway: 'vesper', dressrehearsal: 'twostep', snowbun: 'bogey', quickmarch: 'twostep', feedbag: 'pip',};
 export const recorded = (car: CarId): CarId => RECORDED[car] ?? CAR_SPEC[car].like ?? car;
 
 export function fallbackRpms(id: CarId): number[] {
