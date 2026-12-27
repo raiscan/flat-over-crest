@@ -369,6 +369,8 @@ export interface PrivateerView {
   /** its car stands in the garage; the normal game's waits outside until somebody is back in the main menu */ enter(): void;
   /** back in the main menu */ leave(): void;
   /** this one stands there instead, for example from the paper; null: the privateer's own */ show(m: Motor | null): void;
+  /** Centre the part on the ramp. With a build, let it run up to the limit on the rollers. */
+  bay?(look: import('../game/showroom.ts').Bay, run?: import('../sim/tuning.ts').Tuning): void;
   /** drives the road the event is on; the host answers as to startStage */ drive(): void;
   /** power, weight, gear change, 0 to 100 and back, measured by driving it */ bench(m: Motor): Bench;
 }
