@@ -1,5 +1,6 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
 import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
+import { FIRST_CROSS } from '../shared/rwc.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
 
@@ -95,7 +96,7 @@ export class Purse {
   /** settings without anything that is not the player's: a car from the shop window, an engine, a horn, stickers */
   allowed(s: Settings): Settings {
     const out = structuredClone(s);
-    if (!this.has(`car:${out.car}`)) out.car = 'vesper';
+    if (!this.has(`car:${out.car}`)) out.car = 'vesper'; if (!this.has(`car:${out.taken.rally}`)) out.taken.rally = 'vesper'; if (!this.has(`car:${out.taken.cross}`)) out.taken.cross = FIRST_CROSS;
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
     for (const id of CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
