@@ -161,7 +161,7 @@ test('the board trades the scrape of its tail for the flapping of the onesie, ev
   car.shed = [.3, 0, 1, 0]; for (const w of car.wheels) w.contact = false;
   shed.update(car, frame, 2, 1, 1, 0, false, 'own');
   expect(sound.map(g => g.value > 0)).toEqual([false, false, true]);
-  car.shed[2] = 0; shed.update(car, frame, 3, 1, 1, 0, false, 'own');
+  car.shed[2] = .39; shed.update(car, frame, 3, 1, 1, 0, false, 'own');
   expect(sound.every(g => g.value === 0)).toBe(true);
 });
 

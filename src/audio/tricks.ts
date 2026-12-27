@@ -110,7 +110,7 @@ export class ShedSound {
       const down = car.wheels[0].contact || car.wheels[2].contact, roll = down ? clamp(speed / 7) : 0;
       this.roll(0, speed / 11.5, .45 * roll, time);
       this.roll(1, .62 + speed / 42, .45 * roll * clamp((car.brake - .56) * 3), time);
-      this.roll(2, 1, .58 * (state?.[2] ?? 0), time);
+      this.roll(2, 1, .58 * clamp(((state?.[2] ?? 0) - .4) / .6), time);
     } else if (this.id === 'royal') this.roll(0, .72 + car.rpm / 6100, state?.[3] ? .035 : .087 + .06 * clamp(speed / 21), time);
     else if (this.beds.length) this.roll(0, speed / 13, .178 * clamp(speed / 4) * (1 - .38 * car.throttle), time);
 

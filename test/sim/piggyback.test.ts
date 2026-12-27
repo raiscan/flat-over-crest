@@ -24,6 +24,7 @@ test('tap for a metre, hold to sail, release to land, only the next press flies 
     for (let i = 0; i < 240; i++) {
       v.step(dt, i < held ? fly : gas(), events);
       if (c.airTime) distance = c.s;
+      if (c.airTime > .81) expect(c.shed![2]).toBeGreaterThan(.28);
       air = Math.max(air, c.airTime); high = Math.max(high, c.pos[1]);
     }
     expect(tricks(events)).toEqual(['fly', 'grunt']); expect(c.shed).toEqual([1, 0, 0, 0]);
