@@ -47,7 +47,9 @@ test('the red of the rev counter: as it is painted, or from where a real engine 
 });
 test.skipIf(!Bun.which('magick'))('there is red paint on the picture wherever the shader takes it from, and marks a thousand further on are the same marks', () => {
   for (const id of ALL_CARS.filter(c => existsSync(`assets/car/${c}/tex/materials.json`))) /* the others have no dials of their own yet */ for (const limit of [limitOf(id, true), (ROAD as Partial<Record<CarId, Road>>)[id]?.limit ?? Infinity]) {
-    const scale = JSON.parse(readFileSync(`assets/car/${id}/tex/materials.json`, 'utf8')).needles.needle_rpm, top = scale.full_value ?? scale.maximum, [from = 0, to = 0, end = 0, , cx = 0, cy = 0, R = 0, sweep = 0] = redPlaces(id, limit, top, 1); if (!from) continue;
+    const { needles } = JSON.parse(readFileSync(`assets/car/${id}/tex/materials.json`, 'utf8')), scale = needles?.needle_rpm ?? needles?.rpm;
+    if (!scale && CAR_SPEC[id].shed) { expect(redPlaces(id, limit, 0, 1)[0], id).toBe(0); continue; } // nothing to repaint on a machine without a rev counter
+    const top = scale.full_value ?? scale.maximum, [from = 0, to = 0, end = 0, , cx = 0, cy = 0, R = 0, sweep = 0] = redPlaces(id, limit, top, 1); if (!from) continue;
     const file = ['png', 'jpg', 'webp'].map(e => `assets/car/${id}/tex/dash_col.${e}`).find(f => existsSync(f))!, on = to + 1 > end ? 0.25 : 1, spots: number[] = []; for (let v = from + 0.02; v < to - 0.02; v += 0.05) spots.push(v + Math.ceil((to - v) / on) * on);
     const px = (v: number, r: number) => { const a = (v / end - 0.5) * sweep, at = `${Math.round(cx + R * r * Math.sin(a))},${Math.round(cy - R * r * Math.cos(a))}`; return `%[fx:int(255*p{${at}}.r)],%[fx:int(255*p{${at}}.g)]`; };
     // rxpaint.dial draws a dark major tick up to .935 on top of the band, which runs to .95.
