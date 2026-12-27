@@ -26,3 +26,9 @@ Run the same commands with `blur` in place of `chaperone`. Start from the dimens
 Draw the individual parts in `finish` as in `blur.ts`. Calling `nose` or `tail` with a fraction of the half width, a height in metres and an offset outwards keeps the lights and grille on the same curve as the rest of the car. For the enamel, use the mark in the maker's hall. The glass belongs to `glass`. The edging of the tailgate belongs to `bootlid`, so the game sees the roof hinge. The wheel sizes, driver, passenger and instruments follow the car. Pass the registration and the legend on the dash to the painter. The top of the dial needs room for the works engine.
 
 For the print, `door(z, y)` takes side measurements and `plan(z, x)` takes the overhead ones. Use the same scales for the number panels. Check each side separately. Take a shelf photograph after the final coat and compare the packed builds. If the car changes the order of the shared books, include both the additions and the savings.
+
+The Passé adds `back` to the drawing. At the window it is the back of the second door. At the sill the press cuts it in ahead of the wheel. Follow that edge with the handle. The Curvy has another chart for the spare cover. Keep its middle free of trim for the large stickers, and include the overhang in the shadow. To check the art tools themselves, whose folder lies outside the game's type check, run
+
+```
+bunx tsc --ignoreConfig --noEmit --target ES2024 --module ESNext --moduleResolution bundler --lib ES2024,DOM,DOM.Iterable,WebWorker --strict --allowImportingTsExtensions --skipLibCheck --types bun art/range/*.ts
+```

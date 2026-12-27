@@ -24,7 +24,7 @@ export interface Drawing {
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
   rise: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
-  plate: string; legend: string;
+  plate: string; legend: string; spare?: V;
   finish: (p: Press, shell: Shell) => void;
 }
 
@@ -102,7 +102,7 @@ export class Shell {
     const seams = [start, jamb, ...back ? [back] : []];
     for (const [index, z] of seams.entries()) {
       const edge = (v: number) => index === 2 ? blend(z, split, min(1, v * 2.6)) : z - .024 * v;
-      p.skin(body, black, [-.0035, .0035], line, (u, v) => plus(at(edge(v) + u, v), out, .002), out);
+      p.skin(body, black, [-.0035, .0035], line, (u, v) => plus(at(edge(v) + u, v), out, d.cladding ? .003 : .002), out);
       if (!index) continue;
       const name = index === 1 ? frontDoor : rearDoor, pt = at(edge(.157) - .146, .157);
       p.box(name, black, pt, [.031, .05, .185], p.lod ? 0 : .015);
@@ -236,12 +236,14 @@ export class Shell {
       p.skin(bumper, d.cladding ? black : paint, along(p), [0, .03, .09, .19, .42, .7, .91, .98, 1], band, out, d.cladding ? undefined : end(f));
       p.skin(bumper, black, along(p), [.974, 1], (u, v) => plus(band(u, v), out, .002), out);
       p.skin(bumper, black, along(p), [-.067, .02, .09], (u, v) => plus(band(u, v), out, .014), out);
-      const y = back ? seam + .148 : seam - .081, point = this.face(f, 0, y, back ? .009 : .034);
-      const panelName = back ? 'bootlid' : bumper;
+      const onGate = back && !d.spare;
+      const y = onGate ? seam + .148 : back ? seam - .13 : seam - .081;
+      const point = this.face(f, 0, y, onGate ? .009 : !back && d.cladding ? .095 : .034);
+      const panelName = onGate ? 'bootlid' : bumper;
       p.box(panelName, black, point, [.48, .113, .03], p.lod ? 0 : .009);
       p.skin(panelName, 'plate', 1, 1, (u, v) => plus(point, [f * .464 * (u - .5), .097 * (.5 - v), .016 * f]), out,
         (_, u, v) => [(10 + 456 * u) / 1024, ((back ? 519 : 394) + 100 * v) / 1024]);
-      if (back) {
+      if (onGate) {
         p.box('bootlid', black, this.tail(0, y + .091, .014), [.298, .038, .047], p.lod ? 0 : .01);
         p.skin('bootlid', 'plate', 1, 1, (u, v) => this.tail(.458 + (u - .5) * .251, seam + .055 + .029 * (.5 - v), .006), Z,
           (_, u, v) => [.478 * u, (785 + 64 * (v - .5)) / 1024]);
@@ -252,7 +254,7 @@ export class Shell {
     p.tube('underbody', black, pipe, plus(pipe, axis, .012), .034, 12, true);
     p.box('underbody', dark, plus(pipe, axis, .345), [.181, .12, .211], p.lod ? 0 : .031);
     if (!p.lod) {
-      const at = this.tail(.469, d.base, -.014);
+      const at = this.tail(pipe[0] > 0 ? -.469 : .469, d.base, -.014);
       p.tube('underbody', dark, plus(at, Z, -.085), at, .015);
       const loop = steps(12, 0, 2 * PI).map(a => plus(at, [.032 * cos(a), -.031 + .032 * sin(a), .008]));
       for (let j = 1; j < loop.length; j++) p.tube('underbody', 'caliper', loop[j - 1], loop[j], .008, 5);
@@ -279,7 +281,9 @@ export class Shell {
     const p = new Press(2), { d, spec, axle, half } = this, r = spec.radius;
     const z = [d.nose, -axle - r, -axle - r * .64, -axle - .111, -axle, -axle + .111, -axle + r, d.brow, 0, d.peak,
       axle - r, axle - .111, axle, axle + .111, axle + r * .72, axle + r, d.tail].sort((a, b) => a - b);
+    if (d.spare) z.push(d.spare[2] + .05);
     const pair = (x: number, z: number, layer: number): V => {
+      if (d.spare && z > d.tail) return [d.spare[0] + x * .291, d.spare[1] + .291 * (layer - 1), z];
       const diff = abs(abs(z) - axle), y = min(d.base, r - Math.sqrt(max(0, r * r - diff * diff)));
       const width = half - .061 * min(1, max(0, (diff - r) * 8));
       const up = min(1, max(0, min((z - d.screen + .113) / (d.brow - d.screen + .113), (d.tail - z) / (d.tail - d.peak))));

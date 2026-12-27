@@ -49,7 +49,12 @@ for i, colour in enumerate(['#0d0d0e', '#e8dab6', '#ec4321', '#f27018', '#eeeee8
 d.text((245, 891), car['legend'], font=clocks.font('FiraSansCondensed-Bold', 47), fill='#e4d7ac', anchor='mm')
 d.text((896, 888), car['maker'], font=clocks.font('FiraSansCondensed-ExtraBoldItalic', 74), fill='#fcefe1', anchor='mm')
 # The enamel on the dealer's wall, with a little paint to spare at the edges.
-if car['maker'] == 'FOLK':
+if car['maker'] == 'HONCHO':
+    d.rectangle((536, 536, 744, 744), fill='#5b2630')
+    for path in [[(28, 8), (36, 8), (36, 16), (44, 18), (50, 21), (55, 27), (9, 27), (14, 21), (21, 18), (28, 16)],
+                 [(9, 31), (55, 31), (48, 39), (16, 39)], [(20, 43), (44, 43), (33, 56), (31, 56)]]:
+        d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in path], fill='#ff9e82')
+elif car['maker'] == 'FOLK':
     d.rectangle((536, 536, 744, 744), fill='#1c5148')
     house = [(6, 29), (30, 9), (42, 19), (42, 12), (49, 12), (49, 25), (58, 32), (54, 37),
              (50, 34), (50, 54), (34, 54), (34, 39), (25, 39), (25, 54), (13, 54), (13, 32), (9, 35)]
@@ -195,6 +200,32 @@ else:
         lettering(plan(-1.601, 0), 'F O L K', 165, ivory, bold, Image.Transpose.ROTATE_270, 9, green)
         lettering(plan(-1.799, 0), 'D I E S E L', 56, ivory, bold, Image.Transpose.ROTATE_270, 4, green)
         lettering(plan(1.51, 0), 'BULRUSH', 101, ivory, italic, Image.Transpose.ROTATE_90, 6, green)
+
+    if car['id'] == 'curvy':
+        wine = '#57172a'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            route = [(-2.21, .895), (-1.453, .895), (-.936, .587), (.394, .587), (1.379, 1.039), (2.12, 1.039)]
+            ribbon(door, route, .118, 1)
+            ribbon(door, [(z, y + .048) for z, y in route], .033, 2)
+            ribbon(door, [(z, y - .145) for z, y in route], .024, 2)
+            roundel('door_' + name, door(-.323, .721), .189 * .223, .18 * .223)
+            lettering(door(.535, .777), 'HONCHO', 101, ivory, italic, rim=6, outside=wine)
+            lettering(door(.466, .542), 'F O U R   W H E E L   D R I V E', 22, wine, rim=2)
+            lettering(door(-1.284, .837), 'T H I S T L E', 36, wine, italic, rim=2)
+            lettering(door(1.398, .987), 'B I G   H I L L', 43, wine, italic, rim=2)
+            for x, width, ink in [(.594, .2, 1), (.378, .043, 2)]:
+                ribbon(lambda z, w: plan(z, w * side), [(-2.174, x - .19), (-.94, x), (.13, x), (1.897, x - .24)], width, ink)
+        # The middle of the hard spare cover takes the club stickers too.
+        def spare(x, y):
+            return .921 + .168 * x, .382 - .168 * y
+
+        ribbon(spare, [(-.313, -.045), (0, .152), (.313, -.045)], .052, 1)
+        ribbon(spare, [(-.313, -.114), (0, .083), (.313, -.114)], .023, 2)
+        lettering(spare(0, -.048), 'Curvy', 82, ivory, italic, rim=4, outside=wine)
+        roundel('roof', plan(.656, 0), .189 * .327, .196 * .327, -1.570796)
+        lettering(plan(-1.535, 0), 'HONCHO', 189, ivory, italic, Image.Transpose.ROTATE_270, 13, wine)
+        lettering(plan(-1.754, 0), 'F O U R   W H E E L   D R I V E', 36, ivory, bold, Image.Transpose.ROTATE_270, 3, wine)
+        lettering(plan(1.367, 0), 'CURVY', 146, ivory, italic, Image.Transpose.ROTATE_90, 7, wine)
 
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)

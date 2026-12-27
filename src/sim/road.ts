@@ -27,6 +27,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   pip: { limit: 6400, speeds: [40, 52, 79, 117, 172], torque: [39, 65, 88, 94, 99, 95, 86, 55], drag: .43 },
   bogey: { limit: 7200, speeds: [40, 56, 80, 112, 156, 216], torque: [57, 95, 125, 145, 159, 167, 161, 130, 70], drag: .4 },
   citizen: { limit: 8600, speeds: [40, 58, 84, 119, 168, 234], torque: [39, 65, 100, 118, 128, 133, 147, 157, 159, 120], drag: .39 },
+  curvy: { limit: 6800, speeds: [46, 51, 91, 135, 184, 232], torque: [75, 112, 143, 165, 180, 182, 172, 138], drag: .621, engineBrake: 34 },
   // two old diesels: all there at two thousand, all over at four
   errand: { limit: 4000, speeds: [26, 30, 49, 78, 122], torque: [63, 105, 130, 128, 112], drag: .8 },
   dripper: { limit: 4600, speeds: [25, 29, 47, 75, 118], torque: [60, 100, 124, 124, 108, 80], drag: 1.1 },
