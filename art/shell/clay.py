@@ -1,12 +1,12 @@
 """Shapes in clay by Blender's own path tracer, every view through the same lens from the same distance; the light moves with the camera.
 blender -b -t 3 --python clay.py -- <path>/name [--w 1600] [--views side,front,rear,top,front34,rear34] car_r            one car: work/shape.npz of its folder
-                                         -- <path>/name --group [--views ...] car_r teatime vesper                       several side by side; --dark: at night with its lamps on; names without car_ are finished cars of the game, car_t:b is another shape in the same folder, rx_clay:biscuit one of a folder that is not a car's; --far, --gap: distance of the camera and between the cars; --mid: where along the car the middle of the picture is, from the side and from above; --up: how much higher the camera and its aim are; --at -3,0/1,4: where the cars of a group stand, x or x/y; --row: in a line square to the camera of front34, so that all are equally far away"""
+                                         -- <path>/name --group [--views ...] car_r teatime vesper                       several side by side; --dark: at night with its lamps on; names without car_ are finished cars of the game (--crew: with their driver), car_t:b is another shape in the same folder, rx_clay:biscuit one of a folder that is not a car's; --far, --gap: distance of the camera and between the cars; --mid: where along the car the middle of the picture is, from the side and from above; --up: how much higher the camera and its aim are; --at -3,0/1,4: where the cars of a group stand, x or x/y; --row: in a line square to the camera of front34, so that all are equally far away"""
 import bpy, sys, os, math, time
 import numpy as np
 from mathutils import Vector, Quaternion
 HERE = os.path.dirname(os.path.abspath(__file__)); A = sys.argv[sys.argv.index('--') + 1:]
 def opt(n, d): return d if n not in A else (A.pop(A.index(n) + 1), A.remove(n))[0]
-W = int(opt('--w', '1600')); FAR, GAP, MID = float(opt('--far', '0')), float(opt('--gap', '2.35')), float(opt('--mid', '0')); UP, AT = float(opt('--up', '0')), opt('--at', ''); ROW = '--row' in A; A = [a for a in A if a != '--row']; VIEWS = opt('--views', 'side,front,rear,top,front34,rear34').split(','); GROUP, DARK = '--group' in A, '--dark' in A; A = [a for a in A if a not in ('--group', '--dark')]; OUT, CARS = A[0], A[1:]
+W = int(opt('--w', '1600')); FAR, GAP, MID = float(opt('--far', '0')), float(opt('--gap', '2.35')), float(opt('--mid', '0')); UP, AT = float(opt('--up', '0')), opt('--at', ''); ROW, CREW = '--row' in A, '--crew' in A; A = [a for a in A if a not in ('--row', '--crew')]; VIEWS = opt('--views', 'side,front,rear,top,front34,rear34').split(','); GROUP, DARK = '--group' in A, '--dark' in A; A = [a for a in A if a not in ('--group', '--dark')]; OUT, CARS = A[0], A[1:]
 bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene
 CLAY = (.36, .356, .348); TINT = dict(glass=(.012, .014, .017), lamp=(.03, .035, .042), lamp_glass=(.035, .042, .05), eye=(.60, .64, .70), dark=(.022, .022, .023), trim=(.02, .02, .02), brush=(.012, .012, .012), tyre=(.028, .028, .028), underbody=(.01, .01, .01), metal=(.16, .16, .165), metal_dark=(.03, .03, .03), fan=(.42, .30, .10), key=(.50, .36, .10), disc=(.1, .1, .1), rim=(.42, .42, .42), taillamp=(.45, .02, .015), brakelamp=(.75, .05, .03), lampbed=(.02, .02, .02), lamp_head=(.60, .64, .70), lamp_drive=(.60, .64, .70), lamp_brake=(.45, .02, .015), gold=(.42, .30, .10), chrome=(.5, .5, .5), membrane=(.40, .52, .47), red=(.45, .04, .03), white=(.75, .75, .75), amber=(.75, .30, .02), recess=(.62, .13, .02), accent=(.62, .13, .02), mirror=(.6, .6, .62), lamp_tail=(.30, .02, .02), wing=(.30, .33, .36), mesh=(.02, .02, .02), pink=(.60, .22, .22), flap=(.02, .02, .02), horn=(.62, .55, .42), interior=(.02, .02, .02), suit=(.30, .33, .36), helmet=(.75, .75, .75), card=(.40, .27, .15), wood=(.55, .40, .22), strap=(.16, .07, .03), root=(.62, .58, .55), crown=(.30, .10, .24), leaf=(.10, .20, .05))
 MAT = {}
@@ -33,7 +33,7 @@ def car(name, x):
         return
     old = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=os.path.join(HERE, '..', '..', 'assets', 'car', name, 'car.glb'))
     for o in [o for o in bpy.data.objects if o not in old]:
-        if o.type != 'MESH' or o.name.split('.')[0].startswith(('crew', 'hands', 'lplate')): bpy.data.objects.remove(o); continue
+        if o.type != 'MESH' or o.name.split('.')[0].startswith(('lplate',) if CREW else ('crew', 'hands', 'lplate')): bpy.data.objects.remove(o); continue
         o.location.x += x[0]; o.location.y += x[1]
         for i, m in enumerate(o.data.materials): o.data.materials[i] = mat(m.name.split('.')[0])
 

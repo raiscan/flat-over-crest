@@ -7,6 +7,7 @@ Their shapes stay where they were approved, in `../rx_clay` (one file per car); 
 sh art/rx/car.sh car_u biscuit                   # pictures, model, simpler models, checks, weight, a clay picture of the finished model, photographs in the game
 python3 art/rx/pieces.py car_u .014 C.REAL_DOOR   # without Blender: which pieces the shut lines cut out, and where one of them is still open
 python3 art/rx/near.py car_u                      # without Blender: what comes closer than 4 cm to a tyre
+python3 art/rx/struts.py car_u                    # without Blender: do the tubes of the cage stay clear of skin and glass over their whole length
 python3 art/rx/outside.py car_u                   # of the finished model: what of the cabin or the wheel housings comes out through the paint
 bun art/rx/reach.ts biscuit                       # of the finished model: can the driver turn the wheel all the way round (as test/gfx/arms.test.ts asks), and where would the wheel have to stand
 ```
