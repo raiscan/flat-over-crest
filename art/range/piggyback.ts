@@ -4,6 +4,7 @@ import { CAR_SPEC } from '../../src/contracts.ts';
 import { crew, crewMaterials } from './crew.ts';
 import { Press, type V, type UV, X, Y, Z, mul, plus } from './press.ts';
 import { light, type Suit } from './onesies/suit.ts';
+import { hen } from './onesies/hen.ts';
 import { pig } from './onesies/pig.ts';
 import { feathers } from './onesies/feathers.ts';
 import { hooves } from './onesies/hooves.ts';
@@ -98,7 +99,7 @@ const wanted = Bun.argv.slice(2);
 if (wanted.length) {
   mkdirSync('assets/onesies', { recursive: true });
   for (const id of wanted) {
-    const suit = [...feathers, ...hooves].find(s => s.id === id);
+    const suit = [hen, ...feathers, ...hooves].find(s => s.id === id);
     if (!suit) throw Error('Unknown suit ' + id);
     make(suit);
   }
