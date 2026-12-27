@@ -681,7 +681,7 @@ export class GarageScreen implements Screen {
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
   refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
-  enter(): void { const { car } = this.ctx.settings(); const bound = this.ctx.bound(); this.kind = bound && bound !== 'any' ? bound : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
+  enter(): void { const { car, taken } = this.ctx.settings(); const bound = this.ctx.bound(); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last; when that says nothing, or both, what it was made for */ (taken.cross === car) !== (taken.rally === car) ? taken.cross === car ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
   says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index !== CAR ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }

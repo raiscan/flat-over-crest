@@ -46,6 +46,13 @@ test('the whole shed stands in both rows, for rallies and for rallycross, and ea
   expect(again.taken).toEqual({ rally: 'piggyback', cross: 'sidekick' }); ui.dispose();
 });
 
+test('the garage comes up for the kind of race the machine was taken for, so a look at the other kind spoils neither', () => {
+  const { root, ui, shed, car, settings, press } = game(), taken = { rally: 'runnerbean', cross: 'piggyback' } as const; shed.open('all'); Object.assign(settings(), { car: 'piggyback', taken: { ...taken } });
+  const kind = () => root.querySelectorAll('.foc-row').findLast(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'For')!.querySelector('.txt')!.textContent;
+  ui.go('garage'); expect(kind()).toBe('Rallycross'); press('up', 'right'); expect([kind(), car()]).toEqual(['Rallies', 'runnerbean']); expect(settings().taken).toEqual(taken);
+  press('back'); ui.go('garage'); expect(kind()).toBe('Rallies'); press('right'); /* it still points at that row */ expect([kind(), car()]).toEqual(['Rallycross', 'piggyback']); expect(settings().taken).toEqual(taken); ui.dispose();
+});
+
 test('the unlocked board offers every co-driver and a silent pig, all through the ordinary voice setting', () => {
   const { root, ui, shed, press, settings, hello } = game();
   const row = () => root.querySelectorAll('.foc-row').find(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'Co-driver');

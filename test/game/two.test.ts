@@ -11,13 +11,14 @@ import { vehicleState } from '../../src/game/pose.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { Stages, type LoadedStage } from '../../src/game/stages.ts';
 import * as files from '../../src/shared/files.ts';
+import { mateOf } from '../../src/shared/onesies.ts';
 import { STAGES } from '../../src/stage/index.ts';
 import * as ui from '../../src/ui/index.ts';
 import type { GameUI, UIHost } from '../../src/ui/types.ts';
 import { serve } from '../../tools/lan.ts';
 import { fixture } from '../sim/fixture.ts';
 
-const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), quiet: any = new Proxy({}, { get: () => async () => {} });
+const root = new El('div'), canvas = new El('canvas'), meta = new El('meta'), heard = { mate: '' }, quiet: any = new Proxy({}, { get: (_, k) => k === 'setMate' ? (who: string) => { heard.mate = who; } : async () => {} });
 /** the pictures: none on a page nobody looks at, as in a browser */
 let running = true; const frames: ((at: number) => void)[] = []; const nap = (ms: number) => Bun.sleep(ms);
 beforeAll(() => { open(); put(later); void (async () => { while (running) { await nap(12); if (!page.hidden) for (const f of frames.splice(0)) f(performance.now()); } })(); });
@@ -93,7 +94,7 @@ test('a car picked while the start is on its way is for the next race: both comp
   delete duel.heard; for (const said of late) duel.heard(...said);
   await until(() => game.state.screen === 'loading'); other.loaded(400); await until(() => game.state.phase === 'running');
   expect(other.theirCar).toBe('vesper'); expect(game.settings({}).car).toBe('vesper'); expect(world.driven ?? world.applied!.car).toBe('vesper');
-  game.finish(); await until(() => game.state.screen === 'two'); other.done(99); await until(() => other.view().other?.car === 'fishtank' && other.table!.phase === 'lobby'); expect(game.settings({}).car).toBe('fishtank');
+  game.finish(); await until(() => game.state.screen === 'two'); await nap(40); expect(world.driven ?? world.applied!.car).toBe('vesper'); /* the other one still drives, and ours rolls on as it is */ other.done(99); await until(() => other.view().other?.car === 'fishtank' && other.table!.phase === 'lobby'); expect(game.settings({}).car).toBe('fishtank');
   game.duel!.ready(true); other.ready(true); await until(() => game.state.screen === 'loading' && other.racing === 2); other.loaded(400); await until(() => game.state.phase === 'running');
   expect(other.theirCar).toBe('fishtank'); expect(world.driven ?? world.applied!.car).toBe('fishtank');
 }, 15_000);
@@ -111,6 +112,15 @@ test('both computers know whose onesie sits on whose shoulders', async () => {
   await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'piggyback', coDriver: 'dai' }); await until(() => other.table!.seats[0]!.entry.mate === 'dai'); game.settings({ coDriver: 'off' }); await until(() => other.table!.seats[0]!.entry.mate === 'rory');
   other.look({ ...entry, car: 'piggyback', mate: 'gran' }); await until(() => game.duel!.view().other?.car === 'piggyback'); await off_we_go(); await until(() => world.mates.at(-1) === 'gran'); other.loaded(400); await until(() => game.state.phase === 'running');
   const them = vehicleState(); await until(() => { them.pos[0] += .001; other.send(them, performance.now(), 0); return world.scene?.rival; }); expect(world.scene!.rival!.mate).toBe('gran'); game.settings({ car: 'vesper', coDriver: 'rory' });
+}, 15_000);
+
+test('a co-driver changed during a race of two puts the new onesie on for the next one: the other computer has dressed the old one', async () => {
+  await meet(); pages.at(-1)!.go('two'); game.settings({ car: 'piggyback', coDriver: 'dai' }); await until(() => other.view().other?.car === 'piggyback' && other.table!.seats[0]!.entry.mate === 'dai');
+  const suits = () => [mateOf(world.applied!.coDriver), heard.mate, other.theirs!.mate], face = () => JSON.stringify(root.querySelectorAll('.foc-trick .foc-trick-pic').at(-1)!.kids.map(e => [...e.attrs]));
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); await nap(40); const dai = face(); expect(suits()).toEqual(['dai', 'dai', 'dai']);
+  game.settings({ coDriver: 'gran' }); await nap(60); expect(game.settings({}).coDriver).toBe('gran'); expect(suits()).toEqual(['dai', 'dai', 'dai']); expect(face()).toBe(dai);
+  other.out(); key('start'); press('Leave the stage'); await until(() => other.table!.seats[0]!.entry.mate === 'gran' && other.table!.phase === 'lobby' && game.duel!.view().phase === 'lobby'); expect(suits().slice(0, 2)).toEqual(['gran', 'gran']);
+  await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); await nap(40); expect(suits()).toEqual(['gran', 'gran', 'gran']); expect(face()).not.toBe(dai); game.settings({ car: 'vesper', coDriver: 'rory' });
 }, 15_000);
 
 test('real cars: the page says so when the other one has picked the stage with them, and we get one too', async () => {

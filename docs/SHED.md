@@ -29,7 +29,7 @@ The clock for a nap starts after the lights. Pauses and replays don't count. Fen
 
 ## The onesies
 
-Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same choice as in **Options**. You can even pause on the road and change there. The face on the Fly button tells you who’s on your shoulders. Choose **Nobody** for a quiet pig. At the table of two, each of you picks your own.
+Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same choice as in **Options**. You can even pause on the road and change there. The face on the Fly button tells you who’s on your shoulders. Choose **Nobody** for a quiet pig. At the table of two, each of you picks your own. Change it during a race of two and the new onesie goes on for the next one.
 
 | Co-driver | Onesie | Co-driver | Onesie |
 |---|---|---|---|

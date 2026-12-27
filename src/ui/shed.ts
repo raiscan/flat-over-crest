@@ -236,7 +236,7 @@ export class TrickSign {
   }
   frame(f: HudFrame): void {
     if (this.reader) {
-      const who = mateOf(this.ctx.settings().coDriver);
+      const who = f.mate ?? mateOf(this.ctx.settings().coDriver);
       if (who !== this.reader) { this.reader = who; this.face.lastElementChild!.replaceWith(readerFace(who)); }
     }
     const ready = Math.floor(100 * (f.pose?.shed?.[0] ?? 1));

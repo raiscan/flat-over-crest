@@ -455,7 +455,7 @@ class Rally {
       this.mode = value.camera;
       this.rig?.cut();
     }
-    this.world?.apply(value); this.audio.setHorn(value.horn); this.audio.setMate(mateOf(value.coDriver));
+    this.mount(); this.audio.setHorn(value.horn);
     if (this.screen === 'garage' && value.car !== previous.car) { this.sheet(); this.audio.setCar(value.car, this.real); }
     if (!this.house) this.duel?.look(this.entry());
     this.applyVolumes();
@@ -466,6 +466,9 @@ class Rally {
     if (this.house) { const { car, cars, metal, horn } = this.house; value = this.house = { ...value, car, cars, metal, horn }; }
     if (JSON.stringify(this.purse.allowed(value)) === JSON.stringify(value)) this.records.saveSettings(value); // what is only being tried on is not kept
   }
+
+  /** Who rides on the board: the suit, its sounds and the face on the button. In a race of two that stays whoever the other computer was told at its start; a new choice waits for the next one */
+  private mount(): void { const who = this.hud.mate = this.duel?.racing && this.duel.mate || mateOf(this.settings.coDriver); this.world?.apply({ ...this.settings, coDriver: who }); this.audio.setMate(who); }
 
   /** a car just chosen may still have to come over the line: say so */
   private async rollOut(): Promise<void> {
@@ -584,6 +587,7 @@ class Rally {
   private async start(spec: StageSpec, options: StartOptions): Promise<void> {
     if (!options.privateer) this.undress();
     this.allow(); const mine = this.duel?.racing ? this.duel.mine : options.rwc !== undefined ? this.season.on?.car : options.rxwc !== undefined && this.crossSeason.on?.car; if (mine && mine !== this.settings.car) { if (this.duel?.racing) this.nextCar = this.settings.car; this.applySettings({ ...this.settings, car: mine }); } // also when somebody has looked at another one on the way
+    if (this.duel?.racing) this.mount();
     // a place won with something out of the shed is no good to a real car, nor the other way round: that one drives a heat of its own
     if (options.cross && !options.cross.heat && !options.cross.fun === inShed(this.settings.car)) options = { ...options, cross: { heat: true, grid: 5 } };
     if (inShed(this.settings.car) && (options.privateer || options.career || options.rwc !== undefined || options.rxwc !== undefined)) return;
@@ -813,14 +817,14 @@ class Rally {
     this.verge = null; this.scene.parked = null; void this.world?.park(null);
   }
 
-  /** the race of two is over for us: now the car that was picked too late for it */
-  private changeCar(): void { const { nextCar } = this; this.nextCar = null; if (nextCar) this.applySettings({ ...this.settings, car: nextCar }); }
+  /** the race of two is over for us: now the car that was picked too late for it. `stay`: the one on the road rolls on, for the other player may still be driving */
+  private changeCar(stay = false): void { const { nextCar } = this; this.nextCar = null; if (!nextCar) return; if (stay) this.world?.drive(this.activeCar); this.applySettings({ ...this.settings, car: nextCar }); }
 
   private quit(two = !!this.duel?.racing, to: 'two' | 'ready' | 'stages' | 'random' | 'privateer' | 'career' | 'rwc' | 'rxwc' | 'tracks' | 'menu' = two ? 'two' : this.door): void {
     const running = this.phase === 'running';
     const lost = this.hired && (running || this.privateer.event?.kind === 'trial') && !this.privateer.retire(running ? this.toll : undefined);
     if (this.duel?.racing) { if (this.phase === 'finished') this.duel.drop(); else this.duel.out(); }
-    this.changeCar();
+    this.changeCar(); if (two) this.mount();
     if (two || this.against || this.pack.length) { void this.world?.rival(null); for (let i = 0; i < 4; i++) this.vehicle?.meet(null, undefined, 0, i); }
     this.leaveVerge();
     this.against = this.foe = this.field = null; this.pack = []; this.scene.others = undefined;
@@ -1085,7 +1089,7 @@ class Rally {
     if (this.shed.fresh.length) this.results.found = this.shed.fresh.slice();
     if (justForFun) {
       this.audio.music('results');
-      if (this.duel?.racing) { this.duel.done(time); this.changeCar(); this.ui.go('two'); this.audio.ui('finish'); return; }
+      if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('two'); this.audio.ui('finish'); return; }
       const car = this.activeCar;
       if (inShed(car)) {
         const road = recordKey(spec) + (heat ? '.heat' : '');
@@ -1122,7 +1126,7 @@ class Rally {
     if (rwc !== undefined) this.results.rwc = this.season.finish(rwc, spec, this.activeCar, time, stage.medals.gold) ?? undefined;
     this.audio.music('results');
     if (isRecord && (medal || record)) this.tell(['newrecord'], true); else if (medal || won) this.tell(['praise' + (Math.floor(time * 10) % 6 + 1)], true);
-    if (this.duel?.racing) { this.duel.done(time); this.changeCar(); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
+    if (this.duel?.racing) { this.duel.done(time); this.changeCar(true); this.ui.go('two', reward); this.audio.ui(medal ? 'medal' : 'finish'); return; }
     this.ui.go('results', this.results);
   }
 

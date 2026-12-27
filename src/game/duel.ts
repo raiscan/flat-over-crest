@@ -4,7 +4,7 @@
  * It keeps the line to the table, what the table said last, and the other car; the game asks it when to start and tells it when it is home.
  * Whatever happens to the line or to the other computer, the race that has begun goes on here until the driver is home or gives up.
  */
-import type { CarId, SimEvent, StageSpec, VehicleState } from '../contracts.ts';
+import type { CarId, CoDriverId, SimEvent, StageSpec, VehicleState } from '../contracts.ts';
 import { Link, type LinkState } from '../net/link.ts';
 import { Passes, Rival } from '../net/rival.ts';
 import { realAt, winner, type Entry, type Side, type Table } from '../net/table.ts';
@@ -158,6 +158,8 @@ export class Duel {
   get theirCar(): CarId { return this.theirs?.car ?? 'vesper'; }
   /** what we drive in this race, whatever has been looked at in the garage while its start was on the way */
   get mine(): CarId | undefined { return this.cars?.[0]?.car; }
+  /** and who rides on it, as the other computer has dressed them */
+  get mate(): CoDriverId | undefined { return this.cars?.[0]?.mate; }
 
   /** we are here now */
   pass(s: number, time: number): void { this.passes.pass(s, time); }

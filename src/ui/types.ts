@@ -201,7 +201,7 @@ export interface HudFrame {
   /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
   trip?: number;
   /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
-  /** Number of presses of the trick button on this run. */ presses?: number;
+  /** Number of presses of the trick button on this run. */ presses?: number; /** Who rides on the board on this run. */ mate?: CoDriverId;
   pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
   others?: readonly { readonly car: VehicleState }[];
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
