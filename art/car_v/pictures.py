@@ -11,8 +11,8 @@ GREEN_, INKY = (74, 128, 62), (34, 40, 48)
 def livery_mask():
     """white as a farm truck, blue from the bumper to the lamps, a plum line over it, and the same two along the bed"""
     im = Image.new('RGB', (N, N), ONE); band = lambda z0, z1, c, a=-1.80, b=1.70: ([(a, z0), (b, z0), (b, z1), (a, z1)], c)
-    for ch in (R_, L_): ch.zone(im, ((-1.75, .27), (1.63, .960)), [band(.10, .540, TWO, .05), band(.554, .571, THREE, .05), band(.60, .735, TWO, b=.17), band(.750, .767, THREE, b=.17)], ONE)
-    F_.zone(im, ((-.74, .27), (.74, .620)), [band(.10, .540, TWO, -.8, .8), band(.554, .571, THREE, -.8, .8)], ONE); B_.zone(im, ((-.74, .60), (.74, .860)), [band(.55, .806, TWO, -.8, .8), band(.820, .836, THREE, -.8, .8)], ONE); save_mask(im)
+    for ch in (R_, L_): ch.zone(im, ((-1.75, .27), (1.63, .960)), [band(.10, .5325, TWO, .05), band(.5435, .5595, THREE, .05), band(.60, .735, TWO, b=.17), band(.750, .767, THREE, b=.17)], ONE)
+    F_.zone(im, ((-.74, .27), (.74, .620)), [band(.10, .5325, TWO, -.8, .8), band(.5435, .5595, THREE, -.8, .8)], ONE); B_.zone(im, ((-.74, .60), (.74, .860)), [band(.55, .806, TWO, -.8, .8), band(.820, .836, THREE, -.8, .8)], ONE); save_mask(im)
 
 
 def root(s, words=None):
