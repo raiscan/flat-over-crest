@@ -138,8 +138,7 @@ export function image(g: Device, b: ImageBitmap, colour = true) {
   const t = g.texture({ width:b.width,height:b.height,levels:0,filter:'mip',format:colour?'srgb8a':'rgba8',aniso:4 });
   g.upload(t,b); g.mips(t); b.close(); return t;
 }
-/** Firefox sends a 4096 sheet over in the background, Chrome stops the picture for it. The first one of the film
- * goes in the dark before the lamp comes on, and its time decides about the others. The caller frees the texture. */
+/** The caller frees the texture even on a skip between strips. */
 async function sheet(g: Device, b: ImageBitmap, colour: boolean, pace: Pace, held: Tex[]) {
   const t = g.texture({ width:b.width,height:b.height,levels:0,filter:'mip',format:colour?'srgb8a':'rgba8',aniso:4 });
   held.push(t);

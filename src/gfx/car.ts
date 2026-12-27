@@ -271,7 +271,7 @@ export class Car implements Drawable {
       const old = this.model;
       if (old) {
         const look = this.livery(id), metal = this.metal;
-        try { await m.firstCoat(look, metal); } catch (e) { m.dispose(); throw e; }
+        try { await m.firstCoat(look, metal); } catch (e) { m.dispose(); if (current()) throw e; continue; }
         if (!current()) { m.dispose(); continue; }
         this.painted = JSON.stringify([id, look, metal]);
       } else this.painted = '';

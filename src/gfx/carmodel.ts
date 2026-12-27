@@ -89,8 +89,8 @@ const carNodes = async (file: string) => { const nodes = await loadGLB(file); fo
 /** where its model lies */ const homeOf = (id: CarId) => `car/${CAR_SPEC[id].like ?? id}/`;
 const carFiles = (id: CarId) => listing(homeOf(id)), lightFiles = (id: CarId) => carFiles(id).filter(f => !isFine(f)), fineFiles = (id: CarId) => carFiles(id).filter(isFine);
 const breathe = () => globalThis.scheduler?.yield?.() ?? new Promise<void>(r => setTimeout(r, 0));
-const sheets = { rows: 0, turn: breathe };
-interface Choice { look: Livery; current(): boolean }
+const sheets = { turn: breathe };
+interface Choice { look: Livery; current?(): boolean }
 /** A single colour needs no mask. Trim needs the zones, a competition car the lettering as well. */
 const sheetsFor = (id: CarId, l: Livery) => !l.plain ? 2 : CAR_SPEC[id].paint === 'colours' && l.primary === l.secondary && l.secondary === l.accent ? 0 : 1;
 const WHEELS = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
@@ -163,42 +163,55 @@ export class CarModel {
    * then (`whole`) what is only seen from close by: every screw, the needles, the bumps in rubber and cloth.
    */
   static async load(g: Device, id: CarId, guest = false, choice?: Choice): Promise<CarModel> {
-    this.expect(id); const m = new CarModel(g, id, guest);
+    const files = lightFiles(id); expect(files);
+    const m = new CarModel(g, id, guest);
     try { return await m.bring(choice); }
     catch (problem) { m.dispose(); throw problem; }
-    finally { forget(lightFiles(id)); }
+    finally { forget(files); }
   }
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id), table = await fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
-    const [b, c, proxy] = await Promise.all([carNodes(dir + 'car_lod1.glb'), carNodes(dir + 'car_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
-    const check = () => { if (choice && !choice.current()) throw new Error('Another car was chosen'); };
+    const live = !!choice || guest, check = () => { if (choice?.current && !choice.current()) throw new Error('Another car was chosen'); };
     check();
-    m.arms = giveArms(b, id); giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
-    m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b); for (const nodes of [b, c]) {
-      if (choice || guest) { await breathe(); check(); }
-      aimMirrors(nodes, CAR_SPEC[id].eye); soften(nodes); m.lods.push(await m.build(nodes, nodes === b ? 1 : 2, !!choice || guest));
+    const [b, c, proxy] = await Promise.all([carNodes(dir + 'car_lod1.glb'), carNodes(dir + 'car_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
+    check();
+    m.arms = giveArms(b, id);
+    if (live) { await breathe(); check(); }
+    giveArms(c, id); enlist(m.parts, m.index, b); hangUp(m.parts, m.index, b);
+    m.doors = doorsOf(b); m.lids = lidsOf(b); m.panes = panesOf(m.doors, m.lids, b);
+    for (const nodes of [b, c]) {
+      if (live) { await breathe(); check(); }
+      aimMirrors(nodes, CAR_SPEC[id].eye); soften(nodes);
+      m.lods.push(await m.build(nodes, nodes === b ? 1 : 2, live));
     }
     m.lods.unshift(m.lods[0]);
     if (table.paint?.metals) m.metals = table.paint.metals;
     if (CAR_SPEC[id].doors || CAR_SPEC[id].pops) { const j = await fetchJSON<{ scissor?: Record<string, { pivot: RGB; axis: RGB; angle: number; carries?: string[] }>; popup?: { node: string; rise: number; tilt: number } }>(dir + 'car.json').catch(() => null); m.popup = j?.popup ?? null; for (const [name, d] of Object.entries(j?.scissor ?? {})) for (const part of [name, ...d.carries ?? []]) m.hinges.set(part, d); }
     check(); m.dir = dir;
-    const pictures = Promise.all([m.pictures(table, false), m.sources(choice ? sheetsFor(id, choice.look) : 2, !!choice || guest), m.fineBumps(table)]);
-    // Match the reflection to the body while its paint is being decoded.
-    m.shape(proxy, c); m.simple = c; m.findWipers(b);
+    const pictures = Promise.all([m.pictures(table, false), m.sources(choice ? sheetsFor(id, choice.look) : 2, live), m.fineBumps(table)]);
+    // On a change of car match its reflection while the paint is being decoded.
+    if (live) m.shape(proxy, c);
     await pictures; check(); m.table(table);
+    if (!live) m.shape(proxy, c);
+    m.simple = c; m.findWipers(b);
     const nd = (table as unknown as { needles?: Record<string, { zero_angle?: number; full_angle?: number; full_value?: number; zero?: number; full_scale?: number; maximum?: number }> }).needles;
     if (nd) for (const k of ['rpm', 'speed'] as const) { const q = nd['needle_' + k] ?? nd[k]; if (q) m.needles[k] = [q.zero_angle ?? q.zero ?? 0, q.full_angle ?? q.full_scale ?? -4.1, q.full_value ?? q.maximum ?? m.needles[k][2]]; }
     if (!(guest && room.small)) m.whole = m.finish(table).catch(e => { console.warn('This car keeps its simpler shape for now', e); setTimeout(() => { if (!m.gone) m.finish(table).catch(e => { console.warn('This car stays simple', e); }); }, 5000); }); return m;
   }
   /** settles when the car stands there with everything one sees from close by, or when that did not come: nobody has to wait for the second try */ whole: Promise<void> = Promise.resolve(); fine = false;
   private async finish(table: Table) {
-    expect(fineFiles(this.id), RANK.soon); let nodes: Node[] | null = null, fine: Lod | null = null, arms: Arms | null = null;
+    const files = fineFiles(this.id); expect(files, RANK.soon);
+    try { await this.details(table); } finally { forget(files); }
+  }
+  private async details(table: Table) {
+    let nodes: Node[] | null = null, fine: Lod | null = null, arms: Arms | null = null;
     if (!this.fine) { // the second try may only be for the bumps
       nodes = await carNodes(this.dir + 'car.glb'); if (this.gone) return;
       arms = giveArms(nodes, this.id); await breathe(); enlist(this.parts, this.index, nodes); aimMirrors(nodes, CAR_SPEC[this.id].eye); await breathe(); soften(nodes); await breathe(); if (this.gone) return; fine = await this.build(nodes, 0);
     }
-    const all = await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
-    if (fine) { this.lods[0] = fine; this.arms = arms; hangUp(this.parts, this.index, nodes!); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); } forget(fineFiles(this.id)); if (!all) throw new Error('some of its bumps are missing');
+    const all = !this.gone && await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
+    if (fine) { this.lods[0] = fine; this.arms = arms; hangUp(this.parts, this.index, nodes!); this.table(table); this.wipers = []; this.findWipers(nodes!); this.fine = true; if (this.coat && this.coat[0].wrap !== 'none') this.paint(...this.coat); }
+    if (!all) throw new Error('some of its bumps are missing');
   }
   dispose() { this.gone = true; const g = this.g; this.strip(); if (this.of) { g.freeTexture(this.livery); return; } for (const l of new Set(this.lods)) { g.freeMesh(l.solid); g.freeMesh(l.glass); } for (const t of [this.colors, this.bumps, this.paintBumps, this.livery]) g.freeTexture(t); }
   private material(name: string) { let i = this.names.indexOf(name); if (i < 0) { i = this.names.length; this.names.push(name); } return Math.min(i, MAX_MATERIALS - 1); }
@@ -208,8 +221,9 @@ export class CarModel {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
     const own = (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5 /* a tractor, not just a car with wider tyres behind */ ? tyreSets(all.filter(n => wheel(n) >= 0), level) : [], bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
-    let since = performance.now(), checkAt = 8192;
+    let since = performance.now();
     const make = async (glass: boolean) => {
+      let checkAt = 8192;
       const belly = glass ? [] : bellyOf(CAR_SPEC[this.id]); let n = belly.length * 8, t = belly.length * 36; for (const q of sorted) for (const p of q.parts) if (GLASS.has(p.material) === glass) { n += p.position.length / 3; t += p.index.length; }
       const bytes = new ArrayBuffer(Math.max(1, n) * 36), f = new Float32Array(bytes), s = new Int16Array(bytes), u = new Uint8Array(bytes), idx = new Uint32Array(t); let v = 0, k = 0;
       for (const q of sorted) {
@@ -290,7 +304,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
       if (this.gone) return null;
       if (file === 'livery_decals.webp') this.printed ??= opacity(img);
       const t = g.texture({ width: img.width, height: img.height, format: color ? 'srgb8a' : 'rgba8', ...(mip ? { levels: 0, filter: 'mip' as const, aniso: 8 } : {}) });
-      if (img.width >= 2048 && img.height >= 2048) await uploadSheet(g, t, img, sheets, live);
+      if (img.width >= 2048 && img.height >= 2048) await uploadSheet(g, t, img, live ? sheets : undefined);
       else g.upload(t, img);
       if (mip) g.mips(t);
       return t;
@@ -320,8 +334,8 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     const { gl } = this.g, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (mark) {
       gl.flush();
-      while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(r => setTimeout(r, 1));
-      gl.deleteSync(mark);
+      try { while (gl.clientWaitSync(mark, 0, 0) === gl.TIMEOUT_EXPIRED) await new Promise(r => setTimeout(r, 1)); }
+      finally { gl.deleteSync(mark); }
     }
     this.tint();
   }
@@ -331,7 +345,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     this.coat = [l, metal]; clearTimeout(this.letGo); if (this.fetching) return; const need = sheetsFor(this.id, l);
     if (need > this.supplied) {
       this.strip();
-      this.fetching = this.sources(need).then(() => { this.fetching = null; if (!this.gone) this.paint(...this.coat!); });
+      this.fetching = this.sources(need).finally(() => { this.fetching = null; if (!this.gone && this.supplied) this.paint(...this.coat!); });
       return;
     }
     this.letGo = setTimeout(() => this.strip(), 30000);
