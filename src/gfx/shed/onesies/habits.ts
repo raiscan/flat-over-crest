@@ -20,6 +20,7 @@ export interface Fitting {
 }
 export interface Habits {
   before?(f: Fitting): void;
+  /** Leave spread at or above .67 to keep wing parts showing through a glide. */
   after?(f: Fitting): void;
   /** Which suit parts stay with the helmet alone. */
   helmet?: readonly number[];
