@@ -157,7 +157,7 @@ export class Showroom {
     // where to stand, and what to look at: the front wheel on the near side for tyres and springs
     const wheel: [number, number, number] = [-spec.track / 2, spec.radius, -spec.wheelbase / 2], near = Math.hypot(wheel[0], wheel[2]), all = whole(id), tall = Math.max(0, all.top - 1.5), close = look === 'tyres' || look === 'springs' || bay === 'wheel', mid = [close ? 0 : (all.x[0] + all.x[1]) / 2, close ? 0 : (all.z[0] + all.z[1]) / 2] as const, over = all.top - spec.size[1], room = tall * 1.3 + (spec.hook ? 1.5 : 0);
     const [bearing, far, height, aim, shift] = id === 'piggyback' ?
-      [firstView(id), wide ? 3.09 : round ? 2.17 : 2.32, .83, [0, .31, -.07] as [number, number, number], round && !wide ? 0 : .225] as const
+      [firstView(id), wide ? 3.09 : round ? 2.76 : 2.32, .83, [0, round ? .36 : .31, -.07] as [number, number, number], wide ? .325 : .241] as const
       : bay ?
       [bay === 'tail' ? -.83 : bay === 'side' ? -1.6 : bay === 'wheel' ? BEST+.38 : BEST-.16,
         close ? near+Math.max(3.5,spec.radius*9.8) : spec.size[2]+(bay === 'whole' ? 5.75 : (bay === 'side' ? 6.6 : 6.05)+tall*2.75)+room,

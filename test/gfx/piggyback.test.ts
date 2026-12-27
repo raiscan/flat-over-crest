@@ -44,6 +44,7 @@ test('no sleeve or helmet cuts across the road in a carve or on rough ground, an
     m.aspect = aspect; car.speed = 22; angles(car.quat, .23, roll > 0 ? .16 : -.17, roll);
     car.shed = [1, 0, 0, .76]; for (const w of car.wheels) w.travel = roll * .12;
     rig.cut(); rig.update(car, 'cockpit', false, 0, m.dt); act.update(m);
+    expect(act.pose('crew_driver_shin_L', [0, 0, 0, 1], [0, 0, 0])).toBeTruthy();
     let clear = 1, boots = 0;
     for (const n of nodes) {
       const p = act.pose(n.name, n.rotation, n.translation); if (p === null) continue;
