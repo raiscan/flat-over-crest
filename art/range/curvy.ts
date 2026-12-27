@@ -7,8 +7,8 @@ await make({
   id: 'curvy', nose: -2.136, screen: -.831, brow: -.321, peak: 1.75, tail: 2.035,
   waist: z => 1.036 + .024 * z - .112 * max(0, -z - 1.085) ** 2 + .043 * max(0, z - .905) ** 2,
   roof: z => 1.603 - .025 * (z - .686) ** 2, crown: .672, pillar: [.154, .132],
-  jamb: .223, back: 1.153, base: .265, gap: .087, spokes: 5, cladding: true, rise: .05, inset: .144, seams: [.601, .531],
-  head: [.556, .765, -2.11], brake: [.635, .852, 2.018], pods: [[.11, .689, -2.251], [.32, .69, -2.239]],
+  jamb: .223, level: true, back: 1.153, base: .265, gap: .087, spokes: 5, vane: .065, dish: .018, cladding: true, rise: .05, inset: .144, seams: [.601, .531],
+  head: [.556, .765, -2.11], brake: [.635, .852, 2.018], pods: [[.243, .696, -2.268]], podScale: 1.13, covers: true,
   plate: 'Y68  HNC', legend: '2 L    •    FOUR', spare: spareAt,
   finish(p, car) {
     const { tail, nose } = car.d, front = 'bumper_F', rear = 'bumper_R', out = mul(Z, -1);
@@ -23,7 +23,7 @@ await make({
     p.box(body, chrome, sign(.735), [.128, .127, .018], .006);
     p.skin(body, 'plate', 1, 1, (u, v) => plus(sign(.735), [.116 * (.5 - u), .116 * (.5 - v), -.01]), out,
       (_, u, v) => [(544 + 192 * u) / 1024, (544 + 192 * v) / 1024]);
-    p.box('lamp_pod', black, [0, .582, nose - .056], [.709, .038, .094], .015);
+    p.box('lamp_pod', black, [0, .582, nose - .056], [.622, .038, .094], .015);
     for (const s of sides) {
       const line = (u: number) => .75 + .03 * u;
       car.lens(p, -1, s, .512, 1, line, u => .112 - .034 * (2 * u - 1) ** 6, black, .014);

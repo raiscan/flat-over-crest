@@ -94,6 +94,7 @@ const SPOTS = {
   0: { name: 'Long-range headlamps', line: 'New reflectors and brighter bulbs in the old bowls. The owls have complained.' },
   2: { name: 'Driving lamps', line: 'A pair of spots in front. The owls have complained.' },
   3: { name: 'Driving lamps', line: 'Two spots in front and a searchlight on the windscreen pillar. The owls have complained.' },
+  roof: { name: 'Roof lamps', line: 'Four in a row above the windscreen. The owls have complained.' },
 };
 const MODULES = { name: 'Long-range headlamps', line: 'Brighter modules behind the old glass. The owls have complained.' };
 const STRIP = { name: 'Strip it down', line: 'A lighter seat, fewer brackets and a box of bits to take home.' };

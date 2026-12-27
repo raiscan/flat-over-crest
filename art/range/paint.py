@@ -27,7 +27,8 @@ if electric:
     materials['needles']['needle_speed']['full_value'] = speed
 # The cabin kit's raised lettering belongs to its own car.
 del materials['paint']['textures']['normal']
-materials['rim']['base'] = [.75, .73, .66]
+rim = materials['rim']
+rim['base'] = [.75, .73, .66]
 # Linear colour, roughness and metalness. The plain car wears its maker's wheels.
 rims = {
     'knucklebone': ('slate', [.094, .101, .115, .31, .48], [.159, .166, .173, .36, .72]),
@@ -39,7 +40,24 @@ rims = {
 }
 if car['id'] in rims:
     finish, alloy, road = rims[car['id']]
-    materials['rim'].update(note=finish, base=alloy[:3], roughness=alloy[3], metallic=alloy[4], road=road)
+    rim.update(note=finish, base=alloy[:3], roughness=alloy[3], metallic=alloy[4], road=road)
+# Linear colour and roughness, no metal. The bare cars with coloured competition wheels wear steel in the hall.
+wheels = {
+    'passe': ([.34, .35, .36], .43), 'curvy': ([.087, .096, .113], .29),
+    'treeline': ([.67, .36, .081], .27), 'boxroom': ([.48, .49, .52], .31),
+    'luggage': ([.53, .55, .58], .21), 'tentpeg': ([.023, .025, .026], .4),
+    'shortcrust': ([.82, .716, .514], .28), 'cattlegrid': ([.023, .067, .044], .42),
+    'foldaway': ([.554, .58, .615], .22), 'feedbag': ([.265, .276, .284], .44),
+}
+if car['id'] in wheels:
+    rim['base'], rim['roughness'] = wheels[car['id']]
+    del rim['note']
+if car['id'] in ('treeline', 'cattlegrid', 'shortcrust'):
+    rim.update(metallic=0, road=[.326, .337, .352, rim['roughness'], 0])
+if car['id'] in ('curvy', 'feedbag'):
+    lamp = materials['lamp_drive']
+    lamp['base'] = [.98, .641, .021] if car['id'] == 'curvy' else [1, .535, .012]
+    lamp['emissive'] = lamp['base']
 materials['cage']['base'] = [.7, .7, .68]
 materials['plate'] = dict(textures=dict(color='dash_col.webp'), roughness=.48)
 (here / 'materials.json').write_text(json.dumps(materials, indent=1))

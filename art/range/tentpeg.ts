@@ -1,7 +1,7 @@
 /** Tanigawa Tent Peg. The tailgate carries a full-size spare to the right of the latch. */
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { make, sides, body, black, chrome, dark } from './touring.ts';
-import { band, bowl, enamel, podRail } from './coach.ts';
+import { band, bowl, enamel } from './coach.ts';
 
 const { max, sin, cos, PI } = Math;
 const spare: V = [.109, 1.033, 2.049];
@@ -9,12 +9,14 @@ await make({
   id: 'tentpeg', nose: -1.945, screen: -.682, brow: -.37, peak: 1.626, tail: 1.89,
   waist: z => 1.128 + .013 * z - .125 * max(0, -z - 1.035) ** 2,
   roof: z => 1.844 - .029 * (z - .621) ** 2, crown: .693, pillar: [.22, .16],
-  jamb: .495, base: .296, gap: .082, floor: 3.45, spokes: 6, rise: .053, inset: .119, seams: [.709, .671],
-  head: [.648, .876, -1.902], brake: [.68, .98, 1.843], pods: [[.185, .861, -2.103], [.389, .855, -2.091]],
+  jamb: .495, base: .296, gap: .082, floor: 3.45, spokes: 6, vane: .067, dish: .021, rise: .053, inset: .119, seams: [.709, .671],
+  head: [.648, .876, -1.902], brake: [.68, .98, 1.843], pods: [[.154, 1.975, -.31], [.457, 1.975, -.31]], podScale: .743,
   plate: 'R97  TEK', legend: '3.5 L    •    V6', spare,
   finish(p, car) {
     const out = mul(Z, -1), nose = 'bumper_F', gate = 'bootlid';
-    podRail(p, car);
+    // The four spots, bar and feet all come off together.
+    p.box('lamp_pod', dark, [0, 1.899, -.251], [1.219, .038, .086], p.lod ? 0 : .011);
+    for (const s of sides) p.box('lamp_pod', black, [s * .554, 1.854, -.251], [.093, .078, .132], p.lod ? 0 : .019);
     band(p, car, .326, .121, dark);
     for (const y of [.781, .877, .973]) {
       const v = (u: number, t: number) => car.nose(.519 * u, y + t, .019);

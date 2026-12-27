@@ -2,8 +2,15 @@ import { parseGLB } from '../../src/gfx/glb.ts';
 import { Press, type V, type UV, X, Z, mul, plus } from './press.ts';
 
 const { sin, cos, PI } = Math, sides = [-1, 1], black = 'trim', dark = 'metal_dark', bright = 'metal_bright';
+export interface RunningGear {
+  vane?: number; dish?: number; floor?: number; narrow?: boolean;
+  /** How far each spoke leans round the wheel. A coloured line on the edge, by its material. */
+  sweep?: number; ring?: string;
+  /** A pressed steel disc or separate spokes. The edge and centre can have their own finish. */
+  pressed?: boolean; wheelFace?: string; wheelLip?: string; cap?: boolean;
+}
 export function running(p: Press, axle: number, track = .745, radius = .3, width = .1, spokes = 8, lift = 0,
-  rim: { vane?: number; dish?: number; sweep?: number; ring?: string; floor?: number; narrow?: boolean } = {}) {
+  rim: RunningGear = {}) {
   const halfShaft = rim.narrow ? track + .32 * width : .767;
   p.box('underbody', 'underbody', [0, .291 + lift, .05], [1.04, .222, rim.floor ?? 3.78]);
   p.box('underbody', 'underbody', [0, .273 + lift, .03], [rim.narrow ? track * 2 : 1.466, .17, 1.477]);
@@ -24,13 +31,19 @@ export function running(p: Press, axle: number, track = .745, radius = .3, width
         const a = (i + (x ? 0 : .5)) * PI / 18, r: V = [0, cos(a), sin(a)];
         p.box(wheel, 'tyre', plus(plus(centre, axis, x), r, x ? .293 : .294), [.052, .012, .038], 0, () => [.5, .5], [X, r, [0, -sin(a), cos(a)]]);
       }
-      p.lathe(wheel, 'rim', centre, axis, [[-.086, .18], [.094, .18], [.095, .169], [.082, .162], [.043, .158], [.037, .14]], n);
+      const face = rim.wheelFace ?? 'rim';
+      p.lathe(wheel, rim.wheelLip ?? 'rim', centre, axis, [[-.086, .18], [.094, .18], [.095, .169], [.082, .162], [.043, .158], [.037, .14]], n);
       if (rim.ring) p.lathe(wheel, rim.ring, centre, axis, [[.096, .179], [.096, .166]], n);
       p.lathe(wheel, 'disc', centre, axis, [[-.029, .139], [-.018, .139], [-.017, .062], [.012, .055]], n);
-      p.lathe(wheel, 'rim', centre, axis, [[.004, .067], [.041, .066], [.054, .05], [.054, .001]], n);
-      p.lathe(wheel, dark, centre, axis, [[.054, .029], [.063, .027], [.067, .0001]], 12);
+      if (rim.pressed) {
+        // Roll the disc back at the slots. A strip of daylight stays between each pair of webs.
+        p.lathe(wheel, face, centre, axis, [[.038, .148], [.049, .135], [.041, .128]], n);
+        p.lathe(wheel, face, centre, axis, [[.048, .097], [.066, .083], [.064, .061], [.054, .05], [.054, .001]], n);
+      } else p.lathe(wheel, face, centre, axis, [[.004, .067], [.041, .066], [.054, .05], [.054, .001]], n);
+      if (rim.cap) p.lathe(wheel, bright, centre, axis, [[.05, .04], [.069, .039], [.079, .032], [.083, .0001]], p.count(18, 12, 8));
+      else p.lathe(wheel, dark, centre, axis, [[.054, .029], [.063, .027], [.067, .0001]], 12);
       // Pressed cover on the little city car, with a recess for the hub.
-      if (!spokes) p.lathe(wheel, 'rim', centre, axis, [[.082, .162], [.075, .154], [.079, .13], [.079, .042], [.072, .033], [.053, .029]], n);
+      if (!spokes) p.lathe(wheel, face, centre, axis, [[.082, .162], [.075, .154], [.079, .13], [.079, .042], [.072, .033], [.053, .029]], n);
       // On a dished wheel the outer end of the spoke climbs from the hub to the lip.
       const tilt = Math.atan((rim.dish ?? 0) / .105), c = cos(tilt), t = sin(tilt);
       for (let i = 0; i < spokes; i++) {
@@ -39,7 +52,8 @@ export function running(p: Press, axle: number, track = .745, radius = .3, width
         const vane: V = [0, cos(b), sin(b)], tangent: V = [0, -sin(b), cos(b)];
         const axes = rim.dish ? [plus(mul(X, c), vane, -s * t), plus(mul(vane, c), axis, t), tangent] : [X, vane, tangent];
         const root = plus(centre, axis, .029 + (rim.dish ?? 0) / 2);
-        p.box(wheel, 'rim', plus(root, r, .106), [.043, .111 / c, rim.vane ?? (spokes === 6 ? .054 : .038)], p.lod ? 0 : .012, undefined, axes);
+        if (rim.pressed) p.box(wheel, face, plus(plus(centre, axis, .043), r, .112), [.017, .062, .39 / spokes], p.lod ? 0 : .006, undefined, [X, r, tangent]);
+        else p.box(wheel, face, plus(root, r, .106), [.043, .111 / c, rim.vane ?? (spokes === 6 ? .054 : .038)], p.lod ? 0 : .012, undefined, axes);
         if (!p.lod && !(i % 2)) p.tube(wheel, dark, plus(plus(centre, axis, .052), r, .045), plus(plus(centre, axis, .062), r, .045), .011, 6, true);
       }
       p.box(caliper, 'caliper', plus(centre, [-s * .022, .029, .119]), [.065, .111, .047], p.lod ? 0 : .013);

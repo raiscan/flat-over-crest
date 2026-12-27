@@ -8,9 +8,9 @@ await make({
   id: 'shortcrust', nose: -2.083, screen: -.871, brow: -.389, peak: 1.673, tail: 1.981,
   waist: z => .98 + .028 * z - .223 * max(0, -z - 1.169) ** 2 + .038 * max(0, z - .978) ** 2,
   roof: z => 1.48 - .045 * (z - .616) ** 2, crown: .652, pillar: [.193, .151],
-  jamb: .175, back: .949, base: .201, gap: .054, spokes: 9, rise: .062, inset: .187, seams: [.54, .607], cladding: true,
+  jamb: .175, level: true, back: .949, base: .201, gap: .054, spokes: 9, wheelFace: dark, rise: .062, inset: .187, seams: [.54, .607], cladding: true,
   head: [.581, .771, -2.045], brake: [.639, .845, 1.904], pods: [[.163, .673, -2.232], [.369, .673, -2.214]],
-  plate: 'KM13  TPN', legend: '1.6    •    TURBO',
+  podShell: chrome, plate: 'KM13  TPN', legend: '1.6    •    TURBO',
   finish(p, car) {
     const out = mul(Z, -1), chin = 'bumper_F';
     rack(p, car, -.154, 1.458, .541, .062, .016);

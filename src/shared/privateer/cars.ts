@@ -26,7 +26,7 @@ export interface Line {
   /** its maker's second and third colour; most have only the one */ trim?: readonly [string, string];
   /** it left the works with writing all over it, and never looks plain */ lettered?: true;
   /** what the last step of the bodywork is, where there is no place for a wing: name and line */ last?: readonly [string, string];
-  /** extra lamps the shop fits, if not the usual four: none at all means a longer beam from the headlamps, a third one sits on the windscreen pillar */ spots?: 0 | 2 | 3;
+  /** extra lamps the shop fits, if not the usual four: none at all means a longer beam from the headlamps, a third one sits on the windscreen pillar, `roof` is four in a row up there */ spots?: 0 | 2 | 3 | 'roof';
   /** where the lamp pod sits, when it is a piece of its own in the model. In the others the big lamps are always there, and dark until somebody has paid for them */ pod?: string;
 }
 
@@ -34,11 +34,11 @@ export interface Line {
 export const LINES: Record<PrivateCar, Line> = {
   pip: { years: [1979, 1988], price: 420, dear: 0.3, kg: 960, kw: 54, shift: 0.38, grade: 0, humble: true, last: FLOOR },
   bull: { years: [1968, 1979], price: 1400, dear: 0.75, kg: 1720, kw: 96, shift: 0.7, grade: 0, often: 0.35, pod: 'wing', last: FLOOR },
-  cattlegrid: { years: [2012, 2018], price: 1200, dear: 0.48, kg: 1200, kw: 63, shift: 0.34, grade: 0, pod: 'lamp_pod', said: 'There is a gate key on the ring.' },
+  cattlegrid: { years: [2012, 2018], price: 1200, dear: 0.48, kg: 1200, kw: 63, shift: 0.34, grade: 0, pod: 'lamp_pod', spots: 2, said: 'There is a gate key on the ring.' },
   bogey: { years: [1984, 1991], price: 1900, dear: 0.5, kg: 1150, kw: 102, shift: 0.4, grade: 1, often: 1.3, pod: 'lamp_pod' },
   citizen: { years: [1997, 2001], price: 2600, dear: 0.55, kg: 1190, kw: 136, shift: 0.34, grade: 1, also: ['abs'], pod: 'pods' },
   highc: { years: [1999, 2003], price: 1700, dear: 0.51, kg: 1390, kw: 184, shift: 0.279, grade: 1, often: 0.79, also: ['abs'], spots: 0, said: 'One owner. Never used the top gear.' },
-  curvy: { years: [1999, 2001], price: 900, dear: 0.4, kg: 1640, kw: 108, shift: 0.39, grade: 1, pod: 'lamp_pod', said: 'All four wheels work. Two of them like to be asked.' },
+  curvy: { years: [1999, 2001], price: 900, dear: 0.4, kg: 1640, kw: 108, shift: 0.39, grade: 1, pod: 'lamp_pod', spots: 2, said: 'All four wheels work. Two of them like to be asked.' },
   errand: { years: [1971, 1978], price: 900, dear: 0.4, kg: 1500, kw: 45, shift: 0.5, grade: 0, diesel: true, often: 0.8, said: 'Old diesel. Never late. Only ever full.', last: ['Roof rack with a ladder', 'From about sixty the ladder works as a wing. Before that it works as a ladder.'] },
   dripper: { years: [1974, 1985], price: 2200, dear: 0.45, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
   teatime: { years: [2003, 2010], price: 6600, dear: 1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
@@ -52,10 +52,10 @@ export const LINES: Record<PrivateCar, Line> = {
   fubuki: { years: [1994, 2000], price: 6200, dear: 1.05, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
   treeline: { years: [1998, 2002], price: 5600, dear: 1.05, kg: 1595, kw: 125, shift: 0.36, grade: 1, pod: 'lamp_pod', said: 'The low branches polished the rails.' },
   oni: { years: [1996, 2001], price: 8500, dear: 1.05, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
-  foldaway: { years: [1987, 1990], price: 700, dear: 0.35, kg: 1530, kw: 114, shift: 0.39, grade: 2, pod: 'lamp_pod', said: 'The catch for the back window takes two hands.' },
-  tentpeg: { years: [1997, 1999], price: 4400, dear: 0.95, kg: 2120, kw: 206, shift: 0.255, grade: 2, pod: 'lamp_pod', said: 'The compass still points north.' },
+  foldaway: { years: [1987, 1990], price: 700, dear: 0.35, kg: 1530, kw: 114, shift: 0.39, grade: 2, spots: 0, said: 'The catch for the back window takes two hands.' },
+  tentpeg: { years: [1997, 1999], price: 4400, dear: 0.95, kg: 2120, kw: 206, shift: 0.255, grade: 2, pod: 'lamp_pod', spots: 'roof', said: 'The compass still points north.' },
   bock: { years: [1984, 1986], price: 11500, dear: 1.15, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },
-  luggage: { years: [1994, 1995], price: 8900, dear: 1.13, kg: 1745, kw: 232, shift: 0.31, grade: 2, pod: 'lamp_pod', said: 'Two keys and a set of roof bars.' },
+  luggage: { years: [1994, 1995], price: 8900, dear: 1.13, kg: 1745, kw: 232, shift: 0.31, grade: 2, spots: 0, said: 'Two keys and a set of roof bars.' },
   lama: { years: [1973, 1978], price: 4400, dear: 0.95, kg: 1130, kw: 139, shift: 0.42, grade: 2, often: 0.6 },
   sbuffo: { years: [1982, 1983], price: 3500, dear: 0.77, kg: 1320, kw: 153, shift: 0.39, grade: 2, often: 0.61, pod: 'lamp_pod', said: 'The engine cover takes two of us.' },
   baram: { years: [2020, 2024], price: 12500, dear: 1.3, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
@@ -67,13 +67,13 @@ export const LINES: Record<PrivateCar, Line> = {
   givre: { years: [1969, 1972], price: 2700, dear: 0.66, kg: 785, kw: 92, shift: 0.42, grade: 2, often: 0.65, pod: 'lamp_pod', said: 'The jack goes in the front. So does the luggage.' },
   bousculade: { years: [1980, 1982], price: 3300, dear: 0.76, kg: 1120, kw: 118, shift: 0.409, grade: 2, often: 0.68, pod: 'lamp_pod', said: 'Only two seats. More than enough in a hurry.' },
   blur: { years: [2002, 2003], price: 2600, dear: 0.66, kg: 1428, kw: 158, shift: 0.34, grade: 1, pod: 'lamp_pod', said: 'The chap who did the tracking took it round the block twice.' },
-  passe: { years: [1999, 2000], price: 1400, dear: 0.51, kg: 1595, kw: 96, shift: 0.37, grade: 1, diesel: true, pod: 'lamp_pod', said: 'Diesel. The miles were all in top gear.' },
+  passe: { years: [1999, 2000], price: 1400, dear: 0.51, kg: 1595, kw: 96, shift: 0.37, grade: 1, diesel: true, spots: 2, said: 'Diesel. The miles were all in top gear.' },
   chaperone: { years: [1976, 1980], price: 1600, dear: 0.56, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },
   biscuit: { years: [1964, 1971], price: 2200, dear: 0.66, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
   shortcrust: { years: [2011, 2014], price: 2900, dear: 0.72, kg: 1530, kw: 135, shift: 0.332, grade: 1, pod: 'lamp_pod', said: 'Mind the edge of the tin.' },
   brolly: { years: [1986, 1989], price: 600, dear: 0.31, kg: 780, kw: 29, shift: .41, grade: 0, unassisted: true, last: FLOOR, often: .62, pod: 'lamp_pod', spots: 2 },
   flatpack: { years: [1981, 1985], price: 1800, dear: 0.6, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },
-  boxroom: { years: [1985, 1990], price: 800, dear: 0.35, kg: 1480, kw: 134, shift: 0.385, grade: 1, pod: 'lamp_pod', said: 'The boot key is the small one.' },
+  boxroom: { years: [1985, 1990], price: 800, dear: 0.35, kg: 1480, kw: 134, shift: 0.385, grade: 1, pod: 'lamp_pod', spots: 2, said: 'The boot key is the small one.' },
   cricket: { years: [2015, 2024], price: 3500, dear: 0.74, kg: 485, kw: 74, shift: 0.09, grade: 0, unassisted: true, often: 0.55, last: FLOOR, said: 'One seat. The directions are on my sleeve.' },
   knucklebone: { years: [2021, 2025], price: 1500, dear: 0.5, kg: 615, kw: 63, shift: 0.31, grade: 0, unassisted: true, often: 0.6, last: FLOOR, pod: 'lamp_pod', spots: 2 },
   hedgefund: { years: [2015, 2023], price: 3900, dear: 0.78, kg: 820, kw: 175, shift: .235, grade: 1, unassisted: true, often: .44, last: FLOOR, pod: 'lamp_pod', spots: 2 },
@@ -82,7 +82,7 @@ export const LINES: Record<PrivateCar, Line> = {
   cabbage: { years: [1989, 1997], price: 600, dear: 0.5, kg: 1880, kw: 60, shift: 0.48, grade: 0, diesel: true, last: FLOOR, said: 'Diesel. Has done the same mile many times.' },
   moonster: { years: [1998, 2002], price: 14700, dear: 1.45, kg: 4920, kw: 690, shift: 0.24, grade: 0, often: 0.25, last: ['Belly pan', 'Keeps the mud out of the works. There is room for a great deal of it.'], said: 'We have the log book. We are still looking for the gate.' },
   snowbun: { years: [1962, 1965], price: 600, dear: 0.3, kg: 1130, kw: 67, shift: 0.464, grade: 1, often: 0.96, pod: 'lamp_pod', last: FLOOR, spots: 3, said: 'Two dents. One on each side.' },
-  feedbag: { years: [1982, 1985], price: 600, dear: 0.3, kg: 1070, kw: 50, shift: 0.466, grade: 0, pod: 'lamp_pod', said: 'Two coats of paint. The other one is blue.' },
+  feedbag: { years: [1982, 1985], price: 600, dear: 0.3, kg: 1070, kw: 50, shift: 0.466, grade: 0, pod: 'lamp_pod', spots: 2, said: 'Two coats of paint. The other one is blue.' },
 };
 export const lineOf = (id: PrivateCar): Line => LINES[id];
 /** is it a car that this career knows? The three with the fans are not: nobody advertises one in a village paper */

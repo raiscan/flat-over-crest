@@ -51,6 +51,16 @@ Use `narrow` on small cars with the tracks close together. It draws the floor an
 
 For a fastback, `lip` leaves off the roof wing. Draw the lower one in `finish`. `boxArch` carries the squarer curve of the opening through the sheet steel, the flare and the dark lining together.
 
+On five-door cars and saloons with a rear door over the wheel, choose `level`. It holds the shoulder at one height across the panel and trims the lower rows at the arch. Without it a row can turn inwards and leave a hairline gap beside the door.
+
+## Wheels and lights
+
+Choose `pressed` for a steel disc with slots. `spokes` then counts the webs between the slots. Use `cap` for a bright centre cap. `wheelFace` and `wheelLip` take material names and both default to `rim`. Set its colour and roughness in `paint.py`. If a works colour would look out of place in the showroom, give `rim` a second finish in `road`: linear red, green and blue, roughness, metalness. Plain paint selects it. The two finishes can be in use at the same time.
+
+Give `pods` the centres of the extra lamps on the right. The left follows. `podScale` sizes the bowls together, `podShell` chooses their metal and `covers` puts a flat face on each. Put every bracket on `lamp_pod` too and give the dealer's line that part name. Check both the fitted lamps and the bare car at all three distances.
+
+For built-in fog lamps, draw `lamp_drive` on the bumper and set `fog` to the centre of the right lens. Leave `pods` empty and omit the rail and the dealer's pod entry. With neither kind of extra lamp the upgrade still gives full reach from the headlamps. See the Passé for the first arrangement and the Foldaway for the second.
+
 ## Open cars
 
 Run `bun art/range/knucklebone.ts --clay` for the grey body and again without the flag for the print. The enamel uses ImageMagick to draw the dealer’s own path. Take the shelf picture after the second pass.

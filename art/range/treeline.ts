@@ -8,7 +8,7 @@ const roof = (z: number) => 1.469 - .028 * (z - .651) ** 2 + .013 * Math.tanh((z
 await make({
   id: 'treeline', nose: -2.181, screen: -.827, brow: -.299, peak: 1.894, tail: 2.247,
   waist: z => .917 + .018 * z - .088 * max(0, -z - 1.298) ** 2 - .017 * max(0, z - 1.44) ** 2,
-  roof, crown: .641, pillar: [.184, .15], jamb: .15, back: 1.092, base: .245, gap: .072, step: .105,
+  roof, crown: .641, pillar: [.184, .15], jamb: .15, level: true, back: 1.092, base: .245, gap: .072, step: .105,
   spokes: 7, rise: .038, inset: .145, seams: [.594, .581], cladding: true,
   head: [.557, .724, -2.151], brake: [.596, .842, 2.202], pods: [[.11, .647, -2.299], [.329, .647, -2.287]],
   plate: 'T74  KTA', legend: '2 L    •    TURBO',

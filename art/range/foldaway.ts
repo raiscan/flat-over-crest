@@ -1,22 +1,23 @@
 /** Tanigawa Foldaway. A long wedge, two creases along the bonnet and a split lip beneath the glass. */
 import { X, Y, Z, mul, plus, steps } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
-import { band, enamel, podRail } from './coach.ts';
+import { band, enamel } from './coach.ts';
 
 const { sin, PI, max } = Math;
 await make({
   id: 'foldaway', nose: -2.223, screen: -.707, brow: -.239, peak: .862, tail: 2.165,
   waist: z => .813 + .063 * z - .046 * max(0, -z - 1.193) ** 2 - .033 * max(0, z - 1.228) ** 2,
   roof: z => 1.251 - .127 * (z - .293) ** 2, crown: .608, pillar: [.368, .154],
-  jamb: .435, base: .149, gap: .05, spokes: 8, boxArch: true, lip: true,
+  jamb: .435, base: .149, gap: .05, spokes: 8, wheelFace: dark, dish: .028, boxArch: true, lip: true,
   rise: .038, inset: .158, seams: [.456, .569],
-  head: [.553, .557, -2.177], brake: [.608, .752, 2.111], pods: [[.153, .572, -2.357], [.354, .572, -2.345]],
+  head: [.553, .557, -2.177], brake: [.608, .752, 2.111], pods: [],
   plate: 'F26  TNG', legend: '2.6 L    •    TURBO',
   finish(p, car) {
     const out = mul(Z, -1), chin = 'bumper_F';
     band(p, car, .185, .043, dark);
-    podRail(p, car);
     p.skin(body, black, steps(18, -.983, .983), [.481, .606], (u, y) => car.nose(u, y + .019 * u, .017), out);
+    // The shallow brow above the grille runs flush with the tops of the fixed lights.
+    p.box(body, dark, [0, .617, car.d.nose - .016], [.726, .023, .059], p.lod ? 0 : .006);
     enamel(p, car, .544, .081, .047);
     p.skin(chin, black, steps(14, -.46, .46), [.169, .227], (u, y) => car.nose(u, y, .028), out);
     // The wing is split in the middle to leave a gap for the wiper spindle.
