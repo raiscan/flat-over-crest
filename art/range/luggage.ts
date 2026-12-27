@@ -30,9 +30,9 @@ await make({
       for (const x of [-.116, .08]) c.knob([x, .827, -.397], .015, 1);
       c.vent([.596, .817, -.446], .117, .067, 6);
       // A buff label with two clipped corners, a reinforced eye and the bars from the left luggage office.
-      const name = 'wobble_tag', knot = plus(d.mirror, [.037, -.018, .003]);
+      const name = 'wobble_tag', knot = plus(d.mirror, [-.031, -.018, .003]);
       p.node(name, knot);
-      const pt = (x: number, y: number, z = 0) => plus(knot, [x + y * .18, -.069 - y, z - .23 * x]);
+      const pt = (x: number, y: number, z = 0) => plus(knot, [x + y * .16, -.049 - y * .83, z - .23 * x]);
       for (const s of sides) p.tube(name, 'trim', plus(knot, [s * .011, 0, 0]), pt(s * .003, .008), .0016, 5);
       p.skin(name, 'interior', [-1, 1], [0, .013, .084], (u, v) => pt((v ? .028 : .014) * u, v), Z, dye(3));
       p.tube(name, 'metal_bright', pt(0, .009), pt(0, .009, .002), .006, 10, true);
