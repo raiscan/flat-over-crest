@@ -6,7 +6,7 @@ The same table as the map, with the houses, woods and landmarks left for the clo
 
 Choose **Play the opening** on the map by the diary. With an active grown-up career, `?opening` takes the same way in from the address bar. It leaves the save alone. A service stop takes precedence. Press any key or pad button, click or tap to drop straight back to the map. The same goes while the table is being built.
 
-`OPENING` in `src/game/opening.ts` is the single switch for first visits. It is off. With it on, a separate mark remembers the career's seed. Reduce Motion rules out an automatic visit and leaves the row available. Low quality and software rendering pass by the table. Medium uses the simpler castings and relief, a fixed depth of field and no dust or motion blur.
+`OPENING` in `src/game/opening.ts` is the single switch for first visits. It is off. With it on, a separate mark remembers the career's seed. Reduce Motion rules out an automatic visit and leaves the row available. Low quality and software rendering pass by the table; on Low the row says what is missing. Medium uses the simpler castings and relief, a fixed depth of field and no dust or motion blur.
 
 The map, its settings and the WebGL context stay put. The page asks for `opening.js` on demand. Bun splits the common code out of the two entries, then the packer folds it into the game so the two scripts use the same renderer, file cache and paint programs, including on the double-click page. The only other new file is `audio/opening.mp3`. An active music bus supplies the clock and the player's mixer levels. Until a gesture unlocks sound, or with either master or music turned down to zero, the clock runs silently on page time.
 
