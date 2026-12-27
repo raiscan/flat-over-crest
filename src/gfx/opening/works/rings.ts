@@ -86,7 +86,8 @@ function steering(k: Bench) {
   });
   k.box(0,.936,0,.095,.128,.135,pearl);
   spun(k,[[.411,-.036],[.48,-.036,iron],[.48,.025,GOLD],[.46,.051,rim],[.417,.051,GOLD],[.411,-.036,iron]],n,true);
-  for (const a of [-1.36,1.36,PI]) k.at(0,0,0,'z',a,()=>{
+  // A pair either side leaves the dial clear below the hub.
+  for (const a of [-2.37,-1.33,1.33,2.37]) k.at(0,0,0,'z',a,()=>{
     k.board(0,.466,0,.141,.503,.056,steel(0xe3d8bc));
     for (let i=0;i<3;i++) k.disc(0,.558+i*.131,.029,.047-i*.006,.004,iron,10);
     k.board(0,.891,0,.22,.089,.137,copper);
