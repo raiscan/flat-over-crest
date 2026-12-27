@@ -1,5 +1,5 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
-import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
 
@@ -97,9 +97,10 @@ export class Purse {
     const out = structuredClone(s);
     if (!this.has(`car:${out.car}`)) out.car = 'vesper';
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
-    for (const id of CARS) {
+    for (const id of HOUSE_CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
       if (own.wrap === 'gold' ? !this.golden(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
+      if (CAR_SPEC[id].shed) fit.engine = 0; // nobody makes parts for them
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
       for (const zone of ZONES) { const metal = metalOf(paint[zone]); if (metal >= 0 && !this.has(`paint:${metal as 0 | 1 | 2}`)) paint[zone] = zone === 'primary' ? plain : CAR_SPEC[id].works[zone]; }
     }
@@ -118,7 +119,7 @@ export class Purse {
     const x = structuredClone(now), { left } = this; if (!left) return x;
     // not over something that was chosen since
     if (x.car === left.own.car) x.car = left.lent.car;
-    for (const id of CARS) {
+    for (const id of HOUSE_CARS) {
       const car = x.cars[id], own = left.own.cars[id], lent = left.lent.cars[id];
       if (car.wrap === own.wrap) car.wrap = lent.wrap;
       for (const zone of ZONES) if (car.paint[zone] === own.paint[zone]) car.paint[zone] = lent.paint[zone];
@@ -128,7 +129,7 @@ export class Purse {
   /** also at the very beginning, for a page that was closed at the table. `banger`: the career has begun, and its old car is the player's */
   handBack(now: Settings, banger: boolean): Settings {
     if (this.left && !this.lent) return now; this.lent = false; const own = this.allowed(now), { came } = this; if (own.car === 'pip' && !banger) own.car = 'vesper';
-    if (came) { if (own.car !== now.car) own.car = came.car; for (const id of CARS) if (own.cars[id].wrap !== now.cars[id].wrap) own.cars[id].wrap = came.cars[id].wrap; }
+    if (came) { if (own.car !== now.car) own.car = came.car; for (const id of HOUSE_CARS) if (own.cars[id].wrap !== now.cars[id].wrap) own.cars[id].wrap = came.cars[id].wrap; }
     this.came = null; this.left = { own, lent: now };
     return structuredClone(own);
   }

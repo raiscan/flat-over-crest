@@ -734,11 +734,11 @@ class Rally {
     this.results = null;
     this.replayCut = false;
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
-    this.record = this.job ? null : this.records.get(id);
+    const fun = CAR_SPEC[this.activeCar].shed; this.record = this.job || fun ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     this.foe = this.against && this.world!.company ? new FoeDriver(this.against, stage, loaded.ground, paceFor(stage.medals.gold, this.record?.best, help), mercyFor(help, this.lost), this.activeReal, this.record?.best) : null;
     this.field = this.pack.length ? new Field(this.pack, stage, loaded.ground, temperFor(this.settings, this.beaten, this.formOn(stage)), this.activeReal, this.slot, this.hired ? meetingRules(classOf(this.privateer.event!.id), stage.spec, !!this.requested?.options.cross?.heat) : null) : null; if (this.field) this.vehicle!.place(...(GRID[this.slot] as [number, number]));
-    const packed = this.memoryGhost?.id === id ? this.memoryGhost.data : this.records.ghost(id);
+    const packed = fun ? null : this.memoryGhost?.id === id ? this.memoryGhost.data : this.records.ghost(id);
     this.ghost = this.requested?.options.ghost && !this.foe ? Ghost.open(packed, stage.road, stage.spec) : null;
     this.calls = new Calls(stage.notes);
     this.calls.reset();
@@ -894,7 +894,7 @@ class Rally {
     let controls = neutral;
     if (state === 'menu') controls = this.bot!.control(car, STEP);
     if (state === 'running' || state === 'countdown' || state === 'intro') {
-      controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP));
+      controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
     }
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
@@ -1015,8 +1015,12 @@ class Rally {
       if (!privateer) { this.quit(); this.ui.toast(MOVED); return; }
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
-    if (standing) this.lastForm.set(spec.id, formOf(stage, time));
+    const fun = CAR_SPEC[this.activeCar].shed; if (standing && !fun) this.lastForm.set(spec.id, formOf(stage, time));
     if (heat) { this.audio.music('results'); this.ui.go('results', this.results); return; } // it only says where one stands in the final
+    if (fun) { // out of the shed: no time, no medal, no coin, no ghost, no cup, and nobody drives better or worse next time because of it
+      Object.assign(this.results, { medal: null, record: false }); this.audio.music('results');
+      if (this.duel?.racing) { this.duel.done(time); this.ui.go('two'); this.audio.ui('finish'); } else this.ui.go('results', this.results); return;
+    }
     // on a circuit the best place counts, whenever that was, and the best time beside it
     if (standing && record && gradeOf(medal) !== gradeOf(record.medal)) { const best = Math.max(gradeOf(medal), gradeOf(record.medal)), id = recordKey(spec, this.activeReal); this.records.save(id, { best: Math.min(time, record.best), medal: ([null, 'bronze', 'silver', 'gold'] as const)[best]!, splits: isRecord ? this.splitTimes.slice() : record.splits }, this.records.ghost(id)); }
     const wanted = job || standing ? null : platinumOf(spec, this.activeReal), shone = !!wanted && time <= wanted, first = shone && !record?.platinum, platinum = first ? wanted : record?.platinum;

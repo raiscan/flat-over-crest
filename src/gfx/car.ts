@@ -18,6 +18,7 @@ import { bindShadow, compileSurface, type SurfacePrograms } from './surface.ts';
 import { Cargo } from './cargo.ts';
 import { MOST_DOTS } from './dots.ts';
 import { Tow, type Pose } from './tow.ts';
+import { actOf, type Act, type Moment } from './shed/index.ts';
 import { redPlaces, TRIP_GLSL, TRIPS, tripPlaces, tripRolls, tripSays } from './trip.ts';
 import { FROM_VERTEX, VEIL_GLSL, type Veil, type VeilContext } from './veil.ts';
 
@@ -324,7 +325,7 @@ export class Car implements Drawable {
       for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
-      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = CAR_SPEC[m.id].shed ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.inside = this.inside; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
     this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null, CAR_SPEC[this.ghostFor(f.ghost)!.id].fan ? false : undefined); /* a ducktail that works as a brake lies flat on a ghost */ if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
@@ -350,13 +351,14 @@ export class Car implements Drawable {
   }
   /** what its load does to the ground, for the dust; null: it pulls nothing */ get towed() { return this.shown ? this.tow?.marks ?? null : null; }
   private ghostFor(g: CarPose): CarModel | null { const id = g.car ?? this.model?.id; if (!id || id === this.model?.id) return this.model; if (this.ghostModel?.id === id) return this.ghostModel; if (!this.ghostLoading) { this.ghostLoading = true; void CarModel.load(this.r.g, id).then(m => { m.paint(this.livery(id), this.metal); if (this.ghostModel && this.ghostModel !== this.model) this.ghostModel.dispose(); this.ghostModel = m; }, e => { console.warn('The ghost drives our own car for now', e); return new Promise<void>(r => setTimeout(r, 5000)); /* asked again with every picture, but the line may rest */ }).finally(() => { this.ghostLoading = false; }); } return this.model; }
+  /** what only something from the shed does, and what its parts may know of the moment */ private act: Act | null = null; private acting: CarModel | null = null; private readonly moment = { push: this.bodyLean } as unknown as { -readonly [K in keyof Moment]: Moment[K] };
   private ghostLoading = false; private parked = false; /** the blade on the tail, ours and the ghost's */ private pop = new Popup(); private ghostPop = new Popup();
 
   private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
-    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow; let load: Pose[] | null = null;
+    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? null : this.act; let load: Pose[] | null = null;
     const wheel = car?.handwheel ?? wheels[0].steer * 11.5 /* a ghost only says where its front wheels point */, lean = qaxis(0, 0, 1, ghost ? 0 : this.bodyLean[0] * 0.004), arms = m.arms && !this.parked ? hold(m.arms, wheel, lean) : null;
     rig.set(m.parts, pos, quat, p => {
-      const n = p.name; let q: Quat = p.turn, at: V = p.at; if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
+      const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; } if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
       if (ghost && /interior|crew|needle/.test(n)) return n === 'interior' || n.startsWith('crew') ? { q, at } : null;
       if (n.startsWith('wheel_') || n.startsWith('caliper_')) { const k = order.indexOf(n.slice(-2)), w = wheels[k]; at = [at[0], at[1] + w.travel, at[2]]; q = qaxis(0, 1, 0, w.steer); if (n[0] === 'w') q = qmul(q, qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2)))); return { q, at }; }
       if (n === 'horse' || n.startsWith('rope_')) { load ??= tow?.poses(this.parked) ?? []; return load[n === 'horse' ? 0 : Number(n.slice(5)) + 1] ?? null; }
@@ -406,7 +408,7 @@ export class Car implements Drawable {
   private absent(pass: 'main' | 'g' | 'shadow' | 'probe', i: number): boolean { return !this.mine && (pass === 'probe' || pass === 'shadow' && i === LAMP_VIEW); }
   private seen: boolean[] = [];
   collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }) {
-    const p = this.rig.pos; if (this.absent(kind, index)) return; const x = p[0] - v.pos[0], y = p[1] + 0.6 - v.pos[1], z = p[2] - v.pos[2]; this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, this.tow ? 4.8 : 2.9);
+    const p = this.rig.pos; if (this.absent(kind, index)) return; const x = p[0] - v.pos[0], y = p[1] + 0.6 - v.pos[1], z = p[2] - v.pos[2]; this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, this.tow ? 4.8 : this.act ? 4.2 : 2.9);
     if (kind === 'main') { const d = Math.hypot(x, y, z) * (this.r.view.fov / 1.0); this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {

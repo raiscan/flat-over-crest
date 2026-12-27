@@ -1,11 +1,12 @@
 import type { CarId, HornKind, PlaceId } from '../contracts';
 import { everywhere } from '../shared/places';
+import { SHED_HORNS } from './shed';
 
 /**
  * The horns. A real horn is a small, very loud, buzzing thing: a steel plate or an air trumpet whose overtones are loudest where its
  * flare rings, two to three kilohertz up. That is what is built here, one oscillator with the right overtones per trumpet, no recording.
  */
-interface HornSpec {
+export interface HornSpec {
   /** played once when the button goes down, one trumpet after the other: seconds, Hz, length */
   tune: [at: number, hz: number, length: number][];
   /** what sounds for as long as the button is held */
@@ -28,6 +29,7 @@ interface HornSpec {
 }
 
 export const HORNS: Record<CarId, HornSpec> = {
+  ...SHED_HORNS,
   /** two bright little discs behind the grille: a friendly beep */
   vesper: { tune: [], chord: [421, 508], flare: 2600, ring: 3.4, soft: 1.15, attack: 0.006, scoop: 0.985, least: 0.13, level: 0.115 },
   /** the deep pair of snail horns from something larger */

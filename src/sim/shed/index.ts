@@ -1,0 +1,46 @@
+/**
+ * What the things from the shed (SHED in src/contracts.ts) do that no car does: a gun that kicks, a sofa that bounces, a wheel too few, two wheels too few.
+ *
+ * The physics (src/sim/vehicle.ts) asks here once, when a vehicle is made. A car gets nothing back, and then not one of its numbers is different: all medal
+ * times depend on that. Each machine has a file of its own with its figures (`changes`, as in src/sim/tuning.ts) and its antics.
+ *
+ * All of this is part of the simulation: no clock, no Math.random, no Math.pow, sines from src/stage/dmath.ts, and nothing allocated in a step.
+ */
+import type { Controls, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
+import type { Changes, Tuning } from '../tuning';
+import * as bikes from './bikes';
+import * as fishtank from './fishtank';
+import * as potato from './potato';
+import * as royal from './royal';
+import * as runnerbean from './runnerbean';
+import * as sidekick from './sidekick';
+
+/** What a machine may see and touch, always the same object. Angles in radians: to the left, nose up, right side up. Forces in newtons and newton metres */
+export interface Body {
+  readonly car: VehicleState; readonly tuning: Tuning; readonly ground: Ground; readonly stage: StageData;
+  /** seconds in one step */ readonly dt: number;
+  /** it waits at the start: engine and tricks may move, the machine may not */ held: boolean;
+  yaw: number; pitch: number; roll: number; yawRate: number; pitchRate: number; rollRate: number;
+  /** only in `push`: at least one wheel touches the ground */ grounded: boolean;
+  /** only in `push`: m/s over the ground, ahead and to the right */ readonly ahead: number; readonly aside: number;
+  /** only in `push`: what springs, tyres, wind and weight have come to in this step. Ahead, to the right, up; turning to the left, nose up, right side up */
+  push: number; shove: number; lift: number; turn: number; nose: number; lean: number;
+}
+
+/** `car.shed` belongs to the machine: [0] is how far its trick is ready again, 0..1, for the sign on the screen; [1] to [3] are whatever its picture wants to know */
+export interface Antics {
+  /** a new run, or put back on the road */ reset(car: VehicleState): void;
+  /** the first thing in every step, at the start line too: `hands` is what the driver does, and may be changed. `hands.aero` is the button for the trick */
+  hands?(b: Body, hands: Controls, events: SimEvent[]): void;
+  /** just before the forces move it. A kick of so many newton seconds is that much divided by `dt`, once */
+  push?(b: Body, events: SimEvent[]): void;
+  /** it has moved: angles, their speeds and `car.vel` may be put right once more */
+  after?(b: Body, events: SimEvent[]): void;
+}
+
+export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics }
+export const MACHINES: Record<ShedCar, Machine> = {
+  runnerbean, royal, potato, fishtank, sidekick, puddle: bikes.puddle, margherita: bikes.margherita,
+};
+/** the figures of every machine, for src/sim/tuning.ts */
+export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar, Changes>;

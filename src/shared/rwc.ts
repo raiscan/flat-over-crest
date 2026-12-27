@@ -26,7 +26,7 @@ export const isCircuit = (spec: Pick<StageSpec, 'place'>): boolean => (CIRCUITS 
 export interface Doors { rwc: boolean; rxwc: boolean }
 /** as long as no car for the circuits is finished, everything goes there that goes to rallies */
 export const ready = (): boolean => CROSS_CARS.some(id => !CAR_SPEC[id].soon);
-export const mayRace = (car: CarId, spec: Pick<StageSpec, 'place'>, { rwc, rxwc }: Doors): boolean => CARS.includes(car) && (CAR_SPEC[car].cross ? rwc || isCircuit(spec) : !isCircuit(spec) || mayEnter(car) && (rxwc || !ready()));
+export const mayRace = (car: CarId, spec: Pick<StageSpec, 'place'>, { rwc, rxwc }: Doors): boolean => !!CAR_SPEC[car].shed || CARS.includes(car) && (CAR_SPEC[car].cross ? rwc || isCircuit(spec) : !isCircuit(spec) || mayEnter(car) && (rxwc || !ready()));
 
 /** the car for this road when the chosen one may not go there: the one driven last on roads of this kind, if it may */
 export const instead = (last: CarId | undefined, spec: Pick<StageSpec, 'place'>, doors: Doors): CarId => (last && mayRace(last, spec, doors) ? last : isCircuit(spec) && ready() ? FIRST_CROSS : 'vesper');

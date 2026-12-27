@@ -1,0 +1,26 @@
+/**
+ * What moves on the things from the shed (SHED in src/contracts.ts) and on no car: tracks, a turret, a lamp, somebody who falls off. Each machine has a file of
+ * its own. `Car` (src/gfx/car.ts) asks for every part of the model first here, and does with it what it always does when the answer is undefined.
+ *
+ * Nothing in here knows more than the picture gets: what the physics wants to be seen has to be in `car.shed`, or a replay and the other player's screen
+ * would show something else.
+ */
+import type { CarId, Quat, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+
+export type Place = { q: Quat; at: Vec3 };
+/** the same object for every picture */
+export interface Moment {
+  car: VehicleState; events: readonly SimEvent[];
+  /** seconds since the last picture, 0 while time stands still; seconds since the page was opened */ dt: number; time: number;
+  /** what the driver feels, m/s^2 in the frame of the machine and a little late: to the right, up, backwards */ push: readonly number[];
+  /** it stands in the garage: nobody on it, everything where it was drawn */ parked: boolean;
+  /** seen with the driver's own eyes */ inside: boolean;
+}
+export interface Act {
+  /** once per picture, before anybody asks for a part */ update(m: Moment): void;
+  /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */
+  pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
+}
+
+const ACTS: Partial<Record<ShedCar, () => Act>> = {};
+export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.() ?? null;

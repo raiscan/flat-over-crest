@@ -332,7 +332,8 @@ export class GameInput {
     return !!(this.hand && this.hand.state.buttons & HORN);
   }
 
-  step(speed: number, dt: number): Controls {
+  /** `fun`: it is something from the shed, and leaning on the horn does its trick as well: the one button everybody finds, on all devices */
+  step(speed: number, dt: number, fun = false): Controls {
     const out = this.controls, keys = this.keys;
     if (this.device === 'touch') {
       const touch = this.ui.touch;
@@ -350,7 +351,7 @@ export class GameInput {
       out.brake = Number(keys.has('ArrowDown') || keys.has('KeyS')); out.handbrake = Number(keys.has('Space'));
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
-    out.aero = this.aero || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
+    out.aero = this.aero || fun && this.horn || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
     this.shiftUp = this.shiftDown = this.aero = false;
     return out;
   }

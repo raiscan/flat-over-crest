@@ -8,6 +8,7 @@ import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
+import { SHED_SOUNDS } from './shed';
 import type { VoicePiece } from './voice';
 
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
@@ -21,6 +22,7 @@ export interface CarSound {
   /** pitch of the gear lever */ lever?: number;
 }
 const carSound: Record<CarId, CarSound> = {
+  ...SHED_SOUNDS,
   vesper: { cabinHz: 1130, cabinTail: 0.64, tail: 1, body: 1, outsideHz: 6800 },
   tarn: { cabinHz: 1350, cabinTail: 0.71, tail: 1.09, body: 0.94, outsideHz: 5400 },
   rattlebag: { cabinHz: 2730, cabinTail: .88, tail: 1.02, body: 1.11, outsideHz: 8690, free: true, lever: 1.26 },

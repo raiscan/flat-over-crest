@@ -1,5 +1,6 @@
-import type { CarId } from '../contracts';
+import { SHED, type CarId, type ShedCar } from '../contracts';
 import { makeMotorModel, type MotorVoice } from './motor-model';
+import { SHED_VOICES } from './shed';
 
 export interface EngineVoice {
   cylinders: number;
@@ -64,6 +65,7 @@ const diesel: EngineVoice = {
 /** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
 export type EngineId = CarId | 'diesel';
 export const engineVoices: Record<EngineId, EngineVoice> = {
+  ...Object.fromEntries(SHED.map(id => [id, { ...vesper, ...SHED_VOICES[id] }])) as unknown as Record<ShedCar, EngineVoice>,
   vesper,
   tarn: {
     ...vesper, runners: [0.68, 3.53, 0.94, 2.94], transmission: [1.26, 0.72, 1.12, 0.77],
