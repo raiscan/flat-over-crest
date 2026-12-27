@@ -91,7 +91,8 @@ export class Showroom {
     const tilt = Math.max(0, Math.atan2(height - .48 * b.top, close) - Math.atan(.21 * lens), Math.atan2(height, close - .45) - Math.atan(.746 * lens));
     // Look up with the cloth, then settle back on the machine.
     const fly = t > 0 && t < 1.25 ? Math.sin(t * Math.PI / 1.25) ** 2 : 0;
-    const pitch = tilt - .053 * fly, sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
+    // The paint page shares this camera. Leave the ears below its longer caption as well.
+    const pitch = tilt - .053 * fly - (small ? .108 : 0), sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
     c.pos[0] = mx + a * far; c.pos[1] = height; c.pos[2] = mz + h * far; c.fov = 2 * Math.atan(lens * (1 + .106 * fly));
     c.right[0] = ch; c.right[1] = 0; c.right[2] = -sh; c.up[0] = -sh * sp; c.up[1] = cp; c.up[2] = -ch * sp;
     c.back[0] = sh * cp; c.back[1] = sp; c.back[2] = ch * cp;

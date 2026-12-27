@@ -9,7 +9,7 @@ test('the whole machine clears the words, the edge of the picture and the walls 
     room.shed(id, true);
     for (let i = 0; i < 900; i++) {
       const { pos } = frame(aspect).camera, [l, t, r, b] = room.box(aspect);
-      if (l < .37 || t < .29 || r > .966 || b > .89 || Math.abs(pos[0]) > 5.26 || Math.abs(pos[2]) > 5.66) throw new Error(`${id} at ${aspect}, picture ${i} has bounds ${[l, t, r, b]} from ${pos}`);
+      if (l < .37 || t < (id === 'piggyback' ? .4 : .29) || r > .966 || b > .89 || Math.abs(pos[0]) > 5.26 || Math.abs(pos[2]) > 5.66) throw new Error(`${id} at ${aspect}, picture ${i} has bounds ${[l, t, r, b]} from ${pos}`);
     }
   }
   room.shed();
