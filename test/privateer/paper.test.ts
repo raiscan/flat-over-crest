@@ -96,3 +96,15 @@ test('an unsigned extra column keeps the better car at the price agreed, however
   p.save();
   expect(open().diary).toEqual(p.diary);
 });
+
+test('an open car never pays for an odd door, and the other columns do not move', () => {
+  for (const [seed, week, model, value] of [[48, 28, 'hedgefund', 4450], [27, 37, 'brolly', 625], [159, 26, 'cricket', 3750]] as const) {
+    const { motor } = printPaper(seed, week, 25000)[4];
+    expect(motor.id).toBe(model);
+    expect(motor.door).toBeUndefined();
+    expect(worth(motor)).toBe(value);
+  }
+  const paper = printPaper(27, 37, 25000);
+  expect(paper.slice(0, 4).map(a => [a.motor.id, a.ask])).toEqual([['oni', 6900], ['trophee', 40000], ['pip', 160], ['vesper', 4700]]);
+  expect(paper[2].motor.door).toBe(true);
+});
