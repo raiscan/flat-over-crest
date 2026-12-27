@@ -16,7 +16,7 @@ import { css } from '../css.ts';
 import { add, clear, h, toggle, type Child } from '../dom.ts';
 import type { NavInput } from '../types.ts';
 import { Buttons, capital, leaf, listed, long, pounds, say, title, tick, type Page, type Press, type Shell } from './kit.ts';
-import { graph, sketch, ROLLERS_CSS } from './rollers.ts';
+import { diagram, instrument, sketch, ROLLERS_CSS } from './rollers.ts';
 import { figures } from './workshop.ts';
 
 const section: Record<GroupId, Drawing> = { engine:'piston', gearbox:'gears', diffs:'plates', suspension:'damper', brakes:'disc', body:'wing', tyres:'tyre', guard:'cage', lamps:'lamp', cage:'cage', harness:'cage', extinguisher:'cage' };
@@ -140,29 +140,31 @@ export class TunerPage implements Page {
       const kg = Math.round(trial.chassis.mass-now.chassis.mass);
       head = kg === 0 ? 'Same weight' : (kg > 0 ? '+' : '−')+Math.abs(kg)+' kg';
     }
-    // Keep the fitted part on the rollers after a sale at the counter. The card compares with
-    // and without it in the same direction whether the driver is buying it or already owns it.
-    const owned = article.there && then, from = owned || m, to = owned ? m : next;
-    const bare = owned ? trial : now, fitted = owned ? now : trial;
-    const before = risks(from), after = risks(to);
-    if (before.engine !== after.engine) flags.push(say('Engine wear ×'+before.engine.toFixed(1)+' → ×'+after.engine.toFixed(1)+(after.engine > 2 && !to.kit?.forged ? '. Try forged pistons.' : '.'),'warning'));
+    // The broken lines always belong to the car. Even on a sale the rollers run the selected part.
+    const owned = article.there && then, fitted = owned ? now : trial;
+    const before = risks(m), after = risks(next);
+    if (before.engine !== after.engine) flags.push(say('Engine wear ×'+before.engine.toFixed(1)+' → ×'+after.engine.toFixed(1)+(after.engine > 2 && !next.kit?.forged ? '. Try forged pistons.' : '.'),'warning'));
     else if (before.clutch !== after.clutch) flags.push(say('Clutch wear ×'+after.clutch.toFixed(1)+'.','warning'));
-    const camera = x === 'lip' || x === 'oil' || x === 'radiator' || g === 'lamps' ? 'nose' : view(this.bar.shelf!.id), miles = sh.ctx.settings().units === 'mph';
+    const camera = x === 'lip' || x === 'oil' || x === 'radiator' ? 'nose' : view(this.bar.shelf!.id), miles = sh.ctx.settings().units === 'mph';
     const preview = !!then && !owned && !!g && ['body','lamps','guard','cage','suspension','tyres'].includes(g);
     if (preview || this.preview) sh.show(preview ? next : null);
     this.preview = preview;
-    const rollers = (run: boolean) => {
-      sh.ctx.host.privateer.bay?.(camera,run ? fitted : undefined);
+    const meter = instrument(this.bar.shelf!.id,x), engine = meter === 'engine';
+    const compact = sh.ctx.root?.classList.contains('compact');
+    const display = (go: boolean) => {
+      sh.ctx.host.privateer.bay?.(camera,go && engine ? fitted : undefined);
       clear(this.centre);
-      const compact = run && sh.ctx.root?.classList.contains('compact');
-      const play = h('button','tune-run',h('span','',compact ? 'Back to car' : run ? 'Another run' : 'Rolling road'),h('b','',compact ? '×' : '▶'));
-      play.type = 'button'; play.addEventListener('click',() => rollers(!compact));
-      add(this.centre,[h('div','tune-model',h('span','',m.year+' '+nameOf(m.id)),play),
-        h('div','tune-plot'+(run ? ' on' : ''),h('div','tune-legend',then ? h('span','',owned ? '┄ Without it' : '┄ On the car') : null,h('span','',then ? '━ Fitted' : '━ On the car')),graph(bare.drive,fitted.drive,miles,run,!!fitted.electric))]);
+      const show = go && compact, play = meter && (engine || compact) ? h('button','tune-run',
+        h('span','',show ? 'Back to car' : !engine ? 'Diagram' : go ? 'Another run' : 'Rolling road'),h('b','',show ? '×' : '▶')) : null;
+      if (play) { play.type = 'button'; play.addEventListener('click',() => display(!show)); }
+      this.centre.append(h('div','tune-model',h('span','',m.year+' '+nameOf(m.id)),play));
+      if (!meter || compact && !go) return;
+      const key = h('div','tune-legend',then ? h('span','','┄ On the car') : null,h('span','',owned ? '━ Without it' : then ? '━ Fitted' : '━ On the car'));
+      this.centre.append(h('div','tune-plot'+(show ? ' on' : ''),key,diagram(meter,m,next,now,trial,miles,go && engine ? fitted : undefined)));
     };
-    rollers(false);
-    press.push({ label:'Run it', act:() => rollers(true) });
-    add(this.body,[h('div','tune-top',h('div','',h('div','tune-label',head),title(name)),sketch(drawing)),say(line),...flags,inspection(sh,from,to),owned ? h('div','tune-label','Without it → Fitted') : null,figures(sh,from,then && to),then && clock(from,to)]);
+    display(false);
+    if (engine || meter && compact) press.push({ label:engine ? 'Run it' : 'Diagram', act:() => display(true) });
+    add(this.body,[h('div','tune-top',h('div','',h('div','tune-label',head),title(name)),sketch(drawing)),say(line),...flags,inspection(sh,m,next),owned ? h('div','tune-label','On the car → Without it') : null,figures(sh,m,then),then && clock(m,next)]);
     this.buttons.set(press); this.body.scrollTop = 0; toggle(this.card,'long',long(this.body)); sh.changed();
   }
   enter(row?: string): void {
@@ -181,7 +183,7 @@ export class TunerPage implements Page {
     }
   }
   get deep() { return this.buttons.live; }
-  private into() { this.buttons.focus(true); this.sh.changed(); }
+  private into() { if (!this.buttons.count && !long(this.body)) return; this.buttons.focus(true); this.sh.changed(); }
   nav(input: NavInput): boolean {
     if (!this.sh.book.motor && input === 'ok') { this.buttons.press(); return true; }
     if (!this.deep) return this.bar.nav(input);
@@ -194,6 +196,7 @@ export class TunerPage implements Page {
       if (leaf(this.body,input === 'up' ? -1 : 1)) return true;
       this.buttons.focus(false); return this.bar.nav(input);
     }
+    if (!this.buttons.count) return true;
     const done = this.buttons.nav(input); this.sh.changed(); return done;
   }
   prompts(): PromptDef[] {
@@ -236,7 +239,7 @@ ${ROLLERS_CSS}
 .tune-model { padding-left: 14u; font: 600 32u/1.1 'FOC Cond', sans-serif; text-shadow: 0 1u 6u #070707; }
 .tune-run { pointer-events: auto; padding: 12u 16u; gap: 20u; background: rgba(8,10,10,.85); color: var(--sig); font-size: 25u; }
 .tune-run b { font-size: 17u; }
-.tune-plot { position: absolute; left: 0; right: 0; bottom: 0; }
+.tune-plot { position: absolute; left: 0; right: 0; bottom: 0; max-width: 840u; margin: auto; }
 .tune-legend { justify-content: center; gap: 24u; padding: 6u 0; font-size: 20u; line-height: 1; background: rgba(9,12,13,.9); border-bottom: var(--hairline) solid var(--faint); }
 .tune-legend span:first-child { color: var(--dim); }
 .pv-tunerpage.empty .pv-card { bottom: auto; }

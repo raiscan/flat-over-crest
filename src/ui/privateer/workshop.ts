@@ -13,6 +13,7 @@ import { adjustable, dial } from '../../sim/adjust.ts';
 import { tuned } from '../../sim/workshop.ts';
 import { RAMP } from '../../game/privateer.ts';
 import { h, type Child } from '../dom.ts';
+import { roll } from './rollers.ts';
 import { Split, capital, facts, groundOf, many, pounds, say, title, type Fact, type Line, type Row, type Shell } from './kit.ts';
 
 const metres = (x: number) => (Number.isFinite(x) ? `${x.toFixed(0)} m` : 'never'), secs = (x: number) => (Number.isFinite(x) ? `${x.toFixed(1)} s` : 'never');
@@ -88,7 +89,8 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
         case 'wing': return Math.round(b.downforce*10000/12.96)+' N down at 100 km/h';
       }
     };
-    return { id:k, k:name, v:value, ...(free && { turn:set }), card:() => ({ body:[title(name,value),say(about),say(figure(),'sig'),away(sh,m)] }) };
+    const lean = () => { const car = tuned(m); return roll(m.id,car,car,sh.ctx.settings().units==='mph'); };
+    return { id:k, k:name, v:value, ...(free && { turn:set }), card:() => ({ body:[title(name,value),say(about),say(figure(),'sig'),k==='height' || k==='bars' ? lean() : null,away(sh,m)] }) };
   });
   const pages = (['A','B'] as const).map((name): Line => {
     const note = m.notes?.[name], then = note && { ...m, ...note }, label = 'Page '+name;

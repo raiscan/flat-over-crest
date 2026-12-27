@@ -9,10 +9,11 @@ import { TunerPage } from '../../src/ui/privateer/tuner.ts';
 import { SetupPage } from '../../src/ui/privateer/workshop.ts';
 
 beforeAll(open); afterAll(close);
-function shop(id = 'pip') {
+function shop(id = 'pip', compact = false) {
   const book = new Privateer(), m = readMotor({ id, parts: { suspension: 2 } })!, visits: string[] = [], runs: Tuning[] = [], cameras: string[] = [];
   book.motors = [m]; book.money = 40000;
-  const sh = { book, changed(){}, go(tab:string) { visits.push(tab); }, show(){}, ctx:{ settings:()=>({ units:'mph' }), toast(){},
+  const root = document.createElement('div'); if (compact) root.classList.add('compact');
+  const sh = { book, changed(){}, go(tab:string) { visits.push(tab); }, show(){}, ctx:{ root, settings:()=>({ units:'mph' }), toast(){},
     host:{ sound(){}, privateer:{ bench, bay:(view:string, run?:Tuning) => { cameras.push(view); if (run) runs.push(run); } } } } } as unknown as Shell;
   const page = new TunerPage(sh), el = page.el as unknown as El;
   const card = () => el.querySelector('.pv-card')!.textContent;
@@ -28,6 +29,8 @@ test('one counter, by d-pad and by hand. The rolling road tries the part without
   page.nav('left'); page.nav('ok'); expect(m.kit?.charger).toBe('big'); expect(sound(m)).toEqual(runs[0]);
   page.nav('ok'); page.nav('right'); page.nav('ok');
   expect(runs[1]).toEqual(runs[0]); expect(card()).toContain('Without it');
+  expect(el.querySelector('.tune-legend')!.textContent).toContain('┄ On the car━ Without it');
+  expect(el.querySelector('.tune-chart')!.classList.contains('as-fitted')).toBe(true);
   page.nav('back'); const money = book.money;
   const item = el.querySelectorAll('.cross-tile').find(n => n.textContent.includes('Roots'))!;
   item.click(); expect(card()).toContain('In place of big turbo'); expect(book.money).toBe(money);
@@ -62,4 +65,29 @@ test('the shelf knows about batteries and oil, and the paper is still there when
   page.enter('pack'); expect(card()).toContain('High-current cells'); expect(el.textContent).not.toContain('Forced induction');
   expect(el.textContent).not.toContain('Engine'); expect(el.textContent).not.toContain('Gear change');
   book.motors = []; page.enter(); page.nav('ok'); expect(visits).toEqual(['paper']);
+});
+
+test('the centre follows the shelf. Only the engine shelves have a throttle', () => {
+  const { page, el, runs } = shop('vesper');
+  for (const [shelf,word] of [['gearbox','At the limit'],['rear','Straight ahead'],['plate','Right bend'],['suspension','Nose'],['bars','Peak lean'],['brakes','Snow'],['body','Drag']]) {
+    page.enter(shelf);
+    const graph = el.querySelector('.tune-plot')!;
+    expect(graph.textContent.toLowerCase()).toContain(word.toLowerCase());
+    expect(graph.querySelectorAll('.was').length).toBeGreaterThan(0);
+    expect(graph.querySelectorAll('.now').length).toBeGreaterThan(0);
+    expect(el.textContent).not.toContain('Run it');
+    expect(el.textContent).not.toContain('Rolling road');
+  }
+  page.enter('guard'); expect(el.querySelector('.tune-plot')).toBeNull();
+  expect(runs).toEqual([]);
+});
+
+test('a phone can open the diagram from the buttons and return to the car without buying', () => {
+  const { page, el, book, runs } = shop('pip',true);
+  page.enter('brakes'); expect(el.textContent).toContain('Diagram');
+  expect(el.querySelector('.tune-plot')).toBeNull();
+  page.nav('ok'); page.nav('right'); page.nav('ok');
+  expect(el.textContent).toContain('Tarmac'); expect(el.textContent).toContain('Back to car');
+  el.querySelector('.tune-run')!.click(); expect(el.querySelector('.tune-plot')).toBeNull();
+  expect(book.money).toBe(40000); expect(runs).toEqual([]);
 });
