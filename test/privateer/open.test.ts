@@ -4,6 +4,7 @@ import { fixture, gas, run } from '../sim/fixture.ts';
 import { readMotor } from '../../src/game/privateer.ts';
 import { offered } from '../../src/shared/privateer/specials.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
+import { gears } from '../../src/sim/instruments.ts';
 import { Motors } from '../../src/sim/motors.ts';
 import { bench, tuned } from '../../src/sim/workshop.ts';
 
@@ -141,4 +142,39 @@ test('changing the split turns the car more sharply under power in the same grav
   const normal = turn(0);
   expect(turn(-1)).toBeLessThan(.9 * normal);
   expect(turn(1)).toBeGreaterThan(1.1 * normal);
+});
+
+test('only the rear ratio changes, with drive still reaching the front tyres', () => {
+  const car = readMotor({ id: 'quickmarch' })!;
+  for (const parts of [{}, FULL]) {
+    const { t, spin, motor, c } = rollers({ ...car, parts });
+    const points = gears(t);
+    expect(points).toHaveLength(4);
+    const up = points[1]![0]! / 3.6;
+    spin(up - .15, .4);
+    const rpm = c.rpm, front = motor.torque(0, 0), rear = motor.torque(2, 0);
+    expect(c.gear).toBe(1);
+    spin(up + .04, .049);
+    expect(c.shifting).toBe(true);
+    expect(c.gear).toBe(2);
+    expect(c.rpm).toBeLessThan(.56 * rpm);
+    expect(c.rpm).toBeCloseTo(points[2]![1]! * (up + .04) / up, 1);
+    expect(motor.torque(0, 0) / front).toBeWithin(.97, 1.03);
+    expect(motor.torque(2, 0)).toBeLessThan(rear / 4);
+    spin(up * .92, .4);
+    expect(c.gear).toBe(2);
+    expect(motor.torque(2, 0)).toBeGreaterThan(rear / 2);
+    spin(up * .67, .4);
+    expect(c.gear).toBe(1);
+  }
+});
+
+test('a standing start borrows extra current briefly, a rolling start cannot', () => {
+  const car = readMotor({ id: 'quickmarch' })!;
+  const { spin } = rollers(car), normal = rollers(car).spin(8, .5);
+  spin(0, .2);
+  const launch = spin(8, .5);
+  expect(launch).toBeGreaterThan(1.17 * normal);
+  expect(spin(8, 1.5)).toBeCloseTo(launch, 2);
+  expect(spin(8, .8)).toBeCloseTo(normal, 2);
 });

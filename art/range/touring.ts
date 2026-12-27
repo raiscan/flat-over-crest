@@ -23,7 +23,7 @@ export interface Drawing {
   /** B pillar, second shut line if any, sill height, running gear. */
   jamb: number; back?: number; base: number; gap: number; spokes: number; vane?: number; dish?: number; floor?: number; narrow?: boolean;
   /** Crown of the bonnet, sweep of the corners, height of the bumper seam. */
-  rise: number; inset: number; seams: [number, number]; cladding?: boolean;
+  rise: number; arch?: number; inset: number; seams: [number, number]; cladding?: boolean;
   head: V; brake: V; pods: V[];
   plate: string; legend: string; spare?: V; step?: number; deck?: number; boxArch?: boolean; lip?: boolean;
   wing?: (p: Press, foot: V) => void;
@@ -61,7 +61,9 @@ export class Shell {
   tail(u: number, y: number, proud = .005) { return this.face(1, u, y, proud); }
   lid(u: number, v: number): V {
     const { screen, waist, rise, nose } = this.d, z = blend(this.front, screen, v);
-    return [u * this.rimWidth(z), waist(z) + (1 - u ** 4) * blend(rise, .041, v) + .018 * (1 - u * u) * sin(PI * v),
+    // The peaks over the wheels run out to zero at the bonnet seams, nose and scuttle.
+    const lift = this.d.arch ? this.d.arch * 6.75 * u ** 4 * (1 - u * u) * sin(PI * v) : 0;
+    return [u * this.rimWidth(z), waist(z) + lift + (1 - u ** 4) * blend(rise, .041, v) + .018 * (1 - u * u) * sin(PI * v),
       blend(nose + this.bend(u), screen - .113 * (1 - u ** 2), v)];
   }
   sides(p: Press, s: number) {
@@ -242,6 +244,7 @@ export class Shell {
       p.box(body, 'underbody', [0, waist(rear) - .12, (rear + this.rear) / 2], [1.351, .183, this.rear - rear]);
       const sill = deck(0, this.rear - .074);
       p.node('wing', sill);
+      if (d.wing) return d.wing(p, sill);
       p.box('wing', black, plus(sill, Y, .039), [1.435, .095, .136], .019, undefined, [X, [0, .91, .414], [0, -.414, .91]]);
       return;
     }

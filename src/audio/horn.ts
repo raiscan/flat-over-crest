@@ -82,6 +82,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** two notes one after the other, a motor each: both spin up a little, and then they hum together */
   twostep: { tune: [[0, 438.3, 0.15], [0.16, 658.4, 0.17]], chord: [438.3, 440.6, 658.4], flare: 1500, ring: 1.6, soft: 1.55, attack: 0.012, scoop: 0.8, least: 0.2, level: 0.094 },
   halfstep: { tune: [[0, 740, .07], [.09, 939, .094]], chord: [740, 939], flare: 2470, ring: 2.16, soft: 1.31, attack: .006, scoop: .993, least: .12, level: .111 },
+  quickmarch: { tune: [[0, 327, .091], [.124, 437, .13]], chord: [327, 437], flare: 2020, ring: 2.12, soft: 1.44, attack: .007, scoop: .976, least: .12, level: .113 },
   /** two tiny discs, very high: an insect with manners */
   midge: { tune: [[0, 1174.7, 0.05], [0.07, 1396.9, 0.08]], chord: [1174.7, 1396.9], flare: 3400, ring: 2.6, soft: 1.3, attack: 0.004, scoop: 1, least: 0.18, level: 0.112 },
   /** three trumpets like a ship that is late */

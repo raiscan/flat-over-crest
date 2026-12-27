@@ -59,6 +59,6 @@ In `open.ts` the axle belongs to the drawing. Pass both track widths, the size o
 
 The two number panels use the side charts even on a car with no doors. Their third number goes on a lid or a roof. The last strip on each side of the plan is for the detachable wings. Allow for the silencer and for the driver’s sleeve before choosing the centre of each roundel.
 
-## Two electric saloons
+## Two electric tourers
 
-The Sorak uses the touring shell with a step under the two tips of its rear wing. A car without a tailpipe leaves the silencer out as well. The electric panel reads power either side of zero, with green on the charging side. The number discs and stripes in `electric_paint.py` use the touring map. As with the estate, start with `bun art/range/dressrehearsal.ts --clay` and drop the flag for the final print.
+The Maypole's bonnet lifts over each wheel and the little lip on its separate boot follows the trailing edge. The Sorak uses the touring shell with a step under the two tips of its rear wing. A car without a tailpipe leaves the silencer out as well. The electric panel reads power either side of zero, with green on the charging side. The number discs and stripes in `electric_paint.py` use the touring map. As with the estate, start with `bun art/range/dressrehearsal.ts --clay` and drop the flag for the final print.

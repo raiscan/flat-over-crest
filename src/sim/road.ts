@@ -56,6 +56,7 @@ export const ROAD: Partial<Record<PrivateCar, Road>> = {
   cricket: { limit: 12500, engineBrake: 9, speeds: [31, 61, 82, 104, 128, 149, 166], torque: [10, 18, 26, 33, 40, 45, 47, 51, 55, 59, 62, 64, 58, 45], drag: .55 },
   knucklebone: { limit: 7000, speeds: [36, 48, 84, 119, 160, 201], torque: [25, 48, 86, 112, 116, 111, 100, 81], drag: .46, turbo: [.355, 1470, 3150, 7.1], engineBrake: 13 },
   halfstep: { limit: 9000, speeds: [22, 25, 36, 47, 58, 69, 80], torque: [57, 57, 57, 41.2, 29, 23, 19, 16.2, 14, 12.2], drag: .459 },
+  quickmarch: { limit: 16000, speeds: [49, 64, 103, 145, 184, 226, 260], torque: [1050, 1050, 1050, 1050, 1050, 1050, 890, 743, 636, 551, 482, 420, 361, 313, 269, 228, 190, 148], drag: .316 },
   hedgefund: { limit: 7600, speeds: [44, 67, 97, 128, 159, 194, 229], torque: [67, 138, 211, 249, 277, 300, 275, 238.7, 193], drag: .659, engineBrake: 33 },
   turnip: { limit: 7500, engineBrake: 11, speeds: [29, 35, 57, 84, 114, 143], torque: [20, 34, 51, 63, 70, 69, 62, 53, 39], drag: .63, turbo: [.28, 1800, 3500, 5] },
   ladybird: { limit: 4600, speeds: [31, 35, 65, 101, 142], torque: [55, 82, 102, 103, 88, 53], drag: .55 },
