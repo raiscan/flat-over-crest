@@ -30,6 +30,21 @@ describe('the opening', () => {
     expect(marks.find(m => m.kind === 'lighthouse')?.at).toBe(32.25);
   });
 
+  test('the big sounds land on their beats with the source in shot and in focus', () => {
+    const flight = new Flight(), marks = cues();
+    for (const [at, kind] of [[1.5,'switch'],[32.25,'lighthouse'],[34.5,'splash'],[40.5,'slam'],[46.5,'bell'],
+      [55.5,'door'],[56.25,'splash'],[62.25,'bell'],[65.25,'bell'],[82.5,'slam'],[91.5,'sheep'],[94.5,'switch']] as const) {
+      const m = marks.find(m => m.at === at && m.kind === kind)!;
+      expect(m).toBeDefined();
+      const { eye, up, back, fov, focus } = flight.at(at);
+      const along = (v: Vec3) => m.pos.reduce((s,p,i) => s + (p*SCALE - eye[i])*v[i],0);
+      const depth = -along(back);
+      expect(Math.abs(m.x)).toBeLessThan(.3);
+      expect(Math.abs(along(up))).toBeLessThan(.7 * depth * Math.tan(fov/2));
+      expect(Math.abs(depth/focus-1)).toBeLessThan(.17);
+    }
+  });
+
   test('seeking in either direction gives the same poses, including the previous picture', () => {
     for (const small of [true,false]) for (const [land, group] of programme()) {
       const { motion } = buildWorks(group, small);
