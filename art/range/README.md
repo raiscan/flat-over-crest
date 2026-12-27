@@ -41,6 +41,8 @@ With a short rear overhang, check the view from low down behind the car. Set `fl
 
 Use `narrow` on small cars with the tracks close together. It draws the floor and the axle ends from the track and tyre width and puts the mirrors at the shoulder. Leave it off for the wider cars.
 
+For a fastback, `lip` leaves off the roof wing. Draw the lower one in `finish`. `boxArch` carries the squarer curve of the opening through the sheet steel, the flare and the dark lining together.
+
 ## Open cars
 
 Run `bun art/range/knucklebone.ts --clay` for the grey body and again without the flag for the print. The enamel uses ImageMagick to draw the dealer’s own path. Take the shelf picture after the second pass.
