@@ -264,6 +264,25 @@ else:
         lettering(plan(-1.86, 0), 'KITAMI', 156, ivory, italic, Image.Transpose.ROTATE_270, 10, spruce)
         lettering(plan(1.435, 0), 'TREELINE', 125, ivory, italic, Image.Transpose.ROTATE_90, 8, spruce)
 
+    if car['id'] == 'boxroom':
+        slate = '#182b45'
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            route = [(-2.31, .489), (.474, .489), (.812, .844), (2.526, .844)]
+            ribbon(door, route, .179, 1)
+            ribbon(door, [(z, y + .06) for z, y in route], .039, 2)
+            ribbon(door, [(z, y - .193) for z, y in route], .018, 1)
+            roundel('door_' + name, door(-.351, .535), .189 * .208, .18 * .208)
+            lettering(door(.494, .586), 'Norrbo', 109, slate, bold, rim=4)
+            lettering(door(.456, .431), 'S K I   C L U B', 31, ivory)
+            lettering(door(1.93, .731), 'BLIZZARD', 59, ivory, italic, rim=3, outside=slate)
+            lettering(door(-1.986, .596), '2.3', 85, slate, bold, rim=2)
+            for x, w, ink in [(.621, .182, 1), (.424, .041, 2)]:
+                ribbon(lambda z, y: plan(z, y * side), [(-2.297, x), (2.51, x)], w, ink)
+        roundel('roof', plan(.433, 0), .189 * .324, .196 * .324, -1.570796)
+        lettering(plan(-1.682, 0), 'NORRBO', 147, slate, bold, Image.Transpose.ROTATE_270)
+        lettering(plan(-1.844, 0), 'T U R B O', 69, slate, italic, Image.Transpose.ROTATE_270)
+        lettering(plan(2.039, 0), 'BOXROOM', 113, slate, bold, Image.Transpose.ROTATE_90)
+
 mask.save(here / 'livery_mask.png', bits=2, optimize=True)
 printwork.save(here / 'livery_decals.webp', lossless=True, method=4)
 (here / 'number.json').write_text(json.dumps(numbers, indent=1))

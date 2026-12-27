@@ -4,12 +4,12 @@ import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { cross, deal, measure, onPlate, type Body, type Spot } from '../../src/gfx/wrap.ts';
 import { HERO, OUTLINE, SCATTERED, apart, isScattered, tones, type RGB, type Tone } from '../../src/shared/stickers.ts';
 
-const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'trophee', 'dorata', 'fubuki', 'treeline', 'oni', 'bock', 'blur', 'passe', 'curvy', 'chaperone'];
+const DIR = `${import.meta.dir}/../../assets/car/`, HERE: CarId[] = ['vesper', 'tarn', 'trophee', 'dorata', 'fubuki', 'treeline', 'oni', 'bock', 'blur', 'passe', 'curvy', 'boxroom', 'chaperone'];
 type Plate = { name: string; u: number; v: number; width: number; height: number; angle: number };
 /** the panel is a good deal wider than the digits, less so round the large ones on the roof. On the car the print shows how far it goes; here nobody reads it */
 const onPanel = (plates: Plate[], u: number, v: number, rim = 0) => plates.some(q => onPlate([q], u, v, (q.width > 0.07 ? 1.35 : 1.9) - rim));
 /** some tools count v from the bottom. On the car the print shows which do; these count from the top */
-const FROM_TOP: CarId[] = ['tarn', 'dorata', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'treeline', 'chaperone'];
+const FROM_TOP: CarId[] = ['tarn', 'dorata', 'midge', 'gale', 'peregrine', 'blur', 'passe', 'curvy', 'boxroom', 'treeline', 'chaperone'];
 async function car(id: CarId) {
   const nodes: Node[] = parseGLB(await Bun.file(`${DIR}${id}/car_lod2.glb`).arrayBuffer()); for (const n of nodes) n.name = n.name.replace(/\.\d{3}$/, '');
   const plates = (await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[]).map(q => FROM_TOP.includes(id) ? q : { ...q, v: 1 - q.v, angle: -q.angle }); return { nodes, plates, taken: (u: number, v: number) => onPanel(plates, u, v) ? 2 : 0 };
@@ -77,8 +77,8 @@ test('three colours that are alike still make a pattern one can see', () => {
 
 /** The number has to be visible even over the rubbing strips. Shoot through the paint from the side.
  * First find its height and station from the chart, then the outside trim at that height and station. */
-const atTriangle = (a: Float32Array, stride: number, i: number, j: number, k: number, x: number, y: number) => {
-  const start = (t: number) => t * stride + stride - 2;
+const atTriangle = (a: Float32Array, stride: number, i: number, j: number, k: number, x: number, y: number, plane = stride - 2) => {
+  const start = (t: number) => t * stride + plane;
   const u = start(i), v = start(j), w = start(k);
   const bx = a[v] - a[u], by = a[v + 1] - a[u + 1], cx = a[w] - a[u], cy = a[w + 1] - a[u + 1];
   const det = bx * cy - by * cx;
@@ -87,7 +87,7 @@ const atTriangle = (a: Float32Array, stride: number, i: number, j: number, k: nu
   if (b >= 0 && c >= 0 && b + c <= 1) return (p: Float32Array, axis: number) => (1 - b - c) * p[3 * i + axis] + b * p[3 * j + axis] + c * p[3 * k + axis];
 };
 
-for (const id of ['chaperone', 'blur', 'passe', 'curvy', 'treeline'] as const) test(`${id}: both door numbers clear the trim at every distance`, async () => {
+for (const id of ['chaperone', 'blur', 'passe', 'curvy', 'boxroom', 'treeline'] as const) test(`${id}: both door numbers clear the trim at every distance`, async () => {
   const plates = await Bun.file(`${DIR}${id}/tex/number.json`).json() as Plate[];
   for (const file of ['car', 'car_lod1', 'car_lod2']) {
     const nodes = parseGLB(await Bun.file(`${DIR}${id}/${file}.glb`).arrayBuffer());
@@ -109,6 +109,25 @@ for (const id of ['chaperone', 'blur', 'passe', 'curvy', 'treeline'] as const) t
           hit = true; break;
         }
         expect(hit).toBe(true);
+      }
+    }
+  }
+});
+
+for (const id of ['treeline', 'boxroom'] as const) test(`${id}: the extra lights leave the registration legible`, async () => {
+  for (const file of ['car', 'car_lod1', 'car_lod2']) {
+    const nodes = parseGLB(await Bun.file(DIR + id + '/' + file + '.glb').arrayBuffer());
+    const bumper = nodes.find(n => n.name === 'bumper_F')!, plate = bumper.parts.find(p => p.material === 'plate')!;
+    const lamps = nodes.find(n => n.name === 'lamp_pod')!;
+    const edge = (i: number) => plate.position.filter((_, k) => k % 3 === i);
+    const mid = (i: number) => bumper.translation[i] + (Math.min(...edge(i)) + Math.max(...edge(i))) / 2 - lamps.translation[i];
+    const x = mid(0), y = mid(1), z = mid(2);
+    // Look straight at the letters, over the full width used by the painter.
+    for (const part of lamps.parts) {
+      const { index, position } = part;
+      for (let t = 0; t < index.length; t += 3) for (const row of [-.024, 0, .024]) for (let i = -8; i <= 8; i++) {
+        const hit = atTriangle(position, 3, index[t], index[t + 1], index[t + 2], x + i * .02, y + row, 0);
+        if (hit) expect(hit(position, 2), file).toBeGreaterThan(z);
       }
     }
   }

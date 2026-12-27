@@ -705,6 +705,26 @@ const changes: Record<CarId, Changes> = {
       drive: { launch: 3500, speeds: [42, 60, 94, 134, 190], torque: [90, 150, 240, 318, 340, 326, 284, 170], turboShare: .5, boostStart: 2200, boostFull: 3500, spool: 2.6, flywheel: .12 },
     },
   },
+  // Overdrive on fourth. The long, soft tail gives warning before the back steps out.
+  boxroom: {
+    chassis: {
+      mass: 1340, front: .536, cg: .502, belly: .183, yawInertia: 2180, pitchInertia: 2010, rollInertia: 667,
+      spring: 33500, compression: 2800, rebound: 4070, antiRollFront: 9050, antiRollRear: 7460, droop: .141, bump: .125,
+      bumpRate: 164000, highSpeed: 2, fastCompression: 11100, peakLoad: 52000, drag: .556, downforce: .194,
+    },
+    drive: {
+      idle: 1020, launch: 4010, resume: 6650, shiftUp: 6410, shiftDown: 3520, shiftTime: .17,
+      speeds: [47, 64, 101, 141, 177, 211], torque: [88, 152, 248, 344, 379, 372, 322, 238],
+      turboShare: .424, boostStart: 1960, boostFull: 3290, spool: 3.81, engineBrake: 51, blip: 5000,
+      rearShare: 1, centreLock: 0, axleLock: 16, inertia: 2.79, brake: 18100, frontBias: .595, handbrake: 11600,
+    },
+    tyres: { traction: 1.09, frontGrip: 1.032, rearGrip: 1.043 },
+    steering: { rate: 3.44, lock: .613 }, driver: { throttleGain: .408, braking: .581, brakePreview: .356 },
+    real: {
+      chassis: { front: .541 }, tyres: { loadSensitivity: .18, frontGrip: 1.033, rearGrip: 1.034 },
+      drive: { torque: [81, 144, 221, 331, 352, 348, 305, 229], flywheel: .165 },
+    },
+  },
   // Hardly there at all. It is thrown out of every bend and hops over whatever lies in it.
   cricket: {
     chassis: {
