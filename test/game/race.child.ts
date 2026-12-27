@@ -6,7 +6,7 @@ import { limitOf } from '../../src/contracts.ts';
 import { REAL_SILVER } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { testStage } from '../../src/game/teststage.ts';
-import { createGround, STAGES } from '../../src/stage/index.ts';
+import { createGround, generateStage, stageById, STAGES } from '../../src/stage/index.ts';
 
 // A race against the computer in the real game class, without a picture or a sound. race.test.ts runs this in a process of its own.
 const g = globalThis as any, anything: any = new Proxy(() => {}, { get: (_, k) => k === 'then' || k === Symbol.toPrimitive ? undefined : anything, apply: () => anything, set: () => true });
@@ -17,15 +17,15 @@ let frame: (t: number) => void = () => {}, now = 0;
 g.requestAnimationFrame = (f: (t: number) => void) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); return 0; };
 g.fetch = () => new Promise(() => {}); console.warn = () => {}; const said: string[] = []; console.error = (...a: unknown[]) => { said.push(a.map(String).join(' ')); };
 
-let page: any, results: any = null, info: any = null, hud: any = null; const rivals: (string | null)[] = [], shown: string[] = [], toasts: string[] = [], heard: string[] = []; /** what the sound gets with every picture */ let ear: ((f: AudioFrame) => void) | null = null;
-mock.module('../../src/ui/index.ts', () => ({ createUI: (_: unknown, on: any) => { page = on; return new Proxy({ ready: Promise.resolve(), typing: false, get screen() { return shown.at(-1); }, go: (s: string, d: any) => { shown.push(s); if (s === 'results') results = d; on.screenChanged(s); }, stageReady: (i: any) => { info = i; }, hud: (h: any) => { hud = { ...h }; }, toast: (t: string) => { toasts.push(t); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }); } }));
+let page: any, results: any = null, info: any = null, hud: any = null; const rivals: (string | null)[] = [], shown: string[] = [], toasts: string[] = [], heard: string[] = []; /** what the sound gets with every picture */ let ear: ((f: AudioFrame) => void) | null = null; /** what the page does with a button of the controller */ let nav: ((way: string) => void) | null = null;
+mock.module('../../src/ui/index.ts', () => ({ createUI: (_: unknown, on: any) => { page = on; return new Proxy({ ready: Promise.resolve(), typing: false, get screen() { return shown.at(-1); }, go: (s: string, d: any) => { shown.push(s); if (s === 'results') results = d; on.screenChanged(s); }, stageReady: (i: any) => { info = i; }, hud: (h: any) => { hud = { ...h }; }, nav: (way: string) => { nav?.(way); }, toast: (t: string) => { toasts.push(t); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }); } }));
 mock.module('../../src/audio/index.ts', () => ({ createAudio: () => new Proxy({ prepare: async () => {}, unlock: async () => {}, speak: (clips: string[]) => { heard.push(clips.join(' ')); }, update: (_: number, f: any) => { ear?.(f); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 /** the last pictures: where the two cars were */
 let other: RivalFrame | null = null, here = true, close = Infinity;
-mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, garage: () => false,
+mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, rivals: async (looks: unknown[]) => looks.map(() => true), get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, garage: () => false,
   frame: (scene: any) => { other = scene.rival; if (other && scene.car) close = Math.min(close, Math.hypot(other.car.pos[0] - scene.car.pos[0], other.car.pos[2] - scene.car.pos[2])); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 const base = testStage(); base.notes = []; base.splits = [300];
-(Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
+(Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = spec.id === 'soggy-1' ? await generateStage(spec) : { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
 
 const glen = STAGES[0]!, pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 1000 / 60); }, until = (phase: string, most = 60 * 200) => { for (let i = 0; i < most && g.game.state.phase !== phase; i++) pictures(1); expect(g.game.state.phase).toBe(phase); };
 const start = async (against?: string) => { page.startStage(glen, { ghost: false, against }); await rest(60); expect(shown.at(-1)).toBe('drive'); };
@@ -82,3 +82,13 @@ test('real cars: both drive one, the time is kept beside the old one, and nobody
   until('finished'); expect(results.record).toBe(true); { const { gold, silver, bronze } = info.preview.medals; expect(results.medals).toEqual({ gold, silver: Math.min(silver, gold * REAL_SILVER), bronze }); } expect(results.previousBest).toBeNull(); expect(stored()['glen-1']).toEqual(before); expect(stored()['glen-1.real'].best).toBe(results.time); expect(page.record('glen-1').best).toBe(before.best); g.game.settings({ real: true }); expect(page.record('glen-1').best).toBe(results.time);
   page.career.enter(); g.game.settings({ real: true }); page.career.start(page.career.next); await rest(60); g.game.drive('bot'); until('running'); expect(hud.rpmRedline).toBe(limitOf(g.game.settings({}).car) - 600); page.quit(); await rest(); page.career.leave(); g.game.settings({ real: false });
 });
+
+test('from the heat to the final, and into the heat again, with a controller: its buttons come in the middle of a picture, and the sound never gets half a field', async () => {
+  page.quit(); await rest(); const pad = { id: 'Xbox', index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }; Object.defineProperty(g.navigator, 'getGamepads', { value: () => [pad], configurable: true });
+  let headless = 0, full = 0; ear = f => { const n = f.others?.length ?? 0; if (n && !f.rival) headless++; if (n === 3 && f.rival) full++; };
+  const press = async (what: () => void) => { nav = way => { if (way === 'ok') { nav = null; what(); } }; pictures(2); pad.buttons[0] = { pressed: true, value: 1 }; pictures(1); expect(nav).toBeNull(); pad.buttons[0] = { pressed: false, value: 0 }; pictures(1); for (let i = 0; i < 100 && shown.at(-1) !== 'drive'; i++) await rest(20); expect(shown.at(-1)).toBe('drive'); };
+  const home = () => { pictures(30); g.game.skipCountdown(); pictures(240); g.game.finish(); expect(shown.at(-1)).toBe('results'); pictures(30); };
+  page.startStage(stageById('soggy-1')!, { ghost: false, cross: { heat: true, grid: 5 } }); for (let i = 0; i < 1000 && shown.at(-1) !== 'drive'; i++) await rest(20); expect(shown.at(-1)).toBe('drive'); home(); expect(results.standing.heat).toBe(true);
+  await press(page.retry); home(); expect(results.standing.heat).toBe(true); await press(page.final); home(); expect(results.standing.heat).toBe(false);
+  ear = null; Object.defineProperty(g.navigator, 'getGamepads', { value: () => [], configurable: true }); page.quit(); await rest(); expect(full).toBeGreaterThan(300); expect(headless).toBe(0); expect(g.game.state.error).toBeFalsy();
+}, 60000);
