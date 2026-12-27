@@ -17,7 +17,7 @@ export class Sample {
   show(settings: Settings, installed?: RaceInfo['dials']) {
     this.hide();
     const id = installed?.car ?? settings.car, spec = CAR_SPEC[id], face = chosen(id, settings.instruments);
-    const t = tuningFor(id, settings.cars[id].fit, settings.real), d = t.drive;
+    const t = tuningFor(id, settings.cars[id]?.fit, settings.real), d = t.drive;
     const scale = t.electric ? powerScale(installed?.out ?? kilowatts(t), installed?.back ?? t.electric.chargePower / 1000) :
       revScale(installed?.high ?? topOf(d.limit), installed?.red ?? d.limit - 600);
     const instruments = new Instruments({ face, scale, mph: settings.units === 'mph', night: !!installed?.night,

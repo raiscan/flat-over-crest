@@ -67,8 +67,9 @@ test('every car has an age, a working gear display and room on the dial beyond i
 test('the trip keeps turning on the way back and the distance returns to the previous split', () => {
   const { hud, see } = panel(), el = hud.el as unknown as El;
   hud.setUnits('kmh');
-  hud.begin({ spec: STAGES[0], notes: [], ghost: false, record: null,
-    preview: { length: 1000, xz: new Float32Array(6), y: new Float32Array([0, 1, 0]), surfaces: [], medals: { gold: 30, silver: 50, bronze: 80 }, splits: [300, 700] } });
+  const run = { spec: STAGES[0], notes: [], ghost: false, record: null,
+    preview: { length: 1000, xz: new Float32Array(6), y: new Float32Array([0, 1, 0]), surfaces: [], medals: { gold: 30, silver: 50, bronze: 80 }, splits: [300, 700] } };
+  hud.begin({ ...run, dials: { car: 'vesper', top: 200, high: 8000, red: 6400, night: false, out: 0, back: 0, blown: true, odometer: 123456 } });
   see({ s: 280, trip: 340 });
   expect(el.querySelector('.next')!.textContent).toBe('Trip 0.34 kmSplit 1 · 20 m');
   see({ s: 300, trip: 360 });
@@ -78,6 +79,9 @@ test('the trip keeps turning on the way back and the distance returns to the pre
   hud.setUnits('mph');
   see({ s: 900, trip: 1080 });
   expect(el.querySelector('.next')!.textContent).toBe('Trip 0.67 miFinish · 110 yd');
+  hud.begin(run);
+  expect(see({}).textContent).toContain('TRIP');
+  expect(el.querySelector('.next')!.textContent).toBe('Finish · 110 yd');
 });
 
 test('a brief intervention lights a lamp, an enabled aid on its own does not', () => {
@@ -109,7 +113,7 @@ test('all four rivals remain visible on a circuit even if they are level', () =>
   others[0].car.s = 450;
   see({ s: 300 });
   expect(dots[0].style.transform).not.toBe(first);
-  expect(el.querySelector('.next')!.textContent).toContain('Line');
+  expect(el.querySelector('.next')!.textContent).toStartWith('Line');
   hud.begin(info);
   expect(dots.every(dot => dot.hidden)).toBe(true);
 });

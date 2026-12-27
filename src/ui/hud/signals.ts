@@ -12,6 +12,14 @@ export const SIGNAL_CSS = css`
 .foc-boost { width: 172u; gap: 9u; font: 600 19u/1 'FOC Cond', sans-serif; letter-spacing: .07em; }
 .foc-boost .boost-band { width: 90u; height: 16u; background: #383b3d; mask-image: repeating-linear-gradient(90deg, black 0, black 7u, transparent 7u, transparent 9u); }
 .foc-boost i { display: block; height: 100%; background: var(--sig); transform-origin: left; }
+.foc-signals:is([data-face=chrome], [data-face=farm]) .foc-boost { background: #fff4d6; color: #241d15; border: 3u solid #887952; border-radius: 20u; }
+.foc-signals:is([data-face=chrome], [data-face=farm]) .boost-band { background: #c3bba4; mask-image: none; }
+.foc-signals:is([data-face=chrome], [data-face=farm]) i { background: #ad281a; }
+.foc-signals[data-face=digital] .foc-boost { background: #03110e; color: #ffab36; }
+.foc-signals[data-face=digital] i { background: #76ffbd; }
+.foc-signals[data-face=square] i { background: #ff7e23; }
+.foc-signals[data-face=sport] i { background: #ff5942; }
+.foc-signals[data-face=screen] i { background: #67dcec; }
 .foc-hud.cabin .foc-signals { bottom: 197u; }
 .foc.touching .foc-hud .foc-signals { right: auto; bottom: auto; top: 318u; left: 0; transform-origin: top left; transform: scale(.8); flex-direction: row; }
 .foc.compact .foc-signals { transform: scale(.9); transform-origin: right bottom; }

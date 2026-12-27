@@ -22,6 +22,10 @@ export const MAP_CSS = css`
 .foc-nav.portable .remark { font-size: 23u; }
 .foc-nav.portable .map { background: #e5d8b2; }
 .foc-nav.portable .head b, .foc-nav.portable .head svg { color: white; }
+/** At the start the car beside you is exactly where the map would be. */
+.foc:not(.touching) .foc-nav.small-lap { transform: scale(.72); transform-origin: bottom left; background: #101e2dbd; }
+.foc:not(.touching) .foc-nav.small-lap .map { background: transparent; }
+.foc:not(.touching) .foc-nav.portable.small-lap { background: #163861bb; }
 .foc-hud.guided .foc-hint { left: 424u; }
 .foc.compact .foc-nav { transform: scale(.8); transform-origin: bottom left; }
 .foc.compact .guided .foc-hint { left: 340u; }

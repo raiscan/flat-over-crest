@@ -65,6 +65,7 @@ export const MENUS_CSS = css`
 
 /* ---------- options, random, garage */
 .foc-options.driving .foc-row { height: 55u; }
+.foc-screen.is-in.foc-options.driving .foc-note { color: var(--ink); text-shadow: 0 1u 5u #000; animation-delay: 60ms; }
 .foc-options .sample { position: absolute; left: 1010u; top: 320u; width: 620u; pointer-events: none; }
 .foc-options .sample .foc-face { height: 315u; }
 .foc-options .sample .foc-label { text-align: center; font-size: 25u; color: var(--ink); margin-top: 16u; text-shadow: 0 2u 6u black; }

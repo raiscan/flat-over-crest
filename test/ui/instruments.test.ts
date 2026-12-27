@@ -3,6 +3,7 @@ import { close, open, type El } from './page.ts';
 import { INSTRUMENTS, type Settings } from '../../src/contracts.ts';
 import { Records } from '../../src/game/records.ts';
 import type { Ctx } from '../../src/ui/core.ts';
+import { Sample } from '../../src/ui/hud/sample.ts';
 import { Instruments } from '../../src/ui/hud/face.ts';
 import { revScale } from '../../src/ui/hud/scales.ts';
 import { OptionsScreen } from '../../src/ui/menus.ts';
@@ -50,4 +51,12 @@ test('a five-place counter carries through every drum, the newer clock has anoth
     clock.show(10, 1, 1400, false, .02, 100000);
     expect(read()).toBe(face === 'chrome' ? '000000' : '1000000');
   }
+});
+
+test('a pause can show the fitted engine of a dealer car absent from the normal garage', () => {
+  const sample = new Sample(), el = sample.el as unknown as El, settings = new Records(() => localStorage).settings();
+  sample.show({ ...settings, instruments: 'plain' }, { car: 'chaperone', top: 179, high: 9000, red: 7580, night: true, out: 0, back: 0, blown: false });
+  expect(el.querySelector('.foc-label')!.textContent).toContain('Chaperone');
+  expect(el.querySelector('.plain')!.textContent).toStartWith('0123456789');
+  sample.hide();
 });

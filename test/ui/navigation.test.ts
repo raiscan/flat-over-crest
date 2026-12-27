@@ -73,3 +73,15 @@ test('changing satnav or units in a pause updates the first bend without changin
   expect(el.querySelector('.foc-nav')).toBeNull();
   expect(el.querySelector('.works')).not.toBeNull();
 });
+
+test('the automatic screen leaves room to see the car alongside, Always keeps the larger map', () => {
+  const { stage } = fixture(), { road, spec } = stage;
+  const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { sound() {}, resetCar() {} } } as unknown as Ctx);
+  const el = hud.el as unknown as El;
+  hud.choose({ ...DEFAULTS, car: 'cricket' });
+  hud.begin({ spec, roads: { road, once: road }, notes: [], ghost: false, record: null, preview: makePreview(road) });
+  expect(el.querySelector('.small-lap')).not.toBeNull();
+  hud.choose({ ...DEFAULTS, car: 'cricket', satnav: 'always' });
+  expect(el.querySelector('.small-lap')).toBeNull();
+  expect(el.querySelector('.foc-nav')).not.toBeNull();
+});

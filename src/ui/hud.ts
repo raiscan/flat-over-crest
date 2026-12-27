@@ -132,6 +132,11 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc.compact .foc-notes { transform: scale(.74); }
 .foc.compact .foc-clock, .foc.compact .foc-split, .foc.compact .foc-pen { transform-origin: 0 0; }
 .foc.compact .foc-prog { width: 300u; }
+.foc.compact .foc-prog .next { font-size: 20u; }
+.foc.compact:not(.touching) .foc-fan { transform: scale(.78); transform-origin: right bottom; }
+.foc.compact .foc-msg { left: calc(50% - 64u); padding: 9u 17u; gap: 12u; font-size: 32u; }
+.foc.compact .foc-msg.reset { font-size: 25u; }
+.foc.compact .foc-msg.reset .more { display: none; }
 /* ---- touch: thumbs own the bottom corners, so speed and gear move up under the clock */
 .foc.touching .foc-hud .foc-dash { left: 0; right: auto; bottom: auto; top: 132u; transform: scale(.755); transform-origin: 0 0; }
 .foc.touching .foc-fan { left: 364u; right: auto; bottom: auto; top: 132u; transform: scale(.875); transform-origin: 0 0; }
@@ -140,12 +145,19 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc.touching .foc-hint { display: none; }
 .foc.touching .foc-msg { top: 46%; }
 .foc.touching .foc-msg.reset { top: 58%; }
-.foc.compact.touching .foc-split, .foc.compact.touching .foc-pen { transform: scale(.79); transform-origin: top left; }
-.foc.compact.touching .foc-split { top: 358u; }
-.foc.compact.touching .foc-pen { top: 410u; }
-.foc.compact.touching .foc-fan { top: 315u; left: 364u; transform: scale(.66); }
-.foc.compact .foc-msg.reset { font-size: 24u; }
-.foc.compact .foc-prog .next { font-size: 20u; }
+/* Between the wheel and the co-driver there is room for one line of times, even with both cards showing. */
+.foc.compact.touching .foc-hud .foc-dash { top: 126u; transform: scale(.71); }
+.foc.compact.touching .foc-hud .foc-signals { top: 297u; transform: scale(.73); }
+.foc.compact.touching .foc-split, .foc.compact.touching .foc-pen { top: 337u; height: 44u; padding: 0 12u; width: 280u; }
+.foc.compact.touching .foc-pen { left: 288u; width: 223u; }
+.foc.compact.touching :is(.foc-split, .foc-pen) .d { font-size: 34u; }
+.foc.compact.touching :is(.foc-split, .foc-pen) .foc-label { font-size: 18u; }
+.foc.compact.touching .foc-fan { top: 132u; left: 354u; width: 76u; height: 117u; transform: none; }
+.foc.compact.touching .foc-fan .blades { left: 8u; top: 5u; width: 60u; height: 60u; }
+.foc.compact.touching .foc-fan b { top: 66u; left: 0; width: 100%; font-size: 33u; text-align: center; }
+.foc.compact.touching .foc-fan .steps { left: 8u; right: 8u; bottom: 7u; height: 7u; }
+.foc.compact.touching .foc-msg { top: 209u; left: calc(50% - 90u); }
+.foc.compact.touching .foc-msg.reset { top: 278u; }
 `;
 
 const DIGIT = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
@@ -280,8 +292,8 @@ export class Hud {
     clear(this.reset); clear(this.hint);
     const pad = this.ctx.device === 'gamepad', touch = this.ctx.device === 'touch';
     this.fanKey.textContent = pad ? 'L3' : 'L'; this.fanKey.style.display = touch || pad && this.ctx.signs === 'plain' ? 'none' : '';
-    const word = (t: string) => h('span', '', t);
-    for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road')]) this.reset.appendChild(part);
+    const word = (t: string, cls = '') => h('span', cls, t);
+    for (const part of touch ? [word('Stuck? Tap'), icon('reset')] : [word('Stuck? Press'), pad ? padKey(this.ctx.signs, 'road') : h('span', 'foc-key', 'R'), word('to go back on the road', 'more')]) this.reset.appendChild(part);
     this.hint.appendChild(icon('camera'));
     if (!touch) this.hint.appendChild(pad ? keyGlyph(this.ctx, 'up') : h('span', 'foc-key', 'P'));
     this.hint.appendChild(document.createTextNode('Photo'));
@@ -307,6 +319,7 @@ export class Hud {
     this.map = undefined; clear(this.mount);
     if (kind !== 'off' && this.roads) {
       this.map = new Navigation(this.roads, this.silver, kind === 'portable', this.low);
+      toggle(this.map.el, 'small-lap', !!this.roads.once && this.satnav === 'car');
       this.mount.append(this.map.el);
     }
     toggle(this.el, 'guided', !!this.map);
@@ -316,7 +329,7 @@ export class Hud {
     const d = this.dials, id = d?.car ?? this.car, spec = CAR_SPEC[id] ?? CAR_SPEC.vesper;
     const scale = spec.electric ? powerScale(d?.out ?? 350, d?.back ?? 180) : revScale(d?.high || max || topOf(spec.limit), d?.red || red || spec.limit - 600);
     const face = new Instruments({ face: chosen(id, this.choice), scale, mph: this.units === 'mph', top: d?.top ?? 220, night: !!d?.night, counter: d?.odometer !== undefined ? 'ODO' : id === 'bull' ? 'HOURS' : 'TRIP' });
-    this.dash.replaceChildren(face.el);
+    this.dash.replaceChildren(face.el); this.signals.el.dataset.face = face.spec.face;
     return this.face = face;
   }
 
@@ -324,6 +337,7 @@ export class Hud {
   begin(info: RaceInfo): void {
     this.dials = info.dials; this.fit(); this.signals.begin(!!info.dials?.blown);
     this.roads = info.roads; this.silver = info.preview.medals.silver; this.navigate();
+    this.tripText.data = '';
     this.splits = info.preview.splits; this.lTrip = this.lNext = this.lAt = -1;
     toggle(this.strip, 'lap', !!info.roads?.once);
     for (const dot of this.dots) dot.hidden = true;
@@ -435,8 +449,11 @@ export class Hud {
       }
     }
 
-    const mph = this.units === 'mph', trip = Math.floor((f.trip ?? Math.max(0, f.s)) / (mph ? MILE : 1000) * 100);
-    if (trip !== this.lTrip) { this.lTrip = trip; this.tripText.data = 'Trip ' + (trip / 100).toFixed(2) + (mph ? ' mi' : ' km'); }
+    const mph = this.units === 'mph';
+    if (face.spec.counter === 'ODO') {
+      const trip = Math.floor((f.trip ?? Math.max(0, f.s)) / (mph ? MILE : 1000) * 100);
+      if (trip !== this.lTrip) { this.lTrip = trip; this.tripText.data = 'Trip ' + (trip / 100).toFixed(2) + (mph ? ' mi' : ' km'); }
+    }
     let at = 0;
     while (at < this.splits.length && f.s >= this.splits[at]) at++;
     const to = Math.max(0, Math.ceil(((this.splits[at] ?? this.length) - f.s) / (mph ? 9.144 : 10)));
