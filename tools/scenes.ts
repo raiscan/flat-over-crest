@@ -1,14 +1,14 @@
 /**
  * Many photographs in one go, from a list. Usage:
  *   bun tools/scenes.ts plan.json [--only id,id] [--sheet shots/scenes/a.jpg] [--cols 3] [--size 2880x1620] [--small]
- * The plan is a list of { stage, car?, metal?, at, view: [angle, up, metres, higher?, tilt?], focal?, aperture?, place?: [x, y], warm?, out, webp? }.
+ * The plan is a list of { stage, car?, metal?, livery?: { primary, secondary, accent, number?, wrap? }, at, view: [angle, up, metres, higher?, tilt?], focal?, aperture?, place?: [x, y], warm?, out, webp? }.
  * `at` below 1 = share of the stage, otherwise metres. The photo camera always looks at the car; `place` says where in the finished 16:9 picture
  * the car should stand (0..1, default the middle): the picture is drawn larger and cut. `at` may also name a thing beside the road, "cabin", "barn:1",
  * "crowd:2": the car stops next to it and the camera stands on the other side of the road. Pictures of one stage should follow each other: it loads once.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { CARS } from '../src/contracts.ts';
+import { CARS, WRAPS } from '../src/contracts.ts';
 import { launch, openPage, until } from './browser.ts';
 interface Scene { stage: string; car?: string; metal?: number; livery?: object; at: number | string; view: number[]; focal?: number; aperture?: number; exposure?: number; place?: [number, number]; warm?: number; /** seconds on the horn, just before the picture */ horn?: number; /** metres before the thing named by `at` */ ahead?: number; /** run before the picture; w is the world */ js?: string; out: string; webp?: string }
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, only = opt('only', '').split(',').filter(Boolean), small = args.includes('--small');
@@ -16,17 +16,17 @@ const [w, h] = opt('size', small ? '1440x810' : '2880x1620').split('x').map(Numb
 const browser = await launch(['--disable-background-timer-throttling']), done: string[] = []; let failed = false;
 try {
   const page = await openPage(browser, 'about:blank', w, h, false); page.on('pageerror', e => { failed = true; console.error(String(e)); });
-  await page.addInitScript((cars: readonly string[]) => {
+  await page.addInitScript(([cars, wraps]: readonly (readonly string[])[]) => {
     if (!location.host) return; navigator.getGamepads = () => []; const real = window.requestAnimationFrame.bind(window), queue: FrameRequestCallback[] = [], hold = { on: false, now: 0 };
     window.requestAnimationFrame = cb => hold.on ? queue.push(cb) : real(t => { hold.now = t; if (hold.on) queue.push(cb); else cb(t); });
     (window as any).film = { hold(on: boolean) { hold.on = on; if (!on) for (const cb of queue.splice(0)) real(cb); }, waiting: () => queue.length, step(ms: number) { hold.now += ms; for (const cb of queue.splice(0)) cb(hold.now); } };
-    localStorage.setItem('foc.v1.settings', JSON.stringify({ rayTracing: true, renderScale: 1 })); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 0, things: cars.map(id => 'car:' + id) })); /* or the Vesper would stand in for every car that has to be won first */ Document.prototype.hasFocus = () => true;
-  }, CARS);
+    localStorage.setItem('foc.v1.settings', JSON.stringify({ rayTracing: true, renderScale: 1 })); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 0, things: [...cars!.map(id => 'car:' + id), ...wraps!.map(id => 'wrap:' + id)] })); /* or the Vesper would stand in for every car that has to be won first */ Document.prototype.hasFocus = () => true;
+  }, [CARS, WRAPS]);
   await page.goto(`http://127.0.0.1:${opt('port', '5199')}/`); await until(page, () => (window as any).game?.state.ready); let loaded = '', here = '';
   for (const s of plan) {
     const key = JSON.stringify([s.stage, s.car, s.metal, s.livery]);
     if (loaded !== key) {
-      await page.evaluate(() => { const g = (window as any).game; if (g.state.screen === 'photo') g.photo(null); (window as any).film.hold(false); }); await page.evaluate(([id, change, livery]) => { const g = (window as any).game, { cars } = g.settings(change); if (livery) { const { number = 21, ...paint } = livery as { number?: number }; g.settings({ number, cars: { ...cars, [change.car]: { ...cars[change.car], paint } } }); } void g.start(id); }, [s.stage, { car: s.car ?? 'tarn', metal: s.metal ?? 0 }, s.livery ?? null] as const); await page.waitForTimeout(300);
+      await page.evaluate(() => { const g = (window as any).game; if (g.state.screen === 'photo') g.photo(null); (window as any).film.hold(false); }); await page.evaluate(([id, change, livery]) => { const g = (window as any).game, { cars } = g.settings(change); if (livery) { const { number = 21, wrap = 'none', ...paint } = livery as { number?: number; wrap?: string }; g.settings({ number, cars: { ...cars, [change.car]: { ...cars[change.car], paint, wrap } } }); } void g.start(id); }, [s.stage, { car: s.car ?? 'tarn', metal: s.metal ?? 0 }, s.livery ?? null] as const); await page.waitForTimeout(300);
       await until(page, () => (window as any).game.state.ready && (window as any).game.state.screen === 'drive'); await page.evaluate(() => (window as any).film.hold(true)); await page.waitForFunction(() => (window as any).film.waiting() > 0, null, { polling: 10 }); /* else the first steps would do nothing */ loaded = key; here = '';
     }
     const spot = `${key} ${s.at}`;

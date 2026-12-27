@@ -214,7 +214,7 @@ export class ResultsScreen implements Screen {
       h('div', 'foc-label sig rise', `${d.standing ? `${d.cup === 'rxwc' ? 'RXWC' : 'Rallycross'}  \u00b7  ${d.standing.heat ? 'Heat' : 'Final'}` : d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
       car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, 'car'), inWords(car.medal, car.medals, 'Car'))
         : d.standing ? h('div', 'bigtime rise', h('div', 't', placeWord(d.standing.place)), d.standing.heat ? null : medalDisc(d.medal), h('div', 'medalword', d.standing.heat ? 'That is your place on the grid' : medalWord(d.medal)))
-        : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(d.medal), inWords(d.medal, d.medals)),
+        : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(road), inWords(road, d.medals)),
       d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
     if (d.standing) { const { place, table } = d.standing; top.appendChild(h('div', 'record rise' + (place === 1 ? '' : ' lost'), place === 1 ? d.standing.heat ? 'Quickest of all!' : 'You won!' : `${placeWord(place)} of ${table.length}  \u00b7  ${(d.time - table[0]!.time).toFixed(1)} s behind ${table[0]!.name}`)); }
     if (d.rival) { const { name, won, by } = d.rival; top.appendChild(h('div', 'record rise' + (won ? '' : ' lost'), won ? `You beat ${name}!  \u00b7  ${by.toFixed(1)} s` : `${name} was ${by.toFixed(1)} s quicker`)); if (won && name === rivalry.who.name) rivalry.next(); }

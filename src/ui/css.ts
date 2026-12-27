@@ -155,6 +155,7 @@ export const BASE_CSS = css`
 .foc-mark.gold { color: var(--gold); opacity: .6; }
 .foc-mark.on { opacity: 1; transform: scale(1.55); }
 .foc-marks.full .foc-mark { width: 25u; height: 25u; }
+.foc-marks.crowd { gap: 7u; } .foc-marks.crowd .foc-mark { width: 20u; height: 20u; } /* eight-and-twenty of them still stand in one line, and on a small screen in two */
 .foc-input {
   background: none; border: 0; border-bottom: max(2px, 2u) solid var(--sig); outline: none; width: 300u; text-align: center;
   font: 600 33u/1.3 'FOC Cond', sans-serif; letter-spacing: .14em; text-transform: uppercase; pointer-events: auto; user-select: text; -webkit-user-select: text;
@@ -174,6 +175,7 @@ export const BASE_CSS = css`
 .foc.compact .foc-marks.many { flex-wrap: wrap; justify-content: flex-start; width: 352u; gap: 9u 14u; } /* two short lines: one long one would run out of the page */
 .foc.compact .foc-marks.many .foc-mark { width: 26u; height: 26u; }
 .foc.compact .foc-marks.full { gap: 9u 10u; } .foc.compact .foc-marks.full .foc-mark { width: 22u; height: 22u; }
+.foc.compact .foc-marks.crowd { gap: 12u 8u; } .foc.compact .foc-marks.crowd .foc-mark { width: 16u; height: 16u; }
 .foc.compact .foc-head { padding-bottom: 12u; }
 .foc.compact .foc-head .foc-emblem { width: 28u; height: 28u; }
 .foc.compact .foc-tabs { margin-bottom: 12u; gap: 36u; }

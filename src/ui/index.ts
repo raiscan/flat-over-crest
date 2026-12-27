@@ -3,6 +3,7 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
+import { WON } from '../shared/prizes.ts';
 import { instead, isCircuit, mayRace } from '../shared/rwc.ts';
 import { CAR_SPEC, GARAGE, metalOf, type CarId, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
@@ -121,7 +122,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     arriving: true,
   };
   const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 }), driven: { cross?: CarId; rally?: CarId } = {};
-  const garage = () => GARAGE.filter(id => CAR_SPEC[id].fan ? host.purse.owns(`car:${id}`) : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off'); // the old banger comes with the career; at the table of two there is every car
+  const garage = () => GARAGE.filter(id => WON.has(`car:${id}`) ? host.purse.owns(`car:${id}`) /* what can only be won is not in the window */ : id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off'); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */

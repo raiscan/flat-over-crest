@@ -69,17 +69,17 @@ LINES |= {
 # the welcomes to the places that came later; who has none here says the one of words.LOCAL
 for who, said in {
     'arthur': {'sakura': 'They know their tea here.'},
-    'gravel': {'savanna': 'Big cats out here, you know.', 'coast': 'Sea breeze, yeah? Easy.', 'lava': 'This one is hot, you know!', 'sakura': 'Petals on the bonnet, yeah?'},
-    'declan': {'noel': 'Happy Christmas to you!', 'savanna': 'That is one big cow!', 'coast': 'Will you look at that sea!', 'lava': 'Who left the oven on?', 'sakura': "It's pink! It's all pink!"},
-    'hamish': {'noel': 'Merry Christmas to you all!', 'savanna': 'Watch out for the elephants!', 'coast': 'Smell that sea!', 'lava': 'Dinnae touch the lava!', 'sakura': "Och, it's bonny here!"},
-    'isla': {'noel': 'Oh, look at the lights!', 'savanna': 'Look, a giraffe!', 'coast': "It's blowing a gale!", 'lava': 'The ground is on FIRE!', 'sakura': "Oh, it's so pretty!"},
-    'monty': {'noel': 'Merry Christmas, old thing!', 'savanna': 'I say, a giraffe!', 'coast': 'Bracing, what?', 'lava': 'Rather warm underfoot.', 'sakura': 'Perfectly lovely blossom!'},
-    'gran': {'noel': "I've brought mince pies!", 'savanna': "Don't feed the lions, dear.", 'coast': 'Ooh, lovely sea air!', 'lava': "Ooh, that'll warm my feet!", 'sakura': 'Ooh, what pretty blossom!'},
-    'dai': {'noel': 'Merry Christmas, boyo!', 'savanna': 'Elephants, look! GLORIOUS!', 'coast': 'Sheep! Lovely sheep!', 'lava': 'Here be DRAGONS!', 'sakura': 'Blossom! There is lovely!'},
-    'fabian': {'noel': 'Fairy lights! Heaven!', 'savanna': 'Zebra print! Divine!', 'coast': 'Sheep! In wool, darling!', 'lava': 'Hot, hot, hot, darling!', 'sakura': 'Pink, darling! PINK!'},
-    'ravi': {'noel': 'Merry Christmas. Please brake.', 'savanna': 'That is an elephant. Please.', 'coast': 'The sea is not a road.', 'lava': 'That is lava. Please, no.', 'sakura': 'Please do not hit a tree.'},
-    'penny': {'noel': "Let's beat the sleigh!", 'savanna': 'Faster than a cheetah!', 'coast': 'Full speed along the sea!', 'lava': 'This place is on FIRE!', 'sakura': 'Lovely trees. Now, faster!'},
-    'nigel': {'noel': 'Merry Christmas! At EASE!', 'savanna': 'Elephants, stand ASIDE!', 'coast': 'Sheep, stand CLEAR!', 'lava': 'Nobody touches the LAVA!', 'sakura': 'Chin up! Eyes on the ROAD!'},
+    'gravel': {'savanna': 'Big cats out here, you know.', 'coast': 'Sea breeze, yeah? Easy.', 'lava': 'This one is hot, you know!', 'sakura': 'Petals on the bonnet, yeah?', 'outback': 'Kangaroos, yeah? Man can bounce!', 'island': 'One big lap, yeah? Run it!'},
+    'declan': {'noel': 'Happy Christmas to you!', 'savanna': 'That is one big cow!', 'coast': 'Will you look at that sea!', 'lava': 'Who left the oven on?', 'sakura': "It's pink! It's all pink!", 'outback': 'That is one big rabbit!', 'island': 'Will we go round twice?'},
+    'hamish': {'noel': 'Merry Christmas to you all!', 'savanna': 'Watch out for the elephants!', 'coast': 'Smell that sea!', 'lava': 'Dinnae touch the lava!', 'sakura': "Och, it's bonny here!", 'outback': 'Dinnae pet the crocodiles!', 'island': 'Round we go! Hold on!'},
+    'isla': {'noel': 'Oh, look at the lights!', 'savanna': 'Look, a giraffe!', 'coast': "It's blowing a gale!", 'lava': 'The ground is on FIRE!', 'sakura': "Oh, it's so pretty!", 'outback': 'Look, a kangaroo!', 'island': 'All the way round!'},
+    'monty': {'noel': 'Merry Christmas, old thing!', 'savanna': 'I say, a giraffe!', 'coast': 'Bracing, what?', 'lava': 'Rather warm underfoot.', 'sakura': 'Perfectly lovely blossom!', 'outback': 'Do mind the crocodiles.', 'island': 'Once round, then luncheon.'},
+    'gran': {'noel': "I've brought mince pies!", 'savanna': "Don't feed the lions, dear.", 'coast': 'Ooh, lovely sea air!', 'lava': "Ooh, that'll warm my feet!", 'sakura': 'Ooh, what pretty blossom!', 'outback': 'Ooh, look at them bounce!', 'island': 'Ooh, a trip to the seaside!'},
+    'dai': {'noel': 'Merry Christmas, boyo!', 'savanna': 'Elephants, look! GLORIOUS!', 'coast': 'Sheep! Lovely sheep!', 'lava': 'Here be DRAGONS!', 'sakura': 'Blossom! There is lovely!', 'outback': 'Kangaroos! LOOK at them go!', 'island': 'Round we go, boyo!'},
+    'fabian': {'noel': 'Fairy lights! Heaven!', 'savanna': 'Zebra print! Divine!', 'coast': 'Sheep! In wool, darling!', 'lava': 'Hot, hot, hot, darling!', 'sakura': 'Pink, darling! PINK!', 'outback': 'Kangaroos! With HANDBAGS!', 'island': 'Wind in my hair, darling!'},
+    'ravi': {'noel': 'Merry Christmas. Please brake.', 'savanna': 'That is an elephant. Please.', 'coast': 'The sea is not a road.', 'lava': 'That is lava. Please, no.', 'sakura': 'Please do not hit a tree.', 'outback': 'That log has teeth. Please.', 'island': 'The walls are very hard.'},
+    'penny': {'noel': "Let's beat the sleigh!", 'savanna': 'Faster than a cheetah!', 'coast': 'Full speed along the sea!', 'lava': 'This place is on FIRE!', 'sakura': 'Lovely trees. Now, faster!', 'outback': 'Race you, kangaroos!', 'island': 'At last, a proper long one!'},
+    'nigel': {'noel': 'Merry Christmas! At EASE!', 'savanna': 'Elephants, stand ASIDE!', 'coast': 'Sheep, stand CLEAR!', 'lava': 'Nobody touches the LAVA!', 'sakura': 'Chin up! Eyes on the ROAD!', 'outback': 'Kangaroos, stop BOUNCING!', 'island': 'One lap! No DAWDLING!'},
 }.items(): LINES[who].update({f'welcome_{place}': words.LOCAL[f'welcome_{place}'].split('.')[0] + ('! ' if who in ('dai', 'fabian') else '. ') + text for place, text in said.items()})
 
 # what they say when somebody looks for a co-driver: who it is, and one call

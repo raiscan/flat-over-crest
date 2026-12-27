@@ -59,6 +59,8 @@ export class Purse {
 
   /** coins for whoever tries things out and wants to drive every car today */
   readonly lend = TRYING ? (): void => this.earn(100) : undefined;
+  /** and the cars that no coins can buy; each comes with its curtain, as if it had been won */
+  readonly spoil = TRYING ? (): void => { for (const car of CARS) if (WON.has(`car:${car}`) && !CAR_SPEC[car].soon && !this.owns(`car:${car}`)) this.give(car); } : undefined;
   /** finals won in the car that gets a spot for each (`dots` in CAR_SPEC) */ dots = 0;
   dot(): void { this.open(); this.dots++; this.save(); }
   /** coins from the career */
