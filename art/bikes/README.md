@@ -62,7 +62,7 @@ Weight: ready to go with a full tank, without anybody on it. Speed: where the ai
 | Conker | 108 | 174 cc, one cylinder, 2-stroke, air | 12 at 7500 | 112 |
 | Mousetrap | 113 | 488 cc, one cylinder, 2-stroke, air | 41 at 6500 | 138, by its gears |
 | Teaspoon | 64 | 49.8 cc, two cylinders, 2-stroke | 12.9 at 17300 | 176 |
-| Organetto | 240 | 748 cc, six in a row, 4-stroke, air | 52 at 8500 | 190 |
+| Organetto | 285 | 1400 cc, six in a row, 4-stroke, air | 89 at 8000 | 225 |
 | Settee | 395 | 1520 cc, flat six, 4-stroke, water | 74 at 5200 | 180 |
 | Carry-On | 281 | 2100 cc, V-twin 45 degrees, 4-stroke, air | 123 at 6600 | 260 |
 | Long Weekend | 255 | 1207 cc, V-twin 45 degrees, 4-stroke, air | 43 at 5200 | 150 |
@@ -101,7 +101,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Conker | puddle | 183 | .45 | .55 | .19 | 50, 63, 19 | 11712, 627, 947 | .042, .081 | .34 | 1830, .65 | .55 | 45 |
 | Mousetrap | puddle | 188 | .47 | .64 | .3 | 64, 80, 27 | 4832, 408, 616 | .104, .201 | .36 | 2630, .72 | .5 | 48 |
 | Teaspoon | puddle | 139 | .5 | .44 | .105 | 30, 37, 9 | 13622, 589, 890 | .027, .053 | .092 | 1530, .72 | .32 | 45 |
-| Organetto | margherita | 315 | .47 | .55 | .16 | 104, 128, 34 | 24095, 1180, 1782 | .035, .068 | .29 | 4100, .72 | .5 | 42 |
+| Organetto | margherita | 360 | .47 | .55 | .16 | 118, 147, 39 | 27537, 1349, 2037 | .035, .068 | .31 | 4500, .72 | .5 | 40 |
 | Settee | margherita | 470 | .46 | .52 | .155 | 208, 257, 45 | 30081, 1611, 2432 | .042, .081 | .5 | 5640, .66 | .55 | 36 |
 | Carry-On | puddle | 356 | .5 | .58 | .165 | 152, 188, 43 | 23754, 1246, 1881 | .04, .078 | .27 | 5520, .74 | .42 | 50 |
 | Long Weekend | margherita | 330 | .34 | .42 | .19 | 280, 346, 20 | 67443, 2021, 3052 | .017, .033 | .5 | 1980, 0 | .6 | 28 |
@@ -117,7 +117,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Conker | 8200 | 1300, 4500, 5000, 7700, 7900 | 10, 36, 55, 75, 96, 116 | 3.7, 4.9, 6, 8.5, 10.5, 13, 15.2, 15.4, 11.5, 10 |
 | Mousetrap | 7200 | 1500, 4600, 4600, 6700, 6950 | 14, 62, 85, 110, 140 | 15, 19, 22, 28, 41, 61, 63, 47, 42 |
 | Teaspoon | 18000 | 6000, 15500, 15900, 17450, 17600 | 6, 67, 73, 79, 85, 92, 99, 106, 114, 122, 131, 141, 152, 164, 177 | 1.2, 1.3, 1.4, 1.5, 1.5, 1.6, 1.7, 1.8, 1.8, 1.9, 2, 2.4, 2.8, 3.2, 4.1, 5.3, 6.5, 7.2, 5.5 |
-| Organetto | 9500 | 1100, 3800, 4800, 8900, 9200 | 14, 77, 113, 148, 180, 208 | 25, 32, 40, 47, 52, 56, 59, 61, 60, 54, 45 |
+| Organetto | 8800 | 1000, 3000, 4200, 8200, 8500 | 14, 92, 137, 178, 214, 246 | 48, 68, 87, 102, 110, 115, 118, 115, 106, 86 |
 | Settee | 5800 | 800, 1800, 2300, 5400, 5600 | 1, 70, 106, 143, 180, 218 | 65, 105, 128, 143, 150, 139, 112 |
 | Carry-On | 7200 | 1200, 3000, 4300, 6800, 7000 | 14, 110, 150, 188, 224, 258, 290 | 102, 134, 165, 190, 210, 210, 193, 159, 150 |
 | Long Weekend | 5700 | 750, 1800, 2100, 5100, 5400 | 12, 72, 104, 142, 172 | 43, 70, 88, 95, 90, 81, 65 |
@@ -194,7 +194,7 @@ The horn does the trick, as with everything in the shed. At most one each.
 | Conker | The first bike for anybody. Slides early, slowly, and always comes back | Bonk: two conkers on strings, tock tock |
 | Mousetrap | Asleep below 4500, then everything within 800 turns. Not for the first day | Snap: the wheelie, but it comes at once and twice as hard |
 | Teaspoon | A gear every second. 64 kg, stops like a leaf, blows about like one | Stir: a spoon in a cup; it changes down four gears at once |
-| Organetto | Smooth as a sewing machine, wide as a wardrobe. Turns in slowly, then stays | Hymn: a full chord on six pipes |
+| Organetto | Smooth as a sewing machine, wide as a wardrobe. Pulls hard in any gear, turns in slowly, then stays. The wide engine touches down at 40 degrees | Hymn: a full chord on six pipes |
 | Settee | 395 kg that vanish at walking pace. Low, long, touches down early, never gets tired | Radio: the lamp goes on and a dance band plays for ten seconds |
 | Carry-On | Everything a race bike has, only twice as heavy. Leans to 50 degrees, drinks its brakes | Handles: both pop up, a bell rings as at a gate |
 | Long Weekend | Straight on it is a sofa. Hairpins are booked in advance | Recline: the deckchair goes back one notch. Again: one more |
@@ -228,8 +228,8 @@ The horn does the trick, as with everything in the shed. At most one each.
 
 ## How sure
 
-- **Sure**, within about five per cent of what comparable machines had in tests and sales papers: Billycan, Elbows, Conker, Organetto, Settee, the engine of the Long Weekend; power, revs, speed and number of gears of the Teaspoon; weight of the Carry-On (it is the least their rules allow).
-- **Fairly sure:** Lighthouse, Mousetrap (sources for the power of such crossers run from 37 to 50 kW, for the clearance up to .35), weight of the Teaspoon; weight, power and speed of the four trucks, which are typical of their classes and not of one truck.
+- **Sure**, within about five per cent of what comparable machines had in tests and sales papers: Billycan, Elbows, Conker, Settee, the engine of the Long Weekend; power, revs, speed and number of gears of the Teaspoon; weight of the Carry-On (it is the least their rules allow).
+- **Fairly sure:** Organetto (1400 cc by wish; the big sixes of the time had 1000 to 1300 cc, and its figures carry on from there), Lighthouse, Mousetrap (sources for the power of such crossers run from 37 to 50 kW, for the clearance up to .35), weight of the Teaspoon; weight, power and speed of the four trucks, which are typical of their classes and not of one truck.
 - **Guesses:** every torque curve away from its top (drawn through known tops in the shape such engines have); the power of the Carry-On (the teams do not tell; road engines tuned like that give 110 to 135 kW); chassis of the Long Weekend; the whole Kettle. That one is reckoned: two cylinders of 50 x 124 mm at 14 bar pull with 610 newtons from a standstill, then the small boiler runs out of steam at about 5 kW. The best real one before 1900 did about 64 km/h.
 - **Reckoned, not measured:** all `drag`, inertias, springs and dampers, and `front` and `cg` with a rider. They are a place to start driving from.
 - **The Daft** is made up. The trucks it salutes had about 1,200 hp and ten tonnes and did over 200, but they were under three metres high.
