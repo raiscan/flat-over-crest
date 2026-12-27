@@ -335,7 +335,7 @@ export class Privateer {
       : dear ? pick(SPLINTERS) : r.rally?.over && r.rally.place === r.rally.rows.length ? `${r.name}: the last one home was from here, ${pick(PATIENCE)}` : r.opened ? `Seen leaving the village early, with sandwiches: ${an(it)}.`
         : r.test?.fine ? 'Examiner seen smiling. He says that it was the wind.' : r.test?.licence ? `Hedges, gateposts and hens, take note: ${an(r.cls.name)} licence has been handed out.` : r.test && !r.test.passed ? 'The examiner is resting, and sees no visitors.' : r.round && r.round.arrived === CONES ? 'Every cone arrived. The dogs of the village are asking questions.' : r.round && r.round.arrived < 10 ? 'The dogs of the village report an excellent week.' : '';
   }
-  private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.diary.push({ week: this.week, text: what, sum: 0, left: this.money }); }
+  private note(what: string): void { const last = this.diary.at(-1); if (last && last.week === this.week && last.text === what) return; this.book(what, 0); }
   /** the car gets back what the road has done to it */
   private toll(m: Motor, t: Toll, drove = m): Damage[] {
     // A job in the other window may have put some of the old wear right.
