@@ -7,12 +7,13 @@ import { clamp, gain, panAt, steer } from './nodes';
 // The first half of the crowd bed is people waiting. Start each cheer just before a different burst of applause.
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
-const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push' };
+const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push', piggyback: 'fly' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const loose: Record<ShedCar, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
+  piggyback: ['fly', 'grunt', 'fall', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
 

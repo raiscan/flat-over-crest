@@ -6,6 +6,11 @@ import type { CarSound } from './mixer';
 
 /** A single fires once in two turns, except on the scooter. The twin fires left then right a full turn apart. */
 export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
+  piggyback: {
+    cylinders: 1, runners: [1], transmission: [1], pulseMs: 1, pressureScale: 1, riseMs: .1, decayMs: 1, reboundMs: 1, pipeMs: 1,
+    shellMs: 1, pipeReflect: 0, collectorDamping: 0, intake: 0, jitter: 0, roughness: 0, loadMs: 8, spoolMs: 60, turbos: 0, mesh: 0, bass: 0,
+    electric: { growl: [1, 2, 4, .28], mesh: [4, .16], whine: [8, .014], sing: [3, 5, .18], rush: .29, shove: .61, hum: [128 / .972, 188 / .972, .032], front: .5, level: .84 },
+  },
   runnerbean: {
     cylinders: 4, runners: [1.1, 1.72, 1.64, 1.03], transmission: [1.08, .93, .96, 1.04],
     pulseMs: 4.2, pressureScale: 1.08, riseMs: .15, decayMs: .76, reboundMs: 1.4, pipeMs: 3.5, shellMs: 1.8, pipeReflect: .43, collectorDamping: .43,
@@ -54,6 +59,8 @@ export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
 
 /** One squeeze. Even a long press leaves room for the trick. */
 export const SHED_HORNS: Record<ShedCar, HornSpec> = {
+  piggyback: { tune: [[0, 158, .31]], chord: [], flare: 940, ring: 2, soft: .8, attack: .013, scoop: 1.21, least: .04, level: .148,
+    bend: [[0, .78], [.14, 1.31], [.42, 1.13], [.69, 1.26], [1, .62]], mouth: { hz: [[0, 450], [.27, 1250], [.69, 704], [1, 313]], q: 1.4 } },
   runnerbean: { tune: [[0, 524, .102], [.13, 653, .228]], chord: [], flare: 2270, ring: 4.3, soft: 1.12, attack: .007, scoop: .93, least: .04, level: .103 },
   royal: { tune: [[0, 468, .54], [.59, 187, .064]], chord: [], flare: 1820, ring: 3, soft: .87, attack: .008, scoop: 1, least: .03, level: .142,
     bend: [[0, .96], [.06, 1], [.39, .97], [.53, .89], [.59, .92], [.79, .53], [1, .39]], mouth: { hz: [[0, 1800], [.43, 1690], [.84, 330], [1, 220]], q: 1.18 } },
@@ -68,6 +75,7 @@ export const SHED_HORNS: Record<ShedCar, HornSpec> = {
 };
 
 export const SHED_SOUNDS: Record<ShedCar, CarSound> = {
+  piggyback: { cabinHz: 8900, cabinTail: .8, tail: .65, body: 1, outsideHz: 10500, free: true, ground: 1.25, lever: 0 },
   runnerbean: { cabinHz: 6400, cabinTail: .7, tail: .95, body: 1.06, outsideHz: 8800, free: true, ground: 1.1 },
   royal: { cabinHz: 2300, cabinTail: .62, tail: .9, body: 1.14, outsideHz: 8100, free: true, lever: 1.2 },
   potato: { cabinHz: 7400, cabinTail: .7, tail: .9, body: 1, outsideHz: 9100, free: true, ground: 1.2 },

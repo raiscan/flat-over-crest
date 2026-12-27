@@ -340,7 +340,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -450,7 +450,7 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'sidekick'] as const;
+export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED] as const;
 export type CarId = (typeof ALL_CARS)[number];
@@ -576,6 +576,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   fishtank: { maker: 'Surplus', name: 'Fish Tank', line: 'It shoots backwards to go forwards. The goldfish is in charge.', wheelbase: 2.7, track: 1.78, radius: 0.3, tyre: 0.21, size: [2.24, 2.1, 4.8], top: 2.93, eye: [0, 2.27, 1.438], gaze: 2.4, lid: [1.62, 1.58], pipes: [[0.89, 1.32, 1.93]], paint: 'colours', limit: 5000, works: { primary: '#5d6b45', secondary: '#e8e2cf', accent: '#f08a2c' }, shed: true },
   puddle: { maker: 'Norrbo', name: 'Puddle Jumper', line: 'Two wheels, and most of the time it uses the back one.', wheelbase: 1.49, track: 0.18, radius: 0.352, tyre: 0.047, rear: [0.34, 0.071], size: [0.88, 1.42, 2.2], top: 1.94, eye: [0, 1.56, 0.11], gaze: 2.9, lid: [1.41, 0.73], pipes: [[0.17, 0.86, 0.93]], paint: 'colours', limit: 10500, works: { primary: '#2563b8', secondary: '#f4f1e6', accent: '#ffd23c' }, shed: true },
   margherita: { maker: 'Brenta', name: 'Margherita', line: 'Hot pizza for whoever waits at the finish. Mind the jumps.', wheelbase: 1.28, track: 0.18, radius: 0.22, tyre: 0.05, size: [0.72, 1.21, 1.85], top: 1.72, eye: [0, 1.4, 0.18], gaze: 3, lid: [1.24, 0.57], pipes: [[0.17, 0.21, 0.8]], paint: 'colours', limit: 8200, works: { primary: '#c8342c', secondary: '#f6efdc', accent: '#3b7d46' }, shed: true },
+  piggyback: { maker: 'Onesie', name: 'Piggyback', line: 'Pigs might fly. This one reads the notes as well.', wheelbase: 1.12, track: .178, radius: .1525, tyre: .089, size: [.51, 1.53, .74], top: 2.53, eye: [0, 1.71, -.133], gaze: 4.1, lid: [.41, .34], pipes: [], electric: true, paint: 'colours', limit: 9500, works: { primary: '#11b89f', secondary: '#15213c', accent: '#ffd44b' }, shed: true },
   sidekick: { maker: 'Twigg', name: 'Sidekick', line: 'The co-driver has a seat, a wheel and no say in it.', wheelbase: 1.45, track: 1.2, radius: 0.33, tyre: 0.055, size: [1.7, 1.15, 2.25], top: 1.68, eye: [.211, 1.389, .539], gaze: 3.35, lid: [1.116, .455], pipes: [[.214, .185, 1.016], [.506, .185, 1.016]], paint: 'colours', limit: 6400, works: { primary: '#155342', secondary: '#f4e4b6', accent: '#b5342b' }, shed: true },
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */

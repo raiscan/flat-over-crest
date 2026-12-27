@@ -8,6 +8,7 @@
 import type { CarId, Ground, Quat, Reel, SceneFrame, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
+import * as piggyback from './piggyback.ts';
 import * as potato from './potato.ts';
 import * as royal from './royal.ts';
 import * as runnerbean from './runnerbean.ts';
@@ -32,5 +33,5 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar, (id: ShedCar) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, sidekick: sidekick.act };
+const ACTS: Record<ShedCar, (id: ShedCar) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, sidekick: sidekick.act, piggyback: piggyback.act };
 export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;

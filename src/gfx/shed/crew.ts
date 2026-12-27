@@ -13,16 +13,16 @@ const set = (a: V, x: number, y: number, z: number) => { a[0] = x; a[1] = y; a[2
 function blend(v: V, a: number, x: number, y: number, z: number) { set(v, lerp(v[0], x, a), lerp(v[1], y, a), lerp(v[2], z, a)); }
 function arc(t: number, a: number, b: number) { const u = saturate((t - a) / (b - a)); return 4 * u * (1 - u); }
 
-function angles(q: Quat, yaw: number, pitch: number, roll: number) {
+export function angles(q: Quat, yaw: number, pitch: number, roll: number) {
   const a = sin(yaw * .5), b = cos(yaw * .5), c = sin(pitch * .5), d = cos(pitch * .5), e = sin(roll * .5), f = cos(roll * .5);
   q[0] = b * c * f + a * d * e; q[1] = a * d * f - b * c * e; q[2] = b * d * e - a * c * f; q[3] = b * d * f + a * c * e;
 }
-function turn(q: Quat, a: Quat, b: Quat) {
+export function turn(q: Quat, a: Quat, b: Quat) {
   const x = b[0], y = b[1], z = b[2], w = b[3];
   q[0] = a[3] * x + a[0] * w + a[1] * z - a[2] * y; q[1] = a[3] * y + a[1] * w + a[2] * x - a[0] * z;
   q[2] = a[3] * z + a[2] * w + a[0] * y - a[1] * x; q[3] = a[3] * w - a[0] * x - a[1] * y - a[2] * z;
 }
-function offset(out: V, o: V, q: Quat, x: number, y: number, z: number) {
+export function offset(out: V, o: V, q: Quat, x: number, y: number, z: number) {
   const a = 2 * (q[1] * z - q[2] * y), b = 2 * (q[2] * x - q[0] * z), c = 2 * (q[0] * y - q[1] * x);
   set(out, o[0] + x + q[3] * a + q[1] * c - q[2] * b, o[1] + y + q[3] * b + q[2] * a - q[0] * c, o[2] + z + q[3] * c + q[0] * b - q[1] * a);
 }

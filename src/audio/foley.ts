@@ -3,7 +3,7 @@ const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
-  push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
+  fly: 1.55, grunt: .46, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
 };
 export type Noise = keyof typeof seconds;
@@ -167,6 +167,18 @@ export function strike(what: Noise, take: number): Float32Array {
       break;
     case 'bravo':
       tin(0, 1037 * k, .136); tin(.114, 1582 * k, .176); ring(.117, 1587 * k, .105, .104);
+      break;
+    case 'fly':
+      bump(0, .18);
+      for (let i = 0; i < 7; i++) {
+        const t = .097 + i * .202;
+        air(t, 165, 1480, .055, .63, .018); air(t + .086, 410, 2620, .038, .29, .009);
+      }
+      break;
+    case 'grunt':
+      bump(0, .29);
+      for (let j = 1; j <= 9; j++) ring(.026, j * 78 * k, .098, .18 / Math.sqrt(j), j * 153 * k, .089);
+      air(.039, 141, 785, .094, .48, .031);
       break;
     case 'pizza':
       tin(0, 480 * k, .24); spring(.023, 377 * k, .13);
