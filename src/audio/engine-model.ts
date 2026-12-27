@@ -313,6 +313,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
       hum: [213 / 0.972, 320 / 0.972, 0.026], front: 0.72, level: 0.8,
     },
   },
+  halfstep: {
+    ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
+      growl: [4, 8, 12, .193], mesh: [13, .174], whine: [27, .048], sing: [7, 14, .148], rush: .134, shove: .24,
+      hum: [184 / .972, 369 / .972, .017], front: 0, level: .76,
+    },
+  },
   // Two large motors, and two fans that never quite agree on a note.
   midge: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {

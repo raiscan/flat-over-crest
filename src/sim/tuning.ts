@@ -126,7 +126,10 @@ type Changes = {
   tyres?: Partial<typeof tyres>;
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;
-  electric?: Partial<typeof motors>;
+  electric?: Partial<typeof motors> & {
+    /** Cut drive at the road speed quoted for the reduction, even when the wheels can turn faster downhill. */
+    governed?: boolean;
+  };
   aero?: Partial<typeof aero>;
   /** what is different with "Real cars" on: engine, gearbox (as many gears as it had), weight and balance of the rally car of its kind, or of the road car where there was none */
   real?: {
@@ -557,6 +560,24 @@ const changes: Record<CarId, Changes> = {
     },
     career: { torque: [860, 860, 860, 860, 780, 630, 525, 450, 366, 298, 240, 191, 150, 117, 88, 60] },
   },
+  halfstep: {
+    chassis: {
+      mass: 589, front: .44, cg: .426, belly: .143, yawInertia: 313, pitchInertia: 342, rollInertia: 146,
+      spring: 20600, compression: 1490, rebound: 2170, antiRollFront: 3720, antiRollRear: 1830, bump: .088, droop: .091,
+      bumpRate: 96000, fastCompression: 5650, peakLoad: 24300, drag: .482, downforce: .021,
+    },
+    drive: {
+      idle: 0, launch: 0, resume: 10100, shiftUp: 10200, shiftDown: 0, shiftTime: 0,
+      speeds: [29, 34, 51, 67, 83, 99, 113], torque: [84, 84, 84, 82, 73, 59, 47, 38, 32, 27, 22, 16],
+      turboShare: 0, engineBrake: 0, rearShare: 1, centreLock: 0, axleLock: 5, inertia: 1.25,
+      brake: 7040, frontBias: .55, handbrake: 3900, tc: [Infinity, 1, .94, .86],
+    },
+    electric: { coast: 472, charge: 986, chargePower: 7200, fade: .94, ease: .19, quick: 24, eager: .42, governed: true },
+    tyres: { traction: 1.062, frontGrip: 1.012, rearGrip: 1.025, maxSpin: 175 },
+    steering: { rate: 4.56, lock: .607, counter: [0, .5, .63, .77], yawHelp: [0, 4.7, 5.6, 6.9] },
+    driver: { throttleGain: .462, braking: .655 },
+    real: { tyres: { loadSensitivity: .17 }, drive: {} },
+  },
   // Three that have nothing to do with rallying. The option "Real cars" means nothing to them.
   // Electric, tiny, and heavier than it looks: two motors with a thousand horses between them, and fans that press it down with more than its own weight.
   midge: {
@@ -940,7 +961,7 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
   const v = gears.speeds, last = v.length-1;
   if (fit.gears < 0) {
     // First gear stays, the others move up close behind it. A faster car keeps a little of its lead.
-    const top = spec.fan ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
+    const top = spec.fan || delta.electric?.governed ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
     gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[last]-v[1]));
     gears.pull = short.pull; rubber.traction *= short.traction;
   } else if (fit.gears) {

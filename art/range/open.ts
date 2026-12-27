@@ -56,14 +56,13 @@ export function screen(p: Press, foot: V, top: V, curve = .012) {
 }
 
 // One reach from shoulder to wheel. Move both arms, the column and the instrument faces with the driver's eye.
-async function seats(p: Press, suffix: string, eye: V, scale: number, width: number) {
+async function seats(p: Press, suffix: string, eye: V, scale: number, width: number, back: V) {
   const point = (v: V) => plus(eye, sub(v, [.36, 1.13, .12]), scale);
   for (const id of ['flatpack', 'pip']) {
-    if (id === 'pip' && !eye[0]) continue;
     for (const n of parseGLB(await Bun.file('assets/car/' + id + '/car' + suffix + '.glb').arrayBuffer())) {
       const name = n.name.split('.')[0];
       if (id === 'pip' ? name !== 'crew_codriver' : !/^(crew_driver|steering_wheel|hands|needle_rpm|needle_speed)$/.test(name)) continue;
-      const translation = id === 'pip' ? plus([-eye[0], eye[1], eye[2]], [0, -.65, .111], scale) : point(n.translation);
+      const translation = id === 'pip' ? plus(back, [0, -.65, .111], scale) : point(n.translation);
       if (name.startsWith('needle_')) translation[1] -= .035 * scale;
       for (const part of n.parts) for (let j = 0; j < part.position.length; j++) part.position[j] *= scale;
       p.nodes.set(name, { ...n, name, translation });
@@ -72,8 +71,8 @@ async function seats(p: Press, suffix: string, eye: V, scale: number, width: num
   const inside = 'interior', hide: UV = ([x, y, z]) => [.45 + x * .35 + z * .11, .045 + y * .195];
   const pad = (at: V, size: V, angle = 0) => p.box(inside, inside, at, mul(size, scale), p.lod ? 0 : .032, hide,
     [X, [0, cos(angle), sin(angle)], [0, -sin(angle), cos(angle)]], .78);
-  for (const x of eye[0] ? [-eye[0], eye[0]] : [0]) {
-    const at = (y: number, z: number, dx = 0) => plus([x, eye[1], eye[2]], [dx, y, z], scale);
+  for (const seat of [back, eye]) {
+    const at = (y: number, z: number, dx = 0) => plus(seat, [dx, y, z], scale);
     pad(at(-.713, -.046), [.43, .128, .499]);
     pad(at(-.306, .274), [.429, .697, .095], .19);
     pad(at(.026, .343), [.284, .213, .104], .19);
@@ -95,7 +94,7 @@ async function seats(p: Press, suffix: string, eye: V, scale: number, width: num
       ((speed ? 384 : 0) + 192 * (1 + (x - a[0]) / r)) / 1024, 192 * (1 - ((y - a[1]) * up[1] + (z - a[2]) * up[2]) / r) / 1024]);
   }
   if (!p.lod) {
-    const x = eye[0] ? -.058 : .177, y = centre[1] + .016, z = centre[2] + .09 * scale;
+    const x = eye[0] ? -.058 : .18, y = centre[1] + .016, z = centre[2] + .09 * scale;
     p.skin(inside, 'dash', 1, 1, (u, v) => [x + (u - .5) * .215, y - .028 * v, z], Z, (_, u, v) => [u * .478, (650 + v * 64) / 1024]);
     for (let i = -2; i <= 2; i++) {
       const a: V = [x + .044 * i, y - .046, z];
@@ -126,7 +125,7 @@ export function spare(p: Press, name: string, at: V, axis: V, r: number, half: n
 
 
 interface Frame {
-  id: CarId; tracks: [number, number]; spokes: number; scale: number; dash: number;
+  id: CarId; tracks: [number, number]; spokes: number; scale: number; dash: number; passenger?: V;
   head: V; brake: V; pods: V[]; plate: string; legend: string;
   /** A row of closed sections for shadows: station, half width, floor, shoulder, top half width, top. */
   hull: number[][]; build: (p: Press) => void;
@@ -158,13 +157,13 @@ export async function openCar(d: Frame) {
       p.nodes.set(name, node);
     }
     d.build(p);
-    await seats(p, suffix, spec.eye, d.scale, d.dash);
+    await seats(p, suffix, spec.eye, d.scale, d.dash, d.passenger ?? [-spec.eye[0], spec.eye[1], spec.eye[2]]);
     for (const a of d.pods.flatMap(paired)) lamp(p, 'lamp_pod', a, .063, 'lamp_drive');
     p.write(dir + 'car' + suffix + '.glb');
   }
   shadow(d, dir + 'car_proxy.glb');
   await Bun.write(dir + 'car.json', JSON.stringify({ eye: spec.eye, lamps: { head: paired(d.head), drive: d.pods.flatMap(paired) },
     exhaust: spec.pipes, brake: paired(d.brake) }, null, 1));
-  const panel = { open: true, id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
+  const panel = { open: true, electric: spec.electric, id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
   if (Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' }).exitCode) throw new Error('paint');
 }

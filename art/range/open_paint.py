@@ -62,6 +62,22 @@ def print_car(car, ribbon, roundel, lettering, m, pixel):
                     m.rectangle([pixel((lo, .757 + side * .217 - .017)), pixel((hi, .757 + side * .217 + .017))], fill=ink)
             ribbon(lambda z, u: plan(z, side * u), [(-1.67, .198), (-1.06, .21), (-.45, .469)], .153, 2)
             ribbon(lambda z, u: plan(z, side * u), [(-1.67, .224), (-1.06, .236), (-.45, .495)], .035, 1)
+        if car == 'halfstep':
+            path = [(-1.18, .57), (-.771, .443), (-.36, .449), (.204, .397), (.773, .666), (1.185, .738)]
+            ribbon(door, path, .153, 1)
+            ribbon(door, [(z, y + .056) for z, y in path], .038, 2)
+            roundel('door_' + name, door(-.068, .404), .204 * .155, .216 * .155)
+            lettering(door(.324, .376), 'ZIP   CELL', 59, cream, rim=3, outside=navy)
+            lettering(door(-.42, .379), 'Maypole', 61, cream, rim=4, outside=navy)
+            for f in [-1, 1]:
+                centre = .5 + f * .206
+                for a, b, ink in [(-.12, .083, 1), (.039, .078, 2)]:
+                    m.rectangle([pixel((centre + a, .754 + side * .218 - .019)), pixel((centre + b, .754 + side * .218 + .019))], fill=ink)
+            ribbon(lambda z, x: plan(z, side * x), [(-.49, .13), (-.227, .264), (.48, .282), (1.12, .107)], .056, 1)
+    if car == 'halfstep':
+        roundel('roof', plan(.229, 0), .204 * .205, .209 * .205, 1.570796)
+        lettering(plan(-.09, 0), 'MAYPOLE', 91, cream, turn=rotate, rim=4, outside=navy)
+        lettering(plan(-.91, 0), 'ZIP CELL', 76, cream, turn=rotate, rim=5, outside=navy)
     if car == 'hedgefund':
         roundel('bonnet', plan(-1.135, 0), .204 * .223, .209 * .223, 1.570796)
         lettering(plan(-.702, 0), 'B R A M B L E', 85, cream, turn=rotate, rim=4, outside=navy)

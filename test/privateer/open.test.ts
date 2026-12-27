@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { Surface } from '../../src/contracts.ts';
+import { fixture, gas, run } from '../sim/fixture.ts';
 import { readMotor } from '../../src/game/privateer.ts';
 import { offered } from '../../src/shared/privateer/specials.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
@@ -48,4 +50,24 @@ test('behind two seats the big four puts its weight on the driven axle and still
   expect(Math.max(...tuned(car).drive.torque)).toBeWithin(298, 302);
   expect(offered('hedgefund', 'seam')).toBe(false);
   expect(bench(car).sprint).toBeLessThan(bench(low).sprint * .8);
+});
+
+test('a tandem single reduction pulls away, holds at eighty, then returns power on the overrun', () => {
+  const road = readMotor({ id: 'halfstep' })!, t = tuned(road);
+  expect(t.drive.rearShare).toBe(1);
+  expect(t.drive.torque[0]).toBeWithin(56, 58);
+  const works = { ...road, parts: FULL };
+  const short = tuned({ ...works, fit: { ...road.fit, gears: -1 } });
+  expect(short.drive.speeds[6]).toBeLessThan(tuned(works).drive.speeds[6]!);
+  const v = fixture(Surface.Tarmac).vehicle(road.id, t);
+  v.place(0);
+  run(v, 240, gas());
+  expect(v.state.speed * 3.6).toBeWithin(31, 57);
+  run(v, 1980, gas());
+  expect(v.state.speed * 3.6).toBeWithin(78, 80.1);
+  expect(v.state.gear).toBe(1);
+  const fast = v.state.speed;
+  run(v, 90, gas(0));
+  expect(v.state.power).toBeLessThan(0);
+  expect(v.state.speed).toBeLessThan(fast - .55);
 });

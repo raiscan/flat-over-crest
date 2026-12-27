@@ -49,6 +49,7 @@ export class Motors extends Powertrain {
     const turning = lerp(front,rear,d.rearShare*(1-car.handbrake)), rpm = Math.abs(turning)*this.ratio*rpmPerRad;
     car.rpm = held ? 0 : Math.min(rpm,d.limit);
     const at = Math.min(rpm/1000,d.torque.length-1.001), i = Math.floor(at); let there = lerp(d.torque[i],d.torque[i+1],at-i);
+    if (m.governed && way > 0) there *= saturate((d.speeds[6]-3.6*speed)/.9);
     const restrict = (d as Drive).restrict;
     if (restrict) there = Math.min(there,restrict*rpmPerRad/Math.max(1,rpm));
     if (this.drain) there = Math.min(there,Math.max(0,this.most/rpmPerRad-this.drain)*rpmPerRad/Math.max(1,rpm));

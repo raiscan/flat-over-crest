@@ -128,7 +128,7 @@ export const COVER = { used: 4, new: 8 } as const;
 /** Last year’s drawings, right down to the last nut. It keeps the age and equipment of that model. */
 export const rebuilt = (id: PrivateCar): boolean => NOW - lineOf(id).years[1] > 10;
 export function listPrice(id: PrivateCar): number {
-  const l = lineOf(id); return l.list ?? Math.round((l.price * 2.1 + l.dear * 2800 + (rebuilt(id) ? 2500 : 0)) / 100) * 100;
+  const l = lineOf(id); return Math.round((l.price * 2.1 + l.dear * 2800 + (rebuilt(id) ? 2500 : 0)) / 100) * 100;
 }
 
 /** One or two cars on the forecourt. A very small works takes its own car back every week. */
