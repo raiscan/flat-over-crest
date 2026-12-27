@@ -5,6 +5,10 @@ import { factsOf } from '../shared/places.ts';
 export const DRIVE_CAMERAS: readonly CameraMode[] = ['chase', 'far', 'bonnet', 'bumper', 'cockpit'];
 export type ViewMode = CameraMode | 'intro' | 'photo' | 'helicopter';
 const RAD = Math.PI / 180;
+/** how far the right stick turns the view, and how quickly: nine tenths of the way take 0.28 seconds */
+const ASIDE = 30 * RAD, ASIDE_PACE = 14;
+/** metres to the side of the car: there a camera is still above the road or its edge. Further out stand houses, poles and trunks */
+const BESIDE = 3.4;
 const BYTE_GRID = 16;
 const gridKey = (x: number, z: number) => x * 65536 + z;
 
@@ -57,6 +61,10 @@ export class CameraRig {
   private turn = 0;
   private raise = 0;
   private introHeading = 0;
+  /** the view turned to the right with the stick (radians), and how fast it is turning */
+  private aside = 0; private turning = 0;
+  /** pieces of wall that are taller than a car; how far a turned camera may go to the side between them, and to which side it leans */
+  private readonly tall: number[] = []; private room = BESIDE; private lean = 0;
   private car = CAR_SPEC.vesper; private readonly wide?: number;
 
   constructor(private readonly stage: StageData, private readonly ground: Ground, readonly view: SceneFrame['camera']) {
@@ -74,6 +82,11 @@ export class CameraRig {
         const key = gridKey(x, z), cell = this.treeGrid.get(key);
         if (cell) cell.push(i); else this.treeGrid.set(key, [i]);
       }
+    }
+    const walls = stage.colliders.segments;
+    for (let i = 0; i < walls.length; i += 7) { // one that holds a hillside is only tall as seen from the road
+      const x = (walls[i] + walls[i + 2]) / 2, z = (walls[i + 1] + walls[i + 3]) / 2, dx = walls[i + 2] - walls[i], dz = walls[i + 3] - walls[i + 1], off = (walls[i + 4] + 0.4) / (Math.hypot(dx, dz) || 1);
+      if (walls[i + 5] - Math.min(ground.height(x + dz * off, z - dx * off), ground.height(x - dz * off, z + dx * off)) > 1.7) this.tall.push(i);
     }
   }
 
@@ -149,6 +162,19 @@ export class CameraRig {
     if (cut) { this.beside = beside; this.above = above; this.drift = this.climb = 0; }
     else for (let left = Math.min(dt, 0.1); left > 0; left -= 1 / 120) { const h = Math.min(left, 1 / 120), k = above < this.above ? 3 : 1.3; this.drift += (k * k * (beside - this.beside) - 2 * k * this.drift) * h; this.climb += (k * k * (above - this.above) - 2 * k * this.climb) * h; this.beside += this.drift * h; this.above += this.climb * h; }
     place(from, this.beside, this.above);
+  }
+
+  /** how many metres are free on the side a turned camera goes to (q), all the way from before the car to behind the camera (a): walls lower than the camera do not count */
+  private clearance(ax: number, az: number, qx: number, qz: number, before: number, behind: number, y: number): number {
+    const walls = this.stage.colliders.segments, head = this.head; let room = BESIDE;
+    for (const i of this.tall) {
+      if (walls[i + 5] < y - 0.3) continue;
+      const x0 = walls[i] - head[0], z0 = walls[i + 1] - head[2], x1 = walls[i + 2] - head[0], z1 = walls[i + 3] - head[2], a0 = x0 * ax + z0 * az, a1 = x1 * ax + z1 * az;
+      if (Math.max(a0, a1) < -before || Math.min(a0, a1) > behind) continue;
+      const q0 = x0 * qx + z0 * qz, q1 = x1 * qx + z1 * qz, long = a1 - a0 || 1e-9, near = Math.min(lerp(q0, q1, saturate((-before - a0) / long)), lerp(q0, q1, saturate((behind - a0) / long)));
+      if (near > 0) room = Math.min(room, Math.max(0, near - walls[i + 4] - 0.4));
+    }
+    return room;
   }
 
   /** how far one gets from the car (starting at height `from`) towards a point before something is in the way */
@@ -235,7 +261,7 @@ export class CameraRig {
     return true;
   }
 
-  update(car: VehicleState, mode: ViewMode, lookBack: boolean, shake: number, dt: number, intro = 0, focal = 50): void {
+  update(car: VehicleState, mode: ViewMode, lookBack: boolean, shake: number, dt: number, intro = 0, focal = 50, stick = 0): void {
     const { pos: p, vel: v, quat: q, angVel } = car;
     const speed = Math.hypot(v[0], v[2]), view = this.view, arm = this.arm, head = this.head, aim = this.aim;
     const xAxis = this.xAxis, yAxis = this.yAxis, zAxis = this.zAxis;
@@ -254,9 +280,14 @@ export class CameraRig {
     }
     if (lookBack !== this.reverse) this.mustCut = true;
     this.mode = mode; this.reverse = lookBack; this.time += dt;
+    if (isOnboard || mode === 'chase' || mode === 'far') { // a spring that does not bounce, worked out exactly: the same at any number of pictures
+      const goal = stick * ASIDE, off = this.aside - goal, push = (this.turning + ASIDE_PACE * off) * dt, fade = Math.exp(-ASIDE_PACE * dt);
+      this.aside = goal + (off + push) * fade; this.turning = (this.turning - ASIDE_PACE * push) * fade;
+      if (!goal && Math.abs(this.aside) < 1e-5 && Math.abs(this.turning) < 1e-4) this.aside = this.turning = 0;
+    } else this.aside = this.turning = 0;
+    const aside = this.aside;
     let cut = this.mustCut;
     this.heading = cut ? travel : this.heading + wrapPi(travel - this.heading) * damp(11, dt);
-    const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     this.speed = cut ? speed : lerp(this.speed, speed, damp(3, dt));
     this.rideY = cut ? p[1] : lerp(this.rideY, p[1], damp(car.airTime > 0 ? 10 : 14, dt));
     const road = this.stage.road, si = clamp(Math.round(car.s + 8 + speed * 0.22 - road.s0), 0, road.count - 1);
@@ -269,7 +300,7 @@ export class CameraRig {
     const jitter = shake * (speedMix * grains + this.hit * 0.12);
     const bodyHeight = this.car.size[1], bodyLength = this.car.size[2], eye = this.car.eye, lid = this.car.lid, rope = this.car.hook ? 3.6 : 0; // something bounces along behind it
     head[0] = p[0]; head[1] = p[1] + bodyHeight * 0.63; head[2] = p[2];
-    let fov = 50, bank = 0, near = 0.075;
+    let fov = 50, bank = 0, near = 0.075, round = 0;
     view.mode = mode === 'intro' ? 'menu' : mode === 'helicopter' || mode === 'photo' ? 'replay' : mode;
 
     if (isOnboard) {
@@ -304,21 +335,25 @@ export class CameraRig {
       const far = mode === 'far', side = lookBack ? -1 : 1, lag = clamp((speed - this.speed) * 0.10, -0.7, 0.9);
       const distance = (far ? bodyLength + 4.9 + rope * 0.55 : bodyLength + 1.35 + rope) + speedMix * (far ? 1.9 : 0.75) + lag;
       const height = bodyHeight + (far ? 2.2 : 0.74) + (rope ? far ? 0.3 : 0.5 : 0) + speedMix * 0.15;
+      const lean = Math.sign(aside), ax = side * Math.sin(this.heading), az = side * Math.cos(this.heading);
+      if (lean) { const room = this.clearance(ax, az, -lean * az, lean * ax, 3 + speed * 0.15, distance + 1, this.rideY + height); this.room = cut || lean !== this.lean ? room : lerp(this.room, room, damp(room < this.room ? 9 : 1.5, dt)); }
+      this.lean = lean; round = aside * Math.min(1, Math.asin(Math.min(1, this.room / distance)) / ASIDE); // round the car as far as there is room; the rest of the way only the look turns
+      const sin = Math.sin(this.heading - round), cos = Math.cos(this.heading - round);
       this.placeArm(p[0] + side * sin * distance + jitter * Math.sin(phase) * cos,
         this.rideY + height + jitter * Math.sin(phase * 1.17), p[2] + side * cos * distance - jitter * Math.sin(phase) * sin, dt, cut);
-      const heading = this.heading + corner * 0.33;
+      const heading = this.heading + corner * 0.33 - round;
       const ahead = side * (3 + speedMix * 3.3) * Math.min(1, this.distance / 2);
       aim[0] = p[0] - Math.sin(heading) * ahead; aim[1] = p[1] + 0.8; aim[2] = p[2] - Math.cos(heading) * ahead;
       fov = (far ? 47 : 50) + speedMix * 9;
     }
 
     const dx = arm[0] - aim[0], dy = arm[1] - aim[1], dz = arm[2] - aim[2];
-    const a = Math.atan2(dx, dz), b = Math.atan2(dy, Math.hypot(dx, dz));
+    const a = Math.atan2(dx, dz) + round, b = Math.atan2(dy, Math.hypot(dx, dz));
     const panDamp = cut ? 1 : damp(mode === 'menu' || mode === 'replay' ? 10 : 24, dt);
     this.aimHeading += wrapPi(a - this.aimHeading) * panDamp;
     this.aimPitch = lerp(this.aimPitch, b, panDamp);
     if (mode === 'photo' && dt === 0) { this.aimHeading = a; this.aimPitch = b; }
-    const sh = Math.sin(this.aimHeading), ch = Math.cos(this.aimHeading);
+    const sh = Math.sin(this.aimHeading - aside), ch = Math.cos(this.aimHeading - aside); // the stick has a spring of its own: only what the car does is smoothed here
     const sp = Math.sin(this.aimPitch), cp = Math.cos(this.aimPitch), sr = Math.sin(bank), cr = Math.cos(bank);
     view.back[0] = sh * cp; view.back[1] = sp; view.back[2] = ch * cp;
     view.right[0] = ch * cr - sh * sp * sr; view.right[1] = cp * sr; view.right[2] = -sh * cr - ch * sp * sr;
