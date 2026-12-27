@@ -20,20 +20,25 @@ export function adjustable({ parts, kit: k }: Equipment, key: Dial): boolean {
 }
 export const dial = (m: Equipment, key: Dial) => adjustable(m,key) ? m.knobs?.[key] ?? 0 : 0;
 
+/** Missing hardware. The part that needs it must come off before it can go back in the shed. */
+export function missingKit(kit: Kit, base: Drive, fitting?: Extra): string {
+  const charged = !!(kit.charger || base.turboShare), turbo = kit.charger ? turbine(kit.charger) : charged;
+  const front = kit.drive ? kit.drive === 'front' : !base.rearShare;
+  for (const x of Object.values(kit)) {
+    const req = EXTRA[x].needs;
+    const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : x === 'shaft' && front ? 'drive at the back' : '';
+    if (lacks) return x === fitting ? 'Fit '+lacks+' first.' : 'Take off the '+EXTRA[x].name.toLowerCase()+' first.';
+  }
+  return '';
+}
+
 /** A fitting can be exchanged or sold. Take pipes and valves off first so nobody silently loses them. */
 export function deal(m: Motor, x: Extra, base: Drive) {
   const { socket } = EXTRA[x], was = m.kit?.[socket], remove = x === was, kit = { ...m.kit };
   if (remove) delete kit[socket]; else Object.assign(kit,{ [socket]: x });
-  const charged = !!(kit.charger || base.turboShare), turbo = kit.charger ? turbine(kit.charger) : charged;
-  const axle = kit.drive ?? (base.rearShare === 0 ? 'front' : base.rearShare === 1 ? 'rear' : 'four');
-  let need = !offered(m.id,x) ? 'No room on this one.' : '';
-  if (!remove && socket === 'drive' && (x === 'front' && !base.rearShare || x === 'rear' && base.rearShare === 1 || x === 'four' && base.rearShare > 0 && base.rearShare < 1)) need = 'It already drives that way.';
-  for (const y of Object.values(kit)) {
-    const req = EXTRA[y].needs;
-    const lacks = req === 'turbo' && !turbo ? 'a turbo' : req === 'boost' && !charged ? 'a compressor' : req === 'map' && !kit.map ? 'a map' : y === 'shaft' && axle === 'front' ? 'drive at the back' : '';
-    if (!lacks || remove && socket !== 'charger' && socket !== 'map' && socket !== 'drive') continue;
-    need = y === x ? 'Fit '+lacks+' first.' : 'Take off the '+EXTRA[y].name.toLowerCase()+' first.'; break;
-  }
+  const layout = base.rearShare === 0 ? 'front' : base.rearShare === 1 ? 'rear' : 'four';
+  const need = !offered(m.id,x) ? 'No room on this one.' :
+    !remove && x === layout ? 'It already drives that way.' : missingKit(kit,base,x);
   const then = { ...m }; if (Object.keys(kit).length) then.kit = kit; else delete then.kit;
   return { then, remove, need, was, price: (remove ? 0 : extraPrice(m.id,x))-(was ? trade(m.id,was) : 0) };
 }
@@ -53,6 +58,10 @@ export function risks(m: Equipment) {
 
 function breathe(d: Drive, m: Equipment, k: Kit) {
   const kind = k.charger, turbo = kind ? turbine(kind) : !!d.turboShare;
+  // One worklet parameter. Low four bits are the compressor in CHARGERS order, followed by the
+  // dump valve, anti-lag, open pipe and silencer. A stock turbo with work on its plumbing is 11.
+  d.note = (kind ? Object.keys(CHARGERS).indexOf(kind)+1 : turbo && (k.valve || k.anti) ? 11 : 0) |
+    (k.valve ? 16 : 0) | (k.anti ? 32 : 0) | (k.tail === 'open' ? 64 : k.tail ? 128 : 0);
   let factor = 1;
   if (k.balance) {
     const step = Math.round(d.limit*.045/50)*50;
@@ -72,15 +81,14 @@ function breathe(d: Drive, m: Equipment, k: Kit) {
       factor = 1+d.turboShare*boost; d.turboShare = 1-(1-d.turboShare)/factor;
     }
     d.spool = spool*(k.cooler === 'large' ? .78 : k.cooler === 'air' ? .91 : 1)*(k.gate ? 1.04 : 1);
-    if (k.valve && turbo) d.dump *= .55;
-    d.charge = { kind, fall, heat: heat*cooling*(k.mist ? .65 : 1), belt, anti: !!k.anti && turbo, flat: !!k.flat };
+    d.charge = { kind, dump: k.valve && turbo ? d.dump*.51 : d.dump, fall, heat: heat*cooling*(k.mist ? .65 : 1), belt, anti: !!k.anti && turbo, flat: !!k.flat };
   }
   const map = dial(m,'map');
   d.response = (k.throttles ? .34 : 0)+(k.map === 'road' ? -.3 : k.map ? .11 : 0)+map*.32;
   if (k.light) { d.flywheel *= .64; d.revRise *= 1.32; d.revFall *= 1.27; }
   if (k.crank) d.revRise *= .94;
   if (k.throttles) d.revRise *= 1.13;
-  if (k.launch) { d.launchCut = true; d.launch = Math.max(d.launch,d.limit*.58); }
+  if (k.launch) { d.launchCut = true; d.launch = Math.max(d.launch,d.limit*.62); }
   if (k.flat) { d.shiftTime *= .73; d.bangs = true; }
   const torque = d.torque.map((t,i) => {
     const r = saturate(i*1000/d.limit), mid = 1-Math.abs(r-.55)*1.6;
@@ -116,6 +124,7 @@ export function modify(t: Tuning, m: Equipment): Tuning {
     d.torque = d.torque.map((x,i) => x*(1+(k.pack ? .12 : 0)+(k.cold ? .088*saturate(i*1000/d.limit) : 0)));
     if (k.regen) { t.electric.coast *= 1.35; t.electric.chargePower *= 1.15; }
   } else breathe(d,m,k);
+  if (k.launch) d.flywheel = Math.max(.1,d.flywheel);
   if (k.shaft) { d.inertia *= .965; d.revRise *= 1.05; }
   if (k.rims) d.inertia *= .87;
   if (k.bush) s.rate *= 1.09;

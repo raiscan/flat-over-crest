@@ -6,7 +6,7 @@ import { Surface, type RallyCar, type Controls, type Fit, type Ground, type SimE
 import { lineOf } from '../shared/privateer/cars';
 import { MET, PER_KM, TROUBLE, canHave, knock, thump, type Blame, type FaultId, type Ills } from '../shared/privateer/faults';
 import type { Extras, Extra } from '../shared/privateer/specials';
-import { deal, modify, risks } from './adjust';
+import { deal, missingKit, modify, risks } from './adjust';
 import { Pressure, pull, type Drive } from './induction';
 import { fitOf, type Motor } from '../shared/privateer/motor';
 import { lightness, share, type Parts } from '../shared/privateer/parts';
@@ -113,6 +113,7 @@ function standard({ id, parts, fit }: Sound): Tuning {
   };
 }
 
+export const beforeStripping = (then: Motor) => then.kit ? missingKit(then.kit,standard(then).drive) : '';
 export const bargain = (m: Motor, x: Extra) => deal(m,x,standard(m).drive);
 export function sound(m: Sound): Tuning {
   const t = modify(standard(m),m);

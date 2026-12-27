@@ -5,6 +5,7 @@ import { CLASSES, ONLY, checks } from '../../src/shared/privateer/events.ts';
 import { newFit, worth } from '../../src/shared/privateer/motor.ts';
 import { FULL } from '../../src/shared/privateer/parts.ts';
 import { EXTRA, EXTRAS, extraPrice, offered, trade, type Kit } from '../../src/shared/privateer/specials.ts';
+import { seconds } from '../../src/shared/privateer/split-times.ts';
 import { purist } from '../../src/shared/privateer/tech.ts';
 import { CHARGERS, Pressure, pull, type Drive } from '../../src/sim/induction.ts';
 import { CEILINGS, bench, createOwned, rating, sound } from '../../src/sim/workshop.ts';
@@ -33,6 +34,15 @@ test('a swap is one deal. No free repairs, no payment for parts still needed, no
   expect(m.kit).toEqual({ charger:'roots' }); expect(p.money).toBe(money-extraPrice(m.id,'roots')+trade(m.id,'big'));
   expect(m.ills.clutch).toBe(.35); p.enter('test','l1'); expect(p.event?.motor).toBe(m); expect(p.change(m,'roots')).toBe(false);
   p.money = 0; expect(p.change(m,'four')).toBe(false);
+});
+
+test('put the original engine back only when all the boost plumbing can go with it', () => {
+  const { p,m } = garage('errand'); p.strip(m,'engine');
+  expect(p.change(m,'controller')).toBe(true);
+  const money = p.money;
+  expect(p.strip(m,'engine')).toBe(0); expect(p.money).toBe(money);
+  expect(p.change(m,'controller')).toBe(true);
+  expect(p.strip(m,'engine')).toBeGreaterThan(0); expect(p.change(m,'controller')).toBe(false);
 });
 
 test('a wet setting and a quick one travel with the car, independently, and cannot buy a controller', () => {
@@ -91,6 +101,24 @@ test('the restrictor caps either kind of drive, leaves the reference cars alone 
   }
   const { p,m } = garage('vesper'); m.parts = {}; expect(ONLY[1].ok(m)).toBe(true); p.change(m,'launch'); expect(purist(m)).toBe(false); expect(ONLY[1].ok(m)).toBe(false);
   p.change(m,'open'); expect(checks(CLASSES[2],m).find(c => c.id === 'exhaust')).toMatchObject({ ok:false, unsure:false });
+});
+
+test('estimates of whole builds stay within a second a mile of independent bot drives on the three surfaces', () => {
+  // tools/tuning.ts drives these combinations after all the single parts used to predict them.
+  const samples: [RallyCar,Kit,number[]][] = [
+    ['pip',{ charger:'big', controller:'controller', cooler:'large', anti:'anti', forged:'forged', map:'works', pump:'pump', jets:'jets' },[-5,-4.38,-1.54]],
+    ['vesper',{ charger:'screw', cooler:'water', bore:'bore', cams:'cams', intake:'intake', tail:'box' },[-1.82,-2.10,-1.02]],
+    ['citizen',{ rims:'rims', camber:'camber', pads:'pads', bars:'bars', lip:'lip', diff:'active' },[-.42,-1.32,-1.17]],
+  ];
+  for (const [id,kit,times] of samples) {
+    const car = readMotor({id})!, after = { ...car,kit }, result = seconds(car,after)!;
+    expect(result.measured).toBe(false);
+    for (const [i,t] of times.entries()) expect(Math.abs(result.seconds[i]-t)).toBeLessThan(1);
+    const backwards = seconds(after,car)!;
+    for (const [i,t] of result.seconds.entries()) expect(backwards.seconds[i]).toBeCloseTo(-t,8);
+  }
+  const car = readMotor({ id:'pip' })!;
+  expect(seconds(car,{ ...car,kit:{ charger:'big' } })?.measured).toBe(true);
 });
 
 test('a hard map on stock pistons has a cost on the road, and the right parts help', () => {

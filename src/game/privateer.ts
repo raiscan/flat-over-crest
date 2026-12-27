@@ -14,7 +14,7 @@ import { DECALS, asSold, colourOf, suggest } from '../shared/privateer/paint.ts'
 import { REPLY, caller, dealer, haggle, look, lookFee, printPaper, printShelf, type Ad, type Answer, type Caller } from '../shared/privateer/paper.ts';
 import { GROUPS, cures, groupOf, partPrice, partWorth, steps, type GroupId } from '../shared/privateer/parts.ts';
 import { EXTRA, readKit, readKnobs, type Extra, type Dial } from '../shared/privateer/specials.ts';
-import { bargain } from '../sim/workshop.ts';
+import { bargain, beforeStripping } from '../sim/workshop.ts';
 import { adjustable } from '../sim/adjust.ts';
 import { MOST_LATE, penalty, tasks, work, type Job, type Task } from '../shared/privateer/service.ts';
 import { SYSTEM, SYSTEMS, has, missing, purist, range, type SystemId } from '../shared/privateer/tech.ts';
@@ -335,7 +335,7 @@ export class Privateer {
   /** the same car, only changed: the lists know it by itself */
   private become(m: Motor, then: Motor): void { for (const k of Object.keys(m) as (keyof Motor)[]) if (!(k in then)) delete (m as Partial<Motor>)[k]; Object.assign(m, then); }
   /** off again, and sold for a little less than half. What was there before goes back on */
-  strip(m: Motor, g: GroupId): number { const n = m.parts[g] ?? 0; if (!n || !this.free(m)) return 0; const sum = Math.round(partWorth(m.id, g, n) * 0.8); this.become(m, withoutPart(m, g)); this.changed(m); this.book(`Took off and sold: ${groupOf(m.id, g).steps[n - 1]!.name.toLowerCase()}.`, sum, 'parts'); this.save(); return sum; }
+  strip(m: Motor, g: GroupId): number { const n = m.parts[g] ?? 0; if (!n || !this.free(m)) return 0; const then = withoutPart(m, g); if (beforeStripping(then)) return 0; const sum = Math.round(partWorth(m.id, g, n) * 0.8); this.become(m, then); this.changed(m); this.book(`Took off and sold: ${groupOf(m.id, g).steps[n - 1]!.name.toLowerCase()}.`, sum, 'parts'); this.save(); return sum; }
   /** has a system fitted */
   wire(m: Motor, s: SystemId): boolean { if (!this.free(m) || has(m, s) || missing(m, s).length || !this.pays(`${SYSTEM[s].name} for the ${nameOf(m.id)}.`, SYSTEM[s].price, 'parts')) return false; m.fitted.push(s); this.save(); return true; }
   /** turns the knob; that may be done anywhere, also in the service park */

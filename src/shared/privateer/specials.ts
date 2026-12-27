@@ -28,11 +28,11 @@ export const EXTRA = {
   scroll: part('charger', 'charger', 'Twin-scroll turbo', 2240, 15, 'turbo', 'Two passages keep the exhaust pulses apart right up to one wheel. A clean shove in the middle. It needs its own divided manifold, included.'),
   parallel: part('charger', 'charger', 'Parallel twin turbos', 3980, 27, 'pair', 'Half the cylinders feed each turbine. Two smaller wheels come in together and pass plenty of air at speed. Twice the plumbing.'),
   sequential: part('charger', 'charger', 'Sequential turbos', 4950, 31, 'pair', 'One turbine gets the gas first. A valve brings the second in as the first fills up. Plenty of pull either side of a small pause.'),
-  roots: part('charger', 'charger', 'Roots blower', 2300, 22, 'blower', 'The crank turns two lobed rotors. They carry air round the outside into the manifold. Pull at once, a whine and a fair bit of heat. The belt takes its share.'),
+  roots: part('charger', 'charger', 'Roots blower', 1740, 22, 'blower', 'The crank turns two lobed rotors. They carry air round the outside into the manifold. Pull at once, a whine and a fair bit of heat. The belt takes its share.'),
   screw: part('charger', 'charger', 'Twin-screw blower', 3350, 21, 'blower', 'Two screws trap air and squeeze it as it travels along them. Pull from low down with less heat than the Roots. Still costs power to turn.'),
-  centrifugal: part('charger', 'charger', 'Centrifugal blower', 2580, 15, 'impeller', 'A belt spins a little wheel very fast. It flings air outwards. Very little boost at low speed, a rising scream as the needle comes round.'),
+  centrifugal: part('charger', 'charger', 'Centrifugal blower', 2080, 15, 'impeller', 'A belt spins a little wheel very fast. It flings air outwards. Very little boost at low speed, a rising scream as the needle comes round.'),
   compound: part('charger', 'charger', 'Blower & turbo', 5800, 38, 'blower', 'A belt drives a blower until the exhaust can turn a big turbo. Then a bypass opens and the belt gets a rest. Quick off the mark. Heavy and hot.'),
-  electric: part('charger', 'charger', 'Electric compressor', 3900, 26, 'impeller', 'A small battery spins the wheel before the exhaust has done a thing. Smart away from a hairpin. The motor runs short of puff at high speed.'),
+  electric: part('charger', 'charger', 'Electric compressor', 2170, 16, 'impeller', 'A small battery spins the wheel before the exhaust has done a thing. Smart away from a hairpin. The motor runs short of puff at high speed.'),
   gate: part('control', 'gate', 'External wastegate', 395, 2, 'gate', 'A valve sends spare exhaust round the turbine to limit boost. A larger one holds the pressure steadier up the straight. A little more pipe.', 'turbo'),
   valve: part('control', 'valve', 'Blow-off valve', 190, 1, 'gate', 'Lift off and the throttle shuts. This valve lets trapped air out with a sneeze. The wheel keeps spinning instead of beating the air back and forth.', 'turbo'),
   controller: part('control', 'controller', 'Boost controller', 480, 1, 'gate', 'Tells the wastegate when to open. Choose less for loose ground or more for a long climb in Set-up. High pressure is hard on the pistons.', 'turbo'),
@@ -108,7 +108,7 @@ export const DIALS = {
   bars: ['Roll balance', 'Front', 'Even', 'Rear', 'The stiffer end carries more of the lean. Its inside tyre lets go first.'],
   height: ['Ride height', 'Low', 'Normal', 'High', 'Lower for a quick change of direction. Higher to keep the floor off the rocks.'],
   bias: ['Brake balance', 'Rear', 'Middle', 'Front', 'Move the bite to the front for a steady stop. Rearward helps turn into a bend.'],
-  wing: ['Wing angle', 'Flat', 'Middle', 'Steep', 'Steeper holds the tail down at speed. A shallow angle lets it run.'],
+  wing: ['Downforce', 'Low', 'Middle', 'High', 'A steeper angle holds the tail down at speed. A shallow one lets it run.'],
 } as const;
 export type Dial = keyof typeof DIALS;
 export type Knobs = Partial<Record<Dial, -1 | 1>>;

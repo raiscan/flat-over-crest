@@ -69,7 +69,10 @@ export class Powertrain {
     // torque only after that swap, leaving the real brakes untouched.
     pedal *= 1-throttleCut;
     if (kit.response) pedal += kit.response*pedal*(1-pedal);
-    if (kit.launchCut && !held && gear === 1 && speed < 9) pedal *= .77+.23*speed/9;
+    if (kit.launchCut && !held && gear === 1 && speed < 9) {
+      const spin = Math.max(car.wheels[0].spinRate,car.wheels[1].spinRate,car.wheels[2].spinRate,car.wheels[3].spinRate);
+      pedal *= 1-.42*saturate((spin*b.radius-speed-2)*.18);
+    }
     car.brake = brake;
     car.shifting = this.shift > 0;
     const wheels = car.wheels;

@@ -8,20 +8,20 @@ type Charger = NonNullable<Kit['charger']>;
 /** Net gain over an unblown engine, fraction of limit at threshold and full boost, response per second,
  * fall at the top, heat, share of crank power spent driving the belt. */
 export const CHARGERS: Record<Charger, readonly [number, number, number, number, number, number, number]> = {
-  small:       [.42, .17, .35, 8.5, .43, .76, 0],
-  big:         [.79, .39, .69, 2.2, 0, 1.15, 0],
+  small:       [.46, .14, .31, 9.5, .45, .76, 0],
+  big:         [.9, .40, .70, 2.3, 0, 1.15, 0],
   scroll:      [.55, .21, .41, 6.2, .12, .82, 0],
-  parallel:    [.68, .26, .50, 4.9, .07, .96, 0],
-  sequential:  [.70, .16, .34, 7.7, .02, 1, 0],
-  roots:       [.49, 0, .20, 0, .2, 1.3, .12],
-  screw:       [.55, 0, .21, 0, .09, .91, .09],
-  centrifugal: [.68, 0, 1, 0, 0, .87, .08],
-  compound:    [.74, .32, .63, 3.3, .03, 1.28, .1],
-  electric:    [.26, 0, .12, 22, .85, .56, 0],
+  parallel:    [.72, .27, .52, 4.7, .07, .96, 0],
+  sequential:  [.71, .15, .32, 7.9, .08, 1, 0],
+  roots:       [.64, 0, .13, 0, .3, 1.22, .125],
+  screw:       [.61, 0, .22, 0, .06, .86, .085],
+  centrifugal: [.93, 0, 1, 0, 0, .82, .072],
+  compound:    [.72, .36, .66, 3.1, .05, 1.28, .1],
+  electric:    [.38, 0, .10, 31, .83, .56, 0],
 };
 export const turbine = (x: Charger) => CHARGERS[x][3] > 0 && x !== 'electric';
 export interface Charge {
-  kind?: Charger; fall: number; heat: number; belt: number; anti: boolean; flat: boolean;
+  kind?: Charger; dump: number; fall: number; heat: number; belt: number; anti: boolean; flat: boolean;
 }
 export type Drive = Tuning['drive'] & {
   charge?: Charge; lock?: Kit['diff']; response?: number; launchCut?: boolean;
@@ -39,11 +39,11 @@ export class Pressure {
     let want = demand*saturate((rpm-d.boostStart)/(d.boostFull-d.boostStart));
     if (p.kind === 'centrifugal') want = r*r*gas;
     const up = d.spool;
-    this.first += (want-this.first)*(up ? Math.min(1,dt*(want > this.first ? up : d.dump)) : 1);
+    this.first += (want-this.first)*(up ? Math.min(1,dt*(want > this.first ? up : p.dump)) : 1);
     let air = this.first, belt = p.belt;
     if (p.kind === 'sequential') {
       const next = demand*saturate((r-.43)*4.8), share = saturate((r-.44)*6);
-      this.second += (next-this.second)*Math.min(1,dt*(next > this.second ? up*.51 : d.dump));
+      this.second += (next-this.second)*Math.min(1,dt*(next > this.second ? up*.51 : p.dump));
       air = this.first*(.64-.19*share)+.55*this.second;
     } else if (p.kind === 'compound') {
       const bypass = saturate(air*1.4);
