@@ -42,7 +42,7 @@ test('every part and every window of every car stands where its finest model has
       for (const n of nodes) if (n.name.startsWith('glass')) for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) want.add(mm(p.position[i], p.position[i + 1], p.position[i + 2]));
       const { bytes } = m.lods[0].glass as unknown as { bytes: Uint8Array }, v = new DataView(bytes.buffer, bytes.byteOffset), got = new Set<string>(), doors = new Set<string>();
       for (let o = 0; o + 36 <= bytes.length; o += 36) { const part = m.parts[bytes[o + 32]]; if (/^door_/.test(part.name)) doors.add(part.name); got.add(mm(v.getFloat32(o, true) + part.at[0], v.getFloat32(o + 4, true) + part.at[1], v.getFloat32(o + 8, true) + part.at[2])); }
-      expect([id, [...want].filter(p => !got.has(p)).length]).toEqual([id, 0]); expect([id, doors.size > 0]).toEqual([id, want.size > 0 && nodes.some(n => /^door_/.test(n.name))]); /* a tractor has none, and a buggy no glass in them */ m.dispose();
+      expect([id, [...want].filter(p => !got.has(p)).length]).toEqual([id, 0]); expect([id, doors.size > 0]).toEqual([id, nodes.some(n => /^door_/.test(n.name)) && nodes.some(n => n.name.startsWith('glass'))]); /* a tractor has no doors, a buggy no windows */ m.dispose();
     }
   } finally { spy.mockRestore(); unplug(); }
 }, 60_000);

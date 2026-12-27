@@ -35,6 +35,7 @@ NODES = nodes('body', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'mirror_L', 
 EXTRAS, SKIN = ('none',), ('body', 'door_FL', 'door_FR', 'glass')
 SHARE = shares(dict(body=20, door_FL=2.4, door_FR=2.4, bumper_F=2.4, bumper_R=.8, mirror_L=.4, mirror_R=.4, engine=6, horns=1.2, wobble_bell=.6, wobble_tail=1.0), dict(body=22, door_FL=2.4, door_FR=2.4, bumper_F=2.2, bumper_R=.7, mirror_L=.4, mirror_R=.4, engine=6, horns=1.2, wobble_bell=.6, wobble_tail=1.0))
 for S_ in SHARE.values(): [S_.pop('flap_' + t) for t in W4N]; S_['underbody'] = 10
+SHARE['_lod2'].update(four(wheel=8.5)); LEVELS = (('_lod1', 36500), ('_lod2', 13600))      # the bars of the tyres need their triangles
 
 
 if __name__ == '__main__': make(HERE, body, bits)

@@ -20,7 +20,7 @@ def PANELS(label, mid, lo, hi):
     """what becomes of a piece of the skin: node, material, options (../shell/body.py)"""
     side = 'R' if mid[0] > 0 else 'L'; door = (lo[0] > .30 or hi[0] < -.30) and lo[1] > -.36 and hi[1] < .72 and hi[1] - lo[1] > .6
     if label == 'glass': return ('glass', 'glass', dict(all=2600, sink=.002, fold=0))
-    if label == 'trim': return ('door_F' + side if door else 'body', 'trim', dict(all=2400, fold=0))
+    if label == 'trim': return ('door_F' + side if door else 'body', 'trim', rubber(lo, hi))
     if label == 'dark': return ('underbody', 'underbody', dict(all=10000, fold=0))
     if label == 'wing': return ('body', 'paint', dict(tris=5000))
     if door: return ('door_F' + side, 'paint', dict(tris=2800))
