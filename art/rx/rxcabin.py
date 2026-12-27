@@ -61,9 +61,10 @@ class Cabin:
         for way in bars: b.tube([Vector(p) for p in way], r * .92, 'cage', segs=8)
 
     # ---- the seat, and what hands and feet need
-    def seat(s, b, pipe='scarlet', shell=None):
+    def seat(s, b, pipe='scarlet', shell=None, lean=1.):
+        """lean: less than 1 sets the back more upright, where the wall behind it is near"""
         dy, dz = s.eye.y + .070, s.eye.z - .985; K_ = [(.300, .375, .180, .022), (.210, .360, .194, .050), (.050, .305, .200, .072), (-.120, .285, .198, .084), (-.225, .325, .196, .094), (-.300, .440, .198, .100), (-.365, .590, .208, .105), (-.425, .735, .214, .090), (-.465, .850, .188, .055), (-.490, .920, .146, .030), (-.505, .985, .120, .016), (-.512, 1.020, .098, .008)]
-        bucket(b, s.x, MID, SIDE, EP[pipe], K=[(y + dy, z + dz, w, h) for y, z, w, h in K_], shell=shell and EP[shell])
+        bucket(b, s.x, MID, SIDE, EP[pipe], K=[((y if y > -.225 else (y + .225) * lean - .225) + dy, z + dz, w, h) for y, z, w, h in K_], shell=shell and EP[shell])
         for sx in (-1, 1): b.box((.030, .34, .030), T((s.x + sx * .125, s.eye.y - .02, s.floor + .02)), 'metal_dark')
     def pedals(s, b):
         y, z = s.foot
