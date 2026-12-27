@@ -44,7 +44,7 @@ export class Toys {
       if (base) sheep.push(ride(base,spot));
     }
     const {g} = this.r;
-    if (sheep.length) await this.mount({at:0,load:()=>animal(g,'sheep',small),roles:sheep});
+    if (sheep.length) await this.mount({at:0,load:()=>animal(g,'sheep',small,0,this.stop.signal),roles:sheep});
     if (this.stop.signal.aborted) return;
     const harness = seat('noel','sleigh');
     if (harness) this.waiting.push({at:24,load:()=>animal(g,'reindeer',small,0,this.stop.signal),roles:[ride(harness,sleigh)]});

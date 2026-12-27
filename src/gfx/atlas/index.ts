@@ -1,6 +1,6 @@
 /** A winter's work for the model railway club. Only the map asks for it, and only once. */
 import type { AirLook } from '../places.ts';
-import type { Mesh, Program } from '../gl.ts';
+import type { Mesh, Program, Tex } from '../gl.ts';
 import type { WorldMaps } from '../maps.ts';
 import type { Drawable, Guest, Renderer } from '../renderer.ts';
 import { Sky } from '../sky.ts';
@@ -85,16 +85,25 @@ export class Atlas implements Drawable {
         s.albedo *= 1.0 - 0.35 * smoothstep(4.0, 12.0, length(p));`,
     });
   }
-  async build(small: boolean) {
+  private dots: Tex[] = [];
+  dispose() {
+    const { g } = this.r;
+    g.freeMesh(this.mesh); g.freeMesh(this.pins); g.freeMesh(this.wool);
+    g.freeTexture(this.sky.tex);
+    for (const t of this.dots) g.freeTexture(t);
+  }
+  async build(small: boolean, stop?: AbortSignal) {
     // The stages may have asked for a hundred programs after the garage opened. Only wait for ours.
     const { r, sky } = this, { g } = r, made = model(small, this.scale !== 1), ready = g.finishPrograms(undefined, g.asked, this.first);
     let start = performance.now(), part = made.next();
     while (!part.done) {
       if (performance.now() - start > 4) { await (globalThis.scheduler?.yield?.() ?? new Promise(resolve => setTimeout(resolve, 0))); start = performance.now(); }
+      if (stop?.aborted) { await ready; throw stop.reason; }
       part = made.next();
     }
-    this.mesh = part.value.mesh(g); await ready; sky.paint(this.lamp, AIR, [-0.72, 0.58, -0.38]);
-    const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); g.upload(t, data); return t; };
+    await ready; stop?.throwIfAborted();
+    this.mesh = part.value.mesh(g); sky.paint(this.lamp, AIR, [-0.72, 0.58, -0.38]);
+    const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); this.dots.push(t); g.upload(t, data); return t; };
     const ground = dot('r32f', new Float32Array([0])), black = dot('rgba8', new Uint8Array(4)), white = dot('rgba8', new Uint8Array([255, 128, 255, 128]));
     const maps = { size: 1, bounds: [-15, -15, 1 / 30, 1 / 30], wide: [0, 0, 0, 0], far: white, bind: (p: Program) => { p.t('uGroundMap', ground).t('uCanopyMap', black).t('uOpen', white); } } as unknown as WorldMaps;
     const reflect = r.onReflect;

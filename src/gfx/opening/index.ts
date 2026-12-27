@@ -22,13 +22,21 @@ export class Opening {
   private toys: Toys;
   private shaft: Veil; private motes: Veil;
   private glass: Veil;
+  private stop = new AbortController();
+  private release: () => void;
+  private live = false;
   constructor(private r: Renderer, private look: Look & { title?: Title } = {}) {
+    const first = r.g.asked;
     this.flight = new Flight(look);
     this.glass = dome(r);
     this.table = new Atlas(r, SCALE, look.work ? undefined : CLUB_ROOM); this.surface = worksSurface(r); this.toys = new Toys(r); this.shaft = beam(r); this.motes = dust(r);
+    this.release = r.g.ownPrograms(first);
   }
-  async build(small: boolean) {
-    const r = this.r, scene = this.scene = Object.assign(await this.table.build(small), { time: 0, prevTime: 0, frame: 0 });
+  async build(small: boolean, live = false) {
+    this.live = live;
+    const { signal } = this.stop;
+    const r = this.r, scene = this.scene = Object.assign(await this.table.build(small, signal), { time: 0, prevTime: 0, frame: 0 });
+    signal.throwIfAborted();
     // The garage car has no part in these reflections. Bind a real texture even on a fresh renderer.
     const reflect = scene.onReflect;
     scene.onReflect = p => {
@@ -40,11 +48,14 @@ export class Opening {
       const land = new Works(r, this.surface, group, small);
       this.works.push(land); scene.things.push(land);
       await new Promise(resolve => setTimeout(resolve, 0));
+      signal.throwIfAborted();
     }
     if (!small && (!this.look.work || this.look.work === 'coast')) scene.veils.push(this.shaft);
     if (!small && (!this.look.work || this.look.work === 'noel')) scene.veils.push(this.glass);
     if (!small && !this.look.work) scene.veils.push(this.motes);
-    await this.toys.build(scene, small, this.look.work); await r.g.finishPrograms();
+    await this.toys.build(scene, small, this.look.work, live);
+    signal.throwIfAborted();
+    if (!live) await r.g.finishPrograms();
     scene.veils.sort((a,b) => a.order - b.order);
     scene.motionBlur = small || this.look.work ? 0 : .27;
     if (this.look.work) {
@@ -58,6 +69,8 @@ export class Opening {
   show(t: number, dt = 1/60, cut = false) {
     const { r, scene, flight } = this;
     flight.at(t).set(r.view);
+    // Preserve the full width of the title and cards on tablets. Wider screens see more of the workshop.
+    if (this.live && r.outW * 9 < r.outH * 16) r.view.fov = 2 * Math.atan(Math.tan(flight.fov/2) * r.outH*16 / (r.outW*9));
     if (scene.lens) {
       scene.lens.focus = flight.focus;
       scene.lens.fstop = Math.min(.48, 4.7 / flight.focus);
@@ -71,7 +84,7 @@ export class Opening {
     }
     this.dt = dt;
     scene.time = scene.prevTime = t - dt;
-    scene.frame = Math.round(t / dt) + 127;
+    scene.frame = this.live ? scene.frame + 1 : Math.round(t / dt) + 127;
     for (let i = 0; i < this.works.length; i++) this.works[i].move(t, t - dt);
     this.toys.move(t, t - dt);
     if (cut || Math.abs(t - this.last - dt) > .00001) { r.reset = true; r.probe.restart(); }
@@ -79,5 +92,12 @@ export class Opening {
     r.shadows.fresh = true;
     r.visit(scene, this.render);
   }
-  dispose() { for (const work of this.works) work.dispose(); this.toys.dispose(); }
+  dispose() {
+    if (this.stop.signal.aborted) return;
+    this.stop.abort();
+    for (const work of this.works) work.dispose();
+    this.toys.dispose(); this.table.dispose(); this.release();
+    if (this.scene) { this.scene.things.length = this.scene.veils.length = 0; }
+    this.r.reset = true;
+  }
 }
