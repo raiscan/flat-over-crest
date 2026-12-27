@@ -18,6 +18,7 @@ install(page);
 // the picture lies under the page, so the page must not have a ground of its own; its canvas stays empty
 addEventListener('DOMContentLoaded', () => { const style = document.createElement('style'); style.textContent = 'html, body { background: transparent !important } #view { visibility: hidden }'; document.head.append(style); });
 
+/** what was just asked for; the window takes a moment */ let asked = ''; ipcRenderer.on('size', (_: unknown, w: number, h: number, full: boolean) => { plan.size = [w, h]; plan.full = full; });
 const early: Painted[] = []; let menus: Menus | null = null; ipcRenderer.on('painted', (_: unknown, p: Painted) => { if (menus) menus.paint(p); else early.push(p); });
 let line: ReturnType<typeof webgl> | null = null, turn = (): void => {};
 /** for looking for mistakes: every call is followed by the question whether the driver took it */
@@ -30,7 +31,7 @@ const card: Card = {
   context(canvas) {
     if (line) return line.gl; const K: Record<string, number> = {}; for (const k in WebGL2RenderingContext) { const v = (WebGL2RenderingContext as unknown as Record<string, unknown>)[k]; if (typeof v === 'number') K[k] = v; }
     const wide = () => plan.size[0], high = () => plan.size[1], here = plan.system === 'win32' ? windows.surface(plan.pane) : linux.surface(plan.pane, wide(), high());
-    ipcRenderer.on('size', (_: unknown, w: number, h: number) => { plan.size = [w, h]; if ('fit' in here) (here as ReturnType<typeof linux.surface>).fit(w, h); });
+    ipcRenderer.on('size', (_: unknown, w: number, h: number) => { if ('fit' in here) (here as ReturnType<typeof linux.surface>).fit(w, h); });
     const g = driver(here.address), wrong = g.GetError as () => number; while (wrong()) { /* what was before does not count */ } asking(g, wrong); const own = line = webgl(g, canvas, K); here.wait(plan.free ? 0 : 1);
     const taker = !plan.share ? null : plan.system === 'win32' ? windows.taker(here.address) : (here as ReturnType<typeof linux.surface>).taker(plan.program, own.extensions), mine = menus = new Menus(g, here.address, own.unit, own.back, taker, id => ipcRenderer.send('returned', id), () => ipcRenderer.send('ready', false)); if (mine.share) asking(mine.share, wrong); if (taker) asking(taker.calls, wrong); ipcRenderer.send('ready', mine.shares); for (const p of early.splice(0)) mine.paint(p);
     const under: unknown[] = [], stats = { pictures: 0, since: performance.now(), last: 0, gaps: [] as number[] };
@@ -42,6 +43,7 @@ const card: Card = {
     };
     ipcRenderer.send('about', `${own.gl.getParameter(own.gl.RENDERER)}, OpenGL ${own.gl.getParameter(own.gl.VERSION)}; menus ${mine.shares && plan.share ? 'stay on the card' : 'come through memory'}`); return own.gl;
   },
+  room: { choices: plan.rooms, now: () => asked || (plan.full ? 'full' : plan.size.join('x')), set: to => { asked = to; setTimeout(() => { if (asked !== to) return; asked = ''; dispatchEvent(new Event('resize')); }, 900); ipcRenderer.send('room', to); } },
   next(draw) { job = draw; if (!busy) ring(); },
   still() { const c = document.createElement('canvas'); if (line) { const s = line.still(); c.width = s.width; c.height = s.height; c.getContext('2d')!.putImageData(new ImageData(s.data, s.width, s.height), 0, 0); } return c; },
 };
