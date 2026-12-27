@@ -32,6 +32,17 @@ test('the car goes first, and what may be wanted later makes room and comes back
   find('sky/stage.jpg').answer('stage'); await stage; await rest(); find('sky/later.jpg').answer('later'); check(await later).toBe('came');
 });
 
+test('sound banks leave room for the car’s fine detail, and the scenery overlaps the last file', async () => {
+  calls = [];
+  const banks = ['audio/road.mp3', 'audio/menu.mp3'], stage = files.fetchBytes('ground/track.webp'), sounds = banks.map(f => files.fetchBytes(f));
+  await rest(); check(asked()).toEqual(banks);
+  const path = 'car/x/full.txt', fine = files.fetchBytes(path, files.RANK.soon);
+  await rest(); check(asked()).toEqual([...banks, path]);
+  for (const f of banks) find(f).answer('bank');
+  await Promise.all(sounds); await rest(); check(asked()).toEqual([...banks, path, 'ground/track.webp']);
+  find(path).answer('car'); find('ground/track.webp').answer('gravel'); await Promise.all([fine, stage]);
+});
+
 test('another stage overtakes: the first is given up, what both need is not fetched twice', async () => {
   calls = []; const only = late(files.fetchBytes('sky/a.jpg')), both = late(files.fetchBytes('sky/b.jpg')); await rest(); check(asked()).toEqual(['sky/a.jpg', 'sky/b.jpg']);
   files.overtake(['sky/b.jpg', 'sky/c.jpg']); check(await only).toBe('Overtaken'); check(await both).toBe('Overtaken'); await rest(); check(asked()).toEqual(['sky/a.jpg', 'sky/b.jpg', 'sky/c.jpg'].slice(1));
@@ -93,7 +104,9 @@ test('kept for the next visit only if it is what this version expects; old versi
 });
 
 test('expected files are handed over once and not kept', async () => {
-  calls = []; files.expect(['sky/early.jpg']); await rest(); find('sky/early.jpg').answer('early'); await rest(); check(text(await files.fetchBytes('sky/early.jpg'))).toBe('early'); check(calls.length).toBe(1);
+  calls = []; files.expect(['sky/early.jpg']); await rest(); find('sky/early.jpg').answer('early'); await rest();
+  await files.fetchAhead('sky/early.jpg'); // still waiting to be taken, even before the shelf has a copy
+  check(text(await files.fetchBytes('sky/early.jpg'))).toBe('early'); check(calls.length).toBe(1);
   const second = files.fetchBytes('sky/early.jpg'); await rest(); check(calls.length).toBe(2); find('sky/early.jpg').answer('x'); await second;
   files.expect(['sky/spare.jpg']); await rest(); find('sky/spare.jpg').answer('1'); await rest(); files.forget(['sky/spare.jpg']); const asks = files.fetchBytes('sky/spare.jpg'); await rest(); check(calls.length).toBe(4); find('sky/spare.jpg').answer('2'); check(text(await asks)).toBe('2');
 });
