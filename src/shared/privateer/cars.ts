@@ -19,7 +19,7 @@ export interface Line {
   /** the works never made a rally car of it. Its parts go on where the works stopped, further than is sensible; there is always one of these in the paper */ humble?: true;
   /** made for the track, with none of the help that came as standard on the road */ unassisted?: true;
   /** no water jacket or radiator */ airCooled?: true;
-  /** an old diesel: slow, and water does not trouble it, for there are no sparks */ diesel?: true;
+  /** a diesel has no spark plugs to get wet */ diesel?: true;
   /** how often it turns up in the paper: 1 is usual */ often?: number;
   /** what everybody writes who sells one */ said?: string;
   /** its maker's second and third colour; most have only the one */ trim?: readonly [string, string];
@@ -38,7 +38,7 @@ export const LINES: Record<PrivateCar, Line> = {
   dripper: { years: [1974, 1985], price: 3100, dear: 0.6, kg: 1900, kw: 45, shift: 0.52, grade: 0, diesel: true, often: 0.35, said: 'Diesel, and the chimes work. They cannot be switched off.', trim: [PINK, '#78cbbb'], lettered: true, last: FLOOR },
   teatime: { years: [2003, 2010], price: 6800, dear: 1.1, kg: 1560, kw: 184, shift: 0.2, grade: 1, pod: 'pods', last: FLOOR },
   twostep: { years: [2021, 2024], price: 17500, dear: 1.5, kg: 2260, kw: 300, shift: 0.1, grade: 1, often: 0.6, pod: 'pods', last: FLOOR, said: 'Comes with a very long cable.' },
-  dado: { years: [1987, 1993], price: 4200, dear: 0.85, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
+  dado: { years: [1987, 1993], price: 5400, dear: 0.85, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
   tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },
   fubuki: { years: [1994, 2000], price: 5900, dear: 1, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
@@ -48,6 +48,8 @@ export const LINES: Record<PrivateCar, Line> = {
   baram: { years: [2020, 2024], price: 16500, dear: 1.5, kg: 1340, kw: 150, shift: 0.3, grade: 1 },
   dorata: { years: [1990, 1996], price: 64000, dear: 2.6, kg: 1620, kw: 358, shift: 0.36, grade: 2, often: 0.4 },
   trophee: { years: [1992, 1995], price: 88000, dear: 3, kg: 2090, kw: 405, shift: 0.36, grade: 2, often: 0.4 },
+  blur: { years: [2002, 2003], price: 8700, dear: 1.1, kg: 1428, kw: 158, shift: 0.34, grade: 1, pod: 'lamp_pod', said: 'The chap who did the tracking took it round the block twice.' },
+  passe: { years: [1999, 2000], price: 1850, dear: 0.86, kg: 1595, kw: 96, shift: 0.37, grade: 1, diesel: true, pod: 'lamp_pod', said: 'Diesel. The miles were all in top gear.' },
   chaperone: { years: [1976, 1980], price: 3200, dear: 0.7, kg: 1073, kw: 81, shift: 0.4, grade: 0, pod: 'lamp_pod', said: 'The spare pair of back tyres will go in if you put the seat forward.' },
   biscuit: { years: [1964, 1971], price: 1900, dear: 0.5, kg: 810, kw: 56, shift: 0.39, grade: 0, last: FLOOR, said: 'The back seat is in the loft. It went up through the hatch.' },
   flatpack: { years: [1981, 1985], price: 2400, dear: 0.65, kg: 1530, kw: 114, shift: 0.44, grade: 1, last: FLOOR, said: 'Bring a friend. There is a wardrobe to go with it.' },

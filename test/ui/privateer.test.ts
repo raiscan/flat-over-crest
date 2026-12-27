@@ -1,0 +1,32 @@
+/** The small print and the shortcuts on the way to a rally. */
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { close, open, type El } from './page.ts';
+import { Privateer } from '../../src/game/privateer.ts';
+import { bench } from '../../src/sim/workshop.ts';
+import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
+import type { Shell } from '../../src/ui/privateer/kit.ts';
+import { LinePage } from '../../src/ui/privateer/line.ts';
+
+beforeAll(open); afterAll(close);
+
+function visit() {
+  const text = JSON.stringify({ on: true, begun: true, seed: 7, week: 1, money: 34000, motors: [{ id: 'pip' }] });
+  const book = new Privateer(() => ({ getItem: () => text, setItem() {} })), visits: string[] = [];
+  const shell = { book, changed() {}, show() {}, go(t: string) { visits.push(t); }, line() { visits.push('line'); },
+    ctx: { settings: () => ({ units: 'mph' }), host: { sound() {}, privateer: { bench } } } } as unknown as Shell;
+  const calendar = new CalendarPage(shell);
+  return { shell, book, visits, calendar, el: calendar.el as unknown as El };
+}
+
+test('a finger can leave a cup, reach the tests and get back to the garage from the line', () => {
+  const { shell, book, visits, calendar, el } = visit(), line = new LinePage(shell), start = line.el as unknown as El;
+  const row = (page: El, label: string) => page.querySelectorAll('.pv-row').find(e => e.textContent.startsWith(label))!.click();
+  book.invite('glen'); calendar.enter(); row(el, 'Back to the original sprint'); expect(book.club).toBeNull();
+  row(el, 'Licence tests'); expect(visits.pop()).toBe('events');
+  line.enter(); row(start, 'Out to'); expect(visits).toHaveLength(0); expect(book.event).toBeNull();
+  for (const [label, tab] of [['Wade Pip', 'garage'], ['Tyres', 'setup'], ['What helps you', 'setup']] as const) {
+    start.querySelectorAll('.pv-row').find(e => e.textContent.includes(label))!.click();
+    start.querySelector('.pv-press')!.click(); expect(visits.pop()).toBe(tab);
+  }
+  row(start, 'Not today'); expect(visits.pop()).toBe('calendar'); expect(book.money).toBe(34000);
+});

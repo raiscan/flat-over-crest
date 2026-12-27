@@ -2,6 +2,8 @@
 
 Options, Game, "Grown-up career", then a sum. While it is on, the Career door behind Race in the main menu leads here. Off again without a sum. The child's career, its purse, cars, times and medals are never read or written; the save has a key of its own (`foc.v1.privateer`).
 
+Before Atlas first writes over an older career, it keeps the original text once in `localStorage` under `foc.v1.privateer.before-atlas`, beside the live book. The page for trying things uses its own prefix for both. Atlas marks its books with `writer: "atlas"` and never replaces the copy. An older game can still open the live book, but when it writes it back, unfamiliar cars, guarantees, tuning parts, set-up notes and cup progress can disappear. Restoring the copy takes you back to that first day and loses all later changes.
+
 ## Where things are
 
 | | |

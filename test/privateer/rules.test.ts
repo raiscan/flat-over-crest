@@ -69,6 +69,23 @@ describe('the others', () => {
 /** waits for the weekend of that rally: the calendar has one only now and then */
 const rally = (p: Privateer, id = 'lr') => { while (p.bar('rally', id) === 'date') p.week++; return p.enter('rally', id); };
 describe('the save', () => {
+  test('the last page of the diary stays the same across a reload, even after retirements', () => {
+    const { p, s } = career(); p.tin(5000); p.buy(p.ads.findIndex(a => a.ask <= CHEAP));
+    for (let i = 0; i < 115; i++) { p.enter('test', 'l1'); p.retire(); }
+    expect(p.diary).toHaveLength(220); expect(new Privateer(() => s).diary).toEqual(p.diary);
+  });
+  test('keep the last book before Atlas, exactly once and only on the first write', () => {
+    // Written by 5bc1f2b1 after buying the cheapest car in the first paper.
+    const old = '{"on":true,"begun":true,"seed":20000001,"week":1,"money":295,"motors":[{"id":"pip","year":1979,"miles":117300,"paint":{"primary":"#5b6b4a","secondary":"#5b6b4a","accent":"#5b6b4a"},"paid":205,"ills":{"dampers":0.8,"clutch":0.38,"sills":0.6,"steering":0.51,"tyres":0.1,"discs":0.11,"engine":0.18},"known":[],"side":1,"parts":{},"fitted":[],"set":{},"fit":{"tyres":"team","springs":0,"gears":0,"engine":0},"since":1}],"chosen":0,"done":[],"fine":[],"marks":{},"signed":{},"best":{},"won":{},"sums":{"cars":-205},"album":{"pip":0},"news":"","diary":[{"week":1,"text":"Five hundred pounds, found in a biscuit tin. Told nobody.","sum":500,"left":500},{"week":1,"text":"Bought a green Wade Pip, 1979, from a farmer.","sum":-205,"left":295}],"reach":500,"sale":[null],"ads":[{"ask":4700},{"ask":4900},{"ask":104500},{"ask":600},{"ask":205,"gone":"sold"}],"event":null}';
+    const key = 'foc.v1.privateer', copy = key + '.before-atlas', s = store({ [key]: old });
+    const p = new Privateer(() => s);
+    expect([p.money, p.motor!.miles]).toEqual([295, 117300]); expect(s.all.size).toBe(1);
+    p.toggle(false); expect(s.getItem(copy)).toBe(old); expect(JSON.parse(s.getItem(key)!).writer).toBe('atlas');
+    const q = new Privateer(() => s); q.toggle(true); expect(q.motor).toEqual(p.motor);
+    s.setItem(key, old.replace('295', '185')); new Privateer(() => s).save();
+    expect(s.getItem(copy)).toBe(old);
+    const fresh = career().s; new Privateer(() => fresh).save(); expect(fresh.getItem(copy)).toBeNull();
+  });
   test('writes under one key of its own and comes back as it was', () => {
     const { p, s } = career(); p.inspect(0); p.offer(1, p.ads[1]!.floor); const i = p.ads.findIndex(a => a.ask <= CHEAP); expect(p.buy(i)).toBe(true); p.advertise(p.motor!); p.enter('test', 'l1'); p.finish({ time: 20, bumps: 0, jump: 0, speed: 0, flicks: 0 }, { ...nothing, ills: { ...p.motor!.ills, radiator: 0.6 } });
     expect([...s.all.keys()]).toEqual(['foc.v1.privateer']); const q = new Privateer(() => s); for (const k of ['money', 'week', 'motors', 'ads', 'shelf', 'diary', 'chosen', 'best', 'on'] as const) expect(q[k]).toEqual(p[k] as never); expect(q.has('l1')).toBe(true); expect(q.callerFor(q.motor!)).toEqual(p.callerFor(p.motor!));

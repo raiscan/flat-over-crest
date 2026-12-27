@@ -51,6 +51,8 @@ export const CHEAP = 230;
 /** The first edition ran up to the Twostep. Old saves remember a bid by column number.
  * Later cars go in the last space, so nobody buys another car on the strength of it. */
 const firstEdition = new Set(CARS.slice(0, CARS.indexOf('twostep') + 1));
+// Draw with the old weights. Changing a price must not move a bid to a different column.
+const drawPrice = (id: PrivateCar) => id === 'dado' ? 4200 : lineOf(id).price;
 /** `reach`: about as much as the reader could pay. Far dearer cars are rare, but there is always something to dream of */
 export function printPaper(seed: number, week: number, reach: number): Ad[] {
   const rng = new Rng(hash32(seed, week), 7), stock = forSale(), all = stock.filter(id => firstEdition.has(id)), humble = all.filter(id => lineOf(id).humble), rest = all.filter(id => !lineOf(id).humble), taken = new Set<string>(), ads: Ad[] = [];
@@ -60,9 +62,9 @@ export function printPaper(seed: number, week: number, reach: number): Ad[] {
   while (dealer(first.motor) > first.floor && first.motor.miles < 4e5) first.motor.miles = Math.round(first.motor.miles * 1.1 / 100) * 100; /* so cheap for a reason, or the dealer would have been there first */ ads.push(first);
   if (week < 3 || rng.chance(0.45)) ads.push(advert(find(rng.pick(humble), rng, rng.range(0, 0.6)), rng, rng.range(0.85, 1.35), taken));
   // a proper car that has stood in a barn for too long: the cheapest way to one, for whoever has more patience than pounds
-  if (week > 1 && rng.chance(0.65)) { const id = rng.weighted(rest.filter(q => lineOf(q).price < 9000), q => (lineOf(q).often ?? 1) * Math.min(1, plenty / lineOf(q).price)); ads.push(advert(find(id, rng, rng.range(1, 1.35)), rng, rng.range(0.7, 0.95), taken)); }
+  if (week > 1 && rng.chance(0.65)) { const id = rng.weighted(rest.filter(q => lineOf(q).price < 9000), q => (lineOf(q).often ?? 1) * Math.min(1, plenty / drawPrice(q))); ads.push(advert(find(id, rng, rng.range(1, 1.35)), rng, rng.range(0.7, 0.95), taken)); }
   while (ads.length < count) {
-    const used = ads.map(a => a.motor.id), id = ads.length === count - 1 && !used.includes(dream) && rng.chance(0.5) ? dream : rng.weighted(rest, id => (lineOf(id).often ?? 1) * Math.min(1, plenty / lineOf(id).price) ** 1.3 * (used.includes(id) ? lineOf(id).price > 12000 ? 0 : 0.15 : 1));
+    const used = ads.map(a => a.motor.id), id = ads.length === count - 1 && !used.includes(dream) && rng.chance(0.5) ? dream : rng.weighted(rest, id => (lineOf(id).often ?? 1) * Math.min(1, plenty / drawPrice(id)) ** 1.3 * (used.includes(id) ? lineOf(id).price > 12000 ? 0 : 0.15 : 1));
     ads.push(advert(find(id, rng, rng.range(0, 1) ** 1.3), rng, rng.range(0.82, 1.4), taken));
   }
   for (let i = ads.length - 1; i > 0; i--) { const j = rng.int(0, i); [ads[i], ads[j]] = [ads[j]!, ads[i]!]; }
@@ -91,7 +93,7 @@ export const REPLY: Record<Answer, readonly string[]> = {
   insulted: ['I shall pretend this conversation never took place.', 'For that money you can have the ashtray.', 'Good evening.', 'I would sooner give it to the hens.'],
 };
 
-/** Two kinds of parts, second-hand: whoever fits one of them this week pays half */
+/** Three kinds of parts, second-hand: whoever fits one of them this week pays half */
 export function printShelf(seed: number, week: number): GroupId[] { const rng = new Rng(hash32(seed, week), 11), left = GROUPS.filter(g => g !== 'extinguisher'), out: GroupId[] = []; for (let i = 0; i < 3; i++) out.push(left.splice(rng.int(0, left.length - 1), 1)[0]!); return out; }
 
 /** Somebody has read our own advertisement. Now and then nobody does */
@@ -99,9 +101,14 @@ export interface Caller { who: string; sum: number }
 /** for so many weeks after it was bought people ask why it is for sale again, and offer less. Without that one could live on the paper alone, better than by driving */
 export const ASKED = 8;
 const trust = ({ since }: Motor, week: number): number => (since === undefined ? 1 : 1 - 0.2 * Math.max(0, 1 - (week - since) / ASKED));
-export function caller(m: Motor, seed: number, week: number): Caller | null { const rng = new Rng(hash32(seed, week * 97 + m.miles), 13); return rng.chance(0.8) ? { who: rng.pick(OWNERS), sum: Math.max(scrap(m.id), round(worth(m) * rng.range(0.8, 1.06) * trust(m, week))) } : null; }
+// Everybody in the village read the same advert. A buyer will allow for work since,
+// and a private buyer might go a tenner over for a car they have known for eight weeks.
+// Even with six cars that pays less per week than an empty ice-cream van.
+export const GOODWILL = 10;
+const bid = (m: Motor, sum: number, extra = 0) => Math.min((m.outlay ?? Infinity) + extra, Math.max(scrap(m.id), round(sum)));
+export function caller(m: Motor, seed: number, week: number): Caller | null { const rng = new Rng(hash32(seed, week * 97 + m.miles), 13); return rng.chance(0.8) ? { who: rng.pick(OWNERS), sum: bid(m, worth(m) * rng.range(0.8, 1.06) * trust(m, week), trust(m, week) === 1 ? GOODWILL : 0) } : null; }
 /** what the dealer in the village gives for it, now, without looking up */
-export function dealer(m: Motor): number { return Math.max(scrap(m.id), round(worth(m) * 0.7)); }
+export function dealer(m: Motor): number { return bid(m, worth(m) * 0.7); }
 /** "1984 Wade Pip, brown, 78,000 miles" */
 export const headline = (m: Motor): string => `${m.year} ${nameOf(m.id)}, ${colourOf(m.paint)}, ${m.miles.toLocaleString('en-GB')} miles`;
 

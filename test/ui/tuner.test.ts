@@ -64,6 +64,8 @@ test('the shelf knows about batteries and oil, and the paper is still there when
   const { page, el, card, book, visits } = shop('twostep');
   page.enter('pack'); expect(card()).toContain('High-current cells'); expect(el.textContent).not.toContain('Forced induction');
   expect(el.textContent).not.toContain('Engine'); expect(el.textContent).not.toContain('Gear change');
+  page.enter('gearbox'); expect(el.querySelector('.tune-plot')!.textContent).toContain('Motor · rpm');
+  expect(el.textContent).not.toContain('Engine');
   book.motors = []; page.enter(); page.nav('ok'); expect(visits).toEqual(['paper']);
 });
 
@@ -90,4 +92,15 @@ test('a phone can open the diagram from the buttons and return to the car withou
   expect(el.textContent).toContain('Tarmac'); expect(el.textContent).toContain('Back to car');
   el.querySelector('.tune-run')!.click(); expect(el.querySelector('.tune-plot')).toBeNull();
   expect(book.money).toBe(40000); expect(runs).toEqual([]);
+});
+
+test('a second press after fitting a part cannot buy the next stage', () => {
+  for (const click of [false, true]) {
+    const { page, m, el, book } = shop(), money = book.money - book.priceOf(m,'engine');
+    page.enter('engine');
+    if (!click) page.nav('ok');
+    for (let i=0; i<2; i++) if (click) el.querySelector('.pv-press')!.click(); else page.nav('ok');
+    expect(m.parts.engine).toBe(1); expect(book.money).toBe(money);
+    expect(el.querySelectorAll('.cross-tile').find(e => e.classList.contains('is-focus'))!.textContent).toContain('Fitted');
+  }
 });

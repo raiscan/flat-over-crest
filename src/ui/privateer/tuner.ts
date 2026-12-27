@@ -95,10 +95,11 @@ export class TunerPage implements Page {
       const text = reason || (short > 0 ? pounds(short)+' short' : label+' '+(price < 0 ? '+' : '')+pounds(Math.abs(price)));
       press.push({ label:text, act, off:!!reason || short > 0, sure:price < 0 || price > Math.max(100,sh.book.money*.3) ? 'Sure? '+(price < 0 ? '+' : '')+pounds(Math.abs(price)) : undefined });
     };
-    const done = (ok: boolean, message: string, advance?: string) => {
+    const done = (ok: boolean, message: string) => {
       if (!ok) return;
       sh.ctx.toast(message); sh.show(null); this.bar.set(shelves(sh,m));
-      if (advance) { this.bar.go(this.bar.shelf!.id,advance); this.buttons.focus(true); }
+      // Leave the hand on the part just bought. A second press must not buy the next one.
+      if (this.bar.tile?.id !== article.id) this.bar.go(this.bar.shelf!.id,article.id);
       sh.changed();
     };
     if (g) {
@@ -110,7 +111,7 @@ export class TunerPage implements Page {
         if (used) flags.push(say('Second-hand this week. Half price.','sig'));
         const repairs = cures(g,step).filter(f => m.known.includes(f) && ill(m,f) >= TROUBLE).map(f => FAULT[f].name.toLowerCase());
         if (repairs.length && !need) flags.push(say('Also puts right: '+listed(repairs)+'.','sig'));
-        offer(sh.book.priceOf(m,g),() => done(sh.book.fit(m,g),used ? 'Second-hand, and fits' : 'Fitted',step < steps(g) ? g+(step+1) : undefined),'Fit',need);
+        offer(sh.book.priceOf(m,g),() => done(sh.book.fit(m,g),used ? 'Second-hand, and fits' : 'Fitted'),'Fit',need);
       } else if (step === n) {
         then = withoutPart(m,g); head += ' · Fitted';
         const back = troubles(then).filter(f => ill(m,f) < TROUBLE).map(f => FAULT[f].name.toLowerCase());
