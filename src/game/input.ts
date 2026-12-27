@@ -38,7 +38,7 @@ interface InputActions {
 }
 
 /** a controller that is plugged in */
-interface Hand { id: string; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns }
+interface Hand { id: string; state: PadState; known: boolean; own?: OwnPad; signs: PadSigns; /** the right stick: seconds it has rested in the middle, seconds it may still turn the view, and whether it has said anything yet */ calm: number; trust: number; heard: boolean }
 
 export class GameInput {
   readonly controls = { ...neutral };
@@ -165,13 +165,13 @@ export class GameInput {
       const pad = list[i];
       if (!pad || pad.connected === false) continue;
       let hand = this.pads.get(pad.index); const fresh = !hand;
-      if (!hand) { hand = { id: pad.id, state: padState(), known: false, signs: 'letters' }; this.pads.set(pad.index, hand); this.recall(hand); }
-      const { state } = hand, oldBits = state.buttons, oldX = state.x, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
+      if (!hand) { hand = { id: pad.id, state: padState(), known: false, signs: 'letters', calm: 0, trust: 0, heard: false }; this.pads.set(pad.index, hand); this.recall(hand); }
+      const { state } = hand, oldBits = state.buttons, oldX = state.x, oldRX = state.rx, oldWay = state.way, oldLT = state.lt, oldRT = state.rt, wasDown = state.any;
       if (!this.latest || pad.index === latestIndex) this.latest = pad;
       if (this.teacher && pad.index === latestIndex) { // whatever it does now is a lesson
         this.latest = pad; if (canInteract) this.learn(hand, pad, now); continue;
       }
-      hand.known = readPad(pad, state, hand.own);
+      hand.known = readPad(pad, state, hand.own); this.rely(hand, dt);
       if (state.any && !wasDown && !this.teacher) this.latest = pad;
       if (!hand.known) {
         if (!state.any || wasDown) continue;
@@ -185,6 +185,7 @@ export class GameInput {
       const pressed = state.buttons & ~oldBits;
       const engaged = pressed || (state.way && state.way !== oldWay)
         || (Math.abs(state.x) > 0.2 && Math.abs(state.x - oldX) > 0.04)
+        || (hand.trust > 0 && Math.abs(state.rx) > 0.2 && Math.abs(state.rx - oldRX) > 0.04)
         || (state.lt > 0.06 && Math.abs(state.lt - oldLT) > 0.04)
         || (state.rt > 0.06 && Math.abs(state.rt - oldRT) > 0.04);
       if (!canInteract && pressed) this.actions.wake();
@@ -285,6 +286,21 @@ export class GameInput {
   get lookBack(): boolean {
     if (this.device === 'keyboard') return this.keys.has('KeyV');
     return this.device === 'gamepad' && !!(this.hand && this.hand.state.buttons & LOOK);
+  }
+
+  /** how far the view is turned aside: -1 left, 1 right */
+  get lookAside(): number {
+    const { hand } = this; return this.device === 'gamepad' && hand?.known && hand.trust > 0 ? stickCurve(hand.state.rx) : 0;
+  }
+  /**
+   * Some controllers have a pedal where the right stick should be, and that one does not come back to the middle. So whatever is there may turn the view only four times
+   * as long as it has rested in the middle, half a minute at most; and what speaks for the first time from near its end may be a pedal or a quick thumb: four seconds.
+   */
+  private rely(hand: Hand, dt: number): void {
+    const { rx } = hand.state;
+    if (stickCurve(rx)) { hand.calm = 0; hand.trust = Math.max(0, Math.min(hand.trust, hand.heard || Math.abs(rx) < 0.5 ? 30 : 4) - dt); }
+    else if ((hand.calm += dt) > 0.25) hand.trust = Math.min(30, hand.trust + dt * 4);
+    hand.heard ||= rx !== 0;
   }
 
   private get hand(): Hand | undefined { return this.active ? this.pads.get(this.active.index) : undefined; }

@@ -8,10 +8,10 @@ beforeAll(open); afterAll(close);
 const pad = (id: string, mapping: string, axes: number[], down: number[] = []) => ({ id, index: 0, connected: true, mapping, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: down.includes(i), value: Number(down.includes(i)) })) });
 
 function hands(screen: string) {
-  const done: string[] = [], ui = { screen, typing: false, touch: { active: false }, nav: (way: string) => done.push(way), setDevice() {} }, kept = new Map<string, string>();
+  const done: string[] = [], orbit: number[][] = [], ui = { screen, typing: false, touch: { active: false }, nav: (way: string) => done.push(way), setDevice() {} }, kept = new Map<string, string>();
   const heard: Record<string, (e: unknown) => void> = {}; let held: unknown = null, now = 0; put({ navigator: { getGamepads: () => [held] }, addEventListener: (name: string, f: (e: unknown) => void) => { heard[name] ??= f; } });
-  const input = new GameInput(ui as unknown as GameUI, { camera() {}, reset() {}, hud() {}, photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit() {} }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
-  return { input, done, kept, ui, hold(p: unknown, frames = 1) { held = p; for (let i = 0; i < frames; i++) input.poll(now += 1 / 60, 1 / 60, true); },
+  const input = new GameInput(ui as unknown as GameUI, { camera() {}, reset() {}, hud() {}, photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit: (...by) => orbit.push(by) }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
+  return { input, done, orbit, kept, ui, hold(p: unknown, frames = 1) { held = p; for (let i = 0; i < frames; i++) input.poll(now += 1 / 60, 1 / 60, true); },
     /** the picture stands still for so long; at most a tenth of a second of it is counted as time */ stall(seconds: number) { input.poll(now += seconds, Math.min(seconds, 0.1), true); },
     key(code: string, repeat = false, late = 0) { heard.keydown!({ code, key: code, repeat, timeStamp: performance.now() - late, preventDefault() {} }); }, let(code: string) { heard.keyup!({ code }); } };
 }
@@ -62,4 +62,60 @@ test('the pedal in the garage: the right trigger little by little, or R, and onl
   const key = (name: string, code: string) => (input as unknown as Record<string, (e: unknown) => void>)[name]!({ code, repeat: false, target: null, preventDefault() {} });
   key('keydown', 'KeyR'); expect(input.foot).toBe(1); key('keyup', 'KeyR'); expect(input.foot).toBe(0);
   ui.screen = 'drive'; key('keydown', 'KeyR'); ui.screen = 'garage'; expect(input.foot).toBe(0);
+});
+
+/** a sorted controller: what its right stick says */
+const right = (x: number, y = 0, down: number[] = []) => pad('Xbox', 'standard', [0.004, 0, x, y], down);
+/** in the hands of somebody who drives with it, and has not touched that stick yet */
+function driver() { const all = hands('drive'); all.hold(right(0.004), 60); all.hold(right(0.004, 0, [0])); all.hold(right(0.004)); return all; }
+
+test('the right stick looks aside: nothing while it only drifts, as far as it is pushed, and back when it is let go', () => {
+  const { input, hold } = driver(), at = (x: number, y = 0, frames = 1) => { hold(right(x, y), frames); return input.lookAside; };
+  expect(at(0.004)).toBe(0); expect(at(0.15, 0, 600)).toBe(0); expect(at(-0.15, 0, 600)).toBe(0);
+  expect(at(0.5)).toBeGreaterThan(0.2); expect(at(0.5)).toBeLessThan(0.6); expect(at(0.7)).toBeGreaterThan(at(0.5)); expect(at(1)).toBe(1); expect(at(-1)).toBe(-1); expect(at(-0.5)).toBe(-at(0.5));
+  expect(at(0.004)).toBe(0); expect(at(0.004, 1, 30)).toBe(0); expect(at(0.004, -1, 30)).toBe(0); // up and down: nothing
+  expect(at(1, 0, 60 * 20)).toBe(1); expect(at(0)).toBe(0); // held for as long as anybody likes
+  hold(right(1, 0, [4])); expect(input.lookBack).toBe(true); expect(input.lookAside).toBe(1); hold(right(0.004, 0, [4])); expect(input.lookBack).toBe(true); expect(input.lookAside).toBe(0);
+  expect(input.step(10, 1 / 120)).toMatchObject({ steer: 0, throttle: 0, brake: 0, handbrake: 0 });
+});
+
+test('keys, a lost controller and one that was shown to the game look straight ahead', () => {
+  const { input, done, hold, key, let: go } = driver(); hold(right(1)); expect(input.lookAside).toBe(1);
+  key('KeyW'); expect(input.lookAside).toBe(0); go('KeyW'); hold(right(1), 30); expect(input.lookAside).toBe(0);
+  hold(right(1, 0, [0])); expect(input.lookAside).toBe(1); hold(null); expect(done).toContain('gone'); expect(input.lookAside).toBe(0);
+  const own = hands('drive'); own.kept.set('foc.v1.pads', '{"Xbox":{"taught":{"hand":{"button":0}}}}');
+  const book = new PadBook({ getItem: k => own.kept.get(k) ?? null, setItem() {} }); (own.input as unknown as { book: PadBook }).book = book;
+  own.hold(right(0.004), 60); own.hold(right(0.004, 0, [0])); own.hold(right(1), 5); expect(own.input.lookAside).toBe(0);
+  const wheel = hands('drive'); wheel.hold(pad('T300RS Racing wheel', '', [0, 0, 1, 1, 0, 1, 0, 0]), 60); wheel.hold(pad('T300RS Racing wheel', '', [0, 0, 1, 1, 0, 1, 0, 0], [0]), 5); expect(wheel.input.lookAside).toBe(0);
+});
+
+const using = (input: GameInput) => (input as unknown as { device: string }).device;
+test('the right stick alone takes over from the keys, as the left one does; a pedal in its place does not', () => {
+  const { input, hold, key, let: go } = hands('drive'); hold(right(0.004), 60); key('KeyC'); go('KeyC'); hold(right(0.004), 60); expect(using(input)).toBe('keyboard');
+  hold(right(0.12), 60); expect(using(input)).toBe('keyboard'); hold(right(1)); expect(using(input)).toBe('gamepad'); expect(input.lookAside).toBe(1); hold(right(0.004)); expect(input.lookAside).toBe(0);
+  for (const end of [-1, 1]) { const other = hands('drive'); other.hold(right(end), 60); other.key('KeyC'); other.let('KeyC'); for (let i = 0; i <= 20; i++) other.hold(right(end * (1 - i / 10))); expect(using(other.input)).toBe('keyboard'); }
+});
+
+test('the very first push counts, however quick, on a controller that says exactly 0 until it is touched', () => {
+  for (const way of [-1, 1]) {
+    const { input, hold } = hands('drive'), at = (x: number, frames = 1) => { hold(pad('Xbox', 'standard', [0, 0, x, 0]), frames); return input.lookAside; };
+    hold(pad('Xbox', 'standard', [0, 0, 0, 0]), 120); hold(pad('Xbox', 'standard', [0, 0, 0, 0], [0])); expect(at(0)).toBe(0);
+    expect(at(way)).toBe(way); expect(at(way, 60 * 3)).toBe(way); expect(at(-way)).toBe(-way); expect(at(0)).toBe(0); at(0, 60 * 6); expect(at(way, 60 * 20)).toBe(way);
+  }
+});
+
+test('a pedal where the right stick should be never leaves the view turned', () => {
+  for (const end of [-1, 1]) {
+    const { input, hold } = hands('drive'), at = (x: number, frames = 1) => { hold(right(x), frames); return input.lookAside; };
+    hold(right(end), 60); hold(right(end, 0, [0])); expect(at(end, 60)).toBe(0); // rests at its end from the beginning
+    for (let i = 0; i <= 20; i++) expect(at(end * (1 - i / 10))).toBe(0); expect(at(end, 60)).toBe(0); // pressed all the way and let go
+    const late = hands('drive'); late.hold(right(0), 600); late.hold(right(0, 0, [0])); late.hold(right(0)); // says nothing until it is touched, then where it is
+    late.hold(right(end * 0.93)); late.hold(right(end), 60 * 4); expect(late.input.lookAside).toBe(0); late.hold(right(end), 60 * 60); expect(late.input.lookAside).toBe(0); // for all the game knows that was a thumb: four seconds
+    at(0, 60); at(end, 60 * 6); expect(input.lookAside).toBe(0); // held half-way for a second, by chance: the view comes back by itself
+  }
+});
+
+test('the photograph is still turned by the right stick as before, up and down as well', () => {
+  const { ui, orbit, hold } = driver(); ui.screen = 'photo'; hold(right(1, 0)); hold(right(0.004, 1)); hold(right(1, 0, [11]));
+  expect(orbit.map(by => by.map(v => +(v * 60).toFixed(6) + 0))).toEqual([[-1.8, 0, 0, 0, 0], [0, -1, 0, 0, 0], [0, 0, 0, 0, 1]]);
 });
