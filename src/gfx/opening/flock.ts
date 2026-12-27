@@ -42,6 +42,7 @@ export const flock: Spot[] = [
   ['village','goods wagon',[2.32,.34,0],Math.PI,9.2],
   ['mainland','ferry',[-3.61,.125,1.689],Math.PI,3.75],
   ['jarvi','looking glass 1',[4.879,.175,-4.096],-2.8],
+  ['col','eagles nest',[2.735,2.549,-1.313],-2.57],
   ['savanna','elephant 0',[-3.35,1.258,3.47],-1.84],
   ['lava','tea tray',[-7.24,1.032,-3.929],-2.08],
 ];
@@ -49,7 +50,7 @@ export function ride(seat: Seat, [land,,at,yaw,delay=0]: Spot): Sample {
   const start = cue(land)+delay;
   return (t,prev,p) => {
     if (!seat || t < start) return false;
-    p[0].clear().scale(.124).turn('y',yaw).shift(at[0],at[1],at[2]).follow(seat[prev]);
+    p[0].clear().scale(land === 'mainland' ? .134 : .162).turn('y',yaw).shift(at[0],at[1],at[2]).follow(seat[prev]);
     acting(t,p,false);
     return true;
   };
