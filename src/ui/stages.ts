@@ -344,7 +344,7 @@ export class StagesScreen implements Screen {
     if (inShed(car)) {
       const time = this.ctx.host.shed?.best(car, spec.id);
       row('best', null, CAR_SPEC[car].name, time ? stageTime(time) : 'Just for fun');
-      row('pick', trickPic(car), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+      row('pick', trickPic(car, this.ctx.settings().coDriver), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
       row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => this.setHelp()); return;
     }
     row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
