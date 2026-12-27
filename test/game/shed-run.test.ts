@@ -156,10 +156,20 @@ test('another machine for the same circuit starts a new heat with four other car
   click('Another circuit'); expect(game.state.screen).toBe('tracks'); host.quit();
 });
 
+const figures = () => root.querySelectorAll('.is-in .figure').map(f => [f.querySelector('b')!.textContent, f.querySelector('span')!.textContent]);
+
+test('each bounce costs the sofa a handful of popcorn', async () => {
+  game.shed.open('all'); game.settings({ car: 'potato' }); await game.start('glen-1'); game.skipCountdown();
+  game.drive({ ...gas(0), aero: true }); pictures(2); game.drive(gas(0)); pictures(16); game.finish();
+  expect(result.shed?.counts.bounce).toBe(1);
+  expect(figures()).toEqual([['1', 'Bounce'], ['12', 'Bits of popcorn lost']]); host.quit();
+});
+
 test('the reel keeps the landing place of each pizza when winding back and forth', async () => {
   game.shed.open('all'); game.settings({ car: 'margherita' }); await game.start('glen-1'); game.skipCountdown();
   for (let i = 0; i < 2; i++) { game.drive({ ...gas(.4), aero: true }); pictures(1); game.drive(gas(.4)); pictures(30); }
-  game.finish(); expect(result.shed?.counts.pizza).toBe(2); game.replay(); pictures(2);
+  game.finish(); expect(result.shed?.counts.pizza).toBe(2);
+  expect(figures()[1]).toEqual(['2', 'Pizzas tossed']); game.replay(); pictures(2);
   const pizzas = () => game.state.scene.reel!.events!.filter(({ event: e }) => e.type === 'trick' && e.what === 'pizza');
   const landed = structuredClone(pizzas()); expect(landed).toHaveLength(2);
   for (const time of [5, .45, 3.8]) { host.replay({ type: 'seek', time }); pictures(1); expect(pizzas()).toEqual(landed); }

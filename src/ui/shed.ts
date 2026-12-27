@@ -1,6 +1,7 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type ShedCar } from '../contracts.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK } from '../shared/shed.ts';
+import { KERNELS } from '../shared/potato.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
 import { carPhoto } from './cups.ts';
@@ -107,6 +108,7 @@ export const SHED_CSS = css`
 .foc-run .order small { display: block; font-size: 30u; color: var(--dim); letter-spacing: .07em; margin-top: 16u; }
 .foc-run .figures { display: flex; align-items: center; margin-top: 72u; gap: 96u; }
 .foc-run .figure { display: flex; align-items: center; gap: 24u; }
+.foc-run .figure .foc-trick-pic { width: 80u; height: 80u; }
 .foc-run .figure b { font: 600 96u/1 'FOC Cond', sans-serif; color: var(--sig); }
 .foc-run .figure span { font: 500 40u/1.1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .045em; }
 .foc-run p { margin-top: 38u; font-size: 30u; color: var(--dim); }
@@ -118,6 +120,8 @@ export const SHED_CSS = css`
 .foc.compact .foc-run .order { font-size: 40u; }
 .foc.compact .foc-run .order small { font-size: 23u; margin-top: 8u; }
 .foc.compact .foc-run .figures { margin-top: 34u; gap: 56u; }
+.foc.compact .foc-run .figure { gap: 15u; }
+.foc.compact .foc-run .figure .foc-trick-pic { width: 52u; height: 52u; }
 .foc.compact .foc-run .figure b { font-size: 62u; }
 .foc.compact .foc-run .figure span { font-size: 28u; }
 .foc.compact .foc-run p { font-size: 24u; margin-top: 20u; }
@@ -130,13 +134,24 @@ export function shedResult(d: ResultsData): HTMLElement {
   const order = standing ? placeWord(standing.place) + (standing.heat ? ' on the grid' : ' of ' + standing.table.length) :
     rival ? (rival.won ? `You beat ${rival.name}` : `${rival.name} won`) : '';
   const better = before === null || d.time < before;
-  const stat = (n: string | number, title: string) => h('div', 'figure', h('b', '', String(n)), h('span', '', title));
+  const stat = (n: string | number, title: string, one = title, pic?: SVGSVGElement) => h('div', 'figure', pic, h('b', '', String(n)), h('span', '', n === 1 ? one : title));
+  function second() {
+    switch (car) {
+      case 'fishtank': return stat(counts.knocks ?? 0, 'Things flattened', 'Thing flattened');
+      case 'potato': return counts.bravo ? stat(counts.bravo, 'Things jumped over', 'Thing jumped over') : stat(KERNELS * (counts.bounce ?? 0), 'Bits of popcorn lost');
+      case 'margherita': return stat(counts.pizza ?? 0, 'Pizzas tossed', 'Pizza tossed');
+      case 'sidekick': return stat(counts.page ?? 0, 'Lost notes', 'Lost note');
+      case 'runnerbean': if (counts.tipped) return stat(counts.tipped, 'Royals tipped over', 'Royal tipped over'); break;
+      case 'royal': if (counts.lean) return stat(counts.lean, 'Leans', 'Lean'); break;
+      case 'puddle': if (counts.bravo) return stat(counts.bravo, 'Stunts landed', 'Stunt landed'); break;
+    }
+    return stat(d.longestJump.toFixed(1) + ' m', 'Longest jump');
+  }
   return h('div', 'foc-run rise',
     h('div', 'foc-label sig', where + '  ·  ' + d.spec.name),
     h('div', 'clock', h('div', 'time', stageTime(d.time)), h('div', 'order', order, rival ? h('small', '', `By ${rival.by.toFixed(1)} s`) : d.penalty ? h('small', '', `No joker  +${d.penalty} s`) : null)),
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
-    h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural),
-      car === 'fishtank' ? stat(counts.knocks ?? 0, 'Things flattened') : car === 'runnerbean' && counts.tipped ? stat(counts.tipped, 'Royals tipped over') : stat(d.longestJump.toFixed(1) + ' m', 'Longest jump')),
+    h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car)), second()),
     h('p', '', 'Just for fun. The record book never hears of this.'));
 }
 
