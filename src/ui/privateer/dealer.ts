@@ -6,7 +6,7 @@ import { CLASSES, NEED, checks } from '../../shared/privateer/events.ts';
 import { FAULTS, TROUBLE, WEAR_WORD, canHave } from '../../shared/privateer/faults.ts';
 import { MAKERS, carsOf, crest, makerOf, type Maker } from '../../shared/privateer/makers.ts';
 import { mileage, GROUNDS, mile, called, cost, ill, nameOf, troubles, type Motor } from '../../shared/privateer/motor.ts';
-import { COLOURS, colourOf } from '../../shared/privateer/paint.ts';
+import { COLOURS, colourOf, shownIn } from '../../shared/privateer/paint.ts';
 import { COVER, EXCESS, dealer, forecourt, listPrice, quote, rebuilt, type Offer } from '../../shared/privateer/paper.ts';
 import { groupOf } from '../../shared/privateer/parts.ts';
 import type { PromptDef } from '../core.ts';
@@ -56,7 +56,7 @@ export class DealerPage implements Page {
   private get paintable(): boolean { return !this.used && CAR_SPEC[this.m.id].paint === 'colours'; }
   private get gone(): boolean { return this.sh.book.gone(this.offer); }
   private get due(): number { return this.offer.price - (this.old ? dealer(this.old) : 0); }
-  private get shade(): number { return this.colours.get(this.m.id) ?? 2; }
+  private get shade(): number { return this.colours.get(this.m.id) ?? shownIn(this.m.id); }
   private photo(id: PrivateCar): HTMLElement {
     let photo = this.photos.get(id);
     if (!photo) { photo = h('div', 'dl-photo'); carPhoto(id, photo); this.photos.set(id, photo); }
@@ -64,7 +64,7 @@ export class DealerPage implements Page {
   }
   private ticket(id: PrivateCar): Offer {
     const { seed, week } = this.sh.book;
-    return quote(id, this.used, seed, week, COLOURS[this.colours.get(id) ?? 2]![0])!;
+    return quote(id, this.used, seed, week, COLOURS[this.colours.get(id) ?? shownIn(id)]![0])!;
   }
   private shelves(): Shelf[] {
     const { book } = this.sh; this.stock.clear();

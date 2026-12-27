@@ -1,8 +1,10 @@
 import { expect, test } from 'bun:test';
 import { Privateer, type Toll } from '../../src/game/privateer.ts';
+import { CAR_SPEC } from '../../src/contracts.ts';
 import { ROOM, forSale } from '../../src/shared/privateer/cars.ts';
 import { MAKERS, carsOf } from '../../src/shared/privateer/makers.ts';
 import { MILE, secret, troubles } from '../../src/shared/privateer/motor.ts';
+import { COLOURS, shownIn } from '../../src/shared/privateer/paint.ts';
 import { GROUPS } from '../../src/shared/privateer/parts.ts';
 import { printPaper, forecourt, quote, caller, dealer } from '../../src/shared/privateer/paper.ts';
 
@@ -168,4 +170,12 @@ test('a cheap agreement for a different car in an early paper is left behind', (
   const half = dealer(ad.motor) / 2;
   expect(agreed(half - 1).book.ads[2]!.firm).toBeFalsy();
   expect(agreed(half).book.ads[2]).toMatchObject({ firm: true, ask: half });
+});
+
+test('no maker shows two new cars in the same colour, and the chart opens on the one the car wears', () => {
+  for (const m of MAKERS) {
+    const painted = carsOf(m).filter(id => CAR_SPEC[id].paint === 'colours'), words = painted.map(id => COLOURS[shownIn(id)]![1]);
+    expect(new Set(words).size, `${m.name}: ${painted.map((id, i) => `${id} ${words[i]}`).join(', ')}`).toBe(words.length);
+    for (const id of painted) expect(quote(id, false, 7, 3)!.motor.paint.primary).toBe(COLOURS[shownIn(id)]![0]);
+  }
 });

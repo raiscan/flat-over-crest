@@ -7,7 +7,7 @@ import { DealerPage } from '../../src/ui/privateer/dealer.ts';
 import type { Motor } from '../../src/shared/privateer/motor.ts';
 import { dealer, listPrice } from '../../src/shared/privateer/paper.ts';
 import { MAKERS } from '../../src/shared/privateer/makers.ts';
-import { COLOURS } from '../../src/shared/privateer/paint.ts';
+import { COLOURS, shownIn } from '../../src/shared/privateer/paint.ts';
 import type { NavInput } from '../../src/ui/types.ts';
 
 beforeAll(open); afterAll(close);
@@ -36,13 +36,13 @@ test('both shoulders switch counters, a quiet road or a slow model cannot delay 
 });
 
 test('a long row reaches the rallycross model, the old car is named and changing the exchange cancels confirmation', () => {
-  const { book, pages, el, card, queue, press } = visit(), allow = dealer(book.motor!);
+  const { book, pages, el, card, queue, press } = visit(), allow = dealer(book.motor!), next = COLOURS[(shownIn('cabbage') + 1) % COLOURS.length]!;
   press('right', 'right', 'right'); expect(queue.at(-1)!.m.id).toBe('cabbage');
-  press('ok', 'right', 'down'); expect(card()).toContain('Blue'); press('back', 'ok', 'left');
+  press('ok', 'right', 'down'); expect(card().toLowerCase()).toContain(next[1]); press('back', 'ok', 'left');
   expect(card()).toContain('No part exchange'); press('down', 'ok'); expect(card()).toContain('Vesper'); expect(card()).toContain('Hand over');
   press('up', 'ok'); expect(book.money).toBe(50000); press('back', 'down', 'ok', 'ok');
   expect(el.dataset.sheet).toBe('keys'); expect(book.money).toBe(50000 + allow - listPrice('cabbage'));
-  expect(book.motors.map(m => m.id)).toEqual(['cabbage']); expect(book.motor!.paint.primary).toBe(COLOURS[3][0]);
+  expect(book.motors.map(m => m.id)).toEqual(['cabbage']); expect(book.motor!.paint.primary).toBe(next[0]);
   press('ok'); expect(pages).toEqual(['garage']);
 });
 

@@ -3,7 +3,7 @@ import { CARS } from '../../contracts.ts';
 import { Rng, hash32, seedFromText } from '../rng.ts';
 import { forSale, lineOf, type PrivateCar } from './cars.ts';
 import { makerOf, carsOf, type Maker } from './makers.ts';
-import { COLOURS, asSold, colourOf } from './paint.ts';
+import { COLOURS, asSold, colourOf, shownIn } from './paint.ts';
 import { canHave, FAULT, FAULTS, TROUBLE, type FaultId } from './faults.ts';
 import { NOW, mileage, newFit, nameOf, scrap, troubles, usual, worth, type Motor } from './motor.ts';
 import { GROUPS, type GroupId } from './parts.ts';
@@ -139,7 +139,7 @@ export function forecourt(maker: Maker, seed: number, week: number): PrivateCar[
 }
 
 /** A used price includes the ramp and the guarantee. Even mending everything free would leave nothing in it for a trader. */
-export function quote(id: PrivateCar, used: boolean, seed: number, week: number, colour = COLOURS[2]![0]): Offer | null {
+export function quote(id: PrivateCar, used: boolean, seed: number, week: number, colour = COLOURS[shownIn(id)]![0]): Offer | null {
   const maker = makerOf(id);
   if (!maker || !(used ? forecourt(maker, seed, week) : carsOf(maker)).includes(id)) return null;
   if (!used) {
