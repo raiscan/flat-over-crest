@@ -72,7 +72,7 @@ def wheel(rng, kind, length):
     y += (.13*rush + (.02 if kind in ('clock', 'tape') else .096)*mesh)*edge(t, .05, .13)
     if kind == 'tape':
         y += .55*rush*edge(t, .09, .12)
-        put(y, length, impact(rng, 'jack', 2.2), 1.4)
+        y += .18*np.sin(whistle(1290+1150*p**2))*edge(t, .14, .19)
     return y
 
 
@@ -163,16 +163,115 @@ def boil(rng, horns, length):
     return y * edge(t, .17, .20)
 
 
+def china(t, size):
+    return modes(t, [(1743, 1, .093), (2410, .86, .068), (2920, .68, .044),
+                     (4970, .47, .027)], size) * edge(t, .0005, .023)
+
+
 def cups(rng, length):
+    # Four different cups. In lava.ts a cup meets the tray each time sin(23t)
+    # crosses zero. Leave the first few frames to the lid, then hear them land.
+    t = clock(length)
+    x = .43*grit(rng, t, [130, 1700], .24)
+    for i, scale in zip((0, 1, 3, 4), (.83, 1.17, .96, 1.31)):
+        cup = china(clock(.45), scale)
+        for bounce in range(6):
+            at = i*.011 + bounce*np.pi/23
+            gain = .32 if not bounce else .68**(bounce-1)
+            put(x, at, cup, gain)
+            put(x, at+.022, cup, .36*gain)
+    return x
+
+
+def lid(rng):
+    t = clock(.74)
+    y = modes(t, [(179, 1.25, .137), (452, .8, .143), (856, .61, .091),
+                  (1744, .69, .038), (3031, .47, .059)])
+    y += 2.1*grit(rng, t, [140, 4400], .059)
+    put(y, .038, struck(rng, 'slam'), 3)
+    put(y, .215, impact(rng, 'jack', 1.59), 1.44)
+    return y
+
+
+def paddle(rng):
+    # Thumb catch at 27.75, staff takes half a turn from 28.03 to 28.50.
+    t = clock(.75)
+    turn = np.clip((t-.28)/.47, 0, 1)
+    speed = np.sin(np.pi*turn)
+    x = speed*(.72*tone(rng.standard_normal(len(t)), [330, 4130], 'band')
+               + .14*np.sin(whistle(480+550*speed)))
+    put(x, 0, struck(rng, 'click'))
+    return x
+
+
+def treadwheel(rng, length):
+    # Twenty planks, one iron fixing on every other one. Same rim speed as loch.ts.
+    step = TAU*.23/(20*.49)
     x = np.zeros(round(length*RATE))
-    t = clock(.47)
-    for i in range(19):
-        scale = rng.uniform(.73, 1.33)
-        cup = modes(t, [(1743, 1, .083), (2410, .86, .068), (2920, .68, .044)], scale)
-        at = length*rng.random()**2
-        put(x, at, cup*edge(t, .001, .03), 1-at/length)
-        put(x, at+.037, cup*edge(t, .001, .03), .43*(1-at/length))
-    x += .68*grit(rng, clock(length), [130, 1700], .24)
+    t = clock(.21)
+    for i, at in enumerate(np.arange(0, length, step)):
+        tap = modes(t, [(289, .94, .043), (584, 1, .029), (1290, .41, .015)], rng.uniform(.95, 1.06))
+        tap += .31*grit(rng, t, [550, 3900], .016)
+        put(x, at, tap*edge(t, .0007, .016), 1 if i%5 == 0 else .66)
+        if i%2 == 0:
+            put(x, at+.024, impact(rng, 'nut', .62), .36)
+    return x
+
+
+def globe(rng, length):
+    # Two shells in brass rims. Beating glass notes as the rims come together.
+    t = clock(length+.72)
+    y = np.zeros(len(t))
+    for onset, f in [(0, hz(83)), (length, hz(88))]:
+        u = clock(.94)
+        glass = modes(u, [(1, .86, .28), (1.004, .74, .24), (2.64, .55, .093), (4.11, .27, .045)], f)
+        put(y, onset, glass*edge(u, .002, .033))
+    put(y, 0, wheel(rng, 'roll', length), .63)
+    return y
+
+
+def sail(rng, length):
+    t = clock(length)
+    air = tone(rng.standard_normal(len(t)), [196, 3130], 'band')
+    creak = np.sin(whistle(295-105*t/length+17*np.sin(t*93)))
+    x = (air+.21*creak)*edge(t, length*.21, length*.78)
+    put(x, 0, impact(rng, 'jack', .7))
+    put(x, length*.39, fold(rng, 'paper', length*.58), .52)
+    return x
+
+
+def hook(rng):
+    # The tape catches its zero stop. The free end takes a set and rings twice.
+    t = clock(.44)
+    x = modes(t, [(578, .86, .042), (1841, 1, .082), (2522, .9, .031), (4951, .41, .046)])
+    x += .81*grit(rng, t, [470, 9710], .016)
+    put(x, .019, impact(rng, 'jack', 2.32), 1.71)
+    put(x, .058, impact(rng, 'nut', 1.64), 1.11)
+    return x
+
+
+def badge(s, at):
+    # Stops in ms from the start of the roll in works/badge.ts. The S is a beat late.
+    rng = np.random.default_rng(885)
+    for ms in (12, 43, 75, 107, 151, 173, 217, 248, 278, 316, 353, 383, 412, 439, 1230):
+        pan = .58*min(1, ms/240-1)
+        snap = impact(rng, 'relay', rng.uniform(.74, 1.32))
+        put(snap, .006, impact(rng, 'nut', 1.42), .52)
+        snap *= edge(clock(len(snap)/RATE), .0003, .018)
+        s.add('machinery', at-.48+ms/1000, snap, .30 if ms > 480 else .16, pan)
+
+
+def cord(rng):
+    # Braid rubbing through the eye from the start of the pull to the latch.
+    # The toggle clicks 33 ms before black. Leave 24 ms for the MP3
+    # decoder's filter bank before the first frame of black.
+    t = clock(.346)
+    speed = np.sin(np.pi*t/.346)
+    x = .20*tone(rng.standard_normal(len(t)), [1190, 4600], 'band')
+    x *= speed*(.5+.42*np.cos(whistle(76*speed)))
+    x += .042*speed*np.sin(whistle(428+533*t))
+    put(x, .294, impact(rng, 'jack', .87), .52)
+    put(x, .337, impact(rng, 'relay', 1.33), 1.21)
     return x
 
 
@@ -186,7 +285,28 @@ def last_word():
         return signal.resample_poly(x, RATE, bank.samplerate)
 
 
-def effect(rng, horns, kind, length):
+def effect(rng, horns, cue):
+    kind, length, land = cue['kind'], cue.get('long', 0), cue.get('land')
+    if kind == 'switch' and cue['at'] > 90:
+        return cord(rng)
+    if land == 'mug' and kind == 'click':
+        x = china(clock(.46), .81)
+        put(x, .026, impact(rng, 'nut', .91))
+        return x
+    if land == 'mainland' and kind == 'click':
+        return paddle(rng)
+    if land == 'mainland' and kind == 'slam':
+        return struck(rng, 'clunk')
+    if land == 'glen' and kind == 'roll':
+        return treadwheel(rng, length)
+    if land == 'noel' and kind == 'roll':
+        return globe(rng, length)
+    if land == 'terra' and kind == 'wind':
+        return sail(rng, length)
+    if land == 'island' and kind == 'click' and cue['at'] == 77.25:
+        return hook(rng)
+    if land == 'lava' and kind == 'slam':
+        return lid(rng)
     if kind in ('click', 'clunk', 'door', 'slam', 'switch', 'spring', 'bell'):
         return struck(rng, kind)
     if kind in ('clock', 'ratchet', 'gear', 'chain', 'roll', 'wind', 'lift', 'tape'):
