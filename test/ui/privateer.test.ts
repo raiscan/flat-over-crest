@@ -82,7 +82,8 @@ test('the paper knows whose car it is after the handshake, until it is sold on',
     paper.enter(); expect(headline()).toContain('wants');
     expect(book.buy(book.ads.findIndex(a => !a.gone && a.ask <= book.money))).toBe(true); const i = book.ads.findIndex(a => a.gone === 'sold');
     (el.querySelectorAll('.ad')[i]!).click(); expect(headline()).toContain('Yours now');
-    book.motors.pop(); paper.enter(); el.querySelectorAll('.ad')[i]!.click(); expect(headline()).toContain('Sold'); expect(headline()).not.toContain('Yours');
+    // sold on, while another one of the same model and price is still there
+    book.motors.push({ ...book.motors.pop()!, year: 1901 }); paper.enter(); el.querySelectorAll('.ad')[i]!.click(); expect(headline()).toContain('Sold'); expect(headline()).not.toContain('Yours');
   } finally { paper.leave(); }
 });
 
