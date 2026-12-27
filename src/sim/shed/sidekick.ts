@@ -1,7 +1,6 @@
 /** Three patches of rubber. The front one has a spring up each fork leg, the left rear one belongs to the chair. */
-import type { SimEvent, Trick, VehicleState } from '../../contracts';
-import { clamp, saturate, wrapPi } from '../../shared/mathx';
-import { dcos, dsin } from '../../stage/dmath';
+import { Hit, type SimEvent, type Trick, type VehicleState } from '../../contracts';
+import { clamp, saturate } from '../../shared/mathx';
 import type { Tuning, Changes } from '../tuning';
 import type { Antics } from './index';
 
@@ -51,7 +50,7 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
         a[3] = (fast ? -1 : 1)*Math.min(1,run/(fast ? 1.2 : 1.9));
         if (a[0] > .6) { run = 0; a[3] = 0; }
       }
-      const leaf = Math.floor(car.s/96);
+      const leaf = Math.max(0,Math.floor(car.s/96));
       if (leaf > page && page >= 0 && car.speed > 3) sound(car, events, 'page', .65);
       page = Math.max(page,leaf);
     },
@@ -80,28 +79,28 @@ export function antics({ chassis: { mass, gravity, yawInertia, rollInertia, pitc
       b.nose -= pitchInertia*(b.pitchRate*1.3+85*(pitch-clamp(pitch,-.32,.32)));
       if (!up && roll < -.21 && !car.wheels[2].contact) { up = true; sound(car,events,'tip',.65); }
       if (up && car.wheels[2].contact) { up = false; rise = 2.3; sound(car,events,'right',.7); }
-      if (!grounded && !car.airTime) rise = 1.65;
+      if (!grounded && car.airTime <= dt) rise = 1.85;
       jump = Math.max(0,jump+rise*dt);
       rise = jump ? rise-dt*(grounded ? 14 : 6) : 0;
     },
     after(b, events) {
-      const { car, dt, stage } = b, a = car.shed!;
+      const { car, dt } = b, a = car.shed!;
+      let fall = car.upsideDown;
       for (let i = last; i < events.length; i++) {
         const e = events[i];
         if (e.type === 'land' && e.speed > 2) rise = Math.min(3,.44*e.speed);
-        if (e.type === 'impact' && e.kind !== -1 && e.speed > 9 && !swap && (!run || Math.abs(a[3]) === 1)) {
-          swap = dt; sound(car,events,'fall');
-        }
+        if (e.type === 'impact' && e.speed > 9 && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building)) fall = true;
+      }
+      if (fall && !swap) {
+        // Even halfway through a running start the passenger now has to catch the bars.
+        swap = dt; run = a[3] = 0; sound(car,events,'fall');
       }
       if (swap) {
-        const road = car.joker && stage.joker || stage.road, i = clamp(Math.round(car.s-road.s0),0,road.count-1);
-        const heading = road.psi[i]+clamp(car.d*.14,-.6,.6);
-        b.yawRate += (clamp(wrapPi(heading-b.yaw)*9,-4,4)-b.yawRate)*dt*14;
-        if (swap > .55 && !car.airTime && car.speed < 5) {
-          car.vel[0] -= dsin(heading)*dt*9; car.vel[2] -= dcos(heading)*dt*9;
-        }
         swap += dt;
-        if (swap >= 1.35) { swapped = !swapped; swap = 0; sound(car,events,'mount'); }
+        if (swap >= 1.35) {
+          swapped = !swapped; swap = 0;
+          b.remount = clamp(car.speed,6,14); sound(car,events,'mount');
+        }
       }
       const h = swap ? -swap/1.35 : jump;
       a[2] = swapped ? -1-h : h;
