@@ -25,6 +25,7 @@ export interface CarSound {
 const carSound: Record<CarId, CarSound> = {
   vesper: { cabinHz: 1130, cabinTail: 0.64, tail: 1, body: 1, outsideHz: 6800 },
   tarn: { cabinHz: 1350, cabinTail: 0.71, tail: 1.09, body: 0.94, outsideHz: 5400 },
+  rattlebag: { cabinHz: 2730, cabinTail: .88, tail: 1.02, body: 1.11, outsideHz: 8690, free: true, lever: 1.26 },
   trophee: { cabinHz: 1550, cabinTail: 0.79, tail: 1.09, body: 1.02, outsideHz: 6800, lever: 0.82 },
   dorata: { cabinHz: 2570, cabinTail: 0.67, tail: 0.92, body: 0.91, outsideHz: 9400, free: true },
   lama: { cabinHz: 2350, cabinTail: 0.72, tail: 1, body: 1.02, outsideHz: 7000, free: true, lever: 1.08 },

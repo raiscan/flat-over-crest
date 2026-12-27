@@ -42,6 +42,7 @@ export const LINES: Record<PrivateCar, Line> = {
   dado: { years: [1987, 1993], price: 5400, dear: 0.85, kg: 1400, kw: 147, shift: 0.44, grade: 1 },
   vesper: { years: [1993, 1997], price: 4800, dear: 1, kg: 1425, kw: 167, shift: 0.42, grade: 1, often: 1.3 },
   tarn: { years: [1995, 1999], price: 6400, dear: 1.05, kg: 1425, kw: 162, shift: 0.4, grade: 1 },
+  rattlebag: { years: [1985, 1986], price: 22500, dear: 1.45, kg: 1190, kw: 186, shift: 0.36, grade: 2, often: 0.5, unassisted: true, pod: 'lamp_pod', said: 'There is a spare set of ear defenders in the door.' },
   fubuki: { years: [1994, 2000], price: 5900, dear: 1, kg: 1385, kw: 155, shift: 0.42, grade: 1 },
   oni: { years: [1996, 2001], price: 7900, dear: 1.1, kg: 1510, kw: 206, shift: 0.4, grade: 1, also: ['vector'] },
   bock: { years: [1984, 1986], price: 15500, dear: 1.4, kg: 1450, kw: 225, shift: 0.44, grade: 2, also: ['abs'], often: 0.6 },

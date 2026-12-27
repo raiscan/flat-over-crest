@@ -1,0 +1,43 @@
+"""The competition department's three inks. All dimensions are in metres on the press."""
+from PIL import Image
+
+
+def race(car, ribbon, lettering, roundel):
+    ivory, ink = '#fff8e9', '#102738'
+    italic, bold = 'FiraSansCondensed-ExtraBoldItalic', 'FiraSansCondensed-Bold'
+    bonnet, boot = Image.Transpose.ROTATE_270, Image.Transpose.ROTATE_90
+
+    def plan(z, x):
+        return .5 + z * .189, .814 - x * .196
+
+    def door(z, y):
+        return .5 - side * .189 * z, (.305 if side > 0 else .617) - (y - .16) * .18
+
+    def panel(z, y, radius):
+        roundel('door_' + name, door(z, y), .189 * radius, .18 * radius)
+
+    def roof(z, radius):
+        roundel('roof', plan(z, 0), .189 * radius, .196 * radius, -1.570796)
+
+    def stripe(points, width, colour):
+        ribbon(lambda z, x: plan(z, x * side), points, width, colour)
+
+    def sign(z, x, line, size, style=italic, turn=bonnet):
+        lettering(plan(z, x), line, size, ivory, style, turn, max(3, size // 17), ink)
+
+    if car == 'rattlebag':
+        for side, name in [(1, 'right'), (-1, 'left')]:
+            # The two crests of a wave on the door, breaking over the rear wheel.
+            wave = [(-1.9, .456), (-.746, .461), (-.42, .376), (.15, .376), (.687, .791), (1.8, .818)]
+            ribbon(door, wave, .207, 1)
+            ribbon(door, [(z, y + .073) for z, y in wave], .054, 2)
+            ribbon(door, [(z, y - .213) for z, y in wave], .019, 2)
+            panel(-.205, .528, .229)
+            lettering(door(-.207, .779), 'C O R R A N   •   S P O R T', 23, ink, rim=2)
+            lettering(door(-1.208, .713), 'F E L L', 36, ink, italic, rim=2)
+            lettering(door(1.215, .711), 'TIDELINE', 47, ivory, italic, rim=3, outside=ink)
+            stripe([(-1.92, .565), (-.83, .31)], .169, 1)
+            stripe([(-1.92, .374), (-.83, .119)], .049, 2)
+        roof(-.19, .294)
+        sign(-1.541, 0, 'Corran', 143)
+        sign(-1.71, 0, 'S E A   •   S A L T', 47, bold)

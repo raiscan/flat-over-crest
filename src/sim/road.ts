@@ -16,6 +16,7 @@ export interface Road {
 export const ROAD: Partial<Record<PrivateCar, Road>> = {
   vesper: { limit: 6700, speeds: [40, 58, 85, 122, 174, 246], torque: [66, 110, 165, 265, 299, 290, 262, 180], drag: .47, turbo: [.5, 2300, 3500, 3] },
   tarn: { limit: 6500, speeds: [40, 58, 84, 121, 171, 240], torque: [78, 130, 230, 298, 295, 285, 253, 160], drag: .47, turbo: [.4, 1700, 2700, 5] },
+  rattlebag: { limit: 7500, speeds: [49, 67, 96, 127, 161, 202], torque: [97, 165, 217, 264, 288, 305, 296, 253, 191], drag: .61, engineBrake: 42 },
   trophee: { limit: 6600, speeds: [40, 100, 130, 167, 214, 273, 345], torque: [228, 380, 690, 690, 690, 690, 645, 380], drag: .42, turbo: [.5, 900, 2200, 3.6] },
   dorata: { limit: 8500, speeds: [40, 80, 107, 143, 189, 249, 325], torque: [144, 240, 315, 390, 430, 470, 490, 480, 428, 320], drag: .5 },
   lama: { limit: 7600, speeds: [40, 66, 92, 128, 175, 238], torque: [54, 90, 150, 200, 226, 222, 212, 191, 130], drag: .42 },

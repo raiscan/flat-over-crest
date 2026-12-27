@@ -74,6 +74,22 @@ describe('on the road', () => {
       for (let i = 0; i < 50 * 60; i++) { events.length = 0; car.step(1 / 60, go, events); if (i === 40 * 60) from = car.state.s; } if (canHave(id, 'radiator')) expect(car.strain.heat).toBeGreaterThan(1); expect([id, car.state.s - from > 10 * 2]).toEqual([id, true]);
     }
   });
+  test('the short six pulls through both axles immediately and stays finite on the cut', () => {
+    for (const parts of [{}, { engine: 2 }, FULL]) {
+      const tune = sound(build('rattlebag', parts)), train = new Powertrain(tune), c = vehicleState();
+      c.gear = 1; c.rpm = tune.drive.launch;
+      train.update(c, false, 1, 0, 0, 0, []);
+      expect(train.torque(0, 0)).toBeGreaterThan(0);
+      expect(train.torque(2, 0)).toBeGreaterThan(train.torque(0, 0));
+      expect(c.boost).toBe(0);
+      // A spinning wheel can reach exactly the cut even though the automatic changes up early.
+      train.automatic = false; c.rpm = tune.drive.limit - 1;
+      for (const w of c.wheels) w.spinRate = 220;
+      train.update(c, false, 1, 0, 0, 0, []);
+      expect(c.rpm).toBe(tune.drive.limit);
+      expect(Number.isFinite(train.torque(2, 0))).toBe(true);
+    }
+  });
   test('the tall four brings in the rear axle as the front tyres slip, and lets it go on the handbrake', () => {
     const car = vehicleState(), train = new Powertrain(sound(build('curvy')));
     car.rpm = 3100;

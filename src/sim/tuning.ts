@@ -164,6 +164,22 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { rearGrip: .985 },
   },
+  // Six short pipes just behind the seats. Very little car beyond either axle, two thirds of the drive behind.
+  rattlebag: {
+    chassis: {
+      mass: 1080, front: .435, cg: .448, belly: .171, yawInertia: 1120, pitchInertia: 1160, rollInertia: 436,
+      spring: 33400, compression: 2630, rebound: 3670, antiRollFront: 7950, antiRollRear: 7460,
+      fastCompression: 11200, peakLoad: 47300, drag: .65, downforce: .59,
+    },
+    drive: {
+      idle: 1420, launch: 5050, resume: 8720, shiftUp: 8490, shiftDown: 5190, shiftTime: .125,
+      speeds: [55, 78, 108, 139, 171, 207], torque: [98, 143, 192, 234, 258, 284, 318, 347, 354, 307, 202],
+      turboShare: 0, revRise: 22900, revFall: 14800, engineBrake: 49, blip: 7160, bangs: true, flywheel: .094,
+      rearShare: .66, centreLock: 14, axleLock: 12, inertia: 3.08, brake: 17900, frontBias: .553, handbrake: 11400,
+    },
+    tyres: { traction: 1.14, frontGrip: 1.065, rearGrip: 1.072, loadSensitivity: .17 },
+    steering: { rate: 4.6, lock: .613 }, driver: { throttleGain: .46, yawDamping: .11, braking: .65 },
+  },
   trophee: {
     chassis: {
       mass: 1650, cg: .435, belly: .16, yawInertia: 2730, pitchInertia: 2410, rollInertia: 850,

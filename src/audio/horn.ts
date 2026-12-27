@@ -32,6 +32,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   vesper: { tune: [], chord: [421, 508], flare: 2600, ring: 3.4, soft: 1.15, attack: 0.006, scoop: 0.985, least: 0.13, level: 0.115 },
   /** the deep pair of snail horns from something larger */
   tarn: { tune: [], chord: [311, 392.5], flare: 1750, ring: 3, soft: 1.12, attack: 0.012, scoop: 0.97, least: 0.16, level: 0.118 },
+  rattlebag: { tune: [], chord: [408, 511], flare: 2380, ring: 3.6, soft: 1.12, attack: .006, scoop: .978, least: .16, level: .109 },
   /** four long trumpets tuned to a full chord, like a liner leaving port */
   trophee: { tune: [], chord: [155.8, 233.4, 311.4, 392.6, 466], flare: 1150, ring: 2.4, soft: 1.25, attack: 0.03, scoop: 0.965, least: 0.35, level: 0.078 },
   /** a compressor and a row of small trumpets: they climb up and then all sound together */

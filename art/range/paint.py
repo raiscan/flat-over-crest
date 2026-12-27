@@ -54,6 +54,14 @@ if car['maker'] == 'HONCHO':
     for path in [[(28, 8), (36, 8), (36, 16), (44, 18), (50, 21), (55, 27), (9, 27), (14, 21), (21, 18), (28, 16)],
                  [(9, 31), (55, 31), (48, 39), (16, 39)], [(20, 43), (44, 43), (33, 56), (31, 56)]]:
         d.polygon([(544 + 3 * x, 544 + 3 * y) for x, y in path], fill='#ff9e82')
+elif 'sign' in car:
+    from io import BytesIO
+    from subprocess import check_output
+    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 64 64">'
+           '<path fill="{light}" fill-rule="evenodd" d="{sign}"/></svg>').format(**car)
+    badge = Image.open(BytesIO(check_output(['magick', '-background', 'none', 'svg:-', 'png32:-'], input=svg.encode())))
+    d.rectangle((536, 536, 744, 744), fill=car['ink'])
+    panel.paste(badge, (544, 544), badge)
 elif car['maker'] == 'FOLK':
     d.rectangle((536, 536, 744, 744), fill='#1c5148')
     house = [(6, 29), (30, 9), (42, 19), (42, 12), (49, 12), (49, 25), (58, 32), (54, 37),
@@ -119,7 +127,10 @@ def roundel(name, centre, rx, ry, angle=0):
                         angle=angle, color=[.008, .014, .022]))
 
 
-if car is saloon:
+if 'sign' in car:
+    from sport_print import race
+    race(car['id'], ribbon, lettering, roundel)
+elif car is saloon:
     for side, name in [(1, 'right'), (-1, 'left')]:
         def door(z, y):
             return .5 - side * .23 * (z - .08), (.305 if side > 0 else .617) - (y - .16) * .218

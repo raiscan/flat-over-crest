@@ -70,6 +70,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     mesh: 0.94, bass: 0.13,
     valve: [0.75, 1350, 0.34], pops: [[0.8, 0.035], [0.55, 0.151], [0.36, 0.265]], bang: 0.7, edge: 0.35, rasp: 1,
   },
+  rattlebag: {
+    cylinders: 6, runners: [.56, 1.21, .61, 1.11, .52, 1.29], transmission: [1.12, .83, 1.16, .8, 1.13, .82],
+    pulseMs: 3.12, pressureScale: 1.19, riseMs: .046, decayMs: .49, reboundMs: 1.34, pipeMs: 2.71, shellMs: 1.29, pipeReflect: .43,
+    collectorDamping: .44, intake: .94, jitter: 98, roughness: .14, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.23, bass: .12,
+    tear: [4900, .85], rattle: 1.3, shrink: .31, howl: [470, 170, .84, .29], pops: [[.58, .022], [.26, .108]], crack: .74, edge: .94, level: .68,
+  },
   // Sixteen on four turbos: perfectly even, all of it low, and a long sigh.
   trophee: {
     cylinders: 16, runners: [0.814, 1.6, 2.03, 1.6], transmission: [0.976, 0.502, 0.5, 1.54],
