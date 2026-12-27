@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { useBridge } from '../../native/card/calls.ts';
 import { driver, Picture, webgl } from '../../native/card/gl.ts';
 import { Menus } from '../../native/card/menus.ts';
+import { install } from '../../native/card/pictures.ts';
 
 const ROOT = join(import.meta.dir, '../..'), sent: [string, unknown[]][] = [];
 /** a driver that says yes to everything and remembers what it was asked */
@@ -45,4 +46,9 @@ test('a picture gives a texture only the channels it has', () => {
 test('there are only two ways in the game to a picture for the card, and the window knows both', async () => {
   const all = await text() + await Bun.file(join(ROOT, 'src/shared/files.ts')).text(), own = await Bun.file(join(ROOT, 'native/card/pictures.ts')).text();
   for (const way of ['createImageBitmap', 'transferToImageBitmap']) { expect(all).toContain(way); expect(own).toContain(way); } expect(all).not.toMatch(/new VideoFrame|texImage2D|HTMLVideoElement/);
+});
+test('a picture is made smaller channel by channel, as a browser does when it is told not to premultiply: the fourth one may be roughness', async () => {
+  class Canvas { transferToImageBitmap(): void {} } class Pen { drawImage(): void {} } const page: Record<string, any> = { createImageBitmap: async () => null, OffscreenCanvas: Canvas, CanvasRenderingContext2D: Pen, OffscreenCanvasRenderingContext2D: Pen }; install(page);
+  const red = [255, 0, 0, 0], green = [0, 255, 0, 255], p = await page.createImageBitmap(new Picture(2, 2, new Uint8Array([...red, ...green, ...red, ...green])), { premultiplyAlpha: 'none', resizeWidth: 1, resizeHeight: 1 });
+  expect([...p.data]).toEqual([128, 128, 0, 128]);
 });

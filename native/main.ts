@@ -47,18 +47,19 @@ app.whenReady().then(() => {
   for (const [when, yes] of [['show', true], ['restore', true], ['hide', false], ['minimize', false]] as const) host.on(when, () => { pane?.show(yes); if (yes) lie(); });
 
   // ---- the menus, from the page to its picture
-  const lent = new Map<number, { release(): void }>(); let count = 0, lend: ((h: bigint) => string) | null = null, of = 0;
+  const lent = new Map<number, { release(): void }>(); let count = 0, lend: ((h: bigint) => string) | null = null, of = 0, missed = 0;
   inside.on('paint', (e: any, box: Painted['box'], image: any) => {
     const t = e.texture; if (t) {
-      const at = inside.getOSProcessId(); if (at !== of) { of = at; lend = windows.lender(at); } const { codedSize, handle } = t.textureInfo, id = ++count, key = lend!((handle.ntHandle as Buffer).readBigUInt64LE()); if (!key) { t.release(); return; }
+      const at = inside.getOSProcessId(); if (at !== of) { of = at; lend = windows.lender(at); } const { codedSize, handle } = t.textureInfo, id = ++count, key = lend!((handle.ntHandle as Buffer).readBigUInt64LE()); if (!key) { t.release(); if (++missed < 5) inside.invalidate(); else slowly(); return; } missed = 0;
       lent.set(id, t); inside.send('painted', { id, handle: key, width: codedSize.width, height: codedSize.height, box }); return;
     }
     const s = image.getSize(); inside.send('painted', { id: 0, width: s.width, height: s.height, box, dots: (box.width === s.width && box.height === s.height ? image : image.crop(box)).toBitmap() });
   });
   ipcMain.on('returned', (_: unknown, id: number) => { lent.get(id)?.release(); lent.delete(id); }); inside.on('did-start-navigation', (e: { isMainFrame: boolean; isSameDocument: boolean }) => { if (e.isMainFrame && !e.isSameDocument) { for (const t of lent.values()) t.release(); lent.clear(); } });
   /** how the program ends; closing its windows on the way out must not make a goodbye of it */ let last = 0;
-  // not every driver can take over a picture that lies on the card: then they come through memory, from now on and by themselves
-  ipcMain.on('ready', (_: unknown, shares: boolean) => { if (!share || shares) { inside.invalidate(); return; } fs.writeFileSync(SLOW, 'This graphics driver cannot take the menus over as they lie on the card. After a new driver this file may go.\n'); last = AGAIN; app.exit(last); }); for (const say of ['about', 'count']) ipcMain.on(say, (_: unknown, text: string) => console.log(text));
+  // not every driver can take over a picture that lies on the card, and not every system lends one out: then they come through memory, from now on and by themselves
+  const slowly = (): void => { fs.writeFileSync(SLOW, 'This graphics driver cannot take the menus over as they lie on the card. After a new driver this file may go.\n'); last = AGAIN; app.exit(last); };
+  ipcMain.on('ready', (_: unknown, shares: boolean) => { if (!share || shares) inside.invalidate(); else slowly(); }); for (const say of ['about', 'count']) ipcMain.on(say, (_: unknown, text: string) => console.log(text));
   inside.on('console-message', (e: { level: string; message: string }) => { if (e.level === 'error' || process.env.FOC_TALK) console.log('page:', e.message); }); inside.on('render-process-gone', (_: unknown, why: { reason: string }) => { console.log('The game has stopped:', why.reason); app.exit(1); });
 
   // ---- keys and mouse, from the window to its page
