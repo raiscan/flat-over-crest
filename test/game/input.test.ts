@@ -11,7 +11,7 @@ function hands(screen: string) {
   const done: string[] = [], orbit: number[][] = [], ui = { screen, typing: false, touch: { active: false }, nav: (way: string) => done.push(way), setDevice() {} }, kept = new Map<string, string>();
   const heard: Record<string, (e: unknown) => void> = {}; let held: unknown = null, now = 0; put({ navigator: { getGamepads: () => [held] }, addEventListener: (name: string, f: (e: unknown) => void) => { heard[name] ??= f; } });
   const input = new GameInput(ui as unknown as GameUI, { camera() {}, reset() {}, hud() {}, photo() {}, fullscreen() {}, disconnected: () => done.push('gone'), wake: () => done.push('wake'), stranger: () => done.push('new here'), skipIntro: () => false, photoOrbit: (...by) => orbit.push(by) }, new PadBook({ getItem: k => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, v); } }));
-  return { input, done, orbit, kept, ui, hold(p: unknown, frames = 1) { held = p; for (let i = 0; i < frames; i++) input.poll(now += 1 / 60, 1 / 60, true); },
+  return { input, done, orbit, kept, ui, hold(p: unknown, frames = 1, skip?: () => void) { held = p; for (let i = 0; i < frames; i++) input.poll(now += 1 / 60, 1 / 60, true, skip); },
     /** the picture stands still for so long; at most a tenth of a second of it is counted as time */ stall(seconds: number) { input.poll(now += seconds, Math.min(seconds, 0.1), true); },
     key(code: string, repeat = false, late = 0) { heard.keydown!({ code, key: code, repeat, timeStamp: performance.now() - late, preventDefault() {} }); }, let(code: string) { heard.keyup!({ code }); } };
 }
@@ -118,4 +118,15 @@ test('a pedal where the right stick should be never leaves the view turned', () 
 test('the photograph is still turned by the right stick as before, up and down as well', () => {
   const { ui, orbit, hold } = driver(); ui.screen = 'photo'; hold(right(1, 0)); hold(right(0.004, 1)); hold(right(1, 0, [11]));
   expect(orbit.map(by => by.map(v => +(v * 60).toFixed(6) + 0))).toEqual([[-1.8, 0, 0, 0, 0], [0, -1, 0, 0, 0], [0, 0, 0, 0, 1]]);
+});
+
+test('a held button starts the opening once and the arrow that skips it never moves the map', () => {
+  const { done, hold } = hands('privateer'), at = (...down: number[]) => pad('Xbox', 'standard', [0,0,0,0], down);
+  const skip = () => done.push('skip');
+  hold(at()); hold(at(0)); hold(at(0), 15, skip);
+  expect(done.splice(0)).toEqual(['ok']);
+  hold(at(0,13), 1, skip); hold(at(13), 90);
+  expect(done.splice(0)).toEqual(['skip']);
+  hold(at()); hold(at(13));
+  expect(done).toEqual(['down']);
 });
