@@ -1,15 +1,16 @@
 /**
- * Linux, with X11 or XWayland. NOT YET TRIED ON A LINUX COMPUTER: written from the documentation, beside windows.ts, which works.
+ * Linux, with X11 or XWayland; the way of windows.ts in other words.
  * The page makes the pane itself: with X11 nobody has to wait for anybody else. A window that asks for no events lets mouse and keys through to the one it lies in.
  */
-import { system } from './calls.ts';
+import { byAddress, system } from './calls.ts';
 import type { Surface } from './windows.ts';
 
 const X = 'libX11.so.6', EGL = 'libEGL.so.1';
 export function surface(parent: number, width: number, height: number): Surface & { fit(w: number, h: number): void } {
   const x = system(X, { XOpenDisplay: 'h:h', XDefaultScreen: 'i:h', XGetVisualInfo: 'h:hlpp', XCreateColormap: 'h:hhhi', XCreateWindow: 'h:hhiiuuuiuhlp', XMapWindow: 'i:hh', XResizeWindow: 'i:hhuu', XRaiseWindow: 'i:hh', XSetErrorHandler: 'h:p', XFlush: 'i:h', XSync: 'i:hi' });
-  const egl = system(EGL, { eglGetPlatformDisplay: 'h:uhp', eglInitialize: 'u:hpp', eglBindAPI: 'u:u', eglChooseConfig: 'u:hppip', eglGetConfigAttrib: 'u:hhip', eglCreateContext: 'h:hhhp', eglCreateWindowSurface: 'h:hhhp', eglMakeCurrent: 'u:hhhh', eglSwapBuffers: 'u:hh', eglSwapInterval: 'u:hi', eglGetProcAddress: 'h:s' });
-  const display = x.XOpenDisplay(0); if (!display) throw new Error('No X11 here. On Wayland it takes XWayland.'); const d = egl.eglGetPlatformDisplay(0x31D5 /* X11: asked without that, EGL has to guess, and where EGL_PLATFORM says wayland it takes our display for one of those and falls over */, display, null), many = new Int32Array(2), found = new BigUint64Array(1), visual = new Int32Array(2);
+  const egl = system(EGL, { eglInitialize: 'u:hpp', eglBindAPI: 'u:u', eglChooseConfig: 'u:hppip', eglGetConfigAttrib: 'u:hhip', eglCreateContext: 'h:hhhp', eglCreateWindowSurface: 'h:hhhp', eglMakeCurrent: 'u:hhhh', eglSwapBuffers: 'u:hh', eglSwapInterval: 'u:hi', eglGetProcAddress: 'h:s' });
+  const display = x.XOpenDisplay(0); if (!display) throw new Error('No X11 here. On Wayland it takes XWayland.'); const open = ['eglGetPlatformDisplay', 'eglGetPlatformDisplayEXT' /* its name before EGL 1.5 */].map(n => Number(egl.eglGetProcAddress(n))).find(Boolean); if (!open) throw new Error('This EGL is too old.');
+  const d = byAddress(open, 'h:uhp')(0x31D5 /* X11: asked without that, EGL has to guess, and where EGL_PLATFORM says wayland it takes our display for one of those and falls over */, display, null), many = new Int32Array(2), found = new BigUint64Array(1), visual = new Int32Array(2);
   if (!egl.eglInitialize(d, null, null) || !egl.eglBindAPI(0x30A2 /* OpenGL, not the small one */)) throw new Error('no EGL');
   if (!egl.eglChooseConfig(d, new Int32Array([0x3040, 0x8, 0x3033, 4, 0x3024, 8, 0x3023, 8, 0x3022, 8, 0x3038]), found, 1, many) || !many[0]) throw new Error('the driver has no such window');
   egl.eglGetConfigAttrib(d, found[0], 0x302E, visual);
