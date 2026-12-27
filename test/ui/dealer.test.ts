@@ -6,6 +6,7 @@ import { bench } from '../../src/sim/workshop.ts';
 import { DealerPage } from '../../src/ui/privateer/dealer.ts';
 import type { Motor } from '../../src/shared/privateer/motor.ts';
 import { dealer, listPrice } from '../../src/shared/privateer/paper.ts';
+import { MAKERS } from '../../src/shared/privateer/makers.ts';
 import { COLOURS } from '../../src/shared/privateer/paint.ts';
 import type { NavInput } from '../../src/ui/types.ts';
 
@@ -54,9 +55,16 @@ test('the same second-hand ticket cannot sell twice and lack of money never spen
 });
 
 test('the fault on the car in the window stays on the bill and the map remains the way home', () => {
-  const { page, press, card, book, el } = visit();
-  for (let i = 0; i < 6; i++) press('down');
-  press('tabR'); expect(card()).toContain('Bent bodywork');
+  const { page, press, card, book, el, queue } = visit();
+  // The second-hand rows change when the makers add a model. Find a real dent on this week's forecourt.
+  press('tabR');
+  const dent = () => queue.at(-1)!.m.known.includes('body');
+  for (let i = 0; i < MAKERS.length && !dent(); i++) {
+    press('right');
+    if (!dent()) press('down');
+  }
+  expect(dent()).toBe(true);
+  expect(card()).toContain('Bent bodywork');
   expect(page.prompts().find(p => p.nav === 'back')?.label).toBe('Map');
   press('ok', 'left', 'down'); expect(card()).toContain('Bent bodywork'); expect(card()).toContain('Vesper with parts');
   book.noPicture = true; press('back', 'ok');

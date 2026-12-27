@@ -282,6 +282,11 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     pulseMs: 4.34, pressureScale: 1.099, riseMs: .153, decayMs: .39, reboundMs: 1.68, pipeMs: 3.72, shellMs: 1.935,
     pipeReflect: .366, collectorDamping: .515, intake: .657, jitter: 77, roughness: .108, loadMs: 6, mesh: 1.01, bass: .08, edge: .65,
     whistle: [553, 2880, .034, 176, 492], valve: [1.68, 2350, .296], spoolMs: 38, pops: [[.42, .058], [.31, .118]], bang: .53, level: .873,
+  },  brolly: {
+    ...vesper, runners: [.92, 1.67, 1.61, .94], transmission: [1.23, .79, .81, 1.24],
+    pulseMs: 5.8, pressureScale: .96, riseMs: .33, decayMs: 1.18, reboundMs: 1.08, pipeMs: 3.6, shellMs: 1.83, pipeReflect: .24,
+    collectorDamping: .58, intake: 1.13, jitter: 113, roughness: .14, loadMs: 8, turbos: 0, mesh: 1.54, bass: .07,
+    pops: [[.36, .043], [.27, .14]], shrink: .39, edge: .34, rasp: 1.07, howl: [397, 45, .52, .24], rattle: .87, level: .77,
   },
   // A short manifold feeding one turbine. A little whistle through the bulkhead and a hollow bark on the overrun.
   blur: {
@@ -325,6 +330,18 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.5, intake: 1.1, jitter: 40, roughness: 0.05, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.2, bass: 0,
     pops: [[0.5, 0.012], [0.34, 0.07], [0.24, 0.13]], crack: 0.7, edge: 0.6, shrink: 0.36, howl: [820, 95, 0.84, 0.42], tear: [8000, 0.8], level: 0.62,
   },
+  knucklebone: {
+    ...vesper, cylinders: 3, runners: [.49, .57, .63], transmission: [.93, .88, .95],
+    pulseMs: 4.12, pressureScale: 1.04, riseMs: .14, decayMs: .77, reboundMs: .92, pipeMs: 3.82, shellMs: 1.45, pipeReflect: .36,
+    collectorDamping: .53, intake: .94, jitter: 61, roughness: .09, loadMs: 6, spoolMs: 86, mesh: 1.05, bass: .12,
+    edge: .46, shrink: .33, whistle: [480, 2200, .054, 260, 740], valve: [1.07, 1570, .24], pops: [[.36, .034]], level: .76,
+  },
+  hedgefund: {
+    ...vesper, runners: [.89, 1.02, .94, .82], transmission: [.96, 1.05, .94, 1.1],
+    pulseMs: 4.87, pressureScale: 1.19, riseMs: .186, decayMs: .94, reboundMs: 1.22, pipeMs: 2.89, shellMs: 1.34, pipeReflect: .325,
+    collectorDamping: .38, intake: 1.31, jitter: 46, roughness: .068, loadMs: 4, turbos: 0, mesh: 1.17, bass: .17,
+    pops: [[.65, .04], [.41, .099], [.23, .17]], shrink: .56, edge: .52, rasp: 1.18, howl: [684, 193, .68, .49], crack: .61, level: .78,
+  },
   // Three cylinders: every third beat is the odd one out, and a turbocharger no larger than an egg.
   turnip: {
     ...vesper, cylinders: 3, runners: [0.61, 0.74, 0.92], transmission: [0.84, 0.62, 0.69],
@@ -355,6 +372,12 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
       growl: [3, 6, 9, 0.3], mesh: [11, 0.16], whine: [29, 0.03], sing: [8, 12, 0.17], rush: 0.22, shove: 0.5,
       hum: [213 / 0.972, 320 / 0.972, 0.026], front: 0.72, level: 0.8,
+    },
+  },
+  halfstep: {
+    ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
+      growl: [4, 8, 12, .193], mesh: [13, .174], whine: [27, .048], sing: [7, 14, .148], rush: .134, shove: .24,
+      hum: [184 / .972, 369 / .972, .017], front: 0, level: .76,
     },
   },
   // Two large motors, and two fans that never quite agree on a note.

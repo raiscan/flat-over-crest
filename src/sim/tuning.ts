@@ -126,7 +126,10 @@ type Changes = {
   tyres?: Partial<typeof tyres>;
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;
-  electric?: Partial<typeof motors>;
+  electric?: Partial<typeof motors> & {
+    /** Cut drive at the road speed quoted for the reduction, even when the wheels can turn faster downhill. */
+    governed?: boolean;
+  };
   aero?: Partial<typeof aero>;
   /** what is different with "Real cars" on: engine, gearbox (as many gears as it had), weight and balance of the rally car of its kind, or of the road car where there was none */
   real?: {
@@ -694,6 +697,24 @@ const changes: Record<CarId, Changes> = {
     },
     career: { torque: [860, 860, 860, 860, 780, 630, 525, 450, 366, 298, 240, 191, 150, 117, 88, 60] },
   },
+  halfstep: {
+    chassis: {
+      mass: 589, front: .44, cg: .426, belly: .143, yawInertia: 313, pitchInertia: 342, rollInertia: 146,
+      spring: 20600, compression: 1490, rebound: 2170, antiRollFront: 3720, antiRollRear: 1830, bump: .088, droop: .091,
+      bumpRate: 96000, fastCompression: 5650, peakLoad: 24300, drag: .482, downforce: .021,
+    },
+    drive: {
+      idle: 0, launch: 0, resume: 10100, shiftUp: 10200, shiftDown: 0, shiftTime: 0,
+      speeds: [29, 34, 51, 67, 83, 99, 113], torque: [84, 84, 84, 82, 73, 59, 47, 38, 32, 27, 22, 16],
+      turboShare: 0, engineBrake: 0, rearShare: 1, centreLock: 0, axleLock: 5, inertia: 1.25,
+      brake: 7040, frontBias: .55, handbrake: 3900, tc: [Infinity, 1, .94, .86],
+    },
+    electric: { coast: 472, charge: 986, chargePower: 7200, fade: .94, ease: .19, quick: 24, eager: .42, governed: true },
+    tyres: { traction: 1.062, frontGrip: 1.012, rearGrip: 1.025, maxSpin: 175 },
+    steering: { rate: 4.56, lock: .607, counter: [0, .5, .63, .77], yawHelp: [0, 4.7, 5.6, 6.9] },
+    driver: { throttleGain: .462, braking: .655 },
+    real: { tyres: { loadSensitivity: .17 }, drive: {} },
+  },
   // Three that have nothing to do with rallying. The option "Real cars" means nothing to them.
   // Electric, tiny, and heavier than it looks: two motors with a thousand horses between them, and fans that press it down with more than its own weight.
   midge: {
@@ -841,6 +862,23 @@ const changes: Record<CarId, Changes> = {
       chassis: { front: .598 }, tyres: { loadSensitivity: .18, frontGrip: 1.058, rearGrip: 1.015 },
       drive: { torque: [77, 117, 243, 307, 335, 327, 283, 239, 138], flywheel: .119 },
     },
+  },  brolly: {
+    chassis: {
+      mass: 723, front: .604, cg: .484, belly: .159, yawInertia: 634, pitchInertia: 592, rollInertia: 215,
+      spring: 23600, compression: 1560, rebound: 2090, antiRollFront: 2800, antiRollRear: 6150, bump: .095, droop: .105,
+      bumpRate: 124000, highSpeed: 2.1, fastCompression: 6720, peakLoad: 29900, drag: .501, downforce: .022,
+    },
+    drive: {
+      idle: 990, launch: 3820, resume: 6560, shiftUp: 6420, shiftDown: 3390, shiftTime: .171,
+      speeds: [34, 48, 76, 106, 145], torque: [28, 49, 74, 88, 99, 101, 96, 73],
+      turboShare: 0, revRise: 17100, revFall: 10300, engineBrake: 17, blip: 4900,
+      rearShare: 0, centreLock: 0, axleLock: 8, inertia: 1.16, brake: 8630, frontBias: .635, handbrake: 5680,
+      tc: [Infinity, 1.02, .95, .87], tcCut: 1.7,
+    },
+    tyres: { traction: 1.064, frontGrip: 1.026, rearGrip: .986 },
+    steering: { rate: 4.35, lock: .607 },
+    driver: { throttleGain: .44, braking: .64 },
+    real: { tyres: { loadSensitivity: .162 }, drive: { flywheel: .066 } },
   },
   // A sideboard with a turbocharger: long, soft and steady, and the tail goes out so slowly that anybody can hold it.
   flatpack: {
@@ -905,6 +943,42 @@ const changes: Record<CarId, Changes> = {
       chassis: { front: .4, mass: 440 }, tyres: { loadSensitivity: .14, wide: 1.1, frontGrip: 1.05, rearGrip: 1.09 },
       drive: { torque: [18, 30, 42, 52, 62, 72, 82, 92, 100, 106, 108, 104, 94, 70, 38], flywheel: .03 },
     },
+  },
+  knucklebone: {
+    chassis: {
+      mass: 578, front: .48, cg: .35, belly: .125, yawInertia: 492, pitchInertia: 461, rollInertia: 162,
+      spring: 19100, compression: 1490, rebound: 2180, antiRollFront: 4260, antiRollRear: 1850, bump: .092, droop: .098,
+      bumpRate: 102000, fastCompression: 6300, peakLoad: 26100, drag: .49, downforce: .055,
+    },
+    drive: {
+      idle: 1060, launch: 3950, resume: 7300, shiftUp: 7040, shiftDown: 3950, shiftTime: .125,
+      speeds: [37, 54, 82, 112, 145, 183], torque: [26, 54, 94, 139, 155, 158, 156, 142, 105],
+      turboShare: .41, boostStart: 1750, boostFull: 3430, spool: 6.4, revRise: 21100, revFall: 14200, engineBrake: 16, blip: 5400,
+      rearShare: 1, centreLock: 0, axleLock: 9, inertia: 1.38, brake: 8550, frontBias: .565, handbrake: 5200,
+      tc: [Infinity, 1, .94, .86], tcCut: 1.7,
+    },
+    tyres: { traction: 1.12, frontGrip: 1.04, rearGrip: 1.02 },
+    steering: { rate: 4.6, lock: .581, counter: [0, .5, .63, .77], yawHelp: [0, 4.7, 5.6, 6.9] },
+    driver: { throttleGain: .41 },
+    real: { tyres: { loadSensitivity: .165 }, drive: { flywheel: .045 } },
+  },
+  hedgefund: {
+    chassis: {
+      mass: 779, front: .396, cg: .566, belly: .276, yawInertia: 692, pitchInertia: 714, rollInertia: 331,
+      spring: 18100, compression: 1770, rebound: 3030, antiRollFront: 4420, antiRollRear: 3730, bump: .179, droop: .178,
+      bumpRate: 91500, highSpeed: 2.76, fastCompression: 7420, peakLoad: 34800, drag: .669, downforce: .089,
+    },
+    drive: {
+      idle: 1180, launch: 4100, resume: 7960, shiftUp: 7720, shiftDown: 4360, shiftTime: .086,
+      speeds: [42, 65, 96, 123, 151, 181, 214], torque: [59, 126, 197, 254, 304, 342, 337, 297, 266, 203],
+      turboShare: 0, revRise: 23400, revFall: 16400, engineBrake: 39, blip: 6230,
+      rearShare: 1, centreLock: 0, axleLock: 17, inertia: 2.38, brake: 12600, frontBias: .54, handbrake: 8420,
+      tc: [Infinity, .99, .91, .83], tcCut: 1.8,
+    },
+    tyres: { traction: 1.24, frontGrip: 1.005, rearGrip: 1.042 },
+    steering: { rate: 4.15, lock: .555, counter: [0, .53, .67, .78], yawHelp: [0, 4.65, 5.6, 6.85] },
+    driver: { throttleGain: .355, braking: .61 },
+    real: { tyres: { loadSensitivity: .145 }, drive: { flywheel: .089 } },
   },
   // Three small cylinders under the seat, and all four wheels pull. The load wants to go straight on.
   turnip: {
@@ -1043,7 +1117,7 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
   const v = gears.speeds, last = v.length-1;
   if (fit.gears < 0) {
     // First gear stays, the others move up close behind it. A faster car keeps a little of its lead.
-    const top = spec.fan ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
+    const top = spec.fan || delta.electric?.governed ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
     gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[last]-v[1]));
     gears.pull = short.pull; rubber.traction *= short.traction;
   } else if (fit.gears) {

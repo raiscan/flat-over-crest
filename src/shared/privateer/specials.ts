@@ -93,7 +93,8 @@ export function offered(id: PrivateCar, x: Extra): boolean {
   if (['pack', 'regen', 'cold'].includes(x)) return !!electric;
   if (electric) return !['engine', 'charger', 'control', 'charge', 'air', 'pipe', 'fuel', 'gearbox', 'drive'].includes(rack);
   if (lineOf(id).airCooled && x === 'radiator') return false;
-  if ((id === 'ladybird' || id === 'biscuit' || id === 'turnip') && ['parallel','sequential','compound'].includes(x)) return false;
+  if ((id === 'ladybird' || id === 'biscuit' || id === 'brolly' || id === 'turnip') && ['parallel','sequential','compound'].includes(x)) return false;
+  if ((id === 'knucklebone' || id === 'hedgefund') && x === 'seam') return false; // panels riveted to a frame
   if (id === 'cricket' && (x === 'seam' || x === 'light')) return false; // tube frame and a motorcycle crank
   if (id === 'moonster' && (rack === 'charger' && !['big','parallel','roots','screw'].includes(x) ||
     ['front','four','lip','floor','camber','seam','light','intake','throttles'].includes(x))) return false;

@@ -48,3 +48,11 @@ For a saloon like Boxroom, set `deck` to the point where the rear window meets t
 With a short rear overhang, check the view from low down behind the car. Set `floor` to shorten the belly pan. Its middle sits 50 mm behind the midpoint of the axles.
 
 Use `narrow` on small cars with the tracks close together. It draws the floor and the axle ends from the track and tyre width and puts the mirrors at the shoulder. Leave it off for the wider cars.
+
+## Open cars
+
+Run `bun art/range/knucklebone.ts --clay` for the grey body and again without the flag for the print. The enamel uses ImageMagick to draw the dealer’s own path. Take the shelf picture after the second pass.
+
+In `open.ts` the axle belongs to the drawing. Pass both track widths, the size of the crew, the width of the instrument panel and a few sections for the shadow. Keep the hub, hands and two clock faces together relative to the eye. Check the driver on the road, where both seats are occupied. The garage shows empty seats. Part of each front mudguard belongs to the steering assembly, so draw it after the moving parts have their pivots. Put the extra driving lamps on their own bracket. The new car in the window must make sense without them.
+
+The two number panels use the side charts even on a car with no doors. Their third number goes on a lid or a roof. The last strip on each side of the plan is for the detachable wings. Allow for the silencer and for the driver’s sleeve before choosing the centre of each roundel.

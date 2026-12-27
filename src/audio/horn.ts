@@ -78,6 +78,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   teatime: { tune: [], chord: [], kettle: [1390, 1431], flare: 1700, ring: 1.2, soft: 2.6, attack: 0.05, scoop: 1, least: 0.45, level: 0.16 },
   /** two notes one after the other, a motor each: both spin up a little, and then they hum together */
   twostep: { tune: [[0, 438.3, 0.15], [0.16, 658.4, 0.17]], chord: [438.3, 440.6, 658.4], flare: 1500, ring: 1.6, soft: 1.55, attack: 0.012, scoop: 0.8, least: 0.2, level: 0.094 },
+  halfstep: { tune: [[0, 740, .07], [.09, 939, .094]], chord: [740, 939], flare: 2470, ring: 2.16, soft: 1.31, attack: .006, scoop: .993, least: .12, level: .111 },
   /** two tiny discs, very high: an insect with manners */
   midge: { tune: [[0, 1174.7, 0.05], [0.07, 1396.9, 0.08]], chord: [1174.7, 1396.9], flare: 3400, ring: 2.6, soft: 1.3, attack: 0.004, scoop: 1, least: 0.18, level: 0.112 },
   /** three trumpets like a ship that is late */
@@ -86,7 +87,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   peregrine: { tune: [[0, 1318.5, 0.07], [0.08, 1174.7, 0.07], [0.16, 987.8, 0.14]], chord: [987.8, 1174.7, 1318.5], flare: 3000, ring: 2.8, soft: 1.1, attack: 0.005, scoop: 0.94, least: 0.32, level: 0.092 },
   /** a tiny disc that is very pleased with itself: meep-meep */
   biscuit: { tune: [[0, 698.5, 0.06], [0.09, 698.5, 0.08]], chord: [698.5, 740], flare: 3200, ring: 3.6, soft: 1.12, attack: 0.004, scoop: 0.96, least: 0.18, level: 0.104 },
-  shortcrust: { tune: [], chord: [455, 587], flare: 3030, ring: 2.42, soft: 1.19, attack: .003, scoop: .994, least: .1, level: .102 },
+  shortcrust: { tune: [], chord: [455, 587], flare: 3030, ring: 2.42, soft: 1.19, attack: .003, scoop: .994, least: .1, level: .102 },  brolly: { tune: [[0, 590, .08], [.13, 721, .14]], chord: [590, 717], flare: 2700, ring: 2.8, soft: 1.18, attack: .005, scoop: .955, least: .13, level: .114 },
   /** two sensible notes from a sensible car */
   blur: { tune: [], chord: [404, 494], flare: 2670, ring: 3.6, soft: 1.08, attack: 0.005, scoop: 0.98, least: 0.14, level: 0.104 },
   passe: { tune: [], chord: [365, 459], flare: 2270, ring: 4.2, soft: 1.14, attack: 0.008, scoop: 0.98, least: 0.16, level: 0.105 },
@@ -95,6 +96,8 @@ export const HORNS: Record<CarId, HornSpec> = {
   boxroom: { tune: [], chord: [336, 401], flare: 2170, ring: 3.3, soft: 1.27, attack: .009, scoop: .983, least: .177, level: .124 },
   /** three quick chirps, and a fourth a little higher */
   cricket: { tune: [[0, 1661.2, 0.035], [0.06, 1661.2, 0.035], [0.12, 1661.2, 0.035], [0.2, 1864.7, 0.05]], chord: [1661.2, 1864.7], flare: 3800, ring: 2.2, soft: 1.35, attack: 0.003, scoop: 1, least: 0.26, level: 0.1 },
+  knucklebone: { tune: [], chord: [542, 677], flare: 2980, ring: 2.3, soft: 1.22, attack: 0.004, scoop: 1, least: 0.1, level: 0.112 },
+  hedgefund: { tune: [[0, 463, .112]], chord: [463, 582], flare: 2520, ring: 2.45, soft: 1.23, attack: .005, scoop: .947, least: .09, level: .116 },
   /** the bell of a market stall, twice */
   turnip: { tune: [[0, 784, 0.07], [0.12, 1046.5, 0.12]], chord: [784, 1046.5], flare: 2700, ring: 4, soft: 1.3, attack: 0.003, scoop: 0.995, least: 0.24, level: 0.104 },
   /** round and friendly, a third that smiles */
