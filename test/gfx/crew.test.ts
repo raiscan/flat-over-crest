@@ -68,3 +68,48 @@ test('a reclining chair, straightening the legs past full reach, then turning th
   f.turn(quatAxis([1, 0, 0], -Math.PI)); check(f, 1);
   expect(f.grip(1)[2]).toBeCloseTo(.66, 6); expect(f.sole(1)[2]).toBeCloseTo(.935, 6);
 });
+
+test('a fall can be played backwards, skipped or repeated, and ends exactly on the saddle', () => {
+  const p = new Press(2); crew(p, 'one', 'cross');
+  const names = [...p.nodes.keys()], f = new Figure('one');
+  const take = (k: number, seed: number, way: number) => {
+    f.pegs(0, .975, .2).tumble(k, seed, way).solve();
+    return names.map(n => structuredClone(f.pose(n)!));
+  };
+  const normal = take(0, 0, 1);
+  for (const seed of [0, 1, 2]) for (const way of [-1, 1]) {
+    const mid = take(.216, seed, way);
+    expect(take(1, seed, way)).toEqual(normal);
+    expect(take(.216, seed, way)).toEqual(mid);
+    const hip = names.indexOf('crew_one_chest'), head = names.indexOf('crew_one_head');
+    let previous = normal, high = 0, low = 3, speed = 0, dot = 1;
+    for (let i = 1; i <= 500; i++) {
+      const now = take(i / 500, seed, way);
+      high = Math.max(high, now[hip].at[1]); low = Math.min(low, now[hip].at[1]);
+      expect(now[head].at[1]).toBeGreaterThan(.35);
+      if (i === 280) expect(now[hip].at[0] * way).toBeGreaterThan(.9);
+      for (let j = 0; j < now.length; j++) {
+        speed = Math.max(speed, gap(now[j].at, previous[j].at));
+        dot = Math.min(dot, Math.abs(now[j].q.reduce((d, v, k) => d + v * previous[j].q[k], 0)));
+      }
+      previous = now;
+    }
+    expect(high).toBeGreaterThan(1.7); expect(low).toBeLessThan(.13);
+    expect(speed).toBeLessThan(.09); expect(dot).toBeGreaterThan(.98);
+  }
+});
+
+test('both hands stay on the bars when the boots go flying', () => {
+  const f = new Figure('one');
+  for (let i = 0; i <= 100; i++) for (const hang of [false, true]) {
+    f.pegs(0, .975, .2);
+    if (hang) f.hanging(i / 100); else f.kick(i / 100);
+    f.solve();
+    for (const s of [-1, 1]) {
+      expect(gap(f.grip(s), [s * .342, 1.22, -.366])).toBeLessThan(1e-6);
+      if (i === 50 && !hang) expect(f.sole(s)[0] * s).toBeGreaterThan(.85);
+      if (i === 100 && hang) expect(f.sole(s)[2]).toBeGreaterThan(1.45);
+      if (i === 100 && !hang) expect(gap(f.sole(s), [s * .193, .362, .065])).toBeLessThan(1e-6);
+    }
+  }
+});
