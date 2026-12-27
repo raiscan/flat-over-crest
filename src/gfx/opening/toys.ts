@@ -5,7 +5,7 @@ import type { Guest, Renderer } from '../renderer.ts';
 import { beasts, pin } from './stands.ts';
 import type { Land } from './work.ts';
 import { Works } from './works.ts';
-import { type Casting, type Sample, diecast, discard, Figure, tooling } from './diecast.ts';
+import { type Casting, type Pace, type Sample, diecast, discard, Figure, tooling } from './diecast.ts';
 
 interface Delivery { at: number; load(): Promise<Casting>; roles: Sample[] }
 
@@ -17,6 +17,11 @@ export class Toys {
   private loading = false;
   private stop = new AbortController();
   private scene!: Guest;
+  private live = false;
+  private pace: Pace = { rows: 0, turn: async () => {
+    if (this.live) await new Promise(requestAnimationFrame);
+    this.stop.signal.throwIfAborted();
+  } };
   constructor(private r: Renderer) { this.tools = tooling(r.g); this.bulb = envelope(r); }
 
   private async mount({load,roles}: Delivery) {
@@ -32,7 +37,7 @@ export class Toys {
   }
 
   async build(scene: Guest, small: boolean, only?: Land, live=false) {
-    this.scene = scene;
+    this.scene = scene; this.live = live;
     if (!only || only === 'lamp') scene.veils.push(this.bulb);
     const works = scene.things.filter((w): w is Works => w instanceof Works);
     const seat = (land: Land, name: string) => works.find(w => w.motion.works[0].land === land)?.seat(name);
@@ -53,7 +58,7 @@ export class Toys {
         load:()=>animal(g,b.name,small,b.radius,this.stop.signal),roles:[pin(base,b)]});
     }
     for (const {id,number,roles} of cars(only,seat,live).values()) {
-      this.waiting.push({at:callTime[id] ?? 0,load:()=>diecast(g,id,number,small,this.stop.signal),roles});
+      this.waiting.push({at:callTime[id] ?? 0,load:()=>diecast(g,id,number,small,this.pace),roles});
     }
     if (live && !only) {
       this.waiting.sort((a,b)=>a.at-b.at);
