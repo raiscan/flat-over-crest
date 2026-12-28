@@ -46,7 +46,7 @@ function jumpShape(t: number, size: number): number {
 }
 
 export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
-  const P = PLACE[spec.place], later = LATER[spec.place as keyof typeof LATER] as Later | undefined, drawn = later?.drawn, open = later?.open, /** it comes back to where it began */ closed = !!drawn && !open, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
+  const P = PLACE[spec.place], later = LATER[spec.place as keyof typeof LATER] as Later | undefined, drawn = later?.drawn, open = later?.open, /** it comes back to where it began */ closed = !!drawn && !open && !drawn.leads, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
   const ground = new Float32Array(n), w = new Float32Array(n), L = route.length;
   if (closed) for (const [a, whole] of [[line.x, 0], [line.z, 0], [line.psi, 2 * Math.PI]] as const) { let off = a[RUN_UP + L] - a[RUN_UP]; if (whole) off -= whole * Math.round(off / whole); for (let i = 0; i < n; i++) a[i] -= off * (i - RUN_UP) / L; } // what is left over after a whole lap, a hand's breadth, is shared out along the way
   for (let i = 0; i < n; i++) {

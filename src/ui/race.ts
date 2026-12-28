@@ -13,6 +13,7 @@ import { LOOK_NAME, delta, distance, medalWord, placeWord, speedValue, stageTime
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
 import { bikeRows, shedResult } from './shed.ts';
 import { RouteMap } from './route.ts';
+import { dustLine, dustTable } from './dust.ts';
 import { rwcLine, rxwcLine } from './rwc.ts';
 import type { Series } from './shields.ts';
 import { Shots, rivalry } from './stages.ts';
@@ -200,7 +201,7 @@ export class ResultsScreen implements Screen {
   data: ResultsData | null = null;
   /** the medal of the road, as it is shown */ private road: Shown | null = null;
   private bits: HTMLElement | null = null;
-  constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; /** from the heat to the final */ final: () => void; /** the next road of a championship, or its trophy */ season: (q: Series) => void; replay: () => void; retry: () => void; quit: () => void }) {
+  constructor(private ctx: Ctx, private on: { next: (spec: StageSpec) => void; /** from the heat to the final */ final: () => void; /** the next road of a championship, or its trophy */ season: (q: Series) => void; /** the next stage of Dust Run, or its page */ journey: (to: 'next' | 'page') => void; replay: () => void; retry: () => void; quit: () => void }) {
     this.prompts = new Prompts(ctx); this.bar = new ActionBar(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     this.bar.el.style.setProperty('--i', '10');
     this.el = h('div', 'foc-screen foc-results', h('div', 'foc-shade full'), this.safe);
@@ -224,7 +225,7 @@ export class ResultsScreen implements Screen {
       if (next && times[next] > 0) el.appendChild(h('small', '', `${delta(d.time - times[next]).replace('+', '')} s from ${next}`)); return el;
     }, { car, platinum } = d, road = platinum && d.time <= platinum.time ? 'platinum' : d.medal; this.road = road;
     const top = h('div', 'top',
-      h('div', 'foc-label sig rise', `${d.standing ? `${d.cup === 'rxwc' ? 'RXWC' : 'Rallycross'}  \u00b7  ${d.standing.heat ? 'Heat' : 'Final'}` : d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
+      h('div', 'foc-label sig rise', `${d.standing ? `${d.cup === 'rxwc' ? 'RXWC' : 'Rallycross'}  \u00b7  ${d.standing.heat ? 'Heat' : 'Final'}` : d.dust ? `Dust Run  \u00b7  Stage ${d.dust.stage} of 8` : d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
       car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, d.bike ? 'bike' : 'car'), inWords(car.medal, car.medals, d.bike ? 'Bike' : 'Car'))
         : d.standing ? h('div', 'bigtime rise', h('div', 't', placeWord(d.standing.place)), d.standing.heat ? null : medalDisc(d.medal), h('div', 'medalword', d.standing.heat ? 'That is your place on the grid' : medalWord(d.medal)))
         : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(road), inWords(road, d.medals)),
@@ -232,6 +233,7 @@ export class ResultsScreen implements Screen {
     if (d.standing) { const { place, table } = d.standing; top.appendChild(h('div', 'record rise' + (place === 1 ? '' : ' lost'), place === 1 ? d.standing.heat ? 'Quickest of all!' : 'You won!' : `${placeWord(place)} of ${table.length}  \u00b7  ${(d.time - table[0]!.time).toFixed(1)} s behind ${table[0]!.name}`)); }
     if (d.rival) { const { name, won, by } = d.rival; top.appendChild(h('div', 'record rise' + (won ? '' : ' lost'), won ? `You beat ${name}!  \u00b7  ${by.toFixed(1)} s` : `${name} was ${by.toFixed(1)} s quicker`)); if (won && name === rivalry.who.name) rivalry.next(); }
     if (d.rxwc) top.appendChild(h('div', 'record rise' + (d.rxwc.gold ? '' : ' lost'), rxwcLine(d.rxwc)));
+    if (d.dust) { const { dust } = d; top.appendChild(h('div', 'record rise' + (dust.place < 4 ? '' : ' lost'), dustLine(dust))); if (dust.mishap && !dust.over) top.appendChild(h('div', 'record rise lost', dust.mishap)); if (dust.trucks) top.appendChild(h('div', 'record rise', 'The trucks are yours!')); }
     if (d.rwc) top.appendChild(h('div', 'record rise' + (d.rwc.gold ? '' : ' lost'), rwcLine(d.rwc)));
     if (platinum?.first) top.appendChild(h('div', 'record rise', 'A secret medal: platinum!'));
     if (car?.golden) top.appendChild(h('div', 'record rise', 'Gold on every road! A golden sticker'));
@@ -251,7 +253,8 @@ export class ResultsScreen implements Screen {
     if (d.bike) splits.append(...bikeRows(d.bike));
 
     const targets = h('div', 'rise'), { standing } = d; targets.style.setProperty('--i', '8');
-    targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? 'The race' : 'Times to beat')));
+    targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? 'The race' : d.dust ? 'Dust Run' : 'Times to beat')));
+    if (d.dust) targets.append(...dustTable(d.dust));
     if (standing) for (const [i, r] of standing.table.entries()) targets.appendChild(h('div', 'foc-trow' + (r.you ? ' me' : ''), i < 3 ? medalDisc((['gold', 'silver', 'bronze'] as const)[i]!) as unknown as Node : null, h('span', 'k', `${placeWord(i + 1)}  ${r.name}`), h('span', 't', stageTime(r.time))));
     const rows: { k: string; t: number; medal: Shown | null; me?: boolean }[] = [
       { k: 'Platinum', t: platinum?.time ?? 0, medal: 'platinum' },
@@ -261,7 +264,7 @@ export class ResultsScreen implements Screen {
     if (d.previousBest !== null) rows.push({ k: 'Your best before', t: d.previousBest, medal: null });
     if (d.bike?.before && d.bike.before !== d.previousBest) rows.push({ k: `${CAR_SPEC[d.bike.car].name} before`, t: d.bike.before, medal: null });
     rows.sort((a, b) => a.t - b.t);
-    for (const r of standing ? [] : rows) {
+    for (const r of standing || d.dust ? [] : rows) {
       if (!(r.t > 0)) continue;
       targets.appendChild(h('div', 'foc-trow' + (r.me ? ' me' : ''), r.medal ? medalDisc(r.medal) as unknown as Node : null, h('span', 'k', r.k), h('span', 't', stageTime(r.t))));
     }
@@ -272,6 +275,7 @@ export class ResultsScreen implements Screen {
 
     const prize = d.reward?.cups.some(c => c.car), next = d.next, actions = [{ label: 'Try again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: this.on.quit }];
     if (d.standing) { const { heat } = d.standing; this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : d.rxwc?.gold ? [{ label: d.rxwc.next ? 'Next circuit' : 'Your trophy!', act: () => this.on.season('rxwc') }] : prize ? [{ label: 'Your prize!', act: this.on.quit }] : []), { label: heat ? 'Heat again' : 'Final again', act: this.on.retry }, { label: 'Watch the replay', act: this.on.replay }, { label: d.cup === 'rxwc' ? 'RXWC' : 'Circuits', act: this.on.quit }]); }
+    else if (d.dust) { const { next, over } = d.dust; actions[2] = { label: 'Dust Run', act: () => this.on.journey('page') }; if (this.ctx.host.purse.fresh.length) actions.unshift({ label: 'Your prize!', act: this.on.quit }); actions.unshift(next ? { label: 'Next stage', act: () => this.on.journey('next') } : { label: over ? 'Your trophy!' : 'The end', act: () => this.on.journey('page') }); this.bar.set(actions); }
     else if (d.rwc) { actions[2] = { label: 'RWC', act: this.on.quit }; if (d.rwc.gold) actions.unshift({ label: d.rwc.next ? 'Next road' : 'Your trophy!', act: () => this.on.season('rwc') }); this.bar.set(actions); }
     else {
     if (next) actions.unshift({ label: 'Next stage', act: () => this.on.next(next) });

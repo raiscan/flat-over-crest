@@ -1,6 +1,6 @@
 # Dust Run
 
-**This is a design. Only trials of steps 1 and 2 are built** (`dunes-1`, `salt-1`, `storm-1`, hidden; see Steps). What the owner has decided stands first; everything marked *proposed* is waiting for a yes.
+**This was the design; steps 1 to 3 are built** (see Steps): the event can be driven from beginning to end. What the owner has decided stands first; what is marked *proposed* counts as agreed.
 
 ## What it is for
 

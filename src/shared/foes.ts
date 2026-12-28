@@ -2,7 +2,7 @@
 import { CAR_SPEC, type CarId, type CrossCar, type HornKind, type Livery, type WrapId } from '../contracts.ts';
 import { RIVALS } from './career.ts';
 
-export interface Foe { name: (typeof RIVALS)[number]; car: CarId; livery: Livery; metal: 0 | 1 | 2; horn: HornKind; /** 0 well-mannered .. 1 cheeky: how late they make room, how soon they lean on the horn */ cheek: number }
+export interface Foe { name: (typeof RIVALS)[number] | (string & {}); car: CarId; /** so many metres in front when it begins: somebody one has to catch */ ahead?: number; livery: Livery; metal: 0 | 1 | 2; horn: HornKind; /** 0 well-mannered .. 1 cheeky: how late they make room, how soon they lean on the horn */ cheek: number }
 
 const foe = (name: Foe['name'], car: CarId, colours: [string, string, string], number: number, wrap: WrapId, horn: HornKind, cheek: number): Foe => ({
   name, car: CAR_SPEC[car].soon ? 'vesper' : car, livery: { primary: colours[0], secondary: colours[1], accent: colours[2], number, wrap }, metal: 0, horn, cheek,

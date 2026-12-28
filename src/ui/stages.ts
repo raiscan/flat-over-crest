@@ -1,6 +1,6 @@
 /** Stage choice: the places, two stages each, and everything worth knowing about the chosen one. */
 
-import { CAR_SPEC, FIRST, OPEN, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
+import { CAR_SPEC, DUST, FIRST, OPEN, Surface, type PlaceId, type StageSpec, type SurfaceId } from '../contracts.ts';
 import type { NavInput, StagePreview, StartOptions } from './types.ts';
 import { Prompts, cycle, pageHead, type Ctx, type Screen } from './core.ts';
 import { css } from './css.ts';
@@ -9,7 +9,8 @@ import { lookOf } from './portrait.ts';
 import { HELP_LINE, HELP_NAME, LOOK_ICON, LOOK_NAME, PLACE_COUNTRY, PLACE_LINE, PLACE_NAME, PLACE_SURFACE, distance, helpStep, stageTime, surfaceName } from './format.ts';
 import { medalDisc, shownMedal, surfaceIcon, thumb, trophy, weatherIcon } from './glyphs.ts';
 import { suits } from '../shared/fit.ts';
-import { roadMedals } from '../shared/prizes.ts';
+import { roadMedals, type Grade } from '../shared/prizes.ts';
+import { dustTimes } from '../shared/dust.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere, factsOf } from '../shared/places.ts';
 import { forFun, inShed, TRICK } from '../shared/shed.ts';
@@ -42,7 +43,7 @@ export const STAGES_CSS = css`
 .foc-stages .pics .got { top: 0; height: 100%; } .foc-stages .pics .got .foc-cup { width: 46u; height: 46u; }
 .foc-stages .pics.close .idx { display: none; } .foc-stages .pics.close .name { top: calc(var(--tall)*.5 - 21u); font-size: 42u; }
 .foc-stages .panel { position: absolute; left: 640u; right: 0; top: 112u; bottom: 84u; }
-.foc-stages .panel .foc-tabs { margin-bottom: 18u; gap: 40u; }
+.foc-stages .panel .foc-tabs { margin-bottom: 18u; gap: 40u; } .foc-stages .panel .foc-tabs.many { gap: 26u; }
 .foc-stages .panel .foc-tab { font-size: 30u; letter-spacing: .1em; display: flex; gap: 14u; align-items: baseline; }
 .foc-stages .panel .foc-tab i { font-style: normal; font-size: 21u; color: var(--sig); letter-spacing: .14em; }
 .foc-stages .panel > .name { font: 600 92u/.95 'FOC Cond', sans-serif; letter-spacing: .012em; text-transform: uppercase; white-space: nowrap; }
@@ -186,7 +187,11 @@ export class Shots {
 /** a lap: alone, alone in the evening, or behind somebody */
 const WAYS: readonly number[] = [0, 1, 2];
 
+/** the places, and after them the eight stages of Dust Run in one row, once somebody has a trophy from there */
+const DESERT: PlaceId = 'dunes', ROWS: readonly PlaceId[] = [...OPEN, DESERT];
+
 export class StagesScreen implements Screen {
+  /** how many rows are shown */ private rows = OPEN.length;
   readonly el: HTMLElement;
   private prompts: Prompts;
   private list: HTMLElement;
@@ -213,10 +218,10 @@ export class StagesScreen implements Screen {
   private shots = new Shots();
   constructor(private ctx: Ctx, private start: (spec: StageSpec) => void) {
     const pics = OPEN.length > 5, places = this.list = h('div', 'places foc-list' + (pics ? ' pics' : ''), this.mark);
-    OPEN.forEach((p, i) => {
+    ROWS.forEach((p, i) => {
       const got = h('div', 'got'), pic = pics ? h('div', 'pic') : null;
       if (pic) fetchBytes(`ui/places/${p}.webp`).then(b => { pic.style.backgroundImage = `url(${URL.createObjectURL(new Blob([b], { type: 'image/webp' }))})`; }, () => { /* the name says it too */ });
-      const row = h('button', 'foc-place rise', pic, h('span', 'idx', PLACE_COUNTRY[p]), h('span', 'name foc-shadow', PLACE_NAME[p]), got);
+      const row = h('button', 'foc-place rise', pic, h('span', 'idx', p === DESERT ? 'One long journey' : PLACE_COUNTRY[p]), h('span', 'name foc-shadow', p === DESERT ? 'Dust Run' : PLACE_NAME[p]), got);
       row.type = 'button';
       row.style.setProperty('--i', String(i + 1));
       row.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.setPlace(i, false); });
@@ -236,34 +241,34 @@ export class StagesScreen implements Screen {
       h('div', 'foc-safe', this.head, places, panel, this.prompts.el));
     this.refresh();
   }
-  private stagesOf(place: PlaceId): StageSpec[] { return this.ctx.host.stages.filter(st => st.place === place); }
+  private stagesOf(place: PlaceId): readonly StageSpec[] { return place === DESERT ? this.ctx.host.dust.roads : this.ctx.host.stages.filter(st => st.place === place); }
   private evening: StageSpec | null = null;
   private current(): StageSpec | null {
-    const list = this.stagesOf(OPEN[this.placeIdx]);
+    const list = this.stagesOf(ROWS[this.placeIdx]!);
     const spec = list[Math.min(this.stageIdx, list.length - 1)] ?? null, dusk = spec && lapOf(spec.place)?.dusk; return spec && dusk && rivalry.dusk && !rivalry.against(spec) ? this.evening ??= { ...spec, look: dusk } : spec;
   }
-  place(): PlaceId | null { return OPEN[this.placeIdx]; }
+  place(): PlaceId | null { return this.current()?.place ?? ROWS[this.placeIdx]!; }
   /** somebody else will be on this road */
   private get race(): boolean { const spec = this.current(); return spec ? !!rivalry.against(spec) : rivalry.on; }
   refresh(): void {
     const { race } = this;
-    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(OPEN[this.placeIdx]) ? 'Change' : 'Stage' }, { nav: 'tabL', label: inShed(this.ctx.settings().car) ? 'The shed' : 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
+    this.prompts.set([{ nav: 'ok', label: race ? 'Race!' : 'Drive' }, { nav: 'left', label: lapOf(ROWS[this.placeIdx]!) ? 'Change' : 'Stage' }, { nav: 'tabL', label: inShed(this.ctx.settings().car) ? 'The shed' : 'Set up the car' }, { nav: 'tabR', label: race ? 'Someone else' : 'Driving help' }, { nav: 'back', label: 'Back' }]);
   }
   enter(): void {
     clear(this.head); this.head.appendChild(pageHead(rivalry.on ? 'Race / Rival' : 'Race / Rally'));
-    const goal = this.ctx.mind(); this.placeIdx = Math.max(0, OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(goal.place).findIndex(q => q.id === goal.id));
-    OPEN.forEach((p, i) => {
+    const goal = this.ctx.mind(), dust = this.ctx.host.dust.roadsOpen; this.rows = dust ? ROWS.length : OPEN.length; this.placeIdx = Math.max(0, DUST.includes(goal.place) ? dust ? OPEN.length : 0 : OPEN.indexOf(goal.place)); this.stageIdx = Math.max(0, this.stagesOf(ROWS[this.placeIdx]!).findIndex(q => q.id === goal.id)); this.placeEls[OPEN.length]!.style.display = dust ? '' : 'none';
+    ROWS.slice(0, this.rows).forEach((p, i) => {
       clear(this.gotEls[i]);
-      if (!(FIRST as readonly PlaceId[]).includes(p) && !this.stagesOf(p).some(st => this.ctx.host.record(st.id))) { this.gotEls[i].appendChild(h('span', 'new', 'New!')); return; }
+      if (!(FIRST as readonly PlaceId[]).includes(p) && !this.stagesOf(p).some(st => this.ctx.host.record(st.id)) && p !== DESERT) { this.gotEls[i].appendChild(h('span', 'new', 'New!')); return; }
       for (const st of this.stagesOf(p)) this.gotEls[i].appendChild(medalDisc(shownMedal(this.ctx.host.record(st.id))));
-      this.gotEls[i].appendChild(trophy(this.ctx.host.purse.cups[p]));
+      if (p === DESERT) this.gotEls[i].appendChild(trophy(Math.max(...Object.values(this.ctx.host.dust.best)) as Grade)); else this.gotEls[i].appendChild(trophy(this.ctx.host.purse.cups[p]));
     });
     const s = this.ctx.settings(), own = CAR_SPEC[s.car] ?? CAR_SPEC.vesper, { portrait } = this.ctx; clear(this.mine); toggle(this.mine, 'gold', own.paint !== 'colours'); toggle(this.mine, 'plain', portrait.look !== lookOf(s));
     add(this.mine, [portrait.look === lookOf(s) && portrait.el, h('span', 'foc-label foc-shadow', 'Your car'), h('b', 'foc-shadow', own.name)]);
     this.setPlace(this.placeIdx, false, true);
   }
   private setPlace(i: number, sound = true, force = false): void {
-    const n = OPEN.length;
+    const n = this.rows;
     i = (i + n) % n;
     if (i === this.placeIdx && !force) return;
     if (sound) this.ctx.host.sound('move');
@@ -273,8 +278,8 @@ export class StagesScreen implements Screen {
     this.list.style.setProperty('--tall', `calc(var(--u)*${rowH})`); toggle(this.list, 'close', rowH < (small ? 60 : 88));
     this.mark.style.transform = `translateY(calc(var(--u)*${i * rowH + top}))`;
     this.mark.style.height = `calc(var(--u)*${markH})`;
-    this.stageIdx = Math.min(this.stageIdx, Math.max(0, this.stagesOf(OPEN[i]).length - 1));
-    this.ctx.host.screenChanged('stages', OPEN[i]);
+    this.stageIdx = Math.min(this.stageIdx, Math.max(0, this.stagesOf(ROWS[i]!).length - 1));
+    this.ctx.host.screenChanged('stages', this.place()!);
     this.show();
   }
   /** the three ways to take on a lap */
@@ -289,7 +294,7 @@ export class StagesScreen implements Screen {
   }
   private show(): void {
     const spec = this.current(), { race } = this;
-    const place = OPEN[this.placeIdx];
+    const row = ROWS[this.placeIdx]!, place = spec?.place ?? row, many = row === DESERT; toggle(this.tabs, 'many', many);
     toggle(this.them, 'on', race); this.refresh();
     clear(this.tabs); clear(this.facts); clear(this.times); clear(this.cap);
     // one long lap has no second stage beside it, but there may be somebody to catch
@@ -297,8 +302,8 @@ export class StagesScreen implements Screen {
       const b = h('button', 'foc-tab' + (way === (race ? 2 : rivalry.dusk ? 1 : 0) ? ' on' : ''), way === 2 ? `Catch ${rivalry.who.name}` : way ? 'Evening' : 'By day'); b.type = 'button';
       b.addEventListener('click', () => this.take(way)); this.tabs.appendChild(b);
     }
-    else this.stagesOf(place).forEach((st, k) => {
-      const b = h('button', 'foc-tab' + (k === this.stageIdx ? ' on' : ''), h('i', '', 'Stage ' + (k + 1)), st.name);
+    else this.stagesOf(row).forEach((st, k) => {
+      const on = k === this.stageIdx, b = h('button', 'foc-tab' + (on ? ' on' : ''), many && !on ? null : h('i', '', 'Stage ' + (k + 1)), many && !on ? String(k + 1) : st.name);
       b.type = 'button';
       b.addEventListener('click', () => { this.stageIdx = k; this.show(); });
       this.tabs.appendChild(b);
@@ -349,7 +354,7 @@ export class StagesScreen implements Screen {
     }
     row('best', null, this.ctx.settings().real ? 'Real cars' : 'Your best', rec ? stageTime(best) : 'Not driven yet').classList.toggle('none', !rec);
     if (!rec) (this.times.lastElementChild!.lastElementChild as HTMLElement).style.cssText = 'font-size: calc(var(--u)*30); letter-spacing: .1em; color: var(--dim)';
-    const m = p && roadMedals(p.medals, this.ctx.settings().real);
+    const { real } = this.ctx.settings(), m = p && (dustTimes(spec.id, car, real) ?? roadMedals(p.medals, real));
     const tm = (v: number | undefined) => (v && v > 0 ? stageTime(v) : '\u2013:\u2013\u2013');
     const platinum = this.ctx.settings().real && mine?.platinum; // there is room for three
     if (platinum) row('', medalDisc('platinum') as unknown as Node, 'Platinum', tm(platinum));
@@ -365,14 +370,14 @@ export class StagesScreen implements Screen {
     if (this.race) return; // the other car is there in the flesh
     row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); wantGhost(!ghostOn()); this.show(); });
   }
-  says(): string[] { return [...new Set([PLACE_NAME[OPEN[this.placeIdx]], this.current()?.name ?? 'Coming soon', ...(this.race ? [rivalry.who.name] : [])])]; }
+  says(): string[] { return [...new Set([ROWS[this.placeIdx] === DESERT ? 'Dust Run' : PLACE_NAME[ROWS[this.placeIdx]!], this.current()?.name ?? 'Coming soon', ...(this.race ? [rivalry.who.name] : [])])]; }
   nav(input: NavInput): void {
-    const n = this.stagesOf(OPEN[this.placeIdx]).length;
+    const n = this.stagesOf(ROWS[this.placeIdx]!).length;
     switch (input) {
       case 'up': this.setPlace(this.placeIdx - 1); break;
       case 'down': this.setPlace(this.placeIdx + 1); break;
       case 'left': case 'right':
-        if (lapOf(OPEN[this.placeIdx]) && !rivalry.on) { this.ctx.host.sound('move'); this.take(cycle(WAYS, rivalry.hunt ? 2 : rivalry.dusk ? 1 : 0, input === 'left' ? -1 : 1)); }
+        if (lapOf(ROWS[this.placeIdx]!) && !rivalry.on) { this.ctx.host.sound('move'); this.take(cycle(WAYS, rivalry.hunt ? 2 : rivalry.dusk ? 1 : 0, input === 'left' ? -1 : 1)); }
         else if (n > 1) { this.ctx.host.sound('move'); this.stageIdx = (this.stageIdx + (input === 'left' ? -1 : 1) + n) % n; this.show(); }
         break;
       case 'tabL': this.setUp(); break;

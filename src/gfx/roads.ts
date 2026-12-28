@@ -2,7 +2,7 @@
 import type { CloudShade } from './sea/clouds.ts';
 
 export interface GroundLayer { name: string; /** metres per repeat */ size: number; /** strength of the bumps */ bump: number; /** brightness and colour trim */ tint?: [number, number, number] }
-export interface GroundLook { /** the stone of the field walls, and how much of the common colour it covers */ walls?: readonly [number, number, number, number]; layers: GroundLayer[]; tileSizes: Float32Array; head: string; defines: Record<string, string | number>; /** the ground's average colour times the share of it that lies in the open: this much light comes back up */ back: [number, number, number]; open: number }
+export interface GroundLook { /** snow begins so many metres above the highest piece of road; without it 120 */ snow?: number; /** the stone of the field walls, and how much of the common colour it covers */ walls?: readonly [number, number, number, number]; layers: GroundLayer[]; tileSizes: Float32Array; head: string; defines: Record<string, string | number>; /** the ground's average colour times the share of it that lies in the open: this much light comes back up */ back: [number, number, number]; open: number }
 
 /** Light and air for one look. Colours are relative to the sky picture's own brightness. */
 export interface AirLook {

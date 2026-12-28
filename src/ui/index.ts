@@ -28,6 +28,7 @@ import { PRIVATEER_CSS, PrivateerResultsScreen, PrivateerScreen } from './privat
 import { READY_CSS, ReadyScreen } from './ready.ts';
 import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } from './race.ts';
 import { ROUTE_CSS } from './route.ts';
+import { DUST_CSS, DustScreen, arrive, dustPlan } from './dust.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
 import { inShed } from '../shared/shed.ts';
@@ -67,7 +68,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   if (!style) {
     style = document.createElement('style');
     style.id = STYLE_ID;
-    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + SHED_CSS;
+    style.textContent = BASE_CSS + ROUTE_CSS + MENUS_CSS + SETUP_CSS + SHOP_CSS + STICKERS_CSS + CUPS_CSS + PRESENT_CSS + STAGES_CSS + TRACKS_CSS + BACKDROP_CSS + RACE_CSS + CAREER_CSS + HUD_CSS + TOUCH_CSS + TWO_CSS + PAD_CSS + HELP_CSS + READY_CSS + PRIVATEER_CSS + RWC_CSS + DUST_CSS + SHED_CSS;
     document.head.appendChild(style);
   }
   root.classList.add('foc');
@@ -160,6 +161,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const results = new ResultsScreen(ctx, {
     next: spec => { prepare(drive(spec)); host.quit('ready'); },
     season: q => { const next = rwcPlan(ctx, q); if (next) { prepare(next); host.quit('ready'); } else { unveil(q); host.quit(); } },
+    journey: to => { const next = to === 'next' ? dustPlan(ctx) : null; if (next) { prepare(next); host.quit('ready'); } else { if (host.dust.over) arrive(); host.quit(); } },
     final: () => host.final(),
     replay: () => host.watchReplay(),
     retry: () => host.retry(),
@@ -189,6 +191,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       case 'privateer': return new PrivateerScreen(ctx);
       case 'rwc': return new RwcScreen(ctx);
       case 'rxwc': return new RwcScreen(ctx, 'rxwc');
+      case 'dust': return new DustScreen(ctx);
       case 'present': return new PresentScreen(ctx);
       case 'two': return new TwoScreen(ctx);
       case 'options': return new OptionsScreen(ctx, () => ctx.racing() ? race?.dials : undefined);
@@ -223,7 +226,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }
     if (next === 'career') host.career.enter(); // the first time there is a car behind the curtain
-    if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
+    if ((next === 'menu' || next === 'race' || next === 'tracks' || next === 'career' || next === 'dust') && host.purse.fresh.length) next = 'prize'; // a prize is waiting at the door
     if (next === 'menu' && !navigator.webdriver && !host.privateer.on && host.purse.gift?.()) next = 'present'; // and at Christmas a box; not for our own tools, which press their way through the menus, and not for grown-ups
     const old = current;
     if (old) {

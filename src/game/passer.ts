@@ -1,13 +1,11 @@
 import type { CarId, Ground, RivalFrame, RoadData, VehicleState } from '../contracts.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
-import { bodyOf } from '../sim/tuning.ts';
+import { isLegend } from '../shared/dust.ts';
 import { vehicleState } from './pose.ts';
 
 /** The huge van of The Big Nothing: half as long and half as wide as it is, metres; the radius of its wheels; kilograms. A stand-in made of simple shapes (src/gfx/outback/shapes.ts) until the real one is there: change these when it is */
 export const VAN = { long: 3.75, wide: 1.6, wheel: 0.75, mass: 12000 };
 /** the same for whoever drives into it */ export const VAN_SHAPE = { end: VAN.long - VAN.wide, radius: VAN.wide };
-/** whoever weighs more than this drives a truck, and is not overtaken by one */
-const TRUCK = 5000;
 /** it begins so far behind; comes past so much quicker, and is never slower than this; so much air is left between the two of them (m, m/s) */
 const BEHIND = 270, QUICKER = 17, LEAST = 46, FLAT_OUT = 76, AIR = 3.1, HALF_CAR = 0.9;
 /** metres behind the player's car at which the horn is pressed and let go: long, short, short; and once more when it is past */
@@ -25,8 +23,8 @@ export class Passer {
   private readonly frame: RivalFrame = { car: this.car, id: 'dripper', livery: { primary: '', secondary: '', accent: '', number: 0, wrap: 'none' }, metal: 0, tyres: 'gravel', ringed: false, lights: { head: true, brake: false, reverse: false }, horn: false, hornKind: 'train', events: [], jumped: false, huge: 8 };
   /** `from`: the metre of the road from which on it may come; `side`: the side on which it passes, 1 right, -1 left */
   constructor(private readonly road: RoadData, private readonly ground: Ground, private readonly from: number, private readonly side: number) { this.car.wheels.forEach(w => { w.contact = true; w.load = 20000; w.surface = road.surface[0] as 0; }); this.car.gear = 5; this.car.throttle = 1; }
-  /** nobody is overtaken in a truck */
-  static comesFor(car: CarId): boolean { return bodyOf(car).mass < TRUCK; }
+  /** whoever drives the van itself is not overtaken by it */
+  static comesFor(car: CarId): boolean { return !isLegend(car); }
 
   /** it is there, to be seen, heard and bumped into */ get here(): boolean { return this.state === 'comes'; }
 

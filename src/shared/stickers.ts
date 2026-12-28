@@ -3,6 +3,7 @@
  * pictures. Every drawing fills a square from -100 to 100; on the car that is 16 to 34 cm, so a line of 7 is about 8 mm.
  */
 import type { WrapId } from '../contracts.ts';
+import { dustShield, SHELL } from './dustshield.ts';
 
 export type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type Draw = (c: Pen) => void;
@@ -183,13 +184,26 @@ const GOLDS: Draw[] = [
   c => { at(c, -24, 18, -10, 1.1, star(56, GOLD, DEEP)); at(c, 46, -38, 12, 1.1, star(42, PALE_GOLD, GOLD)); at(c, 52, 48, -8, 1.1, star(28, GOLD, DEEP)); },
 ];
 
+/** the shield of Dust Run, for whoever has been all the way */
+export const dustPlate = (kind: Parameters<typeof dustShield>[0]): Draw => c => {
+  c.save(); c.scale(0.76, 0.76); c.translate(-130, -104); const shell = new Path2D(SHELL);
+  for (const { d, fill: tone, line: edge, w, at: to, inside } of dustShield(kind)) { c.save(); if (inside) { c.translate(130, 104); c.scale(0.95, 0.95); c.translate(-130, -104); c.clip(shell); } if (to) { c.translate(to[0], to[1]); c.rotate(to[2] * Math.PI / 180); c.scale(to[3], to[3]); } const p = new Path2D(d); if (tone) { c.fillStyle = tone; c.fill(p, 'evenodd'); } if (edge) { c.strokeStyle = edge; c.lineWidth = w!; c.stroke(p); } c.restore(); }
+  c.restore();
+};
+const DUSTS: Draw[] = [
+  dustPlate('car'),
+  c => shape(c, ring(0, 0, 86), '#f39a2e', [[ring(0, -8, 40), '#fff0c4'], ['M-100 30C-50 -4 -10 34 30 14S90 4 110 20V110H-110Z', '#c4622a'], ['M-100 58C-40 26 10 66 110 36V110H-110Z', '#8a3d16']], 8), // the sun over the dunes
+  c => { shape(c, 'M-12 92C-6 40 -2 4 10 -34L24 -30C16 10 12 48 14 92Z', '#a5672e', [['M4 -40H30V100H8Z', '#7c4a1e']]); for (const [turn, size] of [[-168, 0.9], [-128, 1], [-86, 0.86], [-48, 1], [-8, 0.92]] as const) at(c, 17, -36, turn, size, q => shape(q, 'M0 -7C28 -30 66 -26 84 10C70 2 62 4 56 12C50 2 42 2 36 10C28 2 18 2 8 8Z', '#4f9a34', [['M0 2C30 -10 60 -8 84 10L40 24Z', '#35742a']], 6)); }, // a palm
+  c => { shape(c, ring(0, 0, 80), WHITE, [], 9); line(c, 'M-44 -20Q-42 -40 -24 -40Q-4 -40 -4 -22Q-4 -8 -44 34H-2M10 -38H48L22 34', 17); }, // 27
+];
+
 // ------------------------------------------------------------------------------------------------ sheets of stickers
 
-export const SCATTERED = { stars: STARS, bananas: BANANAS, poo: POOS, dinos: DINOS, football: FOOTBALLS, eyes: EYES, gold: GOLDS } satisfies Partial<Record<WrapId, Draw[]>>;
+export const SCATTERED = { stars: STARS, bananas: BANANAS, poo: POOS, dinos: DINOS, football: FOOTBALLS, eyes: EYES, gold: GOLDS, dust: DUSTS } satisfies Partial<Record<WrapId, Draw[]>>;
 export type Scattered = keyof typeof SCATTERED;
 export const isScattered = (id: WrapId): id is Scattered => id in SCATTERED;
 /** the one with the most fun in its face is the giant of its set: the laughing star, the banana with sunglasses, the king, the T-rex, the ball that laughs, the cross-eyed pair, the medal */
-export const HERO: Record<Scattered, number> = { stars: 2, bananas: 2, poo: 1, dinos: 0, football: 2, eyes: 0, gold: 1 };
+export const HERO: Record<Scattered, number> = { stars: 2, bananas: 2, poo: 1, dinos: 0, football: 2, eyes: 0, gold: 1, dust: 0 };
 /** the outline of every giant with its white edge: how far it reaches to the left and to the right, from top to bottom in steps of 20 (a sticker is 218 wide). null: nothing there. A giant that is drawn anew needs a new one */
 export const OUTLINE: Record<Scattered, readonly (readonly [number, number] | null)[]> = {
   stars: [[-12, 12], [-21, 21], [-30, 30], [-97, 97], [-97, 97], [-81, 81], [-59, 59], [-59, 59], [-64, 64], [-64, 64], null],
@@ -199,6 +213,7 @@ export const OUTLINE: Record<Scattered, readonly (readonly [number, number] | nu
   football: [[-35, 35], [-67, 67], [-83, 83], [-92, 92], [-97, 97], [-97, 97], [-97, 97], [-92, 92], [-83, 83], [-67, 67], [-35, 35]],
   eyes: [null, null, [-63, 63], [-89, 89], [-97, 97], [-99, 99], [-97, 97], [-89, 89], [-63, 63], null, null],
   gold: [[-35, 35], [-67, 67], [-83, 83], [-92, 92], [-97, 97], [-97, 97], [-97, 97], [-92, 92], [-83, 83], [-67, 67], [-35, 35]],
+  dust: [null, null, [-72, 72], [-71, 71], [-68, 68], [-60, 60], [-97, 97], [-90, 90], [-97, 97], null, null],
 };
 /** the same for the shark's eye, as it is on the right side of the car */
 export const EYE: readonly (readonly [number, number] | null)[] = [null, null, null, [-10, 45], [-68, 95], [-97, 103], [-103, 87], [-85, 74], [-65, 53], null, null];
@@ -256,11 +271,11 @@ export const sharkEye: Draw = c => { shape(c, 'M-78 8C-50 -23 34 -23 80 25C50 80
 export interface Sheet { width: number; height: number; pixels: Uint8Array }
 /** drawn in centimetres */
 export const LONGS = { flames, shark } satisfies Partial<Record<WrapId, Draw>>;
-/** the pictures of a set side by side; null: this one is made of rules, not of pictures */
-export function sheet(id: WrapId): Sheet | null {
+/** the pictures of a set side by side, with another `giant` if need be; null: this one is made of rules, not of pictures */
+export function sheet(id: WrapId, giant?: Draw): Sheet | null {
   const long = (LONGS as Partial<Record<WrapId, Draw>>)[id], set = isScattered(id) ? id : null, { cell, big, cols } = SHEET; if (!long && !set) return null;
   const width = long ? LONG.width : (big + cols) * cell, height = long ? LONG.height : big * cell, c = canvas(width, height);
-  if (long) { c.lineJoin = c.lineCap = 'round'; c.scale(6, 6); long(c); } else SCATTERED[set!].forEach((d, i) => { if (i === HERO[set!]) c.drawImage(cutOut(d, big * cell), 0, 0); else c.drawImage(cutOut(d, cell), (big + i % cols) * cell, Math.floor(i / cols) * cell); });
+  if (long) { c.lineJoin = c.lineCap = 'round'; c.scale(6, 6); long(c); } else SCATTERED[set!].forEach((d, i) => { if (i === HERO[set!]) c.drawImage(cutOut(giant ?? d, big * cell), 0, 0); else c.drawImage(cutOut(d, cell), (big + i % cols) * cell, Math.floor(i / cols) * cell); });
   // where nothing is drawn the colour of the edge goes on, or a line in the colour of nothing shows round every sticker from a distance
   const pixels = new Uint8Array(c.getImageData(0, 0, width, height).data.buffer), edge = long ? [251, 250, 246] : [30, 26, 24]; for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]! < 8) { pixels[i] = edge[0]!; pixels[i + 1] = edge[1]!; pixels[i + 2] = edge[2]!; pixels[i + 3] = 0; }
   return { width, height, pixels };

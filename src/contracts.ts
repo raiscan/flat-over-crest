@@ -12,15 +12,17 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle', 'dunes', 'salt', 'storm'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle', 'chateau', 'pass', 'ferry', 'gorge', 'dunes', 'salt', 'storm', 'medina'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = ['dunes', 'salt', 'storm']; // trial pieces for Dust Run (docs/DUST-RUN.md, steps 1 and 2). Only ?stage=dunes-1 and game.start('dunes-1') lead there
+export const UNFINISHED: readonly PlaceId[] = [];
 /** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
 export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'];
-export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
+/** the eight stages of Dust Run (src/shared/dust.ts), in the order in which they are driven: no cup, no dice, no part in the RWC */
+export const DUST: readonly PlaceId[] = ['chateau', 'pass', 'ferry', 'gorge', 'dunes', 'salt', 'storm', 'medina'];
+export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p) && !DUST.includes(p));
 /** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
 export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
 
@@ -39,7 +41,7 @@ export const LOOKS = [
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
   'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night', 'kettle_dusk',
-  'dunes_low', 'salt_noon', 'storm_dust',
+  'chateau_frost', 'pass_dusk', 'ferry_night', 'gorge_morning', 'dunes_low', 'salt_noon', 'storm_dust', 'medina_gold',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -461,7 +463,10 @@ export const DEALER_ONLY = [
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
 export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'mousetrap', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED] as const;
+/** Trucks for the desert: won, never bought or lent. There is none yet */
+export const TRUCKS = [] as const;
+export const isTruck = (id: string): boolean => (TRUCKS as readonly string[]).includes(id);
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
 /** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
@@ -470,7 +475,7 @@ export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...SHED];
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
 /** What is stuck on over the paint, in the order of the page they are chosen on. */
-export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold'] as const;
+export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold', 'dust'] as const;
 export type WrapId = (typeof WRAPS)[number];
 export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
 
@@ -690,7 +695,7 @@ export interface SceneFrame {
   rival?: RivalFrame | null;
   /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
-  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null;
+  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null; /** the one who lies wrecked elsewhere is driving this car: there is no wreck */ unwrecked?: boolean;
   lights: { head: boolean; brake: boolean; reverse: boolean; /** it is in front of all the others on a circuit: a taxi lights the lamp on its roof */ lead?: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;
