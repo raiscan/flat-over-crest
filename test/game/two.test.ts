@@ -192,7 +192,7 @@ test('a motorbike on either side is a race like any other: the time counts', asy
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
   await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
   press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 60 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }
-  expect([...seen].sort()).toEqual(CARS.filter(id => !CAR_SPEC[id].soon && !WON.has(`car:${id}`)).concat(BIKES, SHED).sort());
+  expect([...seen].sort()).toEqual([...CARS, ...BIKES].filter(id => !CAR_SPEC[id].soon && !WON.has(`car:${id}`)).concat(SHED).sort());
   for (let i = 0; i < 60 && car() !== 'lama'; i++) key('right'); key('back'); expect(game.state.screen).toBe('two'); await until(() => other.view().other?.car === 'lama');
   await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running'); expect(world.driven ?? world.applied!.car).toBe('lama'); expect(other.theirs!.car).toBe('lama');
   other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(car()).toBe('lama');
