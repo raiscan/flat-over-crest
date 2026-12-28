@@ -41,7 +41,7 @@ import type { Entry } from '../net/table.ts';
 import { Signal } from '../net/wire.ts';
 import { CameraRig, DRIVE_CAMERAS, newCamera, type ViewMode } from './camera.ts';
 import { CarMedals } from './carmedals.ts';
-import { Career } from './career.ts';
+import { Career, tractor } from './career.ts';
 import { Duel } from './duel.ts';
 import { FoeDriver, LANE, mercyFor, NEWS, paceFor } from './foe.ts';
 import { Verge } from './verge.ts';
@@ -561,7 +561,7 @@ class Rally {
       },
       bay: (look, run) => { this.showroom.bay = look; this.rollers = run && { drive: run.drive, pressure: new Pressure(), time: 0 }; },
       opening: () => this.playOpening(),
-      leave: () => this.undress(),
+      leave: () => { this.undress(); tractor(this.purse, this.privateer.village); }, // on the way out he looks whether it is due
       drive: () => { if (p.noPicture) { this.ui.toast('Reload before driving'); return; } const road = p.drive(); if (!road) return; this.dress(p.event!.motor); const { grid } = p; void this.start(road, { ghost: false, privateer: true, ...(p.event!.kind === 'cross' && { cross: { heat: grid === null, grid: grid ?? 5 } }) }); },
     };
   }
@@ -1111,6 +1111,7 @@ class Rally {
     if (this.hired) { // no medal, no record, no coins
       const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0, table: standing?.table }, this.toll);
       if (!privateer) { this.quit(); this.ui.toast(MOVED); return; }
+      privateer.tractor = tractor(this.purse, this.privateer.village);
       Object.assign(this.results, { medal: null, record: false, next: null, privateer }); this.audio.music('results'); this.ui.go('results', this.results); return;
     }
     if (standing) this.lastForm.set(spec.id, formOf(stage, time));
