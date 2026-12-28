@@ -62,3 +62,39 @@ Weight, power and speed of the four are typical of their classes, not of one tru
 One tyre and one wheel in two sizes (.60 to .63 and, a fifth larger, .76), one axle with springs, dampers and rods, one frame, one engine with turbo (twice in the Daft), one mirror, one round lamp, one driver, one inside of a cab in the size of the smallest. That is about half of what one sees. Its own for each: the shape of the cab, the back and the joke. In the crates and in the kitchen each thing exists once and is set down many times.
 
 Tried and left out: the Daft as a loaf-shaped delivery van and as a block of flats with balconies (`daft_sketch.py`). The flats are the funnier outline, but nobody would believe a road under them, and one could not see that it was built for sofas.
+
+## The Daft in the game
+
+```
+bun art/trucks/daft.ts                             # three shapes, the block for shadows, car.json, materials and, with print.py, the pictures: assets/car/daft/
+bun art/rx/weigh.ts daft                           # what it adds to the download
+bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shelf
+```
+
+`kit.ts` holds what the other four will want too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, co-driver, steering wheel, gloves and dials come from the open cars (`seats` in `../range/open.ts`), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
+
+**Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting.
+
+**When its race is there**, take `soon` out of `CAR_SPEC`. It then stands at the end of the garage for whoever has the thing `car:daft`: `purse.give('daft')` hands it over behind its curtain. Still missing by then: a picture for its curtain if the usual one will not do, times for the trucks' class, and the four others.
+
+### As somebody who comes past, and as a wreck
+
+The simple truck in the desert can go: the real one is drawn like any other car on the road.
+
+```ts
+await world.rival({ id: 'daft', livery: { ...CAR_SPEC.daft.works, number: 17, wrap: 'none' }, metal: 0 });   // once, while the stage loads
+scene.rival = { car, id: 'daft', livery, metal: 0, tyres: 'gravel', ringed: false, lights, horn, hornKind: 'own', events, jumped };   // every picture
+```
+
+- **Coming past:** let it drive. `createVehicle(stage, ground, 'daft')` with `createBot(stage, 1, 'daft')` gives a `car` that leans, hops and throws up dust by itself, and its chimneys smoke by its throttle and boost. On a flat plain it does 206 km/h on gravel and 156 on sand, and needs 4 km for that: put it down already at speed, `place(s, d, true, 50)`. For a script instead of a driver fill `pos`, `quat`, `vel`, `speed`, `rpm` (700 to 2400), `throttle`, `boost` and for each wheel `spin`, `spinRate`, `contact`, `px`, `py`, `pz`. `horn: true` sounds the ship. Tell our own car about it with `vehicle.meet(car, 'daft')`, or one drives through it.
+- **Its shadow first:** nothing to do, the block `car_proxy.glb` and the three shapes cast it. It is 5.8 metres high.
+- **On its side:** the same call with a `car` that stands still. Heading `h`, lying on its right: `quat = [-sin(h/2) * k, sin(h/2) * k, -cos(h/2) * k, cos(h/2) * k]` with `k = Math.SQRT1_2`, and `pos` 1.3 metres above the sand (the box is 1.27 to each side; two chimneys go in). `contact` false on all wheels, or they leave marks; count up `spin` of all four and they turn. Everything on it stays as it is, the sofa on its ropes too. Its wall on the ground is 2.5 by 6.4 metres on the side of the roof, from 1.5 to 4.75 metres from the wheels' ground line: give the drive a wall of its own there, the picture has none. For the driver with the cup of tea use somebody from the crowd, `floor` 2.6 metres up.
+- One such truck in sight costs 8,300 triangles far off, 29,600 near and 76,600 close by.
+
+### Its trick
+
+Kettle on, both of them: for three seconds all the power there is. The game has no button for such things yet; the one of the shed (`src/sim/shed/index.ts`, `aero` in the controls) will do. It needs: a machine there that doubles `drive.pull` for three seconds and rests for twenty; an event for the picture and the sound; flames from all four `pipes` as long as it lasts (`flare` in `src/gfx/fx/index.ts` does one tongue at a time) and two small clouds of steam at the irons, 3.0 metres behind the middle, .36 to the left at 5.27 and .36 to the right at 5.73 metres; and the horn of the Teatime, twice, a third apart.
+
+### What does not fit
+
+The arches at start and finish leave 3.5 metres free. They are full of air, so for a truck they are pumped up further (`roomOver` in `src/gfx/world.ts`).

@@ -1,5 +1,5 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
-import { CARS, CAR_SPEC, FIRST, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
 import { FIRST_CROSS } from '../shared/rwc.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import type { Medal } from '../ui/types.ts';
@@ -40,7 +40,8 @@ export class Purse {
     return true;
   }
 
-  owns(thing: Thing): boolean { return this.things.has(thing) || !PRICE.has(thing) && !WON.has(thing); }
+  /** a car that is only being tried (`lend` in index.ts) */ loan: CarId | null = null;
+  owns(thing: Thing): boolean { return thing === `car:${this.loan}` || this.things.has(thing) || !PRICE.has(thing) && !WON.has(thing); }
   /** the player may use it, as an owner or because it is lent just now */
   has(thing: Thing): boolean { return this.owns(thing) || this.lent && LENT.test(thing) && !WON.has(thing); }
 
@@ -98,7 +99,7 @@ export class Purse {
     const out = structuredClone(s);
     if (!this.has(`car:${out.car}`)) out.car = 'vesper'; if (!this.has(`car:${out.taken.rally}`)) out.taken.rally = 'vesper'; if (!this.has(`car:${out.taken.cross}`)) out.taken.cross = FIRST_CROSS;
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
-    for (const id of CARS) {
+    for (const id of HOUSE_CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
       if (own.wrap === 'gold' ? !this.golden(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;
@@ -119,7 +120,7 @@ export class Purse {
     const x = structuredClone(now), { left } = this; if (!left) return x;
     // not over something that was chosen since
     if (x.car === left.own.car) x.car = left.lent.car;
-    for (const id of CARS) {
+    for (const id of HOUSE_CARS) {
       const car = x.cars[id], own = left.own.cars[id], lent = left.lent.cars[id];
       if (car.wrap === own.wrap) car.wrap = lent.wrap;
       for (const zone of ZONES) if (car.paint[zone] === own.paint[zone]) car.paint[zone] = lent.paint[zone];
@@ -129,7 +130,7 @@ export class Purse {
   /** also at the very beginning, for a page that was closed at the table. `banger`: the career has begun, and its old car is the player's */
   handBack(now: Settings, banger: boolean): Settings {
     if (this.left && !this.lent) return now; this.lent = false; const own = this.allowed(now), { came } = this; if (own.car === 'pip' && !banger) own.car = 'vesper';
-    if (came) { if (own.car !== now.car) own.car = came.car; for (const id of CARS) if (own.cars[id].wrap !== now.cars[id].wrap) own.cars[id].wrap = came.cars[id].wrap; }
+    if (came) { if (own.car !== now.car) own.car = came.car; for (const id of HOUSE_CARS) if (own.cars[id].wrap !== now.cars[id].wrap) own.cars[id].wrap = came.cars[id].wrap; }
     this.came = null; this.left = { own, lent: now };
     return structuredClone(own);
   }

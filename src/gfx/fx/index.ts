@@ -134,7 +134,7 @@ class Fx implements Effects {
     const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
-      if (car && this.car.up) this.stacks(car, dt, now);
+      if (car && this.car.up) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
       if (other) this.guest(other, scene.camera.pos, dt, now); if (scene.others) for (let i = 0; i < scene.others.length; i++) this.guest(scene.others[i]!, scene.camera.pos, dt, now, 296 + i * 64);
@@ -159,7 +159,7 @@ class Fx implements Effects {
   /** the other player's car raises dust like ours, as long as anybody can see it; what it splashes does not reach our lens */
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
     if (Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
-    this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); } for (const e of o.events) this.event(e, o.car, now);
+    this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); } if (this.car.soot) this.soot(o.car, dt, now); for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
 
@@ -262,6 +262,15 @@ class Fx implements Effects {
     const l = this.lift, open = car.throttle, revs = car.rpm / this.car.limit; if (l.was > 0.61 && open < 0.29 && revs > 0.4) { l.at = now; l.done = 0; } if (open > 0.61 || open < 0.29) l.was = open; if (now < l.at) l.done = 9;
     while (l.done < BANGS.length && now >= l.at + BANGS[l.done]!) { this.flare(car, now, 1.15 - l.done * 0.12, 9, l.done % this.car.pipes.length); l.done++; }
     if (open > 0.7 && revs > 0.7) for (let n = this.due(47, 30 * (revs - 0.55), dt, 2); n > 0; n--) this.flare(car, now, 0.42 + 0.3 * this.rnd(), 4, Math.floor(this.rnd() * this.car.pipes.length));
+  }
+
+  /** what an old diesel says to a heavy foot before its turbochargers have an answer */
+  private soot(car: VehicleState, dt: number, now: number) {
+    const { pipes } = this.car, { quat: q, pos: p, vel: v } = car, hard = car.throttle * (1.15 - car.boost);
+    for (let n = this.due(58, 4 + 60 * hard, dt, 6); n > 0; n--) {
+      const ex = pipes[Math.floor(this.rnd() * pipes.length)]!, at = turn(q, ex[0], ex[1], ex[2]), a = this.rnd() * dt, k = 0.3 + 0.7 * Math.min(1, hard);
+      this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.75 + this.sym() * 0.5, v[1] * 0.5 + 2.4 * k + this.rnd(), v[2] * 0.75 + this.sym() * 0.5, p[1], SOOT, 0.16, 1.7 + this.rnd(), 0.9 + 0.8 * this.rnd(), 1.1 * k, 1, 1.5, 0.7);
+    }
   }
 
   /** flames out of the tail pipes. k: how fierce; only: just this pipe */
@@ -456,7 +465,7 @@ class Fx implements Effects {
   }
 }
 
-const GREY: RGB = [0.42, 0.41, 0.39], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
+const GREY: RGB = [0.42, 0.41, 0.39], SOOT: RGB = [0.045, 0.042, 0.04], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
 const T: [number, number, number] = [0, 0, 0];
 /** a point or direction of the car in the world's axes (the result is reused) */
 function turn(q: readonly number[], x: number, y: number, z: number) {

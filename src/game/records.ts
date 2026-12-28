@@ -1,4 +1,4 @@
-import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TYRES, WRAPS, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HOUSE_CARS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TRUCKS, TYRES, WRAPS, isTruck, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
 import { LEVELS } from '../shared/help.ts';
@@ -12,7 +12,7 @@ export const DEFAULTS: Settings = {
   help: 'strong', aids: LEVELS.medium, asked: false, autoGears: true, real: false, volumes: { master: 0.7, engine: 0.74, effects: 0.66, voice: 0.84, music: 0.42 },
   coDriver: 'rory', aloud: true, units: 'mph', instruments: 'car', satnav: 'car', camera: 'chase',
   car: 'vesper', taken: { rally: 'vesper', cross: 'biscuit' }, metal: 0, number: 21, horn: 'own', rumble: true,
-  cars: Object.fromEntries(CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
+  cars: Object.fromEntries(HOUSE_CARS.map(id => [id, { paint: { ...CAR_SPEC[id].works }, plain: CAR_SPEC[id].works.primary, wrap: 'none', fit: { tyres: 'team', springs: 0, gears: 0, engine: 0 } } satisfies OwnCar])) as Record<CarId, OwnCar>,
 };
 
 const PREFIX = 'foc.v1.';
@@ -76,8 +76,8 @@ export class Records {
     if (old?.livery && !old.cars) { const { number, ...paint } = sane(old.livery, { ...CAR_SPEC.vesper.works, number: s.number }); s.number = number; s.cars.vesper.paint = paint; s.cars.tarn.paint = { ...paint }; }
     for (const own of Object.values(s.cars)) { const { fit } = own; if (!WRAPS.includes(own.wrap)) own.wrap = 'none'; if (fit.tyres !== 'team' && !TYRES.includes(fit.tyres)) fit.tyres = 'team'; fit.springs = clamp(Math.round(fit.springs), -1, 1) as OwnCar['fit']['springs']; fit.gears = clamp(Math.round(fit.gears), -1, 1) as OwnCar['fit']['gears']; fit.engine = clamp(Math.round(fit.engine), 0, 3) as OwnCar['fit']['engine']; }
     // there used to be one car for everything
-    for (const kind of ['rally', 'cross'] as const) if (!CARS.includes(s.taken[kind])) s.taken[kind] = DEFAULTS.taken[kind]; if (!(old as { taken?: unknown } | null)?.taken && CARS.includes(s.car)) s.taken[CAR_SPEC[s.car].cross ? 'cross' : 'rally'] = s.car;
-    return { ...s, car: CARS.includes(s.car) ? s.car : DEFAULTS.car, horn: HORN_KINDS.includes(s.horn) ? s.horn : 'own' };
+    for (const kind of ['rally', 'cross'] as const) if (!HOUSE_CARS.includes(s.taken[kind])) s.taken[kind] = DEFAULTS.taken[kind]; if (!(old as { taken?: unknown } | null)?.taken && HOUSE_CARS.includes(s.car)) s.taken[CAR_SPEC[s.car].cross ? 'cross' : 'rally'] = s.car;
+    return { ...s, car: HOUSE_CARS.includes(s.car) ? s.car : DEFAULTS.car, horn: HORN_KINDS.includes(s.horn) ? s.horn : 'own' };
   }
 
   /** the graphics card gave up just now: notes it, and says whether that is the second time within a quarter of an hour */
@@ -94,8 +94,10 @@ export class Records {
     try { this.write(SETTINGS, JSON.stringify(settings)); } catch { /* Keep the live settings. */ }
   }
 
+  /** somebody only tries a car that is not theirs (`lend` in index.ts): nothing that happens now is kept */ trying = false;
   /** times and options matter more than the ghosts of random stages: when the store is full, those make room */
   private write(key: string, text: string): void {
+    if (this.trying) return;
     const storage = this.storage();
     try { storage.setItem(key, text); } catch { this.forget([]); storage.setItem(key, text); }
   }
@@ -173,13 +175,16 @@ function bytesToBase64(bytes: Uint8Array): string {
 /** steps to a metre in which a ghost keeps its place on the road; on a road longer than 13 km they have to be coarser */
 const fine = (road: RoadData) => (road.count > 13_000 ? 2 : 5);
 
+/** the number a car has on a ghost: its place in CARS; the trucks have a row of their own further on, so that both lists can grow */
+const FIRST_TRUCK = 200, carAt = (n: number): CarId | undefined => CARS[n] ?? TRUCKS[n - FIRST_TRUCK];
+
 export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
   const count = Math.ceil(tape.duration * HZ) + 1;
   if (count < 2 || count > 60_000) return null;
   const bytes = new Uint8Array(HEADER + count * STRIDE), data = new DataView(bytes.buffer), car = vehicleState();
   data.setUint32(0, spec.seed, true); data.setFloat64(4, tape.duration, true);
   data.setUint32(12, road.count, true);
-  data.setUint32(16, CARS.indexOf(id), true);
+  data.setUint32(16, isTruck(id) ? FIRST_TRUCK + TRUCKS.indexOf(id) : CARS.indexOf(id), true);
   for (let i = 0; i < count; i++) {
     tape.sample(Math.min(i / HZ, tape.duration), car);
     const at = HEADER + i * STRIDE;
@@ -208,7 +213,7 @@ export class Ghost {
   s = NaN;
 
   private constructor(private readonly data: DataView, private readonly road: RoadData, readonly duration: number, private readonly count: number) {
-    this.pose.car = CARS[data.getUint32(16, true)] ?? 'vesper';
+    this.pose.car = carAt(data.getUint32(16, true)) ?? 'vesper';
     this.progress = new Float32Array(count);
     let furthest = 0;
     for (let i = 0; i < count; i++) this.progress[i] = furthest = Math.max(furthest, this.distance(i));
@@ -216,7 +221,7 @@ export class Ghost {
 
   /** which car drove it, from its first bytes alone */
   static carOf(text: string | null): CarId | null {
-    if (!text) return null; try { const bytes = base64ToBytes(text.slice(0, 28)); return CARS[new DataView(bytes.buffer, bytes.byteOffset).getUint32(16, true)] ?? null; } catch { return null; }
+    if (!text) return null; try { const bytes = base64ToBytes(text.slice(0, 28)); return carAt(new DataView(bytes.buffer, bytes.byteOffset).getUint32(16, true)) ?? null; } catch { return null; }
   }
   static open(text: string | null, road: RoadData, spec: StageSpec): Ghost | null {
     if (!text || text.length > 2_100_000) return null;

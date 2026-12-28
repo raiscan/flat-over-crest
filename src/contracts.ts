@@ -444,9 +444,14 @@ export const DEALER_ONLY = [
   'rattlebag', 'givre', 'sbuffo', 'bousculade', 'highc', 'pietrisco',
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY] as const;
+/** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
+export const TRUCKS = ['daft'] as const;
+export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
+/** whatever can stand in the garage of the normal game and wears the player's colours */
+export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...TRUCKS];
 
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
@@ -488,7 +493,9 @@ export interface CarSpec {
   /** width, height, length of the body */ size: Vec3; /** metres above the ground: something sits on the roof, and this is how high it reaches */ top?: number;
   /** the driver's eyes, car space */ eye: Vec3; /** how far below the horizon the driver looks, metres at 20 m (1.15 when not given) */ gaze?: number;
   /** a van: where the camera on the bonnet stands, metres up and metres ahead of the middle. For all others it follows from their size */ lid?: [up: number, ahead: number];
-  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[]; /** they point at the sky */ up?: true;
+  /** as tall as a house: where the cameras behind it stand, metres behind its middle and above the ground. The one further off stands a third further. For all others both follow from their size */ behind?: [back: number, up: number];
+  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[]; /** they point at the sky */ up?: true; /** and black smoke comes out of them until the turbochargers have woken up */ soot?: true;
+  /** how high the headlamps stand, when that is much above the usual 0.68 m */ lamps?: number;
   /** where a rope is tied on, car space: something bounces along behind (src/gfx/tow.ts), and the cameras stand back to see it */ hook?: Vec3;
   /** 'colours': painted in the player's three colours. 'metals': real gold, silver and bronze (Settings.metal says which leads). 'gold': always gold */
   paint: 'colours' | 'metals' | 'gold';
@@ -558,6 +565,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.092, 0.346, 2.26], [0.092, 0.346, 2.26]], paint: 'colours', limit: 7000, cross: true, dots: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
   cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[0.42, 0.27, 2.35]], paint: 'colours', limit: 4200, cross: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
   moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.36, 2.29, 0.06], lid: [2.3, 1.62], pipes: [[-0.66, 2.565, -1.254], [-0.66, 2.565, -1.024], [-0.66, 2.565, -0.794], [-0.66, 2.565, -0.564], [0.66, 2.565, -1.254], [0.66, 2.565, -1.024], [0.66, 2.565, -0.794], [0.66, 2.565, -0.564]], up: true, paint: 'colours', limit: 6000, cross: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
+  daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.83, eye: [0.52, 2.84, -2.04], lid: [2.32, 3.2], behind: [11.6, 7.3], pipes: [[-1.4, 5.24, -0.62], [1.4, 5.24, -0.62], [-1.4, 5.24, 1.22], [1.4, 5.24, 1.22]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2400, soon: true, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
 };
 /** an engine that is not the one CAR_SPEC speaks of: rpm where it stops, and whether it is a diesel */
 export interface OwnEngine { limit: number; diesel: boolean; note?: number }

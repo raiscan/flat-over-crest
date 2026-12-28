@@ -10,6 +10,7 @@ export const propSurface: SurfaceDef = {
     ${IDS_GLSL}
     uniform sampler2D uProps, uPoses;
     uniform int uMode;
+    uniform float uTall;
     layout(location=0) in vec3 aPosition;
     layout(location=1) in vec3 aNormal;
     layout(location=3) in vec2 aUv;
@@ -110,6 +111,7 @@ export const propSurface: SurfaceDef = {
       if (uMode == 4) { // an arch full of air: each foot stands on its own ground, and gives when somebody drives into it
         vec4 sway = texelFetch(uProps, texel + ivec2(3, 0), 0); float low = 1.0 - smoothstep(0.0, 3.5, p.y);
         local += vec3(p.x < 0.0 ? sway.xy : sway.zw, 0.0).xzy * low; local.y += (p.x < 0.0 ? extra.z : extra.w) * (1.0 - smoothstep(.01, 1.8, p.y));
+        local.y += uTall * smoothstep(.01, 3.0, p.y); // for a truck somebody has pumped it up further
       }
       rel = base + yawTurn(local + windOffset(p, uTime.x, extra.x, scale.x), origin.w);
       #ifdef PASS_G

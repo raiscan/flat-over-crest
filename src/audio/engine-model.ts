@@ -41,6 +41,7 @@ export interface EngineVoice {
   /** an electric motor on the gearbox: how loud it whines */ motor?: number;
   /** no turbocharger in the way: from so many rpm on, under load, the pulses tear. rpm, how much */ tear?: [number, number];
   /** how loud valves, chain and everything loose clatter */ rattle?: number;
+  /** the same engine twice, and the second one runs by this share faster: the two beat against each other */ twin?: number;
   /** a second, wilder camshaft: rpm where it takes over, rpm where it lets go again, how much more air it lets through */ cam?: [number, number, number];
   /** no engine at all: motor-model.ts makes the sound, out of these numbers and none of the others */ electric?: MotorVoice;
 }
@@ -402,6 +403,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
   },
   // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
   diesel,
+  // Two sixes, each as large as a wardrobe, that never quite agree on the beat. Four turbochargers over them, and a sneeze at every gear.
+  daft: {
+    ...diesel, cylinders: 6, runners: [2.1, 2.34, 1.98, 2.28, 2.06, 2.41], transmission: [1.12, 0.9, 1.08, 0.88, 1.1, 0.92],
+    pulseMs: 14, pressureScale: 1.06, riseMs: 0.06, decayMs: 2.3, reboundMs: 4.2, pipeMs: 11.5, shellMs: 5.2, pipeReflect: 0.36,
+    collectorDamping: 0.52, intake: 0.7, jitter: 34, roughness: 0.16, loadMs: 22, spoolMs: 210, turbos: 4, mesh: 1.1, bass: 1.2,
+    whistle: [310, 2050, 0.2, 420, 1300], valve: [8, 620, 1.25], howl: [96, 14, 0.6, 0.4], shrink: 0.1, edge: 0.6, rasp: 0.7, rattle: 4, twin: 0.017, level: 0.33,
+  },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
@@ -461,7 +469,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   const pulseLength = Math.round(rate * voice.pulseMs * 0.001);
   const soft = new Float32Array(pulseLength * fine + 2);
   const hard = new Float32Array(soft.length);
-  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam } = voice;
+  const { level = 1, edge = 0, shrink = 0, lean = 0, rasp = 1, howl, pops, bang = 0, crack = 0, brap, motor = 0, rattle = 1, tear, cam, twin } = voice;
   const [whistleLow, whistleHigh, whistleLevel, whistleUp, whistleDown] = voice.whistle ?? [440, 2550, 0.031, voice.spoolMs, voice.spoolMs];
   const pipeDelay = Math.round(rate * voice.pipeMs * 0.001);
   const shellDelay = Math.round(rate * voice.shellMs * 0.001);
@@ -515,6 +523,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   let distanceRate = 1;
   let firing = 0;
   let cylinder = 0;
+  let second = 0;
+  let away = 0;
   let skipped = 0;
   let runnerState = 0;
   let casingState = 0;
@@ -723,6 +733,17 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
         if (firing >= 1) {
           firing -= 1;
           fire(limit);
+        }
+        if (twin) {
+          second += (rev + crankRipple) * distanceRate * cycleRate * (1 + twin);
+          if (second >= 1) {
+            second -= 1;
+            const here = cylinder;
+            cylinder = away;
+            fire(limit);
+            away = cylinder;
+            cylinder = here;
+          }
         }
 
         const hiss = noise();

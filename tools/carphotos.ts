@@ -14,10 +14,10 @@ const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, SIDE = Math.PI + 0.74, out =
 
 /** So far away that the car just fits, from side to side and up to whatever sits on its roof, and tilted so that it stands above the strip where the page writes its name. The car is at the origin, nose towards -Z. */
 function stand(id: CarId) {
-  const all = whole(id), mid = [(all.x[0] + all.x[1]) / 2, (all.z[0] + all.z[1]) / 2], zoom = 1 / Math.tan(FOV / 2), aspect = W / H; let far = 7, turn = SIDE, tilt = 0.1;
+  const all = whole(id), mid = [(all.x[0] + all.x[1]) / 2, (all.z[0] + all.z[1]) / 2], aspect = W / H, wall = Math.min(11.1 / Math.abs(Math.sin(SIDE)), 12.1 / Math.abs(Math.cos(SIDE))); let far = 7, turn = SIDE, tilt = 0.1;
   for (let round = 0; ; round++) {
-    const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), pos = [mid[0]! + Math.sin(SIDE) * far, HEIGHT, mid[1]! + Math.cos(SIDE) * far], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
-    if (round === 60) return { pos, back, right, up, fov: FOV, near: 0.075, mode: 'menu', cut: false };
+    const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), there = Math.min(far, wall) /* a truck needs more room than there is: then a wider lens */, zoom = there / far / Math.tan(FOV / 2), pos = [mid[0]! + Math.sin(SIDE) * there, HEIGHT, mid[1]! + Math.cos(SIDE) * there], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
+    if (round === 60) return { pos, back, right, up, fov: 2 * Math.atan(1 / zoom), near: 0.075, mode: 'menu', cut: false };
     let left = 1, most = 0, low = 0, high = 1;
     for (let i = 0; i < 8; i++) {
       const v = [all.x[i & 1]! - pos[0]!, (i & 2 ? all.top : 0) - HEIGHT, all.z[i >> 2]! - pos[2]!], on = (a: number[]) => v[0]! * a[0]! + v[1]! * a[1]! + v[2]! * a[2]!, w = -on(back), x = 0.5 + 0.5 * on(right) * zoom / aspect / w, y = 0.5 - 0.5 * on(up) * zoom / w;

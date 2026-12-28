@@ -5,7 +5,7 @@ import { kilowatts } from '../../sim/workshop.ts';
 import { h } from '../dom.ts';
 import type { RaceInfo } from '../types.ts';
 import { Instruments } from './face.ts';
-import { chosen, FACES, powerScale, revScale, topOf } from './scales.ts';
+import { chosen, FACES, powerScale, redOf, revScale, topOf } from './scales.ts';
 
 export class Sample {
   readonly el = h('div', 'sample');
@@ -19,7 +19,7 @@ export class Sample {
     const id = installed?.car ?? settings.car, spec = CAR_SPEC[id], face = chosen(id, settings.instruments);
     const t = tuningFor(id, settings.cars[id]?.fit, settings.real), d = t.drive;
     const scale = t.electric ? powerScale(installed?.out ?? kilowatts(t), installed?.back ?? t.electric.chargePower / 1000) :
-      revScale(installed?.high ?? topOf(d.limit), installed?.red ?? d.limit - 600);
+      revScale(installed?.high ?? topOf(d.limit), installed?.red ?? redOf(d.limit));
     const instruments = new Instruments({ face, scale, mph: settings.units === 'mph', night: !!installed?.night,
       top: installed?.top ?? d.speeds[d.speeds.length - 1], counter: id === 'bull' ? 'HOURS' : 'TRIP' });
     this.el.replaceChildren(instruments.el, h('div', 'foc-label', spec.name + '  ·  ' + FACES[face]));

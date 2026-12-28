@@ -290,9 +290,9 @@ export class Car implements Drawable {
   }
   private knock(e: SimEvent, car: VehicleState) {
     if (e.type !== 'impact' || e.kind === 5 || e.kind >= 9 || e.speed < 2.5) return; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], p = qturn(inv, [e.pos[0] - car.pos[0], e.pos[1] - car.pos[1], e.pos[2] - car.pos[2]]), n = qturn(inv, e.normal);
-    const hard = Math.min(1, (e.speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(0.95, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++;
+    const hard = Math.min(1, (e.speed - 2) / 16), i = this.dentCount % 6, size = CAR_SPEC[this.want].size, at: V = [Math.max(-size[0] / 2, Math.min(size[0] / 2, p[0])), Math.max(0.25, Math.min(Math.max(0.95, size[1] - 2.9) /* the box of a truck begins higher up */, p[1] + 0.35)), Math.max(-size[2] / 2, Math.min(size[2] / 2, p[2]))]; this.dentCount++; const far = size[2] > 5 ? size[2] / 4.35 : 1; // on a truck everything is further apart
     this.dents.set([...at, 0.45 + 0.45 * hard, n[0], n[1] * 0.3, n[2], 0.03 + 0.11 * hard], i * 8);
-    for (const name of Object.keys(LOOSE)) { const k = this.model?.index.get(name); if (k === undefined) continue; const side = /_(F|R)L$|_L$/.test(name) ? -1 : /_(F|R)R$|_R$/.test(name) ? 1 : 0, z = /bonnet|bumper_F/.test(name) ? -1.7 : /bootlid|bumper_R|wing/.test(name) ? 1.8 : /door_F|mirror/.test(name) ? -0.3 : 0.7, door = this.model?.doors.get(name), d = door ? Math.hypot((door.lo[0] + door.hi[0]) / 2 - at[0], (door.lo[2] + door.hi[2]) / 2 - at[2]) : Math.hypot((side ? side * 0.85 : at[0] * 0.3) - at[0], z - at[2]); if (d < 0.95) this.loose.set(name, Math.min(1, (this.loose.get(name) ?? 0) + hard * (1.1 - d) * 0.9)); }
+    for (const name of Object.keys(LOOSE)) { const k = this.model?.index.get(name); if (k === undefined) continue; const side = /_(F|R)L$|_L$/.test(name) ? -1 : /_(F|R)R$|_R$/.test(name) ? 1 : 0, z = /bonnet|bumper_F/.test(name) ? -1.7 : /bootlid|bumper_R|wing/.test(name) ? 1.8 : /door_F|mirror/.test(name) ? -0.3 : 0.7, door = this.model?.doors.get(name), d = door ? Math.hypot((door.lo[0] + door.hi[0]) / 2 - at[0], (door.lo[2] + door.hi[2]) / 2 - at[2]) : Math.hypot((side ? side * 0.85 * far : at[0] * 0.3) - at[0], z * far - at[2]); if (d < 0.95) this.loose.set(name, Math.min(1, (this.loose.get(name) ?? 0) + hard * (1.1 - d) * 0.9)); }
   }
 
   /** once per picture, before anything is drawn */
@@ -339,10 +339,12 @@ export class Car implements Drawable {
       const n = p.name; let q: Quat = p.turn, at: V = p.at; if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
       if (ghost && /interior|crew|needle/.test(n)) return n === 'interior' || n.startsWith('crew') ? { q, at } : null;
       if (n.startsWith('wheel_') || n.startsWith('caliper_')) { const k = order.indexOf(n.slice(-2)), w = wheels[k]; at = [at[0], at[1] + w.travel, at[2]]; q = qaxis(0, 1, 0, w.steer); if (n[0] === 'w') q = qmul(q, qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2)))); return { q, at }; }
+      if (n.startsWith('axle_')) { const k = n[5] === 'F' ? 0 : 2, l = wheels[k].travel, r = wheels[k + 1].travel, a = Math.atan((r - l) / CAR_SPEC[m.id].track); return { q: qaxis(0, 0, 1, a), at: [at[0], at[1] + (l + r) / 2, at[2]] }; } // a live axle goes with its two wheels
       if (n === 'horse' || n.startsWith('rope_')) { load ??= tow?.poses(this.parked) ?? []; return load[n === 'horse' ? 0 : Number(n.slice(5)) + 1] ?? null; }
       if (this.bare && !ghost && this.bare.some(b => n.startsWith(b))) return null;
       if (!ghost && !this.parked && (n.startsWith('parcel_') || n.startsWith('turnip_'))) return this.cargo?.pose(n) ?? null;
       if (n.startsWith('lplate')) return this.learner && !ghost ? { q, at } : null;
+      if (n.startsWith('strapped_') && !ghost && !this.parked) return { q: qmul(qaxis(1, 0, 0, this.wobble[0] * 0.14), qaxis(0, 0, 1, this.wobble[1] * 0.2)), at }; // it is tied down, and works at its ropes
       if (n.startsWith('wobble_')) return this.parked ? { q, at } : { q: qmul(qaxis(1, 0, 0, this.wobble[0]), qmul(qaxis(0, 0, 1, this.wobble[1]), q)), at };
       if (n.startsWith('lid_')) return { q: qmul(qaxis(1, 0, 0, this.lids[n === 'lid_L' ? 0 : 1] * 1.25), q), at }; if (n.startsWith('turbo_')) return { q: qmul(q, qaxis(0, 0, n === 'turbo_L' ? -1 : 1, this.turbo)), at }; if (/^(fan(_[LR])?|key)$/.test(n)) return { q: qmul(q, qaxis(0, 0, n === 'fan_L' ? -1 : 1, n === 'key' ? Math.sin(this.fan) * 0.35 : this.fan)), at }; /* a pair turns against each other; the key of a car that looks wound up only trembles */
       if (n === 'steering_wheel') return { q: qmul(q, qaxis(...p.axis, wheel)), at };
@@ -386,7 +388,7 @@ export class Car implements Drawable {
   private absent(pass: 'main' | 'g' | 'shadow' | 'probe', i: number): boolean { return !this.mine && (pass === 'probe' || pass === 'shadow' && i === LAMP_VIEW); }
   private seen: boolean[] = [];
   collect(kind: 'main' | 'shadow' | 'probe', index: number, v: { planes: Float64Array; planeCount: number; pos: ArrayLike<number> }) {
-    const p = this.rig.pos; if (this.absent(kind, index)) return; const x = p[0] - v.pos[0], y = p[1] + 0.6 - v.pos[1], z = p[2] - v.pos[2]; this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, this.tow ? 4.8 : 2.9);
+    const p = this.rig.pos; if (this.absent(kind, index)) return; const x = p[0] - v.pos[0], y = p[1] + 0.6 - v.pos[1], z = p[2] - v.pos[2]; this.seen[kind === 'main' ? 0 : kind === 'shadow' ? 1 + index : 8 + index] = this.shown && sphereVisible(v.planes, v.planeCount, x, y, z, this.tow ? 4.8 : CAR_SPEC[this.want].size[2] > 5 ? 6.9 /* a truck as tall as a house */ : 2.9);
     if (kind === 'main') { const d = Math.hypot(x, y, z) * (this.r.view.fov / 1.0); this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {

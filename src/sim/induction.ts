@@ -57,7 +57,7 @@ export class Pressure {
 
 /** The same crankshaft on the rollers. A cold full-load pull at each speed, with time for the wheels to spin up. */
 export function pull(d: Drive, rpm: number, pressure: Pressure): number {
-  const i = Math.floor(rpm/1000), torque = lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],rpm/1000-i);
+  const i = Math.floor(rpm/d.step), torque = lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],rpm/d.step-i);
   if (!d.charge) return torque*(1-d.turboShare*(1-saturate((rpm-d.boostStart)/(d.boostFull-d.boostStart))));
   pressure.reset();
   return torque*pressure.tick(d,rpm,1,false,1,30);

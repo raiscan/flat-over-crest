@@ -103,8 +103,8 @@ export class Powertrain {
       car.boost += (boost-car.boost)*dt*(boost > car.boost ? d.spool : d.dump);
       boostFactor = 1 - d.turboShare*(1-car.boost);
     }
-    const index = Math.floor(car.rpm/1000);
-    const torque = lerp(d.torque[index], d.torque[index+1], car.rpm/1000-index);
+    const index = Math.floor(car.rpm/d.step);
+    const torque = lerp(d.torque[index], d.torque[index+1], car.rpm/d.step-index);
     const drag = d.engineBrake*(1-car.throttle)*saturate((coupled-d.idle)/d.idle);
     // Revs held before the start are worth something: while the clutch bites, the flywheel gives back what it has.
     const there = kit.restrict ? Math.min(torque*boostFactor,kit.restrict*rpmPerRad/Math.max(1,car.rpm)) : torque*boostFactor;

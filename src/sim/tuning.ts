@@ -29,7 +29,7 @@ export const drive = {
   idle: 1050, launch: 3550, limit: standard.limit, resume: 7300, shiftUp: 7000,
   shiftDown: 4100, shiftTime: .115, reverseDelay: .38, reverseThreshold: .65,
   speeds: [46, 62, 92, 122, 149, 172, 193], // reverse, 1..6 at limit
-  torque: [130, 200, 306, 399, 432, 416, 360, 300, 220], // Nm at 1000 rpm intervals, full boost
+  torque: [130, 200, 306, 399, 432, 416, 360, 300, 220], step: 1000, // Nm at intervals of so many rpm, full boost; it goes on for one more beyond the limit
   efficiency: .9, turboShare: .37, spool: 4.3, dump: 8, limiterSpool: .65, boostStart: 1450, boostFull: 3400,
   revRise: 15500, revFall: 10400, engineBrake: 48, blip: 5700, blipThrottle: .55,
   rearShare: .56, axleLock: 9, centreLock: 11, // Nm / (rad/s) viscous LSDs
@@ -1180,6 +1180,24 @@ const changes: Record<CarId, Changes> = {
     },
     tyres: { traction: 1.12, frontGrip: 1.12, rearGrip: 1.12 },
     steering: { rate: 4, lock: .62 },
+  },
+  // Twelve tons, two diesels of a thousand horsepower each, and a box as tall as a house. All that is heavy lies between the axles, down in the frame.
+  daft: {
+    chassis: {
+      mass: 12200, front: .48, cg: 1, belly: .62, yawInertia: 63300, pitchInertia: 66300, rollInertia: 13400,
+      spring: 226000, compression: 17000, rebound: 25000, antiRollFront: -28000, antiRollRear: -28000, droop: .144, bump: .216,
+      bumpRate: 2600000, highSpeed: 2, fastCompression: 130000, peakLoad: 640000, drag: 5.3, downforce: 0,
+    },
+    drive: {
+      idle: 700, launch: 1300, resume: 2330, shiftUp: 1980, shiftDown: 1280, shiftTime: .22,
+      speeds: [20, 40, 56, 76, 102, 136, 180, 236], // seven of them
+      torque: [700, 1200, 1700, 2100, 2600, 4330, 6000, 7600, 7900, 7500, 7120, 6460, 4900, 2400], step: 200,
+      turboShare: .5, boostStart: 850, boostFull: 1450, spool: 2.2, dump: 5, diesel: true, revRise: 3600, revFall: 2300, engineBrake: 900, blip: 1900,
+      rearShare: .5, centreLock: 260, axleLock: 220, inertia: 130, brake: 91500, frontBias: .56, handbrake: 60000,
+    },
+    tyres: { frontGrip: .77, rearGrip: .81 },
+    steering: { rate: 2.6, lock: .58 },
+    driver: { minPace: .3, paceRange: .31, sprint: 32 },
   },
 };
 

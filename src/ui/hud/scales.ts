@@ -12,7 +12,7 @@ export const SATNAV = { car: 'As in the car', always: 'Always', never: 'Never' }
 export type Satnav = keyof typeof SATNAV;
 
 // The year of the design, even if this particular one was still being made a decade later.
-const special: Record<Exclude<CarId, PrivateCar>, number> = { midge: 2022, gale: 2020, peregrine: 2010 };
+const special: Record<Exclude<CarId, PrivateCar>, number> = { midge: 2022, gale: 2020, peregrine: 2010, daft: 1988 };
 export const yearOf = (id: CarId) => known(id) ? LINES[id]?.years[0] ?? 1995 : special[id] ?? 1995;
 // A particular car has a date on its papers. Elsewhere take the middle year of the production run.
 export function navigation(id: CarId, choice: Satnav = 'car', year?: number) {
@@ -37,6 +37,8 @@ export interface Scale {
   /** Real units, including negative kW on the charge side. All graduations are evenly spaced. */
   low: number; high: number; step: number; red: number;
 }
+/** where the red begins, for an engine that stops at `limit`: a diesel has little room below it */
+export const redOf = (limit: number) => limit - (limit < 4000 ? 150 : 600);
 export const topOf = (limit: number) => (Math.floor(limit / 1000) + 1) * 1000;
 export const revScale = (high: number, red: number): Scale => ({ low: 0, high, red, step: 1000 });
 export const speedScale = (top: number, mph: boolean): Scale => {

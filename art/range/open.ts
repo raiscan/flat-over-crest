@@ -56,7 +56,7 @@ export function screen(p: Press, foot: V, top: V, curve = .012) {
 }
 
 // One reach from shoulder to wheel. Move both arms, the column and the instrument faces with the driver's eye.
-async function seats(p: Press, suffix: string, eye: V, scale: number, width: number, back: V) {
+export async function seats(p: Press, suffix: string, eye: V, scale: number, width: number, back: V) {
   const point = (v: V) => plus(eye, sub(v, [.36, 1.13, .12]), scale);
   for (const id of ['flatpack', 'pip']) {
     for (const n of parseGLB(await Bun.file('assets/car/' + id + '/car' + suffix + '.glb').arrayBuffer())) {
