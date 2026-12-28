@@ -50,6 +50,15 @@ test('a steering wheel nobody has shown to the game does not drive off by itself
   expect(input.host.view().state).toBe('new'); expect(input.host.view().go).toBe(0); expect(input.controls.throttle).toBe(0);
 });
 
+test('a quick tap of the horn between steps does exactly one trick in the shed', () => {
+  const { input, key, let: up, hold, ui } = hands('drive'), step = (fun = true) => !!input.step(0, 1 / 120, fun).aero, at = (...down: number[]) => pad('Xbox', 'standard', [0, 0, 0, 0], down);
+  hold(at(), 2); hold(at(5)); hold(at()); expect([step(), step()]).toEqual([true, false]);
+  for (const code of ['KeyB', 'KeyL']) { key(code); up(code); expect([step(), step()]).toEqual([true, false]); }
+  key('KeyB'); up('KeyB'); expect([step(false), step()]).toEqual([false, false]);
+  Object.assign(ui.touch, { hornTap: true }); expect([step(), step()]).toEqual([true, false]);
+  key('KeyB'); input.clear(); expect(step()).toBe(false);
+});
+
 test('the aero button: L or the left stick, for as long as it is held and only on the road; a press between two steps is not lost', () => {
   const { input, hold, key, let: go, ui } = hands('drive'), held = () => !!input.step(10, 1 / 120).aero, at = (...down: number[]) => pad('Xbox', 'standard', [0, 0, 0, 0], down);
   hold(at(), 2); expect(held()).toBe(false); hold(at(10), 20); expect([held(), held()]).toEqual([true, true]); hold(at(), 2); expect(held()).toBe(false); hold(at(10)); hold(at()); expect([held(), held()]).toEqual([true, false]);

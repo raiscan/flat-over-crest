@@ -64,9 +64,11 @@ export class Projector {
     }
   }
 
-  frame(r: Renderer, small: boolean, bus?: AudioNode) {
+  /** The first stage builds its ground and cover in large batches. Wind the projector
+   * alongside it, but leave both clocks stopped until the table can have the screen. */
+  frame(r: Renderer, small: boolean, bus?: AudioNode, wait = false) {
     if (!this.loading) { this.loading = true; void this.start(r, small, bus); }
-    try { if (this.show && !this.show()) this.end(); }
+    try { if (this.show && !wait && !this.show()) this.end(); }
     catch (e) { console.warn('Skipping the opening', e); this.end(); }
     return !this.stop.signal.aborted;
   }

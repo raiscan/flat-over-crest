@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, CAR_SPEC, CARS, DEALER_ONLY, GARAGE, HOUSE_CARS, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, CARS, DEALER_ONLY, GARAGE, HOUSE_CARS, SHED, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { Ghost, Records, packGhost } from '../../src/game/records.ts';
+import { Shed } from '../../src/game/shed.ts';
 import { whole } from '../../src/game/showroom.ts';
 import { proper } from '../../src/net/proper.ts';
 import { CLASS } from '../../src/shared/career.ts';
@@ -22,9 +23,9 @@ const tilt = (q: ArrayLike<number>) => Math.asin(2 * (q[0]! * q[1]! + q[3]! * q[
 const store = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 
 test('a truck is in no other list: no medal, no ghost number, no price and no career goes by it', () => {
-  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...TRUCKS]); expect(HOUSE_CARS).toEqual([...CARS, ...TRUCKS]);
+  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...SHED, ...TRUCKS]); expect(HOUSE_CARS).toEqual([...CARS, ...SHED, ...TRUCKS]);
   for (const id of TRUCKS) {
-    expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id);
+    expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, SHED, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id);
     expect(PRICE.has(`car:${id}`)).toBe(false); expect(WON.has(`car:${id}`)).toBe(true); expect(CLASS[id]).toBe(9); expect(mayEnter(id)).toBe(false);
     for (const n of [1, 2, 3] as const) expect(PRICE.has(`engine:${id}:${n}`)).toBe(false);
   }
@@ -40,6 +41,7 @@ test('while its race is not there nobody sees the Daft, buys it, wins it or borr
 
 test('a test drive leaves nothing behind', () => {
   const s = store(), r = new Records(() => s as unknown as Storage), p = new Purse(STAGES, () => null, () => r.store), before = JSON.stringify([...s.kept]);
+  const shed = new Shed(() => ({ ...s, removeItem: k => { s.kept.delete(k); } })); shed.trying = true; shed.open('all'); shed.used('royal'); shed.remember('tarn');
   r.trying = true; p.loan = 'daft'; expect(p.has('car:daft')).toBe(true); expect(p.allowed({ ...r.settings(), car: 'daft' }).car).toBe('daft');
   r.saveSettings({ ...r.settings(), car: 'daft' }); p.earn(50); r.save('glen-1', { best: 1, medal: 'gold', splits: [] }, 'x'); expect(JSON.stringify([...s.kept])).toBe(before);
 });

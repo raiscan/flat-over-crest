@@ -5,8 +5,8 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { Press, type UV, type V, X, Y, Z, mul, plus, steps } from '../range/press.ts';
-import { lamp, plate, seats } from '../range/open.ts';
-import { F, at, axle, black, body, bright, coil, dark, flow, mud, paint, pipe, rounded, sides, slab, tipped, unit, wheel } from './kit.ts';
+import { lamp, plate } from '../range/open.ts';
+import { F, at, axle, black, body, bright, coil, dark, flow, mud, paint, pipe, rounded, seats, sides, slab, tipped, unit, wheel } from './kit.ts';
 
 const id = 'daft', spec = CAR_SPEC[id], dir = `assets/car/${id}/`, { sin, cos, PI, max, sqrt } = Math;
 const WIDE = 1.27, TAIL = -3.45, ROOF = 4.74, PEAK = 2.92, LEDGE = 1.34, SILL = 1.52, AXLE = spec.wheelbase / 2, FRAME = 1.46, HIGH = spec.radius;

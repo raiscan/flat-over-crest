@@ -25,12 +25,13 @@ export class Sample {
     this.el.replaceChildren(instruments.el, h('div', 'foc-label', spec.name + '  ·  ' + FACES[face]));
     this.el.hidden = false;
     const gear = t.electric ? 1 : Math.min(3, d.speeds.length - 1);
+    const end = installed?.odometer !== undefined ? scale.red : scale.red + 540;
     const start = performance.now(), moving = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const run = (now: number) => {
       const time = (now - start) / 1000, phase = (time + 1.5) % 6;
       const v = .5 - .5 * Math.cos(Math.PI * phase / 3);
       const power = phase > 3 ? -v * .72 : v * .88;
-      const value = t.electric ? power * (power < 0 ? -scale.low : scale.high) : d.idle + v * (scale.red + 540 - d.idle);
+      const value = t.electric ? power * (power < 0 ? -scale.low : scale.high) : d.idle + v * (end - d.idle);
       instruments.show((t.electric ? 45 : d.speeds[gear] / 3.6) * v, gear, value, value >= scale.red, time, 12.3 + time * .02);
       if (moving && this.el.isConnected && !this.el.hidden) this.frame = requestAnimationFrame(run);
     };

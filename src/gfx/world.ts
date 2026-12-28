@@ -1,5 +1,6 @@
 import type { Ground, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, Thud, WorldView } from '../contracts.ts';
 import { CAR_SPEC, GARAGE, liveryOf, type CarId } from '../contracts.ts';
+import { mateOf } from '../shared/onesies.ts';
 import { createAnimals, type Animals } from './animals/index.ts';
 import { Car } from './car.ts';
 import { CarModel, paintPrograms } from './carmodel.ts';
@@ -30,7 +31,7 @@ export function addCar(r: Renderer): { car: Car; rays: CarRays; attach(): void }
   const car = new Car(r), rays = new CarRays(r.g);
   r.onFrame = b => {
     const w = car.where, m = car.model, glow = car.glow; rays.follow(m);
-    r.lamps.update(b, r.view.pos, m && w.on ? { pos: w.pos, quat: w.quat, spec: CAR_SPEC[m.id] } : null, [1.10, 0.90, 0.64], glow[0] > 0 ? (r.air.lampPower ?? 14) * car.power : 0, (glow[2] * 0.35 + glow[3] * 0.5) * 0.056, glow[4] * 0.28);
+    r.lamps.update(b, r.view.pos, m && w.on ? { pos: w.pos, quat: w.quat, spec: CAR_SPEC[m.id], headlamp: car.headlamp } : null, [1.10, 0.90, 0.64], glow[0] > 0 ? (r.air.lampPower ?? 14) * car.power : 0, (glow[2] * 0.35 + glow[3] * 0.5) * 0.056, glow[4] * 0.28);
     if (!m || !w.on) { b.set4('CarPos', 0, -1e4, 0, 0).set4('CarQuat', 0, 0, 0, 0); return; } const s = CAR_SPEC[m.id].size;
     b.set4('CarPos', w.pos[0], w.pos[1], w.pos[2], 1).set('CarQuat', w.quat).set4('Misc0', s[0] / 2, s[2] / 2, 0.2, s[1] * 0.85);
   };
@@ -57,7 +58,7 @@ export class World implements WorldView {
     this.r.dustBehind = rear => this.fx.dust.behind(rear); this.r.glass = this.fx.lens; this.r.marks = this.fx.tracks; this.fx.tracks.asDecal = false;
   }
 
-  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted); while (this.car.model?.id !== this.wanted); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
+  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
   /** counts changes of mind */ private turn = 0;
   expect(spec: StageSpec | null, instead: boolean) {
     if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; const turn = this.turn;
@@ -82,35 +83,34 @@ export class World implements WorldView {
     void (async () => { if (await plenty()) for (const s of specs) for (const f of [...stageFiles(s), ...await this.r.library.files(kindsOf(s.place))]) { if (id !== this.nearing) return; await fetchAhead(f); } })().catch(() => { if (id === this.nearing) this.nearing = ''; });
   }
   /** the car in the garage, with or without a stage outside; false while there is no car yet */
-  private atlas?: Atlas | null;
+  private atlas?: Atlas | null; private noMap(e: unknown) { this.atlas?.drop(); this.atlas = null; console.warn('Cannot show the map', e); }
   garage(scene: SceneFrame): boolean {
     if (!this.car.model || !this.hall.ready) return false; const r = this.r, c = scene.camera;
-    for (const g of this.guests) g.hide();
+    for (const g of this.guests) g.hide(); this.van?.hide();
     if (table.page && this.atlas !== null) {
       if (this.atlas === undefined && typeof r.g.gl.getParameter(r.g.gl.VERSION) !== 'string') this.atlas = null; // the list alone, on the test bench
       else try {
-        if (!this.atlas) { this.atlas = new Atlas(r); void this.atlas.build(this.settings?.quality === 'low').catch(e => { this.atlas = null; console.warn('Cannot light the map', e); }); }
+        if (!this.atlas) { this.atlas = new Atlas(r); void this.atlas.build(this.settings?.quality === 'low').catch(e => this.noMap(e)); }
         if (this.car.where.on) this.car.update({ ...scene, car: null });
         if (this.atlas.show(table.page, scene.dt)) {
           if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
           return true;
         }
-      } catch (e) { this.atlas = null; console.warn('Cannot show the map', e); }
+      } catch (e) { this.noMap(e); }
     }
-    this.hall.shop(scene.dealer, this.settings?.quality === 'low');
-    this.hall.show(() => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
-      // While the selected model is travelling, its maker’s sign is in the window. Never show a different car under its ticket.
-      const car = scene.car; if (scene.dealer && scene.dealer !== this.standing) scene.car = null;
-      try { this.car.update(scene); } finally { scene.car = car; }
+    this.hall.show(scene, this.settings?.quality === 'low', () => this.car.asNew(() => { r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true; this.car.rain = 0;
+      this.hall.park(scene, this.settings?.quality === 'low');
       r.render(scene.dt); })); this.last = scene; this.inside = true;
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05; return true;
   }
   get standing() { return this.car.model?.id ?? null; }
   private inside = false;
   /** the car on the road, when it is another than the one chosen for the next start; null = the chosen one */
-  drive(id: Settings['car'] | null) { this.driven = id; if (this.settings) this.apply(this.settings); }
-  private driven: Settings['car'] | null = null;
+  drive(id: Settings['car'] | null, shelf = false) { this.driven = id; this.shelf = shelf; if (this.settings) this.apply(this.settings); }
+  private driven: Settings['car'] | null = null; private shelf = false;
   private wanted: Settings['car'] = 'vesper';
+  /** The helmet under the sheet must not suddenly grow antlers. */
+  private get reader() { return this.wanted === 'piggyback' ? mateOf(this.shelf ? undefined : this.settings?.coDriver) : undefined; }
   async load(stage: StageData, ground: Ground, progress: (done: number, label: string) => void) {
     if (stage.once) stage = { ...stage, road: stage.once }; // however often it is driven, a circuit is built once
     const turn = this.turn, r = this.r, wanted = () => { if (turn !== this.turn) throw new Overtaken(stage.spec.id); };
@@ -128,7 +128,7 @@ export class World implements WorldView {
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
-    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal); if (this.car.model) this.car.choose(this.wanted).catch(e => console.warn('This car could not be loaded', e));
+    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal, this.wanted, mateOf(settings.coDriver)); if (this.car.model) this.car.choose(this.wanted, this.reader).catch(e => console.warn('This car could not be loaded', e));
   }
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {
@@ -140,12 +140,20 @@ export class World implements WorldView {
   carReady(whole = false) { return this.car.ready(whole); }
   /** the other player's car, and on a circuit the whole field; made when they are first wanted */ private guests: Guest[];
   /** what every car has to know about the stage */ private stands: ((c: Car) => void) | null = null;
-  /** the one next to the camera: the ground can only darken under one of them */ private get close(): Guest { return this.guests[this.nearest]!; } private nearest = 0;
-  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
+  /** the one next to the camera: the ground can only darken under one of them */ private get close(): Guest { return this.visible && !this.company ? this.van! : this.guests[this.nearest]!; } private nearest = 0;
+  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal' | 'mate'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
   async rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]) {
     while (this.guests.length < looks.length) { const g = new Guest(this.r, this.car); g.attach(); this.stands?.(g.car); this.guests.push(g); }
     for (const [i, g] of this.guests.entries()) await g.load(looks[i] ?? null).catch(e => console.warn('One of the field stays at home', e));
     const there = looks.map((_, i) => this.guests[i]!.here); this.guests.sort((a, b) => Number(b.here) - Number(a.here)); return there; // whoever came moves up: those who race have no gaps between them either
+  }
+  // A parked vehicle can share the model machinery without taking a slot on the starting grid.
+  private van: Guest | null = null; private visible = false;
+  async park(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) {
+    this.visible = false;
+    if (!look) { await this.van?.load(null); return; }
+    const g = this.van ??= new Guest(this.r, this.car);
+    g.attach(); this.stands?.(g.car); await g.load({ id: look.id, livery: look.livery, metal: look.metal });
   }
   get company() { return this.guests[0]!.here; }
   private fetching: Promise<void> | null = null;
@@ -161,7 +169,8 @@ export class World implements WorldView {
     r.view.basis([...c.pos], [...c.right], [...c.up], [...c.back]); r.view.fov = c.fov; r.view.near = c.near; if (c.cut) r.reset = true;
     r.lens = scene.lens; r.stops = scene.exposure; r.film = scene.filter as typeof r.film;
     r.behind = scene.car && c.mode === 'cockpit' ? scene.car : null; r.probeAt = scene.car ? [scene.car.pos[0], scene.car.pos[1] + 0.9, scene.car.pos[2]] : null; this.car.rain = r.air.rain; this.car.update(scene); let by = scene.rival, least = 1e18; for (let i = 0; i < this.guests.length; i++) { const o = i ? scene.others?.[i - 1] : scene.rival; this.guests[i]!.update(scene, o ?? null); if (!o) continue; const far = (o.car.pos[0] - c.pos[0]) ** 2 + (o.car.pos[2] - c.pos[2]) ** 2; if (far < least) { least = far; by = o; this.nearest = i; } }
-    this.props.tall = Math.max(roomOver(this.car.model?.id), roomOver(by?.id)); this.props.update(scene.dt, r.time, scene.car, scene.horn, by); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
+    if (this.visible || scene.parked) { this.van?.update(scene, scene.parked ?? null); this.visible = !!scene.parked && !!this.van?.here; }
+    this.props.tall = Math.max(roomOver(this.car.model?.id), roomOver(by?.id)); this.props.update(scene.dt, r.time, scene.car, scene.horn, by, scene.events); this.animals.update(scene.dt, r.time, scene.car, scene.horn, by); this.loose.update(scene, this.car.model?.id, r.time + scene.dt); this.clonk(); for (const a of this.animals.all) if (a.shut) { a.shut = false; this.loose.thud('board', 16, a.x, a.y + 0.3, a.z); } for (const x of this.extras) x.update?.(scene, r.time); if (this.car.model) this.fx.car = CAR_SPEC[this.car.model.id]; this.fx.towed = this.car.towed; this.fx.guestTowed = this.guests[0]!.car.towed; this.fx.update(scene); r.render(scene.dt); if (this.pace) this.backlog!.mark();
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
   /** the browser empties the canvas after showing it, so the picture is drawn once more before it is kept */

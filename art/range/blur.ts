@@ -1,9 +1,55 @@
 /** The Blur. A rather short nose, the roof highest over the driver's head and one long door. */
+import { dye, hide } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 
 const { max, sqrt } = Math;
 await make({
+  cabin: {
+    colours: {
+      pad: '#1b2030', fascia: '#154482', edge: '#4869c1', roof: '#485063', seat: '#253e84', side: '#908e96',
+      rim: '#171c2b', glove: '#244fa4', stitch: '#ef7539', suit: '#2f3963', belt: '#f05727',
+    },
+    wheel: { radius: .162, grip: .019, spokes: [5, 175, 270], hub: .061, grips: 'fascia', depth: -.219 },
+    clocks: { revs: [.279, .86, -.391, .049], speed: [.393, .86, -.391, .049], ink: '#152b6f', ground: '#d8ecff',
+      needle: '#fc5b24', trip: 'bars', ring: false, counterInk: '#ffbc27', gauges: ['bar'], dots: true },
+    mirror: [.059, 1.224, -.364], roof: [.014, 1.277, -.202], width: .224, outlets: .33, pull: true, card: [.772, .809],
+    board(c) {
+      const sweep = steps(18, -.73, .731).map((x): V => {
+        const rise = Math.exp(-(((x - .325) / .224) ** 4));
+        return [x, .828 + .11 * rise, -.491 + .042 * rise + .081 * x];
+      });
+      c.shelf(sweep, .53, 'pad', 'fascia', .046);
+      c.pad([.338, .853, -.45], [.326, .158, .087], 0, .033, true);
+      c.clock('speed', 'side'); c.clock('rpm', 'side');
+    },
+    details(c) {
+      const { p } = c;
+      c.dial([.079, .882, -.43], .037, [768, 0, 256], 'fascia');
+      c.trip([-.07, .83, -.416], .147, 'fascia');
+      for (const x of [.561, -.244]) {
+        const at: V = [x, .82, -.39 + x * .04], axis: V = [0, .375, .927];
+        p.lathe('interior', 'interior', at, axis, [[-.101, .05], [.001, .05], [.007, .044], [.006, .04]], 22, hide('side'));
+        p.lathe('interior', 'interior', at, axis, [[.002, .041], [.002, .001]], 22, dye(0));
+        for (let i = -2; i <= 2; i++)
+          c.pad(plus(at, [0, i * .014 + .003, .008 - i * .0057]), [.072 - .005 * i * i, .004, .008], 'pad', 0, true);
+      }
+    },
+    underGlass(p, at) {
+      // Fold the arms behind the lenses and put the shades by the demister.
+      const centre = at(-.113, .67, .026), run: V = [.969, 0, -.246], back: V = [.246, 0, .969];
+      const pos = (x: number, z: number) => plus(plus(centre, run, x), back, z);
+      for (const s of sides) {
+        const a = pos(s * .047, 0), axis: V = [.133, .825, .547];
+        p.lathe(body, 'interior', a, axis, [[-.006, .039], [.003, .039], [.004, .034]], 24, dye(3));
+        p.lathe(body, 'interior', a, axis, [[.003, .035], [.006, .001]], 24, dye(0));
+        const hinge = pos(s * .085, 0), corner = plus(pos(s * .086, -.056), Y, -.013);
+        p.tube(body, 'trim', hinge, corner, .004, 6);
+        p.tube(body, 'harness', corner, plus(pos(-s * .036, -.058), Y, -.022), .004, 6);
+      }
+      p.tube('body', 'harness', pos(-.012, 0), pos(.012, 0), .005, 7);
+    },
+  },
   id: 'blur', nose: -2.11, screen: -.944, brow: -.152, peak: 1.367, tail: 2.016,
   waist: z => .875 + .041 * z - .17 * max(0, -z - 1.09) ** 2 + .061 * max(0, z - .586) ** 2,
   roof: z => 1.375 - .095 * (z - .534) ** 2, crown: .599, pillar: [.425, .246],

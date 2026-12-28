@@ -85,7 +85,7 @@ export class Sport extends Shell {
       }
     }
   }
-  async cabin(p: Press, suffix: string) { await cockpit(p, suffix, this.spec.eye[1] - 1.075); }
+  async cabin(p: Press, suffix: string) { await cockpit(p, suffix, this.spec.eye[1] - 1.075, this.shape.cabin); }
   async build() {
     const { spec, shape: d } = this, dir = 'assets/car/' + d.id + '/';
     const pair = ([x, y, z]: V): V[] => sides.map(s => [s * x, y, z]);
@@ -111,7 +111,7 @@ export class Sport extends Shell {
     const json = { eye: spec.eye, lamps: { head: pair(d.head), drive }, exhaust: spec.pipes, brake: pair(d.brake) };
     await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
     const { ink, light, sign } = makerOf(d.id)!;
-    const panel = { id: d.id, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit, sport: true, badge: [sign, ink, light] };
+    const panel = { id: d.id, cabin: d.cabin, plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit, sport: true, badge: [sign, ink, light] };
     const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
     if (pictures.exitCode) throw new Error('paint');
     const file = dir + 'tex/materials.json', table = await Bun.file(file).json();

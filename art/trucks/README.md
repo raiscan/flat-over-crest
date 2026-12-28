@@ -71,7 +71,7 @@ bun art/rx/weigh.ts daft                           # what it adds to the downloa
 bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shelf
 ```
 
-`kit.ts` holds what the other four will want too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, co-driver, steering wheel, gloves and dials come from the open cars (`seats` in `../range/open.ts`), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
+`kit.ts` holds what the other four will want too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, steering wheel, gloves and needles come from the works cabin, the co-driver from the Pip (`seats` there), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
 
 **Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting.
 

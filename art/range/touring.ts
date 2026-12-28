@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { Press, type V, type UV, X, Y, Z, mul, plus, mix, steps } from './press.ts';
 import { makerOf } from '../../src/shared/privateer/makers.ts';
+import { lining, scuttle, surround, type Cabin } from './cabin.ts';
 import { running, cockpit, type RunningGear } from './fittings.ts';
 
 export const body = 'body', paint = 'paint', black = 'trim', chrome = 'metal_bright', dark = 'metal_dark', lamps = 'lamps';
@@ -15,7 +16,7 @@ const end = (f: number): UV => ([x, y]) => [(f < 0 ? .15 : .849) + x * f * .155,
 const along = (p: Press) => steps(p.count(20, 12, 8), -1, 1);
 
 export interface Drawing extends RunningGear {
-  id: CarId;
+  id: CarId; cabin?: Cabin;
   /** From the front corner to the screen, up the front pillar and down again at the back window. */
   nose: number; screen: number; brow: number; peak: number; tail: number;
   /** Height at the belt, outline of the gutter, glass width at the gutter, rake of the last pillar. */
@@ -150,7 +151,7 @@ export class Shell {
         return [u * w(z, t), y(z, t) + (1 - u ** 4) * blend(.041, .032, t), z + f * blend(bow, .056 * (1 - u * u), t)];
       };
       const skin = (material: string, x1: number, x2: number, y1: number, y2: number, name = f > 0 && !d.deck ? 'bootlid' : body) =>
-        p.skin(name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
+        surround(p, d.cabin, name, material, steps(abs(x2 - x1) > .5 ? n : 2, x1, x2), steps(y2 - y1 > .5 ? m : 1, y1, y2), pane, [0, .8, f], material === paint ? plan : undefined);
       if (f > 0 && d.step) {
         // Raised outer corners of the bottom seal. The centre stays low enough for the wiper.
         for (const s of sides) {
@@ -192,7 +193,7 @@ export class Shell {
       return [u * (crown + .02 * sin(PI * v)), roof(z) + (1 - u ** 4) * (.032 + .038 * sin(PI * v)), z + .056 * (2 * v - 1) * span];
     };
     p.skin(body, paint, along(p), p.count(15, 9, 5), cap, Y, plan);
-    p.skin('interior', black, steps(6, -1, 1), 5, (u, v) => plus(cap(u, v), Y, -.021), mul(Y, -1));
+    lining(p, d.cabin, steps(6, -1, 1), (u, v) => plus(cap(u, v), Y, -.021));
     for (const s of sides) {
       const out = mul(X, s), at = (z: number, t: number): V => [s * w(z, t), y(z, t), z];
       type Edge = (t: number) => number;
@@ -200,7 +201,7 @@ export class Shell {
       const post: Edge = t => jamb - .093 * t;
       const last: Edge = t => c(t) - blend(pillar[0], pillar[1], t) - .055 * t ** 5;
       const strip = (what: string, l: Edge, r: Edge, bottom = 0, top = 1, count = 2) =>
-        p.skin(what === 'glass' ? 'glass' : body, what, count, steps(top - bottom > .3 ? m : 1, bottom, top), (u, t) => at(blend(l(t), r(t), u), t), out, what === paint ? side(s) : undefined);
+        surround(p, d.cabin, what === 'glass' ? 'glass' : body, what, count, steps(top - bottom > .3 ? m : 1, bottom, top), (u, t) => at(blend(l(t), r(t), u), t), out, what === paint ? side(s) : undefined);
       const pane = (l: Edge, r: Edge) => {
         const left = (t: number) => l(t) + .016 + .05 * (2 * t - 1) ** 8;
         const right = (t: number) => r(t) - .016 - .04 * (2 * t - 1) ** 8;
@@ -223,7 +224,7 @@ export class Shell {
     const width = .769, rows = steps(p.count(11, 6, 3));
     const lid = this.lid.bind(this);
     p.skin('bonnet', paint, steps(n, -width, width), rows, lid, Y, plan);
-    p.skin(body, black, steps(10, -1, 1), [0, 1], (u, v) => mix(lid(u, 1), [u * .708, .841 + this.spec.eye[1] - 1.075, -.604], v), Y);
+    scuttle(p, d.cabin, 10, (u, v) => mix(lid(u, 1), [u * .708, .841 + this.spec.eye[1] - 1.075, -.604], v));
     p.box(body, 'underbody', [0, waist(-1.45) - .198, (this.front + screen) / 2], [1.287, .23, screen - this.front], 0, undefined, undefined, .55);
     for (const s of sides) {
       p.skin(body, black, [s * width, s * (width + .009)], rows, lid, Y);
@@ -364,14 +365,14 @@ export async function make(d: Drawing) {
     shell.frame(p); shell.ends(p); d.finish(p, shell);
     for (const at of d.pods.flatMap(paired)) shell.pod(p, at);
     running(p, shell.axle, spec.track / 2, spec.radius, spec.tyre, d.spokes, d.base - .207, d);
-    await cockpit(p, suffix, spec.eye[1] - 1.075);
+    await cockpit(p, suffix, spec.eye[1] - 1.075, d.cabin);
     p.write(dir + 'car' + suffix + '.glb');
   }
   shell.shadow(dir);
   const json = { eye: spec.eye, lamps: { head: paired(d.head), drive: d.fog ? paired(d.fog(shell)) : d.pods.flatMap(paired) }, exhaust: spec.pipes, brake: paired(d.brake) };
   await Bun.write(dir + 'car.json', JSON.stringify(json, null, 1));
   const badge = makerOf(d.id);
-  const panel = { id: d.id, electric: spec.electric, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
+  const panel = { id: d.id, cabin: d.cabin, electric: spec.electric, badge: badge && [badge.sign, badge.ink, badge.light], plate: d.plate, legend: d.legend, maker: spec.maker.toUpperCase(), name: spec.name.toUpperCase(), limit: spec.limit };
   const pictures = Bun.spawnSync(['python3', 'art/range/paint.py', JSON.stringify(panel), ...process.argv.slice(2)], { stderr: 'inherit' });
   if (pictures.exitCode) throw new Error('paint');
 }

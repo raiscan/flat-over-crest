@@ -120,7 +120,7 @@ export function webgl(g: Driver, canvas: { width: number; height: number }, K: R
     enable: (s: number) => { on.add(s); g.Enable(s); }, disable: (s: number) => { on.delete(s); g.Disable(s); }, viewport: (x: number, y: number, w: number, h: number) => { const v = now.view; v[0] = x; v[1] = y; v[2] = w; v[3] = h; g.Viewport(x, y, w, h); }, scissor: g.Scissor, depthFunc: g.DepthFunc, depthMask: (x: boolean) => g.DepthMask(x ? 1 : 0),
     colorMask: (r: boolean, gr: boolean, b: boolean, a: boolean) => { const m = now.mask; m[0] = +r; m[1] = +gr; m[2] = +b; m[3] = +a; g.ColorMask(+r, +gr, +b, +a); }, cullFace: g.CullFace, blendFunc: g.BlendFunc, blendFuncSeparate: g.BlendFuncSeparate, blendEquation: g.BlendEquation, polygonOffset: g.PolygonOffset,
     // clocks
-    flush: g.Flush, getError: g.GetError, fenceSync: g.FenceSync, getSyncParameter: (s: unknown, n: number) => { g.GetSynciv(s, n, 1, len, num); return num[0]; }, beginQuery: g.BeginQuery, endQuery: g.EndQuery, getQueryParameter: (q: number, n: number) => { g.GetQueryObjectuiv(q, n, one); return n === 0x8867 ? !!one[0] : one[0]; },
+    flush: g.Flush, getError: g.GetError, fenceSync: g.FenceSync, clientWaitSync: g.ClientWaitSync, getSyncParameter: (s: unknown, n: number) => { g.GetSynciv(s, n, 1, len, num); return num[0]; }, beginQuery: g.BeginQuery, endQuery: g.EndQuery, getQueryParameter: (q: number, n: number) => { g.GetQueryObjectuiv(q, n, one); return n === 0x8867 ? !!one[0] : one[0]; },
   };
   return { gl: gl as unknown as WebGL2RenderingContext, show, still, screen, extensions, /** where the menus may be bound without the game noticing */ unit: OURS + 1, back: () => g.ActiveTexture(now.unit) };
 }

@@ -1,5 +1,6 @@
 /** Loading, results, the replay bar and photo mode. */
 
+import { inShed, TRICK } from '../shared/shed.ts';
 import type { StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { lessonOf } from './career.ts';
@@ -10,6 +11,7 @@ import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
+import { shedResult } from './shed.ts';
 import { RouteMap } from './route.ts';
 import { rwcLine, rxwcLine } from './rwc.ts';
 import type { Series } from './shields.ts';
@@ -155,8 +157,9 @@ export class LoadingScreen implements Screen {
     this.name.textContent = spec.name;
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
     const lesson = lessonOf(spec), club = this.ctx.host.privateer?.driving;
-    this.tip.textContent = lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
-    if (!lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
+    const car = this.ctx.settings().car, other = this.ctx.host.two?.view().other?.car;
+    this.tip.textContent = inShed(car) ? `Try the horn.  ·  ${TRICK[car].word}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
+    if (!inShed(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
     const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
     this.shots.show((own.find(q => q.id === spec.id) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null);
@@ -205,7 +208,16 @@ export class ResultsScreen implements Screen {
   show(d: ResultsData): void {
     this.data = d;
     const units = this.ctx.settings().units;
-    clear(this.safe);
+    clear(this.safe); toggle(this.el, 'for-fun', !!d.shed);
+    if (d.shed) {
+      this.road = null;
+      const { host } = this.ctx, heat = d.standing?.heat;
+      this.bar.set([...(heat ? [{ label: 'To the final', act: this.on.final }] : []), { label: 'Again', act: this.on.retry },
+        { label: d.standing ? 'Another circuit' : 'Another road', act: () => host.quit(d.standing ? 'tracks' : d.spec.id.startsWith('random-') ? 'random' : 'stages') },
+        { label: 'Another machine', act: () => { host.quit('ready'); this.ctx.open('shed', true); } },
+        { label: 'Watch the replay', act: this.on.replay }, { label: 'Menu', act: () => host.quit('menu') }]);
+      this.safe.append(pageHead('The shed / Just for fun'), shedResult(d, this.ctx.settings().coDriver), this.bar.el, this.prompts.el); this.refresh(); return;
+    }
     /** the medal in words, and how far it is to the next one; `what`: what it is for, when there are two */
     const inWords = (medal: Shown | null, times: ResultsData['medals'], what?: string) => {
       const el = h('div', 'medalword', what ? h('small', 'what', what) : null, medalWord(medal)), next = medal === 'gold' || medal === 'platinum' ? null : medal === 'silver' ? 'gold' : medal === 'bronze' ? 'silver' : 'bronze';
@@ -280,7 +292,7 @@ export class ResultsScreen implements Screen {
   }
   leave(): void { this.earned.clear(); }
   says(): string[] { const medal = this.road, rival = this.data?.rival; return [...(rival ? [rival.won ? `You beat ${rival.name}!` : `${rival.name} was quicker`] : []), ...(medal ? [medalWord(medal)] : rival ? [] : ['Well done!']), ...pointed(this.el)]; }
-  nav(input: NavInput): void { if (performance.now() - this.since >= 1100) this.bar.nav(input); } // before that the fingers are still driving
+  nav(input: NavInput): void { if (performance.now() - this.since >= 1100) { if (this.data?.shed && input === 'back') this.on.quit(); else this.bar.nav(input); } } // before that the fingers are still driving
 }
 
 // ------------------------------------------------------------------------------------------------ replay bar

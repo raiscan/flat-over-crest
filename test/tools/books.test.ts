@@ -1,6 +1,25 @@
 import { expect, test } from 'bun:test';
 import { makePack, openPack } from '../../src/shared/letters.ts';
-import { arrange } from '../../tools/books.ts';
+import { CIRCUITS, CO_DRIVERS, PLACES } from '../../src/contracts.ts';
+import { arrange, tour, wardrobe } from '../../tools/books.ts';
+
+test('all the shapes and colours of a reader come in one of four extra packs', () => {
+  const books = new Set<string>();
+  for (const id of CO_DRIVERS.slice(1)) {
+    const base = 'onesies/' + id, pack = wardrobe(base + '.json'); books.add(pack);
+    for (const lod of ['', '_lod1', '_lod2']) expect(wardrobe(base + lod + '.glb')).toBe(pack);
+  }
+  expect(books.size).toBe(4);
+  expect(() => wardrobe('onesies/rory.glb')).toThrow();
+  expect(() => wardrobe('onesies/grandad.glb')).toThrow();
+});
+
+test('a further land brings no further recording for every co-driver', () => {
+  const lands = PLACES.filter(p => !CIRCUITS.includes(p));
+  expect([...new Set(lands.map(tour))]).toEqual(['1', '2', '3']);
+  // Whether a new one goes behind the last land or behind the circuits, it joins the third.
+  for (const p of PLACES.slice(12)) expect(tour(p)).toBe('3');
+});
 
 function car(bytes: number) {
   const body = 'car/a/model.txt', full = 'car/a/full.txt', shape = 'car/a/car.glb', proxy = 'car/a/car_proxy.glb';

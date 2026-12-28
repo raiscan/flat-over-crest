@@ -1,11 +1,61 @@
 /** A deep sill over a flat battery, a short bonnet and a double step above the glass. */
 import { make, sides, body, black, dark, chrome } from './touring.ts';
 import { enamel } from './coach.ts';
-import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
+import { hide } from './cabin.ts';
+import { type V, X, Y, Z, mix, mul, plus, steps } from './press.ts';
 
 const { max } = Math;
 
 await make({
+  cabin: {
+    colours: {
+      pad: '#282c42', fascia: '#a4b6df', edge: '#ff582d', roof: '#555d7e', seat: '#909fc5', side: '#343c5a',
+      rim: '#23263c', glove: '#d9e3f6', stitch: '#fb5c32', suit: '#435984', belt: '#ff5127',
+    },
+    wheel: { radius: .164, grip: .018, spokes: [0, 180, 225, 315], hub: .066, flat: .87, band: .044, depth: -.214 },
+    clocks: { revs: [.275, .85, -.417, .049], speed: [.395, .85, -.417, .049], ink: '#a5daff', ground: '#091328',
+      needle: '#fff1e2', trip: 'bars', ring: false, small: 'motor' },
+    outlets: .58, mirror: [.068, 1.229, -.361], roof: [.044, 1.328, -.248], width: .229, cage: .596, card: [.864, .866],
+    board(c) {
+      // A fold runs under both displays, then rises into the side vents.
+      c.shelf([[-.69, .852, -.417], [-.56, .839, -.521], [-.34, .815, -.548],
+        [.516, .815, -.548], [.629, .847, -.469], [.69, .85, -.417]], .578, 'pad', 'fascia', .017);
+      c.pad([.335, .85, -.442], [.332, .142, .041], 'fascia', .014, true);
+      c.clock('rpm', null); c.clock('speed', null);
+    },
+    details(c) {
+      const { p } = c;
+      for (const x of [-.008, .335]) {
+        if (x < 0) c.pad([x, .85, -.442], [.332, .142, .041], 'fascia', .014, true);
+        c.pad([x, .85, -.422], [.308, .121, .007], 0, .003, true);
+        c.pad([x, .781, -.403], [.264, .018, .102], 'side', .008);
+        c.pad([x, .775, -.347], [.236, .004, .006], 'edge');
+      }
+      c.trip([-.078, .857, -.419], .134, 0, false);
+      c.panel([.041, .876, -.428], .046, .073, [769, 0, 254, 464]);
+      c.vent([.582, .801, -.4], .112, .053, 3);
+      c.vent([-.365, .793, -.448], .301, .043, 3);
+      // A slim bank of four switches on each spoke.
+      for (const s of sides) for (const i of [-1, 1]) for (const j of [-1, 1])
+        p.box('steering_wheel', 'interior', plus(p.node('steering_wheel').translation, [s * (.097 + .009 * i), j * .009, 0]),
+          [.014, .014, .01], .003, hide(i === j ? 'edge' : 'seat'));
+      // Stripes on the hinged clapstick meet their partners on the slate.
+      const at: V = [-.094, .934, -.422], slate = 'interior', stick = 'wobble_clap', w = .102;
+      c.pad(plus(at, Y, -.017), [.077, .013, .064], 'side', .006);
+      c.pad(at, [w, .062, .009], 0, .004);
+      const hinge = plus(at, [-w / 2, .037, 0]);
+      p.node(stick, hinge);
+      for (const [node, angle, height] of [[slate, 0, -.012], [stick, .158, 0]] as const) {
+        const a: V = [Math.cos(angle), Math.sin(angle), 0], b: V = [-a[1], a[0], 0];
+        const edge = (u: number, v: number) => plus(plus(hinge, a, u), b, height + v);
+        p.box(node, slate, edge(w / 2, 0), [w, .012, .012], 0, hide(0), [a, b, Z]);
+        for (let i = 0; i < 5; i++) p.skin(node, slate, 1, 1, (u, v) =>
+          plus(edge(.004 + .02 * i + u * .01 + (node === stick ? v : 1 - v) * .007, (v - .5) * .012), Z, .0065), Z, hide(6));
+      }
+      for (const y of [-.019, -.006, .007]) c.pad(plus(at, [0, y, .005]), [.095, .002, .001], 2);
+      c.pad(plus(at, [.014, -.006, .005]), [.002, .029, .001], 2);
+    },
+  },
   id: 'dressrehearsal', nose: -2.319, screen: -1.108, brow: -.381, peak: 1.428, tail: 2.396,
   waist: z => 1.003 + .039 * z - .132 * max(0, -z - 1.092) - .062 * max(0, z - 1.491),
   roof: z => 1.516 - .044 * (z - .474) ** 2, crown: .724, pillar: [.434, .237],
@@ -26,6 +76,14 @@ await make({
     }
   },
   finish(p, car) {
+    // A felt insert above the demisters follows the facets of the scuttle.
+    if (!p.lod) {
+      const shelf = (u: number, v: number) =>
+        plus(mix(car.lid(u, 1), [u * .708, .841 + car.spec.eye[1] - 1.075, -.604], v), Y, .003);
+      const width = steps(8, -.8, .8);
+      p.skin(body, 'interior', width, [.704, .935], shelf, Y, hide('side'));
+      p.skin(body, 'interior', width, [.935, .948], shelf, Y, hide('seat'));
+    }
     const out = mul(Z, -1), span = steps(p.count(24, 12, 8), -1, 1);
     // A recess across the nose and two folded strips, each turning back at the inner end.
     p.skin(body, black, span, [.576, .675, .777], (u, y) => car.nose(u * .99, y + .021 * u ** 2, .017), out);

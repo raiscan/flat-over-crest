@@ -147,6 +147,7 @@ export class TunerPage implements Page {
     }
     // The broken lines always belong to the car. Even on a sale the rollers run the selected part.
     const owned = article.there && then, fitted = owned ? now : trial;
+    if (g === 'engine' && step === steps(g) && !fitted.electric) line += ' The cut is at '+fitted.drive.limit.toLocaleString('en-GB')+' rpm.';
     const before = risks(m), after = risks(next);
     if (before.engine !== after.engine) flags.push(say('Engine wear ×'+before.engine.toFixed(1)+' → ×'+after.engine.toFixed(1)+(after.engine > 2 && !next.kit?.forged ? '. Try forged pistons.' : '.'),'warning'));
     else if (before.clutch !== after.clutch) flags.push(say('Clutch wear ×'+after.clutch.toFixed(1)+'.','warning'));

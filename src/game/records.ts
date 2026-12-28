@@ -91,7 +91,12 @@ export class Records {
   }
 
   saveSettings(settings: Settings): void {
-    try { this.write(SETTINGS, JSON.stringify(settings)); } catch { /* Keep the live settings. */ }
+    if (this.trying) return;
+    try {
+      const text = JSON.stringify(settings);
+      if (CAR_SPEC[settings.car]?.shed) this.storage().setItem(SETTINGS, text); // even a full shed may not displace a ghost
+      else this.write(SETTINGS, text);
+    } catch { /* Keep the live settings. */ }
   }
 
   /** somebody only tries a car that is not theirs (`lend` in index.ts): nothing that happens now is kept */ trying = false;

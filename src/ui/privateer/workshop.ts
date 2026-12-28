@@ -71,9 +71,13 @@ export function fittings(sh: Shell, m: Motor, changed: () => void, road?: StageS
 /** Two pages in the glove box. Recalling one moves only the controls the car still has. */
 function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
   const { book } = sh, free = book.free(m), keys = (Object.keys(DIALS) as Dial[]).filter(k => adjustable(m,k));
+  const drag = keys.includes('wing') && !tuned(m).chassis.downforce;
+  const dialName = (k: Dial) => k === 'wing' && drag ? 'Drag' : DIALS[k][0];
   const mode = (k: Dial, n: number) => DIALS[k][n+2];
   const dials: Line[] = keys.map(k => {
-    const n = dial(m,k), [name,,,,about] = DIALS[k], value = mode(k,n);
+    const n = dial(m,k), name = dialName(k), value = mode(k,n);
+    const about = k === 'wing' && drag ? 'No downforce here. Low lets it run on the straight. High slows it sooner when you lift.' :
+      k === 'wing' && lineOf(m.id).last ? 'More downforce helps the back tyres hold on in fast bends. The extra drag costs speed on the straight.' : DIALS[k][4];
     const set = (d: -1 | 1) => { book.adjust(m,k,n+d > 1 ? -1 : n+d < -1 ? 1 : (n+d) as -1 | 0 | 1); changed(); };
     const figure = () => {
       const { drive: d, chassis: b } = tuned(m);
@@ -86,7 +90,7 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
         case 'bias': return Math.round(d.frontBias*100)+'% in front';
         case 'bars': return Math.round(b.antiRollFront/100)/10+' / '+Math.round(b.antiRollRear/100)/10+' kN/m, front and back';
         case 'damping': return Math.round(b.compression)+' / '+Math.round(b.rebound)+' Ns/m, bump and rebound';
-        case 'wing': return Math.round(b.downforce*10000/12.96)+' N down at 100 km/h';
+        case 'wing': return drag ? Math.round(b.drag*10000/12.96)+' N of drag at 100 km/h' : Math.round(b.downforce*10000/12.96)+' N down at 100 km/h';
       }
     };
     const lean = () => { const car = tuned(m); return roll(m.id,car,car,sh.ctx.settings().units==='mph'); };
@@ -105,7 +109,7 @@ function controls(sh: Shell, m: Motor, changed: () => void): Row[] {
     const same = then && b && values(a).join() === values(b).join() && keys.every(k => dial(m,k) === dial(then,k));
     return { id:'note'+name, k:label, note:b ? values(b).join(' · ') : undefined, v:same ? 'On the car' : b ? 'Saved' : 'Blank', card:() => ({
       body:[title(label,b ? 'On the car → On the page' : 'Blank'),...(then && b ? [
-        facts([...compare(a,b),...keys.map(k => ({ k:DIALS[k][0], v:mode(k,dial(m,k)), then:mode(k,dial(then,k)) }))]),
+        facts([...compare(a,b),...keys.map(k => ({ k:dialName(k), v:mode(k,dial(m,k)), then:mode(k,dial(then,k)) }))]),
         figures(sh,m,then),say('Only the parts still on the car can be adjusted.','dim'),
       ] : [say('Write down tyres, springs, gearing and every extra setting. You can keep another set on the other page.')]),away(sh,m)],
       buttons:free ? [...(note ? [{ label:'Use '+name, act:() => set(false) }] : []),{ label:'Save here', ...(note && { sure:'Write over '+name+'?' }), act:() => set(true) }] : [],

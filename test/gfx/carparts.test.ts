@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { ALL_CARS, CAR_SPEC, DEALER_ONLY } from '../../src/contracts.ts';
-import { lineOf } from '../../src/shared/privateer/cars.ts';
+import { PRIVATE_CARS, lineOf } from '../../src/shared/privateer/cars.ts';
 import { giveArms } from '../../src/gfx/arms.ts';
 import { hangs, qturn } from '../../src/gfx/car.ts';
 import { CarModel, doorsOf, lampRows, lidsOf } from '../../src/gfx/carmodel.ts';
@@ -68,9 +68,9 @@ test('lamps on the roof and lamps in the bumper are two rows, a pair side by sid
   expect(round(lampRows({ position, index }, [0, 0, 0], 1))).toEqual([[.3, .5, -2, .65, .67, -1.95], [.2, 2.1, -.6, .7, 2.25, -.6]]); expect(round(lampRows({ position, index }, [0, 1, 0], -1))).toEqual([[-.6, 1.5, -2, -.4, 1.6, -2]]);
 });
 
-test('a new car carries as many extra lamps as the shop promises', async () => {
-  for (const id of DEALER_ONLY) {
-    const lamps: number[][] = [];
+test('every car carries as many extra lamps as the shop promises, in the right place', async () => {
+  for (const id of PRIVATE_CARS) {
+    const lenses: number[][] = [];
     for (const n of parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer())) for (const p of n.parts) {
       if (p.material !== 'lamp_drive') continue;
       // triangles with a corner in one place belong to one lamp
@@ -83,11 +83,16 @@ test('a new car carries as many extra lamps as the shop promises', async () => {
       corner.forEach((k, i) => groups.set(root(k), [...(groups.get(root(k)) ?? []), at(p.index[i]!)]));
       for (const points of groups.values()) {
         const mid = [0, 1].map(k => (Math.min(...points.map(q => q[k]!)) + Math.max(...points.map(q => q[k]!))) / 2 + n.translation[k]!);
-        if (!lamps.some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05)) lamps.push(mid);
+        lenses.push(mid);
       }
     }
-    const said = lineOf(id).spots ?? 4;
-    expect([id, lamps.length]).toEqual([id, said === 'roof' ? 4 : said]);
+    // Count each row of close LEDs as one lamp, even when it has more than two diodes.
+    lenses.sort((a, b) => a[0]! - b[0]!);
+    const lamps = lenses.filter((mid, i) => !lenses.slice(0, i).some(l => Math.hypot(l[0]! - mid[0]!, l[1]! - mid[1]!) < .05));
+    const { name, line } = groupOf(id, 'lamps').steps[0]!;
+    const count = name === 'Long-range headlamps' ? 0 : /pair/.test(line) ? 2 : /Two/.test(line) ? 3 : /Four/.test(line) ? 4 : -1;
+    expect(lamps.length, id).toBe(count);
+    expect(lamps.filter(l => l[1]! > 1.5).length, id).toBe(name === 'Roof lamps' ? 4 : /on the roof/.test(line) ? 1 : 0);
   }
 });
 
@@ -132,6 +137,54 @@ test('a bonnet or a lid that springs open rises on every car: it neither sinks i
     expect([id, [...m.lids.keys()].sort()]).toEqual([id, nodes.map(n => n.name).filter(n => n === 'bonnet' || n === 'bootlid').sort()]);
     for (const n of nodes) { if (!m.lids.has(n.name)) continue; const { q, at } = hangs(n.name, n.rotation, [...n.translation] as [number, number, number], 1, m); let least = 9, most = -9, away = 0; for (const p of n.parts) for (let i = 0; i < p.position.length; i += 3) { const v = [p.position[i], p.position[i + 1], p.position[i + 2]], w = qturn(q, v), move = [0, 1, 2].map(k => w[k] + at[k] - v[k] - n.translation[k]); least = Math.min(least, move[1]); most = Math.max(most, move[1]); away = Math.max(away, Math.hypot(...move)); }
       expect([id, n.name, least > -0.03, away > 0.03, away < 0.16]).toEqual([id, n.name, true, true, true]); }
+  }
+});
+
+const rangeCabins = [
+  'snowbun', 'tentpeg', 'bousculade', 'quickmarch', 'chaperone', 'blur', 'passe', 'curvy',
+  'treeline', 'boxroom', 'luggage', 'shortcrust', 'cattlegrid', 'foldaway', 'feedbag',
+] as const;
+
+test('rain stays on the outside of the screen, away from the shelf, pillar seals and wheel', async () => {
+  for (const id of rangeCabins) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
+    const body = nodes.find(n => n.name === 'body')!, [, eye, z] = CAR_SPEC[id].eye;
+    let shelf = false, left = false, right = false;
+    // The shelf faces up below the screen. The two strips beside the glass face back at the driver.
+    for (const p of body.parts) if (p.material === 'interior') {
+      for (let i = 0; i < p.position.length; i += 3) {
+        const x = p.position[i] + body.translation[0], y = p.position[i + 1] + body.translation[1] - eye;
+        const ahead = z - p.position[i + 2] - body.translation[2];
+        if (Math.abs(x) < .025 && y < 0 && y > -.34 && ahead > .55 && p.normal[i + 1] > .62) shelf = true;
+        if (Math.abs(y) < .065 && ahead > .18 && p.normal[i + 2] > .28) {
+          if (x < -.44) left = true;
+          if (x > .44) right = true;
+        }
+      }
+    }
+    expect({ shelf, left, right }, id).toEqual({ shelf: true, left: true, right: true });
+    for (const n of nodes) if (n.name === 'interior' || n.name === 'steering_wheel' || n.name.startsWith('wobble_'))
+      expect(n.parts.filter(p => /^(trim|plate|metal_.*)$/.test(p.material)).map(p => p.material), id).toEqual([]);
+  }
+});
+
+test('the whole mirror fits a 16:10 seat view and the new dash stays below the old brow', async () => {
+  for (const id of [...rangeCabins, 'rattlebag', 'givre', 'sbuffo', 'highc', 'pietrisco', 'soprabito'] as const) {
+    const nodes = parseGLB(await Bun.file(`assets/car/${id}/car.glb`).arrayBuffer());
+    const cabin = nodes.find(n => n.name === 'interior')!;
+    const spec = CAR_SPEC[id], [x, y, z] = spec.eye, down = (spec.gaze ?? 1.15) / 20, half = Math.tan(Math.PI / 6);
+    let edge = 0, brow = 1, mirrors = 0;
+    for (const p of cabin.parts) for (let i = 0; i < p.position.length; i += 3) {
+      const dx = p.position[i] + cabin.translation[0] - x, dy = p.position[i + 1] + cabin.translation[1] - (y + .05);
+      const dz = z - p.position[i + 2] - cabin.translation[2], depth = dz - dy * down;
+      if (depth < .075) continue;
+      const u = dx * Math.hypot(1, down) / (1.6 * half * depth), v = (dy + dz * down) / (half * depth);
+      if (p.material === 'mirror') { mirrors++; edge = Math.max(edge, Math.abs(u), Math.abs(v)); }
+      else if (dy < 0 && Math.abs(u) <= 1) brow = Math.min(brow, .5 - .5 * v);
+    }
+    expect(mirrors, id).toBeGreaterThan(0);
+    expect(edge, id).toBeLessThan(.96);
+    expect(brow, id).toBeGreaterThan(.645); // the previous binnacle reached 64.6 per cent down the picture
   }
 });
 

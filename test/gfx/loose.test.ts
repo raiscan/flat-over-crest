@@ -188,3 +188,13 @@ describe('what the drive feels', () => {
     const f = past(Hit.Fence), v = f.vehicle(), other = car(), events: SimEvent[] = []; for (let i = 0; i < 300; i++) { straight(120, 0)(i * dt, other); other.pos[2] -= 8; v.meet(other); v.step(dt, gas(), events); } expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Fence)).toHaveLength(0);
   });
 });
+
+test('an unwary wooden fence behind the Fish Tank gets the blast, the one in front stays up', () => {
+  const f = new Field([...fence(-1.5, 4, 1, 0), ...fence(-1.5, -4, 1, 0)]), c = car();
+  c.shed = [1, 0, 0, 0]; f.loose.live(dt, c, 'fishtank'); expect(f.hidden.size).toBe(0);
+  c.shed = [.003, Math.PI, 1, .5]; f.loose.live(dt, c, 'fishtank');
+  expect(f.hidden.has(1)).toBe(true); expect(f.hidden.has(4)).toBe(false);
+  expect(f.loosened.some(b => b.vz > 2)).toBe(true);
+  f.loose.reset(); f.loose.live(dt, c, 'fishtank'); expect(f.hidden.has(1)).toBe(true);
+  f.loose.reset(); f.loose.live(dt, c, 'vesper'); expect(f.hidden.size).toBe(0);
+});

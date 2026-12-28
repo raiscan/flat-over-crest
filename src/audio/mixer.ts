@@ -1,17 +1,18 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
 import type { AudioFrame, CarId, CoDriverId, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
-import { createEngine, fallbackBank, type Engine } from './engine';
+import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
 import { Horn } from './horn';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
+import { SHED_SOUNDS } from './shed';
+import { inShed } from '../shared/shed';
+import { ShedSound } from './tricks';
 import type { VoicePiece } from './voice';
 
-/** The two vans and the taxi have a different motor in the career. The estate always burns diesel. */
-const voiceOf = (id: CarId, own?: OwnEngine | null): EngineId => own?.diesel && id !== 'passe' ? 'diesel' : id;
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
 const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole'];
@@ -23,6 +24,7 @@ export interface CarSound {
   /** pitch of the gear lever */ lever?: number;
 }
 const carSound: Record<CarId, CarSound> = {
+  ...SHED_SOUNDS,
   vesper: { cabinHz: 1130, cabinTail: 0.64, tail: 1, body: 1, outsideHz: 6800 },
   tarn: { cabinHz: 1350, cabinTail: 0.71, tail: 1.09, body: 0.94, outsideHz: 5400 },
   rattlebag: { cabinHz: 2730, cabinTail: .88, tail: 1.02, body: 1.11, outsideHz: 8690, free: true, lever: 1.26 },
@@ -102,6 +104,8 @@ export class RallyAudio {
   private readonly carPan: StereoPannerNode;
   private readonly crowdPan: StereoPannerNode;
   private readonly horn: Horn;
+  private shed?: ShedSound;
+  private passenger: CoDriverId = 'rory';
   private readonly voiceGroups = new Set<GainNode>();
   private readonly common = new Map<string, Loop>();
   private readonly placeBeds = new Map<PlaceId, Loop>();
@@ -225,11 +229,26 @@ export class RallyAudio {
     await this.engine!.ready();
   }
 
+  /** The same board can change its passenger in the garage or during a pause. */
+  get mate() { return this.passenger; }
+  set mate(id: CoDriverId) {
+    if (id === this.passenger) return;
+    this.passenger = id;
+    if (this.carId === 'piggyback') this.changeShed(this.carId);
+  }
+
+  private changeShed(car: CarId) {
+    this.nextHonk = 0;
+    this.shed?.retire(this.now());
+    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
+  }
+
   /** the engine that is heard */
   private get voice(): EngineId { return voiceOf(this.carId, this.own); }
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
+    if (this.shed || inShed(car)) this.changeShed(car);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;
@@ -254,7 +273,7 @@ export class RallyAudio {
     if (this.hidden === hidden) return;
     this.hidden = hidden;
     level(this.gate.gain, hidden ? 0 : 1, this.now(), 0.045);
-    if (hidden) this.cancelVoice(this.now());
+    if (hidden) { this.cancelVoice(this.now()); this.shed?.hush(this.now()); }
   }
 
   update(_dt: number, frame: AudioFrame): void {
@@ -271,16 +290,13 @@ export class RallyAudio {
     }
     this.automate(this.world.gain, menu || frame.paused ? 0 : 1, time, 0.066);
     if (menu || frame.paused) {
-      this.horn.release(time); if (!this.standing) this.servo(0, 0, time);
+      this.shed?.hush(time); this.horn.release(time); if (!this.standing) this.servo(0, 0, time);
       for (const r of this.rivals) r.hush(time);
       this.previousMode = mode;
       return;
     }
     if (this.standing) this.rev(null);
-    this.horn.hear(frame.place, cockpit, time);
-    if (frame.horn && !this.hidden) this.horn.press(this.hornKind === 'own' ? this.carId : this.hornKind, time);
-    else this.horn.release(time);
-
+    this.horn.hear(frame.place, cockpit && (!this.shed || this.acoustics.cabinHz < 6000), time);
     const dx = car.pos[0] - camera.pos[0];
     const dy = car.pos[1] - camera.pos[1];
     const dz = car.pos[2] - camera.pos[2];
@@ -292,6 +308,9 @@ export class RallyAudio {
       (car.vel[2] - camera.vel[2]) * dz) / Math.max(1, distance);
     const doppler = trackside ? clamp(343 / (343 + relativeSpeed), 0.76, 1.29) : 1;
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
+    if (this.shed && !this.hidden) this.shed.update(car, frame, time, doppler, near, this.carPanValue * (trackside ? .93 : .31), frame.horn, this.hornKind);
+    else if (frame.horn && !this.hidden) this.horn.press(this.hornKind === 'own' ? this.carId : this.hornKind, time);
+    else this.horn.release(time);
     const speed = Math.abs(car.speed);
     this.engineInput.note = this.own?.note ?? 0;
     readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric); if (frame.easing) this.engineInput.throttle = Math.max(this.engineInput.throttle, frame.easing);
@@ -307,7 +326,7 @@ export class RallyAudio {
     this.servo(frame.servo ?? 0, near * (cockpit ? 0.7 : 1), time);
     this.blow(car.fan ?? 1, near * (cockpit ? 1 : 0.8), doppler, time);
     const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
-    const loose = tyreNoise(car, this.wheelBed);
+    const loose = tyreNoise(car, this.wheelBed, this.carId === 'fishtank');
     const { ground = 1 } = acoustics;
     const groundNear = (trackside ? near : 1) * ground;
     this.automate(this.tyreFilter.frequency, cockpit ? 1850 : Math.max(950, 8000 / (1 + distance * 0.045)),
@@ -350,8 +369,12 @@ export class RallyAudio {
       this.automate(second.level, loud * (cockpit ? 0.4 : 0.6), time, 0.1);
       this.automate(second.rate, faint + (full - faint) * loud, time, 0.1);
     }
-    const field = (frame.rival ? 1 : 0) + (frame.others?.length ?? 0); for (let i = 0; i < Math.max(field, this.rivals.length); i++) if (i < field && this.deckReady) this.others(i).update(i ? frame.others![i - 1]! : frame.rival!, frame, time, this.real); else this.rivals[i]?.hush(time);
-    if (this.previousMode === 'menu' && speed < 2 && car.rpm < 1500 && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
+    const first = frame.rival ? 1 : 0, field = first + (frame.others?.length ?? 0);
+    for (let i = 0; i < Math.max(field, this.rivals.length); i++) {
+      if (i < field && this.deckReady) this.others(i).update(i < first ? frame.rival! : frame.others![i - first]!, frame, time, this.real);
+      else this.rivals[i]?.hush(time);
+    }
+    if (this.previousMode === 'menu' && speed < 2 && car.rpm < (this.shed ? 1800 : 1500) && !CAR_SPEC[this.carId].electric) this.cueFlags |= 1;
     if (car.handbrake > 0.48 && this.previousBrakeLever < 0.35) this.cueFlags |= 2;
     this.previousMode = mode;
     this.previousBrakeLever = car.handbrake;
@@ -393,11 +416,11 @@ export class RallyAudio {
   private others(i: number): OtherCar {
     return this.rivals[i] ??= new OtherCar(this.ctx, this.library, this.buses.engine, this.buses.effects, carSound,
       (buffer, target) => this.startLoop(buffer, target),
-      (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate));
+      (name, target, amount, rate) => this.play(this.library.effects[name], target, this.now(), amount, rate), this.horn);
   }
 
   drainCues(): void {
-    if (this.cueFlags & 1) this.effect('starter', 0.36, 1, this.carPanValue);
+    if (this.cueFlags & 1 && !this.shed?.pull(this.now())) this.effect('starter', 0.36, 1, this.carPanValue);
     if (this.cueFlags & 2) this.effect('ratchet', 0.51, 1, 0);
     this.cueFlags = 0;
   }
@@ -445,6 +468,8 @@ export class RallyAudio {
 
   event(event: SimEvent): void {
     if (this.paused || this.hidden) return;
+    this.shed?.event(event, this.now());
+    if (event.type === 'trick') return;
     this.randomState = Math.imul(this.randomState, 1664525) + 1013904223 | 0;
     const pitch = 0.9 + (this.randomState >>> 0) / 4294967296 * 0.21;
     const camera = this.camera;
@@ -635,13 +660,14 @@ export class RallyAudio {
   }
 
   /** the starter turns */
-  crank(): void { if (!this.hidden) this.play(this.library.effects.starter, this.interfaceBus, this.now(), 0.5, 1, 0.14); }
+  crank(): void { if (!this.hidden && !this.shed?.pull(this.now(), this.interfaceBus)) this.play(this.library.effects.starter, this.interfaceBus, this.now(), 0.5, 1, 0.14); }
 
   /** the horn once, close by, outside any landscape: for the garage */
   honk(kind = this.hornKind): void {
     const time = this.now();
     if (this.hidden || time < this.nextHonk) return;
-    this.nextHonk = time + 0.12; this.horn.hush(time);
+    this.nextHonk = time + (this.shed && kind === 'own' ? .52 : .12); this.horn.hush(time);
+    if (this.shed && kind === 'own') { this.shed.show(time, this.interfaceBus); return; }
     this.horn.press(kind === 'own' ? this.carId : kind, time, this.interfaceBus);
     this.horn.release(time + 0.3);
   }

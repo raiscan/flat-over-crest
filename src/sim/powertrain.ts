@@ -77,7 +77,7 @@ export class Powertrain {
     car.shifting = this.shift > 0;
     const wheels = car.wheels;
     const front = .5*(wheels[0].spinRate+wheels[1].spinRate);
-    const rear = .5*(wheels[2].spinRate+wheels[3].spinRate);
+    const rear = d.chain ? wheels[3].spinRate : .5*(wheels[2].spinRate+wheels[3].spinRate);
     const centre = d.centreLock*(rear-front)*(1-car.handbrake);
     this.split(car, centre, pedal, brake);
 
@@ -127,6 +127,7 @@ export class Powertrain {
   }
 
   torque(i: number, hand: number) {
+    if (this.tuning.drive.chain) return i === 3 ? this.driveTorque*(1-hand) : 0;
     // Release the centre lock and send drive forwards during a handbrake turn.
     const rear = this.tuning.drive.rearShare*(1-hand);
     return .5*(i<2 ? 1-rear : rear)*this.driveTorque + this.transfer[i];
