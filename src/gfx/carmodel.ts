@@ -290,7 +290,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private shape(proxy: Node[], lod: Node[]) {
     const tris: number[] = [], pts: number[] = [], lamps: { t: number[]; kind: number; mat: number }[] = [];
     for (const n of proxy) for (const p of n.parts) for (let i = 0; i < p.index.length; i++) { const v = p.index[i] * 3; tris.push(p.position[v] + n.translation[0], p.position[v + 1] + n.translation[1], p.position[v + 2] + n.translation[2]); }
-    for (const q of lod) { if (/interior|crew|steering|hands|needle/.test(q.name)) continue;
+    for (const q of lod) { if (/interior|crew|seat|steering|hands|needle/.test(q.name)) continue;
       for (const p of q.parts) { const mat = this.material(p.material), kind = /^lamp_(head|drive|tail|brake)$/.exec(p.material)?.[1] as 'head' | undefined;
         for (let i = 0; i < p.index.length; i += 3) { const [a, b, c] = [p.index[i], p.index[i + 1], p.index[i + 2]], at = (k: number) => (p.position[a * 3 + k] + p.position[b * 3 + k] + p.position[c * 3 + k]) / 3 + q.translation[k], uv = (k: number) => p.uv ? (p.uv[a * 2 + k] + p.uv[b * 2 + k] + p.uv[c * 2 + k]) / 3 : 0; pts.push(at(0), at(1), at(2), uv(0), uv(1), mat); }
         if (kind) for (const side of [-1, 1]) for (const [x0, y0, z0, x1, y1, z1] of lampRows(p, q.translation, side)) { // one flat face per row of lamps and side of the car
