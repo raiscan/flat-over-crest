@@ -67,8 +67,11 @@ The co-driver
   the browser. Each cut starts two packets early. After decoding, the game
   takes that lead-in away and uses the same timings as the MP3. Opus takes
   about 1.5 dB off everything above 1 kHz at this rate, so LIFT in
-  tools/recordings.ts puts it on before packing. Greetings stay separate,
-  so the garage never needs a whole recording to play one.
+  tools/recordings.ts puts it on before packing. Up to 256 packets share a
+  block (lace(), beside opus()), so only the worker should read these files:
+  ffmpeg's own Opus decoder makes other samples of them than libopus does.
+  Greetings stay separate, so the garage never needs a whole recording to
+  play one.
   The menu reader has a separate 24 kHz WebM, fetched on the first request.
   Greetings travel at the same rate, music with both channels at 64 kbit/s.
   Whatever loops against the road or an engine stays an MP3.
