@@ -255,7 +255,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
     if (feel.lift && car.speed > steering.liftStart && !input.handbrake) {
-      const corner = saturate(Math.abs(stick)/steering.liftStick);
+      const corner = saturate(Math.abs(stick)/steering.liftStick)*(free ? lerp(1,saturate((Math.abs(yawRate*speed)-2)/4),free) : 1); // out there a touch of the wheel on the way straight on is no bend
       const lift = saturate((car.speed-steering.liftStart)/(steering.liftFull-steering.liftStart));
       pedal = Math.min(pedal,1-feel.lift*lift*corner);
     }
