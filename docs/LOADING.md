@@ -40,6 +40,8 @@ The page before (260.0 MB) and the lighter one (185.8 MB) by turns, so that both
 | 100 Mbit/s, 20 ms | after | 8 | 0.2 | 2.3 | 2.3 | 5.2 | 3.05 | 26.9 | 35.15 |
 | 10 Mbit/s, 60 ms | before | 3 | 1.2 | 3.4 | 6.7 | 29.2 | 6.8 | 34.5 | 44.1 |
 | 10 Mbit/s, 60 ms | after | 3 | 1.3 | 3.6 | 4.6 | 23 | 6.1 | 26.9 | 35.1 |
+| 100 Mbit/s, 20 ms, Chrome for Windows (Wine, five cores) | before | 6 | 0.2 | 6.6 | 9.55 | 14.8 | 5.8 | 34.5 | 44.6 |
+| 100 Mbit/s, 20 ms, Chrome for Windows (Wine, five cores) | after | 6 | 0.2 | 6.65 | 9.35 | 14.25 | 5.65 | 26.9 | 35.2 |
 
 - A car's three shapes come out of one pack now, so it stands there complete at once and not in two steps. They are unpacked beside the car's table of materials, not after it, and the full shape is built after the first picture (`CarModel`).
 - With fewer megabytes on the line the plants of the first landscape were there so early that they unpacked and went to the graphics card while the car's shaders were still being put together. On a busy computer that cost the car about a second. Now they are fetched as before but wait until the car can be seen (`World.expect`). Later landscapes don't wait.
