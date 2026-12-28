@@ -114,6 +114,7 @@ function frame(p: Press) {
   // Tanks between the axles, under the engines; gearboxes and shafts.
   for (const s of sides) { p.box('underbody', 'alu', at(s * .82, .08, 1.17), [.56, .42, 1.30], p.lod === 2 ? 0 : .06); if (p.lod < 2) for (const y of [-.30, .46]) p.box('underbody', black, at(s * .82, y, 1.17), [.575, .435, .05]); }
   p.box('underbody', dark, at(0, .1, 1.12), [.46, .40, .80], p.lod ? 0 : .08); for (const y of [1, -1]) p.tube('underbody', dark, at(0, y * .48, 1.08), at(0, y * 1.86, .84), .055, p.count(10, 7, 4));
+  for (const [n, f] of [['F', AXLE], ['R', -AXLE]] as const) for (const s of sides) p.node(`wheel_${n}${s < 0 ? 'L' : 'R'}`, at(s * spec.track / 2, f, HIGH)); // the game wants the wheels one after the other
   for (const [n, f] of [['F', AXLE], ['R', -AXLE]] as const) for (const s of sides) {
     const name = n + (s < 0 ? 'L' : 'R'), o = at(s * spec.track / 2, f, HIGH); wheel(p, 'wheel_' + name, o, s, HIGH, spec.tyre, .35);
     p.node('caliper_' + name, o); p.box('caliper_' + name, dark, plus(o, [-s * .17, 0, 0]), [.16, .40, .30], p.lod ? 0 : .04); if (n === 'F') p.box('caliper_' + name, dark, plus(o, [-s * .24, -.14, .28]), [.05, .05, .36]);
