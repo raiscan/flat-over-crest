@@ -22,6 +22,10 @@ describe('the seat beside the driver', () => {
   test('in the Gale the second one sits on the right, behind the shoulder of the first and under the same roof', async () => {
     const nodes = await nodesOf('gale'), one = box(get(nodes, 'crew_driver')!, 'helmet'), two = box(get(nodes, 'crew_codriver')!, 'helmet'); expect(two.lo[0]!).toBeGreaterThan(one.hi[0]!); expect(two.mid[2]! - one.mid[2]!).toBeWithin(0.25, 0.6); expect(two.hi[1]!).toBeLessThan(one.hi[1]!);
   });
+  test('on the Cricket somebody sits outside at the back and looks where they have come from, above the wheels and behind the hoop', async () => {
+    const nodes = await nodesOf('cricket'), crew = get(nodes, 'crew_codriver')!, head = get(nodes, 'wobble_codriver')!, helmet = box(head, 'helmet'), visor = box(head, 'visor'), driver = get(nodes, 'crew_driver')!; expect(visor.mid[2]!).toBeGreaterThan(helmet.mid[2]!); expect(box(driver, 'visor').mid[2]!).toBeLessThan(box(driver, 'helmet').mid[2]!);
+    expect(helmet.lo[2]!).toBeGreaterThan(0.36); expect(box(crew).lo[1]!).toBeGreaterThan(0.3); expect(box(crew).hi[2]!).toBeLessThan(1.45);
+  });
 });
 
 test('in rallycross the driver is alone: nobody beside them and no seat, in our car, on the ghost and in the garage; everything else stays', () => {
