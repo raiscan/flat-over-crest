@@ -2,6 +2,7 @@
  * Everything the car throws up and everything that falls from the sky: dust, grit, mud, water, snow, rain, sparks, tyre marks.
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
+import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
 import { paired, Tread } from './tyres.ts';
@@ -138,7 +139,7 @@ class Fx implements Effects {
     const reel = scene.reel ? scene.reel.time : -1; if (reel >= 0 && (reel < this.reel - 0.02 || reel > this.reel + 1)) for (const p of [this.puffs.pool, this.specks.pool, this.stones.pool]) if (p.aliveUntil > now) p.clear(); this.reel = reel;
     if (dt > 0) {
       if (car && this.show.wheels) { this.wheels(car, dt, now); if (this.towed) this.drag(this.towed, 128, dt, now); this.marks(car, now, other); }
-      const smoke = OILY.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke);
+      const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (car && smoke) this.oil(car, dt, now, smoke); if (car?.shed && pot) this.boil(car, dt, now, pot);
       if (car && this.car.up) this.stacks(car, dt, now); if (car && this.car.soot) this.soot(car, dt, now);
       if (car && scene.fumes && !this.car.electric) this.fumes(car, scene.fumes, dt, now);
       for (const e of scene.events) this.event(e, car, now);
@@ -169,7 +170,7 @@ class Fx implements Effects {
   private guest(o: RivalFrame, eye: Vec3, dt: number, now: number, desk = 64) {
     if (o.ghost || Math.hypot(o.car.pos[0] - eye[0], o.car.pos[2] - eye[2]) > 260) return; const { car, hitWater, hitMud } = this;
     this.desk = desk; this.car = CAR_SPEC[o.id]; if (this.show.wheels) { this.wheels(o.car, dt, now); if (this.guestTowed && desk === 64) this.drag(this.guestTowed, 192, dt, now); }
-    const smoke = OILY.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (this.car.soot) this.soot(o.car, dt, now);
+    const smoke = OILY.get(this.car), pot = BOIL.get(this.car); if (smoke) this.oil(o.car, dt, now, smoke); if (o.car.shed && pot) this.boil(o.car, dt, now, pot);
     for (const e of o.events) this.event(e, o.car, now);
     this.desk = 0; this.car = car; this.hitWater = hitWater; this.hitMud = hitMud;
   }
@@ -261,6 +262,17 @@ class Fx implements Effects {
       if (stone) for (let n = this.due(40 + i, speed * 2.4, dt, 8); n > 0; n--) this.specks.add(now - this.rnd() * dt, SPECK.Spark, w.px + this.sym() * 0.03, w.py + 0.02, w.pz + this.sym() * 0.03, v[0] * 0.7 + this.sym() * 1.4, 0.4 + 1.8 * this.rnd(), v[2] * 0.7 + this.sym() * 1.4, w.py, 0.005 * (0.5 + this.rnd()), 0.2 + 0.4 * this.rnd(), 1.5, 0.6, 1, 1, 1, 1, 1, this.rnd());
       const k = Math.min(1.6, m.knock / 4); if (k > 0.4) for (let n = 0; n < 5 * k; n++) { const a = this.rnd() * 6.2832, s = (1 + 2 * this.rnd()) * k; this.puff(now, w.px, w.py + 0.12, w.pz, v[0] * 0.4 + Math.cos(a) * s, 0.4 + this.rnd(), v[2] * 0.4 + Math.sin(a) * s, w.py, what.mist > what.dust + what.snow ? this.pal.mist : this.pal.dust, 0.25, 1.5 + this.rnd(), 2 + 2 * this.rnd(), Math.min(2.4, (what.dust + what.snow + what.mist * 0.4) * 1.5 * k), 2, 1.8, 0.1); }
     }); this.desk = was;
+  }
+
+  private pan = 0;
+  /** White steam from whatever boils or sizzles with the horn. */
+  private boil(car: VehicleState, dt: number, now: number, { again, lasts, steady = 0, spots }: Boil) {
+    const since = car.shed![0] * again, v = car.vel, on = since < lasts; if (!on && !steady) return;
+    const spot = spots[on ? this.pan = (this.pan + 1) % spots.length : 0], p = turn(car.quat, spot[0], spot[1], spot[2]), up = turn(car.quat, 0, 1, 0);
+    for (let n = this.due(59, on ? 96 * (1 - .57 * since / lasts) : steady * (.3 + car.throttle), dt, 6); n > 0; n--) {
+      const a = this.rnd() * dt, s = 1.5 + 1.3 * this.rnd();
+      this.puff(now - a, car.pos[0] + p[0] - v[0] * a, car.pos[1] + p[1], car.pos[2] + p[2] - v[2] * a, v[0] * .74 + up[0] * s + .5 * this.sym(), v[1] * .5 + up[1] * s, v[2] * .74 + up[2] * s + .5 * this.sym(), car.pos[1], STEAM, .085, .95 + .6 * this.rnd(), 1 + .8 * this.rnd(), 2.9, 0, 2.1, .8);
+    }
   }
 
   /** A thin blue trail, strongest as the little two-stroke gets going. */
@@ -518,8 +530,14 @@ class Fx implements Effects {
   }
 }
 
+interface Boil { again: number; lasts: number; /** puffs a second in between, from the first of them */ steady?: number; spots: readonly Vec3[] }
+/** What steams with the horn: seconds until it can again, for how long, where. */
+const BOIL = new Map<CarSpec, Boil>([
+  [CAR_SPEC.fullenglish, { again: PAN, lasts: SPIT, spots: [[.24, .32, .5], [.25, .47, .6], [.24, .61, .4], [.26, .33, .8], [.27, .5, .85], [.26, .65, .75]] }],
+  [CAR_SPEC.kettle, { again: FULL, lasts: WHISTLE, steady: 9, spots: [[.33, .69, -.34], [0, .74, -.05], [.33, .69, -.34]] }],
+]);
 /** two-strokes, and how much oil they burn */
-const OILY = new Map<CarSpec, number>([[CAR_SPEC.margherita, 1], [CAR_SPEC.conker, 1.25], [CAR_SPEC.mousetrap, .8], [CAR_SPEC.teaspoon, .6]]);
+const OILY = new Map<CarSpec, number>([[CAR_SPEC.margherita, 1], [CAR_SPEC.conker, 1.25], [CAR_SPEC.mousetrap, .8], [CAR_SPEC.teaspoon, .6], [CAR_SPEC.toaster, .55]]);
 const OIL: RGB = [.32, .44, .68], GREY: RGB = [0.42, 0.41, 0.39], SOOT: RGB = [0.045, 0.042, 0.04], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
 const T: [number, number, number] = [0, 0, 0];
 /** a point or direction of the car in the world's axes (the result is reused) */

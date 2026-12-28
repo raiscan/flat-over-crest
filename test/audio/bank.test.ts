@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ALL_CARS, CAR_SPEC } from '../../src/contracts';
-import { makeBank } from '../../src/audio/bank';
+import { makeBank, speedsOf } from '../../src/audio/bank';
 import { createEngine } from '../../src/audio/engine';
 import { engineVoices, makeModel, type EngineId } from '../../src/audio/engine-model';
 
@@ -13,7 +13,7 @@ const loud = (x: Float32Array) => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0)
 
 test('loops go round without a click, as loud as the engine itself', async () => {
   const rate = 24000;
-  for (const id of ['tarn', 'trophee', 'citizen', 'twostep', 'conker', 'diesel'] as EngineId[]) {
+  for (const id of ['tarn', 'trophee', 'citizen', 'twostep', 'conker', 'kettle', 'diesel'] as EngineId[]) {
     const bank = (await makeBank(card(rate), id))!, voice = engineVoices[id], electric = !!voice.electric;
     expect(bank.loops.length, id).toBe(electric ? 17 : 16); expect(!!bank.lift, id).toBe(!electric);
     for (const [i, loop] of bank.loops.entries()) for (const side of [0, 1]) {
@@ -29,6 +29,11 @@ test('loops go round without a click, as loud as the engine itself', async () =>
     }
     if (bank.lift) expect(bank.lift.getChannelData(0).at(-1)).toBeCloseTo(0, 3);
   }
+});
+
+test('an engine has loops for the revs it really does, and a steam engine turns no faster than its wheel', () => {
+  for (const id of ALL_CARS) if (!CAR_SPEC[id].electric) { const rpms = speedsOf(id), { limit } = CAR_SPEC[id]; expect(Math.min(...rpms), id).toBeLessThan(limit / 2); expect(rpms.at(-1)! / limit, id).toBeWithin(1, 1.05); }
+  const steam = speedsOf('kettle'); expect(steam).toEqual([...steam].sort((a, b) => a - b)); for (const rpm of steam) expect(rpm / 15 * .972 % 1).toBeCloseTo(0, 6); // four beats a turn, whole ones in a loop
 });
 
 test('a car nobody waits for any more is left half done', async () => {

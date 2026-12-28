@@ -31,10 +31,9 @@ export class PrivateerResultsScreen implements Screen {
         rise(h('div', 'cones', ...Array.from({ length: 24 }, (_, i) => h('i', i < round.arrived ? 'ok' : i < round.arrived + round.melted ? 'soft' : 'gone'))), 4), rise(h('p', 'words', round.arrived > 21 ? 'Mr Frost took his cap off. Nobody had seen that before.' : round.arrived > 12 ? 'Most of the children were happy. One dog was very happy.' : 'The dogs of the village would like you to come again.'), 6));
     }
     /* there is nothing above this */ const crown = !!rally?.over && r.kind === 'rally' && r.cls.id === 'w' && rally.place === 1 && book.won.w === 1;
-    if (crown) main.append(rise(h('p', 'words open', `World champion, in ${many(book.week - 1, 'week')}. It began with ${pounds(START)} in a biscuit tin.`), 7));
-    if (rally && (crown || r.opened || r.tractor)) main.classList.add('full');
-    if (r.tractor) main.append(rise(h('p', 'words open', 'And the farmer has given you his tractor. It waits in the garage in the main menu.'), 7));
-    if (r.opened) main.append(rise(h('p', 'words open', `The ${r.opened.name} class is open. ${r.opened.line}`), 7));
+    /* below the table there is room for two lines, then come the buttons: so all the news is one paragraph */
+    const news = [crown && `World champion, in ${many(book.week - 1, 'week')}. It began with ${pounds(START)} in a biscuit tin.`, r.tractor && 'And the farmer has given you his tractor. It waits in the garage in the main menu.', r.opened && `The ${r.opened.name} class is open.${r.tractor ? '' : ` ${r.opened.line}`}`].filter(Boolean).join(' ');
+    if (news) { toggle(main, 'full', !!rally); main.append(rise(h('p', 'words open', news), 7)); }
     /* the bill is sorted, the dearest first; there is no end to what can break */ const shown = r.bill.length > 5 ? 4 : 5;
     const tin = h('div', 'l sum', h('span', '', 'In the tin'), h('b', '', pounds(book.money))), over = !rally || rally.over, total = cost, line = (k: string, v: string, note?: string, cls = '') => h('div', 'l ' + cls, h('span', '', k, note ? h('small', '', note) : null), h('b', '', v));
     this.safe.append(pageHead(`Privateer / ${r.name}`), main, this.slip = h('div', `pv-receipt rise${r.bill.length > 3 ? ' long' : ''}`, h('div', 'top', h('b', '', 'Crest Motor Club'), h('small', '', `${r.name}, week ${over && !trial ? book.week - 1 : book.week}`)),

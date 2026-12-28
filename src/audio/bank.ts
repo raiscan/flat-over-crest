@@ -22,6 +22,8 @@ const spec = (id: EngineId) => CAR_SPEC[id === 'diesel' ? 'errand' : id];
 export function speedsOf(id: EngineId): number[] {
   const { limit, electric } = spec(id), { cam } = engineVoices[id];
   if (electric) return TURNS.map(turns => turns * 60 / SECONDS);
+  // a steam engine turns as slowly as its wheel, with four beats a turn. Whole beats in every loop, or it would limp at the seam
+  if (limit < 1000) return [4, 9, 17, 25, 33, 41, 49, 57].map(beats => beats * 15 / SECONDS);
   // where the camshaft changes, one loop just below and one just above: the step stays a step
   if (cam) return [920, 1600, 2700, 4200, cam[1] + 40, cam[0] + 60, limit * 0.85, limit * 1.035];
   return [920, 1510, 2250, 3080, limit * 0.53, limit * 0.69, limit * 0.85, limit * 1.035];
