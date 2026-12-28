@@ -695,7 +695,7 @@ export interface SceneFrame {
   rival?: RivalFrame | null;
   /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
-  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null; /** the one who lies wrecked elsewhere is driving this car: there is no wreck */ unwrecked?: boolean;
+  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null; /** the one who lies wrecked elsewhere is driving this car: there is no wreck */ unwrecked?: boolean; /** the huge van of Dust Run is one of our cars and drawn as `parked`: no stand-in is needed for it */ modelled?: boolean;
   lights: { head: boolean; brake: boolean; reverse: boolean; /** it is in front of all the others on a circuit: a taxi lights the lamp on its roof */ lead?: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;

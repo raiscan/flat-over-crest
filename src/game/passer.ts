@@ -1,4 +1,4 @@
-import type { CarId, Ground, RivalFrame, RoadData, VehicleState } from '../contracts.ts';
+import type { CarId, Ground, PropPlacement, RivalFrame, RoadData, VehicleState } from '../contracts.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { isLegend } from '../shared/dust.ts';
 import { vehicleState } from './pose.ts';
@@ -22,7 +22,7 @@ export class Passer {
   private s = 0; private d = 0; private v = 0; private across = 0; /** where the player's car was a moment ago beside the track, and how fast it moves sideways */ private his = 0; private drift = 0; private began = 0; private count = 0; private readonly tape = new Float32Array(FILM * 3);
   private readonly frame: RivalFrame = { car: this.car, id: 'dripper', livery: { primary: '', secondary: '', accent: '', number: 0, wrap: 'none' }, metal: 0, tyres: 'gravel', ringed: false, lights: { head: true, brake: false, reverse: false }, horn: false, hornKind: 'train', events: [], jumped: false, huge: 8 };
   /** `from`: the metre of the road from which on it may come; `side`: the side on which it passes, 1 right, -1 left */
-  constructor(private readonly road: RoadData, private readonly ground: Ground, private readonly from: number, private readonly side: number) { this.car.wheels.forEach(w => { w.contact = true; w.load = 20000; w.surface = road.surface[0] as 0; }); this.car.gear = 5; this.car.throttle = 1; }
+  constructor(private readonly road: RoadData, private readonly ground: Ground, private readonly from: number, private readonly side: number, look: Pick<RivalFrame, 'id' | 'livery'> | null = null) { if (look) Object.assign(this.frame, look); this.car.wheels.forEach(w => { w.contact = true; w.load = 20000; w.surface = road.surface[0] as 0; }); this.car.gear = 5; this.car.throttle = 1; }
   /** whoever drives the van itself is not overtaken by it */
   static comesFor(car: CarId): boolean { return !isLegend(car); }
 
@@ -53,4 +53,10 @@ export class Passer {
     const n = Math.floor((time - this.began) * HZ); if (this.state === 'waits' || !me || n < 0 || n >= this.count) return null; const [s, d, v] = [this.tape[n * 3]!, this.tape[n * 3 + 1]!, this.tape[n * 3 + 2]!]; this.put(this.car, s, d, v, 0, 0); for (const w of this.car.wheels) w.spin = s / VAN.wheel;
     this.frame.horn = horn(s - me.s); return this.frame;
   }
+}
+
+/** The same van on its left side in the sand, with its wheels still turning: only for the picture, once it is one of our cars. What one drives into was put down with the stage */
+export function wreck(p: PropPlacement, look: Pick<RivalFrame, 'id' | 'livery'>): RivalFrame {
+  const car = vehicleState(), h = p.yaw / 2, k = Math.SQRT1_2; car.pos = [p.x, p.y + VAN.wide - 0.3, p.z]; car.quat = [Math.sin(h) * k, Math.sin(h) * k, Math.cos(h) * k, Math.cos(h) * k]; car.rpm = 900; for (const w of car.wheels) w.contact = false;
+  return { car, ...look, metal: 0, tyres: 'gravel', ringed: false, lights: { head: true, brake: false, reverse: false }, horn: false, hornKind: 'own', events: [], jumped: false };
 }
