@@ -50,7 +50,7 @@ export function sheets(all: string[]): Sheet[] {
   return all.flatMap((f): Sheet[] => {
     if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], quality: 54, tiles: 0.36 }]; }
     if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [f.endsWith('_mat.jpg') ? { files: [f], quality: 60 } : { files: [f], quality: 54, tiles: 9 }];
-    return /^car\/.*_nrm\.jpg$/.test(f) ? [f.endsWith('/paint_nrm.jpg') ? { files: [f], quality: 92 } : { files: [f], quality: 60, tiles: 9 }] : []; // the paint mirrors: every dent in its shape would show. One that comes as WebP is not touched: its blue and its opacity may say something else
+    return /^car\/.*_nrm\.jpg$/.test(f) ? [{ files: [f], quality: f.endsWith('/paint_nrm.jpg') ? 92 : 60 }] : []; // the paint mirrors: every dent in its shape would show; cloth, rubber and plastic do not. One that comes as WebP is not touched: its blue and its opacity may say something else
   });
 }
 /**
@@ -72,6 +72,8 @@ export function alike(was: Uint8Array, is: Uint8Array, W: number): boolean {
   for (let y = row; y < was.length - row; y += row * 2) for (let i = y, end = y + row - 8; i < end; i += 8) { if (was[i + 3] < 8) continue; const a = light(was, i); n++; off += (a - light(is, i)) ** 2; grain += ((a - light(was, i + 4)) ** 2 + (a - light(was, i + row)) ** 2) / 2; }
   return !n || Math.sqrt(off / n) <= 0.3 * Math.max(3, Math.sqrt(grain / n));
 }
+/** is more than a tenth of what one sees only partly there (red, green, blue, opacity)? With fewer steps worn paint would look like a map with contour lines */
+export function fades(p: Uint8Array): boolean { let some = 0, part = 0; for (let i = 3; i < p.length; i += 4) if (p[i]) { some++; if (p[i] > 11 && p[i] < 244) part++; } return part > some / 10; }
 /** the lowest of these qualities that is good enough; the best where none is */
 async function lowest(least: number, good: (quality: number) => Promise<boolean>): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
 /** a channel at half the size */
@@ -116,9 +118,12 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
     });
   }
   if (works) for (const f of all) if (/^car\/.*\.png$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('mask', [b], async () => { const w = await run(magick('png:-', ...exact), b); return w.length < b.length ? w : new Uint8Array(0); }); if (small.length) swap(f, small); });
-  // colours inside a car were kept much better than those of the landscape
-  if (works) for (const f of all) if (/^car\/.*\.(webp|jpg)$/.test(f) && !/\/(livery_|digits|[^/]*_nrm\.)/.test(f)) jobs.push(async () => {
-    const b = read(f), small = await once('colours', [b], async () => { const w = await run(magick(f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', '-quality', '86', ...plain, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b); return w.length < b.length * 0.9 ? w : new Uint8Array(0); });
+  // Colours on and in a car: as good as their grain needs it, and never below 72, for there are dials and letters among them. What is printed on the paint is mostly air and letters: how thick it lies needs few steps, unless it is worn or fades away
+  if (works) for (const f of all) if (/^car\/.*\.(webp|jpg)$/.test(f) && !/\/(livery_mask|digits|[^/]*_nrm\.)/.test(f)) jobs.push(async () => {
+    const b = read(f), type = f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', print = f.endsWith('/livery_decals.webp'), small = await once(['colours', print], [b], async () => {
+      const raw = (p: Uint8Array, type = 'webp:-') => run(magick(type, '-depth', '8', 'rgba:-'), p), was = await raw(b, type), few = print && !fades(was);
+      const at = (q: number, ...how: string[]) => run(magick(type, '-quality', String(q), ...plain, ...how, '-define', `webp:exact=${!print}`, '-define', `webp:alpha-quality=${few ? 60 : 100}`, 'webp:-'), b), w = await at(print ? 72 : await lowest(72, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), sizeOfAny(f, b)[0]))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
+    });
     if (small.length) swap(f, small);
   });
   // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
-import { alike, carLayers, enough, fit, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+import { alike, carLayers, enough, fades, fit, fold, sheets, sizeOf } from '../../tools/lighter.ts';
 
 test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
@@ -52,4 +52,13 @@ test('only pictures of numbers are laid out, and a ground takes its second one a
   const s = sheets(['ground/mud_col.webp', 'ground/mud_nrh.jpg', 'ground/mud_ra.jpg', 'plants/tex/oak_nrm.jpg', 'plants/tex/oak_mat.jpg', 'car/x/tex/dash_col.webp', 'car/x/tex/paint_nrm.webp', 'sky/noon_base.jpg']);
   expect(s.map(q => q.files)).toEqual([['ground/mud_nrh.jpg', 'ground/mud_ra.jpg'], ['plants/tex/oak_nrm.jpg'], ['plants/tex/oak_mat.jpg']]);
   expect(sizeOf(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc0, 0, 17, 8, 1, 0, 2, 0, 3))).toEqual([512, 256]);
+});
+
+test('only the paint of a car mirrors: its relief is kept much better than that of cloth and rubber', () => {
+  expect(sheets(['car/x/tex/paint_nrm.jpg', 'car/x/tex/suit_nrm.jpg', 'car/x/tex/tyre_nrm.jpg', 'car/x/tex/paint_nrm.webp'])).toEqual([{ files: ['car/x/tex/paint_nrm.jpg'], quality: 92 }, { files: ['car/x/tex/suit_nrm.jpg'], quality: 60 }, { files: ['car/x/tex/tyre_nrm.jpg'], quality: 60 }]);
+});
+test('print that is worn or fades away keeps every step of its opacity; letters with sharp edges do not need them', () => {
+  const picture = (opacity: (i: number) => number) => Uint8Array.from({ length: 4096 }, (_, i) => i % 4 < 3 ? 90 : opacity(i >> 2));
+  expect(fades(picture(i => i % 2 ? 255 : 0))).toBe(false); expect(fades(picture(i => i % 20 ? 255 : 128))).toBe(false); expect(fades(picture(() => 0))).toBe(false);
+  expect(fades(picture(i => i % 256))).toBe(true); expect(fades(picture(i => i % 5 ? 0 : 60))).toBe(true); // a little dust here and there
 });
