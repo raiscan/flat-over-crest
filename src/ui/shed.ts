@@ -206,8 +206,9 @@ export function trickPic(id: ShedCar | Truck | 'door' | 'wink', who?: Settings['
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
     case 'daft':
-      for (const [x, y] of [[-8, 9], [10, -3]] as const) pic.append(s('g', { transform: `translate(${x} ${y})` }, pen('M17 45q-3-20 13-20t13 20Z', x < 0 ? white : yellow, dark, 2.5), pen('M42 31l8-7', 'none', x < 0 ? white : yellow, 5), pen('M19 29q11-17 22 0', 'none', white, 3), dot(30, 23, 2.6, red)));
-      pic.append(pen('M47 21q5-4 1-8M58 9q4-3 1-6', 'none', '#84ceff', 3)); break;
+      for (const [x, k, c] of [[43, -.8, white], [21, .8, yellow]] as const) pic.append(s('g', { transform: `translate(${x} 18) scale(${k} .8)` },
+        pen('M42 33l7-7', 'none', c, 6), pen('M17 45q-3-20 13-20t13 20Z', c, c, 2.5), pen('M19 27q11-19 22 0', 'none', c, 3), dot(30, 23, 3.4, red)));
+      pic.append(pen('M4 30q-3-4 1-7t1-7M60 30q3-4-1-7t-1-7', 'none', '#84ceff', 3)); break;
     case 'sidekick':
       pic.append(pen('M22 12h20l-5 18 15 6q5 2 5 8H38L20 39Z', white, white, 2), pen('M22 18h16m-6 8h7m-8 5h7m-8 5h5', 'none', dark, 3),
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
