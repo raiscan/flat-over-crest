@@ -52,6 +52,7 @@ test('another stage overtakes: the first is given up, what both need is not fetc
   files.overtake(['sky/b.jpg', 'sky/c.jpg']); check(await only).toBe('Overtaken'); check(await both).toBe('Overtaken'); await rest(); check(asked()).toEqual(['sky/a.jpg', 'sky/b.jpg', 'sky/c.jpg'].slice(1));
   const b = files.fetchBytes('sky/b.jpg'); find('sky/b.jpg').answer('b'); check(text(await b)).toBe('b'); check(calls.filter(c => c.path === 'sky/b.jpg').length).toBe(1);
   const c = files.fetchBytes('sky/c.jpg'); find('sky/c.jpg').answer('c'); await c;
+  calls = []; const car = ['car/x/model.txt', 'onesies/0.txt'].map(f => files.fetchBytes(f)); await rest(); files.overtake([]); for (const f of asked()) find(f).answer('on'); check((await Promise.all(car)).map(text)).toEqual(['on', 'on']); // the co-driver on somebody's shoulders comes with the car
 });
 
 test('given up between two tries: the old try does not come back and does not harm the new one', async () => {

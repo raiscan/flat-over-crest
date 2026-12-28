@@ -59,5 +59,5 @@ export function unpackShapes(data: Uint8Array): Node[][] {
     return only(p, stay.subarray(0, m), index);
   };
   for (let from = count; count < end; from = count) { all.push(all[all.length - 1].map(node => ({ ...node, parts: node.parts.flatMap(p => { let n = 0, shift = 0, b: number; do { b = data[count++]; n |= (b & 127) << shift; shift += 7; } while (b > 127); return n ? [read(p, n)] : []; }) }))); if (count === from) throw damaged(); }
-  return all;
+  if (skew > data.length) throw damaged(); return all;
 }

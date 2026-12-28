@@ -89,7 +89,7 @@ async function bring(url: string, rank: number, stop: AbortSignal): Promise<Arra
 export const RANK = { now: 0, soon: 1, stage: 2, later: 3 } as const;
 /** So many files of a rank may be under way: enough to fill the line, few enough to be overtaken soon. While something of `now` is under way nothing else sets off: it would only take a share of the line. */
 const MOST = [12, 6, 8, 2];
-const rankOf = (path: string): number => /^(car|ui)\//.test(path) ? RANK.now : path.startsWith('audio/') ? RANK.soon : RANK.stage;
+const rankOf = (path: string): number => /^(car|onesies|ui)\//.test(path) ? RANK.now : path.startsWith('audio/') ? RANK.soon : RANK.stage;
 /** the reason why a file never came: another stage was chosen */
 export class Overtaken extends Error { constructor(path: string) { super(`${path} is no longer needed`); } }
 /** how often another stage was chosen */ let turns = 0;

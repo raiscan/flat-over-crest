@@ -19,7 +19,7 @@ test('what 7-Zip has packed comes out byte for byte, wherever it lies in memory'
   expect(sizesOf(z)).toEqual({ size: want.length, end: z.length }); expect(Buffer.compare(unlzma(z), want)).toBe(0); expect(Buffer.compare(unlzma(moved.subarray(5)), want)).toBe(0);
 });
 test('pieces that could not be packed are taken as they are, and rubbish is refused', () => {
-  expect([...unlzma(Uint8Array.of(1, 0, 2, 7, 8, 9, 2, 0, 0, 5, 0))]).toEqual([7, 8, 9, 5]); expect(unlzma(Uint8Array.of(0)).length).toBe(0); expect(() => unlzma(Uint8Array.of(9, 1, 1, 1))).toThrow();
+  expect([...unlzma(Uint8Array.of(1, 0, 2, 7, 8, 9, 2, 0, 0, 5, 0))]).toEqual([7, 8, 9, 5]); expect(unlzma(Uint8Array.of(0)).length).toBe(0); expect(() => unlzma(Uint8Array.of(9, 1, 1, 1))).toThrow(); expect(() => unlzma(Uint8Array.of(1, 0, 2, 7, 8, 9))).toThrow('LZMA2'); // cut short
 });
 test('the tables of a pack as the build squeezes them are the same text in the game', async () => {
   const plain = plainOf({ a: readFileSync('assets/plants/plants.json', 'utf8'), b: Uint8Array.of(1, 2), c: 'café' }), z = await lightText(plain);

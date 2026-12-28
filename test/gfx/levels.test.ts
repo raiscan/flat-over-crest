@@ -32,7 +32,7 @@ describe('smaller shapes in the words of the full one', () => {
   });
   test('one that came damaged is refused, not read for ever', () => {
     const door = () => packNodes([node('door', sheet(9))]), full = unpackNodes(door()), l = levels(); l.add(full, [full[0].parts[0].index.slice(0, 60)]); const whole = l.behind(door()), head = 8 + new DataView(whole.buffer).getUint32(4, true);
-    expect(unpackShapes(whole).length).toBe(2); expect(() => unpackShapes(whole.slice(0, head + 20))).toThrow('damaged');
+    expect(unpackShapes(whole).length).toBe(2); for (const short of [head + 20, whole.length - 1]) expect(() => unpackShapes(whole.slice(0, short))).toThrow('damaged'); expect(() => unpackNodes(door().slice(0, -1))).toThrow('damaged');
     for (let k = 0; k < 4; k++) { const wrong = whole.slice(); new DataView(wrong.buffer).setUint32(head + k * 4, 4e9, true); expect(() => unpackShapes(wrong)).toThrow('damaged'); }
   });
   test('a part may stay away, a whole node too, and it keeps its place so that nobody loses his parent', () => {

@@ -217,6 +217,7 @@ export function unpackNodes(data: Uint8Array): Node[] {
   const size = new DataView(data.buffer, data.byteOffset, data.length).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + size))) as Head, count = (f: (p: Head['parts'][0]) => unknown) => sum(head.parts.map(p => f(p) ? p.v : 0)), V = count(() => 1), U = count(p => p.uv), C = count(p => p.c), top = (1 << head.bits) - 2;
   let tri = 4 + size; const slack = tri + sum(head.parts.map(p => p.i)) / 3;
   const [places, directions] = head.own ?? [V, V], P = slack + head.loose, N = P + places * 6, T = N + directions * 4, K = T + U * 4;
+  if (K + C * 4 + (head.turns ?? 0) > data.length) throw new Error('a shape came damaged');
   // Put the origin back before sharing places across parts. Only the low 16 bits matter when the next part subtracts its origin.
   const earlier = head.own ? new Uint16Array(V * 5) : null;
   // Keep the original shade numbers for the next borrower, even when they expand to different bytes on screen.
