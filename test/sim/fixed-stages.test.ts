@@ -19,9 +19,9 @@ for (const spec of MEASURED) {
     for (const k of ['gold', 'silver', 'bronze'] as const) expect(known[k], `${k}: the table is out of date, run bun tools/medals.ts`).toBeCloseTo(medals[k], 1);
     // the cars' own medals: another two on every stage, in both settings
     const at = MEASURED.indexOf(spec);
-    // and one of the motorbikes. The table allows for the horn of those from the shed
+    // and one of the motorbikes. The table allows for the horn of those from the shed: the mildest is worth 1.6 per cent
     { const id = MOTORBIKES[at%MOTORBIKES.length]!, gold = medalTimes(stage.road.length, careful, good, bikeTime(stage, ground, id, tuningFor(id, TEAM, false))).gold, less = CAR_PACE.off[id]![at]!/1000+1;
-      expect(less*known.gold/gold, `${id}: the table is out of date, run bun tools/medals.ts --bikes`).toBeWithin(...(inShed(id) ? [.88, .98] : [.9985, 1.0015]) as [number, number]); }
+      expect(less*known.gold/gold, `${id}: the table is out of date, run bun tools/medals.ts --bikes`).toBeWithin(...(inShed(id) ? [.88, .99] : [.9985, 1.0015]) as [number, number]); }
     for (const id of [RALLY_CARS[at%RALLY_CARS.length]!, RALLY_CARS[(at+9)%RALLY_CARS.length]!]) for (const set of ['off', 'on'] as const) {
       const gold = medalTimes(stage.road.length, careful, good, referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, set==='on'))).gold;
       expect(CAR_PACE[set][id]?.[at], `${id}, ${set}: the table is out of date, run bun tools/medals.ts`).toBeWithin((gold/known.gold-1)*1000-1.5, (gold/known.gold-1)*1000+1.5);

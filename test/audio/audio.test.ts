@@ -132,7 +132,7 @@ describe('co-driver', () => {
 
 describe('horns', () => {
   test('every car has its own horn, and none is louder than the others', () => {
-    const sounds = new Set(ALL_CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join()));
+    const sounds = new Set(ALL_CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join() || HORNS[car].kettle?.join())); // two of them whistle, each at its own pitch
     expect(sounds.size).toBe(ALL_CARS.length);
     for (const car of ALL_CARS) {
       const spec = HORNS[car];
