@@ -1,3 +1,4 @@
+import { TWIN, type Dressed } from '../../src/shared/dressed.ts';
 import { expect, test } from 'bun:test';
 import { ALL_CARS, BIKES, CARS, CAR_SPEC, CO_DRIVERS, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CAR_FLOATS, interpolateCar, packCar, unpackCar, vehicleState } from '../../src/game/pose.ts';
@@ -16,7 +17,7 @@ test('motorbikes count, everything else in the shed is for fun, and a ghost will
   // The place in the list is written into every ghost. New ones go to the end.
   expect(MOTORBIKES.slice(0, 17)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee']);
   for (const id of ALL_CARS) expect([id, motorbike(id), forFun(id)]).toEqual([id, id in FRAME || id === 'sidekick', inShed(id) && !motorbike(id)]);
-  expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback']);
+  expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback', ...Object.keys(TWIN) as Dressed[]]);
 });
 
 test('the motorbikes of the garage stand right behind the cars one can buy, slowest first, and no career or championship has them', () => {
@@ -35,7 +36,7 @@ test('no career, no championship and no shop has ever heard of the shed', () => 
   for (const id of ALL_CARS) expect(inShed(id), id).toBe((SHED as readonly CarId[]).includes(id));
   for (const id of SHED) {
     for (const list of [CARS, RALLY_CARS, CROSS_CARS, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list, id).not.toContain(id);
-    expect([PRICE.has(`car:${id}`), WON.has(`car:${id}`), PRICE.has(`engine:${id}:1`)], id).toEqual([false, false, false]);
+    expect([PRICE.has(`car:${id}`), WON.has(`car:${id}`), PRICE.has(`engine:${id}:1`)], id).toEqual([false, id in TWIN /* a truck, dressed up or not, comes with its race */, false]);
     expect([mayEnter(id), RWC.may(id, true), RXWC.may(id, true)], id).toEqual([false, false, false]);
     expect(CLASS[id], id).toBe(9); for (const set of [CAR_PACE.off, CAR_PACE.on]) expect(set[id]?.length, id).toBe(forFun(id) ? undefined : MEASURED.length);
     for (const spec of [...STAGES, ...TRACKS]) expect(mayRace(id, spec, { rwc: false, rxwc: false }) && mayRace(id, spec, doors), `${id} ${spec.id}`).toBe(true);

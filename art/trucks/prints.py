@@ -1,4 +1,4 @@
-"""Everything that is printed on the Leek, the Grandad, the Millepiedi and the Kitchen Sink: the livery in the player's three colours, the lettering, two dials, a number plate. `python3 prints.py leek`; called by the truck's own script. Where a side of the truck lies on the sheet, and how large, stands in sheets.json. (The Daft has print.py.)"""
+"""Everything that is printed on the four ordinary trucks, and on the same four in fancy dress: the livery in the player's three colours, the lettering, two dials, a number plate. `python3 prints.py leek`; called by the truck's own script. Where a side of the truck lies on the sheet, and how large, stands in sheets.json. (The Daft has print.py.)"""
 import json, math, shutil, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -125,6 +125,102 @@ def kitchensink():
     at = side('B'); word(at(-.72, 3.22), 'NORRBO', .13, blue, HEAVY, .80); word(at(.72, 3.22), 'SERVICE', .13, blue, HEAVY, .80); word(at(.72, 3.04), 'TYRES, TOOLS, TOWING', .045, blue, BOLD, .80)
     number('roof', side('T')(0, 1.96), .84, .56, cream, blue)
     save('NORRBO', (30, 12, 19, 23), 'S I N K  1', 'WIPER  LAMPS  HEAT  WINCH  AIR', 'NORRBO')
+
+
+def marketday():
+    cream, red, ink, pale = (250, 246, 232, 255), (200, 56, 34, 255), (28, 62, 34, 255), (120, 164, 74, 255)
+    def drawn(o, k, tip):
+        """a leek lying down, its leaves blown back; k dots long"""
+        X, Y = o; s = tip
+        for i, (dy, long) in enumerate(((-.17, .92), (.16, .88), (-.09, 1), (.09, .98), (0, 1.03))): d.polygon([(X + s * .42 * k, Y + dy * .15 * k), (X + s * .72 * k, Y + (dy * .9 - .04) * k), (X + s * long * k, Y + dy * 1.35 * k), (X + s * .70 * k, Y + (dy * .9 + .05) * k), (X + s * .42 * k, Y + (dy * .15 + .05) * k)], fill=((66, 122, 58, 255), (84, 142, 66, 255))[i % 2])
+        a, b = sorted((X + s * .06 * k, X + s * .48 * k)); d.rounded_rectangle((a, Y - .055 * k, b, Y + .065 * k), radius=.05 * k, fill=cream, outline=pale, width=max(2, round(.008 * k)))
+        for i in range(4): d.line([(X + s * .07 * k, Y + (i - 1.5) * .02 * k), (X - s * .03 * k, Y + (i - 1.5) * .045 * k)], fill=pale, width=max(2, round(.008 * k)))
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name); patch(m, at, .8, 2.75, 1.0, 1.735, secondary); patch(m, at, .8, 2.75, 1.735, 1.77, accent)
+        number('door' + name, at(1.76, 1.885), .44, .28, cream, ink)
+    for name in ('F', 'B'):
+        at = side(name); patch(m, at, -1.1, 1.1, 1.0, 1.735, secondary); patch(m, at, -1.1, 1.1, 1.735, 1.77, accent)
+    at = side('F'); word(at(0, 1.905), 'KITAMI', .075, cream, BLACK, gap=1); word(at(0, 2.80), 'LEEK', .075, cream, BLACK, gap=2)
+    number('roof', side('T')(1.72, 0), .74, .56, cream, ink, -math.pi / 2)
+    for name, a0 in (('awningR', -2.72), ('awningL', -2.72)):                    # stripes from the ridge to the lip, a scallop wide
+        at = side(name)
+        for i in range(13): patch(m, at, a0 + i * 3.56 / 13, a0 + (i + 1) * 3.56 / 13, -.02, 1.70, secondary if i % 2 else accent)
+    for name in ('gableF', 'gableB'): patch(m, side(name), -1.4, 1.4, 2.8, 3.46, secondary)
+    at = side('gableF'); word(at(0, 3.13), 'FRESH LEEKS', .17, ink, wide=1.25); drawn(at(.62, 2.975), .42 * M, 1); drawn(at(-.62, 2.975), .42 * M, -1); word(at(0, 2.965), 'EVERY DAY', .06, red, BOLD)
+    at = side('gableB'); word(at(0, 3.12), 'THANK YOU', .15, ink, wide=1.2); word(at(0, 2.96), 'MIND THE CARROTS', .065, red, BOLD)
+    m.rectangle((.975 * N, .975 * N, N, N), fill=secondary)                       # the peak over the pane
+    def prices(p):
+        for i, (what, much) in enumerate((('LEEKS', '3'), ('CARROTS', '1'), ('CABBAGE', '2'), ('TOMATOES', '4'), ('TURNIPS', '2'), ('POTATOES', '1'))):
+            x, y = 12 + i % 3 * 250, 724 + i // 3 * 142; p.rectangle((x, y, x + 238, y + 130), fill='#f4efdf'); p.text((x + 119, y + 34), what, font=clocks.font(BLACK, 46), fill='#23452a', anchor='mm'); p.text((x + 119, y + 90), much, font=clocks.font(HEAVY, 78), fill='#c2391f', anchor='mm')
+    save('KITAMI', (35, 14, 24, 28), 'L E E K  1', 'WIPER  FAN  LAMPS  HEAT  RADIO', 'KITAMI', prices)
+
+
+def greatgrandad():
+    cream, gold, ink = (240, 230, 204, 255), (214, 178, 104, 255), (58, 24, 20, 255); spots()
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name); patch(m, at, -.4, 1.14, 2.025, 2.095, secondary); number('door' + name, at(.42, 1.66), .46, .32, cream, ink)
+        way = [at(1.13 + i * .08, 1.725 - .02 * (1.13 + i * .08) - .10 * max(0, (i - 12) / 8) ** 2) for i in range(21)]; d.line(way, fill=gold, width=round(.012 * M), joint='curve'); word(at(2.42, 1.76), 'WADE', .06, gold, BLACK, gap=1)
+    patch(m, side('F'), -1.1, 1.1, 2.025, 2.095, secondary)
+    at = side('T'); d.line([at(1.14, 0), at(2.86, 0)], fill=(40, 16, 14, 170), width=round(.008 * M)); number('bonnet', at(1.62, 0), .56, .42, cream, ink, -math.pi / 2)
+    # canvas and tweed: his own picture, for neither of them shines
+    k = .266 * 1024; im = cloth((206, 194, 160)); p = ImageDraw.Draw(im); at = lambda y, z: (10 + (y + 3.20) * k, .655 * 1024 - (z - 1.58) * k)
+    for y in (-3.02, -2.26, -1.10, -.58): a, b = at(y, 1.5), at(y, 4.03); p.line([a, b], fill=(172, 160, 126), width=2)                    # the seams
+    for text, high, z, name in (('STILL GOING', .235, 2.43, HEAVY), ('SINCE 1954', .10, 2.16, BOLD)): p.text(at(-1.76, z), text, font=clocks.font(name, high * k / .70), fill=(122, 58, 46), anchor='mm')
+    for y, z, w, h, col, turn in ((-2.86, 2.02, .32, .24, (138, 122, 92), 9), (-.70, 2.58, .26, .26, (120, 134, 128), -12), (-1.95, 3.45, .42, .30, (150, 96, 74), 6)):       # mended
+        q = Image.new('RGBA', (120, 120)); e = ImageDraw.Draw(q); a, b = w * k / 2, h * k / 2; e.rectangle((60 - a, 60 - b, 60 + a, 60 + b), fill=(*col, 255)); e.rectangle((60 - a + 4, 60 - b + 4, 60 + a - 4, 60 + b - 4), outline=(240, 234, 214, 255), width=1)
+        for i in range(-30, 31, 2): e.line([(60 + i * 3, 0), (60 + i * 3 + 2, 120)], fill=(0, 0, 0, 0) if abs(i * 3) > a else (*[c - 8 for c in col], 90))
+        q = q.rotate(turn, Image.BICUBIC); X, Y = at(y, z); im.paste(q, (round(X - 60), round(Y - 60)), q)
+    from PIL import ImageFilter
+    p.rectangle((0, 676, 1024, 1024), fill=(104, 93, 70)); dots = p; import random; rnd = random.Random(1954)
+    for y in range(676, 1024, 6):                                                # herringbone, then the check over it
+        for x in range(0, 720, 3): v = rnd.randint(-10, 10) + (12 if ((x // 3 + (y // 6 if (x // 18) % 2 else -(y // 6))) % 4) < 2 else -10); dots.line([(x, y), (x + (3 if (x // 18) % 2 else -3), y + 5)], fill=(104 + v, 93 + v, 70 + v), width=2)
+    for i in range(14): x = 10 + i * .20 * k; p.line([(x, 676), (x, 1024)], fill=(160, 148, 112), width=4); p.line([(x + 9, 676), (x + 9, 1024)], fill=(92, 58, 44), width=2)
+    for i in range(7): y = 681 + i * .20 * k + .10 * k; p.line([(0, y), (720, y)], fill=(160, 148, 112), width=4); p.line([(0, y + 9), (720, y + 9)], fill=(92, 58, 44), width=2)
+    im.save(here / 'cloth_col.webp', quality=86, method=6)
+    save('WADE', (30, 12, 20, 24), 'O L D  5 4', 'WIPER  LAMPS  HEAT  WIRELESS  TEA', 'WADE')
+
+
+def centopiedi():
+    cream, ink = (246, 243, 226, 255), (32, 46, 18, 255); spots(); cut = [1.36 - .15 + i * (-3.42 - 1.36) / 6 for i in range(7)]; low = lambda y: 1.62 - .10 * max(0, y - 2.45)
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name); m.polygon([at(1.26, 1.62), at(2.45, 1.62), at(3.1, low(3.1)), at(3.1, 1.0), at(1.26, 1.0)], fill=secondary); number('door' + name, at(1.98, 1.785), .42, .25, cream, ink)
+        for i in range(6):
+            y = (cut[i] + cut[i + 1]) / 2
+            if i % 2: patch(m, at, cut[i + 1], cut[i], 1.0, 2.9, secondary)
+            a, b = at(y, 2.12); r = .150 * M; m.ellipse((a - r, b - r, a + r, b + r), fill=accent)
+        word(at(cut[2] / 2 + cut[1] / 2, 1.72), 'BRENTA', .085, cream, BLACK, wide=.56); word(at(cut[3] / 2 + cut[2] / 2, 1.72), 'CENTOPIEDI', .085, ink, BLACK, wide=.56)
+    at = side('T')
+    for i in (1, 3, 5): patch(m, at, cut[i + 1], cut[i], -1.3, 1.3, secondary)
+    for i in range(6):
+        for x in (-.62, .62): a, b = at((cut[i] + cut[i + 1]) / 2, x); r = .13 * M; m.ellipse((a - r, b - r, a + r, b + r), fill=accent)
+    number('roof', at(1.78, 0), .66, .50, cream, ink, -math.pi / 2)
+    at = side('F'); patch(m, at, -1.3, 1.3, .9, 1.575, secondary); word(at(0, 1.80), 'BRENTA', .085, ink, BLACK, gap=1)
+    save('BRENTA', (30, 12, 20, 25), 'C E N T O  6', 'WIPER  FAN  LAMPS  HEAT  FEEL', 'BRENTA')
+
+
+def soupkitchen():
+    cream, blue, gold = (250, 246, 234, 255), (30, 72, 98, 255), (230, 176, 32, 255); spots()
+    for name in ('R', 'L', 'F', 'B'):
+        at = side(name); a, b = (-3.12, 2.92) if name in 'RL' else (-1.27, 1.27); patch(m, at, a, b, 1.05, 1.42, secondary); patch(m, at, a, b, 1.42, 1.455, accent)
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name); number('door' + name, at(2.10, 1.885), .50, .34, cream, blue)
+        for y in ((-2.58, -.94, -.32, .30) if s > 0 else (-.94, -.32, .30)): card(d, at, y - .28, y + .28, 1.485, 1.955, .02, outline=line, width=round(.009 * M))
+        word(at(-1.02, 3.375), 'THE KITCHEN SINK' if s > 0 else 'EVERYTHING BUT', .185, blue, HEAVY, 3.5)
+    word(side('F')(0, 3.34), 'NORRBO SERVICE', .20, blue, HEAVY, 2.0); word(side('F')(0, 2.075), 'NORRBO', .06, blue, BLACK, gap=1)
+    at = side('B')
+    for x, text in ((-.70, 'KITCHEN'), (.70, 'SINK')): word(at(x, 3.10), text, .16, blue, HEAVY, .86)
+    number('roof', side('T')(0, 2.0), .84, .64, cream, blue)
+    # tiles as wide as the picture: thirteen to a row, eight rows; under them the board
+    im = Image.new('RGB', (1024, 1024), (128, 126, 120)); p = ImageDraw.Draw(im); w = 1024 / 13; import random; rnd = random.Random(1985)
+    for i in range(13):
+        for j in range(8):
+            v = rnd.randint(-9, 5); c = (43 + v, 106 + v, 140 + v) if (i * 5 + j * 3) % 11 == 0 else (236 + v, 234 + v, 224 + v); x, y = i * w, j * w; p.rounded_rectangle((x + 2, y + 2, x + w - 2, y + w - 2), radius=5, fill=c); p.line([(x + 8, y + 7), (x + w - 14, y + 7)], fill=tuple(min(255, q + 14) for q in c), width=2)
+            if (i * 5 + j * 3) % 11 == 0: a, b = x + w / 2, y + w / 2; p.polygon([(a, b - 22), (a + 8, b - 8), (a + 22, b), (a + 8, b + 8), (a, b + 22), (a - 8, b + 8), (a - 22, b), (a - 8, b - 8)], outline=(236, 234, 224), width=3)
+    p.rectangle((0, 650, 1024, 1024), fill=(36, 44, 42))
+    for text, y, high, col in (('TODAY', 712, 34, (232, 200, 90)), ('SOUP', 775, 56, (240, 240, 232)), ('TOMORROW', 860, 34, (232, 200, 90)), ('SOUP', 925, 56, (240, 240, 232))): p.text((246, y), text, font=clocks.font('FiraSans-HeavyItalic', high), fill=col, anchor='mm')
+    im.save(here / 'kitchen_col.webp', quality=88, method=6)
+    save('NORRBO', (30, 12, 19, 23), 'S O U P  2', 'WIPER  LAMPS  HEAT  OVEN  KETTLE', 'NORRBO')
+
 
 
 globals()[ID]()

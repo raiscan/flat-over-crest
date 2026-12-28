@@ -222,6 +222,16 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
       pic.append(pen('M10 6h44q4 0 4 4v44q0 4-4 4H10q-4 0-4-4V10q0-4 4-4Z', white, white, 2), pen('M12 14h14', 'none', dark, 4), dot(47, 14, 4.500, '#3f7fb0'), dot(32, 37, 17, '#bcd3de', dark), pen('M32 24q3 9 12 19-9 3-12 3t-12-3q9-10 12-19Z', '#3f7fb0', '#3f7fb0', 3), dot(32, 38, 3, yellow), pen('M19 50q-7 5-4 11', 'none', red, 6)); break;
     case 'kettle':
       pic.append(pen('M17 56q-6-22 7-31h16q13 9 7 31Z', '#c4662c', '#c4662c', 3), pen('M46 44q9-2 9-16l5-4', 'none', '#c4662c', 6), pen('M18 27Q32 2 46 27', 'none', white, 4), pen('M21 25h22', 'none', yellow, 4), dot(32, 20, 3.500, yellow), pen('M20 40h24', 'none', yellow, 3), pen('M57 17q-4-4 0-8m-9 6q-4-4 0-8', 'none', white, 2.8)); break;
+    case 'dafter':
+      pic.append(pen('M10 47h42q-3-20-24-20H16', 'none', white, 5), pen('M8 48h45l-3-9H15Z', '#84ceff', '#84ceff', 2), pen('M20 18q-5-4 0-8m13 6q-5-4 0-9m13 11q5-4 0-8', 'none', white, 3), pen('M14 56h32', 'none', yellow, 3)); break;
+    case 'marketday':
+      pic.append(...[-24, 0, 24].map(a => s('g', { transform: `rotate(${a} 32 60)` }, pen('M32 57V34', 'none', white, 7), pen('M32 34V25', 'none', '#b9d77a', 7), pen('M32 27 24 6M32 27V4M32 27l8-21', 'none', '#5fae4e', 4)))); break;
+    case 'greatgrandad':
+      pic.append(pen('M9 34q3-21 24-21 19 0 22 19l-4 3Z', '#b9a16a', '#b9a16a', 2), pen('M12 33q14-7 34 0 9 1 14 8-23-6-48-8Z', '#8a744a', '#8a744a', 2), pen('M32 13v19M20 17l4 15M45 17l-3 15', 'none', dark, 2), dot(32, 12, 3), pen('M14 52q9 7 18 0 9 7 18 0', 'none', white, 5)); break;
+    case 'centopiedi':
+      pic.append(...[0, 1, 2, 3].map(i => dot(12 + i * 13, 38 - [0, 9, 9, 0][i]!, 8.5, i % 2 ? '#5fae4e' : '#b9d77a')), pen('M9 48v8m13-17v8m13-8v8m13 1v8', 'none', white, 3), pen('M52 30q1-12 8-15M48 30q-2-13 4-18', 'none', white, 2.5), dot(54, 36, 2, dark)); break;
+    case 'soupkitchen':
+      pic.append(pen('M10 30h36v14q0 11-11 11H21q-11 0-11-11Z', red, red, 2), pen('M7 29h42', 'none', white, 4), pen('M46 34h13', 'none', white, 5), pen('M20 22q-5-5 0-10m9 10q-5-5 0-10m9 10q-5-5 0-10', 'none', white, 3)); break;
     case 'sidekick':
       pic.append(pen('M22 12h20l-5 18 15 6q5 2 5 8H38L20 39Z', white, white, 2), pen('M22 18h16m-6 8h7m-8 5h7m-8 5h5', 'none', dark, 3),
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
@@ -270,7 +280,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink', dafter: 'hiss', marketday: 'leek', greatgrandad: 'ahem', centopiedi: 'wave', soupkitchen: 'soup' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -285,6 +295,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'kettle': return 'Finish a road in the rain. Something has to fill it up.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
+    case 'dafter': case 'marketday': case 'greatgrandad': case 'centopiedi': case 'soupkitchen': return 'Comes with the trucks of Dust Run.';
   }
 }
 

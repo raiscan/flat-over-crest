@@ -102,6 +102,25 @@ The computer drove all of them over the 29 roads and circuits and the first thre
 
 None of the four falls over on a flat road, whatever is done with the wheel, at any speed and with any level of help. The Daft does when the wheel is held right over for long, one way and then the other: from 100 km/h without help, from 60 with some of it, never with full help.
 
+## In fancy dress
+
+```
+bun art/trucks/dressed/marketday.ts                # greatgrandad, centopiedi, soupkitchen
+bun art/trucks/daft.ts --dressed                   # the Dafter
+```
+
+| In the garage | In the shed | Its trick, on the button of the horn |
+|---|---|---|
+| Daft | **Plinth Dafter** (`dafter`) | Two irons on its roof let off steam |
+| Leek | **Kitami Market Day** (`marketday`) | Six bunches of leeks fly to the crowd, three to a side |
+| Grandad | **Wade Great-Grandad** (`greatgrandad`) | He tips his cap |
+| Millepiedi | **Brenta Centopiedi** (`centopiedi`) | A ripple runs from its head to its tail |
+| Kitchen Sink | **Norrbo Soup Kitchen** (`soupkitchen`) | All pans clang together |
+
+They are the clay as it was meant, with cabs and backs of their own on the same axles, frame and wheels. `TWIN` in `src/shared/dressed.ts` says whose brother each is: figures (`src/sim/trucks.ts`) and engine (`src/audio/trucks.ts`) exist once for both, so they drive alike to the last digit. **A trick pushes nothing**, not even the Dafter; it is only for the eye and the ear (`src/sim/shed/trucks.ts`, `src/gfx/shed/trucks.ts`).
+
+Whoever owns a truck in the garage owns its brother in the shed (`owns` in `src/game/purse.ts`); a cheat opens the shed's one alone. The Dafter is also the van that comes past in the desert and lies there later (`LEGEND` in `src/shared/dust.ts`). The shed is drawn half as large again round a truck (`roomFor` in `src/shared/shed.ts`), for its beams hang at four metres.
+
 ## The Daft in the game
 
 ```
