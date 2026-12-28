@@ -13,6 +13,9 @@ function box(n: Node, material?: string) { const lo = [9, 9, 9], hi = [-9, -9, -
 const SIDE = ['biscuit', 'flatpack', 'turnip', 'ladybird', 'cabbage', 'moonster'] as const;
 
 describe('the seat beside the driver', () => {
+  test('every car carries somebody who calls the corners, but for the two that have them on the radio', async () => {
+    for (const id of ALL_CARS) for (const level of LEVELS) expect([id, level, !!get(await nodesOf(id, level), 'crew_codriver')]).toEqual([id, level, !CAR_SPEC[id].radio]);
+  });
   test('only a seat that can be taken out is a part of its own, and no car has more parts than there is room for', async () => {
     for (const id of ALL_CARS) { const nodes = await nodesOf(id); expect([id, !!get(nodes, 'seat_codriver')]).toEqual([id, id === 'gale' || (SIDE as readonly string[]).includes(id)]); expect(nodes.filter(n => n.parts.length).length).toBeLessThanOrEqual(57); }
   });
