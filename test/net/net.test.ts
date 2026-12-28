@@ -130,6 +130,16 @@ describe('over a real line', () => {
     for (const bad of ['/../package.json', '/%2e%2e/package.json', '/..%2fpackage.json', '/nothing.js']) expect((await fetch(`http://${base}${bad}`)).status).toBe(404);
     expect((await fetch(`http://${base}/table`, { headers: { origin: 'http://elsewhere.example' } })).status).toBe(403);
   });
+  test('only the missing engine recordings come from the asset folder', async () => {
+    const page = await (await fetch(`http://${base}/`)).text(); expect(page).toContain('name="foc-recordings"');
+    const bank = 'assets/audio/engine-vesper.mp3', url = `http://${base}/${bank}`;
+    const got = await fetch(url); expect(got.headers.get('content-type')).toBe('audio/mpeg');
+    expect(await got.arrayBuffer()).toEqual(await Bun.file(bank).arrayBuffer());
+    expect((await fetch(url, { headers: { 'if-none-match': got.headers.get('etag')! } })).status).toBe(304);
+    for (const f of ['menu.mp3', 'engine-other.mp3', 'voices/rory/voice-common.mp3']) expect((await fetch(`http://${base}/assets/audio/${f}`)).status).toBe(404);
+    mkdirSync(join(dir, 'assets/audio'), { recursive: true }); writeFileSync(join(dir, bank), 'already here');
+    expect(await (await fetch(url)).text()).toBe('already here');
+  });
   test('a window of its own has no table, and its page can quit', async () => {
     const alone = serve({ port: 0, dir, hostname: '127.0.0.1', own: true }), at = `http://127.0.0.1:${alone.server.port}`, page = await (await fetch(at)).text(); expect(page).toContain('name="foc-window"'); expect(page).not.toContain('foc-table'); expect((await fetch(at + '/table')).status).toBe(404); alone.stop();
     const home = mkdtempSync(join(tmpdir(), 'foc-home-')); expect(keep(home, true)).toBe(join(home, 'Saved Games', 'Flat Over Crest')); expect(keep(home, false)).not.toContain('snap'); mkdirSync(join(home, 'snap/firefox/common'), { recursive: true }); expect(keep(home, false)).toBe(join(home, 'snap/firefox/common/flat-over-crest')); rmSync(home, { recursive: true });
