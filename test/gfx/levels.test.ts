@@ -42,10 +42,14 @@ for (const id of ['tarn', 'errand']) test(`${id}: no part has more triangles tha
   const packed = packNodes(read(id + '/car'), i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95), full = unpackNodes(packed), may = [budget(read(id + '/car_lod1')), budget(read(id + '/car_lod2'))], { shapes, behind } = choose(full, may), t0 = performance.now(), back = unpackShapes(behind(packed)), ms = performance.now() - t0;
   expect(back).toEqual([full, ...shapes]); expect(ms).toBeLessThan(400); expect(behind(packed).length - packed.length).toBeLessThan(packed.length * 0.12);
   shapes.forEach((nodes, k) => { for (const n of nodes) {
-    const got = n.parts.reduce((a, p) => a + p.index.length / 3, 0), most = may[k].get(plain(n.name)) ?? 0; expect(`${k + 1} ${n.name} ${got <= most}`).toBe(`${k + 1} ${n.name} true`); if (most) expect(got).toBeGreaterThan(most * 0.5);
+    const got = n.parts.reduce((a, p) => a + p.index.length / 3, 0), most = [...may[k]].reduce((a, [who, m]) => who.split(' ')[0] === plain(n.name) ? a + m : a, 0); expect(`${k + 1} ${n.name} ${got <= most}`).toBe(`${k + 1} ${n.name} true`); if (most) expect(got).toBeGreaterThan(most * 0.5);
     // how far the tyre reaches in 24 directions: with eight sides it would lose 25 mm in some of them
     if (!/^wheel_/.test(n.name)) continue; const reach = (list: Node[]) => Array.from({ length: 24 }, (_, i) => { const y = Math.sin(i / 12 * Math.PI), z = Math.cos(i / 12 * Math.PI); let far = 0; for (const p of list.find(m => m.name === n.name)!.parts) if (p.material === 'tyre') for (const v of p.index) far = Math.max(far, p.position[v * 3 + 1] * y + p.position[v * 3 + 2] * z); return far; });
     // the smallest shape is seen from 48 m, there a point of a 4K screen is 25 mm
     const was = reach(full); reach(nodes).forEach((x, i) => expect(was[i] - x).toBeLessThan(k ? 0.025 : 0.006));
   } });
+});
+test('a lamp never goes out, however far away its car is', () => {
+  const was = [1, 2].map(k => read(`vesper/car_lod${k}`)), { shapes } = choose(unpackNodes(packNodes(read('vesper/car'), i => MeshoptEncoder.reorderMesh(i, true, true))), was.map(budget)), lamps = (nodes: Node[]) => { const m: Record<string, number> = {}; for (const n of nodes) for (const p of n.parts) if (p.material.startsWith('lamp_')) m[p.material] = (m[p.material] ?? 0) + p.index.length / 3; return m; };
+  was.forEach((nodes, k) => { const now = lamps(shapes[k]); for (const [lamp, n] of Object.entries(lamps(nodes))) expect(`${k + 1} ${lamp} ${now[lamp] >= n / 3}`).toBe(`${k + 1} ${lamp} true`); });
 });
