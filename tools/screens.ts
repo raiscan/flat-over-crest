@@ -7,7 +7,7 @@
  * --blind needs no graphics card: the whole journey, with black where the cars and the scenery would be.
  * Ends with 1 when a page did not come up, the coins do not add up, or the page complained.
  */
-import { CLASSES, classOf } from '../src/shared/privateer/events.ts';
+import { CLASSES, classOf as leagueOf } from '../src/shared/privateer/events.ts';
 import { untilRaid } from '../src/shared/privateer/raid.ts';
 import { chromium } from 'playwright-core';
 import type { NavInput } from '../src/ui/types.ts';
@@ -146,7 +146,7 @@ try {
       await again({ ...save, money: 7, motors: [], event: null }); if (!(await text('.pv-row.is-focus')).startsWith('Drive for Mr Frost')) say(`nothing left, and the desk says "${await text('.pv-row.is-focus')}"`); await shot('privateer-broke'); k = await kept(); await press('ok'); await wait(300); await press('ok'); await drive(5); const wage = figure(/Wages.*/.exec(await text('.pv-receipt'))?.[0] ?? ''); k = await paid(`${await text('.main .t')}`, -wage, k); if (!(wage > 0)) say('Mr Frost has not paid'); await shot('privateer-cones', 1500); await next('Home'); await on('privateer'); await home();
     }
     if (part('raid')) { // Dust Run: every ten weeks, so the save is from the very weekend. The first stage and the last; those between are written into the book
-      const seed = 11, week = 20 + untilRaid(seed, 20), vesper = { id: 'vesper', year: 1990, miles: 41000, paint: { primary: '#e9e4d6', secondary: '#1d5b52', accent: '#c8372d' }, parts: classOf('w').ref.parts, ills: { dampers: 0.2 }, known: ['dampers'], paid: 9000, side: 1 }, save = { on: true, begun: true, seed, week, money: 4000, motors: [vesper], chosen: 0, done: ['l1', 'l2', 'l3', 'l4'], signed: Object.fromEntries(CLASSES.slice(0, 2).map(c => [c.id, 2])) };
+      const seed = 11, week = 20 + untilRaid(seed, 20), vesper = { id: 'vesper', year: 1990, miles: 41000, paint: { primary: '#e9e4d6', secondary: '#1d5b52', accent: '#c8372d' }, parts: leagueOf('w').ref.parts, ills: { dampers: 0.2 }, known: ['dampers'], paid: 9000, side: 1 }, save = { on: true, begun: true, seed, week, money: 4000, motors: [vesper], chosen: 0, done: ['l1', 'l2', 'l3', 'l4'], signed: Object.fromEntries(CLASSES.slice(0, 2).map(c => [c.id, 2])) };
       await again(save); let k = await kept(); await shot('privateer-raid-desk', 900); await tab('Calendar'); await wait(400); await to('Dust Run'); await shot('privateer-raid-calendar'); if (!/Dust Run/.test(await text('.pv-weeks .is-on'))) say(`the calendar does not know Dust Run: ${await text('.pv-weeks')}`); await press('ok'); await wait(400); await shot('privateer-raid-line', 900); const fee = figure(await text('.pv-press'));
       await press('ok'); await drive(6, true); k = await paid('the entry', fee, k); await shot('privateer-raid-result', 1500); await next('To the camp'); await on('privateer'); await shot('privateer-raid-camp', 900); k = await kept(); if (k.event?.times.length !== 1) say(`one stage driven, ${k.event?.times.length} in the book`);
       await again({ ...k, event: { ...k.event!, times: Array.from({ length: 7 }, (_, i) => k.event!.times[0]! + i) } }); await shot('privateer-raid-back', 900); await press('ok'); await wait(400); await to('Out to'); await shot('privateer-raid-out', 600); await press('ok'); await drive(6); await shot('privateer-raid-prize', 2500); const over = await text('.pv-receipt'); if (!/Prize/.test(over)) say(`eight stages, and no prize on the receipt: ${over}`);
