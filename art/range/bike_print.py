@@ -125,7 +125,7 @@ def mousetrap():
         word(*at(.196, .935), 'NORRBO', 45, '#22272c')
     board('NORRBO', '#2a2f35', red)
     word(512, 705, 'MOUSETRAP', 92, '#2a2f35')
-    sheet('#f0b426'); clocks('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'N', 10, 160)
+    sheet('#f0b426'); clocks('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'N', 13, 140)
 
 def lighthouse():
     """Bands by height, for the tank and the fairing. The strip beside them is the tail."""

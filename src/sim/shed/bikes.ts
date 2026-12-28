@@ -210,13 +210,13 @@ export const conker: Machine = {
     steering: { ...both.steering, lock: .55, rate: 3.1, speedScale: .0063 },
   },
 };
-/** Asleep up to four and a half thousand, then everything within a thousand turns. Not for the first day. */
+/** Ninety kilos and a hundred and fifty of two-stroke, for motocross. Next to nothing up to seven and a half thousand turns, then all of it at once, and soon after eleven thousand it is over: it wants to be kept screaming. */
 export const mousetrap: Machine = {
   antics: tuning => rider(tuning, { bank: .84, keep: 1 }), changes: {
-    ...both, chassis: { ...both.chassis, mass: 188, front: .47, cg: .64, belly: .3, yawInertia: 64, pitchInertia: 80, rollInertia: 27, spring: 4900, compression: 410, rebound: 640, droop: .104, bump: .2, maxPitch: 1.45 },
-    drive: { ...both.drive, idle: 1500, launch: 4800, resume: 6950, shiftUp: 6750, shiftDown: 4300, speeds: [14, 62, 85, 110, 140], torque: [15, 19, 22, 28, 41, 61, 63, 47, 30],
-      revRise: 30000, revFall: 16000, engineBrake: 1.2, blip: 6000, inertia: .38, brake: 2700, frontBias: .72, handbrake: 1150 },
-    steering: { ...both.steering, rate: 3.5 },
+    ...both, chassis: { ...both.chassis, mass: 165, front: .47, cg: .62, belly: .3, yawInertia: 52, pitchInertia: 66, rollInertia: 22, spring: 4300, compression: 370, rebound: 570, droop: .104, bump: .2, maxPitch: 1.45 },
+    drive: { ...both.drive, idle: 1800, launch: 9900, bite: .4, resume: 11800, shiftUp: 11550, shiftDown: 8700, shiftTime: .06, speeds: [12, 48, 62, 77, 92, 107, 121], torque: [2, 2.4, 2.9, 3.4, 4, 4.7, 5.6, 7.6, 12.4, 17.8, 20.2, 19.7, 14, 6],
+      revRise: 46000, revFall: 24000, engineBrake: .4, blip: 10200, inertia: .22, brake: 2350, frontBias: .71, handbrake: 1050 },
+    steering: { ...both.steering, rate: 3.8 },
   },
 };
 /** A works twin for the desert: tall, heavy at the top, calm over holes that stop the others. */
