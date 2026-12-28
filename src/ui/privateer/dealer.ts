@@ -277,7 +277,7 @@ export class DealerPage implements Page {
   prompts(): PromptDef[] {
     const { sheet: s, sure } = this;
     if (this.reads) return foot({ up: 'Read on', back: 'List' });
-    if (s === 'ticket') { const counter = this.bar.rows.line?.id === 'counter'; return foot({ up: 'Move', left: counter ? 'Change' : 'Model', ok: counter ? 'Change' : this.gone ? 'New ones' : 'Look closer' }); }
+    if (s === 'ticket') { const counter = this.bar.rows.line?.id === 'counter'; return foot({ up: 'Move', left: counter ? 'Change' : 'Model', ok: !counter && (this.gone ? 'New ones' : 'Look closer') }); }
     if (s === 'keys') return foot({ ok: 'Garage', back: 'Makers' });
     if (sure) return foot({ ok: s === 'trial' ? 'Drive' : 'Do it', back: 'List' });
     return foot({ up: 'Move', left: (s === 'paint' || s === 'swap') && 'Change', ok: s === 'trial' ? this.sh.book.money >= EXCESS && 'Ask' : s === 'bill' ? !this.barred && 'Buy' : s === 'paint' || s === 'swap' ? false : long(this.body) && 'Read on', back: 'Makers' });
