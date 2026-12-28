@@ -161,6 +161,13 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: 1.6, jitter: 64, roughness: .15, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 1.15, bass: .38,
     rattle: .6, edge: .56, shrink: .1, howl: [236, 54, .32, .68], tear: [7000, .62], rasp: .55, pops: [[.34, .05], [.22, .15]], level: .93,
   },
+  // A V-twin that has never seen a muffler worth the name: loud, dry and quick to answer, uneven as a gallop, and it spits when the hand closes.
+  carousel: {
+    cylinders: 2, burbles: .34, gaps: [.875, 1.125], runners: [.62, .78], transmission: [1.14, .96],
+    pulseMs: 7.2, pressureScale: 1.78, riseMs: .075, decayMs: 1.35, reboundMs: 2, pipeMs: 4.3, shellMs: 1.5, pipeReflect: .58, collectorDamping: .3,
+    intake: 1.3, jitter: 118, roughness: .2, loadMs: 4, spoolMs: 65, turbos: 0, mesh: .7, bass: .62,
+    rattle: 1.5, edge: .84, shrink: .18, howl: [188, 33, .55, .46], tear: [4100, .78], rasp: 1.1, pops: [[.72, .04], [.5, .13], [.34, .27]], level: 1.02,
+  },
   sidekick: {
     cylinders: 2, runners: [1.07, 1.84], transmission: [1.18, .76],
     pulseMs: 8.5, pressureScale: 1.14, riseMs: .22, decayMs: 1.48, reboundMs: 2.26, pipeMs: 5.6, shellMs: 2.8, pipeReflect: .54, collectorDamping: .62,
@@ -214,6 +221,8 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   tembo: { tune: [], chord: [370, 466], flare: 2000, ring: 3, soft: 1.05, attack: .008, scoop: .98, least: .13, level: .13 },
   // Bright, polite, twice as loud as it needs to be.
   tabby: { tune: [], chord: [440, 554], flare: 2800, ring: 3.2, soft: 1.25, attack: .004, scoop: .98, least: .11, level: .122 },
+  // It has one because the road asks for it.
+  carousel: { tune: [], chord: [523], flare: 2500, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .155 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -242,5 +251,6 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   settee: { cabinHz: 6200, cabinTail: .75, tail: .9, body: .92, outsideHz: 8200, free: true, ground: 1.05, lever: .9 },
   tembo: { cabinHz: 7300, cabinTail: .7, tail: .95, body: .98, outsideHz: 9300, free: true, ground: 1.15, lever: 1.05 },
   tabby: { cabinHz: 7900, cabinTail: .7, tail: .95, body: 1, outsideHz: 10200, free: true, ground: 1.05, lever: 1 },
+  carousel: { cabinHz: 8500, cabinTail: .7, tail: .98, body: 1.05, outsideHz: 10600, free: true, ground: 1.2, lever: 1.1 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

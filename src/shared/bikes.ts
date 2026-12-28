@@ -38,6 +38,7 @@ export const FRAME = {
   settee: { rake: .506, pivot: [.335, .3], grip: [.35, 1.041, -.125], dials: [7000, 240], still: true, road: true },
   tembo: { rake: .48, pivot: [.45, .215], grip: [.375, 1.135, -.25], dials: [10000, 240], chain: true, still: true },
   tabby: { rake: .428, pivot: [.425, .205], grip: [.341, 1.078, -.253], dials: [12000, 260], chain: true, still: true, road: true },
+  carousel: { rake: .445, pivot: [.398, .205], grip: [.398, 1.021, -.222], dials: [10000, 220], chain: true },
   longweekend: { rake: .89, pivot: [.345, .465], grip: [.33, 1.497, .43], dials: [7000, 180], chain: true, road: true },
   fullenglish: { rake: .559, pivot: [.345, .33], grip: [.425, 1.088, -.159], dials: [7000, 220], road: true },
   boilwash: { rake: .41, pivot: [.4, .21], grip: [.232, .821, -.285], dials: [13000, 320], chain: true, still: true, road: true },

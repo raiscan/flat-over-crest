@@ -32,6 +32,7 @@ interface Style {
   /** how much later than the others it throws anybody off */ mercy?: number;
   /** how firmly the rider leans on the front when it gets light and nobody asked for a wheelie; more with help. A wheel in the air doesn't steer */ keep?: number;
   /** opened too early in a bend its back tyre lets go, and when it bites again it throws the rider over the top: how quickly. The tail wags first. Help keeps the hand on the throttle back, the strongest far enough */ fling?: number;
+  /** how far its tail may hang out on loose ground beyond what the lean needs, as long as it is fed by the throttle: 1 not at all. Help makes it gentler */ tail?: number;
 }
 
 /** Tricks that help for a while. Seconds until it can be done again; how long it helps; how hard it pushes, m/s², and up to about which speed. */
@@ -74,12 +75,14 @@ function pizza(b: Body, to: Vec3, side: number) {
 // across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the Toaster [2] says whether it threw its rider or only lay down.
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
-function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, { bank: most, trick: does, mercy = 1, keep = 0, fling = 0 }: Style, tips: Lean): Antics {
+function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, { bank: most, trick: does, mercy = 1, keep = 0, fling = 0, tail = 1 }: Style, tips: Lean): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], wheelie = does === 'wheelie', pizzas = does === 'pizza', gust: Gust | undefined = does && does in GUSTS ? GUSTS[does as keyof typeof GUSTS] : undefined, again = pizzas ? LID : gust?.again ?? 0;
   let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
   let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0, wanted = 0, wound = 0, corner = 0, heave = 0, hold = 8;
   /** the angle the rider goes for; how hard the bike is being rolled over to it, rad/s²; by how much it turns more slowly than it ought to for its lean, rad/s, without the shaking of the road */
   let goal = 0, tip = 0, behind = 0;
+  /** how far the tail is meant to hang out beyond what the lean needs, and how far of that it does, radians to the right; and how far it was meant to a moment ago: nobody falls off for that */
+  let hang = 0, out = 0, meant = 0;
   /** 0 to 1: how much it slides instead of rolling round the bend, and how much it is still so slow that one steers it like a pushbike */
   let loose = 0, slow = 1;
   /** the handbrake, and a moment longer: the back wheel stands still and the tail may come round */
@@ -90,7 +93,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       pressed = up = stunt = spill = order = false; side = 1;
-      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = wanted = wound = corner = heave = goal = loose = tip = behind = skid = 0; slow = 1;
+      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = wanted = wound = corner = heave = goal = loose = tip = behind = skid = hang = out = meant = 0; slow = 1;
     },
     hands(b, hands, events) {
       from = events.length;
@@ -106,13 +109,19 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
     bars(b, stick, slip, counter) {
       // The stick says how far to lean. The front wheel goes where the lean carries the bike, and for a moment the other way whenever it is to be rolled over.
       const v = b.car.speed, front = b.car.wheels[0], lat = surfaces[front.surface][1], grip = surfaces[front.surface][0] * tyres.frontGrip * (1 - tyres.wetLoss * front.wet), plain = -stick * s.lock / (1 + s.speedScale * v * v);
-      slow = 1 - saturate((v - 2.5) / 3.5); loose = saturate((Math.abs(slip) - 1.2 * lat) / (1.5 * lat)); // once it slides the bars are there to catch it, and the lean goes by where the bike turns
+      slow = 1 - saturate((v - 2.5) / 3.5); loose = saturate((Math.abs(slip) - 1.2 * lat - Math.abs(hang)) / (1.5 * lat)); // once it slides the bars are there to catch it, and the lean goes by where the bike turns
       goal = datan(clamp(lerp(-stick * tips.top(Math.max(0, v), grip), clamp(b.yawRate * v, -grip * c.gravity, grip * c.gravity), loose) / c.gravity, -9, 9));
       skid = b.car.handbrake > .3 ? 1 : Math.max(0, skid - 2 * b.dt); if (slow === 1) return plain - counter;
       const push = c.gravity * dsin(b.roll) / Math.max(.3, dcos(b.roll)), rear = surfaces[b.car.wheels[2].surface], full = clamp(push / (rear[0] * tyres.rearGrip * c.gravity), -.85, .85);
-      const need = rear[1] / tyres.bite * .5 * dlog((1 + full) / (1 - full)) - (1 - c.front) * c.wheelbase * push / (v * v); // so far must it slide for the tyres to hold what the lean carries
+      const roll = rear[1] / tyres.bite * .5 * dlog((1 + full) / (1 - full)) - (1 - c.front) * c.wheelbase * push / (v * v); // so far must it slide for the tyres to hold what the lean carries
+      if (tail > 1) { // and so far on top of that for the fun of it: the more gas the further, a dab of the brake starts it, the stick against it takes it back
+        const to = Math.sign(push), feed = Math.max(1.25 * b.car.throttle - .25, .7 * b.car.brake) * clamp(.3 - .9 * stick * to, .1, 1.1) * saturate(2.5 * Math.abs(push) / (rear[0] * c.gravity)) * (1 - slow) * (1 - .75 * (b.aids?.slides ?? 2) * .25);
+        const want = to * feed * Math.min(.7, .58 / rear[0], (tail - 1) * Math.max(0, rear[1] - .06)); hang += (want - hang) * Math.min(1, (want * hang < 0 || Math.abs(want) < Math.abs(hang) ? 2.4 : b.car.brake > .2 ? 7 : 3.2) * b.dt);
+        out = to * clamp((slip - roll) * to, 0, .7); meant = Math.max(Math.abs(hang), meant - .25 * b.dt);
+      }
+      const need = roll + hang;
       behind += (push / v - 2 * (slip - need) - b.yawRate - behind) * Math.min(1, 12 * b.dt); // the front wheel falls into the bend until it turns as quickly as the lean carries, and the tail trails behind like a weathercock
-      const free = Math.max(slow, loose, skid); return lerp(datan(c.wheelbase * (push / v + 3 * behind - .35 * tips.step * tip / v) / v) - .5 * (slip - need), plain * lerp(1, .4, loose), free) - free * lerp(counter, slip * .8, loose); // the front wheel runs where the bike slides to, which is against the bend
+      const free = Math.max(slow, loose, skid); return lerp(datan(c.wheelbase * (push / v + 3 * behind - .35 * tips.step * tip / v) / v) - .5 * (slip - need) - .9 * out, plain * lerp(1, .4, loose), free) - free * lerp(counter, slip * .8, loose); // the front wheel runs where the bike slides to, which is against the bend
     },
     push(b, events) {
       const { car, dt, ahead, aside, roll, pitch, yawRate, grounded } = b, state = car.shed!, front = car.wheels[0], rear = car.wheels[2];
@@ -179,7 +188,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         if (up && front.contact && !balance) { up = false; trick(events, 'thump', car.pos, .5 - .25 * b.pitchRate); }
       }
       if (grounded) {
-        const grip = surfaces[rear.surface][0] * gravity, turn = clamp(front.steer * ahead / c.wheelbase, -1.2, 1.2);
+        const grip = surfaces[rear.surface][0] * gravity, turn = clamp((front.steer + .9 * out) * ahead / c.wheelbase, -1.2, 1.2);
         const limit = grip / Math.max(speed, 5);
         if (!front.contact && wheelie && state[2]) {
           const yaw = clamp(lerp(gravity * dsin(roll) / Math.max(.3, dcos(roll)) / Math.max(speed, 3), turn, slow), -limit, limit);
@@ -188,8 +197,9 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
           b.shove = -mass * clamp(yawRate * ahead + 3 * aside, -grip, grip);
         } else {
           // Catch a slide with the bars. Leave room for the tail to come round on a loose surface.
-          const excess = slip - clamp(slip, -.11, .11), follow = front.contact ? (1 - slow) * (1 - loose) * (1 - skid) : 0; // where the front wheel points, there it goes
+          const room = .11 + Math.abs(hang), excess = slip - clamp(slip, -room, room), follow = front.contact ? (1 - slow) * (1 - loose) * (1 - skid) : 0; // where the front wheel points, there it goes
           b.turn -= yawInertia * ((10 + 30 * help) * excess + 2.4 * yawRate * (1 - follow) + 6 * follow * (yawRate - turn));
+          if (hang) { b.turn += yawInertia * (Math.abs(out) > Math.abs(hang) ? 30 : 16) * (hang - out); const dig = mass * 4 * out; b.shove -= dig * dcos(slip); b.push += dig * dsin(slip); } // the knobs dig in: the further out, the tighter
           if (keep && tilt > .055 && !state[2]) b.nose -= pitchInertia * keep * (.12 + help) * (74 * (tilt - .055) + 11 * Math.max(0, b.pitchRate));
           if (Math.abs(tilt) > .23 && (!wheelie || !state[2])) b.nose -= pitchInertia * (62 * tilt + 9 * b.pitchRate);
         }
@@ -201,7 +211,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         }
         const rate = tips.rate(speed, surfaces[front.surface][0]), to = ahead > 0 ? clamp(goal, -most, most) : 0;
         tip = (clamp(tips.pull * (to - roll), -rate, rate) - b.rollRate) / tips.lag; b.lean = rollInertia * tip;
-        slide = speed + Math.abs(aside) > 7 && (Math.abs(slip) > .45 + .36 * help || ahead < -6 && car.gear > 0) ? slide + dt : Math.max(0, slide - 2 * dt);
+        slide = speed + Math.abs(aside) > 7 && (Math.abs(slip) > .45 + .36 * help + meant || ahead < -6 && car.gear > 0) ? slide + dt : Math.max(0, slide - 2 * dt);
       } else {
         wound = corner = 0;
         // Throttle spins the back wheel up, the nose comes up. Look a little way down the landing slope.
@@ -210,7 +220,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         const aim = level + (throttle - brake) * (.31 - .21 * catchIt);
         b.nose = pitchInertia * ((16 + 16 * catchIt) * (aim - pitch) - 6 * b.pitchRate);
         const right = saturate(air * 3); // over a hop it keeps its lean, over a jump it comes upright
-        b.lean = rollInertia * right * (-16 * roll - 6 * b.rollRate); b.turn = -yawInertia * 3 * yawRate; tip = 0;
+        b.lean = rollInertia * right * (-16 * roll - 6 * b.rollRate); b.turn = -yawInertia * (3 + 20 * meant) * yawRate; tip = 0;
       }
       wedged = throttle > .5 && speed < .95 && car.gear > 0 && Math.abs(car.d) > 2 ? wedged + dt : 0;
     },
@@ -231,7 +241,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         if (e.type === 'impact' && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building || e.car !== undefined)) hit = Math.max(hit, e.speed);
       }
       const gone = slide > mercy * (.22 + .37 * help), thrown = wound >= (gone ? .4 : 1);
-      if (!safe && (thrown || hit > mercy * (6 + 7 * help) || gone || wedged > 1.1 || landed && Math.abs(b.aside) > mercy * (4 + 8 * help))) {
+      if (!safe && (thrown || hit > mercy * (6 + 7 * help) || gone || wedged > 1.1 || landed && Math.abs(b.aside) > mercy * (4 + 8 * help) + car.speed * meant)) { // whoever slides on purpose may come down sideways too
         down = (b.roll || b.aside || 1) > 0 !== thrown ? dt : -dt; if (fling) { state[2] = Number(thrown); if (thrown) car.vel[1] += 2.4; } state[1] = falls + dt / TUMBLE;
         if (wheelie) { state[2] = state[3] = 0; }
         lift = wedged = slide = wound = corner = 0; up = stunt = false;
@@ -395,6 +405,16 @@ export const tabby: Machine = {
       revRise: 30000, revFall: 19000, engineBrake: 21, blip: 8200, inertia: .62, brake: 5000, frontBias: .73, handbrake: 1700 },
     tyres: { ...both.tyres, rearGrip: 1.13, frontGrip: 1.14, traction: .96, maxSpin: 290 }, driver: { ...both.driver, braking: .62 },
     steering: { ...both.steering, lock: .46, rate: 3.5 },
+  },
+};
+/** A dirt-track racer. It pulls hard from low down, and nobody has ever given it a brake in front: one turns it with the back wheel. A dab of that brake or a hand full of gas in a bend, and its tail comes round and stays out as long as it is fed. */
+export const carousel: Machine = {
+  ...solo(FRAME.carousel, { bank: .84, quick: .81, mercy: 2.2, keep: .7, tail: 8.2 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 215, front: .49, cg: .52, belly: .23, yawInertia: 67, pitchInertia: 83, rollInertia: 21, spring: 9400, compression: 600, rebound: 900, droop: .06, bump: .1, bumpRate: 42000, drag: .37 },
+    drive: { ...both.drive, idle: 1300, launch: 3700, resume: 8950, shiftUp: 8300, shiftDown: 4600, shiftTime: .1, speeds: [14, 92, 132, 172, 212], torque: [36, 46, 57, 67, 75, 80, 82, 82, 79, 70, 32],
+      revRise: 25000, revFall: 16500, engineBrake: 22, blip: 6200, inertia: .6, brake: 1200, frontBias: 0, handbrake: 1300 },
+    tyres: { ...both.tyres, rearGrip: .96, frontGrip: 1.44, traction: 1.2 }, driver: { ...both.driver, braking: .43 },
+    steering: { ...both.steering, lock: .6, rate: 3.6 },
   },
 };
 export const margherita: Machine = {

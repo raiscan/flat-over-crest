@@ -18,7 +18,7 @@ for (const id of Object.keys(FRAME) as Bike[]) {
     expect(c.quat[2]).toBeGreaterThan(.15); expect(c.wheels[2].slipLat).toBeGreaterThan(.35);
     expect(c.wheels[1].px).toBe(c.wheels[0].px); expect(c.wheels[3].pz).toBe(c.wheels[2].pz);
     run(v, 60, gas(.48)); run(v, 24, gas(0, 0, 1));
-    expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(id === 'longweekend' || id === 'kettle' /* hardly any brake in front, or none */ ? .01 : .035);
+    expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(id === 'longweekend' || id === 'kettle' || id === 'carousel' /* hardly any brake in front, or none */ ? .01 : .035);
   });
   test(id + ' keeps the back tyre loaded when riding away up a steep hill', () => {
     const v = fixture(Surface.Tarmac, s => (id === 'kettle' /* one gear */ ? .16 : .31) * s).vehicle(id);
@@ -58,13 +58,13 @@ const LEANERS = Object.keys(FRAME) as Bike[];
 test('a heavy bike tips in more slowly than a light one, and all of them more slowly the faster they go', () => {
   const slow = Object.fromEntries(LEANERS.map(id => [id, tipIn(id, 50).rate])) as Record<Bike, number>, fast = Object.fromEntries(LEANERS.map(id => [id, tipIn(id, 90).rate])) as Record<Bike, number>;
   const order: Bike[] = ['teaspoon', 'conker', 'billycan', 'carryon', 'fullenglish', 'longweekend']; for (let i = 1; i < order.length; i++) expect(slow[order[i]!], order[i]).toBeLessThan(slow[order[i - 1]!] * .93);
-  for (const [id, least, most] of [['teaspoon', 85, 115], ['mousetrap', 80, 110], ['conker', 70, 90], ['toaster', 70, 95], ['puddle', 70, 85], ['margherita', 90, 120], ['boilwash', 70, 90], ['tabby', 58, 70], ['tembo', 46, 57], ['billycan', 55, 75], ['elbows', 55, 75], ['lighthouse', 42, 58], ['organetto', 40, 58], ['carryon', 40, 56], ['fullenglish', 32, 46], ['settee', 30, 41], ['kettle', 30, 42], ['longweekend', 19, 31]] as const) { expect(slow[id], id).toBeWithin(least, most); expect(fast[id], id).toBeLessThan(slow[id] * .98); }
+  for (const [id, least, most] of [['teaspoon', 85, 115], ['mousetrap', 80, 110], ['conker', 70, 90], ['toaster', 70, 95], ['puddle', 70, 85], ['margherita', 90, 120], ['boilwash', 70, 90], ['carousel', 85, 100], ['tabby', 58, 70], ['tembo', 46, 57], ['billycan', 55, 75], ['elbows', 55, 75], ['lighthouse', 42, 58], ['organetto', 40, 58], ['carryon', 40, 56], ['fullenglish', 32, 46], ['settee', 30, 41], ['kettle', 30, 42], ['longweekend', 19, 31]] as const) { expect(slow[id], id).toBeWithin(least, most); expect(fast[id], id).toBeLessThan(slow[id] * .98); }
 });
 
 test('the bars go against the bend for a moment, then the bike leans, and only then does it turn; it settles without swinging past', () => {
   for (const id of LEANERS) for (const kmh of [50, 90]) for (const level of ['off', 'strong'] as const) {
     const { lean, turn, bars, end, when } = tipIn(id, kmh, level), name = `${id} at ${kmh}, ${level}`;
-    expect(Math.min(...bars.slice(0, 12)), name).toBeLessThan(-.0005); expect(when(turn, .5), name).toBeGreaterThan(when(lean, .5)); expect(when(lean, .1), name).toBeGreaterThan(.05);
+    expect(Math.min(...bars.slice(0, 12)), name).toBeLessThan(-.0005); expect(when(turn, .5), name).toBeGreaterThan(when(lean, .5) - (id === 'carousel' ? .02 : 0)); /* its tail comes round while it leans */ expect(when(lean, .1), name).toBeGreaterThan(.05);
     expect(Math.max(...lean) - end, name).toBeLessThan(id === 'margherita' /* small wheels, and a bit nervous */ ? 1.6 : .6); if (id !== 'margherita') for (let i = 1; i < lean.length; i++) expect(lean[i]! - lean[i - 1]!, name).toBeGreaterThan(-.05);
   }
 });
@@ -159,7 +159,7 @@ test('the horn of a bike from the garage is only a horn: nothing pushes, and no 
 });
 
 /** two-strokes, and the others: what the engine takes away with the throttle shut */
-const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish', 'settee', 'tembo', 'tabby'];
+const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish', 'settee', 'tembo', 'tabby', 'carousel'];
 test('the Toaster throws whoever opens it too early in a bend, and nobody with all the help or a light hand', () => {
   const ride = (help: keyof typeof LEVELS, kmh: number, throttle: number, surface: SurfaceId = Surface.Gravel) => { const v = fixture(surface, undefined, undefined, 3000).vehicle('toaster'), c = v.state, events: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, kmh / 3.6); for (let i = 0; i < 240 && !c.shed![1]; i++) v.step(dt, gas(throttle, -.5), events); return { falls: tricks(events).filter(t => t === 'fall').length, thrown: c.shed![2] }; };
   for (const [kmh, surface] of [[60, Surface.Gravel], [100, Surface.Gravel], [60, Surface.Snow]] as const) {
@@ -174,6 +174,35 @@ test('off the throttle at eighty a two-stroke runs on, and a four-stroke holds b
   const slowing = (id: Bike) => { const v = fixture(Surface.Tarmac).vehicle(id), c = v.state; v.place(0, 0, true, 80 / 3.6); run(v, 24, gas(.3)); const from = c.speed; run(v, 180, gas(0)); return (from - c.speed) / 3; };
   const two = TWO.map(slowing), four = FOUR.map(slowing); expect(Math.max(...two)).toBeLessThan(1.15); expect(Math.min(...four)).toBeGreaterThan(Math.max(...two) + .5);
   for (const id of TWO) { const { engineBrake, torque } = tuningFor(id).drive; expect(engineBrake / Math.max(...torque), id).toBeWithin(.005, .035); } for (const id of FOUR) { const { engineBrake, torque } = tuningFor(id).drive; expect(engineBrake / Math.max(...torque), id).toBeGreaterThan(.18); }
+});
+
+test('between the Lighthouse and the Organetto stand three more, each a step stronger than the last', () => {
+  const power = (id: Bike) => { const { torque, limit } = tuningFor(id).drive; let kw = 0; for (let rpm = 1000; rpm < limit; rpm += 50) { const i = Math.floor(rpm / 1000); kw = Math.max(kw, (torque[i]! + (torque[i + 1]! - torque[i]!) * (rpm / 1000 - i)) * rpm / 9549); } return kw / .7457; };
+  const hp = (['lighthouse', 'carousel', 'tembo', 'tabby', 'organetto'] as const).map(power); expect(hp).toEqual([...hp].sort((a, b) => a - b));
+  expect(hp[1]).toBeWithin(87, 93); expect(hp[2]).toBeWithin(97, 103); expect(hp[3]).toBeWithin(110, 116);
+});
+
+test('the Carousel is steered with its back wheel: braked into a bend on gravel its tail comes round further than that of the others, and nobody falls', () => {
+  const tail = (id: Bike) => { const v = fixture().vehicle(id), events: SimEvent[] = []; let most = 0; v.setAids(LEVELS.off); v.place(0, 0, true, 55 / 3.6); for (let i = 0; i < 210; i++) { v.step(dt, i < 30 ? gas(.3, -.6) : i < 66 ? gas(0, -.8, 1) : gas(1, -.7), events); most = Math.max(most, sliding(v.state)); } expect(tricks(events), id).not.toContain('fall'); return most; };
+  expect(tail('carousel')).toBeWithin(24, 38); for (const id of ['lighthouse', 'tembo', 'tabby'] as const) expect(tail(id), id).toBeLessThan(.6 * tail('carousel'));
+});
+
+test('the Carousel hangs its tail out as long as it is fed: the more gas the further and the tighter, less on tarmac and with help, and it comes back by itself', () => {
+  const slide = (surface: SurfaceId, gasses: (t: number) => ReturnType<typeof gas>, help: 'off' | 'medium' = 'off', id: Bike = 'carousel') => {
+    const v = fixture(surface, undefined, undefined, 1500).vehicle(id), c = v.state, events: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, 18); const angle: number[] = []; let turned = 0, last = 0, way = 0;
+    for (let i = 1; i <= 300; i++) { v.step(dt, gasses(i * dt), events); const q = c.quat, psi = Math.atan2(2 * (q[3] * q[1] + q[0] * q[2]), 1 - 2 * (q[0] * q[0] + q[1] * q[1])), at = Math.atan2(-c.vel[0], -c.vel[2]); angle.push(Math.atan2(c.vel[0] * Math.cos(psi) - c.vel[2] * Math.sin(psi), Math.max(1, c.speed)) * 180 / Math.PI); if (i > 180) { turned += Math.atan2(Math.sin(at - last), Math.cos(at - last)); way += Math.hypot(c.vel[0], c.vel[2]) * dt; } last = at; }
+    expect(events.some(e => e.type === 'trick' && e.what === 'fall')).toBe(false); return { angle, stays: Math.min(...angle.slice(180)), most: Math.max(...angle.slice(180)), end: Math.abs(angle.at(-1)!), radius: way / Math.abs(turned) };
+  };
+  const fed = (most: number) => (t: number) => gas(t < .8 ? .3 : most, -.8), full = slide(Surface.Gravel, fed(1)), half = slide(Surface.Gravel, fed(.5));
+  expect(full.stays).toBeGreaterThan(25); expect(full.most).toBeLessThan(31); expect(half.most).toBeLessThan(full.stays - 4); expect(half.radius).toBeGreaterThan(full.radius);
+  expect(slide(Surface.Sand, fed(1)).stays).toBeWithin(24, 34); expect(slide(Surface.Tarmac, fed(1)).most).toBeLessThan(15); expect(slide(Surface.Gravel, fed(1), 'medium').most).toBeLessThan(18); expect(slide(Surface.Gravel, fed(1), 'off', 'tabby').most).toBeLessThan(14);
+  const dab = slide(Surface.Gravel, t => t < .6 ? gas(.3, -.8) : t < .85 ? gas(0, -.8, 1) : gas(1, -.8)); expect(dab.angle[59]!).toBeGreaterThan(24); expect(dab.stays).toBeGreaterThan(25);
+  expect(slide(Surface.Gravel, t => gas(t < 2.6 ? 1 : .3, t < 2.6 ? -.8 : 0)).end).toBeLessThan(3); expect(slide(Surface.Gravel, t => gas(t < 2.6 ? 1 : 0, -.8)).end).toBeLessThan(15);
+});
+
+test('the Carousel has no brake in front and needs twice the way to stop on tarmac', () => {
+  const stop = (id: Bike) => { const v = fixture(Surface.Tarmac).vehicle(id), c = v.state; v.setAids(LEVELS.strong); v.place(0, 0, true, 80 / 3.6); for (let i = 0; i < 900 && c.speed > .5; i++) v.step(dt, gas(0, 0, 1), []); expect(c.speed, id).toBeLessThan(.6); return c.s; };
+  expect(tuningFor('carousel').drive.frontBias).toBe(0); expect(stop('carousel')).toBeWithin(1.8 * stop('tembo'), 3.2 * stop('tembo'));
 });
 
 test('the Mousetrap has a light front wheel at full gas on tarmac, but it is no brute, and its gearbox keeps it screaming', () => {

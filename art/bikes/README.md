@@ -1,6 +1,6 @@
 # Motorbikes and trucks in clay
 
-Shapes and figures to look at and to argue about: fourteen bikes (one of them a secret), four ordinary race trucks and the Daft. No game files in here.
+Shapes and figures to look at and to argue about: seventeen bikes (one of them a secret), four ordinary race trucks and the Daft. No game files in here.
 
 The finished bikes are drawn in TypeScript on top of `cycle()` in `../range/motorcycle.ts`, with what `../range/bodywork.ts` adds: `docs/SHED.md`, "The motorcycles". **The clay here only decides what they look like**, and gives the figures in the terms of those files. Power, torque, gears and top speed in `machines.json` are those of the game: a test in `test/sim/bikes.test.ts` holds the two together.
 
@@ -34,6 +34,10 @@ For the garage:
 | 8 | **Honcho Settee** | 2018 | The best seat in the house. It even goes backwards. | With its deep cushion, its wings and its padded arms the seat behind has the outline of an armchair |
 | 9 | **Grumbold Carry-On** | 2022 | Two suitcases and no holiday. It races anyway. | The side cases have the ribs, corners, straps and handles of suitcases |
 
+| 19 | **Honcho Tembo Twin** | 2021 | It goes anywhere, and it never forgets the way. | The line from the beak to the tank is that of an elephant, with small eyes beside the trunk and large ears behind |
+| 20 | **Wade Tabby** | 2022 | It purrs, then it sings. It does not like dirty paws. | A ginger cat: two narrow lamps, a pale chin, a few stripes |
+| 21 | **Grumbold Carousel** | 1979 | Round and round, and always sideways. There is no brake in front. | Only the name: it was built to go round and round |
+
 For the shed:
 
 | | Machine | Year | Line in the game | The joke, and where it is |
@@ -59,7 +63,7 @@ The **Honcho Toaster**, 1997. It stands in no list a player sees, not even with 
 
 New makers: **Grumbold** (large, loud, two cylinders) and **Plinth** (large, square). All the others are in the game already.
 
-What each salutes, in general terms: (1) the big desert singles of the late 1970s; (2) the flat twins of the early desert rallies; (3) the tall works twins of the late 1980s; (4) the first two-stroke trail bikes; (5) the small two-stroke crossers of the early 1980s; (6) the tiny grand prix racers of the 1960s, with the full fairings of ten years earlier; (7) the six-cylinder road bikes of the 1970s; (8) the large luxury tourers since about 2010; (9) today's racing baggers; (10) the choppers of the early 1970s; (11) the steam velocipedes; (12) the biggest triple that was ever sold; (13) the few road racers with a rotary engine around 1990; (14) the small four-wheel-drive lorries that finish desert races ahead of big ones; (15) the bonneted lorries of the 1950s that private teams still entered decades later; (16) the six-wheeled works racers of the 1980s; (17) the assistance trucks that race because they must be at the next camp anyway; (18) the fastest desert race trucks there ever were.
+What each salutes, in general terms: (1) the big desert singles of the late 1970s; (2) the flat twins of the early desert rallies; (3) the tall works twins of the late 1980s; (4) the first two-stroke trail bikes; (5) the small two-stroke crossers of the early 1980s; (6) the tiny grand prix racers of the 1960s, with the full fairings of ten years earlier; (7) the six-cylinder road bikes of the 1970s; (8) the large luxury tourers since about 2010; (9) today's racing baggers; (10) the choppers of the early 1970s; (11) the steam velocipedes; (12) the biggest triple that was ever sold; (13) the few road racers with a rotary engine around 1990; (14) the small four-wheel-drive lorries that finish desert races ahead of big ones; (15) the bonneted lorries of the 1950s that private teams still entered decades later; (16) the six-wheeled works racers of the 1980s; (17) the assistance trucks that race because they must be at the next camp anyway; (18) the fastest desert race trucks there ever were; (19) today's large travel bikes with a twin and spoked wheels; (20) the sporting tourers with three cylinders; (21) the dirt-track twins that have raced on ovals for half a century.
 
 **Beside the machines that are there already.** The rally bike in the shed has two lamps one above the other in a clear tower. The Lighthouse had that too in its first clay; now it has one lamp, a gallery and a door. The Billycan and the Conker are nearest to that bike in kind; the outline (low, round lamp, long flat saddle, no nose) keeps them apart. The Kettle whistles with the horn that the Teatime has.
 
@@ -78,6 +82,9 @@ Weight: ready to go with a full tank, without anybody on it. Speed: where the ai
 | Organetto | 285 | 1400 cc, six in a row, 4-stroke, air | 89 at 8000 | 221 |
 | Settee | 380 | 1830 cc, flat six, 4-stroke, water | 93 at 6000 | 202 |
 | Carry-On | 281 | 2100 cc, V-twin 45 degrees, 4-stroke, air | 121 at 6000 | 258 |
+| Tembo Twin | 230 | 1080 cc, two side by side, 4-stroke, water | 75 at 7150 | 195 |
+| Tabby | 214 | 800 cc, three side by side, 4-stroke, water | 84 at 11000 | 214 |
+| Carousel | 140 | 750 cc, V-twin 45 degrees, 4-stroke, air | 66 at 8400 | 191 |
 | Long Weekend | 255 | 1207 cc, V-twin 45 degrees, 4-stroke, air | 42 at 5000 | 149 |
 | Kettle | 165 with water and coal | steam, two cylinders, pushes both ways | 7.8 at 500 | 85 |
 | Full English | 335 | 2300 cc, three in a row lengthwise, 4-stroke, water, shaft | 103 at 6000 | 207 |
@@ -120,6 +127,9 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Organetto | margherita | 360 | .47 | .55 | .16 | 118, 147, 39 | 27537, 1349, 2037 | .035, .068 | .31 | 4500, .72 | .5 | 40 |
 | Settee | margherita | 455 | .47 | .52 | .19 | 203, 252, 44 | 30360, 1592, 2404 | .04, .078 | .42 | 6140, .66 | .52 | 39 |
 | Carry-On | puddle | 356 | .5 | .58 | .165 | 152, 188, 43 | 23754, 1246, 1881 | .04, .078 | .27 | 5520, .74 | .42 | 50 |
+| Carousel | puddle | 215 | .49 | .52 | .23 | 67, 83, 20 | 11625, 677, 1022 | .049, .096 | .37 | 1500, 0 | .6 | 48 |
+| Tembo Twin | puddle | 305 | .49 | .62 | .25 | 116, 144, 42 | 10628, 771, 1164 | .077, .148 | .39 | 4120, .71 | .47 | 45 |
+| Tabby | puddle | 289 | .5 | .57 | .19 | 96, 119, 33 | 15362, 902, 1363 | .05, .097 | .33 | 4480, .73 | .46 | 50 |
 | Long Weekend | margherita | 330 | .34 | .42 | .19 | 280, 346, 20 | 67443, 2021, 3052 | .017, .033 | .5 | 1980, 0 | .6 | 28 |
 | Kettle | margherita | 240 | .45 | .6 | .15 | 83, 103, 31 | 49050, 1470, 2219 | .007, .013 | .4 | 1200, 0 | .6 | 32 |
 | Full English | margherita | 410 | .49 | .5 | .165 | 182, 226, 36 | 28574, 1466, 2214 | .038, .074 | .42 | 4920, .68 | .5 | 38 |
@@ -139,6 +149,9 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Organetto | 8800 | 1000, 3000, 4200, 8150, 8500 | 14, 92, 137, 178, 214, 246 | 42, 68, 87, 102, 110, 115, 118, 115, 106, 61 |
 | Settee | 6300 | 700, 1900, 2400, 5850, 6100 | 8, 72, 106, 140, 172, 206, 240 | 79, 128, 150, 164, 168, 166, 148, 125 |
 | Carry-On | 7200 | 1200, 3000, 4300, 6750, 7000 | 14, 110, 150, 188, 224, 258, 290 | 83, 134, 165, 190, 210, 210, 193, 159, 143 |
+| Carousel | 9200 | 1300, 3700, 4600, 8300, 8950 | 14, 92, 132, 172, 212 | 29, 46, 57, 67, 75, 80, 82, 82, 79, 70, 62 |
+| Tembo Twin | 8200 | 1250, 3500, 3900, 7600, 7950 | 15, 90, 124, 156, 186, 214, 240 | 36, 58, 78, 92, 99, 103, 105, 102, 88, 78 |
+| Tabby | 11500 | 1300, 4300, 5900, 10500, 11250 | 15, 92, 128, 162, 194, 222, 250 | 27, 44, 56, 66, 73, 77, 80, 82, 84, 84, 80, 73, 56 |
 | Long Weekend | 5700 | 750, 1900, 2200, 5050, 5400 | 12, 72, 104, 142, 172 | 43, 70, 88, 95, 90, 81, 52 |
 | Kettle | 850 | 1, 2, 0, 2000, 830 | 12, 114 | 193, 312, 276, 232, 186, 146, 112, 84, 60, 51 |
 | Full English | 6500 | 850, 1900, 2200, 6050, 6300 | 14, 80, 118, 156, 190, 225 | 102, 165, 192, 198, 193, 183, 164, 117 |
@@ -158,6 +171,9 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Organetto | .471 | [.335, .215] | [.32, 1.052, -.19] | 1.46 | .326, .05 | [.338, .061] | [.88, 1.28, 2.17] | [0, 1.55, -.07] | .108 |
 | Settee | .506 | [.335, .3] | [.35, 1.041, -.125] | 1.7 | .32, .065 | [.325, .1] | [1.13, 1.45, 2.64] | [0, 1.55, .14] | .125 |
 | Carry-On | .445 | [.35, .315] | [.375, 1.108, -.374] | 1.66 | .3, .06 | [.332, .099] | [.86, 1.25, 2.39] | [0, 1.49, -.12] | .105 |
+| Carousel | .445 | [.398, .205] | [.405, 1.024, -.203] | 1.42 | .343, .064 | [.343, .07] | [.93, 1.06, 2.1] | [0, 1.52, -.12] | .095 |
+| Tembo Twin | .48 | [.45, .215] | [.387, 1.135, -.239] | 1.57 | .347, .045 | [.334, .075] | [.92, 1.48, 2.29] | [0, 1.66, .12] | .113 |
+| Tabby | .428 | [.425, .205] | [.352, 1.08, -.236] | 1.47 | .3, .06 | [.316, .09] | [.82, 1.29, 2.09] | [0, 1.61, .02] | .1 |
 | Long Weekend | .89 | [.33, 1.17] | [.33, 1.497, .43] | 2.34 | .345, .038 | [.33, .075] | [.84, 1.69, 3.19] | [0, 1.35, .75] | .275 |
 | Kettle | .419 | [.355, .75] | [.32, 1.09, -.016] | 1.5 | .355, .032 | [.355, .034] | [.69, 1.14, 2.26] | [0, 1.69, .14] | .103 |
 | Full English | .559 | [.345, .33] | [.425, 1.088, -.159] | 1.695 | .336, .075 | [.323, .12] | [.99, 1.3, 2.41] | [0, 1.55, .19] | .152 |
@@ -202,6 +218,9 @@ In the shed the horn does the trick, one each. In the garage a horn is a horn.
 | Organetto | Smooth as a sewing machine, wide as a wardrobe. Pulls hard in any gear, turns in slowly, then stays. The wide engine touches down at 40 degrees | |
 | Settee | 380 kg that vanish at walking pace. Low, long, touches down early, never gets tired. There is a screen with a map in the dashboard | |
 | Carry-On | Everything a race bike has, only twice as heavy. Leans to 50 degrees, drinks its brakes | |
+| Tembo Twin | Goes anywhere. Calm over holes and jumps, strong from the middle, heavy at the top; it wants room to turn | |
+| Tabby | Smooth and quick to rev, turns in as if it had thought of the bend itself. At home on tarmac, nervous where it is loose | |
+| Carousel | Pulls hard from low down, slides early and stays there. It has no brake in front: slow down with the back wheel, with the engine and by going sideways, and begin early on tarmac | |
 | Long Weekend | Straight on it is a sofa. Hairpins are booked in advance | Recline: the deckchair goes back one notch. Again: one more |
 | Kettle | No gears and no clutch. Strongest from a standstill. Steam runs short on a long hill and comes back downhill | Whistle: the kettle's, and the lid rattles |
 | Full English | Pulls from walking pace in any gear and twists the whole bike to the right as it does. Heavy, honest, scrapes its pegs at 38 degrees | Sizzle: the sausages spit, two seconds of all 200 newton metres |
@@ -220,6 +239,8 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 | | Where |
 |---|---|
 | Billycan, Elbows, Lighthouse, Conker, Mousetrap, Organetto | On the back of the saddle or on the rack behind it, squeezed if need be |
+| Tembo Twin, Tabby | On the seat behind, as it was meant to be |
+| Carousel | On the hump of the tail, feet on two small pegs beside the pipes. Nobody planned for that |
 | Teaspoon | On the flat end of the handle. There is a small pad |
 | Settee | In the seat behind, an arm on either side. Nobody travels better |
 | Carry-On | Astride the two suitcases, a foot on each |
@@ -242,6 +263,9 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 | Organetto | Six in a row, 1-5-3-6-2-4, even every 120 degrees: silk, then a tenor. Three notes from each side |
 | Settee | Flat six, every 120 degrees, well wrapped up: a hum that becomes a breath. Whirr of an electric motor in reverse |
 | Carry-On | Two on one crank pin at 45 degrees, fires at 315 and 405: uneven, a hard flat bark at racing revs |
+| Tembo Twin | Two side by side, crank pins a quarter turn apart, fires at 270 and 450 degrees: two beats, a breath, two beats, deep and round |
+| Tabby | Three side by side, crank pins 120 degrees apart, 1-2-3 every 240 degrees, quite even: hoarse low down, a loud breath, a howl that sings above 7000 |
+| Carousel | Two on one crank pin at 45 degrees like the Carry-On, but short, light and with next to nothing in the pipes: dry, loud, quick, and it spits when the hand closes |
 | Long Weekend | The same rhythm, slower, open pipes, a hiccup at tickover |
 | Kettle | No engine note: four soft chuffs a turn that run together into a rush of air, clank of the rods, the fire breathing |
 | Full English | Three in a row, 1-2-3 every 240 degrees, very slow and very large: a tractor with manners, then a growl. Shaft whine |
@@ -260,6 +284,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 - **Guesses:** every torque curve away from its top (drawn through known tops in the shape such engines have); the power of the Carry-On (the teams do not tell; road engines tuned like that give 110 to 135 kW); chassis of the Long Weekend; the whole Kettle. That one is reckoned: two cylinders of 50 x 124 mm at 14 bar pull with 610 newtons from a standstill, then the small boiler runs out of steam at about 5 kW. The best real one before 1900 did about 64 km/h.
 - **Full English:** power, torque and weight as in the sales papers of such a triple. **Boil Wash:** power and revs are those of a much later racer with this kind of engine; the machines of 1990 had about a fifth less, and that is what it has in the game: 100 kW. Its weight is fairly sure, its `drag` a guess, so the 300 is a sum and not a record. **Toaster:** weight, power and revs are fairly sure for the late 1990s, the curve below 9000 is a guess, and the speed is a sum again; the real ones did a little over 300.
 - **Reckoned, not measured:** all `drag`, inertias, springs and dampers, and `front` and `cg` with a rider. They are a place to start driving from.
+- **Tembo Twin, Tabby, Carousel:** power, torque, revs and weight are within a few per cent of what such machines have in sales papers and tests, and they are the figures of the game. Guesses: the curves away from their tops, and the `drag` of the Carousel.
 - **The Daft** is made up. The trucks it salutes had about 1,200 hp and ten tonnes and did over 200, but they were under three metres high.
 
 ## What they may weigh
