@@ -807,6 +807,8 @@ export interface WorldView {
   /** instead of `frame` while the page runs but nothing is drawn: shows how fast the screen itself is */
   idle(): void;
   frame(scene: SceneFrame): void;
+  /** resolves once the card has finished every picture so far: the first of a stage can take it a second */
+  settled(): Promise<void>;
   /** the picture as it stands, as a PNG */
   snapshot(): Promise<Blob | null>;
   /** how loud the second sound of this place is at the camera, 0..1 */

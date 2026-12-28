@@ -137,6 +137,7 @@ export class World implements WorldView {
     const s = this.settings; if (!s) return; if (s.renderScale) { this.pace = null; this.scale = s.renderScale; return; }
     const id = `${this.width}x${this.height}:${s.quality}:${this.r.rayTracing ? 1 : 0}`; if (this.pace && id === this.paceId) return; this.paceId = id; this.pace = new Pace(remembered(id) ?? firstScale(this.width, this.height)); this.scale = this.pace.scale;
   }
+  settled() { return this.r.g.done(); }
   /** the page is running but nothing is drawn: a good moment to see how fast the screen itself is */
   idle() { this.pace?.watch(performance.now()); }
   carReady(whole = false) { return this.car.ready(whole); }

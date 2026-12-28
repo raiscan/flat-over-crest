@@ -194,6 +194,11 @@ export class Device {
       if (!this.parallel) await new Promise(r => setTimeout(r, 0));
     }
   }
+  /** the card has finished everything it was given so far */
+  async done() {
+    const { gl } = this, mark = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    while (mark && !gl.isContextLost() && gl.getSyncParameter(mark, gl.SYNC_STATUS) !== gl.SIGNALED) await new Promise(r => setTimeout(r, 8)); gl.deleteSync(mark);
+  }
 
   // ---------------------------------------------------------------------------------------------- textures
   texture(o: TexOptions): Tex {
