@@ -16,7 +16,7 @@ import type { VoicePiece } from './voice';
 
 const volumes: Volumes = { master: 0.85, engine: 0.84, effects: 0.8, voice: 1, music: 0.6 };
 const channels = ['master', 'engine', 'effects', 'voice', 'music'] as const;
-const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole'];
+const impactSample = ['tree', 'rock', 'rock', 'barrier', 'post', 'bush', 'straw', 'tree', 'land', 'fence', 'pole', 'board'];
 export interface CarSound {
   cabinHz: number; cabinTail: number; tail: number; body: number; outsideHz: number;
   /** fans under it: the note of the blades at full strength in Hz, that of a second one against the first (0: there is none), and how loud */ fans?: readonly [hz: number, second: number, level: number];

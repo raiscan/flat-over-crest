@@ -1,5 +1,5 @@
 /**
- * What stands beside the road and is light enough to give way: bales of straw, wooden fences, boards on legs, snow poles, tape, the arches full of air.
+ * What stands beside the road and is light enough to give way: bales of straw, wooden fences, boards on legs, snow poles, tape, plastic barriers, the arches full of air.
  * The drive itself knows nothing of this file (src/sim takes a little speed and forgets the thing); here the pieces fly, bounce and roll until they lie still.
  *
  * Everything follows from the poses of the cars, on a clock of its own with fixed steps: the same drive leaves the same heap behind. In a replay the poses
@@ -58,11 +58,12 @@ export const SHAPES = {
   sign: box(-0.4, 0.4, BREAK.board, 1.56, -0.08, 0.04, { ...METAL, drag: [0.001, 0.003, 0.05], flutter: 0.11 }, [0, 1.08, -0.03]), signStump: box(-0.3, 0.3, -0.7, 0.22, -0.05, 0.05, STAYS, [0, 0, 0]),
   pole: box(-0.024, 0.024, BREAK.pole, 1.87, -0.024, 0.024, { ...WOOD, bounce: 0.35, drops: 'pole', loft: LOFT, drag: [0.012, 0, 0.012], flex: 1.7 }), poleStump: box(-0.03, 0.03, -0.1, 0.2, -0.03, 0.03, STAYS, [0, 0, 0]),
   stake: box(-0.024, 0.024, -0.02, 1.01, -0.02, 0.02, { ...WOOD, drops: null, drag: [0.01, 0, 0.01], flex: 0.5 }), flag: box(-0.024, 0.3, 0.05, 3.05, -0.024, 0.024, { ...METAL, drag: [0.02, 0.004, 0.09], flex: 1.2 }, [0.02, 1.55, 0]),
+  block: box(-0.59, 0.59, -0.02, 0.86, -0.22, 0.22, { grip: 0.55, bounce: 0.22, drops: 'dropboard', loft: 2.2, drag: [0.004, 0.006, 0.012] }, [0, 0.36, 0]),
   skirt0: box(-0.8, 0.8, -0.05, 0.1, -0.65, 0.65, STAYS, [0, 0, 0]), skirt1: box(-0.8, 0.8, -0.05, 0.1, -0.8, 0.8, STAYS, [0, 0, 0]),
 } satisfies Record<string, Shape>;
 export type PieceName = keyof typeof SHAPES;
 
-export type Kind = 'bale' | 'stack' | 'board' | 'sign' | 'pole' | 'stake' | 'flag' | 'post' | 'bay' | 'tape' | 'foot';
+export type Kind = 'bale' | 'stack' | 'board' | 'sign' | 'pole' | 'stake' | 'flag' | 'post' | 'bay' | 'tape' | 'foot' | 'block';
 /** something that still stands; a bay of a fence or of tape is a line along its own x axis */
 export interface Thing {
   /** which placement it is in the list of props */ id: number; kind: Kind; model: string; x: number; y: number; z: number; yaw: number; cos: number; sin: number; scale: number; seed: number;
@@ -70,9 +71,10 @@ export interface Thing {
   gone: boolean; /** for a bay: the posts at its two ends */ ends: (Thing | null)[]; /** a post that was only pushed aside */ lean: Body | null; /** which foot of an arch, and when it may be struck again */ side: number; after: number;
 }
 /** what a model is, how near a car must come (the same as in src/stage/props.ts where the drive feels it too), how high it is */
+/** a plastic barrier is so long, metres */ export const BLOCK = 1.2;
 const KINDS: Record<string, [Kind, number, number]> = {
   bale0: ['bale', 0.62, 0.9], bale1: ['stack', 0.62, 0.9], arrow_L: ['board', 0.16, 1.2], arrow_R: ['board', 0.16, 1.2], sign: ['sign', 0.3, 1.5], split: ['sign', 0.3, 1.5], snowpole: ['pole', 0.03, 1.7],
-  stake: ['stake', 0.02, 0.98], flags: ['flag', 0.03, 3], fence_post: ['post', 0.06, 1], fence: ['bay', 0.06, 0.84], tape: ['tape', 0.02, 0.96],
+  stake: ['stake', 0.02, 0.98], flags: ['flag', 0.03, 3], fence_post: ['post', 0.06, 1], fence: ['bay', 0.06, 0.84], tape: ['tape', 0.02, 0.96], block0: ['block', 0.22, 0.86], block1: ['block', 0.22, 0.86],
 };
 export function thingsOf(props: readonly PropInstance[]): Thing[] {
   const all: Thing[] = [], by: (Thing | undefined)[] = [];
@@ -82,10 +84,10 @@ export function thingsOf(props: readonly PropInstance[]): Thing[] {
   };
   props.forEach((p, id) => {
     const k = KINDS[p.model];
-    if (k) by[id] = put(id, p, k[0], k[1], k[2], p.x, p.z, k[0] === 'bay' || k[0] === 'tape' ? p.sx / 2 : 0);
+    if (k) by[id] = put(id, p, k[0], k[1], k[2], p.x, p.z, k[0] === 'bay' || k[0] === 'tape' ? p.sx / 2 : k[0] === 'block' ? BLOCK / 2 : 0);
     else if (p.model === 'start' || p.model === 'finish') for (const side of [-1, 1]) put(id, p, 'foot', 0.22, 4, p.x + Math.cos(p.yaw) * side * p.sx / 2, p.z - Math.sin(p.yaw) * side * p.sx / 2, 0, side);
   });
-  for (const t of all) if (t.half) t.ends = [by[t.id - 1], by[t.id + 1]].map(e => e && (e.kind === 'post' || e.kind === 'stake') ? e : null); // layout.ts puts them down in that order: post, bay, post
+  for (const t of all) if (t.half && t.kind !== 'block') t.ends = [by[t.id - 1], by[t.id + 1]].map(e => e && (e.kind === 'post' || e.kind === 'stake') ? e : null); // layout.ts puts them down in that order: post, bay, post
   return all;
 }
 
@@ -213,10 +215,11 @@ export class Loose {
     for (const p of people) add(p.x, p.z, p.x, p.z, p.r, p.y + 2.2, 0); // whatever comes near somebody slips past
   }
 
+  /** what stands from this place in the list on is not there at all: nobody has shut the longer way (`away` in Site) */ away = Infinity;
   /** everything stands again */
   reset() {
     this.mine.shots = this.theirs.shots = 0;
-    for (const t of this.things) { if (t.gone || t.lean) this.hands.hide(t.id, false); t.gone = false; t.lean = null; t.after = 0; }
+    for (const t of this.things) { const away = t.id >= this.away; if (t.gone !== away || t.lean) this.hands.hide(t.id, away); t.gone = away; t.lean = null; t.after = 0; }
     for (const [id, a] of this.arches) { if (a.on) { a.feet.fill(0); this.hands.sway(id, a.feet); } a.rate.fill(0); a.on = false; }
     this.spare.push(...this.bodies); this.bodies.length = this.strips.length = 0; this.awake = this.left = this.time = 0; this.touched = false; this.tick = -1; this.reel = null;
   }
@@ -327,6 +330,7 @@ export class Loose {
       case 'post': {
         this.free(t); if (t.lean) { this.drop(t.lean); t.lean = null; } this.piece('postStump', t); const b = this.piece('postTop', t); b.wx = (R(1) - 0.5) * 3; b.wz = (R(2) - 0.5) * 3; this.shed('wood', x, y + 0.2, z, c.vx * 0.4, 1.5, c.vz * 0.4, 10); break;
       }
+      case 'block': { const b = this.piece('block', t); b.lift = (R(1) - 0.45) * 0.2; b.wy = (along - 0.5) * Math.min(7, speed * 0.4) + (R(2) - 0.5) * 2; this.thud('dropboard', speed * 0.5, x, y + 0.4, z); break; }
       case 'bay': this.bay(t, c, along, speed); break;
       case 'tape': this.tear(t, c, along, speed); break;
     }

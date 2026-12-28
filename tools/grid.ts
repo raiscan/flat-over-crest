@@ -9,10 +9,11 @@ import { CLASSES } from '../src/shared/privateer/events.ts';
 import { SHEDS, trim } from '../src/shared/privateer/field.ts';
 import { newFit } from '../src/shared/privateer/motor.ts';
 import { CEILINGS, tuned, type Build } from '../src/sim/workshop.ts';
-import { HEAT, shorter } from '../src/stage/circuit.ts';
+import { shorter } from '../src/stage/circuit.ts';
 import { TRACKS, createGround, generateStage } from '../src/stage/index.ts';
 
 const dt = 1 / 120;
+/** as long as it takes to tell cars apart: with the joker once, and more than the start */ const LAPS = 3;
 function clock(stage: StageData, ground: Ground, build: Build) {
   const own = tuned(build), who = { ...FOES[0]!, car: build.id }, nobody = vehicleState();
   nobody.s = -1000;
@@ -44,7 +45,7 @@ function match(time: (pace: number) => number, goal: number, start: number) {
 }
 
 async function measure(spec: StageSpec) {
-  const stage = shorter(await generateStage(spec), HEAT), ground = createGround(stage);
+  const stage = shorter(await generateStage(spec), LAPS), ground = createGround(stage);
   const times: Record<string, number[]> = {};
   for (const [i, cls] of CLASSES.entries()) {
     const ids = Object.values(SHEDS).flatMap(s => s[cls.id]);

@@ -420,6 +420,7 @@ class Fx implements Effects {
         case Hit.Post: this.burst(now, SPECK.Flake, Math.round(16 * k), x, y, z, vx, 1, vz, 3, 0, 4, POST, 0.02, 1.4, 1, 0.8, 1.2); break;
         case Hit.Fence: this.burst(now, SPECK.Flake, Math.round(26 * k), x, y, z, cv[0] * 0.45 + nx, 1, cv[2] * 0.45 + nz, 3.2, 0, 4, POST, 0.013, 1.5, 1, 0.9, 1); this.burst(now, SPECK.Flake, Math.round(12 * k), x, y, z, cv[0] * 0.45, 1, cv[2] * 0.45, 3, 0, 4, FRESH, 0.011, 1.5, 1, 0.9, 1); break;
         case Hit.Pole: this.burst(now, SPECK.Flake, Math.round(8 * k), x, y, z, vx, 1, vz, 2.5, 0, 3, PAINT, 0.009, 1.2, 1, 0.9, 1); break;
+        case Hit.Block: this.burst(now, SPECK.Flake, Math.round(14 * k), x, y, z, vx, 1, vz, 2.5, 0, 3.5, PAINT, 0.012, 1.3, 1, 0.9, 1); break;
         case Hit.Bush: this.burst(now, SPECK.Flake, Math.round(40 * k), x, y, z, cv[0] * 0.5, 1, cv[2] * 0.5, 3, 0, 3.5, pal.leaf, 0.022, 2.2, 1, 0.25, 2.2); this.burst(now, SPECK.Flake, Math.round(20 * k), x, y, z, cv[0] * 0.5, 1, cv[2] * 0.5, 3, 0, 3, pal.tuft, 0.02, 2, 1, 0.3, 2.2); break;
         case Hit.Bale: this.stalks(now, Math.round(420 * k), x, y, z, cv[0] * 0.7, 1.2, cv[2] * 0.7, 3.6, 0, 4, 0.045, 0.0026, 6, 0.35, 2);
           for (let i = 0; i < 8 * k; i++) this.puff(now, x, y, z, vx + this.sym() * 2, 0.5 + this.rnd() * 1.5, vz + this.sym() * 2, gy, STRAW, 0.3, 1.6, 2.5 + 2 * this.rnd(), 0.8, 1, 2, 0.15); break;

@@ -85,11 +85,18 @@ export function longer(once: RoadData, lane: Branch, earth: SurfaceId = Surface.
   return out;
 }
 /** laps of a heat; the final has as many as the circuit says */
-export const HEAT = 3;
+export const HEAT = 1;
 /** the same circuit for a shorter race: the road just ends sooner */
 export function shorter(stage: StageData, laps: number): StageData {
   const { lap } = stage.road; if (!lap || laps * lap >= stage.road.length) return stage; const length = laps * lap; return { ...stage, whole: stage.road.length, road: { ...stage.road, length }, joker: stage.joker && { ...stage.joker, length }, splits: stage.splits.filter(s => s < length) };
 }
+/** The same circuit for a heat: one lap, and the longer way is shut. Nobody has to take it, nobody can: for the laps, the drivers of the computer and the map there is none, and at both ends of it stands what `shut` says */
+export function heatOf(stage: StageData): StageData {
+  const { joker: _, crossing: __, ...rest } = { whole: stage.road.length, ...shorter(stage, HEAT) }, { circles, segments } = stage.colliders, more = stage.shut?.segments ?? new Float32Array(0), all = new Float32Array(segments.length + more.length); all.set(segments); all.set(more, segments.length);
+  return { ...rest, colliders: { circles, segments: all } };
+}
+/** nobody may take the longer way now */
+export const isShut = (stage: StageData): boolean => !!stage.shut && !stage.joker;
 /** what the generator has made of one lap, for a race over so many */
 export function overLaps(stage: StageData, lane: Branch, { laps, earth }: CircuitPlan): StageData {
   const once = stage.road, L = once.length; return { ...stage, once, ...lane.cross && { crossing: { road: lane.cross.s, lane: lane.s + lane.cross.q / (lane.count - 1) * (lane.to! - lane.s), x: once.x[lane.cross.s + RUN_UP]!, z: once.z[lane.cross.s + RUN_UP]! } }, road: unroll(once, laps), joker: unroll(longer(once, lane, earth), laps), splits: Array.from({ length: laps - 1 }, (_, i) => (i + 1) * L), notes: [],

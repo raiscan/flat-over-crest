@@ -13,13 +13,15 @@ import type { Rules } from './field.ts';
 
 /** A clear road misses the start and the first bend in company. In the heat
  * the player always starts at the back. Measure those gaps separately
- * (tools/grid-race.ts), quickest seat first in both races. */
+ * (tools/grid-race.ts), quickest seat first in both races. A heat has one lap
+ * and little room to get past anybody in it: the closer a class is, the more
+ * its heat has to give away for the same places as over three laps. */
 const COMPANY: Record<Class['id'], { heat: number[]; final: number[] }> = {
   l: { heat: [0.997, 0.997, 0.998, 0.999], final: [0.995, 0.999, 0.999, 0.999] },
   c: { heat: [1, 0.999, 0.997, 0.998], final: [0.999, 0.997, 0.999, 1.001] },
-  n: { heat: [0.986, 0.989, 0.994, 0.995], final: [0.992, 0.993, 0.996, 0.999] },
-  i: { heat: [0.984, 0.991, 0.991, 0.997], final: [0.995, 0.999, 0.998, 0.999] },
-  w: { heat: [0.981, 0.984, 0.987, 0.988], final: [0.999, 0.984, 0.990, 0.995] },
+  n: { heat: [0.971, 0.974, 0.979, 0.980], final: [0.992, 0.993, 0.996, 0.999] },
+  i: { heat: [0.969, 0.976, 0.976, 0.982], final: [0.995, 0.999, 0.998, 0.999] },
+  w: { heat: [0.969, 0.972, 0.975, 0.976], final: [0.999, 0.984, 0.990, 0.995] },
 };
 
 export function meetingRules(cls: Class, road: StageSpec, heat: boolean): Rules {

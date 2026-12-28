@@ -104,5 +104,6 @@ export function pieceParts(catalog: ReadonlyMap<string, Node>): Map<string, Part
     out.set(name, mergeParts([slice(board, y, true), ...ends(down, 31)])); if (!out.has(stump)) out.set(stump, mergeParts([slice(board, y, false), ...ends(up, 34)]));
   }
   if (pole) { const y = BREAK.pole; out.set('pole', mergeParts([slice(pole, y, true), down([0, y, 0], 0.016, 0.016, 2, 2, 0.07, 41, PAINT, CORE)])); out.set('poleStump', mergeParts([slice(pole, y, false), up([0, y, 0], 0.016, 0.016, 2, 2, 0.08, 42, PAINT, CORE)])); }
+  for (const name of ['block0', 'block1']) { const block = whole(name); if (block) out.set(name, block); }
   if (stake) out.set('stake', stake); if (flag) out.set('flag', flag); if (tape) out.set('tape', tape); return out;
 }

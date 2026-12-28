@@ -20,6 +20,7 @@ function lossOf(c: Tuning['crash'], kind: number): number {
     case Hit.Bale: return c.baleLoss;
     case Hit.Fence: return c.fenceLoss;
     case Hit.Pole: return c.poleLoss;
+    case Hit.Block: return c.blockLoss;
     default: return 0;
   }
 }

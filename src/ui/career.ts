@@ -127,8 +127,8 @@ function wish(goal: Goal, grade: Grade, silver: number, gold: number, units: 'mp
 const ORDER = ['First!', 'Second!', 'Third!', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'];
 
 /** what the co-driver says while a road of the career is being loaded; null: it is none */
-export function lessonOf(spec: StageSpec): string | null {
-  if (CIRCUITS.includes(spec.place as never)) return 'Once in every race you go the long way round. That is the joker!';
+export function lessonOf(spec: StageSpec, heat = false): string | null {
+  if (CIRCUITS.includes(spec.place as never)) return heat ? 'One lap. Your place at the end is your place on the grid. The joker is closed!' : 'Once in the final you go the long way round. That is the joker!';
   for (const l of LEVELS) {
     const t = l.tests.find(q => q.road.id === spec.id), r = l.rally.roads.indexOf(l.rally.roads.find(q => q.id === spec.id)!); if (t) return t.line;
     if (r >= 0) return `${l.rally.name}, road ${r + 1} of ${l.rally.roads.length}. ` + (r ? 'All the times are added up.' : 'Seven others want to win it too.');

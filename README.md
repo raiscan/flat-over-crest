@@ -25,7 +25,7 @@ Those pictures are the game itself, taken with its own photo mode.
   a golden plain with elephants, a cliff road in a storm, black sand beside a river of lava, a mountain road in cherry blossom,
   red dust with kangaroos;
   and fifteen miles once round an island, flat out between stone walls, by day, in a golden evening, or behind somebody you want to catch.
-- **Rallycross:** six circuits of a kilometre, five cars side by side, a heat for the grid and a final for the medal. Once in every race everybody has to take the joker, a longer way round:
+- **Rallycross:** six circuits of a kilometre, five cars side by side, one lap for the place on the grid and a final for the medal. Once in the final everybody has to take the joker, a longer way round:
   through a duck pond, over crocodiles, in at one door of Santa's workshop and out of the other, or straight across the track.
 - **Random stages:** every road, hill, forest and pace note grows from a number, so there is always another one.
 

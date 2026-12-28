@@ -29,7 +29,7 @@ function cheer(people: Spectator[], events: readonly SimEvent[]) {
 /** the things on this stage, for whoever knocks them over (src/gfx/loose.ts) */
 export interface Site {
   props: readonly PropInstance[]; people: readonly Spectator[]; /** the models as they came, until somebody has taken what they need */ catalog: ReadonlyMap<string, Node> | null; snowy: boolean; atlas: Tex;
-  /** 1 = not there any more */ gone: Uint8Array;
+  /** 1 = not there any more */ gone: Uint8Array; /** from this one on: what stands there only when the longer way of a circuit is shut */ shut: number;
   /** how far the two feet of an arch are pushed aside, in its own axes (x and z of the left one, x and z of the right one) */ sway(id: number, feet: ArrayLike<number>): void;
 }
 export interface Props extends Drawable {
@@ -237,7 +237,7 @@ function makeStage(g: Device, stage: StageData, ground: Ground, layout: ReturnTy
     poseTex = g.texture({ width: POSE_WIDTH, height: Math.max(1, people.length), format: 'rgba32f', filter: 'nearest', name: 'spectator poses' });
     g.upload(poseTex, poses);
     const gone = new Uint8Array(props.length), placed = placementTex, row = { y: 0, height: 1 };
-    const site: Site = { props, people, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
+    const site: Site = { props, people, shut: layout.shut, catalog, snowy: PLACE[stage.spec.place].snow, atlas, gone, sway(id, feet) {
       placements.set(feet, id * PROP_RECORD_WIDTH * 4 + 12); row.y = Math.floor(id / PROP_RECORDS_PER_ROW); g.upload(placed, placements.subarray(row.y * PROP_WIDTH * 4, (row.y + 1) * PROP_WIDTH * 4), row);
     } };
     return { ground, site, snowy: site.snowy, look: stage.spec.look, batches, people, visible, poses, poseTex, placementTex, atlas, own, folk, uploadBounds: { height: people.length } };

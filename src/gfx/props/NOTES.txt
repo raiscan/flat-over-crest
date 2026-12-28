@@ -32,7 +32,7 @@ when a stage supplies a bridge placement.
 Pictures: shots/props/glen-1-arch.png, shots/props/glen-1-portrait.png,
 shots/props/glen-1-reaction.png, shots/props/glen-1-croft.png.
 
-What gives way (bales, fences, boards, signs, snow poles, flags, tape)
+What gives way (bales, fences, boards, signs, snow poles, flags, tape, plastic barriers)
 - src/gfx/loose.ts works out how the pieces fly, from the poses of the cars and
   nothing else; loosemesh.ts cuts the pieces out of the models named here while a
   stage is loaded; loosedraw.ts draws them. The drive knows nothing of it.
@@ -40,6 +40,9 @@ What gives way (bales, fences, boards, signs, snow poles, flags, tape)
   its line in KINDS there. test/gfx/loose.test.ts compares the boxes and the cuts.
 - A thing that has been hit is left out by `gone` (one byte for each placement)
   and stands again when a run is started again. Whatever is not in KINDS is solid.
+- What shuts the longer way of a circuit in a heat (`shut` in StageData) is laid
+  out last. From `shut` in Site on nothing is drawn or can be hit until
+  world.shut(true); that costs no loading.
 - KINDS says how near a car must come. Where the drive feels the thing, too, that
   must be the same number as in src/stage/props.ts.
 - Pictures of a crash, moment by moment: tools/loose.ts.

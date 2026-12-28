@@ -90,7 +90,7 @@ export class Shed {
       if (dry && !this.has('puddle')) return this.deed('splashes');
     } else if (event.type === 'impact') {
       const k = event.kind;
-      if (k === Hit.Fence || k === Hit.Post || k === Hit.Bale || k === Hit.Pole || k === Hit.Bush) {
+      if (k === Hit.Fence || k === Hit.Post || k === Hit.Bale || k === Hit.Pole || k === Hit.Bush || k === Hit.Block) {
         this.count('knocks'); if (!this.has('fishtank')) return this.deed('knocks');
       }
     }

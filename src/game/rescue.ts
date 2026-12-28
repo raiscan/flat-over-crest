@@ -1,9 +1,14 @@
-import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type VehicleState } from '../contracts.ts';
+import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type StageData, type VehicleState } from '../contracts.ts';
+import { isShut } from '../stage/circuit.ts';
 
 /** how far from the middle of the road one may be, on the side on which `d` lies: to its edge, or in open country to the end of the band beside the track */
 export const room = (road: RoadData, at: number, d: number): number => (road.wide ? road.wide[d < 0 ? 0 : 1] : d < 0 ? road.halfL : road.halfR)[at]!;
 /** over the finishing line, and not somewhere behind the trees: within fifteen metres of the road, in open country anywhere in the band */
 export const arrived = (road: RoadData, { s, d }: Pick<VehicleState, 's' | 'd'>): boolean => s >= road.length && Math.abs(d) < Math.max(15, road.wide ? room(road, Math.min(road.count - 1, Math.round(s - road.s0)), d) : 0);
+
+/** in a heat: whoever has got through the barriers is on a way that leads nowhere today. So many metres from the middle of the road, where it runs, one is on it and no longer beside the road */
+const ASIDE = 9;
+export const offLimits = (stage: StageData, { s, d }: Pick<VehicleState, 's' | 'd'>): boolean => { const { shut } = stage, q = s % stage.road.lap!; return isShut(stage) && (shut!.side ? d * shut!.side : Math.abs(d)) > ASIDE && q > shut!.from && q < shut!.to; };
 
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;
@@ -31,9 +36,9 @@ export class Rescue {
   /** time to show how to get back */
   get hint(): boolean { return Math.max(this.roof, this.wedged, this.lost) >= 1.15; }
 
-  step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number): 'no' | 'road' | 'water' | 'edge' {
+  step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number, /** it is where nobody may be, though not far away */ astray = false): 'no' | 'road' | 'water' | 'edge' {
     const at = Math.min(road.count - 1, Math.max(0, Math.round(car.s - road.s0)));
-    const edge = room(road, at, car.d), near = Math.abs(car.d) <= edge, far = Math.abs(car.d) > (road.wide ? edge : 20) || car.s < -95;
+    const edge = room(road, at, car.d), near = Math.abs(car.d) <= edge, far = Math.abs(car.d) > (road.wide ? edge : 20) || car.s < -95 || astray;
     this.roof = car.upsideDown ? this.roof + dt : 0;
     this.lost = far ? this.lost + dt : 0;
 

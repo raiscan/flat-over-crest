@@ -25,7 +25,7 @@ export const TRACKS_CSS = css`
 `;
 
 /** a heat on this circuit; the final follows from its results */
-export const heatPlan = (ctx: Ctx, spec: StageSpec): Plan => ({ spec, over: 'Rallycross  \u00b7  Heat and final', from: 'tracks', go: () => { ctx.consider(spec); ctx.suit(spec); ctx.host.startStage(spec, { ghost: false, cross: { heat: true, grid: 5 } }); } });
+export const heatPlan = (ctx: Ctx, spec: StageSpec): Plan => ({ spec, over: 'Rallycross  \u00b7  One lap, then the final', from: 'tracks', go: () => { ctx.consider(spec); ctx.suit(spec); ctx.host.startStage(spec, { ghost: false, cross: { heat: true, grid: 5 } }); } });
 
 export class TracksScreen implements Screen {
   readonly el: HTMLElement;

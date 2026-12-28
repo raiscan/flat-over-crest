@@ -4,7 +4,8 @@ import { DEFAULTS } from '../../src/game/records.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import type { Ctx } from '../../src/ui/core.ts';
-import { ResultsScreen } from '../../src/ui/race.ts';
+import { LoadingScreen, ResultsScreen } from '../../src/ui/race.ts';
+import { TRACKS } from '../../src/stage/stages.ts';
 import { CupsScreen, PrizeScreen } from '../../src/ui/cups.ts';
 import { RaceMenu } from '../../src/ui/menus.ts';
 import { ShopScreen } from '../../src/ui/shop.ts';
@@ -52,6 +53,15 @@ test('whoever is beaten makes way for the next one, and whoever was quicker is t
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(told(page)).toContain('You won the race!'); expect(told(page)).toContain('You beat Dusty Road!'); expect(page.says()[0]).toBe('You beat Dusty Road!'); expect(rivalry.who.name).toBe('Lotta Speed');
   page.show({ ...run, rival: { name: 'Dusty Road', won: true, by: 3 } }); expect(rivalry.who.name).toBe('Lotta Speed'); // beaten twice: the next one is still the next one
   page.show(run); expect(told(page)).toContain('Stage complete'); expect(told(page)).not.toContain('Road');
+});
+
+test('the heat calls itself qualifying over one lap, on the way in and on its page, and says what the place is good for', () => {
+  const load = new LoadingScreen({ ...ctx, host: { ...host, two: undefined, privateer: undefined } } as unknown as Ctx), spec = TRACKS[0]!; load.begin(spec, undefined, true); expect(told(load)).toContain('Qualifying: one lap'); expect(load.says()[0]).toContain('place on the grid'); expect(load.says()[0]).toContain('The joker is closed');
+  load.begin(spec); expect(told(load)).not.toContain('Qualifying'); expect(load.says()[0]).toContain('the long way round');
+  const page = new ResultsScreen(ctx, { next() {}, final() { started.push('final'); }, season() {}, replay() {}, retry() {}, quit() {} }), table = ['Dusty Road', 'You', 'Mudwina', 'Sid Ways', 'Hans Brake'].map((name, i) => ({ name, time: 60 + i, you: name === 'You' }));
+  const run: ResultsData = { spec, time: 61, penalty: 0, medal: null, medals: { gold: 220, silver: 240, bronze: 260 }, splits: [{ time: 61, delta: NaN }], against: 'none', previousBest: null, record: false, topSpeed: 30, longestJump: 0, next: null, reward: null, standing: { heat: true, place: 2, table } };
+  page.show(run); for (const words of ['Rallycross  \u00b7  Qualifying: one lap', '2nd', 'That is your place on the grid', 'To the final', 'Qualify again']) expect(told(page)).toContain(words); expect(told(page)).not.toMatch(/heat|joker|Lap 1|The race/i); expect(told(page)).toContain('The grid'); expect((page.el as unknown as El).querySelectorAll('.foc-medal')).toHaveLength(0); // no medal is won here
+  page.show({ ...run, medal: 'silver', standing: { heat: false, place: 2, table } }); expect(told(page)).toContain('Final'); expect(told(page)).not.toContain('Qualify'); expect(told(page)).not.toContain('place on the grid');
 });
 
 test('two medals at the finish: one for the road and one for the car, each with its own way to go', () => {
