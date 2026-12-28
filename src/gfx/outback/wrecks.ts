@@ -59,12 +59,20 @@ function skin(b: Build, rows: number, around: number, at: (row: number, i: numbe
 }
 /** A bare rock one metre high, to be drawn hundreds of times as large: a foot of rubble, a shaft with deep clefts, layers of which the soft ones have been blown out, a flat top that leans a little */
 export function cragPart(): Part {
-  const b = new Build(), { sin, cos, abs, max } = Math, bed = (t: number): number => sin(t * 41 + 1.6 * sin(t * 13)) * 0.6 + sin(t * 97 + 1) * 0.4, UP = 110;
+  // nothing in it may repeat: layers of one thickness, crossed by clefts of one width, are a tartan from afar
+  const b = new Build(), { sin, cos, abs, max, min, floor } = Math, UP = 110, hash = (i: number, j: number, k: number): number => { const s = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - floor(s); }, ease = (f: number): number => f * f * (3 - 2 * f);
+  /** soft noise, -1 to 1 */
+  const cloud = (x: number, y: number, z: number): number => { const i = floor(x), j = floor(y), k = floor(z), u = ease(x - i), v = ease(y - j), w = ease(z - k); let sum = 0; for (let n = 0; n < 8; n++) { const p = n & 1, q = n >> 1 & 1, r = n >> 2; sum += hash(i + p, j + q, k + r) * (p ? u : 1 - u) * (q ? v : 1 - v) * (r ? w : 1 - w); } return sum * 2 - 1; };
+  /** the layers: thick and thin ones, and none of them quite level */
+  const bed = (x: number, y: number, z: number): number => { const t = y + 0.022 * cloud(x * 5, y * 2, z * 5); return cloud(3.5, t * 15, 8.5) * 0.75 + cloud(7.5, t * 41, 2.5) * 0.45; };
   skin(b, UP + 6, 120, (r, i) => {
-    const t = Math.min(1, r / UP), lid = max(0, r - UP) / 6, a = i / 120 * 6.2832, cleft = abs(sin(a * 2.5 + 0.6 * sin(t * 5) + 0.3 * sin(a * 3))) ** 0.45, fine = abs(sin(a * 9.5 + 1.2 * sin(t * 9 + a))) ** 0.6, shaft = t < 0.22 ? 0.40 - 0.62 * t : 0.264 - 0.075 * t;
-    const wide = shaft * (0.80 + 0.21 * cleft + 0.045 * fine + 0.09 * sin(a * 3 + 1.3) + 0.05 * sin(a * 7 + t * 4) + 0.040 * bed(t) + 0.018 * sin(a * 23 + t * 37 + 2 * sin(t * 61))) * (1 - 0.16 * max(0, (t - 0.90) / 0.10) ** 2) * (1 - lid);
-    return [cos(a) * wide * 1.12 + 0.05 * t * t, t * (1 - 0.05 * sin(a * 2 + 0.7) * max(0, (t - 0.75) / 0.25)) + 0.012 * lid, sin(a) * wide * 0.86];
-  }, ([x, y, z], [, up]) => { const k = 0.84 + 0.13 * bed(y!) + 0.05 * sin(x! * 90 + 2 * sin(z! * 70)) - 0.10 * max(0, sin(Math.atan2(z!, x!) * 11 + 3 * sin(y! * 6)) - 0.55) + 0.10 * max(0, up!), pale = 0.5 + 0.5 * sin(y! * 17 + 2); return [(0.44 + 0.07 * pale) * k, (0.275 + 0.055 * pale) * k, (0.170 + 0.045 * pale) * k]; });
+    const t = min(1, r / UP), lid = max(0, r - UP) / 6, a = i / 120 * 6.2832, c = cos(a), d = sin(a), deep = 0.65 + 0.35 * cloud(c * 2 + 5, t * 4, d * 2), cleft = abs(sin(a * 2.5 + 0.9 * cloud(c * 1.5, t * 3, d * 1.5) + 0.3 * sin(a * 3))) ** 0.45, fine = cloud(c * 5.5, t * 2.2, d * 5.5), shaft = 0.264 - 0.075 * t + 0.15 * max(0, 1 - t / (0.25 + 0.07 * cloud(c * 2.5, 6.5, d * 2.5))) ** 1.7;
+    const wide = shaft * (0.80 + 0.21 * (1 - (1 - cleft) * deep) + 0.075 * fine + 0.09 * sin(a * 3 + 1.3) + 0.045 * cloud(c * 13, t * 9, d * 13) + 0.085 * bed(c * 0.25, t, d * 0.25)) * (1 - 0.16 * max(0, (t - 0.90) / 0.10) ** 2) * (1 - lid);
+    return [c * wide * 1.12 + 0.05 * t * t, t * (1 - 0.05 * sin(a * 2 + 0.7) * max(0, (t - 0.75) / 0.25)) + 0.012 * lid, d * wide * 0.86];
+  }, ([x, y, z], [, up]) => { // dark water has run down from some ledges, not from all
+    const stain = max(0, cloud(x! * 34, y! * 2.6, z! * 34) - 0.1) * max(0, 0.35 + cloud(x! * 7 + 9, y! * 5, z! * 7)), k = 0.86 + 0.19 * bed(x!, y!, z!) + 0.07 * cloud(x! * 9, y! * 9, z! * 9) - 0.22 * stain + 0.10 * max(0, up!), pale = 0.5 + 0.5 * cloud(1.5, y! * 7 + 0.3 * cloud(x! * 6, 4, z! * 6), 6.5);
+    return [(0.44 + 0.07 * pale) * k, (0.275 + 0.055 * pale) * k, (0.170 + 0.045 * pale) * k];
+  });
   return b.done();
 }
 /** A bridge that the wind has made: an arch of red rock, 42 metres from foot to foot inside and 27 high, across x. Its layers lie flat, and the softer ones have been blown out deeper */
