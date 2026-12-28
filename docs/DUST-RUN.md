@@ -38,10 +38,10 @@ Lengths, ground and light are *proposed*. Together about 41 km: some 35 minutes 
 | 1 | The Château | 2.5 | frozen mud and gravel, first light | on the lawn, among thousands | snowy mountains straight ahead | one | the crowd |
 | 2 | The Pass | 5 | tar, snow higher up, noon | first bends up to that snow | harbour lights far below, dusk | one | the only hairpins of the journey |
 | 3 | The Night Ferry | 4.5 | tar, then cobbles, night | above those lights | on the quay, and up the ramp into the ship | one | driving into a ship |
-| 4 | The Gorge | 5 | gravel, a ford, red rock, morning | the bow door opens | the last petrol pump, a dune behind it | two forks | the door |
-| 5 | First Dunes | 6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | the first blind crest |
-| 6 | The Big Nothing | 9 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open | flat out, and what comes past |
-| 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft, or an old lorry) | the air clears: towers | one fork | the lights of the posts |
+| 4 | The Gorge | 5.5 | gravel, fords, red rock, morning | the bow door opens | the last petrol pump, a dune behind it | two forks: an island of rock in the river, a table mountain on the plain | along the river bend by bend, up a ledge with the drop beside it, over the rim |
+| 5 | First Dunes | 5.6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | bends in bowls of sand, a dry river, a ridge to follow, the eye of the needle at the foot of the Thumb |
+| 6 | The Big Nothing | 7.3 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open, and one fork: round the broken salt or through it | flat out in long sweeping bends, and what comes past |
+| 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft) | the air clears: towers | one fork | a bend every ten seconds, and the lights of the posts |
 | 8 | The Mud City | 4 | hard earth, alleys, gold evening | at the gate | the great square | one | walls an arm's length away, then all that room |
 
 What links two stages is built once and stands in both: the ship, the pump, the wall of sand, the towers. Behind the finish the robot holds the wheel anyway (`homeward` in `src/sim/driver.ts`), so the clock stops on the quay and the machine rolls up the ramp by itself.
@@ -81,7 +81,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 - **The table.** Seven others in every class, with times and mishaps of their own, as in the career. A trophy for the total: gold, silver and bronze for the first three. Everybody else who arrives has the sticker, and a reason to go again.
 - **Gold on a stage**, *proposed*: every stage has medal times for each class, like every other road. The medals are kept from journey to journey, and in the normal game a stage can be driven again before going on, so they can be collected one by one. All eight have to be of the same class. Only stages driven as part of Dust Run count, not single drives afterwards.
 - **On the road** one meets one to three of them, from any class: they start earlier or later, drive the real physics (`FoeDriver`) and can be bumped. Each picks its side of a fork by the number of the journey, so it is not always the same.
-- **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side at the start of The Storm, wheels turning, its driver on top with a cup of tea, waving.
+- **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side right beside the start of The Storm, its lamps towards whoever stands there, wheels turning, its driver on top, waving.
 - **Whoever drives the Daft** meets neither. Somebody absurd overtakes them, and there is no wreck.
 - **Without the bikes and the Daft** (they land on their own): the event runs with the cars. The other two doors are not shown, what comes past is the quickest of the seven, and before the storm lies an old lorry, half buried, that has been there for years. Nothing here waits for them; they need times for their class and a line in the table.
 

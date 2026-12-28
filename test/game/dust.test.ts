@@ -32,7 +32,7 @@ test('one goes on whatever the place; the stage just done may be driven again, a
   const { run } = make(); expect(run.next).toBeNull(); expect(run.begin('royal')).toBe(false); expect(run.begin('vesper')).toBe(true); expect(run.begin('tarn')).toBe(false); expect(run.next).toBe(roads[0]!); expect(run.again).toBeNull();
   expect(run.finish(run.count, roads[1]!, 'vesper', 1, false)).toBeNull(); expect(run.finish(run.count, roads[0]!, 'tarn', 1, false)).toBeNull(); expect(run.finish(run.count + 1, roads[0]!, 'vesper', 1, false)).toBeNull(); // not its turn, not the car, another journey
   const slow = run.finish(run.count, roads[0]!, 'vesper', gold(0) * 9, false)!; expect(slow).toMatchObject({ stage: 1, class: 'car', medal: 0, place: 8, over: null, next: roads[1]! }); expect(run.next).toBe(roads[1]!); expect(run.again).toBe(roads[0]!);
-  const better = run.finish(run.count, roads[0]!, 'vesper', gold(0) * 0.99, false)!; expect(better).toMatchObject({ medal: 3, best: 3, better: true, place: 1 }); expect(run.on!.runs).toEqual([{ time: gold(0) * 0.99, gold: gold(0) }]);
+  const better = run.finish(run.count, roads[0]!, 'vesper', gold(0) * 0.99, false)!; expect(better).toMatchObject({ medal: 3, best: 3, better: true, place: 1 }); expect(run.on!.runs).toEqual([{ time: gold(0) * 0.99, gold: gold(0), pace: dustTimes(roads[0]!.id, 'vesper', false)!.pace }]);
   run.finish(run.count, roads[0]!, 'vesper', gold(0) * 5, false); expect(run.on!.runs[0]!.time).toBeCloseTo(gold(0) * 0.99, 9); expect(run.marks.car[0]).toBe(3);
   run.finish(run.count, roads[1]!, 'vesper', gold(1) * 1.1, false); expect(run.finish(run.count, roads[0]!, 'vesper', 1, false)).toBeNull(); // once the next one is done there is no way back
 });
@@ -52,7 +52,7 @@ test('all the way with gold: the trophy, its coins once, the sticker once, and t
 test('whoever arrives last has the sticker and no trophy; and the next time the others let up', () => {
   const { run, purse } = make(), last = drive(run, 'vesper', 1.75).at(-1)!; expect(last).toMatchObject({ over: 0, sticker: true, roads: false, trucks: true /* bronze on all eight */ }); expect(run.roadsOpen).toBe(false); expect(purse.coins).toBe(0);
   const places = [last.place]; for (let i = 0; i < 6 && places.at(-1)! > 3; i++) places.push(drive(run, 'vesper', 1.75).at(-1)!.place); expect(places.at(-1)!).toBeLessThanOrEqual(3); expect(places.length).toBeLessThan(6);
-  expect(letUp('car', 1, 0, [1], [1])).toBe(0);
+  expect(letUp('car', 1, 0, [1], [{ gold: 1, pace: 1.1 }])).toBe(0);
 });
 
 test('a medal on all eight, all with bikes or all with cars, opens the trucks; a mixture does not. Without an ordinary truck the door stays shut', () => {
@@ -67,10 +67,11 @@ test('gold on all eight brings the prize of the class if it exists, however many
 });
 
 test('the others: seven in every class with names of their own, the same ones for the same journey, and bad luck now and then', () => {
-  expect(new Set(CLASSES.flatMap(c => OTHERS[c])).size).toBe(21); const g = roads.map((_, i) => gold(i)), a = standings('bike', 4, 0, g, g); expect(a).toEqual(standings('bike', 4, 0, g, g)); expect(a.length).toBe(8); expect(placeOf(a)).toBe(1); expect(standings('bike', 5, 0, g, g)).not.toEqual(a);
+  expect(new Set(CLASSES.flatMap(c => OTHERS[c])).size).toBe(21); const marks = roads.map(r => dustTimes(r.id, 'vesper', false)!), g = marks.map(m => m.gold), a = standings('bike', 4, 0, g, marks); expect(a).toEqual(standings('bike', 4, 0, g, marks)); expect(a.length).toBe(8); expect(placeOf(a)).toBe(1); expect(standings('bike', 5, 0, g, marks)).not.toEqual(a);
   let n = 0; for (let no = 1; no <= 50; no++) for (let i = 0; i < 8; i++) { const bad = mishap(no, i); if (!bad) continue; n++; expect(bad.cost).toBeGreaterThan(15); expect(bad.cost).toBeLessThan(75); expect(bad.what.length).toBeLessThan(32); expect(OTHERS.car[bad.who]).toBeDefined(); } expect(n).toBeGreaterThan(150); expect(n).toBeLessThan(320);
-  // silver all the way is a place among the first three, or nearly; bronze is none
-  const place = (k: number) => { let sum = 0; for (let no = 1; no <= 40; no++) sum += placeOf(standings('car', no, 0, g.map(t => t * k), g)); return sum / 40; }; console.log('average place with 1.0, 1.06, 1.12, 1.2, 1.4 times gold:', [1, 1.06, 1.12, 1.2, 1.4].map(place).join(', ')); expect(place(1)).toBeLessThan(1.3); expect(place(1.12)).toBeLessThan(3.5); expect(place(1.6)).toBeGreaterThan(7);
+  // a drive of gold wins, but not by minutes; whoever keeps to the track with all the help there is gets onto the box about every second time; bronze is none
+  const place = (times: number[]) => { let sum = 0; for (let no = 1; no <= 40; no++) sum += placeOf(standings('car', no, 0, times, marks)); return sum / 40; }, helped = marks.map(m => m.pace * 1.06), ahead = Array.from({ length: 40 }, (_, no) => { const r = standings('car', no + 1, 0, g, marks); return r[1]!.time - r[0]!.time; });
+  console.log(`average place: gold ${place(g)}, gold and a twentieth ${place(g.map(t => t * 1.05))}, all the help there is ${place(helped)}; with gold somebody wins by ${Math.min(...ahead).toFixed(0)} to ${Math.max(...ahead).toFixed(0)} s`); expect(place(g)).toBeLessThan(1.3); expect(Math.max(...ahead)).toBeLessThan(110); expect(place(helped)).toBeLessThan(3.6); expect(place(marks.map(m => m.pace * 1.6))).toBeGreaterThan(7);
 });
 
 test('what is a secret stays one: no page speaks of the prize for the bikes', async () => {

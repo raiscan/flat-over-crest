@@ -4,15 +4,15 @@ import type { CarId } from '../contracts.ts';
  * Seconds for gold, silver and bronze on the eight stages of Dust Run in the first car of the garage, and how much more (or less) every other machine is given, stage by stage in thousandths. `off`: the
  * machines as they are; `on`: with "Real cars". Written by tools/dust.ts
  */
-export const DUST_MEDALS: Record<string, readonly [gold: number, silver: number, bronze: number]> = {
-  'chateau-1': [92.65, 115.02, 398.43],
-  'pass-1': [177.88, 218.19, 720.86],
-  'ferry-1': [159.01, 195.92, 616.43],
-  'gorge-1': [160.85, 198.13, 746.29],
-  'dunes-1': [177.36, 220.11, 994.86],
-  'salt-1': [145.57, 208.16, 1061],
-  'storm-1': [125.98, 164.66, 778.57],
-  'medina-1': [173.89, 225.16, 521.71],
+export const DUST_MEDALS: Record<string, readonly [gold: number, silver: number, bronze: number, pace: number]> = {
+  'chateau-1': [92.65, 115.02, 398.43, 92.65],
+  'pass-1': [177.88, 218.19, 720.86, 177.88],
+  'ferry-1': [159.01, 195.92, 616.43, 159.01],
+  'gorge-1': [160.85, 198.13, 746.29, 160.85],
+  'dunes-1': [177.36, 220.11, 994.86, 177.36],
+  'salt-1': [145.57, 208.16, 1061, 145.57],
+  'storm-1': [125.98, 164.66, 778.57, 125.98],
+  'medina-1': [173.89, 225.16, 521.71, 173.89],
 };
 export const DUST_PACE: Record<'off' | 'on', Partial<Record<CarId, readonly number[]>>> = {
   off: {
@@ -120,3 +120,4 @@ export const DUST_PACE: Record<'off' | 'on', Partial<Record<CarId, readonly numb
     kitchensink: [346, 411, 296, 353, 343, 480, 387, 314],
   },
 };
+export const DUST_LINE: Record<'off' | 'on', Partial<Record<CarId, readonly number[]>>> = DUST_PACE;

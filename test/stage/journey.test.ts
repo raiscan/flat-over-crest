@@ -9,7 +9,7 @@ import { checkNotes, checkRoad, checkTiles } from './checks.ts';
 
 /** The stages of Dust Run that are roads between things: the château, the pass, the harbour, the gorge and the mud city. One can hardly leave them, so what counts is that nothing stands in the way */
 const WANTED: Record<string, { /** no bend is tighter, metres */ tight: number; /** the height it begins and ends at */ from: [number, number]; to: [number, number]; ways: number }> = {
-  'chateau-1': { tight: 30, from: [40, 44], to: [46, 50], ways: 1 }, 'pass-1': { tight: 9, from: [60, 64], to: [121, 127], ways: 1 }, 'ferry-1': { tight: 11, from: [120, 126], to: [3.8, 4.6], ways: 1 }, 'gorge-1': { tight: 60, from: [4, 5.4], to: [78, 82], ways: 2 }, 'medina-1': { tight: 10, from: [18, 22], to: [25, 29], ways: 1 },
+  'chateau-1': { tight: 30, from: [40, 44], to: [46, 50], ways: 1 }, 'pass-1': { tight: 9, from: [60, 64], to: [121, 127], ways: 1 }, 'ferry-1': { tight: 11, from: [120, 126], to: [3.8, 4.6], ways: 1 }, 'gorge-1': { tight: 47, from: [4, 5.4], to: [122, 126], ways: 2 }, 'medina-1': { tight: 10, from: [18, 22], to: [25, 29], ways: 1 },
 };
 for (const [id, want] of Object.entries(WANTED)) {
   const spec = stageById(id)!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, ways: RoadData[] = stage.joker ? [road, stage.joker] : [road];

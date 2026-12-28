@@ -64,7 +64,7 @@ export class Desert implements Extra {
     this.movers.remember(); const { van, tipped, tea } = this, by = scene.passer;
     if (van) { if (by && !scene.modelled) { if (!van.body.s) { van.body.fresh = true; for (const w of van.wheels) w.fresh = true; } van.spin = by.wheels[0].spin; this.pose(van, by.pos[0], by.pos[1], by.pos[2], by.quat, 1); } else if (van.body.s) { van.body.s = 0; for (const w of van.wheels) w.s = 0; } }
     if (tipped) { tipped.spin = time * 3.1; this.pose(tipped, tipped.body.x, tipped.body.y, tipped.body.z, tipped.body.q, scene.unwrecked || scene.modelled ? 0 : 1); } // nobody has turned it off
-    if (tea) { tea.arm.s = tea.man.s = scene.unwrecked ? 0 : 1.15; const near = scene.car ? Math.hypot(scene.car.pos[0] - tea.x, scene.car.pos[2] - tea.z) : 99, wave = near < 90 ? 0.9 + 0.35 * Math.sin(time * 7) : 0.1 * Math.sin(time * 0.7), h = wave / 2; this.b[0] = Math.sin(h); this.b[1] = this.b[2] = 0; this.b[3] = Math.cos(h); times(tea.q, this.b, tea.arm.q); } // cheers
+    if (tea) { tea.arm.s = tea.man.s = scene.unwrecked ? 0 : 1.15; const near = scene.car ? Math.hypot(scene.car.pos[0] - tea.x, scene.car.pos[2] - tea.z) : 99, wave = near < 130 ? 1.5 + 0.5 * Math.sin(time * 6) : 0.1 * Math.sin(time * 0.7), h = wave / 2; this.b[0] = Math.sin(h); this.b[1] = this.b[2] = 0; this.b[3] = Math.cos(h); times(tea.q, this.b, tea.arm.q); } // he waves with it
     this.movers.settle(); if (scene.car) this.thick(scene.car.s);
     if (this.comes) { const left = 1 - clamp((scene.car?.s ?? 0) / this.length, 0, 1), away = this.comes * left * left, { at } = this.wall; at[0] = this.from[0] + Math.sin(at[3]!) * away; at[2] = this.from[1] + Math.cos(at[3]!) * away; }
   }
