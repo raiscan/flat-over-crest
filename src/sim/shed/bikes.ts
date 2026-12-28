@@ -222,7 +222,7 @@ export const mousetrap: Machine = {
 export const margherita: Machine = {
   antics: tuning => rider(tuning, { bank: .68, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },
-    drive: { ...both.drive, launch: 4600, resume: 8000, shiftUp: 7550, shiftDown: 4200, speeds: [14, 40, 60, 81, 106], torque: [6, 10, 14, 17, 18.5, 19, 18, 15, 11, 7], inertia: .23, brake: 2600, engineBrake: 4 },
+    drive: { ...both.drive, launch: 4600, resume: 8000, shiftUp: 7550, shiftDown: 4200, speeds: [14, 40, 60, 81, 106], torque: [6, 10, 14, 17, 18.5, 19, 18, 15, 11, 7], inertia: .23, brake: 2600, engineBrake: .4 },
     steering: { ...both.steering, lock: .57, speedScale: .0068 },
   },
 };

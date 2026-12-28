@@ -65,7 +65,7 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   },
   // The cone in the pipe sends the pulse back to the port. At speed the ring almost joins up between beats.
   margherita: {
-    cylinders: 1, twoStroke: true, runners: [.48], transmission: [1],
+    cylinders: 1, twoStroke: true, dings: .9, runners: [.48], transmission: [1],
     pulseMs: 3.3, pressureScale: 1.45, riseMs: .094, decayMs: .71, reboundMs: .86, pipeMs: 2.38, shellMs: 1, pipeReflect: .83, collectorDamping: .31,
     intake: .82, jitter: 175, roughness: .19, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 1.32, bass: 0,
     lean: .46, howl: [690, 53, .21, .5], edge: .56, tear: [4900, .77], rasp: 1.34, rattle: .65, level: .74,
