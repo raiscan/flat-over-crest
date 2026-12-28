@@ -117,6 +117,12 @@ test('from the first advertisement to the end of the Village Cup, twice, with th
   expect(book.open).toBe(2); expect(book.village).toBeGreaterThan(0); expect(others()).toBe(withTractor(before)); expect(errors).toEqual([]);
 }, 20_000);
 
+test('the tractor and the next class on the same evening are one short paragraph: there is room for two lines, then come the buttons', async () => {
+  const { book } = host.privateer, to = (label: string) => { for (let i = 0; i < 30 && !root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent.startsWith(label); i++) key('down'); }, drive = async () => { await until(() => screen() === 'drive'); game.skipCountdown(); await nap(6); game.finish(); expect(screen()).toBe('results'); };
+  switchOn(); press('Career'); buy(); for (const id of ['l1', 'l2', 'l3', 'l4']) (book as any).done.add(id); (book as any).signed.l = 1; book.motor!.ills = {}; book.money = 900; soon('lr'); visit('Calendar'); to('Village Cup'); key('ok', 'ok'); await drive(); while (book.event) { key('ok'); to('Out to'); key('ok'); await drive(); }
+  const news = root.querySelectorAll('.foc-pres .open').map(e => e.textContent); expect(news).toEqual(['And the farmer has given you his tractor. It waits in the garage in the main menu. The Club class is open.']); expect(errors).toEqual([]);
+}, 20_000);
+
 test('the calendar: left and right turn to the weekends to come, which can be read and not entered; a rallycross meeting is a heat, a service park and a final with four others', async () => {
   play.real = true; try {
   const { book } = host.privateer, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, rows = () => root.querySelectorAll('.pv-row').map(e => e.textContent), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = rows().findIndex(t => t.startsWith(label)); if (want < 0) throw new Error(`no row says ${label}: ${rows()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); };
