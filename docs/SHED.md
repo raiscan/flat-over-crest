@@ -16,15 +16,10 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Surplus Fish Tank | Knock down 30 things. Fence posts count | `blub` | Fire |
 | Norrbo Puddle Jumper | Splash through water five times | `zoom` | Wheelie |
 | Brenta Margherita | Finish in under thirty minutes | `yum` | Pizza |
-| Tanigawa Billycan | Finish a road in Terra Rossa | `brew` | Brew |
-| Kitami Conker | Fall off a motorbike | `bonk` | Bonk |
-| Norrbo Mousetrap | Hold a wheelie over a crest on the Puddle Jumper and land it | `snap` | Snap |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
 | Onesie Piggyback | Toot the horn ten times in one run in an ordinary car | `oink` | Fly |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
-
-The Billycan's tank is a tea kettle. Press the horn: it boils, the lid jumps, and the steam gives a push that is worth most on a hill. The Conker is the first bike for anybody. It forgives nearly twice as much as the others. Press the horn and the two conkers at the back knock together, tock tock. While they swing, nothing throws you off. The Mousetrap is the opposite: nothing happens up to four and a half thousand turns, and then all of it. Its horn is a wheelie too, twice as sudden and half as strong again. Hold it at full throttle for too long and it goes over backwards.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -67,13 +62,10 @@ How quick they are, with a very good driver, in seconds:
 | *Gold, silver* | *114, 141* | | *114, 141* | |
 | *Corran Vesper* | *108* | | *107* | |
 | Puddle Jumper | 115 | 111 | 116 | 113 |
-| Mousetrap | 118 | 112 | 116 | 114 |
-| Billycan | 122 | 117 | 123 | 117 |
 | Sidekick | 126 | 111 | 122 | 111 |
 | Margherita | 131 | 116 | 132 | 119 |
-| Conker | 132 | 124 | 132 | 125 |
 
-Without the horn all of them win silver. With it, the quickest three win gold by a second or three, or just miss it.
+Without the horn all of them win silver.
 
 ## Adding one
 
@@ -81,10 +73,14 @@ Without the horn all of them win silver. With it, the quickest three win gold by
 2. Give it a body and a trick in [sim/shed](../src/sim/shed/index.ts), a picture in [gfx/shed](../src/gfx/shed/index.ts) and a voice in [audio/shed.ts](../src/audio/shed.ts). The horn reaches the simulation as `hands.aero`. Use `car.shed[0]` for readiness from 0 to 1. The four numbers in `car.shed` travel with the car in replays and over the line to the other computer.
 3. Put the trick event in `TRICKS`. Choose a word and a figure for the finish in [shared/shed.ts](../src/shared/shed.ts). The driver's own trick events count automatically by `what`. For anything else call `this.shed.count(word)` while driving. Draw its sign, choose the typing word and add the deed text in [ui/shed.ts](../src/ui/shed.ts). Make room on the shelf for the new tile.
 4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate (`forFun`) in front of all competitive scoring.
-5. A motorbike that is to win medals goes to the end of `MOTORBIKES`. Then `bun tools/medals.ts --bikes` works out the times for its own medals; say there under `HORN` how much its trick is worth.
+5. A motorbike that is to win medals goes to the end of `MOTORBIKES`. Then `bun tools/medals.ts --bikes` works out the times for its own medals; say there under `HORN` how much its trick is worth, if it has one.
 6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board or `--onesies` to try all fourteen readers in the garage and change again on the road. `tools/two.ts` with `--cars piggyback,piggyback --mates gran,hamish` puts two boards at the table of two and checks that each player sees the other's onesie. Add `--out shots/shed --card` for pictures on a graphics card.
 
 ## The motorcycles
+
+They stand in two places. The Puddle Jumper, the Margherita and the Sidekick are machines of the shed, each with a trick on the horn button. The Billycan, the Conker and the Mousetrap are in the garage, right behind the cars one can buy, slowest first like everything there. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. `BIKES` in [contracts.ts](../src/contracts.ts) is their list. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
+
+The three were in the shed for a day. Whoever found one there still has it: `foc.v1.shed` keeps what it said, `Shed.had` reads it and the purse counts it as bought. The shed's book never refuses a machine it doesn't know, it only leaves it alone.
 
 The solo bikes are all the same machine with different figures: the Puddle Jumper, the Margherita, the Billycan, the Conker and the Mousetrap. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
 
@@ -104,10 +100,11 @@ How the solo bikes ride:
 * In the air the throttle lifts the nose and the brake drops it. The help for jumps does part of that for you.
 * The rider falls off after hitting something solid, sliding wide for too long, landing sideways or getting stuck against a bank. The help for slides decides how much is forgiven. A fall takes 1.35 seconds. Then the rider is back on the road at 6 m/s and the clock has kept running.
 * In a wheelie the rider holds an angle above the slope of the road. The extra push fades out by 49 m/s.
-* `car.shed` is all that the picture, the replay and the other player's screen get. [0] is how ready the trick is. [1] counts the falls, with the one under way as a fraction. On the Jumper and the Mousetrap [2] is the wheelie and [3] the stunt over a crest. On the scooter [2] and [3] say where the pizza will land.
-* The Billycan is a slow single: it pulls from 1500 rpm and is done at 6500. Its steam pushes for one second in every 3.6 (`BREW`), up to 41 m/s. The lid and the mug behind the saddle are parts with a life of their own. They are moved in `gfx/shed/bikes.ts` and need nothing in the physics.
-* The Conker is for beginners. `mercy` in its `Style` moves every limit at which a rider falls off to 1.8 times the usual, and its trick (`BONK`) keeps the rider on whatever happens for 1.7 seconds. `TOCKS` says when the two conkers meet; the picture and the sound both use it.
-* The Mousetrap's `snap` is the wheelie with other figures: up in a ninth of a second, a fifth more push, and it doesn't stop at the top. With the throttle more than half open it creeps on until it falls, after 1.3 seconds without help and 3.4 with everyday help. The rider's own hand counts, not the engine's: that one closes at every gear change. It has so much pull that the front wheel gets light out of every bend, and a wheel in the air doesn't steer. `keep` in its `Style` makes the rider lean on it, more firmly with more help; without help it still runs wide. The trap on the tail follows `car.shed[2]`.
+* `car.shed` is all that the picture, the replay and the other player's screen get. [0] is how ready the trick is. [1] counts the falls, with the one under way as a fraction. On the Jumper [2] is the wheelie and [3] the stunt over a crest. On the scooter [2] and [3] say where the pizza will land.
+* The Billycan is a slow single: it pulls from 1500 rpm and is done at 6500.
+* The Conker is for beginners. `mercy` in its `Style` moves every limit at which a rider falls off to 1.8 times the usual.
+* The Mousetrap sleeps up to four and a half thousand turns and has everything within the next thousand. It pulls so hard that the front wheel gets light out of every bend, and a wheel in the air doesn't steer. `keep` in its `Style` makes the rider lean on it, harder with help. Without help on tarmac the wheel comes up by itself for a moment, seven to ten degrees.
+* Two-strokes run on. With the throttle shut a four-stroke pumps against closed valves; `engineBrake` is about a third of the greatest torque on the Billycan. A two-stroke has next to nothing to hold it back, one to three per cent, so the brakes have to do it, and changing down helps little. One hears it as well: `dings` in the voice makes beats go missing with the throttle shut and lets it clear its throat afterwards, `burbles` is what a big single does instead.
 
 ## The co-driver on the back
 
@@ -123,7 +120,7 @@ With a co-driver chosen, somebody sits behind on every solo bike, holds on round
 For another bike, follow "Adding one" and then:
 
 1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
-2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is, and in `PILLION` the same for the co-driver. Something that dangles gets a line in `LOOSE` there.
+2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is, and in `PILLION` the same for the co-driver.
 3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. Its print is a small function in `bike_print.py`.
 4. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
 5. One list knows the bikes by name, and the type checker won't remind you: `RECORDED` in `audio/engine.ts`, which picks a recorded engine for browsers that can't make the sound themselves.

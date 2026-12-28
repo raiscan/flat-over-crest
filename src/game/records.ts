@@ -1,4 +1,4 @@
-import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HOUSE_CARS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TYRES, WRAPS, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, CO_DRIVERS, HELP_LEVELS, HOUSE_CARS, HORN_KINDS, INSTRUMENTS, NAVIGATION, TRUCKS, TYRES, WRAPS, isTruck, type Aids, type AidId, type CarId, type CarPose, type OwnCar, type RoadData, type Settings, type StageSpec } from '../contracts.ts';
 import { CO_DRIVER } from '../shared/codrivers.ts';
 import { base64ToBytes } from '../shared/files.ts';
 import { LEVELS } from '../shared/help.ts';
@@ -92,6 +92,7 @@ export class Records {
   }
 
   saveSettings(settings: Settings): void {
+    if (this.trying) return;
     try {
       const text = JSON.stringify(settings);
       if (CAR_SPEC[settings.car]?.shed) this.storage().setItem(SETTINGS, text); // even a full shed may not displace a ghost
@@ -99,8 +100,10 @@ export class Records {
     } catch { /* Keep the live settings. */ }
   }
 
+  /** somebody only tries a car that is not theirs (`lend` in index.ts): nothing that happens now is kept */ trying = false;
   /** times and options matter more than the ghosts of random stages: when the store is full, those make room */
   private write(key: string, text: string): void {
+    if (this.trying) return;
     const storage = this.storage();
     try { storage.setItem(key, text); } catch { this.forget([]); storage.setItem(key, text); }
   }
@@ -162,9 +165,9 @@ export class Records {
 
 const STRIDE = 26;
 /** Motorbikes have the four numbers of `car.shed` behind every step: whether the rider sits, falls or stands on one wheel. */
-const RIDER = 8, FIRST_BIKE = 4096, SHARE = 8000;
-const codeOf = (id: CarId) => motorbike(id) ? FIRST_BIKE + (MOTORBIKES as readonly CarId[]).indexOf(id) : CARS.indexOf(id);
-const carOf = (code: number): CarId | undefined => code >= FIRST_BIKE ? MOTORBIKES[code - FIRST_BIKE] : CARS[code];
+const RIDER = 8, FIRST_BIKE = 4096, FIRST_TRUCK = 200, SHARE = 8000;
+const codeOf = (id: CarId) => motorbike(id) ? FIRST_BIKE + (MOTORBIKES as readonly CarId[]).indexOf(id) : isTruck(id) ? FIRST_TRUCK + TRUCKS.indexOf(id) : CARS.indexOf(id);
+const carOf = (code: number): CarId | undefined => code >= FIRST_BIKE ? MOTORBIKES[code - FIRST_BIKE] : CARS[code] ?? TRUCKS[code - FIRST_TRUCK];
 /** Of the falls only how far the present one is, and not where a pizza lands: a ghost throws nothing. */
 const ownNumber = (id: CarId, shed: readonly number[] | undefined, i: number) => !shed || id === 'margherita' && i > 1 ? 0 : i === 1 && id !== 'sidekick' ? shed[1]! % 1 : shed[i]!;
 const HZ = 30;
@@ -183,6 +186,8 @@ function bytesToBase64(bytes: Uint8Array): string {
 
 /** steps to a metre in which a ghost keeps its place on the road; on a road longer than 13 km they have to be coarser */
 const fine = (road: RoadData) => (road.count > 13_000 ? 2 : 5);
+
+/** the number a car has on a ghost: its place in CARS; the trucks have a row of their own further on, so that both lists can grow */
 
 export function packGhost(tape: RunTape, road: RoadData, spec: StageSpec, id: CarId = 'vesper'): string | null {
   const count = Math.ceil(tape.duration * HZ) + 1;

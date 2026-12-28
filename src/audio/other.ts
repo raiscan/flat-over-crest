@@ -6,7 +6,7 @@ import { CAR_SPEC, Hit, limitOf } from '../contracts';
 import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts';
 import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
 import { Horn } from './horn';
-import { inShed } from '../shared/shed';
+import { special } from '../shared/shed';
 import { ShedSound } from './tricks';
 import { roadBeds, type AudioLibrary } from './library';
 import type { CarSound } from './mixer';
@@ -80,7 +80,7 @@ export class OtherCar {
     const voice = voiceOf(id, other.engine);
     if (voice !== this.car || id === 'piggyback' && this.shed?.mate !== (other.mate ?? 'rory')) {
       this.shed?.retire(time);
-      this.shed = inShed(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate) : undefined;
+      this.shed = special(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate) : undefined;
     }
     if (voice !== this.car) { this.car = voice; this.engine?.setCar(voice, time); }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';

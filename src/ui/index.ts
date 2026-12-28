@@ -5,7 +5,7 @@
 
 import { ROW, sold } from '../shared/prizes.ts';
 import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
-import { CAR_SPEC, SHED, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, SHED, TRUCKS, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -31,7 +31,7 @@ import { ROUTE_CSS } from './route.ts';
 import { DUST_CSS, DustScreen, arrive, dustPlan } from './dust.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
-import { inShed } from '../shared/shed.ts';
+import { inGarage, inShed } from '../shared/shed.ts';
 import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
@@ -88,7 +88,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
   const toastEl = h('div', 'foc-toast');
   let toastTimer = 0;
 
-  let normal: CarId = host.shed?.last ?? 'vesper', parked: ShedCar | null = null;
+  let normal: CarId = host.shed?.last ?? 'vesper', parked: CarId | null = null;
   let letters = '', arrows = '';
   let uncover: Uncover | null = null;
   let plan: Plan | null = null, considered: StageSpec | null = null, insisted: TyreId | null = null;
@@ -110,7 +110,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
       if (!parked && next.car !== cur.car && !host.two?.view().me) {
-        if (!inShed(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
+        if (!inShed(cur.car) && !inGarage(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
         if (inShed(next.car)) host.shed?.remember(normal);
       }
       host.setSettings(next);
@@ -133,7 +133,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     arriving: true,
   };
   const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 });
-  const garage = () => ROW.filter(id => !CAR_SPEC[id].soon && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
+  const garage = () => [...ROW, ...TRUCKS].filter(id => (!CAR_SPEC[id].soon || id === host.purse.loan) && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
@@ -219,9 +219,9 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
 
   function show(next: UIScreen): void {
     arrows = letters = '';
-    // No machine in either career's save, even as the car that was left outside.
+    // No machine and no motorbike in either career's save, even as the car that was left outside.
     const car = ctx.settings().car;
-    if (inShed(car) && (next === 'rwc' || next === 'rxwc' || next === 'shop' || next === 'career' || next === 'privateer')) {
+    if ((inShed(car) && next === 'shop') || (inShed(car) || inGarage(car)) && (next === 'rwc' || next === 'rxwc' || next === 'career' || next === 'privateer')) {
       parked = car; ctx.change(s => { s.car = host.purse.has(`car:${normal}`) ? normal : 'vesper'; });
     }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }

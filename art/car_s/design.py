@@ -123,7 +123,8 @@ def PANELS(label, mid, lo, hi):
 
 def PROXY(x, y, z): return join(join(join(hull(x, y, z), front(x, y, z), .10), rear(x, y, z), .10), dome(x, y, z), .12)
 W4 = ('FL', 'FR', 'RL', 'RR')
-NODES = ['body', 'bumper_F', 'bumper_R', 'door_FL', 'door_FR', 'mirror_L', 'mirror_R', 'wing', 'fan', 'wobble_sock', 'glass', 'lamps', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver']
+NODES = ['body', 'bumper_F', 'bumper_R', 'door_FL', 'door_FR', 'mirror_L', 'mirror_R', 'wing', 'fan', 'wobble_sock', 'glass', 'lamps', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'underbody', 'crew_driver', 'seat_codriver', 'crew_codriver']
+OWN = {'_lod1': dict(seat_codriver=520, crew_codriver=1400), '_lod2': dict(seat_codriver=150, crew_codriver=420)}      # as in ../rx/rxshape.py
 EXTRAS, SKIN = ('none',), ('body', 'door_FL', 'door_FR', 'glass')
 def _four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4}
 SHARE = {'_lod1': dict(body=26, bumper_F=1.2, bumper_R=1.2, door_FL=4.2, door_FR=4.2, mirror_L=.6, mirror_R=.6, wing=4, fan=2.4, wobble_sock=.6, glass=2.0, lamps=5, interior=8, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, underbody=6, crew_driver=4, **_four(wheel=5.7, caliper=.4)),

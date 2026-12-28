@@ -31,6 +31,7 @@ def PANELS(label, mid, lo, hi):
 
 def PROXY(x, y, z): return join(join(join(C.lower(x, y, z), C.wing(x, y, z), .06), C.cabin(x, y, z), .06), C.lid(x, y, z), .05)
 NODES = nodes('body', 'bonnet', 'bootlid', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'mirror_L', 'mirror_R')
+FRAMES = (.022, .0020, .0008, 0)                                           # round its windows, as it was approved (../rx/rxshape.py)
 EXTRAS, SKIN = ('none',), ('body', 'bonnet', 'bootlid', 'door_FL', 'door_FR', 'glass')
 SHARE = shares(dict(body=20, bonnet=3.5, bootlid=2, door_FL=3.2, door_FR=3.2, bumper_F=4, bumper_R=1.4, mirror_L=.6, mirror_R=.6), dict(body=24, bonnet=3.5, bootlid=2, door_FL=3.4, door_FR=3.4, bumper_F=3, bumper_R=1.2, mirror_L=.5, mirror_R=.5))
 

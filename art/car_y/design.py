@@ -28,9 +28,10 @@ def PANELS(label, mid, lo, hi):
 
 def PROXY(x, y, z): return np.minimum(join(C.nose(x, y, z), box(x, y + .15, z - .45, .40, .72, .27, .12), .12), true(lambda x, y, z: np.maximum(np.maximum(np.abs(y + .15) - .40, .55 - z), np.maximum(z - 1.42, x - .40 + .12 * (z - .5))))(x, y, z))
 PROXY_BOX = (-1.0, 1.34, .50, .14, 1.45)
-NODES = nodes('body', 'bonnet', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'engine', 'wobble_aerial', but=('glass', 'wiper_L', 'wiper_R'))
+NODES = nodes('body', 'bonnet', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'engine', 'wobble_aerial', 'wobble_codriver', but=('glass', 'wiper_L', 'wiper_R', 'seat_codriver'))
 EXTRAS, SKIN = ('none',), ('bonnet',)
 SHARE = shares(dict(body=26, bonnet=2, door_FL=.4, door_FR=.4, bumper_F=1.2, bumper_R=1.4, engine=9, wobble_aerial=.3), dict(body=30, bonnet=2, door_FL=.4, door_FR=.4, bumper_F=1, bumper_R=1.2, engine=7, wobble_aerial=.25))
+OWN = {'_lod1': dict(crew_codriver=1700, wobble_codriver=500), '_lod2': dict(crew_codriver=520, wobble_codriver=120)}
 for S_ in SHARE.values(): S_['crew_driver'] = 9; [S_.pop(k) for k in ('glass', 'wiper_L', 'wiper_R')]      # everybody sees the driver
 
 

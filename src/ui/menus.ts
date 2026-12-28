@@ -640,7 +640,7 @@ export class GarageScreen implements Screen {
         value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
         step: d => { changeReader(ctx, d); this.dress(); } },
       { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
-      { label: 'Buy this car', hidden: () => shed() || !locked(), help: 'Or win it. Every cup brings a new car.', value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
+      { label: 'Buy this car', hidden: () => shed() || !locked(), get help() { return spec().bike ? 'It is yours for good, on every road and round every circuit.' : 'Or win it. Every cup brings a new car.'; }, value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { label: 'Set up the car', hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
       { label: 'Stickers', hidden: () => locked() || !stickers(ctx.settings().car), help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },
       { label: 'Paint', gap: true, hidden: not('colours'), help: 'Ready-made paint jobs. Change any colour below to make your own.',
@@ -654,7 +654,7 @@ export class GarageScreen implements Screen {
           pick: c => ctx.change(x => { x.metal = Math.max(0, METALS.indexOf(c)) as 0 | 1 | 2; }) } },
       { label: 'Paint', gap: true, hidden: not('gold'), help: 'Gold all over. There is nothing to paint on this one.', value: () => 'Solid gold' },
       { label: 'Doors', hidden: () => !spec().doors, help: 'Up, of course. They close before you drive.', value: () => (this.open ? 'Up' : 'Down'), step: () => this.doors(!this.open) },
-      { label: 'Start number', gap: true, hidden: locked, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : 'Painted on the doors and the roof.'; }, value: () => String(L().number),
+      { label: 'Start number', gap: true, hidden: locked, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : spec().bike ? 'On both sides.' : 'Painted on the doors and the roof.'; }, value: () => String(L().number),
         step: d => ctx.change(x => { x.number = ((x.number - 1 + d + 99) % 99) + 1; }) },
     ]);
     clear(this.col); add(this.col, [h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note]); this.form.focus(at, false);

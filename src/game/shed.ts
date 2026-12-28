@@ -1,17 +1,18 @@
 /** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
-import { CARS, Hit, SHED, type CarId, type Controls, type ShedCar, type SimEvent } from '../contracts.ts';
-import { frameOf } from '../shared/bikes.ts';
+import { CARS, Hit, SHED, type CarId, type Controls, type GarageBike, type ShedCar, type SimEvent } from '../contracts.ts';
 import { DEEDS, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
 
 const KEY = 'foc.v1.shed';
-type Book = { v: 1; cars: ShedCar[]; last?: CarId; tried?: ShedCar[]; knocks: number; splashes: number; times: Record<string, number> };
+/** `cars` and `tried` may name machines that are not in the shed (any more): the motorbikes that moved to the garage, or one from a newer version. They stay in the book, and whoever had such a bike still has it. */
+type Book = { v: 1; cars: string[]; last?: CarId; tried?: string[]; knocks: number; splashes: number; times: Record<string, number> };
 const empty = (): Book => ({ v: 1, cars: [], knocks: 0, splashes: 0, times: {} });
 const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max;
+const name = (c: unknown) => typeof c === 'string' && /^[a-z]{2,24}$/.test(c);
 function read(text: string | null): Book | null {
   if (text) try {
     const b: Book = JSON.parse(text);
-    if (b?.v === 1 && (b.last === undefined || CARS.includes(b.last)) && Array.isArray(b.cars) && b.cars.every(c => SHED.includes(c)) &&
-      (!('tried' in b) || Array.isArray(b.tried) && b.tried.every(c => SHED.includes(c))) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
+    if (b?.v === 1 && (b.last === undefined || CARS.includes(b.last)) && Array.isArray(b.cars) && b.cars.every(name) &&
+      (!('tried' in b) || Array.isArray(b.tried) && b.tried.every(name)) && whole(b.knocks, KNOCKS) && whole(b.splashes, SPLASHES) &&
       b.times && typeof b.times === 'object' && !Array.isArray(b.times) && Object.values(b.times).every(t => t > 0 && Number.isFinite(t))) return b;
   } catch { /* Start again. */ }
   return null;
@@ -37,15 +38,17 @@ export class Shed {
       if (!from) return true;
       // Two simultaneous writers can both have read the same book. Put any missing keys and better times back.
       let missing = false;
-      for (const id of local.cars) if (!this.has(id)) { from.cars.push(id); missing = true; }
-      for (const id of local.tried ?? []) if (!this.tried(id)) { (from.tried ??= []).push(id); missing = true; }
+      for (const id of local.cars) if (!from.cars.includes(id)) { from.cars.push(id); missing = true; }
+      for (const id of local.tried ?? []) if (!from.tried?.includes(id)) { (from.tried ??= []).push(id); missing = true; }
       for (const k of ['knocks', 'splashes'] as const) if (from[k] < local[k]) { from[k] = local[k]; missing = true; }
       for (const [key, time] of Object.entries(local.times)) if (time < (from.times[key] ?? Infinity)) { from.times[key] = time; missing = true; }
       if (missing) this.save();
       return true;
     } catch { return wiped; } // keep playing with the book in memory
   }
+  /** somebody only tries a car (`lend` in index.ts): the book stays as it is */ trying = false;
   private save(): void {
+    if (this.trying) return;
     try { const text = JSON.stringify(this.book); this.storage().setItem(KEY, text); this.known = text; } catch { /* For this visit only, then. */ }
   }
   reset(): void {
@@ -69,8 +72,6 @@ export class Shed {
     if (event.type === 'trick') {
       this.count(event.what);
       if (car === 'runnerbean' && event.what === 'tipped') return this.deed('tipped');
-      if (event.what === 'fall' && frameOf(car) && !this.has('conker')) return this.deed('fall');
-      if (event.what === 'bravo' && frameOf(car)?.wheelie /* the sofa has one of its own */ && !this.has('mousetrap')) return this.deed('stunt');
     } else if (event.type === 'splash') {
       const dry = time - this.wet >= .8; this.wet = time;
       if (dry && !this.has('puddle')) return this.deed('splashes');
@@ -83,6 +84,8 @@ export class Shed {
     return null;
   }
   has(id: ShedCar): boolean { return id === 'runnerbean' || this.book.cars.includes(id); }
+  /** a motorbike that was in here before it moved to the garage */
+  had(id: GarageBike): boolean { this.look(); return this.book.cars.includes(id); }
   tried(id: ShedCar): boolean { return !!this.book.tried?.includes(id); }
   used(id: ShedCar): void {
     if (this.tried(id)) return;
@@ -123,7 +126,7 @@ export class Shed {
     const n = (this.counts.get(word) ?? 0) + by; this.counts.set(word, n); return n;
   }
   /** Seconds for this machine alone. With a time, keep it if it is better and tell what stood there before. */
-  best(id: ShedCar, road: string, time?: number): number | null {
+  best(id: ShedCar | GarageBike, road: string, time?: number): number | null {
     this.look();
     const key = id + '/' + road, old = this.book.times[key] ?? null;
     if (time !== undefined && time > 0 && Number.isFinite(time) && (old === null || time < old)) { this.book.times[key] = time; this.save(); }

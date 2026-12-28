@@ -34,6 +34,7 @@ export interface Site {
 }
 export interface Props extends Drawable {
   readonly site: Site | null;
+  /** metres that the arches over the road stand higher than usual, for whoever would not fit under them */ tall: number;
   load(stage: StageData, ground: Ground, progress: (done: number) => void): Promise<void>;
   update(dt: number, time: number, car: VehicleState | null, horn?: boolean, other?: RivalFrame | null, events?: readonly SimEvent[]): void;
 }
@@ -255,7 +256,7 @@ export function createProps(r: Renderer): Props {
   const g = r.g, programs = compileSurface(g, propSurface);
   let state: StageProps | null = null, loadId = 0;
   return {
-    get site() { return state?.site ?? null; },
+    get site() { return state?.site ?? null; }, tall: 0,
     async load(stage, ground, progress) {
       const id = ++loadId, layout = layOut(stage, ground);
       const stageFiles: Promise<Node[]>[] = [], look = lateLook(stage.spec.place), { things } = look ?? {};
@@ -364,7 +365,7 @@ export function createProps(r: Renderer): Props {
           const count = b.counts[slot + lod];
           if (!count) continue;
           if (b.own !== own) p.t('uPropAtlas', (own = b.own) ? state.own! : state.atlas);
-          p.i('uMode', b.mode);
+          p.i('uMode', b.mode); if (b.mode === Motion.Arch) p.f('uTall', this.tall);
           ids.bind(p, b.bases[slot + lod]);
           g.draw(b.lods[lod], count);
         }

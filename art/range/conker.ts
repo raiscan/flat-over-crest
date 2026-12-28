@@ -1,31 +1,23 @@
-/** A small two-stroke for the woods, early seventies. The tank is a horse chestnut with its pale patch, the tins at the sides are its spiky shell, and two more hang on strings at the back. */
-import { type V, type UV, X, Y, Z, plus, mul, steps } from './press.ts';
+/** A small two-stroke for the woods, early seventies: chrome, chestnut brown and cream. Whoever looks twice sees where it has the shape of its tank from. */
+import { type V, X, Z, plus, mul, steps } from './press.ts';
 import { lamp, rail } from './open.ts';
-import { arm, axes, bars, blue, body, bright, clocks, coil, crosser, cycle, dark, drive, fork, gaiter, guard, hide, legs, pipe, plate, board, ribs, rubber, shell, sides, white, paint, type Make } from './motorcycle.ts';
+import { block, c, flank, hull, line } from './bodywork.ts';
+import { arm, axes, bars, blue, body, bright, clocks, coil, crosser, cycle, dark, drive, fork, gaiter, guard, hide, legs, pipe, plate, board, ribs, rubber, shell, sides, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = [0, .94, -.452], tail: V = [0, .628, 1.03];
-/** seen from above: the pale patch is in the middle of the page, the grain runs round it */
-const nut = (x0: number, z0: number, k: number): UV => ([x, , z]) => [.25 + (x - x0) * k, .25 + (z - z0) * k];
-const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.007, 54, .017, .026], legs: [.085, .5, .0225, .016, bright], drums: [.068, .07], stand: .28, clothes: 'wax', mate: 'tweed', block: [.38, .66], rim: { base: [.72, .72, .71], metallic: .94, roughness: .22 },
-  own: { husk: { base: [.15, .27, .045], roughness: .62 }, alloy: { base: [.52, .52, .51], roughness: .4, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .46, metallic: .3 } } };
+const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.007, 54, .017, .026], legs: [.085, .5, .0225, .016, bright], drums: [.068, .07], stand: .28, clothes: 'wax', mate: 'rally', block: [.38, .66], rim: { base: [.72, .72, .71], metallic: .94, roughness: .22 },
+  own: { alloy: { base: [.52, .52, .51], roughness: .4, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .46, metallic: .3 } } };
 await cycle('conker', make, head, tail, p => {
-  const fine = !p.lod, far = p.lod === 2, n = p.count(26, 14, 8), skin = nut(0, -.075, 1.1);
-  // The nut, fat in front, and a filler cap in the middle of the patch.
-  shell(p, body, paint, [[-.292, .03, .80, .87], [-.28, .078, .775, .905], [-.245, .108, .735, .926], [-.18, .126, .708, .934], [-.1, .127, .70, .92], [-.02, .113, .702, .882], [.045, .09, .72, .845], [.092, .064, .74, .81], [.106, .03, .76, .79]], skin, .82);
-  p.lathe(body, bright, [0, .902, -.075], [0, .985, .17], [[0, .03], [.012, .031], [.017, .027], [.02, .009], [.021, .001]], n);
+  const fine = !p.lod, far = p.lod === 2, n = p.count(26, 14, 8);
+  // A small round tank, fat in front, with a cream panel on each side and a filler cap a little behind the middle.
+  hull(p, body, paint, [-.112, .296], { wide: line([-.112, .05], [-.06, .09], [.02, .124], [.1, .14], [.18, .138], [.25, .116], [.296, .08]), top: line([-.112, .806], [-.04, .866], [.06, .92], [.14, .941], [.22, .934], [.296, .892]), belt: line([-.112, .778], [.1, .802], [.296, .826]),
+    low: line([-.112, .752], [0, .712], [.12, .7], [.22, .718], [.296, .776]), nt: 2.1, nb: 2.2, cap: [.06, .09] }, { sided: flank(-.115, .3, .945, .95), n: [30, 40] });
+  p.lathe(body, bright, [0, .926, -.08], [0, .985, .1], [[0, .031], [.012, .032], [.017, .028], [.02, .01], [.021, .001]], n);
   // Saddle. Brown as well, ribbed across.
   shell(p, body, 'interior', [[-.006, .001, .823, .825], [-.004, .035, .81, .838], [.015, .06, .80, .85], [.08, .082, .782, .828], [.22, .107, .752, .806], [.45, .113, .752, .808], [.62, .102, .758, .818], [.69, .086, .768, .82], [.704, .05, .778, .81], [.709, .001, .794, .796]], hide, .48);
   if (fine) for (let i = 0; i < 15; i++) { const z = .11 + .034 * i; p.tube(body, rubber, [-.092, .809 + .012 * Math.max(0, z - .5) - .06 * Math.max(0, .17 - z) * -1, z], [.092, .809 + .012 * Math.max(0, z - .5) + .06 * Math.max(0, .17 - z), z], .0042, 6); }
-  // The shell, one half on each side: oil on the right, the battery on the left. Soft spikes all over.
-  const many = p.count(62, 34, 0);
-  for (const s of sides) {
-    const c: V = [s * .062, .592, .262], [a, b, d] = [.066, .104, .108], at = (q: V, k = 1): V => [c[0] + q[0] * a * k, c[1] + q[1] * b * k, c[2] + q[2] * d * k];
-    p.skin(body, 'husk', steps(p.count(20, 12, 7), 0, 2 * PI), steps(p.count(9, 6, 4), 0, PI * .56), (t, v) => at([s * cos(v), sin(v) * cos(t), sin(v) * sin(t)]), (t, v) => [s * cos(v) / a, sin(v) * cos(t) / b, sin(v) * sin(t) / d], undefined, 1, true);
-    for (let i = 0; i < many; i++) {
-      const x = 1 - .98 * (i + .5) / many, r = Math.sqrt(1 - x * x), t = i * 2.39996, q: V = [s * x, r * cos(t), r * sin(t)], out: V = [q[0] / a, q[1] / b, q[2] / d];
-      p.lathe(body, 'husk', at(q, .97), out, [[0, .0105], [.009, .006], [.026, .0008]], p.count(6, 4, 3));
-    }
-  }
+  // A cover on each side: oil on the right, the battery on the left. The number goes there.
+  for (const s of sides) { block(p, body, paint, [[-.135, .69], [-.36, .695], [-.405, .655], [-.3, .53], [-.185, .505], [-.13, .58]], .014, { x: s * .1, r: .011, uv: blue }); plate(p, body, c(s * .1152, -.25, .612), [0, 0, -.166 * s], [0, .113, 0], board); }
   // Round cases, one square finned cylinder, a fan of ribs on top.
   p.box(body, 'alloy', [0, .328, .002], [.134, .218, .30], far ? 0 : .06); p.box(body, 'alloy', [0, .43, -.056], [.12, .04, .15], far ? 0 : .018);
   ribs(p, 'alloy', [0, .45, -.062], .14, Array.from({ length: 8 }, (_, i) => [i * .0122, .08 - .0012 * (7 - i), .082 - .0012 * (7 - i)]), .0026, .72);
@@ -72,11 +64,5 @@ await cycle('conker', make, head, tail, p => {
   }
   p.box(body, 'soot', [0, .612, .985], [.074, .08, .07], far ? 0 : .011, undefined, axes(-.35)); p.box(body, 'lamp_tail', tail, [.086, .052, .028], fine ? .01 : 0); p.box(body, 'lamp_brake', plus(tail, Z, .013), [.062, .03, .008]);
   plate(p, body, [0, .532, 1.032], [.152, 0, 0], [0, .1, .026], board); p.tube(body, dark, [-.15, .612, .99], [.15, .612, .99], .0058, p.count(7, 5, 3));
-  // Two on strings, one beside each end of the plate. The hole goes right through, the knot is underneath.
-  for (const s of sides) {
-    const name = s < 0 ? 'conker_L' : 'conker_R', hook: V = [s * .12, .604, 1.04], nutAt: V = [s * .12, .458, 1.04], r = .045; p.node(name, hook);
-    if (!far) lamp(p, body, [s * .152, .612, 1.0], .019, 'lamp_indicator', 1); p.tube(body, dark, [s * .12, .612, .99], hook, .0045, 5);
-    p.lathe(name, paint, hook, mul(Y, -1), [0, .189].map(h => [h, far ? .005 : .0036]), p.count(6, 5, 3), white); if (!far) p.lathe(name, paint, [hook[0], .411, hook[2]], Y, [[-.01, .001], [-.006, .009], [.002, .009], [.006, .001]], 7, white);
-    const m = p.count(12, 8, 4); p.lathe(name, paint, nutAt, Y, steps(m, 0, PI).map(a => [-r * .9 * cos(a), Math.max(.0001, r * 1.04 * sin(a))]), p.count(22, 12, 7), nut(hook[0], hook[2] - .008, 3.6));
-  }
+  for (const s of sides) if (!far) lamp(p, body, [s * .152, .612, 1.0], .019, 'lamp_indicator', 1);
 });

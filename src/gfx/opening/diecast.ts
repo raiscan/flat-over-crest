@@ -177,7 +177,7 @@ function mould(g: Device, nodes: Node[], table: Record<string,Material>, pivots:
   const parts: Part[] = [], ids: number[] = [];
   for (const node of nodes) {
     const name = node.name.replace(/\.\d+$/,'');
-    if (/^(crew|hands|lplate|needle|rope|horse)/.test(name)) continue;
+    if (/^(crew|seat_codriver|hands|lplate|needle|rope|horse)/.test(name)) continue;
     const id = Math.max(0,moving.indexOf(name)), [x,y,z] = node.translation;
     if (id) pivots[id] = node.translation;
     for (const p of node.parts) {

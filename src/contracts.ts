@@ -348,7 +348,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk', 'snap'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -461,16 +461,19 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'mousetrap', 'sidekick', 'piggyback'] as const;
+export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
-/** Trucks for the desert: won, never bought or lent. There is none yet */
-export const TRUCKS = [] as const;
-export const isTruck = (id: string): boolean => (TRUCKS as readonly string[]).includes(id);
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...TRUCKS] as const;
+/** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
+export const BIKES = ['billycan', 'conker', 'mousetrap'] as const;
+export type GarageBike = (typeof BIKES)[number];
+/** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
+export const TRUCKS = ['daft'] as const;
+export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
 /** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
-export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...SHED];
+export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...SHED, ...TRUCKS];
 
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
@@ -512,7 +515,9 @@ export interface CarSpec {
   /** width, height, length of the body */ size: Vec3; /** metres above the ground: something sits on the roof, and this is how high it reaches */ top?: number;
   /** the driver's eyes, car space */ eye: Vec3; /** how far below the horizon the driver looks, metres at 20 m (1.15 when not given) */ gaze?: number;
   /** a van: where the camera on the bonnet stands, metres up and metres ahead of the middle. For all others it follows from their size */ lid?: [up: number, ahead: number];
-  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[]; /** they point at the sky */ up?: true;
+  /** as tall as a house: where the cameras behind it stand, metres behind its middle and above the ground. The one further off stands a third further. For all others both follow from their size */ behind?: [back: number, up: number];
+  /** where the tail pipes end, car space: flames and steam come out here */ pipes: Vec3[]; /** they point at the sky */ up?: true; /** and black smoke comes out of them until the turbochargers have woken up */ soot?: true;
+  /** how high the headlamps stand, when that is much above the usual 0.68 m */ lamps?: number;
   /** where a rope is tied on, car space: something bounces along behind (src/gfx/tow.ts), and the cameras stand back to see it */ hook?: Vec3;
   /** 'colours': painted in the player's three colours. 'metals': real gold, silver and bronze (Settings.metal says which leads). 'gold': always gold */
   paint: 'colours' | 'metals' | 'gold';
@@ -524,7 +529,9 @@ export interface CarSpec {
   /** fans under it, or a floor that sucks: far quicker than all the others. Such a car is won, never bought and never lent, is nobody's measure for a medal, and does not go into the careers */ fan?: true;
   /** it gets a black spot on its paint for every final that is won in it (src/gfx/dots.ts) */ dots?: true;
   /** made for rallycross: it races on the circuits, and on the roads of the rallies only for whoever has finished the RWC (mayRace in src/shared/rwc.ts) */ cross?: true;
+  /** nobody fits in beside the driver: whoever calls the corners sits in the service tent and talks by radio (src/audio/radio.ts) */ radio?: true;
   /** out of the shed: only for fun (src/shared/shed.ts) */ shed?: true;
+  /** a motorbike from the garage: BIKES. The rider balances it (src/sim/shed/bikes.ts), and its horn is only a horn */ bike?: true;
   /** still being built: the game can load it, players do not see it */ soon?: true;
   /** until its own model is there it borrows the body of this one */ like?: CarId;
 }
@@ -564,9 +571,9 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   twostep: { maker: 'Maypole', name: 'Twostep', line: 'No engine, two motors. It whispers, and then it is gone.', wheelbase: 2.735, track: 1.6, radius: 0.335, tyre: 0.115, size: [1.87, 1.46, 4.6], eye: [0.37, 1.13, 0.12], pipes: [], electric: true, paint: 'colours', limit: 14000, works: { primary: '#1b1e27', secondary: '#29c7b8', accent: '#ff8a3c' } },
   halfstep: { maker: 'Maypole', name: 'Half Step', line: 'Seats two, provided they are in a queue.', wheelbase: 1.686, track: 1.087, radius: .265, tyre: .0675, size: [1.234, 1.454, 2.338], eye: [0, 1.101, -.076], pipes: [], electric: true, paint: 'colours', limit: 10500, works: { primary: '#68d5d0', secondary: '#242955', accent: '#fdf3ab' } },
   quickmarch: { maker: 'Maypole', name: 'Quick March', line: 'Second gear is for the back wheels.', wheelbase: 2.9, track: 1.6725, radius: .356, tyre: .1425, size: [1.966, 1.378, 4.963], eye: [.335, .993, .13], pipes: [], electric: true, paint: 'colours', limit: 16000, works: { primary: '#e2f0ea', secondary: '#31234a', accent: '#ce185b' } },
-  midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.0, track: 1.28, radius: 0.33, tyre: 0.125, size: [1.58, 1.08, 3.24], eye: [0, 0.845, 0.26], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, doors: true, works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
-  gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, one seat in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.345, tyre: 0.13, size: [1.9, 1.15, 4.2], eye: [0, 0.985, 0.07], pipes: [[-0.055, 0.345, 2.13], [0.055, 0.345, 2.13]], paint: 'colours', limit: 12100, fan: true, doors: true, works: { primary: '#4a6b7c', secondary: '#eef2f0', accent: '#f0b414' } },
-  peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.84, track: 1.64, radius: 0.35, tyre: 0.15, size: [2.04, 1.03, 4.8], eye: [0, 0.815, 0.22], pipes: [[-0.375, 0.628, 2.23], [0.375, 0.628, 2.23]], paint: 'colours', limit: 18000, fan: true, doors: true, works: { primary: '#434a52', secondary: '#efe5cf', accent: '#d9822b' } },
+  midge: { maker: 'Thimble', name: 'Midge', line: 'A tiny black dart with two big fans. It sticks to the road like a fly.', wheelbase: 2.0, track: 1.28, radius: 0.33, tyre: 0.125, size: [1.58, 1.08, 3.24], eye: [0, 0.845, 0.26], pipes: [], electric: true, paint: 'colours', limit: 14000, fan: true, radio: true, doors: true, works: { primary: '#17191e', secondary: '#c9f24b', accent: '#eef0ea' } },
+  gale: { maker: 'Fairweather', name: 'Gale', line: 'Twelve cylinders, the driver in the middle, and a fan at the back.', wheelbase: 2.7, track: 1.56, radius: 0.345, tyre: 0.13, size: [1.9, 1.15, 4.2], eye: [0, 0.985, 0.07], pipes: [[-0.055, 0.345, 2.13], [0.055, 0.345, 2.13]], paint: 'colours', limit: 12100, fan: true, doors: true, works: { primary: '#4a6b7c', secondary: '#eef2f0', accent: '#f0b414' } },
+  peregrine: { maker: 'Updraught', name: 'Peregrine', line: 'It fell out of a video game. Woah!', wheelbase: 2.84, track: 1.64, radius: 0.35, tyre: 0.15, size: [2.04, 1.03, 4.8], eye: [0, 0.815, 0.22], pipes: [[-0.375, 0.628, 2.23], [0.375, 0.628, 2.23]], paint: 'colours', limit: 18000, fan: true, radio: true, doors: true, works: { primary: '#434a52', secondary: '#efe5cf', accent: '#d9822b' } },
   blur: { maker: 'Wade', name: 'Blur', line: 'Both hands on the wheel. The front wheels have plans of their own.', wheelbase: 2.615, track: 1.514, radius: 0.316, tyre: 0.1075, size: [1.762, 1.44, 4.182], eye: [0.335, 1.127, 0.13], pipes: [[-0.49, 0.216, 2.049]], paint: 'colours', limit: 7600, works: { primary: '#155bcb', secondary: '#f0f4f9', accent: '#ff681d' } },
   passe: { maker: 'Folk', name: 'Passé', line: 'Still has the samples in the back.', wheelbase: 2.703, track: 1.515, radius: 0.318, tyre: 0.1025, size: [1.746, 1.498, 4.683], eye: [0.335, 1.147, 0.13], pipes: [[-0.522, 0.208, 2.372]], paint: 'colours', limit: 5200, works: { primary: '#106457', secondary: '#f0edda', accent: '#f6bf36' } },
   chaperone: { maker: 'Wade', name: 'Chaperone', line: 'Two doors, four gears. Goes round bends in the order you choose.', wheelbase: 2.388, track: 1.49, radius: 0.3, tyre: 0.1, size: [1.75, 1.397, 4.11], eye: [0.335, 1.075, 0.13], pipes: [[-0.5, 0.205, 2.145]], paint: 'colours', limit: 8500, works: { primary: '#ffba19', secondary: '#173359', accent: '#ed4b26' } },
@@ -583,6 +590,8 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   ladybird: { maker: 'Folk', name: 'Ladybird', line: 'Round, red and always in a good mood. Its engine sits at the back.', wheelbase: 2.4, track: 1.34, radius: 0.322, tyre: 0.0975, rear: [0.322, 0.1175], size: [1.74, 1.42, 4.01], eye: [0.33, 1.12, 0.16], pipes: [[-0.092, 0.346, 2.26], [0.092, 0.346, 2.26]], paint: 'colours', limit: 7000, cross: true, dots: true, works: { primary: '#d42a22', secondary: '#1c1a20', accent: '#fff3b0' } },
   cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[0.42, 0.27, 2.35]], paint: 'colours', limit: 4200, cross: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
   moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.36, 2.29, 0.06], lid: [2.3, 1.62], pipes: [[-0.66, 2.565, -1.254], [-0.66, 2.565, -1.024], [-0.66, 2.565, -0.794], [-0.66, 2.565, -0.564], [0.66, 2.565, -1.254], [0.66, 2.565, -1.024], [0.66, 2.565, -0.794], [0.66, 2.565, -0.564]], up: true, paint: 'colours', limit: 6000, cross: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
+  // a truck
+  daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.83, eye: [0.52, 2.77, -2.04], gaze: 2, lid: [2.32, 3.2], behind: [11.6, 7.3], pipes: [[-1.4, 5.24, -0.62], [1.4, 5.24, -0.62], [-1.4, 5.24, 1.22], [1.4, 5.24, 1.22]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2400, soon: true, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
   // out of the shed
   runnerbean: { maker: 'Tuppence', name: 'Runner Bean', line: 'The comfortable seat is on the roof. String holds it down.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.35, 3.06], top: 2.69, eye: [.055, 2.49, .29], gaze: 6.8, pipes: [[-0.16, 0.205, 1.565]], paint: 'colours', limit: 6300, works: { primary: '#adbd46', secondary: '#1c1d1b', accent: '#d9c9a0' }, shed: true },
   royal: { maker: 'Dependable', name: 'Royal', line: 'Three wheels. In a corner it saves one for later.', wheelbase: 1.93, track: 1.22, radius: 0.285, tyre: 0.075, size: [1.47, 1.48, 3.43], top: 1.92, eye: [.3, 1.073, .197], gaze: 2.44, pipes: [[-.4, .2, 1.869]], paint: 'colours', limit: 5400, works: { primary: '#a3c8d6', secondary: '#f0ead8', accent: '#39474f' }, shed: true },
@@ -590,9 +599,9 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   fishtank: { maker: 'Surplus', name: 'Fish Tank', line: 'It shoots backwards to go forwards. The goldfish is in charge.', wheelbase: 2.7, track: 1.78, radius: 0.3, tyre: 0.21, size: [2.24, 2.1, 4.8], top: 2.93, eye: [0, 2.27, 1.438], gaze: 2.4, lid: [1.62, 1.58], pipes: [[0.89, 1.32, 1.93]], paint: 'colours', limit: 5000, works: { primary: '#5d6b45', secondary: '#e8e2cf', accent: '#f08a2c' }, shed: true },
   puddle: { maker: 'Norrbo', name: 'Puddle Jumper', line: 'Two wheels, and most of the time it uses the back one.', wheelbase: 1.49, track: 0.18, radius: 0.352, tyre: 0.047, rear: [0.34, 0.071], size: [0.88, 1.42, 2.2], top: 1.94, eye: [0, 1.56, 0.11], gaze: 2.9, lid: [1.41, 0.73], pipes: [[0.17, 0.86, 0.93]], paint: 'colours', limit: 10500, works: { primary: '#2563b8', secondary: '#f4f1e6', accent: '#ffd23c' }, shed: true },
   margherita: { maker: 'Brenta', name: 'Margherita', line: 'Hot pizza for whoever waits at the finish. Mind the jumps.', wheelbase: 1.28, track: 0.18, radius: 0.22, tyre: 0.05, size: [0.72, 1.21, 1.85], top: 1.72, eye: [0, 1.4, 0.18], gaze: 3, lid: [1.24, 0.57], pipes: [[0.17, 0.21, 0.8]], paint: 'colours', limit: 8200, works: { primary: '#c8342c', secondary: '#f6efdc', accent: '#3b7d46' }, shed: true },
-  billycan: { maker: 'Tanigawa', name: 'Billycan', line: 'One big cylinder, one big kick. Good for the desert, and for tea.', wheelbase: 1.42, track: 0.18, radius: 0.347, tyre: 0.041, rear: [0.325, 0.054], size: [0.84, 1.34, 2.16], top: 1.88, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.27, 0.62], pipes: [[0.163, 0.7, 0.81]], paint: 'colours', limit: 7000, works: { primary: '#2c5f91', secondary: '#f1ead8', accent: '#d9472b' }, shed: true },
-  conker: { maker: 'Kitami', name: 'Conker', line: 'Small, brown and shiny. It leaves a little blue cloud.', wheelbase: 1.34, track: 0.18, radius: 0.34, tyre: 0.037, rear: [0.318, 0.047], size: [0.81, 1.27, 2.05], top: 1.83, eye: [0, 1.42, 0.19], gaze: 2.9, lid: [1.2, 0.58], pipes: [[0.131, 0.69, 0.67]], paint: 'colours', limit: 8200, works: { primary: '#5b2412', secondary: '#d8c19c', accent: '#6f9a2f' }, shed: true },
-  mousetrap: { maker: 'Norrbo', name: 'Mousetrap', line: 'Nothing. Nothing. Nothing. SNAP.', wheelbase: 1.49, track: 0.18, radius: 0.347, tyre: 0.042, rear: [0.337, 0.064], size: [0.84, 1.27, 2.27], top: 1.98, eye: [0, 1.57, 0.17], gaze: 2.9, lid: [1.36, 0.6], pipes: [[0.157, 0.86, 0.63]], paint: 'colours', limit: 7200, works: { primary: '#f0b426', secondary: '#6e7a85', accent: '#c0281f' }, shed: true },
+  billycan: { maker: 'Tanigawa', name: 'Billycan', line: 'One big cylinder, one big kick. It likes the desert best.', wheelbase: 1.42, track: 0.18, radius: 0.347, tyre: 0.041, rear: [0.325, 0.054], size: [0.84, 1.34, 2.16], top: 1.88, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.27, 0.62], pipes: [[0.163, 0.7, 0.81]], paint: 'colours', limit: 7000, works: { primary: '#2c5f91', secondary: '#f1ead8', accent: '#d9472b' }, bike: true },
+  conker: { maker: 'Kitami', name: 'Conker', line: 'Small, brown and shiny. It leaves a little blue cloud.', wheelbase: 1.34, track: 0.18, radius: 0.34, tyre: 0.037, rear: [0.318, 0.047], size: [0.81, 1.27, 2.05], top: 1.83, eye: [0, 1.42, 0.19], gaze: 2.9, lid: [1.2, 0.58], pipes: [[0.131, 0.69, 0.67]], paint: 'colours', limit: 8200, works: { primary: '#5b2412', secondary: '#e6d6b4', accent: '#c9762c' }, bike: true },
+  mousetrap: { maker: 'Norrbo', name: 'Mousetrap', line: 'Nothing. Nothing. Nothing. SNAP.', wheelbase: 1.49, track: 0.18, radius: 0.347, tyre: 0.042, rear: [0.337, 0.064], size: [0.84, 1.27, 2.27], top: 1.98, eye: [0, 1.57, 0.17], gaze: 2.9, lid: [1.36, 0.6], pipes: [[0.157, 0.86, 0.63]], paint: 'colours', limit: 7200, works: { primary: '#f0b426', secondary: '#6e7a85', accent: '#c0281f' }, bike: true },
   piggyback: { maker: 'Onesie', name: 'Piggyback', line: 'Pigs might fly. This one reads the notes as well.', wheelbase: 1.12, track: .178, radius: .1525, tyre: .089, size: [.51, 1.53, .74], top: 2.53, eye: [0, 1.71, -.133], gaze: 4.1, lid: [.41, .34], pipes: [], electric: true, paint: 'colours', limit: 9500, works: { primary: '#11b89f', secondary: '#15213c', accent: '#ffd44b' }, shed: true },
   sidekick: { maker: 'Twigg', name: 'Sidekick', line: 'The co-driver has a seat, a wheel and no say in it.', wheelbase: 1.45, track: 1.2, radius: 0.33, tyre: 0.055, size: [1.7, 1.15, 2.25], top: 1.68, eye: [.211, 1.389, .539], gaze: 3.35, lid: [1.116, .455], pipes: [[.214, .185, 1.016], [.506, .185, 1.016]], paint: 'colours', limit: 6400, works: { primary: '#155342', secondary: '#f4e4b6', accent: '#b5342b' }, shed: true },
 };
@@ -718,6 +727,7 @@ export interface SceneFrame {
   odometer?: number;
   /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
+  /** nobody sits beside the driver: that is the rule in rallycross. A seat that can be taken out is not there either */ alone?: boolean;
   /** the co-driver is on board: on a motorbike that is somebody on the back, on every one in the picture */ pillion?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */

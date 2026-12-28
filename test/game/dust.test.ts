@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, CARS, CIRCUITS, DUST, OPEN, RANDOM, TRUCKS, type CarId } from '../../src/contracts.ts';
+import { ALL_CARS, CARS, CAR_SPEC, CIRCUITS, DUST, OPEN, RANDOM, TRUCKS, type CarId } from '../../src/contracts.ts';
 import { DustRun } from '../../src/game/dust.ts';
 import { CLASSES, OTHERS, PRIZES, all, classOf, dustTimes, goes, journey, letUp, mishap, ordinary, placeOf, standings } from '../../src/shared/dust.ts';
 import { DUST_MEDALS, DUST_PACE } from '../../src/shared/dustpace.ts';
@@ -23,7 +23,8 @@ test('the eight stages in their order; no cup, no dice, no championship knows th
 
 test('every machine that may go has times of its own on every stage, and the slow ones get longer', () => {
   expect(Object.keys(DUST_MEDALS)).toEqual(roads.map(r => r.id));
-  for (const car of [...CARS, ...MOTORBIKES, ...(TRUCKS as readonly CarId[])]) { expect(goes(car)).toBe(true); for (const set of ['off', 'on'] as const) expect(DUST_PACE[set][car]?.length).toBe(8); for (const r of roads) { const t = dustTimes(r.id, car, false)!; expect(t.gold).toBeGreaterThan(30); expect(t.silver).toBeGreaterThan(t.gold * 1.1); expect(t.bronze).toBeGreaterThan(t.silver * 1.2); } }
+  for (const car of [...CARS, ...MOTORBIKES]) expect(goes(car)).toBe(!CAR_SPEC[car].soon);
+  for (const car of [...CARS, ...MOTORBIKES, ...(TRUCKS as readonly CarId[])].filter(goes)) { for (const set of ['off', 'on'] as const) expect(DUST_PACE[set][car]?.length).toBe(8); for (const r of roads) { const t = dustTimes(r.id, car, false)!; expect(t.gold).toBeGreaterThan(30); expect(t.silver).toBeGreaterThan(t.gold * 1.1); expect(t.bronze).toBeGreaterThan(t.silver * 1.2); } }
   expect(gold(0, 'bull')).toBeGreaterThan(gold(0)); expect(goes('royal')).toBe(false); expect(goes('potato')).toBe(false); expect(classOf('vesper')).toBe('car'); for (const id of MOTORBIKES) expect(classOf(id)).toBe('bike');
 });
 

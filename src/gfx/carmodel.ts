@@ -377,7 +377,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
     for (const n of proxy) for (const p of n.parts) for (let i = 0; i < p.index.length; i++) { const v = p.index[i] * 3; tris.push(p.position[v] + n.translation[0], p.position[v + 1] + n.translation[1], p.position[v + 2] + n.translation[2]); }
     // Keep triangle centres in order, in quarter-metre slices from nose to tail.
     // A slice farther away than the nearest centre so far cannot improve the match.
-    const outside = lod.filter(q => !/interior|crew|steering|hands|needle/.test(q.name));
+    const outside = lod.filter(q => !/interior|crew|codriver|steering|hands|needle/.test(q.name));
     let size = 0; for (const q of outside) for (const p of q.parts) size += p.index.length * 2;
     const pts = new Float64Array(size), rows = Array.from({ length: 32 }, () => [] as number[]);
     const row = (z: number) => Math.max(0, Math.min(31, 16 + Math.floor(z * 4)));

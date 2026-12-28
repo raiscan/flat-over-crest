@@ -8,8 +8,9 @@ import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
+import { Radio } from './radio';
 import { SHED_SOUNDS } from './shed';
-import { inShed } from '../shared/shed';
+import { special } from '../shared/shed';
 import { ShedSound } from './tricks';
 import type { VoicePiece } from './voice';
 
@@ -49,6 +50,7 @@ const carSound: Record<CarId, CarSound> = {
   feedbag: { cabinHz: 1560, cabinTail: .755, tail: 1.089, body: .979, outsideHz: 7730, free: true, lever: 1.34 },
   pip: { cabinHz: 1950, cabinTail: 0.62, tail: 0.98, body: 1.12, outsideHz: 8300, free: true, lever: 1.22 },
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },
+  daft: { cabinHz: 1240, cabinTail: 0.83, tail: 1.22, body: 1.14, outsideHz: 6100, free: true, lever: 0.58 },
   cattlegrid: { cabinHz: 1630, cabinTail: .735, tail: 1.018, body: .881, outsideHz: 8940, lever: 1.11 },
   bogey: { cabinHz: 1480, cabinTail: 0.66, tail: 1.02, body: 1.04, outsideHz: 5400, free: true, lever: 1.12 },
   citizen: { cabinHz: 2050, cabinTail: 0.68, tail: 0.96, body: 1.05, outsideHz: 10000, free: true, lever: 1.14 },
@@ -105,7 +107,7 @@ export class RallyAudio {
   private readonly horn: Horn;
   private shed?: ShedSound;
   private passenger: CoDriverId = 'rory';
-  private readonly voiceGroups = new Set<GainNode>();
+  private readonly voiceGroups = new Set<GainNode>(); private radio?: Radio;
   private readonly common = new Map<string, Loop>();
   private readonly placeBeds = new Map<PlaceId, Loop>();
   /** the second sound of a place: bells, steam, surf */
@@ -239,7 +241,7 @@ export class RallyAudio {
   private changeShed(car: CarId) {
     this.nextHonk = 0;
     this.shed?.retire(this.now());
-    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
+    this.shed = special(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
   }
 
   /** the engine that is heard */
@@ -247,7 +249,7 @@ export class RallyAudio {
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
-    if (this.shed || inShed(car)) this.changeShed(car);
+    if (this.shed || special(car)) this.changeShed(car);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;
@@ -550,7 +552,7 @@ export class RallyAudio {
     const pieces = this.library.voice.plan(clips);
     if (!pieces.length) return;
     this.hush();
-    const group = gain(this.ctx, this.buses.voice, 1);
+    const radio = CAR_SPEC[this.carId].radio ? this.radio ??= new Radio(this.ctx, this.buses.voice) : undefined, group = gain(this.ctx, radio?.band ?? this.buses.voice, 1);
     const start = Math.max(time + (urgent ? 0.045 : 0.018), this.voiceUntil);
     // the switch clicks once before and once after a whole message, never between its pieces
     const [on, off] = this.library.voice.plan(['switchon', 'switchoff']);
@@ -562,7 +564,7 @@ export class RallyAudio {
       next += pieces[i].seconds;
     }
     const [line] = this.library.voice.plan(['line']);
-    if (line) this.playVoice(line, group, start + 0.01, next + 0.02 - start);
+    if (radio) radio.noise(group, start, next + 0.02); else if (line) this.playVoice(line, group, start + 0.01, next + 0.02 - start);
     this.voiceUntil = next + Math.max(0.06, off?.seconds ?? 0);
     this.voiceGroup(group, off && this.playVoice(off, group, next + 0.01), time, this.voiceUntil, 0.63);
   }
