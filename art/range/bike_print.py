@@ -252,7 +252,22 @@ def toaster():
     board('HONCHO', '#2a1130', '#f0492a')
     sheet('#141416'); clocks('#0f1012', '#f3efe4', '#8a9095', '#f0492a', 'H', 14, 330)
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster}[bike]()
+def settee():
+    """Dark blue over warm silver, a thin line of copper, slots for the hot air. Below the clocks the map on the screen."""
+    for s, at in zip((1, -1), flank(.02, .81, .83, .42)):
+        m.polygon([at(*q) for q in [(-.1, .332), (.9, .752), (.9, .254), (-.1, .254)]], ivory)
+        for slot in [[(.200, .655), (.420, .690), (.440, .668), (.225, .628)], [(.265, .600), (.430, .636), (.440, .614), (.285, .578)], [(.305, .545), (.440, .578), (.446, .558), (.318, .526)]]:
+            d.polygon([at(*q) for q in slot], '#141517')
+    board('HONCHO', '#1d3350', '#b8652c')
+    sheet('#101216'); clocks('#0c0e11', '#eef1f4', '#7d858c', '#e07a35', 'H', 7, 240)
+    d.rectangle((0, 256, 511, 511), fill='#18222c')
+    for land in [[(0, 256), (190, 256), (150, 340), (60, 370), (0, 350)], [(330, 511), (360, 430), (450, 400), (511, 420), (511, 511)]]: d.polygon(land, '#22402f')
+    d.line([(0, 430), (120, 420), (210, 455), (330, 360), (511, 330)], '#2f6d9a', 16, joint='curve')
+    for road in [[(40, 256), (90, 330), (80, 430), (150, 511)], [(300, 256), (330, 320), (420, 340), (470, 511)]]: d.line(road, '#6d7881', 7, joint='curve')
+    way = [(256, 511), (250, 452), (214, 410), (226, 356), (292, 326), (300, 256)]; d.line(way, '#0c0e11', 26, joint='curve'); d.line(way, '#f08a3c', 17, joint='curve')
+    d.polygon([(250, 424), (228, 474), (250, 462), (272, 474)], '#ffffff'); d.rounded_rectangle((372, 270, 498, 322), radius=10, fill='#0c0e11'); word(435, 296, 'A 7', 34, '#ffffff')
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

@@ -31,13 +31,13 @@ For the garage:
 | 5 | **Norrbo Mousetrap** | 1983 | Nothing. Nothing. Nothing. SNAP. | The yellow tank is a wedge, and the spring looks as if it could go off |
 | 6 | **Kitami Teaspoon** | 1967 | A very small engine with fourteen gears. You will need them all. | From the side it is a teaspoon; the gearbox has a rib for each gear and is bigger than the engine |
 | 7 | **Saetta Organetto** | 1975 | Six cylinders, six pipes. It only knows loud hymns. | Six silencers in three lengths stand on its sides like the pipes of an organ |
+| 8 | **Honcho Settee** | 2018 | The best seat in the house. It even goes backwards. | With its deep cushion, its wings and its padded arms the seat behind has the outline of an armchair |
 | 9 | **Grumbold Carry-On** | 2022 | Two suitcases and no holiday. It races anyway. | The side cases have the ribs, corners, straps and handles of suitcases |
 
 For the shed:
 
 | | Machine | Year | Line in the game | The joke, and where it is |
 |---|---|---|---|---|
-| 8 | **Honcho Settee** | 1988 | Two armchairs, a radio and a lamp to read by. It even goes backwards. | The pillion has a buttoned leather armchair and a standard lamp |
 | 10 | **Grumbold Long Weekend** | 1972 | The front wheel arrives on Friday. You arrive on Monday. | Two metres of fork; seat and backrest are a striped deckchair |
 | 11 | **Tuppence Kettle** | 1912 | Put the kettle on. Wait. Now hold on. | The boiler is a copper kettle with spout and lid; the frame is its handle |
 | 12 | **Wade Full English** | 2004 | Two eggs, three sausages, 2.3 litres. Don't ride it on an empty stomach. | Breakfast: eggs for lamps, sausages for silencers, a tin of beans for a tank, bacon over the wheels, mushrooms for mirrors, a tomato for a tail lamp, and a plate with knife and fork to lean on |
@@ -59,7 +59,7 @@ The **Honcho Toaster**, 1997. It stands in no list a player sees, not even with 
 
 New makers: **Grumbold** (large, loud, two cylinders) and **Plinth** (large, square). All the others are in the game already.
 
-What each salutes, in general terms: (1) the big desert singles of the late 1970s; (2) the flat twins of the early desert rallies; (3) the tall works twins of the late 1980s; (4) the first two-stroke trail bikes; (5) the small two-stroke crossers of the early 1980s; (6) the tiny grand prix racers of the 1960s, with the full fairings of ten years earlier; (7) the six-cylinder road bikes of the 1970s; (8) the full-dress tourers with six cylinders; (9) today's racing baggers; (10) the choppers of the early 1970s; (11) the steam velocipedes; (12) the biggest triple that was ever sold; (13) the few road racers with a rotary engine around 1990; (14) the small four-wheel-drive lorries that finish desert races ahead of big ones; (15) the bonneted lorries of the 1950s that private teams still entered decades later; (16) the six-wheeled works racers of the 1980s; (17) the assistance trucks that race because they must be at the next camp anyway; (18) the fastest desert race trucks there ever were.
+What each salutes, in general terms: (1) the big desert singles of the late 1970s; (2) the flat twins of the early desert rallies; (3) the tall works twins of the late 1980s; (4) the first two-stroke trail bikes; (5) the small two-stroke crossers of the early 1980s; (6) the tiny grand prix racers of the 1960s, with the full fairings of ten years earlier; (7) the six-cylinder road bikes of the 1970s; (8) the large luxury tourers since about 2010; (9) today's racing baggers; (10) the choppers of the early 1970s; (11) the steam velocipedes; (12) the biggest triple that was ever sold; (13) the few road racers with a rotary engine around 1990; (14) the small four-wheel-drive lorries that finish desert races ahead of big ones; (15) the bonneted lorries of the 1950s that private teams still entered decades later; (16) the six-wheeled works racers of the 1980s; (17) the assistance trucks that race because they must be at the next camp anyway; (18) the fastest desert race trucks there ever were.
 
 **Beside the machines that are there already.** The rally bike in the shed has two lamps one above the other in a clear tower. The Lighthouse had that too in its first clay; now it has one lamp, a gallery and a door. The Billycan and the Conker are nearest to that bike in kind; the outline (low, round lamp, long flat saddle, no nose) keeps them apart. The Kettle whistles with the horn that the Teatime has.
 
@@ -76,7 +76,7 @@ Weight: ready to go with a full tank, without anybody on it. Speed: where the ai
 | Mousetrap | 90 | 149 cc, one cylinder, 2-stroke, air | 23 at 11000 | 119 |
 | Teaspoon | 64 | 49.8 cc, two cylinders, 2-stroke | 12.8 at 17000 | 169 |
 | Organetto | 285 | 1400 cc, six in a row, 4-stroke, air | 89 at 8000 | 221 |
-| Settee | 395 | 1520 cc, flat six, 4-stroke, water | 74 at 5200 | 180 |
+| Settee | 380 | 1830 cc, flat six, 4-stroke, water | 93 at 6000 | 202 |
 | Carry-On | 281 | 2100 cc, V-twin 45 degrees, 4-stroke, air | 121 at 6000 | 258 |
 | Long Weekend | 255 | 1207 cc, V-twin 45 degrees, 4-stroke, air | 42 at 5000 | 149 |
 | Kettle | 165 with water and coal | steam, two cylinders, pushes both ways | 7.8 at 500 | 85 |
@@ -118,7 +118,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Mousetrap | puddle | 165 | .47 | .62 | .3 | 53, 66, 22 | 4241, 358, 541 | .104, .201 | .36 | 2310, .72 | .5 | 48 |
 | Teaspoon | puddle | 139 | .5 | .44 | .105 | 30, 37, 9 | 13622, 589, 890 | .027, .053 | .092 | 1530, .72 | .32 | 45 |
 | Organetto | margherita | 360 | .47 | .55 | .16 | 118, 147, 39 | 27537, 1349, 2037 | .035, .068 | .31 | 4500, .72 | .5 | 40 |
-| Settee | margherita | 470 | .46 | .52 | .155 | 208, 257, 45 | 30081, 1611, 2432 | .042, .081 | .5 | 5640, .66 | .55 | 36 |
+| Settee | margherita | 455 | .47 | .52 | .19 | 203, 252, 44 | 30360, 1592, 2404 | .04, .078 | .42 | 6140, .66 | .52 | 39 |
 | Carry-On | puddle | 356 | .5 | .58 | .165 | 152, 188, 43 | 23754, 1246, 1881 | .04, .078 | .27 | 5520, .74 | .42 | 50 |
 | Long Weekend | margherita | 330 | .34 | .42 | .19 | 280, 346, 20 | 67443, 2021, 3052 | .017, .033 | .5 | 1980, 0 | .6 | 28 |
 | Kettle | margherita | 240 | .45 | .6 | .15 | 83, 103, 31 | 49050, 1470, 2219 | .007, .013 | .4 | 1200, 0 | .6 | 32 |
@@ -137,7 +137,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Mousetrap | 12000 | 1800, 9900, 8700, 11550, 11800 | 12, 48, 62, 77, 92, 107, 121 | 1.5, 2.4, 2.9, 3.4, 4, 4.7, 5.6, 7.6, 12.4, 17.8, 20.2, 19.7, 14, 14 |
 | Teaspoon | 18000 | 6500, 16400, 14500, 17500, 17700 | 6, 42, 50, 58, 66, 74, 83, 92, 101, 111, 121, 132, 145, 160, 177 | .8, 1.3, 1.4, 1.5, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.5, 3, 3.6, 4.7, 5.8, 6.8, 7.2, 5.6, 5.6 |
 | Organetto | 8800 | 1000, 3000, 4200, 8150, 8500 | 14, 92, 137, 178, 214, 246 | 42, 68, 87, 102, 110, 115, 118, 115, 106, 61 |
-| Settee | 5800 | 800, 1800, 2300, 5400, 5600 | 1, 70, 106, 143, 180, 218 | 65, 105, 128, 143, 150, 139, 112 |
+| Settee | 6300 | 700, 1900, 2400, 5850, 6100 | 8, 72, 106, 140, 172, 206, 240 | 79, 128, 150, 164, 168, 166, 148, 125 |
 | Carry-On | 7200 | 1200, 3000, 4300, 6750, 7000 | 14, 110, 150, 188, 224, 258, 290 | 83, 134, 165, 190, 210, 210, 193, 159, 143 |
 | Long Weekend | 5700 | 750, 1900, 2200, 5050, 5400 | 12, 72, 104, 142, 172 | 43, 70, 88, 95, 90, 81, 52 |
 | Kettle | 850 | 1, 2, 0, 2000, 830 | 12, 114 | 193, 312, 276, 232, 186, 146, 112, 84, 60, 51 |
@@ -156,8 +156,8 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Mousetrap | .48 | [.452, .19] | [.365, 1.237, -.188] | 1.45 | .347, .038 | [.334, .052] | [.84, 1.25, 2.27] | [0, 1.69, -.14] | .118 |
 | Teaspoon | .436 | [.282, .225] | [.123, .655, -.243] | 1.19 | .285, .027 | [.288, .031] | [.44, .89, 1.99] | [0, 1.03, -.15] | .083 |
 | Organetto | .471 | [.335, .215] | [.32, 1.052, -.19] | 1.46 | .326, .05 | [.338, .061] | [.88, 1.28, 2.17] | [0, 1.55, -.07] | .108 |
-| Settee | .524 | [.335, .3] | [.35, 1.034, -.11] | 1.69 | .32, .065 | [.331, .08] | [1.07, 1.86, 2.61] | [0, 1.55, .19] | .133 |
-| Carry-On | .445 | [.35, .315] | [.375, 1.108, -.374] | 1.66 | .3, .06 | [.332, .099] | [.86, 1.25, 2.4] | [0, 1.49, -.12] | .105 |
+| Settee | .506 | [.335, .3] | [.35, 1.041, -.125] | 1.7 | .32, .065 | [.325, .1] | [1.13, 1.45, 2.64] | [0, 1.55, .14] | .125 |
+| Carry-On | .445 | [.35, .315] | [.375, 1.108, -.374] | 1.66 | .3, .06 | [.332, .099] | [.86, 1.25, 2.39] | [0, 1.49, -.12] | .105 |
 | Long Weekend | .89 | [.33, 1.17] | [.33, 1.497, .43] | 2.34 | .345, .038 | [.33, .075] | [.84, 1.69, 3.19] | [0, 1.35, .75] | .275 |
 | Kettle | .419 | [.355, .75] | [.32, 1.09, -.016] | 1.5 | .355, .032 | [.355, .034] | [.69, 1.14, 2.26] | [0, 1.69, .14] | .103 |
 | Full English | .559 | [.345, .33] | [.425, 1.088, -.159] | 1.695 | .336, .075 | [.323, .12] | [.99, 1.3, 2.41] | [0, 1.55, .19] | .152 |
@@ -200,7 +200,7 @@ In the shed the horn does the trick, one each. In the garage a horn is a horn.
 | Mousetrap | Nothing, nothing, nothing up to 7500, then all of it at once, and soon after 11,000 it is over. Light, quick to turn, and it wants to be kept screaming | |
 | Teaspoon | A gear every second. 64 kg, stops like a leaf, blows about like one | |
 | Organetto | Smooth as a sewing machine, wide as a wardrobe. Pulls hard in any gear, turns in slowly, then stays. The wide engine touches down at 40 degrees | |
-| Settee | 395 kg that vanish at walking pace. Low, long, touches down early, never gets tired | Radio: the lamp goes on and a dance band plays for ten seconds |
+| Settee | 380 kg that vanish at walking pace. Low, long, touches down early, never gets tired. There is a screen with a map in the dashboard | |
 | Carry-On | Everything a race bike has, only twice as heavy. Leans to 50 degrees, drinks its brakes | |
 | Long Weekend | Straight on it is a sofa. Hairpins are booked in advance | Recline: the deckchair goes back one notch. Again: one more |
 | Kettle | No gears and no clutch. Strongest from a standstill. Steam runs short on a long hill and comes back downhill | Whistle: the kettle's, and the lid rattles |
@@ -221,7 +221,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 |---|---|
 | Billycan, Elbows, Lighthouse, Conker, Mousetrap, Organetto | On the back of the saddle or on the rack behind it, squeezed if need be |
 | Teaspoon | On the flat end of the handle. There is a small pad |
-| Settee | In the armchair, with the lamp on, legs crossed |
+| Settee | In the seat behind, an arm on either side. Nobody travels better |
 | Carry-On | Astride the two suitcases, a foot on each |
 | Long Weekend | Standing on the back axle, both arms over the top of the deckchair |
 | Kettle | On the rack, with the coal and the shovel. Somebody has to feed it |
@@ -240,7 +240,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 | Mousetrap | One, two-stroke, small and very quick: bubbles and misses low down, then a high tearing scream all at once when the pipe comes in |
 | Teaspoon | Two small two-strokes, 180 degrees apart, 580 bangs a second: a wasp in a tin. The note hardly changes, the gears do |
 | Organetto | Six in a row, 1-5-3-6-2-4, even every 120 degrees: silk, then a tenor. Three notes from each side |
-| Settee | Flat six, every 120 degrees, well muffled: a hum with tyre noise. Whirr of an electric motor in reverse |
+| Settee | Flat six, every 120 degrees, well wrapped up: a hum that becomes a breath. Whirr of an electric motor in reverse |
 | Carry-On | Two on one crank pin at 45 degrees, fires at 315 and 405: uneven, a hard flat bark at racing revs |
 | Long Weekend | The same rhythm, slower, open pipes, a hiccup at tickover |
 | Kettle | No engine note: four soft chuffs a turn that run together into a rush of air, clank of the rods, the fire breathing |

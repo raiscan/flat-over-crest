@@ -4,6 +4,7 @@
  */
 import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { CAR_SPEC, CARS, ALL_CARS, type CarId } from '../src/contracts.ts';
+import { frameOf } from '../src/shared/bikes.ts';
 import { CUPS, PRIZE } from '../src/shared/prizes.ts';
 import { firstView, whole } from '../src/game/showroom.ts';
 import { launch, openPage } from './browser.ts';
@@ -40,10 +41,10 @@ try {
   for (let i = 0; i < 3 && await page.evaluate(() => window.game!.state.screen !== 'menu'); i++) { await page.keyboard.press('Enter', { delay: 40 }); await page.waitForTimeout(700); }
   await page.waitForFunction(() => !!window.game?.world?.standing || !!window.game?.state.error, null, { timeout: 60000 });
   for (const id of cars) {
-    const shot = await page.evaluate(async ({ id, camera, paint }) => {
+    const shot = await page.evaluate(async ({ id, camera, paint, road }) => {
       const game = window.game!, world = game.world! as NonNullable<typeof game.world> & { garage(s: object): boolean }; if (game.state.error) throw new Error(game.state.error);
       delete (world as { garage?: unknown }).garage; const real = world.garage.bind(world); let drawn = 0, there = false;
-      world.garage = scene => { const cut = there && !drawn; if (there) drawn++; return real({ ...scene, camera: { ...camera, cut } }); }; // the page keeps drawing, but from where we stand
+      world.garage = scene => { const cut = there && !drawn; if (there) drawn++; return real({ ...scene, ...road && { tyres: 'road' }, camera: { ...camera, cut } }); }; // the page keeps drawing, but from where we stand
       if (paint) { // a dealer's car has no settings in the normal garage
         const { cars } = game.settings({});
         game.settings({ car: id, cars: { ...cars, [id]: { ...cars.vesper, paint, plain: paint.primary } } });
@@ -51,7 +52,7 @@ try {
       const end = performance.now() + 60000; while (world.standing !== id) { if (performance.now() > end) throw new Error(`${id} never came`); await new Promise(r => setTimeout(r, 50)); }
       await world.carReady(true); there = true; while (drawn < 90) await new Promise(r => setTimeout(r, 30)); // time enough for the picture to settle and for doors to come down
       const blob = await world.snapshot(); if (!blob) throw new Error('no picture'); const bytes = new Uint8Array(await blob.arrayBuffer()); let raw = ''; for (let i = 0; i < bytes.length; i += 8192) raw += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(raw);
-    }, { id, camera: stand(id), paint: CARS.includes(id) ? null : CAR_SPEC[id].works });
+    }, { id, camera: stand(id), paint: CARS.includes(id) ? null : CAR_SPEC[id].works, road: !!frameOf(id)?.road /* a motorbike wears what it was drawn with */ });
     const png = `${out}${id}.png`; writeFileSync(png, Buffer.from(shot, 'base64')); const made = Bun.spawnSync(['magick', png, '-resize', '640x', '-unsharp', '0x0.6+0.5+0', '-quality', '82', '-define', 'webp:method=6', `${out}${id}.webp`], { stderr: 'inherit' }); unlinkSync(png); if (made.exitCode) throw new Error('magick');
     console.log(id, Bun.file(`${out}${id}.webp`).size, 'bytes');
   }

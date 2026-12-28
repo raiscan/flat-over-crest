@@ -109,7 +109,7 @@ test('the horn of a bike from the garage is only a horn: nothing pushes, and no 
 });
 
 /** two-strokes, and the others: what the engine takes away with the throttle shut */
-const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish'];
+const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish', 'settee'];
 test('the Toaster throws whoever opens it too early in a bend, and nobody with all the help or a light hand', () => {
   const ride = (help: keyof typeof LEVELS, kmh: number, throttle: number, surface: SurfaceId = Surface.Gravel) => { const v = fixture(surface, undefined, undefined, 3000).vehicle('toaster'), c = v.state, events: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, kmh / 3.6); for (let i = 0; i < 240 && !c.shed![1]; i++) v.step(dt, gas(throttle, -.25), events); return { falls: tricks(events).filter(t => t === 'fall').length, thrown: c.shed![2] }; };
   for (const [kmh, surface] of [[60, Surface.Gravel], [100, Surface.Gravel], [60, Surface.Snow]] as const) {
