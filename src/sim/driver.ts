@@ -1,7 +1,9 @@
 import type { CarId, Controls, Fit, StageData, VehicleState } from '../contracts';
-import { datan, datan2, dlog } from '../stage/dmath';
+import { datan, datan2, dcos, dlog, dsin } from '../stage/dmath';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
 import { smooth } from './aero';
+import { MACHINES } from './shed';
+import type { Lean } from './shed/lean';
 import { tuningOf, type Tuning } from './tuning';
 
 export function steerLock(speed: number, steering: Tuning["steering"]) {
@@ -15,7 +17,10 @@ export function homeward({ steer, brake }: Controls): Controls {
 }
 
 export function createBot(stage: StageData, skill: number, id: CarId = 'vesper', fit?: Fit | Tuning) {
-  const { chassis, driver: cfg, steering, tyres, surfaces, aero } = tuningOf(id,fit);
+  const tuning = tuningOf(id,fit), { chassis, driver: cfg, steering, tyres, surfaces, aero } = tuning;
+  /** a motorcycle leans before it turns: whoever rides it has to begin that much earlier, and cannot throw it from one side to the other at any speed */
+  const lean = MACHINES[id as keyof typeof MACHINES]?.lean?.(tuning);
+  /** seconds it takes from upright to all the lean there is */ const tips = lean ? lean.lag+1/lean.pull+lean.top(99,1)/chassis.gravity/lean.rate(18,1) : 0;
   skill = saturate(skill);
   const road = stage.road;
   const pace = cfg.minPace + cfg.paceRange*skill;
@@ -34,10 +39,14 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
       const crest = Math.max(0, (road.grade[Math.max(0,i-3)]-road.grade[Math.min(road.count-1,i+3)])/6);
       const k = Math.abs(road.k[i]);
       const reach = (press: number) => Math.min(cfg.cruise+cfg.sprint*skill,
-        Math.sqrt(Math.max(1, grip*pace*press + chassis.gravity*road.bank[i]*Math.sign(road.k[i]))/Math.max(.0001, k + crest*pace*surfaces[ground][0])),
+        Math.sqrt(Math.max(1, (lean ? Math.min(grip*pace,.9*lean.top(99,surfaces[ground][0]*tyres.frontGrip)) : grip*pace)*press + chassis.gravity*road.bank[i]*Math.sign(road.k[i]))/Math.max(.0001, k + crest*pace*surfaces[ground][0])),
         Math.sqrt(chassis.gravity*cfg.crestAllowance*press/crest));
       let limit = reach(heavy(ground,0,fan));
       if (cfg.air) for (let n = 0; n < 8; n++) limit = reach(heavy(ground,limit*limit,fan)); // the faster, the more the wind holds it
+      if (lean) { // the time it has from one side to the other shrinks with the cube of the speed
+        const a = Math.max(0,i-4), b = Math.min(road.count-1,i+4), sway = Math.abs(road.k[b]-road.k[a])/(b-a)/chassis.gravity;
+        if (sway > 1e-6) for (let n = 0; n < 6; n++) limit = Math.min(limit,Math.sqrt(Math.sqrt(.75*lean.rate(limit,surfaces[ground][0])/sway*limit)));
+      }
       const straightJump = k < cfg.jumpBend && crest > cfg.jumpCrest;
       const cap = straightJump ? Math.max(limit, cfg.jumpSpeed+cfg.jumpSprint*skill) : limit;
       const next = plan[i+1] ?? Infinity;
@@ -50,15 +59,47 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
   /** with the fans turned down it has to go slower */
   const planned = (i: number, fan = 1) => calm && fan < 1 ? Math.sqrt(lerp(calm[i]**2,plan[i]**2,fan)) : plan[i];
 
+  /** and so it has to be slow enough for the bend a moment sooner */
+  const goal = (car: VehicleState, s: number, v: number, soon: number) => { const at = Math.min(road.count-1,Math.round(s+v*cfg.brakePreview)), speed = planned(at,car.fan); return lean ? Math.min(speed,planned(Math.min(road.count-1,Math.round(at+v*soon)))) : speed; };
+
   const controls: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
+  function pedals(car: VehicleState, s: number, v: number, error: number, haste: number) {
+    const target = haste * goal(car,s,v,.05*tips) /
+      (1 + cfg.lineLoss*Math.max(0,Math.abs(car.d)-cfg.lineTolerance) + cfg.angleLoss*Math.abs(error));
+    controls.throttle = saturate(cfg.maintenance + cfg.throttleGain*(target-v));
+    controls.brake = saturate(cfg.brakeGain*(v-target-cfg.maintenance/cfg.throttleGain));
+    return controls;
+  }
+  /** which way it went a moment ago, and how quickly that changes, rad/s */ let was = 0, swing = 0;
+  /** On a motorcycle the stick says how far to lean, and the lean comes late. So: where will it be by then, which way will it go, and what does the road ask for there? */
+  function ride(car: VehicleState, lean: Lean, dt: number, haste: number) {
+    const v = Math.max(0,car.speed), pace = Math.max(3,v), s = clamp(car.s-road.s0,0,road.count-1.001), i = Math.floor(s), psi = lerp(road.psi[i],road.psi[i+1],s-i);
+    const q = car.quat, course = v > 3 ? datan2(-car.vel[0],-car.vel[2]) : datan2(2*(q[3]*q[1]+q[0]*q[2]),1-2*(q[0]*q[0]+q[1]*q[1]));
+    const grip = surfaces[road.surface[i]][0]*tyres.frontGrip, most = lean.top(pace,grip), rate = lean.rate(pace,grip);
+    const tilt = datan(2*(q[0]*q[1]+q[2]*q[3])/Math.max(.3,1-2*(q[0]*q[0]+q[2]*q[2])));
+    const swung = wrapPi(course-was); if (Math.abs(swung) < .2) swing += (clamp(swung/dt,-3,3)-swing)*Math.min(1,10*dt); else swing = 0; was = course;
+    const round = lerp(swing,dsin(tilt)/dcos(tilt)*chassis.gravity/pace,.6); // where it goes, not where the nose points: that shakes with every hole and swings with the gas
+    const rest = lean.lag+.8/lean.pull; let late = rest, error = 0, push = 0;
+    for (let n = 0; n < 2; n++) { // the further it has to be rolled, the longer that takes
+      const there = Math.min(road.count-2,Math.round(s+v*late)), on = Math.min(road.count-1,Math.ceil(there+cfg.near+.25*v)), bend = (road.psi[on]-road.psi[there])/(on-there), firm = 1/(late+.2);
+      error = wrapPi(road.psi[there]-course-round*late);
+      const aside = clamp(car.d+.5*v*late*(wrapPi(psi-course)+error),-.8/late,.8/late);
+      push = clamp(pace*pace*bend + 1.8*firm*pace*error + firm*firm*aside,-most,most);
+      late = rest+.3*Math.max(0,Math.abs(datan(push/chassis.gravity)-tilt)/rate-1/lean.pull);
+    }
+    controls.steer = -push/most;
+    return pedals(car,s,v,error,haste);
+  }
   return {
     /** the speed at which this driver would come along here */
     pace(car: VehicleState): number {
-      return planned(clamp(Math.round(car.s-road.s0+Math.max(0,car.speed)*cfg.brakePreview),0,road.count-1),car.fan);
+      const v = Math.max(0,car.speed);
+      return lean ? goal(car,clamp(car.s-road.s0,0,road.count-1),v,.6*tips) : planned(clamp(Math.round(car.s-road.s0+v*cfg.brakePreview),0,road.count-1),car.fan);
     },
     /** `haste`: the share of that speed it drives today */
-    control(car: VehicleState, _dt: number, haste = 1): Controls {
+    control(car: VehicleState, dt: number, haste = 1): Controls {
       const q = car.quat, x = q[0], y = q[1], z = q[2], w = q[3];
+      if (lean) return ride(car,lean,dt,haste);
       const heading = datan2(2*(w*y+x*z), 1-2*(x*x+y*y));
       const v = Math.max(0,car.speed);
       const s = clamp(car.s-road.s0, 0, road.count-1.001);
@@ -76,12 +117,8 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
       const feed = Math.sign(k)*Math.max(0,Math.abs(slip)-Math.abs(k)*chassis.wheelbase*.5);
       const error = wrapPi(psi-heading) + datan2(car.d,l) + feed;
       const steer = datan(chassis.wheelbase*k) + steering.counter[1]*feed + cfg.response*error + cfg.yawDamping*(v*k-car.angVel[1]);
-      const target = haste * planned(Math.min(road.count-1, Math.round(s+v*cfg.brakePreview)),car.fan) /
-        (1 + cfg.lineLoss*Math.max(0,Math.abs(car.d)-cfg.lineTolerance) + cfg.angleLoss*Math.abs(error));
       controls.steer = clamp(-steer/steerLock(v,steering), -1, 1);
-      controls.throttle = saturate(cfg.maintenance + cfg.throttleGain*(target-v));
-      controls.brake = saturate(cfg.brakeGain*(v-target-cfg.maintenance/cfg.throttleGain));
-      return controls;
+      return pedals(car,s,v,error,haste);
     },
   };
 }

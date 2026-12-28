@@ -10,6 +10,7 @@ import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
 import { MACHINES, type Body } from './shed';
+import { LATE } from './shed/lean';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
@@ -59,6 +60,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   let sy = 0, dy = 1, rx = 1, ry = 0, rz = 0, fx = 0, fy = 0, fz = -1, ux = 0, uy = 1, uz = 0;
   let steer = 0;
   let swung = 0, jab = 0, gone = 9, loose = 0, shown = false; // the flick: last side, how long the stick was there, how long ago that was, how long the help still keeps out of it
+  /** on two wheels: how late the driver may be before the help leans in; for how long somebody has been pulling against it, to which side they pull, and whether they do it on purpose */ let spare = 1, against = 0, pulled = 0, meant = false;
   let along = 0, reach = 0; // the point of the road that the car is level with, and how far that may move on
 
   const hands: Controls = { steer:0, throttle:0, brake:0, handbrake:0, shiftUp:false, shiftDown:false, aero:false };
@@ -184,7 +186,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     axes();
     cx = x+b.cg*ux+ahead*fx; cy = ground.height(x,z)+(b.cg+b.lift)*uy+ahead*fy; cz = z+b.cg*uz+ahead*fz;
     aero?.settle();
-    yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = 0;
+    yawRate = pitchRate = rollRate = steer = accumulator = shift = splash = scrape = throttleCut = swung = loose = against = pulled = 0;
     vel.fill(0); slopeX.fill(0); slopeZ.fill(0);
     engine.reset(); contacts.reset(again); gauges.kw = 0; gauges.abs = gauges.tc = gauges.stability = false;
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
@@ -253,8 +255,14 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
     const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
     const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
-    if ((feel.lane || feel.pedals) && car.gear > 0 && !input.handbrake && !held) {
+    if ((feel.lane || feel.pedals || spare < 1) && car.gear > 0 && !input.handbrake && !held) {
       const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt);
+      if (spare < 1) { // two wheels lean before they turn, and the help sees the bend before the driver does: where somebody is late it leans in for them. In open country there is no bend
+        const wants = Math.sign(guide.steer), least = Math.abs(guide.steer)-spare-free, side = Math.abs(stick) > .1 ? Math.sign(stick) : 0;
+        if (side !== pulled) { pulled = side; meant = side !== 0 && side*guide.steer < .05; } // who pulls where the road does not go means to; who still pulls when the bend is over is only late
+        against = stick*wants < -.02 ? against+dt : Math.max(0,against-3*dt);
+        if (least > 0) stick = wants*Math.max(stick*wants,lerp(least,stick*wants,stick*wants < 0 && meant ? 1 : saturate((against-.5)*2.5)));
+      }
       const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick))*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
       stick = lerp(stick,guide.steer,bias);
       if (feel.pedals && !free && speed > steering.helpSpeed) {
@@ -274,7 +282,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       pedal = Math.min(pedal,1-feel.lift*lift*corner);
     }
     const counter = clamp(slip*feel.counter*help,-steering.maxCorrection,steering.maxCorrection);
-    const target = clamp(-stick*steerLock(speed,steering)-counter+steering.pull*help,-steering.lock,steering.lock);
+    const asked = antics?.bars ? antics.bars(frame,stick,slip,counter) : -stick*steerLock(speed,steering)-counter;
+    const target = clamp(asked+steering.pull*help,-steering.lock,steering.lock);
     const rate = steering.rate*dt/(1+steering.rateSpeed*speed)*(steer*(target-steer)<0 ? steering.returnRate : 1);
     steer += clamp(target-steer,-rate,rate);
     wheels[0].steer = wheels[1].steer = steer;
@@ -358,7 +367,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const excess = slip-clamp(slip,-feel.slip,feel.slip);
       const beforeHelp = turn;
       turn -= b.yawInertia*firm*feel.yaw*(excess*steering.spinGain+yawRate*steering.yawDamping);
-      if (feel.hold) {
+      if (feel.hold && !antics?.bars) { // what leans turns as far as it leans
         // The stick asks for a turn, from none to all that the tyres can hold.
         let grip = surfaces[wheels[0].surface][0]*b.gravity; if (aero) grip *= 1+(press+aero.press)/(b.mass*b.gravity);
         const most = Math.min(steering.holdGrip*grip/Math.max(steering.helpSpeed,speed),speed*steering.lock/b.wheelbase);
@@ -424,7 +433,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); watch = aids && eases[Math.min(aids.bends,3)]; },
+    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); spare = aids && antics?.bars ? LATE[Math.max(aids.turning,Math.min(1,aids.slides))] : 1; watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     mass: b.mass,
