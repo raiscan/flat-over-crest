@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { CARS, CAR_SPEC, TYRES, type Fit } from '../../src/contracts';
+import { ALL_CARS, CARS, CAR_SPEC, TYRES, type Fit } from '../../src/contracts';
 import { fitted, suits } from '../../src/shared/fit';
 import { createBot, createVehicle, referenceTime } from '../../src/sim';
 import { TEAM, tuningFor } from '../../src/sim/tuning';
@@ -14,6 +14,9 @@ const drives = (fit?: Fit, frames = 900) => {
 };
 
 describe('tyres, springs and gears', () => {
+  test('every machine there is has real gears in every set-up', () => {
+    for (const id of ALL_CARS) for (const real of [false, true]) for (const gears of [-1, 0, 1] as const) for (const engine of [0, 3] as const) for (const [i, v] of tuningFor(id, { ...TEAM, gears, engine }, real).drive.speeds.entries()) expect(`${id} ${gears} ${engine} ${i} ${v > 0 && Number.isFinite(v)}`).toBe(`${id} ${gears} ${engine} ${i} true`);
+  });
   test('as the team sends it out, a car is to the last bit the one the medals were driven with', () => {
     expect(drives(TEAM).out).toEqual(drives().out);
     for (const id of CARS) { const t = tuningFor(id); expect(tuningFor(id, { ...TEAM })).toEqual(t); expect(t.drive.pull).toEqual([1, 1, 0, 1]); expect(t.chassis.lift).toBe(0); }
