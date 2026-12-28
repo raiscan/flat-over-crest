@@ -1,6 +1,8 @@
 /** The shields of the two championships: the open road over the hills for rallies, the short lap with its longer way round for rallycross. Drawn as shapes, letters too, so that they are sharp at every size. */
 import { s, svg } from './dom.ts';
 import { INK, SIGNAL } from './glyphs.ts';
+import { SHELL as DUNE, dustShield } from '../shared/dustshield.ts';
+import type { DustClass } from '../shared/dust.ts';
 
 export type Series = 'rwc' | 'rxwc';
 const DARK = '#12161a', EARTH = '#c4713a', JOKER = '#a15cff';
@@ -26,6 +28,11 @@ const lap = () => {
 };
 
 let serial = 0;
+/** the shield of Dust Run, with the outline of one's own class */
+export function dustBadge(c: DustClass = 'car', cls = 'foc-shield dust'): SVGSVGElement {
+  const id = `foc-shield-${serial++}`, layers = dustShield(c), draw = ({ d, fill, line, w, at }: (typeof layers)[number]) => s('path', { d, fill: fill ?? 'none', 'fill-rule': 'evenodd', ...(line && { stroke: line, 'stroke-width': w!, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }), ...(at && { transform: `translate(${at[0]} ${at[1]}) rotate(${at[2]}) scale(${at[3]})` }) }), first = layers.findIndex(l => l.inside), last = layers.findLastIndex(l => l.inside);
+  return svg('0 0 260 210', cls, s('defs', {}, s('clipPath', { id }, s('path', { d: DUNE }))), ...layers.slice(0, first).map(draw), s('g', { transform: 'translate(130 104) scale(.95) translate(-130 -104)' }, s('g', { 'clip-path': `url(#${id})` }, ...layers.slice(first, last + 1).map(draw))), ...layers.slice(last + 1).map(draw));
+}
 export function shield(series: Series, cls = 'foc-shield'): SVGSVGElement {
   const cross = series === 'rxwc', id = `foc-shield-${serial++}`, text = cross ? 'RXWC' : 'RWC', gap = cross ? 9 : 14, k = 0.57, wide = [...text].reduce((w, c) => w + LETTER[c]![0] + gap, -gap) * k;
   let at = 0; const letters = [...text].map(c => { const [w, d] = LETTER[c]!, el = s('path', { d, 'fill-rule': 'evenodd', fill: c === 'X' ? JOKER : INK, transform: `translate(${at} 0)` }); at += w + gap; return el; });

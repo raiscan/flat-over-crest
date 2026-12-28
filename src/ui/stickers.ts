@@ -2,6 +2,7 @@
 
 import { CAR_SPEC, METAL_PAINT, WRAPS, liveryOf, type Settings, type WrapId } from '../contracts.ts';
 import { PRICE, type Thing } from '../shared/prizes.ts';
+import { classOf } from '../shared/dust.ts';
 import { HERO, LONGS, SCATTERED, cutOut, isScattered, sharkEye, tones, type Pen, type RGB, type Tone } from '../shared/stickers.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
@@ -30,7 +31,7 @@ export const STICKERS_CSS = css`
 const SAYS: Record<WrapId, [word: string, note: string]> = {
   none: ['None', 'Clean paint, nothing on it.'], stripes: ['Stripes', 'Everybody knows that stripes are faster.'], bands: ['Bands', 'Like a real works team.'], flag: ['Flag', 'So fast that the flag flies away!'], tartan: ['Tartan', 'Woven in your own colours.'],
   flames: ['Flames', 'Careful, hot!'], stars: ['Stars', 'Because you are one.'], bananas: ['Bananas', 'Do not slip!'], poo: ['Poo', 'Hold your nose, everybody!'], dinos: ['Dinos', 'Roooaaar!'],
-  shark: ['Shark', 'It eats rally cars for breakfast.'], zebra: ['Zebra', 'Very hard to find in a herd of zebras.'], rainbow: ['Rainbow', 'All the colours at once.'], football: ['Football', 'Goooal!'], eyes: ['Eyes', 'They are looking at you.'], gold: ['Gold', 'Gold on every road. This car has earned it!'],
+  shark: ['Shark', 'It eats rally cars for breakfast.'], zebra: ['Zebra', 'Very hard to find in a herd of zebras.'], rainbow: ['Rainbow', 'All the colours at once.'], football: ['Football', 'Goooal!'], eyes: ['Eyes', 'They are looking at you.'], dust: ['Dust', 'You have been all the way through the desert!'], gold: ['Gold', 'Gold on every road. This car has earned it!'],
 };
 export const wrapWord = (id: WrapId): string => SAYS[id][0];
 const thingOf = (id: WrapId): Thing | null => (PRICE.has(`wrap:${id}`) ? `wrap:${id}` : null);
@@ -88,10 +89,10 @@ export class StickersScreen implements Screen {
   /** what the player came with or took since; null: nobody is on this page */
   private kept: WrapId | null = null;
   constructor(private ctx: Ctx) {
-    this.tiles = WRAPS.map((id, i) => {
+    this.tiles = WRAPS.map(id => {
       const pic = h('canvas', 'pic'), el = h('button', 'foc-tile', pic, h('b', '', wrapWord(id))); pic.width = W * 2; pic.height = H * 2; el.type = 'button';
       // the first touch shows it, the second one buys it
-      el.addEventListener('click', () => { if (this.at === i) this.take(); else this.move(i); }); return { el, pic }; // the golden one stands last, so the numbers are right without it
+      el.addEventListener('click', () => { const i = this.sets.indexOf(id); if (this.at === i) this.take(); else this.move(i); }); return { el, pic };
     });
     const grid = this.grid = h('div', 'grid rise', ...this.tiles.map(t => t.el)); grid.style.setProperty('--i', '2'); this.note.style.setProperty('--i', '4');
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx);
@@ -104,7 +105,7 @@ export class StickersScreen implements Screen {
   private wear(id: WrapId): void { if (this.now() !== id) this.ctx.change(x => { x.cars[x.car].wrap = id; }); }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Take it' }, { nav: 'left', label: 'Move' }, { nav: 'back', label: 'Done' }]); }
   enter(): void {
-    this.leave(); this.ctx.host.doors?.(false); const gold = !!this.ctx.host.medals?.golden(this.ctx.settings().car); this.sets = WRAPS.filter(id => id !== 'gold' || gold); this.row = gold ? 6 : 5; toggle(this.grid, 'six', gold); this.tiles.at(-1)!.el.style.display = gold ? '' : 'none';
+    this.leave(); this.ctx.host.doors?.(false); const { car } = this.ctx.settings(), { medals, dust } = this.ctx.host, earned = { gold: !!medals?.golden(car), dust: !!dust?.arrived[classOf(car)] }; this.sets = WRAPS.filter(id => earned[id as 'gold'] !== false); this.row = this.sets.length > 15 ? 6 : 5; toggle(this.grid, 'six', this.row > 5); this.tiles.forEach(({ el }, i) => { el.style.display = this.sets.includes(WRAPS[i]!) ? '' : 'none'; });
     this.kept = this.now(); this.at = Math.max(0, this.sets.indexOf(this.kept)); this.purse.update();
     const colours = coloursOf(this.ctx.settings()); if (this.colours !== colours.join()) { this.colours = colours.join(); this.tiles.forEach((t, i) => picture(WRAPS[i]!, colours, t.pic)); }
     this.draw();
@@ -116,19 +117,19 @@ export class StickersScreen implements Screen {
     const n = this.sets.length; this.at = (i + n) % n; const id = this.sets[this.at]!; this.wear(id); this.ctx.host.sound('move'); this.draw();
   }
   private take(): void {
-    const id = WRAPS[this.at]!, { host } = this.ctx; if (!this.price(id)) { this.kept = id; host.sound('select'); this.draw(); return; }
+    const id = this.sets[this.at]!, { host } = this.ctx; if (!this.price(id)) { this.kept = id; host.sound('select'); this.draw(); return; }
     if (!host.purse.buy(thingOf(id)!)) { host.sound('penalty'); this.draw(true); return; }
     this.kept = id; this.wear(id); host.sound('coin'); this.purse.update(); this.draw();
   }
-  says(): string[] { const [word, note] = SAYS[WRAPS[this.at]!]; return [word, this.poor ? 'You need more coins!' : note]; }
+  says(): string[] { const [word, note] = SAYS[this.sets[this.at]!]; return [word, this.poor ? 'You need more coins!' : note]; }
   private poor = false;
   private draw(poor = false): void {
     this.poor = poor; const stays = this.stays();
     this.tiles.forEach(({ el }, i) => {
-      toggle(el, 'on', WRAPS[i] === stays); toggle(el, 'at', i === this.at); const price = this.price(WRAPS[i]!); if ((el.dataset.price ?? '0') === String(price)) return;
+      toggle(el, 'on', WRAPS[i] === stays); toggle(el, 'at', WRAPS[i] === this.sets[this.at]); const price = this.price(WRAPS[i]!); if ((el.dataset.price ?? '0') === String(price)) return;
       el.dataset.price = String(price); el.querySelector('.price')?.remove(); if (price) el.appendChild(h('span', 'price', coin(), String(price)));
     });
-    const id = WRAPS[this.at]!, price = this.price(id), lack = price - this.ctx.host.purse.coins; toggle(this.note, 'no', poor);
+    const id = this.sets[this.at]!, price = this.price(id), lack = price - this.ctx.host.purse.coins; toggle(this.note, 'no', poor);
     this.note.textContent = SAYS[id][1] + (!price ? '' : lack > 0 ? ` It costs ${coins(price)}. You need ${lack} more.` : ` It costs ${coins(price)}.`);
   }
   nav(input: NavInput): void {

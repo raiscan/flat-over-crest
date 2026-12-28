@@ -109,7 +109,7 @@ export class Renderer {
     // the soil of a place weighs 340 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
     const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
-    this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + 120;
+    this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + (look.snow ?? 120);
     this.terrain?.dispose(); this.terrain = null; if (old && old !== layers) drop(old); this.terrain = new Terrain(this.g, stage, look, layers);
     this.things.length = 0; const t = this.terrain, slots: { base: number; count: number }[] = [];
     const slot = (kind: string, i: number) => (kind === 'main' ? 0 : kind === 'shadow' ? 1 + i : 6 + i);

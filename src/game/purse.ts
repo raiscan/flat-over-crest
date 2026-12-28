@@ -25,7 +25,8 @@ export class Purse {
 
   /** `golden`: has this car earned the golden sticker (src/game/carmedals.ts)? It is not for sale, and not lent */
   constructor(private readonly stages: readonly StageSpec[], private readonly medal: (stage: string) => Medal | null | undefined, private readonly storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage, private readonly golden: (car: CarId) => boolean = () => false,
-    /** the cars that somebody has earned by now with platinum (`secrets`) and on the circuits (`circuitPrizes`) */ private readonly earned: () => CarId[] = () => [], private readonly shed?: Shed) {
+    /** the cars that somebody has earned by now with platinum (`secrets`) and on the circuits (`circuitPrizes`) */ private readonly earned: () => CarId[] = () => [], private readonly shed?: Shed,
+    /** has this car, or another one of its class, been all the way through Dust Run (src/game/dust.ts)? Then it may wear the shield */ private readonly arrived: (car: CarId) => boolean = () => false) {
     if (!this.open()) for (const s of stages) { const g = gradeOf(medal(s.id)); if (g) this.coins += PAY[g]; } // medals from before there were coins
     this.settle();
   }
@@ -107,7 +108,7 @@ export class Purse {
     if (!this.has(`horn:${out.horn}`)) out.horn = 'own';
     for (const id of HOUSE_CARS) {
       const own = out.cars[id], { fit, paint, plain } = own;
-      if (own.wrap === 'gold' ? !this.golden(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
+      if (own.wrap === 'gold' ? !this.golden(id) : own.wrap === 'dust' ? !this.arrived(id) : !this.has(`wrap:${own.wrap}`)) own.wrap = 'none';
       if (!stickers(id)) own.wrap = 'none';
       if (CAR_SPEC[id].shed) { fit.tyres = 'team'; fit.springs = fit.gears = fit.engine = 0; } // nobody makes parts for them
       while (fit.engine && !this.has(`engine:${id}:${fit.engine}`)) fit.engine--;

@@ -35,7 +35,7 @@ for (const id of HERE) test(`${id}: giants on bonnet, roof, rear sides and tail 
   for (const set of WRAPS) if (isScattered(set)) {
     const { heroes, spots, off } = a.places(set), all = [...heroes, ...spots]; expect(again.places(set)).toEqual(a.places(set)); expect(off).toEqual([]); // here is no lettering that could come off
     // one to be read from the front, one on the roof and up to four on tail and boot lid for whoever comes from behind, and one on each rear side, the same on both
-    const [bonnet, roof, right, left, ...tail] = heroes; expect(bonnet!.size).toBeGreaterThan(0.4); expect(bonnet!.at[0]).toBe(0); expect(bonnet!.at[2]).toBeLessThan(-1); expect(bonnet!.up[2]).toBeGreaterThan(0.9);
+    const [bonnet, roof, right, left, ...tail] = heroes; expect(bonnet!.size).toBeGreaterThan(0.4); expect(bonnet!.at[0]).toBe(0); expect(bonnet!.at[2]).toBeLessThan(set === 'dust' ? -0.6 : -1) /* the shield is widest at its foot: on a long narrow bonnet it sits farther back */; expect(bonnet!.up[2]).toBeGreaterThan(0.9);
     expect(roof!.size).toBeGreaterThan(0.25); expect(roof!.at[1]).toBeGreaterThan(1.1); expect(roof!.up[2]).toBeLessThan(-0.9); expect(right!.size).toBeGreaterThan(0.4); expect(right!.at[0]).toBeGreaterThan(0.6); expect(right!.at[2]).toBeGreaterThan(0.2);
     for (const k of ['at', 'out', 'up'] as const) expect([-left![k][0], left![k][1], left![k][2]]).toEqual([...right![k]]); expect(tail.length).toBeGreaterThan(0); expect(tail.length).toBeLessThan(5); for (const s of tail) { expect(s.at[2]).toBeGreaterThan(1.4); expect(s.size).toBeGreaterThan(0.25); }
     expect(spots.length).toBeGreaterThanOrEqual(6); expect(all.length).toBeLessThanOrEqual(24); for (const s of spots) expect(s.size).toBeLessThanOrEqual(0.3);

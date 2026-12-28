@@ -1,7 +1,7 @@
 import { frameOf } from '../shared/bikes.ts';
-import { CAR_SPEC, METAL_PAINT, WRAPS, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
+import { CAR_SPEC, METAL_PAINT, WRAPS, isTruck, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
 import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RANK, room } from '../shared/files.ts';
-import { isScattered, tones, type Tone } from '../shared/stickers.ts';
+import { dustPlate, isScattered, tones, type Tone } from '../shared/stickers.ts';
 import { dressed } from './shed/onesies/index.ts';
 import { giveArms, type Arms } from './arms.ts';
 import { dataTex } from './folded.ts';
@@ -308,7 +308,7 @@ void main() { a = uHas.x > 0.5 ? texture(uCol, vUV) : vec4(1.0); b = vec4(0.5, 0
   private stick(id: WrapId, colours: [Tone, Tone, Tone]): Tex | null {
     const paint = this.names.indexOf('paint'), { g, livery } = this, spec = CAR_SPEC[this.id]; if (id === 'none' || paint < 0) return null;
     this.body ??= measure(this.simple, (u, v) => onPlate(this.places, u, v, 1.3) ? 2 : (this.printed?.(u, v) ?? 0) > 0.15 ? 1 : 0);
-    if (!this.sheets.has(id)) this.sheets.set(id, sheetTex(g, id)); this.skin ??= g.texture({ width: livery.width, height: livery.height, format: 'srgb8a', filter: 'nearest', name: 'skin' });
+    if (!this.sheets.has(id)) this.sheets.set(id, sheetTex(g, id, id === 'dust' && isTruck(this.id) ? dustPlate('truck') : undefined)); this.skin ??= g.texture({ width: livery.width, height: livery.height, format: 'srgb8a', filter: 'nearest', name: 'skin' });
     wrap(g, this.skin, { id, set: WRAPS.indexOf(id), mesh: this.lods[0].solid, parts: this.parts, paint, body: this.body, axles: [-spec.wheelbase / 2, spec.wheelbase / 2], tones: tones(...colours), sheet: this.sheets.get(id)! }); return this.skin;
   }
   private async big(file: string, color: boolean, mip = false, live = true) {

@@ -89,7 +89,7 @@ export function buildLand(spec: StageSpec): Land {
   const reach = spec.length * (P.onward ?? 0.36) + 260, midHalf = Math.ceil((reach + 2700) / 256) * 256, mn = (midHalf * 2) / 16 + 1, mid = new Grid(mn, 16, -midHalf, -midHalf), base = new Float32Array(mn * mn);
   if (own && later?.sheer === 'exact') { // nobody asks the squares here: they are only there to say how far the land near the road goes. No water runs, nothing is worn away
     const start = (x: number, z: number) => shape.start(U(x, z), V(x, z)), half = Math.ceil((reach + 760) / 64) * 64, n = half / 32 + 1, near = new Grid(n, 64, -half, -half); let low = 1e9;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) low = Math.min(low, near.h[j * n + i] = start(-half + i * 64, -half + j * 64)); return { far: far!, mid: far!, near, wetness: new Float32Array(n * n), lakes: [], dirX: c, dirZ: s, reach, floor: low, coast, exact: start };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) low = Math.min(low, near.h[j * n + i] = start(-half + i * 64, -half + j * 64)); return { far: far!, mid: far!, near, wetness: new Float32Array(n * n), lakes: later.sea === undefined ? [] : [{ x: 0, z: 0, radius: 20000, y: later.sea }], dirX: c, dirZ: s, reach, floor: low, coast, exact: start };
   }
   const edge = (g: Grid, i: number, j: number, w: number) => smoothstep(3 * g.cell, w, Math.min(i, j, g.n - 1 - i, g.n - 1 - j) * g.cell);
   if (rivers) {

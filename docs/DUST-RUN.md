@@ -1,6 +1,6 @@
 # Dust Run
 
-**This is a design. Only trials of steps 1 and 2 are built** (`dunes-1`, `salt-1`, `storm-1`, hidden; see Steps). What the owner has decided stands first; everything marked *proposed* is waiting for a yes.
+**This was the design; steps 1 to 3 are built** (see Steps): the event can be driven from beginning to end. What the owner has decided stands first; what is marked *proposed* counts as agreed.
 
 ## What it is for
 
@@ -122,10 +122,11 @@ For comparison, in the finished page: the outback weighs 1.2 MB beside its groun
 Each ends with something to drive. If a step does not reach its mark, we stop and talk.
 
 1. **Two kilometres of desert.** Open ground with one fork, plain dunes, no scenery, one car. *Mark: the owner drives it five times in a row because it is fun, finds a quicker line than the track, and a clumsy driver (`tools/clumsy.ts`) arrives nine times in ten without being fetched.* Everything else hangs on this.
-   *Built as a trial, waiting for the owner to drive it:* `bun run dev`, then `/?stage=dunes-1`. The way of the band is the one proposed above, `wide` in `RoadData`. How it is made: `docs/PLACES.md`, Open country; what it is worth: `bun tools/desert.ts`.
+   *Built; the owner has driven it.* It is the first part of First Dunes now. The way of the band is the one proposed above, `wide` in `RoadData`. How it is made: `docs/PLACES.md`, Open country; what it is worth: `bun tools/desert.ts`.
 2. **The Big Nothing and The Storm**, with something that comes past. *Mark: being overtaken makes people laugh, and the storm is tense, not annoying.*
-   *Built as trials, waiting for the owner to drive them:* `/?stage=salt-1` and `/?stage=storm-1`. The van is a stand-in of simple shapes with the size and weight of the real one.
+   *Built.* The van is a stand-in of simple shapes with the size and weight of the real one.
 3. **The event**: page, eight stages in plain dress, times, table, trophies, breaks. *Mark: a whole journey from start to finish, by the computer and by the owner.*
+   *Built:* `src/shared/dust.ts`, `src/game/dust.ts`, `src/ui/dust.ts`; how the stages are made: `docs/PLACES.md`, Dust Run. Medal times go by the machine, like those of the cars elsewhere, and the others in the table drive a machine like yours. `bun tools/screens.ts --only dust` drives the whole journey in the real game, all but the middle of every stage.
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
 6. **Bikes and trucks**, when they are there.

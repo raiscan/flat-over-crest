@@ -25,6 +25,8 @@ export interface CircuitPlan {
 export interface Lane { x: Float32Array; z: Float32Array; psi: Float32Array; count: number; /** humps: so much higher than the ground lies there, metres */ up?: Float32Array }
 /** a second way beside the road: the longer one of a circuit, or one side of a fork in open country */
 export interface Aside { plan: Pick<CircuitPlan, 'joker' | 'pond' | 'floor' | 'earth' | 'damp'>; joker(road: RoadData): Lane }
+/** in open country: one of the forks */
+export interface Fork { from: number; to: number; half: number; lane(road: RoadData): Lane }
 export interface Circuit { plan: CircuitPlan; readonly route: Route; /** the scale of the map */ readonly k: number; half(s: number): number; surface(s: number): SurfaceId | null; joker(road: RoadData): Lane }
 
 const round = (s: number, L: number) => ((s % L) + L) % L;

@@ -3,7 +3,7 @@
  * and the lettering: driving costs nothing, and dirt, dents and reflections come by themselves.
  */
 import type { WrapId } from '../contracts.ts';
-import { EYE, HERO, LONG, OUTLINE, SCATTERED, SHEET, isScattered, sheet, type RGB, type Scattered, type Tone } from '../shared/stickers.ts';
+import { EYE, HERO, LONG, OUTLINE, SCATTERED, SHEET, isScattered, sheet, type Draw, type RGB, type Scattered, type Tone } from '../shared/stickers.ts';
 import type { Device, Mesh, Program, Tex } from './gl.ts';
 import type { Node, Part } from './glb.ts';
 import { HEAD } from './glsl.ts';
@@ -238,7 +238,7 @@ export function wrap(g: Device, skin: Tex, job: Job): void {
   if (spots.length) {
     const S = new Float32Array(MOST * 12), pick = set ? deal(small, SCATTERED[set].length, HERO[set]) : [];
     // what looks forward does so on both sides of the car: on the left everything is a reflection; the shark's eye is drawn for the left
-    spots.forEach((s, i) => { const k = i - heroes.length, own = !set || k < 0; S.set([...s.at, s.size / 2 * ((s.at[0] < 0) === !!set ? -1 : 1), ...cross(s.up, s.out), own ? 0 : big + pick[k] % cols, ...s.up, set ? own ? 0 : Math.floor(pick[k] / cols) : LONG.height / 2 / LONG.eye], i * 12); });
+    spots.forEach((s, i) => { const k = i - heroes.length, own = !set || k < 0; S.set([...s.at, s.size / 2 * (set !== 'dust' /* there are words on it */ && (s.at[0] < 0) === !!set ? -1 : 1), ...cross(s.up, s.out), own ? 0 : big + pick[k] % cols, ...s.up, set ? own ? 0 : Math.floor(pick[k] / cols) : LONG.height / 2 / LONG.eye], i * 12); });
     p.v('uSpot', S); if (set) p.f('uCell', 1 / (big + cols), 1 / big, big, cell); else p.f('uCell', LONG.eye / LONG.width, LONG.eye / LONG.height, 1, LONG.eye);
   }
   if (job.sheet) p.t('uSheet', job.sheet); p.i('uAgain', 0); g.draw(job.mesh);
@@ -246,6 +246,6 @@ export function wrap(g: Device, skin: Tex, job: Job): void {
   g.freeTarget(t, false);
 }
 /** the pictures of a set on the card; null: it needs none */
-export function sheetTex(g: Device, id: WrapId): Tex | null {
-  const s = sheet(id); if (!s) return null; const t = g.texture({ width: s.width, height: s.height, format: 'srgb8a', levels: 0, filter: 'mip', name: 'stickers' }); g.upload(t, s.pixels); g.mips(t); return t;
+export function sheetTex(g: Device, id: WrapId, giant?: Draw): Tex | null {
+  const s = sheet(id, giant); if (!s) return null; const t = g.texture({ width: s.width, height: s.height, format: 'srgb8a', levels: 0, filter: 'mip', name: 'stickers' }); g.upload(t, s.pixels); g.mips(t); return t;
 }

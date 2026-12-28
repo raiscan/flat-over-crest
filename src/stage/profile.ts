@@ -46,7 +46,7 @@ function jumpShape(t: number, size: number): number {
 }
 
 export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
-  const P = PLACE[spec.place], later = LATER[spec.place as keyof typeof LATER] as Later | undefined, drawn = later?.drawn, open = later?.open, /** it comes back to where it began */ closed = !!drawn && !open, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
+  const P = PLACE[spec.place], later = LATER[spec.place as keyof typeof LATER] as Later | undefined, drawn = later?.drawn, open = later?.open, /** it comes back to where it began */ closed = !!drawn && !open && !drawn.leads, line: Line = traceRoute(route), n = line.count, rng = new Rng(spec.seed, 501), noise = new Noise2(spec.seed ^ 0x3c1);
   const ground = new Float32Array(n), w = new Float32Array(n), L = route.length;
   if (closed) for (const [a, whole] of [[line.x, 0], [line.z, 0], [line.psi, 2 * Math.PI]] as const) { let off = a[RUN_UP + L] - a[RUN_UP]; if (whole) off -= whole * Math.round(off / whole); for (let i = 0; i < n; i++) a[i] -= off * (i - RUN_UP) / L; } // what is left over after a whole lap, a hand's breadth, is shared out along the way
   for (let i = 0; i < n; i++) {
@@ -83,7 +83,7 @@ export function buildTrack(spec: StageSpec, land: Land, route: Route): Track {
   list.sort((a, b) => b.score - a.score);
   for (const q of list) { if (jumps.length >= want) break; if (jumps.some(j => Math.abs(j.s + RUN_UP - q.i) < 380)) continue; jumps.push({ s: q.i - RUN_UP, size: jumps.length === 0 ? spec.leap ?? 1.12 : rng.range(0.62, 0.95) }); }
   if (drawn) { if (drawn.bridge) jumps.push({ s: Math.round(drawn.bridge()), size: 1.15 }); for (const [s, half, high] of drawn.crests()) for (let i = Math.max(0, Math.ceil(s - half) + RUN_UP); i <= Math.min(n - 1, s + half + RUN_UP); i++) { const t = (i - RUN_UP - s) / half, q = 1 - t * t; y[i] += high * q * q; } }
-  for (const [s, size] of open?.jumps() ?? []) jumps.push({ s, size });
+  for (const [s, size] of open?.jumps() ?? drawn?.jumps?.() ?? []) jumps.push({ s, size });
   const raise = new Float32Array(n); for (let i = 0; i < n; i++) raise[i] = 0.45 * (y[i] - ground[i]);
   blur(raise, 12);
   for (const j of jumps) {

@@ -8,7 +8,7 @@ import { across, country, drift, field, one, setter, trail } from './open.ts';
 import { KOPJES } from './safari.ts';
 
 /**
- * A TRIAL PIECE, step 2 of docs/DUST-RUN.md: The Big Nothing. Seven kilometres over a salt lake, flat out, 160 metres of room on each side. In no menu, no list, no cup (`UNFINISHED`).
+ * Dust Run, 6: The Big Nothing. Seven kilometres over a salt lake, flat out, 160 metres of room on each side.
  * It begins on the shore at which the dunes end, and it ends before a wall of sand. Nowhere more than ten seconds with nothing to do or to look at: poles, ridges, brine, a ship, a mirror, islands.
  * Everything but the track is written down as metres beside the track, so that it stays where it belongs when a bend is moved.
  */
@@ -82,6 +82,6 @@ export const salt: Later = {
   looks: ['salt_noon'], names: [['Big'], ['Nothing']], gap: ' ',
   sheer: 'exact', land, wood: () => 0,
   drawn: { route: () => way().route, half: () => 3.6, crests: () => [], splits: () => [1, 2, 3].map(q => Math.round(LONG * q / 4)), names: () => [[0, 'The Big Nothing']], track: () => false, park: () => false },
-  open: { plan: { joker: { from: 0, to: 0, out: 0, ease: 0, half: 0 }, earth: Surface.Dirt }, firm: Surface.Dirt, wide: () => [BAND, BAND], soft, tufts, wet, jumps: () => JUMPS.map(([n, size]) => [way().s(n), size]) },
+  open: { plan: { earth: Surface.Dirt }, firm: Surface.Dirt, wide: () => [BAND, BAND], soft, tufts, wet, jumps: () => JUMPS.map(([n, size]) => [way().s(n), size]) },
   dress,
 };

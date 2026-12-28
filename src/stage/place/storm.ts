@@ -10,7 +10,7 @@ import { RUN_UP } from '../route.ts';
 import { across, country, drift, one, setter, trail } from './open.ts';
 
 /**
- * A TRIAL PIECE, step 2 of docs/DUST-RUN.md: The Storm. Five kilometres in which one can hardly see, from the wall of sand at which The Big Nothing ends to the towers of a city. In no menu (`UNFINISHED`).
+ * Dust Run, 7: The Storm. Five kilometres in which one can hardly see, from the wall of sand at which The Big Nothing ends to the towers of a city.
  * Tense, but fair: every 45 metres stands a post with a lamp, on the outside of the bends, and from each one sees the next. Nothing but the thin posts stands nearer to the track than twelve metres, the valley
  * leads everybody back, and now and then the air thins and lets one breathe. Orange lamps lead along the rough side of the fork.
  */
@@ -58,12 +58,12 @@ function dress(k: Kit, when: 'first' | 'last'): void {
 }
 
 export const storm: Later = {
-  params: country({ half: [3.5, 3.5], relief: 12 }),
+  params: country({ onward: 0.9, half: [3.5, 3.5], relief: 12 }),
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: BUSH, fern: [], heath: [], stump: [], log: [], stick: [], rock: ROCKS },
   roads: [{ id: 'storm-1', name: 'The Storm', look: 'storm_dust', seed: 88, length: LONG, difficulty: 0.4 }],
   looks: ['storm_dust'], names: [['The'], ['Storm']], gap: ' ',
   sheer: 'exact', land, wood: () => 0,
   drawn: { route: () => way().route, half: () => 3.5, crests: () => [], splits: () => [1, 2].map(q => Math.round(LONG * q / 3)), names: () => [[0, 'The Storm']], track: () => false, park: () => false },
-  open: { plan: { get joker() { return { from: way().s(PARTED[0]), to: way().s(PARTED[1]), out: -1, ease: 80, half: 3.2 }; }, earth: Surface.Dirt, damp: 0 }, joker: short, wide: () => [BAND, BAND], soft, tufts: () => 0, jumps: () => JUMPS.map(([n, size]) => [way().s(n), size]) },
+  open: { plan: { earth: Surface.Dirt, damp: 0 }, forks: () => [{ from: way().s(PARTED[0]), to: way().s(PARTED[1]), half: 3.2, lane: short }], wide: () => [BAND, BAND], soft, tufts: () => 0, jumps: () => JUMPS.map(([n, size]) => [way().s(n), size]) },
   dress,
 };
