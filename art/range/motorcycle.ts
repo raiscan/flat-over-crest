@@ -33,6 +33,7 @@ export interface Make {
   /** where the fork ends at the top, when that is far below the grips */ top?: number;
   /** the right half of the handlebar, from the middle to the grip; false: this bike draws its own */ bend?: V[] | false;
   /** the clocks are on the body, not on the bars */ still?: boolean;
+  /** false: grips and levers are drawn with the bike as well */ grips?: false;
   /** materials that only this bike has */ own?: Record<string, { base: V; roughness?: number; metallic?: number; clearcoat?: number }>;
 }
 export const crosser: Make = { rims: [21 * .0127, 18 * .0127], wires: true, blocks: [.012, 40, .016, .033], legs: [.093, .82, .024, .034, 'brass'], stand: .392, clothes: 'cross', mate: 'rally', block: [.59, .84], rim: { base: [.091, .108, .134] } };
@@ -156,7 +157,7 @@ export function clocks(p: Press, at: V, r: number, bars = 'bars') {
 }
 
 export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press) => void) {
-  const { legs: [apart, high, leg, sleeve, sleeves], lead = 0, bend, top } = make;
+  const { legs: [apart, high, leg, sleeve, sleeves], lead = 0, bend, top, grips = true } = make;
   const spec = CAR_SPEC[id], dir = 'assets/car/' + id + '/', { grip: [x, y, z], pivot, rake, dials }: Frame = FRAME[id];
   mkdirSync(dir + 'tex', { recursive: true });
   const json = (file: string, data: unknown) => Bun.write(dir + file + '.json', JSON.stringify(data, null, 1));
@@ -173,6 +174,7 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
       if (lead) p.box(fork, sleeve > leg ? dark : bright, plus(o, [w, 0, lead / 2]), [2.4 * leg, 2.6 * leg, lead + 3 * leg], lod ? 0 : leg);
       if (bend === undefined) rail(p, bars, bright, .014, [stem(y - .049), [s * .114, y - .04, z - .084], [s * (x - .08), y, z], [s * x, y, z]]);
       else if (bend) pipe(p, bars, bright, [...bend, [x - .09, y, z], [x, y, z]].map(([i, j, k]) => [s * i, j, k]), .0135, p.count(18, 9, 5), p.count(9, 6, 4));
+      if (!grips) continue;
       p.tube(bars, rubber, [s * (x - .08), y, z], [s * (x + .067), y, z], .021, lod ? 6 : 10, lod < 2);
       if (lod < 2) p.tube(bars, bright, [s * (x + .068), y, z], [s * (x + .075), y, z], .018, 8, true);
       if (lod < 2) {

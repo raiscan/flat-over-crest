@@ -1,6 +1,6 @@
 /** Tanks, fairings, bent sheet, square tube and cylinders that lie down: what the larger bikes need on top of motorcycle.ts. The outlines come from the clay in art/bikes, which counts right, ahead, up. */
 import { type V, type UV, type Press, X, Y, plus, mul, sub, steps } from './press.ts';
-import { axes, blue, body, bright, dark, flow, ribs, sides } from './motorcycle.ts';
+import { axes, blue, body, bright, dark, flow, pipe, ribs, sides } from './motorcycle.ts';
 
 const { sin, cos, PI, abs, min, max, sign, sqrt, hypot } = Math;
 const unit = (a: V) => mul(a, 1 / (hypot(...a) || 1)), cross = ([a, b, c]: V, [d, e, f]: V): V => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -124,5 +124,17 @@ export function peg(p: Press, x: number, ahead: number, up: number, long = .08, 
 export function shaft(p: Press, arm: string, m: string, from: V, axle: V, x: number, r = .034) {
   const o: V = [x, axle[1], axle[2]], a: V = [x * .92, from[1], from[2]]; beam(p, arm, m, [a, plus(a, sub(o, a), .5), plus(o, unit(sub(a, o)), .06)], line([0, r], [.25, r * .92], [1, r * 1.1]), line([0, r], [1, r * 1.05]), { power: .7 });
   const s = sign(x); p.lathe(arm, m, [x - s * .045, o[1], o[2]], mul(X, s), [[0, .06], [.012, .078], [.05, .08], [.074, .066], [.084, .034], [.086, .001]], p.count(26, 14, 7)); if (!p.lod) for (const t of steps(8, 0, 2 * PI).slice(1)) { const q: V = [x + s * .012, o[1] + .066 * cos(t), o[2] + .066 * sin(t)]; p.tube(arm, dark, q, plus(q, X, s * .012), .0046, 6, true); }
+}
+/** What the two road racers share: spars round the engine, a strong back arm, stubs for bars, high pegs, chain. Half the wheelbase, radius behind, rake; where the arm turns: ahead, up. */
+export function racer(p: Press, half: number, rear: number, rake: number, front: number, [py, pz]: [number, number], grip: readonly [number, number, number], bar = 'bars', arm = 'swingarm') {
+  const far = p.lod === 2, neck = (l: number) => [half - .0275 - sin(rake) * l, front - .012 + cos(rake) * l];
+  for (const s of sides) {
+    beam(p, body, 'alloy', all([s * .04, neck(.58)[0] - .02, neck(.58)[1]], [s * .14, .27, .715], [s * .142, -.08, .56], [s * .128, py + .01, pz + .02]), line([0, .034], [.3, .044], [.8, .044], [1, .05]), .015, { n: 16 }); p.box(body, 'alloy', c(s * .126, py, pz + .005), [.024, .19, .1], far ? 0 : .008);
+    beam(p, arm, 'alloy', all([s * .112, py, pz], [s * .122, py - .2, pz + .005], [s * .124, .03 - half, rear + .008]), line([0, .034], [.4, .046], [1, .026]), .014, { n: 12 }); beam(p, arm, 'alloy', all([s * .124, .05 - half, rear], [s * .124, -.045 - half, rear]), .024, .016, { n: 1 });
+    if (!far) { p.tube(arm, dark, [s * .11, rear, half], [s * .15, rear, half], .02, 10, true); for (const [a, b, e] of [[.1, .74, .86], [.06, .72, .82]]) pipe(p, body, dark, all([s * .11, py + .02, pz + a], [s * (.08 + .15 * a), -.45, b], [s * .08, e === .86 ? -.74 : -.66, e]), .01, p.count(10, 5, 2), 7);
+      p.box(body, 'alloy', c(s * .142, -.31, .425), [.01, .13, .07], .003); pipe(p, body, 'alloy', all([s * .158, -.325, .43], [s * .164, -.24, .42], [s * .166, -.18, .43]), .005, p.count(8, 4, 2), 6); p.box(body, 'trim', c(s * .166, -.17, .432), [.02, .014, .03], .004); }
+    p.tube(bar, dark, [s * (grip[0] - .085), grip[1], grip[2]], [s * .1, grip[1] - .012, grip[2] - .05], .0115, p.count(10, 7, 4), true);
+  }
+  peg(p, .15, -.33, .452, .07);
 }
 export { axes, Y };

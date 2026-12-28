@@ -17,7 +17,7 @@ import { TEAM, tuningFor } from '../src/sim/tuning.ts';
 import { createGround, generateStage, stageById, MEASURED, TRACKS } from '../src/stage/index.ts';
 const bikes = process.argv.includes('--bikes'), WHO: readonly CarId[] = bikes ? MOTORBIKES : [...CARS, ...MOTORBIKES];
 /** What the horn is worth on a machine from the shed: the bot never touches it. Measured on Glen Corrie 1 and Terra Rossa 1 with a driver who uses it on every straight */
-const HORN: Partial<Record<CarId, number>> = { puddle: .97, margherita: .9, sidekick: .9 };
+const HORN: Partial<Record<CarId, number>> = { puddle: .97, margherita: .9, sidekick: .9, longweekend: .96, fullenglish: .97, boilwash: .984, kettle: .88 };
 const one = process.argv.indexOf('--one'), jobs = process.argv.indexOf('--jobs');
 if (one > 0) {
   const stage = await generateStage(stageById(process.argv[one + 1])!), ground = createGround(stage), [careful, good, great] = [0.35, 0.75, 1].map(skill => referenceTime(stage, ground, skill)), m = medalTimes(stage.road.length, careful, good, great);

@@ -78,10 +78,10 @@ Weight: ready to go with a full tank, without anybody on it. Speed: where the ai
 | Organetto | 285 | 1400 cc, six in a row, 4-stroke, air | 89 at 8000 | 221 |
 | Settee | 395 | 1520 cc, flat six, 4-stroke, water | 74 at 5200 | 180 |
 | Carry-On | 281 | 2100 cc, V-twin 45 degrees, 4-stroke, air | 121 at 6000 | 258 |
-| Long Weekend | 255 | 1207 cc, V-twin 45 degrees, 4-stroke, air | 43 at 5200 | 150 |
-| Kettle | 165 with water and coal | steam, two cylinders, pushes both ways | 5 at 600 | 78 |
-| Full English | 335 | 2300 cc, three in a row lengthwise, 4-stroke, water, shaft | 105 at 5750 | 215 |
-| Boil Wash | 145 | two rotors, 600 cc by the way they are counted, water | 125 at 11500 | 300 |
+| Long Weekend | 255 | 1207 cc, V-twin 45 degrees, 4-stroke, air | 42 at 5000 | 149 |
+| Kettle | 165 with water and coal | steam, two cylinders, pushes both ways | 7.8 at 500 | 85 |
+| Full English | 335 | 2300 cc, three in a row lengthwise, 4-stroke, water, shaft | 103 at 6000 | 207 |
+| Boil Wash | 145 | two rotors, 600 cc by the way they are counted, water | 100 at 11000 | 300 |
 | *Toaster* | 140 | 499 cc, V4, 2-stroke, water | 139 at 12600 | **315** |
 | Leek | 6,200 | 7.4 litres, six in a row, turbo diesel | 220 (300 hp) at 2600 | 138 |
 | Grandad | 7,400 | 11 litres, six in a row, turbo diesel out of something younger | 237 (320 hp) at 2100 | 137 |
@@ -123,7 +123,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Long Weekend | margherita | 330 | .34 | .42 | .19 | 280, 346, 20 | 67443, 2021, 3052 | .017, .033 | .5 | 1980, 0 | .6 | 28 |
 | Kettle | margherita | 240 | .45 | .6 | .15 | 83, 103, 31 | 49050, 1470, 2219 | .007, .013 | .4 | 1200, 0 | .6 | 32 |
 | Full English | margherita | 410 | .49 | .5 | .165 | 182, 226, 36 | 28574, 1466, 2214 | .038, .074 | .42 | 4920, .68 | .5 | 38 |
-| Boil Wash | puddle | 220 | .51 | .56 | .125 | 66, 82, 24 | 14680, 770, 1162 | .04, .078 | .19 | 3410, .76 | .4 | 52 |
+| Boil Wash | puddle | 220 | .51 | .56 | .125 | 66, 82, 24 | 14680, 770, 1162 | .04, .078 | .136 | 3410, .76 | .4 | 52 |
 | Toaster | puddle | 215 | .52 | .55 | .11 | 64, 79, 23 | 13760, 737, 1112 | .042, .081 | .182 | 3440, .78 | .38 | 55 |
 
 **Engine** (`drive`; `speeds` begins with reverse, as theirs do: the bikes that have none are pushed with the feet)
@@ -139,10 +139,10 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Organetto | 8800 | 1000, 3000, 4200, 8150, 8500 | 14, 92, 137, 178, 214, 246 | 42, 68, 87, 102, 110, 115, 118, 115, 106, 61 |
 | Settee | 5800 | 800, 1800, 2300, 5400, 5600 | 1, 70, 106, 143, 180, 218 | 65, 105, 128, 143, 150, 139, 112 |
 | Carry-On | 7200 | 1200, 3000, 4300, 6750, 7000 | 14, 110, 150, 188, 224, 258, 290 | 83, 134, 165, 190, 210, 210, 193, 159, 143 |
-| Long Weekend | 5700 | 750, 1800, 2100, 5100, 5400 | 12, 72, 104, 142, 172 | 43, 70, 88, 95, 90, 81, 65 |
-| Kettle | 850 | 0, 0, 0, 850, 850 | 30, 114 | 215, 200, 170, 140, 117, 97, 80, 65, 49, 40 |
-| Full English | 6500 | 850, 1800, 2100, 6100, 6300 | 14, 80, 118, 156, 190, 225 | 102, 165, 192, 198, 193, 183, 164, 140 |
-| Boil Wash | 12500 | 2500, 6500, 8600, 11900, 12200 | 14, 112, 150, 188, 226, 264, 308 | 30, 34, 39, 43, 48, 59, 70, 81, 92, 101, 107, 106, 95, 80 |
+| Long Weekend | 5700 | 750, 1900, 2200, 5050, 5400 | 12, 72, 104, 142, 172 | 43, 70, 88, 95, 90, 81, 52 |
+| Kettle | 850 | 1, 2, 0, 2000, 830 | 12, 114 | 193, 312, 276, 232, 186, 146, 112, 84, 60, 51 |
+| Full English | 6500 | 850, 1900, 2200, 6050, 6300 | 14, 80, 118, 156, 190, 225 | 102, 165, 192, 198, 193, 183, 164, 117 |
+| Boil Wash | 12500 | 2500, 6800, 7900, 11850, 12200 | 14, 106, 146, 186, 226, 268, 321 | 17, 28, 32, 36, 40, 49, 57, 66, 76, 83, 88, 87, 78, 60 |
 | Toaster | 13400 | 3000, 9000, 10000, 12900, 13150 | 14, 120, 160, 198, 236, 276, 320 | 17, 19, 22, 24, 26, 28, 36, 45, 55, 73, 94, 106, 107, 92, 70 |
 
 **Shape** (`FRAME` and `CAR_SPEC`; heights and places behind the middle, as in their files)
@@ -258,7 +258,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 - **Sure**, within about five per cent of what comparable machines had in tests and sales papers: Billycan, Elbows, Conker, Settee, the engine of the Long Weekend; power, revs, speed and number of gears of the Teaspoon; weight of the Carry-On (it is the least their rules allow).
 - **Fairly sure:** Organetto (1400 cc by wish; the big sixes of the time had 1000 to 1300 cc, and its figures carry on from there), Lighthouse, Mousetrap (such crossers of 125 cc had 20 to 23 kW, those of 175 a little more), weight of the Teaspoon; weight, power and speed of the four trucks, which are typical of their classes and not of one truck.
 - **Guesses:** every torque curve away from its top (drawn through known tops in the shape such engines have); the power of the Carry-On (the teams do not tell; road engines tuned like that give 110 to 135 kW); chassis of the Long Weekend; the whole Kettle. That one is reckoned: two cylinders of 50 x 124 mm at 14 bar pull with 610 newtons from a standstill, then the small boiler runs out of steam at about 5 kW. The best real one before 1900 did about 64 km/h.
-- **Full English:** power, torque and weight as in the sales papers of such a triple. **Boil Wash:** power and revs are those of a much later racer with this kind of engine; the machines of 1990 had about a fifth less. Its weight is fairly sure, its `drag` a guess, so the 300 is a sum and not a record. **Toaster:** weight, power and revs are fairly sure for the late 1990s, the curve below 9000 is a guess, and the speed is a sum again; the real ones did a little over 300.
+- **Full English:** power, torque and weight as in the sales papers of such a triple. **Boil Wash:** power and revs are those of a much later racer with this kind of engine; the machines of 1990 had about a fifth less, and that is what it has in the game: 100 kW. Its weight is fairly sure, its `drag` a guess, so the 300 is a sum and not a record. **Toaster:** weight, power and revs are fairly sure for the late 1990s, the curve below 9000 is a guess, and the speed is a sum again; the real ones did a little over 300.
 - **Reckoned, not measured:** all `drag`, inertias, springs and dampers, and `front` and `cg` with a rider. They are a place to start driving from.
 - **The Daft** is made up. The trucks it salutes had about 1,200 hp and ten tonnes and did over 200, but they were under three metres high.
 

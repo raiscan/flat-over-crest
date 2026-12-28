@@ -1,6 +1,17 @@
 /** Seconds, shared by the person doing it and the picture on the tape. */
 export const TUMBLE = 1.35, FLIGHT = .88, LID = 1.12;
 
+/** How far a deckchair goes back in two notches, radians. */
+export const RECLINE = .2;
+/** Until there is enough steam for the whistle again, and how long it blows. */
+export const STEAM = 5.6, WHISTLE = 2.3;
+/** The cranks of the Kettle on its back wheel: radius, length of the rod, where the right pin stands when nothing has turned yet; the left one is a quarter turn ahead. The crosshead stands there on its way from the cylinder to the axle. */
+export const CRANK = { r: .062, rod: .25, phase: .9, from: [.3, .15], to: [.355, .75], rest: .21 } as const;
+/** Until the drum has rinsed and can spin again, and how long it spins. */
+export const RINSE = 6.4, SPIN = 1.5;
+/** Seconds until the pan is hot again, and how long it spits. */
+export const PAN = 5.2, SPIT = 2.1;
+
 /** What physics, picture, sound and drawing of a solo bike must agree on. Nobody outside this table asks which of them it is. */
 export interface Frame {
   /** fork, from vertical */ readonly rake: number;
@@ -23,6 +34,10 @@ export const FRAME = {
   carryon: { rake: .445, pivot: [.35, .315], grip: [.375, 1.108, -.374], dials: [8000, 300], chain: true, still: true, road: true },
   organetto: { rake: .471, pivot: [.335, .215], grip: [.32, 1.052, -.19], dials: [10000, 260], chain: true, road: true },
   teaspoon: { rake: .436, pivot: [.282, .225], grip: [.123, .655, -.243], dials: [18000, 180], chain: true, still: true, road: true },
+  longweekend: { rake: .89, pivot: [.345, .465], grip: [.33, 1.497, .43], dials: [7000, 180], chain: true, road: true },
+  fullenglish: { rake: .559, pivot: [.345, .33], grip: [.425, 1.088, -.159], dials: [7000, 220], road: true },
+  boilwash: { rake: .41, pivot: [.4, .21], grip: [.232, .821, -.285], dials: [13000, 320], chain: true, still: true, road: true },
+  kettle: { rake: .419, pivot: [.355, .4], grip: [.32, 1.09, -.016], dials: [1000, 100], road: true },
 } as const satisfies Record<string, Frame>;
 export type Bike = keyof typeof FRAME;
 /** anything but a solo bike: undefined */
