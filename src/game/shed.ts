@@ -57,7 +57,7 @@ export class Shed {
   }
   private still = 0;
   private wet = -1;
-  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.moved(); }
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.whirl = 0; this.moved(); }
   moved(): void { this.still = 0; }
 
   /** In driving time. A pause, a replay and the wait for the lights cannot help. */
@@ -66,6 +66,10 @@ export class Shed {
     this.still = stopped && hands.throttle < .05 && hands.brake < .05 && !hands.handbrake && !hands.aero && Math.abs(hands.steer) < .1 ? this.still + dt : 0;
     return this.still >= 10 ? this.deed('nap') : null;
   }
+
+  /** Radians turned lately. A hairpin is forgotten before the next one comes; a spin is not. */
+  private whirl = 0;
+  turned(angle: number, dt: number): ShedCar | null { this.whirl += angle - this.whirl * .35 * dt; return Math.abs(this.whirl) < 4.6 || this.has('boilwash') ? null : this.deed('whirl'); }
 
   /** Only the driver's own events. A whole ford throws up a series of splashes. */
   event(car: CarId, event: SimEvent, time: number): ShedCar | null {

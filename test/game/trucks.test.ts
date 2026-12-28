@@ -8,7 +8,7 @@ import { Shed } from '../../src/game/shed.ts';
 import { whole } from '../../src/game/showroom.ts';
 import { proper } from '../../src/net/proper.ts';
 import { CLASS } from '../../src/shared/career.ts';
-import { PRICE, ROW, WON } from '../../src/shared/prizes.ts';
+import { PRICE, ROW, WON, sold } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
@@ -38,6 +38,16 @@ for (const id of TRUCKS) test(`while its race is not there nobody sees ${CAR_SPE
   const s = store(), p = new Purse(STAGES, () => 'gold', () => s); p.earn(1e6); expect(p.has(it)).toBe(false); expect(p.buy(it)).toBe(false); expect(p.has(it)).toBe(false); expect(p.fresh).not.toContain(id);
   const now = new Records(() => store() as unknown as Storage).settings(), lent = p.borrow(now); expect(p.has(it)).toBe(false); expect(p.allowed({ ...lent, car: id }).car).toBe('vesper');
   const says = (car: string) => proper({ t: 'entry', entry: { car, livery: { ...CAR_SPEC.vesper.works, number: 7, wrap: 'none' }, metal: 0, tyres: 'team', horn: 'own', real: false } }); expect(says('vesper')).toBe(true); expect(says(id)).toBe(false);
+});
+
+test('one motorbike is nobody’s: not for sale, not to borrow, not a word about it, until it is given', async () => {
+  const id = 'toaster', thing = `car:${id}` as const; expect(WON.has(thing)).toBe(true); expect(PRICE.has(thing)).toBe(false); for (const n of [1, 2, 3] as const) expect(PRICE.has(`engine:${id}:${n}`)).toBe(false); expect(sold(id)).toBe(false); expect(mayEnter(id)).toBe(false);
+  const s = store(), p = new Purse(STAGES, () => 'gold', () => s), now = new Records(() => store() as unknown as Storage).settings(); p.earn(1e6);
+  expect(p.buy(thing)).toBe(false); expect(p.has(thing)).toBe(false); expect(p.fresh).not.toContain(id); expect(p.allowed({ ...now, car: id }).car).toBe('vesper');
+  const lent = p.borrow(now); expect(p.has('car:billycan')).toBe(true); expect(p.has(thing)).toBe(false); expect(p.allowed({ ...lent, car: id }).car).toBe('vesper'); p.handBack(now, true); // the table of two
+  const home = `${import.meta.dir}/../../`, silent = [...new Bun.Glob('src/ui/**/*.ts').scanSync(home)].filter(f => !f.endsWith('scales.ts') /* the year of every vehicle */); expect(silent.length).toBeGreaterThan(20);
+  for (const file of [...silent, 'README.md', 'docs/SHED.md']) expect((await Bun.file(home + file).text()).toLowerCase()).not.toContain(id);
+  p.give(id); for (const q of [p, new Purse(STAGES, () => null, () => s)]) { expect(q.fresh).toContain(id); expect(q.owns(thing)).toBe(true); expect(q.allowed({ ...now, car: id }).car).toBe(id); }
 });
 
 for (const id of TRUCKS) test(`a test drive in ${CAR_SPEC[id].name} leaves nothing behind`, () => {

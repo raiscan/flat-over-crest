@@ -1,10 +1,15 @@
 /** Small things in the shed that make a noise. A handful of rings, puffs of air and moving notes, made only the first time somebody needs one. */
+import { SPIN, SPIT, WHISTLE } from '../shared/bikes.ts';
 export const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
   fly: .43, grunt: .49, squeak: 1.36, flap: 1, tread: 1, scrape: 1, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
+  notch: .7,
+  sizzle: SPIT + .1,
+  spin: SPIN + .5,
+  whistle: WHISTLE + .2, match: .7,
 };
 export type Noise = keyof typeof seconds;
 
@@ -245,6 +250,31 @@ export function strike(what: Noise, take: number): Float32Array {
     }
     case 'page':
       for (let n = 0; n < 6; n++) air(n * .051, 570 + rand() * 1020, 5100, .029, .38 - n * .051, .012);
+      break;
+    case 'notch':
+      // The strut jumps out, the canvas takes the weight with a creak, and it falls into the next notch.
+      ring(0, 820 * k, .012, .3, 1240 * k, .006); air(0, 700, 5200, .006, .5); for (let n = 0; n < 9; n++) ring(.05 + n * .024 + .01 * rand(), (210 + 34 * n) * k, .02, .06 + .008 * n, (320 + 40 * n) * k, .012);
+      air(.06, 260, 1700, .11, .3, .05); ring(.31, 540 * k, .026, .42, 900 * k, .007); ring(.31, 1310 * k, .013, .2); air(.31, 500, 6200, .008, .8); bump(.315, .2); ring(.39, 560 * k, .018, .14, 880 * k, .007);
+      break;
+    case 'sizzle':
+      // Into the pan: a rush of fat that settles, and it spits.
+      air(0, 2400, 9800, .55, .3, .05); air(.12, 900, 4200, .4, .12, .1); tin(0, 640 * k, .1);
+      for (let n = 0; n < 44; n++) { const t = .06 + (SPIT - .3) * rand() ** 1.25, loud = .05 + .16 * rand() ** 3; air(t, 1800, 9000, .004 + .006 * rand(), loud * 2.2); if (n % 4 === 0) ring(t, (900 + 1500 * rand()) * k, .006, loud * .8, 2600, .004); }
+      break;
+    case 'spin': {
+      // The drum: a hum that climbs for a second and a half with something knocking about in it, then it runs down.
+      for (const [f, loud] of [[1, .11], [2.02, .05], [3.98, .028]] as const) { let phase = 0; for (let i = 0; i < out.length; i++) { const t = i / RATE, up = Math.min(1, t / SPIN), hz = (62 + 330 * up * up - 420 * Math.max(0, t - SPIN)) * f * k; phase += hz * 2 * Math.PI / RATE; out[i] += loud * Math.min(1, t / .1) * Math.max(0, 1 - Math.max(0, t - SPIN) / .5) * Math.sin(phase); } }
+      air(.1, 500, 4600, .5, .16, .7); for (let n = 0, t = .1; t < SPIN; n++, t += .24 * .86 ** n + .035) { bump(t, .07); ring(t, 190 * k, .03, .09, 260 * k); }
+      break;
+    }
+    case 'match':
+      // Scratched along the box, and it flares up.
+      for (let n = 0; n < 26; n++) air(.03 + n * .0062, 1500, 9000, .003, .16 + .012 * n); air(.19, 500, 7800, .11, .6, .012); air(.22, 200, 1300, .2, .3, .05);
+      break;
+    case 'whistle':
+      // The lid dances on the steam below the whistle of the horn: tin on copper, faster and faster, and a long breath.
+      air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
+      for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
       break;
     case 'chatter':
     case 'bucket':

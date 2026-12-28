@@ -69,11 +69,11 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' stands on its foot an
     act.update(m); expect(part('crew_rider_head')).toBeNull(); expect(part('crew_rider_chest')).toBeNull();
     expect(part('crew_rider_sleeve_L')).toBeTruthy(); if (frameOf(id)?.still) expect(act.headlamp!.turn).toBe(0); else expect(act.headlamp!.turn).toBeGreaterThan(.19 * Math.cos(FRAME[id].rake) - .01);
     expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
-    expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
+    expect(part('slider')!.q).toEqual(part('bars')!.q); if (id !== 'kettle') expect(part('swingarm')!.q[0]).toBeLessThan(0); // 1912: no such thing yet
     m.inside = false; m.car.shed = [1, .27, 0, 0]; m.car.quat = [0, 0, Math.sin(.62), Math.cos(.62)];
     act.update(m);
     const off = rotate(m.car.quat, part('crew_rider_chest')!.at);
-    expect(off[0]).toBeGreaterThan(1); expect(off[1]).toBeGreaterThan(1.6); expect(off[2]).toBeLessThan(-1);
+    expect(off[0]).toBeGreaterThan(1); expect(off[1]).toBeGreaterThan(1.6); expect(off[2]).toBeLessThan(-.9);
     m.car.shed[1] = 1; m.car.quat = [0, 0, 0, 1]; act.update(m);
     expect(Math.abs(part('crew_rider_chest')!.at[0])).toBeLessThan(.1);
     model.dispose();

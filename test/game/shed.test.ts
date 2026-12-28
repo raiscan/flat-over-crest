@@ -86,6 +86,12 @@ test('the driver must do nothing for ten seconds in a row', () => {
   expect(s.rest(1 / 120, true, neutral)).toBe('potato'); expect(s.rest(10, true, neutral)).toBeNull();
 });
 
+test('once right round counts, but not just a hairpin', () => {
+  const s = new Shed(shelf().store);
+  const round = (angle: number, rate: number) => { s.begin(); let got = null; for (let t = 0; t < angle / Math.abs(rate) && !got; t += 1 / 60) got = s.turned(rate / 60, 1 / 60); return got; };
+  expect(round(3.5, 2.6)).toBeNull(); expect(round(30, 1.2)).toBeNull(); expect(round(6.1, -4)).toBe('boilwash'); expect(round(9, 5)).toBeNull();
+});
+
 test('the water in one ford counts once, and hard things stay standing', () => {
   const s = new Shed(shelf().store), splash: SimEvent = { type: 'splash', size: .5, pos: [0, 0, 0] };
   for (let i = 0; i < 10; i++) s.event('vesper', splash, i * .22);

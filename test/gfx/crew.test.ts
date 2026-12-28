@@ -201,7 +201,8 @@ for (const id of SHED) test(id + ' keeps its crew together at all three distance
 });
 
 /** where the soles rest, to the right, up and aft */
-const PEGS: Record<Bike, [number, number, number]> = { puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1], conker: [.19, .308, .095], mousetrap: [.195, .437, .15], lighthouse: [.168, .432, .17], elbows: [.158, .318, .125], carryon: [.193, .418, .268], organetto: [.18, .335, .14], teaspoon: [.112, .32, .355] };
+/** whoever has something better to hold on to than the rider */ const CHAIR: Partial<Record<Bike, V>> = { settee: [.262, 1.128, .69], longweekend: [.2, 1.45, 1.36] };
+const PEGS: Record<Bike, [number, number, number]> = { puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1], conker: [.19, .308, .095], mousetrap: [.195, .437, .15], lighthouse: [.168, .432, .17], elbows: [.158, .318, .125], carryon: [.193, .418, .268], organetto: [.18, .335, .14], teaspoon: [.112, .32, .355], longweekend: [.235, .372, -.095], fullenglish: [.285, .262, -.232], boilwash: [.18, .462, .33], kettle: [.232, .196, -.135], toaster: [.18, .462, .33], settee: [.235, .318, .12] };
 for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bars and keeps both feet planted over bumps', () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
   const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0])!;
@@ -222,9 +223,9 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' takes the co-driver a
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked: false, inside: false, pillion: true };
   const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0]), helmets = () => gap(get('crew_rider_head')!.at, get('crew_mate_head')!.at), front = id === 'margherita';
   car.shed = [1, 0, 0, 0]; car.speed = 14; act.update(m);
-  // both hands on the coat in front, or on the leg shield; the page is there to be read
+  // both hands on the coat in front, on the leg shield, or on the arms of the chair; the page is there to be read
   const coat = get('crew_rider_chest')!; expect(get('notes')).toBeTruthy(); expect(helmets()).toBeGreaterThan(.27);
-  for (const side of ['_L', '_R']) { const glove = tip(get('crew_mate_sleeve' + side)!, LOWER); if (front) expect(glove[2]).toBeLessThan(-.35); else expect(gap(glove, coat.at)).toBeLessThan(.26); }
+  for (const side of ['_L', '_R']) { const glove = tip(get('crew_mate_sleeve' + side)!, LOWER); if (front) expect(glove[2]).toBeLessThan(-.35); else if (CHAIR[id]) { const [x, y, z] = CHAIR[id]; expect(gap(glove, [side === '_L' ? -x : x, y, z])).toBeLessThan(.02); } else expect(gap(glove, coat.at)).toBeLessThan(.26); }
   // up, over a crest, upside down and in a bend: two helmets never share one place
   for (const [up, stunt, air, roll] of [[1, 0, 0, 0], [.4, 1, .5, 0], [.4, -1, .5, 0], [0, 0, .5, 0], [0, 0, 0, .8], [0, 0, 0, -.8]] as const) {
     car.shed = [1, 0, front ? 0 : up, front ? 0 : stunt]; car.airTime = air; car.quat = [0, 0, Math.sin(roll / 2), Math.cos(roll / 2)]; for (let i = 0; i < 20; i++) act.update(m); expect(helmets(), `${up} ${stunt} ${air} ${roll}`).toBeGreaterThan(.25);

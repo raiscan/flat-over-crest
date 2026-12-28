@@ -193,7 +193,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     if (!frame.remount) { stale = pressed; antics?.reset(car); }
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
     axes();
-    if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = 3; }
+    if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = Math.min(3, drive.speeds.length-1); }
     suspension(true); publish();
   }
 

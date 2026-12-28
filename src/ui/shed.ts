@@ -214,6 +214,14 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
     case 'margherita':
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
+    case 'longweekend':
+      pic.append(pen('M15 9q4 28 14 31t20-10', 'none', white, 9), pen('M15 9q4 28 14 31t20-10', 'none', red, 3), pen('M12 8 47 56M50 27 9 48M27 30 14 57', 'none', '#d59b5a', 4), pen('M50 12a6 6 0 1 0 .1 0M50 1v4m0 14v4m-11-11h4m14 0h4m-18-8 3 3m8 8 3 3m0-14-3 3m-8 8-3 3', 'none', yellow, 2.6)); break;
+    case 'fullenglish':
+      pic.append(pen('M6 44q0 11 14 11h20q14 0 14-11Z', dark, dark, 3), pen('M52 45l11-4', 'none', dark, 5), pen('M9 42q-3-9 5-11 4-8 12-3 9-2 9 6 6 5-1 9Z', white, white, 2), dot(21, 35, 6, yellow), pen('M36 41q8-8 17-5', 'none', '#b4572a', 9), pen('M41 34l3 5m3-7 3 5', 'none', '#6b2a10', 2), pen('M16 21q-4-5 0-9t0-8m14 15q-4-5 0-9t0-7m14 17q-4-5 0-9t0-8', 'none', white, 2.8)); break;
+    case 'boilwash':
+      pic.append(pen('M10 6h44q4 0 4 4v44q0 4-4 4H10q-4 0-4-4V10q0-4 4-4Z', white, white, 2), pen('M12 14h14', 'none', dark, 4), dot(47, 14, 4.500, '#3f7fb0'), dot(32, 37, 17, '#bcd3de', dark), pen('M32 24q3 9 12 19-9 3-12 3t-12-3q9-10 12-19Z', '#3f7fb0', '#3f7fb0', 3), dot(32, 38, 3, yellow), pen('M19 50q-7 5-4 11', 'none', red, 6)); break;
+    case 'kettle':
+      pic.append(pen('M17 56q-6-22 7-31h16q13 9 7 31Z', '#c4662c', '#c4662c', 3), pen('M46 44q9-2 9-16l5-4', 'none', '#c4662c', 6), pen('M18 27Q32 2 46 27', 'none', white, 4), pen('M21 25h22', 'none', yellow, 4), dot(32, 20, 3.500, yellow), pen('M20 40h24', 'none', yellow, 3), pen('M57 17q-4-4 0-8m-9 6q-4-4 0-8', 'none', white, 2.8)); break;
     case 'sidekick':
       pic.append(pen('M22 12h20l-5 18 15 6q5 2 5 8H38L20 39Z', white, white, 2), pen('M22 18h16m-6 8h7m-8 5h7m-8 5h5', 'none', dark, 3),
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
@@ -262,7 +270,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', sidekick: 'boot', piggyback: 'oink' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', longweekend: 'doze', fullenglish: 'beans', boilwash: 'socks', kettle: 'choo', sidekick: 'boot', piggyback: 'oink' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -271,6 +279,10 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'fishtank': return `Knock down ${KNOCKS} things. Fences count.  ·  ${shed.knocks}/${KNOCKS}`;
     case 'puddle': return `Splash through water five times.  ·  ${shed.splashes}/${SPLASHES}`;
     case 'margherita': return 'Finish a road in under thirty minutes.';
+    case 'longweekend': return 'Finish a road too late for any medal. There is no hurry.';
+    case 'fullenglish': return 'Finish a road on a spring morning in Hanamori, before breakfast.';
+    case 'boilwash': return 'Spin right round, once, and drive on.';
+    case 'kettle': return 'Finish a road in the rain. Something has to fill it up.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
   }
