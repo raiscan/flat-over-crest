@@ -3,47 +3,59 @@ import { readFileSync } from 'node:fs';
 import { packets, select } from '../../src/audio/packets.ts';
 import { trim } from '../../src/audio/radio.ts';
 import { VoiceBanks, type VoiceSheet } from '../../src/audio/voice.ts';
-import { hasOpus, radio } from '../../tools/recordings.ts';
+import { hasLame, radio } from '../../tools/recordings.ts';
 
-test('a malformed block or a cut beyond the recording cannot keep the worker looking', () => {
-  for (const b of [[], [0], [0x81, 0], [0xa3, 0x85, 0x81, 0, 0, 2, 1], [0xa3, 0x85, 0x81]]) {
-    expect(() => packets(Uint8Array.from(b))).toThrow();
+function track(stride: number) {
+  const bytes = new Uint8Array(20 * 72);
+  for (let i = 0; i < bytes.length; i += 72) bytes.set(stride === 2 ? [255, 0xe3, 0x18, 0xc4] : [255, 0xf3, 0x28, 0xc4], i);
+  return bytes;
+}
+
+test('the worker refuses a short file, mixed rates, borrowed sound and impossible cuts', () => {
+  const bytes = track(2);
+  for (const data of [new Uint8Array(), bytes.subarray(1), bytes.with(73, 0xf3), bytes.with(76, 1)]) {
+    expect(() => packets(data)).toThrow();
   }
-  for (const c of [[], [1], [-1, 1], [1, 1], [0, 2]]) expect(() => select([new Uint8Array(5)], c)).toThrow();
+  const all = packets(bytes);
+  for (const c of [[], [1], [-1, 1], [1, 1], [0.5, 3], [0, 37]]) expect(() => select(all, c)).toThrow();
 });
 
 async function gather(data: Float32Array, sampleRate: number, spans: number[]) {
   const input = { sampleRate, length: data.length, copyFromChannel(out: Float32Array, _channel: number, at: number) { out.set(data.subarray(at, at + out.length)); } };
   const ctx = { createBuffer: (_channels: number, n: number) => { const out = new Float32Array(n); return { getChannelData: () => out }; } };
   const output = await trim(ctx as unknown as BaseAudioContext, input as unknown as AudioBuffer, spans);
-  return output.getChannelData(0);
+  expect(output.shift).toBe(1105 / 16000);
+  return output.buffer.getChannelData(0);
 }
 
-test('the lead-in disappears even in the middle of a word, without accumulating rounding errors', async () => {
-  const chosen = select(Array.from({ length: 9 }, () => new Uint8Array(50)), [7, 11, 0, 3, 4, 9]);
-  for (const sampleRate of [24000, 44100, 48000]) {
-    const data = await gather(Float32Array.from({ length: sampleRate }, (_, i) => i), sampleRate, chosen.spans!);
-    expect(data.length).toBe(Math.round(12 * 0.036 * sampleRate));
+test('the raw tick corrects every join, including a cut halfway through a frame', async () => {
+  for (const stride of [1, 2]) for (const sampleRate of [24000, 44100, 48000]) for (const late of [0, 1]) {
+    const chosen = select(packets(track(stride)), [7, 15, 0, 3, 4, 9]);
+    const raw = Float32Array.from({ length: sampleRate * 2 }, (_, i) => i / 1e6);
+    const offset = Math.round(late * 0.036 * stride * sampleRate);
+    const tick = Math.round((7 % stride * 576 + 1105 * stride) * sampleRate / 16000) + Math.round(2705 * sampleRate / 16000);
+    raw[tick + offset] = 1;
+    const data = await gather(raw, sampleRate, chosen.spans!);
+    expect(data.length).toBe(Math.round(16 * 0.036 * sampleRate));
     let elapsed = 0, frames = 0;
-    for (const [a, n] of [[7, 4], [0, 3], [4, 5]]) {
-      const first = Math.max(0, Math.floor((a * 36 + 6.5) / 60) - 2);
-      const wanted = Math.round(((a * 36 + 6.5) + (elapsed - first) * 60) * sampleRate / 1000);
+    for (const [a, n] of [[7, 8], [0, 3], [4, 5]]) {
+      const wanted = Math.round(((a % stride + elapsed * stride) * 576 + 1105 * stride) * sampleRate / 16000);
       const at = Math.round(frames * 0.036 * sampleRate); frames += n;
-      expect(data[at]).toBe(wanted);
-      elapsed += Math.ceil(((a + n) * 36 + 6.5) / 60) - first;
+      expect(data[at]).toBe(raw[wanted + offset]);
+      elapsed += Math.ceil((a + n) / stride) + 2 - Math.floor(a / stride);
     }
   }
 });
 
 const root = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(root + name + '.mp3');
-if (hasOpus()) test('a road added in the middle leaves the other cuts pointing at the same calls', async () => {
+if (hasLame()) for (const rate of [8, 16] as const) test(`a road added in the middle leaves the other cuts pointing at the same calls at ${rate} kHz`, async () => {
   const sheet: VoiceSheet = JSON.parse(readFileSync(root + 'codriver.json', 'utf8'));
   const [a, b, c] = ['voice-glen-1', 'voice-glen-2', 'voice-jarvi-1'];
-  const make = (names: string[]) => radio(Object.fromEntries(names.map(n => [n, sheet[n]])), read);
+  const make = (names: string[]) => radio(Object.fromEntries(names.map(n => [n, sheet[n]])), read, rate);
   const before = (await make([a, c]))!, after = (await make([c, b, a]))!;
   expect((await make([a, b, c]))!.bytes).toEqual(after.bytes);
-  const decode = (data: Uint8Array, fmt: string) => {
-    const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', fmt, '-i', '-', '-ar', '24000', '-f', 'f32le', '-'], { stdin: data, maxBuffer: 32e6 });
+  const decode = (data: Uint8Array) => {
+    const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-', '-ar', '24000', '-f', 'f32le', '-'], { stdin: data, maxBuffer: 32e6 });
     expect(p.exitCode).toBe(0);
     return new Float32Array(p.stdout.buffer, p.stdout.byteOffset, p.stdout.byteLength / 4);
   };
@@ -51,12 +63,12 @@ if (hasOpus()) test('a road added in the middle leaves the other cuts pointing a
     const all = packets(book.bytes);
     for (const name of Object.keys(book.cuts)) {
       const bank = select(all, book.cuts[name]);
-      const data = await gather(decode(new Uint8Array(bank.bytes), 'ogg'), 24000, bank.spans!);
+      const data = await gather(decode(new Uint8Array(bank.bytes)), 24000, bank.spans!);
       let tick = 0;
       for (let i = 0; i < 6000; i++) if (Math.abs(data[i]) > Math.abs(data[tick])) tick = i;
       expect(Math.abs(tick - 4058)).toBeLessThanOrEqual(24);
       if (name === 'voice-common') continue;
-      const original = decode(read(name), 'mp3');
+      const original = decode(read(name));
       for (const [key, [at, seconds]] of Object.entries(sheet[name])) {
         const [to, length] = book.sheet[name][key];
         expect(length).toBe(seconds);
@@ -77,7 +89,7 @@ test('a voice that fails does not hold up the road, and is back on the next one'
   const warn = console.warn; let warnings = 0;
   try {
     globals.__PACKS__ = { [dir + 'radio.json']: 'index.txt' };
-    globals.__FILES__ = { [dir + 'codriver.json']: '={"voice-common":{},"voice-glen-1":{"left":[1,1]}}', [dir + 'radio.json']: '={"voice-common":[1,2],"voice-glen-1":[3,7]}', [dir + 'radio.webm']: 'AQID' };
+    globals.__FILES__ = { [dir + 'codriver.json']: '={"voice-common":{},"voice-glen-1":{"left":[1,1]}}', [dir + 'radio.json']: '={"voice-common":[1,2],"voice-glen-1":[3,7]}', [dir + 'radio.mp3']: 'AQID' };
     globals.__WORKERS__ = undefined; console.warn = () => warnings++;
     const voice = new VoiceBanks();
     await voice.prefetch('glen-1');
@@ -117,7 +129,7 @@ test('two listeners keep separate tracks and a late reply cannot change the new 
     files[dir + 'codriver.json'] = '={"voice-common":{},"voice-glen-1":{"left":[1,1]}}';
     files[dir + 'radio.json'] = '=' + JSON.stringify({ 'voice-common': [1, 2], 'voice-glen-1': [3 + i, 7] });
     packs[dir + 'radio.json'] = 'index.txt';
-    files[dir + 'radio.webm'] = 'AQID';
+    files[dir + 'radio.mp3'] = 'AQID';
   }
   const first = new VoiceBanks(), second = new VoiceBanks(), ctx = {} as BaseAudioContext;
   try {

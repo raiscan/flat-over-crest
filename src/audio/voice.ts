@@ -1,7 +1,7 @@
 import type { CoDriverId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
 import type { Bank } from './packets';
-import { Radio, trim } from './radio';
+import { Radio, shiftOf, trim } from './radio';
 import { wordId } from '../shared/words';
 
 /** bank -> what is in it, joined clip ids -> where, in seconds. Made by art/audio/codriver/make.py */
@@ -14,8 +14,6 @@ export const VOICE_COMMON = 'voice-common';
 export const VOICE_RANDOM = 'voice-random';
 /** what stands in the menus, by its text (shared/words.ts) */
 export const VOICE_WORDS = 'voice-words';
-/** in every bank a short tick sits at this second: decoders disagree about the silence an encoder puts in front */
-const TICK = 0.1;
 /** half the memory of the usual 48 kHz; there is nothing above 4 kHz on this radio */
 const RATE = 24000;
 
@@ -150,9 +148,9 @@ export class VoiceBanks {
     if (!job) {
       job = this.read(name).then(async bank => {
         const decoded = await decode(ctx, bank.bytes);
-        const buffer = bank.spans ? await trim(ctx, decoded, bank.spans) : decoded;
+        const ready = bank.spans ? await trim(ctx, decoded, bank.spans) : { buffer: decoded, shift: shiftOf(decoded) };
         bytes.delete(name);
-        if (name === VOICE_COMMON || name === this.stage) sound.set(name, { buffer, shift: shiftOf(buffer) });
+        if (name === VOICE_COMMON || name === this.stage) sound.set(name, ready);
       }).finally(() => jobs.delete(name));
       jobs.set(name, job);
     }
@@ -183,13 +181,4 @@ async function decode(ctx: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioB
   } catch {
     return ctx.decodeAudioData(bytes.slice(0));
   }
-}
-
-/** seconds by which this browser's decoder puts everything later than it was made */
-function shiftOf(buffer: AudioBuffer): number {
-  const data = new Float32Array(Math.min(buffer.length, Math.round(buffer.sampleRate * 0.25)));
-  buffer.copyFromChannel(data, 0);
-  let peak = 0, at = 0;
-  for (let i = 0; i < data.length; i++) if (Math.abs(data[i]) > peak) { peak = Math.abs(data[i]); at = i; }
-  return peak > 0.2 ? at / buffer.sampleRate - TICK : 0;
 }

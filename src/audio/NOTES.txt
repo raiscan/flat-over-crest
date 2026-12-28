@@ -62,19 +62,17 @@ The co-driver
   can make, whole) and lets go of the one before. A stage without a bank gets
   voice-random.mp3. voice-common.mp3 (every single clip, remarks, switch,
   hiss) is always there, so a late or missing bank costs style, not words.
-- With ffmpeg and libopus the finished game gives each co-driver one WebM.
-  The radio worker keeps it and repages just the wanted cuts into Ogg for
-  the browser. Each cut starts two packets early. After decoding, the game
-  takes that lead-in away and uses the same timings as the MP3. Opus takes
-  about 1.5 dB off everything above 1 kHz at this rate, so LIFT in
-  tools/recordings.ts puts it on before packing. Greetings stay separate,
-  so the garage never needs a whole recording to play one.
-  The menu reader has a separate 24 kHz WebM, fetched on the first request.
-  Build with --mp3 to keep the MP3 route. Live source always uses MP3.
+- With ffmpeg and libmp3lame the finished game gives each co-driver one MP3.
+  RADIO_RATE in tools/recordings.ts chooses 8 kHz at 8 kbit/s or 16 kHz at
+  16 kbit/s. Every frame is 72 bytes and borrows nothing from its neighbours.
+  The worker copies just the frames for the road. The cuts still count 36 ms,
+  so at 8 kHz a cut can start halfway through a frame. The page reads the tick
+  before gathering the samples and allows for the decoder's lead at every join.
+  Greetings and the menu reader stay separate. Build with --mp3 to keep the
+  original frames. Live source always uses the original recordings.
 - Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
-- Decoders differ in how much encoder silence they leave at the start: none in
-  Chromium 157, 36 ms in Firefox 160 for these files. A tick at 0.1 s in every
-  bank tells voice.ts, which then looks everything up in the right place.
+- On the original tagged MP3s, Chromium 157 leaves no leading silence and
+  Firefox 160 leaves 36 ms. A tick at 0.1 s in every bank gives the offset.
 - art/audio/codriver/README.md: how the voice is made, and made anew.
 
 Source credits are in assets/audio/SOURCES.md. bun test/audio/run-browser.ts

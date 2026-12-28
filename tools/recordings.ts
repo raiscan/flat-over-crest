@@ -1,3 +1,4 @@
+import { packets } from '../src/audio/packets.ts';
 import type { VoiceSheet } from '../src/audio/voice.ts';
 import type { Recording } from '../src/shared/book.ts';
 import { once } from './lighter.ts';
@@ -138,21 +139,17 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
   return { sheet: { ...sheet, ...times }, tracks, files: Object.fromEntries([...files].map(([file, r]) => [file, Buffer.concat(r.parts)])) };
 }
 
-/** A finished page can carry one recording per co-driver. Keep the MP3 path for the
- * studio, for --mp3 and for builds without the Opus encoder. */
-export const RADIO_RATE = 8;
-export function hasOpus(): boolean {
-  return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
+/** Both settings make independent 72-byte frames. The sample rate in kHz
+ * also gives the bit rate in kbit/s. Keep the studio files for --mp3. */
+export const RADIO_RATE: 8 | 16 = 8;
+export function hasLame(): boolean {
+  return !!Bun.which('ffmpeg') && /\blibmp3lame\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
-/** With so few bits Opus takes about 1.5 dB off everything above 1 kHz, and that is the part of a
- * call that has to get past the engine. Put on beforehand, it comes out as it went in. */
-const LIFT = 'volume=0.4dB,treble=g=1.7:f=1100';
-
-export function opus(mp3: Uint8Array, rate: number, hz = 8000) {
+export function encodeRadio(mp3: Uint8Array, rate: 8 | 16) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
-    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', ...(hz === 8000 ? ['-af', LIFT] : []), '-c:a', 'libopus', '-application', 'voip',
-    '-ar', String(hz), '-ac', '1', '-frame_duration', '60', '-b:a', rate + 'k', '-f', 'webm', '-'];
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', String(rate * 1000),
+    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
     if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
@@ -162,7 +159,7 @@ export function opus(mp3: Uint8Array, rate: number, hz = 8000) {
 
 /** Keep the cutting room's sorted order, tick and timing. There is just one run
  * of MP3 frames now, including the common bank without its tags. The worker
- * reads the cuts in 36 ms frames, independent of either codec's byte rate. */
+ * reads the cuts in 36 ms frames, even for the 72 ms setting. */
 export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, rate = RADIO_RATE) {
   const common = read('voice-common');
   if (!recording(common)) return null;
@@ -177,6 +174,7 @@ export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, r
     const [, ...pairs] = track[0];
     cuts[name] = pairs.map(p => offsets.get(p)!);
   }
-  const bytes = await opus(Buffer.concat([source, common.subarray(200)]), rate);
+  const bytes = await encodeRadio(Buffer.concat([source, common.subarray(200)]), rate);
+  if (packets(bytes).stride * rate !== 16) throw Error('wrong radio rate');
   return { sheet: bank.sheet, cuts, bytes };
 }
