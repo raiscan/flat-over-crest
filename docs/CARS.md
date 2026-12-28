@@ -29,10 +29,11 @@ A private car needs its line in `src/shared/privateer/cars.ts`, its road engine 
 
 `car.glb` (the full model, up to about 250,000 triangles and 11 MB), `car_lod1.glb` (up to 70,000), `car_lod2.glb` (up to 14,000),
 `car_proxy.glb` (one closed hull of up to 600 triangles, used in reflections and shadows), `car.json` (eye, places of the lamps
-and exhausts) and `tex/`. Everything together at most 16 MB. The finished page makes both `lod` shapes out of the full one and only takes the number of triangles of each
-part from these files, so a part that is missing in them stays away from afar on the page too. A wheel takes as many as it needs to stay round, however many blocks its tyre
-has. If the shapes are something of their own (the tank's tracks are links from near and a belt from afar), add the car to `REDRAWN` in `tools/levels.ts`, and they travel as
-they are.
+and exhausts) and `tex/`. Everything together at most 16 MB. The finished page makes both `lod` shapes out of the full one. The number of
+triangles of each part in these files is about the least it gets, so a part that is missing in them stays away from afar on the page too. It gets more where it would be off by more
+than half a point of a 4K screen (a wheel stays round, however many blocks its tyre has) and wherever it would show what the full shape hides: a dark lining a few millimetres
+under the paint, the back of a sign, a hole in a mudguard. `tools/levels.ts` looks for that from 14 sides. If the shapes are something of their own (the tank's tracks are links
+from near and a belt from afar), add the car to `REDRAWN` there, and they travel as they are.
 
 **Axes:** origin on the ground at the middle of the wheelbase. In Blender the nose points to +Y and the right side is +X.
 

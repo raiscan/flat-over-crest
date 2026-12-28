@@ -4,7 +4,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
 import { parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
 import { levels, unpackShapes } from '../../src/gfx/levels.ts';
-import { budget, choose, outward } from '../../tools/levels.ts';
+import { budget, choose, outward, through } from '../../tools/levels.ts';
 
 await MeshoptEncoder.ready;
 const some = (seed: number) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -53,14 +53,27 @@ describe('smaller shapes in the words of the full one', () => {
 });
 
 const read = (f: string) => { const b = readFileSync(`assets/car/${f}.glb`); return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); }, plain = (s: string) => s.replace(/\.\d{3}$/, '');
-for (const id of ['tarn', 'errand']) test(`${id}: no part has more triangles than it may, nothing sticks out of the full shape`, () => {
+/** a metre on a 4K screen from where the smaller shapes come in */
+const FINE = [135, 45], many = (nodes: Node[]) => nodes.reduce((a, n) => a + n.parts.reduce((b, p) => b + p.index.length / 3, 0), 0);
+// the Baram has a strip with its name across the windscreen, and half a millimetre behind it a dark back
+for (const id of ['tarn', 'errand', 'baram']) test(`${id}: no part loses more than it may, nothing shows that the full shape hides, and no holes`, () => {
   const packed = packNodes(read(id + '/car'), i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95), full = unpackNodes(packed), may = [budget(read(id + '/car_lod1')), budget(read(id + '/car_lod2'))], { shapes, behind } = choose(full, may), t0 = performance.now(), back = unpackShapes(behind(packed)), ms = performance.now() - t0;
   expect(back).toEqual([full, ...shapes]); expect(ms).toBeLessThan(400); expect(behind(packed).length - packed.length).toBeLessThan(packed.length * 0.12);
-  shapes.forEach((nodes, k) => { for (const n of nodes) {
-    const got = n.parts.reduce((a, p) => a + p.index.length / 3, 0), most = [...may[k]].reduce((a, [who, m]) => who.split(' ')[0] === plain(n.name) ? a + m : a, 0); if (most) expect(got).toBeGreaterThan(most * 0.5);
-    if (!n.name.startsWith('wheel_')) expect(`${k + 1} ${n.name} ${got <= most}`).toBe(`${k + 1} ${n.name} true`);
-  } });
+  shapes.forEach((nodes, k) => {
+    expect(many(nodes)).toBeLessThan(many(full) * [0.5, 0.25][k]);
+    nodes.forEach((n, i) => {
+      const may1 = (p: Part) => may[k].get(plain(n.name) + (p.material.startsWith('lamp_') ? ' ' + p.material : '')) ?? 0, most = [...may[k]].reduce((a, [who, m]) => who.split(' ')[0] === plain(n.name) ? a + m : a, 0); if (most) expect(many([n])).toBeGreaterThan(most * 0.5);
+      expect(`${k + 1} ${n.name} ${through(full[i].parts.filter(may1), n.parts, FINE[k]).length}`).toBe(`${k + 1} ${n.name} 0`);
+    });
+  });
 }, 20000);
+test('a dark lining just under the paint does not come through, however few triangles a part may have', () => {
+  /** a round fairing out of n x n squares, r metres wide */
+  const cap = (n: number, r: number, material: string): Part => { const p = sheet(n, material, false); for (let i = 0; i < p.position.length; i += 3) { const a = p.position[i] * 2 - 1, b = p.position[i + 2] * 2 - 1, l = Math.hypot(a, b, 1); p.normal.set([a / l, 1 / l, b / l], i); p.position.set([a / l * r, r / l, b / l * r], i); } return p; };
+  const pack = (paint: number) => unpackNodes(packNodes([node('fairing', cap(paint, 0.3, 'paint'), cap(40, 0.297, 'trim')), node('hinge')], i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95)), full = pack(40), coarse = pack(5), few = new Map([['fairing', 40]]);
+  expect(through(full[0].parts, full[0].parts, 135)).toEqual([]); for (const fine of FINE) expect(through(full[0].parts, coarse[0].parts, fine).length).toBeGreaterThan(9);
+  choose(full, [few, few]).shapes.forEach((nodes, k) => { expect(through(full[0].parts, nodes[0].parts, FINE[k])).toEqual([]); expect(many(nodes)).toBeLessThan(many(full) * 0.8); });
+});
 /** where a tyre begins and where it ends on 180 rays from its axle, seen from the side */
 function rings(p: Part): number[][] {
   const N = 180, inner = Array<number>(N).fill(9), outer = Array<number>(N).fill(0), at = (i: number) => [p.position[p.index[i] * 3 + 1], p.position[p.index[i] * 3 + 2]];
