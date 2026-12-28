@@ -13,7 +13,7 @@ START
 WHAT IS WHERE
   run.ts            serves the game, bundles the two parts below into native/out, starts them
   wish.ts           the flags, for run.ts and for a packed program, which reads them itself; the sizes a window can have
-                    (Options, "Window": the last choice lies in window.txt beside the saved games; F, F11 and Alt+Enter go back and forth)
+                    (Options, "Screen": the last choice lies in window.txt beside the saved games; F, F11 and Alt+Enter go back and forth)
   pack.ts           makes the folder to give away
   main.ts           the program: window, the page nobody sees, menus from the page, keys and mouse to the page
   page.ts           runs beside the page before it does and puts `card` there; when a picture is due, and how many may be under way
