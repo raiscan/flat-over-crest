@@ -10,6 +10,9 @@ import { icon } from './glyphs.ts';
 import { placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
 
+/** Sheets side by side. The cheat takes what they leave of the last row. */
+const ACROSS = 3;
+
 export const SHED_CSS = css`
 .foc-trick-seat { position: absolute; right: 0; bottom: 292u; }
 .foc-hud.cabin .foc-trick-seat { bottom: 246u; }
@@ -48,17 +51,17 @@ export const SHED_CSS = css`
 .foc-garage .show.fun .name { font-size: 102u; }
 .foc-garage .show.fun .get { font-size: 31u; max-width: 710u; }
 .foc-garage .show.fun .get .foc-ico { width: 30u; height: 30u; flex: none; color: var(--sig); }
-.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 622u; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 14u; }
+.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 672u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-template-rows: repeat(${Math.ceil(SHED.length / ACROSS)}, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
 .foc-shed .picture .foc-trick-pic { width: 92u; height: 92u; }
 .foc-shed .picture[style*="background-image"] .foc-trick-pic { display: none; }
-.foc-shed .tile b { position: absolute; bottom: 13u; font: 600 29u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+.foc-shed .tile b { position: absolute; bottom: 13u; font: 600 29u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .foc-shed .tile .foc-ico { display: none; position: absolute; top: 12u; right: 12u; width: 26u; height: 26u; }
 .foc-shed .locked .picture { filter: grayscale(1) brightness(.44); }
 .foc-shed .locked .foc-ico { display: block; }
-.foc-shed .tile.all { grid-column: span 2; flex-direction: row; gap: 14u; background: rgba(65,46,11,.9); color: var(--sig); }
-.foc-shed .tile.all b { position: static; }
+.foc-shed .tile.all { grid-column: span ${ACROSS - SHED.length % ACROSS}; flex-direction: ${SHED.length % ACROSS ? 'column' : 'row'}; gap: 14u; text-align: center; background: rgba(65,46,11,.9); color: var(--sig); }
+.foc-shed .tile.all b { position: static; white-space: normal; }
 .foc-shed .tile.all .foc-trick-pic { width: 44u; height: 44u; }
 .foc-shed .tile:hover { background: rgba(55,59,61,.94); }
 .foc-shed .tile.is-focus { border-color: transparent; outline: 5u solid var(--sig); transform: scale(1.015); color: var(--sig); }
@@ -82,8 +85,10 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 11u; width: 436u; }
-.foc.compact .foc-shed .tile b { bottom: 7u; font-size: 22u; }
+.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
+.foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
+.foc.compact .foc-shed .tile.all { gap: 5u; font-size: 19u; }
+.foc.compact .foc-shed .tile.all .foc-trick-pic { width: 32u; height: 32u; }
 .foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
 .foc.compact .foc-shed .picture { bottom: 28u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
@@ -188,6 +193,9 @@ export function trickPic(id: ShedCar | 'door' | 'wink'): SVGSVGElement {
     case 'margherita':
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
+    case 'billycan':
+      pic.append(pen('M14 27h36l-3 29q-1 4-5 4H22q-4 0-5-4Z', '#84ceff', '#84ceff', 2), pen('M12 26h40', 'none', white, 5), pen('M17 26q15-25 30 0', 'none', white, 3), pen('M26 14h12', 'none', '#d59b5a', 6),
+        dot(24, 40, 1.8), dot(35, 46, 1.8), dot(41, 37, 1.8), dot(29, 53, 1.8), pen('M22 8q-4-3 0-6m10 4q-4-3 0-6m10 8q4-3 0-6', 'none', white, 2.6)); break;
     case 'piggyback':
       pic.append(pen('M20 28 6 20q-2 12 15 19M44 28l14-8q2 12-15 19', white, white, 3),
         pen('M17 28 16 13 27 20q5-2 10 0l11-7-1 15a16 16 0 1 1-30 0', '#ff92ad', '#ff92ad', 3),
@@ -234,7 +242,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', sidekick: 'boot', piggyback: 'oink' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', billycan: 'brew', sidekick: 'boot', piggyback: 'oink' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -243,6 +251,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'fishtank': return `Knock down ${KNOCKS} things. Fences count.  ·  ${shed.knocks}/${KNOCKS}`;
     case 'puddle': return `Splash through water five times.  ·  ${shed.splashes}/${SPLASHES}`;
     case 'margherita': return 'Finish a road in under thirty minutes.';
+    case 'billycan': return 'Finish a road in Terra Rossa. It is thirsty work.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
   }
@@ -290,13 +299,13 @@ export class ShedScreen implements Screen {
     this.all.style.display = full ? 'none' : ''; const n = SHED.length + Number(!full);
     if (sound && i !== this.i) ctx.host.sound('move');
     this.i = (i + n) % n;
-    if (this.i < SHED.length) this.column = this.i % 2;
+    this.column = this.i < SHED.length ? this.i % ACROSS : Math.max(this.column, SHED.length % ACROSS);
     this.tiles.forEach((el, k) => { toggle(el, 'is-focus', k === this.i); toggle(el, 'locked', !this.mine(SHED[k]!)); });
     const id = SHED[this.i], all = !id, mine = id && this.mine(id);
     toggle(this.all, 'is-focus', all);
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
-      this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All eight'));
+      this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All of them'));
       add(this.line, [trickPic('wink'), 'Off with the sheets.']); this.button.textContent = 'Cheat: all of them'; return;
     }
     ctx.host.machine?.(id);
@@ -321,12 +330,11 @@ export class ShedScreen implements Screen {
   nav(input: NavInput): void {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') {
-      // The cheat fills both columns. Leave it by the column we came down.
-      const n = this.tiles.length, up = input === 'up', top = this.column, bottom = n - 2 + top;
-      const next = this.i + (up ? -2 : 2);
-      if (this.i === n) this.focus(up ? bottom : top);
-      else if (next < 0 || next >= n) this.focus(this.all.style.display === 'none' ? up ? bottom : top : n);
-      else this.focus(next);
+      // The cheat fills what the machines leave of the last row. Leave it by the column we came down, and step over a gap.
+      const n = this.tiles.length, last = Math.floor(n / ACROSS), step = input === 'up' ? last : 1, cheat = this.all.style.display !== 'none';
+      let row = Math.floor(this.i / ACROSS), next = n;
+      do { row = (row + step) % (last + 1); next = row * ACROSS + this.column; } while (next >= n && !cheat);
+      this.focus(Math.min(next, n));
     } else if (input === 'tabR') this.ctx.host.honk?.('own');
     else if (input === 'ok' || input === 'start') this.take();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

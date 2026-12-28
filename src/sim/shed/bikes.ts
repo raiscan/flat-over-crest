@@ -1,6 +1,6 @@
 /** Two wheels. The rider balances the bike, the player chooses the line. */
 import { Hit, type SimEvent, type Trick, type Vec3 } from '../../contracts';
-import { FLIGHT, LID, TUMBLE } from '../../shared/bikes';
+import { BREW, FLIGHT, LID, TUMBLE } from '../../shared/bikes';
 import { clamp, saturate } from '../../shared/mathx';
 import { datan, dcos, dsin } from '../../stage/dmath';
 import type { Changes, Tuning } from '../tuning';
@@ -25,8 +25,10 @@ const both: Changes = {
 /** What the rider of this one does differently. Everything else about balancing is the same for all. */
 interface Style {
   /** radians: no bend is worth more than this */ bank: number;
-  /** what the button does */ trick: 'wheelie' | 'pizza';
+  /** what the button does */ trick: 'wheelie' | 'pizza' | 'brew';
 }
+/** Seconds until it can be done again. The Jumper is always ready. */
+const AGAIN: Record<Style['trick'], number> = { wheelie: 0, pizza: LID, brew: BREW };
 
 // A trick is an event on the tape, even if the same button is still down at the next landing.
 function trick(events: SimEvent[], what: Trick, at: Vec3, size = 1) {
@@ -59,7 +61,7 @@ function pizza(b: Body, to: Vec3, side: number) {
 // across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
 function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: Style): Antics {
-  const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], wheelie = does === 'wheelie', pizzas = does === 'pizza';
+  const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], wheelie = does === 'wheelie', pizzas = does === 'pizza', again = AGAIN[does];
   let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
   let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
   return {
@@ -83,7 +85,7 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: St
       const slope = datan(road.grade[here] * dcos(b.yaw - road.psi[here])), tilt = pitch - slope;
       safe = Math.max(0, safe - dt); air = car.airTime;
       if (delivery > 0 && (delivery -= dt) <= 0 && order) trick(events, 'delivered', to);
-      if (pizzas) state[0] = Math.min(1, state[0] + dt / LID);
+      if (again) state[0] = Math.min(1, state[0] + dt / again);
       if (down) {
         // On its side it slides along its old line, with the engine disconnected.
         b.push = -mass * ahead * 2.6; b.shove = -mass * aside * 2.6;
@@ -102,6 +104,10 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: St
           b.push += mass * 2.7 / dt;
           if (grounded) b.lift += mass * 1.35 / dt;
         }
+      } else if (does === 'brew') {
+        if (waiting && state[0] === 1) { waiting = false; state[0] = 0; trick(events, 'brew', car.pos); }
+        // The lid is up for a second, and the steam gives a push for as long.
+        if (state[0] * BREW < 1 && car.gear > 0) b.push += mass * 2.7 * saturate((41 - ahead) * .2);
       } else {
         if (waiting && !lift) {
           waiting = false; lift = .54;
@@ -189,6 +195,15 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: St
 }
 
 export const puddle: Machine = { changes: both, antics: tuning => rider(tuning, { bank: .87, trick: 'wheelie' }) };
+/** A long slow single. It pulls from walking pace and has said what it has to say by six thousand. */
+export const billycan: Machine = {
+  antics: tuning => rider(tuning, { bank: .79, trick: 'brew' }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 230, front: .46, cg: .58, belly: .2, yawInertia: 71, pitchInertia: 89, rollInertia: 27, spring: 9600, compression: 640, rebound: 960, droop: .062, bump: .115, bumpRate: 41000 },
+    drive: { ...both.drive, idle: 1200, launch: 3300, resume: 6650, shiftUp: 6350, shiftDown: 3500, shiftTime: .14, speeds: [14, 50, 75, 101, 126, 148], torque: [16, 23, 30, 35, 37.3, 39, 37, 28, 15],
+      revRise: 15500, revFall: 12500, engineBrake: 10, blip: 5000, inertia: .8, brake: 2700, frontBias: .68, handbrake: 1300 },
+    steering: { ...both.steering, lock: .5, rate: 3.1 },
+  },
+};
 export const margherita: Machine = {
   antics: tuning => rider(tuning, { bank: .68, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },

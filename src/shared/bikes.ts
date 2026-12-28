@@ -1,5 +1,7 @@
 /** Seconds, shared by the person doing it and the picture on the tape. */
 export const TUMBLE = 1.35, FLIGHT = .88, LID = 1.12;
+/** Until the water boils again. */
+export const BREW = 3.6;
 
 /** What physics, picture, sound and drawing of a solo bike must agree on. Nobody outside this table asks which of them it is. */
 export interface Frame {
@@ -13,6 +15,7 @@ export interface Frame {
 export const FRAME = {
   puddle: { rake: .385, pivot: [.475, .138], grip: [.347, 1.194, -.322], dials: [12000, 200], wheelie: true, chain: true },
   margherita: { rake: .237, pivot: [.272, .163], grip: [.282, 1.056, -.329], dials: [10000, 120] },
+  billycan: { rake: .515, pivot: [.372, .205], grip: [.352, 1.132, -.172], dials: [8000, 160], chain: true },
 } as const satisfies Record<string, Frame>;
 export type Bike = keyof typeof FRAME;
 /** anything but a solo bike: undefined */

@@ -1,12 +1,12 @@
 # The shed
 
-Open **The shed** in the garage or on the Ready page. On the keyboard press **Q**, or use the left shoulder button on a controller. The eight machines are also at the far end of the garage row. Start with the Runner Bean. The driver's chair is on the roof. The mop gives it a bit more welly.
+Open **The shed** in the garage or on the Ready page. On the keyboard press **Q**, or use the left shoulder button on a controller. The machines are also at the far end of the garage row. Start with the Runner Bean. The driver's chair is on the roof. The mop gives it a bit more welly.
 
-Pick a sheet. There's a short line telling you how to get the machine, and a **Cheat** button beside it if you'd like it now. **Cheat: all of them** takes the lot. Pick **Take it** to bring one out. You can still change the colours and the start number in the garage. The two solo bikes and the board have no room for stickers. The team fits the tyres. Nobody makes stronger engines, springs or gearboxes for these.
+Pick a sheet. There's a short line telling you how to get the machine, and a **Cheat** button beside it if you'd like it now. **Cheat: all of them** takes the lot. Pick **Take it** to bring one out. You can still change the colours and the start number in the garage. The solo bikes and the board have no room for stickers. The team fits the tyres. Nobody makes stronger engines, springs or gearboxes for these.
 
-## Eight ways in
+## The ways in
 
-You can also type a word in the garage or the shed. No need to press Enter. On a controller, press **up, up, down, down, up, up, down, down** for all eight.
+You can also type a word in the garage or the shed. No need to press Enter. On a controller, press **up, up, down, down, up, up, down, down** for all of them.
 
 | Machine | What to do | Word | Horn |
 |---|---|---|---|
@@ -16,10 +16,13 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Surplus Fish Tank | Knock down 30 things. Fence posts count | `blub` | Fire |
 | Norrbo Puddle Jumper | Splash through water five times | `zoom` | Wheelie |
 | Brenta Margherita | Finish in under thirty minutes | `yum` | Pizza |
+| Tanigawa Billycan | Finish a road in Terra Rossa | `brew` | Brew |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
 | Onesie Piggyback | Toot the horn ten times in one run in an ordinary car | `oink` | Fly |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
+
+The Billycan's tank is a tea kettle. Press the horn: it boils, the lid jumps, and the steam gives a push that is worth most on a hill.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -29,7 +32,7 @@ The clock for a nap starts after the lights. Pauses and replays don't count. Fen
 
 ## Where you can drive
 
-Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow all eight. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
+Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow any of them. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
 
 The shed keeps a best time for each machine on each road. A heat and a final have separate times. A run with a machine in it, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
 
@@ -43,7 +46,7 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 
 ## The motorcycles
 
-The Puddle Jumper and the Margherita are the same machine with two sets of figures. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
+The Puddle Jumper, the Margherita and the Billycan are the same machine with three sets of figures. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
 
 | What | Where |
 |---|---|
@@ -51,23 +54,24 @@ The Puddle Jumper and the Margherita are the same machine with two sets of figur
 | Fork angle, rear pivot, grips, clocks and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
 | Bars, forks and pizzas in the picture | [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) |
 | The people: hands, feet, falls | [gfx/shed/crew.ts](../src/gfx/shed/crew.ts) |
-| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, then [puddle.ts](../art/range/puddle.ts) and [margherita.ts](../art/range/margherita.ts) |
+| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, then [puddle.ts](../art/range/puddle.ts), [margherita.ts](../art/range/margherita.ts) and [billycan.ts](../art/range/billycan.ts). What they should look like and more figures: [art/bikes](../art/bikes/README.md) |
 | Engine, horn and noises | [audio/shed.ts](../src/audio/shed.ts), [audio/tricks.ts](../src/audio/tricks.ts) |
 
-How the two solo bikes ride:
+How the solo bikes ride:
 
 * The physics still has four wheels. `chassis.feet` puts both of an axle on the centre line, so a pair is one tyre.
-* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper and 39 on the scooter. It doesn't tip over when it stands still.
+* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper, 45 on the Billycan and 39 on the scooter. It doesn't tip over when it stands still.
 * In the air the throttle lifts the nose and the brake drops it. The help for jumps does part of that for you.
 * The rider falls off after hitting something solid, sliding wide for too long, landing sideways or getting stuck against a bank. The help for slides decides how much is forgiven. A fall takes 1.35 seconds. Then the rider is back on the road at 6 m/s and the clock has kept running.
 * In a wheelie the rider holds an angle above the slope of the road. The extra push fades out by 49 m/s.
 * `car.shed` is all that the picture, the replay and the other player's screen get. [0] is how ready the trick is. [1] counts the falls, with the one under way as a fraction. On the Jumper [2] is the wheelie and [3] the stunt over a crest. On the scooter [2] and [3] say where the pizza will land.
+* The Billycan is a slow single: it pulls from 1500 rpm and is done at 6500. Its steam pushes for one second in every 3.6 (`BREW`), up to 41 m/s. The lid and the mug behind the saddle are parts with a life of their own. They are moved in `gfx/shed/bikes.ts` and need nothing in the physics.
 
 For another bike, follow "Adding one" and then:
 
-1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there.
-2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is.
-3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. Its print is a small function in `bike_print.py`.
+1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
+2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is. Something that dangles gets a line in `LOOSE` there.
+3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. Its print is a small function in `bike_print.py`.
 4. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
 5. One list knows the bikes by name, and the type checker won't remind you: `RECORDED` in `audio/engine.ts`, which picks a recorded engine for browsers that can't make the sound themselves.
 6. Run `bun run test test/sim/bikes.test.ts test/gfx/bikes.test.ts test/gfx/crew.test.ts test/sim/shed-button.test.ts test/game/shed-run.test.ts`. They ask whether the driven tyre stays down in a wheelie, whether the hands reach the grips at full lock and whether the replay shows what happened.

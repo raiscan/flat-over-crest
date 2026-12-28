@@ -18,7 +18,8 @@ export const sides = [-1, 1];
 /** The parts that all of them share, as they look on this one. Metres. */
 export interface Make {
   /** radius of the rims under the tyres: front, rear */ rims: [number, number];
-  /** crossed wires and a disc brake; else a pressed wheel */ wires: boolean;
+  /** crossed wires; else a pressed wheel */ wires: boolean;
+  /** radius of the brake drums, front and rear; without them: discs */ drums?: [number, number];
   /** tread: height, how many across the wheel, their width and their length along the road */ blocks: [high: number, many: number, wide: number, long: number];
   /** fork: legs from the middle, how high the lower ones reach, their radius, that of the sleeves and what those are made of */
   legs: [apart: number, high: number, radius: number, sleeve: number, sleeves: string];
@@ -26,6 +27,7 @@ export interface Make {
   clothes: Clothes;
   /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
   rim: { base: V; roughness?: number; metallic?: number };
+  /** materials that only this bike has */ own?: Record<string, { base: V; roughness?: number; metallic?: number; clearcoat?: number }>;
 }
 export const crosser: Make = { rims: [21 * .0127, 18 * .0127], wires: true, blocks: [.012, 40, .016, .033], legs: [.093, .82, .024, .034, 'brass'], stand: .392, clothes: 'cross', block: [.59, .84], rim: { base: [.091, .108, .134] } };
 export const scooter: Make = { rims: [.127, .127], wires: false, blocks: [0, 28, .006, .036], legs: [.079, .48, .017, .023, dark], stand: .238, clothes: 'chef', block: [.31, .48], rim: { base: [.767, .716, .602] } };
@@ -33,21 +35,21 @@ export const plate = (p: Press, name: string, at: V, across: V, up: V, uv: UV, m
   p.skin(name, material, 1, 1, (u, v) => plus(plus(at, across, u - .5), up, .5 - v),
     [across[1] * up[2] - across[2] * up[1], across[2] * up[0] - across[0] * up[2], across[0] * up[1] - across[1] * up[0]], uv);
 
-/** Rounded pressings running fore and aft. Station, half width, bottom, top and optional offset to the right. */
-export function shell(p: Press, name: string, m: string, rows: number[][], uv?: UV, power = .62) {
-  const n = p.count(24, 14, 6), round = (x: number) => Math.sign(x) * Math.abs(x) ** power;
+/** Rounded pressings running fore and aft. Station, half width, bottom, top and optional offset to the right. A part of the way round: angles from the top, to the right. */
+export function shell(p: Press, name: string, m: string, rows: number[][], uv?: UV, power = .62, [from, to] = [-PI, PI]) {
+  const n = p.count(24, 14, 6), whole = to - from > 6, round = (x: number) => Math.sign(x) * Math.abs(x) ** power;
   const at = (a: number, i: number): V => {
     const [z, w, low, high, x = 0] = rows[i];
     return [x + w * round(sin(a)), (high + low + (high - low) * round(cos(a))) * .5, z];
   };
-  p.skin(name, m, steps(n, -PI, PI), rows.map((_, i) => i), at, (a, i) => {
+  p.skin(name, m, steps(whole ? n : Math.max(2, Math.ceil(n * (to - from) / (2 * PI))), from, to), rows.map((_, i) => i), at, (a, i) => {
     const [x, y] = sub(at(a + .005, i), at(a - .005, i)), [u, v, w] = sub(at(a, Math.min(i + 1, rows.length - 1)), at(a, Math.max(0, i - 1)));
     return [-y * w, x * w, y * u - x * v];
-  }, uv, 1, true);
+  }, uv, 1, whole);
 }
 
 /** Two parts of the same wheel in each pair of slots, so both get the axle's own motion blur. */
-function wheel(p: Press, id: Bike, { rims, wires: big, blocks: [tall, many, wide, long] }: Make, back: boolean) {
+function wheel(p: Press, id: Bike, { rims, wires: big, drums, blocks: [tall, many, wide, long] }: Make, back: boolean) {
   const spec = CAR_SPEC[id], axle = back ? 'R' : 'F', tyre = 'wheel_' + axle + 'L', hub = 'wheel_' + axle + 'R';
   const [r, w] = back && spec.rear || [spec.radius, spec.tyre], rim = rims[+back], n = p.count(52, 24, 12);
   const o: V = [0, r, spec.wheelbase * (back ? .5 : -.5)];
@@ -67,7 +69,7 @@ function wheel(p: Press, id: Bike, { rims, wires: big, blocks: [tall, many, wide
   if (p.lod === 2) {
     if (big) {
       p.lathe(hub, 'rim', o, X, [[-h, rim - .021], [-h, rim], [h, rim], [h, rim - .021]], n);
-      p.tube(hub, 'disc', plus(o, X, -.038), plus(o, X, .038), back ? .094 : .115, 7, true);
+      p.tube(hub, 'disc', plus(o, X, -.038), plus(o, X, .038), drums?.[+back] ?? (back ? .094 : .115), 7, true);
       for (const a of steps(10, 0, 2 * PI).slice(1)) p.tube(hub, bright, o, plus(o, [0, rim * cos(a), rim * sin(a)]), .005, 3);
     } else p.lathe(hub, 'rim', o, X, [[-.04, .001], [-.03, rim], [.03, rim], [.04, .001]], n);
     return;
@@ -91,6 +93,12 @@ function wheel(p: Press, id: Bike, { rims, wires: big, blocks: [tall, many, wide
     }
   }
   if (!big) return;
+  if (drums) {
+    const r = drums[+back], s = back ? 1 : -1;
+    p.lathe(hub, 'disc', o, mul(X, s), [[-.043, .02], [-.036, r * .58], [-.012, r * .66], [.012, r * .95], [.018, r], [.036, r], [.041, r * .93], [.046, r * .62], [.05, .001]], n);
+    if (!p.lod) for (const x of [.021, .027, .033]) p.lathe(hub, 'disc', o, mul(X, s), [[x - .0016, r], [x - .0008, r + .004], [x + .0008, r + .004], [x + .0016, r]], n);
+    return;
+  }
   const d = back ? .111 : .139, f = back ? 1 : -1;
   p.lathe(hub, 'disc', o, mul(X, f), [[.05, .043], [.047, d], [.053, d], [.053, .044]], n);
   if (!p.lod) for (const a of steps(24, 0, 2 * PI).slice(1)) {
@@ -166,11 +174,88 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
   table.brass = { base: [.81, .406, .082], metallic: .74, roughness: .32 };
   table.crust = { base: [.83, .331, .064], roughness: .77 };
   table.card = { base: [.82, .62, .33], roughness: .86 }; table.pie = { ...table.dash };
-  Object.assign(table, crewMaterials);
+  Object.assign(table, crewMaterials, make.own);
   for (const key of Object.keys(table)) if (!used.has(key)) delete table[key];
   for (const key of used) if (!table[key]) throw Error(key);
   table.needles = { rpm: { zero: 2.27, full_scale: -2.27, maximum: dials[0] }, speed: { zero: 2.27, full_scale: -2.27, maximum: dials[1] } };
   const print = Bun.spawnSync(['python3', 'art/range/bike_print.py', id], { stderr: 'inherit' });
   if (print.exitCode) throw Error('paint');
   return Promise.all([json('car', { eye: spec.eye, lamps: { head: [head], drive: [] }, exhaust: spec.pipes, brake: [brake] }), json('tex/materials', table)]);
+}
+
+// ------------------------------------------------------------------ for bikes that wear their engine outside
+const unit = (a: V) => mul(a, 1 / (Math.hypot(...a) || 1)), cross = ([a, b, c]: V, [d, e, f]: V): V => [b * f - c * e, c * d - a * f, a * e - b * d];
+const dot = (a: V, b: V) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** A soft line through points, n + 1 places on it. */
+export function flow(points: V[], n: number): V[] {
+  const at = (i: number) => points[Math.max(0, Math.min(points.length - 1, i))];
+  return steps(n, 0, points.length - 1).map(t => {
+    const i = Math.min(points.length - 2, Math.floor(t)), u = t - i, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    return [0, 1, 2].map(k => .5 * (2 * b[k] + (c[k] - a[k]) * u + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * u * u + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * u ** 3)) as V;
+  });
+}
+/** A bent pipe, cable or bar. girth: its radius at parts of the way, [part, radius]. Its section doesn't twist. */
+export function pipe(p: Press, name: string, m: string, points: V[], girth: number | number[][], along: number, around: number, uv?: UV) {
+  const way = flow(points, along), ways = way.map((_, i) => unit(sub(way[Math.min(i + 1, along)], way[Math.max(0, i - 1)])));
+  const r = (t: number) => {
+    if (typeof girth === 'number') return girth;
+    const j = Math.max(1, girth.findIndex(g => g[0] >= t)), [a, b] = [girth[j - 1], girth[j]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0] || 1);
+  };
+  let u = unit(cross(ways[0], Math.abs(ways[0][1]) < .9 ? Y : Z));
+  const frames = ways.map(d => { u = unit(plus(u, d, -dot(u, d))); return [u, cross(d, u)]; });
+  const out = (a: number, i: number) => plus(mul(frames[i][0], cos(a)), frames[i][1], sin(a));
+  p.skin(name, m, steps(around, 0, 2 * PI), way.map((_, i) => i), (a, i) => plus(way[i], out(a, i), r(i / along)), out, uv, 1, true);
+}
+/** A mudguard round an axle, thin, with a skin on both sides. Angles from the front over the top to the back. */
+export function guard(p: Press, name: string, m: string, axle: V, r: number, from: number, to: number, half: number, uv?: UV, drop = .018) {
+  const arc = steps(p.count(26, 12, 6), from, to), across = steps(p.count(6, 4, 2), -1, 1), span = to - from;
+  const at = (a: number, u: number, d = 0): V => {
+    const e = Math.min(1, .42 + 5.2 * Math.min(a - from, to - a) / span), h = r + d - drop * u * u; return [half * u * e, axle[1] + h * sin(a), axle[2] - h * cos(a)];
+  };
+  for (const [d, f] of [[0, 1], [-.004, -1]]) p.skin(name, m, across, arc, (u, a) => at(a, u, d), (_, a) => [0, f * sin(a), -f * cos(a)], uv);
+}
+/** A wound spring. */
+export function coil(p: Press, name: string, m: string, top: V, foot: V, r: number, wire: number, turns: number) {
+  const d = unit(sub(foot, top)), u = unit(cross(d, X)), w = cross(d, u), length = Math.hypot(...sub(foot, top)), n = turns * p.count(12, 7, 0);
+  if (!n) return p.tube(name, m, top, foot, r * .92, 5);
+  const ring = (t: number) => plus(mul(u, cos(t)), w, sin(t));
+  p.skin(name, m, steps(n, 0, turns * 2 * PI), steps(p.count(6, 4, 3), 0, 2 * PI), (t, a) => plus(plus(plus(top, d, length * t / (turns * 2 * PI)), ring(t), r + wire * cos(a)), d, wire * sin(a)), (t, a) => plus(mul(ring(t), cos(a)), d, sin(a)));
+}
+/** A spring leg on each side: the sleeve belongs to the frame, the rod to the arm. When it goes in, the one slides into the other. */
+export function legs(p: Press, top: V, foot: V, r = .026) {
+  for (const s of sides) {
+    const a: V = [s * top[0], top[1], top[2]], b: V = [s * foot[0], foot[1], foot[2]], d = sub(b, a), on = (t: number) => plus(a, d, t);
+    p.tube(body, bright, on(.04), on(.46), r * 1.16, p.count(14, 8, 5), p.lod < 2); coil(p, arm, bright, on(.42), on(.90), r, .0048, 6); p.tube(arm, dark, on(.34), on(1), r * .42, p.count(8, 5, 4));
+    if (p.lod < 2) { p.tube(body, dark, plus(a, X, -.02), plus(a, X, .02), .016, 8, true); p.tube(arm, dark, plus(b, X, -.02), plus(b, X, .02), .016, 8, true); }
+  }
+}
+/** Rubber bellows between two places on the fork. They go up and down with the wheel. */
+export function gaiter(p: Press, foot: V, top: V, r: number) {
+  const axis = sub(top, foot), long = Math.hypot(...axis), n = p.count(9, 5, 1);
+  p.lathe(fork, rubber, foot, axis, [[0, r * .8], ...Array.from({ length: n }, (_, i) => { const e = 1 - .22 * i / n, t = long / n; return [[(i + .1) * t, r * e], [(i + .32) * t, r * 1.3 * e], [(i + .6) * t, r * 1.3 * e], [(i + .84) * t, r * e]]; }).flat(), [long, r * .7]], p.count(16, 9, 5));
+}
+/** A finned barrel. Ribs are flat plates with round corners: [height, half width, half depth]. */
+export function ribs(p: Press, m: string, foot: V, lean: number, rows: number[][], thick = .0028, core = .78) {
+  const [, up, back] = axes(-lean), at = (h: number) => plus(foot, up, h), last = rows[rows.length - 1], first = rows[0], keep = rows.filter((_, i) => p.lod === 0 || p.lod === 1 && i % 2 === 0);
+  p.box(body, dark, at((first[0] + last[0]) / 2 - .012), [2 * core * first[1], last[0] - first[0] + .036, 2 * core * first[2]], p.lod ? 0 : .02, undefined, [X, up, back]);
+  if (p.lod === 2) return p.box(body, m, at((first[0] + last[0]) / 2), [2 * last[1], last[0] - first[0], 2 * last[2]], 0, undefined, [X, up, back]);
+  for (const [h, w, d] of keep) {
+    const corner = Math.min(w, d) * .34, edge: [number, number][] = [];
+    for (const [i, j, a] of [[1, 1, 0], [-1, 1, .5], [-1, -1, 1], [1, -1, 1.5]]) for (const t of steps(p.count(3, 1, 0), 0, .5)) edge.push([i * (w - corner) + corner * cos((a + t) * PI), j * (d - corner) + corner * sin((a + t) * PI)]);
+    edge.push(edge[0]);
+    const place = (k: number, y: number, f = 1): V => plus(plus(plus(foot, X, edge[k][0] * f), back, edge[k][1] * f), up, y), idx = edge.map((_, i) => i);
+    p.skin(body, m, idx, [0, 1], (k, v) => place(k, h + (v - .5) * thick), k => plus(mul(X, edge[k][0] / w), back, edge[k][1] / d), undefined, 1, true);
+    for (const f of [-1, 1]) p.skin(body, m, idx, [0, 1], (k, v) => place(k, h + f * thick / 2, v ? 1 : core * .9), mul(up, f), undefined, 1, true);
+  }
+}
+/** Chain and chain wheels on the left. Both places: height, aft. */
+export function drive(p: Press, box: [number, number], axle: [number, number], small: number, large: number, x: number) {
+  const n = p.count(24, 12, 7), [h, a] = box, [y, z] = axle, long = Math.hypot(z - a, y - h);
+  p.lathe('wheel_RR', 'disc', [0, y, z], X, [[x - .003, large * .62], [x - .003, large], [x + .003, large], [x + .003, large * .62]], n); if (p.lod < 2) p.tube(body, dark, [x - .008, h, a], [x + .008, h, a], small, n, true);
+  for (const s of sides) {
+    const from: V = [x, h + s * small, a], to: V = [x, y + s * large, z], d = sub(to, from), slope = Math.atan2(-d[1], d[2]);
+    p.tube(arm, dark, from, to, .0065, p.count(6, 5, 3)); if (p.lod) continue;
+    for (const t of steps(Math.round(long / .021), 0, 1).slice(1)) p.box(arm, 'disc', plus(from, d, t), [.013, .012, .0125], 0, undefined, axes(slope));
+  }
+  if (!p.lod) for (const t of steps(38, 0, 2 * PI).slice(1)) p.box('wheel_RR', 'disc', [x, y + (large + .003) * cos(t), z + (large + .003) * sin(t)], [.006, .010, .009], 0, undefined, axes(t));
 }

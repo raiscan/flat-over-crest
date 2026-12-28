@@ -98,7 +98,28 @@ def margherita():
         d.ellipse((x+15, y+6, x+23, y+22), green)
     word(385, 382, 'Margherita', 48, red)
 
-{'puddle': puddle, 'margherita': margherita}[bike]()
+def billycan():
+    """Camping enamel: white specks all over the colour, a dark rim, and the maker on the side."""
+    seed = 7
+    def chance():
+        nonlocal seed
+        seed = (seed * 16807) % 2147483647
+        return seed / 2147483647
+    for i in range(1500):
+        x, y, r = chance() * 512, chance() * 512, .7 + 2.3 * chance() ** 3
+        d.ellipse((x-r, y-r, x+r, y+r), fill=(250, 247, 236, 235))
+    board('TANIGAWA', navy, red)
+    for x in [170, 860]:
+        d.ellipse((x-128, 590, x+128, 820), navy)
+        d.ellipse((x-118, 600, x+118, 810), cream)
+        for i in range(3):
+            d.line([(x-50+50*i+9*math.sin(j*.9+i), 688-j*7) for j in range(10)], red, 9, joint='curve')
+        d.rounded_rectangle((x-62, 700, x+46, 782), 14, red)
+        d.arc((x+22, 708, x+82, 768), 270, 90, red, 11)
+    word(512, 705, 'BILLYCAN', 78, navy)
+    sheet(cream); clocks('#101316', cream, '#c9ccd0', gold, 'T', 8, 160)
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

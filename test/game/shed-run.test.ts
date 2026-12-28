@@ -121,7 +121,7 @@ test('two sheets come off one at a time and the replay leaves them off', async (
   game.replay(); pictures(4); menus.nav('back'); expect(root.querySelector('.is-in .foc-run')).toBeTruthy();
   expect(game.settings({}).car).toBe('runnerbean');
   root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === 'Another machine')!.click();
-  expect(game.state.screen).toBe('shed'); menus.nav('down'); menus.nav('ok');
+  expect(game.state.screen).toBe('shed'); menus.nav('right'); menus.nav('right'); menus.nav('ok');
   expect(game.settings({}).car).toBe('potato'); expect(game.state.screen).toBe('ready');
   menus.nav('ok'); await driving(); expect(game.state.stage?.id).toBe('glen-1'); host.quit();
 });
@@ -149,7 +149,7 @@ test('another machine for the same circuit starts a new heat with four other car
   game.shed.open('all'); /* nothing to unveil at the finish */ game.settings({ car: 'potato' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
   await driving(); game.skipCountdown(); pictures(4); game.finish();
   const click = (label: string) => root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === label)!.click();
-  click('Another machine'); expect(game.state.screen).toBe('shed'); menus.nav('up'); menus.nav('ok');
+  click('Another machine'); expect(game.state.screen).toBe('shed'); menus.nav('left'); menus.nav('left'); menus.nav('ok');
   expect(game.settings({}).car).toBe('runnerbean'); expect(game.state.screen).toBe('ready');
   menus.nav('ok'); await driving(); expect(game.field?.drivers.length).toBe(4);
   game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true);
@@ -189,7 +189,7 @@ test('the reel keeps the landing place of each pizza when winding back and forth
   menus.nav('back'); host.quit();
 });
 
-test('all eight still see the wrong way sign and can reset while the horn picture is up', async () => {
+test('all of them still see the wrong way sign and can reset while the horn picture is up', async () => {
   game.shed.open('all');
   for (const car of SHED) {
     game.settings({ car }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); game.teleport(150);
@@ -234,9 +234,9 @@ test('ten actual horn presses in one ordinary run, even short taps, one per hold
   game.finish(); expect(result.found).toContain('piggyback'); host.quit();
 });
 
-test('all eight words work without an extra press, even the P in mop', () => {
+test('every word works without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
-  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot', 'oink'].entries()) {
+  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'brew', 'boot', 'oink'].entries()) {
     type(word); expect(game.state.screen).toBe('shed'); expect(game.shed.has(SHED[i])).toBe(true);
     expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
   }

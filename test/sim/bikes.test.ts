@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { Hit, Surface, type SimEvent } from '../../src/contracts';
+import { BREW, FRAME, type Bike } from '../../src/shared/bikes';
 import { LEVELS } from '../../src/shared/help';
 import { createBot } from '../../src/sim';
 import { dt, fixture, gas, run, winding } from './fixture';
@@ -7,7 +8,7 @@ import { dt, fixture, gas, run, winding } from './fixture';
 const tricks = (events: SimEvent[]) => events.flatMap(e => e.type === 'trick' ? [e.what] : []);
 const ramp = (s: number) => Math.max(0, Math.min((s - 18) * .23, (37 - s) * 1.61 / 12));
 
-for (const id of ['puddle', 'margherita'] as const) {
+for (const id of Object.keys(FRAME) as Bike[]) {
   test(id + ' leans into a loose left, then dives on the brakes', () => {
     const v = fixture().vehicle(id), c = v.state;
     v.setAids(LEVELS.strong); v.place(0, 0, true, 16);
@@ -90,10 +91,19 @@ test('a held button opens the lid once and only real deliveries count, on arriva
 });
 
 test('eight quick taps are one trick kept, not eight in a row', () => {
-  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza']] as const) {
+  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza'], ['billycan', 'brew']] as const) {
     const v = fixture().vehicle(id), events: SimEvent[] = [];
     for (let i = 0; i < 8; i++) { run(v, 2, { ...gas(.2), aero: true }, events); run(v, 2, gas(.2), events); }
     const during = tricks(events).filter(w => w === what).length; events.length = 0; run(v, 720, gas(.2), events);
     expect(during).toBe(1); expect(tricks(events).filter(w => w === what)).toHaveLength(1);
   }
+});
+
+test('a brew gives a push for a second, on the wheels, and then the water has to boil again', () => {
+  const f = fixture(Surface.Tarmac), v = f.vehicle('billycan'), plain = f.vehicle('billycan'), events: SimEvent[] = [];
+  for (const bike of [v, plain]) bike.place(0, 0, true, 12);
+  run(v, 60, { ...gas(), aero: true }, events); run(plain, 60, gas());
+  expect(v.state.speed - plain.state.speed).toBeWithin(1.5, 3); expect(v.state.airTime).toBe(0); expect(tricks(events)).toEqual(['brew']);
+  run(v, 2, gas(), events); run(v, 30, { ...gas(), aero: true }, events); expect(tricks(events)).toEqual(['brew']); expect(v.state.shed![0]).toBeLessThan(.5);
+  run(v, BREW * 60, { ...gas(), aero: true }, events); expect(tricks(events)).toEqual(['brew', 'brew']);
 });

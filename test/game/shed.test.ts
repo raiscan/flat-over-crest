@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Hit, SHED, type SimEvent } from '../../src/contracts.ts';
+import { Hit, SHED, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
@@ -11,12 +11,12 @@ function shelf() {
   return { map, store };
 }
 
-test('a seven-machine save keeps every key and time and leaves only the board covered', () => {
-  const { map, store } = shelf(), old = SHED.filter(id => id !== 'piggyback' && id !== 'runnerbean');
+test('an older save keeps every key and time and leaves only the newer machines covered', () => {
+  const { map, store } = shelf(), old: ShedCar[] = ['royal', 'potato', 'fishtank', 'puddle', 'margherita', 'sidekick'];
   const text = JSON.stringify({ v: 1, cars: old, last: 'vesper', tried: ['royal'], knocks: 30, splashes: 5, times: { 'royal:glen-1': 74 } });
   map.set('foc.v1.shed', text);
   const a = new Shed(store);
-  expect(SHED.filter(id => !a.has(id))).toEqual(['piggyback']); expect(a.tried('royal')).toBe(true);
+  expect(SHED.filter(id => !a.has(id))).toEqual(SHED.filter(id => id !== 'runnerbean' && !old.includes(id))); expect(a.tried('royal')).toBe(true);
   expect(map.get('foc.v1.shed')).toBe(text); expect(a.open('all')).toBe(true);
   expect(JSON.parse(map.get('foc.v1.shed')!).times).toEqual({ 'royal:glen-1': 74 });
   expect(new Shed(store).has('piggyback')).toBe(true);

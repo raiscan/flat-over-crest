@@ -7,7 +7,7 @@ import { parseGLB } from '../../src/gfx/glb.ts';
 import { add, length, quatAxis, rotate, sub } from '../../src/gfx/mat.ts';
 import { Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
 import { actOf, type Moment, type Place } from '../../src/gfx/shed/index.ts';
-import { FRAME } from '../../src/shared/bikes.ts';
+import { FRAME, type Bike } from '../../src/shared/bikes.ts';
 
 const tip = (p: Place, d: number) => add(p.at, rotate(p.q, [0, -d, 0]));
 const gap = (a: V, b: V) => length(sub(a, b));
@@ -200,7 +200,9 @@ for (const id of SHED) test(id + ' keeps its crew together at all three distance
   }
 });
 
-for (const id of ['puddle', 'margherita'] as const) test(id + ' holds the turning bars and keeps both feet planted over bumps', () => {
+/** where the soles rest, to the right, up and aft */
+const PEGS: Record<Bike, [number, number, number]> = { puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1] };
+for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bars and keeps both feet planted over bumps', () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
   const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0])!;
   const [x, y, z] = FRAME[id].grip;
@@ -211,7 +213,7 @@ for (const id of ['puddle', 'margherita'] as const) test(id + ' holds the turnin
     for (const s of [-1, 1]) {
       const side = s < 0 ? '_L' : '_R', grip = add(bar.at, rotate(bar.q, sub([s * x, y, z], bar.at)));
       expect(gap(tip(get('crew_rider_sleeve' + side), LOWER), grip)).toBeLessThan(.002);
-      expect(gap(tip(get('crew_rider_shin' + side), SHIN), id === 'puddle' ? [s * .19, .38, .056] : [s * .154, .232, -.17])).toBeLessThan(.002);
+      expect(gap(tip(get('crew_rider_shin' + side), SHIN), [s * PEGS[id][0], PEGS[id][1], PEGS[id][2]])).toBeLessThan(.002);
     }
   }
 });

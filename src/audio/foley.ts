@@ -5,6 +5,7 @@ const seconds = {
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
   fly: .43, grunt: .49, squeak: 1.36, flap: 1, tread: 1, scrape: 1, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
+  brew: 1.16,
 };
 export type Noise = keyof typeof seconds;
 
@@ -238,6 +239,12 @@ export function strike(what: Noise, take: number): Float32Array {
     }
     case 'page':
       for (let n = 0; n < 6; n++) air(n * .051, 570 + rand() * 1020, 5100, .029, .38 - n * .051, .012);
+      break;
+    case 'brew':
+      // The lid flies up on a gust of steam, the last of the water jumps about below it, and it lands crooked and has to settle.
+      tin(0, 742 * k, .19); air(.018, 1150, 8300, .19, .74, .055); air(.05, 300, 1900, .13, .26, .04);
+      for (let n = 0; n < 15; n++) { const t = .05 + .66 * rand(), hz = 380 + 640 * rand(); ring(t, hz, .014, .1, hz * .5, .011); }
+      tin(.79, 701 * k, .2); tin(.872, 736 * k, .13); tin(.927, 722 * k, .085); tin(.966, 730 * k, .05);
       break;
     case 'chatter':
     case 'bucket':

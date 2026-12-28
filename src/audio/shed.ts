@@ -42,6 +42,13 @@ export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
     intake: 1.27, jitter: 90, roughness: .12, loadMs: 4, spoolMs: 65, turbos: 0, mesh: .77, bass: .36,
     rattle: 1.08, edge: .92, shrink: .16, tear: [6200, .44], howl: [248, 44, .54, .46], pops: [[.76, .024], [.36, .118], [.23, .27]], level: 1.16,
   },
+  // Half a litre in one lump. Slow, round beats with air between them, and the valve gear ticking on top.
+  billycan: {
+    cylinders: 1, runners: [.94], transmission: [1],
+    pulseMs: 11.2, pressureScale: 1.66, riseMs: .16, decayMs: 2.05, reboundMs: 3.1, pipeMs: 7.4, shellMs: 2.75, pipeReflect: .61, collectorDamping: .52,
+    intake: 1.02, jitter: 142, roughness: .15, loadMs: 7, spoolMs: 65, turbos: 0, mesh: .66, bass: .74,
+    rattle: 1.62, edge: .34, shrink: .24, howl: [121, 27, .56, .35], pops: [[.46, .052], [.29, .214]], level: 1.0,
+  },
   // The cone in the pipe sends the pulse back to the port. At speed the ring almost joins up between beats.
   margherita: {
     cylinders: 1, twoStroke: true, runners: [.48], transmission: [1],
@@ -70,6 +77,8 @@ export const SHED_HORNS: Record<ShedCar, HornSpec> = {
   fishtank: { tune: [[0, 124, .32], [.028, 186.8, .34]], chord: [], flare: 570, ring: 2.2, soft: 1.42, attack: .035, scoop: .8, least: .04, level: .092 },
   puddle: { tune: [[0, 742, .17]], chord: [], flare: 3090, ring: 3.1, soft: 1.29, attack: .004, scoop: .94, least: .04, level: .105 },
   margherita: { tune: [[0, 851, .117], [.164, 863, .151]], chord: [], flare: 1780, ring: 2.4, soft: 1.53, attack: .005, scoop: .87, least: .03, level: .107 },
+  // A tin mug against the can.
+  billycan: { tune: [[0, 1177, .07], [.116, 1568, .094]], chord: [], flare: 3420, ring: 5.1, soft: 1.62, attack: .002, scoop: 1, least: .03, level: .083 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -82,5 +91,6 @@ export const SHED_SOUNDS: Record<ShedCar, CarSound> = {
   fishtank: { cabinHz: 3900, cabinTail: .85, tail: 1, body: .82, outsideHz: 7000, free: true, lever: .7 },
   puddle: { cabinHz: 8200, cabinTail: .7, tail: .92, body: 1.05, outsideHz: 10400, free: true, ground: 1.15, lever: 1.4 },
   margherita: { cabinHz: 8000, cabinTail: .7, tail: .88, body: 1.1, outsideHz: 9900, free: true, ground: 1.15, lever: 1.45 },
+  billycan: { cabinHz: 7900, cabinTail: .7, tail: .96, body: 1, outsideHz: 9600, free: true, ground: 1.15, lever: 1.25 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

@@ -1070,6 +1070,7 @@ class Rally {
     this.split(stage.splits.length, time, true);
     if (this.tape.duration < time) this.tape.push(pose, time, this.replayCut);
     if (this.deeds && time < 1800 && !this.shed.has('margherita')) this.shed.deed('finish');
+    if (this.deeds && spec.place === 'terra' && !this.shed.has('billycan')) this.shed.deed('desert');
     const { job, justForFun } = this, medals = roadMedals(stage.medals, this.activeReal), heat = !!this.requested!.options.cross?.heat, standing = this.field?.table('You', time, heat) ?? null, medal = job || heat || justForFun ? null : standing ? ([null, 'gold', 'silver', 'bronze'] as const)[standing.place] ?? null : awardMedal(time, medals), isRecord = !justForFun && !job && !heat && (!record || time < record.best);
     const fixed = STAGES.findIndex(s => s.id === spec.id);
     this.results = {

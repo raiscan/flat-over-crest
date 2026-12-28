@@ -72,14 +72,16 @@ Twenty-six more stand at the dealers' in the career for grown-ups, with the weig
 | ![Snow Bun](assets/ui/cars/snowbun.webp) | ![Givre](assets/ui/cars/givre.webp) | ![Soprabito](assets/ui/cars/soprabito.webp) | ![Knucklebone](assets/ui/cars/knucklebone.webp) |
 | **Snow Bun**, with a searchlight on the pillar | **Givre**, the engine sits behind you | **Soprabito**, the spare takes two to lift | **Knucklebone**, the heater is the exhaust pipe |
 
-And eight things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get, and nothing they do counts:
+And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get, and nothing they do counts:
 
 | | | | |
 |---|---|---|---|
 | ![Runner Bean](assets/ui/cars/runnerbean.webp) | ![Royal](assets/ui/cars/royal.webp) | ![Couch Potato](assets/ui/cars/potato.webp) | ![Fish Tank](assets/ui/cars/fishtank.webp) |
 | **Runner Bean**, driven from an armchair on the roof | **Royal**, three wheels, and not always all of them | **Couch Potato**, with popcorn and a cat | **Fish Tank**, fires backwards to go forwards |
-| ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Sidekick](assets/ui/cars/sidekick.webp) | ![Piggyback](assets/ui/cars/piggyback.webp) |
-| **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Sidekick**, the co-driver gets out and pushes | **Piggyback**, pigs might fly |
+| ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Sidekick](assets/ui/cars/sidekick.webp) |
+| **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Billycan**, the tank boils, the tea is ready | **Sidekick**, the co-driver gets out and pushes |
+| ![Piggyback](assets/ui/cars/piggyback.webp) |  |  | |
+| **Piggyback**, pigs might fly |  |  | |
 
 ## Run it
 
@@ -120,7 +122,7 @@ That page has an address of its own, and so a saved game of its own: whatever so
 | `src/gfx` | the renderer: sky and air, ground, plants, car, water, reflections, lamps, dust, rain, snow, film look |
 | `src/audio` | engine, tyres, weather, co-driver, music; all mixed live |
 | `src/game` | rules, cameras, controls, records, ghost, replay |
-| [The shed](docs/SHED.md) | eight machines for fun, how to get them, the cheat words and a clock of their own |
+| [The shed](docs/SHED.md) | machines for fun, how to get them, the cheat words and a clock of their own |
 | `src/ui` | menus, display, photo mode |
 | `src/net` | two players: the table and its rules, the line, the common clock, the other car made smooth; `src/game/duel.ts` is the race |
 | `art` | how each asset is made (Python, Blender) and where the scans and recordings come from |
