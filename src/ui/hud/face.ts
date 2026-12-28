@@ -272,7 +272,7 @@ export class Instruments {
       if (this.speed) this.speed.data = numbers[sp];
       this.digital?.show(sp);
     }
-    if (gear !== this.lastGear) { this.lastGear = gear; this.gear.data = this.electric && gear >= 0 ? 'D' : gears[gear + 1] ?? '–'; }
+    if (gear !== this.lastGear) { this.lastGear = gear; this.gear.data = this.electric && gear >= 0 ? 'D' : gears[gear + 1] ?? String(gear); }
     if (change !== this.lastShift) { this.lastShift = change; toggle(this.el, 'shift', change); }
     const z = this.spec.scale, q = fraction(z, load);
     this.speedometer?.move(fraction(this.speedScale, v), dt);

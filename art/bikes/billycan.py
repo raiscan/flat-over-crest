@@ -1,4 +1,4 @@
-"""Tanigawa Billycan in clay: a big desert single of the late 1970s. The joke: its polished tank is a camping can, with a wire handle and a wooden grip laid over it. python3 billycan.py"""
+"""Tanigawa Billycan in clay: a big desert single of the late 1970s, all of it to be mended with one spanner. At the second look: its polished tank has the square shoulders of a camping can. python3 billycan.py"""
 from bikekit import *
 
 b = Bike('billycan'); add, two = b.add, b.two
@@ -32,12 +32,11 @@ P = [q(.112, .092), (.010, .215, .628), (.060, .262, .560), (.118, .225, .462), 
 add('exhaust/chrome', *pipe(P, [(0, .0205), (1, .0205)])); add('exhaust/alu', turn_on([(.021, -.006), (.036, -.006), (.036, .006), (.021, .006)], q(.112, .092), (0, 1, -.1), 6))
 d = unit((.02, -1, .27)); s0 = V(.152, -.36, .578); add('exhaust/pipeblack', turn_on([(.021, 0), (.044, .035), (.047, .05), (.047, .36), (.040, .385), (.018, .392)], s0, d, 32)); add('exhaust/chrome', turn_on([(.0475, .042), (.050, .044), (.050, .052), (.0475, .054)], s0, d, 32), turn_on([(.0475, .345), (.050, .347), (.050, .355), (.0475, .357)], s0, d, 32), turn_on([(.014, .38), (.016, .38), (.016, .44), (.014, .44)], s0, d, 20))
 add('exhaust/chrome', *[slab(rrect(.105, .020, .018), .002, frame(s0 + d * .20 + V(.056, 0, 0) + V(0, 0, 0), d, np.cross((1, 0, 0), d)), .0006)], *hexes([s0 + d * f + V(.057, 0, 0) for f in (.115, .285)], (1, 0, 0), .005, .004)); add('exhaust/dark', turn_on([(.014, .40), (.0002, .40)], s0, d, 16))
-# ---- the can: a tank of polished sheet with a rolled seam round it, the wire and its wooden grip
+# ---- a tank of polished sheet with a rolled seam round it, blue below
 w = Curve((-.15, .080), (-.02, .116), (.10, .142), (.21, .144), (.31, .112)); top = Curve((-.15, .872), (-.02, .930), (.10, .985), (.20, 1.006), (.31, .985)); bot = Curve((-.15, .795), (.05, .768), (.20, .780), (.31, .825)); mid = Curve((-.15, .835), (.05, .868), (.20, .886), (.31, .90))
 tank = loft(-.155, .310, 0, w, top, mid, bot, nt=2.4, nb=3.0, cap=(.05, .085))
-b.skin('body/polish', tank, (-.18, .33, .17, .75, 1.03), .005, marks=[('paint', lambda x, y, z: poly(y, z, [(-.105, .800), (.035, .780), (.175, .800), (.235, .862), (.10, .850), (-.02, .846), (-.105, .846)], .012), lambda x, y, z: x > .04)])
+b.skin('body/polish', tank, (-.18, .33, .17, .75, 1.03), .005, marks=[('paint', lambda x, y, z: z - (.856 + .10 * y), lambda x, y, z: x > .012)])
 two('body/polish', bead(tank, [(.16, y, .862 + .10 * y) for y in np.linspace(-.14, .295, 60)], .0034))
-ear = V(.147, .070, .900); k = np.linspace(0, PI, 31); W = stick(tank, [(.150 * np.cos(a), .070 + .150 * np.sin(a) ** .9, .900 + .110 * np.sin(a) ** .8) for a in k], .0075); W[0], W[-1] = ear, ear * (-1, 1, 1); W = flow(W[::2], 60); add('body/chrome', hose(W, .0036, 10)); add('body/wood', hose(W[20:40], .0125 * ends(20, .15, .6), 16)); two('body/chrome', turn_on([(.0002, -.006), (.017, -.006), (.017, .002), (.007, .005), (.007, .013), (.0002, .013)], ear - V(.004, 0, 0), (1, 0, .12), 20))
 c = stick(tank, [(0, .010, .96)], 0)[0]; add('body/chrome', turn_on([(.032, -.006), (.032, .010), (.028, .015), (.010, .017), (.0002, .017)], c, slope(tank, (0, .010, .96)), 28))
 add('body/metal', turn_on([(.009, 0), (.009, .03), (.0002, .03)], (.045, .0, .780), (0, 0, -1), 10)); add('engine/black', hose(flow([(.045, 0, .752), (.050, -.03, .72), (.035, -.09, .665)], 16), .0042, 8))
 # ---- seat, side covers, mudguards

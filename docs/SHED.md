@@ -78,11 +78,11 @@ Without the horn all of them win silver.
 
 ## The motorcycles
 
-They stand in two places. The Puddle Jumper, the Margherita and the Sidekick are machines of the shed, each with a trick on the horn button. The Billycan, the Conker and the Mousetrap are in the garage, right behind the cars one can buy, slowest first like everything there. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. `BIKES` in [contracts.ts](../src/contracts.ts) is their list. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
+They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Teaspoon, the Elbows, the Lighthouse, the Mousetrap, the Carry-On and the Organetto. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
 
-The three were in the shed for a day. Whoever found one there still has it: `foc.v1.shed` keeps what it said, `Shed.had` reads it and the purse counts it as bought. The shed's book never refuses a machine it doesn't know, it only leaves it alone.
+The Billycan, the Conker and the Mousetrap were in the shed for a day. Whoever found one there still has it: `foc.v1.shed` keeps what it said, `Shed.had` reads it and the purse counts it as bought. The shed's book never refuses a machine it doesn't know, it only leaves it alone.
 
-The solo bikes are all the same machine with different figures: the Puddle Jumper, the Margherita, the Billycan, the Conker and the Mousetrap. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
+The solo bikes are all the same machine with different figures. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
 
 | What | Where |
 |---|---|
@@ -90,13 +90,13 @@ The solo bikes are all the same machine with different figures: the Puddle Jumpe
 | Fork angle, rear pivot, grips, clocks and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
 | Bars, forks and pizzas in the picture | [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) |
 | The people: hands, feet, falls | [gfx/shed/crew.ts](../src/gfx/shed/crew.ts) |
-| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, then [puddle.ts](../art/range/puddle.ts), [margherita.ts](../art/range/margherita.ts), [billycan.ts](../art/range/billycan.ts), [conker.ts](../art/range/conker.ts) and [mousetrap.ts](../art/range/mousetrap.ts). What they should look like and more figures: [art/bikes](../art/bikes/README.md) |
+| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, [bodywork.ts](../art/range/bodywork.ts) for tanks, fairings, bent sheet, square tube and engines that lie down, then one file for each, called like the bike. What they should look like and more figures: [art/bikes](../art/bikes/README.md) |
 | Engine, horn and noises | [audio/shed.ts](../src/audio/shed.ts), [audio/tricks.ts](../src/audio/tricks.ts) |
 
 How the solo bikes ride:
 
 * The physics still has four wheels. `chassis.feet` puts both of an axle on the centre line, so a pair is one tyre.
-* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper, 48 on the Mousetrap, 45 on the Billycan and the Conker, and 39 on the scooter. It doesn't tip over when it stands still.
+* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper and the Carry-On, 48 on the Mousetrap, 45 on most of the others, 40 on the Organetto, whose engine is as wide as a wardrobe, and 39 on the scooter. It doesn't tip over when it stands still.
 * In the air the throttle lifts the nose and the brake drops it. The help for jumps does part of that for you.
 * The rider falls off after hitting something solid, sliding wide for too long, landing sideways or getting stuck against a bank. The help for slides decides how much is forgiven. A fall takes 1.35 seconds. Then the rider is back on the road at 6 m/s and the clock has kept running.
 * In a wheelie the rider holds an angle above the slope of the road. The extra push fades out by 49 m/s.
@@ -104,7 +104,9 @@ How the solo bikes ride:
 * The Billycan is a slow single: it pulls from 1500 rpm and is done at 6500.
 * The Conker is for beginners. `mercy` in its `Style` moves every limit at which a rider falls off to 1.8 times the usual.
 * The Mousetrap sleeps up to four and a half thousand turns and has everything within the next thousand. It pulls so hard that the front wheel gets light out of every bend, and a wheel in the air doesn't steer. `keep` in its `Style` makes the rider lean on it, harder with help. Without help on tarmac the wheel comes up by itself for a moment, seven to ten degrees.
-* Two-strokes run on. With the throttle shut a four-stroke pumps against closed valves; `engineBrake` is about a third of the greatest torque on the Billycan. A two-stroke has next to nothing to hold it back, one to three per cent, so the brakes have to do it, and changing down helps little. One hears it as well: `dings` in the voice makes beats go missing with the throttle shut and lets it clear its throat afterwards, `burbles` is what a big single does instead.
+* The Teaspoon has fourteen gears because it needs them: there is nothing below fourteen thousand turns, and nothing above eighteen. `bite` in its `drive` has the rider hold those revs with the clutch at the start; without it the engine would die at every corner.
+* The Lighthouse and the Elbows are for bad roads: long travel, a lot of weight, pull from low down. The Carry-On and the Organetto are for good ones. On gravel the Carry-On is a very quick way to find out how long it takes to stop 280 kilos.
+* Two-strokes run on. With the throttle shut a four-stroke pumps against closed valves; `engineBrake` is about a third of the greatest torque on the Billycan. A two-stroke has next to nothing to hold it back, one to three per cent, so the brakes have to do it, and changing down helps little. One hears it as well: `dings` in the voice makes beats go missing with the throttle shut and lets it clear its throat afterwards, `burbles` is what a big single does instead. `gaps` is for cylinders that do not take turns evenly, a V for instance.
 
 ## The co-driver on the back
 
@@ -121,6 +123,6 @@ For another bike, follow "Adding one" and then:
 
 1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
 2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is, and in `PILLION` the same for the co-driver.
-3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. Its print is a small function in `bike_print.py`.
+3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. In `bodywork.ts` `hull` makes a tank or a fairing from its outlines, `flank` puts a print on its two sides, `pot` is a cylinder that may lie, `vee` a big V, `shaft` an arm without a chain. `still` in `Make` and in `FRAME` is for a bike whose clocks and lamp do not turn with the bars, `tuck` in `SEAT` for a rider who lies down. Its print is a small function in `bike_print.py`.
 4. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
 5. Run `bun run test test/sim/bikes.test.ts test/gfx/bikes.test.ts test/gfx/crew.test.ts test/sim/shed-button.test.ts test/game/shed-run.test.ts`. They ask whether the driven tyre stays down in a wheelie, whether the hands reach the grips at full lock and whether the replay shows what happened.

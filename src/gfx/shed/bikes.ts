@@ -138,6 +138,7 @@ interface Seat {
   /** the hip, nine centimetres above the cushion */ hip: [number, number];
   /** half span, height and aft of the soles; how far aft one goes to steady a slow bend */ foot: [number, number, number, number];
   knee: number;
+  /** radians further forward than somebody who sits up, or back */ tuck?: number;
   /** up on two pegs over rough ground; else feet on a board */ pegs: boolean;
 }
 const SEAT: Record<Bike, Seat> = {
@@ -145,6 +146,11 @@ const SEAT: Record<Bike, Seat> = {
   billycan: { lamp: [1.006, -.505], hip: [.94, .262], foot: [.2, .325, .1, .42], knee: .27, pegs: true },
   conker: { lamp: [.94, -.452], hip: [.89, .255], foot: [.19, .308, .095, .40], knee: .27, pegs: true },
   mousetrap: { lamp: [.972, -.49], hip: [1.045, .235], foot: [.195, .437, .15, .5], knee: .27, pegs: true },
+  lighthouse: { lamp: [1.195, -.774], hip: [1.05, .335], foot: [.168, .432, .17, .5], knee: .27, pegs: true },
+  elbows: { lamp: [1.04, -.487], hip: [.945, .285], foot: [.158, .318, .125, .42], knee: .27, pegs: true },
+  carryon: { lamp: [.985, -.72], hip: [.965, .405], foot: [.193, .418, .268, .32], knee: .3, tuck: .6, pegs: false },
+  organetto: { lamp: [.941, -.575], hip: [.895, .27], foot: [.18, .335, .14, .3], knee: .42, tuck: .2, pegs: false },
+  teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.112, .32, .355, .2], knee: .55, tuck: 1.12, pegs: false },
   margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
 };
 
@@ -152,15 +158,21 @@ const SEAT: Record<Bike, Seat> = {
 interface Pillion {
   /** the hip: height, aft */ hip: [number, number];
   /** half span, height and aft of the soles */ foot: [number, number, number];
+  /** radians further forward than usual */ lean?: number;
 }
 /** Behind the rider, squeezed on. The scooter carries lunch there, so on that one they crouch on the footboard in front, as a dog does. */
 const PILLION: Record<Bike, Pillion> = {
   puddle: { hip: [1.02, .50], foot: [.205, .50, .43] }, billycan: { hip: [.955, .565], foot: [.205, .43, .47] }, conker: { hip: [.91, .55], foot: [.19, .405, .44] }, mousetrap: { hip: [1.06, .53], foot: [.2, .53, .46] },
+  lighthouse: { hip: [1.075, .645], foot: [.17, .57, .5] },
+  elbows: { hip: [.97, .60], foot: [.16, .47, .44] },
+  carryon: { hip: [1.0, .83], foot: [.17, .53, .5] },
+  organetto: { hip: [.945, .60], foot: [.16, .455, .44] },
+  teaspoon: { hip: [.83, .875], foot: [.128, .34, .63], lean: .62 },
   margherita: { hip: [.40, -.10], foot: [.065, .245, -.31] },
 };
 
 export function act(id: CarId): Act {
-  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs } = SEAT[bike];
+  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs, tuck = 0 } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
@@ -193,8 +205,8 @@ export function act(id: CarId): Act {
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
       fall = (state?.[1] ?? 0) % 1;
       axis(bar.q, 0, cos(rake), sin(rake), steer); set(bar.at, 0, r, -half);
-      steered(headlamp.at, 0, lamp[0], lamp[1]);
-      headlamp.turn = steer * cos(rake);
+      if (still) set(headlamp.at, 0, lamp[0], lamp[1]); else steered(headlamp.at, 0, lamp[0], lamp[1]);
+      headlamp.turn = still ? 0 : steer * cos(rake);
       set(slider.at, 0, r + travel, -half + travel * shaft);
       copy(front.at, slider.at);
       axis(front.q, 1, 0, 0, -f.spin); mul(front.q, bar.q, front.q);
@@ -210,7 +222,8 @@ export function act(id: CarId): Act {
       if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang, up);
       else { rider.seated(.054 * hang, hip[0], hip[1]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
       rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
-      rider.nod = -.067 + .24 * up; rider.look = lean * .44;
+      if (tuck) rider.lean += tuck * (1 - standing) * (1 - wave);
+      rider.nod = -.067 + .24 * up - (tuck ? .62 * tuck * (1 - standing) : 0); rider.look = lean * .44;
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;
       const dab = dirt ? smoothstep(.25, .58, Math.abs(lean)) * (1 - smoothstep(11, 19, speed)) * (1 - standing) : 0;
       for (let s = -1; s <= 1; s += 2) {
@@ -240,6 +253,7 @@ export function act(id: CarId): Act {
           mate.hand(s, hand[0], hand[1], hand[2]).elbow(s, .75 * s, -.5, .35);
           mate.foot(s, s * (seat.foot[0] + .12 * up + .06 * hop), seat.foot[1] + .1 * up + .05 * hop, seat.foot[2] + .12 * up).knee(s, .5 * s, .4, -1);
         }
+        if (seat.lean) { mate.lean += seat.lean; mate.nod -= .6 * seat.lean; }
         if (fly) {
           // The rider flies by the bars, and the co-driver by the rider's boots.
           mate.trailing(fly, rider);
@@ -269,7 +283,7 @@ export function act(id: CarId): Act {
       else if (name === 'needle_rpm' || name === 'needle_speed') {
         const fraction = name === 'needle_rpm' ? rpm / dials[0] : speed * 3.6 / dials[1];
         axis(tmp.q, 0, sin(.77), cos(.77), 2.27 - 4.54 * saturate(fraction));
-        mul(tmp.q, bar.q, tmp.q); steered(tmp.at, at[0], at[1], at[2]); part = tmp;
+        if (still) copy(tmp.at, at); else { mul(tmp.q, bar.q, tmp.q); steered(tmp.at, at[0], at[1], at[2]); } part = tmp;
       } else {
         if (!parked) return name === 'stand' ? null : undefined;
         rotate(loose.at, stand.q, at[0], at[1], at[2]); mul(loose.q, stand.q, turn); return loose;

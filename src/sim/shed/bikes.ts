@@ -219,6 +219,52 @@ export const mousetrap: Machine = {
     steering: { ...both.steering, rate: 3.5 },
   },
 };
+/** A works twin for the desert: tall, heavy at the top, calm over holes that stop the others. */
+export const lighthouse: Machine = {
+  antics: tuning => rider(tuning, { bank: .79, mercy: 1.15, keep: .6 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 315, front: .47, cg: .66, belly: .3, yawInertia: 120, pitchInertia: 149, rollInertia: 49, spring: 8820, compression: 714, rebound: 1078, droop: .095, bump: .185, bumpRate: 46000, drag: .35 },
+    drive: { ...both.drive, idle: 1300, launch: 3900, resume: 7800, shiftUp: 7550, shiftDown: 4300, shiftTime: .12, speeds: [15, 70, 104, 138, 170, 200], torque: [34, 45, 55, 66, 74, 78, 78, 75, 62, 30],
+      revRise: 19000, revFall: 14500, engineBrake: 20, blip: 6200, inertia: .95, brake: 4300, frontBias: .72, handbrake: 1800 },
+    steering: { ...both.steering, lock: .48, rate: 2.9 },
+  },
+};
+/** A flat twin: low weight in spite of its size, even and patient. The cylinders set down first in a deep lean. */
+export const elbows: Machine = {
+  antics: tuning => rider(tuning, { bank: .75, mercy: 1.2 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 280, front: .47, cg: .56, belly: .19, yawInertia: 93, pitchInertia: 115, rollInertia: 31, spring: 11000, compression: 760, rebound: 1140, droop: .063, bump: .122, bumpRate: 43000, drag: .37 },
+    drive: { ...both.drive, idle: 950, launch: 3200, resume: 6950, shiftUp: 6650, shiftDown: 3400, shiftTime: .15, speeds: [14, 62, 95, 131, 163, 189], torque: [26, 36.7, 46, 52.5, 55.7, 57, 55.5, 47.7, 24],
+      revRise: 15000, revFall: 11500, engineBrake: 18, blip: 5000, inertia: .95, brake: 3500, frontBias: .7, handbrake: 1550 },
+    steering: { ...both.steering, lock: .48, rate: 3 },
+  },
+};
+/** Everything a race bike has, only twice as heavy. It leans to fifty degrees and drinks its brakes. */
+export const carryon: Machine = {
+  antics: tuning => rider(tuning, { bank: .87, keep: .8 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 356, front: .5, cg: .58, belly: .165, yawInertia: 152, pitchInertia: 188, rollInertia: 43, spring: 20500, compression: 1160, rebound: 1740, droop: .046, bump: .085, bumpRate: 56000, peakLoad: 9200, drag: .27 },
+    drive: { ...both.drive, idle: 1200, launch: 3000, resume: 7000, shiftUp: 6750, shiftDown: 4300, shiftTime: .07, speeds: [14, 110, 150, 188, 224, 258, 290], torque: [102, 134, 165, 190, 210, 210, 193, 159, 80],
+      revRise: 17000, revFall: 12500, engineBrake: 52, blip: 5200, inertia: 1.7, brake: 5900, frontBias: .74, handbrake: 2000 },
+    tyres: { ...both.tyres, maxSpin: 290 },
+    steering: { ...both.steering, lock: .42, rate: 3.2 },
+  },
+};
+/** Smooth as a sewing machine and as wide as a wardrobe. It pulls hard in any gear, turns in slowly, then stays. */
+export const organetto: Machine = {
+  antics: tuning => rider(tuning, { bank: .70, mercy: 1.05 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 360, front: .47, cg: .55, belly: .17, yawInertia: 118, pitchInertia: 147, rollInertia: 39, spring: 22000, compression: 1200, rebound: 1800, droop: .043, bump: .078, bumpRate: 54000, peakLoad: 9000, drag: .31 },
+    drive: { ...both.drive, idle: 1000, launch: 3000, resume: 8500, shiftUp: 8150, shiftDown: 4200, shiftTime: .12, speeds: [14, 92, 137, 178, 214, 246], torque: [48, 68, 87, 102, 110, 115, 118, 115, 106, 50],
+      revRise: 19000, revFall: 13000, engineBrake: 25, blip: 5200, inertia: 1.5, brake: 4900, frontBias: .72, handbrake: 2100 },
+    steering: { ...both.steering, lock: .5, rate: 2.8 },
+  },
+};
+/** Sixty-four kilos. Below fourteen thousand turns there is nothing, above eighteen thousand there is nothing any more, and in between it needs a gear a second. */
+export const teaspoon: Machine = {
+  antics: tuning => rider(tuning, { bank: .79, mercy: 1.1 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 139, front: .5, cg: .44, belly: .19, yawInertia: 30, pitchInertia: 37, rollInertia: 9, spring: 9200, compression: 470, rebound: 710, droop: .032, bump: .06, bumpRate: 30000, peakLoad: 5200, drag: .092 },
+    drive: { ...both.drive, idle: 6500, launch: 16400, bite: .22, resume: 17700, shiftUp: 17500, shiftDown: 14500, shiftTime: .05, speeds: [6, 42, 50, 58, 66, 74, 83, 92, 101, 111, 121, 132, 145, 160, 177], torque: [1.2, 1.3, 1.4, 1.5, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.5, 3, 3.6, 4.7, 5.8, 6.8, 7.2, 5.6, 3],
+      revRise: 62000, revFall: 46000, engineBrake: .1, blip: 16800, inertia: .07, brake: 1750, frontBias: .7, handbrake: 700 },
+    steering: { ...both.steering, lock: .32, rate: 3.4 },
+  },
+};
 export const margherita: Machine = {
   antics: tuning => rider(tuning, { bank: .68, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },

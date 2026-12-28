@@ -86,7 +86,8 @@ const newest = (path: string): number => { const info = statSync(path); return i
 export function upToDate(home: string, dir: string, always = false): boolean {
   const page = join(dir, 'index.html'); if (!always && existsSync(page) && (dir !== join(home, 'dist/web') || ['src', 'assets', 'tools/build.ts'].every(p => newest(join(home, p)) <= statSync(page).mtimeMs))) return true;
   console.log('One moment, the game is being put together ...');
-  if (!Bun.spawnSync(['bun', join(home, 'tools/build.ts'), '--web'], { cwd: home, stdout: 'ignore', stderr: 'inherit' }).exitCode) return true; console.log('That did not work. The lines above say why.'); return false;
+  const code = Bun.spawnSync(['bun', join(home, 'tools/build.ts'), '--web'], { cwd: home, stdout: 'ignore', stderr: 'inherit' }).exitCode;
+  if (!code || code === 3 /* more than a hosted page may hold, which is no matter for a window or a server of one's own */) return true; console.log('That did not work. The lines above say why.'); return false;
 }
 
 if (import.meta.main) {

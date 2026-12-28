@@ -14,7 +14,7 @@ import { dt, fixture, gas } from '../sim/fixture';
 
 test('motorbikes count, everything else in the shed is for fun, and a ghost will always know its bike', () => {
   // The place in the list is written into every ghost. New ones go to the end.
-  expect(MOTORBIKES.slice(0, 6)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap']);
+  expect(MOTORBIKES.slice(0, 11)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon']);
   for (const id of ALL_CARS) expect([id, motorbike(id), forFun(id)]).toEqual([id, id in FRAME || id === 'sidekick', inShed(id) && !motorbike(id)]);
   expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback']);
 });

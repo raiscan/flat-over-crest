@@ -147,7 +147,7 @@ if (web) {
   add(put(join(W, 'index.html'), swap(page, '<script src="./data.js"></script>\n<script src="./app.js"></script>'))); add(put(join(W, 'data.js'), `globalThis.__PRINTS__=${js(prints)};${data}`)); add(put(join(W, 'app.js'), app)); add(put(join(W, 'opening.js'), opening)); add(put(join(W, 'CREDITS.txt'), credits));
   for (const [f, t] of [...Object.entries(texts), ...Object.entries(books)]) add(put(join(W, 'assets', f), t));
   for (const f of files) add(put(join(W, 'assets', f), read(f)));
-  console.log(`dist/web: ${count} files, ${mb(size)}; app.js ${mb(app.length)}, data.js ${mb(data.length)}`); if (count > MOST || size > WHOLE) { console.error(`too much for a hosted page: ${count} files, at most ${MOST}; ${size} bytes, at most ${WHOLE}`); process.exitCode = 1; }
+  console.log(`dist/web: ${count} files, ${mb(size)}; app.js ${mb(app.length)}, data.js ${mb(data.length)}`); if (count > MOST || size > WHOLE) { console.error(`too much for a hosted page: ${count} files, at most ${MOST}; ${size} bytes, at most ${WHOLE}`); process.exitCode = 3; /* everything is written and works, only not on a hosted page: tools/lan.ts knows this number */ }
 }
 if (offline) {
   const O = join(D, 'offline', 'Flat Over Crest'); rmSync(join(D, 'offline'), { recursive: true, force: true }); let size = 0, count = 0; const add = (n: number) => { size += n; count++; };
