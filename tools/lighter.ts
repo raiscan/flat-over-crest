@@ -66,11 +66,20 @@ export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [num
       N += n; M += m; MM += mm; off += d; lost.push(Math.sqrt(d / n) / Math.max(3, Math.sqrt(Math.max(0, mm / n - (m / n) ** 2)))); }
     const strong = Math.sqrt(Math.max(0, MM / N - (M / N) ** 2)); return Math.sqrt(off / N) <= 0.28 * Math.max(3, strong) && (strong < 3 || is >= was * 0.94 ** 2) && lost.sort((a, b) => a - b)[Math.floor(lost.length * 0.95)] <= tiles; });
 }
-/** The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go. */
-export function alike(was: Uint8Array, is: Uint8Array, W: number): boolean {
+/**
+ * The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go.
+ * `tint` = how many shades the colour of small squares may stray, brightness apart: on grey tar a greenish spot shows sooner than a missing grain.
+ */
+export function alike(was: Uint8Array, is: Uint8Array, W: number, tint = Infinity): boolean {
   const light = (p: Uint8Array, i: number) => p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11, row = W * 4; let off = 0, grain = 0, n = 0;
   for (let y = row; y < was.length - row; y += row * 2) for (let i = y, end = y + row - 8; i < end; i += 8) { if (was[i + 3] < 8) continue; const a = light(was, i); n++; off += (a - light(is, i)) ** 2; grain += ((a - light(was, i + 4)) ** 2 + (a - light(was, i + row)) ** 2) / 2; }
-  return !n || Math.sqrt(off / n) <= 0.3 * Math.max(3, Math.sqrt(grain / n));
+  if (n && Math.sqrt(off / n) > 0.3 * Math.max(3, Math.sqrt(grain / n))) return false; if (tint === Infinity) return true;
+  const S = 8, H = was.length / row; let stray = 0, squares = 0;
+  for (let ty = 0; ty + S <= H; ty += S) for (let tx = 0; tx + S <= W; tx += S) {
+    let r = 0, g = 0, b = 0, m = 0; for (let y = ty; y < ty + S; y++) for (let i = y * row + tx * 4, end = i + S * 4; i < end; i += 4) { if (was[i + 3] < 8) continue; m++; r += is[i] - was[i]; g += is[i + 1] - was[i + 1]; b += is[i + 2] - was[i + 2]; }
+    if (!m) continue; const l = r * 0.3 + g * 0.59 + b * 0.11; squares++; stray += (((b - l) * 0.56) ** 2 + ((r - l) * 0.71) ** 2) / m ** 2;
+  }
+  return !squares || Math.sqrt(stray / squares) <= tint;
 }
 /** is more than a tenth of what one sees only partly there (red, green, blue, opacity)? With fewer steps worn paint would look like a map with contour lines */
 export function fades(p: Uint8Array): boolean { let some = 0, part = 0; for (let i = 3; i < p.length; i += 4) if (p[i]) { some++; if (p[i] > 11 && p[i] < 244) part++; } return part > some / 10; }
@@ -132,9 +141,10 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
   // WebP takes from rough spots what it gives to smooth ones: with half as much of that as usual (`even`) the smooth ones hardly change, and all together gets a little lighter.
   // A leaf is cut out where its opacity falls below a threshold that trembles by more than a sixteenth (`hole` in src/gfx/flora.ts), so sixteen steps are enough: made smaller it would have 256, and its outline would weigh more than its colour
   if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$|^props\/\w+\.webp$/.test(f)) jobs.push(async () => {
-    const b = read(f); if (b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, small = await once(['grain', most(f), steps], [b], async () => {
+    // leaves and fur are dappled, so only roads, stones and walls are watched for a wrong tint; and as every packing costs them a little, they stay as they came unless that saves a fifth
+    const b = read(f); if (b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, dappled = /^(plants|animals)\//.test(f), small = await once(['grain', most(f), steps, dappled], [b], async () => {
       const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...even, ...how, '-define', 'webp:exact=true', '-define', `webp:alpha-quality=${steps}`, '-define', 'webp:alpha-filtering=2', 'webp:-'), b);
-      const w = await at(await lowest(50, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
+      const w = await at(await lowest(50, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W, dappled ? Infinity : 1.4))); return w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
   // The photographs in the menus: nobody drives up to them. Dust and northern lights are smooth, so here WebP may blur the seams between its squares, which would take the grain off a road

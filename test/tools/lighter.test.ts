@@ -51,6 +51,8 @@ test('the lowest quality that is good enough is found in a handful of tries; whe
 test('colours may lose a little beside their grain, and what is transparent does not count', () => {
   const W = 32, r = (() => { let s = 5; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; })(), was = Uint8Array.from({ length: W * W * 4 }, (_, i) => i % 4 === 3 ? 255 : 128 + r() * 120), off = (by: number) => was.map((x, i) => i % 4 === 3 ? x : x + (r() > 0 ? by : -by));
   expect(alike(was, was, W)).toBe(true); expect(alike(was, off(6), W)).toBe(true); expect(alike(was, off(40), W)).toBe(false); const clear = was.map((x, i) => i % 4 === 3 ? 0 : x); expect(alike(clear, off(40), W)).toBe(true);
+  // a little too blue all over: the brightness hardly tells, the tint does; brighter all over is no tint, and neither is noise
+  const blue = was.map((x, i) => i % 4 === 2 ? x + 5 : x), bright = was.map((x, i) => i % 4 === 3 ? x : x + 5); expect(alike(was, blue, W)).toBe(true); expect(alike(was, blue, W, 1.4)).toBe(false); expect(alike(was, bright, W, 1.4)).toBe(true); expect(alike(was, off(6), W, 1.4)).toBe(true); expect(alike(clear, blue, W, 1.4)).toBe(true);
 });
 
 test('only pictures of numbers are laid out, and a ground takes its second one along; a WebP stays as it is, it may have more in it than bumps', () => {
