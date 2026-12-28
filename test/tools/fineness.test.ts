@@ -45,12 +45,12 @@ const read = (f: string) => new Uint8Array(readFileSync(join(A, f))), size = (f:
 test('pictures finer than anybody can see get as few points as that takes; those of trunks, cliffs and tall trees stay', () => {
   const m = needed(all, read, size); expect(m.size).toBeGreaterThan(20);
   for (const [f, n] of m) expect(`${f} ${n % 64 === 0 && n >= 128 && n < Math.max(...size(f))}`).toBe(`${f} true`);
-  expect(m.get('plants/tex/heather_nrm.jpg')).toBe(448); for (const f of ['plants/tex/pine_col.webp', 'plants/tex/scots_bark_nrm.jpg', 'rocks/tex/rock_face_01_nrm.jpg', 'rocks/tex/rock_face_01_col.webp']) expect(m.has(f)).toBe(false);
+  expect(m.get('plants/tex/heather_nrm.jpg')).toBe(768); expect(m.get('plants/tex/birch_bark_nrm.jpg')).toBe(704); for (const f of ['plants/tex/pine_col.webp', 'plants/tex/scots_bark_nrm.jpg', 'rocks/tex/rock_face_01_nrm.jpg', 'rocks/tex/rock_face_01_col.webp']) expect(m.has(f)).toBe(false);
 });
 
-test('the larger a plant or stone stands beside a road, the more points it gets', () => {
+test('the larger a plant or stone stands beside a road, the more points it gets, and what is low gets more than what is tall', () => {
   const large = grown(); expect(large.get('heather')).toBeCloseTo(1.65); expect(large.get('boulder_a')).toBeCloseTo(2.125); // a place says 1.5 and 1.7; scatter.ts lets some of them grow by a tenth and a quarter
-  const at = (by: number) => needed(all, read, size, {}, new Map([['heather', by]])).get('plants/tex/heather_nrm.jpg')!; expect(at(2)).toBeGreaterThan(at(1) * 1.6); expect(at(2)).toBeLessThanOrEqual(at(1) * 2);
+  const at = (by: number) => needed(all, read, size, {}, new Map([['heather', by]])).get('plants/tex/heather_nrm.jpg')!; expect(at(1.5)).toBeGreaterThan(at(1) * 1.4); expect(at(1.5)).toBeLessThanOrEqual(at(1) * 1.5 + 64); expect(at(1.7)).toBeGreaterThan(at(2)); // twice its size it is taller than a metre
   // what somebody puts down by hand may be larger than in any wood
   expect(grown(['wall_a', 'thrift_01', 'kopje_01']).get('wall_a')).toBe(1.3); expect(large.get('thrift_01')).toBe(1.8); expect(grown(['kopje_01']).has('kopje_01')).toBe(false);
 });
@@ -65,5 +65,5 @@ test('only a sky that nobody ever sees without strong northern lights comes smal
 test('whoever wears a picture largest decides, also under another name', () => {
   const table = JSON.parse(new TextDecoder().decode(read('plants/plants.json'))), of = (n: string) => table.variants.find((v: { name: string }) => v.name === n), bush = of('heather'), tree = of('scots_pine_01'), twin = 'plants/tex/twin_nrm.jpg';
   const two = (materials: unknown) => new TextEncoder().encode(JSON.stringify({ variants: [bush, { ...tree, materials }] })), files = ['plants/plants.json', 'plants/' + bush.file, 'plants/' + tree.file, 'plants/' + bush.materials.leaf.normal], ask = (materials: unknown, same: Record<string, string> = {}) => needed([...files, ...Object.keys(same)], f => f === 'plants/plants.json' ? two(materials) : read(f), size, same).get('plants/' + bush.materials.leaf.normal);
-  expect(ask({})).toBe(448); expect(ask({ leaf: { normal: bush.materials.leaf.normal } })).toBeUndefined(); expect(ask({ leaf: { normal: 'tex/twin_nrm.jpg' } }, { [twin]: 'plants/' + bush.materials.leaf.normal })).toBeUndefined();
+  expect(ask({})).toBe(768); expect(ask({ leaf: { normal: bush.materials.leaf.normal } })).toBeUndefined(); expect(ask({ leaf: { normal: 'tex/twin_nrm.jpg' } }, { [twin]: 'plants/' + bush.materials.leaf.normal })).toBeUndefined();
 });

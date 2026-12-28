@@ -5,9 +5,9 @@ import type { CloudShade } from './sea/clouds.ts';
 export const GROUND_POINTS = 1024;
 /**
  * But not these: they lie right under the wheels, and with so few points photographs of a 4K screen would lose a twentieth to a quarter of their finest detail, most of it from the bumper. With as many as
- * stand here they lose nothing, or no more than a twentieth from the bumper and half of that from the seat. The first four are wide and have a fine, even grain; between stones it shows less.
+ * stand here they lose nothing, or no more than a fiftieth from the bumper and less from the seat. The last two are wet and black gravel: between their stones it shows less.
  */
-const FINER: Readonly<Record<string, number>> = { snow_packed: 2048, track_ochre: 2048, coast_tarmac: 2048, dirt_red: 2048, gravel_wet_grey: 1536, gravel_pale: 1536, gravel_loose: 1536, gravel_black: 1536 };
+const FINER: Readonly<Record<string, number>> = { snow_packed: 2048, track_ochre: 2048, coast_tarmac: 2048, dirt_red: 2048, gravel_pale: 2048, gravel_loose: 2048, gravel_wet_grey: 1536, gravel_black: 1536 };
 /** how many points along its side this ground may have */
 export const pointsOf = (name: string): number => FINER[name] ?? GROUND_POINTS;
 /** does a wheel run on this layer of a place? The first three are its road; others say so themselves */

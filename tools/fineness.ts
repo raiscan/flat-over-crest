@@ -10,6 +10,8 @@ import { SPECIES, type Species } from '../src/stage/species.ts';
 
 /** so many millimetres one point may cover: as much as a point of a 4K screen does from 3.7 m away */
 export const SHARP = 2;
+/** and so many on a plant or stone no taller than a metre. Those stand right at the edge of the road, and somebody who stops beside the heather sees every flower */
+export const LOW = 1.2;
 
 /** beside a road one point of the ground may cover so many millimetres: as many as on the coarsest road */
 export const BESIDE = 4;
@@ -53,10 +55,11 @@ export function needed(all: string[], read: (f: string) => Uint8Array, sizeOf: (
   const rocks = has.has('rocks/rocks.json') ? table('rocks/rocks.json') as Record<string, { file?: string; textures: Record<string, string> }> : {}, size = large ?? grown(Object.keys(rocks));
   const model = (f: string) => { const b = read(f); return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); };
   const wear = (parts: Part[], pictures: string[], larger = 1) => { const share = onAMetre(parts) / larger ** 2; if (share) for (const g of pictures) if (has.has(g)) { const f = same[g] ?? g; shares.set(f, Math.min(share, shares.get(f) ?? Infinity)); } };
+  /** how many times as fine as its model: as large as it stands there, and finer still where it is low */ const close = (parts: Part[], large = 1) => { let top = 0; for (const { position: p } of parts) for (let i = 1; i < p.length; i += 3) top = Math.max(top, p[i]); return top * large > 1 ? large : large * SHARP / LOW; };
   if (has.has('plants/plants.json')) for (const v of table('plants/plants.json').variants as { name: string; file: string; materials: Record<string, Record<string, string>> }[]) if (has.has('plants/' + v.file)) {
-    const near = model('plants/' + v.file).find(n => n.name === 'lod0')?.parts ?? []; for (const [name, pictures] of Object.entries(v.materials)) wear(near.filter(p => (p.material === 'leaf') === (name === 'leaf')), Object.values(pictures).map(f => 'plants/' + f), size.get(v.name));
+    const near = model('plants/' + v.file).find(n => n.name === 'lod0')?.parts ?? [], as = close(near, size.get(v.name)); for (const [name, pictures] of Object.entries(v.materials)) wear(near.filter(p => (p.material === 'leaf') === (name === 'leaf')), Object.values(pictures).map(f => 'plants/' + f), as);
   }
-  for (const [kind, r] of Object.entries(rocks)) if (r.file && has.has('rocks/' + r.file)) { const nodes = model('rocks/' + r.file); wear((nodes.find(n => n.name === 'lod0') ? nodes.filter(n => n.name === 'lod0') : nodes).flatMap(n => n.parts), Object.values(r.textures).map(f => 'rocks/' + f), size.get(kind)); }
+  for (const [kind, r] of Object.entries(rocks)) if (r.file && has.has('rocks/' + r.file)) { const nodes = model('rocks/' + r.file), near = (nodes.find(n => n.name === 'lod0') ? nodes.filter(n => n.name === 'lod0') : nodes).flatMap(n => n.parts); wear(near, Object.values(r.textures).map(f => 'rocks/' + f), close(near, size.get(kind))); }
   for (const f of all) if (/^animals\/.*\.glb$/.test(f)) wear(model(f).flatMap(n => n.parts), ['_col.webp', '_nrm.jpg', '_mat.jpg'].map(e => f.replace(/\.glb$/, e)));
   const out = new Map<string, number>(); for (const [f, share] of shares) { const [w, h] = sizeOf(f), long = Math.max(w, h), fit = Math.max(128, Math.ceil(long / (SHARP / 1000 * Math.sqrt(share * w * h)) / 64) * 64); if (fit < long) out.set(f, fit); } return out;
 }
