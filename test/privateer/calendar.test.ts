@@ -53,7 +53,7 @@ describe('a rallycross meeting', () => {
     p.drive(); const end = p.finish({ ...run, time: 210, table: table(158).map(r => ({ ...r, time: r.time + 52 })) }, nothing)!; expect(end.rally).toMatchObject({ place: 1, over: true, prize: prizes[0]!, signatures: 0 }); expect(end.rally!.rows).toHaveLength(5); expect(p.week).toBe(week + 1); expect(p.marks[road.id]!.time).toBe(210); expect(p.news).toContain('rallycross won by');
   });
   test('whoever is not ready in time starts from the last row, and loses no seconds', () => {
-    const { p } = career(); until(p, 'cross', 'l'); p.enter('cross', 'l'); p.drive(); p.finish({ ...run, time: 100 }, nothing); expect(p.grid).toBe(1); p.event!.service!.spent = 99; expect(p.late).toBeGreaterThan(0); expect(p.grid).toBe(5); const r = p.finish({ ...run, time: 210 }, nothing)!; expect(r.late).toBe(0); expect(r.rally!.rows.find(x => x.who < 0)!.time).toBe(210);
+    const { p } = career(); until(p, 'cross', 'l'); p.enter('cross', 'l'); p.drive(); p.finish({ ...run, time: 35 }, nothing); expect(p.grid).toBe(1); p.event!.service!.spent = 99; expect(p.late).toBeGreaterThan(0); expect(p.grid).toBe(5); const r = p.finish({ ...run, time: 210 }, nothing)!; expect(r.late).toBe(0); expect(r.rally!.rows.find(x => x.who < 0)!.time).toBe(210);
   });
   test('no licence is asked for, but the scrutineer looks', () => { const { p } = career(7, 3); until(p, 'cross', 'l'); expect(p.bar('cross', 'l')).toBeNull(); p.motors[0]!.parts = {}; expect(checks(CLASSES[2]!, p.motor!).some(c => !c.ok)).toBe(true); expect(p.bar('cross', 'l')).toBe('scrutineer'); });
   test('four different people, quicker from class to class, and never quicker than the car can go', () => {

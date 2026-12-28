@@ -36,8 +36,8 @@ export class CalendarPage extends Offers {
     }
     if (!book.event && book.request && on === book.due(book.request)) rows.push({ id: 'usual', k: 'Back to the usual rallies', ok: () => { book.askFor(); this.turn(on); } });
     if (w.cross) {
-      const { cls, road, entry } = w.cross, prizes = pay(w.cross.prizes, w.clash); rows.push({ id: 'cross', k: `${road.name} rallycross`, note: `${cls.name} class. A heat and a final`, v: this.price(prizes[0]!, entry), cls: on ? 'mild' : '',
-        card: () => ({ body: [title(`${road.name} rallycross`), programme(book, cls, w.week), say(`${cls.name} class, ${distance(road.length, units)} a lap. Three laps for your place on the grid, four for the money. Take the joker, the long way round, once in each race.`), h('p', 'want', 'Whatever you lean on is on your bill'), ...this.terms(cls, [this.prizes(prizes)])], buttons: this.way('cross', 'l') }) });
+      const { cls, road, entry } = w.cross, prizes = pay(w.cross.prizes, w.clash); rows.push({ id: 'cross', k: `${road.name} rallycross`, note: `${cls.name} class. Qualifying and a final`, v: this.price(prizes[0]!, entry), cls: on ? 'mild' : '',
+        card: () => ({ body: [title(`${road.name} rallycross`), programme(book, cls, w.week), say(`${cls.name} class, ${distance(road.length, units)} a lap. One lap for your place on the grid, with the joker closed. Then four for the money: take the joker, the long way round, once.`), h('p', 'want', 'Whatever you lean on is on your bill'), ...this.terms(cls, [this.prizes(prizes)])], buttons: this.way('cross', 'l') }) });
     }
     if (on) rows.push({ id: 'sprint', k: 'A sprint', cls: 'mild', note: w.sprint.road.name, card: () => ({ body: [title(w.sprint.road.name + ' sprint', WHEN[on]), say('The club may still lend the start flag to another village.'), this.roads([w.sprint.road]), this.prizes(w.sprint.prizes)], buttons: this.way('sprint', 'l') }) });
     else {

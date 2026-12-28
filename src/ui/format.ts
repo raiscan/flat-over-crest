@@ -83,6 +83,8 @@ export const PLACE_COUNTRY = everywhere<string>({
   glen: 'Scottish forest', jarvi: 'Finnish lakeland', fjell: 'Northern snow', col: 'Alpine pass', terra: 'Red earth',
 }, f => f.country);
 
+/** what a heat calls itself, on the way in and on the page after it */
+export const QUALIFYING = 'Qualifying: one lap';
 /** the place a stage lies in, to go with its name: the first stage of a place is called like the place itself */
 export const whereabouts = (spec: StageSpec): string => (spec.name === PLACE_NAME[spec.place] ? PLACE_COUNTRY : PLACE_NAME)[spec.place];
 

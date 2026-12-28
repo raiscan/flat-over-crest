@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { CIRCUITS, Hit, Surface, type CarId, type Ground, type StageData } from '../../src/contracts.ts';
+import { CIRCUITS, Hit, Surface, type CarId, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
 import { GRID } from '../../src/game/field.ts';
-import { FORGOTTEN, Laps } from '../../src/game/laps.ts';
+import { FORGOTTEN, fork, Laps } from '../../src/game/laps.ts';
+import { Rescue, offLimits } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
-import { sharpest } from '../../src/stage/circuit.ts';
+import { heatOf, isShut, sharpest } from '../../src/stage/circuit.ts';
 import { TRACKS, createGround, generateStage } from '../../src/stage/index.ts';
 import { LATER, type Later } from '../../src/stage/places.ts';
 
@@ -79,6 +80,41 @@ for (const spec of TRACKS) describe(spec.name, () => {
     const v = createVehicle(stage, ground, 'vesper'), c = v.state, rules = new Laps(stage), in_: number[] = []; let t = 0; v.setAids(LEVELS.full); v.setAutoGears(true); v.place(1, 0);
     while (c.s < stage.road.length && t < 400) { v.turnOff(rules.due(c)); v.step(1 / 240, { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); t += 1 / 240; if (rules.step(c) === 'joker') in_.push(rules.lap); }
     expect(t).toBeLessThan(snow ? 340 : 300); expect(in_).toEqual([2]); expect(rules.penalty).toBe(0);
+  }, 60000);
+
+  // ---- the heat: one lap, and nobody may go the longer way
+  /** the gaps in the rows of barriers, for somebody who drives along the longer way at this end: metres from its middle where one would get through without touching any */
+  const gaps = (end: 'in' | 'out') => {
+    const { segments: w } = stage.shut!, j = stage.joker!, out: number[] = [];
+    for (let d = -lane - 0.3; d <= lane + 0.3; d += 0.3) { let hit = false; for (let q = end === 'in' ? from + 4 : to - 4; !hit && (end === 'in' ? q < from + ease + 8 : q > to - ease - 8); q += end === 'in' ? 0.5 : -0.5) { const i = Math.round(q) + UP, x = j.x[i]! + Math.cos(j.psi[i]!) * d, z = j.z[i]! - Math.sin(j.psi[i]!) * d; for (let k = 0; k < w.length && !hit; k += 7) { const ax = w[k]!, az = w[k + 1]!, dx = w[k + 2]! - ax, dz = w[k + 3]! - az, u = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); hit = Math.hypot(ax + dx * u - x, az + dz * u - z) < 0.9 + w[k + 4]!; } } if (!hit) out.push(d); } return out;
+  };
+  test('in a heat the longer way is shut at both ends, and every board that speaks of it is crossed out; a final knows nothing of it', () => {
+    const heat = heatOf(stage), { shut } = stage; expect(isShut(stage)).toBe(false); expect(isShut(heat)).toBe(true); expect(heat.road.length).toBe(L); expect(heat.whole).toBe(stage.road.length); expect(heat.splits).toEqual([]); expect(heat.joker).toBeUndefined(); expect(heat.crossing).toBeUndefined(); expect(fork(heat)).toBeNull();
+    expect(gaps('in')).toEqual([]); expect(gaps('out')).toEqual([]); expect(shut!.props.filter(p => p.type === 'tape').length).toBe(stage.crossing ? 4 : 2); expect(shut!.props.filter(p => /^block/.test(p.type)).length).toBeGreaterThan(11);
+    const boards = stage.props.filter(p => /^(joker_.|crossing)$/.test(p.type)), crosses = shut!.props.filter(p => p.type === 'shut'); expect(crosses.map(p => [p.x, p.y, p.z, p.yaw])).toEqual(boards.map(p => [p.x, p.y, p.z, p.yaw])); expect(boards.length).toBeGreaterThan(1);
+    expect(stage.props.some(p => /^(shut|block)/.test(p.type))).toBe(false); for (let i = 6; i < stage.colliders.segments.length; i += 7) expect(stage.colliders.segments[i]).not.toBe(Hit.Block); expect(heat.colliders.segments.length - stage.colliders.segments.length).toBe(shut!.segments.length); expect(heat.colliders.circles).toBe(stage.colliders.circles);
+    for (let i = 0; i < shut!.segments.length; i += 7) for (const q of [0, 1]) { let d = 1e9; for (let s = UP; s < UP + L; s++) d = Math.min(d, Math.hypot(stage.road.x[s]! - shut!.segments[i + q * 2]!, stage.road.z[s]! - shut!.segments[i + q * 2 + 1]!) - Math.max(stage.road.halfL[s]!, stage.road.halfR[s]!)); expect(d).toBeGreaterThan(1); } // whoever stays on the road touches none of it
+  });
+
+  test('a heat is one lap: nobody pays for a joker, no help wants to turn off, and the computer stays on the road and touches nothing', () => {
+    const heat = heatOf(stage); for (const help of [false, true]) {
+      const v = createVehicle(heat, ground, 'vesper'), c = v.state, bot = createBot(heat, 0.92), rules = new Laps(heat), events: SimEvent[] = [], go: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }; let t = 0, wide = 0, due = false, news = 0; if (help) v.setAids(LEVELS.full); v.setAutoGears(true); v.place(1, 0);
+      while (c.s < heat.road.length && t < 120) { due ||= rules.due(c); v.turnOff(rules.due(c)); v.step(1 / 240, help ? go : bot.control(c, 1 / 240), events); t += 1 / 240; wide = Math.max(wide, Math.abs(c.d)); if (rules.step(c)) news++; expect(c.joker).toBeFalsy(); }
+      expect(c.s).toBeGreaterThanOrEqual(L); expect(t).toBeLessThan(snow ? 86 : 76); expect(wide).toBeLessThan(4); expect([rules.of, rules.lap, rules.jokers, rules.penalty, due, news]).toEqual([1, 1, 0, 0, false, 0]); expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Block)).toHaveLength(0);
+    }
+  }, 60000);
+
+  test('whoever drives into the barriers gets through them, slower, is fetched back onto the road before long, and never sticks', () => {
+    const heat = heatOf(stage), line = createBot({ ...stage, road: stage.joker! }, 0.92, 'vesper'); for (const slow of [false, true]) {
+      const v = createVehicle(heat, ground, 'vesper'), c = v.state, events: SimEvent[] = [], rescue = new Rescue(), still: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, own = { ...c }; v.setAutoGears(true); v.place(from - 30, 0, true, slow ? 0 : 14); let t = 0, fetched = 0, met = 0, before = 0;
+      for (; t < 40 && !fetched; t += 1 / 120) { // along the longer way, as if it were open: where that is from here it has to be told, for in a heat nobody else knows
+        const j = stage.joker!; let i = Math.round(c.s) + UP, d = 1e9; for (let q = from + UP - 40; q < to + UP; q++) { const e = (j.x[q]! - c.pos[0]) ** 2 + (j.z[q]! - c.pos[2]) ** 2; if (e < d) { d = e; i = q; } } const dx = c.pos[0] - j.x[i]!, dz = c.pos[2] - j.z[i]!, psi = j.psi[i]!; Object.assign(own, c, { s: i - UP - (dx * Math.sin(psi) + dz * Math.cos(psi)), d: dx * Math.cos(psi) - dz * Math.sin(psi), joker: true });
+        const k = line.control(own, 1 / 120); if (slow && c.speed > 3) { k.throttle = 0; k.brake = 0.2; } events.length = 0; before = c.speed; v.step(1 / 120, k, events); if (events.some(e => e.type === 'impact' && e.kind === Hit.Block) && !met) { met = t || 1; expect(c.speed).toBeLessThan(before); }
+        if (rescue.step(c, k, heat.road, ground, 1 / 120, offLimits(heat, c)) !== 'no') { fetched = t; expect(offLimits(heat, c)).toBe(true); v.place(Math.max(from, c.s)); }
+      }
+      expect(met).toBeGreaterThan(0); expect(fetched).toBeGreaterThan(met); expect(fetched - met).toBeLessThan(slow ? 14 : 7); expect(Math.abs(c.d)).toBeLessThan(1); expect(offLimits(heat, c)).toBe(false); for (let i = 0; i < 60; i++) v.step(1 / 120, still, []); expect(Math.abs(c.d)).toBeLessThan(2);
+    }
+    const c = { s: (from + to) / 2, d: side * 14 }; expect(offLimits(stage, c)).toBe(false); expect(offLimits(heat, { ...c, s: from - 5 })).toBe(false); expect(offLimits(heat, { ...c, s: to + 5 })).toBe(false); if (!stage.crossing) expect(offLimits(heat, { ...c, d: -side * 14 })).toBe(false);
   }, 60000);
 
   if (spec.place === 'soggy') test('the longer way goes through the duck pond', () => { expect(ground.sample(stage.joker!.x[205 + UP]!, stage.joker!.z[205 + UP]!, hit).surface).toBe(Surface.Water); expect(stage.props.filter(p => p.type === 'duck').length).toBeGreaterThan(3); });
