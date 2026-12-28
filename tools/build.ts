@@ -15,7 +15,7 @@ import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts'
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
 import { calls } from './recordings.ts';
-import { arrange, wardrobe } from './books.ts';
+import { arrange, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
@@ -58,11 +58,10 @@ const woods = new Map<string, string>(); for (const [at, files] of Map.groupBy([
 for (const f of [...shapes.keys()].sort()) (packs[where[f] = woods.get(f) ?? packOf(f)] ??= {})[f] = shapes.get(f)!;
 // Things that are wanted together travel together. Keep the same grouping as the game grows:
 // a change to one car must not make the player fetch every other car again.
-const MOST = 512, WHOLE = 256 * 2 ** 20, TOUR = 4, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
+const MOST = 512, WHOLE = 256 * 2 ** 20, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const books: Record<string, Uint8Array> = {}, parts: Record<string, [number, number]> = {};
-const group = (place: string) => place === 'random' ? 'random' : String(1 + Math.floor(PLACES.indexOf(place as PlaceId) / TOUR));
 for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f))) {
-  const dir = f.slice(0, -'codriver.json'.length), bank = await calls(table(f), n => readFileSync(join(A, dir + n + '.mp3')), n => 'calls-' + group(n.split('-')[1]) + '.mp3');
+  const dir = f.slice(0, -'codriver.json'.length), bank = await calls(table(f), n => readFileSync(join(A, dir + n + '.mp3')), n => 'calls-' + tour(n.split('-')[1]) + '.mp3');
   if (!bank) { console.warn(dir + 'keeping original recordings (need ffmpeg and 16 kHz mono banks)'); continue; }
   // A new player needs only the first voice's list. Keep the rest in small groups.
   const who = CO_DRIVERS.findIndex(id => dir === 'audio/voices/' + id + '/');
@@ -98,7 +97,7 @@ const ride = (f: string): string | null => {
   if (commonBanks.some(n => f === 'audio/' + n + '.mp3')) return 'audio/road.txt';
   if (f.startsWith('audio/') && places(f)) return byPlace(f.slice(0, -4) + '-sounds', 'sounds-' + places(f));
   if (CIRCUITS.some(p => f === 'ui/stages/' + p + '-1.webp')) return 'ui/circuits.txt';
-  const same = family(f); if (same) return same; if (car) return car + (isFine(f) ? 'full.txt' : 'model.txt'); if (list) return list + '.txt'; if (call) return place ? `${who}calls-${group(place)}.txt` : `audio/voices/${call === 'hello.mp3' ? 'hello' : 'who'}.txt`; if (own) return beside;
+  const same = family(f); if (same) return same; if (car) return car + (isFine(f) ? 'full.txt' : 'model.txt'); if (list) return list + '.txt'; if (call) return place ? `${who}calls-${tour(place)}.txt` : `audio/voices/${call === 'hello.mp3' ? 'hello' : 'who'}.txt`; if (own) return beside;
   if (!SET.test(f) || !/^(ground|plants|rocks|animals|sky)\//.test(f)) return null; const set = f.replace(SET, ''), folder = set.split('/')[0];
   const used = places(folder === 'ground' ? set : set + '_col.webp');
   return used ? byPlace(set, used) : set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';

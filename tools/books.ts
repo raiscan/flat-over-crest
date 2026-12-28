@@ -1,4 +1,4 @@
-import { CO_DRIVERS } from '../src/contracts.ts';
+import { CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { makePack } from '../src/shared/letters.ts';
 
 /** A board already comes with Rory. Four more readers travel together with all their shapes and dyes. */
@@ -7,6 +7,10 @@ export const wardrobe = (f: string) => {
   if (i < 1) throw Error('Unknown suit ' + f);
   return 'onesies/' + Math.floor((i - 1) / 4) + '.txt';
 };
+
+/** The calls of four places travel in one recording. Every co-driver has a set of these and a hosted page
+ * holds 512 files, so a place after the twelfth joins the third recording instead of bringing fourteen more. */
+export const tour = (place: string) => place === 'random' ? 'random' : String(Math.min(3, 1 + Math.floor(PLACES.indexOf(place as PlaceId) / 4)));
 
 type Files = Record<string, string | Uint8Array>;
 const TOGETHER = 400e3;
