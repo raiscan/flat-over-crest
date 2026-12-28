@@ -23,6 +23,7 @@ export interface Land {
   reach: number;
   /** lowest ground near the stage: the valley floor */
   floor: number;
+  /** the height at any point, for a place that wants no squares near the road (`sheer: 'exact'`) */ exact?: (x: number, z: number) => number;
   /** where the land ends, for a stage by the sea. The grids know the hills only; `landHeight` cuts them off */
   coast: Coast | null;
 }
@@ -86,6 +87,10 @@ export function buildLand(spec: StageSpec): Land {
 
   // ---- the country round the stage, 16 m cells
   const reach = spec.length * (P.onward ?? 0.36) + 260, midHalf = Math.ceil((reach + 2700) / 256) * 256, mn = (midHalf * 2) / 16 + 1, mid = new Grid(mn, 16, -midHalf, -midHalf), base = new Float32Array(mn * mn);
+  if (own && later?.sheer === 'exact') { // nobody asks the squares here: they are only there to say how far the land near the road goes. No water runs, nothing is worn away
+    const start = (x: number, z: number) => shape.start(U(x, z), V(x, z)), half = Math.ceil((reach + 760) / 64) * 64, n = half / 32 + 1, near = new Grid(n, 64, -half, -half); let low = 1e9;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) low = Math.min(low, near.h[j * n + i] = start(-half + i * 64, -half + j * 64)); return { far: far!, mid: far!, near, wetness: new Float32Array(n * n), lakes: [], dirX: c, dirZ: s, reach, floor: low, coast, exact: start };
+  }
   const edge = (g: Grid, i: number, j: number, w: number) => smoothstep(3 * g.cell, w, Math.min(i, j, g.n - 1 - i, g.n - 1 - j) * g.cell);
   if (rivers) {
     far!.smoothBlock(mid.x0, mid.z0, 16, mn, mn, base);
@@ -159,5 +164,5 @@ let LOCH: ((x: number, z: number) => number) | null = null;
 export function landHeight(l: Land, x: number, z: number): number { const h = hillHeight(l, x, z); return l.coast ? l.coast.cut(x, z, h) : h; }
 /** the same without cliffs and beaches */
 export function hillHeight(l: Land, x: number, z: number): number {
-  return l.near.covers(x, z, 8) ? l.near.smooth(x, z) : l.mid.covers(x, z, 16) ? l.mid.smooth(x, z) : l.far.smooth(x, z);
+  return l.near.covers(x, z, 8) ? l.exact ? l.exact(x, z) : l.near.smooth(x, z) : l.mid.covers(x, z, 16) ? l.mid.smooth(x, z) : l.far.smooth(x, z);
 }

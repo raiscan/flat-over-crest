@@ -22,10 +22,11 @@ def edge_of_screen(D, x, level):
     return x, float(y.ravel()[i].mean()), float(z.ravel()[i].mean())
 
 
-def window_loops(D, out=.0165, step=.015, deep=.0205):
+FRAMES = (.015, .0075, .0065, .010)                                          # steps along a window, how deep its outer ring and the strip of lining lie, and how much wider the strip is. Two cars were built before these were settled, and keep theirs
+def window_loops(D, out=.0165, deep=.0205):
     """for every window three smooth rings of points: on the glass, 19 mm inside its outline; as far in as the headlining; and 9 mm outside the outline, on the headlining. The band between them hides the cut edges of rubber and paint from the driver.
     Then three rings more, for a strip of lining round it: thinning leaves gaps there, above all on narrow pillars. It lies 6 mm nearer to the driver, for a thinned lining cuts the corners of a round roof"""
-    import skin as K
+    import skin as K; step, d0, d1, more = getattr(D, 'FRAMES', FRAMES)
     P, T = K.net(D.F, *D.BOX, .014); k = (D.GLASS(*P[T].mean(1).T) < .03) & (P[T].mean(1)[:, 2] > getattr(D, 'BELT', .8)); P, T, _, inn = K.cut(P, T[k], np.zeros(k.sum(), int), lambda q: D.GLASS(*q.T) + out, D.F); T = T[inn]
     P = np.concatenate([P, P * (-1, 1, 1)]); T = np.concatenate([T, T[:, ::-1] + len(P) // 2]); _, first, inv = np.unique(np.round(P, 5) + 0., axis=0, return_index=True, return_inverse=True); P, T = P[first], inv.ravel()[T]
     E = np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]); _, inv, n = np.unique(np.sort(E, 1), axis=0, return_inverse=True, return_counts=True); E = E[n[inv.ravel()] == 1]; nxt = {}; [nxt.setdefault(a, []).append(b) for a, b in E.tolist()]; rings = []
@@ -45,13 +46,14 @@ def window_loops(D, out=.0165, step=.015, deep=.0205):
             return q
         w = even(w, 1); far = np.zeros(len(V)); go = np.ones(len(V), bool); last = g(V + t * w)
         for q in np.arange(.004, .037, .004): now = g(lay(V + t * (w + q), deep)); go &= now > last + .0002; last = now; far = np.where(go, q, far)      # at most as far as the middle between two windows
-        far = np.minimum(even(far[:, None], 2), far[:, None] + .004) + .010; rings.append((V - n * .005, V - n * d + t * .002, lay(V + t * w, deep + .0075), lay(V + t * (w - .012), deep + .0065), lay(V + t * (w + far * .5), deep + .0065), lay(V + t * (w + far), deep + .0065)))
+        far = np.minimum(even(far[:, None], 2), far[:, None] + .004) + more; rings.append((V - n * .005, V - n * d + t * .002, lay(V + t * w, deep + d0), lay(V + t * (w - .012), deep + d1), lay(V + t * (w + far * .5), deep + d1), lay(V + t * (w + far), deep + d1)))
     return rings
 
 
 FREE_EDGES = True                                                           # ../shell/body.py
 def four(**k): return {'%s_%s' % (n, t): v for n, v in k.items() for t in W4N}
-def nodes(*own, but=()): return [n for n in [*own, 'glass', 'lamps', 'lamps_glass', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4N], *['caliper_' + t for t in W4N], *['flap_' + t for t in W4N], 'wiper_L', 'wiper_R', 'underbody', 'crew_driver'] if n not in but]
+def nodes(*own, but=()): return [n for n in [*own, 'glass', 'lamps', 'lamps_glass', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', *['wheel_' + t for t in W4N], *['caliper_' + t for t in W4N], *['flap_' + t for t in W4N], 'wiper_L', 'wiper_R', 'underbody', 'crew_driver', 'seat_codriver', 'crew_codriver'] if n not in but]
+OWN = {'_lod1': dict(seat_codriver=520, crew_codriver=1400), '_lod2': dict(seat_codriver=150, crew_codriver=420)}      # triangles of their own (../car_p/build.py): the rest of the car stays as it is without them
 def shares(own1, own2):
     """which part of the triangles of the simpler models goes to which node"""
     return {'_lod1': dict(glass=2.0, lamps=5, lamps_glass=1.0, interior=9, steering_wheel=1.4, hands=.6, needle_rpm=.05, needle_speed=.05, wiper_L=.35, wiper_R=.35, underbody=5, crew_driver=4, **four(wheel=5.7, caliper=.4, flap=.2), **own1),
