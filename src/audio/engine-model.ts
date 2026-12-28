@@ -414,6 +414,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.52, intake: 0.7, jitter: 34, roughness: 0.16, loadMs: 22, spoolMs: 210, turbos: 4, mesh: 1.1, bass: 1.2,
     whistle: [310, 2050, 0.2, 420, 1300], valve: [8, 620, 1.25], howl: [96, 14, 0.6, 0.4], shrink: 0.1, edge: 0.6, rasp: 0.7, rattle: 4, twin: 0.017, level: 0.33,
   },
+  // A small six that is always busy, with the quick whistle of one turbo
+  leek: {
+    ...diesel, cylinders: 6, runners: [1.32, 1.58, 1.9, 1.36, 1.62, 1.86], transmission: [1.36, 1.02, 0.66, 1.3, 0.98, 0.7],
+    pulseMs: 9.6, pressureScale: 1.04, riseMs: 0.04, decayMs: 1.62, reboundMs: 3, pipeMs: 6.4, shellMs: 3.1, pipeReflect: 0.33,
+    collectorDamping: 0.57, intake: 0.66, jitter: 58, roughness: 0.19, loadMs: 15, spoolMs: 105, turbos: 1, mesh: 1.45, bass: 0.35,
+    whistle: [430, 1900, 0.075, 420, 1100], valve: [2, 1150, 0.5], howl: [138, 5, 0.65, 0.3], shrink: 0.13, edge: 0.52, rattle: 8.5, level: 0.62,
+  },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {

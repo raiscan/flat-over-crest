@@ -60,6 +60,15 @@ test('the Daft: twelve tons, two thousand horsepower, 218 km/h', () => {
   while (c.s < 6500) { v.step(dt, gas(), []); top = Math.max(top, c.speed * 3.6); } expect(top).toBeWithin(213, 222); expect(c.gear).toBe(7);
 });
 
+// The four ordinary ones: tons, horsepower, km/h, gears. None of them has more than a third of what the Daft has for every kilogram.
+for (const [id, tons, hp, kmh, gears] of [['leek', 6.4, 300, 137, 6]] as const) test(`${CAR_SPEC[id].name}: ${tons} tons, ${hp} horsepower, ${kmh} km/h`, () => {
+  const t = tuningFor(id), { drive: d } = t, daft = tuningFor('daft'); expect(t.chassis.mass).toBe(tons * 1000); expect(kilowatts(t) / .7355).toBeWithin(hp - 12, hp + 12); expect(kilowatts(t) / t.chassis.mass).toBeLessThan(kilowatts(daft) / daft.chassis.mass / 2.9);
+  expect((d.torque.length - 1) * (d as Drive).step!).toBeGreaterThan(d.limit); expect(d.diesel).toBe(true); expect(d.limit).toBe(CAR_SPEC[id].limit);
+  for (let i = 2; i < d.speeds.length; i++) expect(d.shiftUp * d.speeds[i - 1]! / d.speeds[i]!, `after changing up into gear ${i} it does not change down again`).toBeGreaterThan(d.shiftDown + 60);
+  const f = fixture(Surface.Tarmac, undefined, undefined, 7000), v = createVehicle(f.stage, f.ground, id), c = v.state; let top = 0; v.place(0);
+  while (c.s < 6500) { v.step(dt, gas(), []); top = Math.max(top, c.speed * 3.6); } expect(top).toBeWithin(kmh - 4, kmh + 4); expect(c.gear).toBe(gears);
+});
+
 for (const id of TRUCKS) test(`${CAR_SPEC[id].name} leans until one looks away, and stays on its wheels`, () => {
   for (const [ground, kmh] of [[Surface.Gravel, 110], [Surface.Gravel, 150], [Surface.WetTarmac, 100], [Surface.Tarmac, 90]] as const) {
     const f = fixture(ground), v = createVehicle(f.stage, f.ground, id); v.place(0, 0, true, kmh / 3.6); let most = 0;
@@ -94,4 +103,4 @@ test('a ghost knows that it was a truck', () => {
   for (const id of [...TRUCKS, 'vesper', 'moonster'] as const) { const text = packGhost(tape as never, f.stage.road, f.stage.spec, id); expect(Ghost.carOf(text)).toBe(id); expect(Ghost.open(text, f.stage.road, f.stage.spec)!.pose.car).toBe(id); }
 });
 
-test('the order of the trucks is what their ghosts go by: a new one goes to the end', () => { expect(TRUCKS.slice(0, 5)).toEqual(['daft']); });
+test('the order of the trucks is what their ghosts go by: a new one goes to the end', () => { expect(TRUCKS.slice(0, 5)).toEqual(['daft', 'leek']); });

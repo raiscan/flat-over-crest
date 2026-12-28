@@ -1206,6 +1206,24 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 2.6, lock: .58 },
     driver: { minPace: .3, paceRange: .31, sprint: 32 },
   },
+  // The small one: short, light on its feet for six tons, and out of breath as soon as the road is straight.
+  leek: {
+    chassis: {
+      mass: 6400, front: .52, cg: .78, belly: .46, yawInertia: 19333, pitchInertia: 20933, rollInertia: 7040,
+      spring: 125000, compression: 9200, rebound: 13500, antiRollFront: -13000, antiRollRear: -13000, droop: .136, bump: .204,
+      bumpRate: 1360000, highSpeed: 2, fastCompression: 68000, peakLoad: 340000, drag: 2.6, downforce: 0,
+    },
+    drive: {
+      idle: 650, launch: 1100, resume: 2700, shiftUp: 2600, shiftDown: 1480, shiftTime: .24,
+      speeds: [14, 24, 38, 57, 82, 112, 142],
+      torque: [160, 280, 400, 470, 520, 680, 815, 930, 955, 950, 930, 897, 862, 808, 640, 250], step: 200,
+      turboShare: .4, boostStart: 900, boostFull: 1500, spool: 1.9, dump: 5, diesel: true, revRise: 4400, revFall: 2700, engineBrake: 150, blip: 2200,
+      rearShare: .55, centreLock: 120, axleLock: 100, inertia: 30, brake: 48000, frontBias: .58, handbrake: 31000,
+    },
+    tyres: { frontGrip: .80, rearGrip: .82 },
+    steering: { rate: 3.1, lock: .66 },
+    driver: { minPace: .34, paceRange: .36, sprint: 26 },
+  },
 };
 
 // What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.
