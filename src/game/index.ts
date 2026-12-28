@@ -994,7 +994,7 @@ class Rally {
   private finish(time: number, pose = this.vehicle!.state): void {
     const { stage } = this.current!, spec = stage.spec, record = this.record, late = this.laps?.penalty ?? 0; if (late) { this.ui.penalty(late, 'No joker'); time += late; }
     this.clock = time;
-    this.phase = 'finished';
+    this.phase = 'finished'; this.audioFrame.easing = this.vehicle!.state.throttle; // the computer takes its foot off at once, and it sounded as if somebody had switched the engine off
     while (this.splitTimes.length < stage.splits.length) this.splitTimes.push(time);
     this.splitTimes.push(time);
     this.split(stage.splits.length, time, true);
@@ -1198,7 +1198,7 @@ class Rally {
     audio.crowd = saturate(1 - audio.crowdDistance / 70) * lerp(0.42, 1, Math.max(this.cheer, saturate(Math.abs(car.speed) / 29))) * (1 + 0.5 * this.cheer);
     audio.forest = factsOf(audio.place)?.woods ?? (audio.place === 'glen' || audio.place === 'jarvi' ? 0.82 : audio.place === 'terra' ? 0.16 : 0.46);
     audio.heard = this.world?.heard ?? 0; audio.paused = paused; audio.rival = this.scene.rival; audio.others = this.scene.others;
-    audio.servo = this.blade(dt, this.activeCar, car, false);
+    audio.servo = this.blade(dt, this.activeCar, car, false); if (audio.easing) audio.easing = this.phase === 'finished' ? Math.max(0, audio.easing - dt / 0.9) : 0;
     this.audio.update(dt, audio);
     if (!paused && this.greeting.length) { if (this.phase === 'intro' || this.phase === 'countdown') this.tell(this.greeting, true); this.greeting = []; }
     if (!paused) { for (let i = 0; i < this.events.length; i++) this.audio.event(this.events[i]); for (const t of this.world!.thuds) this.audio.thud(t); }

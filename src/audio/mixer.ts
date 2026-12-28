@@ -293,7 +293,7 @@ export class RallyAudio {
     const near = trackside ? 1 / (1 + (distance / 10) ** 1.33) : 1;
     const speed = Math.abs(car.speed);
     this.engineInput.note = this.own?.note ?? 0;
-    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
+    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric); if (frame.easing) this.engineInput.throttle = Math.max(this.engineInput.throttle, frame.easing);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);

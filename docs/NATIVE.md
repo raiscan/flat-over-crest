@@ -99,9 +99,8 @@ The game itself is 255 MB. Without Electron another engine would have to run the
 
 | option | choices |
 |---|---|
-| Window | window, whole screen without a frame, full screen; which screen |
-| Resolution | every one the screen knows, and any size by dragging the window |
-| Sharpness | Automatic, 40 to 100 % as now, and 125 and 150 % for those with room to spare |
+| Screen | the whole screen, or a window of a usual size; dragging gives any other. Which screen: `--screen` so far |
+| Resolution | Automatic, or 40 to 100 % of the window's dots, shown as dots (2580 x 1080); 125 and 150 % for those with room to spare are still to come |
 | Pictures a second | like the screen, 60, 90, 120, 144, 165, 240, as many as possible |
 | Wait for the screen | on, off; screens that follow the game (FreeSync, G-Sync) just work |
 
