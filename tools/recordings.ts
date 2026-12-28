@@ -85,7 +85,8 @@ async function different(sheet: VoiceSheet, names: string[], raw: Buffer[]) {
 }
 
 interface Cut { file: string; start: number; end: number; frames: number; offset: number }
-export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, group: (name: string) => string) {
+/** `alone`: the player decodes every stretch by itself, so a shared call may not leave its ending to the next one. */
+export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, group: (name: string) => string, alone = false) {
   const names = Object.keys(sheet).filter(n => /^voice-[a-z]+-\d+$/.test(n)).sort();
   // Start with the longest bank. All its calls can stay in one continuous run when played.
   if (sheet['voice-random']) names.unshift('voice-random');
@@ -130,7 +131,7 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
         const end = used.length === 1 ? join : to, { data, overlap } = cut(from, end, join);
         c = write(used.every(b => group(b) === file) ? file : 'shared.mp3', data, end - from, at - from * FRAME);
         cuts.set(id, c);
-        if (overlap) c = { ...c, end: c.end - overlap, frames: join - from };
+        if (overlap && !alone) c = { ...c, end: c.end - overlap, frames: join - from };
       }
       for (; i < j; i++) { const [word, [start, length]] = list[i]; bank[word] = [Number((time + c.offset + start - at).toFixed(4)), length]; }
       add(c);
@@ -165,7 +166,7 @@ export function encodeRadio(mp3: Uint8Array, rate: number) {
 export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, rate = RADIO_RATE) {
   const common = read('voice-common');
   if (!recording(common)) return null;
-  const bank = await calls(sheet, read, () => 'calls.mp3');
+  const bank = await calls(sheet, read, () => 'calls.mp3', true);
   if (!bank) return null;
   const source = bank.files['calls.mp3'], offsets = new Map<number, number>();
   for (let i = 0; i < source.length; i += sizes[source[i + 2] >> 4]) offsets.set(i, offsets.size);

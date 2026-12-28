@@ -48,7 +48,7 @@ test('the raw tick corrects every join, and a decoder that stops early only lose
 });
 
 const root = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(root + name + '.mp3');
-if (hasLame()) test('a road added in the middle leaves the other cuts pointing at the same calls', async () => {
+if (hasLame()) test('a road added in the middle leaves the other cuts pointing at the same calls, each to its last syllable', async () => {
   const sheet: VoiceSheet = JSON.parse(readFileSync(root + 'codriver.json', 'utf8'));
   const [a, b, c] = ['voice-glen-1', 'voice-glen-2', 'voice-jarvi-1'];
   const make = (names: string[]) => radio(Object.fromEntries(names.map(n => [n, sheet[n]])), read);
@@ -73,12 +73,16 @@ if (hasLame()) test('a road added in the middle leaves the other cuts pointing a
         const [to, length] = book.sheet[name][key];
         expect(length).toBe(seconds);
         const x = Math.round(at * 24000), y = Math.round(to * 24000) + tick - 2400;
-        let xx = 0, yy = 0, xy = 0;
-        for (let i = 0; i < Math.round(seconds * 24000); i++) {
-          const l = original[x + i], r = data[y + i];
-          xx += l * l; yy += r * r; xy += l * r;
-        }
-        expect(xy / Math.sqrt(xx * yy), name + ' ' + key).toBeGreaterThan(0.9);
+        const fits = (from: number) => {
+          let xx = 0, yy = 0, xy = 0;
+          for (let i = Math.round(from * 24000); i < Math.round(seconds * 24000); i++) {
+            const l = original[x + i], r = data[y + i];
+            xx += l * l; yy += r * r; xy += l * r;
+          }
+          return xy / Math.sqrt(xx * yy);
+        };
+        expect(fits(0), name + ' ' + key).toBeGreaterThan(0.9);
+        expect(fits(seconds - 0.06), name + ' the end of ' + key).toBeGreaterThan(0.85);
       }
     }
   }
