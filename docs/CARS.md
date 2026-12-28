@@ -20,7 +20,7 @@ graphics, grille, badge, vents, wheel design).
 
 Cars in the normal game should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be. After a change to any of them run `bun tools/medals.ts`: every car of the normal game has medals of its own, on every road.
 
-The trucks (`TRUCKS` in `src/contracts.ts`, art/trucks/README.md) stand beside all that: they are in `ALL_CARS` and `HOUSE_CARS`, not in `CARS`. Medals, paces, prices, careers and the order of the ghosts know nothing of them, so one more of them changes nothing for anybody else.
+The trucks (`TRUCKS` in `src/contracts.ts`, art/trucks/README.md) stand beside all that: they are in `ALL_CARS` and `HOUSE_CARS`, not in `CARS`. Medals, paces, prices, careers and the order of the ghosts know nothing of them, so one more of them changes nothing for anybody else. Their own ghosts go by the place in `TRUCKS`, so a new one goes to its end.
 
 `CARS` stays in ghost order. The two championship lists are subsets of it. `PRIVATE_CARS` brings both of those lists and the dealer's own cars together. It leaves out the three secret prizes. In the adult career a car may enter either kind of event when the class allows it. For sound, bodywork and checks across all three lists use `ALL_CARS`.
 
@@ -48,7 +48,7 @@ and exhausts) and `tex/`. Everything together at most 16 MB.
 - `strapped_<anything>`: a load that works at its ropes a little; its origin is where it is tied on
 - `fan`, or `fan_L` and `fan_R`: turn about an axis along the car; `turbo_L`, `turbo_R` turn with the engine; `key` only trembles. Not faster than about 25 radians a second, or the blades seem to stand still
 - `canopy`, or doors that swing up: `scissor` in `car.json` names the part, its pivot, axis and angle and what it carries, and `doors` in `CAR_SPEC` says that the car has some; the garage shows them
-- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`). The four wheels have to stand one after the other in the file: the blur of a turning wheel counts from the first
+- `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`). The four wheels have to stand one after the other in the file, before their callipers. A third axle is `wheel_ML`, `wheel_MR`, `caliper_ML`, `caliper_MR` and `axle_M`, after the four: it does what the last one does
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
 - `seat_codriver`: a seat beside the driver that can be taken out. In rallycross the driver is alone: whatever ends in `_codriver` stays at home there (`alone` in `SceneFrame`). Where nobody fits in, leave both out and set `radio` in `CAR_SPEC`: then the corners are called from the service tent (`src/audio/radio.ts`). `test/gfx/codriver.test.ts` knows who sits where
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64

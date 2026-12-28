@@ -61,7 +61,7 @@ test('the Daft: twelve tons, two thousand horsepower, 218 km/h', () => {
 });
 
 // The four ordinary ones: tons, horsepower, km/h, gears. None of them has more than a third of what the Daft has for every kilogram.
-for (const [id, tons, hp, kmh, gears] of [['leek', 6.4, 300, 137, 6], ['grandad', 7.6, 320, 135, 6], ['millepiedi', 9.6, 518, 159, 8], ['kitchensink', 10, 470, 137, 7]] as const) test(`${CAR_SPEC[id].name}: ${tons} tons, ${hp} horsepower, ${kmh} km/h`, () => {
+for (const [id, tons, hp, kmh, gears] of [['leek', 6.4, 307, 138, 6], ['grandad', 7.6, 367, 139, 6], ['millepiedi', 9.6, 448, 154, 8], ['kitchensink', 10, 481, 138, 7]] as const) test(`${CAR_SPEC[id].name}: ${tons} tons, ${hp} horsepower, ${kmh} km/h`, () => {
   const t = tuningFor(id), { drive: d } = t, daft = tuningFor('daft'); expect(t.chassis.mass).toBe(tons * 1000); expect(kilowatts(t) / .7355).toBeWithin(hp - 12, hp + 12); expect(kilowatts(t) / t.chassis.mass).toBeLessThan(kilowatts(daft) / daft.chassis.mass / 2.9);
   expect((d.torque.length - 1) * (d as Drive).step!).toBeGreaterThan(d.limit); expect(d.diesel).toBe(true); expect(d.limit).toBe(CAR_SPEC[id].limit);
   for (let i = 2; i < d.speeds.length; i++) expect(d.shiftUp * d.speeds[i - 1]! / d.speeds[i]!, `after changing up into gear ${i} it does not change down again`).toBeGreaterThan(d.shiftDown + 60);
