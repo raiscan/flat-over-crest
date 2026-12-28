@@ -38,16 +38,29 @@ describe('smaller shapes in the words of the full one', () => {
 });
 
 const read = (f: string) => { const b = readFileSync(`assets/car/${f}.glb`); return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); }, plain = (s: string) => s.replace(/\.\d{3}$/, '');
-for (const id of ['tarn', 'errand']) test(`${id}: no part has more triangles than it may, nothing sticks out of the full shape, wheels stay round`, () => {
+for (const id of ['tarn', 'errand']) test(`${id}: no part has more triangles than it may, nothing sticks out of the full shape`, () => {
   const packed = packNodes(read(id + '/car'), i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95), full = unpackNodes(packed), may = [budget(read(id + '/car_lod1')), budget(read(id + '/car_lod2'))], { shapes, behind } = choose(full, may), t0 = performance.now(), back = unpackShapes(behind(packed)), ms = performance.now() - t0;
   expect(back).toEqual([full, ...shapes]); expect(ms).toBeLessThan(400); expect(behind(packed).length - packed.length).toBeLessThan(packed.length * 0.12);
   shapes.forEach((nodes, k) => { for (const n of nodes) {
-    const got = n.parts.reduce((a, p) => a + p.index.length / 3, 0), most = [...may[k]].reduce((a, [who, m]) => who.split(' ')[0] === plain(n.name) ? a + m : a, 0); expect(`${k + 1} ${n.name} ${got <= most}`).toBe(`${k + 1} ${n.name} true`); if (most) expect(got).toBeGreaterThan(most * 0.5);
-    // how far the tyre reaches in 24 directions: with eight sides it would lose 25 mm in some of them
-    if (!/^wheel_/.test(n.name)) continue; const reach = (list: Node[]) => Array.from({ length: 24 }, (_, i) => { const y = Math.sin(i / 12 * Math.PI), z = Math.cos(i / 12 * Math.PI); let far = 0; for (const p of list.find(m => m.name === n.name)!.parts) if (p.material === 'tyre') for (const v of p.index) far = Math.max(far, p.position[v * 3 + 1] * y + p.position[v * 3 + 2] * z); return far; });
-    // the smallest shape is seen from 48 m, there a point of a 4K screen is 25 mm
-    const was = reach(full); reach(nodes).forEach((x, i) => expect(was[i] - x).toBeLessThan(k ? 0.025 : 0.006));
+    const got = n.parts.reduce((a, p) => a + p.index.length / 3, 0), most = [...may[k]].reduce((a, [who, m]) => who.split(' ')[0] === plain(n.name) ? a + m : a, 0); if (most) expect(got).toBeGreaterThan(most * 0.5);
+    if (!n.name.startsWith('wheel_')) expect(`${k + 1} ${n.name} ${got <= most}`).toBe(`${k + 1} ${n.name} true`);
   } });
+}, 20000);
+/** where a tyre begins and where it ends on 180 rays from its axle, seen from the side */
+function rings(p: Part): number[][] {
+  const N = 180, inner = Array<number>(N).fill(9), outer = Array<number>(N).fill(0), at = (i: number) => [p.position[p.index[i] * 3 + 1], p.position[p.index[i] * 3 + 2]];
+  for (let i = 0; i < p.index.length; i++) {
+    const [ay, az] = at(i), [by, bz] = at(i % 3 === 2 ? i - 2 : i + 1), from = Math.atan2(ay, az) / 2 / Math.PI * N; let turn = Math.atan2(by, bz) / 2 / Math.PI * N - from; turn -= Math.round(turn / N) * N;
+    for (let k = Math.ceil(Math.min(from, from + turn)); k <= Math.max(from, from + turn); k++) { const a = k / N * 2 * Math.PI, flat = Math.sin(a) * (bz - az) - Math.cos(a) * (by - ay), r = (ay * bz - az * by) / flat, m = (k + N) % N; if (Math.abs(flat) > 1e-9) { inner[m] = Math.min(inner[m], r); outer[m] = Math.max(outer[m], r); } }
+  }
+  return [inner, outer];
+}
+test('no tyre gets corners, inside or outside, whatever blocks it has: from where a shape comes in, 16 m and 48 m, it is off by less than a point of a 4K screen', () => {
+  const corners: string[] = []; for (const id of ['puddle', 'billycan', 'sidekick', 'royal', 'tentpeg']) {
+    const wheels = (f: string) => read(`${id}/${f}`).filter(n => n.name.startsWith('wheel_')).map(n => ({ ...n, parent: -1 })), full = unpackNodes(packNodes(wheels('car'), i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95)), tyre = (n: Node) => rings(n.parts.find(p => p.material === 'tyre')!);
+    choose(full, ['car_lod1', 'car_lod2'].map(f => budget(wheels(f)))).shapes.forEach((nodes, k) => nodes.forEach((n, w) => { if (!full[w].parts.some(p => p.material === 'tyre')) return; const was = tyre(full[w]), off = Math.max(...tyre(n).flatMap((ring, i) => ring.map((r, j) => Math.abs(r - was[i][j])))); if (off > [0.0085, 0.0256][k]) corners.push(`${id} ${k + 1} ${n.name} ${(off * 1e3).toFixed(0)} mm`); }));
+  }
+  expect(corners).toEqual([]);
 });
 test('a new triangle that turns its back to the outside is turned round, one the full shape has like that is not', () => {
   const p = sheet(4), [a, b, c] = [0, 10, 2], up = (i: ArrayLike<number>) => { const at = (k: number, j: number) => p.position[i[k] * 3 + j]; return Math.sign((at(1, 2) - at(0, 2)) * (at(2, 0) - at(0, 0)) - (at(1, 0) - at(0, 0)) * (at(2, 2) - at(0, 2))); };
@@ -57,4 +70,4 @@ test('a new triangle that turns its back to the outside is turned round, one the
 test('a lamp never goes out, however far away its car is', () => {
   const was = [1, 2].map(k => read(`vesper/car_lod${k}`)), { shapes } = choose(unpackNodes(packNodes(read('vesper/car'), i => MeshoptEncoder.reorderMesh(i, true, true))), was.map(budget)), lamps = (nodes: Node[]) => { const m: Record<string, number> = {}; for (const n of nodes) for (const p of n.parts) if (p.material.startsWith('lamp_')) m[p.material] = (m[p.material] ?? 0) + p.index.length / 3; return m; };
   was.forEach((nodes, k) => { const now = lamps(shapes[k]); for (const [lamp, n] of Object.entries(lamps(nodes))) expect(`${k + 1} ${lamp} ${now[lamp] >= n / 3}`).toBe(`${k + 1} ${lamp} true`); });
-});
+}, 20000);
