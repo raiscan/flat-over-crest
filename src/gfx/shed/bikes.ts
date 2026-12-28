@@ -263,7 +263,9 @@ export function act(id: CarId): Act {
       const rough = smoothstep(.03, .105, Math.max(Math.abs(f.travel), Math.abs(b.travel)));
       // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye.
       const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
-      const hang = clamp(-lean * .95, -.64, .64), fast = smoothstep(12, 39, speed);
+      // Whoever tips a bike in goes ahead of it with their body, and comes up again before it does: so much the more, the quicker it rolls.
+      const rolls = parked || fall ? 0 : 2 * (q[0] * q[2] + q[3] * q[1]) * car.angVel[0] + (1 - 2 * (q[0] * q[0] + q[1] * q[1])) * car.angVel[2];
+      const hang = clamp(-(lean + .17 * rolls) * .95, -.64, .64), fast = smoothstep(12, 39, speed);
       if (hinge) laid = parked ? 0 : RECLINE * (state?.[2] ?? 0);
       if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang, up);
       else { tipped(spot, .054 * hang, hip[0], hip[1]); rider.seated(spot[0], spot[1], spot[2]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
