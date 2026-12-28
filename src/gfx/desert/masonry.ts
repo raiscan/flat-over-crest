@@ -46,11 +46,11 @@ vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.
 const EVERY: readonly [across: number, floor: number][] = [[1, 1], [2.9, 3.4], [2.6, 2.7], [2.2, 3], [12, 60]];
 
 /** builds the pieces of one square into one shape */
-class Shell {
+export class Shell {
   private p: number[] = []; private n: number[] = []; private uv: number[] = []; private x: number[] = []; private i: number[] = [];
   what: [number, number, number, number] = [0, 0, 0, 0];
   face(q: readonly (readonly number[])[], uv?: readonly (readonly [number, number])[]) {
-    const [a, b, , d] = q as [number[], number[], number[], number[]], u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], w = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!]; let n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!], l = Math.hypot(...n); if (l < 1e-6) { const c = q[2]!, v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!]; n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]; l = Math.hypot(...n) || 1; }
+    const a = q[0]!, b = q[1]!, d = q[3] ?? q[2]!, u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], w = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!]; let n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!], l = Math.hypot(...n); if (l < 1e-6) { const c = q[2]!, v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!]; n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]; l = Math.hypot(...n) || 1; }
     const o = this.p.length / 3; q.forEach((v, k) => { this.p.push(v[0]!, v[1]!, v[2]!); this.n.push(n[0]! / l, n[1]! / l, n[2]! / l); this.uv.push(...(uv?.[k] ?? [0.5, -1] as const)); this.x.push(...this.what); }); this.i.push(o, o + 1, o + 2); if (q.length > 3) this.i.push(o, o + 2, o + 3);
   }
   piece(v: readonly number[], o: number) {
