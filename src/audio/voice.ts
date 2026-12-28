@@ -1,5 +1,7 @@
 import type { CoDriverId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
+import type { Bank } from './packets';
+import { Radio, trim } from './radio';
 import { wordId } from '../shared/words';
 
 /** bank -> what is in it, joined clip ids -> where, in seconds. Made by art/audio/codriver/make.py */
@@ -56,7 +58,9 @@ export class VoiceBanks {
   private who: CoDriverId = 'rory';
   private sheet: VoiceSheet = {};
   private sheetJob?: Promise<void>;
-  private bytes = new Map<string, Promise<ArrayBuffer>>();
+  private radio?: Radio;
+  private silent = false;
+  private bytes = new Map<string, Promise<Bank>>();
   private jobs = new Map<string, Promise<void>>();
   private sound = new Map<string, { buffer: AudioBuffer; shift: number }>();
   /** the stage bank in use */
@@ -65,6 +69,7 @@ export class VoiceBanks {
   /** Somebody else gets in: nothing of the last one stays, and what is still on its way comes too late. False if they sat there already. */
   use(who: CoDriverId): boolean {
     if (who === this.who) return false;
+    this.radio?.close(); this.radio = undefined; this.silent = false;
     this.who = who; this.sheet = {}; this.sheetJob = undefined; this.stage = '';
     this.bytes = new Map(); this.jobs = new Map(); this.sound = new Map();
     return true;
@@ -93,18 +98,30 @@ export class VoiceBanks {
   }
 
   private async each(stage: string | undefined, job: (name: string) => Promise<unknown>): Promise<void> {
-    const { who } = this;
-    try {
-      await (this.sheetJob ??= fetchJSON<VoiceSheet>(`audio/voices/${who}/codriver.json`).then(sheet => { if (who === this.who) this.sheet = sheet; }));
-    } catch (error) {
-      if (who === this.who) this.sheetJob = undefined;
+    if (this.silent) return;
+    const { who, bytes } = this, dir = `audio/voices/${who}/`;
+    const encoded = globalThis.__PACKS__?.[dir + 'radio.json'];
+    // A late radio can join in once the car is moving. It must never hold up the start.
+    const loading = this.banks(dir, stage, job).catch(error => {
+      if (bytes !== this.bytes || this.silent) return;
+      if (encoded) { this.silent = true; this.radio?.close(); }
       console.warn('The co-driver has lost the notes', error);
-      return;
+    });
+    if (!encoded) await loading;
+  }
+
+  private async banks(dir: string, stage: string | undefined, job: (name: string) => Promise<unknown>): Promise<void> {
+    const { bytes } = this;
+    try {
+      await (this.sheetJob ??= fetchJSON<VoiceSheet>(dir + 'codriver.json').then(sheet => { if (bytes === this.bytes) this.sheet = sheet; }));
+    } catch (error) {
+      if (bytes === this.bytes) this.sheetJob = undefined;
+      throw error;
     }
-    if (who !== this.who) return;
+    if (bytes !== this.bytes || this.silent) return;
     if (stage !== undefined) this.change(stageBank(this.sheet, stage));
     const names = this.stage ? [VOICE_COMMON, this.stage] : [VOICE_COMMON];
-    await Promise.all(names.map(name => job(name).catch(error => console.warn(`${name} is missing`, error))));
+    await Promise.all(names.map(job));
   }
 
   private change(bank: string): void {
@@ -114,11 +131,14 @@ export class VoiceBanks {
     this.stage = bank;
   }
 
-  private read(name: string): Promise<ArrayBuffer> {
+  private read(name: string): Promise<Bank> {
     const { bytes } = this;
     let job = bytes.get(name);
     if (!job) {
-      job = fetchBytes(`audio/voices/${this.who}/${name}.mp3`);
+      const dir = `audio/voices/${this.who}/`;
+      job = globalThis.__PACKS__?.[dir + 'radio.json']
+        ? (this.radio ??= new Radio(dir)).read(name)
+        : fetchBytes(dir + name + '.mp3').then(bytes => ({ bytes }));
       bytes.set(name, job);
       job.catch(() => bytes.delete(name));
     }
@@ -130,7 +150,9 @@ export class VoiceBanks {
     if (sound.has(name)) return Promise.resolve();
     let job = jobs.get(name);
     if (!job) {
-      job = this.read(name).then(data => decode(ctx, data)).then(buffer => {
+      job = this.read(name).then(async bank => {
+        const decoded = await decode(ctx, bank.bytes);
+        const buffer = bank.spans ? await trim(ctx, decoded, bank.spans) : decoded;
         bytes.delete(name);
         if (name === VOICE_COMMON || name === this.stage) sound.set(name, { buffer, shift: shiftOf(buffer) });
       }).finally(() => jobs.delete(name));
@@ -167,8 +189,9 @@ async function decode(ctx: BaseAudioContext, bytes: ArrayBuffer): Promise<AudioB
 
 /** seconds by which this browser's decoder puts everything later than it was made */
 function shiftOf(buffer: AudioBuffer): number {
-  const data = buffer.getChannelData(0), end = Math.min(data.length, Math.round(buffer.sampleRate * 0.25));
+  const data = new Float32Array(Math.min(buffer.length, Math.round(buffer.sampleRate * 0.25)));
+  buffer.copyFromChannel(data, 0);
   let peak = 0, at = 0;
-  for (let i = 0; i < end; i++) if (Math.abs(data[i]) > peak) { peak = Math.abs(data[i]); at = i; }
+  for (let i = 0; i < data.length; i++) if (Math.abs(data[i]) > peak) { peak = Math.abs(data[i]); at = i; }
   return peak > 0.2 ? at / buffer.sampleRate - TICK : 0;
 }

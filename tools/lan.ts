@@ -13,7 +13,7 @@ import { proper } from '../src/net/proper.ts';
 import { LEAD, TableHost, TAKEN, type Side } from '../src/net/table.ts';
 import { POSE_BYTES } from '../src/net/wire.ts';
 
-const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
+const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', webm: 'audio/webm', woff2: 'font/woff2' };
 
 /** this computer's addresses at home: the ones a router gives out, not those of virtual machines and private networks across the world */
 export function addresses(): string[] {

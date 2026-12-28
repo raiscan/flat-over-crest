@@ -137,3 +137,42 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
   }
   return { sheet: { ...sheet, ...times }, tracks, files: Object.fromEntries([...files].map(([file, r]) => [file, Buffer.concat(r.parts)])) };
 }
+
+/** A finished page can carry one recording per co-driver. Keep the MP3 path for the
+ * studio, for --mp3 and for builds without the Opus encoder. */
+export const RADIO_RATE = 8;
+export function hasOpus(): boolean {
+  return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
+}
+
+export function opus(mp3: Buffer, rate: number) {
+  const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libopus', '-application', 'voip',
+    '-ar', '8000', '-ac', '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
+  return once(command, [mp3], () => {
+    const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
+    if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
+    return p.stdout;
+  });
+}
+
+/** Keep the cutting room's sorted order, tick and timing. There is just one run
+ * of MP3 frames now, including the common bank without its tags. The worker
+ * reads the cuts in 36 ms frames, independent of either codec's byte rate. */
+export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, rate = RADIO_RATE) {
+  const common = read('voice-common');
+  if (!recording(common)) return null;
+  const bank = await calls(sheet, read, () => 'calls.mp3');
+  if (!bank) return null;
+  const source = bank.files['calls.mp3'], offsets = new Map<number, number>();
+  for (let i = 0; i < source.length; i += sizes[source[i + 2] >> 4]) offsets.set(i, offsets.size);
+  const count = offsets.size; offsets.set(source.length, count);
+  const cuts: Record<string, number[]> = { 'voice-common': [count, count + (common.length - 200) / SIZE] };
+  for (const [name, track] of Object.entries(bank.tracks)) {
+    if (track.length !== 1) throw Error('expected one radio track');
+    const [, ...pairs] = track[0];
+    cuts[name] = pairs.map(p => offsets.get(p)!);
+  }
+  const bytes = await opus(Buffer.concat([source, common.subarray(200)]), rate);
+  return { sheet: bank.sheet, cuts, bytes };
+}
