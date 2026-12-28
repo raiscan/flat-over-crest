@@ -3,9 +3,9 @@
  * the canvas) and returns the handle the game talks to. See types.ts for who does what.
  */
 
-import { ROW, sold } from '../shared/prizes.ts';
+import { ROW, TRUCK_ROW, sold } from '../shared/prizes.ts';
 import { instead, kindOf, mayGo, mayRace } from '../shared/rwc.ts';
-import { CAR_SPEC, SHED, TRUCKS, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
+import { CAR_SPEC, SHED, isTruck, metalOf, type CarId, type ShedCar, type PlaceId, type Settings, type StageSpec, type TyreId } from '../contracts.ts';
 import { fetchBytes } from '../shared/files.ts';
 import { suits } from '../shared/fit.ts';
 import type { Reward } from '../shared/prizes.ts';
@@ -110,7 +110,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
       for (const own of Object.values(next.cars)) if (metalOf(own.paint.primary) < 0) own.plain = own.paint.primary;
       edit(next);
       if (!parked && next.car !== cur.car && !host.two?.view().me) {
-        if (!inShed(cur.car) && !inGarage(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
+        if (!inShed(cur.car) && !inGarage(cur.car) && !isTruck(cur.car) && host.purse.has(`car:${cur.car}`)) normal = cur.car;
         if (inShed(next.car)) host.shed?.remember(normal);
       }
       host.setSettings(next);
@@ -133,7 +133,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     arriving: true,
   };
   const doors = () => ({ rwc: host.rwc.won > 0, rxwc: host.rxwc.won > 0 });
-  const garage = () => [...ROW, ...TRUCKS].filter(id => (!CAR_SPEC[id].soon || id === host.purse.loan) && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
+  const garage = () => [...ROW, ...TRUCK_ROW].filter(id => (!CAR_SPEC[id].soon || id === host.purse.loan) && (sold(id) || host.purse.has(`car:${id}`) /* what has to be won is a surprise */ || host.purse.offers(id)) && (id !== 'pip' || host.career.begun || !!host.two && host.two.view().line !== 'off')).concat(host.shed && !parked ? SHED : []); // the old banger comes with the career; at the table of two there is every car
 
   const reader = new Reader(texts => host.read?.(texts));
   /** nothing is read out before the first scenery is there: the voice would have to be fetched in front of it */
@@ -219,9 +219,9 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
 
   function show(next: UIScreen): void {
     arrows = letters = '';
-    // No machine and no motorbike in either career's save, even as the car that was left outside.
+    // No machine, no motorbike and no truck in either career's save, even as the car that was left outside.
     const car = ctx.settings().car;
-    if ((inShed(car) && next === 'shop') || (inShed(car) || inGarage(car)) && (next === 'rwc' || next === 'rxwc' || next === 'career' || next === 'privateer')) {
+    if ((inShed(car) && next === 'shop') || (inShed(car) || inGarage(car) || isTruck(car)) && (next === 'rwc' || next === 'rxwc' || next === 'career' || next === 'privateer')) {
       parked = car; ctx.change(s => { s.car = host.purse.has(`car:${normal}`) ? normal : 'vesper'; });
     }
     if (next === 'privateer') host.privateer.enter(); else if (next === 'menu' || next === 'race') { host.privateer.leave(); if (grown !== host.privateer.on) { grown = host.privateer.on; delete made.race; } }

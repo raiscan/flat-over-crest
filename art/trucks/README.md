@@ -87,7 +87,7 @@ bun tools/carphotos.ts --cars leek --port <port>
 - `sheets.json` says where each side lies on the truck's sheet of 4096 dots; `prints.py` prints them. The lines between two colours are in the picture, not in the shape. Canvas has a picture of its own.
 - **The Millepiedi's third axle** is `wheel_ML`, `wheel_MR`, `caliper_M*` and `axle_M`: they do what the last axle does. Tyre marks and dust come from the middle of the pair.
 - **Not as in the table of figures above:** the weight lies lower (.70, .78, .84 and .78 m; at the heights of real ones they fall over in the first bend on tarmac), the gears lie closer together at the bottom and change up early enough to climb out of deep snow, and the axles let the box lean further than its springs would. The first number of `speeds` is the reverse gear.
-- Dust Run brings them (docs/DUST-RUN.md): a medal on all eight stages with cars or with bikes gives the four, gold on all eight with a truck the Daft. `tools/dust.ts` works out their medal times.
+- Dust Run brings them (docs/DUST-RUN.md): a medal on all eight stages with cars or with bikes gives the Grandad and puts a price on the Leek (20 coins), the Millepiedi (30) and the Kitchen Sink (35); gold on all eight with a truck gives the Daft. `tools/dust.ts` works out their medal times.
 
 ### Each has its ground
 

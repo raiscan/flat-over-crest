@@ -1,6 +1,6 @@
 /** Title, main menu, pause, options, random stage, garage, how to drive. */
 
-import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, SHED, type ShedCar, DIAL, INSTRUMENTS, NAVIGATION, METAL_PAINT, RANDOM, isTruck, liveryOf, type CameraMode, type CarId, type HelpLevel, type PaceNote, type PlaceId, type Quality, type RaceKind, type Settings, type StageSpec } from '../contracts.ts';
 import { pointed } from './aloud.ts';
 import type { NavInput, PadSigns, RaceInfo } from './types.ts';
 import { BigList, type BigItem, Form, Prompts, cycle, padKey, pageHead, type Ctx, type FormRow, type Screen } from './core.ts';
@@ -20,7 +20,7 @@ import { forFun, inShed, motorbike, stickers, TRICK } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
 import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
-import { PRICE, WON, cupOf } from '../shared/prizes.ts';
+import { FIRST_TRUCK, PRICE, WON, cupOf } from '../shared/prizes.ts';
 import { pounds } from './privateer/kit.ts';
 import { fitWords } from './setup.ts';
 import { ghostOn, rivalry, wantGhost } from './stages.ts';
@@ -640,7 +640,7 @@ export class GarageScreen implements Screen {
         value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
         step: d => { changeReader(ctx, d); this.dress(); } },
       { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
-      { label: 'Buy this car', hidden: () => shed() || !locked(), get help() { return spec().bike ? 'It is yours for good, on every road and round every circuit.' : 'Or win it. Every cup brings a new car.'; }, value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
+      { label: 'Buy this car', hidden: () => shed() || !locked(), get help() { return spec().bike ? 'It is yours for good, on every road and round every circuit.' : isTruck(ctx.settings().car) ? 'It is yours for good, on every rally road and in Dust Run.' : 'Or win it. Every cup brings a new car.'; }, value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { label: 'Set up the car', hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
       { label: 'Stickers', hidden: () => locked() || !stickers(ctx.settings().car), help: 'Racing stripes, flames, bananas \u2026 and worse.', value: () => wrapWord(own(ctx.settings()).wrap), act: () => ctx.open('stickers', true) },
       { label: 'Paint', gap: true, hidden: not('colours'), help: 'Ready-made paint jobs. Change any colour below to make your own.',
@@ -684,7 +684,7 @@ export class GarageScreen implements Screen {
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
   refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
-  enter(): void { const { car, taken } = this.ctx.settings(), bound = this.ctx.bound(), was = (kind: RaceKind) => taken[kind] === car && this.ctx.cars(kind).includes(car); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last, if it may go there; when that says nothing, or both, what it was made for */ was('cross') !== was('rally') ? was('cross') ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
+  enter(): void { const { car, taken } = this.ctx.settings(), bound = this.ctx.bound(), was = (kind: RaceKind) => taken[kind] === car && this.ctx.cars(kind).includes(car); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last, if it may go there; when that says nothing, or both, what it was made for */ was('cross') !== was('rally') ? was('cross') ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; else if (isTruck(car)) this.last = FIRST_TRUCK; /* it was picked on the page of Dust Run */ this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
   says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index !== CAR ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }
