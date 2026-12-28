@@ -82,7 +82,7 @@ if (hasLame()) test('a road added in the middle leaves the other cuts pointing a
           return xy / Math.sqrt(xx * yy);
         };
         expect(fits(0), name + ' ' + key).toBeGreaterThan(0.9);
-        expect(fits(seconds - 0.06), name + ' the end of ' + key).toBeGreaterThan(0.85);
+        expect(fits(seconds - 0.06), name + ' the end of ' + key).toBeGreaterThan(0.8); // another build of the encoder comes to .82 for a whole call; the same one with its last 30 ms gone to .72
       }
     }
   }
