@@ -16,8 +16,10 @@ const LOOKS = 0.1, PLACE = 0.5, DIRT = 0.1;
 const OFF = [0.004, 0.008], FINE = [135, 45];
 /** older cars were given numbers behind the names of their parts */
 const plain = (name: string) => name.replace(/\.\d{3}$/, ''), triangles = (parts: Part[]) => parts.reduce((a, p) => a + p.index.length / 3, 0);
-/** who shares triangles: all that belongs to a door, but every lamp has its own. It is so small that it would go out first, and at night it is all one sees of a car */
-const purse = (n: Node, p: Part) => plain(n.name) + (p.material.startsWith('lamp_') ? ' ' + p.material : '');
+/** The spokes of a motorbike, which hang beside the wheel with its tyre. Each is thinner than anything one could see, and all of them together fill the wheel: they stay as they are, or a hub floats in an empty ring */
+const spokes = (n: Node, p: Part) => p.material === 'metal_bright' && /^wheel_/.test(n.name) && !n.parts.some(q => q.material === 'tyre');
+/** who shares triangles: all that belongs to a door, but every lamp has its own, and so has a fire. It is so small that it would go out first, and at night it is all one sees of a car */
+const purse = (n: Node, p: Part) => plain(n.name) + (/^(lamp_|ember$)/.test(p.material) || spokes(n, p) ? ' ' + p.material : '');
 /** how many triangles each part of a shape has */
 export function budget(nodes: Node[]): Map<string, number> { const m = new Map<string, number>(); for (const n of nodes) for (const p of n.parts) m.set(purse(n, p), (m.get(purse(n, p)) ?? 0) + p.index.length / 3); return m; }
 
@@ -88,7 +90,7 @@ export function choose(full: Node[], budgets: Map<string, number>[]): { shapes: 
   budgets.forEach((b, i) => {
     const picks = new Map<Part, Uint32Array>();
     last.forEach((n, at) => {
-      const purses = [...Map.groupBy(n.parts, p => purse(n, p))].map(([who, parts]) => ({ parts, left: thin(parts, b.get(who) ?? 0, i ? LOOKS / 2 : LOOKS, OFF[i]!) }));
+      const purses = [...Map.groupBy(n.parts, p => purse(n, p))].map(([who, parts]) => ({ parts, left: spokes(n, parts[0]!) && b.get(who) ? () => parts.map(p => p.index) : thin(parts, b.get(who) ?? 0, i ? LOOKS / 2 : LOOKS, OFF[i]!) }));
       const keep = new Map(n.parts.map(p => [p, new Uint8Array(p.position.length / 3)])), whole = full[at]!.parts.filter(p => b.get(purse(n, p)));
       // a corner that stays lets another one go, so it is looked at again, and further round about each time: some plates have their corners far away
       for (let round = 0, places: number[][]; round < 6; round++) {
