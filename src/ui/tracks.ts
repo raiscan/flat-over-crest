@@ -1,7 +1,7 @@
 /** The rallycross circuits: a picture of each, the medal for the best place, and from here into the heat. */
 
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
-import { inShed } from '../shared/shed.ts';
+import { forFun, inShed } from '../shared/shed.ts';
 import { factsOf } from '../shared/places.ts';
 import { Prompts, pageHead, type Ctx, type Plan, type Screen } from './core.ts';
 import { PurseTag } from './cups.ts';
@@ -41,14 +41,14 @@ export class TracksScreen implements Screen {
   }
   place() { return this.tiles[this.index]!.spec.place; }
   enter(): void {
-    this.purse.update(); for (const { spec, el } of this.tiles) { el.querySelector('.foc-medal')?.remove(); if (!inShed(this.ctx.settings().car)) el.appendChild(medalDisc(this.ctx.host.record(spec.id)?.medal ?? null) as unknown as Node); }
+    this.purse.update(); for (const { spec, el } of this.tiles) { el.querySelector('.foc-medal')?.remove(); if (!forFun(this.ctx.settings().car)) el.appendChild(medalDisc(this.ctx.host.record(spec.id)?.medal ?? null) as unknown as Node); }
     this.focus(this.index, false);
   }
   refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Race!' }, ...(this.tiles.length > 1 ? [{ nav: 'left' as const, label: 'Move' }] : []), { nav: 'back', label: 'Back' }]); }
   private focus(i: number, sound = true): void {
     const n = this.tiles.length; i = (i + n) % n; if (sound && i !== this.index) this.ctx.host.sound('move'); this.index = i; this.tiles.forEach((t, k) => toggle(t.el, 'is-focus', k === i));
     const { spec } = this.tiles[i]!, { car } = this.ctx.settings();
-    if (inShed(car)) {
+    if (inShed(car) && forFun(car)) {
       const best = this.ctx.host.shed?.best(car, spec.id);
       setText(this.note, `${factsOf(spec.place)!.line}  ·  ${CAR_SPEC[car].name}  ·  ${best ? stageTime(best) : 'Just for fun'}`); return;
     }
