@@ -45,6 +45,8 @@ export function quickTime(stage: StageData, ground: Ground, line: RoadData, bold
     if (c.s >= stage.road.length) return { time: (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt, trouble };
   } return { time: Infinity, trouble };
 }
+/** the share of the computer's time on the track that a good driver needs across the open country: 1 where there is none, or where the track is the quickest way */
+export function shareAcross(stage: StageData, ground: Ground, track: number): number { const line = quickLine(stage, ground); return line ? Math.min(1, ...[5.5, 6.5, 7.5].map(bold => quickTime(stage, ground, line, bold).time / track)) : 1; }
 const road = ({ road }: StageData): RoadData => ({ ...road, s0: 0, x: road.x.slice(-road.s0), z: road.z.slice(-road.s0), k: road.k.slice(-road.s0), count: road.count + road.s0 });
 if (import.meta.main) { // bun tools/quickline.ts dunes-1 [--points]: how much there is to be gained
   const { createGround, generateStage, stageById } = await import('../src/stage/index.ts'), { referenceTime } = await import('../src/sim/index.ts');

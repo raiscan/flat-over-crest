@@ -1,4 +1,4 @@
-import { Surface, type RoadData, type StageSpec } from '../../contracts.ts';
+import { Hit, Surface, type RoadData, type StageSpec } from '../../contracts.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Noise2 } from '../../shared/noise.ts';
 import { paced, through, type Fork } from '../circuit.ts';
@@ -87,8 +87,10 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   for (const [x, n, yaw, long, tone] of [[-27, -26, 1.45, 9, 0.12], [-46, -38, 0.3, 11, 0.6], [-34, -62, 2.6, 8, 0.4], [-50, -88, 0.1, 12, 0.05], [28, -34, -1.3, 10, 0.4], [66, -70, 0.9, 13, 0.6], [150, -190, 2.2, 14, 0.12], [-190, -260, 0.6, 15, 0.92]] as const) boat(m, x, n, yaw, long, tone, SEA);
   for (const [x, n, turn, tone] of [[-30, 12, 0.1, 0.1], [-36.5, 12.4, 0.1, 0.45], [-33, 19, 1.6, 0.8], [27, 16, -0.1, 0.3], [27.4, 9.6, 0, 0.95]] as const) m.put(x, n, turn, 2.5, 2.6, 6, { stuff: 'crate', tone }); m.house(-44, 34, 0.08, 14, 5, 22, { stuff: 'crate', tone: 0.75, windows: 'doors' }, { shape: 'gable', high: 2.4, stuff: 'crate', tone: 0.7 });
   m.put(MOLE[0], MOLE[1] + 5, 0, 2.6, 5.5, 2.6, { shape: 'round', stuff: 'paint', tone: 0.92, up: MOLE[2] - 0.4, level: true, solid: false }); m.put(MOLE[0], MOLE[1] + 5, 0, 1.4, 1.1, 1.4, { shape: 'round', stuff: 'lamp', tone: 0.1, up: MOLE[2] + 5.1, level: true, solid: false }); m.put(MOLE[0], MOLE[1] + 5, 0, 2.2, 0.9, 2.2, { shape: 'cone', stuff: 'paint', tone: 0.05, up: MOLE[2] + 6.2, level: true, solid: false });
-  // whitewashed stones show where the ledge ends
-  for (let s = CLIMB + 60; s < RIM - 20; s += 5) { const p = at(s, half(s, 1) + 1.05); m.put(p.x, -p.z, p.psi, 0.45, 0.5 + 0.15 * edge.at(s, 3), 0.8, { stuff: 'plaster', tone: 0.72, solid: false }); }
+  // the edge of the ledge: whitewashed stones on the straights, and in every bend a low wall that holds. On the other side one scrapes along the rock instead of climbing up it
+  const road = k.track.road, bend = (s: number) => { let most = 0; for (let q = -24; q <= 24; q += 6) most = Math.max(most, Math.abs(road.k[k.ix(s + q)]!)); return most > 1 / 170; };
+  for (let s = CLIMB + 50; s < RIM - 10; s += 2) { const a = at(s, -(half(s, -1) + 1.45)), b = at(s + 2, -(half(s + 2, -1) + 1.45)); out.segment(a.x, a.z, b.x, b.z, 0.2, Math.max(a.y, b.y) + 1.6, Hit.Rock); }
+  for (let s = CLIMB + 60, wall = false; s < RIM - 20; s += wall ? 1.7 : 5) { wall = bend(s); const p = at(s, half(s, 1) + 1.05), q = at(s + 1.7, half(s, 1) + 1.05); m.put(p.x, -p.z, p.psi, 0.42, (wall ? 0.62 : 0.5) + 0.12 * edge.at(s, 3), wall ? 1.62 : 0.8, { stuff: 'plaster', tone: 0.72, solid: false }); if (wall) out.segment(p.x, p.z, q.x, q.z, 0.22, Math.max(p.y, q.y) + 0.75, Hit.Wall); }
   { const p = at(L - 60, 0); pump(m, { x: p.x, n: -p.z, yaw: p.psi, up: g.height(p.x + 17, p.z) }); } m.done(); for (let q = 6; q < 90; q += 15) k.props.push({ type: 'glow', x: 0, y: KEY + 5.6, z: 8 + q, yaw: 0, s: -q, d: 0, n: 13, seed: 1 });
   // stones that have come down lie at the foot of the walls, never on the track; bushes, and a few gums by the water; on the plain only what the wind has left
   const put = (x: number, n: number) => { if (!free(x, n, 1.2)) return; if (rng.chance(0.12)) stand(ROCKS[0]!, x, n, rng.range(0.5, 1.1), true); else if (rng.chance(0.4)) stand(ROCKS[rng.chance(0.5) ? 1 : 2]!, x, n, rng.range(0.6, 1.3), false); else stand(rng.weighted(BUSH, q => q.weight), x, n, rng.range(0.7, 1.3), false); };
