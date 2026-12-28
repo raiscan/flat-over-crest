@@ -19,6 +19,7 @@ import { arrange, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
+import { REDRAWN } from './levels.ts';
 import { lighter, lightModel, several } from './lighter.ts';
 
 const args = process.argv.slice(2), both = !args.includes('--web') && !args.includes('--offline'), web = both || args.includes('--web'), offline = both || args.includes('--offline');
@@ -52,7 +53,7 @@ const places = (f: string) => [...stands.get(f) ?? []].join('-');
 // Keep neighbouring choices in one small pack. The ordinary garage never asks for any of these.
 const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
 const packs: Record<string, Record<string, string | Uint8Array>> = {}, where: Record<string, string> = {}; let before = 0;
-const smaller = (f: string): string[] => f.startsWith('car/') && f.endsWith('/car.glb') ? [1, 2].map(k => f.replace('.glb', `_lod${k}.glb`)).filter(l => all.includes(l)) : [], out: Record<string, Record<string, [string, number]>> = {}; // the second: which models come out of another one, by pack
+const smaller = (f: string): string[] => f.startsWith('car/') && f.endsWith('/car.glb') && !REDRAWN.test(f) ? [1, 2].map(k => f.replace('.glb', `_lod${k}.glb`)).filter(l => all.includes(l)) : [], out: Record<string, Record<string, [string, number]>> = {}; // the second: which models come out of another one, by pack
 const shapes = new Map<string, Uint8Array>(), told = new Set(all.flatMap(smaller)); await several(all.filter(f => f.endsWith('.glb') && !told.has(f)).map(f => async () => { const raws = [f, ...smaller(f)].map(l => readFileSync(join(A, l))); before += raws.reduce((a, b) => a + b.length, 0); shapes.set(f, await lightModel(f, raws[0], raws.slice(1))); }));
 // A stage only brings the plants and rocks that stand there. Very small packs go together.
 const woods = new Map<string, string>(); for (const [at, files] of Map.groupBy([...shapes.keys()].filter(f => /^(plants|rocks)\//.test(f)), places)) for (const f of files) woods.set(f, `plants/${at && files.reduce((a, f) => a + shapes.get(f)!.length, 0) >= 180e3 ? at : 'models'}.txt`);

@@ -4,7 +4,7 @@ import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
 import { parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
 import { levels, unpackShapes } from '../../src/gfx/levels.ts';
-import { budget, choose } from '../../tools/levels.ts';
+import { budget, choose, outward } from '../../tools/levels.ts';
 
 await MeshoptEncoder.ready;
 const some = (seed: number) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
@@ -48,6 +48,11 @@ for (const id of ['tarn', 'errand']) test(`${id}: no part has more triangles tha
     // the smallest shape is seen from 48 m, there a point of a 4K screen is 25 mm
     const was = reach(full); reach(nodes).forEach((x, i) => expect(was[i] - x).toBeLessThan(k ? 0.025 : 0.006));
   } });
+});
+test('a new triangle that turns its back to the outside is turned round, one the full shape has like that is not', () => {
+  const p = sheet(4), [a, b, c] = [0, 10, 2], up = (i: ArrayLike<number>) => { const at = (k: number, j: number) => p.position[i[k] * 3 + j]; return Math.sign((at(1, 2) - at(0, 2)) * (at(2, 0) - at(0, 0)) - (at(1, 0) - at(0, 0)) * (at(2, 2) - at(0, 2))); };
+  expect(up([a, b, c])).toBe(1); expect([...outward(p, Uint32Array.of(a, b, c))]).toEqual([a, b, c]); const turned = outward(p, Uint32Array.of(a, c, b)); expect(up(turned)).toBe(1); expect([...turned].sort((x, y) => x - y)).toEqual([a, c, b]);
+  expect([...outward({ ...p, index: Uint32Array.of(c, b, a) }, Uint32Array.of(b, a, c))]).toEqual([b, a, c]);
 });
 test('a lamp never goes out, however far away its car is', () => {
   const was = [1, 2].map(k => read(`vesper/car_lod${k}`)), { shapes } = choose(unpackNodes(packNodes(read('vesper/car'), i => MeshoptEncoder.reorderMesh(i, true, true))), was.map(budget)), lamps = (nodes: Node[]) => { const m: Record<string, number> = {}; for (const n of nodes) for (const p of n.parts) if (p.material.startsWith('lamp_')) m[p.material] = (m[p.material] ?? 0) + p.index.length / 3; return m; };

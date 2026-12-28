@@ -123,8 +123,8 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array): P
 
 // ---------------------------------------------------------------------------------------------- models
 await MeshoptEncoder.ready;
-/** how finely the corners stand (m) and point (bits a direction), and how many shades their colours have: a tenth of a millimetre for the car one walks round, whose shut lines lie so close to the paint that they break up otherwise, half a one for leaves, stones and people. Colours of other models are often numbers with a meaning and stay as they are */
-const fineness = (f: string): [number, number, number] => f.endsWith('/car.glb') ? [1e-4, 11, 95] : f.startsWith('car/') ? [2e-4, 10, 255] : /^(plants|rocks|props\/crowd)/.test(f) ? [5e-4, 9, 255] : [2.5e-4, 9, 255];
+/** how finely the corners stand (m) and point (bits a direction), and how many shades their colours have: a tenth of a millimetre for the car one walks round, whose shut lines lie so close to the paint that they break up otherwise, half a one for leaves, stones and people; the last shape of a car is seen from 50 m. Colours of other models are often numbers with a meaning and stay as they are */
+const fineness = (f: string): [number, number, number] => f.endsWith('/car.glb') ? [1e-4, 11, 95] : f.endsWith('/car_lod2.glb') ? [1e-3, 9, 95] : f.endsWith('/car_lod1.glb') ? [3e-4, 10, 95] : f.startsWith('car/') ? [2e-4, 10, 255] : /^(plants|rocks|props\/crowd)/.test(f) ? [5e-4, 9, 255] : [2.5e-4, 9, 255];
 /** the program that packs LZMA2, which is a tenth lighter than deflate for models and which src/shared/lzma.ts unpacks: 7-Zip or xz, whichever is there */
 const PACKER = Bun.which('7z') ? ['7z', 'a', '-txz', '-an', '-si', '-so', '-mx=9', '-m0=lzma2:d=16m:lc=0:lp=0:pb=0:fb=273:mc=2000', 'x'] : Bun.which('xz') ? ['xz', '-c', '-T1', '--lzma2=preset=9e,dict=16MiB,lc=0,lp=0,pb=0,nice=273,mf=bt4,depth=2000'] : null;
 if (!PACKER) console.log('neither 7z nor xz here: models are packed with deflate, which makes the page some 7 MB heavier');
