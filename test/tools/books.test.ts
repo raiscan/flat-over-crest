@@ -22,31 +22,28 @@ test('a further land brings no further recording for every co-driver', () => {
 });
 
 function car(bytes: number) {
-  const body = 'car/a/model.txt', full = 'car/a/full.txt', shape = 'car/a/car.glb', proxy = 'car/a/car_proxy.glb';
-  const packs = { [body]: { [proxy]: new Uint8Array(50e3) }, [full]: { [shape]: new Uint8Array(bytes) } };
-  const where = { [proxy]: body, [shape]: full };
-  const seats = arrange(packs, where, new Map([
+  const body = 'car/a/model.txt', full = 'car/a/full.txt';
+  const packs = { [body]: { 'car/a/car.glb': new Uint8Array(bytes), 'car/a/car_proxy.glb': new Uint8Array(50e3) } };
+  return arrange(packs, new Map([
     ['car/a/tex/paint.webp', body], ['car/a/tex/dash.webp', body],
     ['car/a/tex/seat_nrm.webp', full], ['car/a/tex/door_nrm.webp', full],
     ['car/a/tex/interior_col.webp', 'car/shared-1.txt'], ['car/a/tex/materials.json', body],
   ]), () => new Uint8Array(20e3));
-  return { packs, seats, where, body, full, proxy, shape } as const;
 }
 
-test('both shapes of a small car come in one text and all its own maps in one book', () => {
-  const { packs, seats, where, body, proxy, shape } = car(250e3);
-  expect(Object.keys(packs)).toEqual([body]);
-  expect(where[shape]).toBe(where[proxy]);
-  const packed = openPack(new TextEncoder().encode(makePack(packs[body])).buffer);
-  expect(packed.list[shape][2]).toBe(250e3); expect(packed.list[proxy][2]).toBe(50e3);
-  expect([...new Set(seats.values())]).toEqual(['car/a/model.book.webp', 'car/shared-1.book.webp', body]);
+test('the smaller shapes of a car are found where its full one lies', () => {
+  const { list } = openPack(new TextEncoder().encode(makePack({ 'car/a/car.glb': new Uint8Array(99), 'car/a/car.json': '{}' }, { 'car/a/car_lod1.glb': ['car/a/car.glb', 1], 'car/a/car_lod2.glb': ['car/a/car.glb', 2] })).buffer), [from, to] = list['car/a/car.glb'];
+  expect(list).toEqual({ 'car/a/car.glb': [from, to, 99, 0], 'car/a/car_lod1.glb': [from, to, 99, 1], 'car/a/car_lod2.glb': [from, to, 99, 2], 'car/a/car.json': [to, to + 2] });
+});
+
+test('all the maps of a small car come in one book', () => {
+  const seats = car(250e3);
+  expect([...new Set(seats.values())]).toEqual(['car/a/model.book.webp', 'car/shared-1.book.webp', 'car/a/model.txt']);
   expect(seats.get('car/a/tex/interior_col.webp')).toBe('car/shared-1.book.webp');
 });
 
 test('a car over the limit in letters still loads its fine detail separately', () => {
-  const { packs, seats, where, body, full, proxy, shape } = car(300e3);
-  expect(Object.keys(packs)).toEqual([body, full]);
-  expect(where[shape]).toBe(full); expect(where[proxy]).toBe(body);
+  const seats = car(300e3);
   expect(seats.get('car/a/tex/seat_nrm.webp')).toBe('car/a/full.book.webp');
   expect(seats.get('car/a/tex/paint.webp')).toBe('car/a/model.book.webp');
   expect(seats.has('car/a/tex/interior_col.webp')).toBe(false);
@@ -54,8 +51,8 @@ test('a car over the limit in letters still loads its fine detail separately', (
 
 test('one loose map and an extra cabin map still fit with the little car', () => {
   const body = 'car/b/model.txt', full = 'car/b/full.txt', cabin = 'car/b/tex/seat_col.webp', trim = 'car/b/tex/trim.jpg', light = 'car/b/tex/lamp.webp';
-  const packs = { [body]: { 'car/b/car_proxy.glb': new Uint8Array(800) }, [full]: { 'car/b/car.glb': new Uint8Array(16e3) } };
-  const seats = arrange(packs, {}, new Map([[cabin, body], [light, body], [trim, full]]), () => new Uint8Array(55e3));
+  const packs = { [body]: { 'car/b/car_proxy.glb': new Uint8Array(800), 'car/b/car.glb': new Uint8Array(16e3) } };
+  const seats = arrange(packs, new Map([[cabin, body], [light, body], [trim, full]]), () => new Uint8Array(55e3));
   expect(seats.get(cabin)).toBe('car/b/model.book.webp'); expect(seats.get(light)).toBe(seats.get(cabin));
   expect(seats.get(trim)).toBe(body);
 });

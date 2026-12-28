@@ -23,8 +23,10 @@ async function run(name: string, ...command: string[]): Promise<void> {
   console.log(`${wrong ? 'RED  ' : 'ok   '}${name.padEnd(36)} ${tests ? `${tests} tests${left ? `, ${left} left out` : ''}, ` : name === 'types' ? '' : 'no tests, '}${seconds.toFixed(1)} s, ${((p.resourceUsage()?.maxRSS ?? 0) / 2 ** 20).toFixed(0)} MB`);
   if (wrong) { red.push(name); console.log(said.split('\n').filter(l => l && !l.startsWith('(pass)')).slice(-60).map(l => '     ' + l.slice(0, 400)).join('\n')); }
 }
-const queue = files.filter(f => f !== LARGE).sort((a, b) => (took[b] ?? 1e9) - (took[a] ?? 1e9)), work = async () => { for (let f = queue.shift(); f; f = queue.shift()) await run(f, 'test', `./${f}`); };
+/** Five seconds, the usual limit for one test, are too few when several files run at once and somebody else needs the computer as well */
+const LIMIT = '20000';
+const queue = files.filter(f => f !== LARGE).sort((a, b) => (took[b] ?? 1e9) - (took[a] ?? 1e9)), work = async () => { for (let f = queue.shift(); f; f = queue.shift()) await run(f, 'test', '--timeout', LIMIT, `./${f}`); };
 await Promise.all([run('types', join(ROOT, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', '.'), ...Array.from({ length: jobs }, work)]);
-if (files.includes(LARGE)) await run(LARGE, 'test', `./${LARGE}`);
+if (files.includes(LARGE)) await run(LARGE, 'test', '--timeout', LIMIT, `./${LARGE}`);
 mkdirSync(join(ROOT, 'cache'), { recursive: true }); writeFileSync(NOTES, JSON.stringify(took));
 console.log(`${files.length} file${files.length > 1 ? 's' : ''} in ${((performance.now() - t0) / 1000).toFixed(0)} s: ${red.length ? `red: ${red.join(', ')}` : 'all green'}`); process.exit(red.length ? 1 : 0);

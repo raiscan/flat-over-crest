@@ -25,7 +25,7 @@ const ODD: Partial<Record<CarId, { shoulder: V; elbow: V; hand: V; long?: number
 };
 // Where the elbow can go, measured from the centre of the car. Outboard wheels, wings and scoops make the body look wider than the door beside it is.
 const ELBOW_ROOM: Partial<Record<CarId, number>> = {
-  bousculade: 0.58, knucklebone: 0.448, hedgefund: 0.516, halfstep: 0.307,
+  bousculade: 0.58, knucklebone: 0.448, hedgefund: 0.516, halfstep: 0.307, ladybird: 0.595, moonster: 0.6,
   rattlebag: 0.54, givre: 0.54, sbuffo: 0.57, highc: 0.57, pietrisco: 0.57, soprabito: 0.57,
 };
 export const ARM_PARTS = ['hands_upper_R', 'hands_lower_R', 'hands_glove_R', 'hands_upper_L', 'hands_lower_L', 'hands_glove_L'] as const;

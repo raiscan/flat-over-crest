@@ -6,7 +6,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { MEASURED, STAGES, TRACKS, createGround, generateStage, randomStage, stageById } from '../../src/stage/index.ts';
 import { makePlan } from '../../src/stage/plan.ts';
-import { checkNotes, checkRoad, checkTiles } from './checks.ts';
+import { checkNotes, checkRoad, checkSizes, checkTiles } from './checks.ts';
 import { level } from './desert.ts';
 
 /** The trial piece of open desert (docs/DUST-RUN.md, step 1): a faint track, a band to roam in, one fork */
@@ -19,7 +19,7 @@ test('nobody finds it who does not know its name', () => {
   for (let i = 0; i < 300; i++) expect(randomStage('road ' + i).place).not.toBe('dunes');
 });
 test('the track is a good road: as long as it says, no bend tighter than a long sweeper, nowhere near itself', () => {
-  const plan = makePlan(spec); expect(checkRoad(plan)).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]);
+  const plan = makePlan(spec); expect(checkRoad(plan)).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkSizes(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]);
   for (const r of [road, other]) for (let i = 0; i < r.count; i++) expect(Math.abs(r.k[i]!)).toBeLessThan(1 / 140);
   expect(road.lap).toBeUndefined(); expect(stage.once).toBeUndefined();
 });
