@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CIRCUITS, OPEN, RANDOM, Surface, UNFINISHED, type Ground, type GroundHit, type RoadData, type StageData } from '../../src/contracts.ts';
+import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type Ground, type GroundHit, type RoadData, type StageData } from '../../src/contracts.ts';
 import { Laps } from '../../src/game/laps.ts';
 import { Rescue, arrived, room } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
@@ -23,12 +23,12 @@ export function level(stage: StageData, ground: Ground) {
   });
 }
 
-/** What every stage of open desert has to keep (docs/DUST-RUN.md); each trial piece has a test file of its own that asks for the rest */
+/** What every stage of open desert has to keep (docs/DUST-RUN.md); each of them has a test file of its own that asks for the rest */
 export async function desert(id: string, /** no bend is tighter, metres */ tightest: number, /** as much room there is beside the track, but for thin posts and the arches */ clear: number) {
   const spec = stageById(id)!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, ways = stage.joker ? [road, stage.joker] : [road], hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   const at = (s: number, d: number, r: RoadData = road): [number, number] => { const i = Math.round(s - r.s0); return [r.x[i]! + Math.cos(r.psi[i]!) * d, r.z[i]! - Math.sin(r.psi[i]!) * d]; };
-  test('nobody finds it who does not know its name', () => {
-    expect(UNFINISHED).toContain(spec.place); for (const list of [OPEN, RANDOM, CIRCUITS]) expect(list).not.toContain(spec.place); for (const list of [STAGES, TRACKS, MEASURED]) expect(list.some(s => s.place === spec.place)).toBe(false);
+  test('it belongs to Dust Run and to nothing else', () => {
+    expect(DUST).toContain(spec.place); for (const list of [OPEN, RANDOM, CIRCUITS]) expect(list).not.toContain(spec.place); for (const list of [STAGES, TRACKS, MEASURED]) expect(list.some(s => s.place === spec.place)).toBe(false);
     for (let i = 0; i < 300; i++) expect(randomStage('road ' + i).place).not.toBe(spec.place);
   });
   test('the track is a good road, without a bend tighter than a long sweeper', () => {

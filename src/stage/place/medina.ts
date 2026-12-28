@@ -67,6 +67,6 @@ export const medina: Later = {
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: PALM, fern: [], heath: [], stump: [], log: [], stick: [], rock: [sp('boulder_ochre_01', 1, 0.4, 1, 0.55, 0.53, 0.25)] },
   roads: [{ id: 'medina-1', name: 'The Mud City', look: 'medina_gold', seed: 71, length: LONG, difficulty: 0.5 }],
   looks: ['medina_gold'], names: [['The'], ['Mud City']], gap: ' ', sheer: 'exact', land, wood: () => 0,
-  drawn: { route: () => ground().route, leads: true, half: s => (s < WALL + 20 ? lerp(4.4, 3.2, smoothstep(WALL - 40, WALL, s)) : lerp(3.1, 10, smoothstep(SQUARE - 4, SQUARE + 26, s))), crests: () => [], splits: () => [Math.round(LONG / 3), Math.round(LONG * 2 / 3)], names: () => [[0, 'The gate'], [110, 'The alleys'], [SQUARE, 'The great square']], track: () => false, park: () => false },
+  drawn: { route: () => ground().route, leads: true, half: s => (s < WALL + 20 ? lerp(4.4, 3.2, smoothstep(WALL - 40, WALL, s)) : lerp(3.1, 7.2, smoothstep(SQUARE - 4, SQUARE + 26, s))), crests: () => [], splits: () => [Math.round(LONG / 3), Math.round(LONG * 2 / 3)], names: () => [[0, 'The gate'], [110, 'The alleys'], [SQUARE, 'The great square']], track: () => false, park: () => false },
   dress,
 };
