@@ -153,7 +153,9 @@ export function measure(nodes: Node[], taken: (u: number, v: number) => number):
     const bonnet = (miss: number) => giant([2], 1.04, 0.4, z => z < front + 0.7, { signs: true, miss, smooth: () => true, worth: (s, size) => shown(s, size, shape) * Math.max(0, dot(s.out, AHEAD)) * (1 - 0.1 * Math.abs(s.at[2] - front + 0.2)) });
     if (!bonnet(0.015)) bonnet(0.08); // a bonnet full of louvres: over the line between two panels then
     giant([2], 1, 0.24, (z, y) => z > front + 0.7 && z < rear && y > high, { signs: true });
-    giant([1], 0.8, 0.28, z => z > -0.6, { miss: 0.06, worth: s => (s.at[2] > 0.6 ? 1 : 0.7) });
+    const flank = (least: number, miss: number, from = -0.6, signs = false) => giant([1], 0.8, least, z => z > from, { miss, signs, worth: s => (s.at[2] > 0.6 ? 1 : 0.7) });
+    // the shield of Dust Run has words on it: no edge may take a letter, and rather than be tiny it takes a sponsor's place
+    if (set !== 'dust' || !flank(0.5, 0, 0.22) && !flank(0.5, 0, 0.22, true) && !flank(0.4, 0, 0.22) && !flank(0.28, 0)) flank(0.28, 0.06);
     const tail = (from: number[], least: number) => giant(from, 0.88, least, z => z > rear + 0.2, { signs: true, two: true, smooth: out => dot(out, CHASE) < 0.7, worth: s => Math.sqrt(Math.max(0, dot(s.out, CHASE))) });
     if (tail([4], 0.24) < 0.46) tail([2], 0.34); // where there was only room for small ones the boot lid gets another
     let n = 0; SMALL.forEach(([size, pairs, room], k) => { for (let i = 0; i < pairs; i++) {

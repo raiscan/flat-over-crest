@@ -67,9 +67,11 @@ const RAGGED = ([
   ['smoothstep(0.03, 0.17, growth + (n2 - 0.5) * 0.08)', 'smoothstep(0.10, 0.80, growth + (n2 - 0.5) * 0.55 + grain * 0.30)'], ['needles, on * alive * seen * far)', 'needles, on * alive * seen * far * 0.35)'],
   ['on = smoothstep(0.0, 0.32, k.x)', 'on = smoothstep(0.0, 0.45, k.x + (vnoise(xz * 3.7) - 0.62) * 0.9)'], ['mix(vec3(0.270, 0.235, 0.085), vec3(0.500, 0.385, 0.150), k.z)', 'mix(vec3(0.215, 0.170, 0.075), vec3(0.390, 0.290, 0.130), k.z)'],
 ] as const).reduce((text, [from, to]) => { if (!text.includes(from)) throw new Error('red.ts has changed: ' + from); return text.replace(from, to); }, RED_GROUND);
+/** where the walls fall back the red earth turns into pale sand: from there it is dunes to the horizon */
+const PALING = over(RAGGED, `  float sand = smoothstep(4500.0, 4900.0, -world.z + (n3 - 0.5) * 160.0 + (n1 - 0.5) * 60.0); if (sand > 0.0) { float grain = dot(c, vec3(0.33)); c = mix(c, vec3(0.50, 0.355, 0.205) * (0.55 + 2.2 * grain) * clamp(1.0 + 1.6 * dot(N.xz, normalize(uSun.xz)), 0.65, 1.3), sand * 0.9); r = mix(r, 0.95, sand); }`);
 /** The Gorge: the sun has just come over the edge, and half of every wall lies in shadow */
 export const gorge: LaterLook = {
-  ground: ground([0.30, 0.135, 0.070], 0.9, RED_LAYERS, COMMON_HEAD + RAGGED, { SINK: '0.06', SILT: 'vec3(0.012, 0.042, 0.050)' /* the sea, and pools in the river: green and clear */ }),
+  ground: ground([0.30, 0.135, 0.070], 0.9, RED_LAYERS, COMMON_HEAD + PALING, { SINK: '0.06', SILT: 'vec3(0.012, 0.042, 0.050)' /* the sea, and pools in the river: green and clear */ }),
   airs: { gorge_morning: air({ sky: 'terra_noon', sunSide: 0.95, skyGain: 1.15, sunGain: 4.2, sun: [1.24, 1.0, 0.76], sunElevation: 0.62, sunSize: 0.6, fog: { density: 0.0003, falloff: 0.014, haze: 0.00007, tint: [1.0, 0.98, 0.98], extinction: [0.89, 1, 1.13], g: 0.72, sun: 0.6, banks: 0.05 }, wet: 0, rain: 0, snow: 0, wind: 0.3, exposure: 1.18, adapt: 0.42, grade: grade(1.48, 1.08, 0.01), lamps: 0, motes: 0.4, windows: 0.2 }) },
   palette: { clodMist: [0.66, 0.42, 0.27], dust: [0.70, 0.42, 0.25], mist: [0.74, 0.56, 0.42], clod: [0.36, 0.17, 0.085], water: [0.80, 0.70, 0.58], tuft: [0.42, 0.36, 0.16], leaf: [0.36, 0.33, 0.15], stone: [0.38, 0.20, 0.12] }, dirt: [0.36, 0.17, 0.085],
   herds: [], birds: { soar: ['eagle', 1.4, 2] }, crowd: 'warm', homes: 'terra', veils: 0.3, clumps: true,

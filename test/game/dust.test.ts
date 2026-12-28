@@ -28,6 +28,20 @@ test('every machine that may go has times of its own on every stage, and the slo
   expect(gold(0, 'bull')).toBeGreaterThan(gold(0)); expect(goes('royal')).toBe(false); expect(goes('potato')).toBe(false); expect(classOf('vesper')).toBe('car'); for (const id of MOTORBIKES) expect(classOf(id)).toBe('bike');
 });
 
+/** Rows of gold that tools/dust.ts has not worked out again since it lets everybody try every way: for some machines they are up to a fifth too easy. Whoever does so takes the stage out here */
+const OLD_ROWS = ['gorge-1', 'dunes-1', 'salt-1', 'storm-1', 'medina-1'];
+/** gold that is unusual for the machine, and why that is right */
+const UNUSUAL: Record<string, string> = { 'moonster pass-1': 'its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %' };
+test('gold is as hard for every machine as for the others: against its own pace, and against what is usual on that stage for its class', () => {
+  const stages = roads.map(r => r.id).filter(id => !OLD_ROWS.includes(id)), middle = (v: number[]) => { const q = [...v].sort((x, y) => x - y), n = q.length >> 1; return q.length % 2 ? q[n]! : (q[n - 1]! + q[n]!) / 2; }, odd: string[] = [], all: number[] = [];
+  for (const real of [false, true]) for (const kind of [...CLASSES, 'fan'] as const) { // the three with a fan are given other times on purpose (FAN in tools/dust.ts): they are compared with each other
+    const who = (Object.keys(DUST_PACE.off) as CarId[]).filter(id => (CAR_SPEC[id].fan ? 'fan' : classOf(id)) === kind), share = stages.map(s => who.map(id => { const t = dustTimes(s, id, real)!; return Math.log(t.gold / t.pace); })); let stage = stages.map(() => 0), own = who.map(() => 0);
+    for (let n = 0; n < 20; n++) { stage = share.map(row => middle(row.map((v, i) => v - own[i]!))); own = who.map((_, i) => middle(share.map((row, s) => row[i]! - stage[s]!))); }
+    who.forEach((id, i) => { if (Math.abs(own[i]!) > 0.08) odd.push(`${id}${real ? ' real' : ''} everywhere: ${(own[i]! * 100).toFixed(1)} %`); stages.forEach((s, n) => { const off = share[n]![i]! - own[i]! - stage[n]!; all.push(Math.abs(off)); if (Math.abs(off) > 0.06 && !UNUSUAL[`${id} ${s}`]) odd.push(`${id}${real ? ' real' : ''} ${s}: ${(off * 100).toFixed(1)} %`); }); });
+  }
+  console.log(`${all.length} golds on ${stages.length} stages, in the middle ${(middle(all) * 100).toFixed(1)} % away from what is usual, at most ${(Math.max(...all) * 100).toFixed(1)} %`); expect(odd).toEqual([]);
+});
+
 test('one goes on whatever the place; the stage just done may be driven again, and the better time counts', () => {
   const { run } = make(); expect(run.next).toBeNull(); expect(run.begin('royal')).toBe(false); expect(run.begin('vesper')).toBe(true); expect(run.begin('tarn')).toBe(false); expect(run.next).toBe(roads[0]!); expect(run.again).toBeNull();
   expect(run.finish(run.count, roads[1]!, 'vesper', 1, false)).toBeNull(); expect(run.finish(run.count, roads[0]!, 'tarn', 1, false)).toBeNull(); expect(run.finish(run.count + 1, roads[0]!, 'vesper', 1, false)).toBeNull(); // not its turn, not the car, another journey

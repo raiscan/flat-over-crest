@@ -36,3 +36,9 @@ export function gate(m: Mason, spot: Spot, long = 110): void {
   }
   put(0, 0, 12.6, 10.8, 5, { ...mud, shape: 'arch', solid: false }); put(0, 0, 10.6, 1.2, 1, { ...mud, at: 10.8, solid: false }); for (let q = -2; q <= 2; q++) put(q * 2.1, 2.2, 1.1, 1.3, 0.8, { ...mud, at: 10.8, solid: false });
 }
+
+/** the city behind that wall, as one sees it from outside: towers and domes over flat roofs */
+export function skyline(m: Mason, spot: Spot): void {
+  const put = placer(m, spot), mud: Piece = { stuff: 'mud', windows: 'small', solid: false }; for (const [a, b, w, h] of [[-62, 24, 8, 33], [-34, 46, 6, 26], [30, 40, 9, 41], [64, 20, 6, 25], [-98, 36, 7, 28], [96, 50, 7, 31], [12, 90, 8, 46], [-120, 70, 6, 24], [128, 30, 6, 22]] as const) { put(a, b, w, h * 0.6, w, { ...mud, tone: 0.55 }); put(a, b, w * 0.84, h * 0.28, w * 0.84, { ...mud, tone: 0.7, at: h * 0.6 }); put(a, b, w * 0.6, h * 0.12, w * 0.6, { ...mud, tone: 0.6, at: h * 0.88 }); put(a, b, w * 0.56, w * 0.36, w * 0.56, { shape: 'dome', stuff: 'mud', tone: 0.9, at: h, solid: false }); }
+  for (let i = 0; i < 26; i++) { const a = -140 + i * 11.2, high = 7 + 5 * ((i * 0.618) % 1); put(a, 14 + 8 * ((i * 0.37) % 1), 11, high, 14, { ...mud, tone: 0.4 + 0.4 * ((i * 0.77) % 1) }); } put(-14, 30, 17, 15, 17, { ...mud, tone: 0.6 }); put(-14, 30, 16, 9.5, 16, { shape: 'dome', stuff: 'mud', tone: 0.9, at: 15, solid: false });
+}

@@ -1,6 +1,7 @@
 import { Surface, type StageSpec } from '../../contracts.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import type { Noise2 } from '../../shared/noise.ts';
+import { dcos, dsin } from '../dmath.ts';
 import { log, lowSpruce, sp, spruce, stick, stump } from '../kinds.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
@@ -34,10 +35,28 @@ const wood = (N: Noise2, x: number, z: number): number => { const n = -z, { high
 function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { props, rng, at, half } = k;
   // poles that show the plough where the road is, high up where the snow lies
-  for (let s = 1680; s < 3420; s += 26) for (const e of [-1, 1]) { const p = at(s, e * (half(s, e) + 1.3)); props.push({ type: 'snowpole', ...p, yaw: p.psi, s, d: e * (half(s, e) + 1.3), seed: rng.int(0, 65535) }); }
+  for (let s = 1680; s < 3420; s += 26) if (s < 2780 || s > 2900) for (const e of [-1, 1]) { const p = at(s, e * (half(s, e) + 1.3)); props.push({ type: 'snowpole', ...p, yaw: p.psi, s, d: e * (half(s, e) + 1.3), seed: rng.int(0, 65535) }); }
   // the lights of the harbour, far below
   const path: number[] = []; for (let i = 0; i < 260; i++) { const x = rng.range(-900, 700) * (0.4 + 0.6 * rng.next()), n = 4560 + 420 * rng.next() ** 1.5 + 0.12 * Math.abs(x); path.push(x, SEA + rng.range(4, 26), -n); } for (let i = 0; i < 46; i++) path.push(-260 + i * 11, SEA + 7, -(4990 + 24 * Math.sqrt(i % 9))); props.push({ type: 'lights', x: 0, y: 0, z: -4600, yaw: 0, s: LONG, d: 0, path, seed: rng.int(0, 65535) });
-  { const m = new Mason(k); ship(m, { x: 60, n: 4985, yaw: -Math.PI / 2, up: SEA + 4 }); m.done(); }
+  const m = new Mason(k); ship(m, { x: 60, n: 4985, yaw: -Math.PI / 2, up: SEA + 4 }); const wood = (tone: number) => ({ stuff: 'wood', tone, windows: 'tall' } as const), road = k.track.road;
+  // in the valley: farms with wide roofs, a chapel, hay in long rows of posts
+  for (const [s, d, turn] of [[95, 30, 0.2], [180, -34, -0.3], [265, -30, 0.1], [410, 33, 0.4], [520, -40, 0.2], [700, 36, -0.2], [745, -32, 0.5]] as const) { const p = at(s, d); if (k.clearOf(p.x, p.z) < 12) continue; const yaw = p.psi + turn; m.house(p.x, -p.z, yaw, 9.5, 3, 12, { stuff: 'plaster', tone: 0.75, windows: 'tall' }, { shape: 'box', high: 0.2, stuff: 'wood', tone: 0.3, over: 0.2 }); m.put(p.x, -p.z, yaw, 9.9, 2.6, 12.4, { ...wood(0.35), up: 3.1, solid: false }); m.put(p.x, -p.z, yaw, 13, 3.1, 15.5, { shape: 'gable', stuff: 'slate', tone: 0.45, up: 5.7, solid: false }); m.put(p.x + 1.5, -p.z + 2, yaw, 0.8, 1.6, 0.8, { stuff: 'stone', tone: 0.6, up: 8.1, solid: false }); }
+  { const p = at(600, 27); m.house(p.x, -p.z, p.psi, 5, 3.8, 8.5, { stuff: 'plaster', tone: 0.8, windows: 'tall' }, { shape: 'gable', high: 3.6, stuff: 'slate', tone: 0.3 }); const q = at(605.4, 27); m.put(q.x, -q.z, q.psi, 2.4, 7.4, 2.4, { stuff: 'plaster', tone: 0.8, windows: 'tall' }); m.put(q.x, -q.z, q.psi, 2.8, 4.2, 2.8, { shape: 'cone', stuff: 'slate', tone: 0.3, up: 7.4, solid: false }); }
+  // walls of snow on both sides of the top, as high as the winter was long; and a roof over the road where avalanches come down
+  const ROOF = [2790, 2892] as const, HUT = 3060; for (const e of [-1, 1]) for (let s = 2330; s < 3560; s += 5) { if (s > ROOF[0] - 6 && s < ROOF[1] + 6 || Math.abs(s - HUT) < 34 && e > 0) continue; const d = e * (half(s, e) + 1.55), p = at(s + 2.5, d), high = 0.5 + 2.4 * smoothstep(2330, 2560, s) * smoothstep(3560, 3330, s) * (0.8 + 0.35 * dcos(s * 0.043 + e)); m.put(p.x, -p.z, p.psi, 1.3, high - 0.4, 5.6 + 9 * Math.abs(road.k[k.ix(s)]!), { stuff: 'snow', unseen: true }); }
+  // what one sees of them goes on without a step, however steep the road is
+  for (const [e, from, to] of [[-1, 2330, ROOF[0] - 5], [-1, ROOF[1] + 5, 3560], [1, 2330, ROOF[0] - 5], [1, ROOF[1] + 5, HUT - 34], [1, HUT + 36, 3560]] as const) for (let a = from; a < to; a += 120) {
+    const end = Math.min(to, a + 120), n = Math.ceil((end - a) / 2.5), path: number[] = [], zero = at(a, e * (half(a, e) + 1.55)); for (let i = 0; i <= n; i++) {
+      const s = a + (end - a) * i / n, d = e * (half(s, e) + 1.55), p = at(s, d), q = at(s, d + e), foot = at(s, d - e * 0.75), back = at(s, d + e * 3.4); let lies = 0; for (let t = -3; t <= 3; t++) { const o = at(s + 2.5 * t, d); lies += k.ground.height(o.x, o.z) / 7; }
+      const high = (0.5 + 2.4 * smoothstep(2330, 2560, s) * smoothstep(3560, 3330, s) * (0.8 + 0.35 * dcos(s * 0.043 + e))) * (1 + 0.045 * dcos(s * 0.31 + e) + 0.03 * dcos(s * 0.83 + 2 * e)); path.push(p.x - zero.x, p.z - zero.z, q.x - p.x, q.z - p.z, k.ground.height(foot.x, foot.z) - 0.4 - zero.y, lies + high - zero.y, k.ground.height(back.x, back.z) - 0.3 - zero.y); }
+    props.push({ type: 'snowbank', x: zero.x, y: zero.y, z: zero.z, yaw: 0, s: a, d: e * 5, path, seed: 7 });
+  }
+  for (let s = ROOF[0]; s < ROOF[1]; s += 6) { const p = at(s + 3, 0), w = half(s, 1), i = at(s + 3, w + 1.5), o = at(s + 3, -(w + 1.6)); m.put(p.x, -p.z, p.psi, 2 * w + 4.6, 0.7, 6.5, { stuff: 'concrete', tone: 0.6, up: 5.6, solid: false }); m.put(p.x, -p.z, p.psi, 2 * w + 5.4, 0.7, 6.5, { stuff: 'snow', tone: 0.8, up: 6.3, solid: false }); m.put(i.x, -i.z, i.psi, 0.7, 5.7, 6.5, { stuff: 'concrete', tone: 0.5 }); m.put(o.x, -o.z, o.psi, 0.6, 5.7, 0.9, { stuff: 'concrete', tone: 0.65 }); }
+  // the hut at the top, with a light in the window and a board that says how high one is
+  { const p = at(HUT, 17), q = at(HUT - 17, 6.4); m.house(p.x, -p.z, p.psi, 9, 4.6, 15, { stuff: 'stone', tone: 0.6, windows: 'tall' }, { shape: 'gable', high: 5, stuff: 'slate', tone: 0.3 }); m.put(p.x, -p.z, p.psi, 10.1, 5.1, 15.7, { stuff: 'snow', tone: 0.9, up: 4.8, solid: false, shape: 'gable' }); m.put(q.x, -q.z, q.psi, 3, 1.5, 0.12, { stuff: 'paint', tone: 0.92, up: 1.3, solid: false }); for (const e of [-1, 1]) m.put(q.x + dcos(q.psi) * e * 1.3, -q.z + dsin(q.psi) * e * 1.3, 0, 0.12, 2.8, 0.12, { stuff: 'steel', tone: 0.6, solid: true }); props.push({ type: 'post', ...at(HUT - 14, 9), yaw: p.psi, s: HUT, d: 9, seed: 5 }); }
+  // stones that say how far it is
+  for (let s = 500; s < LONG; s += 500) { const p = at(s, half(s, 1) + 1.5); m.put(p.x, -p.z, p.psi, 0.34, 0.7, 0.26, { stuff: 'stone', tone: 0.95, solid: false }); m.put(p.x, -p.z, p.psi, 0.36, 0.2, 0.28, { stuff: 'paint', tone: 0.15, up: 0.7, solid: false }); }
+  m.done();
 }
 
 export const pass: Later = {
