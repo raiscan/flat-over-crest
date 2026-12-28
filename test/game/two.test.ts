@@ -178,6 +178,17 @@ test('an ordinary car can get a shove from the other player’s tank, so its tim
   press('Back'); expect(game.settings({}).car).toBe('tarn');
 }, 15_000);
 
+test('a motorbike on either side is a race like any other: the time counts', async () => {
+  for (const [mine, theirs] of [['conker', 'potato'], ['conker', 'puddle'], ['tarn', 'puddle'], ['tarn', 'vesper']] as const) {
+    await meet(); const ui = pages.at(-1)!, host = hosts.at(-1)!; host.resetProgress();
+    ui.go('menu'); game.settings({ car: 'tarn' }); ui.go('two'); game.settings({ car: mine }); other.look({ ...entry, car: theirs });
+    await until(() => other.view().other?.car === mine && game.duel!.view().other?.car === theirs);
+    await off_we_go(); other.loaded(400); await until(() => game.state.phase === 'running');
+    game.finish(); other.done(42); await until(() => game.state.screen === 'two' && other.table?.phase === 'lobby');
+    expect(!!host.record(STAGES[1]!.id), `${mine} against ${theirs}`).toBe(theirs !== 'potato'); press('Back');
+  }
+}, 30_000);
+
 test('every car is there to choose at the table, whatever has been won, and nobody takes it home', async () => {
   await meet(); const car = () => game.settings({}).car, ui = pages.at(-1)!, forSale = () => root.querySelectorAll('.foc-row').some(e => e.textContent.startsWith('Buy this car') && e.style.display !== 'none' && e.parentNode?.parentNode?.parentNode); ui.go('menu'); await nap(20); game.settings({ car: 'tarn' }); ui.go('two'); await until(() => other.view().other?.car === 'tarn');
   press('Car'); expect(game.state.screen).toBe('garage'); const seen = new Set<string>(); for (let i = 0; i < 40 && !seen.has(car()); i++) { seen.add(car()); expect(forSale()).toBe(false); key('right'); }

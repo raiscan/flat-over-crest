@@ -5,7 +5,7 @@ import { Carver, type Plan, type RawTile } from './carve.ts';
 import { createGround } from './ground.ts';
 import { buildLand } from './land.ts';
 import { writeNotes } from './notes.ts';
-import { overLaps } from './circuit.ts';
+import { longer, overLaps } from './circuit.ts';
 import { LATER, type Later } from './places.ts';
 import { RUNS, choosePlan, drawnRoad, isDrawn, tryRoute, type Candidate } from './plan.ts';
 import { dress } from './props.ts';
@@ -89,5 +89,6 @@ async function finish(spec: StageSpec, plan: Plan, raw: RawTile[], say: Progress
   say(0.9, LABELS.trees); await breathe(); scatter(carver, ground, set.zones, out); out.thin(set.late, sown); if (!isDrawn(spec)) out.prune(new Built(out.segments));
   stage.scatter = out.groups(); stage.props = set.props; stage.cameras = set.cameras; stage.splits = set.splits; stage.colliders = { circles: new Float32Array(out.circles), segments: new Float32Array(out.segments) };
   stage.notes = writeNotes(carver, stage.colliders, set.bridges); say(1, 'Ready');
-  const lane = plan.branches.find(b => b.to !== undefined); return lane ? overLaps(stage, lane, (LATER[spec.place as keyof typeof LATER] as Later).circuit!.plan) : stage;
+  const lane = plan.branches.find(b => b.to !== undefined); if (!lane) return stage; const { circuit, open } = LATER[spec.place as keyof typeof LATER] as Later;
+  return circuit ? overLaps(stage, lane, circuit.plan) : { ...stage, joker: longer(stage.road, lane, open!.plan.earth) };
 }

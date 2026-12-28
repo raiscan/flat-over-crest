@@ -69,4 +69,19 @@ def driver():
     figure(b, 0, hip, Vector((0, -.305, .775)), Vector((0, -.225, .985)), (.305, -.050, .665), (q.x, q.y, q.z), (.110, .430, .510), (.090, .930, .330), (.065, -.46, .860), SPAL); b.done(sharp=50)
 
 
-def build_all(): b = MB('interior'); tub(b); seat(b); dashboard(b); b.done(sharp=40); steering_wheel(); needles(); hands(); driver()
+def codriver():
+    """beside the driver and set back, shoulders behind the shoulders, as cars with the wheel in the middle have it; on the right, for the umbrella is on the left; low and leaning back, for the roof comes down there.
+    Behind the driver's seat both seat and person bend towards the middle, for there the cabin grows narrow, and with the doors up one sees its wall from outside"""
+    x = .340
+    def bend(b):
+        for v in b.bm.verts: t = min(1, max(0, (-.40 - v.co.y) / .45)); v.co.x -= .050 * t * t * (3 - 2 * t)
+        b.done(sharp=40 if b.node[0] == 's' else 50)
+    b = MB('seat_codriver'); bucket(b, x, MID, SIDE, EP['blue'], K=[(-.050, .300, .128, .020), (-.140, .285, .124, .036), (-.290, .235, .112, .050), (-.420, .218, .095, .056), (-.520, .242, .102, .066), (-.600, .335, .122, .072), (-.700, .465, .130, .070), (-.785, .585, .122, .058), (-.840, .680, .112, .038), (-.872, .750, .098, .022), (-.890, .805, .086, .014), (-.898, .840, .074, .008)])
+    for sx in (-1, 1): b.box((.026, .30, .040), T((x + sx * .080, -.350, .185)), 'metal_dark')
+    NODE_MATRIX['seat_codriver'] = T((x, -.420, .168)); bend(b)
+    b = MB('crew_codriver'); hip = Vector((x, -.420, .325)); NODE_MATRIX['crew_codriver'] = T(hip)
+    figure(b, x, hip, Vector((x, -.690, .660)), Vector((x - .002, -.640, .852)), ((.085, -.470, .465), (.155, -.470, .465)), (.080, -.250, .550), (.070, 0, .470), (.070, .420, .270), (.055, -.830, .700), SPAL, False, .85)
+    b.box((.200, .010, .150), T((x, -.232, .562)) @ RX(-1.05), 'interior').pal(IP['paper']); bend(b)      # the notes
+
+
+def build_all(): b = MB('interior'); tub(b); seat(b); dashboard(b); b.done(sharp=40); steering_wheel(); needles(); hands(); driver(); codriver()
