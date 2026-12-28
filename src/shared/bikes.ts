@@ -34,6 +34,7 @@ export const FRAME = {
   carryon: { rake: .445, pivot: [.35, .315], grip: [.375, 1.108, -.374], dials: [8000, 300], chain: true, still: true, road: true },
   organetto: { rake: .471, pivot: [.335, .215], grip: [.32, 1.052, -.19], dials: [10000, 260], chain: true, road: true },
   teaspoon: { rake: .436, pivot: [.282, .225], grip: [.123, .655, -.243], dials: [18000, 180], chain: true, still: true, road: true },
+  toaster: { rake: .393, pivot: [.395, .2], grip: [.232, .821, -.285], dials: [14000, 330], chain: true, still: true, road: true },
   longweekend: { rake: .89, pivot: [.345, .465], grip: [.33, 1.497, .43], dials: [7000, 180], chain: true, road: true },
   fullenglish: { rake: .559, pivot: [.345, .33], grip: [.425, 1.088, -.159], dials: [7000, 220], road: true },
   boilwash: { rake: .41, pivot: [.4, .21], grip: [.232, .821, -.285], dials: [13000, 320], chain: true, still: true, road: true },

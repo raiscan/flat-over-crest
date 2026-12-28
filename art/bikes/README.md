@@ -82,7 +82,7 @@ Weight: ready to go with a full tank, without anybody on it. Speed: where the ai
 | Kettle | 165 with water and coal | steam, two cylinders, pushes both ways | 7.8 at 500 | 85 |
 | Full English | 335 | 2300 cc, three in a row lengthwise, 4-stroke, water, shaft | 103 at 6000 | 207 |
 | Boil Wash | 145 | two rotors, 600 cc by the way they are counted, water | 100 at 11000 | 300 |
-| *Toaster* | 140 | 499 cc, V4, 2-stroke, water | 139 at 12600 | **315** |
+| *Toaster* | 140 | 499 cc, V4, 2-stroke, water | 136 at 12000 | **316** |
 | Leek | 6,200 | 7.4 litres, six in a row, turbo diesel | 220 (300 hp) at 2600 | 138 |
 | Grandad | 7,400 | 11 litres, six in a row, turbo diesel out of something younger | 237 (320 hp) at 2100 | 137 |
 | Millepiedi | 9,400 | 13 litres, V8, turbo diesel | 382 (500 hp) at 1900 | 162 |
@@ -124,7 +124,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Kettle | margherita | 240 | .45 | .6 | .15 | 83, 103, 31 | 49050, 1470, 2219 | .007, .013 | .4 | 1200, 0 | .6 | 32 |
 | Full English | margherita | 410 | .49 | .5 | .165 | 182, 226, 36 | 28574, 1466, 2214 | .038, .074 | .42 | 4920, .68 | .5 | 38 |
 | Boil Wash | puddle | 220 | .51 | .56 | .125 | 66, 82, 24 | 14680, 770, 1162 | .04, .078 | .136 | 3410, .76 | .4 | 52 |
-| Toaster | puddle | 215 | .52 | .55 | .11 | 64, 79, 23 | 13760, 737, 1112 | .042, .081 | .182 | 3440, .78 | .38 | 55 |
+| Toaster | puddle | 215 | .52 | .55 | .11 | 64, 79, 23 | 13760, 737, 1112 | .042, .081 | .155 | 3440, .78 | .38 | 55 |
 
 **Engine** (`drive`; `speeds` begins with reverse, as theirs do: the bikes that have none are pushed with the feet)
 
@@ -143,7 +143,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Kettle | 850 | 1, 2, 0, 2000, 830 | 12, 114 | 193, 312, 276, 232, 186, 146, 112, 84, 60, 51 |
 | Full English | 6500 | 850, 1900, 2200, 6050, 6300 | 14, 80, 118, 156, 190, 225 | 102, 165, 192, 198, 193, 183, 164, 117 |
 | Boil Wash | 12500 | 2500, 6800, 7900, 11850, 12200 | 14, 106, 146, 186, 226, 268, 321 | 17, 28, 32, 36, 40, 49, 57, 66, 76, 83, 88, 87, 78, 60 |
-| Toaster | 13400 | 3000, 9000, 10000, 12900, 13150 | 14, 120, 160, 198, 236, 276, 320 | 17, 19, 22, 24, 26, 28, 36, 45, 55, 73, 94, 106, 107, 92, 70 |
+| Toaster | 13400 | 3000, 9800, 8600, 12850, 13150 | 14, 80, 112, 150, 198, 258, 336 | 7, 11, 13, 15, 17, 20, 25, 34, 50, 76, 100, 109, 108, 94, 75 |
 
 **Shape** (`FRAME` and `CAR_SPEC`; heights and places behind the middle, as in their files)
 
@@ -162,7 +162,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Kettle | .419 | [.355, .75] | [.32, 1.09, -.016] | 1.5 | .355, .032 | [.355, .034] | [.69, 1.14, 2.26] | [0, 1.69, .14] | .103 |
 | Full English | .559 | [.345, .33] | [.425, 1.088, -.159] | 1.695 | .336, .075 | [.323, .12] | [.99, 1.3, 2.41] | [0, 1.55, .19] | .152 |
 | Boil Wash | .41 | [.4, .21] | [.232, .821, -.285] | 1.4 | .3, .06 | [.318, .091] | [.55, 1.11, 2.04] | [0, 1.38, -.21] | .098 |
-| Toaster | .393 | [.395, .2] | [.232, .821, -.285] | 1.39 | .3, .06 | [.325, .095] | [.55, 1.08, 2.01] | [0, 1.36, -.23] | .092 |
+| Toaster | .393 | [.395, .2] | [.232, .821, -.285] | 1.39 | .3, .06 | [.325, .095] | [.55, 1.09, 2.01] | [0, 1.36, -.26] | .092 |
 
 **The trucks** (`CAR_SPEC` and `tuning.ts`; `mass` with a crew of two and their tools; `diesel: true`; idle, launch, shiftDown, shiftUp, resume and the limit stand in `machines.json`)
 
