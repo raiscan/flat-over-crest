@@ -127,7 +127,64 @@ def mousetrap():
     word(512, 705, 'MOUSETRAP', 92, '#2a2f35')
     sheet('#f0b426'); clocks('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'N', 10, 160)
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap}[bike]()
+def lighthouse():
+    """Bands by height, for the tank and the fairing. The strip beside them is the tail."""
+    y = lambda up: (.01 + (1.4 - up) * .64) * 1024
+    m.rectangle((0, 0, 522, 524), ivory)
+    for middle, half in [(.775, .052), (.965, .046), (1.150, .046), (1.335, .046)]:
+        m.rectangle((0, y(middle + half), 522, y(middle - half)), primary)
+    m.rectangle((522, 402, 1024, 524), ivory); m.rectangle((835, 402, 890, 524), primary)
+    board('HONCHO', red, navy)
+    word(512, 705, 'LIGHTHOUSE', 150, navy)
+    sheet(navy); clocks('#14171a', '#f5f2e8', '#9aa2a9', red, 'H', 10, 200)
+    # The road book: distance, what comes, and a hint.
+    d.rectangle((0, 256, 511, 511), fill='#f7f3e6')
+    for i, (km, turn, note) in enumerate([('212.4', 40, 'DUNES'), ('218.9', -36, 'WELL'), ('231.0', 0, 'KEEP N')]):
+        y0 = 300 + 85*i; word(84, y0, km, 46, navy); d.line((0, y0+42, 512, y0+42), navy, 4); d.line((250, y0+28, 250, y0-2, 250+turn, y0-26), navy, 8); d.polygon([(250+turn, y0-38), (234+turn, y0-14), (266+turn, y0-14)], navy); word(414, y0, note, 34, red)
+    for x in (168, 330): d.line((x, 256, x, 512), navy, 4)
+
+def elbows():
+    """A pinstriped band along the tank, rising to the front."""
+    for s, at in zip((1, -1), flank(-.14, .39, 1.09, .73)):
+        m.polygon([at(*q) for q in [(-.2, .908), (.10, .958), (.45, 1.003), (.45, .955), (.10, .905), (-.2, .868)]], ivory)
+        for up in (.0115, -.062):
+            d.line([at(y, z + up) for y, z in [(-.2, .908), (.10, .958), (.45, 1.003)]], '#f3e6c4', 3)
+        word(*at(.13, .935), 'HOLLBACH', 27, '#2c3426')
+    board('HOLLBACH', '#2c3426', '#2c3426')
+    word(512, 705, 'ELBOWS', 118, '#2c3426')
+    sheet('#1a1d18'); clocks('#101210', '#f3e6c4', '#b9bcc0', '#c9a66b', 'H', 10, 180)
+
+def carryon():
+    """Two-tone: teal above, cream below, a red line between. The nose uses the same page as the tank, a little higher up in the air."""
+    for s, at in zip((1, -1), flank(-.17, .82, 1.145, .48)):
+        edge = [(-.3, .885), (.05, .912), (.25, .938), (.45, .958), (.9, .925)]
+        m.polygon([at(*q) for q in edge + [(.9, .645), (-.3, .645)]], ivory); d.line([at(*q) for q in edge], '#d9472b', 5, joint='curve')
+        word(*at(.17, .975), 'GRUMBOLD', 26, cream)
+    board('GRUMBOLD', '#1d4d59', '#d9472b')
+    word(512, 705, 'CARRY-ON', 140, '#1d4d59')
+    sheet('#17191b'); clocks('#0f1112', '#efe6d0', '#8a9095', '#d9472b', 'G', 8, 300)
+
+def organetto():
+    """A gold line along the tank with the maker's name below it, as thin as a hair on both edges."""
+    for s, at in zip((1, -1), flank(-.14, .375, .985, .85)):
+        m.polygon([at(*q) for q in [(.03, .899), (.4, .936), (.4, .954), (.03, .917)]], ivory)
+        word(*at(.17, .872), 'SAETTA', 40, '#f0dcae')
+    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((522, 455, 1024, 470), ivory)
+    board('SAETTA', '#5a0e18', '#5a0e18')
+    word(512, 705, 'ORGANETTO', 128, '#5a0e18')
+    sheet('#2a1210'); clocks('#101112', '#f4ecd8', '#cfd2d4', '#d8b25a', 'S', 10, 260)
+
+def teaspoon():
+    """Bare metal with one thin blue line from the nose to the tail end."""
+    for s, at in zip((1, -1), flank(-.13, 1.0, .84, .34)):
+        d.line([at(*q) for q in [(-.13, .655), (.2, .70), (.5, .66), (.8, .565), (1.0, .47)]], '#26407a', 5, joint='curve')
+        word(*at(.33, .735), 'KITAMI', 25, '#26407a')
+    m.rectangle((522, 402, 1024, 524), primary)
+    board('KITAMI', '#26407a', '#26407a')
+    word(512, 705, 'TEASPOON', 128, '#26407a')
+    sheet('#17191b'); clocks('#f2f2ee', '#22262a', '#9aa0a6', '#26407a', 'K', 18, 180)
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

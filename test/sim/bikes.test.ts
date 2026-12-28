@@ -108,7 +108,7 @@ test('the horn of a bike from the garage is only a horn: nothing pushes, and no 
 });
 
 /** two-strokes, and the others: what the engine takes away with the throttle shut */
-const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita'], FOUR: readonly Bike[] = ['billycan'];
+const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto'];
 test('off the throttle at eighty a two-stroke runs on, and a four-stroke holds back', () => {
   // m/s² over three seconds on level tarmac
   const slowing = (id: Bike) => { const v = fixture(Surface.Tarmac).vehicle(id), c = v.state; v.place(0, 0, true, 80 / 3.6); run(v, 24, gas(.3)); const from = c.speed; run(v, 180, gas(0)); return (from - c.speed) / 3; };

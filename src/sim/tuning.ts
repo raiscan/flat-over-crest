@@ -128,7 +128,8 @@ export const driver = {
 
 export type Changes = {
   chassis?: Partial<Omit<typeof chassis, "wheelbase" | "track" | "radius" | "roof">>;
-  drive?: Partial<Omit<typeof drive, "limit">> & { /** rpm from one torque to the next, for an engine whose whole life lies below 2500 */ step?: number };
+  drive?: Partial<Omit<typeof drive, "limit">> & { /** rpm from one torque to the next, for an engine whose whole life lies below 2500 */ step?: number;
+    /** how far the throttle has to be open for the clutch hand to hold the launch revs, for an engine with nothing below them; else the revs follow the throttle */ bite?: number };
   tyres?: Partial<typeof tyres>;
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;

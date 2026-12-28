@@ -27,6 +27,12 @@ export interface Make {
   /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes;
   /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
   rim: { base: V; roughness?: number; metallic?: number };
+  /** cast instead of wires: arms, how wide one is, how far it leans round, two and two (a fork) */ cast?: [arms: number, wide: number, sweep?: number, forked?: boolean];
+  /** discs in front (one or two), their radius in front and behind; 0: none. Else as on the Jumper */ discs?: { front: number; rear: number; two?: boolean };
+  /** the legs and what holds them lie so far behind the line through the axle about which they turn */ lead?: number;
+  /** where the fork ends at the top, when that is far below the grips */ top?: number;
+  /** the right half of the handlebar, from the middle to the grip; false: this bike draws its own */ bend?: V[] | false;
+  /** the clocks are on the body, not on the bars */ still?: boolean;
   /** materials that only this bike has */ own?: Record<string, { base: V; roughness?: number; metallic?: number; clearcoat?: number }>;
 }
 export const crosser: Make = { rims: [21 * .0127, 18 * .0127], wires: true, blocks: [.012, 40, .016, .033], legs: [.093, .82, .024, .034, 'brass'], stand: .392, clothes: 'cross', mate: 'rally', block: [.59, .84], rim: { base: [.091, .108, .134] } };
@@ -49,7 +55,7 @@ export function shell(p: Press, name: string, m: string, rows: number[][], uv?: 
 }
 
 /** Two parts of the same wheel in each pair of slots, so both get the axle's own motion blur. */
-function wheel(p: Press, id: Bike, { rims, wires: big, drums, blocks: [tall, many, wide, long] }: Make, back: boolean) {
+function wheel(p: Press, id: Bike, { rims, wires: big, drums, blocks: [tall, many, wide, long], cast, discs }: Make, back: boolean) {
   const spec = CAR_SPEC[id], axle = back ? 'R' : 'F', tyre = 'wheel_' + axle + 'L', hub = 'wheel_' + axle + 'R';
   const [r, w] = back && spec.rear || [spec.radius, spec.tyre], rim = rims[+back], n = p.count(52, 24, 12);
   const o: V = [0, r, spec.wheelbase * (back ? .5 : -.5)];
@@ -66,6 +72,7 @@ function wheel(p: Press, id: Bike, { rims, wires: big, drums, blocks: [tall, man
       [plus(mul(X, cos(angle)), rad, sin(angle)), plus(mul(rad, cos(angle)), X, -sin(angle)), [0, -sin(a), cos(a)]]);
   }
   const h = w * .69;
+  if (cast) return casting(p, hub, back ? arm : fork, o, rim, h, cast, discs ?? { front: .139, rear: .111 }, back);
   if (p.lod === 2) {
     if (big) {
       p.lathe(hub, 'rim', o, X, [[-h, rim - .021], [-h, rim], [h, rim], [h, rim - .021]], n);
@@ -99,7 +106,8 @@ function wheel(p: Press, id: Bike, { rims, wires: big, drums, blocks: [tall, man
     if (!p.lod) for (const x of [.021, .027, .033]) p.lathe(hub, 'disc', o, mul(X, s), [[x - .0016, r], [x - .0008, r + .004], [x + .0008, r + .004], [x + .0016, r]], n);
     return;
   }
-  const d = back ? .111 : .139, f = back ? 1 : -1;
+  const d = discs ? back ? discs.rear : discs.front : back ? .111 : .139, f = back ? 1 : -1; if (!d) return;
+  if (discs?.two && !back) disc(p, hub, fork, o, d, 1);
   p.lathe(hub, 'disc', o, mul(X, f), [[.05, .043], [.047, d], [.053, d], [.053, .044]], n);
   if (!p.lod) for (const a of steps(24, 0, 2 * PI).slice(1)) {
     const dot = plus(o, [.0535 * f, (d - .014) * cos(a), (d - .014) * sin(a)]);
@@ -108,8 +116,27 @@ function wheel(p: Press, id: Bike, { rims, wires: big, drums, blocks: [tall, man
   p.box(back ? arm : fork, 'caliper', plus(o, [f * .064, .036, d - .024]), [.043, .092, .055], p.lod ? 0 : .009);
 }
 
+/** A brake disc with its clamp, on one side of a wheel. */
+function disc(p: Press, hub: string, holder: string, o: V, d: number, f: number, x = .05) {
+  const n = p.count(52, 24, 12); p.lathe(hub, 'disc', o, mul(X, f), [[x, .043], [x - .003, d], [x + .003, d], [x + .003, .044]], n);
+  if (!p.lod) for (const a of steps(24, 0, 2 * PI).slice(1)) p.lathe(hub, dark, plus(o, [(x + .0035) * f, (d - .014) * cos(a), (d - .014) * sin(a)]), mul(X, f), [[0, .005], [0, .0001]], 5);
+  p.box(holder, 'caliper', plus(o, [f * (x + .014), .036, d - .024]), [.043, .092, .055], p.lod ? 0 : .009);
+}
+/** A cast wheel: a ring, a hub and flat arms, straight, leaning or in pairs. */
+function casting(p: Press, hub: string, holder: string, o: V, rim: number, h: number, [arms, wide, sweep = 0, forked]: NonNullable<Make['cast']>, discs: NonNullable<Make['discs']>, back: boolean) {
+  const n = p.count(52, 24, 12);
+  p.lathe(hub, 'rim', o, X, [[-h, rim], [h, rim], [h, rim - .012], [.62 * h, rim - .024], [-.62 * h, rim - .024], [-h, rim - .012], [-h, rim]], n);
+  p.lathe(hub, 'rim', o, X, [[-h * .8, .001], [-h * .8, .034], [-h * .5, .046], [h * .5, .046], [h * .8, .034], [h * .8, .001]], p.count(26, 14, 8)); p.tube(hub, dark, plus(o, X, -.058), plus(o, X, .058), .02, p.count(14, 8, 5), true);
+  for (let i = 0; i < arms; i++) for (const s of forked ? sides : [0]) {
+    const a = i * 2 * PI / arms, far = rim - .016, rows = steps(p.count(6, 3, 1)), way = (t: number) => a + sweep * t + s * PI / arms * .5 * Math.max(0, (t - .3) / .7);
+    const at = (u: number, t: number): V => { const r = .036 + (far - .036) * t, b = way(t), y = Math.sign(cos(u)) * Math.abs(cos(u)) ** .5 * (wide * (forked ? .66 : 1) * (1 - .3 * t)), x = Math.sign(sin(u)) * Math.abs(sin(u)) ** .5 * h * (.62 - .16 * t); return plus(o, [x, r * cos(b) - y * sin(b), r * sin(b) + y * cos(b)]); };
+    p.skin(hub, 'rim', steps(p.count(12, 6, 4), 0, 2 * PI), rows, at, (u, t) => { const b = way(t), y = cos(u), x = sin(u); return [x * 1.4, -y * sin(b), y * cos(b)]; }, undefined, 1, true);
+  }
+  const d = back ? discs.rear : discs.front; if (d) for (const f of back ? [1] : discs.two ? sides : [-1]) disc(p, hub, holder, o, d, f, Math.max(.05, h + .014));
+}
+
 /** The faces slope towards the rider. Draw the pointers at noon. */
-export function clocks(p: Press, at: V, r: number) {
+export function clocks(p: Press, at: V, r: number, bars = 'bars') {
   const [, up, out] = axes(-.77);
   for (const s of sides) {
     const a = plus(at, X, s * 1.14 * r), n = p.count(30, 16, 8), name = s < 0 ? 'needle_rpm' : 'needle_speed';
@@ -129,21 +156,23 @@ export function clocks(p: Press, at: V, r: number) {
 }
 
 export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press) => void) {
-  const { legs: [apart, high, leg, sleeve, sleeves] } = make;
+  const { legs: [apart, high, leg, sleeve, sleeves], lead = 0, bend, top } = make;
   const spec = CAR_SPEC[id], dir = 'assets/car/' + id + '/', { grip: [x, y, z], pivot, rake, dials }: Frame = FRAME[id];
   mkdirSync(dir + 'tex', { recursive: true });
   const json = (file: string, data: unknown) => Bun.write(dir + file + '.json', JSON.stringify(data, null, 1));
   const used = new Set<string>();
   for (const lod of [0, 1, 2]) {
-    const p = new Press(lod), o: V = [0, spec.radius, -spec.wheelbase / 2], stem = (h: number, s = 0): V => [s, h, o[2] + Math.tan(rake) * (h - o[1])];
+    const p = new Press(lod), o: V = [0, spec.radius, -spec.wheelbase / 2], stem = (h: number, s = 0): V => [s, h, o[2] + lead + Math.tan(rake) * (h - o[1])];
     p.node(body); p.node(bars, o); p.node(fork, o); p.node(arm, [0, ...pivot]);
     wheel(p, id, make, false); wheel(p, id, make, true);
     for (const s of sides) {
       const w = apart * s, h = high;
       p.tube(fork, bright, stem(o[1] - .032, w), stem(h + .14, w), leg, p.count(12, 7, 5), true);
-      p.tube(bars, sleeves, stem(h - .094, w), stem(y - .032, w), sleeve, p.count(12, 7, 5), true);
+      p.tube(bars, sleeves, stem(h - .094, w), stem(top ?? y - .032, w), sleeve, p.count(12, 7, 5), true);
       p.tube(fork, dark, plus(o, X, s * .06), plus(o, X, w + s * .038), .026, lod ? 5 : 8, !lod);
-      rail(p, bars, bright, .014, [stem(y - .049), [s * .114, y - .04, z - .084], [s * (x - .08), y, z], [s * x, y, z]]);
+      if (lead) p.box(fork, sleeve > leg ? dark : bright, plus(o, [w, 0, lead / 2]), [2.4 * leg, 2.6 * leg, lead + 3 * leg], lod ? 0 : leg);
+      if (bend === undefined) rail(p, bars, bright, .014, [stem(y - .049), [s * .114, y - .04, z - .084], [s * (x - .08), y, z], [s * x, y, z]]);
+      else if (bend) pipe(p, bars, bright, [...bend, [x - .09, y, z], [x, y, z]].map(([i, j, k]) => [s * i, j, k]), .0135, p.count(18, 9, 5), p.count(9, 6, 4));
       p.tube(bars, rubber, [s * (x - .08), y, z], [s * (x + .067), y, z], .021, lod ? 6 : 10, lod < 2);
       if (lod < 2) p.tube(bars, bright, [s * (x + .068), y, z], [s * (x + .075), y, z], .018, 8, true);
       if (lod < 2) {
@@ -152,7 +181,7 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
         rail(p, bars, bright, .006, [[s * (x - .096), y, z], [s * (x - .061), y, z - .081], [s * (x + .043), y, z - .064]]);
       }
     }
-    p.tube(bars, dark, stem(y - .036, -.113), stem(y - .036, .113), .033, lod ? 5 : 8, !lod);
+    if (top === undefined) p.tube(bars, dark, stem(y - .036, -.113), stem(y - .036, .113), .033, lod ? 5 : 8, !lod);
     const foot: V = [-.33, .059, .27];
     p.tube('stand', dark, [-.111, make.stand, .116], foot, .014, lod ? 4 : 8, !lod);
     p.box('stand', dark, foot, [.072, .014, .085]);
@@ -235,17 +264,17 @@ export function gaiter(p: Press, foot: V, top: V, r: number) {
   p.lathe(fork, rubber, foot, axis, [[0, r * .8], ...Array.from({ length: n }, (_, i) => { const e = 1 - .22 * i / n, t = long / n; return [[(i + .1) * t, r * e], [(i + .32) * t, r * 1.3 * e], [(i + .6) * t, r * 1.3 * e], [(i + .84) * t, r * e]]; }).flat(), [long, r * .7]], p.count(16, 9, 5));
 }
 /** A finned barrel. Ribs are flat plates with round corners: [height, half width, half depth]. */
-export function ribs(p: Press, m: string, foot: V, lean: number, rows: number[][], thick = .0028, core = .78) {
-  const [, up, back] = axes(-lean), at = (h: number) => plus(foot, up, h), last = rows[rows.length - 1], first = rows[0], keep = rows.filter((_, i) => p.lod === 0 || p.lod === 1 && i % 2 === 0);
-  p.box(body, dark, at((first[0] + last[0]) / 2 - .012), [2 * core * first[1], last[0] - first[0] + .036, 2 * core * first[2]], p.lod ? 0 : .02, undefined, [X, up, back]);
-  if (p.lod === 2) return p.box(body, m, at((first[0] + last[0]) / 2), [2 * last[1], last[0] - first[0], 2 * last[2]], 0, undefined, [X, up, back]);
+export function ribs(p: Press, m: string, foot: V, lean: number, rows: number[][], thick = .0028, core = .78, frame = axes(-lean), name = body) {
+  const [X, up, back] = frame, at = (h: number) => plus(foot, up, h), last = rows[rows.length - 1], first = rows[0], keep = rows.filter((_, i) => p.lod === 0 || p.lod === 1 && i % 2 === 0);
+  p.box(name, dark, at((first[0] + last[0]) / 2 - .012), [2 * core * first[1], last[0] - first[0] + .036, 2 * core * first[2]], p.lod ? 0 : .02, undefined, [X, up, back]);
+  if (p.lod === 2) return p.box(name, m, at((first[0] + last[0]) / 2), [2 * last[1], last[0] - first[0], 2 * last[2]], 0, undefined, [X, up, back]);
   for (const [h, w, d] of keep) {
     const corner = Math.min(w, d) * .34, edge: [number, number][] = [];
     for (const [i, j, a] of [[1, 1, 0], [-1, 1, .5], [-1, -1, 1], [1, -1, 1.5]]) for (const t of steps(p.count(3, 1, 0), 0, .5)) edge.push([i * (w - corner) + corner * cos((a + t) * PI), j * (d - corner) + corner * sin((a + t) * PI)]);
     edge.push(edge[0]);
     const place = (k: number, y: number, f = 1): V => plus(plus(plus(foot, X, edge[k][0] * f), back, edge[k][1] * f), up, y), idx = edge.map((_, i) => i);
-    p.skin(body, m, idx, [0, 1], (k, v) => place(k, h + (v - .5) * thick), k => plus(mul(X, edge[k][0] / w), back, edge[k][1] / d), undefined, 1, true);
-    for (const f of [-1, 1]) p.skin(body, m, idx, [0, 1], (k, v) => place(k, h + f * thick / 2, v ? 1 : core * .9), mul(up, f), undefined, 1, true);
+    p.skin(name, m, idx, [0, 1], (k, v) => place(k, h + (v - .5) * thick), k => plus(mul(X, edge[k][0] / w), back, edge[k][1] / d), undefined, 1, true);
+    for (const f of [-1, 1]) p.skin(name, m, idx, [0, 1], (k, v) => place(k, h + f * thick / 2, v ? 1 : core * .9), mul(up, f), undefined, 1, true);
   }
 }
 /** Chain and chain wheels on the left. Both places: height, aft. */
