@@ -295,6 +295,15 @@
   "roughness": 0.5,
   "clearcoat": 0
  },
+ "mustard": {
+  "base": [
+   0.81,
+   0.44,
+   0.048
+  ],
+  "roughness": 0.61,
+  "clearcoat": 0
+ },
  "needles": {
   "rpm": {
    "zero": 2.27,

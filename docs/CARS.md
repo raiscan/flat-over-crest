@@ -29,8 +29,9 @@ A private car needs its line in `src/shared/privateer/cars.ts`, its road engine 
 `car.glb` (the full model, up to about 250,000 triangles and 11 MB), `car_lod1.glb` (up to 70,000), `car_lod2.glb` (up to 14,000),
 `car_proxy.glb` (one closed hull of up to 600 triangles, used in reflections and shadows), `car.json` (eye, places of the lamps
 and exhausts) and `tex/`. Everything together at most 16 MB. The finished page makes both `lod` shapes out of the full one and only takes the number of triangles of each
-part from these files, so a part that is missing in them stays away from afar on the page too. If they are something of their own (the tank's tracks are links from near and a
-belt from afar), add the car to `REDRAWN` in `tools/levels.ts`, and they travel as they are.
+part from these files, so a part that is missing in them stays away from afar on the page too. A wheel takes as many as it needs to stay round, however many blocks its tyre
+has. If the shapes are something of their own (the tank's tracks are links from near and a belt from afar), add the car to `REDRAWN` in `tools/levels.ts`, and they travel as
+they are.
 
 **Axes:** origin on the ground at the middle of the wheelbase. In Blender the nose points to +Y and the right side is +X.
 
@@ -48,6 +49,7 @@ belt from afar), add the car to `REDRAWN` in `tools/levels.ts`, and they travel 
 - `canopy`, or doors that swing up: `scissor` in `car.json` names the part, its pivot, axis and angle and what it carries, and `doors` in `CAR_SPEC` says that the car has some; the garage shows them
 - `wheel_FL` … `wheel_RR` (rim, tyre, disc; axle along X, spokes facing outwards), `caliper_FL` … `caliper_RR` (they steer and jump with the wheel but do not spin; a shell over a front wheel that turns with it belongs here; one that is part of the nose belongs to `bumper_F`)
 - `interior`, `steering_wheel` and `hands` (same origin at the hub, turning about the column), `needle_rpm`, `needle_speed`, `wiper_L`, `wiper_R`, `crew_driver`, `crew_codriver`
+- `seat_codriver`: a seat beside the driver that can be taken out. In rallycross the driver is alone: whatever ends in `_codriver` stays at home there (`alone` in `SceneFrame`). Where nobody fits in, leave both out and set `radio` in `CAR_SPEC`: then the corners are called from the service tent (`src/audio/radio.ts`). `test/gfx/codriver.test.ts` knows who sits where
 - at most 57 nodes with something in them: the arms bring 5 more, and the game has room for 64
 
 **The driver's arms** are made by the game, the same way for every car (`src/gfx/arms.ts`): the gloves go along with the wheel for about a quarter turn and then let

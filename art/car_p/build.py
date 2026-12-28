@@ -15,6 +15,7 @@ W4 = ('FL', 'FR', 'RL', 'RR')
 NODE_ORDER = getattr(D, 'NODES', None) or ['body', 'bonnet', 'bootlid', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'mirror_L', 'mirror_R', 'spoiler', 'glass', 'lamps', 'lamps_glass', 'interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed',
               *['wheel_' + t for t in W4], *['caliper_' + t for t in W4], 'wiper_L', 'wiper_R', 'underbody', 'crew_driver', 'crew_codriver', 'lplate_F', 'lplate_R', 'pods', 'vent', 'cage', *['flap_' + t for t in W4]]
 EXTRAS = getattr(D, 'EXTRAS', None) or ('pods', 'vent', 'cage', 'lplate_F', 'lplate_R', *['flap_' + t for t in W4])          # what turns the road car into a rally car, and the learner plates: the game may leave any of them off
+OWN = getattr(D, 'OWN', None) or {}                                       # what may be missing, with the triangles it gets in the simpler models: it takes nothing from the others and shades nobody
 CLEAR = {'glass', 'lamp_glass', 'visor'}; CABIN = ('interior', 'steering_wheel', 'hands', 'needle_rpm', 'needle_speed', 'cage')
 SKIN = getattr(D, 'SKIN', None) or ('body', 'bonnet', 'bootlid', 'spoiler', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'glass')
 
@@ -40,7 +41,7 @@ def vertex_colours(objs, rays=int(os.environ.get('FOC_RAYS', '9'))):
     """red: baked shade, green: where mud collects, blue: edges that lose their paint"""
     t0 = time.time(); far = .55; tree = {}
     # who can shade whom: an extra darkens nothing but itself, so that no trace of it stays when it is taken off; crew and hands are never seen together
-    def group(n): return n.split('_')[0] if n in EXTRAS else 'crew' if n.startswith('crew') else 'hands' if n in ('hands', 'steering_wheel') else 'car'
+    def group(n): return n if any(n in q for q in OWN.values()) else n.split('_')[0] if n in EXTRAS else 'crew' if n.startswith('crew') else 'hands' if n in ('hands', 'steering_wheel') else 'car'
     for g in {group(n) for n in objs}:
         Vs, F = [], []
         for n, ob in objs.items():
@@ -192,7 +193,7 @@ def make_lod(objs, target, suffix):
         k = left / sum(free[n] for n in free if n in n0); full = [n for n in free if n in n0 and free[n] * k >= n0[n]]
         if not full: break
         for n in full: want[n] = n0[n]; left -= n0[n]; del free[n]
-    want.update({n: free[n] * k for n in free if n in n0}); out = {}; dg = None
+    want.update({n: free[n] * k for n in free if n in n0}, **OWN.get(suffix, {})); out = {}; dg = None
     for n, ob in objs.items():
         r = min(1.0, max(want[n], 12) / max(1, n0[n])); wall = suffix == '_lod1' and n.startswith('wheel_') and getattr(D, 'THIN_WALL', True); data, rest = light_wall(ob.data, ob.matrix_world) if wall else (ob.data, None); tmp = bpy.data.objects.new('tmp', data); bpy.context.scene.collection.objects.link(tmp)
         if wall: r = min(1.0, want[n] / max(1, tri_count(tmp))); vg = tmp.vertex_groups.new(name='rest'); vg.add(rest, 1.0, 'REPLACE')
