@@ -1,7 +1,7 @@
 /**
  * How fine a picture is on the thing that wears it. Some bushes had four points on every millimetre: that weighs as much as a mountain and nobody ever saw it, because nothing grows nearer than 4.5 m to the middle of a road,
  * where one point of a 4K screen is 2.5 mm wide. So the models themselves say how large their pictures have to be, and new ones get the right size without anybody thinking of it.
- * A picture is only ever halved, and halved again: that is what the graphics card does with it anyway as soon as one stands further away.
+ * A picture gets just as many points as that takes, in steps of 64: only ever halving it would keep up to four times as many.
  */
 import { parseGLB, type Part } from '../src/gfx/glb.ts';
 import { GROUND_POINTS, type AirLook, type GroundLook } from '../src/gfx/roads.ts';
@@ -44,5 +44,5 @@ export function needed(all: string[], read: (f: string) => Uint8Array, sizeOf: (
   }
   if (has.has('rocks/rocks.json')) for (const r of Object.values(table('rocks/rocks.json')) as { file?: string; textures: Record<string, string> }[]) if (r.file && has.has('rocks/' + r.file)) { const nodes = model('rocks/' + r.file); wear((nodes.find(n => n.name === 'lod0') ? nodes.filter(n => n.name === 'lod0') : nodes).flatMap(n => n.parts), Object.values(r.textures).map(f => 'rocks/' + f)); }
   for (const f of all) if (/^animals\/.*\.glb$/.test(f)) wear(model(f).flatMap(n => n.parts), ['_col.webp', '_nrm.jpg', '_mat.jpg'].map(e => f.replace(/\.glb$/, e)));
-  const out = new Map<string, number>(); for (const [f, share] of shares) { const [w, h] = sizeOf(f), long = Math.max(w, h), half = Math.floor(Math.log2(SHARP / 1000 * Math.sqrt(share * w * h))); if (half > 0) out.set(f, Math.max(128, long >> half)); } return out;
+  const out = new Map<string, number>(); for (const [f, share] of shares) { const [w, h] = sizeOf(f), long = Math.max(w, h), fit = Math.max(128, Math.ceil(long / (SHARP / 1000 * Math.sqrt(share * w * h)) / 64) * 64); if (fit < long) out.set(f, fit); } return out;
 }

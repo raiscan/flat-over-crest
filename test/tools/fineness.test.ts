@@ -24,10 +24,10 @@ test('a road keeps all its points, and beside it no point of the ground covers m
 
 const A = join(import.meta.dir, '../../assets'), all = ['plants', 'rocks', 'animals'].flatMap(d => (readdirSync(join(A, d), { recursive: true }) as string[]).map(f => relative('.', join(d, f)).replaceAll('\\', '/'))).filter(f => /\.\w+$/.test(f));
 const read = (f: string) => new Uint8Array(readFileSync(join(A, f))), size = (f: string) => f.endsWith('.webp') ? sizeOfWebP(read(f)) : sizeOf(read(f));
-test('pictures finer than anybody can see are halved, and halved again; those of trunks, cliffs and tall trees stay', () => {
+test('pictures finer than anybody can see get as few points as that takes; those of trunks, cliffs and tall trees stay', () => {
   const m = needed(all, read, size); expect(m.size).toBeGreaterThan(20);
-  for (const [f, n] of m) { const long = Math.max(...size(f)), k = Math.log2(long / n); expect(`${f} ${k >= 1 && Number.isInteger(k)}`).toBe(`${f} true`); }
-  expect(m.get('plants/tex/heather_nrm.jpg')).toBe(512); for (const f of ['plants/tex/pine_col.webp', 'plants/tex/scots_bark_nrm.jpg', 'rocks/tex/rock_face_01_nrm.jpg', 'rocks/tex/rock_face_01_col.webp']) expect(m.has(f)).toBe(false);
+  for (const [f, n] of m) expect(`${f} ${n % 64 === 0 && n >= 128 && n < Math.max(...size(f))}`).toBe(`${f} true`);
+  expect(m.get('plants/tex/heather_nrm.jpg')).toBe(384); for (const f of ['plants/tex/pine_col.webp', 'plants/tex/scots_bark_nrm.jpg', 'rocks/tex/rock_face_01_nrm.jpg', 'rocks/tex/rock_face_01_col.webp']) expect(m.has(f)).toBe(false);
 });
 
 test('only a sky that nobody ever sees without strong northern lights comes small', async () => {
@@ -40,5 +40,5 @@ test('only a sky that nobody ever sees without strong northern lights comes smal
 test('whoever wears a picture largest decides, also under another name', () => {
   const table = JSON.parse(new TextDecoder().decode(read('plants/plants.json'))), of = (n: string) => table.variants.find((v: { name: string }) => v.name === n), bush = of('heather'), tree = of('scots_pine_01'), twin = 'plants/tex/twin_nrm.jpg';
   const two = (materials: unknown) => new TextEncoder().encode(JSON.stringify({ variants: [bush, { ...tree, materials }] })), files = ['plants/plants.json', 'plants/' + bush.file, 'plants/' + tree.file, 'plants/' + bush.materials.leaf.normal], ask = (materials: unknown, same: Record<string, string> = {}) => needed([...files, ...Object.keys(same)], f => f === 'plants/plants.json' ? two(materials) : read(f), size, same).get('plants/' + bush.materials.leaf.normal);
-  expect(ask({})).toBe(512); expect(ask({ leaf: { normal: bush.materials.leaf.normal } })).toBeUndefined(); expect(ask({ leaf: { normal: 'tex/twin_nrm.jpg' } }, { [twin]: 'plants/' + bush.materials.leaf.normal })).toBeUndefined();
+  expect(ask({})).toBe(384); expect(ask({ leaf: { normal: bush.materials.leaf.normal } })).toBeUndefined(); expect(ask({ leaf: { normal: 'tex/twin_nrm.jpg' } }, { [twin]: 'plants/' + bush.materials.leaf.normal })).toBeUndefined();
 });
