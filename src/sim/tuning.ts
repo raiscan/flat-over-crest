@@ -76,6 +76,8 @@ export const surfaces = [
   [.47, .2, .17, .1, .072, .004, .002], // water
   [.63, .125, .12, .2, .024, .0003, .002], // wood
   [.3, .24, .2, .1, .5, .045, .002], // a lake
+  [.78, .17, .145, .12, .042, .0006, .004], // firm sand
+  [.60, .23, .2, .09, .11, .017, .003], // soft sand: the faster, the more it holds back
 ] as const;
 
 export const tyres = {
@@ -1213,10 +1215,10 @@ export const TEAM: Fit = { tyres: 'team', springs: 0, gears: 0, engine: 0 };
 // its own ground than the team's, and worse everywhere else. Road tyres forgive the grass beside the road: with
 // .70 there, beginners who follow the thumbs-up need more than twice as many rescues.
 const tread: Record<TyreId, readonly number[]> = {
-  //        gravel loose  mud  dirt  sand tarmac wet  snow  deep   ice grass forest rock water wood lake
-  gravel: [1.03, 1.03, 1.03, 1.03, 1.03, .86, .88, .80, .90, .62, 1.03, 1.00, 1.02, 1.00, .95, 1],
-  road:   [ .80,  .76,  .60,  .84,  .74, 1.03, 1.03, .58, .55, .50,  .95,  .95,  .95,  .95, 1.00, 1],
-  snow:   [ .90,  .92,  .95,  .90,  .95, .80, .82, 1.03, 1.03, 1.03,  .98,  .98,  .90, 1.00, .90, 1],
+  //        gravel loose  mud  dirt  sand tarmac wet  snow  deep   ice grass forest rock water wood lake  firm soft
+  gravel: [1.03, 1.03, 1.03, 1.03, 1.03, .86, .88, .80, .90, .62, 1.03, 1.00, 1.02, 1.00, .95, 1, 1.03, 1.03],
+  road:   [ .80,  .76,  .60,  .84,  .74, 1.03, 1.03, .58, .55, .50,  .95,  .95,  .95,  .95, 1.00, 1,  .82,  .74],
+  snow:   [ .90,  .92,  .95,  .90,  .95, .80, .82, 1.03, 1.03, 1.03,  .98,  .98,  .90, 1.00, .90, 1,  .92,  .95],
 };
 
 // Soft springs keep the wheels on rough ground, stand higher and let the car lean; stiff ones the other way round.
@@ -1309,7 +1311,7 @@ export const tuningOf = (id: CarId, fit?: Fit | Tuning): Tuning => fit && 'chass
 const marks = [0, .6, 1.3, 2, 3];
 // Bends. The car eases off from this share of the best driver's speed, over so many m/s, and brakes from that share on, over so many, at most so hard.
 // Light and medium are for emergencies only. With full help somebody careful works the pedals, so there is nothing here.
-const eases = [null, { from: 1.3, over: 6, brakeFrom: 1.5, brakeOver: 8, most: .35 }, { from: 1.02, over: 5, brakeFrom: 1.18, brakeOver: 7, most: .55 }, { from: .9, over: 4, brakeFrom: 1.05, brakeOver: 6, most: .6 }, null];
+export const eases = [null, { from: 1.3, over: 6, brakeFrom: 1.5, brakeOver: 8, most: .35 }, { from: 1.02, over: 5, brakeFrom: 1.18, brakeOver: 7, most: .55 }, { from: .9, over: 4, brakeFrom: 1.05, brakeOver: 6, most: .6 }, null];
 
 /** What the helps come to in this car. Without any said, what the computer drives with */
 export function feelOf({ chassis: b, drive: d, steering: s }: Tuning, aids: Aids | null) {

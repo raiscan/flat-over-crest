@@ -1,4 +1,4 @@
-import type { PaceNote, RoadData, StageData, SurfaceId } from '../contracts.ts';
+import { SURFACE_COUNT, type PaceNote, type RoadData, type StageData, type SurfaceId } from '../contracts.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import type { Medal, StagePreview } from '../ui/types.ts';
 
@@ -28,7 +28,7 @@ export function awardMedal(time: number, medals: StageData['medals']): Medal | n
 
 export function makePreview(road: RoadData, splits: number[] = [], medals: StageData['medals'] = { gold: 0, silver: 0, bronze: 0 }): StagePreview {
   const n = clamp(Math.ceil(road.length / 5) + 1, 100, 1600), xz = new Float32Array(n * 2), y = new Float32Array(n);
-  const surfaceCounts = new Uint32Array(15);
+  const surfaceCounts = new Uint32Array(SURFACE_COUNT);
   for (let i = 0; i < n; i++) {
     const at = i * road.length / (n - 1) - road.s0, k = Math.floor(at), t = at - k;
     const next = Math.min(k + 1, road.count - 1);

@@ -109,7 +109,7 @@ export const STAGES_CSS = css`
 function surfaceKind(id: SurfaceId): 'gravel' | 'tarmac' | 'snow' | 'dirt' {
   if (id === Surface.Tarmac || id === Surface.WetTarmac) return 'tarmac';
   if (id === Surface.Snow || id === Surface.DeepSnow || id === Surface.Ice) return 'snow';
-  if (id === Surface.Dirt || id === Surface.Sand || id === Surface.Mud) return 'dirt';
+  if (id === Surface.Dirt || id === Surface.Sand || id === Surface.Mud || id >= Surface.FirmSand) return 'dirt';
   return 'gravel';
 }
 
