@@ -106,7 +106,7 @@ describe('the shop', () => {
   test('at the table of two every car is lent, with stickers and metals, and stays there', () => {
     const { purse, at, medals } = player(), alone = new Records(shelf().storage).settings(); alone.car = 'tarn'; alone.cars.tarn.wrap = 'bananas'; alone.cars.vesper.paint.primary = '#112233';
     const there = structuredClone(purse.borrow(alone)); expect(there).toEqual(alone); expect(purse.borrow(there)).toBe(there); // a second time nothing happens
-    for (const t of PRICE.keys()) expect(purse.has(t as Thing)).toBe(/^(car|wrap|paint):/.test(t)); for (const t of PRICE.keys()) expect(purse.owns(t as Thing)).toBe(false);
+    for (const t of PRICE.keys()) expect(purse.has(t as Thing), t).toBe(/^(car|wrap|paint):/.test(t) && !WON.has(t) /* a truck has a price and is lent to nobody all the same */); for (const t of PRICE.keys()) expect(purse.owns(t as Thing)).toBe(false);
     there.car = 'baram'; there.cars.baram.wrap = 'poo'; there.cars.tarn.wrap = 'shark'; there.cars.vesper.wrap = 'stars'; there.cars.vesper.paint.primary = METAL_PAINT[0]; there.cars.vesper.plain = '#112233'; there.cars.tarn.paint.accent = '#445566'; there.cars.baram.fit.springs = 1;
     expect(purse.allowed(there)).toEqual(there);
     // a cup won there still brings its car, and nobody is paid for one that was only lent

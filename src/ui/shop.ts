@@ -1,7 +1,7 @@
 /** What coins buy: engines, horns and precious paint. Pictures with one word each, like the page for the set-up; whatever is in reach can be tried first. */
 
 import { CAR_SPEC, HORN_KINDS, METAL_PAINT, metalOf, type HornKind, type Settings } from '../contracts.ts';
-import { PRICE, type Thing } from '../shared/prizes.ts';
+import { PRICE, WON, type Thing } from '../shared/prizes.ts';
 import type { NavInput } from './types.ts';
 import { Prompts, pageHead, type Ctx, type Screen } from './core.ts';
 import { PurseTag } from './cups.ts';
@@ -86,7 +86,7 @@ const SHELVES: Shelf[] = [
     { word: 'Strong', note: 'More push.', pic: () => enginePic(1) },
     { word: 'Super', note: 'A lot more push!', pic: () => enginePic(2) },
     { word: 'Rocket', note: 'Hold on tight!', pic: () => enginePic(3) },
-  ], only: x => (CAR_SPEC[x.car].fan ? 1 : 4), thing: (i, x) => (i ? `engine:${x.car}:${i as 1 | 2 | 3}` : null), get: x => x.cars[x.car].fit.engine, set: (x, i) => { x.cars[x.car].fit.engine = i as 0 | 1 | 2 | 3; } },
+  ], only: x => (WON.has(`engine:${x.car}:1`) ? 1 : 4), thing: (i, x) => (i ? `engine:${x.car}:${i as 1 | 2 | 3}` : null), get: x => x.cars[x.car].fit.engine, set: (x, i) => { x.cars[x.car].fit.engine = i as 0 | 1 | 2 | 3; } },
   { what: 'Horn', all: ([['own', 'Normal', 'The car\u2019s own horn.'], ['duck', 'Duck', 'Quack, quack, quack!'], ['cow', 'Cow', 'Moo!'], ['train', 'Train', 'Here comes the train!'], ['bells', 'Jingle', 'Jingle all the way!'], ['whoopee', 'Whoopee', 'Excuse me!']] as const).map(([kind, word, note]) => ({ word, note, pic: () => hornPic(kind) })),
     thing: i => (i ? `horn:${HORN_KINDS[i]!}` : null), get: x => HORN_KINDS.indexOf(x.horn), set: (x, i) => { x.horn = HORN_KINDS[i]!; } },
   { what: 'Paint', all: [
