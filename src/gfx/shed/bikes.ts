@@ -154,6 +154,9 @@ const SEAT: Record<Bike, Seat> = {
   teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.112, .32, .355, .2], knee: .55, tuck: 1.12, pegs: false },
   toaster: { lamp: [.784, -.94], hip: [.905, .345], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
   settee: { lamp: [.885, -.98], hip: [.84, .33], foot: [.235, .318, .12, .2], knee: .4, pegs: false },
+  tembo: { lamp: [1.028, -.74], hip: [.96, .33], foot: [.18, .418, .17, .48], knee: .29, pegs: true },
+  tabby: { lamp: [.895, -.79], hip: [.925, .305], foot: [.19, .408, .245, .3], knee: .36, tuck: .16, pegs: false },
+  carousel: { lamp: [.748, -.55], hip: [.89, .30], foot: [.16, .342, .19, .5], knee: .27, tuck: .2, pegs: true },
   longweekend: { lamp: [1.205, -.3], hip: [.7, .68], foot: [.235, .372, -.095, .3], knee: .5, hinge: [.52, .62], tuck: -.42, pegs: false },
   fullenglish: { lamp: [.971, -.67], hip: [.835, .35], foot: [.285, .262, -.232, .3], knee: .5, pegs: false },
   boilwash: { lamp: [.768, -.93], hip: [.925, .355], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
@@ -183,6 +186,9 @@ const PILLION: Record<Bike, Pillion> = {
   kettle: { hip: [1.0, .92], foot: [.13, .42, .70] },
   toaster: { hip: [1.12, .69], foot: [.196, .6, .485], lean: .6 },
   settee: { hip: [.975, .85], foot: [.262, .373, .545], arms: [.262, 1.128, .69], lean: -.06 },
+  tembo: { hip: [1.045, .70], foot: [.19, .55, .495] },
+  tabby: { hip: [1.06, .66], foot: [.19, .572, .515], lean: .1 },
+  carousel: { hip: [1.035, .66], foot: [.232, .52, .44], lean: .2 },
   margherita: { hip: [.40, -.10], foot: [.065, .245, -.31] },
 };
 
