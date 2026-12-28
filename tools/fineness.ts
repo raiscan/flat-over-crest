@@ -4,7 +4,8 @@
  * A picture is only ever halved, and halved again: that is what the graphics card does with it anyway as soon as one stands further away.
  */
 import { parseGLB, type Part } from '../src/gfx/glb.ts';
-import { GROUND_POINTS, type GroundLook } from '../src/gfx/roads.ts';
+import { GROUND_POINTS, type AirLook, type GroundLook } from '../src/gfx/roads.ts';
+import { byNight, NIGHT_POINTS } from '../src/gfx/sky.ts';
 
 /** so many millimetres one point may cover: as much as a point of a 4K screen does from 3.7 m away */
 export const SHARP = 2;
@@ -18,6 +19,9 @@ export const BESIDE = 4;
 export function grounds(looks: Pick<GroundLook, 'layers'>[]): Map<string, number> {
   const out = new Map<string, number>(); for (const { layers } of looks) layers.forEach((l, i) => out.set(l.name, Math.max(out.get(l.name) ?? 0, i < 3 ? GROUND_POINTS : Math.min(GROUND_POINTS, Math.ceil(l.size * 1000 / BESIDE / 128) * 128)))); return out;
 }
+
+/** skies that only ever lie behind strong northern lights, and how many points the game shows of them */
+export function skies(looks: Pick<AirLook, 'sky' | 'aurora'>[]): Map<string, number> { const day = new Set(looks.filter(l => !byNight(l)).map(l => l.sky)); return new Map(looks.filter(l => !day.has(l.sky)).map(l => [l.sky, NIGHT_POINTS])); }
 
 /** which part of the picture lies on a square metre of these parts, in the middle of their surface */
 export function onAMetre(parts: Pick<Part, 'position' | 'uv' | 'index'>[]): number {

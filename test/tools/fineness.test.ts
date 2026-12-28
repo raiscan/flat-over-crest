@@ -2,10 +2,11 @@ import { expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { sizeOfWebP } from '../../src/shared/book.ts';
-import { GROUNDS } from '../../src/gfx/places.ts';
+import { AIRS, GROUNDS } from '../../src/gfx/places.ts';
 import { GROUND_POINTS } from '../../src/gfx/roads.ts';
-import { BESIDE, grounds, needed, onAMetre } from '../../tools/fineness.ts';
-import { sizeOf } from '../../tools/lighter.ts';
+import { NIGHT_POINTS } from '../../src/gfx/sky.ts';
+import { BESIDE, grounds, needed, onAMetre, skies } from '../../tools/fineness.ts';
+import { lighter, sizeOf } from '../../tools/lighter.ts';
 
 /** a flat square, so many metres wide, wearing so much of the picture along each side */
 const square = (wide: number, of: number) => ({ position: Float32Array.of(0, 0, 0, wide, 0, 0, wide, 0, wide, 0, 0, wide), uv: Float32Array.of(0, 0, of, 0, of, of, 0, of), index: Uint32Array.of(0, 1, 2, 0, 2, 3) });
@@ -27,6 +28,13 @@ test('pictures finer than anybody can see are halved, and halved again; those of
   const m = needed(all, read, size); expect(m.size).toBeGreaterThan(20);
   for (const [f, n] of m) { const long = Math.max(...size(f)), k = Math.log2(long / n); expect(`${f} ${k >= 1 && Number.isInteger(k)}`).toBe(`${f} true`); }
   expect(m.get('plants/tex/heather_nrm.jpg')).toBe(512); for (const f of ['plants/tex/pine_col.webp', 'plants/tex/scots_bark_nrm.jpg', 'rocks/tex/rock_face_01_nrm.jpg', 'rocks/tex/rock_face_01_col.webp']) expect(m.has(f)).toBe(false);
+});
+
+test('only a sky that nobody ever sees without strong northern lights comes small', async () => {
+  expect([...skies([{ sky: 'a', aurora: 1 }, { sky: 'b', aurora: 0.4 }, { sky: 'c', aurora: 0.9 }, { sky: 'c' }])]).toEqual([['a', NIGHT_POINTS]]);
+  const m = skies(Object.values(AIRS)); expect([...m.keys()].sort()).toEqual(['fjell_night', 'noel_eve', 'noel_night']);
+  if (!Bun.which('magick')) return; const files = ['sky/fjell_night_base.jpg', 'sky/fjell_night_gain.jpg'], { files: got, gone, renamed } = await lighter(files, read);
+  expect([...gone].sort()).toEqual(files); for (const f of files) { const [w, h] = sizeOfWebP(got.get(renamed[f]!)!); expect(`${f} ${w} ${h}`).toBe(`${f} ${NIGHT_POINTS} ${NIGHT_POINTS / 2}`); }
 });
 
 test('whoever wears a picture largest decides, also under another name', () => {

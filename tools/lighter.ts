@@ -17,8 +17,8 @@ import { sizesOf } from '../src/shared/lzma.ts';
 import { LZMA } from '../src/shared/unpack.ts';
 import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
-import { grounds, needed } from './fineness.ts';
-import { GROUNDS } from '../src/gfx/places.ts';
+import { grounds, needed, skies } from './fineness.ts';
+import { AIRS, GROUNDS } from '../src/gfx/places.ts';
 
 const STORE = join(ROOT, 'cache/build'), recipe = createHash('sha256'); for (const f of ['tools/lighter.ts', 'src/gfx/geo.ts']) recipe.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); const RECIPE = recipe.digest('hex');
 /** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
@@ -98,9 +98,11 @@ export interface Lighter { /** new content, by name */ files: Map<string, Uint8A
 export async function lighter(all: string[], read: (f: string) => Uint8Array, same: Record<string, string> = {}): Promise<Lighter> {
   const out: Lighter = { files: new Map(), gone: new Set(), folds: {}, renamed: {} }, jobs: (() => Promise<void>)[] = [], tidy = Bun.which('jpegtran');
   const works = Bun.which('magick') && await run(magick('-size', '16x16', '-depth', '8', 'gray:-', 'webp:-'), new Uint8Array(256)).then(b => b.length > 20, () => false); if (!works) console.log('no ImageMagick that can write WebP: bump maps and masks travel as they are, which makes the page some 60 MB heavier');
-  // no picture is finer than somebody can see: grounds, plants, stones and animals have as many points as they need where they lie or stand
-  const soil = grounds(Object.values(GROUNDS)), fine = needed([...all, ...Object.keys(same)], read, f => sizeOfAny(f, read(f)), same), most = (f: string) => f.startsWith('ground/') ? soil.get(f.replace(/^ground\/|_[a-z]+\.\w+$/g, '')) ?? GROUND_POINTS : fine.get(f);
+  // no picture is finer than somebody can see: grounds, plants, stones, animals and night skies have as many points as they need where they are
+  const soil = grounds(Object.values(GROUNDS)), night = skies(Object.values(AIRS)), fine = needed([...all, ...Object.keys(same)], read, f => sizeOfAny(f, read(f)), same);
+  const most = (f: string) => { const [, folder, name] = /^(\w+)\/(?:.*\/)?(.*?)(?:_[a-z]+)?\.\w+$/.exec(f) ?? []; return folder === 'ground' ? soil.get(name) ?? GROUND_POINTS : folder === 'sky' ? night.get(name) : fine.get(f); };
   const put = (name: string, b: Uint8Array) => { if (all.includes(name) || out.files.has(name)) throw new Error(`${name} is there already`); out.files.set(name, b); }, taken = new Set<string>();
+  /** it travels as WebP from now on */ const swap = (f: string, b: Uint8Array) => { const name = f.replace(/\.\w+$/, '.webp'); taken.add(f); if (name === f) { out.files.set(f, b); return; } put(name, b); out.gone.add(f); out.renamed[f] = name; };
   if (works) for (const s of sheets(all)) {
     const name = s.files[0].replace(/\.jpg$/, '.webp'); s.files.forEach(f => taken.add(f)); jobs.push(async () => {
       const raw = s.files.map(read), whole = await once(['sheet', s.quality, s.tiles, s.files.map(most), s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
@@ -113,11 +115,11 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
       const line = whole.indexOf(10) + 1, folds = JSON.parse(new TextDecoder().decode(whole.subarray(0, line))) as Fold[]; put(name, whole.subarray(line)); s.files.forEach((f, i) => { out.gone.add(f); out.folds[f] = [name, ...folds[i].slice(1)] as Fold; });
     });
   }
-  if (works) for (const f of all) if (/^car\/.*\.png$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('mask', [b], async () => { const w = await run(magick('png:-', ...exact), b); return w.length < b.length ? w : new Uint8Array(0); }); if (small.length) { const name = f.replace(/\.png$/, '.webp'); put(name, small); out.gone.add(f); out.renamed[f] = name; } });
+  if (works) for (const f of all) if (/^car\/.*\.png$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('mask', [b], async () => { const w = await run(magick('png:-', ...exact), b); return w.length < b.length ? w : new Uint8Array(0); }); if (small.length) swap(f, small); });
   // colours inside a car were kept much better than those of the landscape
   if (works) for (const f of all) if (/^car\/.*\.(webp|jpg)$/.test(f) && !/\/(livery_|digits|[^/]*_nrm\.)/.test(f)) jobs.push(async () => {
     const b = read(f), small = await once('colours', [b], async () => { const w = await run(magick(f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', '-quality', '86', ...plain, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b); return w.length < b.length * 0.9 ? w : new Uint8Array(0); });
-    if (!small.length) return; const name = f.replace(/\.jpg$/, '.webp'); taken.add(f); if (name === f) out.files.set(f, small); else { put(name, small); out.gone.add(f); out.renamed[f] = name; }
+    if (small.length) swap(f, small);
   });
   // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little
   if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$/.test(f)) jobs.push(async () => {
@@ -126,8 +128,12 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
       const w = await at(await lowest(60, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
-  // skies are so smooth that WebP shows steps in them; the same JPEG with its colours at half the size does not
-  if (works) for (const f of all) if (/^sky\/.*_base\.jpg$/.test(f)) jobs.push(async () => { const b = read(f), small = await once('sky', [b], async () => { const j = await run(magick('jpg:-', '-sampling-factor', '4:2:0', '-define', 'jpeg:optimize-coding=true', 'jpg:-'), b); return j.length < b.length * 0.95 ? j : new Uint8Array(0); }); if (small.length) { taken.add(f); out.files.set(f, small); } });
+  // Skies: at 85 their clouds stay, and a step of one shade drowns in the grain of the finished picture (below 80 the softest clouds turn into squares). The gains are exponents, not colours: they are kept better and made smaller as they are.
+  // A night with so few points is drawn eight times as large as on paper, so it is kept best of all
+  if (works) for (const f of all) if (/^sky\/.*_(base|gain)\.jpg$/.test(f)) jobs.push(async () => {
+    const b = read(f), small = await once(['sky', most(f)], [b], async () => { const [, , smaller] = fit(sizeOf(b), most(f)), gain = f.endsWith('_gain.jpg'), w = await run(magick('jpg:-', ...(gain ? smaller : thinner(smaller)), '-quality', smaller.length ? '97' : gain ? '92' : '85', ...plain, 'webp:-'), b); return w.length < b.length ? w : new Uint8Array(0); });
+    if (small.length) swap(f, small);
+  });
   await several(jobs);
   if (tidy) { for (const f of all) if (f.endsWith('.jpg') && !taken.has(f)) jobs.push(async () => { const b = read(f), small = await once('tables', [b], async () => { const t = await run(['jpegtran', '-copy', 'none', '-optimize'], b); return t.length < b.length ? t : new Uint8Array(0); }); if (small.length) out.files.set(f, small); }); await several(jobs); }
   return out;
