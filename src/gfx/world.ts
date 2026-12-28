@@ -15,7 +15,7 @@ import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
 import { createProps, type Props } from './props/index.ts';
 import { crowdWardrobe } from './props/layout.ts';
-import { shownOn } from '../shared/card.ts';
+import { frameYield, shownOn } from '../shared/card.ts';
 import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
 import { kindsOf } from '../stage/species.ts';
 import { groundFiles } from './ground.ts';
@@ -58,14 +58,16 @@ export class World implements WorldView {
     this.r.dustBehind = rear => this.fx.dust.behind(rear); this.r.glass = this.fx.lens; this.r.marks = this.fx.tracks; this.fx.tracks.asDecal = false;
   }
 
-  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
+  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); void frameYield().then(this.show); }
+  private show = () => {}; /** once the car can be seen */ private readonly seen = new Promise<void>(done => { this.show = done; });
   /** counts changes of mind */ private turn = 0;
   expect(spec: StageSpec | null, instead: boolean) {
     if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; const turn = this.turn;
     // plants unpack and decode while the road is being made; a moment later, so that whatever was given up has let go of them
     setTimeout(() => {
-      if (turn !== this.turn) return; if (!room.small || !this.road || this.road === spec.place) { this.plant(spec.place); return; }
+      if (turn !== this.turn) return; const mayCome = !room.small || !this.road || this.road === spec.place; if (mayCome && this.hall.ready) { this.plant(spec.place); return; }
       this.r.library.files(kindsOf(spec.place)).then(f => { if (turn === this.turn) expect(f); }).catch(() => {}); // on a small card those of the stage on the screen have to go first
+      if (mayCome) void this.seen.then(() => { if (turn === this.turn) this.plant(spec.place); }); // the very first car would otherwise stand in line behind them for the graphics card
     }, 0);
   }
   /** the places of the stage loaded last and of the one before it */ private road: PlaceId | null = null; private before: PlaceId | null = null;
