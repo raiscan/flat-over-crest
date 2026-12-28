@@ -16,7 +16,7 @@ export const FRAME = {
   margherita: { rake: .237, pivot: [.272, .163], grip: [.282, 1.056, -.329], dials: [10000, 120] },
   billycan: { rake: .515, pivot: [.372, .205], grip: [.352, 1.132, -.172], dials: [8000, 160], chain: true },
   conker: { rake: .506, pivot: [.342, .19], grip: [.342, 1.083, -.178], dials: [10000, 140], chain: true },
-  mousetrap: { rake: .48, pivot: [.452, .19], grip: [.357, 1.237, -.203], dials: [10000, 160], chain: true },
+  mousetrap: { rake: .48, pivot: [.452, .19], grip: [.357, 1.237, -.183], dials: [13000, 140], chain: true },
   lighthouse: { rake: .489, pivot: [.465, .205], grip: [.38, 1.29, -.187], dials: [10000, 200], chain: true, still: true },
   elbows: { rake: .489, pivot: [.435, .17], grip: [.39, 1.21, -.18], dials: [10000, 180] },
   carryon: { rake: .445, pivot: [.35, .315], grip: [.375, 1.108, -.374], dials: [8000, 300], chain: true, still: true },
