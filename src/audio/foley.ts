@@ -1,11 +1,13 @@
 /** Small things in the shed that make a noise. A handful of rings, puffs of air and moving notes, made only the first time somebody needs one. */
+import { TOCKS } from '../shared/bikes.ts';
+
 const RATE = 24000;
 const seconds = {
   fire: .94, slap: .42, slosh: .52, blub: .24, mop: .85, twang: .67, lean: .35, tip: .68, wheel: 1.52, right: .51,
   pull: .55, bounce: .99, cups: .48, feathers: .77, recline: .4, fall: 1.16, mount: .49, thump: .29, wheelie: .36, bravo: .55, pizza: .71,
   fly: .43, grunt: .49, squeak: 1.36, flap: 1, tread: 1, scrape: 1, push: 1.67, sprint: 1.04, page: .43, chatter: .29, bucket: .33,
   track: 1, crawl: 1, chain: 1, door: 1, squeal: 1, turret: 1,
-  brew: 1.16,
+  brew: 1.16, bonk: 1.12,
 };
 export type Noise = keyof typeof seconds;
 
@@ -239,6 +241,10 @@ export function strike(what: Noise, take: number): Float32Array {
     }
     case 'page':
       for (let n = 0; n < 6; n++) air(n * .051, 570 + rand() * 1020, 5100, .029, .38 - n * .051, .012);
+      break;
+    case 'bonk':
+      // Hard and dry, like two wooden balls. The strings hum a little. Each knock is softer than the last.
+      TOCKS.forEach((t, n) => { const loud = .3 / (1 + .55 * n); ring(t, 1090 * k, .017, loud, 1630 * k, .006); ring(t, 2310 * k, .009, loud * .42); ring(t + .003, 418 * k, .026, loud * .5); air(t, 900, 6200, .005, loud * .7); });
       break;
     case 'brew':
       // The lid flies up on a gust of steam, the last of the water jumps about below it, and it lands crooked and has to settle.

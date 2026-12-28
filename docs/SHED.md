@@ -17,12 +17,13 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Norrbo Puddle Jumper | Splash through water five times | `zoom` | Wheelie |
 | Brenta Margherita | Finish in under thirty minutes | `yum` | Pizza |
 | Tanigawa Billycan | Finish a road in Terra Rossa | `brew` | Brew |
+| Kitami Conker | Fall off a motorbike | `bonk` | Bonk |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
 | Onesie Piggyback | Toot the horn ten times in one run in an ordinary car | `oink` | Fly |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
 
-The Billycan's tank is a tea kettle. Press the horn: it boils, the lid jumps, and the steam gives a push that is worth most on a hill.
+The Billycan's tank is a tea kettle. Press the horn: it boils, the lid jumps, and the steam gives a push that is worth most on a hill. The Conker is the first bike for anybody. It forgives nearly twice as much as the others. Press the horn and the two conkers at the back knock together, tock tock. While they swing, nothing throws you off.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -46,7 +47,7 @@ The shed keeps a best time for each machine on each road. A heat and a final hav
 
 ## The motorcycles
 
-The Puddle Jumper, the Margherita and the Billycan are the same machine with three sets of figures. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
+The solo bikes are all the same machine with different figures: the Puddle Jumper, the Margherita, the Billycan and the Conker. The Sidekick has three wheels that steer, drive and brake differently, so it has files of its own.
 
 | What | Where |
 |---|---|
@@ -54,18 +55,19 @@ The Puddle Jumper, the Margherita and the Billycan are the same machine with thr
 | Fork angle, rear pivot, grips, clocks and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
 | Bars, forks and pizzas in the picture | [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) |
 | The people: hands, feet, falls | [gfx/shed/crew.ts](../src/gfx/shed/crew.ts) |
-| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, then [puddle.ts](../art/range/puddle.ts), [margherita.ts](../art/range/margherita.ts) and [billycan.ts](../art/range/billycan.ts). What they should look like and more figures: [art/bikes](../art/bikes/README.md) |
+| The drawings | [art/range/motorcycle.ts](../art/range/motorcycle.ts) for what all share, then [puddle.ts](../art/range/puddle.ts), [margherita.ts](../art/range/margherita.ts), [billycan.ts](../art/range/billycan.ts) and [conker.ts](../art/range/conker.ts). What they should look like and more figures: [art/bikes](../art/bikes/README.md) |
 | Engine, horn and noises | [audio/shed.ts](../src/audio/shed.ts), [audio/tricks.ts](../src/audio/tricks.ts) |
 
 How the solo bikes ride:
 
 * The physics still has four wheels. `chassis.feet` puts both of an axle on the centre line, so a pair is one tyre.
-* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper, 45 on the Billycan and 39 on the scooter. It doesn't tip over when it stands still.
+* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper, 45 on the Billycan and the Conker, and 39 on the scooter. It doesn't tip over when it stands still.
 * In the air the throttle lifts the nose and the brake drops it. The help for jumps does part of that for you.
 * The rider falls off after hitting something solid, sliding wide for too long, landing sideways or getting stuck against a bank. The help for slides decides how much is forgiven. A fall takes 1.35 seconds. Then the rider is back on the road at 6 m/s and the clock has kept running.
 * In a wheelie the rider holds an angle above the slope of the road. The extra push fades out by 49 m/s.
 * `car.shed` is all that the picture, the replay and the other player's screen get. [0] is how ready the trick is. [1] counts the falls, with the one under way as a fraction. On the Jumper [2] is the wheelie and [3] the stunt over a crest. On the scooter [2] and [3] say where the pizza will land.
 * The Billycan is a slow single: it pulls from 1500 rpm and is done at 6500. Its steam pushes for one second in every 3.6 (`BREW`), up to 41 m/s. The lid and the mug behind the saddle are parts with a life of their own. They are moved in `gfx/shed/bikes.ts` and need nothing in the physics.
+* The Conker is for beginners. `mercy` in its `Style` moves every limit at which a rider falls off to 1.8 times the usual, and its trick (`BONK`) keeps the rider on whatever happens for 1.7 seconds. `TOCKS` says when the two conkers meet; the picture and the sound both use it.
 
 For another bike, follow "Adding one" and then:
 

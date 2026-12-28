@@ -119,7 +119,25 @@ def billycan():
     word(512, 705, 'BILLYCAN', 78, navy)
     sheet(cream); clocks('#101316', cream, '#c9ccd0', gold, 'T', 8, 160)
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan}[bike]()
+def conker():
+    """Seen from above: a pale patch in the middle of the page, and the grain of the nut running round it.
+    Light swirls, not dark ones: the game turns dark ink on dark paint pale, so that lettering can be read."""
+    for i in range(34):
+        r, light = 104 + 7.4 * i + 3 * math.sin(i * 2.1), 16 + 11 * ((i * 7) % 5)
+        edge = [(256 + r*(1 + .05*math.sin(3*a + i*.31))*math.cos(a), 256 + 1.18*r*(1 + .04*math.sin(2*a - i*.23))*math.sin(a)) for a in [math.tau*k/90 for k in range(91)]]
+        d.line(edge, fill=(214, 148, 92, light), width=2 + (i * 5) % 4, joint='curve')
+    patch = lambda k: [(256 + k*92*(1 + .07*math.sin(5*a))*math.cos(a), 262 + k*108*(1 + .05*math.sin(3*a + 1))*math.sin(a)) for a in [math.tau*i/72 for i in range(72)]]
+    d.polygon(patch(1.06), (214, 148, 92, 90)); d.polygon(patch(1), (0, 0, 0, 0)); m.polygon(patch(1), ivory)
+    for i in range(26):
+        a, r = i * 2.4, 15 * math.sqrt(i)
+        d.ellipse((256+r*math.cos(a)-2, 262+1.15*r*math.sin(a)-2, 256+r*math.cos(a)+2, 262+1.15*r*math.sin(a)+2), fill=(120, 84, 48, 120))
+    board('KITAMI', '#5b2412', green)
+    for x in [150, 874]:
+        d.ellipse((x-92, 616, x+92, 800), '#5b2412'); d.ellipse((x-46, 632, x+46, 712), cream)
+    word(512, 705, 'CONKER', 118, '#5b2412')
+    sheet('#d8c19c'); clocks('#efe4cc', '#2a1208', '#8a5a34', red, 'K', 10, 140)
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

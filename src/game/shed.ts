@@ -1,5 +1,6 @@
 /** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
 import { CARS, Hit, SHED, type CarId, type Controls, type ShedCar, type SimEvent } from '../contracts.ts';
+import { frameOf } from '../shared/bikes.ts';
 import { DEEDS, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
 
 const KEY = 'foc.v1.shed';
@@ -68,6 +69,7 @@ export class Shed {
     if (event.type === 'trick') {
       this.count(event.what);
       if (car === 'runnerbean' && event.what === 'tipped') return this.deed('tipped');
+      if (event.what === 'fall' && frameOf(car) && !this.has('conker')) return this.deed('fall');
     } else if (event.type === 'splash') {
       const dry = time - this.wet >= .8; this.wet = time;
       if (dry && !this.has('puddle')) return this.deed('splashes');

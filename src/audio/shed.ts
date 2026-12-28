@@ -49,6 +49,13 @@ export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
     intake: 1.02, jitter: 142, roughness: .15, loadMs: 7, spoolMs: 65, turbos: 0, mesh: .66, bass: .74,
     rattle: 1.62, edge: .34, shrink: .24, howl: [121, 27, .56, .35], pops: [[.46, .052], [.29, .214]], level: 1.0,
   },
+  // Ring-a-ding: beats go missing at tickover, then it clears its throat and buzzes. Twice the scooter's cylinder.
+  conker: {
+    cylinders: 1, twoStroke: true, runners: [.62], transmission: [1],
+    pulseMs: 5.1, pressureScale: 1.52, riseMs: .13, decayMs: 1.12, reboundMs: 1.5, pipeMs: 3.7, shellMs: 1.9, pipeReflect: .7, collectorDamping: .4,
+    intake: .9, jitter: 190, roughness: .21, loadMs: 6, spoolMs: 65, turbos: 0, mesh: .9, bass: .24,
+    lean: .4, howl: [398, 40, .36, .48], edge: .4, tear: [3900, .5], rasp: .92, rattle: 1.15, level: .8,
+  },
   // The cone in the pipe sends the pulse back to the port. At speed the ring almost joins up between beats.
   margherita: {
     cylinders: 1, twoStroke: true, runners: [.48], transmission: [1],
@@ -79,6 +86,8 @@ export const SHED_HORNS: Record<ShedCar, HornSpec> = {
   margherita: { tune: [[0, 851, .117], [.164, 863, .151]], chord: [], flare: 1780, ring: 2.4, soft: 1.53, attack: .005, scoop: .87, least: .03, level: .107 },
   // A tin mug against the can.
   billycan: { tune: [[0, 1177, .07], [.116, 1568, .094]], chord: [], flare: 3420, ring: 5.1, soft: 1.62, attack: .002, scoop: 1, least: .03, level: .083 },
+  // A small one that has been sat on.
+  conker: { tune: [[0, 628, .093], [.152, 571, .176]], chord: [], flare: 2050, ring: 2.7, soft: 1.45, attack: .006, scoop: .8, least: .04, level: .108 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -92,5 +101,6 @@ export const SHED_SOUNDS: Record<ShedCar, CarSound> = {
   puddle: { cabinHz: 8200, cabinTail: .7, tail: .92, body: 1.05, outsideHz: 10400, free: true, ground: 1.15, lever: 1.4 },
   margherita: { cabinHz: 8000, cabinTail: .7, tail: .88, body: 1.1, outsideHz: 9900, free: true, ground: 1.15, lever: 1.45 },
   billycan: { cabinHz: 7900, cabinTail: .7, tail: .96, body: 1, outsideHz: 9600, free: true, ground: 1.15, lever: 1.25 },
+  conker: { cabinHz: 7900, cabinTail: .7, tail: .9, body: 1.05, outsideHz: 9800, free: true, ground: 1.1, lever: 1.3 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

@@ -1,6 +1,6 @@
 /** Two wheels. The rider balances the bike, the player chooses the line. */
 import { Hit, type SimEvent, type Trick, type Vec3 } from '../../contracts';
-import { BREW, FLIGHT, LID, TUMBLE } from '../../shared/bikes';
+import { BONK, BREW, FLIGHT, LID, TUMBLE } from '../../shared/bikes';
 import { clamp, saturate } from '../../shared/mathx';
 import { datan, dcos, dsin } from '../../stage/dmath';
 import type { Changes, Tuning } from '../tuning';
@@ -25,10 +25,11 @@ const both: Changes = {
 /** What the rider of this one does differently. Everything else about balancing is the same for all. */
 interface Style {
   /** radians: no bend is worth more than this */ bank: number;
-  /** what the button does */ trick: 'wheelie' | 'pizza' | 'brew';
+  /** what the button does */ trick: 'wheelie' | 'pizza' | 'brew' | 'bonk';
+  /** how much later than the others it throws anybody off */ mercy?: number;
 }
 /** Seconds until it can be done again. The Jumper is always ready. */
-const AGAIN: Record<Style['trick'], number> = { wheelie: 0, pizza: LID, brew: BREW };
+const AGAIN: Record<Style['trick'], number> = { wheelie: 0, pizza: LID, brew: BREW, bonk: BONK };
 
 // A trick is an event on the tape, even if the same button is still down at the next landing.
 function trick(events: SimEvent[], what: Trick, at: Vec3, size = 1) {
@@ -60,7 +61,7 @@ function pizza(b: Body, to: Vec3, side: number) {
 // shed[1] counts falls, including the fraction of the current one. The tape can blend two pictures
 // across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
-function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: Style): Antics {
+function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, mercy = 1 }: Style): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], wheelie = does === 'wheelie', pizzas = does === 'pizza', again = AGAIN[does];
   let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
   let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
@@ -108,6 +109,10 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: St
         if (waiting && state[0] === 1) { waiting = false; state[0] = 0; trick(events, 'brew', car.pos); }
         // The lid is up for a second, and the steam gives a push for as long.
         if (state[0] * BREW < 1 && car.gear > 0) b.push += mass * 2.7 * saturate((41 - ahead) * .2);
+      } else if (does === 'bonk') {
+        // A nudge, and for as long as the conkers swing nothing throws the rider off.
+        if (waiting && state[0] === 1) { waiting = false; state[0] = 0; safe = Math.max(safe, 1.7); trick(events, 'bonk', car.pos); }
+        if (state[0] * BONK < .9 && car.gear > 0) b.push += mass * 1.9 * saturate((32 - ahead) * .2);
       } else {
         if (waiting && !lift) {
           waiting = false; lift = .54;
@@ -180,7 +185,7 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does }: St
         const e = events[i];
         if (e.type === 'impact' && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building || e.car !== undefined)) hit = Math.max(hit, e.speed);
       }
-      if (!safe && (hit > 6 + 7 * help || slide > .22 + .37 * help || wedged > 1.1 || landed && Math.abs(b.aside) > 4 + 8 * help)) {
+      if (!safe && (hit > mercy * (6 + 7 * help) || slide > mercy * (.22 + .37 * help) || wedged > 1.1 || landed && Math.abs(b.aside) > mercy * (4 + 8 * help))) {
         down = (b.roll || b.aside || 1) > 0 ? dt : -dt; state[1] = falls + dt / TUMBLE;
         if (wheelie) { state[2] = state[3] = 0; }
         lift = wedged = slide = 0; up = stunt = false;
@@ -202,6 +207,15 @@ export const billycan: Machine = {
     drive: { ...both.drive, idle: 1200, launch: 3300, resume: 6650, shiftUp: 6350, shiftDown: 3500, shiftTime: .14, speeds: [14, 50, 75, 101, 126, 148], torque: [16, 23, 30, 35, 37.3, 39, 37, 28, 15],
       revRise: 15500, revFall: 12500, engineBrake: 10, blip: 5000, inertia: .8, brake: 2700, frontBias: .68, handbrake: 1300 },
     steering: { ...both.steering, lock: .5, rate: 3.1 },
+  },
+};
+/** The first bike for anybody. Light, slow and friendly: it slides early, slowly, and comes back by itself. */
+export const conker: Machine = {
+  antics: tuning => rider(tuning, { bank: .79, trick: 'bonk', mercy: 1.8 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 183, front: .45, cg: .55, belly: .19, yawInertia: 50, pitchInertia: 63, rollInertia: 19, spring: 9800, compression: 560, rebound: 850, droop: .05, bump: .09, drag: .34 },
+    drive: { ...both.drive, idle: 1300, launch: 4500, resume: 7900, shiftUp: 7600, shiftDown: 4700, shiftTime: .12, speeds: [10, 36, 55, 75, 96, 116], torque: [3.7, 4.9, 6.4, 9, 11.4, 13.6, 15.4, 15.4, 11.5, 8],
+      revRise: 24000, revFall: 14000, engineBrake: 3.4, blip: 6500, inertia: .26, brake: 1900, frontBias: .65, handbrake: 950 },
+    steering: { ...both.steering, lock: .55, rate: 3.1, speedScale: .0063 },
   },
 };
 export const margherita: Machine = {

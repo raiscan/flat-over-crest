@@ -78,10 +78,10 @@ And a good few things wait under dust sheets in [the shed](docs/SHED.md), just f
 |---|---|---|---|
 | ![Runner Bean](assets/ui/cars/runnerbean.webp) | ![Royal](assets/ui/cars/royal.webp) | ![Couch Potato](assets/ui/cars/potato.webp) | ![Fish Tank](assets/ui/cars/fishtank.webp) |
 | **Runner Bean**, driven from an armchair on the roof | **Royal**, three wheels, and not always all of them | **Couch Potato**, with popcorn and a cat | **Fish Tank**, fires backwards to go forwards |
-| ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Sidekick](assets/ui/cars/sidekick.webp) |
-| **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Billycan**, the tank boils, the tea is ready | **Sidekick**, the co-driver gets out and pushes |
-| ![Piggyback](assets/ui/cars/piggyback.webp) |  |  | |
-| **Piggyback**, pigs might fly |  |  | |
+| ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Conker](assets/ui/cars/conker.webp) |
+| **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Billycan**, the tank boils, the tea is ready | **Conker**, the first bike for anybody, with two on strings |
+| ![Sidekick](assets/ui/cars/sidekick.webp) | ![Piggyback](assets/ui/cars/piggyback.webp) |  | |
+| **Sidekick**, the co-driver gets out and pushes | **Piggyback**, pigs might fly |  | |
 
 ## Run it
 

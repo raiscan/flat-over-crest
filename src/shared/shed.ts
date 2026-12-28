@@ -12,7 +12,7 @@ import { frameOf } from './bikes.ts';
 
 export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', desert: 'billycan', jump: 'sidekick', toots: 'piggyback' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', desert: 'billycan', fall: 'conker', jump: 'sidekick', toots: 'piggyback' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback';
@@ -26,6 +26,7 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   puddle: { word: 'Wheelie', event: 'wheelie', one: 'Wheelie', plural: 'Wheelies' },
   margherita: { word: 'Pizza', event: 'delivered', one: 'Pizza delivered', plural: 'Pizzas delivered' },
   billycan: { word: 'Brew', event: 'brew', one: 'Cup of tea', plural: 'Cups of tea' },
+  conker: { word: 'Bonk', event: 'bonk', one: 'Bonk', plural: 'Bonks' },
   piggyback: { word: 'Fly', event: 'fly', one: 'Flight', plural: 'Flights' },
   sidekick: { word: 'Push', event: 'push', one: 'Push', plural: 'Pushes' },
 };
