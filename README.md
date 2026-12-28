@@ -74,10 +74,12 @@ Twenty-six more stand at the dealers' in the career for grown-ups, with the weig
 
 Behind the cars for sale stand the motorbikes. The Conker is everybody's from the start, the others are bought with coins; they go on every road and round every circuit, and they win what a car wins:
 
-| | | |
-|---|---|---|
-| ![Conker](assets/ui/cars/conker.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Mousetrap](assets/ui/cars/mousetrap.webp) |
-| **Conker**, the first bike for anybody | **Billycan**, one big cylinder, one big kick | **Mousetrap**, nothing, nothing, SNAP |
+| | | | |
+|---|---|---|---|
+| ![Conker](assets/ui/cars/conker.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Teaspoon](assets/ui/cars/teaspoon.webp) | ![Elbows](assets/ui/cars/elbows.webp) |
+| **Conker**, the first bike for anybody | **Billycan**, one big cylinder, one big kick | **Teaspoon**, fourteen gears, and it needs them | **Elbows**, one cylinder on each side |
+| ![Lighthouse](assets/ui/cars/lighthouse.webp) | ![Mousetrap](assets/ui/cars/mousetrap.webp) | ![Carry-On](assets/ui/cars/carryon.webp) | ![Organetto](assets/ui/cars/organetto.webp) |
+| **Lighthouse**, tall, striped and full of petrol | **Mousetrap**, nothing, nothing, SNAP | **Carry-On**, two suitcases and no holiday | **Organetto**, six cylinders, six pipes |
 
 And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. The three on two or three wheels win medals like any car; nothing the others do counts:
 

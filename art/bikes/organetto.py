@@ -1,4 +1,4 @@
-"""Saetta Organetto in clay: a big road bike of the mid 1970s with six cylinders in a row. The joke: its six silencers are the pipes of a church organ, each of another length, each with a mouth. python3 organetto.py"""
+"""Saetta Organetto in clay: a big road bike of the mid 1970s with six cylinders in a row. At the second look: six chrome silencers in three lengths stand on its sides like the pipes of an organ. python3 organetto.py"""
 from bikekit import *
 
 b = Bike('organetto'); add, two = b.add, b.two
@@ -19,13 +19,12 @@ for i, x in enumerate(N6): plug(add, Q(x, .150), up, (x * .5, -.02, .81)); carb(
 Q0 = Q(0, 0)
 for k in [k for k in b.P if k.startswith('engine/')]: b.P[k] = [(m[0] * (1.12, 1, 1) + np.outer(np.maximum((m[0] - Q0) @ up, 0) * .14, up), *m[1:]) for m in b.P[k]]
 N6 = N6 * 1.12; Q = lambda x, h, y=0: Q0 + (x, 0, 0) + up * h * 1.14 - Y * y
-# ---- six pipes. Each side: the shortest on top. A slanted end, and a mouth with a lip as organ pipes have
+# ---- six pipes. Each side: the shortest on top, the end cut at a slant
 def organ(s, x0, a, d, long, r):
     d = unit(V(d[0] * s, d[1], d[2])); a = V(s * a[0], a[1], a[2]); o = unit(V(s, 0, 0) - d * (s * d[0])); w = np.cross(d, o); R = []
     for h, q, cut_ in ((0, .0185, 0), (.055, r * .985, 0), (.075, r, 0), (long * .5, r, 0), (long, r, 1), (long + .001, r - .0025, 1), (long - .10, r - .0025, 1)): R.append([a + d * (h + cut_ * .028 * np.cos(t)) + (o * np.sin(t) + w * np.cos(t) * np.sign((w @ (0, 0, 1)) or 1)) * q for t in np.linspace(0, 2 * PI, 32, endpoint=False)])
-    add('exhaust/chrome', rings(R)); add('exhaust/dark', turn_on([(r - .003, 0), (.0002, 0)], a + d * (long - .06), d, 24)); m = a + d * .150; wrap = lambda u, v, lift: a + d * (.150 + u) + (o * np.cos(v) + w * np.sin(v)) * (r + lift)
-    vm = np.linspace(-.80, .80, 13); add('exhaust/dark', rings([[wrap(u, v, .0014) for v in vm] for u in (0, .012, .026)], closed=False))      # the mouth, the lip above it that runs to a point, and the one below
-    lip = lambda rows: rings([[wrap(u + (abs(v) / .80) * bow, v, l) for v in vm] + [wrap(u + (abs(v) / .80) * bow, v, l - .003) for v in vm[::-1]] for u, l, bow in rows], caps=True); add('exhaust/brass', lip([(.026, .0085, 0), (.055, .0050, -.006), (.098, .0014, -.060)]), lip([(-.050, .0014, .036), (-.024, .0040, .010), (0, .0062, 0)])); add('exhaust/chrome', turn_on([(r + .0005, .072), (r + .003, .076), (r + .003, .084), (r + .0005, .088)], a, d, 32))
+    add('exhaust/chrome', rings(R)); add('exhaust/dark', turn_on([(r - .003, 0), (.0002, 0)], a + d * (long - .06), d, 24))
+    add('exhaust/chrome', *[turn_on([(r + .0005, h), (r + .003, h + .004), (r + .003, h + .012), (r + .0005, h + .016)], a, d, 32) for h in (.072, long - .022)])
 SIL = [(.178, (.178, -.215, .235), (.030, -1, .055), .760, .037), (.182, (.196, -.185, .322), (.035, -1, .175), .640, .035), (.176, (.186, -.150, .408), (.040, -1, .330), .520, .033)]
 for s in (1, -1):
     for k in range(3):
@@ -36,7 +35,7 @@ b.skin('body/paint', TK, (-.16, .39, .18, .75, 1.0), .006, marks=[('paint2', lam
 st = Curve((-.80, .888), (-.66, .858), (-.50, .850), (-.42, .838), (-.28, .806), (-.12, .818), (-.02, .872)); S = loft(-.805, -.025, 0, Curve((-.80, .098), (-.55, .132), (-.30, .138), (-.12, .100), (-.02, .080)), lambda y: st(y) + .0022 * np.abs(np.sin(PI * y / .036)) * step(-.74, -.70, y) * step(-.10, -.14, y), Curve((-.80, .82), (-.3, .77), (-.02, .82)), Curve((-.80, .775), (-.40, .738), (-.12, .745), (-.02, .800)), nt=3.6, nb=6, cap=(.035, .03)); b.skin('body/seat', S, (-.83, 0, .16, .71, .92), .0055); two('body/chrome', hose(flow([(.130 - .018 * (y > -.15) - .02 * (y > -.06) - .02 * (y < -.7), y, .766 + .03 * max(0, (y + .15) / .1) + .02 * max(0, (-y - .5) / .3)) for y in (-.78, -.66, -.50, -.40, -.28, -.16, -.06)], 40), .0036, 7))
 tl = loft(-.985, -.760, 0, Curve((-.985, .080), (-.76, .108)), Curve((-.985, .872), (-.88, .885), (-.76, .868)), .81, Curve((-.985, .800), (-.76, .755)), nt=3, nb=4, cap=(.05, .01)); b.skin('body/paint', tl, (-1.0, -.74, .13, .74, .90), .005); tail_lamp(add, (0, -.990, .828), (0, -1, .1), .058, .027)
 sc = lambda x, y, z: meet(poly(y, z, [(-.165, .735), (-.440, .735), (-.425, .590), (-.320, .520), (-.205, .530)], .028), np.abs(x - .128 + .30 * (z - .64) ** 2) - .008, .008); b.skin('body/paint', sc, (-.46, -.14, .16, .50, .76), .005, marks=[('paint2', lambda x, y, z: np.abs(z - .665) - .008, lambda x, y, z: x > .1)])
-n = 44; add('slider/chrome', strip(round_way(A, .356, 52, 168, n), .058 * ends(n), .024 * ends(n), .002)); two('slider/chrome', bar([(.060, A[1] - .02, A[2] + .345), (.075, A[1] + .01, A[2] + .17), (.094, A[1] - .005, A[2] + .03)], .0045)); add('body/chrome', strip(round_way(B, .388, 62, 172, n), .072 * ends(n), .028, .002)); numberplate(add, (0, -1.078, .580), (0, -1, .28), .090, .066, r=.006); add('body/black', rod((0, -1.04, .66), (0, -1.075, .60), .012))
+n = 44; add('slider/chrome', strip(round_way(A, .356, 52, 168, n), .058 * ends(n), .024 * ends(n), .002)); two('slider/chrome', bar([(.060, A[1] - .02, A[2] + .345), (.075, A[1] + .01, A[2] + .17), (.094, A[1] - .005, A[2] + .03)], .0045)); add('body/chrome', strip(round_way(B, .388, 62, 172, n), .072 * ends(n), .028, .002)); numberplate(add, (0, -1.078, .580), (0, -1, .28), .090, .066, r=.006); add('body/black', rod((0, -1.02, .665), (0, -1.052, .622), .010))
 # ---- lamp, clocks, low bars
 lamp = g.leg(.630, 0, .118); headlamp(add, lamp, (0, 1, -.03), .092, deep=.105, shell='paint'); two('steer/chrome', slab([(-.10, -.012), (0, -.030), (.012, 0), (0, .030), (-.10, .012)], .004, frame(lamp + V(.1010, -.020, 0), (0, 1, .1), (0, -.1, 1)), .001)); h0 = g.axis(.720) + g.d * .036 + g.n * .028; end = V(.360, h0[1] - .185, h0[2] + .058); bars = [h0 + (.070, 0, 0), (.150, h0[1] - .015, h0[2] + .062), (.215, h0[1] - .080, h0[2] + .074), end]; add('steer/chrome', twin(hose(np.r_[[h0], bent(bars, .045, 7)], .0112, 12))); two('steer/metal', block(h0 + V(.040, 0, -.012), (.013, .016, .024), .004)); grips(add, end, bars[2] - end, cable=[(.06, h0[1] + .060, h0[2] - .04), (.10, .33, .78), (.12, .10, .70)]); mirrors(add, (.385, h0[1] - .100, h0[2] + .250), (.262, h0[1] - .115, h0[2] + .076), .056)
 for x in (-.056, .056): clock(add, h0 + V(x, .062, .050), (0, -.55, .83), .046, .060, shell='chrome')
