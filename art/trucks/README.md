@@ -97,4 +97,10 @@ Kettle on, both of them: for three seconds all the power there is. The game has 
 
 ### What does not fit
 
-The arches at start and finish leave 3.5 metres free. They are full of air, so for a truck they are pumped up further (`roomOver` in `src/gfx/world.ts`).
+The Daft is 4.74 metres high at the box, 5.24 at the chimneys and 5.83 at the ironing, 2.54 wide and 3.1 with its mirrors. The computer drove it over all 22 roads and the six circuits, carefully, well and very well, and twice round the island: it never fell over, stood still, left the road or knocked anything down. The narrowest road has 5.7 metres. Nothing on the old roads was changed for it.
+
+- **Arches** at start and finish leave 3.5 metres. They are full of air, so for a truck they are pumped up to 6.2 (`roomOver` in `src/gfx/world.ts`).
+- **The red gates** over the road in Sakura (one on the first road at 994 metres, twelve near the end of the second) leave 2.9 metres. It drives through their beams as if they were not there.
+- **Strings of lights** in the Christmas villages and the bunting on the island hang at 4.7 to 5 metres and go through its chimneys. The drive notices none of it.
+- **Leaves** reach over 10 metres of the first and 40 metres of the second road in Sakura. There the camera behind it also hangs between the blossoms for a few seconds; the one on the bonnet sees more.
+- **Stickers** are measured for cars: the large ones find little free paint between lettering, chimneys and coolers.

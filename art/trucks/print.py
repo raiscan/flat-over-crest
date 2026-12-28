@@ -21,7 +21,7 @@ flank = lambda s: lambda y, z: ((.365 + s * y * K) * N, ((.505 if s > 0 else .89
 brow = lambda x, z: ((.867 - x * K) * N, (.505 - z * K) * N)
 stern = lambda x, z: ((.867 + x * K) * N, (.17 + (4.77 - z) * K) * N)
 face = lambda x, z: ((.867 - x * K) * N, (.525 + (3.27 - z) * K) * N)
-roof = lambda y, x: ((.34 - y * K) * N, (.89 + x * .082) * N)
+roof = lambda y, x: ((.34 - y * K) * N, (.89 - x * .082) * N)
 def patch(draw, place, a, b, c, e, colour):
     p, q = place(a, c), place(b, e); draw.rectangle((min(p[0], q[0]), min(p[1], q[1]), max(p[0], q[0]), max(p[1], q[1])), fill=colour)
 def word(at, text, high, ink, name=HEAVY, wide=None, rim=0, outside=cream, gap=0):

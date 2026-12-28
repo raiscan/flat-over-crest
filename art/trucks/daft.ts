@@ -16,7 +16,7 @@ const arch = (y: number) => { const d = Math.abs(Math.abs(y) - AXLE); return d <
 const K = .105;
 const flank = (s: number): UV => ([, y, z]) => [.365 - s * z * K, (s > 0 ? .505 : .895) - y * K];
 const brow: UV = ([x, y]) => [.867 - x * K, .505 - y * K], stern: UV = ([x, y]) => [.867 + x * K, .17 + (4.77 - y) * K], face: UV = ([x, y]) => [.867 - x * K, .525 + (3.27 - y) * K];
-const top: UV = ([x, , z]) => [.34 + z * K, .89 + x * .082], scoop: UV = ([x, , z]) => [.735 + (x + 1) * .115, .78 + (z + 2.45) * .095];
+const top: UV = ([x, , z]) => [.34 + z * K, .89 - x * .082], scoop: UV = ([x, , z]) => [.735 + (x + 1) * .115, .78 + (z + 2.45) * .095];
 const hide: UV = ([x, y, z]) => [.45 + x * .3 + z * .11, .045 + y * .11];
 
 /** a flat sheet of the side between two lines: stations along the truck, how far down and how far up it goes there */
@@ -171,7 +171,7 @@ async function inside(p: Press, suffix: string) {
   pad(at(0, 2.16, 1.72), [2.16, .06, 1.62], 0, 0, .5); pad(at(0, 2.06, 1.90), [.44, .32, 1.36], .06); pad(at(0, 1.37, 2.42), [2.16, 1.40, .05], 0, 0, .6); pad(at(0, 2.12, 3.20), [2.12, .035, 1.50], 0, 0, 1);
   for (const x of [EYE[0], -EYE[0]]) pad(at(x, 2.04, 1.88), [.46, .30, .48], .04, 0, .5);
   // The dashboard goes down to the floor and has a shelf in front of it, up against the glass, for the plant.
-  pad(at(0, 2.70, 2.25), [2.04, .40, .16], .02, 0, .42); pad(at(0, 2.85, 2.17), [2.10, .11, .22], .02, 0, .5); pad(at(0, 2.86, 3.13), [2.04, .16, .16], .03, 0, .9);
+  pad(at(0, 2.70, 2.25), [2.04, .40, .16], .02, 0, .42); pad(at(0, 2.85, 2.17), [2.10, .11, .22], .02, 0, .5); p.box('interior', black, at(0, 2.88, 3.145), [2.04, .13, .14], p.lod ? 0 : .025);
   for (const s of sides) for (const [y, z, long, high] of [[2.90, 2.66, .11, .92], [1.67, 2.70, .10, .88]] as const) p.box('interior', black, at(s * 1.045, y, z), [.07, high, long], p.lod ? 0 : .015);
   p.tube('interior', dark, hub, at(EYE[0], 2.70, 1.80), .03, p.count(10, 6, 4));
   // The pot plant had this seat first. Now it lives on the shelf, and nods.
