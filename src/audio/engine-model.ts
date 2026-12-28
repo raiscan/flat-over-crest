@@ -6,6 +6,8 @@ export interface EngineVoice {
   cylinders: number;
   /** the exhaust port opens every turn */ twoStroke?: boolean;
   /** an old engine that misses a beat now and then at idle */ cough?: boolean;
+  /** a two-stroke with the throttle shut: too little in the cylinder to catch. Most beats go missing, the note goes thin, ring-ding-ding, and it has to clear its throat when the throttle opens. 0 to 1 */ dings?: number;
+  /** a four-stroke with the throttle shut: how often what is left goes off in the pipe, 0 to 1 */ burbles?: number;
   /** in the order of firing: milliseconds through each cylinder's own pipe to where the pipes meet, and how much arrives there */
   runners: number[];
   transmission: number[];
@@ -584,7 +586,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     venting = surging = burning = puff = 0;
   }
   const cycleRate = voice.cylinders / ((voice.twoStroke ? 60 : 120) * rate);
-  let missed = false;
+  let missed = false, lost = 0, wet = 0; const { dings = 0, burbles = 0 } = voice;
 
   function noise(): number {
     bits ^= bits << 13;
@@ -606,6 +608,13 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     thump = Math.min(1.1, thump + strength * 0.8);
     thumpPhase = 0;
     if (!shifted || !turbos) bangs.strength = Math.max(bangs.strength, strength);
+  }
+
+  /** a small one: it is heard, but no flame comes out */
+  function pop(strength: number) {
+    blast = Math.min(1.3, blast + strength);
+    thump = Math.min(1.1, thump + strength * .8);
+    thumpPhase = 0;
   }
 
   function fire(limit: boolean) {
@@ -630,6 +639,14 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
         if (voice.cough) explode(.21);
       }
     }
+    if (dings) {
+      const shut = load < .16;
+      wet = shut ? Math.min(1, wet + .03) : Math.max(0, wet - .045);
+      if (lost > 0) { lost--; amount *= .07; }
+      else if (shut) { lost = Math.floor(dings * (1.6 + 1.5 * (variation + 1))); amount *= 1.25; if (variation > .93) pop(.17); }
+      else if (variation < 1.5 * wet - 1) { lost = 1; amount *= .7; }
+    }
+    if (burbles && load < .1 && rev > 1700 && variation > 1 - burbles) pop(.05 + .16 * (variation - 1 + burbles) / burbles);
     // Longer runners disperse more of the pressure front before it reaches the collector.
     const boostPressure = turbos ? 0.13 * spool : 0;
     const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46);

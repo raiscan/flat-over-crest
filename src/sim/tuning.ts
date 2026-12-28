@@ -1242,7 +1242,7 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
   const v = gears.speeds, last = v.length-1;
   if (fit.gears < 0) {
     // First gear stays, the others move up close behind it. A faster car keeps a little of its lead.
-    const top = spec.fan || delta.electric?.governed ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
+    const top = spec.fan || spec.bike /* most of them never see 130 as it is */ || delta.electric?.governed ? v[last]/long.stretch : short.top+.09*(v[last]-drive.speeds[6]); // at eighty miles an hour the three fast ones have hardly begun
     gears.speeds = v.map((x, i) => i < 2 ? x : v[1]+(x-v[1])*(top-v[1])/(v[last]-v[1]));
     gears.pull = short.pull; rubber.traction *= short.traction;
   } else if (fit.gears) {

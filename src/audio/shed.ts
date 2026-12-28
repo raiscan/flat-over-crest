@@ -1,11 +1,11 @@
-/** The voices of the things from the shed: their engines, their horns and how loud the world is around them. */
-import type { ShedCar } from '../contracts';
+/** The voices of the things from the shed and of the motorbikes: their engines, their horns and how loud the world is around them. */
+import type { GarageBike, ShedCar } from '../contracts';
 import type { EngineVoice } from './engine-model';
 import type { HornSpec } from './horn';
 import type { CarSound } from './mixer';
 
 /** A single fires once in two turns, except on the scooter. The twin fires left then right a full turn apart. */
-export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
+export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
   piggyback: {
     cylinders: 1, runners: [1], transmission: [1], pulseMs: 1, pressureScale: 1, riseMs: .1, decayMs: 1, reboundMs: 1, pipeMs: 1,
     shellMs: 1, pipeReflect: 0, collectorDamping: 0, intake: 0, jitter: 0, roughness: 0, loadMs: 8, spoolMs: 60, turbos: 0, mesh: 0, bass: 0,
@@ -44,21 +44,21 @@ export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
   },
   // Half a litre in one lump. Slow, round beats with air between them, and the valve gear ticking on top.
   billycan: {
-    cylinders: 1, runners: [.94], transmission: [1],
+    cylinders: 1, burbles: .3, runners: [.94], transmission: [1],
     pulseMs: 11.2, pressureScale: 1.66, riseMs: .16, decayMs: 2.05, reboundMs: 3.1, pipeMs: 7.4, shellMs: 2.75, pipeReflect: .61, collectorDamping: .52,
     intake: 1.02, jitter: 142, roughness: .15, loadMs: 7, spoolMs: 65, turbos: 0, mesh: .66, bass: .74,
     rattle: 1.62, edge: .34, shrink: .24, howl: [121, 27, .56, .35], pops: [[.46, .052], [.29, .214]], level: 1.0,
   },
   // Ring-a-ding: beats go missing at tickover, then it clears its throat and buzzes. Twice the scooter's cylinder.
   conker: {
-    cylinders: 1, twoStroke: true, runners: [.62], transmission: [1],
+    cylinders: 1, twoStroke: true, dings: .9, runners: [.62], transmission: [1],
     pulseMs: 5.1, pressureScale: 1.52, riseMs: .13, decayMs: 1.12, reboundMs: 1.5, pipeMs: 3.7, shellMs: 1.9, pipeReflect: .7, collectorDamping: .4,
     intake: .9, jitter: 190, roughness: .21, loadMs: 6, spoolMs: 65, turbos: 0, mesh: .9, bass: .24,
     lean: .4, howl: [398, 40, .36, .48], edge: .4, tear: [3900, .5], rasp: .92, rattle: 1.15, level: .8,
   },
   // Flat and hollow below four thousand, as if it were not trying. Then the pipe comes in all at once.
   mousetrap: {
-    cylinders: 1, twoStroke: true, runners: [.9], transmission: [1],
+    cylinders: 1, twoStroke: true, dings: 1, runners: [.9], transmission: [1],
     pulseMs: 7.6, pressureScale: 1.95, riseMs: .11, decayMs: 1.7, reboundMs: 2.4, pipeMs: 6.1, shellMs: 2.3, pipeReflect: .8, collectorDamping: .34,
     intake: 1.2, jitter: 230, roughness: .3, loadMs: 5, spoolMs: 65, turbos: 0, mesh: .8, bass: .55,
     lean: .52, howl: [262, 38, .7, .5], edge: .8, tear: [4600, .9], rasp: 1.5, rattle: 1.3, level: .9,
@@ -79,7 +79,7 @@ export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
 };
 
 /** One squeeze. Even a long press leaves room for the trick. */
-export const SHED_HORNS: Record<ShedCar, HornSpec> = {
+export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   piggyback: { tune: [[0, 158, .31]], chord: [], flare: 940, ring: 2, soft: .8, attack: .013, scoop: 1.21, least: .04, level: .148,
     bend: [[0, .78], [.14, 1.31], [.42, 1.13], [.69, 1.26], [1, .62]], mouth: { hz: [[0, 450], [.27, 1250], [.69, 704], [1, 313]], q: 1.4 } },
   runnerbean: { tune: [[0, 524, .102], [.13, 653, .228]], chord: [], flare: 2270, ring: 4.3, soft: 1.12, attack: .007, scoop: .93, least: .04, level: .103 },
@@ -91,17 +91,17 @@ export const SHED_HORNS: Record<ShedCar, HornSpec> = {
   fishtank: { tune: [[0, 124, .32], [.028, 186.8, .34]], chord: [], flare: 570, ring: 2.2, soft: 1.42, attack: .035, scoop: .8, least: .04, level: .092 },
   puddle: { tune: [[0, 742, .17]], chord: [], flare: 3090, ring: 3.1, soft: 1.29, attack: .004, scoop: .94, least: .04, level: .105 },
   margherita: { tune: [[0, 851, .117], [.164, 863, .151]], chord: [], flare: 1780, ring: 2.4, soft: 1.53, attack: .005, scoop: .87, least: .03, level: .107 },
-  // A tin mug against the can.
-  billycan: { tune: [[0, 1177, .07], [.116, 1568, .094]], chord: [], flare: 3420, ring: 5.1, soft: 1.62, attack: .002, scoop: 1, least: .03, level: .083 },
+  // One hoarse note, for as long as the thumb is on the button.
+  billycan: { tune: [], chord: [372], flare: 1720, ring: 3.3, soft: 1.05, attack: .008, scoop: .94, least: .12, level: .17 },
   // A small one that has been sat on.
-  conker: { tune: [[0, 628, .093], [.152, 571, .176]], chord: [], flare: 2050, ring: 2.7, soft: 1.45, attack: .006, scoop: .8, least: .04, level: .108 },
-  // Short and cross.
-  mousetrap: { tune: [[0, 498, .061], [.09, 498, .061], [.18, 731, .13]], chord: [], flare: 3300, ring: 3.4, soft: 1.1, attack: .002, scoop: 1.05, least: .03, level: .1 },
+  conker: { tune: [], chord: [612], flare: 2050, ring: 2.7, soft: 1.45, attack: .006, scoop: .86, least: .11, level: .15 },
+  // Two that don't quite agree.
+  mousetrap: { tune: [], chord: [498, 527], flare: 3300, ring: 3.4, soft: 1.1, attack: .003, scoop: 1.03, least: .1, level: .125 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
 
-export const SHED_SOUNDS: Record<ShedCar, CarSound> = {
+export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   piggyback: { cabinHz: 8900, cabinTail: .8, tail: .65, body: 1, outsideHz: 10500, free: true, ground: 1.25, lever: 0 },
   runnerbean: { cabinHz: 6400, cabinTail: .7, tail: .95, body: 1.06, outsideHz: 8800, free: true, ground: 1.1 },
   royal: { cabinHz: 2300, cabinTail: .62, tail: .9, body: 1.14, outsideHz: 8100, free: true, lever: 1.2 },

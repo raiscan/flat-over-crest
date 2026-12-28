@@ -13,7 +13,7 @@ import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { LOWER } from '../../src/gfx/shed/crew.ts';
 import { FRAME, LID, frameOf, type Bike } from '../../src/shared/bikes.ts';
-import { stickers } from '../../src/shared/shed.ts';
+import { special, stickers } from '../../src/shared/shed.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
@@ -23,7 +23,7 @@ test('one table knows the solo bikes, and whoever asks it gets the same answer',
     const bike = id in FRAME;
     expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
     expect(stickers(id), id).toBe(!bike && id !== 'piggyback');
-    if (bike) expect([whole(id).top, CAR_SPEC[id].shed], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
+    if (bike) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
   }
 });
 

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Hit, SHED, type ShedCar, type SimEvent } from '../../src/contracts.ts';
+import { BIKES, Hit, SHED, type ShedCar, type SimEvent } from '../../src/contracts.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
@@ -109,10 +109,20 @@ test('the table lends them, the shop cannot sell them or put parts on them', () 
   expect(purse.allowed(s).car).toBe('vesper'); shed.open('potato'); expect(purse.allowed(s).car).toBe('potato'); expect(purse.allowed(s).cars.potato.fit).toEqual(DEFAULTS.cars.potato.fit);
 });
 
-test('a fall uncovers the Conker and a landed stunt the Mousetrap, on a motorbike only and only once', () => {
-  const { store } = shelf(), a = new Shed(store), did = (what: 'fall' | 'bravo'): SimEvent => ({ type: 'trick', what, pos: [0, 0, 0], size: 1 });
-  for (const car of ['potato', 'fishtank', 'vesper', 'sidekick'] as const) for (const what of ['fall', 'bravo'] as const) expect(a.event(car, did(what), 1), car + ' ' + what).toBeNull();
-  expect(a.event('margherita', did('bravo'), 2)).toBeNull();
-  expect(a.event('margherita', did('fall'), 3)).toBe('conker'); expect(a.event('puddle', did('fall'), 4)).toBeNull();
-  expect(a.event('puddle', did('bravo'), 5)).toBe('mousetrap'); expect(a.event('puddle', did('bravo'), 6)).toBeNull(); expect(a.fresh).toEqual(['conker', 'mousetrap']);
+test('a motorbike found in the shed before it moved is its owner’s in the garage, with its times, and the rest of the shed stays as it was', () => {
+  const { map, store } = shelf(), text = JSON.stringify({ v: 1, cars: ['royal', 'conker', 'potato', 'mousetrap'], last: 'tarn', tried: ['mousetrap', 'royal'], knocks: 12, splashes: 3, times: { 'royal/glen-1': 74, 'conker/glen-1': 131.5, 'mousetrap/terra-1': 118 } });
+  map.set('foc.v1.shed', text); const shed = new Shed(store), purse = new Purse(STAGES, () => null, store, undefined, undefined, shed);
+  expect(SHED.filter(id => shed.has(id))).toEqual(['runnerbean', 'royal', 'potato']); expect([shed.last, shed.knocks, shed.splashes, shed.tried('royal')]).toEqual(['tarn', 12, 3, true]);
+  expect(BIKES.filter(id => purse.owns(`car:${id}`))).toEqual(['conker', 'mousetrap']); expect(BIKES.filter(id => new Purse(STAGES, () => null, shelf().store, undefined, undefined, new Shed(shelf().store)).owns(`car:${id}`))).toEqual(['conker'] /* everybody has that one */); expect([shed.best('conker', 'glen-1'), shed.best('mousetrap', 'terra-1')]).toEqual([131.5, 118]);
+  expect(map.get('foc.v1.shed')).toBe(text);
+  // nobody pays for it twice, it can be driven, and its book goes on
+  const coins = purse.coins; expect(purse.buy('car:mousetrap')).toBe(true); expect(purse.coins).toBe(coins); const s = structuredClone(DEFAULTS); s.car = 'mousetrap'; expect(purse.allowed(s).car).toBe('mousetrap'); s.car = 'billycan'; expect(purse.allowed(s).car).toBe('vesper');
+  shed.open('fishtank'); shed.best('conker', 'glen-1', 129); const kept = JSON.parse(map.get('foc.v1.shed')!); expect(kept.cars).toEqual(['royal', 'conker', 'potato', 'mousetrap', 'fishtank']); expect(kept.times).toEqual({ 'royal/glen-1': 74, 'conker/glen-1': 129, 'mousetrap/terra-1': 118 });
+  expect(new Shed(store).had('mousetrap')).toBe(true); shed.reset(); expect(new Shed(store).had('conker')).toBe(false);
+});
+
+test('a machine this version has never heard of stays in the book, and nonsense still means a new one', () => {
+  const { map, store } = shelf(); map.set('foc.v1.shed', JSON.stringify({ v: 1, cars: ['potato', 'hovercraft'], knocks: 1, splashes: 0, times: {} })); const a = new Shed(store);
+  expect(a.has('potato')).toBe(true); a.open('royal'); expect(JSON.parse(map.get('foc.v1.shed')!).cars).toEqual(['potato', 'hovercraft', 'royal']);
+  for (const cars of [[7], [null], ['<b>']]) { map.set('foc.v1.shed', JSON.stringify({ v: 1, cars, knocks: 0, splashes: 0, times: {} })); expect(new Shed(store).has('potato')).toBe(false); }
 });

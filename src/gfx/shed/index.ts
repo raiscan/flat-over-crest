@@ -5,7 +5,7 @@
  * Nothing in here knows more than the picture gets: what the physics wants to be seen has to be in `car.shed`, or a replay and the other player's screen
  * would show something else.
  */
-import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, GarageBike, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
 import * as piggyback from './piggyback.ts';
@@ -35,5 +35,5 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar, (id: ShedCar) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, sidekick: sidekick.act, piggyback: piggyback.act };
+const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, sidekick: sidekick.act, piggyback: piggyback.act };
 export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;

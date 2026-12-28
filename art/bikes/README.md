@@ -2,7 +2,7 @@
 
 Shapes and figures to look at and to argue about: fourteen bikes (one of them a secret), four ordinary race trucks and the Daft. No game files in here.
 
-**Three of them are in the game:** Billycan, Conker and Mousetrap, drawn in `art/range/` and described in `docs/SHED.md`. What came on top there, so that the joke can be read from the road: speckled enamel and a mug on the Billycan, two conkers on strings beside the Conker's number plate, a mousetrap with its bait on the Mousetrap's tail and a small lamp below its number.
+**Three of them are in the game:** Billycan, Conker and Mousetrap, drawn in `art/range/` and described in `docs/SHED.md`. They stand in the garage, and what stands there has nothing on it that is only a gag: the tank has the shape of a horse chestnut, of a camping can, of a wedge of cheese, and is a tank. The clay here is older than that rule and still wears handle, spikes and holes.
 
 They are meant for the base in `feature/shed`: read there `docs/SHED.md`, "The motorcycles". The finished bikes are drawn in TypeScript on top of `cycle()` in `art/range/motorcycle.ts`. **The clay here only decides what they look like**, and gives the figures in the terms of those files.
 

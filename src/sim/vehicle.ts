@@ -37,7 +37,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = CAR_SPEC[id].shed && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed || CAR_SPEC[id].bike) && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
   const gauges = { kw: 0, abs: false, tc: false, stability: false };

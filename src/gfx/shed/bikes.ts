@@ -1,11 +1,11 @@
 /** Everything up to the grips turns about the sloping steering head. The rider's hands follow the grips. */
-import { CAR_SPEC, Surface, type GroundHit, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
-import { BONK, BREW, FLIGHT, FRAME, TOCKS, LID, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
+import { CAR_SPEC, Surface, type CarId, type GroundHit, type Quat, type Vec3 as V, type VehicleState } from '../../contracts.ts';
+import { FLIGHT, FRAME, LID, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Figure, offset } from './crew.ts';
 import type { Act, Moment, Place } from './index.ts';
 
-const { sin, cos, atan2, PI } = Math;
+const { sin, cos, atan2 } = Math;
 const pose = (): Place => ({ q: [0, 0, 0, 1], at: [0, 0, 0] });
 const set = (o: V, x: number, y: number, z: number) => { o[0] = x; o[1] = y; o[2] = z; };
 function axis(q: Quat, x: number, y: number, z: number, a: number) {
@@ -159,41 +159,12 @@ const PILLION: Record<Bike, Pillion> = {
   margherita: { hip: [.40, -.10], foot: [.065, .245, -.31] },
 };
 
-/** Something loose on it that has a life of its own. t: seconds since the button; lean, tip: how far the bike is from upright and level. */
-type Loose = (name: string, at: V, t: number, lean: number, tip: number, car: VehicleState, time: number) => Place | undefined;
-const hung = pose();
-/** The lid rattles as the revs climb and jumps when it boils. The mug hangs straight down when the bike stands, and leans into bends with it, as anything on a string would. */
-const camp: Loose = (name, at, t, lean, tip, car, time) => {
-  if (name === 'lid') {
-    const boil = smoothstep(0, .07, t) * (1 - smoothstep(.72, 1, t)), work = saturate(car.rpm / 5200 - .3) * .003;
-    axis(hung.q, cos(time * 9), 0, sin(time * 9), boil * (.24 + .11 * sin(time * 47)) + work * 9 * sin(time * 61));
-    set(hung.at, at[0], at[1] + boil * (.088 + .02 * sin(time * 38)) + work * Math.abs(sin(time * 53)), at[2]); return hung;
-  }
-  if (name !== 'mug') return undefined;
-  const speed = Math.min(1, Math.abs(car.speed) / 14);
-  axis(tilt.q, 0, 0, 1, clamp(-lean * (1 - speed), -.8, .8) + .13 * speed * sin(time * 7.3)); axis(hung.q, 1, 0, 0, -tip + speed * (.17 + .09 * sin(time * 5.1))); mul(hung.q, tilt.q, hung.q); copy(hung.at, at); return hung;
-};
-/** They swing in, knock behind the number plate, fly apart and knock again, a little less each time. Otherwise they trail behind in the wind. */
-const strings: Loose = (name, at, t, lean, tip, car, time) => {
-  if (!name.startsWith('conker_')) return undefined;
-  const s = name === 'conker_L' ? -1 : 1, speed = Math.min(1, Math.abs(car.speed) / 14), beat = TOCKS[1] - TOCKS[0], on = smoothstep(0, TOCKS[0], t) * (1 - smoothstep(TOCKS[2], TOCKS[2] + .6, t));
-  const play = .57 * (1 - 1.9 * Math.abs(sin(PI * (t - TOCKS[0]) / beat)) * Math.exp(-.5 * t));
-  axis(tilt.q, 0, 0, 1, clamp(-lean * (1 - speed), -.6, .6) * (1 - on) - s * on * play + .1 * speed * (1 - on) * sin(time * 6.7 + s)); axis(hung.q, 1, 0, 0, clamp(-tip, -.7, .7) - speed * (.2 + .08 * sin(time * 5.3 + 2 * s)));
-  mul(hung.q, tilt.q, hung.q); copy(hung.at, at); return hung;
-};
-/** The wire flies over on to the bait as the front comes up, and is pulled back again when the wheel is down. */
-const trap: Loose = (name, at, _t, _lean, _tip, car) => {
-  if (name !== 'bail') return undefined;
-  const up = car.shed?.[2] ?? 0; axis(hung.q, 1, 0, 0, -2.86 * smoothstep(0, .34, up) + .09 * sin(Math.min(1, up / .6) * 21) * (up > .34 ? 1 - Math.min(1, up) : 0)); copy(hung.at, at); return hung;
-};
-const tilt = pose(), LOOSE: Partial<Record<Bike, { move: Loose; again: number }>> = { billycan: { move: camp, again: BREW }, conker: { move: strings, again: BONK }, mousetrap: { move: trap, again: 1 } };
-
-export function act(id: ShedCar): Act {
+export function act(id: CarId): Act {
   const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
-  const lunch = bike === 'margherita' ? new Lunch() : null, { move: own, again } = LOOSE[bike] ?? { again: 1 };
+  const lunch = bike === 'margherita' ? new Lunch() : null;
   const mate = new Figure('mate'), shield: Place = { q: [0, 0, 0, 1], at: [0, .335, -.612] };
   let mated = false, hop = 0, sway = 0;
   /** the co-driver and the page. It is pinned to the rider's back; on the scooter to the inside of the leg shield. */
@@ -203,7 +174,6 @@ export function act(id: ShedCar): Act {
     rotate(loose.at, upright.q, who.at[0], who.at[1], who.at[2]); mul(loose.q, upright.q, who.q); return loose;
   };
   let fallen = 0;
-  let machine: VehicleState, since = 9, side = 0, tip = 0, now = 0;
   const hand: V = [0, 0, 0], headlamp = { at: [0, 0, 0] as V, turn: 0 };
   let parked = false, inside = false, fall = 0, rpm = 0, speed = 0;
   axis(stand.q, 0, 0, 1, .165);
@@ -221,7 +191,7 @@ export function act(id: ShedCar): Act {
       parked = m.parked; inside = m.inside; rpm = car.rpm; speed = Math.abs(car.speed);
       const steer = parked ? .43 : f.steer, travel = parked ? 0 : f.travel;
       const lean = atan2(2 * (q[0] * q[1] + q[2] * q[3]), 1 - 2 * (q[0] * q[0] + q[2] * q[2]));
-      fall = (state?.[1] ?? 0) % 1; machine = car; now = m.time; side = lean; since = (state?.[0] ?? 1) * again; tip = Math.asin(clamp(2 * (q[3] * q[0] - q[1] * q[2]), -1, 1));
+      fall = (state?.[1] ?? 0) % 1;
       axis(bar.q, 0, cos(rake), sin(rake), steer); set(bar.at, 0, r, -half);
       steered(headlamp.at, 0, lamp[0], lamp[1]);
       headlamp.turn = steer * cos(rake);
@@ -282,7 +252,6 @@ export function act(id: ShedCar): Act {
     pose(name, turn, at) {
       if (name === 'notes' || name.startsWith('crew_mate_')) return mated ? along(name) : null;
       if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
-      const free = !parked && own?.(name, at, since, side, tip, machine, now); if (free) return free;
       // From the seat only what is on the bars: the upper arms begin beside the eye, and in a bend one of them would fill a quarter of the view.
       if (inside && (name === 'crew_rider_chest' || name === 'crew_rider_arm_L' || name === 'crew_rider_arm_R')) return null;
       const who = rider.pose(name);

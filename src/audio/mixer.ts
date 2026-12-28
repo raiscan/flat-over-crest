@@ -10,7 +10,7 @@ import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyre
 import { OtherCar } from './other';
 import { Radio } from './radio';
 import { SHED_SOUNDS } from './shed';
-import { inShed } from '../shared/shed';
+import { special } from '../shared/shed';
 import { ShedSound } from './tricks';
 import type { VoicePiece } from './voice';
 
@@ -240,7 +240,7 @@ export class RallyAudio {
   private changeShed(car: CarId) {
     this.nextHonk = 0;
     this.shed?.retire(this.now());
-    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
+    this.shed = special(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
   }
 
   /** the engine that is heard */
@@ -248,7 +248,7 @@ export class RallyAudio {
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
-    if (this.shed || inShed(car)) this.changeShed(car);
+    if (this.shed || special(car)) this.changeShed(car);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;
