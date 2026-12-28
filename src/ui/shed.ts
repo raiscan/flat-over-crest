@@ -76,8 +76,8 @@ export const SHED_CSS = css`
 .foc-shed .tile .foc-ico { display: none; position: absolute; top: 12u; right: 12u; width: 26u; height: 26u; }
 .foc-shed .locked .picture { filter: grayscale(1) brightness(.44); }
 .foc-shed .locked .foc-ico { display: block; }
-.foc-shed .tile.all { grid-column: span ${ACROSS - SHED.length % ACROSS}; flex-direction: ${SHED.length % ACROSS ? 'column' : 'row'}; gap: 14u; text-align: center; background: rgba(65,46,11,.9); color: var(--sig); }
-.foc-shed .tile.all b { position: static; white-space: normal; }
+.foc-shed .tile.all { grid-column: span ${ACROSS - SHED.length % ACROSS}; flex-direction: ${SHED.length % ACROSS ? 'column; gap: 4u' : 'row; gap: 14u'}; text-align: center; background: rgba(65,46,11,.9); color: var(--sig); }
+.foc-shed .tile.all b { position: static; white-space: normal; ${SHED.length % ACROSS === ACROSS - 1 ? 'font-size: 24u;' : ''} }
 .foc-shed .tile.all .foc-trick-pic { width: 44u; height: 44u; }
 .foc-shed .tile:hover { background: rgba(55,59,61,.94); }
 .foc-shed .tile.is-focus { border-color: transparent; outline: 5u solid var(--sig); transform: scale(1.015); color: var(--sig); }
@@ -103,8 +103,8 @@ export const SHED_CSS = css`
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
 .foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
 .foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
-.foc.compact .foc-shed .tile.all { gap: 5u; font-size: 19u; }
-.foc.compact .foc-shed .tile.all .foc-trick-pic { width: 32u; height: 32u; }
+.foc.compact .foc-shed .tile.all { gap: 2u; } .foc.compact .foc-shed .tile.all b { font-size: 18u; }
+.foc.compact .foc-shed .tile.all .foc-trick-pic { width: 26u; height: 26u; }
 .foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
 .foc.compact .foc-shed .picture { bottom: 28u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
