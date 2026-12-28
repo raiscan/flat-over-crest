@@ -145,10 +145,10 @@ export function hasOpus(): boolean {
   return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
-export function opus(mp3: Buffer, rate: number) {
+export function opus(mp3: Uint8Array, rate: number, hz = 8000) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
     '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libopus', '-application', 'voip',
-    '-ar', '8000', '-ac', '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
+    '-ar', String(hz), '-ac', '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
     if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));

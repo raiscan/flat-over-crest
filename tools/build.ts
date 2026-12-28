@@ -14,7 +14,7 @@ import { makePack } from '../src/shared/letters.ts';
 import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
-import { calls, hasOpus, radio } from './recordings.ts';
+import { calls, hasOpus, opus, radio } from './recordings.ts';
 import { arrange, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
@@ -114,6 +114,12 @@ const ride = (f: string): string | null => {
   const used = places(folder === 'ground' ? set : set + '_col.webp');
   return used ? byPlace(set, used) : set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';
 };
+// The menu reader is shared by everyone, outside the stage recordings.
+if (useOpus) for (const f of all.filter(f => f.endsWith('/voice-words.mp3'))) {
+  const name = f.replace(/\.mp3$/, '.webm');
+  books[name] = await opus(read(f), 24, 24000);
+  twins[f] = name;
+}
 const loose = all.filter(f => !recorded.has(f) && !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f] && !where[f]);
 const seats = arrange(packs, where, new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; })), read), inside = new Map<string, string[]>();
 for (const [f, pack] of seats) { if (all.includes(pack)) throw new Error(`${pack} is a file of its own`); where[f] = pack; if (pack.endsWith('.txt')) (packs[pack] ??= {})[f] = f.endsWith('.json') ? readFileSync(join(A, f), 'utf8') : read(f); else inside.set(pack, [...inside.get(pack) ?? [], f]); }
