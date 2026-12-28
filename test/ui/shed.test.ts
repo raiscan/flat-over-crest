@@ -6,6 +6,7 @@ import { ONESIE } from '../../src/shared/onesies.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
+import { frameOf } from '../../src/shared/bikes.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
 import { TrickSign } from '../../src/ui/shed.ts';
 import type { Ctx } from '../../src/ui/core.ts';
@@ -24,7 +25,7 @@ function game(saved?: Shed, car: Settings['car'] = 'vesper', two?: TwoHost) {
   return { root, ui, shed, purse, hello, settings: () => settings, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
 }
 
-test('eight at the end of the row, with keys instead of prices and no set-up to buy', () => {
+test('all at the end of the row, with keys instead of prices and no set-up to buy', () => {
   const { root, ui, shed, car, press } = game(); ui.go('garage');
   const marks = () => root.querySelectorAll('.foc-mark').slice(-SHED.length), rows = () => root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
   for (let i = 0; i < SHED.length; i++) {
@@ -114,7 +115,7 @@ test('the last owned ordinary car still stands in at the shop after closing the 
   again.ui.go('menu'); expect(again.car()).toBe('runnerbean'); again.shed.reset(); again.ui.dispose();
 });
 
-test('button or directions for all eight, also when sitting on a paint row', () => {
+test('button or directions for all of them, also when sitting on a paint row', () => {
   for (const door of ['shed', 'garage'] as const) {
     const { ui, shed, root } = game(); ui.go(door);
     if (door === 'shed') root.querySelector('.all')!.click();
@@ -123,25 +124,27 @@ test('button or directions for all eight, also when sitting on a paint row', () 
   }
 });
 
-test('the last tile takes all eight, then up and down stay in their column', () => {
+test('the last tile takes them all, then up and down stay in their column', () => {
   const { ui, root, shed, press } = game(); ui.go('shed');
-  const focus = () => root.querySelector('.shelf .is-focus')!;
-  press('right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
-  press('up'); expect(focus().dataset.car).toBe('piggyback');
-  press('down', 'down'); expect(focus().dataset.car).toBe('royal');
-  press('left', 'left'); expect(focus().textContent).toContain('Cheat: all of them'); press('ok');
-  expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');
-  press('up'); expect(focus().dataset.car).toBe('piggyback');
-  press('down'); expect(focus().dataset.car).toBe('royal');
-  press('left', 'up'); expect(focus().dataset.car).toBe('sidekick');
-  press('down'); expect(focus().dataset.car).toBe('runnerbean'); ui.dispose();
+  const focus = () => root.querySelector('.shelf .is-focus')!, across = 3, lowest = (column: number) => SHED.findLast((_, i) => i % across === column)!;
+  press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('left'); expect(focus().dataset.car).toBe('piggyback');
+  press('right', 'right'); expect(focus().dataset.car).toBe('runnerbean'); press('right', 'right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
+  press('up'); expect(focus().dataset.car).toBe(lowest(2)); press('down', 'down'); expect(focus().dataset.car).toBe('potato');
+  press('up', 'ok'); expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');
+  for (const column of [1, 2, 0]) {
+    while (SHED.indexOf(focus().dataset.car as never) !== column) press('right');
+    press('up'); expect(focus().dataset.car).toBe(lowest(column)); press('down'); expect(focus().dataset.car).toBe(SHED[column]!);
+    for (let i = column; i < SHED.length; i += across) { expect(focus().dataset.car).toBe(SHED[i]!); press('down'); }
+    expect(focus().dataset.car).toBe(SHED[column]!);
+  }
+  ui.dispose();
 });
 
 test('the solo bikes and board have numbers and paint, and no stickers', () => {
   const { root, ui, shed } = game(); shed.open('all'); ui.go('garage');
   for (const [i, dot] of root.querySelectorAll('.foc-mark').slice(-SHED.length).entries()) {
     dot.click(); const rows = root.querySelectorAll('.foc-row').filter(r => r.style.display !== 'none').map(r => r.querySelector('.k')!.textContent);
-    expect(rows.includes('Stickers')).toBe(i !== 4 && i !== 5 && i !== 7); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
+    expect(rows.includes('Stickers')).toBe(!frameOf(SHED[i]!) && SHED[i] !== 'piggyback'); expect(rows).toContain('Start number'); expect(rows).toContain('Paint');
   }
   ui.dispose();
 });

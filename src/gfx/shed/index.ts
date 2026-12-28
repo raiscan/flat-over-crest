@@ -25,6 +25,7 @@ export interface Moment {
   /** the tape on which things leave the machine, so that they lie where they fell after a jump through it, and the ground they come to rest on. Only what the player throws can land on the camera */
   reel?: Reel | null; ground?: Ground | null; camera?: SceneFrame['camera']; aspect?: number;
   /** seen with the driver's own eyes */ inside: boolean;
+  /** the co-driver has come along: on a motorbike somebody sits behind */ pillion?: boolean;
 }
 export interface Act {
   /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };
@@ -34,5 +35,5 @@ export interface Act {
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar, (id: ShedCar) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, sidekick: sidekick.act, piggyback: piggyback.act };
+const ACTS: Record<ShedCar, (id: ShedCar) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, sidekick: sidekick.act, piggyback: piggyback.act };
 export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;
