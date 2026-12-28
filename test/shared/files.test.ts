@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect as check, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bind } from '../../src/shared/book.ts';
-import { fromLetters, makePack, openPack, toLetters } from '../../src/shared/letters.ts';
+import { packNodes } from '../../src/gfx/geo.ts';
+import type { Node } from '../../src/gfx/glb.ts';
+import { levels } from '../../src/gfx/levels.ts';
+import { fromLetters, makePack, openPack, plainOf, toLetters } from '../../src/shared/letters.ts';
+import { deflateRawSync } from 'node:zlib';
 
 /** a line that answers when we say so */
 interface Call { path: string; answer(text: string): void; broken(): void; hungUp: boolean }
@@ -120,6 +124,30 @@ test('small files ride in a pack: it is fetched once, and whoever expects one of
     check(text(await small)).toBe('pixels'); check(await table).toEqual({ gold: 3, with: 'é' } as never); check(text(await model)).toBe('ABC'); check(text(await big)).toBe('large'); check(calls.length).toBe(2);
     files.expect(['car/x/tex/small.webp']); await files.fetchAhead('car/x/a.glb'); check(text(await files.fetchBytes('car/x/tex/small.webp'))).toBe('pixels'); check(calls.length).toBe(2); // open already
     check(await files.fetchModel('car/x/tex/big.webp')).toBeNull();
+  } finally { delete g.__PACKS__; }
+});
+
+test('the plain text of a pack comes squeezed as one where that is lighter, cutting lists too', async () => {
+  const dir = 'audio/voices/w/', index = dir + 'index.txt', table = JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ name: 'é' + i % 5, gold: 3 })));
+  const inside = { [dir + 'a.json']: table, [dir + 'x.glb']: bytes('ABC'), [dir + 'b.json']: '{"last": "é"}', [dir + 'home.mp3']: JSON.stringify([['one.mp3', 1, 3]]) }, pack = makePack(inside, {}, deflateRawSync(plainOf(inside)));
+  check(pack.length).toBeLessThan(makePack(inside).length / 3); check(openPack(bytes(pack).buffer).list[dir + 'a.json']).toEqual([0, bytes(table).length]);
+  check(openPack(bytes(makePack({ a: '{}' }, {}, deflateRawSync(bytes('{}')))).buffer).list).toEqual({ a: [0, 2] }); // too little to squeeze
+  calls = []; g.__PACKS__ = Object.fromEntries(Object.keys(inside).map(f => [f, index]));
+  try {
+    const all = Promise.all([files.fetchJSON(dir + 'a.json'), files.fetchJSON(dir + 'b.json'), files.fetchBytes(dir + 'x.glb'), files.fetchBytes(dir + 'home.mp3')]); await rest(); check(asked()).toEqual([index]); find(index).answer(pack);
+    while (!find(dir + 'one.mp3')) await rest(); find(dir + 'one.mp3').answer('abcd');
+    const [a, b, model, sound] = await all; check(a).toEqual(JSON.parse(table)); check(b).toEqual({ last: 'é' }); check(text(model)).toBe('ABC'); check(text(sound)).toBe('bc'); check(calls.length).toBe(2);
+  } finally { delete g.__PACKS__; }
+});
+
+test('the shapes of a car come out of one, each is given away once, and a second car of the same kind gets its own', async () => {
+  const square: Node = { name: 'door', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'paint', position: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1), uv: null, color: null, index: Uint32Array.of(0, 1, 2, 0, 2, 3) }] };
+  const l = levels(), one = l.add([square], [Uint32Array.of(0, 1, 2)]); l.add(one, [new Uint32Array(0)]); const all = deflateRawSync(l.behind(packNodes([square]))), start = 'car/s/car', names = ['.glb', '_lod1.glb', '_lod2.glb'].map(e => start + e), count = (n: Node[] | null) => n!.map(m => m.parts.map(p => p.index.length / 3));
+  calls = []; g.__PACKS__ = Object.fromEntries(names.map(n => [n, 'car/s/model.txt'])); const pack = makePack({ [names[0]]: all }, { [names[1]]: [names[0], 1], [names[2]]: [names[0], 2] });
+  try {
+    const first = Promise.all([names[1], names[2]].map(files.fetchModel)); await rest(); check(asked()).toEqual(['car/s/model.txt']); find('car/s/model.txt').answer(pack); const [middle, small] = await first; check([middle, small].map(count)).toEqual([[[1]], [[]]]);
+    const full = await files.fetchModel(names[0]), again = await files.fetchModel(names[1]), both = await Promise.all([files.fetchModel(names[0]), files.fetchModel(names[0])]); check([full, again, ...both].map(count)).toEqual([[[2]], [[1]], [[2]], [[2]]]); check(calls.length).toBe(1);
+    check(new Set([full, ...both].map(n => n![0].parts[0].position)).size).toBe(3); check(again![0].parts[0].position).not.toBe(middle![0].parts[0].position);
   } finally { delete g.__PACKS__; }
 });
 

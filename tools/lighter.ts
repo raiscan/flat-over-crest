@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { constants as Z, deflateRawSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
-import { packNodes } from '../src/gfx/geo.ts';
+import { packNodes, unpackNodes } from '../src/gfx/geo.ts';
 import { parseGLB } from '../src/gfx/glb.ts';
 import { GROUND_POINTS } from '../src/gfx/roads.ts';
 import { sizeOfWebP } from '../src/shared/book.ts';
@@ -19,8 +19,9 @@ import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
 import { grounds, needed, skies } from './fineness.ts';
 import { AIRS, GROUNDS } from '../src/gfx/places.ts';
+import { budget, choose } from './levels.ts';
 
-const STORE = join(ROOT, 'cache/build'), recipe = createHash('sha256'); for (const f of ['tools/lighter.ts', 'src/gfx/geo.ts']) recipe.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); const RECIPE = recipe.digest('hex');
+const STORE = join(ROOT, 'cache/build'), hash = (...files: string[]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); return h.digest('hex'); }, RECIPE = hash('tools/lighter.ts', 'src/gfx/geo.ts', 'src/gfx/turns.ts'), SMALLER = hash('tools/levels.ts', 'src/gfx/levels.ts');
 /** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
 export async function once(words: unknown, from: Uint8Array[], make: () => Promise<Uint8Array> | Uint8Array): Promise<Uint8Array> {
   const h = createHash('sha256').update(JSON.stringify([RECIPE, words])); for (const b of from) h.update(b); const file = join(STORE, h.digest('hex').slice(0, 32)); if (existsSync(file)) return readFileSync(file);
@@ -180,6 +181,8 @@ const squeeze = async (b: Uint8Array) => {
   const all = [Z.Z_DEFAULT_STRATEGY, Z.Z_FILTERED].map((strategy): Uint8Array => deflateRawSync(b, { level: 9, memLevel: 9, strategy })); if (PACKER) all.push(unframed(await run(PACKER, b)));
   return all.reduce((a, b) => b.length < a.length ? b : a);
 };
+/** the plain text of a pack, squeezed the same way */
+export const lightText = (b: Uint8Array): Promise<Uint8Array> => once(['text', PACKER], [b], () => squeeze(b));
 /** Only paint has chips (the blue channel). A bare material never reads its picture coordinates.
  * Keep those on the driver and the gloves: giveArms chooses the dye of a sleeve by them. */
 export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]): void {
@@ -190,12 +193,22 @@ export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]
   }
 }
 
-export function lightModel(f: string, raw: Buffer): Promise<Uint8Array> {
+/** `smaller`: the smaller shapes of this car. They only say how many triangles each part may have, and come out of the full one (levels.ts) */
+export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Promise<Uint8Array> {
   const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
-  return once(['model', fineness(f), PACKER, pictures], [raw], () => {
-    const nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
+  const pairs = f.endsWith('/car.glb') || /^(props|animals|plants|rocks)\//.test(f);
+  return once(['model', fineness(f), PACKER, pictures, pairs, ...smaller.length ? [SMALLER] : []], [raw, ...smaller], async () => {
+    const parse = (b: Buffer) => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), nodes = parse(raw);
     if (pictures) carLayers(nodes, pictures);
-    return squeeze(packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f)));
+    const pack = (mirror: boolean) => packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f), mirror);
+    const shape = pack(false);
+    const behind = smaller.length ? choose(unpackNodes(shape), smaller.map(b => budget(parse(b)))).behind : (full: Uint8Array) => full;
+    const plain = await squeeze(behind(shape));
+    if (!pairs) return plain;
+    // Scenery keeps all its shapes, even where the far one was drawn anew. Equal corners can still be shared across them.
+    // Neither order nor numbers change, so both versions of a car take the same lists.
+    const paired = await squeeze(behind(pack(true)));
+    return paired.length < plain.length ? paired : plain;
   });
 }

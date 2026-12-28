@@ -19,20 +19,12 @@ export const tour = (place: string) => place === 'random' ? 'random' : String(Ma
 type Files = Record<string, string | Uint8Array>;
 const TOGETHER = 400e3;
 
-/** Small cars need one text and one picture book of their own. Count the shapes as
- * they will travel, including the letters and index. A bigger car still brings its
- * full shape and fine maps later, when the garage is already on screen. */
-export function arrange(packs: Record<string, Files>, where: Record<string, string>, seats: Map<string, string>, read: (file: string) => Uint8Array) {
-  const small = new Set<string>();
-  for (const [name, full] of Object.entries(packs)) {
-    if (!/^car\/[^/]+\/full\.txt$/.test(name)) continue;
-    const body = name.replace('/full.txt', '/model.txt');
-    if (!packs[body]) continue;
-    const both = { ...packs[body], ...full };
-    if (Object.values(both).reduce((n, b) => n + b.length, 0) > TOGETHER || makePack(both).length > TOGETHER) continue;
-    small.add(body); packs[body] = both; delete packs[name];
-    for (const f of Object.keys(full)) where[f] = body;
-  }
+/** Every car brings one text with all its shapes. A small one needs only one picture book
+ * beside it: count the text as it will travel, including the letters and index. A bigger
+ * car brings its fine maps later, when the garage is already on screen. */
+export function arrange(packs: Record<string, Files>, seats: Map<string, string>, read: (file: string) => Uint8Array) {
+  const small = new Set(Object.keys(packs).filter(name => /^car\/[^/]+\/model\.txt$/.test(name)
+    && Object.values(packs[name]).reduce((n, b) => n + b.length, 0) <= TOGETHER && makePack(packs[name]).length <= TOGETHER));
   for (const [f, pack] of seats) {
     const body = pack.replace('/full.txt', '/model.txt');
     if (small.has(body)) seats.set(f, body);
