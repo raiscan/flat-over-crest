@@ -4,7 +4,6 @@ import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { neutral } from '../../src/game/input.ts';
 import { Shed } from '../../src/game/shed.ts';
-import { TWIN } from '../../src/shared/dressed.ts';
 import { STAGES } from '../../src/stage/index.ts';
 
 function shelf() {
@@ -110,7 +109,7 @@ test('the water in one ford counts once, and hard things stay standing', () => {
 test('the table lends them, the shop cannot sell them or put parts on them', () => {
   const { store } = shelf(), shed = new Shed(store), purse = new Purse(STAGES, () => null, store, undefined, undefined, shed);
   const s = structuredClone(DEFAULTS); s.car = 'tarn'; const there = purse.borrow(s);
-  for (const id of SHED) expect(purse.has(`car:${id}`)).toBe(!(id in TWIN)); /* a truck comes with its race */
+  for (const id of SHED) expect(purse.has(`car:${id}`)).toBe(true);
   there.car = 'potato'; expect(purse.handBack(there, false).car).toBe('tarn'); expect(purse.buy('car:potato')).toBe(false);
   s.car = 'potato'; s.cars.potato.fit = { tyres: 'snow', engine: 3, springs: 1, gears: 1 };
   expect(purse.allowed(s).car).toBe('vesper'); shed.open('potato'); expect(purse.allowed(s).car).toBe('potato'); expect(purse.allowed(s).cars.potato.fit).toEqual(DEFAULTS.cars.potato.fit);

@@ -31,6 +31,7 @@ import { Pressure, type Drive } from '../sim/induction.ts';
 import { drive, liftOf, tuningFor } from '../sim/tuning.ts';
 import { EVERY, MEASURED, randomStage, stageById, STAGES, TRACKS } from '../stage/index.ts';
 import { LATER, type Later } from '../stage/places.ts';
+import { LOOK_ICON } from '../ui/format.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
 import { redOf } from '../ui/hud/scales.ts';
@@ -59,7 +60,7 @@ import { DustRun } from './dust.ts';
 import { classOf as dustClass, companion, dustTimes, isLegend, legend, withoutWreck } from '../shared/dust.ts';
 import { Season } from './rwc.ts';
 import { RXWC } from '../shared/rwc.ts';
-import { JUMP, forFun, inShed, special } from '../shared/shed.ts';
+import { JUMP, SLOW, forFun, inShed, special } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
@@ -999,6 +1000,7 @@ class Rally {
       const speed = Math.hypot(car.vel[0], car.vel[2]);
       this.topSpeed = Math.max(speed, this.topSpeed);
       if (this.deeds && !car.upsideDown && !car.airTime && !this.shed.has('boilwash')) this.found(this.shed.turned(car.angVel[1] * STEP, STEP));
+      if (this.deeds) this.found(this.shed.drove(car, speed, STEP));
       if (car.airTime > 0) this.airDistance += speed * STEP;
       else if (beforeAir > 0) {
         if (this.lesson?.goal === 'jump' && this.airDistance > 4) this.ui.toast(`${Math.floor(this.airDistance)} metres!`);
@@ -1091,6 +1093,8 @@ class Rally {
     if (this.tape.duration < time) this.tape.push(pose, time, this.replayCut);
     if (this.deeds && time < 1800 && !this.shed.has('margherita')) this.shed.deed('finish');
     if (this.deeds && this.audioFrame.rain > .3 && !this.shed.has('kettle')) this.shed.deed('rain');
+    if (this.deeds && this.topSpeed < SLOW && !this.shed.has('greatgrandad')) this.shed.deed('slow');
+    if (this.deeds && LOOK_ICON[spec.look] === 'night' && !this.shed.has('soupkitchen')) this.shed.deed('supper');
     if (this.deeds && spec.look === 'sakura_morning' && !this.shed.has('fullenglish')) this.shed.deed('breakfast');
     const { job, justForFun } = this, medals = dustTimes(spec.id, this.activeCar, this.activeReal) ?? roadMedals(stage.medals, this.activeReal), heat = !!this.requested!.options.cross?.heat, standing = this.field?.table('You', time, heat) ?? null, medal = job || heat || justForFun ? null : standing ? ([null, 'gold', 'silver', 'bronze'] as const)[standing.place] ?? null : awardMedal(time, medals), isRecord = !justForFun && !job && !heat && (!record || time < record.best);
     if (this.deeds && medal === null && !justForFun && !heat && !standing && !this.shed.has('longweekend')) this.shed.deed('late');

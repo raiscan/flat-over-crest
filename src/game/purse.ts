@@ -2,7 +2,6 @@
 import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
 import { FIRST_CROSS } from '../shared/rwc.ts';
 import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
-import { TWIN, type Dressed } from '../shared/dressed.ts';
 import { inGarage, inShed, stickers } from '../shared/shed.ts';
 import type { Shed } from './shed.ts';
 import type { Medal } from '../ui/types.ts';
@@ -47,7 +46,7 @@ export class Purse {
   /** a car that is only being tried (`lend` in index.ts) */ loan: CarId | null = null;
   owns(thing: Thing): boolean {
     if (thing === `car:${this.loan}`) return true;
-    if (thing.startsWith('car:')) { const id = thing.slice(4) as CarId; if (inShed(id)) return (this.shed?.has(id) ?? id === 'runnerbean') || id in TWIN && this.things.has(`car:${TWIN[id as Dressed]}`); /* a truck in fancy dress comes with its brother */ if (inGarage(id) && this.shed?.had(id)) return true; /* it was found in the shed when it still stood there */ }
+    if (thing.startsWith('car:')) { const id = thing.slice(4) as CarId; if (inShed(id)) return this.shed?.has(id) ?? id === 'runnerbean'; if (inGarage(id) && this.shed?.had(id)) return true; /* it was found in the shed when it still stood there */ }
     return this.things.has(thing) || !PRICE.has(thing) && !WON.has(thing);
   }
   /** the player may use it, as an owner or because it is lent just now */

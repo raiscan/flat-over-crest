@@ -124,7 +124,7 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 1. **Two kilometres of desert.** Open ground with one fork, plain dunes, no scenery, one car. *Mark: the owner drives it five times in a row because it is fun, finds a quicker line than the track, and a clumsy driver (`tools/clumsy.ts`) arrives nine times in ten without being fetched.* Everything else hangs on this.
    *Built; the owner has driven it.* It is the first part of First Dunes now. The way of the band is the one proposed above, `wide` in `RoadData`. How it is made: `docs/PLACES.md`, Open country; what it is worth: `bun tools/desert.ts`.
 2. **The Big Nothing and The Storm**, with something that comes past. *Mark: being overtaken makes people laugh, and the storm is tense, not annoying.*
-   *Built.* The van is a stand-in of simple shapes with the size and weight of the real one.
+   *Built.* The van is the Daft itself, number 17; a stand-in of simple shapes takes its place only in previews and in the race of two.
 3. **The event**: page, eight stages in plain dress, times, table, trophies, breaks. *Mark: a whole journey from start to finish, by the computer and by the owner.*
    *Built:* `src/shared/dust.ts`, `src/game/dust.ts`, `src/ui/dust.ts`; how the stages are made: `docs/PLACES.md`, Dust Run. Medal times go by the machine, like those of the cars elsewhere, and the others in the table drive a machine like yours. `bun tools/screens.ts --only dust` drives the whole journey in the real game, all but the middle of every stage.
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*

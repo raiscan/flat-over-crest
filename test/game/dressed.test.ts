@@ -1,14 +1,12 @@
-/** The five trucks in fancy dress: whose twins they are, that their tricks push nothing, and that they come with them. */
+/** The five trucks in fancy dress: whose twins they are, that their tricks push nothing, and what brings them. */
 import { expect, test } from 'bun:test';
-import { CAR_SPEC, GARAGE, SHED, Surface, TRUCKS, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { CAR_SPEC, GARAGE, SHED, Surface, TRUCKS, type CarId, type SimEvent, type SurfaceId } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Purse } from '../../src/game/purse.ts';
-import { Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { AGAIN, LEEKS, TWIN, type Dressed } from '../../src/shared/dressed.ts';
-import { WON } from '../../src/shared/prizes.ts';
-import { TRICK, forFun, inShed } from '../../src/shared/shed.ts';
+import { BACKWARDS, FIELD, FLAT, TRICK, forFun, inShed } from '../../src/shared/shed.ts';
 import { createVehicle } from '../../src/sim/index.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { STAGES } from '../../src/stage/index.ts';
@@ -28,11 +26,13 @@ for (const id of DRESSED) test(`the ${CAR_SPEC[id].name} drives like the ${CAR_S
   const tricks = events.filter(e => e.type === 'trick' && e.what === TRICK[id].event); expect(tricks.length).toBeWithin(2, 4); // it needs four seconds to get its breath back
 });
 
-test('they stand in the shed under their sheets, not in the garage, and are neither for sale nor lent', () => {
-  const s = store(), shed = new Shed(() => s), p = new Purse(STAGES, () => 'gold', () => s, undefined, undefined, shed); p.earn(1e6);
-  for (const id of DRESSED) { const it = `car:${id}` as const; expect(SHED).toContain(id); expect(GARAGE as readonly CarId[]).not.toContain(id); expect(WON.has(it)).toBe(true); expect(p.buy(it)).toBe(false); expect(p.has(it)).toBe(false); }
-  const now = new Records(() => store() as unknown as Storage).settings(); for (const id of DRESSED) expect(now.cars[id].paint).toEqual(CAR_SPEC[id].works); p.borrow(now); for (const id of DRESSED) expect(p.has(`car:${id}`)).toBe(false); p.handBack(now, true);
-  expect(shed.open('all')).toBe(true); for (const id of DRESSED) { expect(p.owns(`car:${id}`)).toBe(true); expect(p.owns(`car:${TWIN[id]}`)).toBe(false); } // the button for everybody who cannot wait opens the shed, never the garage
+test('they stand in the shed under their sheets, not in the garage; a small deed on the road brings each of them, once', () => {
+  const s = store(), shed = new Shed(() => s), p = new Purse(STAGES, () => null, () => s, undefined, undefined, shed), car = vehicleState(), on = (surface: SurfaceId, gear = 3) => { car.gear = gear; for (const w of car.wheels) { w.contact = true; w.surface = surface; } }, step = (speed: number, seconds: number) => { let got: string[] = []; for (let t = 0; t < seconds; t += dt) { const id = shed.drove(car, speed, dt); if (id) got.push(id); } return got; };
+  for (const id of DRESSED) { expect(SHED).toContain(id); expect(GARAGE as readonly CarId[]).not.toContain(id); expect(p.owns(`car:${id}`)).toBe(false); expect(p.owns(`car:${TWIN[id]}`)).toBe(false); }
+  on(Surface.Gravel); expect(step(FLAT - 1, 30)).toEqual([]); expect(step(FLAT + 1, 1)).toEqual(['dafter']); expect(step(FLAT + 1, 1)).toEqual([]);
+  on(Surface.Gravel, -1); expect(step(5, BACKWARDS / 5 - 1)).toEqual([]); shed.begin(); /* a new run */ expect(step(5, BACKWARDS / 5 - 1)).toEqual([]); expect(step(5, 2)).toEqual(['centopiedi']);
+  on(Surface.Grass); car.wheels[0]!.surface = Surface.Gravel; expect(step(9, FIELD + 5)).toEqual([]); on(Surface.Grass); expect(step(1, FIELD + 5)).toEqual([]); /* standing about is no drive */ expect(step(9, FIELD + 1)).toEqual(['marketday']);
+  expect(shed.deed('slow')).toBe('greatgrandad'); expect(shed.deed('supper')).toBe('soupkitchen'); for (const q of [shed, new Shed(() => s)]) for (const id of DRESSED) expect(q.has(id)).toBe(true); for (const id of DRESSED) expect(p.owns(`car:${TWIN[id]}`)).toBe(false); // never the one in the garage
 });
 
 test('what one sees of the tricks: six bunches of leeks go up and come down, a peak nods once, a ripple goes from head to tail, pans swing until they hang still', () => {
@@ -42,10 +42,4 @@ test('what one sees of the tricks: six bunches of leeks go up and come down, a p
   const up = (t: number) => [1, 2, 3, 4, 5, 6].map(i => (m('centopiedi', t)(`strapped_segment_${i}`)?.at[1] ?? 2) - 2), first = up(.32), last = up(.87); expect(first.indexOf(Math.max(...first))).toBeLessThan(2); expect(last.indexOf(Math.max(...last))).toBeGreaterThan(3);
   const swing = (t: number) => Math.abs(m('soupkitchen', t)('wobble_pan_1')!.q[0]!), most = (a: number) => Math.max(...Array.from({ length: 30 }, (_, i) => swing(a + i * .02))); expect(most(.1)).toBeGreaterThan(.15); expect(most(3.3)).toBeLessThan(.02); expect(m('soupkitchen', 0)('wobble_pan_1')).toBeUndefined();
   for (const id of DRESSED) expect(m(id, 1)('wheel_FL')).toBeUndefined();
-});
-
-test('whoever gets a truck for the garage finds its brother in the shed, and only that one; nothing more is written down', () => {
-  const kept = new Map<string, string>(), store = () => ({ getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } });
-  const make = () => new Purse(STAGES, () => null, store, undefined, undefined, new Shed(store)), p = make(), theirs = (q: Purse) => DRESSED.filter(id => q.owns(`car:${id}`)); expect(theirs(p)).toEqual([]);
-  p.give('leek'); for (const q of [p, make()]) expect(theirs(q)).toEqual(['marketday']); expect(kept.has('foc.v1.shed')).toBe(false); p.give('daft'); expect(theirs(make()).sort()).toEqual(['dafter', 'marketday']);
 });
