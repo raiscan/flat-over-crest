@@ -68,6 +68,8 @@ The co-driver
   takes that lead-in away and uses the same timings as the MP3. Greetings
   stay separate, so the garage never needs a whole recording to play one.
   The menu reader has a separate 24 kHz WebM, fetched on the first request.
+  Greetings travel at the same rate, music with both channels at 64 kbit/s.
+  Whatever loops against the road or an engine stays an MP3.
   Build with --mp3 to keep the MP3 route. Live source always uses MP3.
 - Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
 - Decoders differ in how much encoder silence they leave at the start: none in

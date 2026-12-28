@@ -114,11 +114,16 @@ const ride = (f: string): string | null => {
   const used = places(folder === 'ground' ? set : set + '_col.webp');
   return used ? byPlace(set, used) : set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';
 };
-// The menu reader is shared by everyone, outside the stage recordings.
-if (useOpus) for (const f of all.filter(f => f.endsWith('/voice-words.mp3'))) {
+// The menu reader is shared by everyone, outside the stage recordings. The music goes the same way. What has to fit together to the sample, like the noise of a road, stays an MP3.
+if (useOpus) for (const f of all.filter(f => /\/voice-words\.mp3$|^audio\/(menu|results|opening)\.mp3$/.test(f))) {
   const name = f.replace(/\.mp3$/, '.webm');
-  books[name] = await opus(read(f), 24, 24000);
+  books[name] = f.endsWith('/voice-words.mp3') ? await opus(read(f), 24, 24000) : await opus(read(f), 64, 48000, true);
   twins[f] = name;
+}
+// The greetings stand one after the other in one file, so that trying voices in the garage stays quick.
+if (useOpus) {
+  const name = 'audio/voices/hello.webm', hellos = all.filter(f => f.endsWith('/hello.mp3')), each = await Promise.all(hellos.map(f => opus(read(f), 24, 24000))); let at = 0;
+  hellos.forEach((f, i) => { where[f] = name; parts[f] = [at, at += each[i].length]; }); books[name] = Buffer.concat(each);
 }
 const loose = all.filter(f => !recorded.has(f) && !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f] && !where[f]);
 const seats = arrange(packs, where, new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; })), read), inside = new Map<string, string[]>();

@@ -145,13 +145,19 @@ export function hasOpus(): boolean {
   return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
-export function opus(mp3: Uint8Array, rate: number, hz = 8000) {
+/** Speech as a WebM at so many kbit/s, or music, which keeps both its channels.
+ * The encoder needs a run-in of 6.5 ms that every player leaves out. Chromium counts it in whole milliseconds, and where the tune of
+ * the menu starts again, the missing half would tick. So music gets half a millisecond of silence in front and says that its run-in is 7. */
+export function opus(mp3: Uint8Array, rate: number, hz = 8000, music = false) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
-    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libopus', '-application', 'voip',
-    '-ar', String(hz), '-ac', '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', ...(music ? ['-af', 'adelay=24S:all=1'] : []), '-c:a', 'libopus', '-application', music ? 'audio' : 'voip',
+    '-ar', String(hz), '-ac', music ? '2' : '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
-    if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
+    if (p.exitCode || !p.stdout.length) throw Error('could not encode a sound: ' + p.stderr.toString().slice(0, 240));
+    if (music) for (const [from, to] of [['4f707573486561640102' + '3801', '4f707573486561640102' + '5001'], ['56aa83632ea0', '56aa836acfc0']]) { // 312 samples, 6,500,000 ns
+      const at = p.stdout.indexOf(from, 0, 'hex'); if (at < 0) throw Error('the run-in of the music has changed'); p.stdout.write(to, at, 'hex');
+    }
     return p.stdout;
   });
 }
