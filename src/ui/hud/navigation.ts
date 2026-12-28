@@ -1,6 +1,7 @@
 /** A little box on the windscreen or the screen that came with the car. One drawing surface.
  * The next corner is a direction on the map. Its grade, cautions and timing belong to the co-driver. */
 import type { PaceNote, RoadData, VehicleState } from '../../contracts.ts';
+import { room } from '../../game/rescue.ts';
 import { css } from '../css.ts';
 import { h, s, svg, toggle } from '../dom.ts';
 import { stageTimeWhole } from '../format.ts';
@@ -141,7 +142,7 @@ export class Navigation {
     const car = f.pose;
     if (!car) return;
     const { time, s } = f, left = this.road.length - s, lap = this.lap, i = mark(this.road, s);
-    const off = !lap && Math.abs(car.d) > (car.d < 0 ? this.road.halfL[i] : this.road.halfR[i]) + 4;
+    const off = !lap && Math.abs(car.d) > room(car.joker && this.roads.joker || this.road, i, car.d) + 4;
     const words = this.directions.remark(time, left, f.wrongWay, off);
     if (this.lastWords !== words) { this.lastWords = words; this.remark.hidden = !words; this.remark.textContent = words; }
     const eta = arrival(this.road.length, this.silver, s, time, f.penalty);
@@ -214,7 +215,8 @@ export class Navigation {
         g.fillStyle = '#ff744f'; g.fill(); g.lineWidth = 1.7 / zoom; g.strokeStyle = '#100d0b'; g.stroke();
       }
     } else {
-      const to = Math.min(end, i + 440);
+      const to = Math.min(end, i + 440), fork = this.roads.joker;
+      if (fork && to > i) this.line(g, fork, i, to, portable ? '#9835a4' : violet); // open country: the other way
       if (i > start) this.line(g, road, Math.max(start, i - 320), i, portable ? '#c5a886' : '#60819b');
       if (to > i) this.line(g, road, i, to, portable ? '#436dcc' : route);
       if (to === end) {

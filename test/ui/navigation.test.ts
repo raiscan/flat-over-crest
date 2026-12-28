@@ -74,6 +74,15 @@ test('changing satnav or units in a pause updates the first bend without changin
   expect(el.querySelector('.works')).not.toBeNull();
 });
 
+test('out in the open the sign for something far ahead comes up only when it matters; on every other road at once', () => {
+  const { stage } = fixture(), { road, spec } = stage, frame: HudFrame = { pose: vehicleState(), speed: 0, gear: 1, rpm: 800, rpmRedline: 5000, rpmMax: 6000, shiftLight: false, time: 0, countdown: 3, s: 15, penalty: 0, wrongWay: false, resetPrompt: false, photoHint: false, ghostGap: NaN, ghostS: NaN };
+  const shown = (from: number | undefined, s: number) => {
+    const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { sound() {}, resetCar() {} } } as unknown as Ctx), note: PaceNote = { s: 1500, apex: 1510, kind: 'jump', mods: [], gap: 60, into: false, voice: [], text: 'Jump', ...from !== undefined && { from } };
+    hud.choose({ ...DEFAULTS }); hud.begin({ spec, roads: { road }, notes: [note], ghost: false, record: null, preview: makePreview(road) }); frame.s = s; hud.frame(frame); const cell = (hud.el as unknown as El).querySelector('.foc-note-cell')!; return !cell.classList.contains('early') && cell.classList.contains('s0');
+  };
+  expect(shown(undefined, 15)).toBe(true); expect(shown(1120, 15)).toBe(false); expect(shown(1120, 1119)).toBe(false); expect(shown(1120, 1121)).toBe(true);
+});
+
 test('the automatic screen leaves room to see the car alongside, Always keeps the larger map', () => {
   const { stage } = fixture(), { road, spec } = stage;
   const hud = new Hud({ device: 'keyboard', signs: 'letters', host: { sound() {}, resetCar() {} } } as unknown as Ctx);

@@ -1,7 +1,7 @@
 import type { Part } from '../glb.ts';
 
 /** Shapes made of numbers alone: nothing has to be downloaded for them. The same axes as every model: metres, Y up, the front looks along -Z. */
-class Build {
+export class Build {
   private p: number[] = []; private n: number[] = []; private c: number[] = []; private i: number[] = [];
   /** a corner; the colour in linear light, 0..1 */
   at(x: number, y: number, z: number, nx: number, ny: number, nz: number, [r, g, b]: readonly number[]): number { const l = Math.hypot(nx, ny, nz) || 1; this.p.push(x, y, z); this.n.push(nx / l, ny / l, nz / l); this.c.push(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255), 255); return this.p.length / 3 - 1; }
