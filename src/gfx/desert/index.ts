@@ -2,7 +2,7 @@ import type { Ground, SceneFrame, StageData, Vec3 } from '../../contracts.ts';
 import { VAN } from '../../game/passer.ts';
 import { clamp, lerp } from '../../shared/mathx.ts';
 import type { OwnAir, Tools } from '../fx/index.ts';
-import { RIGHT, ROUGH } from '../../stage/place/storm.ts';
+import { RIGHT, ROUGH } from '../../shared/lamps.ts';
 import { Lanterns } from '../lanterns.ts';
 import { Glints } from './glints.ts';
 import { Masonry } from './masonry.ts';

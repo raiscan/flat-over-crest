@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { findBends } from '../../src/stage/notes.ts';
-import { RIGHT, ROUGH } from '../../src/stage/place/storm.ts';
+import { RIGHT, ROUGH } from '../../src/shared/lamps.ts';
 import { desert } from './desert.ts';
 
 /** The Storm (docs/DUST-RUN.md, step 2) */

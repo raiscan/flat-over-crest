@@ -1,5 +1,6 @@
 import { Hit, Surface, type RoadData, type StageSpec } from '../../contracts.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
+import { RIGHT, ROUGH } from '../../shared/lamps.ts';
 import { Noise2 } from '../../shared/noise.ts';
 import { paced, through } from '../circuit.ts';
 import { dcos, dsin } from '../dmath.ts';
@@ -56,8 +57,6 @@ function short(road: RoadData) {
 
 /** metres from lamp to lamp along the way, and how far beside its edge they stand */
 export const EVERY = 28, OUT = 4.2;
-/** What a lamp says (`n` of a 'lamppost'): on which side of the way it stands, and that it is the rough way of the fork. src/gfx/desert draws one amber flame on the left and two white ones above each other on the right, and a little red one at the foot along the rough way */
-export const RIGHT = 1, ROUGH = 2;
 /**
  * The lamps. On the straights one after the other, left and right by turns; before a bend and in it there is one on each side, so that its two edges are drawn into the dust. One lamp says where the way is, the second where it goes, the third whether it
  * bends: test/stage/storm.test.ts asks for three from every metre. They bend like reeds, nobody comes to harm on one.
