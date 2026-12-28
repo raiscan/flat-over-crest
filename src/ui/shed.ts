@@ -1,6 +1,6 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
-import { JUMP, KNOCKS, SPLASHES, TRICK, motorbike } from '../shared/shed.ts';
+import { JUMP, KNOCKS, SPLASHES, TRICK, inShed, motorbike } from '../shared/shed.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
@@ -176,7 +176,7 @@ export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElem
 
 /** What a motorbike did besides being quick: a few lines under the splits. Nothing is said about what didn't happen. */
 export function bikeRows({ car, counts }: NonNullable<ResultsData['bike']>): HTMLElement[] {
-  const trick = TRICK[car], rows: [number | undefined, string, string][] = [[counts[trick.event], trick.plural, trick.one],
+  const trick = inShed(car) ? TRICK[car] : null, rows: [number | undefined, string, string][] = [[trick ? counts[trick.event] : 0, trick?.plural ?? '', trick?.one ?? ''],
     [counts.bravo, 'Stunts landed', 'Stunt landed'], [car === 'margherita' ? counts.pizza : 0, 'Pizzas tossed', 'Pizza tossed'], [counts.page, 'Lost notes', 'Lost note'], [counts.fall, 'Falls', 'Fall']];
   return rows.flatMap(([n, many, one]) => n ? [h('div', 'foc-trow', h('span', 'k', n === 1 ? one : many), h('span', 't', String(n)))] : []);
 }
@@ -214,13 +214,6 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
     case 'margherita':
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
-    case 'billycan':
-      pic.append(pen('M14 27h36l-3 29q-1 4-5 4H22q-4 0-5-4Z', '#84ceff', '#84ceff', 2), pen('M12 26h40', 'none', white, 5), pen('M17 26q15-25 30 0', 'none', white, 3), pen('M26 14h12', 'none', '#d59b5a', 6),
-        dot(24, 40, 1.8), dot(35, 46, 1.8), dot(41, 37, 1.8), dot(29, 53, 1.8), pen('M22 8q-4-3 0-6m10 4q-4-3 0-6m10 8q4-3 0-6', 'none', white, 2.6)); break;
-    case 'conker':
-      pic.append(pen('M20 4 25 34M44 4 39 34', 'none', white, 3), dot(22, 45, 12, '#a4502a'), dot(43, 45, 12, '#a4502a'), pen('M15 39q7-7 15-1-7 8-15 1M35 38q8-6 15 1-8 7-15-1', '#d8c19c', '#d8c19c', 1), pen('M32 20v7m-9-5 4 5m14-5-4 5', 'none', '#ffb800', 3)); break;
-    case 'mousetrap':
-      pic.append(pen('M6 47h52v9H6Z', '#b07a3c', '#b07a3c', 2), pen('M32 45V30l20-13', 'none', white, 4), pen('M24 43q4-7 8 0t8 0 8 0', 'none', white, 3), pen('M9 45V31l15 14Z', '#ffcf3f', '#ffcf3f', 2), pen('M40 9l3-6m7 9 6-3m-4 14 7 2', 'none', '#ffb800', 3)); break;
     case 'sidekick':
       pic.append(pen('M22 12h20l-5 18 15 6q5 2 5 8H38L20 39Z', white, white, 2), pen('M22 18h16m-6 8h7m-8 5h7m-8 5h5', 'none', dark, 3),
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
@@ -269,7 +262,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', billycan: 'brew', conker: 'bonk', mousetrap: 'snap', sidekick: 'boot', piggyback: 'oink' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', sidekick: 'boot', piggyback: 'oink' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -278,9 +271,6 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'fishtank': return `Knock down ${KNOCKS} things. Fences count.  ·  ${shed.knocks}/${KNOCKS}`;
     case 'puddle': return `Splash through water five times.  ·  ${shed.splashes}/${SPLASHES}`;
     case 'margherita': return 'Finish a road in under thirty minutes.';
-    case 'billycan': return 'Finish a road in Terra Rossa. It is thirsty work.';
-    case 'conker': return 'Fall off a motorbike. It can happen to anybody.';
-    case 'mousetrap': return 'On the Puddle Jumper, hold Wheelie over a crest and land it.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
   }

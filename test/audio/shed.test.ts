@@ -21,6 +21,16 @@ test('the singles fire every other turn, the scooter every turn and the tank thr
   }
 });
 
+test('with the throttle shut a two-stroke goes thin and misses most of its beats, and a big single burbles on', () => {
+  // How much quieter it gets, and how many strong beats are left of those it had.
+  const shut = (id: 'billycan' | 'conker' | 'mousetrap' | 'margherita', rpm: number) => {
+    const m = makeEngineModel(24000, engineVoices[id]), run = (gas: number) => { const p = new Float32Array(24000); for (let i = 0; i < p.length; i += 600) m.render(p.subarray(i, i + 600), new Float32Array(600), rpm, gas, 0, 0, false, 1); return p.subarray(12000); };
+    const loud = (p: Float32Array) => Math.sqrt(p.reduce((a, x) => a + x * x, 0) / p.length), beats = (p: Float32Array) => { const top = p.reduce((a, x) => Math.max(a, Math.abs(x)), 0), gap = 24000 * 60 / rpm * .45; let n = 0, last = -gap; p.forEach((x, i) => { if (Math.abs(x) > .4 * top && i - last > gap) { n++; last = i; } }); return n; };
+    const on = run(1), off = run(0); return [loud(off) / loud(on), beats(off) / beats(on)] as const;
+  };
+  for (const rpm of [6000, 3500]) { const [single] = shut('billycan', rpm); expect(single).toBeGreaterThan(.33); for (const id of ['conker', 'mousetrap', 'margherita'] as const) { const [quiet, left] = shut(id, rpm); expect(quiet, id).toBeLessThan(.28); expect(left, id).toBeLessThan(.58); } }
+});
+
 test('no two share a voice, even at the same revs', () => {
   for (const a of SHED) for (const b of SHED) if (a < b) expect(apart(a, b), a + ' ' + b).toBeGreaterThan(7);
 });
@@ -60,7 +70,7 @@ test('a skid on tracks leaves the sound of the wet road but loses the tyre squea
 });
 
 test('the loose parts have four different takes with a quiet join and room left for the engine', () => {
-  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'brew', 'bonk', 'snap', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
+  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
     const seen = new Set<number>();
     for (let i = 0; i < 4; i++) {
       const pcm = strike(name, i);

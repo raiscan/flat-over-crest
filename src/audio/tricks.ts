@@ -1,4 +1,4 @@
-import type { AudioFrame, CoDriverId, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
+import type { AudioFrame, CoDriverId, GarageBike, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
 import { Passenger } from './onesies';
@@ -9,14 +9,15 @@ import { clamp, gain, panAt, steer } from './nodes';
 // The first half of the crowd bed is people waiting. Start each cheer just before a different burst of applause.
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
-const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', billycan: 'brew', conker: 'bonk', mousetrap: 'snap', sidekick: 'push', piggyback: 'fly' };
+/** what the horn does as well; on a bike from the garage it is only a horn */
+const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push', piggyback: 'fly' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
-const loose: Record<ShedCar, Noise[]> = {
+const loose: Record<ShedCar | GarageBike, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
-  mousetrap: ['snap', 'thump', 'fall', 'mount', 'bravo', 'chatter'], conker: ['bonk', 'fall', 'mount', 'chatter'], billycan: ['brew', 'fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
+  billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
 
@@ -51,7 +52,7 @@ export class ShedSound {
   private preview?: GainNode;
 
   constructor(
-    private readonly id: ShedCar, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary,
+    private readonly id: ShedCar | GarageBike, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary,
     private readonly hills = horn, readonly mate: CoDriverId = 'rory',
   ) {
     this.pan = ctx.createStereoPanner();
@@ -176,8 +177,8 @@ export class ShedSound {
   show(time: number, door: AudioNode) {
     this.endShow(time);
     const to = this.preview = gain(this.ctx, door, 1);
-    if (this.id !== 'fishtank') { this.honk(time, 'own', to); this.horn.release(time + .1); }
-    this.trick(button[this.id], 1, time, undefined, to);
+    if (this.id !== 'fishtank') { this.honk(time, 'own', to); this.horn.release(time + (button[this.id] ? .1 : .42)); }
+    const own = button[this.id]; if (own) this.trick(own, 1, time, undefined, to);
     if (this.id === 'runnerbean') this.play('twang', time + .91, .84, to);
     if (this.id === 'potato') this.play('cups', time + .84, .9, to);
     if (this.id === 'piggyback') this.play('flap', time + .08, .49, to);

@@ -49,6 +49,10 @@ def sheet(colour):
     panel = Image.new('RGB', (512, 512), colour)
     d = ImageDraw.Draw(panel)
 
+def flank(back, front, top, k):
+    """Where a place on the side of a tank lies on the page, ahead and up: first the right side, then the left. The same as in bodywork.ts."""
+    return (lambda y, z: ((.01 + (y - back) * k) * 1024, (.006 + (top - z) * k) * 1024)), (lambda y, z: ((.01 + (front - y) * k) * 1024, (.258 + (top - z) * k) * 1024))
+
 def puddle():
     for dy, colour in [(0, accent), (54, primary), (70, ivory), (215, primary)]:
         m.polygon([(x, y + dy) for x, y in [(-5, 310), (279, 193), (332, 206), (512, 66), (512, 530), (-5, 530)]], colour)
@@ -99,56 +103,27 @@ def margherita():
     word(385, 382, 'Margherita', 48, red)
 
 def billycan():
-    """Camping enamel: white specks all over the colour, a dark rim, and the maker on the side."""
-    seed = 7
-    def chance():
-        nonlocal seed
-        seed = (seed * 16807) % 2147483647
-        return seed / 2147483647
-    for i in range(1500):
-        x, y, r = chance() * 512, chance() * 512, .7 + 2.3 * chance() ** 3
-        d.ellipse((x-r, y-r, x+r, y+r), fill=(250, 247, 236, 235))
+    """Blue, and the maker's name on each side of the tank."""
+    for x, y in ((317, 134), (194, 441)): word(x, y, 'TANIGAWA', 23, cream)
     board('TANIGAWA', navy, red)
-    for x in [170, 860]:
-        d.ellipse((x-128, 590, x+128, 820), navy)
-        d.ellipse((x-118, 600, x+118, 810), cream)
-        for i in range(3):
-            d.line([(x-50+50*i+9*math.sin(j*.9+i), 688-j*7) for j in range(10)], red, 9, joint='curve')
-        d.rounded_rectangle((x-62, 700, x+46, 782), 14, red)
-        d.arc((x+22, 708, x+82, 768), 270, 90, red, 11)
-    word(512, 705, 'BILLYCAN', 78, navy)
+    word(512, 705, 'BILLYCAN', 118, navy)
     sheet(cream); clocks('#101316', cream, '#c9ccd0', gold, 'T', 8, 160)
 
 def conker():
-    """Seen from above: a pale patch in the middle of the page, and the grain of the nut running round it.
-    Light swirls, not dark ones: the game turns dark ink on dark paint pale, so that lettering can be read."""
-    for i in range(34):
-        r, light = 104 + 7.4 * i + 3 * math.sin(i * 2.1), 16 + 11 * ((i * 7) % 5)
-        edge = [(256 + r*(1 + .05*math.sin(3*a + i*.31))*math.cos(a), 256 + 1.18*r*(1 + .04*math.sin(2*a - i*.23))*math.sin(a)) for a in [math.tau*k/90 for k in range(91)]]
-        d.line(edge, fill=(214, 148, 92, light), width=2 + (i * 5) % 4, joint='curve')
-    patch = lambda k: [(256 + k*92*(1 + .07*math.sin(5*a))*math.cos(a), 262 + k*108*(1 + .05*math.sin(3*a + 1))*math.sin(a)) for a in [math.tau*i/72 for i in range(72)]]
-    d.polygon(patch(1.06), (214, 148, 92, 90)); d.polygon(patch(1), (0, 0, 0, 0)); m.polygon(patch(1), ivory)
-    for i in range(26):
-        a, r = i * 2.4, 15 * math.sqrt(i)
-        d.ellipse((256+r*math.cos(a)-2, 262+1.15*r*math.sin(a)-2, 256+r*math.cos(a)+2, 262+1.15*r*math.sin(a)+2), fill=(120, 84, 48, 120))
-    board('KITAMI', '#5b2412', green)
-    for x in [150, 874]:
-        d.ellipse((x-92, 616, x+92, 800), '#5b2412'); d.ellipse((x-46, 632, x+46, 712), cream)
-    word(512, 705, 'CONKER', 118, '#5b2412')
-    sheet('#d8c19c'); clocks('#efe4cc', '#2a1208', '#8a5a34', red, 'K', 10, 140)
+    """Deep brown gloss, a cream panel with a fine gold line on each side of the tank."""
+    for at in flank(-.115, .3, .945, .95):
+        oval = [at(.1 + .125*math.cos(a), .826 + .047*math.sin(a) + .05*math.cos(a)*.125) for a in [math.tau*i/80 for i in range(80)]]
+        m.polygon(oval, ivory); d.line(oval + oval[:2], gold, 5, joint='curve'); word(*at(.1, .827), 'KITAMI', 46, '#4a1d0e')
+    board('KITAMI', '#4a1d0e', '#4a1d0e')
+    word(512, 705, 'CONKER', 118, '#4a1d0e')
+    sheet('#d8c19c'); clocks('#101214', '#f2ead8', '#c9ccd0', '#d88a3a', 'K', 10, 140)
 
 def mousetrap():
-    """Cheese from the side: darker inside the holes, a pale rim where the light catches the edge. The same list of holes is in mousetrap.ts."""
-    for high, aft, r in [(.935, -.215, .046), (.888, -.112, .033), (.982, -.126, .027), (.848, -.248, .025), (.925, -.036, .023), (1.014, -.272, .02), (1.016, -.182, .015), (.838, -.17, .017), (.97, -.058, .014)]:
-        x, y, k = (.02 + (aft + .32) * 1.05) * 1024, (.02 + (1.08 - high) * 1.05) * 1024, r * 1.05 * 1024
-        d.ellipse((x-k*1.08, y-k*1.08, x+k*1.08, y+k*1.08), fill=(255, 226, 130, 255))
-        d.ellipse((x-k*.96, y-k*.96, x+k*.96, y+k*.96), fill=(176, 104, 14, 255))
-        d.ellipse((x-k*.78, y-k*.7, x+k*.86, y+k*.94), fill=(206, 132, 24, 255))
+    """Yellow plastic with two black slashes and the maker's name, as on anything that raced in those years."""
+    for at in flank(-.112, .32, 1.075, .8):
+        for a in (.0, .034): d.polygon([at(-.005 + a, .84), at(.012 + a, .84), at(.082 + a, 1.05), at(.065 + a, 1.05)], '#22272c')
+        word(*at(.196, .935), 'NORRBO', 45, '#22272c')
     board('NORRBO', '#2a2f35', red)
-    for x in [150, 874]:
-        d.polygon([(x-104, 790), (x+104, 790), (x+104, 640)], '#f0b426')
-        for a, b, r in [(50, 742, 21), (-22, 768, 13), (78, 688, 12)]:
-            d.ellipse((x+a-r, b-r, x+a+r, b+r), '#a8640e')
     word(512, 705, 'MOUSETRAP', 92, '#2a2f35')
     sheet('#f0b426'); clocks('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'N', 10, 160)
 

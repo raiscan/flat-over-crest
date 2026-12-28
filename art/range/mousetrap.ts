@@ -1,16 +1,13 @@
-/** Half a litre of two-stroke for motocross, early eighties. The tank is a wedge of cheese, the spring at the back is far too big, and the tail is a trap that shuts when the front comes up. */
+/** Half a litre of two-stroke for motocross, early eighties. Long yellow plastic, a tank like a wedge, one spring in the middle, and a pipe as thick as a leg. */
 import { type V, type UV, X, Y, Z, plus, mul, sub, steps } from './press.ts';
 import { lamp } from './open.ts';
+import { flank, hull, line } from './bodywork.ts';
 import { arm, axes, bars, body, bright, clocks, coil, crosser, cycle, dark, drive, flow, hide, pipe, plate, board, ribs, rubber, shell, sides, white, paint, type Make } from './motorcycle.ts';
 import type { Press } from './press.ts';
 
 const { sin, cos, PI } = Math, head: V = [0, .972, -.49], tail: V = [0, .912, 1.128];
 const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.014, 40, .015, .03], legs: [.098, .73, .0225, .0305, bright], drums: [.074, .078], stand: .34, clothes: 'cross', block: [.56, .82], rim: { base: [.7, .7, .69], metallic: .9, roughness: .34 },
   own: { wood: { base: [.50, .33, .15], roughness: .72 }, alloy: { base: [.5, .5, .49], roughness: .42, metallic: .85 }, steel: { base: [.46, .44, .41], roughness: .3, metallic: .95 }, scarlet_steel: { base: [.62, .028, .016], roughness: .3, metallic: .1, clearcoat: .7 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
-/** Holes in the cheese: height, aft, radius. The same list is printed as dark spots in bike_print.py. */
-const HOLES = [[.935, -.215, .046], [.888, -.112, .033], [.982, -.126, .027], [.848, -.248, .025], [.925, -.036, .023], [1.014, -.272, .02], [1.016, -.182, .015], [.838, -.17, .017], [.97, -.058, .014]];
-const side: UV = ([, y, z]) => [.02 + (z + .32) * 1.05, .02 + (1.08 - y) * 1.05];
-const lerpRow = (rows: number[][], t: number) => { const j = Math.max(1, rows.findIndex(r => r[0] >= t)), a = rows[j - 1], b = rows[j], u = (t - a[0]) / (b[0] - a[0]), e = u * u * (3 - 2 * u); return a.map((v, i) => v + (b[i] - v) * (i ? e * .4 + u * .6 : u)); };
 /** Plastic, bent along a line: half width, how much the middle stands up, a skin on both sides. */
 function wing(p: Press, name: string, m: string, line: V[], half: number, high: number, uv?: UV) {
   const n = p.count(28, 14, 6), way = flow(line, n), across = steps(p.count(8, 4, 2), -1, 1), idx = way.map((_, i) => i);
@@ -20,16 +17,8 @@ function wing(p: Press, name: string, m: string, line: V[], half: number, high: 
 }
 await cycle('mousetrap', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(26, 14, 8);
-  // Cheese. A wedge from the side, with real dents where the holes are.
-  const wedge = [[-.313, .09, .862, 1.032], [-.3, .112, .842, 1.047], [-.25, .132, .797, 1.062], [-.15, .119, .799, 1.04], [-.02, .079, .848, .985], [.09, .06, .874, .952], [.106, .046, .882, .945]];
-  const round = (x: number) => Math.sign(x) * Math.abs(x) ** .5, cheese = (a: number, z: number): V => {
-    const [, w, low, high] = lerpRow(wedge, z), y = (high + low + (high - low) * round(cos(a))) / 2; let x = w * round(sin(a)), dent = 0;
-    for (const [h, l, r] of HOLES) { const d = Math.hypot(y - h, z - l) / r; if (d < 1.12) dent = Math.max(dent, r * .85 * Math.sqrt(Math.max(0, 1 - d * d / 1.25))); }
-    x -= Math.sign(x) * Math.min(dent, Math.abs(x) * .55); return [x, y, z];
-  };
-  const run = steps(p.count(56, 22, 7), -.313, .106), ring = steps(p.count(92, 36, 12), -PI, PI);
-  p.skin(body, paint, ring, run, cheese, (a, z) => { const e = p.lod ? .012 : .004, [x, y] = sub(cheese(a + e, z), cheese(a - e, z)), [u, v, w] = sub(cheese(a, Math.min(.106, z + e)), cheese(a, Math.max(-.313, z - e))); return [-y * w, x * w, y * u - x * v]; }, side, 1, true);
-  for (const [z, f] of [[-.313, -1], [.106, 1]]) p.skin(body, paint, ring, [1, .001], (a, k) => { const q = cheese(a, z), [, , low, high] = lerpRow(wedge, z); return [q[0] * k, (low + high) / 2 + (q[1] - (low + high) / 2) * k, z]; }, mul(Z, f), side, 1, true);
+  // A wedge from the side, wide in front. Its cap breathes through a hose.
+  hull(p, body, paint, [-.108, .315], { wide: line([-.108, .048], [-.06, .066], [.02, .082], [.15, .118], [.25, .13], [.315, .092]), top: line([-.108, .946], [-.02, .964], [.07, 1.002], [.18, 1.046], [.26, 1.062], [.315, 1.036]), belt: line([-.108, .92], [.05, .925], [.2, .94], [.315, .96]), low: line([-.108, .882], [0, .852], [.14, .8], [.25, .797], [.315, .858]), nt: 3.2, nb: 3, cap: [.02, .035] }, { sided: flank(-.112, .32, 1.075, .8), n: [30, 40] });
   p.lathe(body, 'soot', [0, 1.036, -.165], [0, 1, .27], [[0, .03], [.02, .031], [.026, .026], [.027, .001]], n); if (fine) pipe(p, body, rubber, [[0, 1.062, -.158], [0, 1.1, -.2], [.03, 1.12, -.27]], .0032, 12, 6);
   // A saddle like a plank, up on to the tank.
   shell(p, body, 'interior', [[-.13, .001, 1.03, 1.032], [-.126, .046, 1.012, 1.048], [-.07, .062, .968, 1.018], [.02, .07, .925, .976], [.2, .079, .905, .957], [.45, .081, .92, .963], [.64, .073, .94, .981], [.684, .05, .952, .982], [.69, .001, .966, .968]], hide, .42);
@@ -67,10 +56,10 @@ await cycle('mousetrap', make, head, tail, p => {
     pipe(p, arm, 'alloy', [[s * .074, .452, .19], [s * .076, .432, .34], [s * .088, .385, .55], [s * .09, .338, .745]], [[0, .02], [.3, .026], [.8, .021], [1, .018]], p.count(12, 6, 3), p.count(8, 6, 4));
     if (p.lod < 2) { p.box(arm, 'alloy', [s * .088, .337, .755], [.024, .036, .09], fine ? .004 : 0); p.tube(arm, dark, [s * .088, .337, .745], [s * .112, .337, .745], .02, 14, true); p.box(body, dark, [s * .135, .415, .15], [.08, .012, .05], fine ? .003 : 0); if (fine) for (const z of [.13, .143, .157, .17]) p.box(body, bright, [s * .14, .423, z], [.066, .008, .003]); }
   }
-  // The spring: far too big.
+  // One spring in the middle.
   const crown: V = [0, .868, .252], root: V = [0, .478, .368]; p.box(arm, 'alloy', [0, .452, .35], [.16, .05, .07], far ? 0 : .01);
-  p.tube(body, bright, crown, plus(crown, sub(root, crown), .5), .03, p.count(16, 9, 5), !far); p.tube(arm, dark, plus(crown, sub(root, crown), .4), root, .014, p.count(10, 6, 4)); coil(p, arm, 'scarlet_steel', plus(crown, sub(root, crown), .05), plus(crown, sub(root, crown), .94), .066, .0125, 6.5);
-  if (!far) for (const t of [.03, .95]) p.lathe(t < .5 ? body : arm, dark, plus(crown, sub(root, crown), t), sub(root, crown), [[-.008, .02], [-.008, .076], [.004, .078], [.006, .02]], n);
+  p.tube(body, bright, crown, plus(crown, sub(root, crown), .5), .03, p.count(16, 9, 5), !far); p.tube(arm, dark, plus(crown, sub(root, crown), .4), root, .014, p.count(10, 6, 4)); coil(p, arm, 'scarlet_steel', plus(crown, sub(root, crown), .05), plus(crown, sub(root, crown), .9), .043, .0088, 8);
+  if (!far) for (const t of [.03, .95]) p.lathe(t < .5 ? body : arm, dark, plus(crown, sub(root, crown), t), sub(root, crown), [[-.008, .02], [-.008, .05], [.004, .052], [.006, .02]], n);
   drive(p, [.448, .118], [.337, .745], .035, .102, -.092);
   if (fine) { p.box(body, 'soot', [0, .322, .02], [.13, .006, .3], .002); pipe(p, body, 'alloy', [[.12, .47, .115], [.134, .515, .15], [.134, .605, .2], [.13, .655, .225]], .0072, 14, 7); p.box(body, rubber, [.152, .662, .228], [.068, .02, .02], .006); pipe(p, body, 'alloy', [[.118, .4, .18], [.124, .372, .07], [.13, .392, -.04]], .006, 10, 6); pipe(p, body, 'alloy', [[-.12, .425, .09], [-.128, .408, -.01], [-.13, .415, -.055]], .006, 10, 6); }
   // Long yellow plastic. The front one turns with the bars and stays up.
@@ -78,11 +67,5 @@ await cycle('mousetrap', make, head, tail, p => {
   wing(p, body, paint, [[0, .835, .45], [0, .878, .6], [0, .915, .78], [0, .94, .94], [0, .944, 1.1]], .08, .02, () => [.012, .47]);
   for (const s of sides) if (!far) p.lathe('slider', rubber, [s * .098, .735, -.558], [0, .887, .462], [[-.012, .031], [.012, .033], [.02, .027], [.022, .023]], n);
   if (fine) for (const s of sides) pipe(p, bars, rubber, [[s * .25, 1.215, -.24], [s * .15, 1.19, -.37], [s * .07, 1.05, -.39], [s * .04, .93, -.33]], .0038, 16, 6);
-  // The trap. Board, spring, bait. The wire lies back until it snaps over on to the bait.
-  const flat = axes(-.105), deck = (x: number, y: number, z: number): V => plus(plus(plus([0, .958, .9], X, x), flat[1], y), flat[2], z);
-  p.box(body, 'wood', deck(0, .005, .015), [.172, .017, .40], fine ? .003 : 0, undefined, flat);
-  if (!far) { for (const s of sides) coil(p, body, bright, deck(s * .072, .03, 0), deck(s * .02, .03, 0), .0145, .0034, 5); p.tube(body, bright, deck(-.08, .03, 0), deck(.08, .03, 0), .004, 6); for (const [x, z] of [[-.066, -.16], [.066, -.16], [-.066, .19], [.066, .19]]) p.tube(body, dark, deck(x, .012, z), deck(x, .018, z), .006, 7, true); }
-  p.box(body, paint, deck(0, .036, -.122), [.066, .046, .066], fine ? .006 : 0, () => [.012, .47], flat); if (fine) for (const [x, z] of [[-.012, -.11], [.016, -.135], [.004, -.1]]) p.lathe(body, 'soot', deck(x, .0598, z), flat[1], [[0, .0065], [0, .0001]], 9);
-  p.node('bail', deck(0, .03, 0)); pipe(p, 'bail', bright, [deck(-.062, .03, 0), deck(-.074, .034, .03), deck(-.074, .036, .13), deck(-.066, .036, .158), deck(0, .036, .164), deck(.066, .036, .158), deck(.074, .036, .13), deck(.074, .034, .03), deck(.062, .03, 0)], far ? .0052 : .0042, p.count(36, 18, 8), p.count(7, 5, 3));
   p.box(body, 'soot', plus(tail, [0, .004, -.018]), [.1, .05, .04], far ? 0 : .008); p.box(body, 'lamp_tail', tail, [.09, .04, .02], fine ? .008 : 0); p.box(body, 'lamp_brake', plus(tail, Z, .01), [.066, .024, .007]);
 });
