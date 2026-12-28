@@ -128,7 +128,6 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 3. **The event**: page, eight stages in plain dress, times, table, trophies, breaks. *Mark: a whole journey from start to finish, by the computer and by the owner.*
    *Built:* `src/shared/dust.ts`, `src/game/dust.ts`, `src/ui/dust.ts`; how the stages are made: `docs/PLACES.md`, Dust Run. Medal times go by the machine, like those of the cars elsewhere, and the others in the table drive a machine like yours. `bun tools/screens.ts --only dust` drives the whole journey in the real game, all but the middle of every stage.
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
-   *Built:* `src/stage/place/decor.ts` and `links.ts`, plain pieces that the shader paints. It weighs nothing but code.
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
 6. **Bikes and trucks**, when they are there.
 
