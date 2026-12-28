@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import type { VoiceSheet } from '../../src/audio/voice.ts';
 import { assemble } from '../../src/shared/book.ts';
-import { calls, hasOpus, opus, sameTake } from '../../tools/recordings.ts';
+import { calls, hasOpus, opus, RADIO_RATE, sameTake } from '../../tools/recordings.ts';
 
 const dir = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(dir + name + '.mp3');
 const group = (name: string) => name.includes('glen') ? 'home.mp3' : 'away.mp3';
@@ -61,4 +61,13 @@ if (hasOpus()) test('music keeps both channels and says that its run-in is a who
   const mp3 = readFileSync('assets/audio/results.mp3'), webm = Buffer.from(await opus(mp3, 64, 48000, true)), head = webm.indexOf('OpusHead'), delay = webm.indexOf('56aa83', 0, 'hex');
   expect(webm.length).toBeLessThan(mp3.length * 0.6); expect(webm[head + 9]).toBe(2); expect(webm.readUInt16LE(head + 10)).toBe(7 * 48); expect(webm.readUIntBE(delay + 3, 3)).toBe(7e6);
   const speech = Buffer.from(await opus(readFileSync('assets/audio/voices/rory/hello.mp3'), 24, 24000)); expect(speech[speech.indexOf('OpusHead') + 9]).toBe(1);
+});
+
+if (hasOpus()) test('a co-driver gets past the engine in the finished game as well as in the studio', async () => {
+  const studio = read('voice-common'), packed = await opus(studio, RADIO_RATE);
+  const loud = (sound: Uint8Array, band: string) => {
+    const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-i', '-', '-af', band, '-ar', '8000', '-ac', '1', '-f', 's16le', '-'], { stdin: sound });
+    const x = new Int16Array(Uint8Array.from(p.stdout).buffer); let sum = 0; for (const v of x) sum += v * v; return 10 * Math.log10(sum / x.length);
+  };
+  for (const band of ['lowpass=1000', 'highpass=1000,lowpass=3300']) expect(Math.abs(loud(packed, band) - loud(studio, band))).toBeLessThan(0.7);
 });

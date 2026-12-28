@@ -145,13 +145,17 @@ export function hasOpus(): boolean {
   return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
+/** With so few bits Opus takes about 1.5 dB off everything above 1 kHz, and that is the part of a
+ * call that has to get past the engine. Put on beforehand, it comes out as it went in. */
+const LIFT = 'volume=0.4dB,treble=g=1.7:f=1100';
+
 /** Speech as a WebM at so many kbit/s, or music, which keeps both its channels.
  * The encoder needs a run-in of 6.5 ms that every player leaves out. Chromium counts it in whole milliseconds, and where the tune of
  * the menu starts again, the missing half would tick. So music gets half a millisecond of silence in front and says that its run-in is 7. */
 export function opus(mp3: Uint8Array, rate: number, hz = 8000, music = false) {
-  const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
-    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', ...(music ? ['-af', 'adelay=24S:all=1'] : []), '-c:a', 'libopus', '-application', music ? 'audio' : 'voip',
-    '-ar', String(hz), '-ac', music ? '2' : '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
+  const first = music ? 'adelay=24S:all=1' : hz === 8000 ? LIFT : '', command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', ...(first ? ['-af', first] : []), '-c:a', 'libopus', '-application', music ? 'audio' : 'voip',
+    '-ar', String(hz), '-ac', music ? '2' : '1', '-frame_duration', '60', '-b:a', rate + 'k', '-f', 'webm', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
     if (p.exitCode || !p.stdout.length) throw Error('could not encode a sound: ' + p.stderr.toString().slice(0, 240));

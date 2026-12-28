@@ -65,8 +65,10 @@ The co-driver
 - With ffmpeg and libopus the finished game gives each co-driver one WebM.
   The radio worker keeps it and repages just the wanted cuts into Ogg for
   the browser. Each cut starts two packets early. After decoding, the game
-  takes that lead-in away and uses the same timings as the MP3. Greetings
-  stay separate, so the garage never needs a whole recording to play one.
+  takes that lead-in away and uses the same timings as the MP3. Opus takes
+  about 1.5 dB off everything above 1 kHz at this rate, so LIFT in
+  tools/recordings.ts puts it on before packing. Greetings stay separate,
+  so the garage never needs a whole recording to play one.
   The menu reader has a separate 24 kHz WebM, fetched on the first request.
   Greetings travel at the same rate, music with both channels at 64 kbit/s.
   Whatever loops against the road or an engine stays an MP3.
