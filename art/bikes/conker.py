@@ -1,4 +1,4 @@
-"""Kitami Conker in clay: a two-stroke trail bike of the early 1970s, light and friendly. The joke: a round brown tank with the pale patch of a horse chestnut, and beside the saddle its spiky green shell, which is the oil tank. python3 conker.py"""
+"""Kitami Conker in clay: a two-stroke trail bike of the early 1970s, light and friendly. At the second look: a round brown tank, as fat in front as a horse chestnut. python3 conker.py"""
 from bikekit import *
 
 b = Bike('conker'); add, two = b.add, b.two
@@ -24,12 +24,11 @@ add('exhaust/pipeblack', *pipe(P, [(0, .0165), (.22, .018), (.52, .042), (.66, .
 W = even(flow(P, 200), 90)[33:66]; add('exhaust/chrome', rings([[p + V(.0445 * np.cos(a), 0, .0445 * np.sin(a)) * k for k, a in [(1.06, v) for v in np.linspace(-.85, .95, 9)] + [(1.10, v) for v in np.linspace(.95, -.85, 9)]] for p in W], caps=True)); add('exhaust/dark', *[slab(rrect(.0042, .020, .004), .0015, frame(W[i] + V(.0494, 0, .002), (0, 1, 0), (0, 0, 1)), .0003) for i in range(5, 29, 4)])
 # ---- the conker
 w = Curve((-.10, .062), (.02, .108), (.13, .126), (.22, .112), (.28, .085)); top = Curve((-.10, .806), (.0, .868), (.10, .918), (.19, .930), (.28, .900)); bot = Curve((-.10, .738), (.05, .700), (.17, .712), (.28, .775)); mid = Curve((-.10, .770), (.08, .805), (.28, .835)); tank = loft(-.105, .285, 0, w, top, mid, bot, nt=2.05, nb=2.3, cap=(.06, .10))
-b.skin('body/paint', tank, (-.13, .31, .15, .68, .95), .005, marks=[('paint2', lambda x, y, z: np.hypot(np.hypot(x / .088, (y - .060) / .105) + .05 * np.sin(5 * np.arctan2(x, y - .085)), 0) * .06 - .06, lambda x, y, z: z > .80)])
+b.skin('body/paint', tank, (-.13, .31, .15, .68, .95), .005, marks=[('paint2', lambda x, y, z: (np.hypot((y - .095) / .122, (z - .815 - .05 * (y - .095)) / .046) - 1) * .046, lambda x, y, z: x > .05), ('accent', lambda x, y, z: np.abs(np.hypot((y - .095) / .127, (z - .815 - .05 * (y - .095)) / .051) - 1) * .051 - .0026, lambda x, y, z: x > .05)])
 c = stick(tank, [(0, .085, .95)], 0)[0]; add('body/chrome', turn_on([(.027, -.006), (.027, .009), (.024, .013), (.009, .015), (.0002, .015)], c, slope(tank, (0, .085, .95)), 28)); add('body/metal', turn_on([(.008, 0), (.008, .03), (.0002, .03)], (.040, .02, .712), (0, 0, -1), 10)); add('engine/black', hose(flow([(.040, .02, .684), (.045, -.02, .60), (.030, -.075, .52)], 16), .0038, 8))
-# ---- its shell: the oil tank, with soft spikes; the other half on the left hides the battery
-C = V(.066, -.255, .585); two('body/husk', egg(C, .052, .098, .092, 32, 20)); i = np.arange(64); fz = 1 - 2 * (i + .5) / 64; an = i * 2.39996; D = np.stack([fz, np.sqrt(1 - fz * fz) * np.cos(an), np.sqrt(1 - fz * fz) * np.sin(an)], 1)
-for v in D[D[:, 0] > .05]: n = unit(v / (.052, .098, .092)); two('body/husk', turn_on([(.0085, -.003), (.0050, .006), (.0022, .014), (.0002, .018)], C + v * (.052, .098, .092), n, 9))
-add('body/black', turn_on([(.013, -.004), (.013, .010), (.0002, .011)], C + V(.012, .035, .088), (.2, .1, 1), 16))
+# ---- a cover on each side: oil on the right, the battery on the left
+sc = lambda x, y, z: meet(poly(y, z, [(-.135, .690), (-.360, .695), (-.405, .655), (-.300, .530), (-.185, .505), (-.130, .580)], .030), np.abs(x - .098 + .35 * (z - .61) ** 2) - .013, .009); b.skin('body/paint', sc, (-.43, -.11, .13, .48, .72), .004, marks=[('white', lambda x, y, z: poly(y, z, [(-.180, .668), (-.335, .672), (-.335, .570), (-.180, .565)], .012), lambda x, y, z: x > .1)])
+add('body/black', turn_on([(.013, -.004), (.013, .010), (.0002, .011)], V(.112, -.215, .682), (.2, .1, 1), 16))
 # ---- saddle, mudguards
 st = Curve((-.70, .818), (-.50, .806), (-.25, .800), (-.08, .822), (.0, .850)); S = loft(-.705, .002, 0, Curve((-.70, .092), (-.45, .112), (-.22, .106), (-.08, .080), (0, .058)), lambda y: st(y) + .0016 * np.abs(np.sin(PI * (y + .02) / .030)) * step(-.63, -.59, y) * step(-.10, -.14, y), Curve((-.70, .765), (-.3, .755), (0, .80)), Curve((-.70, .735), (-.40, .718), (-.12, .728), (0, .782)), nt=3.6, nb=6, cap=(.030, .04)); b.skin('body/seat', S, (-.73, .02, .13, .70, .88), .005)
 n = 40; add('slider/paint', strip(round_way(A, .408, 50, 150, n), .050 * ends(n), .020 * ends(n), .002)); two('slider/metal', bar([g.leg(.295, .080), (.060, A[1] - .10, A[2] + .385), (.036, A[1] - .105, A[2] + .392)], .0045)); add('body/paint', strip(round_way(B, .378, 45, 162, n), .060 * ends(n), .022, .002))

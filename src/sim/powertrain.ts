@@ -89,7 +89,7 @@ export class Powertrain {
     car.throttle = cut ? (this.shift && this.blip ? d.blipThrottle : 0) : pedal;
     const free = held || !next;
     const target = this.shift ? Math.max(d.idle, this.blip) :
-      free ? lerp(d.idle, held && kit.launchCut ? d.launch : d.limit, car.throttle) : Math.max(coupled, lerp(d.idle,d.launch,car.throttle))*(1+this.slipping);
+      free ? lerp(d.idle, held && kit.launchCut ? d.launch : d.limit, car.throttle) : Math.max(coupled, lerp(d.idle,d.launch,d.bite ? saturate(car.throttle/d.bite) : car.throttle))*(1+this.slipping);
     const spun = clamp(Math.min(target, d.limit)-car.rpm,-d.revFall*dt,d.revRise*dt);
     car.rpm += spun;
     // A fuel cut with the throttle plate open retains some turbine speed.

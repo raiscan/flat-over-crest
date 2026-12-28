@@ -1,6 +1,6 @@
 /** Two wheels. The rider balances the bike, the player chooses the line. */
 import { Hit, type SimEvent, type Trick, type Vec3 } from '../../contracts';
-import { BONK, BREW, FLIGHT, LID, TUMBLE } from '../../shared/bikes';
+import { FLIGHT, LID, TUMBLE } from '../../shared/bikes';
 import { clamp, saturate } from '../../shared/mathx';
 import { datan, dcos, dsin } from '../../stage/dmath';
 import type { Changes, Tuning } from '../tuning';
@@ -25,12 +25,10 @@ const both: Changes = {
 /** What the rider of this one does differently. Everything else about balancing is the same for all. */
 interface Style {
   /** radians: no bend is worth more than this */ bank: number;
-  /** what the button does */ trick: 'wheelie' | 'snap' | 'pizza' | 'brew' | 'bonk';
+  /** what the button does; a bike from the garage has none */ trick?: 'wheelie' | 'pizza';
   /** how much later than the others it throws anybody off */ mercy?: number;
   /** how firmly the rider leans on the front when it gets light and nobody asked for a wheelie; more with help. A wheel in the air doesn't steer */ keep?: number;
 }
-/** Seconds until it can be done again. The Jumper is always ready. */
-const AGAIN: Record<Style['trick'], number> = { wheelie: 0, snap: 0, pizza: LID, brew: BREW, bonk: BONK };
 
 // A trick is an event on the tape, even if the same button is still down at the next landing.
 function trick(events: SimEvent[], what: Trick, at: Vec3, size = 1) {
@@ -63,18 +61,18 @@ function pizza(b: Body, to: Vec3, side: number) {
 // across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
 function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, mercy = 1, keep = 0 }: Style): Antics {
-  const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], snap = does === 'snap', wheelie = snap || does === 'wheelie', pizzas = does === 'pizza', again = AGAIN[does];
+  const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], wheelie = does === 'wheelie', pizzas = does === 'pizza', again = pizzas ? LID : 0;
   let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
-  let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0, over = 0, tilted = 0;
+  let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0;
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       pressed = up = stunt = spill = order = false; side = 1;
-      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = over = tilted = 0;
+      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = 0;
     },
     hands(b, hands, events) {
       from = events.length;
-      if (hands.aero && !pressed) waiting = true; // one press is kept, not every one of them
+      if (does && hands.aero && !pressed) waiting = true; // one press is kept, not every one of them
       pressed = !!hands.aero;
       throttle = hands.throttle; brake = hands.brake;
       if (down) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
@@ -106,33 +104,22 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, merc
           b.push += mass * 2.7 / dt;
           if (grounded) b.lift += mass * 1.35 / dt;
         }
-      } else if (does === 'brew') {
-        if (waiting && state[0] === 1) { waiting = false; state[0] = 0; trick(events, 'brew', car.pos); }
-        // The lid is up for a second, and the steam gives a push for as long.
-        if (state[0] * BREW < 1 && car.gear > 0) b.push += mass * 2.7 * saturate((41 - ahead) * .2);
-      } else if (does === 'bonk') {
-        // A nudge, and for as long as the conkers swing nothing throws the rider off.
-        if (waiting && state[0] === 1) { waiting = false; state[0] = 0; safe = Math.max(safe, 1.7); trick(events, 'bonk', car.pos); }
-        if (state[0] * BONK < .9 && car.gear > 0) b.push += mass * 1.9 * saturate((32 - ahead) * .2);
-      } else {
+      } else if (wheelie) {
         if (waiting && !lift) {
           waiting = false; lift = .54;
-          if (grounded) trick(events, does, car.pos);
+          if (grounded) trick(events, 'wheelie', car.pos);
         }
         const balance = (pressed || lift > 0) && brake < .6 && car.gear > 0;
         lift = Math.max(0, lift - dt);
-        state[2] = clamp(state[2] + dt * (balance ? snap ? 9 : 3.4 : -3.9), 0, 1);
-        // This one doesn't stop at the top. Ease off the gas or let go in time, or it goes over backwards. Help holds it back.
-        over = snap && balance && grounded ? clamp(over + dt * (throttle > .55 ? .34 * (1 - .85 * Math.min(1, help)) : -.9), 0, .7) : Math.max(0, over - dt * 2);
-        tilted = over ? tilt : 0;
+        state[2] = clamp(state[2] + dt * (balance ? 3.4 : -3.9), 0, 1);
         if (!stunt && !grounded && air > .075 && balance && rear.py > b.ground.height(rear.px, rear.pz) + .19) { stunt = true; jumps++; }
         const show = stunt ? (jumps % 2 ? 1 : -1) : 0;
         state[3] += clamp(show - state[3], -dt * (stunt ? 5 : 7), dt * (stunt ? 5 : 7));
         if (state[2] && grounded) {
           // Keep the back wheel loaded. With no front contact the rider steers by shifting weight.
-          const want = (snap ? .7 + over : .61) * state[2] + slope;
+          const want = .61 * state[2] + slope;
           b.nose = pitchInertia * (120 * (want - pitch) - 18 * b.pitchRate);
-          if (balance && !car.brake) b.push += mass * state[2] * saturate((49 - ahead) * .2) * (snap ? 1.2 : 1) * (2.5 + 4.1 * car.throttle);
+          if (balance && !car.brake) b.push += mass * state[2] * saturate((49 - ahead) * .2) * (2.5 + 4.1 * car.throttle);
           if (rear.contact) {
             // Support the rider on the rear spring. When winding the bars through a bend the centre of mass
             // rises and falls about the rear axle. Damping about the centre instead can kick both wheels clear.
@@ -190,10 +177,10 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, merc
         const e = events[i];
         if (e.type === 'impact' && (e.kind === Hit.Tree || e.kind === Hit.Rock || e.kind === Hit.Wall || e.kind === Hit.Barrier || e.kind === Hit.Building || e.car !== undefined)) hit = Math.max(hit, e.speed);
       }
-      if (!safe && (tilted > 1.1 || hit > mercy * (6 + 7 * help) || slide > mercy * (.22 + .37 * help) || wedged > 1.1 || landed && Math.abs(b.aside) > mercy * (4 + 8 * help))) {
+      if (!safe && (hit > mercy * (6 + 7 * help) || slide > mercy * (.22 + .37 * help) || wedged > 1.1 || landed && Math.abs(b.aside) > mercy * (4 + 8 * help))) {
         down = (b.roll || b.aside || 1) > 0 ? dt : -dt; state[1] = falls + dt / TUMBLE;
         if (wheelie) { state[2] = state[3] = 0; }
-        lift = wedged = slide = over = tilted = 0; up = stunt = false;
+        lift = wedged = slide = 0; up = stunt = false;
         trick(events, 'fall', car.pos, Math.max(.5, hit / 16));
       } else if (landed && stunt && Math.abs(b.aside) < 4 + 8 * help && Math.abs(b.pitch) < .42 + .3 * help) {
         car.vel[0] -= 3.4 * dsin(b.yaw); car.vel[2] -= 3.4 * dcos(b.yaw);
@@ -207,35 +194,81 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, merc
 export const puddle: Machine = { changes: both, antics: tuning => rider(tuning, { bank: .87, trick: 'wheelie' }) };
 /** A long slow single. It pulls from walking pace and has said what it has to say by six thousand. */
 export const billycan: Machine = {
-  antics: tuning => rider(tuning, { bank: .79, trick: 'brew' }), changes: {
+  antics: tuning => rider(tuning, { bank: .79 }), changes: {
     ...both, chassis: { ...both.chassis, mass: 230, front: .46, cg: .58, belly: .2, yawInertia: 71, pitchInertia: 89, rollInertia: 27, spring: 9600, compression: 640, rebound: 960, droop: .062, bump: .115, bumpRate: 41000 },
     drive: { ...both.drive, idle: 1200, launch: 3300, resume: 6650, shiftUp: 6350, shiftDown: 3500, shiftTime: .14, speeds: [14, 50, 75, 101, 126, 148], torque: [16, 23, 30, 35, 37.3, 39, 37, 28, 15],
-      revRise: 15500, revFall: 12500, engineBrake: 10, blip: 5000, inertia: .8, brake: 2700, frontBias: .68, handbrake: 1300 },
+      revRise: 15500, revFall: 12500, engineBrake: 14, blip: 5000, inertia: .8, brake: 2700, frontBias: .68, handbrake: 1300 },
     steering: { ...both.steering, lock: .5, rate: 3.1 },
   },
 };
 /** The first bike for anybody. Light, slow and friendly: it slides early, slowly, and comes back by itself. */
 export const conker: Machine = {
-  antics: tuning => rider(tuning, { bank: .79, trick: 'bonk', mercy: 1.8 }), changes: {
+  antics: tuning => rider(tuning, { bank: .79, mercy: 1.8 }), changes: {
     ...both, chassis: { ...both.chassis, mass: 183, front: .45, cg: .55, belly: .19, yawInertia: 50, pitchInertia: 63, rollInertia: 19, spring: 9800, compression: 560, rebound: 850, droop: .05, bump: .09, drag: .34 },
     drive: { ...both.drive, idle: 1300, launch: 4500, resume: 7900, shiftUp: 7600, shiftDown: 4700, shiftTime: .12, speeds: [10, 36, 55, 75, 96, 116], torque: [3.7, 4.9, 6.4, 9, 11.4, 13.6, 15.4, 15.4, 11.5, 8],
-      revRise: 24000, revFall: 14000, engineBrake: 3.4, blip: 6500, inertia: .26, brake: 1900, frontBias: .65, handbrake: 950 },
+      revRise: 24000, revFall: 14000, engineBrake: .3, blip: 6500, inertia: .26, brake: 1900, frontBias: .65, handbrake: 950 },
     steering: { ...both.steering, lock: .55, rate: 3.1, speedScale: .0063 },
   },
 };
-/** Asleep up to four and a half thousand, then everything within a thousand turns. Not for the first day. */
+/** Ninety kilos and a hundred and fifty of two-stroke, for motocross. Next to nothing up to seven and a half thousand turns, then all of it at once, and soon after eleven thousand it is over: it wants to be kept screaming. */
 export const mousetrap: Machine = {
-  antics: tuning => rider(tuning, { bank: .84, trick: 'snap', keep: 1 }), changes: {
-    ...both, chassis: { ...both.chassis, mass: 188, front: .47, cg: .64, belly: .3, yawInertia: 64, pitchInertia: 80, rollInertia: 27, spring: 4900, compression: 410, rebound: 640, droop: .104, bump: .2, maxPitch: 1.45 },
-    drive: { ...both.drive, idle: 1500, launch: 4800, resume: 6950, shiftUp: 6750, shiftDown: 4300, speeds: [14, 62, 85, 110, 140], torque: [15, 19, 22, 28, 41, 61, 63, 47, 30],
-      revRise: 30000, revFall: 16000, engineBrake: 3, blip: 6000, inertia: .38, brake: 2700, frontBias: .72, handbrake: 1150 },
-    steering: { ...both.steering, rate: 3.5 },
+  antics: tuning => rider(tuning, { bank: .84, keep: 1 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 165, front: .47, cg: .62, belly: .3, yawInertia: 52, pitchInertia: 66, rollInertia: 22, spring: 4300, compression: 370, rebound: 570, droop: .104, bump: .2, maxPitch: 1.45 },
+    drive: { ...both.drive, idle: 1800, launch: 9900, bite: .4, resume: 11800, shiftUp: 11550, shiftDown: 8700, shiftTime: .06, speeds: [12, 48, 62, 77, 92, 107, 121], torque: [2, 2.4, 2.9, 3.4, 4, 4.7, 5.6, 7.6, 12.4, 17.8, 20.2, 19.7, 14, 6],
+      revRise: 46000, revFall: 24000, engineBrake: .4, blip: 10200, inertia: .22, brake: 2350, frontBias: .71, handbrake: 1050 },
+    steering: { ...both.steering, rate: 3.8 },
+  },
+};
+/** A works twin for the desert: tall, heavy at the top, calm over holes that stop the others. */
+export const lighthouse: Machine = {
+  antics: tuning => rider(tuning, { bank: .79, mercy: 1.15, keep: .6 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 315, front: .47, cg: .66, belly: .3, yawInertia: 120, pitchInertia: 149, rollInertia: 49, spring: 8820, compression: 714, rebound: 1078, droop: .095, bump: .185, bumpRate: 46000, drag: .35 },
+    drive: { ...both.drive, idle: 1300, launch: 3900, resume: 7800, shiftUp: 7550, shiftDown: 4300, shiftTime: .12, speeds: [15, 70, 104, 138, 170, 200], torque: [34, 45, 55, 66, 74, 78, 78, 75, 62, 30],
+      revRise: 19000, revFall: 14500, engineBrake: 20, blip: 6200, inertia: .95, brake: 4300, frontBias: .72, handbrake: 1800 },
+    steering: { ...both.steering, lock: .48, rate: 2.9 },
+  },
+};
+/** A flat twin: low weight in spite of its size, even and patient. The cylinders set down first in a deep lean. */
+export const elbows: Machine = {
+  antics: tuning => rider(tuning, { bank: .75, mercy: 1.2 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 280, front: .47, cg: .56, belly: .19, yawInertia: 93, pitchInertia: 115, rollInertia: 31, spring: 11000, compression: 760, rebound: 1140, droop: .063, bump: .122, bumpRate: 43000, drag: .37 },
+    drive: { ...both.drive, idle: 950, launch: 3200, resume: 6950, shiftUp: 6650, shiftDown: 3400, shiftTime: .15, speeds: [14, 62, 95, 131, 163, 189], torque: [26, 36.7, 46, 52.5, 55.7, 57, 55.5, 47.7, 24],
+      revRise: 15000, revFall: 11500, engineBrake: 18, blip: 5000, inertia: .95, brake: 3500, frontBias: .7, handbrake: 1550 },
+    steering: { ...both.steering, lock: .48, rate: 3 },
+  },
+};
+/** Everything a race bike has, only twice as heavy. It leans to fifty degrees and drinks its brakes. */
+export const carryon: Machine = {
+  antics: tuning => rider(tuning, { bank: .87, keep: .8 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 356, front: .5, cg: .58, belly: .165, yawInertia: 152, pitchInertia: 188, rollInertia: 43, spring: 20500, compression: 1160, rebound: 1740, droop: .046, bump: .085, bumpRate: 56000, peakLoad: 9200, drag: .27 },
+    drive: { ...both.drive, idle: 1200, launch: 3000, resume: 7000, shiftUp: 6750, shiftDown: 4300, shiftTime: .07, speeds: [14, 110, 150, 188, 224, 258, 290], torque: [102, 134, 165, 190, 210, 210, 193, 159, 80],
+      revRise: 17000, revFall: 12500, engineBrake: 52, blip: 5200, inertia: 1.7, brake: 5900, frontBias: .74, handbrake: 2000 },
+    tyres: { ...both.tyres, maxSpin: 290 },
+    steering: { ...both.steering, lock: .42, rate: 3.2 },
+  },
+};
+/** Smooth as a sewing machine and as wide as a wardrobe. It pulls hard in any gear, turns in slowly, then stays. */
+export const organetto: Machine = {
+  antics: tuning => rider(tuning, { bank: .70, mercy: 1.05 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 360, front: .47, cg: .55, belly: .17, yawInertia: 118, pitchInertia: 147, rollInertia: 39, spring: 22000, compression: 1200, rebound: 1800, droop: .043, bump: .078, bumpRate: 54000, peakLoad: 9000, drag: .31 },
+    drive: { ...both.drive, idle: 1000, launch: 3000, resume: 8500, shiftUp: 8150, shiftDown: 4200, shiftTime: .12, speeds: [14, 92, 137, 178, 214, 246], torque: [48, 68, 87, 102, 110, 115, 118, 115, 106, 50],
+      revRise: 19000, revFall: 13000, engineBrake: 25, blip: 5200, inertia: 1.5, brake: 4900, frontBias: .72, handbrake: 2100 },
+    steering: { ...both.steering, lock: .5, rate: 2.8 },
+  },
+};
+/** Sixty-four kilos. Below fourteen thousand turns there is nothing, above eighteen thousand there is nothing any more, and in between it needs a gear a second. */
+export const teaspoon: Machine = {
+  antics: tuning => rider(tuning, { bank: .79, mercy: 1.1 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 139, front: .5, cg: .44, belly: .19, yawInertia: 30, pitchInertia: 37, rollInertia: 9, spring: 9200, compression: 470, rebound: 710, droop: .032, bump: .06, bumpRate: 30000, peakLoad: 5200, drag: .092 },
+    drive: { ...both.drive, idle: 6500, launch: 16400, bite: .22, resume: 17700, shiftUp: 17500, shiftDown: 14500, shiftTime: .05, speeds: [6, 42, 50, 58, 66, 74, 83, 92, 101, 111, 121, 132, 145, 160, 177], torque: [1.2, 1.3, 1.4, 1.5, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.5, 3, 3.6, 4.7, 5.8, 6.8, 7.2, 5.6, 3],
+      revRise: 62000, revFall: 46000, engineBrake: .1, blip: 16800, inertia: .07, brake: 1750, frontBias: .7, handbrake: 700 },
+    steering: { ...both.steering, lock: .32, rate: 3.4 },
   },
 };
 export const margherita: Machine = {
   antics: tuning => rider(tuning, { bank: .68, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },
-    drive: { ...both.drive, launch: 4600, resume: 8000, shiftUp: 7550, shiftDown: 4200, speeds: [14, 40, 60, 81, 106], torque: [6, 10, 14, 17, 18.5, 19, 18, 15, 11, 7], inertia: .23, brake: 2600, engineBrake: 4 },
+    drive: { ...both.drive, launch: 4600, resume: 8000, shiftUp: 7550, shiftDown: 4200, speeds: [14, 40, 60, 81, 106], torque: [6, 10, 14, 17, 18.5, 19, 18, 15, 11, 7], inertia: .23, brake: 2600, engineBrake: .4 },
     steering: { ...both.steering, lock: .57, speedScale: .0068 },
   },
 };

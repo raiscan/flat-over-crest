@@ -13,7 +13,7 @@ import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { LOWER } from '../../src/gfx/shed/crew.ts';
 import { FRAME, LID, frameOf, type Bike } from '../../src/shared/bikes.ts';
-import { stickers } from '../../src/shared/shed.ts';
+import { special, stickers } from '../../src/shared/shed.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
@@ -23,7 +23,7 @@ test('one table knows the solo bikes, and whoever asks it gets the same answer',
     const bike = id in FRAME;
     expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
     expect(stickers(id), id).toBe(!bike && id !== 'piggyback');
-    if (bike) expect([whole(id).top, CAR_SPEC[id].shed], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
+    if (bike) expect([whole(id).top, special(id)], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
   }
 });
 
@@ -67,7 +67,7 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' stands on its foot an
     const up = part('wheel_FL')!.at[1];
     m.inside = true; m.car.wheels[0].travel = .06; m.car.wheels[2].travel = .04; m.car.wheels[0].steer = .2;
     act.update(m); expect(part('crew_rider_head')).toBeNull(); expect(part('crew_rider_chest')).toBeNull();
-    expect(part('crew_rider_sleeve_L')).toBeTruthy(); expect(act.headlamp!.turn).toBeGreaterThan(.15);
+    expect(part('crew_rider_sleeve_L')).toBeTruthy(); if (frameOf(id)?.still) expect(act.headlamp!.turn).toBe(0); else expect(act.headlamp!.turn).toBeGreaterThan(.19 * Math.cos(FRAME[id].rake) - .01);
     expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
     expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
     m.inside = false; m.car.shed = [1, .27, 0, 0]; m.car.quat = [0, 0, Math.sin(.62), Math.cos(.62)];

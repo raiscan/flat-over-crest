@@ -9,18 +9,22 @@
  *
  * What they do on the road is in src/sim/shed/, what moves on them in src/gfx/shed/, their voices in src/audio/shed.ts.
  */
-import { CAR_SPEC, type CarId, type ShedCar } from '../contracts.ts';
+import { BIKES, CAR_SPEC, type CarId, type GarageBike, type ShedCar } from '../contracts.ts';
 import { frameOf } from './bikes.ts';
 
 export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
+/** a motorbike that stands in the garage among the cars and is bought like one */
+export const inGarage = (id: CarId): id is GarageBike => (BIKES as readonly CarId[]).includes(id);
+/** It has figures, a picture and a voice in the folders called shed: whatever is no car. */
+export const special = (id: CarId): id is ShedCar | GarageBike => inShed(id) || inGarage(id);
 
 /** Motorbikes, in the order in which they came. A ghost knows its bike by the place in this list: put new ones at the end. */
-export const MOTORBIKES: readonly ShedCar[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap'];
+export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon'];
 export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]).includes(id);
 /** It has an engine and nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', desert: 'billycan', fall: 'conker', stunt: 'mousetrap', jump: 'sidekick', toots: 'piggyback' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', jump: 'sidekick', toots: 'piggyback' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback';
@@ -33,9 +37,6 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   fishtank: { word: 'Fire', event: 'fire', one: 'Fish fired', plural: 'Fish fired' },
   puddle: { word: 'Wheelie', event: 'wheelie', one: 'Wheelie', plural: 'Wheelies' },
   margherita: { word: 'Pizza', event: 'delivered', one: 'Pizza delivered', plural: 'Pizzas delivered' },
-  billycan: { word: 'Brew', event: 'brew', one: 'Cup of tea', plural: 'Cups of tea' },
-  conker: { word: 'Bonk', event: 'bonk', one: 'Bonk', plural: 'Bonks' },
-  mousetrap: { word: 'Snap', event: 'snap', one: 'Snap', plural: 'Snaps' },
   piggyback: { word: 'Fly', event: 'fly', one: 'Flight', plural: 'Flights' },
   sidekick: { word: 'Push', event: 'push', one: 'Push', plural: 'Pushes' },
 };

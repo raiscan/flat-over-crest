@@ -5,7 +5,10 @@ import { SHED_VOICES } from './shed';
 export interface EngineVoice {
   cylinders: number;
   /** the exhaust port opens every turn */ twoStroke?: boolean;
+  /** cylinders that don't fire at even distances: how long until the next one, for each, 1 being even. They add up to the number of cylinders */ gaps?: number[];
   /** an old engine that misses a beat now and then at idle */ cough?: boolean;
+  /** a two-stroke with the throttle shut: too little in the cylinder to catch. Most beats go missing, the note goes thin, ring-ding-ding, and it has to clear its throat when the throttle opens. About 1 for a single; more for many small cylinders at high revs, or the missing beats run together into a buzz */ dings?: number;
+  /** a four-stroke with the throttle shut: how often what is left goes off in the pipe, 0 to 1 */ burbles?: number;
   /** in the order of firing: milliseconds through each cylinder's own pipe to where the pipes meet, and how much arrives there */
   runners: number[];
   transmission: number[];
@@ -553,7 +556,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   let shaft = 0;
   let teethHz = 0;
   let distanceRate = 1;
-  let firing = 0;
+  const gaps = voice.gaps;
+  let firing = 0, gap = 1;
   let cylinder = 0;
   let second = 0;
   let away = 0;
@@ -622,7 +626,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     venting = surging = burning = puff = 0;
   }
   const cycleRate = voice.cylinders / ((voice.twoStroke ? 60 : 120) * rate);
-  let missed = false;
+  let missed = false, lost = 0, wet = 0; const { dings = 0, burbles = 0 } = voice;
 
   function noise(): number {
     bits ^= bits << 13;
@@ -644,6 +648,13 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     thump = Math.min(1.1, thump + strength * 0.8);
     thumpPhase = 0;
     if (!shifted || !turbos) bangs.strength = Math.max(bangs.strength, strength);
+  }
+
+  /** a small one: it is heard, but no flame comes out */
+  function pop(strength: number) {
+    blast = Math.min(1.3, blast + strength);
+    thump = Math.min(1.1, thump + strength * .8);
+    thumpPhase = 0;
   }
 
   function fire(limit: boolean) {
@@ -668,6 +679,14 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
         if (voice.cough) explode(.21);
       }
     }
+    if (dings) {
+      const shut = load < .16;
+      wet = shut ? Math.min(1, wet + .03) : Math.max(0, wet - .045);
+      if (lost > 0) { lost--; amount *= .07; }
+      else if (shut) { lost = Math.floor(dings * (1.6 + 1.5 * (variation + 1))); amount *= 1.25 * Math.max(1, Math.sqrt(dings)); if (variation > .93) pop(.17); }
+      else if (variation < 1.5 * wet - 1) { lost = 1; amount *= .7; }
+    }
+    if (burbles && load < .1 && rev > 1700 && variation > 1 - burbles) pop(.05 + .16 * (variation - 1 + burbles) / burbles);
     // Longer runners disperse more of the pressure front before it reaches the collector.
     const boostPressure = turbos ? 0.13 * spool : 0;
     const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46);
@@ -771,9 +790,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
         crankRipple += (combustionJitter - crankRipple) * rpmRate;
         if (!(clock++ & 63)) look(throttle, limit, shift);
         firing += (rev + crankRipple) * distanceRate * cycleRate;
-        if (firing >= 1) {
-          firing -= 1;
+        if (firing >= gap) {
+          firing -= gap;
           fire(limit);
+          if (gaps) gap = gaps[cylinder];
         }
         if (twin) {
           second += (rev + crankRipple) * distanceRate * cycleRate * (1 + twin);

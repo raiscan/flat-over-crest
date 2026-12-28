@@ -346,7 +346,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk', 'snap'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -459,16 +459,19 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'mousetrap', 'sidekick', 'piggyback'] as const;
+export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
+/** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
+export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon'] as const;
+export type GarageBike = (typeof BIKES)[number];
 /** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
 export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
-export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...TRUCKS] as const;
+export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
 /** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
-export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...SHED, ...TRUCKS];
+export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...SHED, ...TRUCKS];
 
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
@@ -526,6 +529,7 @@ export interface CarSpec {
   /** made for rallycross: it races on the circuits, and on the roads of the rallies only for whoever has finished the RWC (mayRace in src/shared/rwc.ts) */ cross?: true;
   /** nobody fits in beside the driver: whoever calls the corners sits in the service tent and talks by radio (src/audio/radio.ts) */ radio?: true;
   /** out of the shed: only for fun (src/shared/shed.ts) */ shed?: true;
+  /** a motorbike from the garage: BIKES. The rider balances it (src/sim/shed/bikes.ts), and its horn is only a horn */ bike?: true;
   /** still being built: the game can load it, players do not see it */ soon?: true;
   /** until its own model is there it borrows the body of this one */ like?: CarId;
 }
@@ -597,9 +601,14 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   fishtank: { maker: 'Surplus', name: 'Fish Tank', line: 'It shoots backwards to go forwards. The goldfish is in charge.', wheelbase: 2.7, track: 1.78, radius: 0.3, tyre: 0.21, size: [2.24, 2.1, 4.8], top: 2.93, eye: [0, 2.27, 1.438], gaze: 2.4, lid: [1.62, 1.58], pipes: [[0.89, 1.32, 1.93]], paint: 'colours', limit: 5000, works: { primary: '#5d6b45', secondary: '#e8e2cf', accent: '#f08a2c' }, shed: true },
   puddle: { maker: 'Norrbo', name: 'Puddle Jumper', line: 'Two wheels, and most of the time it uses the back one.', wheelbase: 1.49, track: 0.18, radius: 0.352, tyre: 0.047, rear: [0.34, 0.071], size: [0.88, 1.42, 2.2], top: 1.94, eye: [0, 1.56, 0.11], gaze: 2.9, lid: [1.41, 0.73], pipes: [[0.17, 0.86, 0.93]], paint: 'colours', limit: 10500, works: { primary: '#2563b8', secondary: '#f4f1e6', accent: '#ffd23c' }, shed: true },
   margherita: { maker: 'Brenta', name: 'Margherita', line: 'Hot pizza for whoever waits at the finish. Mind the jumps.', wheelbase: 1.28, track: 0.18, radius: 0.22, tyre: 0.05, size: [0.72, 1.21, 1.85], top: 1.72, eye: [0, 1.4, 0.18], gaze: 3, lid: [1.24, 0.57], pipes: [[0.17, 0.21, 0.8]], paint: 'colours', limit: 8200, works: { primary: '#c8342c', secondary: '#f6efdc', accent: '#3b7d46' }, shed: true },
-  billycan: { maker: 'Tanigawa', name: 'Billycan', line: 'One big cylinder, one big kick. Good for the desert, and for tea.', wheelbase: 1.42, track: 0.18, radius: 0.347, tyre: 0.041, rear: [0.325, 0.054], size: [0.84, 1.34, 2.16], top: 1.88, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.27, 0.62], pipes: [[0.163, 0.7, 0.81]], paint: 'colours', limit: 7000, works: { primary: '#2c5f91', secondary: '#f1ead8', accent: '#d9472b' }, shed: true },
-  conker: { maker: 'Kitami', name: 'Conker', line: 'Small, brown and shiny. It leaves a little blue cloud.', wheelbase: 1.34, track: 0.18, radius: 0.34, tyre: 0.037, rear: [0.318, 0.047], size: [0.81, 1.27, 2.05], top: 1.83, eye: [0, 1.42, 0.19], gaze: 2.9, lid: [1.2, 0.58], pipes: [[0.131, 0.69, 0.67]], paint: 'colours', limit: 8200, works: { primary: '#5b2412', secondary: '#d8c19c', accent: '#6f9a2f' }, shed: true },
-  mousetrap: { maker: 'Norrbo', name: 'Mousetrap', line: 'Nothing. Nothing. Nothing. SNAP.', wheelbase: 1.49, track: 0.18, radius: 0.347, tyre: 0.042, rear: [0.337, 0.064], size: [0.84, 1.27, 2.27], top: 1.98, eye: [0, 1.57, 0.17], gaze: 2.9, lid: [1.36, 0.6], pipes: [[0.157, 0.86, 0.63]], paint: 'colours', limit: 7200, works: { primary: '#f0b426', secondary: '#6e7a85', accent: '#c0281f' }, shed: true },
+  billycan: { maker: 'Tanigawa', name: 'Billycan', line: 'One big cylinder, one big kick. It likes the desert best.', wheelbase: 1.42, track: 0.18, radius: 0.347, tyre: 0.041, rear: [0.325, 0.054], size: [0.84, 1.34, 2.16], top: 1.88, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.27, 0.62], pipes: [[0.163, 0.7, 0.81]], paint: 'colours', limit: 7000, works: { primary: '#2c5f91', secondary: '#f1ead8', accent: '#d9472b' }, bike: true },
+  conker: { maker: 'Kitami', name: 'Conker', line: 'Small, brown and shiny. It leaves a little blue cloud.', wheelbase: 1.34, track: 0.18, radius: 0.34, tyre: 0.037, rear: [0.318, 0.047], size: [0.81, 1.27, 2.05], top: 1.83, eye: [0, 1.42, 0.19], gaze: 2.9, lid: [1.2, 0.58], pipes: [[0.131, 0.69, 0.67]], paint: 'colours', limit: 8200, works: { primary: '#5b2412', secondary: '#e6d6b4', accent: '#c9762c' }, bike: true },
+  mousetrap: { maker: 'Norrbo', name: 'Mousetrap', line: 'Nothing. Nothing. Nothing. SNAP.', wheelbase: 1.45, track: 0.18, radius: 0.347, tyre: 0.038, rear: [0.334, 0.052], size: [0.84, 1.27, 2.23], top: 1.98, eye: [0, 1.57, 0.17], gaze: 2.9, lid: [1.36, 0.6], pipes: [[0.156, 0.852, 0.57]], paint: 'colours', limit: 12000, works: { primary: '#f0b426', secondary: '#6e7a85', accent: '#c0281f' }, bike: true },
+  lighthouse: { maker: 'Honcho', name: 'Lighthouse', line: 'Tall, striped and full of petrol. Bring a ladder.', wheelbase: 1.57, track: 0.18, radius: 0.35, tyre: 0.046, rear: [0.345, 0.07], size: [0.92, 1.55, 2.32], top: 2.12, eye: [0, 1.7, 0.13], gaze: 2.9, lid: [1.45, 0.86], pipes: [[0.171, 0.91, 0.77]], paint: 'colours', limit: 8000, works: { primary: '#c3221d', secondary: '#f3efe4', accent: '#e0a92c' }, bike: true },
+  elbows: { maker: 'Hollbach', name: 'Elbows', line: 'One cylinder on each side. Mind the gateposts.', wheelbase: 1.465, track: 0.18, radius: 0.347, tyre: 0.042, rear: [0.33, 0.059], size: [0.92, 1.43, 2.25], top: 1.96, eye: [0, 1.55, 0.16], gaze: 2.9, lid: [1.36, 0.62], pipes: [[-0.166, 0.67, 0.89]], paint: 'colours', limit: 7200, works: { primary: '#56634a', secondary: '#c9a66b', accent: '#8a4a22' }, bike: true },
+  carryon: { maker: 'Grumbold', name: 'Carry-On', line: 'Two suitcases and no holiday. It races anyway.', wheelbase: 1.66, track: 0.18, radius: 0.3, tyre: 0.06, rear: [0.332, 0.099], size: [0.86, 1.27, 2.4], top: 1.8, eye: [0, 1.46, 0.02], gaze: 2.9, lid: [1.3, 0.84], pipes: [[0.194, 0.38, 0.69]], paint: 'colours', limit: 7200, works: { primary: '#2c6e7f', secondary: '#efe6d0', accent: '#d9472b' }, bike: true },
+  organetto: { maker: 'Saetta', name: 'Organetto', line: 'Six cylinders, six pipes. Quiet is not in its repertoire.', wheelbase: 1.46, track: 0.18, radius: 0.326, tyre: 0.05, rear: [0.338, 0.061], size: [0.88, 1.28, 2.17], top: 1.84, eye: [0, 1.48, 0.13], gaze: 2.9, lid: [1.2, 0.72], pipes: [[-0.2, 0.28, 0.98], [0.2, 0.28, 0.98], [-0.22, 0.43, 0.82], [0.22, 0.43, 0.82]], paint: 'colours', limit: 8800, works: { primary: '#7a1420', secondary: '#d8b25a', accent: '#c9ccd0' }, bike: true },
+  teaspoon: { maker: 'Kitami', name: 'Teaspoon', line: 'A very small engine with fourteen gears. You will need them all.', wheelbase: 1.19, track: 0.18, radius: 0.285, tyre: 0.027, rear: [0.288, 0.031], size: [0.44, 0.92, 1.99], top: 1.27, eye: [0, 1.02, 0.1], gaze: 2.9, lid: [0.98, 0.5], pipes: [[-0.104, 0.25, 0.81], [0.104, 0.25, 0.81]], paint: 'colours', limit: 18000, works: { primary: '#b9bdc1', secondary: '#26407a', accent: '#c9a227' }, bike: true },
   piggyback: { maker: 'Onesie', name: 'Piggyback', line: 'Pigs might fly. This one reads the notes as well.', wheelbase: 1.12, track: .178, radius: .1525, tyre: .089, size: [.51, 1.53, .74], top: 2.53, eye: [0, 1.71, -.133], gaze: 4.1, lid: [.41, .34], pipes: [], electric: true, paint: 'colours', limit: 9500, works: { primary: '#11b89f', secondary: '#15213c', accent: '#ffd44b' }, shed: true },
   sidekick: { maker: 'Twigg', name: 'Sidekick', line: 'The co-driver has a seat, a wheel and no say in it.', wheelbase: 1.45, track: 1.2, radius: 0.33, tyre: 0.055, size: [1.7, 1.15, 2.25], top: 1.68, eye: [.211, 1.389, .539], gaze: 3.35, lid: [1.116, .455], pipes: [[.214, .185, 1.016], [.506, .185, 1.016]], paint: 'colours', limit: 6400, works: { primary: '#155342', secondary: '#f4e4b6', accent: '#b5342b' }, shed: true },
 };

@@ -38,7 +38,7 @@ Those pictures are the game itself, taken with its own photo mode.
   Sixteen makers sell new and used cars, at least three each. The tuning shop lays its springs, blowers, turbochargers and gearboxes out by the stage and says in plain words what each one does. It ends at the World Cup, or in an ice-cream van.
 - **Two medals for a rally finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
-- **Nothing at all**: the shed behind the garage has a sofa, a tank and a pig in it, and no time driven with them ever counts. The motorbikes beside them win medals like any car.
+- **Nothing at all**: the shed behind the garage has a sofa, a tank and a pig in it, and no time driven with them ever counts. The motorbikes win medals like any car.
 
 **How it drives**
 
@@ -72,16 +72,23 @@ Twenty-six more stand at the dealers' in the career for grown-ups, with the weig
 | ![Snow Bun](assets/ui/cars/snowbun.webp) | ![Givre](assets/ui/cars/givre.webp) | ![Soprabito](assets/ui/cars/soprabito.webp) | ![Knucklebone](assets/ui/cars/knucklebone.webp) |
 | **Snow Bun**, with a searchlight on the pillar | **Givre**, the engine sits behind you | **Soprabito**, the spare takes two to lift | **Knucklebone**, the heater is the exhaust pipe |
 
-And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. The motorbikes win medals like any car; nothing the others do counts:
+Behind the cars for sale stand the motorbikes. The Conker is everybody's from the start, the others are bought with coins; they go on every road and round every circuit, and they win what a car wins:
+
+| | | | |
+|---|---|---|---|
+| ![Conker](assets/ui/cars/conker.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Teaspoon](assets/ui/cars/teaspoon.webp) | ![Mousetrap](assets/ui/cars/mousetrap.webp) |
+| **Conker**, the first bike for anybody | **Billycan**, one big cylinder, one big kick | **Teaspoon**, fourteen gears, and it needs them | **Mousetrap**, nothing, nothing, SNAP |
+| ![Elbows](assets/ui/cars/elbows.webp) | ![Lighthouse](assets/ui/cars/lighthouse.webp) | ![Carry-On](assets/ui/cars/carryon.webp) | ![Organetto](assets/ui/cars/organetto.webp) |
+| **Elbows**, one cylinder on each side | **Lighthouse**, tall, striped and full of petrol | **Carry-On**, two suitcases and no holiday | **Organetto**, six cylinders, six pipes |
+
+And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. The three on two or three wheels win medals like any car; nothing the others do counts:
 
 | | | | |
 |---|---|---|---|
 | ![Runner Bean](assets/ui/cars/runnerbean.webp) | ![Royal](assets/ui/cars/royal.webp) | ![Couch Potato](assets/ui/cars/potato.webp) | ![Fish Tank](assets/ui/cars/fishtank.webp) |
 | **Runner Bean**, driven from an armchair on the roof | **Royal**, three wheels, and not always all of them | **Couch Potato**, with popcorn and a cat | **Fish Tank**, fires backwards to go forwards |
-| ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Conker](assets/ui/cars/conker.webp) |
-| **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Billycan**, the tank boils, the tea is ready | **Conker**, the first bike for anybody, with two on strings |
-| ![Mousetrap](assets/ui/cars/mousetrap.webp) | ![Sidekick](assets/ui/cars/sidekick.webp) | ![Piggyback](assets/ui/cars/piggyback.webp) | |
-| **Mousetrap**, nothing, nothing, SNAP | **Sidekick**, the co-driver gets out and pushes | **Piggyback**, pigs might fly | |
+| ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Sidekick](assets/ui/cars/sidekick.webp) | ![Piggyback](assets/ui/cars/piggyback.webp) |
+| **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Sidekick**, the co-driver gets out and pushes | **Piggyback**, pigs might fly |
 
 ## Run it
 

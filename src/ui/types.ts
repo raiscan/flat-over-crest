@@ -33,7 +33,7 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
+  CameraMode, CarId, CoDriverId, GarageBike, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
 import type { Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
@@ -274,7 +274,7 @@ export interface CarMedal {
 export interface ResultsData {
   /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
   shed?: { car: ShedCar; before: number | null; counts: Record<string, number> };
-  /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar; before: number | null; counts: Record<string, number> };
+  /** a motorbike: its own best time so far and what its horn did, beside the medal */ bike?: { car: ShedCar | GarageBike; before: number | null; counts: Record<string, number> };
   found?: ShedCar[];
   spec: StageSpec;
   /** final time in seconds, penalties included */

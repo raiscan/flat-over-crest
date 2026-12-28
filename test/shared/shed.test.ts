@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, CARS, CAR_SPEC, CO_DRIVERS, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CARS, CAR_SPEC, CO_DRIVERS, CROSS_CARS, HOUSE_CARS, RALLY_CARS, SHED, Surface, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CAR_FLOATS, interpolateCar, packCar, unpackCar, vehicleState } from '../../src/game/pose.ts';
 import { CLASS } from '../../src/shared/career.ts';
 import { CAR_PACE } from '../../src/shared/carpace.ts';
 import { ONESIE, mateOf } from '../../src/shared/onesies.ts';
-import { PRICE, ROW, WON } from '../../src/shared/prizes.ts';
+import { PRICE, ROW, WON, slowness, sold } from '../../src/shared/prizes.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
 import { RWC, RXWC, mayEnter, mayRace } from '../../src/shared/rwc.ts';
 import { FRAME } from '../../src/shared/bikes.ts';
@@ -14,9 +14,20 @@ import { dt, fixture, gas } from '../sim/fixture';
 
 test('motorbikes count, everything else in the shed is for fun, and a ghost will always know its bike', () => {
   // The place in the list is written into every ghost. New ones go to the end.
-  expect(MOTORBIKES.slice(0, 6)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap']);
+  expect(MOTORBIKES.slice(0, 11)).toEqual(['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon']);
   for (const id of ALL_CARS) expect([id, motorbike(id), forFun(id)]).toEqual([id, id in FRAME || id === 'sidekick', inShed(id) && !motorbike(id)]);
   expect(SHED.filter(forFun)).toEqual(['runnerbean', 'royal', 'potato', 'fishtank', 'piggyback']);
+});
+
+test('the motorbikes of the garage stand right behind the cars one can buy, slowest first, and no career or championship has them', () => {
+  const from = Math.min(...BIKES.map(id => ROW.indexOf(id))), bikes = ROW.slice(from, from + BIKES.length); expect([...bikes].sort()).toEqual([...BIKES].sort());
+  expect(bikes[0]).toBe('conker'); expect(bikes.map(slowness)).toEqual(bikes.map(slowness).sort((a, b) => b - a)); expect(sold(ROW[from - 1]!)).toBe(true); expect(sold(ROW[from + BIKES.length]!)).toBe(false);
+  for (const id of BIKES) {
+    expect([inShed(id), motorbike(id), forFun(id), sold(id), PRICE.has(`engine:${id}:3`), WON.has(`car:${id}`)], id).toEqual([false, true, false, id !== 'conker' /* that one is everybody's */, true, false]);
+    for (const list of [CARS, RALLY_CARS, CROSS_CARS, PRIVATE_CARS] as readonly (readonly CarId[])[]) expect(list, id).not.toContain(id); expect(HOUSE_CARS).toContain(id); expect(CLASS[id], id).toBe(9);
+    expect([mayEnter(id), RWC.may(id, true), RXWC.may(id, true)], id).toEqual([false, false, false]); for (const set of [CAR_PACE.off, CAR_PACE.on]) expect(set[id]?.length, id).toBe(MEASURED.length);
+    for (const spec of [...STAGES, ...TRACKS]) expect(mayRace(id, spec, { rwc: false, rxwc: false }), `${id} ${spec.id}`).toBe(true);
+  }
 });
 
 test('no career, no championship and no shop has ever heard of the shed', () => {

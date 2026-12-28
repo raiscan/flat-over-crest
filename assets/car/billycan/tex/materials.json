@@ -277,6 +277,15 @@
   "roughness": 0.5,
   "clearcoat": 0
  },
+ "sky": {
+  "base": [
+   0.045,
+   0.257,
+   0.456
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
  "mustard": {
   "base": [
    0.81,
@@ -294,14 +303,6 @@
   ],
   "roughness": 0.82,
   "clearcoat": 0
- },
- "wood": {
-  "base": [
-   0.36,
-   0.19,
-   0.075
-  ],
-  "roughness": 0.55
  },
  "alloy": {
   "base": [

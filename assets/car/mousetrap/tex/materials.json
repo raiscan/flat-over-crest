@@ -270,14 +270,6 @@
   "roughness": 0.61,
   "clearcoat": 0
  },
- "wood": {
-  "base": [
-   0.5,
-   0.33,
-   0.15
-  ],
-  "roughness": 0.72
- },
  "alloy": {
   "base": [
    0.5,
@@ -319,12 +311,12 @@
   "rpm": {
    "zero": 2.27,
    "full_scale": -2.27,
-   "maximum": 10000
+   "maximum": 13000
   },
   "speed": {
    "zero": 2.27,
    "full_scale": -2.27,
-   "maximum": 160
+   "maximum": 140
   }
  }
 }

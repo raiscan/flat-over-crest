@@ -6,7 +6,7 @@
  *
  * All of this is part of the simulation: no clock, no Math.random, no Math.pow, sines from src/stage/dmath.ts, and nothing allocated in a step.
  */
-import type { Aids, Controls, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
+import type { Aids, Controls, GarageBike, Ground, ShedCar, SimEvent, StageData, VehicleState } from '../../contracts';
 import type { Contacts } from '../collisions';
 import type { Changes, Tuning } from '../tuning';
 import * as bikes from './bikes';
@@ -43,8 +43,8 @@ export interface Antics {
 }
 
 export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics }
-export const MACHINES: Record<ShedCar, Machine> = {
-  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap,
+export const MACHINES: Record<ShedCar | GarageBike, Machine> = {
+  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
-export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar, Changes>;
+export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar | GarageBike, Changes>;

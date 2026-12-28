@@ -2,11 +2,9 @@
 
 Shapes and figures to look at and to argue about: fourteen bikes (one of them a secret), four ordinary race trucks and the Daft. No game files in here.
 
-**Three of them are in the game:** Billycan, Conker and Mousetrap, drawn in `art/range/` and described in `docs/SHED.md`. What came on top there, so that the joke can be read from the road: speckled enamel and a mug on the Billycan, two conkers on strings beside the Conker's number plate, a mousetrap with its bait on the Mousetrap's tail and a small lamp below its number.
+The finished bikes are drawn in TypeScript on top of `cycle()` in `../range/motorcycle.ts`, with what `../range/bodywork.ts` adds: `docs/SHED.md`, "The motorcycles". **The clay here only decides what they look like**, and gives the figures in the terms of those files. Power, torque, gears and top speed in `machines.json` are those of the game: a test in `test/sim/bikes.test.ts` holds the two together.
 
-They are meant for the base in `feature/shed`: read there `docs/SHED.md`, "The motorcycles". The finished bikes are drawn in TypeScript on top of `cycle()` in `art/range/motorcycle.ts`. **The clay here only decides what they look like**, and gives the figures in the terms of those files.
-
-**The rule for all of them** is that of `../rx_clay`: the joke is built into a real part of the machine. It is not an object stuck onto it. At second glance one smiles.
+**Two rules.** What stands in the garage is a motorcycle of its time in real materials, with nothing on it that is only a gag: the joke is a line one notices at the second look. What stands in the shed may be silly. For both, the joke is built into a real part of the machine and not stuck onto it.
 
 ```sh
 sh art/bikes/make.sh billycan                                    # shape and pictures: shots/bikes/billycan/side.jpg, front34.jpg
@@ -22,31 +20,32 @@ python3 art/bikes/figures.py                                     # writes the ta
 
 ## The bikes
 
+For the garage:
+
+| | Machine | Year | Line in the game | At the second look |
+|---|---|---|---|---|
+| 1 | **Tanigawa Billycan** | 1977 | One big cylinder, one big kick. Good for the desert, and for tea. | The polished tank has the square shoulders of a camping can |
+| 2 | **Hollbach Elbows** | 1981 | One cylinder on each side. Mind the gateposts. | With its two cylinders it takes up as much room as somebody in a queue |
+| 3 | **Honcho Lighthouse** | 1988 | Tall, striped and full of petrol. Bring a ladder. | Tall, in red and white bands, with one very big lamp at the top |
+| 4 | **Kitami Conker** | 1971 | Small, brown and shiny. It leaves a little blue cloud. | The tank is as round, brown and shiny as a horse chestnut, with its pale patch |
+| 5 | **Norrbo Mousetrap** | 1983 | Nothing. Nothing. Nothing. SNAP. | The yellow tank is a wedge, and the spring looks as if it could go off |
+| 6 | **Kitami Teaspoon** | 1967 | A very small engine with fourteen gears. You will need them all. | From the side it is a teaspoon; the gearbox has a rib for each gear and is bigger than the engine |
+| 7 | **Saetta Organetto** | 1975 | Six cylinders, six pipes. It only knows loud hymns. | Six silencers in three lengths stand on its sides like the pipes of an organ |
+| 9 | **Grumbold Carry-On** | 2022 | Two suitcases and no holiday. It races anyway. | The side cases have the ribs, corners, straps and handles of suitcases |
+
+For the shed:
+
 | | Machine | Year | Line in the game | The joke, and where it is |
 |---|---|---|---|---|
-| 1 | **Tanigawa Billycan** | 1977 | One big cylinder, one big kick. Good for the desert, and for tea. | The polished tank is a camping can: wire handle, wooden grip |
-| 2 | **Hollbach Elbows** | 1981 | One cylinder on each side. Mind the gateposts. | Each cylinder wears a stitched leather patch |
-| 3 | **Honcho Lighthouse** | 1988 | Tall, striped and full of petrol. Bring a ladder. | Red and white bands, one big lamp on top, a gallery with a rail; the air goes in at the door |
-| 4 | **Kitami Conker** | 1971 | Small, brown and shiny. It leaves a little blue cloud. | The tank is a horse chestnut with its pale patch, the oil tank is the spiky shell |
-| 5 | **Norrbo Mousetrap** | 1983 | Nothing. Nothing. Nothing. SNAP. | The tank is a wedge of cheese; the spring is far too big |
-| 6 | **Kitami Teaspoon** | 1967 | A very small engine with fourteen gears. You will need them all. | From the side it is a teaspoon; the gearbox has a rib for each gear and is bigger than the engine |
-| 7 | **Saetta Organetto** | 1975 | Six cylinders, six pipes. It only knows loud hymns. | The silencers are organ pipes: three lengths, each with a brass mouth |
 | 8 | **Honcho Settee** | 1988 | Two armchairs, a radio and a lamp to read by. It even goes backwards. | The pillion has a buttoned leather armchair and a standard lamp |
-| 9 | **Grumbold Carry-On** | 2022 | Two suitcases and no holiday. It races anyway. | The side boxes are cabin suitcases with ribs, straps, a label and little wheels |
 | 10 | **Grumbold Long Weekend** | 1972 | The front wheel arrives on Friday. You arrive on Monday. | Two metres of fork; seat and backrest are a striped deckchair |
 | 11 | **Tuppence Kettle** | 1912 | Put the kettle on. Wait. Now hold on. | The boiler is a copper kettle with spout and lid; the frame is its handle |
 | 12 | **Wade Full English** | 2004 | Two eggs, three sausages, 2.3 litres. Don't ride it on an empty stomach. | Breakfast: eggs for lamps, sausages for silencers, a tin of beans for a tank, bacon over the wheels, mushrooms for mirrors, a tomato for a tail lamp, and a plate with knife and fork to lean on |
 | 13 | **Norrbo Boil Wash** | 1990 | No pistons. Just a very fast spin. Mind your socks. | A washing machine: the round glass door with the rotor tumbling behind it, a sock in the seal, the powder drawer for the air, ribbed drain hoses, the dial at the back |
 
-### The secret one
+### One more
 
-**Not in any list a player sees**, not in the garage, not under a sheet, not with a question mark. Nobody is told beforehand.
-
-| | Machine | Year | Line in the game | The joke, and where it is |
-|---|---|---|---|---|
-| | **Honcho Toaster** | 1997 | Four slices, 500 cc. Sooner or later it pops you out. | The tank is a chrome toaster: four slices stand in its slots right under the rider's chin, lever and dial on its side, crumbs in the saddle and round the four pipes. The co-driver's seat is a slice with a bite out of it |
-
-It is the prize for gold on all eight stages of the Dust Run with a bike. The event does not exist yet; this is only written down here. It is the fastest bike of all and the hardest machine in the game to ride. When it throws its rider off, that is the ping as well.
+The **Honcho Toaster**, 1997. It stands in no list a player sees, not even with a question mark, and nobody is told how one gets it: leave it out of texts and pictures. No trick and no gag on it either. It is the fastest bike of all and the hardest to ride.
 
 ## The trucks
 
@@ -60,7 +59,7 @@ It is the prize for gold on all eight stages of the Dust Run with a bike. The ev
 
 New makers: **Grumbold** (large, loud, two cylinders) and **Plinth** (large, square). All the others are in the game already.
 
-What each salutes, in general terms: (1) the big desert singles of the late 1970s; (2) the flat twins of the early desert rallies; (3) the tall works twins of the late 1980s; (4) the first two-stroke trail bikes; (5) the five-hundred two-stroke crossers of the early 1980s; (6) the tiny grand prix racers of the 1960s, with the full fairings of ten years earlier; (7) the six-cylinder road bikes of the 1970s; (8) the full-dress tourers with six cylinders; (9) today's racing baggers; (10) the choppers of the early 1970s; (11) the steam velocipedes; (12) the biggest triple that was ever sold; (13) the few road racers with a rotary engine around 1990; (14) the small four-wheel-drive lorries that finish desert races ahead of big ones; (15) the bonneted lorries of the 1950s that private teams still entered decades later; (16) the six-wheeled works racers of the 1980s; (17) the assistance trucks that race because they must be at the next camp anyway; (18) the fastest desert race trucks there ever were; the secret one the 500 cc two-stroke racers of the 1990s.
+What each salutes, in general terms: (1) the big desert singles of the late 1970s; (2) the flat twins of the early desert rallies; (3) the tall works twins of the late 1980s; (4) the first two-stroke trail bikes; (5) the small two-stroke crossers of the early 1980s; (6) the tiny grand prix racers of the 1960s, with the full fairings of ten years earlier; (7) the six-cylinder road bikes of the 1970s; (8) the full-dress tourers with six cylinders; (9) today's racing baggers; (10) the choppers of the early 1970s; (11) the steam velocipedes; (12) the biggest triple that was ever sold; (13) the few road racers with a rotary engine around 1990; (14) the small four-wheel-drive lorries that finish desert races ahead of big ones; (15) the bonneted lorries of the 1950s that private teams still entered decades later; (16) the six-wheeled works racers of the 1980s; (17) the assistance trucks that race because they must be at the next camp anyway; (18) the fastest desert race trucks there ever were.
 
 **Beside the machines that are there already.** The rally bike in the shed has two lamps one above the other in a clear tower. The Lighthouse had that too in its first clay; now it has one lamp, a gallery and a door. The Billycan and the Conker are nearest to that bike in kind; the outline (low, round lamp, long flat saddle, no nose) keeps them apart. The Kettle whistles with the horn that the Teatime has.
 
@@ -70,15 +69,15 @@ Weight: ready to go with a full tank, without anybody on it. Speed: where the ai
 
 | | Weight, kg | Engine | Power, kW at rpm | Top, km/h |
 |---|---|---|---|---|
-| Billycan | 155 | 499 cc, one cylinder, 4-stroke, air | 24 at 6500 | 138 |
-| Elbows | 205 | 798 cc, flat twin, 4-stroke, air | 37 at 6500 | 160 |
-| Lighthouse | 240 (59 litres) | 780 cc, V-twin, 4-stroke, water | 55 at 7000 | 185 |
-| Conker | 108 | 174 cc, one cylinder, 2-stroke, air | 12 at 7500 | 112 |
-| Mousetrap | 113 | 488 cc, one cylinder, 2-stroke, air | 41 at 6500 | 138, by its gears |
-| Teaspoon | 64 | 49.8 cc, two cylinders, 2-stroke | 12.9 at 17300 | 176 |
-| Organetto | 285 | 1400 cc, six in a row, 4-stroke, air | 89 at 8000 | 225 |
+| Billycan | 155 | 499 cc, one cylinder, 4-stroke, air | 23 at 6000 | 134 |
+| Elbows | 205 | 798 cc, flat twin, 4-stroke, air | 35 at 6600 | 153 |
+| Lighthouse | 240 (59 litres) | 780 cc, V-twin, 4-stroke, water | 55 at 7000 | 181 |
+| Conker | 108 | 174 cc, one cylinder, 2-stroke, air | 11.3 at 7000 | 105 |
+| Mousetrap | 90 | 149 cc, one cylinder, 2-stroke, air | 23 at 11000 | 119 |
+| Teaspoon | 64 | 49.8 cc, two cylinders, 2-stroke | 12.8 at 17000 | 169 |
+| Organetto | 285 | 1400 cc, six in a row, 4-stroke, air | 89 at 8000 | 221 |
 | Settee | 395 | 1520 cc, flat six, 4-stroke, water | 74 at 5200 | 180 |
-| Carry-On | 281 | 2100 cc, V-twin 45 degrees, 4-stroke, air | 123 at 6600 | 260 |
+| Carry-On | 281 | 2100 cc, V-twin 45 degrees, 4-stroke, air | 121 at 6000 | 258 |
 | Long Weekend | 255 | 1207 cc, V-twin 45 degrees, 4-stroke, air | 43 at 5200 | 150 |
 | Kettle | 165 with water and coal | steam, two cylinders, pushes both ways | 5 at 600 | 78 |
 | Full English | 335 | 2300 cc, three in a row lengthwise, 4-stroke, water, shaft | 105 at 5750 | 215 |
@@ -116,7 +115,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Elbows | puddle | 280 | .47 | .56 | .19 | 93, 115, 31 | 11866, 781, 1179 | .063, .122 | .37 | 3360, .7 | .48 | 43 |
 | Lighthouse | puddle | 315 | .47 | .66 | .305 | 120, 149, 49 | 8820, 714, 1078 | .095, .185 | .35 | 4100, .72 | .48 | 45 |
 | Conker | puddle | 183 | .45 | .55 | .19 | 50, 63, 19 | 11712, 627, 947 | .042, .081 | .34 | 1830, .65 | .55 | 45 |
-| Mousetrap | puddle | 188 | .47 | .64 | .3 | 64, 80, 27 | 4832, 408, 616 | .104, .201 | .36 | 2630, .72 | .5 | 48 |
+| Mousetrap | puddle | 165 | .47 | .62 | .3 | 53, 66, 22 | 4241, 358, 541 | .104, .201 | .36 | 2310, .72 | .5 | 48 |
 | Teaspoon | puddle | 139 | .5 | .44 | .105 | 30, 37, 9 | 13622, 589, 890 | .027, .053 | .092 | 1530, .72 | .32 | 45 |
 | Organetto | margherita | 360 | .47 | .55 | .16 | 118, 147, 39 | 27537, 1349, 2037 | .035, .068 | .31 | 4500, .72 | .5 | 40 |
 | Settee | margherita | 470 | .46 | .52 | .155 | 208, 257, 45 | 30081, 1611, 2432 | .042, .081 | .5 | 5640, .66 | .55 | 36 |
@@ -131,15 +130,15 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 
 | | limit | idle, launch, shiftDown, shiftUp, resume | speeds | torque, every 1000 rpm from 0 |
 |---|---|---|---|---|
-| Billycan | 7000 | 1200, 3200, 3600, 6400, 6700 | 14, 50, 75, 101, 126, 148 | 16.1, 22.7, 29.5, 34.5, 37, 38.6, 37, 28, 28 |
-| Elbows | 7200 | 950, 3200, 3400, 6700, 6950 | 14, 62, 95, 131, 163, 189 | 26, 36.7, 46, 52.5, 55.7, 57, 55.5, 47.7, 45 |
-| Lighthouse | 8000 | 1300, 3800, 4300, 7600, 7800 | 15, 70, 104, 138, 170, 200 | 34, 45, 55, 66, 74, 78, 78, 75, 60, 60 |
-| Conker | 8200 | 1300, 4500, 5000, 7700, 7900 | 10, 36, 55, 75, 96, 116 | 3.7, 4.9, 6, 8.5, 10.5, 13, 15.2, 15.4, 11.5, 10 |
-| Mousetrap | 7200 | 1500, 4600, 4600, 6700, 6950 | 14, 62, 85, 110, 140 | 15, 19, 22, 28, 41, 61, 63, 47, 42 |
-| Teaspoon | 18000 | 6000, 15500, 15900, 17450, 17600 | 6, 67, 73, 79, 85, 92, 99, 106, 114, 122, 131, 141, 152, 164, 177 | 1.2, 1.3, 1.4, 1.5, 1.5, 1.6, 1.7, 1.8, 1.8, 1.9, 2, 2.4, 2.8, 3.2, 4.1, 5.3, 6.5, 7.2, 5.5, 5.5 |
-| Organetto | 8800 | 1000, 3000, 4200, 8200, 8500 | 14, 92, 137, 178, 214, 246 | 48, 68, 87, 102, 110, 115, 118, 115, 106, 86 |
+| Billycan | 7000 | 1200, 3300, 3500, 6350, 6650 | 14, 50, 75, 101, 126, 148 | 14.3, 23, 30, 35, 37.3, 39, 37, 28, 28 |
+| Elbows | 7200 | 950, 3200, 3400, 6650, 6950 | 14, 62, 95, 131, 163, 189 | 22.8, 36.7, 46, 52.5, 55.7, 57, 55.5, 47.7, 43 |
+| Lighthouse | 8000 | 1300, 3900, 4300, 7550, 7800 | 15, 70, 104, 138, 170, 200 | 28, 45, 55, 66, 74, 78, 78, 75, 62, 62 |
+| Conker | 8200 | 1300, 4500, 4700, 7600, 7900 | 10, 36, 55, 75, 96, 116 | 3, 4.9, 6.4, 9, 11.4, 13.6, 15.4, 15.4, 11.5, 10.8 |
+| Mousetrap | 12000 | 1800, 9900, 8700, 11550, 11800 | 12, 48, 62, 77, 92, 107, 121 | 1.5, 2.4, 2.9, 3.4, 4, 4.7, 5.6, 7.6, 12.4, 17.8, 20.2, 19.7, 14, 14 |
+| Teaspoon | 18000 | 6500, 16400, 14500, 17500, 17700 | 6, 42, 50, 58, 66, 74, 83, 92, 101, 111, 121, 132, 145, 160, 177 | .8, 1.3, 1.4, 1.5, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.2, 2.5, 3, 3.6, 4.7, 5.8, 6.8, 7.2, 5.6, 5.6 |
+| Organetto | 8800 | 1000, 3000, 4200, 8150, 8500 | 14, 92, 137, 178, 214, 246 | 42, 68, 87, 102, 110, 115, 118, 115, 106, 61 |
 | Settee | 5800 | 800, 1800, 2300, 5400, 5600 | 1, 70, 106, 143, 180, 218 | 65, 105, 128, 143, 150, 139, 112 |
-| Carry-On | 7200 | 1200, 3000, 4300, 6800, 7000 | 14, 110, 150, 188, 224, 258, 290 | 102, 134, 165, 190, 210, 210, 193, 159, 150 |
+| Carry-On | 7200 | 1200, 3000, 4300, 6750, 7000 | 14, 110, 150, 188, 224, 258, 290 | 83, 134, 165, 190, 210, 210, 193, 159, 143 |
 | Long Weekend | 5700 | 750, 1800, 2100, 5100, 5400 | 12, 72, 104, 142, 172 | 43, 70, 88, 95, 90, 81, 65 |
 | Kettle | 850 | 0, 0, 0, 850, 850 | 30, 114 | 215, 200, 170, 140, 117, 97, 80, 65, 49, 40 |
 | Full English | 6500 | 850, 1800, 2100, 6100, 6300 | 14, 80, 118, 156, 190, 225 | 102, 165, 192, 198, 193, 183, 164, 140 |
@@ -154,7 +153,7 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 | Elbows | .489 | [.435, .17] | [.39, 1.21, -.18] | 1.465 | .347, .042 | [.33, .059] | [.91, 1.43, 2.25] | [0, 1.64, .05] | .126 |
 | Lighthouse | .489 | [.465, .205] | [.38, 1.29, -.187] | 1.57 | .35, .046 | [.345, .07] | [.87, 1.55, 2.32] | [0, 1.75, .08] | .116 |
 | Conker | .506 | [.342, .19] | [.35, 1.083, -.183] | 1.34 | .34, .037 | [.318, .047] | [.81, 1.28, 2.05] | [0, 1.58, .02] | .126 |
-| Mousetrap | .48 | [.452, .19] | [.365, 1.237, -.208] | 1.49 | .347, .042 | [.337, .064] | [.84, 1.25, 2.27] | [0, 1.69, -.14] | .118 |
+| Mousetrap | .48 | [.452, .19] | [.365, 1.237, -.188] | 1.45 | .347, .038 | [.334, .052] | [.84, 1.25, 2.27] | [0, 1.69, -.14] | .118 |
 | Teaspoon | .436 | [.282, .225] | [.123, .655, -.243] | 1.19 | .285, .027 | [.288, .031] | [.44, .89, 1.99] | [0, 1.03, -.15] | .083 |
 | Organetto | .471 | [.335, .215] | [.32, 1.052, -.19] | 1.46 | .326, .05 | [.338, .061] | [.88, 1.28, 2.17] | [0, 1.55, -.07] | .108 |
 | Settee | .524 | [.335, .3] | [.35, 1.034, -.11] | 1.69 | .32, .065 | [.331, .08] | [1.07, 1.86, 2.61] | [0, 1.55, .19] | .133 |
@@ -179,58 +178,35 @@ Size with everything on it (long, wide with mirrors, high): Leek 5.5, 2.7, 3.4; 
 
 Notes for whoever builds them:
 
-- `torque` has an entry every 1000 rpm and needs one beyond the limit: the game reads the next one too, and falls over its own feet without it. An entry every 1000 is too coarse for three kinds: the trucks (their whole life is between 800 and 2500), the Kettle (its row above is every **100** rpm, at the wheel itself) and, at the other end, the Teaspoon, whose power begins and ends within 2000 rpm. A `step` in `drive` would do for all.
-- `rider()` knows two leans, .68 and .87 radians, and two tricks. Eleven bikes want a small record instead: how far it leans, how strongly the wheelie pulls, which trick.
+- `torque` has an entry every 1000 rpm and needs one beyond the limit: the game reads the next one too, and falls over its own feet without it. An entry every 1000 is too coarse for three kinds: the trucks (their whole life is between 800 and 2500), the Kettle (its row above is every **100** rpm, at the wheel itself) and, at the other end, the Teaspoon, whose power begins and ends within 2000 rpm. `step` in `drive` is the distance between two entries, `bite` lets the clutch hand hold the revs of the Teaspoon.
 - One `spring` serves both ends. The Long Weekend and the Kettle have none behind: their figure is stiff and the front is drawn softer than it is.
-- The **Kettle** fits `electric` better than `drive`: full pull from a standstill, no gears, and `surge` is its steam: about 25 seconds of all it has, 60 to boil again, after that a third.
 - The **Millepiedi** has three axles, the physics two. The wheelbase in the table runs to the middle of the hind pair; both of them turn and move with that one.
 - The trucks need nothing new in the physics otherwise: four wheels, `rearShare` about half, tall `cg`. The Daft leans in bends until one looks away; `antiRollFront` and `antiRollRear` about 90000 to start with.
 
-## What `cycle()` draws already, and what is missing
-
-For every bike it can do: two wheels with crossed spokes or pressed discs, a straight fork at any rake, bars to the grips, levers, a stand, the rider in three shapes, the flat stand-in. It asks `id === 'puddle'` in many places (rims of 21 and 18 inches, blocks on the tyres, brake discs, width and height of the fork legs, clothes). Those must become entries of `FRAME` first: `rims`, `blocks`, `legs`, `brakes`, `clothes`.
-
-| | After | There already | Missing |
-|---|---|---|---|
-| Billycan | Puddle Jumper | nearly all: wheels, fork, finned barrel, chain | drum brakes, a spring leg on each side, wire and grip on the tank |
-| Conker | Puddle Jumper | the same | the same, a fan of ribs for the head, spikes (small lathes) |
-| Mousetrap | Puddle Jumper | the same, its single spring too | hollows in the tank: `shell()` cannot, a few sunk lathes can; no lamps |
-| Elbows | Puddle Jumper | wheels, fork, one brake disc | **two cylinders** lying across; **shaft**: one thick arm on the right, no chain |
-| Lighthouse | Puddle Jumper | wheels, fork, chain, screen | **two cylinders** in a V; a **fairing** that stands still while the bars turn (theirs turns with them); bands in `bike_print.py` |
-| Teaspoon | a third kind | chain, rider's bones | thin 18-inch rims, a **fairing** over the front wheel with openings, a rider who lies down (77 degrees), bars below the top of the fork |
-| Organetto | Margherita for the road, wheels of the Jumper | fork, bars, chain | road tyres on 18-inch rims, six cylinders and six pipes (`rail()` does those), two discs in front |
-| Settee | Margherita | fork behind the fairing | cast wheels, a **fairing** in two pieces, **panniers** and box, a **passenger** (the Sidekick's outfits have one, the solo bikes no seat for him), flat six |
-| Carry-On | Jumper for the balance | bars, chain | cast wheels, a very wide hind tyre (`rear` does that), fork with the thick tubes on top, **panniers**, the big V |
-| Long Weekend | Margherita (no wheelie) | rake goes through `stem()` | **a long fork**: its legs are cut off at a fixed height; high bars, no moving arm behind, a rider who leans back 21 degrees with his feet ahead |
-| Full English | Margherita for the road | fork behind the eggs | cast wheels, a very wide hind tyre, fork with thick tubes on top, **shaft** as for the Elbows, three cylinders lengthwise, sausages (`rail()` with fat stations) |
-| Boil Wash | a third kind, with the Teaspoon | chain | cast wheels, **fairing** that stands still, a rider who lies down, a rotor that turns (a node of its own, `rotor`, a third as fast as the engine), glass over it |
-| *Toaster* | the same third kind | the same | the same, four pipes, slices as nodes `slice_1` to `slice_4` and `lever` |
-| Kettle | Margherita (no wheelie) | wheels with spokes, saddle rider | a fork of flat blades with a spring above, puffs of steam, a voice without an engine |
-
-Good order to build them in: Billycan, Conker, Mousetrap (each adds little), then Elbows and Lighthouse (the V and the shaft), then the V of the two Grumbolds, then the rest. The big V is one drawing for both.
+## How to draw a truck
 
 The trucks are ordinary cars to the game, only large. They can be drawn with `press.ts` as well; the clay is all lathes, boxes, tubes and rounded boxes.
 
 ## What makes each one special to ride
 
-The horn does the trick, as with everything in the shed. At most one each.
+In the shed the horn does the trick, one each. In the garage a horn is a horn.
 
 | | On the road | Trick |
 |---|---|---|
-| Billycan | Pulls from nowhere, one thump at a time. Soft and forgiving, brakes by appointment | Brew: the lid of the can lifts, a cloud of steam |
-| Elbows | Low weight in spite of its size. Rocks sideways when one opens the throttle standing. The cylinders set down first in a deep lean, at 43 degrees | Elbow: a nudge to the side, half a metre, as in a queue |
-| Lighthouse | Calm over holes that stop the others. Heavy at the top, livelier every ten kilometres | Beam: a fog horn, and the lamp sweeps once round |
-| Conker | The first bike for anybody. Slides early, slowly, and always comes back | Bonk: two conkers on strings, tock tock |
-| Mousetrap | Asleep below 4500, then everything within 800 turns. Not for the first day | Snap: the wheelie, but it comes at once and twice as hard |
-| Teaspoon | A gear every second. 64 kg, stops like a leaf, blows about like one | Stir: a spoon in a cup; it changes down four gears at once |
-| Organetto | Smooth as a sewing machine, wide as a wardrobe. Pulls hard in any gear, turns in slowly, then stays. The wide engine touches down at 40 degrees | Hymn: a full chord on six pipes |
+| Billycan | Pulls from nowhere, one thump at a time. Soft and forgiving, brakes by appointment | |
+| Elbows | Low weight in spite of its size. Rocks sideways when one opens the throttle standing. The cylinders set down first in a deep lean, at 43 degrees | |
+| Lighthouse | Calm over holes that stop the others. Heavy at the top, livelier every ten kilometres | |
+| Conker | The first bike for anybody. Slides early, slowly, and always comes back | |
+| Mousetrap | Nothing, nothing, nothing up to 7500, then all of it at once, and soon after 11,000 it is over. Light, quick to turn, and it wants to be kept screaming | |
+| Teaspoon | A gear every second. 64 kg, stops like a leaf, blows about like one | |
+| Organetto | Smooth as a sewing machine, wide as a wardrobe. Pulls hard in any gear, turns in slowly, then stays. The wide engine touches down at 40 degrees | |
 | Settee | 395 kg that vanish at walking pace. Low, long, touches down early, never gets tired | Radio: the lamp goes on and a dance band plays for ten seconds |
-| Carry-On | Everything a race bike has, only twice as heavy. Leans to 50 degrees, drinks its brakes | Handles: both pop up, a bell rings as at a gate |
+| Carry-On | Everything a race bike has, only twice as heavy. Leans to 50 degrees, drinks its brakes | |
 | Long Weekend | Straight on it is a sofa. Hairpins are booked in advance | Recline: the deckchair goes back one notch. Again: one more |
 | Kettle | No gears and no clutch. Strongest from a standstill. Steam runs short on a long hill and comes back downhill | Whistle: the kettle's, and the lid rattles |
 | Full English | Pulls from walking pace in any gear and twists the whole bike to the right as it does. Heavy, honest, scrapes its pegs at 38 degrees | Sizzle: the sausages spit, two seconds of all 200 newton metres |
 | Boil Wash | Smooth as nothing else, no engine braking, thirsty. Quick to turn, quick at everything | Spin: the drum screams up, flames from both hoses, a push |
-| *Toaster* | Nothing below 9000, then a switch. No engine braking, no forgiveness: sliding out of a bend with the throttle open throws the rider over the top | Ping: four slices fly up. A fall is a ping too |
+| *Toaster* | Nothing below 9000, then a switch. No engine braking, no forgiveness: sliding out of a bend with the throttle open throws the rider over the top | |
 | Leek | Short and quick on its feet, turns inside all the others, runs out of breath on the plain | Two for one: a few leeks fly off to each side, for the crowd |
 | Grandad | Long nose, everything takes its time, but he never gets stuck: the most pull at the lowest revs | Cap: he tips it. The peak goes up and down once |
 | Millepiedi | The serious one: the fastest of the four on the straight and over holes, will not turn round in one go | Wave: a ripple runs through the segments from front to back, a small hop with it |
@@ -243,7 +219,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 
 | | Where |
 |---|---|
-| Billycan, Elbows, Lighthouse, Conker, Mousetrap, Organetto | On the back of the saddle or on the rack behind it, squeezed if need be. The Mousetrap's trap is right behind them |
+| Billycan, Elbows, Lighthouse, Conker, Mousetrap, Organetto | On the back of the saddle or on the rack behind it, squeezed if need be |
 | Teaspoon | On the flat end of the handle. There is a small pad |
 | Settee | In the armchair, with the lamp on, legs crossed |
 | Carry-On | Astride the two suitcases, a foot on each |
@@ -251,7 +227,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 | Kettle | On the rack, with the coal and the shovel. Somebody has to feed it |
 | Full English | On a slice of black pudding, the plate as a backrest |
 | Boil Wash | On a folded towel on the box, a drain hose on either side to hold on to |
-| *Toaster* | On a slice of toast. Somebody has had a bite |
+| *Toaster* | On a small pad on the racing tail, holding on by a strap |
 
 ## How they sound
 
@@ -261,7 +237,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 | Elbows | Two, four-stroke, 360 degrees apart, so an even beat of one a turn. Soft, a little agricultural, a gear whine from the shaft |
 | Lighthouse | Two, four-stroke, V with offset crank pins, fires at 235 and 485 degrees: a loping gallop, hoarse at the top |
 | Conker | One, two-stroke: ring-a-ding at tickover with missed beats, then a clean buzz |
-| Mousetrap | One, two-stroke, huge: slow pops like a drain, then a tearing howl all at once when the pipe comes in |
+| Mousetrap | One, two-stroke, small and very quick: bubbles and misses low down, then a high tearing scream all at once when the pipe comes in |
 | Teaspoon | Two small two-strokes, 180 degrees apart, 580 bangs a second: a wasp in a tin. The note hardly changes, the gears do |
 | Organetto | Six in a row, 1-5-3-6-2-4, even every 120 degrees: silk, then a tenor. Three notes from each side |
 | Settee | Flat six, every 120 degrees, well muffled: a hum with tyre noise. Whirr of an electric motor in reverse |
@@ -280,7 +256,7 @@ With a co-driver chosen, somebody sits behind, holds on to the rider and reads t
 ## How sure
 
 - **Sure**, within about five per cent of what comparable machines had in tests and sales papers: Billycan, Elbows, Conker, Settee, the engine of the Long Weekend; power, revs, speed and number of gears of the Teaspoon; weight of the Carry-On (it is the least their rules allow).
-- **Fairly sure:** Organetto (1400 cc by wish; the big sixes of the time had 1000 to 1300 cc, and its figures carry on from there), Lighthouse, Mousetrap (sources for the power of such crossers run from 37 to 50 kW, for the clearance up to .35), weight of the Teaspoon; weight, power and speed of the four trucks, which are typical of their classes and not of one truck.
+- **Fairly sure:** Organetto (1400 cc by wish; the big sixes of the time had 1000 to 1300 cc, and its figures carry on from there), Lighthouse, Mousetrap (such crossers of 125 cc had 20 to 23 kW, those of 175 a little more), weight of the Teaspoon; weight, power and speed of the four trucks, which are typical of their classes and not of one truck.
 - **Guesses:** every torque curve away from its top (drawn through known tops in the shape such engines have); the power of the Carry-On (the teams do not tell; road engines tuned like that give 110 to 135 kW); chassis of the Long Weekend; the whole Kettle. That one is reckoned: two cylinders of 50 x 124 mm at 14 bar pull with 610 newtons from a standstill, then the small boiler runs out of steam at about 5 kW. The best real one before 1900 did about 64 km/h.
 - **Full English:** power, torque and weight as in the sales papers of such a triple. **Boil Wash:** power and revs are those of a much later racer with this kind of engine; the machines of 1990 had about a fifth less. Its weight is fairly sure, its `drag` a guess, so the 300 is a sum and not a record. **Toaster:** weight, power and revs are fairly sure for the late 1990s, the curve below 9000 is a guess, and the speed is a sum again; the real ones did a little over 300.
 - **Reckoned, not measured:** all `drag`, inertias, springs and dampers, and `front` and `cg` with a rider. They are a place to start driving from.
@@ -297,5 +273,6 @@ Up to about 1 MB where one can see it, and less where not. The two solo bikes in
 ## Tried and left out
 
 - The Daft as a loaf-shaped delivery van and as a block of flats with balconies: `daft_sketch.py`, pictures in `shots/bikes/daft-loaf`, `daft-flats`, `daft-luton`. The flats are the funnier outline, but nobody would believe a road under them, and one could not see that it was built for sofas.
-- The Boil Wash was to be called "Spin Cycle", but a firm that makes stands for motorbikes has that name, and then "Quick Wash", which is a real cleaning spray for them. The Full English first had a toast rack behind the saddle; toast belongs to the Toaster now. The toaster itself first sat on the tail, where the co-driver has to sit.
+- The Boil Wash was to be called "Spin Cycle", but a firm that makes stands for motorbikes has that name, and then "Quick Wash", which is a real cleaning spray for them.
+- The first clay of the bikes for the garage wore its jokes on the outside: a wire handle on the can, holes in the wedge, a spiky shell, wheels on the suitcases. They are gone. A motorcycle one buys has to look as if one could ride it home.
 - On paper only: a folding pocket bike ("Fits in the boot. Your knees do not."), a farm bike with two driven balloon tyres that floats, and a road bike with a helicopter's turbine, the Hairdryer.

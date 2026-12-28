@@ -3,28 +3,28 @@
  * longer or shorter every car needs there, as it is and as a real one, for the cars' own medals: into src/shared/carpace.ts.
  * Of the circuits only the times for a whole race are kept: they say how quick somebody is (src/game/field.ts), and nobody has to wait for them.
  *   bun tools/medals.ts --circuits                    only those
- *   bun tools/medals.ts --bikes                       only how long the motorbikes from the shed need, for their own medals
+ *   bun tools/medals.ts --bikes                       only how long the motorbikes need, for their own medals
  *   bun tools/medals.ts [--check] [--jobs 5]        after any change to roads, ground or driving; test/sim/fixed-stages.test.ts notices when it was forgotten
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { CARS, CAR_SPEC, RALLY_CARS, type CarId } from '../src/contracts.ts';
 import { MEDALS } from '../src/game/medals.ts';
 import { CAR_PACE } from '../src/shared/carpace.ts';
-import { MOTORBIKES } from '../src/shared/shed.ts';
+import { MOTORBIKES, motorbike } from '../src/shared/shed.ts';
 import { medalTimes, platinumTime } from '../src/game/rules.ts';
 import { bikeTime, referenceTime } from '../src/sim/index.ts';
 import { TEAM, tuningFor } from '../src/sim/tuning.ts';
 import { createGround, generateStage, stageById, MEASURED, TRACKS } from '../src/stage/index.ts';
 const bikes = process.argv.includes('--bikes'), WHO: readonly CarId[] = bikes ? MOTORBIKES : [...CARS, ...MOTORBIKES];
-/** What the horn is worth: the bot never touches it. Measured on Glen Corrie 1 and Terra Rossa 1 with a driver who uses it on every straight */
-const HORN: Partial<Record<CarId, number>> = { puddle: .97, margherita: .9, sidekick: .9, billycan: .96, conker: .945, mousetrap: .95 };
+/** What the horn is worth on a machine from the shed: the bot never touches it. Measured on Glen Corrie 1 and Terra Rossa 1 with a driver who uses it on every straight */
+const HORN: Partial<Record<CarId, number>> = { puddle: .97, margherita: .9, sidekick: .9 };
 const one = process.argv.indexOf('--one'), jobs = process.argv.indexOf('--jobs');
 if (one > 0) {
   const stage = await generateStage(stageById(process.argv[one + 1])!), ground = createGround(stage), [careful, good, great] = [0.35, 0.75, 1].map(skill => referenceTime(stage, ground, skill)), m = medalTimes(stage.road.length, careful, good, great);
   const track = [m.gold, m.silver, m.bronze].map(t => Math.round(t * 100) / 100); if (stage.road.lap) { console.log(JSON.stringify([track])); process.exit(); }
   // a car's gold, by the same rule, against that of the stage
   // The bot never quite believes what fans and wind do for a car, and people do: whoever drove them first was a tenth quicker (Col des Aigles 1 in the Midge 1:24.6 against 1:34, the island in the Gale 7:33 against 8:38)
-  const best = (real: boolean) => WHO.map(id => (HORN[id] ? bikeTime(stage, ground, id, tuningFor(id, TEAM, real)) : referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, real))) * (CAR_SPEC[id].fan ? 0.9 : HORN[id] ?? 1)), own = (times: number[]) => times.map(t => Math.round((medalTimes(stage.road.length, careful, good, t).gold / track[0]! - 1) * 1000)), off = best(false), on = best(true);
+  const best = (real: boolean) => WHO.map(id => (motorbike(id) ? bikeTime(stage, ground, id, tuningFor(id, TEAM, real)) : referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, real))) * (CAR_SPEC[id].fan ? 0.9 : HORN[id] ?? 1)), own = (times: number[]) => times.map(t => Math.round((medalTimes(stage.road.length, careful, good, t).gold / track[0]! - 1) * 1000)), off = best(false), on = best(true);
   console.log(JSON.stringify([track, own(off), own(on), [Math.round(platinumTime(m.gold, bikes ? m.gold : Math.min(...RALLY_CARS.map(id => on[CARS.indexOf(id)]!))) /* nobody else could win it if the fans counted */ * 100) / 100]]));
 } else {
   const laps = process.argv.includes('--circuits'), todo = [...(laps ? [] : MEASURED), ...(bikes ? [] : TRACKS)].map(s => s.id), out = new Map<string, number[][]>();

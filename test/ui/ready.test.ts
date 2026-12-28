@@ -4,7 +4,7 @@ import { Career } from '../../src/game/career.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { Records } from '../../src/game/records.ts';
 import { LEVELS } from '../../src/shared/career.ts';
-import { CAR_SPEC, type CarId } from '../../src/contracts.ts';
+import { BIKES, CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { STAGES } from '../../src/stage/stages.ts';
 import { createUI } from '../../src/ui/index.ts';
 import type { GameUI, NavInput, ResultsData, UIHost } from '../../src/ui/types.ts';
@@ -59,7 +59,8 @@ test('the career: a test starts at once, every road of a rally comes by this pag
 const row = (g: ReturnType<typeof game>) => { const seen: string[] = []; for (let i = 0; i < 40 && !seen.includes(g.settings.car); i++) { seen.push(g.settings.car); g.press('right'); } return seen as CarId[]; };
 test('the garage asks what for, and never offers a car that may not go there', () => {
   const g = game(); g.ui.go('garage'); const rally = row(g); expect(rally).toContain('vesper'); expect(rally.length).toBeGreaterThan(5); expect(rally.filter(id => CAR_SPEC[id].cross)).toEqual([]);
-  g.press('up', 'right'); expect(g.settings.car).toBe('biscuit'); g.press('down'); const cross = row(g); expect(cross.filter(id => !CAR_SPEC[id].cross)).toEqual([]);
+  g.press('up', 'right'); expect(g.settings.car).toBe('biscuit'); g.press('down'); const cross = row(g); expect(cross.filter(id => !CAR_SPEC[id].cross && !CAR_SPEC[id].bike)).toEqual([]);
+  expect([rally, cross].map(ids => ids.filter(id => CAR_SPEC[id].bike).sort())).toEqual([[...BIKES].sort(), [...BIKES].sort()]);
   g.press('up', 'left'); expect(CAR_SPEC[g.settings.car].cross).toBeFalsy();
 });
 test('each kind of race finds the car again that was taken for it, also after the page was closed', () => {

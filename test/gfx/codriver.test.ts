@@ -4,8 +4,9 @@ import { ALL_CARS, CAR_SPEC, type CarId } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Car } from '../../src/gfx/car.ts';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
+import { special } from '../../src/shared/shed.ts';
 
-const WITH_SEATS = ALL_CARS.filter(id => !CAR_SPEC[id].shed), LEVELS = ['car', 'car_lod1', 'car_lod2'] as const, files = new Map<string, Promise<Node[]>>();
+const WITH_SEATS = ALL_CARS.filter(id => !special(id)), LEVELS = ['car', 'car_lod1', 'car_lod2'] as const, files = new Map<string, Promise<Node[]>>();
 const nodesOf = (id: CarId, level: typeof LEVELS[number] = 'car') => { const f = `assets/car/${CAR_SPEC[id].like ?? id}/${level}.glb`; if (!files.has(f)) files.set(f, Bun.file(f).arrayBuffer().then(b => parseGLB(b).map(n => ({ ...n, name: n.name.replace(/\.\d+$/, '') })))); return files.get(f)!; };
 const get = (nodes: Node[], name: string) => nodes.find(n => n.name === name && n.parts.length);
 /** where a part of somebody is, in the car: the middle of the box round it. x right, y up, z back */

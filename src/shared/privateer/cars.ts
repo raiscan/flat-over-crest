@@ -4,7 +4,7 @@ import type { SystemId } from './tech.ts';
 
 /** Both sides of the club use this garage. The ordinary game keeps separate lists for its cups. */
 export type PrivateCar = RallyCar | CrossCar | (typeof DEALER_ONLY)[number];
-export const PRIVATE_CARS = ALL_CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].shed && !isTruck(id));
+export const PRIVATE_CARS = ALL_CARS.filter((id): id is PrivateCar => !CAR_SPEC[id].fan && !CAR_SPEC[id].shed && !CAR_SPEC[id].bike && !isTruck(id));
 
 const FLOOR = ['Flat floor', 'Sheet metal from nose to tail, and the air under it pulls the car down. Nobody will ever see it.'] as const;
 /** ice-cream vans are this from the waist down */

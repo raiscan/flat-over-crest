@@ -1,5 +1,5 @@
 /** What driving brings: coins for every run, a cup for every place, a car with every cup, and what the coins buy. Who has what is kept by src/game/purse.ts. */
-import { CARS, CAR_SPEC, FIRST, HORN_KINDS, HOUSE_CARS, METAL_PAINT, isTruck, OPEN, WRAPS, type CarId, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
+import { BIKES, CARS, CAR_SPEC, FIRST, HORN_KINDS, HOUSE_CARS, METAL_PAINT, OPEN, WRAPS, isTruck, type CarId, type GarageBike, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
 import type { Medal } from '../ui/types.ts';
 import { CAR_PACE } from './carpace.ts';
 
@@ -51,23 +51,26 @@ export const WON: ReadonlySet<string> = new Set<Thing>(HOUSE_CARS.filter(never).
 export const secrets = (stages: readonly { id: string }[], real: (stage: string) => { platinum?: number; fair?: boolean } | null): CarId[] => { const lap = real('island-1'); return [...(lap?.platinum && lap.fair !== false ? ['midge' as const] : []), ...(stages.every(s => real(s.id)?.platinum) ? ['peregrine' as const] : [])]; };
 /** what such a prize is called where it is handed out */
 export const SECRET = 'A secret prize', CROSS = 'Rallycross';
+/** A motorbike costs what it can do, as a car does. The Conker is everybody's: the slowest, the most forgiving, the first bike for anybody */
+const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15 };
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
   ['car:bogey', 20], ['car:citizen', 20], ['car:errand', 20], ['car:dripper', 20], ['car:teatime', 20], ['car:twostep', 20], ...Object.values(CIRCUIT_PRIZE).map(car => [`car:${car}`, 20] as const),
+  ...BIKES.flatMap(id => (BIKE_PRICE[id] ? [[`car:${id}`, BIKE_PRICE[id]] as const] : [])),
   ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
   ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
-  ...CARS.filter(car => !never(car)).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
+  ...[...CARS.filter(car => !never(car)), ...BIKES].flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
 ]);
 
 /** Shown in the garage with a padlock and a price: a car that no cup and no circuit gives away. One that comes with a cup stays out of sight until it is won */
 export const sold = (car: CarId): boolean => PRICE.has(`car:${car}`) && !cupOf(car) && !Object.values(CIRCUIT_PRIZE).includes(car);
 /** how much longer a car needs than the first one, on average over all measured roads, as it is and as a real one: 1 is the same, less is quicker */
 export const slowness = (car: CarId): number => { const all = (['off', 'on'] as const).flatMap(set => { const first = CAR_PACE[set].vesper!; return (CAR_PACE[set][car] ?? first).map((t, i) => (1000 + t) / (1000 + first[i]!)); }); return all.reduce((a, b) => a + b, 0) / all.length; };
-/** The garage from left to right: what everybody has, what can be bought, what comes with a cup, what can only be won, and at the far end the golden ones. In each of these the slowest first */
-const shelf = (car: CarId): number => (CAR_SPEC[car].paint !== 'colours' ? 4 : WON.has(`car:${car}`) ? 3 : sold(car) ? 1 : PRICE.has(`car:${car}`) ? 2 : 0);
-export const ROW: readonly CarId[] = [...CARS].sort((a, b) => shelf(a) - shelf(b) || slowness(b) - slowness(a));
+/** The garage from left to right: what everybody has, what can be bought, the motorbikes, what comes with a cup, what can only be won, and at the far end the golden ones. In each of these the slowest first */
+const shelf = (car: CarId): number => (CAR_SPEC[car].bike ? 1.5 : CAR_SPEC[car].paint !== 'colours' ? 4 : WON.has(`car:${car}`) ? 3 : sold(car) ? 1 : PRICE.has(`car:${car}`) ? 2 : 0);
+export const ROW: readonly CarId[] = [...CARS, ...BIKES].sort((a, b) => shelf(a) - shelf(b) || slowness(b) - slowness(a));
 
 /** what one run has brought, for the page after it */
 export interface Reward {
