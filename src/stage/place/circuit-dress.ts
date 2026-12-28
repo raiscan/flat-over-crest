@@ -57,7 +57,9 @@ export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, s
   };
   for (const dir of [1, -1] as const) {
     const side = cross && dir < 0 ? cross.back as 1 | -1 : first, s = nose(dir, side), far = s - dir * SLANT;
-    row(point(s - dir * 0.6, side * (half(s, side) + 1.6)), point(far, side * (apart(far) + (lane + 0.9) * lean(far))), s, side * dir as 1 | -1);
+    let end = point(far, side * (apart(far) + (lane + 0.9) * lean(far))); if (cross) { // one with bends of its own leaves more steeply: its outer edge is where the lane itself says
+      const m = at(far, 0); let q = 0, near = 1e9; for (let i = dir > 0 ? 0 : cross.q; i <= (dir > 0 ? cross.q : aside.count - 1); i++) { const d = (aside.x[i]! - m.x) ** 2 + (aside.z[i]! - m.z) ** 2; if (d < near) { near = d; q = i; } } const o = side * (lane + 1.3), psi = aside.psi[q]!; end = [aside.x[q]! + dcos(psi) * o, aside.z[q]! - dsin(psi) * o]; }
+    row(point(s - dir * 0.6, side * (half(s, side) + 1.6)), end, s, side * dir as 1 | -1);
   }
 
   // ---- where it crosses the road: boards and a painted band before it on both, and low corners of tyres that say who goes where. From there on nothing stands higher than a tyre
