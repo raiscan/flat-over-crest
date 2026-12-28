@@ -55,6 +55,11 @@ test('colours may lose a little beside their grain, and what is transparent does
   const blue = was.map((x, i) => i % 4 === 2 ? x + 5 : x), bright = was.map((x, i) => i % 4 === 3 ? x : x + 5); expect(alike(was, blue, W)).toBe(true); expect(alike(was, blue, W, 1.4)).toBe(false); expect(alike(was, bright, W, 1.4)).toBe(true); expect(alike(was, off(6), W, 1.4)).toBe(true); expect(alike(clear, blue, W, 1.4)).toBe(true);
 });
 
+test('on even grey a spot of colour shows sooner than on a picture that is colourful itself', () => {
+  const W = 128, paint = (blue: (tx: number, ty: number) => number) => Uint8Array.from({ length: W * W * 4 }, (_, i) => { const x = (i >> 2) % W, y = (i >> 2) / W | 0; return i % 4 === 3 ? 255 : 120 + (x * 7 + y * 13) % 17 + (i % 4 === 2 ? blue(x >> 5, y >> 5) : 0); });
+  const spot = (tx: number, ty: number) => (tx + ty) % 2 * 3; expect(alike(paint(() => 0), paint(spot), W)).toBe(true); expect(alike(paint(() => 0), paint(spot), W, 1.4)).toBe(false); expect(alike(paint(tx => tx * 12), paint((tx, ty) => tx * 12 + spot(tx, ty)), W, 1.4)).toBe(true);
+});
+
 test('only pictures of numbers are laid out, and a ground takes its second one along; a WebP stays as it is, it may have more in it than bumps', () => {
   const s = sheets(['ground/mud_col.webp', 'ground/mud_nrh.jpg', 'ground/mud_ra.jpg', 'plants/tex/oak_nrm.jpg', 'plants/tex/oak_mat.jpg', 'car/x/tex/dash_col.webp', 'car/x/tex/paint_nrm.webp', 'sky/noon_base.jpg']);
   expect(s.map(q => q.files)).toEqual([['ground/mud_nrh.jpg', 'ground/mud_ra.jpg'], ['plants/tex/oak_nrm.jpg'], ['plants/tex/oak_mat.jpg']]);

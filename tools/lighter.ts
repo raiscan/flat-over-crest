@@ -68,18 +68,24 @@ export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [num
 }
 /**
  * The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go.
- * `tint` = how many shades the colour of small squares may stray, brightness apart: on grey tar a greenish spot shows sooner than a missing grain.
+ * `tint` = how many shades the colour of small squares may stray, brightness apart: on grey tar a greenish spot shows sooner than a missing grain. And the greyer and more even the whole, the sooner: larger squares
+ * may stray by half of what the picture's own colour varies between them.
  */
 export function alike(was: Uint8Array, is: Uint8Array, W: number, tint = Infinity): boolean {
   const light = (p: Uint8Array, i: number) => p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11, row = W * 4; let off = 0, grain = 0, n = 0;
   for (let y = row; y < was.length - row; y += row * 2) for (let i = y, end = y + row - 8; i < end; i += 8) { if (was[i + 3] < 8) continue; const a = light(was, i); n++; off += (a - light(is, i)) ** 2; grain += ((a - light(was, i + 4)) ** 2 + (a - light(was, i + row)) ** 2) / 2; }
   if (n && Math.sqrt(off / n) > 0.3 * Math.max(3, Math.sqrt(grain / n))) return false; if (tint === Infinity) return true;
-  const S = 8, H = was.length / row; let stray = 0, squares = 0;
+  const [near] = stray(was, is, W, 8), [far, own] = stray(was, is, W, 32); return near <= tint && far <= Math.max(0.2, own / 2);
+}
+/** how far the colour of squares of `S` points strays, and how much it varies from one of them to the next in the picture itself: shades, brightness apart, root mean square */
+function stray(was: Uint8Array, is: Uint8Array, W: number, S: number): [number, number] {
+  const row = W * 4, H = was.length / row; let n = 0, off = 0, u = 0, v = 0, own = 0;
   for (let ty = 0; ty + S <= H; ty += S) for (let tx = 0; tx + S <= W; tx += S) {
-    let r = 0, g = 0, b = 0, m = 0; for (let y = ty; y < ty + S; y++) for (let i = y * row + tx * 4, end = i + S * 4; i < end; i += 4) { if (was[i + 3] < 8) continue; m++; r += is[i] - was[i]; g += is[i + 1] - was[i + 1]; b += is[i + 2] - was[i + 2]; }
-    if (!m) continue; const l = r * 0.3 + g * 0.59 + b * 0.11; squares++; stray += (((b - l) * 0.56) ** 2 + ((r - l) * 0.71) ** 2) / m ** 2;
+    let r = 0, g = 0, b = 0, R = 0, G = 0, B = 0, m = 0;
+    for (let y = ty; y < ty + S; y++) for (let i = y * row + tx * 4, end = i + S * 4; i < end; i += 4) { if (was[i + 3] < 8) continue; m++; R += was[i]; G += was[i + 1]; B += was[i + 2]; r += is[i] - was[i]; g += is[i + 1] - was[i + 1]; b += is[i + 2] - was[i + 2]; }
+    if (!m) continue; const l = r * 0.3 + g * 0.59 + b * 0.11, L = R * 0.3 + G * 0.59 + B * 0.11, U = (B - L) * 0.56 / m, V = (R - L) * 0.71 / m; n++; off += (((b - l) * 0.56) ** 2 + ((r - l) * 0.71) ** 2) / m ** 2; u += U; v += V; own += U * U + V * V;
   }
-  return !squares || Math.sqrt(stray / squares) <= tint;
+  return n ? [Math.sqrt(off / n), Math.sqrt(Math.max(0, own / n - (u / n) ** 2 - (v / n) ** 2))] : [0, 0];
 }
 /** is more than a tenth of what one sees only partly there (red, green, blue, opacity)? With fewer steps worn paint would look like a map with contour lines */
 export function fades(p: Uint8Array): boolean { let some = 0, part = 0; for (let i = 3; i < p.length; i += 4) if (p[i]) { some++; if (p[i] > 11 && p[i] < 244) part++; } return part > some / 10; }
