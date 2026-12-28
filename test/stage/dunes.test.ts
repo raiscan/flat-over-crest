@@ -7,7 +7,7 @@ import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { MEASURED, STAGES, TRACKS, createGround, generateStage, randomStage, stageById } from '../../src/stage/index.ts';
 import { makePlan } from '../../src/stage/plan.ts';
 import { checkNotes, checkRoad, checkSizes, checkTiles } from './checks.ts';
-import { level } from './desert.ts';
+import { level, smooth } from './desert.ts';
 
 /** First Dunes (docs/DUST-RUN.md): six kilometres of open desert, a faint track, a band to roam in, two forks */
 const spec = stageById('dunes-1')!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, other = stage.joker!, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
@@ -38,7 +38,7 @@ test('the track itself leaves the ground at least twice: straight on, one sees w
     for (let q = 12; q <= h.far + 40; q += 4) for (let m = 4; m < q; m += 4) expect(road.y[i + m]!).toBeLessThan(y + (road.y[i + q]! + 0.1 - y) * m / q); // from the edge the eye meets the track there and nothing before it
   }
 });
-level(stage, ground);
+level(stage, ground); smooth(stage, ground);
 test('the ground knows every place in the band, far beyond where a road ends', () => {
   let seen = 0; for (let s = 0; s < road.length; s += 23) for (let d = -91; d <= 91; d += 7) // beyond that the car itself keeps the count
   {
