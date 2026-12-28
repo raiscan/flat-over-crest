@@ -26,16 +26,16 @@ interface Dune { n: number; x: number; skew: number; bow: number; low: number; h
 const dune = (n: number, x: number, low: number, high: number, up: number, down: number, skew = 0, bow = 0, from = 14, to = 52): Dune => ({ n, x, low, high, up, down, skew, bow, from, to });
 const DUNES: Dune[] = [
   dune(-775, 50, 1.2, 4.0, 95, 58, 0.16, 10), dune(-668, 16, 0.9, 1.5, 60, 48, 0.55), dune(-470, -52, 1.4, 5.2, 110, 60, -0.18, 12), dune(-300, 10, 1.0, 0.7, 60, 46, 0.25),
-  dune(-120, 97, 1.5, 2.6, 100, 60, 0.1, 2), dune(60, 40, 0.8, 1.2, 62, 46, -0.2), dune(305, -52, 1.4, 5.0, 105, 58, -0.15, 10), dune(450, -11, 0.9, 1.6, 60, 46, -0.52), dune(615, 50, 1.6, 6.2, 125, 66, 0.14, 12), dune(850, 12, 2.2, 2.8, 90, 60, 0.24),
+  dune(-120, 97, 1.5, 2.6, 100, 60, 0.1, 2), dune(60, 40, 0.5, 0.6, 62, 46, -0.2), dune(305, -52, 1.4, 5.0, 105, 58, -0.15, 10), dune(450, -11, 0.9, 1.6, 60, 46, -0.52), dune(615, 50, 1.6, 6.2, 125, 66, 0.14, 12), dune(850, 12, 2.2, 2.8, 90, 60, 0.24),
 ];
 /** where the track goes over the edge of a dune and everybody flies: n, how hard. Each on the straight between two bends, or on the last one, and behind it one sees where one comes down */
 const JUMPS: [n: number, size: number][] = [[-668, 1.25], [450, 1.25], [853, 1.5]];
 /** soft sand: x, n, half its length along the way, half its width */
 const SOFT: [x: number, n: number, long: number, wide: number][] = [
-  [-16, -706, 34, 20], [36, -556, 32, 13], [4, -392, 34, 15], [-46, -290, 58, 10], [-31, -110, 58, 10], [-46, 72, 58, 10], [32, 225, 32, 15], [4, 392, 38, 23], [2, 714, 42, 27], [-30, 838, 38, 15], [44, 905, 30, 13],
+  [-16, -706, 34, 20], [36, -556, 32, 13], [4, -392, 34, 15], [-46, -290, 58, 10], [-31.5, -112, 70, 12], [-47, 66, 80, 13], [32, 225, 32, 15], [4, 392, 38, 23], [2, 714, 42, 27], [-30, 838, 38, 15], [44, 905, 30, 13],
 ];
 /** stones: x, n, how many, how far apart they lie. Never close behind a crest, where somebody comes down: they lie on the side from which one comes, and are seen from afar */
-const STONES: [x: number, n: number, many: number, spread: number][] = [[20, -553, 6, 10], [38, -512, 5, 9], [-44, 520, 5, 9], [36, 532, 6, 11], [-34, 566, 5, 8], [30, 806, 6, 10], [-28, -152, 3, 2.5], [-49, 78, 3, 2.5]];
+const STONES: [x: number, n: number, many: number, spread: number][] = [[20, -553, 6, 10], [38, -512, 5, 9], [-44, 520, 5, 9], [36, 532, 6, 11], [-34, 566, 5, 8], [30, 806, 6, 10], [-28, -152, 3, 2.5], [-46, 58, 5, 3.2]];
 /** tufts of hard grass, each on a little heap of sand: x, n, radius of the field */
 const GRASS: [x: number, n: number, r: number][] = [[48, -640, 24], [-78, -330, 20], [66, 90, 28], [36, 440, 22], [-52, 700, 30], [30, 800, 22], [70, -930, 30], [-50, -900, 26], [-60, 930, 30]];
 /** the hill between the two ways of the fork: x, n, half its length, half its width, how high */
@@ -43,7 +43,7 @@ const ISLE = [30, -90, 130, 29, 10] as const;
 /** where the two divide and come together again, n: inside the bends before and behind it, where the track points nearly north. So the rough way goes straight on, and the smooth one round the hill */
 const PARTED = [-438, 262] as const;
 /** the rough way winds round three drifts of soft sand: whoever goes straight on is stuck in each of them. x, z, radius */
-const SLALOM: Point[] = [[-29, 290, 900], [-47, 110, 900], [-29, -70, 900]];
+const SLALOM: Point[] = [[-28, 290, 800], [-51, 110, 600], [-28, -70, 800]];
 /** the old lorry: x, n, which way it looks */
 const LORRY = [-14, 512, 0.5] as const;
 /** tall rocks, far ahead, to aim for: the Thumb with its shoulder, and two smaller ones. x, n, how high, which way they look */

@@ -83,13 +83,13 @@ test('one fork of half a kilometre and more, both ways lead home, nobody is fetc
 test('the rough way is worth it for somebody who knows how it winds, and costs something if they go straight on into the sand', () => {
   const first = forked[0]!, last = forked.at(-1)!, a = first + 75, b = last - 75, mix = (r: Float32Array, i: number) => i < a || i > b ? r[i]! : r[a]! + (r[b]! - r[a]!) * (i - a) / (b - a);
   const through = (how: 'smooth' | 'winding' | 'straight') => {
-    const v = createVehicle(stage, ground), c = v.state, bot = createBot(stage, 1); v.place(0); let t = 0, from = 0;
+    const v = createVehicle(stage, ground), c = v.state, bot = createBot(stage, 1); v.setAids(LEVELS.light); v.place(0); let t = 0, from = 0; // who knows how, has little help
     while (c.s < last + road.s0 + 40 && t < 90) { const i = Math.round(c.s - road.s0); let k = bot.control(c, 1 / 120);
       if (how !== 'smooth' && i > first - 30) { const [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), j = Math.min(road.count - 1, i + Math.round(6 + c.speed * 0.6)), [X, Z] = how === 'winding' ? [other.x[j]!, other.z[j]!] : [mix(other.x, j), mix(other.z, j)], want = Math.atan2(-(X - c.pos[0]), -(Z - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12; k = { ...k, steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: 1, brake: 0 }; }
       v.step(1 / 120, k, []); t += 1 / 120; if (!from && i > first - 40) from = t; expect(c.upsideDown).toBe(false); }
     return t - from;
   }, smooth = through('smooth'), winding = through('winding'), straight = through('straight');
-  console.log(`through the fork: smooth ${smooth.toFixed(1)} s, rough ${winding.toFixed(1)} s, rough and straight on ${straight.toFixed(1)} s`); expect(smooth - winding).toBeGreaterThan(1); expect(smooth - winding).toBeLessThan(2.5); expect(straight).toBeGreaterThan(smooth);
+  console.log(`through the fork: smooth ${smooth.toFixed(1)} s, rough ${winding.toFixed(1)} s, rough and straight on ${straight.toFixed(1)} s`); expect(smooth - winding).toBeGreaterThan(1.3); expect(smooth - winding).toBeLessThan(2.6); expect(straight).toBeGreaterThan(smooth);
 });
 test('over the dunes beside the track the help never brakes for a bend that nobody takes', () => {
   // a good line, x and n, with the foot down from start to finish
