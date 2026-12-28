@@ -60,7 +60,7 @@ test('the heat calls itself qualifying over one lap, on the way in and on its pa
   load.begin(spec); expect(told(load)).not.toContain('Qualifying'); expect(load.says()[0]).toContain('the long way round');
   const page = new ResultsScreen(ctx, { next() {}, final() { started.push('final'); }, season() {}, replay() {}, retry() {}, quit() {} }), table = ['Dusty Road', 'You', 'Mudwina', 'Sid Ways', 'Hans Brake'].map((name, i) => ({ name, time: 60 + i, you: name === 'You' }));
   const run: ResultsData = { spec, time: 61, penalty: 0, medal: null, medals: { gold: 220, silver: 240, bronze: 260 }, splits: [{ time: 61, delta: NaN }], against: 'none', previousBest: null, record: false, topSpeed: 30, longestJump: 0, next: null, reward: null, standing: { heat: true, place: 2, table } };
-  page.show(run); for (const words of ['Rallycross  \u00b7  Qualifying: one lap', '2nd', 'That is your place on the grid', 'To the final', 'Qualify again']) expect(told(page)).toContain(words); expect(told(page)).not.toMatch(/heat|joker|Lap 1/i);
+  page.show(run); for (const words of ['Rallycross  \u00b7  Qualifying: one lap', '2nd', 'That is your place on the grid', 'To the final', 'Qualify again']) expect(told(page)).toContain(words); expect(told(page)).not.toMatch(/heat|joker|Lap 1|The race/i); expect(told(page)).toContain('The grid'); expect((page.el as unknown as El).querySelectorAll('.foc-medal')).toHaveLength(0); // no medal is won here
   page.show({ ...run, medal: 'silver', standing: { heat: false, place: 2, table } }); expect(told(page)).toContain('Final'); expect(told(page)).not.toContain('Qualify'); expect(told(page)).not.toContain('place on the grid');
 });
 

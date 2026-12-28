@@ -251,8 +251,8 @@ export class ResultsScreen implements Screen {
     if (d.bike) splits.append(...bikeRows(d.bike));
 
     const targets = h('div', 'rise'), { standing } = d; targets.style.setProperty('--i', '8');
-    targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? 'The race' : 'Times to beat')));
-    if (standing) for (const [i, r] of standing.table.entries()) targets.appendChild(h('div', 'foc-trow' + (r.you ? ' me' : ''), i < 3 ? medalDisc((['gold', 'silver', 'bronze'] as const)[i]!) as unknown as Node : null, h('span', 'k', `${placeWord(i + 1)}  ${r.name}`), h('span', 't', stageTime(r.time))));
+    targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? standing.heat ? 'The grid' : 'The race' : 'Times to beat')));
+    if (standing) for (const [i, r] of standing.table.entries()) targets.appendChild(h('div', 'foc-trow' + (r.you ? ' me' : ''), i < 3 && !standing.heat ? medalDisc((['gold', 'silver', 'bronze'] as const)[i]!) as unknown as Node : null, h('span', 'k', `${placeWord(i + 1)}  ${r.name}`), h('span', 't', stageTime(r.time))));
     const rows: { k: string; t: number; medal: Shown | null; me?: boolean }[] = [
       { k: 'Platinum', t: platinum?.time ?? 0, medal: 'platinum' },
       { k: 'Gold', t: d.medals.gold, medal: 'gold' }, { k: 'Silver', t: d.medals.silver, medal: 'silver' }, { k: 'Bronze', t: d.medals.bronze, medal: 'bronze' },

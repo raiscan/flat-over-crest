@@ -25,7 +25,7 @@ from mesh import Mesh, rgb, save_glb
 spec = importlib.util.spec_from_file_location('outback', ROOT / 'art/place_outback/props.py'); outback = importlib.util.module_from_spec(spec); spec.loader.exec_module(outback)
 drawn = outback.drawn
 
-VIOLET, DEEP, WHITE, BLACK, STEEL, RED = '7a35d8', '35146b', 'f4f1ea', '1b1a1c', 'a4a6a2', 'dc2418'
+VIOLET, DEEP, WHITE, BLACK, STEEL, RED = '7a35d8', '35146b', 'f4f1ea', '1b1a1c', 'a4a6a2', 'bf1510'
 # broad letters in a field of 5 by 7, drawn as outlines; a hole is painted over in the colour of the board
 LETTER = {'J': ([[(2.9, 7), (5, 7), (5, 2), (3.9, 0), (1.1, 0), (0, 1.5), (0, 2.7), (2, 2.7), (2, 1.9), (2.9, 1.9)]], []), 'O': ([[(1.1, 0), (3.9, 0), (5, 1.3), (5, 5.7), (3.9, 7), (1.1, 7), (0, 5.7), (0, 1.3)]], [[(2, 1.8), (3, 1.8), (3, 5.2), (2, 5.2)]]),
           'K': ([[(0, 0), (2, 0), (2, 7), (0, 7)], [(2, 2.6), (3.1, 0), (5.3, 0), (3.3, 3.9), (5.2, 7), (3.1, 7), (2, 5)]], []), 'E': ([[(0, 0), (4.8, 0), (4.8, 1.8), (2, 1.8), (2, 2.7), (4.3, 2.7), (4.3, 4.4), (2, 4.4), (2, 5.2), (4.8, 5.2), (4.8, 7), (0, 7)]], []),
