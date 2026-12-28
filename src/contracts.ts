@@ -462,7 +462,7 @@ export const DEALER_ONLY = [
 export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'mousetrap', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
-export const TRUCKS = ['daft', 'leek'] as const;
+export const TRUCKS = ['daft', 'leek', 'grandad'] as const;
 export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
@@ -587,6 +587,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   // a truck
   daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.14, eye: [0.52, 2.77, -2.04], gaze: 2, lid: [2.32, 3.2], behind: [11.6, 7.3], pipes: [[-1.41, 5.12, 0.24], [1.41, 5.12, 0.24]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2400, soon: true, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
   leek: { maker: 'Kitami', name: 'Leek', line: 'Straight from the field. Then across the next one.', wheelbase: 3.4, track: 1.86, radius: 0.6, tyre: 0.18, size: [2.12, 2.97, 5.5], top: 3.27, eye: [0.47, 2.44, -1.5], gaze: 2, lid: [2.12, 2.7], behind: [8.8, 5.1], pipes: [[1.1, 0.9, -0.06]], soot: true, lamps: 1.7, paint: 'colours', limit: 2800, soon: true, works: { primary: '#2f6b3c', secondary: '#f1efe2', accent: '#a3c65c' } },
+  grandad: { maker: 'Wade', name: 'Grandad', line: 'Older than the road. He knows a short cut.', wheelbase: 4, track: 1.88, radius: 0.6, tyre: 0.18, size: [2.24, 2.98, 6.4], top: 3.17, eye: [0.46, 2.45, -0.3], gaze: 2, lid: [2.3, 1.3], behind: [9.6, 5.2], pipes: [[1.02, 0.54, 1.3]], soot: true, lamps: 1.7, paint: 'colours', limit: 2400, soon: true, works: { primary: '#7a2724', secondary: '#e2d5b2', accent: '#3a1d1b' } },
   // out of the shed
   runnerbean: { maker: 'Tuppence', name: 'Runner Bean', line: 'The comfortable seat is on the roof. String holds it down.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.35, 3.06], top: 2.69, eye: [.055, 2.49, .29], gaze: 6.8, pipes: [[-0.16, 0.205, 1.565]], paint: 'colours', limit: 6300, works: { primary: '#adbd46', secondary: '#1c1d1b', accent: '#d9c9a0' }, shed: true },
   royal: { maker: 'Dependable', name: 'Royal', line: 'Three wheels. In a corner it saves one for later.', wheelbase: 1.93, track: 1.22, radius: 0.285, tyre: 0.075, size: [1.47, 1.48, 3.43], top: 1.92, eye: [.3, 1.073, .197], gaze: 2.44, pipes: [[-.4, .2, 1.869]], paint: 'colours', limit: 5400, works: { primary: '#a3c8d6', secondary: '#f0ead8', accent: '#39474f' }, shed: true },

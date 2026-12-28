@@ -1224,6 +1224,24 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 3.1, lock: .66 },
     driver: { minPace: .34, paceRange: .36, sprint: 26 },
   },
+  // An old truck with a newer engine: never in a hurry, and it pulls hardest where others stall
+  grandad: {
+    chassis: {
+      mass: 7600, front: .48, cg: .78, belly: .46, yawInertia: 30558, pitchInertia: 32458, rollInertia: 8360,
+      spring: 181000, compression: 12000, rebound: 17600, antiRollFront: -32000, antiRollRear: -32000, droop: .112, bump: .168,
+      bumpRate: 1700000, highSpeed: 2, fastCompression: 84000, peakLoad: 400000, drag: 2.8, downforce: 0,
+    },
+    drive: {
+      idle: 600, launch: 1000, resume: 2320, shiftUp: 2250, shiftDown: 1180, shiftTime: .36,
+      speeds: [12, 20, 33, 51, 76, 106, 143],
+      torque: [180, 360, 620, 860, 1010, 1130, 1210, 1240, 1238, 1200, 1130, 1010, 760, 250], step: 200,
+      turboShare: .3, boostStart: 700, boostFull: 1200, spool: 1.5, dump: 4, diesel: true, revRise: 3000, revFall: 2000, engineBrake: 190, blip: 1700,
+      rearShare: .5, centreLock: 145, axleLock: 125, inertia: 42, brake: 57000, frontBias: .56, handbrake: 36000,
+    },
+    tyres: { frontGrip: .80, rearGrip: .83 },
+    steering: { rate: 2.5, lock: .57 },
+    driver: { minPace: .32, paceRange: .36, sprint: 26 },
+  },
 };
 
 // What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.

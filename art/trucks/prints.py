@@ -84,4 +84,16 @@ def leek():
     save('KITAMI', (35, 14, 24, 28), 'L E E K  1', 'WIPER  FAN  LAMPS  HEAT  RADIO', 'KITAMI')
 
 
+def grandad():
+    cream, gold, ink = (240, 230, 204, 255), (206, 168, 92, 255), (58, 20, 18, 255); spots()
+    belt = 2.09                                                                  # two colours, as on a bus: the upper half and the roof in the second
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name); patch(m, at, -.4, 1.16, belt, 3.05, secondary); d.line([at(-.4, belt), at(1.16, belt)], fill=gold, width=round(.018 * M)); d.line([at(-.4, belt - .05), at(1.16, belt - .05)], fill=gold, width=round(.007 * M)); number('door' + name, at(.40, 1.70), .46, .32, cream, ink)
+        way = [at(1.10 + i * .08, 1.86 - .035 * (.0 + i * .08) - .12 * max(0, (i - 13) / 8) ** 2) for i in range(21)]; d.line(way, fill=gold, width=round(.012 * M), joint='curve'); word(at(1.42, 1.755), 'WADE', .07, gold, BLACK, gap=1)
+    for name in ('F', 'B'): at = side(name); patch(m, at, -1.1, 1.1, belt, 3.05, secondary); d.line([at(-1.1, belt), at(1.1, belt)], fill=gold, width=round(.018 * M))
+    at = side('T'); patch(m, at, -.4, 1.06, -1.1, 1.1, secondary); number('roof', at(.24, 0), .66, .50, cream, ink, -math.pi / 2)
+    im = cloth((132, 118, 84), .30); im.save(here / 'cloth_col.webp', quality=84, method=6)       # a tarpaulin
+    save('WADE', (30, 12, 20, 24), 'W A D E  5 4', 'WIPER  LAMPS  HEAT  WIRELESS', 'WADE')
+
+
 globals()[ID]()

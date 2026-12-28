@@ -421,6 +421,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.57, intake: 0.66, jitter: 58, roughness: 0.19, loadMs: 15, spoolMs: 105, turbos: 1, mesh: 1.45, bass: 0.35,
     whistle: [430, 1900, 0.075, 420, 1100], valve: [2, 1150, 0.5], howl: [138, 5, 0.65, 0.3], shrink: 0.13, edge: 0.52, rattle: 8.5, level: 0.62,
   },
+  // A slow, deep six that one can count, and straight gears that sing in every one of them
+  grandad: {
+    ...diesel, cylinders: 6, runners: [1.9, 2.72, 1.82, 2.6, 1.98, 2.8], transmission: [1.52, 0.52, 1.2, 0.72, 1.4, 0.56],
+    pulseMs: 13.5, pressureScale: 1.05, riseMs: 0.055, decayMs: 2.2, reboundMs: 3.9, pipeMs: 12.4, shellMs: 4.6, pipeReflect: 0.42,
+    collectorDamping: 0.5, intake: 0.74, jitter: 70, roughness: 0.22, loadMs: 24, spoolMs: 170, turbos: 1, mesh: 2.2, bass: 0.95,
+    whistle: [260, 1250, 0.03, 420, 1200], howl: [84, 12, 0.55, 0.4], shrink: 0.08, edge: 0.44, rattle: 6.5, level: 0.52,
+  },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
