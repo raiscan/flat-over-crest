@@ -378,6 +378,15 @@ export const settee: Machine = {
     steering: { ...both.steering, lock: .52, rate: 2.8, speedScale: .006 },
   },
 };
+/** The big brother of the Lighthouse: strong from the middle, calm over holes and jumps, heavy at the top. It goes anywhere and needs room to turn. */
+export const tembo: Machine = {
+  ...solo(FRAME.tembo, { bank: .79, quick: .95, mercy: 1.2, keep: .9 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 305, front: .49, cg: .62, belly: .25, yawInertia: 117, pitchInertia: 144, rollInertia: 43, spring: 10200, compression: 770, rebound: 1160, droop: .08, bump: .155, bumpRate: 47000, drag: .39 },
+    drive: { ...both.drive, idle: 1250, launch: 3500, resume: 7950, shiftUp: 7600, shiftDown: 3900, shiftTime: .09, speeds: [15, 90, 124, 156, 186, 214, 240], torque: [42, 58, 78, 92, 99, 103, 105, 102, 88, 40],
+      revRise: 19500, revFall: 14000, engineBrake: 27, blip: 5800, inertia: 1.05, brake: 4500, frontBias: .71, handbrake: 1900 },
+    steering: { ...both.steering, lock: .47, rate: 2.9 },
+  },
+};
 export const margherita: Machine = {
   ...solo(FRAME.margherita, { bank: .68, quick: .95, nerves: 1.5, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },

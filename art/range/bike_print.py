@@ -184,6 +184,18 @@ def teaspoon():
     word(512, 705, 'TEASPOON', 128, '#26407a')
     sheet('#17191b'); clocks('#f2f2ee', '#22262a', '#9aa0a6', '#26407a', 'K', 18, 180)
 
+def tembo():
+    """Grey, with two narrow bands that climb towards the front, a white one and a red one, and black below them. The strip beside it is the panel under the seat."""
+    for at in flank(-.12, .65, 1.07, .47):
+        band = lambda low, high: [at(y, b + .3 * (y - .1)) for y, b in ((-.15, low), (.7, low), (.7, high), (-.15, high))]
+        m.polygon(band(.766, .834), ivory); m.polygon(band(.698, .758), accent); d.polygon([at(*q) for q in ((-.15, .615), (.7, .87), (.7, .555), (-.15, .555))], '#17181a')
+        word(*at(.405, .985), 'HONCHO', 34, '#eceae4')
+    x = lambda s: (.53 + (s - .25) * .7) * 1024
+    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((x(.526), 402, x(.594), 524), ivory); m.rectangle((x(.606), 402, x(.666), 524), accent)
+    board('HONCHO', '#3a4045', '#c3221d')
+    word(512, 705, 'TEMBO TWIN', 140, '#3a4045')
+    sheet('#0b0d0f'); clocks('#0b0d0f', '#eef2f4', '#39424a', '#c3221d', 'H', 10, 240)
+
 def longweekend():
     """A teardrop on the tank, which lies along the frame. The strip beside it is the canvas of the chair, seen from the left to the right."""
     m.rectangle((522, 402, 1024, 524), ivory)
@@ -267,7 +279,7 @@ def settee():
     way = [(256, 511), (250, 452), (214, 410), (226, 356), (292, 326), (300, 256)]; d.line(way, '#0c0e11', 26, joint='curve'); d.line(way, '#f08a3c', 17, joint='curve')
     d.polygon([(250, 424), (228, 474), (250, 462), (272, 474)], '#ffffff'); d.rounded_rectangle((372, 270, 498, 322), radius=10, fill='#0c0e11'); word(435, 296, 'A 7', 34, '#ffffff')
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee}[bike]()
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee, 'tembo': tembo}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

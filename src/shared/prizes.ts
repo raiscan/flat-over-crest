@@ -52,7 +52,7 @@ export const secrets = (stages: readonly { id: string }[], real: (stage: string)
 /** what such a prize is called where it is handed out */
 export const SECRET = 'A secret prize', CROSS = 'Rallycross';
 /** A motorbike costs what it can do, as a car does. The Conker is everybody's: the slowest, the most forgiving, the first bike for anybody */
-const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 20 };
+const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 20, tembo: 30 };
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
