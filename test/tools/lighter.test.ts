@@ -1,8 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
-import { alike, carLayers, enough, fit, fold, most, sheets, sizeOf } from '../../tools/lighter.ts';
-import { GROUND_POINTS } from '../../src/gfx/roads.ts';
+import { alike, carLayers, enough, fit, fold, sheets, sizeOf } from '../../tools/lighter.ts';
 
 test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
@@ -34,7 +33,6 @@ test('height, roughness and shade of a large ground come at half the size, its b
 
 test('what is larger than it may be is made smaller in one piece, and nothing is ever made larger', () => {
   expect(fit([2048, 2048], 1024)).toEqual([1024, 1024, ['-filter', 'Lanczos', '-resize', '1024x1024!']]); expect(fit([1536, 768], 1024).slice(0, 2)).toEqual([1024, 512]); expect(fit([1024, 1024], 1024)).toEqual([1024, 1024, []]); expect(fit([512, 256], 1024)).toEqual([512, 256, []]); expect(fit([4096, 4096])).toEqual([4096, 4096, []]);
-  expect(['ground/mud_col.webp', 'ground/mud_nrh.jpg', 'car/x/tex/suit_nrm.jpg'].map(most)).toEqual([GROUND_POINTS, GROUND_POINTS, undefined]);
 });
 
 test('a soft relief has to be kept better than a rough one, and its grain may not be smoothed away', () => {

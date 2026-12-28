@@ -17,6 +17,7 @@ import { sizesOf } from '../src/shared/lzma.ts';
 import { LZMA } from '../src/shared/unpack.ts';
 import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
+import { needed } from './fineness.ts';
 
 const STORE = join(ROOT, 'cache/build'), recipe = createHash('sha256'); for (const f of ['tools/lighter.ts', 'src/gfx/geo.ts']) recipe.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); const RECIPE = recipe.digest('hex');
 /** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
@@ -35,10 +36,12 @@ const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...arg
 /** width and height from the head of a JPEG */
 export function sizeOf(b: Uint8Array): [number, number] { for (let i = 2; i < b.length;) { const m = b[i + 1], n = b[i + 2] << 8 | b[i + 3]; if (m >= 0xc0 && m <= 0xc3) return [b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6]]; i += 2 + n; } throw new Error('not a JPEG'); }
 
-/** how many points a picture may have along its longer side; nothing said = as many as it has */
-export const most = (f: string): number | undefined => f.startsWith('ground/') ? GROUND_POINTS : undefined;
-/** as large as it may be, and what ImageMagick has to do for that */
+/** width and height, whichever it is */
+const sizeOfAny = (f: string, b: Uint8Array): [number, number] => f.endsWith('.webp') ? sizeOfWebP(b) : sizeOf(b);
+/** as large as it may be, `most` points along its longer side, and what ImageMagick has to do for that */
 export const fit = ([w, h]: [number, number], most = Infinity): [number, number, string[]] => { const k = Math.min(1, most / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k); return [W, H, k < 1 ? ['-filter', 'Lanczos', '-resize', `${W}x${H}!`] : []]; };
+/** The same for a colour: in linear light, or bright grains would get darker, and with what is see-through on its own, or the colour round a leaf would turn black and show as a rim */
+const thinner = (smaller: string[]): string[] => smaller.length ? ['(', '-clone', '0', '-alpha', 'off', '-colorspace', 'RGB', ...smaller, '-colorspace', 'sRGB', ')', '(', '-clone', '0', '-alpha', 'extract', ...smaller, ')', '-delete', '0', '-compose', 'CopyAlpha', '-composite'] : [];
 
 /** which pictures go into one, and how well they are kept (WebP's quality). With `tiles` that is only the least, and they are kept as well as their relief needs it, see `enough` */
 interface Sheet { files: string[]; quality: number; tiles?: number }
@@ -90,9 +93,12 @@ export function fold(name: string, pictures: { kind: string; w: number; h: numbe
 }
 
 export interface Lighter { /** new content, by name */ files: Map<string, Uint8Array>; /** no longer needed */ gone: Set<string>; folds: Record<string, Fold>; /** old name -> new one */ renamed: Record<string, string> }
-export async function lighter(all: string[], read: (f: string) => Uint8Array): Promise<Lighter> {
+/** `same`: files left out of `all` because there is another one just like them, and which */
+export async function lighter(all: string[], read: (f: string) => Uint8Array, same: Record<string, string> = {}): Promise<Lighter> {
   const out: Lighter = { files: new Map(), gone: new Set(), folds: {}, renamed: {} }, jobs: (() => Promise<void>)[] = [], tidy = Bun.which('jpegtran');
   const works = Bun.which('magick') && await run(magick('-size', '16x16', '-depth', '8', 'gray:-', 'webp:-'), new Uint8Array(256)).then(b => b.length > 20, () => false); if (!works) console.log('no ImageMagick that can write WebP: bump maps and masks travel as they are, which makes the page some 60 MB heavier');
+  // no picture is finer than somebody can see: grounds have as many points as they are drawn with, plants, stones and animals as many as they need where they stand
+  const fine = needed([...all, ...Object.keys(same)], read, f => sizeOfAny(f, read(f)), same), most = (f: string) => f.startsWith('ground/') ? GROUND_POINTS : fine.get(f);
   const put = (name: string, b: Uint8Array) => { if (all.includes(name) || out.files.has(name)) throw new Error(`${name} is there already`); out.files.set(name, b); }, taken = new Set<string>();
   if (works) for (const s of sheets(all)) {
     const name = s.files[0].replace(/\.jpg$/, '.webp'); s.files.forEach(f => taken.add(f)); jobs.push(async () => {
@@ -112,10 +118,10 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array): P
     const b = read(f), small = await once('colours', [b], async () => { const w = await run(magick(f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', '-quality', '86', ...plain, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b); return w.length < b.length * 0.9 ? w : new Uint8Array(0); });
     if (!small.length) return; const name = f.replace(/\.jpg$/, '.webp'); taken.add(f); if (name === f) out.files.set(f, small); else { put(name, small); out.gone.add(f); out.renamed[f] = name; }
   });
-  // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little. A ground that is too large is made smaller in linear light, or its bright grains would get darker
+  // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little
   if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$/.test(f)) jobs.push(async () => {
     const b = read(f); if (b.length < 100e3) return; const small = await once(['grain', most(f)], [b], async () => {
-      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = smaller.length ? ['-colorspace', 'RGB', ...smaller, '-colorspace', 'sRGB'] : [], raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b);
+      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b);
       const w = await at(await lowest(60, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });

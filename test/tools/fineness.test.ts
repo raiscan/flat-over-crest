@@ -1,0 +1,27 @@
+import { expect, test } from 'bun:test';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { sizeOfWebP } from '../../src/shared/book.ts';
+import { needed, onAMetre } from '../../tools/fineness.ts';
+import { sizeOf } from '../../tools/lighter.ts';
+
+/** a flat square, so many metres wide, wearing so much of the picture along each side */
+const square = (wide: number, of: number) => ({ position: Float32Array.of(0, 0, 0, wide, 0, 0, wide, 0, wide, 0, 0, wide), uv: Float32Array.of(0, 0, of, 0, of, of, 0, of), index: Uint32Array.of(0, 1, 2, 0, 2, 3) });
+test('how much of a picture lies on a square metre: the middle of the surface counts, not a scrap of it', () => {
+  expect(onAMetre([square(1, 1)])).toBeCloseTo(1); expect(onAMetre([square(2, 1)])).toBeCloseTo(0.25); expect(onAMetre([square(1, 0.5)])).toBeCloseTo(0.25);
+  expect(onAMetre([square(0.1, 1), square(2, 1)])).toBeCloseTo(0.25); expect(onAMetre([{ ...square(1, 1), uv: null }])).toBe(0); expect(onAMetre([])).toBe(0);
+});
+
+const A = join(import.meta.dir, '../../assets'), all = ['plants', 'rocks', 'animals'].flatMap(d => (readdirSync(join(A, d), { recursive: true }) as string[]).map(f => relative('.', join(d, f)).replaceAll('\\', '/'))).filter(f => /\.\w+$/.test(f));
+const read = (f: string) => new Uint8Array(readFileSync(join(A, f))), size = (f: string) => f.endsWith('.webp') ? sizeOfWebP(read(f)) : sizeOf(read(f));
+test('pictures finer than anybody can see are halved, and halved again; those of trunks, cliffs and tall trees stay', () => {
+  const m = needed(all, read, size); expect(m.size).toBeGreaterThan(20);
+  for (const [f, n] of m) { const long = Math.max(...size(f)), k = Math.log2(long / n); expect(`${f} ${k >= 1 && Number.isInteger(k)}`).toBe(`${f} true`); }
+  expect(m.get('plants/tex/heather_nrm.jpg')).toBe(512); for (const f of ['plants/tex/pine_col.webp', 'plants/tex/scots_bark_nrm.jpg', 'rocks/tex/rock_face_01_nrm.jpg', 'rocks/tex/rock_face_01_col.webp']) expect(m.has(f)).toBe(false);
+});
+
+test('whoever wears a picture largest decides, also under another name', () => {
+  const table = JSON.parse(new TextDecoder().decode(read('plants/plants.json'))), of = (n: string) => table.variants.find((v: { name: string }) => v.name === n), bush = of('heather'), tree = of('scots_pine_01'), twin = 'plants/tex/twin_nrm.jpg';
+  const two = (materials: unknown) => new TextEncoder().encode(JSON.stringify({ variants: [bush, { ...tree, materials }] })), files = ['plants/plants.json', 'plants/' + bush.file, 'plants/' + tree.file, 'plants/' + bush.materials.leaf.normal], ask = (materials: unknown, same: Record<string, string> = {}) => needed([...files, ...Object.keys(same)], f => f === 'plants/plants.json' ? two(materials) : read(f), size, same).get('plants/' + bush.materials.leaf.normal);
+  expect(ask({})).toBe(512); expect(ask({ leaf: { normal: bush.materials.leaf.normal } })).toBeUndefined(); expect(ask({ leaf: { normal: 'tex/twin_nrm.jpg' } }, { [twin]: 'plants/' + bush.materials.leaf.normal })).toBeUndefined();
+});
