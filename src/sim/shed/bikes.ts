@@ -82,13 +82,15 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
   let goal = 0, tip = 0, behind = 0;
   /** 0 to 1: how much it slides instead of rolling round the bend, and how much it is still so slow that one steers it like a pushbike */
   let loose = 0, slow = 1;
+  /** the handbrake, and a moment longer: the back wheel stands still and the tail may come round */
+  let skid = 0;
   /** what the engine could push with just now, m/s² */
   const shove = (rpm: number, gear: number) => { const at = rpm / 1000, i = Math.floor(at); return gear > 0 ? lerp(d.torque[i], d.torque[i + 1] ?? d.torque[i], at - i) * d.limit * .377 / (d.speeds[gear] * mass) : 0; };
   return {
     reset(car) {
       car.shed = [1, 0, 0, 0];
       pressed = up = stunt = spill = order = false; side = 1;
-      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = wanted = wound = corner = heave = goal = loose = tip = behind = 0; slow = 1;
+      waiting = false; jumps = falls = down = air = slide = safe = wedged = lift = delivery = wanted = wound = corner = heave = goal = loose = tip = behind = skid = 0; slow = 1;
     },
     hands(b, hands, events) {
       from = events.length;
@@ -106,11 +108,11 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
       const v = b.car.speed, front = b.car.wheels[0], lat = surfaces[front.surface][1], grip = surfaces[front.surface][0] * tyres.frontGrip * (1 - tyres.wetLoss * front.wet), plain = -stick * s.lock / (1 + s.speedScale * v * v);
       slow = 1 - saturate((v - 2.5) / 3.5); loose = saturate((Math.abs(slip) - 1.2 * lat) / (1.5 * lat)); // once it slides the bars are there to catch it, and the lean goes by where the bike turns
       goal = datan(clamp(lerp(-stick * tips.top(Math.max(0, v), grip), clamp(b.yawRate * v, -grip * c.gravity, grip * c.gravity), loose) / c.gravity, -9, 9));
-      if (slow === 1) return plain - counter;
+      skid = b.car.handbrake > .3 ? 1 : Math.max(0, skid - 2 * b.dt); if (slow === 1) return plain - counter;
       const push = c.gravity * dsin(b.roll) / Math.max(.3, dcos(b.roll)), rear = surfaces[b.car.wheels[2].surface], full = clamp(push / (rear[0] * tyres.rearGrip * c.gravity), -.85, .85);
       const need = rear[1] / tyres.bite * .5 * dlog((1 + full) / (1 - full)) - (1 - c.front) * c.wheelbase * push / (v * v); // so far must it slide for the tyres to hold what the lean carries
       behind += (push / v - 2 * (slip - need) - b.yawRate - behind) * Math.min(1, 12 * b.dt); // the front wheel falls into the bend until it turns as quickly as the lean carries, and the tail trails behind like a weathercock
-      return lerp(datan(c.wheelbase * (push / v + 3 * behind - .35 * tips.step * tip / v) / v), plain * lerp(1, .4, loose), Math.max(slow, loose)) - Math.max(slow, loose) * lerp(counter, slip * .8, loose); // the front wheel runs where the bike slides to, which is against the bend
+      const free = Math.max(slow, loose, skid); return lerp(datan(c.wheelbase * (push / v + 3 * behind - .35 * tips.step * tip / v) / v) - .5 * (slip - need), plain * lerp(1, .4, loose), free) - free * lerp(counter, slip * .8, loose); // the front wheel runs where the bike slides to, which is against the bend
     },
     push(b, events) {
       const { car, dt, ahead, aside, roll, pitch, yawRate, grounded } = b, state = car.shed!, front = car.wheels[0], rear = car.wheels[2];
@@ -186,7 +188,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
           b.shove = -mass * clamp(yawRate * ahead + 3 * aside, -grip, grip);
         } else {
           // Catch a slide with the bars. Leave room for the tail to come round on a loose surface.
-          const excess = slip - clamp(slip, -.11, .11), follow = front.contact ? (1 - slow) * (1 - loose) : 0; // where the front wheel points, there it goes
+          const excess = slip - clamp(slip, -.11, .11), follow = front.contact ? (1 - slow) * (1 - loose) * (1 - skid) : 0; // where the front wheel points, there it goes
           b.turn -= yawInertia * ((10 + 30 * help) * excess + 2.4 * yawRate * (1 - follow) + 6 * follow * (yawRate - turn));
           if (keep && tilt > .055 && !state[2]) b.nose -= pitchInertia * keep * (.12 + help) * (74 * (tilt - .055) + 11 * Math.max(0, b.pitchRate));
           if (Math.abs(tilt) > .23 && (!wheelie || !state[2])) b.nose -= pitchInertia * (62 * tilt + 9 * b.pitchRate);
@@ -322,7 +324,7 @@ export const teaspoon: Machine = {
 };
 /** Straight on it is a sofa. Hairpins are booked in advance, and there is no brake in front. */
 export const longweekend: Machine = {
-  ...solo(FRAME.longweekend, { bank: .49, trick: 'notch', mercy: 1.25 }), changes: {
+  ...solo(FRAME.longweekend, { bank: .49, quick: 1.1, trick: 'notch', mercy: 1.25 }), changes: {
     ...both, chassis: { ...both.chassis, mass: 330, front: .36, cg: .43, belly: .19, yawInertia: 260, pitchInertia: 330, rollInertia: 22, spring: 24000, compression: 1300, rebound: 1900, droop: .035, bump: .06, bumpRate: 60000, drag: .5 },
     drive: { ...both.drive, idle: 750, launch: 1900, resume: 5400, shiftUp: 5050, shiftDown: 2200, shiftTime: .18, speeds: [12, 72, 104, 142, 172], torque: [43, 70, 88, 95, 90, 81, 40],
       revRise: 11000, revFall: 8500, engineBrake: 32, blip: 3200, inertia: 1.6, brake: 3300, frontBias: .12, handbrake: 1900 },

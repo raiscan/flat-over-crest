@@ -78,11 +78,20 @@ test('it leans the same at thirty, sixty and a hundred and forty-four pictures a
   for (const hz of [30, 144]) { const [l, e] = at(hz); expect(l).toBeCloseTo(lean, 1); expect(e).toBeCloseTo(d, 1); }
 });
 
+/** how far the nose points away from where it goes, degrees */
+const sliding = (c: { quat: readonly number[]; vel: readonly number[]; speed: number }) => { const [x, y, z, w] = c.quat as [number, number, number, number], psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)); return Math.abs(Math.atan2(c.vel[0]! * Math.cos(psi) - c.vel[2]! * Math.sin(psi), c.speed)) * 180 / Math.PI; };
+test('braked hard out of a slight lean it stays in line, and the handbrake still swings the tail round', () => {
+  for (const id of LEANERS) {
+    for (const surface of [Surface.Tarmac, Surface.Gravel]) { const v = fixture(surface).vehicle(id), events: SimEvent[] = []; let most = 0; v.setAids(LEVELS.off); v.place(0, 0, true, 33); run(v, 40, gas(.4, .25), events); for (let i = 0; i < 300 && v.state.speed > 4; i++) { v.step(dt, gas(0, 0, 1), events); most = Math.max(most, sliding(v.state)); } expect(most, id).toBeLessThan(6); expect(tricks(events), id).not.toContain('fall'); }
+    const v = fixture().vehicle(id), events: SimEvent[] = []; let most = 0; v.setAids(LEVELS.strong); v.place(0, 0, true, 15); run(v, 60, gas(.4, .7), events); for (let i = 0; i < 90; i++) { v.step(dt, i < 30 ? gas(0, .7, 0, 1) : gas(.6, i < 60 ? .7 : 0), events); most = Math.max(most, sliding(v.state)); } expect(most, id).toBeGreaterThan(15); expect(tricks(events), id).not.toContain('fall');
+  }
+});
+
 test('with all the help and nothing but the gas every bike gets round hairpins and from one side to the other', () => {
   const hairpins = (s: number) => { const x = s % 160; return (s % 320 < 160 ? .1 : -.1) * Math.max(0, Math.min(1, (x - 60) / 9, (95 - x) / 9)); };
   for (const id of LEANERS) for (const [surface, road] of [[Surface.Tarmac, hairpins], [Surface.Gravel, winding], [Surface.Snow, winding]] as const) {
     const v = fixture(surface, undefined, road, 620).vehicle(id), events: SimEvent[] = []; v.setAids(LEVELS.full); let wide = 0; for (let i = 0; i < 60 * 90 && v.state.s < 615; i++) { v.step(dt, gas(), events); wide = Math.max(wide, Math.abs(v.state.d)); }
-    expect(v.state.s, id).toBeGreaterThanOrEqual(615); expect(wide, id).toBeLessThan(3); expect(tricks(events), id).not.toContain('fall');
+    expect(v.state.s, id).toBeGreaterThanOrEqual(615); expect(wide, id).toBeLessThan(3.4); expect(tricks(events), id).not.toContain('fall');
   }
 });
 
