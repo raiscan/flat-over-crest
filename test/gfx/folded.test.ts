@@ -3,6 +3,7 @@ import { bring, dataTex } from '../../src/gfx/folded.ts';
 import { Device } from '../../src/gfx/gl.ts';
 import { loadLayers } from '../../src/gfx/ground.ts';
 import { GROUNDS } from '../../src/gfx/places.ts';
+import { GROUND_POINTS } from '../../src/gfx/roads.ts';
 import { fetchImage, foldOf, isFine, listing, room } from '../../src/shared/files.ts';
 import { card, line, pictures, plugIn, unplug } from './fakecard.ts';
 
@@ -30,6 +31,7 @@ test('on Low it comes at half its size; the same content under another name and 
 test('what is not folded comes as it is, and a ground made of both leaves nothing but its two stacks', async () => {
   const before = card.alive('Texture'); const t = await dataTex(gl, 'ground/moss_nrh.jpg'); expect(t.width).toBe(256); gl.freeTexture(t);
   const { color, normal } = await loadLayers(gl, GROUNDS.glen, 512); expect(card.alive('Texture').length).toBe(before.length + 2); expect(pictures.size).toBe(0); gl.freeTexture(color); gl.freeTexture(normal); expect(card.wrong).toEqual([]);
+  const large = await loadLayers(gl, GROUNDS.glen, 2048); expect([large.color.width, large.normal.width, color.width]).toEqual([GROUND_POINTS, GROUND_POINTS, 512]); gl.freeTexture(large.color); gl.freeTexture(large.normal); // no larger than its pictures, whatever is asked for
   expect(await bring([nrh, 'ground/nothing_ra.jpg']).then(() => 'came', () => 'failed')).toBe('failed'); expect(pictures.size).toBe(0);
 });
 

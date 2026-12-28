@@ -11,6 +11,7 @@ import { constants as Z, deflateRawSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes } from '../src/gfx/geo.ts';
 import { parseGLB } from '../src/gfx/glb.ts';
+import { GROUND_POINTS } from '../src/gfx/roads.ts';
 import { sizeOfWebP } from '../src/shared/book.ts';
 import { sizesOf } from '../src/shared/lzma.ts';
 import { LZMA } from '../src/shared/unpack.ts';
@@ -33,6 +34,11 @@ async function run(command: string[], input: Uint8Array): Promise<Uint8Array> {
 const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...args], plain = ['-define', 'webp:method=6', '-define', 'webp:sns-strength=50', '-define', 'webp:filter-strength=0'], exact = ['-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', '-quality', '100', 'webp:-'];
 /** width and height from the head of a JPEG */
 export function sizeOf(b: Uint8Array): [number, number] { for (let i = 2; i < b.length;) { const m = b[i + 1], n = b[i + 2] << 8 | b[i + 3]; if (m >= 0xc0 && m <= 0xc3) return [b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6]]; i += 2 + n; } throw new Error('not a JPEG'); }
+
+/** how many points a picture may have along its longer side; nothing said = as many as it has */
+export const most = (f: string): number | undefined => f.startsWith('ground/') ? GROUND_POINTS : undefined;
+/** as large as it may be, and what ImageMagick has to do for that */
+export const fit = ([w, h]: [number, number], most = Infinity): [number, number, string[]] => { const k = Math.min(1, most / Math.max(w, h)), W = Math.round(w * k), H = Math.round(h * k); return [W, H, k < 1 ? ['-filter', 'Lanczos', '-resize', `${W}x${H}!`] : []]; };
 
 /** which pictures go into one, and how well they are kept (WebP's quality). With `tiles` that is only the least, and they are kept as well as their relief needs it, see `enough` */
 interface Sheet { files: string[]; quality: number; tiles?: number }
@@ -90,8 +96,8 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array): P
   const put = (name: string, b: Uint8Array) => { if (all.includes(name) || out.files.has(name)) throw new Error(`${name} is there already`); out.files.set(name, b); }, taken = new Set<string>();
   if (works) for (const s of sheets(all)) {
     const name = s.files[0].replace(/\.jpg$/, '.webp'); s.files.forEach(f => taken.add(f)); jobs.push(async () => {
-      const raw = s.files.map(read), whole = await once(['sheet', s.quality, s.tiles, s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
-        const pictures = await Promise.all(raw.map(async (b, i) => { const [w, h] = sizeOf(b); return { kind: /_([a-z]+)\.jpg$/.exec(s.files[i])![1], w, h, rgb: await run(magick('jpg:-', '-depth', '8', 'rgb:-'), b) }; })), f = fold('', pictures);
+      const raw = s.files.map(read), whole = await once(['sheet', s.quality, s.tiles, s.files.map(most), s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
+        const pictures = await Promise.all(raw.map(async (b, i) => { const [w, h, smaller] = fit(sizeOf(b), most(s.files[i])); return { kind: /_([a-z]+)\.jpg$/.exec(s.files[i])![1], w, h, rgb: await run(magick('jpg:-', ...smaller, '-depth', '8', 'rgb:-'), b) }; })), f = fold('', pictures);
         const at = (q: number, ...how: string[]) => run(magick('-size', `${f.w}x${f.h}`, '-depth', '8', 'gray:-', '-quality', String(q), ...plain, ...how, 'webp:-'), f.grey);
         let quality = s.quality; if (s.tiles) { const relief = f.folds.flatMap((d, i) => pictures[i].kind === 'ra' ? [] : d.slice(3, 5).filter(Array.isArray)) as [number, number, number, number][]; quality = await lowest(quality, async q => enough(f.grey, await run(magick('webp:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'), await at(q, '-define', 'webp:method=4')), f.w, relief, s.tiles!)); }
         const webp = await at(quality);
@@ -106,10 +112,10 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array): P
     const b = read(f), small = await once('colours', [b], async () => { const w = await run(magick(f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', '-quality', '86', ...plain, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b); return w.length < b.length * 0.9 ? w : new Uint8Array(0); });
     if (!small.length) return; const name = f.replace(/\.jpg$/, '.webp'); taken.add(f); if (name === f) out.files.set(f, small); else { put(name, small); out.gone.add(f); out.renamed[f] = name; }
   });
-  // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little
+  // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little. A ground that is too large is made smaller in linear light, or its bright grains would get darker
   if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$/.test(f)) jobs.push(async () => {
-    const b = read(f); if (b.length < 100e3) return; const small = await once('grain', [b], async () => {
-      const raw = (p: Uint8Array) => run(magick('webp:-', '-depth', '8', 'rgba:-'), p), was = await raw(b), at = (q: number, ...how: string[]) => run(magick('webp:-', '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b), [W] = sizeOfWebP(b);
+    const b = read(f); if (b.length < 100e3) return; const small = await once(['grain', most(f)], [b], async () => {
+      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = smaller.length ? ['-colorspace', 'RGB', ...smaller, '-colorspace', 'sRGB'] : [], raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b);
       const w = await at(await lowest(60, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });

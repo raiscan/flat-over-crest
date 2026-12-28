@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
-import { alike, carLayers, enough, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+import { alike, carLayers, enough, fit, fold, most, sheets, sizeOf } from '../../tools/lighter.ts';
+import { GROUND_POINTS } from '../../src/gfx/roads.ts';
 
 test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
@@ -29,6 +30,11 @@ test('height, roughness and shade of a large ground come at half the size, its b
   const { folds, w, h } = fold('x', [picture('nrh', 1024, 1024, (x, y) => [x & 255, y & 255, x + y & 255]), picture('ra', 1024, 1024, (x, y) => [y & 127, x & 127, 9])]), cells = folds.flatMap(f => f.slice(3)).filter(Array.isArray) as [number, number, number, number][];
   expect(cells.map(c => c[2])).toEqual([1024, 1024, 512, 512, 512]); expect([w, h]).toEqual([2048, 1536]); expect(folds[0].slice(1, 3)).toEqual([1024, 1024]); expect(folds[1].slice(1, 3)).toEqual([512, 512]);
   for (const [i, a] of cells.entries()) { expect(a[0] + a[2] <= w && a[1] + a[3] <= h).toBe(true); for (const b of cells.slice(i + 1)) expect(a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]).toBe(false); }
+});
+
+test('what is larger than it may be is made smaller in one piece, and nothing is ever made larger', () => {
+  expect(fit([2048, 2048], 1024)).toEqual([1024, 1024, ['-filter', 'Lanczos', '-resize', '1024x1024!']]); expect(fit([1536, 768], 1024).slice(0, 2)).toEqual([1024, 512]); expect(fit([1024, 1024], 1024)).toEqual([1024, 1024, []]); expect(fit([512, 256], 1024)).toEqual([512, 256, []]); expect(fit([4096, 4096])).toEqual([4096, 4096, []]);
+  expect(['ground/mud_col.webp', 'ground/mud_nrh.jpg', 'car/x/tex/suit_nrm.jpg'].map(most)).toEqual([GROUND_POINTS, GROUND_POINTS, undefined]);
 });
 
 test('a soft relief has to be kept better than a rough one, and its grain may not be smoothed away', () => {
