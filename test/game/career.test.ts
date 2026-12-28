@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { CARS, type CarId } from '../../src/contracts';
-import { Career } from '../../src/game/career';
+import { Career, tractor } from '../../src/game/career';
 import { Lesson } from '../../src/game/lesson';
+import { Privateer } from '../../src/game/privateer';
 import { knownMedals } from '../../src/game/medals';
 import { Purse } from '../../src/game/purse';
 import { CLASS, LEVELS, PLACE_PAY, RIVALS, ROADS, TEST_PAY, gradeFor, letUp, more, paceOf, placeOf, rivalTime, standings, targets, type Drive } from '../../src/shared/career';
@@ -125,4 +126,18 @@ describe('lessons', () => {
     expect(wait(-6, 8, 3)).toBe('drive'); expect(wait(-6, 0, 0.2)).toBe('drive'); expect(wait(6, 8, 2)).toBe('drive'); expect(said.length).toBe(2); expect(said[1]).toStartWith('Too far!'); expect(wait(60, 20, 0.1)).toBe('again');
     expect(wait(-6, 0, 0.6)).toBe('there'); expect(new Lesson('time').step(1, 60, 0, () => {})).toBe('drive');
   });
+});
+
+describe('the Village Cup of the grown-ups', () => {
+  const grownUp = (best: object) => { const kept = JSON.stringify({ on: true, begun: true, week: 5, seed: 7, money: 300, best, motors: [{ id: 'pip', parts: {}, year: 1988 }] }); return new Privateer(() => ({ getItem: k => (k === 'foc.v1.privateer' ? kept : null), setItem: () => {} })); };
+  test('counts like that of the normal career: a cup for the first three', () => {
+    expect([{}, { l: 1 }, { l: 2 }, { l: 3 }, { l: 4 }, { l: 8 }, { c: 1 }].map(best => grownUp(best).village)).toEqual([0, 3, 2, 1, 0, 0, 0]);
+  });
+  test('brings the tractor into the garage of the normal game, once, however long ago it was won', () => {
+    const { at, purse, career } = player(); expect(purse.has('car:bull')).toBe(false); expect(tractor(purse, 0)).toBe(false); expect(purse.has('car:bull')).toBe(false);
+    const coins = purse.coins; expect(tractor(purse, grownUp({ l: 3 }).village)).toBe(true); expect(purse.has('car:bull')).toBe(true); expect(purse.fresh).toContain('bull'); expect(purse.coins).toBe(coins);
+    expect(tractor(purse, 3)).toBe(false); expect(player(at).purse.has('car:bull')).toBe(true); // and it is still there tomorrow
+    lessons(career); const last = rally(career).at(-1)!; expect(purse.has('car:bull')).toBe(true); expect(last.reward.cups[0]!.car).toBeNull(); // whoever wins the other cup as well does not get a second one
+  });
+  test('gives nothing to somebody who has bought it', () => { const { purse } = player(); purse.give('bull'); purse.fresh.length = 0; expect(tractor(purse, 3)).toBe(false); expect(purse.fresh).toEqual([]); });
 });
