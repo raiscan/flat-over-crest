@@ -62,8 +62,9 @@ export const ferry: LaterLook = {
 };
 /** The red ground again, but the road is no ruler: sand has blown onto it in tongues, and it has been carried out into the sand; and nothing grows on a wall. The low scrub is ragged and dry, not a pattern of rounds */
 const RAGGED = ([
-  ['edge = e + (n2 - 0.5) * 1.0 + (n1 - 0.5) * 0.8 + grain * 0.35', 'edge = e + 0.45 + (vnoise(xz * 0.19) - 0.5) * 3.6 + (vnoise(xz * 0.83) - 0.5) * 1.7 + (n2 - 0.5) * 1.1 + grain * 0.6'], ['1.0 - smoothstep(-0.6, 0.6, edge)', '1.0 - smoothstep(-1.0, 0.8, edge)'],
+  ['edge = e + (n2 - 0.5) * 1.0 + (n1 - 0.5) * 0.8 + grain * 0.35', 'edge = e + 0.45 + (vnoise(xz * 0.055) - 0.5) * 3.4 + (vnoise(xz * 0.19) - 0.5) * 3.6 + (vnoise(xz * 0.83) - 0.5) * 1.7 + (n2 - 0.5) * 1.1 + grain * 0.6'], ['1.0 - smoothstep(-0.6, 0.6, edge)', '1.0 - smoothstep(-1.0, 0.8, edge)'],
   ['1.0 - smoothstep(0.3, 2.2, e + (n2 - 0.5) * 2.2)', '1.0 - smoothstep(0.2, 6.0, e + (vnoise(xz * 0.31) - 0.5) * 5.0 + (n2 - 0.5) * 2.4)'], ['alive = (1.0 - rk)', 'alive = smoothstep(0.90, 0.97, N.y) * (0.30 + 0.70 * smoothstep(0.25, 0.75, vnoise(xz * 0.47))) * (1.0 - rk)'],
+  ['smoothstep(0.03, 0.17, growth + (n2 - 0.5) * 0.08)', 'smoothstep(0.10, 0.80, growth + (n2 - 0.5) * 0.55 + grain * 0.30)'], ['needles, on * alive * seen * far)', 'needles, on * alive * seen * far * 0.35)'],
   ['on = smoothstep(0.0, 0.32, k.x)', 'on = smoothstep(0.0, 0.45, k.x + (vnoise(xz * 3.7) - 0.62) * 0.9)'], ['mix(vec3(0.270, 0.235, 0.085), vec3(0.500, 0.385, 0.150), k.z)', 'mix(vec3(0.215, 0.170, 0.075), vec3(0.390, 0.290, 0.130), k.z)'],
 ] as const).reduce((text, [from, to]) => { if (!text.includes(from)) throw new Error('red.ts has changed: ' + from); return text.replace(from, to); }, RED_GROUND);
 /** The Gorge: the sun has just come over the edge, and half of every wall lies in shadow */

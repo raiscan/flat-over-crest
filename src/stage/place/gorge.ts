@@ -63,7 +63,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     }
     // the plain: tables of rock, and the road lies on it as it comes
     for (const [ix, iN, long, broad, tall] of n > 1200 ? TABLES : []) { const u = (n - iN) / long, v = (x - ix) / broad, q = u * u + v * v; if (q < 4.5) { const d = Math.sqrt(q) + 0.13 * M.at(x / 31, n / 31) + 0.12 * N.at(x / 90, n / 90); h += tall * (0.28 * smoothstep(1.75, 1.0, d) + 0.42 * smoothstep(1.03, 0.90, d) + 0.30 * smoothstep(0.84, 0.72, d)); } }
-    for (const [ix, iN, long, broad, tall] of ISLES) { const u = (n - iN) / long, v = (x - ix) / broad, q = Math.sqrt(u * u + v * v) + 0.10 * M.at(x / 26, n / 26); if (q < 1.45) h = Math.max(h, high) + tall * (0.24 * smoothstep(1.42, 0.98, q) + 0.46 * smoothstep(1.04, 0.72, q) + 0.30 * smoothstep(0.62, 0.28, q)); }
+    for (const [ix, iN, long, broad, tall] of ISLES) { const u = (n - iN) / long, v = (x - ix) / broad, q = Math.sqrt(Math.sqrt(u * u * u * u + v * v * v * v)) + 0.05 * M.at(x / 22, n / 22); if (q < 1.45) h = Math.max(h, high) + tall * (0.24 * smoothstep(1.42, 0.98, q) + 0.46 * smoothstep(1.04, 0.72, q) + 0.30 * smoothstep(0.62, 0.28, q)); }
     { const k = smoothstep(s > CLIMB - 60 && s < RIM ? 9 : 26, 4, far); if (k > 0) h = lerp(h, high + smoothstep(4, 20, far) * (0.35 * M.at(x / 13, n / 13) + 0.5 * N.at(x / 44, n / 44)), k); }
     if (n < 90) h = lerp(h, KEY, smoothstep(90, 40, n) * smoothstep(60, 20, Math.abs(x)) * (n < 60 ? smoothstep(6.5, 12, far) : 1)); // the quay, and the ramp out of the ship
     // the sea behind us, and a flat shore; a mole of stones shelters the boats

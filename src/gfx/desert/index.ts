@@ -33,7 +33,7 @@ export class Desert implements Extra {
   async load(stage: StageData, ground: Ground) {
     this.unload(); const m = this.movers, all = (type: string) => stage.props.filter(p => p.type === type); this.ground = ground;
     for (const [type, part, r] of [['lorry', lorryPart, 4.6], ['ship', shipPart, 12], ['towers', towersPart, 130]] as const) { const list = all(type); if (!list.length) continue; const mesh = m.mesh(part()); for (const p of list) m.add(mesh, r, p.x, p.y, p.z, 1, 2600).q = about(1, p.yaw + (type === 'towers' ? Math.PI : 0)); }
-    const crags = all('crag'); if (crags.length) { const mesh = m.mesh(cragPart()); for (const p of crags) m.add(mesh, 1.1, p.x, p.y - 0.09 * p.n!, p.z, p.n!, 9000).q = about(1, p.yaw); }
+    const crags = all('crag'); if (crags.length) { const mesh = m.mesh(cragPart()); for (const p of crags) m.add(mesh, 1.1, p.x, p.y - 0.17 * p.n!, p.z, p.n!, 9000).q = about(1, p.yaw); }
     const van = (): Van => { const body = m.mesh(vanPart()), wheel = m.mesh(vanWheelPart()); return { body: m.add(body, 5.6, 0, 0, 0, 0, 2600), wheels: VAN_WHEELS.map(() => m.add(wheel, 1, 0, 0, 0, 0, 900)), spin: 0 }; };
     if (all('passer').length) this.van = van();
     const [lies] = all('tipped'); if (lies) { // on its left side, a hand deep in the sand; the driver sits on what is the top now

@@ -29,7 +29,7 @@ const JUMPS: [n: number, size: number][] = [[1450, 0.95], [2985, 0.95], [4540, 1
 const SOFT: [off: number, n: number, long: number, wide: number][] = INSIDE.filter(b => b.n > 400 && (b.n < 2000 || b.n > 2700)).map(({ n, side }) => [side * 27, n, 38, 13]);
 const STONES: [off: number, n: number, many: number][] = INSIDE.filter(b => b.n > 700 && (b.n < 1900 || b.n > 2700)).map(({ n, side }) => [side * 32, n + 96, 4]); // on the inside of the way out of a bend: whoever cannot see and runs wide does not meet them
 /** the huge van that came past in the Nothing: metres beside the track, n, which way it lies. Right beside the start, with its lamps towards whoever stands there */
-const TIPPED = [8.6, 76, Math.PI - 0.34] as const;
+const TIPPED = [8.6, 62, Math.PI - 0.34] as const;
 /** how thick the air is: n, and how much of the thickest */
 const AIR: [n: number, thick: number][] = [[0, 0.008], [120, 0.012], [330, 0.03], [470, 0.95], [1150, 1], [1290, 0.45], [1440, 1], [1950, 0.8], [2090, 0.6], [2250, 1.1], [2690, 1], [2830, 0.4], [3000, 1.15], [3640, 1.1], [3790, 0.5], [3910, 1], [4160, 0.8], [4390, 0.16], [4640, 0.03]];
 
@@ -57,7 +57,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { heap, lies, put, posts } = setter(k), at = (off: number, n: number) => way().at(n) + off;
   for (const [off, n, many] of STONES) heap(ROCKS, at(off, n), n, many, 8);
   lies('tipped', at(TIPPED[0], TIPPED[1]), TIPPED[1], TIPPED[2], 2.2, 2.0, 3.2, { s: way().s(TIPPED[1]), d: TIPPED[0] }); k.out.circle(at(TIPPED[0], TIPPED[1]), -TIPPED[1], 2.6, k.ground.height(at(TIPPED[0], TIPPED[1]), -TIPPED[1]) + 3.2, Hit.Building);
-  posts(45, 'lamppost'); const rough = k.carver.plan.branches.find(b => b.to !== undefined); if (rough) for (const p of k.props) if (p.type === 'lamppost' && Math.abs(p.d) < 9 && p.s >= rough.s && Math.abs(beside(p.x, -p.z)) > 12) p.n = 1; // orange
+  posts(45, 'lamppost'); for (let i = k.props.length - 1; i >= 0; i--) if (k.props[i]!.type === 'lamppost' && k.props[i]!.s < 130) k.props.splice(i, 1); /* there the wreck is what one looks at */ const rough = k.carver.plan.branches.find(b => b.to !== undefined); if (rough) for (const p of k.props) if (p.type === 'lamppost' && Math.abs(p.d) < 9 && p.s >= rough.s && Math.abs(beside(p.x, -p.z)) > 12) p.n = 1; // orange
   put('wall', 0, 520, Math.PI, { path: [3600, -1500], n: 520 }); put('towers', 40, 5330, 0); put('murk', 0, 0, 0, { path: AIR.flatMap(([n, thick]) => [way().s(n), thick]) });
 }
 
