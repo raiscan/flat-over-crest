@@ -67,13 +67,13 @@ How quick they are, with a very good driver, in seconds:
 | *Gold, silver* | *114, 141* | | *114, 141* | |
 | *Corran Vesper* | *108* | | *107* | |
 | Puddle Jumper | 115 | 111 | 116 | 113 |
-| Mousetrap | 119 | 111 | 116 | 113 |
+| Mousetrap | 118 | 112 | 116 | 114 |
 | Billycan | 122 | 117 | 123 | 117 |
 | Sidekick | 126 | 111 | 122 | 111 |
 | Margherita | 131 | 116 | 132 | 119 |
 | Conker | 132 | 124 | 132 | 125 |
 
-Without the horn all of them win silver. With it, the quickest three just win gold.
+Without the horn all of them win silver. With it, the quickest three win gold by a second or three, or just miss it.
 
 ## Adding one
 
@@ -107,7 +107,7 @@ How the solo bikes ride:
 * `car.shed` is all that the picture, the replay and the other player's screen get. [0] is how ready the trick is. [1] counts the falls, with the one under way as a fraction. On the Jumper and the Mousetrap [2] is the wheelie and [3] the stunt over a crest. On the scooter [2] and [3] say where the pizza will land.
 * The Billycan is a slow single: it pulls from 1500 rpm and is done at 6500. Its steam pushes for one second in every 3.6 (`BREW`), up to 41 m/s. The lid and the mug behind the saddle are parts with a life of their own. They are moved in `gfx/shed/bikes.ts` and need nothing in the physics.
 * The Conker is for beginners. `mercy` in its `Style` moves every limit at which a rider falls off to 1.8 times the usual, and its trick (`BONK`) keeps the rider on whatever happens for 1.7 seconds. `TOCKS` says when the two conkers meet; the picture and the sound both use it.
-* The Mousetrap's `snap` is the wheelie with other figures: up in a ninth of a second, a fifth more push, and it doesn't stop at the top. With the throttle more than half open it creeps on until it falls, after 1.3 seconds without help and 3.4 with everyday help. The rider's own hand counts, not the engine's: that one closes at every gear change. The trap on the tail follows `car.shed[2]`.
+* The Mousetrap's `snap` is the wheelie with other figures: up in a ninth of a second, a fifth more push, and it doesn't stop at the top. With the throttle more than half open it creeps on until it falls, after 1.3 seconds without help and 3.4 with everyday help. The rider's own hand counts, not the engine's: that one closes at every gear change. It has so much pull that the front wheel gets light out of every bend, and a wheel in the air doesn't steer. `keep` in its `Style` makes the rider lean on it, more firmly with more help; without help it still runs wide. The trap on the tail follows `car.shed[2]`.
 
 ## The co-driver on the back
 

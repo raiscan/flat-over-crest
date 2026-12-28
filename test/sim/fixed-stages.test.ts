@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { RALLY_CARS, type CarId } from '../../src/contracts';
 import { knownMedals, PLATINUM } from '../../src/game/medals';
 import { medalTimes, platinumTime } from '../../src/game/rules';
-import { referenceTime } from '../../src/sim';
+import { bikeTime, referenceTime } from '../../src/sim';
 import { TEAM, tuningFor } from '../../src/sim/tuning';
 import { CAR_PACE } from '../../src/shared/carpace';
 import { MOTORBIKES } from '../../src/shared/shed';
@@ -20,7 +20,7 @@ for (const spec of MEASURED) {
     // the cars' own medals: another two on every stage, in both settings
     const at = MEASURED.indexOf(spec);
     // and one of the motorbikes, whose horn the table allows for
-    { const id = MOTORBIKES[at%MOTORBIKES.length]!, gold = medalTimes(stage.road.length, careful, good, Math.min(...[1, .9, .8].map(skill => referenceTime(stage, ground, skill, id, tuningFor(id, TEAM, false))))).gold, less = CAR_PACE.off[id]![at]!/1000+1;
+    { const id = MOTORBIKES[at%MOTORBIKES.length]!, gold = medalTimes(stage.road.length, careful, good, bikeTime(stage, ground, id, tuningFor(id, TEAM, false))).gold, less = CAR_PACE.off[id]![at]!/1000+1;
       expect(less*known.gold/gold, `${id}: the table is out of date, run bun tools/medals.ts --bikes`).toBeWithin(.88, .98); }
     for (const id of [RALLY_CARS[at%RALLY_CARS.length]!, RALLY_CARS[(at+9)%RALLY_CARS.length]!]) for (const set of ['off', 'on'] as const) {
       const gold = medalTimes(stage.road.length, careful, good, referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, set==='on'))).gold;

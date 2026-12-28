@@ -126,3 +126,11 @@ test('the Conker keeps its rider where the others have long let go, and always w
   expect(crash('billycan', 14)).toBe(true); expect(crash('conker', 14)).toBe(false);
   expect(crash('conker', 25)).toBe(true); expect(crash('conker', 25, true)).toBe(false);
 });
+
+test('out of a bend at full gas the rider of the Mousetrap leans on the front wheel, and with help it goes on steering', () => {
+  const pull = (level: keyof typeof LEVELS) => {
+    const v = fixture(Surface.Tarmac, s => -.12 * s).vehicle('mousetrap'), c = v.state; v.setAids(LEVELS[level]); v.place(0, 0, false, 11); let light = 0;
+    for (let i = 0; i < 90; i++) { v.step(dt, gas(1, .45), []); if (!c.wheels[0].contact) light++; } return light;
+  };
+  expect(pull('strong')).toBeLessThan(12); expect(pull('off')).toBeGreaterThan(pull('strong') + 12);
+});

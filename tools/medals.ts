@@ -12,7 +12,7 @@ import { MEDALS } from '../src/game/medals.ts';
 import { CAR_PACE } from '../src/shared/carpace.ts';
 import { MOTORBIKES } from '../src/shared/shed.ts';
 import { medalTimes, platinumTime } from '../src/game/rules.ts';
-import { referenceTime } from '../src/sim/index.ts';
+import { bikeTime, referenceTime } from '../src/sim/index.ts';
 import { TEAM, tuningFor } from '../src/sim/tuning.ts';
 import { createGround, generateStage, stageById, MEASURED, TRACKS } from '../src/stage/index.ts';
 const bikes = process.argv.includes('--bikes'), WHO: readonly CarId[] = bikes ? MOTORBIKES : [...CARS, ...MOTORBIKES];
@@ -24,8 +24,7 @@ if (one > 0) {
   const track = [m.gold, m.silver, m.bronze].map(t => Math.round(t * 100) / 100); if (stage.road.lap) { console.log(JSON.stringify([track])); process.exit(); }
   // a car's gold, by the same rule, against that of the stage
   // The bot never quite believes what fans and wind do for a car, and people do: whoever drove them first was a tenth quicker (Col des Aigles 1 in the Midge 1:24.6 against 1:34, the island in the Gale 7:33 against 8:38)
-  // On two wheels the best one overdoes it here and there and lies in a ditch for ten seconds. Then somebody a little more careful was quicker
-  const best = (real: boolean) => WHO.map(id => Math.min(...(HORN[id] ? [1, .9, .8] : [1]).map(skill => referenceTime(stage, ground, skill, id, tuningFor(id, TEAM, real)))) * (CAR_SPEC[id].fan ? 0.9 : HORN[id] ?? 1)), own = (times: number[]) => times.map(t => Math.round((medalTimes(stage.road.length, careful, good, t).gold / track[0]! - 1) * 1000)), off = best(false), on = best(true);
+  const best = (real: boolean) => WHO.map(id => (HORN[id] ? bikeTime(stage, ground, id, tuningFor(id, TEAM, real)) : referenceTime(stage, ground, 1, id, tuningFor(id, TEAM, real))) * (CAR_SPEC[id].fan ? 0.9 : HORN[id] ?? 1)), own = (times: number[]) => times.map(t => Math.round((medalTimes(stage.road.length, careful, good, t).gold / track[0]! - 1) * 1000)), off = best(false), on = best(true);
   console.log(JSON.stringify([track, own(off), own(on), [Math.round(platinumTime(m.gold, bikes ? m.gold : Math.min(...RALLY_CARS.map(id => on[CARS.indexOf(id)]!))) /* nobody else could win it if the fans counted */ * 100) / 100]]));
 } else {
   const laps = process.argv.includes('--circuits'), todo = [...(laps ? [] : MEASURED), ...(bikes ? [] : TRACKS)].map(s => s.id), out = new Map<string, number[][]>();

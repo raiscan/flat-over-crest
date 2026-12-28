@@ -27,6 +27,7 @@ interface Style {
   /** radians: no bend is worth more than this */ bank: number;
   /** what the button does */ trick: 'wheelie' | 'snap' | 'pizza' | 'brew' | 'bonk';
   /** how much later than the others it throws anybody off */ mercy?: number;
+  /** how firmly the rider leans on the front when it gets light and nobody asked for a wheelie; more with help. A wheel in the air doesn't steer */ keep?: number;
 }
 /** Seconds until it can be done again. The Jumper is always ready. */
 const AGAIN: Record<Style['trick'], number> = { wheelie: 0, snap: 0, pizza: LID, brew: BREW, bonk: BONK };
@@ -61,7 +62,7 @@ function pizza(b: Body, to: Vec3, side: number) {
 // shed[1] counts falls, including the fraction of the current one. The tape can blend two pictures
 // across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
-function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, mercy = 1 }: Style): Antics {
+function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, mercy = 1, keep = 0 }: Style): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], snap = does === 'snap', wheelie = snap || does === 'wheelie', pizzas = does === 'pizza', again = AGAIN[does];
   let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
   let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0, over = 0, tilted = 0;
@@ -157,6 +158,7 @@ function rider({ chassis: c, surfaces }: Tuning, { bank: most, trick: does, merc
           // Catch a slide with the bars. Leave room for the tail to come round on a loose surface.
           const excess = slip - clamp(slip, -.11, .11);
           b.turn -= yawInertia * ((10 + 30 * help) * excess + 2.4 * yawRate);
+          if (keep && tilt > .055 && !state[2]) b.nose -= pitchInertia * keep * (.12 + help) * (74 * (tilt - .055) + 11 * Math.max(0, b.pitchRate));
           if (Math.abs(tilt) > .23 && (!wheelie || !state[2])) b.nose -= pitchInertia * (62 * tilt + 9 * b.pitchRate);
         }
         const bank = clamp(datan(yawRate * ahead / gravity), -most, most);
@@ -223,7 +225,7 @@ export const conker: Machine = {
 };
 /** Asleep up to four and a half thousand, then everything within a thousand turns. Not for the first day. */
 export const mousetrap: Machine = {
-  antics: tuning => rider(tuning, { bank: .84, trick: 'snap' }), changes: {
+  antics: tuning => rider(tuning, { bank: .84, trick: 'snap', keep: 1 }), changes: {
     ...both, chassis: { ...both.chassis, mass: 188, front: .47, cg: .64, belly: .3, yawInertia: 64, pitchInertia: 80, rollInertia: 27, spring: 4900, compression: 410, rebound: 640, droop: .104, bump: .2, maxPitch: 1.45 },
     drive: { ...both.drive, idle: 1500, launch: 4800, resume: 6950, shiftUp: 6750, shiftDown: 4300, speeds: [14, 62, 85, 110, 140], torque: [15, 19, 22, 28, 41, 61, 63, 47, 30],
       revRise: 30000, revFall: 16000, engineBrake: 3, blip: 6000, inertia: .38, brake: 2700, frontBias: .72, handbrake: 1150 },
