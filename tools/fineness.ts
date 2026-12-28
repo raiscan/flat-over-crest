@@ -10,14 +10,16 @@ import { byNight, NIGHT_POINTS } from '../src/gfx/sky.ts';
 /** so many millimetres one point may cover: as much as a point of a 4K screen does from 3.7 m away */
 export const SHARP = 2;
 
-/** beside a road one point of the ground may cover so many millimetres: as many as on the coarsest road */
+/** On a road one point of the ground may cover so many millimetres. With as many points for every road, one that repeats every four metres gets points of four, one that repeats every two gets points of two: it need not be that much finer than the others */
+export const ROAD = 3;
+/** beside it: as many as on the coarsest road */
 export const BESIDE = 4;
 /**
- * How many points along its side each ground needs. The first three of a place lie on its road, right under the lens on the bumper: they have as many as the game draws them with. The others lie beside it,
- * and there one that repeats every two metres needs fewer than one that repeats every four. In steps of 128, for whoever repeats it least often.
+ * How many points along its side each ground needs: one that repeats every two metres needs fewer than one that repeats every four. The first three of a place lie on its road, right under the lens on the bumper,
+ * the others beside it. In steps of 128, for whoever repeats it least often, and never more than the game draws them with.
  */
 export function grounds(looks: Pick<GroundLook, 'layers'>[]): Map<string, number> {
-  const out = new Map<string, number>(); for (const { layers } of looks) layers.forEach((l, i) => out.set(l.name, Math.max(out.get(l.name) ?? 0, i < 3 ? GROUND_POINTS : Math.min(GROUND_POINTS, Math.ceil(l.size * 1000 / BESIDE / 128) * 128)))); return out;
+  const out = new Map<string, number>(); for (const { layers } of looks) layers.forEach((l, i) => out.set(l.name, Math.max(out.get(l.name) ?? 0, Math.min(GROUND_POINTS, Math.ceil(l.size * 1000 / (i < 3 ? ROAD : BESIDE) / 128) * 128)))); return out;
 }
 
 /** skies that only ever lie behind strong northern lights, and how many points the game shows of them */
