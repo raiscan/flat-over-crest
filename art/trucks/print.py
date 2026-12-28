@@ -6,7 +6,8 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, 'art/cockpit')
 import paint as clocks
 
-here, other = Path('assets/car/daft/tex'), Path('assets/car/flatpack/tex')
+here, other = Path('assets/car/%s/tex' % ('dafter' if '--dressed' in sys.argv else 'daft')), Path('assets/car/flatpack/tex')
+here.mkdir(parents=True, exist_ok=True)
 for file in other.iterdir():
     if file.name.startswith(('interior_', 'suit_', 'metal_', 'tyre_', 'dash_rgh', 'digits')): shutil.copyfile(file, here / file.name)
 N, K = 4096, .105
@@ -81,7 +82,7 @@ def dressed():
     patch(m, brow, -1.3, 1.3, 3.2, 3.82, secondary); patch(m, brow, -1.3, 1.3, 3.82, 3.865, accent)
     word(brow(-.02, 4.30), 'PLINTH', .46, green, wide=2.0)
     patch(m, stern, -1.3, 1.3, 2.75, 3.13, secondary)
-    word(stern(0, 4.36), 'DAFT', .40, green, wide=1.9); word(stern(0, 4.02), 'NO TEA IS LEFT IN THIS VAN OVERNIGHT', .062, green, BOLD, 2.05)
+    word(stern(0, 4.36), 'DAFTER', .40, green, wide=1.9); word(stern(0, 4.02), 'NO TEA IS LEFT IN THIS VAN OVERNIGHT', .062, green, BOLD, 2.05)
     patch(m, face, -1.2, 1.2, 1.2, 1.72, secondary); patch(m, face, -1.2, 1.2, 1.72, 1.765, accent)
     # the roof, for those who fly: a stripe to either side, a number between the scoops and the ironing
     for x in (-.98, .98): m.rectangle((0, (.89 + (x - .07) * .082) * N, .72 * N, (.89 + (x + .07) * .082) * N), fill=secondary)

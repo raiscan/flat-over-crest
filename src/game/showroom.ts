@@ -1,4 +1,5 @@
 import { CAR_SPEC, SHED, type CarId, type Fit, type SceneFrame, type TyreId, type WorldView } from '../contracts.ts';
+import { roomFor } from '../shared/shed.ts';
 import { frameOf } from '../shared/bikes.ts';
 import { damp, lerp, wrapPi } from '../shared/mathx.ts';
 import { GARAGE_REACH } from '../gfx/tow.ts';
@@ -22,8 +23,10 @@ export function whole(id: CarId): { x: [number, number]; top: number; z: [number
 const BEST = Math.PI + 0.74;
 /** Keep the lamp beyond the cushions. Step round a little farther to see both wheels of a bike. */
 export function firstView(id: CarId) {
-  return id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : frameOf(id) ? BEST + .24 : BEST;
+  return id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : frameOf(id) ? BEST + .24 : id === 'soupkitchen' ? -BEST /* the kitchen is on its right */ : BEST;
 }
+/** where the walk round it begins in the shed: a little earlier if its good side is the one we come from */
+const begin = (id: CarId): number => firstView(id) - (id === 'soupkitchen' ? .8 : 0);
 /** the front wheels turned so that their rims face whoever stands there */
 const TOWARDS = -0.30;
 
@@ -64,20 +67,20 @@ export class Showroom {
     const visit = ++this.visit;
     if (!id) return;
     this.bounds = standing ? { x: [-.21, 1.25], top: 2.39, z: [-.55, 1.16] } : whole(id);
-    this.circle = standing ? Math.PI + .35 : firstView(id);
-    this.scene.shed = { id, standing, pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
+    this.circle = standing ? Math.PI + .35 : begin(id);
+    this.scene.shed = { id, standing, big: roomFor(id), pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
     const i = SHED.findIndex(k => k === id), n = SHED.length;
     if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
   }
   reveal(id: CarId) {
-    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = firstView(id); this.away = true;
+    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = begin(id); this.away = true;
   }
   get revealing() { const t = this.scene.shed?.pull; return t !== undefined && t >= 0 && t < 1.5; }
   skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; this.away = true; } }
 
   /** Fit the whole machine and its hem, with the name high on the right. The shed has very little room to step back. */
   private roundShed(dt: number, aspect: number, tyres: TyreId): SceneFrame {
-    const { scene, bounds: b } = this, shed = scene.shed!, c = scene.camera, car = scene.car!;
+    const { scene, bounds: b } = this, shed = scene.shed!, { big = 1 } = shed, c = scene.camera, car = scene.car!;
     c.cut = this.away; this.away = false; this.id = shed.id;
     if (shed.pull !== undefined && shed.pull >= 0 && !this.waiting) shed.pull = Math.min(4, shed.pull + Math.min(dt, .08));
     if (!this.revealing) this.circle += dt * .14;
@@ -86,9 +89,9 @@ export class Showroom {
     for (let i = 0; i < 4; i++) car.wheels[i].travel = -y;
     const mx = (b.x[0] + b.x[1]) * .5, mz = (b.z[0] + b.z[1]) * .5, r = .5 * Math.hypot(b.x[1] - b.x[0], b.z[1] - b.z[0]);
     const small = shed.id === 'piggyback' && !shed.standing, a = Math.sin(this.circle), h = Math.cos(this.circle), height = shed.standing ? 1.28 : (small ? .57 : 1.03) + b.top * .31;
-    const far = Math.min((small ? 1.58 : 3.4) + 1.32 * r, (5.25 - Math.sign(a) * mx) / Math.abs(a), (5.65 - Math.sign(h) * mz) / Math.abs(h));
+    const far = Math.min((small ? 1.58 : 3.4) + 1.32 * r, (5.25 * big - Math.sign(a) * mx) / Math.abs(a), (5.65 * big - Math.sign(h) * mz) / Math.abs(h));
     // Tangents to the circle swept out by the corners. On a long machine, allow less room for the menu as the camera passes the side wall.
-    const hem = r + (small ? .27 : .52), lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), shed.standing ? b.top / (far - r) : (b.top + .16) / (far * .94 - r) / 1.08);
+    const hem = r + (small ? .27 : .52), lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), shed.standing ? b.top / (far - r) : (b.top + .16) / (far * .94 - r) / 1.08) * (big > 1 ? .67 + .11 * b.top : 1); // the taller a truck, the wider
     const shift = Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.874 * aspect * lens) - Math.asin(hem / far));
     const turn = this.circle + shift, close = far * Math.cos(shift) - r;
     const tilt = Math.max(0, Math.atan2(height - .48 * b.top, close) - Math.atan(.21 * lens), Math.atan2(height, close - .45) - Math.atan(.746 * lens));
