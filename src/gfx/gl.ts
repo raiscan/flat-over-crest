@@ -171,6 +171,7 @@ export class Device {
   }
   /** programs asked for so far */
   get asked() { return this.programs.length; }
+  get all(): readonly Program[] { return this.programs; }
   /** Capture the programs made by one synchronous constructor. A stage can ask for more while that scene loads. */
   ownPrograms(first: number) {
     const group = this.programs.slice(first);

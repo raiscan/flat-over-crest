@@ -58,7 +58,7 @@ export class World implements WorldView {
     this.r.dustBehind = rear => this.fx.dust.behind(rear); this.r.glass = this.fx.lens; this.r.marks = this.fx.tracks; this.fx.tracks.asDecal = false;
   }
 
-  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); void frameYield().then(this.show); }
+  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.linked(this.hall.programs, d => progress(0.5 + d * 0.5, 'Switching on the lights')); this.hall.open(); progress(1, 'Ready'); void frameYield().then(this.show); }
   private show = () => {}; /** once the car can be seen */ private readonly seen = new Promise<void>(done => { this.show = done; });
   /** counts changes of mind */ private turn = 0;
   expect(spec: StageSpec | null, instead: boolean) {
