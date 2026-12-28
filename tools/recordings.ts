@@ -145,10 +145,14 @@ export function hasOpus(): boolean {
   return !!Bun.which('ffmpeg') && /\blibopus\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
+/** With so few bits Opus takes about 1.5 dB off everything above 1 kHz, and that is the part of a
+ * call that has to get past the engine. Put on beforehand, it comes out as it went in. */
+const LIFT = 'volume=0.4dB,treble=g=1.7:f=1100';
+
 export function opus(mp3: Uint8Array, rate: number, hz = 8000) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
-    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libopus', '-application', 'voip',
-    '-ar', String(hz), '-ac', '1', '-frame_duration', '60', '-compression_level', '5', '-b:a', rate + 'k', '-f', 'webm', '-'];
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', ...(hz === 8000 ? ['-af', LIFT] : []), '-c:a', 'libopus', '-application', 'voip',
+    '-ar', String(hz), '-ac', '1', '-frame_duration', '60', '-b:a', rate + 'k', '-f', 'webm', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
     if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
