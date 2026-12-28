@@ -31,7 +31,7 @@ test('on Low it comes at half its size; the same content under another name and 
 test('what is not folded comes as it is, and a ground made of both leaves nothing but its two stacks', async () => {
   const before = card.alive('Texture'); const t = await dataTex(gl, 'ground/moss_nrh.jpg'); expect(t.width).toBe(256); gl.freeTexture(t);
   const { color, normal } = await loadLayers(gl, GROUNDS.glen, 512); expect(card.alive('Texture').length).toBe(before.length + 2); expect(pictures.size).toBe(0); gl.freeTexture(color); gl.freeTexture(normal); expect(card.wrong).toEqual([]);
-  for (const [look, wide] of [[GROUNDS.sakura, GROUND_POINTS], [GROUNDS.glen, pointsOf('gravel_wet_grey')]] as const) { const large = await loadLayers(gl, look, 4096); expect([large.color.width, large.normal.width, color.width]).toEqual([wide, wide, 512]); gl.freeTexture(large.color); gl.freeTexture(large.normal); } // no larger than the finest of its pictures, whatever is asked for
+  for (const [look, wide] of [[GROUNDS.sakura, GROUND_POINTS], [GROUNDS.glen, Math.max(...GROUNDS.glen.layers.map(l => pointsOf(l.name)))]] as const) { const large = await loadLayers(gl, look, 4096); expect([large.color.width, large.normal.width, color.width]).toEqual([wide, wide, 512]); gl.freeTexture(large.color); gl.freeTexture(large.normal); } // no larger than the finest of its pictures, whatever is asked for
   expect(await bring([nrh, 'ground/nothing_ra.jpg']).then(() => 'came', () => 'failed')).toBe('failed'); expect(pictures.size).toBe(0);
 });
 
