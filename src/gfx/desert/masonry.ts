@@ -1,5 +1,5 @@
 import type { StageData } from '../../contracts.ts';
-import { PIECE, SHAPES, archOf } from '../../stage/place/masonry.ts';
+import { BANK, PIECE, SHAPES, STUFFS, archOf } from '../../stage/place/masonry.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Mesh } from '../gl.ts';
 import { uploadPart, type Part } from '../glb.ts';
@@ -58,6 +58,11 @@ export class Shell {
     const a = q[0]!, b = q[1]!, d = q[3] ?? q[2]!, u = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!], w = [d[0]! - a[0]!, d[1]! - a[1]!, d[2]! - a[2]!]; let n = [u[1]! * w[2]! - u[2]! * w[1]!, u[2]! * w[0]! - u[0]! * w[2]!, u[0]! * w[1]! - u[1]! * w[0]!], l = Math.hypot(...n); if (l < 1e-6) { const c = q[2]!, v = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!]; n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!]; l = Math.hypot(...n) || 1; }
     const o = this.p.length / 3; q.forEach((v, k) => { this.p.push(v[0]!, v[1]!, v[2]!); this.n.push(n[0]! / l, n[1]! / l, n[2]! / l); this.uv.push(...(uv?.[k] ?? [0.5, -1] as const)); this.x.push(...this.what); }); this.i.push(o, o + 1, o + 2); if (q.length > 3) this.i.push(o, o + 2, o + 3);
   }
+  /** snow that a plough has cut: steep towards the road, a round edge, and behind it down to the ground again */
+  bank(v: readonly number[]) {
+    this.what = [STUFFS.indexOf('snow'), 0, 204, 90]; const cut = (o: number): number[][] => { const [x, z, ox, oz, foot, top, back] = v.slice(o, o + BANK) as [number, number, number, number, number, number, number], q = (a: number, y: number) => [x + ox * a, y, z + oz * a]; return [q(-0.75, foot), q(-0.72, top - 0.42), q(-0.60, top - 0.16), q(-0.34, top - 0.02), q(0.5, top), q(1.9, Math.min(top - 0.3, (top + back) / 2 + 0.2)), q(3.4, Math.min(back, top - 0.3))]; };
+    let was = cut(0); const end = (c: number[][]) => { for (let i = 1; i + 1 < c.length; i++) this.face([c[0]!, c[i]!, c[i + 1]!]); }; end(was); for (let o = BANK; o < v.length; o += BANK) { const now = cut(o); for (let i = 0; i + 1 < now.length; i++) this.face([was[i]!, now[i]!, now[i + 1]!, was[i + 1]!]); was = now; } end(was);
+  }
   piece(v: readonly number[], o: number) {
     const shape = SHAPES[v[o]!]!, windows = v[o + 2]!, [x, y, z, yaw, W, H, L] = [v[o + 4]!, v[o + 5]!, v[o + 6]!, v[o + 7]!, v[o + 8]!, v[o + 9]!, v[o + 10]!], c = Math.cos(yaw), s = Math.sin(yaw), w = W / 2, l = L / 2;
     this.what = [v[o + 1]!, windows, Math.round(Math.min(1, Math.max(0, v[o + 3]!)) * 255), Math.round(Math.abs(Math.sin(x * 12.9 + z * 78.2 + y)) * 255)];
@@ -88,8 +93,8 @@ export class Masonry implements Drawable {
   private p: SurfacePrograms; private blocks: Block[] = []; private seen = new Uint8Array(0); private home = 0;
   constructor(private r: Renderer) { this.p = compileSurface(r.g, surface); }
   load(stage: StageData): void {
-    this.unload(); this.home = this.r.air.windows ?? 0; for (const p of stage.props) if (p.type === 'blocks' && p.path) {
-      const shell = new Shell(); for (let i = 0; i < p.path.length; i += PIECE) shell.piece(p.path, i); if (shell.empty) continue; const [part, extra] = shell.done(), v = part.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, v[i]!); hi[i % 3] = Math.max(hi[i % 3]!, v[i]!); }
+    this.unload(); this.home = this.r.air.windows ?? 0; for (const p of stage.props) if ((p.type === 'blocks' || p.type === 'snowbank') && p.path) {
+      const shell = new Shell(); if (p.type === 'snowbank') shell.bank(p.path); else for (let i = 0; i < p.path.length; i += PIECE) shell.piece(p.path, i); if (shell.empty) continue; const [part, extra] = shell.done(), v = part.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let i = 0; i < v.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, v[i]!); hi[i % 3] = Math.max(hi[i % 3]!, v[i]!); }
       this.blocks.push({ mesh: uploadPart(this.r.g, part, extra), x: p.x, y: p.y, z: p.z, cx: p.x + (lo[0]! + hi[0]!) / 2, cy: p.y + (lo[1]! + hi[1]!) / 2, cz: p.z + (lo[2]! + hi[2]!) / 2, r: Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!) / 2 });
     } this.seen = new Uint8Array(VIEWS * this.blocks.length);
   }
