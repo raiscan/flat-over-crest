@@ -48,7 +48,7 @@ const BROAD = [...birch, sp('scots_pine_open_01', 0.3, 0.62, 1.0, 0.26, 12.6, 0.
 export const chateau: Later = {
   params: {
     tarmac: false, snow: false, surface: Surface.Gravel, half: [3.9, 3.9], grip: 7, topSpeed: 44, maxGrade: 0.12, ditch: 0.1, cutSlope: 0.7, fillSlope: 0.45,
-    rough: 0.45, wild: 0.35, wet: 0.12, puddles: 0.1, steepest: 0.6, droplets: 0.02, dropStrength: 0.2, forest: 0.5, density: 0.05, jumps: 1,
+    rough: 0.45, wild: 0.35, wet: 0.12, puddles: 0.1, steepest: 0.6, droplets: 0.02, dropStrength: 0.2, forest: 0.5, density: 0.05, jumps: 0,
     like: 'glen', sections: () => ({ flow: 1 }), setPieces: ['flow'], lively: 0, steepWant: 0, crests: 0.6, relief: 30, rolling: 0.03, kmh: [100, 100], apart: 26,
     bend: [0, 1, 0, 1], aside: 0, wide: 0, fall: 0, knolls: [0, 1], pull: 0, smooth: 0, fine: [0.8, 97], gullies: 0, bumpy: 0.2, bluff: 0, burns: 0,
     block: 200, edge: [60, 0.6], treeline: () => 1e6, skirts: 0.5, lush: 0.5, stones: 0.15, homes: 0,
@@ -56,6 +56,6 @@ export const chateau: Later = {
   species: { spruce: [...spruce, ...lowSpruce(0.4)], pine: BROAD, broad: BROAD, young: lowSpruce(1), open: [], skirt: lowSpruce(1), bush: [], fern: [sp('bracken_rust', 1, 0.7, 1.2, 0, 0.8, 0.1)], heath: [], stump, log, stick, rock: [sp('boulder_a', 1, 0.5, 1, 0.3, 0.4)] },
   roads: [{ id: 'chateau-1', name: 'The Château', look: 'chateau_frost', seed: 11, length: LONG, difficulty: 0.3 }],
   looks: ['chateau_frost'], names: [['The'], ['Château']], gap: ' ', sheer: 'exact', sea: WATER, land, wood,
-  drawn: { route: () => ground().route, leads: true, half: () => 3.9, crests: () => [], splits: () => [Math.round(LONG / 2)], names: () => [[0, 'The avenue'], [420, 'The lake'], [1050, 'The wood'], [1700, 'The fields']], track: () => false, park: () => false },
+  drawn: { route: () => ground().route, leads: true, half: () => 3.9, jumps: () => [[2292, 1.2]], crests: () => [], splits: () => [Math.round(LONG / 2)], names: () => [[0, 'The avenue'], [420, 'The lake'], [1050, 'The wood'], [1700, 'The fields']], track: () => false, park: () => false },
   dress,
 };
