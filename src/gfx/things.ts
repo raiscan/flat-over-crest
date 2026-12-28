@@ -85,10 +85,12 @@ uniform sampler2DArray uSheetC, uSheetN; uniform float uHomely;`,
   float wet = uWeather.x; s.albedo *= 1.0 - 0.2 * wet; s.rough = mix(s.rough, s.rough * 0.6, wet);`,
 };
 
-interface One { x: number; y: number; z: number; yaw: number; sx: number; sy: number; sz: number; rise: number; seed: number; r: number; g: number; b: number }
+export interface One { x: number; y: number; z: number; yaw: number; sx: number; sy: number; sz: number; rise: number; seed: number; r: number; g: number; b: number }
 interface Batch { move: number; lods: Mesh[]; list: { id: number; x: number; y: number; z: number; r: number }[]; far: number; near: [number, number]; pick: Uint32Array[]; count: Int32Array; base: Int32Array; some: Int32Array; small: boolean }
 interface Scene { batches: Batch[]; spots: Tex; color: Tex; bump: Tex }
 
+/** a family of things: how they are painted, the name of its files, what moves and what gives off light, how bright its lamps are against middle grey, and where they stand */
+export interface Kind { surface: SurfaceDef; file?: string; moves: Record<string, number>; lights: Record<string, readonly { at: number[]; reach: number; color: number[]; much: number; size: number }[]>; homely(r: Renderer): number; pieces(stage: StageData): Map<string, One[]> }
 const cube = (n: number) => ({ sx: n, sy: n, sz: n });
 /** the props of a stage as single pieces, by the name of their model */
 export function pieces(stage: StageData): Map<string, One[]> {
@@ -115,34 +117,36 @@ export function pieces(stage: StageData): Map<string, One[]> {
   return all;
 }
 
+const OLD: Kind = { surface, moves: MOVES, lights: LIGHTS, homely: r => (r.air.windows ?? 0) * 0.18 / r.air.exposure, pieces };
+
 export class Things implements Extra {
   private s: Scene | null = null; private programs: ReturnType<typeof compileSurface>; private cutter: Program; readonly lanterns: Lanterns; fallen: Fallen | null = null; private homely = 0; private turn = 0;
-  constructor(private r: Renderer, /** whose things they are, where another place has borrowed them */ private readonly from?: PlaceId) {
-    this.programs = compileSurface(r.g, surface); this.lanterns = new Lanterns(r);
+  constructor(private r: Renderer, /** whose things they are, where another place has borrowed them */ private readonly from?: PlaceId, private readonly kind = OLD) {
+    this.programs = compileSurface(r.g, kind.surface); this.lanterns = new Lanterns(r);
     this.cutter = r.g.program('own:cut', FULL_VERTEX, `${HEAD}out vec4 o; uniform sampler2D uSheet; uniform ivec2 uAt; void main() { o = texelFetch(uSheet, ivec2(gl_FragCoord.xy) + uAt, 0); }`);
   }
-  /** a sheet of four by four squares as sixteen layers, so that each of them can repeat */
-  private cut(sheet: Tex, format: 'srgb8a' | 'rgba8', name: string): Tex {
-    const g = this.r.g, q = sheet.width >> 2, t = g.texture({ kind: 'array', width: q, height: q, depth: 16, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 8, name }), p = this.cutter; g.blend('none'); g.colorWrite(true);
-    for (let i = 0; i < 16; i++) { const layer = g.target([t], null, { layer: i }); g.setTarget(layer); p.use().t('uSheet', sheet).i('uAt', (i & 3) * q, (i >> 2) * q); g.full(p); g.freeTarget(layer, false); }
+  /** a sheet of four by four squares as sixteen layers, so that each of them can repeat; `across`: so many squares side by side */
+  cut(sheet: Tex, format: 'srgb8a' | 'rgba8', name: string, across = 4): Tex {
+    const g = this.r.g, q = sheet.width / across, depth = across * Math.round(sheet.height / q), t = g.texture({ kind: 'array', width: q, height: q, depth, format, levels: 0, filter: 'mip', wrap: 'repeat', aniso: 8, name }), p = this.cutter; g.blend('none'); g.colorWrite(true);
+    for (let i = 0; i < depth; i++) { const layer = g.target([t], null, { layer: i }); g.setTarget(layer); p.use().t('uSheet', sheet).i('uAt', (i % across) * q, Math.floor(i / across) * q); g.full(p); g.freeTarget(layer, false); }
     g.freeTexture(sheet); g.mips(t); return t;
   }
 
   async load(stage: StageData, _ground: Ground) {
-    const turn = ++this.turn, g = this.r.g, place: PlaceId = this.from ?? stage.spec.place, all = pieces(stage); this.lanterns.lamps = new Float32Array(0);
+    const turn = ++this.turn, g = this.r.g, place = this.kind.file ?? this.from ?? stage.spec.place, { moves, lights } = this.kind, all = this.kind.pieces(stage); this.lanterns.lamps = new Float32Array(0);
     if (!all.size) return;
     const [nodes, colors, bumps] = await together([loadGLB(`props/${place}.glb`), fetchImage(`props/${place}_col.webp`), bring([`props/${place}_nr.jpg`])], shut); if (turn !== this.turn) { shut(colors); shut(bumps); return; }
     const paint = g.texture({ width: colors.width, height: colors.height, format: 'srgb8a', name: 'own sheet' }); g.upload(paint, colors); const color = this.cut(paint, 'srgb8a', 'own colour'), bump = this.cut(bumps.make(g)[0], 'rgba8', 'own bumps'); shut(colors); shut(bumps);
-    let total = 0; for (const list of all.values()) total += list.length; const rows = Math.ceil(total / ROW), data = new Float32Array(ROW * TEXELS * rows * 4), batches: Batch[] = [], lamps: number[] = [], homely = this.homely = (this.r.air.windows ?? 0) * 0.18 / this.r.air.exposure; let id = 0;
+    let total = 0; for (const list of all.values()) total += list.length; const rows = Math.ceil(total / ROW), data = new Float32Array(ROW * TEXELS * rows * 4), batches: Batch[] = [], lamps: number[] = [], homely = this.homely = this.kind.homely(this.r); let id = 0;
     for (const [name, list] of all) {
       const models = [0, 1, 2].map(q => nodes.find(n => n.name === `${name}/${q}`)).filter(n => !!n); if (!models.length) { console.warn(`No model for ${name}`); continue; }
       const p = models[0]!.parts, low = [1e9, 1e9, 1e9], high = [-1e9, -1e9, -1e9]; for (const q of p) for (let i = 0; i < q.position.length; i++) { const v = q.position[i], a = i % 3; if (v < low[a]) low[a] = v; if (v > high[a]) high[a] = v; }
       const mid = (low[1] + high[1]) / 2, R = Math.hypot(Math.max(-low[0], high[0]), (high[1] - low[1]) / 2, Math.max(-low[2], high[2])), entries: Batch['list'] = []; let big = 0;
       for (const o of list) {
-        data.set([o.x, o.y, o.z, o.yaw, o.sx, o.sy, o.sz, o.rise, o.r, o.g, o.b, o.seed], id * TEXELS * 4); const size = R * Math.max(o.sx, o.sy, o.sz) + (MOVES[name] === 1 ? o.sx * 0.7 : 0) + Math.abs(o.rise) / 2; big = Math.max(big, size); entries.push({ id: id++, x: o.x, y: o.y + mid * o.sy, z: o.z, r: size });
-        if (homely) for (const l of LIGHTS[name] ?? []) { const c = Math.cos(o.yaw), q = Math.sin(o.yaw), x = l.at[0] * o.sx, z = l.at[2] * o.sz, k = homely * l.much; lamps.push(o.x + x * c + z * q, o.y + l.at[1] * o.sy, o.z + z * c - x * q, l.reach, l.color[0] * k, l.color[1] * k, l.color[2] * k, l.size); }
+        data.set([o.x, o.y, o.z, o.yaw, o.sx, o.sy, o.sz, o.rise, o.r, o.g, o.b, o.seed], id * TEXELS * 4); const size = R * Math.max(o.sx, o.sy, o.sz) + (moves[name] === 1 ? o.sx * 0.7 : 0) + Math.abs(o.rise) / 2; big = Math.max(big, size); entries.push({ id: id++, x: o.x, y: o.y + mid * o.sy, z: o.z, r: size });
+        if (homely) for (const l of lights[name] ?? []) { const c = Math.cos(o.yaw), q = Math.sin(o.yaw), x = l.at[0] * o.sx, z = l.at[2] * o.sz, k = homely * l.much; lamps.push(o.x + x * c + z * q, o.y + l.at[1] * o.sy, o.z + z * c - x * q, l.reach, l.color[0] * k, l.color[1] * k, l.color[2] * k, l.size); }
       }
-      batches.push({ move: MOVES[name] ?? 0, lods: models.map(m => uploadPart(g, m!.parts.length === 1 ? m!.parts[0] : mergeParts(m!.parts))), list: entries, far: 150 + 150 * big, near: [12 + 6 * big, 34 + 16 * big], pick: models.map(() => new Uint32Array(entries.length)), count: new Int32Array(VIEWS * LEVELS), base: new Int32Array(VIEWS * LEVELS), some: new Int32Array(LEVELS), small: big < 1.3 });
+      batches.push({ move: moves[name] ?? 0, lods: models.map(m => uploadPart(g, m!.parts.length === 1 ? m!.parts[0] : mergeParts(m!.parts))), list: entries, far: 150 + 150 * big, near: [12 + 6 * big, 34 + 16 * big], pick: models.map(() => new Uint32Array(entries.length)), count: new Int32Array(VIEWS * LEVELS), base: new Int32Array(VIEWS * LEVELS), some: new Int32Array(LEVELS), small: big < 1.3 });
     }
     const spots = g.texture({ width: ROW * TEXELS, height: rows, format: 'rgba32f', filter: 'nearest', name: 'own places' }); g.upload(spots, data); this.s = { batches, spots, color, bump }; this.lanterns.lamps = Float32Array.from(lamps); if (lamps.length % LAMP) throw new Error('lamps');
   }
