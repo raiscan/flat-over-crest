@@ -70,6 +70,12 @@ export const HORNS: Record<CarId, HornSpec> = {
     bend: [[0, 0.74], [0.16, 1.12], [0.45, 1.2], [0.8, 1.02], [1, 0.66]], mouth: { hz: [[0, 240], [0.22, 820], [0.6, 700], [1, 260]], q: 1.5 }, again: 1.9 },
   /** a ship that would like to come past */
   daft: { tune: [], chord: [92.5, 116.5, 155.6], flare: 610, ring: 2.7, soft: 0.8, attack: 0.075, scoop: 0.92, least: 0.55, level: 0.097 },
+  /** the horns of the other trucks: two trumpets and a tank of air, the smallest the highest */
+  leek: { tune: [], chord: [277.2, 349.2], flare: 1500, ring: 3, soft: 1.02, attack: 0.02, scoop: 0.96, least: 0.24, level: 0.108 },
+  /** one long trumpet of brass on the roof of the cab */
+  grandad: { tune: [], chord: [174.6, 220], flare: 980, ring: 3.3, soft: 0.92, attack: 0.045, scoop: 0.93, least: 0.36, level: 0.106 },
+  millepiedi: { tune: [], chord: [196, 246.9, 311.1], flare: 1350, ring: 2.8, soft: 1.04, attack: 0.028, scoop: 0.95, least: 0.3, level: 0.098 },
+  kitchensink: { tune: [], chord: [155.6, 233.1], flare: 1100, ring: 2.9, soft: 0.96, attack: 0.04, scoop: 0.95, least: 0.36, level: 0.108 },
   cattlegrid: { tune: [], chord: [484, 592], flare: 3250, ring: 2.18, soft: 1.082, attack: .003, scoop: .969, least: .128, level: .099 },
   /** two discs a third apart, and no manners: parp */
   bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },
