@@ -53,19 +53,19 @@ function tipIn(id: Bike, kmh: number, level: keyof typeof LEVELS = 'off') {
   const lean: number[] = [], turn: number[] = [], bars: number[] = []; for (let i = 0; i < 180; i++) { v.step(dt, hold(-1), []); lean.push(leaning(c.quat)); turn.push(c.angVel[1]); bars.push(c.wheels[0].steer); }
   const end = lean.at(-1)!, when = (list: number[], share: number) => list.findIndex(x => x >= share * list.at(-1)!) / 60; return { lean, turn, bars, end, when, rate: Math.max(...lean.map((x, i) => i ? (x - lean[i - 1]!) * 60 : 0)) };
 }
-const LEANERS = (Object.keys(FRAME) as Bike[]).filter(id => id !== 'puddle' && id !== 'margherita');
+const LEANERS = Object.keys(FRAME) as Bike[];
 
 test('a heavy bike tips in more slowly than a light one, and all of them more slowly the faster they go', () => {
   const slow = Object.fromEntries(LEANERS.map(id => [id, tipIn(id, 50).rate])) as Record<Bike, number>, fast = Object.fromEntries(LEANERS.map(id => [id, tipIn(id, 90).rate])) as Record<Bike, number>;
   const order: Bike[] = ['teaspoon', 'conker', 'billycan', 'carryon', 'fullenglish', 'longweekend']; for (let i = 1; i < order.length; i++) expect(slow[order[i]!], order[i]).toBeLessThan(slow[order[i - 1]!] * .93);
-  for (const [id, least, most] of [['teaspoon', 85, 115], ['mousetrap', 80, 110], ['conker', 70, 90], ['toaster', 70, 95], ['boilwash', 70, 90], ['billycan', 55, 75], ['elbows', 55, 75], ['lighthouse', 42, 58], ['organetto', 40, 58], ['carryon', 40, 56], ['fullenglish', 32, 46], ['settee', 30, 41], ['kettle', 30, 42], ['longweekend', 19, 31]] as const) { expect(slow[id], id).toBeWithin(least, most); expect(fast[id], id).toBeLessThan(slow[id] * .98); }
+  for (const [id, least, most] of [['teaspoon', 85, 115], ['mousetrap', 80, 110], ['conker', 70, 90], ['toaster', 70, 95], ['puddle', 70, 85], ['margherita', 90, 120], ['boilwash', 70, 90], ['billycan', 55, 75], ['elbows', 55, 75], ['lighthouse', 42, 58], ['organetto', 40, 58], ['carryon', 40, 56], ['fullenglish', 32, 46], ['settee', 30, 41], ['kettle', 30, 42], ['longweekend', 19, 31]] as const) { expect(slow[id], id).toBeWithin(least, most); expect(fast[id], id).toBeLessThan(slow[id] * .98); }
 });
 
 test('the bars go against the bend for a moment, then the bike leans, and only then does it turn; it settles without swinging past', () => {
   for (const id of LEANERS) for (const kmh of [50, 90]) for (const level of ['off', 'strong'] as const) {
     const { lean, turn, bars, end, when } = tipIn(id, kmh, level), name = `${id} at ${kmh}, ${level}`;
     expect(Math.min(...bars.slice(0, 12)), name).toBeLessThan(-.0005); expect(when(turn, .5), name).toBeGreaterThan(when(lean, .5)); expect(when(lean, .1), name).toBeGreaterThan(.05);
-    expect(Math.max(...lean) - end, name).toBeLessThan(.6); for (let i = 1; i < lean.length; i++) expect(lean[i]! - lean[i - 1]!, name).toBeGreaterThan(-.05);
+    expect(Math.max(...lean) - end, name).toBeLessThan(id === 'margherita' /* small wheels, and a bit nervous */ ? 1.6 : .6); if (id !== 'margherita') for (let i = 1; i < lean.length; i++) expect(lean[i]! - lean[i - 1]!, name).toBeGreaterThan(-.05);
   }
 });
 

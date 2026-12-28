@@ -27,6 +27,7 @@ const both: Changes = {
 interface Style {
   /** radians: no bend is worth more than this */ bank: number;
   /** tips in more readily than its weight, wheels and bars alone would have it (above 1), or less */ quick?: number;
+  /** how hastily it goes to the angle: 1 settles without swinging past, more is quicker and a bit nervous */ nerves?: number;
   /** what the button does; a bike from the garage has none */ trick?: 'wheelie' | 'pizza' | keyof typeof GUSTS;
   /** how much later than the others it throws anybody off */ mercy?: number;
   /** how firmly the rider leans on the front when it gets light and nobody asked for a wheelie; more with help. A wheel in the air doesn't steer */ keep?: number;
@@ -73,7 +74,7 @@ function pizza(b: Body, to: Vec3, side: number) {
 // across a remount without playing the whole fall backwards. On the rally bike [2] and [3] are wheelie and stunt (+ no hands, - no feet).
 // On the Toaster [2] says whether it threw its rider or only lay down.
 // On the scooter [0] is the lid's clock and [2] and [3] say where the pizza will land.
-function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, { bank: most, trick: does, mercy = 1, keep = 0, fling = 0 }: Style, tips?: Lean): Antics {
+function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, { bank: most, trick: does, mercy = 1, keep = 0, fling = 0 }: Style, tips: Lean): Antics {
   const { mass, rollInertia, pitchInertia, yawInertia, gravity } = c, to: Vec3 = [0, 0, 0], wheelie = does === 'wheelie', pizzas = does === 'pizza', gust: Gust | undefined = does && does in GUSTS ? GUSTS[does as keyof typeof GUSTS] : undefined, again = pizzas ? LID : gust?.again ?? 0;
   let pressed = false, waiting = false, from = 0, throttle = 0, brake = 0, air = 0, slide = 0, safe = 0, wedged = 0;
   let jumps = 0, falls = 0, down = 0, lift = 0, up = false, stunt = false, spill = false, side = 1, order = false, delivery = 0, wanted = 0, wound = 0, corner = 0, heave = 0, hold = 8;
@@ -100,7 +101,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
       throttle = hands.throttle; brake = hands.brake;
       if (down) hands.throttle = hands.steer = hands.handbrake = hands.brake = 0;
     },
-    ...tips && { bars(b: Body, stick: number, slip: number, counter: number) {
+    bars(b, stick, slip, counter) {
       // The stick says how far to lean. The front wheel goes where the lean carries the bike, and for a moment the other way whenever it is to be rolled over.
       const v = b.car.speed, front = b.car.wheels[0], lat = surfaces[front.surface][1], grip = surfaces[front.surface][0] * tyres.frontGrip * (1 - tyres.wetLoss * front.wet), plain = -stick * s.lock / (1 + s.speedScale * v * v);
       slow = 1 - saturate((v - 2.5) / 3.5); loose = saturate((Math.abs(slip) - 1.2 * lat) / (1.5 * lat)); // once it slides the bars are there to catch it, and the lean goes by where the bike turns
@@ -110,7 +111,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
       const need = rear[1] / tyres.bite * .5 * dlog((1 + full) / (1 - full)) - (1 - c.front) * c.wheelbase * push / (v * v); // so far must it slide for the tyres to hold what the lean carries
       behind += (push / v - 2 * (slip - need) - b.yawRate - behind) * Math.min(1, 12 * b.dt); // the front wheel falls into the bend until it turns as quickly as the lean carries, and the tail trails behind like a weathercock
       return lerp(datan(c.wheelbase * (push / v + 3 * behind - .35 * tips.step * tip / v) / v), plain * lerp(1, .4, loose), Math.max(slow, loose)) - Math.max(slow, loose) * lerp(counter, slip * .8, loose); // the front wheel runs where the bike slides to, which is against the bend
-    } },
+    },
     push(b, events) {
       const { car, dt, ahead, aside, roll, pitch, yawRate, grounded } = b, state = car.shed!, front = car.wheels[0], rear = car.wheels[2];
       const speed = Math.abs(ahead), slip = datan(aside / Math.max(4, speed)), help = (b.aids?.slides ?? 2) * .25;
@@ -179,13 +180,13 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         const grip = surfaces[rear.surface][0] * gravity, turn = clamp(front.steer * ahead / c.wheelbase, -1.2, 1.2);
         const limit = grip / Math.max(speed, 5);
         if (!front.contact && wheelie && state[2]) {
-          const yaw = clamp(turn, -limit, limit);
+          const yaw = clamp(lerp(gravity * dsin(roll) / Math.max(.3, dcos(roll)) / Math.max(speed, 3), turn, slow), -limit, limit);
           b.turn = yawInertia * (7 * (yaw - yawRate) - 5 * slip);
           b.push -= mass * car.brake * grip * .55;
           b.shove = -mass * clamp(yawRate * ahead + 3 * aside, -grip, grip);
         } else {
           // Catch a slide with the bars. Leave room for the tail to come round on a loose surface.
-          const excess = slip - clamp(slip, -.11, .11), follow = tips && front.contact ? (1 - slow) * (1 - loose) : 0; // where the front wheel points, there it goes
+          const excess = slip - clamp(slip, -.11, .11), follow = front.contact ? (1 - slow) * (1 - loose) : 0; // where the front wheel points, there it goes
           b.turn -= yawInertia * ((10 + 30 * help) * excess + 2.4 * yawRate * (1 - follow) + 6 * follow * (yawRate - turn));
           if (keep && tilt > .055 && !state[2]) b.nose -= pitchInertia * keep * (.12 + help) * (74 * (tilt - .055) + 11 * Math.max(0, b.pitchRate));
           if (Math.abs(tilt) > .23 && (!wheelie || !state[2])) b.nose -= pitchInertia * (62 * tilt + 9 * b.pitchRate);
@@ -196,13 +197,8 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
           wound = Math.max(0, wound + dt * (over > 0 ? 2 * fling * Math.min(1, over) : -2.2));
           b.turn += yawInertia * Math.sign(yawRate) * 11 * Math.max(0, wound - .2);
         }
-        if (tips) {
-          const rate = tips.rate(speed, surfaces[front.surface][0]), to = ahead > 0 ? clamp(goal, -most, most) : 0;
-          tip = (clamp(tips.pull * (to - roll), -rate, rate) - b.rollRate) / tips.lag; b.lean = rollInertia * tip;
-        } else {
-          const bank = clamp(datan(yawRate * ahead / gravity), -most, most);
-          b.lean = rollInertia * (clamp(118 * (bank - roll), -43, 43) - 17 * b.rollRate);
-        }
+        const rate = tips.rate(speed, surfaces[front.surface][0]), to = ahead > 0 ? clamp(goal, -most, most) : 0;
+        tip = (clamp(tips.pull * (to - roll), -rate, rate) - b.rollRate) / tips.lag; b.lean = rollInertia * tip;
         slide = speed + Math.abs(aside) > 7 && (Math.abs(slip) > .45 + .36 * help || ahead < -6 && car.gear > 0) ? slide + dt : Math.max(0, slide - 2 * dt);
       } else {
         wound = corner = 0;
@@ -211,7 +207,7 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
         const level = datan(road.grade[i]), catchIt = (b.aids?.jumps ?? 2) * .25;
         const aim = level + (throttle - brake) * (.31 - .21 * catchIt);
         b.nose = pitchInertia * ((16 + 16 * catchIt) * (aim - pitch) - 6 * b.pitchRate);
-        const right = tips ? saturate(air * 3) : 1; // over a hop it keeps its lean, over a jump it comes upright
+        const right = saturate(air * 3); // over a hop it keeps its lean, over a jump it comes upright
         b.lean = rollInertia * right * (-16 * roll - 6 * b.rollRate); b.turn = -yawInertia * 3 * yawRate; tip = 0;
       }
       wedged = throttle > .5 && speed < .95 && car.gear > 0 && Math.abs(car.d) > 2 ? wedged + dt : 0;
@@ -248,9 +244,9 @@ function rider({ chassis: c, drive: d, steering: s, tyres, surfaces }: Tuning, {
 }
 
 /** the rider of a solo bike, and how it leans */
-const solo = (frame: Frame, style: Style) => { const lean = (tuning: Tuning) => leanOf(tuning, frame, style.bank, style.quick); return { lean, antics: (tuning: Tuning) => rider(tuning, style, lean(tuning)) }; };
+const solo = (frame: Frame, style: Style) => { const lean = (tuning: Tuning) => leanOf(tuning, frame, style); return { lean, antics: (tuning: Tuning) => rider(tuning, style, lean(tuning)) }; };
 
-export const puddle: Machine = { changes: both, antics: tuning => rider(tuning, { bank: .87, trick: 'wheelie' }) };
+export const puddle: Machine = { ...solo(FRAME.puddle, { bank: .87, quick: .85, trick: 'wheelie' }), changes: both };
 /** A long slow single. It pulls from walking pace and has said what it has to say by six thousand. */
 export const billycan: Machine = {
   ...solo(FRAME.billycan, { bank: .79 }), changes: {
@@ -381,7 +377,7 @@ export const settee: Machine = {
   },
 };
 export const margherita: Machine = {
-  antics: tuning => rider(tuning, { bank: .68, trick: 'pizza' }), changes: {
+  ...solo(FRAME.margherita, { bank: .68, quick: .95, nerves: 1.5, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },
     drive: { ...both.drive, launch: 4600, resume: 8000, shiftUp: 7550, shiftDown: 4200, speeds: [14, 40, 60, 81, 106], torque: [6, 10, 14, 17, 18.5, 19, 18, 15, 11, 7], inertia: .23, brake: 2600, engineBrake: .4 },
     steering: { ...both.steering, lock: .57, speedScale: .0068 },
