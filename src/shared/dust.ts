@@ -25,13 +25,13 @@ export const prizeOf = (c: DustClass): CarId | null => { const id = PRIZES[c]; r
 export const ordinary = (): CarId[] => (TRUCKS as readonly CarId[]).filter(id => id !== PRIZES.truck && !CAR_SPEC[id].soon);
 
 /**
- * The huge van that comes past in The Big Nothing and lies on its side before The Storm. `full`: the car it is, in full dress; null: it is not in the game yet, and a stand-in of simple shapes drives
- * (src/gfx/desert). `plain`: the one without sofa and roof load, which can be won. Whoever drives either of them meets neither the van nor the wreck
+ * The huge van that comes past in The Big Nothing and lies on its side before The Storm. `full`: the car it is, in full dress. As long as that one is not in the game a stand-in of simple shapes drives
+ * (src/gfx/desert), and as soon as it is it comes by itself. `plain`: the one without sofa and roof load, which can be won. Whoever drives either of them meets neither the van nor the wreck
  */
-export const LEGEND: { readonly full: string | null; readonly plain: string } = { full: null, plain: 'daft' };
+export const LEGEND: { readonly full: string; readonly plain: string } = { full: 'dafter', plain: 'daft' };
 export const isLegend = (id: string): boolean => id === LEGEND.full || id === LEGEND.plain;
 /** how it looks when it comes past or lies there, as soon as it is in the game: in its own colours, number 17 */
-export function legend(): { id: CarId; livery: Livery; metal: 0 } | null { const id = LEGEND.full as CarId | null; return id && ALL_CARS.includes(id) && !CAR_SPEC[id].soon ? { id, livery: { ...CAR_SPEC[id].works, number: 17, wrap: 'none' }, metal: 0 } : null; }
+export function legend(): { id: CarId; livery: Livery; metal: 0 } | null { const id = LEGEND.full as CarId; return ALL_CARS.includes(id) && !CAR_SPEC[id].soon ? { id, livery: { ...CAR_SPEC[id].works, number: 17, wrap: 'none' }, metal: 0 } : null; }
 /** the stage without the wreck, for the wheels: the picture leaves it out by itself (`unwrecked` in SceneFrame) */
 export function withoutWreck(stage: StageData): StageData {
   const p = stage.props.find(p => p.type === 'tipped'); if (!p) return stage; const { circles: C, segments: S } = stage.colliders, far = (x: number, z: number) => Math.sqrt((x - p.x) ** 2 + (z - p.z) ** 2) > 5, circles: number[] = [], segments: number[] = [];
