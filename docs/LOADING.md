@@ -30,6 +30,24 @@ What the numbers say:
 - A second visit fetches everything again when the host lets the browser keep nothing.
 - Making a stage (`src/stage`) takes 5 to 11 seconds of one processor core for its 900 squares of ground, spread over up to 8 helpers. Kept ready-made it would weigh about 50 MB a stage, so that is not the way.
 
+## With 77 MB off the page (28 December 2026)
+
+The page of that morning (258.6 MB) and the lighter one (181.7 MB) by turns, so that both met the same busy computer. First visits, medians, Rory as co-driver.
+
+| line | page | runs | title | car | car in full | scenery | drive | MB until scenery | MB in all |
+|---|---|---|---|---|---|---|---|---|---|
+| 100 Mbit/s, 20 ms | before | 8 | 0.2 | 1.9 | 2.45 | 5.65 | 3.1 | 34.5 | 44.1 |
+| 100 Mbit/s, 20 ms | after | 8 | 0.2 | 2.05 | 2.1 | 5.05 | 2.8 | 25.2 | 32.6 |
+| 10 Mbit/s, 60 ms | before | 3 | 1.2 | 3.7 | 6.7 | 29.2 | 6.9 | 34.5 | 44.1 |
+| 10 Mbit/s, 60 ms | after | 3 | 1.2 | 3.6 | 4.4 | 21.6 | 4.8 | 25.2 | 32.5 |
+| 100 Mbit/s, 20 ms, Chrome for Windows | before | 6 | 0.2 | 3.7 | 5.5 | 10.35 | 3.9 | 34.5 | 44.1 |
+| 100 Mbit/s, 20 ms, Chrome for Windows | after | 6 | 0.2 | 4.05 | 5.85 | 10.5 | 3.55 | 25.2 | 32.6 |
+
+- A car's three shapes come out of one pack now. At first that made it stand there 0.1 to 0.3 seconds later. So they are unpacked beside the car's table of materials now, not after it, and the full shape is built after the first picture (`CarModel`). On the quick line it is seen about 0.1 seconds later than before now and is complete about 0.4 seconds sooner. In Chrome for Windows the runs of one page differ by a second, which is more than the two pages do.
+- On a slow line it is still the megabytes, and there are fewer of them.
+- Whenever something else works on the graphics card, the car waits for its shaders and takes 3 to 6 seconds, whichever page it is. One run of each says nothing: measure by turns.
+- What everything weighs on the card at 1600x900: 1859 MB instead of 2256 at Glen Corrie, 1804 instead of 2105 on Tembo Plains, 1812 instead of 1932 in Norrfjäll, 1745 instead of 1844 at Carrick Head.
+
 ## A long lap
 
 The island has 5,300 squares of ground instead of 900 and takes 10 seconds from "Go!" to the start line on this computer (26 December 2026), the coast road 4.5. More than 8 helpers do not make it quicker, they only get in each other's way.

@@ -93,7 +93,7 @@ What is **not** known yet:
 | ANGLE | 2.7 MB | 8.6 MB | 130 instead of 142 | could help where a driver is bad | out |
 | SDL3 | 1.1 MB | 2.8 MB | none | window and controllers, which Electron has | out |
 
-The game itself is 255 MB. Without Electron another engine would have to run the code (bun: 62 MB), so leaving it out saves about 35 MB and costs all menus and sounds a second time. In memory it takes about 500 MB beside the game.
+The game itself is 182 MB. Without Electron another engine would have to run the code (bun: 62 MB), so leaving it out saves about 35 MB and costs all menus and sounds a second time. In memory it takes about 500 MB beside the game.
 
 ## Picture options (only in the program)
 
@@ -112,7 +112,7 @@ By the figures above, 144 a second at 3440x1440 should be possible at 85 to 95 %
 
 - **Roads are kept** once they have been made: by their number and by a fingerprint of the generator, so that a changed generator never gets an old road. At most 2 GB, the oldest go first. Random roads are not kept.
 - **Shader programs are kept** by the library. Only the first start and a new driver have to wait.
-- **Pictures are kept as the card wants them** (BC7). Nothing to decode, and the photographs among them take a quarter of the room on the card, where everything together weighs 2.2 GB today. How they look is compared side by side before that goes in.
+- **Pictures are kept as the card wants them** (BC7). Nothing to decode, and the photographs among them take a quarter of the room on the card, where everything together weighs 1.7 to 1.9 GB today. How they look is compared side by side before that goes in.
 
 Aim: menu in 3 seconds, start line in 2, from the second time on.
 
@@ -128,7 +128,7 @@ Each ends with something to try. If a step does not reach its mark, we stop and 
    *Mark: every choice survives a restart, and a wrong one goes back by itself after ten seconds.*
 4. **Shorter waiting**, as above.
    *Mark: the aim, and roads from the disk equal to freshly made ones, byte for byte.*
-5. **Giving it to people.** One folder for Windows, one for Linux, made by `bun native/pack.ts <folder>` on the system it is for. *Both run: 524 MB for Linux, 606 MB for Windows.* Saved games come over from the page through a file one can keep as a copy, too.
+5. **Giving it to people.** One folder for Windows, one for Linux, made by `bun native/pack.ts <folder>` on the system it is for. *Both run: 475 MB for Linux, and Windows takes about 80 MB more.* Saved games come over from the page through a file one can keep as a copy, too.
    *Mark: runs on a computer that has never seen any of our tools.*
 
 `test/native/calls.test.ts` watches that the bridge knows every graphics call in `src/gfx`, so a new one is noticed at once. Everything there was before runs unchanged.
