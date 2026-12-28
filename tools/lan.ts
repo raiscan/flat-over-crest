@@ -12,6 +12,7 @@ import type { ServerWebSocket } from 'bun';
 import { proper } from '../src/net/proper.ts';
 import { LEAD, TableHost, TAKEN, type Side } from '../src/net/table.ts';
 import { POSE_BYTES } from '../src/net/wire.ts';
+import { engineBanks } from './books.ts';
 
 const TYPES: Record<string, string> = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/plain; charset=utf-8', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp3: 'audio/mpeg', woff2: 'font/woff2' };
 
@@ -26,7 +27,10 @@ export function addresses(): string[] {
 export const near = (ip = ''): boolean => /^(::ffff:)?(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\.|^::1$/i.test(ip);
 
 /** the page learns that there is a table here, and what to type on the other computer; or that it has a window of its own (window.ts) */
-const seated = (html: string, port: number | undefined, own = false) => new Response(html.replace(/<head>/i, own ? '<head><meta name="foc-window" content="">' : `<head><meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}">`), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
+const seated = (html: string, port: number | undefined, own = false) => {
+  const tag = own ? '<meta name="foc-window" content="">' : `<meta name="foc-table" content="${addresses().map(a => `http://${a}:${port}`).join(' ')}">`;
+  return new Response(html.replace(/<head>/i, '<head><meta name="foc-recordings">' + tag), { headers: { 'content-type': TYPES.html, 'cache-control': 'no-store' } });
+};
 
 interface Guest { side: Side | -1 }
 export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.0.0.0', lead = LEAD, own = false } = {}) {
@@ -50,7 +54,15 @@ export function serve({ port = 5200, dir = 'dist/web', from = '', hostname = '0.
         const got = await fetch(from + url.pathname + url.search); if (got.ok && url.pathname === '/') return seated(await got.text(), server.port);
         return new Response(got.body, { status: got.status, headers: { 'content-type': got.headers.get('content-type') ?? 'application/octet-stream', 'cache-control': 'no-store' } });
       }
-      const file = join(root, path === '/' || path === sep ? 'index.html' : path); if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) return new Response('not found', { status: 404 });
+      let file = join(root, path === '/' || path === sep ? 'index.html' : path);
+      if (!file.startsWith(root + sep)) return new Response('not found', { status: 404 });
+      // A second computer over plain HTTP cannot use an audio worklet. Older builds already have the recordings.
+      if (!existsSync(file)) {
+        const asset = url.pathname.slice('/assets/'.length);
+        if (!url.pathname.startsWith('/assets/') || !engineBanks.has(asset)) return new Response('not found', { status: 404 });
+        file = join(import.meta.dir, '..', 'assets', asset);
+      }
+      if (!existsSync(file) || !statSync(file).isFile()) return new Response('not found', { status: 404 });
       const info = statSync(file), tag = `"${info.size.toString(36)}-${Math.round(info.mtimeMs).toString(36)}"`, headers: Record<string, string> = { 'content-type': TYPES[file.slice(file.lastIndexOf('.') + 1)] ?? 'application/octet-stream', 'cache-control': 'no-cache', etag: tag };
       if (file.endsWith(sep + 'index.html')) return seated(await Bun.file(file).text(), server.port, own);
       if (request.headers.get('if-none-match') === tag) return new Response(null, { status: 304, headers });

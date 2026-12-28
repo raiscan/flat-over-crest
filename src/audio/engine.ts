@@ -341,8 +341,13 @@ export async function createEngine(
       engine.port.onmessage = (event: MessageEvent<number>) => live.onBang?.(event.data);
       return live;
     } catch {
-      // Hosts that disallow Blob worklets use the same pressure model in the loop bank.
+      // Try the recordings where they are available.
     }
+  }
+  // A browser may block even a secure page's worklet. Leave just the engine quiet there,
+  // without waiting for retries on a recording only the home server and offline folder have.
+  if (globalThis.__PRINTS__ && !globalThis.document?.querySelector('meta[name="foc-recordings"]')) {
+    return { setCar() {}, update() {}, async ready() {} };
   }
   return sampledEngine(ctx, exterior, mechanical, loadFallback);
 }

@@ -1,5 +1,9 @@
-import { CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
+import { fallbackBank } from '../src/audio/engine.ts';
+import { ALL_CARS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { makePack } from '../src/shared/letters.ts';
+
+/** Only these recordings may come straight from the asset folder on a home game over HTTP. */
+export const engineBanks = new Set(ALL_CARS.map(car => 'audio/' + fallbackBank(car) + '.mp3'));
 
 /** A board already comes with Rory. Four more readers travel together with all their shapes and dyes. */
 export const wardrobe = (f: string) => {
