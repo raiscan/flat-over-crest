@@ -99,6 +99,9 @@ test('nothing is read out here, and what the main menu was saying stops at once'
   const all: NavInput[] = ['down', 'tabR', 'left', 'down', 'tabL', 'ok', 'down', 'right', 'tabR', 'ok', 'right', 'back', 'tabR', 'down']; for (const k of all) { key(k); expect(screen()).toBe('privateer'); await nap(5); } await nap(500); expect(read.flat()).toEqual([]);
 });
 
+/** the one thing that leaves this career: the farmer's tractor, for a place among the first three in the Village Cup */
+const withTractor = (store: string) => { const all = JSON.parse(store) as [string, string][], purse = all.find(([key]) => key === 'foc.v1.purse')!, kept = JSON.parse(purse[1]); kept.things.push('car:bull'); kept.fresh.push('bull'); purse[1] = JSON.stringify(kept); return JSON.stringify(all); };
+
 test('from the first advertisement to the end of the Village Cup, twice, with the keys alone', async () => {
   const { book } = host.privateer, before = others(), tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, row = (label: string) => root.querySelectorAll('.pv-row').findIndex(e => e.textContent.startsWith(label)), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus'));
   const to = (label: string) => { const want = row(label); if (want < 0) throw new Error(`no row says ${label}: ${text()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); }, drive = async () => { await until(() => screen() === 'drive'); game.skipCountdown(); await nap(6); game.finish(); expect(screen()).toBe('results'); };
@@ -111,7 +114,7 @@ test('from the first advertisement to the end of the Village Cup, twice, with th
     while (book.event) { book.motor!.ills.discs = 0.6; key('ok'); expect(screen()).toBe('privateer'); expect(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab).toBe('service'); expect(at()).toBe(0); /* never on the way out: a second press would drive off with everything broken */ to('A cup of tea'); key('ok'); expect(book.event.service!.spent).toBe(2); to('Out to'); key('ok'); await drive(); }
     expect(text()).toContain('Prize'); expect(book.money).toBeGreaterThan(money - 25); key('back'); expect(screen()).toBe('privateer');
   }
-  expect(book.open).toBe(2); expect(others()).toBe(before); expect(errors).toEqual([]);
+  expect(book.open).toBe(2); expect(book.village).toBeGreaterThan(0); expect(others()).toBe(withTractor(before)); expect(errors).toEqual([]);
 }, 20_000);
 
 test('the calendar: left and right turn to the weekends to come, which can be read and not entered; a rallycross meeting is a heat, a service park and a final with four others', async () => {
@@ -195,6 +198,7 @@ test('without a penny and without a car: Mr Frost first, or another tin, on the 
 });
 
 test('five thousand keys in any order: no page stumbles, and the rest of the store does not move', async () => {
+  const store = JSON.parse(kept.get('foc.v1.purse')!); store.things.push('car:bull'); kept.set('foc.v1.purse', JSON.stringify(store)); host.purse.unwrapped('bull'); expect(host.purse.has('car:bull')).toBe(true); // the tractor is there already, or it would come along the way
   switchOn(); press('Career'); host.privateer.book.money = 30000; const before = others(), dice = new Rng(77), keys: NavInput[] = ['up', 'down', 'down', 'down', 'left', 'right', 'right', 'ok', 'ok', 'ok', 'tabL', 'tabR', 'back'], seen = new Set<string>(), kinds = new Set<string>(); let runs = 0;
   for (let i = 0; i < 5000; i++) {
     if (i % 200 === 199 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } const turn = Math.floor(i / 200) % 3; if (turn) soon(turn === 1 ? 'lr' : 'x'); turn === 0 ? book.enter('sprint', 'l') : turn === 1 ? book.enter('rally', 'lr') : book.enter('cross', 'l'); } // so that everything has its turn; "Start over" takes the licence away again

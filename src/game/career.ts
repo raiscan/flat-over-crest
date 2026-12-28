@@ -8,6 +8,14 @@ const KEY = 'foc.v1.career', IDS = LEVELS.flatMap(l => [...l.tests.map(t => t.id
 const grade = (x: unknown): Grade => (x === 1 || x === 2 || x === 3 ? x : 0);
 const known = (x: unknown): x is CarId => CARS.includes(x as CarId);
 
+/**
+ * There are two Village Cups, one in each career, and one farmer. Whoever was on the box in the grown-ups' (`village`) gets his tractor as well, into the garage of the normal game; once,
+ * and also when that was before this rule was there. True when it has just changed hands.
+ */
+export function tractor(purse: Purse, village: Grade): boolean {
+  const car = LEVELS[0]!.rally.prize; if (!car || !village || CAR_SPEC[car].soon || purse.has(`car:${car}`)) return false; purse.give(car); return true;
+}
+
 export class Career {
   /** medals of the tests, colours of the cups */
   private done: Record<string, Grade> = {};

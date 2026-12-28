@@ -16,7 +16,6 @@ graphics, grille, badge, vents, wheel design).
 | `src/sim/tuning.ts` | weight, springs, engine, gears, tyres. `test/sim/cars.test.ts` drives it. `real` holds what is different with "Real cars" on (Options, Game): the engine and the gears a car of its kind had, its weight where today's is far off, how much of that lies on the front wheels (`front`), and the tyres to go with it; `real` in `CAR_SPEC` is the rev limit when that is another. `long` is how much longer its long gears end than the team's: as fast as the engine would take the real one, never more than 213 mph. `test/sim/real.test.ts` drives those. The road car for the grown-up career stands in `src/sim/road.ts` |
 | `src/audio/engine-model.ts`, `horn.ts`, `mixer.ts` | the engine is a model of cylinders and pipes, the horn a tune or a chord, the mixer says how it sounds from inside |
 | `src/gfx/trip.ts` | only if the dashboard has a display with seven-segment figures or a counter with drums: where they stand on the picture of the dials and in which colours, so that they count along (`test/gfx/trip.test.ts` compares both). It also paints the rev counter red from an earlier point where a real engine stops earlier, with a turned copy of the red on the picture: so draw that face with `face` in `art/cockpit/paint.py`, 384 x 384 in the upper left corner, and note under `PAINTED` where its red begins when that is not the limit |
-| `assets/audio/engine-<id>.mp3` | the same engine as a recording, for browsers without a live one: `bun test/audio/render-fallback.ts` |
 
 Cars in the normal game should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be. After a change to any of them run `bun tools/medals.ts`: every car of the normal game has medals of its own, on every road.
 
@@ -24,13 +23,17 @@ The trucks (`TRUCKS` in `src/contracts.ts`, art/trucks/README.md) stand beside a
 
 `CARS` stays in ghost order. The two championship lists are subsets of it. `PRIVATE_CARS` brings both of those lists and the dealer's own cars together. It leaves out the three secret prizes. In the adult career a car may enter either kind of event when the class allows it. For sound, bodywork and checks across all three lists use `ALL_CARS`.
 
-A private car needs its line in `src/shared/privateer/cars.ts`, its road engine and gears in `src/sim/road.ts`, and its own timed runs with `bun tools/privateer.ts --gains <id>`. Put a shared recording under `RECORDED` in `src/audio/engine.ts` when an engine already on the page will do for browsers without live sound. The Chaperone in `art/range/` is a worked example.
+A private car needs its line in `src/shared/privateer/cars.ts`, its road engine and gears in `src/sim/road.ts`, and its own timed runs with `bun tools/privateer.ts --gains <id>`. The Chaperone in `art/range/` is a worked example.
 
 ## 2. The files in `assets/car/<id>/`
 
 `car.glb` (the full model, up to about 250,000 triangles and 11 MB), `car_lod1.glb` (up to 70,000), `car_lod2.glb` (up to 14,000),
 `car_proxy.glb` (one closed hull of up to 600 triangles, used in reflections and shadows), `car.json` (eye, places of the lamps
-and exhausts) and `tex/`. Everything together at most 16 MB.
+and exhausts) and `tex/`. Everything together at most 16 MB. The finished page makes both `lod` shapes out of the full one. The number of
+triangles of each part in these files is about the least it gets, so a part that is missing in them stays away from afar on the page too. It gets more where it would be off by more
+than half a point of a 4K screen (a wheel stays round, however many blocks its tyre has) and wherever it would show what the full shape hides: a dark lining a few millimetres
+under the paint, the back of a sign, a hole in a mudguard. `tools/levels.ts` looks for that from 14 sides. If the shapes are something of their own (the tank's tracks are links
+from near and a belt from afar), add the car to `REDRAWN` there, and they travel as they are.
 
 **Axes:** origin on the ground at the middle of the wheelbase. In Blender the nose points to +Y and the right side is +X.
 

@@ -18,7 +18,7 @@ function paper() {
     (nodes[kind] ??= []).push(node); return node;
   };
   const ctx = {
-    currentTime: 0, createPeriodicWave: () => ({}),
+    currentTime: 0, sampleRate: 8000, createPeriodicWave: () => ({}),
     createBuffer(_: number, length: number, rate: number) {
       const data = new Float32Array(length);
       return { duration: length / rate, getChannelData: () => data };
@@ -38,7 +38,7 @@ async function scene() {
   theirs.rpm = 5000; theirs.throttle = 1;
   const rival: RivalFrame = { car: theirs, id: 'tarn', livery: { primary: '', secondary: '', accent: '', number: 1, wrap: 'none' }, metal: 0, tyres: 'gravel', ringed: false, hornKind: 'own', lights: { head: false, brake: false, reverse: false }, horn: false, events, jumped: false };
   const frame = { car: mine, place: 'glen', camera: { pos: [0, 0, 0], forward: [0, 0, 1], up: [0, 1, 0], vel: [0, 0, 0], mode: 'chase' } } as unknown as AudioFrame;
-  other.update(rival, frame, 0); await Bun.sleep(1); // the engine's recordings arrive a moment later
+  other.update(rival, frame, 0); while (!nodes.ChannelSplitter) await Bun.sleep(1); // the engine's loops are ready a moment later
   const hear = (z: number, x = 0, vz = 0) => {
     theirs.pos = [x, 0, z]; theirs.vel = [0, 0, vz]; other.update(rival, frame, 1); const pitch = Math.max(...nodes.BufferSource.map(s => s.playbackRate.value));
     return { pan: nodes.StereoPanner[0].pan.value as number, loud: nodes.Gain[0].gain.value as number, dull: nodes.BiquadFilter[0].frequency.value as number, pitch };
@@ -252,8 +252,8 @@ test('two engines need the worklet only once, and one that is switched off is si
   let text = '', loads = 0, made = 0; const before = (globalThis as any).AudioWorkletNode;
   (globalThis as any).AudioWorkletNode = class { port = {}; parameters = { get: () => new Param() }; constructor() { made++; } connect() {} };
   try {
-    const ctx = { audioWorklet: { addModule: async (url: string) => { loads++; text = await (await fetch(url)).text(); } } } as unknown as BaseAudioContext, none = async () => { throw new Error('no recordings wanted'); };
-    await createEngine(ctx, {} as AudioNode, {} as AudioNode, none); await createEngine(ctx, {} as AudioNode, {} as AudioNode, none);
+    const ctx = { audioWorklet: { addModule: async (url: string) => { loads++; text = await (await fetch(url)).text(); } } } as unknown as BaseAudioContext;
+    await createEngine(ctx, {} as AudioNode, {} as AudioNode); await createEngine(ctx, {} as AudioNode, {} as AudioNode);
   } finally { (globalThis as any).AudioWorkletNode = before; }
   expect(loads).toBe(1); expect(made).toBe(2);
   let Engine: any; new Function('AudioWorkletProcessor', 'registerProcessor', 'sampleRate', text)(class { port = { postMessage() {} }; }, (_: string, c: any) => { Engine = c; }, 48000);

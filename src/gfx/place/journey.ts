@@ -56,7 +56,7 @@ export const pass: LaterLook = {
 /** The Night Ferry: a clear night, and all the light there is comes from people */
 export const ferry: LaterLook = {
   ground: ground([0.10, 0.10, 0.09], 0.7, HILL, COBBLES, { TARMAC: 1, SILT: 'vec3(0.006, 0.010, 0.016)' }),
-  airs: { ferry_night: air({ sky: 'fjell_night', sunSide: 0.4, skyGain: 1, sunGain: 0, sun: [1, 1, 1], sunSize: 6, fog: { density: 0.0011, falloff: 0.02, haze: 0.00012, tint: [1, 1, 1], extinction: [1, 1, 1], g: 0.6, sun: 0, banks: 0.35 }, wet: 0.35, rain: 0, snow: 0, wind: 0.2, exposure: 1.55, adapt: 0.5, grade: grade(1.5, 1.06, -0.01), lamps: 1, lampPower: 6, aurora: 0, glow: [0.55, 0.62, 0.90], tint: [0.55, 0.72, 1.35], local: [0.55, 0.8], windows: 2.6 }) },
+  airs: { ferry_night: air({ sky: 'fjell_night', sunSide: 0.4, skyGain: 1, sunGain: 0, sun: [1, 1, 1], sunSize: 6, fog: { density: 0.0011, falloff: 0.02, haze: 0.00012, tint: [1, 1, 1], extinction: [1, 1, 1], g: 0.6, sun: 0, banks: 0.35 }, wet: 0.35, rain: 0, snow: 0, wind: 0.2, exposure: 1.55, adapt: 0.5, grade: grade(1.5, 1.06, -0.01), lamps: 1, lampPower: 6, stars: 0.8, glow: [0.55, 0.62, 0.90], tint: [0.55, 0.72, 1.35], local: [0.55, 0.8], windows: 2.6 }) },
   palette: GREY, dirt: [0.16, 0.15, 0.14], herds: [], birds: {}, crowd: 'wet', homes: 'coast', cover: { as: 'col' },
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.5, 0.5, 0.5])],
 };

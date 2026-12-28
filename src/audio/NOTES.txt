@@ -14,21 +14,22 @@ The engines (engine-model.ts)
 - `howl` is a resonance that climbs with the revs, `edge` steepens the pulses under load, `shrink` shortens them with the revs.
 - What comes on top is made by the same model from the pedal, the boost and the gear lever, not played from clips: `surge` (no dump
   valve: beats that get slower), `valve`, `antilag` (bangs as long as the foot is off), `pops`, `bang` and `crack` at an upshift.
-  So the worklet, the recordings and the other car in a race agree. `extras` gives only that, for the last slot of the recordings.
+  So the worklet, the loops of bank.ts and the other car in a race agree. `extras` gives only that, for what the loops play when the foot comes off.
 - `cam` is a second camshaft that takes over at one speed and lets go at a lower one. `rattle` is everything loose,
   `tear` the rasp of a thin pipe from one speed on, `brap` half of the cylinders going off late while a gear goes in.
 - `diesel` is the one engine without a car of its own: the vans of the career for grown-ups have it (setCar's `own`). Hard, short pulses and a clatter on every beat,
-  with the foot off as well; no bangs, and a whistle only with a turbocharger. A browser without a live engine hears the Errand's recording instead.
+  with the foot off as well; no bangs, and a whistle only with a turbocharger.
 - Electric (motor-model.ts): no cylinders. A growl while the motors push, two notes that sing while they charge, a gear wheel and air on top,
   a shove when the foot goes down, and a hum of two notes when it stands. readEngine() in nodes.ts takes the speed of each motor from the
-  wheels of its axle and the power from VehicleState.power (from the feet where nobody says it). As recordings: power -1 and 1 at eight speeds, and the hum in the last slot.
+  wheels of its axle and the power from VehicleState.power (from the feet where nobody says it). As loops: power -1 and 1 at eight speeds, and the hum in one of its own.
 - Every bang is reported (`bang()`), and the game draws a flame for it. Nobody has told the sim: it is heard and seen, nothing else.
 - A blade on the tail that comes up has a motor of its own: the game reckons with the Popup of the picture, AudioFrame.servo says which way it turns.
   Whether it belongs up is decided once, by src/sim/aero.ts, and travels as VehicleState.blade: to both of them, onto the film and to the other player.
 - Fans under a car sing (`fans` in the mixer's CarSound, blow()): higher and louder with VehicleState.fan, nothing when it is 0. The Peregrine's cannot be set and always runs.
 - In the garage rev() lets the engine out by a door of its own, since the world is silent there. src/game/revving.ts is the foot,
   the starter and the flywheel; --garage bock,oni instead of --audition plays it.
-- Use test/audio/render-fallback.ts after changing an engine with its own recording. The shed borrows its recordings from other cars.
+- A live engine needs a secure page: https, or this very computer. Everywhere else, and where a browser refuses the worklet, bank.ts lets the same model fill
+  sixteen short loops when a car is chosen, a fifth to half a second of work in small pieces, and engine.ts blends those. Nothing is recorded, no car needs anything of its own.
 - To hear or measure one car: bun test/audio/run-browser.ts chromium --audition bock,oni [--short] [--sampled]
   drives it with the real gearbox and turbocharger through the real mixer; --drive bock,oni is a minute on a stage with the computer at the wheel. test/audio/orders.ts says what an engine is made of.
 - Measured against open recordings of a real flat four and a real four in a row (not in the game). Nobody's ears have been asked.
@@ -43,7 +44,7 @@ The shed (shed.ts, tricks.ts, foley.ts)
 - The roadside van, the crowd with the pizza and the fish stay put while the listener moves. Fish use the launch and drag of
   gfx/shed/fishtank.ts. The mixer knows only the ground height at the tank, so on a slope the slap can be a little early or late.
 - Every ring and puff is made at 24 kHz outside the worklet. Each machine prepares its four takes in idle time as soon as it is chosen.
-  The loose parts are shared, even in a race. Browsers without worklets borrow an existing engine bank.
+  The loose parts are shared, even in a race.
 - On the Piggyback, mate decides who sounds the horn. Rory keeps the pig in horn.ts and foley.ts. For the others, onesies.ts
   shapes each puff with two moving mouth resonances. Each board prepares just its own passenger. Changing the passenger
   cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
@@ -62,10 +63,16 @@ The co-driver
   can make, whole) and lets go of the one before. A stage without a bank gets
   voice-random.mp3. voice-common.mp3 (every single clip, remarks, switch,
   hiss) is always there, so a late or missing bank costs style, not words.
+- With ffmpeg and libmp3lame the finished game gives each co-driver one MP3 at
+  24 kbit/s (RADIO_RATE in tools/recordings.ts). Every frame has the same size
+  and borrows nothing from its neighbours, so reel.ts can take out just the
+  frames for the road. The page reads the tick before gathering the samples and
+  allows for the decoder's lead at every join.
+  Greetings and the menu reader stay separate. Build with --mp3 to keep the
+  original frames. Live source always uses the original recordings.
 - Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
-- Decoders differ in how much encoder silence they leave at the start: none in
-  Chromium 157, 36 ms in Firefox 160 for these files. A tick at 0.1 s in every
-  bank tells voice.ts, which then looks everything up in the right place.
+- On the original tagged MP3s, Chromium 157 leaves no leading silence and
+  Firefox 160 leaves 36 ms. A tick at 0.1 s in every bank gives the offset.
 - art/audio/codriver/README.md: how the voice is made, and made anew.
 - Two cars have no room for anybody (`radio` in CAR_SPEC). There radio.ts sends
   the same message through a narrow, torn band, with crackle instead of the open
@@ -81,7 +88,7 @@ Verification
   perspectives, on the worklet and forced fallback paths. The switch from
   Vesper to Dorata changed the measured firing orders in both paths.
 - Chromium click-to-unlock and the original 60-second scenario passed.
-- All 64 decoded fallback loop seams passed. Chromium and Firefox update
+- All 64 loop seams passed. Chromium and Firefox update
   p99s were at most 0.065 and 0.060 ms in the comparison. Rare comparison peaks
   reached 0.350 ms, and the longer Chromium regression peaked at 0.770 ms.
 - During the first exterior pull, Tarn had 4.1 dB more 65–260 Hz energy than

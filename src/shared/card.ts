@@ -19,5 +19,11 @@ const card = (): Card | undefined => (globalThis as { card?: Card }).card;
 export const room = (): Room | undefined => card()?.room;
 export const contextOf = (canvas: HTMLCanvasElement | OffscreenCanvas, options: WebGLContextAttributes): WebGL2RenderingContext | null => card()?.context(canvas) ?? canvas.getContext('webgl2', options) as WebGL2RenderingContext | null;
 export const nextPicture = (draw: (stamp: number) => void): void => { const c = card(); if (c) c.next(draw); else requestAnimationFrame(draw); };
+/** the next picture; a page nobody looks at gets none, and there the work goes on without */
+export const frameYield = (): Promise<void> => new Promise<void>(resolve => {
+  if (typeof requestAnimationFrame === 'undefined') { resolve(); return; }
+  const on = () => { clearInterval(watch); setTimeout(resolve, 0); }, watch = setInterval(() => { if (document.hidden) on(); }, 250);
+  requestAnimationFrame(on);
+});
 /** where the picture can be copied from */
 export const shownOn = (canvas: HTMLCanvasElement): HTMLCanvasElement => card()?.still() ?? canvas;
