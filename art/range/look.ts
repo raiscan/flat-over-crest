@@ -8,6 +8,7 @@
  * --views   three, side, front, rear, top, low, back (three quarters from behind), seat, or angle:up:distance:fov in degrees and metres
  * --shed    rows of `car.shed` (src/sim/shed/): one row of pictures for each. --time runs the picture's own movement for so many seconds first
  * --roll, --pitch, --lift   body angles (radians) and height above ground (metres). --speed m/s, --rpm, --air seconds off the ground
+ * --tyres gravel, road or snow: what a motorbike looks like on those, with the coloured ring
  * --pillion   the co-driver rides along on the back of a motorbike
  * --aim    height to look at in metres
  * --mate   Piggyback co-driver id, e.g. gran
@@ -16,10 +17,12 @@
  * --steer, --spin, --travel   the wheels, radians and metres. --lod 1 or 2: the other shapes. --hide names to leave out, by their beginning. --beside another car
  */
 import { existsSync } from 'node:fs';
-import { CAR_SPEC, type CarId, type CoDriverId, type Quat, type Vec3 as V } from '../../src/contracts.ts';
+import { CAR_SPEC, TYRES, type CarId, type CoDriverId, type Quat, type Vec3 as V } from '../../src/contracts.ts';
 import { vehicleState } from '../../src/game/pose.ts';
-import { parseGLB } from '../../src/gfx/glb.ts';
+import { BIKE_PIECE_OF, bikeTyres } from '../../src/gfx/biketyres.ts';
+import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
+import { frameOf } from '../../src/shared/bikes.ts';
 
 import { dressed } from '../../src/gfx/shed/onesies/index.ts';
 
@@ -49,8 +52,10 @@ interface Piece { node: string; at: V; q: Quat; parts: { look: Look; pos: Float3
 async function load(of: CarId, shape = ''): Promise<{ pieces: Piece[]; paint: V[]; id: CarId }> {
   const home = `assets/car/${existsSync(`assets/car/${of}/car.glb`) ? of : CAR_SPEC[of].like ?? of}/`, base = parseGLB(await Bun.file(`${home}car${shape}.glb`).arrayBuffer());
   const suit = of === 'piggyback' && mate !== 'rory' ? 'assets/onesies/' + mate : '';
-  const nodes = suit ? dressed(base, parseGLB(await Bun.file(suit + shape + '.glb').arrayBuffer())) : base;
+  let nodes = suit ? dressed(base, parseGLB(await Bun.file(suit + shape + '.glb').arrayBuffer())) : base; const kind = TYRES.indexOf(opt('tyres') as never);
+  if (kind >= 0 && frameOf(of)) { const called = (n: Node) => ({ ...n, name: n.name.slice(0, 8) }), on = (n: Node) => /^wheel_[FR][LR]/.test(n.name), sets = bikeTyres(nodes.filter(on).map(called), CAR_SPEC[of], frameOf(of)!.road ? 1 : 0, Number(opt('lod', '0'))).slice(...BIKE_PIECE_OF[kind]![1]).flat(); nodes = [...nodes.map(n => on(n) ? { ...n, parts: n.parts.filter(p => p.material !== 'tyre') } : n), ...sets]; }
   const table = await Bun.file(home + 'tex/materials.json').json().catch(() => ({})) as Record<string, { base?: V; roughness?: number; metallic?: number; clearcoat?: number; opacity?: number; emissive?: V; textures?: Record<string, string> }>, names = new Set(nodes.flatMap(n => n.parts.map(p => p.material)));
+  for (const [name, ...base] of [['slick', 0.017, 0.017, 0.018], ['steel_worn', 0.74, 0.75, 0.77], ['ring_gravel', 0.80, 0.20, 0.012], ['ring_road', 0.74, 0.72, 0.66], ['ring_snow', 0.07, 0.40, 0.92]] as [string, ...V][]) table[name] ??= { base, roughness: 0.6 }; // as in carmodel.ts
   if (suit) Object.assign(table, await Bun.file(suit + '.json').json());
   const looks = new Map(await Promise.all([...names].map(async name => { const m = table[name] ?? {}, tex = async (k: string) => (m.textures?.[k] ? sheet(home + 'tex/' + m.textures[k]) : null), [color, mask, decals] = await Promise.all(['color', 'mask', 'decals'].map(tex));
     return [name, { base: m.base ?? (m.textures ? [1, 1, 1] : [0.5, 0.2, 0.5]), rough: m.roughness ?? 0.6, metal: m.metallic ?? 0, coat: m.clearcoat ?? 0, alpha: m.opacity ?? 1, light: m.emissive && /head|drive/.test(name) ? m.emissive : null, color: color!, mask: mask!, decals: decals! } satisfies Look] as const; })));

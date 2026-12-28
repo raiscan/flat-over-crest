@@ -56,12 +56,12 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: .9, jitter: 190, roughness: .21, loadMs: 6, spoolMs: 65, turbos: 0, mesh: .9, bass: .24,
     lean: .4, howl: [398, 40, .36, .48], edge: .4, tear: [3900, .5], rasp: .92, rattle: 1.15, level: .8,
   },
-  // Flat and hollow below four thousand, as if it were not trying. Then the pipe comes in all at once.
+  // Small and very quick. It bubbles and misses low down, and on the pipe it tears the sky open.
   mousetrap: {
-    cylinders: 1, twoStroke: true, dings: 1, runners: [.9], transmission: [1],
-    pulseMs: 7.6, pressureScale: 1.95, riseMs: .11, decayMs: 1.7, reboundMs: 2.4, pipeMs: 6.1, shellMs: 2.3, pipeReflect: .8, collectorDamping: .34,
-    intake: 1.2, jitter: 230, roughness: .3, loadMs: 5, spoolMs: 65, turbos: 0, mesh: .8, bass: .55,
-    lean: .52, howl: [262, 38, .7, .5], edge: .8, tear: [4600, .9], rasp: 1.5, rattle: 1.3, level: .9,
+    cylinders: 1, twoStroke: true, dings: 1.4, runners: [.5], transmission: [1],
+    pulseMs: 3.5, pressureScale: 1.66, riseMs: .075, decayMs: .78, reboundMs: 1.05, pipeMs: 2.7, shellMs: 1.35, pipeReflect: .76, collectorDamping: .36,
+    intake: 1, jitter: 200, roughness: .22, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 1, bass: .16,
+    lean: .58, howl: [640, 46, .42, .56], edge: .84, tear: [7600, 1.15], rasp: 1.45, rattle: 1.1, level: .69,
   },
   // The cone in the pipe sends the pulse back to the port. At speed the ring almost joins up between beats.
   margherita: {
@@ -105,6 +105,48 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: 1, jitter: 120, roughness: .12, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.5, bass: 0,
     lean: .72, howl: [820, 21, .2, .44], edge: .7, tear: [13500, .8], rasp: 1, rattle: .7, level: .62,
   },
+  // Two on one crank pin, forty-five degrees apart, and nothing in the pipes: potato, potato, and a hiccup now and then.
+  longweekend: {
+    cylinders: 2, burbles: .24, gaps: [.875, 1.125], cough: true, runners: [1.02, 2.31], transmission: [1.22, .84],
+    pulseMs: 10.4, pressureScale: 1.5, riseMs: .2, decayMs: 2.0, reboundMs: 3.2, pipeMs: 9.1, shellMs: 2.6, pipeReflect: .66, collectorDamping: .42,
+    intake: .9, jitter: 176, roughness: .2, loadMs: 9, spoolMs: 65, turbos: 0, mesh: .7, bass: .82,
+    rattle: 1.9, edge: .4, shrink: .22, howl: [96, 19, .56, .4], tear: [3600, .4], pops: [[.55, .07], [.34, .23]], level: .92,
+  },
+  // Three very large ones in a row, every two thirds of a turn: a tractor with manners, then a growl.
+  fullenglish: {
+    cylinders: 3, burbles: .12, runners: [1.06, 1.42, 1.21], transmission: [1.12, .9, 1.01],
+    pulseMs: 9.1, pressureScale: 1.36, riseMs: .17, decayMs: 1.8, reboundMs: 2.8, pipeMs: 7.8, shellMs: 2.8, pipeReflect: .52, collectorDamping: .5,
+    intake: .95, jitter: 72, roughness: .13, loadMs: 9, spoolMs: 65, turbos: 0, mesh: 1.7, bass: .85,
+    rattle: 1.0, edge: .38, shrink: .22, howl: [104, 24, .54, .42], tear: [3400, .36], rasp: .3, pops: [[.36, .09], [.2, .24]], level: .94,
+  },
+  // Two rotors, a bang every half turn and no valves: brrrap, with no gaps in it.
+  boilwash: {
+    cylinders: 2, twoStroke: true, burbles: .3, runners: [.5, .58], transmission: [1.05, .98],
+    pulseMs: 2.6, pressureScale: 1.75, riseMs: .045, decayMs: .62, reboundMs: .8, pipeMs: 2.7, shellMs: 1.1, pipeReflect: .7, collectorDamping: .28,
+    intake: 1.15, jitter: 240, roughness: .26, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.2, bass: .3,
+    howl: [540, 34, .3, .5], edge: .95, tear: [5200, .95], rasp: 1.7, rattle: .3, pops: [[.8, .04], [.6, .13], [.45, .24], [.3, .38]], level: .82,
+  },
+  // No bangs at all: four soft chuffs to a turn of the wheel, which run together into a rush of air.
+  kettle: {
+    cylinders: 4, twoStroke: true, runners: [2.1, 2.6, 2.2, 2.7], transmission: [1.12, .9, 1.06, .92],
+    pulseMs: 17, pressureScale: .8, riseMs: 2.2, decayMs: 5.5, reboundMs: 6, pipeMs: 6.8, shellMs: 3.6, pipeReflect: .3, collectorDamping: .55,
+    intake: 2.4, jitter: 5, roughness: .3, loadMs: 40, spoolMs: 65, turbos: 0, mesh: .1, bass: .2,
+    lean: .3, rattle: .5, rasp: .8, level: 1.25,
+  },
+  // Two bangs close together, then a gap: hoarse and hollow at the bottom, a scream on the pipes, and silence when it shuts.
+  toaster: {
+    cylinders: 4, twoStroke: true, dings: 5.5, gaps: [.38, 1.62, .38, 1.62], runners: [.34, .39, .3, .33], transmission: [1.06, .96, 1.02, .94],
+    pulseMs: 1.9, pressureScale: 1.7, riseMs: .04, decayMs: .46, reboundMs: .6, pipeMs: 1.9, shellMs: .85, pipeReflect: .82, collectorDamping: .3,
+    intake: 1.15, jitter: 170, roughness: .2, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.4, bass: .25,
+    lean: .7, howl: [610, 26, .45, .5], edge: .9, tear: [9100, .95], rasp: 1.5, rattle: .6, pops: [[.5, .05], [.35, .16]], level: .68,
+  },
+  // Three to the left and three to the right, well wrapped up: a hum that becomes a breath.
+  settee: {
+    cylinders: 6, runners: [.92, 1.07, .96, 1.11, .9, 1.04], transmission: [1.04, .95, 1.02, .93, 1.05, .96],
+    pulseMs: 6.1, pressureScale: 1.0, riseMs: .38, decayMs: 1.6, reboundMs: 2.2, pipeMs: 6.4, shellMs: 3.1, pipeReflect: .42, collectorDamping: .68,
+    intake: .5, jitter: 40, roughness: .06, loadMs: 12, spoolMs: 65, turbos: 0, mesh: 1.1, bass: .45,
+    rattle: .35, edge: .12, shrink: .2, howl: [134, 18, .5, .3], level: .84,
+  },
   sidekick: {
     cylinders: 2, runners: [1.07, 1.84], transmission: [1.18, .76],
     pulseMs: 8.5, pressureScale: 1.14, riseMs: .22, decayMs: 1.48, reboundMs: 2.26, pipeMs: 5.6, shellMs: 2.8, pipeReflect: .54, collectorDamping: .62,
@@ -142,6 +184,18 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   organetto: { tune: [], chord: [392, 494, 587], flare: 2300, ring: 3.4, soft: 1.2, attack: .008, scoop: .98, least: .14, level: .1 },
   // As small as the rest of it.
   teaspoon: { tune: [], chord: [988], flare: 3600, ring: 3, soft: 1.5, attack: .003, scoop: .96, least: .1, level: .15 },
+  // Somewhere behind the dunes, an ice cream van.
+  longweekend: { tune: [[0, 659, .1], [.13, 784, .1], [.26, 659, .1], [.39, 523, .2]], chord: [], flare: 2300, ring: 3.6, soft: 1.3, attack: .006, scoop: 1, least: .04, level: .1 },
+  // Breakfast is ready: a hand bell.
+  fullenglish: { tune: [[0, 1046, .08], [.1, 1046, .08], [.2, 1046, .16]], chord: [], flare: 3900, ring: 5.8, soft: 1.7, attack: .002, scoop: 1, least: .03, level: .078 },
+  // The programme is over.
+  boilwash: { tune: [[0, 1976, .1], [.17, 1976, .1], [.34, 1976, .1]], chord: [], flare: 4200, ring: 3, soft: 1.9, attack: .003, scoop: 1, least: .03, level: .085 },
+  // It is a kettle: first a breath, then a whistle that climbs, and it does not want to stop.
+  kettle: { tune: [], chord: [], kettle: [1180, 1224], flare: 1700, ring: 1.2, soft: 2.6, attack: .05, scoop: 1, least: .3, level: .14 },
+  // It has one because it must.
+  toaster: { tune: [], chord: [554], flare: 3100, ring: 3.2, soft: 1.3, attack: .003, scoop: .98, least: .1, level: .155 },
+  // Two notes and very good manners.
+  settee: { tune: [[0, 349, .34], [.012, 440, .34]], chord: [], flare: 1500, ring: 2.6, soft: .95, attack: .016, scoop: .98, least: .05, level: .1 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -162,5 +216,11 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   carryon: { cabinHz: 7900, cabinTail: .7, tail: .96, body: 1.02, outsideHz: 9800, free: true, ground: 1.05, lever: 1.1 },
   organetto: { cabinHz: 7800, cabinTail: .7, tail: .96, body: 1, outsideHz: 9900, free: true, ground: 1.05, lever: 1.05 },
   teaspoon: { cabinHz: 8800, cabinTail: .7, tail: .88, body: 1.08, outsideHz: 11200, free: true, ground: 1.05, lever: 1.7 },
+  longweekend: { cabinHz: 8200, cabinTail: .7, tail: 1, body: 1.06, outsideHz: 9800, free: true, ground: 1.2, lever: 1.3 },
+  fullenglish: { cabinHz: 7400, cabinTail: .7, tail: .95, body: .96, outsideHz: 9000, free: true, ground: 1.1, lever: 1 },
+  boilwash: { cabinHz: 8300, cabinTail: .7, tail: .96, body: 1.05, outsideHz: 11000, free: true, ground: 1.05, lever: 1.2 },
+  kettle: { cabinHz: 8600, cabinTail: .7, tail: .9, body: 1, outsideHz: 10400, free: true, ground: 1.5, lever: 0 },
+  toaster: { cabinHz: 8600, cabinTail: .7, tail: .96, body: 1.06, outsideHz: 11400, free: true, ground: 1.05, lever: 1.3 },
+  settee: { cabinHz: 6200, cabinTail: .75, tail: .9, body: .92, outsideHz: 8200, free: true, ground: 1.05, lever: .9 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

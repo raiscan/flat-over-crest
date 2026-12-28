@@ -10,14 +10,18 @@ import { clamp, gain, panAt, steer } from './nodes';
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
 /** what the horn does as well; on a bike from the garage it is only a horn */
-const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push', piggyback: 'fly' };
+const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
 const loose: Record<ShedCar | GarageBike, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
-  billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
+  longweekend: ['notch', 'fall', 'mount', 'chatter'],
+  fullenglish: ['sizzle', 'fall', 'mount', 'chatter'],
+  boilwash: ['spin', 'fall', 'mount', 'chatter'],
+  kettle: ['whistle', 'fall', 'mount', 'chatter'],
+  billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], toaster: ['fall', 'mount', 'chatter'], settee: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
 
@@ -162,10 +166,10 @@ export class ShedSound {
     this.horn.press(kind === 'own' ? this.id : kind, time, to ?? this.out, cents + (to ? 0 : 1200 * Math.log2(this.pitch)));
   }
 
-  /** The sofa has a cord where the starter motor would be. */
+  /** The sofa has a cord where the starter motor would be, and the Kettle wants a match. */
   pull(time: number, to?: AudioNode) {
-    if (this.id !== 'potato') return false;
-    this.play('pull', time, .74, to); return true;
+    if (this.id !== 'potato' && this.id !== 'kettle') return false;
+    this.play(this.id === 'kettle' ? 'match' : 'pull', time, .74, to); return true;
   }
 
   private endShow(time: number) {

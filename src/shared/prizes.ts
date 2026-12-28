@@ -44,15 +44,15 @@ export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` |
 const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
 /** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, dust: 0, poo: 10, shark: 10, rainbow: 10 };
-/** Won, never bought, and lent to nobody: the cars with the fans, the prize for the RXWC, and the trucks. There are no stronger engines for them either */
-const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster' || isTruck(id);
+/** Won, never bought, and lent to nobody: the cars with the fans, the prize for the RXWC, the trucks and one motorbike. There are no stronger engines for them either */
+const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster' || id === 'toaster' || isTruck(id);
 export const WON: ReadonlySet<string> = new Set<Thing>(HOUSE_CARS.filter(never).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
 /** Two of the three nobody speaks of: one for platinum once round the island in a car without fans, one for platinum on every road there is, in any car. The third is what the Rally World Cup gives */
 export const secrets = (stages: readonly { id: string }[], real: (stage: string) => { platinum?: number; fair?: boolean } | null): CarId[] => { const lap = real('island-1'); return [...(lap?.platinum && lap.fair !== false ? ['midge' as const] : []), ...(stages.every(s => real(s.id)?.platinum) ? ['peregrine' as const] : [])]; };
 /** what such a prize is called where it is handed out */
 export const SECRET = 'A secret prize', CROSS = 'Rallycross';
 /** A motorbike costs what it can do, as a car does. The Conker is everybody's: the slowest, the most forgiving, the first bike for anybody */
-const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 20, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15 };
+const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 25 };
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
@@ -61,7 +61,7 @@ export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
   ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
-  ...[...CARS.filter(car => !never(car)), ...BIKES].flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
+  ...[...CARS, ...BIKES].filter(car => !never(car)).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
 ]);
 
 /** Shown in the garage with a padlock and a price: a car that no cup and no circuit gives away. One that comes with a cup stays out of sight until it is won */
