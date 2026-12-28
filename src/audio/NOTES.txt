@@ -28,10 +28,25 @@ The engines (engine-model.ts)
 - Fans under a car sing (`fans` in the mixer's CarSound, blow()): higher and louder with VehicleState.fan, nothing when it is 0. The Peregrine's cannot be set and always runs.
 - In the garage rev() lets the engine out by a door of its own, since the world is silent there. src/game/revving.ts is the foot,
   the starter and the flywheel; --garage bock,oni instead of --audition plays it.
-- test/audio/render-fallback.ts makes the recordings again: after every change to a number.
+- Use test/audio/render-fallback.ts after changing an engine with its own recording. The shed borrows its recordings from other cars.
 - To hear or measure one car: bun test/audio/run-browser.ts chromium --audition bock,oni [--short] [--sampled]
   drives it with the real gearbox and turbocharger through the real mixer; --drive bock,oni is a minute on a stage with the computer at the wheel. test/audio/orders.ts says what an engine is made of.
 - Measured against open recordings of a real flat four and a real four in a row (not in the game). Nobody's ears have been asked.
+
+The shed (shed.ts, tricks.ts, foley.ts)
+- A single fires every other turn. The scooter fires every turn, except that on very little throttle it often needs a second charge to catch.
+  Its short pipe rings between beats. The old twin has a full turn between cylinders and occasionally misses one at idle.
+- The machine's own horn is a short squeeze. The tank has a hoot only while it reloads. The trick comes from the simulation, so the other
+  player, a replay and the second key all get it too. In the shed honk('own') does both through the garage's effects control.
+- ShedSound sends the loose parts through the same hills as the horn. The two belts run at the speed of each side of the hull,
+  even in a pivot turn. Steel squeals in tight turns. The motor runs while the turret turns.
+- The roadside van, the crowd with the pizza and the fish stay put while the listener moves. Fish use the launch and drag of
+  gfx/shed/fishtank.ts. The mixer knows only the ground height at the tank, so on a slope the slap can be a little early or late.
+- Every ring and puff is made at 24 kHz outside the worklet. Each machine prepares its four takes in idle time as soon as it is chosen.
+  The loose parts are shared, even in a race. Browsers without worklets borrow an existing engine bank.
+- On the Piggyback, mate decides who sounds the horn. Rory keeps the pig in horn.ts and foley.ts. For the others, onesies.ts
+  shapes each puff with two moving mouth resonances. Each board prepares just its own passenger. Changing the passenger
+  cancels the old takes and leaves the motor running. A fall loses the top notes on the way out and gets them back on the way in.
 
 Delivered
 - Road and place beds, driving and interface effects, menu and results music.

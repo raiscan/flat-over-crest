@@ -11,7 +11,7 @@ const turned = (q: ArrayLike<number>, [x, y, z]: V): V => { const [a, b, c, w] =
 const plus = (a: V, b: V): V => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], far = (a: ArrayLike<number>, b: ArrayLike<number>) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 /** shoulder, elbow, wrist and grip of one side for a turn of the wheel in degrees */
 const arm = (a: Arms, side: 0 | 1, degrees: number) => { const p = hold(a, degrees * Math.PI / 180, [0, 0, 0, 1]), u = p[side * 3], l = p[side * 3 + 1], g = p[side * 3 + 2]; return { shoulder: u.at, elbow: plus(u.at, turned(u.q, [a.upper, 0, 0])), other: plus(l.at, turned(l.q, [a.lower, 0, 0])), wrist: l.at, grip: g.at, all: p }; };
-const TURNS = Array.from({ length: 187 }, (_, i) => i * 4 - 372), cars = ALL_CARS.filter(id => existsSync(`assets/car/${id}/car.glb`));
+const TURNS = Array.from({ length: 187 }, (_, i) => i * 4 - 372), cars = ALL_CARS.filter(id => !CAR_SPEC[id].shed && existsSync(`assets/car/${id}/car.glb`));
 
 test('there are cars to look at', () => { expect(cars.length).toBeGreaterThan(10); });
 
@@ -46,6 +46,47 @@ for (const id of cars) test(`${id}: every level of detail has the same six piece
     if (!first) first = a; else for (let s = 0; s < 2; s++) { expect(far(a.sides[s].shoulder, first.sides[s].shoulder)).toBeLessThan(0.16); expect(Math.abs(a.sides[s].angle - first.sides[s].angle)).toBeLessThan(0.35); }
   }
 });
+
+for (const id of [
+  'bousculade', 'tentpeg', 'quickmarch', 'chaperone', 'blur', 'passe', 'curvy', 'treeline',
+  'boxroom', 'luggage', 'shortcrust', 'cattlegrid', 'foldaway', 'feedbag',
+  'rattlebag', 'givre', 'sbuffo', 'highc', 'pietrisco', 'soprabito',
+] as const) test(`${id}: the driver's sleeve stays inside the door through both locks`, () => {
+  const nodes = read(id, 'car')!, arms = giveArms(nodes, id)!;
+  // On the narrow car the outer skin is close to the seat, despite the scoops behind it.
+  // In the wide cars look at the lining beside the elbow. It can be seen through the low side window.
+  const narrow = id === 'bousculade', panel = nodes.find(n => n.name === (narrow ? 'door_FR' : 'interior'))!;
+  const [cx, cy, cz] = panel.translation, [sx, sy, sz] = CAR_SPEC[id].eye;
+  let edge = Infinity;
+  for (const p of panel.parts) if (p.material === (narrow ? 'paint' : 'interior')) {
+    for (let i = 0; i < p.position.length; i += 3) {
+      const x = cx + p.position[i], y = cy + p.position[i + 1], z = cz + p.position[i + 2];
+      if (narrow || (x > sx + .25 && Math.abs(z - sz) < .24 && Math.abs(y - sy + .4) < .08)) edge = Math.min(edge, x);
+    }
+  }
+  expect(Number.isFinite(edge)).toBe(true);
+  expect(sleeveWidth(nodes, arms)).toBeLessThan(edge);
+});
+
+// Inside faces of the rolled lip, sill tube and tandem tub alongside the driver's elbow.
+for (const [id, edge] of [['knucklebone', .513], ['hedgefund', .58], ['halfstep', .375]] as const)
+  test(`${id}: neither sleeve sticks through the side of the tub`, () => {
+    const nodes = read(id, 'car')!, arms = giveArms(nodes, id)!;
+    expect(sleeveWidth(nodes, arms)).toBeLessThan(edge);
+  });
+
+function sleeveWidth(nodes: Node[], arms: Arms) {
+  const sleeves = ARM_PARTS.flatMap((name, k) => name.includes('glove') ? [] : [{ k, parts: nodes.find(n => n.name === name)!.parts }]);
+  let widest = 0;
+  for (const turn of TURNS) {
+    const all = hold(arms, turn * Math.PI / 180, [0, 0, 0, 1]);
+    for (const { k, parts } of sleeves) for (const { position: p } of parts) for (let i = 0; i < p.length; i += 3) {
+      const x = all[k].at[0] + turned(all[k].q, [p[i], p[i + 1], p[i + 2]])[0];
+      widest = Math.max(widest, Math.abs(x));
+    }
+  }
+  return widest;
+}
 
 test('a hand goes along with the wheel for a quarter turn or so and then lets the rim slide', () => {
   const deg = (x: number, side = 1) => follow(x * Math.PI / 180, side) * 180 / Math.PI;

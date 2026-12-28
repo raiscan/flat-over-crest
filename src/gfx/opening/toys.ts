@@ -18,7 +18,7 @@ export class Toys {
   private stop = new AbortController();
   private scene!: Guest;
   private live = false;
-  private pace: Pace = { rows: 0, turn: async () => {
+  private pace: Pace = { turn: async () => {
     if (this.live) await new Promise(requestAnimationFrame);
     this.stop.signal.throwIfAborted();
   } };

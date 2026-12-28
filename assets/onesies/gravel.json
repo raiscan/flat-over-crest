@@ -1,0 +1,198 @@
+{
+ "paint": {
+  "base": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "roughness": 0.32,
+  "metallic": 0,
+  "clearcoat": 1,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp"
+  },
+  "note": "base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha"
+ },
+ "trim": {
+  "base": [
+   0.02,
+   0.02,
+   0.021
+  ],
+  "roughness": 0.6,
+  "metallic": 0,
+  "clearcoat": 0,
+  "note": "black plastic and rubber"
+ },
+ "metal_bright": {
+  "base": [
+   0.8,
+   0.8,
+   0.82
+  ],
+  "roughness": 0.25,
+  "metallic": 1,
+  "clearcoat": 0,
+  "textures": {
+   "color": "metal_col.webp",
+   "normal": "metal_nrm.jpg",
+   "roughness": "metal_rgh.webp"
+  }
+ },
+ "metal_dark": {
+  "base": [
+   0.085,
+   0.085,
+   0.088
+  ],
+  "roughness": 0.52,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.02,
+  "metallic": 0,
+  "clearcoat": 0,
+  "opacity": 0.13,
+  "note": "lamp lenses and the clear plastic of the mud flaps"
+ },
+ "lamp_reflector": {
+  "base": [
+   0.93,
+   0.93,
+   0.93
+  ],
+  "roughness": 0.06,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "lamp_head": {
+  "base": [
+   1,
+   0.95,
+   0.86
+  ],
+  "roughness": 0.2,
+  "metallic": 0,
+  "clearcoat": 0,
+  "emissive": [
+   1,
+   0.92,
+   0.78
+  ]
+ },
+ "helmet": {
+  "base": [
+   0.84,
+   0.81,
+   0.7
+  ],
+  "roughness": 0.27,
+  "clearcoat": 0.8
+ },
+ "visor": {
+  "base": [
+   0.009,
+   0.033,
+   0.052
+  ],
+  "roughness": 0.105,
+  "clearcoat": 1
+ },
+ "kid": {
+  "base": [
+   0.024,
+   0.019,
+   0.018
+  ],
+  "roughness": 0.56,
+  "clearcoat": 0
+ },
+ "wool": {
+  "base": [
+   0.79,
+   0.747,
+   0.64
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
+ "dove": {
+  "base": [
+   0.21,
+   0.29,
+   0.39
+  ],
+  "roughness": 0.84,
+  "metallic": 0
+ },
+ "slate": {
+  "base": [
+   0.08,
+   0.12,
+   0.188
+  ],
+  "roughness": 0.84,
+  "metallic": 0
+ },
+ "pearl": {
+  "base": [
+   0.54,
+   0.61,
+   0.7
+  ],
+  "roughness": 0.84,
+  "metallic": 0
+ },
+ "quill": {
+  "base": [
+   0.016,
+   0.023,
+   0.052
+  ],
+  "roughness": 0.84,
+  "metallic": 0
+ },
+ "bottle": {
+  "base": [
+   0.011,
+   0.39,
+   0.29
+  ],
+  "roughness": 0.27,
+  "metallic": 0.55
+ },
+ "plum": {
+  "base": [
+   0.31,
+   0.058,
+   0.44
+  ],
+  "roughness": 0.3,
+  "metallic": 0.45
+ },
+ "carrot": {
+  "base": [
+   1,
+   0.19,
+   0.014
+  ],
+  "roughness": 0.84,
+  "metallic": 0
+ },
+ "bullion": {
+  "base": [
+   1,
+   0.55,
+   0.05
+  ],
+  "roughness": 0.24,
+  "metallic": 0.75
+ }
+}

@@ -18,6 +18,7 @@ const AIR: AirLook = {
 
 export class Atlas implements Drawable {
   private first: number; private surface: SurfacePrograms; private sky: Sky; private lamp: Program;
+  /** when it cannot be lit: every road waits for all programs there are, and would trip over these again */ readonly drop: () => void;
   private mesh!: Mesh; private pins?: Mesh; private wool?: Mesh;
   private camera = new Lens(); private last?: Visit['spots']; private spot?: Visit['focus']; private guest!: Guest;
   constructor(private r: Renderer, private scale = 1, room?: string) {
@@ -84,6 +85,7 @@ export class Atlas implements Drawable {
         }
         s.albedo *= 1.0 - 0.35 * smoothstep(4.0, 12.0, length(p));`,
     });
+    this.drop = r.g.ownPrograms(this.first);
   }
   private dots: Tex[] = [];
   dispose() {

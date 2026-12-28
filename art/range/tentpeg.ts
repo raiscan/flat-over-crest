@@ -1,4 +1,5 @@
 /** Tanigawa Tent Peg. The tailgate carries a full-size spare to the right of the latch. */
+import { dye } from './cabin.ts';
 import { type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { make, sides, body, black, chrome, dark } from './touring.ts';
 import { band, bowl, enamel } from './coach.ts';
@@ -6,6 +7,40 @@ import { band, bowl, enamel } from './coach.ts';
 const { max, sin, cos, PI } = Math;
 const spare: V = [.109, 1.033, 2.049];
 await make({
+  cabin: {
+    colours: {
+      pad: '#343942', fascia: '#a25b36', edge: '#ffb341', roof: '#897c68', seat: '#ba8551', side: '#514d4a',
+      rim: '#24252a', glove: '#49271d', stitch: '#f1c265', suit: '#b49c75', belt: '#b43526',
+    },
+    wheel: { radius: .177, grip: .018, spokes: [14, 166, 224, 316], hub: .07, band: .09 },
+    clocks: { revs: [.274, .857, -.38, .05], speed: [.396, .857, -.38, .05], ink: '#ffc85b', ground: '#171a20',
+      needle: '#ff552d', trip: 'bars', small: 'terrain' },
+    mirror: [.052, 1.235, -.36], roof: [.023, 1.393, -.322], cage: .581, head: 1.13, card: [.826, .711],
+    board(c) {
+      c.shelf([[-.71, .823, -.504], [-.238, .831, -.429], [.137, .831, -.425], [.7, .823, -.489]], .488, 'pad', 'side');
+      c.pad([.335, .86, -.442], [.315, .154, .104], 'pad', .022, true);
+      c.clock('rpm', 'side'); c.clock('speed', 'side');
+    },
+    details(c) {
+      const { p } = c;
+      c.pad([.335, .938, -.471], [.329, .018, .163], 'pad', .008);
+      c.pad([-.01, .878, -.51], [.259, .12, .139], 'pad', .028, true);
+      for (let i = 0; i < 3; i++) c.dial([-.094 + i * .084, .898, -.436], .034, [768, 256 * i, 256], 'side');
+      c.trip([-.094, .826, -.395], .113, 0);
+      for (const x of [-.177, -.011]) c.knob([x, .812, -.395], .013, 'edge');
+      c.vent([.564, .794, -.463], .106, .074);
+      for (const x of [-.299, .556]) c.pad([x, .733, -.474], [.139, .013, .026], 'fascia', .005);
+      // A tent small enough to pitch on the dashboard. The flysheet goes over the poles.
+      const tent = 'interior', floor: V = [-.229, .833, -.472], at = (x: number, y: number, z: number) => plus(floor, [.53 * x + .31 * z, 1.1 * y, -.31 * x + .53 * z]);
+      for (const s of sides) {
+        p.skin(tent, tent, 1, 1, (u, v) => at(.049 * s * v, .076 * (1 - v), (u - .5) * .106), [s, 1, 0], dye(3));
+        p.skin(tent, tent, 1, 1, (u, v) => at(.043 * s * v * u, .072 * (1 - v), .05), Z, dye(1));
+        p.tube(tent, 'metal_bright', at(.049 * s, 0, .053), at(0, .078, .053), .0018, 5);
+        p.tube(tent, 'metal_bright', at(0, .075, .049), at(.069 * s, 0, .091), .001, 4);
+      }
+      p.skin(tent, tent, [-1, 1], 1, (u, v) => at(.022 * u * v, .058 * (1 - v), .051), Z, dye(0));
+    },
+  },
   id: 'tentpeg', nose: -1.945, screen: -.682, brow: -.37, peak: 1.626, tail: 1.89,
   waist: z => 1.128 + .013 * z - .125 * max(0, -z - 1.035) ** 2,
   roof: z => 1.844 - .029 * (z - .621) ** 2, crown: .693, pillar: [.22, .16],

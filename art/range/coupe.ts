@@ -3,6 +3,7 @@
 import { Press, type V, X, Y, mix, mul, plus, steps } from './press.ts';
 import { body, paint, black, dark, chrome, sides, tag } from './touring.ts';
 import { Sport, type Profile, plan, side, clamp } from './sport.ts';
+import { lining, scuttle, surround } from './cabin.ts';
 import { cockpit } from './fittings.ts';
 
 const { sin, cos, PI, abs, min, max } = Math;
@@ -51,7 +52,7 @@ export class Coupe extends Sport {
   glaze(p: Press, f: number, n: number, m: number) {
     const pane = (u: number, v: number) => this.pane(f, u, v);
     const paneStrip = (mat: string, a: number, b: number, l: number, r: number) =>
-      p.skin(mat === 'glass' ? mat : body, mat, steps(abs(b - a) > 1 ? n : 2, a, b), steps(r - l > .5 ? m : 1, l, r),
+      surround(p, this.c.cabin, mat === 'glass' ? mat : body, mat, steps(abs(b - a) > 1 ? n : 2, a, b), steps(r - l > .5 ? m : 1, l, r),
         pane, [0, .69, f], mat === paint ? plan : undefined);
     paneStrip('glass', -.915, .915, .065, .915);
     for (const s of sides) {
@@ -88,7 +89,7 @@ export class Coupe extends Sport {
     }
     const cap = (u: number, v: number) => this.roof(u, v);
     p.skin(body, paint, steps(n, -1, 1), m, cap, Y, plan);
-    p.skin('interior', black, steps(8, -1, 1), 5, (u, v) => plus(cap(u, v), Y, -.019), mul(Y, -1));
+    lining(p, c.cabin, steps(8, -1, 1), (u, v) => plus(cap(u, v), Y, -.019));
     for (const s of sides) {
       type Edge = (t: number) => number;
       const a: Edge = t => this.post(-1, t), b: Edge = t => this.post(1, t);
@@ -96,7 +97,7 @@ export class Coupe extends Sport {
       const end: Edge = t => b(t) - (1 - t) * c.pillar[0] - t * c.pillar[1] - .042 * t ** 4;
       const at = (z: number, t: number): V => [s * this.span(z, t), this.line(z, t), z];
       const strip = (mat: string, l: Edge, r: Edge, bottom = 0, top = 1, count = 2) =>
-        p.skin(mat === 'glass' ? mat : body, mat, count, steps(top - bottom > .35 ? m : 1, bottom, top), (u, t) =>
+        surround(p, c.cabin, mat === 'glass' ? mat : body, mat, count, steps(top - bottom > .35 ? m : 1, bottom, top), (u, t) =>
           at(l(t) * (1 - u) + r(t) * u, t), mul(X, s), mat === paint ? side(s) : undefined);
       const pane = (l: Edge, r: Edge) => {
         const inner = (t: number) => l(t) + .017 + .031 * (t * 2 - 1) ** 6;
@@ -117,8 +118,8 @@ export class Coupe extends Sport {
       }
     }
     // A closed scuttle, including when the bonnet is hanging from its hinges.
-    p.skin(body, black, steps(12, -1, 1), 1, (u, v) => mix(this.lid(u, 1),
-      [u * .623, this.spec.eye[1] - .241, this.spec.eye[2] - .66], v), Y);
+    scuttle(p, c.cabin, 12, (u, v) => mix(this.lid(u, 1),
+      [u * .623, this.spec.eye[1] - .241, this.spec.eye[2] - .66], v));
     for (const [a, b] of [[this.front, c.screen], [c.heel, this.rear]]) {
       const h = min(c.waist(a), c.waist(b)) - .095;
       p.box(body, 'underbody', [0, (c.base + h) / 2, (a + b) / 2], [1.06, h - c.base, b - a], 0, undefined, undefined, .52);
@@ -163,7 +164,7 @@ export class Coupe extends Sport {
   }
   async cabin(p: Press, suffix: string) {
     const { spec, c } = this, kit = new Press(p.lod), lift = spec.eye[1] - 1.075, shift = spec.eye[2] - .13;
-    await cockpit(kit, suffix, lift);
+    await cockpit(kit, suffix, lift, c.cabin);
     for (const [name, node] of kit.nodes) {
       node.translation[2] += shift;
       // Tuck the feet up into the footwell. Keep the reach, hands, shoulders and dial pivots together.
@@ -174,6 +175,7 @@ export class Coupe extends Sport {
         if (name === 'cage' || name === 'interior') {
           const high = clamp((y - c.waist(z)) / .32);
           const width = min(.716, this.rimWidth(z) - .037) * (1 - high) + (c.crown - .032) * high;
+          if (name === 'cage' && c.cabin?.post && z < shift + .51) continue;
           if (abs(x) > width && abs(x) > .564) xyz[i] = Math.sign(x) * max(width, .564) - node.translation[0];
           if (name === 'cage') {
             if (z > .52 + shift) xyz[i + 2] -= .32 * (z - .52 - shift);

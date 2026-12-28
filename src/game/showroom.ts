@@ -1,4 +1,4 @@
-import { CAR_SPEC, type CarId, type Fit, type SceneFrame, type TyreId, type WorldView } from '../contracts.ts';
+import { CAR_SPEC, SHED, type CarId, type Fit, type SceneFrame, type TyreId, type WorldView } from '../contracts.ts';
 import { damp, lerp, wrapPi } from '../shared/mathx.ts';
 import { GARAGE_REACH } from '../gfx/tow.ts';
 import { fetchAhead, isFine, listing, plenty } from '../shared/files.ts';
@@ -10,11 +10,19 @@ export type Look = 'menu' | 'round' | 'stickers' | 'beside' | 'tyres' | 'springs
 
 /** what belongs in the picture, car frame: the car, what sits on its roof, and what stands behind it on its rope */
 export function whole(id: CarId): { x: [number, number]; top: number; z: [number, number] } {
-  const { size, top = size[1], hook } = CAR_SPEC[id], x = size[0] / 2, z = size[2] / 2; return { x: [hook ? GARAGE_REACH[0] : -x, x], top, z: [-z, hook ? GARAGE_REACH[1] : z] };
+  // Just the helmet on the raised pad. The two people are taller than the shelf.
+  if (id === 'piggyback') return { x: [-.21, .21], top: .705, z: [-.51, .37] };
+  const { size, top = size[1], hook } = CAR_SPEC[id], x = size[0] / 2, z = size[2] / 2;
+  const bike = id === 'puddle' || id === 'margherita' || id === 'sidekick'; // the riders get off before parking
+  return { x: [hook ? GARAGE_REACH[0] : -x, x], top: bike ? size[1] : top, z: [-z, hook ? GARAGE_REACH[1] : z] };
 }
 
 /** from the front, the nose towards the menu: the side a car likes to be seen from */
 const BEST = Math.PI + 0.74;
+/** Keep the lamp beyond the cushions. Step round a little farther to see both wheels of a bike. */
+export function firstView(id: CarId) {
+  return id === 'piggyback' ? BEST + .43 : id === 'potato' ? Math.PI - .55 : id === 'puddle' || id === 'margherita' ? BEST + .24 : BEST;
+}
 /** the front wheels turned so that their rims face whoever stands there */
 const TOWARDS = -0.30;
 
@@ -41,11 +49,62 @@ export class Showroom {
   /** the next picture is the first of a visit */
   enter() { this.away = true; }
 
+  /** A sheet stays put until we have seen it on the right car. A second choice cancels even a tug that is still waiting for the lorry. */
+  private waiting = false;
+  private circle = 0;
+  private bounds = whole('vesper');
+  shed(id?: CarId, covered = false, standing = false) {
+    const current = this.scene.shed;
+    if (current?.id === id && !!current?.standing === standing) {
+      if (current && !this.revealing) current.pull = covered ? -1 : current.pull === -1 ? undefined : current.pull;
+      return;
+    }
+    this.away = true; this.id = null; this.waiting = false; this.scene.shed = undefined;
+    const visit = ++this.visit;
+    if (!id) return;
+    this.bounds = standing ? { x: [-.21, 1.25], top: 2.39, z: [-.55, 1.16] } : whole(id);
+    this.circle = standing ? Math.PI + .35 : firstView(id);
+    this.scene.shed = { id, standing, pull: covered ? -1 : undefined, shown: () => { if (this.visit === visit) this.waiting = false; } };
+    const i = SHED.findIndex(k => k === id), n = SHED.length;
+    if (i >= 0) void this.next(visit, [SHED[(i + 1) % n], SHED[(i + n - 1) % n]]).catch(() => {});
+  }
+  reveal(id: CarId) {
+    this.shed(id); this.scene.shed!.pull = 0; this.waiting = true; this.circle = firstView(id); this.away = true;
+  }
+  get revealing() { const t = this.scene.shed?.pull; return t !== undefined && t >= 0 && t < 1.5; }
+  skip() { if (this.revealing) { this.scene.shed!.pull = undefined; this.waiting = false; this.away = true; } }
+
+  /** Fit the whole machine and its hem, with the name high on the right. The shed has very little room to step back. */
+  private roundShed(dt: number, aspect: number, tyres: TyreId): SceneFrame {
+    const { scene, bounds: b } = this, shed = scene.shed!, c = scene.camera, car = scene.car!;
+    c.cut = this.away; this.away = false; this.id = shed.id;
+    if (shed.pull !== undefined && shed.pull >= 0 && !this.waiting) shed.pull = Math.min(4, shed.pull + Math.min(dt, .08));
+    if (!this.revealing) this.circle += dt * .14;
+    const t = shed.pull ?? -1, bounce = Math.max(0, t - .45), y = -.105 * Math.exp(-3.9 * bounce) * Math.sin(14 * bounce);
+    this.turn(TOWARDS); car.quat[0] = car.quat[1] = car.quat[2] = 0; car.quat[3] = 1; car.pos[0] = car.pos[2] = 0; car.pos[1] = y;
+    for (let i = 0; i < 4; i++) car.wheels[i].travel = -y;
+    const mx = (b.x[0] + b.x[1]) * .5, mz = (b.z[0] + b.z[1]) * .5, r = .5 * Math.hypot(b.x[1] - b.x[0], b.z[1] - b.z[0]);
+    const small = shed.id === 'piggyback' && !shed.standing, a = Math.sin(this.circle), h = Math.cos(this.circle), height = shed.standing ? 1.28 : (small ? .57 : 1.03) + b.top * .31;
+    const far = Math.min((small ? 1.58 : 3.4) + 1.32 * r, (5.25 - Math.sign(a) * mx) / Math.abs(a), (5.65 - Math.sign(h) * mz) / Math.abs(h));
+    // Tangents to the circle swept out by the corners. On a long machine, allow less room for the menu as the camera passes the side wall.
+    const hem = r + (small ? .27 : .52), lens = Math.max(.275, hem / (Math.sqrt(far * far - hem * hem) * .535 * aspect), shed.standing ? b.top / (far - r) : (b.top + .16) / (far * .94 - r) / 1.08);
+    const shift = Math.min(.35, Math.atan(.34 * Math.min(1.96, aspect) * lens), Math.atan(.874 * aspect * lens) - Math.asin(hem / far));
+    const turn = this.circle + shift, close = far * Math.cos(shift) - r;
+    const tilt = Math.max(0, Math.atan2(height - .48 * b.top, close) - Math.atan(.21 * lens), Math.atan2(height, close - .45) - Math.atan(.746 * lens));
+    // Look up with the cloth, then settle back on the machine.
+    const fly = t > 0 && t < 1.25 ? Math.sin(t * Math.PI / 1.25) ** 2 : 0;
+    // The paint page shares this camera. Leave the ears below its longer caption as well.
+    const pitch = shed.standing ? -.099 : tilt - .053 * fly - (small ? .108 : 0), sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(pitch), cp = Math.cos(pitch);
+    c.pos[0] = mx + a * far; c.pos[1] = height; c.pos[2] = mz + h * far; c.fov = 2 * Math.atan(lens * (1 + .106 * fly));
+    c.right[0] = ch; c.right[1] = 0; c.right[2] = -sh; c.up[0] = -sh * sp; c.up[1] = cp; c.up[2] = -ch * sp;
+    c.back[0] = sh * cp; c.back[1] = sp; c.back[2] = ch * cp;
+    scene.dt = dt; scene.doors = scene.ringed = false; scene.tyres = tyres; return scene;
+  }
 
   /** The camera stays put in the shop. The turntable moves, along with the horse on it. */
   private spin = 0; private delivered = false; private visit = 0;
   display(id: CarId, world: Pick<WorldView, 'standing' | 'carReady'>, ready: (ok: boolean) => void, neighbours: CarId[]): void {
-    const visit = ++this.visit; this.bay = 'window'; this.scene.dealer = id;
+    this.shed(); const visit = ++this.visit; this.bay = 'window'; this.scene.dealer = id;
     const arrived = (ok: boolean) => {
       if (this.visit !== visit) return;
       this.delivered = ok; ready(ok);
@@ -94,12 +153,15 @@ export class Showroom {
 
   /** `lift`: how high the springs hold the body, metres. The first picture of another car, and every visit, begins at the front */
   update(dt: number, id: CarId, look: Look, aspect: number, doors: boolean, fit: Fit, tyres: TyreId, lift: number): SceneFrame {
+    if (this.scene.shed) return this.roundShed(dt, aspect, tyres);
     const bay = look === 'beside' ? this.bay : undefined;
     if (bay === 'window') return this.window(dt, this.scene.dealer ?? id, aspect, tyres, lift);
     const { scene, body } = this, c = scene.camera, spec = CAR_SPEC[id], wide = look === 'stickers' || look === 'beside', round = !bay && (look === 'round' || wide), other = id !== this.id; this.id = id; if (other && round) { this.away = true; this.angle = BEST - 0.12; } const ease = this.away ? 1 : damp(look === 'menu' || round ? 1.6 : 3.4, dt); this.time += dt;
     // where to stand, and what to look at: the front wheel on the near side for tyres and springs
     const wheel: [number, number, number] = [-spec.track / 2, spec.radius, -spec.wheelbase / 2], near = Math.hypot(wheel[0], wheel[2]), all = whole(id), tall = Math.max(0, all.top - 1.5), close = look === 'tyres' || look === 'springs' || bay === 'wheel', mid = [close ? 0 : (all.x[0] + all.x[1]) / 2, close ? 0 : (all.z[0] + all.z[1]) / 2] as const, over = all.top - spec.size[1], room = tall * 1.3 + (spec.hook ? 1.5 : 0);
-    const [bearing, far, height, aim, shift] = bay ?
+    const [bearing, far, height, aim, shift] = id === 'piggyback' ?
+      [firstView(id), wide ? 3.09 : round ? 2.76 : 2.32, .83, [0, round ? .36 : .31, -.07] as [number, number, number], wide ? .325 : .241] as const
+      : bay ?
       [bay === 'tail' ? -.83 : bay === 'side' ? -1.6 : bay === 'wheel' ? BEST+.38 : BEST-.16,
         close ? near+Math.max(3.5,spec.radius*9.8) : spec.size[2]+(bay === 'whole' ? 5.75 : (bay === 'side' ? 6.6 : 6.05)+tall*2.75)+room,
         (close ? .76 : 1.95)+tall*.5, close ? wheel : [mid[0],.67+tall*.46+over*.36,mid[1]] as [number,number,number], bay === 'nose' ? -.032 : bay === 'tail' ? -.09 : -.064] as const
@@ -123,7 +185,7 @@ export class Showroom {
 
   /** where the car is in the picture, 0..1: left, top, right, bottom */
   box(aspect: number): [number, number, number, number] {
-    const c = this.scene.camera, all = whole(this.id ?? 'vesper'), up = 1 / Math.tan(c.fov / 2), out: [number, number, number, number] = [1, 1, 0, 0];
+    const c = this.scene.camera, all = this.scene.shed ? this.bounds : whole(this.id ?? 'vesper'), up = 1 / Math.tan(c.fov / 2), out: [number, number, number, number] = [1, 1, 0, 0];
     const angle = this.scene.dealer ? this.spin : 0, sn = Math.sin(angle), cs = Math.cos(angle), pos = this.scene.car!.pos;
     for (let i = 0; i < 8; i++) {
       const side = all.x[i & 1], fore = all.z[i >> 2];

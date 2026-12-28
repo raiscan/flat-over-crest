@@ -1,0 +1,343 @@
+{
+ "helmet": {
+  "base": [
+   0.84,
+   0.81,
+   0.7
+  ],
+  "roughness": 0.27,
+  "clearcoat": 0.8
+ },
+ "visor": {
+  "base": [
+   0.009,
+   0.033,
+   0.052
+  ],
+  "roughness": 0.105,
+  "clearcoat": 1
+ },
+ "kid": {
+  "base": [
+   0.024,
+   0.019,
+   0.018
+  ],
+  "roughness": 0.56,
+  "clearcoat": 0
+ },
+ "serge": {
+  "base": [
+   0.028,
+   0.048,
+   0.095
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
+ "wool": {
+  "base": [
+   0.79,
+   0.747,
+   0.64
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
+ "scarlet": {
+  "base": [
+   0.58,
+   0.029,
+   0.015
+  ],
+  "roughness": 0.5,
+  "clearcoat": 0
+ },
+ "sky": {
+  "base": [
+   0.045,
+   0.257,
+   0.456
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
+ "mustard": {
+  "base": [
+   0.81,
+   0.44,
+   0.048
+  ],
+  "roughness": 0.61,
+  "clearcoat": 0
+ },
+ "tweed": {
+  "base": [
+   0.216,
+   0.127,
+   0.06
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
+ "wax": {
+  "base": [
+   0.079,
+   0.113,
+   0.056
+  ],
+  "roughness": 0.58,
+  "clearcoat": 0
+ },
+ "paint": {
+  "base": [
+   0.8,
+   0.8,
+   0.8
+  ],
+  "roughness": 0.32,
+  "metallic": 0,
+  "clearcoat": 1,
+  "textures": {
+   "mask": "livery_mask.png",
+   "decals": "livery_decals.webp"
+  },
+  "note": "base = mask.r*primary + mask.g*secondary + mask.b*accent, then decals over by alpha"
+ },
+ "trim": {
+  "base": [
+   0.02,
+   0.02,
+   0.021
+  ],
+  "roughness": 0.6,
+  "metallic": 0,
+  "clearcoat": 0,
+  "note": "black plastic and rubber"
+ },
+ "metal_bright": {
+  "base": [
+   0.8,
+   0.8,
+   0.82
+  ],
+  "roughness": 0.25,
+  "metallic": 1,
+  "clearcoat": 0,
+  "textures": {
+   "color": "metal_col.webp",
+   "normal": "metal_nrm.jpg",
+   "roughness": "metal_rgh.webp"
+  }
+ },
+ "metal_dark": {
+  "base": [
+   0.085,
+   0.085,
+   0.088
+  ],
+  "roughness": 0.52,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "glass": {
+  "base": [
+   0.74,
+   0.82,
+   0.8
+  ],
+  "roughness": 0,
+  "metallic": 0,
+  "clearcoat": 0,
+  "opacity": 0.22,
+  "note": "thin tinted glass, double sided"
+ },
+ "lamp_glass": {
+  "base": [
+   0.96,
+   0.96,
+   0.96
+  ],
+  "roughness": 0.02,
+  "metallic": 0,
+  "clearcoat": 0,
+  "opacity": 0.13,
+  "note": "lamp lenses and the clear plastic of the mud flaps"
+ },
+ "lamp_reflector": {
+  "base": [
+   0.93,
+   0.93,
+   0.93
+  ],
+  "roughness": 0.06,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "mirror": {
+  "base": [
+   0.9,
+   0.9,
+   0.9
+  ],
+  "roughness": 0.02,
+  "metallic": 1,
+  "clearcoat": 0
+ },
+ "lamp_head": {
+  "base": [
+   1,
+   0.95,
+   0.86
+  ],
+  "roughness": 0.2,
+  "metallic": 0,
+  "clearcoat": 0,
+  "emissive": [
+   1,
+   0.92,
+   0.78
+  ]
+ },
+ "lamp_tail": {
+  "base": [
+   0.3,
+   0.008,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1,
+   0.03,
+   0.02
+  ]
+ },
+ "lamp_brake": {
+  "base": [
+   0.36,
+   0.01,
+   0.008
+  ],
+  "roughness": 0.25,
+  "metallic": 0,
+  "clearcoat": 0.6,
+  "emissive": [
+   1,
+   0.04,
+   0.02
+  ]
+ },
+ "tyre": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.85,
+  "metallic": 0,
+  "clearcoat": 0,
+  "textures": {
+   "color": "tyre_col.webp",
+   "normal": "tyre_nrm.jpg",
+   "roughness": "tyre_rgh.webp"
+  }
+ },
+ "needles": {
+  "needle_rpm": {
+   "zero_angle": 0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "full_value": 8000,
+   "unit": "rpm",
+   "axis": "local Z"
+  },
+  "needle_speed": {
+   "zero_angle": 0,
+   "full_angle": -4.712389,
+   "zero_value": 0,
+   "full_value": 160,
+   "unit": "km/h",
+   "axis": "local Z"
+  }
+ },
+ "saddle": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.56,
+  "textures": {
+   "color": "interior_col.webp",
+   "normal": "interior_nrm.jpg",
+   "roughness": "interior_rgh.webp"
+  }
+ },
+ "enamel": {
+  "base": [
+   0.015,
+   0.029,
+   0.026
+  ],
+  "roughness": 0.29,
+  "clearcoat": 0.7
+ },
+ "metal_alloy": {
+  "base": [
+   0.48,
+   0.46,
+   0.429
+  ],
+  "metallic": 0.9,
+  "roughness": 0.38
+ },
+ "metal_brass": {
+  "base": [
+   0.87,
+   0.49,
+   0.112
+  ],
+  "metallic": 0.85,
+  "roughness": 0.3
+ },
+ "wicker": {
+  "base": [
+   0.478,
+   0.218,
+   0.062
+  ],
+  "roughness": 0.77
+ },
+ "cane": {
+  "base": [
+   0.742,
+   0.394,
+   0.14
+  ],
+  "roughness": 0.64
+ },
+ "paper": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.83,
+  "textures": {
+   "color": "dash_col.webp"
+  }
+ },
+ "dash": {
+  "base": [
+   1,
+   1,
+   1
+  ],
+  "roughness": 0.46,
+  "textures": {
+   "color": "dash_col.webp"
+  }
+ }
+}

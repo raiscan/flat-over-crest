@@ -20,7 +20,7 @@ export const GROUP: Record<GroupId, Group> = {
   engine: { name: 'Engine', steps: [
     { name: 'Filter, exhaust and a chip', line: 'A freer air filter and pipe let more air through. The chip adds fuel to match. A little more pull all the way up.', price: 850, share: 0.25 },
     { name: 'Hot cams and bigger injectors', line: 'The cams hold the valves open longer. Bigger injectors keep up. It comes alive higher up the dial.', price: 3100, share: 0.6 },
-    { name: 'Works engine', line: 'A full strip and rebuild. Matched pistons, a balanced crank and a head cut to flow more air. It keeps pulling to the higher limit.', price: 7200, share: 1 },
+    { name: 'Works engine', line: 'Matched pistons, a balanced crank and a head cut to flow more air. More pull at high revs.', price: 7200, share: 1 },
   ] },
   gearbox: { name: 'Gearbox', steps: [
     { name: 'Close gears, short lever', line: 'The gears lie nearer together, and you may choose the final drive.', price: 1300, share: 0.5 },
@@ -51,7 +51,7 @@ export const GROUP: Record<GroupId, Group> = {
   lamps: { name: 'Lamps', flat: true, steps: [{ name: 'Lamp pod', line: 'Four big ones in front. The owls have complained.', price: 320, share: 1, light: -1 }] },
   guard: { name: 'Sump guard', flat: true, safety: true, steps: [{ name: 'Sump guard and mud flaps', line: 'A thick plate under the engine. Stones hit that instead.', price: 145, share: 1, light: -4 }] },
   cage: { name: 'Roll cage', flat: true, safety: true, steps: [{ name: 'Roll cage', line: 'Steel tubes all round you. Heavy, and worth every gram.', price: 620, share: 1, light: -10 }] },
-  harness: { name: 'Harness', flat: true, safety: true, steps: [{ name: 'Seats and harnesses', line: 'Two shells and five straps each. You sit in it, not on it.', price: 180, share: 1 }] },
+  harness: { name: 'Harness', flat: true, safety: true, steps: [{ name: 'Seat and harness', line: 'A deep shell to hold you in a bend. Five straps to keep you there.', price: 180, share: 1 }] },
   extinguisher: { name: 'Extinguisher', flat: true, safety: true, steps: [{ name: 'Extinguisher', line: 'Red. You will never need it. Buy it anyway.', price: 65, share: 1 }] },
 };
 
@@ -98,7 +98,8 @@ const SPOTS = {
   0: { name: 'Long-range headlamps', line: 'New reflectors and brighter bulbs in the old bowls. The owls have complained.' },
   2: { name: 'Driving lamps', line: 'A pair of spots in front. The owls have complained.' },
   3: { name: 'Driving lamps', line: 'Two spots in front and a searchlight on the windscreen pillar. The owls have complained.' },
-  roof: { name: 'Roof lamps', line: 'Four in a row above the windscreen. The owls have complained.' },
+  beacon: { name: 'Driving lamps', line: 'Two spots in front and a third on the roof. The owls have complained.' },
+  roof: { name: 'Roof lamps', line: 'Four in a row over your head. The owls have complained.' },
 };
 const MODULES = { name: 'Long-range headlamps', line: 'Brighter modules behind the old glass. The owls have complained.' };
 const STRIP = { name: 'Strip it down', line: 'A lighter seat, fewer brackets and a box of bits to take home.' };
@@ -109,8 +110,15 @@ export function groupOf(id: PrivateCar, g: GroupId): Group {
     const spots = CAR_SPEC[id].cross ? 0 : lineOf(id).spots;
     return spots === undefined ? all : { ...all, steps: [{ ...all.steps[0]!, ...(!spots && lineOf(id).years[0] >= 2010 ? MODULES : SPOTS[spots]) }] };
   }
-  const own = g === 'gearbox' && lineOf(id).longer ? LONG : (CAR_SPEC[id].electric ? MAINS : lineOf(id).diesel ? OIL : id === 'baram' ? FRONT : null)?.[g], last = g === 'body' ? lineOf(id).last : undefined; if (!own && !last) return all;
-  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => ({ ...s, ...own?.steps[i], ...(last && !i && (id === 'cricket' || id === 'moonster' || id === 'turnip') && STRIP), ...(last && i === all.steps.length - 1 ? { name: last[0], line: last[1] } : {}) })) };
+  const car = lineOf(id), body = g === 'body', last = body && car.last;
+  const own = g === 'gearbox' && car.longer ? LONG : (CAR_SPEC[id].electric ? MAINS : car.diesel ? OIL : id === 'baram' ? FRONT : null)?.[g];
+  if (!own && !last && !(body && car.doorless)) return all;
+  return { ...all, name: own?.name ?? all.name, steps: all.steps.map((s, i) => {
+    if (body && !i && (car.doorless || id === 'moonster' || id === 'turnip')) return { ...s, ...STRIP };
+    if (body && car.doorless && i === 1) return { ...s, line: 'Light panels in place of the old ones. Stripes and a number, in colours of your own.' };
+    if (last && i === all.steps.length - 1) return { ...s, name: last[0], line: last[1] };
+    return { ...s, ...own?.steps[i] };
+  }) };
 }
 
 export const steps = (g: GroupId): number => GROUP[g].steps.length;

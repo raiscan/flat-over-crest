@@ -150,3 +150,14 @@ describe('roadside props', () => {
     expect(bytes).toBeLessThan(22_000_000);
   });
 });
+
+test('after the bang the crowd ducks and cheers, but will always move out of the way first', () => {
+  const p = person(9, 0), v = vehicle(0, 0);
+  p.duck = .54;
+  for (let i = 0; i < 21; i++) updateSpectator(p, ground, 1/60, v, true);
+  expect(p.jump).toBe(0);
+  for (let i = 0; i < 13; i++) updateSpectator(p, ground, 1/60, v);
+  expect(p.duck).toBe(0); expect(p.jump).not.toBe(0);
+  p.duck = .54; updateSpectator(p, ground, 1/60, vehicle(8, 0));
+  expect(p.escaping).toBe(true); expect(p.duck).toBe(0);
+});

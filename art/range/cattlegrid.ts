@@ -1,10 +1,52 @@
 /** Lambkin Cattle Grid. A narrow farm gate, square windows and two eyes either side of the latch. */
+import { dye, hide } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, body, lamps, sides, black, dark, chrome } from './touring.ts';
 import { band, bowl, enamel, podRail, rack } from './coach.ts';
 
 const { max, sin, PI } = Math;
 await make({
+  cabin: {
+    colours: {
+      pad: '#24372d', fascia: '#c8942a', edge: '#f7bd37', roof: '#d0c29a', seat: '#47714e', side: '#182c29',
+      rim: '#191d18', glove: '#d89618', stitch: '#1d412c', suit: '#344932', belt: '#f4b423',
+    },
+    wheel: { radius: .17, grip: .02, spokes: [7, 173, 191, 349], hub: .048, boss: [.149, .115], depth: -.213 },
+    clocks: { revs: [.278, .856, -.39, .042], speed: [.394, .856, -.39, .043], ink: '#e1ff90', ground: '#111c11',
+      needle: '#fbfaeb', trip: 'bars', ring: false, dots: true, counterInk: '#d1f574' },
+    mirror: [.072, 1.221, -.418], roof: [.046, 1.293, -.434], width: .188, pull: true, card: [.726, .826],
+    board(c) {
+      // The back of the deep yellow tray carries the switch panel. A turned lip keeps the contents on board.
+      c.shelf([[-.709, .861, -.546], [.138, .861, -.546], [.217, .914, -.535],
+        [.489, .914, -.535], [.525, .862, -.546], [.705, .852, -.524]], .538, 'pad', 'fascia', .027);
+      c.pad([0, .782, -.449], [1.406, .025, .209], 'fascia', .012);
+      c.pad([0, .801, -.358], [1.403, .039, .029], 'edge', .014);
+      for (const x of [.278, .394]) {
+        c.pad([x, .854, -.462], [.117, .139, .116], 'side', .021, true);
+        if (c.p.lod) continue;
+        c.pad([x, .856, -.402], [.11, .112, .018], 'edge', .009, true);
+        c.pad([x, .856, -.396], [.1, .102, .011], 0, .005, true);
+      }
+      c.clock('speed', null); c.clock('rpm', null);
+    },
+    details(c) {
+      c.trip([-.026, .846, -.442], .133, 'pad');
+      for (const x of [-.176, .125, .595]) c.vent([x, .845, -.458], .071, .073, 4);
+      for (let j = 0; j < 9; j++) c.pad([-.124 + j * .035, .801, -.34], [.022, .011, .009], 'side', .003);
+      // A cast bell on a folded green strap. The lip flares on all four sides.
+      const { p, d } = c, name = 'wobble_bell', knot = plus(d.mirror, [-.047, -.021, 0]), top = plus(knot, Y, -.062);
+      p.node(name, knot);
+      p.box(name, 'interior', plus(knot, Y, -.032), [.019, .067, .01], .004, hide('seat'));
+      p.tube(name, 'metal_bright', top, plus(top, Z, .01), .006, 8, true);
+      const corner = (u: number, v: number, h: number) => plus(top, [u * (.016 + .28 * h), -.003 - h, v * (.01 + .19 * h)]);
+      for (const s of sides) {
+        p.skin(name, 'interior', [-1, 1], [0, .053], (u, h) => corner(u, s, h), [0, 0, s], dye(3));
+        p.skin(name, 'interior', [-1, 1], [0, .053], (v, h) => corner(s, v, h), [s, 0, 0], dye(3));
+      }
+      p.box(name, 'interior', plus(top, Y, -.055), [.066, .006, .045], .002, dye(5));
+      p.lathe(name, 'interior', top, Y, [[-.073, .002], [-.065, .01], [-.055, .009]], 11, dye(0));
+    },
+  },
   id: 'cattlegrid', nose: -1.886, screen: -.838, brow: -.437, peak: 1.459, tail: 1.746,
   waist: z => .984 + .055 * z - .156 * max(0, -z - 1.191) ** 2,
   roof: z => 1.509 - .039 * (z - .526) ** 2, crown: .619, pillar: [.154, .112],
