@@ -198,6 +198,8 @@ export function trickPic(id: ShedCar | 'door' | 'wink'): SVGSVGElement {
         dot(24, 40, 1.8), dot(35, 46, 1.8), dot(41, 37, 1.8), dot(29, 53, 1.8), pen('M22 8q-4-3 0-6m10 4q-4-3 0-6m10 8q4-3 0-6', 'none', white, 2.6)); break;
     case 'conker':
       pic.append(pen('M20 4 25 34M44 4 39 34', 'none', white, 3), dot(22, 45, 12, '#a4502a'), dot(43, 45, 12, '#a4502a'), pen('M15 39q7-7 15-1-7 8-15 1M35 38q8-6 15 1-8 7-15-1', '#d8c19c', '#d8c19c', 1), pen('M32 20v7m-9-5 4 5m14-5-4 5', 'none', '#ffb800', 3)); break;
+    case 'mousetrap':
+      pic.append(pen('M6 47h52v9H6Z', '#b07a3c', '#b07a3c', 2), pen('M32 45V30l20-13', 'none', white, 4), pen('M24 43q4-7 8 0t8 0 8 0', 'none', white, 3), pen('M9 45V31l15 14Z', '#ffcf3f', '#ffcf3f', 2), pen('M40 9l3-6m7 9 6-3m-4 14 7 2', 'none', '#ffb800', 3)); break;
     case 'piggyback':
       pic.append(pen('M20 28 6 20q-2 12 15 19M44 28l14-8q2 12-15 19', white, white, 3),
         pen('M17 28 16 13 27 20q5-2 10 0l11-7-1 15a16 16 0 1 1-30 0', '#ff92ad', '#ff92ad', 3),
@@ -244,7 +246,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', billycan: 'brew', conker: 'bonk', sidekick: 'boot', piggyback: 'oink' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', billycan: 'brew', conker: 'bonk', mousetrap: 'snap', sidekick: 'boot', piggyback: 'oink' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -255,6 +257,7 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'margherita': return 'Finish a road in under thirty minutes.';
     case 'billycan': return 'Finish a road in Terra Rossa. It is thirsty work.';
     case 'conker': return 'Fall off a motorbike. It can happen to anybody.';
+    case 'mousetrap': return 'On the Puddle Jumper, hold Wheelie over a crest and land it.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
   }

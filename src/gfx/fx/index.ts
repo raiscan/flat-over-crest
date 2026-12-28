@@ -523,7 +523,7 @@ class Fx implements Effects {
 }
 
 /** two-strokes, and how much oil they burn */
-const OILY = new Map<CarSpec, number>([[CAR_SPEC.margherita, 1], [CAR_SPEC.conker, 1.25]]);
+const OILY = new Map<CarSpec, number>([[CAR_SPEC.margherita, 1], [CAR_SPEC.conker, 1.25], [CAR_SPEC.mousetrap, .8]]);
 const OIL: RGB = [.32, .44, .68], GREY: RGB = [0.42, 0.41, 0.39], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
 const T: [number, number, number] = [0, 0, 0];
 /** a point or direction of the car in the world's axes (the result is reused) */

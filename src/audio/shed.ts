@@ -56,6 +56,13 @@ export const SHED_VOICES: Record<ShedCar, EngineVoice> = {
     intake: .9, jitter: 190, roughness: .21, loadMs: 6, spoolMs: 65, turbos: 0, mesh: .9, bass: .24,
     lean: .4, howl: [398, 40, .36, .48], edge: .4, tear: [3900, .5], rasp: .92, rattle: 1.15, level: .8,
   },
+  // Flat and hollow below four thousand, as if it were not trying. Then the pipe comes in all at once.
+  mousetrap: {
+    cylinders: 1, twoStroke: true, runners: [.9], transmission: [1],
+    pulseMs: 7.6, pressureScale: 1.95, riseMs: .11, decayMs: 1.7, reboundMs: 2.4, pipeMs: 6.1, shellMs: 2.3, pipeReflect: .8, collectorDamping: .34,
+    intake: 1.2, jitter: 230, roughness: .3, loadMs: 5, spoolMs: 65, turbos: 0, mesh: .8, bass: .55,
+    lean: .52, howl: [262, 38, .7, .5], edge: .8, tear: [4600, .9], rasp: 1.5, rattle: 1.3, level: .9,
+  },
   // The cone in the pipe sends the pulse back to the port. At speed the ring almost joins up between beats.
   margherita: {
     cylinders: 1, twoStroke: true, runners: [.48], transmission: [1],
@@ -88,6 +95,8 @@ export const SHED_HORNS: Record<ShedCar, HornSpec> = {
   billycan: { tune: [[0, 1177, .07], [.116, 1568, .094]], chord: [], flare: 3420, ring: 5.1, soft: 1.62, attack: .002, scoop: 1, least: .03, level: .083 },
   // A small one that has been sat on.
   conker: { tune: [[0, 628, .093], [.152, 571, .176]], chord: [], flare: 2050, ring: 2.7, soft: 1.45, attack: .006, scoop: .8, least: .04, level: .108 },
+  // Short and cross.
+  mousetrap: { tune: [[0, 498, .061], [.09, 498, .061], [.18, 731, .13]], chord: [], flare: 3300, ring: 3.4, soft: 1.1, attack: .002, scoop: 1.05, least: .03, level: .1 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -102,5 +111,6 @@ export const SHED_SOUNDS: Record<ShedCar, CarSound> = {
   margherita: { cabinHz: 8000, cabinTail: .7, tail: .88, body: 1.1, outsideHz: 9900, free: true, ground: 1.15, lever: 1.45 },
   billycan: { cabinHz: 7900, cabinTail: .7, tail: .96, body: 1, outsideHz: 9600, free: true, ground: 1.15, lever: 1.25 },
   conker: { cabinHz: 7900, cabinTail: .7, tail: .9, body: 1.05, outsideHz: 9800, free: true, ground: 1.1, lever: 1.3 },
+  mousetrap: { cabinHz: 8400, cabinTail: .7, tail: .95, body: 1.05, outsideHz: 10600, free: true, ground: 1.2, lever: 1.4 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

@@ -137,7 +137,22 @@ def conker():
     word(512, 705, 'CONKER', 118, '#5b2412')
     sheet('#d8c19c'); clocks('#efe4cc', '#2a1208', '#8a5a34', red, 'K', 10, 140)
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker}[bike]()
+def mousetrap():
+    """Cheese from the side: darker inside the holes, a pale rim where the light catches the edge. The same list of holes is in mousetrap.ts."""
+    for high, aft, r in [(.935, -.215, .046), (.888, -.112, .033), (.982, -.126, .027), (.848, -.248, .025), (.925, -.036, .023), (1.014, -.272, .02), (1.016, -.182, .015), (.838, -.17, .017), (.97, -.058, .014)]:
+        x, y, k = (.02 + (aft + .32) * 1.05) * 1024, (.02 + (1.08 - high) * 1.05) * 1024, r * 1.05 * 1024
+        d.ellipse((x-k*1.08, y-k*1.08, x+k*1.08, y+k*1.08), fill=(255, 226, 130, 255))
+        d.ellipse((x-k*.96, y-k*.96, x+k*.96, y+k*.96), fill=(176, 104, 14, 255))
+        d.ellipse((x-k*.78, y-k*.7, x+k*.86, y+k*.94), fill=(206, 132, 24, 255))
+    board('NORRBO', '#2a2f35', red)
+    for x in [150, 874]:
+        d.polygon([(x-104, 790), (x+104, 790), (x+104, 640)], '#f0b426')
+        for a, b, r in [(50, 742, 21), (-22, 768, 13), (78, 688, 12)]:
+            d.ellipse((x+a-r, b-r, x+a+r, b+r), '#a8640e')
+    word(512, 705, 'MOUSETRAP', 92, '#2a2f35')
+    sheet('#f0b426'); clocks('#14171a', '#f5f2e8', '#9aa2a9', '#f0b426', 'N', 10, 160)
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

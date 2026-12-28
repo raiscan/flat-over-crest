@@ -91,7 +91,7 @@ test('a held button opens the lid once and only real deliveries count, on arriva
 });
 
 test('eight quick taps are one trick kept, not eight in a row', () => {
-  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza'], ['billycan', 'brew'], ['conker', 'bonk']] as const) {
+  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza'], ['billycan', 'brew'], ['conker', 'bonk'], ['mousetrap', 'snap']] as const) {
     const v = fixture().vehicle(id), events: SimEvent[] = [];
     for (let i = 0; i < 8; i++) { run(v, 2, { ...gas(.2), aero: true }, events); run(v, 2, gas(.2), events); }
     const during = tricks(events).filter(w => w === what).length; events.length = 0; run(v, 720, gas(.2), events);
@@ -106,4 +106,23 @@ test('a brew gives a push for a second, on the wheels, and then the water has to
   expect(v.state.speed - plain.state.speed).toBeWithin(1.5, 3); expect(v.state.airTime).toBe(0); expect(tricks(events)).toEqual(['brew']);
   run(v, 2, gas(), events); run(v, 30, { ...gas(), aero: true }, events); expect(tricks(events)).toEqual(['brew']); expect(v.state.shed![0]).toBeLessThan(.5);
   run(v, BREW * 60, { ...gas(), aero: true }, events); expect(tricks(events)).toEqual(['brew', 'brew']);
+});
+
+test('the Mousetrap goes over backwards at full gas, not on an easy hand, and full help never lets it', () => {
+  const ride = (level: keyof typeof LEVELS, easy: boolean) => {
+    const v = fixture().vehicle('mousetrap'), events: SimEvent[] = []; v.setAids(LEVELS[level]); v.place(0, 0, true, 12);
+    for (let i = 0; i < 300; i++) v.step(dt, { ...gas(easy && i % 48 > 30 ? .2 : 1), aero: true }, events);
+    return tricks(events).slice(0, 2);
+  };
+  expect(ride('off', false)).toEqual(['snap', 'fall']); expect(ride('strong', false)).toEqual(['snap', 'fall']);
+  expect(ride('off', true)).toEqual(['snap']); expect(ride('full', false)).toEqual(['snap']);
+});
+
+test('the Conker keeps its rider where the others have long let go, and always while the conkers swing', () => {
+  const crash = (id: Bike, speed: number, bonk = false) => {
+    const f = fixture(Surface.Tarmac), events: SimEvent[] = []; f.stage.colliders.circles = Float32Array.of(0, -30, .6, 3, Hit.Tree);
+    const v = f.vehicle(id); v.setAids(LEVELS.medium); v.place(bonk ? 20 : 0, 0, true, speed); run(v, bonk ? 40 : 200, { ...gas(.3), aero: bonk }, events); return tricks(events).includes('fall');
+  };
+  expect(crash('billycan', 14)).toBe(true); expect(crash('conker', 14)).toBe(false);
+  expect(crash('conker', 25)).toBe(true); expect(crash('conker', 25, true)).toBe(false);
 });

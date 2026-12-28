@@ -8,7 +8,7 @@ import { apart } from './orders';
 
 test('the singles fire every other turn, the scooter every turn and the tank three times a turn', () => {
   // At 3600 rpm one turn lasts 400 samples. Compare the pressure with the previous stroke and with the gap between strokes.
-  for (const [id, turns] of [['potato', 2], ['puddle', 2], ['billycan', 2], ['margherita', 1], ['conker', 1], ['fishtank', 1 / 3]] as const) {
+  for (const [id, turns] of [['potato', 2], ['puddle', 2], ['billycan', 2], ['margherita', 1], ['conker', 1], ['mousetrap', 1], ['fishtank', 1 / 3]] as const) {
     const pipe = new Float32Array(36000);
     makeEngineModel(24000, engineVoices[id]).render(pipe, new Float32Array(pipe.length), 3600, 1, 0, 0, false, 1);
     const alike = (samples: number) => {
@@ -60,7 +60,7 @@ test('a skid on tracks leaves the sound of the wet road but loses the tyre squea
 });
 
 test('the loose parts have four different takes with a quiet join and room left for the engine', () => {
-  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'brew', 'bonk', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
+  for (const name of ['fire', 'slap', 'pull', 'bounce', 'twang', 'wheel', 'fall', 'page', 'push', 'sprint', 'pizza', 'blub', 'track', 'crawl', 'chain', 'brew', 'bonk', 'snap', 'fly', 'grunt', 'squeak', 'flap', 'tread', 'scrape'] as const) {
     const seen = new Set<number>();
     for (let i = 0; i < 4; i++) {
       const pcm = strike(name, i);

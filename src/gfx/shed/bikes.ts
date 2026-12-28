@@ -144,6 +144,7 @@ const SEAT: Record<Bike, Seat> = {
   puddle: { lamp: [1.091, -.789], hip: [1.006, .207], foot: [.19, .38, .056, .46], knee: .27, pegs: true },
   billycan: { lamp: [1.006, -.505], hip: [.94, .262], foot: [.2, .325, .1, .42], knee: .27, pegs: true },
   conker: { lamp: [.94, -.452], hip: [.89, .255], foot: [.19, .308, .095, .40], knee: .27, pegs: true },
+  mousetrap: { lamp: [.972, -.49], hip: [1.045, .235], foot: [.195, .437, .15, .5], knee: .27, pegs: true },
   margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
 };
 
@@ -169,7 +170,12 @@ const strings: Loose = (name, at, t, lean, tip, car, time) => {
   axis(tilt.q, 0, 0, 1, clamp(-lean * (1 - speed), -.6, .6) * (1 - on) - s * on * play + .1 * speed * (1 - on) * sin(time * 6.7 + s)); axis(hung.q, 1, 0, 0, clamp(-tip, -.7, .7) - speed * (.2 + .08 * sin(time * 5.3 + 2 * s)));
   mul(hung.q, tilt.q, hung.q); copy(hung.at, at); return hung;
 };
-const tilt = pose(), LOOSE: Partial<Record<Bike, { move: Loose; again: number }>> = { billycan: { move: camp, again: BREW }, conker: { move: strings, again: BONK } };
+/** The wire flies over on to the bait as the front comes up, and is pulled back again when the wheel is down. */
+const trap: Loose = (name, at, _t, _lean, _tip, car) => {
+  if (name !== 'bail') return undefined;
+  const up = car.shed?.[2] ?? 0; axis(hung.q, 1, 0, 0, -2.86 * smoothstep(0, .34, up) + .09 * sin(Math.min(1, up / .6) * 21) * (up > .34 ? 1 - Math.min(1, up) : 0)); copy(hung.at, at); return hung;
+};
+const tilt = pose(), LOOSE: Partial<Record<Bike, { move: Loose; again: number }>> = { billycan: { move: camp, again: BREW }, conker: { move: strings, again: BONK }, mousetrap: { move: trap, again: 1 } };
 
 export function act(id: ShedCar): Act {
   const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs } = SEAT[bike];

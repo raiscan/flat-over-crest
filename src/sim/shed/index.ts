@@ -44,7 +44,7 @@ export interface Antics {
 
 export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics }
 export const MACHINES: Record<ShedCar, Machine> = {
-  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker,
+  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
 export const SHED_CHANGES = Object.fromEntries(Object.entries(MACHINES).map(([id, m]) => [id, m.changes])) as Record<ShedCar, Changes>;

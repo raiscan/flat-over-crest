@@ -139,6 +139,12 @@ test('the blue van stands apart from the race, falls once, and leaves the key wi
   menus.nav('back'); host.quit(); expect(scene.parked).toBeNull();
 });
 
+test('any car that gets through the desert finds a kettle on two wheels', async () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); for (const [road, found] of [['glen-1', false], ['terra-1', true]] as const) {
+    await game.start(road); game.skipCountdown(); game.drive(gas()); pictures(3); game.finish(); expect(!!result.found?.includes('billycan'), road).toBe(found); expect(game.shed.has('billycan')).toBe(found); menus.nav('back'); host.quit();
+  }
+});
+
 test('even winning over and over teaches the other drivers nothing', () => {
   expect(mercy.mock.calls.length).toBe(2 * SHED.length); expect(temper.mock.calls.length).toBe(4 * SHED.length);
   for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
@@ -236,7 +242,7 @@ test('ten actual horn presses in one ordinary run, even short taps, one per hold
 
 test('every word works without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
-  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'brew', 'bonk', 'boot', 'oink'].entries()) {
+  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'brew', 'bonk', 'snap', 'boot', 'oink'].entries()) {
     type(word); expect(game.state.screen).toBe('shed'); expect(game.shed.has(SHED[i])).toBe(true);
     expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
   }

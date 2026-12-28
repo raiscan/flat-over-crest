@@ -70,6 +70,7 @@ export class Shed {
       this.count(event.what);
       if (car === 'runnerbean' && event.what === 'tipped') return this.deed('tipped');
       if (event.what === 'fall' && frameOf(car) && !this.has('conker')) return this.deed('fall');
+      if (event.what === 'bravo' && frameOf(car)?.wheelie /* the sofa has one of its own */ && !this.has('mousetrap')) return this.deed('stunt');
     } else if (event.type === 'splash') {
       const dry = time - this.wet >= .8; this.wet = time;
       if (dry && !this.has('puddle')) return this.deed('splashes');

@@ -216,7 +216,7 @@ export function guard(p: Press, name: string, m: string, axle: V, r: number, fro
 }
 /** A wound spring. */
 export function coil(p: Press, name: string, m: string, top: V, foot: V, r: number, wire: number, turns: number) {
-  const d = unit(sub(foot, top)), u = unit(cross(d, X)), w = cross(d, u), length = Math.hypot(...sub(foot, top)), n = turns * p.count(12, 7, 0);
+  const d = unit(sub(foot, top)), u = unit(cross(d, Math.abs(d[0]) < .9 ? X : Y)), w = cross(d, u), length = Math.hypot(...sub(foot, top)), n = turns * p.count(12, 7, 0);
   if (!n) return p.tube(name, m, top, foot, r * .92, 5);
   const ring = (t: number) => plus(mul(u, cos(t)), w, sin(t));
   p.skin(name, m, steps(n, 0, turns * 2 * PI), steps(p.count(6, 4, 3), 0, 2 * PI), (t, a) => plus(plus(plus(top, d, length * t / (turns * 2 * PI)), ring(t), r + wire * cos(a)), d, wire * sin(a)), (t, a) => plus(mul(ring(t), cos(a)), d, sin(a)));

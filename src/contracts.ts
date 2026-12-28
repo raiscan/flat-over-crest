@@ -340,7 +340,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk', 'snap'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -450,7 +450,7 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'sidekick', 'piggyback'] as const;
+export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'mousetrap', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED] as const;
 export type CarId = (typeof ALL_CARS)[number];
@@ -578,6 +578,7 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   margherita: { maker: 'Brenta', name: 'Margherita', line: 'Hot pizza for whoever waits at the finish. Mind the jumps.', wheelbase: 1.28, track: 0.18, radius: 0.22, tyre: 0.05, size: [0.72, 1.21, 1.85], top: 1.72, eye: [0, 1.4, 0.18], gaze: 3, lid: [1.24, 0.57], pipes: [[0.17, 0.21, 0.8]], paint: 'colours', limit: 8200, works: { primary: '#c8342c', secondary: '#f6efdc', accent: '#3b7d46' }, shed: true },
   billycan: { maker: 'Tanigawa', name: 'Billycan', line: 'One big cylinder, one big kick. Good for the desert, and for tea.', wheelbase: 1.42, track: 0.18, radius: 0.347, tyre: 0.041, rear: [0.325, 0.054], size: [0.84, 1.34, 2.16], top: 1.88, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.27, 0.62], pipes: [[0.163, 0.7, 0.81]], paint: 'colours', limit: 7000, works: { primary: '#2c5f91', secondary: '#f1ead8', accent: '#d9472b' }, shed: true },
   conker: { maker: 'Kitami', name: 'Conker', line: 'Small, brown and shiny. It leaves a little blue cloud.', wheelbase: 1.34, track: 0.18, radius: 0.34, tyre: 0.037, rear: [0.318, 0.047], size: [0.81, 1.27, 2.05], top: 1.83, eye: [0, 1.42, 0.19], gaze: 2.9, lid: [1.2, 0.58], pipes: [[0.131, 0.69, 0.67]], paint: 'colours', limit: 8200, works: { primary: '#5b2412', secondary: '#d8c19c', accent: '#6f9a2f' }, shed: true },
+  mousetrap: { maker: 'Norrbo', name: 'Mousetrap', line: 'Nothing. Nothing. Nothing. SNAP.', wheelbase: 1.49, track: 0.18, radius: 0.347, tyre: 0.042, rear: [0.337, 0.064], size: [0.84, 1.27, 2.27], top: 1.98, eye: [0, 1.57, 0.17], gaze: 2.9, lid: [1.36, 0.6], pipes: [[0.157, 0.86, 0.63]], paint: 'colours', limit: 7200, works: { primary: '#f0b426', secondary: '#6e7a85', accent: '#c0281f' }, shed: true },
   piggyback: { maker: 'Onesie', name: 'Piggyback', line: 'Pigs might fly. This one reads the notes as well.', wheelbase: 1.12, track: .178, radius: .1525, tyre: .089, size: [.51, 1.53, .74], top: 2.53, eye: [0, 1.71, -.133], gaze: 4.1, lid: [.41, .34], pipes: [], electric: true, paint: 'colours', limit: 9500, works: { primary: '#11b89f', secondary: '#15213c', accent: '#ffd44b' }, shed: true },
   sidekick: { maker: 'Twigg', name: 'Sidekick', line: 'The co-driver has a seat, a wheel and no say in it.', wheelbase: 1.45, track: 1.2, radius: 0.33, tyre: 0.055, size: [1.7, 1.15, 2.25], top: 1.68, eye: [.211, 1.389, .539], gaze: 3.35, lid: [1.116, .455], pipes: [[.214, .185, 1.016], [.506, .185, 1.016]], paint: 'colours', limit: 6400, works: { primary: '#155342', secondary: '#f4e4b6', accent: '#b5342b' }, shed: true },
 };

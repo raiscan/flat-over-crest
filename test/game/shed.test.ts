@@ -108,3 +108,11 @@ test('the table lends them, the shop cannot sell them or put parts on them', () 
   s.car = 'potato'; s.cars.potato.fit = { tyres: 'snow', engine: 3, springs: 1, gears: 1 };
   expect(purse.allowed(s).car).toBe('vesper'); shed.open('potato'); expect(purse.allowed(s).car).toBe('potato'); expect(purse.allowed(s).cars.potato.fit).toEqual(DEFAULTS.cars.potato.fit);
 });
+
+test('a fall uncovers the Conker and a landed stunt the Mousetrap, on a motorbike only and only once', () => {
+  const { store } = shelf(), a = new Shed(store), did = (what: 'fall' | 'bravo'): SimEvent => ({ type: 'trick', what, pos: [0, 0, 0], size: 1 });
+  for (const car of ['potato', 'fishtank', 'vesper', 'sidekick'] as const) for (const what of ['fall', 'bravo'] as const) expect(a.event(car, did(what), 1), car + ' ' + what).toBeNull();
+  expect(a.event('margherita', did('bravo'), 2)).toBeNull();
+  expect(a.event('margherita', did('fall'), 3)).toBe('conker'); expect(a.event('puddle', did('fall'), 4)).toBeNull();
+  expect(a.event('puddle', did('bravo'), 5)).toBe('mousetrap'); expect(a.event('puddle', did('bravo'), 6)).toBeNull(); expect(a.fresh).toEqual(['conker', 'mousetrap']);
+});
