@@ -88,6 +88,16 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { dunes_low: ['Afternoon', 'lowsun'] },
     surface: Surface.Dirt, above: 420, tyres: 'gravel', springs: -1, gears: 1, echo: [1.2, 0.02, 900], woods: 0, bed: 'outback',
   },
+  salt: { // the same
+    name: 'The Big Nothing', country: 'Dust Run trial', line: 'White, flat, and nobody there. Or is there?', cup: 'Salt Cup',
+    looks: { salt_noon: ['White noon', 'sun'] },
+    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: 1, gears: 1, echo: [1.4, 0.01, 800], woods: 0, bed: 'outback',
+  },
+  storm: { // the same
+    name: 'The Storm', country: 'Dust Run trial', line: 'You can hardly see. Follow the lamps!', cup: 'Storm Cup',
+    looks: { storm_dust: ['Sandstorm', 'mist'] },
+    surface: Surface.Dirt, above: 400, tyres: 'gravel', springs: -1, gears: 1, echo: [0.6, 0.01, 700], woods: 0, bed: 'outback',
+  },
 };
 export const factsOf = (p: PlaceId): PlaceFacts | undefined => FACTS[p as LaterPlace];
 /** one entry for every place: the first five as given, the others from their facts */

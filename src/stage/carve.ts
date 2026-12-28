@@ -119,6 +119,8 @@ export class Carver {
       for (let i = Math.max(0, s0 + RUN_UP - 8); i <= Math.min(n - 1, s1 + RUN_UP + 8); i++) { const w = smoothstep(-8, 0, i - s0 - RUN_UP) * smoothstep(8, 0, i - s1 - RUN_UP); E[i] = Math.max(E[i], wide * w); D[i] *= 1 - w; B[i] *= 1 - w; U[i] *= 1 - w; S[i] = Math.max(S[i], (wide + 1.5) * w); }
     };
     this.calm = Math.abs(this.sideL[RUN_UP - 34]) < Math.abs(this.sideR[RUN_UP - 34]) ? -1 : 1; shelf(this.calm, -60, -14, 8.5);
+    // in open country nobody keeps to the middle: a jump is as level as the track for a good way to both sides, or a car beside it would take off with one wheel first
+    if (r.wide) for (const j of track.jumps) for (let i = Math.max(0, j.s + RUN_UP - 84); i <= Math.min(n - 1, j.s + RUN_UP + 104); i++) { const q = i - j.s - RUN_UP, w = 9.5 * smoothstep(-84, -40, q) * smoothstep(104, 64, q); this.shelfL[i] = Math.max(this.shelfL[i]!, w); this.shelfR[i] = Math.max(this.shelfR[i]!, w); }
     for (const [side, from, to, wide] of P.terraces?.(spec, r.length) ?? []) shelf(side, Math.round(from), Math.round(to), wide);
     for (const q of plan.laybys) shelf(q.side, Math.round(q.s - 5), Math.round(q.s + 5), 4.6);
     for (const q of plan.laybys) {
@@ -387,7 +389,7 @@ export class Carver {
           const up = h - coast.level, off = 1 - onRoad, crag = coast.rock, sand = coast.sand * off; rock = Math.max(rock, crag * off * (1 - 0.6 * smoothstep(0.25, 0.6, growth) * smoothstep(8, 20, up))) * (1 - sand); growth *= 1 - sand; canopy *= (1 - sand) * smoothstep(0.6, 3, up);
           wet = up <= 0 ? 1 : Math.max(wet * (1 - sand), sand > 0.5 ? lerp(0.72, 0.12, saturate((up - 0.15) / 0.9)) : 0.7 * crag * smoothstep(4.5, 0.6, up));
         }
-        if (open) { rock = lane > 0 ? rock : 0; canopy = open.soft(x, z) * smoothstep(4, 9, ad) * (1 - lane); growth = open.tufts(x, z) * smoothstep(4.5, 8, ad) * (1 - lane) * (1 - canopy); } // nothing but sand, and the track is always clear
+        if (open) { rock = lane > 0 ? rock : 0; canopy = open.soft(x, z) * smoothstep(4, 9, ad) * (1 - lane); growth = open.tufts(x, z) * smoothstep(4.5, 8, ad) * (1 - lane) * (1 - canopy); if (open.wet) { const w = open.wet(x, z); wet = w > SHORE ? lerp(0.6, w, smoothstep(3.6, 7, ad)) : w; } } // nothing but sand, and the track is always clear
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
         if (this.mixed && onRoad > 0.4) { const s = S[o] + 1.6 * n2.at(x / 2.6, z / 2.6); if (this.mixed.surface(s) !== null) { mask[q] = saturate(this.damper + 0.3 * n1.at(x / 5.5, z / 5.5)) * 255; mask[q + 2] = Math.max(mask[q + 2], YARD * 255); } }

@@ -82,7 +82,7 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
   // crests and dips that stand alone
   for (let s = 30; s < L - 40; ) {
     const q = lift(s); let e = s; if (q > 0.4 || q < -0.62) { const sign = q > 0 ? 1 : -1; while (e < L && lift(e) * sign > 0.24) e += 2; const top = peak(s, e, sign);
-      if (!notes.some(n => top.at > n.s - 24 && top.at < n.end + 12)) notes.push({ s: s - 2, apex: top.at, end: Math.max(e, s + 6), kind: sign > 0 ? 'crest' : 'dip', mods: [], gap: 0, into: false, text: '', voice: [] }); s = e + 8; } else s += 2;
+      if (!(open && sign < 0) /* a hollow in the open is nothing to call */ && !notes.some(n => top.at > n.s - 24 && top.at < n.end + 12)) notes.push({ s: s - 2, apex: top.at, end: Math.max(e, s + 6), kind: sign > 0 ? 'crest' : 'dip', mods: [], gap: 0, into: false, text: '', voice: [] }); s = e + 8; } else s += 2;
   }
   notes.sort((a, b) => a.s - b.s);
   // rows of the same small thing become one call

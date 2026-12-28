@@ -81,12 +81,13 @@ export class OtherCar {
     const apart = ((car.vel[0] - ear[0]) * dx + (car.vel[1] - ear[1]) * dy + (car.vel[2] - ear[2]) * dz) / Math.max(1, distance);
     const doppler = other.jumped ? 1 : clamp(343 / (343 + apart), 0.76, 1.29);
     const near = clamp((FAR - distance) / 120) / (1 + (distance / 13) ** 1.33);
+    const { huge } = other, roar = huge ? Math.min(1, near * 1.8) : near;
     readEngine(car, limitOf(id, real), !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
     this.engine?.update(this.input, time);
-    steer(this.tail.gain, near * sound.tail * (cockpit ? 0.45 : 0.68), time);
-    steer(this.body.gain, near * sound.body * (cockpit ? 0.1 : 0.24), time);
-    steer(this.road.gain, near * (cockpit ? 0.4 : 0.8), time);
-    steer(this.knocks.gain, near, time);
+    steer(this.tail.gain, roar * sound.tail * (cockpit ? 0.45 : 0.68), time);
+    steer(this.body.gain, roar * sound.body * (cockpit ? 0.1 : 0.24), time);
+    steer(this.road.gain, roar * (cockpit ? 0.4 : 0.8), time);
+    steer(this.knocks.gain, huge ? Math.min(0.9, near * huge) : near, time);
     const hz = Math.max(500, (cockpit ? 1900 : sound.outsideHz) / (1 + distance * 0.03));
     steer(this.outside.frequency, hz, time, 0.045, 24); steer(this.dull.frequency, hz, time, 0.045, 24);
     const pan = panAt(car.pos, camera, distance) * 0.9;

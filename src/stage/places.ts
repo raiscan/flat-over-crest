@@ -10,8 +10,10 @@ import { moose } from './place/moose.ts';
 import { noel } from './place/noel.ts';
 import { outback } from './place/outback.ts';
 import { sakura } from './place/sakura.ts';
+import { salt } from './place/salt.ts';
 import { savanna } from './place/savanna.ts';
 import { soggy } from './place/soggy.ts';
+import { storm } from './place/storm.ts';
 import { turnip } from './place/turnip.ts';
 import type { Aside, Circuit } from './circuit.ts';
 import type { PlaceSpecies } from './kinds.ts';
@@ -128,11 +130,11 @@ export interface Later {
   drawn?: { route(): Route; half(s: number): number; bridge?(): number; crests(): [number, number, number][]; splits(): number[]; names(): [s: number, name: string][]; /** may a side track leave the road here, and may somebody have made room to park? */ track(s: number): boolean; park(s: number): boolean };
   /** a rallycross circuit: a short lap that is driven several times, with its loose stretches and the longer way round one corner */ circuit?: Circuit;
   /** open country (docs/DUST-RUN.md): the drawn road leads from here to there and is only a faint track. `wide`: beside it lies a band, so many metres to the left and to the right, in which everybody may go where they like; `soft`: how soft the sand is, 0 firm .. 1 a car ploughs in it; `tufts`: how much grass grows; `jumps`: where the track itself throws the car up, and how hard. And a second track, for part of the way: a fork */
-  open?: Aside & { wide(s: number): [left: number, right: number]; soft(x: number, z: number): number; tufts(x: number, z: number): number; jumps(): [s: number, size: number][] };
+  open?: { plan: Aside['plan']; /** the other way of a fork, if there is one */ joker?: Aside['joker']; /** what the ground is where it is neither soft nor track: sand packed by the wind unless it says so */ firm?: SurfaceId; /** how wet it is, 0..1: over SHORE water stands */ wet?(x: number, z: number): number; wide(s: number): [left: number, right: number]; soft(x: number, z: number): number; tufts(x: number, z: number): number; jumps(): [s: number, size: number][] };
   /** Where a roadside camera should stand for the replay, best first: d metres right of the centre line, `up` above the ground, `look` = where the car comes into view. Only one every 70 m is used */
   film?(kit: Kit): { s: number; d: number; up: number; look: number }[];
 }
-export const LATER: Record<Exclude<PlaceId, OldPlace>, Later> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip, globe, kettle, dunes };
+export const LATER: Record<Exclude<PlaceId, OldPlace>, Later> = { noel, sakura, savanna, coast, lava, outback, island, soggy, moose, croc, turnip, globe, kettle, dunes, salt, storm };
 
 
 export const PLACE: Record<PlaceId, PlaceParams> = {
@@ -191,5 +193,5 @@ export const PLACE: Record<PlaceId, PlaceParams> = {
     bend: [300, 1100, 120, 470], aside: 0, wide: 30, fall: 0.009, knolls: [23, 190], pull: 0.5, smooth: 1, fine: [2.6, 90], gullies: 1.5, bumpy: 0.7, bluff: 3.2, burns: 0,
     block: 120, edge: [30, 0.3], treeline: () => 1e6, skirts: 0, lush: 0.9, stones: 1.7, homes: 3,
   },
-  noel: noel.params, sakura: sakura.params, savanna: savanna.params, coast: coast.params, lava: lava.params, outback: outback.params, island: island.params, soggy: soggy.params, moose: moose.params, croc: croc.params, turnip: turnip.params, globe: globe.params, kettle: kettle.params, dunes: dunes.params,
+  noel: noel.params, sakura: sakura.params, savanna: savanna.params, coast: coast.params, lava: lava.params, outback: outback.params, island: island.params, soggy: soggy.params, moose: moose.params, croc: croc.params, turnip: turnip.params, globe: globe.params, kettle: kettle.params, dunes: dunes.params, salt: salt.params, storm: storm.params,
 };

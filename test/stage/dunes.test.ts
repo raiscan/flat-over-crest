@@ -7,6 +7,7 @@ import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { MEASURED, STAGES, TRACKS, createGround, generateStage, randomStage, stageById } from '../../src/stage/index.ts';
 import { makePlan } from '../../src/stage/plan.ts';
 import { checkNotes, checkRoad, checkTiles } from './checks.ts';
+import { level } from './desert.ts';
 
 /** The trial piece of open desert (docs/DUST-RUN.md, step 1): a faint track, a band to roam in, one fork */
 const spec = stageById('dunes-1')!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, other = stage.joker!, hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
@@ -37,6 +38,7 @@ test('the track itself leaves the ground at least twice: straight on, one sees w
     for (let q = 12; q <= h.far + 40; q += 4) for (let m = 4; m < q; m += 4) expect(road.y[i + m]!).toBeLessThan(y + (road.y[i + q]! + 0.1 - y) * m / q); // from the edge the eye meets the track there and nothing before it
   }
 });
+level(stage, ground);
 test('the ground knows every place in the band, far beyond where a road ends', () => {
   let seen = 0; for (let s = 0; s < road.length; s += 23) for (let d = -Math.floor(road.wide![0][s - road.s0]!); d <= road.wide![1][s - road.s0]!; d += 7) {
     const [x, z] = at(s, d); ground.sample(x, z, hit); if (Math.abs(hit.d - d) > 1.5 && Math.abs(d) < 60) throw new Error(`${s} m, ${d} m beside it: the ground says ${hit.s}, ${hit.d}`); expect(Math.abs(hit.d)).toBeLessThan(99); expect([Surface.Dirt, Surface.FirmSand, Surface.SoftSand]).toContain(hit.surface as any); seen++;

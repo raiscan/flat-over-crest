@@ -1,5 +1,5 @@
 import { grade, ground, COMMON_HEAD } from '../roads.ts';
-import { Outback } from '../outback/index.ts';
+import { Desert } from '../desert/index.ts';
 import type { LaterLook } from './index.ts';
 import { SAND_GROUND, SAND_LAYERS } from './sand.ts';
 
@@ -14,6 +14,6 @@ export const dunes: LaterLook = {
   herds: [], birds: { soar: ['eagle', 1.4, 1] },
   crowd: 'warm', homes: 'terra', veils: 0.4,
   verge: [0.20, 0.30, 0.8, 0.05],
-  lay(p, add, _, rng) { if (p.type === 'post') { const v = add('flags', p.x, p.y - 0.2, p.z, p.yaw, rng.next(), 1.7, 1.9, 1.7); v.mode = 3; } }, // the lorry is drawn by src/gfx/outback
-  extras: r => [new Outback(r, [0.80, 0.62, 0.40], 0)],
+  lay(p, add, _, rng) { if (p.type === 'post') { const v = add('flags', p.x, p.y - 0.2, p.z, p.yaw, rng.next(), 1.7, 1.9, 1.7); v.mode = 3; } }, // the lorry is drawn by src/gfx/desert
+  extras: r => [new Desert(r, [0.80, 0.62, 0.40])],
 };

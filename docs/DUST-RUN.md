@@ -1,6 +1,6 @@
 # Dust Run
 
-**This is a design. Only a trial of step 1 is built** (`dunes-1`, hidden; see Steps). What the owner has decided stands first; everything marked *proposed* is waiting for a yes.
+**This is a design. Only trials of steps 1 and 2 are built** (`dunes-1`, `salt-1`, `storm-1`, hidden; see Steps). What the owner has decided stands first; everything marked *proposed* is waiting for a yes.
 
 ## What it is for
 
@@ -124,6 +124,7 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 1. **Two kilometres of desert.** Open ground with one fork, plain dunes, no scenery, one car. *Mark: the owner drives it five times in a row because it is fun, finds a quicker line than the track, and a clumsy driver (`tools/clumsy.ts`) arrives nine times in ten without being fetched.* Everything else hangs on this.
    *Built as a trial, waiting for the owner to drive it:* `bun run dev`, then `/?stage=dunes-1`. The way of the band is the one proposed above, `wide` in `RoadData`. How it is made: `docs/PLACES.md`, Open country; what it is worth: `bun tools/desert.ts`.
 2. **The Big Nothing and The Storm**, with something that comes past. *Mark: being overtaken makes people laugh, and the storm is tense, not annoying.*
+   *Built as trials, waiting for the owner to drive them:* `/?stage=salt-1` and `/?stage=storm-1`. The van is a stand-in of simple shapes with the size and weight of the real one.
 3. **The event**: page, eight stages in plain dress, times, table, trophies, breaks. *Mark: a whole journey from start to finish, by the computer and by the owner.*
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
