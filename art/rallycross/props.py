@@ -2,6 +2,8 @@
 joker_R, joker_L  a violet board on two legs with JOKER on it and an arrow to the right or the left, for whoever comes along the road
 crossing  the same board without a word: two ways that go over each other, for whoever is about to come to that place
 stripes0, stripes1  a chequered band painted across the road before it, and across the longer way
+shut  a big red cross with a white edge, as wide as the board with JOKER on it, in front of which it stands: nobody goes there today
+block0, block1  a hollow barrier of plastic, 1.2 metres long, red or white; a row of them across the longer way
 tyres  two metres of wall, three tyres high and two deep, held together by a band: violet and white by turns
 duck  swims on a pond
 planks  two metres of a low bridge, ten metres wide: the top of the planks lies at 0
@@ -23,7 +25,7 @@ from mesh import Mesh, rgb, save_glb
 spec = importlib.util.spec_from_file_location('outback', ROOT / 'art/place_outback/props.py'); outback = importlib.util.module_from_spec(spec); spec.loader.exec_module(outback)
 drawn = outback.drawn
 
-VIOLET, DEEP, WHITE, BLACK, STEEL = '7a35d8', '35146b', 'f4f1ea', '1b1a1c', 'a4a6a2'
+VIOLET, DEEP, WHITE, BLACK, STEEL, RED = '7a35d8', '35146b', 'f4f1ea', '1b1a1c', 'a4a6a2', 'dc2418'
 # broad letters in a field of 5 by 7, drawn as outlines; a hole is painted over in the colour of the board
 LETTER = {'J': ([[(2.9, 7), (5, 7), (5, 2), (3.9, 0), (1.1, 0), (0, 1.5), (0, 2.7), (2, 2.7), (2, 1.9), (2.9, 1.9)]], []), 'O': ([[(1.1, 0), (3.9, 0), (5, 1.3), (5, 5.7), (3.9, 7), (1.1, 7), (0, 5.7), (0, 1.3)]], [[(2, 1.8), (3, 1.8), (3, 5.2), (2, 5.2)]]),
           'K': ([[(0, 0), (2, 0), (2, 7), (0, 7)], [(2, 2.6), (3.1, 0), (5.3, 0), (3.3, 3.9), (5.2, 7), (3.1, 7), (2, 5)]], []), 'E': ([[(0, 0), (4.8, 0), (4.8, 1.8), (2, 1.8), (2, 2.7), (4.3, 2.7), (4.3, 4.4), (2, 4.4), (2, 5.2), (4.8, 5.2), (4.8, 7), (0, 7)]], []),
@@ -64,6 +66,30 @@ def stripes(wide, crown, lod):
     for i in range(n):
         a, b = -wide + 2 * wide * i / n, -wide + 2 * wide * (i + 1) / n
         for j in range(2): z0, z1 = -.7 + j * .7, j * .7; m.poly([(a, y(a), z1), (b, y(b), z1), (b, y(b), z0), (a, y(a), z0)], PLAIN, 'ffc21a' if (i + j) % 2 else VIOLET)
+    return m
+
+
+def shut(lod):
+    m = Mesh(); half, high, mid = 1.86, 1.02, 2.15; long = (half * half + high * high) ** .5
+    for turn in (1, -1): # two planks on the board, one over the other, each a white one with a red one on it
+        c, s = half / long, high / long * turn; at = lambda a, b: (a * c - b * s, a * s + b * c); z = -.055 - (.03 if turn < 0 else 0)
+        for w, col, e in ((.215, WHITE, 0), (.145, RED, .008)):
+            drawn(m, [at(-long, -w), at(long, -w), at(long, w), at(-long, w)], z - e, col, 1, (0, mid)); back = [(-x, y + mid, z - e + .004) for x, y in (at(-long, -w), at(-long, w), at(long, w), at(long, -w))]
+            if e == 0: m.poly(back, PLAIN, col)
+    return m
+
+
+def block(col, lod):
+    m = Mesh(); half = .59; side = [(.22, 0), (.22, .13), (.125, .40), (.095, .80), (.07, .85)] if lod < 2 else [(.22, 0), (.20, .16), (.07, .85)]
+    ring = [(-z, y) for z, y in side] + [(z, y) for z, y in side[::-1]]
+    for (z0, y0), (z1, y1) in zip(ring, ring[1:]): m.poly([(-half, y0, z0), (-half, y1, z1), (half, y1, z1), (half, y0, z0)], PLAIN, col)
+    for e in (-1, 1):
+        for (z0, y0), (z1, y1) in zip(side, side[1:]): ps = [(e * half, y0, -z0), (e * half, y1, -z1), (e * half, y1, z1), (e * half, y0, z0)]; m.poly(ps if e > 0 else ps[::-1], PLAIN, col)
+    if lod < 2: # where the fork of a lorry goes in, and a dent along each side, darker because less light falls into it
+        for e in (-1, 1):
+            for x in (-.27, .27): f = [(x - .10, .015, e * .222), (x - .10, .085, e * .222), (x + .10, .085, e * .222), (x + .10, .015, e * .222)]; m.poly(f if e < 0 else f[::-1], PLAIN, BLACK)
+            f = [(-.44, .45, e * .1235), (-.44, .74, e * .1018), (.44, .74, e * .1018), (.44, .45, e * .1235)]; m.poly(f if e < 0 else f[::-1], PLAIN, tuple(v * .72 for v in rgb(col)))
+    if lod == 0: m.surface([(0, .85, 0, .045, .045), (0, .875, 0, .04, .04)], 8, PLAIN, BLACK) # the cap through which the water goes in
     return m
 
 
@@ -192,6 +218,6 @@ def workshop(lod):
 
 
 if __name__ == '__main__':
-    make = {'joker_R': lambda l: joker(1, l), 'joker_L': lambda l: joker(-1, l), 'crossing': crossing, 'stripes0': lambda l: stripes(5.9, .055, l), 'stripes1': lambda l: stripes(4.3, .05, l), 'tyres': tyres, 'duck': duck, 'planks': planks, 'stall0': lambda l: stall(0, l), 'stall1': lambda l: stall(1, l), 'turnip': turnip, 'workshop': workshop}
+    make = {'joker_R': lambda l: joker(1, l), 'joker_L': lambda l: joker(-1, l), 'crossing': crossing, 'stripes0': lambda l: stripes(5.9, .055, l), 'stripes1': lambda l: stripes(4.3, .05, l), 'shut': shut, 'block0': lambda l: block(RED, l), 'block1': lambda l: block(WHITE, l), 'tyres': tyres, 'duck': duck, 'planks': planks, 'stall0': lambda l: stall(0, l), 'stall1': lambda l: stall(1, l), 'turnip': turnip, 'workshop': workshop}
     things = {f'{name}/{i}': fn(i) for name, fn in make.items() for i in range(3)}; out = ROOT / 'assets/props/rallycross.glb'
     save_glb(out, things); print(out.name, out.stat().st_size // 1024, 'KB', {k: m.count() for k, m in things.items()})

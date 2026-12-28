@@ -90,10 +90,10 @@ export interface Tough { guard: boolean; suspension: number; cage: boolean }
 export type Hurt = (fault: FaultId, much: number) => void;
 
 /** so fast, m/s, one may meet it and nothing happens */
-const SOFT: Record<HitKind, number> = { [Hit.Tree]: 2.5, [Hit.Rock]: 2.5, [Hit.Wall]: 3, [Hit.Building]: 3, [Hit.Barrier]: 4, [Hit.SnowBank]: 9, [Hit.Post]: 9, [Hit.Fence]: 10, [Hit.Bale]: 11, [Hit.Bush]: 40, [Hit.Pole]: 40 };
+const SOFT: Record<HitKind, number> = { [Hit.Tree]: 2.5, [Hit.Rock]: 2.5, [Hit.Wall]: 3, [Hit.Building]: 3, [Hit.Barrier]: 4, [Hit.SnowBank]: 9, [Hit.Post]: 9, [Hit.Fence]: 10, [Hit.Bale]: 11, [Hit.Bush]: 40, [Hit.Pole]: 40, [Hit.Block]: 14 };
 const over = (x: number) => (x > 0 ? x : 0);
 /** what the bill says it was */
-export const MET: Record<HitKind, string> = { [Hit.Tree]: 'a tree', [Hit.Rock]: 'a rock', [Hit.Wall]: 'a wall', [Hit.Building]: 'a house', [Hit.Barrier]: 'the barrier', [Hit.SnowBank]: 'a snow bank', [Hit.Post]: 'a post', [Hit.Fence]: 'a fence', [Hit.Bale]: 'a bale of straw', [Hit.Bush]: 'a bush', [Hit.Pole]: 'a snow pole' };
+export const MET: Record<HitKind, string> = { [Hit.Tree]: 'a tree', [Hit.Rock]: 'a rock', [Hit.Wall]: 'a wall', [Hit.Building]: 'a house', [Hit.Barrier]: 'the barrier', [Hit.SnowBank]: 'a snow bank', [Hit.Post]: 'a post', [Hit.Fence]: 'a fence', [Hit.Bale]: 'a bale of straw', [Hit.Bush]: 'a bush', [Hit.Pole]: 'a snow pole', [Hit.Block]: 'the barrier across the joker' };
 export interface Blame { by: string; /** metres into the road */ at: number; /** how much of it that was */ much: number }
 
 /** Something was hit at `speed` m/s. `front`: 1 straight ahead, -1 from behind; `right`: 1 with the right-hand side */

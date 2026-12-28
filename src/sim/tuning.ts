@@ -110,7 +110,7 @@ export const steering = {
 export const crash = {
   cell: 10, restitution: .08, wallFriction: .17,
   spin: .21, trip: .19, snowCrush: .38, snowSpring: 330, snowDamping: 34, snowFriction: .27,
-  postLoss: .055, bushLoss: .022, baleLoss: .19, fenceLoss: .02, poleLoss: .005, eventDelay: .12, eventSpeed: .65,
+  postLoss: .055, bushLoss: .022, baleLoss: .19, fenceLoss: .02, poleLoss: .005, blockLoss: .12, eventDelay: .12, eventSpeed: .65,
   // Two cars. Each takes its share of a knock: this one when both weigh the same, more against a heavier
   // one (Contacts.meet). carPush (m/s) is how fast they slide apart when they stand inside one another.
   carShare: .5, carBounce: .2, carFriction: .22, carPush: 2.5, carHeight: 1.1, carNews: .02,

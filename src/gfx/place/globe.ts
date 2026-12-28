@@ -9,5 +9,5 @@ export const globe: LaterLook = {
   ground: ground([0.56, 0.60, 0.66], 0.75, noel.ground.layers, loosened(LOOSE_ROAD, { layers: [3, 1] }), { SNOWY: 1, FROZEN: 1, TRACK: '0.14', GROOVE: '0.055' }),
   airs: { globe_night: { ...noel.airs.noel_eve!, sunGain: 0.9, snow: 0.42, exposure: 1.42, fog: { ...noel.airs.noel_eve!.fog, density: 0.0008 }, grade: grade(1.48, 1.18, 0) } },
   herds: [], things: { models: 'island', also: 'rallycross', reach: { ...SEEN, workshop: 1500 } },
-  lay(p, ...rest) { if (/^(stand|tyres|joker_.|workshop)$/.test(p.type)) layCircuit(p, ...rest); }, // everything else is drawn by gfx/noel
+  lay(p, ...rest) { if (/^(stand|tyres|joker_.|workshop|shut|block.)$/.test(p.type)) layCircuit(p, ...rest); }, // everything else is drawn by gfx/noel
 };

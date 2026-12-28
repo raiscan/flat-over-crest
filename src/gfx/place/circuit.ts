@@ -56,6 +56,6 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
 `;
 
 /** Everything that stands beside a circuit is a model called like itself; animals are drawn by src/gfx/animals */
-export const layCircuit: NonNullable<LaterLook['lay']> = (p, add, _, rng) => { if (!/^(moose|kangaroo|roo_mum|beast:.*|own:.*)$/.test(p.type)) add(p.type, p.x, p.y, p.z, p.yaw, rng.next(), 1, 1, 1, p.type === 'stripes0' ? p.n ?? 0 : 0 /* paint lies on the road as that leans */); };
+export const layCircuit: NonNullable<LaterLook['lay']> = (p, add, _, rng) => { if (!/^(moose|kangaroo|roo_mum|beast:.*|own:.*)$/.test(p.type)) add(p.type, p.x, p.y, p.z, p.yaw, rng.next(), p.type === 'shut' ? p.n : 1 /* across a small board or a wide one */, 1, 1, p.type === 'stripes0' ? p.n ?? 0 : 0 /* paint lies on the road as that leans */); };
 /** from how far one sees what every circuit has */
 export const SEEN = { stand: 900, tyres: 320, joker: 700, people: 420, rest: 500 };

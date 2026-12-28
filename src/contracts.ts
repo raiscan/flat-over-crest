@@ -180,7 +180,7 @@ export interface PropPlacement {
   seed?: number;
 }
 
-export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10 } as const;
+export const Hit = { Tree: 0, Rock: 1, Wall: 2, Barrier: 3, Post: 4, Bush: 5, Bale: 6, Building: 7, SnowBank: 8, /** one bay of a wooden fence */ Fence: 9, /** a snow pole */ Pole: 10, /** a light barrier of plastic, red or white: it gives way and takes some speed with it */ Block: 11 } as const;
 export type HitKind = (typeof Hit)[keyof typeof Hit];
 
 /** Things the car can touch. People are never in here: they always get out of the way. */
@@ -222,6 +222,8 @@ export interface StageData {
   /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */
   once?: RoadData; joker?: RoadData; /** metres of the longest race there, when this is a shorter one */ whole?: number;
   /** the longer way of this circuit crosses the road on the level: metres along the lap to that place, for whoever is on the road and for whoever is on the longer way, and where it is */ crossing?: { road: number; lane: number; x: number; z: number };
+  /** a circuit: what shuts the longer way at both ends when nobody may take it, kept apart from everything else: tape, barriers that give way, boards crossed out; between which metres of the lap it runs, and on which side (1 right, -1 left, 0 both). In a heat (`heatOf` in src/stage/circuit.ts) this stands and `joker` is gone; otherwise nobody sees it */
+  shut?: { props: PropPlacement[]; /** as in ColliderData */ segments: Float32Array; from: number; to: number; side: 1 | -1 | 0 };
   terrain: TerrainData;
   scatter: ScatterGroup[];
   props: PropPlacement[];
@@ -763,6 +765,8 @@ export interface WorldView {
   fetchCars(): void;
   /** clean, undamaged car, no tyre marks, no dust in the air. `again`: a new run, so whatever was knocked over stands again */
   resetCar(again?: boolean): void;
+  /** on a circuit: whether what shuts the longer way stands there (`shut` in StageData). After `load` it does not */
+  shut(it: boolean): void;
   /** what was knocked over or came down beside the road in the last picture */
   readonly thuds: readonly Thud[];
   /** the car alone in the garage, clean and whole, whether a stage is loaded, loading or being driven; false while there is no car to show yet */

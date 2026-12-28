@@ -121,7 +121,7 @@ export class OtherCar {
     switch (event.type) {
       case 'impact': {
         if (event.kind === Hit.Barrier && ours < 4.5) break; // it bumped into us: we have heard that already
-        const name = event.kind === Hit.Barrier || event.kind === -1 ? 'barrier' : event.kind === Hit.Bush || event.kind === Hit.SnowBank ? 'bush' : event.kind === Hit.Bale ? 'straw' : event.kind === Hit.Fence ? 'fence' : event.kind === Hit.Pole ? 'pole' : 'tree';
+        const name = event.kind === Hit.Barrier || event.kind === -1 ? 'barrier' : event.kind === Hit.Bush || event.kind === Hit.SnowBank ? 'bush' : event.kind === Hit.Bale ? 'straw' : event.kind === Hit.Fence ? 'fence' : event.kind === Hit.Pole ? 'pole' : event.kind === Hit.Block ? 'board' : 'tree';
         play(name, clamp(event.speed / 13, 0.09, 1)); break;
       }
       case 'land': play('land', clamp(event.speed / 9, 0.12, 0.9)); break;

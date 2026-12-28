@@ -29,7 +29,7 @@ function room({ car, aids, stage }: Body): number {
 
 export function antics({ chassis: c, crash }: Tuning): Antics {
   // Still breakable, still just once. A bale costs about as much speed as its share of the weight.
-  Object.assign(crash, { postLoss: .006, bushLoss: .003, baleLoss: .028, fenceLoss: .003, poleLoss: .001, spin: .11, trip: .08 });
+  Object.assign(crash, { postLoss: .006, bushLoss: .003, baleLoss: .028, fenceLoss: .003, poleLoss: .001, blockLoss: .012, spin: .11, trip: .08 });
   let down = false, pending = 0, next = 0, age = 5, slew = 0, aim = 0, go = 0;
   const kick = 7.7;
   return {

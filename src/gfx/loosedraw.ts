@@ -79,8 +79,10 @@ export class LooseThings implements Drawable, Hands {
       this.models.set(name, { mesh, pivot: [0, 0, 0], bend: [0, 0, 0], raise: own ? 0.6 : 0, mode: name === 'tape' ? 2 : name === 'flag' ? 3 : 0, list: new Uint16Array(name === 'tape' ? TAPES : MOST), n: 0, bases: new Uint32Array(VIEWS), counts: new Uint32Array(VIEWS) });
     }
     site.catalog = null; // the models have gone to the card; nobody needs them here any more
-    this.loose = new Loose(thingsOf(site.props), ground, stage.colliders, site.people.map(p => ({ x: p.homeX, y: p.y, z: p.homeZ, r: 0.9 })), site.snowy, this);
+    this.loose = new Loose(thingsOf(site.props), ground, stage.colliders, site.people.map(p => ({ x: p.homeX, y: p.y, z: p.homeZ, r: 0.9 })), site.snowy, this); this.close(false);
   }
+  /** whether what shuts the longer way of a circuit stands there */
+  close(shut: boolean) { const { site, loose } = this; if (!site) return; site.gone.fill(shut ? 0 : 1, site.shut); if (loose) loose.away = shut ? Infinity : site.shut; this.reset(); }
   /** everything stands again */
   reset() { this.loose?.reset(); this.forget(); }
   private forget() { for (const s of this.seen) { s.body = s.model = null; } for (const t of this.taped) t.strip = null; this.thuds.length = 0; }
@@ -108,7 +110,7 @@ export class LooseThings implements Drawable, Hands {
   sway(id: number, feet: ArrayLike<number>) { this.site!.sway(id, feet); }
 
   private modelOf(b: Body): Model | null {
-    const m = this.models.get(b.name === 'arrow' || b.name === 'sign' ? b.model : b.name); if (!m) return null; const s = b.shape;
+    const m = this.models.get(b.name === 'arrow' || b.name === 'sign' || b.name === 'block' ? b.model : b.name); if (!m) return null; const s = b.shape;
     if (s.flex) { const i = s.half[0] > s.half[1] ? 0 : 1; m.bend = i ? [0, 1 / s.half[1], 0] : [1 / s.half[0], 0, 0]; } m.pivot = s.at; return m;
   }
   /** what has moved goes to the card, and once more when it has stopped */
