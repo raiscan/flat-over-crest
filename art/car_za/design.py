@@ -32,6 +32,8 @@ def PANELS(label, mid, lo, hi):
 
 def PROXY(x, y, z): return join(join(join(C.cab(x, y, z), C.bonnet(x, y, z), .06), box(x, y + 1.27, z - 1.625, .56, .69, .255, .05), .06), join(C.front(x, y, z), C.rear(x, y, z), .02), .06)
 NODES = nodes('body', 'door_FL', 'door_FR', 'bumper_F', 'bumper_R', 'mirror_L', 'mirror_R', 'engine', 'horns', 'wobble_bell', 'wobble_tail', but=['flap_' + t for t in W4N])
+FRAMES = (.022, .0075, .0065, .010)                                        # round its windows, as it was approved (../rx/rxshape.py)
+OWN['_lod2'] = dict(seat_codriver=70, crew_codriver=220)                   # its tyres leave little of the 14,000
 EXTRAS, SKIN = ('none',), ('body', 'door_FL', 'door_FR', 'glass')
 SHARE = shares(dict(body=20, door_FL=2.4, door_FR=2.4, bumper_F=2.4, bumper_R=.8, mirror_L=.4, mirror_R=.4, engine=6, horns=1.2, wobble_bell=.6, wobble_tail=1.0), dict(body=22, door_FL=2.4, door_FR=2.4, bumper_F=2.2, bumper_R=.7, mirror_L=.4, mirror_R=.4, engine=6, horns=1.2, wobble_bell=.6, wobble_tail=1.0))
 for S_ in SHARE.values(): [S_.pop('flap_' + t) for t in W4N]; S_['underbody'] = 10

@@ -6,6 +6,7 @@ import { interpolateCar, RunTape, vehicleState } from '../../src/game/pose.ts';
 import { DEFAULTS, Ghost, kept, packGhost, Records } from '../../src/game/records.ts';
 import { Rescue } from '../../src/game/rescue.ts';
 import { awardMedal, Calls, lineTime, medalTimes, STEP, Welcome } from '../../src/game/rules.ts';
+import { MOTORBIKES } from '../../src/shared/shed.ts';
 import { STAGES } from '../../src/stage/index.ts';
 
 function flatStage(): StageData {
@@ -132,6 +133,17 @@ test('ghost packs pose tightly, interpolates finite values through counter wrap 
   expect(Math.cos(pose.wheels[0].spin)).toBeCloseTo(Math.cos(99.9), 2);
   expect(Math.abs(ghost.atDistance(7.5) - 0.5)).toBeLessThan(0.01);
   expect(ghost.sample(1).pos[0]).toBeCloseTo(car.pos[0], 2);
+});
+
+test('the ghost of a motorbike brings its rider along: on one wheel, in the air and in the ditch', () => {
+  const { road, spec } = flatStage(), tape = new RunTape(), car = vehicleState(), numbers = [[1, 0, 0, 0], [1, 0, .6, -1], [1, 2.98, 0, 0], [1, 3, 0, 0]];
+  numbers.forEach((n, i) => { car.pos[2] = -i; car.s = i; car.shed = n as never; for (let k = 0; k < 12; k++) tape.push(car, (i * 12 + k) / 60); });
+  for (const id of MOTORBIKES) {
+    const packed = packGhost(tape, road, spec, id)!, ghost = Ghost.open(packed, road, spec)!; expect(Ghost.carOf(packed)).toBe(id); expect(ghost.sample(0).car).toBe(id);
+    expect(ghost.sample(.1).shed).toEqual([1, 0, 0, 0]); const up = ghost.sample(.3).shed!, thrown = id === 'margherita' ? 0 : 1; expect(up[2]).toBeCloseTo(.6 * thrown, 2); expect(up[3]).toBeCloseTo(-thrown, 2);
+    if (id !== 'sidekick') { expect(ghost.sample(.5).shed![1]).toBeCloseTo(.98, 2); for (let t = .58; t < .64; t += .004) expect([0, 1]).toContain(Math.round(ghost.sample(t).shed![1])); expect(ghost.sample(.7).shed![1]).toBeCloseTo(0, 2); }
+  }
+  expect(Ghost.open(packGhost(tape, road, spec, 'vesper')!, road, spec)!.sample(0).shed).toBeUndefined();
 });
 
 test('real cars have times of their own beside the old ones, and the menus show the better medal of both', () => {

@@ -4,12 +4,13 @@ import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
 import { Aero } from './aero';
+import { Band } from './band';
 import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
 import { MACHINES, type Body } from './shed';
-import { bodyOf, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
+import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
 const wheel = (): WheelState => ({
@@ -46,10 +47,11 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const aside = stage.joker ? { ...stage, road: stage.joker } : null, coachAside = aside && createBot(aside,steering.easySkill,id,tuning); let turning = false;
   const ace = createBot(stage,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
   const aceAside = aside && createBot(aside,1,id,tuning.guard ? { ...tuning, driver: tuning.guard } : tuning);
+  /** open country: there the help goes by where the car is going, not by the plan of the track */ const band = stage.road.wide ? new Band(stage) : null;
   const centre = hit(), groundHits = [hit(), hit(), hit(), hit()];
   const compression = new Float64Array(4), damping = new Float64Array(4), fastBump = new Float64Array(4);
   const slopeX = new Float64Array(4), slopeZ = new Float64Array(4);
-  let feel = feelOf(tuning,null), held = false;
+  let feel = feelOf(tuning,null), /** its share in the speed where there is no plan to follow, for the careful driver of full help too */ watch: (typeof eases)[number] = null, held = false;
   let accumulator = 0, shift = 0, splash = 0, scrape = 0, throttleCut = 0;
   let sunk = 0; // how far below the surface of a lake the wheels have gone
   let cx = 0, cy = 0, cz = 0; // centre of mass
@@ -123,11 +125,11 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       if (Math.abs(beside-along) > 60) beside = along;
     }
     const s = road.s0+along, leap = Math.abs(centre.s-s);
-    if (leap > sameRoad) {
+    if (leap > sameRoad || road.wide && Math.abs(centre.d) > 95) { // the ground knows the way to the road only as far as a hundred metres
       const width = centre.d < 0 ? road.halfL : road.halfR, there = clamp(Math.round(centre.s-road.s0),0,road.count-1);
       if (leap > shortCut || Math.abs(centre.d) > width[there] || car.airTime > 0 || uy < b.probeRoof) {
         const x = pos[0]-road.x[along], z = pos[2]-road.z[along], psi = road.psi[along];
-        car.s = s; car.d = Math.sqrt(best)*(x*dcos(psi)-z*dsin(psi) < 0 ? -1 : 1);
+        car.s = road.wide ? s-clamp(x*dsin(psi)+z*dcos(psi),-1,1) : s; car.d = Math.sqrt(best)*(x*dcos(psi)-z*dsin(psi) < 0 ? -1 : 1);
         return;
       }
       along = there;
@@ -248,23 +250,26 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
     if (!held) flick(input.steer,input.throttle,slip,events);
     const help = car.speed > 0 ? saturate(car.speed/steering.helpSpeed)*(1-input.handbrake) : 0, firm = help*(1-saturate(loose/steering.flickFade));
+    /** in the open only a car that steers all by itself follows the track; the others are free, and may go so fast */
+    const free = band && feel.lane < 1 && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held ? band.open(along) : 0;
+    const most = free ? band!.limit(along,pos[0],pos[2],vel[0],vel[2],surfaces[wheels[0].surface][0]*b.gravity) : Infinity;
     if ((feel.lane || feel.pedals) && car.gear > 0 && !input.handbrake && !held) {
       const guide = (coachAside && (car.joker || turning) ? coachAside : coach).control(car,dt);
-      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick));
+      const bias = feel.lane*(1 - steering.easyOverride*Math.abs(stick))*(1-free*saturate((most-speed)/8)); // out there it only takes the wheel of somebody who is about to leave
       stick = lerp(stick,guide.steer,bias);
-      if (feel.pedals && speed > steering.helpSpeed) {
+      if (feel.pedals && !free && speed > steering.helpSpeed) {
         pedal = Math.min(pedal,guide.throttle);
         brake = Math.max(brake,guide.brake);
       }
     }
-    const { ease } = feel;
-    if (ease && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
-      const best = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car);
+    const ease = free ? watch : feel.ease;
+    if (ease && !(free && car.airTime) && car.gear > 0 && speed > steering.helpSpeed && !input.handbrake && !held) {
+      const plan = (aceAside && (car.joker || turning) ? aceAside : ace).pace(car), best = free ? Math.min(most/free,plan/Math.max(1e-6,1-free)) : plan;
       pedal = Math.min(pedal,saturate(1-(car.speed-best*ease.from)/ease.over));
       brake = Math.max(brake,ease.most*saturate((car.speed-best*ease.brakeFrom)/ease.brakeOver));
     }
     if (feel.lift && car.speed > steering.liftStart && !input.handbrake) {
-      const corner = saturate(Math.abs(stick)/steering.liftStick);
+      const corner = saturate(Math.abs(stick)/steering.liftStick)*(free ? lerp(1,saturate((Math.abs(yawRate*speed)-2)/4),free) : 1); // out there a touch of the wheel on the way straight on is no bend
       const lift = saturate((car.speed-steering.liftStart)/(steering.liftFull-steering.liftStart));
       pedal = Math.min(pedal,1-feel.lift*lift*corner);
     }
@@ -419,11 +424,11 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); },
+    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     mass: b.mass,
-    meet(other, kind = id, lag = 0, seat = 0, weighs) {
+    meet(other, kind = id, lag = 0, seat = 0, weighs, shape) {
       if (!other) { contacts.others[seat] = null; return; }
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
       const { end, radius, mass } = bodyOf(kind), theirs = weighs ?? mass;
@@ -434,7 +439,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         if (n > (o.fish ?? 0) && other.shed[0] < .08) contacts.blownBy(other);
         o.fish = n;
       }
-      o.x = other.pos[0]; o.y = other.pos[1]; o.z = other.pos[2]; o.sin = sin*flat; o.cos = cos*flat; o.vx = other.vel[0]; o.vz = other.vel[2]; o.end = end; o.radius = radius; o.lag = lag; o.share = 2*tuning.crash.carShare*theirs/(theirs+b.mass);
+      o.x = other.pos[0]; o.y = other.pos[1]; o.z = other.pos[2]; o.sin = sin*flat; o.cos = cos*flat; o.vx = other.vel[0]; o.vz = other.vel[2]; o.end = shape?.end ?? end; o.radius = shape?.radius ?? radius; o.lag = lag; o.share = 2*tuning.crash.carShare*theirs/(theirs+b.mass);
     },
     setHeld(on) {
       held = on;

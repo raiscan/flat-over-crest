@@ -64,6 +64,15 @@ export function ring(all: readonly Point[], start: readonly [number, number], le
   return { n, k, round, psi, ends, route: { x: x0, z: z0, psi, segs: [...before, ...round, ...after], features: features.map(f => ({ ...f, s0: f.s0 * k, s1: f.s1 * k, radius: f.radius * k })), cost: 0, length } };
 }
 
+/** A road in open country, from the first of these points to the last, with a bend at each of the others; before the start and behind the finish it goes straight on. The map is made a little larger or smaller, as in `ring` */
+export function way(all: readonly Point[], length: number): { k: number; route: Route } {
+  const n = all.length, gap = (i: number) => Math.sqrt((all[i + 1][0] - all[i][0]) ** 2 + (all[i + 1][1] - all[i][1]) ** 2), head = (i: number) => datan2(-(all[i + 1][0] - all[i][0]), -(all[i + 1][1] - all[i][1])), segs: Seg[] = [], features: Feature[] = []; let s = 0, left = gap(0);
+  const put = (g: Seg) => { segs.push(g); s += g.len; };
+  for (let i = 1; i < n - 1; i++) { const turn = wrap(head(i) - head(i - 1)), bend = corner(all[i][2], Math.abs(turn), turn > 0 ? 1 : -1), t = tangent(bend, Math.abs(turn)); if (left < t || gap(i) < t) throw new Error(`no room for the bend at ${all[i]}`); put({ len: left - t, k0: 0, k1: 0 }); const a = s; for (const g of bend) put(g); features.push({ section: 'flow', s0: a, s1: s, dir: Math.sign(turn), radius: all[i][2], angle: Math.abs(turn) }); left = gap(i) - t; }
+  put({ len: left, k0: 0, k1: 0 }); const k = length / s, psi = head(0), straight = (len: number): Seg => ({ len, k0: 0, k1: 0 });
+  return { k, route: { x: all[0][0] * k + dsin(psi) * RUN_UP, z: all[0][1] * k + dcos(psi) * RUN_UP, psi, segs: [straight(RUN_UP), ...segs.map(g => ({ len: g.len * k, k0: g.k0 / k, k1: g.k1 / k })), straight(RUN_OUT + 20)], features: features.map(f => ({ ...f, s0: f.s0 * k, s1: f.s1 * k, radius: f.radius * k })), cost: 0, length } };
+}
+
 let made: Lap | null = null;
 export function lap(): Lap {
   if (made) return made; const all: (Point & { stretch?: number })[] = [], owner: number[] = []; let last: [number, number] = START;

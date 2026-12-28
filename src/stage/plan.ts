@@ -2,6 +2,7 @@ import type { StageSpec } from '../contracts.ts';
 import { Rng } from '../shared/rng.ts';
 import { clamp, lerp, smoothstep } from '../shared/mathx.ts';
 import type { Branch, Plan } from './carve.ts';
+import type { Aside } from './circuit.ts';
 import { dcos, dsin } from './dmath.ts';
 import { panorama } from './coastroad.ts';
 import { findSights, wade } from './eldvik.ts';
@@ -27,9 +28,10 @@ function addBranches(spec: StageSpec, land: Land, track: Track): Plan {
   const pools = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.water?.(spec, land, track) ?? [];
   const rng = new Rng(spec.seed, 4242), r = track.road, branches: Branch[] = [], laybys: Plan['laybys'] = [], P = PLACE[spec.place], used: number[] = pools.map(p => p.s), burns = findBurns(spec, land, track); if (P.fire) wade(land, track, burns);
   const drawn = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.drawn, free = (s: number, gap: number) => used.every(u => Math.abs(u - s) > gap) && burns.every(b => Math.abs(b.s - s) > 45), want = P.like === 'col' ? 2 : Math.min(16, Math.round(r.length / 650));
-  const ring = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; if (ring) { // the longer way: it lies on the ground, and at both ends as high as the road
-    const { x, z, psi, count } = ring.joker(r), { from, to, half } = ring.plan.joker, y = new Float32Array(count), a = from + RUN_UP, b = to + RUN_UP, mid = a + (count >> 1) - RUN_UP;
-    for (let q = 0; q < count; q++) y[q] = lerp(lerp(r.y[a], r.y[b], q / (count - 1)), landHeight(land, x[q], z[q]), smoothstep(12, 60, Math.min(q, count - 1 - q))); for (let t = 0; t < 4; t++) { const ya = y[0], yb = y[count - 1]; blur(y, 7); y[0] = ya; y[count - 1] = yb; }
+  const later = LATER[spec.place as keyof typeof LATER] as Later | undefined, { open } = later ?? {}, ring: Aside | undefined = later?.circuit ?? (open?.joker && { plan: open.plan, joker: open.joker }); if (ring) { // the longer way, or the other one of a fork: it lies on the ground, and at both ends as high as the road
+    const { x, z, psi, count, up } = ring.joker(r), { from, to, half } = ring.plan.joker, y = new Float32Array(count), a = from + RUN_UP, b = to + RUN_UP, mid = a + (count >> 1) - RUN_UP;
+    for (let q = 0; q < count; q++) y[q] = lerp(lerp(r.y[a], r.y[b], q / (count - 1)), landHeight(land, x[q], z[q]), smoothstep(12, 60, Math.min(q, count - 1 - q))); for (let t = 0; t < 4; t++) { const ya = y[0], yb = y[count - 1]; blur(y, 7); y[0] = ya; y[count - 1] = yb; } if (up) for (let q = 0; q < count; q++) y[q] += up[q];
+    if (later?.open) for (let q = 0; q < count; q++) { let best = 1e9, n = a; for (let k = a - 20; k <= b + 20; k++) { const d = (r.x[k] - x[q]) ** 2 + (r.z[k] - z[q]) ** 2; if (d < best) { best = d; n = k; } } y[q] = lerp(y[q], r.y[n], smoothstep(half + 38, half + 5, Math.sqrt(best))); } // where the two run side by side there is no step between them
     const i = clamp(mid + RUN_UP, 0, r.count - 1), m = count >> 1; let side = (x[m] - r.x[i]) * dcos(r.psi[i]) - (z[m] - r.z[i]) * dsin(r.psi[i]) < 0 ? -1 : 1, cross: Branch['cross'];
     if (ring.plan.joker.through) { // it leaves on one side, crosses the road as high as that is, and comes back from the other
       side = ring.plan.joker.out < 0 ? -1 : 1; let near = 1e9; cross = { s: 0, q: 0, back: -side }; for (let q = Math.round(count * 0.2); q < count * 0.8; q++) for (let s = from + 20; s < to - 20; s++) { const d = (r.x[s + RUN_UP] - x[q]) ** 2 + (r.z[s + RUN_UP] - z[q]) ** 2; if (d < near) { near = d; cross.s = s; cross.q = q; } }

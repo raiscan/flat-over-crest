@@ -7,7 +7,7 @@ import type { Kit } from '../props.ts';
 import type { Pool } from './plain.ts';
 
 /** An outcrop as art/place_savanna/rocks.py prints it. blocks: x, z, reach, top of each stone; rest: x, height, z, which way a lion lies there, slope along x and along z */
-interface Kopje { kind: string; reach: number; high: number; blocks: [number, number, number, number][]; rest: [number, number, number, number, number, number][] }
+export interface Kopje { kind: string; reach: number; high: number; blocks: [number, number, number, number][]; rest: [number, number, number, number, number, number][] }
 export const KOPJES: Kopje[] = [
   { kind: 'kopje_01', reach: 7.5, high: 5.36,
     blocks: [[-2.99, 0.17, 3.7, 2.36], [-0.6, 0, 3.7, 2.6], [1.79, -0.17, 3.7, 2.36], [3.68, -0.75, 2, 3.76], [4.32, -1.05, 2, 3.76], [3.15, 1.6, 1.35, 2.26], [3.85, 2, 1.35, 2.26], [6.3, 0.73, 1.05, 1.45], [6.7, 0.67, 1.05, 1.45], [-6.09, -2.07, 0.85, 0.9], [-5.71, -2.53, 0.85, 0.9], [1.01, -3.75, 0.8, 0.86], [1.39, -3.65, 0.8, 0.86]],

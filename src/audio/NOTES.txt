@@ -65,15 +65,19 @@ The co-driver
 - With ffmpeg and libmp3lame the finished game gives each co-driver one MP3.
   RADIO_RATE in tools/recordings.ts chooses 8 kHz at 8 kbit/s or 16 kHz at
   16 kbit/s. Every frame is 72 bytes and borrows nothing from its neighbours.
-  The worker copies just the frames for the road. The cuts still count 36 ms,
-  so at 8 kHz a cut can start halfway through a frame. The page reads the tick
-  before gathering the samples and allows for the decoder's lead at every join.
+  The worker of reel.ts copies just the frames for the road. The cuts still
+  count 36 ms, so at 8 kHz a cut can start halfway through a frame. The page
+  reads the tick before gathering the samples and allows for the decoder's lead
+  at every join.
   Greetings and the menu reader stay separate. Build with --mp3 to keep the
   original frames. Live source always uses the original recordings.
 - Voice banks are decoded at 24 kHz, half the memory of 48 kHz.
 - On the original tagged MP3s, Chromium 157 leaves no leading silence and
   Firefox 160 leaves 36 ms. A tick at 0.1 s in every bank gives the offset.
 - art/audio/codriver/README.md: how the voice is made, and made anew.
+- Two cars have no room for anybody (`radio` in CAR_SPEC). There radio.ts sends
+  the same message through a narrow, torn band, with crackle instead of the open
+  line and a click before and after. It begins and ends at the same moments.
 
 Source credits are in assets/audio/SOURCES.md. bun test/audio/run-browser.ts
 checks the sound in a silent browser; engine-demo.ts beside it drives every car
