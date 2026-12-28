@@ -23,8 +23,8 @@ test('the year on the papers decides which satnav was fitted', () => {
   expect(navigation('twostep', 'never')).toBe('off');
 });
 
-test('of all motorbikes only the Carry-On has a satnav, unless the player says always or never', () => {
-  expect(MOTORBIKES.filter(id => navigation(id) !== 'off')).toEqual(['carryon']);
+test('of all motorbikes only the Carry-On and the Settee have a satnav, unless the player says always or never', () => {
+  expect(MOTORBIKES.filter(id => navigation(id) !== 'off')).toEqual(['carryon', 'settee']);
   for (const id of MOTORBIKES) { expect(navigation(id, 'never')).toBe('off'); expect(navigation(id, 'always')).not.toBe('off'); }
 });
 

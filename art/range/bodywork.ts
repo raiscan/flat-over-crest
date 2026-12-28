@@ -1,6 +1,6 @@
 /** Tanks, fairings, bent sheet, square tube and cylinders that lie down: what the larger bikes need on top of motorcycle.ts. The outlines come from the clay in art/bikes, which counts right, ahead, up. */
 import { type V, type UV, type Press, X, Y, plus, mul, sub, steps } from './press.ts';
-import { axes, blue, body, bright, dark, flow, pipe, ribs, sides } from './motorcycle.ts';
+import { axes, blue, body, bright, dark, flow, pipe, ribs, sides, white } from './motorcycle.ts';
 
 const { sin, cos, PI, abs, min, max, sign, sqrt, hypot } = Math;
 const unit = (a: V) => mul(a, 1 / (hypot(...a) || 1)), cross = ([a, b, c]: V, [d, e, f]: V): V => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -136,5 +136,42 @@ export function racer(p: Press, half: number, rear: number, rake: number, front:
     p.tube(bar, dark, [s * (grip[0] - .085), grip[1], grip[2]], [s * .1, grip[1] - .012, grip[2] - .05], .0115, p.count(10, 7, 4), true);
   }
   peg(p, .15, -.33, .452, .07);
+}
+export interface Cowl {
+  from: number; to: number; /** the lines along its top, its foot and where it is widest */ top: Line; low: Line; wide: Line;
+  /** two edges along each side: the height of the lower one and how quickly it draws in below, then the upper one and above it */ edges: [number, number, number, number];
+  /** below this height it has the second colour */ split: Line; /** beside the middle; else over it */ x?: number; /** how much the top falls towards its sides */ crown?: number; round?: number; /** where its top is open: from how far ahead there is a middle, a corner, an upper edge */ open?: [number, number, number];
+}
+/** A fairing or a case of today: flat sides that meet in crisp edges, soft lines along it. Returns where its skin is, looked for from ahead (1) or from behind (-1). */
+export function cowl(p: Press, name: string, m: string, { from, to, top, low, wide, edges: [z1, k1, z2, k2], split, x: aside = 0, crown = .03, round = .022, open }: Cowl, { n = 26, lining = '' } = {}) {
+  const W = (y: number, z: number) => max(.004, wide(y) - k2 * max(0, z - z2) - k1 * max(0, z1 - z));
+  /** one half of its cut at y, from the middle of the top round to the middle of the foot: place and the way it looks */
+  const cut = (y: number): number[][] => {
+    const zt = top(y), zb = min(low(y), zt - .012), h = zt - zb, a = min(z2, zt - .12 * h), b = max(min(z1, a - .1 * h), zb + .1 * h), wt = W(y, zt), drop = min(crown, .3 * h), key: number[][] = [[0, zt], [wt, zt - drop], [W(y, a), a], [W(y, b), b], [W(y, zb), zb], [0, zb]], out: number[][] = [];
+    const go = (i: number) => { const u = key[i + 1][0] - key[i][0], v = key[i + 1][1] - key[i][1], l = hypot(u, v) || 1; return [u / l, v / l, l]; }, dir = key.slice(1).map((_, i) => go(i)), look = ([u, v]: number[]) => [-v, u];
+    for (const t of [0, .3, .6, .82]) out.push([wt * t, zt - drop * t * t, .5 * drop * t / wt * 2, 1]);
+    for (let i = 1; i < 5; i++) { const r = min(i === 1 || i === 4 ? round : .009, .4 * dir[i - 1][2], .4 * dir[i][2]), [q, z] = key[i], [a1, a2] = dir[i - 1], [b1, b2] = dir[i], s = [q - a1 * r, z - a2 * r], e = [q + b1 * r, z + b2 * r], na = look(dir[i - 1]), nb = look(dir[i]);
+      out.push([...s, ...na], [.25 * s[0] + .5 * q + .25 * e[0], .25 * s[1] + .5 * z + .25 * e[1], na[0] + nb[0], na[1] + nb[1]], [...e, ...nb]);
+      if (i === 3) { const at = min(e[1] - .004, max(zb + round + .004, split(y))), on = [W(y, at), at, ...nb]; out.push(on, on); } }
+    out.push([0, zb, 0, -1]); return out;
+  };
+  const N = 19, SEAM = 14, first = (i: number) => !open ? from : i < 4 ? open[0] + (open[1] - open[0]) * i / 4 : i < 7 ? open[1] : i < 10 ? open[2] : from, rows = steps(p.count(n, Math.ceil(n / 2), 4), 0, 1).map(t => .3 * t + .7 * (.5 - .5 * cos(PI * t)));
+  const end = (y: number) => { const e = min(1, (to - y) / .016, open ? 1 : (y - from) / .016); return .93 + .07 * sqrt(max(0, e * (2 - e))); };
+  const place = (i: number, y: number, h: number, s: number, off = 0): V => { const q = cut(y), k = end(y), mid = .5 * (q[0][1] + q[N - 1][1]), l = hypot(q[i][2], q[i][3]) || 1; return c(s * aside + h * (q[i][0] + off * q[i][2] / l) * k, y, mid + (q[i][1] + off * q[i][3] / l - mid) * k); };
+  const keep = p.lod === 2 ? [0, 5, 8, 11, 13, 14, 16, 18] : p.lod ? [0, 2, 5, 8, 11, 13, 14, 16, 18] : Array.from({ length: N }, (_, i) => i);
+  for (const s of aside ? sides : [1]) for (const h of sides) {
+    const out = (f: number) => (i: number, t: number): V => { const y = min(to - .001, max(from + .001, first(i) + (to - first(i)) * t)), q = cut(y)[i], a = cut(min(to, y + .006))[i], b = cut(max(from, y - .006))[i], l = hypot(q[2], q[3]) || 1, u = q[2] / l, v = q[3] / l; return unit([f * h * u, f * v, f * (u * (a[0] - b[0]) + v * (a[1] - b[1])) / .012]); };
+    const at = (off: number) => (i: number, t: number) => place(i, first(i) + (to - first(i)) * t, h, s, off);
+    for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), white]] as [number[], UV][]) p.skin(name, m, list, rows, at(0), out(1), uv);
+    if (lining) p.skin(name, lining, keep, rows, at(-.005), out(-1));
+    for (const [y, f] of open ? [[to, 1]] : [[to, 1], [from, -1]]) for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), white]] as [number[], UV][]) p.skin(name, m, list, [1, .001], (i, k) => { const o = c(s * aside, y, place(SEAM, y, h, s)[1]); return plus(o, sub(place(i, y, h, s), o), k); }, [0, 0, -f], uv);
+  }
+  const inside = (x: number, y: number, z: number) => y <= to && y >= from && z >= low(y) && z <= top(y) - crown * min(1, (x / W(y, top(y))) ** 2) && x <= W(y, z);
+  return (x: number, z: number, way = 1): number => { let a = way > 0 ? to : from, b = way > 0 ? max(from, to - .6) : min(to, from + .5); for (let i = 0; i < 22; i++) { const q = (a + b) / 2; if (inside(abs(x), q, z)) b = q; else a = q; } return b; };
+}
+/** A flat strip on such a skin, seen from ahead or behind: its lower and its upper line in [aside, up], from the middle outwards. */
+export function inlay(p: Press, name: string, m: string, skin: ReturnType<typeof cowl>, low: number[][], high: number[][], { way = 1, off = .003, x = 0, both = true, uv = undefined as UV | undefined, n = 12 } = {}) {
+  const f = (l: number[][]) => [line(...l.map((q, i) => [i / (l.length - 1), q[0]])), line(...l.map((q, i) => [i / (l.length - 1), q[1]]))], [lx, lz] = f(low), [hx, hz] = f(high);
+  for (const s of both ? sides : [1]) p.skin(name, m, steps(p.count(n, 6, 2)), [0, 1], (u, v) => { const a = lx(u) + (hx(u) - lx(u)) * v, z = lz(u) + (hz(u) - lz(u)) * v; return c(s * (x + a), skin(a, z, way) + way * off, z); }, [0, .2, -way], uv);
 }
 export { axes, Y };

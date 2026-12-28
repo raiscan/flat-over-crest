@@ -140,6 +140,13 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: 1.15, jitter: 170, roughness: .2, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.4, bass: .25,
     lean: .7, howl: [610, 26, .45, .5], edge: .9, tear: [9100, .95], rasp: 1.5, rattle: .6, pops: [[.5, .05], [.35, .16]], level: .68,
   },
+  // Three to the left and three to the right, well wrapped up: a hum that becomes a breath.
+  settee: {
+    cylinders: 6, runners: [.92, 1.07, .96, 1.11, .9, 1.04], transmission: [1.04, .95, 1.02, .93, 1.05, .96],
+    pulseMs: 6.1, pressureScale: 1.0, riseMs: .38, decayMs: 1.6, reboundMs: 2.2, pipeMs: 6.4, shellMs: 3.1, pipeReflect: .42, collectorDamping: .68,
+    intake: .5, jitter: 40, roughness: .06, loadMs: 12, spoolMs: 65, turbos: 0, mesh: 1.1, bass: .45,
+    rattle: .35, edge: .12, shrink: .2, howl: [134, 18, .5, .3], level: .84,
+  },
   sidekick: {
     cylinders: 2, runners: [1.07, 1.84], transmission: [1.18, .76],
     pulseMs: 8.5, pressureScale: 1.14, riseMs: .22, decayMs: 1.48, reboundMs: 2.26, pipeMs: 5.6, shellMs: 2.8, pipeReflect: .54, collectorDamping: .62,
@@ -187,6 +194,8 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   kettle: { tune: [], chord: [], kettle: [1180, 1224], flare: 1700, ring: 1.2, soft: 2.6, attack: .05, scoop: 1, least: .3, level: .14 },
   // It has one because it must.
   toaster: { tune: [], chord: [554], flare: 3100, ring: 3.2, soft: 1.3, attack: .003, scoop: .98, least: .1, level: .155 },
+  // Two notes and very good manners.
+  settee: { tune: [[0, 349, .34], [.012, 440, .34]], chord: [], flare: 1500, ring: 2.6, soft: .95, attack: .016, scoop: .98, least: .05, level: .1 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -212,5 +221,6 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   boilwash: { cabinHz: 8300, cabinTail: .7, tail: .96, body: 1.05, outsideHz: 11000, free: true, ground: 1.05, lever: 1.2 },
   kettle: { cabinHz: 8600, cabinTail: .7, tail: .9, body: 1, outsideHz: 10400, free: true, ground: 1.5, lever: 0 },
   toaster: { cabinHz: 8600, cabinTail: .7, tail: .96, body: 1.06, outsideHz: 11400, free: true, ground: 1.05, lever: 1.3 },
+  settee: { cabinHz: 6200, cabinTail: .75, tail: .9, body: .92, outsideHz: 8200, free: true, ground: 1.05, lever: .9 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

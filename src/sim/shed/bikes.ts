@@ -345,6 +345,15 @@ export const toaster: Machine = {
     steering: { ...both.steering, lock: .47, rate: 3.9 },
   },
 };
+/** A big, soft tourer: 380 kilos that vanish at walking pace. Six cylinders pull from nowhere without a sound, and it touches down early. */
+export const settee: Machine = {
+  antics: tuning => rider(tuning, { bank: .68, mercy: 1.25 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 455, front: .47, cg: .52, belly: .19, yawInertia: 203, pitchInertia: 252, rollInertia: 44, spring: 21000, compression: 1430, rebound: 2150, droop: .053, bump: .096, bumpRate: 62000, peakLoad: 9800, drag: .42 },
+    drive: { ...both.drive, idle: 700, launch: 1900, resume: 6100, shiftUp: 5850, shiftDown: 2400, shiftTime: .09, speeds: [8, 72, 106, 140, 172, 206, 240], torque: [79, 128, 150, 164, 168, 166, 148, 70],
+      revRise: 12500, revFall: 9200, engineBrake: 48, blip: 3700, inertia: 1.9, brake: 6600, frontBias: .66, handbrake: 2800 },
+    steering: { ...both.steering, lock: .52, rate: 2.8, speedScale: .006 },
+  },
+};
 export const margherita: Machine = {
   antics: tuning => rider(tuning, { bank: .68, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },

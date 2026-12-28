@@ -24,7 +24,7 @@ export const circuitPrizes = (tracks: readonly { id: string; place: string }[], 
 
 /** coins for a finish, by medal, and for a new best time on top */
 export const PAY = [1, 2, 3, 5] as const, BEST = 1;
-/** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. All of them in gold come to about what everything in the shop costs. The cars with the fans pay nothing: they are prizes themselves */
+/** coins for a car's own medal, by colour, once for every car and stage; a better one later brings the difference. A motorbike pays like a car. All of them in gold, on the cars and on the motorbikes of the garage, come to about what everything in the shop costs, or a little more; those of the shed come on top. The cars with the fans pay nothing: they are prizes themselves */
 export const CAR_PAY = [0, 1, 2, 3] as const;
 /** and for platinum, once on every stage: a little something, for nobody is told that it exists */
 export const PLATINUM_PAY = 5;
@@ -52,7 +52,7 @@ export const secrets = (stages: readonly { id: string }[], real: (stage: string)
 /** what such a prize is called where it is handed out */
 export const SECRET = 'A secret prize', CROSS = 'Rallycross';
 /** A motorbike costs what it can do, as a car does. The Conker is everybody's: the slowest, the most forgiving, the first bike for anybody */
-const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15 };
+const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 25 };
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
