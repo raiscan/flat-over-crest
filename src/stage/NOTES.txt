@@ -40,6 +40,7 @@ Open country (lap.ts `way`, place/dunes.ts, `open` in places.ts): a trial, hidde
 - road.wide = metres to the left and to the right in which one may drive. Only a road that has it is treated differently anywhere.
 - the masks mean something else there: canopy = how soft the sand is (over 0.5 the wheels are on SoftSand), rock = YARD on the other way of a fork, nothing else.
 - a dune has a crest because the land is asked at every point (`exact`); the track is laid smoother than the land, so it is the gentle way over it.
+- PaceNote kind 'fork': `dir` is the side of the rough way. The co-driver says "caution", for nobody has recorded "fork"; the picture shows it.
 - nothing solid close behind a crest: test/stage/dunes.test.ts looks from seventy metres before every stone.
 
 Tests and tools

@@ -199,7 +199,7 @@ export interface PaceNote {
   s: number;
   /** road position of its middle or apex */
   apex: number;
-  kind: 'corner' | 'crest' | 'jump' | 'dip' | 'straight' | 'bridge' | 'water' | 'caution' | 'finish';
+  kind: 'corner' | 'crest' | 'jump' | 'dip' | 'straight' | 'bridge' | 'water' | 'caution' | 'finish' | /** open country: the track divides, and `dir` says on which side the rough way goes */ 'fork';
   dir?: 'L' | 'R';
   /** 1 = very slow ... 6 = nearly flat out; 0 = hairpin */
   grade?: number;

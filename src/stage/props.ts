@@ -158,7 +158,7 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   };
   const spots: { s: number; side: number; len: number; n: number; back: number; score: number }[] = [];
   for (const b of bends) if (b.s0 > 40 && b.s1 < L - 10 && b.angle > 0.8 && b.radius < 75) spots.push({ s: b.apex, side: -b.dir, len: clamp((b.s1 - b.s0) * 0.32, 7, 20), n: b.grade === 0 ? 46 : b.grade <= 2 ? 30 : 16, back: b.grade === 0 ? 5 : 6.5, score: (b.grade === 0 ? 5 : 3.2 - b.grade * 0.5) + rng.next() });
-  for (const j of track.jumps) { const side = c.sideL[ix(j.s)] > c.sideR[ix(j.s)] ? -1 : 1; spots.push({ s: j.s + 7, side, len: 14, n: 34, back: 8, score: 4.5 + rng.next() }); }
+  if (!later?.open) for (const j of track.jumps) { const side = c.sideL[ix(j.s)] > c.sideR[ix(j.s)] ? -1 : 1; spots.push({ s: j.s + 7, side, len: 14, n: 34, back: 8, score: 4.5 + rng.next() }); }
   spots.push({ s: L + 14, side: -calm as number, len: 22, n: 50, back: 5.5, score: 9 }, { s: 12, side: -calm, len: 10, n: 16, back: 5.5, score: 8 }); // the arch takes nearly all of their room: this fits only now and then, and who really waits there comes at the end of this function
   spots.sort((a, b) => b.score - a.score); let crowds = 0; const most = Math.round(5 + L / 420);
   for (const q of spots) { if (crowds >= most) break; if (gather(q)) crowds++; }

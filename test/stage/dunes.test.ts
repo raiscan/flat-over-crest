@@ -20,7 +20,22 @@ test('nobody finds it who does not know its name', () => {
 test('the track is a good road: as long as it says, no bend tighter than a long sweeper, nowhere near itself', () => {
   const plan = makePlan(spec); expect(checkRoad(plan)).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]);
   for (const r of [road, other]) for (let i = 0; i < r.count; i++) expect(Math.abs(r.k[i]!)).toBeLessThan(1 / 140);
-  expect(stage.notes.every(n => n.kind !== 'corner' || n.grade === 6)).toBe(true); expect(road.lap).toBeUndefined(); expect(stage.once).toBeUndefined();
+  expect(road.lap).toBeUndefined(); expect(stage.once).toBeUndefined();
+});
+test('six is said only where nobody has to lift, and the fork is announced in time with its rough side', () => {
+  const v = createVehicle(stage, ground), c = v.state, bot = createBot(stage, 1), speed = new Float32Array(road.length + 1); v.place(0); for (let t = 0; t < 120 && c.s < road.length; t += 1 / 120) { v.step(1 / 120, bot.control(c, 1 / 120), []); const s = Math.round(c.s); if (s >= 0 && s <= road.length) speed[s] = Math.hypot(c.vel[0], c.vel[2]); }
+  const corners = stage.notes.filter(n => n.kind === 'corner'); expect(corners.length).toBeGreaterThanOrEqual(4);
+  for (const n of corners) { const before = Math.max(...speed.slice(Math.max(0, Math.round(n.s) - 160), Math.round(n.s) + 1)), there = Math.min(...speed.slice(Math.round(n.s), Math.round(n.apex) + 30).filter(x => x > 0)); if (there < before * 0.92 && before > 30) expect([n.text, Math.round(before * 2.237), Math.round(there * 2.237), n.grade! <= 5]).toEqual([n.text, Math.round(before * 2.237), Math.round(there * 2.237), true]); }
+  const fork = stage.notes.filter(n => n.kind === 'fork'); expect(fork.length).toBe(1); const from = forked[0]! + road.s0, m = forked[forked.length >> 1]!, side = (other.x[m]! - road.x[m]!) * Math.cos(road.psi[m]!) - (other.z[m]! - road.z[m]!) * Math.sin(road.psi[m]!); expect(fork[0]!.dir).toBe(side < 0 ? 'L' : 'R'); expect(from - fork[0]!.s).toBeGreaterThan(80);
+});
+test('the track itself leaves the ground at least twice: straight on, one sees where one comes down, and nobody lands beside it', () => {
+  const v = createVehicle(stage, ground), c = v.state, bot = createBot(stage, 1), hops: { s: number; far: number; d: number }[] = []; v.place(0); let from = 0, up = 0;
+  for (let t = 0; t < 120 && c.s < road.length; t += 1 / 120) { v.step(1 / 120, bot.control(c, 1 / 120), []); if (c.airTime > 0) { if (!up) from = c.s; up += 1 / 120; } else { if (up > 0.3) hops.push({ s: from, far: c.s - from, d: c.d }); up = 0; } expect(c.upsideDown).toBe(false); }
+  console.log(hops.map(h => `flies at ${h.s.toFixed(0)} m for ${h.far.toFixed(0)} m`).join(', ')); expect(hops.length).toBeGreaterThanOrEqual(2);
+  for (const h of hops) {
+    expect(Math.abs(h.d)).toBeLessThan(2.5); const i = Math.round(h.s - road.s0), y = road.y[i]! + 1.25;
+    for (let q = 12; q <= h.far + 40; q += 4) for (let m = 4; m < q; m += 4) expect(road.y[i + m]!).toBeLessThan(y + (road.y[i + q]! + 0.1 - y) * m / q); // from the edge the eye meets the track there and nothing before it
+  }
 });
 test('the ground knows every place in the band, far beyond where a road ends', () => {
   let seen = 0; for (let s = 0; s < road.length; s += 23) for (let d = -Math.floor(road.wide![0][s - road.s0]!); d <= road.wide![1][s - road.s0]!; d += 7) {
@@ -45,14 +60,14 @@ test('out in the open there is soft sand, and stones are solid far beyond 25 met
 });
 test('nothing solid hides behind a crest: whoever comes sees it seventy metres before', () => {
   const { circles } = stage.colliders, lorry = stage.props.find(p => p.type === 'lorry')!, things: [number, number, number, string][] = [[lorry.x, lorry.z, lorry.y + 1.8, 'the lorry']], hidden: string[] = [];
-  for (let i = 0; i < circles.length; i += 5) if (circles[i + 2]! > 0.55 && Math.abs(circles[i]!) < 60 && !(circles[i]! > 15 && circles[i + 1]! > -80 && circles[i + 1]! < 260)) things.push([circles[i]!, circles[i + 1]!, circles[i + 3]!, 'a stone']); // the hill in the fork is seen from anywhere
+  for (let i = 0; i < circles.length; i += 5) if (circles[i + 2]! > 0.55 && Math.abs(circles[i]!) < 60 && !(circles[i]! > -14 && circles[i + 1]! > -140 && circles[i + 1]! < 320)) things.push([circles[i]!, circles[i + 1]!, circles[i + 3]!, 'a stone']); // the hill in the fork is seen from anywhere
   // a stone may stand in the shadow of a larger one: it is enough to see that something is there
   const seen = ([x, z, top]: [number, number, number, string], side: number, back: number) => { const ex = x + side, ez = z + back, ey = ground.height(ex, ez) + 1.25; for (let q = 1; q < back - 2; q++) { const t = q / back; if (ground.height(ex + (x - ex) * t, ez + (z - ez) * t) > ey + (top - 0.15 - ey) * t) return false; } return true; };
   expect(things.length).toBeGreaterThan(10); for (const t of things) for (const side of [-18, 0, 18]) if (!things.some(o => Math.hypot(o[0] - t[0], o[1] - t[1]) < 14 && seen(o, side, 70 + o[1] - t[1]))) hidden.push(`${t[3]} at x ${t[0].toFixed(0)}, n ${(-t[1]).toFixed(0)}, for somebody ${side} m beside it`);
   expect(hidden).toEqual([]);
 });
-test('one fork of about half a kilometre, both ways lead home, nobody is fetched back and nobody pays for a joker', () => {
-  const long = forked.at(-1)! - forked[0]!; expect(long).toBeGreaterThan(420); expect(long).toBeLessThan(600); expect(forked.length).toBeGreaterThan(long * 0.95);
+test('one fork of half a kilometre and more, both ways lead home, nobody is fetched back and nobody pays for a joker', () => {
+  const long = forked.at(-1)! - forked[0]!; expect(long).toBeGreaterThan(420); expect(long).toBeLessThan(800); expect(forked.length).toBeGreaterThan(long * 0.95);
   const apart = Math.max(...forked.map(i => Math.hypot(road.x[i]! - other.x[i]!, road.z[i]! - other.z[i]!))); expect(apart).toBeGreaterThan(50);
   const times = [road, other].map(line => {
     const v = createVehicle(stage, ground), c = v.state, bot = createBot({ ...stage, road: line }, 1), rescue = new Rescue(), laps = new Laps(stage); let t = 0, took = 0;
@@ -61,7 +76,18 @@ test('one fork of about half a kilometre, both ways lead home, nobody is fetched
       const k = bot.control(own, 1 / 120); v.step(1 / 120, k, []); t += 1 / 120; if (c.joker) took++; laps.step(c); expect(rescue.step(c, k, c.joker ? other : road, ground, 1 / 120)).toBe('no');
     } expect(t).toBeLessThan(120); expect(took > 100).toBe(line === other); expect(laps.penalty).toBe(0); return t;
   });
-  expect(Math.abs(times[0]! - times[1]!)).toBeLessThan(2);
+  console.log(`the computer: smooth ${times[0]!.toFixed(1)} s, rough ${times[1]!.toFixed(1)} s`); expect(Math.abs(times[0]! - times[1]!)).toBeLessThan(2);
+});
+test('the rough way is worth it for somebody who knows how it winds, and costs something if they go straight on into the sand', () => {
+  const first = forked[0]!, last = forked.at(-1)!, a = first + 75, b = last - 75, mix = (r: Float32Array, i: number) => i < a || i > b ? r[i]! : r[a]! + (r[b]! - r[a]!) * (i - a) / (b - a);
+  const through = (how: 'smooth' | 'winding' | 'straight') => {
+    const v = createVehicle(stage, ground), c = v.state, bot = createBot(stage, 1); v.place(0); let t = 0, from = 0;
+    while (c.s < last + road.s0 + 40 && t < 90) { const i = Math.round(c.s - road.s0); let k = bot.control(c, 1 / 120);
+      if (how !== 'smooth' && i > first - 30) { const [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), j = Math.min(road.count - 1, i + Math.round(6 + c.speed * 0.6)), [X, Z] = how === 'winding' ? [other.x[j]!, other.z[j]!] : [mix(other.x, j), mix(other.z, j)], want = Math.atan2(-(X - c.pos[0]), -(Z - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12; k = { ...k, steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: 1, brake: 0 }; }
+      v.step(1 / 120, k, []); t += 1 / 120; if (!from && i > first - 40) from = t; expect(c.upsideDown).toBe(false); }
+    return t - from;
+  }, smooth = through('smooth'), winding = through('winding'), straight = through('straight');
+  console.log(`through the fork: smooth ${smooth.toFixed(1)} s, rough ${winding.toFixed(1)} s, rough and straight on ${straight.toFixed(1)} s`); expect(smooth - winding).toBeGreaterThan(1); expect(smooth - winding).toBeLessThan(2.5); expect(straight).toBeGreaterThan(smooth);
 });
 test('over the dunes beside the track the help never brakes for a bend that nobody takes', () => {
   // a good line, x and n, with the foot down from start to finish

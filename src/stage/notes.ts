@@ -1,6 +1,7 @@
 import { dcos, dsin } from './dmath.ts';
 import { Hit, type ColliderData, type NoteMod, type PaceNote, type RoadData } from '../contracts.ts';
 import type { Carver } from './carve.ts';
+import { LATER, type Later } from './places.ts';
 import { RUN_UP } from './route.ts';
 import { DISTANCES, DISTANCE_WORDS } from './voice.ts';
 
@@ -56,6 +57,9 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     }
     return n > all * 0.5;
   };
+  const open = !!(LATER[c.plan.spec.place as keyof typeof LATER] as Later | undefined)?.open;
+  /** Out in the open one arrives half as fast again as on a road, and the radius says little: what counts is how much of the speed has to go. Flat out is six, and only that */
+  const lifted = (b: Bend): number => { let from = 0; for (let s = b.s0 - 160; s <= b.s0; s += 5) from = Math.max(from, speed[ix(s)]); const left = speed[ix(b.apex)] / from; return Math.min(b.grade, left > 0.94 ? 6 : left > 0.74 ? 5 : left > 0.56 ? 4 : 3); };
   let quiet = 2; // said at every corner it would mean nothing
   for (const b of bends) {
     const v = speed[ix(b.apex)];
@@ -69,11 +73,12 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     const inside = b.dir > 0 ? c.ditchL : c.ditchR; let deep = 0, m = 0; for (let s = b.s0 + 3; s < b.s1; s += 3) { deep += inside[ix(s)]; m++; }
     if (b.grade <= 5 && (solidInside(b) || (deep / Math.max(1, m) > 0.5 && b.grade >= 2 && b.grade <= 4)) && !lined(b)) { if (quiet >= 2) { mods.push('dontcut'); quiet = -1; } }
     quiet++;
-    notes.push({ s: b.s0, apex: b.apex, end: b.s1, kind: 'corner', dir: b.dir > 0 ? 'L' : 'R', grade: b.grade, mods, gap: 0, into: false, text: '', voice: [] }); void v;
+    notes.push({ s: b.s0, apex: b.apex, end: b.s1, kind: 'corner', dir: b.dir > 0 ? 'L' : 'R', grade: open ? lifted(b) : b.grade, mods, gap: 0, into: false, text: '', voice: [] }); void v;
   }
   for (const j of jumps) notes.push({ s: j.s - 4, apex: j.s, end: j.s + 18, kind: 'jump', mods: [], grade: j.size > 1 ? 1 : 0, gap: 0, into: false, text: '', voice: [] });
   for (const s of bridges) notes.push({ s: s - 6, apex: s, end: s + 6, kind: 'bridge', mods: [], gap: 0, into: false, text: '', voice: [] });
   for (const b of c.plan.burns) if (b.ford !== undefined) notes.push({ s: b.s - 5, apex: b.s, end: b.s + 5, kind: 'water', mods: [], gap: 0, into: false, text: '', voice: [] });
+  for (const b of c.plan.branches) if (open && b.to !== undefined) notes.push({ s: b.s - 110, apex: b.s, end: b.s - 80, kind: 'fork', dir: b.side < 0 ? 'L' : 'R', mods: [], gap: 0, into: false, text: '', voice: [] });
   // crests and dips that stand alone
   for (let s = 30; s < L - 40; ) {
     const q = lift(s); let e = s; if (q > 0.4 || q < -0.62) { const sign = q > 0 ? 1 : -1; while (e < L && lift(e) * sign > 0.24) e += 2; const top = peak(s, e, sign);
@@ -92,6 +97,7 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
       if (n.grade === 0) { words.push(`hairpin ${side}`); v.push(`hairpin${side}`); } else { words.push(`${side} ${WORD[n.grade!]}`); v.push(`${side}${n.grade}`); }
       for (const m of n.mods) { words.push(m === 'dontcut' ? "don't cut" : m === 'overcrest' ? 'over crest' : m); v.push(m); }
     } else if (n.kind === 'jump') { const big = n.grade === 1; words.push(big ? 'big jump' : 'jump'); v.push(big ? 'bigjump' : 'jump'); delete n.grade; }
+    else if (n.kind === 'fork') { words.push('caution, fork'); v.push('caution'); } // nobody has said "fork" yet: the picture shows it
     else { words.push(n.kind); v.push(n.kind); for (const m of n.mods) { words.push(m); v.push(m); } }
     if (next) {
       const gap = next.s - n.end; let text = words.join(' ');

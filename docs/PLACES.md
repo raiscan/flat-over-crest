@@ -45,7 +45,10 @@ A trial so far (`dunes-1`, step 1 of `docs/DUST-RUN.md`): a faint track, and bes
 - **The band** is `open.wide` in the stage file and `road.wide` in the data: metres to the left and to the right, up to 90 each, for only that far is the ground known metre by metre. Ask `room()` in `src/game/rescue.ts` how far somebody may be from the middle; rescue, "off the road" and the finish do. A road without a band ends where it always did.
 - **The land** (`sheer: 'exact'`) is what `land` says at every point, without squares, rivers or small folds. At the edge of the band it rises. No wall.
 - **What lies in the open** is put down in `dress` on purpose, and is solid there; `scatter` makes nothing solid beyond 25 metres. `open.soft` says where the sand is soft: other wheels (`Surface.SoftSand`), other colour.
-- **A fork** is a second track, the machinery of the joker without laps: `stage.joker` without `road.lap`. Nobody has to take it.
+- **A fork** is a second track, the machinery of the joker without laps: `stage.joker` without `road.lap`. Nobody has to take it. The rough way should gain about two seconds for somebody who drives it well, and lose something for everybody else.
+- **Jumps** (`open.jumps`) are the kickers of the other roads, put down by hand on the straights between two bends. From the edge one must see the place where one lands.
+- **The calls** go by how much of the speed has to go, not by the radius: in the open one arrives half as fast again. Six is flat out and nothing else.
+- **The driving help** (`src/sim/band.ts`) does not know the track there: it looks where the car would leave the band if it went on like this, and slows only so far that the turn back still fits. Only full help follows the track.
 - Is it worth leaving the track? `bun tools/desert.ts dunes-1 --search 500` drives the track, both ways of the fork, straight ahead, and looks for the best line; `tools/clumsy.ts --stages dunes-1` says who arrives.
 
 ## Driving it before it is finished

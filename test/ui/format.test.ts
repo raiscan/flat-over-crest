@@ -68,5 +68,6 @@ test('the arrow bends more for every slower grade', () => {
 test('words for notes', () => {
   expect(noteWords(note({ dir: 'L', grade: 4, mods: ['tightens', 'dontcut'] }))).toEqual({ main: 'Left 4', extra: 'Tightens \u00b7 Don\u2019t cut' });
   expect(noteWords(note({ dir: 'R', grade: 0 })).main).toBe('Hairpin');
+  expect(noteWords(note({ kind: 'fork', dir: 'L' }))).toEqual({ main: 'Fork', extra: 'Rough left' });
   expect(noteWords(note({ kind: 'jump' })).main).toBe('Jump');
 });

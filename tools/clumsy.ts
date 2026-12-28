@@ -1,10 +1,10 @@
 /**
  * How does somebody get on who is six, holds "go" all the time, presses left or right a bit late and reads only the red signs?
  * The same steering keys, driving help and rescue as in the game; no picture. One process per stage.
- *   bun tools/clumsy.ts [--car vesper] [--stages glen-1,col-2|career|lr,c1] [--levels off,light,strong+turning2] [--engine 3] [--fit thumbs|road|snow|gravel] [--real] [--jobs 5] [--tries 1]
+ *   bun tools/clumsy.ts [--car vesper] [--stages glen-1,col-2|career|lr,c1] [--levels off,light,strong+turning2] [--engine 3] [--fit thumbs|road|snow|gravel] [--real] [--jobs 5] [--tries 1] [--aside]
  * At the end the sums over all stages: a level is worth having if everybody gets on clearly better with it than with the one below.
  * Roads of the career by their short names; for a rally (lr) also which place they come in there, at the first four tries, against the seven others.
- * --tries: so often each of them, every time a little quicker or slower to react. Behind the times: where somebody was put back on the road, and why (r = on the roof, l = lost, w = wedged).
+ * --aside: at a fork they take the other way. --tries: so often each of them, every time a little quicker or slower to react. Behind the times: where somebody was put back on the road, and why (r = on the roof, l = lost, w = wedged).
  * Drivers: child = never lets go of "go", steers only once the nose points the wrong way; learner = brakes for the orange and red signs and half foresees where the nose will be;
  * grown-up = brakes for the yellow ones too and foresees the turn of the car.
  */
@@ -46,7 +46,7 @@ if (!one) {
     v.place(0); const n = Math.round(late * (1 + 0.4 * (go && (go - 0.7) / (tries - 1) - 0.5)) / DT);
     while (c.s < road.length && time < 900) {
       const at = Math.min(road.count - 1, Math.max(0, Math.round(c.s - road.s0))), speed = Math.hypot(c.vel[0], c.vel[2]), [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y));
-      const j = Math.min(road.count - 1, at + Math.round(Math.max(9, speed * 0.95))), want = Math.atan2(-(road.x[j] - c.pos[0]), -(road.z[j] - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * (late + 0.12) * foresight;
+      const j = Math.min(road.count - 1, at + Math.round(Math.max(9, speed * 0.95))), way = args.includes('--aside') && stage.joker || road, want = Math.atan2(-(way.x[j] - c.pos[0]), -(way.z[j] - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * (late + 0.12) * foresight;
       const sign = stage.notes.find(q => q.kind === 'corner' && q.apex > c.s - 4 && q.s < c.s + Math.max(25, speed * 2.2)), must = !sign || sign.grade! > reads ? 99 : slow(sign.grade!);
       seen.push({ key: err > least ? -1 : err < -least ? 1 : 0, go: speed < must, brake: speed > must + 4 }); const act = seen[Math.max(0, seen.length - 1 - n)];
       steer = smoothSteering(steer, act.key, c.speed, DT); const k: Controls = { throttle: act.go ? 1 : 0, brake: act.brake ? 1 : 0, handbrake: 0, steer, shiftUp: false, shiftDown: false }; // the angle grows to the left, the stick to the right

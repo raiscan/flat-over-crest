@@ -211,6 +211,14 @@ function cautionSign(tone: string): SVGGElement {
   return g;
 }
 
+/** a road that divides: one way goes on smoothly, the other one in humps, on the side where it lies */
+function forkSign(tone: string, rough: 'L' | 'R'): SVGGElement {
+  const L = new Layers(), x = (v: number) => rough === 'L' ? v : 100 - v;
+  L.line(`M50 92V66C50 52 ${x(74)} 50 ${x(76)} 34V26`, tone, 11).shape(`M${x(76)} 6L${x(92)} 28L${x(60)} 28Z`, tone);
+  L.line(`M50 66C48 58 ${x(36)} 60 ${x(35)} 52S${x(20)} 47 ${x(25)} 39S${x(18)} 33 ${x(22)} 26`, TONE.slow, 9).shape(`M${x(21)} 6L${x(36)} 28L${x(6)} 28Z`, TONE.slow);
+  return L.group();
+}
+
 function finishSign(): SVGGElement {
   const g = s('g', {});
   g.appendChild(s('path', { d: 'M20 8L20 94', stroke: INK_EDGE, 'stroke-width': 13, 'stroke-linecap': 'round', fill: 'none' }));
@@ -235,6 +243,7 @@ export function noteSign(n: PaceNote, cls = 'foc-sign'): SVGSVGElement {
     case 'bridge': g = bridgeSign(tone); break;
     case 'water': g = waterSign(tone); break;
     case 'caution': g = cautionSign(tone); break;
+    case 'fork': g = forkSign(tone, n.dir ?? 'L'); break;
     case 'finish': g = finishSign(); break;
     default: g = straightSign(tone);
   }
@@ -253,6 +262,7 @@ export function noteWords(n: PaceNote): { main: string; extra: string } {
     case 'bridge': main = 'Bridge'; break;
     case 'water': main = 'Water'; break;
     case 'caution': main = 'Caution'; break;
+    case 'fork': return { main: 'Fork', extra: `Rough ${side.toLowerCase()}` };
     case 'finish': main = 'Finish'; break;
     default: main = n.gap > 0 ? String(n.gap) : 'Straight';
   }
