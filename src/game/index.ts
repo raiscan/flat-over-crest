@@ -33,6 +33,7 @@ import { MEASURED, randomStage, stageById, STAGES, TRACKS } from '../stage/index
 import { LATER, type Later } from '../stage/places.ts';
 import { toggleFull, watchFull } from '../ui/fullscreen.ts';
 import { createUI } from '../ui/index.ts';
+import { redOf } from '../ui/hud/scales.ts';
 import type {
   CareerView, HudFrame, PhotoParams, PrivateerView, RaceInfo, ReplayCommand, ReplayFrame, ResultsData, RwcView, SplitEvent, StartOptions, UIScreen,
 } from '../ui/types.ts';
@@ -120,6 +121,8 @@ interface GameTest {
   /** as if chosen in the menus; a different car takes effect with the next start */
   /** changes some of them, tells all of them */
   settings(change: Partial<Settings>): Settings;
+  /** tries a car that nobody has yet, until the page is loaded again. Nothing is saved from then on: no time, no medal, no setting */
+  lend(car: CarId): void;
   now(): number;
   readonly world: WorldView | null;
   /** two players: only on a page that came from tools/lan.ts */ readonly duel: Duel | null;
@@ -404,6 +407,7 @@ class Rally {
         rally.rig?.compose(...place); Object.assign(rally.photo, look);
       },
       settings(change) { rally.applySettings({ ...rally.settings, ...change }); return rally.settings; },
+      lend(car) { rally.records.trying = rally.shed.trying = true; rally.purse.loan = car; rally.applySettings({ ...rally.settings, car }); rally.ui.toast('Only a test drive: nothing is saved.'); },
       now() { return rally.clock; },
       get world() { return rally.world; }, get duel() { return rally.duel; }, get foe() { return rally.foe; }, get field() { return rally.field; },
     };
@@ -733,7 +737,7 @@ class Rally {
     this.rig?.setCar(this.activeCar);
     const limit = this.scene.limit = engine?.limit ?? limitOf(this.activeCar, this.activeReal);
     // Privateer marks the actual cut. The shift light gives the earlier warning.
-    this.hud.rpmRedline = engine ? limit : limit - 600;
+    this.hud.rpmRedline = engine ? limit : redOf(limit);
     this.hud.rpmMax = (Math.floor(limit / 1000) + 1) * 1000;
     const t = this.owned?.tuning ?? tuningFor(this.activeCar, this.fit, this.activeReal);
     this.topGear = t.drive.speeds.length - 1; this.up = t.drive.shiftUp;
@@ -788,7 +792,7 @@ class Rally {
     // In a race of two even an ordinary car can get a shove from a tank.
     const fun = this.justForFun = forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
     const { rwc, rxwc } = this.requested!.options;
-    this.deeds = !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined;
+    this.deeds = !this.records.trying /* a gift that is gone tomorrow is none */ && !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined;
     this.shed.begin(); this.pressing = false; this.hud.presses = 0; this.record = this.job || fun ? null : this.records.get(id);
     const { help } = this.settings; // whoever cannot be seen does not race
     const comes = stage.props.find(p => p.type === 'passer'); this.passer = comes && !this.against && !this.pack.length && !this.duel?.racing && Passer.comesFor(this.activeCar) ? new Passer(stage.road, loaded.ground, comes.s, Math.sign(comes.d) || 1) : null;
@@ -980,7 +984,7 @@ class Rally {
     } else if (state === 'countdown') {
       this.count(Math.max(0, this.countdown - STEP));
     } else if (state === 'running') {
-      if (inShed(this.activeCar)) {
+      if (this.justForFun && inShed(this.activeCar)) {
         if (controls.aero && !this.pressing) { this.hud.presses!++; if (this.deeds) this.shed.used(this.activeCar); }
         this.pressing = !!controls.aero;
       }

@@ -68,6 +68,8 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** a very large animal that does not want to be disturbed */
   bull: { tune: [[0, 86, 1.25]], chord: [], flare: 430, ring: 3.4, soft: 0.72, attack: 0.06, scoop: 1, least: 0.05, level: 0.23,
     bend: [[0, 0.74], [0.16, 1.12], [0.45, 1.2], [0.8, 1.02], [1, 0.66]], mouth: { hz: [[0, 240], [0.22, 820], [0.6, 700], [1, 260]], q: 1.5 }, again: 1.9 },
+  /** a ship that would like to come past */
+  daft: { tune: [], chord: [92.5, 116.5, 155.6], flare: 610, ring: 2.7, soft: 0.8, attack: 0.075, scoop: 0.92, least: 0.55, level: 0.097 },
   cattlegrid: { tune: [], chord: [484, 592], flare: 3250, ring: 2.18, soft: 1.082, attack: .003, scoop: .969, least: .128, level: .099 },
   /** two discs a third apart, and no manners: parp */
   bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },

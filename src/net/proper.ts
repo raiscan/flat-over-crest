@@ -2,9 +2,10 @@
  * Anybody in the house can send anything to the table, by mistake or for fun. Only what a page of this game would say is let through: the other
  * player's page believes what it is told.
  */
-import { CO_DRIVERS, HORN_KINDS, HOUSE_CARS, LOOKS, PLACES, SURFACE_COUNT, TRICKS, TYRES, WRAPS, type SimEvent, type StageSpec } from '../contracts.ts';
+import { CAR_SPEC, CO_DRIVERS, HORN_KINDS, HOUSE_CARS, LOOKS, PLACES, SURFACE_COUNT, TRICKS, TYRES, WRAPS, type SimEvent, type StageSpec } from '../contracts.ts';
 import type { Entry, FromGuest } from './table.ts';
 
+/** what can stand in a garage today */ const SEEN = HOUSE_CARS.filter(id => !CAR_SPEC[id].soon);
 type Loose = Record<string, unknown>;
 const thing = (x: unknown): x is Loose => typeof x === 'object' && x !== null && !Array.isArray(x);
 const number = (x: unknown, from = -1e7, to = 1e7): x is number => typeof x === 'number' && x >= from && x <= to;
@@ -14,7 +15,7 @@ const colour = (x: unknown) => typeof x === 'string' && /^#([0-9a-f]{3}){1,2}$/i
 const one = (list: readonly unknown[], x: unknown) => list.includes(x);
 const point = (x: unknown) => Array.isArray(x) && x.length === 3 && x.every(v => number(v));
 
-const entry = (x: unknown): x is Entry => thing(x) && one(HOUSE_CARS, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2) && (x.real === undefined || typeof x.real === 'boolean') && (x.mate === undefined || one(CO_DRIVERS, x.mate))
+const entry = (x: unknown): x is Entry => thing(x) && one(SEEN, x.car) && (x.tyres === 'team' || one(TYRES, x.tyres)) && one(HORN_KINDS, x.horn) && whole(x.metal, 0, 2) && (x.real === undefined || typeof x.real === 'boolean') && (x.mate === undefined || one(CO_DRIVERS, x.mate))
   && thing(x.livery) && colour(x.livery.primary) && colour(x.livery.secondary) && colour(x.livery.accent) && whole(x.livery.number, 0, 9999) && one(WRAPS, x.livery.wrap);
 const stage = (x: unknown): x is StageSpec => thing(x) && text(x.id) && text(x.name) && one(PLACES, x.place) && one(LOOKS, x.look) && whole(x.seed, 0, 2 ** 32 - 1) && number(x.length, 200, 40000) && number(x.difficulty, 0, 1);
 function event(x: unknown): x is SimEvent {

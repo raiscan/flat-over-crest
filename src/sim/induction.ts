@@ -25,7 +25,7 @@ export interface Charge {
 }
 export type Drive = Tuning['drive'] & {
   charge?: Charge; lock?: Kit['diff']; response?: number; launchCut?: boolean;
-  note?: number; restrict?: number;
+  note?: number; restrict?: number; step?: number;
 };
 
 /** The second rotor has its own inertia. Parallel wheels see the same flow and have the same speed.
@@ -57,7 +57,7 @@ export class Pressure {
 
 /** The same crankshaft on the rollers. A cold full-load pull at each speed, with time for the wheels to spin up. */
 export function pull(d: Drive, rpm: number, pressure: Pressure): number {
-  const i = Math.floor(rpm/1000), torque = lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],rpm/1000-i);
+  const at = rpm/(d.step ?? 1000), i = Math.floor(at), torque = lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],at-i);
   if (!d.charge) return torque*(1-d.turboShare*(1-saturate((rpm-d.boostStart)/(d.boostFull-d.boostStart))));
   pressure.reset();
   return torque*pressure.tick(d,rpm,1,false,1,30);

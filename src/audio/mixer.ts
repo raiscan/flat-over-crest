@@ -50,6 +50,7 @@ const carSound: Record<CarId, CarSound> = {
   feedbag: { cabinHz: 1560, cabinTail: .755, tail: 1.089, body: .979, outsideHz: 7730, free: true, lever: 1.34 },
   pip: { cabinHz: 1950, cabinTail: 0.62, tail: 0.98, body: 1.12, outsideHz: 8300, free: true, lever: 1.22 },
   bull: { cabinHz: 6000, cabinTail: 0.86, tail: 1.1, body: 0.98, outsideHz: 9400, free: true, lever: 0.74 },
+  daft: { cabinHz: 1240, cabinTail: 0.83, tail: 1.22, body: 1.14, outsideHz: 6100, free: true, lever: 0.58 },
   cattlegrid: { cabinHz: 1630, cabinTail: .735, tail: 1.018, body: .881, outsideHz: 8940, lever: 1.11 },
   bogey: { cabinHz: 1480, cabinTail: 0.66, tail: 1.02, body: 1.04, outsideHz: 5400, free: true, lever: 1.12 },
   citizen: { cabinHz: 2050, cabinTail: 0.68, tail: 0.96, body: 1.05, outsideHz: 10000, free: true, lever: 1.14 },
