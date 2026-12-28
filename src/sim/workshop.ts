@@ -42,10 +42,10 @@ const from = <T extends object>(a: T, b: T, keys: readonly (keyof T)[], p: numbe
 
 /** what a tyre from the supermarket leaves of the grip, surface by surface */
 //             gravel loose mud dirt sand tarmac wet snow deep ice grass forest rock water wood lake
-const ROADWEAR = [.88, .84, .70, .89, .80, .95, .94, .72, .70, .64, .90, .95, .96, 1, 1, 1];
+const ROADWEAR = [.88, .84, .70, .89, .80, .95, .94, .72, .70, .64, .90, .95, .96, 1, 1, 1, .86, .80];
 
 /** and what soft springs and tired gas leave of it: on a rough road the wheel is in the air for part of the time. The wheels of vehicle.ts do not hop, so it stands here */
-const HOP = [.965, .955, .965, .965, .955, .985, .98, .97, .955, .98, .95, .955, .955, 1, .98, .98];
+const HOP = [.965, .955, .965, .965, .955, .985, .98, .97, .955, .98, .95, .955, .955, 1, .98, .98, .965, .955];
 
 /** Other gears, and the point where it changes down far enough below, or the box would hunt up and down between two of them. A diesel pulls from low down, and loses much of its speed up a hill while a gear goes in */
 const gears = (d: Tuning['drive'], speeds: number[]) => ({ speeds, shiftDown: Math.min(d.shiftDown,(d.diesel ? .66 : .88)*d.shiftUp*Math.min(...speeds.slice(1,-1).map((x,i) => x/speeds[i+2]!))) });
@@ -130,7 +130,7 @@ export function rating(m: Sound): number {
 }
 
 /** Bald tyres let go of everything a little and of water and snow a lot */
-const BALD = [.20, .22, .34, .18, .2, .06, .30, .32, .3, .2, .3, .2, .1, .1, .1, 0];
+const BALD = [.20, .22, .34, .18, .2, .06, .30, .32, .3, .2, .3, .2, .1, .1, .1, 0, .2, .2];
 
 /** What an engine has to give in first gear to creep up the steepest road there is, over soft ground as well: newton metres. Whatever breaks, that much is left. The worst car of all goes uphill at a walk, but it arrives */
 const creep = ({ chassis: b, drive: d }: Tuning): number => b.mass*9.81*.26*(30/Math.PI)*d.speeds[1]!/(d.limit*3.6*d.efficiency);

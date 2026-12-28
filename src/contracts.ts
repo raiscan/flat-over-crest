@@ -12,12 +12,12 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle', 'dunes', 'salt', 'storm'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = [];
+export const UNFINISHED: readonly PlaceId[] = ['dunes', 'salt', 'storm']; // trial pieces for Dust Run (docs/DUST-RUN.md, steps 1 and 2). Only ?stage=dunes-1 and game.start('dunes-1') lead there
 /** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
 export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'];
 export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
@@ -39,6 +39,7 @@ export const LOOKS = [
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
   'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night', 'kettle_dusk',
+  'dunes_low', 'salt_noon', 'storm_dust',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -63,9 +64,10 @@ export const Surface = {
   Gravel: 0, LooseGravel: 1, Mud: 2, Dirt: 3, Sand: 4, Tarmac: 5, WetTarmac: 6, Snow: 7, DeepSnow: 8, Ice: 9,
   Grass: 10, Forest: 11, Rock: 12, Water: 13, Wood: 14,
   /** a lake: the car goes under, slowly */ DeepWater: 15,
+  /** open desert: sand that the wind has packed, and sand in which a car ploughs */ FirmSand: 16, SoftSand: 17,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
-export const SURFACE_COUNT = 16;
+export const SURFACE_COUNT = 18;
 
 /** The road, sampled every metre. Sample i is at s = s0 + i. All arrays have `count` entries. */
 export interface RoadData {
@@ -90,6 +92,8 @@ export interface RoadData {
   halfR: Float32Array;
   /** Surface id of the running surface */
   surface: Uint8Array;
+  /** open country: the road is only a faint track, and so many metres to the left and to the right of its middle everybody may go where they like. Without it a road ends at its edges */
+  wide?: [left: Float32Array, right: Float32Array];
   /** a circuit: so many metres are one lap, and the road lies there as often as it is driven, one lap after the other in the same place */
   lap?: number;
 }
@@ -195,7 +199,9 @@ export interface PaceNote {
   s: number;
   /** road position of its middle or apex */
   apex: number;
-  kind: 'corner' | 'crest' | 'jump' | 'dip' | 'straight' | 'bridge' | 'water' | 'caution' | 'finish';
+  /** in open country, where the next one may be a mile away: the metre from which on its sign is shown. Without it: as soon as the one before is past */
+  from?: number;
+  kind: 'corner' | 'crest' | 'jump' | 'dip' | 'straight' | 'bridge' | 'water' | 'caution' | 'finish' | /** open country: the track divides, and `dir` says on which side the rough way goes */ 'fork';
   dir?: 'L' | 'R';
   /** 1 = very slow ... 6 = nearly flat out; 0 = hairpin */
   grade?: number;
@@ -213,7 +219,7 @@ export interface PaceNote {
 export interface StageData {
   spec: StageSpec;
   road: RoadData;
-  /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre) */
+  /** a circuit: its road once, for whoever draws it; and the road of somebody who takes the longer way in every lap, metre for metre beside the other (there a metre is a little more than a metre). In open country `joker` alone: the other way of a fork, which nobody has to take */
   once?: RoadData; joker?: RoadData; /** metres of the longest race there, when this is a shorter one */ whole?: number;
   /** the longer way of this circuit crosses the road on the level: metres along the lap to that place, for whoever is on the road and for whoever is on the longer way, and where it is */ crossing?: { road: number; lane: number; x: number; z: number };
   terrain: TerrainData;
@@ -367,7 +373,7 @@ export interface Vehicle {
   setHeld(on: boolean): void;
   /** another player's car, as it is at this moment: a thing one can bump into (it moves on by itself until the next call). null: nobody there.
    *  `lag`: its speed is that of so many seconds ago */
-  meet(other: VehicleState | null, id?: CarId, lag?: number, /** which of the others it is, when there are several */ seat?: number, /** kg, where it may weigh something else than others of its kind */ mass?: number): void;
+  meet(other: VehicleState | null, id?: CarId, lag?: number, /** which of the others it is, when there are several */ seat?: number, /** kg, where it may weigh something else than others of its kind */ mass?: number, /** its shape, when it is none of our cars: metres from its middle to each end, and half its width */ shape?: { end: number; radius: number }): void;
   /** kg, as this one was built */ readonly mass: number;
   /** advance by dt seconds (any size up to 0.1; it uses fixed inner steps). Events are appended to `events`. */
   step(dt: number, controls: Controls, events: SimEvent[]): void;
@@ -658,6 +664,7 @@ export interface RivalFrame {
   /** whose onesie it is, when it is a machine with somebody on the driver's shoulders (src/shared/onesies.ts) */ mate?: CoDriverId;
   /** what happened to it since the last picture */ events: readonly SimEvent[];
   /** it was put somewhere else since the last picture */ jumped: boolean;
+  /** something huge: its horn is heard from so many times as loud, and the rest of it nearly twice */ huge?: number;
   /** it is home already, and the player still races: see-through, and in nobody's way */ ghost?: boolean;
 }
 
@@ -683,6 +690,7 @@ export interface SceneFrame {
   rival?: RivalFrame | null;
   /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
+  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null;
   lights: { head: boolean; brake: boolean; reverse: boolean; /** it is in front of all the others on a circuit: a taxi lights the lamp on its roof */ lead?: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;

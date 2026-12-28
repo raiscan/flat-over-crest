@@ -22,7 +22,9 @@ export interface CircuitPlan {
   splits: number[]; names: [number, string][];
   /** what the longer way is made of, for the wheels: gravel unless it says so; how wet the loose parts are and how deep the ruts in them, 0..1 */ earth?: SurfaceId; damp?: number; ruts?: number;
 }
-export interface Lane { x: Float32Array; z: Float32Array; psi: Float32Array; count: number }
+export interface Lane { x: Float32Array; z: Float32Array; psi: Float32Array; count: number; /** humps: so much higher than the ground lies there, metres */ up?: Float32Array }
+/** a second way beside the road: the longer one of a circuit, or one side of a fork in open country */
+export interface Aside { plan: Pick<CircuitPlan, 'joker' | 'pond' | 'floor' | 'earth' | 'damp'>; joker(road: RoadData): Lane }
 export interface Circuit { plan: CircuitPlan; readonly route: Route; /** the scale of the map */ readonly k: number; half(s: number): number; surface(s: number): SurfaceId | null; joker(road: RoadData): Lane }
 
 const round = (s: number, L: number) => ((s % L) + L) % L;
@@ -36,18 +38,22 @@ export function circuit(plan: CircuitPlan): Circuit {
       const { from, to, out, ease } = plan.joker, raw: [number, number][] = [];
       if (plan.joker.through) raw.push(...through(road, from + RUN_UP, to + RUN_UP, plan.joker.through, ringed().k));
       else for (let s = from; s <= to; s++) { const i = s + RUN_UP, d = out * smoothstep(0, ease, Math.min(s - from, to - s)); raw.push([road.x[i]! + dcos(road.psi[i]!) * d, road.z[i]! - dsin(road.psi[i]!) * d]); }
-      const line: [number, number][] = [raw[0]!]; let left = 1; // a point every metre
-      for (let i = 1; i < raw.length; i++) { let [x, z] = raw[i - 1]!; const [X, Z] = raw[i]!; let d = Math.sqrt((X - x) ** 2 + (Z - z) ** 2); while (d >= left) { const f = left / d; x += (X - x) * f; z += (Z - z) * f; d -= left; line.push([x, z]); left = 1; } left -= d; }
-      line.push(raw[raw.length - 1]!);
-      const n = line.length, x = Float32Array.from(line, p => p[0]), z = Float32Array.from(line, p => p[1]), psi = new Float32Array(n);
-      for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); psi[i] = datan2(-(x[b]! - x[a]!), -(z[b]! - z[a]!)); if (i) psi[i] = psi[i]! - 2 * Math.PI * Math.round((psi[i]! - psi[i - 1]!) / (2 * Math.PI)); }
-      return { x, z, psi, count: n };
+      return paced(raw);
     },
   };
 }
+/** a point every metre, and which way it goes there */
+export function paced(raw: [number, number][]): Lane {
+  const line: [number, number][] = [raw[0]!]; let left = 1;
+  for (let i = 1; i < raw.length; i++) { let [x, z] = raw[i - 1]!; const [X, Z] = raw[i]!; let d = Math.sqrt((X - x) ** 2 + (Z - z) ** 2); while (d >= left) { const f = left / d; x += (X - x) * f; z += (Z - z) * f; d -= left; line.push([x, z]); left = 1; } left -= d; }
+  line.push(raw[raw.length - 1]!);
+  const n = line.length, x = Float32Array.from(line, p => p[0]), z = Float32Array.from(line, p => p[1]), psi = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); psi[i] = datan2(-(x[b]! - x[a]!), -(z[b]! - z[a]!)); if (i) psi[i] = psi[i]! - 2 * Math.PI * Math.round((psi[i]! - psi[i - 1]!) / (2 * Math.PI)); }
+  return { x, z, psi, count: n };
+}
 /** From the road at one place to the road at another, over these points: a point every half a metre. It leaves and comes back along the road, so the first and the last bend are its own */
-function through(road: RoadData, a: number, b: number, points: readonly Point[], k: number): [number, number][] {
-  const LEAD = 22, ahead = (i: number, d: number): [number, number] => [road.x[i]! - dsin(road.psi[i]!) * d, road.z[i]! - dcos(road.psi[i]!) * d], P: Point[] = [[road.x[a]!, road.z[a]!, 0], [...ahead(a, LEAD), 50], ...points.map(([x, z, r]): Point => [x * k, z * k, r * k]), [...ahead(b, -LEAD), 50], [road.x[b]!, road.z[b]!, 0]], n = P.length;
+export function through(road: RoadData, a: number, b: number, points: readonly Point[], k: number, /** metres that it still runs along the road, and the radius of the first and the last bend */ LEAD = 22, turn = 50): [number, number][] {
+  const ahead = (i: number, d: number): [number, number] => [road.x[i]! - dsin(road.psi[i]!) * d, road.z[i]! - dcos(road.psi[i]!) * d], P: Point[] = [[road.x[a]!, road.z[a]!, 0], [...ahead(a, LEAD), turn], ...points.map(([x, z, r]): Point => [x * k, z * k, r * k]), [...ahead(b, -LEAD), turn], [road.x[b]!, road.z[b]!, 0]], n = P.length;
   const gap = (i: number) => Math.sqrt((P[i + 1]![0] - P[i]![0]) ** 2 + (P[i + 1]![1] - P[i]![1]) ** 2), head = (i: number) => datan2(-(P[i + 1]![0] - P[i]![0]), -(P[i + 1]![1] - P[i]![1])), segs: Seg[] = []; let left = gap(0);
   for (let i = 1; i < n - 1; i++) { const turn = wrap(head(i) - head(i - 1)), angle = Math.abs(turn), room = i === 1 ? gap(0) * 0.96 : i === n - 2 ? gap(i) * 0.96 : 1e9, near = Math.min(room, 0.485 * Math.min(i > 1 ? gap(i - 1) : 1e9, i < n - 2 ? gap(i) : 1e9)); let R = P[i]![2], c = corner(R, angle, turn > 0 ? 1 : -1), t = tangent(c, angle); for (let q = 0; q < 60 && t > near; q++) { R *= 0.93; c = corner(R, angle, turn > 0 ? 1 : -1); t = tangent(c, angle); } segs.push({ len: left - t, k0: 0, k1: 0 }, ...c); left = gap(i) - t; }
   segs.push({ len: left, k0: 0, k1: 0 }); const out: [number, number][] = [[P[0]![0], P[0]![1]]]; let [x, z] = P[0]!, psi = head(0);
@@ -57,6 +63,8 @@ function through(road: RoadData, a: number, b: number, points: readonly Point[],
 /** how sharply a lane bends at the most, 1/m */
 export const sharpest = (l: Lane): number => { let m = 0; for (let i = 4; i < l.count - 4; i++) m = Math.max(m, Math.abs(l.psi[i + 4]! - l.psi[i - 4]!) / 8); return m; };
 
+/** in open country: so much room there is beside the other way of a fork at the least, metres */
+const APRON = 88;
 type Lines = 'x' | 'y' | 'z' | 'psi' | 'k' | 'grade' | 'bank' | 'halfL' | 'halfR';
 const LINES: Lines[] = ['x', 'y', 'z', 'psi', 'k', 'grade', 'bank', 'halfL', 'halfR'];
 /**
@@ -72,7 +80,8 @@ export function unroll(once: RoadData, laps: number): RoadData {
 export function longer(once: RoadData, lane: Branch, earth: SurfaceId = Surface.Gravel): RoadData {
   const out = { ...once, surface: once.surface.slice() }; for (const a of LINES) out[a] = once[a].slice(); const from = lane.s, to = lane.to!, n = to - from, m = lane.count - 1, step = m / n;
   const at = (a: Float32Array, q: number) => { const f = clamp(q, 0, m), i = Math.min(m - 1, f | 0); return lerp(a[i]!, a[i + 1]!, f - i); }, whole = 2 * Math.PI * Math.round((once.psi[from + RUN_UP]! - lane.psi[0]!) / (2 * Math.PI));
-  for (let q = 1; q < n; q++) { const i = from + RUN_UP + q, w = q * step; out.x[i] = at(lane.x, w); out.y[i] = at(lane.y, w); out.z[i] = at(lane.z, w); out.psi[i] = at(lane.psi, w) + whole; out.k[i] = (at(lane.psi, w + 3) - at(lane.psi, w - 3)) / 6; out.grade[i] = (at(lane.y, w + 1) - at(lane.y, w - 1)) / 2; out.bank[i] = 0; out.halfL[i] = out.halfR[i] = lane.half; out.surface[i] = earth; }
+  if (once.wide) out.wide = [once.wide[0].slice(), once.wide[1].slice()]; // in open country both ways share one band, whose edges stay where they are
+  for (let q = 1; q < n; q++) { const i = from + RUN_UP + q, w = q * step; out.x[i] = at(lane.x, w); out.y[i] = at(lane.y, w); out.z[i] = at(lane.z, w); out.psi[i] = at(lane.psi, w) + whole; out.k[i] = (at(lane.psi, w + 3) - at(lane.psi, w - 3)) / 6; out.grade[i] = (at(lane.y, w + 1) - at(lane.y, w - 1)) / 2; out.bank[i] = 0; out.halfL[i] = out.halfR[i] = lane.half; out.surface[i] = earth; if (out.wide) { const off = (out.x[i]! - once.x[i]!) * dcos(once.psi[i]!) - (out.z[i]! - once.z[i]!) * dsin(once.psi[i]!); out.wide[0][i] = Math.max(APRON, once.wide![0][i]! + off); out.wide[1][i] = Math.max(APRON, once.wide![1][i]! - off); } }
   return out;
 }
 /** laps of a heat; the final has as many as the circuit says */
