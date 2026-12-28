@@ -99,3 +99,10 @@ test('a lamp never goes out, however far away its car is', () => {
   const was = [1, 2].map(k => read(`vesper/car_lod${k}`)), { shapes } = choose(unpackNodes(packNodes(read('vesper/car'), i => MeshoptEncoder.reorderMesh(i, true, true))), was.map(budget)), lamps = (nodes: Node[]) => { const m: Record<string, number> = {}; for (const n of nodes) for (const p of n.parts) if (p.material.startsWith('lamp_')) m[p.material] = (m[p.material] ?? 0) + p.index.length / 3; return m; };
   was.forEach((nodes, k) => { const now = lamps(shapes[k]); for (const [lamp, n] of Object.entries(lamps(nodes))) expect(`${k + 1} ${lamp} ${now[lamp] >= n / 3}`).toBe(`${k + 1} ${lamp} true`); });
 }, 20000);
+test('all spokes are there from afar, or a hub floats in an empty wheel; and the fire of the Kettle still glows', () => {
+  for (const id of ['puddle', 'mousetrap', 'longweekend', 'kettle']) {
+    const full = unpackNodes(packNodes(read(id + '/car'), i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95)), { shapes } = choose(full, ['car_lod1', 'car_lod2'].map(f => budget(read(`${id}/${f}`))));
+    const has = (nodes: Node[], name: string, material: string) => many(nodes.filter(n => n.name === name).map(n => ({ ...n, parts: n.parts.filter(p => p.material === material) })));
+    for (const nodes of shapes) { for (const wheel of ['wheel_FR', 'wheel_RR']) expect(has(nodes, wheel, 'metal_bright'), id).toBe(has(full, wheel, 'metal_bright')); if (id === 'kettle') expect(has(nodes, 'body', 'ember')).toBeGreaterThan(0); }
+  }
+}, 20000);

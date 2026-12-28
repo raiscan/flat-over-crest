@@ -19,12 +19,12 @@ export const inGarage = (id: CarId): id is GarageBike => (BIKES as readonly CarI
 export const special = (id: CarId): id is ShedCar | GarageBike => inShed(id) || inGarage(id);
 
 /** Motorbikes, in the order in which they came. A ghost knows its bike by the place in this list: put new ones at the end. */
-export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon'];
+export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle'];
 export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]).includes(id);
 /** It has an engine and nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', jump: 'sidekick', toots: 'piggyback' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback';
@@ -37,6 +37,10 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   fishtank: { word: 'Fire', event: 'fire', one: 'Fish fired', plural: 'Fish fired' },
   puddle: { word: 'Wheelie', event: 'wheelie', one: 'Wheelie', plural: 'Wheelies' },
   margherita: { word: 'Pizza', event: 'delivered', one: 'Pizza delivered', plural: 'Pizzas delivered' },
+  longweekend: { word: 'Recline', event: 'notch', one: 'Notch further back', plural: 'Notches further back' },
+  fullenglish: { word: 'Sizzle', event: 'sizzle', one: 'Sizzle', plural: 'Sizzles' },
+  boilwash: { word: 'Spin', event: 'spin', one: 'Spin cycle', plural: 'Spin cycles' },
+  kettle: { word: 'Whistle', event: 'whistle', one: 'Whistle', plural: 'Whistles' },
   piggyback: { word: 'Fly', event: 'fly', one: 'Flight', plural: 'Flights' },
   sidekick: { word: 'Push', event: 'push', one: 'Push', plural: 'Pushes' },
 };

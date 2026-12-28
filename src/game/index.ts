@@ -990,6 +990,7 @@ class Rally {
       if (this.verge && this.activeCar === 'runnerbean') this.verge.step(car, this.clock, this.events);
       const speed = Math.hypot(car.vel[0], car.vel[2]);
       this.topSpeed = Math.max(speed, this.topSpeed);
+      if (this.deeds && !car.upsideDown && !car.airTime && !this.shed.has('boilwash')) this.found(this.shed.turned(car.angVel[1] * STEP, STEP));
       if (car.airTime > 0) this.airDistance += speed * STEP;
       else if (beforeAir > 0) {
         if (this.lesson?.goal === 'jump' && this.airDistance > 4) this.ui.toast(`${Math.floor(this.airDistance)} metres!`);
@@ -1081,7 +1082,10 @@ class Rally {
     this.split(stage.splits.length, time, true);
     if (this.tape.duration < time) this.tape.push(pose, time, this.replayCut);
     if (this.deeds && time < 1800 && !this.shed.has('margherita')) this.shed.deed('finish');
+    if (this.deeds && this.audioFrame.rain > .3 && !this.shed.has('kettle')) this.shed.deed('rain');
+    if (this.deeds && spec.look === 'sakura_morning' && !this.shed.has('fullenglish')) this.shed.deed('breakfast');
     const { job, justForFun } = this, medals = roadMedals(stage.medals, this.activeReal), heat = !!this.requested!.options.cross?.heat, standing = this.field?.table('You', time, heat) ?? null, medal = job || heat || justForFun ? null : standing ? ([null, 'gold', 'silver', 'bronze'] as const)[standing.place] ?? null : awardMedal(time, medals), isRecord = !justForFun && !job && !heat && (!record || time < record.best);
+    if (this.deeds && medal === null && !justForFun && !heat && !standing && !this.shed.has('longweekend')) this.shed.deed('late');
     const fixed = STAGES.findIndex(s => s.id === spec.id);
     this.results = {
       spec, time, penalty: late, medal, medals, standing, cup: this.requested!.options.rxwc !== undefined ? 'rxwc' : undefined,

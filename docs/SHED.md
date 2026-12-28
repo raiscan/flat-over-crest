@@ -16,10 +16,16 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Surplus Fish Tank | Knock down 30 things. Fence posts count | `blub` | Fire |
 | Norrbo Puddle Jumper | Splash through water five times | `zoom` | Wheelie |
 | Brenta Margherita | Finish in under thirty minutes | `yum` | Pizza |
+| Grumbold Long Weekend | Finish a road too late for any medal | `doze` | Recline |
+| Wade Full English | Finish a road on a spring morning in Hanamori | `beans` | Sizzle |
+| Norrbo Boil Wash | Spin right round once and drive on | `socks` | Spin |
+| Tuppence Kettle | Finish a road in the rain | `choo` | Whistle |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
 | Onesie Piggyback | Toot the horn ten times in one run in an ordinary car | `oink` | Fly |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
+
+The deckchair on the Long Weekend goes back a notch, then another, then up again. The sausages on the Full English spit for two seconds with everything the engine has. The drum of the Boil Wash screams up, and flames come out of both hoses. The Kettle whistles, the lid dances, and all the steam goes to the back wheel.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -64,8 +70,12 @@ How quick they are, with a very good driver, in seconds:
 | Puddle Jumper | 115 | 111 | 116 | 113 |
 | Sidekick | 126 | 111 | 122 | 111 |
 | Margherita | 131 | 116 | 132 | 119 |
+| Boil Wash | 109 | 108 | 109 | 107 |
+| Full English | 112 | 109 | 112 | 109 |
+| Long Weekend | 119 | 114 | 119 | 115 |
+| Kettle | 147 | 129 | 149 | 130 |
 
-Without the horn all of them win silver.
+Without the horn the Boil Wash and the Full English win gold, the Kettle bronze, and the others silver.
 
 ## Adding one
 
@@ -78,7 +88,7 @@ Without the horn all of them win silver.
 
 ## The motorcycles
 
-They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Teaspoon, the Mousetrap, the Elbows, the Lighthouse, the Carry-On and the Organetto. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
+They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button, and they may look as silly as they like. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Teaspoon, the Mousetrap, the Elbows, the Lighthouse, the Carry-On and the Organetto. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
 
 The Billycan, the Conker and the Mousetrap were in the shed for a day. Whoever found one there still has it: `foc.v1.shed` keeps what it said, `Shed.had` reads it and the purse counts it as bought. The shed's book never refuses a machine it doesn't know, it only leaves it alone.
 
@@ -106,6 +116,10 @@ How the solo bikes ride:
 * The Mousetrap has 150 cc and 31 horsepower in ninety kilos. There is next to nothing up to seven and a half thousand turns, then everything at once, and by twelve thousand it is over; six short gears and `bite` keep it up there. At full gas its front wheel only skims the road, and a wheel without weight doesn't steer: `keep` in its `Style` makes the rider lean on it, harder with help.
 * The Teaspoon has fourteen gears because it needs them: there is nothing below fourteen thousand turns, and nothing above eighteen. `bite` in its `drive` has the rider hold those revs with the clutch at the start; without it the engine would die at every corner.
 * The Lighthouse and the Elbows are for bad roads: long travel, a lot of weight, pull from low down. The Carry-On and the Organetto are for good ones. On gravel the Carry-On is a very quick way to find out how long it takes to stop 280 kilos.
+* The Long Weekend has no brake in front and hardly any lock: hairpins are booked in advance. The Full English pulls from walking pace in any gear and scrapes its pegs at 38 degrees.
+* The Boil Wash has two rotors instead of pistons. It brakes as little as a two-stroke when the throttle shuts, and it is quick at everything.
+* The Kettle runs on steam. There are no gears, so it is strongest from a standstill and out of breath at 80 km/h. `step` in its `drive` says that the torque row has an entry every hundred turns: the wheel never makes more than 850. The rods in the picture go by the turn of the back wheel.
+* `GUSTS` in [sim/shed/bikes.ts](../src/sim/shed/bikes.ts) holds the tricks that push for a while: how soon again, for how long, how hard and up to which speed. What moves on the bike meanwhile is in `LOOSE` in [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts), the steam and the fat in `BOIL` in [gfx/fx](../src/gfx/fx/index.ts).
 * Tyres: gravel has knobs, road is smooth and round with a few slanted grooves, snow has small blocks with cuts and studs. One of the three is what the bike was drawn with, and that one stays as it is; the others are made while it loads. `bun art/range/look.ts conker --tyres snow` shows them.
 * Two-strokes run on. With the throttle shut a four-stroke pumps against closed valves; `engineBrake` is about a third of the greatest torque on the Billycan. A two-stroke has next to nothing to hold it back, one to three per cent, so the brakes have to do it, and changing down helps little. One hears it as well: `dings` in the voice makes beats go missing with the throttle shut and lets it clear its throat afterwards, `burbles` is what a big single does instead. `gaps` is for cylinders that do not take turns evenly, a V for instance.
 

@@ -18,10 +18,10 @@ for (const id of Object.keys(FRAME) as Bike[]) {
     expect(c.quat[2]).toBeGreaterThan(.15); expect(c.wheels[2].slipLat).toBeGreaterThan(.35);
     expect(c.wheels[1].px).toBe(c.wheels[0].px); expect(c.wheels[3].pz).toBe(c.wheels[2].pz);
     run(v, 24, gas(0, 0, 1));
-    expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(.04);
+    expect(c.wheels[0].travel - c.wheels[2].travel).toBeGreaterThan(id === 'longweekend' || id === 'kettle' /* hardly any brake in front */ ? .01 : .04);
   });
   test(id + ' keeps the back tyre loaded when riding away up a steep hill', () => {
-    const v = fixture(Surface.Tarmac, s => .31 * s).vehicle(id);
+    const v = fixture(Surface.Tarmac, s => (id === 'kettle' /* one gear */ ? .16 : .31) * s).vehicle(id);
     v.setAids(LEVELS.off); v.place(10, 0, false, 6);
     run(v, 220, gas());
     expect(v.state.s).toBeGreaterThan(36); expect(v.state.speed).toBeGreaterThan(8);
@@ -93,7 +93,7 @@ test('a held button opens the lid once and only real deliveries count, on arriva
 });
 
 test('eight quick taps are one trick kept, not eight in a row', () => {
-  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza']] as const) {
+  for (const [id, what] of [['puddle', 'wheelie'], ['margherita', 'pizza'], ['longweekend', 'notch'], ['fullenglish', 'sizzle'], ['boilwash', 'spin'], ['kettle', 'whistle']] as const) {
     const v = fixture().vehicle(id), events: SimEvent[] = [];
     for (let i = 0; i < 8; i++) { run(v, 2, { ...gas(.2), aero: true }, events); run(v, 2, gas(.2), events); }
     const during = tricks(events).filter(w => w === what).length; events.length = 0; run(v, 720, gas(.2), events);
@@ -109,7 +109,7 @@ test('the horn of a bike from the garage is only a horn: nothing pushes, and no 
 });
 
 /** two-strokes, and the others: what the engine takes away with the throttle shut */
-const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto'];
+const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish'];
 test('off the throttle at eighty a two-stroke runs on, and a four-stroke holds back', () => {
   // m/s² over three seconds on level tarmac
   const slowing = (id: Bike) => { const v = fixture(Surface.Tarmac).vehicle(id), c = v.state; v.place(0, 0, true, 80 / 3.6); run(v, 24, gas(.3)); const from = c.speed; run(v, 180, gas(0)); return (from - c.speed) / 3; };

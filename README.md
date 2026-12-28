@@ -81,7 +81,7 @@ Behind the cars for sale stand the motorbikes. The Conker is everybody's from th
 | ![Elbows](assets/ui/cars/elbows.webp) | ![Lighthouse](assets/ui/cars/lighthouse.webp) | ![Carry-On](assets/ui/cars/carryon.webp) | ![Organetto](assets/ui/cars/organetto.webp) |
 | **Elbows**, one cylinder on each side | **Lighthouse**, tall, striped and full of petrol | **Carry-On**, two suitcases and no holiday | **Organetto**, six cylinders, six pipes |
 
-And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. The three on two or three wheels win medals like any car; nothing the others do counts:
+And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. Those on two or three wheels win medals like any car; nothing the others do counts:
 
 | | | | |
 |---|---|---|---|
@@ -89,6 +89,8 @@ And a good few things wait under dust sheets in [the shed](docs/SHED.md), just f
 | **Runner Bean**, driven from an armchair on the roof | **Royal**, three wheels, and not always all of them | **Couch Potato**, with popcorn and a cat | **Fish Tank**, fires backwards to go forwards |
 | ![Puddle Jumper](assets/ui/cars/puddle.webp) | ![Margherita](assets/ui/cars/margherita.webp) | ![Sidekick](assets/ui/cars/sidekick.webp) | ![Piggyback](assets/ui/cars/piggyback.webp) |
 | **Puddle Jumper**, mostly on its back wheel | **Margherita**, delivers at full throttle | **Sidekick**, the co-driver gets out and pushes | **Piggyback**, pigs might fly |
+| ![Long Weekend](assets/ui/cars/longweekend.webp) | ![Full English](assets/ui/cars/fullenglish.webp) | ![Boil Wash](assets/ui/cars/boilwash.webp) | ![Kettle](assets/ui/cars/kettle.webp) |
+| **Long Weekend**, the front wheel arrives on Friday | **Full English**, two eggs, three sausages | **Boil Wash**, mind your socks | **Kettle**, put the kettle on, wait, hold on |
 
 ## Run it
 

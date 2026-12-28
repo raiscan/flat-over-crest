@@ -28,9 +28,9 @@ def board(maker, edge, ink):
     d.rounded_rectangle((529, 13, 1008, 397), radius=38, fill=edge)
     d.rounded_rectangle((542, 26, 995, 384), radius=27, fill='#faf9ed')
     word(769, 72, ' '.join(maker), 53, ink)
-def clocks(face, ink, rim, badge, letter, revs, speed):
+def clocks(face, ink, rim, badge, letter, revs, speed, what='x 1000'):
     """Speed and revs. Draw each face about its spindle. Angles match the two moving pointers."""
-    for cx, end, label in [(128, revs, 'x 1000'), (384, speed, 'km/h')]:
+    for cx, end, label in [(128, revs, what), (384, speed, 'km/h')]:
         d.ellipse((cx-123, 5, cx+123, 251), fill=face, outline=rim, width=4)
         div = end if end < 100 else end // 20
         for i in range(5 * div + 1):
@@ -184,7 +184,52 @@ def teaspoon():
     word(512, 705, 'TEASPOON', 128, '#26407a')
     sheet('#17191b'); clocks('#f2f2ee', '#22262a', '#9aa0a6', '#26407a', 'K', 18, 180)
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon}[bike]()
+def longweekend():
+    """A teardrop on the tank, which lies along the frame. The strip beside it is the canvas of the chair, seen from the left to the right."""
+    m.rectangle((522, 402, 1024, 524), ivory)
+    for i in range(1, 11, 2): m.rectangle((.52*1024 + 471*i/11, 402, .52*1024 + 471*(i+1)/11, 524), accent)
+    for s, at in zip((1, -1), flank(-.37, .02, 1.2, .69)):
+        place = lambda a, b: at(-.17 + .87*a, .985 + .492*a + 1.1*b)
+        drop = [place(-.02 + .15*math.cos(t) - .03*math.cos(2*t), .012 + (.036 + .014*math.cos(t))*math.sin(t)) for t in [math.tau*i/60 for i in range(60)]]
+        m.polygon(drop, ivory); d.line(drop + drop[:1], '#d9472b', 5, joint='curve')
+        text = Image.new('RGBA', (260, 60)); ImageDraw.Draw(text).text((130, 30), 'Weekend', fill='#d9472b', anchor='mm', font=font(CB, 34))
+        turned = text.rotate(math.degrees(math.atan(.566)) * s, expand=True, resample=Image.BICUBIC); x, y = place(0, .012); film.alpha_composite(turned, (round(x - turned.width/2), round(y - turned.height/2)))
+    board('GRUMBOLD', '#2c6f86', '#d9472b')
+    word(512, 705, 'LONG  WEEKEND', 118, '#2c6f86')
+    sheet('#f6e7c1'); clocks('#fff6dc', '#2c4a55', '#c9ccd0', '#d9472b', 'G', 7, 180)
+
+def fullenglish():
+    """The label of a tin of beans: it goes round the tank, so it is squashed here. First the right side, from the top to the bottom, then the left."""
+    for y0 in (.006, .258):
+        def tin(wide, high, paint):
+            """draws at one and a half pixels a millimetre and squashes it"""
+            page = Image.new('RGBA', (722, 792)); paint(ImageDraw.Draw(page)); film.alpha_composite(page.resize((481, 250), Image.LANCZOS), (10, round(y0*1024)))
+        def art(e):
+            e.ellipse((361-200, 396-165, 361+200, 396+165), fill='#f4ead2', outline='#e8b43a', width=9)
+            for x in (10, 672): e.rectangle((x, 0, x+40, 792), fill='#f4ead2')
+            for x in (62, 654): e.rectangle((x, 0, x+6, 792), fill='#e8b43a')
+            e.text((361, 160), 'BEANS', fill='#ffe9a8', anchor='mm', font=font(CB, 118)); e.text((361, 640), 'WADE  No. 3', fill='#f4ead2', anchor='mm', font=font(CB, 62))
+        tin(722, 792, art)
+    board('WADE', '#24513a', '#24513a')
+    word(512, 705, 'FULL  ENGLISH', 118, '#24513a')
+    sheet('#f4ead2'); clocks('#fbf6ea', '#24513a', '#24513a', '#c8501e', 'W', 7, 220)
+
+def boilwash():
+    """White goods: a seam, a blue strip along the bottom, and what every machine says on its front."""
+    for s, at in zip((1, -1), flank(-.5, .97, 1.03, .27)):
+        m.polygon([at(*q) for q in [(-.5, .186), (.42, .204), (.42, .248), (-.5, .23)]], ivory)
+        d.line([at(*q) for q in [(-.02, .70), (.75, .73)]], '#9aa3a8', 3); word(*at(.28, .615), 'NORRBO', 30, '#3b444b')
+    board('NORRBO', '#3f7fb0', '#2a2f35')
+    word(512, 705, 'BOIL  WASH', 128, '#3f7fb0')
+    sheet('#e8ebec'); clocks('#f7f8f8', '#2a2f35', '#9aa3a8', '#3f7fb0', 'N', 13, 320)
+
+def kettle():
+    """Hardly any paint on it: the frame, and brass clocks for the steam and the speed."""
+    board('TUPPENCE', '#5a3214', '#5a3214')
+    word(512, 705, 'KETTLE', 128, '#5a3214')
+    sheet('#b8803a'); clocks('#f6efdc', '#2a1a10', '#8a5a20', '#a8321c', 'T', 14, 100, 'bar')
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)
