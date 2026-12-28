@@ -99,7 +99,7 @@ export class Desk {
     const { sh, sh: { book } } = this, m = book.motor, cls = CLASSES[book.open - 1]!, free = book.ads.filter(a => !a.gone), calls = book.motors.filter(x => book.callerFor(x)).length, known = m ? troubles(m).filter(f => m.known.includes(f)) : [];
     return [
       { id: 'paper', k: 'The paper', note: `${capital(many(free.length, 'car'))} for sale${calls ? `, and ${many(calls, 'caller')} about yours` : ''}`, v: free.length ? `from ${pounds(Math.min(...free.map(a => a.ask)))}` : '', ok: () => sh.go('paper') },
-      { id: 'garage', k: 'The garage', note: m ? `${nameOf(m.id)}, ${colourOf(m.paint)}. ${stateOf(m)}.` : 'Empty, apart from a bicycle', v: known.length ? pounds(known.reduce((s, f) => s + (ill(m!, f) >= TROUBLE ? book.price(m!, f) : 0), 0)) : '', ok: () => sh.go('garage') },
+      { id: 'garage', k: 'The garage', note: m ? `${nameOf(m.id)}, ${colourOf(m.paint)}. ${stateOf(m)}.` : 'Empty, apart from a bicycle', v: known.length ? pounds(known.reduce((s, f) => s + (ill(m!, f) >= TROUBLE ? book.price(m!, f) : 0), 0)) : '', /* straight to the job card, if there is something on it */ ok: () => sh.go('garage', book.motor ? card(book.motor)[0] : undefined) },
       { id: 'tuner', k: 'Tuning shop', note: m ? 'Look for the half-price parts this week' : 'Bring a car', ok: () => sh.go('tuner') },
       { id: 'club', k: 'Motor club', note: `${cls.name} licence. ${levelFor(cls).tests.filter(t => book.has(t.id)).length} of 4 tests, ${Math.min(SIGNATURES, book.signatures(cls))} of ${SIGNATURES} rallies`, ok: () => sh.go('events') },
       { id: 'frost', k: 'Ice-cream round', note: 'Mr Frost has a van and a bad back', v: `up to ${pounds(wage(CONES))}`, ok: () => sh.go('events', 'round') },

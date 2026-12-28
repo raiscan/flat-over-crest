@@ -1,13 +1,11 @@
-/** The first shelf belongs to the classes and the circuits. The other two belong to the local clubs. */
+/** The cabinet: the first shelf belongs to the classes and the circuits, the other two to the local clubs. The list has all of it by name, and what is chosen there lights up behind the glass. */
 import { AHEAD, richer } from '../../shared/privateer/calendar.ts';
-import { CLASSES, CUPS, POINTS, SILVER, levelFor, nextRound, standings, type Cup } from '../../shared/privateer/events.ts';
-import type { PromptDef } from '../core.ts';
+import { CLASSES, CUPS, POINTS, SILVER, levelFor, nextRound, standings, type Class, type Cup } from '../../shared/privateer/events.ts';
 import { css } from '../css.ts';
 import { h, s, svg, toggle, type Child } from '../dom.ts';
 import { trophy } from '../glyphs.ts';
 import { PLACE_NAME } from '../format.ts';
-import type { NavInput } from '../types.ts';
-import { READ, finished, leaf, long, placeWord, pounds, say, star, type Page, type Shell } from './kit.ts';
+import { Split, finished, placeWord, pounds, say, star, type Line, type Press, type Row, type Shell, type Sheet } from './kit.ts';
 import { programme } from './programme.ts';
 
 /** A silhouette in metal and the lines cut into it. */
@@ -37,130 +35,89 @@ function silver(id: Cup, won: boolean) {
 }
 
 const small = [ ...CUPS.filter(c => c === 'cross'), ...CUPS.filter(c => c !== 'cross') ];
-const columns = 6, count = CLASSES.length + small.length;
-export class CabinetPage implements Page {
-  private shelves = h('div', 'pv-wood'); private sheet = h('div', 'pv-body');
-  private album = h('button', 'pv-book', 'Album and accounts'); private action = h('button', 'pv-press');
-  readonly el = h('div', 'pv-page pv-cabinet', this.shelves, this.album, h('div', 'pv-card', this.sheet, this.action));
-  private at = 0; private tiles: HTMLButtonElement[] = []; private act?: () => void;
-  deep = false;
-  constructor(private sh: Shell) {
-    this.album.type = this.action.type = 'button';
-    this.album.addEventListener('click', () => this.openBook());
-    this.action.addEventListener('click', () => this.accept());
-  }
-  private openBook() { this.sh.ctx.host.sound('select'); this.sh.go('shelf'); }
-  private accept() { if (this.act) { this.sh.ctx.host.sound('select'); this.act(); } }
-  enter(row?: string) {
-    const { book } = this.sh;
-    this.deep = false;
-    const tile = (name: string, figure: SVGSVGElement, held: boolean, note?: Child) => h('button', 'pv-silver' + (held ? ' won' : ''), figure, h('b', '', name), h('small', '', note || '·'));
-    this.tiles = [...CLASSES.map(c => {
-      const best = book.best[c.id] ?? 9;
-      return tile(levelFor(c).rally.name, trophy(best < 4 ? 4 - best as 1 | 2 | 3 : 0), best < 4, book.honoured(c) ? star() : best < 9 ? placeWord(best) : '');
-    }), ...small.map(id => {
-      const s = book.cabinet[id], won = !!s?.won;
-      return tile(id === 'cross' ? 'Rallycross' : PLACE_NAME[id], silver(id, won), won, won ? 'Won' : s?.best ? placeWord(s.best) : s?.rounds.length ? s.rounds.length + ' of 3' : '');
-    })];
-    this.tiles.forEach((b, i) => { b.type = 'button'; b.addEventListener('click', () => { this.sh.ctx.host.sound('move'); this.focus(i); }); });
-    this.shelves.replaceChildren(...this.tiles);
-    this.focus(row && small.some(c => c === row) ? CLASSES.length + small.findIndex(c => c === row) : this.at);
-  }
-  private focus(i: number, deep = false) {
-    this.at = i; this.deep = deep;
-    this.tiles.forEach((el, n) => toggle(el, 'is-focus', i === n));
-    toggle(this.album, 'is-focus', i === count); toggle(this.action, 'is-focus', deep);
-    if (!deep) { this.sheet.scrollTop = 0; this.detail(); }
-    this.sh.changed();
-  }
-  private detail() {
-    const { at, sh, sh: { book } } = this, cls = CLASSES[at];
-    let head: string, sub: string, line: string, action: string, body: HTMLElement[] = [];
-    if (at === count) {
-      head = 'The album'; sub = 'Cars and accounts'; line = 'A photograph of every car you have owned, and a careful record of what happened to the money.';
-      this.act = () => this.openBook(); action = 'Open the book';
-    } else if (cls) {
-      const best = book.best[cls.id], { rally } = levelFor(cls), open = at < book.open, when = open ? book.due(cls) : 0;
-      const w = book.weekend(when), ask = open && !w.rallies.includes(cls);
-      head = rally.name; sub = cls.name + ' class'; line = cls.line;
-      body = [say(best ? 'Best finish ' + placeWord(best) : 'Still to be won'), say(open ? `Week ${book.week + when} · ${pounds(cls.entry)} in, ${pounds(w.clash && w.cross?.cls === cls ? richer(cls.prizes)[0]! : cls.prizes[0]!)} first` : 'After ' + finished(CLASSES[at - 1]!)), say(rally.roads.map(r => r.name).join(' · '), 'dim')];
-      if (ask) body.push(say('Takes the place of the ' + levelFor(w.rallies[0]!).rally.name + ' that weekend.'));
-      action = ask ? book.event ? 'Finish the event first' : 'Put it on the calendar' : open ? 'See the entry' : 'See the licences';
-      this.act = ask && book.event ? undefined : () => { if (ask) book.askFor(cls); if (open) sh.go('calendar', when + '/' + rally.id); else sh.go('events'); };
-    } else {
-      const id = small[at - CLASSES.length]!, season = book.cabinet[id], round = nextRound(season) + 1, board = standings(id, season);
-      head = SILVER[id][0]; sub = (id === 'cross' ? 'Rallycross' : PLACE_NAME[id]) + (season?.won ? ' · Won ' + season.won : season?.best ? ' · Best ' + placeWord(season.best) : ''); line = SILVER[id][2];
-      if (id === 'cross') {
-        let day = 0; while (day + 1 < AHEAD && !book.weekend(day).cross) day++;
-        const { cross, clash } = book.weekend(day);
-        body.push(say('Three finals, on any of the six circuits. Every final counts.'));
-        if (cross) body.push(say(`Round ${round} · Week ${book.week + day} · ${cross.road.name}`), say(`${cross.cls.name} · ${pounds(cross.entry)} in, ${pounds((clash ? richer(cross.prizes) : cross.prizes)[0]!)} first`), programme(book, cross.cls, book.week + day));
-        action = 'See the meeting'; this.act = () => sh.go('calendar', day + '/cross');
-      } else {
-        const road = book.course(id), w = book.sprint;
-        body.push(say('Finish three sprints here, in any weeks. The local to beat is ' + SILVER[id][1] + '.'),
-          say(`Round ${round} · ${road.name} · ${w.cls.name}${w.only ? ' · ' + w.only.name : ''}`),
-          say(`${pounds(w.entry)} in, ${pounds(w.prizes[0]!)} first. Takes the place of this week’s sprint.`));
-        action = book.event ? 'Finish the event first' : book.club === id ? 'See the entry' : 'Hold the sprint here';
-        this.act = book.event ? undefined : () => { book.invite(id); sh.go('calendar', 'sprint'); };
-      }
-      body.push(say(`Points   ${POINTS.slice(0, id === 'cross' ? 5 : 8).join(' · ')}. Latest finish breaks a tie.`, 'dim'));
-      if (board.length) body.push(h('div', 'pv-table', h('b', '', season!.rounds.length === 3 ? 'Last season' : 'Standings'), ...board.map((r, n) => h('div', r.who < 0 ? 'own' : '', h('span', '', n + 1 + '   ' + r.name), h('b', '', String(r.points))))));
+export class CabinetPage extends Split {
+  private shelves = h('div', 'pv-wood');
+  constructor(sh: Shell) { super(sh, 'pv-cabinet'); this.el.prepend(this.shelves); }
+  protected chosen(l: Line) { for (const el of Array.from(this.shelves.children) as HTMLElement[]) toggle(el, 'is-focus', el.dataset.cup === l.id); }
+  protected lines(): Row[] {
+    const { sh, sh: { book } } = this, lines: Row[] = [], tiles: HTMLElement[] = [];
+    const add = (id: string, name: string, figure: SVGSVGElement, held: boolean, how: string, best: Child, card: () => Sheet) => {
+      const el = h('button', 'pv-silver' + (held ? ' won' : ''), figure, h('b', '', name), h('small', '', best || '\u00b7')); el.type = 'button'; el.dataset.cup = id;
+      el.addEventListener('click', () => { sh.ctx.host.sound('move'); this.rows.at(id); });
+      tiles.push(el); lines.push({ id, k: name, v: how, cls: held ? 'on' : '', card });
+    };
+    lines.push({ head: 'Rallies' });
+    for (const c of CLASSES) {
+      const best = book.best[c.id] ?? 9, how = best < 9 ? placeWord(best) : '';
+      add(c.id, levelFor(c).rally.name, trophy(best < 4 ? 4 - best as 1 | 2 | 3 : 0), best < 4, how, book.honoured(c) ? star() : how, () => this.rally(c));
     }
-    this.sheet.replaceChildren(h('small', '', sub), h('h2', '', head), h('em', '', line), ...body);
-    this.action.textContent = action; toggle(this.action, 'off', !this.act);
+    for (const id of small) {
+      const s = book.cabinet[id], won = !!s?.won, how = won ? 'Won' : s?.best ? placeWord(s.best) : s?.rounds.length ? s.rounds.length + ' of 3' : '';
+      add(id, id === 'cross' ? 'Rallycross' : PLACE_NAME[id], silver(id, won), won, how, how, () => this.season(id));
+      if (id === 'cross') lines.push({ head: 'Regional cups' });
+    }
+    this.shelves.replaceChildren(...tiles);
+    const open = () => sh.go('shelf');
+    return [...lines, { head: 'And' }, { id: 'album', k: 'Album and accounts', card: () => ({ body: [h('small', '', 'Cars and accounts'), h('h2', '', 'The album'), h('em', '', 'A photograph of every car you have owned, and a careful record of what happened to the money.')], buttons: [{ label: 'Open the book', act: open }] }) }];
   }
-  nav(input: NavInput) {
-    const i = this.at;
-    if (this.deep) {
-      if (input === 'up' || input === 'down') leaf(this.sheet, input === 'up' ? -1 : 1);
-      else if (input === 'ok') this.accept();
-      else if (input === 'back' || input === 'left') this.focus(i);
-      else return false;
-    } else if (input === 'ok') {
-      if (i === count) this.openBook();
-      else if (long(this.sheet)) this.focus(i, true);
-      else this.accept();
-    } else if (input === 'left' || input === 'right' || input === 'up' || input === 'down') {
-      const next = i === count ? input === 'up' ? count - 1 : 0 : input === 'left' ? i ? i - 1 : count - 1 : input === 'right' ? (i + 1) % count : input === 'up' ? i < columns ? count : i - columns : Math.min(count, i + columns);
-      this.sh.ctx.host.sound('move'); this.focus(next);
-    } else return false;
-    return true;
+  private rally(cls: Class): Sheet {
+    const { sh, sh: { book } } = this, at = CLASSES.indexOf(cls), best = book.best[cls.id], { rally } = levelFor(cls), open = at < book.open, when = open ? book.due(cls) : 0;
+    const w = book.weekend(when), ask = open && !w.rallies.includes(cls);
+    return {
+      body: [h('small', '', cls.name + ' class'), h('h2', '', rally.name), h('em', '', cls.line), say(best ? 'Best finish ' + placeWord(best) : 'Still to be won'), say(open ? `Week ${book.week + when} · ${pounds(cls.entry)} in, ${pounds(w.clash && w.cross?.cls === cls ? richer(cls.prizes)[0]! : cls.prizes[0]!)} first` : 'After ' + finished(CLASSES[at - 1]!)), say(rally.roads.map(r => r.name).join(' · '), 'dim'), ask ? say('Takes the place of the ' + levelFor(w.rallies[0]!).rally.name + ' that weekend.') : null],
+      buttons: [ask && book.event ? { label: 'Finish the event first', off: true, act: () => {} } : { label: ask ? 'Put it on the calendar' : open ? 'See the entry' : 'See the licences', act: () => { if (ask) book.askFor(cls); if (open) sh.go('calendar', when + '/' + rally.id); else sh.go('events'); } }],
+    };
   }
-  prompts(): PromptDef[] {
-    return this.deep ? [READ, { nav: 'ok', label: 'Go', only: 'keys' }, { nav: 'back', label: 'Cups' }] : [{ nav: 'left', label: 'Choose' }, { nav: 'ok', label: long(this.sheet) ? 'Read on' : 'Go', only: 'keys' }];
+  private season(id: Cup): Sheet {
+    const { sh, sh: { book } } = this, season = book.cabinet[id], round = nextRound(season) + 1, board = standings(id, season);
+    const body: Child[] = [h('small', '', (id === 'cross' ? 'Rallycross' : PLACE_NAME[id]) + (season?.won ? ' · Won ' + season.won : season?.best ? ' · Best ' + placeWord(season.best) : '')), h('h2', '', SILVER[id][0]), h('em', '', SILVER[id][2])];
+    let press: Press;
+    if (id === 'cross') {
+      let day = 0; while (day + 1 < AHEAD && !book.weekend(day).cross) day++;
+      const { cross, clash } = book.weekend(day);
+      body.push(say('Three finals, on any of the six circuits. Every final counts.'));
+      if (cross) body.push(say(`Round ${round} · Week ${book.week + day} · ${cross.road.name}`), say(`${cross.cls.name} · ${pounds(cross.entry)} in, ${pounds((clash ? richer(cross.prizes) : cross.prizes)[0]!)} first`), programme(book, cross.cls, book.week + day));
+      press = { label: 'See the meeting', act: () => sh.go('calendar', day + '/cross') };
+    } else {
+      const road = book.course(id), w = book.sprint;
+      body.push(say('Finish three sprints here, in any weeks. The local to beat is ' + SILVER[id][1] + '.'),
+        say(`Round ${round} · ${road.name} · ${w.cls.name}${w.only ? ' · ' + w.only.name : ''}`),
+        say(`${pounds(w.entry)} in, ${pounds(w.prizes[0]!)} first. Takes the place of this week’s sprint.`));
+      press = book.event ? { label: 'Finish the event first', off: true, act: () => {} } : { label: book.club === id ? 'See the entry' : 'Hold the sprint here', act: () => { book.invite(id); sh.go('calendar', 'sprint'); } };
+    }
+    body.push(say(`Points   ${POINTS.slice(0, id === 'cross' ? 5 : 8).join(' · ')}. Latest finish breaks a tie.`, 'dim'));
+    if (board.length) body.push(h('div', 'pv-table', h('b', '', season!.rounds.length === 3 ? 'Last season' : 'Standings'), ...board.map((r, n) => h('div', r.who < 0 ? 'own' : '', h('span', '', n + 1 + '   ' + r.name), h('b', '', String(r.points))))));
+    return { body, buttons: [press] };
   }
 }
 
 export const CABINET_CSS = css`
 .foc-priv.foc-screen[data-tab=cups] > .foc-shade { background: radial-gradient(ellipse at 37% 48%,#47251688,#140f0aee); }
-.pv-cabinet { --right: 560u; --gap: 48u; --sill: 16u; }
-.pv-wood { position: absolute; inset: 0 calc(var(--right) + var(--gap)) 82u 0; display: grid; grid-template-columns: repeat(6,1fr); grid-template-rows: repeat(3,1fr); border: 12u solid #59301d; border-radius: 5u; background: repeating-linear-gradient(86deg,#fff0d004,#fff0d000 3u,#26180916 7u,#fff0d00b 10u),linear-gradient(90deg,#251913,#533523 33%,#382218 86%,#271910); box-shadow: inset 0 0 52u #0a0604,0 5u 0 #251710,0 14u 36u #0009; }
+.pv-cabinet { --right: 456u; --sill: 16u; }
+.pv-wood { position: absolute; inset: 0 calc(var(--right) + var(--u)*24) 0 var(--by); display: grid; grid-template-columns: repeat(6,1fr); grid-template-rows: repeat(3,1fr); border: 12u solid #59301d; border-radius: 5u; background: repeating-linear-gradient(86deg,#fff0d004,#fff0d000 3u,#26180916 7u,#fff0d00b 10u),linear-gradient(90deg,#251913,#533523 33%,#382218 86%,#271910); box-shadow: inset 0 0 52u #0a0604,0 5u 0 #251710,0 14u 36u #0009; }
 .pv-silver { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: end; background: linear-gradient(#100b08bf,transparent 38%,#0003 81%,#05030044); padding-bottom: calc(var(--sill) + 9u); color: #c0b3a3; min-width: 0; }
 .pv-silver::after { position: absolute; content: ''; bottom: 0; left: 0; right: -1u; height: var(--sill); background: linear-gradient(#cd9861,#a6673a 20%,#74411f 54%,#532d18 88%,#331e13); }
 .pv-silver .foc-cup { position: absolute; inset: 7% 14% auto; width: 72%; height: 53%; color: #ddc495ae; }
-.pv-silver b { color: #f9ebd3; font: 600 24u/1 'FOC Cond',sans-serif; }
+.pv-silver b { color: #f9ebd3; font: 600 21u/1 'FOC Cond',sans-serif; white-space: nowrap; }
 .pv-silver small { margin-top: 6u; display: block; min-height: 21u; font: 500 20u/1 'FOC Cond',sans-serif; text-transform: uppercase; letter-spacing: .05em; }
 .pv-silver small .foc-ico { width: 19u; height: 19u; } .pv-silver.won { color: #ffd371; }
 .pv-silver.is-focus, .pv-silver:hover { color: var(--sig); background: linear-gradient(#ffc97330,#f4b85d59); box-shadow: inset 0 0 0 3u #ffce84; }
 .pv-silver.is-focus .foc-cup, .pv-silver:hover .foc-cup { color: #fff1c5; } .pv-silver.is-focus::after { background: var(--sig); }
-.pv-book { position: absolute; bottom: 0; left: 0; padding: 12u 30u; border: 2u solid #ffefe799; background: #351f1b; color: var(--paper); font: 600 28u/1 'FOC Cond',sans-serif; text-transform: uppercase; letter-spacing: .1em; }
-.pv-book.is-focus, .pv-book:hover { color: var(--sig); border-color: var(--sig); }
-.pv-cabinet .pv-card { width: var(--right); background: linear-gradient(105deg,#fbf4e0,#e5d9bc); color: var(--print); border-color: #a43121; box-shadow: 3u 10u 21u #0006; }
+.pv-cabinet .pv-card { left: auto; right: 0; width: var(--right); background: linear-gradient(105deg,#fbf4e0,#e5d9bc); color: var(--print); box-shadow: 3u 10u 21u #0006; } .foc-priv:not(.inside) .pv-cabinet .pv-card { border-color: #a43121; } .pv-cabinet .pv-card.direct .pv-press:not(:hover) { color: var(--sig); background: #2b1a10; }
 .pv-cabinet .pv-body { font: 400 26u/1.22 'FOC Text',sans-serif; }
 .pv-cabinet .pv-body small { color: #953527; font: 600 24u/1.1 'FOC Cond',sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .pv-cabinet .pv-body h2 { margin: 5u 0 13u; font: 600 54u/.98 'FOC Cond',sans-serif; }
 .pv-cabinet .pv-body em { display: block; font: italic 25u/1.22 Georgia,serif; color: #604f3e; border-bottom: 2u solid #583e2770; padding-bottom: 19u; }
 .pv-cabinet .pv-body p { color: inherit; margin: 15u 0 0; font: inherit; }
 .pv-cabinet .pv-body .dim { font-size: 22u; color: #604f3e; }
-.pv-cabinet .pv-press { color: var(--paper); margin-top: 22u; background: #422b1e; align-self: flex-start; flex-shrink: 0; }
+.pv-cabinet .pv-press { color: var(--paper); margin-top: 22u; background: #422b1e; }
 .pv-cabinet .pv-press:is(.is-focus,:hover) { color: #161211; background: var(--sig); }
 .pv-table { margin: 15u 0 0; font-size: 22u; } .pv-table > div { display: flex; justify-content: space-between; border-top: 1u solid #583e2750; padding: 2u 0; }
 .pv-table .own { font-weight: 600; color: #953527; }
-.foc.compact .pv-cabinet { --right: 430u; --gap: 20u; --sill: 8u; }
-.foc.compact .pv-wood { bottom: 52u; border-width: 6u; } .foc.compact .pv-silver { padding-bottom: 12u; }
-.foc.compact .pv-silver b { font-size: 20u; } .foc.compact .pv-silver small { margin-top: 1u; font-size: 16u; min-height: 16u; }
-.foc.compact .pv-silver .foc-cup { top: 3%; height: 51%; } .foc.compact .pv-book { padding: 7u 16u; font-size: 21u; }
+.foc.compact .pv-cabinet { --right: 370u; --sill: 8u; }
+.foc.compact .pv-wood { right: calc(var(--right) + var(--u)*14); border-width: 6u; } .foc.compact .pv-silver { padding-bottom: 12u; }
+.foc.compact .pv-silver b { font-size: 15u; } .foc.compact .pv-silver small { margin-top: 1u; font-size: 16u; min-height: 16u; }
+.foc.compact .pv-silver .foc-cup { top: 3%; height: 51%; }
 .foc.compact .pv-cabinet .pv-card { width: var(--right); padding: 11u 17u; } .foc.compact .pv-cabinet .pv-body { font-size: 20u; }
 .foc.compact .pv-cabinet .pv-body small, .foc.compact .pv-cabinet .pv-body .dim, .foc.compact .pv-table { font-size: 19u; }
 .foc.compact .pv-cabinet .pv-body h2 { font-size: 35u; margin-bottom: 6u; } .foc.compact .pv-cabinet .pv-body em { font-size: 19u; padding-bottom: 7u; }

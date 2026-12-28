@@ -59,8 +59,8 @@ test('the turntable clears the makers, ticket and row of models, even with a hor
         room.update(0.45, id, 'beside', aspect, false, fit, 'gravel', 0);
         room.box(aspect).forEach((v, k) => { bounds[k] = k < 2 ? Math.min(bounds[k], v) : Math.max(bounds[k], v); });
       }
-      expect(bounds[0]).toBeGreaterThan(0.22); expect(bounds[1]).toBeGreaterThan(0.2);
-      expect(bounds[2]).toBeLessThan(0.72); expect(bounds[3]).toBeLessThan(0.75);
+      /* 568 of 1920 is the edge of the list, 1384 that of the ticket */ expect(bounds[0]).toBeGreaterThan(0.296); expect(bounds[1]).toBeGreaterThan(0.2);
+      expect(bounds[2]).toBeLessThan(0.7208); expect(bounds[3]).toBeLessThan(0.75);
     }
   }
   room.close(); const scene = room.update(0, 'vesper', 'menu', 16 / 9, false, fit, 'gravel', 0);
