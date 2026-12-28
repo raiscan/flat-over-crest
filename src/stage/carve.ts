@@ -50,7 +50,7 @@ export class Carver {
   /** how much higher the hillside stands above the road where it was blasted or dug through a shoulder of rock */
   bluffL: Float32Array; bluffR: Float32Array;
   /** holes full of dust as fine as flour, 0..1 along the road; null where nobody has put any */ private powder: Float32Array | null = null;
-  /** a circuit is part tar, part earth, and this wet */ private mixed: Later['circuit']; private damper = SOFT; private planks: { at: number; long: number } | null = null;
+  /** a circuit is part tar, part earth, and this wet */ private mixed: Later['circuit']; private open: Later['open']; private damper = SOFT; private planks: { at: number; long: number } | null = null;
   puddles: Puddle[] = []; private puddleAt: Puddle[][]; /** the water's level where a stream crosses the road */ private fordAt: Map<number, number> = new Map();
 
   constructor(public plan: Plan) {
@@ -62,7 +62,7 @@ export class Carver {
     this.line = F(); this.rut = F(); this.ridge = F(); this.braid = F(); this.wash = F(); this.damp = F(); this.berm = F();
     this.shelfL = F(); this.shelfR = F(); this.sideL = F(); this.sideR = F(); this.ditchL = F(); this.ditchR = F(); this.setL = F(); this.setR = F(); this.bankL = F(); this.bankR = F(); this.cutL = F(); this.cutR = F(); this.bluffL = F(); this.bluffR = F();
     const bend = r.k.slice(); blur(bend, 7); blur(bend, 9);
-    const mixed = this.mixed = (LATER[spec.place as keyof typeof LATER] as Later | undefined)?.circuit; this.damper = mixed?.plan.damp ?? SOFT; this.planks = mixed?.plan.pond?.bridge ? mixed.plan.pond : mixed?.plan.floor ?? null; const ruts = mixed?.plan.ruts ?? MUDDY;
+    const later = LATER[spec.place as keyof typeof LATER] as Later | undefined, mixed = this.mixed = later?.circuit; this.open = later?.open; this.damper = (mixed ?? later?.open)?.plan.damp ?? SOFT; this.planks = mixed?.plan.pond?.bridge ? mixed.plan.pond : mixed?.plan.floor ?? null; const ruts = mixed?.plan.ruts ?? MUDDY;
     for (let i = 0; i < n; i++) {
       const cs = dcos(r.psi[i]), sn = dsin(r.psi[i]), k = bend[i], rough = mixed && mixed.surface(i - RUN_UP) !== null ? ruts : P.rough;
       this.line[i] = -clamp(k * 34, -1.25, 1.25) + 0.28 * N.at(i / 47, 3.1);
@@ -119,6 +119,8 @@ export class Carver {
       for (let i = Math.max(0, s0 + RUN_UP - 8); i <= Math.min(n - 1, s1 + RUN_UP + 8); i++) { const w = smoothstep(-8, 0, i - s0 - RUN_UP) * smoothstep(8, 0, i - s1 - RUN_UP); E[i] = Math.max(E[i], wide * w); D[i] *= 1 - w; B[i] *= 1 - w; U[i] *= 1 - w; S[i] = Math.max(S[i], (wide + 1.5) * w); }
     };
     this.calm = Math.abs(this.sideL[RUN_UP - 34]) < Math.abs(this.sideR[RUN_UP - 34]) ? -1 : 1; shelf(this.calm, -60, -14, 8.5);
+    // in open country nobody keeps to the middle: a jump is as level as the track for a good way to both sides, or a car beside it would take off with one wheel first
+    if (r.wide) for (const j of track.jumps) for (let i = Math.max(0, j.s + RUN_UP - 84); i <= Math.min(n - 1, j.s + RUN_UP + 104); i++) { const q = i - j.s - RUN_UP, w = 9.5 * smoothstep(-84, -40, q) * smoothstep(104, 64, q); this.shelfL[i] = Math.max(this.shelfL[i]!, w); this.shelfR[i] = Math.max(this.shelfR[i]!, w); }
     for (const [side, from, to, wide] of P.terraces?.(spec, r.length) ?? []) shelf(side, Math.round(from), Math.round(to), wide);
     for (const q of plan.laybys) shelf(q.side, Math.round(q.s - 5), Math.round(q.s + 5), 4.6);
     for (const q of plan.laybys) {
@@ -227,10 +229,10 @@ export class Carver {
 
   tile(level: number, ix: number, iz: number): RawTile {
     const cell = LEVEL_CELL[level], span = cell * TILE_CELLS, N = TILE_N, c = N * N, height = new Float32Array(c), D = new Float32Array(c).fill(100), S = new Float32Array(c), mask = new Uint8Array(c * 4);
-    const x0 = ix * span - cell, z0 = iz * span - cell, { land, track, spec } = this.plan, P = this.P, road = track.road, n1 = this.n1, n2 = this.n2, n3 = this.n3;
+    const x0 = ix * span - cell, z0 = iz * span - cell, { land, track, spec } = this.plan, P = this.P, { open } = this, road = track.road, n1 = this.n1, n2 = this.n2, n3 = this.n3;
     this.natural(x0, z0, cell, height);
     // ---- which stretches of road can matter here
-    const passes: Pass[] = [], cx = ix * span + span / 2, cz = iz * span + span / 2, rad = span * 0.7072 + cell * 2 + (level <= 1 ? 63 : 101);
+    const passes: Pass[] = [], cx = ix * span + span / 2, cz = iz * span + span / 2, rad = span * 0.7072 + cell * 2 + (level <= 1 && !open ? 63 : 101);
     if (level <= 3) {
       const add = (xs: Float32Array, zs: Float32Array, psi: Float32Array, from: number, to: number, branch: Branch | null, R: number, piece: number) => {
         let a = -1, last = -1;
@@ -387,6 +389,7 @@ export class Carver {
           const up = h - coast.level, off = 1 - onRoad, crag = coast.rock, sand = coast.sand * off; rock = Math.max(rock, crag * off * (1 - 0.6 * smoothstep(0.25, 0.6, growth) * smoothstep(8, 20, up))) * (1 - sand); growth *= 1 - sand; canopy *= (1 - sand) * smoothstep(0.6, 3, up);
           wet = up <= 0 ? 1 : Math.max(wet * (1 - sand), sand > 0.5 ? lerp(0.72, 0.12, saturate((up - 0.15) / 0.9)) : 0.7 * crag * smoothstep(4.5, 0.6, up));
         }
+        if (open) { rock = lane > 0 ? rock : 0; canopy = open.soft(x, z) * smoothstep(4, 9, ad) * (1 - lane); growth = open.tufts(x, z) * smoothstep(4.5, 8, ad) * (1 - lane) * (1 - canopy); if (open.wet) { const w = open.wet(x, z); wet = w > SHORE ? lerp(0.6, w, smoothstep(3.6, 7, ad)) : w; } } // nothing but sand, and the track is always clear
         this.out[o] = h; const q = o * 4;
         mask[q] = wet * 255 + 0.5; mask[q + 1] = canopy * (1 - onRoad * 0.5) * 255; mask[q + 2] = rock * (1 - onRoad) * 255; mask[q + 3] = growth * (1 - rock * 0.8) * (1 - onRoad) * (onRoad > 0.6 ? 0 : 1) * 255;
         if (this.mixed && onRoad > 0.4) { const s = S[o] + 1.6 * n2.at(x / 2.6, z / 2.6); if (this.mixed.surface(s) !== null) { mask[q] = saturate(this.damper + 0.3 * n1.at(x / 5.5, z / 5.5)) * 255; mask[q + 2] = Math.max(mask[q + 2], YARD * 255); } }
@@ -402,6 +405,7 @@ export class Carver {
   private natural(x0: number, z0: number, cell: number, out: Float32Array): void {
     const N = TILE_N, land = this.plan.land, x1 = x0 + (N - 1) * cell, z1 = z0 + (N - 1) * cell;
     const inside = (g: Land['near'], m: number) => g.covers(x0, z0, m) && g.covers(x1, z1, m);
+    if (land.exact && inside(land.near, 8)) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = land.exact(x0 + i * cell, z0 + j * cell); return; }
     if (inside(land.near, 8)) land.near.smoothBlock(x0, z0, cell, N, N, out);
     else if (inside(land.mid, 16) && !(x1 > land.near.x0 && x0 < land.near.x1 && z1 > land.near.z0 && z0 < land.near.z1)) land.mid.smoothBlock(x0, z0, cell, N, N, out);
     else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) out[j * N + i] = hillHeight(land, x0 + i * cell, z0 + j * cell);

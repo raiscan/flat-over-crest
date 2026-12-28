@@ -86,6 +86,7 @@ export const HUD_CSS = MAP_CSS + FACE_CSS + SIGNAL_CSS + css`
 .foc-note-cell.s2 { transform: translateX(332u) scale(.56); opacity: 1; }
 .foc-note-cell.s3 { transform: translateX(440u) scale(.5); opacity: 0; }
 .foc-note-cell.gone { transform: translateX(-170u) scale(.6); opacity: 0; }
+.foc-note-cell.early { opacity: 0; }
 .foc-note-cell.s1 .near, .foc-note-cell.s2 .near, .foc-note-cell.s3 .near, .foc-note-cell.s1 .extra, .foc-note-cell.s2 .extra, .foc-note-cell.s3 .extra { display: none; }
 .foc-note-cell.s1 .main, .foc-note-cell.s2 .main, .foc-note-cell.s3 .main { font-size: 40u; top: 200u; letter-spacing: .06em; }
 
@@ -188,9 +189,12 @@ class NoteCell {
   }
   setSlot(slot: number): void {
     if (slot === this.slot) return;
-    this.slot = slot;
-    this.el.className = 'foc-note-cell ' + (slot < 0 ? 'gone' : 's' + slot);
+    this.slot = slot; this.dress();
   }
+  /** out in the open the next one may be a mile away: nobody wants to see it yet */
+  setEarly(early: boolean): void { if (early !== this.early) { this.early = early; this.dress(); } }
+  private early = false;
+  private dress(): void { this.el.className = 'foc-note-cell ' + (this.slot < 0 ? 'gone' : 's' + this.slot) + (this.early ? ' early' : ''); }
 }
 
 export class Hud {
@@ -473,6 +477,7 @@ export class Hud {
     while (idx < notes.length && f.s > (notes[idx].s + notes[idx].apex) * 0.5) idx++;
     while (idx > 0 && f.s < (notes[idx - 1].s + notes[idx - 1].apex) * 0.5 - 30) idx--; // after a reset the car can be further back
     if (idx !== this.noteIdx) this.setNote(idx);
+    for (let i = idx; i < idx + 4 && i < notes.length; i++) { const { from } = notes[i]; if (from !== undefined) this.cells[i]?.setEarly(f.s < from); }
     this.map?.show(f, notes, idx, mph);
     const cur = idx < notes.length ? this.cells[idx] : null;
     if (cur) {

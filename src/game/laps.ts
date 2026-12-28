@@ -31,5 +31,5 @@ export class Laps {
     const now = Math.min(this.of, Math.floor(car.s / lap) + 1); if (now <= this.lap) return null; this.lap = now; return 'lap';
   }
   /** seconds that are added at the line */
-  get penalty(): number { return this.stage.joker && !this.jokers ? FORGOTTEN : 0; }
+  get penalty(): number { return this.stage.road.lap && this.stage.joker && !this.jokers ? FORGOTTEN : 0; } // a fork on a road without laps asks for nothing
 }
