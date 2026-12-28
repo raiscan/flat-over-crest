@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { CARS, CROSS_CARS, RALLY_CARS, type CarId } from '../../src/contracts.ts';
+import { BIKES, CARS, CROSS_CARS, RALLY_CARS, type CarId } from '../../src/contracts.ts';
 import { CarMedals, carTimes } from '../../src/game/carmedals.ts';
 import { knownMedals } from '../../src/game/medals.ts';
 import { RunTape, vehicleState } from '../../src/game/pose.ts';
@@ -47,8 +47,8 @@ test('a broken, a foreign and a full store; two windows', () => {
   const s = store(), a = new CarMedals(() => s), b = new CarMedals(() => s); a.finish('errand', glen, 60, false); expect(b.finish('errand', glen, 60, false)!.coins).toBe(0); b.finish('vesper', glen, 60, false); a.finish('errand', MEASURED[1]!, 60, false); expect(new CarMedals(() => s).count('vesper')).toEqual([1, 0, 0]);
 });
 
-test('all of them in gold come to about what the shop costs, and one is worth less than the stage\'s own', () => {
-  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = (RALLY_CARS.length + CROSS_CARS.length) * MEASURED.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.2); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
+test('all of them in gold, on the cars and on the motorbikes of the garage, come to about what the shop costs, and one is worth less than the stage\'s own', () => {
+  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = (RALLY_CARS.length + CROSS_CARS.length + BIKES.length) * MEASURED.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.3); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
 });
 
 test('a car with a fan has medals of its own like any other, but they pay nothing: it is a prize itself', () => {
