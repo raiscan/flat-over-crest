@@ -4,17 +4,13 @@
  * It builds the game first when something has changed since the last time. Firefox gets a profile that is only for the game: medals, cups and settings lie there, and nobody's own Firefox is touched.
  * "Quit" in the menu ends it. FIREFOX says where Firefox is, if it is somewhere unusual.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { FIREFOX } from './browser.ts';
+import { keep } from './keep.ts';
 import { serve, upToDate } from './lan.ts';
 
-/** Where the profile lies. A Firefox from the Store or from snap may not keep things just anywhere: what it writes under AppData goes when it is removed, and hidden folders are closed to it */
-export function keep(home = homedir(), windows = process.platform === 'win32'): string {
-  if (windows) return join(home, 'Saved Games', 'Flat Over Crest'); const snap = join(home, 'snap/firefox/common');
-  return existsSync(snap) ? join(snap, 'flat-over-crest') : join(process.env.XDG_DATA_HOME ?? join(home, '.local/share'), 'flat-over-crest');
-}
+export { keep };
 const PREFS = { 'browser.shell.checkDefaultBrowser': false, 'browser.aboutwelcome.enabled': false, 'browser.startup.homepage_override.mstone': 'ignore', 'browser.sessionstore.resume_from_crash': false, 'datareporting.policy.dataSubmissionEnabled': false,
   'media.autoplay.default': 0, 'full-screen-api.warning.timeout': 0, /* or "Quit" could not close it */ 'dom.allow_scripts_to_close_windows': true, 'toolkit.legacyUserProfileCustomizations.stylesheets': true, /* the system's own title bar */ 'browser.tabs.inTitlebar': 0 };
 /** no tabs, no address bar */

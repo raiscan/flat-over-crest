@@ -32,6 +32,20 @@ To earn the board, use **B**, the horn button on a controller or the horn on the
 
 The clock for a nap starts after the lights. Pauses and replays don't count. Fences, posts, bales, poles and bushes add up over as many runs as you like. Drive through without stopping and a ford counts once, however much water comes up. A little picture tells you when you've got something. The sheets come off at the finish, one after another. Press **Next** to hurry things along or **Back** to skip them. The keys are yours even if you leave the road early.
 
+## The onesies
+
+Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same choice as in **Options**. You can even pause on the road and change there. The face on the Fly button tells you who’s on your shoulders. Choose **Nobody** for a quiet pig. At the table of two, each of you picks your own. Change it during a race of two and the new onesie goes on for the next one.
+
+| Co-driver | Onesie | Co-driver | Onesie |
+|---|---|---|---|
+| Rory | Pig | Ravi | Giraffe |
+| Declan | Frog | MC Gravel | Pigeon |
+| Veikko | Reindeer | Monty | Snake |
+| Gran | Hen | Hamish | Highland cow |
+| Arthur | Whippet | Isla | Red squirrel |
+| Dai | Dragon | Penny | Penguin |
+| Fabian | Flamingo | Nigel | Walrus |
+
 ## Where you can drive
 
 Take one on any rally road, a random road, against a rival or into a rallycross heat and final. A place on the grid won with a machine for fun belongs to that machine. Change to an ordinary car or a motorbike in between and you start with a new heat. Drivers at the table of two can borrow any of them. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
@@ -68,7 +82,7 @@ Without the horn all of them win silver. With it, the quickest three just win go
 3. Put the trick event in `TRICKS`. Choose a word and a figure for the finish in [shared/shed.ts](../src/shared/shed.ts). The driver's own trick events count automatically by `what`. For anything else call `this.shed.count(word)` while driving. Draw its sign, choose the typing word and add the deed text in [ui/shed.ts](../src/ui/shed.ts). Make room on the shelf for the new tile.
 4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate (`forFun`) in front of all competitive scoring.
 5. A motorbike that is to win medals goes to the end of `MOTORBIKES`. Then `bun tools/medals.ts --bikes` works out the times for its own medals; say there under `HORN` how much its trick is worth.
-6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board. Add `--out shots/shed --card` for pictures on a graphics card.
+6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board or `--onesies` to try all fourteen readers in the garage and change again on the road. `tools/two.ts` with `--cars piggyback,piggyback --mates gran,hamish` puts two boards at the table of two and checks that each player sees the other's onesie. Add `--out shots/shed --card` for pictures on a graphics card.
 
 ## The motorcycles
 
@@ -103,7 +117,7 @@ With a co-driver chosen, somebody sits behind on every solo bike, holds on round
 * The scooter carries lunch on the back, so there the co-driver crouches on the footboard, as a dog does, and reads from the leg shield.
 * `PILLION` in [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) says where the hips and soles go. Bumps lift them off a moment late, a wheelie makes them hold on tighter, and in a flying stunt they hang from the rider's boots. In a fall the two go off to different sides.
 * From the rider's own eyes nobody else is drawn.
-* `bun art/range/look.ts conker --mate` shows two.
+* `bun art/range/look.ts conker --pillion` shows two.
 
 For another bike, follow "Adding one" and then:
 

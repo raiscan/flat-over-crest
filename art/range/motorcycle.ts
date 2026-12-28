@@ -170,7 +170,7 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
   proxy.write(dir + 'car_proxy.glb');
   const table = JSON.parse(readFileSync('assets/car/knucklebone/tex/materials.json', 'utf8'));
   table.dash = { base: [1, 1, 1], textures: { color: 'dash_col.webp' }, roughness: .58 };
-  table.rim = { base: make.rim.base, roughness: .28, metallic: .41, clearcoat: .48, ...make.rim };
+  const { base, ...finish } = make.rim; table.rim = { base, roughness: .28, metallic: .41, clearcoat: .48, ...finish };
   table.brass = { base: [.81, .406, .082], metallic: .74, roughness: .32 };
   table.crust = { base: [.83, .331, .064], roughness: .77 };
   table.card = { base: [.82, .62, .33], roughness: .86 }; table.pie = { ...table.dash };

@@ -1,0 +1,61 @@
+The game in a window of its own, with its own line to the graphics card. A trial.
+
+  LINUX: runs. Tried by the maintainer on KDE with Wayland (through XWayland), Radeon 9070 XT, Mesa 26.3, and in Ubuntu 24.04 inside Windows:
+  menus, a road, keys, mouse, whole screen, leaving, and no call refused by any of three drivers. Not tried there yet: a controller.
+
+START
+  bun run native            the finished game over the whole screen (builds it first when something has changed); F11: window and back
+  bun native/run.ts --live  the source from the dev server (bun run dev), for working on it
+  bun native/pack.ts <folder>   one folder with everything in it, for the system it is made on. It needs no bun, no browser and no source
+  --framed --size 1600x900 --screen 1 --free --count      see the head of run.ts
+  The first time it fetches Electron and koffi into native/node_modules. Saved games lie apart from those of the browser.
+
+WHAT IS WHERE
+  run.ts            serves the game, bundles the two parts below into native/out, starts them
+  wish.ts           the flags, for run.ts and for a packed program, which reads them itself; the sizes a window can have
+                    (Options, "Screen": the last choice lies in window.txt beside the saved games; F, F11 and Alt+Enter go back and forth)
+  pack.ts           makes the folder to give away
+  main.ts           the program: window, the page nobody sees, menus from the page, keys and mouse to the page
+  page.ts           runs beside the page before it does and puts `card` there; when a picture is due, and how many may be under way
+  card/calls.ts     functions of the system and the driver, called through koffi
+  card/gl.ts        WebGL2 as src/gfx uses it, handed to the OpenGL driver; lays the menus over the picture
+  card/windows.ts   the sheet on the window, the driver's line to it, lending pictures from one process to the other
+  card/linux.ts     the same for X11
+  card/menus.ts     the painted menus become a texture
+  card/pictures.ts  createImageBitmap that gives the dots away
+  ../src/shared/card.ts   the only file the game knows of all this. In a browser it does what the browser does
+
+WHAT WAS FOUND OUT THE HARD WAY
+- The picture cannot be a pane inside Electron's window: the engine paints over everything in there. It is a sheet that lies on the window and belongs to it.
+- The driver wants to be told the form of the colours by the process that draws, even if another one made the window.
+- A picture lent by the engine must be kept until the card has copied it, or the driver falls over. Then it goes back at once, also while the
+  game draws nothing new: the engine has only a few.
+- Not every driver can take the engine's pictures over. Then the program starts once more by itself and has the menus come through memory;
+  menus-through-memory.txt beside the saved games remembers it.
+- The sheet over the window lets the mouse through (it says so to WM_NCHITTEST, and both belong to one thread), although WindowFromPoint names it.
+- Never let the program wait for something that asks its own window: both stand still, and the window hangs on top of everything.
+- What the game throws away while it is set has to be forgotten by `show` as well. One driver takes a dead name without a word, a strict one refuses it.
+- The driver's checks stay on. They cost nothing that could be measured, and without them one wrong call ends the program.
+- Electron does not start when anything follows a web address on its command line; what it has to know travels in FOC_NATIVE.
+- Files are fetched without telling who asks, or modules are refused.
+- KDE (seen on a hidden desktop): when the window opens under a mouse that lies still, the desktop's own arrow stays in the picture until the mouse
+  has moved by a hair. Our pointer is empty by then, the X server says so itself. Telling the page where the mouse is changes nothing.
+- With the screens asleep Windows gives browsers a clock of 60: measure with the screen on.
+
+A NEW GRAPHICS CALL IN src/gfx
+  test/native/calls.test.ts names it. Put the driver's function into DRIVER (with its shape, see calls.ts) and one line into `gl`, both in card/gl.ts.
+
+LINUX
+- It needs X11 or XWayland (it asks Electron for X11 by itself), EGL, and OpenGL 4.5, which Mesa has.
+- EGL is told that our display is one of X11. Asked without that it guesses, and where EGL_PLATFORM says wayland the program falls over.
+- After every change of size the engine makes itself a new, empty window and puts it on top of ours. So ours is raised before each picture.
+- X11 may tell an older size after a newer one has been asked for: once all is quiet, window and page are compared again (main.ts).
+- The menus stay on the card there, too. The engine lends its pictures as open files (dmabuf), whose numbers mean nothing outside the program. The
+  page fetches itself a copy of each (pidfd_getfd; the program has to allow it, PR_SET_PTRACER) and makes a texture of it (eglCreateImage).
+  It takes Linux 5.6 and a driver with GL_EXT_EGL_image_storage. Without, the menus come through memory by themselves: 450 MB a second at
+  3840x2160, and one picture in a hundred takes 30 to 70 ms.
+- Inside Windows (WSL) it takes GALLIUM_DRIVER=d3d12 to reach the card, and every picture is copied: good for finding mistakes, not for measuring.
+- `--check` names every graphics call that the driver refuses. There should be none.
+
+NOT DONE YET
+  a controller on Linux (on Windows it works), a lost graphics card, two players, roads kept on the disk

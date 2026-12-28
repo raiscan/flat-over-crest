@@ -1,22 +1,28 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, El, open, put } from './page.ts';
-import { SHED, type Settings } from '../../src/contracts.ts';
+import { CO_DRIVERS, SHED, type Settings } from '../../src/contracts.ts';
+import { CO_DRIVER } from '../../src/shared/codrivers.ts';
+import { ONESIE } from '../../src/shared/onesies.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Records } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
 import { frameOf } from '../../src/shared/bikes.ts';
 import { STAGES, TRACKS } from '../../src/stage/index.ts';
+import { TrickSign } from '../../src/ui/shed.ts';
+import type { Ctx } from '../../src/ui/core.ts';
+import type { HudFrame, TwoHost } from '../../src/ui/types.ts';
 import { createUI, type NavInput, type UIHost } from '../../src/ui/index.ts';
 
 beforeAll(() => { open(); put({ requestAnimationFrame: () => 1 }); }); afterAll(close);
 
-function game(saved?: Shed, car: Settings['car'] = 'vesper') {
+function game(saved?: Shed, car: Settings['car'] = 'vesper', two?: TwoHost) {
   const root = new El('div'), nowhere = () => { throw new Error('closed'); }, shed = saved ?? new Shed(nowhere), purse = new Purse(STAGES, () => null, nowhere, undefined, undefined, shed);
   let settings = structuredClone(DEFAULTS); settings.car = car;
-  const host = { stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false }, privateer: { on: false, leave() {} }, rwc: { won: 0 }, rxwc: { won: 0 },
+  const hello: string[] = [];
+  const host = { two, hello(who: string) { hello.push(who); }, stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false, leave() {} }, privateer: { on: false, leave() {} }, rwc: { won: 0, roads: [] }, rxwc: { won: 0, roads: [] },
     getSettings: () => settings, setSettings: (s: Settings) => { settings = s; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, firstGesture() {}, screenChanged() {} } as unknown as UIHost;
   const ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null);
-  return { root, ui, shed, purse, settings: () => settings, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
+  return { root, ui, shed, purse, hello, settings: () => settings, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };
 }
 
 test('all at the end of the row, with keys instead of prices and no set-up to buy', () => {
@@ -39,6 +45,54 @@ test('the whole shed stands in both rows, for rallies and for rallycross, and ea
   press('left', 'left'); expect(settings().taken).toEqual({ rally: 'piggyback', cross: 'sidekick' });
   const again = new Records(() => ({ getItem: (k: string) => k.endsWith('settings') ? JSON.stringify(settings()) : null, setItem() {} }) as unknown as Storage).settings();
   expect(again.taken).toEqual({ rally: 'piggyback', cross: 'sidekick' }); ui.dispose();
+});
+
+test('the garage comes up for the kind of race the machine was taken for, so a look at the other kind spoils neither', () => {
+  const { root, ui, shed, car, settings, press } = game(), taken = { rally: 'runnerbean', cross: 'piggyback' } as const; shed.open('all'); Object.assign(settings(), { car: 'piggyback', taken: { ...taken } });
+  const kind = () => root.querySelectorAll('.foc-row').findLast(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'For')!.querySelector('.txt')!.textContent;
+  ui.go('garage'); expect(kind()).toBe('Rallycross'); press('up', 'right'); expect([kind(), car()]).toEqual(['Rallies', 'runnerbean']); expect(settings().taken).toEqual(taken);
+  press('back'); ui.go('garage'); expect(kind()).toBe('Rallies'); press('right'); /* it still points at that row */ expect([kind(), car()]).toEqual(['Rallycross', 'piggyback']); expect(settings().taken).toEqual(taken); ui.dispose();
+});
+
+test('a car picked at the table of two is for the race there: both memories stay, and the garage shows it in the row it stands in', () => {
+  const table = { view: () => ({ line: 'on', phase: 'lobby', me: null, other: null, won: null, stage: null, addresses: ['here'] }), join() {}, leave() {}, ready() {}, rest() {} } as unknown as TwoHost;
+  const { root, ui, car, settings, press } = game(undefined, 'biscuit', table), taken = { rally: 'fubuki', cross: 'biscuit' } as const; settings().taken = { ...taken };
+  const kind = () => root.querySelectorAll('.foc-row').findLast(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'For')?.querySelector('.txt')!.textContent;
+  ui.go('two'); press('down', 'down', 'ok'); expect([ui.screen, kind()]).toEqual(['garage', undefined]);
+  for (let i = 0; i < 80 && car() !== 'tarn'; i++) press('right'); expect(car()).toBe('tarn'); expect(settings().taken).toEqual(taken);
+  press('back', 'back'); expect(ui.screen).toBe('race'); ui.go('garage'); expect([kind(), car()]).toEqual(['Rallies', 'tarn']); expect(settings().taken).toEqual(taken);
+  press('back'); settings().taken = { rally: 'vesper', cross: 'tarn' }; /* saved like that before */ ui.go('garage'); expect(kind()).toBe('Rallies'); ui.dispose();
+});
+
+test('the unlocked board offers every co-driver and a silent pig, all through the ordinary voice setting', () => {
+  const { root, ui, shed, press, settings, hello } = game();
+  const row = () => root.querySelectorAll('.foc-row').find(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'Co-driver');
+  ui.go('garage'); expect(row()).toBeUndefined();
+  root.querySelectorAll('.foc-mark').at(-1)!.click(); expect(row()).toBeUndefined();
+  press('down', 'ok', 'down'); expect(shed.has('piggyback')).toBe(true);
+  for (const who of CO_DRIVERS) {
+    expect(settings().coDriver).toBe(who); expect(row()!.querySelector('.txt')!.textContent).toBe(CO_DRIVER[who].name + ', ' + ONESIE[who].animal);
+    expect(root.querySelector('.reader .line')!.textContent).toBe(ONESIE[who].line); press('right');
+  }
+  expect(settings().coDriver).toBe('off'); expect(row()!.textContent).toContain('Nobody'); expect(hello).toEqual(CO_DRIVERS.slice(1));
+  press('right', 'left', 'left'); expect(settings().coDriver).toBe('nigel'); expect(hello.at(-1)).toBe('nigel');
+  press('up', 'left'); expect(row()).toBeUndefined(); expect(settings().coDriver).toBe('nigel');
+  ui.dispose();
+});
+
+test('the Fly button follows changes in Options on the road and carries the same face over to touch', () => {
+  const seat = new El('div'), horn = new El('button'), settings = structuredClone(DEFAULTS);
+  const ctx = { settings: () => settings, host: {}, device: 'keyboard' } as Ctx;
+  const sign = new TrickSign(ctx, 'piggyback', seat as unknown as HTMLElement, horn as unknown as HTMLElement);
+  const face = (where: El) => JSON.stringify(where.querySelector('.foc-trick-pic')!.kids.map(e => [...e.attrs]));
+  const first = face(seat), faces = new Set<string>();
+  for (const who of CO_DRIVERS) {
+    settings.coDriver = who; sign.frame({} as HudFrame); faces.add(face(seat));
+  }
+  expect(faces.size).toBe(CO_DRIVERS.length); expect(faces.has('[]')).toBe(false);
+  const last = face(seat); ctx.device = 'touch'; sign.device(); expect(face(horn)).toBe(last);
+  settings.coDriver = 'off'; sign.frame({} as HudFrame); expect(face(horn)).toBe(first);
+  expect(horn.querySelectorAll('.ring').length).toBe(1); sign.remove();
 });
 
 test('one door from Ready, one press beside a deed, a second press to take the car', () => {

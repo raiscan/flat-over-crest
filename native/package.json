@@ -1,0 +1,9 @@
+{
+  "name": "flat-over-crest-native",
+  "private": true,
+  "description": "The program with a window of its own. What it needs from outside is only here, never in the game.",
+  "dependencies": {
+    "electron": "45.8.2",
+    "koffi": "3.5.1"
+  }
+}

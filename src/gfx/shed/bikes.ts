@@ -253,7 +253,7 @@ export function act(id: ShedCar): Act {
       if (fly) rider.hanging(fly);
       if (lunch && state && !fall) rider.kick(state[0] * 2.7);
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1);
-      rider.solve(m); mated = !!m.mate && !m.parked && !m.inside;
+      rider.solve(m); mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
         const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
         // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.

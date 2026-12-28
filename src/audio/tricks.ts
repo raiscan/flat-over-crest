@@ -1,6 +1,7 @@
-import type { AudioFrame, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
+import type { AudioFrame, CoDriverId, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
 import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
+import { Passenger } from './onesies';
 import type { Horn } from './horn';
 import type { AudioLibrary } from './library';
 import { clamp, gain, panAt, steer } from './nodes';
@@ -10,6 +11,7 @@ const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
 const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', billycan: 'brew', conker: 'bonk', mousetrap: 'snap', sidekick: 'push', piggyback: 'fly' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
+const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
 const loose: Record<ShedCar, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
@@ -27,7 +29,9 @@ export class ShedSound {
   private readonly out: GainNode;
   private readonly beds: Bed[] = [];
   private readonly spots: Spot[] = [];
-  private readonly takes = new Map<Noise | 'crowd', number>();
+  private readonly passenger?: Passenger;
+  private readonly takes = new Map<Noise | 'call' | 'crowd', number>();
+  private nextCall = 0;
   private readonly live = new Set<AudioBufferSourceNode>();
   private frame?: AudioFrame;
   private last = -1;
@@ -46,7 +50,10 @@ export class ShedSound {
   private warming?: number;
   private preview?: GainNode;
 
-  constructor(private readonly id: ShedCar, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary, private readonly hills = horn) {
+  constructor(
+    private readonly id: ShedCar, private readonly ctx: BaseAudioContext, private readonly horn: Horn, private readonly library: AudioLibrary,
+    private readonly hills = horn, readonly mate: CoDriverId = 'rory',
+  ) {
     this.pan = ctx.createStereoPanner();
     horn.carry(this.pan);
     this.out = gain(ctx, this.pan);
@@ -55,22 +62,29 @@ export class ShedSound {
       this.loop('track', .32); this.loop('crawl', .32);
       this.loop('squeal'); this.loop('turret');
     } else if (id === 'piggyback') {
+      if (mate !== 'rory') this.passenger = new Passenger(ctx, mate);
       this.loop('tread'); this.loop('scrape'); this.loop('flap');
     } else if (id === 'potato' || id === 'sidekick' || frameOf(id)?.chain) this.loop('chain');
     else if (id === 'royal') this.loop('door');
     if (typeof requestIdleCallback === 'function') {
-      const wanted = loose[id]; let i = 0;
+      const wanted = this.passenger ? dressed : loose[id]; let i = 0;
       const next = () => {
-        sound(ctx, wanted[i % wanted.length], Math.floor(i / wanted.length));
+        this.noise(wanted[i % wanted.length], Math.floor(i / wanted.length));
         this.warming = ++i < 4 * wanted.length ? requestIdleCallback(next) : undefined;
       };
       this.warming = requestIdleCallback(next);
     }
   }
 
+  private noise(name: Noise | 'call', take: number) {
+    if (name === 'call') return this.passenger?.get(name, take);
+    if (this.passenger && (name === 'fly' || name === 'grunt' || name === 'squeak' || name === 'flap')) return this.passenger.get(name, take);
+    return sound(this.ctx, name, take);
+  }
+
   private loop(name: Noise, side = 0) {
     const player = this.ctx.createBufferSource(), volume = this.ctx.createGain();
-    player.buffer = sound(this.ctx, name, 0); player.loop = true;
+    player.buffer = this.noise(name, 0)!; player.loop = true;
     volume.gain.value = 0; player.connect(volume);
     if (side) {
       const pan = this.ctx.createStereoPanner(); pan.pan.value = side; volume.connect(pan).connect(this.out);
@@ -137,6 +151,12 @@ export class ShedSound {
   }
 
   private honk(time: number, kind: HornKind, to?: AudioNode) {
+    if (this.passenger && kind === 'own') {
+      if (!to && time < this.nextCall) return;
+      const voice = this.play('call', time, 1, to);
+      if (!to && voice?.buffer) this.nextCall = time + voice.buffer.duration / this.pitch;
+      return;
+    }
     const cents = kind === 'own' ? squeeze[this.toot++ % 4] : 0;
     this.horn.press(kind === 'own' ? this.id : kind, time, to ?? this.out, cents + (to ? 0 : 1200 * Math.log2(this.pitch)));
   }
@@ -175,10 +195,10 @@ export class ShedSound {
     steer(spot.pan.pan, panAt(at, camera, d), time, .024);
   }
 
-  private play(name: Noise | 'crowd', time: number, amount = 1, to?: AudioNode, at?: Vec3) {
+  private play(name: Noise | 'call' | 'crowd', time: number, amount = 1, to?: AudioNode, at?: Vec3) {
     const ctx = this.ctx, crowd = name === 'crowd';
     const take = this.takes.get(name) ?? 0;
-    const buffer = crowd ? this.library.get('crowd') : sound(ctx, name, take);
+    const buffer = crowd ? this.library.get('crowd') : this.noise(name, take);
     if (!buffer) return;
     this.takes.set(name, (take + 1) % 4);
     const player = ctx.createBufferSource(), volume = ctx.createGain();
@@ -277,7 +297,7 @@ export class ShedSound {
 
   hush(time: number) {
     if (!this.frame) return;
-    this.frame = undefined; this.machine = undefined; this.last = -1; this.held = false;
+    this.frame = undefined; this.machine = undefined; this.last = -1; this.held = false; this.nextCall = 0;
     steer(this.out.gain, 0, time, .009);
     for (const player of this.live) player.stop(time + .048);
     for (const spot of this.spots) steer(spot.volume.gain, 0, time, .009);

@@ -1,7 +1,10 @@
 /**
- * bun tools/check-shed.ts --port 5305 [--out directory] [--card] [--piggyback]
+ * bun tools/check-shed.ts --port 5305 [--out directory] [--card] [--piggyback | --onesies]
  * With tools/dev.ts running on the same port. A fresh profile, no controllers, no sound and, by default, no graphics card.
  */
+import { CO_DRIVERS, type CoDriverId } from '../src/contracts.ts';
+import type { World } from '../src/gfx/world.ts';
+import { mateOf } from '../src/shared/onesies.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +14,7 @@ import { launch, launchBlind, noCard, until } from './browser.ts';
 const args = process.argv.slice(2), value = (name: string) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
 const out = value('--out'), port = Number(value('--port') ?? '5305'), card = args.includes('--card');
 if (out) mkdirSync(out, { recursive: true });
-const board = args.includes('--piggyback'), car = board ? 'piggyback' : 'fishtank', event = board ? 'fly' : 'fire';
+const wardrobe = args.includes('--onesies'), board = wardrobe || args.includes('--piggyback'), car = board ? 'piggyback' : 'fishtank', event = board ? 'fly' : 'fire';
 const browser = await (card ? launch() : launchBlind()), page = await browser.newPage({ viewport: { width: 1600, height: 900 }, hasTouch: true });
 const problems: string[] = []; let picture = 0;
 const shot = async (what: string) => {
@@ -23,6 +26,15 @@ const shot = async (what: string) => {
 const press = (key: string) => page.keyboard.press(key, { delay: 32 });
 const book = () => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).sort().filter(k => !['foc.v1.shed', 'foc.v1.settings'].includes(k)).map(k => [k, localStorage.getItem(k)])));
 const active = '.foc-screen.is-in ', click = (target: string) => page.locator(active + target).click({ timeout: 6000 });
+const reader = async (who: CoDriverId | 'off', backwards = false) => {
+  const t = performance.now();
+  await click('.foc-row:has-text("Co-driver") .chev:' + (backwards ? 'first-child' : 'last-child'));
+  const [said, seen] = await page.evaluate(async () => {
+    const w = window.game!.world as World | null; await w?.carReady(true);
+    return [JSON.parse(localStorage.getItem('foc.v1.settings')!).coDriver, w?.car.model?.mate];
+  });
+  assert.equal(said, who); assert.equal(seen, mateOf(who)); console.log(who, Math.round(performance.now() - t), 'ms including paint');
+};
 page.on('pageerror', e => problems.push(String(e.stack ?? e)));
 page.on('console', m => { if (m.type() === 'error' && !/GPU stall|GroupMarkerNotSet|favicon/.test(m.text())) problems.push(m.text()); });
 try {
@@ -53,6 +65,20 @@ try {
   }
   await press('Enter'); await until(page, () => window.game!.state.screen === 'garage');
   assert.equal(await page.evaluate(() => window.game!.settings({}).car), car);
+  if (wardrobe) {
+    await until(page, () => window.game!.state.garage.shed?.standing);
+    for (const who of CO_DRIVERS) {
+      await reader(who);
+      if (who === 'gran' || who === 'ravi' || who === 'hamish') {
+        await shot(who);
+        await page.setViewportSize({ width: 844, height: 390 }); await shot(who + '-phone');
+        await page.setViewportSize({ width: 3440, height: 1440 }); await shot(who + '-wide');
+        await page.setViewportSize({ width: 1280, height: 720 });
+      }
+    }
+    await reader('off');
+    for (const who of CO_DRIVERS.slice(0, 4)) await reader(who);
+  }
   await shot('paint'); await page.keyboard.type('zoom'); assert(await page.evaluate(() => window.game!.shed.has('puddle')));
   await page.keyboard.type(board ? 'oink' : 'blub'); assert.equal(await page.evaluate(() => window.game!.settings({}).car), car);
   await press('Escape');
@@ -63,10 +89,23 @@ try {
   await until(page, () => window.game!.state.screen === 'ready'); await shot('ready');
   await press('Enter'); await until(page, () => window.game!.state.screen === 'drive');
   await page.evaluate(() => window.game!.skipCountdown());
+  if (wardrobe) {
+    await press('Escape'); await click('.foc-item:has-text("Options")'); await click('.foc-tab:has-text("Driving")');
+    await reader('arthur'); await press('Escape'); await press('Escape');
+    await until(page, () => window.game!.state.screen === 'drive'); await shot('tea');
+    await press('Escape'); await click('.foc-item:has-text("Options")'); await click('.foc-tab:has-text("Driving")');
+    await reader('gran', true); await press('Escape'); await press('Escape');
+    await until(page, () => window.game!.state.screen === 'drive');
+  }
   await until(page, () => window.game!.shed.has('potato'), 24000); await shot('nap');
   assert.equal(await page.locator('.foc-trick b').textContent(), board ? 'Fly' : 'Fire');
   await page.setViewportSize({ width: 844, height: 390 });
   await page.touchscreen.tap(405, 220); await shot('touch');
+  if (wardrobe) {
+    const label = page.locator('.hn.trick b'); await label.waitFor({ state: 'visible', timeout: 3000 });
+    const hint = await label.boundingBox(), brake = await page.locator('.foc-touch .stop').boundingBox();
+    assert(hint && brake && hint.x > 844 / 2 && hint.y + hint.height < brake.y, 'The Fly hint covers the reader or the brake');
+  }
   await page.locator('.hn.trick').tap({ timeout: 3000 });
   await page.waitForFunction(key => window.game!.shed.counts.has(key), event, { timeout: 5000 });
   assert.equal(await page.locator('.foc-trick b').textContent(), ''); await shot('reload');

@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { ALL_CARS, SHED, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
 import { createEngine } from '../../src/audio/engine';
 import type { AudioLibrary } from '../../src/audio/library';
-import type { CarSound } from '../../src/audio/mixer';
+import { RallyAudio, type CarSound } from '../../src/audio/mixer';
+import { costume } from '../../src/audio/onesies';
 import { OtherCar } from '../../src/audio/other';
 import { Horn } from '../../src/audio/horn';
 import { ShedSound } from '../../src/audio/tricks';
@@ -16,7 +17,15 @@ function paper() {
     const node: any = { kind, detune: new Param(), gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => node.to = to, disconnect() {}, start(t: number, offset = 0) { node.started = t; node.offset = offset; }, stop(t: number) { node.stopped = t; }, setPeriodicWave() {} };
     (nodes[kind] ??= []).push(node); return node;
   };
-  const ctx = { currentTime: 0, createBuffer: (_: number, length: number) => ({ getChannelData: () => new Float32Array(length) }), createPeriodicWave: () => ({}), ...Object.fromEntries(['Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])) };
+  const ctx = {
+    currentTime: 0, createPeriodicWave: () => ({}),
+    createBuffer(_: number, length: number, rate: number) {
+      const data = new Float32Array(length);
+      return { duration: length / rate, getChannelData: () => data };
+    },
+    createDynamicsCompressor: () => ({ ...make('Limiter')(), threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() }),
+    ...Object.fromEntries(['WaveShaper', 'Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])),
+  };
   return { ctx: ctx as unknown as BaseAudioContext, nodes };
 }
 
@@ -163,6 +172,66 @@ test('the board trades the scrape of its tail for the flapping of the onesie, ev
   expect(sound.map(g => g.value > 0)).toEqual([false, false, true]);
   car.shed[2] = .39; shed.update(car, frame, 3, 1, 1, 0, false, 'own');
   expect(sound.every(g => g.value === 0)).toBe(true);
+});
+
+test('changing passenger can be heard at once on the same board in the garage', async () => {
+  const { ctx, nodes, library } = await scene();
+  let time = 1;
+  const mixer = new RallyAudio(ctx, library, () => time);
+  mixer.mate = 'gran'; mixer.setCar('piggyback');
+  const tryHorn = () => {
+    const before = nodes.BufferSource.length; mixer.honk('own'); time += .1;
+    return nodes.BufferSource.slice(before).filter(p => !p.loop);
+  };
+  const hen = tryHorn();
+  expect(Bun.hash.crc32(hen[0].buffer.getChannelData(0))).toBe(Bun.hash.crc32(costume('gran', 'call', 0)));
+  mixer.mate = 'gran'; expect(tryHorn()).toHaveLength(0);
+  mixer.mate = 'dai'; const dragon = tryHorn();
+  expect(hen[0].to.to.gain.value).toBe(0);
+  expect(Bun.hash.crc32(dragon[0].buffer.getChannelData(0))).toBe(Bun.hash.crc32(costume('dai', 'call', 0)));
+  expect(nodes.Oscillator).toBeUndefined();
+  mixer.mate = 'rory'; tryHorn(); expect(nodes.Oscillator).toHaveLength(1);
+});
+
+test('the garage only prepares the passenger who stayed and reuses the flight loop on every tap', async () => {
+  const { ctx, library } = await scene();
+  let time = 0, serial = 0, buffers = 0;
+  const mixer = new RallyAudio(ctx, library, () => time), make = ctx.createBuffer.bind(ctx);
+  ctx.createBuffer = (...args) => { buffers++; return make(...args); };
+  const jobs = new Map<number, IdleRequestCallback>(), { requestIdleCallback, cancelIdleCallback } = globalThis;
+  globalThis.requestIdleCallback = job => { jobs.set(++serial, job); return serial; };
+  globalThis.cancelIdleCallback = id => { jobs.delete(id); };
+  try {
+    mixer.mate = 'gran'; mixer.setCar('piggyback');
+    mixer.mate = 'veikko';
+    expect(jobs.size).toBe(1);
+    const before = buffers, count = 4 * 5; // four each for the horn, launch, landing, fall and climb back on
+    for (const [id, job] of jobs) {
+      jobs.delete(id); job({} as IdleDeadline);
+      expect(serial).toBeLessThanOrEqual(count + 1); // the hen had one job, cancelled
+    }
+    expect(buffers - before).toBe(count);
+    for (let i = 0; i < 5; i++) { time += 1; mixer.honk('own'); }
+    expect(buffers - before).toBe(count);
+  } finally {
+    globalThis.requestIdleCallback = requestIdleCallback; globalThis.cancelIdleCallback = cancelIdleCallback;
+  }
+});
+
+test('the other board brings its own passenger and a film supplies the horn only once', async () => {
+  const { other, rival, frame, events, nodes } = await scene();
+  rival.id = 'piggyback'; frame.camera.mode = 'replay';
+  const ride = (time: number) => {
+    const before = nodes.BufferSource.length;
+    for (const what of ['fly', 'grunt', 'fall'] as const) events.push({ type: 'trick', what, size: 1, pos: rival.car.pos });
+    other.update(rival, frame, time); events.length = 0;
+    return nodes.BufferSource.slice(before).filter(p => !p.loop).map(p => Bun.hash.crc32(p.buffer.getChannelData(0)));
+  };
+  const expected = (mate: 'declan' | 'veikko') => (['call', 'fly', 'grunt', 'squeak'] as const).map(what => Bun.hash.crc32(costume(mate, what, 0)));
+  rival.mate = 'declan'; rival.horn = true; expect(ride(1)).toEqual(expected('declan'));
+  rival.mate = 'veikko'; rival.horn = false; expect(ride(3)).toEqual(expected('veikko'));
+  expect(nodes.Oscillator).toBeUndefined();
+  rival.mate = undefined; expect(ride(5)).toHaveLength(3); expect(nodes.Oscillator).toHaveLength(1);
 });
 
 test('the garage uses the same trick as the road even with the world asleep', async () => {

@@ -1,5 +1,6 @@
 import type { Ground, PlaceId, Quality, RivalFrame, SceneFrame, Settings, StageData, StageSpec, Thud, WorldView } from '../contracts.ts';
 import { CAR_SPEC, GARAGE, liveryOf } from '../contracts.ts';
+import { mateOf } from '../shared/onesies.ts';
 import { createAnimals, type Animals } from './animals/index.ts';
 import { Car } from './car.ts';
 import { CarModel, paintPrograms } from './carmodel.ts';
@@ -14,6 +15,7 @@ import { Backlog, Pace, firstScale, remember, remembered } from './pace.ts';
 import { LooseThings } from './loosedraw.ts';
 import { createProps, type Props } from './props/index.ts';
 import { crowdWardrobe } from './props/layout.ts';
+import { shownOn } from '../shared/card.ts';
 import { expect, fetchAhead, forget, listing, Overtaken, overtake, plenty, room } from '../shared/files.ts';
 import { kindsOf } from '../stage/species.ts';
 import { groundFiles } from './ground.ts';
@@ -54,7 +56,7 @@ export class World implements WorldView {
     this.r.dustBehind = rear => this.fx.dust.behind(rear); this.r.glass = this.fx.lens; this.r.marks = this.fx.tracks; this.fx.tracks.asDecal = false;
   }
 
-  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted); while (this.car.model?.id !== this.wanted); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
+  async prepare(progress: (done: number, label: string) => void) { progress(0.1, 'Rolling out the car'); do await this.car.choose(this.wanted, this.reader); while (this.car.model?.id !== this.wanted || this.car.model.mate !== this.reader); /* somebody may have chosen another one meanwhile */ await this.r.g.finishPrograms(d => progress(0.5 + d * 0.5, 'Switching on the lights'), this.hall.programs); this.hall.open(); progress(1, 'Ready'); }
   /** counts changes of mind */ private turn = 0;
   expect(spec: StageSpec | null, instead: boolean) {
     if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; const turn = this.turn;
@@ -102,9 +104,11 @@ export class World implements WorldView {
   get standing() { return this.car.model?.id ?? null; }
   private inside = false;
   /** the car on the road, when it is another than the one chosen for the next start; null = the chosen one */
-  drive(id: Settings['car'] | null) { this.driven = id; if (this.settings) this.apply(this.settings); }
-  private driven: Settings['car'] | null = null;
+  drive(id: Settings['car'] | null, shelf = false) { this.driven = id; this.shelf = shelf; if (this.settings) this.apply(this.settings); }
+  private driven: Settings['car'] | null = null; private shelf = false;
   private wanted: Settings['car'] = 'vesper';
+  /** The helmet under the sheet must not suddenly grow antlers. */
+  private get reader() { return this.wanted === 'piggyback' ? mateOf(this.shelf ? undefined : this.settings?.coDriver) : undefined; }
   async load(stage: StageData, ground: Ground, progress: (done: number, label: string) => void) {
     if (stage.once) stage = { ...stage, road: stage.once }; // however often it is driven, a circuit is built once
     const turn = this.turn, r = this.r, wanted = () => { if (turn !== this.turn) throw new Overtaken(stage.spec.id); };
@@ -122,7 +126,7 @@ export class World implements WorldView {
   private rich = RICHNESS.high; private pace: Pace | null = null; private backlog: Backlog | null = null; private paceId = ''; private settings: Settings | null = null;
   apply(settings: Settings) {
     const r = this.r, rich = this.rich = RICHNESS[settings.quality] ?? RICHNESS.high; this.settings = settings; r.motionBlur = settings.motionBlur; r.grain = settings.grain; r.rayTracing = settings.rayTracing && rich.trace; r.reflScale = rich.mirror; this.cover.reach = rich.cover; if (r.flora) r.flora.reach = rich.flora;
-    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal, this.wanted); if (this.car.model) this.car.choose(this.wanted).catch(e => console.warn('This car could not be loaded', e));
+    this.resize(this.width, this.height); this.wanted = this.driven ?? settings.car; this.car.look(id => liveryOf(settings, id), settings.metal, this.wanted, mateOf(settings.coDriver)); if (this.car.model) this.car.choose(this.wanted, this.reader).catch(e => console.warn('This car could not be loaded', e));
   }
   /** a sharpness chosen by hand stays; 0 means we find it ourselves */
   private choose() {
@@ -135,7 +139,7 @@ export class World implements WorldView {
   /** the other player's car, and on a circuit the whole field; made when they are first wanted */ private guests: Guest[];
   /** what every car has to know about the stage */ private stands: ((c: Car) => void) | null = null;
   /** the one next to the camera: the ground can only darken under one of them */ private get close(): Guest { return this.visible && !this.company ? this.van! : this.guests[this.nearest]!; } private nearest = 0;
-  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
+  rival(look: Pick<RivalFrame, 'id' | 'livery' | 'metal' | 'mate'> | null) { for (const g of this.guests.slice(1)) void g.load(null); return this.guests[0]!.load(look); }
   async rivals(looks: readonly Pick<RivalFrame, 'id' | 'livery' | 'metal'>[]) {
     while (this.guests.length < looks.length) { const g = new Guest(this.r, this.car); g.attach(); this.stands?.(g.car); this.guests.push(g); }
     for (const [i, g] of this.guests.entries()) await g.load(looks[i] ?? null).catch(e => console.warn('One of the field stays at home', e));
@@ -168,6 +172,6 @@ export class World implements WorldView {
     if (scene.dt > 0) this.stats.fps += (1 / scene.dt - this.stats.fps) * 0.05;
   }
   /** the browser empties the canvas after showing it, so the picture is drawn once more before it is kept */
-  snapshot(): Promise<Blob | null> { if (this.last) { const again = { ...this.last, dt: 0, events: [] }; if (this.inside) this.garage(again); else this.frame(again); } return new Promise(done => this.canvas.toBlob(done, 'image/png')); }
+  snapshot(): Promise<Blob | null> { if (this.last) { const again = { ...this.last, dt: 0, events: [] }; if (this.inside) this.garage(again); else this.frame(again); } return new Promise(done => shownOn(this.canvas).toBlob(done, 'image/png')); }
   private last: SceneFrame | null = null;
 }

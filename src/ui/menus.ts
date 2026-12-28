@@ -8,7 +8,8 @@ import { css } from './css.ts';
 import { PurseTag } from './cups.ts';
 import { add, clear, h, s, svg, toggle, type Child } from './dom.ts';
 import { CUP_NAME, HELP_LINE, HELP_NAME, PLACE_NAME, coins, difficultyWord, distance, helpStep } from './format.ts';
-import { canFill, isFull, toggleFull } from './fullscreen.ts';
+import { room } from '../shared/card.ts';
+import { canFill, isFull, shares, toggleFull } from './fullscreen.ts';
 import { shield, type Series } from './shields.ts';
 import { TONE, coin, icon, logotype, medalDisc, noteSign, noteWords, trophy } from './glyphs.ts';
 import { FACES, SATNAV } from './hud/scales.ts';
@@ -17,6 +18,7 @@ import { RouteMap } from './route.ts';
 import { deed, shedDoor, showDoor, trickPic } from './shed.ts';
 import { forFun, inShed, motorbike, stickers, TRICK } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
+import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
 import { PRICE, WON, cupOf } from '../shared/prizes.ts';
 import { pounds } from './privateer/kit.ts';
@@ -337,6 +339,12 @@ const onOff = (b: boolean) => (b ? 'On' : 'Off');
 const pct = (v: number) => Math.round(v * 100) + '%';
 const stepUnit = (v: number, dir: number) => Math.min(1, Math.max(0, Math.round((v + dir * 0.1) * 10) / 10));
 
+function changeReader(ctx: Ctx, d: -1 | 1) {
+  ctx.change(x => { x.coDriver = cycle([...coDrivers(), 'off'] as const, x.coDriver, d); });
+  const who = ctx.settings().coDriver;
+  if (who !== 'off') ctx.host.hello?.(who);
+}
+
 export class OptionsScreen implements Screen {
   readonly el: HTMLElement;
   private tabs: { name: string; form: Form }[];
@@ -356,9 +364,11 @@ export class OptionsScreen implements Screen {
     });
     const picture: FormRow[] = [
       { label: 'Quality', help: 'How rich the picture is. Lower it if the game feels jerky. Low also suits small graphics cards, from the next start on.', value: () => S().quality, step: d => set(x => { x.quality = cycle(QUALITIES, x.quality, d); }) },
-      { label: 'Sharpness', help: 'How many dots are drawn. Automatic keeps the game smooth for you.', value: () => (S().renderScale === 0 ? 'Automatic' : pct(S().renderScale)),
-        step: d => set(x => { const list = [0, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]; x.renderScale = cycle(list, list.reduce((a, b) => (Math.abs(b - x.renderScale) < Math.abs(a - x.renderScale) ? b : a)), d); }) },
+      { label: 'Screen', help: 'The whole screen, or a window of this size. F goes back and forth.', hidden: () => !room(), value: () => { const now = room()?.now() ?? 'full'; return now === 'full' ? 'Whole screen' : `Window ${now.replace('x', ' x ')}`; },
+        step: d => { const r = room()!, now = r.now(); r.set(r.choices.includes(now) ? cycle(r.choices, now, d) : r.choices[d > 0 ? 0 : r.choices.length - 1]!); this.tabs[0].form.update(); } },
       { label: 'Full screen', help: 'F does the same at any time.', hidden: () => !canFill(), value: () => onOff(isFull()), step: () => { void toggleFull().then(ok => { if (!ok) ctx.toast('Press F on the keyboard for full screen'); this.tabs[0].form.update(); }); } },
+      { label: 'Resolution', help: 'How many dots the game draws. Fewer are quicker, and the picture still fills the screen. Automatic keeps the game smooth for you.', value: () => { const s = S().renderScale; return s ? `${Math.round(innerWidth * devicePixelRatio * s)} x ${Math.round(innerHeight * devicePixelRatio * s)}` : 'Automatic'; },
+        step: d => set(x => { const list = [0, ...shares(innerHeight * devicePixelRatio)]; x.renderScale = cycle(list, list.reduce((a, b) => (Math.abs(b - x.renderScale) < Math.abs(a - x.renderScale) ? b : a)), d); }) },
       { label: 'Ray tracing', help: 'Truer reflections and shadows. Needs a strong graphics card.', value: () => onOff(S().rayTracing), step: () => set(x => { x.rayTracing = !x.rayTracing; }) },
       { label: 'Motion blur', help: 'The world smears a little at speed, as it does on film.', value: () => pct(S().motionBlur), meter: () => S().motionBlur, step: d => set(x => { x.motionBlur = stepUnit(x.motionBlur, d); }) },
       { label: 'Camera shake', help: 'How much the camera is knocked about by bumps and landings.', value: () => pct(S().cameraShake), meter: () => S().cameraShake, step: d => set(x => { x.cameraShake = stepUnit(x.cameraShake, d); }) },
@@ -372,7 +382,7 @@ export class OptionsScreen implements Screen {
     const partner: FormRow = {
       label: 'Co-driver', value: () => { const who = S().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name; },
       get help() { const who = S().coDriver; return who === 'off' ? 'Nobody calls the corners. The signs stay on the screen.' : CO_DRIVER[who].line; },
-      step: d => { set(x => { x.coDriver = cycle([...coDrivers(), 'off'] as const, x.coDriver, d); }); const who = S().coDriver; if (who !== 'off') ctx.host.hello?.(who); this.tabs[1].form.focus(3, false); },
+      step: d => { changeReader(ctx, d); this.tabs[1].form.focus(3, false); },
     };
     const driving: FormRow[] = [
       drivingHelp, kinds,
@@ -587,7 +597,7 @@ export class GarageScreen implements Screen {
   private mine(id = this.ctx.settings().car): boolean { return this.ctx.host.purse.has(`car:${id}`); }
   private take(id: CarId): void {
     const { ctx } = this; if (id === ctx.settings().car) return;
-    const mine = this.mine(id); ctx.change(x => { x.car = id; if (mine) x.taken[this.kind] = id; });
+    const kept = this.mine(id) && ctx.bound() !== 'any'; ctx.change(x => { x.car = id; if (kept) x.taken[this.kind] = id; }); // at the table of two it is for the next race there, and neither memory is touched
     if (CAR_SPEC[id].paint !== 'colours') ctx.host.sound('medal'); // the golden ones arrive with a little fanfare
     if (this.mine()) this.last = id;
     this.doors(!!CAR_SPEC[id].doors); this.showCar();
@@ -626,6 +636,9 @@ export class GarageScreen implements Screen {
       { label: 'Car', help: 'Take the one you like best.',
         marks: { cls: cars.map(id => (this.mine(id) ? CAR_SPEC[id].paint === 'colours' ? 'dot' : 'star gold' : 'lock') + (inShed(id) ? ' shed' : '')), current: () => cars.indexOf(ctx.settings().car), pick: i => this.take(cars[i]!) },
         step: d => this.take(cycle(cars, ctx.settings().car, d)) },
+      { label: 'Co-driver', hidden: () => ctx.settings().car !== 'piggyback' || locked(), help: 'The same person calls the corners in your other cars.',
+        value: () => { const who = ctx.settings().coDriver; return who === 'off' ? 'Nobody' : CO_DRIVER[who].name + ', ' + ONESIE[who].animal; },
+        step: d => { changeReader(ctx, d); this.dress(); } },
       { label: 'Cheat', hidden: () => !shed() || !locked(), help: 'Go on. Nobody is looking.', act: () => this.cheat(ctx.settings().car as ShedCar) },
       { label: 'Buy this car', hidden: () => shed() || !locked(), help: 'Or win it. Every cup brings a new car.', value: () => coins(PRICE.get(`car:${ctx.settings().car}`) ?? 0), act: () => this.pay() },
       { label: 'Set up the car', hidden: () => shed() || locked(), help: 'Tyres, springs and gears. A thumbs-up shows what the next stage likes.', value: () => fitWords(own(ctx.settings()).fit), act: () => ctx.open('setup', true) },
@@ -641,19 +654,28 @@ export class GarageScreen implements Screen {
           pick: c => ctx.change(x => { x.metal = Math.max(0, METALS.indexOf(c)) as 0 | 1 | 2; }) } },
       { label: 'Paint', gap: true, hidden: not('gold'), help: 'Gold all over. There is nothing to paint on this one.', value: () => 'Solid gold' },
       { label: 'Doors', hidden: () => !spec().doors, help: 'Up, of course. They close before you drive.', value: () => (this.open ? 'Up' : 'Down'), step: () => this.doors(!this.open) },
-      { label: 'Start number', gap: true, hidden: locked, help: 'Painted on the doors and the roof.', value: () => String(L().number),
+      { label: 'Start number', gap: true, hidden: locked, get help() { return ctx.settings().car === 'piggyback' ? 'On the co-driver’s back.' : 'Painted on the doors and the roof.'; }, value: () => String(L().number),
         step: d => ctx.change(x => { x.number = ((x.number - 1 + d + 99) % 99) + 1; }) },
     ]);
     clear(this.col); add(this.col, [h('div', 'foc-h2 title rise', 'Garage'), this.form.el, this.form.note]); this.form.focus(at, false);
   }
+  private face = h('span', 'badge');
+  private line = h('p', 'line');
+  private dress() {
+    const who = this.ctx.settings().coDriver;
+    this.face.replaceChildren(trickPic('piggyback', who));
+    this.line.textContent = who === 'off' ? 'A very quiet pig.' : ONESIE[who].line;
+  }
   /** the name plate beside the car: maker, name and the one line from the contract. The golden cars get gold lettering and a star; under a car still to be won stands how */
   private showCar(): void {
-    const id = this.ctx.settings().car, mine = this.mine(); toggle(this.el, 'full', mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
+    const id = this.ctx.settings().car, mine = this.mine(), board = mine && id === 'piggyback';
+    if (board) this.dress();
+    toggle(this.el, 'full', board || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
-    const el = h('div', 'show rise' + (gold ? ' gold' : inShed(id) ? ' fun' : ''),
-      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), h('div', 'rule'), h('p', 'line', sp.line),
+    const el = h('div', 'show rise' + (gold ? ' gold' : board ? ' fun reader' : inShed(id) ? ' fun' : ''),
+      h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', sp.line),
       won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, motorbike(id) ? 'bike' : 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
@@ -662,7 +684,7 @@ export class GarageScreen implements Screen {
   }
   private doors(open: boolean): void { this.open = open; this.ctx.host.doors?.(open); }
   refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'left', label: 'Change' }, { nav: 'ok', label: 'Rev it!', hold: { key: 'R', button: 'go', press: on => this.ctx.host.rev?.(on) } }, { nav: 'tabR', label: 'Horn' }, { nav: 'back', label: 'Done' }]); }
-  enter(): void { const { car } = this.ctx.settings(); const bound = this.ctx.bound(); this.kind = bound && bound !== 'any' ? bound : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
+  enter(): void { const { car, taken } = this.ctx.settings(), bound = this.ctx.bound(), was = (kind: RaceKind) => taken[kind] === car && this.ctx.cars(kind).includes(car); this.kind = bound && bound !== 'any' ? bound : /* what it was taken for last, if it may go there; when that says nothing, or both, what it was made for */ was('cross') !== was('rally') ? was('cross') ? 'cross' : 'rally' : CAR_SPEC[car].cross ? 'cross' : 'rally'; if (this.mine()) this.last = car; this.doors(!!CAR_SPEC[this.ctx.settings().car]?.doors); this.purse.update(); this.fill(); this.showCar(); }
   leave(): void { if (!this.mine()) this.ctx.change(x => { x.car = this.last; }); }
   /** in the row of dots nothing is written: the car is what it is about */
   says(): string[] { const { car } = this.ctx.settings(), where = this.where(car); return this.form.index !== CAR ? pointed(this.el) : ['Car', CAR_SPEC[car].name, ...!this.mine() && where ? [`Win the ${where}!`] : []]; }

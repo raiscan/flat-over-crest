@@ -104,6 +104,7 @@ export class RallyAudio {
   private readonly crowdPan: StereoPannerNode;
   private readonly horn: Horn;
   private shed?: ShedSound;
+  private passenger: CoDriverId = 'rory';
   private readonly voiceGroups = new Set<GainNode>();
   private readonly common = new Map<string, Loop>();
   private readonly placeBeds = new Map<PlaceId, Loop>();
@@ -227,14 +228,26 @@ export class RallyAudio {
     await this.engine!.ready();
   }
 
+  /** The same board can change its passenger in the garage or during a pause. */
+  get mate() { return this.passenger; }
+  set mate(id: CoDriverId) {
+    if (id === this.passenger) return;
+    this.passenger = id;
+    if (this.carId === 'piggyback') this.changeShed(this.carId);
+  }
+
+  private changeShed(car: CarId) {
+    this.nextHonk = 0;
+    this.shed?.retire(this.now());
+    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library, this.horn, this.mate) : undefined;
+  }
+
   /** the engine that is heard */
   private get voice(): EngineId { return voiceOf(this.carId, this.own); }
   setCar(car: CarId, real = false, own: OwnEngine | null = null): void {
     const was = this.voice; this.real = real; this.own = own;
     if (car === this.carId) { if (this.voice !== was) this.engine?.setCar(this.voice, this.now()); return; }
-    if (this.shed || inShed(car)) this.nextHonk = 0;
-    this.shed?.retire(this.now());
-    this.shed = inShed(car) ? new ShedSound(car, this.ctx, this.horn, this.library) : undefined;
+    if (this.shed || inShed(car)) this.changeShed(car);
     this.carId = car;
     this.acoustics = carSound[car];
     this.cueFlags = 0;
@@ -299,7 +312,7 @@ export class RallyAudio {
     else this.horn.release(time);
     const speed = Math.abs(car.speed);
     this.engineInput.note = this.own?.note ?? 0;
-    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric);
+    readEngine(car, this.own?.limit ?? limitOf(this.carId, this.real), this.own ? false : !!this.acoustics.free, doppler, this.engineInput, CAR_SPEC[this.carId].electric); if (frame.easing) this.engineInput.throttle = Math.max(this.engineInput.throttle, frame.easing);
     this.engine?.update(this.engineInput, time);
     const acoustics = this.acoustics;
     this.automate(this.tail.gain, near * acoustics.tail * (cockpit ? acoustics.cabinTail : mode === 'bonnet' ? 0.75 : 0.9), time);

@@ -165,7 +165,7 @@ test('each outfit fits its share of the model at all three distances', () => {
 });
 
 for (const id of SHED) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
-  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false, mate: true };
+  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false, pillion: true };
   car.shed = [1, 0, 0, 0]; car.speed = 18; car.wheels[0].steer = car.wheels[1].steer = .19; car.handwheel = .8;
   let heads: string[] = [];
   for (const lod of ['', '_lod1', '_lod2']) {
@@ -219,7 +219,7 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bar
 });
 
 for (const id of Object.keys(FRAME) as Bike[]) test(id + ' takes the co-driver along, and nobody sits in the way', () => {
-  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked: false, inside: false, mate: true };
+  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked: false, inside: false, pillion: true };
   const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0]), helmets = () => gap(get('crew_rider_head')!.at, get('crew_mate_head')!.at), front = id === 'margherita';
   car.shed = [1, 0, 0, 0]; car.speed = 14; act.update(m);
   // both hands on the coat in front, or on the leg shield; the page is there to be read
@@ -233,5 +233,5 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' takes the co-driver a
   car.airTime = 0; car.quat = [0, 0, Math.sin(.6), Math.cos(.6)]; car.shed = [1, .4, 0, 0]; act.update(m); const a = rotate(car.quat, get('crew_rider_chest')!.at), b = rotate(car.quat, get('crew_mate_chest')!.at); expect(a[0] * b[0]).toBeLessThan(0);
   car.quat = [0, 0, 0, 1]; car.shed = [1, 1, 0, 0]; for (let i = 0; i < 60; i++) act.update(m); expect(Math.abs(get('crew_mate_chest')!.at[0])).toBeLessThan(.05);
   // not from the saddle, not in the garage, and not when nobody was asked
-  for (const no of [{ inside: true }, { parked: true }, { mate: false }]) { act.update({ ...m, ...no }); expect([get('notes'), get('crew_mate_head'), get('crew_mate_sleeve_L')]).toEqual([null, null, null]); }
+  for (const no of [{ inside: true }, { parked: true }, { pillion: false }]) { act.update({ ...m, ...no }); expect([get('notes'), get('crew_mate_head'), get('crew_mate_sleeve_L')]).toEqual([null, null, null]); }
 });

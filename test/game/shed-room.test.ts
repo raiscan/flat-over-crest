@@ -15,6 +15,21 @@ test('the whole machine clears the words, the edge of the picture and the walls 
   room.shed();
 });
 
+test('step back for the standing co-driver in the garage, then return to the helmet on the shelf', () => {
+  for (const aspect of [3 / 4, 4 / 3, 16 / 9, 844 / 390, 32 / 9]) {
+    room.shed('piggyback', false, true);
+    expect(frame(aspect).shed?.standing).toBe(true);
+    for (let i = 0; i < 900; i++) {
+      frame(aspect);
+      const [l, t, r, b] = room.box(aspect);
+      if (l < .45 || t < .32 || r > .91 || b > .89) throw Error('The notes or the antlers meet the menu at ' + [aspect, i, l, t, r, b]);
+    }
+    room.shed('piggyback');
+    expect(frame(aspect).shed?.standing).toBe(false); expect(room.box(aspect)[1]).toBeGreaterThan(.4);
+  }
+  room.shed();
+});
+
 test('the sheet waits for the right delivery, can come off again and can be skipped', () => {
   room.reveal('royal'); const late = frame().shed!;
   room.reveal('potato'); late.shown();
