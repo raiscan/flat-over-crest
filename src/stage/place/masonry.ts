@@ -15,7 +15,9 @@ export const STUFFS: readonly Stuff[] = ['plaster', 'stone', 'mud', 'slate', 'ti
 export type Windows = 'none' | 'tall' | 'small' | 'round' | 'doors';
 export const WINDOWS: readonly Windows[] = ['none', 'tall', 'small', 'round', 'doors'];
 
-export interface Piece { shape?: Shape; stuff: Stuff; /** 0..1: how light or which colour, as the stuff has it */ tone?: number; windows?: Windows; /** metres above the ground there, or with `level` above the zero of the map */ up?: number; level?: boolean; /** the car cannot go through; without it everything lower than half a metre or higher than five is only looked at */ solid?: boolean }
+export interface Piece { shape?: Shape; stuff: Stuff; /** 0..1: how light or which colour, as the stuff has it */ tone?: number; windows?: Windows; /** metres above the ground there, or with `level` above the zero of the map */ up?: number; level?: boolean; /** the car cannot go through; without it everything lower than half a metre or higher than five is only looked at */ solid?: boolean; /** nobody sees it: something finer stands there to be looked at */ unseen?: boolean }
+/** numbers of one place along a bank of snow ('snowbank'): x, z, where its back is (a direction, x and z), and how high lie its foot, its top and the ground behind it */
+export const BANK = 7;
 /** numbers of one piece in the prop: shape, stuff, windows, tone, x, y, z, yaw, wide, high, long */
 export const PIECE = 11;
 
@@ -29,7 +31,7 @@ export class Mason {
   /** one piece; what comes back is the height of its foot */
   put(x: number, n: number, yaw: number, wide: number, high: number, long: number, p: Piece): number {
     const { ground, out, zones } = this.k, z = -n, y = p.level ? p.up ?? 0 : ground.height(x, z) + (p.up ?? 0), key = `${Math.floor(x / 150)},${Math.floor(n / 150)}`, list = this.chunks.get(key) ?? []; this.chunks.set(key, list);
-    list.push(SHAPES.indexOf(p.shape ?? 'box'), STUFFS.indexOf(p.stuff), WINDOWS.indexOf(p.windows ?? 'none'), p.tone ?? 0.5, x, y, z, yaw, wide, high, long);
+    if (!p.unseen) list.push(SHAPES.indexOf(p.shape ?? 'box'), STUFFS.indexOf(p.stuff), WINDOWS.indexOf(p.windows ?? 'none'), p.tone ?? 0.5, x, y, z, yaw, wide, high, long);
     const base = y - ground.height(x, z), solid = p.solid ?? (base < 1.2 && high + base > 0.6); if (!solid) return y;
     const c = dcos(yaw), s = dsin(yaw), at = (a: number, b: number): [number, number] => [x + c * a - s * b, z - s * a - c * b], top = y + high; // a to the right, b forwards
     if (p.shape === 'round' || p.shape === 'cone' || p.shape === 'dome') out.circle(x, z, wide / 2, top, Hit.Building);
@@ -48,6 +50,6 @@ export class Mason {
   }
   /** hands everything on */
   done(): void {
-    const { props, rng } = this.k; for (const path of this.chunks.values()) { const x = path[4]!, y = path[5]!, z = path[6]!; for (let i = 0; i < path.length; i += PIECE) { path[i + 4]! -= x; path[i + 5]! -= y; path[i + 6]! -= z; } props.push({ type: 'blocks', x, y, z, yaw: 0, s: 0, d: 0, path, seed: rng.int(0, 65535) } satisfies PropPlacement); } this.chunks.clear();
+    const { props, rng } = this.k; for (const path of this.chunks.values()) { if (!path.length) continue; const x = path[4]!, y = path[5]!, z = path[6]!; for (let i = 0; i < path.length; i += PIECE) { path[i + 4]! -= x; path[i + 5]! -= y; path[i + 6]! -= z; } props.push({ type: 'blocks', x, y, z, yaw: 0, s: 0, d: 0, path, seed: rng.int(0, 65535) } satisfies PropPlacement); } this.chunks.clear();
   }
 }

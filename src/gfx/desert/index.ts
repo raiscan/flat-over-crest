@@ -6,7 +6,7 @@ import { LAMP, Lanterns } from '../lanterns.ts';
 import { Glints } from './glints.ts';
 import { Masonry } from './masonry.ts';
 import { Movers, times, type Piece, type Turn } from '../outback/movers.ts';
-import { cragPart, driverPart, lorryPart, shipPart, teaPart, towersPart, VAN_WHEELS, vanPart, vanWheelPart } from '../outback/wrecks.ts';
+import { archPart, cragPart, driverPart, lorryPart, shipPart, teaPart, VAN_WHEELS, vanPart, vanWheelPart } from '../outback/wrecks.ts';
 import type { Extra } from '../place/index.ts';
 import type { AirLook } from '../places.ts';
 import type { Renderer } from '../renderer.ts';
@@ -21,7 +21,7 @@ interface Van { body: Piece; wheels: Piece[]; spin: number }
 
 /**
  * What only the desert of Dust Run has: wrecks, a huge van that comes past or lies on its side, a wall of sand, posts with lamps, and air that grows thick and thin along the way.
- * Everything is told by the things the generator put down: 'lorry', 'ship', 'towers', 'crag' (n = how high), 'tipped' (the van on its side), 'passer' (it comes past from here on), 'wall' (n = how high, path = [half its length, how far its
+ * Everything is told by the things the generator put down: 'lorry', 'ship', 'rockarch', 'crag' (n = how high), 'tipped' (the van on its side), 'passer' (it comes past from here on), 'wall' (n = how high, path = [half its length, how far its
  * ends lie back, and how much farther away it is at the start than at the finish]), 'lamppost', and 'murk' (path = metres along the track and how thick the air is there, one after the other).
  */
 export class Desert implements Extra {
@@ -32,7 +32,7 @@ export class Desert implements Extra {
 
   async load(stage: StageData, ground: Ground) {
     this.unload(); const m = this.movers, all = (type: string) => stage.props.filter(p => p.type === type); this.ground = ground;
-    for (const [type, part, r] of [['lorry', lorryPart, 4.6], ['ship', shipPart, 12], ['towers', towersPart, 130]] as const) { const list = all(type); if (!list.length) continue; const mesh = m.mesh(part()); for (const p of list) m.add(mesh, r, p.x, p.y, p.z, 1, 2600).q = about(1, p.yaw + (type === 'towers' ? Math.PI : 0)); }
+    for (const [type, part, r] of [['lorry', lorryPart, 4.6], ['ship', shipPart, 12], ['rockarch', archPart, 40]] as const) { const list = all(type); if (!list.length) continue; const mesh = m.mesh(part()); for (const p of list) m.add(mesh, r, p.x, p.y, p.z, 1, 2600).q = about(1, p.yaw); }
     const crags = all('crag'); if (crags.length) { const mesh = m.mesh(cragPart()); for (const p of crags) m.add(mesh, 1.1, p.x, p.y - 0.17 * p.n!, p.z, p.n!, 9000).q = about(1, p.yaw); }
     const van = (): Van => { const body = m.mesh(vanPart()), wheel = m.mesh(vanWheelPart()); return { body: m.add(body, 5.6, 0, 0, 0, 0, 2600), wheels: VAN_WHEELS.map(() => m.add(wheel, 1, 0, 0, 0, 0, 900)), spin: 0 }; };
     if (all('passer').length) this.van = van();

@@ -7,6 +7,8 @@ import { sp } from '../kinds.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
 import { RUN_UP } from '../route.ts';
+import { gate, skyline } from './links.ts';
+import { Mason } from './masonry.ts';
 import { across, aslant, bent, country, drift, one, setter, trail } from './open.ts';
 
 /**
@@ -58,7 +60,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   for (const [off, n, many] of STONES) heap(ROCKS, at(off, n), n, many, 8);
   lies('tipped', at(TIPPED[0], TIPPED[1]), TIPPED[1], TIPPED[2], 2.2, 2.0, 3.2, { s: way().s(TIPPED[1]), d: TIPPED[0] }); k.out.circle(at(TIPPED[0], TIPPED[1]), -TIPPED[1], 2.6, k.ground.height(at(TIPPED[0], TIPPED[1]), -TIPPED[1]) + 3.2, Hit.Building);
   posts(45, 'lamppost'); for (let i = k.props.length - 1; i >= 0; i--) if (k.props[i]!.type === 'lamppost' && k.props[i]!.s < 130) k.props.splice(i, 1); /* there the wreck is what one looks at */ const rough = k.carver.plan.branches.find(b => b.to !== undefined); if (rough) for (const p of k.props) if (p.type === 'lamppost' && Math.abs(p.d) < 9 && p.s >= rough.s && Math.abs(beside(p.x, -p.z)) > 12) p.n = 1; // orange
-  put('wall', 0, 520, Math.PI, { path: [3600, -1500], n: 520 }); put('towers', 40, 5330, 0); put('murk', 0, 0, 0, { path: AIR.flatMap(([n, thick]) => [way().s(n), thick]) });
+  put('wall', 0, 520, Math.PI, { path: [3600, -1500], n: 520 }); { const m = new Mason(k), spot = { x: 0, n: 5210, yaw: 0, up: k.ground.height(0, -5210) - 0.5 }; gate(m, spot, 170); skyline(m, spot); m.done(); } put('murk', 0, 0, 0, { path: AIR.flatMap(([n, thick]) => [way().s(n), thick]) });
 }
 
 export const storm: Later = {
