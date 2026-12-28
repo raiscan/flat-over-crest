@@ -34,7 +34,14 @@ if (one >= 0) {
   // three cars try every way, and everybody else those that were the quickest for them
   const all = ways(stage, ground), few = new Set<Way>(), fits = (id: CarId, real: boolean) => [TEAM, { ...TEAM, ...suits(stage.spec, id, real) }].map(f => tuningFor(id, f, real)), first = new Map<string, number>();
   for (const id of sure) for (const real of [false, true]) { const [best] = fits(id, real).map(f => quickest(all, id, f)).sort((a, b) => a.time - b.time); first.set(id + real, best!.time); few.add(best!.way); }
-  const line = (id: CarId, real: boolean) => { const fit = tuningFor(id, TEAM, real), track = (motorbike(id) ? bikeTime(stage, ground, id, fit) : referenceTime(stage, ground, 1, id, fit)) * slow(id); return Math.min(track * 1.055 + 0.5, GOLD * (first.get(id + real) ?? Math.min(...fits(id, real).map(f => quickest([...few], id, f).time))) * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1)); }, gold = line('vesper', false), best = (real: boolean) => WHO.map(id => Math.round((line(id, real) / gold - 1) * 1000));
+  const alone = (id: CarId, real: boolean) => { const fit = tuningFor(id, TEAM, real); return motorbike(id) ? bikeTime(stage, ground, id, fit) : referenceTime(stage, ground, 1, id, fit); }, usual = first.get('vesperfalse')! / alone('vesper', false);
+  /** Whoever gains less on the computer than the Vesper does with the ways of the three has perhaps only not found its own: then it tries every one of them. A small thing beside the road is enough to throw a single way off, and without this gold was up to a fifth easier for some than for others */
+  const own = (id: CarId, real: boolean) => {
+    const known = first.get(id + real); if (known) return known; const good = alone(id, real) * usual, on = (list: readonly Way[], setups = fits(id, real)) => Math.min(...setups.map(f => quickest(list, id, f).time)), quick = on([...few]); if (quick <= good * 1.02) return quick;
+    let best = Math.min(quick, on(all)); if (best > good * 1.04) { const thumbs = suits(stage.spec, id, real); best = Math.min(best, on(all, (['tyres', 'springs', 'gears'] as const).filter(k => thumbs[k] !== undefined && thumbs[k] !== TEAM[k]).map(k => tuningFor(id, { ...TEAM, [k]: thumbs[k] }, real)))); } // there are bikes that fall with all the thumbs at once and get through with one
+    console.error(`${stage.spec.id} ${id}${real ? ' real' : ''}: ${quick.toFixed(1)} s, with every way ${best.toFixed(1)}`); return best;
+  };
+  const line = (id: CarId, real: boolean) => Math.min(alone(id, real) * slow(id) * 1.055 + 0.5, GOLD * own(id, real) * (CAR_SPEC[id].fan ? FAN : HORN[id] ?? 1)), gold = line('vesper', false), best = (real: boolean) => WHO.map(id => Math.round((line(id, real) / gold - 1) * 1000));
   console.log(JSON.stringify([[gold, m.silver, m.bronze, m.gold].map(t => Math.round(t * 100) / 100), pace(false), pace(true), best(false), best(true)])); process.exit();
 }
 /** --rows folder: what `--one gorge-1` has printed lies there as gorge-1.json, for whoever lets the stages run beside each other */

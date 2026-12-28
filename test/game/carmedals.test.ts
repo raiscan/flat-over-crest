@@ -6,6 +6,7 @@ import { RunTape, vehicleState } from '../../src/game/pose.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { DEFAULTS, Ghost, kept, packGhost, Records } from '../../src/game/records.ts';
 import { CAR_PACE } from '../../src/shared/carpace.ts';
+import { CLASSES, TROPHY_PAY } from '../../src/shared/dust.ts';
 import { CAR_PAY, PAY, PRICE } from '../../src/shared/prizes.ts';
 import { randomStage, MEASURED } from '../../src/stage/index.ts';
 import { fixture } from '../sim/fixture.ts';
@@ -48,7 +49,7 @@ test('a broken, a foreign and a full store; two windows', () => {
 });
 
 test('all of them in gold, on the cars and on the motorbikes of the garage, come to about what the shop costs, and one is worth less than the stage\'s own', () => {
-  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = (RALLY_CARS.length + CROSS_CARS.length + BIKES.length) * MEASURED.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.3); CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
+  const shop = [...PRICE.values()].reduce((a, b) => a + b, 0), most = (RALLY_CARS.length + CROSS_CARS.length + BIKES.length) * MEASURED.length * CAR_PAY[3]; expect(most / shop).toBeWithin(0.9, 1.3); expect((most + CLASSES.length * TROPHY_PAY[3]!) / shop).toBeWithin(0.9, 1.3); /* and with a gold trophy in every class of Dust Run */ CAR_PAY.forEach((n, i) => expect(n).toBeLessThan(PAY[i]!));
 });
 
 test('a car with a fan has medals of its own like any other, but they pay nothing: it is a prize itself', () => {

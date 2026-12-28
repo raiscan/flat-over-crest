@@ -1,7 +1,7 @@
 /** Coins, cups, and what the player has won or bought. Kept in the browser beside the times; the cups follow from the medals. */
-import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, FIRST, HOUSE_CARS, OPEN, isTruck, metalOf, type CarId, type PlaceId, type Settings, type StageSpec } from '../contracts.ts';
 import { FIRST_CROSS } from '../shared/rwc.ts';
-import { BEATEN, BEST, CUPS, CUP_PAY, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
+import { BEATEN, BEST, CUPS, CUP_PAY, FIRST_TRUCK, GIFT, PAY, CROSS, PRICE, PRIZE, SECRET, START, WON, christmas, gradeOf, type CupId, type Grade, type Reward, type Thing } from '../shared/prizes.ts';
 import { inGarage, inShed, stickers } from '../shared/shed.ts';
 import type { Shed } from './shed.ts';
 import type { Medal } from '../ui/types.ts';
@@ -52,9 +52,12 @@ export class Purse {
   /** the player may use it, as an owner or because it is lent just now */
   has(thing: Thing): boolean { return this.owns(thing) || this.lent && LENT.test(thing) && !WON.has(thing); }
 
+  /** A truck that this player can buy now: its class is open, for the first of them is there. Not at the table of two, where a truck is neither lent nor sold */
+  offers(car: CarId): boolean { return isTruck(car) && PRICE.has(`car:${car}`) && !this.lent && this.things.has(`car:${FIRST_TRUCK}`) && !this.owns(`car:${car}`); }
+
   buy(thing: Thing): boolean {
     const price = PRICE.get(thing); if (price === undefined) return this.owns(thing); this.open();
-    if (this.owns(thing) || WON.has(thing) || price > this.coins) return this.owns(thing);
+    if (this.owns(thing) || WON.has(thing) && !this.offers(thing.slice(4) as CarId) || price > this.coins) return this.owns(thing);
     this.coins -= price; this.things.add(thing); this.save();
     return true;
   }
