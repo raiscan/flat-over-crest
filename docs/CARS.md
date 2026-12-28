@@ -32,7 +32,7 @@ A private car needs its line in `src/shared/privateer/cars.ts`, its road engine 
 and exhausts) and `tex/`. Everything together at most 16 MB. The finished page makes both `lod` shapes out of the full one. The number of
 triangles of each part in these files is about the least it gets, so a part that is missing in them stays away from afar on the page too. It gets more where it would be off by more
 than half a point of a 4K screen (a wheel stays round, however many blocks its tyre has) and wherever it would show what the full shape hides: a dark lining a few millimetres
-under the paint, the back of a sign, a hole in a mudguard. `tools/levels.ts` looks for that from 14 sides. If the shapes are something of their own (the tank's tracks are links
+under the paint, the back of a sign, a hole in a mudguard. `tools/levels.ts` looks for that from 14 sides. The spokes of a motorbike (`metal_bright` in the wheel without the tyre) stay whole at any distance. If the shapes are something of their own (the tank's tracks are links
 from near and a belt from afar), add the car to `REDRAWN` there, and they travel as they are.
 
 **Axes:** origin on the ground at the middle of the wheelbase. In Blender the nose points to +Y and the right side is +X.
