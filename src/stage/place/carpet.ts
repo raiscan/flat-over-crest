@@ -50,7 +50,7 @@ export function carpet(points: readonly (readonly [x: number, n: number, radius:
     }, answer: Near = { far: 0, side: 0, high: 0, more: more.map(() => 0) };
     return made = {
       route, line,
-      s(x, n) { const u = clamp(Math.round((x - gx) / CELL), 0, nx - 1), v = clamp(Math.round((-n - gz) / CELL), 0, nz - 1); return at[v * nx + u]!; },
+      s(x, n) { const u = clamp(Math.round((x - gx) / CELL), 0, nx - 1), v = clamp(Math.round((-n - gz) / CELL), 0, nz - 1); const s = at[v * nx + u]!, i = Math.round((s + RUN_UP) / step); return s + clamp(-(x - px[i]!) * sn[i]! - (-n - pz[i]!) * cs[i]!, -9, 9); },
       read(x, z) {
         const fx = (x - gx) / CELL, fz = (z - gz) / CELL, inside = fx > 1.5 && fz > 1.5 && fx < nx - 2.5 && fz < nz - 2.5; out.fill(0); let share = 0;
         if (inside) { const d = Math.sqrt(best[Math.round(fz) * nx + Math.round(fx)]!); share = smoothstep(REACH - 16, REACH - 70, d); if (share > 0) read(near, nx, nz, fx, fz, share); }

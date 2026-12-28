@@ -40,7 +40,7 @@ const ISLES = [[137, 1696, 43, 12, 21], [-12, 4096, 92, 35, 38]] as const;
 /** other table mountains on the plain, far enough away to be only looked at */
 const TABLES = [[-420, 3300, 150, 95, 62], [330, 3950, 190, 90, 74], [-330, 4350, 120, 75, 46], [420, 4700, 140, 120, 85], [-760, 4150, 260, 150, 96], [980, 4300, 330, 170, 120], [-1250, 3300, 380, 210, 140], [760, 2300, 240, 150, 88], [-900, 2200, 300, 170, 104], [-1500, 5200, 420, 260, 160], [1500, 5400, 460, 240, 170], [-330, 1500, 130, 90, 40]] as const;
 /** where the stream runs between the walls: so many metres to the right of the middle; and half as wide as its water: here a pool, there a trickle */
-const stream = (s: number): number => 9 * dsin(s / 57 + 0.8), broad = (s: number): number => 4.6 + 2.6 * dsin(s / 83 + 2) + 1.3 * dsin(s / 29);
+const stream = (s: number): number => { const by = smoothstep(2080, 2180, s) * smoothstep(2420, 2320, s); /* round the island, on the side of the track */ return lerp(9 * dsin(s / 57 + 0.8), 31, by); }, broad = (s: number): number => 4.6 + 2.6 * dsin(s / 83 + 2) + 1.3 * dsin(s / 29);
 /** x, how far out it goes, how high it is */
 const MOLE = [-66, -150, 2.3] as const;
 const edge = new Noise2(0x60f1);
@@ -75,6 +75,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
 const sea = (x: number, n: number, far: number): number => Math.max(smoothstep(-6, -6.6, n) * (far > 9 ? 1 : 0), smoothstep(60, -40, n - 0.1 * Math.abs(x) + 26 * edge.at(x / 130, 1.1)) * smoothstep(34, 60, Math.abs(x)));
 const wet = (x: number, z: number): number => {
   const n = -z; if (n < 220) { const w = sea(x, n, ground().read(x, z).far); if (w > 0.5 && !(n > MOLE[1] - 7 && Math.abs(x - MOLE[0]) < 6)) return w > 0.93 ? 1 : 0.9; } if (n < 90 || n > 3300) return 0;
+  { const [ix, iN, long, broad] = ISLES[0]; if (Math.abs((n - iN) / long) < 1.35 && Math.abs((x - ix) / broad) < 1.35) return 0; }
   const r = river().read(x, z); if (r.far > 40) return 0; const at = river().s(x, n), q = Math.abs(beside(r) - stream(at)) / broad(at); return q < 1 ? 0.87 : 0.72 * smoothstep(2.2, 1, q);
 };
 const tufts = (x: number, z: number): number => { const n = -z, { far } = ground().read(x, z), r = river().read(x, z); return n < 150 ? 0 : saturate(0.8 * smoothstep(0.05, 0.4, edge.at(x / 9 + 50, z / 9)) * smoothstep(8, 16, far) * Math.max(smoothstep(r.more[0]! + 4, r.more[0]! - 6, r.far), 0.7 * smoothstep(150, 190, r.far))); };
