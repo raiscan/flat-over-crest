@@ -66,7 +66,7 @@ export class VoiceBanks {
   /** Somebody else gets in: nothing of the last one stays, and what is still on its way comes too late. False if they sat there already. */
   use(who: CoDriverId): boolean {
     if (who === this.who) return false;
-    this.reel?.close(); this.reel = undefined;
+    this.reel = undefined;
     this.who = who; this.sheet = {}; this.sheetJob = undefined; this.stage = '';
     this.bytes = new Map(); this.jobs = new Map(); this.sound = new Map();
     return true;
@@ -100,7 +100,7 @@ export class VoiceBanks {
     // A late radio can join in once the car is moving. It must never hold up the start. One that has failed is switched on again for the next road.
     const loading = this.banks(dir, stage, job).catch(error => {
       if (bytes !== this.bytes) return;
-      this.reel?.close(); this.reel = undefined;
+      this.reel = undefined;
       console.warn('The co-driver has lost the notes', error);
     });
     if (!encoded) await loading;

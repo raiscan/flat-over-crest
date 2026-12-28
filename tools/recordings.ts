@@ -1,4 +1,4 @@
-import { packets } from '../src/audio/packets.ts';
+import { DELAY, packets } from '../src/audio/packets.ts';
 import type { VoiceSheet } from '../src/audio/voice.ts';
 import type { Recording } from '../src/shared/book.ts';
 import { once } from './lighter.ts';
@@ -69,7 +69,7 @@ async function different(sheet: VoiceSheet, names: string[], raw: Buffer[]) {
     const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-', '-f', 's16le', '-'], { stdin: input, maxBuffer: length * 2 + 4096 });
     if (p.exitCode || p.stdout.length !== length * 2) throw new Error('could not check co-driver recordings: ' + p.stderr.toString().slice(0, 240));
     const samples = new Int16Array(p.stdout.buffer, p.stdout.byteOffset, length), first = new Map<string, Int16Array>(), own: string[] = [];
-    let start = 1105;
+    let start = DELAY;
     names.forEach((name, i) => {
       if (Math.abs(samples[start + 1600]) < 6000) throw new Error('missing tick in ' + name);
       for (const [key, [at, seconds]] of Object.entries(sheet[name])) {
@@ -139,17 +139,19 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
   return { sheet: { ...sheet, ...times }, tracks, files: Object.fromEntries([...files].map(([file, r]) => [file, Buffer.concat(r.parts)])) };
 }
 
-/** Both settings make independent 72-byte frames. The sample rate in kHz
- * also gives the bit rate in kbit/s. Keep the studio files for --mp3. */
-export const RADIO_RATE: 8 | 16 = 8;
+/** Speech goes through an amplifier that passes 300 to 3400 Hz. What little is left above 3.8 kHz would only
+ * take bits from the words. At 24 kbit/s a speech recogniser understands as much as in the studio's 32:
+ * 8 numbers and directions wrong out of 1664 against 7. At 16 kbit/s it was 17. */
+export const RADIO_RATE = 24;
 export function hasLame(): boolean {
   return !!Bun.which('ffmpeg') && /\blibmp3lame\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
 }
 
-export function encodeRadio(mp3: Uint8Array, rate: 8 | 16) {
+/** Every frame has the same size and stands on its own, or no stretch could be taken out. */
+export function encodeRadio(mp3: Uint8Array, rate: number) {
   const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
-    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', String(rate * 1000),
-    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', '16000',
+    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-cutoff', '3800', '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
   return once(command, [mp3], () => {
     const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
     if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
@@ -158,8 +160,8 @@ export function encodeRadio(mp3: Uint8Array, rate: 8 | 16) {
 }
 
 /** Keep the cutting room's sorted order, tick and timing. There is just one run
- * of MP3 frames now, including the common bank without its tags. The worker
- * reads the cuts in 36 ms frames, even for the 72 ms setting. */
+ * of MP3 frames now, including the common bank without its tags. The cuts count
+ * its frames. */
 export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, rate = RADIO_RATE) {
   const common = read('voice-common');
   if (!recording(common)) return null;
@@ -175,6 +177,6 @@ export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, r
     cuts[name] = pairs.map(p => offsets.get(p)!);
   }
   const bytes = await encodeRadio(Buffer.concat([source, common.subarray(200)]), rate);
-  if (packets(bytes).stride * rate !== 16) throw Error('wrong radio rate');
+  if (packets(bytes).size !== rate * 4.5) throw Error('wrong radio rate');
   return { sheet: bank.sheet, cuts, bytes };
 }
