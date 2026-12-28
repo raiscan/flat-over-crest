@@ -12,6 +12,7 @@ import { stateOf } from './desk.ts';
 import { Offers, WHY, remedy, scrutineer } from './events.ts';
 import { capital, listed, many, pounds, roadLine, say, title, type Line, type Row } from './kit.ts';
 import { programme } from './programme.ts';
+import { CAMP } from '../../shared/privateer/raid.ts';
 import { fittings } from './workshop.ts';
 
 /** a word about the sky, for whoever has not looked up */
@@ -24,10 +25,10 @@ export class LinePage extends Offers {
   /** what somebody wants to enter */ on: { kind: Kind; id: string } = { kind: 'sprint', id: 'l' };
   protected lines(): Row[] {
     const { sh, sh: { book, ctx }, on: { kind, id } } = this, m = book.motor, units = ctx.settings().units, roads = book.roads({ kind, id }), road = roads[0]!, fee = book.fee(kind, id), why = book.bar(kind, id), name = book.nameOf({ kind, id }), cls = book.classFor(kind, id), laps = kind === 'cross';
-    const limit = kind === 'rally' || kind === 'sprint' || laps ? CEILINGS[CLASSES.indexOf(cls)] : Infinity, capped = m && rating(m) > limit;
-    const rows: Row[] = [{ head: name, right: laps ? QUALIFYING : roads.length > 1 ? `Road 1 of ${roads.length}` : '' },
+    const limit = kind === 'rally' || kind === 'raid' || kind === 'sprint' || laps ? CEILINGS[CLASSES.indexOf(cls)] : Infinity, capped = m && rating(m) > limit;
+    const rows: Row[] = [{ head: name, right: laps ? QUALIFYING : roads.length > 1 ? `${kind === 'raid' ? 'Stage' : 'Road'} 1 of ${roads.length}` : '' },
       { id: 'go', cls: 'big', k: `Out to ${road.name}`, note: why && why !== 'money' ? WHY[why] : roadLine(road, units), v: pounds(fee),
-        card: () => ({ body: [title(road.name, roadLine(road, units)), laps ? programme(book, cls) : null, say(m && !why ? this.word(m) : why === 'money' ? 'The club takes cash. The club takes only cash.' : 'Not like this.', 'quote'), capped ? say(`The club fits a restrictor free. ${cls.name} allows ${limit} kW per tonne.`, 'sig') : null, ...(why === 'scrutineer' ? scrutineer(cls, m) : []), m && !why ? say(`That leaves ${pounds(book.money - fee)} in the tin, for whatever falls off.`) : null, laps ? say(`One lap for your place on the grid. Then the final, four laps. In between there are ${cls.minutes} minutes for what is bent. Whoever is not ready in time starts from the last row.`, 'dim') : roads.length > 1 ? say(`Then ${listed(roads.slice(1).map(r => r.name))}, with ${cls.minutes} minutes in the service park before each.`, 'dim') : null],
+        card: () => ({ body: [title(road.name, roadLine(road, units)), laps ? programme(book, cls) : null, say(m && !why ? this.word(m) : why === 'money' ? 'The club takes cash. The club takes only cash.' : 'Not like this.', 'quote'), capped ? say(`The club fits a restrictor free. ${cls.name} allows ${limit} kW per tonne.`, 'sig') : null, ...(why === 'scrutineer' ? scrutineer(cls, m) : []), m && !why ? say(`That leaves ${pounds(book.money - fee)} in the tin, for whatever falls off.`) : null, laps ? say(`One lap for your place on the grid. Then the final, four laps. In between there are ${cls.minutes} minutes for what is bent. Whoever is not ready in time starts from the last row.`, 'dim') : kind === 'raid' ? say(`Then seven more, one after the other, to a city of mud. Every night there is a camp, and ${CAMP} minutes for what is broken. Nobody is ever sent home, only late.`, 'dim') : roads.length > 1 ? say(`Then ${listed(roads.slice(1).map(r => r.name))}, with ${cls.minutes} minutes in the service park before each.`, 'dim') : null],
           buttons: [why === 'scrutineer' ? remedy(sh, cls) : why ? { label: why === 'money' ? `${pounds(fee - book.money)} short` : WHY[why], off: true, act: () => {} } : { label: `Pay ${pounds(fee)}, and go`, act: () => this.pay() }] }) },
       { id: 'purse', k: 'What there is to win', note: 'And what the others drive', v: h('span', '', h('i', '', `first ${pounds(book.prizes(kind, id)[0]!)}`)), card: () => ({ body: [title('What there is to win', `${cls.name} class`), this.prizes(book.prizes(kind, id)), kind === 'rally' && (book.best[cls.id] ?? 9) > 3 ? say(`${cls.patron.who} adds ${pounds(cls.patron.sum)} the first time you are among the first three.`, 'dim') : null, laps ? programme(book, cls) : null, this.beside(cls,capped ? limit : undefined), this.extra()] }) }];
     if (m) {
