@@ -1260,6 +1260,24 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 2.5, lock: .46 },
     driver: { minPace: .32, paceRange: .35, sprint: 29 },
   },
+  // Tall, heavy and full of tools: it rolls into every corner like a boat into a wave, and comes back up afterwards
+  kitchensink: {
+    chassis: {
+      mass: 10000, front: .47, cg: .78, belly: .5, yawInertia: 43533, pitchInertia: 46033, rollInertia: 11000,
+      spring: 208000, compression: 12500, rebound: 18500, antiRollFront: -57000, antiRollRear: -57000, droop: .128, bump: .192,
+      bumpRate: 2200000, highSpeed: 2, fastCompression: 108000, peakLoad: 530000, drag: 4, downforce: 0,
+    },
+    drive: {
+      idle: 600, launch: 1000, resume: 2200, shiftUp: 2100, shiftDown: 1150, shiftTime: .3,
+      speeds: [12, 19, 30, 45, 66, 94, 122, 148], // seven
+      torque: [260, 520, 820, 1000, 1330, 1750, 1980, 2080, 2040, 1840, 1615, 1290, 950], step: 200,
+      turboShare: .4, boostStart: 800, boostFull: 1300, spool: 1.8, dump: 4, diesel: true, revRise: 3200, revFall: 2100, engineBrake: 310, blip: 1700,
+      rearShare: .5, centreLock: 205, axleLock: 180, inertia: 85, brake: 75000, frontBias: .56, handbrake: 49000,
+    },
+    tyres: { frontGrip: .80, rearGrip: .83 },
+    steering: { rate: 2.5, lock: .57 },
+    driver: { minPace: .32, paceRange: .35, sprint: 28 },
+  },
 };
 
 // What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.

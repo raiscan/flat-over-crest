@@ -1,4 +1,4 @@
-"""Everything that is printed on the ordinary trucks: the livery in the player's three colours, the lettering, two dials, a number plate. `python3 prints.py leek`; called by the truck's own script. Where a side of the truck lies on the sheet, and how large, stands in sheets.json. (The Daft has print.py.)"""
+"""Everything that is printed on the Leek, the Grandad, the Millepiedi and the Kitchen Sink: the livery in the player's three colours, the lettering, two dials, a number plate. `python3 prints.py leek`; called by the truck's own script. Where a side of the truck lies on the sheet, and how large, stands in sheets.json. (The Daft has print.py.)"""
 import json, math, shutil, sys
 from pathlib import Path
 from PIL import Image, ImageDraw
@@ -109,6 +109,22 @@ def millepiedi():
     at = side('B'); patch(m, at, -1.3, 1.3, 1.0, 1.32, secondary); word(at(0, 1.945), 'MILLEPIEDI', .055, ink, BLACK, gap=1)
     number('roof', side('T')(1.95, 0), .64, .50, white, ink, -math.pi / 2)
     save('BRENTA', (30, 12, 20, 25), 'M I L L E  6', 'WIPER  FAN  LAMPS  HEAT  PUMP', 'BRENTA')
+
+
+def kitchensink():
+    cream, blue, gold = (250, 246, 234, 255), (30, 72, 98, 255), (230, 176, 32, 255); spots()
+    for name in ('R', 'L', 'F', 'B'):
+        at = side(name); a, b = (-3.12, 2.92) if name in 'RL' else (-1.27, 1.27); patch(m, at, a, b, 1.05, 1.42, secondary); patch(m, at, a, b, 1.42, 1.455, accent)
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name); number('door' + name, at(2.10, 1.885), .50, .34, cream, blue)
+        m.polygon([at(1.12, 1.455), at(.42, 1.455), at(1.12, 2.30)], fill=secondary); m.polygon([at(.42, 1.455), at(.36, 1.455), at(1.12, 2.375), at(1.12, 2.30)], fill=accent)
+        for y in (-.88, -.28): card(d, at, y - .27, y + .27, 1.50, 1.96, .02, outline=line, width=round(.009 * M))
+        card(d, at, .17, .83, 1.56, 3.14, .04, outline=line, width=round(.010 * M))                 # the door
+        word(at(-1.54, 3.262), 'NORRBO SERVICE', .130, blue, HEAVY, 2.9); word(at(-2.62, 1.80), 'KITCHEN SINK', .055, blue, BOLD, .60)
+    word(side('F')(0, 3.32), 'NORRBO', .15, blue, HEAVY); word(side('F')(0, 2.075), 'NORRBO', .06, blue, BLACK, gap=1)
+    at = side('B'); word(at(-.72, 3.22), 'NORRBO', .13, blue, HEAVY, .80); word(at(.72, 3.22), 'SERVICE', .13, blue, HEAVY, .80); word(at(.72, 3.04), 'TYRES, TOOLS, TOWING', .045, blue, BOLD, .80)
+    number('roof', side('T')(0, 1.96), .84, .56, cream, blue)
+    save('NORRBO', (30, 12, 19, 23), 'S I N K  1', 'WIPER  LAMPS  HEAT  WINCH  AIR', 'NORRBO')
 
 
 globals()[ID]()

@@ -75,6 +75,7 @@ export const HORNS: Record<CarId, HornSpec> = {
   /** one long trumpet of brass on the roof of the cab */
   grandad: { tune: [], chord: [174.6, 220], flare: 980, ring: 3.3, soft: 0.92, attack: 0.045, scoop: 0.93, least: 0.36, level: 0.106 },
   millepiedi: { tune: [], chord: [196, 246.9, 311.1], flare: 1350, ring: 2.8, soft: 1.04, attack: 0.028, scoop: 0.95, least: 0.3, level: 0.098 },
+  kitchensink: { tune: [], chord: [155.6, 233.1], flare: 1100, ring: 2.9, soft: 0.96, attack: 0.04, scoop: 0.95, least: 0.36, level: 0.108 },
   cattlegrid: { tune: [], chord: [484, 592], flare: 3250, ring: 2.18, soft: 1.082, attack: .003, scoop: .969, least: .128, level: .099 },
   /** two discs a third apart, and no manners: parp */
   bogey: { tune: [], chord: [370, 440], flare: 2050, ring: 3.8, soft: 1.04, attack: 0.008, scoop: 0.95, least: 0.13, level: 0.114 },

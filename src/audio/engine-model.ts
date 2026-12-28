@@ -435,6 +435,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.5, intake: 0.72, jitter: 62, roughness: 0.2, loadMs: 19, spoolMs: 150, turbos: 2, mesh: 1.5, bass: 1,
     whistle: [330, 1700, 0.085, 420, 1200], valve: [4, 820, 0.8], howl: [104, 11, 0.55, 0.55], shrink: 0.14, edge: 0.56, rasp: 0.45, rattle: 4.5, level: 0.4,
   },
+  // Six with long strokes. The house behind the cab swallows most of the noise
+  kitchensink: {
+    ...diesel, cylinders: 6, runners: [2, 2.01, 1.99, 2, 2.01, 1.99], transmission: [1, 1.01, 0.99, 1, 1.01, 0.99],
+    pulseMs: 13, pressureScale: 1.02, riseMs: 0.07, decayMs: 2.4, reboundMs: 4, pipeMs: 10.2, shellMs: 5.4, pipeReflect: 0.25,
+    collectorDamping: 0.66, intake: 0.5, jitter: 40, roughness: 0.17, loadMs: 24, spoolMs: 180, turbos: 1, mesh: 1.25, bass: 1.1,
+    whistle: [290, 1450, 0.055, 420, 1300], valve: [3, 700, 0.7], howl: [78, 9, 0.6, 0.35], shrink: 0.08, edge: 0.4, rattle: 5.5, level: 0.5,
+  },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {
