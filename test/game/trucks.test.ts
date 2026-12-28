@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ALL_CARS, CAR_SPEC, CARS, DEALER_ONLY, GARAGE, HOUSE_CARS, SHED, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
+import { ALL_CARS, BIKES, CAR_SPEC, CARS, DEALER_ONLY, GARAGE, HOUSE_CARS, SHED, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { Purse } from '../../src/game/purse.ts';
@@ -23,7 +23,7 @@ const tilt = (q: ArrayLike<number>) => Math.asin(2 * (q[0]! * q[1]! + q[3]! * q[
 const store = () => { const kept = new Map<string, string>(); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 
 test('a truck is in no other list: no medal, no ghost number, no price and no career goes by it', () => {
-  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...SHED, ...TRUCKS]); expect(HOUSE_CARS).toEqual([...CARS, ...SHED, ...TRUCKS]);
+  expect(ALL_CARS as readonly CarId[]).toEqual([...CARS, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS]); expect(HOUSE_CARS).toEqual([...CARS, ...BIKES, ...SHED, ...TRUCKS]);
   for (const id of TRUCKS) {
     expect(isTruck(id)).toBe(true); for (const list of [CARS, DEALER_ONLY, SHED, PRIVATE_CARS, ROW] as readonly (readonly CarId[])[]) expect(list).not.toContain(id);
     expect(PRICE.has(`car:${id}`)).toBe(false); expect(WON.has(`car:${id}`)).toBe(true); expect(CLASS[id]).toBe(9); expect(mayEnter(id)).toBe(false);

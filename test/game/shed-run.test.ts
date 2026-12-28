@@ -10,8 +10,9 @@ import { startGame } from '../../src/game/index.ts';
 import { Stages } from '../../src/game/stages.ts';
 import { makePreview } from '../../src/game/rules.ts';
 import { FOES } from '../../src/shared/foes.ts';
-import { MOTORBIKES, forFun } from '../../src/shared/shed.ts';
+import { MOTORBIKES, forFun, inGarage } from '../../src/shared/shed.ts';
 import * as files from '../../src/shared/files.ts';
+import type { Purse } from '../../src/game/purse.ts';
 import { randomStage, STAGES, TRACKS } from '../../src/stage/index.ts';
 import * as ui from '../../src/ui/index.ts';
 import { fixture, gas } from '../sim/fixture.ts';
@@ -140,12 +141,6 @@ test('the blue van stands apart from the race, falls once, and leaves the key wi
   menus.nav('back'); host.quit(); expect(scene.parked).toBeNull();
 });
 
-test('any car that gets through the desert finds a kettle on two wheels', async () => {
-  host.resetProgress(); game.settings({ car: 'vesper' }); for (const [road, found] of [['glen-1', false], ['terra-1', true]] as const) {
-    await game.start(road); game.skipCountdown(); game.drive(gas()); pictures(3); game.finish(); expect(!!result.found?.includes('billycan'), road).toBe(found); expect(game.shed.has('billycan')).toBe(found); menus.nav('back'); host.quit();
-  }
-});
-
 test('even winning over and over teaches the other drivers nothing', () => {
   expect(mercy.mock.calls.length).toBe(2 * FUN.length); expect(temper.mock.calls.length).toBe(4 * FUN.length);
   for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
@@ -179,7 +174,7 @@ test('a place won in the tank is no good to a real car: that one starts with a h
 /** over the line with a good time */
 const home = () => { game.skipCountdown(); game.drive(gas()); pictures(3); game.teleport(game.state.length - .3); game.state.car!.vel[2] = -15; pictures(2); expect(game.state.phase).toBe('finished'); };
 for (const car of MOTORBIKES) test(`${car}: a motorbike wins what a car wins, and keeps its own best time in the shed`, async () => {
-  host.resetProgress(); game.shed.open('all'); game.settings({ car, real: false }); const { purse } = host, ordinary = [game.settings({}).cars.vesper.fit.tyres];
+  host.resetProgress(); game.shed.open('all'); const { purse } = host; if (inGarage(car)) { (purse as Purse).earn(20); purse.buy(`car:${car}`); } game.settings({ car, real: false }); const ordinary = [game.settings({}).cars.vesper.fit.tyres];
   host.startStage(STAGES[0]!, { ghost: true }); await driving(); expect(info.record).toBeNull(); home();
   expect([result.medal, result.record, result.next?.id]).toEqual(['gold', true, STAGES[1]!.id]); expect(result.shed).toBeUndefined(); expect(result.bike?.car).toBe(car); expect(result.bike?.before).toBeNull();
   expect(result.car?.car).toBe(car); expect(result.car?.medal).toBe('gold'); expect(host.medals!.count(car)).toEqual([1, 0, 0]);
@@ -272,7 +267,7 @@ test('ten actual horn presses in one ordinary run, even short taps, one per hold
 
 test('every word works without an extra press, even the P in mop', () => {
   host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
-  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'brew', 'bonk', 'snap', 'boot', 'oink'].entries()) {
+  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot', 'oink'].entries()) {
     type(word); expect(game.state.screen).toBe('shed'); expect(game.shed.has(SHED[i])).toBe(true);
     expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
   }

@@ -1,29 +1,23 @@
-/** A desert single of the late seventies. Its tank is a camping can with a lid, a wire handle and a wooden grip; a mug swings from the rail behind the saddle. */
+/** A desert single of the late seventies: a polished alloy tank with blue sides, as square in the shoulders as a camping can, and everything on it can be mended with one spanner. */
 import { type V, type UV, X, Y, Z, plus, mul, steps } from './press.ts';
 import { lamp, rail } from './open.ts';
 import { arm, axes, bars, body, bright, clocks, coil, crosser, cycle, dark, drive, flow, fork, gaiter, gold, guard, hide, legs, pipe, plate, board, ribs, rubber, shell, sides, white, paint, type Make } from './motorcycle.ts';
 
 const { sin, cos, PI } = Math, head: V = [0, 1.006, -.475], tail: V = [0, .662, 1.062];
-/** speckled enamel, side on */
-const enamel: UV = ([x, y, z]) => [.25 + .6 * z * Math.sign(x || 1), .04 + (1.03 - y) * .6];
-const make: Make = { ...crosser, blocks: [.008, 50, .019, .029], legs: [.09, .53, .0255, .0182, bright], drums: [.076, .083], stand: .3, clothes: 'tweed', mate: 'wax', block: [.42, .7], rim: { base: [.62, .62, .61], metallic: .92, roughness: .3 },
-  own: { wood: { base: [.36, .19, .075], roughness: .55 }, alloy: { base: [.5, .5, .49], roughness: .42, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
+/** the blue from the side, so that lettering reads on both */
+const enamel: UV = ([x, y, z]) => [.25 - .6 * z * Math.sign(x || 1), .04 + (1.03 - y) * .6 + (x < 0 ? .3 : 0)];
+const make: Make = { ...crosser, blocks: [.008, 50, .019, .029], legs: [.09, .53, .0255, .0182, bright], drums: [.076, .083], stand: .3, clothes: 'cross', mate: 'wax', block: [.42, .7], rim: { base: [.62, .62, .61], metallic: .92, roughness: .3 },
+  own: { alloy: { base: [.5, .5, .49], roughness: .42, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .5, metallic: .3 } } };
 await cycle('billycan', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(28, 14, 8);
-  // The can. Polished above the seam, blue enamel below it.
+  // The tank. Polished above the seam, blue below it.
   const can = [[-.316, .03, .865, .93], [-.303, .092, .828, .968], [-.27, .13, .8, .998], [-.2, .147, .777, 1.008], [-.1, .145, .766, .988], [-.01, .123, .766, .938], [.07, .1, .774, .9], [.13, .083, .788, .876], [.155, .03, .82, .85]];
   shell(p, body, bright, can, undefined, .72, [-PI * .37, PI * .37]);
   for (const s of sides) shell(p, body, paint, can.map(([z, w, a, b]) => [z, w + .002, a - .002, b + .002]), enamel, .72, s > 0 ? [PI * .365, PI] : [-PI, -PI * .365]);
   for (const s of sides) rail(p, body, bright, .0042, can.slice(1, -1).map(([z, w, a, b]) => [s * (w + .002) * .937, (a + b) / 2 + (b - a) * .264, z]));
-  // Lid, wire handle, wooden grip. The handle lies forward against the filler.
-  p.node('lid', [0, 1.002, -.055]);
-  p.lathe('lid', bright, [0, .966, -.055], [0, .968, .25], [[0, .071], [.012, .073], [.017, .068], [.024, .04], [.026, .001]], n);
-  p.lathe('lid', 'wood', [0, .99, -.049], [0, .968, .25], [[0, .009], [.01, .008], [.02, .015], [.03, .014], [.036, .001]], p.count(14, 8, 5));
-  p.lathe(body, dark, [0, .962, -.056], [0, .968, .25], [[0, .079], [.01, .077], [.012, .066]], n);
-  const loop = (t: number): V => [.154 * cos(t), .905 + .127 * sin(t) ** .85, -.075 - .168 * sin(t)], bow = steps(p.count(26, 14, 8), 0, PI).map(loop);
-  rail(p, body, bright, far ? .006 : .0042, bow);
-  pipe(p, body, 'wood', [loop(PI * .32), loop(PI * .42), loop(PI * .5), loop(PI * .58), loop(PI * .68)], [[0, .008], [.08, .0125], [.5, .0155], [.92, .0125], [1, .008]], p.count(14, 8, 3), p.count(12, 7, 5));
-  for (const s of sides) p.tube(body, bright, [s * .138, .905, -.075], [s * .16, .905, -.075], .015, p.count(12, 7, 5), !far);
+  // A low cap on a strap, and the weld round the shoulders.
+  p.lathe(body, bright, [0, .972, -.055], [0, .968, .25], [[0, .043], [.013, .044], [.019, .039], [.022, .02], [.023, .001]], n); if (!far) for (const s of sides) p.box(body, bright, [s * .05, .986, -.052], [.018, .006, .014], .002);
+  rail(p, body, bright, .0036, steps(p.count(30, 16, 8), 0, 2 * PI).map(a => [.093 * Math.sign(sin(a)) * Math.abs(sin(a)) ** .62, .995 - .052 * Math.max(0, cos(a - .0)) ** 2 * 0 - .11 * Math.max(0, -cos(a)) ** 3, -.14 - .115 * cos(a)]));
   // Saddle, ribbed across. Side covers with the number.
   shell(p, body, 'interior', [[-.042, .001, .9, .902], [-.04, .05, .876, .93], [.02, .086, .838, .914], [.12, .11, .778, .866], [.28, .126, .762, .846], [.48, .13, .764, .85], [.64, .122, .772, .868], [.71, .1, .782, .882], [.728, .06, .796, .866], [.733, .001, .83, .832]], hide, .46);
   if (fine) for (let i = 0; i < 15; i++) { const z = .13 + .036 * i, y = .848 + (z > .5 ? (z - .5) * .1 : 0); p.tube(body, rubber, [-.108, y, z], [.108, y, z], .0045, 6); }
@@ -79,9 +73,4 @@ await cycle('billycan', make, head, tail, p => {
   }
   p.box(body, 'soot', [0, .636, 1.016], [.082, .096, .066], far ? 0 : .012, undefined, axes(-.33)); p.box(body, 'lamp_tail', tail, [.096, .058, .03], fine ? .011 : 0); p.box(body, 'lamp_brake', plus(tail, Z, .014), [.07, .034, .009]);
   plate(p, body, [0, .553, 1.083], [.172, 0, 0], [0, .118, .03], board);
-  // The mug, on a hook at the end of the rail.
-  const hook: V = [-.128, .756, .73], mug = 'mug', cup: V = [-.128, .628, .73]; p.node(mug, hook);
-  p.lathe(mug, paint, cup, Y, [[0, .001], [0, .036], [.004, .04], [.078, .042]], p.count(22, 12, 7), (_, u, i) => [.05 + .3 * u, .1 + .04 * i]); p.lathe(mug, paint, cup, Y, [[.078, .042], [.081, .0435], [.078, .0395], [.012, .037], [.01, .001]], p.count(22, 12, 7), white);
-  pipe(p, mug, paint, [[-.128, .698, .692], [-.128, .71, .667], [-.128, .682, .652], [-.128, .652, .667], [-.128, .645, .691]], .0052, p.count(14, 7, 3), p.count(7, 5, 4), enamel); pipe(p, mug, bright, [[-.128, .701, .668], [-.128, .73, .69], [-.128, .752, .72], [-.128, .762, .738]], .0032, p.count(8, 3, 1), 5);
-  if (!far) p.tube(body, dark, [-.094, .77, .728], [-.134, .76, .73], .0055, 6, true);
 });
