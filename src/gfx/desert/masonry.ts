@@ -4,6 +4,7 @@ import { sphereVisible } from '../frame.ts';
 import type { Mesh } from '../gl.ts';
 import { uploadPart, type Part } from '../glb.ts';
 import type { Drawable, Renderer } from '../renderer.ts';
+import { CRAZED } from '../roads.ts';
 import { bindShadow, compileSurface, type SurfaceDef, type SurfacePrograms } from '../surface.ts';
 
 /** Houses, towers, ships and walls made of plain pieces (src/stage/place/masonry.ts): what they are made of is painted by the shader, metre by metre, so nothing has to be downloaded */
@@ -11,7 +12,7 @@ const surface: SurfaceDef = {
   name: 'masonry', varyings: ['vec2 vUV', 'vec4 vWhat', 'vec3 vAt'],
   vertexHead: `layout(location = 0) in vec3 aPosition; layout(location = 1) in vec3 aNormal; layout(location = 3) in vec2 aUv; layout(location = 5) in uvec4 aExtra; uniform vec4 uAt; /* where its zero lies */`,
   vertex: `rel = uAt.xyz - uCam.xyz + aPosition; prevRel = rel + uCamDelta.xyz; normal = aNormal; vUV = aUv; vWhat = vec4(aExtra); vAt = aPosition + mod(uAt.xyz, 64.0);`,
-  surfaceHead: `uniform float uHome;
+  surfaceHead: `uniform float uHome; ${CRAZED}
 /* rows of stones or bricks: how far one is from the nearest joint, and a number for each stone */
 vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.x / size.x + 0.5 * mod(row, 2.0) + 0.17 * hash21(vec2(row, 3.0)); vec2 f = fract(p); return vec2(min(min(f.x, 1.0 - f.x) * size.x, min(f.y, 1.0 - f.y) * size.y), hash21(vec2(floor(p.x), row))); }`,
   surface: `
@@ -20,7 +21,7 @@ vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.
     float dist = length(s.rel), px = max(length(dFdx(p)), length(dFdy(p))), fine = 1.0 - smoothstep(0.02, 0.09, px), n1 = vnoise(p * 1.7 + seed * 40.0), n2 = vnoise(p * 9.0), n3 = vnoise(p * 0.35 + seed * 17.0);
     if (what == 0) { c = mix(mix(vec3(0.60, 0.52, 0.40), vec3(0.52, 0.32, 0.22), smoothstep(0.2, 0.45, tone)), mix(vec3(0.62, 0.60, 0.55), vec3(0.34, 0.42, 0.44), smoothstep(0.7, 0.9, tone)), smoothstep(0.45, 0.65, tone)) * (0.78 + 0.34 * n3 + 0.10 * (n1 - 0.5)); }
     else if (what == 1) { vec2 q = course(p, vec2(0.92, 0.42)); c = vec3(0.60, 0.55, 0.45) * (0.55 + 0.75 * tone) * (0.86 + 0.24 * q.y) * (0.86 + 0.22 * n3); c *= 1.0 - 0.45 * fine * (1.0 - smoothstep(0.006, 0.022 + px, q.x)); }
-    else if (what == 2) { /* mud and straw, smoothed by hand, washed out by the rain of many years */ c = mix(vec3(0.40, 0.235, 0.120), vec3(0.62, 0.405, 0.225), tone) * (0.80 + 0.22 * n3 + 0.20 * (n1 - 0.5) + 0.14 * fine * (n2 - 0.5)); float run = vnoise(vec2(p.x * 2.3, p.y * 0.22 + seed * 9.0)); c *= 1.0 - 0.18 * (1.0 - flat_) * smoothstep(0.55, 0.85, run); r = 0.95; }
+    else if (what == 2) { /* mud and straw, smoothed by hand, washed out by the rain of many years */ c = mix(vec3(0.40, 0.235, 0.120), vec3(0.62, 0.405, 0.225), tone) * (0.74 + 0.30 * n3 + 0.30 * (n1 - 0.5) + 0.26 * fine * (n2 - 0.5)); float hand = vnoise(vec2(p.x * 1.1 + p.y * 0.35, p.y * 5.2) + seed * 23.0), straw = vnoise(p * vec2(34.0, 21.0)); c *= (1.0 + 0.16 * (hand - 0.5)) * mix(1.0, 0.86 + 0.30 * smoothstep(0.55, 0.85, straw), 1.0 - smoothstep(0.006, 0.030, px)); float crack = crazed(p * 0.55 + seed * 11.0) / 0.55; c *= 1.0 - 0.42 * fine * step(0.45, vnoise(p * 0.23 + seed * 5.0)) * (1.0 - smoothstep(0.004, 0.016 + px, crack)); float run = vnoise(vec2(p.x * 2.3, p.y * 0.22 + seed * 9.0)); c *= 1.0 - 0.18 * (1.0 - flat_) * smoothstep(0.55, 0.85, run); r = 0.95; }
     else if (what == 3) { vec2 q = course(p, vec2(0.26, 0.19)); c = vec3(0.105, 0.120, 0.140) * (0.7 + 0.8 * tone) * (0.80 + 0.40 * mix(0.5, q.y, fine)); c *= 1.0 - 0.5 * fine * (1.0 - smoothstep(0.004, 0.016 + px, q.x)); r = 0.55; }
     else if (what == 4) { vec2 q = course(p, vec2(0.24, 0.30)); c = mix(vec3(0.36, 0.135, 0.070), vec3(0.42, 0.21, 0.12), tone) * (0.78 + 0.44 * mix(0.5, q.y, fine)) * (0.85 + 0.3 * n3); c *= 0.80 + 0.28 * mix(0.7, smoothstep(0.0, 0.10, q.x), fine); r = 0.8; }
     else if (what == 5) { float b = fract(p.x / 0.19); c = vec3(0.23, 0.140, 0.075) * (0.7 + 0.9 * tone) * (0.8 + 0.4 * vnoise(vec2(floor(p.x / 0.19) * 7.0, p.y * 1.4))) * (1.0 - 0.5 * fine * (1.0 - smoothstep(0.02, 0.08, min(b, 1.0 - b)))); }
@@ -32,13 +33,14 @@ vec2 course(vec2 p, vec2 size) { p.y /= size.y; float row = floor(p.y); p.x = p.
     else if (what == 11) { c = vec3(0.36, 0.35, 0.33) * (0.6 + 0.6 * tone) * (0.85 + 0.3 * n3) * (0.94 + 0.12 * n2); }
     else if (what == 13) { /* snow that a plough has cut: one layer for every storm of the winter */ float bed = vnoise(vec2(p.x * 0.10 + seed * 7.0, p.y * 6.0)) * 0.6 + vnoise(vec2(p.x * 0.5, p.y * 17.0)) * 0.4; c = mix(vec3(0.56, 0.63, 0.74), vec3(0.80, 0.84, 0.90), mix(bed, 1.0, flat_ * 0.8)) * (0.94 + 0.10 * n2); r = 0.75; }
     else { c = mix(vec3(0.075, 0.115, 0.035), vec3(0.12, 0.17, 0.05), n1) * (0.8 + 0.4 * n2); s.model = MODEL_LEAF; s.param = 0.3; }
-    if (what < 3 || what == 11) c *= mix(0.72, 1.0, smoothstep(0.0, 0.9, vUV.y < 0.0 || win > 0 ? 1.0 : vUV.y)); /* splashed and damp at the foot */
+    if (what < 3 || what == 11) c *= mix(0.72, 1.0, smoothstep(0.0, 1.1, vUV.y < 0.0 ? 1.1 : (win > 0 ? 2.8 * vUV.y : vUV.y) + 0.5 * (n1 - 0.5))); /* splashed and damp at the foot */
     if (win > 0 && flat_ < 0.5) { /* vUV counts windows across, and floors */
       vec2 cell = floor(vUV), f = fract(vUV) - 0.5, half_ = win == 1 ? vec2(0.20, 0.32) : win == 2 ? vec2(0.11, 0.16) : win == 3 ? vec2(0.16, 0.20) : vec2(0.34, 0.45); if (win == 4) f.y = fract(vUV.y) - 0.45; vec2 d = abs(f) - half_; float w = fwidth(vUV.x) + 0.002; if (win == 3) d = vec2(length(f / half_) * 0.2 - 0.2); if (win == 4 && cell.y > 0.5) d = vec2(1.0);
       float in_ = 1.0 - smoothstep(-w, w, max(d.x, d.y)), rim = (1.0 - smoothstep(0.03, 0.035 + w, max(d.x, d.y))) * (1.0 - in_); c = mix(c, win == 2 ? c * 0.7 : win == 1 ? vec3(0.55, 0.52, 0.46) * (what == 1 ? 1.15 : 0.8) : c * 0.6, rim * 0.8);
       if (in_ > 0.5) { float who = hash21(cell + seed * 97.0 + side * 3.0), bar = win == 1 ? max(1.0 - smoothstep(0.010, 0.012 + w, abs(f.x)), 1.0 - smoothstep(0.008, 0.012 + w, abs(abs(f.y) - 0.11))) : 0.0;
         if (win == 4) { float rib = 0.5 + 0.5 * sin(p.y * 16.0); c = vec3(0.24, 0.25, 0.25) * (0.7 + 0.4 * rib); r = 0.5; }
-        else if (uHome * step(0.62, who) > 0.001 && bar < 0.5) { s.model = MODEL_GLOW; s.albedo = mix(vec3(1.0, 0.55, 0.20), vec3(1.0, 0.80, 0.52), fract(who * 13.0)) * (0.75 + 0.25 * f.y); s.param = min(0.95, uHome * (0.5 + 0.8 * fract(who * 7.0)) / 64.0); return; }
+        else if (uHome * step(0.62, who) > 0.001 && bar < 0.5) { s.model = MODEL_GLOW; float side_ = abs(f.x) / half_.x, curtain = win == 1 ? smoothstep(0.45, 0.62, side_ + 0.10 * sin(f.y * 9.0) * fract(who * 5.0)) : 0.0; s.albedo = mix(mix(vec3(1.0, 0.50, 0.17), vec3(1.0, 0.74, 0.42), fract(who * 13.0)), mix(vec3(0.75, 0.16, 0.07), vec3(0.80, 0.50, 0.22), fract(who * 29.0)), curtain * 0.8) * (0.55 + 0.45 * smoothstep(-0.5, 0.5, f.y)); s.param = min(0.95, uHome * (0.3 + 1.0 * fract(who * 7.0)) * (1.0 - 0.5 * curtain) / 64.0); return; }
+        else if (win == 2 && who < 0.30) { float slat = 0.5 + 0.5 * cos(p.x * 48.0); c = mix(vec3(0.105, 0.060, 0.030), vec3(0.045, 0.135, 0.180), step(0.17, who)) * (0.75 + 0.4 * n1) * mix(1.0, 0.7 + 0.4 * slat, fine); r = 0.8; } /* shutters of wood, some of them blue */
         else { c = mix(win == 2 ? vec3(0.030, 0.020, 0.014) : vec3(0.030, 0.038, 0.046), vec3(0.42, 0.40, 0.36), bar); r = win == 2 ? 0.9 : mix(0.08, 0.6, bar); } }
     }
     s.albedo = c; s.rough = clamp(r, 0.05, 1.0);`,

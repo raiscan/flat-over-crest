@@ -22,9 +22,10 @@ export interface AirLook {
   /** motes of dust or pollen shining in the sun, 0..1 */ motes?: number; /** somebody has the lights on: how bright the windows of the houses are, against middle grey */ windows?: number;
 }
 
-export const COMMON_HEAD = `
 /** 0 on the lines of a crazed surface, growing towards the middle of each piece */
-float crazed(vec2 p) { vec2 c = floor(p), f = p - c; float a = 9.0, b = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), o = g + hash22(c + g) - f; float l = dot(o, o); if (l < a) { b = a; a = l; } else if (l < b) b = l; } return sqrt(b) - sqrt(a); }
+export const CRAZED = `float crazed(vec2 p) { vec2 c = floor(p), f = p - c; float a = 9.0, b = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), o = g + hash22(c + g) - f; float l = dot(o, o); if (l < a) { b = a; a = l; } else if (l < b) b = l; } return sqrt(b) - sqrt(a); }`;
+export const COMMON_HEAD = `
+${CRAZED}
 void groundRipples(inout vec2 rip, vec2 xz, float dist) {
   float t = uTime.x, k = 1.0 / (1.0 + dist * 0.06);
   rip += (vec2(vnoise(xz * 7.0 + vec2(t * 1.1, -t * 0.7)), vnoise(xz * 7.0 + vec2(-t * 0.8, t * 0.9) + 9.0)) - 0.5) * 0.030 * k * (0.4 + uWind.z);

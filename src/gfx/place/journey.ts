@@ -24,8 +24,8 @@ const FROST = over(LOOSE_ROAD, `  float on = abs(d) < 99.0 ? smoothstep(-0.6, 0.
   float rib = fbm2(world.xz * 0.011 + world.y * 0.006), lies = smoothstep(0.42, 0.74, N.y + (rib - 0.5) * 0.7); c = mix(c, mix(vec3(0.16, 0.17, 0.20), vec3(0.78, 0.83, 0.91), lies), hill); r = mix(r, 0.8, hill);`);
 /** mountain tar, swept clean between walls of snow: it lies from a certain height on, but never on the road */
 const SNOWED = TARMAC_ROAD.replace('snow = high * lies;', 'snow = high * lies * (abs(d) < 99.0 ? smoothstep(-0.05, 0.55, e + (n2 - 0.5) * 0.5) : 1.0);').replace('smoothstep(uMisc3.y, uMisc3.y + 170.0, world.y + (n3 - 0.5) * 60.0 + (vnoise(world.xz * 0.0057) - 0.5) * 240.0)', 'smoothstep(uMisc3.y, uMisc3.y + 46.0, world.y + (n3 - 0.5) * 22.0 + (vnoise(world.xz * 0.0057) - 0.5) * 60.0)');
-/** down in the harbour (behind n = 2300 of src/stage/place/ferry.ts) the streets are cobbled, and between them lie slabs */
-const COBBLES = over(TARMAC_ROAD, `  float port = smoothstep(-2290.0, -2330.0, world.z) * smoothstep(26.0, 20.0, world.y); if (port > 0.01) {
+/** down in the harbour (behind n = 2150 of src/stage/place/ferry.ts) the streets are cobbled, and between them lie slabs */
+const COBBLES = over(TARMAC_ROAD, `  float port = smoothstep(-2130.0, -2165.0, world.z) * smoothstep(26.0, 20.0, world.y); if (port > 0.01) {
     vec2 p = world.xz * mat2(0.94, 0.342, -0.342, 0.94), size = vec2(0.24, 0.15); float px = max(length(dFdx(p)), length(dFdy(p))), near = 1.0 - smoothstep(0.03, 0.10, px); p.y /= size.y; float row = floor(p.y); p.x = p.x / size.x + 0.5 * mod(row, 2.0); vec2 f = fract(p), j = min(f, 1.0 - f) * size; float stone = hash21(vec2(floor(p.x), row));
     vec3 k = mix(vec3(0.115, 0.115, 0.120), vec3(0.200, 0.190, 0.175), mix(0.5, stone, near)) * (0.85 + 0.3 * n3); k *= 1.0 - 0.6 * near * (1.0 - smoothstep(0.006, 0.024 + px, min(j.x, j.y))); c = mix(c, k, port * smoothstep(0.80, 0.92, N.y)); r = mix(r, mix(0.42, 0.72, n2), port); }`);
 
@@ -56,22 +56,24 @@ export const pass: LaterLook = {
 /** The Night Ferry: a clear night, and all the light there is comes from people */
 export const ferry: LaterLook = {
   ground: ground([0.10, 0.10, 0.09], 0.7, HILL, COBBLES, { TARMAC: 1, SILT: 'vec3(0.006, 0.010, 0.016)' }),
-  airs: { ferry_night: air({ sky: 'fjell_night', sunSide: 0.4, skyGain: 1, sunGain: 0, sun: [1, 1, 1], sunSize: 6, fog: { density: 0.0011, falloff: 0.02, haze: 0.00012, tint: [1, 1, 1], extinction: [1, 1, 1], g: 0.6, sun: 0, banks: 0.35 }, wet: 0.35, rain: 0, snow: 0, wind: 0.2, exposure: 1.55, adapt: 0.5, grade: grade(1.5, 1.06, -0.01), lamps: 1, lampPower: 6, aurora: 0, glow: [0.55, 0.62, 0.90], tint: [0.55, 0.72, 1.35], local: [0.55, 0.8], windows: 5 }) },
+  airs: { ferry_night: air({ sky: 'fjell_night', sunSide: 0.4, skyGain: 1, sunGain: 0, sun: [1, 1, 1], sunSize: 6, fog: { density: 0.0011, falloff: 0.02, haze: 0.00012, tint: [1, 1, 1], extinction: [1, 1, 1], g: 0.6, sun: 0, banks: 0.35 }, wet: 0.35, rain: 0, snow: 0, wind: 0.2, exposure: 1.55, adapt: 0.5, grade: grade(1.5, 1.06, -0.01), lamps: 1, lampPower: 6, aurora: 0, glow: [0.55, 0.62, 0.90], tint: [0.55, 0.72, 1.35], local: [0.55, 0.8], windows: 2.6 }) },
   palette: GREY, dirt: [0.16, 0.15, 0.14], herds: [], birds: {}, crowd: 'wet', homes: 'coast', cover: { as: 'col' },
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.5, 0.5, 0.5])],
 };
 /** The Gorge: the sun has just come over the edge, and half of every wall lies in shadow */
 export const gorge: LaterLook = {
   ground: ground([0.30, 0.135, 0.070], 0.9, RED_LAYERS, COMMON_HEAD + RED_GROUND, { SINK: '0.06', SILT: 'vec3(0.050, 0.045, 0.030)' }),
-  airs: { gorge_morning: air({ sky: 'terra_noon', sunSide: 0.95, skyGain: 1.15, sunGain: 4.2, sun: [1.24, 1.0, 0.76], sunElevation: 0.62, sunSize: 0.6, fog: { density: 0.0003, falloff: 0.014, haze: 0.00007, tint: [1.0, 0.98, 0.98], extinction: [0.89, 1, 1.13], g: 0.72, sun: 0.6, banks: 0.05 }, wet: 0, rain: 0, snow: 0, wind: 0.3, exposure: 1.18, adapt: 0.42, grade: grade(1.48, 1.08, 0.01), lamps: 0, motes: 0.4, windows: 0.8 }) },
+  airs: { gorge_morning: air({ sky: 'terra_noon', sunSide: 0.95, skyGain: 1.15, sunGain: 4.2, sun: [1.24, 1.0, 0.76], sunElevation: 0.62, sunSize: 0.6, fog: { density: 0.0003, falloff: 0.014, haze: 0.00007, tint: [1.0, 0.98, 0.98], extinction: [0.89, 1, 1.13], g: 0.72, sun: 0.6, banks: 0.05 }, wet: 0, rain: 0, snow: 0, wind: 0.3, exposure: 1.18, adapt: 0.42, grade: grade(1.48, 1.08, 0.01), lamps: 0, motes: 0.4, windows: 0.2 }) },
   palette: { clodMist: [0.66, 0.42, 0.27], dust: [0.70, 0.42, 0.25], mist: [0.74, 0.56, 0.42], clod: [0.36, 0.17, 0.085], water: [0.80, 0.70, 0.58], tuft: [0.42, 0.36, 0.16], leaf: [0.36, 0.33, 0.15], stone: [0.38, 0.20, 0.12] }, dirt: [0.36, 0.17, 0.085],
   herds: [], birds: { soar: ['eagle', 1.4, 2] }, crowd: 'warm', homes: 'terra', veils: 0.3, clumps: true,
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.74, 0.50, 0.32])],
 };
+/** in the alleys the ground is clay that feet and wheels have pressed for a thousand years, and no wind combs ribs into it */
+const TRODDEN = over(SAND_GROUND, `  float town = smoothstep(40.0, 90.0, -world.z) * smoothstep(2700.0, 2640.0, -world.z); if (town > 0.0) { float grit = vnoise(world.xz * 14.0), dry = crazed(world.xz * 0.9) / 0.9; vec3 k = mix(vec3(0.300, 0.190, 0.105), vec3(0.440, 0.295, 0.170), smoothstep(0.25, 0.75, n2 * 0.5 + n3 * 0.5)) * (0.86 + 0.28 * grit) * (1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.05, dry)) * (1.0 - smoothstep(12.0, 40.0, dist))); c = mix(c, k, 0.86 * town); r = mix(r, 0.92, town); }`);
 /** The Mud City: the last sun lies on the walls, and in the alleys it is nearly dark */
 export const medina: LaterLook = {
-  ground: ground([0.40, 0.27, 0.15], 0.8, SAND_LAYERS, COMMON_HEAD + SAND_GROUND, { SINK: '0.05', GROOVE: '0.02' }),
-  airs: { medina_gold: air({ sky: 'terra_low', sunSide: -0.62, skyGain: 1.05, sunGain: 4.6, sun: [1.44, 0.96, 0.54], sunElevation: 0.40, sunSize: 0.7, fog: { density: 0.0007, falloff: 0.020, haze: 0.00010, tint: [1.08, 0.96, 0.84], extinction: [0.90, 1, 1.14], g: 0.74, sun: 0.9, banks: 0.1 }, wet: 0, rain: 0, snow: 0, wind: 0.2, exposure: 1.30, adapt: 0.48, grade: grade(1.46, 1.08, 0.02), lamps: 0, motes: 0.7, windows: 2.0 }) },
+  ground: ground([0.40, 0.27, 0.15], 0.8, SAND_LAYERS, COMMON_HEAD + TRODDEN, { SINK: '0.05', GROOVE: '0.02' }),
+  airs: { medina_gold: air({ sky: 'terra_low', sunSide: -0.62, tint: [1.24, 1.0, 0.80], skyGain: 1.05, sunGain: 4.6, sun: [1.44, 0.96, 0.54], sunElevation: 0.40, sunSize: 0.7, fog: { density: 0.0007, falloff: 0.020, haze: 0.00010, tint: [1.08, 0.96, 0.84], extinction: [0.90, 1, 1.14], g: 0.74, sun: 0.9, banks: 0.1 }, wet: 0, rain: 0, snow: 0, wind: 0.2, exposure: 1.30, adapt: 0.48, grade: grade(1.46, 1.08, 0.02), lamps: 0, motes: 0.7, windows: 0.45 }) },
   palette: { clodMist: [0.72, 0.56, 0.38], dust: [0.76, 0.56, 0.36], mist: [0.80, 0.66, 0.48], clod: [0.48, 0.32, 0.18], water: [0.80, 0.72, 0.60], tuft: [0.46, 0.40, 0.20], leaf: [0.42, 0.38, 0.20], stone: [0.36, 0.28, 0.20] }, dirt: [0.42, 0.29, 0.17],
   herds: [], birds: {}, crowd: 'warm', homes: 'terra', veils: 0.3,
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.76, 0.56, 0.36])],

@@ -28,8 +28,8 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     return h;
   };
 }
-/** dark spruces in the valley, thinner and thinner up to the top, none above it */
-const wood = (N: Noise2, x: number, z: number): number => { const n = -z, { high } = ground().read(x, z); return saturate((N.at(x / 160, n / 160) + 0.35) * 2.4) * smoothstep(236, 150, high) * smoothstep(3600, 3400, n); };
+/** dark spruces in the valley, thinner and thinner up to the top, none above it, and none that would hide the bay */
+const wood = (N: Noise2, x: number, z: number): number => { const n = -z, { high } = ground().read(x, z); return saturate((N.at(x / 160, n / 160) + 0.35) * 2.4) * smoothstep(236, 150, high) * smoothstep(4, -14, n - EDGE(x)); };
 
 function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { props, rng, at, half } = k;

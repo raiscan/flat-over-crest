@@ -74,7 +74,7 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
   void spec; const all = [...DUNES, ...LATER_ON.map(([n, low, high, up, down, skew, bow]) => dune(n, way().at(n), low, high, up, down, skew, bow))]; return (x, z) => {
     const n = -z, e = beyond(x, n), side = Math.abs(x);
     let h = 34 + 1.1 * N.at((n + 0.3 * x) / 78, x / 260) + 3 * N.fbm(x / 700, n / 700, 2) + 9 * smoothstep(-660, -960, n) * smoothstep(-1420, -1080, n) - 6 * smoothstep(4300, 4700, n); // one starts from a rise, and sees all of it
-    if (side < 520) { const fade = smoothstep(520, 300, side); for (const d of all) { const o = x - d.x, t = n - d.n - d.skew * o - d.bow * (o / 100) ** 2 - 5 * N.at(x / 62, d.n); if (t > -d.up && t < d.down) h += fade * across(t, d.up, d.down) * lerp(d.low, d.high, smoothstep(d.from, d.to, Math.abs(o) + 5 * M.at(x / 40, d.n))) * (1 + 0.18 * M.at(x / 55, d.n + 9)); } }
+    if (side < 520) { const fade = smoothstep(520, 300, side); for (const d of all) { if (Math.abs(n - d.n) > 420) continue; const o = x - d.x, t = n - d.n - d.skew * o - d.bow * (o / 100) ** 2 - 5 * N.at(x / 62, d.n); if (t > -d.up && t < d.down) h += fade * across(t, d.up, d.down) * lerp(d.low, d.high, smoothstep(d.from, d.to, Math.abs(o) + 5 * M.at(x / 40, d.n))) * (1 + 0.18 * M.at(x / 55, d.n + 9)); } }
     // the hill in the fork: no way over it for anybody in a hurry, but nobody who strays onto its foot is thrown over
     for (const [ix, iN, along, wide, tall] of ISLES) { const u = (n - iN) / along, v = (x - ix) / wide, r = Math.sqrt(u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.4) h += tall * smoothstep(1.25, 0.05, r) * (1 + 0.25 * N.at(n / 60, 4.4)); }
     // soft sand lies as a low drift, knee-high in its middle
