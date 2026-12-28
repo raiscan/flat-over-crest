@@ -1,7 +1,7 @@
 import { CAR_SPEC, Hit, PLACES, Surface, limitOf } from '../contracts';
 import type { AudioFrame, CarId, CoDriverId, HornKind, OwnEngine, PlaceId, SimEvent, Thud, UiSound, VehicleState, Volumes } from '../contracts';
 import { factsOf } from '../shared/places';
-import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
+import { createEngine, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
 import { Horn } from './horn';
 import { AudioLibrary, roadBeds } from './library';
@@ -197,8 +197,7 @@ export class RallyAudio {
     this.crowdPan = ctx.createStereoPanner();
     this.crowdPan.connect(this.buses.effects);
     this.horn = new Horn(ctx, this.buses.effects);
-    this.engineReady = createEngine(ctx, this.exhaustFilter, this.gearFilter,
-      car => library.decode(ctx, fallbackBank(car))).then(engine => {
+    this.engineReady = createEngine(ctx, this.exhaustFilter, this.gearFilter).then(engine => {
       this.engine = engine;
       engine.onBang = strength => { this.fire = Math.max(this.fire, strength); };
       engine.setCar(this.voice, this.now());

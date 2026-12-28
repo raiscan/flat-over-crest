@@ -98,7 +98,7 @@ export const CHIMNEY: Record<string, [number, number, number]> = { cabin: [4.96,
 /** High cliffs over the Atlantic: how it looks */
 export const coast: LaterLook = {
   ground: { ...ground([0.11, 0.13, 0.06], 0.95, [
-    { name: 'coast_tarmac', size: 4, bump: 1, tint: [0.78, 0.78, 0.79] }, { name: 'asphalt_edge', size: 2.6, bump: 1.1, tint: [0.80, 0.78, 0.74] }, { name: 'strand', size: 2, bump: 1 }, { name: 'grass_short_wet', size: 2.2, bump: 1, tint: [0.72, 1.12, 0.62] },
+    { name: 'coast_tarmac', size: 4, bump: 1, tint: [0.78, 0.78, 0.79] }, { name: 'asphalt_edge', size: 2.6, bump: 1.1, tint: [0.80, 0.78, 0.74] }, { name: 'strand', size: 2, bump: 1 }, { name: 'grass_short_wet', size: 2.2, bump: 1, tint: [0.72, 1.12, 0.62], road: true },
     { name: 'grass_dry', size: 2.4, bump: 1, tint: [0.66, 0.94, 0.50] }, { name: 'heath', size: 3, bump: 1.1, tint: [0.88, 0.84, 0.60] }, { name: 'coast_rock', size: 7, bump: 1.2 }, { name: 'grass_short_wet', size: 3.4, bump: 0.9, tint: [0.80, 1.24, 0.62] }], LANE, { TARMAC: 1 }), walls: [0.225, 0.222, 0.205, 0.72] },
   airs: {
     coast_sun: { sky: 'coast_sun', sunSide: -0.9, skyGain: 1.0, sunGain: 4.6, sun: [1.12, 1, 0.84], sunSize: 0.6, fog: { density: 0.00042, falloff: 0.012, haze: 0.00010, tint: [0.90, 1, 1.10], extinction: [0.86, 1, 1.18], g: 0.74, sun: 1, banks: 0.1 }, wet: 0.08, rain: 0, snow: 0, wind: 0.62, exposure: 1.40, adapt: 0.4, grade: grade(1.48, 1.24, 0.01), lamps: 0, motes: 0.12, clouds: [0.36, 0.72, 1 / 460, 13] },

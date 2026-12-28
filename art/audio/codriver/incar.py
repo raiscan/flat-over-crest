@@ -13,7 +13,7 @@ def calls(x, gap=0.2):
     if a is not None: out.append((a * n, len(x)))
     return out
 def bed(seconds):
-    bank, limit = load(A + 'engine-vesper.mp3'), 7300; rpms = [920, 1510, 2250, 3080, limit * .53, limit * .69, limit * .85, limit * 1.035]; n = int(seconds * RATE); t = np.arange(n) / RATE
+    bank, limit = load(HERE + '/engine.mp3'), 7300; rpms = [920, 1510, 2250, 3080, limit * .53, limit * .69, limit * .85, limit * 1.035]; n = int(seconds * RATE); t = np.arange(n) / RATE
     rpm = np.empty(n); r, g = 3300.0, 0
     for i in range(0, n, 240):
         r += [2500, 1500, 950, 700][g] * 0.01; rpm[i:i + 240] = r

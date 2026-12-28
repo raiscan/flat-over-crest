@@ -106,7 +106,7 @@ export class Renderer {
 
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
     this.air = AIRS[stage.spec.look]; const look = this.soil = GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
-    // the soil of a place weighs 340 MB: two stages of one place share it, and it goes when another place comes
+    // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
     const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
     this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + 120;

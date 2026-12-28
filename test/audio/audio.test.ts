@@ -3,7 +3,6 @@ import { ALL_CARS, CAR_SPEC, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
 import { CO_DRIVER, coDrivers } from '../../src/shared/codrivers';
 import { engineVoices, makeEngineModel, makeModel } from '../../src/audio/engine-model';
-import { fallbackBank, recorded } from '../../src/audio/engine';
 import { HORNS, overtones } from '../../src/audio/horn';
 import { roadBeds } from '../../src/audio/library';
 import type { Slice } from '../../src/audio/library';
@@ -36,7 +35,7 @@ describe('audio assets', () => {
       'barrier', 'rock', 'bush', 'post', 'bale', 'scrape', 'ratchet', 'starter'];
     for (const key of keys) expect(effects[key], key).toBeDefined();
 
-    const names = new Set<string>([...roadBeds, ...PLACES.map(place => factsOf(place)?.bed ?? place), 'menu', 'results', 'rain', 'crowd', ...ALL_CARS.map(fallbackBank)]);
+    const names = new Set<string>([...roadBeds, ...PLACES.map(place => factsOf(place)?.bed ?? place), 'menu', 'results', 'rain', 'crowd']);
     for (const [bank, start, duration] of Object.values(effects)) {
       expect(start).toBeGreaterThanOrEqual(0);
       expect(duration).toBeGreaterThan(0.03);
@@ -48,11 +47,7 @@ describe('audio assets', () => {
       expect(await file.exists(), name).toBe(true);
       bytes += file.size;
     }
-    expect(bytes).toBeLessThanOrEqual(2_600_000 + 225_000 * new Set(ALL_CARS.map(fallbackBank)).size);
-  });
-
-  test('a car without recordings of its own borrows from a relative: a motor from a motor, an engine from an engine', () => {
-    for (const car of ALL_CARS) expect(!!CAR_SPEC[recorded(car)].electric, `${car} as ${recorded(car)}`).toBe(!!CAR_SPEC[car].electric);
+    expect(bytes).toBeLessThanOrEqual(2_600_000);
   });
 
   test('every co-driver has the same recordings, says hello and is not heavier than the others', () => {
@@ -132,7 +127,7 @@ describe('co-driver', () => {
 
 describe('horns', () => {
   test('every car has its own horn, and none is louder than the others', () => {
-    const sounds = new Set(ALL_CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join()));
+    const sounds = new Set(ALL_CARS.map(car => HORNS[car].chord.join() || HORNS[car].tune.join() || HORNS[car].kettle?.join())); // two of them whistle, each at its own pitch
     expect(sounds.size).toBe(ALL_CARS.length);
     for (const car of ALL_CARS) {
       const spec = HORNS[car];
