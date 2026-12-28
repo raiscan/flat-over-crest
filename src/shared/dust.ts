@@ -71,7 +71,7 @@ export interface Mark { gold: number; pace: number }
  * How the seven drive: the first a little slower than gold, so that a good drive wins, but not by minutes; the third as somebody who has all the help there is and keeps to the track, so that this is enough for the box; the rest behind.
  * `share`: from gold to the computer's pace; `more`: and so much slower than that. RELAX: how much they let up each time somebody has been all the way without a trophy
  */
-const DRIVES: readonly (readonly [share: number, more: number])[] = [[0, 0.04], [0.6, 0.03], [1, 0.10], [1, 0.17], [1, 0.26], [1, 0.37], [1, 0.50]], RELAX = 0.07;
+const DRIVES: readonly (readonly [share: number, more: number])[] = [[0, 0.04], [0.25, 0.04], [1, 0.10], [1, 0.17], [1, 0.26], [1, 0.37], [1, 0.50]], RELAX = 0.07;
 export function otherTime(no: number, ease: number, who: number, stage: number, { gold, pace }: Mark): number {
   const luck = hash01(no * 31 + who, stage * 7 + 3) - 0.5, bad = mishap(no, stage), [share, more] = DRIVES[who]!; return (gold + (pace - gold) * share) * (1 + more + RELAX * ease + 0.06 * luck) + (bad?.who === who ? bad.cost : 0);
 }
