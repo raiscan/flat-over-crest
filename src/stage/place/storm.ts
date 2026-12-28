@@ -13,8 +13,8 @@ import { across, aslant, bent, country, drift, one, setter, trail } from './open
 
 /**
  * Dust Run, 7: The Storm. Five kilometres in which one can hardly see, from the wall of sand at which The Big Nothing ends to the towers of a city.
- * Tense, but fair: every 45 metres stands a post with a lamp, on the outside of the bends, and from each one sees the next. Nothing but the thin posts stands nearer to the track than twelve metres, the valley
- * leads everybody back, and now and then the air thins and lets one breathe. Orange lamps lead along the rough side of the fork.
+ * Tense, but fair: the lamps say on which side of the way they stand, and from everywhere one sees three of them (lamps() below). Nothing but the thin posts stands nearer to the track than twelve metres, the valley
+ * leads everybody back, and now and then the air thins and lets one breathe. A little red one at the foot of each leads along the rough side of the fork.
  */
 const LONG = 5129, BAND = 100;
 /** the track: x, n, radius. Never a hairpin, but the next bend is always near */
