@@ -1,0 +1,51 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { MeshoptEncoder } from 'meshoptimizer';
+import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
+import { parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
+import { levels, unpackShapes } from '../../src/gfx/levels.ts';
+import { budget, choose } from '../../tools/levels.ts';
+
+await MeshoptEncoder.ready;
+const some = (seed: number) => () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+/** a hilly sheet of n x n squares, with everything a corner can have */
+function sheet(n: number, material = 'paint', rich = true): Part {
+  const w = n + 1, r = some(n), position = new Float32Array(w * w * 3), normal = new Float32Array(w * w * 3), index: number[] = [];
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { position.set([x / n, Math.sin(x * 0.3) * 0.05, y / n], (y * w + x) * 3); normal.set([0, 1, 0], (y * w + x) * 3); if (x < n && y < n) { const a = y * w + x; index.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } }
+  return { material, position, normal, uv: rich ? Float32Array.from({ length: w * w * 2 }, (_, i) => i % 2 ? Math.floor(i / 2 / w) / n : (i / 2 % w) / n) : null, color: rich ? Uint8Array.from({ length: w * w * 4 }, () => r() * 255) : null, index: Uint32Array.from(index) };
+}
+const node = (name: string, ...parts: Part[]): Node => ({ name, translation: [1, 2, 3], rotation: [0, 0, 0, 1], parent: -1, parts });
+/** some of the triangles of a part, some of them turned to begin at another corner */
+const pick = (p: Part, share: number, r: () => number) => Uint32Array.from(Array.from({ length: p.index.length / 3 }, (_, t) => t).filter(() => r() < share).flatMap(t => { const k = Math.floor(r() * 3); return [0, 1, 2].map(c => p.index[t * 3 + (c + k) % 3]); }));
+
+describe('smaller shapes in the words of the full one', () => {
+  test('whatever is picked comes out as it went in, one level after the other, and the full shape as it was', () => {
+    for (const share of [0.02, 0.4, 1]) {
+      const r = some(9), full = unpackNodes(packNodes([node('door', sheet(23), sheet(4, 'trim', false)), node('glass', sheet(9, 'glass'))])), l = levels();
+      const one = l.add(full, full.flatMap(n => n.parts.map(p => pick(p, share, r)))), two = l.add(one, one.flatMap(n => n.parts.map(p => pick(p, share, r)))), back = unpackShapes(l.behind(packNodes([node('door', sheet(23), sheet(4, 'trim', false)), node('glass', sheet(9, 'glass'))])));
+      expect(back).toEqual([full, one, two]); expect(back[1][0].translation).toEqual([1, 2, 3]);
+    }
+  });
+  test('a corner keeps everything it had, and one that no triangle needs is gone', () => {
+    const p = sheet(3), full = unpackNodes(packNodes([node('door', p)])), q = full[0].parts[0], l = levels(), [{ parts: [small] }] = l.add(full, [q.index.slice(0, 6)]), used = [...new Set(q.index.subarray(0, 6))].sort((a, b) => a - b);
+    expect(small.position.length / 3).toBe(used.length); used.forEach((v, i) => { expect(small.position.subarray(i * 3, i * 3 + 3)).toEqual(q.position.subarray(v * 3, v * 3 + 3)); expect(small.uv!.subarray(i * 2, i * 2 + 2)).toEqual(q.uv!.subarray(v * 2, v * 2 + 2)); expect(small.color!.subarray(i * 4, i * 4 + 4)).toEqual(q.color!.subarray(v * 4, v * 4 + 4)); });
+  });
+  test('a part may stay away, a whole node too, and it keeps its place so that nobody loses his parent', () => {
+    const full = unpackNodes(packNodes([node('body', sheet(5), sheet(5, 'trim')), { ...node('wheel', sheet(5, 'tyre')), parent: 0 }])), l = levels(), one = l.add(full, [new Uint32Array(0), full[0].parts[1].index, new Uint32Array(0)]), two = l.add(one, [one[0].parts[0].index.slice(0, 3)]);
+    const back = unpackShapes(l.behind(packNodes([node('body', sheet(5), sheet(5, 'trim')), { ...node('wheel', sheet(5, 'tyre')), parent: 0 }]))); expect(back).toEqual([full, one, two]); expect(back[1].map(n => [n.name, n.parent, n.parts.map(p => p.material)])).toEqual([['body', -1, ['trim']], ['wheel', 0, []]]);
+  });
+  test('a shape without smaller ones is still a shape', () => { const n = [node('stone', sheet(6))]; expect(unpackShapes(packNodes(n))).toEqual([unpackNodes(packNodes(n))]); });
+});
+
+const read = (f: string) => { const b = readFileSync(`assets/car/${f}.glb`); return parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer); }, plain = (s: string) => s.replace(/\.\d{3}$/, '');
+for (const id of ['tarn', 'errand']) test(`${id}: no part has more triangles than it may, nothing sticks out of the full shape, wheels stay round`, () => {
+  const packed = packNodes(read(id + '/car'), i => MeshoptEncoder.reorderMesh(i, true, true), 1e-4, 11, 95), full = unpackNodes(packed), may = [budget(read(id + '/car_lod1')), budget(read(id + '/car_lod2'))], { shapes, behind } = choose(full, may), t0 = performance.now(), back = unpackShapes(behind(packed)), ms = performance.now() - t0;
+  expect(back).toEqual([full, ...shapes]); expect(ms).toBeLessThan(400); expect(behind(packed).length - packed.length).toBeLessThan(packed.length * 0.12);
+  shapes.forEach((nodes, k) => { for (const n of nodes) {
+    const got = n.parts.reduce((a, p) => a + p.index.length / 3, 0), most = may[k].get(plain(n.name)) ?? 0; expect(`${k + 1} ${n.name} ${got <= most}`).toBe(`${k + 1} ${n.name} true`); if (most) expect(got).toBeGreaterThan(most * 0.5);
+    // how far the tyre reaches in 24 directions: with eight sides it would lose 25 mm in some of them
+    if (!/^wheel_/.test(n.name)) continue; const reach = (list: Node[]) => Array.from({ length: 24 }, (_, i) => { const y = Math.sin(i / 12 * Math.PI), z = Math.cos(i / 12 * Math.PI); let far = 0; for (const p of list.find(m => m.name === n.name)!.parts) if (p.material === 'tyre') for (const v of p.index) far = Math.max(far, p.position[v * 3 + 1] * y + p.position[v * 3 + 2] * z); return far; });
+    // the smallest shape is seen from 48 m, there a point of a 4K screen is 25 mm
+    const was = reach(full); reach(nodes).forEach((x, i) => expect(was[i] - x).toBeLessThan(k ? 0.025 : 0.006));
+  } });
+});

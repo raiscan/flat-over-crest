@@ -162,7 +162,8 @@ export function forget(paths: string[]): void { for (const p of carriers(paths))
 const twin = (path: string): string => globalThis.__TWINS__?.[path] ?? path;
 export const foldOf = (path: string): Fold | undefined => globalThis.__FOLDS__?.[twin(path)];
 const real = (path: string): string => foldOf(path)?.[0] ?? twin(path);
-interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout> }
+interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout>; /** models that come several out of one, by where that begins */ shapes?: Map<number, Shapes> }
+interface Shapes { all: Promise<Node[][]>; given: Set<number> }
 const OPEN = 10000, packs = new Map<string, Open>(), packOf = (path: string): string | undefined => globalThis.__PACKS__?.[path];
 /** what has to be brought to have these files */
 function carriers(paths: string[]): string[] { return globalThis.__PACKS__ ? [...new Set(paths.map(real).map(p => packOf(p) ?? p))] : paths; }
@@ -180,22 +181,27 @@ async function takeOut(p: Open, name: string, path: string, model: boolean): Pro
     const dir = path.slice(0, path.lastIndexOf('/') + 1);
     return assemble(JSON.parse(new TextDecoder().decode(bytes.subarray(at[0], at[1]))), file => fetchBytes(dir + file));
   }
-  const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
+  const [from, to, size, which] = at, make = () => help({ text: bytes.slice(from, to), size: size!, model });
+  if (size === undefined) return bytes.slice(from, to); if (!model) return make() as Promise<Uint8Array<ArrayBuffer>>;
+  if (which === undefined) return (await make() as Node[][])[0];
+  // made together, and each given away once: whoever takes one changes it
+  const known = p.shapes?.get(from), s = known && !known.given.has(which) ? known : { all: make() as Promise<Node[][]>, given: new Set<number>() }; (p.shapes ??= new Map()).set(from, s); s.given.add(which);
+  const shapes = await s.all, mine = shapes[which]; shapes[which] = []; return mine;
 }
 /** a packed model; null while developing, where models are files of their own */
 export const fetchModel = (path: string): Promise<Node[] | null> => fromPack(path, true) as Promise<Node[] | null>;
 
 /** two helpers unpack side by side; whatever a helper cannot do the page does itself */
-interface Helper { worker: Worker; jobs: Map<number, { done(x: Uint8Array<ArrayBuffer> | Node[]): void; fail(e: unknown): void }> }
+interface Helper { worker: Worker; jobs: Map<number, { done(x: Uint8Array<ArrayBuffer> | Node[][]): void; fail(e: unknown): void }> }
 let helpers: Helper[] | null = null, count = 0;
-function help(t: Omit<Task, 'id'>): Promise<Uint8Array<ArrayBuffer> | Node[]> {
+function help(t: Omit<Task, 'id'>): Promise<Uint8Array<ArrayBuffer> | Node[][]> {
   helpers ??= [0, 1].flatMap(() => {
     const worker = spawnWorker('shared'); if (!worker) return []; const h: Helper = { worker, jobs: new Map() };
-    worker.onmessage = (e: MessageEvent<{ id: number; result?: Uint8Array<ArrayBuffer> | Node[]; error?: string }>) => { const j = h.jobs.get(e.data.id); h.jobs.delete(e.data.id); if (e.data.result) j?.done(e.data.result); else j?.fail(new Error(e.data.error)); };
+    worker.onmessage = (e: MessageEvent<{ id: number; result?: Uint8Array<ArrayBuffer> | Node[][]; error?: string }>) => { const j = h.jobs.get(e.data.id); h.jobs.delete(e.data.id); if (e.data.result) j?.done(e.data.result); else j?.fail(new Error(e.data.error)); };
     worker.onerror = () => { helpers = helpers!.filter(x => x !== h); for (const j of h.jobs.values()) j.fail(new Error('a helper is gone')); h.jobs.clear(); }; return [h];
   });
   const h = helpers.reduce<Helper | null>((a, b) => a && a.jobs.size <= b.jobs.size ? a : b, null); if (!h) return unpack(t);
-  return new Promise<Uint8Array<ArrayBuffer> | Node[]>((done, fail) => { const id = ++count; h.jobs.set(id, { done, fail }); h.worker.postMessage({ id, ...t }); }).catch(() => unpack(t)); // the text was copied, not given away: it is still here
+  return new Promise<Uint8Array<ArrayBuffer> | Node[][]>((done, fail) => { const id = ++count; h.jobs.set(id, { done, fail }); h.worker.postMessage({ id, ...t }); }).catch(() => unpack(t)); // the text was copied, not given away: it is still here
 }
 /** which of a car's files are only seen from close by: they come after the others */
 export const isFine = (f: string): boolean => /\/full\.(txt|jpg|book\.webp)$/.test(f) || /_nrm\.(jpg|webp)$/.test(f) && !f.includes('/paint_nrm.');

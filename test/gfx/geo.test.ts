@@ -36,6 +36,6 @@ describe('packed models', () => {
   });
   test('as text, squeezed, it comes out of the helper the same, and no memory changes hands twice', async () => {
     const box: Node = { name: 'b', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'a', position: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1), uv: null, color: null, index: Uint32Array.of(0, 1, 2) }] }, small = deflateRawSync(packNodes([box, box], reorder));
-    const out = await unpack({ text: toLetters(small) as Uint8Array<ArrayBuffer>, size: small.length, model: true }) as Node[], mem = memory(out); expect(out).toEqual(unpackNodes(packNodes([box, box], reorder))); expect(new Set(mem).size).toBe(mem.length); expect(mem.length).toBe(6);
+    const out = await unpack({ text: toLetters(small) as Uint8Array<ArrayBuffer>, size: small.length, model: true }) as Node[][], mem = memory(out); expect(out).toEqual([unpackNodes(packNodes([box, box], reorder))]); expect(new Set(mem).size).toBe(mem.length); expect(mem.length).toBe(6);
   });
 });

@@ -9,15 +9,16 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { constants as Z, deflateRawSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
-import { packNodes } from '../src/gfx/geo.ts';
+import { packNodes, unpackNodes } from '../src/gfx/geo.ts';
 import { parseGLB } from '../src/gfx/glb.ts';
 import { sizeOfWebP } from '../src/shared/book.ts';
 import { sizesOf } from '../src/shared/lzma.ts';
 import { LZMA } from '../src/shared/unpack.ts';
 import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
+import { budget, choose } from './levels.ts';
 
-const STORE = join(ROOT, 'cache/build'), recipe = createHash('sha256'); for (const f of ['tools/lighter.ts', 'src/gfx/geo.ts']) recipe.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); const RECIPE = recipe.digest('hex');
+const STORE = join(ROOT, 'cache/build'), hash = (...files: string[]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); return h.digest('hex'); }, RECIPE = hash('tools/lighter.ts', 'src/gfx/geo.ts'), SMALLER = hash('tools/levels.ts', 'src/gfx/levels.ts');
 /** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
 export async function once(words: unknown, from: Uint8Array[], make: () => Promise<Uint8Array> | Uint8Array): Promise<Uint8Array> {
   const h = createHash('sha256').update(JSON.stringify([RECIPE, words])); for (const b of from) h.update(b); const file = join(STORE, h.digest('hex').slice(0, 32)); if (existsSync(file)) return readFileSync(file);
@@ -122,8 +123,8 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array): P
 
 // ---------------------------------------------------------------------------------------------- models
 await MeshoptEncoder.ready;
-/** how finely the corners stand (m) and point (bits a direction), and how many shades their colours have: a tenth of a millimetre for the car one walks round, whose shut lines lie so close to the paint that they break up otherwise, half a one for leaves, stones and people; the last shape of a car is seen from 50 m. Colours of other models are often numbers with a meaning and stay as they are */
-const fineness = (f: string): [number, number, number] => f.endsWith('/car.glb') ? [1e-4, 11, 95] : f.endsWith('/car_lod2.glb') ? [1e-3, 9, 95] : f.endsWith('/car_lod1.glb') ? [3e-4, 10, 95] : f.startsWith('car/') ? [2e-4, 10, 255] : /^(plants|rocks|props\/crowd)/.test(f) ? [5e-4, 9, 255] : [2.5e-4, 9, 255];
+/** how finely the corners stand (m) and point (bits a direction), and how many shades their colours have: a tenth of a millimetre for the car one walks round, whose shut lines lie so close to the paint that they break up otherwise, half a one for leaves, stones and people. Colours of other models are often numbers with a meaning and stay as they are */
+const fineness = (f: string): [number, number, number] => f.endsWith('/car.glb') ? [1e-4, 11, 95] : f.startsWith('car/') ? [2e-4, 10, 255] : /^(plants|rocks|props\/crowd)/.test(f) ? [5e-4, 9, 255] : [2.5e-4, 9, 255];
 /** the program that packs LZMA2, which is a tenth lighter than deflate for models and which src/shared/lzma.ts unpacks: 7-Zip or xz, whichever is there */
 const PACKER = Bun.which('7z') ? ['7z', 'a', '-txz', '-an', '-si', '-so', '-mx=9', '-m0=lzma2:d=16m:lc=0:lp=0:pb=0:fb=273:mc=2000', 'x'] : Bun.which('xz') ? ['xz', '-c', '-T1', '--lzma2=preset=9e,dict=16MiB,lc=0,lp=0,pb=0,nice=273,mf=bt4,depth=2000'] : null;
 if (!PACKER) console.log('neither 7z nor xz here: models are packed with deflate, which makes the page some 7 MB heavier');
@@ -144,12 +145,14 @@ export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]
   }
 }
 
-export function lightModel(f: string, raw: Buffer): Promise<Uint8Array> {
+/** `smaller`: the smaller shapes of this car. They only say how many triangles each part may have, and come out of the full one (levels.ts) */
+export function lightModel(f: string, raw: Buffer, smaller: Buffer[] = []): Promise<Uint8Array> {
   const pictures = f.startsWith('car/') ? Object.entries(JSON.parse(readFileSync(join(ROOT, 'assets', dirname(f), 'tex/materials.json'), 'utf8')) as Record<string, { textures?: object }>)
     .filter(([, m]) => Object.keys(m.textures ?? {}).length).map(([name]) => name) : null;
-  return once(['model', fineness(f), PACKER, pictures], [raw], () => {
-    const nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
+  return once(['model', fineness(f), PACKER, pictures, ...smaller.length ? [SMALLER] : []], [raw, ...smaller], () => {
+    const parse = (b: Buffer) => parseGLB(b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer), nodes = parse(raw);
     if (pictures) carLayers(nodes, pictures);
-    return squeeze(packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f)));
+    const shape = packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), ...fineness(f));
+    return squeeze(smaller.length ? choose(unpackNodes(shape), smaller.map(b => budget(parse(b)))).behind(shape) : shape);
   });
 }

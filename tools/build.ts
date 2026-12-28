@@ -48,14 +48,15 @@ const SET = /_(col|nrh|nrm|ra|mat|base|gain)\.(webp|jpg|png)$/;
 let all = walk(A).filter(f => /^ground\//.test(f) && SET.test(f) ? stands.has(f.replace(SET, '')) : !known.has(f) || stands.has(f));
 const places = (f: string) => [...stands.get(f) ?? []].join('-');
 
-// models: plants and rocks by the places they stand in, two packs per car (what the garage shows at once, and the full shape), one per file of roadside things and animals
+// models: plants and rocks by the places they stand in, one pack per car (its full shape, and behind it lists that say what of it makes the smaller ones), one per file of roadside things and animals
 // Keep neighbouring choices in one small pack. The ordinary garage never asks for any of these.
-const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, f.endsWith('/car.glb') ? '/full.txt' : '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
+const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsWith('car/') ? f.replace(/\/[^/]+$/, '/model.txt') : f.startsWith('props/homes-') ? 'props/homes.txt' : f.startsWith('props/') || f.startsWith('animals/') ? f.replace(/\.glb$/, '.txt') : f.split('/')[0] + '/models.txt';
 const packs: Record<string, Record<string, string | Uint8Array>> = {}, where: Record<string, string> = {}; let before = 0;
-const shapes = new Map<string, Uint8Array>(); await several(all.filter(f => f.endsWith('.glb')).map(f => async () => { const raw = readFileSync(join(A, f)); before += raw.length; shapes.set(f, await lightModel(f, raw)); }));
+const smaller = (f: string): string[] => f.startsWith('car/') && f.endsWith('/car.glb') ? [1, 2].map(k => f.replace('.glb', `_lod${k}.glb`)).filter(l => all.includes(l)) : [], out: Record<string, Record<string, [string, number]>> = {}; // the second: which models come out of another one, by pack
+const shapes = new Map<string, Uint8Array>(), told = new Set(all.flatMap(smaller)); await several(all.filter(f => f.endsWith('.glb') && !told.has(f)).map(f => async () => { const raws = [f, ...smaller(f)].map(l => readFileSync(join(A, l))); before += raws.reduce((a, b) => a + b.length, 0); shapes.set(f, await lightModel(f, raws[0], raws.slice(1))); }));
 // A stage only brings the plants and rocks that stand there. Very small packs go together.
 const woods = new Map<string, string>(); for (const [at, files] of Map.groupBy([...shapes.keys()].filter(f => /^(plants|rocks)\//.test(f)), places)) for (const f of files) woods.set(f, `plants/${at && files.reduce((a, f) => a + shapes.get(f)!.length, 0) >= 180e3 ? at : 'models'}.txt`);
-for (const f of [...shapes.keys()].sort()) (packs[where[f] = woods.get(f) ?? packOf(f)] ??= {})[f] = shapes.get(f)!;
+for (const f of [...shapes.keys()].sort()) { const pack = where[f] = woods.get(f) ?? packOf(f); (packs[pack] ??= {})[f] = shapes.get(f)!; smaller(f).forEach((l, i) => { where[l] = pack; (out[pack] ??= {})[l] = [f, i + 1]; }); }
 // Things that are wanted together travel together. Keep the same grouping as the game grows:
 // a change to one car must not make the player fetch every other car again.
 const MOST = 512, WHOLE = 256 * 2 ** 20, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
@@ -103,12 +104,12 @@ const ride = (f: string): string | null => {
   return used ? byPlace(set, used) : set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';
 };
 const loose = all.filter(f => !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f] && !where[f]);
-const seats = arrange(packs, where, new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; })), read), inside = new Map<string, string[]>();
+const seats = arrange(packs, new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; })), read), inside = new Map<string, string[]>();
 for (const [f, pack] of seats) { if (all.includes(pack)) throw new Error(`${pack} is a file of its own`); where[f] = pack; if (pack.endsWith('.txt')) (packs[pack] ??= {})[f] = f.endsWith('.json') ? readFileSync(join(A, f), 'utf8') : read(f); else inside.set(pack, [...inside.get(pack) ?? [], f]); }
 for (const [name, files] of inside) {
   if (name.endsWith('.webp')) { const b = bind(files.map(read)); books[name] = b.book; files.forEach((f, i) => { parts[f] = b.parts[i]; }); } else { let at = 0; for (const f of files) parts[f] = [at, at += read(f).length]; books[name] = Buffer.concat(files.map(read)); }
 }
-const texts: Record<string, string> = Object.fromEntries(Object.entries(packs).map(([k, v]) => [k, makePack(v)])), after = Object.values(texts).reduce((a, t) => a + t.length, 0);
+const texts: Record<string, string> = Object.fromEntries(Object.entries(packs).map(([k, v]) => [k, makePack(v, out[k])])), after = Object.values(texts).reduce((a, t) => a + t.length, 0);
 console.log(`${Object.keys(texts).length} packs, ${mb(after)} of text: models (${mb(before)} before) and ${Object.values(where).filter(p => p.endsWith('.txt')).length - shapes.size} other files; ${Object.keys(books).length} books, ${mb(Object.values(books).reduce((a, b) => a + b.length, 0))}, with ${Object.keys(parts).length} pictures and recordings`);
 
 const fonts = Object.fromEntries(all.filter(f => f.endsWith('.woff2')).map(f => [f, b64(readFileSync(join(A, f)))])), files = loose.filter(f => !where[f]);

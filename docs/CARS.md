@@ -28,7 +28,8 @@ A private car needs its line in `src/shared/privateer/cars.ts`, its road engine 
 
 `car.glb` (the full model, up to about 250,000 triangles and 11 MB), `car_lod1.glb` (up to 70,000), `car_lod2.glb` (up to 14,000),
 `car_proxy.glb` (one closed hull of up to 600 triangles, used in reflections and shadows), `car.json` (eye, places of the lamps
-and exhausts) and `tex/`. Everything together at most 16 MB.
+and exhausts) and `tex/`. Everything together at most 16 MB. The finished page makes both `lod` shapes out of the full one and only takes the number of triangles of each
+part from these files, so a part that is missing in them stays away from afar on the page too.
 
 **Axes:** origin on the ground at the middle of the wheelbase. In Blender the nose points to +Y and the right side is +X.
 

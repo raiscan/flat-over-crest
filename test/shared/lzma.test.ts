@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
-import { parseGLB } from '../../src/gfx/glb.ts';
+import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 import { toLetters } from '../../src/shared/letters.ts';
 import { sizesOf, unlzma } from '../../src/shared/lzma.ts';
 import { LZMA, unpack } from '../../src/shared/unpack.ts';
@@ -23,7 +23,7 @@ test('pieces that could not be packed are taken as they are, and rubbish is refu
 });
 const path = 'animals/croc.glb';
 test('a model as the build packs it is the same model in the game', async () => {
-  const raw = readFileSync('assets/' + path), z = await lightModel(path, raw), out = await unpack({ text: toLetters(z) as Uint8Array<ArrayBuffer>, size: z.length, model: true }), nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
-  expect((out as unknown[]).length).toBe(nodes.length); if (Bun.which('7z') || Bun.which('xz')) expect(z[0]).toBe(LZMA); const { MeshoptEncoder } = await import('meshoptimizer'); await MeshoptEncoder.ready;
-  expect(out).toEqual(unpackNodes(packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), 2.5e-4, 9, 255)));
+  const raw = readFileSync('assets/' + path), z = await lightModel(path, raw), out = await unpack({ text: toLetters(z) as Uint8Array<ArrayBuffer>, size: z.length, model: true }) as Node[][], nodes = parseGLB(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length) as ArrayBuffer);
+  expect(out.map(s => s.length)).toEqual([nodes.length]); if (Bun.which('7z') || Bun.which('xz')) expect(z[0]).toBe(LZMA); const { MeshoptEncoder } = await import('meshoptimizer'); await MeshoptEncoder.ready;
+  expect(out[0]).toEqual(unpackNodes(packNodes(nodes, i => MeshoptEncoder.reorderMesh(i, true, true), 2.5e-4, 9, 255)));
 }, 30_000);
