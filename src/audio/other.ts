@@ -4,7 +4,7 @@
  */
 import { CAR_SPEC, Hit, limitOf } from '../contracts';
 import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts';
-import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
+import { createEngine, voiceOf, type Engine } from './engine';
 import { Horn } from './horn';
 import { special } from '../shared/shed';
 import { ShedSound } from './tricks';
@@ -58,7 +58,7 @@ export class OtherCar {
     this.knocks = gain(ctx, this.dull);
     this.horn = new Horn(ctx, this.knocks);
     this.beds = roadBeds.map(name => loop(library.get(name)!, this.road));
-    void createEngine(ctx, this.tail, this.body, car => library.decode(ctx, fallbackBank(car))).then(engine => {
+    void createEngine(ctx, this.tail, this.body).then(engine => {
       this.engine = engine; engine.onBang = strength => { this.fire = Math.max(this.fire, strength); };
       if (this.car) engine.setCar(this.car, ctx.currentTime);
     }).catch(error => console.warn('The other engine stays silent', error));

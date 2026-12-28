@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect as check, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { bind } from '../../src/shared/book.ts';
-import { fromLetters, makePack, openPack, toLetters } from '../../src/shared/letters.ts';
+import { packNodes } from '../../src/gfx/geo.ts';
+import type { Node } from '../../src/gfx/glb.ts';
+import { levels } from '../../src/gfx/levels.ts';
+import { fromLetters, makePack, openPack, plainOf, toLetters } from '../../src/shared/letters.ts';
+import { deflateRawSync } from 'node:zlib';
 
 /** a line that answers when we say so */
 interface Call { path: string; answer(text: string): void; broken(): void; hungUp: boolean }
@@ -48,6 +52,7 @@ test('another stage overtakes: the first is given up, what both need is not fetc
   files.overtake(['sky/b.jpg', 'sky/c.jpg']); check(await only).toBe('Overtaken'); check(await both).toBe('Overtaken'); await rest(); check(asked()).toEqual(['sky/a.jpg', 'sky/b.jpg', 'sky/c.jpg'].slice(1));
   const b = files.fetchBytes('sky/b.jpg'); find('sky/b.jpg').answer('b'); check(text(await b)).toBe('b'); check(calls.filter(c => c.path === 'sky/b.jpg').length).toBe(1);
   const c = files.fetchBytes('sky/c.jpg'); find('sky/c.jpg').answer('c'); await c;
+  calls = []; const car = ['car/x/model.txt', 'onesies/0.txt'].map(f => files.fetchBytes(f)); await rest(); files.overtake([]); for (const f of asked()) find(f).answer('on'); check((await Promise.all(car)).map(text)).toEqual(['on', 'on']); // the co-driver on somebody's shoulders comes with the car
 });
 
 test('given up between two tries: the old try does not come back and does not harm the new one', async () => {
@@ -123,6 +128,30 @@ test('small files ride in a pack: it is fetched once, and whoever expects one of
   } finally { delete g.__PACKS__; }
 });
 
+test('the plain text of a pack comes squeezed as one where that is lighter, cutting lists too', async () => {
+  const dir = 'audio/voices/w/', index = dir + 'index.txt', table = JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ name: 'é' + i % 5, gold: 3 })));
+  const inside = { [dir + 'a.json']: table, [dir + 'x.glb']: bytes('ABC'), [dir + 'b.json']: '{"last": "é"}', [dir + 'home.mp3']: JSON.stringify([['one.mp3', 1, 3]]) }, pack = makePack(inside, {}, deflateRawSync(plainOf(inside)));
+  check(pack.length).toBeLessThan(makePack(inside).length / 3); check(openPack(bytes(pack).buffer).list[dir + 'a.json']).toEqual([0, bytes(table).length]);
+  check(openPack(bytes(makePack({ a: '{}' }, {}, deflateRawSync(bytes('{}')))).buffer).list).toEqual({ a: [0, 2] }); // too little to squeeze
+  calls = []; g.__PACKS__ = Object.fromEntries(Object.keys(inside).map(f => [f, index]));
+  try {
+    const all = Promise.all([files.fetchJSON(dir + 'a.json'), files.fetchJSON(dir + 'b.json'), files.fetchBytes(dir + 'x.glb'), files.fetchBytes(dir + 'home.mp3')]); await rest(); check(asked()).toEqual([index]); find(index).answer(pack);
+    while (!find(dir + 'one.mp3')) await rest(); find(dir + 'one.mp3').answer('abcd');
+    const [a, b, model, sound] = await all; check(a).toEqual(JSON.parse(table)); check(b).toEqual({ last: 'é' }); check(text(model)).toBe('ABC'); check(text(sound)).toBe('bc'); check(calls.length).toBe(2);
+  } finally { delete g.__PACKS__; }
+});
+
+test('the shapes of a car come out of one, each is given away once, and a second car of the same kind gets its own', async () => {
+  const square: Node = { name: 'door', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'paint', position: Float32Array.of(0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1), uv: null, color: null, index: Uint32Array.of(0, 1, 2, 0, 2, 3) }] };
+  const l = levels(), one = l.add([square], [Uint32Array.of(0, 1, 2)]); l.add(one, [new Uint32Array(0)]); const all = deflateRawSync(l.behind(packNodes([square]))), start = 'car/s/car', names = ['.glb', '_lod1.glb', '_lod2.glb'].map(e => start + e), count = (n: Node[] | null) => n!.map(m => m.parts.map(p => p.index.length / 3));
+  calls = []; g.__PACKS__ = Object.fromEntries(names.map(n => [n, 'car/s/model.txt'])); const pack = makePack({ [names[0]]: all }, { [names[1]]: [names[0], 1], [names[2]]: [names[0], 2] });
+  try {
+    const first = Promise.all([names[1], names[2]].map(files.fetchModel)); await rest(); check(asked()).toEqual(['car/s/model.txt']); find('car/s/model.txt').answer(pack); const [middle, small] = await first; check([middle, small].map(count)).toEqual([[[1]], [[]]]);
+    const full = await files.fetchModel(names[0]), again = await files.fetchModel(names[1]), both = await Promise.all([files.fetchModel(names[0]), files.fetchModel(names[0])]); check([full, again, ...both].map(count)).toEqual([[[2]], [[1]], [[2]], [[2]]]); check(calls.length).toBe(1);
+    check(new Set([full, ...both].map(n => n![0].parts[0].position)).size).toBe(3); check(again![0].parts[0].position).not.toBe(middle![0].parts[0].position);
+  } finally { delete g.__PACKS__; }
+});
+
 test('pages of a book of pictures and pieces of a long recording come from one fetch each', async () => {
   const picture = (last: number) => Uint8Array.from([...bytes('RIFF'), 24, 0, 0, 0, ...bytes('WEBPVP8 '), 12, 0, 0, 0, 0, 0, 0, 0x9d, 1, 0x2a, 16, 0, 16, 0, 0, last]), { book, parts } = bind([picture(1), picture(2)]);
   calls = []; g.__PACKS__ = { 'car/x/tex/a.webp': 'car/x/model.book.webp', 'car/x/tex/b.webp': 'car/x/model.book.webp', 'audio/v/col-1.mp3': 'audio/v/col.mp3', 'audio/v/col-2.mp3': 'audio/v/col.mp3' }; g.__PARTS__ = { 'car/x/tex/a.webp': parts[0], 'car/x/tex/b.webp': parts[1], 'audio/v/col-1.mp3': [0, 5], 'audio/v/col-2.mp3': [5, 8] };
@@ -164,9 +193,18 @@ test('a pack that did not come is asked for again, and what is not in it is name
   } finally { delete g.__PACKS__; }
 });
 
+test('a pack that came cut short says so and is not kept: whoever asks next gets a new one', async () => {
+  const inside = { 'car/y/a.json': JSON.stringify(Array.from({ length: 300 }, (_, i) => i)), 'car/y/b.bin': bytes('gearbox') }, whole = makePack(inside, {}, deflateRawSync(plainOf(inside))), paths = Object.keys(inside);
+  calls = []; g.__PACKS__ = Object.fromEntries(paths.map(p => [p, 'car/y/model.txt']));
+  try {
+    const short = Promise.all(paths.map(p => files.fetchBytes(p).then(() => 'came', String))); await rest(); find('car/y/model.txt').answer(whole.slice(0, whole.indexOf('\n') + 9)); for (const said of await short) check(said).toContain('came cut short');
+    const again = Promise.all(paths.map(p => files.fetchBytes(p))); await rest(); check(calls.length).toBe(2); find('car/y/model.txt').answer(whole); check((await again).map(text)).toEqual([inside['car/y/a.json'], 'gearbox']);
+  } finally { delete g.__PACKS__; }
+});
+
 test('bytes as letters: nothing is lost, whatever the length, and every letter is one a text file may hold', () => {
   for (const n of [0, 1, 2, 12, 13, 14, 255, 4099]) {
-    const b = Uint8Array.from({ length: n }, (_, i) => n === 255 ? 255 : (i * 7919 + n) >> 3 & 255), t = toLetters(b); check(t.length).toBe(Math.ceil(n * 8 / 13) * 2); check(fromLetters(t, n)).toEqual(b as never);
+    const b = Uint8Array.from({ length: n }, (_, i) => n === 255 ? 255 : (i * 7919 + n) >> 3 & 255), t = toLetters(b); check(t.length).toBe(Math.ceil(n * 8 / 13) * 2); check(fromLetters(t, n)).toEqual(b as never); if (n) check(() => fromLetters(t.subarray(2), n)).toThrow('missing');
     check([...t].every(c => c > 32 && c < 127 && !'"\\<'.includes(String.fromCharCode(c)))).toBe(true);
   }
   const { bytes: all, list } = openPack(bytes(makePack({ a: 'plain – text\n', b: Uint8Array.of(1, 2, 3), c: '' })).buffer); check(text(all.slice(...list.a.slice(0, 2) as [number, number]).buffer)).toBe('plain – text\n'); check([...fromLetters(all.subarray(list.b[0], list.b[1]), list.b[2]!)]).toEqual([1, 2, 3]); check(list.c[0]).toBe(list.c[1]);

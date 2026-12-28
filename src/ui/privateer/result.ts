@@ -32,7 +32,8 @@ export class PrivateerResultsScreen implements Screen {
     }
     /* there is nothing above this */ const crown = !!rally?.over && r.kind === 'rally' && r.cls.id === 'w' && rally.place === 1 && book.won.w === 1;
     if (crown) main.append(rise(h('p', 'words open', `World champion, in ${many(book.week - 1, 'week')}. It began with ${pounds(START)} in a biscuit tin.`), 7));
-    if (rally && (crown || r.opened)) main.classList.add('full');
+    if (rally && (crown || r.opened || r.tractor)) main.classList.add('full');
+    if (r.tractor) main.append(rise(h('p', 'words open', 'And the farmer has given you his tractor. It waits in the garage in the main menu.'), 7));
     if (r.opened) main.append(rise(h('p', 'words open', `The ${r.opened.name} class is open. ${r.opened.line}`), 7));
     /* the bill is sorted, the dearest first; there is no end to what can break */ const shown = r.bill.length > 5 ? 4 : 5;
     const tin = h('div', 'l sum', h('span', '', 'In the tin'), h('b', '', pounds(book.money))), over = !rally || rally.over, total = cost, line = (k: string, v: string, note?: string, cls = '') => h('div', 'l ' + cls, h('span', '', k, note ? h('small', '', note) : null), h('b', '', v));

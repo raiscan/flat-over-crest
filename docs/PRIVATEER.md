@@ -64,6 +64,8 @@ A new car needs one line in `cars.ts` and one in `src/sim/road.ts`; it is for sa
 
 The aim is the first rally in about twenty minutes, a useful club car in two hours and a full works machine in ten. A new tin holds £500. Four first attempts cost £48 and the Village Cup £25. The paper starts on the cheapest live advert. The map, paper and tuning shop count what is still to pay. The money stays yours.
 
+One thing leaves this career: whoever is among the first three in the Village Cup gets the farmer's tractor as well, in the garage of the normal game, just as in the normal career (`tractor` in `src/game/career.ts`). It is handed over on the way out to the main menu, also to somebody whose cup is older than this rule.
+
 `bun tools/privateer.ts --careers 250 --jobs 3` plays 250 careers apiece. Each cell gives median hours and starts in rallies, sprints and rallycross. A dash means fewer than half got there within forty hours or 500 weeks. The figures include two and a half minutes over the pages each week, two minutes in each service park and 25 seconds around each road.
 
 | Driver | First rally | Better banger in reach | Club car | Ready for National | World open | Modern car in reach | Full works machine | World Cup won |
