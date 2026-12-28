@@ -206,7 +206,7 @@ describe('the turbocharger', () => {
       expect(worst, car).toBeLessThan(2.2);
       expect(outside.every(Number.isFinite) && inside.every(Number.isFinite), car).toBe(true);
     }
-  });
+  }, 30_000); // every engine there is, and they become more
 });
 
 const loudness = (x: Float32Array, from = 0, to = x.length) => { const part = x.subarray(Math.round(from), Math.round(to)); let sum = 0; for (const v of part) sum += v * v; return Math.sqrt(sum / part.length); };

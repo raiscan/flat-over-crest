@@ -3,7 +3,8 @@
  * The rules are in src/shared/privateer/. Kept under a key of its own: the child's career, its purse and its times never hear of any of this.
  */
 import { TYRES, type AidStep, type Fit, type Paint, type StageSpec, type WrapId } from '../contracts.ts';
-import { LEVELS, ROADS, type LevelId } from '../shared/career.ts';
+import { LEVELS, ROADS, cupFor, type LevelId } from '../shared/career.ts';
+import type { Grade } from '../shared/prizes.ts';
 import { hash32 } from '../shared/rng.ts';
 import { PRIVATE_CARS, type PrivateCar, PINK, ROOM, known, lineOf } from '../shared/privateer/cars.ts';
 import { entries } from '../shared/privateer/field.ts';
@@ -57,6 +58,7 @@ export interface PrivateerResults {
   bill: Damage[];
   /** seconds added for being late out of the service park */ late: number;
   /** a class has just opened */ opened: Class | null;
+  /** the farmer has just given his tractor away, to the garage of the normal game */ tractor?: boolean;
   /** what this has cost to enter, and what it has brought */ paid: number; earned: number;
   /** the quickest time so far on this road, before this one; null: never been here */ before: number | null;
 }
@@ -134,6 +136,7 @@ export class Privateer {
   ads: Ad[] = []; shelf: GroupId[] = [];
   /** tests passed, those passed with distinction, and rallies finished in each class */ private done = new Set<string>(); private fine = new Set<string>(); private signed: Partial<Record<LevelId, number>> = {};
   /** best place in each rally */ best: Partial<Record<LevelId, number>> = {};
+  /** the Village Cup as the normal career counts its own: the colour of the cup, 0 for none */ get village(): Grade { return this.best.l ? cupFor(this.best.l) : 0; }
   /** the quickest time on every road, and with which car */ marks: Record<string, { time: number; id: PrivateCar }> = {};
   /** rallies won in each class, pounds by purpose, and the miles driven in every kind of car that has stood in this garage */ won: Partial<Record<LevelId, number>> = {}; sums: Partial<Record<Purpose, number>> = {}; album: Partial<Record<PrivateCar, number>> = {};
   /** what the village talks about: at the top of the next paper */ news = '';
