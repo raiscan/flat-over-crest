@@ -67,15 +67,19 @@ export function cragPart(): Part {
   }, ([x, y, z], [, up]) => { const k = 0.84 + 0.13 * bed(y!) + 0.05 * sin(x! * 90 + 2 * sin(z! * 70)) - 0.10 * max(0, sin(Math.atan2(z!, x!) * 11 + 3 * sin(y! * 6)) - 0.55) + 0.10 * max(0, up!), pale = 0.5 + 0.5 * sin(y! * 17 + 2); return [(0.44 + 0.07 * pale) * k, (0.275 + 0.055 * pale) * k, (0.170 + 0.045 * pale) * k]; });
   return b.done();
 }
-/** The first towers of a city of mud, far off when the storm lets go: walls as warm as the sand, with the ends of beams standing out of them. About 220 metres wide */
-export function towersPart(): Part {
-  const b = new Build(), MUD = [0.50, 0.32, 0.17], SHADE = [0.36, 0.22, 0.115], BEAM = [0.16, 0.10, 0.055];
-  box(b, plain, -118, 104, -2, 9, 0, 3, MUD); for (let x = -116; x < 104; x += 5.5) box(b, plain, x, x + 2.6, 9, 10.6, 0, 1.2, MUD); box(b, plain, -7, 7, -2, 7.4, -0.12, 0.2, [0.06, 0.04, 0.03]);
-  for (const [x, z, wide, tall] of [[-12, -1, 5.5, 21], [12, -1, 5.5, 23], [-60, 18, 8, 33], [-32, 40, 6, 26], [44, 30, 9, 41], [76, 14, 6, 24], [-98, 30, 7, 28], [104, 44, 7, 30]] as const) {
-    const w = wide / 2; for (let i = 0; i < 3; i++) { const k = 1 - i * 0.13; box(b, plain, x - w * k, x + w * k, i * tall / 3 - 2, (i + 1) * tall / 3, z - w * k, z + w * k, i % 2 ? SHADE : MUD); }
-    for (let y = tall * 0.35; y < tall - 1; y += tall / 7) for (const e of [-0.55, 0, 0.55]) b.rod([x + e * w, y, z - w - 1.1], [x + e * w, y, z - w + 0.6], 0.14, BEAM, 5); for (const e of [-0.74, 0.74]) for (const f of [-0.74, 0.74]) b.rod([x + e * w, tall, z + f * w], [x + e * w, tall + 2.2, z + f * w], 0.35, MUD, 6);
+/** A bridge that the wind has made: an arch of red rock, 42 metres from foot to foot inside and 27 high, across x. Its layers lie flat, and the softer ones have been blown out deeper */
+export function archPart(): Part {
+  const b = new Build(), ALONG = 150, AROUND = 56, { sin, cos, hypot } = Math, wave = (x: number, y: number, z: number): number => sin(x * 0.31 + 1.3 * sin(y * 0.23 + z * 0.17)) * 0.5 + sin(y * 0.52 + 1.1 * sin(z * 0.41 + x * 0.13) + 2) * 0.3 + sin(x * 0.9 + z * 1.1 + 1.6 * sin(y * 0.7)) * 0.2, bed = (y: number): number => sin(y * 1.25 + 0.8 * sin(y * 0.37)) * 0.6 + sin(y * 3.1 + 1) * 0.4;
+  const at = (i: number, j: number): number[] => {
+    const t = i / ALONG, a = -0.32 + t * (Math.PI + 0.64), w = j / AROUND * 6.2832, foot = Math.abs(t - 0.5) * 2, r = 4.5 + 4.8 * foot ** 3 + 0.6 * sin(t * 11 + 0.6), c = cos(w), d = sin(w), X = cos(a) * (25.5 + 1.8 * sin(t * 9)), Y = sin(a) * (26 + 1.5 * sin(t * 7 + 1)) + 0.5;
+    const x = X + cos(a) * c * r, y = Y + sin(a) * c * r * (1 + 0.35 * (1 - foot)), z = d * r * 0.78, more = 1 + 0.17 * wave(x, y, z) + 0.055 * bed(y) + 0.03 * sin(x * 2.3 + z * 1.9 + 2 * sin(y * 1.7)); return [X + (x - X) * more, Y + (y - Y) * more, z * more];
+  };
+  const p: number[][][] = []; for (let i = 0; i <= ALONG; i++) { p.push([]); for (let j = 0; j < AROUND; j++) p[i]!.push(at(i, j)); }
+  const first: number[] = []; for (let i = 0; i <= ALONG; i++) for (let j = 0; j < AROUND; j++) {
+    const [u0, u1, v0, v1, [x, y, z]] = [p[Math.max(0, i - 1)]![j]!, p[Math.min(ALONG, i + 1)]![j]!, p[i]![(j + AROUND - 1) % AROUND]!, p[i]![(j + 1) % AROUND]!, p[i]![j]! as [number, number, number]], u = u1.map((q, k) => q - u0[k]!), v = v1.map((q, k) => q - v0[k]!), n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], l = hypot(...n) || 1;
+    const k = 0.86 + 0.15 * bed(y + 0.5 * wave(x, y * 0.3, z)) + 0.10 * wave(x * 2.1, y * 2.7, z * 2.3) - 0.10 * Math.max(0, sin(x * 1.7 + 2 * sin(z)) - 0.6) /* water has run down here */, pale = 0.5 + 0.5 * sin(y * 0.55 + 0.4 * wave(x, y, z)); const o = b.at(x, y, z, n[0]! / l, n[1]! / l, n[2]! / l, [(0.38 + 0.08 * pale) * k, (0.150 + 0.070 * pale) * k, (0.075 + 0.045 * pale) * k]); if (!i && !j) first.push(o);
   }
-  return b.done();
+  for (let i = 0; i < ALONG; i++) for (let j = 0; j < AROUND; j++) { const o = first[0]!, q = (n: number, m: number) => o + n * AROUND + m % AROUND; b.tri(q(i, j), q(i + 1, j), q(i + 1, j + 1)); b.tri(q(i, j), q(i + 1, j + 1), q(i, j + 1)); } return b.done();
 }
 /** its driver, sitting on what is now the top, with the legs over the edge; and the arm with the cup of tea, which moves: it turns about its shoulder */
 export function driverPart(): Part { const b = new Build(), BLUE = [0.06, 0.12, 0.24], SKIN = [0.42, 0.24, 0.15]; box(b, plain, -0.24, 0.24, 0.05, 0.68, -0.13, 0.13, [0.62, 0.24, 0.06]); for (const x of [-0.13, 0.13]) { b.rod([x, 0.1, -0.05], [x, 0.12, -0.52], 0.085, BLUE, 7); b.rod([x, 0.12, -0.52], [x, -0.36, -0.60], 0.075, BLUE, 7); box(b, plain, x - 0.06, x + 0.06, -0.46, -0.36, -0.78, -0.52, DARK); } b.rod([0, 0.68, 0], [0, 0.78, 0], 0.06, SKIN, 7); b.rod([0, 0.78, -0.01], [0, 1.02, -0.01], 0.115, SKIN, 9); b.rod([0, 0.98, -0.01], [0, 1.08, -0.01], 0.135, TIN, 9); b.rod([-0.27, 0.6, 0], [-0.34, 0.2, -0.16], 0.055, [0.62, 0.24, 0.06], 6); return b.done(); }

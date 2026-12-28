@@ -1,4 +1,5 @@
 import { Hit, Surface, type RoadData, type StageSpec } from '../../contracts.ts';
+import { jars, palm } from './decor.ts';
 import { pump } from './links.ts';
 import { Mason } from './masonry.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
@@ -123,7 +124,11 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   for (const [x, n, r] of GRASS) for (let t = 0; t < r * 5; t++) { const a = rng.range(0, 6.2832), q = r * Math.sqrt(rng.next()), X = x + dcos(a) * q, N = n - dsin(a) * q; if (tufts(X, -N) > 0.5 && free(X, N, 0)) stand(rng.weighted(BUSH, s => s.weight), X, N, rng.range(0.7, 1.25), false); }
   for (const [a, b] of ISLES) for (const [n, size, i] of [[-100, 0.9, 2], [-28, 1.35, 1], [28, 1.1, 0], [98, 0.95, 2]] as const) rock(KOPJES[i]!, a + rng.range(-4, 4), b + n, size, 0.9); // bare rock on the back of the hill in the fork
   lies('lorry', ...LORRY, 2.6, 1.15, 1.9); posts(100); for (const [x, n, high, yaw] of CRAGS) { put('crag', x, n, yaw, { n: high }); k.out.circle(x, -n, high * 0.2, 400, Hit.Rock); }
-  { const p = k.at(-6, 0), m = new Mason(k); pump(m, { x: p.x, n: -p.z, yaw: p.psi, up: k.ground.height(p.x + 17, p.z) }); m.done(); }
+  { const p = k.at(-6, 0), m = new Mason(k); pump(m, { x: p.x, n: -p.z, yaw: p.psi, up: k.ground.height(p.x + 17, p.z) });
+    // at the foot of the Thumb, between the two ways, somebody has pitched black tents under palms, and lights a fire for tea
+    for (const [x, n, yaw, size] of [[56, 3766, 0.4, 1], [42, 3799, 1.2, 0.9], [69, 3823, -0.3, 1.1], [36, 3841, 0.7, 0.8]] as const) { m.put(x, n, yaw, 7 * size, 1.3, 9 * size, { stuff: 'cloth', tone: 0.12, solid: true }); m.put(x, n, yaw, 8.4 * size, 1.5, 10 * size, { shape: 'hip', stuff: 'wood', tone: 0.05, up: 1.25, solid: false }); m.put(x, n, yaw, 0.12, 3.4, 0.12, { stuff: 'wood', tone: 0.6, solid: false }); }
+    for (let t = 0; t < 17; t++) { const x = rng.range(14, 84), n = rng.range(3741, 3861); if (free(x, n, 14)) palm(m, x, n, rng.range(6, 11), rng); } jars(m, 62, 3791, rng, 4); m.put(60, 3807, 0, 1, 0.3, 1, { shape: 'cone', stuff: 'wood', tone: 0.1, solid: false }); m.put(60, 3807, 0, 0.5, 0.5, 0.5, { shape: 'cone', stuff: 'lamp', tone: 0.45, up: 0.15, solid: false });
+    { const path: number[] = []; for (let q = 0; q <= 18; q += 2) path.push(88, k.ground.height(88, -(3776 + q)), -(3776 + q)); k.props.push({ type: 'crowd', x: 88, y: k.ground.height(88, -3785), z: -3785, yaw: -Math.PI / 2, s: way().s(3785), d: -62, path, n: 11, seed: 4 }); } m.done(); }
 }
 
 export const dunes: Later = {
