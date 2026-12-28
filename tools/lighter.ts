@@ -135,6 +135,8 @@ const squeeze = async (b: Uint8Array) => {
   const all = [Z.Z_DEFAULT_STRATEGY, Z.Z_FILTERED].map((strategy): Uint8Array => deflateRawSync(b, { level: 9, memLevel: 9, strategy })); if (PACKER) all.push(unframed(await run(PACKER, b)));
   return all.reduce((a, b) => b.length < a.length ? b : a);
 };
+/** the plain text of a pack, squeezed the same way */
+export const lightText = (b: Uint8Array): Promise<Uint8Array> => once(['text', PACKER], [b], () => squeeze(b));
 /** Only paint has chips (the blue channel). A bare material never reads its picture coordinates.
  * Keep those on the driver and the gloves: giveArms chooses the dye of a sleeve by them. */
 export function carLayers(nodes: ReturnType<typeof parseGLB>, pictures: string[]): void {

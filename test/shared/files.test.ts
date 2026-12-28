@@ -4,7 +4,7 @@ import { bind } from '../../src/shared/book.ts';
 import { packNodes } from '../../src/gfx/geo.ts';
 import type { Node } from '../../src/gfx/glb.ts';
 import { levels } from '../../src/gfx/levels.ts';
-import { fromLetters, makePack, openPack, toLetters } from '../../src/shared/letters.ts';
+import { fromLetters, makePack, openPack, plainOf, toLetters } from '../../src/shared/letters.ts';
 import { deflateRawSync } from 'node:zlib';
 
 /** a line that answers when we say so */
@@ -124,6 +124,19 @@ test('small files ride in a pack: it is fetched once, and whoever expects one of
     check(text(await small)).toBe('pixels'); check(await table).toEqual({ gold: 3, with: 'é' } as never); check(text(await model)).toBe('ABC'); check(text(await big)).toBe('large'); check(calls.length).toBe(2);
     files.expect(['car/x/tex/small.webp']); await files.fetchAhead('car/x/a.glb'); check(text(await files.fetchBytes('car/x/tex/small.webp'))).toBe('pixels'); check(calls.length).toBe(2); // open already
     check(await files.fetchModel('car/x/tex/big.webp')).toBeNull();
+  } finally { delete g.__PACKS__; }
+});
+
+test('the plain text of a pack comes squeezed as one where that is lighter, cutting lists too', async () => {
+  const dir = 'audio/voices/w/', index = dir + 'index.txt', table = JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ name: 'é' + i % 5, gold: 3 })));
+  const inside = { [dir + 'a.json']: table, [dir + 'x.glb']: bytes('ABC'), [dir + 'b.json']: '{"last": "é"}', [dir + 'home.mp3']: JSON.stringify([['one.mp3', 1, 3]]) }, pack = makePack(inside, {}, deflateRawSync(plainOf(inside)));
+  check(pack.length).toBeLessThan(makePack(inside).length / 3); check(openPack(bytes(pack).buffer).list[dir + 'a.json']).toEqual([0, bytes(table).length]);
+  check(openPack(bytes(makePack({ a: '{}' }, {}, deflateRawSync(bytes('{}')))).buffer).list).toEqual({ a: [0, 2] }); // too little to squeeze
+  calls = []; g.__PACKS__ = Object.fromEntries(Object.keys(inside).map(f => [f, index]));
+  try {
+    const all = Promise.all([files.fetchJSON(dir + 'a.json'), files.fetchJSON(dir + 'b.json'), files.fetchBytes(dir + 'x.glb'), files.fetchBytes(dir + 'home.mp3')]); await rest(); check(asked()).toEqual([index]); find(index).answer(pack);
+    while (!find(dir + 'one.mp3')) await rest(); find(dir + 'one.mp3').answer('abcd');
+    const [a, b, model, sound] = await all; check(a).toEqual(JSON.parse(table)); check(b).toEqual({ last: 'é' }); check(text(model)).toBe('ABC'); check(text(sound)).toBe('bc'); check(calls.length).toBe(2);
   } finally { delete g.__PACKS__; }
 });
 

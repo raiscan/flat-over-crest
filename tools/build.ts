@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, wri
 import { dirname, join, relative } from 'node:path';
 import { bind } from '../src/shared/book.ts';
 import { isFine } from '../src/shared/files.ts';
-import { makePack } from '../src/shared/letters.ts';
+import { makePack, plainOf } from '../src/shared/letters.ts';
 import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
@@ -20,7 +20,7 @@ import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
 import { REDRAWN } from './levels.ts';
-import { lighter, lightModel, several } from './lighter.ts';
+import { lighter, lightModel, lightText, several } from './lighter.ts';
 
 const args = process.argv.slice(2), both = !args.includes('--web') && !args.includes('--offline'), web = both || args.includes('--web'), offline = both || args.includes('--offline');
 const A = join(ROOT, 'assets'), D = join(ROOT, 'dist'), mb = (n: number) => (n / 1e6).toFixed(1) + ' MB', b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
@@ -110,7 +110,8 @@ for (const [f, pack] of seats) { if (all.includes(pack)) throw new Error(`${pack
 for (const [name, files] of inside) {
   if (name.endsWith('.webp')) { const b = bind(files.map(read)); books[name] = b.book; files.forEach((f, i) => { parts[f] = b.parts[i]; }); } else { let at = 0; for (const f of files) parts[f] = [at, at += read(f).length]; books[name] = Buffer.concat(files.map(read)); }
 }
-const texts: Record<string, string> = Object.fromEntries(Object.entries(packs).map(([k, v]) => [k, makePack(v, out[k])])), after = Object.values(texts).reduce((a, t) => a + t.length, 0);
+const plains: Record<string, Uint8Array> = {}; await several(Object.entries(packs).map(([k, v]) => async () => { const b = plainOf(v); if (b.length) plains[k] = await lightText(b); }));
+const texts: Record<string, string> = Object.fromEntries(Object.entries(packs).map(([k, v]) => [k, makePack(v, out[k], plains[k])])), after = Object.values(texts).reduce((a, t) => a + t.length, 0);
 console.log(`${Object.keys(texts).length} packs, ${mb(after)} of text: models (${mb(before)} before) and ${Object.values(where).filter(p => p.endsWith('.txt')).length - shapes.size} other files; ${Object.keys(books).length} books, ${mb(Object.values(books).reduce((a, b) => a + b.length, 0))}, with ${Object.keys(parts).length} pictures and recordings`);
 
 const fonts = Object.fromEntries(all.filter(f => f.endsWith('.woff2')).map(f => [f, b64(readFileSync(join(A, f)))])), files = loose.filter(f => !where[f]);

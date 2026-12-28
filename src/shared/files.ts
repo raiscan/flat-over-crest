@@ -162,7 +162,7 @@ export function forget(paths: string[]): void { for (const p of carriers(paths))
 const twin = (path: string): string => globalThis.__TWINS__?.[path] ?? path;
 export const foldOf = (path: string): Fold | undefined => globalThis.__FOLDS__?.[twin(path)];
 const real = (path: string): string => foldOf(path)?.[0] ?? twin(path);
-interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout>; /** models that come several out of one, by where that begins */ shapes?: Map<number, Shapes> }
+interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout>; /** its plain text, if that came squeezed */ plain?: Promise<Uint8Array<ArrayBuffer>>; /** models that come several out of one, by where that begins */ shapes?: Map<number, Shapes> }
 interface Shapes { all: Promise<Node[][]>; given: Set<number> }
 const OPEN = 10000, packs = new Map<string, Open>(), packOf = (path: string): string | undefined => globalThis.__PACKS__?.[path];
 /** what has to be brought to have these files */
@@ -176,13 +176,14 @@ const close = (name: string, p: Open): void => { if (packs.get(name) === p) pack
 async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
   const { bytes, list } = await p.all, at = list[path]; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
   if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1]));
-  // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
-  if (name.endsWith('.txt') && path.endsWith('.mp3') && at[2] === undefined) {
-    const dir = path.slice(0, path.lastIndexOf('/') + 1);
-    return assemble(JSON.parse(new TextDecoder().decode(bytes.subarray(at[0], at[1]))), file => fetchBytes(dir + file));
-  }
   const [from, to, size, which] = at, make = () => help({ text: bytes.slice(from, to), size: size!, model });
-  if (size === undefined) return bytes.slice(from, to); if (!model) return make() as Promise<Uint8Array<ArrayBuffer>>;
+  if (size === undefined) {
+    const all = name.endsWith('.txt') ? list[''] : undefined, plain = (all ? await (p.plain ??= help({ text: bytes.slice(all[0], all[1]), size: all[2]!, model: false, plain: true }) as Promise<Uint8Array<ArrayBuffer>>) : bytes).slice(from, to);
+    // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
+    if (!name.endsWith('.txt') || !path.endsWith('.mp3')) return plain; const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    return assemble(JSON.parse(new TextDecoder().decode(plain)), file => fetchBytes(dir + file));
+  }
+  if (!model) return make() as Promise<Uint8Array<ArrayBuffer>>;
   if (which === undefined) return (await make() as Node[][])[0];
   // made together, and each given away once: whoever takes one changes it
   const known = p.shapes?.get(from), s = known && !known.given.has(which) ? known : { all: make() as Promise<Node[][]>, given: new Set<number>() }; (p.shapes ??= new Map()).set(from, s); s.given.add(which);
