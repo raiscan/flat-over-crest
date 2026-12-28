@@ -5,7 +5,7 @@ import type { LaterLook } from './index.ts';
 /** 0 the track, where others have pressed the crust grey; 1 the crust, dried into plates; 2 sand at both shores; 3 broken crust with brown earth in it; 4 bare rock. All of it is there already, only the colours are this place's own */
 const LAYERS: GroundLayer[] = [
   { name: 'clay_cracked', size: 4.2, bump: 0.5, tint: [1.62, 2.40, 4.00] }, { name: 'clay_cracked', size: 5.6, bump: 0.8, tint: [2.15, 3.25, 5.60] }, { name: 'sand_red', size: 3.1, bump: 1.15, tint: [1.60, 2.44, 2.34] },
-  { name: 'dirt_red_loose', size: 3.0, bump: 1.4, tint: [1.45, 3.10, 4.30] }, { name: 'rock_red', size: 6, bump: 1, tint: [0.92, 1.22, 1.50] }];
+  { name: 'dirt_red_loose', size: 3.0, bump: 1.4, tint: [1.45, 3.10, 4.30], road: true }, { name: 'rock_red', size: 6, bump: 1, tint: [0.92, 1.22, 1.50] }];
 
 /** Goes behind COMMON_HEAD: a floor of salt to the horizon, in plates as wide as a room, with a rim round each */
 const SALT_GROUND = `

@@ -112,7 +112,7 @@ const BUSH = [sp('thorn_scrub_01', 1, 0.6, 1.2, 0, 0.69, 0.04), sp('terra_grass_
 function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { rng } = k, { free, stand, put, heap, lies, rock, posts } = setter(k);
   for (const [x, n, many, spread] of STONES) heap(ROCKS, x, n, many, spread);
-  for (const [x, n, r] of GRASS) for (let t = 0; t < r * 5; t++) { const a = rng.range(0, 6.2832), q = r * Math.sqrt(rng.next()), X = x + dcos(a) * q, N = n - dsin(a) * q; if (tufts(X, -N) > 0.5 && free(X, N, 0)) stand(rng.weighted(BUSH, s => s.weight), X, N, rng.range(0.7, 1.3), false); }
+  for (const [x, n, r] of GRASS) for (let t = 0; t < r * 5; t++) { const a = rng.range(0, 6.2832), q = r * Math.sqrt(rng.next()), X = x + dcos(a) * q, N = n - dsin(a) * q; if (tufts(X, -N) > 0.5 && free(X, N, 0)) stand(rng.weighted(BUSH, s => s.weight), X, N, rng.range(0.7, 1.25), false); }
   for (const [a, b] of ISLES) for (const [n, size, i] of [[-100, 0.9, 2], [-28, 1.35, 1], [28, 1.1, 0], [98, 0.95, 2]] as const) rock(KOPJES[i]!, a + rng.range(-4, 4), b + n, size, 0.9); // bare rock on the back of the hill in the fork
   lies('lorry', ...LORRY, 2.6, 1.15, 1.9); posts(100); for (const [x, n, high, yaw] of CRAGS) { put('crag', x, n, yaw, { n: high }); k.out.circle(x, -n, high * 0.2, 400, Hit.Rock); }
   { const p = k.at(-6, 0), m = new Mason(k); pump(m, { x: p.x, n: -p.z, yaw: p.psi, up: k.ground.height(p.x + 17, p.z) }); m.done(); }

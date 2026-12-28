@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import type { VoiceSheet } from '../../src/audio/voice.ts';
 import { assemble } from '../../src/shared/book.ts';
-import { calls, sameTake } from '../../tools/recordings.ts';
+import { calls, encodeRadio, hasLame, RADIO_RATE, sameTake } from '../../tools/recordings.ts';
 
 const dir = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(dir + name + '.mp3');
 const group = (name: string) => name.includes('glen') ? 'home.mp3' : 'away.mp3';
@@ -55,4 +55,13 @@ if (Bun.which('ffmpeg') && existsSync(dir + 'voice-glen-2.mp3')) test('sharing a
   // Another cut of exactly the same length, but taken later in the recording.
   const other = (await calls({ [stage]: { [key]: home[key] }, [random]: { [key]: [sheet[random][key][0] + 2, home[key][1]] } }, read, group))!;
   expect(other.files['shared.mp3']).toBeUndefined();
+});
+
+if (hasLame()) test('the radio keeps the level of the low and high parts of a voice', async () => {
+  const studio = read('voice-common'), packed = await encodeRadio(studio, RADIO_RATE);
+  const loud = (sound: Uint8Array, band: string) => {
+    const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-i', '-', '-af', band, '-ar', '8000', '-ac', '1', '-f', 's16le', '-'], { stdin: sound });
+    const x = new Int16Array(Uint8Array.from(p.stdout).buffer); let sum = 0; for (const v of x) sum += v * v; return 10 * Math.log10(sum / x.length);
+  };
+  for (const band of ['lowpass=1000', 'highpass=1000,lowpass=3300']) expect(Math.abs(loud(packed, band) - loud(studio, band))).toBeLessThan(0.7);
 });

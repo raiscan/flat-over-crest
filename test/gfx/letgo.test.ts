@@ -72,6 +72,12 @@ test('a car that does not come leaves nothing behind', async () => {
   const m = await CarModel.load(world.r.g, 'tarn'); await m.whole; expect(m.fine).toBe(true); m.dispose(); expect(change(before, card.alive())).toEqual([]); expect(pictures.size).toBe(0);
 }, 20000);
 
+test('the shapes of a car do not wait for its table of materials', async () => {
+  const before = card.alive(), go = held(/tarn\/tex\/materials\.json/); line.asked = []; const coming = CarModel.load(world.r.g, 'tarn'); await rest(20);
+  try { expect(line.asked.filter(f => /^car\/tarn\/.*\.glb$/.test(f)).length).toBe(3); } finally { go(); }
+  const m = await coming; await m.whole; expect(m.fine).toBe(true); m.dispose(); await quiet(); expect(change(before, card.alive())).toEqual([]); expect(pictures.size).toBe(0);
+}, 20000);
+
 test('what stickers are printed with goes as soon as they are on, on our own car and on the other one', async () => {
   const before = card.alive(), m = await CarModel.load(world.r.g, 'tarn'), look = { ...DEFAULTS.cars.tarn.paint, number: 7 }; m.paint({ ...look, wrap: 'none' }, 0); await m.whole; await m.dry(); const bare = card.alive();
   m.paint({ ...look, wrap: 'zebra' }, 0); await rest(20); expect(card.alive().length).toBeGreaterThan(bare.length); await m.dry(); expect(change(bare, card.alive())).toEqual([]);

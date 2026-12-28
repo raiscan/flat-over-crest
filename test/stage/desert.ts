@@ -6,7 +6,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { MEASURED, STAGES, TRACKS, createGround, generateStage, randomStage, stageById } from '../../src/stage/index.ts';
 import { makePlan } from '../../src/stage/plan.ts';
-import { checkNotes, checkRoad, checkTiles } from './checks.ts';
+import { checkNotes, checkRoad, checkSizes, checkTiles } from './checks.ts';
 
 /** A jump may be large, but whoever takes it straight lands on four wheels: up to eight metres beside the track, slow and fast, in a light car and in a heavy one */
 export function level(stage: StageData, ground: Ground) {
@@ -32,7 +32,7 @@ export async function desert(id: string, /** no bend is tighter, metres */ tight
     for (let i = 0; i < 300; i++) expect(randomStage('road ' + i).place).not.toBe(spec.place);
   });
   test('the track is a good road, without a bend tighter than a long sweeper', () => {
-    expect(checkRoad(makePlan(spec))).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]); for (const n of stage.notes) expect(n.from).toBe(Math.max(0, n.s - 380)); /* no sign for something a mile away */ for (const r of ways) for (let i = 0; i < r.count; i++) expect(Math.abs(r.k[i]!)).toBeLessThan(1 / tightest); expect(road.lap).toBeUndefined();
+    expect(checkRoad(makePlan(spec))).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkSizes(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]); for (const n of stage.notes) expect(n.from).toBe(Math.max(0, n.s - 380)); /* no sign for something a mile away */ for (const r of ways) for (let i = 0; i < r.count; i++) expect(Math.abs(r.k[i]!)).toBeLessThan(1 / tightest); expect(road.lap).toBeUndefined();
   });
   test('the track is clear and firm on every way, and nobody drowns beside it', () => {
     const { circles, segments } = stage.colliders;

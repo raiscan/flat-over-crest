@@ -3,7 +3,7 @@ import type { GroundLayer } from '../roads.ts';
 /** 0 the track, pressed hard; 1 loose red earth beside it; 2 the pale sand of a dry creek; 3 red sand; 4 bark and leaves under the gums; 5 a clay pan, cracked; 6 red rock; 7 hard ground with small stones on it.
  *  All of it is there already for other places: only the colours are this one's own */
 export const RED_LAYERS: GroundLayer[] = [
-  { name: 'dirt_red', size: 2.9, bump: 1, tint: [0.80, 0.62, 0.66] }, { name: 'dirt_red_loose', size: 2.4, bump: 1, tint: [0.80, 0.60, 0.44] }, { name: 'sand_red', size: 2.2, bump: 0.9, tint: [1.38, 1.62, 1.55] }, { name: 'sand_red', size: 3.3, bump: 1.3, tint: [0.86, 0.54, 0.38] },
+  { name: 'dirt_red', size: 2.9, bump: 1, tint: [0.80, 0.62, 0.66] }, { name: 'dirt_red_loose', size: 2.4, bump: 1, tint: [0.80, 0.60, 0.44] }, { name: 'sand_red', size: 2.2, bump: 0.9, tint: [1.38, 1.62, 1.55] }, { name: 'sand_red', size: 3.3, bump: 1.3, tint: [0.86, 0.54, 0.38], road: true },
   { name: 'forest_floor_leaves', size: 2.2, bump: 1, tint: [1.55, 1.35, 1.40] }, { name: 'clay_cracked', size: 2.8, bump: 1, tint: [0.92, 0.62, 0.46] }, { name: 'rock_red', size: 4.5, bump: 1, tint: [0.84, 0.52, 0.40] }, { name: 'dirt_red', size: 3.7, bump: 0.9, tint: [0.72, 0.56, 0.54] }];
 
 /** needs vnoise, hash21 and hash22 */

@@ -6,6 +6,10 @@ import type { AirLook } from './places.ts';
 
 interface SkyEntry { base: string; gain: string; gainMin: number; gainRange: number; azimuth: number; elevation: number; sunDirection: number[]; sunColor: number[]; sunIrradianceRgb: number[]; exposure: number }
 
+/** Under strong northern lights only a blur of the picture shows, behind lights and stars the game draws itself. So by night it has this many points all round, and the graphics card keeps 88 MB. */
+export const NIGHT_POINTS = 512;
+export const byNight = (look: Pick<AirLook, 'aurora' | 'stars'>): boolean => Math.max(look.aurora ?? 0, look.stars ?? 0) > 0.5;
+
 /** A photographed sky: decoded to real brightness once, plus its light as nine numbers per colour. */
 export class Sky {
   tex!: Tex; /** added to the picture's horizontal coordinate */ turn = 0;
@@ -23,9 +27,13 @@ void main() { vec2 uv = vec2(vUV.x, vUV.y); o = vec4(pow(texture(uBase, uv).rgb,
     const tb = g.texture({ width: base.width, height: base.height, format: 'rgba8', wrap: 'repeat', wrapT: 'clamp' }), tg = g.texture({ width: gain.width, height: gain.height, format: 'rgba8', wrap: 'repeat', wrapT: 'clamp' });
     g.upload(tb, base); g.upload(tg, gain); base.close(); gain.close();
     g.freeTexture(this.tex);
-    this.tex = g.texture({ width: tb.width, height: tb.height, format: 'rgba16f', levels: 0, filter: 'mip', wrap: 'repeat', wrapT: 'clamp', name: 'sky' });
+    const room = (width: number) => g.texture({ width, height: width / 2, format: 'rgba16f', levels: 0, filter: 'mip', wrap: 'repeat', wrapT: 'clamp', name: 'sky' });
+    this.tex = room(tb.width);
     const draw = (t: Tex, level: number) => { const target = g.target([t], null, { level }); g.setTarget(target); g.blend('none'); this.decode.use().t('uBase', tb).t('uGain', tg).f('uK', e.gainMin, e.gainRange, e.exposure * look.skyGain).f('uTint', ...(look.tint ?? [1, 1, 1] as const)); g.full(this.decode); return target; };
     g.freeTarget(draw(this.tex, 0), false); g.mips(this.tex); g.freeTexture(tb); g.freeTexture(tg);
+    if (byNight(look) && this.tex.width !== NIGHT_POINTS) { // the picture in assets/ is larger than the one on the finished page
+      const large = this.tex, target = g.target([this.tex = room(NIGHT_POINTS)], null); g.setTarget(target); g.blend('none'); this.copyProgram.use().t('uT', large).f('uL', Math.log2(large.width / NIGHT_POINTS)); g.full(this.copyProgram); g.freeTarget(target, false); g.mips(this.tex); g.freeTexture(large);
+    }
     const turn = look.sunSide === null ? 0 : ahead + look.sunSide - e.azimuth, el = Math.max(e.elevation, look.sunElevation ?? 0), az = e.azimuth + turn; this.turn = turn / (2 * Math.PI);
     this.sunDir = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)]; this.measure(look, turn);
   }
@@ -69,5 +77,5 @@ vec3 stars(vec3 d, float k) {
     float twinkle = 0.75 + 0.25 * sin(uTime.x * (3.0 + 5.0 * r.y) + r.y * 60.0); sum += mix(vec3(0.72, 0.84, 1.25), vec3(1.25, 1.0, 0.74), s.x * s.x) * glint * twinkle * b; }
   return sum * smoothstep(0.02, 0.30, d.y); }
 /** the photographed sky, and the northern lights and the stars where there are any (uWeather.w) */
-vec3 skyAt(vec3 d, float lod) { vec2 uv = equirect(d); uv.x -= uSkyTurn; if (uWeather.w > 0.5) lod = max(lod, 3.0); /* its own stars are too coarse */ vec3 c = textureLod(uSky, uv, lod).rgb; if (uWeather.w > 0.0) { float k = cos(uMisc3.z), s = sin(uMisc3.z); c += aurora(vec3(k * d.x - s * d.z, d.y, s * d.x + k * d.z), uTime.x) * uWeather.w; } return c; }
+vec3 skyAt(vec3 d, float lod) { vec2 uv = equirect(d); uv.x -= uSkyTurn; if (max(uWeather.w, uMisc3.w) > 0.5) lod = max(lod - 3.0, 0.0); /* its own stars are too coarse: a night has an eighth of the points, see NIGHT_POINTS */ vec3 c = textureLod(uSky, uv, lod).rgb; if (uWeather.w > 0.0) { float k = cos(uMisc3.z), s = sin(uMisc3.z); c += aurora(vec3(k * d.x - s * d.z, d.y, s * d.x + k * d.z), uTime.x) * uWeather.w; } return c; }
 `;

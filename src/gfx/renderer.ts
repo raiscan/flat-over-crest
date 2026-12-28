@@ -106,7 +106,7 @@ export class Renderer {
 
   async load(stage: StageData, layerSize: number, step: (done: number) => void) {
     this.air = AIRS[stage.spec.look]; const look = this.soil = GROUNDS[stage.spec.place]; this.wind[0] = 0.8; this.wind[1] = 0.6;
-    // the soil of a place weighs 340 MB: two stages of one place share it, and it goes when another place comes
+    // the soil of a place weighs 90 MB: two stages of one place share it, and it goes when another place comes
     const old = this.layers, drop = (l: { color: Tex; normal: Tex }) => { this.g.freeTexture(l.color); this.g.freeTexture(l.normal); }, fresh = old && this.layersOf === look ? null : loadLayers(this.g, look, layerSize, d => step(d * 0.6));
     const [layers] = await Promise.all([fresh ?? old!, this.sky.load(this.air, roadAhead(stage))]).catch(problem => { fresh?.then(drop, () => {}); throw problem; }); this.layers = layers; this.layersOf = look;
     this.snowLine = stage.road.y.reduce((a, b) => Math.max(a, b), -1e9) + (look.snow ?? 120);
@@ -139,7 +139,7 @@ export class Renderer {
     main.set4('Time', this.time, dt, this.frame, this.prevTime).set4('Sun', s.sunDir[0], s.sunDir[1], s.sunDir[2], sunny ? SHADOW_RANGE : 0).set4('SunCol', s.sunColor[0], s.sunColor[1], s.sunColor[2], Math.tan(air.sunSize * Math.PI / 180));
     main.set('SH', s.sh).set4('Bounce', soil.back[0] * (s.ambient[0] + s.sunColor[0] * warm), soil.back[1] * (s.ambient[1] + s.sunColor[1] * warm), soil.back[2] * (s.ambient[2] + s.sunColor[2] * warm), lum(s.ambient) + (sunny ? lum(s.sunColor) * Math.max(0.16, s.sunDir[1]) * 0.3 : 0)).set4('Fog0', f.density, f.falloff, this.terrain ? 0 : 0, f.haze).set4('Fog1', f.extinction[0], f.extinction[1], f.extinction[2], f.g).set4('Fog2', f.tint[0], f.tint[1], f.tint[2], sunny ? f.sun : 0);
     main.set4('Fog3', ...(air.clouds ?? NO_CLOUDS)).set4('Wind', this.wind[0], this.wind[1], air.wind, this.time).set4('Weather', air.wet, air.rain, air.snow, air.aurora ?? 0).set4('Map', ...(this.maps?.bounds ?? [0, 0, 0, 0] as const));
-    main.set4('Misc3', this.debug, this.snowLine, air.auroraTurn ?? 0);
+    main.set4('Misc3', this.debug, this.snowLine, air.auroraTurn ?? 0, air.stars ?? 0);
     this.onFrame?.(main);
     // ---- decide what is visible from where
     this.terrain?.select(view.pos[0], view.pos[2]); ids.begin();

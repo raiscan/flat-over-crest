@@ -25,13 +25,24 @@ async function go(s: StageData, instead = false, draw = false) {
   line.before = draw ? () => { world.frame(scene); } : null; world.expect(s.spec, instead); await quiet(); if (draw) world.frame(scene); line.before = null;
   await world.load(s, ground, () => {}); world.frame(scene); await quiet();
 }
-async function open() {
-  world = new World(plugIn()); world.apply(DEFAULTS); world.resize(640, 360); tex = []; most = 0; for (const p of PLACES) files[p] = new Set(await world.r.library.files(kindsOf(p)));
+async function open(car = true) {
+  world = new World(plugIn()); world.apply(DEFAULTS); world.resize(640, 360); if (car) await world.prepare(() => {}); tex = []; most = 0; for (const p of PLACES) files[p] = new Set(await world.r.library.files(kindsOf(p)));
   const make = world.r.g.texture.bind(world.r.g); world.r.g.texture = o => { const t = make(o); if (/^(plants|rocks)\//.test(o.name ?? '')) { tex.push(t as any); most = Math.max(most, count()); } return t; };
 }
 beforeAll(async () => { g.__PRINTS__ = Object.fromEntries([...new Glob('**/*.{webp,jpg,png,json}').scanSync(`${import.meta.dir}/../../assets`)].map(f => [f.replaceAll('\\', '/'), 'x'])); await open(); });
 afterAll(() => { room.small = false; delete g.__PRINTS__; unplug(); });
 const all = (...p: PlaceId[]) => [...new Set(p.flatMap(q => [...files[q]]))].sort();
+
+test('the plants of the first stage are fetched at once, but wait with unpacking until the car can be seen', async () => {
+  const till = async (ok: () => boolean) => { for (const end = Date.now() + 10000; !ok() && Date.now() < end;) await rest(10); }, isPicture = (f: string) => /^(plants|rocks)\/.*\.(webp|jpg)$/.test(f), asked = () => line.asked.filter(isPicture).sort(), have = (p: PlaceId) => till(() => here().length >= files[p].size);
+  try {
+    await open(false); line.asked = []; world.expect(stage('glen').spec, false); const glen = all('glen').filter(isPicture); await till(() => asked().length >= glen.length); await quiet();
+    expect(asked()).toEqual(glen); expect(here()).toEqual([]); expect(pictures.size).toBe(0);
+    await world.prepare(() => {}); await have('glen'); expect(here()).toEqual(all('glen')); expect(asked()).toEqual(glen); // …and none is asked for twice
+    // somebody chooses another stage before the car is there: only the plants of that one come
+    await open(false); world.expect(stage('glen').spec, false); await rest(5); world.expect(stage('terra').spec, true); await quiet(); expect(here()).toEqual([]); await world.prepare(() => {}); await have('terra'); await quiet(); expect(here()).toEqual(all('terra'));
+  } finally { await open(); }
+}, 60000);
 
 test('all five places and back again: never the plants of more than two', async () => {
   const looks: Record<string, string> = {}; let before: PlaceId | null = null;
