@@ -1,12 +1,12 @@
 /** A pressed steel step-through with two small wheels and a large lunch. */
 import { type V, X, Y, Z, plus, mul, steps } from './press.ts';
 import { lamp, rail, front } from './open.ts';
-import { arm, axes, bars, blue, board, body, bright, clocks, cycle, dark, fork, gold, hide, label, paint, plate, rubber, shell, sides, white } from './motorcycle.ts';
+import { arm, axes, bars, blue, board, body, bright, clocks, cycle, dark, fork, gold, hide, label, paint, plate, rubber, scooter, shell, sides, white } from './motorcycle.ts';
 import { PIZZAS } from '../../src/shared/bikes.ts';
 
 const head: V = [0, 1.079, -.555], brake: V = [0, .593, .867];
 const { sin, cos, PI } = Math;
-await cycle('margherita', head, brake, p => {
+await cycle('margherita', scooter, head, brake, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(28, 12, 6);
   // Footboard, legshield and rolled rim are one pressing. The section cups inwards at the edges.
   const stations = [[.13, .204, .185, .008], [-.176, .211, .21, 0], [-.325, .21, .231, .004], [-.408, .233, .292, .011],

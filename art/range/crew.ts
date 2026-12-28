@@ -364,6 +364,16 @@ function limbs(p: Press, root: string, clothes: Clothes, coat: string, passenger
   }
 }
 
+/** The pacenotes, pinned to the back of whoever steers, for whoever sits behind. In the frame of the coat, so they go where it goes. */
+export function notes(p: Press, name: string) {
+  const z = .163, near = !p.lod;
+  p.box(name, 'wool', [0, .315, z], [.178, .242, .003]); if (p.lod === 2) return;
+  for (let i = 0; i < (near ? 6 : 3); i++) {
+    const y = near ? .404 - .034 * i : .39 - .07 * i, h = near ? .013 : .03, wide = [.07, .046, .082, .06, .035, .07][i];
+    p.box(name, i % 3 === 1 ? 'scarlet' : 'kid', [-.052, y, z + .002], [near ? .022 : .03, h, .002]); p.box(name, 'kid', [-.022 + wide / 2, y, z + .002], [wide, h * .62, .002]);
+  }
+  if (near) for (const s of sides) for (const y of [.422, .208]) p.tube(name, 'mustard', [s * .078, y, z], [s * .078, y, z + .009], .0075, 8, true);
+}
 export function crew(p: Press, prefix: string, clothes: Clothes = 'rally', options: Outfit = {}) {
   const root = 'crew_' + prefix + '_', passenger = !!options.passenger;
   helmet(p, root + 'head', clothes, options);

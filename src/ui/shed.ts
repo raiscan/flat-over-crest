@@ -1,6 +1,6 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
-import { JUMP, KNOCKS, SPLASHES, TRICK } from '../shared/shed.ts';
+import { JUMP, KNOCKS, SPLASHES, TRICK, motorbike } from '../shared/shed.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
 import { KERNELS } from '../shared/potato.ts';
@@ -11,6 +11,9 @@ import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { icon } from './glyphs.ts';
 import { placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
+
+/** Sheets side by side. The cheat takes what they leave of the last row. */
+const ACROSS = 3;
 
 export const SHED_CSS = css`
 .foc-trick-seat { position: absolute; right: 0; bottom: 292u; }
@@ -64,17 +67,17 @@ export const SHED_CSS = css`
 .foc.compact .foc-garage .show.reader .line { margin-top: 8u; font-size: 22u; }
 .foc-garage .show.fun .get { font-size: 31u; max-width: 710u; }
 .foc-garage .show.fun .get .foc-ico { width: 30u; height: 30u; flex: none; color: var(--sig); }
-.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 622u; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 14u; }
+.foc-shed .shelf { position: absolute; left: 0; top: 100u; bottom: 108u; width: 672u; display: grid; grid-template-columns: repeat(${ACROSS}, 1fr); grid-template-rows: repeat(${Math.ceil(SHED.length / ACROSS)}, minmax(0, 1fr)); grid-auto-rows: 65u; gap: 13u; }
 .foc-shed .tile { position: relative; background: rgba(10,12,13,.84); border: var(--hairline) solid var(--hair); border-radius: 10u; display: flex; flex-direction: column; justify-content: center; align-items: center; transition: transform .2s var(--ease), background .15s; }
 .foc-shed .picture { position: absolute; inset: 0 0 38u; background: center / contain no-repeat; display: grid; place-items: center; }
 .foc-shed .picture .foc-trick-pic { width: 92u; height: 92u; }
 .foc-shed .picture[style*="background-image"] .foc-trick-pic { display: none; }
-.foc-shed .tile b { position: absolute; bottom: 13u; font: 600 29u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+.foc-shed .tile b { position: absolute; bottom: 13u; font: 600 29u/1 'FOC Cond', sans-serif; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
 .foc-shed .tile .foc-ico { display: none; position: absolute; top: 12u; right: 12u; width: 26u; height: 26u; }
 .foc-shed .locked .picture { filter: grayscale(1) brightness(.44); }
 .foc-shed .locked .foc-ico { display: block; }
-.foc-shed .tile.all { grid-column: span 2; flex-direction: row; gap: 14u; background: rgba(65,46,11,.9); color: var(--sig); }
-.foc-shed .tile.all b { position: static; }
+.foc-shed .tile.all { grid-column: span ${ACROSS - SHED.length % ACROSS}; flex-direction: ${SHED.length % ACROSS ? 'column' : 'row'}; gap: 14u; text-align: center; background: rgba(65,46,11,.9); color: var(--sig); }
+.foc-shed .tile.all b { position: static; white-space: normal; }
 .foc-shed .tile.all .foc-trick-pic { width: 44u; height: 44u; }
 .foc-shed .tile:hover { background: rgba(55,59,61,.94); }
 .foc-shed .tile.is-focus { border-color: transparent; outline: 5u solid var(--sig); transform: scale(1.015); color: var(--sig); }
@@ -98,8 +101,10 @@ export const SHED_CSS = css`
 .foc.compact .foc-shed-door .foc-trick-pic { width: 28u; height: 28u; }
 .foc.compact .foc-garage .show.fun .name { font-size: 64u; }
 .foc.compact .foc-garage .show.fun .get { font-size: 24u; margin-top: 12u; }
-.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 11u; width: 436u; }
-.foc.compact .foc-shed .tile b { bottom: 7u; font-size: 22u; }
+.foc.compact .foc-shed .shelf { top: 64u; bottom: 70u; gap: 9u; width: 462u; }
+.foc.compact .foc-shed .tile b { bottom: 7u; font-size: 21u; letter-spacing: .03em; }
+.foc.compact .foc-shed .tile.all { gap: 5u; font-size: 19u; }
+.foc.compact .foc-shed .tile.all .foc-trick-pic { width: 32u; height: 32u; }
 .foc.compact .foc-shed .tile .foc-ico { width: 19u; height: 19u; top: 7u; right: 7u; }
 .foc.compact .foc-shed .picture { bottom: 28u; }
 .foc.compact .foc-shed .tile .foc-trick-pic, .foc.compact .foc-shed .clue .foc-trick-pic { width: 50u; height: 50u; }
@@ -156,11 +161,8 @@ export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElem
     switch (car) {
       case 'fishtank': return stat(counts.knocks ?? 0, 'Things flattened', 'Thing flattened');
       case 'potato': return counts.bravo ? stat(counts.bravo, 'Things jumped over', 'Thing jumped over') : stat(KERNELS * (counts.bounce ?? 0), 'Bits of popcorn lost');
-      case 'margherita': return stat(counts.pizza ?? 0, 'Pizzas tossed', 'Pizza tossed');
-      case 'sidekick': return stat(counts.page ?? 0, 'Lost notes', 'Lost note');
       case 'runnerbean': if (counts.tipped) return stat(counts.tipped, 'Royals tipped over', 'Royal tipped over'); break;
       case 'royal': if (counts.lean) return stat(counts.lean, 'Leans', 'Lean'); break;
-      case 'puddle': if (counts.bravo) return stat(counts.bravo, 'Stunts landed', 'Stunt landed'); break;
     }
     return stat(d.longestJump.toFixed(1) + ' m', 'Longest jump');
   }
@@ -170,6 +172,13 @@ export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElem
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
     h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car, who)), second()),
     h('p', '', 'Just for fun. The record book never hears of this.'));
+}
+
+/** What a motorbike did besides being quick: a few lines under the splits. Nothing is said about what didn't happen. */
+export function bikeRows({ car, counts }: NonNullable<ResultsData['bike']>): HTMLElement[] {
+  const trick = TRICK[car], rows: [number | undefined, string, string][] = [[counts[trick.event], trick.plural, trick.one],
+    [counts.bravo, 'Stunts landed', 'Stunt landed'], [car === 'margherita' ? counts.pizza : 0, 'Pizzas tossed', 'Pizza tossed'], [counts.page, 'Lost notes', 'Lost note'], [counts.fall, 'Falls', 'Fall']];
+  return rows.flatMap(([n, many, one]) => n ? [h('div', 'foc-trow', h('span', 'k', n === 1 ? one : many), h('span', 't', String(n)))] : []);
 }
 
 // ------------------------------------------------------------------------------------------------ little drawings
@@ -205,6 +214,13 @@ export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver
     case 'margherita':
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
+    case 'billycan':
+      pic.append(pen('M14 27h36l-3 29q-1 4-5 4H22q-4 0-5-4Z', '#84ceff', '#84ceff', 2), pen('M12 26h40', 'none', white, 5), pen('M17 26q15-25 30 0', 'none', white, 3), pen('M26 14h12', 'none', '#d59b5a', 6),
+        dot(24, 40, 1.8), dot(35, 46, 1.8), dot(41, 37, 1.8), dot(29, 53, 1.8), pen('M22 8q-4-3 0-6m10 4q-4-3 0-6m10 8q4-3 0-6', 'none', white, 2.6)); break;
+    case 'conker':
+      pic.append(pen('M20 4 25 34M44 4 39 34', 'none', white, 3), dot(22, 45, 12, '#a4502a'), dot(43, 45, 12, '#a4502a'), pen('M15 39q7-7 15-1-7 8-15 1M35 38q8-6 15 1-8 7-15-1', '#d8c19c', '#d8c19c', 1), pen('M32 20v7m-9-5 4 5m14-5-4 5', 'none', '#ffb800', 3)); break;
+    case 'mousetrap':
+      pic.append(pen('M6 47h52v9H6Z', '#b07a3c', '#b07a3c', 2), pen('M32 45V30l20-13', 'none', white, 4), pen('M24 43q4-7 8 0t8 0 8 0', 'none', white, 3), pen('M9 45V31l15 14Z', '#ffcf3f', '#ffcf3f', 2), pen('M40 9l3-6m7 9 6-3m-4 14 7 2', 'none', '#ffb800', 3)); break;
     case 'sidekick':
       pic.append(pen('M22 12h20l-5 18 15 6q5 2 5 8H38L20 39Z', white, white, 2), pen('M22 18h16m-6 8h7m-8 5h7m-8 5h5', 'none', dark, 3),
         pen('M17 45l19 5h20M6 27h9M8 34h6', 'none', yellow, 4)); break;
@@ -253,7 +269,7 @@ export class TrickSign {
   remove(): void { this.el.remove(); toggle(this.horn, 'trick', false); }
 }
 
-export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', sidekick: 'boot', piggyback: 'oink' };
+export const PASSWORD: Record<ShedCar, string> = { runnerbean: 'mop', royal: 'tilt', potato: 'boing', fishtank: 'blub', puddle: 'zoom', margherita: 'yum', billycan: 'brew', conker: 'bonk', mousetrap: 'snap', sidekick: 'boot', piggyback: 'oink' };
 export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
   switch (id) {
     case 'runnerbean': return 'Yours already.';
@@ -262,6 +278,9 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'fishtank': return `Knock down ${KNOCKS} things. Fences count.  ·  ${shed.knocks}/${KNOCKS}`;
     case 'puddle': return `Splash through water five times.  ·  ${shed.splashes}/${SPLASHES}`;
     case 'margherita': return 'Finish a road in under thirty minutes.';
+    case 'billycan': return 'Finish a road in Terra Rossa. It is thirsty work.';
+    case 'conker': return 'Fall off a motorbike. It can happen to anybody.';
+    case 'mousetrap': return 'On the Puddle Jumper, hold Wheelie over a crest and land it.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
   }
@@ -284,6 +303,7 @@ export class ShedScreen implements Screen {
   private plate = h('div', 'foc-machine foc-shadow');
   private line = h('div', 'clue');
   private button = h('button', 'foc-take');
+  private worth = h('div', 'foc-label sig');
   private all = h('button', 'tile all', trickPic('wink'), h('b', '', 'Cheat: all of them'));
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx);
@@ -295,7 +315,7 @@ export class ShedScreen implements Screen {
     this.all.type = this.button.type = 'button';
     this.all.addEventListener('click', () => this.cheat('all')); this.button.addEventListener('click', () => this.take());
     this.el = h('div', 'foc-screen foc-shed', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Garage / The shed', h('div', 'foc-label sig', 'Just for fun')),
+      h('div', 'foc-safe', pageHead('Garage / The shed', this.worth),
         h('div', 'shelf rise', ...this.tiles, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
   }
   private mine(id: ShedCar): boolean { return this.ctx.host.purse.has(`car:${id}`); }
@@ -309,13 +329,13 @@ export class ShedScreen implements Screen {
     this.all.style.display = full ? 'none' : ''; const n = SHED.length + Number(!full);
     if (sound && i !== this.i) ctx.host.sound('move');
     this.i = (i + n) % n;
-    if (this.i < SHED.length) this.column = this.i % 2;
+    this.column = this.i < SHED.length ? this.i % ACROSS : Math.max(this.column, SHED.length % ACROSS);
     this.tiles.forEach((el, k) => { toggle(el, 'is-focus', k === this.i); toggle(el, 'locked', !this.mine(SHED[k]!)); });
     const id = SHED[this.i], all = !id, mine = id && this.mine(id);
-    toggle(this.all, 'is-focus', all);
+    toggle(this.all, 'is-focus', all); this.worth.textContent = all ? '' : motorbike(id) ? 'Wins medals too' : 'Just for fun';
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
-      this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All eight'));
+      this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All of them'));
       add(this.line, [trickPic('wink'), 'Off with the sheets.']); this.button.textContent = 'Cheat: all of them'; return;
     }
     ctx.host.machine?.(id);
@@ -340,12 +360,11 @@ export class ShedScreen implements Screen {
   nav(input: NavInput): void {
     if (input === 'left' || input === 'right') this.focus(this.i + (input === 'left' ? -1 : 1));
     else if (input === 'up' || input === 'down') {
-      // The cheat fills both columns. Leave it by the column we came down.
-      const n = this.tiles.length, up = input === 'up', top = this.column, bottom = n - 2 + top;
-      const next = this.i + (up ? -2 : 2);
-      if (this.i === n) this.focus(up ? bottom : top);
-      else if (next < 0 || next >= n) this.focus(this.all.style.display === 'none' ? up ? bottom : top : n);
-      else this.focus(next);
+      // The cheat fills what the machines leave of the last row. Leave it by the column we came down, and step over a gap.
+      const n = this.tiles.length, last = Math.floor(n / ACROSS), step = input === 'up' ? last : 1, cheat = this.all.style.display !== 'none';
+      let row = Math.floor(this.i / ACROSS), next = n;
+      do { row = (row + step) % (last + 1); next = row * ACROSS + this.column; } while (next >= n && !cheat);
+      this.focus(Math.min(next, n));
     } else if (input === 'tabR') this.ctx.host.honk?.('own');
     else if (input === 'ok' || input === 'start') this.take();
     else if (input === 'back') { this.ctx.host.sound('back'); this.ctx.back(); }

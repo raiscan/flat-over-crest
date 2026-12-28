@@ -123,6 +123,7 @@ const SURFACE_NAME: Record<number, string> = {
   [Surface.Sand]: 'Sand', [Surface.Tarmac]: 'Tarmac', [Surface.WetTarmac]: 'Wet tarmac', [Surface.Snow]: 'Snow',
   [Surface.DeepSnow]: 'Deep snow', [Surface.Ice]: 'Ice', [Surface.Grass]: 'Grass', [Surface.Forest]: 'Forest floor',
   [Surface.Rock]: 'Rock', [Surface.Water]: 'Water', [Surface.Wood]: 'Wood', [Surface.DeepWater]: 'Deep water',
+  [Surface.FirmSand]: 'Sand', [Surface.SoftSand]: 'Soft sand',
 };
 export function surfaceName(id: SurfaceId): string { return SURFACE_NAME[id] ?? 'Gravel'; }
 

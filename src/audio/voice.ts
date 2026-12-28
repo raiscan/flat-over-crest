@@ -1,7 +1,7 @@
 import type { CoDriverId } from '../contracts';
 import { fetchBytes, fetchJSON } from '../shared/files';
 import type { Bank } from './packets';
-import { Radio, trim } from './radio';
+import { Reel, trim } from './reel';
 import { wordId } from '../shared/words';
 
 /** bank -> what is in it, joined clip ids -> where, in seconds. Made by art/audio/codriver/make.py */
@@ -58,7 +58,7 @@ export class VoiceBanks {
   private who: CoDriverId = 'rory';
   private sheet: VoiceSheet = {};
   private sheetJob?: Promise<void>;
-  private radio?: Radio;
+  private reel?: Reel;
   private bytes = new Map<string, Promise<Bank>>();
   private jobs = new Map<string, Promise<void>>();
   private sound = new Map<string, { buffer: AudioBuffer; shift: number }>();
@@ -68,7 +68,7 @@ export class VoiceBanks {
   /** Somebody else gets in: nothing of the last one stays, and what is still on its way comes too late. False if they sat there already. */
   use(who: CoDriverId): boolean {
     if (who === this.who) return false;
-    this.radio?.close(); this.radio = undefined;
+    this.reel?.close(); this.reel = undefined;
     this.who = who; this.sheet = {}; this.sheetJob = undefined; this.stage = '';
     this.bytes = new Map(); this.jobs = new Map(); this.sound = new Map();
     return true;
@@ -102,7 +102,7 @@ export class VoiceBanks {
     // A late radio can join in once the car is moving. It must never hold up the start. One that has failed is switched on again for the next road.
     const loading = this.banks(dir, stage, job).catch(error => {
       if (bytes !== this.bytes) return;
-      this.radio?.close(); this.radio = undefined;
+      this.reel?.close(); this.reel = undefined;
       console.warn('The co-driver has lost the notes', error);
     });
     if (!encoded) await loading;
@@ -135,7 +135,7 @@ export class VoiceBanks {
     if (!job) {
       const dir = `audio/voices/${this.who}/`;
       job = globalThis.__PACKS__?.[dir + 'radio.json']
-        ? (this.radio ??= new Radio(dir)).read(name)
+        ? (this.reel ??= new Reel(dir)).read(name)
         : fetchBytes(dir + name + '.mp3').then(bytes => ({ bytes }));
       bytes.set(name, job);
       job.catch(() => bytes.delete(name));

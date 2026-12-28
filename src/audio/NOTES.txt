@@ -63,8 +63,8 @@ The co-driver
   voice-random.mp3. voice-common.mp3 (every single clip, remarks, switch,
   hiss) is always there, so a late or missing bank costs style, not words.
 - With ffmpeg and libopus the finished game gives each co-driver one WebM.
-  The radio worker keeps it and repages just the wanted cuts into Ogg for
-  the browser. Each cut starts two packets early. After decoding, the game
+  The worker of reel.ts keeps it and repages just the wanted cuts into Ogg
+  for the browser. Each cut starts two packets early. After decoding, the game
   takes that lead-in away and uses the same timings as the MP3. Opus takes
   about 1.5 dB off everything above 1 kHz at this rate, so LIFT in
   tools/recordings.ts puts it on before packing. Greetings stay separate,
@@ -78,6 +78,9 @@ The co-driver
   Chromium 157, 36 ms in Firefox 160 for these files. A tick at 0.1 s in every
   bank tells voice.ts, which then looks everything up in the right place.
 - art/audio/codriver/README.md: how the voice is made, and made anew.
+- Two cars have no room for anybody (`radio` in CAR_SPEC). There radio.ts sends
+  the same message through a narrow, torn band, with crackle instead of the open
+  line and a click before and after. It begins and ends at the same moments.
 
 Source credits are in assets/audio/SOURCES.md. bun test/audio/run-browser.ts
 checks the sound in a silent browser; engine-demo.ts beside it drives every car

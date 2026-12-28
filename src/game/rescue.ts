@@ -1,5 +1,10 @@
 import { Surface, type Controls, type Ground, type GroundHit, type PropPlacement, type RoadData, type VehicleState } from '../contracts.ts';
 
+/** how far from the middle of the road one may be, on the side on which `d` lies: to its edge, or in open country to the end of the band beside the track */
+export const room = (road: RoadData, at: number, d: number): number => (road.wide ? road.wide[d < 0 ? 0 : 1] : d < 0 ? road.halfL : road.halfR)[at]!;
+/** over the finishing line, and not somewhere behind the trees: within fifteen metres of the road, in open country anywhere in the band */
+export const arrived = (road: RoadData, { s, d }: Pick<VehicleState, 's' | 'd'>): boolean => s >= road.length && Math.abs(d) < Math.max(15, road.wide ? room(road, Math.min(road.count - 1, Math.round(s - road.s0)), d) : 0);
+
 /** seconds until the car is put back, and in a lake */
 const WAIT = 3, SINK = 1.7;
 /** by the sea: so many metres under the road and over the water, and somebody is caught in the air; so many seconds later he stands on the road again */
@@ -28,7 +33,7 @@ export class Rescue {
 
   step(car: VehicleState, controls: Controls, road: RoadData, ground: Ground, dt: number): 'no' | 'road' | 'water' | 'edge' {
     const at = Math.min(road.count - 1, Math.max(0, Math.round(car.s - road.s0)));
-    const near = car.d >= -road.halfL[at] && car.d <= road.halfR[at], far = Math.abs(car.d) > 20 || car.s < -95;
+    const edge = room(road, at, car.d), near = Math.abs(car.d) <= edge, far = Math.abs(car.d) > (road.wide ? edge : 20) || car.s < -95;
     this.roof = car.upsideDown ? this.roof + dt : 0;
     this.lost = far ? this.lost + dt : 0;
 
