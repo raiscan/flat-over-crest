@@ -14,7 +14,7 @@ const key = (ix: number, iz: number) => (ix + 32768) * 65536 + (iz + 32768);
 export function listTiles(plan: Plan): TileId[][] {
   const r = plan.track.road, out: TileId[][] = []; let need = new Map<number, TileId>();
   for (let level = 0; level < 5; level++) {
-    const span = LEVEL_CELL[level] * TILE_CELLS, R = level || !factsOf(plan.spec.place)?.lap ? REACH[level] : LAP_REACH, step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();
+    const span = LEVEL_CELL[level] * TILE_CELLS, R = level === 1 && r.wide ? Math.max(REACH[1], r.wide[0].reduce((a, b) => Math.max(a, b)) + 4, r.wide[1].reduce((a, b) => Math.max(a, b)) + 4) : level || !factsOf(plan.spec.place)?.lap ? REACH[level] : LAP_REACH, step = Math.max(1, Math.floor(Math.min(span / 8, 64))), have = need; need = new Map();
     const near = (x: number, z: number, reach: number) => {
       const a = Math.floor((x - reach) / span), b = Math.floor((x + reach) / span), c = Math.floor((z - reach) / span), d = Math.floor((z + reach) / span);
       for (let iz = c; iz <= d; iz++) for (let ix = a; ix <= b; ix++) {
@@ -25,6 +25,7 @@ export function listTiles(plan: Plan): TileId[][] {
     for (let i = 0; i < r.count; i += step) near(r.x[i], r.z[i], R);
     near(r.x[r.count - 1], r.z[r.count - 1], R);
     if (level === 0) for (const b of plan.branches) for (let i = 0; i < (b.to !== undefined ? b.count : Math.min(b.count, 26)); i++) near(b.x[i], b.z[i], 5);
+    if (level === 1 && r.wide) for (const b of plan.branches) if (b.to !== undefined) for (let i = 0; i < b.count; i += step) near(b.x[i], b.z[i], R); // in open country the other way of a fork lies in a valley of its own
     const list = [...have.values()].sort((a, b) => a.iz - b.iz || a.ix - b.ix); out.push(list);
     if (level < 4) for (const t of list) { const ix = Math.floor(t.ix / 4), iz = Math.floor(t.iz / 4); need.set(key(ix, iz), { level: level + 1, ix, iz }); }
   }

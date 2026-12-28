@@ -1,63 +1,36 @@
-import { fetchBytes, fetchJSON, spawnWorker } from '../shared/files';
-import type { Bank } from './packets';
+import { filter, gain, level } from './nodes';
 
-/** One helper per listener, replaced when somebody else gets in. The worker
- * reads the WebM once and answers in order. */
+/** seconds of crackle, before it comes round again */
+const ROUND = 3.1;
+
+/**
+ * The voice of somebody who is not in the car but in the service tent: the same recordings through a narrow, slightly torn band, with a crackle under them and the
+ * click of the button before and after. Nothing is recorded for it, and every message takes as long as it does in the car.
+ */
 export class Radio {
-  private worker = spawnWorker('audio');
-  private waiting: { done: (bank: Bank) => void; fail: (why: Error) => void }[] = [];
-  private first?: ArrayBuffer;
-  private ready: Promise<Record<string, number[]>>;
-
-  constructor(dir: string) {
-    const w = this.worker;
-    if (!w) throw Error('no radio worker');
-    w.onmessage = e => this.waiting.shift()?.done(e.data);
-    w.onerror = e => { e.preventDefault(); this.close(); };
-    w.onmessageerror = () => this.close();
-    this.ready = Promise.all([fetchBytes(dir + 'radio.webm'), fetchJSON<Record<string, number[]>>(dir + 'radio.json')])
-      .then(([bytes, cuts]) => { if (this.worker) this.first = bytes; return cuts; });
+  /** what goes in here comes out of the loudspeaker */ readonly band: AudioNode;
+  private crackle?: AudioBuffer;
+  constructor(private readonly ctx: BaseAudioContext, to: AudioNode) {
+    // from the loudspeaker backwards: how loud, no treble, torn, a small horn that sings through its nose, no bass. The recordings are those of an intercom already, so it takes a lot to hear a difference
+    const edge = (next: AudioNode, type: BiquadFilterType, hz: number, db = 0) => { const node = filter(ctx, next, type, hz, db); node.Q.value = db ? 0.9 : 2.5; return node; };
+    const torn = ctx.createWaveShaper(), curve = new Float32Array(1025); for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh((i / 512 - 1) * 5) * 0.42;
+    torn.curve = curve; torn.connect(edge(edge(gain(ctx, to, 0.3), 'lowpass', 2300), 'lowpass', 2300));
+    this.band = edge(edge(edge(torn, 'peaking', 1500, 8), 'highpass', 620), 'highpass', 620);
   }
 
-  async read(name: string): Promise<Bank> {
-    const cuts = (await this.ready)[name], w = this.worker;
-    if (!w) throw Error('radio unavailable');
-    return new Promise<Bank>((done, fail) => {
-      this.waiting.push({ done, fail });
-      const bytes = this.first; this.first = undefined;
-      // The file cache may still be checking the original buffer's print.
-      w.postMessage({ bytes, cuts });
-    });
-  }
-
-  close() {
-    this.worker?.terminate(); this.worker = null; this.first = undefined;
-    for (const entry of this.waiting.splice(0)) entry.fail(Error('radio closed'));
+  /** what is heard while the button is down; `group` is the message, so whoever cuts it short cuts this too */
+  noise(group: AudioNode, start: number, end: number): void {
+    const { ctx } = this, line = ctx.createBufferSource(), open = gain(ctx, group), press = open.gain;
+    line.buffer = this.crackle ??= crackle(ctx); line.loop = true; line.connect(open);
+    press.setValueAtTime(0, start); for (const at of [start, end]) { press.setValueAtTime(1.6, at); level(press, at === start ? 0.13 : 0, at + 0.012, at === start ? 0.016 : 0.022); }
+    line.start(start, start % ROUND); line.stop(end + 0.2);
   }
 }
 
-/** Copy only the samples after each lead-in. Asking for the whole decoded
- * channel in one go can stall the page even if we only read its first tick. */
-export async function trim(ctx: BaseAudioContext, buffer: AudioBuffer, spans: number[]): Promise<AudioBuffer> {
-  const scale = buffer.sampleRate / 48000;
-  let total = 0;
-  for (let i = 1; i < spans.length; i += 2) total += spans[i];
-  let since = performance.now(), copies = 0;
-  const sound = ctx.createBuffer(1, Math.round(total * scale), buffer.sampleRate), data = sound.getChannelData(0);
-  let target = 0, elapsed = 0;
-  for (let i = 0; i < spans.length; i += 2) {
-    let from = Math.round(spans[i] * scale);
-    elapsed += spans[i + 1];
-    const end = Math.round(elapsed * scale);
-    if (from + end - target > buffer.length) throw Error('short radio decode');
-    while (target < end) {
-      const n = Math.min(65536, end - target);
-      buffer.copyFromChannel(data.subarray(target, target + n), 0, from); from += n; target += n;
-      // A low-resolution clock can stay on the same tick for a whole bank.
-      if (target < data.length && (++copies === 8 || performance.now() - since >= 1)) {
-        await new Promise(done => setTimeout(done, 0)); since = performance.now(); copies = 0;
-      }
-    }
-  }
-  return sound;
+/** a thin hiss, and small sparks in it at odd moments; the same every time */
+function crackle(ctx: BaseAudioContext): AudioBuffer {
+  const rate = ctx.sampleRate, out = ctx.createBuffer(1, Math.round(rate * ROUND), rate), data = out.getChannelData(0); let bits = 0x3c6ef35, spark = 0;
+  const dice = () => { bits ^= bits << 13; bits ^= bits >>> 17; bits ^= bits << 5; return bits / 2147483648; };
+  for (let i = 0; i < data.length; i++) { const x = dice(); if (Math.abs(dice()) < 16 / rate) spark = 0.6 + 2.4 * Math.abs(dice()) ** 3; data[i] = x * (0.16 + spark); spark *= 0.992; }
+  return out;
 }

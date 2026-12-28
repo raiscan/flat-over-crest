@@ -8,6 +8,7 @@ import { mateOf } from '../src/shared/onesies.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { SHED } from '../src/contracts.ts';
 import { launch, launchBlind, noCard, until } from './browser.ts';
 
 const args = process.argv.slice(2), value = (name: string) => args.includes(name) ? args[args.indexOf(name) + 1] : undefined;
@@ -49,7 +50,7 @@ try {
   const before = await book();
   await shot('garage'); await click('.foc-shed-door');
   await until(page, () => window.game!.state.screen === 'shed');
-  assert.equal(await page.locator(active + '.tile.locked').count(), 7);
+  assert.equal(await page.locator(active + '.tile.locked').count(), SHED.length - 1);
   await page.keyboard.type('mop'); assert.equal(await page.evaluate(() => window.game!.state.screen), 'shed');
   await click('[data-car="piggyback"]'); await shot('under-the-sheet');
   await page.setViewportSize({ width: 844, height: 390 }); await shot('phone');

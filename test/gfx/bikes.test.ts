@@ -1,6 +1,7 @@
 import { expect, spyOn, test } from 'bun:test';
-import { CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
+import { whole } from '../../src/game/showroom.ts';
 import { fixture } from '../sim/fixture.ts';
 import { vehicleState } from '../../src/game/pose.ts';
 import { CarModel } from '../../src/gfx/carmodel.ts';
@@ -11,10 +12,20 @@ import { Device } from '../../src/gfx/gl.ts';
 import { add, rotate } from '../../src/gfx/mat.ts';
 import { actOf, type Moment } from '../../src/gfx/shed/index.ts';
 import { LOWER } from '../../src/gfx/shed/crew.ts';
-import { FRAME, LID } from '../../src/shared/bikes.ts';
+import { FRAME, LID, frameOf, type Bike } from '../../src/shared/bikes.ts';
+import { stickers } from '../../src/shared/shed.ts';
 import { plugIn, unplug } from './fakecard.ts';
 
 const picture = (): Moment => ({ car: vehicleState(), dt: 1 / 60, events: [], push: [0, 0, 0], time: 0, inside: false, parked: false });
+
+test('one table knows the solo bikes, and whoever asks it gets the same answer', () => {
+  for (const id of ALL_CARS) {
+    const bike = id in FRAME;
+    expect(frameOf(id), id).toBe(bike ? FRAME[id as Bike] : undefined);
+    expect(stickers(id), id).toBe(!bike && id !== 'piggyback');
+    if (bike) expect([whole(id).top, CAR_SPEC[id].shed], id).toEqual([CAR_SPEC[id].size[1], true]); // the rider gets off in the garage
+  }
+});
 
 test('the pizza flies from the rack and stays by the crowd as the rider goes on, even on the tape', () => {
   const act = actOf('margherita')!, m = picture(), { car } = m;
@@ -40,7 +51,7 @@ test('the pizza flies from the rack and stays by the crowd as the rider goes on,
   m.parked = true; expect(world()).toBeNull();
 });
 
-for (const id of ['puddle', 'margherita'] as const) test(id + ' stands on its foot and rides on two wheels with working suspension', async () => {
+for (const id of Object.keys(FRAME) as Bike[]) test(id + ' stands on its foot and rides on two wheels with working suspension', async () => {
   const g = new Device(plugIn());
   try {
     const model = await CarModel.load(g, id); await model.whole;
@@ -88,7 +99,7 @@ test('the cook can reach both handles at full bank and lock', () => {
 });
 
 test('from the seat there are gloves and sleeves and no shoulders. Everybody else sees the rider stand up over rough ground', () => {
-  for (const bike of ['puddle', 'margherita'] as const) {
+  for (const bike of Object.keys(FRAME) as Bike[]) {
     const act = actOf(bike)!, m = picture(), { car } = m, eye = CAR_SPEC[bike].eye[1], part = (name: string) => act.pose('crew_rider_' + name, [0, 0, 0, 1], [0, 0, 0]);
     car.speed = 34; car.shed = [1, 0, 0, 0]; for (const w of car.wheels) w.travel = .12;
     for (const lean of [-.62, 0, .62]) {
@@ -108,7 +119,7 @@ test('only tyres touching the road make marks, a wheelie leaves just one', () =>
     const fx = createEffects(new Renderer(canvas)), mark = spyOn(fx.tracks, 'mark'), f = fixture();
     const scene: SceneFrame = { dt: 1 / 60, camera: newCamera(), car: null, ghost: null, lights: { head: false, brake: false, reverse: false },
       horn: false, events: [], lens: null, exposure: 0, filter: 'none', doors: false, tyres: 'gravel', ringed: false };
-    for (const id of ['puddle', 'margherita', 'sidekick', 'royal', 'vesper', 'piggyback'] as const) {
+    for (const id of [...Object.keys(FRAME) as Bike[], 'sidekick', 'royal', 'vesper', 'piggyback'] as const) {
       fx.car = CAR_SPEC[id]; scene.car = f.vehicle(id).state;
       mark.mockClear(); fx.update(scene);
       const expected = id === 'piggyback' ? [0] : id === 'vesper' ? [0, 1, 2, 3] : id === 'sidekick' || id === 'royal' ? [0, 2, 3] : [0, 2];
