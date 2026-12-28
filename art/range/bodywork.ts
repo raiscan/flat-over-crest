@@ -143,7 +143,7 @@ export interface Cowl {
   /** below this height it has the second colour */ split: Line; /** beside the middle; else over it */ x?: number; /** how much the top falls towards its sides */ crown?: number; round?: number; /** where its top is open: from how far ahead there is a middle, a corner, an upper edge */ open?: [number, number, number];
 }
 /** A fairing or a case of today: flat sides that meet in crisp edges, soft lines along it. Returns where its skin is, looked for from ahead (1) or from behind (-1). */
-export function cowl(p: Press, name: string, m: string, { from, to, top, low, wide, edges: [z1, k1, z2, k2], split, x: aside = 0, crown = .03, round = .022, open }: Cowl, { n = 26, lining = '' } = {}) {
+export function cowl(p: Press, name: string, m: string, { from, to, top, low, wide, edges: [z1, k1, z2, k2], split, x: aside = 0, crown = .03, round = .022, open }: Cowl, { n = 26, lining = '', foot = white } = {}) {
   const W = (y: number, z: number) => max(.004, wide(y) - k2 * max(0, z - z2) - k1 * max(0, z1 - z));
   /** one half of its cut at y, from the middle of the top round to the middle of the foot: place and the way it looks */
   const cut = (y: number): number[][] => {
@@ -162,9 +162,9 @@ export function cowl(p: Press, name: string, m: string, { from, to, top, low, wi
   for (const s of aside ? sides : [1]) for (const h of sides) {
     const out = (f: number) => (i: number, t: number): V => { const y = min(to - .001, max(from + .001, first(i) + (to - first(i)) * t)), q = cut(y)[i], a = cut(min(to, y + .006))[i], b = cut(max(from, y - .006))[i], l = hypot(q[2], q[3]) || 1, u = q[2] / l, v = q[3] / l; return unit([f * h * u, f * v, f * (u * (a[0] - b[0]) + v * (a[1] - b[1])) / .012]); };
     const at = (off: number) => (i: number, t: number) => place(i, first(i) + (to - first(i)) * t, h, s, off);
-    for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), white]] as [number[], UV][]) p.skin(name, m, list, rows, at(0), out(1), uv);
+    for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), foot]] as [number[], UV][]) p.skin(name, m, list, rows, at(0), out(1), uv);
     if (lining) p.skin(name, lining, keep, rows, at(-.005), out(-1));
-    for (const [y, f] of open ? [[to, 1]] : [[to, 1], [from, -1]]) for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), white]] as [number[], UV][]) p.skin(name, m, list, [1, .001], (i, k) => { const o = c(s * aside, y, place(SEAM, y, h, s)[1]); return plus(o, sub(place(i, y, h, s), o), k); }, [0, 0, -f], uv);
+    for (const [y, f] of open ? [[to, 1]] : [[to, 1], [from, -1]]) for (const [list, uv] of [[keep.filter(i => i < SEAM), blue], [keep.filter(i => i >= SEAM), foot]] as [number[], UV][]) p.skin(name, m, list, [1, .001], (i, k) => { const o = c(s * aside, y, place(SEAM, y, h, s)[1]); return plus(o, sub(place(i, y, h, s), o), k); }, [0, 0, -f], uv);
   }
   const inside = (x: number, y: number, z: number) => y <= to && y >= from && z >= low(y) && z <= top(y) - crown * min(1, (x / W(y, top(y))) ** 2) && x <= W(y, z);
   return (x: number, z: number, way = 1): number => { let a = way > 0 ? to : from, b = way > 0 ? max(from, to - .6) : min(to, from + .5); for (let i = 0; i < 22; i++) { const q = (a + b) / 2; if (inside(abs(x), q, z)) b = q; else a = q; } return b; };
@@ -175,3 +175,26 @@ export function inlay(p: Press, name: string, m: string, skin: ReturnType<typeof
   for (const s of both ? sides : [1]) p.skin(name, m, steps(p.count(n, 6, 2)), [0, 1], (u, v) => { const a = lx(u) + (hx(u) - lx(u)) * v, z = lz(u) + (hz(u) - lz(u)) * v; return c(s * (x + a), skin(a, z, way) + way * off, z); }, [0, .2, -way], uv);
 }
 export { axes, Y };
+/** A sheet with an outline seen from the side, [ahead, up], bent as `aside` says and closed at its edges: a side panel. The outline goes round a middle from which all of it can be seen; its corners come out rounded. */
+export function panel(p: Press, name: string, m: string, outline: number[][], aside: (ahead: number, up: number) => number, thick = .014, sided?: (s: number) => UV, { inside = m, corner = .3, only = sides } = {}) {
+  const N = outline.length, my = outline.reduce((a, q) => a + q[0], 0) / N, mz = outline.reduce((a, q) => a + q[1], 0) / N, k = p.count(5, 2, 1);
+  const ring = outline.flatMap((q, i) => { const a = outline[(i + N - 1) % N], b = outline[(i + 1) % N]; return steps(k).map(t => { const s = 1 - t, w = [q[0] + (a[0] - q[0]) * corner, q[1] + (a[1] - q[1]) * corner], v = [q[0] + (b[0] - q[0]) * corner, q[1] + (b[1] - q[1]) * corner]; return [s * s * w[0] + 2 * s * t * q[0] + t * t * v[0], s * s * w[1] + 2 * s * t * q[1] + t * t * v[1]]; }); }); ring.push(ring[0]);
+  const idx = ring.map((_, i) => i), rows = p.lod === 2 ? [1, .5, .001] : p.lod ? [1, .97, .75, .5, .25, .001] : [1, .985, .96, .85, .7, .55, .4, .25, .12, .001];
+  for (const s of only) {
+    const at = (i: number, r: number, d = 0): V => { const y = my + (ring[i][0] - my) * r, z = mz + (ring[i][1] - mz) * r; return c(s * (aside(y, z) - d - (r > .99 ? thick * .3 : 0)), y, z); };
+    const out = (f: number) => (i: number, r: number): V => { const y = my + (ring[i][0] - my) * r, z = mz + (ring[i][1] - mz) * r, e = .004, u = (aside(y + e, z) - aside(y - e, z)) / (2 * e), w = (aside(y, z + e) - aside(y, z - e)) / (2 * e); return unit([f * s, -f * w, f * u]); };
+    p.skin(name, m, idx, rows, (i, r) => at(i, r), out(1), plain(m, sided?.(s)), 1, true); p.skin(name, inside, idx, rows, (i, r) => at(i, r, thick), out(-1), plain(inside, inside === m ? sided?.(s) : undefined), 1, true);
+    p.skin(name, m, idx, [0, thick * .7], (i, d) => { const q = at(i, 1); return [q[0] - s * d, q[1], q[2]]; }, (i) => unit([0, ring[i][1] - mz, -(ring[i][0] - my)]), plain(m, sided?.(s)), 1, true);
+  }
+}
+/** A dashboard of today: one flat screen that shows two dials. Its middle, how far it leans back, how wide. */
+export function tablet(p: Press, at: V, tilt: number, wide: number, name = body) {
+  const [, up, out] = axes(-tilt), high = wide / 2; p.box(name, 'soot', plus(at, out, -.009), [wide + .016, high + .018, .018], p.lod === 2 ? 0 : .006, undefined, [X, up, out]);
+  p.skin(name, 'dash', 1, 1, (u, v) => plus(plus(plus(at, out, .0006), X, wide * (u - .5)), up, high * (.5 - v)), out, (_, u, v) => [u, .5 * v]);
+  for (const s of sides) { const a = plus(plus(at, X, s * wide / 4), out, .001), hand = s < 0 ? 'needle_rpm' : 'needle_speed'; p.node(hand, a); p.box(hand, 'caliper', plus(plus(a, up, high * .16), out, .0015), [high * .024, high * .46, .001], 0, undefined, [X, up, out]); if (p.lod < 2) p.tube(hand, dark, a, plus(a, out, .0025), high * .04, 8, true); }
+}
+/** A pad laid on a hull: from how far back to how far ahead, half its width there, how far it stands up. */
+export function pad(p: Press, name: string, m: string, { wide, top, belt, nt = 2.6 }: Hull, from: number, to: number, half: Line, lift = .004) {
+  const high = (y: number, x: number) => belt(y) + (top(y) - belt(y)) * (1 - min(1, abs(x) / wide(y)) ** nt) ** (1 / nt), e = .004;
+  p.skin(name, m, steps(p.count(12, 7, 2), -1, 1), steps(p.count(20, 10, 4), from, to), (u, y) => c(u * half(y), y, high(y, u * half(y)) + lift * (1 - u ** 6)), (u, y) => { const x = u * half(y); return unit([-(high(y, x + e) - high(y, x - e)) / (2 * e), 1, (high(y + e, x) - high(y - e, x)) / (2 * e)]); });
+}

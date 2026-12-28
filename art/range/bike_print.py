@@ -184,6 +184,35 @@ def teaspoon():
     word(512, 705, 'TEASPOON', 128, '#26407a')
     sheet('#17191b'); clocks('#f2f2ee', '#22262a', '#9aa0a6', '#26407a', 'K', 18, 180)
 
+def tembo():
+    """Grey, with two narrow bands that climb towards the front, a white one and a red one, and black below them. The strip beside it is the panel under the seat."""
+    for at in flank(-.12, .65, 1.07, .47):
+        band = lambda low, high: [at(y, b + .3 * (y - .1)) for y, b in ((-.15, low), (.7, low), (.7, high), (-.15, high))]
+        m.polygon(band(.766, .834), ivory); m.polygon(band(.698, .758), accent); d.polygon([at(*q) for q in ((-.15, .615), (.7, .87), (.7, .555), (-.15, .555))], '#17181a')
+        word(*at(.405, .985), 'HONCHO', 34, '#eceae4')
+    x = lambda s: (.53 + (s - .25) * .7) * 1024
+    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((x(.526), 402, x(.594), 524), ivory); m.rectangle((x(.606), 402, x(.666), 524), accent)
+    board('HONCHO', '#3a4045', '#c3221d')
+    word(512, 705, 'TEMBO TWIN', 140, '#3a4045')
+    sheet('#0b0d0f'); clocks('#0b0d0f', '#eef2f4', '#39424a', '#c3221d', 'H', 10, 240)
+
+def tabby():
+    """Ginger. The stripes are drawn on the bike itself (tabby.ts), where they stay sharp."""
+    board('WADE', '#5d2c12', '#93461a')
+    word(512, 705, 'TABBY', 190, '#5d2c12')
+    sheet('#0c0c0d'); clocks('#0c0c0d', '#f4efe6', '#4a3a2c', '#e08a34', 'W', 12, 260)
+
+def carousel():
+    """Deep plum. On the tank a cream drop with a gold line round it, on the tail the same gold line with cream below."""
+    for at in flank(-.13, .35, .955, .98):
+        drop = [at(y, z) for y, z in [(-.2, .812), (.04, .824), (.165, .848), (.225, .874), (.238, .888), (.224, .9), (.19, .903), (.06, .873), (-.2, .832)]]
+        m.polygon(drop, ivory); d.line(drop + drop[:2], gold, 7, joint='curve'); word(*at(.12, .864), 'GRUMBOLD', 22, '#4d1b45')
+    x = lambda w: (.53 + (w + .12) * 1.6) * 1024
+    m.rectangle((522, 402, 1024, 524), primary); m.rectangle((522, 402, x(0), 524), ivory); m.rectangle((x(-.005), 402, x(.004), 524), accent)
+    board('GRUMBOLD', '#4d1b45', '#4d1b45')
+    word(512, 705, 'CAROUSEL', 150, '#4d1b45')
+    sheet('#17121a'); clocks('#101012', '#f3ead2', '#c9ccd0', '#e0a63a', 'G', 10, 220)
+
 def longweekend():
     """A teardrop on the tank, which lies along the frame. The strip beside it is the canvas of the chair, seen from the left to the right."""
     m.rectangle((522, 402, 1024, 524), ivory)
@@ -267,7 +296,7 @@ def settee():
     way = [(256, 511), (250, 452), (214, 410), (226, 356), (292, 326), (300, 256)]; d.line(way, '#0c0e11', 26, joint='curve'); d.line(way, '#f08a3c', 17, joint='curve')
     d.polygon([(250, 424), (228, 474), (250, 462), (272, 474)], '#ffffff'); d.rounded_rectangle((372, 270, 498, 322), radius=10, fill='#0c0e11'); word(435, 296, 'A 7', 34, '#ffffff')
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee}[bike]()
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster, 'settee': settee, 'tembo': tembo, 'tabby': tabby, 'carousel': carousel}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)

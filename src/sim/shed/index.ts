@@ -48,7 +48,7 @@ export interface Antics {
 
 export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics; /** two wheels: how long it takes to lean, for the computer driver and the helps */ lean?(tuning: Tuning): Lean }
 export const MACHINES: Record<ShedCar | GarageBike, Machine> = {
-  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, kettle: bikes.kettle,
+  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, tembo: bikes.tembo, tabby: bikes.tabby, carousel: bikes.carousel, kettle: bikes.kettle,
   ...TRUCKS_DRESSED,
 };
 /** the figures of every machine, for src/sim/tuning.ts */

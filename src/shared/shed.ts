@@ -21,7 +21,7 @@ export const special = (id: CarId): id is ShedCar | GarageBike => inShed(id) || 
 export const roomFor = (id: CarId): number => ((CAR_SPEC[id].top ?? 0) > 3.2 ? 1.5 : 1);
 
 /** Motorbikes, in the order in which they came. A ghost knows its bike by the place in this list: put new ones at the end. */
-export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee'];
+export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'];
 export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]).includes(id);
 /** It has an engine and nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
