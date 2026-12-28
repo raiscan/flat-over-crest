@@ -24,7 +24,7 @@ Before Atlas first writes over an older career, it keeps the original text once 
 | `src/ui/privateer/` | the pages; `kit.ts` has the list on the left (`Rows`), the card beside it (`Card`), both together (`Split`) and the line at the foot; `shelf.ts` is the mantelpiece. How one gets about is in `ATLAS.md`, "Finding one's way" |
 | `field.ts`, `speeds.ts`, `src/game/grid.ts` | the regulars, what they bring, how fast they drive it |
 | `tools/privateer.ts` | measures reference times (`--times`), cars (`--cars`), one car part by part (`--parts`), all parts on the clock (`--gains`), wear (`--wear`), timed builds (`--builds` in `tools/builds.ts`) and whole careers (`--careers`, with `--trace 60 --of 1` week by week) |
-| `tools/screens.ts --only privateer-week` and `privateer-rally` | walks through this career with the keys |
+| `tools/screens.ts --only privateer-week`, `privateer-rally` and `privateer-raid` | walks through this career with the keys |
 
 A new car needs one line in `cars.ts` and one in `src/sim/road.ts`; it is for sale as soon as `CAR_SPEC` no longer says `soon`. The weight in that line is with two people in it, as in `tuning.ts`: a car from the dealer has to be heavier than the works made it. A car whose model does not exist yet borrows the body of a small one.
 
