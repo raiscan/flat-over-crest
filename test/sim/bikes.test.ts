@@ -58,7 +58,7 @@ const LEANERS = Object.keys(FRAME) as Bike[];
 test('a heavy bike tips in more slowly than a light one, and all of them more slowly the faster they go', () => {
   const slow = Object.fromEntries(LEANERS.map(id => [id, tipIn(id, 50).rate])) as Record<Bike, number>, fast = Object.fromEntries(LEANERS.map(id => [id, tipIn(id, 90).rate])) as Record<Bike, number>;
   const order: Bike[] = ['teaspoon', 'conker', 'billycan', 'carryon', 'fullenglish', 'longweekend']; for (let i = 1; i < order.length; i++) expect(slow[order[i]!], order[i]).toBeLessThan(slow[order[i - 1]!] * .93);
-  for (const [id, least, most] of [['teaspoon', 85, 115], ['mousetrap', 80, 110], ['conker', 70, 90], ['toaster', 70, 95], ['puddle', 70, 85], ['margherita', 90, 120], ['boilwash', 70, 90], ['tembo', 46, 57], ['billycan', 55, 75], ['elbows', 55, 75], ['lighthouse', 42, 58], ['organetto', 40, 58], ['carryon', 40, 56], ['fullenglish', 32, 46], ['settee', 30, 41], ['kettle', 30, 42], ['longweekend', 19, 31]] as const) { expect(slow[id], id).toBeWithin(least, most); expect(fast[id], id).toBeLessThan(slow[id] * .98); }
+  for (const [id, least, most] of [['teaspoon', 85, 115], ['mousetrap', 80, 110], ['conker', 70, 90], ['toaster', 70, 95], ['puddle', 70, 85], ['margherita', 90, 120], ['boilwash', 70, 90], ['tabby', 58, 70], ['tembo', 46, 57], ['billycan', 55, 75], ['elbows', 55, 75], ['lighthouse', 42, 58], ['organetto', 40, 58], ['carryon', 40, 56], ['fullenglish', 32, 46], ['settee', 30, 41], ['kettle', 30, 42], ['longweekend', 19, 31]] as const) { expect(slow[id], id).toBeWithin(least, most); expect(fast[id], id).toBeLessThan(slow[id] * .98); }
 });
 
 test('the bars go against the bend for a moment, then the bike leans, and only then does it turn; it settles without swinging past', () => {
@@ -159,7 +159,7 @@ test('the horn of a bike from the garage is only a horn: nothing pushes, and no 
 });
 
 /** two-strokes, and the others: what the engine takes away with the throttle shut */
-const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish', 'settee', 'tembo'];
+const TWO: readonly Bike[] = ['conker', 'mousetrap', 'margherita', 'teaspoon', 'boilwash', 'toaster'], FOUR: readonly Bike[] = ['billycan', 'lighthouse', 'elbows', 'carryon', 'organetto', 'longweekend', 'fullenglish', 'settee', 'tembo', 'tabby'];
 test('the Toaster throws whoever opens it too early in a bend, and nobody with all the help or a light hand', () => {
   const ride = (help: keyof typeof LEVELS, kmh: number, throttle: number, surface: SurfaceId = Surface.Gravel) => { const v = fixture(surface, undefined, undefined, 3000).vehicle('toaster'), c = v.state, events: SimEvent[] = []; v.setAids(LEVELS[help]); v.place(0, 0, true, kmh / 3.6); for (let i = 0; i < 240 && !c.shed![1]; i++) v.step(dt, gas(throttle, -.5), events); return { falls: tricks(events).filter(t => t === 'fall').length, thrown: c.shed![2] }; };
   for (const [kmh, surface] of [[60, Surface.Gravel], [100, Surface.Gravel], [60, Surface.Snow]] as const) {

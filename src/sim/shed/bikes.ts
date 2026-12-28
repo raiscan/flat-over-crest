@@ -387,6 +387,16 @@ export const tembo: Machine = {
     steering: { ...both.steering, lock: .47, rate: 2.9 },
   },
 };
+/** Three cylinders side by side that pull evenly and sing at the top. It turns in by itself, is happiest on tarmac, and gets nervous where the ground is loose. */
+export const tabby: Machine = {
+  ...solo(FRAME.tabby, { bank: .87, quick: .85, mercy: .95, keep: .85 }), changes: {
+    ...both, chassis: { ...both.chassis, mass: 289, front: .5, cg: .57, belly: .19, yawInertia: 97, pitchInertia: 120, rollInertia: 34, spring: 21500, compression: 1200, rebound: 1800, droop: .038, bump: .075, bumpRate: 54000, peakLoad: 8800, drag: .33 },
+    drive: { ...both.drive, idle: 1300, launch: 4300, resume: 11250, shiftUp: 10500, shiftDown: 5900, shiftTime: .06, speeds: [15, 92, 128, 162, 194, 222, 250], torque: [28, 44, 56, 66, 73, 77, 79.5, 81.5, 83.5, 83.5, 79.5, 73, 38],
+      revRise: 30000, revFall: 19000, engineBrake: 21, blip: 8200, inertia: .62, brake: 5000, frontBias: .73, handbrake: 1700 },
+    tyres: { ...both.tyres, rearGrip: 1.13, frontGrip: 1.14, traction: .96, maxSpin: 290 }, driver: { ...both.driver, braking: .62 },
+    steering: { ...both.steering, lock: .46, rate: 3.5 },
+  },
+};
 export const margherita: Machine = {
   ...solo(FRAME.margherita, { bank: .68, quick: .95, nerves: 1.5, trick: 'pizza' }), changes: {
     ...both, chassis: { ...both.chassis, mass: 180, front: .43, cg: .505, belly: .155, yawInertia: 53, pitchInertia: 61, spring: 8400, droop: .062, bump: .085, drag: .39 },
