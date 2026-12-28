@@ -69,8 +69,8 @@ export function wheel(p: Press, name: string, o: V, s: number, r: number, w: num
 }
 
 /** A live axle: a tube from wheel to wheel with a round box in the middle, on long springs. It goes up and down and tips with its two wheels (the node axle_F or axle_R in src/gfx/car.ts). */
-export function axle(p: Press, end: 'F' | 'R', forward: number, high: number, half: number, frame: number, across: number, spring = 'caliper') {
-  const name = 'axle_' + end, o = at(0, forward, high), s = forward > 0 ? -1 : 1; p.node(name, o);
+export function axle(p: Press, end: 'F' | 'M' | 'R', forward: number, high: number, half: number, frame: number, across: number, spring = 'caliper', rods = 1 /* -1: they reach for the middle of the truck */) {
+  const name = 'axle_' + end, o = at(0, forward, high), s = (forward > 0 ? -1 : 1) * rods; p.node(name, o);
   p.tube(name, dark, plus(o, X, -half), plus(o, X, half), .078, p.count(18, 10, 6));
   p.lathe(name, dark, plus(o, X, -.23), X, [[0, .08], [.03, .15], [.10, .205], [.23, .225], [.36, .205], [.43, .15], [.46, .08]], p.count(26, 14, 8));
   if (p.lod < 2) p.lathe(name, black, plus(o, mul(F, -s), .2), mul(F, -s), [[0, .12], [.03, .11], [.09, .06], [.16, .055]], p.count(16, 10, 6));
