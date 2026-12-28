@@ -181,7 +181,11 @@ export class Device {
   }
   /** wait until the driver has compiled the requested range, without freezing the page where the browser allows it */
   async finishPrograms(onProgress?: (done: number) => void, end = Infinity, start = 0) {
-    const list = this.programs.slice(start, end).filter(p => !p.ready), total = list.length || 1; let done = 0;
+    await this.linked(this.programs.slice(start, end), onProgress);
+  }
+  /** the same for these */
+  async linked(programs: readonly Program[], onProgress?: (done: number) => void) {
+    const list = programs.filter(p => !p.ready), total = list.length || 1; let done = 0;
     for (const p of list) {
       if (this.parallel) while (!p.disposed && !this.gl.getProgramParameter(p.handle, this.parallel.COMPLETION_STATUS_KHR) && !this.gl.isContextLost()) await new Promise(r => setTimeout(r, 4));
       if (p.disposed) continue;

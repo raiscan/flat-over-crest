@@ -62,7 +62,7 @@ export class World implements WorldView {
   private show = () => {}; /** once the car can be seen */ private readonly seen = new Promise<void>(done => { this.show = done; });
   /** counts changes of mind */ private turn = 0;
   expect(spec: StageSpec | null, instead: boolean) {
-    if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; const turn = this.turn;
+    if (instead) { this.turn++; overtake(spec ? stageFiles(spec) : []); } else if (spec) expect(stageFiles(spec)); if (!spec) return; if (!this.r.g.gl.isContextLost()) this.r.foresee(spec.place); const turn = this.turn;
     // plants unpack and decode while the road is being made; a moment later, so that whatever was given up has let go of them
     setTimeout(() => {
       if (turn !== this.turn) return; const mayCome = !room.small || !this.road || this.road === spec.place; if (mayCome && this.hall.ready) { this.plant(spec.place); return; }
