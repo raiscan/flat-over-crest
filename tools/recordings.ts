@@ -1,3 +1,4 @@
+import { packets } from '../src/audio/packets.ts';
 import type { VoiceSheet } from '../src/audio/voice.ts';
 import type { Recording } from '../src/shared/book.ts';
 import { once } from './lighter.ts';
@@ -136,4 +137,44 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
     }
   }
   return { sheet: { ...sheet, ...times }, tracks, files: Object.fromEntries([...files].map(([file, r]) => [file, Buffer.concat(r.parts)])) };
+}
+
+/** Both settings make independent 72-byte frames. The sample rate in kHz
+ * also gives the bit rate in kbit/s. Keep the studio files for --mp3. */
+export const RADIO_RATE: 8 | 16 = 8;
+export function hasLame(): boolean {
+  return !!Bun.which('ffmpeg') && /\blibmp3lame\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
+}
+
+export function encodeRadio(mp3: Uint8Array, rate: 8 | 16) {
+  const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', String(rate * 1000),
+    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
+  return once(command, [mp3], () => {
+    const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
+    if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
+    return p.stdout;
+  });
+}
+
+/** Keep the cutting room's sorted order, tick and timing. There is just one run
+ * of MP3 frames now, including the common bank without its tags. The worker
+ * reads the cuts in 36 ms frames, even for the 72 ms setting. */
+export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, rate = RADIO_RATE) {
+  const common = read('voice-common');
+  if (!recording(common)) return null;
+  const bank = await calls(sheet, read, () => 'calls.mp3');
+  if (!bank) return null;
+  const source = bank.files['calls.mp3'], offsets = new Map<number, number>();
+  for (let i = 0; i < source.length; i += sizes[source[i + 2] >> 4]) offsets.set(i, offsets.size);
+  const count = offsets.size; offsets.set(source.length, count);
+  const cuts: Record<string, number[]> = { 'voice-common': [count, count + (common.length - 200) / SIZE] };
+  for (const [name, track] of Object.entries(bank.tracks)) {
+    if (track.length !== 1) throw Error('expected one radio track');
+    const [, ...pairs] = track[0];
+    cuts[name] = pairs.map(p => offsets.get(p)!);
+  }
+  const bytes = await encodeRadio(Buffer.concat([source, common.subarray(200)]), rate);
+  if (packets(bytes).stride * rate !== 16) throw Error('wrong radio rate');
+  return { sheet: bank.sheet, cuts, bytes };
 }

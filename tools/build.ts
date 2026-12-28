@@ -1,5 +1,5 @@
 /**
- * The finished game, in two shapes:  bun tools/build.ts [--web] [--offline]   (both by default, into dist/)   --plain: code with its names, for tools/load.ts --profile
+ * The finished game, in two shapes:  bun tools/build.ts [--web] [--offline]   (both by default, into dist/)   --mp3: keep the original MP3 frames   --plain: code with its names, for tools/load.ts --profile
  *   dist/web/       index.html + app.js + opening.js + data.js + assets/  for any web server or a hosted page
  *   dist/offline/   a folder to double-click: "Flat Over Crest.html" + files/ ; the same again as a .zip
  * With ffmpeg the build checks the co-driver's recordings and keeps a single copy of calls that several stages use.
@@ -14,7 +14,7 @@ import { makePack, plainOf } from '../src/shared/letters.ts';
 import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
-import { calls } from './recordings.ts';
+import { calls, hasLame, radio } from './recordings.ts';
 import { arrange, engineBanks, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
@@ -66,12 +66,24 @@ for (const f of [...shapes.keys()].sort()) { const pack = where[f] = woods.get(f
 // a change to one car must not make the player fetch every other car again.
 const MOST = 512, WHOLE = 256 * 2 ** 20, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const books: Record<string, Uint8Array> = {}, parts: Record<string, [number, number]> = {};
+const useRadio = !args.includes('--mp3') && hasLame(), recorded = new Set<string>();
 for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f))) {
-  const dir = f.slice(0, -'codriver.json'.length), bank = await calls(table(f), n => readFileSync(join(A, dir + n + '.mp3')), n => 'calls-' + tour(n.split('-')[1]) + '.mp3');
-  if (!bank) { console.warn(dir + 'keeping original recordings (need ffmpeg and 16 kHz mono banks)'); continue; }
+  const dir = f.slice(0, -'codriver.json'.length), sheet = table(f), take = (name: string) => readFileSync(join(A, dir + name + '.mp3'));
   // A new player needs only the first voice's list. Keep the rest in small groups.
   const who = CO_DRIVERS.findIndex(id => dir === 'audio/voices/' + id + '/');
   const index = who <= 0 ? dir + 'index.txt' : 'audio/voices/index-' + Math.ceil(who / 4) + '.txt';
+  const encoded = useRadio && await radio(sheet, take);
+  if (encoded) {
+    const entries = packs[where[f] = index] ??= {};
+    entries[f] = JSON.stringify(encoded.sheet);
+    where[dir + 'radio.json'] = index;
+    entries[dir + 'radio.json'] = JSON.stringify(encoded.cuts);
+    for (const name of Object.keys(encoded.cuts)) recorded.add(dir + name + '.mp3');
+    books[dir + 'radio.mp3'] = encoded.bytes;
+    continue;
+  }
+  const bank = await calls(sheet, take, n => 'calls-' + tour(n.split('-')[1]) + '.mp3');
+  if (!bank) { console.warn(dir + 'keeping original recordings (need ffmpeg and 16 kHz mono banks)'); continue; }
   const entries: (typeof packs)[string] = packs[where[f] = index] ??= {};
   entries[f] = JSON.stringify(bank.sheet);
   for (const [n, t] of Object.entries(bank.tracks)) { const path = dir + n + '.mp3'; where[path] = index; entries[path] = JSON.stringify(t); }
@@ -108,7 +120,7 @@ const ride = (f: string): string | null => {
   const used = places(folder === 'ground' ? set : set + '_col.webp');
   return used ? byPlace(set, used) : set.startsWith('plants/') && sets[set] < 48e3 ? 'plants/models.txt' : set + '.txt';
 };
-const loose = all.filter(f => !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f] && !where[f]);
+const loose = all.filter(f => !recorded.has(f) && !/\.(glb|woff2)$/.test(f) && !notes.test(f) && !twins[f] && !where[f]);
 const seats = arrange(packs, new Map(loose.flatMap(f => { const p = ride(f); return p ? [[f, p] as const] : []; })), read), inside = new Map<string, string[]>();
 for (const [f, pack] of seats) { if (all.includes(pack)) throw new Error(`${pack} is a file of its own`); where[f] = pack; if (pack.endsWith('.txt')) (packs[pack] ??= {})[f] = f.endsWith('.json') ? readFileSync(join(A, f), 'utf8') : read(f); else inside.set(pack, [...inside.get(pack) ?? [], f]); }
 for (const [name, files] of inside) {
