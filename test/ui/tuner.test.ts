@@ -37,7 +37,7 @@ test('one counter, by d-pad and by hand. The rolling road tries the part without
   el.querySelector('.pv-press')!.click(); expect(m.kit?.charger).toBe('roots');
   page.enter('valve'); expect(card()).toContain('Fit a turbo first');
   page.enter('suspension'); expect(cameras.at(-1)).toBe('wheel');
-  expect(el.querySelectorAll('.cross-row').length).toBe(17);
+  expect(el.querySelectorAll('.pv-row').length).toBe(17);
 });
 
 test('the paper and the scrutineer find their exact part, and a sale still needs confirmation', () => {

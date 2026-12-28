@@ -14,17 +14,13 @@ import { begin, kept, root, nap, errors, play, read, results, world, until, key,
 
 playHere();
 
-/** Use the words on the signpost. The order of the tabs has nothing to do with it. */
+/** Along the headings with a shoulder, the shorter way round; once round all of them to come back to the page one is on. */
 function visit(name: string) {
-  for (const hand of ['tabL', 'tabR'] as const) {
-    key(hand);
-    const door = root.querySelectorAll('.pv-sign button').find(b => b.lastChild?.textContent === name);
-    if (door) { key(door.className as NavInput); return; }
-    key('back');
-  }
-  throw Error('No way to ' + name);
+  const tabs = root.querySelectorAll('.pv-tabs .foc-tab'), n = tabs.length, on = () => tabs.findIndex(b => b.classList.contains('on')), want = tabs.findIndex(b => b.textContent === name);
+  if (want < 0 || on() < 0) throw Error('No way to ' + name);
+  const right = (want - on() + n) % n || n, left = n - right || n; for (let i = 0; i < Math.min(left, right); i++) key(left < right ? 'tabL' : 'tabR');
+  expect(tabs[on()]!.textContent).toBe(name);
 }
-
 
 test('the door opens after the right sum only, and the way out needs none', () => {
   switchOn(false); expect(host.privateer.on).toBe(false); switchOn(); expect(host.privateer.on).toBe(true); press('Career'); expect(screen()).toBe('privateer'); key('back'); expect(screen()).toBe('race');
@@ -96,7 +92,7 @@ test('the box at Christmas belongs to the normal game: grown-ups pass it by, and
 
 test('nothing is read out here, and what the main menu was saying stops at once', async () => {
   await nap(450); /* the pages of the tests before have finished their sentences */ host.setSettings({ ...host.getSettings(), aloud: true }); switchOn(); await until(() => read.some(t => t.length)); read.length = 0; press('Career'); expect(read.at(-1)).toEqual([]); read.length = 0;
-  const all: NavInput[] = ['down', 'tabR', 'left', 'down', 'tabL', 'ok', 'down', 'right', 'tabR', 'ok', 'right', 'back', 'tabR', 'down']; for (const k of all) { key(k); expect(screen()).toBe('privateer'); await nap(5); } await nap(500); expect(read.flat()).toEqual([]);
+  const all: NavInput[] = ['down', 'tabR', 'left', 'down', 'tabL', 'ok', 'down', 'right', 'tabR', 'down', 'right', 'back', 'tabR', 'down']; for (const k of all) { key(k); expect(screen()).toBe('privateer'); await nap(5); } await nap(500); expect(read.flat()).toEqual([]);
 });
 
 /** the one thing that leaves this career: the farmer's tractor, for a place among the first three in the Village Cup */
@@ -123,11 +119,11 @@ test('the tractor and the next class on the same evening are one short paragraph
   const news = root.querySelectorAll('.foc-pres .open').map(e => e.textContent); expect(news).toEqual(['And the farmer has given you his tractor. It waits in the garage in the main menu. The Club class is open.']); expect(errors).toEqual([]);
 }, 20_000);
 
-test('the calendar: left and right turn to the weekends to come, which can be read and not entered; a rallycross meeting is a heat, a service park and a final with four others', async () => {
+test('the calendar: in the first row left and right turn to the weekends to come, which can be read and not entered; a rallycross meeting is a heat, a service park and a final with four others', async () => {
   play.real = true; try {
   const { book } = host.privateer, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, rows = () => root.querySelectorAll('.pv-row').map(e => e.textContent), at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), to = (label: string) => { const want = rows().findIndex(t => t.startsWith(label)); if (want < 0) throw new Error(`no row says ${label}: ${rows()}`); while (at() !== want) key(at() < want ? 'down' : 'up'); };
   switchOn(); press('Career'); buy(); book.motor!.ills = {}; book.money = 900; soon('x'); const { week } = book, { road, entry } = book.cross; key('back'); press('Career'); visit('Calendar'); expect(tab()).toBe('calendar'); expect(root.querySelectorAll('.pv-weeks .sheet')).toHaveLength(4); expect(root.querySelectorAll('.pv-weeks .sheet')[0]!.classList.contains('is-on')).toBe(true);
-  key('right'); expect(root.querySelectorAll('.pv-weeks .sheet')[1]!.classList.contains('is-on')).toBe(true); to('A sprint'); expect(text()).toContain('Next weekend'); key('ok', 'ok'); expect([tab(), book.event]).toEqual(['calendar', null]); key('left'); to(`${road.name} rallycross`); const announced = root.querySelector('.pv-programme')!.textContent; key('ok'); expect(tab()).toBe('line'); expect(root.querySelector('.pv-programme')!.textContent).toBe(announced); expect(text()).toContain('One lap for your place on the grid. Then the final, four laps.'); expect(book.money).toBe(900); key('ok');
+  to('This weekend'); key('right'); expect(root.querySelectorAll('.pv-weeks .sheet')[1]!.classList.contains('is-on')).toBe(true); to('A sprint'); expect(text()).toContain('Next weekend'); key('ok', 'ok'); expect([tab(), book.event]).toEqual(['calendar', null]); key('left'); expect(root.querySelectorAll('.pv-weeks .sheet')[1]!.classList.contains('is-on')).toBe(true); /* on every other row they have nothing to say */ to('Next weekend'); key('left'); to(`${road.name} rallycross`); const announced = root.querySelector('.pv-programme')!.textContent; key('ok'); expect(tab()).toBe('line'); expect(root.querySelector('.pv-programme')!.textContent).toBe(announced); expect(text()).toContain('One lap for your place on the grid. Then the final, four laps.'); expect(book.money).toBe(900); key('ok');
   await until(() => screen() === 'drive', 60); expect(book.money).toBe(900 - entry); expect(game.field!.drivers).toHaveLength(4); const grid = () => game.field!.drivers.map(d => [d.who.name, d.who.car] as const), four = grid(); expect(new Set([book.motor!.id, ...four.map(f => f[1])]).size).toBe(5); for (const [name, id] of four) expect(announced).toContain(name + CAR_SPEC[id].name); expect(game.state.length).toBe(road.length); expect(game.state.data!.joker).toBeUndefined(); game.skipCountdown(); await nap(6); game.finish(); expect(screen()).toBe('results'); expect(text()).toContain('Qualifying: one lap'); expect(text()).toContain('on the grid'); expect(text()).not.toContain('of eight'); for (const [name, id] of four) expect(text()).toContain(name + CAR_SPEC[id].name); expect(book.week).toBe(week);
   const { heat } = book.event!; key('ok'); expect(tab()).toBe('service'); expect(text()).toContain('in qualifying'); expect(text()).toContain('grid of the final'); to('Out to'); expect(root.querySelector('.pv-programme')!.textContent).toBe(announced); key('ok'); await until(() => screen() === 'drive', 60); expect(game.state.length).toBe(road.length * 4); expect(game.field!.slot).toBe(heat! - 1); expect(grid()).toEqual(four); game.skipCountdown(); await nap(6); game.finish(); expect(text()).toContain('of five'); expect(text()).toContain('Prize'); expect(book.week).toBe(week + 1); key('ok'); expect([screen(), tab()]).toEqual(['privateer', 'map']); expect(errors).toEqual([]); } finally { play.real = false; }
 }, 90_000);
@@ -208,6 +204,7 @@ test('five thousand keys in any order: no page stumbles, and the rest of the sto
   switchOn(); press('Career'); host.privateer.book.money = 30000; const before = others(), dice = new Rng(77), keys: NavInput[] = ['up', 'down', 'down', 'down', 'left', 'right', 'right', 'ok', 'ok', 'ok', 'tabL', 'tabR', 'back'], seen = new Set<string>(), kinds = new Set<string>(); let runs = 0;
   for (let i = 0; i < 5000; i++) {
     if (i % 200 === 199 && screen() === 'privateer') { const { book } = host.privateer; for (const { id } of LEVELS[0]!.tests) (book as unknown as { done: Set<string> }).done.add(id); if (!book.motor) { book.money = 30000; book.buy(book.ads.findIndex((_, k) => !book.shut(k))); } const turn = Math.floor(i / 200) % 3; if (turn) soon(turn === 1 ? 'lr' : 'x'); turn === 0 ? book.enter('sprint', 'l') : turn === 1 ? book.enter('rally', 'lr') : book.enter('cross', 'l'); } // so that everything has its turn; "Start over" takes the licence away again
+    if (i % 1000 === 500 && screen() === 'privateer') { root.querySelectorAll('.pv-tabs .foc-tab').find(b => b.textContent === 'Cups')!.click(); root.querySelectorAll('.pv-row').find(e => e.textContent === 'Album and accounts')!.click(); key('ok'); } // the last row of a long list: chance alone comes by too seldom
     if (screen() === 'menu' || screen() === 'race') press('Career'); if (screen() === 'loading') await until(() => screen() !== 'loading');
     if (screen() === 'drive') { runs++; game.skipCountdown(); if (dice.next() < 0.2) { key('start'); goHome(); } else { await nap(8); game.finish(); kinds.add(results.at(-1)!.privateer!.kind); } }
     if (screen() === 'privateer') { seen.add(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab!); if (host.privateer.book.money < 500) host.privateer.book.money = 30000; } key(dice.pick(keys)); for (let n = 0; n < 4; n++) await Promise.resolve(); expect(['privateer', 'menu', 'race', 'loading', 'results', 'replay']).toContain(screen()); if (screen() === 'replay') key('back');
@@ -268,45 +265,107 @@ test('the examiner need not collect the same fee for the same short jump every w
   expect(errors).toEqual([]);
 });
 
-test('Service goes straight to the job card. The programme only offers repairs we know about and can afford', () => {
+test('the garage on the map goes straight to the job card. The programme only offers repairs we know about and can afford', () => {
   switchOn(); press('Career'); buy();
   const { book } = host.privateer, m = book.motor!;
   Object.assign(m, { ills: { sills: 0.9, engine: 0.6 }, known: ['engine'] });
   const cost = book.price(m, 'engine'), focus = () => root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent;
-  book.money = cost - 1; visit('Service'); expect(focus()).toStartWith('Tired engine');
-  key('back'); expect(focus()).not.toContain('Service the car');
-  book.money = cost; visit('Garage'); key('back'); expect(focus()).toContain('Service the car');
+  const service = () => { for (let i = 0; i < 40 && !focus().startsWith('The garage'); i++) key('down'); key('ok'); };
+  const first = () => { for (let i = 0; i < 40 && !root.querySelectorAll('.pv-row')[0]!.classList.contains('is-focus'); i++) key('up'); return focus(); };
+  book.money = cost - 1; service(); expect(focus()).toStartWith('Tired engine');
+  key('back'); expect(first()).not.toContain('Service the car');
+  book.money = cost; visit('Garage'); key('back'); expect(first()).toContain('Service the car');
   key('ok'); expect(focus()).toStartWith('Tired engine'); expect(book.money).toBe(cost);
   key('ok'); expect(m.ills.engine).toBeUndefined(); expect(m.ills.sills).toBe(0.9); expect(book.money).toBe(0);
-  key('back'); visit('Service'); expect(focus()).toStartWith('Look underneath');
+  key('back'); service(); expect(focus()).toStartWith('Look underneath');
   expect(errors).toEqual([]);
 });
 
-test('the two signposts name ten shortcuts, with one tab for the whole tuning shop', () => {
-  switchOn(); press('Career');
-  const tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab;
-  const tabs = root.querySelectorAll('.pv-tabs .foc-tab').map(b => b.textContent);
-  expect(tabs.filter(n => n === 'Tuning')).toHaveLength(1); expect(tabs).not.toContain('Parts');
-  for (const [hand, doors] of [['tabL', ['Garage', 'Dealers', 'Service', 'Set-up', 'Tuning']], ['tabR', ['Calendar', 'Paper', 'Bank', 'Cups', 'Licences']]] as const) {
-    for (const door of doors) {
-      key(hand);
-      const buttons = root.querySelectorAll('.pv-sign button'), choice = buttons.find(b => b.lastChild?.textContent === door)!;
-      expect(buttons).toHaveLength(5);
-      key(choice.className as NavInput);
-      expect(root.querySelectorAll('.pv-tabs .on').map(b => b.textContent)).toEqual([door === 'Service' ? 'Garage' : door]);
-      key('back'); expect(tab()).toBe('map');
-    }
+test('the shoulders go along the ten headings, round and round, from every page and from inside every card, and nothing else', () => {
+  switchOn(); press('Career'); buy();
+  const { book } = host.privateer, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, on = () => root.querySelectorAll('.pv-tabs .on').map(b => b.textContent);
+  const order = ['Map', 'Calendar', 'Licences', 'Cups', 'Garage', 'Tuning', 'Set-up', 'Dealers', 'Paper', 'Bank'], n = order.length;
+  expect(root.querySelectorAll('.pv-tabs .foc-tab').map(b => b.textContent)).toEqual(order);
+  expect(root.querySelectorAll('.pv-tabs .end').map(b => b.textContent)).toEqual(['Q', 'E']);
+  // once from the lists and once out of the cards, there and back again: nothing is bought by the way
+  for (const oks of [0, 1]) for (const hand of ['tabR', 'tabL'] as const) for (let i = 0; i < n; i++) {
+    const at = order.indexOf(on()[0]!), was = [book.money, book.week, book.motors.length];
+    if (oks && ['Tuning', 'Dealers', 'Paper'].includes(order[at]!)) { key('ok'); expect(root.querySelectorAll('.foc-priv .foc-prompt').at(-2)!.textContent).toMatch(/List|Makers/); }
+    key(hand); expect(on()).toEqual([order[(at + (hand === 'tabR' ? 1 : n - 1)) % n]!]); expect([book.money, book.week, book.motors.length]).toEqual(was);
+    const foot = root.querySelectorAll('.foc-priv .foc-prompt').map(b => b.textContent); expect(foot.at(-1)).toBe('QEPage'); expect(foot.at(-2)).toBe('Esc' + (order[(at + (hand === 'tabR' ? 1 : n - 1)) % n] === 'Map' ? 'Menu' : 'Map'));
   }
+  expect(tab()).toBe('map'); expect(errors).toEqual([]);
+});
+
+/** what stands at the foot, by the name of the key */
+const foot = () => Object.fromEntries(root.querySelectorAll('.foc-priv .foc-prompt').map(b => { const word = b.lastChild!.textContent; return [b.textContent.slice(0, -word.length) || 'arrows', word]; }));
+
+test('every page has one list, and it is as one has left it', () => {
+  switchOn(); press('Career'); buy();
+  const at = () => root.querySelectorAll('.pv-row').findIndex(e => e.classList.contains('is-focus')), first = new Map<string, string>(), row = () => root.querySelectorAll('.pv-row')[at()]!.textContent;
+  for (const name of ['Calendar', 'Licences', 'Cups', 'Garage', 'Tuning', 'Set-up', 'Dealers', 'Paper', 'Bank']) {
+    visit(name); expect(root.querySelectorAll('.pv-rows').length).toBeGreaterThan(0); expect(at()).toBeGreaterThan(-1);
+    if (name !== 'Bank') { const was = at(); key('down'); expect(at()).not.toBe(was); } first.set(name, row());
+  }
+  for (const name of [...first.keys()].reverse()) { visit(name); expect([name, row()]).toEqual([name, first.get(name)!]); key('back'); expect(root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab).toBe('map'); }
   expect(errors).toEqual([]);
+});
+
+test('left and right never leave a page, never spend anything and never press a button', () => {
+  switchOn(); press('Career'); buy(); const { book } = host.privateer; book.money = 5000; book.motor!.ills = { discs: 0.6, clutch: 0.7 }; book.motor!.known = ['discs', 'clutch'];
+  const tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab, was = JSON.stringify([book.money, book.week, book.motors.map(m => [m.id, m.parts, m.ills, m.kit])]);
+  for (const name of root.querySelectorAll('.pv-tabs .foc-tab').map(b => b.textContent)) {
+    visit(name); const here = tab(); for (let i = root.querySelectorAll('.pv-row').length; i >= 0; i--) { key('right', 'right', 'left'); expect(tab()).toBe(here); expect(root.querySelectorAll('.foc-priv').at(-1)!.classList.contains('inside')).toBe(false); key('down'); }
+  }
+  expect(JSON.stringify([book.money, book.week, book.motors.map(m => [m.id, m.parts, m.ills, m.kit])])).toBe(was); expect(errors).toEqual([]);
+});
+
+test('a second press after something has been paid for does not buy the next thing', () => {
+  switchOn(); press('Career'); buy(); const { book } = host.privateer, m = book.motor!; m.ills = { discs: 0.6, clutch: 0.7, dampers: 0.5 }; m.known = ['discs', 'clutch', 'dampers']; book.money = 5000;
+  const focus = () => root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent, lit = () => root.querySelectorAll('.pv-press').filter(e => e.classList.contains('is-focus')).map(e => e.textContent), to = (label: string) => { for (let i = 0; i < 40 && !focus().startsWith(label); i++) key('down'); expect(focus()).toStartWith(label); };
+  // the row that is mended goes, and the next one comes up under the marker
+  visit('Garage'); to(root.querySelectorAll('.pv-row').map(e => e.textContent).find(t => /worn|bad|tired/i.test(t) && !t.startsWith('Put'))!.slice(0, 5)); key('ok'); const left = Object.keys(m.ills).length, money = book.money; expect(left).toBe(2); expect(money).toBeLessThan(5000);
+  key('ok'); expect([Object.keys(m.ills).length, book.money]).toEqual([left, money]); expect(lit()).toHaveLength(1); key('back'); expect(lit()).toEqual([]);
+  // the same row, still there: an hour on the ramp is paid for once
+  to('Look underneath'); key('ok'); const after = book.money; expect(after).toBeLessThan(money); key('ok'); expect(book.money).toBe(after);
+  // whoever moves on may press again at once
+  key('back', 'down', 'up', 'ok'); expect(book.money).toBeLessThan(after); expect(errors).toEqual([]);
+});
+
+test('a car is bought or sold, all of it mended and the career given up only on a button that has lit up first', () => {
+  switchOn(); press('Career'); const { book } = host.privateer, page = () => root.querySelectorAll('.foc-priv').at(-1)!, focus = () => root.querySelectorAll('.pv-row').filter(e => e.classList.contains('is-focus')).at(-1)!.textContent;
+  const lit = () => page().querySelectorAll('.pv-press').some(e => e.classList.contains('is-focus')) || page().classList.contains('inside') && page().querySelectorAll('.dl-action').length > 0;
+  const to = (label: string) => { for (let i = 0; i < 90 && !focus().startsWith(label); i++) key('down'); expect(focus()).toStartWith(label); };
+  /** OK, again and again, until it has happened; every press that changes anything has to be on a button one could see lit */
+  const hammer = (what: () => unknown) => { const was = JSON.stringify(what()); let n = 0; for (; n < 8 && JSON.stringify(what()) === was; n++) { const seen = lit(); key('ok'); if (JSON.stringify(what()) !== was) expect([focus(), seen]).toEqual([focus(), true]); } expect(JSON.stringify(what())).not.toBe(was); expect(n).toBeGreaterThan(1); return n; };
+  const cars = () => [book.motors.length, book.money];
+  visit('Paper'); expect(hammer(cars)).toBe(3); book.money = 60000;
+  visit('Dealers'); key('ok'); to('Buy'); hammer(cars); expect(book.motors).toHaveLength(2);
+  visit('Garage'); book.motor!.ills = { discs: 0.6, clutch: 0.7 }; book.motor!.known = ['discs', 'clutch']; visit('Garage'); to('Put all of it right'); expect(hammer(cars)).toBe(3); expect(book.motor!.ills).toEqual({});
+  to('Sell it'); expect(hammer(cars)).toBe(3); expect(book.motors).toHaveLength(1);
+  // somebody has rung up about it: then there are three buttons, and the first one sells
+  book.advertise(book.motor!); for (let i = 0; i < 60 && !book.callerFor(book.motor!); i++) book.week++; visit('Garage'); to('Sell it'); expect(hammer(cars)).toBe(3); expect(book.motors).toHaveLength(0);
+  key('back'); to('Start over'); key('ok'); const { seed } = book; key('ok'); expect(book.seed).toBe(seed); /* that was "Leave it as it is" */ to('Start over'); key('ok', 'right'); expect(lit()).toBe(true); key('ok'); expect(book.money).toBe(500); expect(errors).toEqual([]);
+});
+
+test('the paper: the owner is rung up first, then asked, then paid, and after that the line is quiet', () => {
+  switchOn(); press('Career'); const { book } = host.privateer; visit('Paper'); expect(foot()).toMatchObject({ Enter: 'Ring up' });
+  key('ok'); expect(book.motors).toHaveLength(0); expect(foot()).toMatchObject({ Enter: 'Do it', Esc: 'List' }); key('ok'); expect(book.motors).toHaveLength(0); expect(text()).toContain('Hand over'); key('right', 'left', 'ok'); expect(book.motors).toHaveLength(0); /* asked anew */
+  key('ok'); expect(book.motors).toHaveLength(1); const { money } = book; key('ok', 'ok', 'ok'); expect([book.motors.length, book.money]).toEqual([1, money]); expect(text()).toContain('Yours now');
+  // an offer on the telephone: left and right are the price, Back puts the receiver down
+  while (book.ads[root.querySelectorAll('.ad').findIndex(e => e.classList.contains('is-focus'))]!.gone || book.ads[root.querySelectorAll('.ad').findIndex(e => e.classList.contains('is-focus'))]!.firm) key('down'); book.money = 90000; visit('Paper');
+  key('ok', 'right', 'ok'); expect(foot()).toMatchObject({ Enter: 'Say it', Esc: 'Better not' }); const bid = root.querySelector('.bid b')!.textContent; key('left'); expect(root.querySelector('.bid b')!.textContent).not.toBe(bid); key('back'); expect(root.querySelector('.bid')).toBeNull(); expect(book.motors).toHaveLength(1);
+  key('back'); expect(foot()).toMatchObject({ Enter: 'Ring up', Esc: 'Map' }); expect(errors).toEqual([]);
 });
 
 test('the map without graphics: a turn and back, future flags, a local sprint and a change of mind', () => {
   switchOn(); press('Career');
   const { book } = host.privateer, { money, week, sprint } = book, tab = () => root.querySelectorAll('.foc-priv').at(-1)!.dataset.tab;
   const row = () => root.querySelectorAll('.pv-row').find(e => e.classList.contains('is-focus'))!.textContent;
-  key('right'); const start = row(); key('right'); expect(row()).not.toBe(start); key('left'); expect(row()).toBe(start);
+  key('right'); expect(root.querySelector('.pv-map')!.classList.contains('close')).toBe(false); /* only for whoever asks for it */
+  for (let i = 0; i < 40 && !row().startsWith('Explore'); i++) key('down'); key('ok'); const start = row(); key('right'); expect(row()).not.toBe(start); key('left'); expect(row()).toBe(start);
   key('back', 'back'); expect(screen()).toBe('race'); press('Career');
-  key('down', 'right', 'down', 'ok'); expect(tab()).toBe('calendar'); expect(root.querySelector('.pv-weeks .is-on')?.textContent).toContain('Next weekend');
+  while (!row().startsWith('This weekend')) key('up'); key('right', 'down', 'ok'); expect(tab()).toBe('calendar'); expect(root.querySelector('.pv-weeks .is-on')?.textContent).toContain('Next weekend');
   key('ok', 'ok'); expect(book.event).toBeNull(); key('back');
   root.querySelectorAll('.pv-tag').find(b => b.textContent === 'Glen Corrie')!.click();
   expect(row()).toContain('Stuffed Trout');
@@ -331,7 +390,7 @@ test('a late job before the final costs a grid place, without a time penalty', (
   book.enter('cross', 'l'); book.drive();
   const road = { time: 40, bumps: 0, jump: 0, speed: 0, flicks: 0 }, toll = { ills: {}, side: 1 as const, metres: 600, spilt: 0, blame: {} };
   book.finish(road, toll); const e = book.event!; e.heat = 1; e.service!.spent = book.cross.cls.minutes;
-  key('back'); press('Career'); key('up', 'ok');
+  key('back'); press('Career'); key('up', 'ok', 'ok');
   expect(text()).toContain('Last row of the grid. Still?'); expect(text()).not.toContain('s on the road. Still?');
   expect(book.grid).toBe(1); key('ok'); expect(book.grid).toBe(5);
   book.drive(); expect(book.finish(road, toll)?.late).toBe(0);

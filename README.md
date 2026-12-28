@@ -76,12 +76,12 @@ Behind the cars for sale stand the motorbikes. The Conker is everybody's from th
 
 | | | | |
 |---|---|---|---|
-| ![Conker](assets/ui/cars/conker.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Teaspoon](assets/ui/cars/teaspoon.webp) | ![Mousetrap](assets/ui/cars/mousetrap.webp) |
-| **Conker**, the first bike for anybody | **Billycan**, one big cylinder, one big kick | **Teaspoon**, fourteen gears, and it needs them | **Mousetrap**, nothing, nothing, SNAP |
-| ![Elbows](assets/ui/cars/elbows.webp) | ![Lighthouse](assets/ui/cars/lighthouse.webp) | ![Settee](assets/ui/cars/settee.webp) | ![Carry-On](assets/ui/cars/carryon.webp) |
-| **Elbows**, one cylinder on each side | **Lighthouse**, tall, striped and full of petrol | **Settee**, the best seat in the house | **Carry-On**, two suitcases and no holiday |
-| ![Organetto](assets/ui/cars/organetto.webp) | | | |
-| **Organetto**, six cylinders, six pipes | | | |
+| ![Conker](assets/ui/cars/conker.webp) | ![Billycan](assets/ui/cars/billycan.webp) | ![Settee](assets/ui/cars/settee.webp) | ![Teaspoon](assets/ui/cars/teaspoon.webp) |
+| **Conker**, the first bike for anybody | **Billycan**, one big cylinder, one big kick | **Settee**, the best seat in the house | **Teaspoon**, fourteen gears, and it needs them |
+| ![Elbows](assets/ui/cars/elbows.webp) | ![Mousetrap](assets/ui/cars/mousetrap.webp) | ![Lighthouse](assets/ui/cars/lighthouse.webp) | ![Organetto](assets/ui/cars/organetto.webp) |
+| **Elbows**, one cylinder on each side | **Mousetrap**, nothing, nothing, SNAP | **Lighthouse**, tall, striped and full of petrol | **Organetto**, six cylinders, six pipes |
+| ![Tembo Twin](assets/ui/cars/tembo.webp) | ![Carry-On](assets/ui/cars/carryon.webp) | ![Tabby](assets/ui/cars/tabby.webp) | ![Carousel](assets/ui/cars/carousel.webp) |
+| **Tembo Twin**, it goes anywhere | **Carry-On**, two suitcases and no holiday | **Tabby**, it purrs, then it sings | **Carousel**, always sideways, no brake in front |
 
 And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. Those on two or three wheels win medals like any car; nothing the others do counts:
 

@@ -7,7 +7,7 @@ import { ActionBar, Prompts, pageHead, type Ctx, type Screen } from '../core.ts'
 import { clear, h, toggle } from '../dom.ts';
 import { QUALIFYING, delta, distance, placeWord, speedValue, stageTime } from '../format.ts';
 import type { NavInput, ResultsData } from '../types.ts';
-import { long, many, pounds, signed } from './kit.ts';
+import { foot, long, many, pounds, signed } from './kit.ts';
 import { entrant, responsible } from './programme.ts';
 
 export class PrivateerResultsScreen implements Screen {
@@ -45,7 +45,7 @@ export class PrivateerResultsScreen implements Screen {
     const bar = (focus = 0) => this.bar.set([!over ? { label: 'To the service park', act: this.on.quit } : { label: trial ? 'Back to the dealer' : 'Home', act: this.on.quit }, ...(known.length && sum <= book.money && !fixed ? [{ label: `Put it right, ${pounds(sum)}`, act: () => { if (book.look()) { this.on.quit(); this.ctx.toast('The garage has changed. Check the job card again.'); return; } for (const b of known) book.repair(m, b.fault); fixed = true; tin.lastChild!.textContent = pounds(book.money); this.ctx.toast('Put right'); bar(); } }] : []), { label: 'Watch the replay', act: this.on.replay }], focus); let fixed = false; bar(); this.refresh();
   }
   says(): string[] { return []; }
-  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Move' }]); }
+  refresh(): void { const r = this.data; this.prompts.set(foot({ left: 'Choose', ok: 'Do it', back: r?.kind === 'trial' ? 'Dealer' : r?.rally && !r.rally.over ? 'Service park' : 'Home' })); }
   enter(): void { /* on a small screen: without the small print, if it does not fit with it */ if (this.slip && long(this.slip)) toggle(this.slip, 'long', true); const r = this.data; if (!r || this.heard) return; this.heard = true; this.ctx.host.sound(r.opened || r.test?.licence || r.rally?.over && r.rally.place === 1 ? 'record' : r.test?.passed || r.rally?.over && r.rally.place < 4 ? 'medal' : 'finish'); }
   nav(input: NavInput): void { if (this.bar.nav(input)) return; if (input === 'back' || input === 'start') { this.ctx.host.sound('back'); this.on.quit(); } }
 }

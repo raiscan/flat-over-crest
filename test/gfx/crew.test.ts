@@ -202,7 +202,7 @@ for (const id of SHED) test(id + ' keeps its crew together at all three distance
 
 /** where the soles rest, to the right, up and aft */
 /** whoever has something better to hold on to than the rider */ const CHAIR: Partial<Record<Bike, V>> = { settee: [.262, 1.128, .69], longweekend: [.2, 1.45, 1.36] };
-const PEGS: Record<Bike, [number, number, number]> = { puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1], conker: [.19, .308, .095], mousetrap: [.195, .437, .15], lighthouse: [.168, .432, .17], elbows: [.158, .318, .125], carryon: [.193, .418, .268], organetto: [.18, .335, .14], teaspoon: [.112, .32, .355], longweekend: [.235, .372, -.095], fullenglish: [.285, .262, -.232], boilwash: [.18, .462, .33], kettle: [.232, .196, -.135], toaster: [.18, .462, .33], settee: [.235, .318, .12] };
+const PEGS: Record<Bike, [number, number, number]> = { puddle: [.19, .38, .056], margherita: [.154, .232, -.17], billycan: [.2, .325, .1], conker: [.19, .308, .095], mousetrap: [.195, .437, .15], lighthouse: [.168, .432, .17], elbows: [.158, .318, .125], carryon: [.193, .418, .268], organetto: [.18, .335, .14], teaspoon: [.112, .32, .355], tembo: [.18, .418, .17], tabby: [.19, .408, .245], carousel: [.16, .342, .19], longweekend: [.235, .372, -.095], fullenglish: [.285, .262, -.232], boilwash: [.18, .462, .33], kettle: [.232, .196, -.135], toaster: [.18, .462, .33], settee: [.235, .318, .12] };
 for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bars and keeps both feet planted over bumps', () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
   const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0])!;

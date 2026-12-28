@@ -1,11 +1,11 @@
 /** The open-air crew. A coat, a helmet and eight sleeves and trouser legs, drawn about their joints. */
 import type { Cloth } from './onesies/suit.ts';
-import { Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
+import { ARCH, Figure, LOWER, SHIN, THIGH, UPPER } from '../../src/gfx/shed/crew.ts';
 import { type Press, type V, type UV, O, X, Y, Z, mul, plus, steps } from './press.ts';
 
 export type Clothes = 'rally' | 'cross' | 'tweed' | 'gown' | 'wax' | 'chef' | 'onesie';
 interface Outfit {
-  cloth?: Cloth; passenger?: boolean; headOnly?: boolean; flatBoots?: boolean;
+  cloth?: Cloth; passenger?: boolean; headOnly?: boolean; flatBoots?: boolean; /** boots of their own with an iron sole, of this material */ iron?: string;
   /** A clear spot in the livery for the stripe on the helmet. */
   stripe?: [number, number];
 }
@@ -255,7 +255,7 @@ function glove(p: Press, name: string, s: number, trim: string) {
   }
 }
 
-function boot(p: Press, name: string, clothes: Clothes, passenger: boolean) {
+function boot(p: Press, name: string, clothes: Clothes, passenger: boolean, iron = '') {
   const y = -SHIN, n = p.count(14, 6, 5), near = !p.lod, slipper = clothes === 'gown', shoe = clothes === 'tweed';
   const m = slipper ? passenger ? 'mustard' : 'wool' : shoe ? 'tweed' : 'kid';
   const parts = p.node(name).parts, start = parts.length;
@@ -286,9 +286,14 @@ function boot(p: Press, name: string, clothes: Clothes, passenger: boolean) {
       }
     }
   }
+  if (iron) { // a plate under the sole, turned up at the toe, and the strap that holds it; the pose sees to the arch
+    cut(p, name, iron, n, [[y - .006, .002, .002, -.057], [y - .006, .05, .131, -.057], [y - .002, .06, .143, -.057], [y + .011, .0655, .151, -.057], [y + .0125, .062, .147, -.057]]);
+    if (p.lod < 2) { p.skin(name, iron, steps(p.count(10, 6, 4), -1.15, 1.15), [.008, .04], (a, h) => [.066 * sin(a), y + h, -.058 - .152 * cos(a)], a => [sin(a), 0, -cos(a)]); cut(p, name, 'serge', n, [[y + .066, .062, .131, -.052], [y + .07, .064, .128, -.052], [y + .088, .0615, .1, -.034], [y + .091, .057, .096, -.034]]); }
+    return;
+  }
   if (clothes === 'cross' || clothes === 'wax' && !passenger) {
     // On the pegs the shin slopes back. Turn the shoe round the arch so the ball of the foot still takes the weight.
-    const a = .46;
+    const a = ARCH;
     for (const part of parts.slice(start)) for (const v of [part.position, part.normal]) {
       const pivot = v === part.position ? y : 0;
       for (let i = 1; i < v.length; i += 3) {
@@ -299,7 +304,7 @@ function boot(p: Press, name: string, clothes: Clothes, passenger: boolean) {
   }
 }
 
-function limbs(p: Press, root: string, clothes: Clothes, coat: string, passenger: boolean, flatBoots = false, suit?: Cloth) {
+function limbs(p: Press, root: string, clothes: Clothes, coat: string, passenger: boolean, flatBoots = false, suit?: Cloth, iron?: string) {
   const n = p.count(12, 6, 5), near = !p.lod, bath = clothes === 'gown', race = clothes === 'cross', rider = race || clothes === 'wax';
   const trousers = suit ? suit.limbs : bath ? 'wool' : 'serge', trim = race ? 'mustard' : bath || clothes === 'rally' ? 'wool' : clothes === 'tweed' ? 'tweed' : 'kid';
   for (const s of sides) {
@@ -357,9 +362,9 @@ function limbs(p: Press, root: string, clothes: Clothes, coat: string, passenger
       }
     } else {
       glove(p, sleeve, s, trim);
-      const shoe = flatBoots ? root + 'boot' + tail : shin;
-      if (flatBoots) p.node(shoe, [0, -SHIN, 0]);
-      boot(p, shoe, clothes, passenger);
+      const own = flatBoots || !!iron, shoe = own ? root + 'boot' + tail : shin;
+      if (own) p.node(shoe, [0, -SHIN, 0]);
+      boot(p, shoe, clothes, passenger, iron);
     }
   }
 }
@@ -380,9 +385,9 @@ export function crew(p: Press, prefix: string, clothes: Clothes = 'rally', optio
   if (options.headOnly) return;
   const coat = options.cloth ? options.cloth.coat : clothes === 'tweed' ? 'tweed' : clothes === 'gown' ? passenger ? 'scarlet' : 'sky' : clothes === 'wax' ? passenger ? 'mustard' : 'wax' :
     clothes === 'chef' ? 'wool' : clothes === 'cross' ? 'sky' : 'serge';
-  jacket(p, root + 'chest', clothes, coat, passenger, options.cloth); limbs(p, root, clothes, coat, passenger, options.flatBoots, options.cloth);
+  jacket(p, root + 'chest', clothes, coat, passenger, options.cloth); limbs(p, root, clothes, coat, passenger, options.flatBoots, options.cloth, options.iron);
   // Give the undriven GLB a pose too. Its rest heights are what the dirt and snow go by.
-  const figure = new Figure(prefix);
+  const figure = new Figure(prefix, !!options.iron);
   if (clothes === 'cross' || clothes === 'wax' && !passenger) figure.pegs(0, .964, .2);
   else figure.seated(0, .762, .15);
   figure.solve();

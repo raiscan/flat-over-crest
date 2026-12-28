@@ -1,6 +1,6 @@
 /** A borrowed model may be outside the ordinary game's garage altogether. */
 import { expect, test } from 'bun:test';
-import { game, host, errors, key, others, playHere, press, results, screen, switchOn, text, until } from './play.ts';
+import { game, host, errors, key, others, playHere, press, results, root, screen, switchOn, text, until } from './play.ts';
 
 playHere();
 
@@ -8,7 +8,7 @@ test('a borrowed rallycross car comes back without a mark, a week, coins or an e
   const normal = JSON.stringify(host.getSettings());
   switchOn(); press('Career');
   const { book } = host.privateer, before = others(), money = book.money;
-  press('Dealers'); key('right', 'right', 'right', 'ok'); press('Test drive'); key('ok', 'back');
+  press('Dealers'); key('right', 'right', 'right', 'ok'); root.querySelectorAll('.dl-menu .pv-row').find(e => e.textContent === 'Test drive')!.click(); key('ok', 'back');
   expect(screen()).toBe('privateer'); expect(book.event).toBeNull();
   key('ok', 'ok'); await until(() => screen() === 'drive'); game.skipCountdown();
   expect(book.event?.kind).toBe('trial'); expect(host.getSettings().car).toBe('cabbage');

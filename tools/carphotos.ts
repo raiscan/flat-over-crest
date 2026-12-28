@@ -17,7 +17,7 @@ const W = 1280, H = 908, FOV = 0.42, HEIGHT = 1.22, out = `${import.meta.dir}/..
 function stand(id: CarId) {
   const all = whole(id), side = firstView(id), mid = [(all.x[0] + all.x[1]) / 2, (all.z[0] + all.z[1]) / 2], aspect = W / H, wall = Math.min(11.1 / Math.abs(Math.sin(side)), 12.1 / Math.abs(Math.cos(side))); let far = 7, turn = side, tilt = 0.1;
   // The nearest corner of the sidecar outfit is empty. Put the three wheels over the name.
-  const height = id === 'piggyback' ? .76 : HEIGHT, bars = id === 'longweekend' ? .28 : CAR_SPEC[id].wheelbase < 1.75 && CAR_SPEC[id].track < .5 ? .07 : 0; // on the stand one end of the handlebars points up
+  const height = id === 'piggyback' ? .76 : HEIGHT, bars = id === 'longweekend' ? .28 : id === 'carousel' ? .16 : CAR_SPEC[id].wheelbase < 1.75 && CAR_SPEC[id].track < .5 ? .07 : 0; // on the stand one end of the handlebars points up
   const centre = id === 'sidekick' ? .46 : .5, floor = id === 'sidekick' ? .90 : .80;
   for (let round = 0; ; round++) {
     const sh = Math.sin(turn), ch = Math.cos(turn), sp = Math.sin(tilt), cp = Math.cos(tilt), there = Math.min(far, wall) /* a truck needs more room than there is: then a wider lens */, zoom = there / far / Math.tan(FOV / 2), pos = [mid[0]! + Math.sin(side) * there, height, mid[1]! + Math.cos(side) * there], back = [sh * cp, sp, ch * cp], right = [ch, 0, -sh], up = [-sh * sp, cp, -ch * sp];
