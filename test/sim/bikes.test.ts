@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
-import { BIKES, Hit, Surface, type SimEvent } from '../../src/contracts';
+import { BIKES, CAR_SPEC, Hit, Surface, type SimEvent } from '../../src/contracts';
 import { FRAME, type Bike } from '../../src/shared/bikes';
 import { LEVELS } from '../../src/shared/help';
 import { createBot } from '../../src/sim';
+import type { Drive } from '../../src/sim/induction';
 import { tuningFor } from '../../src/sim/tuning';
 import { dt, fixture, gas, run, winding } from './fixture';
 
@@ -116,13 +117,14 @@ test('off the throttle at eighty a two-stroke runs on, and a four-stroke holds b
   for (const id of TWO) { const { engineBrake, torque } = tuningFor(id).drive; expect(engineBrake / Math.max(...torque), id).toBeWithin(.005, .035); } for (const id of FOUR) { const { engineBrake, torque } = tuningFor(id).drive; expect(engineBrake / Math.max(...torque), id).toBeGreaterThan(.18); }
 });
 
-test('without help the Mousetrap lifts its front wheel by itself at full gas on tarmac, for a moment, and never goes over', () => {
+test('the Mousetrap has a light front wheel at full gas on tarmac, but it is no brute, and its gearbox keeps it screaming', () => {
   const pull = (level: keyof typeof LEVELS) => {
-    const v = fixture(Surface.Tarmac).vehicle('mousetrap'), events: SimEvent[] = []; v.setAids(LEVELS[level]); v.place(0, 0, true, 8); let light = 0, most = 0;
-    for (let i = 0; i < 300; i++) { v.step(dt, gas(1), events); if (!v.state.wheels[0].contact && v.state.wheels[2].contact) { light++; most = Math.max(most, 2 * Math.asin(v.state.quat[0])); } }
-    expect(tricks(events)).toEqual([]); return [light, most] as const;
+    const v = fixture(Surface.Tarmac).vehicle('mousetrap'), events: SimEvent[] = [], c = v.state; v.setAids(LEVELS[level]); v.place(0, 0, true, 8); let light = 0, most = 0, low = Infinity;
+    for (let i = 0; i < 300; i++) { v.step(dt, gas(1), events); if (c.wheels[0].load < 40) light++; most = Math.max(most, 2 * Math.asin(c.quat[0])); if (i > 30 && !c.shifting) low = Math.min(low, c.rpm); }
+    expect(tricks(events)).toEqual([]); return [light, most, low] as const;
   };
-  const [free, high] = pull('off'), [held] = pull('full'); expect(free).toBeGreaterThan(8); expect(high).toBeWithin(.02, .5); expect(held).toBeLessThan(free);
+  const [free, high, band] = pull('off'), [held, , helped] = pull('full'); expect(free).toBeGreaterThan(8); expect(high).toBeWithin(.02, .2); expect(held).toBeLessThan(free); expect(Math.min(band, helped)).toBeGreaterThan(8800);
+  const { drive: d } = tuningFor('mousetrap'); expect(d.torque[7]!).toBeLessThan(.4 * Math.max(...d.torque)); expect(d.torque[9]!).toBeGreaterThan(.85 * Math.max(...d.torque)); // nothing, nothing, nothing, snap
 });
 
 test('the Conker keeps its rider where the others have long let go', () => {
@@ -136,7 +138,20 @@ test('the Conker keeps its rider where the others have long let go', () => {
 test('out of a bend at full gas the rider of the Mousetrap leans on the front wheel, and with help it goes on steering', () => {
   const pull = (level: keyof typeof LEVELS) => {
     const v = fixture(Surface.Tarmac, s => -.12 * s).vehicle('mousetrap'), c = v.state; v.setAids(LEVELS[level]); v.place(0, 0, false, 11); let light = 0;
-    for (let i = 0; i < 90; i++) { v.step(dt, gas(1, .45), []); if (!c.wheels[0].contact) light++; } return light;
+    for (let i = 0; i < 90; i++) { v.step(dt, gas(1, .45), []); if (c.wheels[0].load < 60) light++; } return light;
   };
   expect(pull('strong')).toBeLessThan(12); expect(pull('off')).toBeGreaterThan(pull('strong') + 12);
+});
+
+test('what the clay cards say about our motorbikes is what they do: power, top speed, and how much the engine holds back', async () => {
+  const cards = await Bun.file(new URL('../../art/bikes/machines.json', import.meta.url)).json() as Record<string, { short: string; kerb: number; torque: [number, number][] }>;
+  const ours = (Object.keys(FRAME) as Bike[]).filter(id => id !== 'puddle' && id !== 'margherita'); expect(ours.length).toBeGreaterThan(7);
+  for (const id of ours) {
+    const card = cards[id]!, { drive: d, chassis } = tuningFor(id), step = (d as Drive).step ?? 1000, at = (rpm: number) => { const i = Math.floor(rpm / step); return d.torque[i]! + ((d.torque[i + 1] ?? d.torque[i]!) - d.torque[i]!) * (rpm / step - i); };
+    let kw = 0; for (let rpm = step; rpm <= CAR_SPEC[id].limit; rpm += step / 20) kw = Math.max(kw, at(rpm) * rpm / 9549);
+    const said = Math.max(...card.torque.map(([rpm, nm]) => rpm * nm / 9549)); expect(Math.abs(kw / said - 1), `${id}: ${kw} kW, card ${said}`).toBeLessThan(.05); expect(chassis.mass, id).toBe(card.kerb + 75);
+    const f = fixture(Surface.Tarmac, undefined, undefined, 9000), v = f.vehicle(id), c = v.state; v.place(0); let top = 0; for (let t = 0; t < 75 && c.s < 8200; t += dt) { v.step(dt, gas(1), []); top = Math.max(top, c.speed * 3.6); }
+    const written = Number(/(\d+) km\/h/.exec(card.short)![1]); expect(Math.abs(top / written - 1), `${id}: ${top} km/h, card ${written}`).toBeLessThan(.03);
+    const back = d.engineBrake / Math.max(...d.torque); if (TWO.includes(id)) expect(back, id).toBeLessThanOrEqual(.03); else if (FOUR.includes(id)) expect(back, id).toBeGreaterThanOrEqual(.2);
+  }
 });

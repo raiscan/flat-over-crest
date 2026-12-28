@@ -56,12 +56,12 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: .9, jitter: 190, roughness: .21, loadMs: 6, spoolMs: 65, turbos: 0, mesh: .9, bass: .24,
     lean: .4, howl: [398, 40, .36, .48], edge: .4, tear: [3900, .5], rasp: .92, rattle: 1.15, level: .8,
   },
-  // Flat and hollow below four thousand, as if it were not trying. Then the pipe comes in all at once.
+  // Small and very quick. It bubbles and misses low down, and on the pipe it tears the sky open.
   mousetrap: {
-    cylinders: 1, twoStroke: true, dings: 1, runners: [.9], transmission: [1],
-    pulseMs: 7.6, pressureScale: 1.95, riseMs: .11, decayMs: 1.7, reboundMs: 2.4, pipeMs: 6.1, shellMs: 2.3, pipeReflect: .8, collectorDamping: .34,
-    intake: 1.2, jitter: 230, roughness: .3, loadMs: 5, spoolMs: 65, turbos: 0, mesh: .8, bass: .55,
-    lean: .52, howl: [262, 38, .7, .5], edge: .8, tear: [4600, .9], rasp: 1.5, rattle: 1.3, level: .9,
+    cylinders: 1, twoStroke: true, dings: 1.4, runners: [.5], transmission: [1],
+    pulseMs: 3.5, pressureScale: 1.66, riseMs: .075, decayMs: .78, reboundMs: 1.05, pipeMs: 2.7, shellMs: 1.35, pipeReflect: .76, collectorDamping: .36,
+    intake: 1, jitter: 200, roughness: .22, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 1, bass: .16,
+    lean: .58, howl: [640, 46, .42, .56], edge: .84, tear: [7600, 1.15], rasp: 1.45, rattle: 1.1, level: .69,
   },
   // The cone in the pipe sends the pulse back to the port. At speed the ring almost joins up between beats.
   margherita: {

@@ -1,3 +1,4 @@
+import { frameOf } from '../shared/bikes.ts';
 import { CAR_SPEC, METAL_PAINT, WRAPS, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
 import { frameYield } from '../shared/card.ts';
 import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RANK, room } from '../shared/files.ts';
@@ -8,7 +9,8 @@ import { dataTex } from './folded.ts';
 import { MOST_DOTS, dotsOn } from './dots.ts';
 import { ATTR, type Device, type Mesh, type Program, type Tex } from './gl.ts';
 import { uploadSheet } from './sheets.ts';
-import { tyreSets } from './farmtyres.ts';
+import { BIKE_PIECE_OF, bikeTyres } from './biketyres.ts';
+import { PIECE_OF, tyreSets } from './farmtyres.ts';
 import { loadGLB, type Node } from './glb.ts';
 import { FULL_VERTEX, HEAD } from './glsl.ts';
 import { measure, onPlate, sheetTex, wrap, wrapProgram, type Body } from './wrap.ts';
@@ -138,7 +140,8 @@ export class CarModel {
   /** a blade that comes up with speed: which part, how far (metres), how much it leans (radians) */ popup: { node: string; rise: number; tilt: number } | null = null;
   /** closed simple shape for ray tracing: nine numbers per triangle, car space */ proxy = new Float32Array(0); /** where its spots go, when it has any (dots.ts) */ dots = NO_DOTS; private proxyUv = new Float32Array(0); /** r g b, kind: 0..1 = how shiny, 2 and up = KIND of a lamp */ proxyColor = new Float32Array(0);
   /** the driver's arms, and what moves them; null: a car nobody holds the wheel of */ arms: Arms | null = null;
-  /** the tyres: how far out their tread lies, half their width */ tread: [number, number] = [0.325, 0.1];
+  /** the tyres: how far out their tread lies, half their width; the same behind */ tread: [number, number, number, number] = [0.325, 0.1, 0.325, 0.1];
+  /** a tractor and a motorbike have other tyres of their own shape: which pieces belong to which, and which of them they were drawn with (0 gravel, 1 road) */ get shaped() { return !!frameOf(this.id) || (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5; /* not a car that is only wider behind */ } get pieces() { return frameOf(this.id) ? BIKE_PIECE_OF : PIECE_OF; } get fitted() { return frameOf(this.id)?.road ? 1 : 0; }
   /** counts repaints, so that the ray tracer knows when to fetch the colours again */ changed = 0;
   private metals: { gold: RGB; silver: RGB; bronze: RGB } = { gold: [0.88, 0.55, 0.17], silver: [0.80, 0.81, 0.83], bronze: [0.62, 0.30, 0.13] };
   /** the car this one borrows shape and pictures from: only the paint is its own */ of: CarModel | null = null;
@@ -230,7 +233,7 @@ export class CarModel {
   /** position f32x3, normal s16x4, uv f32x2, colour u8x4, (part, material, and for tyres `outline`: under, lean) u8x4 */
   private async build(nodes: Node[], level: number, live = true): Promise<Lod> {
     const wheel = (n: Node) => WHEELS.indexOf(n.name), all = nodes.filter(n => n.parts.length).sort((a, b) => wheel(a) - wheel(b)), ends: number[] = [], sets: number[] = []; let from = 0;
-    const own = (CAR_SPEC[this.id].rear?.[0] ?? 0) > 0.5 /* a tractor, not just a car with wider tyres behind */ ? tyreSets(all.filter(n => wheel(n) >= 0), level) : [], bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
+    const own = !frameOf(this.id) && this.shaped ? tyreSets(all.filter(n => wheel(n) >= 0), level) : frameOf(this.id) ? bikeTyres(all.filter(n => wheel(n) >= 0), CAR_SPEC[this.id], this.fitted, level) : [], bare = own.length ? all.map(n => wheel(n) < 0 ? n : { ...n, parts: n.parts.filter(p => p.material !== 'tyre') }) : all, first = new Map(own.map((g, i) => [g[0], i])), sorted = [...bare, ...own.flat()];
     const panes = CAR_SPEC[this.id].doors ? [] /* doors that swing up bring their own windows */ : this.panes;
     let since = performance.now();
     const make = async (glass: boolean) => {
@@ -239,7 +242,7 @@ export class CarModel {
       const bytes = new ArrayBuffer(Math.max(1, n) * 36), f = new Float32Array(bytes), s = new Int16Array(bytes), u = new Uint8Array(bytes), idx = new Uint32Array(t); let v = 0, k = 0;
       for (const q of sorted) {
         if (!glass && first.has(q)) { if (!sets.length) ends.push(k); sets.push(k); } else if (!glass && wheel(q) >= 0 && !sets.length) ends.push(k); const part = this.index.get(q.name) ?? 0;
-        for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = !own.length && p.material === 'tyre' && wheel(q) >= 0 ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ this.tread = [tyre.radius, tyre.half];
+        for (const p of q.parts) { if (GLASS.has(p.material) !== glass) continue; const mat = this.material(/^needle_/.test(q.name) && !/^(dash|metal)/.test(p.material) ? NEEDLE + p.material : p.material), c = p.position.length / 3, tyre = (!own.length || !!frameOf(this.id) && own[1 + this.fitted]!.includes(q)) && p.material === 'tyre' && wheel(q) >= 0 ? outline(p.position) : null; if (tyre && this.lods.length !== 1) /* the finest shape there is so far, not the coarsest */ { const { radius, half } = tyre, [r, h, back, wide] = this.tread, behind = wheel(q) > 1; this.tread = !CAR_SPEC[this.id].rear ? [radius, half, radius, half] : behind ? [r, h, radius, half] : [radius, half, back, wide]; }
           for (let i = 0; i < c; i++) { const o = (v + i) * 36, F = o >> 2, S = o >> 1; f[F] = p.position[i * 3]; f[F + 1] = p.position[i * 3 + 1]; f[F + 2] = p.position[i * 3 + 2]; for (let a = 0; a < 3; a++) s[S + 6 + a] = Math.round(Math.max(-1, Math.min(1, p.normal[i * 3 + a])) * 32767); f[F + 5] = p.uv ? p.uv[i * 2] : 0; f[F + 6] = p.uv ? p.uv[i * 2 + 1] : 0; for (let a = 0; a < 4; a++) u[o + 28 + a] = p.color ? p.color[i * 4 + a] : a === 1 || a === 2 ? 60 : 255; u[o + 32] = part; const d = glass && q.name === 'glass' && paneAt(panes, p.position, p.normal, i); if (d) { u[o + 32] = this.index.get(d.name) ?? part; for (let a = 0; a < 3; a++) f[F + a] -= d.at[a]; } u[o + 33] = mat; if (tyre) { u[o + 34] = tyre.under[i]; u[o + 35] = tyre.lean[i]; } }
           for (let i = 0; i < p.index.length; i++) idx[k + i] = p.index[i] + v; k += p.index.length; v += c;
           if (live && v >= checkAt) {

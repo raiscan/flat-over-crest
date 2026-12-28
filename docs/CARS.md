@@ -92,7 +92,7 @@ bun test test/gfx/arms.test.ts
 **Tyres.** Model the gravel tyre only: blocks, grooves no deeper than 2 cm, the mesh `tyre` in each wheel node. The game makes the other two from it. For the road
 it fills the grooves (`outline` in `src/gfx/carmodel.ts`), for snow it cuts the blocks into slices and sets steel studs. The coloured ring sits 4.7 cm in from
 the tread, so the side wall should be clear there.
-A tractor (`rear` in its `CarSpec`) has shapes instead, made while it loads: `src/gfx/farmtyres.ts`. Its sizes there belong to The Bull's wheels.
+A car that is wider behind says so with `rear` in its `CarSpec`; each axle then gets the tread in its own size. A tractor (`rear` over half a metre) has shapes instead, made while it loads: `src/gfx/farmtyres.ts`. Its sizes there belong to The Bull's wheels. A motorbike keeps the tyres it was drawn with and gets the two other kinds from `src/gfx/biketyres.ts`, measured on its own wheels; `road` in its `FRAME` says that it was drawn on road tyres.
 
 ## 3. How to go about it
 

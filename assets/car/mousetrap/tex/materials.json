@@ -311,12 +311,12 @@
   "rpm": {
    "zero": 2.27,
    "full_scale": -2.27,
-   "maximum": 10000
+   "maximum": 13000
   },
   "speed": {
    "zero": 2.27,
    "full_scale": -2.27,
-   "maximum": 160
+   "maximum": 140
   }
  }
 }

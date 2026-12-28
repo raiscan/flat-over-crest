@@ -145,7 +145,7 @@ const SEAT: Record<Bike, Seat> = {
   puddle: { lamp: [1.091, -.789], hip: [1.006, .207], foot: [.19, .38, .056, .46], knee: .27, pegs: true },
   billycan: { lamp: [1.006, -.505], hip: [.94, .262], foot: [.2, .325, .1, .42], knee: .27, pegs: true },
   conker: { lamp: [.94, -.452], hip: [.89, .255], foot: [.19, .308, .095, .40], knee: .27, pegs: true },
-  mousetrap: { lamp: [.972, -.49], hip: [1.045, .235], foot: [.195, .437, .15, .5], knee: .27, pegs: true },
+  mousetrap: { lamp: [.972, -.47], hip: [1.045, .235], foot: [.195, .437, .15, .5], knee: .27, pegs: true },
   lighthouse: { lamp: [1.195, -.774], hip: [1.05, .335], foot: [.168, .432, .17, .5], knee: .27, pegs: true },
   elbows: { lamp: [1.04, -.487], hip: [.945, .285], foot: [.158, .318, .125, .42], knee: .27, pegs: true },
   carryon: { lamp: [.985, -.72], hip: [.965, .405], foot: [.193, .418, .268, .32], knee: .3, tuck: .6, pegs: false },
