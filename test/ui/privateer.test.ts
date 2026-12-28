@@ -1,11 +1,14 @@
 /** The small print and the shortcuts on the way to a rally. */
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
-import { Privateer } from '../../src/game/privateer.ts';
+import { CAR_SPEC } from '../../src/contracts.ts';
+import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
+import { Privateer, readMotor } from '../../src/game/privateer.ts';
 import { bench } from '../../src/sim/workshop.ts';
 import { CalendarPage } from '../../src/ui/privateer/calendar.ts';
 import { Rows, type Shell } from '../../src/ui/privateer/kit.ts';
 import { PaperPage } from '../../src/ui/privateer/paper.ts';
+import { responsible } from '../../src/ui/privateer/programme.ts';
 import { LinePage } from '../../src/ui/privateer/line.ts';
 
 beforeAll(open); afterAll(close);
@@ -45,6 +48,32 @@ test('the d-pad can read a long calendar card even when the event is closed', ()
   calendar.nav('back'); calendar.nav('left'); calendar.enter('sprint');
   calendar.nav('ok'); expect(visits).toHaveLength(0);
   calendar.nav('ok'); expect(visits).toEqual(['line']);
+});
+
+test('the bill names the car if the other party was in one', () => {
+  expect(responsible('Gran Torque', ['bull'])).toBe('Gran Torque · The Bull');
+  expect(responsible('a gate', ['bull'])).toBe('A gate');
+});
+
+test('the programme follows the selected car from next weekend onto the start line', () => {
+  const { shell, book, calendar, el } = visit(), line = new LinePage(shell);
+  while (!book.weekend(1).cross) book.week++;
+  const which = (node: El) => node.querySelectorAll('.pv-programme .pv-model').map(e => e.textContent);
+  calendar.enter('1/cross');
+  const next = which(el);
+  expect(new Set(next).size).toBe(4);
+  book.week++; calendar.enter('cross');
+  expect(which(el)).toEqual(next);
+  book.motors.push(readMotor({ id: PRIVATE_CARS.find(id => CAR_SPEC[id].name === next[0]) })!);
+  line.on = { kind: 'cross', id: 'l' }; line.enter('go');
+  const start = line.el as unknown as El;
+  expect(which(start)).toEqual(next);
+  line.nav('down'); line.nav('down'); line.nav('right'); line.nav('up'); line.nav('up');
+  expect(CAR_SPEC[book.motor!.id].name).toBe(next[0]);
+  expect(which(start)).not.toContain(next[0]); expect(which(start).slice(1)).toEqual(next.slice(1));
+  book.choose(0); expect(book.enter('cross', 'l')).toEqual(book.cross.road);
+  book.choose(1); calendar.enter('on');
+  expect(which(el)).toEqual(next);
 });
 
 test('the paper knows whose car it is after the handshake, until it is sold on', () => {

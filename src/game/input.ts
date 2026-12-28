@@ -58,6 +58,7 @@ export class GameInput {
   private shiftUp = false;
   private shiftDown = false;
   /** the aero button was pressed since the last step, however short */ private aero = false;
+  private hornTap = false;
   private repeatWay = 0;
   /** so long, in seconds, the direction has yet to be SEEN held before it counts again. The picture stands still while a car is unpacked, and what the thumb did meanwhile nobody knows */
   private repeatIn = 0; private keyAt = 0;
@@ -85,7 +86,7 @@ export class GameInput {
   clear(): void {
     this.keys.clear();
     this.steer = 0;
-    this.shiftUp = this.shiftDown = this.aero = false;
+    this.shiftUp = this.shiftDown = this.aero = this.hornTap = false;
     this.drag = -1;
     this.repeatWay = 0;
   }
@@ -127,6 +128,7 @@ export class GameInput {
       case 'KeyC': this.actions.camera(); break;
       case 'KeyR': this.actions.reset(); break;
       case 'KeyH': this.actions.hud(); break;
+      case 'KeyB': this.hornTap = true; break;
       case 'KeyL': this.aero = true; break;
     }
   };
@@ -274,6 +276,7 @@ export class GameInput {
       if (pressed & GEAR_UP) this.shiftUp = true;
       if (pressed & CAMERA) this.actions.camera();
       if (pressed & ROAD) this.actions.reset();
+      if (pressed & HORN) this.hornTap = true;
       if (pressed & BLADE) this.aero = true;
       if (pressed & UP) this.actions.photo();
       return;
@@ -326,13 +329,16 @@ export class GameInput {
     return this.device === 'gamepad' ? this.hand?.state.rt ?? 0 : Number(this.keys.get('KeyR') === 'garage');
   }
 
+  /** Down edge, including a tap shorter than a step. Reading it does not consume the trick. */
+  get tooted(): boolean { return this.hornTap || !!this.ui.touch.hornTap; }
   get horn(): boolean {
     if (this.device === 'touch') return this.ui.touch.active && this.ui.touch.horn;
     if (this.device === 'keyboard') return this.keys.has('KeyB');
     return !!(this.hand && this.hand.state.buttons & HORN);
   }
 
-  step(speed: number, dt: number): Controls {
+  /** `fun`: it is something from the shed, and leaning on the horn does its trick as well: the one button everybody finds, on all devices */
+  step(speed: number, dt: number, fun = false): Controls {
     const out = this.controls, keys = this.keys;
     if (this.device === 'touch') {
       const touch = this.ui.touch;
@@ -350,8 +356,9 @@ export class GameInput {
       out.brake = Number(keys.has('ArrowDown') || keys.has('KeyS')); out.handbrake = Number(keys.has('Space'));
     }
     out.shiftUp = this.shiftUp; out.shiftDown = this.shiftDown;
-    out.aero = this.aero || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
-    this.shiftUp = this.shiftDown = this.aero = false;
+    out.aero = this.aero || fun && (this.horn || this.tooted) || (this.device === 'gamepad' ? !!(this.hand && this.hand.state.buttons & BLADE) : this.device === 'keyboard' && keys.get('KeyL') === 'drive');
+    this.shiftUp = this.shiftDown = this.aero = this.hornTap = false;
+    if (this.ui.touch.hornTap) this.ui.touch.hornTap = false;
     return out;
   }
 

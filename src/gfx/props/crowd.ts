@@ -29,6 +29,7 @@ export interface Spectator {
   jump: number;
   hold: number;
   escaping: boolean;
+  /** seconds until they come back up after the bang */ duck?: number;
   /** the height of whatever they stand on, when it is not the ground. They need not run from there */ floor?: number;
 }
 
@@ -97,7 +98,11 @@ export function updateSpectator(p: Spectator, ground: Ground, dt: number, car: V
   p.y = p.floor ?? ground.height(p.x, p.z);
   const carDist = car ? Math.hypot(cx - p.x, cz - p.z) : Infinity;
   // They love the horn: up in the air, one after the other, for as long as it sounds.
-  const called = horn && carDist < 62;
+  let called = horn && carDist < 62;
+  if (p.duck) {
+    p.duck = danger ? 0 : Math.max(0, p.duck - dt);
+    called = !p.duck && !danger;
+  }
   if (called && !p.jump && !p.escaping) p.jump = .02 - .5 * ((p.phase * 7.3 + p.stride * .37 + p.look) % 1);
   const cheer = called ? 1 : Math.max(0, Math.min(1, (48 - carDist) / 34));
   p.look += (cheer - p.look) * Math.min(1, dt * 5);

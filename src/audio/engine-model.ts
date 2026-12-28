@@ -1,8 +1,11 @@
 import type { CarId } from '../contracts';
 import { makeMotorModel, type MotorVoice } from './motor-model';
+import { SHED_VOICES } from './shed';
 
 export interface EngineVoice {
   cylinders: number;
+  /** the exhaust port opens every turn */ twoStroke?: boolean;
+  /** an old engine that misses a beat now and then at idle */ cough?: boolean;
   /** in the order of firing: milliseconds through each cylinder's own pipe to where the pipes meet, and how much arrives there */
   runners: number[];
   transmission: number[];
@@ -64,6 +67,7 @@ const diesel: EngineVoice = {
 /** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
 export type EngineId = CarId | 'diesel';
 export const engineVoices: Record<EngineId, EngineVoice> = {
+  ...SHED_VOICES,
   vesper,
   tarn: {
     ...vesper, runners: [0.68, 3.53, 0.94, 2.94], transmission: [1.26, 0.72, 1.12, 0.77],
@@ -579,7 +583,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
     valveDecay = valve ? fall(valve[2] * 340) : 0;
     venting = surging = burning = puff = 0;
   }
-  const cycleRate = voice.cylinders / (120 * rate);
+  const cycleRate = voice.cylinders / ((voice.twoStroke ? 60 : 120) * rate);
+  let missed = false;
 
   function noise(): number {
     bits ^= bits << 13;
@@ -616,7 +621,15 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       thumpPhase = 0;
     }
     if (extras && !(late > 0)) return;
-    const amount = brap && late > 0 ? (row ? 1 + brap[0] : 0.1) : limit && (skipped++ & 7) < 4 ? 0.09 : 1;
+    let amount = brap && late > 0 ? (row ? 1 + brap[0] : 0.1) : limit && (skipped++ & 7) < 4 ? 0.09 : 1;
+    if (voice.twoStroke || voice.cough) {
+      // A two-stroke on little throttle often needs two charges to catch. A missed beat clears it.
+      missed = !missed && load < .29 && (voice.twoStroke ? rev < 3600 && variation < .41 - load * 3 : rev < 1440 && variation < -.974);
+      if (missed) {
+        amount *= .12;
+        if (voice.cough) explode(.21);
+      }
+    }
     // Longer runners disperse more of the pressure front before it reaches the collector.
     const boostPressure = turbos ? 0.13 * spool : 0;
     const lostHeat = 1 + variation * (voice.roughness - load * voice.roughness * 0.46);
@@ -638,7 +651,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       exhaustLine[(start + n + echo) & mask] -= p * 0.21;
       intakeLine[(head + n) & mask] += breath * push;
     }
-    dash += (0.08 + load * 0.14) * (1 + variation * 0.4) * 4 / voice.cylinders * rattle;
+    dash += (0.08 + load * 0.14) * (1 + variation * 0.4) * (voice.twoStroke ? 2 : 4) / voice.cylinders * rattle;
   }
 
   /** seven hundred times a second: the foot on the pedal, the gear lever, and what follows from them */

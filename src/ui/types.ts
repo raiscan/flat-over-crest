@@ -33,8 +33,9 @@
  */
 
 import type {
-  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
+  CameraMode, CarId, CoDriverId, HornKind, PaceNote, PlaceId, Settings, ShedCar, StageData, StageSpec, SurfaceId, UiSound, Vehicle, VehicleState,
 } from '../contracts.ts';
+import type { Shed } from '../game/shed.ts';
 import type { Kind, Privateer, PrivateerResults } from '../game/privateer.ts';
 import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
@@ -50,7 +51,7 @@ export type NavInput = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back' | 'start
 export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
-  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
+  | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
   | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
@@ -171,7 +172,7 @@ export interface StartOptions {
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
   /** a road of the RWC: the number of the season it is driven for */ rwc?: number;
   /** a circuit of the RXWC, in the same way */ rxwc?: number;
-  /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number };
+  /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number; /** brought by something out of the shed */ fun?: boolean };
 }
 
 // ---------------------------------------------------------------------------------------------- driving
@@ -187,7 +188,7 @@ export interface HudFrame {
   gear: number;
   rpm: number;
   /** where the red band begins, and the end of the scale. Pass 0 for either and the interface works it out from the chosen car:
-   *  the first whole thousand above the limiter, with red from 600 rpm before it */
+   *  the first whole thousand above the limiter, with red from 600 rpm before it. Privateer passes the fitted limit for red. */
   rpmRedline: number;
   rpmMax: number;
   /** true while the shift light should be lit (change up now) */
@@ -200,6 +201,7 @@ export interface HudFrame {
   /** Metres actually travelled, including reversing, excluding any recovery back to the road. */
   trip?: number;
   /** References are borrowed for this frame. No poses are copied for a map or a warning light. */
+  /** Number of presses of the trick button on this run. */ presses?: number; /** Who rides on the board on this run. */ mate?: CoDriverId;
   pose?: VehicleState; aids?: Vehicle['gauges']; strain?: Strain; lamps?: boolean;
   others?: readonly { readonly car: VehicleState }[];
   /** what the fans are set to, 0 (off), 0.7 .. 1; undefined: a car without a dial for them */
@@ -255,6 +257,7 @@ export interface TouchControls {
   brake: number;
   handbrake: number;
   horn: boolean;
+  hornTap?: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------- results, replay, photo
@@ -269,6 +272,9 @@ export interface CarMedal {
 }
 
 export interface ResultsData {
+  /** The shed keeps its own figures. Anybody out for a drive can find a new machine. */
+  shed?: { car: ShedCar; before: number | null; counts: Record<string, number> };
+  found?: ShedCar[];
   spec: StageSpec;
   /** final time in seconds, penalties included */
   time: number;
@@ -419,6 +425,11 @@ export interface UIHost {
   /** the cars' own medals: how many a car has, and whether it has earned the golden sticker */
   medals?: { count(car: CarId): [gold: number, silver: number, bronze: number]; golden(car: CarId): boolean };
   readonly purse: PurseView;
+  readonly shed?: Pick<Shed, 'has' | 'open' | 'last' | 'remember' | 'knocks' | 'splashes' | 'best' | 'tried'>;
+  /** Try one in the shed without changing the car for the next race. */
+  machine?(id: ShedCar | null): void;
+  reveal?(id: ShedCar): void;
+  revealing?(): boolean;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
   readonly rwc: RwcView; readonly rxwc: RwcView;
@@ -430,7 +441,7 @@ export interface UIHost {
   /** from the pause menu or results: same stage again */
   retry(): void;
   /** leave the stage; the host answers with ui.go('menu') */
-  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready'): void;
+  /** `ready`: not to the menu, but to the page before the next event */ quit(to?: 'ready' | 'stages' | 'random' | 'tracks' | 'menu'): void;
   /** from results: the host shows the replay and calls ui.go('replay') */
   watchReplay(): void;
   replay(command: ReplayCommand): void;
@@ -531,6 +542,8 @@ export interface GameUI {
   /** straight from the wheel to photo mode; does nothing on any other screen */
   photo(): void;
   /** a small passing message at the bottom, for example 'Picture saved' */
+  /** A key arrived or went away in another window. */ shedChanged?(): void;
+  found?(id: ShedCar): void;
   toast(text: string): void;
 
   dispose(): void;

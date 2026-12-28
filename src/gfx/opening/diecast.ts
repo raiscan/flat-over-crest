@@ -2,6 +2,7 @@
  * A model can ride twice in the same shot. Only the strip of poses belongs to the ride. */
 import { CAR_SPEC, type CarId, type Vec3 } from '../../contracts.ts';
 import { fetchImage, fetchJSON, shut, together } from '../../shared/files.ts';
+import { uploadSheet, type SheetPace } from '../sheets.ts';
 import { paintProgram } from '../carmodel.ts';
 import { sphereVisible } from '../frame.ts';
 import type { Device, Mesh, Program, Tex } from '../gl.ts';
@@ -90,12 +91,7 @@ export interface Casting {
   pivots: Vec3[];
 }
 /** The camera flies on during a delivery, so live there is one small step of it per picture. */
-export interface Pace {
-  /** Comes back with the next picture, the recorder's at once. Throws as soon as somebody has skipped. */
-  turn(): Promise<void>;
-  /** how much of a large sheet goes over in one step, 0 for all of it */
-  rows: number;
-}
+export type Pace = SheetPace;
 export function discard(g: Device, m: Partial<Casting>) {
   g.freeMesh(m.solid); g.freeMesh(m.glass); g.freeTexture(m.paint); g.freeTexture(m.inside);
 }
@@ -142,18 +138,11 @@ export function image(g: Device, b: ImageBitmap, colour = true) {
   const t = g.texture({ width:b.width,height:b.height,levels:0,filter:'mip',format:colour?'srgb8a':'rgba8',aniso:4 });
   g.upload(t,b); g.mips(t); b.close(); return t;
 }
-/** Firefox sends a 4096 sheet over in the background, Chrome stops the picture for it. The first one of the film
- * goes in the dark before the lamp comes on, and its time decides about the others. The caller frees the texture. */
+/** The caller frees the texture even on a skip between strips. */
 async function sheet(g: Device, b: ImageBitmap, colour: boolean, pace: Pace, held: Tex[]) {
   const t = g.texture({ width:b.width,height:b.height,levels:0,filter:'mip',format:colour?'srgb8a':'rgba8',aniso:4 });
   held.push(t);
-  if (pace.rows) for (let y=0; y<b.height; y+=pace.rows) { g.strip(t,b,y,Math.min(pace.rows,b.height-y)); await pace.turn(); }
-  else {
-    const before = performance.now();
-    g.upload(t,b);
-    if (performance.now()-before > 6) pace.rows = 256;
-    await pace.turn();
-  }
+  await uploadSheet(g,t,b,pace);
   g.mips(t); return t;
 }
 interface Plate { u:number; v:number; width:number; height:number; angle:number; color:Vec3 }

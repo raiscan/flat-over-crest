@@ -1,3 +1,4 @@
+import { fitCabin, type Cabin } from './cabin.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
 import { Press, type V, type UV, X, Z, mul, plus } from './press.ts';
 
@@ -74,9 +75,9 @@ export function running(p: Press, axle: number, track = .745, radius = .3, width
   }
 }
 
-export async function cockpit(p: Press, suffix: string, lift = 0) {
+export async function cockpit(p: Press, suffix: string, lift = 0, cabin?: Cabin) {
   const outside = new Map([...p.nodes].map(([name, node]) => [name, node.parts.length]));
-  // One driver and one reach. His gloves, grip and the two moving needles are kept as the cabin kit made them.
+  // Keep the driver’s reach, the glove meshes and the pivots of both needles together.
   const kit = parseGLB(await Bun.file('assets/car/flatpack/car' + suffix + '.glb').arrayBuffer());
   for (const n of kit) {
     const name = n.name.split('.')[0]; if (!/^(crew_driver|hands|steering_wheel|needle_rpm|needle_speed)$/.test(name)) continue;
@@ -85,6 +86,17 @@ export async function cockpit(p: Press, suffix: string, lift = 0) {
   // The other seat is the same width as in the Pip. Its passenger reads the notes.
   const other = parseGLB(await Bun.file('assets/car/pip/car' + suffix + '.glb').arrayBuffer()).find(n => n.name.startsWith('crew_codriver'))!;
   p.nodes.set('crew_codriver', { ...other, name: 'crew_codriver', translation: [-.335, .42, .27] });
+  if (cabin) fitCabin(p, cabin);
+  else standard(p);
+  // The roof lining already belongs to the interior. Leave that against the roof when we raise the seats and dials.
+  if (lift) for (const [name, node] of p.nodes) {
+    const first = outside.get(name);
+    if (first === undefined) node.translation = plus(node.translation, [0, lift, 0]);
+    else for (const { position } of node.parts.slice(first)) for (let i = 1; i < position.length; i += 3) position[i] += lift;
+  }
+}
+
+function standard(p: Press) {
   const inside = 'interior', cage = 'cage', leather: UV = ([x, y, z]) => [.45 + x * .35 + z * .11, .045 + y * .195];
   const pad = (at: V, size: V, r = .022, angle = 0) => p.box(inside, inside, at, size, p.lod ? 0 : r, leather, [X, [0, cos(angle), sin(angle)], [0, -sin(angle), cos(angle)]], .81);
   pad([0, .651, -.595], [1.434, .308, .238]); pad([0, .818, -.604], [1.42, .086, .249], .029);
@@ -136,11 +148,5 @@ export async function cockpit(p: Press, suffix: string, lift = 0) {
     p.tube(inside, dark, [0, 1.324, -.221], [0, 1.218, -.161], .011);
     p.box(inside, black, [0, 1.224, -.16], [.218, .067, .029], .014);
     p.box(inside, 'mirror', [0, 1.224, -.145], [.194, .054, .002]);
-  }
-  // The roof lining already belongs to the interior. Leave that against the roof when we raise the seats and dials.
-  if (lift) for (const [name, node] of p.nodes) {
-    const first = outside.get(name);
-    if (first === undefined) node.translation = plus(node.translation, [0, lift, 0]);
-    else for (const { position } of node.parts.slice(first)) for (let i = 1; i < position.length; i += 3) position[i] += lift;
   }
 }

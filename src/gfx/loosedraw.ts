@@ -87,7 +87,18 @@ export class LooseThings implements Drawable, Hands {
 
   update(scene: SceneFrame, id: CarId | undefined, now: number) {
     this.thuds.length = 0; const w = this.loose; if (!w) return; this.now = now; const other = scene.rival;
+    if (id === 'fishtank') this.duck(scene.events);
+    if (other?.id === 'fishtank') this.duck(other.events);
     if (scene.reel && id) w.replay(scene.reel, id); else w.live(scene.dt, id ? scene.car : null, id ?? 'vesper', other ? other.car as VehicleState : null, other?.id); this.send(w, scene.dt);
+  }
+
+  private duck(events: SceneFrame['events']) {
+    for (const e of events) if (e.type === 'trick' && e.what === 'fire') {
+      for (const p of this.site!.people) {
+        if (p.escaping || p.hold > 0 || (p.x - e.pos[0]) ** 2 + (p.z - e.pos[2]) ** 2 > 24 * 24) continue;
+        p.duck = .54 + .14 * p.phase; p.jump = 0;
+      }
+    }
   }
 
   // what follows from it elsewhere

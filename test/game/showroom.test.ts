@@ -10,6 +10,14 @@ function visit(id: CarId, look: Look, aspect: number) {
   return { front, most, out, pose };
 }
 
+test('the parked board and the pig’s ears turn clear of the paint menu and caption', () => {
+  for (const aspect of [4 / 3, 16 / 9, 844 / 390]) {
+    const { most: [left, top, right, bottom] } = visit('piggyback', 'round', aspect);
+    expect(left).toBeGreaterThan(.52); expect(top).toBeGreaterThan(.41);
+    expect(right).toBeLessThan(.94); expect(bottom).toBeLessThan(.94);
+  }
+});
+
 test('every car is in the picture with all it carries and all it pulls, and stays clear of the words', () => {
   for (const id of CARS) {
     const menu = visit(id, 'menu', 16 / 9), garage = visit(id, 'round', 16 / 9); for (const { front, most } of [menu, garage]) { expect(front[2]).toBeLessThan(.95); expect(most[2]).toBeLessThan(1); expect(front[0]).toBeGreaterThan(.4); }

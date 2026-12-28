@@ -1,4 +1,5 @@
 /** The front half is still the little saloon. The back half has a pair of cupboards. */
+import { dye, hide } from './cabin.ts';
 import { Press, type V, X, Y, Z, mul, plus, steps } from './press.ts';
 import { body, black, dark, paint, sides, tag } from './touring.ts';
 import { Sport, clamp, plan } from './sport.ts';
@@ -49,6 +50,44 @@ class Hips extends Sport {
 }
 
 await new Hips({
+  cabin: {
+    colours: {
+      pad: '#263168', fascia: '#c02d1d', edge: '#fca82a', roof: '#363b5c', seat: '#e04b28', side: '#303d87',
+      rim: '#1b2041', glove: '#213678', stitch: '#f9ecd0', suit: '#203071', belt: '#f04a23',
+    },
+    wheel: { radius: .163, grip: .017, spokes: [5, 216], hub: .051, band: .045, depth: -.219 },
+    clocks: { revs: [.382, .863, -.379, .053], speed: [.259, .855, -.381, .044], ink: '#fff2c4', ground: '#0f1425',
+      needle: '#ff631d', ring: false, trip: 'drums', small: 'boost' },
+    outlets: .31, mirror: [.053, 1.238, -.396], roof: [0, 1.308, -.49], width: .201, cage: .532, head: 1.105,
+    board(c) {
+      // The passenger side is a long red trough. The far end has been turned up to carry the clocks.
+      c.shelf([[-.637, .792, -.495], [-.218, .797, -.461], [-.125, .901, -.459], [.112, .901, -.459],
+        [.191, .941, -.451], [.466, .941, -.451], [.55, .81, -.47], [.639, .81, -.47]], .48, 'pad', 'fascia', .014);
+      c.pad([.335, .853, -.454], [.308, .164, .111], 'fascia', .021, true);
+      c.clock('rpm', 'edge'); c.clock('speed', 0);
+    },
+    details(c) {
+      const { p, d } = c;
+      c.pad([.047, .849, -.451], [.156, .152, .073], 'side', .016, true);
+      for (const [x, y, i] of [[.011, .886, 0], [.081, .886, 1], [.018, .828, 2]])
+        c.dial([x, y, -.402 + (.886 - y) * .405], .0275, [768, 256 * i, 256], 0);
+      c.pad([-.121, .836, -.468], [.176, .143, .08], 'fascia', .013, true);
+      c.trip([-.114, .85, -.413], .123, 'pad');
+      for (let i = 0; i < 5; i++) c.pad([-.164 + .028 * i, .787, -.39], [.02, .026, .028], i === 3 ? 'edge' : 0, .004, true);
+      c.vent([.558, .806, -.416], .096, .073, 6);
+      for (const y of [.752, .764]) c.pad([.513, y, -.418], [.225, .005, .02], 'edge');
+      // Two boxing gloves. The shorter string keeps them bumping shoulders.
+      const gloves = 'wobble_gloves', knot = plus(d.mirror, [-.026, -.026, .006]);
+      p.node(gloves, knot);
+      for (const s of sides) {
+        const at = plus(knot, [.028 * s, -.074 - .009 * s, .007 * s]), colour = s > 0 ? hide('side') : dye(1);
+        p.tube(gloves, 'trim', knot, plus(at, Y, .025), .0015, 4);
+        p.lathe(gloves, 'interior', at, Y, [[-.024, .002], [-.021, .015], [-.01, .021], [.004, .021], [.022, .014], [.036, .016], [.037, .001]], 11, colour);
+        p.lathe(gloves, 'interior', at, Y, [[.016, .017], [.023, .017]], 11, dye(6));
+        p.lathe(gloves, 'interior', plus(at, [-.013 * s, -.01, .012]), [.25 * s, 1, 0], [[0, .001], [.006, .008], [.018, .01], [.026, .003]], 8, colour);
+      }
+    },
+  },
   id: 'bousculade', nose: -1.809, tail: 1.851, inset: .119, screen: -.963, brow: -.526, peak: 1.397,
   waist: z => .874 + .019 * z - .186 * max(0, -z - .985) ** 2,
   roof: z => 1.247 - .037 * (z - .271) ** 2, crown: .536, pillar: [.378, .218],

@@ -56,7 +56,7 @@ const surfaceBed = [
   0, 0, 1, 0, 1, 2, 3, 4, 4, 4, 5, 5, 0, 3, 2, 3,
 ] as const;
 /** what the tyres are heard on: fills in the strength of each of the `roadBeds`, returns how loose the ground is */
-export function tyreNoise(car: VehicleState, out: Float32Array): number {
+export function tyreNoise(car: VehicleState, out: Float32Array, tracks = false): number {
   const speed = Math.abs(car.speed);
   const wetSpeed = clamp(speed / 35, 0, 1.5);
   const speedWeight = Math.sqrt(clamp(speed / 40)) * clamp(speed / 3);
@@ -72,7 +72,7 @@ export function tyreNoise(car: VehicleState, out: Float32Array): number {
     out[bed] += weight * rolling;
     if (bed === 0 || bed === 1) loose += weight * (wheel.surface === Surface.LooseGravel ? 1 : 0.66) * (0.6 + slip);
     if (bed !== 3) out[3] += wetSpeed * weight * wheel.wet * 0.55;
-    if (bed === 2 || bed === 3 || bed === 4) {
+    if (!tracks && (bed === 2 || bed === 3 || bed === 4)) {
       const brakeChirp = car.brake * car.brake * clamp(speed / 24) * (bed === 4 ? 0.12 : 0.24);
       out[6] += weight * (slip * slip + brakeChirp) * speedWeight;
     }

@@ -28,6 +28,7 @@ async function play(r: Renderer, small: boolean, bus: AudioNode | undefined, scr
   const draw = titles(undefined, 1, stop), sheet = document.createElement('canvas'), c = sheet.getContext('2d')!;
   sheet.style.cssText = 'width:100%;height:100%;display:block';
   const hint = document.createElement('span');
+  hint.hidden = true;
   hint.textContent = 'Any key to skip';
   hint.style.cssText = 'position:absolute;top:max(3%,env(safe-area-inset-top));right:max(3%,env(safe-area-inset-right));font:500 clamp(12px,2vh,28px) "FOC Text",sans-serif;color:#fff5de;opacity:.85;text-shadow:0 1px 4px black';
   screen.replaceChildren(sheet, hint);

@@ -1,7 +1,8 @@
 /**
  * Two players, two browsers without a window, one table: goes through a whole meeting like two people would, and photographs both sides at the same moment.
- *   agent-run --cores 6 --mem 5G --vram 4G --est 150s --label "two players" -- bun tools/two.ts --out shots/two/glen [--stage glen-2] [--cars vesper,tarn] [--cams chase,cockpit] [--quality low]
+ *   agent-run --cores 6 --mem 5G --vram 4G --est 150s --label "two players" -- bun tools/two.ts --out shots/two/glen [--stage glen-2] [--cars vesper,tarn] [--mates gran,hamish] [--cams chase,cockpit] [--quality low]
  *     [--size 960x540] [--delay 11 --jitter 8] [--from http://127.0.0.1:5202] [--plain] [--sound] [--short] [--at 1.5,4,8] [--chrome http://127.0.0.1:9333] [--blind]
+ * --mates seats a co-driver beside each of them, or on the shoulders with --cars piggyback,piggyback. A car from the shed brings its key along.
  * --plain opens the page at an address that is not "secure" for the browser, as the second computer does. --short ends after the first pictures of the race.
  * --blind needs no graphics card and one browser for both: everything but the picture of the road. 3.5 GB, and every core there is for the moment in which the roads are made.
  * --sound writes what each side hears to <out>-1.wav and -2.wav. --chrome uses a Chrome that is running already, in pages of its own.
@@ -10,19 +11,22 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { SHED, type CoDriverId } from '../src/contracts.ts';
+import { mateOf } from '../src/shared/onesies.ts';
 import { launch, launchBlind, noCard, until } from './browser.ts';
 import { serve } from './lan.ts';
 import { slowLine } from './slow.ts';
 const args = process.argv.slice(2), opt = (n: string, d: string) => { const i = args.indexOf('--' + n); return i < 0 ? d : args[i + 1]; }, has = (n: string) => args.includes('--' + n);
-const out = opt('out', 'shots/two/x'), [w, h] = opt('size', '960x540').split('x').map(Number), cars = opt('cars', 'vesper,tarn').split(','), cams = opt('cams', 'chase,cockpit').split(','), delay = Number(opt('delay', '0')), jitter = Number(opt('jitter', '0')), stage = opt('stage', 'glen-2');
+const out = opt('out', 'shots/two/x'), [w, h] = opt('size', '960x540').split('x').map(Number), cars = opt('cars', 'vesper,tarn').split(','), mates = opt('mates', ',').split(','), cams = opt('cams', 'chase,cockpit').split(','), delay = Number(opt('delay', '0')), jitter = Number(opt('jitter', '0')), stage = opt('stage', 'glen-2');
 mkdirSync(dirname(out), { recursive: true }); let wrong = 0; const files: string[] = [];
 /** the line is cut on purpose at the moment: a browser that complains about that is right */ let dark = false;
 const check = (what: string, right: boolean, more: unknown = '') => { if (!right) wrong++; console.log(`${right ? 'ok   ' : 'WRONG'} ${what}${more === '' ? '' : '  ' + more}`); };
 
 /** runs in the page before the game: no controllers, a camera that fires right after a picture has been drawn, an ear in front of the loudspeaker */
-const prepare = ({ settings, sound }: { settings: unknown; sound: boolean }) => {
+const prepare = ({ settings, sound, shed }: { settings: unknown; sound: boolean; shed: string[] }) => {
   if (!location.host) return; navigator.getGamepads = () => []; Document.prototype.hasFocus = () => true; const w = window as any;
   if (!localStorage.getItem('foc.v1.settings')) { localStorage.setItem('foc.v1.settings', JSON.stringify(settings)); localStorage.setItem('foc.v1.purse', JSON.stringify({ coins: 5, cups: [], things: [`car:${(settings as { car: string }).car}`], fresh: [], given: 2026 })); }
+  if (shed.length && !localStorage.getItem('foc.v1.shed')) localStorage.setItem('foc.v1.shed', JSON.stringify({ v: 1, cars: shed, knocks: 0, splashes: 0, times: {} }));
   const real = window.requestAnimationFrame.bind(window), film: { at: number; done: (jpg: { at: number; url: string }) => void }[] = []; w.film = film; w.frames = [];
   window.requestAnimationFrame = cb => real(t => { cb(t); w.frames.push(t); if (w.frames.length > 4000) w.frames.splice(0, 2000); while (film.length && film[0].at <= t) film.shift()!.done({ at: t, url: document.querySelector<HTMLCanvasElement>('#view')!.toDataURL('image/jpeg', 0.93) }); });
   w.snap = (at: number) => new Promise(done => film.push({ at, done })); // `at` on this page's own clock
@@ -61,7 +65,7 @@ try {
     page.on('console', m => { const t = m.text(); if (m.type() === 'error' || m.type() === 'warning') if (!/GPU stall|GroupMarkerNotSet|404/.test(t) && !(dark && /WebSocket connection/.test(t))) { if (m.type() === 'error') wrong++; console.log(`[page ${i + 1} ${m.type()}] ${t.slice(0, 1500)}`); } }); page.on('pageerror', e => { wrong++; console.log(`[page ${i + 1}]`, String(e.stack ?? e).slice(0, 1500)); });
     page.on('request', r => { const m = /audio\/([\w-]+)\.mp3/.exec(r.url()); if (m) fetched[i].add(m[1]); });
     if (blind) await page.addInitScript(noCard);
-    await page.addInitScript(prepare, { settings: { car: cars[i], camera: cams[i], quality: opt('quality', 'low'), asked: true, volumes: { master: 0.85, engine: 0.84, effects: 0.8, voice: 0, music: 0 }, ...JSON.parse(opt('set', '{}')) }, sound: has('sound') });
+    await page.addInitScript(prepare, { settings: { car: cars[i], camera: cams[i], quality: opt('quality', 'low'), asked: true, volumes: { master: 0.85, engine: 0.84, effects: 0.8, voice: 0, music: 0 }, ...(mates[i] && { coDriver: mates[i] }), ...JSON.parse(opt('set', '{}')) }, sound: has('sound'), shed: SHED.filter(c => c === cars[i]) });
     await page.goto(`http://${has('plain') ? 'two.test' : '127.0.0.1'}:${lines[i].port}/`); await wait('the game has started', i, 'g && g.state.ready', 120);
   }
   console.log(`      secure page: ${await pages[0].evaluate(() => isSecureContext)}, graphics memory before the browsers ${before} MB`); await memory('in the menu');
@@ -77,6 +81,7 @@ try {
   await game(0, `g.duel.pick(${JSON.stringify((await import('../src/stage/stages.ts')).stageById(stage))}), 0`); await pages[0].waitForTimeout(700);
   await pages[0].keyboard.press('ArrowUp'); await pages[0].keyboard.press('Enter'); await wait('hears that the other is ready', 1, 'g.duel.view().other.ready'); await pages[1].waitForTimeout(500); await look('ready');
   await item(1, 'Ready'); for (const i of [0, 1]) await wait('is called to the start', i, "g.state.screen === 'drive' && g.duel.called", 120); await memory('two cars at the start');
+  for (const i of [0, 1]) if (cars[1 - i] === 'piggyback') { const worn = await game<string>(i, 'g.world.guests[0].car.model.mate'); check(`player ${i + 1} sees what sits on the other one's shoulders`, worn === mateOf(mates[1 - i] as CoDriverId), worn); }
   const greens = await both(page => page.evaluate(() => performance.timeOrigin + (window as any).game.duel.green)); check('the green lights are one moment', Math.abs(greens[0] - greens[1]) < 12, `${Math.abs(greens[0] - greens[1]).toFixed(1)} ms apart`);
   await film('grid', -5.6); await both(async page => page.evaluate(() => { (window as any).game.drive('bot'); (window as any).knocks = 0; const g = (window as any).game, R = g.duel.rival, old = R.hear.bind(R); R.hear = (e: any) => { if (e.type === 'impact') (window as any).knocks++; old(e); }; if ((window as any).ear) (window as any).ear.on = true; }));
   await pages[0].waitForTimeout(3200); await look('lights'); let near = Infinity; for (const at of opt('at', '1.5,4,8').split(',').map(Number)) near = Math.min(near, await film(`race${at}`, at));
