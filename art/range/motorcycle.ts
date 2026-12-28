@@ -24,7 +24,7 @@ export interface Make {
   /** fork: legs from the middle, how high the lower ones reach, their radius, that of the sleeves and what those are made of */
   legs: [apart: number, high: number, radius: number, sleeve: number, sleeves: string];
   /** where the foot of the stand is hinged */ stand: number;
-  /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes;
+  /** what the rider wears, and the co-driver on the back */ clothes: Clothes; mate: Clothes; /** the rider's boots have iron soles of this material, and move by themselves */ iron?: string;
   /** the far-away block that casts the shadow: body, bars (height of middle, height) */ block: [body: number, bars: number];
   rim: { base: V; roughness?: number; metallic?: number };
   /** cast instead of wires: arms, how wide one is, how far it leans round, two and two (a fork) */ cast?: [arms: number, wide: number, sweep?: number, forked?: boolean];
@@ -188,7 +188,7 @@ export function cycle(id: Bike, make: Make, head: V, brake: V, build: (p: Press)
     p.tube('stand', dark, [-.111, make.stand, .116], foot, .014, lod ? 4 : 8, !lod);
     p.box('stand', dark, foot, [.072, .014, .085]);
     build(p);
-    crew(p, 'rider', make.clothes, { stripe: [.84, .94] }); crew(p, 'mate', make.mate, { passenger: true }); notes(p, 'notes');
+    crew(p, 'rider', make.clothes, { stripe: [.84, .94], iron: make.iron }); crew(p, 'mate', make.mate, { passenger: true }); notes(p, 'notes');
     for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
     p.write(dir + 'car' + (lod ? '_lod' + lod : '') + '.glb');
     console.log(id, lod, p.nodes.size, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');
