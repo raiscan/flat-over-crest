@@ -87,7 +87,7 @@ bun tools/carphotos.ts --cars leek --port <port>
 - `sheets.json` says where each side lies on the truck's sheet of 4096 dots; `prints.py` prints them. The lines between two colours are in the picture, not in the shape. Canvas has a picture of its own.
 - **The Millepiedi's third axle** is `wheel_ML`, `wheel_MR`, `caliper_M*` and `axle_M`: they do what the last axle does. Tyre marks and dust come from the middle of the pair.
 - **Not as in the table of figures above:** the weight lies lower (.70, .78, .84 and .78 m; at the heights of real ones they fall over in the first bend on tarmac), the gears lie closer together at the bottom and change up early enough to climb out of deep snow, and the axles let the box lean further than its springs would. The first number of `speeds` is the reverse gear.
-- They are `soon` like the Daft and are lent in the same way: `?car=leek`, `grandad`, `millepiedi`, `kitchensink`.
+- Dust Run brings them (docs/DUST-RUN.md): a medal on all eight stages with cars or with bikes gives the four, gold on all eight with a truck the Daft. `tools/dust.ts` works out their medal times.
 
 ### Each has its ground
 
@@ -131,13 +131,11 @@ bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shel
 
 `kit.ts` holds what the other four use too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, steering wheel, gloves and needles come from the works cabin, the co-driver from the Pip (`seats` there), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
 
-**Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting.
-
-**When its race is there**, take `soon` out of `CAR_SPEC`. It then stands at the end of the garage for whoever has the thing `car:daft`: `purse.give('daft')` hands it over behind its curtain. Still missing by then: a picture for its curtain if the usual one will not do, and times for the trucks' class.
+**Driving one without winning it.** On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting. `leek`, `grandad`, `millepiedi` and `kitchensink` work in the same way.
 
 ### As somebody who comes past, and as a wreck
 
-The simple truck in the desert can go: the real one is drawn like any other car on the road.
+In Dust Run it does both (`legend` in `src/shared/dust.ts`, `src/game/passer.ts`): it is drawn like any other car on the road.
 
 ```ts
 await world.rival({ id: 'daft', livery: { ...CAR_SPEC.daft.works, number: 17, wrap: 'none' }, metal: 0 });   // once, while the stage loads

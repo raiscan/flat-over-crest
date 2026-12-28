@@ -42,7 +42,7 @@ float contact(vec3 rel, vec3 N, float w, float noise) {
 void main() {
   ivec2 px = ivec2(gl_FragCoord.xy); float z = texelFetch(uDepth, px, 0).r; vec3 ray = viewRay(vUV), dir = normalize(ray); float pixel = length(dFdx(dir));
   if (z <= 0.0) {
-    vec3 c = skyAt(dir, 0.0); if (uWeather.w > 0.0) c += stars(dir, pixel) * 0.42 * uWeather.w; float cs = dot(dir, uSun.xyz);
+    vec3 c = skyAt(dir, 0.0); float night = max(uWeather.w, uMisc3.w); if (night > 0.0) c += stars(dir, pixel) * 0.42 * night; float cs = dot(dir, uSun.xyz);
     if (uSunCol.w > 0.0 && uSun.w > 0.0) { float ang = acos(clamp(cs, -1.0, 1.0)); c += uSunCol.rgb * smoothstep(0.0055, 0.0040, ang) * 900.0 * smoothstep(0.03, 0.012, uSunCol.w); }
     o0 = vec4(throughAir(c, dir, px, z, fogSky(dir), min(fogDepth(ray * uAir.y), fogSky(dir))), 0.0); return;
   }

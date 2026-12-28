@@ -19,7 +19,7 @@ function game(saved?: Shed, car: Settings['car'] = 'vesper', two?: TwoHost) {
   const root = new El('div'), nowhere = () => { throw new Error('closed'); }, shed = saved ?? new Shed(nowhere), purse = new Purse(STAGES, () => null, nowhere, undefined, undefined, shed);
   let settings = structuredClone(DEFAULTS); settings.car = car;
   const hello: string[] = [];
-  const host = { two, hello(who: string) { hello.push(who); }, stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false, leave() {} }, privateer: { on: false, leave() {} }, rwc: { won: 0, roads: [] }, rxwc: { won: 0, roads: [] },
+  const host = { two, hello(who: string) { hello.push(who); }, stages: STAGES, tracks: TRACKS, purse, shed, career: { away: null, begun: false, leave() {} }, privateer: { on: false, leave() {} }, dust: { on: null, best: {}, arrived: {}, roads: [], roadsOpen: false }, rwc: { won: 0, roads: [] }, rxwc: { won: 0, roads: [] },
     getSettings: () => settings, setSettings: (s: Settings) => { settings = s; }, record: () => null, preview: () => new Promise(() => {}), sound() {}, firstGesture() {}, screenChanged() {} } as unknown as UIHost;
   const ui = createUI(root as unknown as HTMLElement, host); ui.scenery(null);
   return { root, ui, shed, purse, hello, settings: () => settings, car: () => settings.car, press: (...keys: NavInput[]) => { for (const k of keys) ui.nav(k, 'keyboard'); return ui.screen; } };

@@ -51,14 +51,21 @@ export function vanWheelPart(): Part {
   for (const x of [-W, W]) { for (let i = 0; i < 18; i++) { const p = (r: number, k: number) => [x, Math.cos(k / 18 * 6.2832) * r, Math.sin(k / 18 * 6.2832) * r]; b.sheet([p(0.42, i), p(R, i), p(R, i + 1), p(0.42, i + 1)], DARK); } for (let i = 0; i < 8; i++) { const p = (r: number, k: number) => [x * 1.03, Math.cos(k / 8 * 6.2832) * r, Math.sin(k / 8 * 6.2832) * r]; b.sheet([p(0.04, i), p(0.43, i), p(0.43, i + 1), p(0.04, i + 1)], i % 2 ? [0.50, 0.46, 0.36] : RIM); } }
   return b.done();
 }
-/** A bare rock one metre high, to be drawn hundreds of times as large: a foot of blocks, a shaft with deep clefts and layers that stand out, a flat top that leans a little */
+/** a skin over a net of points that is closed all round, with soft light on it: `at` says where each point lies, `tone` its colour. For rocks: flat sides would glint like glass */
+function skin(b: Build, rows: number, around: number, at: (row: number, i: number) => number[], tone: (p: readonly number[], n: readonly number[]) => number[]): void {
+  const net = Array.from({ length: rows + 1 }, (_, r) => Array.from({ length: around }, (_, i) => at(r, i))); let first = -1; for (let r = 0; r <= rows; r++) for (let i = 0; i < around; i++) {
+    const p = net[r]![i]!, a = net[Math.max(0, r - 1)]![i]!, c = net[Math.min(rows, r + 1)]![i]!, d = net[r]![(i + around - 1) % around]!, e = net[r]![(i + 1) % around]!, u = [c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!], v = [e[0]! - d[0]!, e[1]! - d[1]!, e[2]! - d[2]!], n = [u[1]! * v[2]! - u[2]! * v[1]!, u[2]! * v[0]! - u[0]! * v[2]!, u[0]! * v[1]! - u[1]! * v[0]!], l = Math.hypot(...n) || 1, m = n.map(q => q / l), o = b.at(p[0]!, p[1]!, p[2]!, m[0]!, m[1]!, m[2]!, tone(p, m)); if (first < 0) first = o;
+  } for (let r = 0; r < rows; r++) for (let i = 0; i < around; i++) { const q = (x: number, y: number) => first + x * around + y % around; b.tri(q(r, i), q(r + 1, i), q(r + 1, i + 1)); b.tri(q(r, i), q(r + 1, i + 1), q(r, i + 1)); }
+}
+/** A bare rock one metre high, to be drawn hundreds of times as large: a foot of rubble, a shaft with deep clefts, layers of which the soft ones have been blown out, a flat top that leans a little */
 export function cragPart(): Part {
-  const b = new Build(), AROUND = 34, UP = 22, at = (i: number, j: number): number[] => {
-    const t = j / UP, a = i / AROUND * 6.2832, step = Math.sin(j * 2.399 + 1), cleft = Math.abs(Math.sin(a * 2.5 + 0.6 * Math.sin(t * 5))) ** 0.45, wide = (t < 0.22 ? 0.40 - 0.62 * t : 0.264 - 0.075 * t) * (0.80 + 0.22 * cleft + 0.09 * Math.sin(a * 3 + 1.3) + 0.055 * Math.sin(a * 7 + t * 4) + 0.045 * step + 0.03 * Math.sin(a * 13 + j * 1.7)) * (t > 0.93 ? 0.86 : 1);
-    return [Math.cos(a) * wide * 1.12 + 0.05 * t * t, t * (1 - 0.05 * Math.sin(a * 2 + 0.7) * (t > 0.8 ? 1 : 0)), Math.sin(a) * wide * 0.86];
-  };
-  for (let j = 0; j < UP; j++) for (let i = 0; i < AROUND; i++) { const k = 0.82 + 0.13 * Math.sin(j * 2.399 + 1) + 0.09 * Math.sin(i * 1.9 + j * 0.7); b.sheet([at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)], [0.50 * k, 0.315 * k, 0.20 * k]); }
-  for (let i = 0; i < AROUND; i++) { const p = at(i, UP), q = at(i + 1, UP); b.sheet([[0.05, 0.985, 0], q, p.map((v, k) => (v + q[k]!) / 2), p], [0.50, 0.33, 0.21]); } return b.done();
+  const b = new Build(), { sin, cos, abs, max } = Math, bed = (t: number): number => sin(t * 41 + 1.6 * sin(t * 13)) * 0.6 + sin(t * 97 + 1) * 0.4, UP = 110;
+  skin(b, UP + 6, 120, (r, i) => {
+    const t = Math.min(1, r / UP), lid = max(0, r - UP) / 6, a = i / 120 * 6.2832, cleft = abs(sin(a * 2.5 + 0.6 * sin(t * 5) + 0.3 * sin(a * 3))) ** 0.45, fine = abs(sin(a * 9.5 + 1.2 * sin(t * 9 + a))) ** 0.6, shaft = t < 0.22 ? 0.40 - 0.62 * t : 0.264 - 0.075 * t;
+    const wide = shaft * (0.80 + 0.21 * cleft + 0.045 * fine + 0.09 * sin(a * 3 + 1.3) + 0.05 * sin(a * 7 + t * 4) + 0.040 * bed(t) + 0.018 * sin(a * 23 + t * 37 + 2 * sin(t * 61))) * (1 - 0.16 * max(0, (t - 0.90) / 0.10) ** 2) * (1 - lid);
+    return [cos(a) * wide * 1.12 + 0.05 * t * t, t * (1 - 0.05 * sin(a * 2 + 0.7) * max(0, (t - 0.75) / 0.25)) + 0.012 * lid, sin(a) * wide * 0.86];
+  }, ([x, y, z], [, up]) => { const k = 0.84 + 0.13 * bed(y!) + 0.05 * sin(x! * 90 + 2 * sin(z! * 70)) - 0.10 * max(0, sin(Math.atan2(z!, x!) * 11 + 3 * sin(y! * 6)) - 0.55) + 0.10 * max(0, up!), pale = 0.5 + 0.5 * sin(y! * 17 + 2); return [(0.44 + 0.07 * pale) * k, (0.275 + 0.055 * pale) * k, (0.170 + 0.045 * pale) * k]; });
+  return b.done();
 }
 /** The first towers of a city of mud, far off when the storm lets go: walls as warm as the sand, with the ends of beams standing out of them. About 220 metres wide */
 export function towersPart(): Part {

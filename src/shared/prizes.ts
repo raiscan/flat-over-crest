@@ -43,7 +43,7 @@ export const christmas = (d: Date): number => (d.getMonth() === 11 && d.getDate(
 export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` | `engine:${CarId}:${1 | 2 | 3}` | `wrap:${WrapId}`;
 const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
 /** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
-const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, poo: 10, shark: 10, rainbow: 10 };
+const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, dust: 0, poo: 10, shark: 10, rainbow: 10 };
 /** Won, never bought, and lent to nobody: the cars with the fans, the prize for the RXWC, the trucks and one motorbike. There are no stronger engines for them either */
 const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster' || id === 'toaster' || isTruck(id);
 export const WON: ReadonlySet<string> = new Set<Thing>(HOUSE_CARS.filter(never).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));

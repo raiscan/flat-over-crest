@@ -60,8 +60,8 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     return n > all * 0.5;
   };
   const open = !!(LATER[c.plan.spec.place as keyof typeof LATER] as Later | undefined)?.open;
-  /** Out in the open one arrives half as fast again as on a road, and the radius says little: what counts is how much of the speed has to go. Flat out is six, and only that */
-  const lifted = (b: Bend): number => { let from = 0; for (let s = b.s0 - 160; s <= b.s0; s += 5) from = Math.max(from, speed[ix(s)]); const left = speed[ix(b.apex)] / from; return Math.min(b.grade, left > 0.94 ? 6 : left > 0.74 ? 5 : left > 0.56 ? 4 : 3); };
+  /** Out in the open one arrives half as fast again as on a road, and the radius says little: what counts is how much of the speed has to go. Flat out is six, and only that. The plan believes in 98 mph at most, and a good car comes with 112: round less than 320 m it has to lift */
+  const lifted = (b: Bend): number => { let from = 0; for (let s = b.s0 - 160; s <= b.s0; s += 5) from = Math.max(from, speed[ix(s)]); const left = speed[ix(b.apex)] / from; return Math.min(b.grade, left > 0.94 && (from < 40 || b.radius > 320) ? 6 : left > 0.74 ? 5 : left > 0.56 ? 4 : 3); };
   let quiet = 2; // said at every corner it would mean nothing
   for (const b of bends) {
     const v = speed[ix(b.apex)];

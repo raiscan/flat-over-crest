@@ -12,15 +12,17 @@ export type Quat = [number, number, number, number]; // x y z w
 
 // ------------------------------------------------------------------------------------------------ places and stages
 
-export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle', 'dunes', 'salt', 'storm'] as const;
+export const PLACES = ['glen', 'jarvi', 'fjell', 'col', 'terra', 'noel', 'sakura', 'savanna', 'coast', 'lava', 'outback', 'island', 'soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle', 'chateau', 'pass', 'ferry', 'gorge', 'dunes', 'salt', 'storm', 'medina'] as const;
 export type PlaceId = (typeof PLACES)[number];
 /** the first five: their cups together make the big one */
 export const FIRST = ['glen', 'jarvi', 'fjell', 'col', 'terra'] as const;
 /** still being built: the tools can drive there, the menus do not know them */
-export const UNFINISHED: readonly PlaceId[] = ['dunes', 'salt', 'storm']; // trial pieces for Dust Run (docs/DUST-RUN.md, steps 1 and 2). Only ?stage=dunes-1 and game.start('dunes-1') lead there
+export const UNFINISHED: readonly PlaceId[] = [];
 /** rallycross circuits: a list of their own. They have no cup, no dice and no part in the RWC */
 export const CIRCUITS: readonly PlaceId[] = ['soggy', 'moose', 'croc', 'turnip', 'globe', 'kettle'];
-export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p));
+/** the eight stages of Dust Run (src/shared/dust.ts), in the order in which they are driven: no cup, no dice, no part in the RWC */
+export const DUST: readonly PlaceId[] = ['chateau', 'pass', 'ferry', 'gorge', 'dunes', 'salt', 'storm', 'medina'];
+export const OPEN: readonly PlaceId[] = PLACES.filter(p => !UNFINISHED.includes(p) && !CIRCUITS.includes(p) && !DUST.includes(p));
 /** where the dice can make a road of their own: everywhere but on the island, which has only its one lap */
 export const RANDOM: readonly PlaceId[] = OPEN.filter(p => p !== 'island');
 
@@ -39,7 +41,7 @@ export const LOOKS = [
   'outback_low', 'outback_dust',
   'island_day', 'island_gold',
   'soggy_day', 'moose_sun', 'croc_noon', 'turnip_spring', 'globe_night', 'kettle_dusk',
-  'dunes_low', 'salt_noon', 'storm_dust',
+  'chateau_frost', 'pass_dusk', 'ferry_night', 'gorge_morning', 'dunes_low', 'salt_noon', 'storm_dust', 'medina_gold',
 ] as const;
 export type LookId = (typeof LOOKS)[number];
 
@@ -478,7 +480,7 @@ export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...BIKES, ...SHED, ...TR
 /** the three colours of a painted car, as #rrggbb */
 export interface Paint { primary: string; secondary: string; accent: string }
 /** What is stuck on over the paint, in the order of the page they are chosen on. */
-export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold'] as const;
+export const WRAPS = ['none', 'stripes', 'bands', 'flag', 'tartan', 'flames', 'stars', 'bananas', 'poo', 'dinos', 'shark', 'zebra', 'rainbow', 'football', 'eyes', 'gold', 'dust'] as const;
 export type WrapId = (typeof WRAPS)[number];
 export interface Livery extends Paint { /** the start number on the doors */ number: number; wrap: WrapId; /** a car like any other: no number, no sponsors, no stickers */ plain?: boolean }
 
@@ -591,11 +593,11 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   cabbage: { maker: 'Wade', name: 'Cabbage', line: 'A big round taxi. It turns on a dinner plate.', wheelbase: 2.85, track: 1.45, radius: 0.33, tyre: 0.1025, size: [1.72, 1.71, 4.55], top: 1.8, eye: [0.38, 1.36, 0.02], pipes: [[0.42, 0.27, 2.35]], paint: 'colours', limit: 4200, cross: true, works: { primary: '#3f8f46', secondary: '#2f7236', accent: '#ffb01f' } },
   moonster: { maker: 'Lambkin', name: 'Moonster', line: 'A monster truck with spots, horns and a V8. It spits fire!', wheelbase: 3.0, track: 2.28, radius: 0.725, tyre: 0.3, size: [2.89, 2.57, 4.57], eye: [0.36, 2.29, 0.06], lid: [2.3, 1.62], pipes: [[-0.66, 2.565, -1.254], [-0.66, 2.565, -1.024], [-0.66, 2.565, -0.794], [-0.66, 2.565, -0.564], [0.66, 2.565, -1.254], [0.66, 2.565, -1.024], [0.66, 2.565, -0.794], [0.66, 2.565, -0.564]], up: true, paint: 'colours', limit: 6000, cross: true, works: { primary: '#fbf8f0', secondary: '#1c1a20', accent: '#f2b51d' } },
   // a truck
-  daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.14, eye: [0.52, 2.77, -2.04], gaze: 2, lid: [2.32, 3.2], behind: [11.6, 7.3], pipes: [[-1.41, 5.12, 0.24], [1.41, 5.12, 0.24]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2400, soon: true, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
-  leek: { maker: 'Kitami', name: 'Leek', line: 'Straight from the field. Then across the next one.', wheelbase: 3.4, track: 1.86, radius: 0.6, tyre: 0.18, size: [2.12, 2.97, 5.5], top: 3.27, eye: [0.47, 2.44, -1.5], gaze: 2, lid: [2.12, 2.7], behind: [8.8, 5.1], pipes: [[1.1, 0.9, -0.06]], soot: true, lamps: 1.7, paint: 'colours', limit: 2800, soon: true, works: { primary: '#2f6b3c', secondary: '#f1efe2', accent: '#a3c65c' } },
-  grandad: { maker: 'Wade', name: 'Grandad', line: 'Older than the road. He knows a short cut.', wheelbase: 4, track: 1.88, radius: 0.6, tyre: 0.18, size: [2.24, 2.98, 6.4], top: 3.17, eye: [0.46, 2.45, -0.3], gaze: 2, lid: [2.3, 1.3], behind: [9.6, 5.2], pipes: [[1.02, 0.54, 1.3]], soot: true, lamps: 1.7, paint: 'colours', limit: 2400, soon: true, works: { primary: '#7a2724', secondary: '#e2d5b2', accent: '#3a1d1b' } },
-  millepiedi: { maker: 'Brenta', name: 'Millepiedi', line: 'Six wheels. It feels like more.', wheelbase: 3.6, track: 2, radius: 0.63, tyre: 0.2, size: [2.4, 2.72, 6.5], top: 3, eye: [0.47, 2.34, -1.95], gaze: 2, lid: [1.95, 3.12], behind: [10, 5.2], pipes: [[-1.13, 2.98, 0.06], [1.13, 2.98, 0.06]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2500, soon: true, works: { primary: '#8fb339', secondary: '#4c6b1f', accent: '#e8622c' } },
-  kitchensink: { maker: 'Norrbo', name: 'Kitchen Sink', line: 'It takes everything along. Guess what else.', wheelbase: 3.9, track: 2, radius: 0.63, tyre: 0.19, size: [2.48, 3.5, 6.5], top: 4.06, eye: [0.5, 2.6, -1.75], gaze: 2, lid: [2.02, 3.04], behind: [10.6, 6.3], pipes: [[-1.24, 0.7, 0.06], [1.24, 0.7, 0.06]], soot: true, lamps: 1.8, paint: 'colours', limit: 2300, soon: true, works: { primary: '#e9e4d6', secondary: '#2b6a8c', accent: '#e6b422' } },
+  daft: { maker: 'Plinth', name: 'Daft', line: 'It moves sofas. It is also overtaking you.', wheelbase: 4.1, track: 2.04, radius: 0.76, tyre: 0.25, size: [2.54, 4.74, 6.9], top: 5.14, eye: [0.52, 2.77, -2.04], gaze: 2, lid: [2.32, 3.2], behind: [11.6, 7.3], pipes: [[-1.41, 5.12, 0.24], [1.41, 5.12, 0.24]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2400, works: { primary: '#f2e8d0', secondary: '#2f7d5b', accent: '#e2a72e' } },
+  leek: { maker: 'Kitami', name: 'Leek', line: 'Straight from the field. Then across the next one.', wheelbase: 3.4, track: 1.86, radius: 0.6, tyre: 0.18, size: [2.12, 2.97, 5.5], top: 3.27, eye: [0.47, 2.44, -1.5], gaze: 2, lid: [2.12, 2.7], behind: [8.8, 5.1], pipes: [[1.1, 0.9, -0.06]], soot: true, lamps: 1.7, paint: 'colours', limit: 2800, works: { primary: '#2f6b3c', secondary: '#f1efe2', accent: '#a3c65c' } },
+  grandad: { maker: 'Wade', name: 'Grandad', line: 'Older than the road. He knows a short cut.', wheelbase: 4, track: 1.88, radius: 0.6, tyre: 0.18, size: [2.24, 2.98, 6.4], top: 3.17, eye: [0.46, 2.45, -0.3], gaze: 2, lid: [2.3, 1.3], behind: [9.6, 5.2], pipes: [[1.02, 0.54, 1.3]], soot: true, lamps: 1.7, paint: 'colours', limit: 2400, works: { primary: '#7a2724', secondary: '#e2d5b2', accent: '#3a1d1b' } },
+  millepiedi: { maker: 'Brenta', name: 'Millepiedi', line: 'Six wheels. It feels like more.', wheelbase: 3.6, track: 2, radius: 0.63, tyre: 0.2, size: [2.4, 2.72, 6.5], top: 3, eye: [0.47, 2.34, -1.95], gaze: 2, lid: [1.95, 3.12], behind: [10, 5.2], pipes: [[-1.13, 2.98, 0.06], [1.13, 2.98, 0.06]], up: true, soot: true, lamps: 1.8, paint: 'colours', limit: 2500, works: { primary: '#8fb339', secondary: '#4c6b1f', accent: '#e8622c' } },
+  kitchensink: { maker: 'Norrbo', name: 'Kitchen Sink', line: 'It takes everything along. Guess what else.', wheelbase: 3.9, track: 2, radius: 0.63, tyre: 0.19, size: [2.48, 3.5, 6.5], top: 4.06, eye: [0.5, 2.6, -1.75], gaze: 2, lid: [2.02, 3.04], behind: [10.6, 6.3], pipes: [[-1.24, 0.7, 0.06], [1.24, 0.7, 0.06]], soot: true, lamps: 1.8, paint: 'colours', limit: 2300, works: { primary: '#e9e4d6', secondary: '#2b6a8c', accent: '#e6b422' } },
   // out of the shed
   runnerbean: { maker: 'Tuppence', name: 'Runner Bean', line: 'The comfortable seat is on the roof. String holds it down.', wheelbase: 2.03, track: 1.256, radius: 0.255, tyre: 0.09, size: [1.48, 1.35, 3.06], top: 2.69, eye: [.055, 2.49, .29], gaze: 6.8, pipes: [[-0.16, 0.205, 1.565]], paint: 'colours', limit: 6300, works: { primary: '#adbd46', secondary: '#1c1d1b', accent: '#d9c9a0' }, shed: true },
   royal: { maker: 'Dependable', name: 'Royal', line: 'Three wheels. In a corner it saves one for later.', wheelbase: 1.93, track: 1.22, radius: 0.285, tyre: 0.075, size: [1.47, 1.48, 3.43], top: 1.92, eye: [.3, 1.073, .197], gaze: 2.44, pipes: [[-.4, .2, 1.869]], paint: 'colours', limit: 5400, works: { primary: '#a3c8d6', secondary: '#f0ead8', accent: '#39474f' }, shed: true },
@@ -728,7 +730,7 @@ export interface SceneFrame {
   rival?: RivalFrame | null;
   /** a van on the verge, neither a competitor nor a source of race sounds */ parked?: RivalFrame | null;
   /** and the rest of the field on a circuit */ others?: readonly RivalFrame[];
-  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null;
+  /** somebody who comes past and is none of our cars (src/game/passer.ts) */ passer?: VehicleState | null; /** the one who lies wrecked elsewhere is driving this car: there is no wreck */ unwrecked?: boolean; /** the huge van of Dust Run is one of our cars and drawn as `parked`: no stand-in is needed for it */ modelled?: boolean;
   lights: { head: boolean; brake: boolean; reverse: boolean; /** it is in front of all the others on a circuit: a taxi lights the lamp on its roof */ lead?: boolean; /** how much of their light the head lamps give, when it is not all of it */ power?: number };
   /** what this car does not have, by the beginning of its name in the model: 'wing', 'lamps', 'flap' */ bare?: readonly string[];
   /** old bruises nobody has paid for: 0 none .. 1 a wreck; below zero they are on its left */ battered?: number;

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { CIRCUITS, OPEN, RANDOM, Surface, UNFINISHED, type Ground, type GroundHit, type RoadData, type StageData } from '../../src/contracts.ts';
+import { CIRCUITS, DUST, OPEN, RANDOM, Surface, type Ground, type GroundHit, type RoadData, type StageData } from '../../src/contracts.ts';
 import { Laps } from '../../src/game/laps.ts';
 import { Rescue, arrived, room } from '../../src/game/rescue.ts';
 import { LEVELS } from '../../src/shared/help.ts';
@@ -23,23 +23,23 @@ export function level(stage: StageData, ground: Ground) {
   });
 }
 
-/** What every stage of open desert has to keep (docs/DUST-RUN.md); each trial piece has a test file of its own that asks for the rest */
+/** What every stage of open desert has to keep (docs/DUST-RUN.md); each of them has a test file of its own that asks for the rest */
 export async function desert(id: string, /** no bend is tighter, metres */ tightest: number, /** as much room there is beside the track, but for thin posts and the arches */ clear: number) {
   const spec = stageById(id)!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, ways = stage.joker ? [road, stage.joker] : [road], hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
   const at = (s: number, d: number, r: RoadData = road): [number, number] => { const i = Math.round(s - r.s0); return [r.x[i]! + Math.cos(r.psi[i]!) * d, r.z[i]! - Math.sin(r.psi[i]!) * d]; };
-  test('nobody finds it who does not know its name', () => {
-    expect(UNFINISHED).toContain(spec.place); for (const list of [OPEN, RANDOM, CIRCUITS]) expect(list).not.toContain(spec.place); for (const list of [STAGES, TRACKS, MEASURED]) expect(list.some(s => s.place === spec.place)).toBe(false);
+  test('it belongs to Dust Run and to nothing else', () => {
+    expect(DUST).toContain(spec.place); for (const list of [OPEN, RANDOM, CIRCUITS]) expect(list).not.toContain(spec.place); for (const list of [STAGES, TRACKS, MEASURED]) expect(list.some(s => s.place === spec.place)).toBe(false);
     for (let i = 0; i < 300; i++) expect(randomStage('road ' + i).place).not.toBe(spec.place);
   });
   test('the track is a good road, without a bend tighter than a long sweeper', () => {
     expect(checkRoad(makePlan(spec))).toEqual([]); expect(checkTiles(stage)).toEqual([]); expect(checkSizes(stage)).toEqual([]); expect(checkNotes(stage)).toEqual([]); for (const n of stage.notes) expect(n.from).toBe(Math.max(0, n.s - 380)); /* no sign for something a mile away */ for (const r of ways) for (let i = 0; i < r.count; i++) expect(Math.abs(r.k[i]!)).toBeLessThan(1 / tightest); expect(road.lap).toBeUndefined();
   });
   test('the track is clear and firm on every way, and nobody drowns beside it', () => {
-    const { circles, segments } = stage.colliders;
+    const { circles, segments } = stage.colliders, lies = stage.props.find(p => p.type === 'tipped'), wreck = (x: number, z: number) => !!lies && Math.hypot(x - lies.x, z - lies.z) < 5; // the wreck lies right beside the start, on purpose
     for (const r of ways) for (let s = 0; s < road.length; s++) {
       const [x, z] = at(s, 0, r); expect(ground.sample(x, z, hit).surface).toBe(Surface.Dirt); if (s % 9 === 0) for (let d = -room(r, s - r.s0, -1); d < room(r, s - r.s0, 1); d += 9) { const [u, w] = at(s, d, r); expect(ground.sample(u, w, hit).surface).not.toBe(Surface.DeepWater); }
-      for (let i = 0; i < circles.length; i += 5) if (Math.hypot(circles[i]! - x, circles[i + 1]! - z) - circles[i + 2]! < (circles[i + 2]! < 0.2 || s < 20 || s > road.length - 20 ? 4 : clear)) throw new Error(`something stands ${Math.hypot(circles[i]! - x, circles[i + 1]! - z).toFixed(1)} m from the track at ${s} m`);
-      for (let i = 0; i < segments.length; i += 7) expect(Math.min(Math.hypot(segments[i]! - x, segments[i + 1]! - z), Math.hypot(segments[i + 2]! - x, segments[i + 3]! - z))).toBeGreaterThan(s < 20 || s > road.length - 20 ? 4 : clear);
+      for (let i = 0; i < circles.length; i += 5) if (Math.hypot(circles[i]! - x, circles[i + 1]! - z) - circles[i + 2]! < (circles[i + 2]! < 0.2 || wreck(circles[i]!, circles[i + 1]!) || s < 20 || s > road.length - 20 ? 4 : clear)) throw new Error(`something stands ${Math.hypot(circles[i]! - x, circles[i + 1]! - z).toFixed(1)} m from the track at ${s} m`);
+      for (let i = 0; i < segments.length; i += 7) expect(Math.min(Math.hypot(segments[i]! - x, segments[i + 1]! - z), Math.hypot(segments[i + 2]! - x, segments[i + 3]! - z))).toBeGreaterThan(s < 20 || s > road.length - 20 || wreck(segments[i]!, segments[i + 1]!) ? 4 : clear);
     }
   });
   test('with every kind of help one arrives, on every way, and is never fetched back; nobody pays for a joker', () => {

@@ -1,6 +1,6 @@
 # Dust Run
 
-**This is a design. Only trials of steps 1 and 2 are built** (`dunes-1`, `salt-1`, `storm-1`, hidden; see Steps). What the owner has decided stands first; everything marked *proposed* is waiting for a yes.
+**This was the design; steps 1 to 3 are built** (see Steps): the event can be driven from beginning to end. What the owner has decided stands first; what is marked *proposed* counts as agreed.
 
 ## What it is for
 
@@ -38,10 +38,10 @@ Lengths, ground and light are *proposed*. Together about 41 km: some 35 minutes 
 | 1 | The Château | 2.5 | frozen mud and gravel, first light | on the lawn, among thousands | snowy mountains straight ahead | one | the crowd |
 | 2 | The Pass | 5 | tar, snow higher up, noon | first bends up to that snow | harbour lights far below, dusk | one | the only hairpins of the journey |
 | 3 | The Night Ferry | 4.5 | tar, then cobbles, night | above those lights | on the quay, and up the ramp into the ship | one | driving into a ship |
-| 4 | The Gorge | 5 | gravel, a ford, red rock, morning | the bow door opens | the last petrol pump, a dune behind it | two forks | the door |
-| 5 | First Dunes | 6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | the first blind crest |
-| 6 | The Big Nothing | 9 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open | flat out, and what comes past |
-| 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft, or an old lorry) | the air clears: towers | one fork | the lights of the posts |
+| 4 | The Gorge | 5.5 | gravel, fords, red rock, morning | the bow door opens | the last petrol pump, a dune behind it | two forks: an island of rock in the river, a table mountain on the plain | along the river bend by bend, up a ledge with the drop beside it, over the rim |
+| 5 | First Dunes | 5.6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | bends in bowls of sand, a dry river, a ridge to follow, the eye of the needle at the foot of the Thumb |
+| 6 | The Big Nothing | 7.3 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open, and one fork: round the broken salt or through it | flat out in long sweeping bends, and what comes past |
+| 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft) | the air clears: towers | one fork | a bend every ten seconds, and the lights of the posts |
 | 8 | The Mud City | 4 | hard earth, alleys, gold evening | at the gate | the great square | one | walls an arm's length away, then all that room |
 
 What links two stages is built once and stands in both: the ship, the pump, the wall of sand, the towers. Behind the finish the robot holds the wheel anyway (`homeward` in `src/sim/driver.ts`), so the clock stops on the quay and the machine rolls up the ramp by itself.
@@ -81,7 +81,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 - **The table.** Seven others in every class, with times and mishaps of their own, as in the career. A trophy for the total: gold, silver and bronze for the first three. Everybody else who arrives has the sticker, and a reason to go again.
 - **Gold on a stage**, *proposed*: every stage has medal times for each class, like every other road. The medals are kept from journey to journey, and in the normal game a stage can be driven again before going on, so they can be collected one by one. All eight have to be of the same class. Only stages driven as part of Dust Run count, not single drives afterwards.
 - **On the road** one meets one to three of them, from any class: they start earlier or later, drive the real physics (`FoeDriver`) and can be bumped. Each picks its side of a fork by the number of the journey, so it is not always the same.
-- **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side at the start of The Storm, wheels turning, its driver on top with a cup of tea, waving.
+- **The Daft** comes from behind in The Big Nothing: horn first, then the shadow, then the dust. It is quicker than anything else there and does not wait. It lies on its side right beside the start of The Storm, its lamps towards whoever stands there, wheels turning, its driver on top, waving.
 - **Whoever drives the Daft** meets neither. Somebody absurd overtakes them, and there is no wreck.
 - **Without the bikes and the Daft** (they land on their own): the event runs with the cars. The other two doors are not shown, what comes past is the quickest of the seven, and before the storm lies an old lorry, half buried, that has been there for years. Nothing here waits for them; they need times for their class and a line in the table.
 
@@ -122,10 +122,11 @@ For comparison, in the finished page: the outback weighs 1.2 MB beside its groun
 Each ends with something to drive. If a step does not reach its mark, we stop and talk.
 
 1. **Two kilometres of desert.** Open ground with one fork, plain dunes, no scenery, one car. *Mark: the owner drives it five times in a row because it is fun, finds a quicker line than the track, and a clumsy driver (`tools/clumsy.ts`) arrives nine times in ten without being fetched.* Everything else hangs on this.
-   *Built as a trial, waiting for the owner to drive it:* `bun run dev`, then `/?stage=dunes-1`. The way of the band is the one proposed above, `wide` in `RoadData`. How it is made: `docs/PLACES.md`, Open country; what it is worth: `bun tools/desert.ts`.
+   *Built; the owner has driven it.* It is the first part of First Dunes now. The way of the band is the one proposed above, `wide` in `RoadData`. How it is made: `docs/PLACES.md`, Open country; what it is worth: `bun tools/desert.ts`.
 2. **The Big Nothing and The Storm**, with something that comes past. *Mark: being overtaken makes people laugh, and the storm is tense, not annoying.*
-   *Built as trials, waiting for the owner to drive them:* `/?stage=salt-1` and `/?stage=storm-1`. The van is a stand-in of simple shapes with the size and weight of the real one.
+   *Built.* The van is the Daft itself, number 17; a stand-in of simple shapes takes its place only in previews and in the race of two.
 3. **The event**: page, eight stages in plain dress, times, table, trophies, breaks. *Mark: a whole journey from start to finish, by the computer and by the owner.*
+   *Built:* `src/shared/dust.ts`, `src/game/dust.ts`, `src/ui/dust.ts`; how the stages are made: `docs/PLACES.md`, Dust Run. Medal times go by the machine, like those of the cars elsewhere, and the others in the table drive a machine like yours. `bun tools/screens.ts --only dust` drives the whole journey in the real game, all but the middle of every stage.
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
 6. **Bikes and trucks**, when they are there.

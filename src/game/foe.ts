@@ -82,7 +82,7 @@ export class FoeDriver {
     const own = seat?.own ?? tuningFor(who.car, fit, real), tuning = seat ? { ...own, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : lap ? { ...own, driver: own.guard ?? own.driver, surfaces: own.surfaces.map(([hold, ...rest]) => [hold! * grip, ...rest]) } : own, vehicle = this.vehicle = createVehicle(stage, ground, who.car, tuning); this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     vehicle.setAutoGears(true); this.bot = createBot(stage, lap || seat ? 1 : 0.92, who.car, tuning); this.look = tuning.driver; this.laps = new Laps(stage); this.fork = seat && fork(stage); this.over = seat && stage.crossing ? new Crossing(stage) : null; if (this.fork) this.long = createBot({ ...stage, road: stage.joker! }, 1, who.car, tuning);
     this.mine.clear(stage.road.length); this.theirs.clear(stage.road.length);
-    this.ahead = lap?.ahead ?? 0; vehicle.place(seat?.s ?? this.ahead, this.at = seat?.d ?? this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
+    this.ahead = lap?.ahead ?? who.ahead ?? 0; vehicle.place(seat?.s ?? this.ahead, this.at = seat?.d ?? this.fit(this.ahead, LANE)); vehicle.setHeld(true); copyCar(this.before, vehicle.state);
     this.frame = { car: vehicleState(), id: who.car, livery: who.livery, metal: who.metal, tyres: fitted('team', stage.spec), ringed: false, lights: { head: false, brake: false, reverse: false }, horn: false, hornKind: who.horn, events: this.happened[1], jumped: true };
   }
 

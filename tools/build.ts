@@ -11,7 +11,7 @@ import { dirname, join, relative } from 'node:path';
 import { bind } from '../src/shared/book.ts';
 import { isFine } from '../src/shared/files.ts';
 import { makePack, plainOf } from '../src/shared/letters.ts';
-import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
+import { CIRCUITS, DUST, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts';
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
 import { calls, hasLame, radio } from './recordings.ts';
@@ -115,6 +115,7 @@ const ride = (f: string): string | null => {
   if (commonBanks.some(n => f === 'audio/' + n + '.mp3')) return 'audio/road.txt';
   if (f.startsWith('audio/') && places(f)) return byPlace(f.slice(0, -4) + '-sounds', 'sounds-' + places(f));
   if (CIRCUITS.some(p => f === 'ui/stages/' + p + '-1.webp')) return 'ui/circuits.txt';
+  if (DUST.some(p => f === 'ui/stages/' + p + '-1.webp')) return 'ui/dust.txt'; // all eight stand on one page
   const same = family(f); if (same) return same; if (car) return car + (isFine(f) ? 'full.txt' : 'model.txt'); if (list) return list + '.txt'; if (call) return place ? `${who}calls-${tour(place)}.txt` : `audio/voices/${call === 'hello.mp3' ? 'hello' : 'who'}.txt`; if (own) return beside;
   if (!SET.test(f) || !/^(ground|plants|rocks|animals|sky)\//.test(f)) return null; const set = f.replace(SET, ''), folder = set.split('/')[0];
   const used = places(folder === 'ground' ? set : set + '_col.webp');

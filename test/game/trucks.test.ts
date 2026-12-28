@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { ALL_CARS, BIKES, CAR_SPEC, CARS, DEALER_ONLY, GARAGE, HOUSE_CARS, SHED, Surface, TRUCKS, isTruck, type CarId, type SimEvent } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { vehicleState } from '../../src/game/pose.ts';
+import { DustRun } from '../../src/game/dust.ts';
 import { Purse } from '../../src/game/purse.ts';
 import { Ghost, Records, packGhost } from '../../src/game/records.ts';
 import { Shed } from '../../src/game/shed.ts';
@@ -17,7 +18,7 @@ import { createBot, createVehicle } from '../../src/sim/index.ts';
 import type { Drive } from '../../src/sim/induction.ts';
 import { kilowatts } from '../../src/sim/workshop.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
-import { STAGES } from '../../src/stage/index.ts';
+import { EVERY, STAGES } from '../../src/stage/index.ts';
 import { dt, fixture, gas, winding } from '../sim/fixture.ts';
 
 const tilt = (q: ArrayLike<number>) => Math.asin(2 * (q[0]! * q[1]! + q[3]! * q[2]!)) * 180 / Math.PI;
@@ -33,11 +34,14 @@ test('a truck is in no other list: no medal, no ghost number, no price and no ca
   for (const foe of FOES) expect(isTruck(foe.car)).toBe(false);
 });
 
-for (const id of TRUCKS) test(`while its race is not there nobody sees ${CAR_SPEC[id].name}, buys it, wins it or borrows it`, () => {
-  expect(CAR_SPEC[id].soon).toBe(true); expect(GARAGE).not.toContain(id); const it = `car:${id}` as const;
+for (const id of TRUCKS) test(`only Dust Run brings ${CAR_SPEC[id].name}: nobody sees it before, buys it or borrows it`, () => {
+  expect(CAR_SPEC[id].soon).toBeUndefined(); expect(GARAGE).not.toContain(id); expect(sold(id)).toBe(false); const it = `car:${id}` as const;
   const s = store(), p = new Purse(STAGES, () => 'gold', () => s); p.earn(1e6); expect(p.has(it)).toBe(false); expect(p.buy(it)).toBe(false); expect(p.has(it)).toBe(false); expect(p.fresh).not.toContain(id);
-  const now = new Records(() => store() as unknown as Storage).settings(), lent = p.borrow(now); expect(p.has(it)).toBe(false); expect(p.allowed({ ...lent, car: id }).car).toBe('vesper');
-  const says = (car: string) => proper({ t: 'entry', entry: { car, livery: { ...CAR_SPEC.vesper.works, number: 7, wrap: 'none' }, metal: 0, tyres: 'team', horn: 'own', real: false } }); expect(says('vesper')).toBe(true); expect(says(id)).toBe(false);
+  const now = new Records(() => store() as unknown as Storage).settings(), lent = p.borrow(now); expect(p.has(it)).toBe(false); expect(p.allowed({ ...lent, car: id }).car).toBe('vesper'); p.handBack(now, true);
+  // a medal on all eight stages gives the four, gold on all of them with a truck the fifth
+  const run = new DustRun(EVERY, p, () => s); expect(run.opens('truck')).toBe(false); expect(run.begin(id)).toBe(false);
+  if (id === 'daft') run.marks.truck.fill(3); else run.marks.bike.fill(1); run.prize(); expect(p.owns(it)).toBe(true); expect(p.fresh).toContain(id); expect(p.allowed({ ...now, car: id }).car).toBe(id); if (id !== 'daft') { expect(p.owns('car:daft')).toBe(false); expect(run.begin(id)).toBe(true); expect(run.on!.car).toBe(id); }
+  const says = (car: string) => proper({ t: 'entry', entry: { car, livery: { ...CAR_SPEC.vesper.works, number: 7, wrap: 'none' }, metal: 0, tyres: 'team', horn: 'own', real: false } }); expect(says(id)).toBe(true); // whoever has one brings it to the race of two
 });
 
 test('one motorbike is nobody’s: not for sale, not to borrow, not a word about it, until it is given', async () => {

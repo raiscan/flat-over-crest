@@ -30,7 +30,7 @@ void groundPaint(inout vec3 c, inout float r, float d, float e, vec3 world, vec3
   float hot = smoothstep(220.0, 620.0, dist) * smoothstep(0.022, 0.006, v.y) * smoothstep(0.97, 0.998, N.y) * smoothstep(0.34, 0.58, vnoise(vec2(dot(xz, vec2(0.011, 0.006)) + uTime.x * 0.05, dist * 0.007 - uTime.x * 0.3))); c *= 1.0 - 0.35 * hot; r = mix(r, 0.05, hot * 0.9);
 }
 `;
-/** The Big Nothing at noon (a trial piece, src/stage/place/salt.ts): white below, deep blue above, and the light from high on the right */
+/** The Big Nothing at noon (src/stage/place/salt.ts): white below, deep blue above, and the light from high on the right */
 export const salt: LaterLook = {
   ground: ground([0.62, 0.60, 0.57], 1, LAYERS, COMMON_HEAD + SALT_GROUND.replace('void groundWeights', '/** 1 on the sand of both shores, 0 on the lake (src/stage/place/salt.ts) */\nfloat uMirror(vec2 xz) { float n = -xz.y + (vnoise(xz * 0.03) - 0.5) * 70.0; return smoothstep(200.0, 300.0, n) * smoothstep(985.0, 880.0, n); }\nfloat uShore(vec2 xz) { float n = -xz.y; return max(smoothstep(2150.0, 2420.0, length(vec2(xz.x, n * 0.62)) + (vnoise(xz * 0.009) - 0.5) * 260.0), max(smoothstep(-3262.0, -3300.0, n + (vnoise(xz * 0.021) - 0.5) * 40.0), smoothstep(2820.0, 3120.0, n + (vnoise(xz * 0.021) - 0.5) * 190.0))); }\nvoid groundWeights'), { SINK: '0.05', GROOVE: '0.012', SILT: 'vec3(0.30, 0.33, 0.34)' }),
   airs: {

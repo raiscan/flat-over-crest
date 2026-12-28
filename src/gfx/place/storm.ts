@@ -8,7 +8,7 @@ const RUNNING = `  float along = dot(xz, uWind.xy), off = dot(xz, vec2(-uWind.y,
   c = mix(c, vec3(0.640, 0.470, 0.290), 0.55 * smoothstep(0.50, 0.74, snake) * smoothstep(90.0, 20.0, dist)); r = mix(r, 1.0, 0.5);
 }
 `;
-/** The Storm (a trial piece, src/stage/place/storm.ts): an ochre dusk in the middle of the day. How thick the air is changes along the way (\`murk\` in src/gfx/desert/index.ts) */
+/** The Storm (src/stage/place/storm.ts): an ochre dusk in the middle of the day. How thick the air is changes along the way (\`murk\` in src/gfx/desert/index.ts) */
 export const storm: LaterLook = {
   ground: ground([0.38, 0.27, 0.15], 1, SAND_LAYERS, COMMON_HEAD + SAND_GROUND.trimEnd().replace(/\}$/, RUNNING), { SINK: '0.05', GROOVE: '0.035' }),
   airs: {

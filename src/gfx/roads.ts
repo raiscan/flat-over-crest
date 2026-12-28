@@ -13,7 +13,7 @@ export const pointsOf = (name: string): number => FINER[name] ?? GROUND_POINTS;
 /** does a wheel run on this layer of a place? The first three are its road; others say so themselves */
 export const underWheels = (l: GroundLayer, i: number): boolean => i < 3 || !!l.road;
 export interface GroundLayer { name: string; /** metres per repeat */ size: number; /** strength of the bumps */ bump: number; /** brightness and colour trim */ tint?: [number, number, number]; /** it is not one of the first three, but the wheels run on it as well: what the build keeps of its picture depends on it (tools/fineness.ts) */ road?: true }
-export interface GroundLook { /** the stone of the field walls, and how much of the common colour it covers */ walls?: readonly [number, number, number, number]; layers: GroundLayer[]; tileSizes: Float32Array; head: string; defines: Record<string, string | number>; /** the ground's average colour times the share of it that lies in the open: this much light comes back up */ back: [number, number, number]; open: number }
+export interface GroundLook { /** snow begins so many metres above the highest piece of road; without it 120 */ snow?: number; /** the stone of the field walls, and how much of the common colour it covers */ walls?: readonly [number, number, number, number]; layers: GroundLayer[]; tileSizes: Float32Array; head: string; defines: Record<string, string | number>; /** the ground's average colour times the share of it that lies in the open: this much light comes back up */ back: [number, number, number]; open: number }
 
 /** Light and air for one look. Colours are relative to the sky picture's own brightness. */
 export interface AirLook {
@@ -27,15 +27,16 @@ export interface AirLook {
   lamps: number;
   /** colour laid over the sky's picture */ tint?: [number, number, number]; /** how much of the distance from middle grey bright and dark surroundings keep (see Renderer.local) */ local?: [number, number];
   /** how bright the car's lamps are next to this sky */ lampPower?: number;
-  /** northern lights: how strong, and how far they are turned round the sky, radians */ aurora?: number; auroraTurn?: number; /** light from the sky that its picture does not hold (that of the northern lights), next to the light it does give */ glow?: [number, number, number];
+  /** northern lights: how strong, and how far they are turned round the sky, radians */ aurora?: number; auroraTurn?: number; /** a clear night without them: how bright its stars are */ stars?: number; /** light from the sky that its picture does not hold (that of the northern lights), next to the light it does give */ glow?: [number, number, number];
   /** shadows of clouds that race over the land (see sea/clouds.ts) */ clouds?: CloudShade;
   /** what sunlight looks like after it has come through a blossom; the last number is 1 where trees bloom */ petal?: [number, number, number, number];
   /** motes of dust or pollen shining in the sun, 0..1 */ motes?: number; /** somebody has the lights on: how bright the windows of the houses are, against middle grey */ windows?: number;
 }
 
-export const COMMON_HEAD = `
 /** 0 on the lines of a crazed surface, growing towards the middle of each piece */
-float crazed(vec2 p) { vec2 c = floor(p), f = p - c; float a = 9.0, b = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), o = g + hash22(c + g) - f; float l = dot(o, o); if (l < a) { b = a; a = l; } else if (l < b) b = l; } return sqrt(b) - sqrt(a); }
+export const CRAZED = `float crazed(vec2 p) { vec2 c = floor(p), f = p - c; float a = 9.0, b = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 g = vec2(i, j), o = g + hash22(c + g) - f; float l = dot(o, o); if (l < a) { b = a; a = l; } else if (l < b) b = l; } return sqrt(b) - sqrt(a); }`;
+export const COMMON_HEAD = `
+${CRAZED}
 void groundRipples(inout vec2 rip, vec2 xz, float dist) {
   float t = uTime.x, k = 1.0 / (1.0 + dist * 0.06);
   rip += (vec2(vnoise(xz * 7.0 + vec2(t * 1.1, -t * 0.7)), vnoise(xz * 7.0 + vec2(-t * 0.8, t * 0.9) + 9.0)) - 0.5) * 0.030 * k * (0.4 + uWind.z);

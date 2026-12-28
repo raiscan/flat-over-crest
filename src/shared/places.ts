@@ -83,18 +83,44 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
     looks: { kettle_dusk: ['Nearly dark', 'lowsun'] },
     surface: Surface.Tarmac, above: 130, tyres: 'gravel', springs: 1, gears: -1, echo: [0.5, 0.18, 1600], woods: 0.05, bed: 'lava', heard: { clip: 'rain', rate: [0.62, 0.92], tone: 5200 },
   },
-  dunes: { // a trial piece, in no menu (UNFINISHED in src/contracts.ts)
-    name: 'First Dunes', country: 'Dust Run trial', line: 'Follow the track, or find a better way.', cup: 'Dune Cup',
+  // ---- the eight stages of Dust Run (src/shared/dust.ts)
+  chateau: {
+    name: 'The Château', country: 'Dust Run', line: 'Early morning, and thousands of people. Off we go!', cup: 'Dust Run',
+    looks: { chateau_frost: ['Frosty morning', 'cloudsun'] },
+    surface: Surface.Gravel, above: 90, tyres: 'gravel', springs: -1, gears: 1, echo: [0.35, 0.06, 1200], woods: 0.4, bed: 'glen',
+  },
+  pass: {
+    name: 'The Pass', country: 'Dust Run', line: 'Up to the snow, and down the other side.', cup: 'Dust Run',
+    looks: { pass_dusk: ['Last sun', 'lowsun'] },
+    surface: Surface.Tarmac, above: 1200, tyres: 'road', springs: 1, gears: 1, echo: [0.8, 0.22, 1700], woods: 0.3, bed: 'col',
+  },
+  ferry: {
+    name: 'The Night Ferry', country: 'Dust Run', line: 'Down to the harbour. The ship is waiting!', cup: 'Dust Run',
+    looks: { ferry_night: ['Night', 'night'] },
+    surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: 1, echo: [0.4, 0.16, 1500], woods: 0.2, bed: 'coast',
+  },
+  gorge: {
+    name: 'The Gorge', country: 'Dust Run', line: 'Out of the ship, and into the red rock.', cup: 'Dust Run',
+    looks: { gorge_morning: ['Morning', 'sun'] },
+    surface: Surface.Dirt, above: 0, tyres: 'gravel', springs: -1, gears: 1, echo: [0.45, 0.30, 1600], woods: 0.05, bed: 'outback',
+  },
+  medina: {
+    name: 'The Mud City', country: 'Dust Run', line: 'Narrow streets, and then the great square.', cup: 'Dust Run',
+    looks: { medina_gold: ['Golden evening', 'lowsun'] },
+    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: -1, gears: -1, echo: [0.18, 0.18, 1700], woods: 0, bed: 'savanna',
+  },
+  dunes: {
+    name: 'First Dunes', country: 'Dust Run', line: 'Follow the track, or find a better way.', cup: 'Dust Run',
     looks: { dunes_low: ['Afternoon', 'lowsun'] },
     surface: Surface.Dirt, above: 420, tyres: 'gravel', springs: -1, gears: 1, echo: [1.2, 0.02, 900], woods: 0, bed: 'outback',
   },
-  salt: { // the same
-    name: 'The Big Nothing', country: 'Dust Run trial', line: 'White, flat, and nobody there. Or is there?', cup: 'Salt Cup',
+  salt: {
+    name: 'The Big Nothing', country: 'Dust Run', line: 'White, flat, and nobody there. Or is there?', cup: 'Dust Run',
     looks: { salt_noon: ['White noon', 'sun'] },
-    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: 1, gears: 1, echo: [1.4, 0.01, 800], woods: 0, bed: 'outback',
+    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: -1, gears: 1, echo: [1.4, 0.01, 800], woods: 0, bed: 'outback',
   },
-  storm: { // the same
-    name: 'The Storm', country: 'Dust Run trial', line: 'You can hardly see. Follow the lamps!', cup: 'Storm Cup',
+  storm: {
+    name: 'The Storm', country: 'Dust Run', line: 'You can hardly see. Follow the lamps!', cup: 'Dust Run',
     looks: { storm_dust: ['Sandstorm', 'mist'] },
     surface: Surface.Dirt, above: 400, tyres: 'gravel', springs: -1, gears: 1, echo: [0.6, 0.01, 700], woods: 0, bed: 'outback',
   },

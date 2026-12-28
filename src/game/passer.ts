@@ -1,13 +1,11 @@
-import type { CarId, Ground, RivalFrame, RoadData, VehicleState } from '../contracts.ts';
+import type { CarId, Ground, PropPlacement, RivalFrame, RoadData, VehicleState } from '../contracts.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
-import { bodyOf } from '../sim/tuning.ts';
+import { isLegend } from '../shared/dust.ts';
 import { vehicleState } from './pose.ts';
 
-/** The huge van of The Big Nothing: half as long and half as wide as it is, metres; the radius of its wheels; kilograms. A stand-in made of simple shapes (src/gfx/outback/shapes.ts) until the real one is there: change these when it is */
+/** The huge van of The Big Nothing: half as long and half as wide as it is, metres; the radius of its wheels; kilograms. It is the Daft. In previews and in the race of two, where no other car has room, a stand-in made of simple shapes (src/gfx/outback/wrecks.ts) takes its place */
 export const VAN = { long: 3.75, wide: 1.6, wheel: 0.75, mass: 12000 };
 /** the same for whoever drives into it */ export const VAN_SHAPE = { end: VAN.long - VAN.wide, radius: VAN.wide };
-/** whoever weighs more than this drives a truck, and is not overtaken by one */
-const TRUCK = 5000;
 /** it begins so far behind; comes past so much quicker, and is never slower than this; so much air is left between the two of them (m, m/s) */
 const BEHIND = 270, QUICKER = 17, LEAST = 46, FLAT_OUT = 76, AIR = 3.1, HALF_CAR = 0.9;
 /** metres behind the player's car at which the horn is pressed and let go: long, short, short; and once more when it is past */
@@ -24,9 +22,9 @@ export class Passer {
   private s = 0; private d = 0; private v = 0; private across = 0; /** where the player's car was a moment ago beside the track, and how fast it moves sideways */ private his = 0; private drift = 0; private began = 0; private count = 0; private readonly tape = new Float32Array(FILM * 3);
   private readonly frame: RivalFrame = { car: this.car, id: 'dripper', livery: { primary: '', secondary: '', accent: '', number: 0, wrap: 'none' }, metal: 0, tyres: 'gravel', ringed: false, lights: { head: true, brake: false, reverse: false }, horn: false, hornKind: 'train', events: [], jumped: false, huge: 8 };
   /** `from`: the metre of the road from which on it may come; `side`: the side on which it passes, 1 right, -1 left */
-  constructor(private readonly road: RoadData, private readonly ground: Ground, private readonly from: number, private readonly side: number) { this.car.wheels.forEach(w => { w.contact = true; w.load = 20000; w.surface = road.surface[0] as 0; }); this.car.gear = 5; this.car.throttle = 1; }
-  /** nobody is overtaken in a truck */
-  static comesFor(car: CarId): boolean { return bodyOf(car).mass < TRUCK; }
+  constructor(private readonly road: RoadData, private readonly ground: Ground, private readonly from: number, private readonly side: number, look: Pick<RivalFrame, 'id' | 'livery'> | null = null) { if (look) Object.assign(this.frame, look); this.car.wheels.forEach(w => { w.contact = true; w.load = 20000; w.surface = road.surface[0] as 0; }); this.car.gear = 5; this.car.throttle = 1; }
+  /** whoever drives the van itself is not overtaken by it */
+  static comesFor(car: CarId): boolean { return !isLegend(car); }
 
   /** it is there, to be seen, heard and bumped into */ get here(): boolean { return this.state === 'comes'; }
 
@@ -55,4 +53,10 @@ export class Passer {
     const n = Math.floor((time - this.began) * HZ); if (this.state === 'waits' || !me || n < 0 || n >= this.count) return null; const [s, d, v] = [this.tape[n * 3]!, this.tape[n * 3 + 1]!, this.tape[n * 3 + 2]!]; this.put(this.car, s, d, v, 0, 0); for (const w of this.car.wheels) w.spin = s / VAN.wheel;
     this.frame.horn = horn(s - me.s); return this.frame;
   }
+}
+
+/** The same van on its left side in the sand, with its wheels still turning: only for the picture, once it is one of our cars. What one drives into was put down with the stage */
+export function wreck(p: PropPlacement, look: Pick<RivalFrame, 'id' | 'livery'>): RivalFrame {
+  const car = vehicleState(), h = p.yaw / 2, k = Math.SQRT1_2; car.pos = [p.x, p.y + VAN.wide - 0.3, p.z]; car.quat = [Math.sin(h) * k, Math.sin(h) * k, Math.cos(h) * k, Math.cos(h) * k]; car.rpm = 900; for (const w of car.wheels) w.contact = false;
+  return { car, ...look, metal: 0, tyres: 'gravel', ringed: false, lights: { head: true, brake: false, reverse: false }, horn: false, hornKind: 'own', events: [], jumped: false };
 }

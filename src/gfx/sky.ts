@@ -8,7 +8,7 @@ interface SkyEntry { base: string; gain: string; gainMin: number; gainRange: num
 
 /** Under strong northern lights only a blur of the picture shows, behind lights and stars the game draws itself. So by night it has this many points all round, and the graphics card keeps 88 MB. */
 export const NIGHT_POINTS = 512;
-export const byNight = (look: Pick<AirLook, 'aurora'>): boolean => (look.aurora ?? 0) > 0.5;
+export const byNight = (look: Pick<AirLook, 'aurora' | 'stars'>): boolean => Math.max(look.aurora ?? 0, look.stars ?? 0) > 0.5;
 
 /** A photographed sky: decoded to real brightness once, plus its light as nine numbers per colour. */
 export class Sky {
@@ -77,5 +77,5 @@ vec3 stars(vec3 d, float k) {
     float twinkle = 0.75 + 0.25 * sin(uTime.x * (3.0 + 5.0 * r.y) + r.y * 60.0); sum += mix(vec3(0.72, 0.84, 1.25), vec3(1.25, 1.0, 0.74), s.x * s.x) * glint * twinkle * b; }
   return sum * smoothstep(0.02, 0.30, d.y); }
 /** the photographed sky, and the northern lights and the stars where there are any (uWeather.w) */
-vec3 skyAt(vec3 d, float lod) { vec2 uv = equirect(d); uv.x -= uSkyTurn; if (uWeather.w > 0.5) lod = max(lod - 3.0, 0.0); /* its own stars are too coarse: a night has an eighth of the points, see NIGHT_POINTS */ vec3 c = textureLod(uSky, uv, lod).rgb; if (uWeather.w > 0.0) { float k = cos(uMisc3.z), s = sin(uMisc3.z); c += aurora(vec3(k * d.x - s * d.z, d.y, s * d.x + k * d.z), uTime.x) * uWeather.w; } return c; }
+vec3 skyAt(vec3 d, float lod) { vec2 uv = equirect(d); uv.x -= uSkyTurn; if (max(uWeather.w, uMisc3.w) > 0.5) lod = max(lod - 3.0, 0.0); /* its own stars are too coarse: a night has an eighth of the points, see NIGHT_POINTS */ vec3 c = textureLod(uSky, uv, lod).rgb; if (uWeather.w > 0.0) { float k = cos(uMisc3.z), s = sin(uMisc3.z); c += aurora(vec3(k * d.x - s * d.z, d.y, s * d.x + k * d.z), uTime.x) * uWeather.w; } return c; }
 `;

@@ -41,6 +41,8 @@ import type { CareerResults, Level, Run } from '../shared/career.ts';
 import type { Motor } from '../shared/privateer/motor.ts';
 import type { CupId, Grade, Reward, Thing } from '../shared/prizes.ts';
 import type { RwcResults } from '../shared/rwc.ts';
+import type { DustResults } from '../shared/dust.ts';
+import type { DustRun } from '../game/dust.ts';
 import type { Bench, Strain } from '../sim/workshop.ts';
 
 // ---------------------------------------------------------------------------------------------- input
@@ -52,7 +54,7 @@ export type InputDevice = 'keyboard' | 'gamepad' | 'mouse' | 'touch';
 
 export type UIScreen =
   | 'title' | 'who' | 'menu' | 'race' | 'tracks' | 'stages' | 'random' | 'ready' | 'garage' | 'shed' | 'setup' | 'stickers' | 'shop' | 'cups' | 'prize' | 'present' | 'options' | 'howto' | 'pad' | 'help'
-  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
+  | 'career' | 'privateer' | 'rwc' | 'rxwc' | 'dust' | 'two' | 'loading' | 'drive' | 'pause' | 'results' | 'replay' | 'photo';
 
 /** what is written on a controller's buttons: letters; a cross, a circle, a square, a triangle (`older`: the same, with another word beside them); letters the other way round; nothing we know */
 export type PadSigns = 'letters' | 'shapes' | 'older' | 'turned' | 'plain';
@@ -172,6 +174,7 @@ export interface StartOptions {
   /** against a car that the computer drives: the name of whoever sits in it (src/shared/foes.ts) */ against?: string;
   /** a road of the RWC: the number of the season it is driven for */ rwc?: number;
   /** a circuit of the RXWC, in the same way */ rxwc?: number;
+  /** a stage of Dust Run: the number of the journey */ dust?: number;
   /** on a circuit: the heat, or the final with the place on the grid that the heat has brought, from 1 */ cross?: { heat: boolean; grid: number; /** brought by something out of the shed */ fun?: boolean };
 }
 
@@ -306,6 +309,7 @@ export interface ResultsData {
   career?: CareerResults;
   /** the same for the career for grown-ups */
   privateer?: PrivateerResults;
+  /** a stage of Dust Run */ dust?: DustResults;
   /** a road of the RWC, which counts like any other as well */ rwc?: RwcResults; /** and a final of the RXWC */ rxwc?: RwcResults; /** the championship it was driven for, also when it counts for nothing yet */ cup?: 'rxwc';
 }
 
@@ -407,6 +411,9 @@ export interface RwcView {
   /** through its door: looks what another window has done, and puts the car of the season in the garage */ enter(): void;
 }
 
+/** Dust Run (src/shared/dust.ts): how far the journey is, and everything one can do with it */
+export interface DustView extends Pick<DustRun, 'roads' | 'on' | 'next' | 'again' | 'over' | 'count' | 'marks' | 'best' | 'arrived' | 'roadsOpen' | 'trucksEarned' | 'opens' | 'rows' | 'begin' | 'giveUp'> { /** through its door: looks what another window has done, and puts the machine of the journey in the garage */ enter(): void }
+
 export interface UIHost {
   /** the fixed stages, two per place, in playing order */
   readonly stages: StageSpec[];
@@ -434,7 +441,7 @@ export interface UIHost {
   revealing?(): boolean;
   readonly career: CareerView;
   readonly privateer: PrivateerView;
-  readonly rwc: RwcView; readonly rxwc: RwcView;
+  readonly rwc: RwcView; readonly rxwc: RwcView; readonly dust: DustView;
   resetProgress(): void;
 
   /** The player chose to drive. The host answers with ui.go('loading', { spec }). */
