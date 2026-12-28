@@ -20,9 +20,9 @@ import { KOPJES } from './safari.ts';
  * between the heads of the dunes and is always clear; the straight line across is shorter, and in it lie the crests, soft sand, stones and an old lorry.
  */
 /** metres of track: so many that the map keeps its scale (`way`), for the dunes lie where it says */
-const LONG = 5567;
+const LONG = 5563;
 /** the track: x, n, radius of the bend there. No bend is a hairpin, but one is hardly ever without one */
-const way = trail([[0, -60, 0], [0, 330, 150], [128, 560, 130], [-78, 800, 120], [96, 1050, 125], [62, 1300, 150], [-112, 1510, 130], [-46, 1750, 190], [104, 2010, 170], [-24, 2290, 150], [-62, 2476, 95], [96, 2628, 85], [142, 2810, 105], [22, 3020, 160], [-52, 3240, 210], [22, 3470, 200], [150, 3790, 170], [12, 4080, 140], [-96, 4290, 130], [74, 4510, 130], [-30, 4750, 160], [0, 5060, 0]], LONG);
+const way = trail([[0, -60, 0], [0, 330, 150], [128, 560, 130], [-78, 800, 120], [96, 1050, 125], [62, 1300, 150], [-112, 1510, 130], [-46, 1750, 190], [99, 2010, 170], [-24, 2290, 150], [-62, 2476, 95], [96, 2628, 85], [142, 2810, 105], [22, 3020, 160], [-52, 3240, 210], [22, 3470, 200], [150, 3790, 170], [12, 4080, 140], [-96, 4290, 130], [74, 4510, 130], [-30, 4750, 160], [0, 5060, 0]], LONG);
 
 /** Dunes that lie across the track, each on the straight between two bends: `n` of the crest there; how high it is on the track and away from it; how long its two sides are; how hard it throws the car up, 0 = one only feels it */
 const DUNES: readonly (readonly [n: number, low: number, high: number, up: number, down: number, size: number])[] = [
@@ -31,18 +31,18 @@ const DUNES: readonly (readonly [n: number, low: number, high: number, up: numbe
 ];
 /** the great dune inside each bend: whoever cuts it goes over the top of it. x, n, half as long, half as wide, how high */
 const HEADS: readonly (readonly [x: number, n: number, long: number, wide: number, tall: number])[] = [
-  [30, 575, 74, 50, 9], [24, 806, 72, 52, 10.5], [-10, 1066, 76, 54, 11], [-10, 1500, 84, 60, 12], [150, 1700, 90, 62, 11], [76, 2300, 66, 52, 9], [150, 3240, 80, 58, 10], [4, 4296, 78, 54, 13], [-28, 4520, 76, 52, 14], [76, 4760, 80, 56, 13], [220, 900, 90, 60, 14], [-200, 1130, 90, 60, 15], [210, 4300, 90, 60, 17], [-190, 4560, 90, 60, 18],
+  [30, 575, 100, 56, 5.2], [22, 808, 96, 58, 5.8], [-8, 1062, 98, 58, 6], [-10, 1500, 104, 64, 7], [150, 1700, 96, 62, 9], [76, 2300, 80, 54, 6.5], [150, 3240, 90, 60, 8], [4, 4292, 96, 58, 7.2], [-34, 4500, 88, 54, 7.6], [98, 4775, 88, 54, 7.5], [220, 900, 90, 60, 14], [-200, 1130, 90, 60, 15], [210, 4300, 90, 60, 17], [-190, 4560, 90, 60, 18],
 ];
 /** soft sand: x, n, half its length along the way, half its width */
 const SOFT: [x: number, n: number, long: number, wide: number][] = [
-  [62, 470, 34, 14], [10, 640, 30, 16], [58, 760, 34, 14], [-24, 940, 34, 15], [40, 960, 26, 12], [36, 1160, 36, 14], [-40, 1330, 36, 16], [22, 1590, 40, 16], [-20, 1880, 40, 12], [34, 2010, 60, 12], [-14, 2140, 44, 12], [40, 2400, 34, 14], [90, 2940, 40, 15], [-10, 3120, 44, 13], [40, 3330, 44, 14], [90, 3520, 40, 15], [-30, 3650, 34, 11], [-78, 3960, 40, 10], [60, 4200, 40, 17], [-40, 4400, 40, 16], [20, 4620, 44, 17], [-80, 4680, 40, 15],
+  [62, 470, 34, 14], [10, 640, 30, 16], [58, 760, 34, 14], [-24, 940, 34, 15], [40, 960, 26, 12], [36, 1160, 36, 14], [-40, 1330, 36, 16], [22, 1590, 40, 16], [-31, 1862, 62, 11], [-46, 2012, 62, 11], [-31, 2168, 62, 11], [40, 2400, 34, 14], [90, 2940, 40, 15], [-10, 3120, 44, 13], [40, 3330, 44, 14], [90, 3520, 40, 15], [-30, 3650, 34, 11], [-78, 3960, 40, 10], [60, 4200, 40, 17], [-40, 4400, 40, 16], [20, 4620, 44, 17], [-80, 4680, 40, 15],
 ];
 /** stones: x, n, how many, how far apart they lie. Never close behind a crest, where somebody comes down: they lie on the side from which one comes, and are seen from afar */
 const STONES: [x: number, n: number, many: number, spread: number][] = [[40, 640, 5, 9], [10, 880, 6, 10], [70, 1120, 5, 9], [-30, 1420, 6, 10], [40, 1640, 6, 10], [12, 1950, 3, 2.5], [18, 2090, 4, 3], [30, 2350, 5, 9], [80, 3060, 6, 10], [-90, 3420, 5, 9], [-96, 3700, 5, 7], [-30, 3900, 5, 6], [70, 4110, 6, 10], [30, 4380, 6, 11], [-20, 4640, 6, 10]];
 /** tufts of hard grass, each on a little heap of sand: x, n, radius of the field */
 const GRASS: [x: number, n: number, r: number][] = [[60, 60, 30], [-56, 120, 26], [-70, 420, 26], [170, 640, 28], [-130, 860, 28], [160, 1120, 28], [-160, 1420, 26], [30, 1450, 24], [-110, 1800, 28], [160, 2100, 28], [-120, 2420, 30], [30, 2560, 26], [180, 2720, 30], [190, 2900, 28], [-100, 3060, 26], [100, 3420, 28], [210, 3700, 28], [90, 4060, 28], [-150, 4200, 30], [130, 4580, 30], [-90, 4860, 32], [80, 4900, 30]];
 /** the hills between the two ways of each fork: x, n, half its length, half its width, how high */
-const ISLES = [[34, 2010, 122, 27, 12]] as const;
+const ISLES = [[30, 2010, 118, 23, 10]] as const;
 /** where the two divide and come together again, n: inside the bends before and behind it */
 const PARTED = [[1700, 2352], [3400, 4262]] as const;
 /** The first rough way winds round three drifts of soft sand: whoever goes straight on is stuck in each of them. The second goes through the eye of the needle, between the rocks at the foot of the Thumb. x, z, radius */
@@ -60,7 +60,7 @@ const THUMB = [-258, 3800] as const;
 const CRAGS: [x: number, n: number, high: number, yaw: number][] = [[THUMB[0], THUMB[1], 285, 0.4], [THUMB[0] - 78, THUMB[1] - 16, 165, 2.1], [THUMB[0] + 140, THUMB[1] + 26, 122, 3.6], [THUMB[0] + 244, THUMB[1] - 6, 66, 5.2]];
 
 /** how far one may stray, on each side */
-const BAND = 88;
+const BAND = 125;
 /** metres beyond the floor, below zero on it. On the outside of a bend the dunes begin to rise close by, so that it lies in a bowl of sand; on the inside farther away */
 function beyond(x: number, n: number): number {
   const t = way().at(n), b = bent(way(), n), open = smoothstep(3380, 3520, n) * smoothstep(4180, 4060, n), left = lerp(76 - 34 * Math.max(0, b), 330, open), right = 76 - 34 * Math.max(0, -b), fork = smoothstep(1700, 1800, n) * smoothstep(2340, 2240, n);
@@ -71,7 +71,7 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
   void spec; const all = DUNES.map(([n, low, high, up, down]) => ({ n, low, high, up, down, x: way().at(n), skew: -aslant(way(), n), bow: 6 })); return (x, z) => {
     const n = -z, e = beyond(x, n), side = Math.abs(x);
     let h = 34 + 1.1 * N.at((n + 0.3 * x) / 78, x / 260) + 3 * N.fbm(x / 700, n / 700, 2) + 9 * smoothstep(330, 60, n) * smoothstep(-420, -60, n) - 6 * smoothstep(4560, 4960, n); // one starts from a rise, and sees all of it
-    if (side < 520) { const fade = smoothstep(520, 300, side); for (const d of all) { if (Math.abs(n - d.n) > 420) continue; const o = x - d.x, t = n - d.n - d.skew * o - d.bow * (o / 100) ** 2 - 5 * N.at(x / 62, d.n); if (t > -d.up && t < d.down) h += fade * across(t, d.up, d.down) * lerp(d.low, d.high, smoothstep(14, 52, Math.abs(o) + 5 * M.at(x / 40, d.n))) * (1 + 0.18 * M.at(x / 55, d.n + 9)); } }
+    if (side < 520) { const fade = smoothstep(520, 300, side); for (const d of all) { if (Math.abs(n - d.n) > 420) continue; const o = x - d.x, t = n - d.n - d.skew * o - d.bow * (o / 100) ** 2 - 5 * N.at(x / 62, d.n); if (t > -d.up && t < d.down) h += fade * across(t, d.up, d.down) * lerp(d.low, d.high, smoothstep(14, 52, Math.abs(x - way().at(n)) + 5 * M.at(x / 40, d.n))) * (1 + 0.18 * M.at(x / 55, d.n + 9)); } }
     // the great dunes inside the bends: a long back, and a crest that has moved over to the side away from the wind
     for (const [ax, an, long, wide, tall] of HEADS) { const u = (n - an) / long, v = (x - ax) / wide; if (u * u + v * v < 1.9) { const q = Math.sqrt(u * u + v * v) + 0.10 * M.at(x / 31, n / 31), lee = v * (ax < way().at(an) ? 1 : -1) - 0.12 + 0.45 * u * u, k = smoothstep(1.22, 0.06, q); h += tall * k * (lee > 0 ? 1 - 0.5 * smoothstep(0, 0.6, lee) : 1); } }
     // the long dune one drives along on
@@ -105,7 +105,7 @@ const tufts = (x: number, z: number): number => { const n = -z; return saturate(
 /** The rough side of a fork: from drift to drift, over one hump after the other */
 const short = (i: 0 | 1) => (road: RoadData) => {
   const lane = paced(through(road, way().s(PARTED[i][0]) + RUN_UP, way().s(PARTED[i][1]) + RUN_UP, SLALOM[i]!, 1, 62, 200)), up = new Float32Array(lane.count);
-  for (let q = 0; q < lane.count; q++) up[q] = 0.2 * smoothstep(70, 110, q) * smoothstep(60, 100, lane.count - q) * (0.5 - 0.5 * dcos(q * 6.2832 / 26)) * (0.75 + 0.5 * edge.at(q / 37, 2.2 + i)); return { ...lane, up };
+  for (let q = 0; q < lane.count; q++) up[q] = [0.13, 0.2][i]! * smoothstep(70, 110, q) * smoothstep(60, 100, lane.count - q) * (0.5 - 0.5 * dcos(q * 6.2832 / 26)) * (0.75 + 0.5 * edge.at(q / 37, 2.2 + i)); return { ...lane, up };
 };
 
 const ROCKS = [one('boulder_granite_01', 1.0, 1.25, 0.25), one('boulder_granite_02', 0.7, 0.78, 0.16)];
@@ -114,7 +114,9 @@ const BUSH = [sp('thorn_scrub_01', 1, 0.6, 1.2, 0, 0.69, 0.04), sp('terra_grass_
 /** What lies out in the open is put down on purpose, and out there it is solid: elsewhere things are only so within 25 metres of the road */
 function dress(k: Kit, when: 'first' | 'last'): void {
   if (when === 'last') return; const { rng } = k, { free, stand, put, heap, lies, rock, posts } = setter(k);
-  for (const [x, n, many, spread] of STONES) heap(ROCKS, x, n, many, spread);
+  // nothing solid hides behind a crest: whoever comes sees it seventy metres before
+  const seen = (x: number, n: number, side: number) => { const g = k.ground, eye = g.height(x + side, -n + 70) + 1.25, top = g.height(x, -n) + 1; for (let q = 1; q < 68; q++) if (g.height(x + side * (1 - q / 70), -n + 70 - q) > eye + (top - 0.35 - eye) * q / 70) return false; return true; };
+  for (const [x, n, many, spread] of STONES) if ([-18, 0, 18].every(side => seen(x, n, side))) heap(ROCKS, x, n, many, spread);
   for (const [x, n, r] of GRASS) for (let t = 0; t < r * 5; t++) { const a = rng.range(0, 6.2832), q = r * Math.sqrt(rng.next()), X = x + dcos(a) * q, N = n - dsin(a) * q; if (tufts(X, -N) > 0.5 && free(X, N, 0)) stand(rng.weighted(BUSH, s => s.weight), X, N, rng.range(0.7, 1.25), false); }
   for (const [a, b] of ISLES) for (const [n, size, i] of [[-100, 0.9, 2], [-28, 1.35, 1], [28, 1.1, 0], [98, 0.95, 2]] as const) rock(KOPJES[i]!, a + rng.range(-4, 4), b + n, size, 0.9); // bare rock on the back of the hill in the fork
   lies('lorry', ...LORRY, 2.6, 1.15, 1.9); posts(100); for (const [x, n, high, yaw] of CRAGS) { put('crag', x, n, yaw, { n: high }); k.out.circle(x, -n, high * 0.2, 400, Hit.Rock); }

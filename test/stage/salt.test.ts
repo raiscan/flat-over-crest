@@ -18,9 +18,10 @@ test('nowhere more than ten seconds with nothing to do or to look at', () => {
 test('no help slows somebody who only corrects to and fro on the way straight on', () => {
   const times = (['light', 'medium', 'strong', 'extra'] as const).map(level => {
     const v = createVehicle(stage, ground), c = v.state, seen: number[] = []; v.setAids(LEVELS[level]); v.place(0); let steer = 0, t = 0; // late, and only left, right or nothing
-    while (c.s < road.length && t < 260) { const i = Math.max(0, Math.round(c.s - road.s0)), j = Math.min(road.count - 1, i + Math.round(Math.max(9, c.speed * 0.95))), [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), want = Math.atan2(-(road.x[j]! - c.pos[0]), -(road.z[j]! - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.37;
+    let from = 0; while (c.s < 4100 && t < 260) { if (c.s < 2900) from = t; // the long straight in the middle
+       const i = Math.max(0, Math.round(c.s - road.s0)), j = Math.min(road.count - 1, i + Math.round(Math.max(9, c.speed * 0.95))), [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), want = Math.atan2(-(road.x[j]! - c.pos[0]), -(road.z[j]! - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.37;
       seen.push(err > 0.06 ? -1 : err < -0.06 ? 1 : 0); steer = smoothSteering(steer, seen[Math.max(0, seen.length - 25)]!, c.speed, 1 / 120); v.step(1 / 120, { steer, throttle: 1, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); t += 1 / 120; }
-    return t; }); console.log('to and fro: ' + times.map(t => t.toFixed(1)).join(', ') + ' s'); expect(Math.max(...times)).toBeLessThan(times[0]! * 1.08);
+    return t - from; }); console.log('to and fro: ' + times.map(t => t.toFixed(1)).join(', ') + ' s'); expect(Math.max(...times)).toBeLessThan(times[0]! * 1.08);
 });
 test('where the huge van comes past there is room for it beside somebody who keeps to the track', () => {
   const p = stage.props.find(p => p.type === 'passer')!, side = Math.sign(p.d); expect(p).toBeDefined(); const { circles } = stage.colliders; let steepest = 0;

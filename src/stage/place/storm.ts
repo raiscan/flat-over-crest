@@ -14,7 +14,7 @@ import { across, aslant, bent, country, drift, one, setter, trail } from './open
  * Tense, but fair: every 45 metres stands a post with a lamp, on the outside of the bends, and from each one sees the next. Nothing but the thin posts stands nearer to the track than twelve metres, the valley
  * leads everybody back, and now and then the air thins and lets one breathe. Orange lamps lead along the rough side of the fork.
  */
-const LONG = 5129, BAND = 62;
+const LONG = 5129, BAND = 100;
 /** the track: x, n, radius. Never a hairpin, but the next bend is always near */
 const POINTS: readonly (readonly [x: number, n: number, radius: number])[] = [[0, 0, 0], [0, 270, 150], [106, 520, 150], [-72, 790, 145], [96, 1060, 150], [56, 1330, 200], [-108, 1570, 140], [42, 1840, 140], [-22, 2070, 180], [122, 2340, 170], [-26, 2630, 160], [-102, 2860, 150], [92, 3110, 145], [-64, 3380, 145], [72, 3640, 150], [112, 3860, 190], [-72, 4120, 150], [44, 4390, 170], [0, 4760, 0]];
 const way = trail(POINTS, LONG);

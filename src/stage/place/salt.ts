@@ -1,10 +1,13 @@
-import { Hit, Surface, type StageSpec } from '../../contracts.ts';
-import { saturate, smoothstep } from '../../shared/mathx.ts';
+import { Hit, Surface, type RoadData, type StageSpec } from '../../contracts.ts';
+import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import { Noise2 } from '../../shared/noise.ts';
+import { paced, through } from '../circuit.ts';
+import { dcos } from '../dmath.ts';
 import { sp } from '../kinds.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
-import { across, country, drift, field, one, setter, trail } from './open.ts';
+import { RUN_UP } from '../route.ts';
+import { across, aslant, country, drift, field, one, setter, trail } from './open.ts';
 import { KOPJES } from './safari.ts';
 
 /**
@@ -12,15 +15,20 @@ import { KOPJES } from './safari.ts';
  * It begins on the shore at which the dunes end, and it ends before a wall of sand. Nowhere more than ten seconds with nothing to do or to look at: poles, ridges, brine, a ship, a mirror, islands.
  * Everything but the track is written down as metres beside the track, so that it stays where it belongs when a bend is moved.
  */
-const LONG = 7112, BAND = 160;
-const way = trail([[0, -3500, 0], [70, -2700, 900], [-150, -1900, 900], [130, -900, 1100], [-70, 750, 1200], [150, 1550, 900], [-90, 2320, 900], [50, 2960, 900], [0, 3500, 0]], LONG);
+const LONG = 7251, BAND = 160;
+/** long sweeping bends that one takes flat out and never lets go of; in the middle a straight, for the van and the mirror */
+const way = trail([[0, -3500, 0], [120, -2960, 540], [-150, -2340, 520], [130, -1720, 520], [-110, -1120, 560], [-40, 100, 1400], [-90, 700, 560], [190, 1190, 480], [190, 1640, 480], [-80, 2130, 520], [140, 2720, 520], [0, 3200, 560], [0, 3500, 0]], LONG);
+/** the short way: straight on through a field of ridges, where the lake has torn and pushed itself up; the track goes round it. Where they part and meet */
+const PARTED = [590, 2220] as const, straight = (n: number): number => lerp(way().at(PARTED[0]), way().at(PARTED[1]), (n - PARTED[0]) / (PARTED[1] - PARTED[0]));
+/** 1 on the short way and for so many metres beside it */
+const onShort = (x: number, n: number, wide: number): number => (n > PARTED[0] && n < PARTED[1] ? smoothstep(wide * 1.3, wide, Math.abs(x - straight(n))) : 0);
 /** metres to the right of the track */
 const beside = (x: number, n: number) => x - way().at(n);
 
 /** ridges where plates of salt have pushed against each other, right across: n, how high, how far they lean */
-const RIDGES: [n: number, high: number, skew: number][] = [[-1560, 0.5, -0.26], [-1490, 0.4, -0.3], [-1400, 0.55, -0.2], [1165, 0.55, -0.26], [1262, 0.5, -0.2], [1900, 0.35, 0.28]];
+const RIDGES: [n: number, high: number, skew: number][] = [[-2650, 0.5, 0.1], [-2030, 0.5, -0.1], [-1420, 0.55, 0.12], [-1350, 0.4, 0.2], [1890, 0.55, -0.12], [1960, 0.4, -0.2], [2425, 0.5, 0.1]];
 /** ridges high enough that the track itself flies over them, and the edge of the shore: n, how hard */
-const JUMPS: [n: number, size: number][] = [[-3322, 1.3], [-1560, 1.2], [1165, 1.3], [2905, 1.2]];
+const JUMPS: [n: number, size: number][] = [[-3322, 1.3], [-2030, 1.2], [-1420, 1.2], [1890, 1.3], [2960, 1.2]];
 /** brine, a hand deep, with the sky in it: metres beside the track, n, half its length, half its width */
 const BRINE: [off: number, n: number, long: number, wide: number][] = [[-62, -1130, 105, 38], [58, -930, 120, 40], [-46, -735, 60, 24], [-50, 2200, 90, 32], [66, 2400, 120, 44], [-70, 2590, 90, 40]];
 /** where the crust has broken, brown and soft underneath: a car ploughs in it */
@@ -28,13 +36,18 @@ const BROKEN: [off: number, n: number, long: number, wide: number][] = [[34, -56
 /** stones that somebody has carried out here, or the ice: seen from far away */
 const STONES: [off: number, n: number, many: number, spread: number][] = [[-24, -2050, 4, 6], [40, -1720, 5, 8], [16, -640, 4, 6], [-26, -240, 5, 8], [24, 1080, 4, 6], [-22, 1420, 5, 8], [22, 2140, 4, 6], [-20, 2480, 4, 6], [-34, 690, 5, 7], [26, 3110, 5, 8]];
 /** islands of rock: metres beside the track, n, radius, how high */
-const ISLES: [off: number, n: number, r: number, high: number][] = [[118, -2230, 46, 7], [-54, 1905, 38, 6], [58, 1960, 34, 5], [-150, 480, 52, 9], [128, 3020, 40, 5]];
+const ISLES: [off: number, n: number, r: number, high: number][] = [[118, -2230, 46, 7], [-60, -2760, 34, 5], [-138, 1200, 50, 9], [-120, 1520, 44, 8], [72, 1410, 40, 6], [-56, 2290, 36, 6], [60, 2345, 32, 5], [-150, 480, 52, 9], [128, 3020, 40, 5]];
 const SHIP = [44, 70, 0.7] as const;
 /** a sheet of water as thin as paper: here one drives through the sky */
 const MIRROR = [230, 960] as const;
 const POLES = { from: -2960, to: -1700, every: 42 };
 
 const edge = new Noise2(0x3a17), LEVEL = 20;
+/** the short way for the wheels: nearly straight, and a hump at every ridge */
+function short(road: RoadData) {
+  const lane = paced(through(road, way().s(PARTED[0]) + RUN_UP, way().s(PARTED[1]) + RUN_UP, [], 1, 110, 480)), up = new Float32Array(lane.count);
+  for (let q = 0; q < lane.count; q++) up[q] = 0.5 * smoothstep(110, 170, q) * smoothstep(100, 160, lane.count - q) * (0.5 - 0.5 * dcos(q * 6.2832 / 47)) * (0.7 + 0.6 * edge.at(q / 61, 5.5)); return { ...lane, up };
+}
 const shoreAt = (x: number) => -3290 + 26 * edge.at(x / 120, 4.4), farShore = (x: number) => 3080 + 40 * edge.at(x / 150, 8.1);
 const brine = (x: number, z: number) => drift(BRINE, edge, beside(x, -z), z);
 
@@ -46,7 +59,8 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     const s = shoreAt(x) - n; if (s > -30) h += 2.6 * smoothstep(-16, 12, s) + smoothstep(10, 160, s) * (3 + dunes(x, n, 7) * smoothstep(20, 90, side) + 6 * smoothstep(70, 200, side));
     // and where the lake ends the sand creeps out onto it
     const f = n - farShore(x); if (f > -260) h += 0.7 * smoothstep(-260, 0, f) * saturate(0.5 + 1.4 * M.at(x / 46, n / 30)) + smoothstep(0, 260, f) * (1.5 + dunes(x, n, 6) * smoothstep(14, 80, side) + 5 * smoothstep(60, 220, side));
-    for (const [at, high, skew] of RIDGES) { const t = n - at - skew * d - 7 * N.at(x / 45, at); if (t > -17 && t < 15) h += high * across(t, 17, 15) * (0.75 + 0.5 * M.at(x / 21, at)); }
+    for (const [at, high, skew] of RIDGES) { const t = n - at - (skew - aslant(way(), at)) * d - 7 * N.at(x / 45, at); if (t > -17 && t < 15) h += high * across(t, 17, 15) * (0.75 + 0.5 * M.at(x / 21, at)); }
+    { const field = onShort(x, n, 70) * smoothstep(4, 14, Math.abs(x - straight(n))); if (field > 0) h += field * 0.42 * across(((n + 0.24 * x + 9 * N.at(x / 38, n / 60)) % 47 + 47) % 47 - 27, 17, 13) * saturate(0.75 + 0.8 * M.at(x / 24, n / 47)); } // plates pushed up over one another, one row behind the other
     for (const [off, at, r, high] of ISLES) { const q = Math.sqrt((d - off) ** 2 + (n - at) ** 2) / r + 0.16 * M.at(x / 17, n / 17); if (q < 1.3) h += high * smoothstep(1.25, 0.1, q); }
     // all round, days away: the shore of the lake, blue hills
     const far = Math.sqrt(x * x + (n * 0.62) ** 2); if (far > 2300) h += smoothstep(2300, 2800, far) * (5 + dunes(x, n, 16)) + smoothstep(3800, 7000, far) * (150 + 260 * saturate(0.45 + N.fbm(x / 2100 + 7, n / 2100, 3)));
@@ -54,7 +68,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
   };
 }
 /** soft: broken crust, sand at both ends, and everything beyond the band, so that one feels where it ends */
-const soft = (x: number, z: number): number => { const n = -z, d = beside(x, n); return Math.max(drift(BROKEN, edge, d, z), smoothstep(150, 172, Math.abs(d) + 9 * edge.at(x / 14, n / 14)) * (n > -3250 && n < 3000 ? 1 : 0.4)) * (1 - smoothstep(0.1, 0.5, brine(x, z))); };
+const soft = (x: number, z: number): number => { const n = -z, d = beside(x, n); return Math.max(drift(BROKEN, edge, d, z), smoothstep(150, 172, Math.abs(d) + 9 * edge.at(x / 14, n / 14)) * (n > -3250 && n < 3000 ? 1 : 0.4) * (1 - onShort(x, n, 80)), 0.85 * onShort(x, n, 60) * smoothstep(0.30, 0.55, edge.at(x / 19 + 7, n / 30))) * (1 - smoothstep(0.1, 0.5, brine(x, z))); };
 const GRASS: [off: number, n: number, r: number][] = [[-40, -3420, 26], [48, -3350, 24], [-80, -3310, 30], [90, -3420, 30], [-60, 3240, 28], [54, 3330, 26]];
 const tufts = (x: number, z: number): number => field(GRASS, beside(x, -z), -z, 0.3 * edge.at(x / 11, z / 11)) * smoothstep(-0.1, 0.35, edge.at(x / 3.6 + 50, z / 3.6));
 /** how wet it is, 0..1: over 0.75 water stands (carve.ts, SHORE) */
@@ -82,6 +96,6 @@ export const salt: Later = {
   looks: ['salt_noon'], names: [['Big'], ['Nothing']], gap: ' ',
   sheer: 'exact', land, wood: () => 0,
   drawn: { route: () => way().route, half: () => 3.6, crests: () => [], splits: () => [1, 2, 3].map(q => Math.round(LONG * q / 4)), names: () => [[0, 'The Big Nothing']], track: () => false, park: () => false },
-  open: { plan: { earth: Surface.Dirt }, firm: Surface.Dirt, wide: () => [BAND, BAND], soft, tufts, wet, jumps: () => JUMPS.map(([n, size]) => [way().s(n), size]) },
+  open: { plan: { earth: Surface.Dirt }, forks: () => [{ from: way().s(PARTED[0]), to: way().s(PARTED[1]), half: 3.4, lane: short }], firm: Surface.Dirt, wide: () => [BAND, BAND], soft, tufts, wet, jumps: () => JUMPS.map(([n, size]) => [way().s(n), size]) },
   dress,
 };
