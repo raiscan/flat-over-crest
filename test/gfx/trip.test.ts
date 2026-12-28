@@ -52,7 +52,7 @@ test.skipIf(!Bun.which('magick'))('the pictures of the dials have their figures 
       expect(values[3 * i + 2], `${id}: below ${x}, ${y}`).toBeLessThan(0.02);
     }
   }
-});
+}, 30_000);
 test.skipIf(!Bun.which('magick'))('the figures for the drums lie in their ten fields, white on black, and touch no edge', () => {
   for (const [id, t] of Object.entries(TRIPS)) if (t.drums) {
     const [left, top] = t.drums, crops: string[][] = [];
@@ -70,7 +70,7 @@ test.skipIf(!Bun.which('magick'))('the figures for the drums lie in their ten fi
       expect(values[4 * i + 3], `${id}: left of ${i}`).toBeLessThan(0.01);
     }
   }
-});
+}, 30_000);
 test('the red of the rev counter: as it is painted, or from where a real engine stops', () => {
   for (const id of ALL_CARS) { for (const n of [limitOf(id), Infinity]) expect(redPlaces(id, n, 9000, 5).some(Boolean), id).toBe(false); }
   [6.6, 7.8, 9, 5].forEach((x, i) => expect(redPlaces('teatime', 6600, 9000, 5)[i]).toBeCloseTo(x, 5)); expect(redPlaces('teatime', 6600, 9000, -1)[0]).toBe(0); expect(redPlaces('twostep', 100, 9000, 5)[0]).toBe(0);

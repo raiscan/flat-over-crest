@@ -6,7 +6,7 @@ const MATCH = 0, REP = 192, REP0 = 204, REP1 = 216, REP2 = 228, LONG = 240, SLOT
 
 /** how many bytes come out, and where the packed ones end (after the closing 0) */
 export function sizesOf(b: Uint8Array): { size: number; end: number } {
-  let size = 0, i = 0; while (b[i]) { const c = b[i], n = (b[i + 1] << 8 | b[i + 2]) + 1; if (c < 3) { size += n; i += 3 + n; } else if (c < 128 || i > b.length) throw new Error('not LZMA2'); else { size += ((c & 31) << 16) + n; i += (c < 192 ? 5 : 6) + (b[i + 3] << 8 | b[i + 4]) + 1; } } return { size, end: i + 1 };
+  let size = 0, i = 0; while (b[i]) { const c = b[i], n = (b[i + 1] << 8 | b[i + 2]) + 1; if (c < 3) { size += n; i += 3 + n; } else if (c < 128) throw new Error('not LZMA2'); else { size += ((c & 31) << 16) + n; i += (c < 192 ? 5 : 6) + (b[i + 3] << 8 | b[i + 4]) + 1; } } if (b[i] !== 0) throw new Error('not LZMA2'); return { size, end: i + 1 };
 }
 export function unlzma(b: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(sizesOf(b).size), p = new Uint16Array(LETTER + (768 << 4)), r = new Uint32Array(2); let at = 0, o = 0, state = 0, d0 = 0, d1 = 0, d2 = 0, d3 = 0, lc = 0, low = 0, places = 0;

@@ -21,16 +21,10 @@ progress('loaded test module');
 
 const sampleRate = 48000;
 const hz = 30;
-const fallbackRequests: string[] = [];
-const request = globalThis.fetch;
-Object.defineProperty(globalThis, 'fetch', {
-  value(input: RequestInfo | URL, init?: RequestInit) {
-    const fallback = /\/engine-([a-z]+)\.mp3$/.exec(String(input));
-    if (fallback) fallbackRequests.push(fallback[1]);
-    return request(input, init);
-  },
-});
-const fallbackCount = () => fallbackRequests.length;
+// An engine that is played from loops has a splitter, a live one has none.
+let fallbacks = 0; const looped = () => fallbacks;
+const splitter = BaseAudioContext.prototype.createChannelSplitter;
+BaseAudioContext.prototype.createChannelSplitter = function (sides) { fallbacks++; return splitter.call(this, sides); };
 
 Object.defineProperty(navigator, 'getGamepads', { value: () => [] });
 setFileBase('/assets/');
@@ -231,12 +225,8 @@ async function verifyEngines(exportDemo: boolean) {
   const fallback: Record<string, object> = {};
   for (const sampled of [false, true]) {
     for (const car of CARS) {
-      const requestStart = fallbackRequests.length;
-      const test = await renderEngine(car, sampled);
-      const requested = fallbackRequests.slice(requestStart);
-      if (sampled ? String(requested) !== car : requested.length) {
-        throw new Error(`Wrong fallback bank for ${car}: ${requested}`);
-      }
+      const before = fallbacks, test = await renderEngine(car, sampled);
+      if (sampled === (fallbacks === before)) throw new Error(`${car} took the wrong engine`);
       const result = { ...stats(test.buffer), ...test.time };
       if (sampled) fallback[car] = result;
       else native[car] = result;
@@ -380,11 +370,11 @@ async function verify() {
   const full = query.has('demo');
   const seconds = full ? 60 : 6;
   const native = await renderDrive(seconds);
-  if (fallbackCount() !== 0) throw new Error('Native render unexpectedly fell back to the sampled engine');
+  if (looped() !== 0) throw new Error('Native render unexpectedly fell back to the sampled engine');
   const nativeStats = stats(native.buffer);
   if (full) await upload('demo', native.buffer);
   const sampled = await renderDrive(6, true);
-  if (fallbackCount() !== 1) throw new Error('Fallback engine was not requested');
+  if (looped() !== 1) throw new Error('The engine made of loops was not used');
   const sampledStats = stats(sampled.buffer);
   if (full) {
     const instrument = await renderDrive(60, false, true);

@@ -7,6 +7,7 @@ import { kindsOf, treesOf } from '../../src/stage/species.ts';
 import { createGround } from '../../src/stage/index.ts';
 import { TileIndex } from '../../src/stage/tiles.ts';
 import { VOICE_CLIPS } from '../../src/stage/voice.ts';
+import { grown } from '../../tools/fineness.ts';
 
 /** Each check returns a list of what is wrong, so that a failure says where. */
 export function checkRoad(plan: Pick<Plan, 'spec' | 'track'>): string[] {
@@ -75,7 +76,14 @@ export function checkThings(st: StageData): string[] {
   // the ground query must give what the tiles say, and the road must be where road.y says
   for (let i = 0; i < r.count; i += 7) { const h = g.height(r.x[i], r.z[i]), a = g.sample(r.x[i], r.z[i], hit); if (Math.abs(h - r.y[i]) > 0.22) bad.push(`road surface ${(h - r.y[i]).toFixed(2)} from its profile at ${i + r.s0}`); if (Math.abs(a.y - h) > 1e-4 || Math.abs(a.d) > 0.15 || (Math.abs(a.s - (i + r.s0)) + 0.35) % (st.spec.place === 'island' ? r.length : 1e9) /* a lap is there twice over at the line */ > 0.65) bad.push(`ground sample at ${i + r.s0}: d ${a.d} s ${a.s}`); }
   const l = st.terrain.levels[0], sea = seaside(st.spec)?.level ?? -1e9; /* over the sea the ground is the water, not its bed */ for (let q = 0; q < l.height.length; q += 9973) { const t = Math.floor(q / 4489), k = q % 4489, i = k % 67, j = Math.floor(k / 67); if (i < 1 || j < 1 || i > 64 || j > 64) continue; const h = g.height((l.ix[t] * 64 + i - 1) * 0.25, (l.iz[t] * 64 + j - 1) * 0.25); if (Math.abs(h - Math.max(sea, l.height[q])) > 1e-4) bad.push(`ground ${h} tile ${l.height[q]}`); }
-  if (st.cameras.length < 12 || st.cameras.length > Math.max(25, st.road.length / 100)) bad.push(`${st.cameras.length} cameras`); return bad.slice(0, 25);
+  if (st.cameras.length < 12 || st.cameras.length > Math.max(25, st.road.length / 100)) bad.push(`${st.cameras.length} cameras`); bad.push(...checkSizes(st)); return bad.slice(0, 25);
+}
+
+/** nothing beside the road stands larger than the build believes when it chooses how many points a picture gets (tools/fineness.ts): it would look soft from the seat */
+export function checkSizes(st: StageData): string[] {
+  const g = createGround(st), hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, known = grown(st.scatter.map(s => s.kind)), bad: string[] = [];
+  for (const { kind, count, data } of st.scatter) { const most = known.get(kind) ?? 1; let worst = most; for (let i = 0; i < count * 8; i += 8) if (data[i + 4] > worst + 1e-3 && Math.abs(g.sample(data[i], data[i + 2], hit).d) < 12) worst = data[i + 4]; if (worst > most) bad.push(`${kind} stands ${worst.toFixed(2)} times its size, the build believes ${most.toFixed(2)}`); }
+  return bad;
 }
 
 /** "don't cut" is no use where a wall, a barrier or a house runs along the inside of the bend: nobody could */
