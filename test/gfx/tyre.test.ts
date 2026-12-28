@@ -1,8 +1,11 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { CAR_SPEC, ALL_CARS } from '../../src/contracts.ts';
-import { outline } from '../../src/gfx/carmodel.ts';
+import { CarModel, outline } from '../../src/gfx/carmodel.ts';
 import { parseGLB } from '../../src/gfx/glb.ts';
+import { Device } from '../../src/gfx/gl.ts';
+import { frameOf } from '../../src/shared/bikes.ts';
+import { plugIn, unplug } from './fakecard.ts';
 
 /** a tyre 20 cm wide: `rings` = how far across and how far out, all the way round */
 const tyre = (rings: [number, number][]) => Float32Array.from(rings.flatMap(([x, r]) => Array.from({ length: 24 }, (_, i) => i * Math.PI / 12).flatMap(a => [x, r * Math.sin(a), r * Math.cos(a)])));
@@ -26,3 +29,16 @@ for (const id of ALL_CARS) if (id !== 'fishtank') for (const file of ['car', 'ca
     expect(tread / o.lean.length).toBeWithin(.15, .98);
   });
 }
+
+// Cricket and Ladybird wore gravel tyres whatever one chose: their back wheels are wider, and the picture knew one size only
+test('a car that is wider behind shows road and snow tyres like any other, each axle in its own size; tractors and motorbikes have shapes of their own', async () => {
+  const device = new Device(plugIn()); let wider = 0;
+  try {
+    for (const id of ALL_CARS) if (CAR_SPEC[id].rear || id === 'vesper') {
+      const model = await CarModel.load(device, id); await model.whole; expect(model.shaped, id).toBe(id === 'bull' || !!frameOf(id)); if (model.shaped) continue;
+      const { radius, tyre, rear } = CAR_SPEC[id], [r, h, back, wide] = model.tread; if (!rear) { expect([back, wide]).toEqual([r, h]); continue; }
+      wider++; [radius, tyre, ...rear].forEach((v, i) => expect(Math.abs(v - model.tread[i]!), `${id} ${i}`).toBeLessThan(.002));
+    }
+    expect(wider).toBe(2);
+  } finally { unplug(); }
+});
