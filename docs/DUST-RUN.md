@@ -1,6 +1,6 @@
 # Dust Run
 
-**This was the design; steps 1 to 3 are built** (see Steps): the event can be driven from beginning to end. What the owner has decided stands first; what is marked *proposed* counts as agreed.
+**This was the design; steps 1 to 5 are built** (see Steps): the event can be driven from beginning to end. What the owner has decided stands first; what is marked *proposed* counts as agreed.
 
 ## What it is for
 
@@ -131,6 +131,7 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
    *Built:* `src/stage/place/decor.ts` and `links.ts`, plain pieces that the shader paints. It weighs nothing but code.
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
+   *Built:* `src/shared/privateer/raid.ts`, see `docs/PRIVATEER.md`.
 6. **Bikes and trucks.** *Built.* Which truck comes with the class and what the others cost: `FIRST_TRUCK` and `TRUCK_PRICE` in `src/shared/prizes.ts`.
 
 ## What could go wrong
