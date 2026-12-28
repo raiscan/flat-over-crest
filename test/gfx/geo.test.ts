@@ -7,7 +7,7 @@ import { unlzma } from '../../src/shared/lzma.ts';
 import { LZMA, memory, unpack } from '../../src/shared/unpack.ts';
 import { toLetters } from '../../src/shared/letters.ts';
 import { lightModel } from '../../tools/lighter.ts';
-import { parseGLB, type Node } from '../../src/gfx/glb.ts';
+import { parseGLB, type Node, type Part } from '../../src/gfx/glb.ts';
 
 await MeshoptEncoder.ready;
 const reorder = (i: Uint32Array) => MeshoptEncoder.reorderMesh(i, true, true);
@@ -70,6 +70,43 @@ describe('packed models', () => {
       expect(plain.map(n => n.name)).toEqual(['lod0', 'lod1', 'lod2']);
       expect(models).toEqual([plain]);
     }
+  });
+  function encode(part: Partial<Part> & Pick<Part, 'position' | 'normal' | 'index'>) {
+    const node: Node = { name: 'test', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'test', color: null, uv: null, ...part }] };
+    const data = packNodes([node], undefined, 1, 11), size = new DataView(data.buffer).getUint32(0, true);
+    const head = JSON.parse(new TextDecoder().decode(data.subarray(4, 4 + size)));
+    return { head, out: unpackNodes(data)[0].parts[0] };
+  }
+  test('the first triangle and the next corners read from opposite ends, including a flat picture that extends past the edge', () => {
+    const position = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 3, 0, 1, 3, 0), uv = Float32Array.of(0, 0, 1, 0, 0, 1, 3, 3, 1, 3);
+    const color = Uint8Array.of(255, 1, 2, 3, 30, 0, 2, 3, 60, 0, 2, 3, 0, 255, 2, 3, 38, 252, 4, 8);
+    const { head, out } = encode({ position, uv, color, normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1), index: Uint32Array.of(0, 1, 2, 2, 1, 3, 2, 3, 4) });
+    expect(head.parts[0].uv[3]).toBe(1);
+    expect(out.position).toEqual(position); expect(out.uv).toEqual(uv); expect(out.color).toEqual(color);
+  });
+  test('three right angles count equally at the corner, though their triangles have different areas', () => {
+    const position = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 3);
+    const normal = Float32Array.of(1, 1, 1, 0, Math.atan(3), Math.atan(2), Math.atan(1.5), 0, Math.atan(.5), Math.atan(2 / 3), Math.atan(1 / 3), 0);
+    const { head, out } = encode({ position, normal, index: Uint32Array.of(0, 1, 2, 0, 2, 3, 0, 3, 1) });
+    expect(head.parts[0].g).toBe(2);
+    for (const x of out.normal.slice(0, 3)) expect(x).toBeCloseTo(1 / Math.sqrt(3), 2);
+  });
+  test('a direction can follow the ends of the edge even where the triangles face another way', () => {
+    const position = Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0), normal = Float32Array.of(1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0);
+    const { head, out } = encode({ position, normal, index: Uint32Array.of(0, 1, 2, 2, 1, 3) });
+    expect(head.parts[0].g).toBe(3);
+    expect(out.normal.slice(9)).toEqual(normal.slice(9)); expect(out.normal[6]).toBeCloseTo(1 / Math.sqrt(2), 2);
+  });
+  test('a turned rim keeps every step, including one dent', () => {
+    const position = [0, 0, 0], index: number[] = [], normal = [1, 0, 0];
+    for (let v = 1; v <= 48; v++) {
+      const a = v * Math.PI / 24;
+      position.push(0, Math.round(1000 * Math.cos(a)) + Number(v === 17), Math.round(1000 * Math.sin(a)) || 0);
+      normal.push(1, 0, 0); index.push(0, v, v === 48 ? 1 : v + 1);
+    }
+    const { head, out } = encode({ position: Float32Array.from(position), normal: Float32Array.from(normal), index: Uint32Array.from(index) });
+    expect(head.turns).toBeGreaterThan(0);
+    expect(out.position).toEqual(Float32Array.from(position)); expect(out.index).toEqual(Uint32Array.from(index));
   });
   test('fewer shades: black, white and what lies between stay as the eye sees them, the dark ones too, and exact ones stay exact', () => {
     const color = Uint8Array.from({ length: 3 * 4 }, (_, i) => [0, 255, 1, 20, 128, 254, 22, 0, 255, 77, 200, 255][i]), n: Node = { name: 'n', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'a', position: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1), uv: null, color, index: Uint32Array.of(0, 1, 2) }] };

@@ -55,8 +55,12 @@ const packOf = (f: string) => f.startsWith('onesies/') ? wardrobe(f) : f.startsW
 const packs: Record<string, Record<string, string | Uint8Array>> = {}, where: Record<string, string> = {}; let before = 0;
 const smaller = (f: string): string[] => f.startsWith('car/') && f.endsWith('/car.glb') && !REDRAWN.test(f) ? [1, 2].map(k => f.replace('.glb', `_lod${k}.glb`)).filter(l => all.includes(l)) : [], out: Record<string, Record<string, [string, number]>> = {}; // the second: which models come out of another one, by pack
 const shapes = new Map<string, Uint8Array>(), told = new Set(all.flatMap(smaller)); await several(all.filter(f => f.endsWith('.glb') && !told.has(f)).map(f => async () => { const raws = [f, ...smaller(f)].map(l => readFileSync(join(A, l))); before += raws.reduce((a, b) => a + b.length, 0); shapes.set(f, await lightModel(f, raws[0], raws.slice(1))); }));
-// A stage only brings the plants and rocks that stand there. Very small packs go together. At 175 kB the same groups stay separate after sharing corners.
-const woods = new Map<string, string>(); for (const [at, files] of Map.groupBy([...shapes.keys()].filter(f => /^(plants|rocks)\//.test(f)), places)) for (const f of files) woods.set(f, `plants/${at && files.reduce((a, f) => a + shapes.get(f)!.length, 0) >= 175e3 ? at : 'models'}.txt`);
+// A stage only brings the plants and rocks that stand there. Small groups travel together. Judge by the source files, so a change in compression cannot move trees between packs.
+const woods = new Map<string, string>();
+for (const [at, files] of Map.groupBy([...shapes.keys()].filter(f => /^(plants|rocks)\//.test(f)), places)) {
+  const own = at && files.reduce((a, f) => a + statSync(join(A, f)).size, 0) >= 1.33e6;
+  for (const f of files) woods.set(f, `plants/${own ? at : 'models'}.txt`);
+}
 for (const f of [...shapes.keys()].sort()) { const pack = where[f] = woods.get(f) ?? packOf(f); (packs[pack] ??= {})[f] = shapes.get(f)!; smaller(f).forEach((l, i) => { where[l] = pack; (out[pack] ??= {})[l] = [f, i + 1]; }); }
 // Things that are wanted together travel together. Keep the same grouping as the game grows:
 // a change to one car must not make the player fetch every other car again.

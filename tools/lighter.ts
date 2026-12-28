@@ -18,7 +18,7 @@ import type { Cell, Fold } from '../src/shared/files.ts';
 import { ROOT } from './bundle.ts';
 import { budget, choose } from './levels.ts';
 
-const STORE = join(ROOT, 'cache/build'), hash = (...files: string[]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); return h.digest('hex'); }, RECIPE = hash('tools/lighter.ts', 'src/gfx/geo.ts'), SMALLER = hash('tools/levels.ts', 'src/gfx/levels.ts');
+const STORE = join(ROOT, 'cache/build'), hash = (...files: string[]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(join(ROOT, f), 'utf8').replaceAll('\r', '')); return h.digest('hex'); }, RECIPE = hash('tools/lighter.ts', 'src/gfx/geo.ts', 'src/gfx/turns.ts'), SMALLER = hash('tools/levels.ts', 'src/gfx/levels.ts');
 /** the same work is only done once: what `make` gave for these words and bytes, as long as the recipes stay the same; nothing = nothing gained */
 export async function once(words: unknown, from: Uint8Array[], make: () => Promise<Uint8Array> | Uint8Array): Promise<Uint8Array> {
   const h = createHash('sha256').update(JSON.stringify([RECIPE, words])); for (const b of from) h.update(b); const file = join(STORE, h.digest('hex').slice(0, 32)); if (existsSync(file)) return readFileSync(file);
