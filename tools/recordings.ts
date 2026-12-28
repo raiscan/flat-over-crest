@@ -1,3 +1,4 @@
+import { DELAY, packets } from '../src/audio/packets.ts';
 import type { VoiceSheet } from '../src/audio/voice.ts';
 import type { Recording } from '../src/shared/book.ts';
 import { once } from './lighter.ts';
@@ -68,7 +69,7 @@ async function different(sheet: VoiceSheet, names: string[], raw: Buffer[]) {
     const p = Bun.spawnSync(['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-', '-f', 's16le', '-'], { stdin: input, maxBuffer: length * 2 + 4096 });
     if (p.exitCode || p.stdout.length !== length * 2) throw new Error('could not check co-driver recordings: ' + p.stderr.toString().slice(0, 240));
     const samples = new Int16Array(p.stdout.buffer, p.stdout.byteOffset, length), first = new Map<string, Int16Array>(), own: string[] = [];
-    let start = 1105;
+    let start = DELAY;
     names.forEach((name, i) => {
       if (Math.abs(samples[start + 1600]) < 6000) throw new Error('missing tick in ' + name);
       for (const [key, [at, seconds]] of Object.entries(sheet[name])) {
@@ -84,7 +85,8 @@ async function different(sheet: VoiceSheet, names: string[], raw: Buffer[]) {
 }
 
 interface Cut { file: string; start: number; end: number; frames: number; offset: number }
-export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, group: (name: string) => string) {
+/** `alone`: the player decodes every stretch by itself, so a shared call may not leave its ending to the next one. */
+export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, group: (name: string) => string, alone = false) {
   const names = Object.keys(sheet).filter(n => /^voice-[a-z]+-\d+$/.test(n)).sort();
   // Start with the longest bank. All its calls can stay in one continuous run when played.
   if (sheet['voice-random']) names.unshift('voice-random');
@@ -129,11 +131,53 @@ export async function calls(sheet: VoiceSheet, read: (name: string) => Buffer, g
         const end = used.length === 1 ? join : to, { data, overlap } = cut(from, end, join);
         c = write(used.every(b => group(b) === file) ? file : 'shared.mp3', data, end - from, at - from * FRAME);
         cuts.set(id, c);
-        if (overlap) c = { ...c, end: c.end - overlap, frames: join - from };
+        if (overlap && !alone) c = { ...c, end: c.end - overlap, frames: join - from };
       }
       for (; i < j; i++) { const [word, [start, length]] = list[i]; bank[word] = [Number((time + c.offset + start - at).toFixed(4)), length]; }
       add(c);
     }
   }
   return { sheet: { ...sheet, ...times }, tracks, files: Object.fromEntries([...files].map(([file, r]) => [file, Buffer.concat(r.parts)])) };
+}
+
+/** Speech goes through an amplifier that passes 300 to 3400 Hz. What little is left above 3.8 kHz would only
+ * take bits from the words. At 24 kbit/s a speech recogniser understands as much as in the studio's 32:
+ * 8 numbers and directions wrong out of 1664 against 7. At 16 kbit/s it was 17. */
+export const RADIO_RATE = 24;
+export function hasLame(): boolean {
+  return !!Bun.which('ffmpeg') && /\blibmp3lame\b/.test(Bun.spawnSync(['ffmpeg', '-v', 'error', '-encoders']).stdout.toString());
+}
+
+/** Every frame has the same size and stands on its own, or no stretch could be taken out. */
+export function encodeRadio(mp3: Uint8Array, rate: number) {
+  const command = ['ffmpeg', '-v', 'error', '-threads', '1', '-filter_threads', '1', '-f', 'mp3', '-i', '-',
+    '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libmp3lame', '-ar', '16000',
+    '-ac', '1', '-compression_level', '0', '-reservoir', '0', '-cutoff', '3800', '-b:a', rate + 'k', '-id3v2_version', '0', '-write_xing', '0', '-f', 'mp3', '-'];
+  return once(command, [mp3], () => {
+    const p = Bun.spawnSync(command, { stdin: mp3, maxBuffer: mp3.length * 2 });
+    if (p.exitCode || !p.stdout.length) throw Error('could not encode the radio: ' + p.stderr.toString().slice(0, 240));
+    return p.stdout;
+  });
+}
+
+/** Keep the cutting room's sorted order, tick and timing. There is just one run
+ * of MP3 frames now, including the common bank without its tags. The cuts count
+ * its frames. */
+export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, rate = RADIO_RATE) {
+  const common = read('voice-common');
+  if (!recording(common)) return null;
+  const bank = await calls(sheet, read, () => 'calls.mp3', true);
+  if (!bank) return null;
+  const source = bank.files['calls.mp3'], offsets = new Map<number, number>();
+  for (let i = 0; i < source.length; i += sizes[source[i + 2] >> 4]) offsets.set(i, offsets.size);
+  const count = offsets.size; offsets.set(source.length, count);
+  const cuts: Record<string, number[]> = { 'voice-common': [count, count + (common.length - 200) / SIZE] };
+  for (const [name, track] of Object.entries(bank.tracks)) {
+    if (track.length !== 1) throw Error('expected one radio track');
+    const [, ...pairs] = track[0];
+    cuts[name] = pairs.map(p => offsets.get(p)!);
+  }
+  const bytes = await encodeRadio(Buffer.concat([source, common.subarray(200)]), rate);
+  if (packets(bytes).size !== rate * 4.5) throw Error('wrong radio rate');
+  return { sheet: bank.sheet, cuts, bytes };
 }

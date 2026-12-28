@@ -30,6 +30,23 @@ What the numbers say:
 - A second visit fetches everything again when the host lets the browser keep nothing.
 - Making a stage (`src/stage`) takes 5 to 11 seconds of one processor core for its 900 squares of ground, spread over up to 8 helpers. Kept ready-made it would weigh about 50 MB a stage, so that is not the way.
 
+## With 74 MB off the page (28 December 2026)
+
+The page before (260.0 MB) and the lighter one (185.8 MB) by turns, so that both met the same busy computer. First visits, medians, Rory as co-driver.
+
+| line | page | runs | title | car | car in full | scenery | drive | MB until scenery | MB in all |
+|---|---|---|---|---|---|---|---|---|---|
+| 100 Mbit/s, 20 ms | before | 8 | 0.2 | 2.05 | 2.65 | 5.75 | 3.2 | 34.5 | 44.1 |
+| 100 Mbit/s, 20 ms | after | 8 | 0.2 | 2.3 | 2.3 | 5.2 | 3.05 | 26.9 | 35.15 |
+| 10 Mbit/s, 60 ms | before | 3 | 1.2 | 3.4 | 6.7 | 29.2 | 6.8 | 34.5 | 44.1 |
+| 10 Mbit/s, 60 ms | after | 3 | 1.3 | 3.6 | 4.6 | 23 | 6.1 | 26.9 | 35.1 |
+
+- A car's three shapes come out of one pack now, so it stands there complete at once and not in two steps. They are unpacked beside the car's table of materials, not after it, and the full shape is built after the first picture (`CarModel`).
+- With fewer megabytes on the line the plants of the first landscape were there so early that they unpacked and went to the graphics card while the car's shaders were still being put together. On a busy computer that cost the car about a second. Now they are fetched as before but wait until the car can be seen (`World.expect`). Later landscapes don't wait.
+- On a slow line it is still the megabytes, and there are fewer of them.
+- Whenever something else works on the graphics card, the car waits for its shaders and takes 3 to 6 seconds, whichever page it is. One run of each says nothing: measure by turns.
+- What everything weighs on the card at 1600x900: 2088 MB instead of 2256 at Glen Corrie, 1885 instead of 2105 on Tembo Plains, 1872 instead of 1932 in Norrfjäll, 1798 instead of 1844 at Carrick Head.
+
 ## A long lap
 
 The island has 5,300 squares of ground instead of 900 and takes 10 seconds from "Go!" to the start line on this computer (26 December 2026), the coast road 4.5. More than 8 helpers do not make it quicker, they only get in each other's way.
