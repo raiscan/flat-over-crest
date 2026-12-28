@@ -8,6 +8,7 @@ import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
 import { OtherCar } from './other';
+import { Radio } from './radio';
 import { SHED_SOUNDS } from './shed';
 import { inShed } from '../shared/shed';
 import { ShedSound } from './tricks';
@@ -106,7 +107,7 @@ export class RallyAudio {
   private readonly horn: Horn; private kettles?: Horn;
   private shed?: ShedSound;
   private passenger: CoDriverId = 'rory';
-  private readonly voiceGroups = new Set<GainNode>();
+  private readonly voiceGroups = new Set<GainNode>(); private radio?: Radio;
   private readonly common = new Map<string, Loop>();
   private readonly placeBeds = new Map<PlaceId, Loop>();
   /** the second sound of a place: bells, steam, surf */
@@ -551,7 +552,7 @@ export class RallyAudio {
     const pieces = this.library.voice.plan(clips);
     if (!pieces.length) return;
     this.hush();
-    const group = gain(this.ctx, this.buses.voice, 1);
+    const radio = CAR_SPEC[this.carId].radio ? this.radio ??= new Radio(this.ctx, this.buses.voice) : undefined, group = gain(this.ctx, radio?.band ?? this.buses.voice, 1);
     const start = Math.max(time + (urgent ? 0.045 : 0.018), this.voiceUntil);
     // the switch clicks once before and once after a whole message, never between its pieces
     const [on, off] = this.library.voice.plan(['switchon', 'switchoff']);
@@ -563,7 +564,7 @@ export class RallyAudio {
       next += pieces[i].seconds;
     }
     const [line] = this.library.voice.plan(['line']);
-    if (line) this.playVoice(line, group, start + 0.01, next + 0.02 - start);
+    if (radio) radio.noise(group, start, next + 0.02); else if (line) this.playVoice(line, group, start + 0.01, next + 0.02 - start);
     this.voiceUntil = next + Math.max(0.06, off?.seconds ?? 0);
     this.voiceGroup(group, off && this.playVoice(off, group, next + 0.01), time, this.voiceUntil, 0.63);
   }
