@@ -14,10 +14,13 @@ const SIDE = ['biscuit', 'flatpack', 'turnip', 'ladybird', 'cabbage', 'moonster'
 
 describe('the seat beside the driver', () => {
   test('only a seat that can be taken out is a part of its own, and no car has more parts than there is room for', async () => {
-    for (const id of ALL_CARS) { const nodes = await nodesOf(id); expect([id, !!get(nodes, 'seat_codriver')]).toEqual([id, (SIDE as readonly string[]).includes(id)]); expect(nodes.filter(n => n.parts.length).length).toBeLessThanOrEqual(57); }
+    for (const id of ALL_CARS) { const nodes = await nodesOf(id); expect([id, !!get(nodes, 'seat_codriver')]).toEqual([id, id === 'gale' || (SIDE as readonly string[]).includes(id)]); expect(nodes.filter(n => n.parts.length).length).toBeLessThanOrEqual(57); }
   });
   test('in the rallycross cars they sit beside each other', async () => {
     for (const id of SIDE) for (const level of LEVELS) { const nodes = await nodesOf(id, level), one = box(get(nodes, 'crew_driver')!, 'helmet').mid, two = box(get(nodes, 'crew_codriver')!, 'helmet').mid, seat = box(get(nodes, 'seat_codriver')!).mid; expect(two[0]!).toBeCloseTo(-one[0]!, 1); expect(two[1]!).toBeCloseTo(one[1]!, 1); expect(two[2]!).toBeCloseTo(one[2]!, 1); expect(seat[0]!).toBeCloseTo(two[0]!, 1); }
+  });
+  test('in the Gale the second one sits on the right, behind the shoulder of the first and under the same roof', async () => {
+    const nodes = await nodesOf('gale'), one = box(get(nodes, 'crew_driver')!, 'helmet'), two = box(get(nodes, 'crew_codriver')!, 'helmet'); expect(two.lo[0]!).toBeGreaterThan(one.hi[0]!); expect(two.mid[2]! - one.mid[2]!).toBeWithin(0.25, 0.6); expect(two.hi[1]!).toBeLessThan(one.hi[1]!);
   });
 });
 
