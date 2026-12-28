@@ -87,17 +87,17 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
   chateau: {
     name: 'The Château', country: 'Dust Run', line: 'Early morning, and thousands of people. Off we go!', cup: 'Dust Run',
     looks: { chateau_frost: ['Frosty morning', 'cloudsun'] },
-    surface: Surface.Gravel, above: 90, tyres: 'gravel', springs: -1, gears: -1, echo: [0.35, 0.06, 1200], woods: 0.4, bed: 'glen',
+    surface: Surface.Gravel, above: 90, tyres: 'gravel', springs: -1, gears: 1, echo: [0.35, 0.06, 1200], woods: 0.4, bed: 'glen',
   },
   pass: {
     name: 'The Pass', country: 'Dust Run', line: 'Up to the snow, and down the other side.', cup: 'Dust Run',
     looks: { pass_dusk: ['Last sun', 'lowsun'] },
-    surface: Surface.Tarmac, above: 1200, tyres: 'road', springs: 1, gears: -1, echo: [0.8, 0.22, 1700], woods: 0.3, bed: 'col',
+    surface: Surface.Tarmac, above: 1200, tyres: 'road', springs: 1, gears: 1, echo: [0.8, 0.22, 1700], woods: 0.3, bed: 'col',
   },
   ferry: {
     name: 'The Night Ferry', country: 'Dust Run', line: 'Down to the harbour. The ship is waiting!', cup: 'Dust Run',
     looks: { ferry_night: ['Night', 'night'] },
-    surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: -1, echo: [0.4, 0.16, 1500], woods: 0.2, bed: 'coast',
+    surface: Surface.Tarmac, above: 0, tyres: 'road', springs: 1, gears: 1, echo: [0.4, 0.16, 1500], woods: 0.2, bed: 'coast',
   },
   gorge: {
     name: 'The Gorge', country: 'Dust Run', line: 'Out of the ship, and into the red rock.', cup: 'Dust Run',
@@ -107,7 +107,7 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
   medina: {
     name: 'The Mud City', country: 'Dust Run', line: 'Narrow streets, and then the great square.', cup: 'Dust Run',
     looks: { medina_gold: ['Golden evening', 'lowsun'] },
-    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: 1, gears: -1, echo: [0.18, 0.18, 1700], woods: 0, bed: 'savanna',
+    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: -1, gears: -1, echo: [0.18, 0.18, 1700], woods: 0, bed: 'savanna',
   },
   dunes: {
     name: 'First Dunes', country: 'Dust Run', line: 'Follow the track, or find a better way.', cup: 'Dust Run',
@@ -117,7 +117,7 @@ export const FACTS: Record<LaterPlace, PlaceFacts> = {
   salt: {
     name: 'The Big Nothing', country: 'Dust Run', line: 'White, flat, and nobody there. Or is there?', cup: 'Dust Run',
     looks: { salt_noon: ['White noon', 'sun'] },
-    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: 1, gears: 1, echo: [1.4, 0.01, 800], woods: 0, bed: 'outback',
+    surface: Surface.Dirt, above: 380, tyres: 'gravel', springs: -1, gears: 1, echo: [1.4, 0.01, 800], woods: 0, bed: 'outback',
   },
   storm: {
     name: 'The Storm', country: 'Dust Run', line: 'You can hardly see. Follow the lamps!', cup: 'Dust Run',
