@@ -1,3 +1,4 @@
+import { TWIN } from '../../src/shared/dressed.ts';
 import { expect, test } from 'bun:test';
 import { crew, crewMaterials } from '../../art/range/crew.ts';
 import { Press } from '../../art/range/press.ts';
@@ -164,7 +165,7 @@ test('each outfit fits its share of the model at all three distances', () => {
   }
 });
 
-for (const id of SHED) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
+for (const id of SHED.filter(id => !(id in TWIN)) /* in a truck they sit as in any car */) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
   const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false, pillion: true };
   car.shed = [1, 0, 0, 0]; car.speed = 18; car.wheels[0].steer = car.wheels[1].steer = .19; car.handwheel = .8;
   let heads: string[] = [];

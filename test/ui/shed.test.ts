@@ -32,8 +32,8 @@ test('all at the end of the row, with keys instead of prices and no set-up to bu
     marks()[i]!.click(); expect(car()).toBe(SHED[i]!); expect(rows()).not.toContain('Buy this car'); expect(rows()).not.toContain('Set up the car');
     expect(rows().includes('Cheat')).toBe(i > 0);
   }
-  press('down', 'ok'); expect(shed.has('piggyback')).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
-  marks()[1]!.click(); press('back'); expect(car()).toBe('piggyback'); expect(shed.has('royal')).toBe(false); ui.dispose();
+  press('down', 'ok'); expect(shed.has(SHED.at(-1)!)).toBe(true); expect(rows()).toContain('Body'); expect(rows()).toContain('Start number');
+  marks()[1]!.click(); press('back'); expect(car()).toBe(SHED.at(-1)!); expect(shed.has('royal')).toBe(false); ui.dispose();
 });
 
 test('the whole shed stands in both rows, for rallies and for rallycross, and each remembers its machine', () => {
@@ -42,9 +42,9 @@ test('the whole shed stands in both rows, for rallies and for rallycross, and ea
   const rally = row(); for (const id of SHED) expect(rally).toContain(id); expect(rally).toContain('vesper'); expect(rally).not.toContain('biscuit');
   press('left'); expect(car()).toBe(SHED.at(-1)!); press('up', 'right', 'down'); expect(car()).toBe('biscuit');
   const cross = row(); for (const id of SHED) expect(cross).toContain(id); expect(cross).not.toContain('vesper');
-  press('left', 'left'); expect(settings().taken).toEqual({ rally: 'piggyback', cross: 'sidekick' });
+  press('left', 'left'); expect(settings().taken).toEqual({ rally: SHED.at(-1)!, cross: SHED.at(-2)! });
   const again = new Records(() => ({ getItem: (k: string) => k.endsWith('settings') ? JSON.stringify(settings()) : null, setItem() {} }) as unknown as Storage).settings();
-  expect(again.taken).toEqual({ rally: 'piggyback', cross: 'sidekick' }); ui.dispose();
+  expect(again.taken).toEqual({ rally: SHED.at(-1)!, cross: SHED.at(-2)! }); ui.dispose();
 });
 
 test('the garage comes up for the kind of race the machine was taken for, so a look at the other kind spoils neither', () => {
@@ -68,7 +68,7 @@ test('the unlocked board offers every co-driver and a silent pig, all through th
   const { root, ui, shed, press, settings, hello } = game();
   const row = () => root.querySelectorAll('.foc-row').find(r => r.style.display !== 'none' && r.querySelector('.k')?.textContent === 'Co-driver');
   ui.go('garage'); expect(row()).toBeUndefined();
-  root.querySelectorAll('.foc-mark').at(-1)!.click(); expect(row()).toBeUndefined();
+  root.querySelectorAll('.foc-mark').slice(-SHED.length)[SHED.indexOf('piggyback')]!.click(); expect(row()).toBeUndefined();
   press('down', 'ok', 'down'); expect(shed.has('piggyback')).toBe(true);
   for (const who of CO_DRIVERS) {
     expect(settings().coDriver).toBe(who); expect(row()!.querySelector('.txt')!.textContent).toBe(CO_DRIVER[who].name + ', ' + ONESIE[who].animal);
@@ -127,7 +127,7 @@ test('button or directions for all of them, also when sitting on a paint row', (
 test('the last tile takes them all, then up and down stay in their column', () => {
   const { ui, root, shed, press } = game(); ui.go('shed');
   const focus = () => root.querySelector('.shelf .is-focus')!, across = 3, lowest = (column: number) => SHED.findLast((_, i) => i % across === column)!;
-  press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('left'); expect(focus().dataset.car).toBe('piggyback');
+  press('left'); expect(focus().textContent).toContain('Cheat: all of them'); press('left'); expect(focus().dataset.car).toBe(SHED.at(-1)!);
   press('right', 'right'); expect(focus().dataset.car).toBe('runnerbean'); press('right', 'right', 'up'); expect(focus().textContent).toContain('Cheat: all of them');
   press('up'); expect(focus().dataset.car).toBe(lowest(2)); press('down', 'down'); expect(focus().dataset.car).toBe('potato');
   press('up', 'ok'); expect(SHED.every(id => shed.has(id))).toBe(true); expect(focus().dataset.car).toBe('royal');

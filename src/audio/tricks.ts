@@ -10,7 +10,7 @@ import { clamp, gain, panAt, steer } from './nodes';
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
 /** what the horn does as well; on a bike from the garage it is only a horn */
-const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly' };
+const button: Partial<Record<ShedCar | GarageBike, Trick>> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', longweekend: 'notch', fullenglish: 'sizzle', boilwash: 'spin', kettle: 'whistle', sidekick: 'push', piggyback: 'fly', dafter: 'steam', marketday: 'toss', greatgrandad: 'cap', centopiedi: 'wave', soupkitchen: 'dinner' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
 const loose: Record<ShedCar | GarageBike, Noise[]> = {
@@ -23,6 +23,7 @@ const loose: Record<ShedCar | GarageBike, Noise[]> = {
   kettle: ['whistle', 'fall', 'mount', 'chatter'],
   billycan: ['fall', 'mount', 'chatter'], conker: ['fall', 'mount', 'chatter'], mousetrap: ['fall', 'mount', 'chatter'], lighthouse: ['fall', 'mount', 'chatter'], elbows: ['fall', 'mount', 'chatter'], carryon: ['fall', 'mount', 'chatter'], organetto: ['fall', 'mount', 'chatter'], teaspoon: ['fall', 'mount', 'chatter'], toaster: ['fall', 'mount', 'chatter'], settee: ['fall', 'mount', 'chatter'], tembo: ['fall', 'mount', 'chatter'], tabby: ['fall', 'mount', 'chatter'], carousel: ['fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
+  dafter: ['steam', 'chatter'], marketday: ['toss', 'chatter'], greatgrandad: ['cap', 'chatter'], centopiedi: ['wave', 'chatter'], soupkitchen: ['dinner', 'chatter', 'cups'],
 };
 
 interface Bed { player: AudioBufferSourceNode; volume: GainNode }
@@ -142,7 +143,7 @@ export class ShedSound {
     // A run of sharp vertical jolts sets teeth, a pail or the commander's bowl going.
     if (steady && time >= this.rattle && !car.airTime && speed > 4 && Math.abs(car.vel[1] - this.vertical) > 24 * dt) {
       this.rattle = time + .62 + .04 * (this.takes.get('chatter') ?? 0);
-      this.play(this.id === 'runnerbean' ? 'bucket' : this.id === 'fishtank' ? 'slosh' : 'chatter', time, .5);
+      this.play(this.id === 'runnerbean' ? 'bucket' : this.id === 'fishtank' ? 'slosh' : this.id === 'soupkitchen' ? 'cups' : 'chatter', time, .5);
     }
     this.vertical = car.vel[1]; this.last = time;
     if (horn && !this.held) {
