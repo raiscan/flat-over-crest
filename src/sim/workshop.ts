@@ -27,7 +27,7 @@ export function kilowatts({ drive: d }: Tuning): number {
     const p = new Pressure(); for (let rpm = 1000; rpm <= d.limit; rpm += 50) most = Math.max(most,pull(d,rpm,p)*rpm*Math.PI/30000);
     return most;
   }
-  for (let rpm = 1000; rpm <= d.limit; rpm += 100) { const i = Math.floor(rpm/d.step); most = Math.max(most,lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],rpm/d.step-i)*rpm*Math.PI/30000); }
+  for (let rpm = 1000; rpm <= d.limit; rpm += 100) { const at = rpm/((d as Drive).step ?? 1000), i = Math.floor(at); most = Math.max(most,lerp(d.torque[i],d.torque[i+1] ?? d.torque[i],at-i)*rpm*Math.PI/30000); }
   return most;
 }
 

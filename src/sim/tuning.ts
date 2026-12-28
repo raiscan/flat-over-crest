@@ -29,7 +29,7 @@ export const drive = {
   idle: 1050, launch: 3550, limit: standard.limit, resume: 7300, shiftUp: 7000,
   shiftDown: 4100, shiftTime: .115, reverseDelay: .38, reverseThreshold: .65,
   speeds: [46, 62, 92, 122, 149, 172, 193], // reverse, 1..6 at limit
-  torque: [130, 200, 306, 399, 432, 416, 360, 300, 220], step: 1000, // Nm at intervals of so many rpm, full boost; it goes on for one more beyond the limit
+  torque: [130, 200, 306, 399, 432, 416, 360, 300, 220], // Nm at 1000 rpm intervals (or `step` rpm), full boost; it goes on for one more beyond the limit
   efficiency: .9, turboShare: .37, spool: 4.3, dump: 8, limiterSpool: .65, boostStart: 1450, boostFull: 3400,
   revRise: 15500, revFall: 10400, engineBrake: 48, blip: 5700, blipThrottle: .55,
   rearShare: .56, axleLock: 9, centreLock: 11, // Nm / (rad/s) viscous LSDs
@@ -122,7 +122,7 @@ export const driver = {
 
 type Changes = {
   chassis?: Partial<Omit<typeof chassis, "wheelbase" | "track" | "radius" | "roof">>;
-  drive?: Partial<Omit<typeof drive, "limit">>;
+  drive?: Partial<Omit<typeof drive, "limit">> & { /** rpm from one torque to the next, for an engine whose whole life lies below 2500 */ step?: number };
   tyres?: Partial<typeof tyres>;
   steering?: Partial<typeof steering>;
   driver?: Partial<typeof driver>;

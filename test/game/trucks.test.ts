@@ -12,6 +12,7 @@ import { FOES } from '../../src/shared/foes.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
 import { mayEnter } from '../../src/shared/rwc.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
+import type { Drive } from '../../src/sim/induction.ts';
 import { kilowatts } from '../../src/sim/workshop.ts';
 import { tuningFor } from '../../src/sim/tuning.ts';
 import { STAGES } from '../../src/stage/index.ts';
@@ -51,7 +52,7 @@ test('settings from before the trucks get a row for them and keep the rest', () 
 
 test('its figures: twelve tons, two thousand horsepower, 218 km/h', () => {
   const t = tuningFor('daft'), { drive: d } = t; expect(t.chassis.mass).toBe(12200); expect(kilowatts(t) / .7355).toBeWithin(1990, 2080);
-  expect((d.torque.length - 1) * d.step).toBeGreaterThan(d.limit); expect(d.diesel).toBe(true);
+  expect((d.torque.length - 1) * (d as Drive).step!).toBeGreaterThan(d.limit); expect(d.diesel).toBe(true);
   const f = fixture(Surface.Tarmac, undefined, undefined, 7000), v = createVehicle(f.stage, f.ground, 'daft'), c = v.state; let top = 0; v.place(0);
   while (c.s < 6500) { v.step(dt, gas(), []); top = Math.max(top, c.speed * 3.6); } expect(top).toBeWithin(213, 222); expect(c.gear).toBe(7);
 });
