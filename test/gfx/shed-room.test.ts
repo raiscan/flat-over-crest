@@ -42,6 +42,15 @@ test('a broad roof and a narrow overhang both hold up the cloth, even when turne
   }
 });
 
+test('the garage does not wait for the program that shows other cars in our paint and mirrors, nor does it draw with it', async () => {
+  const world = new World(plugIn()), room = new Showroom(), mirrored = world.r.g.all.find(p => p.name === 'car:probe')!;
+  try {
+    world.apply({ ...DEFAULTS, car: 'vesper' }); world.resize(640,360); await world.prepare(() => {}); expect(world.r.g.all.find(p => p.name === 'car:g')!.ready).toBe(true);
+    for (let i = 0; i < 20; i++) expect(world.garage(room.update(1/60,'vesper',i < 10 ? 'menu' : 'round',16/9,false,DEFAULTS.cars.vesper.fit,'gravel',0))).toBe(true);
+    expect(mirrored.ready).toBe(false); // somebody who waits for it, or draws with it, makes it ready
+  } finally { unplug(); }
+}, 15000);
+
 test('when this card cannot draw the shed the garage stays as it is, and no road waits for the shed any more', async () => {
   const world = new World(plugIn()), room = new Showroom(), { g } = world.r, make = g.program.bind(g), warn = spyOn(console,'warn').mockImplementation(() => {});
   try {

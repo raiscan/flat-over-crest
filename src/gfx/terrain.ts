@@ -133,9 +133,7 @@ export class Terrain {
   /** heights seen from above, one level at a time, for the world maps */
   drawFlat(level: number, bounds: [number, number, number, number]) {
     const g = this.g, first = this.level.indexOf(level); if (first < 0) return; let n = 0; while (first + n < this.tiles && this.level[first + n] === level) n++;
-    FLAT.p ??= g.program('terrain:flat', `${HEAD}layout(location = 0) in vec2 aPosition; ${TERRAIN_GLSL} uniform vec4 uMapB; uniform int uFirst; out float vY;
-void main() { int layer = uFirst + (gl_InstanceID >> 4), b = gl_InstanceID & 15; ivec2 g = ivec2(b & 3, b >> 2) * 16 + ivec2(aPosition); vec4 i = texelFetch(uTileInfo, ivec2(layer, 0), 0); vY = texelFetch(uTileH, tileCell(g + 1, layer), 0).r; gl_Position = vec4(((i.xy + vec2(g) * i.z - uMapB.xy) * uMapB.zw) * 2.0 - 1.0, 0.0, 1.0); }`, `${HEAD}in float vY; layout(location = 0) out vec4 o; void main() { o = vec4(vY, 0.0, 0.0, 1.0); }`);
-    FLAT.p.use().t('uTileH', this.heights).t('uTileInfo', this.info).f('uMapB', ...bounds).i('uFirst', first); g.draw(this.block, n * 16);
+    flatProgram(g).use().t('uTileH', this.heights).t('uTileInfo', this.info).f('uMapB', ...bounds).i('uFirst', first); g.draw(this.block, n * 16);
   }
   /** finest tile over a point, for placing things: [tile index, level] or -1 */
   find(x: number, z: number): number { for (let lv = 0; lv < 5; lv++) { const s = 16 * 4 ** lv, t = this.lookup[lv]?.get(this.key(Math.floor(x / s), Math.floor(z / s))); if (t !== undefined) return t; } return -1; }
@@ -144,6 +142,8 @@ void main() { int layer = uFirst + (gl_InstanceID >> 4), b = gl_InstanceID & 15;
 }
 
 const FLAT: { p: Program | null } = { p: null };
+export const flatProgram = (g: Device): Program => FLAT.p ??= g.program('terrain:flat', `${HEAD}layout(location = 0) in vec2 aPosition; ${TERRAIN_GLSL} uniform vec4 uMapB; uniform int uFirst; out float vY;
+void main() { int layer = uFirst + (gl_InstanceID >> 4), b = gl_InstanceID & 15; ivec2 g = ivec2(b & 3, b >> 2) * 16 + ivec2(aPosition); vec4 i = texelFetch(uTileInfo, ivec2(layer, 0), 0); vY = texelFetch(uTileH, tileCell(g + 1, layer), 0).r; gl_Position = vec4(((i.xy + vec2(g) * i.z - uMapB.xy) * uMapB.zw) * 2.0 - 1.0, 0.0, 1.0); }`, `${HEAD}in float vY; layout(location = 0) out vec4 o; void main() { o = vec4(vY, 0.0, 0.0, 1.0); }`);
 const LODS = new Float32Array([REACH[0] * 0.62, REACH[0] * 0.97, REACH[1] * 0.66, REACH[1] * 0.97, REACH[2] * 0.66, REACH[2] * 0.97, REACH[3] * 0.66, REACH[3] * 0.97, 1e8, 2e8]);
 
 const TERRAIN_VERTEX = `

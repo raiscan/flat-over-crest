@@ -153,7 +153,7 @@ export class Flora implements Drawable {
   private snowy: boolean;
   constructor(private g: Device, defines: Record<string, string | number>, private shadow: () => Tex | null) {
     this.snowy = 'SNOWY' in defines;
-    this.bark = compileSurface(g, { ...plantSurface(false), defines }); this.leaf = compileSurface(g, { ...plantSurface(true), defines }); this.far = compileSurface(g, { ...FAR_SURFACE, defines });
+    ({ bark: this.bark, leaf: this.leaf, far: this.far } = floraPrograms(g, defines));
     this.quad = g.mesh({ data: [{ bytes: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), stride: 8, attributes: [{ name: 'position', loc: 0, size: 2, type: 'f32', offset: 0 }] }], index: new Uint16Array([0, 1, 2, 0, 2, 3]) });
   }
 
@@ -255,8 +255,9 @@ export class Flora implements Drawable {
   }
   dispose() { this.g.freeTexture(this.places); this.g.freeTexture(this.atlasA); this.g.freeTexture(this.atlasB); this.g.freeMesh(this.quad); }
 }
+export const floraPrograms = (g: Device, defines: Record<string, string | number>) => ({ bark: compileSurface(g, { ...plantSurface(false), defines }), leaf: compileSurface(g, { ...plantSurface(true), defines }), far: compileSurface(g, { ...FAR_SURFACE, defines }) });
 const BAKE: { program: Program | null; shrink: Program | null } = { program: null, shrink: null };
-export function bakePrograms(g: Device) { BAKE.program ??= g.program('far:bake', BAKE_VERTEX, BAKE_FRAGMENT); BAKE.shrink ??= g.program('far:shrink', FULL_VERTEX, SHRINK_FRAGMENT); }
+export const bakePrograms = (g: Device): Program[] => [BAKE.program ??= g.program('far:bake', BAKE_VERTEX, BAKE_FRAGMENT), BAKE.shrink ??= g.program('far:shrink', FULL_VERTEX, SHRINK_FRAGMENT)];
 export type { Target };
 
 const HEMI = `

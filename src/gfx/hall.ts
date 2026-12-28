@@ -175,12 +175,12 @@ const AIR: AirLook = {
 };
 
 export class Hall implements Drawable {
-  private mesh: Mesh; private prog: SurfacePrograms; private ground: Tex; private black: Tex; private white: Tex; private sky: Sky; private painter: Program; /** everything the garage needs is among this many programs */ readonly programs: number; private guest: Partial<Guest> | null = null;
+  private mesh: Mesh; private prog: SurfacePrograms; private ground: Tex; private black: Tex; private white: Tex; private sky: Sky; private painter: Program; /** Everything the garage needs. Not what shows a car in our paint and our mirrors: that is always another's, and in here there is none. A browser keeps nothing it has not drawn with, so this one takes it two seconds at every start */ readonly programs: readonly Program[]; private guest: Partial<Guest> | null = null;
   constructor(private r: Renderer, private car: Car) {
     const g = r.g, v: number[] = [], idx: number[] = [], wall = (side: number, ...c: number[][]) => { const n = v.length / 4; for (const p of c) v.push(...p, side); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
     wall(0, [-X, 0, -Z], [-X, 0, Z], [X, 0, Z], [X, 0, -Z]); wall(1, [-X, H, -Z], [X, H, -Z], [X, H, Z], [-X, H, Z]); wall(2, [X, 0, -Z], [X, 0, Z], [X, H, Z], [X, H, -Z]); wall(3, [-X, 0, -Z], [-X, H, -Z], [-X, H, Z], [-X, 0, Z]); wall(4, [-X, 0, Z], [-X, H, Z], [X, H, Z], [X, 0, Z]); wall(5, [-X, 0, -Z], [X, 0, -Z], [X, H, -Z], [-X, H, -Z]);
     this.mesh = g.mesh({ data: [{ bytes: new Float32Array(v), stride: 16, attributes: [{ name: 'position', loc: ATTR.position, size: 4, type: 'f32', offset: 0 }] }], index: new Uint16Array(idx) });
-    this.prog = compileSurface(g, surface); this.sky = new Sky(g); this.painter = this.sky.painter('hall:room', SEEN_GLSL); this.programs = g.asked; const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); g.upload(t, data); return t; };
+    this.prog = compileSurface(g, surface); this.sky = new Sky(g); this.painter = this.sky.painter('hall:room', SEEN_GLSL); this.programs = g.all.filter(p => p.name !== 'car:probe'); const dot = (format: 'r32f' | 'rgba8', data: ArrayBufferView) => { const t = g.texture({ width: 1, height: 1, format, filter: 'nearest' }); g.upload(t, data); return t; };
     this.ground = dot('r32f', new Float32Array([0])); this.black = dot('rgba8', new Uint8Array(4)); this.white = dot('rgba8', new Uint8Array([255, 128, 255, 128]));
   }
   private window: Tex | null = null; private id?: CarId; private maker?: Maker; private low = false;
