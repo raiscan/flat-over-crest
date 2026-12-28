@@ -6,6 +6,9 @@ let byHand = false, before = '';
 export const canFill = (): boolean => !room() && document.fullscreenEnabled === true;
 export const isFull = (): boolean => { const r = room(); return r ? r.now() === 'full' : !!document.fullscreenElement; };
 
+/** the resolutions to choose from on a picture so many dots high, as shares of it: from four tenths by the heights people know from other screens up to all of it */
+export const shares = (height: number): number[] => { const known = [480, 600, 720, 900, 1080, 1200, 1440, 1800, 2160].filter(h => h >= height * 0.44 && h < height * 0.97); return [0.4, ...known.map(h => h / height), 1]; };
+
 /** resolves with whether it worked */
 export async function toggleFull(): Promise<boolean> {
   const r = room(); if (r) { const now = r.now(); if (now !== 'full') before = now; r.set(now === 'full' ? before || r.choices[2] || r.choices[1] || 'full' : 'full'); return true; }

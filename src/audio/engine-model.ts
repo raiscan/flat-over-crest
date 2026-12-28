@@ -305,7 +305,7 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     ...vesper, runners: [1.05, 1.78, 1.7, 0.98], transmission: [1.28, 0.8, 0.74, 1.22],
     pulseMs: 5.4, pressureScale: 1.02, riseMs: 0.28, decayMs: 1.05, reboundMs: 1.2, pipeMs: 3.4, shellMs: 1.6, pipeReflect: 0.3,
     collectorDamping: 0.52, intake: 1, jitter: 140, roughness: 0.18, loadMs: 7, spoolMs: 65, turbos: 0, mesh: 1.9, bass: 0.06,
-    pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, level: 0.85,
+    pops: [[0.5, 0.03], [0.36, 0.14], [0.26, 0.27]], shrink: 0.42, edge: 0.4, rasp: 1.3, howl: [420, 30, 0.6, 0.2], rattle: 0.9, crack: 0.5, level: 0.85,
   },
   brolly: {
     ...vesper, runners: [.92, 1.67, 1.61, .94], transmission: [1.23, .79, .81, 1.24],

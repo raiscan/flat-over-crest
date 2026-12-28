@@ -385,6 +385,7 @@ export interface AudioFrame {
   rain: number;
   wind: number;
   forest: number;
+  /** the foot comes off the pedal slowly, for the ear only: so far down it still is (behind the finish) */ easing?: number;
   /** nearest group of spectators, metres, and how excited they are 0..1 */
   crowdDistance: number;
   crowd: number;
