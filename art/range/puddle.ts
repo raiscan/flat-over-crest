@@ -1,11 +1,11 @@
 /** A long-legged single with a half-read road book behind the flyscreen. */
 import { type V, type UV, X, Y, Z, plus, mul, steps } from './press.ts';
 import { lamp, rail, front } from './open.ts';
-import { arm, axes, bars, blue, board, body, bright, clocks, cycle, dark, fork, gold, hide, label, paint, plate, rubber, shell, sides, white } from './motorcycle.ts';
+import { arm, axes, bars, blue, board, body, bright, clocks, crosser, cycle, dark, fork, gold, hide, label, paint, plate, rubber, shell, sides, white } from './motorcycle.ts';
 
 const head: V = [0, 1.091, -.715], tail: V = [0, .915, 1.009];
 const { sin, cos, PI } = Math;
-await cycle('puddle', head, tail, p => {
+await cycle('puddle', crosser, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(24, 14, 8);
   // A saddle tank, low on both sides, rising behind the steering head. A narrow waist for the rider's knees.
   const stripe: UV = ([x, y, z]) => [.25 - Math.sign(x) * (z + .25) * .77, .03 + (1.062 - y) * .91];

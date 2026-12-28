@@ -337,13 +337,13 @@ export class Car implements Drawable {
       for (const e of f.events) this.knock(e, car); if (!this.parked) this.cargo?.update(car, f.events, this.ground, f.dt); this.soil(car, f.dt); this.lamps(f); this.count(m, car.s, f.begun ?? 0, f.odometer); this.red = redPlaces(m.id, f.limit ?? Infinity, m.needles.rpm[2], m.dials);
       const dt = Math.max(f.dt, 1e-3), acc: V = f.dt > 0 ? [(car.vel[0] - this.lastVel[0]) / dt, (car.vel[1] - this.lastVel[1]) / dt, (car.vel[2] - this.lastVel[2]) / dt] : [0, 0, 0]; this.lastVel = [...car.vel]; const inv: Quat = [-car.quat[0], -car.quat[1], -car.quat[2], car.quat[3]], la = qturn(inv, acc), ease = 1 - Math.exp(-f.dt * 7); for (let k = 0; k < 3; k++) this.bodyLean[k] += (Math.max(-20, Math.min(20, la[k])) - this.bodyLean[k]) * ease; this.sway(la, f.dt);
       const shake = Math.min(1, Math.abs(car.speed) / 30); this.flapSwing += (Math.max(-0.2, Math.min(0.9, car.speed * 0.013)) + Math.sin(this.time * 31) * 0.10 * shake - this.flapSwing) * (1 - Math.exp(-f.dt * 14)); this.sweep(f.dt, car.speed); this.pull(m, car, f); this.ribbons.update(car, f);
-      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = CAR_SPEC[m.id].shed ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
+      if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = CAR_SPEC[m.id].shed ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.mate = m.mate; o.standing = f.shed?.standing; o.inside = this.inside; o.pillion = f.pillion; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
     const g = f.ghost, other = g && this.ghostFor(g); this.ghostOn = other;
     if (g && other) {
       this.ghostPop.update(f.dt, g.pos, null, CAR_SPEC[other.id].fan ? false : undefined);
-      if (other.id === 'piggyback') this.ghostReader(other, g, f.dt);
+      if (other.id === 'piggyback') this.ghostReader(other, g, f.dt); else this.haunt(f, g, other);
       this.pose(this.ghostRig, other, g.pos, g.quat, g.wheels, null, f.dt, true);
     }
   }
@@ -367,6 +367,16 @@ export class Car implements Drawable {
     for (const k of [0, 1]) { const beat = Math.sin(this.time * (17 + 30 * car.rpm / spec.limit) + k * 2.1) * 0.5 + 0.5, want = Math.min(1, push * (0.45 + 0.55 * beat) + this.bang * 0.9); this.lids[k] += (want - this.lids[k]) * (1 - Math.exp(-f.dt * (want > this.lids[k] ? 60 : 22))); }
   }
   /** what its load does to the ground, for the dust; null: it pulls nothing */ get towed() { return this.shown ? this.tow?.marks ?? null : null; }
+  /** A motorbike that comes back as a ghost brings its rider: the same movements as on the road, from what the run has kept. Whoever drives now has theirs separately. */
+  private haunt(f: SceneFrame, g: CarPose, m: CarModel) {
+    if (this.haunted !== m) { this.haunted = m; this.ghostAct = g.shed && CAR_SPEC[m.id].shed ? actOf(m.id) : null; }
+    if (!this.ghostAct || !g.shed) return; const o = this.ghostMoment, c = o.car, way = Math.hypot(g.pos[0] - c.pos[0], g.pos[2] - c.pos[2]);
+    if (f.dt > 0 && way < f.dt * 110) { c.speed += (way / f.dt - c.speed) * (1 - Math.exp(-f.dt * 9)); c.s += way; }
+    for (let i = 0; i < 3; i++) c.pos[i] = g.pos[i]!; for (let i = 0; i < 4; i++) { c.quat[i] = g.quat[i]!; Object.assign(c.wheels[i]!, g.wheels[i]!); }
+    c.shed = g.shed; o.dt = f.dt; o.time = this.time; o.pillion = f.pillion; this.ghostAct.update(o);
+  }
+  private ghostAct: Act | null = null; private haunted: CarModel | null = null;
+  private readonly ghostMoment: Moment = { car: { ...vehicleState(), rpm: 2600 }, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };
   /** A ghost only knows where its wheels are. It borrows our reader, never our jump, fall or view through the visor. */
   private passenger?: { act: Act; moment: Moment };
   private ghostReader(model: CarModel, pose: CarPose, dt: number) {
@@ -395,7 +405,7 @@ export class Car implements Drawable {
   private ghostLoading = false; private parked = false; /** the blade on the tail, ours and the ghost's */ private pop = new Popup(); private ghostPop = new Popup();
 
   private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
-    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? (m.id === 'piggyback' ? this.passenger?.act : null) : this.act; let load: Pose[] | null = null;
+    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? (m.id === 'piggyback' ? this.passenger?.act : this.ghostAct) : this.act; let load: Pose[] | null = null;
     const wheel = car?.handwheel ?? wheels[0].steer * 11.5 /* a ghost only says where its front wheels point */, lean = qaxis(0, 0, 1, ghost ? 0 : this.bodyLean[0] * 0.004), arms = m.arms && !this.parked ? hold(m.arms, wheel, lean) : null;
     rig.set(m.parts, pos, quat, p => {
       const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; } if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
