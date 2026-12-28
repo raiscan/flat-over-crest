@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
-import { deflateRawSync } from 'node:zlib';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { MeshoptEncoder } from 'meshoptimizer';
 import { packNodes, unpackNodes } from '../../src/gfx/geo.ts';
-import { memory, unpack } from '../../src/shared/unpack.ts';
+import { unlzma } from '../../src/shared/lzma.ts';
+import { LZMA, memory, unpack } from '../../src/shared/unpack.ts';
 import { toLetters } from '../../src/shared/letters.ts';
+import { lightModel } from '../../tools/lighter.ts';
 import { parseGLB, type Node } from '../../src/gfx/glb.ts';
 
 await MeshoptEncoder.ready;
@@ -55,6 +57,19 @@ describe('packed models', () => {
     const door: Node = { name: 'door', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: repeats };
     const packed = packNodes([door], reorder, 1e-4, 11, 95, true);
     expect(unpackNodes(packed)).toEqual(unpackNodes(packNodes([door], reorder, 1e-4, 11, 95)));
+  });
+  test('the wall and the agave keep all three shapes, including the leaves and their picture coordinates', async () => {
+    for (const file of ['rocks/wall_b.glb', 'plants/agave.glb']) {
+      const raw = readFileSync('assets/' + file), nodes = parseGLB(Uint8Array.from(raw).buffer);
+      const plain = unpackNodes(packNodes(nodes, reorder, 5e-4, 9, 255)), packed = await lightModel(file, raw);
+      const models = await unpack({ text: Uint8Array.from(toLetters(packed)), size: packed.length, model: true });
+      if (file.startsWith('rocks/')) {
+        const chosen = packed[0] === LZMA ? unlzma(packed.subarray(1)) : inflateRawSync(packed);
+        expect(Uint8Array.from(chosen)).toEqual(packNodes(nodes, reorder, 5e-4, 9, 255, true));
+      }
+      expect(plain.map(n => n.name)).toEqual(['lod0', 'lod1', 'lod2']);
+      expect(models).toEqual([plain]);
+    }
   });
   test('fewer shades: black, white and what lies between stay as the eye sees them, the dark ones too, and exact ones stay exact', () => {
     const color = Uint8Array.from({ length: 3 * 4 }, (_, i) => [0, 255, 1, 20, 128, 254, 22, 0, 255, 77, 200, 255][i]), n: Node = { name: 'n', translation: [0, 0, 0], rotation: [0, 0, 0, 1], parent: -1, parts: [{ material: 'a', position: Float32Array.of(0, 0, 0, 1, 0, 0, 0, 1, 0), normal: Float32Array.of(0, 0, 1, 0, 0, 1, 0, 0, 1), uv: null, color, index: Uint32Array.of(0, 1, 2) }] };
