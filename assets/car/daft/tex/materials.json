@@ -332,15 +332,6 @@
    "axis": "local Z"
   }
  },
- "gold": {
-  "base": [
-   0.56,
-   0.32,
-   0.07
-  ],
-  "roughness": 0.24,
-  "metallic": 1
- },
  "brass": {
   "base": [
    0.72,
@@ -383,54 +374,6 @@
    0.055
   ],
   "roughness": 0.9
- },
- "cloth": {
-  "base": [
-   0.42,
-   0.075,
-   0.055
-  ],
-  "roughness": 0.93
- },
- "linen": {
-  "base": [
-   0.8,
-   0.78,
-   0.7
-  ],
-  "roughness": 0.75
- },
- "rope": {
-  "base": [
-   0.72,
-   0.66,
-   0.5
-  ],
-  "roughness": 0.9
- },
- "rag": {
-  "base": [
-   0.86,
-   0.25,
-   0.015
-  ],
-  "roughness": 0.85
- },
- "pot": {
-  "base": [
-   0.48,
-   0.165,
-   0.075
-  ],
-  "roughness": 0.8
- },
- "leaf": {
-  "base": [
-   0.055,
-   0.19,
-   0.035
-  ],
-  "roughness": 0.5
  },
  "plate": {
   "textures": {
