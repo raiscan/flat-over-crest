@@ -166,6 +166,56 @@ export function opus(mp3: Uint8Array, rate: number, hz = 8000, music = false) {
   });
 }
 
+/** ffmpeg writes a streaming WebM. Keep its first cluster (the first gap is 61 ms)
+ * and its last (the end trim). In between, put up to 256 consecutive packets in
+ * one SimpleBlock. Xiph lacing needs one byte per size here and omits the last. */
+export function lace(webm: Uint8Array): Uint8Array {
+  const b = Buffer.from(webm), frames: Buffer[] = [];
+  const cluster = Buffer.from('1f43b675', 'hex'), first = b.indexOf(cluster), head = b.subarray(0, first);
+  // Unknown segment size, millisecond clock, 60 ms default duration and FlagLacing off.
+  const flag = head.indexOf('9c8100', 0, 'hex');
+  if (first < 0 || flag < 0 || !['1853806701ffffffffffffff', '2ad7b1830f4240', '23e3838403938700'].every(s => head.indexOf(s, 0, 'hex') >= 0)) return webm;
+  let p = first, from = first, last = 0, base = 0;
+  // Element sizes in these clusters are one to three bytes, with a leading marker bit.
+  const size = () => {
+    const n = Math.clz32(b[p]) - 23;
+    if (n > 3 || p + n > b.length) return -1;
+    const value = b.readUIntBE(p, n) - 2 ** (7 * n); p += n; return value;
+  };
+  while (p < b.length) {
+    if (!b.subarray(p, p + 4).equals(cluster)) return webm;
+    const start = p; p += 4;
+    const len = size(), end = p + len;
+    if (len < 3 || end > b.length) return webm;
+    if (start === first) { from = end; p = end; continue; }
+    if (end === b.length) { last = start; break; }
+    if (b[p++] !== 0xe7) return webm;
+    const width = size(); if (width < 1 || width > 4 || p + width > end) return webm;
+    const time = b.readUIntBE(p, width); p += width;
+    if (!frames.length) base = time;
+    while (p < end) {
+      if (b[p++] !== 0xa3) return webm;
+      const n = size();
+      if (n <= 4 || n - 4 >= 255 || p + n > end || b[p] !== 0x81 || b[p + 3] !== 0x80) return webm;
+      if (time + b.readInt16BE(p + 1) !== base + frames.length * 60) return webm;
+      frames.push(b.subarray(p + 4, p + n)); p += n;
+    }
+  }
+  if (!last || !frames.length) return webm;
+  b[flag + 2] = 1;
+  // Even 256 packets of 254 bytes and their sizes fit in 64 kB. Use three bytes for each element size.
+  const element = (id: Buffer, body: Buffer) => Buffer.concat([id, Buffer.from([0x20, body.length >> 8, body.length]), body]);
+  const out: Buffer[] = [b.subarray(0, from)];
+  for (let i = 0; i < frames.length; i += 256) {
+    const part = frames.slice(i, i + 256), count = part.length;
+    const sizes = count === 1 ? [0x80] : [0x82, count - 1, ...part.slice(0, -1).map(f => f.length)];
+    const block = Buffer.concat([Buffer.from([0x81, 0, 0, ...sizes]), ...part]);
+    const stamp = Buffer.from([0xe7, 0x84, 0, 0, 0, 0]); stamp.writeUInt32BE(base + i * 60, 2);
+    out.push(element(cluster, Buffer.concat([stamp, element(Buffer.from([0xa3]), block)])));
+  }
+  return Buffer.concat([...out, b.subarray(last)]);
+}
+
 /** Keep the cutting room's sorted order, tick and timing. There is just one run
  * of MP3 frames now, including the common bank without its tags. The worker
  * reads the cuts in 36 ms frames, independent of either codec's byte rate. */
@@ -184,5 +234,5 @@ export async function radio(sheet: VoiceSheet, read: (name: string) => Buffer, r
     cuts[name] = pairs.map(p => offsets.get(p)!);
   }
   const bytes = await opus(Buffer.concat([source, common.subarray(200)]), rate);
-  return { sheet: bank.sheet, cuts, bytes };
+  return { sheet: bank.sheet, cuts, bytes: lace(bytes) };
 }

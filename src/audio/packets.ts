@@ -1,5 +1,5 @@
 /** The build makes just one kind of WebM: one mono Opus track, 60 ms packets,
- * one per block. Only the worker opens it. Keep views onto the original bytes. */
+ * alone or in a Xiph lace with one byte per size. Only the worker opens it. Keep views onto the original bytes. */
 export function packets(bytes: Uint8Array): Uint8Array[] {
   let p = 0;
   const number = (tag = false) => {
@@ -16,8 +16,19 @@ export function packets(bytes: Uint8Array): Uint8Array[] {
     const end = p + size;
     if (end > bytes.length) throw Error('short WebM');
     if (tag === 0xa3 || tag === 0xa1) {
-      if (number() !== 1 || p + 3 >= end || bytes[p + 2] & 6) throw Error('unexpected radio block');
-      out.push(bytes.subarray(p + 3, end));
+      if (number() !== 1 || p + 3 >= end) throw Error('unexpected radio block');
+      const lace = bytes[p + 2] & 6; p += 3;
+      if (lace) {
+        // Xiph: count minus one, then one short size for each packet except the last.
+        const count = bytes[p++], sizes = p; p += count;
+        if (lace !== 2 || !count || p >= end) throw Error('unexpected radio lace');
+        for (let i = 0; i < count; i++) {
+          const n = bytes[sizes + i];
+          if (!n || n === 255 || p + n >= end) throw Error('broken radio lace');
+          out.push(bytes.subarray(p, p + n)); p += n;
+        }
+      }
+      out.push(bytes.subarray(p, end));
     }
     p = end;
   }

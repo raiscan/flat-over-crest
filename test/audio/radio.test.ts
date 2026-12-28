@@ -12,6 +12,18 @@ test('a malformed block or a cut beyond the recording cannot keep the worker loo
   for (const c of [[], [1], [-1, 1], [1, 1], [0, 2]]) expect(() => select([new Uint8Array(5)], c)).toThrow();
 });
 
+test('cuts reach inside a Xiph lace, including the two packets before the word', () => {
+  const single = (n: number) => [0xa3, 0x85, 0x81, n * 60 >> 8, n * 60 & 255, 0x80, n];
+  const laced = packets(Uint8Array.from([...single(0), 0xa3, 0x90, 0x81, 0, 60, 0x82, 5, 1, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, ...single(7)]));
+  const plain = packets(Uint8Array.from(Array.from({ length: 8 }, (_, i) => single(i)).flat()));
+  expect(laced).toEqual(plain);
+  const cuts = [7, 9, 11, 13]; // first range needs packets 2 to 5, second crosses the end of the lace
+  expect(select(laced, cuts)).toEqual(select(plain, cuts));
+  for (const tail of [[0, 1], [2, 1], [1, 0, 2], [1, 1, 2], [1, 255, 0, 1], [1, 4, 1, 2]]) {
+    expect(() => packets(Uint8Array.from([0xa3, 0x84 + tail.length, 0x81, 0, 0, 0x82, ...tail, ...single(1)]))).toThrow();
+  }
+});
+
 async function gather(data: Float32Array, sampleRate: number, spans: number[]) {
   const input = { sampleRate, length: data.length, copyFromChannel(out: Float32Array, _channel: number, at: number) { out.set(data.subarray(at, at + out.length)); } };
   const ctx = { createBuffer: (_channels: number, n: number) => { const out = new Float32Array(n); return { getChannelData: () => out }; } };

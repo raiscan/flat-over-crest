@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import type { VoiceSheet } from '../../src/audio/voice.ts';
 import { assemble } from '../../src/shared/book.ts';
-import { calls, hasOpus, opus, RADIO_RATE, sameTake } from '../../tools/recordings.ts';
+import { packets } from '../../src/audio/packets.ts';
+import { calls, hasOpus, lace, opus, RADIO_RATE, sameTake } from '../../tools/recordings.ts';
 
 const dir = 'assets/audio/voices/rory/', read = (name: string) => readFileSync(dir + name + '.mp3');
 const group = (name: string) => name.includes('glen') ? 'home.mp3' : 'away.mp3';
@@ -61,6 +62,20 @@ if (hasOpus()) test('music keeps both channels and says that its run-in is a who
   const mp3 = readFileSync('assets/audio/results.mp3'), webm = Buffer.from(await opus(mp3, 64, 48000, true)), head = webm.indexOf('OpusHead'), delay = webm.indexOf('56aa83', 0, 'hex');
   expect(webm.length).toBeLessThan(mp3.length * 0.6); expect(webm[head + 9]).toBe(2); expect(webm.readUInt16LE(head + 10)).toBe(7 * 48); expect(webm.readUIntBE(delay + 3, 3)).toBe(7e6);
   const speech = Buffer.from(await opus(readFileSync('assets/audio/voices/rory/hello.mp3'), 24, 24000)); expect(speech[speech.indexOf('OpusHead') + 9]).toBe(1);
+});
+
+if (hasOpus()) test('lacing keeps every packet and its time, including the odd first gap and the trim at the end', async () => {
+  const original = await opus(read('voice-common'), RADIO_RATE), laced = lace(original);
+  expect(laced.length).toBeLessThan(original.length);
+  expect(packets(laced)).toEqual(packets(original));
+  if (Bun.which('ffprobe')) {
+    const times = (data: Uint8Array) => {
+      const p = Bun.spawnSync(['ffprobe', '-v', 'warning', '-show_entries', 'packet=pts,duration,size', '-of', 'compact', '-'], { stdin: data });
+      expect(p.exitCode).toBe(0); expect(p.stderr.length).toBe(0);
+      return p.stdout.toString();
+    };
+    expect(times(laced)).toBe(times(original));
+  }
 });
 
 if (hasOpus()) test('a co-driver gets past the engine in the finished game as well as in the studio', async () => {
