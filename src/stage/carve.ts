@@ -254,6 +254,7 @@ export class Carver {
       bog[o] = land.near.covers(x, z) ? saturate((this.flowAt(x, z) - 13) / 5) : 0; moor[o] = saturate(0.62 + 0.5 * n2.fbm(x / 60, z / 60, 2));
     }
     const m = passes.length, bi = new Int32Array(Math.max(1, m)), bf = new Float64Array(Math.max(1, m)), bd = new Float64Array(Math.max(1, m)), ord = new Int32Array(Math.max(1, m)), end = new Int8Array(Math.max(1, m));
+    /** open country: over so many metres beside the road what was cut or heaped up goes over into the land. In the sand soon, or a cliff would stand wherever the next leg of the road, or the end of all carving at sixty metres, takes over; between walls of rock only just before that end */ const fade = !open ? null : P.cutSlope < 0.5 ? [18, 45] as const : [44, 59] as const;
     const fine = level === 0 ? 1 : level === 1 ? 0.3 : 0, soft = 1 + (level >= 2 ? cell * 0.35 : 0);
     const coast = land.coast, lakes = coast ? [] : land.lakes.filter(l => (l.x - cx) ** 2 + (l.z - cz) ** 2 < (l.radius + span) ** 2);
     const burns = level > 2 ? [] : this.plan.burns.filter(b => b.box[0] - 16 < x0 + N * cell && b.box[2] + 16 > x0 && b.box[1] - 16 < z0 + N * cell && b.box[3] + 16 > z0), stream: BurnHit = { e: 99, y: 0, fade: 0, half: 0, drop: 0 }, sights = level <= 3 ? this.plan.sights : undefined;
@@ -334,7 +335,7 @@ export class Carver {
           const wob = level <= 1 ? 0.5 * n3.at(x / 3.4, z / 3.4) * saturate(out) : 0;
           const hi = plane + 0.02 + cutK * out + wob, lw = plane - 0.1 - P.fillSlope * Math.max(0, e - 0.6 - shelf) - 0.012 * e;
           const gap = brook < 3 ? smoothstep(2.3, 0.7, brook) * smoothstep(0.72, 1.0, e) : 0; // no earth is heaped into the stream: the bridge wall stands there
-          let t = smin(h, hi, 0.55 * soft); const cut = Math.max(0, h - t); t = smax(t, lw - 30 * gap, 0.45 * soft); if (gap > 0) rock = Math.max(rock, gap * smoothstep(2.4, 1.2, e));
+          let t = smin(h, hi, 0.55 * soft); const cut = Math.max(0, h - t); t = smax(t, lw - 30 * gap, 0.45 * soft); if (fade) t = lerp(t, h, smoothstep(fade[0], fade[1], ad)); if (gap > 0) rock = Math.max(rock, gap * smoothstep(2.4, 1.2, e));
           if (e > -0.5) {
             const face = saturate(cut * 0.8) * smoothstep(apron - 0.2, apron + 0.6, e);
             if (face > 0) { // a dug bank: raw, stony, slumped
