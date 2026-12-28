@@ -44,19 +44,19 @@ export const fit = ([w, h]: [number, number], most = Infinity): [number, number,
 /** The same for a colour: in linear light, or bright grains would get darker, and with what is see-through on its own, or the colour round a leaf would turn black and show as a rim */
 const thinner = (smaller: string[]): string[] => smaller.length ? ['(', '-clone', '0', '-alpha', 'off', '-colorspace', 'RGB', ...smaller, '-colorspace', 'sRGB', ')', '(', '-clone', '0', '-alpha', 'extract', ...smaller, ')', '-delete', '0', '-compose', 'CopyAlpha', '-composite'] : [];
 
-/** which pictures go into one, and how well they are kept (WebP's quality). With `tiles` that is only the least, and they are kept as well as their relief needs it, see `enough` */
-interface Sheet { files: string[]; quality: number; tiles?: number }
+/** which pictures go into one, and how well they are kept (WebP's quality): as well as they need it, see `enough`, but never worse than `least` and never better than `most` */
+interface Sheet { files: string[]; least: number; most: number; tiles?: number }
 export function sheets(all: string[]): Sheet[] {
   return all.flatMap((f): Sheet[] => {
-    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], quality: 40, tiles: 0.36 }]; }
-    if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [f.endsWith('_mat.jpg') ? { files: [f], quality: 60 } : { files: [f], quality: 40, tiles: 9 }];
-    if (/^(props\/\w+_nr|lava\/crust_a)\.jpg$/.test(f)) return [{ files: [f], quality: 60 }];
-    return /^car\/.*_nrm\.jpg$/.test(f) ? [{ files: [f], quality: f.endsWith('/paint_nrm.jpg') ? 92 : 60 }] : []; // the paint mirrors: every dent in its shape would show; cloth, rubber and plastic do not. One that comes as WebP is not touched: its blue and its opacity may say something else
+    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], least: 40, most: 88, tiles: 0.36 }]; }
+    if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [{ files: [f], least: 40, most: f.endsWith('_mat.jpg') ? 60 : 88 }]; // how rough and how shaded a leaf is shows less than its bumps
+    if (/^(props\/\w+_nr|lava\/crust_a)\.jpg$/.test(f)) return [{ files: [f], least: 40, most: 60 }];
+    return /^car\/.*_nrm\.jpg$/.test(f) ? [f.endsWith('/paint_nrm.jpg') ? { files: [f], least: 92, most: 92 } : { files: [f], least: 40, most: 60 }] : []; // the paint mirrors: every dent in its shape would show; cloth, rubber and plastic do not. One that comes as WebP is not touched: its blue and its opacity may say something else
   });
 }
 /**
  * Is a relief kept well enough? What is lost of it (as a part of how strong it is) may be a good quarter over all, in 19 of 20 tiles the part `tiles`, and its finest grain has to be there still: a soft road shows a loss that
- * nobody finds in rough gravel, and soft spots between stones turn into little squares first. That only counts for the ground, which lies large under the wheels in low light. So asphalt and packed snow come out at 80 and more,
+ * nobody finds in rough gravel, and soft spots between stones turn into little squares first. The tiles only count for the ground, which lies large under the wheels in low light. So asphalt and packed snow come out at 80 and more,
  * loose stones at 40. Every second point in every second line is enough to tell.
  */
 export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [number, number, number, number][], tiles: number): boolean {
@@ -77,7 +77,7 @@ export function fades(p: Uint8Array): boolean { let some = 0, part = 0; for (let
 /** The qualities to choose from, in small steps: a picture weighs over a third more at 88 than at 82, and half of those that need more than 80 are content with 82 to 86 */
 const LADDER = Array.from({ length: 25 }, (_, i) => 40 + i * 2);
 /** the lowest of these qualities that is good enough; the best where none is */
-export async function lowest(least: number, good: (quality: number) => Promise<boolean>): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
+export async function lowest(least: number, good: (quality: number) => Promise<boolean>, most = 88): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.indexOf(most); while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
 /** a channel at half the size */
 function half(p: Uint8Array, w: number, h: number): Uint8Array { const W = w >> 1, H = h >> 1, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * 2 * w + x * 2; out[y * W + x] = p[i] + p[i + 1] + p[i + w] + p[i + w + 1] + 2 >> 2; } return out; }
 
@@ -109,10 +109,10 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
   /** it travels as WebP from now on */ const swap = (f: string, b: Uint8Array) => { const name = f.replace(/\.\w+$/, '.webp'); taken.add(f); if (name === f) { out.files.set(f, b); return; } put(name, b); out.gone.add(f); out.renamed[f] = name; };
   if (works) for (const s of sheets(all)) {
     const name = s.files[0].replace(/\.jpg$/, '.webp'); s.files.forEach(f => taken.add(f)); jobs.push(async () => {
-      const raw = s.files.map(read), whole = await once(['sheet', s.quality, s.tiles, s.files.map(most), s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
+      const raw = s.files.map(read), whole = await once(['sheet', s.least, s.most, s.tiles ?? 0, s.files.map(most), s.files.map(f => /_(\w+)\.jpg$/.exec(f)![1])], raw, async () => {
         const pictures = await Promise.all(raw.map(async (b, i) => { const [w, h, smaller] = fit(sizeOf(b), most(s.files[i])); return { kind: /_([a-z]+)\.jpg$/.exec(s.files[i])![1], w, h, rgb: await run(magick('jpg:-', ...smaller, '-depth', '8', 'rgb:-'), b) }; })), f = fold('', pictures);
         const at = (q: number, ...how: string[]) => run(magick('-size', `${f.w}x${f.h}`, '-depth', '8', 'gray:-', '-quality', String(q), ...plain, ...how, 'webp:-'), f.grey);
-        let quality = s.quality; if (s.tiles) { const relief = f.folds.flatMap((d, i) => pictures[i].kind === 'ra' ? [] : d.slice(3, 5).filter(Array.isArray)) as [number, number, number, number][]; quality = await lowest(quality, async q => enough(f.grey, await run(magick('webp:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'), await at(q, '-define', 'webp:method=4')), f.w, relief, s.tiles!)); }
+        let quality = s.least; if (s.least < s.most) { /* of a relief its bumps count, elsewhere everything */ const relief = f.folds.flatMap((d, i) => pictures[i].kind === 'ra' ? [] : d.slice(3, /^nr[mh]$/.test(pictures[i].kind) ? 5 : 6).filter(Array.isArray)) as [number, number, number, number][]; quality = await lowest(quality, async q => enough(f.grey, await run(magick('webp:-', '-colorspace', 'gray', '-depth', '8', 'gray:-'), await at(q, '-define', 'webp:method=4')), f.w, relief, s.tiles ?? Infinity), s.most); }
         const webp = await at(quality);
         if (webp.length > raw.reduce((a, b) => a + b.length, 0)) return new Uint8Array(0); const head = new TextEncoder().encode(JSON.stringify(f.folds) + '\n'), both = new Uint8Array(head.length + webp.length); both.set(head); both.set(webp, head.length); return both;
       }); if (!whole.length) { s.files.forEach(f => taken.delete(f)); return; }

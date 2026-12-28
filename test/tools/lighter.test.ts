@@ -44,9 +44,9 @@ test('a soft relief has to be kept better than a rough one, and its grain may no
 });
 
 test('the lowest quality that is good enough is found in a handful of tries; where none is, the best has to do', async () => {
-  const tried: number[] = [], from = (least: number, limit: number) => lowest(least, async q => { tried.push(q); return q >= limit; });
+  const tried: number[] = [], from = (least: number, limit: number, most?: number) => lowest(least, async q => { tried.push(q); return q >= limit; }, most);
   expect(await from(40, 0)).toBe(40); expect(await from(40, 73)).toBe(74); expect(await from(50, 41)).toBe(50); expect(await from(72, 82)).toBe(82); expect(tried.length).toBeLessThanOrEqual(4 * 5); expect(Math.min(...tried)).toBeGreaterThanOrEqual(40);
-  tried.length = 0; expect(await from(50, 99)).toBe(88); expect(Math.min(...tried)).toBeGreaterThanOrEqual(50);
+  tried.length = 0; expect(await from(50, 99)).toBe(88); expect(Math.min(...tried)).toBeGreaterThanOrEqual(50); expect(await from(40, 99, 60)).toBe(60); expect(await from(40, 45, 60)).toBe(46);
 });
 test('colours may lose a little beside their grain, and what is transparent does not count', () => {
   const W = 32, r = (() => { let s = 5; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; })(), was = Uint8Array.from({ length: W * W * 4 }, (_, i) => i % 4 === 3 ? 255 : 128 + r() * 120), off = (by: number) => was.map((x, i) => i % 4 === 3 ? x : x + (r() > 0 ? by : -by));
@@ -60,7 +60,7 @@ test('only pictures of numbers are laid out, and a ground takes its second one a
 });
 
 test('only the paint of a car mirrors: its relief is kept much better than that of cloth and rubber', () => {
-  expect(sheets(['car/x/tex/paint_nrm.jpg', 'car/x/tex/suit_nrm.jpg', 'car/x/tex/tyre_nrm.jpg', 'car/x/tex/paint_nrm.webp'])).toEqual([{ files: ['car/x/tex/paint_nrm.jpg'], quality: 92 }, { files: ['car/x/tex/suit_nrm.jpg'], quality: 60 }, { files: ['car/x/tex/tyre_nrm.jpg'], quality: 60 }]);
+  expect(sheets(['car/x/tex/paint_nrm.jpg', 'car/x/tex/suit_nrm.jpg', 'car/x/tex/tyre_nrm.jpg', 'car/x/tex/paint_nrm.webp'])).toEqual([{ files: ['car/x/tex/paint_nrm.jpg'], least: 92, most: 92 }, { files: ['car/x/tex/suit_nrm.jpg'], least: 40, most: 60 }, { files: ['car/x/tex/tyre_nrm.jpg'], least: 40, most: 60 }]);
 });
 test('print that is worn or fades away keeps every step of its opacity; letters with sharp edges do not need them', () => {
   const picture = (opacity: (i: number) => number) => Uint8Array.from({ length: 4096 }, (_, i) => i % 4 < 3 ? 90 : opacity(i >> 2));
@@ -68,5 +68,5 @@ test('print that is worn or fades away keeps every step of its opacity; letters 
   expect(fades(picture(i => i % 256))).toBe(true); expect(fades(picture(i => i % 5 ? 0 : 60))).toBe(true); // a little dust here and there
 });
 test('the bumps of a place\'s own things and the cracks in lava are folded too; its rough side would only get heavier', () => {
-  expect(sheets(['props/sakura_col.webp', 'props/sakura_nr.jpg', 'lava/crust_a.jpg', 'lava/crust_b.jpg'])).toEqual([{ files: ['props/sakura_nr.jpg'], quality: 60 }, { files: ['lava/crust_a.jpg'], quality: 60 }]);
+  expect(sheets(['props/sakura_col.webp', 'props/sakura_nr.jpg', 'lava/crust_a.jpg', 'lava/crust_b.jpg'])).toEqual([{ files: ['props/sakura_nr.jpg'], least: 40, most: 60 }, { files: ['lava/crust_a.jpg'], least: 40, most: 60 }]);
 });
