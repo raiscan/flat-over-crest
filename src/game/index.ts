@@ -15,7 +15,7 @@ import { LEVELS, ROADS, testOf } from '../shared/career.ts';
 import { fitted } from '../shared/fit.ts';
 import { circuitFoes, FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { aidsOf, atMost } from '../shared/help.ts';
-import { nextPicture, shownOn } from '../shared/card.ts';
+import { frameYield, nextPicture, shownOn } from '../shared/card.ts';
 import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { bodyOf } from '../shared/privateer/cars.ts';
 import { regulars } from '../shared/privateer/field.ts';
@@ -83,11 +83,6 @@ const REPLAY_VIEWS: ReadonlyArray<{ mode: ViewMode; name: string }> = [
   { mode: 'cockpit', name: 'Onboard' }, { mode: 'helicopter', name: 'Helicopter' },
 ];
 const recordKey = (spec: StageSpec, real = false) => kept(spec.id.startsWith('random-') ? spec.id + '.' + spec.length + '.' + spec.difficulty + '.' + spec.look : spec.id, real);
-/** the next picture; a page nobody looks at gets none, and there the work goes on without */
-const frameYield = () => new Promise<void>(resolve => {
-  const on = () => { clearInterval(watch); setTimeout(resolve, 0); }, watch = setInterval(() => { if (document.hidden) on(); }, 250);
-  requestAnimationFrame(on);
-});
 
 const FLAME: SimEvent = { type: 'backfire' };
 

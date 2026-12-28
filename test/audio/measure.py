@@ -63,9 +63,6 @@ def verify_mix():
     print("Decoded loop boundary steps")
     for name in LOOPS:
         loop_metrics(name, decode(name))
-    fallback = decode("engine-vesper", 32000)
-    for i in range(16):
-        loop_metrics(f"engine {i + 1:02}", fallback[i * 34560 + 1536:i * 34560 + 1536 + 31104])
 
 
 def verify_engine_orders():

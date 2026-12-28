@@ -89,7 +89,7 @@ async function bring(url: string, rank: number, stop: AbortSignal): Promise<Arra
 export const RANK = { now: 0, soon: 1, stage: 2, later: 3 } as const;
 /** So many files of a rank may be under way: enough to fill the line, few enough to be overtaken soon. While something of `now` is under way nothing else sets off: it would only take a share of the line. */
 const MOST = [12, 6, 8, 2];
-const rankOf = (path: string): number => /^(car|ui)\//.test(path) ? RANK.now : path.startsWith('audio/') ? RANK.soon : RANK.stage;
+const rankOf = (path: string): number => /^(car|onesies|ui)\//.test(path) ? RANK.now : path.startsWith('audio/') ? RANK.soon : RANK.stage;
 /** the reason why a file never came: another stage was chosen */
 export class Overtaken extends Error { constructor(path: string) { super(`${path} is no longer needed`); } }
 /** how often another stage was chosen */ let turns = 0;
@@ -162,40 +162,49 @@ export function forget(paths: string[]): void { for (const p of carriers(paths))
 const twin = (path: string): string => globalThis.__TWINS__?.[path] ?? path;
 export const foldOf = (path: string): Fold | undefined => globalThis.__FOLDS__?.[twin(path)];
 const real = (path: string): string => foldOf(path)?.[0] ?? twin(path);
-interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout> }
+interface Open { all: Promise<Pack>; timer?: ReturnType<typeof setTimeout>; /** its plain text, if that came squeezed */ plain?: Promise<Uint8Array<ArrayBuffer>>; /** models that come several out of one, by where that begins */ shapes?: Map<number, Shapes> }
+interface Shapes { all: Promise<Node[][]>; given: Set<number> }
 const OPEN = 10000, packs = new Map<string, Open>(), packOf = (path: string): string | undefined => globalThis.__PACKS__?.[path];
 /** what has to be brought to have these files */
 function carriers(paths: string[]): string[] { return globalThis.__PACKS__ ? [...new Set(paths.map(real).map(p => packOf(p) ?? p))] : paths; }
 /** a file out of its pack; null if it travels alone. A pack that is on its way may have been asked for by a stage given up since */
 async function fromPack(path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[] | null> {
   const name = packOf(path); if (!name) return null; const known = packs.get(name); if (known) return sharing(takeOut(known, name, path, model), () => fromPack(path, model));
-  const p: Open = { all: fetchBytes(name).then(b => name.endsWith('.txt') ? openPack(b) : { bytes: new Uint8Array(b), list: globalThis.__PARTS__ ?? {} }) }; packs.set(name, p); p.all.catch(() => close(name, p)); return takeOut(p, name, path, model);
+  const p: Open = { all: fetchBytes(name).then(b => name.endsWith('.txt') ? openPack(b) : { bytes: new Uint8Array(b), list: globalThis.__PARTS__ ?? {} }) }; packs.set(name, p); return takeOut(p, name, path, model);
 }
 const close = (name: string, p: Open): void => { if (packs.get(name) === p) packs.delete(name); };
-async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
-  const { bytes, list } = await p.all, at = list[path]; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
-  if (name.endsWith('.webp')) return page(bytes.subarray(at[0], at[1]));
-  // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
-  if (name.endsWith('.txt') && path.endsWith('.mp3') && at[2] === undefined) {
-    const dir = path.slice(0, path.lastIndexOf('/') + 1);
-    return assemble(JSON.parse(new TextDecoder().decode(bytes.subarray(at[0], at[1]))), file => fetchBytes(dir + file));
+/** a pack that never came or came damaged is not kept: whoever asks next gets a new one */
+async function takeOut(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> { try { return await find(p, name, path, model); } catch (problem) { close(name, p); throw problem; } }
+async function find(p: Open, name: string, path: string, model: boolean): Promise<Uint8Array<ArrayBuffer> | Node[]> {
+  const { bytes, list } = await p.all, at = list[path], piece = (from: Uint8Array<ArrayBuffer>, [a, b]: readonly [number, number, ...unknown[]]) => { if (b > from.length) throw new Error(`${name} came cut short`); return from.subarray(a, b); }; clearTimeout(p.timer); p.timer = setTimeout(() => close(name, p), OPEN); if (!at) throw new Error(`${path} is not in its pack`);
+  if (name.endsWith('.webp')) return page(piece(bytes, at));
+  const [from, , size, which] = at, make = () => help({ text: piece(bytes, at).slice(), size: size!, model });
+  if (size === undefined) {
+    const all = name.endsWith('.txt') ? list[''] : undefined, plain = piece(all ? await (p.plain ??= help({ text: piece(bytes, all).slice(), size: all[2]!, model: false, plain: true }) as Promise<Uint8Array<ArrayBuffer>>) : bytes, at).slice();
+    // A recording listed as plain text in the co-driver's index is a cutting list. The sound itself travels as MP3.
+    if (!name.endsWith('.txt') || !path.endsWith('.mp3')) return plain; const dir = path.slice(0, path.lastIndexOf('/') + 1);
+    return assemble(JSON.parse(new TextDecoder().decode(plain)), file => fetchBytes(dir + file));
   }
-  const text = bytes.slice(at[0], at[1]); return at[2] === undefined ? text : help({ text, size: at[2], model });
+  if (!model) return make() as Promise<Uint8Array<ArrayBuffer>>;
+  if (which === undefined) return (await make() as Node[][])[0];
+  // made together, and each given away once: whoever takes one changes it
+  const known = p.shapes?.get(from), s = known && !known.given.has(which) ? known : { all: make() as Promise<Node[][]>, given: new Set<number>() }; (p.shapes ??= new Map()).set(from, s); s.given.add(which);
+  const shapes = await s.all, mine = shapes[which]; if (!mine) throw new Error(`${path} is not among its shapes`); shapes[which] = []; return mine;
 }
 /** a packed model; null while developing, where models are files of their own */
 export const fetchModel = (path: string): Promise<Node[] | null> => fromPack(path, true) as Promise<Node[] | null>;
 
 /** two helpers unpack side by side; whatever a helper cannot do the page does itself */
-interface Helper { worker: Worker; jobs: Map<number, { done(x: Uint8Array<ArrayBuffer> | Node[]): void; fail(e: unknown): void }> }
+interface Helper { worker: Worker; jobs: Map<number, { done(x: Uint8Array<ArrayBuffer> | Node[][]): void; fail(e: unknown): void }> }
 let helpers: Helper[] | null = null, count = 0;
-function help(t: Omit<Task, 'id'>): Promise<Uint8Array<ArrayBuffer> | Node[]> {
+function help(t: Omit<Task, 'id'>): Promise<Uint8Array<ArrayBuffer> | Node[][]> {
   helpers ??= [0, 1].flatMap(() => {
     const worker = spawnWorker('shared'); if (!worker) return []; const h: Helper = { worker, jobs: new Map() };
-    worker.onmessage = (e: MessageEvent<{ id: number; result?: Uint8Array<ArrayBuffer> | Node[]; error?: string }>) => { const j = h.jobs.get(e.data.id); h.jobs.delete(e.data.id); if (e.data.result) j?.done(e.data.result); else j?.fail(new Error(e.data.error)); };
+    worker.onmessage = (e: MessageEvent<{ id: number; result?: Uint8Array<ArrayBuffer> | Node[][]; error?: string }>) => { const j = h.jobs.get(e.data.id); h.jobs.delete(e.data.id); if (e.data.result) j?.done(e.data.result); else j?.fail(new Error(e.data.error)); };
     worker.onerror = () => { helpers = helpers!.filter(x => x !== h); for (const j of h.jobs.values()) j.fail(new Error('a helper is gone')); h.jobs.clear(); }; return [h];
   });
   const h = helpers.reduce<Helper | null>((a, b) => a && a.jobs.size <= b.jobs.size ? a : b, null); if (!h) return unpack(t);
-  return new Promise<Uint8Array<ArrayBuffer> | Node[]>((done, fail) => { const id = ++count; h.jobs.set(id, { done, fail }); h.worker.postMessage({ id, ...t }); }).catch(() => unpack(t)); // the text was copied, not given away: it is still here
+  return new Promise<Uint8Array<ArrayBuffer> | Node[][]>((done, fail) => { const id = ++count; h.jobs.set(id, { done, fail }); h.worker.postMessage({ id, ...t }); }).catch(() => unpack(t)); // the text was copied, not given away: it is still here
 }
 /** which of a car's files are only seen from close by: they come after the others */
 export const isFine = (f: string): boolean => /\/full\.(txt|jpg|book\.webp)$/.test(f) || /_nrm\.(jpg|webp)$/.test(f) && !f.includes('/paint_nrm.');
