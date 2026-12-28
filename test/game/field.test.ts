@@ -79,6 +79,13 @@ test('once they know how quick somebody is they go by that: slower company for t
   const one = heatOf({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }); expect(one.road.length).toBe(1000); expect(Math.abs(formOf(one, (206.81 - 4.4) / 4 + 1.9) - quick)).toBeLessThan(0.02);
 });
 
+test('in a heat they wait less and drive quicker, for whoever they know and for whoever the car drives along with; a final is what it was', () => {
+  for (const help of ['full', 'extra', 'strong', 'medium', 'light', 'off'] as const) for (const form of [null, 0.7, 0.9, 1.08]) {
+    const who = { help, aids: LEVELS[help] }, final = temperFor(who, 0, form), heat = temperFor(who, 0, form, true); expect(temperFor(who, 0, form, false)).toEqual(final);
+    if (form === null && help !== 'full' && help !== 'extra') { expect(heat).toEqual(final); continue; } expect(heat.wait).toBeLessThan(final.wait); expect(heat.pace).toBeLessThanOrEqual(1); expect(heat.spurt).toBeLessThanOrEqual(1); expect(heat.pace + heat.grip).toBeGreaterThan(final.pace + final.grip); expect(heat.grip).toBeLessThan(1.33);
+  }
+});
+
 test('a driver of the computer who knows only some of the others can still be put back on the road', () => {
   const [a, b, c] = [0, 12, 24].map(s => { const v = createVehicle(stage, ground, 'vesper'); v.place(s, 0); return v; }) as [ReturnType<typeof createVehicle>, ReturnType<typeof createVehicle>, ReturnType<typeof createVehicle>];
   a.meet(b.state, 'vesper', NEWS, 0); a.meet(c.state, 'vesper', NEWS, 2); for (let i = 0; i < 10; i++) a.step(STEP, still, []); expect(() => a.place(40, 0)).not.toThrow(); expect(a.state.s).toBeCloseTo(40, 0);

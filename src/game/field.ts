@@ -33,8 +33,14 @@ export const formOf = (stage: StageData, time: number): number => (stage.medals.
 export const formFrom = (gold: number, best: number): number => (gold / GOLD + JOKER) / best;
 /** the gold time of a circuit is that of the computer's best four laps and a little more (medalTimes in rules.ts); the longer way costs so many seconds, and so many a start from standing, of which a shorter race has as much as a long one */
 const GOLD = 1.055, JOKER = 4.4, STANDING = 2.6, WHOLE = (stage: StageData) => stage.whole ?? stage.road.length;
+/** In a heat there is one lap to pull away in or to wait for somebody. As they drive a final nearly everybody would be first: they take so much more of the speed there is and wait so much less, and what goes beyond the most there is they get as tyres */
+const SPRINT = 1.07, HURRY = 0.55, RUBBER = 1.25;
 /** `lost`: races on circuits lost in a row, below zero: won in a row. Each makes them a little kinder, or less kind */
-export function temperFor({ help, aids }: Pick<Settings, 'help' | 'aids'>, lost: number, form: number | null = null): Temper {
+export function temperFor(who: Pick<Settings, 'help' | 'aids'>, lost: number, form: number | null = null, heat = false): Temper {
+  const t = usual(who, lost, form); if (!heat || form === null && who.help !== 'full' && who.help !== 'extra') return t; // the first race of somebody who steers alone is hard enough
+  return { pace: Math.min(1, t.pace * SPRINT), wait: t.wait * HURRY, spurt: Math.min(1, t.spurt * SPRINT), back: t.back, grip: t.grip + RUBBER * Math.max(0, t.pace * SPRINT - 1) };
+}
+function usual({ help, aids }: Pick<Settings, 'help' | 'aids'>, lost: number, form: number | null): Temper {
   const sum = (a: Settings['aids']) => AIDS.reduce((n, id) => n + a[id], 0), like = (Object.keys(LEVELS) as (keyof typeof LEVELS)[]).reduce((a, b) => (Math.abs(sum(LEVELS[b]) - sum(aids)) < Math.abs(sum(LEVELS[a]) - sum(aids)) ? b : a));
   const t = TEMPERS[help === 'custom' ? like : help], k = 1 - 0.025 * clamp(lost, -4, 4); if (form === null) return { pace: Math.min(1, t.pace * k), wait: t.wait, spurt: Math.min(1, t.spurt * k), back: t.back, grip: 1 };
   // a tenth less haste makes a lap only a ninth longer or so; and who is quicker than the computer can be in the middle of the road gets rivals on better tyres
