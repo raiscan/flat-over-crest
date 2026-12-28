@@ -10,9 +10,9 @@ export const DUST_MEDALS: Record<string, readonly [gold: number, silver: number,
   'ferry-1': [159.01, 195.92, 616.43],
   'gorge-1': [160.85, 198.13, 746.29],
   'dunes-1': [177.36, 220.11, 994.86],
-  'salt-1': [159.09, 208.16, 1061],
-  'storm-1': [132.62, 164.66, 778.57],
-  'medina-1': [183.04, 225.16, 521.71],
+  'salt-1': [145.57, 208.16, 1061],
+  'storm-1': [125.99, 164.66, 778.57],
+  'medina-1': [173.89, 225.16, 521.71],
 };
 export const DUST_PACE: Record<'off' | 'on', Partial<Record<CarId, readonly number[]>>> = {
   off: {
