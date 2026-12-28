@@ -118,6 +118,7 @@ With a co-driver chosen, somebody sits behind on every solo bike, holds on round
 * `PILLION` in [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) says where the hips and soles go. Bumps lift them off a moment late, a wheelie makes them hold on tighter, and in a flying stunt they hang from the rider's boots. In a fall the two go off to different sides.
 * From the rider's own eyes nobody else is drawn.
 * `bun art/range/look.ts conker --pillion` shows two.
+* They don't wear the onesies yet. For that `CarModel.suit` and `World.reader` would have to ask for more than the board, the parts of a suit are called `crew_pig_` and the co-driver's here `crew_mate_`, and the habits in `gfx/shed/onesies` need a `Fitting` with `spread` 0 and somebody sitting.
 
 For another bike, follow "Adding one" and then:
 
