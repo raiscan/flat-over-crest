@@ -4,6 +4,7 @@ import { LEVELS } from '../shared/help.ts';
 import { clamp } from '../shared/mathx.ts';
 import type { Standing } from '../ui/types.ts';
 import type { Tuning } from '../sim/tuning.ts';
+import { isShut } from '../stage/circuit.ts';
 import { Crossing } from './crossing.ts';
 import { FoeDriver, type Seat } from './foe.ts';
 
@@ -27,11 +28,11 @@ const TEMPERS: Record<Exclude<HelpLevel, 'custom'>, Omit<Temper, 'grip'>> = {
   off: { pace: 0.79, wait: 0.25, spurt: 0.93, back: 18 },
 };
 /** how quick somebody is: 1 = as quick as the computer can be without better tyres. `time`: of a race over so many laps, with everything that was added */
-export const formOf = (stage: StageData, time: number): number => (stage.medals.gold / GOLD * stage.road.length / WHOLE(stage) + JOKER) / time;
+export const formOf = (stage: StageData, time: number): number => (stage.medals.gold / GOLD * stage.road.length / WHOLE(stage) + (isShut(stage) ? 0 : JOKER) + STANDING * (1 - stage.road.length / WHOLE(stage))) / time;
 /** the same from the best time on a circuit that is not loaded, over all its laps */
 export const formFrom = (gold: number, best: number): number => (gold / GOLD + JOKER) / best;
-/** the gold time of a circuit is that of the computer's best four laps and a little more (medalTimes in rules.ts); the longer way costs so many seconds */
-const GOLD = 1.055, JOKER = 4.4, WHOLE = (stage: StageData) => stage.whole ?? stage.road.length;
+/** the gold time of a circuit is that of the computer's best four laps and a little more (medalTimes in rules.ts); the longer way costs so many seconds, and so many a start from standing, of which a shorter race has as much as a long one */
+const GOLD = 1.055, JOKER = 4.4, STANDING = 2.6, WHOLE = (stage: StageData) => stage.whole ?? stage.road.length;
 /** `lost`: races on circuits lost in a row, below zero: won in a row. Each makes them a little kinder, or less kind */
 export function temperFor({ help, aids }: Pick<Settings, 'help' | 'aids'>, lost: number, form: number | null = null): Temper {
   const sum = (a: Settings['aids']) => AIDS.reduce((n, id) => n + a[id], 0), like = (Object.keys(LEVELS) as (keyof typeof LEVELS)[]).reduce((a, b) => (Math.abs(sum(LEVELS[b]) - sum(aids)) < Math.abs(sum(LEVELS[a]) - sum(aids)) ? b : a));

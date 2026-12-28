@@ -1,9 +1,9 @@
 import { beforeAll, expect, test } from 'bun:test';
-import type { Controls, Ground, SimEvent, StageData } from '../../src/contracts.ts';
+import { Hit, type Controls, type Ground, type SimEvent, type StageData } from '../../src/contracts.ts';
 import { Field, GRID, formOf, temperFor } from '../../src/game/field.ts';
 import { NEWS } from '../../src/game/foe.ts';
 import { fork, Laps } from '../../src/game/laps.ts';
-import { shorter } from '../../src/stage/circuit.ts';
+import { heatOf, shorter } from '../../src/stage/circuit.ts';
 import { LEVELS } from '../../src/shared/help.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
@@ -36,6 +36,15 @@ test('five cars get round four times: everybody takes the joker once, nobody get
   }
 }, 90000);
 
+test('a heat: five cars, one lap, nobody turns off or pays for it, and nobody is far away at the end', () => {
+  const heat = heatOf(stage); for (const skill of [0.55, 0.85]) {
+    const field = new Field(FOUR, heat, ground, { pace: skill, wait: 0.6, spurt: 0.93, back: 0, grip: 1 }), me = createVehicle(heat, ground, 'vesper'), c = me.state, bot = createBot(heat, 0.92), rules = new Laps(heat), events: SimEvent[] = []; me.setAutoGears(true); me.place(...(GRID[4] as [number, number])); field.go(); let t = 0, home = 0, wide = 0;
+    for (; t < 130 && (!home || field.drivers.some(f => f.time === null)); t += STEP) { field.drivers.forEach((f, i) => me.meet(f.ghost ? null : f.car, f.who.car, NEWS, i)); field.step(STEP, c, 'vesper'); me.step(STEP, home ? still : bot.control(c, STEP, skill), events); rules.step(c); if (!home && c.s >= heat.road.length) home = t; for (const f of field.drivers) { if (f.time === null) wide = Math.max(wide, Math.abs(f.car.d)); expect(f.car.joker).toBeFalsy(); } }
+    expect(home).toBeGreaterThan(50); expect([rules.jokers, rules.penalty]).toEqual([0, 0]); expect(wide).toBeLessThan(6.5); expect(events.filter(e => e.type === 'impact' && e.kind === Hit.Block)).toHaveLength(0); for (const f of field.drivers) { expect(f.time).not.toBeNull(); expect([f.laps.jokers, f.laps.penalty]).toEqual([0, 0]); expect(Math.abs(f.time! - home)).toBeLessThan(14); }
+    const { heat: only, place, table } = field.table('You', home, true); expect(only).toBe(true); expect(table[place - 1]!.you).toBe(true);
+  }
+}, 60000);
+
 test('somebody who crawls along a whole lap behind is driven around, and once the others are home they are ghosts to whoever still has to come by', () => {
   const field = new Field(FOUR, stage, ground, { pace: 0.8, wait: 0, spurt: 0.85, back: 0, grip: 1 }), me = createVehicle(stage, ground, 'vesper'), c = me.state, bot = createBot(stage, 0.92), L = stage.road.lap!, events: SimEvent[] = [], bumps = () => events.filter(e => e.type === 'impact' && e.car !== undefined).length;
   const step = (most: number) => { const k = bot.control(c, STEP, 0.8); if (c.speed > most) { k.throttle = 0; k.brake = c.speed > most + 1 ? 0.3 : 0; } field.drivers.forEach((f, i) => me.meet(f.ghost ? null : f.car, f.who.car, NEWS, i)); field.step(STEP, c, 'vesper'); me.step(STEP, k, events); };
@@ -66,6 +75,8 @@ test('once they know how quick somebody is they go by that: slower company for t
   const at = (form: number | null, help: 'strong' | 'full' = 'strong') => temperFor({ help, aids: LEVELS.off }, 0, form), quick = formOf({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 206.81), slow = formOf({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 300);
   expect(quick).toBeGreaterThan(1.03); expect(slow).toBeLessThan(0.8); expect(at(quick).pace).toBeGreaterThan(at(null).pace); expect(at(quick).grip).toBeGreaterThan(1.1); expect(at(quick).grip).toBeLessThan(1.23); expect(at(slow).pace).toBeLessThan(at(0.9).pace); expect(at(slow).grip).toBe(1); expect(at(0.9, 'full').pace).toBeLessThan(at(0.9).pace);
   const heat = shorter({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }, 3); expect(heat.road.length).toBe(3000); expect(Math.abs(formOf(heat, 206.81 * 0.75 + 1) - quick)).toBeLessThan(0.02); // three laps tell as much as four
+  // and one lap too: no joker, but as much of a start as the long race has
+  const one = heatOf({ ...stage, medals: { gold: 227, silver: 0, bronze: 0 } }); expect(one.road.length).toBe(1000); expect(Math.abs(formOf(one, (206.81 - 4.4) / 4 + 1.9) - quick)).toBeLessThan(0.02);
 });
 
 test('a driver of the computer who knows only some of the others can still be put back on the road', () => {
