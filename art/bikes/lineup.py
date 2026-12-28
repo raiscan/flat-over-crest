@@ -2,7 +2,7 @@
 import json, os, sys
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); FROM, TAIL, OUT = sys.argv[1:4]; M = json.load(open(HERE + '/machines.json'))
-ROWS = dict(bikes=(('person', 'billycan', 'elbows', 'lighthouse', 'conker', 'mousetrap'), ('person', 'teaspoon', 'organetto', 'settee', 'carryon', 'longweekend'), ('person', 'kettle', 'daft')), trucks=(('person', 'billycan', 'leek', 'grandad', 'millepiedi'), ('person', 'conker', 'kitchensink', 'daft')))[sys.argv[4]]; K = dict(bikes=1, trucks=.78)[sys.argv[4]]; GAP, EDGE = .40, .45
+ROWS = dict(bikes=(('person', 'billycan', 'elbows', 'lighthouse', 'conker', 'mousetrap'), ('person', 'teaspoon', 'organetto', 'settee', 'carryon', 'longweekend'), ('person', 'kettle', 'fullenglish', 'boilwash', 'daft')), trucks=(('person', 'billycan', 'leek', 'grandad', 'millepiedi'), ('person', 'conker', 'kitchensink', 'daft')))[sys.argv[4]]; K = dict(bikes=1, trucks=.78)[sys.argv[4]]; GAP, EDGE = .40, .45
 def get(n):
     im = Image.open('%s/%s-side%s.png' % (FROM, n, '' if n == 'person' else TAIL)).convert('RGBA'); d = json.load(open('%s/%s-side.json' % (FROM, n))); im = im.crop((0, 0, im.width, int(round(d['ground'])))); box = im.getbbox(); im = im.crop((box[0], box[1], box[2], im.height)); return im.resize((round(im.width * K), round(im.height * K)), Image.LANCZOS), d['px'] * K
 pics = {n: get(n) for r in ROWS for n in r}; px = pics['person'][1]; m = lambda v: int(round(v * px)); wide = [sum(pics[n][0].width for n in r) + m(GAP) * (len(r) - 1) for r in ROWS]; W = max(wide) + 2 * m(EDGE); FOOT = m(.46 / K); H = sum(max(pics[n][0].height for n in r) + m(.30) + FOOT for r in ROWS) + m(.1)

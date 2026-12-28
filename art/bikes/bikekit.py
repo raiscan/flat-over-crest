@@ -39,7 +39,7 @@ class Bike:
             node = key.split('/')[0]; b = Body(lambda x, y, z: F(x, y, z) + thick, box, h); [b.mark('hole', c) for c in holes]; m = b.done().get('paint')
             if m: s.P.setdefault(node + '/' + inside, []).append((m[0], m[1][:, ::-1], -m[2]))
     def save(s, name=None):
-        os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % (name or s.name), s.P); A = np.concatenate([m[0] for k, v in s.P.items() if not k.startswith('rider') for m in v]); FACTS.update(size=[float(q) for q in np.ptp(A, 0)[:2]] + [float(A[:, 2].max())]); json.dump(FACTS, open(HERE + '/work/%s.facts.json' % (name or s.name), 'w'))
+        os.makedirs(HERE + '/work', exist_ok=True); save(HERE + '/work/%s.npz' % (name or s.name), s.P); A = np.concatenate([m[0] for k, v in s.P.items() if not k.startswith(('rider', 'pillion')) for m in v]); FACTS.update(size=[float(q) for q in np.ptp(A, 0)[:2]] + [float(A[:, 2].max())]); json.dump(FACTS, open(HERE + '/work/%s.facts.json' % (name or s.name), 'w'))
         print('%s: %.2f long, %.2f wide, %.2f high, y %.2f to %.2f, lowest %.3f; %d triangles; %.0f s' % (name or s.name, *np.ptp(A, 0)[[1, 0]], A[:, 2].max(), A[:, 1].min(), A[:, 1].max(), A[:, 2].min(), sum(len(m[1]) for k, v in s.P.items() if not k.startswith('rider') for m in v), time.time() - s.t))
 
 
@@ -287,12 +287,23 @@ def pedal(add, way, r=.006, pad=.045, node='frame', side=1): m = [hose(flow(way,
 def numberplate(add, at, look, a, b, node='body', mat='white', frame_=None, thick=.004, r=None): u = unit(look); X = unit(np.cross((0, 0, 1), u)); add('%s/%s' % (node, mat), slab(rrect(a, b, r or min(a, b) * .45, 7), thick, frame(at, X, np.cross(u, X)), .0012))
 
 
+def racer(b, g, rear_w=.185, arms=3, spar='alu', pivot=(-.210, .400), pegs=(-.330, .440)):
+    """what the two road racers share: cast wheels, fork with the thick tubes on top, two spars round the engine, a strong back arm, stubs for bars, high pegs, chain. Returns the outer end of the right grip"""
+    add, two, A, B = b.add, b.two, g.A, g.B; py, pz = pivot
+    place(add, 'wheel_F', A, [('tyre', m) for m in bike_tyre(A[2], .120, .2159, .090, 'slick', 2.0, .062)] + [('metal_dark', m) for m in cast(.2159, .090, arms, 0, .036, .030, .38)] + brake_disc(.160, .114, .058, holes=24) + brake_disc(.160, .114, -.058, holes=24)); two('slider/metal', moved(turned(slab(rrect(.032, .062, .012), .056, frame((0, 0, 0), (0, 1, 0), (0, 0, 1)), .008), -.42), A + V(.062, -.134, .072)))
+    place(add, 'wheel_R', B, [('tyre', m) for m in bike_tyre(B[2], rear_w, .2159, .145, 'slick', 2.0, .088)] + [('metal_dark', m) for m in cast(.2159, .145, arms, 0, .044, .032, .32)] + brake_disc(.105, .070, .090))
+    fork(add, g, .106, .690, (.505, .655), stan=.0205, low=.0275, slide=.135, upside=True, mat='gold', boss=0); head_tube(add, g, (.505, .655), .034); two('frame/' + spar, box_bar(bent([(.040, g.axis(.58)[1] - .02, g.axis(.58)[2]), (.140, .270, .715), (.142, -.080, .560), (.128, py + .01, pz + .02)], .09, 7), np.interp(np.linspace(0, 1, 16), [0, .3, .8, 1], [.034, .044, .044, .050]), .015, .006), slab([(-.05, -.09), (.045, -.10), (.055, .07), (-.03, .10)], .024, frame((.126, py, pz + .01), (0, 1, 0), (0, 0, 1)), .005))
+    two('swing/alu', box_bar(bent([(.112, py, pz), (.122, py - .20, pz + .005), (.124, B[1] + .03, B[2] + .008)], .12, 9), np.interp(np.linspace(0, 1, 11), [0, .4, 1], [.034, .046, .026]), .014, .005), box_bar([(.124, B[1] + .05, B[2]), (.124, B[1] - .045, B[2])], .024, .016, .004)); add('swing/metal', rod(B - (.146, 0, 0), B + (.146, 0, 0), .011)); two('swing/metal', *hexes([B + (.138, 0, 0)], (1, 0, 0), .016, .011)); two('frame/frame', *[bar(w, .010, .05) for w in ([(.110, py + .02, pz + .10), (.095, -.42, .74), (.080, -.74, .86)], [(.110, py + .02, pz + .06), (.085, -.50, .72), (.080, -.66, .82)])])
+    end = V(.262, .275, .815); d = unit((-1, .34, .10)); grips(add, end, d, long=.110, r=.0165, perch=.010, reach=.044); two('steer/metal', rod(end + d * .02, end + d * .165, .0105)); py2, pz2 = pegs; peg(add, (.150, py2, pz2), .070); two('frame/alu', slab([(-.045, -.045), (.050, -.02), (.110, .055), (.075, .085), (-.02, .035)], .009, frame((.142, py2, pz2), (0, 1, 0), (0, 0, 1)), .002)); pedal(add, [(.158, py2 + .005, pz2 - .01), (.164, py2 + .09, pz2 - .02), (.166, py2 + .15, pz2 - .01)], .005, .032); pedal(add, [(-.158, py2 + .005, pz2 - .01), (-.164, py2 + .09, pz2 - .02), (-.166, py2 + .15, pz2 - .01)], .005, .032, side=-1)
+    chain(add, (py + .100, pz - .010), .036, (B[1], B[2]), .098, -.108, n1=16, n2=40); return end
+
+
 # ------------------------------------------------------------------ somebody to ride it: 1.78 m tall, everywhere the same
 THIGH, SHIN, ARM, FORE, SPINE = .440, .435, .290, .285, .500
 def joint(a, b, l1, l2, towards):
     """the knee or elbow between a and b"""
     a, b = V(*a), V(*b); d = b - a; L = min(np.linalg.norm(d), (l1 + l2) * .999); u = unit(d); k = (l1 * l1 - l2 * l2 + L * L) / (2 * L); h = np.sqrt(max(0, l1 * l1 - k * k)); t = V(*towards); t = t - (t @ u) * u; return a + u * k + unit(t) * h, a + u * L
-def rider(add, hip, hand, foot, lean=20, chin=0, h=.013, knees=(.35, 1, .45), elbows=(.7, -.3, -.7), toe=-8, node='rider', apart=.085):
+def rider(add, hip, hand, foot, lean=20, chin=0, h=.013, knees=(.35, 1, .45), elbows=(.7, -.3, -.7), toe=-8, node='rider', apart=.085, wear='suit'):
     """hip: middle between the hip joints; hand, foot: right grip and right peg; lean: of the back, in degrees forwards; chin: how far the head is lifted against the back"""
     hip, hand, foot = V(*hip), V(*hand), V(*foot); q = rad(lean); up = V(0, np.sin(q), np.cos(q)); neck = hip + up * SPINE; sh = neck + V(.185, .005, -.005); hj = hip + V(apart, 0, 0); ank = foot + V(.005, -.035, .085); kn, ank = joint(hj, ank, THIGH, SHIN, knees); el, wr = joint(sh, hand, ARM, FORE, elbows); p = rad(toe); tip = ank + V(.012, .165 * np.cos(p) * 1.0, -.062 + .165 * np.sin(p)); heel = ank + V(0, -.045, -.055); c = rad(lean * .35 - chin); hu = V(0, np.sin(c), np.cos(c)); hf = V(0, np.cos(c), -np.sin(c)); head = neck + up * .070 + hu * .120 + hf * .025; node == 'rider' and FACTS.update(hip=hip.tolist(), hand=hand.tolist(), foot=foot.tolist(), eye=(head + hf * .10 + hu * .02).tolist())
     def limb(a, b, ra, rb):
@@ -308,10 +319,17 @@ def rider(add, hip, hand, foot, lean=20, chin=0, h=.013, knees=(.35, 1, .45), el
     def cut3(f, c, s, name):
         p = [V(*q) for q in s]; lo, hi = np.min(p, 0) - c, np.max(p, 0) + c
         for k, m in Body(f, (lo[1], hi[1], hi[0], lo[2], hi[2]), h).done().items(): add('%s/%s' % (node, name), m)
-    pts = [hip, neck, sh, el, wr, kn, ank]; cut3(suit, .16, pts, 'suit'); cut3(boot, .10, [ank + (kn - ank) * .5, ank, tip, heel], 'boots'); cut3(glove, .09, [wr, wr + (el - wr) * .2], 'gloves')
+    pts = [hip, neck, sh, el, wr, kn, ank]; cut3(suit, .16, pts, wear); cut3(boot, .10, [ank + (kn - ank) * .5, ank, tip, heel], 'boots'); cut3(glove, .09, [wr, wr + (el - wr) * .2], 'gloves')
     c0 = head; w = lambda x, y, z: (x, (y - c0[1]) * hf[1] + (z - c0[2]) * hf[2], (y - c0[1]) * hu[1] + (z - c0[2]) * hu[2]); sh_, ch_ = ball(0, 0, .01, .128, .152, .138), ball(0, .062, -.070, .092, .086, .062); hel = lambda x, y, z: (lambda a, b, c: join(sh_(a, b, c), ch_(a, b, c), .07))(*w(x, y, z))
     b = Body(hel, (c0[1] - .20, c0[1] + .22, .16, c0[2] - .20, c0[2] + .20), h * .7); b.mark('visor', lambda x, y, z: (lambda a, b, c: np.maximum(poly(b, c, [(-.02, .052), (.32, .060), (.32, -.040), (.030, -.036)], .015), -b - .03))(*w(x, y, z)))
     for k, m in b.done().items(): add('%s/%s' % (node, 'helmet' if k == 'paint' else 'glass'), m)
+def pillion(add, driver, lean, hip, foot, own=3, chin=-24, hold=None):
+    """The co-driver on the back of the saddle, both hands round whoever is steering. driver: that one's hip, leaning by lean; own, chin: how the co-driver leans and looks; hold: the right hand, if not at the waist. The pacenotes are pinned to the back in front."""
+    d = V(*driver); q = rad(lean); up = V(0, np.sin(q), np.cos(q)); out = V(0, -np.cos(q), np.sin(q)); c = d + up * .335 + out * .139
+    rider(add, hip, hold or (.182, d[1] + .035, d[2] + .150), foot, own, chin=chin, knees=(.62, 1, .35), elbows=(1, -.35, -.5), node='pillion', wear='cloth')
+    X = (1, 0, 0); add('pillion/white', slab(rrect(.105, .135, .006), .0025, frame(c, X, up), .0008))
+    for i in range(7): w = .078 - .012 * ((i * 5) % 4); add('pillion/%s' % ('red' if i in (1, 4) else 'dark'), slab(rrect(w, .0042, .002), .0012, frame(c + out * .0022 + up * (.088 - .031 * i) + V(w - .082, 0, 0), X, up), .0003))
+    for x in (-.088, .088): add('pillion/red', egg(c + up * .119 + V(x, 0, 0) + out * .006, .0085, .0085, .0085, 12, 8))
 def standing(add, node='rider'): rider(add, (0, 0, .955), (.30, .06, .86), (.10, .02, .0), 0, 0, knees=(.1, 1, 0), elbows=(.6, -.8, 0), toe=0, node=node)
 
 
