@@ -7,6 +7,7 @@ import { LEVELS } from '../../src/shared/help.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import { heatOf, isShut, sharpest } from '../../src/stage/circuit.ts';
 import { TRACKS, createGround, generateStage } from '../../src/stage/index.ts';
+import { layOut, Motion } from '../../src/gfx/props/layout.ts';
 import { LATER, type Later } from '../../src/stage/places.ts';
 
 const UP = 90, SNOW: readonly string[] = ['globe'];
@@ -94,6 +95,12 @@ for (const spec of TRACKS) describe(spec.name, () => {
     const boards = stage.props.filter(p => /^(joker_.|crossing)$/.test(p.type)), crosses = shut!.props.filter(p => p.type === 'shut'); expect(crosses.map(p => [p.x, p.y, p.z, p.yaw])).toEqual(boards.map(p => [p.x, p.y, p.z, p.yaw])); expect(boards.length).toBeGreaterThan(1);
     expect(stage.props.some(p => /^(shut|block)/.test(p.type))).toBe(false); for (let i = 6; i < stage.colliders.segments.length; i += 7) expect(stage.colliders.segments[i]).not.toBe(Hit.Block); expect(heat.colliders.segments.length - stage.colliders.segments.length).toBe(shut!.segments.length); expect(heat.colliders.circles).toBe(stage.colliders.circles);
     for (let i = 0; i < shut!.segments.length; i += 7) for (const q of [0, 1]) { let d = 1e9; for (let s = UP; s < UP + L; s++) d = Math.min(d, Math.hypot(stage.road.x[s]! - shut!.segments[i + q * 2]!, stage.road.z[s]! - shut!.segments[i + q * 2 + 1]!) - Math.max(stage.road.halfL[s]!, stage.road.halfR[s]!)); expect(d).toBeGreaterThan(1); } // whoever stays on the road touches none of it
+  });
+
+  test('what shuts it comes last in the picture, so that it can be left out, and nothing of it moves but the tape', () => {
+    const { props, shut } = layOut(stage, ground), last = props.slice(shut); expect(shut).toBe(layOut({ ...stage, shut: undefined }, ground).props.length); expect(new Set(last.map(p => p.model))).toEqual(new Set(['block0', 'block1', 'stake', 'tape', 'shut']));
+    for (const p of last) expect([p.model, p.mode]).toEqual([p.model, p.model === 'tape' ? Motion.Tape : Motion.Still]); // by the sea the cross once lay on the waves like a boat, and rocked through its board
+    const boards = props.filter(p => /^(joker_.|crossing)$/.test(p.model)), crosses = last.filter(p => p.model === 'shut'); expect(crosses.map(p => [p.x, p.y, p.z, p.yaw])).toEqual(boards.map(p => [p.x, p.y, p.z, p.yaw])); expect(crosses.map(p => p.sx)).toEqual(boards.map(p => p.model === 'crossing' ? 0.56 : 1));
   });
 
   test('a heat is one lap: nobody pays for a joker, no help wants to turn off, and the computer stays on the road and touches nothing', () => {

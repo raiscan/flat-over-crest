@@ -72,7 +72,7 @@ export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, s
     for (let q = cross.q - 44; q <= cross.q + 44; q += 6) { const p = by(clamp(q, 0, aside.count - 1), 0); zones.push({ x: p.x, z: p.z, r: 13 }); } for (let s = cross.s - 44; s <= cross.s + 44; s += 6) { const p = at(s, 0); zones.push({ x: p.x, z: p.z, r: 15 }); }
   }
 
-  for (const p of props) if (/^(joker_.|crossing)$/.test(p.type)) shut.push({ type: 'shut', x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: p.s, d: p.d, n: p.type === 'crossing' ? 0.56 : 1, seed: 1 });
+  for (const p of props) if (/^(joker_.|crossing)$/.test(p.type)) shut.push({ type: 'shut', x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: p.s, d: p.d, ...p.type === 'crossing' && { n: 0.56 } /* narrower; by the sea n = 1 is a boat */, seed: 1 });
   k.shut = { props: shut, segments: Float32Array.from(solid), from, to, side: cross ? 0 : side };
 
   // ---- tyres along the tight bends

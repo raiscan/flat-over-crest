@@ -70,12 +70,13 @@ def stripes(wide, crown, lod):
 
 
 def shut(lod):
-    m = Mesh(); half, high, mid = 1.86, 1.02, 2.15; long = (half * half + high * high) ** .5
-    for turn in (1, -1): # two planks on the board, one over the other, each a white one with a red one on it
-        c, s = half / long, high / long * turn; at = lambda a, b: (a * c - b * s, a * s + b * c); z = -.055 - (.03 if turn < 0 else 0)
-        for w, col, e in ((.215, WHITE, 0), (.145, RED, .008)):
-            drawn(m, [at(-long, -w), at(long, -w), at(long, w), at(-long, w)], z - e, col, 1, (0, mid)); back = [(-x, y + mid, z - e + .004) for x, y in (at(-long, -w), at(-long, w), at(long, w), at(long, -w))]
-            if e == 0: m.poly(back, PLAIN, col)
+    m = Mesh(); half, high, mid = 1.86, 1.02, 2.15; long = (half * half + high * high) ** .5; wide, thick = .215, .045
+    for turn, z in ((1, -.095), (-1, -.150)): # two beams nailed to the board, one over the other: white, with a red one painted on.
+        c, s = half / long, high / long * turn; at = lambda a, b: (a * c - b * s, a * s + b * c); corner = [at(-long, -wide), at(long, -wide), at(long, wide), at(-long, wide)]
+        drawn(m, corner, z, WHITE, 1, (0, mid)); drawn(m, [at(-long, -.145), at(long, -.145), at(long, .145), at(-long, .145)], z - .008, RED, 1, (0, mid)); ring = [(-x, y + mid) for x, y in corner]
+        m.poly([(x, y, z + thick) for x, y in (ring[0], ring[3], ring[2], ring[1])], PLAIN, WHITE)
+        if lod < 2:
+            for (x0, y0), (x1, y1) in zip(ring, ring[1:] + ring[:1]): m.poly([(x0, y0, z), (x0, y0, z + thick), (x1, y1, z + thick), (x1, y1, z)], PLAIN, WHITE)
     return m
 
 
