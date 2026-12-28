@@ -5,6 +5,8 @@ import { LATER, type Later } from './places.ts';
 import { RUN_UP } from './route.ts';
 import { DISTANCES, DISTANCE_WORDS } from './voice.ts';
 
+/** in open country: so many metres before it a sign comes up, seven or eight seconds flat out */
+const AHEAD = 380;
 export interface Bend { s0: number; s1: number; apex: number; dir: 1 | -1; angle: number; radius: number; first: number; last: number; grade: number }
 
 /** corners as a driver sees them: stretches that turn one way, with their tightest radius and total angle */
@@ -107,5 +109,5 @@ export function writeNotes(c: Carver, colliders: ColliderData, bridges: number[]
     } else n.text = words.join(' ');
     n.text = n.text[0].toUpperCase() + n.text.slice(1); n.voice = v;
   }
-  return notes.map(({ end, ...n }) => (void end, n));
+  return notes.map(({ end, ...n }) => (void end, open ? { ...n, from: Math.max(0, n.s - AHEAD) } : n));
 }

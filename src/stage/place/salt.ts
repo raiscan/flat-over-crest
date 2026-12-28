@@ -72,7 +72,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
   const from = way().s(-790); posts(200, 'post', 4, s => s > from - 300 && s < from + 1700 ? -1 : 0);
   // here somebody comes past, on the side where the sun stands; and at the end of it all a wall of sand waits, as high as a mountain
   { const p = k.at(from, 6); k.props.push({ type: 'passer', ...p, yaw: p.psi, s: from, d: 6 }); }
-  put('wall', 60, 5300, Math.PI, { y: LEVEL, n: 780, path: [5600, 1500] });
+  put('wall', 60, 8900, Math.PI, { y: LEVEL, n: 1700, path: [26000, -9000, 14000] }); // a thin band at the start; at the finish it takes a third of the sky
 }
 
 export const salt: Later = {

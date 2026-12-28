@@ -20,10 +20,10 @@ interface Van { body: Piece; wheels: Piece[]; spin: number }
 /**
  * What only the desert of Dust Run has: wrecks, a huge van that comes past or lies on its side, a wall of sand, posts with lamps, and air that grows thick and thin along the way.
  * Everything is told by the things the generator put down: 'lorry', 'ship', 'towers', 'crag' (n = how high), 'tipped' (the van on its side), 'passer' (it comes past from here on), 'wall' (n = how high, path = [half its length, how far its
- * ends lie back]), 'lamppost', and 'murk' (path = metres along the track and how thick the air is there, one after the other).
+ * ends lie back, and how much farther away it is at the start than at the finish]), 'lamppost', and 'murk' (path = metres along the track and how thick the air is there, one after the other).
  */
 export class Desert implements Extra {
-  private readonly movers: Movers; private readonly wall: Wall; private readonly lamps: Lanterns; readonly veils: Veil[]; private van: Van | null = null; private tipped: Van | null = null; private tea: { arm: Piece; q: Turn; x: number; y: number; z: number } | null = null;
+  private readonly movers: Movers; private readonly wall: Wall; /** a wall that comes nearer the farther one drives: so many metres it is farther away at the start; where it stands at the finish; the length of the road */ private comes = 0; private readonly from: [number, number] = [0, 0]; private length = 1; private readonly lamps: Lanterns; readonly veils: Veil[]; private van: Van | null = null; private tipped: Van | null = null; private tea: { arm: Piece; q: Turn; x: number; y: number; z: number } | null = null;
   private murk: number[] = []; /** the sun before the storm */ private readonly sun: Vec3 = [0, 0, 0]; private air_: AirLook | null = null; private ground: Ground | null = null; private readonly a: Turn = [0, 0, 0, 1]; private readonly b: Turn = [0, 0, 0, 1];
   constructor(private r: Renderer, /** what is thrown up here */ private readonly dust: Vec3) { this.movers = new Movers(r); this.wall = new Wall(r, [0.62, 0.43, 0.25]); this.lamps = new Lanterns(r); this.veils = [this.wall, this.lamps]; }
   readonly air: OwnAir = { update: (o, scene, dt, now) => this.blow(o, scene, dt, now) };
@@ -38,7 +38,7 @@ export class Desert implements Extra {
       this.tipped = van(); const q = times(about(1, lies.yaw), about(2, Math.PI / 2 - 0.05), [0, 0, 0, 1]); this.pose(this.tipped, lies.x, lies.y + VAN.wide - 0.22, lies.z, q, 1);
       const seat = this.at(q, [VAN.wide + 0.02, 2.9, -0.5]), up = about(1, lies.yaw + 0.9), x = lies.x + seat[0], y = lies.y + VAN.wide - 0.22 + seat[1], z = lies.z + seat[2]; m.add(m.mesh(driverPart()), 0.9, x, y, z, 1.15, 420).q = up; const hand = this.at(up, [0.29, 0.62, 0]); this.tea = { arm: m.add(m.mesh(teaPart()), 0.7, x + hand[0] * 1.15, y + hand[1] * 1.15, z + hand[2] * 1.15, 1.15, 420), q: up, x, y, z };
     }
-    const [w] = all('wall'); this.wall.tall = w?.n ?? 0; if (w) { this.wall.at = [w.x, w.y, w.z, w.yaw]; [this.wall.long, this.wall.back] = [w.path![0]!, w.path![1]!]; }
+    const [w] = all('wall'); this.wall.tall = w?.n ?? 0; this.comes = 0; if (w) { this.wall.at = [w.x, w.y, w.z, w.yaw]; [this.wall.long, this.wall.back] = [w.path![0]!, w.path![1]!]; this.comes = w.path![2] ?? 0; this.from[0] = w.x; this.from[1] = w.z; this.length = stage.road.length; }
     const posts = all('lamppost'); this.lamps.lamps = new Float32Array(posts.length * LAMP); posts.forEach((p, i) => this.lamps.lamps.set([p.x, p.y + 5.4, p.z, 26, ...(p.n ? [480, 150, 36] : [460, 360, 200]), 0.34], i * LAMP)); // white along the track, orange along the rough way
     this.murk = all('murk')[0]?.path ?? []; if (this.murk.length) { this.air_ = this.r.air; this.r.air = { ...this.air_, fog: { ...this.air_.fog, tint: [...this.air_.fog.tint] } }; for (let c = 0; c < 3; c++) this.sun[c] = this.r.sky.sunColor[c]!; this.thick(0); }
   }
@@ -63,6 +63,7 @@ export class Desert implements Extra {
     if (tipped) { tipped.spin = time * 3.1; this.pose(tipped, tipped.body.x, tipped.body.y, tipped.body.z, tipped.body.q, 1); } // nobody has turned it off
     if (tea) { const near = scene.car ? Math.hypot(scene.car.pos[0] - tea.x, scene.car.pos[2] - tea.z) : 99, wave = near < 90 ? 0.9 + 0.35 * Math.sin(time * 7) : 0.1 * Math.sin(time * 0.7), h = wave / 2; this.b[0] = Math.sin(h); this.b[1] = this.b[2] = 0; this.b[3] = Math.cos(h); times(tea.q, this.b, tea.arm.q); } // cheers
     this.movers.settle(); if (scene.car) this.thick(scene.car.s);
+    if (this.comes) { const left = 1 - clamp((scene.car?.s ?? 0) / this.length, 0, 1), away = this.comes * left * left, { at } = this.wall; at[0] = this.from[0] + Math.sin(at[3]!) * away; at[2] = this.from[1] + Math.cos(at[3]!) * away; }
   }
   /** what twelve tonnes leave in the air behind them */
   private blow(o: Tools, scene: SceneFrame, dt: number, now: number) {
