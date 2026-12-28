@@ -115,7 +115,7 @@ test('the last car stands in at the shop and the championships, and both careers
 
 test('two sheets come off one at a time and the replay leaves them off', async () => {
   host.resetProgress(); expect(kept.has('foc.v1.shed')).toBe(false); expect(game.shed.has('fishtank')).toBe(false);
-  game.settings({ car: 'runnerbean' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(108);
+  game.shed.open('greatgrandad'); /* nobody is slower than a car that stands still */ game.settings({ car: 'runnerbean' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(108);
   expect(game.shed.has('potato')).toBe(true); expect(root.querySelector('.foc-toast')!.textContent).toContain('Couch Potato');
   game.finish(); expect(result.found).toEqual(['potato', 'margherita']);
   expect(root.querySelector('.foc-uncover .model')?.textContent).toBe('Couch Potato');

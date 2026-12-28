@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
-import { SHED } from '../../src/contracts.ts';
-import { Showroom } from '../../src/game/showroom.ts';
+import { CAR_SPEC, SHED } from '../../src/contracts.ts';
+import { Showroom, whole } from '../../src/game/showroom.ts';
+import { roomFor } from '../../src/shared/shed.ts';
 
 const room = new Showroom(), frame = (aspect = 16 / 9) => room.update(.05, 'vesper', 'round', aspect, false, { tyres: 'team', springs: 0, gears: 0, engine: 0 }, 'gravel', 0);
 
@@ -9,10 +10,14 @@ test('the whole machine clears the words, the edge of the picture and the walls 
     room.shed(id, true);
     for (let i = 0; i < 900; i++) {
       const { pos } = frame(aspect).camera, [l, t, r, b] = room.box(aspect);
-      if (l < .37 || t < (id === 'piggyback' ? .4 : .29) || r > .966 || b > .89 || Math.abs(pos[0]) > 5.26 || Math.abs(pos[2]) > 5.66) throw new Error(`${id} at ${aspect}, picture ${i} has bounds ${[l, t, r, b]} from ${pos}`);
+      if (l < .37 || t < (id === 'piggyback' ? .4 : .29) || r > .966 || b > .89 || Math.abs(pos[0]) > 5.26 * roomFor(id) || Math.abs(pos[2]) > 5.66 * roomFor(id)) throw new Error(`${id} at ${aspect}, picture ${i} has bounds ${[l, t, r, b]} from ${pos}`);
     }
   }
   room.shed();
+});
+
+test('everything stands under the beams, and only the trucks get a larger shed for that', () => {
+  for (const id of SHED) { expect(whole(id).top, id).toBeLessThan(3.96 * roomFor(id)); expect(roomFor(id) > 1).toBe(CAR_SPEC[id].size[2] > 5); }
 });
 
 test('step back for the standing co-driver in the garage, then return to the helmet on the shelf', () => {
