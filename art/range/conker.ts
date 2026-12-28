@@ -6,7 +6,7 @@ import { arm, axes, bars, blue, body, bright, clocks, coil, crosser, cycle, dark
 const { sin, cos, PI } = Math, head: V = [0, .94, -.452], tail: V = [0, .628, 1.03];
 /** seen from above: the pale patch is in the middle of the page, the grain runs round it */
 const nut = (x0: number, z0: number, k: number): UV => ([x, , z]) => [.25 + (x - x0) * k, .25 + (z - z0) * k];
-const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.007, 54, .017, .026], legs: [.085, .5, .0225, .016, bright], drums: [.068, .07], stand: .28, clothes: 'wax', block: [.38, .66], rim: { base: [.72, .72, .71], metallic: .94, roughness: .22 },
+const make: Make = { ...crosser, rims: [21 * .0127, 18 * .0127], blocks: [.007, 54, .017, .026], legs: [.085, .5, .0225, .016, bright], drums: [.068, .07], stand: .28, clothes: 'wax', mate: 'tweed', block: [.38, .66], rim: { base: [.72, .72, .71], metallic: .94, roughness: .22 },
   own: { husk: { base: [.15, .27, .045], roughness: .62 }, alloy: { base: [.52, .52, .51], roughness: .4, metallic: .85 }, soot: { base: [.028, .028, .03], roughness: .46, metallic: .3 } } };
 await cycle('conker', make, head, tail, p => {
   const fine = !p.lod, far = p.lod === 2, n = p.count(26, 14, 8), skin = nut(0, -.075, 1.1);

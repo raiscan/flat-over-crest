@@ -701,6 +701,7 @@ export interface SceneFrame {
   odometer?: number;
   /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
+  /** the co-driver is on board: on a motorbike that is somebody on the back, on every one in the picture */ mate?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
   reel?: Reel | null;

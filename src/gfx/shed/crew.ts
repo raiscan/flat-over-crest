@@ -146,6 +146,19 @@ export class Figure {
     return this;
   }
 
+  /** Behind somebody who hangs from the bars: at the end of the chain, a boot in each hand. */
+  trailing(amount: number, ahead: Figure) {
+    const a = saturate(amount), o = this.chest.at, l = ahead.legs[0].want, r = ahead.legs[1].want;
+    set(o, lerp(o[0], (l[0] + r[0]) / 2, a), lerp(o[1], (l[1] + r[1]) / 2 + .06, a), lerp(o[2], (l[2] + r[2]) / 2 + .97, a));
+    this.lean = lerp(this.lean, 1.4, a); this.nod = lerp(this.nod, -.5, a);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1, leg = this.legs[i], arm = this.arms[i], boot = ahead.legs[i].want;
+      blend(arm.want, a, boot[0], boot[1], boot[2] + .04); blend(arm.bend, a, s * .5, -.6, .3);
+      blend(leg.want, a, o[0] + s * .2, o[1] + .05 - .06 * s, o[2] + .9); blend(leg.bend, a, s * .2, -.9, -.5);
+    }
+    return this;
+  }
+
   /** One fall, from the seat back to the seat. The bike may lie down under us. Work in its upright frame.
    *  No velocity to integrate, even when the film goes backwards. Leave enough time at the top to notice the ground. */
   tumble(k: number, seed: number, way: number) {

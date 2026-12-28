@@ -259,6 +259,15 @@
   "roughness": 0.82,
   "clearcoat": 0
  },
+ "wool": {
+  "base": [
+   0.79,
+   0.747,
+   0.64
+  ],
+  "roughness": 0.82,
+  "clearcoat": 0
+ },
  "scarlet": {
   "base": [
    0.58,

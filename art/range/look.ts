@@ -8,6 +8,7 @@
  * --views   three, side, front, rear, top, low, back (three quarters from behind), seat, or angle:up:distance:fov in degrees and metres
  * --shed    rows of `car.shed` (src/sim/shed/): one row of pictures for each. --time runs the picture's own movement for so many seconds first
  * --roll, --pitch, --lift   body angles (radians) and height above ground (metres). --speed m/s, --rpm, --air seconds off the ground
+ * --mate     the co-driver rides along on the back of a motorbike
  * --parked   on its stand without a driver. The seat view hides the driver's own helmet.
  * --steer, --spin, --travel   the wheels, radians and metres. --lod 1 or 2: the other shapes. --hide names to leave out, by their beginning. --beside another car
  */
@@ -92,7 +93,7 @@ rows.forEach((shed, r) => {
   const car = vehicleState(); car.shed = shed as never; for (const o of car.wheels) { o.contact = true; o.travel = travel; o.spin = spin; } car.wheels[0].steer = car.wheels[1].steer = steer; car.handwheel = steer * 11.5;
   car.quat = times(axis(1, 0, 0, angle('pitch')), axis(0, 0, 1, angle('roll')));
   car.speed = angle('speed'); car.rpm = angle('rpm'); car.airTime = angle('air'); car.pos[1] = lift;
-  const moment: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked, inside: false }; if (act) for (let t = 0; t <= time; t += 1 / 60) act.update({ ...moment, time: t });
+  const moment: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked, inside: false, mate: args.includes('--mate') }; if (act) for (let t = 0; t <= time; t += 1 / 60) act.update({ ...moment, time: t });
   const moved = (name: string, q: Quat, at: V) => { const own = act?.pose(name, q, at); if (own !== undefined) return own; const k = wheels.indexOf(name.slice(-2)); if (k >= 0 && /^(wheel|caliper)_/.test(name)) return { at: [at[0], at[1] + travel, at[2]] as V, q: name[0] === 'w' ? times(axis(0, 1, 0, k < 2 ? steer : 0), axis(1, 0, 0, -spin)) : axis(0, 1, 0, k < 2 ? steer : 0) }; return name === 'steering_wheel' ? { q: times(q, axis(0, 0, 1, steer * 6)), at } : { q, at }; };
   views.forEach((v, i) => {
     if (act && moment.inside !== (v === 'seat')) { moment.inside = v === 'seat'; act.update({ ...moment, dt: 0, time }); }

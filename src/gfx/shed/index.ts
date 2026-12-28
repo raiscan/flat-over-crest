@@ -24,6 +24,7 @@ export interface Moment {
   /** the tape on which things leave the machine, so that they lie where they fell after a jump through it, and the ground they come to rest on. Only what the player throws can land on the camera */
   reel?: Reel | null; ground?: Ground | null; camera?: SceneFrame['camera']; aspect?: number;
   /** seen with the driver's own eyes */ inside: boolean;
+  /** the co-driver has come along: on a motorbike somebody sits behind */ mate?: boolean;
 }
 export interface Act {
   /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };

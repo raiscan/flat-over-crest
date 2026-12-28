@@ -2,7 +2,7 @@
 import { CAR_SPEC, Surface, type GroundHit, type Quat, type ShedCar, type Vec3 as V, type VehicleState } from '../../contracts.ts';
 import { BONK, BREW, FLIGHT, FRAME, TOCKS, LID, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
-import { Figure } from './crew.ts';
+import { Figure, offset } from './crew.ts';
 import type { Act, Moment, Place } from './index.ts';
 
 const { sin, cos, atan2, PI } = Math;
@@ -148,6 +148,17 @@ const SEAT: Record<Bike, Seat> = {
   margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
 };
 
+/** Where the co-driver rides. Metres. */
+interface Pillion {
+  /** the hip: height, aft */ hip: [number, number];
+  /** half span, height and aft of the soles */ foot: [number, number, number];
+}
+/** Behind the rider, squeezed on. The scooter carries lunch there, so on that one they crouch on the footboard in front, as a dog does. */
+const PILLION: Record<Bike, Pillion> = {
+  puddle: { hip: [1.02, .50], foot: [.205, .50, .43] }, billycan: { hip: [.955, .565], foot: [.205, .43, .47] }, conker: { hip: [.91, .55], foot: [.19, .405, .44] }, mousetrap: { hip: [1.06, .53], foot: [.2, .53, .46] },
+  margherita: { hip: [.40, -.10], foot: [.065, .245, -.31] },
+};
+
 /** Something loose on it that has a life of its own. t: seconds since the button; lean, tip: how far the bike is from upright and level. */
 type Loose = (name: string, at: V, t: number, lean: number, tip: number, car: VehicleState, time: number) => Place | undefined;
 const hung = pose();
@@ -183,6 +194,15 @@ export function act(id: ShedCar): Act {
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
   const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
   const lunch = bike === 'margherita' ? new Lunch() : null, { move: own, again } = LOOSE[bike] ?? { again: 1 };
+  const mate = new Figure('mate'), shield: Place = { q: [0, 0, 0, 1], at: [0, .335, -.612] };
+  let mated = false, hop = 0, sway = 0;
+  /** the co-driver and the page. It is pinned to the rider's back; on the scooter to the inside of the leg shield. */
+  const along = (name: string): Place | null => {
+    const page = name === 'notes'; if (page && bike === 'margherita') return shield;
+    const who = page ? rider.pose('crew_rider_chest') ?? null : mate.pose(name) ?? null; if (!who || !fallen) return who;
+    rotate(loose.at, upright.q, who.at[0], who.at[1], who.at[2]); mul(loose.q, upright.q, who.q); return loose;
+  };
+  let fallen = 0;
   let machine: VehicleState, since = 9, side = 0, tip = 0, now = 0;
   const hand: V = [0, 0, 0], headlamp = { at: [0, 0, 0] as V, turn: 0 };
   let parked = false, inside = false, fall = 0, rpm = 0, speed = 0;
@@ -233,10 +253,34 @@ export function act(id: ShedCar): Act {
       if (fly) rider.hanging(fly);
       if (lunch && state && !fall) rider.kick(state[0] * 2.7);
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1);
-      rider.solve(m);
-      axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
+      rider.solve(m); mated = !!m.mate && !m.parked && !m.inside;
+      if (mated) {
+        const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
+        // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.
+        const late = m.dt ? 1 - Math.exp(-m.dt * 9) : 0, jolt = Math.max(.75 * rough * smoothstep(3, 9, speed), smoothstep(.02, .2, car.airTime));
+        hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang - sway) * (m.dt ? late : 1);
+        mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * Math.abs(sway));
+        mate.lean = front ? .06 + .05 * rough : .13 + .1 * fast - .04 * up - .1 * hop; mate.bank = (front ? -.12 : -.19) * sway; mate.twist = -.05 * sway;
+        // Down at the page, and up again when it jumps about.
+        mate.nod = front ? .16 : .34 - .5 * hop - .1 * up; mate.look = .3 * lean + .05 * sin(1.3 * m.time);
+        for (let s = -1; s <= 1; s += 2) {
+          if (front) { mate.hand(s, .13 * s, .80, -.40).elbow(s, .8 * s, -.3, .1); mate.foot(s, seat.foot[0] * s, seat.foot[1], seat.foot[2]).knee(s, .2 * s, 1, -.4); continue; }
+          // Round the waist, and right round when the front comes up.
+          offset(hand, coat.at, coat.q, s * lerp(.165, .07, Math.max(up, .6 * hop)), .115, lerp(-.045, -.165, Math.max(up, .6 * hop)));
+          mate.hand(s, hand[0], hand[1], hand[2]).elbow(s, .75 * s, -.5, .35);
+          mate.foot(s, s * (seat.foot[0] + .12 * up + .06 * hop), seat.foot[1] + .1 * up + .05 * hop, seat.foot[2] + .12 * up).knee(s, .5 * s, .4, -1);
+        }
+        if (fly) {
+          // The rider flies by the bars, and the co-driver by the rider's boots.
+          mate.trailing(fly, rider);
+        }
+        if (fall) mate.tumble(fall, Math.floor(state![1]) + 1 + Number(!pegs), lean < 0 ? 1 : -1);
+        mate.solve(m, false);
+      }
+      fallen = fall; axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));
     },
     pose(name, turn, at) {
+      if (name === 'notes' || name.startsWith('crew_mate_')) return mated ? along(name) : null;
       if (!parked || name.startsWith('pizza')) { const pizza = lunch?.pose(name, at); if (pizza !== undefined) return pizza; }
       const free = !parked && own?.(name, at, since, side, tip, machine, now); if (free) return free;
       // From the seat only what is on the bars: the upper arms begin beside the eye, and in a bend one of them would fill a quarter of the view.

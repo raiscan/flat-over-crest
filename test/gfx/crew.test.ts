@@ -165,7 +165,7 @@ test('each outfit fits its share of the model at all three distances', () => {
 });
 
 for (const id of SHED) test(id + ' keeps its crew together at all three distances and leaves them behind when parked', async () => {
-  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false };
+  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 0, time: 1, push: [5, 1, -4], parked: false, inside: false, mate: true };
   car.shed = [1, 0, 0, 0]; car.speed = 18; car.wheels[0].steer = car.wheels[1].steer = .19; car.handwheel = .8;
   let heads: string[] = [];
   for (const lod of ['', '_lod1', '_lod2']) {
@@ -193,7 +193,7 @@ for (const id of SHED) test(id + ' keeps its crew together at all three distance
       if (!lod) heads = helmets.map(n => n.name).sort();
       expect(helmets.map(n => n.name).sort()).toEqual(heads);
       m.inside = true; act.update(m);
-      expect(helmets.filter(n => pose(n) === null)).toHaveLength(id === 'piggyback' ? 2 : 1); // our own; and the pig's sits right on top of it
+      expect(helmets.filter(n => pose(n) === null)).toHaveLength(id === 'piggyback' || id in FRAME ? 2 : 1); // our own; and the pig's sits right on top of it, and nobody looks round for the co-driver on a bike
     }
     m.inside = false; m.parked = true; act.update(m);
     for (const n of parts) if (id === 'piggyback' && n.name === 'crew_pig_head') expect(pose(n)).toBeTruthy(); /* the helmet waits on the board */ else expect(pose(n), n.name).toBeNull();
@@ -216,4 +216,22 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' holds the turning bar
       expect(gap(tip(get('crew_rider_shin' + side), SHIN), [s * PEGS[id][0], PEGS[id][1], PEGS[id][2]])).toBeLessThan(.002);
     }
   }
+});
+
+for (const id of Object.keys(FRAME) as Bike[]) test(id + ' takes the co-driver along, and nobody sits in the way', () => {
+  const act = actOf(id)!, car = vehicleState(), m: Moment = { car, events: [], dt: 1 / 60, time: 0, push: [0, 0, 0], parked: false, inside: false, mate: true };
+  const get = (n: string) => act.pose(n, [0, 0, 0, 1], [0, 0, 0]), helmets = () => gap(get('crew_rider_head')!.at, get('crew_mate_head')!.at), front = id === 'margherita';
+  car.shed = [1, 0, 0, 0]; car.speed = 14; act.update(m);
+  // both hands on the coat in front, or on the leg shield; the page is there to be read
+  const coat = get('crew_rider_chest')!; expect(get('notes')).toBeTruthy(); expect(helmets()).toBeGreaterThan(.27);
+  for (const side of ['_L', '_R']) { const glove = tip(get('crew_mate_sleeve' + side)!, LOWER); if (front) expect(glove[2]).toBeLessThan(-.35); else expect(gap(glove, coat.at)).toBeLessThan(.26); }
+  // up, over a crest, upside down and in a bend: two helmets never share one place
+  for (const [up, stunt, air, roll] of [[1, 0, 0, 0], [.4, 1, .5, 0], [.4, -1, .5, 0], [0, 0, .5, 0], [0, 0, 0, .8], [0, 0, 0, -.8]] as const) {
+    car.shed = [1, 0, front ? 0 : up, front ? 0 : stunt]; car.airTime = air; car.quat = [0, 0, Math.sin(roll / 2), Math.cos(roll / 2)]; for (let i = 0; i < 20; i++) act.update(m); expect(helmets(), `${up} ${stunt} ${air} ${roll}`).toBeGreaterThan(.25);
+  }
+  // both come off, to different sides, and both are back in the end
+  car.airTime = 0; car.quat = [0, 0, Math.sin(.6), Math.cos(.6)]; car.shed = [1, .4, 0, 0]; act.update(m); const a = rotate(car.quat, get('crew_rider_chest')!.at), b = rotate(car.quat, get('crew_mate_chest')!.at); expect(a[0] * b[0]).toBeLessThan(0);
+  car.quat = [0, 0, 0, 1]; car.shed = [1, 1, 0, 0]; for (let i = 0; i < 60; i++) act.update(m); expect(Math.abs(get('crew_mate_chest')!.at[0])).toBeLessThan(.05);
+  // not from the saddle, not in the garage, and not when nobody was asked
+  for (const no of [{ inside: true }, { parked: true }, { mate: false }]) { act.update({ ...m, ...no }); expect([get('notes'), get('crew_mate_head'), get('crew_mate_sleeve_L')]).toEqual([null, null, null]); }
 });

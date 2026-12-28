@@ -95,10 +95,20 @@ How the solo bikes ride:
 * The Conker is for beginners. `mercy` in its `Style` moves every limit at which a rider falls off to 1.8 times the usual, and its trick (`BONK`) keeps the rider on whatever happens for 1.7 seconds. `TOCKS` says when the two conkers meet; the picture and the sound both use it.
 * The Mousetrap's `snap` is the wheelie with other figures: up in a ninth of a second, a fifth more push, and it doesn't stop at the top. With the throttle more than half open it creeps on until it falls, after 1.3 seconds without help and 3.4 with everyday help. The rider's own hand counts, not the engine's: that one closes at every gear change. The trap on the tail follows `car.shed[2]`.
 
+## The co-driver on the back
+
+With a co-driver chosen, somebody sits behind on every solo bike, holds on round the rider's waist and reads the pacenotes, which are pinned to the rider's back. With the co-driver "off" and in rallycross the rider is alone. The same goes for the ghost and for the other player's bike: one's own choice counts for the whole picture.
+
+* It is all in the picture. Weight, handling, times and medals know nothing of it.
+* The scooter carries lunch on the back, so there the co-driver crouches on the footboard, as a dog does, and reads from the leg shield.
+* `PILLION` in [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) says where the hips and soles go. Bumps lift them off a moment late, a wheelie makes them hold on tighter, and in a flying stunt they hang from the rider's boots. In a fall the two go off to different sides.
+* From the rider's own eyes nobody else is drawn.
+* `bun art/range/look.ts conker --mate` shows two.
+
 For another bike, follow "Adding one" and then:
 
 1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
-2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is. Something that dangles gets a line in `LOOSE` there.
+2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is, and in `PILLION` the same for the co-driver. Something that dangles gets a line in `LOOSE` there.
 3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. Its print is a small function in `bike_print.py`.
 4. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
 5. One list knows the bikes by name, and the type checker won't remind you: `RECORDED` in `audio/engine.ts`, which picks a recorded engine for browsers that can't make the sound themselves.
