@@ -133,6 +133,13 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: 2.4, jitter: 5, roughness: .3, loadMs: 40, spoolMs: 65, turbos: 0, mesh: .1, bass: .2,
     lean: .3, rattle: .5, rasp: .8, level: 1.25,
   },
+  // Two bangs close together, then a gap: hoarse and hollow at the bottom, a scream on the pipes, and silence when it shuts.
+  toaster: {
+    cylinders: 4, twoStroke: true, dings: 5.5, gaps: [.38, 1.62, .38, 1.62], runners: [.34, .39, .3, .33], transmission: [1.06, .96, 1.02, .94],
+    pulseMs: 1.9, pressureScale: 1.7, riseMs: .04, decayMs: .46, reboundMs: .6, pipeMs: 1.9, shellMs: .85, pipeReflect: .82, collectorDamping: .3,
+    intake: 1.15, jitter: 170, roughness: .2, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.4, bass: .25,
+    lean: .7, howl: [610, 26, .45, .5], edge: .9, tear: [9100, .95], rasp: 1.5, rattle: .6, pops: [[.5, .05], [.35, .16]], level: .68,
+  },
   sidekick: {
     cylinders: 2, runners: [1.07, 1.84], transmission: [1.18, .76],
     pulseMs: 8.5, pressureScale: 1.14, riseMs: .22, decayMs: 1.48, reboundMs: 2.26, pipeMs: 5.6, shellMs: 2.8, pipeReflect: .54, collectorDamping: .62,
@@ -178,6 +185,8 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   boilwash: { tune: [[0, 1976, .1], [.17, 1976, .1], [.34, 1976, .1]], chord: [], flare: 4200, ring: 3, soft: 1.9, attack: .003, scoop: 1, least: .03, level: .085 },
   // It is a kettle: first a breath, then a whistle that climbs, and it does not want to stop.
   kettle: { tune: [], chord: [], kettle: [1180, 1224], flare: 1700, ring: 1.2, soft: 2.6, attack: .05, scoop: 1, least: .3, level: .14 },
+  // It has one because it must.
+  toaster: { tune: [], chord: [554], flare: 3100, ring: 3.2, soft: 1.3, attack: .003, scoop: .98, least: .1, level: .155 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -202,5 +211,6 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   fullenglish: { cabinHz: 7400, cabinTail: .7, tail: .95, body: .96, outsideHz: 9000, free: true, ground: 1.1, lever: 1 },
   boilwash: { cabinHz: 8300, cabinTail: .7, tail: .96, body: 1.05, outsideHz: 11000, free: true, ground: 1.05, lever: 1.2 },
   kettle: { cabinHz: 8600, cabinTail: .7, tail: .9, body: 1, outsideHz: 10400, free: true, ground: 1.5, lever: 0 },
+  toaster: { cabinHz: 8600, cabinTail: .7, tail: .96, body: 1.06, outsideHz: 11400, free: true, ground: 1.05, lever: 1.3 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };

@@ -152,6 +152,7 @@ const SEAT: Record<Bike, Seat> = {
   carryon: { lamp: [.985, -.72], hip: [.965, .405], foot: [.193, .418, .268, .32], knee: .3, tuck: .6, pegs: false },
   organetto: { lamp: [.941, -.575], hip: [.895, .27], foot: [.18, .335, .14, .3], knee: .42, tuck: .2, pegs: false },
   teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.112, .32, .355, .2], knee: .55, tuck: 1.12, pegs: false },
+  toaster: { lamp: [.784, -.94], hip: [.905, .345], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
   longweekend: { lamp: [1.205, -.3], hip: [.7, .68], foot: [.235, .372, -.095, .3], knee: .5, hinge: [.52, .62], tuck: -.42, pegs: false },
   fullenglish: { lamp: [.971, -.67], hip: [.835, .35], foot: [.285, .262, -.232, .3], knee: .5, pegs: false },
   boilwash: { lamp: [.768, -.93], hip: [.925, .355], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
@@ -179,6 +180,7 @@ const PILLION: Record<Bike, Pillion> = {
   fullenglish: { hip: [.9, .82], foot: [.245, .488, .555] },
   boilwash: { hip: [1.17, .70], foot: [.205, .6, .47], lean: .5 },
   kettle: { hip: [1.0, .92], foot: [.13, .42, .70] },
+  toaster: { hip: [1.12, .69], foot: [.196, .6, .485], lean: .6 },
   margherita: { hip: [.40, -.10], foot: [.065, .245, -.31] },
 };
 
@@ -278,7 +280,7 @@ export function act(id: CarId): Act {
       }
       if (fly) rider.hanging(fly);
       if (lunch && state && !fall) rider.kick(state[0] * 2.7);
-      if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1);
+      if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1, bike === 'toaster' ? state![2] : 0);
       rider.solve(m); mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
         const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
@@ -303,7 +305,7 @@ export function act(id: CarId): Act {
           mate.trailing(fly, rider);
         }
         if (pinned) { axis(shield.q, 1, 0, 0, pinned[2] + laid); tipped(shield.at, 0, pinned[0], pinned[1]); rotate(spot, shield.q, 0, .315, .163); for (let i = 0; i < 3; i++) shield.at[i] -= spot[i]; }
-        if (fall) mate.tumble(fall, Math.floor(state![1]) + 1 + Number(!pegs), lean < 0 ? 1 : -1);
+        if (fall) mate.tumble(fall, Math.floor(state![1]) + 1 + Number(!pegs), lean < 0 ? 1 : -1, bike === 'toaster' ? .8 * state![2] : 0);
         mate.solve(m, false);
       }
       fallen = fall; axis(upright.q, 0, 0, 1, -lean * smoothstep(0, .125, fall) * (1 - smoothstep(.86, 1, fall)));

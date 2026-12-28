@@ -163,8 +163,8 @@ export class Figure {
   }
 
   /** One fall, from the seat back to the seat. The bike may lie down under us. Work in its upright frame.
-   *  No velocity to integrate, even when the film goes backwards. Leave enough time at the top to notice the ground. */
-  tumble(k: number, seed: number, way: number) {
+   *  No velocity to integrate, even when the film goes backwards. Leave enough time at the top to notice the ground. toss: how much higher than from a bike that only lies down. */
+  tumble(k: number, seed: number, way: number, toss = 0) {
     if (k <= 0 || k >= 1) return this;
     const o = this.chest.at, side = way < 0 ? -1 : 1, kind = Math.abs(Math.trunc(seed)) % 3;
     const off = smoothstep(0, .115, k), back = smoothstep(.856, 1, k), free = off * (1 - back);
@@ -172,7 +172,7 @@ export class Figure {
     const beat = (clamp(k, .657, .835) - .7) * 18 * Math.PI, step = side * sin(beat), spring = arc(k, .43, .546);
     const lift = 1 - (1 - saturate(k / .188)) ** 2, drop = saturate((k - .24) / .19) ** 2;
     const hop = arc(k, .837, .992), board = smoothstep(.848, .978, k);
-    const high = lerp(lerp(o[1], 1.87, lift), .102, drop) + spring * .253;
+    const high = lerp(lerp(o[1], 1.87 + .85 * toss, lift), .102, drop) + spring * .253;
     const x = o[0] + side * (1.2 * smoothstep(0, .26, k) - .34 * run) * (1 - board);
     const y = lerp(lerp(high, .851 + .045 * step * step, rise), o[1], board) + .56 * hop;
     const z = o[2] - 1.8 * (1 - (1 - saturate(k / .392)) ** 2) + 2.62 * smoothstep(.41, .709, k) - .82 * smoothstep(.698, .964, k);

@@ -229,7 +229,30 @@ def kettle():
     word(512, 705, 'KETTLE', 128, '#5a3214')
     sheet('#b8803a'); clocks('#f6efdc', '#2a1a10', '#8a5a20', '#a8321c', 'T', 14, 100, 'bar')
 
-{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle}[bike]()
+def toaster():
+    """Aubergine and bone with a thin line of vermilion between them. Drawn four times too large, so that the slanting edges come out smooth."""
+    big = Image.new('RGB', (4096, 4096), primary); b = ImageDraw.Draw(big)
+    def on(back, front, top, k, u, v):
+        return (lambda y, z: ((u[0] + (y-back)*k)*4096, (v + (top-z)*k)*4096)), (lambda y, z: ((u[1] + (front-y)*k)*4096, (v + (top-z)*k)*4096))
+    def edged(at, shape, k, inside=ivory):
+        way = [at(*q) for q in shape]; b.line(way + way[:2], accent, round(.024*k*4096), joint='curve'); b.polygon(way, inside)
+    a, c = flank(-.49, .98, .99, .28); big_flank = [lambda y, z, f=f: tuple(4*x for x in f(y, z)) for f in (a, c)]
+    for at in big_flank:
+        edged(at, [(-.60, .060), (.080, .120), (.300, .330), (.420, .360), (.800, .620), (1.05, .620), (1.05, .800), (.560, .790), (.250, .520), (0, .300), (-.60, .175)], .28)
+    b.rectangle((0, 4*516, 4096, 4*882), primary)
+    for at in on(-.13, .355, 1.02, .98, (.01, .51), .525):
+        edged(at, [(-.20, .800), (.05, .800), (.20, .880), (.42, .930), (.42, .990), (.16, .965), (.02, .875), (-.20, .860)], .5)
+    b.rectangle((4*1010, 4*516, 4096, 4*882), primary); b.rectangle((4*522, 4*402, 4096, 4*518), primary)
+    for at in on(-.97, -.435, 1.07, .43, (.52, .76), .397):
+        b.line([at(-.77, .979), at(-1.0, 1.025)], accent, round(.012*.43*4096))
+    mask.paste(big.resize((1024, 1024), Image.LANCZOS)); m.rectangle((0, 906, 338, 1024), primary); m.rectangle((340, 906, 668, 1024), ivory); m.rectangle((680, 906, 1024, 1024), accent)
+    for at in on(-.97, -.435, 1.07, .43, (.52, .76), .397):
+        d.polygon([tuple(x/4 for x in at(*q)) for q in [(-.560, .858), (-.560, .930), (-.755, 1.000), (-.755, .945)]], '#f4f2ea')
+    for f in (a, c): word(*f(.70, .757), 'HONCHO', 17, '#2a1130')
+    board('HONCHO', '#2a1130', '#f0492a')
+    sheet('#141416'); clocks('#0f1012', '#f3efe4', '#8a9095', '#f0492a', 'H', 14, 330)
+
+{'puddle': puddle, 'margherita': margherita, 'billycan': billycan, 'conker': conker, 'mousetrap': mousetrap, 'lighthouse': lighthouse, 'elbows': elbows, 'carryon': carryon, 'organetto': organetto, 'teaspoon': teaspoon, 'longweekend': longweekend, 'fullenglish': fullenglish, 'boilwash': boilwash, 'kettle': kettle, 'toaster': toaster}[bike]()
 mask.save(here / 'livery_mask.png', optimize=True)
 film.save(here / 'livery_decals.webp', lossless=True, method=5)
 panel.save(here / 'dash_col.webp', quality=94, method=5)
