@@ -1,6 +1,7 @@
 import { CAR_SPEC, limitOf, type Aids, type CarId, type Fit, type TyreId } from '../contracts';
 import { lerp } from '../shared/mathx';
 import { SHED_CHANGES } from './shed';
+import { TRUCK_CHANGES } from './trucks';
 
 const standard = CAR_SPEC.vesper;
 
@@ -87,6 +88,8 @@ export const tyres = {
   chatterX: 13.9, chatterZ: 18.3, splashFull: 30, splashSpeed: 4, splashDelay: .22,
   maxSpin: 225, rearHandGrip: .35, frontGrip: 1, rearGrip: 1, traction: 1,
   wide: 1, // how much of the load the rear tyres are made for, against the front ones: wider tyres mind it less
+  rolling: 1, // how hard they roll, against an ordinary tyre: with less air in them a truck's stay on top of soft ground
+  rough: 0, // how much better they hold for every metre that the ground is rough: long soft springs keep the wheels down
 };
 
 // The driving help. counter, yawHelp and slipLimit, and tc and airAlign above, have four marks: nothing, what the
@@ -1189,24 +1192,7 @@ const changes: Record<CarId, Changes> = {
     tyres: { traction: 1.12, frontGrip: 1.12, rearGrip: 1.12 },
     steering: { rate: 4, lock: .62 },
   },
-  // Twelve tons, two diesels of a thousand horsepower each, and a box as tall as a house. All that is heavy lies between the axles, down in the frame.
-  daft: {
-    chassis: {
-      mass: 12200, front: .48, cg: 1, belly: .62, yawInertia: 63300, pitchInertia: 66300, rollInertia: 13400,
-      spring: 226000, compression: 17000, rebound: 25000, antiRollFront: -28000, antiRollRear: -28000, droop: .144, bump: .216,
-      bumpRate: 2600000, highSpeed: 2, fastCompression: 130000, peakLoad: 640000, drag: 5.3, downforce: 0,
-    },
-    drive: {
-      idle: 700, launch: 1300, resume: 2330, shiftUp: 1980, shiftDown: 1280, shiftTime: .22,
-      speeds: [20, 40, 56, 76, 102, 136, 180, 236], // seven of them
-      torque: [700, 1200, 1700, 2100, 2600, 4330, 6000, 7600, 7900, 7500, 7120, 6460, 4900, 2400], step: 200,
-      turboShare: .5, boostStart: 850, boostFull: 1450, spool: 2.2, dump: 5, diesel: true, revRise: 3600, revFall: 2300, engineBrake: 900, blip: 1900,
-      rearShare: .5, centreLock: 260, axleLock: 220, inertia: 130, brake: 91500, frontBias: .56, handbrake: 60000,
-    },
-    tyres: { frontGrip: .77, rearGrip: .81 },
-    steering: { rate: 2.6, lock: .58 },
-    driver: { minPace: .3, paceRange: .31, sprint: 32 },
-  },
+  ...TRUCK_CHANGES,
 };
 
 // What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.

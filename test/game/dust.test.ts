@@ -49,8 +49,8 @@ test('all the way with gold: the trophy, its coins once, the sticker once, and t
   drive(run, 'tarn', 0.98); expect(purse.coins).toBe(25); expect(run.arrived.car).toBe(2);
 });
 
-test('whoever arrives last has the sticker and nothing else; and the next time the others let up', () => {
-  const { run, purse } = make(), last = drive(run, 'vesper', 1.75).at(-1)!; expect(last).toMatchObject({ over: 0, sticker: true, roads: false, trucks: false }); expect(run.roadsOpen).toBe(false); expect(purse.coins).toBe(0);
+test('whoever arrives last has the sticker and no trophy; and the next time the others let up', () => {
+  const { run, purse } = make(), last = drive(run, 'vesper', 1.75).at(-1)!; expect(last).toMatchObject({ over: 0, sticker: true, roads: false, trucks: true /* bronze on all eight */ }); expect(run.roadsOpen).toBe(false); expect(purse.coins).toBe(0);
   const places = [last.place]; for (let i = 0; i < 6 && places.at(-1)! > 3; i++) places.push(drive(run, 'vesper', 1.75).at(-1)!.place); expect(places.at(-1)!).toBeLessThanOrEqual(3); expect(places.length).toBeLessThan(6);
   expect(letUp('car', 1, 0, [1], [1])).toBe(0);
 });

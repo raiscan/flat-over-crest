@@ -298,8 +298,8 @@ const SHED = {
     }`,
   vertex: `
     vKind = int(aColor.a+.5); vTin = aColor.rgb*aColor.rgb;
-    vP = at(aPosition,vKind,uShed.x,uTime.x); rel = vP-uCam.xyz;
-    prevRel = at(aPosition,vKind,uShed.y,uTime.w)-uCam.xyz+uCamDelta.xyz;
+    vP = at(aPosition,vKind,uShed.x,uTime.x); rel = vP*(1.+uShed.w)-uCam.xyz; /* a truck needs a larger shed: everything in it is worked out at its old size and drawn larger */
+    prevRel = at(aPosition,vKind,uShed.y,uTime.w)*(1.+uShed.w)-uCam.xyz+uCamDelta.xyz;
     normal = vec3(0,1,0);
   `,
   shadow: `if (vKind == ${DAY}) discard;`,
@@ -435,7 +435,7 @@ export class Room implements Drawable {
     if (shed !== this.last) { this.last = shed; this.where = (this.where+1)%PLACES.length; this.since = 0; }
     this.since += scene.dt;
     if (t>=.14 && this.tug<.14) this.since = 0;
-    this.tug = t; k[1] = k[0]; k[0] = .014*Math.sin(r.time*2.17) + .23*Math.sin(this.since*2.84)*Math.exp(-.78*this.since); k[2] = +low;
+    this.tug = t; k[1] = k[0]; k[0] = .014*Math.sin(r.time*2.17) + .23*Math.sin(this.since*2.84)*Math.exp(-.78*this.since); k[2] = +low; k[3] = (shed.big ?? 1)-1;
     this.guest!.motionBlur = r.motionBlur; this.guest!.rayTracing = r.rayTracing;
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {

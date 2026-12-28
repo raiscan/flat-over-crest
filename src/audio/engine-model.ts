@@ -1,6 +1,7 @@
 import type { CarId } from '../contracts';
 import { makeMotorModel, type MotorVoice } from './motor-model';
 import { SHED_VOICES } from './shed';
+import { TRUCK_VOICES, diesel } from './trucks';
 
 export interface EngineVoice {
   cylinders: number;
@@ -60,13 +61,6 @@ const vesper: EngineVoice = {
   valve: [1, 1500, 0.34], bang: 0.55,
 };
 
-/** the old vans of the career, and the taxi */
-const diesel: EngineVoice = {
-    cylinders: 4, runners: [1.3, 1.52, 1.24, 1.46], transmission: [1.12, 0.92, 1.05, 0.9],
-    pulseMs: 9, pressureScale: 1.05, riseMs: 0.035, decayMs: 1.5, reboundMs: 2.7, pipeMs: 7.3, shellMs: 2.5, pipeReflect: 0.3,
-    collectorDamping: 0.6, intake: 0.62, jitter: 70, roughness: 0.22, loadMs: 16, spoolMs: 130, turbos: 1, mesh: 1.2, bass: 0.1,
-    whistle: [340, 1700, 0.036, 300, 900], shrink: 0.15, howl: [150, 0, 0.7, 0.25], edge: 0.5, rattle: 7, level: 0.8,
-  };
 
 /** every car has an engine of its own, and the old vans of the career for grown-ups share a diesel */
 export type EngineId = CarId | 'diesel';
@@ -410,13 +404,7 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
   },
   // Nothing burns in the exhaust. The whistle is for whoever has bolted a turbocharger on.
   diesel,
-  // Two sixes, each as large as a wardrobe, that never quite agree on the beat. Four turbochargers over them, and a sneeze at every gear.
-  daft: {
-    ...diesel, cylinders: 6, runners: [2.1, 2.34, 1.98, 2.28, 2.06, 2.41], transmission: [1.12, 0.9, 1.08, 0.88, 1.1, 0.92],
-    pulseMs: 14, pressureScale: 1.06, riseMs: 0.06, decayMs: 2.3, reboundMs: 4.2, pipeMs: 11.5, shellMs: 5.2, pipeReflect: 0.36,
-    collectorDamping: 0.52, intake: 0.7, jitter: 34, roughness: 0.16, loadMs: 22, spoolMs: 210, turbos: 4, mesh: 1.1, bass: 1.2,
-    whistle: [310, 2050, 0.2, 420, 1300], valve: [8, 620, 1.25], howl: [96, 14, 0.6, 0.4], shrink: 0.1, edge: 0.6, rasp: 0.7, rattle: 4, twin: 0.017, level: 0.33,
-  },
+  ...TRUCK_VOICES,
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {

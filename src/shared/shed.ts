@@ -17,6 +17,8 @@ export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
 export const inGarage = (id: CarId): id is GarageBike => (BIKES as readonly CarId[]).includes(id);
 /** It has figures, a picture and a voice in the folders called shed: whatever is no car. */
 export const special = (id: CarId): id is ShedCar | GarageBike => inShed(id) || inGarage(id);
+/** How much larger the shed is drawn round this machine: its beams hang four metres high, and a truck would stand between them. */
+export const roomFor = (id: CarId): number => ((CAR_SPEC[id].top ?? 0) > 3.2 ? 1.5 : 1);
 
 /** Motorbikes, in the order in which they came. A ghost knows its bike by the place in this list: put new ones at the end. */
 export const MOTORBIKES: readonly (ShedCar | GarageBike)[] = ['puddle', 'margherita', 'sidekick', 'billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'longweekend', 'fullenglish', 'boilwash', 'kettle', 'toaster', 'settee'];
@@ -43,4 +45,9 @@ export const TRICK: Record<ShedCar, { word: string; event: string; one: string; 
   kettle: { word: 'Whistle', event: 'whistle', one: 'Whistle', plural: 'Whistles' },
   piggyback: { word: 'Fly', event: 'fly', one: 'Flight', plural: 'Flights' },
   sidekick: { word: 'Push', event: 'push', one: 'Push', plural: 'Pushes' },
+  dafter: { word: 'Steam', event: 'steam', one: 'Shirt ironed', plural: 'Shirts ironed' },
+  marketday: { word: 'Leeks', event: 'toss', one: 'Bunch of leeks', plural: 'Bunches of leeks' },
+  greatgrandad: { word: 'Cap', event: 'cap', one: 'Tip of the cap', plural: 'Tips of the cap' },
+  centopiedi: { word: 'Wave', event: 'wave', one: 'Wave', plural: 'Waves' },
+  soupkitchen: { word: 'Dinner', event: 'dinner', one: 'Call to dinner', plural: 'Calls to dinner' },
 };

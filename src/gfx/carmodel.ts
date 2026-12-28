@@ -33,7 +33,7 @@ type RGB = [number, number, number];
 interface MaterialEntry { road?: [number, number, number, number, number]; base_color?: number[]; base?: number[]; roughness?: number; metallic?: number; clearcoat?: number; textures?: Record<string, string>; metals?: { gold: RGB; silver: RGB; bronze: RGB } }
 type Table = Record<string, MaterialEntry>;
 export interface Part { name: string; at: RGB; turn: [number, number, number, number]; /** what a steering wheel or needle turns about: the way it is thin */ axis: RGB }
-export interface Lod { solid: Mesh; glass: Mesh; /** where the four wheels begin among the solid triangles, and where each ends */ wheels: number[]; /** a tractor: where each piece of its three sets of tyres begins (farmtyres.ts) */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
+export interface Lod { solid: Mesh; glass: Mesh; /** where the four wheels (a truck may have six) begin among the solid triangles, and where the last one ends */ wheels: number[]; /** a tractor: where each piece of its three sets of tyres begins (farmtyres.ts) */ sets: number[]; /** where the closed belly begins that only shadows are made of, and its length */ belly: [number, number] }
 type NumberPlace = { u: number; v: number; width: number; height: number; angle: number; color: number[] };
 /** the direction a flat round part is thinnest in, of its own y and z (exporters differ) */
 function thin(n: Node): RGB { const lo = [9, 9, 9], hi = [-9, -9, -9]; for (const p of n.parts) for (let i = 0; i < p.position.length; i++) { const k = i % 3, v = p.position[i]; if (v < lo[k]) lo[k] = v; if (v > hi[k]) hi[k] = v; } return hi[2] - lo[2] < hi[1] - lo[1] ? [0, 0, 1] : [0, 1, 0]; }
@@ -97,7 +97,7 @@ const sheets = { turn: breathe };
 interface Choice { look: Livery; current?(): boolean }
 /** A single colour needs no mask. Trim needs the zones, a competition car the lettering as well. */
 const sheetsFor = (id: CarId, l: Livery) => !l.plain ? 2 : CAR_SPEC[id].paint === 'colours' && l.primary === l.secondary && l.secondary === l.accent ? 0 : 1;
-const WHEELS = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'];
+const WHEELS = ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR', 'wheel_ML', 'wheel_MR' /* the first of two axles behind: it goes with the last one */];
 export const MAX_MATERIALS = 40;
 
 /**
@@ -255,7 +255,7 @@ export class CarModel {
       for (const b of belly) { for (let i = 0; i < 8; i++) { const o = (v + i) * 36; for (let a = 0; a < 3; a++) f[(o >> 2) + a] = b[a * 2 + (i >> a & 1)]!; s[(o >> 1) + 7] = 32767; u[o + 32] = this.index.get('body') ?? 0; } for (const i of BOX) idx[k++] = v + i; v += 8; }
       return this.g.mesh({ data: [{ bytes: new Uint8Array(bytes), stride: 36, attributes: [{ name: 'position', loc: ATTR.position, size: 3, type: 'f32', offset: 0 }, { name: 'normal', loc: ATTR.normal, size: 3, type: 's16n', offset: 12 }, { name: 'uv', loc: ATTR.uv, size: 2, type: 'f32', offset: 20 }, { name: 'color', loc: ATTR.color, size: 4, type: 'u8n', offset: 28 }, { name: 'extra', loc: ATTR.extra, size: 4, type: 'u8', offset: 32 }] }], index: idx });
     };
-    const solid = await make(false), glass = await make(true); return { solid, glass, wheels: ends.length === 5 ? ends : [from, from, from, from, from], sets, belly: [from, solid.count - from] };
+    const solid = await make(false), glass = await make(true); return { solid, glass, wheels: ends.length === 5 || ends.length === 7 ? ends : [from, from, from, from, from], sets, belly: [from, solid.count - from] };
   }
   /** the blades lie on the windscreen: they turn about its normal, upwards */
   private findWipers(nodes: Node[]) {

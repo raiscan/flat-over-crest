@@ -303,7 +303,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const along = vf*cos-vx*sin, across = vx*cos+vf*sin;
       const surface = surfaces[w.surface], mu = surface[0], lat = surface[1], lng = surface[2];
       const falloff = surface[3], rollLoss = surface[4], drag = surface[5], roughness = surface[6];
-      const peak = load*mu*(i<2 ? tyres.frontGrip : tyres.rearGrip)*(1-tyres.wetLoss*w.wet)*Math.max(tyres.gripFloor,1-tyres.loadSensitivity*(load/made[i]-1));
+      const peak = load*mu*(i<2 ? tyres.frontGrip : tyres.rearGrip)*(1-tyres.wetLoss*w.wet)*Math.max(tyres.gripFloor,1-tyres.loadSensitivity*(load/made[i]-1))*(1+tyres.rough*roughness);
       const denom = Math.max(tyres.lowSpeed,Math.abs(along));
       const longSlip = w.spinRate*b.radius-along;
       let push = 0, grip = 0;
@@ -344,7 +344,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       w.spinRate = clamp(spin-clamp(spin,-stop,stop),-tyres.maxSpin,tyres.maxSpin);
       w.spin += w.spinRate*dt;
       const digging = roughness*tyres.digging*Math.abs(across);
-      const resistance = load*(rollLoss + drag*magnitude + digging);
+      const resistance = load*(rollLoss + drag*magnitude + digging)*tyres.rolling;
       const forceF = push*cos+grip*sin - load*(sy*slopeX[i]+dy*slopeZ[i]) - resistance*vf/Math.max(tyres.rollingSpeed,magnitude);
       const forceR = grip*cos-push*sin + load*(dy*slopeX[i]-sy*slopeZ[i]) - resistance*vx/Math.max(tyres.rollingSpeed,magnitude);
       longitudinal += forceF; lateral += forceR; vertical += load;

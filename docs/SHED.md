@@ -22,10 +22,17 @@ You can also type a word in the garage or the shed. No need to press Enter. On a
 | Tuppence Kettle | Finish a road in the rain | `choo` | Whistle |
 | Twigg Sidekick | Jump ten metres in one go. Try Järvilinna | `boot` | Push |
 | Onesie Piggyback | Toot the horn ten times in one run in an ordinary car | `oink` | Fly |
+| Plinth Dafter | Comes with the Daft | `hiss` | Steam |
+| Kitami Market Day | Comes with the Leek | `leek` | Leeks |
+| Wade Great-Grandad | Comes with Grandad | `ahem` | Cap |
+| Brenta Centopiedi | Comes with the Millepiedi | `wave` | Wave |
+| Norrbo Soup Kitchen | Comes with the Kitchen Sink | `soup` | Dinner |
 
 The horn does the trick. Press **B** or **L**, use the controller's horn button or tap the round picture on a touch screen. The ring fills up as the trick gets ready again. In the tank, try holding the brake as you fire. The gun swings round and the fish goes the other way. With just one wheel driven, the Sidekick can get stuck in deep snow. Keep your foot down for a second and the passenger gets off and pushes without being asked.
 
 The deckchair on the Long Weekend goes back a notch, then another, then up again. The sausages on the Full English spit for two seconds with everything the engine has. The drum of the Boil Wash screams up, and flames come out of both hoses. The Kettle whistles, the lid dances, and all the steam goes to the back wheel.
+
+The last five are the trucks of Dust Run in fancy dress. Whoever wins one for the garage finds its brother here. They drive exactly like them, and their tricks push nothing: irons steam, leeks fly, a cap is tipped, a ripple runs from head to tail, pans clang.
 
 On the Piggyback, tap to hop or hold to glide. You can steer a little in the air. Let go to come down. Try it just as you leave a crest. The co-driver will find the page again.
 
@@ -49,7 +56,7 @@ Choose **Co-driver** just below **Car** in the Piggyback garage. It’s the same
 
 ## Where you can drive
 
-Take one on any rally road, a random road, against a rival or into a rallycross heat and final. A place on the grid won with a machine for fun belongs to that machine. Change to an ordinary car or a motorbike in between and you start with a new heat. Drivers at the table of two can borrow any of them. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
+Take one on any rally road, a random road, against a rival or into a rallycross heat and final. A place on the grid won with a machine for fun belongs to that machine. Change to an ordinary car or a motorbike in between and you start with a new heat. Drivers at the table of two can borrow any of them but the trucks. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
 
 The shed keeps a best time for each machine on each road. A heat and a final have separate times.
 

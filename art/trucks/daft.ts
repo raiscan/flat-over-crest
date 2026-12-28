@@ -1,14 +1,16 @@
 /**
- * The Daft for the game: a removal van for the desert with two of everything. bun art/trucks/daft.ts makes its three shapes, the block for shadows, its table of materials and,
+ * The Daft for the game: a removal van that was built to win in the desert, with two engines. bun art/trucks/daft.ts makes its three shapes, the block for shadows, its table of materials and,
  * with print.py, its pictures. Its measures are those of the clay (daft.py): to the right, forwards from the middle of the wheelbase, up. Metres.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { CAR_SPEC } from '../../src/contracts.ts';
 import { Press, type UV, type V, X, Y, Z, mul, plus, steps } from '../range/press.ts';
 import { lamp, plate } from '../range/open.ts';
+import { lampBar } from './parts.ts';
 import { F, at, axle, black, body, bright, coil, dark, flow, mud, paint, pipe, rounded, seats, sides, slab, tipped, unit, wheel } from './kit.ts';
 
-const id = 'daft', spec = CAR_SPEC[id], dir = `assets/car/${id}/`, { sin, cos, PI, max, sqrt } = Math;
+/** The same truck in full dress: a sofa half out of the door, ironing boards for a wing, scoops, four chimneys, a pot plant. Without it the tail lift is up and shut, and the roof is flat. */
+const DRESSED = process.argv.includes('--dressed'), id = DRESSED ? 'dafter' : 'daft', spec = CAR_SPEC[id], dir = `assets/car/${id}/`, { sin, cos, PI, max, sqrt } = Math;
 const WIDE = 1.27, TAIL = -3.45, ROOF = 4.74, PEAK = 2.92, LEDGE = 1.34, SILL = 1.52, AXLE = spec.wheelbase / 2, FRAME = 1.46, HIGH = spec.radius;
 /** how high the arch over the wheel stands, at this place along the truck */
 const arch = (y: number) => { const d = Math.abs(Math.abs(y) - AXLE); return d < 1 ? .86 + sqrt(1 - d * d) : 0; };
@@ -17,7 +19,7 @@ const K = .105;
 const flank = (s: number): UV => ([, y, z]) => [.365 - s * z * K, (s > 0 ? .505 : .895) - y * K];
 const brow: UV = ([x, y]) => [.867 - x * K, .505 - y * K], stern: UV = ([x, y]) => [.867 + x * K, .17 + (4.77 - y) * K], face: UV = ([x, y]) => [.867 - x * K, .525 + (3.27 - y) * K];
 const top: UV = ([x, , z]) => [.34 + z * K, .89 - x * .082], scoop: UV = ([x, , z]) => [.735 + (x + 1) * .115, .78 + (z + 2.45) * .095];
-const hide: UV = ([x, y, z]) => [.45 + x * .3 + z * .11, .045 + y * .11];
+const hide: UV = ([x, y, z]) => [.45 + x * .3 + z * .11, .02 + y * .085]; // the black leather at the top of the picture, which ends at .31
 
 /** a flat sheet of the side between two lines: stations along the truck, how far down and how far up it goes there */
 function side(p: Press, name: string, s: number, x: number, along: number[], low: (y: number) => number, high: (y: number) => number, rows: number, material = paint, uv: UV | undefined = flank(s), f = 1) {
@@ -39,7 +41,8 @@ function box(p: Press) {
     side(p, body, s, WIDE, steps(p.count(4, 2, 1), -1.03, 1.17), level(2.16), level(ROOF), nr); side(p, body, s, WIDE, [1.17, LEDGE], level(SILL), level(ROOF), nr);
     side(p, body, s, WIDE, [LEDGE, 1.9, 2.52, 2.72, PEAK], y => 3.30 + max(0, y - 2.52) * 1.2, level(ROOF), nr);
     // Wooden rails for the ropes, and bright angle along every edge.
-    for (const [z, a, b] of [[2.30, -3.40, 1.30], [3.62, -3.40, 2.62], [4.42, -3.40, 2.86]] as const) beam(p, body, 'wood', at(s * 1.285, a, z), at(s * 1.285, b, z), .036, .084);
+    if (DRESSED) for (const [z, a, b] of [[2.30, -3.40, 1.30], [3.62, -3.40, 2.62], [4.42, -3.40, 2.86]] as const) beam(p, body, 'wood', at(s * 1.285, a, z), at(s * 1.285, b, z), .036, .084);
+    else for (const [z, a, b] of [[2.24, -3.40, 1.30], [4.48, -3.40, 2.86]] as const) beam(p, body, 'alu', at(s * 1.277, a, z), at(s * 1.277, b, z), .020, .050);
     for (const [a, b] of [[at(s * 1.262, -3.44, SILL), at(s * 1.262, -3.44, ROOF)], [at(s * 1.262, 2.91, 3.78), at(s * 1.262, 2.91, ROOF)], [at(s * 1.262, 2.52, 3.31), at(s * 1.262, 2.91, 3.79)]] as const) beam(p, body, 'alu', a, b, .062, .062, F);
     beam(p, body, 'alu', at(s * 1.262, TAIL, 4.73), at(s * 1.262, PEAK, 4.73), .062, .062);
     // The back: a frame round the door.
@@ -59,11 +62,11 @@ function box(p: Press) {
   p.skin(body, 'wood', [-1.22, 1.22], [TAIL, -1.05], (x, y) => at(x, y, 1.62), Y); p.skin(body, 'lining', [-1.22, 1.22], [TAIL, -1.05], (x, y) => at(x, y, 4.6), mul(Y, -1)); p.skin(body, 'lining', [-1.22, 1.22], [1.6, 4.6], (x, z) => at(x, -1.05, z), Z);
   p.box('underbody', 'underbody', at(0, -.95, 1.50), [2.46, .10, 4.9]);
   // The shutter does not close: the sofa. Below it, on the floor, the tail lamps.
-  const slats = p.count(9, 9, 3), h = .74 / slats; for (let i = 0; i < slats; i++) p.box(body, 'alu', at(0, -3.42, 3.93 - h * (i + .5)), [2.16, h * .88, .022], 0); if (p.lod < 2) p.skin(body, black, [-1.08, 1.08], [3.2, 3.92], (x, z) => at(x, -3.41, z), Z); p.box(body, black, at(0, -3.435, 3.17), [2.16, .035, .045]);
+  const slats = DRESSED ? p.count(9, 9, 3)! : p.count(28, 14, 4)!, h = (DRESSED ? .74 : 2.31) / slats; for (let i = 0; i < slats; i++) p.box(body, 'alu', at(0, -3.42, 3.93 - h * (i + .5)), [2.16, h * .88, .022], 0); if (p.lod < 2) p.skin(body, black, [-1.08, 1.08], [DRESSED ? 3.2 : 1.62, 3.92], (x, z) => at(x, -3.41, z), Z); if (DRESSED) p.box(body, black, at(0, -3.435, 3.17), [2.16, .035, .045]); else lift(p);
   // Two hatches over the engines stand in the print. Handles.
   if (!p.lod) for (const s of sides) for (const y of [-.12, .24]) p.box(body, black, at(s * 1.283, y, 2.52), [.03, .10, .035], .008);
   // Two scoops on the roof, one for each engine.
-  for (const x of [-.62, .62]) {
+  if (DRESSED) for (const x of [-.62, .62]) {
     p.box(body, paint, at(x, 1.85, 4.86), [.68, .32, 1.10], p.lod === 2 ? 0 : .07, scoop); if (p.lod < 2) p.box(body, black, at(x, 2.40, 4.875), [.54, .19, .03], .012);
     if (!p.lod) for (const z of [-.05, 0, .05]) p.box(body, 'alu', at(x, 2.417, 4.875 + z), [.53, .008, .02]);
   }
@@ -84,6 +87,16 @@ function box(p: Press) {
   plate(p, 'bumper_R', at(.78, -3.572, 1.44), .5);
 }
 
+/** The tail lift, up and shut: a ribbed platform before the door, on two arms with their rams */
+function lift(p: Press) {
+  const Y0 = -3.50, low = 1.575, high = 3.36, W = 1.07; p.box(body, 'alu', at(0, Y0 - .012, (low + high) / 2), [2 * W, high - low, .035], p.lod ? 0 : .008);
+  for (const z of steps(p.count(9, 5, 2)!, low + .05, high - .05)) p.box(body, 'alu', at(0, Y0 - .040, z), [2 * W - .10, .045, .030], p.lod ? 0 : .008); for (const x of [-W + .03, -.36, .36, W - .03]) p.box(body, 'alu', at(x, Y0 - .044, (low + high) / 2), [.055, high - low, .036], p.lod ? 0 : .008);
+  for (const s of sides) {
+    pipe(p, body, dark, [at(s * .62, -3.16, 1.30), at(s * .62, -3.42, 1.30), at(s * .62, -3.60, 1.40), at(s * .62, -3.60, 1.86)], .040, p.count(14, 7, 3)!, p.count(10, 6, 4)!); p.tube(body, dark, at(s * .50, -3.10, 1.18), at(s * .50, -3.38, 1.28), .042, p.count(12, 7, 4), true); p.tube(body, bright, at(s * .50, -3.38, 1.28), at(s * .50, -3.59, 1.42), .024, p.count(10, 6, 4));
+    if (p.lod < 2) { for (const z of [1.70, 3.24]) p.box(body, 'caliper', at(s * (W - .13), Y0 - .064, z), [.20, .07, .006], 0); for (const z of [2.2, 3.0]) { p.box(body, black, at(s * 1.115, -3.475, z), [.05, .12, .05], .008); p.box(body, bright, at(s * 1.09, -3.545, z), [.09, .035, .02], 0); } }
+  }
+}
+
 /** The two engines lie low, one behind the other. Each has a turbo to either side, and each turbo a chimney. */
 function engines(p: Press) {
   p.skin('underbody', 'underbody', [-1.03, 1.17], [1.4, 2.16], (y, z) => at(0, y, z), X); p.skin('underbody', 'underbody', [-1.26, 1.26], [-1.03, 1.17], (x, y) => at(x, y, 2.158), mul(Y, -1));
@@ -98,7 +111,14 @@ function engines(p: Press) {
       const o = at(s * .93, y, 1.63), ax = F, n = p.count(28, 16, 8); p.lathe(body, 'alu', o, ax, [[.02, .06], [.03, .155], [.08, .175], [.13, .155], [.14, .09], [.24, .085], [.25, .072], [.18, .06], [.16, .001]], n); p.lathe(body, 'rust', o, ax, [[-.19, .001], [-.19, .11], [-.15, .14], [-.07, .14], [-.02, .08], [.02, .06]], n);
     }
   }
-  for (const [i, y] of [.98, -.86].entries()) for (const s of sides) {
+  if (!DRESSED) for (const s of sides) { // both turbos of a side go into one chimney
+    const n = p.count(26, 14, 8)!, way = [at(s * 1.12, .06, 1.70), at(s * 1.26, .06, 1.78), at(s * 1.385, .06, 2.06), at(s * 1.40, .06, 3.0), at(s * 1.40, .06, 3.95), at(s * 1.40, .06, 4.66), at(s * 1.40, -.02, 4.92), at(s * 1.41, -.24, 5.12)], { way: w, ways } = pipe(p, body, bright, way, .115, p.count(34, 18, 9)!, n), end = w.at(-1)!, d = ways.at(-1)!;
+    p.lathe(body, black, end, d, [[-.16, .001], [-.16, .105], [.0, .108]], n, undefined, .5); p.lathe(body, bright, end, d, [[-.02, .115], [-.004, .122], [.004, .120], [.004, .108]], n);
+    for (const [y, q] of [[.42, .28], [-.68, -.22]] as const) pipe(p, body, 'rust', [at(s * .93, y, 1.63), at(s * 1.02, (y + q) / 2, 1.62), at(s * 1.13, q, 1.66), at(s * 1.17, .06, 1.72)], .085, p.count(14, 7, 4)!, p.count(16, 10, 6)!);
+    if (p.lod < 2) for (const z of [2.46, 4.30]) { p.box(body, black, at(s * 1.33, .06, z), [.14, .05, .10]); p.lathe(body, black, at(s * 1.40, .06, z), Y, [[-.028, .115], [-.024, .128], [.024, .128], [.028, .115]], n); }
+    p.skin(body, 'alu', steps(p.count(14, 8, 4)!, -1.75, 1.75), [0, 1], (a, t) => at(s * (1.40 + .148 * cos(a)), .06 + .148 * sin(a), 2.58 + 1.60 * t), (a: number) => [s * cos(a), 0, -sin(a)]); if (!p.lod) for (const z of steps(13, 2.66, 4.10)) for (const a of [-1.2, -.6, 0, .6, 1.2]) p.box(body, black, at(s * (1.40 + .149 * cos(a)), .06 + .149 * sin(a), z), [.006, .060, .036], 0, undefined, [[s * cos(a), 0, -sin(a)], Y, [s * sin(a), 0, cos(a)]]);
+  }
+  if (DRESSED) for (const [i, y] of [.98, -.86].entries()) for (const s of sides) {
     const k = i ? -1 : 1, n = p.count(26, 14, 8), long = p.count(34, 18, 9), way = [at(s * .92, y - .22 * k, 1.60), at(s * 1.16, y - .06 * k, 1.74), at(s * 1.385, y, 2.06), at(s * 1.395, y, 3.0), at(s * 1.395, y, 3.95), at(s * 1.395, y, 4.75), at(s * 1.395, y - .08, 5.02), at(s * 1.40, y - .36, 5.24)];
     const { way: w, ways } = pipe(p, body, bright, way, .135, long, n), end = w.at(-1)!, d = ways.at(-1)!;
     p.lathe(body, black, end, d, [[-.16, .001], [-.16, .125], [.0, .128]], n, undefined, .5); for (const q of p.lod === 2 ? [0] : [0, .16]) p.lathe(body, 'gold', plus(end, d, -q), d, [[-.03, .137], [-.027, .148], [.004, .148], [.006, .128]], n);
@@ -114,6 +134,7 @@ function frame(p: Press) {
   // Tanks between the axles, under the engines; gearboxes and shafts.
   for (const s of sides) { p.box('underbody', 'alu', at(s * .82, .08, 1.17), [.56, .42, 1.30], p.lod === 2 ? 0 : .06); if (p.lod < 2) for (const y of [-.30, .46]) p.box('underbody', black, at(s * .82, y, 1.17), [.575, .435, .05]); }
   p.box('underbody', dark, at(0, .1, 1.12), [.46, .40, .80], p.lod ? 0 : .08); for (const y of [1, -1]) p.tube('underbody', dark, at(0, y * .48, 1.08), at(0, y * 1.86, .84), .055, p.count(10, 7, 4));
+  for (const [n, f] of [['F', AXLE], ['R', -AXLE]] as const) for (const s of sides) p.node(`wheel_${n}${s < 0 ? 'L' : 'R'}`, at(s * spec.track / 2, f, HIGH)); // the game wants the wheels one after the other
   for (const [n, f] of [['F', AXLE], ['R', -AXLE]] as const) for (const s of sides) {
     const name = n + (s < 0 ? 'L' : 'R'), o = at(s * spec.track / 2, f, HIGH); wheel(p, 'wheel_' + name, o, s, HIGH, spec.tyre, .35);
     p.node('caliper_' + name, o); p.box('caliper_' + name, dark, plus(o, [-s * .17, 0, 0]), [.16, .40, .30], p.lod ? 0 : .04); if (n === 'F') p.box('caliper_' + name, dark, plus(o, [-s * .24, -.14, .28]), [.05, .05, .36]);
@@ -148,7 +169,9 @@ function cab(p: Press) {
     // Lamps in pairs, two to dip and two that do not; the ambers.
     lamp(p, 'lamps', at(s * .86, 3.012, 1.99), .125, 'lamp_head'); lamp(p, 'lamps', at(s * .86, 3.012, 1.62), .125, 'lamp_drive'); p.box('lamps', 'lamp_indicator', at(s * 1.075, 2.975, 1.81), [.075, .19, .05], p.lod ? 0 : .015);
     if (p.lod < 2) for (const z of [1.50, 1.72]) p.box(body, black, at(s * 1.13, 2.90, z), [.10, .024, .13]);
+    if (!DRESSED && !p.lod) for (const z of [1.99, 1.62]) for (const k of [-.055, .055]) { p.tube(body, black, at(s * .86 + k, 3.062, z - .125), at(s * .86 + k, 3.062, z + .125), .005, 5); p.tube(body, black, at(s * .86 - .125, 3.064, z + k), at(s * .86 + .125, 3.064, z + k), .005, 5); }
   }
+  if (!DRESSED) lampBar(p, body, 2.90, 3.41, [-.78, -.27, .27, .78], .10, { feet: [[-.90, 3.24], [0, 3.24], [.90, 3.24]] });
   p.skin(body, paint, [-1, 0, 1], [LEDGE, 2.2, NOSE - r, NOSE], (x, y) => at(x * (y > 2.9 ? w - r : w - .02), y, 3.242), Y, ([x, , z]) => [.02 + x * .005, .998 + z * .0003]);
   for (const s of sides) p.tube(body, paint, at(s * (w - .02), LEDGE, 3.222), at(s * (w - .02), 2.93, 3.222), .02, p.count(8, 5, 4));
   p.skin('glass', 'glass', [-SCREEN.half, 0, SCREEN.half], [SCREEN.low, SCREEN.high], (x, z) => at(x, 2.972, z), F);
@@ -174,6 +197,7 @@ async function inside(p: Press, suffix: string) {
   pad(at(0, 2.70, 2.25), [2.04, .40, .16], .02, 0, .42); pad(at(0, 2.85, 2.17), [2.10, .11, .22], .02, 0, .5); p.box('interior', black, at(0, 2.88, 3.145), [2.04, .13, .14], p.lod ? 0 : .025);
   for (const s of sides) for (const [y, z, long, high] of [[2.90, 2.66, .11, .92], [1.67, 2.70, .10, .88]] as const) p.box('interior', black, at(s * 1.045, y, z), [.07, high, long], p.lod ? 0 : .015);
   p.tube('interior', dark, hub, at(EYE[0], 2.70, 1.80), .03, p.count(10, 6, 4));
+  if (!DRESSED) { p.box('interior', black, at(-.52, 2.66, 2.385), [.30, .11, .08], p.lod ? 0 : .015); if (!p.lod) p.box('interior', bright, at(-.52, 2.616, 2.385), [.26, .075, .004], 0); return; }
   // The pot plant had this seat first. Now it lives on the shelf, and nods.
   const o = at(-.34, 2.80, 2.225), plant = 'wobble_plant'; p.node(plant, o); p.lathe(plant, 'pot', o, Y, [[0, .0001], [0, .056], [.10, .074], [.10, .082], [.125, .082], [.125, .068], [.112, .0001]], p.count(20, 12, 7));
   const leaves = p.count(11, 8, 5); for (let i = 0; i < leaves; i++) {
@@ -215,15 +239,15 @@ mkdirSync(dir + 'tex', { recursive: true });
 const used = new Set<string>();
 for (const lod of [0, 1, 2]) {
   const suffix = lod ? '_lod' + lod : '', p = new Press(lod); p.node(body);
-  box(p); engines(p); frame(p); cab(p); sofa(p); wing(p); await inside(p, suffix); mud(p, 3.4);
+  box(p); engines(p); frame(p); cab(p); if (DRESSED) { sofa(p); wing(p); } await inside(p, suffix); mud(p, 3.4);
   for (const node of p.nodes.values()) for (const part of node.parts) used.add(part.material);
   p.write(dir + 'car' + suffix + '.glb'); console.log(id, lod, [...p.nodes.values()].filter(n => n.parts.length).length, 'parts', [...p.nodes.values()].reduce((n, node) => n + node.parts.reduce((m, a) => m + a.index.length / 3, 0), 0), 'triangles');
 }
 // What shadows and mirrors see from far away: the box, the cab, four wheels.
 const block = new Press(2);
 block.box(body, paint, at(0, (TAIL + PEAK) / 2, 4.02), [2.54, 1.44, PEAK - TAIL], 0, () => [.05, .02]); block.box(body, paint, at(0, (TAIL + LEDGE) / 2, 2.42), [2.54, 1.80, LEDGE - TAIL], 0, () => [.05, .02]); block.box(body, paint, at(0, 2.16, 2.36), [2.24, 1.72, 1.64], 0, () => [.867, .6]);
-block.box(body, dark, at(0, 0, 1.2), [1.6, .5, 5.8]); for (const f of sides) block.tube(body, 'tyre', at(-1.27, f * AXLE, HIGH), at(1.27, f * AXLE, HIGH), HIGH, 14, true); for (const s of sides) for (const y of [.98, -.86]) block.tube(body, dark, at(s * 1.395, y, 2), at(s * 1.395, y - .1, 5.1), .135, 6, true);
-block.box(body, 'cloth', at(.1, -3.75, 1.75), [.8, .6, .8]); block.box(body, 'linen', at(0, -3.02, 5.68), [1.44, .03, .36]); block.box(body, 'linen', at(0, -3.02, 5.22), [1.44, .03, .36]); block.write(dir + 'car_proxy.glb');
+block.box(body, dark, at(0, 0, 1.2), [1.6, .5, 5.8]); for (const f of sides) block.tube(body, 'tyre', at(-1.27, f * AXLE, HIGH), at(1.27, f * AXLE, HIGH), HIGH, 14, true); for (const s of sides) for (const y of DRESSED ? [.98, -.86] : [.06]) block.tube(body, dark, at(s * 1.395, y, 2), at(s * 1.395, y - .1, 5.1), .13, 6, true);
+if (DRESSED) { block.box(body, 'cloth', at(.1, -3.75, 1.75), [.8, .6, .8]); block.box(body, 'linen', at(0, -3.02, 5.68), [1.44, .03, .36]); block.box(body, 'linen', at(0, -3.02, 5.22), [1.44, .03, .36]); } block.write(dir + 'car_proxy.glb');
 
 const table = JSON.parse(readFileSync('assets/car/flatpack/tex/materials.json', 'utf8')) as Record<string, Record<string, unknown>>;
 delete (table.paint!.textures as Record<string, string>).normal;
@@ -239,4 +263,4 @@ for (const key of used) if (!table[key]) throw Error('no material ' + key);
 await Bun.write(dir + 'tex/materials.json', JSON.stringify(table, null, 1));
 const pair = (x: number, y: number, z: number) => sides.map(s => at(s * x, y, z));
 await Bun.write(dir + 'car.json', JSON.stringify({ eye: spec.eye, lamps: { head: pair(.86, 3.02, 1.99), drive: pair(.86, 3.02, 1.62) }, exhaust: spec.pipes, brake: pair(1.17, -3.49, 1.74) }, null, 1));
-if (Bun.spawnSync(['python3', 'art/trucks/print.py'], { stderr: 'inherit', stdout: 'inherit' }).exitCode) throw Error('print');
+if (Bun.spawnSync(['python3', 'art/trucks/print.py', ...(DRESSED ? ['--dressed'] : [])], { stderr: 'inherit', stdout: 'inherit' }).exitCode) throw Error('print');

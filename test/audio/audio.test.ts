@@ -1,3 +1,4 @@
+import { TWIN } from '../../src/shared/dressed';
 import { describe, expect, test } from 'bun:test';
 import { ALL_CARS, CAR_SPEC, GARAGE, FIRST, PLACES } from '../../src/contracts';
 import { factsOf } from '../../src/shared/places';
@@ -196,7 +197,7 @@ describe('engine pressure model', () => {
       expect(rms(out)).toBeGreaterThan(0.06);
       fingerprints.add(Math.round(rms(out) * 1e6));
     }
-    expect(fingerprints.size).toBe(ALL_CARS.length);
+    expect(fingerprints.size).toBe(ALL_CARS.filter(id => !(id in TWIN)).length); // a truck in fancy dress has the engine of its brother in the garage
     makeEngineModel(rate, engineVoices.dorata).render(out, inner, 5100, 0.91, 0.75, 220, false, 1);
     makeEngineModel(rate, engineVoices.dorata).render(same, sameInner, 5100, 0.91, 0, 220, false, 1);
     expect(same).toEqual(out);
