@@ -96,4 +96,19 @@ def grandad():
     save('WADE', (30, 12, 20, 24), 'W A D E  5 4', 'WIPER  LAMPS  HEAT  WIRELESS', 'WADE')
 
 
+def millepiedi():
+    white, ink = (246, 246, 238, 255), (26, 40, 18, 255); spots()
+    lean = .34                                                                   # six stripes, all leaning into the wind
+    for s, name in ((1, 'R'), (-1, 'L')):
+        at = side(name)
+        for i in range(6): a, w = -.30 - i * .53, .30 - i * .012; m.polygon([at(a + lean, 2.06), at(a - w + lean, 2.06), at(a - w - lean, 1.2), at(a - lean, 1.2)], fill=secondary)
+        for col, z, h in ((accent, 1.86, .055),): m.polygon([at(-.1, z), at(-3.5, z), at(-3.5, z + h), at(-.1, z + h)], fill=col)
+        m.polygon([at(1.2, 1.40), at(2.35, 1.46), at(3.1, 1.46), at(3.1, 1.0), at(1.2, 1.0)], fill=secondary); m.polygon([at(1.2, 1.40), at(2.35, 1.46), at(3.1, 1.46), at(3.1, 1.505), at(2.35, 1.505), at(1.2, 1.445)], fill=accent)
+        number('door' + name, at(1.95, 1.745), .52, .30, white, ink); number('side' + name, at(-1.795, 1.60), .42, .30, white, ink)
+    at = side('F'); patch(m, at, -1.3, 1.3, 1.0, 1.46, secondary); patch(m, at, -1.3, 1.3, 1.46, 1.505, accent); word(at(0, 1.825), 'BRENTA', .085, ink, BLACK, gap=1)
+    at = side('B'); patch(m, at, -1.3, 1.3, 1.0, 1.32, secondary); word(at(0, 1.945), 'MILLEPIEDI', .055, ink, BLACK, gap=1)
+    number('roof', side('T')(1.95, 0), .64, .50, white, ink, -math.pi / 2)
+    save('BRENTA', (30, 12, 20, 25), 'M I L L E  6', 'WIPER  FAN  LAMPS  HEAT  PUMP', 'BRENTA')
+
+
 globals()[ID]()

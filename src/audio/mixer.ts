@@ -53,6 +53,7 @@ const carSound: Record<CarId, CarSound> = {
   daft: { cabinHz: 1240, cabinTail: 0.83, tail: 1.22, body: 1.14, outsideHz: 6100, free: true, lever: 0.58 },
   leek: { cabinHz: 1420, cabinTail: 0.78, tail: 1.08, body: 1.09, outsideHz: 7000, free: true, lever: 0.74 },
   grandad: { cabinHz: 1310, cabinTail: 0.81, tail: 1.14, body: 1.11, outsideHz: 5700, free: true, lever: 0.6 },
+  millepiedi: { cabinHz: 1360, cabinTail: 0.8, tail: 1.18, body: 1.12, outsideHz: 6500, free: true, lever: 0.62 },
   cattlegrid: { cabinHz: 1630, cabinTail: .735, tail: 1.018, body: .881, outsideHz: 8940, lever: 1.11 },
   bogey: { cabinHz: 1480, cabinTail: 0.66, tail: 1.02, body: 1.04, outsideHz: 5400, free: true, lever: 1.12 },
   citizen: { cabinHz: 2050, cabinTail: 0.68, tail: 0.96, body: 1.05, outsideHz: 10000, free: true, lever: 1.14 },

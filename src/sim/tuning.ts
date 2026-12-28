@@ -1242,6 +1242,24 @@ const changes: Record<CarId, Changes> = {
     steering: { rate: 2.5, lock: .57 },
     driver: { minPace: .32, paceRange: .36, sprint: 26 },
   },
+  // Three axles, of which the pair behind counts as one. The quickest of the four where it is straight and rough; to turn round it has to come back.
+  millepiedi: {
+    chassis: {
+      mass: 9600, front: .4, cg: .84, belly: .5, yawInertia: 42888, pitchInertia: 45288, rollInertia: 10560,
+      spring: 188000, compression: 13800, rebound: 20200, antiRollFront: -24000, antiRollRear: -24000, droop: .136, bump: .204,
+      bumpRate: 2100000, highSpeed: 2, fastCompression: 104000, peakLoad: 510000, drag: 2.75, downforce: 0,
+    },
+    drive: {
+      idle: 650, launch: 1100, resume: 2400, shiftUp: 2300, shiftDown: 1330, shiftTime: .22,
+      speeds: [14, 20, 30, 43, 60, 84, 113, 144, 174], // eight of them
+      torque: [250, 500, 780, 920, 1050, 1450, 1800, 2050, 2080, 2000, 1820, 1580, 1290, 850], step: 200,
+      turboShare: .45, boostStart: 850, boostFull: 1400, spool: 2, dump: 5, diesel: true, revRise: 3800, revFall: 2400, engineBrake: 300, blip: 1900,
+      rearShare: .6, centreLock: 200, axleLock: 175, inertia: 80, brake: 72000, frontBias: .5, handbrake: 47000,
+    },
+    tyres: { frontGrip: .79, rearGrip: .84 },
+    steering: { rate: 2.5, lock: .46 },
+    driver: { minPace: .32, paceRange: .35, sprint: 29 },
+  },
 };
 
 // What the player bolts on. As the team sends the car out, everything is a factor of one: the medals were driven like that.

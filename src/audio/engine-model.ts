@@ -428,6 +428,13 @@ export const engineVoices: Record<EngineId, EngineVoice> = {
     collectorDamping: 0.5, intake: 0.74, jitter: 70, roughness: 0.22, loadMs: 24, spoolMs: 170, turbos: 1, mesh: 2.2, bass: 0.95,
     whistle: [260, 1250, 0.03, 420, 1200], howl: [84, 12, 0.55, 0.4], shrink: 0.08, edge: 0.44, rattle: 6.5, level: 0.52,
   },
+  // Eight in a V, two banks that never answer in turn: it burbles at the lights and drones across the plain
+  millepiedi: {
+    ...diesel, cylinders: 8, runners: [1.5, 2.9, 1.62, 1.44, 2.98, 2.8, 1.55, 3.06], transmission: [1.28, 0.74, 1.16, 1.24, 0.7, 0.8, 1.22, 0.76],
+    pulseMs: 11.2, pressureScale: 1.08, riseMs: 0.06, decayMs: 2, reboundMs: 3.7, pipeMs: 8.8, shellMs: 4.1, pipeReflect: 0.3,
+    collectorDamping: 0.5, intake: 0.72, jitter: 62, roughness: 0.2, loadMs: 19, spoolMs: 150, turbos: 2, mesh: 1.5, bass: 1,
+    whistle: [330, 1700, 0.085, 420, 1200], valve: [4, 820, 0.8], howl: [104, 11, 0.55, 0.55], shrink: 0.14, edge: 0.56, rasp: 0.45, rattle: 4.5, level: 0.4,
+  },
   // No cylinders at all. Two motors that growl while they push and sing while they slow it down; the numbers above are not used.
   twostep: {
     ...vesper, turbos: 0, valve: undefined, bang: undefined, electric: {

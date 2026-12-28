@@ -142,7 +142,7 @@ const PLACE_VERTEX = `
     if (uTyre.x == 1.0 && aExtra.w > 0u) { /* a road tyre: the grooves between the blocks are filled (carmodel.ts, outline) */ vec2 o = normalize(v.yz); v.yz += o * float(aExtra.z) * 1e-4; n = normalize(vec3(sign(v.x) * (float(aExtra.w) - 1.0) / 254.0, o)); }
     if (uDent[1].w > 0.0 && uBlur.w < 0.5) { vec4 d = dented(v + rest, n); v += d.xyz; hurt = d.w; }
     if (uBlur.w > 0.5) { // a turning wheel: several copies along the way it turns while the shutter is open, each keeping its share of the pixels
-      float a = (float(gl_InstanceID) + fract(uTime.z * 0.6180340)) / uBlur.y - 0.5; /* elsewhere in every picture, or the steps between the copies stay visible as teeth */ int w = pt - int(uBlur.z); q = qmul(q, vec4(sin(0.5 * a * part(uGlow[2], w)), 0.0, 0.0, cos(0.5 * a * part(uGlow[2], w)))); }
+      float a = (float(gl_InstanceID) + fract(uTime.z * 0.6180340)) / uBlur.y - 0.5; /* elsewhere in every picture, or the steps between the copies stay visible as teeth */ int w = pt - int(uBlur.z); if (w > 3) w -= 2; q = qmul(q, vec4(sin(0.5 * a * part(uGlow[2], w)), 0.0, 0.0, cos(0.5 * a * part(uGlow[2], w)))); }
     if (at.w < 0.5) { rel = vec3(0.0, 0.0, 0.0); prevRel = rel; normal = vec3(0.0, 1.0, 0.0); }
     else { rel = uAt.xyz + at.xyz + qrot(q, v); prevRel = uWas.xyz + at0.xyz + qrot(q0, v); normal = qrot(q, n); }`;
 
@@ -405,13 +405,13 @@ export class Car implements Drawable {
   private ghostLoading = false; private parked = false; /** the blade on the tail, ours and the ghost's */ private pop = new Popup(); private ghostPop = new Popup();
 
   private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
-    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? (m.id === 'piggyback' ? this.passenger?.act : this.ghostAct) : this.act; let load: Pose[] | null = null;
+    const t = this.time, order = ['FL', 'FR', 'RL', 'RR', 'ML', 'MR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? (m.id === 'piggyback' ? this.passenger?.act : this.ghostAct) : this.act; let load: Pose[] | null = null;
     const wheel = car?.handwheel ?? wheels[0].steer * 11.5 /* a ghost only says where its front wheels point */, lean = qaxis(0, 0, 1, ghost ? 0 : this.bodyLean[0] * 0.004), arms = m.arms && !this.parked ? hold(m.arms, wheel, lean) : null;
     rig.set(m.parts, pos, quat, p => {
       const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; } if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;
       if (n.endsWith('_codriver') && (this.alone || this.parked && n !== 'seat_codriver')) return null;
       if (ghost && /interior|crew|needle/.test(n)) return n === 'interior' || n.startsWith('crew') ? { q, at } : null;
-      if (n.startsWith('wheel_') || n.startsWith('caliper_')) { const k = order.indexOf(n.slice(-2)), w = wheels[k]; at = [at[0], at[1] + w.travel, at[2]]; q = qaxis(0, 1, 0, w.steer); if (n[0] === 'w') q = qmul(q, qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2)))); return { q, at }; }
+      if (n.startsWith('wheel_') || n.startsWith('caliper_')) { const o = order.indexOf(n.slice(-2)), k = o > 3 ? o - 2 /* a third axle does what the last one does */ : o, w = wheels[k]; at = [at[0], at[1] + w.travel, at[2]]; q = qaxis(0, 1, 0, w.steer); if (n[0] === 'w') q = qmul(q, qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2)))); return { q, at }; }
       if (n.startsWith('axle_')) { const k = n[5] === 'F' ? 0 : 2, l = wheels[k].travel, r = wheels[k + 1].travel, a = Math.atan((r - l) / CAR_SPEC[m.id].track); return { q: qaxis(0, 0, 1, a), at: [at[0], at[1] + (l + r) / 2, at[2]] }; } // a live axle goes with its two wheels
       if (n === 'horse' || n.startsWith('rope_')) { load ??= tow?.poses(this.parked) ?? []; return load[n === 'horse' ? 0 : Number(n.slice(5)) + 1] ?? null; }
       if (this.bare && !ghost && this.bare.some(b => n.startsWith(b))) return null;
@@ -431,7 +431,7 @@ export class Car implements Drawable {
       return { q, at };
     });
     // spinning is blurred by drawing the wheel several times, so for the motion of the picture the wheel only moves with the car
-    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) > 0.06) rig.before(i, qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2)))))); });
+    let fast = 0; wheels.forEach((w, k) => { const i = m.index.get('wheel_' + order[k]); if (i === undefined) return; const rate = (w.spinRate ?? 0) * slow(k), turn = rate * Math.min(0.02, Math.max(dt, 1 / 240)) * 0.6 * (this.r.motionBlur > 0 ? 1 : 0.2); rig.blur[k] = Math.max(-1.3, Math.min(1.3, turn)); fast = Math.max(fast, Math.abs(turn)); if (Math.abs(turn) <= 0.06) return; const was = qmul(quat, qmul(qaxis(0, 1, 0, w.steer), qaxis(1, 0, 0, -(w.spin * slow(k) % (Math.PI * 2))))), twin = k > 1 ? m.index.get('wheel_' + order[k + 2]) : undefined; rig.before(i, was); if (twin !== undefined) rig.before(twin, was); });
     (rig as Rig & { copies: number }).copies = fast > 0.06 ? WHEEL_COPIES : 1; rig.send();
   }
 
@@ -472,7 +472,7 @@ export class Car implements Drawable {
   /** how much of the ghost one sees: less and less when it is right beside or inside one's own car */
   private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
   private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number, dark = false) {
-    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); if (l.wheels[4] > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); g.draw(l.solid, copies, l.wheels[0], l.wheels[4] - l.wheels[0]); }
+    const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); const last = l.wheels[l.wheels.length - 1]; if (last > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); g.draw(l.solid, copies, l.wheels[0], last - l.wheels[0]); }
     if (l.sets.length) { const [kind, ringed] = rig === this.ghostRig ? [0, 0] : this.tyres, [a, b] = PIECE_OF[kind]![ringed]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
