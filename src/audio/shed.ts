@@ -3,6 +3,7 @@ import type { GarageBike, ShedCar } from '../contracts';
 import type { EngineVoice } from './engine-model';
 import type { HornSpec } from './horn';
 import type { CarSound } from './mixer';
+import { TRUCK_VOICES } from './trucks';
 
 /** A single fires once in two turns, except on the scooter. The twin fires left then right a full turn apart. */
 export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
@@ -174,6 +175,8 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: .95, jitter: 298, roughness: .33, loadMs: 12, spoolMs: 65, turbos: 0, mesh: 1.03, bass: .47,
     cough: true, rattle: 1.45, rasp: .77, edge: .36, pops: [[.42, .165]], level: .79,
   },
+  // The trucks in fancy dress have the engines of those in the garage. Only the old one has to clear its throat now and then.
+  dafter: TRUCK_VOICES.daft, marketday: TRUCK_VOICES.leek, greatgrandad: { ...TRUCK_VOICES.grandad, cough: true, pops: [[.55, .05], [.3, .21]] }, centopiedi: TRUCK_VOICES.millepiedi, soupkitchen: TRUCK_VOICES.kitchensink,
 };
 
 /** One squeeze. Even a long press leaves room for the trick. */
@@ -225,6 +228,17 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   carousel: { tune: [], chord: [523], flare: 2500, ring: 3, soft: 1.3, attack: .005, scoop: .95, least: .1, level: .155 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
+  // Two ships that would like to come past, one for each engine. They do not quite agree on the note.
+  dafter: { tune: [], chord: [92.5, 95.4, 116.5, 120.1], flare: 610, ring: 2.7, soft: .8, attack: .075, scoop: .92, least: .55, level: .086 },
+  // Two notes, up and up: come and buy.
+  marketday: { tune: [[0, 349.2, .13], [.16, 466.2, .2]], chord: [349.2, 466.2], flare: 1900, ring: 3.2, soft: 1.02, attack: .009, scoop: .96, least: .2, level: .108 },
+  // It has a handle that somebody turns: ah-oo-gah.
+  greatgrandad: { tune: [[0, 205, .98]], chord: [], flare: 1050, ring: 3.6, soft: .6, attack: .03, scoop: 1, least: .05, level: .19,
+    bend: [[0, .62], [.13, .98], [.36, 1.02], [.47, 1.52], [.7, 1.55], [.82, .98], [1, .6]], mouth: { hz: [[0, 620], [.3, 800], [.55, 1250], [.74, 1150], [1, 560]], q: 1.8 } },
+  // A little trumpet for every wheel, one after the other, like feet.
+  centopiedi: { tune: [[0, 311.1, .05], [.07, 349.2, .05], [.14, 392, .05], [.21, 440, .05], [.28, 466.2, .05], [.35, 523.3, .16]], chord: [311.1, 392, 523.3], flare: 2000, ring: 3, soft: 1.1, attack: .007, scoop: .98, least: .3, level: .098 },
+  // The bell that calls to dinner.
+  soupkitchen: { tune: [[0, 932.3, .07], [.15, 932.3, .07], [.3, 932.3, .07], [.45, 1174.7, .24]], chord: [932.3, 1174.7], flare: 3300, ring: 5, soft: 1, attack: .003, scoop: 1, least: .26, level: .1 },
 };
 
 export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
@@ -253,4 +267,9 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   tabby: { cabinHz: 7900, cabinTail: .7, tail: .95, body: 1, outsideHz: 10200, free: true, ground: 1.05, lever: 1 },
   carousel: { cabinHz: 8500, cabinTail: .7, tail: .98, body: 1.05, outsideHz: 10600, free: true, ground: 1.2, lever: 1.1 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
+  dafter: { cabinHz: 1240, cabinTail: 0.83, tail: 1.22, body: 1.14, outsideHz: 6100, free: true, lever: 0.58 },
+  marketday: { cabinHz: 1420, cabinTail: 0.78, tail: 1.08, body: 1.09, outsideHz: 7000, free: true, lever: 0.74 },
+  greatgrandad: { cabinHz: 1310, cabinTail: 0.81, tail: 1.14, body: 1.11, outsideHz: 5700, free: true, lever: 0.6 },
+  centopiedi: { cabinHz: 1360, cabinTail: 0.8, tail: 1.18, body: 1.12, outsideHz: 6500, free: true, lever: 0.62 },
+  soupkitchen: { cabinHz: 1180, cabinTail: 0.86, tail: 1.2, body: 1.16, outsideHz: 5200, free: true, lever: 0.56 },
 };

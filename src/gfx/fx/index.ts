@@ -3,6 +3,7 @@
  * See NOTES.txt in this folder for what the rest of the renderer has to call.
  */
 import { PAN, SPIT, STEAM as FULL, WHISTLE } from '../../shared/bikes.ts';
+import { AGAIN } from '../../shared/dressed.ts';
 import { CAR_SPEC, Hit, Surface, type CarSpec, type Ground, type GroundHit, type RivalFrame, type SceneFrame, type SimEvent, type StageData, type Vec3, type VehicleState } from '../../contracts.ts';
 import { height as muzzleHeight } from '../../shared/fishtank.ts';
 import { paired, Tread } from './tyres.ts';
@@ -532,6 +533,7 @@ class Fx implements Effects {
 interface Boil { again: number; lasts: number; /** puffs a second in between, from the first of them */ steady?: number; spots: readonly Vec3[] }
 /** What steams with the horn: seconds until it can again, for how long, where. */
 const BOIL = new Map<CarSpec, Boil>([
+  [CAR_SPEC.dafter, { again: AGAIN, lasts: 1.8, spots: [[.36, 5.8, 3.02], [-.36, 5.34, 3.02]] }], // the two irons on its roof
   [CAR_SPEC.fullenglish, { again: PAN, lasts: SPIT, spots: [[.24, .32, .5], [.25, .47, .6], [.24, .61, .4], [.26, .33, .8], [.27, .5, .85], [.26, .65, .75]] }],
   [CAR_SPEC.kettle, { again: FULL, lasts: WHISTLE, steady: 9, spots: [[.33, .69, -.34], [0, .74, -.05], [.33, .69, -.34]] }],
 ]);

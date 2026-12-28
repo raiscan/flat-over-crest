@@ -10,6 +10,7 @@ const seconds = {
   sizzle: SPIT + .1,
   spin: SPIN + .5,
   whistle: WHISTLE + .2, match: .7,
+  toss: 1.3, cap: .62, wave: .95, dinner: 1.62, steam: 1.75,
 };
 export type Noise = keyof typeof seconds;
 
@@ -275,6 +276,26 @@ export function strike(what: Noise, take: number): Float32Array {
       // The lid dances on the steam below the whistle of the horn: tin on copper, faster and faster, and a long breath.
       air(.02, 700, 7600, .7, .26, .5); air(.3, 1800, 9400, .6, .16, .4);
       for (let t = .16, gap = .15; t < WHISTLE - .1; t += gap, gap = Math.max(.045, gap * .93)) { tin(t, (690 + 60 * rand()) * k, .05 + .05 * rand()); }
+      break;
+    case 'toss':
+      // Leaves through the air, one bunch after the other. The first of them are down before the last sets off.
+      for (let n = 0; n < 6; n++) { const t = n * .072; air(t, 640, 5200, .046, .4, .022); ring(t, 214 * k, .02, .1, 96); air(t + .62 + .05 * rand(), 180, 2100, .03, .34); ring(t + .63, 128 * k, .021, .13, 260); }
+      break;
+    case 'cap':
+      // Cloth, the click of the peak, and somebody clears his throat.
+      air(0, 260, 2600, .07, .34, .03); ring(.10, 520 * k, .02, .16, 240); air(.36, 240, 2300, .05, .22, .02); ring(.44, 470 * k, .018, .13, 230); bump(.45, .1);
+      break;
+    case 'wave':
+      // Six bumps from front to back, each a little lower, and the bellows breathe between them
+      for (let n = 0; n < 6; n++) { const t = n * .11, hz = 236 - 19 * n; air(t, 150, 1500, .05, .36, .03); ring(t + .03, hz * k, .05, .19, hz * .55, .05); bump(t + .3, .13); }
+      break;
+    case 'dinner':
+      // Five pans on their hooks. They ring for longer than anybody wants, and meet each other again on the way back.
+      [0, .07, .13, .22, .31, .52, .61, .78, .97, 1.12].forEach((t, n) => { const hz = [612, 838, 1104, 726, 951][n % 5]! * k, loud = .24 / (1 + .3 * n); tin(t, hz, loud); ring(t, hz * 1.51, .21, loud * .5); ring(t + .002, hz * 2.74, .13, loud * .36); });
+      break;
+    case 'steam':
+      // Two irons, one after the other: a click, and all of it at once
+      for (const t of [0, .84]) { tin(t, 905 * k, .1); air(t + .02, 1700, 9500, .16, .8, .05); air(t + .05, 520, 3000, .1, .24, .04); }
       break;
     case 'chatter':
     case 'bucket':

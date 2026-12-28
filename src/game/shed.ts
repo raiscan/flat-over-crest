@@ -1,6 +1,6 @@
 /** The shed keeps its own times and its own keys. Even a full shed must never evict a ghost from the record book. */
-import { CARS, Hit, SHED, type CarId, type Controls, type GarageBike, type ShedCar, type SimEvent } from '../contracts.ts';
-import { DEEDS, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
+import { CARS, Hit, SHED, Surface, type CarId, type Controls, type GarageBike, type ShedCar, type SimEvent, type VehicleState } from '../contracts.ts';
+import { BACKWARDS, DEEDS, FIELD, FLAT, KNOCKS, SPLASHES, TOOTS, type Deed } from '../shared/shed.ts';
 
 const KEY = 'foc.v1.shed';
 /** `cars` and `tried` may name machines that are not in the shed (any more): the motorbikes that moved to the garage, or one from a newer version. They stay in the book, and whoever had such a bike still has it. */
@@ -18,6 +18,7 @@ function read(text: string | null): Book | null {
   return null;
 }
 
+const grass = (w: VehicleState['wheels'][number]): boolean => w.contact && w.surface === Surface.Grass;
 export class Shed {
   private book = empty();
   private known: string | null = null;
@@ -57,7 +58,7 @@ export class Shed {
   }
   private still = 0;
   private wet = -1;
-  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.whirl = 0; this.moved(); }
+  begin(): void { this.counts.clear(); this.fresh.length = 0; this.wet = -1; this.whirl = this.back = this.field = 0; this.moved(); }
   moved(): void { this.still = 0; }
 
   /** In driving time. A pause, a replay and the wait for the lights cannot help. */
@@ -70,6 +71,14 @@ export class Shed {
   /** Radians turned lately. A hairpin is forgotten before the next one comes; a spin is not. */
   private whirl = 0;
   turned(angle: number, dt: number): ShedCar | null { this.whirl += angle - this.whirl * .35 * dt; return Math.abs(this.whirl) < 4.6 || this.has('boilwash') ? null : this.deed('whirl'); }
+
+  private back = 0; private field = 0;
+  /** What brings the trucks on the road: flat out for a moment, metres in reverse, seconds with all wheels on the grass. The last two add up over a run. */
+  drove({ gear, wheels }: VehicleState, speed: number, dt: number): ShedCar | null {
+    if (speed > FLAT && !this.has('dafter')) return this.deed('flat');
+    if (gear < 0 && !this.has('centopiedi') && (this.back += speed * dt) >= BACKWARDS) return this.deed('backwards');
+    return speed > 3 && !this.has('marketday') && wheels.every(grass) && (this.field += dt) >= FIELD ? this.deed('field') : null;
+  }
 
   /** Only the driver's own events. A whole ford throws up a series of splashes. */
   event(car: CarId, event: SimEvent, time: number): ShedCar | null {

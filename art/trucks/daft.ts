@@ -10,7 +10,7 @@ import { lampBar } from './parts.ts';
 import { F, at, axle, black, body, bright, coil, dark, flow, mud, paint, pipe, rounded, seats, sides, slab, tipped, unit, wheel } from './kit.ts';
 
 /** The same truck in full dress: a sofa half out of the door, ironing boards for a wing, scoops, four chimneys, a pot plant. Without it the tail lift is up and shut, and the roof is flat. */
-const DRESSED = process.argv.includes('--dressed'), id = 'daft', spec = CAR_SPEC[id], dir = `assets/car/${id}/`, { sin, cos, PI, max, sqrt } = Math;
+const DRESSED = process.argv.includes('--dressed'), id = DRESSED ? 'dafter' : 'daft', spec = CAR_SPEC[id], dir = `assets/car/${id}/`, { sin, cos, PI, max, sqrt } = Math;
 const WIDE = 1.27, TAIL = -3.45, ROOF = 4.74, PEAK = 2.92, LEDGE = 1.34, SILL = 1.52, AXLE = spec.wheelbase / 2, FRAME = 1.46, HIGH = spec.radius;
 /** how high the arch over the wheel stands, at this place along the truck */
 const arch = (y: number) => { const d = Math.abs(Math.abs(y) - AXLE); return d < 1 ? .86 + sqrt(1 - d * d) : 0; };
