@@ -74,7 +74,7 @@ for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f)
 const first = new Map<string, string>(); for (const f of all) if (/\.(webp|jpg|png)$/.test(f)) {
   const b = readFileSync(join(A, f)); if (b.length < 12e3) continue; const id = print(b), one = first.get(id); if (one) twins[f] = one; else first.set(id, f);
 }
-const light = await lighter(all.filter(f => !twins[f]), f => readFileSync(join(A, f))), read = (f: string): Uint8Array => light.files.get(f) ?? readFileSync(join(A, f)); all = [...new Set([...all.filter(f => !light.gone.has(f)), ...light.files.keys()])].sort();
+const light = await lighter(all.filter(f => !twins[f]), f => readFileSync(join(A, f)), twins), read = (f: string): Uint8Array => light.files.get(f) ?? readFileSync(join(A, f)); all = [...new Set([...all.filter(f => !light.gone.has(f)), ...light.files.keys()])].sort();
 for (const [f, one] of Object.entries(twins)) twins[f] = light.renamed[one] ?? one; Object.assign(twins, light.renamed); const owners = new Map<string, Set<string>>(); /* of what several have in common */ const owner = (f: string) => f.split('/').slice(0, 2).join('/');
 for (const [f, one] of Object.entries(twins)) if (!light.renamed[f]) { const name = light.folds[one]?.[0] ?? one, o = owners.get(name) ?? new Set([owner(name)]); owners.set(name, o.add(owner(f))); }
 const families = new Map<string, string>(); /** one pack for all pictures that belong to the same cars, one for the fine ones among them */

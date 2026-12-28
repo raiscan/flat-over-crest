@@ -1,6 +1,8 @@
 /** What the grounds and lights of all places are made of. */
 import type { CloudShade } from './sea/clouds.ts';
 
+/** A ground has at most this many points along a side, on the graphics card (ground.ts) and on its way there (tools/lighter.ts). A repeat is 1.7 to 4 m: at speed, and from a seat at any speed, a finer one is lost between the points of the screen, and it would weigh four times as much in both places. */
+export const GROUND_POINTS = 1024;
 export interface GroundLayer { name: string; /** metres per repeat */ size: number; /** strength of the bumps */ bump: number; /** brightness and colour trim */ tint?: [number, number, number] }
 export interface GroundLook { /** the stone of the field walls, and how much of the common colour it covers */ walls?: readonly [number, number, number, number]; layers: GroundLayer[]; tileSizes: Float32Array; head: string; defines: Record<string, string | number>; /** the ground's average colour times the share of it that lies in the open: this much light comes back up */ back: [number, number, number]; open: number }
 

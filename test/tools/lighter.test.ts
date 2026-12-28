@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
-import { alike, carLayers, enough, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+import { alike, carLayers, enough, fades, fit, fold, lowest, sheets, sizeOf } from '../../tools/lighter.ts';
 
 test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
@@ -25,10 +25,14 @@ test('channels laid side by side come back as they were; what follows or never c
   const flat = fold('x', [picture('nrm', 16, 16, () => [128, 128, 255])]); expect(flat.w * flat.h).toBeGreaterThan(0); // a sheet is never empty
 });
 
-test('height, roughness and shade of a large ground come at half the size, its bumps at the full one, and nothing overlaps', () => {
+test('height, roughness and shade of a ground come at half the size, its bumps at the full one, and nothing overlaps', () => {
   const { folds, w, h } = fold('x', [picture('nrh', 1024, 1024, (x, y) => [x & 255, y & 255, x + y & 255]), picture('ra', 1024, 1024, (x, y) => [y & 127, x & 127, 9])]), cells = folds.flatMap(f => f.slice(3)).filter(Array.isArray) as [number, number, number, number][];
   expect(cells.map(c => c[2])).toEqual([1024, 1024, 512, 512, 512]); expect([w, h]).toEqual([2048, 1536]); expect(folds[0].slice(1, 3)).toEqual([1024, 1024]); expect(folds[1].slice(1, 3)).toEqual([512, 512]);
   for (const [i, a] of cells.entries()) { expect(a[0] + a[2] <= w && a[1] + a[3] <= h).toBe(true); for (const b of cells.slice(i + 1)) expect(a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3]).toBe(false); }
+});
+
+test('what is larger than it may be is made smaller in one piece, and nothing is ever made larger', () => {
+  expect(fit([2048, 2048], 1024)).toEqual([1024, 1024, ['-filter', 'Lanczos', '-resize', '1024x1024!']]); expect(fit([1536, 768], 1024).slice(0, 2)).toEqual([1024, 512]); expect(fit([1024, 1024], 1024)).toEqual([1024, 1024, []]); expect(fit([512, 256], 1024)).toEqual([512, 256, []]); expect(fit([4096, 4096])).toEqual([4096, 4096, []]);
 });
 
 test('a soft relief has to be kept better than a rough one, and its grain may not be smoothed away', () => {
@@ -39,13 +43,37 @@ test('a soft relief has to be kept better than a rough one, and its grain may no
   const smooth = soft.map((x, i) => Math.round(128 + (x - 128) * 0.85)); expect(enough(soft, smooth, W, all, 0.36)).toBe(false); expect(enough(map(2), new Uint8Array(W * W).fill(128), W, all, 0.36)).toBe(true); // a flat one has nothing to lose
 });
 
+test('the lowest quality that is good enough is found in a handful of tries; where none is, the best has to do', async () => {
+  const tried: number[] = [], from = (least: number, limit: number, most?: number) => lowest(least, async q => { tried.push(q); return q >= limit; }, most);
+  expect(await from(40, 0)).toBe(40); expect(await from(40, 73)).toBe(74); expect(await from(50, 41)).toBe(50); expect(await from(72, 82)).toBe(82); expect(tried.length).toBeLessThanOrEqual(4 * 5); expect(Math.min(...tried)).toBeGreaterThanOrEqual(40);
+  tried.length = 0; expect(await from(50, 99)).toBe(88); expect(Math.min(...tried)).toBeGreaterThanOrEqual(50); expect(await from(40, 99, 60)).toBe(60); expect(await from(40, 45, 60)).toBe(46);
+});
 test('colours may lose a little beside their grain, and what is transparent does not count', () => {
   const W = 32, r = (() => { let s = 5; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; })(), was = Uint8Array.from({ length: W * W * 4 }, (_, i) => i % 4 === 3 ? 255 : 128 + r() * 120), off = (by: number) => was.map((x, i) => i % 4 === 3 ? x : x + (r() > 0 ? by : -by));
   expect(alike(was, was, W)).toBe(true); expect(alike(was, off(6), W)).toBe(true); expect(alike(was, off(40), W)).toBe(false); const clear = was.map((x, i) => i % 4 === 3 ? 0 : x); expect(alike(clear, off(40), W)).toBe(true);
+  // a little too blue all over: the brightness hardly tells, the tint does; brighter all over is no tint, and neither is noise
+  const blue = was.map((x, i) => i % 4 === 2 ? x + 5 : x), bright = was.map((x, i) => i % 4 === 3 ? x : x + 5); expect(alike(was, blue, W)).toBe(true); expect(alike(was, blue, W, 1.4)).toBe(false); expect(alike(was, bright, W, 1.4)).toBe(true); expect(alike(was, off(6), W, 1.4)).toBe(true); expect(alike(clear, blue, W, 1.4)).toBe(true);
+});
+
+test('on even grey a spot of colour shows sooner than on a picture that is colourful itself', () => {
+  const W = 128, paint = (blue: (tx: number, ty: number) => number) => Uint8Array.from({ length: W * W * 4 }, (_, i) => { const x = (i >> 2) % W, y = (i >> 2) / W | 0; return i % 4 === 3 ? 255 : 120 + (x * 7 + y * 13) % 17 + (i % 4 === 2 ? blue(x >> 5, y >> 5) : 0); });
+  const spot = (tx: number, ty: number) => (tx + ty) % 2 * 3; expect(alike(paint(() => 0), paint(spot), W)).toBe(true); expect(alike(paint(() => 0), paint(spot), W, 1.4)).toBe(false); expect(alike(paint(tx => tx * 12), paint((tx, ty) => tx * 12 + spot(tx, ty)), W, 1.4)).toBe(true);
 });
 
 test('only pictures of numbers are laid out, and a ground takes its second one along; a WebP stays as it is, it may have more in it than bumps', () => {
   const s = sheets(['ground/mud_col.webp', 'ground/mud_nrh.jpg', 'ground/mud_ra.jpg', 'plants/tex/oak_nrm.jpg', 'plants/tex/oak_mat.jpg', 'car/x/tex/dash_col.webp', 'car/x/tex/paint_nrm.webp', 'sky/noon_base.jpg']);
   expect(s.map(q => q.files)).toEqual([['ground/mud_nrh.jpg', 'ground/mud_ra.jpg'], ['plants/tex/oak_nrm.jpg'], ['plants/tex/oak_mat.jpg']]);
   expect(sizeOf(Uint8Array.of(0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc0, 0, 17, 8, 1, 0, 2, 0, 3))).toEqual([512, 256]);
+});
+
+test('only the paint of a car mirrors: its relief is kept much better than that of cloth and rubber', () => {
+  expect(sheets(['car/x/tex/paint_nrm.jpg', 'car/x/tex/suit_nrm.jpg', 'car/x/tex/tyre_nrm.jpg', 'car/x/tex/paint_nrm.webp'])).toEqual([{ files: ['car/x/tex/paint_nrm.jpg'], least: 92, most: 92 }, { files: ['car/x/tex/suit_nrm.jpg'], least: 40, most: 60 }, { files: ['car/x/tex/tyre_nrm.jpg'], least: 40, most: 60 }]);
+});
+test('print that is worn or fades away keeps every step of its opacity; letters with sharp edges do not need them', () => {
+  const picture = (opacity: (i: number) => number) => Uint8Array.from({ length: 4096 }, (_, i) => i % 4 < 3 ? 90 : opacity(i >> 2));
+  expect(fades(picture(i => i % 2 ? 255 : 0))).toBe(false); expect(fades(picture(i => i % 20 ? 255 : 128))).toBe(false); expect(fades(picture(() => 0))).toBe(false);
+  expect(fades(picture(i => i % 256))).toBe(true); expect(fades(picture(i => i % 5 ? 0 : 60))).toBe(true); // a little dust here and there
+});
+test('the bumps of a place\'s own things and the cracks in lava are folded too; its rough side would only get heavier', () => {
+  expect(sheets(['props/sakura_col.webp', 'props/sakura_nr.jpg', 'lava/crust_a.jpg', 'lava/crust_b.jpg'])).toEqual([{ files: ['props/sakura_nr.jpg'], least: 40, most: 60 }, { files: ['lava/crust_a.jpg'], least: 40, most: 60 }]);
 });
