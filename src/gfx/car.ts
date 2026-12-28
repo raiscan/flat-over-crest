@@ -366,14 +366,14 @@ export class Car implements Drawable {
     const push = this.parked ? 0 : Math.min(1, 0.12 + 0.5 * car.throttle + 0.5 * car.rpm / spec.limit) * 0.8; // with every beat of the engine the gas lifts them, and they fall back
     for (const k of [0, 1]) { const beat = Math.sin(this.time * (17 + 30 * car.rpm / spec.limit) + k * 2.1) * 0.5 + 0.5, want = Math.min(1, push * (0.45 + 0.55 * beat) + this.bang * 0.9); this.lids[k] += (want - this.lids[k]) * (1 - Math.exp(-f.dt * (want > this.lids[k] ? 60 : 22))); }
   }
-  /** what its load does to the ground, for the dust; null: it pulls nothing */ get towed() { return this.shown ? this.tow?.marks ?? null : null; }
+  /** what its load, or a boot, does to the ground, for the dust; null: nothing but wheels touches it */ get towed() { return this.shown ? this.tow?.marks ?? this.act?.marks ?? null : null; }
   /** A motorbike that comes back as a ghost brings its rider: the same movements as on the road, from what the run has kept. Whoever drives now has theirs separately. */
   private haunt(f: SceneFrame, g: CarPose, m: CarModel) {
     if (this.haunted !== m) { this.haunted = m; this.ghostAct = g.shed && special(m.id) ? actOf(m.id) : null; }
     if (!this.ghostAct || !g.shed) return; const o = this.ghostMoment, c = o.car, way = Math.hypot(g.pos[0] - c.pos[0], g.pos[2] - c.pos[2]);
     if (f.dt > 0 && way < f.dt * 110) { c.speed += (way / f.dt - c.speed) * (1 - Math.exp(-f.dt * 9)); c.s += way; }
     for (let i = 0; i < 3; i++) c.pos[i] = g.pos[i]!; for (let i = 0; i < 4; i++) { c.quat[i] = g.quat[i]!; Object.assign(c.wheels[i]!, g.wheels[i]!); }
-    c.shed = g.shed; o.dt = f.dt; o.time = this.time; o.pillion = f.pillion; this.ghostAct.update(o);
+    c.shed = g.shed; o.dt = f.dt; o.time = this.time; o.pillion = f.pillion; o.ground = CAR_SPEC[m.id].shed ? null : this.ground; this.ghostAct.update(o);
   }
   private ghostAct: Act | null = null; private haunted: CarModel | null = null;
   private readonly ghostMoment: Moment = { car: { ...vehicleState(), rpm: 2600 }, events: [], dt: 0, time: 0, push: [0, 0, 0], parked: false, inside: false };

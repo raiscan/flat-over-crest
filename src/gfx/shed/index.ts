@@ -6,6 +6,7 @@
  * would show something else.
  */
 import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, GarageBike, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import type { Tow } from '../tow.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
 import * as piggyback from './piggyback.ts';
@@ -30,11 +31,12 @@ export interface Moment {
 }
 export interface Act {
   /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };
+  /** What it drags over the ground besides its wheels, for dust and marks. */ readonly marks?: Tow['marks'];
   /** Put away anything left on the road on the previous run. */ reset?(): void;
   /** once per picture, before anybody asks for a part */ update(m: Moment): void;
   /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */
   pose(name: string, turn: Quat, at: Vec3): Place | null | undefined;
 }
 
-const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, sidekick: sidekick.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act };
+const ACTS: Record<ShedCar | GarageBike, (id: ShedCar | GarageBike) => Act | null> = { runnerbean: runnerbean.act, royal: royal.act, potato: potato.act, fishtank: fishtank.act, puddle: bikes.act, margherita: bikes.act, billycan: bikes.act, conker: bikes.act, mousetrap: bikes.act, lighthouse: bikes.act, elbows: bikes.act, carryon: bikes.act, organetto: bikes.act, teaspoon: bikes.act, toaster: bikes.act, settee: bikes.act, longweekend: bikes.act, fullenglish: bikes.act, boilwash: bikes.act, kettle: bikes.act, sidekick: sidekick.act, tembo: bikes.act, tabby: bikes.act, carousel: bikes.act, piggyback: piggyback.act, dafter: trucks.act, marketday: trucks.act, greatgrandad: trucks.act, centopiedi: trucks.act, soupkitchen: trucks.act };
 export const actOf = (id: CarId): Act | null => ACTS[id as ShedCar]?.(id as ShedCar) ?? null;

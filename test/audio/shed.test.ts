@@ -21,6 +21,12 @@ test('the singles fire every other turn, the scooter every turn and the tank thr
   }
 });
 
+test('the three cylinders of the Tabby take turns evenly, the two of the Tembo Twin and of the Carousel do not', () => {
+  // how much the sound is like itself one beat earlier: two thirds of a turn for three cylinders, one turn for two
+  const even = (id: 'tabby' | 'tembo' | 'carousel') => { const pipe = new Float32Array(36000), beat = 800 / engineVoices[id].cylinders; makeEngineModel(24000, engineVoices[id]).render(pipe, new Float32Array(pipe.length), 3600, 1, 0, 0, false, 1); let pair = 0, power = 0; for (let i = 12000; i < pipe.length; i++) { pair += pipe[i] * pipe[i - Math.round(beat)]; power += pipe[i] ** 2; } return pair / power; };
+  expect(engineVoices.tabby.cylinders).toBe(3); expect(engineVoices.tabby.gaps).toBeUndefined(); expect(even('tabby')).toBeGreaterThan(.8); expect(even('tembo')).toBeLessThan(.6); expect(even('carousel')).toBeLessThan(.6);
+});
+
 test('with the throttle shut a two-stroke goes thin and misses most of its beats, and a big single burbles on', () => {
   // How much quieter it gets, and how many strong beats are left of those it had.
   const shut = (id: 'billycan' | 'conker' | 'mousetrap' | 'margherita', rpm: number) => {

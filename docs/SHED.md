@@ -95,7 +95,7 @@ Without the horn the Boil Wash and the Full English win gold, the Kettle bronze,
 
 ## The motorcycles
 
-They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button, and they may look as silly as they like. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Teaspoon, the Mousetrap, the Elbows, the Lighthouse, the Settee, the Carry-On and the Organetto. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
+They stand in two places. Those in `SHED` are machines of the shed, each with a trick on the horn button, and they may look as silly as they like. Those in `BIKES` ([contracts.ts](../src/contracts.ts)) are in the garage, right behind the cars one can buy, slowest first like everything there: the Conker, the Billycan, the Settee, the Teaspoon, the Elbows, the Mousetrap, the Lighthouse, the Organetto, the Tembo Twin, the Carry-On, the Tabby and the Carousel. Nothing on them is there for a laugh: they are motorcycles of their time, and the joke is a line in the shape one notices at the second look, the tank of the Conker for one. The Conker is everybody's from the start, the others cost coins (`BIKE_PRICE` in [shared/prizes.ts](../src/shared/prizes.ts)). They take tyres, springs, gears and engines like a car, and their horn is a horn. They are no `CARS`: neither career and neither championship has a class for them, and whoever goes there leaves the bike outside.
 
 The Billycan, the Conker and the Mousetrap were in the shed for a day. Whoever found one there still has it: `foc.v1.shed` keeps what it said, `Shed.had` reads it and the purse counts it as bought. The shed's book never refuses a machine it doesn't know, it only leaves it alone.
 
@@ -104,6 +104,7 @@ The solo bikes are all the same machine with different figures. The Sidekick has
 | What | Where |
 |---|---|
 | Figures and balance | [sim/shed/bikes.ts](../src/sim/shed/bikes.ts), [sim/shed/sidekick.ts](../src/sim/shed/sidekick.ts) |
+| How quickly a bike leans | [sim/shed/lean.ts](../src/sim/shed/lean.ts) |
 | Fork angle, rear pivot, grips, clocks and how long a fall takes | [shared/bikes.ts](../src/shared/bikes.ts) |
 | Bars, forks and pizzas in the picture | [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts) |
 | The people: hands, feet, falls | [gfx/shed/crew.ts](../src/gfx/shed/crew.ts) |
@@ -113,7 +114,7 @@ The solo bikes are all the same machine with different figures. The Sidekick has
 How the solo bikes ride:
 
 * The physics still has four wheels. `chassis.feet` puts both of an axle on the centre line, so a pair is one tyre.
-* The player steers and the rider balances. The bike leans to the angle the bend asks for, 50 degrees at most on the Jumper and the Carry-On, 48 on the Mousetrap, 45 on most of the others, 40 on the Organetto, whose engine is as wide as a wardrobe, and 39 on the scooter. It doesn't tip over when it stands still.
+* The player steers and the rider balances. The bike leans first and turns afterwards; how, is told below under "How they lean". 50 degrees at most on the Jumper, the Carry-On and the Tabby, 48 on the Mousetrap and the Carousel, 45 on most of the others, 40 on the Organetto, whose engine is as wide as a wardrobe, and 39 on the scooter. It doesn't tip over when it stands still.
 * In the air the throttle lifts the nose and the brake drops it. The help for jumps does part of that for you.
 * The rider falls off after hitting something solid, sliding wide for too long, landing sideways or getting stuck against a bank. The help for slides decides how much is forgiven. A fall takes 1.35 seconds. Then the rider is back on the road at 6 m/s and the clock has kept running.
 * In a wheelie the rider holds an angle above the slope of the road. The extra push fades out by 49 m/s.
@@ -123,12 +124,53 @@ How the solo bikes ride:
 * The Mousetrap has 150 cc and 31 horsepower in ninety kilos. There is next to nothing up to seven and a half thousand turns, then everything at once, and by twelve thousand it is over; six short gears and `bite` keep it up there. At full gas its front wheel only skims the road, and a wheel without weight doesn't steer: `keep` in its `Style` makes the rider lean on it, harder with help.
 * The Teaspoon has fourteen gears because it needs them: there is nothing below fourteen thousand turns, and nothing above eighteen. `bite` in its `drive` has the rider hold those revs with the clutch at the start; without it the engine would die at every corner.
 * The Lighthouse and the Elbows are for bad roads: long travel, a lot of weight, pull from low down. The Carry-On and the Organetto are for good ones. On gravel the Carry-On is a very quick way to find out how long it takes to stop 280 kilos.
-* The Long Weekend has no brake in front and hardly any lock: hairpins are booked in advance. The Full English pulls from walking pace in any gear and scrapes its pegs at 38 degrees.
+* The Tembo Twin is the big brother of the Lighthouse: it goes anywhere, it is strong from the middle, and it needs room. The Tabby has three cylinders that fire evenly, turns in quickly and is the best of them on tarmac.
+* The Carousel has no brake in front at all (`frontBias` 0), so on tarmac it needs two and a half times the way to stop. It is steered with its back wheel, and `tail` in its `Style` is made for that: how far the tail may hang out beyond what the lean needs, as long as it is fed. Leaned over on gravel it stays out at twenty degrees on half gas and at close to thirty on all of it, and the further out, the tighter the line. A dab of the brake starts it at once, less stick or less gas brings it back in line. On tarmac there is little of it, with help it is gentler, and on the way back from a slide that was meant nobody falls off. All others have a `tail` of 1, which is none.
+* In a bend on loose ground the rider of the Carousel takes the inside boot off its peg and lets its iron sole skim over the ground, left or right, with a little dust and a thin line behind it. That is `skim` in its `Seat` ([bikes.ts](../src/gfx/shed/bikes.ts)): how far out and how far aft. It is only a picture, the physics knows nothing of it. The pose asks the ground where it is, so a ghost, a replay and a photograph show the same. Another bike could do it with one more figure there and `iron` in its model ([art/range](../art/range)), which gives the rider boots that move by themselves. On tarmac both feet stay up.
+* The Long Weekend has hardly any brake in front and hardly any lock: hairpins are booked in advance. The Full English pulls from walking pace in any gear and scrapes its pegs at 38 degrees.
 * The Boil Wash has two rotors instead of pistons. It brakes as little as a two-stroke when the throttle shuts, and it is quick at everything.
 * The Kettle runs on steam. There are no gears, so it is strongest from a standstill and out of breath at 80 km/h. `step` in its `drive` says that the torque row has an entry every hundred turns: the wheel never makes more than 850. The rods in the picture go by the turn of the back wheel.
 * `GUSTS` in [sim/shed/bikes.ts](../src/sim/shed/bikes.ts) holds the tricks that push for a while: how soon again, for how long, how hard and up to which speed. What moves on the bike meanwhile is in `LOOSE` in [gfx/shed/bikes.ts](../src/gfx/shed/bikes.ts), the steam and the fat in `BOIL` in [gfx/fx](../src/gfx/fx/index.ts).
 * Tyres: gravel has knobs, road is smooth and round with a few slanted grooves, snow has small blocks with cuts and studs. One of the three is what the bike was drawn with, and that one stays as it is; the others are made while it loads. `bun art/range/look.ts conker --tyres snow` shows them.
 * Two-strokes run on. With the throttle shut a four-stroke pumps against closed valves; `engineBrake` is about a third of the greatest torque on the Billycan. A two-stroke has next to nothing to hold it back, one to three per cent, so the brakes have to do it, and changing down helps little. One hears it as well: `dings` in the voice makes beats go missing with the throttle shut and lets it clear its throat afterwards, `burbles` is what a big single does instead. `gaps` is for cylinders that do not take turns evenly, a V for instance.
+
+### How they lean
+
+The stick says how far to lean, as a share of all the lean there is at that speed and on that ground. It does not turn the bike.
+
+1. The rider goes for that angle. `leanOf()` says how quickly the bike rolls at most (`rate`), how long it takes until it does (`lag`) and how firmly it is brought to the angle (`pull`, chosen so that it settles without swinging past).
+2. While it is being rolled over, the bars go against the bend for a moment (`Antics.bars`). One sees that on the front wheel.
+3. The front wheel turns as far as the lean carries the bike, and the tail slides as far as the lean needs, like a weathercock. So at the same lean the line gets tighter when one brakes and wider when one opens the throttle.
+4. Below 6 m/s one steers it more and more like a pushbike. In a big slide the front wheel runs where the bike slides to.
+
+Nobody writes down how quickly a bike rolls. It comes from its figures: weight and height (`mass`, `cg`, `rollInertia`), the wheels (`inertia` in `drive`; the faster they turn, the more they hold on), half the width of the bars and the angle of the fork (`grip`, `rake` in `FRAME`), and the grip of the ground. What is left is character: `quick` in `Style`, 1 for most, and `nerves`, which only the scooter has.
+
+| Degrees a second | at 50 km/h | at 90 km/h |
+|---|---|---|
+| Margherita | 106 | 99 |
+| Teaspoon | 104 | 99 |
+| Mousetrap | 98 | 95 |
+| Carousel | 96 | 86 |
+| Conker | 81 | 75 |
+| Boil Wash | 81 | 70 |
+| Puddle Jumper | 78 | 72 |
+| Billycan | 68 | 59 |
+| Elbows | 68 | 60 |
+| Tabby | 65 | 58 |
+| Tembo Twin | 52 | 46 |
+| Carry-On | 52 | 42 |
+| Organetto | 50 | 41 |
+| Lighthouse | 49 | 44 |
+| Full English | 43 | 33 |
+| Settee | 39 | 31 |
+| Kettle | 37 | 34 |
+| Long Weekend | 29 | 22 |
+
+Changing the weight, the bars or the fork of a bike changes how it leans. That is meant. `test/sim/bikes.test.ts` knows for each between what and what it should lie.
+
+**The computer driver** (`ride()` in [sim/driver.ts](../src/sim/driver.ts)) asks `leanOf()` too. It looks where the bike will be by the time it leans, and it goes slowly enough to get from one side to the other between two bends. The help for bends has the same plan and brakes a little sooner for a heavy bike.
+
+**The help for turning** can't hold a bike in the bend the way it holds a car. It sees the bend before the driver does. Where the stick asks for much less lean than the road wants, the bike leans in by itself (`LATE` in `lean.ts`: how much less; on a bike that takes its time it comes sooner). Whoever is only late in letting go is put right for half a second; whoever pulls to the other side on purpose is obeyed at once. Without help none of this happens: then one has to begin early, on the big ones very early.
 
 ## The co-driver on the back
 
@@ -143,8 +185,8 @@ With a co-driver chosen, somebody sits behind on every solo bike, holds on round
 
 For another bike, follow "Adding one" and then:
 
-1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `rider()` takes a `Style`: how far it leans at most, and what the button does. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
+1. Spread the figures you want to keep: `{ ...both, chassis: { ...both.chassis, mass: 140 } }`. `solo()` takes its `FRAME` and a `Style`: how far it leans at most, and what the button does. How quickly it leans follows from weight, wheels, bars and fork; try it, and only then reach for `quick`. A trick of its own needs a branch there. The torque row has an entry every 1000 rpm and needs one beyond `limit`, or the physics runs into nothing at full revs.
 2. Add it to `FRAME`. The camera, the garage, the stickers and the chain's rattle go by that table and need nothing more. Say in `SEAT` (`gfx/shed/bikes.ts`) where the rider sits and where the lamp is, and in `PILLION` the same for the co-driver.
-3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. In `bodywork.ts` `hull` makes a tank or a fairing from its outlines, `cowl` a fairing or a case of today with flat sides and crisp edges, `flank` puts a print on its two sides, `pot` is a cylinder that may lie, `vee` a big V, `shaft` an arm without a chain. `still` in `Make` and in `FRAME` is for a bike whose clocks and lamp do not turn with the bars, `tuck` in `SEAT` for a rider who lies down. Its print is a small function in `bike_print.py`.
+3. `cycle()` in `motorcycle.ts` draws the wheels, forks, bars, levers, stand and rider in all three shapes, as its `Make` tells it: start from `crosser` or `scooter` and change what is different. You draw the tank, the seat, the engine and the lamp. For an engine one can see there are `ribs`, `pipe`, `coil`, `legs`, `gaiter`, `guard` and `drive`. In `bodywork.ts` `hull` makes a tank or a fairing from its outlines, `cowl` a fairing or a case of today with flat sides and crisp edges, `flank` puts a print on its two sides, `panel` is a side panel with an outline of its own, `pad` lies on a hull, `tablet` is a flat dashboard with two dials, `pot` is a cylinder that may lie, `vee` a big V, `shaft` an arm without a chain. `still` in `Make` and in `FRAME` is for a bike whose clocks and lamp do not turn with the bars, `tuck` in `SEAT` for a rider who lies down. Its print is a small function in `bike_print.py`.
 4. Run the drawing with `bun` and look at it with `bun art/range/look.ts puddle --roll -.54 --steer -.14 --speed 11`. That takes a few seconds and needs no browser and no graphics card.
 5. Run `bun run test test/sim/bikes.test.ts test/gfx/bikes.test.ts test/gfx/crew.test.ts test/sim/shed-button.test.ts test/game/shed-run.test.ts`. They ask whether the driven tyre stays down in a wheelie, whether the hands reach the grips at full lock and whether the replay shows what happened.

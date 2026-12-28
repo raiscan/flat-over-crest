@@ -2,8 +2,9 @@
 import { CAR_SPEC, Surface, type CarId, type GroundHit, type Quat, type Vec3 as V, type VehicleState } from '../../contracts.ts';
 import { FLIGHT, FRAME, LID, PAN, RECLINE, RINSE, SPIN, SPIT, STEAM, WHISTLE, CRANK, PIZZAS, type Bike, type Frame } from '../../shared/bikes.ts';
 import { clamp, lerp, saturate, smoothstep } from '../../shared/mathx.ts';
-import { Figure, offset } from './crew.ts';
+import { ARCH, Figure, offset } from './crew.ts';
 import type { Act, Moment, Place } from './index.ts';
+import type { Tow } from '../tow.ts';
 
 const { sin, cos, atan2, PI } = Math;
 const pose = (): Place => ({ q: [0, 0, 0, 1], at: [0, 0, 0] });
@@ -141,6 +142,7 @@ interface Seat {
   /** the seat tips back with car.shed[2], about this place: height, aft */ hinge?: [number, number];
   /** radians further forward than somebody who sits up, or back */ tuck?: number;
   /** up on two pegs over rough ground; else feet on a board */ pegs: boolean;
+  /** in a bend on loose ground the inside boot comes off its peg and skims over the ground: how far out from the middle of the bike, and how far aft, once it leans well over; less before. The model needs boots of their own for it (`iron` in art/range) */ skim?: [number, number];
 }
 const SEAT: Record<Bike, Seat> = {
   puddle: { lamp: [1.091, -.789], hip: [1.006, .207], foot: [.19, .38, .056, .46], knee: .27, pegs: true },
@@ -154,12 +156,72 @@ const SEAT: Record<Bike, Seat> = {
   teaspoon: { lamp: [.425, -.99], hip: [.728, .485], foot: [.112, .32, .355, .2], knee: .55, tuck: 1.12, pegs: false },
   toaster: { lamp: [.784, -.94], hip: [.905, .345], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
   settee: { lamp: [.885, -.98], hip: [.84, .33], foot: [.235, .318, .12, .2], knee: .4, pegs: false },
+  tembo: { lamp: [1.028, -.74], hip: [.96, .33], foot: [.18, .418, .17, .48], knee: .29, pegs: true },
+  tabby: { lamp: [.895, -.79], hip: [.925, .305], foot: [.19, .408, .245, .3], knee: .36, tuck: .16, pegs: false },
+  carousel: { lamp: [.748, -.55], hip: [.89, .30], foot: [.16, .342, .19, .5], knee: .27, tuck: .2, pegs: true, skim: [.63, -.16] },
   longweekend: { lamp: [1.205, -.3], hip: [.7, .68], foot: [.235, .372, -.095, .3], knee: .5, hinge: [.52, .62], tuck: -.42, pegs: false },
   fullenglish: { lamp: [.971, -.67], hip: [.835, .35], foot: [.285, .262, -.232, .3], knee: .5, pegs: false },
   boilwash: { lamp: [.768, -.93], hip: [.925, .355], foot: [.18, .462, .33, .25], knee: .5, tuck: .92, pegs: false },
   kettle: { lamp: [.97, -.665], hip: [.985, .345], foot: [.232, .196, -.135, .3], knee: .5, tuck: .06, pegs: false },
   margherita: { lamp: [1.079, -.641], hip: [.847, .186], foot: [.154, .232, -.17, .19], knee: .46, pegs: false },
 };
+
+/** The boot of a flat tracker. It goes out as the bike tips in and comes back as it comes up, and its sole lies on the ground however that lies: what the sole wants to know is asked of the ground itself, so a ghost and a replay show the same. */
+class Skim {
+  /** 0 on the peg, 1 on the ground: left, right. Where it is on its way, and that drawn with a soft start and end */ private readonly way = [0, 0]; readonly out = [0, 0];
+  /** the rider has made up their mind to put it down */ private readonly down = [false, false]; private was = 0;
+  /** where the middle of the sole is then, in the frame of the bike, and which way the sole lies */ private readonly spots = [pose(), pose()];
+  private readonly hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
+  private readonly at: V = [0, 0, 0]; private readonly up: V = [0, 1, 0]; private readonly inverse: Quat = [0, 0, 0, 1];
+  readonly marks: Tow['marks'] = { quat: [0, 0, 0, 1], vel: [0, 0, 0], way: 0, knock: 0, wheels: [0, 1].map(() => ({ contact: false, surface: 0 as const, wet: 0, px: 0, py: 0, pz: 0, slipLong: 0, slipLat: 0, load: 420 })) };
+
+  constructor(private readonly wide: number, private readonly aft: number) {}
+
+  /** early: how far it leans, and will in a moment, to the left. can: whether there is a foot to spare */
+  update(m: Moment, lean: number, early: number, can: boolean) {
+    const { car, dt } = m, q = car.quat, inv = this.inverse, marks = this.marks, speed = Math.abs(car.speed), jumped = !dt && Math.abs(lean - this.was) > .1 /* somebody winds the tape */; let most = 0; this.was = lean;
+    inv[0] = -q[0]; inv[1] = -q[1]; inv[2] = -q[2]; inv[3] = q[3];
+    marks.quat = q; marks.vel = car.vel; marks.way += speed * dt;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1, spot = this.spots[i], w = marks.wheels[i], h = this.hit;
+      let there = can && -s * early > (this.down[i] ? .17 : .27); // once out it stays out a little longer: no dithering on the way straight on
+      if (there || this.way[i]) {
+        // Straight up and down in the frame of the bike, to where the ground is. It leans, so that is well above the foot of the wheels.
+        const far = smoothstep(.2, .6, -s * lean), x = s * this.wide * lerp(.72, 1, far), z = lerp(.02, this.aft, far), up = this.up; rotate(up, inv, 0, 1, 0);
+        const y = -(up[0] * x + up[2] * z) / Math.max(.3, up[1]); rotate(this.at, q, x, y, z);
+        const px = car.pos[0] + this.at[0], pz = car.pos[2] + this.at[2];
+        if (m.ground) m.ground.sample(px, pz, h); else { h.y = car.pos[1]; h.nx = h.nz = 0; h.ny = 1; h.surface = car.wheels[0].surface; }
+        if (h.surface === Surface.Tarmac || h.surface === Surface.WetTarmac || h.surface === Surface.Water || h.surface === Surface.DeepWater) there = false;
+        rotate(up, inv, h.nx, h.ny, h.nz); const k = 1 / Math.sqrt(Math.max(.2, 2 + 2 * up[1])), turn = spot.q;
+        turn[0] = up[2] * k; turn[1] = 0; turn[2] = -up[0] * k; turn[3] = (1 + up[1]) * k; // the short way from upright to square on the ground
+        w.surface = h.surface; w.wet = h.wet; w.px = px; w.py = h.y; w.pz = pz; let high = h.y + SOLE - car.pos[1] - this.at[1]; const rise = h.nz / h.ny, side = h.nx / h.ny, straight = h.ny / Math.max(.3, up[1]);
+        rotate(this.at, turn, 0, 0, -TOE); rotate(this.at, q, this.at[0], this.at[1], this.at[2]); // a stone or the edge of a rut under the toe lifts the whole boot
+        if (m.ground) high += Math.max(0, m.ground.sample(px + this.at[0], pz + this.at[2], h).y - w.py + side * this.at[0] + rise * this.at[2]);
+        set(spot.at, x, y + high * straight, z);
+      }
+      this.down[i] = there; this.way[i] = m.parked ? 0 : jumped ? +there : clamp(this.way[i] + (there ? dt / .24 : -dt / .3), 0, 1);
+      most = Math.max(most, this.out[i] = smoothstep(0, 1, this.way[i])); w.contact = this.out[i] > .97;
+    }
+    return most;
+  }
+
+  /** before solving: the foot on its way from the peg to the ground, the knee bent and ahead */
+  reach(who: Figure, i: number) {
+    const t = this.out[i], s = i ? 1 : -1, w = who.footTarget(s), a = this.spots[i].at; if (!t) return;
+    who.foot(s, lerp(w[0], a[0], t), lerp(w[1], a[1], t), lerp(w[2], a[2], t)).knee(s, s * lerp(.27, .62, t), lerp(.35, .55, t), -1);
+  }
+
+  /** after solving: the ankle gives until the sole lies flat */
+  settle(who: Figure, i: number) {
+    const t = this.out[i], boot = who.boots[i], g = this.spots[i].q, q = boot.q; if (!t) return;
+    axis(this.inverse, 1, 0, 0, -ARCH); mul(this.inverse, q, this.inverse); rotate(this.at, this.inverse, 0, 1, 0); rotate(this.up, g, 0, 1, 0); // which way the shin goes up, and which way the ground
+    const c = this.at[0] * this.up[0] + this.at[1] * this.up[1] + this.at[2] * this.up[2], near = q[0] * g[0] + q[1] * g[1] + q[2] * g[2] + q[3] * g[3] < 0 ? -t : t; let n = 0;
+    for (let j = 0; j < 3; j++) boot.at[j] += .1 * t * (this.at[j] - c * this.up[j]);
+    for (let j = 0; j < 4; j++) { q[j] = q[j] * (1 - t) + g[j] * near; n += q[j] * q[j]; }
+    n = 1 / Math.sqrt(n); for (let j = 0; j < 4; j++) q[j] *= n;
+  }
+}
+/** how high the middle of the boot is above the ground when its iron skims, and how far ahead of it the toe is */ const SOLE = .009, TOE = .19;
 
 /** Where the co-driver rides. Metres. */
 interface Pillion {
@@ -183,6 +245,9 @@ const PILLION: Record<Bike, Pillion> = {
   kettle: { hip: [1.0, .92], foot: [.13, .42, .70] },
   toaster: { hip: [1.12, .69], foot: [.196, .6, .485], lean: .6 },
   settee: { hip: [.975, .85], foot: [.262, .373, .545], arms: [.262, 1.128, .69], lean: -.06 },
+  tembo: { hip: [1.045, .70], foot: [.19, .55, .495] },
+  tabby: { hip: [1.06, .66], foot: [.19, .572, .515], lean: .1 },
+  carousel: { hip: [1.035, .66], foot: [.232, .52, .44], lean: .2 },
   margherita: { hip: [.40, -.10], foot: [.065, .245, -.31] },
 };
 
@@ -215,10 +280,10 @@ const boiler: Loose = (name, at, t, _lean, _tip, car, time) => {
 const tilt = pose(), LOOSE: Partial<Record<Bike, { move: Loose; again: number }>> = { fullenglish: { move: pan, again: PAN }, boilwash: { move: laundry, again: RINSE }, kettle: { move: boiler, again: STEAM } };
 
 export function act(id: CarId): Act {
-  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs, tuck = 0, hinge } = SEAT[bike];
+  const bike = id as Bike, spec = CAR_SPEC[id], { rake, grip, pivot, dials, wheelie, still }: Frame = FRAME[bike], { lamp, hip, foot: [fx, fy, fz, fa], knee, pegs, tuck = 0, hinge, skim } = SEAT[bike];
   const half = spec.wheelbase * .5, r = spec.radius, back = spec.rear?.[0] ?? r, shaft = Math.tan(rake);
   const [px, py, pz] = grip, [height, aft] = pivot, length = Math.hypot(half - aft, height - back), rest = atan2(height - back, half - aft);
-  const rider = new Figure('rider'), bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
+  const rider = new Figure('rider', !!skim), boot = skim ? new Skim(skim[0], skim[1]) : null, bar = pose(), slider = pose(), swing = pose(), front = pose(), rear = pose(), loose = pose(), tmp = pose(), stand = pose(), upright = pose();
   const lunch = bike === 'margherita' ? new Lunch() : null, { move: own, again } = LOOSE[bike] ?? { again: 1 };
   const mate = new Figure('mate'), shield: Place = { q: [0, 0, 0, 1], at: [0, .335, -.612] };
   let mated = false, hop = 0, sway = 0;
@@ -240,7 +305,7 @@ export function act(id: CarId): Act {
   }
 
   return {
-    headlamp,
+    headlamp, marks: boot?.marks,
     reset() { lunch?.reset(); },
     update(m) {
       const { car } = m, f = car.wheels[0], b = car.wheels[2], q = car.quat, state = car.shed;
@@ -261,34 +326,39 @@ export function act(id: CarId): Act {
       axis(rear.q, 1, 0, 0, -b.spin * r / back);
       const up = wheelie ? state?.[2] ?? 0 : 0, air = wheelie ? state?.[3] ?? 0 : 0, wave = Math.max(0, air), fly = Math.max(0, -air);
       const rough = smoothstep(.03, .105, Math.max(Math.abs(f.travel), Math.abs(b.travel)));
-      // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye.
-      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) : 0;
-      const hang = clamp(-lean * .95, -.64, .64), fast = smoothstep(12, 39, speed);
+      // Whoever tips a bike in goes ahead of it with their body, and comes up again before it does: so much the more, the quicker it rolls.
+      const rolls = parked || fall ? 0 : 2 * (q[0] * q[2] + q[3] * q[1]) * car.angVel[0] + (1 - 2 * (q[0] * q[0] + q[1] * q[1])) * car.angVel[2];
+      const hang = clamp(-(lean + .17 * rolls) * .95, -.64, .64), fast = smoothstep(12, 39, speed);
+      const iron = boot ? boot.update(m, lean, lean + .2 * rolls, !parked && !fall && speed > 4 && car.airTime < .08) : 0;
+      // Whoever looks out of the helmet keeps to the saddle: standing up in a bend puts a shoulder before the eye. So does whoever has a boot on the ground.
+      const standing = pegs && !inside ? Math.max(rough * (1 - up), smoothstep(.01, .17, car.airTime)) * smoothstep(2, 8, speed) * (1 - iron) : 0;
       if (hinge) laid = parked ? 0 : RECLINE * (state?.[2] ?? 0);
-      if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang, up);
+      if (pegs) rider.pegs(0, hip[0], hip[1], standing * (1 - .86 * fly), hang * (1 - 1.4 * iron) /* the bike goes down, the body stays up */, up);
       else { tipped(spot, .054 * hang, hip[0], hip[1]); rider.seated(spot[0], spot[1], spot[2]); rider.lean = .105 + .16 * Math.abs(steer); rider.bank = -.2 * hang; }
       rider.lean += (.34 * fast + .16 * up + .097 * car.brake) * (1 - wave) - .42 * wave;
       if (laid) rider.lean -= laid;
       if (tuck) rider.lean += tuck * (1 - standing) * (1 - wave);
       rider.nod = -.067 + .24 * up - (tuck ? .62 * tuck * (1 - standing) : 0); rider.look = lean * .44;
       const dirt = f.surface !== Surface.Tarmac && f.surface !== Surface.WetTarmac;
-      const dab = dirt ? smoothstep(.25, .58, Math.abs(lean)) * (1 - smoothstep(11, 19, speed)) * (1 - standing) : 0;
+      const dab = dirt && !boot ? smoothstep(.25, .58, Math.abs(lean)) * (1 - smoothstep(11, 19, speed)) * (1 - standing) : 0;
       for (let s = -1; s <= 1; s += 2) {
         const foot = s * lean < 0 ? dab : 0;
         steered(hand, px * s, py, pz);
         rider.hand(s, lerp(hand[0], .75 * s, wave), lerp(hand[1], 1.99, wave), lerp(hand[2], .16, wave));
         rider.foot(s, s * (fx + .175 * foot), fy - .058 * foot, fz - fa * foot);
         rider.knee(s, s * knee, .35, -1);
+        if (iron) { boot!.reach(rider, +(s > 0)); if (s * lean > 0) rider.elbow(s, s * .9, lerp(-.62, .3, iron), lerp(.47, .2, iron)); }
       }
       if (fly) rider.hanging(fly);
       if (lunch && state && !fall) rider.kick(state[0] * 2.7);
       if (fall) rider.tumble(fall, Math.floor(state![1]) + Number(!pegs), lean < 0 ? -1 : 1, bike === 'toaster' ? state![2] : 0);
-      rider.solve(m); mated = !!m.pillion && !m.parked && !m.inside;
+      rider.solve(m); if (iron) for (let i = 0; i < 2; i++) boot!.settle(rider, i);
+      mated = !!m.pillion && !m.parked && !m.inside;
       if (mated) {
         const seat = PILLION[bike], front = bike === 'margherita', coat = rider.pose('crew_rider_chest')!;
         // Bumps lift them off the saddle a moment after the rider, and they always come down a little late.
         const late = m.dt ? 1 - Math.exp(-m.dt * 9) : 0, jolt = Math.max(.75 * rough * smoothstep(3, 9, speed), smoothstep(.02, .2, car.airTime));
-        hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang - sway) * (m.dt ? late : 1);
+        hop += (jolt - hop) * (jolt > hop ? 1 : late); sway += (hang * (1 - iron) - sway) * (m.dt ? late : 1);
         mate.seated(.05 * sway, seat.hip[0] + (front ? .07 : .15) * hop + .1 * standing * +!front, seat.hip[1] + .075 * up + .02 * Math.abs(sway) + (hinge ? .5 * laid : 0));
         mate.lean = front ? .06 + .05 * rough : .13 + .1 * fast - .04 * up - .1 * hop; mate.bank = (front ? -.12 : -.19) * sway; mate.twist = -.05 * sway;
         // Down at the page, and up again when it jumps about.

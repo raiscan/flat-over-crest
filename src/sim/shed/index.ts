@@ -11,6 +11,7 @@ import type { Contacts } from '../collisions';
 import type { Changes, Tuning } from '../tuning';
 import * as bikes from './bikes';
 import * as fishtank from './fishtank';
+import type { Lean } from './lean';
 import * as piggyback from './piggyback';
 import * as potato from './potato';
 import * as royal from './royal';
@@ -37,15 +38,17 @@ export interface Antics {
   /** a new run, or put back on the road */ reset(car: VehicleState): void;
   /** the first thing in every step, at the start line too: `hands` is what the driver does, and may be changed. `hands.aero` is the button for the trick */
   hands?(b: Body, hands: Controls, events: SimEvent[]): void;
+  /** where the front wheel goes, radians to the left, when the driver (and whoever steers along) holds the stick there, -1 to 1: for whatever has to lean before it turns. `slip` is how far it slides sideways, as an angle, `counter` what the help would steer against that */
+  bars?(b: Body, stick: number, slip: number, counter: number): number;
   /** just before the forces move it. A kick of so many newton seconds is that much divided by `dt`, once */
   push?(b: Body, events: SimEvent[]): void;
   /** it has moved: angles, their speeds and `car.vel` may be put right once more */
   after?(b: Body, events: SimEvent[]): void;
 }
 
-export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics }
+export interface Machine { changes: Changes; antics?(tuning: Tuning, stage: StageData): Antics; /** two wheels: how long it takes to lean, for the computer driver and the helps */ lean?(tuning: Tuning): Lean }
 export const MACHINES: Record<ShedCar | GarageBike, Machine> = {
-  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, kettle: bikes.kettle,
+  runnerbean, royal, potato, fishtank, sidekick, piggyback, puddle: bikes.puddle, margherita: bikes.margherita, billycan: bikes.billycan, conker: bikes.conker, mousetrap: bikes.mousetrap, lighthouse: bikes.lighthouse, elbows: bikes.elbows, carryon: bikes.carryon, organetto: bikes.organetto, teaspoon: bikes.teaspoon, toaster: bikes.toaster, settee: bikes.settee, longweekend: bikes.longweekend, fullenglish: bikes.fullenglish, boilwash: bikes.boilwash, tembo: bikes.tembo, tabby: bikes.tabby, carousel: bikes.carousel, kettle: bikes.kettle,
   ...TRUCKS_DRESSED,
 };
 /** the figures of every machine, for src/sim/tuning.ts */
