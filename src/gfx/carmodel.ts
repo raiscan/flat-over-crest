@@ -1,4 +1,5 @@
 import { CAR_SPEC, METAL_PAINT, WRAPS, type CarId, type CarSpec, type CoDriverId, type Livery, type WrapId } from '../contracts.ts';
+import { frameYield } from '../shared/card.ts';
 import { expect, fetchAhead, fetchImage, fetchJSON, forget, isFine, listing, RANK, room } from '../shared/files.ts';
 import { isScattered, tones, type Tone } from '../shared/stickers.ts';
 import { dressed } from './shed/onesies/index.ts';
@@ -179,10 +180,11 @@ export class CarModel {
   private async bring(choice?: Choice): Promise<CarModel> {
     const m = this, { id, guest } = this, dir = homeOf(id);
     const colours = fetchJSON<Table>(dir + 'tex/materials.json').catch(() => ({} as Table));
+    const shapes = Promise.all([m.nodes(dir, '_lod1.glb'), m.nodes(dir, '_lod2.glb'), carNodes(dir + 'car_proxy.glb')]); shapes.catch(() => {}); // unpacked beside the table, not after it
     const table = this.suit ? { ...await fetchJSON<Table>(this.suit + '.json'), ...await colours } : await colours;
     const live = !!choice || guest, check = () => { if (choice?.current && !choice.current()) throw new Error('Another car was chosen'); };
     check();
-    const [b, c, proxy] = await Promise.all([m.nodes(dir, '_lod1.glb'), m.nodes(dir, '_lod2.glb'), carNodes(dir + 'car_proxy.glb')]);
+    const [b, c, proxy] = await shapes;
     check();
     m.arms = giveArms(b, id);
     if (live) { await breathe(); check(); }
@@ -215,7 +217,7 @@ export class CarModel {
   private async details(table: Table) {
     let nodes: Node[] | null = null, fine: Lod | null = null, arms: Arms | null = null;
     if (!this.fine) { // the second try may only be for the bumps
-      nodes = await this.nodes(this.dir, '.glb'); if (this.gone) return;
+      nodes = await this.nodes(this.dir, '.glb'); await frameYield(); if (this.gone) return; // a finished page has it as soon as the simple one: that one is to be seen first
       arms = giveArms(nodes, this.id); await breathe(); enlist(this.parts, this.index, nodes); aimMirrors(nodes, CAR_SPEC[this.id].eye); await breathe(); soften(nodes); await breathe(); if (this.gone) return; fine = await this.build(nodes, 0);
     }
     const all = !this.gone && await this.pictures(table, true); if (this.gone) { if (fine) { this.g.freeMesh(fine.solid); this.g.freeMesh(fine.glass); } return; }
