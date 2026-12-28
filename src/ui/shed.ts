@@ -1,5 +1,5 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
-import { CAR_SPEC, SHED, isTruck, type Settings, type ShedCar, type Truck } from '../contracts.ts';
+import { CAR_SPEC, SHED, type Settings, type ShedCar } from '../contracts.ts';
 import { JUMP, KNOCKS, SPLASHES, TRICK, motorbike } from '../shared/shed.ts';
 import { mateOf } from '../shared/onesies.ts';
 import { readerFace } from './onesies.ts';
@@ -183,7 +183,7 @@ export function bikeRows({ car, counts }: NonNullable<ResultsData['bike']>): HTM
 
 // ------------------------------------------------------------------------------------------------ little drawings
 
-export function trickPic(id: ShedCar | Truck | 'door' | 'wink', who?: Settings['coDriver']): SVGSVGElement {
+export function trickPic(id: ShedCar | 'door' | 'wink', who?: Settings['coDriver']): SVGSVGElement {
   if (id === 'piggyback') return readerFace(mateOf(who));
   const white = 'currentColor', dark = '#151718', yellow = '#ffbb1b', red = '#fa5545';
   const pen = (d: string, fill = 'none', stroke = white, width = 3.5) => s('path', { d, fill, stroke, 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
@@ -214,10 +214,6 @@ export function trickPic(id: ShedCar | Truck | 'door' | 'wink', who?: Settings['
     case 'margherita':
       pic.append(pen('M32 34V12A22 22 0 1 0 54 34Z', yellow, yellow, 2), pen('M39 26V5q18 3 21 21Z', yellow, yellow, 2),
         pen('M26 17C7 26 16 56 39 49M44 11q8 3 10 10', 'none', white, 3), dot(24, 29, 4, red), dot(33, 42, 4, red), dot(44, 21, 3, red)); break;
-    case 'daft':
-      for (const [x, k, c] of [[43, -.8, white], [21, .8, yellow]] as const) pic.append(s('g', { transform: `translate(${x} 18) scale(${k} .8)` },
-        pen('M42 33l7-7', 'none', c, 6), pen('M17 45q-3-20 13-20t13 20Z', c, c, 2.5), pen('M19 27q11-19 22 0', 'none', c, 3), dot(30, 23, 3.4, red)));
-      pic.append(pen('M4 30q-3-4 1-7t1-7M60 30q3-4-1-7t-1-7', 'none', '#84ceff', 3)); break;
     case 'billycan':
       pic.append(pen('M14 27h36l-3 29q-1 4-5 4H22q-4 0-5-4Z', '#84ceff', '#84ceff', 2), pen('M12 26h40', 'none', white, 5), pen('M17 26q15-25 30 0', 'none', white, 3), pen('M26 14h12', 'none', '#d59b5a', 6),
         dot(24, 40, 1.8), dot(35, 46, 1.8), dot(41, 37, 1.8), dot(29, 53, 1.8), pen('M22 8q-4-3 0-6m10 4q-4-3 0-6m10 8q4-3 0-6', 'none', white, 2.6)); break;
@@ -242,10 +238,10 @@ export class TrickSign {
   private ready = -1;
   private pressed = 0;
   private reader?: Settings['coDriver'];
-  constructor(private ctx: Ctx, id: ShedCar | Truck, private seat: HTMLElement, private horn: HTMLElement) {
+  constructor(private ctx: Ctx, id: ShedCar, private seat: HTMLElement, private horn: HTMLElement) {
     if (id === 'piggyback') { this.reader = mateOf(ctx.settings().coDriver); this.el.classList.add('reader'); }
     this.face.appendChild(trickPic(id, this.reader));
-    if (isTruck(id) || !ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
+    if (!ctx.host.shed?.tried(id)) this.word.textContent = TRICK[id].word;
     this.device();
   }
   device(): void {

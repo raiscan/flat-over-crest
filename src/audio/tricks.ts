@@ -291,7 +291,6 @@ export class ShedSound {
       case 'fall': this.play(this.id === 'piggyback' ? 'squeak' : 'fall', time, loud, to); break;
       case 'push': this.play(size < .75 ? 'sprint' : 'push', time, 1, to); break;
       case 'delivered': this.play('crowd', time, 1.1, to, pos); break;
-      case 'kettle': break; // no machine of ours: a truck, and it whistles by itself (boil in horn.ts)
       default: this.play(what, time, loud, to); break;
     }
   }

@@ -55,7 +55,7 @@ Weight, power and speed of the four are typical of their classes, not of one tru
 | Grandad | Long nose, everything takes its time, but he never gets stuck: the most pull at the lowest revs | Cap: he tips it. The peak goes up and down once | A slow deep six, gears that sing in every ratio, a cough at each change |
 | Millepiedi | The serious one: the fastest of the four on the straight and over holes, will not turn round in one go | Wave: a ripple runs through the segments from front to back, a small hop with it | V8 at 90 degrees, 1-5-4-2-6-3-7-8: a burble that grows into a drone; many tyres |
 | Kitchen Sink | Tall and heavy, sways like a boat. It has a spare for everything, and one feels each of them | Dinner: the pans clang together | A long-legged six, muffled; over every hole a drawer of cutlery |
-| Daft | Turns like a building. Between corners nothing on four wheels has a right to be that quick, and nothing with that much roof | Kettle on, both of them: four chimneys spit fire, two irons steam, and for three seconds all two thousand horses pull at once | Two sixes a little apart in speed, so they beat against each other. Low roar, four turbos whistling an octave above, a great sneeze at every change |
+| Daft | Turns like a building. Between corners nothing on four wheels has a right to be that quick, and nothing with that much roof | None, and no extra push: it drives like any other vehicle. The two kettles and the irons on the roof are for show | Two sixes a little apart in speed, so they beat against each other. Low roar, four turbos whistling an octave above, a great sneeze at every change |
 
 ## What the other four can share
 
@@ -73,7 +73,7 @@ bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shel
 
 `kit.ts` holds what the other four will want too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, steering wheel, gloves and needles come from the works cabin, the co-driver from the Pip (`seats` there), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
 
-**Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting, no deed for the shed.
+**Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting.
 
 **When its race is there**, take `soon` out of `CAR_SPEC`. It then stands at the end of the garage for whoever has the thing `car:daft`: `purse.give('daft')` hands it over behind its curtain. Still missing by then: a picture for its curtain if the usual one will not do, times for the trucks' class, and the four others.
 
@@ -90,19 +90,6 @@ scene.rival = { car, id: 'daft', livery, metal: 0, tyres: 'gravel', ringed: fals
 - **Its shadow first:** nothing to do, the block `car_proxy.glb` and the three shapes cast it. It is 5.8 metres high.
 - **On its side:** the same call with a `car` that stands still. Heading `h`, lying on its right: `quat = [-sin(h/2) * k, sin(h/2) * k, -cos(h/2) * k, cos(h/2) * k]` with `k = Math.SQRT1_2`, and `pos` 1.3 metres above the sand (the box is 1.27 to each side; two chimneys go in). `contact` false on all wheels, or they leave marks; count up `spin` of all four and they turn. Everything on it stays as it is, the sofa on its ropes too. Its wall on the ground is 2.5 by 6.4 metres on the side of the roof, from 1.5 to 4.75 metres from the wheels' ground line: give the drive a wall of its own there, the picture has none. For the driver with the cup of tea use somebody from the crowd, `floor` 2.6 metres up.
 - One such truck in sight costs 8,300 triangles far off, 29,600 near and 76,600 close by.
-
-### Its trick
-
-Kettles on, both of them, on the horn or on L, as with the machines of the shed: for three seconds two more engines push, all four chimneys spit fire, both irons steam and two kettles whistle, a third apart. Then they need twenty seconds to boil again; the ring round the sign shows how far they are. On a straight that is 20 to 27 km/h more than without. The push goes away while the truck leans, turns quickly, brakes or flies, so it cannot lay it on its side.
-
-| Where | What |
-|---|---|
-| `src/sim/trucks.ts` | the seconds, the push, `car.shed`: [0] how far they are again, [1] how hard they boil |
-| `src/gfx/fx/index.ts`, `soot` | fire, steam (`IRONS`), and no soot meanwhile |
-| `src/audio/horn.ts`, `KETTLES` and `boil` | the whistle |
-| `src/shared/shed.ts`, `TRICK` | the word on the sign; `trickPic` in `src/ui/shed.ts` draws it |
-
-Without the button nothing is different: the computer drives to the same dot as before there was one. Somebody who comes past can put them on as well, with `aero` in its controls.
 
 ### What does not fit
 

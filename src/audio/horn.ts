@@ -25,7 +25,7 @@ export interface HornSpec {
   /** while the button is held the tune comes again after so many seconds */
   again?: number;
   /** water that boils: first only breath, then two whistles side by side climb up to these notes, waver and stay there. Afterwards they sink */
-  kettle?: number[];
+  kettle?: [number, number];
 }
 
 export const HORNS: Record<CarId, HornSpec> = {
@@ -139,10 +139,8 @@ const TOYS: Record<Exclude<HornKind, 'own'> | 'fanfare', HornSpec> = {
   /** a prize is unwrapped */
   fanfare: { tune: [[0, 523.3, 0.11], [0.13, 523.3, 0.09], [0.24, 523.3, 0.09], [0.35, 784, 0.3], [0.68, 659.3, 0.13]], chord: [523.3, 659.3, 784, 1046.5], flare: 2100, ring: 2.4, soft: 1.22, attack: 0.012, scoop: 0.97, least: 0.95, level: 0.085 },
 };
-/** two kettles on one truck, a third apart */
-const KETTLES: HornSpec = { tune: [], chord: [], kettle: [1104, 1131, 1390, 1431], flare: 1700, ring: 1.2, soft: 2.6, attack: 0.05, scoop: 1, least: 2.7, level: 0.12 };
-type HornId = CarId | keyof typeof TOYS | 'kettles';
-const specOf = (id: HornId): HornSpec => (id === 'kettles' ? KETTLES : id in TOYS ? TOYS[id as keyof typeof TOYS] : HORNS[id as CarId]);
+type HornId = CarId | keyof typeof TOYS;
+const specOf = (id: HornId): HornSpec => (id in TOYS ? TOYS[id as keyof typeof TOYS] : HORNS[id as CarId]);
 
 /** what the hills send back: seconds, strength, and how dull it has become on the way */
 const ECHO = everywhere<[delay: number, strength: number, tone: number]>({
@@ -322,6 +320,3 @@ export class Horn {
     });
   }
 }
-
-/** both kettles on the Daft are ready: they whistle for as long as they boil, and nobody has to hold a button for it */
-export function boil(horn: Horn, time: number): void { horn.press('kettles', time); horn.release(time); }

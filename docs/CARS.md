@@ -20,7 +20,7 @@ graphics, grille, badge, vents, wheel design).
 
 Cars in the normal game should be about equally quick, so that everybody can win with the one they like. With "Real cars" on they are not, and need not be. After a change to any of them run `bun tools/medals.ts`: every car of the normal game has medals of its own, on every road.
 
-The trucks (`TRUCKS` in `src/contracts.ts`, art/trucks/README.md) stand beside all that: they are in `ALL_CARS` and `HOUSE_CARS`, not in `CARS`. Medals, paces, prices, careers and the order of the ghosts know nothing of them, so one more of them changes nothing for anybody else. The Daft shares only the button for its trick with the shed (`hasTrick` in `src/shared/shed.ts`).
+The trucks (`TRUCKS` in `src/contracts.ts`, art/trucks/README.md) stand beside all that: they are in `ALL_CARS` and `HOUSE_CARS`, not in `CARS`. Medals, paces, prices, careers and the order of the ghosts know nothing of them, so one more of them changes nothing for anybody else.
 
 `CARS` stays in ghost order. The two championship lists are subsets of it. `PRIVATE_CARS` brings both of those lists and the dealer's own cars together. It leaves out the three secret prizes. In the adult career a car may enter either kind of event when the class allows it. For sound, bodywork and checks across all three lists use `ALL_CARS`.
 

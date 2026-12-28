@@ -1,6 +1,6 @@
 /** Loading, results, the replay bar and photo mode. */
 
-import { hasTrick, inShed, TRICK } from '../shared/shed.ts';
+import { inShed, TRICK } from '../shared/shed.ts';
 import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { lessonOf } from './career.ts';
@@ -158,8 +158,8 @@ export class LoadingScreen implements Screen {
     this.facts.textContent = [distance(spec.length, this.ctx.settings().units), LOOK_NAME[spec.look], against && `You against ${against}`].filter(Boolean).join('  \u00b7  ');
     const lesson = lessonOf(spec), club = this.ctx.host.privateer?.driving;
     const car = this.ctx.settings().car, other = this.ctx.host.two?.view().other?.car;
-    this.tip.textContent = hasTrick(car) ? `Try the horn.  ·  ${TRICK[car].word}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
-    if (!hasTrick(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
+    this.tip.textContent = inShed(car) ? `Try the horn.  ·  ${TRICK[car].word}` : lesson ?? TIPS[(club ? this.ctx.host.privateer.book.week : this.tipIdx) % TIPS.length];
+    if (!inShed(car) && !(other && inShed(other)) && !lesson && !club) { this.tipIdx++; try { localStorage.setItem('foc.ui.tip', String(this.tipIdx % TIPS.length)); } catch { /* fine */ } }
     this.map.clear(); this.hasMap = false;
     const own = this.ctx.host.stages; // a random stage borrows the photograph of the fixed one that looks most like it
     this.shots.show((own.find(q => q.id === spec.id) ?? own.find(q => q.look === spec.look) ?? own.find(q => q.place === spec.place))?.id ?? null);

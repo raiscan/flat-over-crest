@@ -346,7 +346,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk', 'snap', 'kettle'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk', 'snap'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -355,7 +355,7 @@ export type SimEvent =
   | { type: 'shift'; from: number; to: number }
   | { type: 'backfire' }
   /** a Scandinavian flick, and the tail has come round */ | { type: 'flick' }
-  /** something from the shed, or a truck, did what only it can do; `size` 0..1 says how much of it */ | { type: 'trick'; what: Trick; size: number; pos: Vec3 }
+  /** something from the shed did what only it can do; `size` 0..1 says how much of it */ | { type: 'trick'; what: Trick; size: number; pos: Vec3 }
   | { type: 'scrape'; speed: number; pos: Vec3; surface: SurfaceId };
 
 export interface Vehicle {
@@ -463,8 +463,7 @@ export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'mar
 export type ShedCar = (typeof SHED)[number];
 /** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft'] as const;
-export type Truck = (typeof TRUCKS)[number];
-export const isTruck = (id: string): id is Truck => (TRUCKS as readonly string[]).includes(id);
+export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;

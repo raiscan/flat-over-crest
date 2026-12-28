@@ -12,8 +12,6 @@ import { PRICE, ROW, WON } from '../../src/shared/prizes.ts';
 import { FOES } from '../../src/shared/foes.ts';
 import { PRIVATE_CARS } from '../../src/shared/privateer/cars.ts';
 import { mayEnter } from '../../src/shared/rwc.ts';
-import { DEEDS, TRICK, hasTrick, inShed } from '../../src/shared/shed.ts';
-import { AGAIN, BOIL } from '../../src/sim/trucks.ts';
 import { createBot, createVehicle } from '../../src/sim/index.ts';
 import type { Drive } from '../../src/sim/induction.ts';
 import { kilowatts } from '../../src/sim/workshop.ts';
@@ -81,32 +79,6 @@ test('the cameras stand far enough back to see round it, and those of every othe
   const f = fixture(), stand = (id: CarId, mode: 'chase' | 'far') => { const view = newCamera(), rig = new CameraRig(f.stage, f.ground, view), car = vehicleState(); rig.setCar(id); rig.cut(); rig.update(car, mode, false, 0, .02); return view.pos; };
   const [, up, back] = stand('daft', 'chase'); expect(up).toBeGreaterThan(CAR_SPEC.daft.size[1] + 1.8); expect(back).toBeGreaterThan(CAR_SPEC.daft.size[2] / 2 + 6); expect(stand('daft', 'far')[2]).toBeGreaterThan(back! + 3);
   const [, low, near] = stand('vesper', 'chase'); expect(low).toBeCloseTo(1.39 + .74, 1); expect(near).toBeCloseTo(4.35 + 1.35, 1); expect(whole('daft').top).toBeLessThan(6.6); // under the garage's ceiling
-});
-
-test('both kettles on: three seconds of push on a straight, upright, and then they have to boil again', () => {
-  for (const [surface, kmh] of [[Surface.Gravel, 0], [Surface.Tarmac, 100], [Surface.Tarmac, 200], [Surface.Sand, 60]] as const) {
-    const run = (press: boolean) => {
-      const f = fixture(surface, (s: number) => .5 * Math.sin(s / 40), undefined, 6000), v = createVehicle(f.stage, f.ground, 'daft'), c = v.state, events: SimEvent[] = []; v.place(200, 0, true, kmh / 3.6); let lean = 0, hot = 0;
-      for (let i = 0; i < 60 * 4; i++) { v.step(dt, { ...gas(), aero: press && i > 5 }, events); lean = Math.max(lean, Math.abs(tilt(c.quat))); if (c.shed![1] > .5) hot += dt; }
-      return { speed: c.speed * 3.6, lean, hot, side: Math.abs(c.d), kettles: events.filter(e => e.type === 'trick' && e.what === 'kettle').length, ready: c.shed![0] };
-    };
-    const without = run(false), both = run(true); expect(without).toMatchObject({ hot: 0, kettles: 0, ready: 1 });
-    expect(both.kettles).toBe(1); expect(both.hot).toBeWithin(BOIL - .1, BOIL + .1); expect(both.speed - without.speed).toBeWithin(12, 40); expect(both.lean).toBeLessThan(1); expect(both.side).toBeLessThan(.4); expect(both.ready).toBeWithin(3.5 / AGAIN, 4.5 / AGAIN);
-  }
-});
-
-test('the kettles neither lay it on its side in a bend nor change a drive in which nobody touches them', () => {
-  const lap = (press: boolean) => {
-    const f = fixture(Surface.Tarmac, (s: number) => 1.4 * Math.sin(s / 34), winding, 1500), v = createVehicle(f.stage, f.ground, 'daft'), bot = createBot(f.stage, 1, 'daft'), c = v.state; v.place(0); let t = 0, lean = 0;
-    while (c.s < 1500 && t < 200) { v.step(dt, { ...bot.control(c, dt), aero: press && t % 1 < .5 }, []); t += dt; lean = Math.max(lean, Math.abs(tilt(c.quat))); } return { t, lean, over: c.upsideDown };
-  };
-  const calm = lap(false), hot = lap(true); expect(hot.over).toBe(false); expect(hot.lean).toBeLessThan(calm.lean + 2); expect(hot.t).toBeLessThan(calm.t);
-  for (const press of [false, true]) { const f = fixture(Surface.Tarmac), v = createVehicle(f.stage, f.ground, 'daft'); v.place(0, 0, true, 100 / 3.6); let lean = 0; for (let i = 0; i < 300; i++) { v.step(dt, { ...gas(.6, i > 10 ? 1 : 0), aero: press && i > 5 }, []); lean = Math.max(lean, Math.abs(tilt(v.state.quat))); } expect(lean).toBeLessThan(12); }
-});
-
-test('the button is that of the shed, and that is all they share', () => {
-  expect(hasTrick('daft')).toBe(true); expect(inShed('daft')).toBe(false); expect(hasTrick('vesper')).toBe(false); expect(TRICK.daft).toMatchObject({ word: 'Kettles on', event: 'kettle' }); expect(Object.values(DEEDS)).not.toContain('daft');
-  const book = new Shed(() => ({ ...store(), removeItem: () => {} })); book.open('all'); expect(book.event('daft', { type: 'trick', what: 'kettle', size: 1, pos: [0, 0, 0] }, 1)).toBeNull(); expect(new Purse(STAGES, () => null, () => store(), undefined, undefined, book).has('car:daft')).toBe(false);
 });
 
 test('a ghost knows that it was a truck', () => {

@@ -9,7 +9,7 @@
  *
  * What they do on the road is in src/sim/shed/, what moves on them in src/gfx/shed/, their voices in src/audio/shed.ts.
  */
-import { CAR_SPEC, isTruck, type CarId, type ShedCar, type Truck } from '../contracts.ts';
+import { CAR_SPEC, type CarId, type ShedCar } from '../contracts.ts';
 import { frameOf } from './bikes.ts';
 
 export const inShed = (id: CarId): id is ShedCar => !!CAR_SPEC[id]?.shed;
@@ -26,7 +26,7 @@ export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
 export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback';
 
 /** A word on the button and the name of the event sent by the machine. A pizza counts only when it gets there. */
-export const TRICK: Record<ShedCar | Truck, { word: string; event: string; one: string; plural: string }> = {
+export const TRICK: Record<ShedCar, { word: string; event: string; one: string; plural: string }> = {
   runnerbean: { word: 'Mop', event: 'mop', one: 'Swish of the mop', plural: 'Swishes of the mop' },
   royal: { word: 'Lean', event: 'tip', one: 'Time on its side', plural: 'Times on its side' },
   potato: { word: 'Bounce', event: 'bounce', one: 'Bounce', plural: 'Bounces' },
@@ -38,7 +38,4 @@ export const TRICK: Record<ShedCar | Truck, { word: string; event: string; one: 
   mousetrap: { word: 'Snap', event: 'snap', one: 'Snap', plural: 'Snaps' },
   piggyback: { word: 'Fly', event: 'fly', one: 'Flight', plural: 'Flights' },
   sidekick: { word: 'Push', event: 'push', one: 'Push', plural: 'Pushes' },
-  daft: { word: 'Kettles on', event: 'kettle', one: 'Pair of kettles', plural: 'Pairs of kettles' },
 };
-/** Has a button for a trick: whatever is out of the shed, and the trucks, which have nothing else to do with it */
-export const hasTrick = (id: CarId): id is ShedCar | Truck => inShed(id) || isTruck(id);
