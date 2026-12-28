@@ -28,7 +28,7 @@ export const DUST_CSS = css`
 .foc-dust .classes button { display: flex; align-items: center; gap: 12u; padding: 12u 24u 9u; border-radius: 8u; background: rgba(8,10,11,.72); color: var(--dim); font: 700 46u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .foc-dust .classes button.on { background: var(--sig); color: #14181a; } .foc-dust .classes button .foc-ico { width: 34u; height: 34u; } .foc-dust .classes button .foc-cup { width: 44u; height: 44u; }
 .foc-dust .side { position: absolute; right: 0; top: 330u; width: 640u; padding: 16u 22u 18u; border-radius: 10u; background: rgba(8,10,11,.72); }
-.foc-dust .side .foc-trow { height: 54u; } .foc-dust .side .foc-trow .no { width: 50u; color: var(--dim); font: 600 32u/1 'FOC Cond', sans-serif; } .foc-dust .side .foc-trow .d { width: 170u; text-align: right; font: 600 32u/1 'FOC Cond', sans-serif; } .foc-dust .side .foc-trow .t { width: 170u; text-align: right; }
+.foc-dust .side .foc-trow { height: 52u; } .foc-dust .side .foc-trow .no { width: 50u; color: var(--dim); font: 600 32u/1 'FOC Cond', sans-serif; } .foc-dust .side .foc-trow .d { width: 170u; text-align: right; font: 600 32u/1 'FOC Cond', sans-serif; } .foc-dust .side .foc-trow .t { width: 170u; text-align: right; }
 .foc-dust .side .foc-trow.me { background: rgba(255,184,0,.16); } .foc-dust .side .foc-trow.me .k, .foc-dust .side .foc-trow.me .t, .foc-dust .side .foc-trow.me .d, .foc-dust .side .foc-trow.me .no { color: var(--sig); }
 .foc-dust .who { position: absolute; right: 0; bottom: 84u; text-align: right; } .foc-dust .who .foc-label { display: inline-block; padding: 9u 14u 8u; border-radius: 5u; background: rgba(8,10,11,.78); color: var(--ink); } .foc-dust .who .car { display: flex; align-items: center; justify-content: flex-end; gap: 10u; font: 700 84u/1 'FOC Cond', sans-serif; margin-top: 12u; }
 .foc-dust .who .chev { width: 60u; height: 72u; padding: 14u 8u; color: var(--sig); pointer-events: auto; } .foc-dust .who .chev .foc-ico { width: 44u; height: 44u; } .foc-dust .who .car > .foc-ico { width: 46u; height: 46u; color: var(--dim); }
@@ -107,7 +107,7 @@ export class DustScreen implements Screen {
         : dust.trucksEarned && !ordinary().length ? [p('The trucks are still being built. They will be yours!')] : [p('Win a medal on all eight stages: all of them with bikes, or all of them with cars. Then the trucks are yours!')])]);
       this.bar.set(open && this.machines().length ? [{ label: 'Start', act: () => { if (dust.begin(ctx.settings().car)) this.enter(); } }] : [{ label: 'Back', act: () => ctx.open('cups') }]);
     }
-    if (on || dust.opens(c)) {
+    if (on ? !on.runs.length : dust.opens(c)) { // the table stands where the name would be
       const several = !on && this.machines().length > 1, none = !on && !this.machines().length, chev = (way: 'left' | 'right') => { const b = h('button', 'chev', icon(way)); b.type = 'button'; b.addEventListener('click', () => this.swap(way === 'left' ? -1 : 1)); return b; };
       add(this.who, [h('div', 'foc-label foc-shadow', on ? 'On this journey' : `One ${ONE[c]} for the whole journey`), h('div', 'car foc-shadow', several && chev('left'), on ? icon('lock') : null, none ? `No ${ONE[c]} yet` : CAR_SPEC[on?.car ?? ctx.settings().car].name, several && chev('right'))]);
     }
