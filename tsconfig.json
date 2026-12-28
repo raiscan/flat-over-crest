@@ -13,5 +13,5 @@
     "resolveJsonModule": true,
     "types": ["bun"]
   },
-  "include": ["src", "test", "tools"]
+  "include": ["src", "test", "tools", "native/*.ts", "native/card/*.ts"]
 }

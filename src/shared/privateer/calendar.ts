@@ -20,6 +20,7 @@ const ENTRY = 0.2, PURSE = 0.5;
 
 /** seconds for a lap in the car that is usual in the class: where it takes longer (the banger of the novices on snow, on the tyres it was sold with) nobody holds a meeting for them */
 const SLOW = 90;
+export const hosts = (cls: Class, t: StageSpec): boolean => (REF[t.id]?.[CLASSES.indexOf(cls)] ?? 0) < SLOW;
 
 export interface Meeting { cls: Class; road: StageSpec; entry: number; prizes: number[] }
 export interface Weekend { week: number; /** the best class last */ rallies: Class[]; cross: Meeting | null; sprint: Sprint; clash: boolean }
@@ -37,7 +38,7 @@ function meets(seed: number, week: number, open: number): boolean {
 
 /** the meeting there would be in this week; whether there is one, `weekendOf` knows */
 export function meetingOf(seed: number, week: number, open: number, tracks: readonly StageSpec[]): Meeting {
-  const below = open > 1 && hash01(seed, week, 23) < 0.4, at = open - 1 - Number(below), cls = CLASSES[at]!, near = tracks.filter(t => (REF[t.id]?.[at] ?? 0) < SLOW), n = near.length, /* now and then one class lower: for whoever finds the best one hard going */ turn = hash32(seed, 7) >>> 0, road = near[(turn + (week >> 1) + (week & 1) * (n >> 1)) % n]!; // round the country: never the same one twice running, and all of them also for somebody who has time in every other week only
+  const below = open > 1 && hash01(seed, week, 23) < 0.4, at = open - 1 - Number(below), cls = CLASSES[at]!, near = tracks.filter(t => hosts(cls, t)), n = near.length, /* now and then one class lower: for whoever finds the best one hard going */ turn = hash32(seed, 7) >>> 0, road = near[(turn + (week >> 1) + (week & 1) * (n >> 1)) % n]!; // round the country: never the same one twice running, and all of them also for somebody who has time in every other week only
   return { cls, road, entry: small(cls.entry * ENTRY), prizes: cls.prizes.slice(0, 5).map(p => small(p * PURSE)) };
 }
 /** Two to four things each: the sprint, and what is big. Of three rallies on the same day the paper names the best one and the smallest: one to aim for, and one that pays for the aiming */

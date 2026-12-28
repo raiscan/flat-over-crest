@@ -1,24 +1,35 @@
 import { expect, test } from 'bun:test';
-import { CARS, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
+import { ALL_CARS, SHED, type AudioFrame, type CarId, type RivalFrame, type SimEvent } from '../../src/contracts';
 import { createEngine } from '../../src/audio/engine';
 import type { AudioLibrary } from '../../src/audio/library';
-import type { CarSound } from '../../src/audio/mixer';
+import { RallyAudio, type CarSound } from '../../src/audio/mixer';
+import { costume } from '../../src/audio/onesies';
 import { OtherCar } from '../../src/audio/other';
+import { Horn } from '../../src/audio/horn';
+import { ShedSound } from '../../src/audio/tricks';
 import { vehicleState } from '../../src/game/pose';
 
 /** a sound card made of paper: it only remembers what every knob was turned to */
-class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
+class Param { value = 1; setTargetAtTime(v: number) { this.value = v; } setValueAtTime(v: number) { this.value = v; } linearRampToValueAtTime(v: number) { this.value = v; } cancelScheduledValues() {} }
 function paper() {
   const nodes: Record<string, any[]> = {};
   const make = (kind: string) => () => {
-    const node = { kind, gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => to, disconnect() {}, start() {}, stop() {}, setPeriodicWave() {} };
+    const node: any = { kind, detune: new Param(), gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(), playbackRate: new Param(), connect: (to: any) => node.to = to, disconnect() {}, start(t: number, offset = 0) { node.started = t; node.offset = offset; }, stop(t: number) { node.stopped = t; }, setPeriodicWave() {} };
     (nodes[kind] ??= []).push(node); return node;
   };
-  const ctx = { currentTime: 0, createPeriodicWave: () => ({}), ...Object.fromEntries(['Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])) };
+  const ctx = {
+    currentTime: 0, createPeriodicWave: () => ({}),
+    createBuffer(_: number, length: number, rate: number) {
+      const data = new Float32Array(length);
+      return { duration: length / rate, getChannelData: () => data };
+    },
+    createDynamicsCompressor: () => ({ ...make('Limiter')(), threshold: new Param(), knee: new Param(), ratio: new Param(), attack: new Param(), release: new Param() }),
+    ...Object.fromEntries(['WaveShaper', 'Gain', 'BiquadFilter', 'StereoPanner', 'Delay', 'Oscillator', 'BufferSource', 'ChannelSplitter'].map(k => ['create' + k, make(k)])),
+  };
   return { ctx: ctx as unknown as BaseAudioContext, nodes };
 }
 
-const sounds = Object.fromEntries(CARS.map(car => [car, { cabinHz: 1200, cabinTail: 0.7, tail: 1, body: 1, outsideHz: 9000 } satisfies CarSound])) as unknown as Record<CarId, CarSound>;
+const sounds = Object.fromEntries(ALL_CARS.map(car => [car, { cabinHz: 1200, cabinTail: 0.7, tail: 1, body: 1, outsideHz: 9000 } satisfies CarSound])) as unknown as Record<CarId, CarSound>;
 async function scene() {
   const { ctx, nodes } = paper(), cues: string[] = [], bank = {} as AudioBuffer;
   const library = { get: () => bank, decode: async () => bank } as unknown as AudioLibrary;
@@ -32,7 +43,7 @@ async function scene() {
     theirs.pos = [x, 0, z]; theirs.vel = [0, 0, vz]; other.update(rival, frame, 1); const pitch = Math.max(...nodes.BufferSource.map(s => s.playbackRate.value));
     return { pan: nodes.StereoPanner[0].pan.value as number, loud: nodes.Gain[0].gain.value as number, dull: nodes.BiquadFilter[0].frequency.value as number, pitch };
   };
-  return { other, rival, frame, events, cues, nodes, hear };
+  return { ctx, library, other, rival, frame, events, cues, nodes, hear };
 }
 
 test('the other car is heard where it is: side, distance, and higher while it comes nearer', async () => {
@@ -52,6 +63,189 @@ test('its horn and knocks are heard, a bump between the two only once, and nothi
   rival.horn = true; expect(nodes.Oscillator).toBeUndefined(); hear(3); expect(nodes.Oscillator.length).toBeGreaterThan(0);
   const count = nodes.Oscillator.length; other.hush(2); for (const gain of nodes.Gain.slice(0, 4)) expect(gain.gain.value).toBe(0);
   rival.horn = false; other.update(rival, frame, 3); expect(nodes.Oscillator.length).toBe(count);
+});
+
+test('the other tank clatters at two track speeds and a held horn never hoots over its own gun', async () => {
+  const { other, rival, frame, events, nodes } = await scene();
+  rival.id = 'fishtank'; rival.horn = true;
+  const car = rival.car; car.shed = [1, 0, 1, 0]; car.speed = 10; car.angVel[1] = 1;
+  other.update(rival, frame, 1);
+  const belts = nodes.BufferSource.filter(p => p.loop && p.buffer?.getChannelData && p.playbackRate.value !== 1);
+  const rates = belts.filter(b => belts.some(other => other !== b && other.buffer === b.buffer)).map(b => b.playbackRate.value).sort((a, b) => a - b);
+  expect(rates[0]).toBeCloseTo((10 - .89) / 9.8); expect(rates[1]).toBeCloseTo((10 + .89) / 9.8);
+  const shot = (time: number, n: number, size: number) => {
+    car.shed = [0, 3.14, n, 0];
+    events.push({ type: 'trick', what: 'fire', size, pos: [0, 1.8, 3] }); other.update(rival, frame, time); events.length = 0;
+    return nodes.BufferSource.filter(p => !p.loop && p.started >= time);
+  };
+  const first = shot(1.4, 2, 1); expect(first.some(p => p.started > 2.3 && p.started < 2.4)).toBe(true);
+  car.shed[0] = .38; other.update(rival, frame, 2.35); expect(nodes.Oscillator).toBeUndefined();
+  rival.horn = false; other.update(rival, frame, 2.4); rival.horn = true; other.update(rival, frame, 2.5);
+  expect(nodes.Oscillator.length).toBe(2);
+  const third = shot(4, 3, 1);
+  expect(third.some(p => p.started > 4.9 && p.started < 5)).toBe(true); expect(third[0].buffer).not.toBe(first[0].buffer);
+  const forward = shot(7, 6, .8);
+  expect(forward.some(p => p.started > 7.9 && p.started < 8)).toBe(true);
+  other.hush(7.1); for (const p of forward) expect(p.stopped).toBeLessThan(7.2);
+});
+
+test('even a horn from the shop has to wait until the tank is reloading', async () => {
+  const { other, rival, frame, nodes, events } = await scene();
+  rival.id = 'fishtank'; rival.horn = true; rival.hornKind = 'train'; rival.car.shed = [1, 0, 0, 0];
+  other.update(rival, frame, 1); expect(nodes.Oscillator).toBeUndefined();
+  rival.horn = false; other.update(rival, frame, 1.1);
+  rival.car.shed[0] = .3; rival.horn = true; other.update(rival, frame, 2);
+  expect(nodes.Oscillator).toHaveLength(5);
+  events.push({ type: 'trick', what: 'fire', size: 1, pos: [0, 1.8, 3] }); other.update(rival, frame, 3.75);
+  for (const pipe of nodes.Oscillator) expect(pipe.stopped).toBeLessThan(3.85);
+});
+
+test('only the third backward fish in our own rear chase view catches the camera', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('fishtank', ctx, new Horn(ctx, {} as AudioNode), library);
+  const hits = (time: number, n: number, size: number, mode: AudioFrame['camera']['mode'], z: number) => {
+    frame.car.shed = [0, 3.14, n, 0]; frame.camera.mode = mode; frame.camera.forward[2] = z;
+    shed.update(frame.car, frame, time, 1, 1, 0, false, 'own');
+    shed.event({ type: 'trick', what: 'fire', size, pos: [0, 1.8, 3] }, time);
+    return nodes.BufferSource.some(p => !p.loop && p.started > time + .16 && p.started < time + .2);
+  };
+  expect(hits(1, 2, 1, 'chase', -1)).toBe(false);
+  expect(hits(4, 3, 1, 'chase', -1)).toBe(true);
+  expect(hits(7, 6, .8, 'chase', -1)).toBe(false);
+  expect(hits(10, 9, 1, 'cockpit', -1)).toBe(false);
+  expect(hits(13, 12, 1, 'chase', 1)).toBe(false);
+});
+
+test('the roadside van falls late and the ticking wheel stays with it as we pass', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('runnerbean', ctx, new Horn(ctx, {} as AudioNode), library);
+  const hear = (time: number) => shed.update(frame.car, frame, time, 1, 1, 0, false, 'own');
+  frame.car.vel[2] = 34;
+  hear(1); shed.event({ type: 'trick', what: 'tipped', pos: [-3, 0, 10], size: .6 }, 1);
+  const [crash, wheel] = nodes.BufferSource.filter(p => !p.loop);
+  expect(crash.started).toBeCloseTo(1.45); expect(wheel.started).toBeGreaterThan(crash.started);
+  const pan = nodes.StereoPanner.at(-1)!.pan;
+  expect(pan.value).toBeGreaterThan(0); expect(wheel.playbackRate.value).toBeGreaterThan(1);
+  frame.camera.pos[2] = 34; hear(2);
+  expect(wheel.playbackRate.value).toBeLessThan(1);
+  shed.hush(2.1); expect(wheel.stopped).toBeLessThan(2.2);
+});
+
+test('clearing three posts in one sofa jump gets one reward after the cups', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('potato', ctx, new Horn(ctx, {} as AudioNode), library);
+  shed.update(frame.car, frame, 1, 1, 1, 0, false, 'own');
+  const before = nodes.BufferSource.length;
+  shed.event({ type: 'land', speed: 5 }, 1);
+  for (let i = 0; i < 3; i++) shed.event({ type: 'trick', what: 'bravo', size: .4, pos: frame.car.pos }, 1);
+  const after = nodes.BufferSource.slice(before);
+  expect(after).toHaveLength(2); expect(after[1].started).toBeGreaterThan(after[0].started);
+});
+
+test('a film supplies the missing horn and four deliveries get four different cheers from the spectators', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const shed = new ShedSound('margherita', ctx, new Horn(ctx, {} as AudioNode), library);
+  frame.camera.mode = 'replay';
+  const cheers = new Set<number>();
+  for (let t = 1; t < 9; t += 2) {
+    shed.update(frame.car, frame, t, 1, 1, 0, false, 'own');
+    shed.event({ type: 'trick', what: 'pizza', pos: frame.car.pos, size: 1 }, t);
+    shed.event({ type: 'trick', what: 'delivered', pos: [5, 0, 2], size: 1 }, t + .5);
+    const reply = nodes.BufferSource.at(-1)!;
+    expect(reply.buffer).toBe(library.get('crowd')); expect(reply.stopped - reply.started).toBeLessThan(1.2);
+    expect(nodes.StereoPanner.at(-1)!.pan.value).toBeLessThan(-.5);
+    cheers.add(reply.offset);
+  }
+  expect(nodes.Oscillator).toHaveLength(8); expect(cheers.size).toBe(4);
+});
+
+test('the board trades the scrape of its tail for the flapping of the onesie, even on a replay', async () => {
+  const { ctx, nodes, frame, library } = await scene();
+  const before = nodes.BufferSource.length;
+  const shed = new ShedSound('piggyback', ctx, new Horn(ctx, {} as AudioNode), library);
+  const sound = nodes.BufferSource.slice(before).filter(p => p.loop).map(p => p.to.gain);
+  const car = frame.car; car.speed = 17; car.brake = 1; car.wheels[0].contact = true;
+  shed.update(car, frame, 1, 1, 1, 0, false, 'own');
+  expect(sound.map(g => g.value > 0)).toEqual([true, true, false]);
+  car.shed = [.3, 0, 1, 0]; for (const w of car.wheels) w.contact = false;
+  shed.update(car, frame, 2, 1, 1, 0, false, 'own');
+  expect(sound.map(g => g.value > 0)).toEqual([false, false, true]);
+  car.shed[2] = .39; shed.update(car, frame, 3, 1, 1, 0, false, 'own');
+  expect(sound.every(g => g.value === 0)).toBe(true);
+});
+
+test('changing passenger can be heard at once on the same board in the garage', async () => {
+  const { ctx, nodes, library } = await scene();
+  let time = 1;
+  const mixer = new RallyAudio(ctx, library, () => time);
+  mixer.mate = 'gran'; mixer.setCar('piggyback');
+  const tryHorn = () => {
+    const before = nodes.BufferSource.length; mixer.honk('own'); time += .1;
+    return nodes.BufferSource.slice(before).filter(p => !p.loop);
+  };
+  const hen = tryHorn();
+  expect(Bun.hash.crc32(hen[0].buffer.getChannelData(0))).toBe(Bun.hash.crc32(costume('gran', 'call', 0)));
+  mixer.mate = 'gran'; expect(tryHorn()).toHaveLength(0);
+  mixer.mate = 'dai'; const dragon = tryHorn();
+  expect(hen[0].to.to.gain.value).toBe(0);
+  expect(Bun.hash.crc32(dragon[0].buffer.getChannelData(0))).toBe(Bun.hash.crc32(costume('dai', 'call', 0)));
+  expect(nodes.Oscillator).toBeUndefined();
+  mixer.mate = 'rory'; tryHorn(); expect(nodes.Oscillator).toHaveLength(1);
+});
+
+test('the garage only prepares the passenger who stayed and reuses the flight loop on every tap', async () => {
+  const { ctx, library } = await scene();
+  let time = 0, serial = 0, buffers = 0;
+  const mixer = new RallyAudio(ctx, library, () => time), make = ctx.createBuffer.bind(ctx);
+  ctx.createBuffer = (...args) => { buffers++; return make(...args); };
+  const jobs = new Map<number, IdleRequestCallback>(), { requestIdleCallback, cancelIdleCallback } = globalThis;
+  globalThis.requestIdleCallback = job => { jobs.set(++serial, job); return serial; };
+  globalThis.cancelIdleCallback = id => { jobs.delete(id); };
+  try {
+    mixer.mate = 'gran'; mixer.setCar('piggyback');
+    mixer.mate = 'veikko';
+    expect(jobs.size).toBe(1);
+    const before = buffers, count = 4 * 5; // four each for the horn, launch, landing, fall and climb back on
+    for (const [id, job] of jobs) {
+      jobs.delete(id); job({} as IdleDeadline);
+      expect(serial).toBeLessThanOrEqual(count + 1); // the hen had one job, cancelled
+    }
+    expect(buffers - before).toBe(count);
+    for (let i = 0; i < 5; i++) { time += 1; mixer.honk('own'); }
+    expect(buffers - before).toBe(count);
+  } finally {
+    globalThis.requestIdleCallback = requestIdleCallback; globalThis.cancelIdleCallback = cancelIdleCallback;
+  }
+});
+
+test('the other board brings its own passenger and a film supplies the horn only once', async () => {
+  const { other, rival, frame, events, nodes } = await scene();
+  rival.id = 'piggyback'; frame.camera.mode = 'replay';
+  const ride = (time: number) => {
+    const before = nodes.BufferSource.length;
+    for (const what of ['fly', 'grunt', 'fall'] as const) events.push({ type: 'trick', what, size: 1, pos: rival.car.pos });
+    other.update(rival, frame, time); events.length = 0;
+    return nodes.BufferSource.slice(before).filter(p => !p.loop).map(p => Bun.hash.crc32(p.buffer.getChannelData(0)));
+  };
+  const expected = (mate: 'declan' | 'veikko') => (['call', 'fly', 'grunt', 'squeak'] as const).map(what => Bun.hash.crc32(costume(mate, what, 0)));
+  rival.mate = 'declan'; rival.horn = true; expect(ride(1)).toEqual(expected('declan'));
+  rival.mate = 'veikko'; rival.horn = false; expect(ride(3)).toEqual(expected('veikko'));
+  expect(nodes.Oscillator).toBeUndefined();
+  rival.mate = undefined; expect(ride(5)).toHaveLength(3); expect(nodes.Oscillator).toHaveLength(1);
+});
+
+test('the garage uses the same trick as the road even with the world asleep', async () => {
+  const { ctx, nodes, library } = await scene();
+  const door = {} as AudioNode, horn = new Horn(ctx, door);
+  for (const id of SHED) {
+    const shed = new ShedSound(id, ctx, horn, library), before = nodes.BufferSource.length;
+    horn.hush(1); shed.show(1, door);
+    const played = nodes.BufferSource.slice(before).filter(p => !p.loop);
+    expect(played.length, id).toBeGreaterThan(0); expect(played[0].started, id).toBe(1);
+    const preview = played[0].to.to;
+    expect(played.every(p => p.to.to === preview && preview.to === door), id).toBe(true);
+    shed.retire(3); expect(preview.gain.value, id).toBe(0);
+  }
 });
 
 test('two engines need the worklet only once, and one that is switched off is silent', async () => {

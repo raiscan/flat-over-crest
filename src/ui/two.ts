@@ -4,6 +4,7 @@ import { CAR_SPEC } from '../contracts.ts';
 import type { Reward } from '../shared/prizes.ts';
 import type { NavInput, TwoSide, TwoView } from './types.ts';
 import { BigList, Prompts, pageHead, type Ctx, type Screen } from './core.ts';
+import { shedDoor, showDoor } from './shed.ts';
 import { css } from './css.ts';
 import { Payout, PurseTag } from './cups.ts';
 import { add, h, setText, toggle } from './dom.ts';
@@ -73,6 +74,7 @@ class SeatCard {
 }
 
 export class TwoScreen implements Screen {
+  private door: HTMLElement;
   readonly el: HTMLElement;
   private readonly host;
   private list: BigList;
@@ -97,7 +99,7 @@ export class TwoScreen implements Screen {
   private stageAt = 0;
 
   constructor(private ctx: Ctx) {
-    this.host = ctx.host.two!;
+    this.host = ctx.host.two!; this.door = shedDoor(ctx);
     this.list = new BigList(ctx, [
       { name: 'Ready', blurb: '', act: () => this.ready() },
       { name: 'Stage', blurb: '', act: () => this.turn(1) },
@@ -110,10 +112,10 @@ export class TwoScreen implements Screen {
     this.prompts = new Prompts(ctx); this.purse = new PurseTag(ctx); this.earned = new Payout(ctx, this.purse);
     add(this.head, [this.title, this.under]);
     this.el = h('div', 'foc-screen foc-two', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Race / Two players', this.purse.el), this.head, this.earned.el, h('div', 'body', this.list.el), h('div', 'seats rise', this.me.el, this.other.el), this.road, this.call, this.prompts.el));
+      h('div', 'foc-safe', pageHead('Race / Two players', this.purse.el), this.door, this.head, this.earned.el, h('div', 'body', this.list.el), h('div', 'seats rise', this.me.el, this.other.el), this.road, this.call, this.prompts.el));
     this.refresh();
   }
-  refresh(): void { this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Stage' }, { nav: 'back', label: 'Back' }]); }
+  refresh(): void { showDoor(this.ctx, this.door); this.prompts.set([{ nav: 'ok', label: 'Choose' }, { nav: 'left', label: 'Stage' }, { nav: 'back', label: 'Back' }]); }
   enter(): void { this.host.join(); this.purse.update(); this.list.focus(0, false); this.update(true); if (this.brought) { this.earned.pay(this.brought); this.brought = null; } }
   leave(): void { this.earned.clear(); clearTimeout(this.answer); }
   /** what the race has brought us, to be counted out when the page comes up */ brought: Reward | null = null;
@@ -162,6 +164,7 @@ export class TwoScreen implements Screen {
   private toGarage(): void { this.host.ready(false); this.host.rest(); this.ctx.open('garage', true); }
   private back(): void { this.host.rest(); this.host.leave(); this.was = null; this.ctx.open('race'); }
   nav(input: NavInput): void {
+    if (input === 'tabL' && this.ctx.host.shed) { this.host.ready(false); this.host.rest(); this.ctx.open('shed', true); return; }
     if (input === 'left' || input === 'right') { this.ctx.host.sound('move'); this.list.focus(1, false); this.turn(input === 'left' ? -1 : 1); }
     else if (!this.list.nav(input) && input === 'back') { this.ctx.host.sound('back'); this.back(); }
   }

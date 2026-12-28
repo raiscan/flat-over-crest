@@ -1,4 +1,5 @@
 /** A small glasshouse, square overalls and a shovel to feed the six. */
+import { hide } from './cabin.ts';
 import { Press, X, Y, mul, plus, steps, type V } from './press.ts';
 import { sides, tag, body, paint, black, chrome, dark } from './touring.ts';
 import { Sport, clamp, front, plan, side } from './sport.ts';
@@ -71,6 +72,50 @@ class Boxes extends Sport {
 }
 
 await new Boxes({
+  cabin: {
+    colours: {
+      pad: '#252932', fascia: '#acb7b6', edge: '#ff5a21', roof: '#344349', seat: '#246478', side: '#103646',
+      rim: '#1c1b23', glove: '#1a8396', stitch: '#fff1cf', suit: '#105569', belt: '#ff4e23',
+    },
+    wheel: { radius: .161, grip: .0175, spokes: [0, 180, 270], hub: .043, band: .068, depth: -.222 },
+    clocks: { revs: [.296, .866, -.393, .057], speed: [.412, .858, -.386, .042], ink: '#c8f7ff', ground: '#11181f',
+      needle: '#ff5128', ring: false, trip: 'bars' },
+    mirror: [.017, 1.282, -.445], roof: [.021, 1.321, -.66], width: .193, head: 1.086,
+    post: [[.576, 1.243, -.661], [.654, .829, -.862]], outlets: .54, card: [.69, .83],
+    board(c) {
+      // The switch plate folds back into the passenger's tray at one end and up round the clocks at the other.
+      c.shelf([[-.655, .808, -.504], [-.182, .808, -.504], [-.153, .9, -.481], [.173, .9, -.481],
+        [.21, .946, -.461], [.386, .946, -.461], [.49, .894, -.466], [.649, .894, -.466]], .478, 'pad', 'fascia', .009);
+      c.pad([.329, .858, -.457], [.304, .156, .085], 'pad', .009, true);
+      c.clock('rpm', 'edge'); c.clock('speed', 'fascia');
+    },
+    details(c) {
+      const { p, d } = c;
+      c.trip([-.042, .848, -.436], .157, 0);
+      c.vent([.553, .842, -.433], .111, .057);
+      for (const x of [-.148, .053, .174, .501, .609]) for (const y of [.789, .881])
+        p.lathe('interior', 'interior', [x, y, x > .48 ? -.465 : -.48], [0, 0, 1], [[-.004, .006], [.003, .006], [.004, .001]], 6, hide(0));
+      // A bar each side of the toggles keeps a stray glove from turning the lights out.
+      for (const x of [.064, .16]) c.pad([x, .832, -.438], [.006, .08, .072], 'side');
+      for (const x of [.083, .111, .139]) {
+        c.knob([x, .85, -.452], .01, x === .111 ? 1 : 0);
+        c.pad([x, .803, -.439], [.018, .029, .022], x === .139 ? 'edge' : 0, .003, true);
+      }
+      // There are two spanners in the bag as well as the loose nuts.
+      const bag = 'wobble_bag', knot = plus(d.mirror, [-.046, -.025, .005]), at = plus(knot, Y, -.099);
+      p.node(bag, knot);
+      for (const s of sides) {
+        p.lathe(bag, 'interior', knot, [s * .014, -.082, 0], [[0, .0015], [.084, .0015]], 5, hide('stitch'));
+        const tip = plus(at, [.021 * s, .046, 0]);
+        p.lathe(bag, 'interior', at, [.021 * s, .046, 0], [[.014, .004], [.049, .004]], 6, hide('fascia'));
+        p.lathe(bag, 'interior', tip, [0, 0, 1], [[-.003, .01], [.003, .01], [.003, .005], [-.003, .005]], 8, hide('fascia'));
+      }
+      p.lathe(bag, 'interior', at, Y, [[-.028, .001], [-.024, .025], [-.011, .032], [.003, .029], [.02, .016], [.03, .023]], 12, hide(3));
+      p.lathe(bag, 'interior', at, Y, [[.014, .022], [.021, .019]], 12, hide(1));
+      p.lathe(bag, 'interior', plus(at, [.012, -.004, .027]), [.46, .42, 1],
+        [[-.004, .013], [.002, .013], [.002, .006], [-.003, .006]], 6, hide('side'));
+    },
+  },
   id: 'rattlebag', nose: -1.87, tail: 1.767, inset: .109, screen: -1.069, brow: -.739, peak: 1.322,
   waist: () => .808, roof: z => 1.28 - .022 * (z - .293) ** 2, crown: .562, pillar: [.259, .202],
   width: () => .686, flare: () => 0,

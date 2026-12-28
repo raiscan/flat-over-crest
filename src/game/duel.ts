@@ -4,7 +4,7 @@
  * It keeps the line to the table, what the table said last, and the other car; the game asks it when to start and tells it when it is home.
  * Whatever happens to the line or to the other computer, the race that has begun goes on here until the driver is home or gives up.
  */
-import type { CarId, SimEvent, StageSpec, VehicleState } from '../contracts.ts';
+import type { CarId, CoDriverId, SimEvent, StageSpec, VehicleState } from '../contracts.ts';
 import { Link, type LinkState } from '../net/link.ts';
 import { Passes, Rival } from '../net/rival.ts';
 import { realAt, winner, type Entry, type Side, type Table } from '../net/table.ts';
@@ -49,7 +49,7 @@ export class Duel {
   /** the race we gave up last: the table may still talk about it */
   private left = 0;
   private jumps = 0;
-  /** both cars as they were when this race began: whatever is chosen, wiped or bought meanwhile is for the next one */
+  /** both cars as they stood on the table when this race began: whatever is chosen, wiped or bought meanwhile is for the next one */
   private cars: [mine: Entry | null, theirs: Entry | null] | null = null;
   private sentAt = 0;
   private readonly passes = new Passes();
@@ -100,7 +100,10 @@ export class Duel {
     if (!other || other.out) this.rival.clear();
     this.on.changed();
   }
-  private begin(race: number, spec: StageSpec): void { this.drop(); this.racing = race; this.real = realAt(this.table!); this.cars = [this.entry, this.table?.seats[1 - this.side]?.entry ?? null]; this.on.start(spec); }
+  private begin(race: number, spec: StageSpec): void {
+    const { seats, cars } = this.table!, both = cars ?? seats.map(s => s && s.entry); // a server that has been running since before the table kept them
+    this.drop(); this.racing = race; this.real = realAt(this.table!, both); this.cars = [both[this.side]!, both[1 - this.side]!]; this.on.start(spec);
+  }
   private cancel(): void { this.drop(); this.on.off(); }
 
   // ---- in the race
@@ -153,6 +156,10 @@ export class Duel {
     return entry.car === me.car && primary === mine.primary && secondary === mine.secondary ? { ...entry, livery: { ...entry.livery, primary: secondary, secondary: primary, accent } } : entry;
   }
   get theirCar(): CarId { return this.theirs?.car ?? 'vesper'; }
+  /** what we drive in this race, whatever has been looked at in the garage while its start was on the way */
+  get mine(): CarId | undefined { return this.cars?.[0]?.car; }
+  /** and who rides on it, as the other computer has dressed them */
+  get mate(): CoDriverId | undefined { return this.cars?.[0]?.mate; }
 
   /** we are here now */
   pass(s: number, time: number): void { this.passes.pass(s, time); }

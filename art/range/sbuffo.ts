@@ -1,4 +1,5 @@
 /** Two flat decks under the side windows. The rear one opens from the seats to the tail. */
+import { hide } from './cabin.ts';
 import { type Press, X, Y, Z, type V, plus, mul, mix } from './press.ts';
 import { sides, body, black, chrome, dark, paint } from './touring.ts';
 import { Coupe } from './coupe.ts';
@@ -17,6 +18,52 @@ class Covered extends Coupe {
   }
 }
 await new Covered({
+  cabin: {
+    colours: {
+      pad: '#262321', fascia: '#858580', edge: '#ec3020', roof: '#34302b', seat: '#b92113', side: '#382b2a',
+      rim: '#3a3434', glove: '#d72b1a', stitch: '#ffe4b3', suit: '#771f1a', belt: '#f8ce58',
+    },
+    wheel: { radius: .172, grip: .018, spokes: [-16, 196, 270], hub: .05, depth: -.21 },
+    clocks: { revs: [.398, .855, -.386, .052], speed: [.267, .855, -.386, .052], ink: '#ffcd54', ground: '#151412',
+      needle: '#ffffeb', ring: false, trip: 'bars', small: 'boost' },
+    mirror: [.062, 1.219, -.36], roof: [.018, 1.318, -.303], width: .187, outlets: .21, card: [.707, .868],
+    post: [[.539, 1.237, -.263], [.684, .89, -.572]],
+    board(c) {
+      // The co-driver has a shallow tray, the driver a single black box for all five clocks.
+      c.shelf([[-.7, .829, -.515], [-.139, .829, -.515], [-.1, .932, -.47], [.468, .932, -.47],
+        [.527, .859, -.495], [.699, .859, -.495]], .414, 'pad', 'fascia', .012);
+      c.pad([.207, .844, -.459], [.587, .178, .09], 'pad', .012, true);
+      c.clock('rpm', 0); c.clock('speed', 0);
+    },
+    details(c) {
+      const { p } = c;
+      for (let i = 0; i < 3; i++) c.dial([-.05 + i * .077, .899, -.412], .03, [768, i * 256, 256], 4);
+      c.trip([-.046, .828, -.395], .119, 0);
+      for (const x of [.153, .506]) {
+        c.pad([x, .842, -.408], [.043, .151, .031], 'fascia', .003, true);
+        for (let i = 0; i < 3; i++) {
+          const at: V = [x, .883 - i * .044, -.4 + i * .0178];
+          c.knob(at, .012, i === 0 ? 1 : 0);
+          p.lathe('interior', 'interior', at, [0, i === 1 ? -.41 : .66, 1], [[.009, .003], [.033, .005], [.033, .001]], 8, hide(i === 0 ? 1 : 6));
+        }
+      }
+      c.vent([.588, .817, -.455], .097, .064, 6);
+      // A little enamel kettle, just coming to the boil on the passenger shelf.
+      const pot: V = [-.22, .844, -.535], point = (x: number, y: number) => plus(pot, [.83 * x, y, -.55 * x]);
+      c.pad([-.22, .829, -.535], [.12, .031, .096], 'side', .008);
+      p.lathe('interior', 'interior', pot, Y, [[0, .028], [.008, .035], [.024, .034], [.042, .022], [.043, .002]], 16, hide(1));
+      p.lathe('interior', 'interior', pot, Y, [[.041, .024], [.045, .019], [.047, .007], [.053, .008], [.055, .001]], 14, hide(2));
+      p.lathe('interior', 'interior', point(.022, .015), [.67, .78, -.45], [[0, .012], [.031, .006], [.044, .009], [.044, .005]], 10, hide(1));
+      const handle = (u: number, v: number): V => {
+        const radial = Math.cos(2 * PI * v), x = radial * Math.cos(PI * u);
+        return plus([.83 * x, radial * sin(PI * u), -.55 * x], [.55, 0, .83], sin(2 * PI * v));
+      };
+      p.skin('interior', 'interior', 14, 6, (u, v) => plus(point(.03 * Math.cos(PI * u), .025 + .044 * sin(PI * u)),
+        handle(u, v), .004), handle, hide(3));
+      for (const x of [.047, .057]) p.skin('interior', 'interior', [-1, 1], 10, (u, v) =>
+        point(x + .004 * sin(v * 8) + u * .002 * (1 - .86 * v), .053 + .033 * v), Z, hide(2));
+    },
+  },
   id: 'sbuffo', nose: -1.826, tail: 2.089, inset: .134, screen: -.853, brow: -.452, peak: .344, heel: .661,
   waist: z => .789 + .054 * z + .077 * hump((z + 1.247) / .496) - .321 * max(0, -z - 1.259) ** 2,
   roof: z => 1.184 - .101 * (z + .065) ** 2, crown: .579, camber: .061, bow: .062, pillar: [.104, .086],

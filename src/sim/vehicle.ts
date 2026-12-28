@@ -1,5 +1,5 @@
 import { CAR_SPEC, Surface, type CarId, type Controls, type Fit, type Ground, type GroundHit,
-  type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
+  type ShedCar, type SimEvent, type StageData, type Vehicle, type VehicleState, type WheelState } from '../contracts';
 import { clamp, lerp, saturate, wrapPi } from '../shared/mathx';
 import { factsOf } from '../shared/places';
 import { dsin, dcos, datan, datan2, dexp } from '../stage/dmath';
@@ -9,6 +9,7 @@ import { Contacts, type Moving } from './collisions';
 import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
+import { MACHINES, type Body } from './shed';
 import { bodyOf, eases, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
@@ -21,10 +22,13 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   const tuning = tuningOf(id,fit);
   const { chassis: b, drive, steering, tyres, surfaces } = tuning;
   const dt = 1/b.hz, half = b.wheelbase/2, track = b.track/2, weight = b.gravity*b.mass/4, high = b.cg+b.lift;
-  const leftRight = [-track,track,-track,track], foreAft = [half,half,-half,-half];
+  const inLine = b.feet?.every(x => x === 0);
+  const leftRight = b.feet ?? [-track,track,-track,track], foreAft = [half,half,-half+b.lead,-half];
+  // On an outfit the rider holds against the tug at the bars. A little of it still gets through.
+  const pullAt = b.lead ? leftRight.map(x => .08*x) : leftRight;
   // The centre of mass lies so far ahead of the middle between the axles. Each wheel carries its share of the weight on a spring
   // that suits it, so that the car stands level, and its tyre is made for a load of its own.
-  const ahead = b.wheelbase*(b.front-.5), lever = foreAft.map(f => f-ahead);
+  const ahead = b.wheelbase*(b.front-.5)+b.lead*(1-b.front)*.5, lever = foreAft.map(f => f-ahead);
   const bears = [b.front,b.front,1-b.front,1-b.front].map(x => 2*x*weight), firm = bears.map(x => x/weight), made = [2-tyres.wide,2-tyres.wide,tyres.wide,tyres.wide].map(x => x*weight);
   const car: VehicleState = {
     pos:[0,0,0], quat:[0,0,0,1], vel:[0,0,0], angVel:[0,0,0], wheels:[wheel(),wheel(),wheel(),wheel()],
@@ -33,6 +37,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = CAR_SPEC[id].shed && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
   const gauges = { kw: 0, abs: false, tc: false, stability: false };
@@ -56,6 +61,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   let swung = 0, jab = 0, gone = 9, loose = 0, shown = false; // the flick: last side, how long the stick was there, how long ago that was, how long the help still keeps out of it
   let along = 0, reach = 0; // the point of the road that the car is level with, and how far that may move on
 
+  const hands: Controls = { steer:0, throttle:0, brake:0, handbrake:0, shiftUp:false, shiftDown:false, aero:false };
+  const frame: { -readonly [K in keyof Body]: Body[K] } = { car, tuning, ground, stage, contacts, dt, aids:null, remount:0, held:false, yaw:0, pitch:0, roll:0, yawRate:0, pitchRate:0, rollRate:0, grounded:false, ahead:0, aside:0, push:0, shove:0, lift:0, turn:0, nose:0, lean:0 };
+  let pressed = false, stale = false; // the button for the trick, and whether it has been down since before the car was put back: that is no new press
+  function lend() { frame.held = held; frame.yaw = yaw; frame.pitch = pitch; frame.roll = roll; frame.yawRate = yawRate; frame.pitchRate = pitchRate; frame.rollRate = rollRate; }
+  function take() { ({ yaw, pitch, roll, yawRate, pitchRate, rollRate } = frame); }
+
   // Body axes from yaw, nose-up pitch, right-side-up roll, in that order.
   function axes() {
     sy = dsin(yaw); dy = dcos(yaw);
@@ -73,7 +84,8 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     quat[2] = a*c*v-h*s*u; quat[3] = a*c*u+h*s*v;
     angVel[0] = dy*pitchRate-fx*rollRate; angVel[1] = yawRate-fy*rollRate; angVel[2] = -sy*pitchRate-fz*rollRate;
     car.upsideDown = uy < 0;
-    car.speed = vel[0]*fx+vel[1]*fy+vel[2]*fz;
+    // On one wheel the fork can point up at the sky while the speedometer still reads road speed.
+    car.speed = inLine && !wheels[0].contact ? -vel[0]*sy-vel[2]*dy : vel[0]*fx+vel[1]*fy+vel[2]*fz;
     car.handwheel = steer*steering.ratio;
     follow();
   }
@@ -178,6 +190,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
     car.gear = 1; car.rpm = drive.idle; car.shifting = car.limiter = false;
     car.throttle = car.brake = car.handbrake = car.airTime = car.boost = 0;
     if (tuning.electric) car.power = 0;
+    if (!frame.remount) { stale = pressed; antics?.reset(car); }
     for (const w of wheels) w.spin = w.spinRate = w.slipLong = w.slipLat = w.steer = 0;
     axes();
     if (fast) { vel[0] = fx*fast; vel[1] = fy*fast; vel[2] = fz*fast; for (const w of wheels) w.spinRate = fast/b.radius; if (!tuning.electric) car.gear = 3; }
@@ -231,6 +244,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   }
 
   function tick(input: Controls, events: SimEvent[]) {
+    if (antics?.hands) { Object.assign(hands,input); pressed = !!input.aero; stale &&= pressed; hands.aero = pressed && !stale; lend(); antics.hands(frame,hands,events); if (!held) take(); input = hands; }
     let pedal = input.throttle, brake = input.brake, stick = input.steer;
     const speed = Math.abs(car.speed), side = vel[0]*dy-vel[2]*sy;
     const slip = datan2(side,Math.max(steering.helpSpeed,car.speed));
@@ -334,7 +348,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const forceF = push*cos+grip*sin - load*(sy*slopeX[i]+dy*slopeZ[i]) - resistance*vf/Math.max(tyres.rollingSpeed,magnitude);
       const forceR = grip*cos-push*sin + load*(dy*slopeX[i]-sy*slopeZ[i]) - resistance*vx/Math.max(tyres.rollingSpeed,magnitude);
       longitudinal += forceF; lateral += forceR; vertical += load;
-      turn += x*forceF-f*forceR;
+      turn += pullAt[i]*forceF-f*forceR;
       nose += (f*cp+b.cg*fy)*load+high*forceF;
       lean += (x*cr+b.cg*sr)*load+high*forceR;
     }
@@ -359,6 +373,10 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
         rollRate *= 1-dt*b.airDamping;
         pitchRate *= 1-dt*b.airDamping;
       }
+    }
+    if (antics?.push) {
+      lend(); frame.grounded = grounded; frame.ahead = forward; frame.aside = side; frame.push = longitudinal; frame.shove = lateral; frame.lift = vertical; frame.turn = turn; frame.nose = nose; frame.lean = lean;
+      antics.push(frame,events); take(); ({ push:longitudinal, shove:lateral, lift:vertical, turn, nose, lean } = frame);
     }
     yawRate = clamp(yawRate+turn*dt/b.yawInertia,-b.maxYawRate,b.maxYawRate);
     pitchRate = clamp(pitchRate+nose*dt/b.pitchInertia,-b.maxTiltRate,b.maxTiltRate);
@@ -389,6 +407,16 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       car.airTime = 0;
     } else car.airTime += dt;
     body(events);
+    if (antics?.after) {
+      lend(); antics.after(frame,events); take();
+      if (frame.remount) {
+        const left = accumulator;
+        place(car.s,0,false,frame.remount);
+        accumulator = left; frame.remount = 0;
+        return;
+      }
+      axes();
+    }
     publish();
   }
 
@@ -396,7 +424,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   place(0);
   return {
     state:car, place, gauges,
-    setAids(aids) { feel = feelOf(tuning,aids); watch = aids && eases[Math.min(aids.bends,3)]; },
+    setAids(aids) { frame.aids = aids; feel = feelOf(tuning,aids); watch = aids && eases[Math.min(aids.bends,3)]; },
     turnOff(on) { turning = on; },
     setAutoGears(on) { engine.automatic = on; },
     mass: b.mass,
@@ -405,6 +433,12 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
       const [x, y, z, w] = other.quat, sin = 2*(x*z+w*y), cos = 1-2*(x*x+y*y), flat = 1/(Math.sqrt(sin*sin+cos*cos) || 1);
       const { end, radius, mass } = bodyOf(kind), theirs = weighs ?? mass;
       const o = contacts.others[seat] = seats[seat] ??= { x: 0, y: 0, z: 0, sin: 0, cos: 1, vx: 0, vz: 0, end, radius, lag, share: 0 }; // the same one every time: this runs at every step for every car
+      if (id === 'potato') o.ramp = kind === 'fishtank';
+      if (kind === 'fishtank' && other.shed) {
+        const n = Math.floor(other.shed[2] + .001);
+        if (n > (o.fish ?? 0) && other.shed[0] < .08) contacts.blownBy(other);
+        o.fish = n;
+      }
       o.x = other.pos[0]; o.y = other.pos[1]; o.z = other.pos[2]; o.sin = sin*flat; o.cos = cos*flat; o.vx = other.vel[0]; o.vz = other.vel[2]; o.end = shape?.end ?? end; o.radius = shape?.radius ?? radius; o.lag = lag; o.share = 2*tuning.crash.carShare*theirs/(theirs+b.mass);
     },
     setHeld(on) {

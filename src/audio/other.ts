@@ -4,8 +4,10 @@
  */
 import { CAR_SPEC, Hit, limitOf } from '../contracts';
 import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts';
-import { createEngine, fallbackBank, type Engine } from './engine';
+import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
 import { Horn } from './horn';
+import { inShed } from '../shared/shed';
+import { ShedSound } from './tricks';
 import { roadBeds, type AudioLibrary } from './library';
 import type { CarSound } from './mixer';
 import { clamp, engineInput, filter, gain, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
@@ -25,21 +27,23 @@ export class OtherCar {
   private readonly outside: BiquadFilterNode;
   private readonly dull: BiquadFilterNode;
   private readonly horn: Horn;
+  private shed?: ShedSound;
   private readonly beds: Loop[];
   private readonly bed = new Float32Array(roadBeds.length);
   private readonly input = engineInput();
   private engine?: Engine;
-  private car?: CarId;
+  private car?: ReturnType<typeof voiceOf>;
   private nextScrape = 0;
   private heard = 0;
   private fire = 0;
 
   /** `engines` is the way out for the engine, `effects` for all else; `loop` and `cue` play from the library */
   constructor(
-    private readonly ctx: BaseAudioContext, library: AudioLibrary, engines: AudioNode, effects: AudioNode,
+    private readonly ctx: BaseAudioContext, private readonly library: AudioLibrary, engines: AudioNode, effects: AudioNode,
     private readonly sounds: Record<CarId, CarSound>,
     loop: (buffer: AudioBuffer, target: AudioNode) => Loop,
     private readonly cue: (name: string, target: AudioNode, amount: number, rate: number) => void,
+    /** A fish that's fallen on the road no longer follows the car's pan. */ private readonly hills?: Horn,
   ) {
     this.pan = ctx.createStereoPanner();
     this.outside = filter(ctx, this.pan, 'lowpass', 9000);
@@ -64,7 +68,7 @@ export class OtherCar {
   bang(): number { const { fire } = this; this.fire = 0; return fire; }
 
   hush(time: number): void {
-    this.horn.release(time);
+    this.shed?.hush(time); this.horn.release(time);
     for (const out of [this.tail, this.body, this.road, this.knocks]) steer(out.gain, 0, time);
     // once it has died away the engine need not run at all
     if (this.input.rpm && time - this.heard > 0.6) { this.input.rpm = 0; this.engine?.update(this.input, time); }
@@ -73,7 +77,12 @@ export class OtherCar {
   update(other: RivalFrame, frame: AudioFrame, time: number, real = false): void {
     this.heard = time;
     const { car, id } = other, { camera } = frame;
-    if (id !== this.car) { this.car = id; this.engine?.setCar(id, time); }
+    const voice = voiceOf(id, other.engine);
+    if (voice !== this.car || id === 'piggyback' && this.shed?.mate !== (other.mate ?? 'rory')) {
+      this.shed?.retire(time);
+      this.shed = inShed(id) ? new ShedSound(id, this.ctx, this.horn, this.library, this.hills, other.mate) : undefined;
+    }
+    if (voice !== this.car) { this.car = voice; this.engine?.setCar(voice, time); }
     const sound = this.sounds[id], cockpit = camera.mode === 'cockpit', trackside = camera.mode === 'replay' || camera.mode === 'far';
     const dx = car.pos[0] - camera.pos[0], dy = car.pos[1] - camera.pos[1], dz = car.pos[2] - camera.pos[2], distance = Math.hypot(dx, dy, dz);
     // A camera on a boom swings about behind our car; the ear rides with the car, or the note would waver in every bend.
@@ -82,7 +91,8 @@ export class OtherCar {
     const doppler = other.jumped ? 1 : clamp(343 / (343 + apart), 0.76, 1.29);
     const near = clamp((FAR - distance) / 120) / (1 + (distance / 13) ** 1.33);
     const { huge } = other, roar = huge ? Math.min(1, near * 1.8) : near;
-    readEngine(car, limitOf(id, real), !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
+    this.input.note = other.engine?.note ?? 0;
+    readEngine(car, other.engine?.limit ?? limitOf(id, real), other.engine ? false : !!sound.free, doppler, this.input, CAR_SPEC[id].electric);
     this.engine?.update(this.input, time);
     steer(this.tail.gain, roar * sound.tail * (cockpit ? 0.45 : 0.68), time);
     steer(this.body.gain, roar * sound.body * (cockpit ? 0.1 : 0.24), time);
@@ -93,17 +103,20 @@ export class OtherCar {
     const pan = panAt(car.pos, camera, distance) * 0.9;
     steer(this.pan.pan, pan, time); steer(this.side.pan, pan, time);
     const speed = Math.abs(car.speed);
-    tyreNoise(car, this.bed);
+    tyreNoise(car, this.bed, id === 'fishtank');
     for (let i = 0; i < this.beds.length; i++) {
       steer(this.beds[i].rate, clamp(0.7 + speed / 72 + this.bed[i] * 0.15, 0.64, 1.65) * doppler, time);
       steer(this.beds[i].level, this.bed[i] * 0.45, time);
     }
     this.horn.hear(frame.place, cockpit, time);
-    if (other.horn) this.horn.press(other.hornKind === 'own' ? id : other.hornKind, time); else this.horn.release(time);
+    // The whole car already goes through `knocks`, including its distance, pan and the glass of our cabin.
+    if (this.shed) this.shed.update(car, frame, time, doppler, 1, 0, other.horn, other.hornKind);
+    else if (other.horn) this.horn.press(other.hornKind === 'own' ? id : other.hornKind, time); else this.horn.release(time);
     for (const event of other.events) this.event(event, distanceTo(event, frame.car.pos), time);
   }
 
   private event(event: SimEvent, ours: number, time: number): void {
+    this.shed?.event(event, time);
     const play = (name: string, amount: number, rate = 1) => this.cue(name, this.knocks, amount, rate);
     switch (event.type) {
       case 'impact': {

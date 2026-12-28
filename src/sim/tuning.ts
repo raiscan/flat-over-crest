@@ -1,5 +1,6 @@
 import { CAR_SPEC, limitOf, type Aids, type CarId, type Fit, type TyreId } from '../contracts';
 import { lerp } from '../shared/mathx';
+import { SHED_CHANGES } from './shed';
 
 const standard = CAR_SPEC.vesper;
 
@@ -19,6 +20,8 @@ export const chassis = {
   balance: 0, // where that presses: 0 at the centre of mass, .1 with a tenth more of it on the front wheels than they have of the weight
   airAlign: [1.2, 3, 4.5, 6], airDamping: 1.8, landingSpeed: 1.25,
   belly: .17, roof: standard.size[1], roofWidth: .64, roofLength: 1.03,
+  feet: null as null | readonly [number, number, number, number], // where the four wheels stand across, metres to the right of the middle: one in front is two in the same place. null: half the track to either side
+  lead: 0, // metres the wheel of a sidecar stands ahead of the one beside it
   minUpright: .25, probeRoof: .65, skidPlateFriction: .23, bodyFriction: .6, scrapeSpeed: 1, impactSpeed: 2, scrapeDelay: .15,
   maxPitch: 1.42, maxTiltRate: 6, maxYawRate: 4.5, maxSpeed: 85,
 };
@@ -32,6 +35,7 @@ export const drive = {
   torque: [130, 200, 306, 399, 432, 416, 360, 300, 220], // Nm at 1000 rpm intervals, full boost
   efficiency: .9, turboShare: .37, spool: 4.3, dump: 8, limiterSpool: .65, boostStart: 1450, boostFull: 3400,
   revRise: 15500, revFall: 10400, engineBrake: 48, blip: 5700, blipThrottle: .55,
+  chain: false, // the rear wheel on the right alone drives
   rearShare: .56, axleLock: 9, centreLock: 11, // Nm / (rad/s) viscous LSDs
   flywheel: 0, // kg m2: what the engine's own weight is worth when the clutch bites at the start
   inertia: 3.6, brake: 18400, frontBias: .61, handbrake: 12000, // total equivalent N at tyres
@@ -122,7 +126,7 @@ export const driver = {
   air: 0, // how much it relies on what wind and fans press; nothing: it has never heard of them
 };
 
-type Changes = {
+export type Changes = {
   chassis?: Partial<Omit<typeof chassis, "wheelbase" | "track" | "radius" | "roof">>;
   drive?: Partial<Omit<typeof drive, "limit">>;
   tyres?: Partial<typeof tyres>;
@@ -158,6 +162,7 @@ type Changes = {
 const curve = (n: number, most: number, kw: number, top: number) => Array.from({ length: n }, (_, i) => Math.min(most, i ? kw*30/(i*Math.PI) : most)*(i*1000 > top ? .6 : 1));
 const slick = { frontGrip: 1.13, rearGrip: 1.17, loadSensitivity: .1, maxSpin: 420 }, sharp = { cruise: 28, sprint: 90, air: .9 };
 const changes: Record<CarId, Changes> = {
+  ...SHED_CHANGES,
   vesper: {
     // a turbo so big that nothing comes for a second, and then everything
     real: { long: 1.31,

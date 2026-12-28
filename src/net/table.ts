@@ -7,10 +7,10 @@
  *
  * lobby --both ready, a stage is chosen--> loading --both have the stage--> race (starts at `go`, on the table's clock) --both home--> lobby
  */
-import type { CarId, Fit, HornKind, Livery, Settings, SimEvent, StageSpec } from '../contracts.ts';
+import type { CarId, CoDriverId, Fit, HornKind, Livery, Settings, SimEvent, StageSpec } from '../contracts.ts';
 
 /** what the other computer needs to show somebody's car */
-export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean }
+export interface Entry { car: CarId; livery: Livery; metal: Settings['metal']; tyres: Fit['tyres']; horn: HornKind; /** the option "Real cars"; a page from before it says nothing */ real?: boolean; /** the co-driver, for a machine on which one sees them; the same goes for this */ mate?: CoDriverId }
 export interface Seat {
   entry: Entry;
   /** false while the line is broken; the seat is kept for a while */
@@ -28,6 +28,8 @@ export interface Table {
   stage: StageSpec | null;
   /** who has picked it: their option decides how real the cars are, for both (`realAt`) */ by: Side;
   phase: 'lobby' | 'loading' | 'race';
+  /** both cars as they stood when the race that was started last began: whatever is picked after that is for the next one, on both computers */
+  cars: [Entry, Entry] | null;
   /** counts the races; what belongs to an older one is ignored */
   race: number;
   /** the moment the lights turn green, milliseconds on the table's clock; 0 = not yet */
@@ -36,7 +38,7 @@ export interface Table {
 }
 export type Side = 0 | 1;
 /** both drive real cars: whoever picked the stage has them on, and the other one's page knows what that is */
-export const realAt = ({ seats, by }: Table): boolean => !!seats[by]?.entry.real && seats.every(s => !s || s.entry.real !== undefined);
+export const realAt = ({ seats, by }: Table, cars = seats.map(s => s && s.entry)): boolean => !!cars[by]?.real && cars.every(c => !c || c.real !== undefined);
 
 export type FromGuest =
   | { t: 'hello'; key: string; entry: Entry }
@@ -66,7 +68,7 @@ export const PATIENCE = 12000;
 export const SLOWEST = 90000;
 
 export class TableHost {
-  readonly table: Table = { seats: [null, null], stage: null, by: 0, phase: 'lobby', race: 0, go: 0, wins: [0, 0] };
+  readonly table: Table = { seats: [null, null], stage: null, by: 0, phase: 'lobby', cars: null, race: 0, go: 0, wins: [0, 0] };
   private keys = ['', ''];
   private gone = [0, 0];
   /** since when somebody has the stage and waits; 0 = nobody does */
@@ -145,7 +147,7 @@ export class TableHost {
   private settle(): void {
     const t = this.table, [a, b] = t.seats;
     if (t.phase === 'lobby' && a?.ready && b?.ready && t.stage) {
-      t.phase = 'loading'; t.race++; t.go = this.waiting = 0;
+      t.phase = 'loading'; t.race++; t.go = this.waiting = 0; t.cars = [a.entry, b.entry];
       for (const s of [a, b]) { s.ready = s.loaded = s.out = false; s.time = null; }
     }
     if (t.phase === 'loading') {

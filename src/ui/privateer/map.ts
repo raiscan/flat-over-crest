@@ -15,6 +15,7 @@ import { h, clear, toggle } from '../dom.ts';
 import { emblem, icon } from '../glyphs.ts';
 import { Desk } from './desk.ts';
 import { Rows, listed, pounds, signed, type Page, type Line, type Row, type Shell } from './kit.ts';
+import { programme } from './programme.ts';
 
 const name = (id: Isle) => id === 'village' ? 'The village' : id === 'mainland' ? 'Stavewick' : PLACE_NAME[id];
 const short = { paper: 'Paper', garage: 'Garage', tuner: 'Tuning', bank: 'Bank', frost: 'Mr Frost', cups: 'Cups', club: 'Licences' };
@@ -164,7 +165,7 @@ export class MapPage implements Page, Visit {
       button.type = 'button'; button.addEventListener('click', () => { this.sh.ctx.host.sound('select'); l.ok?.(); });
       const more = flag ? listed(flag.roads.map(s => s.name)) : kind === 'dealer' ? MAKERS.find(m => m.name === id)?.line : kind === 'region' && region(land) ? SILVER[land][2] : '';
       const heading = h('div', 'pv-place', this.fold, h('small', '', flag ? flag.cls.name + ' · ' + WHEN[this.later] : name(land)));
-      this.note.replaceChildren(heading, h('b', '', l.k), h('p', '', l.note, typeof l.v === 'string' && l.v ? ' · ' + l.v : ''), h('em', '', more), button); this.note.scrollTop = 0;
+      this.note.replaceChildren(heading, h('b', '', l.k), h('p', '', l.note, typeof l.v === 'string' && l.v ? ' · ' + l.v : ''), flag?.kind === 'cross' ? programme(this.sh.book, flag.cls, this.sh.book.week + this.later) : h('em', '', more), button); this.note.scrollTop = 0;
     }
     else clear(this.note);
     this.sh.changed();

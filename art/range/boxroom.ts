@@ -1,10 +1,47 @@
 /** Norrbo Boxroom. A short cabin between a long bonnet and a full-height boot. */
-import { X, Y, Z, mul, plus, steps } from './press.ts';
+import { X, Y, Z, mul, plus, steps, type V } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 import { band, enamel, podRail } from './coach.ts';
 
 const { max } = Math;
 await make({
+  cabin: {
+    colours: {
+      pad: '#172131', fascia: '#303744', edge: '#aa583b', roof: '#bbbec2', seat: '#9c9b92', side: '#203154',
+      rim: '#172335', glove: '#768399', stitch: '#d03429', suit: '#24334a', belt: '#d7432b',
+    },
+    wheel: { radius: .182, grip: .016, spokes: [0, 180, 270], hub: .051, boss: [.234, .093] },
+    clocks: { revs: [.262, .853, -.404, .045], speed: [.4, .853, -.404, .045], ink: '#f7f7e3', ground: '#0e1016',
+      needle: '#ffcd39', trip: 'drums', ring: false, gauges: ['fuel', 'water', 'volts'] },
+    mirror: [.06, 1.242, -.389], roof: [.023, 1.308, -.298], width: .234, pull: true, card: [.765, .86], outlets: .57,
+    board(c) {
+      // Four square vents at the break in the shelf. The hood is as straight as the rest of the car.
+      c.shelf([[-.72, .857, -.48], [.054, .857, -.48], [.073, .934, -.48],
+        [.598, .934, -.48], [.61, .846, -.492], [.724, .846, -.492]], .51, 'pad', 'fascia', .011);
+      c.pad([.334, .851, -.461], [.495, .152, .082], 0, .013, true);
+      c.clock('rpm', null); c.clock('speed', null);
+    },
+    details(c) {
+      const { p } = c;
+      c.pad([.331, .929, -.432], [.518, .017, .141], 'pad', .004);
+      for (const [i, x] of [.195, .331, .467].entries())
+        c.dial([x, i === 1 ? .862 : .835, i === 1 ? -.407 : -.398], .021, [768, i * 256, 256], null);
+      for (const x of [-.25, -.182, .021, .088]) c.vent([x, .837, -.414], .061, .062, 5);
+      c.trip([-.081, .834, -.413], .132, 'side');
+      c.pad([-.041, .777, -.393], [.658, .013, .022], 'side');
+      c.knob([.636, .808, -.439], .026, 0);
+      // A parcel on its way to the box room, taped twice and marked with two arrows.
+      const parcel: V = [-.109, .895, -.57];
+      c.pad(parcel, [.122, .079, .099], 5, .005);
+      for (const s of sides) {
+        c.pad(plus(parcel, [s * .038, 0, 0]), [.014, .081, .101], 3);
+        const x = parcel[0] + .012 * s, y = parcel[1];
+        c.pad([x, y, -.519], [.004, .027, .003], 0);
+        for (const a of sides) p.tube('interior', 'trim', [x, y + .014, -.517], [x + a * .007, y + .006, -.517], .002, 5);
+      }
+      c.pad(plus(parcel, [0, .041, 0]), [.052, .002, .032], 2);
+    },
+  },
   id: 'boxroom', nose: -2.257, screen: -.807, brow: -.312, peak: 1.125, deck: 1.526, tail: 2.464,
   waist: z => .882 + .012 * z - .055 * max(0, -z - .98) - .01 * max(0, z - 1.58),
   roof: z => 1.356 - .044 * (z - .473) ** 2, crown: .633, pillar: [.283, .17],

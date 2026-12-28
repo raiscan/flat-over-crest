@@ -1,0 +1,244 @@
+/** Through the real game, including its pages, the finish line and the drivers in the other seats. Only the world, sound and road builder are stand-ins. */
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
+import { close, El, open, page, put } from '../ui/page.ts';
+import { SHED, type StageSpec } from '../../src/contracts.ts';
+import * as audio from '../../src/audio/index.ts';
+import * as gfx from '../../src/gfx/index.ts';
+import * as field from '../../src/game/field.ts';
+import * as foe from '../../src/game/foe.ts';
+import { startGame } from '../../src/game/index.ts';
+import { Stages } from '../../src/game/stages.ts';
+import { makePreview } from '../../src/game/rules.ts';
+import { FOES } from '../../src/shared/foes.ts';
+import * as files from '../../src/shared/files.ts';
+import { randomStage, STAGES, TRACKS } from '../../src/stage/index.ts';
+import * as ui from '../../src/ui/index.ts';
+import { fixture, gas } from '../sim/fixture.ts';
+
+const root = new El('div'), canvas = new El('canvas'), kept = new Map<string, string>();
+const store = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) };
+const quiet: any = new Proxy({ garage: () => false, thuds: [], company: true, rivals: async (cars: unknown[]) => cars.map(() => true) }, { get: (o: any, k) => o[k] ?? (async () => {}) });
+let host: ui.UIHost, menus: ui.GameUI, game: NonNullable<Window['game']>, result: ui.ResultsData, info: ui.RaceInfo, frame: FrameRequestCallback, now = 0;
+const pictures = (n: number) => { for (let i = 0; i < n; i++) frame(now += 100); };
+const build = ui.createUI, road = (spec: StageSpec) => {
+  const { stage, ground } = fixture(0, undefined, undefined, 400); stage.spec = spec; stage.medals = { gold: 25, silver: 30, bronze: 35 };
+  if (spec === TRACKS[0]) { stage.road.lap = 100; stage.splits = [100, 200, 300]; }
+  return { stage, ground, preview: makePreview(stage.road, stage.splits, stage.medals) };
+};
+const mercy = spyOn(foe, 'mercyFor'), temper = spyOn(field, 'temperFor');
+const spies = [mercy, temper, spyOn(files, 'expect').mockImplementation(() => {}), spyOn(files, 'tidy').mockImplementation(async () => {}),
+  spyOn(files, 'fetchBytes').mockImplementation(async () => { throw new Error('no pictures'); }), spyOn(audio, 'createAudio').mockImplementation(() => quiet), spyOn(gfx, 'createWorld').mockImplementation(() => quiet),
+  spyOn(Stages.prototype, 'load').mockImplementation(async spec => road(spec)), spyOn(Stages.prototype, 'preview').mockImplementation(async spec => road(spec).preview),
+  spyOn(ui, 'createUI').mockImplementation((el, h) => {
+    host = h; menus = build(el, h); const { go, stageReady } = menus;
+    menus.stageReady = i => { info = i; stageReady(i); };
+    menus.go = ((s: ui.UIScreen, d: ui.ResultsData) => { if (s === 'results') result = d; Reflect.apply(go, menus, [s, d]); }) as ui.GameUI['go']; return menus;
+  })];
+
+const keyboard = new EventTarget();
+function type(word: string) {
+  for (const key of word) for (const kind of ['keydown', 'keyup'])
+    keyboard.dispatchEvent(Object.assign(new Event(kind, { cancelable: true }), { key, code: 'Key' + key.toUpperCase() }));
+}
+const driving = async () => { for (let i = 0; i < 500 && game.state.screen !== 'drive'; i++) await Bun.sleep(2); expect(game.state.screen).toBe('drive'); };
+beforeAll(async () => {
+  open(); page.querySelector = (s: string) => s === '#ui' ? root : s === '#view' ? canvas : null;
+  put({ localStorage: store, addEventListener: keyboard.addEventListener.bind(keyboard), removeEventListener: keyboard.removeEventListener.bind(keyboard),
+    Image: class { async decode() {} }, requestAnimationFrame: (f: FrameRequestCallback) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); } });
+  startGame(); game = window.game!; await menus.ready; game.shed.open('all'); game.settings({ coDriver: 'off' });
+  await game.start('glen-1'); game.skipCountdown(); game.drive(gas()); pictures(20); game.finish(); host.quit();
+  expect(kept.has('foc.v1.ghost.glen-1')).toBe(true); // something real to protect
+});
+afterAll(async () => { await Bun.sleep(1); menus.dispose(); for (const s of spies) s.mockRestore(); close(); });
+
+const book = () => Object.fromEntries([...kept].filter(([k]) => k !== 'foc.v1.settings' && k !== 'foc.v1.shed'));
+const dice = randomStage('old socks', 'glen', 2400, .25);
+for (const real of [false, true]) for (const car of SHED) test(`${car}, real cars ${real}: only the little book inside the shed changes`, async () => {
+  const before = book();
+  game.settings({ car, real });
+  for (const kind of ['road', 'rival', 'dice', 'heat', 'final']) {
+    const circuit = kind === 'heat' || kind === 'final', spec = circuit ? TRACKS[0]! : kind === 'dice' ? dice : STAGES[0]!;
+    if (kind === 'final') host.final();
+    else host.startStage(spec, { ghost: true, against: kind === 'rival' ? FOES[0]!.name : undefined, cross: circuit ? { heat: true, grid: 5 } : undefined });
+    await driving(); expect(info.record).toBeNull(); expect(info.ghost).toBe(false); expect(info.dials!.car).toBe(car);
+    expect(!!game.foe).toBe(kind === 'rival'); expect(game.field?.drivers.length ?? 0).toBe(circuit ? 4 : 0);
+    game.skipCountdown(); game.drive(gas()); pictures(3); game.teleport(game.state.length - .3); game.state.car!.vel[2] = -15; pictures(2);
+    expect(game.state.phase).toBe('finished'); expect(game.state.error).toBeNull(); expect(game.state.scene.ghost).toBeNull();
+    expect(result.shed?.car).toBe(car); expect(result.standing?.heat).toBe(circuit ? kind === 'heat' : undefined); expect(!!result.rival).toBe(kind === 'rival');
+    expect([result.medal, result.record, result.reward, result.next]).toEqual([null, false, null, null]);
+    expect(root.querySelector('.foc-run')?.textContent).toContain('Just for fun'); expect(book()).toEqual(before);
+    if (kind === 'road') { game.replay(); pictures(2); expect(game.state.phase).toBe('replay'); menus.nav('back'); expect(game.state.screen).toBe('results'); }
+    if (kind !== 'heat') host.quit();
+  }
+  expect(game.shed.best(car, 'glen-1')).toBeGreaterThan(0); expect(game.shed.best(car, TRACKS[0]!.id + '.heat')).toBeGreaterThan(0);
+  expect(book()).toEqual(before);
+});
+
+
+test('the horn and the ring change hands and the first hint stays gone, even on a retry', async () => {
+  game.settings({ car: 'fishtank', instruments: 'farm' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(3);
+  const sign = () => root.querySelector('.foc-trick')!, word = () => sign().querySelector('b')!.textContent;
+  expect(word()).toBe('Fire'); expect(sign().querySelector('.foc-key')!.textContent).toBe('B');
+  menus.setDevice('gamepad', 'letters'); expect(sign().querySelector('.foc-key')!.textContent).toBe('RB');
+  menus.setDevice('touch'); expect(root.querySelector('.hn .foc-trick')).toBe(sign());
+  menus.touch.active = menus.touch.hornTap = true; pictures(9);
+  expect(game.shed.counts.get('fire')).toBe(1); expect(word()).toBe(''); expect(game.shed.tried('fishtank')).toBe(true);
+  const offset = () => Number(sign().querySelector('.ring circle')!.getAttribute('stroke-dashoffset'));
+  expect(offset()).toBeGreaterThan(0); expect(offset()).toBeLessThan(100); pictures(26); expect(offset()).toBe(0);
+  menus.setDevice('keyboard'); expect(root.querySelector('.foc-trick-seat .foc-trick')).toBe(sign());
+  menus.photo(); expect(game.state.screen).toBe('photo'); menus.nav('back'); expect(game.state.screen).toBe('drive');
+  host.resetCar(); pictures(1); game.finish(); expect(result.shed?.counts.fire).toBe(1);
+  host.retry(); await driving(); expect(word()).toBe(''); expect(game.shed.counts.size).toBe(0); host.quit();
+});
+
+test('the last car stands in at the shop and the championships, and both careers hand it back', () => {
+  game.settings({ car: 'tarn' }); menus.go('ready'); menus.nav('tabL'); menus.nav('ok');
+  expect(host.getSettings().car).toBe('runnerbean');
+  const coat = structuredClone(host.getSettings().cars.runnerbean);
+  for (const page of ['shop', 'rwc', 'rxwc', 'privateer', 'career'] as const) {
+    menus.go(page);
+    const id = host.getSettings().car;
+    expect(SHED.some(c => c === id)).toBe(false);
+    if (page === 'shop' || page === 'rwc') expect(id).toBe('tarn');
+    if (page === 'career') {
+      expect(host.career.cars().some(c => SHED.some(m => m === c))).toBe(false);
+      expect(kept.get('foc.v1.career')).not.toContain('runnerbean');
+    }
+    menus.go('menu');
+    if (menus.screen === 'prize') { for (const gift of host.purse.fresh) host.purse.unwrapped(gift); menus.go('menu'); }
+    expect(host.getSettings().car, page + ' to ' + menus.screen).toBe('runnerbean'); expect(host.getSettings().cars.runnerbean).toEqual(coat);
+  }
+});
+
+test('two sheets come off one at a time and the replay leaves them off', async () => {
+  host.resetProgress(); expect(kept.has('foc.v1.shed')).toBe(false); expect(game.shed.has('fishtank')).toBe(false);
+  game.settings({ car: 'runnerbean' }); await game.start('glen-1'); game.skipCountdown(); game.drive(null); pictures(108);
+  expect(game.shed.has('potato')).toBe(true); expect(root.querySelector('.foc-toast')!.textContent).toContain('Couch Potato');
+  game.finish(); expect(result.found).toEqual(['potato', 'margherita']);
+  expect(root.querySelector('.foc-uncover .model')?.textContent).toBe('Couch Potato');
+  menus.nav('ok'); expect(root.querySelector('.foc-uncover .model')?.textContent).toBe('Margherita');
+  menus.nav('back'); expect(root.querySelector('.is-in .foc-run')?.textContent).toContain('New best for the Runner Bean');
+  game.replay(); pictures(4); menus.nav('back'); expect(root.querySelector('.is-in .foc-run')).toBeTruthy();
+  expect(game.settings({}).car).toBe('runnerbean');
+  root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === 'Another machine')!.click();
+  expect(game.state.screen).toBe('shed'); menus.nav('down'); menus.nav('ok');
+  expect(game.settings({}).car).toBe('potato'); expect(game.state.screen).toBe('ready');
+  menus.nav('ok'); await driving(); expect(game.state.stage?.id).toBe('glen-1'); host.quit();
+});
+
+test('the blue van stands apart from the race, falls once, and leaves the key with the driver through a replay', async () => {
+  host.resetProgress(); game.settings({ car: 'runnerbean' }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); pictures(3);
+  const scene = game.state.scene, van = scene.parked!.car;
+  expect(scene.rival).toBeNull(); expect(scene.others).toBeUndefined(); expect(game.shed.has('royal')).toBe(false);
+  game.teleport(van.s); game.state.car!.vel[0] = Math.sign(van.d) * 9; pictures(16);
+  expect(game.shed.has('royal')).toBe(true); expect(game.shed.counts.get('tipped')).toBe(1);
+  expect(Math.abs(van.quat[2])).toBeGreaterThan(.65);
+  game.finish(); expect(result.found).toContain('royal'); game.replay(); pictures(2);
+  expect(Math.abs(van.quat[2])).toBeLessThan(.05); pictures(15);
+  expect(Math.abs(van.quat[2])).toBeGreaterThan(.65); expect(game.shed.counts.get('tipped')).toBe(1);
+  menus.nav('back'); host.quit(); expect(scene.parked).toBeNull();
+});
+
+test('even winning over and over teaches the other drivers nothing', () => {
+  expect(mercy.mock.calls.length).toBe(2 * SHED.length); expect(temper.mock.calls.length).toBe(4 * SHED.length);
+  for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
+  for (const [, beaten, form] of temper.mock.calls) expect([beaten, form]).toEqual([0, null]);
+});
+
+test('another machine for the same circuit starts a new heat with four other cars', async () => {
+  game.shed.open('all'); /* nothing to unveil at the finish */ game.settings({ car: 'potato' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  await driving(); game.skipCountdown(); pictures(4); game.finish();
+  const click = (label: string) => root.querySelectorAll('.is-in .foc-action').find(b => b.textContent === label)!.click();
+  click('Another machine'); expect(game.state.screen).toBe('shed'); menus.nav('up'); menus.nav('ok');
+  expect(game.settings({}).car).toBe('runnerbean'); expect(game.state.screen).toBe('ready');
+  menus.nav('ok'); await driving(); expect(game.field?.drivers.length).toBe(4);
+  game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true);
+  click('Another circuit'); expect(game.state.screen).toBe('tracks'); host.quit();
+});
+
+test('a place won in the tank is no good to a real car: that one starts with a heat of its own', async () => {
+  game.settings({ car: 'fishtank' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  await driving(); game.skipCountdown(); pictures(4); game.settings({ car: 'vesper' }); game.finish(); expect(result.shed?.car).toBe('fishtank');
+  host.final(); await driving(); expect(info.dials!.car).toBe('vesper'); game.skipCountdown(); pictures(4); game.finish();
+  expect(result.standing?.heat).toBe(true); host.final(); await driving(); game.skipCountdown(); pictures(4); expect(host.getSettings().car).toBe('vesper');
+  host.quit();
+  // the same when everything is wiped after the tank's own final, and that is driven again
+  game.shed.open('all'); game.settings({ car: 'fishtank' }); host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } });
+  await driving(); game.skipCountdown(); pictures(4); game.finish(); host.final(); await driving(); game.skipCountdown(); pictures(4); expect(info.dials!.car).toBe('fishtank'); game.finish(); expect(result.standing?.heat).toBe(false);
+  host.resetProgress(); host.retry(); await driving(); expect(info.dials!.car).toBe('vesper'); game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true);
+  host.quit();
+});
+
+const figures = () => root.querySelectorAll('.is-in .figure').map(f => [f.querySelector('b')!.textContent, f.querySelector('span')!.textContent]);
+
+test('each bounce costs the sofa a handful of popcorn', async () => {
+  game.shed.open('all'); game.settings({ car: 'potato' }); await game.start('glen-1'); game.skipCountdown();
+  game.drive({ ...gas(0), aero: true }); pictures(2); game.drive(gas(0)); pictures(16); game.finish();
+  expect(result.shed?.counts.bounce).toBe(1);
+  expect(figures()).toEqual([['1', 'Bounce'], ['12', 'Bits of popcorn lost']]); host.quit();
+});
+
+test('the reel keeps the landing place of each pizza when winding back and forth', async () => {
+  game.shed.open('all'); game.settings({ car: 'margherita' }); await game.start('glen-1'); game.skipCountdown();
+  for (let i = 0; i < 2; i++) { game.drive({ ...gas(.4), aero: true }); pictures(1); game.drive(gas(.4)); pictures(30); }
+  game.finish(); expect(result.shed?.counts.pizza).toBe(2);
+  expect(figures()[1]).toEqual(['2', 'Pizzas tossed']); game.replay(); pictures(2);
+  const pizzas = () => game.state.scene.reel!.events!.filter(({ event: e }) => e.type === 'trick' && e.what === 'pizza');
+  const landed = structuredClone(pizzas()); expect(landed).toHaveLength(2);
+  for (const time of [5, .45, 3.8]) { host.replay({ type: 'seek', time }); pictures(1); expect(pizzas()).toEqual(landed); }
+  menus.nav('back'); host.quit();
+});
+
+test('all eight still see the wrong way sign and can reset while the horn picture is up', async () => {
+  game.shed.open('all');
+  for (const car of SHED) {
+    game.settings({ car }); await game.start('glen-1'); game.skipCountdown(); game.drive(gas(0)); game.teleport(150);
+    const sign = root.querySelector('.wrong')!, trick = root.querySelector('.foc-trick')!;
+    for (let i = 0; i < 25; i++) { game.state.car!.vel[2] = 12; pictures(1); }
+    expect(sign.classList.contains('is-in'), car).toBe(true); expect(trick.parentNode).toBeTruthy();
+    host.resetCar(); pictures(2); expect(sign.classList.contains('is-in'), car).toBe(false);
+    expect(root.querySelector('.foc-trick')).toBe(trick); host.quit();
+  }
+});
+
+test('from the menu to the shed, a nap and a fish, the finish and the replay, without writing in the book', async () => {
+  host.resetProgress(); host.purse.unwrapGift?.(); game.settings({ car: 'vesper' }); menus.go('menu'); expect(menus.screen).toBe('menu');
+  const click = (cls: string) => root.querySelector('.is-in .' + cls)!.click(), before = book();
+  click('mine'); click('foc-shed-door'); type('mop');
+  root.querySelectorAll('.is-in .tile').find(b => b.dataset.car === 'fishtank')!.click();
+  click('foc-take'); menus.nav('ok'); expect(game.state.screen).toBe('garage');
+  type('zoom'); type('blub'); expect(host.getSettings().car).toBe('fishtank'); menus.nav('back'); expect(game.state.screen).toBe('menu');
+  for (const here of ['race', 'stages', 'ready'] as const) { menus.nav('ok'); expect(game.state.screen).toBe(here); }
+  menus.nav('ok'); await driving(); expect(info.dials?.car).toBe('fishtank'); game.skipCountdown(); game.drive(null); pictures(108);
+  expect(game.shed.has('potato')).toBe(true); menus.setDevice('touch'); menus.touch.active = menus.touch.hornTap = true; pictures(9);
+  expect(game.shed.counts.get('fire')).toBe(1); host.resetCar(); menus.photo(); menus.nav('back');
+  game.drive('bot'); pictures(24); expect(game.state.car!.s).toBeGreaterThan(5);
+  game.finish(); menus.nav('back'); expect(root.querySelector('.is-in .foc-run')?.textContent).toContain('New best for the Fish Tank');
+  expect(game.shed.best('fishtank', game.state.stage!.id)).toBeGreaterThan(0); game.replay(); pictures(2); menus.nav('back');
+  expect(game.state.screen).toBe('results'); expect(book()).toEqual(before); host.quit();
+});
+
+test('ten actual horn presses in one ordinary run, even short taps, one per hold', async () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); await game.start('glen-1'); game.drive(null);
+  const tap = () => { type('b'); pictures(1); };
+  tap(); game.skipCountdown(); pictures(1); expect(game.shed.counts.get('toots')).toBeUndefined();
+  for (let i = 0; i < 8; i++) tap();
+  expect(game.shed.counts.get('toots')).toBe(8);
+  menus.nav('start'); host.retry(); await driving(); game.skipCountdown(); game.drive(null); pictures(2);
+  for (let i = 0; i < 8; i++) tap();
+  keyboard.dispatchEvent(Object.assign(new Event('keydown'), { key: 'b', code: 'KeyB' })); pictures(28);
+  keyboard.dispatchEvent(Object.assign(new Event('keyup'), { key: 'b', code: 'KeyB' })); pictures(1);
+  expect(game.shed.counts.get('toots')).toBe(9); expect(game.shed.has('piggyback')).toBe(false);
+  type('l'); pictures(1); expect(game.shed.has('piggyback')).toBe(false);
+  menus.touch.hornTap = true; pictures(3); expect(game.shed.has('piggyback')).toBe(true);
+  game.finish(); expect(result.found).toContain('piggyback'); host.quit();
+});
+
+test('all eight words work without an extra press, even the P in mop', () => {
+  host.resetProgress(); game.settings({ car: 'vesper' }); menus.go('garage'); menus.nav('tabL');
+  for (const [i, word] of ['mop', 'tilt', 'boing', 'blub', 'zoom', 'yum', 'boot', 'oink'].entries()) {
+    type(word); expect(game.state.screen).toBe('shed'); expect(game.shed.has(SHED[i])).toBe(true);
+    expect(root.querySelector('.is-in .shelf .is-focus')?.dataset.car).toBe(SHED[i]);
+  }
+  menus.nav('back'); expect(game.state.screen).toBe('garage'); type('BLUB'); expect(game.settings({}).car).toBe('fishtank'); menus.nav('back');
+});

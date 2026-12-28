@@ -32,6 +32,39 @@ test('a car chosen before the first one has come is the one that stands there', 
   await world.carReady(true); await quiet(); expect(card.alive('Texture').filter(t => t === 'Texture 4096x4096 SRGB8_ALPHA8').length).toBe(1); // one car, one coat of paint
 });
 
+test('turning past a row of cars while the first is on its way brings only the last', async () => {
+  const go = held(/^car\/tarn\//);
+  line.asked = [];
+  world.apply({ ...DEFAULTS, car: 'tarn' });
+  const arrived = world.carReady();
+  try {
+    await rest(20);
+    for (let i = 0; i < 12; i++) world.apply({ ...DEFAULTS, car: i % 2 ? 'blur' : 'cabbage' });
+    world.apply({ ...DEFAULTS, car: 'pip' });
+    expect(world.standing).toBe('dorata');
+  } finally { go(); }
+  await arrived;
+  expect(world.standing).toBe('pip');
+  await world.carReady(true);
+  expect(line.asked.filter(f => /^car\/(blur|cabbage)\//.test(f))).toEqual([]);
+  expect(pictures.size).toBe(0);
+  world.apply({ ...DEFAULTS, car: 'dorata' }); await world.carReady(true);
+}, 20000);
+
+test('one colour, trim and lettering can follow one another on the same car', async () => {
+  const before = card.alive(), look = { primary: '#2f5d8c', secondary: '#2f5d8c', accent: '#2f5d8c', plain: true, number: 19, wrap: 'none' as const };
+  const m = await CarModel.load(world.r.g, 'tarn', false, { look, current: () => true });
+  await m.firstCoat(look, 0); await m.whole;
+  const blue = card.alive();
+  m.paint({ ...look, secondary: '#ffffff' }, 0); await m.painted();
+  const trim = card.alive();
+  expect(trim.length).toBeGreaterThan(blue.length);
+  m.paint({ ...look, plain: false }, 0); await m.painted();
+  expect(card.alive().length).toBeGreaterThan(trim.length);
+  await m.dry(); expect(change(blue, card.alive())).toEqual([]);
+  m.dispose(); expect(change(before, card.alive())).toEqual([]); expect(pictures.size).toBe(0);
+}, 20000);
+
 test('a car that does not come leaves nothing behind', async () => {
   const before = card.alive(); broken(/tarn\/car_lod1/);
   expect(await CarModel.load(world.r.g, 'tarn').then(() => 'came', e => (e as Error).message)).toBe('the line broke'); await quiet(); mended();

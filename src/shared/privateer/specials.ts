@@ -38,7 +38,7 @@ export const EXTRA = {
   controller: part('control', 'controller', 'Boost controller', 480, 1, 'gate', 'Tells the wastegate when to open. Choose less for loose ground or more for a long climb in Set-up. High pressure is hard on the pistons.', 'turbo'),
   anti: part('control', 'anti', 'Anti-lag', 950, 3, 'turbo', 'Late sparks keep hot gas going through the turbine when you lift. Less waiting on the way out. Hard on the exhaust. The bangs are included.', 'turbo'),
   air: part('charge', 'cooler', 'Air intercooler', 350, 5, 'cooler', 'Squeezing air heats it. A little radiator in the breeze cools it so more fits in each cylinder. Adds a length of pipe to fill.', 'boost'),
-  large: part('charge', 'cooler', 'Large intercooler', 850, 10, 'cooler', 'A broad cooler in the nose keeps the pull coming on long straights. More air to fill it after a lift. Less air gets to the radiator behind.', 'boost'),
+  large: part('charge', 'cooler', 'Large intercooler', 850, 10, 'cooler', 'A broad cooler keeps the pull coming on long straights. More pipe to fill after a lift. Less air left to cool the engine.', 'boost'),
   water: part('charge', 'cooler', 'Water intercooler', 1750, 16, 'cooler', 'Water carries heat from a small cooler by the engine to a second one in the nose. Short pipes give a quick answer. Water is heavy.', 'boost'),
   mist: part('charge', 'mist', 'Water injection', 780, 7, 'cooler', 'A mist in the inlet takes heat out as it dries. The engine holds its power under boost. A pump and a tank come along for the ride.', 'boost'),
   intake: part('air', 'intake', 'Cold air intake', 180, 1, 'pipe', 'Draw air from outside, away from the hot block. Denser air gives a little more pull. A low intake dislikes a ford.'),

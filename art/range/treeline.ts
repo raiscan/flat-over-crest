@@ -1,4 +1,5 @@
 /** Kitami Treeline. High floor, a stepped tail window and a vent to one side of the bonnet. */
+import { dye, hide } from './cabin.ts';
 import { X, Y, Z, mul, plus, steps } from './press.ts';
 import { make, sides, body, lamps, black, chrome, dark } from './touring.ts';
 import { band, bowl, enamel, podRail, rack } from './coach.ts';
@@ -6,6 +7,51 @@ import { band, bowl, enamel, podRail, rack } from './coach.ts';
 const { max, sin, PI } = Math;
 const roof = (z: number) => 1.469 - .028 * (z - .651) ** 2 + .013 * Math.tanh((z - .37) * 12);
 await make({
+  cabin: {
+    colours: {
+      pad: '#182529', fascia: '#355149', edge: '#f4a732', roof: '#797769', seat: '#345d58', side: '#222d33',
+      rim: '#172421', glove: '#744322', stitch: '#ffcc59', suit: '#244c48', belt: '#e1b73a',
+    },
+    wheel: { radius: .168, grip: .017, spokes: [2, 178, 270], hub: .056, band: .041, depth: -.215 },
+    clocks: { revs: [.388, .854, -.39, .046], speed: [.266, .862, -.394, .054], ink: '#c6f6cf', ground: '#101d1a',
+      needle: '#fb8240', trip: 'bars', gauges: ['bar'], counterInk: '#ffba46' },
+    mirror: [.073, 1.225, -.415], roof: [.028, 1.282, -.337], width: .205, pull: true, card: [.758, .75], outlets: .236,
+    board(c) {
+      c.shelf([[-.733, .841, -.455], [-.229, .841, -.438], [.067, .832, -.427], [.142, .879, -.441],
+        [.234, .903, -.462], [.433, .883, -.445], [.491, .846, -.416], [.719, .83, -.454]], .518, 'pad', 'fascia');
+      c.clock('rpm', 'side'); c.clock('speed', 'side');
+    },
+    details(c) {
+      c.dial([.084, .87, -.398], .035, [768, 0, 256], 'edge');
+      for (const [x, y, r] of [[.084, .87, .043], [.266, .862, .062], [.388, .854, .055]]) {
+        c.p.skin('interior', 'interior', steps(16, -.45, Math.PI + .45), [-.51, -.387],
+          (a, z) => [x + r * Math.cos(a), y + .005 + r * Math.sin(a), z - .04 * Math.sin(a)], (a) => [Math.cos(a), Math.sin(a), 0], hide('side'));
+      }
+      c.trip([-.049, .838, -.392], .137, 'side');
+      for (let i = 0; i < 6; i++) {
+        c.pad([-.122 + .03 * i, .788, -.365], [.023, .027, .022], 0, .005, true);
+        c.pad([-.122 + .03 * i, .792, -.353], [.012, .005, .004], i === 5 ? 'edge' : 4);
+      }
+      c.vent([.59, .804, -.39], .124, .075, 6);
+    },
+    underGlass(p, at) {
+      // A folded hill sheet on a non-slip mat. The contours run right across the folds.
+      const panel = (a: number, b: number, top: number, bottom: number, h: number, ink: number) =>
+        p.skin(body, 'interior', steps(6, a, b), [top, bottom], (u, v) => at(u, v, h), Y, dye(ink));
+      panel(-.526, .237, .348, .965, .004, 0);
+      const paper = (u: number, v: number) => at(u, v, .012 + .005 * Math.abs(Math.sin((u + .341) * 22)));
+      p.skin(body, 'interior', steps(24, -.348, .076), [.417, .862], paper, Y, dye(2));
+      for (let i = 0; i < 8; i++) {
+        const track = (u: number, v: number) => plus(paper(u, .449 + .053 * i + v + .027 * Math.sin(39 * u + .447 * i)), Y, .0013);
+        p.skin(body, 'interior', steps(30, -.342, .066), [0, .009], track, Y, hide(i === 3 ? 'fascia' : 'seat'));
+      }
+      for (const u of [-.206, -.064]) panel(u, u + .006, .416, .861, .018, 4);
+      const start = at(-.22, .78, .025), end = at(.107, .532, .027), axis = plus(end, start, -1);
+      p.lathe(body, 'interior', start, axis, [[0, .007], [Math.hypot(...axis), .007]], 6, dye(3));
+      p.lathe(body, 'interior', start, axis, [[-.023, .0005], [0, .007]], 6, dye(5));
+      p.lathe(body, 'interior', end, axis, [[0, .008], [.015, .008], [.015, .001]], 7, dye(1));
+    },
+  },
   id: 'treeline', nose: -2.181, screen: -.827, brow: -.299, peak: 1.894, tail: 2.247,
   waist: z => .917 + .018 * z - .088 * max(0, -z - 1.298) ** 2 - .017 * max(0, z - 1.44) ** 2,
   roof, crown: .641, pillar: [.184, .15], jamb: .15, level: true, back: 1.092, base: .245, gap: .072, step: .105,

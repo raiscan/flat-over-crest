@@ -270,3 +270,11 @@ describe('electric', () => {
     car.gear = 0; car.rpm = 3000; for (const w of car.wheels) w.spinRate = 0; expect(read().rpm).toBe(3000); expect(out.throttle).toBeCloseTo(0); car.power = 0.35; expect(read().throttle).toBe(0.35);
   });
 });
+test('the Biscuit does not fall silent while a gear goes in', () => {
+  const heard = (voice: (typeof engineVoices)[EngineId]) => {
+    const m = makeEngineModel(48000, voice), out = new Float32Array(480), inside = new Float32Array(480);
+    const loud = (steps: number, throttle: number, shift: number) => { let e = 0; for (let k = 0; k < steps; k++) { out.fill(0); inside.fill(0); m.render(out, inside, 6900 * (1 - 0.02 * k * shift), throttle, 0, 700, false, 1, shift); for (const x of out) e += x * x; } return 10 * Math.log10(e / steps / 480); };
+    loud(80, 1, 0); const before = loud(40, 1, 0); return loud(12, 0, 1) - before;
+  };
+  expect(heard(engineVoices.biscuit)).toBeGreaterThan(-6); expect(heard({ ...engineVoices.biscuit, crack: 0 })).toBeLessThan(-6);
+});
