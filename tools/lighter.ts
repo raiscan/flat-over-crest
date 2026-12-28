@@ -33,7 +33,7 @@ async function run(command: string[], input: Uint8Array): Promise<Uint8Array> {
   const p = Bun.spawn(command, { stdin: 'pipe', stdout: 'pipe', stderr: 'pipe' }), out = new Response(p.stdout).arrayBuffer(), said = new Response(p.stderr).text(); p.stdin.write(input); await p.stdin.end();
   if (await p.exited) throw new Error(`${command[0]}: ${(await said).slice(0, 300)}`); return new Uint8Array(await out);
 }
-const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...args], plain = ['-define', 'webp:method=6', '-define', 'webp:sns-strength=50', '-define', 'webp:filter-strength=0'], seams = ['-define', 'webp:filter-strength=60'], exact = ['-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', '-quality', '100', 'webp:-'];
+const magick = (...args: string[]) => ['magick', '-limit', 'thread', '1', ...args], plain = ['-define', 'webp:method=6', '-define', 'webp:sns-strength=50', '-define', 'webp:filter-strength=0'], even = ['-define', 'webp:sns-strength=25'], seams = ['-define', 'webp:filter-strength=60'], exact = ['-define', 'webp:lossless=true', '-define', 'webp:exact=true', '-define', 'webp:method=6', '-quality', '100', 'webp:-'];
 /** width and height from the head of a JPEG */
 export function sizeOf(b: Uint8Array): [number, number] { for (let i = 2; i < b.length;) { const m = b[i + 1], n = b[i + 2] << 8 | b[i + 3]; if (m >= 0xc0 && m <= 0xc3) return [b[i + 7] << 8 | b[i + 8], b[i + 5] << 8 | b[i + 6]]; i += 2 + n; } throw new Error('not a JPEG'); }
 
@@ -48,8 +48,8 @@ const thinner = (smaller: string[]): string[] => smaller.length ? ['(', '-clone'
 interface Sheet { files: string[]; quality: number; tiles?: number }
 export function sheets(all: string[]): Sheet[] {
   return all.flatMap((f): Sheet[] => {
-    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], quality: 54, tiles: 0.36 }]; }
-    if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [f.endsWith('_mat.jpg') ? { files: [f], quality: 60 } : { files: [f], quality: 54, tiles: 9 }];
+    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], quality: 40, tiles: 0.36 }]; }
+    if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [f.endsWith('_mat.jpg') ? { files: [f], quality: 60 } : { files: [f], quality: 40, tiles: 9 }];
     if (/^(props\/\w+_nr|lava\/crust_a)\.jpg$/.test(f)) return [{ files: [f], quality: 60 }];
     return /^car\/.*_nrm\.jpg$/.test(f) ? [{ files: [f], quality: f.endsWith('/paint_nrm.jpg') ? 92 : 60 }] : []; // the paint mirrors: every dent in its shape would show; cloth, rubber and plastic do not. One that comes as WebP is not touched: its blue and its opacity may say something else
   });
@@ -57,7 +57,7 @@ export function sheets(all: string[]): Sheet[] {
 /**
  * Is a relief kept well enough? What is lost of it (as a part of how strong it is) may be a good quarter over all, in 19 of 20 tiles the part `tiles`, and its finest grain has to be there still: a soft road shows a loss that
  * nobody finds in rough gravel, and soft spots between stones turn into little squares first. That only counts for the ground, which lies large under the wheels in low light. So asphalt and packed snow come out at 80 and more,
- * loose stones at 54. Every second point in every second line is enough to tell.
+ * loose stones at 40. Every second point in every second line is enough to tell.
  */
 export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [number, number, number, number][], tiles: number): boolean {
   const T = 32; return cells.every(([x0, y0, w, h]) => { let N = 0, M = 0, MM = 0, off = 0, was = 0, is = 0; const lost: number[] = [];
@@ -66,7 +66,6 @@ export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [num
       N += n; M += m; MM += mm; off += d; lost.push(Math.sqrt(d / n) / Math.max(3, Math.sqrt(Math.max(0, mm / n - (m / n) ** 2)))); }
     const strong = Math.sqrt(Math.max(0, MM / N - (M / N) ** 2)); return Math.sqrt(off / N) <= 0.28 * Math.max(3, strong) && (strong < 3 || is >= was * 0.94 ** 2) && lost.sort((a, b) => a - b)[Math.floor(lost.length * 0.95)] <= tiles; });
 }
-const LADDER = [54, 60, 66, 72, 80, 88];
 /** The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go. */
 export function alike(was: Uint8Array, is: Uint8Array, W: number): boolean {
   const light = (p: Uint8Array, i: number) => p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11, row = W * 4; let off = 0, grain = 0, n = 0;
@@ -75,8 +74,10 @@ export function alike(was: Uint8Array, is: Uint8Array, W: number): boolean {
 }
 /** is more than a tenth of what one sees only partly there (red, green, blue, opacity)? With fewer steps worn paint would look like a map with contour lines */
 export function fades(p: Uint8Array): boolean { let some = 0, part = 0; for (let i = 3; i < p.length; i += 4) if (p[i]) { some++; if (p[i] > 11 && p[i] < 244) part++; } return part > some / 10; }
+/** The qualities to choose from, in small steps: a picture weighs over a third more at 88 than at 82, and half of those that need more than 80 are content with 82 to 86 */
+const LADDER = Array.from({ length: 25 }, (_, i) => 40 + i * 2);
 /** the lowest of these qualities that is good enough; the best where none is */
-async function lowest(least: number, good: (quality: number) => Promise<boolean>): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
+export async function lowest(least: number, good: (quality: number) => Promise<boolean>): Promise<number> { let lo = LADDER.indexOf(least), hi = LADDER.length - 1; while (lo < hi) { const mid = (lo + hi) >> 1; if (await good(LADDER[mid])) hi = mid; else lo = mid + 1; } return LADDER[lo]; }
 /** a channel at half the size */
 function half(p: Uint8Array, w: number, h: number): Uint8Array { const W = w >> 1, H = h >> 1, out = new Uint8Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * 2 * w + x * 2; out[y * W + x] = p[i] + p[i + 1] + p[i + w] + p[i + w + 1] + 2 >> 2; } return out; }
 
@@ -123,15 +124,17 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
   if (works) for (const f of all) if (/^car\/.*\.(webp|jpg)$/.test(f) && !/\/(livery_mask|digits|[^/]*_nrm\.)/.test(f)) jobs.push(async () => {
     const b = read(f), type = f.endsWith('.jpg') ? 'jpg:-' : 'webp:-', print = f.endsWith('/livery_decals.webp'), small = await once(['colours', print], [b], async () => {
       const raw = (p: Uint8Array, type = 'webp:-') => run(magick(type, '-depth', '8', 'rgba:-'), p), was = await raw(b, type), few = print && !fades(was);
-      const at = (q: number, ...how: string[]) => run(magick(type, '-quality', String(q), ...plain, ...how, '-define', `webp:exact=${!print}`, '-define', `webp:alpha-quality=${few ? 60 : 100}`, 'webp:-'), b), w = await at(print ? 72 : await lowest(72, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), sizeOfAny(f, b)[0]))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
+      const at = (q: number, ...how: string[]) => run(magick(type, '-quality', String(q), ...plain, ...(print ? [] : even), ...how, '-define', `webp:exact=${!print}`, '-define', `webp:alpha-quality=${few ? 60 : 100}`, 'webp:-'), b), w = await at(print ? 72 : await lowest(72, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), sizeOfAny(f, b)[0]))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     });
     if (small.length) swap(f, small);
   });
-  // colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little
+  // Colours of the landscape: as good as their grain needs it; small ones are often smooth, would show steps, and give little. Below 50 white snow gets a tint, which `alike` does not see.
+  // WebP takes from rough spots what it gives to smooth ones: with half as much of that as usual (`even`) the smooth ones hardly change, and all together gets a little lighter.
+  // A leaf is cut out where its opacity falls below a threshold that trembles by more than a sixteenth (`hole` in src/gfx/flora.ts), so sixteen steps are enough: made smaller it would have 256, and its outline would weigh more than its colour
   if (works) for (const f of all) if (/^(ground|plants|rocks|animals)\/.*_col\.webp$|^props\/\w+\.webp$/.test(f)) jobs.push(async () => {
-    const b = read(f); if (b.length < 100e3) return; const small = await once(['grain', most(f)], [b], async () => {
-      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...how, '-define', 'webp:exact=true', '-define', 'webp:alpha-quality=100', 'webp:-'), b);
-      const w = await at(await lowest(60, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
+    const b = read(f); if (b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, small = await once(['grain', most(f), steps], [b], async () => {
+      const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...even, ...how, '-define', 'webp:exact=true', '-define', `webp:alpha-quality=${steps}`, '-define', 'webp:alpha-filtering=2', 'webp:-'), b);
+      const w = await at(await lowest(50, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W))); return w.length < b.length * 0.9 ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
   // The photographs in the menus: nobody drives up to them. Dust and northern lights are smooth, so here WebP may blur the seams between its squares, which would take the grain off a road

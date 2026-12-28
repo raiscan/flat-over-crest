@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Cell } from '../../src/shared/files.ts';
 import type { Node } from '../../src/gfx/glb.ts';
-import { alike, carLayers, enough, fades, fit, fold, sheets, sizeOf } from '../../tools/lighter.ts';
+import { alike, carLayers, enough, fades, fit, fold, lowest, sheets, sizeOf } from '../../tools/lighter.ts';
 
 test('paint, fabric and the dye on a glove keep their coordinates, bare metal loses only unused data', () => {
   const part = (material: string) => ({ material, position: new Float32Array(3), normal: Float32Array.of(1, 0, 0), index: Uint32Array.of(0), uv: Float32Array.of(0.5, 0.25), color: Uint8Array.of(115, 72, 65, 255) });
@@ -43,6 +43,11 @@ test('a soft relief has to be kept better than a rough one, and its grain may no
   const smooth = soft.map((x, i) => Math.round(128 + (x - 128) * 0.85)); expect(enough(soft, smooth, W, all, 0.36)).toBe(false); expect(enough(map(2), new Uint8Array(W * W).fill(128), W, all, 0.36)).toBe(true); // a flat one has nothing to lose
 });
 
+test('the lowest quality that is good enough is found in a handful of tries; where none is, the best has to do', async () => {
+  const tried: number[] = [], from = (least: number, limit: number) => lowest(least, async q => { tried.push(q); return q >= limit; });
+  expect(await from(40, 0)).toBe(40); expect(await from(40, 73)).toBe(74); expect(await from(50, 41)).toBe(50); expect(await from(72, 82)).toBe(82); expect(tried.length).toBeLessThanOrEqual(4 * 5); expect(Math.min(...tried)).toBeGreaterThanOrEqual(40);
+  tried.length = 0; expect(await from(50, 99)).toBe(88); expect(Math.min(...tried)).toBeGreaterThanOrEqual(50);
+});
 test('colours may lose a little beside their grain, and what is transparent does not count', () => {
   const W = 32, r = (() => { let s = 5; return () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff - 0.5; })(), was = Uint8Array.from({ length: W * W * 4 }, (_, i) => i % 4 === 3 ? 255 : 128 + r() * 120), off = (by: number) => was.map((x, i) => i % 4 === 3 ? x : x + (r() > 0 ? by : -by));
   expect(alike(was, was, W)).toBe(true); expect(alike(was, off(6), W)).toBe(true); expect(alike(was, off(40), W)).toBe(false); const clear = was.map((x, i) => i % 4 === 3 ? 0 : x); expect(alike(clear, off(40), W)).toBe(true);
