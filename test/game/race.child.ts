@@ -21,9 +21,9 @@ let page: any, results: any = null, info: any = null, hud: any = null; const riv
 mock.module('../../src/ui/index.ts', () => ({ createUI: (_: unknown, on: any) => { page = on; return new Proxy({ ready: Promise.resolve(), typing: false, get screen() { return shown.at(-1); }, go: (s: string, d: any) => { shown.push(s); if (s === 'results') results = d; on.screenChanged(s); }, stageReady: (i: any) => { info = i; }, hud: (h: any) => { hud = { ...h }; }, nav: (way: string) => { nav?.(way); }, toast: (t: string) => { toasts.push(t); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }); } }));
 mock.module('../../src/audio/index.ts', () => ({ createAudio: () => new Proxy({ prepare: async () => {}, unlock: async () => {}, speak: (clips: string[]) => { heard.push(clips.join(' ')); }, update: (_: number, f: any) => { ear?.(f); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 /** the last pictures: where the two cars were */
-let other: RivalFrame | null = null, here = true, close = Infinity;
+let other: RivalFrame | null = null, here = true, close = Infinity, /** nobody beside the drivers */ alone: boolean | undefined;
 mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, rivals: async (looks: unknown[]) => looks.map(() => true), get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, garage: () => false,
-  frame: (scene: any) => { other = scene.rival; if (other && scene.car) close = Math.min(close, Math.hypot(other.car.pos[0] - scene.car.pos[0], other.car.pos[2] - scene.car.pos[2])); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
+  frame: (scene: any) => { alone = scene.alone; other = scene.rival; if (other && scene.car) close = Math.min(close, Math.hypot(other.car.pos[0] - scene.car.pos[0], other.car.pos[2] - scene.car.pos[2])); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 const base = testStage(); base.notes = []; base.splits = [300];
 (Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = spec.id === 'soggy-1' ? await generateStage(spec) : { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
 
@@ -34,7 +34,7 @@ afterAll(() => { expect(said).toEqual([]); });
 
 test('a whole race: side by side at the start, a gap on the way, a result, coins and a film', async () => {
   const coins = page.purse.coins; await start('Dusty Road'); expect(rivals.at(-1)).toBe('vesper'); expect(info.against).toBe('Dusty Road'); expect(info.ghost).toBe(false);
-  pictures(30); expect(other).not.toBeNull(); expect(close).toBeGreaterThan(2.2); expect(close).toBeLessThan(3.6); expect(hud.ghostGap).toBeNaN();
+  pictures(30); expect(other).not.toBeNull(); expect(alone).toBe(false); expect(close).toBeGreaterThan(2.2); expect(close).toBeLessThan(3.6); expect(hud.ghostGap).toBeNaN();
   g.game.drive('bot'); until('running'); pictures(600); expect(hud.ghostGap).not.toBeNaN(); expect(Math.abs(hud.ghostGap)).toBeLessThan(20); expect(hud.ghostS).toBeGreaterThan(20);
   until('finished'); expect(shown.at(-1)).toBe('results'); expect(results.rival.name).toBe('Dusty Road'); expect(results.rival.won).toBe(true); expect(results.reward.beaten).toBe(2); expect(page.purse.coins).toBeGreaterThanOrEqual(coins + 3);
   pictures(1200); expect(other!.car.s).toBeGreaterThan(base.road.length); expect(other!.car.speed).toBeLessThan(1); // it comes home too, and stops
@@ -88,7 +88,7 @@ test('from the heat to the final, and into the heat again, with a controller: it
   let headless = 0, full = 0; ear = f => { const n = f.others?.length ?? 0; if (n && !f.rival) headless++; if (n === 3 && f.rival) full++; };
   const press = async (what: () => void) => { nav = way => { if (way === 'ok') { nav = null; what(); } }; pictures(2); pad.buttons[0] = { pressed: true, value: 1 }; pictures(1); expect(nav).toBeNull(); pad.buttons[0] = { pressed: false, value: 0 }; pictures(1); for (let i = 0; i < 100 && shown.at(-1) !== 'drive'; i++) await rest(20); expect(shown.at(-1)).toBe('drive'); };
   const home = () => { pictures(30); g.game.skipCountdown(); pictures(240); g.game.finish(); expect(shown.at(-1)).toBe('results'); pictures(30); };
-  page.startStage(stageById('soggy-1')!, { ghost: false, cross: { heat: true, grid: 5 } }); for (let i = 0; i < 1000 && shown.at(-1) !== 'drive'; i++) await rest(20); expect(shown.at(-1)).toBe('drive'); home(); expect(results.standing.heat).toBe(true);
+  page.startStage(stageById('soggy-1')!, { ghost: false, cross: { heat: true, grid: 5 } }); for (let i = 0; i < 1000 && shown.at(-1) !== 'drive'; i++) await rest(20); expect(shown.at(-1)).toBe('drive'); home(); expect(alone).toBe(true); expect(results.standing.heat).toBe(true);
   await press(page.retry); home(); expect(results.standing.heat).toBe(true); await press(page.final); home(); expect(results.standing.heat).toBe(false);
   ear = null; Object.defineProperty(g.navigator, 'getGamepads', { value: () => [], configurable: true }); page.quit(); await rest(); expect(full).toBeGreaterThan(300); expect(headless).toBe(0); expect(g.game.state.error).toBeFalsy();
 }, 60000);
