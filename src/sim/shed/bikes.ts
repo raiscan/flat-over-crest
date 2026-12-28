@@ -365,7 +365,7 @@ export const toaster: Machine = {
     ...both, chassis: { ...both.chassis, mass: 215, front: .52, cg: .55, belly: .2, yawInertia: 64, pitchInertia: 79, rollInertia: 23, spring: 9000, compression: 720, rebound: 1080, droop: .06, bump: .1, bumpRate: 45000, drag: .155, maxSpeed: 95 },
     drive: { ...both.drive, idle: 3000, launch: 9800, bite: .5, resume: 13150, shiftUp: 12850, shiftDown: 8600, shiftTime: .045, speeds: [14, 80, 112, 150, 198, 258, 336], torque: [9, 11, 13, 15, 17, 20, 25, 34, 50, 76, 100, 109, 108, 94, 46],
       revRise: 52000, revFall: 30000, engineBrake: 1.6, blip: 10500, inertia: .5, brake: 4100, frontBias: .77, handbrake: 1450 },
-    tyres: { ...both.tyres, rearGrip: 1.2, frontGrip: 1.22, maxSpin: 330 },
+    tyres: { ...both.tyres, rearGrip: 1.25, frontGrip: 1.27, maxSpin: 330 }, driver: { ...both.driver, paceRange: .44 /* it trusts such tyres */ },
     steering: { ...both.steering, lock: .47, rate: 3.9 },
   },
 };
