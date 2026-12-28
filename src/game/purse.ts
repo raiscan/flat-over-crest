@@ -42,7 +42,9 @@ export class Purse {
     return true;
   }
 
+  /** a car that is only being tried (`lend` in index.ts) */ loan: CarId | null = null;
   owns(thing: Thing): boolean {
+    if (thing === `car:${this.loan}`) return true;
     if (thing.startsWith('car:')) { const id = thing.slice(4) as CarId; if (inShed(id)) return this.shed?.has(id) ?? id === 'runnerbean'; if (inGarage(id) && this.shed?.had(id)) return true; /* it was found in the shed when it still stood there */ }
     return this.things.has(thing) || !PRICE.has(thing) && !WON.has(thing);
   }

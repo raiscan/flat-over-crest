@@ -46,7 +46,9 @@ export class Shed {
       return true;
     } catch { return wiped; } // keep playing with the book in memory
   }
+  /** somebody only tries a car (`lend` in index.ts): the book stays as it is */ trying = false;
   private save(): void {
+    if (this.trying) return;
     try { const text = JSON.stringify(this.book); this.storage().setItem(KEY, text); this.known = text; } catch { /* For this visit only, then. */ }
   }
   reset(): void {

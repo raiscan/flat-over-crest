@@ -1,5 +1,5 @@
 /** What driving brings: coins for every run, a cup for every place, a car with every cup, and what the coins buy. Who has what is kept by src/game/purse.ts. */
-import { BIKES, CARS, CAR_SPEC, FIRST, HORN_KINDS, METAL_PAINT, OPEN, WRAPS, type CarId, type GarageBike, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
+import { BIKES, CARS, CAR_SPEC, FIRST, HORN_KINDS, HOUSE_CARS, METAL_PAINT, OPEN, WRAPS, isTruck, type CarId, type GarageBike, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
 import type { Medal } from '../ui/types.ts';
 import { CAR_PACE } from './carpace.ts';
 
@@ -44,9 +44,9 @@ export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` |
 const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
 /** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, poo: 10, shark: 10, rainbow: 10 };
-/** Won, never bought, and lent to nobody: the cars with the fans, and the prize for the RXWC. There are no stronger engines for them either */
-const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster';
-export const WON: ReadonlySet<string> = new Set<Thing>(CARS.filter(never).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
+/** Won, never bought, and lent to nobody: the cars with the fans, the prize for the RXWC, and the trucks. There are no stronger engines for them either */
+const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster' || isTruck(id);
+export const WON: ReadonlySet<string> = new Set<Thing>(HOUSE_CARS.filter(never).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
 /** Two of the three nobody speaks of: one for platinum once round the island in a car without fans, one for platinum on every road there is, in any car. The third is what the Rally World Cup gives */
 export const secrets = (stages: readonly { id: string }[], real: (stage: string) => { platinum?: number; fair?: boolean } | null): CarId[] => { const lap = real('island-1'); return [...(lap?.platinum && lap.fair !== false ? ['midge' as const] : []), ...(stages.every(s => real(s.id)?.platinum) ? ['peregrine' as const] : [])]; };
 /** what such a prize is called where it is handed out */
