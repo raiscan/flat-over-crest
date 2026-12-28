@@ -3,7 +3,7 @@ import { clamp, lerp, saturate } from '../shared/mathx.ts';
 import { isLegend } from '../shared/dust.ts';
 import { vehicleState } from './pose.ts';
 
-/** The huge van of The Big Nothing: half as long and half as wide as it is, metres; the radius of its wheels; kilograms. A stand-in made of simple shapes (src/gfx/outback/shapes.ts) until the real one is there: change these when it is */
+/** The huge van of The Big Nothing: half as long and half as wide as it is, metres; the radius of its wheels; kilograms. It is the Daft. In previews and in the race of two, where no other car has room, a stand-in made of simple shapes (src/gfx/outback/wrecks.ts) takes its place */
 export const VAN = { long: 3.75, wide: 1.6, wheel: 0.75, mass: 12000 };
 /** the same for whoever drives into it */ export const VAN_SHAPE = { end: VAN.long - VAN.wide, radius: VAN.wide };
 /** it begins so far behind; comes past so much quicker, and is never slower than this; so much air is left between the two of them (m, m/s) */

@@ -119,7 +119,7 @@ bun art/trucks/daft.ts --dressed                   # the Dafter
 
 They are the clay as it was meant, with cabs and backs of their own on the same axles, frame and wheels. `TWIN` in `src/shared/dressed.ts` says whose brother each is: figures (`src/sim/trucks.ts`) and engine (`src/audio/trucks.ts`) exist once for both, so they drive alike to the last digit. **A trick pushes nothing**, not even the Dafter; it is only for the eye and the ear (`src/sim/shed/trucks.ts`, `src/gfx/shed/trucks.ts`).
 
-Whoever owns a truck in the garage owns its brother in the shed (`owns` in `src/game/purse.ts`); a cheat opens the shed's one alone. The Dafter is also the van that comes past in the desert and lies there later (`LEGEND` in `src/shared/dust.ts`). The shed is drawn half as large again round a truck (`roomFor` in `src/shared/shed.ts`), for its beams hang at four metres.
+They stand in the shed like every other machine there, each with a small deed and a word of its own (docs/SHED.md), and have nothing to do with how one gets the serious ones. The shed is drawn half as large again round a truck (`roomFor` in `src/shared/shed.ts`), for its beams hang at four metres.
 
 ## The Daft in the game
 
@@ -135,7 +135,7 @@ bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shel
 
 ### As somebody who comes past, and as a wreck
 
-The simple truck in the desert can go: the real one is drawn like any other car on the road.
+In Dust Run it does both (`legend` in `src/shared/dust.ts`, `src/game/passer.ts`): it is drawn like any other car on the road.
 
 ```ts
 await world.rival({ id: 'daft', livery: { ...CAR_SPEC.daft.works, number: 17, wrap: 'none' }, metal: 0 });   // once, while the stage loads

@@ -295,7 +295,11 @@ export function deed(id: ShedCar, shed: NonNullable<UIHost['shed']>): string {
     case 'kettle': return 'Finish a road in the rain. Something has to fill it up.';
     case 'piggyback': return 'In an ordinary car, toot ten times in one run.';
     case 'sidekick': return `Jump ${JUMP} metres. Try Järvilinna.`;
-    case 'dafter': case 'marketday': case 'greatgrandad': case 'centopiedi': case 'soupkitchen': return 'Comes with the trucks of Dust Run.';
+    case 'dafter': return 'Drive faster than 180 km/h (112 mph).';
+    case 'marketday': return 'Drive across the grass for ten seconds.';
+    case 'greatgrandad': return 'Finish a road without going over 50 km/h (31 mph). He never does.';
+    case 'centopiedi': return 'Drive fifty metres backwards.';
+    case 'soupkitchen': return 'Finish a road at night. Supper is on the stove.';
   }
 }
 

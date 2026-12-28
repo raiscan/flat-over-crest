@@ -26,9 +26,10 @@ export const motorbike = (id: CarId): boolean => (MOTORBIKES as readonly CarId[]
 /** It has an engine and nobody keeps the score. */
 export const forFun = (id: CarId): boolean => inShed(id) && !motorbike(id);
 
-export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback' } as const;
+export const DEEDS = { tipped: 'royal', nap: 'potato', knocks: 'fishtank', splashes: 'puddle', finish: 'margherita', late: 'longweekend', breakfast: 'fullenglish', whirl: 'boilwash', rain: 'kettle', jump: 'sidekick', toots: 'piggyback', flat: 'dafter', field: 'marketday', slow: 'greatgrandad', backwards: 'centopiedi', supper: 'soupkitchen' } as const;
 export type Deed = keyof typeof DEEDS;
 export const JUMP = 10, KNOCKS = 30, SPLASHES = 5, TOOTS = 10;
+/** the trucks: so fast, never faster than that (m/s), so many seconds on the grass and metres backwards */ export const FLAT = 50, SLOW = 13.9, FIELD = 10, BACKWARDS = 50;
 export const stickers = (id: CarId) => !frameOf(id) && id !== 'piggyback';
 
 /** A word on the button and the name of the event sent by the machine. A pizza counts only when it gets there. */
