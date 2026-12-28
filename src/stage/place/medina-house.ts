@@ -7,8 +7,10 @@ export interface Quarter {
   /** how often a house is washed with lime up to the height of a hand, and whether blue; how often it has lime round its windows */ lime: number; framed: number; blue?: boolean; /** how often the ground floor is a shop, and what it sells */ shops: number; sells: readonly ('shop' | 'shop_pots' | 'shop_cloth')[]; /** how often relief runs round the top */ bands: number; /** how much hangs, stands and grows about, 0..1 */ life: number; /** 0..1: how often plants hang over a wall */ green: number;
 }
 export type Edge = 'plain' | 'step' | 'round' | 'horns';
-/** somebody who looks out: a place to stand, looking along yaw */
-export interface Watcher { x: number; n: number; y: number; yaw: number }
+/** somebody who looks out: a place to stand, looking along yaw; `many`: how many of them, at most */
+export interface Watcher { x: number; n: number; y: number; yaw: number; many?: number }
+/** a door, a shop or a gate: before it nothing may stand */
+export interface Door { x: number; n: number; yaw: number; what: Opening; foot: number }
 export interface Plan { /** the line of the house along the street, from left to right for whoever stands before it */ front: readonly Point[]; deep: number; floors?: number; /** what it has to have */ must?: readonly ('shop' | 'gate' | 'carved' | 'bay' | 'tower' | 'stairs' | 'setback' | 'balcony' | 'awning' | 'twin' | 'blank')[]; edge?: Edge; earth?: Earth; paint?: Paint; /** how much room there is before it: nothing may stand out farther than that, metres */ room: number; /** the line of its back, if neighbours have to meet it: as many points as the front */ rear?: readonly Point[]; watch?: Watcher[] }
 
 const long = (a: Point, b: Point) => Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2);
@@ -23,6 +25,7 @@ export function part(line: readonly Point[], from: number, to: number): Point[] 
 export const metres = (line: readonly Point[]): number => line.reduce((a, p, i) => a + (i ? long(line[i - 1]!, p) : 0), 0);
 
 export class Builder {
+  readonly doors: Door[] = [];
   constructor(readonly t: Town, readonly rng: Rng) {}
 
   /** one body with everything in and on its front. `floors`: where each begins, above its foot */
@@ -32,6 +35,7 @@ export class Builder {
     look.floors.forEach(({ base, want }, f) => { for (const what of want) { const [w, h] = OPENINGS[what]; for (let go = 0; go < 14; go++) { const side = rng.int(0, sides.length - 1), { from, l } = sides[side]!, margin = w / 2 + 0.42; if (l < 2 * margin) continue; const at = rng.range(margin, l - margin), u = from + at; if (!free(u, w / 2 + 0.22, f)) continue;
       const up = /^(door|gate|shop)/.test(what) ? base : base + (f ? rng.range(0.72, 0.95) : rng.range(1.35, 1.75)) + (what === 'vent' ? 0.3 : what === 'win_small' ? 0.35 : 0); if (up + h > o.high - (o.rim ?? 0.75) - 0.12 || (look.beams ?? []).some(v => v > up - 0.1 && v < up + h + 0.12)) break; taken.push([u - w / 2 - 0.22, u + w / 2 + 0.22, f]); holes.push({ side, at, up, what, paint: look.paint }); break; } } });
     const body: Body = { ...o, corners: [...front, ...rear.reverse()], holes, joined: o.joined ?? true }, low = t.body(body), at = (u: number, up: number, out = 0) => { const v = Math.max(0, Math.min(L - 1e-3, u)); let i = 0; while (i < sides.length - 1 && v > sides[i]!.from + sides[i]!.l) i++; return t.on(body, low, i, v - sides[i]!.from, up, out); };
+    for (const h of holes) if (/^(door|gate|shop)/.test(h.what) && h.up < 1) { const a = t.on(body, low, h.side, h.at, 0.5); this.doors.push({ ...a, what: h.what, foot: low }); }
     const top = low + o.high, earth = o.earth; // the edge of the roof
     if (look.edge === 'step' || look.edge === 'round') { const every = look.edge === 'step' ? 1.45 : 1.02, m = Math.max(2, Math.round(L / every)); for (let i = 0; i < m; i++) { const p = at(0.52 + (i + 0.5) / m * (L - 1.04), o.high, -0.17); t.piece('merlon_' + look.edge, p.x, p.n, top - 0.04, p.yaw, { earth, wide: Math.min(1.1, (L - 1.04) / m / (look.edge === 'step' ? 1.12 : 0.98)), high: rng.range(0.92, 1.08) }); } }
     if (look.edge === 'horns') for (const u of [0.38, L - 0.38]) { const p = at(u, o.high, -0.2); t.piece('horn', p.x, p.n, top - 0.05, p.yaw + rng.range(-0.5, 0.5), { earth, size: rng.range(0.85, 1.15) }); }
@@ -43,7 +47,7 @@ export class Builder {
   /** a whole house */
   house(p: Plan, q: Quarter): void {
     const { t, rng } = this, must = new Set(p.must ?? []), L = metres(p.front), earth = p.earth ?? rng.pick(q.earths), paint = p.paint ?? rng.pick(q.paints), cloth = rng.pick(q.cloths), floors = p.floors ?? rng.pick(q.floors), edge = p.edge ?? rng.pick(q.edges), hand = rng.chance(0.4) ? 1 as const : 0 as const, seed = () => rng.next(), framed = rng.chance(q.framed);
-    const f1 = rng.range(3.1, 3.55), f2 = rng.range(2.95, 3.2), lime = rng.chance(q.lime) ? rng.range(0.7, 1.7) : 0, room = p.room;
+    const f1 = rng.range(3.1, 3.55), f2 = rng.range(2.95, 3.2), lime = rng.chance(q.lime) ? q.blue ? rng.range(2.3, 4.4) : rng.range(0.7, 1.7) : 0, room = p.room;
     // a yard: only a wall, with a gate in it and green behind it
     if (must.has('gate')) {
       const high = rng.range(4.7, 5.4), w = this.wall(p.front, 0.6, { high, earth, seed: seed(), rim: 0, lean: 0.03, hand, lime, framed, blue: q.blue }, q, { paint, edge: edge === 'horns' ? 'step' : edge, room, floors: [{ base: 0, want: L > 7 ? ['gate_big', 'win_small'] : ['gate_big'] }] });
@@ -74,6 +78,17 @@ export class Builder {
   clutter(b: { at(u: number, up: number, out?: number): { x: number; n: number; yaw: number }; free(u: number, half: number, floor: number): boolean }, u: number, room: number, q: Quarter): void {
     const { t, rng } = this; if (room < 0.8 || !b.free(u, 0.55, 0)) return; const [what, out, half] = rng.pick([['jar', 0.62, 0.45], ['jars', 0.72, 0.9], ['plant', 0.45, 0.35], ['plant', 0.45, 0.35], ['baskets', 0.7, 0.85], ['sacks', 0.68, 0.9], ['pots', 0.62, 0.8], ['bicycle', 0.36, 1], ['crate', 0.6, 0.5], ['rug_pile', 0.85, 1.2], ['cat_sits', 0.4, 0.3], ['cat_lies', 0.35, 0.3]] as const); if (room < out + (out > 0.5 ? 1.5 : 0.8) || !b.free(u, half, 0)) return;
     const a = b.at(u, 0, out); t.piece(what, a.x, a.n, null, a.yaw + (what === 'bicycle' ? 0 : rng.range(-0.35, 0.35)), { paint: rng.pick(q.cloths) }); if (out > 0.5) t.solid(a.x, a.n, 0.36, 0.7);
+  }
+  /** A tower of several bodies, one on the other, each a little narrower: how wide the lowest is, and how high they are, from below. What looks out of it: windows on all four sides, rows of beams, relief under every edge */
+  tower(x: number, n: number, yaw: number, wide: number, tiers: readonly number[], o: { earth: Earth; paint: Paint; edge: Edge; framed?: boolean; beams?: boolean; foot?: number; step?: number; solid?: boolean; windows?: readonly Opening[]; bands?: readonly number[] }): number {
+    const { t, rng } = this; let foot = o.foot, w = wide, top = 0; tiers.forEach((high, i) => {
+      const c = (a: number, b: number): Point => { const [X, N] = t.turned(x, n, yaw, a * w / 2, b * w / 2); return [X, N]; }, corners = [c(1, 1), c(-1, 1), c(-1, -1), c(1, -1)], last = i === tiers.length - 1, slope = 0.045, holes: Hole[] = []; const wins = o.windows ?? ['win_small', 'win_grille'];
+      for (let side = 0; side < 4; side++) for (let v = i ? 1.1 : 3; v < high - 2.4; v += 3.3) { const what = wins[(i + (v > 4 ? 1 : 0)) % wins.length]!, two = w > 7 && what !== 'win_twin'; for (const u of two ? [0.3, 0.7] : [0.5]) holes.push({ side, at: w * u, up: v, what, paint: o.paint }); }
+      const body: Body = { corners, high, foot, earth: o.earth, seed: rng.next(), lean: slope, swell: i ? 0.03 : 0.25, rim: 0.7, framed: o.framed, joined: false, solid: o.solid ?? i === 0, holes, band: o.bands ? [o.bands[i % o.bands.length]!, high - 0.3] : undefined }, low = t.body(body); top = low + high;
+      for (let side = 0; side < 4; side++) { const m = Math.max(2, Math.round(w / 1.35)); if (o.edge !== 'plain' && o.edge !== 'horns') for (let q = 0; q < m; q++) { const p = t.on(body, low, side, w * (q + 0.5) / m, high, -0.17); if (last || q === 0 || q === m - 1) t.piece('merlon_' + o.edge, p.x, p.n, top - 0.04, p.yaw, { earth: o.earth, wide: Math.min(1.15, w / m / 1.08) }); } else { const p = t.on(body, low, side, 0.35, high, -0.25); t.piece('horn', p.x, p.n, top - 0.05, p.yaw, { earth: o.earth, size: 1.15 }); }
+        if (o.beams) for (const v of i || high > 7 ? [high - 1.35] : []) for (let q = 0, b = Math.max(1, Math.round(w / 3.3)); q < b; q++) { const p = t.on(body, low, side, w * (q + 0.5) / b, v); t.piece('beams', p.x, p.n, low + v, p.yaw, { wide: w / b / 3.4 }); } }
+      foot = top - 0.75; w -= 2 * slope * high + (o.step ?? 1.0);
+    }); return top;
   }
   /** a pillar of mud that leans against a wall */
   buttress(at: { x: number; n: number; yaw: number }, foot: number, high: number, earth: Earth, seed: number): void {

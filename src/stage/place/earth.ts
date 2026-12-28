@@ -36,13 +36,15 @@ export interface Body {
 /** where the wall is at some height: it leans in, and its foot swells */
 export const lean = (v: number, slope: number, swell: number): number => slope * v + (v > 0 ? swell * v / (v + 0.35) : 0);
 
+/** the town is handed on, and drawn, in squares so many metres wide */
+export const SQUARE_SIDE = 56;
 /** numbers of a piece of the kit: x, y, z (from the place of the prop), yaw, size across, up and along, paint, earth (+ 8 with lime round it) */
 export const SET = 9;
 
 export class Town {
   private chunks = new Map<string, number[]>(); private sets = new Map<string, number[]>();
   constructor(readonly k: Kit) {}
-  private chunk(x: number, n: number): number[] { const key = `${Math.floor(x / 44)},${Math.floor(n / 44)}`; let list = this.chunks.get(key); if (!list) this.chunks.set(key, list = []); return list; }
+  private chunk(x: number, n: number): number[] { const key = `${Math.floor(x / SQUARE_SIDE)},${Math.floor(n / SQUARE_SIDE)}`; let list = this.chunks.get(key); if (!list) this.chunks.set(key, list = []); return list; }
   height(x: number, n: number): number { return this.k.ground.height(x, -n); }
 
   /** one body; what comes back is the height of its foot */

@@ -201,7 +201,10 @@ def lamp(t, x, y, z, q, s=1.):
     """A lantern of pierced brass with a flame in it; y is where it hangs from"""
     n = (8, 6, 4)[q]
     t.lathe([(.012 * s, y), (.03 * s, y - .03 * s), (.03 * s, y - .05 * s), (.115 * s, y - .14 * s)], METAL, BRASS, x=x, z=z, sides=n, flat=True)
-    t.lathe([(.040 * s, y - .44 * s), (.095 * s, y - .38 * s), (.100 * s, y - .15 * s)], METAL + GLOW, (1., .78, .46), x=x, z=z, sides=n, flat=True)
+    t.lathe([(.040 * s, y - .44 * s), (.095 * s, y - .38 * s), (.100 * s, y - .15 * s)], METAL + GLOW, (1., .60, .25), x=x, z=z, sides=n, flat=True)
+    if q < 2:  # pierced brass: the light comes out between two bands and a net
+        for y0, y1, r0, r1 in ((.33, .27, .100, .1025), (.21, .17, .1035, .1045)):
+            t.lathe([(r0 * s, y - y0 * s), (r1 * s, y - y1 * s)], LATTICE, (1., .72, .36), x=x, z=z, sides=n, flat=True, size=.12 * s)
     if q == 0:
         for i in range(n):
             a = tau * i / n
@@ -355,7 +358,7 @@ def booth(q, sells):
         leaf(t, 1.36, 2.08, 1.62, -.09, PAINT, y=.62, q=q, thick=.04, turn=-.22)
         leaf(t, -2.08, -1.36, 1.62, -.09, PAINT, y=.62, q=q, thick=.04, turn=.22, hinge=1)
     elif sells == 'pots':
-        dyes = [W, (.32, .60, 1.), (1., .85, .62), (.45, .95, .60), (.9, .7, .6)]
+        dyes = [W, (.30, .42, .72), (1., .86, .62), (.40, .58, .38), (.90, .66, .58)]
         for i, (y, z0, z1) in enumerate(((.30, -.62, -.12), (.62, -.12, .45), (.95, .45, .95))):
             t.block(-1.22, 1.22, -.3, y, z0, z1, MUD, W, skip='bC')
             for k in range(6 - i % 2):
@@ -592,7 +595,7 @@ def beams(q):
     for i in range(7):
         x, y, long, thick = -1.38 + i * .46 + r.uniform(-.05, .05), r.uniform(-.03, .03), r.uniform(.42, .72), r.uniform(.062, .082)
         if q == 2:
-            t.block(x - thick, x + thick, y - thick, y + thick, -long, 0, WOOD, HALF, along='z', skip='C')
+            t.block(x - thick, x + thick, y - thick, y + thick, -long, 0, WOOD, HALF, along='z', skip='CB')
         else:
             t.log((x, y, .1), (x + r.uniform(-.03, .03), y - .03, -long), thick, thick * .88, WOOD, W, sides=(9, 5)[q])
     return t
@@ -615,6 +618,10 @@ def spout(q):
 @thing(floor=False)
 def merlon_step(q):
     t = Thing()
+    if q == 2:
+        for w, y0, y1 in ((.46, -.1, .34), (.24, .34, .80)):
+            t.block(-w * 1.04, w * 1.04, y0, y1, -.17, .17, MUD, W, skip='b')
+        return t
     for w, y0, y1 in ((.46, -.1, .30), (.31, .30, .56), (.16, .56, .80)):
         c = .035 if q == 0 else 0
         t.lathe([(w, y0), (w - .01, y1 - c), (w - c - .01, y1)] if q == 0 else [(w, y0), (w - .01, y1)], MUD, W, square=True)
@@ -990,14 +997,14 @@ def stall(q):
 def stall_pots(q):
     """2.6 wide: pots on three steps, and more of them on the ground"""
     t = Thing()
-    dyes = [W, (.32, .60, 1.35), (1.25, 1.0, .70), (.45, 1.05, .60), (1.1, .8, .7)]
+    dyes = [W, (.30, .42, .72), (1., .86, .62), (.40, .58, .38), (.90, .66, .58), (.72, .62, .52)]
     for i, (y, z) in enumerate(((.30, -.30), (.66, .05), (1.02, .40))):
         t.block(-1.3, 1.3, y - .05, y, z - .18, z + .18, WOOD, W, along='x')
         for x in (-1.22, 1.16):
             t.block(x, x + .06, 0, y - .05, z - .16, z + .16, WOOD, HALF, along='y', skip='bB')
         for k in range(7):
             x = -1.08 + k * .36
-            pot(t, x, z, .24 + .05 * ((k * 3 + i) % 3), .115 + .02 * ((k + i) % 2), max(q, 1), dyes[(k * 2 + i * 3) % 5], y)
+            pot(t, x, z, .24 + .05 * ((k * 3 + i) % 3), .115 + .02 * ((k + i) % 2), max(q, 1), dyes[(k * 2 + i * 3) % 6], y)
     for k in range(4):
         pot(t, -.9 + k * .6, -.80 + .06 * (k % 2), .42 + .1 * (k % 2), .20, q, dyes[(k + 1) % 5])
     return t
@@ -1222,7 +1229,7 @@ def donkey(q):
 
 def cat(q, lies):
     t = Thing()
-    fur, light = (1.05, .62, .30), (1.4, 1.25, 1.05)
+    fur, light = (.62, .36, .19), (.90, .80, .66)
     s, r = (12, 7, 4)[q], (8, 5, 3)[q]
     if lies:
         t.blob(0, .085, 0, .105, .085, .20, CLOTH, fur, sides=s, rows=r)
@@ -1532,12 +1539,14 @@ def slats(q):
     for z in (-1.6, 0, 1.6):
         t.log((.5, 0, z), (-.5, 0, z), .06, .06, WOOD, HALF, sides=(6, 4, 3)[q])
     r = Random(6)
-    n = (34, 24, 12)[q]
+    n = (78, 46, 22)[q]
     for i in range(n):
-        if r.random() < .14:
+        if r.random() < .10:
             continue
-        x, w = -.49 + .98 * i / (n - 1), .0036 * 34 / n
-        t.block(x - w, x + w, .06, .085, -2.05 + r.uniform(-.15, .15), 2.05 + r.uniform(-.15, .15), BASKET, (.8, .72, .6), along='z')
+        x, w, g = -.495 + .99 * i / (n - 1), .0040 * 78 / n, r.uniform(.55, .95)
+        t.block(x - w, x + w, .06, .08, -2.05 + r.uniform(-.2, .2), 2.05 + r.uniform(-.2, .2), BASKET, (g, g * .92, g * .8), along='z', skip='' if q == 0 else 'cC')
+    for x0, x1, z0, z1 in ((-.42, -.24, -1.9, .3), (.10, .23, -.6, 1.9)):
+        t.block(x0, x1, .09, .11, z0, z1, BASKET, (.8, .74, .62), skip='aAcC')
     return t
 
 
