@@ -20,7 +20,8 @@ What must not happen:
 - The event itself lives on the page with the cups.
 - The long journey, about 41 km, kept after every stage.
 - **Arriving opens nothing.** Whoever arrives gets a sticker for the machine: "Dust Run '27", a shield with the outline of their class flying up a dune.
-- **A medal of any colour on each of the eight stages, all with bikes or all with cars, opens the class of trucks** (four ordinary ones). Nobody can enter with a truck before.
+- **A medal of any colour on each of the eight stages, all with bikes or all with cars, opens the class of trucks and brings the first of them, the Grandad.** Nobody can enter with a truck before, and nobody sees one.
+- **From then on the other three stand in the garage with a padlock and a price**, by what they can do: Leek 20 coins, Millepiedi 30, Kitchen Sink 35. Whoever had them before that rule keeps them.
 - **Gold on each of the eight with a truck brings the Daft.**
 - **Gold on each of the eight with a bike brings the Honcho Toaster.** That is a secret: the game does not tell anybody beforehand.
 - Bikes earn medals like cars.
@@ -93,7 +94,7 @@ What has to change for it, outside the new places: `wide` in `RoadData`; `rescue
 | Damage | every stage starts fresh | carries over; camp after every stage, minutes as in the service park, late minutes cost seconds |
 | Once more? | *(proposed)* as often as one likes before going on; the better time stays | never: the road is driven once, as in every rally there |
 | Break | kept after every stage, goes on any day | the same |
-| Prize | the trophy of the class and the sticker; the roads with the first trophy; trucks, the Daft and the Toaster by the medals on all eight stages; some coins | the place in the table, money |
+| Prize | the trophy of the class and the sticker; the roads with the first trophy; the Grandad, the Daft and the Toaster by the medals on all eight stages; some coins | the place in the table, money |
 
 - **Kept** in a place of its own (`foc.v1.dust`): the journey under way, the best trophy of each class. The rules beside those of the RWC, not in them: there a road must be gold before the next one comes, here it goes on whatever the place.
 - **Afterwards** the eight roads stand in the list of the rallies, each with medal times of its own. The cups and the RWC do not look at them, so nobody's season grows while they are in it.
@@ -130,7 +131,7 @@ Each ends with something to drive. If a step does not reach its mark, we stop an
 4. **Scenery**, stage by stage, the ship and the city last. *Mark: every end is recognised in the next beginning, and it weighs what it may.*
    *Built:* `src/stage/place/decor.ts` and `links.ts`, plain pieces that the shader paints. It weighs nothing but code.
 5. **The career**: fee, camp, damage. *Mark: a careful driver in a plain car arrives, a wild one arrives late.*
-6. **Bikes and trucks**, when they are there.
+6. **Bikes and trucks.** *Built.* Which truck comes with the class and what the others cost: `FIRST_TRUCK` and `TRUCK_PRICE` in `src/shared/prizes.ts`.
 
 ## What could go wrong
 

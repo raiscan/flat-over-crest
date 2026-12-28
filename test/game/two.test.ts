@@ -1,7 +1,7 @@
 /** Two players, seen from one of the two computers: the whole game with its real pages and a real line to the table. Only the picture, the sound and the making of a road are stand-ins. */
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { close, El, open, page, put } from '../ui/page.ts';
-import { BIKES, CARS, CAR_SPEC, SHED, type CarId, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
+import { BIKES, CARS, CAR_SPEC, SHED, TRUCKS, type CarId, type RivalFrame, type SceneFrame, type Settings, type StageSpec } from '../../src/contracts.ts';
 import { PRICE, WON, sold } from '../../src/shared/prizes.ts';
 import * as audio from '../../src/audio/index.ts';
 import * as gfx from '../../src/gfx/index.ts';
@@ -12,6 +12,7 @@ import { makePreview } from '../../src/game/rules.ts';
 import { Stages, type LoadedStage } from '../../src/game/stages.ts';
 import * as files from '../../src/shared/files.ts';
 import { mateOf } from '../../src/shared/onesies.ts';
+import type { Purse } from '../../src/game/purse.ts';
 import { STAGES } from '../../src/stage/index.ts';
 import * as ui from '../../src/ui/index.ts';
 import type { GameUI, UIHost } from '../../src/ui/types.ts';
@@ -198,4 +199,16 @@ test('every car is there to choose at the table, whatever has been won, and nobo
   other.out(); key('start'); press('Leave the stage'); expect(game.state.screen).toBe('two'); expect(car()).toBe('lama');
   press('Back'); expect(game.state.screen).toBe('race'); expect(car()).toBe('tarn'); ui.go('garage'); expect(root.querySelectorAll('.foc-mark').length).toBeGreaterThan(0); const mine = new Set<string>(); for (let i = 0; i < 60 && !mine.has(car()); i++) { mine.add(car()); expect(forSale()).toBe(sold(car() as CarId)); key('right'); } /* at home again: what can be bought has its price, and what comes with a cup is a surprise */ expect([...mine]).toEqual([...mine].filter(id => sold(id as CarId) || !PRICE.has(`car:${id}`))); expect(mine.has('teatime')).toBe(true); expect(mine.has('lama')).toBe(false); for (let i = 0; i < 40 && car() !== 'teatime'; i++) key('right'); expect(forSale()).toBe(true); key('back'); expect(car()).toBe('tarn'); game.settings({ car: 'tarn' });
   ui.go('two'); expect(car()).toBe('lama'); press('Car'); for (let i = 0; i < 60 && car() !== 'pip'; i++) key('right'); expect(car()).toBe('pip'); key('back'); press('Back'); expect(car()).toBe('tarn');
+}, 20_000);
+
+test('the trucks in the garage: unseen, then Grandad and three with padlock and price, bought there; at the table only one\u2019s own', async () => {
+  await meet(); const ui = pages.at(-1)!, { purse } = hosts.at(-1)!, own = purse as Purse, car = () => game.settings({}).car, seen = () => { const row = new Set<string>(); for (let i = 0; i < 90 && !row.has(car()); i++) { row.add(car()); key('right'); } return [...row].filter(id => (TRUCKS as readonly string[]).includes(id)); };
+  const row = (name: string) => root.querySelectorAll('.is-in .foc-row').find(e => e.style.display !== 'none' && e.textContent.startsWith(name)); own.earn(60); const had = own.coins;
+  ui.go('two'); press('Car'); expect(seen()).toEqual([]); key('back'); press('Back'); ui.go('garage'); expect(seen()).toEqual([]);
+  own.give('grandad'); own.unwrapped('grandad'); ui.go('menu'); ui.go('garage'); expect(seen()).toEqual(['grandad', 'leek', 'millepiedi', 'kitchensink']);
+  for (let i = 0; i < 90 && car() !== 'leek'; i++) key('right'); expect(row('Buy this car')!.textContent).toContain('20 coins'); expect(row('Set up the car')).toBeUndefined(); row('Buy this car')!.click(); expect(own.owns('car:leek')).toBe(true); expect(own.coins).toBe(had - 20); expect(row('Buy this car')).toBeUndefined();
+  key('right'); expect(car()).toBe('millepiedi'); key('back'); expect(car()).toBe('leek'); // whoever does not buy leaves with the last one of their own
+  ui.go('shop'); expect(root.querySelectorAll('.is-in .foc-kit')[0]!.querySelectorAll('.foc-tile').filter(t => t.style.display !== 'none').length).toBe(1); expect(text()).not.toContain('undefined'); // nobody sells an engine for it
+  for (const page of ['rwc', 'rxwc'] as const) { ui.go(page); expect(car()).not.toBe('leek'); ui.go('menu'); expect(car()).toBe('leek'); } // it waits outside
+  game.settings({ car: 'tarn' }); ui.go('two'); press('Car'); expect(seen()).toEqual(['grandad', 'leek']); key('back'); press('Back');
 }, 20_000);

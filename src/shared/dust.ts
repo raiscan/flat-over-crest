@@ -21,7 +21,7 @@ export const journey = (every: readonly StageSpec[]): StageSpec[] => DUST.flatMa
 /** Gold on all eight with a truck brings this one; with a bike it is a secret, and nothing on any page may say so. As long as one of them is not built yet nobody gets it, and whoever has earned it gets it later */
 export const PRIZES: Record<DustClass, string | null> = { car: null, bike: 'toaster', truck: 'daft' };
 export const prizeOf = (c: DustClass): CarId | null => { const id = PRIZES[c]; return id && (ALL_CARS as readonly string[]).includes(id) && !CAR_SPEC[id as CarId].soon ? id as CarId : null; };
-/** the trucks one gets with the key to their class: all but the prize. Without any of them there is no class */
+/** the trucks that make the class, for the others to drive as well: all but the prize. One of them comes with it, the rest can be bought (src/shared/prizes.ts) */
 export const ordinary = (): CarId[] => (TRUCKS as readonly CarId[]).filter(id => id !== PRIZES.truck && !CAR_SPEC[id].soon);
 
 /** The huge van that comes past in The Big Nothing and lies on its side before The Storm: the prize itself, which one can win later. Whoever drives it meets neither the van nor the wreck */

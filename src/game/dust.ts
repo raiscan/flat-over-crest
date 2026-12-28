@@ -2,7 +2,7 @@
 import { ALL_CARS, DUST, type CarId, type StageSpec } from '../contracts.ts';
 import { CLASSES, TROPHY_PAY, all, classOf, dustTimes, goes, journey, letUp, mishap, ordinary, OTHERS, placeOf, prizeOf, standings, type DustClass, type DustResults, type DustRow } from '../shared/dust.ts';
 import { cupFor } from '../shared/career.ts';
-import { gradeOf, type Grade } from '../shared/prizes.ts';
+import { FIRST_TRUCK, gradeOf, type Grade } from '../shared/prizes.ts';
 import type { Purse } from './purse.ts';
 import { awardMedal } from './rules.ts';
 
@@ -76,7 +76,7 @@ export class DustRun {
   /** hands out what the medals have earned, once; also later, if it was still being built */
   prize(): void {
     const got = (id: CarId | null) => { if (id && !this.purse.has(`car:${id}`)) this.purse.give(id); };
-    if (this.trucksEarned) for (const id of ordinary()) got(id); for (const c of CLASSES) if (all(this.marks[c], 3)) got(prizeOf(c));
+    if (this.trucksEarned) got(FIRST_TRUCK); /* the others can be bought from now on */ for (const c of CLASSES) if (all(this.marks[c], 3)) got(prizeOf(c));
   }
 
   reset(): void { this.on = null; this.marks = each(() => new Array<Grade>(N).fill(0)); this.best = each(() => 0); this.arrived = each(() => 0); this.ease = each(() => 0); this.count++; this.save(); }
