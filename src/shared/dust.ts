@@ -3,7 +3,7 @@
  * how far somebody has come is kept by src/game/dust.ts, the page is src/ui/dust.ts.
  */
 import { ALL_CARS, CAR_SPEC, DUST, TRUCKS, isTruck, type CarId, type Livery, type StageData, type StageSpec } from '../contracts.ts';
-import { DUST_MEDALS, DUST_PACE } from './dustpace.ts';
+import { DUST_LINE, DUST_MEDALS, DUST_PACE } from './dustpace.ts';
 import { foeOf, type Foe } from './foes.ts';
 import type { Grade } from './prizes.ts';
 import { hash01 } from './rng.ts';
@@ -37,11 +37,11 @@ export function withoutWreck(stage: StageData): StageData {
 
 // ------------------------------------------------------------------------------------------------ medals
 
-/** seconds for gold, silver and bronze with this machine; one that has not been measured gets a little more time than the slowest of its class */
-export function dustTimes(stage: string, id: CarId, real: boolean): { gold: number; silver: number; bronze: number } | null {
+/** Seconds for gold, silver and bronze with this machine, and `pace`: what the computer makes of it on the track, by which the others drive. One that has not been measured gets a little more time than the slowest of its class */
+export function dustTimes(stage: string, id: CarId, real: boolean): { gold: number; silver: number; bronze: number; pace: number } | null {
   const track = DUST_MEDALS[stage], at = Object.keys(DUST_MEDALS).indexOf(stage); if (!track) return null;
-  const set = DUST_PACE[real ? 'on' : 'off'], own = set[id]?.[at] ?? Math.max(0, ...(Object.keys(set) as CarId[]).filter(q => classOf(q) === classOf(id)).map(q => set[q]![at]!)) + 60, k = 1 + own / 1000;
-  return { gold: track[0] * k, silver: track[1] * k, bronze: track[2] * k };
+  const longer = (all: typeof DUST_PACE) => { const set = all[real ? 'on' : 'off']; return 1 + (set[id]?.[at] ?? Math.max(0, ...(Object.keys(set) as CarId[]).filter(q => classOf(q) === classOf(id)).map(q => set[q]![at]!)) + 60) / 1000; }, k = longer(DUST_PACE);
+  return { gold: track[0] * longer(DUST_LINE), silver: track[1] * k, bronze: track[2] * k, pace: track[3] * k };
 }
 /** the best medals of one class, stage by stage */
 export type Marks = readonly Grade[];
@@ -65,10 +65,15 @@ export interface Mishap { who: number; what: string; cost: number }
 export function mishap(no: number, stage: number): Mishap | null {
   const luck = hash01(no * 53 + stage, 771); if (luck > 0.62) return null; const who = Math.floor(hash01(no * 53 + stage, 90) * 7), list = MISHAPS[stage]!; return { who, what: list[Math.floor(hash01(no * 53 + stage, 17) * list.length)]!, cost: Math.round(20 + 50 * hash01(no * 53 + stage, 5)) };
 }
-/** how much slower than gold each of them drives, and how much they let up each time somebody has been all the way without a trophy */
-const BEHIND = [0.04, 0.09, 0.15, 0.22, 0.30, 0.40, 0.52], RELAX = 0.07;
-export function otherTime(no: number, ease: number, who: number, stage: number, gold: number): number {
-  const luck = hash01(no * 31 + who, stage * 7 + 3) - 0.5, bad = mishap(no, stage); return gold * (1 + BEHIND[who]! + RELAX * ease + 0.06 * luck) + (bad?.who === who ? bad.cost : 0);
+/** What a time is measured against: gold, and the pace of the computer on the track */
+export interface Mark { gold: number; pace: number }
+/**
+ * How the seven drive: the first a little slower than gold, so that a good drive wins, but not by minutes; the third as somebody who has all the help there is and keeps to the track, so that this is enough for the box; the rest behind.
+ * `share`: from gold to the computer's pace; `more`: and so much slower than that. RELAX: how much they let up each time somebody has been all the way without a trophy
+ */
+const DRIVES: readonly (readonly [share: number, more: number])[] = [[0, 0.04], [0.6, 0.03], [1, 0.10], [1, 0.17], [1, 0.26], [1, 0.37], [1, 0.50]], RELAX = 0.07;
+export function otherTime(no: number, ease: number, who: number, stage: number, { gold, pace }: Mark): number {
+  const luck = hash01(no * 31 + who, stage * 7 + 3) - 0.5, bad = mishap(no, stage), [share, more] = DRIVES[who]!; return (gold + (pace - gold) * share) * (1 + more + RELAX * ease + 0.06 * luck) + (bad?.who === who ? bad.cost : 0);
 }
 /** On these stages one meets one of them, from any class: they have started a little earlier, and drive the same road. Not where it is too narrow for two, and not on the salt, where somebody else comes past */
 const MEET: Readonly<Record<number, number>> = { 1: 120, 3: 190, 4: 220, 6: 90 };
@@ -79,15 +84,15 @@ export function companion(no: number, stage: number): Foe | null {
   const list = c === 'bike' ? BIKES.filter(goes) : trucks, colours = COLOURS[(who + (c === 'bike' ? 0 : 3)) % 7]!; return { name, car: list[who % list.length]!, livery: { primary: colours[0], secondary: colours[1], accent: colours[2], number: 11 + who * 13 + (c === 'bike' ? 100 : 200), wrap: 'none' }, metal: 0, horn: 'own', cheek: 0.3 + 0.1 * (who % 4), ahead };
 }
 export interface DustRow { name: string; /** number among the others; -1: you */ who: number; time: number }
-/** Who is where after these stages, quickest first. Everybody drives a machine like yours: `gold` is its time for gold, stage by stage */
-export function standings(c: DustClass, no: number, ease: number, times: readonly number[], gold: readonly number[]): DustRow[] {
-  const rows: DustRow[] = OTHERS[c].map((name, who) => ({ name, who, time: times.reduce((sum, _, i) => sum + otherTime(no, ease, who, i, gold[i]!), 0) })); rows.push({ name: 'YOU', who: -1, time: times.reduce((a, b) => a + b, 0) });
+/** Who is where after these stages, quickest first. Everybody drives a machine like yours: `marks` are its times for gold and the computer's, stage by stage */
+export function standings(c: DustClass, no: number, ease: number, times: readonly number[], marks: readonly Mark[]): DustRow[] {
+  const rows: DustRow[] = OTHERS[c].map((name, who) => ({ name, who, time: times.reduce((sum, _, i) => sum + otherTime(no, ease, who, i, marks[i]!), 0) })); rows.push({ name: 'YOU', who: -1, time: times.reduce((a, b) => a + b, 0) });
   return rows.sort((a, b) => a.time - b.time || a.who - b.who);
 }
 export const placeOf = (rows: readonly DustRow[]): number => 1 + rows.findIndex(r => r.who < 0);
 /** how far the others let up for the next journey: enough for the same drive to come two places further up, so that nobody is ever stuck */
-export function letUp(c: DustClass, no: number, ease: number, times: readonly number[], gold: readonly number[]): number {
-  const place = placeOf(standings(c, no, ease, times, gold)); if (place <= 3) return ease; const goal = Math.max(3, place - 2); let next = ease + 1; while (next < 400 && placeOf(standings(c, no, next, times, gold)) > goal) next += 0.5; return next;
+export function letUp(c: DustClass, no: number, ease: number, times: readonly number[], marks: readonly Mark[]): number {
+  const place = placeOf(standings(c, no, ease, times, marks)); if (place <= 3) return ease; const goal = Math.max(3, place - 2); let next = ease + 1; while (next < 400 && placeOf(standings(c, no, next, times, marks)) > goal) next += 0.5; return next;
 }
 
 /** coins for the first trophy of each colour in a class, on top of what a medal is worth */

@@ -2,16 +2,17 @@
  * The quickest sensible way over open country. The computer keeps to the track, and people do not: they cut across, over a dune or beside it, round the stones and the soft sand. So gold on the stages of Dust Run
  * (tools/dust.ts) is measured on a line that is looked for here: it begins as the track, is pushed about piece by piece, and whatever costs less time is kept.
  */
-import type { CarId, Fit, GroundHit, Ground, RoadData, StageData } from '../src/contracts.ts';
+import type { CarId, GroundHit, Ground, RoadData, StageData } from '../src/contracts.ts';
 import { Surface } from '../src/contracts.ts';
 import { createBot, createVehicle } from '../src/sim/index.ts';
 import { TEAM, surfaces, tuningFor, type Tuning } from '../src/sim/tuning.ts';
+import { LEVELS } from '../src/shared/help.ts';
 
-/** how fast one is at most, m/s; how much of the ground's grip goes into a bend, m/s²; */
-const FAST = 49, HOLD = 7.4;
+/** how much of the ground's grip goes into a bend, m/s² */
+const HOLD = 7.4;
 
 /** `cut`: so many metres beyond the edge of a road somebody goes who cuts a corner */
-export function quickLine(stage: StageData, ground: Ground, cut = -0.5): RoadData {
+export function quickLine(stage: StageData, ground: Ground, cut = -0.5, /** how much humps and edges count */ humps = 1, /** how fast the car is at most, m/s */ FAST = 50): RoadData {
   const { road } = stage, L = road.length, open = !!road.wide && Math.max(...road.wide[0], ...road.wide[1]) > 25, /** metres between two knots of the line, and between two places at which its price is asked */ KNOT = open ? 50 : 14, ASK = open ? 5 : 2;
   /** how far the middle of a car may be beside the track: on a road as far as nobody fetches one back and nothing stands in the way, in open country the band */ const [toLeft, toRight] = [road.halfL, road.halfR].map((half, e) => half.map((v, i) => (open ? road.wide![e]![i]! - 4 : v + cut))) as [Float32Array, Float32Array];
   const hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 }, knots = Math.floor(L / KNOT) + 1, per = KNOT / ASK, { circles, segments } = stage.colliders;
@@ -24,7 +25,7 @@ export function quickLine(stage: StageData, ground: Ground, cut = -0.5): RoadDat
   const price = (from: number, to: number): number => {
     let t = 0, a = point(from * KNOT - ASK), b = point(from * KNOT), y = ground.sample(b[0], b[1], hit).y, was = 0; for (let q = 1; q <= (to - from) * per; q++) {
       const s = from * KNOT + q * ASK, i = Math.round(s - road.s0), c = point(s), long = Math.hypot(c[0] - b[0], c[1] - b[1]), d = beside(s); if (i >= road.count) break; const u = Math.atan2((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]), (b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])), k = Math.abs(u) / Math.max(1, long), h = ground.sample(c[0], c[1], hit), up = (h.y - y) / Math.max(1, long); y = h.y;
-      t += long * Math.max(1 / FAST, Math.sqrt(k / (HOLD * surfaces[h.surface]![0]))) * (h.surface === Surface.SoftSand ? 2 : h.surface === Surface.Water ? 1.5 : 1 + 0.8 * Math.max(0, surfaces[h.surface]![4] - 0.045)) * (1 + 1.6 * Math.max(0, up)) + 0.9 * Math.max(0, Math.abs(up - was) - 0.05); was = up;
+      t += long * Math.max(1 / FAST, Math.sqrt(k / (HOLD * surfaces[h.surface]![0]))) * (h.surface === Surface.SoftSand ? 2 : h.surface === Surface.Water ? 1.5 : 1 + 0.8 * Math.max(0, surfaces[h.surface]![4] - 0.045)) * (1 + 1.6 * Math.max(0, up)) + humps * 0.9 * Math.max(0, Math.abs(up - was) - 0.05); was = up;
       t += 0.5 * Math.max(0, -d - toLeft[i]!) + 0.5 * Math.max(0, d - toRight[i]!) + (road.k[i]! * -d > 0.7 ? 5 : 0); for (const [X, Z, r] of near.get(`${Math.floor(c[0] / cell)},${Math.floor(c[1] / cell)}`) ?? []) { const m = Math.hypot(X - c[0], Z - c[1]); if (m < r + (open ? 1.5 : 0.2)) t += 1.5 * (r + (open ? 1.5 : 0.2) - m); } a = b; b = c;
     } return t;
   };
@@ -37,30 +38,41 @@ export function quickLine(stage: StageData, ground: Ground, cut = -0.5): RoadDat
   const y = new Float32Array(n), surface = new Uint8Array(n), psi = new Float32Array(n), k = new Float32Array(n), grade = new Float32Array(n), bank = new Float32Array(n); for (let i = 0; i < n; i++) { const h = ground.sample(x[i]!, z[i]!, hit); y[i] = h.y; surface[i] = h.surface; const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1); psi[i] = Math.atan2(-(x[b]! - x[a]!), -(z[b]! - z[a]!)); if (i) psi[i]! -= 2 * Math.PI * Math.round((psi[i]! - psi[i - 1]!) / (2 * Math.PI)); }
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - 5), b = Math.min(n - 1, i + 5); k[i] = (psi[b]! - psi[a]!) / (b - a); grade[i] = (y[b]! - y[a]!) / (b - a); } return { ...road, x: Float32Array.from(x), z: Float32Array.from(z), y, psi, k, grade, bank, surface, count: n, s0: 0, length: n - 1 } as unknown as RoadData;
 }
-/** How long somebody needs who drives along it with the foot down wherever the bends allow it. The computer that knows the roads is no good at this: it lifts before every crest, and out here nobody does. `bold`: how much of the grip goes into a bend, m/s² */
-export function quickTime(stage: StageData, ground: Ground, line: RoadData, bold = 7, id: CarId = 'vesper', fit?: Fit | Tuning, /** how light it lets the car get over a crest, in g: more than 1 flies */ light = 9): { time: number; trouble: number } {
-  const v = createVehicle(stage, ground, id, fit), c = v.state, dt = 1 / 60, plan = new Float64Array(line.count); v.place(0); let i = 0, trouble = 0;
-  for (let q = line.count - 1; q >= 0; q--) plan[q] = Math.min(Math.sqrt(bold / Math.max(1e-4, Math.abs(line.k[q]!))), Math.sqrt(light * 9.81 / Math.max(1e-4, (line.grade[Math.max(0, q - 7)]! - line.grade[Math.min(line.count - 1, q + 7)]!) / 14)), Math.sqrt((plan[q + 1] ?? 1e3) ** 2 + 2 * 5.5));
-  for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3); frame++) {
-    while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), j = Math.min(line.count - 1, i + Math.round(7 + c.speed * 0.55)), want = Math.atan2(-(line.x[j]! - c.pos[0]), -(line.z[j]! - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12, goal = plan[Math.min(line.count - 1, i + Math.round(c.speed * 0.3))]!, before = c.s;
-    v.step(dt, { steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: c.speed < goal ? 1 : 0, brake: c.speed > goal + 1.5 ? 0.8 : 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); if (c.upsideDown || frame > 240 && c.speed < 3) { if (++trouble > 120) return { time: Infinity, trouble }; }
-    if (c.s >= stage.road.length) return { time: (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt, trouble };
-  } return { time: Infinity, trouble };
+/**
+ * How long somebody needs who drives along it with the foot down wherever the bends allow it. The computer that knows the roads is no good at this: it lifts before every crest, and out here nobody does.
+ * Whoever comes to grief somewhere begins again and is a little slower on the way there, as people are. `bold`: how much goes into a bend, m/s²; `light`: how light it lets the car get over a crest, in g, more than 1 flies
+ */
+export function quickTime(stage: StageData, ground: Ground, line: RoadData, bold: number, id: CarId, fit: Tuning, light = 9, /** a hand that keeps the wheels from spinning: whoever has light help is quicker on a long straight than somebody without */ held = false): number {
+  const v = createVehicle(stage, ground, id, fit); if (held) v.setAids(LEVELS.light); const c = v.state, dt = 1 / 60, plan = new Float64Array(line.count), most = new Float64Array(line.count); for (let q = 0; q < line.count; q++) most[q] = Math.min(Math.sqrt(bold / Math.max(1e-4, Math.abs(line.k[q]!))), Math.sqrt(light * 9.81 / Math.max(1e-4, (line.grade[Math.max(0, q - 7)]! - line.grade[Math.min(line.count - 1, q + 7)]!) / 14)), 95);
+  for (let again = 0; again < 16; again++) {
+    for (let q = line.count - 1; q >= 0; q--) plan[q] = Math.min(most[q]!, Math.sqrt((plan[q + 1] ?? 1e3) ** 2 + 2 * 5.5)); v.place(0); let i = 0, grief = 0;
+    for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3) && grief < 45; frame++) {
+      while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const [x, y, z, w] = c.quat, psi = Math.atan2(2 * (w * y + x * z), 1 - 2 * (x * x + y * y)), j = Math.min(line.count - 1, i + Math.round(7 + c.speed * 0.5)), want = Math.atan2(-(line.x[j]! - c.pos[0]), -(line.z[j]! - c.pos[2])), err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12, goal = plan[Math.min(line.count - 1, i + Math.round(c.speed * 0.3))]!, before = c.s;
+      v.step(dt, { steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: c.speed < goal ? 1 : 0, brake: c.speed > goal + 1.5 ? 0.8 : 0, handbrake: 0, shiftUp: false, shiftDown: false }, []); if (c.upsideDown || Math.abs(err) > 1.6 || frame > 240 && c.speed < 6) grief++;
+      if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
+    } for (let q = Math.max(0, i - 260); q < Math.min(line.count, i + 20); q++) most[q] = Math.min(most[q]!, plan[q]!, 60) * 0.85;
+  } return Infinity;
 }
 /** The computer itself on that line, daring so many times as much as it does on the track; seconds, or Infinity if it comes to grief */
 export function botTime(stage: StageData, ground: Ground, line: RoadData, dare: number, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false)): number {
-  const v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; v.place(0); let i = 0, slow = 0;
+  const v = createVehicle(stage, ground, id, fit), c = v.state, bot = createBot({ ...stage, road: line }, 1, id, { ...fit, driver: { ...fit.driver, sprint: 200 /* it never plans for more than 114 mph otherwise, whatever the car can do */, minPace: fit.driver.minPace * dare, paceRange: fit.driver.paceRange * dare } }), dt = 1 / 60; v.place(0); let i = 0, slow = 0;
   for (let frame = 1; frame <= 60 * (30 + stage.road.length / 3); frame++) {
     while (i < line.count - 2 && (line.x[i + 1]! - c.pos[0]) ** 2 + (line.z[i + 1]! - c.pos[2]) ** 2 <= (line.x[i]! - c.pos[0]) ** 2 + (line.z[i]! - c.pos[2]) ** 2) i++; const psi = line.psi[i]!, before = c.s, along = -(c.pos[0] - line.x[i]!) * Math.sin(psi) - (c.pos[2] - line.z[i]!) * Math.cos(psi), own = { ...c, s: i + Math.max(-0.5, Math.min(0.5, along)), d: (c.pos[0] - line.x[i]!) * Math.cos(psi) - (c.pos[2] - line.z[i]!) * Math.sin(psi) };
     v.step(dt, bot.control(own, dt), []); if (c.upsideDown || frame > 240 && c.speed < 2) { if (++slow > 60) return Infinity; } if (c.s >= stage.road.length) return (frame - (c.s - stage.road.length) / Math.max(1e-3, c.s - before)) * dt;
   } return Infinity;
 }
-/** The quickest of all of them on the best line there is: how good a drive can be. On a road the line may keep to it or cut its corners, as far as nothing stands there */
-export function quickest(stage: StageData, ground: Ground, id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false)): { time: number; how: string } {
-  const all: [string, number][] = []; for (const cut of stage.road.wide ? [0] : [-0.5, 8]) { const line = quickLine(stage, ground, cut); for (const dare of [1, 1.2, 1.4, 1.6, 1.8]) all.push([`computer x${dare}${cut > 0 ? ', cutting' : ''}`, botTime(stage, ground, line, dare, id, fit)]); if (stage.road.wide) for (const light of [9, 1.6, 1]) for (const bold of [5.5, 6.5, 7.5, 8.5]) all.push([`foot down ${bold}, ${light} g`, quickTime(stage, ground, line, bold, id, fit, light).time]); }
-  const [how, time] = all.reduce((a, b) => (b[1] < a[1] ? b : a)); return { time, how: `${how} (${all.map(a => a[1].toFixed(1)).join(' ')})` };
+/** one way of driving a stage: which line, and how */
+export interface Way { name: string; line: RoadData; time(id: CarId, fit: Tuning): number }
+/** All ways that are tried. On a road the line keeps to it or cuts its corners, as far as nothing stands there; in open country it minds humps more or less, and is made for slow and for fast cars */
+export function ways(stage: StageData, ground: Ground, fast: readonly number[] = [50, 70]): Way[] {
+  const out: Way[] = [], open = !!stage.road.wide; for (const [cut, humps] of open ? [[0, 1], [0, 0.3], [0, 0.08]] as const : [[-0.5, 1], [8, 1]] as const) for (const most of open ? fast : [fast[0]!]) {
+    const line = quickLine(stage, ground, cut, humps, most), name = open ? `humps ${humps}, for ${Math.round(most * 2.237)} mph` : cut > 0 ? 'cutting' : 'on the road'; for (const dare of [1.2, 1.4, 1.6, 1.8]) out.push({ name: `${name}, computer x${dare}`, line, time: (id, fit) => botTime(stage, ground, line, dare, id, fit) });
+    if (open) for (const light of [9, 1.6]) for (const bold of [8.5, 11]) for (const held of [false, true]) out.push({ name: `${name}, foot down ${bold}, ${light} g${held ? ', held' : ''}`, line, time: (id, fit) => quickTime(stage, ground, line, bold, id, fit, light, held) });
+  } return out;
 }
-if (import.meta.main) { // bun tools/quickline.ts dunes-1 [--car=bock] [--real] [--points]: how much there is to be gained
-  const { createGround, generateStage, stageById } = await import('../src/stage/index.ts'), { referenceTime } = await import('../src/sim/index.ts');
-  const real = process.argv.includes('--real'), who = (process.argv.find(a => a.startsWith('--car='))?.slice(6) ?? 'vesper') as CarId; for (const id of process.argv.slice(2).filter(a => !a.startsWith('--'))) { const stage = await generateStage(stageById(id)!), ground = createGround(stage), t0 = performance.now(), track = referenceTime(stage, ground, 1, who, tuningFor(who, TEAM, real)), { time, how } = quickest(stage, ground, who, tuningFor(who, TEAM, real)); console.log(id.padEnd(10), `track ${track.toFixed(1)} s, best line ${time.toFixed(1)} s = ${(time / track).toFixed(3)}; ${how}; ${((performance.now() - t0) / 1000).toFixed(1)} s`); if (process.argv.includes('--points')) { const line = quickLine(stage, ground); console.log(JSON.stringify(Array.from({ length: Math.ceil(line.count / 60) }, (_, i) => [Math.round(line.x[i * 60]!), Math.round(-line.z[i * 60]!)]))); } }
+/** The quickest of them: how good a drive can be */
+export function quickest(all: readonly Way[], id: CarId = 'vesper', fit: Tuning = tuningFor(id, TEAM, false)): { time: number; way: Way; order: Way[] } { const done = all.map(way => ({ way, time: way.time(id, fit) })).sort((a, b) => a.time - b.time); return { ...done[0]!, order: done.map(d => d.way) }; }
+if (import.meta.main) { // bun tools/quickline.ts dunes-1 [--car=bock] [--real] [--fit='{"gears":1}']: how much there is to be gained
+  const { createGround, generateStage, stageById } = await import('../src/stage/index.ts'), { referenceTime } = await import('../src/sim/index.ts'), flag = (n: string) => process.argv.find(a => a.startsWith(`--${n}=`))?.slice(n.length + 3);
+  const real = process.argv.includes('--real'), who = (flag('car') ?? 'vesper') as CarId, fit = tuningFor(who, { ...TEAM, ...JSON.parse(flag('fit') ?? '{}') }, real); for (const id of process.argv.slice(2).filter(a => !a.startsWith('--'))) { const stage = await generateStage(stageById(id)!), ground = createGround(stage), t0 = performance.now(), track = referenceTime(stage, ground, 1, who, fit), { time, way } = quickest(ways(stage, ground), who, fit); console.log(id.padEnd(10), `the computer on the track ${track.toFixed(1)} s, the best line ${time.toFixed(1)} s = ${(time / track).toFixed(3)} (${way.name}); looked for in ${((performance.now() - t0) / 1000).toFixed(0)} s`); }
 }
