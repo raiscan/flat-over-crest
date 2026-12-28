@@ -1,7 +1,7 @@
 /** Loading, results, the replay bar and photo mode. */
 
 import { inShed, TRICK } from '../shared/shed.ts';
-import type { StageSpec } from '../contracts.ts';
+import { CAR_SPEC, type StageSpec } from '../contracts.ts';
 import { PHOTO_FILTERS, type NavInput, type PhotoFilter, type PhotoParams, type ReplayFrame, type ResultsData, type StagePreview } from './types.ts';
 import { lessonOf } from './career.ts';
 import { pointed } from './aloud.ts';
@@ -11,7 +11,7 @@ import { Payout, PurseTag, confetti } from './cups.ts';
 import { clear, h, toggle } from './dom.ts';
 import { LOOK_NAME, delta, distance, medalWord, placeWord, speedValue, stageTime, stageTimeWhole, whereabouts } from './format.ts';
 import { emblem, icon, medalDisc, type Shown } from './glyphs.ts';
-import { shedResult } from './shed.ts';
+import { bikeRows, shedResult } from './shed.ts';
 import { RouteMap } from './route.ts';
 import { rwcLine, rxwcLine } from './rwc.ts';
 import type { Series } from './shields.ts';
@@ -225,7 +225,7 @@ export class ResultsScreen implements Screen {
     }, { car, platinum } = d, road = platinum && d.time <= platinum.time ? 'platinum' : d.medal; this.road = road;
     const top = h('div', 'top',
       h('div', 'foc-label sig rise', `${d.standing ? `${d.cup === 'rxwc' ? 'RXWC' : 'Rallycross'}  \u00b7  ${d.standing.heat ? 'Heat' : 'Final'}` : d.rwc ? `RWC  \u00b7  Road ${d.rwc.road} of ${d.rwc.of}` : whereabouts(d.spec)}  \u00b7  ${d.spec.name}`),
-      car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, 'car'), inWords(car.medal, car.medals, 'Car'))
+      car ? h('div', 'bigtime both rise', h('div', 't', stageTime(d.time)), medalDisc(road, undefined, 'road'), inWords(road, d.medals, 'Road'), medalDisc(car.medal, undefined, d.bike ? 'bike' : 'car'), inWords(car.medal, car.medals, d.bike ? 'Bike' : 'Car'))
         : d.standing ? h('div', 'bigtime rise', h('div', 't', placeWord(d.standing.place)), d.standing.heat ? null : medalDisc(d.medal), h('div', 'medalword', d.standing.heat ? 'That is your place on the grid' : medalWord(d.medal)))
         : h('div', 'bigtime rise', h('div', 't', stageTime(d.time)), medalDisc(road), inWords(road, d.medals)),
       d.record ? h('div', 'record rise', d.previousBest === null ? 'First time on the board' : `New best time  \u00b7  ${delta(d.time - d.previousBest)}`) : null);
@@ -248,6 +248,7 @@ export class ResultsScreen implements Screen {
         h('span', 'd ' + (has ? (sp.delta < 0 ? 'good' : 'bad') : ''), has ? delta(sp.delta) : '')));
     });
     if (d.penalty > 0) splits.appendChild(h('div', 'foc-trow', h('span', 'k', 'Penalties'), h('span', 't', ''), h('span', 'd bad', '+' + d.penalty.toFixed(0) + ' s')));
+    if (d.bike) splits.append(...bikeRows(d.bike));
 
     const targets = h('div', 'rise'), { standing } = d; targets.style.setProperty('--i', '8');
     targets.appendChild(h('div', 'hd', h('span', 'foc-label', standing ? 'The race' : 'Times to beat')));
@@ -258,6 +259,7 @@ export class ResultsScreen implements Screen {
     ];
     rows.push({ k: 'This run', t: d.time, medal: null, me: true });
     if (d.previousBest !== null) rows.push({ k: 'Your best before', t: d.previousBest, medal: null });
+    if (d.bike?.before && d.bike.before !== d.previousBest) rows.push({ k: `${CAR_SPEC[d.bike.car].name} before`, t: d.bike.before, medal: null });
     rows.sort((a, b) => a.t - b.t);
     for (const r of standing ? [] : rows) {
       if (!(r.t > 0)) continue;

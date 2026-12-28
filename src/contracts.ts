@@ -455,7 +455,7 @@ export type ShedCar = (typeof SHED)[number];
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
-/** whatever can stand in the garage of the normal game and wears the player's colours. Medals, prizes, prices, ghosts and careers go by CARS */
+/** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
 export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...SHED];
 
 /** the three colours of a painted car, as #rrggbb */
@@ -645,7 +645,7 @@ export function liveryOf(s: Settings, car: CarId = s.car): Livery {
 // ------------------------------------------------------------------------------------------------ the picture
 
 /** Just enough to draw a car: used for the ghost. */
-export interface CarPose { /** which car set the run; the player's own when left out */ car?: CarId; pos: Vec3; quat: Quat; wheels: { steer: number; spin: number; travel: number }[] }
+export interface CarPose { /** which car set the run; the player's own when left out */ car?: CarId; pos: Vec3; quat: Quat; wheels: { steer: number; spin: number; travel: number }[]; /** a motorbike's own four numbers, as in VehicleState */ shed?: VehicleState['shed'] }
 
 /** The other player's car in a race of two, as it is now. One object, reused. */
 export interface RivalFrame {

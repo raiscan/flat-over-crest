@@ -54,7 +54,7 @@ import { OPENING, Projector, firstVisit } from './opening.ts';
 import { Privateer, type Toll } from './privateer.ts';
 import { Season } from './rwc.ts';
 import { RXWC } from '../shared/rwc.ts';
-import { JUMP, inShed } from '../shared/shed.ts';
+import { JUMP, forFun, inShed, motorbike } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
@@ -580,8 +580,8 @@ class Rally {
   private async start(spec: StageSpec, options: StartOptions): Promise<void> {
     if (!options.privateer) this.undress();
     this.allow(); const mine = this.duel?.racing ? this.duel.mine : options.rwc !== undefined ? this.season.on?.car : options.rxwc !== undefined && this.crossSeason.on?.car; if (mine && mine !== this.settings.car) { if (this.duel?.racing) this.nextCar = this.settings.car; this.applySettings({ ...this.settings, car: mine }); } // also when somebody has looked at another one on the way
-    // a place won with something out of the shed is no good to a real car, nor the other way round: that one drives a heat of its own
-    if (options.cross && !options.cross.heat && !options.cross.fun === inShed(this.settings.car)) options = { ...options, cross: { heat: true, grid: 5 } };
+    // a place won with a sofa is no good to a real car or a motorbike, nor the other way round: that one drives a heat of its own
+    if (options.cross && !options.cross.heat && !options.cross.fun === forFun(this.settings.car)) options = { ...options, cross: { heat: true, grid: 5 } };
     if (inShed(this.settings.car) && (options.privateer || options.career || options.rwc !== undefined || options.rxwc !== undefined)) return;
     this.requested = { spec, options };
     const request = ++this.request, other = !!this.building && !sameStage(this.building, spec), here = !!this.current && !this.worldBusy && sameStage(this.current.stage.spec, spec);
@@ -776,7 +776,7 @@ class Rally {
     this.replayCut = false;
     this.tape.prepare(Math.min(stage.medals.bronze + 30, 720));
     // In a race of two even an ordinary car can get a shove from a tank.
-    const fun = this.justForFun = inShed(this.activeCar) || !!this.duel?.racing && inShed(this.duel.theirCar);
+    const fun = this.justForFun = forFun(this.activeCar) || !!this.duel?.racing && forFun(this.duel.theirCar);
     const { rwc, rxwc } = this.requested!.options;
     this.deeds = !this.job && !this.hired && !this.duel?.racing && rwc === undefined && rxwc === undefined;
     this.shed.begin(); this.pressing = false; this.hud.presses = 0; this.record = this.job || fun ? null : this.records.get(id);
@@ -968,7 +968,7 @@ class Rally {
     } else if (state === 'countdown') {
       this.count(Math.max(0, this.countdown - STEP));
     } else if (state === 'running') {
-      if (this.justForFun && inShed(this.activeCar)) {
+      if (inShed(this.activeCar)) {
         if (controls.aero && !this.pressing) { this.hud.presses!++; if (this.deeds) this.shed.used(this.activeCar); }
         this.pressing = !!controls.aero;
       }
@@ -1080,17 +1080,18 @@ class Rally {
       topSpeed: this.topSpeed, longestJump: this.longestJump, next: justForFun || fixed < 0 ? null : STAGES[fixed + 1] ?? null, reward: null,
     };
     if (this.shed.fresh.length) this.results.found = this.shed.fresh.slice();
+    // the shed keeps a book of its own for each machine, motorbikes included
+    const car = this.activeCar, own = inShed(car) && !job && !this.duel?.racing ? { car, before: this.shed.best(car, recordKey(spec) + (heat ? '.heat' : ''), time), counts: Object.fromEntries(this.shed.counts) } : null;
     if (justForFun) {
       this.audio.music('results');
       if (this.duel?.racing) { this.duel.done(time); this.changeCar(); this.ui.go('two'); this.audio.ui('finish'); return; }
-      const car = this.activeCar;
-      if (inShed(car)) {
-        const road = recordKey(spec) + (heat ? '.heat' : '');
-        this.results.shed = { car, before: this.shed.best(car, road, time), counts: Object.fromEntries(this.shed.counts) };
+      if (own) {
+        this.results.shed = own;
         if (this.foe) { const lead = this.foe.lead(time); this.results.rival = { name: this.foe.who.name, won: lead > 0, by: Math.abs(lead) }; }
       }
       this.ui.go('results', this.results); return;
     }
+    if (own) this.results.bike = own;
     if (job) this.results.career = this.career.finish(job, { time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0 }, this.activeCar);
     if (this.hired) { // no medal, no record, no coins
       const privateer = this.privateer.finish({ time, bumps: this.lesson?.bumps ?? 0, jump: this.longestJump, speed: this.topSpeed, flicks: this.lesson?.flicks ?? 0, table: standing?.table }, this.toll);
@@ -1103,7 +1104,7 @@ class Rally {
     if (standing && record && gradeOf(medal) !== gradeOf(record.medal)) { const best = Math.max(gradeOf(medal), gradeOf(record.medal)), id = recordKey(spec, this.activeReal); this.records.save(id, { best: Math.min(time, record.best), medal: ([null, 'bronze', 'silver', 'gold'] as const)[best]!, splits: isRecord ? this.splitTimes.slice() : record.splits }, this.records.ghost(id)); }
     const wanted = job || standing ? null : platinumOf(spec, this.activeReal), shone = !!wanted && time <= wanted, first = shone && !record?.platinum, platinum = first ? wanted : record?.platinum;
     // a car with fans may win it too, but the island asks for one without
-    const fair = record?.platinum && record.fair !== false || shone && !CAR_SPEC[this.activeCar].fan, honour = platinum && { platinum, fair }; if (platinum) this.results.platinum = { time: platinum, first };
+    const fair = record?.platinum && record.fair !== false || shone && !CAR_SPEC[this.activeCar].fan && !motorbike(this.activeCar) /* some of their horns push */, honour = platinum && { platinum, fair }; if (platinum) this.results.platinum = { time: platinum, first };
     if (isRecord && !(standing && record && gradeOf(medal) !== gradeOf(record.medal))) {
       const ghost = standing ? null : packGhost(this.tape, stage.road, spec, this.activeCar);
       const id = recordKey(spec, this.activeReal);

@@ -338,7 +338,7 @@ export class Car implements Drawable {
       if (m.popup) this.pop.update(f.dt, car.pos, car.speed, this.parked ? car.throttle > 0.04 || car.rpm > CAR_SPEC[m.id].limit * 0.5 : car.blade); if (this.acting !== m) { this.acting = m; this.act = CAR_SPEC[m.id].shed ? actOf(m.id) : null; } if (this.act) { const o = this.moment; o.car = car; o.events = f.events; o.dt = f.dt; o.time = this.time; o.push = this.bodyLean; o.parked = this.parked; o.inside = this.inside; o.ground = this.ground; o.camera = this.mine ? undefined : f.camera; o.aspect = this.r.view.aspect; o.reel = this.mine ? null : f.reel; this.act.update(o); } this.pose(this.rig, m, car.pos, car.quat, car.wheels, car, f.dt, false);
       const b = this.r.main; void b;
     }
-    this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null, CAR_SPEC[this.ghostFor(f.ghost)!.id].fan ? false : undefined); /* a ducktail that works as a brake lies flat on a ghost */ if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
+    this.ghostOn = !!f.ghost && !!this.ghostFor(f.ghost); if (f.ghost && this.ghostOn) this.ghostPop.update(f.dt, f.ghost.pos, null, CAR_SPEC[this.ghostFor(f.ghost)!.id].fan ? false : undefined); /* a ducktail that works as a brake lies flat on a ghost */ if (f.ghost && this.ghostOn) this.haunt(f, f.ghost); if (f.ghost && this.ghostOn) this.pose(this.ghostRig, this.ghostFor(f.ghost)!, f.ghost.pos, f.ghost.quat, f.ghost.wheels, null, f.dt, true);
   }
   /** the rally computer: the clock stands still behind the finish, and at nought before the start */
   private count(m: CarModel, s: number, begun: number, odometer?: number) {
@@ -360,12 +360,22 @@ export class Car implements Drawable {
     for (const k of [0, 1]) { const beat = Math.sin(this.time * (17 + 30 * car.rpm / spec.limit) + k * 2.1) * 0.5 + 0.5, want = Math.min(1, push * (0.45 + 0.55 * beat) + this.bang * 0.9); this.lids[k] += (want - this.lids[k]) * (1 - Math.exp(-f.dt * (want > this.lids[k] ? 60 : 22))); }
   }
   /** what its load does to the ground, for the dust; null: it pulls nothing */ get towed() { return this.shown ? this.tow?.marks ?? null : null; }
+  /** A motorbike that comes back as a ghost brings its rider: the same movements as on the road, from what the run has kept. Whoever drives now has theirs separately. */
+  private haunt(f: SceneFrame, g: CarPose) {
+    const m = this.ghostFor(g)!; if (this.haunted !== m) { this.haunted = m; this.ghostAct = g.shed && CAR_SPEC[m.id].shed ? actOf(m.id) : null; }
+    if (!this.ghostAct || !g.shed || !f.car) return; const c = this.spirit ??= structuredClone(f.car), o = this.ghostMoment, dx = g.pos[0] - c.pos[0], dz = g.pos[2] - c.pos[2], way = Math.hypot(dx, dz);
+    if (f.dt > 0 && way < f.dt * 110) { c.speed += (way / f.dt - c.speed) * (1 - Math.exp(-f.dt * 9)); c.s += way; }
+    for (let i = 0; i < 3; i++) { c.pos[i] = g.pos[i]!; c.vel[i] = 0; } for (let i = 0; i < 4; i++) { c.quat[i] = g.quat[i]!; Object.assign(c.wheels[i]!, g.wheels[i]!); }
+    c.shed = g.shed; c.throttle = c.brake = c.airTime = 0; c.rpm = 2600; o.car = c; o.dt = f.dt; o.time = this.time; this.ghostAct.update(o);
+  }
+  private ghostAct: Act | null = null; private haunted: CarModel | null = null; private spirit: VehicleState | null = null;
+  private readonly ghostMoment = { events: [], push: [0, 0, 0], parked: false, inside: false } as unknown as { -readonly [K in keyof Moment]: Moment[K] };
   private ghostFor(g: CarPose): CarModel | null { const id = g.car ?? this.model?.id; if (!id || id === this.model?.id) return this.model; if (this.ghostModel?.id === id) return this.ghostModel; if (!this.ghostLoading) { this.ghostLoading = true; void CarModel.load(this.r.g, id).then(m => { m.paint(this.livery(id), this.metal); if (this.ghostModel && this.ghostModel !== this.model) this.ghostModel.dispose(); this.ghostModel = m; }, e => { console.warn('The ghost drives our own car for now', e); return new Promise<void>(r => setTimeout(r, 5000)); /* asked again with every picture, but the line may rest */ }).finally(() => { this.ghostLoading = false; }); } return this.model; }
   /** what only something from the shed does, and what its parts may know of the moment */ private act: Act | null = null; private acting: CarModel | null = null; private readonly moment = { push: this.bodyLean } as unknown as { -readonly [K in keyof Moment]: Moment[K] };
   private ghostLoading = false; private parked = false; /** the blade on the tail, ours and the ghost's */ private pop = new Popup(); private ghostPop = new Popup();
 
   private pose(rig: Rig, m: CarModel, pos: V, quat: Quat, wheels: { steer: number; spin: number; travel: number; spinRate?: number }[], car: VehicleState | null, dt: number, ghost: boolean) {
-    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? null : this.act; let load: Pose[] | null = null;
+    const t = this.time, order = ['FL', 'FR', 'RL', 'RR'], big = CAR_SPEC[m.id].rear, slow = (k: number) => (big && k > 1 ? CAR_SPEC[m.id].radius / big[0] : 1) /* bigger wheels turn more slowly */, tow = ghost ? null : this.tow, act = ghost ? this.ghostAct : this.act; let load: Pose[] | null = null;
     const wheel = car?.handwheel ?? wheels[0].steer * 11.5 /* a ghost only says where its front wheels point */, lean = qaxis(0, 0, 1, ghost ? 0 : this.bodyLean[0] * 0.004), arms = m.arms && !this.parked ? hold(m.arms, wheel, lean) : null;
     rig.set(m.parts, pos, quat, p => {
       const n = p.name; let q: Quat = p.turn, at: V = p.at; if (act) { const own = act.pose(n, q, at); if (own !== undefined) return own; } if (n.startsWith('hands')) return arms?.[ARM_PARTS.indexOf(n as typeof ARM_PARTS[number])] ?? null;

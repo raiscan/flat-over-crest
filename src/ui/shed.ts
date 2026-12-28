@@ -1,6 +1,6 @@
 /** Behind the garage. No prices here, and the only times are the ones chalked up inside the door. */
 import { CAR_SPEC, SHED, type ShedCar } from '../contracts.ts';
-import { JUMP, KNOCKS, SPLASHES, TRICK } from '../shared/shed.ts';
+import { JUMP, KNOCKS, SPLASHES, TRICK, motorbike } from '../shared/shed.ts';
 import { KERNELS } from '../shared/potato.ts';
 import { css } from './css.ts';
 import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './core.ts';
@@ -145,11 +145,8 @@ export function shedResult(d: ResultsData): HTMLElement {
     switch (car) {
       case 'fishtank': return stat(counts.knocks ?? 0, 'Things flattened', 'Thing flattened');
       case 'potato': return counts.bravo ? stat(counts.bravo, 'Things jumped over', 'Thing jumped over') : stat(KERNELS * (counts.bounce ?? 0), 'Bits of popcorn lost');
-      case 'margherita': return stat(counts.pizza ?? 0, 'Pizzas tossed', 'Pizza tossed');
-      case 'sidekick': return stat(counts.page ?? 0, 'Lost notes', 'Lost note');
       case 'runnerbean': if (counts.tipped) return stat(counts.tipped, 'Royals tipped over', 'Royal tipped over'); break;
       case 'royal': if (counts.lean) return stat(counts.lean, 'Leans', 'Lean'); break;
-      case 'puddle': if (counts.bravo) return stat(counts.bravo, 'Stunts landed', 'Stunt landed'); break;
     }
     return stat(d.longestJump.toFixed(1) + ' m', 'Longest jump');
   }
@@ -159,6 +156,13 @@ export function shedResult(d: ResultsData): HTMLElement {
     h('div', 'record' + (better ? '' : ' lost'), better ? `New best for the ${name}` : `Best for the ${name}  ·  ${stageTime(before)}`),
     h('div', 'figures', stat(counts[trick.event] ?? 0, trick.plural, trick.one, trickPic(car)), second()),
     h('p', '', 'Just for fun. The record book never hears of this.'));
+}
+
+/** What a motorbike did besides being quick: a few lines under the splits. Nothing is said about what didn't happen. */
+export function bikeRows({ car, counts }: NonNullable<ResultsData['bike']>): HTMLElement[] {
+  const trick = TRICK[car], rows: [number | undefined, string, string][] = [[counts[trick.event], trick.plural, trick.one],
+    [counts.bravo, 'Stunts landed', 'Stunt landed'], [car === 'margherita' ? counts.pizza : 0, 'Pizzas tossed', 'Pizza tossed'], [counts.page, 'Lost notes', 'Lost note'], [counts.fall, 'Falls', 'Fall']];
+  return rows.flatMap(([n, many, one]) => n ? [h('div', 'foc-trow', h('span', 'k', n === 1 ? one : many), h('span', 't', String(n)))] : []);
 }
 
 // ------------------------------------------------------------------------------------------------ little drawings
@@ -280,6 +284,7 @@ export class ShedScreen implements Screen {
   private plate = h('div', 'foc-machine foc-shadow');
   private line = h('div', 'clue');
   private button = h('button', 'foc-take');
+  private worth = h('div', 'foc-label sig');
   private all = h('button', 'tile all', trickPic('wink'), h('b', '', 'Cheat: all of them'));
   constructor(private ctx: Ctx) {
     this.prompts = new Prompts(ctx);
@@ -291,7 +296,7 @@ export class ShedScreen implements Screen {
     this.all.type = this.button.type = 'button';
     this.all.addEventListener('click', () => this.cheat('all')); this.button.addEventListener('click', () => this.take());
     this.el = h('div', 'foc-screen foc-shed', h('div', 'foc-shade left'),
-      h('div', 'foc-safe', pageHead('Garage / The shed', h('div', 'foc-label sig', 'Just for fun')),
+      h('div', 'foc-safe', pageHead('Garage / The shed', this.worth),
         h('div', 'shelf rise', ...this.tiles, this.all), this.plate, h('div', 'under', this.line, this.button), this.prompts.el));
   }
   private mine(id: ShedCar): boolean { return this.ctx.host.purse.has(`car:${id}`); }
@@ -308,7 +313,7 @@ export class ShedScreen implements Screen {
     this.column = this.i < SHED.length ? this.i % ACROSS : Math.max(this.column, SHED.length % ACROSS);
     this.tiles.forEach((el, k) => { toggle(el, 'is-focus', k === this.i); toggle(el, 'locked', !this.mine(SHED[k]!)); });
     const id = SHED[this.i], all = !id, mine = id && this.mine(id);
-    toggle(this.all, 'is-focus', all);
+    toggle(this.all, 'is-focus', all); this.worth.textContent = all ? '' : motorbike(id) ? 'Wins medals too' : 'Just for fun';
     clear(this.plate); clear(this.button); clear(this.line);
     if (all) {
       this.plate.append(h('div', 'foc-label', 'Every last one'), h('div', 'model', 'All of them'));

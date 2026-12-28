@@ -38,7 +38,7 @@ Those pictures are the game itself, taken with its own photo mode.
   Sixteen makers sell new and used cars, at least three each. The tuning shop lays its springs, blowers, turbochargers and gearboxes out by the stage and says in plain words what each one does. It ends at the World Cup, or in an ice-cream van.
 - **Two medals for a rally finish**: one for the road, the same for everybody, and one for the car, so that a van can have gold as well.
 - **Racing** against a computer driver on the same road, or against somebody else in the house. Bumping is allowed.
-- **Nothing at all**: the shed behind the garage has a sofa, a tank, three bikes and a pig in it, and no time driven with them ever counts.
+- **Nothing at all**: the shed behind the garage has a sofa, a tank and a pig in it, and no time driven with them ever counts. The motorbikes beside them win medals like any car.
 
 **How it drives**
 
@@ -72,7 +72,7 @@ Twenty-six more stand at the dealers' in the career for grown-ups, with the weig
 | ![Snow Bun](assets/ui/cars/snowbun.webp) | ![Givre](assets/ui/cars/givre.webp) | ![Soprabito](assets/ui/cars/soprabito.webp) | ![Knucklebone](assets/ui/cars/knucklebone.webp) |
 | **Snow Bun**, with a searchlight on the pillar | **Givre**, the engine sits behind you | **Soprabito**, the spare takes two to lift | **Knucklebone**, the heater is the exhaust pipe |
 
-And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get, and nothing they do counts:
+And a good few things wait under dust sheets in [the shed](docs/SHED.md), just for fun. Each has one trick, on the horn button. They're easy to get. The motorbikes win medals like any car; nothing the others do counts:
 
 | | | | |
 |---|---|---|---|

@@ -34,17 +34,41 @@ The clock for a nap starts after the lights. Pauses and replays don't count. Fen
 
 ## Where you can drive
 
-Take one on any rally road, a random road, against a rival or into a rallycross heat and final. The place on the grid of the final belongs to the machine that won it. Change to an ordinary car in between and you start with a new heat. Drivers at the table of two can borrow any of them. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
+Take one on any rally road, a random road, against a rival or into a rallycross heat and final. A place on the grid won with a machine for fun belongs to that machine. Change to an ordinary car or a motorbike in between and you start with a new heat. Drivers at the table of two can borrow any of them. Race the Fish Tank against the sofa. You give the keys back when you leave. Do the deeds away from the table. Both careers and both world championships have their own cars, and the last ordinary car stands in at the shop.
 
-The shed keeps a best time for each machine on each road. A heat and a final have separate times. A run with a machine in it, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
+The shed keeps a best time for each machine on each road. A heat and a final have separate times.
+
+## What counts
+
+**The motorbikes win what a car wins**, on rally roads and on circuits: medals against the same times, coins, cups, a place in the record book and a ghost with its rider on it. Each has medals of its own as well, as every car has, and the other drivers learn from your pace. Runs from before this rule stay what they were. `MOTORBIKES` in [shared/shed.ts](../src/shared/shed.ts) says which they are. A ghost keeps its bike by the place in that list, so a new one goes to the end.
+
+Two things are different. A platinum medal won on a motorbike counts, but the island still asks for one from an ordinary car without fans: some of their horns push. And a bike has no room for the golden sticker.
+
+**Everything else in the shed is just for fun.** A run with the sofa, the tank, the pig or a car on three wheels, even a race of two where just one driver took one, earns no coins, cups, medals, prizes or dots. It writes no official time or ghost, and teaches the other drivers nothing about your pace. You can still watch the replay.
+
+How quick they are, with a very good driver, in seconds:
+
+| | Glen Corrie | with the horn | Terra Rossa | with the horn |
+|---|---|---|---|---|
+| *Gold, silver* | *114, 141* | | *114, 141* | |
+| *Corran Vesper* | *108* | | *107* | |
+| Puddle Jumper | 115 | 111 | 116 | 113 |
+| Mousetrap | 119 | 111 | 116 | 113 |
+| Billycan | 122 | 117 | 123 | 117 |
+| Sidekick | 126 | 111 | 122 | 111 |
+| Margherita | 131 | 116 | 132 | 119 |
+| Conker | 132 | 124 | 132 | 125 |
+
+Without the horn all of them win silver. With it, the quickest three just win gold.
 
 ## Adding one
 
 1. Give the machine an id in `SHED` and an entry in `CAR_SPEC` in [contracts.ts](../src/contracts.ts). Keep it out of the competitive car lists, the dealers and the prize tables. [CARS.md](CARS.md) describes the model files.
 2. Give it a body and a trick in [sim/shed](../src/sim/shed/index.ts), a picture in [gfx/shed](../src/gfx/shed/index.ts) and a voice in [audio/shed.ts](../src/audio/shed.ts). The horn reaches the simulation as `hands.aero`. Use `car.shed[0]` for readiness from 0 to 1. The four numbers in `car.shed` travel with the car in replays and over the line to the other computer.
 3. Put the trick event in `TRICKS`. Choose a word and a figure for the finish in [shared/shed.ts](../src/shared/shed.ts). The driver's own trick events count automatically by `what`. For anything else call `this.shed.count(word)` while driving. Draw its sign, choose the typing word and add the deed text in [ui/shed.ts](../src/ui/shed.ts). Make room on the shelf for the new tile.
-4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate in front of all competitive scoring.
-5. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board. Add `--out shots/shed --card` for pictures on a graphics card.
+4. Add the deed to `DEEDS` and call `this.shed.deed(name)` in the game when it happens. [game/shed.ts](../src/game/shed.ts) keeps keys, totals, first tries and times in `foc.v1.shed`. It reads again before writing and reconciles keys from other windows. Wiping progress clears it. Leave the finish gate (`forFun`) in front of all competitive scoring.
+5. A motorbike that is to win medals goes to the end of `MOTORBIKES`. Then `bun tools/medals.ts --bikes` works out the times for its own medals; say there under `HORN` how much its trick is worth.
+6. Check [the complete run](../test/game/shed-run.test.ts), [the garage](../test/ui/shed.test.ts) and [two drivers](../test/game/two.test.ts). With `bun tools/dev.ts --port 5305` running, use `bun tools/check-shed.ts --port 5305` for a silent browser run with a fresh save. It drives the Fish Tank by default. Use `--piggyback` to fly the board. Add `--out shots/shed --card` for pictures on a graphics card.
 
 ## The motorcycles
 
