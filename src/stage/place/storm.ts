@@ -44,7 +44,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     const n = -z, d = beside(x, n), e = beyond(x, n), side = Math.abs(d); let h = 30 + 0.9 * N.at((n + 0.3 * x) / 74, x / 240) + 2.5 * N.fbm(x / 650, n / 650, 2);
     for (const [at, high] of DUNES) { const t = n - at + aslant(way(), at) * d - 5 * N.at(x / 62, at); if (t > -90 && t < 56) h += smoothstep(260, 90, side) * across(t, 90, 56) * lerp(1.1, high, smoothstep(12, 44, side)) * (1 + 0.18 * M.at(x / 55, at)); }
     { const u = (n - ISLE[0]) / ISLE[1], v = (d + ISLE[2]) / ISLE[3], r = Math.sqrt(u * u * u * u + v * v) + 0.12 * M.at(x / 19, n / 19); if (r < 1.4) h += ISLE[4] * smoothstep(1.25, 0.05, r); }
-    if (e > -22 && n > 230) { const from = smoothstep(230, 520, n), long = Math.sqrt(N.at(x / 170 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008); h += from * ((11 + 4 * M.at(n / 120, x > 0 ? 3.3 : 8.8)) * smoothstep(-22, 44, e) + smoothstep(18, 150, e) * 13 * (1 - saturate(long * 1.5)) ** 2); }
+    if (e > -22 && n > 230) { const from = smoothstep(230, 520, n), long = Math.sqrt(N.at(x / 170 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008); h += from * ((11 + 4 * M.at(n / 120, d > 0 ? 3.3 : 8.8)) * smoothstep(-22, 44, e) + smoothstep(18, 150, e) * 13 * (1 - saturate(long * 1.5)) ** 2); }
     return h + smoothstep(230, -60, n) * smoothstep(60, 260, side) * 4 * (1 + N.at(x / 90, n / 70)); // before the wall it is open and nearly level: from here one sees how large it is
   };
 }

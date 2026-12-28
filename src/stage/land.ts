@@ -160,6 +160,10 @@ export function buildLand(spec: StageSpec): Land {
 }
 let LOCH: ((x: number, z: number) => number) | null = null;
 
+/** Land from a helper: all its numbers can be posted, but no function. Those of a coast are made again here; a place whose land is one (`exact`) has to raise its hills itself */
+export const posted = (l: Land): Land | null => (l.exact ? null : { ...l, coast: null });
+export function received(spec: StageSpec, l: Land): Land { const grid = (g: Grid) => new Grid(g.n, g.cell, g.x0, g.z0, g.h); return { ...l, far: grid(l.far), mid: grid(l.mid), near: grid(l.near), coast: seaside(spec) }; }
+
 /** natural height anywhere, from the finest grid that covers the place */
 export function landHeight(l: Land, x: number, z: number): number { const h = hillHeight(l, x, z); return l.coast ? l.coast.cut(x, z, h) : h; }
 /** the same without cliffs and beaches */

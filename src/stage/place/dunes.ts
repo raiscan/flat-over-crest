@@ -88,8 +88,8 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
     // little heaps under the grass
     const tuft = field(GRASS, x, n, 0.25 * M.at(x / 11, n / 11)); if (tuft > 0) h += 0.42 * tuft * smoothstep(0.12, 0.5, M.at(x / 3.6 + 50, n / 3.6));
     // at the edges of the floor the dunes rise and lead everybody back; behind them they go on, one row after the other, higher and higher
-    if (e > -34 && n < 5060) {
-      const round = (v: number) => Math.sqrt(v * v + 0.008) /* out there the squares of the map are four metres wide: a sharper edge would get teeth */, long = round(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 560)), ridge = 1 - saturate(long * 1.5); h += (14 + 5 * M.at(n / 130, x > 0 ? 3.3 : 8.8)) * smoothstep(-34, 42, e) + smoothstep(18, 150, e) * 17 * ridge * ridge + smoothstep(150, 700, e) * (22 * (1 - saturate(round(M.at(x / 310, n / 640 + 40)) * 2.2)) + 8);
+    if (e > -34 && n < 5100 /* by then the lake has begun everywhere */) {
+      const round = (v: number) => Math.sqrt(v * v + 0.008) /* out there the squares of the map are four metres wide: a sharper edge would get teeth */, long = round(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 560)), ridge = 1 - saturate(long * 1.5); h += (14 + 5 * M.at(n / 130, x > way().at(n) ? 3.3 : 8.8)) * smoothstep(-34, 42, e) + smoothstep(18, 150, e) * 17 * ridge * ridge + smoothstep(150, 700, e) * (22 * (1 - saturate(round(M.at(x / 310, n / 640 + 40)) * 2.2)) + 8);
     }
     if (n > 2900 && n < 4800) {
       const tower = (a: number, b: number, wide: number, tall: number) => { const d = Math.sqrt((x - a) ** 2 + (n - b) ** 2) + 0.34 * wide * M.at(x / 75, n / 75); return 0.24 * tall * smoothstep(4.2 * wide, 0.7 * wide, d); };
@@ -132,7 +132,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
 }
 
 export const dunes: Later = {
-  params: country({ onward: 0.66, grip: 7 }),
+  params: country({ onward: 0.84, grip: 7 }),
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: BUSH, fern: [], heath: [], stump: [], log: [], stick: [], rock: ROCKS }, kinds: KOPJES.map(q => q.kind),
   roads: [{ id: 'dunes-1', name: 'First Dunes', look: 'dunes_low', seed: 27, length: LONG, difficulty: 0.3 }],
   looks: ['dunes_low'], names: [['First'], ['Dunes']], gap: ' ',

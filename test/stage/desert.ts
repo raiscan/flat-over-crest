@@ -23,6 +23,16 @@ export function level(stage: StageData, ground: Ground) {
   });
 }
 
+/** Sand has no cliffs. The road's cutting once ended at sixty metres wherever it was, and the hills on both sides asked for the middle of the map instead of the track: up to four metres straight up, right across the way of whoever strays */
+export function smooth(stage: StageData, ground: Ground) {
+  test('the sand has no steps: nowhere more than three quarters of a metre up or down within half a metre', () => {
+    const { road } = stage, bad: string[] = [];
+    for (let s = 10; s < road.length - 5; s += 3) { const i = Math.round(s - road.s0), c = Math.cos(road.psi[i]!), q = Math.sin(road.psi[i]!); for (let d = -110; d <= 110; d += 2) { if (Math.abs(d) < 9) continue;
+      const x = road.x[i]! + c * d, z = road.z[i]! - q * d, y = ground.height(x, z), step = Math.max(Math.abs(ground.height(x + 0.5, z) - y), Math.abs(ground.height(x, z + 0.5) - y)); if (step > 0.75) bad.push(`${step.toFixed(1)} m at ${s} m, ${d} m beside`); } }
+    expect(bad.slice(0, 12)).toEqual([]);
+  });
+}
+
 /** What every stage of open desert has to keep (docs/DUST-RUN.md); each of them has a test file of its own that asks for the rest */
 export async function desert(id: string, /** no bend is tighter, metres */ tightest: number, /** as much room there is beside the track, but for thin posts and the arches */ clear: number) {
   const spec = stageById(id)!, stage = await generateStage(spec), ground = createGround(stage), road = stage.road, ways = stage.joker ? [road, stage.joker] : [road], hit: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, surface: 0, wet: 0, s: 0, d: 0 };
@@ -55,7 +65,7 @@ export async function desert(id: string, /** no bend is tighter, metres */ tight
     for (let n = 0; n < 1200; n++) { const i = Math.round(c.s - road.s0), [a, b, q, w] = c.quat, psi = Math.atan2(2 * (w * b + a * q), 1 - 2 * (a * a + b * b)), want = road.psi[i]! + (c.d - far) * 0.02, err = Math.atan2(Math.sin(want - psi), Math.cos(want - psi)) - c.angVel[1] * 0.12; v.step(1 / 120, { steer: Math.max(-1, Math.min(1, -err * 2.4)), throttle: 0.7, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false }, []);
       expect(Math.abs(c.s - was)).toBeLessThan(2.2); was = c.s; expect(Math.abs(c.d - ((c.pos[0] - road.x[i]!) * Math.cos(road.psi[i]!) - (c.pos[2] - road.z[i]!) * Math.sin(road.psi[i]!)))).toBeLessThan(3); } expect(c.s).toBeGreaterThan(430);
   });
-  level(stage, ground);
+  level(stage, ground); smooth(stage, ground);
   test('made twice it is the same to the last bit', async () => { const again = await generateStage(spec); expect(again.road).toEqual(road); expect(again.colliders).toEqual(stage.colliders); expect(again.props).toEqual(stage.props); expect(again.terrain.levels.map(l => l.height)).toEqual(stage.terrain.levels.map(l => l.height)); }, 120000);
   return { spec, stage, ground, road, at, hit };
 }

@@ -17,12 +17,12 @@ let frame: (t: number) => void = () => {}, now = 0;
 g.requestAnimationFrame = (f: (t: number) => void) => { if (f.name === 'frame') frame = f; else setTimeout(() => f(0), 0); return 0; };
 g.fetch = () => new Promise(() => {}); console.warn = () => {}; const said: string[] = []; console.error = (...a: unknown[]) => { said.push(a.map(String).join(' ')); };
 
-let page: any, results: any = null, info: any = null, hud: any = null; const rivals: (string | null)[] = [], shown: string[] = [], toasts: string[] = [], heard: string[] = []; /** what the sound gets with every picture */ let ear: ((f: AudioFrame) => void) | null = null; /** what the page does with a button of the controller */ let nav: ((way: string) => void) | null = null;
-mock.module('../../src/ui/index.ts', () => ({ createUI: (_: unknown, on: any) => { page = on; return new Proxy({ ready: Promise.resolve(), typing: false, get screen() { return shown.at(-1); }, go: (s: string, d: any) => { shown.push(s); if (s === 'results') results = d; on.screenChanged(s); }, stageReady: (i: any) => { info = i; }, hud: (h: any) => { hud = { ...h }; }, nav: (way: string) => { nav?.(way); }, toast: (t: string) => { toasts.push(t); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }); } }));
+let page: any, results: any = null, info: any = null, hud: any = null; const rivals: (string | null)[] = [], shown: string[] = [], toasts: string[] = [], heard: string[] = []; /** what the sound gets with every picture */ let ear: ((f: AudioFrame) => void) | null = null; /** what the page does with a button of the controller */ let nav: ((way: string) => void) | null = null; /** the photograph over the road, and the card that has yet to draw what lies behind it */ let photo: string | null = null, drawn = () => {};
+mock.module('../../src/ui/index.ts', () => ({ createUI: (_: unknown, on: any) => { page = on; return new Proxy({ ready: Promise.resolve(), typing: false, get screen() { return shown.at(-1); }, go: (s: string, d: any) => { shown.push(s); if (s === 'results') results = d; on.screenChanged(s); }, stageReady: (i: any) => { info = i; }, scenery: (stage: string | null) => { photo = stage; }, hud: (h: any) => { hud = { ...h }; }, nav: (way: string) => { nav?.(way); }, toast: (t: string) => { toasts.push(t); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }); } }));
 mock.module('../../src/audio/index.ts', () => ({ createAudio: () => new Proxy({ prepare: async () => {}, unlock: async () => {}, speak: (clips: string[]) => { heard.push(clips.join(' ')); }, update: (_: number, f: any) => { ear?.(f); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 /** the last pictures: where the two cars were */
 let other: RivalFrame | null = null, here = true, close = Infinity, /** nobody beside the drivers */ alone: boolean | undefined; /** what the picture was told about the longer way of a circuit */ const shut: boolean[] = [];
-mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, rivals: async (looks: unknown[]) => looks.map(() => true), get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, garage: () => false, shut: (it: boolean) => { shut.push(it); },
+mock.module('../../src/gfx/index.ts', () => ({ createWorld: () => new Proxy({ prepare: async () => {}, carReady: async () => {}, rival: async (look: any) => { rivals.push(look?.id ?? null); }, rivals: async (looks: unknown[]) => looks.map(() => true), get company() { return here && rivals.at(-1) != null; }, standing: 'vesper', thuds: [], load: async () => {}, settled: () => new Promise<void>(ok => { drawn = ok; }), garage: () => false, shut: (it: boolean) => { shut.push(it); },
   frame: (scene: any) => { alone = scene.alone; other = scene.rival; if (other && scene.car) close = Math.min(close, Math.hypot(other.car.pos[0] - scene.car.pos[0], other.car.pos[2] - scene.car.pos[2])); } } as any, { get: (o, k) => k in o ? o[k] : () => {} }) }));
 const base = testStage(); base.notes = []; base.splits = [300];
 (Stages.prototype as any).generate = async function (spec: StageSpec) { const stage = spec.id === 'soggy-1' ? await generateStage(spec) : { ...base, spec }, made = { stage, ground: createGround(stage), preview: makePreview(stage.road, [], stage.medals) }; if (spec.id === 'glen-1') this.glen = made; return made; };
@@ -31,6 +31,11 @@ const glen = STAGES[0]!, pictures = (n: number) => { for (let i = 0; i < n; i++)
 const start = async (against?: string) => { page.startStage(glen, { ghost: false, against }); await rest(60); expect(shown.at(-1)).toBe('drive'); };
 (await import('../../src/game/index.ts')).startGame(); await rest(60);
 afterAll(() => { expect(said).toEqual([]); });
+
+test('the photograph goes when the card has drawn the road behind it, and nothing of the film is missed', async () => {
+  const at = () => g.game.state.scene.car.s; expect(photo).toBe('glen-1'); pictures(12); const s = at(); pictures(60); await rest(); expect(photo).toBe('glen-1'); expect(at()).toBe(s);
+  drawn(); await rest(); expect(photo).toBeNull(); pictures(60); expect(at()).toBeGreaterThan(s);
+});
 
 test('a whole race: side by side at the start, a gap on the way, a result, coins and a film', async () => {
   const coins = page.purse.coins; await start('Dusty Road'); expect(rivals.at(-1)).toBe('vesper'); expect(info.against).toBe('Dusty Road'); expect(info.ghost).toBe(false);

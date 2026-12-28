@@ -259,7 +259,7 @@ class Rally {
   /** how far it is */
   private told: [done: number, label: string] = [0, 'Surveying the route'];
   /** pictures still to be drawn before the photograph in front of the film goes */
-  private unveil = 0;
+  private unveil = 0; /** the photograph waits for the card, and the film behind it for the photograph */ private held = false;
   private roll = 0;
   private hudVisible = true;
   private doors = false;
@@ -1289,8 +1289,10 @@ class Rally {
     this.updateAudio(time, paused);
     if (this.screen === 'drive') this.updateHud();
     this.world!.frame(scene);
-    if (this.unveil && !--this.unveil) this.ui.scenery(null);
+    if (this.unveil && !--this.unveil) void this.reveal();
   }
+  /** the photograph goes once there is really something behind it: the first time ever, the card takes seconds to draw a stage */
+  private async reveal(): Promise<void> { this.held = this.phase === 'menu'; await this.world!.settled(); this.held = false; if (this.current) this.ui.scenery(null); }
 
   private updateAudio(dt: number, paused: boolean): void {
     const audio = this.audioFrame, cam = audio.camera, scene = this.scene.camera, car = this.pictured;
@@ -1416,7 +1418,7 @@ class Rally {
     if (!live && !foreground && !document.hidden && this.skipped++ % 4) { this.world?.idle(); return; } // somebody is using another window: fewer pictures are enough
     if (foreground) this.skipped = 0;
     this.rev(dt, stamp, foreground); if (this.showHome(dt)) return;
-    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.screen === 'loading' && this.stages.busy) { this.world?.idle(); return; } // nobody sees through the loading page, and the road is made sooner
+    if (!this.vehicle || this.worldBusy || !this.current || !this.rig || this.held && this.phase === 'menu' || this.screen === 'loading' && this.stages.busy) { this.world?.idle(); return; } // nobody sees through the loading page, and the road is made sooner
     this.events.length = 0;
     const replay = this.phase === 'replay';
     const activeScreen = this.phase === 'menu' ? this.screen !== 'loading'
