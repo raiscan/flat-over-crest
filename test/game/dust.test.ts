@@ -29,7 +29,7 @@ test('every machine that may go has times of its own on every stage, and the slo
 });
 
 /** Rows of gold that tools/dust.ts has not worked out again since it lets everybody try every way: for some machines they are up to a fifth too easy. Whoever does so takes the stage out here */
-const OLD_ROWS = ['gorge-1', 'dunes-1', 'salt-1', 'storm-1', 'medina-1'];
+const OLD_ROWS = ['gorge-1', 'dunes-1', 'salt-1', 'storm-1'];
 /** gold that is unusual for the machine, and why that is right */
 const UNUSUAL: Record<string, string> = { 'moonster pass-1': 'its own best on the tar of the pass is hardly quicker than the computer (98 % of its pace), on the gravel of the château 88 %' };
 test('gold is as hard for every machine as for the others: against its own pace, and against what is usual on that stage for its class', () => {
