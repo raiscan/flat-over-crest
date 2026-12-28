@@ -14,7 +14,7 @@ import { Mason, type Piece } from './masonry.ts';
  */
 const LONG = 4000, SEA = 0, QUAY = 4;
 const ground = carpet([[0, 0, 0], [95, 280, 70], [-70, 560, 52], [70, 790, 40], [-90, 980, 26], [95, 1150, 24], [-30, 1370, 46], [70, 1620, 60], [-60, 1870, 60], [44, 2120, 50], [44, 2330, 16], [152, 2342, 15], [160, 2505, 15], [62, 2520, 15], [54, 2690, 15], [190, 2708, 16], [198, 2880, 22], [262, 2990, 40], [262, 3420, 0]], LONG,
-  slope([[-90, 128], [0, 123], [1400, 60], [2320, 14], [2520, QUAY + 0.1], [LONG, QUAY + 0.1], [LONG + 58, QUAY + 0.1], [LONG + 74, QUAY + 1.4], [LONG + 220, QUAY + 1.4]]));
+  slope([[-90, 128], [0, 123], [1400, 60], [2320, 14], [2520, QUAY + 0.1], [LONG, QUAY + 0.1], [LONG + 12, QUAY + 0.1], [LONG + 46, QUAY + 1.4], [LONG + 220, QUAY + 1.4]]));
 /** where the houses begin, and where the quay */
 const TOWN = 2500, KAI = 3560;
 /** the edge of the quay on the east, and at its northern end */
@@ -27,7 +27,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     if (flat > 0) h = lerp(h, QUAY + smoothstep(60, -240, x) * 16 + smoothstep(-140, -900, x) * 140 * (0.8 + 0.4 * N.at(x / 300, n / 300)), flat);
     // the sea: east of the quay and beyond its end; farther south it eats into the hillside in small bays
     const shore = n > 2760 ? EAST - 262 : lerp(420 + 60 * M.at(n / 170, 2.2), EAST - 262, smoothstep(2380, 2700, n)), wet = Math.max(smoothstep(0, n > 2760 ? 0.5 : 26, x - 262 - shore), n > NORTH - 2 && far > 9 ? smoothstep(NORTH - 0.5, NORTH, n) : 0, smoothstep(3900, 4300, n + 0.2 * x));
-    if (wet > 0) h = lerp(h, SEA - 0.4, saturate(wet)); return h;
+    if (n > 3430 && far < 14) h = lerp(high, h, smoothstep(6.5, 12, far)); /* up the ramp */ if (wet > 0) h = lerp(h, SEA - 0.4, saturate(wet)); return h;
   };
 }
 const wood = (N: Noise2, x: number, z: number): number => { const n = -z; return saturate((N.at(x / 120, n / 120) + 0.15) * 2.5) * smoothstep(2150, 1950, n); };
@@ -57,7 +57,7 @@ export const ferry: Later = {
     rough: 0.12, wild: 0.5, wet: 0.2, puddles: 0.15, steepest: 0.9, droplets: 0.02, dropStrength: 0.2, forest: 0.35, density: 0.035, jumps: 0,
     like: 'col', sections: () => ({ flow: 1 }), setPieces: ['flow'], lively: 0, steepWant: 0, crests: 0.55, relief: 120, rolling: 0.03, kmh: [90, 90], apart: 14,
     bend: [0, 1, 0, 1], aside: 0, wide: 0, fall: 0, knolls: [0, 1], pull: 0, smooth: 0, fine: [1.4, 150], gullies: 0, bumpy: 0.25, bluff: 2, burns: 0,
-    block: 170, edge: [50, 0.25], treeline: () => 1e6, skirts: 0.2, lush: 0.5, stones: 0.5, homes: 0,
+    block: 170, edge: [50, 0.25], treeline: () => 1e6, skirts: 0.2, lush: 0.5, stones: 0.5, homes: 0, onward: 0.78,
   },
   species: { spruce: [sp('scots_pine_open_01', 1, 0.62, 1.1, 0.26, 12.6, 0.05)], pine: [sp('scots_pine_open_01', 1, 0.62, 1.1, 0.26, 12.6, 0.05)], broad: [sp('scots_pine_open_01', 1, 0.62, 1.1, 0.26, 12.6, 0.05)], young: [], open: [], skirt: [], bush: LOW, fern: [], heath: LOW, stump: [], log: [], stick, rock: [sp('boulder_granite_01', 1, 0.5, 1.1, 1.0, 1.25, 0.2)] },
   roads: [{ id: 'ferry-1', name: 'The Night Ferry', look: 'ferry_night', seed: 33, length: LONG, difficulty: 0.5 }],

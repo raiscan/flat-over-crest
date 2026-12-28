@@ -8,7 +8,7 @@ import { ActionBar, Prompts, cycle, pageHead, type Ctx, type Plan, type Screen }
 import { PurseTag, confetti } from './cups.ts';
 import { css } from './css.ts';
 import { add, clear, h, setText, toggle } from './dom.ts';
-import { delta, placeWord, stageTime } from './format.ts';
+import { delta, distance, placeWord, stageTime } from './format.ts';
 import { icon, medalDisc, trophy } from './glyphs.ts';
 import { dustBadge } from './shields.ts';
 import { Shots, ghostOn } from './stages.ts';
@@ -23,8 +23,8 @@ export const DUST_CSS = css`
 .foc-dust .name { font: 700 124u/.95 'FOC Cond', sans-serif; letter-spacing: .008em; text-transform: uppercase; white-space: nowrap; margin: 10u 0 0 -4u; }
 .foc-dust .main p { font: 400 36u/1.32 'FOC Text', sans-serif; margin: 20u 0 0; max-width: 860u; color: var(--ink); text-shadow: 0 1u 12u rgba(0,0,0,.8); } .foc-dust .main p + p { margin-top: 9u; }
 .foc-dust .gold { display: flex; align-items: center; gap: 16u; margin-top: 20u; font: 600 58u/1 'FOC Cond', sans-serif; } .foc-dust .gold .foc-medal { width: 62u; height: 62u; } .foc-dust .gold small { font-size: 32u; color: var(--dim); margin-left: 12u; }
-.foc-dust .main .foc-shield { display: block; height: 240u; margin: -12u 0 -6u -6u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
-.foc-dust .classes { display: flex; gap: 14u; margin-top: 26u; pointer-events: auto; }
+.foc-dust .main .foc-shield { display: block; height: 216u; margin: -16u 0 -8u -6u; filter: drop-shadow(0 9u 27u rgba(0,0,0,.66)); }
+.foc-dust .classes { display: flex; gap: 14u; margin-top: 22u; pointer-events: auto; }
 .foc-dust .classes button { display: flex; align-items: center; gap: 12u; padding: 12u 24u 9u; border-radius: 8u; background: rgba(8,10,11,.72); color: var(--dim); font: 700 46u/1 'FOC Cond', sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .foc-dust .classes button.on { background: var(--sig); color: #14181a; } .foc-dust .classes button .foc-ico { width: 34u; height: 34u; } .foc-dust .classes button .foc-cup { width: 44u; height: 44u; }
 .foc-dust .side { position: absolute; right: 0; top: 330u; width: 640u; padding: 16u 22u 18u; border-radius: 10u; background: rgba(8,10,11,.72); }
@@ -94,8 +94,8 @@ export class DustScreen implements Screen {
       add(this.main, [h('div', 'foc-label sig', 'Dust Run'), h('div', 'name foc-shadow', 'Give up?'), p('Then this journey is over. Your medals stay.')]);
       this.bar.set([{ label: 'No, carry on', act: () => { this.asked = false; this.draw(); } }, { label: 'Yes, give up', act: () => { dust.giveUp(); this.enter(); } }]);
     } else if (on && next) {
-      const best = dustTimes(next.id, on.car, ctx.settings().real), rows = dust.rows(), i = roads.indexOf(next); add(this.main, [h('div', 'foc-label sig', `Stage ${i + 1} of ${roads.length}  \u00b7  ${(next.length / 1000).toFixed(1)} km`), h('div', 'name foc-shadow', next.name),
-        best && h('div', 'gold', medalDisc('gold') as unknown as Node, stageTime(best.gold)), p(factsOf(next.place)?.line ?? ''), i ? null : p('After every stage you can take a break. The game remembers where you are.')]);
+      const best = dustTimes(next.id, on.car, ctx.settings().real), rows = dust.rows(), i = roads.indexOf(next); add(this.main, [h('div', 'foc-label sig', `Stage ${i + 1} of ${roads.length}  \u00b7  ${distance(next.length, ctx.settings().units)}`), h('div', 'name foc-shadow', next.name),
+        best && h('div', 'gold', medalDisc('gold') as unknown as Node, stageTime(best.gold)), p(factsOf(next.place)?.line ?? ''), i ? null : p('You can take a break after every stage.')]);
       if (on.runs.length) add(this.side, dustTable({ rows })); this.bar.set([{ label: 'Drive', act: drive('next') }, ...(retry ? [retry] : []), stop]);
     } else if (on) {
       const rows = dust.rows(), place = placeOf(rows), cup = cupFor(place), whole = on.runs.reduce((sum, r) => sum + r.time, 0); add(this.main, [h('div', 'foc-label sig', 'Dust Run'), h('div', 'name foc-shadow', 'You are there!'), h('div', 'there', cup ? trophy(cup) : null, dustBadge(c)),
@@ -103,7 +103,7 @@ export class DustScreen implements Screen {
       add(this.side, dustTable({ rows })); this.bar.set([{ label: 'A new journey', act: () => { dust.giveUp(); this.enter(); } }, ...(retry ? [retry] : []), { label: 'Cups', act: () => ctx.open('cups') }]);
     } else {
       const open = dust.opens(c), arrived = dust.arrived[c], tabs = CLASSES.map(q => { const el = h('button', q === c ? 'on' : '', dust.opens(q) ? null : icon('lock'), dust.best[q] ? trophy(dust.best[q]) : null, NAME[q]); el.type = 'button'; el.addEventListener('click', () => this.turn(q)); return el; });
-      add(this.main, [dustBadge(c), h('div', 'classes', ...tabs), ...(open ? [p(arrived ? 'Once more, from the snow to the desert? The others are waiting.' : `Eight stages, one ${ONE[c]}, and seven others who want to win. The first three get a trophy!`), arrived ? null : p('Whoever gets there has a new sticker.')]
+      add(this.main, [dustBadge(c), h('div', 'classes', ...tabs), ...(open ? [p(arrived ? 'Once more, from the snow to the desert? The others are waiting.' : `Eight stages, one ${ONE[c]}, seven others. The first three get a trophy, and whoever gets there gets a sticker!`)]
         : dust.trucksEarned && !ordinary().length ? [p('The trucks are still being built. They will be yours!')] : [p('Win a medal on all eight stages: all of them with bikes, or all of them with cars. Then the trucks are yours!')])]);
       this.bar.set(open && this.machines().length ? [{ label: 'Start', act: () => { if (dust.begin(ctx.settings().car)) this.enter(); } }] : [{ label: 'Back', act: () => ctx.open('cups') }]);
     }

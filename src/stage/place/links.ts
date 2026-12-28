@@ -15,6 +15,7 @@ export function ship(m: Mason, spot: Spot): void {
   put(0, L / 2 + 6, 2 * W - 3, 3, L - 26, { ...white, at: 8.9 }); put(0, L / 2 + 10, 2 * W - 6, 3, L - 44, { ...white, at: 11.9 }); put(0, L - 24, 2 * W - 2, 3.4, 10, { ...white, at: 14.9 }); put(0, L / 2, 6, 7, 9, { stuff: 'paint', tone: 0.05, at: 14.9, solid: false }); put(0, L / 2, 6.2, 1.6, 9.2, { stuff: 'paint', tone: 0.92, at: 18.6, solid: false });
   put(0, L - 22, 0.35, 11, 0.35, { stuff: 'steel', tone: 0.6, at: 18.3, solid: false }); for (const e of [-1, 1]) for (let q = 0; q < 6; q++) put(e * (W - 0.4), 22 + q * 11, 1.9, 1.7, 7, { stuff: 'paint', tone: 0.35, at: 10.6, solid: false });
   for (let q = 6; q < L; q += 12) for (const e of [-1, 1]) put(e * 3.2, q, 0.24, 0.12, 2.4, { stuff: 'lamp', tone: 0.8, at: STEP + 4.7, solid: false });
+  put(0, L / 2, 2 * DECK, 0.3, L, { stuff: 'steel', tone: 0.35, at: STEP - 0.285, solid: false }); // the deck
   // the door has come down, and stripes show where one drives in
   for (const e of [-1, 1]) { put(e * (DECK + 0.6), -0.3, 0.8, 6, 0.8, { stuff: 'cloth', tone: 0.12, at: STEP - 0.8 }); put(e * (DECK + 0.6), -0.35, 0.5, 0.5, 0.5, { stuff: 'lamp', tone: 0.1, at: STEP + 5.3, solid: false }); }
 }

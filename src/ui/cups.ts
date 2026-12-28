@@ -69,7 +69,7 @@ export const CUPS_CSS = css`
 .foc-cups .two .prize { font-size: 32u; bottom: 9u; }
 /* the two championships are the biggest: they come last, one in each row */
 .foc-cups .shelf.doors { grid-template-columns: repeat(var(--cols), 1fr) 1.55fr; } .foc-cups .doors .foc-cupcard { grid-column: auto; } .foc-cups .foc-cupcard.door { grid-column: calc(var(--cols) + 1); grid-row: calc(var(--i) - var(--n)); background: radial-gradient(circle at 50% 40%, #2a3238, #0c0f11 78%); display: grid; place-items: center; } .foc-cups .foc-cupcard.door.whole { grid-row: 1; } .foc-cups .two .foc-cupcard.door.whole { grid-row: 1 / span 2; height: auto; }
-.foc-cups .shelf.doors { grid-template-columns: repeat(var(--cols), 1fr) 1.5fr 1.5fr; } .foc-cups .foc-cupcard.door.far { grid-column: calc(var(--cols) + 2); }
+.foc-cups .shelf.doors { grid-template-columns: repeat(var(--cols), 1fr) 1.36fr 1.36fr; } .foc-cups .two.doors .name { font-size: 27u; } .foc.compact .foc-cups .two.doors .name { font-size: 18u; } .foc-cups .foc-cupcard.door.far { grid-column: calc(var(--cols) + 2); }
 .foc-cupcard.door .foc-shield { width: 84%; height: auto; filter: drop-shadow(0 8u 22u rgba(0,0,0,.6)); } .foc-cupcard.door .state { position: absolute; left: 0; right: 0; bottom: 14u; font: 600 30u/1 'FOC Cond', sans-serif; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); } .foc-cupcard.door.mine .state { color: var(--good); }
 .foc.compact .foc-cupcard.door .state { font-size: 20u; bottom: 8u; } .foc.compact .foc-cupcard.door .foc-shield { width: 74%; }
 .foc-cups .two.doors .name { font-size: 31u; white-space: nowrap; } .foc.compact .foc-cups .two.doors .name { font-size: 21u; }

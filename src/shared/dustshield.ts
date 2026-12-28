@@ -34,6 +34,6 @@ export function dustShield(c: DustClass): Layer[] {
     // sand in the air behind it
     ...([[64, 122, 9], [52, 131, 11], [80, 119, 6], [41, 142, 12], [69, 134, 6]] as const).map(([x, y, r]): Layer => ({ d: ring(x, y, r), fill: '#ffe2ae', inside: true })),
     ...MACHINE[c].map(([d, w]): Layer => (w ? { d, line: DARK, w, at: fly } : { d, fill: DARK, at: fly })),
-    { d: 'M8 134H252L242 158L252 182H8L18 158Z', fill: DARK, line: INK, w: 4.5 }, ...word('DUST RUN', 130, 143, 0.58, INK), ...word("'27", 130, 187, 0.23, INK),
+    { d: 'M8 134H252L242 158L252 182H8L18 158Z', fill: DARK, line: INK, w: 4.5 }, ...word("DUST RUN '27", 130, 145.5, 0.462, INK),
   ];
 }

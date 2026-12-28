@@ -46,7 +46,7 @@ export const pass: Later = {
     rough: 0.12, wild: 0.9, wet: 0.15, puddles: 0.1, steepest: 0.95, droplets: 0.05, dropStrength: 0.3, forest: 0.45, density: 0.04, jumps: 0,
     like: 'col', sections: () => ({ flow: 1 }), setPieces: ['flow'], lively: 0, steepWant: 0, crests: 0.55, relief: 200, rolling: 0.03, kmh: [90, 90], apart: 14,
     bend: [0, 1, 0, 1], aside: 0, wide: 0, fall: 0, knolls: [0, 1], pull: 0, smooth: 0, fine: [2, 150], gullies: 0, bumpy: 0.4, bluff: 5, burns: 0,
-    block: 170, edge: [50, 0.25], treeline: () => 1e6, skirts: 0.4, lush: 0.4, stones: 1.1, homes: 0,
+    block: 170, edge: [50, 0.25], treeline: () => 1e6, skirts: 0.4, lush: 0.4, stones: 1.1, homes: 0, onward: 0.62,
   },
   species: { spruce: [...spruce, ...lowSpruce(1)], pine: spruce, broad: spruce, young: lowSpruce(1), open: [], skirt: lowSpruce(1), bush: [], fern: [], heath: [], stump, log, stick, rock: [sp('boulder_granite_01', 1, 0.6, 1.3, 1.0, 1.25, 0.2), sp('boulder_granite_02', 1.4, 0.6, 1.3, 0.7, 0.78, 0.2)] },
   roads: [{ id: 'pass-1', name: 'The Pass', look: 'pass_dusk', seed: 21, length: LONG, difficulty: 0.5 }],

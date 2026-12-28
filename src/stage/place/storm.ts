@@ -58,7 +58,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
 }
 
 export const storm: Later = {
-  params: country({ half: [3.5, 3.5], relief: 12 }),
+  params: country({ onward: 0.9, half: [3.5, 3.5], relief: 12 }),
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: BUSH, fern: [], heath: [], stump: [], log: [], stick: [], rock: ROCKS },
   roads: [{ id: 'storm-1', name: 'The Storm', look: 'storm_dust', seed: 88, length: LONG, difficulty: 0.4 }],
   looks: ['storm_dust'], names: [['The'], ['Storm']], gap: ' ',

@@ -62,7 +62,7 @@ export const medina: Later = {
     rough: 0.18, wild: 0.1, wet: 0, puddles: 0, steepest: 0.7, droplets: 0, dropStrength: 0, forest: 0, density: 0.001, jumps: 0,
     like: 'terra', sections: () => ({ tech: 1 }), setPieces: ['tech'], lively: 0, steepWant: 0, crests: 0.6, relief: 20, rolling: 0.02, kmh: [70, 70], apart: 14,
     bend: [0, 1, 0, 1], aside: 0, wide: 0, fall: 0, knolls: [0, 1], pull: 0, smooth: 0, fine: [0, 97], gullies: 0, bumpy: 0, bluff: 0, burns: 0,
-    block: 400, edge: [60, 0.2], treeline: () => 1e6, skirts: 0, lush: 0, stones: 0, homes: 0,
+    block: 400, edge: [60, 0.2], treeline: () => 1e6, skirts: 0, lush: 0, stones: 0, homes: 0, onward: 0.68,
   },
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: PALM, fern: [], heath: [], stump: [], log: [], stick: [], rock: [sp('boulder_ochre_01', 1, 0.4, 1, 0.55, 0.53, 0.25)] },
   roads: [{ id: 'medina-1', name: 'The Mud City', look: 'medina_gold', seed: 71, length: LONG, difficulty: 0.5 }],

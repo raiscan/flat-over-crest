@@ -119,7 +119,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
 }
 
 export const dunes: Later = {
-  params: country({ grip: 7 }),
+  params: country({ onward: 0.66, grip: 7 }),
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: BUSH, fern: [], heath: [], stump: [], log: [], stick: [], rock: ROCKS }, kinds: KOPJES.map(q => q.kind),
   roads: [{ id: 'dunes-1', name: 'First Dunes', look: 'dunes_low', seed: 27, length: LONG, difficulty: 0.3 }],
   looks: ['dunes_low'], names: [['First'], ['Dunes']], gap: ' ',

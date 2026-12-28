@@ -43,14 +43,14 @@ export const chateau: LaterLook = {
   ground: { ...ground([0.20, 0.21, 0.19], 0.7, TURF, FROST, { TRACK: '0.22' }) },
   airs: { chateau_frost: air({ sky: 'glen_break', sunSide: 0.85, skyGain: 1.15, sunGain: 4.2, sun: [1.42, 1.0, 0.66], sunElevation: 0.17, sunSize: 0.9, fog: { density: 0.0022, falloff: 0.055, haze: 0.00007, tint: [1.02, 0.98, 1.0], extinction: [0.92, 1, 1.10], g: 0.78, sun: 1.1, banks: 0.5 }, wet: 0.12, rain: 0, snow: 0, wind: 0.12, exposure: 1.24, adapt: 0.42, grade: grade(1.46, 1.08, 0.015), lamps: 0, windows: 1.4 }) },
   palette: { ...GREY, clod: [0.20, 0.17, 0.13], dust: [0.52, 0.50, 0.47] }, dirt: [0.20, 0.17, 0.13],
-  herds: [], birds: { soar: ['raven', 0.8, 2] }, crowd: 'wet', homes: 'glen', fresh: 0, cover: { as: 'glen' },
+  herds: [], birds: { loop: ['crow', 1.6, 9], rest: ['crow', 3, 10] }, crowd: 'wet', homes: 'glen', fresh: 0, cover: { as: 'glen' },
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.60, 0.58, 0.55])],
 };
 /** The Pass: the sun is going down straight ahead on the far side */
 export const pass: LaterLook = {
   ground: { ...ground([0.26, 0.26, 0.24], 0.75, HILL, SNOWED, { TARMAC: 1 }), snow: -78 },
   airs: { pass_dusk: air({ sky: 'terra_low', sunSide: -0.55, skyGain: 1.0, sunGain: 3.6, sun: [1.46, 0.94, 0.52], sunElevation: 0.155, sunSize: 0.8, tint: [1.06, 0.98, 1.04], fog: { density: 0.0004, falloff: 0.010, haze: 0.00005, tint: [1.04, 0.97, 1.02], extinction: [0.90, 1, 1.14], g: 0.76, sun: 0.9, banks: 0.15 }, wet: 0.15, rain: 0, snow: 0, wind: 0.3, exposure: 1.16, adapt: 0.42, grade: grade(1.50, 1.08, 0.01), lamps: 0.5, lampPower: 10, windows: 2.2 }) },
-  palette: GREY, dirt: [0.24, 0.23, 0.21], herds: [], birds: { soar: ['eagle', 1.2, 1] }, crowd: 'snow', homes: 'col', cover: { as: 'col' },
+  palette: GREY, dirt: [0.24, 0.23, 0.21], herds: [], birds: { soar: ['eagle', 1.2, 1], loop: ['chough', 1.8, 9] }, crowd: 'snow', homes: 'col', cover: { as: 'col' },
   lay: (p, add, _, rng) => { if (p.type === 'snowpole') add('snowpole', p.x, p.y, p.z, p.yaw, rng.next()); else post(p, add, rng); }, extras: r => [new Desert(r, [0.6, 0.6, 0.6])],
 };
 /** The Night Ferry: a clear night, and all the light there is comes from people */

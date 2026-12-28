@@ -22,7 +22,7 @@ const LONG = 4909, SEA = 0, KEY = 3.6;
 /** how wide the floor of the gorge is, from the track to each wall; and how high the walls are */
 const WIDE = course([[0, 90], [330, 70], [520, 25], [1180, 22], [1330, 26], [2363, 22], [2683, 30], [3013, 24], [4080, 24], [4434, 46], [4634, 150]]), WALLS = course([[180, 0], [560, 58], [1500, 74], [2663, 52], [3413, 78], [4132, 52], [4484, 14], [4684, 2]]);
 const ground = carpet([[0, 0, 0], [0, 330, 110], [110, 590, 90], [-20, 850, 80], [90, 1090, 95], [-10, 1420, 130], [130, 1720, 80], [-30, 1930, 70], [60, 2190, 85], [-40, 2420, 90], [40, 2700, 120], [-60, 2960, 85], [70, 3190, 90], [-60, 3560, 140], [70, 3900, 110], [-20, 4180, 120], [-20, 4640, 0]], LONG,
-  course([[-90, KEY + 1.4], [-8, KEY + 1.4], [16, KEY], [120, KEY], [420, 10], [1300, 34], [2063, 44], [2613, 37.2], [2763, 37.2], [3413, 58], [4334, 76], [4909, 80], [5109, 80]]), [WIDE, WALLS]);
+  course([[-90, KEY + 1.3], [4, KEY + 1.3], [38, KEY], [120, KEY], [420, 10], [1300, 34], [2063, 44], [2613, 37.2], [2763, 37.2], [3413, 58], [4334, 76], [4909, 80], [5109, 80]]), [WIDE, WALLS]);
 const BAND = 21;
 
 /** the rocks between the two ways of a fork: x, n, half as long, half as wide, how high; and how much farther away the wall behind them stands */
@@ -39,7 +39,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     if (e > -9 && t > 0.5) h += t * (0.16 * smoothstep(-9, 6, e) + 0.30 * smoothstep(1, 7, e) + 0.12 * smoothstep(9, 20, e) + 0.26 * smoothstep(20, 27, e + 3 * M.at(x / 15, n / 15)) + 0.16 * smoothstep(34, 90, e)) + smoothstep(60, 900, e) * 46 * saturate(0.6 + N.fbm(x / 520, n / 520, 3));
     for (const [ix, iN, long, broad, tallest] of ISLES) { const u = (n - iN) / long, v = (x - ix) / broad, r = Math.sqrt(u * u + v * v) + 0.14 * M.at(x / 14, n / 14); if (r < 1.4) h += tallest * (0.22 * smoothstep(1.35, 1.0, r) + 0.5 * smoothstep(1.02, 0.86, r) + 0.28 * smoothstep(0.7, 0.45, r)); }
     { const d = Math.abs(n - streamAt(x, M)); if (d < 26 && far < 70) h -= 0.95 * smoothstep(20, 5, d); }
-    if (n < 90) h = lerp(h, KEY, smoothstep(90, 40, n) * smoothstep(60, 20, Math.abs(x))); // the quay
+    if (n < 90) h = lerp(h, KEY, smoothstep(90, 40, n) * smoothstep(60, 20, Math.abs(x)) * (n < 60 ? smoothstep(6.5, 12, far) : 1)); // the quay, and the ramp out of the ship
     // the sea behind us, and a flat shore with the first dunes beside the gorge
     if (n < 220) { const wet = Math.max(smoothstep(-6, -6.6, n) * (far > 9 ? 1 : 0), smoothstep(60, -40, n - 0.1 * Math.abs(x) + 26 * M.at(x / 130, 1.1)) * smoothstep(34, 60, Math.abs(x))); if (wet > 0) h = lerp(h, SEA - 0.4, wet); }
     return h;
@@ -63,7 +63,7 @@ function dress(k: Kit, when: 'first' | 'last'): void {
 }
 
 export const gorge: Later = {
-  params: { ...country({ half: [3.7, 3.7], grip: 6.8, topSpeed: 50, relief: 80, stones: 0, rough: 0.5, wild: 0.6, cutSlope: 0.5, fillSlope: 0.35, kmh: [110, 110] }) },
+  params: { ...country({ onward: 0.88, half: [3.7, 3.7], grip: 6.8, topSpeed: 50, relief: 80, stones: 0, rough: 0.5, wild: 0.6, cutSlope: 0.5, fillSlope: 0.35, kmh: [110, 110] }) },
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: BUSH, fern: [], heath: [], stump: [], log: [], stick: [], rock: ROCKS }, kinds: [GUM.kind, YOUNG_GUM.kind],
   roads: [{ id: 'gorge-1', name: 'The Gorge', look: 'gorge_morning', seed: 44, length: LONG, difficulty: 0.4 }],
   looks: ['gorge_morning'], names: [['The'], ['Gorge']], gap: ' ', sheer: 'exact', sea: SEA, land, wood: () => 0,
