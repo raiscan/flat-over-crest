@@ -1252,7 +1252,7 @@ export function tuningFor(id: CarId, fit: Fit = TEAM, real = false, career = fal
     gears.pull = short.pull; rubber.traction *= short.traction;
   } else if (fit.gears) {
     const far = real && !career && delta.real?.long || long.stretch;
-    gears.speeds = v.map((x, i) => i ? x*lerp(long.stretch,far,(i-1)/(last-1)) : x);
+    gears.speeds = v.map((x, i) => i ? x*lerp(long.stretch,far,last > 1 ? (i-1)/(last-1) : 1) : x); // the Kettle has only two
     gears.pull = long.pull;
   }
   // 160 mph is not the end for them any more, 213 is; as the team sends them out, only the largest gets that far
