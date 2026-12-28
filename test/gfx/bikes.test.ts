@@ -67,7 +67,7 @@ for (const id of Object.keys(FRAME) as Bike[]) test(id + ' stands on its foot an
     const up = part('wheel_FL')!.at[1];
     m.inside = true; m.car.wheels[0].travel = .06; m.car.wheels[2].travel = .04; m.car.wheels[0].steer = .2;
     act.update(m); expect(part('crew_rider_head')).toBeNull(); expect(part('crew_rider_chest')).toBeNull();
-    expect(part('crew_rider_sleeve_L')).toBeTruthy(); expect(act.headlamp!.turn).toBeGreaterThan(.15);
+    expect(part('crew_rider_sleeve_L')).toBeTruthy(); if (frameOf(id)?.still) expect(act.headlamp!.turn).toBe(0); else expect(act.headlamp!.turn).toBeGreaterThan(.19 * Math.cos(FRAME[id].rake) - .01);
     expect(part('wheel_FL')!.at[1]).toBeCloseTo(up + .06); expect(part('wheel_FL')!.at).toEqual(part('wheel_FR')!.at);
     expect(part('slider')!.q).toEqual(part('bars')!.q); expect(part('swingarm')!.q[0]).toBeLessThan(0);
     m.inside = false; m.car.shed = [1, .27, 0, 0]; m.car.quat = [0, 0, Math.sin(.62), Math.cos(.62)];

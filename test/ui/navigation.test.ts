@@ -6,6 +6,7 @@ import { makePreview } from '../../src/game/rules.ts';
 import { DEFAULTS } from '../../src/game/records.ts';
 import { Hud } from '../../src/ui/hud.ts';
 import { arrival, Directions, heading } from '../../src/ui/hud/navigation.ts';
+import { MOTORBIKES } from '../../src/shared/shed.ts';
 import { navigation } from '../../src/ui/hud/scales.ts';
 import type { Ctx } from '../../src/ui/core.ts';
 import type { HudFrame } from '../../src/ui/types.ts';
@@ -20,6 +21,12 @@ test('the year on the papers decides which satnav was fitted', () => {
   expect(navigation('errand', 'always')).toBe('portable');
   expect(navigation('baram')).toBe('built-in');
   expect(navigation('twostep', 'never')).toBe('off');
+});
+
+test('of our motorbikes only the Carry-On has a satnav, unless the player says always or never', () => {
+  const ours = MOTORBIKES.filter(id => !['puddle', 'margherita', 'sidekick'].includes(id)); expect(ours.length).toBeGreaterThan(7);
+  expect(ours.filter(id => navigation(id) !== 'off')).toEqual(['carryon']);
+  for (const id of ours) { expect(navigation(id, 'never')).toBe('off'); expect(navigation(id, 'always')).not.toBe('off'); }
 });
 
 test('a driver facing west sees the road to the north on the right', () => {

@@ -5,8 +5,9 @@ import { SHED_VOICES } from './shed';
 export interface EngineVoice {
   cylinders: number;
   /** the exhaust port opens every turn */ twoStroke?: boolean;
+  /** cylinders that don't fire at even distances: how long until the next one, for each, 1 being even. They add up to the number of cylinders */ gaps?: number[];
   /** an old engine that misses a beat now and then at idle */ cough?: boolean;
-  /** a two-stroke with the throttle shut: too little in the cylinder to catch. Most beats go missing, the note goes thin, ring-ding-ding, and it has to clear its throat when the throttle opens. 0 to 1 */ dings?: number;
+  /** a two-stroke with the throttle shut: too little in the cylinder to catch. Most beats go missing, the note goes thin, ring-ding-ding, and it has to clear its throat when the throttle opens. About 1 for a single; more for many small cylinders at high revs, or the missing beats run together into a buzz */ dings?: number;
   /** a four-stroke with the throttle shut: how often what is left goes off in the pipe, 0 to 1 */ burbles?: number;
   /** in the order of firing: milliseconds through each cylinder's own pipe to where the pipes meet, and how much arrives there */
   runners: number[];
@@ -527,7 +528,8 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
   let shaft = 0;
   let teethHz = 0;
   let distanceRate = 1;
-  let firing = 0;
+  const gaps = voice.gaps;
+  let firing = 0, gap = 1;
   let cylinder = 0;
   let second = 0;
   let away = 0;
@@ -653,7 +655,7 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
       const shut = load < .16;
       wet = shut ? Math.min(1, wet + .03) : Math.max(0, wet - .045);
       if (lost > 0) { lost--; amount *= .07; }
-      else if (shut) { lost = Math.floor(dings * (1.6 + 1.5 * (variation + 1))); amount *= 1.25; if (variation > .93) pop(.17); }
+      else if (shut) { lost = Math.floor(dings * (1.6 + 1.5 * (variation + 1))); amount *= 1.25 * Math.max(1, Math.sqrt(dings)); if (variation > .93) pop(.17); }
       else if (variation < 1.5 * wet - 1) { lost = 1; amount *= .7; }
     }
     if (burbles && load < .1 && rev > 1700 && variation > 1 - burbles) pop(.05 + .16 * (variation - 1 + burbles) / burbles);
@@ -760,9 +762,10 @@ export function makeEngineModel(rate: number, voice: EngineVoice, extras = false
         crankRipple += (combustionJitter - crankRipple) * rpmRate;
         if (!(clock++ & 63)) look(throttle, limit, shift);
         firing += (rev + crankRipple) * distanceRate * cycleRate;
-        if (firing >= 1) {
-          firing -= 1;
+        if (firing >= gap) {
+          firing -= gap;
           fire(limit);
+          if (gaps) gap = gaps[cylinder];
         }
         if (twin) {
           second += (rev + crankRipple) * distanceRate * cycleRate * (1 + twin);

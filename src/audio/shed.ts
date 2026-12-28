@@ -70,6 +70,41 @@ export const SHED_VOICES: Record<ShedCar | GarageBike, EngineVoice> = {
     intake: .82, jitter: 175, roughness: .19, loadMs: 5, spoolMs: 65, turbos: 0, mesh: 1.32, bass: 0,
     lean: .46, howl: [690, 53, .21, .5], edge: .56, tear: [4900, .77], rasp: 1.34, rattle: .65, level: .74,
   },
+  // Two in a V that don't fire at even distances: a loping gallop, hoarse at the top.
+  lighthouse: {
+    cylinders: 2, burbles: .14, gaps: [.653, 1.347], runners: [.92, 1.38], transmission: [1.1, .88],
+    pulseMs: 7.6, pressureScale: 1.42, riseMs: .12, decayMs: 1.5, reboundMs: 2.2, pipeMs: 5.6, shellMs: 2.3, pipeReflect: .56, collectorDamping: .46,
+    intake: 1.05, jitter: 96, roughness: .14, loadMs: 7, spoolMs: 65, turbos: 0, mesh: .8, bass: .55,
+    rattle: 1.1, edge: .52, shrink: .2, howl: [176, 31, .52, .4], tear: [5600, .42], rasp: .5, pops: [[.42, .06], [.27, .19]], level: .98,
+  },
+  // Two that lie down and take turns: one soft beat every turn, and the shaft sings along.
+  elbows: {
+    cylinders: 2, burbles: .1, runners: [1.24, 1.31], transmission: [1.02, .96],
+    pulseMs: 8.6, pressureScale: 1.24, riseMs: .24, decayMs: 1.7, reboundMs: 2.5, pipeMs: 5.8, shellMs: 2.9, pipeReflect: .4, collectorDamping: .6,
+    intake: .84, jitter: 84, roughness: .11, loadMs: 9, spoolMs: 65, turbos: 0, mesh: 1.9, bass: .5,
+    rattle: 1.75, edge: .24, shrink: .22, howl: [138, 21, .5, .36], pops: [[.3, .08]], level: .94,
+  },
+  // Two on one crank pin at racing revs: uneven, hard, a flat bark.
+  carryon: {
+    cylinders: 2, burbles: .2, gaps: [.875, 1.125], runners: [.84, 1.62], transmission: [1.16, .88],
+    pulseMs: 8.4, pressureScale: 1.62, riseMs: .09, decayMs: 1.6, reboundMs: 2.4, pipeMs: 5.2, shellMs: 1.9, pipeReflect: .52, collectorDamping: .38,
+    intake: 1.35, jitter: 92, roughness: .16, loadMs: 5, spoolMs: 65, turbos: 0, mesh: .9, bass: .8,
+    rattle: 1.2, edge: .72, shrink: .2, howl: [150, 30, .56, .44], tear: [4300, .6], rasp: .8, pops: [[.6, .05], [.42, .16], [.26, .31]], level: .96,
+  },
+  // Six even beats in two turns: silk below, a tenor above, three notes from each side.
+  organetto: {
+    cylinders: 6, burbles: .05, runners: [.72, .98, .8, 1.06, .76, 1.02], transmission: [1.1, .92, 1.04, .9, 1.08, .94],
+    pulseMs: 3.9, pressureScale: 1.2, riseMs: .08, decayMs: .74, reboundMs: 1.3, pipeMs: 3.6, shellMs: 1.5, pipeReflect: .58, collectorDamping: .36,
+    intake: 1.1, jitter: 58, roughness: .08, loadMs: 6, spoolMs: 65, turbos: 0, mesh: 1.1, bass: .2,
+    rattle: .8, edge: .5, shrink: .14, howl: [420, 62, .44, .42], tear: [6400, .4], rasp: .4, pops: [[.3, .05], [.2, .16]], level: .92,
+  },
+  // Two thimbles, 580 bangs a second: a wasp in a tin. The note hardly changes, the gears do.
+  teaspoon: {
+    cylinders: 2, twoStroke: true, dings: 3.2, runners: [.22, .26], transmission: [1.03, .97],
+    pulseMs: 1.5, pressureScale: 1.3, riseMs: .05, decayMs: .34, reboundMs: .42, pipeMs: 1.25, shellMs: .55, pipeReflect: .8, collectorDamping: .3,
+    intake: 1, jitter: 120, roughness: .12, loadMs: 4, spoolMs: 65, turbos: 0, mesh: 1.5, bass: 0,
+    lean: .72, howl: [820, 21, .2, .44], edge: .7, tear: [13500, .8], rasp: 1, rattle: .7, level: .62,
+  },
   sidekick: {
     cylinders: 2, runners: [1.07, 1.84], transmission: [1.18, .76],
     pulseMs: 8.5, pressureScale: 1.14, riseMs: .22, decayMs: 1.48, reboundMs: 2.26, pipeMs: 5.6, shellMs: 2.8, pipeReflect: .54, collectorDamping: .62,
@@ -97,6 +132,16 @@ export const SHED_HORNS: Record<ShedCar | GarageBike, HornSpec> = {
   conker: { tune: [], chord: [612], flare: 2050, ring: 2.7, soft: 1.45, attack: .006, scoop: .86, least: .11, level: .15 },
   // Two that don't quite agree.
   mousetrap: { tune: [], chord: [498, 527], flare: 3300, ring: 3.4, soft: 1.1, attack: .003, scoop: 1.03, least: .1, level: .125 },
+  // Loud enough for a convoy.
+  lighthouse: { tune: [], chord: [349, 440], flare: 2100, ring: 3.2, soft: 1.15, attack: .008, scoop: .97, least: .13, level: .128 },
+  // Correct, and a little indignant.
+  elbows: { tune: [], chord: [415], flare: 1900, ring: 3.1, soft: 1.1, attack: .006, scoop: .97, least: .12, level: .165 },
+  // Small, for so much motorcycle.
+  carryon: { tune: [], chord: [466, 554], flare: 2700, ring: 3.3, soft: 1.2, attack: .004, scoop: .99, least: .11, level: .125 },
+  // Two trumpets from the best shop in town.
+  organetto: { tune: [], chord: [392, 494, 587], flare: 2300, ring: 3.4, soft: 1.2, attack: .008, scoop: .98, least: .14, level: .1 },
+  // As small as the rest of it.
+  teaspoon: { tune: [], chord: [988], flare: 3600, ring: 3, soft: 1.5, attack: .003, scoop: .96, least: .1, level: .15 },
   sidekick: { tune: [[0, 338, .286]], chord: [], flare: 1360, ring: 3.65, soft: .81, attack: .012, scoop: 1, least: .05, level: .169,
     bend: [[0, .71], [.14, 1.03], [.34, 1.16], [.63, 1.08], [1, .62]], mouth: { hz: [[0, 540], [.22, 1560], [.68, 1320], [1, 480]], q: 1.31 } },
 };
@@ -112,5 +157,10 @@ export const SHED_SOUNDS: Record<ShedCar | GarageBike, CarSound> = {
   billycan: { cabinHz: 7900, cabinTail: .7, tail: .96, body: 1, outsideHz: 9600, free: true, ground: 1.15, lever: 1.25 },
   conker: { cabinHz: 7900, cabinTail: .7, tail: .9, body: 1.05, outsideHz: 9800, free: true, ground: 1.1, lever: 1.3 },
   mousetrap: { cabinHz: 8400, cabinTail: .7, tail: .95, body: 1.05, outsideHz: 10600, free: true, ground: 1.2, lever: 1.4 },
+  lighthouse: { cabinHz: 7600, cabinTail: .7, tail: .96, body: 1, outsideHz: 9400, free: true, ground: 1.15, lever: 1.2 },
+  elbows: { cabinHz: 7600, cabinTail: .7, tail: .92, body: 1, outsideHz: 9100, free: true, ground: 1.1, lever: 1.3 },
+  carryon: { cabinHz: 7900, cabinTail: .7, tail: .96, body: 1.02, outsideHz: 9800, free: true, ground: 1.05, lever: 1.1 },
+  organetto: { cabinHz: 7800, cabinTail: .7, tail: .96, body: 1, outsideHz: 9900, free: true, ground: 1.05, lever: 1.05 },
+  teaspoon: { cabinHz: 8800, cabinTail: .7, tail: .88, body: 1.08, outsideHz: 11200, free: true, ground: 1.05, lever: 1.7 },
   sidekick: { cabinHz: 7800, cabinTail: .72, tail: 1, body: .95, outsideHz: 9400, free: true, ground: 1.15, lever: 1.1 },
 };
