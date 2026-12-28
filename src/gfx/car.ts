@@ -4,7 +4,6 @@ import { ARM_PARTS, hold } from './arms.ts';
 import { CarModel, KIND, MAX_MATERIALS, type Part } from './carmodel.ts';
 import { special } from '../shared/shed.ts';
 import { paired } from './fx/tyres.ts';
-import { PIECE_OF } from './farmtyres.ts';
 import type { Program, Tex } from './gl.ts';
 import { FULL_VERTEX, HEAD } from './glsl.ts';
 import { PROBE_GLSL } from './reflect.ts';
@@ -466,7 +465,8 @@ export class Car implements Drawable {
     if (kind === 'main') { const d = Math.hypot(x, y, z) * (this.r.view.fov / 1.0); this.lodMain = this.inside || d < 16 ? 0 : d < 48 ? 1 : 2; }
   }
   private bindBody(p: Program, m: CarModel, rig: Rig, eye: ArrayLike<number>, ghost: boolean) {
-    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', ghost || CAR_SPEC[m.id].rear ? 0 : this.tyres[0], m.tread[0], m.tread[1], ghost || CAR_SPEC[m.id].rear ? 0 : this.tyres[1]);
+    const plain = ghost || !!CAR_SPEC[m.id].rear || !!m.lods[0]?.sets.length && this.tyres[0] !== m.fitted; // those have shapes of their own (biketyres.ts, farmtyres.ts)
+    const at = rig.pos, was = rig.was, pe = this.r.view.prevPos; p.t('uParts', rig.table).f('uAt', at[0] - eye[0], at[1] - eye[1], at[2] - eye[2], this.scraped && !ghost ? 1 : 0).f('uWas', was[0] - pe[0], was[1] - pe[1], was[2] - pe[2], 0).f('uBodyQuat', ...rig.quat).v('uMat', m.materials).f('uDirt', ...(ghost ? [0, 0, 0, 0] : this.dirt) as [number, number, number, number]).f('uDirtCol', ...this.dirtColor, ghost ? 0.18 / this.r.air.exposure : 0).v('uDent', ghost ? NONE : this.dents).f('uTyre', plain ? 0 : this.tyres[0], m.tread[0], m.tread[1], plain ? 0 : this.tyres[1]);
     if (!ghost) { this.lampGlow.set(rig.blur, 8); p.v('uGlow', this.lampGlow); } else { GHOST_GLOW.set(rig.blur, 8); p.v('uGlow', GHOST_GLOW); }
     p.v('uRed', this.red).v('uTripAt', this.trip.at).v('uTripInk', this.trip.ink).t('uLivery', m.livery).t('uFine', m.paintBumps ?? m.livery).t('uCols', m.colors).t('uBumps', m.bumps).v('uDots', m.dots).i('uDotN', ghost || !CAR_SPEC[m.id].dots ? 0 : Math.min(MOST_DOTS, this.dots)).f('uLook', ghost ? this.ghostLook() : 0, m.paintBumps ? 1 : 0, ghost ? 0 : this.snow);
   }
@@ -474,7 +474,7 @@ export class Car implements Drawable {
   private ghostLook() { const a = (this.mine ?? this).rig.pos, b = (this.mine ? this.rig : this.ghostRig).pos, d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); return 0.10 + 0.80 * Math.min(1, Math.max(0, (d - 2.5) / 9)); }
   private drawSolid(p: Program, m: CarModel, rig: Rig, lod: number, dark = false) {
     const l = m.lods[lod], g = this.r.g, copies = (rig as Rig & { copies?: number }).copies ?? 1; p.f('uBlur', 0, 1, 0, 0); g.draw(l.solid, 1, 0, l.wheels[0]); if (dark) g.draw(l.solid, 1, ...l.belly); if (l.wheels[4] > l.wheels[0]) { p.f('uBlur', 0, copies, m.index.get('wheel_FL') ?? 0, 1); g.draw(l.solid, copies, l.wheels[0], l.wheels[4] - l.wheels[0]); }
-    if (l.sets.length) { const [kind, ringed] = rig === this.ghostRig ? [0, 0] : this.tyres, [a, b] = PIECE_OF[kind]![ringed]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
+    if (l.sets.length) { const [kind, ringed] = rig === this.ghostRig ? [m.fitted, 0] : this.tyres, [a, b] = m.pieces[kind]![ringed]!; g.draw(l.solid, copies, l.sets[a], l.sets[b] - l.sets[a]); }
   }
   draw(pass: 'g' | 'shadow' | 'probe', index: number) {
     if (this.absent(pass, index)) return; const g = this.r.g, m = this.model, p = this.prog[pass]; g.cull('none');

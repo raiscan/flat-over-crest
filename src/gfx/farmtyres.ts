@@ -5,7 +5,7 @@
  */
 import type { Node, Part } from './glb.ts';
 
-type V3 = [number, number, number]; /** how far out, how far across */ type At = [r: number, x: number];
+export type V3 = [number, number, number]; /** how far out, how far across */ export type At = [r: number, x: number];
 interface Size {
   /** half of the road tyre from the bead to the middle; the first five as on the farm tyre, so its lettering fits */ road: At[]; /** where that lettering lies in the picture */ v: number[];
   /** the middle of each groove, half its width, its depth */ grooves: number[]; groove: [number, number];
@@ -21,7 +21,7 @@ const FRONT: Size = {
   grooves: [0.021], groove: [0.0045, 0.008], wall: [[0.329, 0.0840], [0.347, 0.0830]], over: [[0.422, 0], [0.4215, 0.014], [0.4136, 0.058], [0.404, 0.077], [0.382, 0.086], [0.362, 0.088]], rungs: 14, link: [0.050, 0.0190, 0.0066],
 };
 
-class Shape {
+export class Shape {
   private p: number[] = []; private n: number[] = []; private t: number[] = []; private c: number[] = []; private i: number[] = [];
   constructor(readonly material: string) {}
   /** a corner: place, direction, place in the picture, (light, how dirty it gets) */
