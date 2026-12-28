@@ -15,7 +15,7 @@ import { CIRCUITS, CO_DRIVERS, PLACES, type PlaceId } from '../src/contracts.ts'
 import { commonBanks } from '../src/audio/library.ts';
 import { factsOf } from '../src/shared/places.ts';
 import { calls, hasLame, radio } from './recordings.ts';
-import { arrange, engineBanks, tour, wardrobe } from './books.ts';
+import { arrange, tour, wardrobe } from './books.ts';
 import { GROUNDS } from '../src/gfx/places.ts';
 import { kindsOf } from '../src/stage/species.ts';
 import { gameScripts, ROOT, workerScript } from './bundle.ts';
@@ -66,7 +66,7 @@ for (const f of [...shapes.keys()].sort()) { const pack = where[f] = woods.get(f
 // a change to one car must not make the player fetch every other car again.
 const MOST = 512, WHOLE = 256 * 2 ** 20, twins: Record<string, string> = {}, print = (b: string | Uint8Array) => createHash('sha256').update(b).digest('hex').slice(0, 16);
 const books: Record<string, Uint8Array> = {}, parts: Record<string, [number, number]> = {};
-const useRadio = !args.includes('--mp3') && hasLame(), recorded = new Set<string>();
+const useRadio = !args.includes('--mp3') && hasLame(), recorded = new Set<string>(); if (!useRadio && !args.includes('--mp3')) console.warn('ffmpeg without libmp3lame, or none at all: the co-drivers keep their studio recordings, 20 MB more');
 for (const f of all.filter(f => /^audio\/voices\/[^/]+\/codriver\.json$/.test(f))) {
   const dir = f.slice(0, -'codriver.json'.length), sheet = table(f), take = (name: string) => readFileSync(join(A, dir + name + '.mp3'));
   // A new player needs only the first voice's list. Keep the rest in small groups.
@@ -135,10 +135,8 @@ const { app, opening } = await gameScripts('src/play.ts', !args.includes('--plai
 // The pictures may finish in any order, including on a warm cache.
 const ordered = (o: object) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 const data = `globalThis.__PACKS__=${js(where)};globalThis.__PARTS__=${js(parts)};globalThis.__TWINS__=${js(ordered(twins))};globalThis.__FOLDS__=${js(ordered(light.folds))};globalThis.__FILES__=${js(fonts)};\n${await workerScript(true)}`;
-// The hosted game and the native window make the engine sound live. Keep the recordings in the offline folder.
-const webFiles = files.filter(f => !engineBanks.has(f));
 /** the hosted page keeps what it has fetched under these: see files.ts */
-const prints = Object.fromEntries([...Object.entries(texts).map(([f, t]) => [f, print(t)]), ...Object.entries(books).map(([f, b]) => [f, print(b)]), ...webFiles.map(f => [f, print(read(f))])]);
+const prints = Object.fromEntries([...Object.entries(texts).map(([f, t]) => [f, print(t)]), ...Object.entries(books).map(([f, b]) => [f, print(b)]), ...files.map(f => [f, print(read(f))])]);
 const about = 'A realistic point-to-point rally driving game that runs in the browser. Pick a place, from wet forest gravel to an Arctic night and an Alpine pass, choose a car and drive the stage against the clock while a co-driver calls the corners. Medals bring coins, cups and new cars. Stages can also be made at random. Photo-real look with reflections, dust, rain and snow; works with a controller, keyboard or touch. Also known as: rally simulator, stage rally, time trial, 3D driving game.';
 const page = readFileSync(join(ROOT, 'src/index.html'), 'utf8').replace('</title>', `</title>\n<meta name="claude:search" content="${about}">`).replace(', viewport-fit=cover', '');
 const swap = (html: string, with_: string) => { const a = '<script src="./workers.js"></script>\n<script type="module" src="./app.js"></script>'; if (!html.includes(a)) throw new Error('index.html has changed'); return html.replace(a, () => with_); };
@@ -148,7 +146,7 @@ if (web) {
   const W = join(D, 'web'); rmSync(W, { recursive: true, force: true }); let size = 0, count = 0; const add = (n: number) => { size += n; count++; };
   add(put(join(W, 'index.html'), swap(page, '<script src="./data.js"></script>\n<script src="./app.js"></script>'))); add(put(join(W, 'data.js'), `globalThis.__PRINTS__=${js(prints)};${data}`)); add(put(join(W, 'app.js'), app)); add(put(join(W, 'opening.js'), opening)); add(put(join(W, 'CREDITS.txt'), credits));
   for (const [f, t] of [...Object.entries(texts), ...Object.entries(books)]) add(put(join(W, 'assets', f), t));
-  for (const f of webFiles) add(put(join(W, 'assets', f), read(f)));
+  for (const f of files) add(put(join(W, 'assets', f), read(f)));
   console.log(`dist/web: ${count} files, ${mb(size)}; app.js ${mb(app.length)}, data.js ${mb(data.length)}`); if (count > MOST || size > WHOLE) { console.error(`too much for a hosted page: ${count} files, at most ${MOST}; ${size} bytes, at most ${WHOLE}`); process.exitCode = 1; }
 }
 if (offline) {
