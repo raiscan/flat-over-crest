@@ -340,7 +340,7 @@ export interface VehicleState {
 }
 
 /** the tricks of the shed, by the word that physics, picture and sound know them by (src/sim/shed/) */
-export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'kettle'] as const;
+export const TRICKS = ['fire', 'bounce', 'tip', 'right', 'fall', 'mount', 'mop', 'twang', 'lean', 'tipped', 'wheelie', 'thump', 'bravo', 'pizza', 'delivered', 'push', 'page', 'fly', 'grunt', 'brew', 'bonk', 'snap', 'kettle'] as const;
 export type Trick = (typeof TRICKS)[number];
 export type SimEvent =
   | { type: 'impact'; kind: HitKind | -1; speed: number; pos: Vec3; normal: Vec3; /** it was another car: which of them, as in `meet` */ car?: number }
@@ -453,7 +453,7 @@ export const DEALER_ONLY = [
   'curvy', 'passe', 'blur', 'chaperone', 'cattlegrid', 'shortcrust', 'tentpeg', 'luggage', 'boxroom', 'treeline',  'knucklebone', 'brolly', 'hedgefund', 'halfstep', 'soprabito', 'foldaway', 'dressrehearsal', 'snowbun', 'quickmarch', 'feedbag',
 ] as const;
 /** Out of the shed behind the garage (src/shared/shed.ts): things with an engine that nobody asked for. They go on every road and round every circuit, and nothing they do counts: no time, no medal, no coin, no cup, no career */
-export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'sidekick', 'piggyback'] as const;
+export const SHED = ['runnerbean', 'royal', 'potato', 'fishtank', 'puddle', 'margherita', 'billycan', 'conker', 'mousetrap', 'sidekick', 'piggyback'] as const;
 export type ShedCar = (typeof SHED)[number];
 /** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft'] as const;
@@ -462,7 +462,7 @@ export const isTruck = (id: string): id is Truck => (TRUCKS as readonly string[]
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...TRUCKS] as const;
 export type CarId = (typeof ALL_CARS)[number];
 export const CARS: readonly CarId[] = NORMAL;
-/** whatever can stand in the garage of the normal game and wears the player's colours. Medals, prizes, prices, ghosts and careers go by CARS */
+/** whatever can stand in the garage of the normal game and wears the player's colours. Prizes, prices and careers go by CARS; so do medals and ghosts, and there the MOTORBIKES of src/shared/shed.ts join in */
 export const HOUSE_CARS: readonly CarId[] = [...NORMAL, ...SHED, ...TRUCKS];
 
 /** the three colours of a painted car, as #rrggbb */
@@ -587,6 +587,9 @@ export const CAR_SPEC: Record<CarId, CarSpec> = {
   fishtank: { maker: 'Surplus', name: 'Fish Tank', line: 'It shoots backwards to go forwards. The goldfish is in charge.', wheelbase: 2.7, track: 1.78, radius: 0.3, tyre: 0.21, size: [2.24, 2.1, 4.8], top: 2.93, eye: [0, 2.27, 1.438], gaze: 2.4, lid: [1.62, 1.58], pipes: [[0.89, 1.32, 1.93]], paint: 'colours', limit: 5000, works: { primary: '#5d6b45', secondary: '#e8e2cf', accent: '#f08a2c' }, shed: true },
   puddle: { maker: 'Norrbo', name: 'Puddle Jumper', line: 'Two wheels, and most of the time it uses the back one.', wheelbase: 1.49, track: 0.18, radius: 0.352, tyre: 0.047, rear: [0.34, 0.071], size: [0.88, 1.42, 2.2], top: 1.94, eye: [0, 1.56, 0.11], gaze: 2.9, lid: [1.41, 0.73], pipes: [[0.17, 0.86, 0.93]], paint: 'colours', limit: 10500, works: { primary: '#2563b8', secondary: '#f4f1e6', accent: '#ffd23c' }, shed: true },
   margherita: { maker: 'Brenta', name: 'Margherita', line: 'Hot pizza for whoever waits at the finish. Mind the jumps.', wheelbase: 1.28, track: 0.18, radius: 0.22, tyre: 0.05, size: [0.72, 1.21, 1.85], top: 1.72, eye: [0, 1.4, 0.18], gaze: 3, lid: [1.24, 0.57], pipes: [[0.17, 0.21, 0.8]], paint: 'colours', limit: 8200, works: { primary: '#c8342c', secondary: '#f6efdc', accent: '#3b7d46' }, shed: true },
+  billycan: { maker: 'Tanigawa', name: 'Billycan', line: 'One big cylinder, one big kick. Good for the desert, and for tea.', wheelbase: 1.42, track: 0.18, radius: 0.347, tyre: 0.041, rear: [0.325, 0.054], size: [0.84, 1.34, 2.16], top: 1.88, eye: [0, 1.47, 0.2], gaze: 2.9, lid: [1.27, 0.62], pipes: [[0.163, 0.7, 0.81]], paint: 'colours', limit: 7000, works: { primary: '#2c5f91', secondary: '#f1ead8', accent: '#d9472b' }, shed: true },
+  conker: { maker: 'Kitami', name: 'Conker', line: 'Small, brown and shiny. It leaves a little blue cloud.', wheelbase: 1.34, track: 0.18, radius: 0.34, tyre: 0.037, rear: [0.318, 0.047], size: [0.81, 1.27, 2.05], top: 1.83, eye: [0, 1.42, 0.19], gaze: 2.9, lid: [1.2, 0.58], pipes: [[0.131, 0.69, 0.67]], paint: 'colours', limit: 8200, works: { primary: '#5b2412', secondary: '#d8c19c', accent: '#6f9a2f' }, shed: true },
+  mousetrap: { maker: 'Norrbo', name: 'Mousetrap', line: 'Nothing. Nothing. Nothing. SNAP.', wheelbase: 1.49, track: 0.18, radius: 0.347, tyre: 0.042, rear: [0.337, 0.064], size: [0.84, 1.27, 2.27], top: 1.98, eye: [0, 1.57, 0.17], gaze: 2.9, lid: [1.36, 0.6], pipes: [[0.157, 0.86, 0.63]], paint: 'colours', limit: 7200, works: { primary: '#f0b426', secondary: '#6e7a85', accent: '#c0281f' }, shed: true },
   piggyback: { maker: 'Onesie', name: 'Piggyback', line: 'Pigs might fly. This one reads the notes as well.', wheelbase: 1.12, track: .178, radius: .1525, tyre: .089, size: [.51, 1.53, .74], top: 2.53, eye: [0, 1.71, -.133], gaze: 4.1, lid: [.41, .34], pipes: [], electric: true, paint: 'colours', limit: 9500, works: { primary: '#11b89f', secondary: '#15213c', accent: '#ffd44b' }, shed: true },
   sidekick: { maker: 'Twigg', name: 'Sidekick', line: 'The co-driver has a seat, a wheel and no say in it.', wheelbase: 1.45, track: 1.2, radius: 0.33, tyre: 0.055, size: [1.7, 1.15, 2.25], top: 1.68, eye: [.211, 1.389, .539], gaze: 3.35, lid: [1.116, .455], pipes: [[.214, .185, 1.016], [.506, .185, 1.016]], paint: 'colours', limit: 6400, works: { primary: '#155342', secondary: '#f4e4b6', accent: '#b5342b' }, shed: true },
 };
@@ -653,7 +656,7 @@ export function liveryOf(s: Settings, car: CarId = s.car): Livery {
 // ------------------------------------------------------------------------------------------------ the picture
 
 /** Just enough to draw a car: used for the ghost. */
-export interface CarPose { /** which car set the run; the player's own when left out */ car?: CarId; pos: Vec3; quat: Quat; wheels: { steer: number; spin: number; travel: number }[] }
+export interface CarPose { /** which car set the run; the player's own when left out */ car?: CarId; pos: Vec3; quat: Quat; wheels: { steer: number; spin: number; travel: number }[]; /** a motorbike's own four numbers, as in VehicleState */ shed?: VehicleState['shed'] }
 
 /** The other player's car in a race of two, as it is now. One object, reused. */
 export interface RivalFrame {
@@ -710,6 +713,7 @@ export interface SceneFrame {
   odometer?: number;
   /** rpm where the engine stops, for the red of the rev counter; without it: as it is painted */ limit?: number;
   /** L-plates on: nobody has a licence yet */ learner?: boolean;
+  /** the co-driver is on board: on a motorbike that is somebody on the back, on every one in the picture */ pillion?: boolean;
   /** seconds since the clock started for this run; 0 before that and in the menus */ begun?: number;
   /** in a replay: where on the tape we are, and the car at any other moment of it. What lies beside the road is worked out from there, so that one can jump about */
   reel?: Reel | null;

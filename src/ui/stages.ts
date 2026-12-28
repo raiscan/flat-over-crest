@@ -12,7 +12,7 @@ import { suits } from '../shared/fit.ts';
 import { roadMedals } from '../shared/prizes.ts';
 import { FOES, foeOf, type Foe } from '../shared/foes.ts';
 import { everywhere, factsOf } from '../shared/places.ts';
-import { inShed, TRICK } from '../shared/shed.ts';
+import { forFun, inShed, TRICK } from '../shared/shed.ts';
 import { trickPic } from './shed.ts';
 import { thumbRow, thumbsFor } from './setup.ts';
 import { Profile, RouteMap } from './route.ts';
@@ -341,7 +341,7 @@ export class StagesScreen implements Screen {
       return r;
     };
     const car = this.ctx.settings().car;
-    if (inShed(car)) {
+    if (inShed(car) && forFun(car)) {
       const time = this.ctx.host.shed?.best(car, spec.id);
       row('best', null, CAR_SPEC[car].name, time ? stageTime(time) : 'Just for fun');
       row('pick', trickPic(car, this.ctx.settings().coDriver), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
@@ -356,8 +356,11 @@ export class StagesScreen implements Screen {
     row('', medalDisc('gold') as unknown as Node, 'Gold', tm(m?.gold));
     row('', medalDisc('silver') as unknown as Node, 'Silver', tm(m?.silver));
     if (!platinum) row('', medalDisc('bronze') as unknown as Node, 'Bronze', tm(m?.bronze));
-    const { fit } = this.ctx.settings().cars[this.ctx.settings().car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
-    const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec, this.ctx.settings()))); set.addEventListener('click', () => this.setUp());
+    if (inShed(car)) row('pick', trickPic(car), 'The shed', TRICK[car].word).addEventListener('click', () => this.setUp());
+    else {
+      const { fit } = this.ctx.settings().cars[car], wrong = fit.tyres !== 'team' && fit.tyres !== suits(spec).tyres;
+      const set = row('pick', null, 'Set up', ''); set.lastElementChild!.append(...(wrong ? [thumb(false)] : []), thumbRow(thumbsFor(fit, spec, this.ctx.settings()))); set.addEventListener('click', () => this.setUp());
+    }
     row('pick', null, 'Driving help', HELP_NAME[this.ctx.settings().help]).addEventListener('click', () => { this.ctx.host.sound('move'); this.setHelp(); });
     if (this.race) return; // the other car is there in the flesh
     row('pick', null, 'Ghost car', !rec ? 'After one run' : ghostOn() ? 'On' : 'Off').addEventListener('click', () => { this.ctx.host.sound('move'); wantGhost(!ghostOn()); this.show(); });

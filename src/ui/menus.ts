@@ -16,7 +16,7 @@ import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
 import { deed, shedDoor, showDoor, trickPic } from './shed.ts';
-import { hasTrick, inShed, stickers, TRICK } from '../shared/shed.ts';
+import { forFun, hasTrick, inShed, motorbike, stickers, TRICK } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
 import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
@@ -670,13 +670,13 @@ export class GarageScreen implements Screen {
   private showCar(): void {
     const id = this.ctx.settings().car, mine = this.mine(), board = mine && id === 'piggyback';
     if (board) this.dress();
-    toggle(this.el, 'full', board || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !inShed(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
+    toggle(this.el, 'full', board || mine && !!CAR_SPEC[id].doors && CAR_SPEC[id].paint === 'colours'); const won = mine && !forFun(id) ? this.ctx.host.medals?.count(id) ?? [0, 0, 0] : [0, 0, 0], key = id + mine + won;
     if (key === this.shown) return;
     this.shown = key;
     const sp = CAR_SPEC[id] ?? CAR_SPEC.vesper, gold = sp.paint !== 'colours', where = this.where(id);
     const el = h('div', 'show rise' + (gold ? ' gold' : board ? ' fun reader' : inShed(id) ? ' fun' : ''),
       h('div', 'who', h('div', 'foc-label foc-shadow maker', sp.maker), gold && h('div', 'tag', icon('star'), 'Golden supercar')), h('div', 'name', sp.name), board ? this.face : h('div', 'rule'), board ? this.line : h('p', 'line', sp.line),
-      won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
+      won.some(Boolean) && h('div', 'won', ...(['gold', 'silver', 'bronze'] as const).flatMap((m, i) => won[i] ? [medalDisc(m, undefined, motorbike(id) ? 'bike' : 'car') as unknown as HTMLElement, h('span', '', String(won[i]))] : [])),
       !mine && inShed(id) && h('div', 'get', icon('lock'), deed(id, this.ctx.host.shed!)),
       !mine && where && h('div', 'get', trophy(0), `Win the ${where}`, h('i', '', 'or'), coin(), String(PRICE.get(`car:${id}`))));
     clear(this.side);

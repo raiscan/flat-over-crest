@@ -1,4 +1,5 @@
 import { CAR_SPEC, Hit, type CarId, type CameraMode, type Ground, type SceneFrame, type StageData, type Vec3, type VehicleState } from '../contracts.ts';
+import { frameOf, type Frame } from '../shared/bikes.ts';
 import { clamp, damp, lerp, saturate, smoothstep, wrapPi } from '../shared/mathx.ts';
 import { factsOf } from '../shared/places.ts';
 
@@ -65,7 +66,7 @@ export class CameraRig {
   private aside = 0; private turning = 0;
   /** pieces of wall that are taller than a car; how far a turned camera may go to the side between them, and to which side it leans */
   private readonly tall: number[] = []; private room = BESIDE; private lean = 0;
-  private car = CAR_SPEC.vesper; private readonly wide?: number;
+  private car = CAR_SPEC.vesper; private bike?: Frame; private readonly wide?: number;
 
   constructor(private readonly stage: StageData, private readonly ground: Ground, readonly view: SceneFrame['camera']) {
     const data = stage.colliders.circles; this.wide = factsOf(stage.spec.place)?.crowns;
@@ -90,7 +91,7 @@ export class CameraRig {
     }
   }
 
-  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.cut(); }
+  setCar(id: CarId): void { this.car = CAR_SPEC[id]; this.bike = frameOf(id); this.cut(); }
 
   cut(): void { this.mustCut = true; this.shot = -1; this.recheck = this.shotTime = 0; }
   bump(magnitude: number): void { this.hit = Math.max(this.hit, saturate(magnitude)); }
@@ -321,14 +322,14 @@ export class CameraRig {
       aim[0] = arm[0] - Math.sin(facing) * 20; aim[1] = arm[1] - 20 * zAxis[1] * (lookBack ? -0.45 : 0.75) - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : mode === 'bonnet' ? 0.75 : 0.1);
       aim[2] = arm[2] - Math.cos(facing) * 20;
       fov = mode === 'cockpit' ? (roof ? 70 : 60) + speedMix * 4 : (mode === 'bonnet' ? 54 : 58) + speedMix * 8; bank = clamp(xAxis[1] * 0.55, -0.34, 0.34);
-      if (board || this.car === CAR_SPEC.puddle || this.car === CAR_SPEC.margherita) {
+      if (board || this.bike) {
         // The rider looks through the bend and keeps looking down the road when the front comes up.
         bank = clamp(xAxis[1] * .19, -.13, .13);
-        const wheelie = this.car === CAR_SPEC.puddle ? car.shed?.[2] ?? 0 : 0;
+        const wheelie = this.bike?.wheelie ? car.shed?.[2] ?? 0 : 0;
         const tip = clamp(-zAxis[1] - wheelie * .52, -.31, .31);
         if (!lookBack) {
           // Rise with the roadbook as the fork comes up. Follow the actual pitch, even as the wheelie button is released.
-          if (mode === 'cockpit' && this.car === CAR_SPEC.puddle) arm[1] += .85 * Math.max(0, -zAxis[1] - .065);
+          if (mode === 'cockpit' && this.bike?.wheelie) arm[1] += .85 * Math.max(0, -zAxis[1] - .065);
           aim[1] = arm[1] + tip * 12 - (mode === 'cockpit' ? this.car.gaze ?? 1.15 : .45);
         }
         if (board && !lookBack && mode === 'cockpit') {

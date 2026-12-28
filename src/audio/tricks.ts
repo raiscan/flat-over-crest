@@ -1,4 +1,5 @@
 import type { AudioFrame, CoDriverId, HornKind, ShedCar, SimEvent, Trick, Vec3, VehicleState } from '../contracts';
+import { frameOf } from '../shared/bikes';
 import { sound, type Noise } from './foley';
 import { Passenger } from './onesies';
 import type { Horn } from './horn';
@@ -8,14 +9,14 @@ import { clamp, gain, panAt, steer } from './nodes';
 // The first half of the crowd bed is people waiting. Start each cheer just before a different burst of applause.
 const cheerAt = [4.09, 5.08, 4.63, 5.48];
 const squeeze = [0, -49, 28, -21];
-const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', sidekick: 'push', piggyback: 'fly' };
+const button: Record<ShedCar, Trick> = { runnerbean: 'mop', royal: 'lean', potato: 'bounce', fishtank: 'fire', puddle: 'wheelie', margherita: 'pizza', billycan: 'brew', conker: 'bonk', mousetrap: 'snap', sidekick: 'push', piggyback: 'fly' };
 // Use idle time in the garage and on the start line. A tap before then can still make its own sound immediately.
 const dressed = ['call', 'fly', 'grunt', 'squeak', 'mount'] as const;
 const loose: Record<ShedCar, Noise[]> = {
   runnerbean: ['mop', 'twang', 'tip', 'wheel', 'bucket'], royal: ['lean', 'tip', 'wheel', 'right', 'chatter'],
   potato: ['pull', 'bounce', 'cups', 'recline', 'feathers', 'chatter', 'bravo'], fishtank: ['fire', 'slosh', 'slap', 'blub'],
   puddle: ['wheelie', 'thump', 'fall', 'mount', 'bravo', 'chatter'], margherita: ['pizza', 'fall', 'mount', 'chatter'],
-  piggyback: ['fly', 'grunt', 'squeak', 'mount'],
+  mousetrap: ['snap', 'thump', 'fall', 'mount', 'bravo', 'chatter'], conker: ['bonk', 'fall', 'mount', 'chatter'], billycan: ['brew', 'fall', 'mount', 'chatter'], piggyback: ['fly', 'grunt', 'squeak', 'mount'],
   sidekick: ['push', 'sprint', 'fall', 'mount', 'page', 'lean', 'right', 'chatter'],
 };
 
@@ -63,7 +64,7 @@ export class ShedSound {
     } else if (id === 'piggyback') {
       if (mate !== 'rory') this.passenger = new Passenger(ctx, mate);
       this.loop('tread'); this.loop('scrape'); this.loop('flap');
-    } else if (id === 'potato' || id === 'puddle' || id === 'sidekick') this.loop('chain');
+    } else if (id === 'potato' || id === 'sidekick' || frameOf(id)?.chain) this.loop('chain');
     else if (id === 'royal') this.loop('door');
     if (typeof requestIdleCallback === 'function') {
       const wanted = this.passenger ? dressed : loose[id]; let i = 0;
@@ -180,7 +181,7 @@ export class ShedSound {
     if (this.id === 'runnerbean') this.play('twang', time + .91, .84, to);
     if (this.id === 'potato') this.play('cups', time + .84, .9, to);
     if (this.id === 'piggyback') this.play('flap', time + .08, .49, to);
-    if (this.id === 'puddle') this.play('thump', time + .53, .83, to);
+    if (frameOf(this.id)?.wheelie) this.play('thump', time + .53, .83, to);
   }
 
   /** Things left by the road stay where they fell, including while the camera moves past. */
