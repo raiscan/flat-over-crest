@@ -57,7 +57,7 @@ import { OPENING, Projector, firstVisit } from './opening.ts';
 import { Privateer, type Toll } from './privateer.ts';
 import { Season } from './rwc.ts';
 import { RXWC } from '../shared/rwc.ts';
-import { JUMP, inShed } from '../shared/shed.ts';
+import { JUMP, hasTrick, inShed } from '../shared/shed.ts';
 import { Shed } from './shed.ts';
 import { Purse } from './purse.ts';
 import { Ghost, kept, packGhost, Records } from './records.ts';
@@ -965,7 +965,7 @@ class Rally {
     let controls = neutral;
     if (state === 'menu') controls = this.bot!.control(car, STEP);
     if (state === 'running' || state === 'countdown' || state === 'intro') {
-      controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, CAR_SPEC[this.activeCar].shed));
+      controls = this.gameControls === 'bot' ? this.bot!.control(car, STEP) : this.gameControls ?? (live && this.screen !== 'drive' ? car.speed > 0.8 ? rolling : neutral : this.input.step(car.speed, STEP, hasTrick(this.activeCar)));
     }
     if (state === 'finished') controls = car.speed > 0.8 ? homeward(this.bot!.control(car, STEP)) : neutral;
     if (this.field) { const { drivers } = this.field; for (let i = 0; i < drivers.length; i++) vehicle.meet(drivers[i]!.ghost ? null : drivers[i]!.car, drivers[i]!.who.car, NEWS, i, drivers[i]!.mass); this.field.step(STEP, car, this.activeCar, vehicle.mass); }
@@ -981,8 +981,8 @@ class Rally {
     } else if (state === 'countdown') {
       this.count(Math.max(0, this.countdown - STEP));
     } else if (state === 'running') {
-      if (this.justForFun && inShed(this.activeCar)) {
-        if (controls.aero && !this.pressing) { this.hud.presses!++; if (this.deeds) this.shed.used(this.activeCar); }
+      if (hasTrick(this.activeCar)) {
+        if (controls.aero && !this.pressing) { this.hud.presses!++; if (this.deeds && inShed(this.activeCar)) this.shed.used(this.activeCar); }
         this.pressing = !!controls.aero;
       }
       this.ticks++;

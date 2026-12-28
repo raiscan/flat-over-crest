@@ -16,7 +16,7 @@ import { FACES, SATNAV } from './hud/scales.ts';
 import { Sample } from './hud/sample.ts';
 import { RouteMap } from './route.ts';
 import { deed, shedDoor, showDoor, trickPic } from './shed.ts';
-import { inShed, stickers, TRICK } from '../shared/shed.ts';
+import { hasTrick, inShed, stickers, TRICK } from '../shared/shed.ts';
 import { wonIn } from '../shared/career.ts';
 import { ONESIE } from '../shared/onesies.ts';
 import { CO_DRIVER, coDrivers } from '../shared/codrivers.ts';
@@ -730,7 +730,7 @@ export class HowToScreen implements Screen {
   private pads: HTMLElement[] = [];
   private readonly controls: typeof CONTROLS;
   constructor(private ctx: Ctx) {
-    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = inShed(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
+    const { car } = ctx.settings(), { pops, fan } = CAR_SPEC[car], own: (typeof CONTROLS)[number] | null = hasTrick(car) ? [TRICK[car].word, k => [padKey(k, 'horn')], 'B · L', TRICK[car].word] : DIAL.includes(car) ? FAN : pops && !fan ? SPOILER : null; this.controls = own ? CONTROLS.map(row => row[0] === 'Horn' ? own : row) : CONTROLS;
     const cols = h('div', 'cols rise');
     for (const head of ['', 'Controller', 'Keyboard', 'Touch']) cols.appendChild(h('div', 'hd foc-label sig', head));
     for (const [what, , keys, touch] of this.controls) { const pad = h('div', 'pad'); this.pads.push(pad); add(cols, [h('div', 'what', what), pad, h('div', '', keys), h('div', '', touch)]); }

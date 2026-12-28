@@ -9,6 +9,7 @@ import { createBot, steerLock } from './driver';
 import { Motors } from './motors';
 import { Powertrain } from './powertrain';
 import { MACHINES, type Body } from './shed';
+import { kettles } from './trucks';
 import { bodyOf, feelOf, tuningFor, tuningOf, type Tuning } from './tuning';
 
 const hit = (): GroundHit => ({ y:0, nx:0, ny:1, nz:0, surface:Surface.Gravel, wet:0, s:0, d:0 });
@@ -36,7 +37,7 @@ export function createVehicle(stage: StageData, ground: Ground, id: CarId = 'ves
   };
   if (tuning.electric) car.power = 0;
   const {pos, vel, angVel, wheels, quat} = car;
-  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = CAR_SPEC[id].shed && MACHINES[id as ShedCar].antics?.(tuning,stage) || null;
+  /** what it does that no car does; a car: null, and nothing below is any different */ const antics = (CAR_SPEC[id].shed ? MACHINES[id as ShedCar].antics?.(tuning,stage) : id === 'daft' ? kettles(tuning) : null) || null;
   const contacts = new Contacts(stage.colliders,tuning,factsOf(stage.spec.place)?.lap?.scrape);
   const motors = tuning.electric ? new Motors(tuning,tuning.electric) : null, engine = motors ?? new Powertrain(tuning);
   const gauges = { kw: 0, abs: false, tc: false, stability: false };

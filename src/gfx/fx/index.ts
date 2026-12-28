@@ -289,7 +289,14 @@ class Fx implements Effects {
 
   /** what an old diesel says to a heavy foot before its turbochargers have an answer */
   private soot(car: VehicleState, dt: number, now: number) {
-    const { pipes } = this.car, { quat: q, pos: p, vel: v } = car, hard = car.throttle * (1.15 - car.boost);
+    const { pipes } = this.car, { quat: q, pos: p, vel: v } = car, heat = car.shed?.[1] ?? 0, hard = car.throttle * (1.15 - car.boost) * (1 - heat);
+    if (heat > 0.05) { // both kettles on: fire out of every chimney, steam from both irons
+      for (let n = this.due(59, 46 * heat, dt, 4); n > 0; n--) this.flare(car, now, 0.75 + 0.55 * this.rnd() * heat, 5, Math.floor(this.rnd() * pipes.length));
+      for (let n = this.due(60, 60 * heat, dt, 6); n > 0; n--) {
+        const iron = IRONS[n & 1]!, at = turn(q, iron[0], iron[1], iron[2]), a = this.rnd() * dt;
+        this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.7 + this.sym() * 0.9, v[1] * 0.4 + 1.6 + 1.6 * this.rnd(), v[2] * 0.7 + this.sym() * 0.9, p[1], STEAM, 0.12, 1.3 + this.rnd(), 0.7 + 0.7 * this.rnd(), 1.5 * heat, 0, 1.8, 0.8);
+      }
+    }
     for (let n = this.due(58, 4 + 60 * hard, dt, 6); n > 0; n--) {
       const ex = pipes[Math.floor(this.rnd() * pipes.length)]!, at = turn(q, ex[0], ex[1], ex[2]), a = this.rnd() * dt, k = 0.3 + 0.7 * Math.min(1, hard);
       this.puff(now - a, p[0] + at[0] - v[0] * a, p[1] + at[1] - v[1] * a, p[2] + at[2] - v[2] * a, v[0] * 0.75 + this.sym() * 0.5, v[1] * 0.5 + 2.4 * k + this.rnd(), v[2] * 0.75 + this.sym() * 0.5, p[1], SOOT, 0.16, 1.7 + this.rnd(), 0.9 + 0.8 * this.rnd(), 1.1 * k, 1, 1.5, 0.7);
@@ -515,6 +522,8 @@ class Fx implements Effects {
   }
 }
 
+/** the two irons on the Daft's ironing boards, car space */
+const IRONS: readonly Vec3[] = [[-0.36, 5.36, 3.02], [0.36, 5.82, 3.02]];
 const OIL: RGB = [.32, .44, .68], GREY: RGB = [0.42, 0.41, 0.39], SOOT: RGB = [0.045, 0.042, 0.04], BARK: RGB = [0.16, 0.11, 0.07], HAY: RGB = [0.62, 0.50, 0.22], SNOW: RGB = [0.9, 0.92, 0.96], WHITE: RGB = [1, 1, 1], STRAW: RGB = [0.6, 0.52, 0.34], POST: RGB = [0.45, 0.36, 0.22], FRESH: RGB = [0.74, 0.58, 0.36], PAINT: RGB = [0.6, 0.16, 0.09], STEAM: RGB = [0.86, 0.87, 0.9], SMOKE: RGB = [0.60, 0.61, 0.64], VEIL: RGB = [0.62, 0.64, 0.66];
 const T: [number, number, number] = [0, 0, 0];
 /** a point or direction of the car in the world's axes (the result is reused) */

@@ -3,7 +3,7 @@ import type { AudioFrame, CarId, CoDriverId, HornKind, OwnEngine, PlaceId, SimEv
 import { factsOf } from '../shared/places';
 import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
 import type { EngineId } from './engine-model';
-import { Horn } from './horn';
+import { Horn, boil } from './horn';
 import { AudioLibrary, roadBeds } from './library';
 import type { Slice } from './library';
 import { clamp, engineInput, filter, gain, level, panAt, readEngine, steer, tyreNoise, type Loop } from './nodes';
@@ -103,7 +103,7 @@ export class RallyAudio {
   private readonly interfaceBus: GainNode;
   private readonly carPan: StereoPannerNode;
   private readonly crowdPan: StereoPannerNode;
-  private readonly horn: Horn;
+  private readonly horn: Horn; private kettles?: Horn;
   private shed?: ShedSound;
   private passenger: CoDriverId = 'rory';
   private readonly voiceGroups = new Set<GainNode>();
@@ -273,7 +273,7 @@ export class RallyAudio {
     if (this.hidden === hidden) return;
     this.hidden = hidden;
     level(this.gate.gain, hidden ? 0 : 1, this.now(), 0.045);
-    if (hidden) { this.cancelVoice(this.now()); this.shed?.hush(this.now()); }
+    if (hidden) { this.cancelVoice(this.now()); this.shed?.hush(this.now()); this.kettles?.hush(this.now()); }
   }
 
   update(_dt: number, frame: AudioFrame): void {
@@ -290,13 +290,13 @@ export class RallyAudio {
     }
     this.automate(this.world.gain, menu || frame.paused ? 0 : 1, time, 0.066);
     if (menu || frame.paused) {
-      this.shed?.hush(time); this.horn.release(time); if (!this.standing) this.servo(0, 0, time);
+      this.shed?.hush(time); this.horn.release(time); this.kettles?.hush(time); if (!this.standing) this.servo(0, 0, time);
       for (const r of this.rivals) r.hush(time);
       this.previousMode = mode;
       return;
     }
     if (this.standing) this.rev(null);
-    this.horn.hear(frame.place, cockpit && (!this.shed || this.acoustics.cabinHz < 6000), time);
+    this.horn.hear(frame.place, cockpit && (!this.shed || this.acoustics.cabinHz < 6000), time); this.kettles?.hear(frame.place, cockpit, time);
     const dx = car.pos[0] - camera.pos[0];
     const dy = car.pos[1] - camera.pos[1];
     const dz = car.pos[2] - camera.pos[2];
@@ -469,7 +469,7 @@ export class RallyAudio {
   event(event: SimEvent): void {
     if (this.paused || this.hidden) return;
     this.shed?.event(event, this.now());
-    if (event.type === 'trick') return;
+    if (event.type === 'trick') { if (event.what === 'kettle') boil(this.kettles ??= new Horn(this.ctx, this.buses.effects), this.now()); return; }
     this.randomState = Math.imul(this.randomState, 1664525) + 1013904223 | 0;
     const pitch = 0.9 + (this.randomState >>> 0) / 4294967296 * 0.21;
     const camera = this.camera;

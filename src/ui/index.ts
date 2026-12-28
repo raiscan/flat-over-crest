@@ -30,7 +30,7 @@ import { LoadingScreen, PhotoScreen, RACE_CSS, ReplayScreen, ResultsScreen } fro
 import { ROUTE_CSS } from './route.ts';
 import { RWC_CSS, RwcScreen, rwcPlan, unveil } from './rwc.ts';
 import { SETUP_CSS, SetupScreen } from './setup.ts';
-import { inShed } from '../shared/shed.ts';
+import { hasTrick, inShed } from '../shared/shed.ts';
 import { PASSWORD, SHED_CSS, ShedScreen, TrickSign, Uncover, trickPic } from './shed.ts';
 import { SHOP_CSS, ShopScreen } from './shop.ts';
 import { STICKERS_CSS, StickersScreen } from './stickers.ts';
@@ -376,7 +376,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
     waiting(label) { backdrop.wait(screen === 'garage' ? label : null); },
     stageReady(info: RaceInfo) { if (!!race?.rival !== !!info.rival || once !== host.privateer.driving) delete made.pause; once = host.privateer.driving; race = info; lastTime = 0; loading.setPreview(info.preview); hud.choose(host.getSettings()); hud.begin(info);
       trick?.remove(); const car = info.dials?.car ?? host.getSettings().car;
-      trick = inShed(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
+      trick = hasTrick(car) ? new TrickSign(ctx, car, hud.trickSeat, pad.horn) : undefined;
     },
 
     hud(frame: HudFrame) { lastTime = frame.time; if (screen === 'drive') { hud.frame(frame); trick?.frame(frame); } },

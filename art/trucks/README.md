@@ -73,7 +73,7 @@ bun tools/carphotos.ts --cars daft --port <port>   # its photograph for the shel
 
 `kit.ts` holds what the other four will want too: wheel, live axle, bent pipes, slabs, and mud that reaches as high as on a truck. Driver, steering wheel, gloves and needles come from the works cabin, the co-driver from the Pip (`seats` there), and so do all pictures but three: livery, lettering, dials. One sheet of 4096 dots holds the whole truck at .105 of the sheet to a metre; `daft.ts` and `print.py` share that number.
 
-**Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting.
+**Driving it before its race is there.** It is `soon` in `CAR_SPEC`, so no page shows it, nobody can buy, win or borrow it, and a page of two players turns it away. On the development server `http://127.0.0.1:<port>/?car=daft` lends it, `?car=daft&stage=savanna-1` goes straight to a road; on any page `game.lend('daft')` in the console does the same. From then on nothing is saved until the page is loaded again: no time, no medal, no coins, no setting, no deed for the shed.
 
 **When its race is there**, take `soon` out of `CAR_SPEC`. It then stands at the end of the garage for whoever has the thing `car:daft`: `purse.give('daft')` hands it over behind its curtain. Still missing by then: a picture for its curtain if the usual one will not do, times for the trucks' class, and the four others.
 
@@ -93,7 +93,16 @@ scene.rival = { car, id: 'daft', livery, metal: 0, tyres: 'gravel', ringed: fals
 
 ### Its trick
 
-Kettle on, both of them: for three seconds all the power there is. The game has no button for such things yet; the one of the shed (`src/sim/shed/index.ts`, `aero` in the controls) will do. It needs: a machine there that doubles `drive.pull` for three seconds and rests for twenty; an event for the picture and the sound; flames from all four `pipes` as long as it lasts (`flare` in `src/gfx/fx/index.ts` does one tongue at a time) and two small clouds of steam at the irons, 3.0 metres behind the middle, .36 to the left at 5.27 and .36 to the right at 5.73 metres; and the horn of the Teatime, twice, a third apart.
+Kettles on, both of them, on the horn or on L, as with the machines of the shed: for three seconds two more engines push, all four chimneys spit fire, both irons steam and two kettles whistle, a third apart. Then they need twenty seconds to boil again; the ring round the sign shows how far they are. On a straight that is 20 to 27 km/h more than without. The push goes away while the truck leans, turns quickly, brakes or flies, so it cannot lay it on its side.
+
+| Where | What |
+|---|---|
+| `src/sim/trucks.ts` | the seconds, the push, `car.shed`: [0] how far they are again, [1] how hard they boil |
+| `src/gfx/fx/index.ts`, `soot` | fire, steam (`IRONS`), and no soot meanwhile |
+| `src/audio/horn.ts`, `KETTLES` and `boil` | the whistle |
+| `src/shared/shed.ts`, `TRICK` | the word on the sign; `trickPic` in `src/ui/shed.ts` draws it |
+
+Without the button nothing is different: the computer drives to the same dot as before there was one. Somebody who comes past can put them on as well, with `aero` in its controls.
 
 ### What does not fit
 

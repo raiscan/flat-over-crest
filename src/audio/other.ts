@@ -5,7 +5,7 @@
 import { CAR_SPEC, Hit, limitOf } from '../contracts';
 import type { AudioFrame, CarId, RivalFrame, SimEvent, Vec3 } from '../contracts';
 import { createEngine, fallbackBank, voiceOf, type Engine } from './engine';
-import { Horn } from './horn';
+import { Horn, boil } from './horn';
 import { inShed } from '../shared/shed';
 import { ShedSound } from './tricks';
 import { roadBeds, type AudioLibrary } from './library';
@@ -26,7 +26,7 @@ export class OtherCar {
   private readonly knocks: GainNode;
   private readonly outside: BiquadFilterNode;
   private readonly dull: BiquadFilterNode;
-  private readonly horn: Horn;
+  private readonly horn: Horn; private kettles?: Horn;
   private shed?: ShedSound;
   private readonly beds: Loop[];
   private readonly bed = new Float32Array(roadBeds.length);
@@ -68,7 +68,7 @@ export class OtherCar {
   bang(): number { const { fire } = this; this.fire = 0; return fire; }
 
   hush(time: number): void {
-    this.shed?.hush(time); this.horn.release(time);
+    this.shed?.hush(time); this.horn.release(time); this.kettles?.hush(time);
     for (const out of [this.tail, this.body, this.road, this.knocks]) steer(out.gain, 0, time);
     // once it has died away the engine need not run at all
     if (this.input.rpm && time - this.heard > 0.6) { this.input.rpm = 0; this.engine?.update(this.input, time); }
@@ -107,7 +107,7 @@ export class OtherCar {
       steer(this.beds[i].rate, clamp(0.7 + speed / 72 + this.bed[i] * 0.15, 0.64, 1.65) * doppler, time);
       steer(this.beds[i].level, this.bed[i] * 0.45, time);
     }
-    this.horn.hear(frame.place, cockpit, time);
+    this.horn.hear(frame.place, cockpit, time); this.kettles?.hear(frame.place, cockpit, time);
     // The whole car already goes through `knocks`, including its distance, pan and the glass of our cabin.
     if (this.shed) this.shed.update(car, frame, time, doppler, 1, 0, other.horn, other.hornKind);
     else if (other.horn) this.horn.press(other.hornKind === 'own' ? id : other.hornKind, time); else this.horn.release(time);
@@ -118,6 +118,7 @@ export class OtherCar {
     this.shed?.event(event, time);
     const play = (name: string, amount: number, rate = 1) => this.cue(name, this.knocks, amount, rate);
     switch (event.type) {
+      case 'trick': if (event.what === 'kettle') boil(this.kettles ??= new Horn(this.ctx, this.knocks), time); break;
       case 'impact': {
         if (event.kind === Hit.Barrier && ours < 4.5) break; // it bumped into us: we have heard that already
         const name = event.kind === Hit.Barrier || event.kind === -1 ? 'barrier' : event.kind === Hit.Bush || event.kind === Hit.SnowBank ? 'bush' : event.kind === Hit.Bale ? 'straw' : event.kind === Hit.Fence ? 'fence' : event.kind === Hit.Pole ? 'pole' : 'tree';
