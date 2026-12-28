@@ -468,7 +468,7 @@ export type ShedCar = (typeof SHED)[number];
 /** Motorbikes that stand in the garage and are bought with coins like a car. They win what a car wins, on every road and every circuit. Neither career and neither championship has a class for them, so they are no CARS */
 export const BIKES = ['billycan', 'conker', 'mousetrap', 'lighthouse', 'elbows', 'carryon', 'organetto', 'teaspoon', 'toaster', 'settee', 'tembo', 'tabby', 'carousel'] as const;
 export type GarageBike = (typeof BIKES)[number];
-/** Trucks for the desert (art/trucks/README.md). They are won and never bought or lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
+/** Trucks for the desert (art/trucks/README.md). They come with their class or are bought once it is open (src/shared/prizes.ts), and are never lent; careers, medals, prices and ghosts, which go by CARS, know nothing of them. */
 export const TRUCKS = ['daft', 'leek', 'grandad', 'millepiedi', 'kitchensink'] as const;
 export const isTruck = (id: string): id is (typeof TRUCKS)[number] => (TRUCKS as readonly string[]).includes(id);
 export const ALL_CARS = [...NORMAL, ...DEALER_ONLY, ...SHED, ...BIKES, ...TRUCKS] as const;

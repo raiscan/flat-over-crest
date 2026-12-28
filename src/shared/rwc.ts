@@ -2,7 +2,7 @@
  * The RWC, the Rally World Cup: every road of the game in one season, with one car. A road is done once it was driven in the time for gold; whoever is slower
  * tries that road again, as often as they like. Nothing but the rules here; how far somebody is, is kept by src/game/rwc.ts, its page is src/ui/rwc.ts.
  */
-import { CARS, CAR_SPEC, CIRCUITS, CROSS_CARS, RALLY_CARS, type CarId, type RaceKind, type RallyCar, type StageSpec } from '../contracts.ts';
+import { CARS, CAR_SPEC, CIRCUITS, CROSS_CARS, RALLY_CARS, isTruck, type CarId, type RaceKind, type RallyCar, type StageSpec } from '../contracts.ts';
 import { CAR_PACE } from './carpace.ts';
 import { factsOf } from './places.ts';
 
@@ -27,7 +27,7 @@ export interface Doors { rwc: boolean; rxwc: boolean }
 /** as long as no car for the circuits is finished, everything goes there that goes to rallies */
 export const ready = (): boolean => CROSS_CARS.some(id => !CAR_SPEC[id].soon);
 export const kindOf = (spec: Pick<StageSpec, 'place'>): RaceKind => (isCircuit(spec) ? 'cross' : 'rally');
-export const mayGo = (car: CarId, kind: RaceKind, { rwc, rxwc }: Doors): boolean => !!CAR_SPEC[car].shed || !!CAR_SPEC[car].bike || CARS.includes(car) && (CAR_SPEC[car].cross ? rwc || kind === 'cross' : kind === 'rally' || mayEnter(car) && (rxwc || !ready()));
+export const mayGo = (car: CarId, kind: RaceKind, { rwc, rxwc }: Doors): boolean => !!CAR_SPEC[car].shed || !!CAR_SPEC[car].bike || isTruck(car) && kind === 'rally' /* no lap for twelve tons */ || CARS.includes(car) && (CAR_SPEC[car].cross ? rwc || kind === 'cross' : kind === 'rally' || mayEnter(car) && (rxwc || !ready()));
 export const mayRace = (car: CarId, spec: Pick<StageSpec, 'place'>, doors: Doors): boolean => mayGo(car, kindOf(spec), doors);
 
 /** the car for this road when the chosen one may not go there: the one driven last on roads of this kind, if it may */

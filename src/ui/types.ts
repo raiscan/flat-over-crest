@@ -357,6 +357,8 @@ export interface PurseView {
   has(thing: Thing): boolean;
   /** the same without what is only lent at the table of two */
   owns(thing: Thing): boolean;
+  /** a truck that stands in the garage with a padlock and a price, now that its class is open */
+  offers(car: CarId): boolean;
   /** a car that nobody has yet and somebody tries today */ readonly loan?: CarId | null;
   /** pays for it; false: there are not enough coins */
   buy(thing: Thing): boolean;

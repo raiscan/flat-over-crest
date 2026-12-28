@@ -1,5 +1,5 @@
 /** What driving brings: coins for every run, a cup for every place, a car with every cup, and what the coins buy. Who has what is kept by src/game/purse.ts. */
-import { BIKES, CARS, CAR_SPEC, FIRST, HORN_KINDS, HOUSE_CARS, METAL_PAINT, OPEN, WRAPS, isTruck, type CarId, type GarageBike, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
+import { BIKES, CARS, CAR_SPEC, FIRST, HORN_KINDS, HOUSE_CARS, METAL_PAINT, OPEN, TRUCKS, WRAPS, isTruck, type CarId, type GarageBike, type HornKind, type PlaceId, type WrapId } from '../contracts.ts';
 import type { Medal } from '../ui/types.ts';
 import { CAR_PACE } from './carpace.ts';
 
@@ -44,7 +44,7 @@ export type Thing = `car:${CarId}` | `horn:${HornKind}` | `paint:${0 | 1 | 2}` |
 const HORN_PRICE: Record<HornKind, number> = { own: 0, duck: 5, cow: 5, train: 5, bells: 10, whoopee: 10 };
 /** four belong to everybody: whoever has no coins yet can cover a car in bananas all the same */
 const WRAP_PRICE: Record<WrapId, number> = { none: 0, stripes: 0, stars: 0, bananas: 0, bands: 5, flag: 5, tartan: 5, flames: 5, dinos: 5, zebra: 5, football: 5, eyes: 5, gold: 0, dust: 0, poo: 10, shark: 10, rainbow: 10 };
-/** Won, never bought, and lent to nobody: the cars with the fans, the prize for the RXWC, the trucks and one motorbike. There are no stronger engines for them either */
+/** Lent to nobody, and there are no stronger engines for them: the cars with the fans, the prize for the RXWC, the trucks and one motorbike. They have to be won; only some of the trucks can be bought, and not by everybody (TRUCK_PRICE) */
 const never = (id: CarId): boolean => !!CAR_SPEC[id].fan || id === 'moonster' || id === 'toaster' || isTruck(id);
 export const WON: ReadonlySet<string> = new Set<Thing>(HOUSE_CARS.filter(never).flatMap(car => [`car:${car}`, ...([1, 2, 3] as const).map(n => `engine:${car}:${n}` as const)] as const));
 /** Two of the three nobody speaks of: one for platinum once round the island in a car without fans, one for platinum on every road there is, in any car. The third is what the Rally World Cup gives */
@@ -53,19 +53,25 @@ export const secrets = (stages: readonly { id: string }[], real: (stage: string)
 export const SECRET = 'A secret prize', CROSS = 'Rallycross';
 /** A motorbike costs what it can do, as a car does. The Conker is everybody's: the slowest, the most forgiving, the first bike for anybody */
 const BIKE_PRICE: Partial<Record<GarageBike, number>> = { billycan: 15, mousetrap: 15, lighthouse: 20, elbows: 20, carryon: 30, organetto: 30, teaspoon: 15, settee: 20, tembo: 30, tabby: 35, carousel: 35 };
+/** The truck that comes with its class, and what the others cost from then on, by what they can do (`offers` in src/game/purse.ts). Whoever has not got this one sees none of them. The last one has no price: it is a prize */
+export const FIRST_TRUCK = 'grandad' satisfies CarId;
+const TRUCK_PRICE: Partial<Record<CarId, number>> = { leek: 20, millepiedi: 30, kitchensink: 35 };
+/** their order in the garage. In TRUCKS they stand as their ghosts are numbered */
+export const TRUCK_ROW: readonly CarId[] = [...TRUCKS].sort((a, b) => (a === FIRST_TRUCK ? 0 : TRUCK_PRICE[a] ?? 99) - (b === FIRST_TRUCK ? 0 : TRUCK_PRICE[b] ?? 99));
 /** Everything there is to have, and what it costs. Whatever is neither in here nor in WON belongs to everybody */
 export const PRICE: ReadonlyMap<string, number> = new Map<Thing, number>([
   ...CUPS.flatMap(id => (PRIZE[id] ? [[`car:${PRIZE[id]}`, id === 'all' ? 40 : 20] as const] : [])), ['car:bull', 40], // the tractor is won in the career (src/shared/career.ts)
   ['car:bogey', 20], ['car:citizen', 20], ['car:errand', 20], ['car:dripper', 20], ['car:teatime', 20], ['car:twostep', 20], ...Object.values(CIRCUIT_PRIZE).map(car => [`car:${car}`, 20] as const),
   ...BIKES.flatMap(id => (BIKE_PRICE[id] ? [[`car:${id}`, BIKE_PRICE[id]] as const] : [])),
+  ...TRUCKS.flatMap(id => (TRUCK_PRICE[id] ? [[`car:${id}`, TRUCK_PRICE[id]] as const] : [])),
   ...HORN_KINDS.filter(k => k !== 'own').map(k => [`horn:${k}`, HORN_PRICE[k]] as const),
   ...METAL_PAINT.map((_, i) => [`paint:${i as 0 | 1 | 2}`, i ? 10 : 20] as const),
   ...WRAPS.filter(w => WRAP_PRICE[w]).map(w => [`wrap:${w}`, WRAP_PRICE[w]] as const),
   ...[...CARS, ...BIKES].filter(car => !never(car)).flatMap(car => ([1, 2, 3] as const).map(n => [`engine:${car}:${n}`, [5, 10, 20][n - 1]!] as const)),
 ]);
 
-/** Shown in the garage with a padlock and a price: a car that no cup and no circuit gives away. One that comes with a cup stays out of sight until it is won */
-export const sold = (car: CarId): boolean => PRICE.has(`car:${car}`) && !cupOf(car) && !Object.values(CIRCUIT_PRIZE).includes(car);
+/** Shown to everybody in the garage with a padlock and a price: a car that no cup and no circuit gives away. One that comes with a cup stays out of sight until it is won */
+export const sold = (car: CarId): boolean => PRICE.has(`car:${car}`) && !WON.has(`car:${car}`) && !cupOf(car) && !Object.values(CIRCUIT_PRIZE).includes(car);
 /** how much longer a car needs than the first one, on average over all measured roads, as it is and as a real one: 1 is the same, less is quicker */
 export const slowness = (car: CarId): number => { const all = (['off', 'on'] as const).flatMap(set => { const first = CAR_PACE[set].vesper!; return (CAR_PACE[set][car] ?? first).map((t, i) => (1000 + t) / (1000 + first[i]!)); }); return all.reduce((a, b) => a + b, 0) / all.length; };
 /** The garage from left to right: what everybody has, what can be bought, the motorbikes, what comes with a cup, what can only be won, and at the far end the golden ones. In each of these the slowest first */
