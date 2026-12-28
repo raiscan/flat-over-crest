@@ -60,9 +60,15 @@ export const ferry: LaterLook = {
   palette: GREY, dirt: [0.16, 0.15, 0.14], herds: [], birds: {}, crowd: 'wet', homes: 'coast', cover: { as: 'col' },
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.5, 0.5, 0.5])],
 };
+/** The red ground again, but the road is no ruler: sand has blown onto it in tongues, and it has been carried out into the sand; and nothing grows on a wall. The low scrub is ragged and dry, not a pattern of rounds */
+const RAGGED = ([
+  ['edge = e + (n2 - 0.5) * 1.0 + (n1 - 0.5) * 0.8 + grain * 0.35', 'edge = e + 0.45 + (vnoise(xz * 0.19) - 0.5) * 3.6 + (vnoise(xz * 0.83) - 0.5) * 1.7 + (n2 - 0.5) * 1.1 + grain * 0.6'], ['1.0 - smoothstep(-0.6, 0.6, edge)', '1.0 - smoothstep(-1.0, 0.8, edge)'],
+  ['1.0 - smoothstep(0.3, 2.2, e + (n2 - 0.5) * 2.2)', '1.0 - smoothstep(0.2, 6.0, e + (vnoise(xz * 0.31) - 0.5) * 5.0 + (n2 - 0.5) * 2.4)'], ['alive = (1.0 - rk)', 'alive = smoothstep(0.90, 0.97, N.y) * (0.30 + 0.70 * smoothstep(0.25, 0.75, vnoise(xz * 0.47))) * (1.0 - rk)'],
+  ['on = smoothstep(0.0, 0.32, k.x)', 'on = smoothstep(0.0, 0.45, k.x + (vnoise(xz * 3.7) - 0.62) * 0.9)'], ['mix(vec3(0.270, 0.235, 0.085), vec3(0.500, 0.385, 0.150), k.z)', 'mix(vec3(0.215, 0.170, 0.075), vec3(0.390, 0.290, 0.130), k.z)'],
+] as const).reduce((text, [from, to]) => { if (!text.includes(from)) throw new Error('red.ts has changed: ' + from); return text.replace(from, to); }, RED_GROUND);
 /** The Gorge: the sun has just come over the edge, and half of every wall lies in shadow */
 export const gorge: LaterLook = {
-  ground: ground([0.30, 0.135, 0.070], 0.9, RED_LAYERS, COMMON_HEAD + RED_GROUND, { SINK: '0.06', SILT: 'vec3(0.050, 0.045, 0.030)' }),
+  ground: ground([0.30, 0.135, 0.070], 0.9, RED_LAYERS, COMMON_HEAD + RAGGED, { SINK: '0.06', SILT: 'vec3(0.012, 0.042, 0.050)' /* the sea, and pools in the river: green and clear */ }),
   airs: { gorge_morning: air({ sky: 'terra_noon', sunSide: 0.95, skyGain: 1.15, sunGain: 4.2, sun: [1.24, 1.0, 0.76], sunElevation: 0.62, sunSize: 0.6, fog: { density: 0.0003, falloff: 0.014, haze: 0.00007, tint: [1.0, 0.98, 0.98], extinction: [0.89, 1, 1.13], g: 0.72, sun: 0.6, banks: 0.05 }, wet: 0, rain: 0, snow: 0, wind: 0.3, exposure: 1.18, adapt: 0.42, grade: grade(1.48, 1.08, 0.01), lamps: 0, motes: 0.4, windows: 0.2 }) },
   palette: { clodMist: [0.66, 0.42, 0.27], dust: [0.70, 0.42, 0.25], mist: [0.74, 0.56, 0.42], clod: [0.36, 0.17, 0.085], water: [0.80, 0.70, 0.58], tuft: [0.42, 0.36, 0.16], leaf: [0.36, 0.33, 0.15], stone: [0.38, 0.20, 0.12] }, dirt: [0.36, 0.17, 0.085],
   herds: [], birds: { soar: ['eagle', 1.4, 2] }, crowd: 'warm', homes: 'terra', veils: 0.3, clumps: true,
