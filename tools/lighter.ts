@@ -48,14 +48,14 @@ const thinner = (smaller: string[]): string[] => smaller.length ? ['(', '-clone'
 interface Sheet { files: string[]; least: number; most: number; tiles?: number }
 export function sheets(all: string[]): Sheet[] {
   return all.flatMap((f): Sheet[] => {
-    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], least: 40, most: 88, tiles: 0.36 }]; }
+    if (/^ground\/.*_nrh\.jpg$/.test(f)) { const ra = f.replace('_nrh', '_ra'); return [{ files: all.includes(ra) ? [f, ra] : [f], least: 40, most: 88, tiles: 0.44 }]; }
     if (/^(plants|rocks|animals)\/.*_(nrm|mat)\.jpg$/.test(f)) return [{ files: [f], least: 40, most: f.endsWith('_mat.jpg') ? 60 : 88 }]; // how rough and how shaded a leaf is shows less than its bumps
     if (/^(props\/\w+_nr|lava\/crust_a)\.jpg$/.test(f)) return [{ files: [f], least: 40, most: 60 }];
     return /^car\/.*_nrm\.jpg$/.test(f) ? [f.endsWith('/paint_nrm.jpg') ? { files: [f], least: 92, most: 92 } : { files: [f], least: 40, most: 60 }] : []; // the paint mirrors: every dent in its shape would show; cloth, rubber and plastic do not. One that comes as WebP is not touched: its blue and its opacity may say something else
   });
 }
 /**
- * Is a relief kept well enough? What is lost of it (as a part of how strong it is) may be a good quarter over all, in 19 of 20 tiles the part `tiles`, and its finest grain has to be there still: a soft road shows a loss that
+ * Is a relief kept well enough? What is lost of it (as a part of how strong it is) may be a third over all, in 19 of 20 tiles the part `tiles`, and nine tenths of its finest grain have to be there still: a soft road shows a loss that
  * nobody finds in rough gravel, and soft spots between stones turn into little squares first. The tiles only count for the ground, which lies large under the wheels in low light. So asphalt and packed snow come out at 80 and more,
  * loose stones at 40. Every second point in every second line is enough to tell.
  */
@@ -64,17 +64,17 @@ export function enough(grey: Uint8Array, got: Uint8Array, W: number, cells: [num
     for (let ty = y0; ty + 2 < y0 + h; ty += T) for (let tx = x0; tx + 2 < x0 + w; tx += T) { let n = 0, m = 0, mm = 0, d = 0;
       for (let y = ty, bottom = Math.min(ty + T, y0 + h) - 1; y < bottom; y += 2) for (let i = y * W + tx, end = y * W + Math.min(tx + T, x0 + w) - 1; i < end; i += 2) { const a = grey[i], b = got[i]; n++; m += a; mm += a * a; d += (a - b) ** 2; was += (a - grey[i + 1]) ** 2 + (a - grey[i + W]) ** 2; is += (b - got[i + 1]) ** 2 + (b - got[i + W]) ** 2; }
       N += n; M += m; MM += mm; off += d; lost.push(Math.sqrt(d / n) / Math.max(3, Math.sqrt(Math.max(0, mm / n - (m / n) ** 2)))); }
-    const strong = Math.sqrt(Math.max(0, MM / N - (M / N) ** 2)); return Math.sqrt(off / N) <= 0.28 * Math.max(3, strong) && (strong < 3 || is >= was * 0.94 ** 2) && lost.sort((a, b) => a - b)[Math.floor(lost.length * 0.95)] <= tiles; });
+    const strong = Math.sqrt(Math.max(0, MM / N - (M / N) ** 2)); return Math.sqrt(off / N) <= 0.34 * Math.max(3, strong) && (strong < 3 || is >= was * 0.9 ** 2) && lost.sort((a, b) => a - b)[Math.floor(lost.length * 0.95)] <= tiles; });
 }
 /**
- * The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go.
+ * The same for colours (red, green, blue, opacity): the loss beside the difference from one point to the next. At three tenths nothing shows three times enlarged; at four, the finest grain starts to go, so this is as far as it may get.
  * `tint` = how many shades the colour of small squares may stray, brightness apart: on grey tar a greenish spot shows sooner than a missing grain. And the greyer and more even the whole, the sooner: larger squares
  * may stray by half of what the picture's own colour varies between them.
  */
 export function alike(was: Uint8Array, is: Uint8Array, W: number, tint = Infinity): boolean {
   const light = (p: Uint8Array, i: number) => p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11, row = W * 4; let off = 0, grain = 0, n = 0;
   for (let y = row; y < was.length - row; y += row * 2) for (let i = y, end = y + row - 8; i < end; i += 8) { if (was[i + 3] < 8) continue; const a = light(was, i); n++; off += (a - light(is, i)) ** 2; grain += ((a - light(was, i + 4)) ** 2 + (a - light(was, i + row)) ** 2) / 2; }
-  if (n && Math.sqrt(off / n) > 0.3 * Math.max(3, Math.sqrt(grain / n))) return false; if (tint === Infinity) return true;
+  if (n && Math.sqrt(off / n) > 0.36 * Math.max(3, Math.sqrt(grain / n))) return false; if (tint === Infinity) return true;
   const [near] = stray(was, is, W, 8), [far, own] = stray(was, is, W, 32); return near <= tint && far <= Math.max(0.2, own / 2);
 }
 /** how far the colour of squares of `S` points strays, and how much it varies from one of them to the next in the picture itself: shades, brightness apart, root mean square */
@@ -150,7 +150,7 @@ export async function lighter(all: string[], read: (f: string) => Uint8Array, sa
     // leaves and fur are dappled, so only roads, stones and walls are watched for a wrong tint; and as every packing costs them a little, they stay as they came unless that saves a fifth
     const b = read(f); if (b.length < 100e3) return; const steps = f.startsWith('plants/') ? 70 : 100, dappled = /^(plants|animals)\//.test(f), small = await once(['grain', most(f), steps, dappled], [b], async () => {
       const [W, , smaller] = fit(sizeOfWebP(b), most(f)), first = thinner(smaller), raw = (p: Uint8Array, ...how: string[]) => run(magick('webp:-', ...how, '-depth', '8', 'rgba:-'), p), was = await raw(b, ...first), at = (q: number, ...how: string[]) => run(magick('webp:-', ...first, '-quality', String(q), ...plain, ...even, ...how, '-define', 'webp:exact=true', '-define', `webp:alpha-quality=${steps}`, '-define', 'webp:alpha-filtering=2', 'webp:-'), b);
-      const w = await at(await lowest(50, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W, dappled ? Infinity : 1.4))); return w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
+      const w = await at(await lowest(50, async q => alike(was, await raw(await at(q, '-define', 'webp:method=4')), W, dappled ? Infinity : 1.8))); return w.length < b.length * (dappled ? 0.9 : 0.8) ? w : new Uint8Array(0);
     }); if (small.length) out.files.set(f, small);
   });
   // The photographs in the menus: nobody drives up to them. Dust and northern lights are smooth, so here WebP may blur the seams between its squares, which would take the grain off a road
