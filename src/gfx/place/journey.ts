@@ -1,4 +1,5 @@
 /** How the stages of Dust Run look that are neither dunes nor salt nor storm: château, pass, harbour, gorge and city. Their ground is that of other places in other colours; what stands on it is built by src/stage/place/masonry.ts */
+import { City } from '../desert/city.ts';
 import { Desert } from '../desert/index.ts';
 import { COMMON_HEAD, LOOSE_ROAD, TARMAC_ROAD, grade, ground, type AirLook, type GroundLayer } from '../roads.ts';
 import type { AddProp } from '../props/layout.ts';
@@ -6,7 +7,7 @@ import type { PropPlacement } from '../../contracts.ts';
 import type { Rng } from '../../shared/rng.ts';
 import type { LaterLook } from './index.ts';
 import { RED_GROUND, RED_LAYERS } from './red.ts';
-import { SAND_GROUND, SAND_LAYERS } from './sand.ts';
+import { TOWN_GROUND, TOWN_LAYERS } from './medina.ts';
 
 const PAINT = '(inout vec3 c, inout float r, float d, float e, vec3 world, vec3 N, float n1, float n2, float n3, float dist)';
 /** `more` is painted over what the road's own shader has painted */
@@ -77,13 +78,11 @@ export const gorge: LaterLook = {
   herds: [], birds: { soar: ['eagle', 1.4, 2] }, crowd: 'warm', homes: 'terra', veils: 0.3, clumps: true,
   lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.74, 0.50, 0.32])],
 };
-/** in the alleys the ground is clay that feet and wheels have pressed for a thousand years, and no wind combs ribs into it */
-const TRODDEN = over(SAND_GROUND, `  float town = smoothstep(40.0, 90.0, -world.z) * smoothstep(2700.0, 2640.0, -world.z); if (town > 0.0) { float grit = vnoise(world.xz * 14.0), dry = crazed(world.xz * 0.9) / 0.9; vec3 k = mix(vec3(0.300, 0.190, 0.105), vec3(0.440, 0.295, 0.170), smoothstep(0.25, 0.75, n2 * 0.5 + n3 * 0.5)) * (0.86 + 0.28 * grit) * (1.0 - 0.22 * (1.0 - smoothstep(0.0, 0.05, dry)) * (1.0 - smoothstep(12.0, 40.0, dist))); c = mix(c, k, 0.86 * town); r = mix(r, 0.92, town); }`);
-/** The Mud City: the last sun lies on the walls, and in the alleys it is nearly dark */
+/** The Mud City: the last sun comes from the left as one drives in, lies on every wall that looks west, and in the alleys it is nearly dark */
 export const medina: LaterLook = {
-  ground: ground([0.40, 0.27, 0.15], 0.8, SAND_LAYERS, COMMON_HEAD + TRODDEN, { SINK: '0.05', GROOVE: '0.02' }),
-  airs: { medina_gold: air({ sky: 'terra_low', sunSide: -0.62, tint: [1.12, 1.0, 0.90], skyGain: 1.05, sunGain: 4.6, sun: [1.44, 0.96, 0.54], sunElevation: 0.40, sunSize: 0.7, fog: { density: 0.0007, falloff: 0.020, haze: 0.00010, tint: [1.08, 0.96, 0.84], extinction: [0.90, 1, 1.14], g: 0.74, sun: 0.9, banks: 0.1 }, wet: 0, rain: 0, snow: 0, wind: 0.2, exposure: 1.30, adapt: 0.48, grade: grade(1.46, 1.08, 0.02), lamps: 0, motes: 0.7, windows: 0.45 }) },
+  ground: ground([0.40, 0.27, 0.15], 0.8, TOWN_LAYERS, COMMON_HEAD + TOWN_GROUND, { SINK: '0.05', GROOVE: '0.02', SILT: 'vec3(0.020, 0.045, 0.040)' }),
+  airs: { medina_gold: air({ sky: 'terra_low', sunSide: -1.85, tint: [1.12, 1.0, 0.90], skyGain: 1.05, sunGain: 4.6, sun: [1.44, 0.96, 0.54], sunElevation: 0.40, sunSize: 0.7, fog: { density: 0.0007, falloff: 0.020, haze: 0.00010, tint: [1.08, 0.96, 0.84], extinction: [0.90, 1, 1.14], g: 0.74, sun: 0.9, banks: 0.1 }, wet: 0, rain: 0, snow: 0, wind: 0.2, exposure: 1.30, adapt: 0.48, grade: grade(1.46, 1.08, 0.02), lamps: 0, motes: 0.7, windows: 0.45 }) },
   palette: { clodMist: [0.72, 0.56, 0.38], dust: [0.76, 0.56, 0.36], mist: [0.80, 0.66, 0.48], clod: [0.48, 0.32, 0.18], water: [0.80, 0.72, 0.60], tuft: [0.46, 0.40, 0.20], leaf: [0.42, 0.38, 0.20], stone: [0.36, 0.28, 0.20] }, dirt: [0.42, 0.29, 0.17],
   herds: [], birds: {}, crowd: 'warm', homes: 'terra', veils: 0.3,
-  lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.76, 0.56, 0.36])],
+  lay: (p, add, _, rng) => post(p, add, rng), extras: r => [new Desert(r, [0.76, 0.56, 0.36]), new City(r)],
 };

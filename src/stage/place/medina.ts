@@ -1,72 +1,101 @@
-import { Surface, type StageSpec } from '../../contracts.ts';
+import { Hit, Surface, type StageSpec } from '../../contracts.ts';
 import { lerp, saturate, smoothstep } from '../../shared/mathx.ts';
 import type { Noise2 } from '../../shared/noise.ts';
-import { datan2, dcos, dsin } from '../dmath.ts';
+import { dcos, dsin, datan2 } from '../dmath.ts';
 import { sp } from '../kinds.ts';
 import type { Later } from '../places.ts';
 import type { Kit } from '../props.ts';
-import { carpet, course } from './carpet.ts';
-import { fountain, jars, palm, stall } from './decor.ts';
-import { gate } from './links.ts';
-import { Mason, type Piece } from './masonry.ts';
+import { Town, type Earth, type Paint, type Point } from './earth.ts';
+import { Builder, metres, type Plan, type Quarter, type Watcher } from './medina-house.ts';
+import { ALLEYS, GARDEN, GATE, LONG, PARTS, RAMPART, SQUARE, edge, ground, half, outside, room } from './medina-map.ts';
 
 /**
- * Dust Run, 8: The Mud City. Through the gate and into the alleys: walls an arm's length away on both sides, round one corner after the other, under arches and past the market, up to the roofs and
- * down again. Then the last corner, and all that room: the great square, the tower, and everybody who has been waiting. Evening, and the walls are gold.
+ * Dust Run, 8: The Mud City. Through the gate into the market, along the town wall into the low sun, under arcades, through a garden of palms, past dyers and potters and over the roofs; short alleys in between, and
+ * after the last one all that room: the great square, the tower, and everybody who has been waiting. Evening, and the walls are gold. The way itself and how wide it is: medina-map.ts; how a house is made: medina-house.ts
  */
-const LONG = 3337;
-const ground = carpet([[0, 0, 0], [0, 250, 22], [-105, 275, 15], [-122, 420, 15], [-20, 455, 18], [0, 600, 14], [130, 622, 14], [150, 790, 20], [45, 850, 15], [30, 1010, 14], [165, 1045, 15], [190, 1210, 22], [80, 1290, 18], [62, 1450, 15], [-85, 1478, 15], [-108, 1640, 17], [12, 1690, 15], [30, 1860, 18], [165, 1900, 15], [180, 2090, 20], [70, 2160, 26], [60, 2540, 0]], LONG,
-  course([[-90, 20], [140, 20], [700, 23], [1250, 32], [1750, 27], [2300, 35], [2800, 29], [3250, 27], [3540, 27]]));
-/** the wall of the city stands here, and the great square begins here (metres of the road) */
-const WALL = 66, SQUARE = 3272;
-/** the great square on the map: middle, and half its size */
-const PLAZA = { x: 60, n: 2582, w: 74, l: 102 } as const;
-
 function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => number {
   return (x, z) => {
-    const n = -z, { far, high } = ground().read(x, z), out = Math.max(smoothstep(320, 520, Math.abs(x - 30)), smoothstep(40, -120, n), smoothstep(2760, 2940, n)); let h = high + 0.25 * smoothstep(4, 20, far) * M.at(x / 21, n / 21);
-    if (out > 0) { const long = Math.sqrt(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008); h = lerp(h, 20 + 13 * (1 - saturate(long * 1.5)) ** 2 * smoothstep(20, 160, far) + 3 * N.at(x / 300, n / 300), out); }
-    return h;
+    const n = -z, { far, high } = ground().read(x, z), out = outside(x, n), town = high + 0.18 * smoothstep(5, 20, far) * M.at(x / 21, n / 21); if (out < 0.5) return town;
+    // before the wall it is level for a while, then the dunes begin
+    const long = Math.sqrt(N.at(x / 190 + 0.6 * M.at(x / 420, n / 420) + 20, n / 480) ** 2 + 0.008), sand = 19.6 + 0.4 * M.at(x / 37, n / 37) + (15 * (1 - saturate(long * 1.5)) ** 2 + 3 * N.at(x / 300, n / 300)) * smoothstep(50, 330, out) * smoothstep(30, 190, far); return lerp(lerp(town, 20, smoothstep(-20, 10, GATE - n) * smoothstep(90, 30, Math.abs(x))), sand, smoothstep(0.5, 15, out) * smoothstep(12, 30, far));
   };
 }
 
-/** a front of houses along both sides of the road from one metre to another: every house stands where the last one ended, so nobody gets out between them */
-export function front(k: Kit, m: Mason, from: number, to: number, gap: (s: number) => number, house: (x: number, n: number, yaw: number, deep: number, wide: number, e: number, s: number) => void, deep = 8): void {
-  const { at, half, rng } = k; for (const e of [-1, 1]) { let s = from, a = at(s, e * (half(s, e) + gap(s))); while (s < to) {
-    const bend = Math.abs(k.track.road.k[k.ix(s + 4)]!), step = bend > 0.02 ? 3.2 : rng.range(7, 12), s1 = Math.min(to, s + step), b = at(s1, e * (half(s1, e) + gap(s1))), dx = b.x - a.x, dz = b.z - a.z, wide = Math.sqrt(dx * dx + dz * dz); s = s1; if (wide < 0.4) { a = b; continue; }
-    const yaw = datan2(-dx, -dz), ox = e * dcos(yaw), oz = -e * dsin(yaw), mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2; let d = deep; const fits = (q: number) => [-0.45, 0, 0.45].every(t => k.clearOf(mx + ox * q + dx * t, mz + oz * q + dz * t) > gap(s) - 0.35); while (d > 1 && !(fits(d) && fits(d / 2))) d -= 1; d = Math.max(0.8, d);
-    house(mx + ox * d / 2, -(mz + oz * d / 2), yaw, d, wide + 0.25, e, s); a = b;
-  } }
+// ---- every part of the town has earth, paint and habits of its own, so that one always knows where one is
+const MARKET: Quarter = { earths: ['ochre', 'sand', 'ochre', 'straw'], paints: ['blue', 'green', 'turquoise', 'wood'], cloths: ['red', 'orange', 'blue', 'saffron', 'green'], floors: [2, 2, 2, 3, 1], edges: ['step', 'plain', 'round', 'horns', 'plain'], lime: 0.2, framed: 0.4, shops: 0.6, sells: ['shop', 'shop_cloth', 'shop_pots', 'shop'], bands: 0.35, life: 1, green: 0.12 };
+const WELL: Quarter = { ...MARKET, earths: ['straw', 'sand', 'chalk'], paints: ['turquoise', 'blue', 'green'], floors: [2, 2, 3], edges: ['step', 'round', 'horns'], lime: 0.4, framed: 0.7, shops: 0.35, bands: 0.5, green: 0.3 };
+const WALL: Quarter = { ...MARKET, earths: ['sand', 'ochre', 'rose'], paints: ['blue', 'turquoise', 'wood', 'red'], floors: [1, 2, 2], edges: ['horns', 'step', 'plain', 'plain'], lime: 0.1, framed: 0.3, shops: 0.05, bands: 0.3, life: 0.7, green: 0.2 };
+const ARCADES: Quarter = { ...MARKET, earths: ['rose', 'rose', 'straw'], paints: ['green', 'turquoise', 'wood'], cloths: ['green', 'cream', 'red'], floors: [2], edges: ['step', 'round'], framed: 0.9, bands: 0.6, green: 0.1 };
+const GREEN: Quarter = { ...WALL, earths: ['ochre', 'sand', 'red'], floors: [1, 2, 1], life: 0.5, green: 0.6 };
+const DYERS: Quarter = { ...MARKET, earths: ['rose', 'red', 'ochre'], paints: ['red', 'ochre', 'indigo', 'wood'], cloths: ['red', 'indigo', 'saffron', 'green', 'purple'], floors: [1, 2, 2], edges: ['plain', 'round', 'plain'], lime: 0.15, framed: 0.3, shops: 0.25, bands: 0.1, life: 1.2, green: 0.05, sells: ['shop_cloth'] };
+const POTTERS: Quarter = { ...MARKET, earths: ['red', 'brown', 'red'], paints: ['wood', 'turquoise', 'ochre'], cloths: ['cream', 'orange', 'red'], floors: [1, 1, 2], edges: ['plain', 'round', 'horns'], lime: 0.1, framed: 0.15, shops: 0.2, bands: 0.2, life: 1, green: 0.08, sells: ['shop_pots'] };
+const BLUE: Quarter = { ...MARKET, earths: ['chalk', 'chalk', 'straw'], paints: ['blue', 'indigo', 'turquoise'], cloths: ['blue', 'cream', 'indigo'], floors: [2, 2, 3], edges: ['plain', 'round'], lime: 1, blue: true, framed: 1, shops: 0, bands: 0, life: 0.9, green: 0.3 };
+const ROOFS: Quarter = { ...MARKET, earths: ['straw', 'ochre', 'chalk'], paints: ['green', 'blue', 'red'], floors: [1, 2, 1], edges: ['horns', 'step', 'round'], lime: 0.25, framed: 0.6, shops: 0.05, bands: 0.4, life: 0.8, green: 0.3 };
+const GREAT: Quarter = { ...MARKET, earths: ['ochre', 'rose', 'ochre'], paints: ['blue', 'green', 'red'], floors: [2], edges: ['step'], framed: 0.8, bands: 1, green: 0 };
+
+class Dresser {
+  readonly t: Town; readonly b: Builder; readonly watch: Watcher[] = []; private readonly used = new Set<number>(); private readonly rng;
+  constructor(readonly k: Kit) { this.t = new Town(k); this.rng = k.rng; this.b = new Builder(this.t, k.rng); }
+  /** a place beside the road: `out` metres from its edge, on the side e */
+  at(s: number, e: number, out: number): { x: number; n: number; yaw: number; psi: number } { const p = this.k.at(s, e * (half(s) + out)); return { x: p.x, n: -p.z, /** looking at the road */ yaw: p.psi + e * Math.PI / 2, psi: p.psi }; }
+  /** a place on the line of the walls, or so many metres behind it */
+  line(s: number, e: number, behind = 0): Point { const p = this.at(s, e, room(s, e) + behind); return [p.x, p.n]; }
+  private mark(x: number, n: number, r: number): void { const c = 4; for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((n - r) / c); j <= Math.floor((n + r) / c); j++) this.used.add((i + 2048) * 4096 + j + 2048); }
+  /** nothing is built here later on */
+  taken(line: readonly Point[], r: number): void { for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i]!, line[i + 1]!], m = Math.max(1, Math.ceil(Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) / 4)); for (let q = 0; q <= m; q++) this.mark(a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m, r); } }
+  isTaken(x: number, n: number): boolean { return this.used.has((Math.floor(x / 4) + 2048) * 4096 + Math.floor(n / 4) + 2048); }
+
+  /** one house after the other along a side of the road, each a little farther back or nearer than the last. `must` says what the first ones have */
+  row(e: number, from: number, to: number, q: Quarter, o: { behind?: number; must?: readonly (Plan['must'] | null)[]; deep?: number; jitter?: number; floors?: number; wide?: readonly [number, number] } = {}): void {
+    const { rng } = this, road = this.k.track.road, [least, most] = o.wide ?? [6.4, 11]; let s = from; for (let i = 0; s < to - 0.5; i++) {
+      const near = Math.abs(road.k[this.k.ix(s + 4)]!), must = o.must?.[i] ?? undefined, wide = must?.length ? rng.range(8.5, 11) : rng.range(least, most); let end = Math.min(to, s + wide / Math.max(0.6, 1 + (road.k[this.k.ix(s + 4)]! * e > 0 ? near : -near) * (half(s) + room(s, e)))); if (to - end < least * 0.75) end = to;
+      let bend = 0, space = 99; for (let u = s; u <= end; u += 1.5) { const k = road.k[this.k.ix(u)]!; if (Math.abs(k) > Math.abs(bend)) bend = k; space = Math.min(space, room(u, e)); }
+      const behind = (o.behind ?? 0) + rng.range(0, o.jitter ?? 0.7), n = Math.abs(bend) > 0.006 ? Math.max(1, Math.round((end - s) / 3.4)) : 1, points = Array.from({ length: n + 1 }, (_, j) => s + (end - s) * j / n); if (e > 0) points.reverse();
+      const front = points.map(u => this.line(u, e, behind)), inside = bend * -e > 0 ? 1 / Math.abs(bend) - half(s) - space - behind : 99, deep = Math.max(2.6, Math.min(o.deep ?? rng.range(7, 9.5), 0.6 * inside)), rear = points.map(u => this.line(u, e, (o.behind ?? 0) + deep));
+      if (metres(front) > 2.2) { this.b.house({ front, deep, rear: rear, room: Math.min(9, space + behind), must, floors: o.floors ?? (metres(front) < 4 ? 1 : undefined), watch: this.watch }, q); this.taken(rear, 5); this.taken(front, 3); } s = end;
+    }
+  }
+  /** people along a side of the road behind a rope, or without one where a wall holds the cars */
+  people(e: number, from: number, to: number, out: number, many: number, rope = true): void {
+    const { k, t, rng } = this, path: number[] = []; for (let s = from; s <= to; s += 2) { const p = this.at(s, e, out + (rope ? 1.1 : 0)); path.push(p.x, k.ground.height(p.x, -p.n), -p.n); } if (path.length < 6) return; const m = this.at((from + to) / 2, e, out + 1.1);
+    k.props.push({ type: 'crowd', x: m.x, y: t.height(m.x, m.n), z: -m.n, yaw: m.yaw, s: (from + to) / 2, d: e * (half(from) + out + 1.1), path, n: many, seed: rng.int(0, 65535) });
+    if (rope) for (let s = from - 0.5; s < to + 0.4; s += 2) { const a = this.at(s, e, out), b = this.at(s + 2, e, out), dx = b.x - a.x, dn = b.n - a.n, l = Math.sqrt(dx * dx + dn * dn); t.piece('rope', (a.x + b.x) / 2, (a.n + b.n) / 2, null, datan2(-dn, -dx) + Math.PI, { wide: l / 2 }); k.out.segment(a.x, -a.n, b.x, -b.n, 0.08, t.height(a.x, a.n) + 0.95, Hit.Fence); }
+  }
+  /** whoever lives here looks out: on the roofs and balconies */
+  lookers(): void { const { k, rng } = this; for (const w of this.watch) { const p = { x: w.x, z: -w.n }, c = dcos(w.yaw), s = dsin(w.yaw), many = rng.pick([1, 1, 2, 3]); k.props.push({ type: 'crowd', x: p.x, y: w.y, z: p.z, yaw: w.yaw, s: 0, d: 30, floor: w.y, n: many, path: [p.x - c * 0.8, w.y, p.z + s * 0.8, p.x + c * 0.8, w.y, p.z - s * 0.8], seed: rng.int(0, 65535) }); } }
+  /** something solid and small beside the road */
+  stand(what: string, s: number, e: number, out: number, o: { turn?: number; paint?: Paint; size?: number; r?: number; high?: number; earth?: Earth } = {}): void { const p = this.at(s, e, out); this.t.piece(what, p.x, p.n, null, p.yaw + (o.turn ?? 0), { paint: o.paint, size: o.size, earth: o.earth }); if (o.r !== 0) this.t.solid(p.x, p.n, o.r ?? 0.5, o.high ?? 1); }
+  /** a cloth from wall to wall */
+  sail(s: number, high: number, paint: Paint, plain = false): void { const { rng } = this, a = this.line(s, -1, 0.35), b = this.line(s, 1, 0.35), l = Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2), p = this.k.at(s, 0); this.t.piece(plain ? 'sail_plain' : 'sail', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, p.y + high, p.psi + rng.range(-0.06, 0.06), { wide: l, high: rng.range(0.5, 0.85), long: rng.range(3.4, 4.4), paint }); }
+  bunting(s: number, high: number): void { const a = this.line(s, -1, 0.5), b = this.line(s + this.rng.range(-3, 3), 1, 0.5), l = Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2), p = this.k.at(s, 0); this.t.piece('bunting', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, p.y + high, datan2(-(b[1] - a[1]), b[0] - a[0]) * -1, { wide: l, high: Math.min(1.1, l * 0.075), long: 1 }); }
+  /** a room that spans an alley, on beams, and an arch at each end of it */
+  span(from: number, to: number, under: number, earth: Earth, q: Quarter): void {
+    const { t, k, rng } = this, p = k.at((from + to) / 2, 0), a = this.line(from, -1, 0.9), b = this.line(from, 1, 0.9), c = this.line(to, 1, 0.9), d = this.line(to, -1, 0.9), foot = Math.min(k.at(from, 0).y, k.at(to, 0).y, p.y) + under, seed = rng.next();
+    t.body({ corners: [a, b, c, d], foot, high: 3.7, earth, seed, hangs: true, solid: false, lean: 0.01, swell: 0, rim: 0.7, round: 0.1, joined: false, framed: rng.chance(q.framed), holes: [{ side: 0, at: metres([a, b]) * 0.32, up: 0.9, what: 'win_shutter', paint: rng.pick(q.paints) }, { side: 0, at: metres([a, b]) * 0.68, up: 0.9, what: 'win_shutter', paint: rng.pick(q.paints) }, { side: 2, at: metres([c, d]) * 0.5, up: 0.8, what: 'win_twin' }] });
+    for (const s of [from + 0.35, to - 0.35]) { const l = this.line(s, -1, 0.6), r = this.line(s, 1, 0.6), wide = metres([l, r]), y = k.at(s, 0); t.arch((l[0] + r[0]) / 2, (l[1] + r[1]) / 2, y.psi, wide, foot - y.y + 0.05, 0.75, wide / 2 - 0.62, foot - y.y - (wide / 2 - 0.62) * 0.55 - 0.1, { earth, seed, foot: y.y }); }
+    for (let s = from + 1; s < to - 0.6; s += 0.9) { const l = this.line(s, -1, 0.4), r = this.line(s, 1, 0.4), y = k.at(s, 0); t.piece('beams', l[0], l[1], foot - 0.08, y.psi - Math.PI / 2, { long: 0.01, wide: 0.01 }); void r; } // the ends of the beams rest in the walls
+    if (to - from > 5) { t.piece('lamp_hang', p.x, -p.z, foot - 0.05, p.psi, { size: 0.8 }); }
+  }
 }
 
 function dress(k: Kit, when: 'first' | 'last'): void {
-  if (when === 'last') return; const m = new Mason(k), { rng, at, half, props } = k, mud: Piece = { stuff: 'mud', tone: 0.6 };
-  { const p = at(WALL, 0); gate(m, { x: p.x, n: -p.z, yaw: p.psi, up: p.y }, 170); }
-  front(k, m, WALL + 14, SQUARE - 12, () => 1.25, (x, n, yaw, deep, wide, e) => {
-    const high = deep < 3 ? 3.4 : rng.pick([4.2, 5.4, 6.8, 8.2]), tone = rng.range(0.35, 0.85); m.put(x, n, yaw, deep, high, wide, { ...mud, tone, windows: high > 5 && deep > 3 ? 'small' : 'none', solid: true }); if (deep > 3 && rng.chance(0.55)) m.put(x, n, yaw, deep + 0.2, 0.5, wide, { ...mud, tone: tone - 0.15, up: high, solid: false });
-    if (wide > 6 && rng.chance(0.22)) { const c = dcos(yaw), si = dsin(yaw), out = -e * (deep / 2 + 0.55); m.put(x + c * out, n + si * out, yaw, 1.3, 0.1, wide * 0.6, { stuff: 'cloth', tone: rng.next(), up: 2.7, solid: false }); }
-  });
-  // rooms over the alley, on beams, arches from wall to wall, cloths that keep the sun out, and lamps under them
-  const road = k.track.road, straight = (s: number) => Math.abs(road.k[k.ix(s)]!) < 0.01, over = (s: number) => half(s, 1) + half(s, -1) + 4.6;
-  for (const s of [430, 800, 1230, 1540, 1990, 2420, 2900]) { const p = at(s, 0), w = over(s); if (!straight(s)) continue; m.put(p.x, -p.z, p.psi, w, 3, 6, { ...mud, windows: 'small', up: 5.2, solid: false }); for (let q = -2; q <= 2; q++) { const b = at(s + q * 1.3, 0); m.put(b.x, -b.z, b.psi, w, 0.22, 0.22, { stuff: 'wood', tone: 0.2, up: 4.98, solid: false }); } }
-  for (const s of [250, 545, 1050, 1390, 1840, 2210, 2560, 2760, 3110]) { if (!straight(s)) continue; const p = at(s, 0), w = over(s) + 1.6; m.put(p.x, -p.z, p.psi, w, 6.6, 1.5, { ...mud, tone: 0.75, shape: 'arch', solid: false }); m.put(p.x, -p.z, p.psi, w, 0.5, 1.9, { ...mud, tone: 0.6, up: 6.6, solid: false }); }
-  for (let s = 640; s < SQUARE - 60; s += rng.range(46, 120)) for (let q = 0, n = rng.int(2, 5); q < n; q++) { const t = s + q * 5.2; if (!straight(t)) break; const p = at(t, 0); m.put(p.x, -p.z, p.psi, over(t) - 0.6, rng.range(0.7, 1.3), 3.8, { shape: 'sag', stuff: 'cloth', tone: rng.next(), up: rng.range(4.9, 5.6), solid: false }); }
-  // the market: stalls and jars against the walls, carpets that hang out to air. None of it nearer to the wheels than a hand and a half
-  for (let s = 120; s < SQUARE - 30; s += rng.range(5, 16)) { const e = rng.chance(0.5) ? 1 : -1, d = e * (half(s, e) + 1.02), p = at(s, d); if (k.clearOf(p.x, p.z) < 0.85) continue; const what = rng.next();
-    if (what < 0.34) jars(m, p.x, -p.z, rng, 1); else if (what < 0.62) { const c = at(s, e * (half(s, e) + 1.16)); m.put(c.x, -c.z, c.psi, 0.06, rng.range(1.6, 2.4), rng.range(1.1, 1.9), { stuff: 'cloth', tone: rng.next(), up: rng.range(1.0, 1.7), solid: false }); } else if (what < 0.8) m.put(p.x, -p.z, p.psi + rng.range(-0.2, 0.2), 0.5, rng.range(0.4, 0.9), rng.range(0.5, 1.1), { stuff: 'wood', tone: rng.next(), solid: false }); else { const c = at(s, e * (half(s, e) + 0.95)); m.put(c.x, -c.z, 0, 0.16, 0.3, 0.16, { stuff: 'lamp', tone: 0.45, up: 2.7, solid: false }); props.push({ type: 'glow', x: c.x, y: c.y + 2.7, z: c.z, yaw: 0, s, d, n: 7, seed: 1 }); } }
-  // two small squares on the way with room for a tree, a well and a cup of tea; and towers behind the roofs, so that one always knows how far it still is
-  for (const [x, n, h] of [[-62, 350, 26], [78, 700, 22], [98, 1130, 30], [130, 1370, 24], [-40, 1570, 28], [95, 1790, 25], [112, 2010, 32], [-20, 2120, 27]] as const) if (k.clearOf(x, -n) > 6) { for (const [w, hi, u] of [[6.4, h * 0.62, 0], [5.2, h * 0.28, h * 0.62], [3.4, h * 0.14, h * 0.9]] as const) m.put(x, n, 0, w, hi, w, { ...mud, tone: 0.7, up: u, windows: 'small', solid: false }); m.put(x, n, 0, 3.2, 2, 3.2, { shape: 'dome', stuff: 'mud', tone: 0.85, up: h * 1.04, solid: false }); }
-  // and the rest of the city: roof after roof, as far as the wall
-  for (let x = -196; x < 262; x += 15.5) for (let n = 92; n < 2470; n += 15.5) { const X = x + rng.range(-1.5, 1.5), Nn = n + rng.range(-1.5, 1.5), far = k.clearOf(X, -Nn); if (far < 17.5 || rng.chance(0.08)) continue; const w = rng.range(11, 15.5), h = rng.pick([3.6, 4.4, 5.4, 6.6, 7.6]); m.put(X, Nn, 0, w, h, rng.range(11, 15.5), { ...mud, tone: rng.range(0.35, 0.85), windows: far < 60 ? 'small' : 'none', solid: false }); if (rng.chance(0.3)) m.put(X + rng.range(-3, 3), Nn + rng.range(-3, 3), 0, w * 0.45, 2.6, w * 0.5, { ...mud, tone: rng.range(0.4, 0.9), up: h, solid: false }); if (rng.chance(0.025)) palm(m, X + 8, Nn + 8, h + rng.range(3, 6), rng); }
-  // the great square: arcades all round, one opening where the road comes in, and the tower behind the finish
-  const { x: X, n: Y, w: W, l: H } = PLAZA; for (const e of [-1, 1]) { for (let q = -H + 6; q < H; q += 12) { m.put(X + e * (W + 5), Y + q, 0, 10, rng.pick([7, 8.4, 10]), 12.2, { ...mud, tone: rng.range(0.45, 0.8), windows: 'small' }); m.put(X + e * (W - 2.2), Y + q, Math.PI / 2, 12.2, 4.8, 0.8, { ...mud, tone: 0.75, shape: 'arch' }); m.put(X + e * (W - 1.2), Y + q, 0, 2.8, 0.4, 12.2, { ...mud, tone: 0.7, up: 4.8, solid: false }); } }
-  for (let q = -W; q <= W; q += 12) { m.put(X + q, Y + H + 5, 0, 12.2, rng.pick([8, 9.4, 11]), 10, { ...mud, tone: rng.range(0.45, 0.8), windows: 'small' }); if (Math.abs(q) > 11) m.put(X + q, Y - H - 5, 0, 12.2, rng.pick([6, 7.4, 9]), 10, { ...mud, tone: rng.range(0.45, 0.8), windows: 'small' }); }
-  for (const [w, h, u] of [[13, 11, 0], [11.4, 10, 11], [9.8, 9, 21], [8.2, 8, 30]] as const) m.put(X - 30, Y + H - 16, 0, w, h, w, { ...mud, tone: 0.72, up: u, windows: u ? 'small' : 'none', solid: u === 0 }); m.put(X - 30, Y + H - 16, 0, 5, 5, 5, { ...mud, tone: 0.8, shape: 'cone', up: 38, solid: false });
-  // the market on the square, palms, a fountain that has water in it, and domes over the roofs
-  for (const e of [-1, 1]) for (let i = 0; i < 11; i++) { const x = X + e * rng.range(36, W - 9), n = Y - H + 22 + i * 15.5; if (k.clearOf(x, -n) > 22) stall(m, x, n, e * -Math.PI / 2 + rng.range(-0.3, 0.3), rng); } for (const [a, b] of [[-46, -62], [46, -62], [-50, 26], [50, 30], [-24, 62], [30, 66], [54, 72], [-58, 74]] as const) palm(m, X + a, Y + b, rng.range(7, 12), rng);
-  fountain(m, X + 34, Y + H - 30, 1.3); for (const [a, b, r] of [[-W - 10, -30, 12], [W + 12, 10, 14], [W + 8, 62, 9], [20, H + 9, 13]] as const) { m.put(X + a, Y + b, 0, r, 11.5, r, { ...mud, tone: 0.75, windows: 'small', solid: false }); m.put(X + a, Y + b, 0, r, r * 0.62, r, { shape: 'dome', stuff: 'mud', tone: 0.9, up: 11.5, solid: false }); m.put(X + a, Y + b, 0, 0.3, 2.4, 0.3, { stuff: 'steel', tone: 0.8, up: 11.5 + r * 0.6, solid: false }); }
-  m.done();
-  for (const e of [-1, 1]) for (let s = SQUARE + 24; s < LONG + 60; s += 26) { const d = e * (half(s, e) + 12), path: number[] = []; for (let q = 0; q <= 20; q += 2) { const p = at(s + q, d); path.push(p.x, p.y, p.z); } const p = at(s + 10, d); props.push({ type: 'crowd', ...p, yaw: p.psi + e * Math.PI / 2, s: s + 10, d, path, n: 34, seed: rng.int(0, 65535) }); k.take(s, s + 24, e); }
+  if (when === 'last') return; const d = new Dresser(k), { t, b, watch } = d, { rng, at } = k; for (const e of [-1, 1]) k.take(GATE - 6, LONG + 190, e); // whoever stands here has been put here
+  void b;
+  // ---- streets, one part after the other
+  d.row(-1, 82, 494, MARKET, { must: [['tower', 'carved'], null, ['shop', 'bay'], null, null, ['gate'], ['shop'], null, ['tower', 'shop'], null, ['balcony'], null, ['gate']] }); d.row(1, 82, 494, MARKET, { must: [null, ['shop', 'awning'], ['tower', 'twin'], ['gate'], null, ['shop', 'balcony'], null, ['shop'], ['bay'], null, ['tower'], ['gate'], ['shop']] });
+  for (const e of [-1, 1]) d.row(e, 494, 598, { ...MARKET, shops: 0, green: 0.2, life: 0.8 }, { floors: 2, jitter: 0.25, must: [null, ['blank'], ['carved'], null, ['blank']] });
+  d.row(1, 598, 700, WELL, { must: [null, ['tower', 'shop'], ['twin', 'carved'], ['gate'], ['shop', 'awning'], ['bay'], null, ['tower']], wide: [7, 10] }); d.row(-1, 598, 700, WELL, { floors: 2, wide: [6, 9] });
+  d.row(-1, 700, 803, WALL); d.row(1, 700, 1212, WALL, { must: [null, ['gate'], null, null, ['tower'], ['stairs'], null, ['gate'], ['balcony'], null, null, ['tower', 'carved'], null, ['gate'], ['twin'], null, null, ['bay'], ['tower'], null, ['gate']] });
+  d.row(-1, 1182, 1228, { ...WALL, floors: [2, 3] }, { must: [['tower', 'twin'], null, ['gate']] }); d.row(1, 1212, 1230, ARCADES); d.row(-1, 1410, 1482, ARCADES, { wide: [6, 9] }); d.row(1, 1410, 1482, ARCADES, { must: [null, ['twin', 'carved'], ['tower'], null] });
+  for (const e of [-1, 1]) d.row(e, 1482, 1556, { ...ARCADES, earths: ['rose', 'red'], shops: 0 }, { floors: 2, jitter: 0.25, must: [['blank'], ['carved']] });
+  for (const e of [-1, 1]) d.row(e, 1994, 2062, GREEN); d.row(-1, 2062, 2270, DYERS, { must: [null, ['gate'], ['twin'], null, ['tower'], null, ['stairs'], null, ['gate']] }); d.row(1, 2062, 2270, DYERS, { must: [['tower'], null, ['gate'], null, ['twin'], null, ['tower', 'shop']] });
+  d.row(-1, 2270, 2394, POTTERS, { must: [null, ['shop'], ['gate'], null, ['carved']] }); d.row(1, 2270, 2394, POTTERS, { must: [['gate'], null, ['shop'], ['tower'], null, ['gate']] });
+  for (const e of [-1, 1]) d.row(e, 2394, 2492, BLUE, { jitter: 0.3, floors: 2, must: [['carved'], ['blank'], null, ['carved']] });
+  d.row(1, 2492, 2816, ROOFS, { must: [null, ['gate'], null, ['tower'], null, ['balcony'], null, ['gate'], ['twin'], null, ['tower'], ['gate']] }); d.row(-1, 2492, 2560, ROOFS); d.row(-1, 2712, 2816, ROOFS, { must: [null, ['tower'], null, ['gate'], null, ['twin']] });
+  for (const e of [-1, 1]) d.row(e, 2816, 2924, { ...ROOFS, earths: ['brown', 'red', 'ochre'], shops: 0 }, { jitter: 0.25, floors: 2, must: [['blank'], null, ['blank'], ['carved']] });
+  // nobody gets out, whatever stands there: a wall nobody sees, behind the fronts
+  for (const e of [-1, 1]) for (let s = GATE + 4; s < 2930; s += 5) { const a = d.line(s, e, 0.75), c = d.line(s + 5, e, 0.75); k.out.segment(a[0], -a[1], c[0], -c[1], 0.3, Math.max(t.height(...a), t.height(...c)) + 3, Hit.Building); }
+  void [edge, ALLEYS, GARDEN, RAMPART, SQUARE, GREAT, at, rng, watch]; d.lookers(); t.done(k.rng);
 }
 
 const PALM = [sp('thorn_scrub_01', 1, 0.6, 1.2, 0, 0.69, 0.04)];
@@ -81,6 +110,6 @@ export const medina: Later = {
   species: { spruce: [], pine: [], broad: [], young: [], open: [], skirt: [], bush: PALM, fern: [], heath: [], stump: [], log: [], stick: [], rock: [sp('boulder_ochre_01', 1, 0.4, 1, 0.55, 0.53, 0.25)] },
   roads: [{ id: 'medina-1', name: 'The Mud City', look: 'medina_gold', seed: 71, length: LONG, difficulty: 0.5 }],
   looks: ['medina_gold'], names: [['The'], ['Mud City']], gap: ' ', sheer: 'exact', land, wood: () => 0,
-  drawn: { route: () => ground().route, leads: true, half: s => (s < WALL + 20 ? lerp(4.4, 3.2, smoothstep(WALL - 40, WALL, s)) : lerp(3.1, 7.2, smoothstep(SQUARE - 4, SQUARE + 26, s))), crests: () => [], splits: () => [Math.round(LONG / 3), Math.round(LONG * 2 / 3)], names: () => [[0, 'The gate'], [110, 'The alleys'], [SQUARE, 'The great square']], track: () => false, park: () => false },
+  drawn: { route: () => ground().route, leads: true, half, crests: () => [], splits: () => [Math.round(LONG / 3), Math.round(LONG * 2 / 3)], names: () => PARTS.map(([s, name]): [number, string] => [s, name]), track: () => false, park: () => false, firm: true, town: outside },
   dress,
 };
