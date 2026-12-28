@@ -39,8 +39,8 @@ const BAND = 21;
 const ISLES = [[137, 1696, 43, 12, 21], [-12, 4096, 92, 35, 38]] as const;
 /** other table mountains on the plain, far enough away to be only looked at */
 const TABLES = [[-420, 3300, 150, 95, 62], [330, 3950, 190, 90, 74], [-330, 4350, 120, 75, 46], [420, 4700, 140, 120, 85], [-760, 4150, 260, 150, 96], [980, 4300, 330, 170, 120], [-1250, 3300, 380, 210, 140], [760, 2300, 240, 150, 88], [-900, 2200, 300, 170, 104], [-1500, 5200, 420, 260, 160], [1500, 5400, 460, 240, 170], [-330, 1500, 130, 90, 40]] as const;
-/** where the stream runs between the walls: so many metres to the right of the middle */
-const stream = (s: number): number => 9 * dsin(s / 57 + 0.8);
+/** where the stream runs between the walls: so many metres to the right of the middle; and half as wide as its water: here a pool, there a trickle */
+const stream = (s: number): number => 9 * dsin(s / 57 + 0.8), broad = (s: number): number => 4.6 + 2.6 * dsin(s / 83 + 2) + 1.3 * dsin(s / 29);
 /** x, how far out it goes, how high it is */
 const MOLE = [-66, -150, 2.3] as const;
 const edge = new Noise2(0x60f1);
@@ -54,7 +54,7 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     const n = -z, way = ground().read(x, z), far = way.far, high = way.high, s = ground().s(x, n), r = river().read(x, z), foot = r.more[0]!, bed = r.high, top = plain(x, n) + 5 * N.fbm(x / 430, n / 430, 3) + 1.2 * M.at(x / 60, n / 60);
     // the gorge: rubble, a cliff, a terrace, a second cliff, and the plain
     const e = r.far - foot - 6 * M.at(x / 34, n / 34) - 15 * (0.5 + 0.5 * N.at(x / 110 + 0.7, n / 110)) ** 2, up = 0.12 * smoothstep(-7, 7, e) + 0.40 * smoothstep(4, 15, e) + 0.07 * smoothstep(15, 34, e) + 0.31 * smoothstep(32, 44, e + 4 * M.at(x / 15, n / 15)) + 0.10 * smoothstep(48, 96, e); let h = lerp(bed, Math.max(bed, top), up);
-    if (n > 60 && r.far < 40) { const d = Math.abs(beside(r) - stream(river().s(x, n))); if (d < 13) h = Math.min(h, bed + 0.5) - 0.9 * smoothstep(8, 3.4, d); }
+    if (n > 60 && r.far < 40) { const at = river().s(x, n), q = Math.abs(beside(r) - stream(at) + 1.2 * M.at(x / 9, n / 9)) / broad(at); if (q < 2.4) h = Math.min(h, bed + 0.5) - 0.9 * smoothstep(1.5, 0.7, q); }
     // the ledge: the wall goes on above the road as far as the plain, and below it down to the river
     const on = far < 178 && r.side < 0.5 ? smoothstep(1862, 2000, n) * smoothstep(3086, 2950, n) * smoothstep(178, 160, far) : 0;
     if (on > 0) {
@@ -63,15 +63,20 @@ function land(_: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => num
     }
     // the plain: tables of rock, and the road lies on it as it comes
     for (const [ix, iN, long, broad, tall] of n > 1200 ? TABLES : []) { const u = (n - iN) / long, v = (x - ix) / broad, q = u * u + v * v; if (q < 4.5) { const d = Math.sqrt(q) + 0.13 * M.at(x / 31, n / 31) + 0.12 * N.at(x / 90, n / 90); h += tall * (0.28 * smoothstep(1.75, 1.0, d) + 0.42 * smoothstep(1.03, 0.90, d) + 0.30 * smoothstep(0.84, 0.72, d)); } }
-    for (const [ix, iN, long, broad, tall] of ISLES) { const u = (n - iN) / long, v = (x - ix) / broad, q = Math.sqrt(u * u + v * v) + 0.13 * M.at(x / 14, n / 14); if (q < 1.4) h = Math.max(h, high) + tall * (0.22 * smoothstep(1.35, 1.0, q) + 0.5 * smoothstep(1.02, 0.86, q) + 0.28 * smoothstep(0.7, 0.45, q)); }
+    for (const [ix, iN, long, broad, tall] of ISLES) { const u = (n - iN) / long, v = (x - ix) / broad, q = Math.sqrt(u * u + v * v) + 0.10 * M.at(x / 26, n / 26); if (q < 1.45) h = Math.max(h, high) + tall * (0.24 * smoothstep(1.42, 0.98, q) + 0.46 * smoothstep(1.04, 0.72, q) + 0.30 * smoothstep(0.62, 0.28, q)); }
     { const k = smoothstep(s > CLIMB - 60 && s < RIM ? 9 : 26, 4, far); if (k > 0) h = lerp(h, high + smoothstep(4, 20, far) * (0.35 * M.at(x / 13, n / 13) + 0.5 * N.at(x / 44, n / 44)), k); }
     if (n < 90) h = lerp(h, KEY, smoothstep(90, 40, n) * smoothstep(60, 20, Math.abs(x)) * (n < 60 ? smoothstep(6.5, 12, far) : 1)); // the quay, and the ramp out of the ship
     // the sea behind us, and a flat shore; a mole of stones shelters the boats
-    if (n < 220) { const wet = Math.max(smoothstep(-6, -6.6, n) * (far > 9 ? 1 : 0), smoothstep(60, -40, n - 0.1 * Math.abs(x) + 26 * M.at(x / 130, 1.1)) * smoothstep(34, 60, Math.abs(x))); if (wet > 0) h = lerp(h, SEA - 0.4, wet); if (n < 6 && n > MOLE[1] - 12) h = Math.max(h, lerp(-3, MOLE[2], smoothstep(8.5, 3, Math.abs(x - MOLE[0]) + 1.2 * M.at(x / 3, n / 3)) * smoothstep(MOLE[1] - 8, MOLE[1], n))); }
+    if (n < 220) { const water = sea(x, n, far); if (water > 0) h = lerp(h, SEA - 0.4, water); if (n < 6 && n > MOLE[1] - 12) h = Math.max(h, lerp(-3, MOLE[2], smoothstep(8.5, 3, Math.abs(x - MOLE[0]) + 1.2 * M.at(x / 3, n / 3)) * smoothstep(MOLE[1] - 8, MOLE[1], n))); }
     return h;
   };
 }
-const wet = (x: number, z: number): number => { const n = -z; if (n < 90 || n > 3300) return 0; const r = river().read(x, z); if (r.far > 40) return 0; const d = Math.abs(beside(r) - stream(river().s(x, n))); return d < 12 ? (d < 5 ? 0.87 : 0.72 * smoothstep(12, 5, d)) : 0; };
+/** 1 in the sea, 0 on land: it begins at the quay, and to both sides of it at a flat shore */
+const sea = (x: number, n: number, far: number): number => Math.max(smoothstep(-6, -6.6, n) * (far > 9 ? 1 : 0), smoothstep(60, -40, n - 0.1 * Math.abs(x) + 26 * edge.at(x / 130, 1.1)) * smoothstep(34, 60, Math.abs(x)));
+const wet = (x: number, z: number): number => {
+  const n = -z; if (n < 220) { const w = sea(x, n, ground().read(x, z).far); if (w > 0.5 && !(n > MOLE[1] - 7 && Math.abs(x - MOLE[0]) < 6)) return w > 0.93 ? 1 : 0.9; } if (n < 90 || n > 3300) return 0;
+  const r = river().read(x, z); if (r.far > 40) return 0; const at = river().s(x, n), q = Math.abs(beside(r) - stream(at)) / broad(at); return q < 1 ? 0.87 : 0.72 * smoothstep(2.2, 1, q);
+};
 const tufts = (x: number, z: number): number => { const n = -z, { far } = ground().read(x, z), r = river().read(x, z); return n < 150 ? 0 : saturate(0.8 * smoothstep(0.05, 0.4, edge.at(x / 9 + 50, z / 9)) * smoothstep(8, 16, far) * Math.max(smoothstep(r.more[0]! + 4, r.more[0]! - 6, r.far), 0.7 * smoothstep(150, 190, r.far))); };
 
 /** the rough way behind each rock: stones and humps, but shorter */

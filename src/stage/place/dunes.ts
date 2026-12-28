@@ -51,6 +51,8 @@ const SLALOM: Point[][] = [[[-50, -1860, 400], [-26, -2010, 330], [-52, -2170, 4
 const bedAt = (x: number): number => 2556 + 0.78 * x + 13 * dsin(x / 47), DEEP = 3.4, BED = 15;
 /** the long dune one drives along on: from there to there, and so high. On its left the wind has blown it up slowly, on its right it falls away */
 const RIDGE = [2950, 3080, 3350, 3500, 12] as const;
+/** the table mountains one has just come past: x, n, half as long, half as wide, how high */
+const BEHIND = [[-330, -760, 120, 75, 46], [330, -1130, 190, 90, 74], [-420, -1780, 150, 95, 62], [-760, -930, 260, 150, 96], [900, -1500, 330, 170, 120], [150, -2300, 300, 260, 110]] as const;
 /** how high the lake lies */
 const LAKE = 24;
 /** the old lorry: x, n, which way it looks */
@@ -91,7 +93,8 @@ function land(spec: StageSpec, N: Noise2, M: Noise2): (u: number, v: number) => 
     if (n > 2900 && n < 4800) {
       const tower = (a: number, b: number, wide: number, tall: number) => { const d = Math.sqrt((x - a) ** 2 + (n - b) ** 2) + 0.34 * wide * M.at(x / 75, n / 75); return 0.24 * tall * smoothstep(4.2 * wide, 0.7 * wide, d); };
       h += Math.max(tower(THUMB[0], THUMB[1], 46, 200), tower(THUMB[0] - 74, THUMB[1] - 20, 44, 130), tower(THUMB[0] + 140, THUMB[1] + 26, 17, 44), tower(THUMB[0] + 244, THUMB[1] - 6, 10, 26)); // the Thumb with its shoulder, and two smaller ones: their feet of rubble; the rock itself is drawn by src/gfx/desert
-    } const far = Math.sqrt(x * x + (n - 2200) ** 2); if (far > 3600 && n < 5000) {
+    } for (const [ax, an, long, wide, tall] of n < -300 ? BEHIND : []) { const u = (n - an) / long, v = (x - ax) / wide, q = Math.sqrt(u * u + v * v) + 0.13 * M.at(x / 60, n / 60); if (q < 1.8) h += tall * (0.28 * smoothstep(1.75, 1.0, q) + 0.42 * smoothstep(1.03, 0.90, q) + 0.30 * smoothstep(0.84, 0.72, q)); }
+    const far = Math.sqrt(x * x + (n - 2200) ** 2); if (far > 3600 && n < 5000) {
       h += smoothstep(3600, 5600, far) * smoothstep(5000, 4000, n) * 120 * smoothstep(0.10, 0.17, N.fbm(x / 3300 + 4, n / 3300, 2) + 0.02 * M.at(x / 300, n / 300));
     }
     if (n > 4760) h = lerp(h, LAKE, smoothstep(5010 + 26 * M.at(x / 120, 4.4), 5065 + 26 * M.at(x / 120, 4.4), n)); // the lake of salt, white and flat to the end of the world
