@@ -20,7 +20,7 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
   const tuning = tuningOf(id,fit), { chassis, driver: cfg, steering, tyres, surfaces, aero } = tuning;
   /** a motorcycle leans before it turns: whoever rides it has to begin that much earlier, and cannot throw it from one side to the other at any speed */
   const lean = MACHINES[id as keyof typeof MACHINES]?.lean?.(tuning);
-  /** seconds it takes from upright to all the lean there is */ const tips = lean ? lean.lag+1/lean.pull+lean.top(99,1)/chassis.gravity/lean.rate(18,1) : 0;
+  /** what the help keeps back on a bike that can hardly lean: whoever comes too fast on it has nothing left */ const reserve = lean ? Math.min(1,Math.sqrt(lean.top(99,9)/chassis.gravity/.75)) : 1;
   skill = saturate(skill);
   const road = stage.road;
   const pace = cfg.minPace + cfg.paceRange*skill;
@@ -59,12 +59,12 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
   /** with the fans turned down it has to go slower */
   const planned = (i: number, fan = 1) => calm && fan < 1 ? Math.sqrt(lerp(calm[i]**2,plan[i]**2,fan)) : plan[i];
 
-  /** and so it has to be slow enough for the bend a moment sooner */
-  const goal = (car: VehicleState, s: number, v: number, soon: number) => { const at = Math.min(road.count-1,Math.round(s+v*cfg.brakePreview)), speed = planned(at,car.fan); return lean ? Math.min(speed,planned(Math.min(road.count-1,Math.round(at+v*soon)))) : speed; };
+  /** and so it has to be slow enough for the bend a moment sooner: by this share of the time it takes to lean */
+  const goal = (car: VehicleState, s: number, v: number, share: number) => { const at = Math.min(road.count-1,Math.round(s+v*cfg.brakePreview)), speed = planned(at,car.fan); return lean ? Math.min(speed,planned(Math.min(road.count-1,Math.round(at+v*share*lean.whole)))) : speed; };
 
   const controls: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, shiftUp: false, shiftDown: false };
   function pedals(car: VehicleState, s: number, v: number, error: number, haste: number) {
-    const target = haste * goal(car,s,v,.05*tips) /
+    const target = haste * goal(car,s,v,.05) /
       (1 + cfg.lineLoss*Math.max(0,Math.abs(car.d)-cfg.lineTolerance) + cfg.angleLoss*Math.abs(error));
     controls.throttle = saturate(cfg.maintenance + cfg.throttleGain*(target-v));
     controls.brake = saturate(cfg.brakeGain*(v-target-cfg.maintenance/cfg.throttleGain));
@@ -94,7 +94,7 @@ export function createBot(stage: StageData, skill: number, id: CarId = 'vesper',
     /** the speed at which this driver would come along here */
     pace(car: VehicleState): number {
       const v = Math.max(0,car.speed);
-      return lean ? goal(car,clamp(car.s-road.s0,0,road.count-1),v,.6*tips) : planned(clamp(Math.round(car.s-road.s0+v*cfg.brakePreview),0,road.count-1),car.fan);
+      return lean ? goal(car,clamp(car.s-road.s0,0,road.count-1),v,.6)*reserve : planned(clamp(Math.round(car.s-road.s0+v*cfg.brakePreview),0,road.count-1),car.fan);
     },
     /** `haste`: the share of that speed it drives today */
     control(car: VehicleState, dt: number, haste = 1): Controls {

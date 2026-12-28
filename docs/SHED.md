@@ -157,7 +157,7 @@ Changing the weight, the bars or the fork of a bike changes how it leans. That i
 
 **The computer driver** (`ride()` in [sim/driver.ts](../src/sim/driver.ts)) asks `leanOf()` too. It looks where the bike will be by the time it leans, and it goes slowly enough to get from one side to the other between two bends. The help for bends has the same plan and brakes a little sooner for a heavy bike.
 
-**The help for turning** can't hold a bike in the bend the way it holds a car. It sees the bend before the driver does. Where the stick asks for much less lean than the road wants, the bike leans in by itself (`LATE` in `lean.ts`: how much less). Whoever is only late in letting go is put right for half a second; whoever pulls to the other side on purpose is obeyed at once. Without help none of this happens: then one has to begin early, on the big ones very early.
+**The help for turning** can't hold a bike in the bend the way it holds a car. It sees the bend before the driver does. Where the stick asks for much less lean than the road wants, the bike leans in by itself (`LATE` in `lean.ts`: how much less; on a bike that takes its time it comes sooner). Whoever is only late in letting go is put right for half a second; whoever pulls to the other side on purpose is obeyed at once. Without help none of this happens: then one has to begin early, on the big ones very early.
 
 ## The co-driver on the back
 
