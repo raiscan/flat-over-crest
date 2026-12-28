@@ -103,7 +103,7 @@ export const CABINET_CSS = css`
 .pv-silver small .foc-ico { width: 19u; height: 19u; } .pv-silver.won { color: #ffd371; }
 .pv-silver.is-focus, .pv-silver:hover { color: var(--sig); background: linear-gradient(#ffc97330,#f4b85d59); box-shadow: inset 0 0 0 3u #ffce84; }
 .pv-silver.is-focus .foc-cup, .pv-silver:hover .foc-cup { color: #fff1c5; } .pv-silver.is-focus::after { background: var(--sig); }
-.pv-cabinet .pv-card { left: auto; right: 0; width: var(--right); background: linear-gradient(105deg,#fbf4e0,#e5d9bc); color: var(--print); border-color: #a43121; box-shadow: 3u 10u 21u #0006; }
+.pv-cabinet .pv-card { left: auto; right: 0; width: var(--right); background: linear-gradient(105deg,#fbf4e0,#e5d9bc); color: var(--print); box-shadow: 3u 10u 21u #0006; } .foc-priv:not(.inside) .pv-cabinet .pv-card { border-color: #a43121; } .pv-cabinet .pv-card.direct .pv-press:not(:hover) { color: var(--sig); background: #2b1a10; }
 .pv-cabinet .pv-body { font: 400 26u/1.22 'FOC Text',sans-serif; }
 .pv-cabinet .pv-body small { color: #953527; font: 600 24u/1.1 'FOC Cond',sans-serif; letter-spacing: .08em; text-transform: uppercase; }
 .pv-cabinet .pv-body h2 { margin: 5u 0 13u; font: 600 54u/.98 'FOC Cond',sans-serif; }

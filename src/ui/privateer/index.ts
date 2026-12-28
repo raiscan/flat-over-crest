@@ -85,15 +85,12 @@ export const PRIVATEER_CSS = css`
 /* the list, the same on every page, and the card beside it */
 .pv-rows { position: absolute; left: 0; top: 0; bottom: 0; width: var(--list); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; pointer-events: auto; }
 .foc:has(.foc-priv.is-in) .foc-toast { left: auto; right: var(--pad-x); bottom: calc(var(--pad-y) - 8u); transform: translate(0, 12u); } .foc:has(.foc-priv.is-in) .foc-toast.is-in { transform: none; } /* beside the keys, where no price is */
-.pv-rows { padding-bottom: 30u; -webkit-mask-image: linear-gradient(#000 calc(100% - var(--u)*34), transparent); mask-image: linear-gradient(#000 calc(100% - var(--u)*34), transparent); } /* the row that is cut by the edge fades instead */
+.pv-rows { padding-bottom: 30u; -webkit-mask-image: linear-gradient(#000 calc(100% - var(--u)*34), transparent); mask-image: linear-gradient(#000 calc(100% - var(--u)*34), transparent); } .pv-rows.above { -webkit-mask-image: linear-gradient(transparent, #000 calc(var(--u)*40), #000 calc(100% - var(--u)*34), transparent); mask-image: linear-gradient(transparent, #000 calc(var(--u)*40), #000 calc(100% - var(--u)*34), transparent); } /* the row that is cut by an edge fades instead */
 .pv-rows::-webkit-scrollbar, .pv-paper::-webkit-scrollbar, .pv-bank::-webkit-scrollbar, .pv-body::-webkit-scrollbar, .pv-receipt::-webkit-scrollbar { display: none; }
 .pv-head { white-space: nowrap; gap: 16u; display: flex; align-items: baseline; justify-content: space-between; padding: 24u 14u 7u; border-bottom: var(--hairline) solid var(--hair); font: 500 21u/1 'FOC Cond', sans-serif; letter-spacing: .15em; text-transform: uppercase; color: var(--gold); }
 .pv-head:first-child { padding-top: 6u; }
 .pv-head b { font-weight: 600; color: var(--dim); letter-spacing: .08em; }
 .pv-row { position: relative; display: flex; align-items: center; min-height: 60u; padding: 9u 14u 8u 18u; border-bottom: var(--hairline) solid var(--faint); cursor: pointer; }
-.pv-row::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 7u; background: var(--sig); transform: scaleY(0); transition: transform .18s var(--ease); }
-.pv-row.is-focus { background: linear-gradient(90deg, rgba(243,240,232,.24), rgba(243,240,232,.09)); }
-.pv-row.is-focus::before { transform: scaleY(1); }
 .pv-row .k { flex: 1; min-width: 0; font: 600 31u/1.06 'FOC Cond', sans-serif; letter-spacing: .01em; color: var(--ink); }
 .pv-row .k small { display: block; margin-top: 3u; font: 400 21u/1.15 'FOC Text', sans-serif; letter-spacing: 0; color: rgba(255,252,234,.74); }
 .pv-row .m { flex: none; margin-right: 16u; }
@@ -107,9 +104,11 @@ export const PRIVATEER_CSS = css`
 /* a row whose value is turned: the weekend, the counter */ .pv-row.date .k { text-transform: uppercase; letter-spacing: .09em; font-size: 24u; color: var(--gold); }
 .foc-priv .chev { width: 40u; height: 40u; display: grid; place-items: center; color: var(--sig); font: 600 36u/1 'FOC Cond', sans-serif; pointer-events: auto; opacity: .45; }
 .pv-row .chev:last-child { margin-right: -8u; } .pv-row.is-focus .chev, .bid .chev, .foc-priv .chev:hover { opacity: 1; } .foc-priv .chev .foc-ico { width: 22u; height: 22u; }
-/* the marker has gone over to the card: its row is still to be found */ .foc-priv.inside .pv-row.is-focus::before { background: var(--dim); } .foc-priv.inside .pv-row.is-focus .chev { opacity: .45; }
+/* The marker is a full yellow field, on every page: a row, or a button on the card. There is only one of them */
+.foc-priv:not(.inside) .pv-row.is-focus { background: var(--sig); border-color: transparent; } .foc-priv:not(.inside) .pv-row.is-focus :is(.k, .v, .v b:not(.pv-class), .v i, .v .pv-star, .v .pv-tick, .chev) { color: #14110a; } .foc-priv:not(.inside) .pv-row.is-focus :is(.k small, .v i) { color: #46340b; } .foc-priv:not(.inside) .pv-row.is-focus :is(.v i.bad, .v .sig) { color: #8c1c0e; }
+/* it has gone over to the card: the row is still to be found, and the card has the bright edge */ .foc-priv.inside .pv-row.is-focus { background: rgba(255,184,0,.17); box-shadow: inset 7u 0 0 rgba(255,184,0,.6); } .foc-priv.inside .pv-row.is-focus .chev { opacity: .45; }
 .pv-pips { display: inline-flex; gap: 6u; margin-right: 18u; vertical-align: -1u; } .pv-pips i { width: 17u; height: 17u; margin: 0 !important; border: max(1px, 2u) solid rgba(243,240,232,.5); } .pv-pips i.on { background: var(--sig); border-color: var(--sig); }
-.pv-card { position: absolute; left: var(--by); top: 0; width: 620u; max-height: 100%; display: flex; flex-direction: column; padding: 24u 26u 26u; background: rgba(9,11,12,.86); border-top: 5u solid var(--sig); pointer-events: auto; }
+.pv-card { position: absolute; left: var(--by); top: 0; width: 620u; max-height: 100%; display: flex; flex-direction: column; padding: 24u 26u 26u; background: rgba(9,11,12,.86); border-top: 5u solid var(--hair); pointer-events: auto; } .foc-priv.inside .pv-card { border-color: var(--sig); }
 .pv-card.empty { display: none; }
 .pv-body { min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; font-size: 25u; line-height: 1.32; }
 .pv-card.long .pv-body { -webkit-mask-image: linear-gradient(#000 calc(100% - var(--u)*44), transparent); mask-image: linear-gradient(#000 calc(100% - var(--u)*44), transparent); padding-bottom: 34u; }
@@ -121,6 +120,7 @@ export const PRIVATEER_CSS = css`
 .pv-buttons { display: flex; flex-wrap: wrap; gap: 12u; margin-top: 20u; } .pv-buttons:empty { display: none; }
 .pv-press { max-width: 100%; padding: 11u 20u 10u; border: max(1.5px, 2u) solid var(--hair); font: 600 26u/1.15 'FOC Cond', sans-serif; letter-spacing: .04em; pointer-events: auto; transition: background .15s, color .15s; }
 .pv-press:hover, .pv-press.is-focus { background: var(--sig); border-color: var(--sig); color: #14110a; }
+/* OK in the list presses this one from there */ .pv-card.direct .pv-press:not(:hover, .armed) { border-color: var(--sig); color: var(--sig); }
 .pv-press.armed { background: var(--bad); border-color: var(--bad); color: #fff; }
 .pv-press.grave:hover, .pv-press.grave.is-focus { background: var(--bad); border-color: var(--bad); color: #fff; }
 .pv-press.off, .pv-press.off:hover { color: var(--dim); background: none; border-color: var(--faint); cursor: default; } .pv-press.off.is-focus { border-color: var(--dim); }
@@ -174,7 +174,7 @@ export const PRIVATEER_CSS = css`
 .pv-next { position: absolute; left: var(--by); right: 0; top: 92u; font-size: 24u; line-height: 1.2; } .pv-next b { font-weight: 500; color: var(--sig); } .pv-next span { color: var(--dim); }
 /* the wall calendar: four sheets, the one that is chosen in front */
 .pv-weeks { position: absolute; left: var(--by); right: 0; top: 0; height: 158u; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16u; pointer-events: auto; }
-.pv-weeks .sheet { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 16u 4u; text-align: left; position: relative; color: #3a352e; background: #a39c8c; border: 0; border-radius: 4u; cursor: pointer; font: 500 23u/1.12 'FOC Text', sans-serif; overflow: hidden; } .pv-weeks .sheet.is-on { color: #2a2622; background: #f3ecdb; box-shadow: 0 0 0 4u var(--sig); }
+.pv-weeks .sheet { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0 16u 4u; text-align: left; position: relative; color: #3a352e; background: #a39c8c; border: 0; border-radius: 4u; cursor: pointer; font: 500 23u/1.12 'FOC Text', sans-serif; overflow: hidden; } .pv-weeks .sheet.is-on { color: #2a2622; background: #f3ecdb; box-shadow: 0 0 0 4u var(--ink); }
 .pv-weeks .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10u; margin: 0 -16u 5u; padding: 6u 16u; background: #7d3026; color: #f0e2cf; } .pv-weeks .is-on .top { background: #a8392c; color: #fff6e6; } .pv-weeks .top b { font: 700 30u/1 'FOC Cond', sans-serif; } .pv-weeks .top small { font-size: 20u; }
 .pv-weeks span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pv-weeks span::before { content: ''; display: inline-block; width: 13u; height: 13u; margin-right: 10u; border-radius: 50%; background: #8d8676; } .pv-weeks .rally { font-weight: 700; } .pv-weeks .rally::before { background: #d9641f; } .pv-weeks .cross { font-weight: 700; } .pv-weeks .cross::before { background: #7a45c9; } .pv-weeks .sheet i { position: absolute; right: 16u; bottom: 7u; font-style: normal; font-size: 20u; color: #a8392c; }
 .pv-calendar .pv-card { top: 178u; } .pv-calendar .pv-card { max-height: calc(100% - var(--u)*178); padding: 18u 26u 18u; } .foc:not(.compact) .pv-calendar .pv-body { line-height: 1.28; }

@@ -76,7 +76,7 @@ export class MapPage implements Page, Visit {
     this.makeLabels();
     const turn = (dir: number) => { this.later = (later + AHEAD + dir) % AHEAD; this.draw('week'); };
     const rows: Row[] = [
-      { id: 'next', cls: 'big', k: tip.k, note: tip.note, ok: () => sh.go(tip.tab, tip.row) },
+      { head: 'Next step' }, { id: 'next', cls: 'big', k: tip.k, note: tip.note, ok: () => sh.go(tip.tab, tip.row) },
       { id: 'week', cls: 'date', k: WHEN[later], v: 'Week ' + w.week, turn, ok: () => sh.go('calendar', later + '/') },
       ...meet.map(s => this.line(s)), { head: 'In the village' }, ...desk.home(),
       { id: 'shelf', k: 'Album and accounts', ok: () => sh.go('shelf') },
@@ -194,9 +194,8 @@ export const MAP_CSS = css`
 }
 .pv-surface { position:absolute; inset: 0 0 0 var(--list); }
 .pv-map .pv-rows { bottom: 98u; padding-bottom: 47u; }
-.pv-map .pv-row.big { border: 0; background: #f3ead1; color: #211f19; padding: 17u 23u; margin-bottom: 12u; box-shadow: inset 0 -3u 0 #baa786; }
-.pv-map .pv-row.big .k { font-size: 41u; color: inherit; } .pv-map .pv-row.big small { color: #5c513e; font-size: 23u; line-height: 1.17; }
-.pv-map .pv-row.big.is-focus { background: var(--sig); } .pv-map .pv-row.big.is-focus small { color: #3b2c0d; }
+/* what to do next has a frame. A full field is the marker, here as everywhere */ .pv-map .pv-row.big { border: 0; padding: 15u 18u; margin: 9u 0 12u; box-shadow: inset 0 0 0 3u #cdaf6b; }
+.pv-map .pv-row.big .k { font-size: 39u; } .pv-map .pv-row.big small { font-size: 23u; line-height: 1.17; }
 .pv-map .race .v { align-self: flex-start; }
 .pv-map .pv-class { font-size: 18u; color: white; text-shadow: 0 1u 3u #000; font-weight: 600; padding: 4u 9u; }
 .pv-map .pv-row.log .k { font: 400 23u/1.2 'FOC Text',sans-serif; }

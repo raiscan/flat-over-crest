@@ -51,6 +51,7 @@ export class Rows {
   /** `hover`: rows that lead somewhere follow the mouse, as in the main menu */
   constructor(private ctx: Ctx, private on: { focus?: (l: Line) => void; ok: (l: Line) => void }, private hover = false) {
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.reveal()).observe(this.el);
+    this.el.addEventListener('scroll', () => toggle(this.el, 'above', this.el.scrollTop > 3), { passive: true });
   }
   set(rows: Row[]): void {
     const was = this.lines[this.index]?.id, at = this.index, scroll = this.el.scrollTop; clear(this.el); this.lines = []; this.els = [];
@@ -89,6 +90,7 @@ export class Buttons {
   constructor(private ctx: Ctx) {}
   get count(): number { return this.items.length; }
   /** nothing would happen if it were pressed now */ get dead(): boolean { return !!this.items[this.index]?.off; }
+  /** it asks once more */ get asks(): boolean { return !!this.items[this.index]?.sure; }
   set(items: Press[] = []): void { clear(this.el); this.items = items; this.armed = -1; this.index = Math.max(0, items.findIndex(b => !b.off)); this.els = items.map((b, i) => { const el = h('button', 'pv-press' + (b.off ? ' off' : '') + (b.cls ? ' ' + b.cls : ''), b.label); el.type = 'button'; el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') this.on?.(b); }); el.addEventListener('click', e => { e.stopPropagation(); if (this.index !== i) { this.calm(); this.index = i; } this.press(); }); this.el.appendChild(el); return el; }); this.draw(); }
   focus(on: boolean): void { this.live = on; if (!on) this.calm(); this.draw(); }
   private calm(): void { if (this.armed >= 0) { this.els[this.armed]!.textContent = this.items[this.armed]!.label; toggle(this.els[this.armed]!, 'armed', false); this.armed = -1; } }
@@ -113,33 +115,37 @@ export function leaf(body: HTMLElement, dir: -1 | 1): boolean { if (!long(body))
 export class Card {
   readonly el = h('div', 'pv-card'); readonly body = h('div', 'pv-body'); readonly buttons: Buttons;
   /** Something has just been done here. Until the marker is moved, the next OK in the list goes to the button and does not press it: a second press would buy something */ private done = false;
-  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>) { this.buttons = new Buttons(sh.ctx); this.el.append(this.body, this.buttons.el); }
+  /** `step`: OK in the list always goes to the buttons first, even to a single one */
+  constructor(private sh: Pick<Shell, 'ctx' | 'changed'>, private step = false) { this.buttons = new Buttons(sh.ctx); this.el.append(this.body, this.buttons.el); }
   get live(): boolean { return this.buttons.live; }
   get long(): boolean { return long(this.body); }
-  /** a hand that has moved knows where it is */ calm(): void { this.done = false; }
-  fill(c?: Sheet): void { this.buttons.focus(false); clear(this.body); toggle(this.el, 'empty', !c); if (c) add(this.body, c.body); this.buttons.set(c?.buttons); this.body.scrollTop = 0; toggle(this.el, 'long', this.long); }
-  go(on: boolean): void { this.buttons.focus(on); this.sh.ctx.host.sound(on ? 'move' : 'back'); this.sh.changed(); }
-  /** OK in the list. A single button is pressed from there, unless there is more to read first or `step` wants to see it lit up before */
-  into(step = false): boolean {
-    const { count } = this.buttons; if (!count && !this.long) return false;
-    if (count === 1 && !step && !this.done && !this.long) this.done = this.buttons.press(); else this.go(true); return true;
+  /** a hand that has moved knows where it is */ calm(): void { this.done = false; this.hint(); }
+  /** OK in the list presses the button from there. Never one that asks once more: a car is bought, sold or given up on a button that has lit up first */
+  private get direct(): boolean { return this.buttons.count === 1 && !this.buttons.asks && !this.step && !this.done && !this.long; }
+  /** and that can be seen on the button */ private hint(): void { toggle(this.el, 'direct', this.direct && !this.buttons.dead && !this.live); }
+  fill(c?: Sheet): void { this.buttons.focus(false); clear(this.body); toggle(this.el, 'empty', !c); if (c) add(this.body, c.body); this.buttons.set(c?.buttons); this.body.scrollTop = 0; toggle(this.el, 'long', this.long); this.hint(); }
+  go(on: boolean): void { this.buttons.focus(on); this.hint(); this.sh.ctx.host.sound(on ? 'move' : 'back'); this.sh.changed(); }
+  /** OK in the list. A single button is pressed from there, unless there is more to read first */
+  into(): boolean {
+    if (!this.buttons.count && !this.long) return false;
+    if (this.direct) { this.done = this.buttons.press(); this.hint(); } else this.go(true); return true;
   }
   nav(input: NavInput): boolean {
     if (input === 'back') { this.go(false); return true; }
     if ((input === 'up' || input === 'down') && leaf(this.body, input === 'up' ? -1 : 1)) return true;
-    if (input === 'ok') { this.done = this.buttons.press(); this.sh.changed(); return true; }
+    if (input === 'ok') { this.done = this.buttons.press(); this.hint(); this.sh.changed(); return true; }
     const did = this.buttons.nav(input); this.sh.changed(); return did;
   }
   /** what OK does in the list, as far as this card has a say */
-  says(step = false): string | false { const { count, dead } = this.buttons; return count > 1 || (count && (step || this.done)) ? 'What to do' : this.long ? 'Read on' : count === 1 && !dead && 'Do it'; }
+  says(): string | false { const { count, dead } = this.buttons; return count > 1 || (count && (this.step || this.done || this.buttons.asks)) ? 'What to do' : this.long ? 'Read on' : count === 1 && !dead && 'Do it'; }
   prompts(): PromptDef[] { return foot({ up: this.long && 'Read on', left: this.buttons.count > 1 && 'Choose', ok: this.buttons.count > 0 && !this.buttons.dead && 'Do it', back: 'List' }); }
 }
 
 /** a list on the left, and beside it a card about the row that is chosen */
 export abstract class Split implements Page {
   readonly el: HTMLElement; protected rows: Rows; protected card: Card;
-  constructor(protected sh: Shell, cls = '') {
-    this.card = new Card(sh); this.rows = new Rows(sh.ctx, { focus: l => { this.chosen(l); this.card.fill(l.card?.()); sh.changed(); }, ok: l => this.into(l) }); this.el = h('div', 'pv-page pv-split ' + cls, this.rows.el, this.card.el);
+  constructor(protected sh: Shell, cls = '', step = false) {
+    this.card = new Card(sh, step); this.rows = new Rows(sh.ctx, { focus: l => { this.chosen(l); this.card.fill(l.card?.()); sh.changed(); }, ok: l => this.into(l) }); this.el = h('div', 'pv-page pv-split ' + cls, this.rows.el, this.card.el);
   }
   protected abstract lines(): Row[];
   /** another row has the marker, just before its card is written */ protected chosen(_: Line): void {}

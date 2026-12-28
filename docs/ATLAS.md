@@ -23,7 +23,9 @@ Every page works in the same way, and nothing is behind a key that is not on the
 
 At the dealers the first row changes between new and second-hand cars, below it stand the makers. OK on a car opens the list of that car: the particulars, the paint, a comparison, the test drive, the part exchange, the bill. The calendar has the weekend in its first row. The paper has the cars in short in its list, and the pencil goes round the advert that belongs to the row. The cabinet lights up the cup, and the bank its week.
 
-**Nothing is bought by a second press.** After something has been done, the marker is back in the list, and until it is moved the next OK only goes to the button and lights it up (`Card.into` in `kit.ts`). In Tuning and in the paper OK never does more than that. Turning a value costs nothing, on any page. What is dear asks once more, and the question is taken back as soon as the marker moves.
+The marker is a full yellow field, and there is only one: a row, or a button on the card. While it is on the card, the row it came from is dark gold and the card has a bright upper edge. A single button with a yellow outline is one that OK presses from the list. On the map the recommended step stands under "Next step" in a gold frame, wherever the marker is.
+
+**Nothing is bought by a second press.** After something has been done, the marker is back in the list, and until it is moved the next OK only goes to the button and lights it up (`Card.into` in `kit.ts`). In Tuning and in the paper OK never does more than that. A button that asks once more (`sure`) is never pressed from the list either: a car is bought, sold or given up on a button that has lit up first, and then it asks. Turning a value costs nothing, on any page. The question is taken back by Back, or as soon as the marker moves.
 
 The start line, service, album and house clearance keep the screen to themselves, without the headings, and follow the same rules. Back from an adjustment on the way to the start line leads there again. Leaving for some other business ends that visit.
 

@@ -331,6 +331,22 @@ test('a second press after something has been paid for does not buy the next thi
   key('back', 'down', 'up', 'ok'); expect(book.money).toBeLessThan(after); expect(errors).toEqual([]);
 });
 
+test('a car is bought or sold, all of it mended and the career given up only on a button that has lit up first', () => {
+  switchOn(); press('Career'); const { book } = host.privateer, page = () => root.querySelectorAll('.foc-priv').at(-1)!, focus = () => root.querySelectorAll('.pv-row').filter(e => e.classList.contains('is-focus')).at(-1)!.textContent;
+  const lit = () => page().querySelectorAll('.pv-press').some(e => e.classList.contains('is-focus')) || page().classList.contains('inside') && page().querySelectorAll('.dl-action').length > 0;
+  const to = (label: string) => { for (let i = 0; i < 90 && !focus().startsWith(label); i++) key('down'); expect(focus()).toStartWith(label); };
+  /** OK, again and again, until it has happened; every press that changes anything has to be on a button one could see lit */
+  const hammer = (what: () => unknown) => { const was = JSON.stringify(what()); let n = 0; for (; n < 8 && JSON.stringify(what()) === was; n++) { const seen = lit(); key('ok'); if (JSON.stringify(what()) !== was) expect([focus(), seen]).toEqual([focus(), true]); } expect(JSON.stringify(what())).not.toBe(was); expect(n).toBeGreaterThan(1); return n; };
+  const cars = () => [book.motors.length, book.money];
+  visit('Paper'); expect(hammer(cars)).toBe(3); book.money = 60000;
+  visit('Dealers'); key('ok'); to('Buy'); hammer(cars); expect(book.motors).toHaveLength(2);
+  visit('Garage'); book.motor!.ills = { discs: 0.6, clutch: 0.7 }; book.motor!.known = ['discs', 'clutch']; visit('Garage'); to('Put all of it right'); expect(hammer(cars)).toBe(3); expect(book.motor!.ills).toEqual({});
+  to('Sell it'); expect(hammer(cars)).toBe(3); expect(book.motors).toHaveLength(1);
+  // somebody has rung up about it: then there are three buttons, and the first one sells
+  book.advertise(book.motor!); for (let i = 0; i < 60 && !book.callerFor(book.motor!); i++) book.week++; visit('Garage'); to('Sell it'); expect(hammer(cars)).toBe(3); expect(book.motors).toHaveLength(0);
+  key('back'); to('Start over'); key('ok'); const { seed } = book; key('ok'); expect(book.seed).toBe(seed); /* that was "Leave it as it is" */ to('Start over'); key('ok', 'right'); expect(lit()).toBe(true); key('ok'); expect(book.money).toBe(500); expect(errors).toEqual([]);
+});
+
 test('the paper: the owner is rung up first, then asked, then paid, and after that the line is quiet', () => {
   switchOn(); press('Career'); const { book } = host.privateer; visit('Paper'); expect(foot()).toMatchObject({ Enter: 'Ring up' });
   key('ok'); expect(book.motors).toHaveLength(0); expect(foot()).toMatchObject({ Enter: 'Do it', Esc: 'List' }); key('ok'); expect(book.motors).toHaveLength(0); expect(text()).toContain('Hand over'); key('right', 'left', 'ok'); expect(book.motors).toHaveLength(0); /* asked anew */
@@ -373,7 +389,7 @@ test('a late job before the final costs a grid place, without a time penalty', (
   book.enter('cross', 'l'); book.drive();
   const road = { time: 40, bumps: 0, jump: 0, speed: 0, flicks: 0 }, toll = { ills: {}, side: 1 as const, metres: 600, spilt: 0, blame: {} };
   book.finish(road, toll); const e = book.event!; e.heat = 1; e.service!.spent = book.cross.cls.minutes;
-  key('back'); press('Career'); key('up', 'ok');
+  key('back'); press('Career'); key('up', 'ok', 'ok');
   expect(text()).toContain('Last row of the grid. Still?'); expect(text()).not.toContain('s on the road. Still?');
   expect(book.grid).toBe(1); key('ok'); expect(book.grid).toBe(5);
   book.drive(); expect(book.finish(road, toll)?.late).toBe(0);

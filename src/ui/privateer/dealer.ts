@@ -46,7 +46,7 @@ export class DealerPage implements Page {
     this.body.addEventListener('scroll', () => this.edge());
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.edge()).observe(this.body);
   }
-  get deep(): boolean { return this.reads; }
+  /** on the ticket: it is being read, or its button is lit and asks once more */ get deep(): boolean { return this.reads || this.sure; }
   private get m(): Motor { return this.offer.motor; }
   private get maker(): Maker { return makerOf(this.m.id)!; }
   private get old(): Motor | undefined { return this.sh.book.motors[this.exchange]; }
@@ -271,7 +271,7 @@ export class DealerPage implements Page {
       if (this.reads) { this.reads = false; this.sh.changed(); } else if (this.sure) { this.sure = false; this.render(); } else this.enter();
       return true;
     }
-    if (this.reads && input !== 'ok') { if (input === 'up' || input === 'down') this.read(input === 'up' ? -1 : 1); return true; }
+    if (this.deep && input !== 'ok') { if (input === 'up' || input === 'down') this.read(input === 'up' ? -1 : 1); return true; }
     return (this.sheet === 'ticket' ? this.bar : this.menu).nav(input);
   }
   prompts(): PromptDef[] {
@@ -279,7 +279,8 @@ export class DealerPage implements Page {
     if (this.reads) return foot({ up: 'Read on', back: 'List' });
     if (s === 'ticket') { const counter = this.bar.rows.line?.id === 'counter'; return foot({ up: 'Move', left: counter ? 'Change' : 'Model', ok: counter ? 'Change' : this.gone ? 'New ones' : 'Look closer' }); }
     if (s === 'keys') return foot({ ok: 'Garage', back: 'Makers' });
-    return foot({ up: 'Move', left: (s === 'paint' || s === 'swap') && 'Change', ok: s === 'trial' ? this.sh.book.money >= EXCESS && (sure ? 'Drive' : 'Ask') : s === 'bill' ? !this.barred && (sure ? 'Confirm' : 'Buy') : s === 'paint' || s === 'swap' ? false : long(this.body) && 'Read on', back: sure ? 'Cancel' : 'Makers' });
+    if (sure) return foot({ ok: s === 'trial' ? 'Drive' : 'Do it', back: 'List' });
+    return foot({ up: 'Move', left: (s === 'paint' || s === 'swap') && 'Change', ok: s === 'trial' ? this.sh.book.money >= EXCESS && 'Ask' : s === 'bill' ? !this.barred && 'Buy' : s === 'paint' || s === 'swap' ? false : long(this.body) && 'Read on', back: 'Makers' });
   }
 }
 
@@ -289,7 +290,6 @@ export const DEALER_CSS = css`
 .pv-dealerpage { --slip: 448u; --foot: 140u; --small: 22u; --gap: 26u; --edge: 24u; --line: rgba(42,35,27,.25); }
 .pv-dealerpage[data-sheet=ticket] > .dl-menu, .pv-dealerpage:not([data-sheet=ticket]) .foc-cross { display: none; }
 .pv-dealerpage .foc-cross .pv-row:not(.date) { min-height: 72u; padding-block: 4u; } .pv-dealerpage .pv-row .m svg { width: 47u; height: 47u; }
-.pv-dealerpage .foc-cross .pv-row.is-focus:not(.date) { background: linear-gradient(95deg, var(--dl-ink), #17191ecc); }
 .dl-more { display: flex; align-items: center; font: 600 22u/1 'FOC Cond', sans-serif; letter-spacing: .07em; text-transform: uppercase; border-top: var(--hairline) solid var(--line); flex: none; padding: 12u 0 0; margin-top: 6u; color: var(--dl-ink); justify-content: flex-end; }
 .dl-more:hover { text-decoration: underline; } .dl-more[hidden] { display: none; }
 .foc-priv.inside .dl-more { color: #14110a; background: var(--sig); border: 0; padding: 11u 14u; }
@@ -329,6 +329,7 @@ export const DEALER_CSS = css`
 .dl-versus { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 5u; padding: 9u 0; border-bottom: var(--hairline) solid var(--line); font-size: var(--small); }
 .dl-versus b { text-align: right; } .dl-versus b:last-child { color: var(--dl-ink); }
 .dl-action { flex: none; display: block; width: 100%; text-align: center; font: 600 30u/1 'FOC Cond', sans-serif; background: var(--dl-ink); color: #fffdf5; margin-top: 12u; padding: 13u; }
+.foc-priv.inside .dl-action { background: var(--sig); color: #14110a; }
 .dl-action:hover { filter: brightness(1.28); }
 .dl-action:disabled { background: #655f54; cursor: default; }
 .dl-change { border-block: 2u solid var(--line); padding: 17u 0; font: 600 26u/1 'FOC Cond', sans-serif; }
@@ -337,6 +338,8 @@ export const DEALER_CSS = css`
 .dl-chips button { height: 56u; box-shadow: inset 0 2u 4u rgba(0,0,0,.22); } .dl-chips button.on { outline: 4u solid var(--print); outline-offset: 2u; }
 .pv-dealerpage:not([data-sheet=ticket]) { --foot: 0u; } .pv-dealerpage:not([data-sheet=ticket]) .dl-ticket { bottom: 0; }
 .foc.compact .pv-dealerpage { --slip: 372u; --foot: 90u; --small: 19u; --gap: 14u; --edge: 12u; }
+.foc.compact .pv-dealerpage:not([data-sheet=ticket]) { --foot: 0u; } .foc.compact .pv-dealerpage:not([data-sheet=ticket]) .dl-ticket { bottom: 0; }
+.foc.compact .foc-priv[data-tab=dealer]:not(.alone) > .foc-shade.wide { background: linear-gradient(180deg, #06080af7, #06080ac7 15%, transparent 32%, transparent 65%, #06080ae6 94%), linear-gradient(90deg, #06080af7, #06080ad9 340u, #06080ab8 384u, transparent 480u, transparent 68%, #06080a96 95%); }
 .foc.compact .dl-more { font-size: 18u; padding-top: 5u; }
 .foc.compact .pv-dealerpage .pv-row .m svg { width: 36u; height: 36u; } .foc.compact .pv-dealerpage .foc-cross .pv-row:not(.date) { min-height: 54u; }
 .foc.compact .pv-dealerpage .cross-tile { width: 32%; padding: 4u 8u 5u 98u; gap: 0; min-height: 70u; }

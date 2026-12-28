@@ -76,8 +76,8 @@ export class TunerPage implements Page {
   private preview = false;
   private bar: Crossbar; private card: Card; private centre = h('div','tune-centre');
   constructor(private sh: Shell) {
-    this.card = new Card(sh);
-    this.bar = new Crossbar(sh.ctx,{ focus: (_,t) => this.focus(t as Stock), ok: () => this.card.into(true) });
+    this.card = new Card(sh,true);
+    this.bar = new Crossbar(sh.ctx,{ focus: (_,t) => this.focus(t as Stock), ok: () => this.card.into() });
     this.el = h('div','pv-page pv-tunerpage',this.bar.el,this.centre,this.card.el);
   }
   private focus(article?: Stock): void {
@@ -188,7 +188,8 @@ export class TunerPage implements Page {
   }
   get deep() { return this.card.live; }
   nav(input: NavInput): boolean {
-    if (!this.deep) return !this.sh.book.motor && input === 'ok' ? this.card.into() : this.bar.nav(input);
+    if (!this.sh.book.motor && input === 'ok') { this.card.buttons.press(); return true; } // nothing here but the way to the paper
+    if (!this.deep) return this.bar.nav(input);
     this.card.nav(input);
     // on a phone the diagram has taken the place of the car
     if (input === 'back' && this.sh.ctx.root?.classList.contains('compact')) this.bar.go(this.bar.shelf!.id);
@@ -196,7 +197,7 @@ export class TunerPage implements Page {
   }
   prompts(): PromptDef[] {
     if (this.deep) return this.card.prompts();
-    return this.sh.book.motor ? foot({ up:'Move',left:'Part',ok:this.card.says(true) }) : foot({ ok:'Paper' });
+    return this.sh.book.motor ? foot({ up:'Move',left:'Part',ok:this.card.says() }) : foot({ ok:'Paper' });
   }
 }
 
@@ -212,8 +213,6 @@ ${ROLLERS_CSS}
 .pv-tunerpage .pv-body > * + * { margin-top: 8u; }
 .pv-tunerpage .tune-sketch { width: 116u; height: 78u; }
 .pv-tunerpage .pv-buttons { margin-top: auto; padding-top: 12u; }
-.pv-tunerpage .pv-press:first-child:not(.off):not(.is-focus):not(.armed) { border-color: var(--sig); color: var(--sig); }
-.pv-tunerpage .pv-press:first-child:hover { color: var(--night) !important; }
 .tune-label { color: var(--sig); font: 600 20u/1.1 'FOC Cond', sans-serif; letter-spacing: .1em; text-transform: uppercase; }
 .tune-top { display: flex; align-items: center; gap: 10u; justify-content: space-between; }
 .tune-top .pv-title b { font-size: 38u; margin-top: 5u; }
@@ -234,6 +233,7 @@ ${ROLLERS_CSS}
 .tune-legend { justify-content: center; gap: 24u; padding: 6u 0; font-size: 20u; line-height: 1; background: rgba(9,12,13,.9); border-bottom: var(--hairline) solid var(--faint); }
 .tune-legend span:first-child { color: var(--dim); }
 .pv-tunerpage.empty .pv-card { bottom: auto; }
+.foc.compact .foc-priv:has(.pv-tunerpage) > .foc-shade.wide { background: linear-gradient(90deg,rgba(6,8,10,.94) 0%,rgba(6,8,10,.86) 360u,transparent 500u,transparent 63%,rgba(6,8,10,.45) 80%),linear-gradient(180deg,rgba(6,8,10,.82),transparent 38%,rgba(6,8,10,.73) 80%); }
 .foc.compact .pv-tunerpage { --card-w: 430u; --shelf-h: 116u; } .foc.compact .pv-tunerpage .pv-row { min-height: 46u; } .foc.compact .pv-tunerpage .pv-row .v { font-size: 19u; }
 .foc.compact .pv-tunerpage .cross-tile { min-height: 95u; width: 256u; }
 .foc.compact .pv-tunerpage .pv-card { width: var(--card-w); padding: 9u 14u 13u; }

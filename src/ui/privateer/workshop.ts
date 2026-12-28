@@ -129,7 +129,7 @@ export class SetupPage extends Split {
     };
     return [{ head: 'Set-up', right: `${m.year} ${nameOf(m.id)}` }, ...fittings(sh, m, () => this.redraw()),
       ...controls(sh,m,() => this.redraw()),
-      { head: 'What helps the driver', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
+      { head: 'What helps you', right: purist(m) ? 'Unaided: 10% extra' : '' }, ...SYSTEMS.map(system),
       { id: 'why', k: 'Why are there no levels here?', cls: 'mild', card: () => ({ body: [title('No levels here'), say('In this career a car helps its driver with what it really has. The driving help under Options has no say.'), say('Old cars have nothing. Later ones came with more and more. Most of it can be fitted, and all of it can be switched off. If nothing helps for a whole event, the old hands pay a tenth more.')] }) }];
   }
 }

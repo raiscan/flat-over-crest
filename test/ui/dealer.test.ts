@@ -38,11 +38,11 @@ test('the first row switches counters, a quiet road or a slow model cannot delay
 });
 
 test('a long row reaches the rallycross model, the old car is named and changing the exchange cancels confirmation', () => {
-  const { book, pages, el, card, queue, press, to } = visit(), allow = dealer(book.motor!), next = COLOURS[(shownIn('cabbage') + 1) % COLOURS.length]!;
+  const { page, book, pages, el, card, queue, press, to } = visit(), allow = dealer(book.motor!), next = COLOURS[(shownIn('cabbage') + 1) % COLOURS.length]!;
   press('right', 'right', 'right'); expect(queue.at(-1)!.m.id).toBe('cabbage');
   press('ok'); to('Paint'); press('right'); expect(card().toLowerCase()).toContain(next[1]); press('back', 'ok'); to('Buy');
   expect(card()).toContain('No part exchange'); to('Part exchange'); press('right'); expect(card()).toContain('Vesper'); press('ok', 'ok', 'ok', 'left'); expect(book.motors).toHaveLength(1); /* here nothing is bought */ if (!card().includes('Vesper')) press('right');
-  to('Buy'); press('ok'); expect(card()).toContain('Hand over'); to('Part exchange'); press('left'); to('Buy'); expect(card()).not.toContain('Hand over'); expect(card()).not.toContain('Pay '); press('ok'); expect(book.money).toBe(50000);
+  to('Buy'); press('ok'); expect(card()).toContain('Hand over'); expect(page.deep).toBe(true); press('down', 'up', 'left', 'right'); expect(card()).toContain('Hand over'); /* the marker is on the button, and stays there */ press('back'); expect(page.deep).toBe(false); to('Part exchange'); press('left'); to('Buy'); expect(card()).not.toContain('Hand over'); expect(card()).not.toContain('Pay '); press('ok'); expect(book.money).toBe(50000);
   press('back'); expect(el.dataset.sheet).toBe('bill'); /* the question is taken back first */ to('Part exchange'); press('right'); to('Buy'); press('ok', 'ok');
   expect(el.dataset.sheet).toBe('keys'); expect(book.money).toBe(50000 + allow - listPrice('cabbage'));
   expect(book.motors.map(m => m.id)).toEqual(['cabbage']); expect(book.motor!.paint.primary).toBe(next[0]);

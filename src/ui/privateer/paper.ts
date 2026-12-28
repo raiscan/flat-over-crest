@@ -18,7 +18,7 @@ const ring = (k: number): SVGSVGElement => s('svg', { class: 'ring', viewBox: '0
 
 export class PaperPage extends Split {
   private sheet = h('div', 'pv-paper'); private els: HTMLElement[] = []; private week = 0; private said: { week: number; ad: number; text: string } | null = null; /** the offer on the tip of the tongue */ private bid: number | null = null; private timer = 0;
-  constructor(sh: Shell) { super(sh, 'pv-paperpage'); this.el.append(this.sheet); }
+  constructor(sh: Shell) { super(sh, 'pv-paperpage', true); this.el.append(this.sheet); }
   private get index(): number { return this.rows.index; }
   private get ad(): Ad | undefined { return this.sh.book.ads[this.index]; }
 
@@ -89,7 +89,5 @@ export class PaperPage extends Split {
     if (this.bid === null) return super.nav(input);
     if (input === 'left' || input === 'right') this.raise(input === 'left' ? -1 : 1); else if (input === 'ok') this.offer(); else if (input === 'back') { this.sh.ctx.host.sound('back'); this.talk(null); } return true;
   }
-  /** nobody buys a car with one press: OK rings the owner up first */
-  protected into(): void { this.card.into(true); }
-  prompts(): PromptDef[] { return this.bid !== null ? foot({ left: 'Change', ok: 'Say it', back: 'Better not' }) : this.deep ? this.card.prompts() : foot({ up: 'Move', ok: this.card.buttons.count > 0 ? 'Ring up' : this.card.says(true) }); }
+  prompts(): PromptDef[] { return this.bid !== null ? foot({ left: 'Change', ok: 'Say it', back: 'Better not' }) : this.deep ? this.card.prompts() : foot({ up: 'Move', ok: this.card.buttons.count > 0 ? 'Ring up' : this.card.says() }); }
 }
