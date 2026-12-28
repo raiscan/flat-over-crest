@@ -93,7 +93,7 @@ What is **not** known yet:
 | ANGLE | 2.7 MB | 8.6 MB | 130 instead of 142 | could help where a driver is bad | out |
 | SDL3 | 1.1 MB | 2.8 MB | none | window and controllers, which Electron has | out |
 
-The game itself is 182 MB. Without Electron another engine would have to run the code (bun: 62 MB), so leaving it out saves about 35 MB and costs all menus and sounds a second time. In memory it takes about 500 MB beside the game.
+The game itself is 186 MB. Without Electron another engine would have to run the code (bun: 62 MB), so leaving it out saves about 35 MB and costs all menus and sounds a second time. In memory it takes about 500 MB beside the game.
 
 ## Picture options (only in the program)
 
