@@ -39,7 +39,7 @@ What the rest of the renderer can use (all optional; everything already shows wi
     It reads last frame's small dust picture at four places along R and leaves out places hidden behind the car.
   - The car. fx.car = CAR_SPEC[id]: flames and steam come out of its `pipes` (upwards when it has `up`), and its tracks are as wide
     as its tyres. fx.towed / fx.guestTowed = Car.towed: what is dragged along on a rope (src/gfx/tow.ts) raises dust, throws sparks
-    from tarmac and leaves two furrows.
+    from tarmac and leaves two furrows. So does an iron boot in a bend (Act.marks in src/gfx/shed).
   - Thanks for making Renderer.hdr public; fx uses it for the small dust picture.
 
 Worth knowing:
