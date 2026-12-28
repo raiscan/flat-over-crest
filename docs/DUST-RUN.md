@@ -43,7 +43,7 @@ Lengths, ground and light are *proposed*. Together about 41 km: some 35 minutes 
 | 5 | First Dunes | 5.6 | sand, a faint track, afternoon | at the pump | the shore of the salt lake | two forks, open between them | bends in bowls of sand, a dry river, a ridge to follow, the eye of the needle at the foot of the Thumb |
 | 6 | The Big Nothing | 7.3 | salt, hard and flat, white noon | out onto the white | a wall of sand on the horizon | open, and one fork: round the broken salt or through it | flat out in long sweeping bends, and what comes past |
 | 7 | The Storm | 5 | sand, one can hardly see | before that wall, beside a wreck (the Daft) | the air clears: towers | one fork | a bend every ten seconds, and the lights of the posts |
-| 8 | The Mud City | 4 | hard earth, alleys, gold evening | at the gate | the great square | one | walls an arm's length away, then all that room |
+| 8 | The Mud City | 3.2 | hard earth, gold evening | at the gate | the great square | one | the market under its cloths, the town wall into the sun, a garden, four short alleys, then all that room |
 
 What links two stages is built once and stands in both: the ship, the pump, the wall of sand, the towers. Behind the finish the robot holds the wheel anyway (`homeward` in `src/sim/driver.ts`), so the clock stops on the quay and the machine rolls up the ramp by itself.
 
