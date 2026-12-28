@@ -16,6 +16,7 @@ const special: Record<Exclude<CarId, PrivateCar>, number> = { midge: 2022, gale:
 export const yearOf = (id: CarId) => known(id) ? LINES[id]?.years[0] ?? 1995 : special[id] ?? 1995;
 // A particular car has a date on its papers. Elsewhere take the middle year of the production run.
 export function navigation(id: CarId, choice: Satnav = 'car', year?: number) {
+  if (id === 'puddle' && choice === 'car') return 'off'; // recent enough, but not the kind of bike that has one
   const dates = known(id) ? LINES[id]?.years : undefined;
   const built = year ?? (dates ? (dates[0] + dates[1]) / 2 : yearOf(id));
   if (choice === 'never' || choice === 'car' && built < 2005) return 'off';

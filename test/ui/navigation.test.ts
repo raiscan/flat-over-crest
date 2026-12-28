@@ -23,10 +23,9 @@ test('the year on the papers decides which satnav was fitted', () => {
   expect(navigation('twostep', 'never')).toBe('off');
 });
 
-test('of our motorbikes only the Carry-On has a satnav, unless the player says always or never', () => {
-  const ours = MOTORBIKES.filter(id => !['puddle', 'margherita', 'sidekick'].includes(id)); expect(ours.length).toBeGreaterThan(7);
-  expect(ours.filter(id => navigation(id) !== 'off')).toEqual(['carryon']);
-  for (const id of ours) { expect(navigation(id, 'never')).toBe('off'); expect(navigation(id, 'always')).not.toBe('off'); }
+test('of all motorbikes only the Carry-On has a satnav, unless the player says always or never', () => {
+  expect(MOTORBIKES.filter(id => navigation(id) !== 'off')).toEqual(['carryon']);
+  for (const id of MOTORBIKES) { expect(navigation(id, 'never')).toBe('off'); expect(navigation(id, 'always')).not.toBe('off'); }
 });
 
 test('a driver facing west sees the road to the north on the right', () => {
