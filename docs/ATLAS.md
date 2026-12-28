@@ -7,16 +7,27 @@ Go through Race and Career with the grown-up career on. The brass labels belong 
 The first line opens the cheapest live advert, the next test, a job the car needs or an event that can be entered. A sprint fills the gap before the first rally. A short landing can point the way to the tuning shop or fresh tyres. The map knows what a guard and the entry will cost together. When the tin runs low it finds a paying drive. Below it come the weekend, home, the last four entries in the bank book and a directory of cups, circuits and works. Start over is still the last, quiet line and has the same second question. The album and the accounts have a door here and another under the bottom shelf of the cabinet.
 
 - Up and Down read the programme. OK goes straight there. On the date, Left and Right turn through the four weekends. Looking ahead never spends a week.
-- Right from a place, or Explore, brings the camera down to it. Move in four directions. OK takes the door on the card. Back, or the arrow at the top of the ticket, shows the whole map with the same place marked in the programme. Back again goes to Race.
-- With a mouse or a finger, choose a label or a building and press the button on the ticket. Pressing a marked door again also goes in. The headings at the top are buttons too.
-- One shoulder, then a direction or OK, takes you straight to a page or the job card. The signs come up the moment the first button is pressed. Back folds the sign away.
+- "Explore the map", a row of the programme, brings the camera down to the last place one has looked at. Move in four directions. OK takes the door on the card. Back, or the arrow at the top of the ticket, shows the whole map with the same place marked in the programme. Back again goes to Race. Nobody needs the walk: every door is in the programme too.
+- With a mouse or a finger, choose a label or a building and press the button on the ticket. Pressing a marked door again also goes in.
+- The garage opens at the job card when there is something on it: the worst known fault, or the first sign of wear.
 
-| Shoulder | Left | Up | OK | Right | Down |
-| --- | --- | --- | --- | --- | --- |
-| Car, Q or LB | Dealers | Tuning | Garage | Service | Set-up |
-| Club, E or RB | Paper | Licences | Calendar | Cups | Bank |
+## Finding one's way
 
-Service opens the garage at the worst known fault, or the first sign of wear, or the ramp. The tuning shop has all the parts. At the dealers, the shoulders change between new and second-hand cars. Back from the counter takes you to the map, where the signposts work again. The start line, service, album and house clearance keep their pages to themselves. Back from an adjustment on the way to the start line leads there again. Leaving for some other business ends that visit.
+Every page works in the same way, and nothing is behind a key that is not on the screen.
+
+- **Along the top** are the ten headings: Map, Calendar, Licences, Cups | Garage, Tuning, Set-up | Dealers, Paper | Bank. The shoulders (Q and E) go to the one before or after, round and round, from every page and out of every card. They do nothing else in this career. The heading one is on has a light field. Yellow is the marker, and there is only one.
+- **Down the left** is one list, in the same place and as wide on every page (`--list`). Up and Down move the marker, and what it stands on shows beside it at once. Left and Right change the value of that row, and only that: little arrows stand beside it. In Tuning and at the dealers the value is the part or the car, on a strip along the foot with the arrows at its ends.
+- **OK** goes over to the card, or does the one thing there is. In the card Left and Right walk along the buttons and Up and Down read on. Back leads to the list, from the list to the map, from the map to Race.
+- **At the foot** stands what every key does here, always in the same order: move, change, do, back, page. `foot` in `kit.ts` makes that line, so no page can have an order of its own.
+- Every page remembers the row one was on. A new week opens the paper, the calendar and the licences where it makes sense.
+
+At the dealers the first row changes between new and second-hand cars, below it stand the makers. OK on a car opens the list of that car: the particulars, the paint, a comparison, the test drive, the part exchange, the bill. The calendar has the weekend in its first row. The paper has the cars in short in its list, and the pencil goes round the advert that belongs to the row. The cabinet lights up the cup, and the bank its week.
+
+The marker is a full yellow field, and there is only one: a row, or a button on the card. While it is on the card, the row it came from is dark gold and the card has a bright upper edge. A single button with a yellow outline is one that OK presses from the list. On the map the recommended step stands under "Next step" in a gold frame, wherever the marker is.
+
+**Nothing is bought by a second press.** After something has been done, the marker is back in the list, and until it is moved the next OK only goes to the button and lights it up (`Card.into` in `kit.ts`). In Tuning and in the paper OK never does more than that. A button that asks once more (`sure`) is never pressed from the list either: a car is bought, sold or given up on a button that has lit up first, and then it asks. Turning a value costs nothing, on any page. The question is taken back by Back, or as soon as the marker moves.
+
+The start line, service, album and house clearance keep the screen to themselves, without the headings, and follow the same rules. Back from an adjustment on the way to the start line leads there again. Leaving for some other business ends that visit.
 
 ## Who lends the club a road
 

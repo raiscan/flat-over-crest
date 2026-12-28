@@ -6,6 +6,7 @@
  * would show something else.
  */
 import type { CarId, CoDriverId, Ground, Quat, Reel, SceneFrame, GarageBike, ShedCar, SimEvent, Vec3, VehicleState } from '../../contracts.ts';
+import type { Tow } from '../tow.ts';
 import * as bikes from './bikes.ts';
 import * as fishtank from './fishtank.ts';
 import * as piggyback from './piggyback.ts';
@@ -30,6 +31,7 @@ export interface Moment {
 }
 export interface Act {
   /** A headlamp that turns with the bars. */ readonly headlamp?: { at: Vec3; turn: number };
+  /** What it drags over the ground besides its wheels, for dust and marks. */ readonly marks?: Tow['marks'];
   /** Put away anything left on the road on the previous run. */ reset?(): void;
   /** once per picture, before anybody asks for a part */ update(m: Moment): void;
   /** where the part of this name is, in the frame of the machine. `turn` and `at` are as drawn. null: it is not there; undefined: as on any car */

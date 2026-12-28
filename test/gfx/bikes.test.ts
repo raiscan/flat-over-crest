@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
-import { ALL_CARS, CAR_SPEC, type SceneFrame } from '../../src/contracts.ts';
+import { ALL_CARS, CAR_SPEC, Surface, type Ground, type GroundHit, type SceneFrame, type SurfaceId } from '../../src/contracts.ts';
 import { CameraRig, newCamera } from '../../src/game/camera.ts';
 import { whole } from '../../src/game/showroom.ts';
 import { fixture } from '../sim/fixture.ts';
@@ -111,6 +111,24 @@ test('from the seat there are gloves and sleeves and no shoulders. Everybody els
       if (bike === 'puddle') expect(Math.max(part('arm_L')!.at[1], part('arm_R')!.at[1])).toBeGreaterThan(eye - .05);
     }
   }
+});
+
+test('the rider of the Carousel puts the inside boot down in a bend: flat on the ground, never in it, and back on its peg on the way straight on', () => {
+  const act = actOf('carousel')!, m = picture(), { car } = m, boot = (s: string) => act.pose('crew_rider_boot_' + s, [0, 0, 0, 1], [0, 0, 0])!; let slope = 0, now = 0; car.pos[1] = 3; car.speed = 18;
+  const ground = { sample(x: number, _z: number, out: GroundHit) { const k = 1 / Math.hypot(1, slope); return Object.assign(out, { y: 3 + slope * x, nx: -slope * k, ny: k, nz: 0, surface }); } }; let surface: SurfaceId = Surface.Gravel; m.ground = ground as unknown as Ground;
+  /** heights of the four corners of the iron above the ground, and how far the boot has moved in the frame of the bike, at most in one picture */
+  const ride = (lean: number, pictures = 75) => { let step = 0; const was = { L: [...boot('L').at], R: [...boot('R').at] }; for (let i = 0; i < pictures; i++) { now += Math.max(-.035, Math.min(.035, lean - now)); /* two radians a second, quicker than it can */ car.quat = [0, 0, Math.sin(now / 2), Math.cos(now / 2)]; act.update(m); for (const s of ['L', 'R'] as const) { const at = boot(s).at; step = Math.max(step, Math.hypot(at[0] - was[s][0]!, at[1] - was[s][1]!, at[2] - was[s][2]!)); was[s] = [...at]; for (const h of corners(s)) expect(h, `${s} at ${lean}`).toBeGreaterThan(-.001); } } return step; };
+  const corners = (s: string) => [-.055, .055].flatMap(x => [-.19, .075].map(z => { const { q, at } = boot(s), p = rotate(car.quat, add(at, rotate(q, [x, -.006, z]))); return p[1]! - slope * p[0]!; }));
+  act.update(m); ride(0); const peg = { L: [...boot('L').at], R: [...boot('R').at] };
+  for (const s of ['L', 'R'] as const) for (const across of [0, .08, -.08]) for (const lean of [.38, .6, .8]) {
+    slope = across; ride(0); expect(boot(s).at).toEqual(peg[s] as [number, number, number]); const to = s === 'L' ? lean : -lean, other = s === 'L' ? 'R' : 'L';
+    expect(ride(to)).toBeLessThan(.08); expect(Math.max(...corners(s))).toBeLessThan(.01); expect(Math.min(...corners(other))).toBeGreaterThan(.2); expect(boot(s).at[2]).toBeLessThan(peg[s][2]! - .1); expect(act.marks!.wheels.map(w => w.contact)).toEqual([s === 'L', s === 'R']);
+    expect(ride(-to)).toBeLessThan(.08); expect(Math.max(...corners(other))).toBeLessThan(.01); // the legs swap without a jerk
+  }
+  const up = () => act.marks!.wheels.every(w => !w.contact) && Math.min(...corners('L')) > .1; slope = 0; ride(.6); expect(up()).toBe(false);
+  car.airTime = .5; ride(.6); expect(up()).toBe(true); car.airTime = 0; car.speed = 2; ride(.6); expect(up()).toBe(true); car.speed = 18; surface = Surface.Tarmac; ride(.6); expect(up()).toBe(true); surface = Surface.Sand; ride(.6); expect(up()).toBe(false);
+  for (const id of ['conker', 'tabby', 'puddle'] as const) { const other = actOf(id)!; m.pillion = true; other.update(m); expect(other.marks).toBeUndefined(); expect(other.pose('crew_rider_boot_L', [0, 0, 0, 1], [0, 0, 0])).toBeUndefined(); }
+  act.update(m); for (const s of ['L', 'R']) expect(act.pose('crew_mate_shin_' + s, [0, 0, 0, 1], [0, 0, 0])!.at[1]).toBeGreaterThan(.6); // whoever sits behind keeps both feet up
 });
 
 test('only tyres touching the road make marks, a wheelie leaves just one', () => {

@@ -7,7 +7,7 @@ import { START } from '../../game/privateer.ts';
 import type { PromptDef } from '../core.ts';
 import { add, clear, h } from '../dom.ts';
 import type { NavInput } from '../types.ts';
-import { Buttons, capital, many, pounds, say, title, type Page, type Shell } from './kit.ts';
+import { Buttons, capital, foot, leaf, long, many, pounds, say, title, type Page, type Shell } from './kit.ts';
 
 export class OverPage implements Page {
   readonly el: HTMLElement; private bill = h('div', 'pv-paper pv-bill'); private card = h('div', 'pv-card'); private buttons: Buttons;
@@ -20,6 +20,6 @@ export class OverPage implements Page {
     clear(this.card); add(this.card, [h('div', 'pv-body', title('Start over', 'From the first week'), say('All of this goes: cars, money, licences, finished rallies. Nobody can bring it back.'), say(`Then there is a biscuit tin with ${pounds(START)} in it, and a new paper on the mat.`))]);
     this.buttons.set([{ label: 'Leave it as it is', act: () => sh.go('desk') }, { label: 'Start over', cls: 'grave', act: () => sh.renew() }]); this.buttons.focus(true);
   }
-  nav(input: NavInput): boolean { if (input !== 'up' && input !== 'down') return this.buttons.nav(input); this.bill.scrollBy({ top: (input === 'up' ? -1 : 1) * this.bill.clientHeight * 0.4, behavior: 'smooth' }); return true; }
-  prompts(): PromptDef[] { return [{ nav: 'ok', label: 'Do it', only: 'keys' }, { nav: 'left', label: 'Choose' }]; }
+  nav(input: NavInput): boolean { if (input !== 'up' && input !== 'down') return this.buttons.nav(input); leaf(this.bill, input === 'up' ? -1 : 1); return true; }
+  prompts(): PromptDef[] { return foot({ up: long(this.bill) && 'Read on', left: 'Choose', ok: 'Do it' }); }
 }

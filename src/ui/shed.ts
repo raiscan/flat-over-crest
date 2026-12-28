@@ -9,7 +9,7 @@ import { Prompts, keyGlyph, padKey, pageHead, type Ctx, type Screen } from './co
 import { carPhoto } from './cups.ts';
 import { add, clear, h, s, svg, toggle } from './dom.ts';
 import { icon } from './glyphs.ts';
-import { placeWord, stageTime, whereabouts } from './format.ts';
+import { QUALIFYING, placeWord, stageTime, whereabouts } from './format.ts';
 import type { HudFrame, NavInput, ResultsData, UIHost } from './types.ts';
 
 /** Sheets side by side. The cheat takes what they leave of the last row. */
@@ -149,10 +149,10 @@ export const SHED_CSS = css`
 .foc.compact .foc-run p { font-size: 24u; margin-top: 20u; }
 `;
 
-/** The clock for the heat is a different one from the clock for the final. Neither earns anything. */
+/** The clock for qualifying is a different one from the clock for the final. Neither earns anything. */
 export function shedResult(d: ResultsData, who?: Settings['coDriver']): HTMLElement {
   const { car, before, counts } = d.shed!, trick = TRICK[car], name = CAR_SPEC[car].name, { standing, rival } = d;
-  const where = standing ? standing.heat ? 'Heat' : 'Final' : whereabouts(d.spec);
+  const where = standing ? standing.heat ? QUALIFYING : 'Final' : whereabouts(d.spec);
   const order = standing ? placeWord(standing.place) + (standing.heat ? ' on the grid' : ' of ' + standing.table.length) :
     rival ? (rival.won ? `You beat ${rival.name}` : `${rival.name} won`) : '';
   const better = before === null || d.time < before;

@@ -361,7 +361,7 @@ export function createUI(root: HTMLElement, host: UIHost): GameUI {
         else if (d?.shed && plan?.spec.id !== d.spec.id) prepare(drive(d.spec));
         stack.push(plan?.from ?? (plan?.spec.id.startsWith('random-') ? 'random' : 'stages'));
       }
-      if (next === 'loading' && data) { const { spec, against } = data as { spec: StageSpec; against?: string }; loading.begin(spec, against); }
+      if (next === 'loading' && data) { const { spec, against, heat } = data as { spec: StageSpec; against?: string; heat?: boolean }; loading.begin(spec, against, heat); }
       if (next === 'results' && data) { const d = data as ResultsData; results.show(d); if (d.found?.length) uncover = new Uncover(ctx, d.found); if (d.career) career.show(d, d.career); if (d.privateer) privateer.show(d, d.privateer); }
       if (next === 'two' && data) (((made.two ??= make('two')!) as TwoScreen).brought = data as Reward);
       show(next);

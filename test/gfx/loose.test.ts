@@ -16,6 +16,8 @@ const fence = (x: number, z: number, bays: number, along = Math.PI / 2, post = '
   const out: PropInstance[] = [], c = Math.cos(along) * 3, s = -Math.sin(along) * 3;
   for (let i = 0; i <= bays; i++) { out.push(prop(post, x + c * i, z + s * i, along, 1, (i * 0.37 + 0.11) % 1)); if (i < bays) out.push(prop(bay, x + c * (i + 0.5), z + s * (i + 0.5), along, 3, (i * 0.61 + 0.2) % 1)); } return out;
 };
+/** plastic barriers side by side across the road, red and white by turns */
+const row = (x: number, n: number) => Array.from({ length: n }, (_, i) => prop('block' + (i & 1), x + i * 1.24, 0, 0, 1, (i * 0.37 + 0.11) % 1));
 const car = () => ({ pos: [0, 0, 0], quat: [0, 0, 0, 1], vel: [0, 0, 0], angVel: [0, 0, 0] }) as unknown as VehicleState;
 type Way = (t: number, out: VehicleState) => void;
 /** straight on: past x at 8 m before the origin, that fast, with the nose turned that much */
@@ -51,6 +53,7 @@ function lying(f: Field) {
 const SETS: Record<string, () => PropInstance[]> = {
   bale0: () => [prop('bale0', 0.3, 0, 0.2)], bale1: () => [prop('bale1', -0.4, 0, 0.4)], arrow_L: () => [prop('arrow_L', 0.4, 0, 3)], sign: () => [prop('sign', 0.8, 0, 3)], split: () => [prop('split', -0.8, 0, 3)],
   snowpole: () => [prop('snowpole', 0.5, 0)], flags: () => [prop('flags', 0.2, 0)], fence: () => fence(-1.5, 0, 1, 0), tape: () => fence(-1.5, 0, 1, 0, 'stake', 'tape'),
+  block: () => row(-1.24, 3),
 };
 for (const [name, props] of Object.entries(SETS)) test(`a car through ${name}: it flies, falls and lies on the ground, on a slope too`, () => {
   for (const tilt of [0, 0.16]) for (const kmh of [12, 40, 70, 100, 140, 190]) {
@@ -71,7 +74,7 @@ function throws(what: (x: number, seed: number) => PropInstance[], kmh: number, 
 }
 test('a crash, not a cartoon: how high and how far things go', () => {
   for (const kmh of [60, 100, 140]) {
-    for (const model of ['arrow_L', 'sign', 'flags', 'snowpole']) for (const surface of [Surface.Gravel, Surface.Grass]) { const t = throws((x, s) => [prop(model, x, 0, s, 1, s)], kmh, surface); expect(t.high, `${model} ${kmh}: height`).toBeLessThan(5); if (kmh === 140 && model !== 'snowpole') expect(t.high, `${model}: height`).toBeGreaterThan(2.5); expect(t.far, `${model} ${kmh}`).toBeLessThan(surface === Surface.Grass ? 12 : 25); }
+    for (const model of ['arrow_L', 'sign', 'flags', 'snowpole', 'block0']) for (const surface of [Surface.Gravel, Surface.Grass]) { const t = throws((x, s) => [prop(model, x, 0, s, 1, s)], kmh, surface); expect(t.high, `${model} ${kmh}: height`).toBeLessThan(5); if (kmh === 140 && model !== 'snowpole' && model !== 'block0') expect(t.high, `${model}: height`).toBeGreaterThan(2.5); expect(t.far, `${model} ${kmh}`).toBeLessThan(surface === Surface.Grass ? 12 : 25); }
     const rails = (surface: SurfaceId) => throws(x => fence(x - 1.5, 0, 1, 0), kmh, surface), gravel = rails(Surface.Gravel), grass = rails(Surface.Grass); expect(gravel.far).toBeLessThan(28); expect(grass.far).toBeLessThan(12); expect(gravel.high).toBeLessThan(5);
   }
   for (const surface of [Surface.Gravel, Surface.Grass]) for (const kmh of [40, 60]) { const t = throws((x, s) => [prop('bale0', x, 0, s * 6, 1, s)], kmh, surface); expect(t.far).toBeLessThan(25); expect(t.away, `a bale at ${kmh}`).toBeWithin(10, 32); expect(t.high).toBeLessThan(3); }
@@ -111,6 +114,13 @@ describe('what becomes of it', () => {
     const f = new Field(fence(-6, 0, 4, 0, 'stake', 'tape')); let trailing = false; f.drive(straight(60), 20, 1 / 60, () => { for (const s of f.loose.strips) if (s.on) trailing = true; });
     expect(trailing).toBe(true); expect(f.loose.strips.length).toBeGreaterThan(0); for (const s of f.loose.strips) { expect(s.on).toBe(null); for (let i = 3; i < s.p.length; i += 3) expect(Math.hypot(s.p[i] - s.p[i - 3], s.p[i + 1] - s.p[i - 2], s.p[i + 2] - s.p[i - 1])).toBeLessThan(s.link * 1.6); }
     expect(f.loose.things[0].gone || f.loose.things.at(-1)!.gone).toBe(false);
+  });
+  test('a row of plastic barriers opens where the car goes through, and the others stay', () => {
+    const f = new Field(row(-3.72, 7)).drive(straight(60)), gone = f.loose.things.filter(t => t.gone); expect(gone.length).toBeWithin(1, 4); for (const t of gone) expect(Math.abs(t.x)).toBeLessThan(2); expect(f.loosened.map(b => b.name)).toEqual(gone.map(() => 'block')); expect(f.heard).toContain('dropboard'); lying(f);
+  });
+  test('what shuts the longer way of a circuit is there only when it is shut, however often everything stands again', () => {
+    const f = new Field([...SETS.arrow_L!(), ...row(-1.24, 3)]), w = f.loose; w.away = 1; w.reset(); expect([...f.hidden]).toEqual([1, 2, 3]); f.drive(straight(60)); expect(f.loosened.map(b => b.name)).toEqual(['arrow']); w.reset(); expect([...f.hidden]).toEqual([1, 2, 3]);
+    w.away = Infinity; w.reset(); expect(f.hidden.size).toBe(0); f.t = 0; f.drive(straight(60)); expect(f.loosened.filter(b => b.name === 'block').length).toBeGreaterThan(0); w.reset(); expect(f.hidden.size).toBe(0);
   });
   test('an arch gives at its foot and stands again', () => {
     const f = new Field([{ ...prop('start', 0, 0), sx: 9.2 }]); let most = 0; f.drive(straight(60, 4.2), 20, 1 / 60, () => { for (const feet of f.swayed.values()) most = Math.max(most, ...feet.map(Math.abs)); });
@@ -159,8 +169,8 @@ describe('time and replay', () => {
 
 describe('the shapes', () => {
   test('every piece is cut from what stands there, and fills the box it is thought to fill', async () => {
-    const parts = pieceParts(new Map(parseGLB(await Bun.file('assets/props/dressing.glb').arrayBuffer()).map(n => [n.name, n])));
-    for (const [name, shape] of Object.entries(SHAPES)) for (const key of name === 'arrow' ? ['arrow_L', 'arrow_R'] : name === 'sign' ? ['sign', 'split'] : [name]) {
+    const nodes = await Promise.all(['dressing', 'rallycross'].map(async f => parseGLB(await Bun.file(`assets/props/${f}.glb`).arrayBuffer()))), parts = pieceParts(new Map(nodes.flat().map(n => [n.name, n])));
+    for (const [name, shape] of Object.entries(SHAPES)) for (const key of name === 'arrow' ? ['arrow_L', 'arrow_R'] : name === 'sign' ? ['sign', 'split'] : name === 'block' ? ['block0', 'block1'] : [name]) {
       const p = parts.get(key)!; expect(p, key).toBeDefined(); expect(p.index.length, key).toBeGreaterThan(20); expect(p.position.every(Number.isFinite) && p.normal.every(Number.isFinite), key).toBe(true); expect(Math.max(...p.index), key).toBeLessThan(p.position.length / 3); expect(p.uv?.length).toBe(p.position.length / 3 * 2); expect(p.color?.length).toBe(p.position.length / 3 * 4);
       if ('still' in shape && shape.still) continue; /* its box is of no use: it never moves */
       for (let k = name === 'flag' ? 1 : 0; k < 3; k++) { let low = Infinity, high = -Infinity; /* cloth is no obstacle; single stalks stand off a lump */ for (let i = k; i < p.position.length; i += 3) { low = Math.min(low, p.position[i]); high = Math.max(high, p.position[i]); } const at = shape.at[k] + shape.mid[k]; expect(Math.abs((low + high) / 2 - at), `${key} ${'xyz'[k]}: ${low.toFixed(2)}…${high.toFixed(2)}`).toBeLessThan(0.12); expect(Math.abs((high - low) / 2 - shape.half[k]), `${key} ${'xyz'[k]}: ${low.toFixed(2)}…${high.toFixed(2)}`).toBeLessThan(name.startsWith('lump') ? 0.2 : 0.12); }
@@ -175,10 +185,14 @@ describe('the shapes', () => {
 });
 
 describe('what the drive feels', () => {
-  const past = (kind: number, z = -30) => { const f = fixture(); if (kind === Hit.Fence) f.stage.colliders.segments = Float32Array.of(-1.5, z, 1.5, z, 0.06, 0.8, kind); else if (kind >= 0) f.stage.colliders.circles = Float32Array.of(0.5, z, 0.03, 1.7, kind); return f; };
+  const past = (kind: number, z = -30) => { const f = fixture(); if (kind === Hit.Fence) f.stage.colliders.segments = Float32Array.of(-1.5, z, 1.5, z, 0.06, 0.8, kind); else if (kind === Hit.Block) f.stage.colliders.segments = Float32Array.of(-1.84, z, -0.64, z, 0.22, 0.86, kind, -0.6, z, 0.6, z, 0.22, 0.86, kind, 0.64, z, 1.84, z, 0.22, 0.86, kind); else if (kind >= 0) f.stage.colliders.circles = Float32Array.of(0.5, z, 0.03, 1.7, kind); return f; };
   test('a fence and a pole cost very little and turn nobody round', () => {
     const run = (kind: number) => { const v = past(kind).vehicle(), events: SimEvent[] = []; for (let i = 0; i < 300; i++) v.step(dt, gas(), events); return { v: v.state, hits: events.filter(e => e.type === 'impact') }; }, free = run(-1), rail = run(Hit.Fence), pole = run(Hit.Pole);
     expect(rail.hits.map(e => e.type === 'impact' && e.kind)).toEqual([Hit.Fence]); expect(pole.hits.map(e => e.type === 'impact' && e.kind)).toEqual([Hit.Pole]); expect(rail.v.speed).toBeWithin(free.v.speed * 0.97, free.v.speed); expect(pole.v.speed).toBeWithin(free.v.speed * 0.99, free.v.speed); for (const r of [rail, pole]) expect(Math.abs(r.v.pos[0] - free.v.pos[0])).toBeLessThan(0.1);
+  });
+  test('barriers across the joker take a good part of the speed, and nobody stands before them: slow or fast one comes through, straight on', () => {
+    for (const speed of [0, 25]) for (const full of [true, false]) { const v = past(Hit.Block).vehicle(), c = v.state, events: SimEvent[] = []; v.place(0, 0, true, speed); let before = 0, after = 0; for (let i = 0; i < 1200 && !after; i++) { v.step(dt, full || speed < 5 && c.speed < 3 ? gas() : { ...gas(), throttle: 0 }, events); if (events.some(e => e.type === 'impact')) { if (c.s > 34) after = c.speed; } else before = c.speed; }
+      expect(after, `${speed} m/s`).toBeGreaterThan(1); if (speed) expect(after / before).toBeWithin(0.55, 0.95); expect(Math.abs(c.d)).toBeLessThan(0.6); expect(events.filter(e => e.type === 'impact').every(e => e.type === 'impact' && e.kind === Hit.Block)).toBe(true); }
   });
   test('back on the road: what is down stays down; a new run: it stands again', () => {
     const f = past(Hit.Fence), v = f.vehicle(), hits = () => { const events: SimEvent[] = []; for (let i = 0; i < 300; i++) v.step(dt, gas(), events); return events.filter(e => e.type === 'impact').length; };

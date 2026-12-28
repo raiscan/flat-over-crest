@@ -107,6 +107,9 @@ test('all four rivals remain visible on a circuit even if they are level', () =>
   const info = { spec: stage.spec, notes: [], ghost: false, record: null, preview: makePreview(stage.road, [500, 1000]) };
   hud.begin({ ...info, roads: { road: stage.road, once: stage.road } });
   see({ s: 3, race: { place: 1, of: 5, lap: 1, laps: 3, joker: false }, others });
+  const field = el.querySelector('.foc-field')!, card = field.querySelector('.card')!; expect(field.textContent).toContain('Lap1 of 3'); expect(card.classList.contains('none')).toBe(false);
+  see({ race: { place: 1, of: 5, lap: 1, laps: 1, joker: null } }); expect(field.textContent).toContain('QualifyingOne lap'); expect(field.textContent).not.toContain('of 1'); expect(card.classList.contains('none')).toBe(true); // a heat: no joker to play
+  see({ race: { place: 1, of: 5, lap: 1, laps: 4, joker: false } }); expect(field.textContent).toContain('Lap1 of 4'); expect(card.classList.contains('none')).toBe(false);
   const dots = el.querySelectorAll('.other').filter(e => !e.hidden);
   expect(new Set(dots.map(e => e.style.top)).size).toBe(4);
   const first = dots[0].style.transform;

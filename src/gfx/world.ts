@@ -161,6 +161,7 @@ export class World implements WorldView {
   private fetching: Promise<void> | null = null;
   fetchCars() { paintPrograms(this.r.g); this.fetching ??= (async () => { for (const id of GARAGE) await CarModel.fetch(id); })().catch(() => { this.fetching = null; }); /* no line: they come when they are chosen */ }
   resetCar(again = false) { this.car.reset(); this.fx.reset(); if (again) this.loose.reset(); }
+  shut(it: boolean) { this.loose.close(it); }
   get thuds(): readonly Thud[] { return this.loose.thuds; }
   /** the wooden horse behind the tractor has come down hard */ private clonk() { const load = this.car.towed; if (load && load.knock > 1.6) { const w = load.wheels[0]; this.loose.thud('dropwood', load.knock * 1.5, w.px, w.py, w.pz); } }
   get heard() { let loud = 0; for (const x of this.extras) loud = Math.max(loud, x.loud ?? 0); return loud; }

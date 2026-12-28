@@ -1,13 +1,15 @@
-import { Hit } from '../../contracts.ts';
+import { Hit, type PropPlacement } from '../../contracts.ts';
 import { clamp } from '../../shared/mathx.ts';
 import type { Circuit } from '../circuit.ts';
-import { dcos, dsin } from '../dmath.ts';
+import { datan2, dcos, dsin } from '../dmath.ts';
 import type { Kit } from '../props.ts';
 
 /** rows of the grandstand, metres from one to the next and up (art/place_island/props.py), and half its length */
 const ROWS = 5, STEP = 0.82, RISE = 0.46, LONG = 8;
 /** half the length of a piece of tyre wall */
 const PIECE = 1;
+/** a plastic barrier with the gap to the next one; tape hangs so far before the row, for whoever comes along the road */
+const BLOCK = 1.24, BEFORE = 1.5, /** so many metres further from the nose is its outer end */ SLANT = 9;
 
 /** strings of flags from pole to pole along the road, so far beyond its edge; where somebody has taken the roadside already they hang behind it */
 export function bunting(k: Kit, s0: number, s1: number, side: -1 | 1, off: number): void {
@@ -44,14 +46,34 @@ export function dressCircuit(k: Kit, when: 'first' | 'last', circuit: Circuit, s
     for (let i = 0; i <= arm; i++) { const q = s + dir * (0.6 + i * 2 * PIECE); road.push(point(q, inner(q))); longer.push(point(q, outer(q))); } wall([...road.reverse(), ...longer]); if (dir > 0) board(s + 5, side * (half(s + 5, side) + apart(s + 5) - lane) / 2);
   }
 
+  // ---- a heat has no longer way: a row of barriers slants across each end of it, from the nose of the tyres outwards and towards whoever comes along, tape before the row, and a red cross over every board that speaks of it.
+  // None of this belongs to the circuit (`shut` in StageData): no die is thrown for it and nothing makes room for it, or the woods would grow otherwise
+  const shut: PropPlacement[] = [], solid: number[] = [], height = (x: number, z: number) => k.ground.height(x, z);
+  const row = ([x0, z0]: [number, number], [x1, z1]: [number, number], s: number, /** the side on which the tape hangs, seen from the first point to the second */ tape: 1 | -1) => {
+    const len = Math.sqrt((x1 - x0) ** 2 + (z1 - z0) ** 2), ux = (x1 - x0) / len, uz = (z1 - z0) / len, yaw = datan2(-uz, ux), n = Math.floor(len / BLOCK), path: number[] = [];
+    for (let i = 0; i < n; i++) { const o = (i + 0.5) * BLOCK, x = x0 + ux * o, z = z0 + uz * o, y = height(x, z); shut.push({ type: 'block' + (i & 1), x, y: y - 0.02, z, yaw, s, d: 0, seed: i * 97 + 5 }); solid.push(x - ux * 0.6, z - uz * 0.6, x + ux * 0.6, z + uz * 0.6, 0.22, y + 0.86, Hit.Block); }
+    const bays = Math.max(2, Math.round((len + 1) / 2)); for (let i = 0; i <= bays; i++) { const o = -0.5 + (len + 1) * i / bays, x = x0 + ux * o - uz * BEFORE * tape, z = z0 + uz * o + ux * BEFORE * tape; path.push(x, height(x, z), z); }
+    shut.push({ type: 'tape', x: path[0]!, y: path[1]!, z: path[2]!, yaw, s, d: 0, path, seed: 11 });
+  };
+  for (const dir of [1, -1] as const) {
+    const side = cross && dir < 0 ? cross.back as 1 | -1 : first, s = nose(dir, side), far = s - dir * SLANT;
+    let end = point(far, side * (apart(far) + (lane + 0.9) * lean(far))); if (cross) { // one with bends of its own leaves more steeply: its outer edge is where the lane itself says
+      const m = at(far, 0); let q = 0, near = 1e9; for (let i = dir > 0 ? 0 : cross.q; i <= (dir > 0 ? cross.q : aside.count - 1); i++) { const d = (aside.x[i]! - m.x) ** 2 + (aside.z[i]! - m.z) ** 2; if (d < near) { near = d; q = i; } } const o = side * (lane + 1.3), psi = aside.psi[q]!; end = [aside.x[q]! + dcos(psi) * o, aside.z[q]! - dsin(psi) * o]; }
+    row(point(s - dir * 0.6, side * (half(s, side) + 1.6)), end, s, side * dir as 1 | -1);
+  }
+
   // ---- where it crosses the road: boards and a painted band before it on both, and low corners of tyres that say who goes where. From there on nothing stands higher than a tyre
   if (cross) {
     const by = (q: number, d: number) => { const psi = aside.psi[q]!, x = aside.x[q]! + dcos(psi) * d, z = aside.z[q]! - dsin(psi) * d; return { x, y: k.ground.height(x, z), z, psi }; }, sign = (p: { x: number; y: number; z: number; psi: number }, s: number, d: number) => { props.push({ type: 'crossing', x: p.x, y: p.y, z: p.z, yaw: p.psi + Math.PI, s, d, seed: 1 }); for (const e of [-0.8, 0.8]) out.circle(p.x + dcos(p.psi) * e, p.z - dsin(p.psi) * e, 0.12, p.y + 3, Hit.Post); zones.push({ x: p.x, z: p.z, r: 2.6 }); };
     const s = cross.s - 46, d = -first * (half(s, -first) + 2.6), q = cross.q - 46; sign(at(s, d), s, d); sign(by(q, first * (lane + 2.4)), from + q, first * 20); const road = k.track.road, set = lane + 2.2;
     for (const e of [-1, 1]) { const S = cross.s + Math.round(e * (lane + 3)), c = at(S, 0), i = k.ix(S); props.push({ type: 'stripes0', x: c.x, y: road.y[i]!, z: c.z, yaw: c.psi, s: S, d: 0, n: road.bank[i]!, seed: 1 }); const Q = cross.q + e * Math.round(half(cross.s, 1) + 3), l = by(Q, 0); props.push({ type: 'stripes1', x: l.x, y: aside.y[Q]! + 0.03, z: l.z, yaw: l.psi, s: from + Q, d: 0, seed: 1 }); }
     for (const e of [-1, 1]) for (const w of [-1, 1]) { let a = half(cross.s, e) + 5.2; const spot = (o: number): [number, number] => { const Q = Math.round(cross.q - o * first), t = by(clamp(Q, 0, aside.count - 1), w * set); return [t.x, t.z]; }, clear = ([x, z]: [number, number]) => { let d = 1e9; for (let s = cross.s - 30; s <= cross.s + 30; s++) { const m = at(s, 0); d = Math.min(d, Math.sqrt((m.x - x) ** 2 + (m.z - z) ** 2) - half(s, e)); } return d; }; while (clear(spot(e * a)) < 1.5 && a < 24) a += 0.5; /* along the longer way as far from the road as it takes, and beside it */ wall([spot(e * a), spot(e * (a + 4))]); }
+    for (const e of [-1, 1]) { const Q = cross.q + Math.round(e * (half(cross.s, 1) + 8)), a = by(Q, -lane - 0.7), b = by(Q, lane + 0.7); row([a.x, a.z], [b.x, b.z], cross.s, e as 1 | -1); } // in a heat nobody turns off here either
     for (let q = cross.q - 44; q <= cross.q + 44; q += 6) { const p = by(clamp(q, 0, aside.count - 1), 0); zones.push({ x: p.x, z: p.z, r: 13 }); } for (let s = cross.s - 44; s <= cross.s + 44; s += 6) { const p = at(s, 0); zones.push({ x: p.x, z: p.z, r: 15 }); }
   }
+
+  for (const p of props) if (/^(joker_.|crossing)$/.test(p.type)) shut.push({ type: 'shut', x: p.x, y: p.y, z: p.z, yaw: p.yaw, s: p.s, d: p.d, ...p.type === 'crossing' && { n: 0.56 } /* narrower; by the sea n = 1 is a boat */, seed: 1 });
+  k.shut = { props: shut, segments: Float32Array.from(solid), from, to, side: cross ? 0 : side };
 
   // ---- tyres along the tight bends
   for (const b of k.bends) {

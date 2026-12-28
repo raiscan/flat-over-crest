@@ -1,4 +1,4 @@
-/** Press the real tickets with the four arrows and with a finger. The photographs and the cars can come in the wrong order. */
+/** Press the real rows and tickets with the four arrows and with a finger. The photographs and the cars can come in the wrong order. */
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { close, open, type El } from './page.ts';
 import { Privateer } from '../../src/game/privateer.ts';
@@ -20,27 +20,30 @@ function visit(money = 50000) {
   const page = new DealerPage({ book, go: (tab: string) => pages.push(tab), changed() {}, ctx: { host: { privateer: view, sound() {} }, settings: () => ({ units: 'mph' }) } } as never);
   const el = page.el as unknown as El, card = () => el.querySelector('.dl-ticket')!.textContent;
   const press = (...keys: NavInput[]) => { for (const key of keys) page.nav(key); };
-  const click = (name: string) => el.querySelectorAll('button').find(b => b.textContent === name)!.click();
-  page.enter(); return { page, book, el, card, queue, pages, press, click };
+  const rows = () => el.querySelector(el.dataset.sheet === 'ticket' ? '.foc-cross .pv-rows' : '.dl-menu')!.querySelectorAll('.pv-row');
+  /** along the list, as somebody does who reads it */ const to = (name: string) => { for (let i = 0; i < 30 && !rows().find(e => e.classList.contains('is-focus'))!.textContent.startsWith(name); i++) press('down'); expect(rows().find(e => e.classList.contains('is-focus'))!.textContent).toStartWith(name); };
+  const click = (name: string) => [...el.querySelectorAll('button'), ...rows()].find(b => b.textContent.startsWith(name))!.click();
+  page.enter(); return { page, book, el, card, queue, pages, press, click, to, rows };
 }
 
-test('both shoulders switch counters, a quiet road or a slow model cannot delay a choice', () => {
-  const { page, el, queue, press, card, click } = visit();
+test('the first row switches counters, a quiet road or a slow model cannot delay a choice', () => {
+  const { page, el, queue, press, card, to, rows } = visit();
   const glass = el.querySelector('.dl-glass')!; expect(queue[0].m.id).toBe('pip');
   press('down', 'right'); expect(card()).toContain('Tarn'); const latest = queue.at(-1)!;
   queue[0].show(true); expect(glass.classList.contains('here')).toBe(false);
   latest.show(true); expect(glass.classList.contains('here')).toBe(true);
-  press('tabR'); expect(card()).toContain('Second-hand'); queue.at(-1)!.show(false); expect(glass.textContent).toContain('still at the works');
-  press('tabL'); expect(card()).toContain('Tarn'); press('ok'); expect(card()).toContain('National');
-  click('Second-hand'); expect(el.dataset.sheet).toBe('ticket'); click('New'); expect(page.nav('back')).toBe(false);
+  press('up', 'up'); expect(rows()[0]!.textContent).toBe('CarsNew'); press('right'); expect(rows()[0]!.textContent).toBe('CarsSecond-hand'); expect(card()).toContain('Second-hand'); expect(card()).toContain('Wade'); /* the last maker one has looked at */ queue.at(-1)!.show(false); expect(glass.textContent).toContain('still at the works');
+  press('ok'); expect(rows()[0]!.textContent).toBe('CarsNew'); to('Corran'); expect(card()).toContain('Tarn'); press('ok'); expect(card()).toContain('National');
+  press('back'); rows()[0]!.click(); expect(el.dataset.sheet).toBe('ticket'); expect(page.nav('back')).toBe(false);
 });
 
 test('a long row reaches the rallycross model, the old car is named and changing the exchange cancels confirmation', () => {
-  const { book, pages, el, card, queue, press } = visit(), allow = dealer(book.motor!), next = COLOURS[(shownIn('cabbage') + 1) % COLOURS.length]!;
+  const { page, book, pages, el, card, queue, press, to } = visit(), allow = dealer(book.motor!), next = COLOURS[(shownIn('cabbage') + 1) % COLOURS.length]!;
   press('right', 'right', 'right'); expect(queue.at(-1)!.m.id).toBe('cabbage');
-  press('ok', 'right', 'down'); expect(card().toLowerCase()).toContain(next[1]); press('back', 'ok', 'left');
-  expect(card()).toContain('No part exchange'); press('down', 'ok'); expect(card()).toContain('Vesper'); expect(card()).toContain('Hand over');
-  press('up', 'ok'); expect(book.money).toBe(50000); press('back', 'down', 'ok', 'ok');
+  press('ok'); to('Paint'); press('right'); expect(card().toLowerCase()).toContain(next[1]); press('back', 'ok'); to('Buy');
+  expect(card()).toContain('No part exchange'); to('Part exchange'); press('right'); expect(card()).toContain('Vesper'); press('ok', 'ok', 'ok', 'left'); expect(book.motors).toHaveLength(1); /* here nothing is bought */ if (!card().includes('Vesper')) press('right');
+  to('Buy'); press('ok'); expect(card()).toContain('Hand over'); expect(page.deep).toBe(true); press('down', 'up', 'left', 'right'); expect(card()).toContain('Hand over'); /* the marker is on the button, and stays there */ press('back'); expect(page.deep).toBe(false); to('Part exchange'); press('left'); to('Buy'); expect(card()).not.toContain('Hand over'); expect(card()).not.toContain('Pay '); press('ok'); expect(book.money).toBe(50000);
+  press('back'); expect(el.dataset.sheet).toBe('bill'); /* the question is taken back first */ to('Part exchange'); press('right'); to('Buy'); press('ok', 'ok');
   expect(el.dataset.sheet).toBe('keys'); expect(book.money).toBe(50000 + allow - listPrice('cabbage'));
   expect(book.motors.map(m => m.id)).toEqual(['cabbage']); expect(book.motor!.paint.primary).toBe(next[0]);
   press('ok'); expect(pages).toEqual(['garage']);
@@ -48,16 +51,16 @@ test('a long row reaches the rallycross model, the old car is named and changing
 
 test('the same second-hand ticket cannot sell twice and lack of money never spends any', () => {
   const { click, press, book, card, el } = visit();
-  click('Second-hand'); el.querySelector('.cross-tile')!.click(); expect(card()).toContain('under guarantee'); click('Buy');
+  press('up', 'right'); expect(card()).toContain('Second-hand'); el.querySelector('.cross-tile')!.click(); expect(card()).toContain('under guarantee'); click('Buy');
   click('Buy this car'); el.querySelector('.dl-action')!.click(); expect(book.motors).toHaveLength(2);
   press('back'); expect(card()).toContain('Sold'); press('ok'); expect(card()).not.toContain('Sold'); expect(book.motors).toHaveLength(2);
-  const poor = visit(10); poor.press('ok', 'left', 'ok', 'ok'); expect(poor.card()).toContain('short'); expect(poor.book.money).toBe(10);
+  const poor = visit(10); poor.press('ok'); poor.to('Buy'); poor.press('ok', 'ok'); expect(poor.card()).toContain('short'); expect(poor.book.money).toBe(10);
 });
 
 test('the fault on the car in the window stays on the bill and the map remains the way home', () => {
-  const { page, press, card, book, el, queue } = visit();
+  const { page, press, card, book, el, queue, to, rows } = visit();
   // The second-hand rows change when the makers add a model. Find a real dent on this week's forecourt.
-  press('tabR');
+  press('up', 'right', 'down');
   const dent = () => queue.at(-1)!.m.known.includes('body');
   for (let i = 0; i < MAKERS.length && !dent(); i++) {
     press('right');
@@ -65,11 +68,11 @@ test('the fault on the car in the window stays on the bill and the map remains t
   }
   expect(dent()).toBe(true);
   expect(card()).toContain('Bent bodywork');
-  expect(page.prompts().find(p => p.nav === 'back')?.label).toBe('Map');
-  press('ok', 'left', 'down'); expect(card()).toContain('Bent bodywork'); expect(card()).toContain('Vesper with parts');
+  expect(page.prompts().find(p => p.nav === 'back')).toBeUndefined(); // the page around it says "Map"
+  press('ok'); expect(page.prompts().find(p => p.nav === 'back')?.label).toBe('Makers'); to('Part exchange'); press('right'); expect(card()).toContain('Bent bodywork'); expect(card()).toContain('Vesper with parts');
   book.noPicture = true; press('back', 'ok');
-  expect(el.querySelector('.dl-choices')!.textContent).not.toContain('Test drive');
-  press('left'); expect(card()).toContain('Buy this car');
+  expect(rows().map(e => e.textContent).join()).not.toContain('Test drive');
+  to('Buy'); expect(card()).toContain('Buy this car'); expect(el.dataset.sheet).toBe('bill');
 });
 
 test('the ticket and the comparison quote the same parts as the shop this week', () => {

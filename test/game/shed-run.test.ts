@@ -73,7 +73,7 @@ for (const real of [false, true]) for (const car of FUN) test(`${car}, real cars
     if (kind === 'road') { game.replay(); pictures(2); expect(game.state.phase).toBe('replay'); menus.nav('back'); expect(game.state.screen).toBe('results'); }
     if (kind !== 'heat') host.quit();
   }
-  expect(game.shed.best(car, 'glen-1')).toBeGreaterThan(0); expect(game.shed.best(car, TRACKS[0]!.id + '.heat')).toBeGreaterThan(0);
+  expect(game.shed.best(car, 'glen-1')).toBeGreaterThan(0); expect(game.shed.best(car, TRACKS[0]!.id + '.one')).toBeGreaterThan(0); expect(game.shed.best(car, TRACKS[0]!.id + '.heat')).toBeNull();
   expect(book()).toEqual(before);
 });
 
@@ -146,6 +146,12 @@ test('even winning over and over teaches the other drivers nothing', () => {
   expect(mercy.mock.calls.length).toBe(2 * FUN.length); expect(temper.mock.calls.length).toBe(4 * FUN.length);
   for (const [, lost] of mercy.mock.calls) expect(lost).toBe(0);
   for (const [, beaten, form] of temper.mock.calls) expect([beaten, form]).toEqual([0, null]);
+});
+
+test('a heat has one lap, and its time is not held against one over three laps from before', async () => {
+  game.shed.open('all'); const old = JSON.parse(kept.get('foc.v1.shed')!), key = 'potato/' + TRACKS[0]!.id; old.times[key + '.heat'] = 3.21; delete old.times[key + '.one']; kept.set('foc.v1.shed', JSON.stringify(old));
+  game.settings({ car: 'potato' }); for (const before of [null, expect.any(Number)]) { host.startStage(TRACKS[0]!, { ghost: false, cross: { heat: true, grid: 5 } }); await driving(); expect(game.state.length).toBe(100); game.skipCountdown(); pictures(4); game.finish(); expect(result.standing?.heat).toBe(true); expect(result.penalty).toBe(0); expect(result.shed?.before ?? null).toEqual(before); }
+  const now = JSON.parse(kept.get('foc.v1.shed')!).times; expect(now[key + '.heat']).toBe(3.21); expect(now[key + '.one']).toBeGreaterThan(0); expect(root.querySelector('.foc-run')?.textContent).toContain('Qualifying: one lap'); host.final(); await driving(); expect(game.state.length).toBe(400); host.quit();
 });
 
 test('another machine for the same circuit starts a new heat with four other cars', async () => {

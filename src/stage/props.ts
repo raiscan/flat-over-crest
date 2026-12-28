@@ -13,12 +13,13 @@ import { CLIFFS, SPECIES, WALL_KINDS } from './species.ts';
 import type { Collector, Zone } from './scatter.ts';
 import type { Yards } from './yard.ts';
 
-export interface Dressing { props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[]; /** where there is gravel instead of grass */ yards: Yards }
+export interface Dressing { props: PropPlacement[]; /** circles in which nothing grows */ zones: Zone[]; /** circles that are cleared when everything has grown */ late: Zone[]; cameras: StageData['cameras']; splits: number[]; bridges: number[]; /** where there is gravel instead of grass */ yards: Yards; shut?: StageData['shut'] }
 
 /** the tools a place gets to put its own things beside the road; `d` and `side` positive = right */
 export interface Kit {
   spec: StageSpec; track: Track; land: Land; ground: Ground; carver: Carver; /** length of the road */ L: number; /** a die of the place's own: throwing it changes nothing else */ rng: Rng;
   props: PropPlacement[]; /** gravel round houses and along streets (yard.ts) */ yards: Yards; /** circles that stay free of trees, bushes and stones */ zones: Zone[]; /** trees and stones, and everything that is solid: out.circle(x, z, radius, top, Hit.X), out.segment(x0, z0, x1, z1, half thickness, top, Hit.X) */ out: Collector; bends: Bend[];
+  /** a circuit: what shuts its longer way in a heat */ shut?: StageData['shut'];
   /** half the width of the road there, at its widest within a few metres */ half(s: number, side: number): number;
   /** the ground d metres to the right of the centre line, and the road's heading */ at(s: number, d: number): { x: number; y: number; z: number; psi: number };
   /** index into the arrays of the road */ ix(s: number): number;
@@ -270,5 +271,5 @@ export function dress(c: Carver, ground: Ground, out: Collector): Dressing {
   const before = zones.length;
   for (const [side, len, n] of [[-calm, 14, 42], [calm, 11, 26]] as const) [L + 23, L + 37, L + 51].some(s => gather({ s, side, len, n, back: 5.5, last: true }));
   [-calm, calm].some(side => [17, 27].some(s => gather({ s, side, len: 8, n: 14, back: 5.5, last: true }))); const late = zones.splice(before);
-  return { props, zones, late, cameras, splits, yards, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
+  return { props, zones, late, cameras, splits, yards, shut: kit.shut, bridges: plan.burns.filter(b => b.ford === undefined).map(b => b.s) };
 }

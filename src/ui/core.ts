@@ -76,7 +76,7 @@ export interface Ctx {
 // ------------------------------------------------------------------------------------------------ prompts
 
 export interface PromptDef {
-  nav: NavInput;
+  nav: NavInput; /** the other key of the two that do this: both shoulders */ pair?: NavInput;
   label: string;
   /** 'keys': only a hint for keyboard and controller (the thing itself can be clicked); 'pointer': only for mouse and touch */
   only?: 'keys' | 'pointer';
@@ -138,7 +138,7 @@ export class Prompts {
       // left and right (or up and down) are one action: show both arrows on one key
       const pair = d.nav === 'left' ? 'right' : d.nav === 'up' ? 'down' : undefined;
       const only = d.only ?? (KEY_HINTS.has(d.label) ? 'keys' : '');
-      const b = h('button', 'foc-prompt' + (only ? ' ' + only : ''), d.hold ? this.ctx.device === 'gamepad' ? padKey(this.ctx.signs, d.hold.button) : h('span', 'foc-key', d.hold.key) : keyGlyph(this.ctx, d.nav, pair), h('span', '', d.label));
+      const b = h('button', 'foc-prompt' + (only ? ' ' + only : ''), d.hold ? this.ctx.device === 'gamepad' ? padKey(this.ctx.signs, d.hold.button) : h('span', 'foc-key', d.hold.key) : keyGlyph(this.ctx, d.nav, pair), d.pair ? keyGlyph(this.ctx, d.pair) : null, h('span', '', d.label));
       b.type = 'button';
       if (d.hold) this.holds(b, d.hold.press); else b.addEventListener('click', e => { e.stopPropagation(); this.ctx.press(d.nav); });
       this.el.appendChild(b);

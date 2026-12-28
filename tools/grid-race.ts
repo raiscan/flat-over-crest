@@ -12,7 +12,7 @@ import { crossPace, hosts, pack } from '../src/shared/privateer/calendar.ts';
 import { CLASSES, RIVALS, type Class } from '../src/shared/privateer/events.ts';
 import { newFit } from '../src/shared/privateer/motor.ts';
 import { tuned } from '../src/sim/workshop.ts';
-import { HEAT, shorter } from '../src/stage/circuit.ts';
+import { heatOf } from '../src/stage/circuit.ts';
 import { TRACKS, createGround, generateStage } from '../src/stage/index.ts';
 
 const dt = 1 / 120;
@@ -23,12 +23,12 @@ function meeting(stage: StageData, ground: Ground, cls: Class, n: number) {
   const skill = 0.04 + 2.44 * ((n % 12 + hash01(n, stage.spec.seed, 740)) / 12);
   const pace = 1 - (1 - 1 / (1 + cls.ease * skill)) / 0.9;
   let slot = 4;
-  for (const road of [shorter(stage, HEAT), stage]) {
+  for (const road of [heatOf(stage), stage]) {
     const rules: Rules = before ? (_, i) => ({ pace: crossPace(cls, i), own }) : meetingRules(cls, stage.spec, road !== stage);
     const field = new Field(who, road, ground, { pace: 1, wait: 0, spurt: 1, back: 0, grip: 1 }, true, slot, rules);
     const [s, d] = GRID[slot]!, [first, ...rest] = field.drivers;
     const player = new FoeDriver({ ...FOES[0]!, car }, road, ground, pace, 0, true, 0,
-      { s, d, bias: 0, wait: 0, spurt: pace, grip: 1, own, joker: 1 + n % (road === stage ? 4 : HEAT) });
+      { s, d, bias: 0, wait: 0, spurt: pace, grip: 1, own, joker: 1 + n % 4 });
     const all = [player, ...field.drivers];
     let shown: number[] = [];
     for (let step = -360; all.some(f => f.time === null); step++) {

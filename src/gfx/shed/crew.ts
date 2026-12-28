@@ -5,6 +5,8 @@ import type { Moment, Place } from './index.ts';
 
 /** Length to the centre of the grip and to the underside of the boot. The drawings in art/range/crew.ts use the same rule. */
 export const UPPER = .315, LOWER = .345, THIGH = .435, SHIN = .50;
+/** On the pegs the shin slopes back, and the boot is turned round its arch by so much to meet them. */
+export const ARCH = .46;
 const { sin, cos, sqrt, atan2 } = Math;
 const point = (): V => [0, 0, 0];
 const place = (): Place => ({ at: point(), q: [0, 0, 0, 1] });
@@ -73,6 +75,7 @@ export class Figure {
   private readonly list: Place[] = [];
   private readonly chest = place(); private readonly head = place();
   private readonly arms = [new Limb(), new Limb()]; private readonly legs = [new Limb(), new Limb()];
+  /** boots that can do more than follow the shin: about the middle of the sole */ readonly boots: Place[] = [];
   private readonly hips: Quat = [0, 0, 0, 1];
   private readonly twirl: Quat = [0, 0, 0, 1]; private air = 0; private trail = 0;
   private parked = false; private inside = false; private onPegs = false;
@@ -80,12 +83,13 @@ export class Figure {
   lean = 0; bank = 0; twist = 0; // forward, left, left
   look = 0; nod = 0; // left, down
 
-  constructor(prefix: string) {
+  constructor(prefix: string, boots = false) {
     const part = (name: string, p: Place) => { this.list.push(p); this.parts.set('crew_' + prefix + '_' + name, p); };
     part('chest', this.chest); part('head', this.head);
     for (let i = 0; i < 2; i++) {
       const s = i ? '_R' : '_L', arm = this.arms[i], leg = this.legs[i];
       part('arm' + s, arm.top); part('sleeve' + s, arm.low); part('thigh' + s, leg.top); part('shin' + s, leg.low);
+      if (boots) part('boot' + s, this.boots[i] = place());
     }
   }
 
@@ -240,6 +244,7 @@ export class Figure {
       const s = i ? 1 : -1, arm = this.arms[i], leg = this.legs[i];
       offset(arm.top.at, o, chest.q, s * .19, .45, 0); offset(leg.top.at, o, this.hips, s * .092, 0, 0);
       arm.solve(UPPER, LOWER, this.yaw, this.air); leg.solve(THIGH, SHIN, this.yaw, this.air);
+      const boot = this.boots[i]; if (boot) { set(boot.at, leg.end[0], leg.end[1], leg.end[2]); angles(boot.q, 0, ARCH, 0); turn(boot.q, leg.low.q, boot.q); }
     }
     return this.twirl[3] === 1 ? this : this.turn(this.twirl);
   }

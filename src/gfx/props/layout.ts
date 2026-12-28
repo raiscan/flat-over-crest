@@ -77,7 +77,7 @@ export function layOut(stage: StageData, ground: Ground) {
     }
   };
 
-  for (const p of stage.props) {
+  const put = (p: PropPlacement) => {
     const rng = new Rng(p.seed ?? stage.spec.seed, 982);
     const { x, y, z, yaw, n } = p;
     switch (p.type) {
@@ -138,6 +138,8 @@ export function layOut(stage: StageData, ground: Ground) {
         add(p.type, x, y - .044, z, yaw, rng.next()); break;
       default: if (own?.lay) own.lay(p, add, ground, rng); else if (own) add(p.type, x, y, z, yaw, rng.next());
     }
-  }
-  return { props, people };
+  };
+  for (const p of stage.props) put(p);
+  const shut = props.length; for (const p of stage.shut?.props ?? []) put(p); // at the end, so that all of it can be left out
+  return { props, people, shut };
 }

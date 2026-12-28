@@ -230,7 +230,7 @@ export interface HudFrame {
   /** road position of the ghost in metres; NaN when there is none */
   ghostS: number;
   /** on a circuit: the place one is in just now, the lap, and whether the longer way has been taken */
-  race?: { place: number; of: number; lap: number; laps: number; joker: boolean } | null;
+  race?: { place: number; of: number; lap: number; laps: number; /** taken or not; null: there is none in a heat */ joker: boolean | null } | null;
 }
 /** how a race on a circuit ended: the player's place, and everybody in order */
 export interface Standing { /** only the heat: no medal yet, but the place on the grid */ heat: boolean; place: number; table: { name: string; time: number; you: boolean }[] }
@@ -515,7 +515,7 @@ export interface GameUI {
   setDevice(device: InputDevice, signs?: PadSigns): void;
 
   /** move to a screen. 'loading' needs `{ spec }`, 'results' needs a ResultsData, 'two' takes what a race has just brought; the others need nothing. */
-  go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string }): void;
+  go(screen: 'loading', data: { spec: StageSpec; /** whoever is raced against */ against?: string; /** on a circuit: the one lap for the place on the grid */ heat?: boolean }): void;
   go(screen: 'results', data: ResultsData): void;
   go(screen: 'two', earned?: Reward): void;
   go(screen: Exclude<UIScreen, 'loading' | 'results'>): void;
